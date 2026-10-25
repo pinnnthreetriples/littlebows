@@ -69,8 +69,8 @@ async def _retrying[T](
         await asyncio.sleep(delay)
         try:
             return True, await step()
-        except SQLAlchemyError:
-            logger.warning("Stars payment step hit a database error", exc_info=True)
+        except SQLAlchemyError as error:
+            logger.warning("Stars payment step hit a database error: %s", error, exc_info=True)
             await _rollback(uow)
     return False, None
 
@@ -147,8 +147,10 @@ async def _announce(uow: Uow, bot: Bot, config: Settings, settled: Settled) -> N
     note = f"Платёж {settled.topup.stars_charge_id}" + (f"\n{settled.note}" if settled.note else "")
     try:
         await topup_credited(bot, config, uow, settled.topup, note)
-    except SQLAlchemyError:  # the money is already on the balance: only the message is lost
-        logger.warning("Stars top-up %s credited, notice failed", settled.topup.id, exc_info=True)
+    except (
+        SQLAlchemyError
+    ) as error:  # the money is already on the balance: only the message is lost
+        logger.warning("Stars top-up %s credited, notice failed: %s", settled.topup.id, error)
         await _rollback(uow)
 
 
