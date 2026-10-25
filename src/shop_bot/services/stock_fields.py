@@ -93,11 +93,11 @@ def render_unit(number: int, fields: list[dict], content: str) -> Rendered:
     return join_lines([title, *(_field_line(f, v) for f, v in zip(fields, parts, strict=True))])
 
 
-def render_units(fields: list[dict], contents: list[str]) -> Rendered:
-    """Units numbered from 1 and separated by a blank line."""
+def render_units(fields: list[dict], contents: list[str], start: int = 1) -> Rendered:
+    """Units numbered from start and separated by a blank line."""
     blocks: list[Rendered] = []
-    for number, content in enumerate(contents, 1):
-        if number > 1:
+    for number, content in enumerate(contents, start):
+        if number > start:
             blocks.append(("", []))
         blocks.append(render_unit(number, fields, content))
     return join_lines(blocks)

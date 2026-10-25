@@ -20,15 +20,20 @@ FIELDS_HINT = (
 )
 
 
-def _preview(product: Product, preview: list[str]) -> list[tuple[str, list[MessageEntity]]]:
+def _preview(
+    product: Product, preview: list[str], start: int
+) -> list[tuple[str, list[MessageEntity]]]:
     if product.stock_fields:
-        return [render_units(product.stock_fields, preview)]
+        return [render_units(product.stock_fields, preview, start)]
     return [(f"• {item}", []) for item in preview]
 
 
-def stock_text(product: Product, left: int, preview: list[str]) -> tuple[str, list[MessageEntity]]:
-    """The screen text; the preview loses its last units until it fits Telegram's limit, since
-    cutting the text would break the entities."""
+def stock_text(
+    product: Product, left: int, preview: list[str], start: int = 1
+) -> tuple[str, list[MessageEntity]]:
+    """The screen text for one page of units numbered from start; the page loses its last units
+    until it fits Telegram's limit (cutting the text would break the entities) and says how many
+    did not fit, so no unit is skipped silently."""
     head = "📦 Склад «"
     title = (
         f"{head}{product.name}»: {left} шт.",
@@ -41,9 +46,9 @@ def stock_text(product: Product, left: int, preview: list[str]) -> tuple[str, li
             ("Сейчас выдача ручная. Добавленные единицы включат выдачу со склада.", []),
         ]
     for shown in range(len(preview), -1, -1):
-        body = [("", []), ("Ближайшие к выдаче:", []), *_preview(product, preview[:shown])]
+        body = [("", []), ("Ближайшие к выдаче:", []), *_preview(product, preview[:shown], start)]
         if shown < len(preview):
-            body.append((f"… и ещё {left - shown} на складе", []))
+            body.append((f"… ещё {len(preview) - shown} не поместились, уменьшите шаблон", []))
         text, entities = join_lines([title, *(body if preview else []), *note])
         if utf16_len(text) <= TEXT_LIMIT:
             break
