@@ -75,7 +75,6 @@ SCREENS: dict[str, dict] = {
         "title": "Пополнение баланса",
         "text": "Выберите способ пополнения:",
         "rows": [
-            [b("💎 Криптовалюта", "sys:topup_crypto", "primary")],
             [b("🤖 CryptoBot", "sys:topup_cryptobot")],
             [b("⭐ Звёзды", "sys:topup_stars")],
             [b("🏦 СБП", "sys:topup_sbp")],

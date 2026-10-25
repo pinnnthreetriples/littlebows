@@ -11,7 +11,6 @@ from shop_bot.payments.cryptobot.client import CryptoBot
 from shop_bot.payments.cryptobot.client import is_expired as cryptobot_expired
 from shop_bot.payments.cryptobot.client import is_paid as cryptobot_paid
 from shop_bot.payments.errors import PaymentError
-from shop_bot.payments.orbchain.client import OrbChain, credited_usd, is_paid
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.pricing import CENTS, stars_for, usd
@@ -32,16 +31,9 @@ class TooManyOpen(Notice):
 
 # Top-up method -> the setting that switches it on and the message shown when it is off.
 METHODS = {
-    "crypto": ("crypto_enabled", "Пополнение криптой временно недоступно."),
     "cryptobot": ("cryptobot_enabled", "Пополнение через CryptoBot временно недоступно."),
     "stars": ("stars_enabled", "Пополнение звёздами временно недоступно."),
 }
-
-
-def orbchain(config: Settings) -> OrbChain | None:
-    if config.orbchain_api_key is None or not config.orbchain_api_base:
-        return None
-    return OrbChain(config.orbchain_api_base, config.orbchain_api_key.get_secret_value())
 
 
 def cryptobot(config: Settings) -> CryptoBot | None:
@@ -50,16 +42,16 @@ def cryptobot(config: Settings) -> CryptoBot | None:
     return CryptoBot(config.cryptobot_api_base, config.cryptobot_token.get_secret_value())
 
 
-def provider(config: Settings, method: str) -> OrbChain | CryptoBot | None:
-    """The provider to poll; stars have none, the stars bot reports their payments itself."""
-    if method == "cryptobot":
-        return cryptobot(config)
-    return orbchain(config) if method == "crypto" else None
+def provider(config: Settings, method: str) -> CryptoBot | None:
+    """The provider to poll; stars have none, the stars bot reports their payments itself.
+
+    A method nobody serves any more (the retired "crypto" of old rows) has none either."""
+    return cryptobot(config) if method == "cryptobot" else None
 
 
 async def ensure_available(
     uow: Uow, config: Settings, method: str, stars_bot: Bot | None = None
-) -> OrbChain | CryptoBot | Bot:
+) -> CryptoBot | Bot:
     flag, message = METHODS[method]
     client = stars_bot if method == "stars" else provider(config, method)
     if client is None or not await uow.settings.get_bool(flag):
@@ -75,19 +67,14 @@ async def check_amount(uow: Uow, amount: int) -> None:
         raise Notice("Слишком большая сумма. Напишите менеджеру.")
 
 
-async def _open_invoice(
-    client: OrbChain | CryptoBot | Bot, topup: TopUp, minutes: int
-) -> tuple[str, str]:
+async def _open_invoice(client: CryptoBot | Bot, topup: TopUp, minutes: int) -> tuple[str, str]:
     """Returns the provider's invoice id (with a prefix) and the payment link."""
     if isinstance(client, Bot):
         return f"stars:{topup.id}", await open_stars_invoice(client, topup)
     amount, payload = topup.amount_cents / CENTS, f"topup-{topup.id}"
     description = f"Пополнение баланса на {usd(topup.amount_cents)}"
-    if isinstance(client, CryptoBot):
-        data = await client.create_invoice(amount, payload, description, minutes)
-        return f"cb:{data['invoice_id']}", data["bot_invoice_url"]
     data = await client.create_invoice(amount, payload, description, minutes)
-    return f"orb:{data['track_id']}", data["payment_url"]
+    return f"cb:{data['invoice_id']}", data["bot_invoice_url"]
 
 
 def utc_now() -> datetime:
@@ -155,25 +142,20 @@ async def new_topup(
     return topup
 
 
-async def poll_topup(uow: Uow, client: OrbChain | CryptoBot, topup: TopUp) -> Credit | None:
+async def poll_topup(uow: Uow, client: CryptoBot, topup: TopUp) -> Credit | None:
     """None while unpaid; raises PaymentError when the provider does not answer.
 
     Credit("expired") when the provider itself says the invoice is dead: it is authoritative,
     so the top-up expires at once instead of after the grace window."""
     external = topup.external_id or ""
-    if isinstance(client, CryptoBot):
-        invoice = await client.get_invoice(external.removeprefix("cb:"))
-        # The invoice is priced in USD, so CryptoBot only marks it paid for the full amount.
-        if cryptobot_paid(invoice):
-            return await credit(uow, topup)
-        if not invoice:
-            logger.warning("CryptoBot does not know the invoice of top-up %s", topup.id)
-        elif cryptobot_expired(invoice):
-            await uow.topups.expire(topup.id)
-            await uow.commit()
-            return Credit("expired")
-        return None
-    data = await client.get_payment(external.removeprefix("orb:"))
-    if not is_paid(data):
-        return None
-    return await credit(uow, topup, credited_usd(data))
+    invoice = await client.get_invoice(external.removeprefix("cb:"))
+    # The invoice is priced in USD, so CryptoBot only marks it paid for the full amount.
+    if cryptobot_paid(invoice):
+        return await credit(uow, topup)
+    if not invoice:
+        logger.warning("CryptoBot does not know the invoice of top-up %s", topup.id)
+    elif cryptobot_expired(invoice):
+        await uow.topups.expire(topup.id)
+        await uow.commit()
+        return Credit("expired")
+    return None

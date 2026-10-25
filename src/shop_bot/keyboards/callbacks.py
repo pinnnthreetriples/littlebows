@@ -6,7 +6,7 @@ from pydantic import Field
 # Callback data comes back from the client and can be forged. A value outside these bounds
 # fails to unpack, so the handler is never called and the button gets the "outdated" alert.
 Id = Annotated[int, Field(ge=0, le=2**63 - 1)]  # fits an SQLite INTEGER
-TopUpMethod = Literal["crypto", "cryptobot", "stars"]
+TopUpMethod = Literal["cryptobot", "stars"]
 
 
 class NavCb(CallbackData, prefix="n"):
@@ -32,7 +32,7 @@ class OrderCb(CallbackData, prefix="o"):
 
 class AmountCb(CallbackData, prefix="am"):
     cents: Id
-    method: TopUpMethod = "crypto"
+    method: TopUpMethod = "cryptobot"
 
 
 class ResumeCb(CallbackData, prefix="pr"):
@@ -41,7 +41,7 @@ class ResumeCb(CallbackData, prefix="pr"):
 
 class CancelOpenCb(CallbackData, prefix="pc"):
     cents: Id
-    method: TopUpMethod = "crypto"
+    method: TopUpMethod = "cryptobot"
 
 
 class NoopCb(CallbackData, prefix="noop"):

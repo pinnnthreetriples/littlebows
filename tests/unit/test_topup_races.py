@@ -1,6 +1,7 @@
 """Races between the background job and a user pressing «Проверить оплату», on a real file DB."""
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -24,9 +25,10 @@ from shop_bot.services import jobs
 from shop_bot.services.seed import seed
 from shop_bot.services.stars import stars_paid
 from shop_bot.services.topup import new_topup
+from tests.fake_cryptobot import CB_API, CB_TOKEN, invoices, mock_cryptobot
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
-CONFIG = Settings(bot_token=TEST_TOKEN, orbchain_api_base="https://orb.test", orbchain_api_key="k")
+CONFIG = Settings(bot_token=TEST_TOKEN, cryptobot_token=CB_TOKEN, cryptobot_api_base=CB_API)
 
 
 @pytest.fixture
@@ -48,11 +50,15 @@ async def maker(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
 
 @respx.mock
 async def test_expiring_job_does_not_undo_a_fresh_payment(maker: async_sessionmaker) -> None:
-    respx.get("https://orb.test/v1/payment/o").respond(json={"data": {"status": "waiting"}})
+    mock_cryptobot()
     async with maker() as session:
         day_ago = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
         old = TopUp(
-            user_id=77, method="crypto", amount_cents=1000, external_id="orb:o", created_at=day_ago
+            user_id=77,
+            method="cryptobot",
+            amount_cents=1000,
+            external_id="cb:1",
+            created_at=day_ago,
         )
         session.add(old)
         await session.commit()
@@ -89,13 +95,15 @@ async def test_expiring_job_does_not_undo_a_fresh_payment(maker: async_sessionma
 async def test_slow_invoice_does_not_lock_purchases(maker: async_sessionmaker) -> None:
     async def slow(_request: httpx.Request) -> httpx.Response:
         await asyncio.sleep(1.5)
-        return httpx.Response(200, json={"data": {"payment_url": "u", "track_id": "x"}})
+        return httpx.Response(
+            200, json={"ok": True, "result": {"invoice_id": 5, "bot_invoice_url": "u"}}
+        )
 
-    respx.post("https://orb.test/v1/payment/invoice").mock(side_effect=slow)
+    respx.post(f"{CB_API}/createInvoice").mock(side_effect=slow)
 
     async def topup() -> None:
         async with maker() as session:
-            await new_topup(Uow(session), CONFIG, 77, 2000, "crypto")
+            await new_topup(Uow(session), CONFIG, 77, 2000, "cryptobot")
 
     async def spend() -> bool:
         await asyncio.sleep(0.3)
@@ -111,19 +119,27 @@ async def test_slow_invoice_does_not_lock_purchases(maker: async_sessionmaker) -
 
 def _old_and_slow_invoices() -> list[TopUp]:
     day_ago = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
-    old = TopUp(user_id=77, method="crypto", amount_cents=100, external_id="orb:a")
+    old = TopUp(user_id=77, method="cryptobot", amount_cents=100, external_id="cb:1")
     old.created_at = day_ago  # the job asks once more, then expires it: a write
-    fresh = TopUp(user_id=77, method="crypto", amount_cents=100, external_id="orb:b")
-    return [old, fresh]  # ...and OrbChain is slow to answer about the fresh one
+    fresh = TopUp(user_id=77, method="cryptobot", amount_cents=100, external_id="cb:2")
+    return [old, fresh]  # ...and the provider is slow to answer about the fresh one
 
 
 def _mock_old_and_slow() -> None:
     async def slow(_request: httpx.Request) -> httpx.Response:
         await asyncio.sleep(1.5)
-        return httpx.Response(200, json={"data": {"status": "waiting"}})
+        return httpx.Response(200, json=invoices((2, "active")))
 
-    respx.get("https://orb.test/v1/payment/a").respond(json={"data": {"status": "waiting"}})
-    respx.get("https://orb.test/v1/payment/b").mock(side_effect=slow)
+    fake = mock_cryptobot()
+    fake.by_id = {1: "active"}
+    answer_one = fake.polled.side_effect
+
+    async def poll(request: httpx.Request) -> httpx.Response:
+        if json.loads(request.content)["invoice_ids"] == "2":
+            return await slow(request)
+        return answer_one(request)  # type: ignore[misc]
+
+    fake.polled.mock(side_effect=poll)
 
 
 async def _job(maker: async_sessionmaker, bot: Bot | None = None) -> None:
@@ -150,7 +166,7 @@ async def test_job_does_not_lock_purchases_while_polling(maker: async_sessionmak
             return done
 
     _, spent = await asyncio.gather(_job(maker), spend())
-    assert spent, "a purchase hit 'database is locked' while the job waited for OrbChain"
+    assert spent, "a purchase hit 'database is locked' while the job waited for the provider"
 
 
 @respx.mock

@@ -166,5 +166,5 @@ async def test_migration_adds_and_removes_the_screen(tmp_path: Path) -> None:
     await upgrade(url)
     await upgrade(url)
     assert _keys(db).count("topup_invoice") == 1
-    await asyncio.to_thread(command.downgrade, config, "-1")
+    await asyncio.to_thread(command.downgrade, config, "c5d2f8a61b37")
     assert "topup_invoice" not in _keys(db)

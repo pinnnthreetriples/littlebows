@@ -24,17 +24,12 @@ from shop_bot.services.topup import (
     provider,
 )
 
-SOON = "Этот способ появится совсем скоро. Пока пополните криптовалютой или через CryptoBot."
+SOON = "Этот способ появится совсем скоро. Пока пополните через CryptoBot или звёздами."
 NOT_YET = "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут."
 
 
 class TopUpState(StatesGroup):
     amount = State()
-
-
-@view("topup_crypto")
-async def crypto_amounts(ctx: Ctx) -> Rendered:
-    return await amount_view(ctx, "crypto")
 
 
 @view("topup_cryptobot")
@@ -91,7 +86,7 @@ async def coming_soon(_ctx: Ctx) -> Rendered:
 async def _create(ctx: Ctx, amount: int) -> Rendered:
     await check_amount(ctx.uow, amount)
     throttle.cooldown("topup_new", ctx.user_id)
-    method = await ctx.get("topup_method", "crypto")
+    method = await ctx.get("topup_method", "cryptobot")
     await ctx.state.set_state(None)
     try:
         topup = await new_topup(ctx.uow, ctx.config, ctx.user_id, amount, method, ctx.stars_bot)

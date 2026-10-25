@@ -24,7 +24,6 @@ from shop_bot.db.session import make_sessionmaker
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.main import build_dispatcher
 from shop_bot.payments.cryptobot.client import CryptoBot
-from shop_bot.payments.orbchain.client import OrbChain
 from shop_bot.redact import RedactTokens
 from shop_bot.repos.uow import Uow
 from shop_bot.services import jobs
@@ -155,22 +154,16 @@ def test_log_filter_masks_tokens_in_message_args_and_traceback() -> None:
 
 
 def test_api_keys_stay_out_of_reprs() -> None:
-    assert "orb-key" not in repr(OrbChain("https://orb", "orb-key"))
     assert "cb-key" not in repr(CryptoBot("https://cb", "cb-key"))
 
 
 def test_empty_secrets_mean_switched_off() -> None:
     config = Settings(
         bot_token="1:x",  # noqa: S106
-        orbchain_api_key="",
         cryptobot_token="",
         stars_bot_token="",
     )
-    assert (config.orbchain_api_key, config.cryptobot_token, config.stars_bot_token) == (
-        None,
-        None,
-        None,
-    )
+    assert (config.cryptobot_token, config.stars_bot_token) == (None, None)
 
 
 def _example() -> Settings:
@@ -211,3 +204,9 @@ def test_setup_logging_masks_on_every_handler(monkeypatch, tmp_path: Path) -> No
         root.setLevel(level)
         for logger in noisy:
             logger.setLevel(logging.NOTSET)
+
+
+def test_retired_orbchain_env_vars_do_not_break_startup(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ORBCHAIN_API_KEY", "left-over")
+    monkeypatch.setenv("ORBCHAIN_API_BASE", "https://old.example")
+    assert Settings(bot_token="1:x").bot_token.get_secret_value() == "1:x"  # noqa: S106

@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.shop import TopUp
 
-PROVIDER_METHODS = ("crypto", "cryptobot")
+PROVIDER_METHODS = ("cryptobot",)  # old "crypto" rows are history, never polled
 # "abandoned" is a cancelled invoice the provider may still accept money for: it stays polled.
 POLLED = ("pending", "abandoned")
 

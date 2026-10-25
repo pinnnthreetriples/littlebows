@@ -106,7 +106,7 @@ async def _replace(ctx: Ctx, cents: int, method: TopUpMethod) -> Rendered:
 
 @view("topup_cancel")
 async def cancel_view(ctx: Ctx) -> Rendered:
-    method = await ctx.get("topup_method", "crypto")
+    method = await ctx.get("topup_method", "cryptobot")
     if not topup_cancel.try_enter(ctx.user_id):
         raise Notice(BUSY)
     try:

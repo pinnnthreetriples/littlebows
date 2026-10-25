@@ -1,6 +1,6 @@
 """The invoice and the "invoice expired" screens: the admin edits the screen like any other."""
 
-from typing import cast
+from typing import cast, get_args
 
 from shop_bot.db.models.shop import TopUp
 from shop_bot.handlers.context import Ctx
@@ -30,7 +30,9 @@ async def invoice_admin_rows(ctx: Ctx) -> Rows:
 async def expired_screen(ctx: Ctx, topup: TopUp) -> Rendered:
     """The invoice is dead: one tap makes a new one for the same amount and method."""
     rendered = await compose(ctx.uow, SCREEN, body=("", []), tail=EXPIRED)
-    again = AmountCb(cents=topup.amount_cents, method=cast(TopUpMethod, topup.method))
+    # A method nobody serves any more (an old "crypto" row) renews as CryptoBot.
+    method = topup.method if topup.method in get_args(TopUpMethod) else "cryptobot"
+    again = AmountCb(cents=topup.amount_cents, method=cast(TopUpMethod, method))
     rendered.rows = [
         [cb("🔁 Создать новый счёт", again.pack(), look="pay_new")],
         [cb("⬅️ Другой способ", SysCb(name="topup").pack(), look="pay_back")],
