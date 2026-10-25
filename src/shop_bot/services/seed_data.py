@@ -50,6 +50,7 @@ SCREENS: dict[str, dict] = {
         "text": "👤 Ваш профиль",
         "rows": [
             [b("📜 История заказов", "sys:orders")],
+            [b("🧾 История баланса", "sys:balance_history")],
             [b("🎟 Активация промокода", "sys:promo")],
             [b("💳 Пополнить баланс", "sys:topup", "success")],
             [b("👥 Реферальная система", "sys:referral")],
@@ -60,6 +61,11 @@ SCREENS: dict[str, dict] = {
         "title": "История заказов",
         "text": "Ваши заказы. Нажмите на заказ, чтобы открыть его.",
         "rows": [[b("Список заказов", "slot:orders")], [BACK_PROFILE]],
+    },
+    "balance_history": {
+        "title": "История баланса",
+        "text": "Ваши движения по балансу, новые сверху.",
+        "rows": [[b("Листание", "slot:balance_pages")], [BACK_PROFILE]],
     },
     "order": {
         "title": "Заказ",

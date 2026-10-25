@@ -2,11 +2,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.catalog import CatalogRepo
 from shop_bot.repos.generic import GenericRepo
+from shop_bot.repos.ledger import LedgerRepo
 from shop_bot.repos.orders import OrderRepo
 from shop_bot.repos.payments import TopUpRepo
 from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
+from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
 from shop_bot.repos.users import UserRepo
 
@@ -17,9 +19,11 @@ class Uow:
         self.screens = ScreenRepo(session)
         self.catalog = CatalogRepo(session)
         self.users = UserRepo(session)
+        self.ledger = LedgerRepo(session)
         self.orders = OrderRepo(session)
         self.promos = PromoRepo(session)
         self.topups = TopUpRepo(session)
+        self.stars_payments = StarsPaymentRepo(session)
         self.settings = SettingsRepo(session)
         self.generic = GenericRepo(session)
         self.stats = StatsRepo(session)

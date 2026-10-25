@@ -19,7 +19,7 @@ async def _buy_stock_item(chatter: Chatter, sessionmaker, user_id: int) -> None:
     await chatter.say("/start")
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.users.add_balance(user_id, 1000)
+        await uow.users.add_balance(user_id, 1000, kind="other")
         await uow.commit()
     await chatter.press("🛍 Каталог товаров")
     await chatter.press("Товар 3")

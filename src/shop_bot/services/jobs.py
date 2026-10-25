@@ -12,6 +12,7 @@ from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
 from shop_bot.services.backup import build_archive, sqlite_path
 from shop_bot.services.notify import topup_credited, topup_underpaid
+from shop_bot.services.stars_paid import settle_stars
 from shop_bot.services.topup import CRYPTO_GRACE, poll_topup, provider
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,7 @@ async def daily_backup(uow: Uow, bot: Bot, config: Settings, now: datetime) -> N
 async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
     async with maker() as session:
         uow = Uow(session)
+        await settle_stars(uow, bot, config)  # money that already arrived goes first
         await poll_crypto(uow, bot, config)
         await daily_backup(uow, bot, config, now_local(config))
 

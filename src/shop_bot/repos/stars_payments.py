@@ -1,0 +1,37 @@
+from datetime import datetime
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from shop_bot.db.models.shop import StarsPayment
+
+
+class StarsPaymentRepo:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def add(self, payment: StarsPayment) -> StarsPayment:
+        self.session.add(payment)
+        await self.session.flush()
+        return payment
+
+    async def get(self, payment_id: int) -> StarsPayment | None:
+        return await self.session.get(StarsPayment, payment_id)
+
+    async def by_charge(self, charge_id: str) -> StarsPayment | None:
+        stmt = select(StarsPayment).where(StarsPayment.charge_id == charge_id)
+        return await self.session.scalar(stmt)
+
+    async def unsettled(self) -> list[tuple[int, datetime]]:
+        """(id, received_at) of the payments still waiting for their credit, oldest first."""
+        stmt = select(StarsPayment.id, StarsPayment.received_at).where(StarsPayment.status == "new")
+        rows = (await self.session.execute(stmt.order_by(StarsPayment.id))).all()
+        return [(row[0], row[1]) for row in rows]
+
+    async def claim(self, payment_id: int) -> bool:
+        """new -> credited in one statement: True for exactly one caller, in any process."""
+        stmt = update(StarsPayment).where(
+            StarsPayment.id == payment_id, StarsPayment.status == "new"
+        )
+        result = await self.session.execute(stmt.values(status="credited"))
+        return bool(getattr(result, "rowcount", 0) == 1)

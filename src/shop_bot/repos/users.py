@@ -1,9 +1,13 @@
 from typing import Any
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.shop import User
+from shop_bot.db.models.shop import BalanceOp, OpKind, User
+
+
+class InsufficientFunds(Exception):
+    """A debit larger than the balance; nothing was changed."""
 
 
 class UserRepo:
@@ -34,31 +38,60 @@ class UserRepo:
         stmt = select(User).where(func.lower(User.username) == query.lower())
         return await self.session.scalar(stmt)
 
-    async def add_balance(self, user_id: int, amount: int, referral: bool = False) -> None:
-        values = {"balance_cents": User.balance_cents + amount}
-        if referral:
-            values["ref_earned_cents"] = User.ref_earned_cents + amount
-        await self.session.execute(update(User).where(User.id == user_id).values(**values))
+    async def add_balance(
+        self,
+        user_id: int,
+        amount: int,
+        *,
+        kind: OpKind,
+        topup_id: int | None = None,
+        order_id: int | None = None,
+        admin_id: int | None = None,
+        note: str | None = None,
+    ) -> BalanceOp | None:
+        """The only way to move a balance: credit (amount > 0) or debit (amount < 0) and record
+        the movement in the same transaction; the caller commits. A debit beyond the balance
+        raises InsufficientFunds and changes nothing. Returns None when nothing was recorded:
+        a zero amount or an unknown user. `kind="referral"` also counts a credit as earned."""
+        earned = amount if kind == "referral" and amount > 0 else 0
+        refs = {"topup_id": topup_id, "order_id": order_id, "admin_id": admin_id, "note": note}
+        return await self._move(user_id, amount, kind, refs, earned)
 
-    async def take_back_referral(self, user_id: int, amount: int) -> None:
+    async def take_back_referral(self, user_id: int, amount: int, *, order_id: int) -> None:
         """Undo a referral bonus; neither the balance nor the earnings go below zero."""
+        # A no-op write takes SQLite's write lock and reads the row, so the clamp below is exact.
+        locked = update(User).where(User.id == user_id).values(id=User.id)
+        row = (
+            await self.session.execute(locked.returning(User.balance_cents, User.ref_earned_cents))
+        ).first()
+        if row is None:
+            return
+        balance, earned = row
+        refs = {"order_id": order_id}
+        await self._move(user_id, -min(balance, amount), "referral", refs, -min(earned, amount))
 
-        def minus(column: Any) -> Any:
-            return case((column > amount, column - amount), else_=0)
-
-        values = {
-            "balance_cents": minus(User.balance_cents),
-            "ref_earned_cents": minus(User.ref_earned_cents),
-        }
-        await self.session.execute(update(User).where(User.id == user_id).values(**values))
-
-    async def spend(self, user_id: int, amount: int) -> bool:
-        result = await self.session.execute(
-            update(User)
-            .where(User.id == user_id, User.balance_cents >= amount)
-            .values(balance_cents=User.balance_cents - amount)
+    async def _move(
+        self, user_id: int, delta: int, kind: OpKind, refs: dict[str, Any], earned: int
+    ) -> BalanceOp | None:
+        if delta == 0 and earned == 0:
+            return None
+        values = {"balance_cents": User.balance_cents + delta}
+        if earned:
+            values["ref_earned_cents"] = User.ref_earned_cents + earned
+        stmt = update(User).where(User.id == user_id, User.balance_cents + delta >= 0)
+        after = await self.session.scalar(stmt.values(**values).returning(User.balance_cents))
+        if after is None:
+            if await self.session.scalar(select(User.id).where(User.id == user_id)) is None:
+                return None
+            raise InsufficientFunds
+        if delta == 0:
+            return None
+        op = BalanceOp(
+            user_id=user_id, delta_cents=delta, balance_after_cents=after, kind=kind, **refs
         )
-        return bool(getattr(result, "rowcount", 0))
+        self.session.add(op)
+        await self.session.flush()
+        return op
 
     async def referrals_count(self, user_id: int) -> int:
         stmt = select(func.count()).where(User.referrer_id == user_id)

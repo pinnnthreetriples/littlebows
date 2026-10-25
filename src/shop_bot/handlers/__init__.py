@@ -1,7 +1,16 @@
 from aiogram import Router
 
 from shop_bot.handlers import admin
-from shop_bot.handlers.user import buy, catalog, navigation, profile, resume, start, topup  # noqa: F401
+from shop_bot.handlers.user import (  # noqa: F401
+    balance,
+    buy,
+    catalog,
+    navigation,
+    profile,
+    resume,
+    start,
+    topup,
+)
 
 
 def build_router() -> Router:

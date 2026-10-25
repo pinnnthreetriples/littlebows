@@ -19,9 +19,9 @@ LOOKS: dict[str, str] = {
 }
 LOOK_SCREENS: dict[str, tuple[str, ...]] = {
     "items": ("catalog",),
-    "pager_prev": ("catalog",),
-    "pager_count": ("catalog",),
-    "pager_next": ("catalog",),
+    "pager_prev": ("catalog", "balance_history"),
+    "pager_count": ("catalog", "balance_history"),
+    "pager_next": ("catalog", "balance_history"),
     "orders": ("orders",),
     "amounts": ("topup_amount",),
     "pay_go": ("topup_invoice",),

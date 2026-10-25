@@ -16,7 +16,9 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.repos.users import InsufficientFunds
 from shop_bot.services.errors import Notice
+from shop_bot.services.ledger import NOTE_MAX
 from shop_bot.services.money import money
 from shop_bot.services.notify import to_client
 from shop_bot.services.pagination import page_count
@@ -28,6 +30,10 @@ PER_PAGE = 10
 BALANCE_PROMPT = (
     "Пришлите, на сколько долларов изменить баланс: «10» — начислить, «-2.5» — списать. "
     "Покупатель получит уведомление."
+)
+REASON_PROMPT = (
+    "Укажите причину изменения баланса (например, «компенсация»): её увидят только админы "
+    "в журнале движений. Или нажмите «Без комментария»."
 )
 
 
@@ -45,6 +51,7 @@ async def client_panel(ctx: Ctx, user: User) -> Rendered:
     ]
     rows = [
         [cb("💰 Изменить баланс", adm("clients", "balance", user.id), "primary")],
+        [cb("📜 Движения баланса", adm("ledger", "list", user.id))],
         [BtnSpec("💬 Написать", url=f"tg://user?id={user.id}")],
         [cb("⬅️ К списку пользователей", adm("clients"))],
     ]
@@ -101,6 +108,8 @@ async def clients_section(ctx: Ctx, data: AdmCb) -> Rendered:
         raise Notice("Пользователь не найден.")
     if data.action == "balance":
         return await _ask(ctx, "client_balance", BALANCE_PROMPT, user.id)
+    if data.action == "nonote":
+        await _change_balance(ctx, user, _delta_from(data.value), None)
     return await client_panel(ctx, user)
 
 
@@ -113,6 +122,13 @@ async def on_find(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     await show(message, await client_panel(ctx, user), ctx.bot)
 
 
+def _delta_from(value: str) -> int:
+    try:
+        return int(value)
+    except ValueError:
+        raise Notice("Кнопка устарела. Откройте пользователя заново.") from None
+
+
 @on_input("client_balance")
 async def on_balance(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     user = await ctx.uow.users.get(int(payload["user_id"]))
@@ -120,10 +136,41 @@ async def on_balance(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
         raise Notice("Пользователь не найден.")
     raw = (message.text or "").strip()
     delta = -parse_money(raw[1:]) if raw.startswith(("-", "−")) else parse_money(raw)
-    if delta >= 0:
-        await ctx.uow.users.add_balance(user.id, delta)
-    elif not await ctx.uow.users.spend(user.id, -delta):
+    if delta == 0:
+        raise Notice("Сумма не может быть нулевой.")
+    if -delta > user.balance_cents:
         raise Notice(f"Нельзя списать больше, чем на балансе ({usd(user.balance_cents)}).")
+    await ctx.put(admin_input={"kind": "client_balance_note", "user_id": user.id, "delta": delta})
+    skip = cb("Без комментария", adm("clients", "nonote", user.id, value=str(delta)), "primary")
+    await show(
+        message,
+        panel(REASON_PROMPT, [[skip], [cb("Отмена", adm("clients", "item", user.id))]]),
+        ctx.bot,
+    )
+
+
+@on_input("client_balance_note")
+async def on_balance_note(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    user = await ctx.uow.users.get(int(payload["user_id"]))
+    if user is None:
+        raise Notice("Пользователь не найден.")
+    note = (message.text or "").strip()
+    if not note or len(note) > NOTE_MAX:
+        raise Notice(f"Причина — от 1 до {NOTE_MAX} символов.")
+    await _change_balance(ctx, user, int(payload["delta"]), note)
+    await show(message, await client_panel(ctx, user), ctx.bot)
+
+
+async def _change_balance(ctx: Ctx, user: User, delta: int, note: str | None) -> None:
+    """The admin's manual change, recorded with who made it and why; the client is told."""
+    try:
+        await ctx.uow.users.add_balance(
+            user.id, delta, kind="admin", admin_id=ctx.user_id, note=note
+        )
+    except InsufficientFunds:
+        raise Notice(
+            f"Нельзя списать больше, чем на балансе ({usd(user.balance_cents)})."
+        ) from None
     await finish_input(ctx)
     await ctx.uow.commit()
     await ctx.uow.refresh(user)
@@ -133,4 +180,3 @@ async def on_balance(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
         user.id,
         f"Ваш баланс {verb} на {usd(abs(delta))}. Сейчас: {usd(user.balance_cents)}.",
     )
-    await show(message, await client_panel(ctx, user), ctx.bot)

@@ -11,7 +11,7 @@ from shop_bot.db.models.shop import TopUp, User
 from shop_bot.payments.credit import credit
 from shop_bot.repos.uow import Uow
 from shop_bot.services.notify import topup_credited
-from shop_bot.services.stars import PAID_REPLY, stars_paid
+from shop_bot.services.stars_paid import PAID_REPLY, stars_paid
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, RecordingSession
 
 CONFIG = Settings(bot_token=TEST_TOKEN, admin_ids=frozenset({ADMIN_ID}))
@@ -53,7 +53,7 @@ async def test_stale_object_cannot_credit_a_second_time(
     assert await _balance(sessionmaker) == 1000
 
 
-async def test_stars_charge_id_is_stored_in_the_credit_commit(
+async def test_stars_payment_is_saved_then_credited_with_its_charge_id(
     sessionmaker: async_sessionmaker,
 ) -> None:
     topup_id = await _seed(sessionmaker, "stars")
@@ -76,9 +76,10 @@ async def test_stars_charge_id_is_stored_in_the_credit_commit(
             await real()
 
         uow.commit = counting  # type: ignore[method-assign]
-        assert await stars_paid(uow, bot, CONFIG, payment) == PAID_REPLY
-        assert commits == 1
-        assert await stars_paid(uow, bot, CONFIG, payment) == PAID_REPLY  # redelivery
+        assert await stars_paid(uow, bot, CONFIG, payment, 77) == PAID_REPLY
+        assert commits == 2  # the payment row first, then the credit with the charge id
+        assert await stars_paid(uow, bot, CONFIG, payment, 77) == PAID_REPLY  # redelivery
+        assert commits == 2
     async with sessionmaker() as session:
         topup = await Uow(session).topups.get(topup_id)
         assert topup is not None and topup.stars_charge_id == "ch-1" and topup.status == "paid"

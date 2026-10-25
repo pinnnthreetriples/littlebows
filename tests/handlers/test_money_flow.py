@@ -176,7 +176,7 @@ async def test_refund_takes_back_the_bonus_but_never_below_zero(
     await friend.say(f"/start ref{USER_ID}")
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.users.add_balance(FRIEND_ID, 1000)
+        await uow.users.add_balance(FRIEND_ID, 1000, kind="other")
         await uow.commit()
     await friend.press_data(SysCb(name="catalog").pack())
     await friend.press("Товар 4")
@@ -184,7 +184,7 @@ async def test_refund_takes_back_the_bonus_but_never_below_zero(
     await friend.press("✅ Оплатить с баланса")
     async with sessionmaker() as session:  # the referrer already spent the bonus
         uow = Uow(session)
-        assert await uow.users.spend(USER_ID, 15)
+        assert await uow.users.add_balance(USER_ID, -15, kind="other")
         await uow.commit()
     await admin.say("/admin")
     await admin.press_data(AdmCb(section="orders", action="refundok", item_id=1).pack())

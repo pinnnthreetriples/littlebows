@@ -5,6 +5,7 @@ from datetime import datetime
 from shop_bot.db.models.catalog import Product
 from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
+from shop_bot.repos.users import InsufficientFunds
 from shop_bot.services.entities import first_custom_emoji_id, load_entities, strip_custom_emoji
 from shop_bot.services.errors import Notice
 from shop_bot.services.money import money
@@ -83,12 +84,6 @@ async def buy(
         item = await uow.catalog.free_item(product.id) if product.delivery == "auto" else None
         if product.delivery == "auto" and item is None:
             raise Notice("Товар закончился. Загляните позже.")
-        if not await uow.users.spend(user.id, quote.total):
-            fmt = await money(uow)
-            raise Notice(
-                f"Недостаточно средств: нужно {fmt(quote.total)}, на балансе "
-                f"{fmt(user.balance_cents)}. Пополните баланс в профиле."
-            )
         order = await uow.orders.add(
             Order(
                 user_id=user.id,
@@ -103,12 +98,27 @@ async def buy(
                 stock_fields=list(product.stock_fields) if item else [],
             )
         )
+        await _charge(uow, user, order)
         if item is not None:
             item.order_id = order.id
-        order.ref_bonus_cents = await _pay_referrer(uow, user, quote.total)
+        order.ref_bonus_cents = await _pay_referrer(uow, user, order)
         await _spend_promo(uow, user, promo)
         await uow.commit()
         return order
+
+
+async def _charge(uow: Uow, user: User, order: Order) -> None:
+    """Debit the order total; without enough money the order is dropped with the transaction."""
+    have = user.balance_cents
+    try:
+        await uow.users.add_balance(user.id, -order.total_cents, kind="purchase", order_id=order.id)
+    except InsufficientFunds:
+        await uow.rollback()
+        fmt = await money(uow)
+        raise Notice(
+            f"Недостаточно средств: нужно {fmt(order.total_cents)}, на балансе "
+            f"{fmt(have)}. Пополните баланс в профиле."
+        ) from None
 
 
 async def _spend_promo(uow: Uow, user: User, promo: Promo | None) -> None:
@@ -119,13 +129,13 @@ async def _spend_promo(uow: Uow, user: User, promo: Promo | None) -> None:
             row.uses += 1
 
 
-async def _pay_referrer(uow: Uow, user: User, total: int) -> int:
+async def _pay_referrer(uow: Uow, user: User, order: Order) -> int:
     """The referrer earns a percent of what the referee actually paid for goods."""
     if user.referrer_id is None or await uow.users.get(user.referrer_id) is None:
         return 0
-    bonus = percent_of(total, await uow.settings.get_int("ref_percent"))
+    bonus = percent_of(order.total_cents, await uow.settings.get_int("ref_percent"))
     if bonus > 0:
-        await uow.users.add_balance(user.referrer_id, bonus, referral=True)
+        await uow.users.add_balance(user.referrer_id, bonus, kind="referral", order_id=order.id)
     return bonus
 
 
@@ -134,10 +144,14 @@ async def refund(uow: Uow, order: Order) -> bool:
         await uow.refresh(order)
         if order.status == "cancelled":
             return False
-        await uow.users.add_balance(order.user_id, order.total_cents)
+        await uow.users.add_balance(
+            order.user_id, order.total_cents, kind="refund", order_id=order.id
+        )
         buyer = await uow.users.get(order.user_id)
         if order.ref_bonus_cents and buyer is not None and buyer.referrer_id is not None:
-            await uow.users.take_back_referral(buyer.referrer_id, order.ref_bonus_cents)
+            await uow.users.take_back_referral(
+                buyer.referrer_id, order.ref_bonus_cents, order_id=order.id
+            )
         order.status = "cancelled"
         await uow.commit()
         return True
