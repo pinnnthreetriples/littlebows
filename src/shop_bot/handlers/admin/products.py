@@ -1,14 +1,11 @@
-from aiogram.types import MessageEntity
-
 from shop_bot.db.models.catalog import Product
 from shop_bot.handlers.admin.common import AdminInput, adm, home, panel, section, send_copy
-from shop_bot.handlers.admin.product_fields import FIELD_ACTIONS
+from shop_bot.handlers.admin.product_fields import FIELD_ACTIONS, stock_text
 from shop_bot.handlers.context import Ctx, open_view
 from shop_bot.keyboards.builder import PLAIN, cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.actions import STYLE_LABELS
 from shop_bot.services.entities import (
-    join_lines,
     load_entities,
     shift_entities,
     utf16_len,
@@ -20,7 +17,7 @@ from shop_bot.services.pagination import paginate
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.shop import LABELS, button_icon, button_name, label
-from shop_bot.services.stock_fields import render_units, template_text
+from shop_bot.services.stock_fields import template_text
 
 PER_PAGE = 8
 STOCK_PREVIEW = 5
@@ -124,12 +121,6 @@ async def item_panel(ctx: Ctx, product: Product, note: str = "") -> Rendered:
     return rendered
 
 
-def _preview(product: Product, preview: list[str]) -> list[tuple[str, list[MessageEntity]]]:
-    if product.stock_fields:
-        return [render_units(product.stock_fields, preview)]
-    return [(f"• {item}", []) for item in preview]
-
-
 async def stock_panel(ctx: Ctx, product: Product, from_card: bool) -> Rendered:
     left = await ctx.uow.catalog.stock_left(product.id)
     preview = await ctx.uow.catalog.stock_preview(product.id, STOCK_PREVIEW)
@@ -140,17 +131,7 @@ async def stock_panel(ctx: Ctx, product: Product, from_card: bool) -> Rendered:
         [cb("🧹 Очистить склад", adm("products", "clearstock", pid, value=value), "danger")],
         [cb("⬅️ Назад", adm("products", "view" if from_card else "item", pid))],
     ]
-    head = "📦 Склад «"
-    title = f"{head}{product.name}»: {left} шт."
-    lines: list[tuple[str, list[MessageEntity]]] = [
-        (title, shift_entities(product.name_entities, utf16_len(head)))
-    ]
-    if preview:
-        lines += [("", []), ("Ближайшие к выдаче:", []), *_preview(product, preview)]
-    if product.delivery != "auto":
-        note = "Сейчас выдача ручная. Добавленные единицы включат выдачу со склада."
-        lines += [("", []), (note, [])]
-    text, entities = join_lines(lines)
+    text, entities = stock_text(product, left, preview)
     rendered = panel(text, rows)
     rendered.entities = entities
     return rendered

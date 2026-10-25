@@ -1,19 +1,52 @@
 """The field template of a product's stock lines: a screen to look at it, set it or drop it."""
 
+from aiogram.types import MessageEntity
+
 from shop_bot.db.models.catalog import Product
 from shop_bot.handlers.admin.common import adm, panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.entities import join_lines, shift_entities, utf16_len
+from shop_bot.services.limits import TEXT_LIMIT
 from shop_bot.services.render import Rendered
-from shop_bot.services.stock_fields import SEPARATOR, numbered_template
+from shop_bot.services.stock_fields import SEPARATOR, numbered_template, render_units
 
 FIELDS_HINT = (
     "Одна строка — одно поле: «<премиум-эмодзи> Название». Порядок строк тот же, что у частей "
     f"строки склада, разделённых «{SEPARATOR}». Например, для "
     f"«+79001234567{SEPARATOR}login{SEPARATOR}pass» нужны три строки."
 )
+
+
+def _preview(product: Product, preview: list[str]) -> list[tuple[str, list[MessageEntity]]]:
+    if product.stock_fields:
+        return [render_units(product.stock_fields, preview)]
+    return [(f"• {item}", []) for item in preview]
+
+
+def stock_text(product: Product, left: int, preview: list[str]) -> tuple[str, list[MessageEntity]]:
+    """The screen text; the preview loses its last units until it fits Telegram's limit, since
+    cutting the text would break the entities."""
+    head = "📦 Склад «"
+    title = (
+        f"{head}{product.name}»: {left} шт.",
+        shift_entities(product.name_entities, utf16_len(head)),
+    )
+    note = []
+    if product.delivery != "auto":
+        note = [
+            ("", []),
+            ("Сейчас выдача ручная. Добавленные единицы включат выдачу со склада.", []),
+        ]
+    for shown in range(len(preview), -1, -1):
+        body = [("", []), ("Ближайшие к выдаче:", []), *_preview(product, preview[:shown])]
+        if shown < len(preview):
+            body.append((f"… и ещё {left - shown} на складе", []))
+        text, entities = join_lines([title, *(body if preview else []), *note])
+        if utf16_len(text) <= TEXT_LIMIT:
+            break
+    return text, entities
 
 
 async def fields_panel(product: Product, from_card: bool) -> Rendered:

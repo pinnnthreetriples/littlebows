@@ -18,14 +18,9 @@ async def goods_screen(
 ) -> Rendered:
     """The screen `key` with `head` and the goods; Telegram's length limit never cuts them."""
     # One purchase is one unit; without a template the content is shown as it is.
-    text, entities = (
-        render_unit(1, order.stock_fields, order.content)
-        if order.stock_fields
-        else (
-            order.content,
-            [],
-        )
-    )
+    text, entities = order.content, []
+    if order.stock_fields:
+        text, entities = render_unit(1, order.stock_fields, order.content)
     shift = utf16_len(f"{head}\n")
     moved = [e.model_copy(update={"offset": e.offset + shift}) for e in entities]
     rendered = await compose(uow, key, tail=f"{head}\n{text}", tail_entities=moved, admin=admin)

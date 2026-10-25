@@ -2,6 +2,8 @@ from aiogram.types import MessageEntity
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services.entities import utf16_len
+from shop_bot.services.limits import TEXT_LIMIT
 from tests.handlers.harness import MESSAGE_METHODS, USER_ID, Chatter
 
 EMOJI_ID = "5368324170671202286"
@@ -146,3 +148,26 @@ async def test_buyer_sees_templated_unit_and_order_keeps_snapshot(
     await client.press("📜 История заказов")
     await client.press("№1")
     assert "Товар 1\n🆔 Телефон: +7900\nЛогин: vasya" in client.text()
+
+
+async def test_long_preview_drops_trailing_units_to_fit_the_limit(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    fields = [{"name": f"{n:02} " + "Я" * 61, "entities": []} for n in range(20)]
+    unit = ":".join("v" * 40 for _ in fields)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        product = await uow.catalog.product(2)
+        assert product is not None
+        product.stock_fields, product.delivery = fields, "auto"
+        await uow.catalog.add_stock(2, [unit] * 7)
+        await uow.commit()
+    await _open_stock(admin)
+    text = admin.text()
+    assert utf16_len(text) <= TEXT_LIMIT
+    assert "\nТовар 1\n" in text and "Товар 5" not in text
+    shown = text.count("\nТовар ")
+    assert text.endswith(f"… и ещё {7 - shown} на складе")
+    entities = _sent_entities(admin)
+    assert entities and all(e.offset + e.length <= utf16_len(text) for e in entities)
+    assert {_slice(text, e) for e in entities if e.type == "code"} == {"v" * 40}
