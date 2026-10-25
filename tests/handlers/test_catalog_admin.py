@@ -111,6 +111,7 @@ async def test_admin_changes_client_balance(admin: Chatter, client: Chatter, ses
     await admin.say("@tester")
     await admin.press("💰 Изменить баланс")
     await admin.say("7.5")
+    await admin.press("Без комментария")
     assert "Баланс: $7.50 (≈ 750 ₽)" in admin.text()
     await admin.press("💰 Изменить баланс")
     await admin.say("-10")

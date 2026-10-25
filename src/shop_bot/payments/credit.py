@@ -49,7 +49,7 @@ async def credit(
             values["stars_charge_id"] = charge_id
         if not await uow.topups.claim(topup.id, PAYABLE, **values):
             return await _lost(uow)
-        await uow.users.add_balance(user.id, amount)
+        await uow.users.add_balance(user.id, amount, kind="topup", topup_id=topup.id)
         await uow.commit()
         return Credit("paid")
 

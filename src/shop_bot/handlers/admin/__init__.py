@@ -10,6 +10,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     common,
     crud,
     labels,
+    ledger,
     looks,
     menu,
     orders,
