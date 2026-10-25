@@ -49,6 +49,14 @@ class CatalogRepo:
         )
         return list((await self.session.scalars(stmt)).all())
 
+    async def unsold_contents(self, product_id: int) -> list[str]:
+        stmt = (
+            select(StockItem.content)
+            .where(StockItem.product_id == product_id, StockItem.order_id.is_(None))
+            .order_by(StockItem.id)
+        )
+        return list((await self.session.scalars(stmt)).all())
+
     async def add_stock(self, product_id: int, lines: list[str]) -> None:
         self.session.add_all(StockItem(product_id=product_id, content=line) for line in lines)
         await self.session.flush()

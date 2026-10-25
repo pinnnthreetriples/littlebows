@@ -13,9 +13,10 @@ from shop_bot.services.render import Rendered
 from shop_bot.services.stock_fields import SEPARATOR, numbered_template, render_units
 
 FIELDS_HINT = (
-    "Одна строка — одно поле: «<премиум-эмодзи> Название». Порядок строк тот же, что у частей "
-    f"строки склада, разделённых «{SEPARATOR}». Например, для "
-    f"«+79001234567{SEPARATOR}login{SEPARATOR}pass» нужны три строки."
+    "Полей должно быть столько же, сколько частей строки склада, разделённых "
+    f"«{SEPARATOR}», и в том же порядке.\n"
+    "Вариант 1: одной строкой пришлите премиум-эмодзи по порядку частей — 📞🔒🛡🗓🤡.\n"
+    "Вариант 2: по строке на поле — эмодзи и название, например «📞 Телефон»."
 )
 
 
@@ -60,7 +61,8 @@ async def fields_panel(product: Product, from_card: bool) -> Rendered:
     title = f"{head}{product.name}»"
     lines = [(title, shift_entities(product.name_entities, utf16_len(head))), ("", [])]
     if product.stock_fields:
-        lines += [("Поля по порядку:", []), numbered_template(product.stock_fields)]
+        count = f"Полей: {len(product.stock_fields)}. По порядку:"
+        lines += [(count, []), numbered_template(product.stock_fields)]
     else:
         lines.append(("Шаблона нет: строки склада выдаются как есть.", []))
     lines += [("", []), (FIELDS_HINT, [])]

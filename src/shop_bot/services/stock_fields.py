@@ -7,11 +7,13 @@ from shop_bot.services.entities import (
     join_lines,
     load_entities,
     shift_entities,
+    strip_custom_emoji,
     utf16_len,
 )
 
 SEPARATOR = ":"
 MAX_REJECTED_SHOWN = 10
+MIN_EMOJI_FIELDS = 2
 Rendered = tuple[str, list[MessageEntity]]
 
 
@@ -19,9 +21,24 @@ def _inside(entity: MessageEntity, start: int, end: int) -> bool:
     return entity.offset >= start and entity.offset + entity.length <= end
 
 
-def parse_template(text: str, entities: list[MessageEntity] | None) -> list[dict]:
+def _slice(text: str, start: int, length: int) -> str:
+    data = text.encode("utf-16-le")
+    return data[start * 2 : (start + length) * 2].decode("utf-16-le")
+
+
+def _emoji_fields(text: str, emoji: list[MessageEntity]) -> list[dict]:
+    """One field per premium emoji: its placeholder is the name, whatever sits between is dropped."""
+    return [
+        {
+            "name": _slice(text, e.offset, e.length),
+            "entities": custom_emoji_entities([e.model_copy(update={"offset": 0})]),
+        }
+        for e in emoji
+    ]
+
+
+def _line_fields(text: str, emoji: list[MessageEntity]) -> list[dict]:
     """One field per non-empty line; the leading spaces stay so the emoji offsets are valid."""
-    emoji = [e for e in entities or [] if e.type == "custom_emoji"]
     fields, start = [], 0
     for raw in text.split("\n"):
         line = raw.rstrip()
@@ -32,6 +49,16 @@ def parse_template(text: str, entities: list[MessageEntity] | None) -> list[dict
             fields.append({"name": line, "entities": custom_emoji_entities(kept)})
         start += utf16_len(raw) + 1
     return fields
+
+
+def parse_template(text: str, entities: list[MessageEntity] | None) -> list[dict]:
+    """Either a line per field («<emoji> Название») or one line of two or more premium emoji,
+    each of which is a field."""
+    emoji = sorted((e for e in entities or [] if e.type == "custom_emoji"), key=lambda e: e.offset)
+    one_line = sum(1 for raw in text.split("\n") if raw.strip()) == 1
+    if one_line and len(emoji) >= MIN_EMOJI_FIELDS:
+        return _emoji_fields(text, emoji)
+    return _line_fields(text, emoji)
 
 
 def split_unit(content: str, fields: list[dict]) -> list[str] | None:
@@ -46,10 +73,15 @@ def _code(offset: int, value: str) -> list[MessageEntity]:
 
 
 def _field_line(field: dict, value: str) -> Rendered:
+    """«<emoji> Название: значение»; a field of premium emoji alone has no colon."""
     name = str(field["name"])
-    text = f"{name}{SEPARATOR} {value}"
-    entities = load_entities(field.get("entities")) + _code(utf16_len(name) + 2, value)
-    return text, entities
+    glue = " " if emoji_only(field) else f"{SEPARATOR} "
+    entities = load_entities(field.get("entities")) + _code(utf16_len(name + glue), value)
+    return f"{name}{glue}{value}", entities
+
+
+def emoji_only(field: dict) -> bool:
+    return not strip_custom_emoji(str(field["name"]), field.get("entities"))
 
 
 def render_unit(number: int, fields: list[dict], content: str) -> Rendered:
@@ -100,3 +132,13 @@ def rejected_report(rejected: list[int], parts: int) -> str:
     more = len(rejected) - MAX_REJECTED_SHOWN
     tail = f" и ещё {more}" if more > 0 else ""
     return f"Не добавлены строки, где частей через «{SEPARATOR}» не {parts}: {shown}{tail}."
+
+
+def mismatch_note(fields: list[dict], contents: list[str]) -> str:
+    """The reply to a saved template, with how many unsold lines do not fit it."""
+    saved = f"Шаблон сохранён, полей: {len(fields)}."
+    bad = sum(1 for content in contents if split_unit(content, fields) is None)
+    if not bad:
+        return saved
+    unfit = f"Не подходят под шаблон {bad} из {len(contents)} строк на складе"
+    return f"{saved} {unfit} — они показываются как есть."
