@@ -22,10 +22,10 @@ LOOK_SCREENS: dict[str, tuple[str, ...]] = {
     "pager_next": ("catalog",),
     "orders": ("orders",),
     "amounts": ("topup_amount",),
-    "pay_go": ("topup_amount",),
-    "pay_check": ("topup_amount",),
-    "pay_new": ("topup_amount",),
-    "pay_back": ("topup_amount",),
+    "pay_go": ("topup_invoice",),
+    "pay_check": ("topup_invoice",),
+    "pay_new": ("topup_invoice",),
+    "pay_back": ("topup_invoice",),
 }
 DEFAULT_STYLES = {"pay_go": "success", "pay_new": "success"}
 DEFAULT_TEXTS = {"pager_prev": "◀️", "pager_next": "▶️"}

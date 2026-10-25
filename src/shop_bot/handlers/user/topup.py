@@ -1,25 +1,22 @@
-from typing import cast
-
 from aiogram import F, Router
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
-from shop_bot.db.models.shop import TopUp
 from shop_bot.handlers.context import Ctx, make_ctx, open_view, run, view
+from shop_bot.handlers.user.invoice import expired_screen, invoice_screen
 from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import AdmCb, AmountCb, SysCb, TopUpMethod
+from shop_bot.keyboards.callbacks import AdmCb, AmountCb, TopUpMethod
 from shop_bot.payments.errors import PaymentError
 from shop_bot.services import throttle
 from shop_bot.services.errors import Notice
 from shop_bot.services.money import money
 from shop_bot.services.notify import topup_credited, topup_underpaid
 from shop_bot.services.pricing import CENTS, parse_amounts, parse_money, usd
-from shop_bot.services.render import BtnSpec, Rendered, Rows
+from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import admin_row, compose
 from shop_bot.services.topup import (
     check_amount,
     ensure_available,
-    minutes_left,
     new_topup,
     poll_topup,
     provider,
@@ -27,7 +24,6 @@ from shop_bot.services.topup import (
 
 SOON = "Этот способ появится совсем скоро. Пока пополните криптовалютой или через CryptoBot."
 NOT_YET = "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут."
-EXPIRED = "Срок действия счёта истёк. Создайте новый — это займёт секунду."
 
 
 class TopUpState(StatesGroup):
@@ -88,53 +84,6 @@ async def _amount_admin_rows(ctx: Ctx, minimum: int) -> Rows:
 @view("topup_sbp")
 async def coming_soon(_ctx: Ctx) -> Rendered:
     raise Notice(SOON)
-
-
-def _minutes_word(n: int) -> str:
-    if n % 100 in range(11, 15) or n % 10 in (0, 5, 6, 7, 8, 9):
-        return "минут"
-    return "минуту" if n % 10 == 1 else "минуты"
-
-
-async def expired_screen(ctx: Ctx, topup: TopUp) -> Rendered:
-    """The invoice is dead: one tap makes a new one for the same amount and method."""
-    rendered = await compose(ctx.uow, "topup_amount", body=("", []), tail=EXPIRED)
-    again = AmountCb(cents=topup.amount_cents, method=cast(TopUpMethod, topup.method))
-    rendered.rows = [
-        [cb("🔁 Создать новый счёт", again.pack(), look="pay_new")],
-        [cb("⬅️ Другой способ", SysCb(name="topup").pack(), look="pay_back")],
-    ]
-    return rendered
-
-
-async def invoice_screen(ctx: Ctx, topup: TopUp) -> Rendered:
-    fmt = await money(ctx.uow)
-    stars = f" — {topup.stars:,} ⭐".replace(",", " ") if topup.stars else ""
-    validity = ""
-    if topup.method != "stars":
-        left = minutes_left(topup, await ctx.uow.settings.get_int("invoice_minutes"))
-        validity = f"Счёт действует {left} {_minutes_word(left)}.\n"
-    rendered = await compose(
-        ctx.uow,
-        "topup_amount",
-        body=("", []),
-        tail=(
-            f"Счёт на {fmt(topup.amount_cents)}{stars}.\n{validity}"
-            "После оплаты нажмите «Проверить оплату» — баланс пополнится автоматически."
-        ),
-    )
-    rendered.rows = [
-        [BtnSpec("💳 Перейти к оплате", url=topup.pay_url, look="pay_go")],
-        [
-            cb(
-                "🔄 Проверить оплату",
-                SysCb(name="check_topup", arg=topup.id).pack(),
-                look="pay_check",
-            )
-        ],
-        [cb("⬅️ Другой способ", SysCb(name="topup").pack(), look="pay_back")],
-    ]
-    return rendered
 
 
 async def _create(ctx: Ctx, amount: int) -> Rendered:
