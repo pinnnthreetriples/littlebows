@@ -43,11 +43,9 @@ async def on_paid(message: Message, uow: Uow, config: Settings, shop_bot: Bot) -
         return
     sender = message.from_user
     payer_id = sender.id if sender is not None and not sender.is_bot else None
-    reply = await stars_paid(uow, shop_bot, config, payment, payer_id)
-    try:
-        await message.answer(reply)
-    except TelegramAPIError as failure:
-        logger.info("Stars payment reply not delivered: %s", failure)
+    # The client hears only from the shop bot («✅ Баланс пополнен»); this bot stays silent.
+    outcome = await stars_paid(uow, shop_bot, config, payment, payer_id)
+    logger.info("Stars payment %s: %s", payment.telegram_payment_charge_id, outcome)
 
 
 def build_stars_router() -> Router:

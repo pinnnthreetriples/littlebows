@@ -104,7 +104,7 @@ async def save(uow: Uow, received: Received) -> tuple[StarsPayment, bool]:
 async def stars_paid(
     uow: Uow, bot: Bot, config: Settings, payment: SuccessfulPayment, payer_id: int | None
 ) -> str:
-    """Saves and credits the payment; notifies through the shop bot. Returns the stars-bot reply."""
+    """Saves and credits the payment; notifies through the shop bot. Returns the outcome."""
     received = Received.of(payment, payer_id)
     ok, saved = await _retrying(uow, partial(save, uow, received), RETRY_DELAYS)
     if not ok or saved is None:
