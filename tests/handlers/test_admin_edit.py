@@ -164,14 +164,14 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
 async def test_screen_hub_groups_text_photo_and_buttons(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    await admin.press("Сумма пополнения")
-    assert admin.text().startswith("Экран «Сумма пополнения»")
+    await admin.press("Счёт на оплату")
+    assert admin.text().startswith("Экран «Счёт на оплату»")
     assert {"✏️ Текст", "🖼 Картинка", "🔘 Кнопки экрана"} <= set(admin.buttons())
     await admin.press("🔘 Кнопки экрана")
     assert "⚙️ Проверить оплату" in admin.buttons()
     await admin.press("⚙️ Проверить оплату")
     await admin.press("⬅️ К кнопкам экрана")
-    assert admin.text().startswith("Кнопки экрана «Сумма пополнения»")
+    assert admin.text().startswith("Кнопки экрана «Счёт на оплату»")
 
 
 async def test_screen_text_can_be_removed(admin: Chatter, client: Chatter, sessionmaker) -> None:

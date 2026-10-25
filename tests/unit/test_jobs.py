@@ -11,16 +11,17 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import TopUp, User
+from shop_bot.payments.credit import Credit
 from shop_bot.repos.uow import Uow
 from shop_bot.services import jobs
+from tests.fake_cryptobot import CB_API, CB_TOKEN, mock_cryptobot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, RecordingSession
 
-ORB = "https://orb.test"
 CONFIG = Settings(
     bot_token=TEST_TOKEN,
     admin_ids=frozenset({ADMIN_ID}),
-    orbchain_api_key="key",
-    orbchain_api_base=ORB,
+    cryptobot_token=CB_TOKEN,
+    cryptobot_api_base=CB_API,
 )
 
 
@@ -64,13 +65,13 @@ async def _run_job(maker: async_sessionmaker, bot: Bot) -> None:
         await jobs.poll_crypto(Uow(session), bot, CONFIG)
 
 
-def _crypto(topup_id: int, track: str, cents: int = 1000, hours: int = 0) -> TopUp:
+def _crypto(topup_id: int, cents: int = 1000, hours: int = 0) -> TopUp:
     return TopUp(
         id=topup_id,
         user_id=USER_ID,
-        method="crypto",
+        method="cryptobot",
         amount_cents=cents,
-        external_id=f"orb:{track}",
+        external_id=f"cb:{topup_id}",
         created_at=_hours_ago(hours),
     )
 
@@ -79,12 +80,11 @@ def _crypto(topup_id: int, track: str, cents: int = 1000, hours: int = 0) -> Top
 async def test_old_invoice_paid_while_the_bot_was_down_is_credited(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, "t1", hours=5))
-    status = respx.get(f"{ORB}/v1/payment/t1").respond(
-        json={"data": {"status": "paid", "amount_usd": "10"}}
-    )
+    await _add_topups(sessionmaker, _crypto(1, hours=5))
+    fake = mock_cryptobot()
+    fake.status = "paid"
     await _run_job(sessionmaker, bot)
-    assert status.called
+    assert fake.polled.called
     assert await _state(sessionmaker, 1) == ("paid", 1000)
 
 
@@ -92,9 +92,8 @@ async def test_old_invoice_paid_while_the_bot_was_down_is_credited(
 async def test_old_unpaid_invoice_expires_after_a_last_check(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, "t1", hours=5), _crypto(2, "t2", hours=0))
-    respx.get(f"{ORB}/v1/payment/t1").respond(json={"data": {"status": "waiting"}})
-    respx.get(f"{ORB}/v1/payment/t2").respond(json={"data": {"status": "waiting"}})
+    await _add_topups(sessionmaker, _crypto(1, hours=5), _crypto(2, hours=0))
+    mock_cryptobot()
     await _run_job(sessionmaker, bot)
     assert await _state(sessionmaker, 1) == ("expired", 0)
     assert await _state(sessionmaker, 2) == ("pending", 0)
@@ -104,33 +103,35 @@ async def test_old_unpaid_invoice_expires_after_a_last_check(
 async def test_old_invoice_is_kept_while_the_provider_is_down(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, "t1", hours=5))
-    respx.get(f"{ORB}/v1/payment/t1").mock(side_effect=httpx.ConnectError("down"))
+    await _add_topups(sessionmaker, _crypto(1, hours=5))
+    mock_cryptobot().polled.mock(side_effect=httpx.ConnectError("down"))
     await _run_job(sessionmaker, bot)
     assert await _state(sessionmaker, 1) == ("pending", 0)
 
 
-@respx.mock
 async def test_underpaid_invoice_is_reported_to_buyer_and_admins(
-    sessionmaker: async_sessionmaker, bot: Bot
+    sessionmaker: async_sessionmaker, bot: Bot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, "t1"))
-    respx.get(f"{ORB}/v1/payment/t1").respond(json={"data": {"status": "paid", "amount_usd": "9"}})
+    # CryptoBot prices in USD and never reports less than the invoice; the report still works.
+    async def short(_uow: Uow, _client: object, _topup: TopUp) -> Credit:
+        return Credit("underpaid", received=900)
+
+    monkeypatch.setattr(jobs, "poll_topup", short)
+    await _add_topups(sessionmaker, _crypto(1))
     await _run_job(sessionmaker, bot)
-    assert await _state(sessionmaker, 1) == ("underpaid", 0)
     buyer, admins = _sent_to(bot, USER_ID), _sent_to(bot, ADMIN_ID)
     assert any("$10" in t and "$9" in t and "не пополнен" in t for t in buyer), buyer
-    assert any("$10" in t and "$9" in t and "orb:t1" in t for t in admins), admins
+    assert any("$10" in t and "$9" in t and "cb:1" in t for t in admins), admins
 
 
 @respx.mock
 async def test_one_malformed_provider_answer_does_not_stop_the_job(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, "a", cents=500), _crypto(2, "b"), _crypto(3, "c"))
-    respx.get(f"{ORB}/v1/payment/a").mock(return_value=httpx.Response(200, text="<html>502"))
-    respx.get(f"{ORB}/v1/payment/b").respond(json={"data": ["not", "an", "object"]})
-    respx.get(f"{ORB}/v1/payment/c").respond(json={"data": {"status": "paid", "amount_usd": "10"}})
+    await _add_topups(sessionmaker, _crypto(1, cents=500), _crypto(2), _crypto(3))
+    odd = httpx.Response(200, json={"ok": True, "result": {"items": ["not an object"]}})
+    fake = mock_cryptobot()
+    fake.by_id = {1: odd, 2: odd, 3: "paid"}
     await _run_job(sessionmaker, bot)
     assert await _state(sessionmaker, 1) == ("pending", 1000)
     assert (await _state(sessionmaker, 2))[0] == "pending"

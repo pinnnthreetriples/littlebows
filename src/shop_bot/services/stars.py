@@ -65,7 +65,7 @@ async def stars_paid(uow: Uow, bot: Bot, config: Settings, payment: SuccessfulPa
         await _not_credited(bot, config, payload, charge_id)
         return "Оплата получена, но сумма не совпала со счётом. Менеджер магазина свяжется с вами."
     try:
-        done = await credit(uow, topup) if topup is not None else None
+        done = await credit(uow, topup, charge_id=charge_id) if topup is not None else None
     except SQLAlchemyError:
         # Telegram never re-sends the payment: the stars are taken, so the admins must know.
         logger.exception("Stars payment %s for %r failed to credit", charge_id, payload)
@@ -73,8 +73,6 @@ async def stars_paid(uow: Uow, bot: Bot, config: Settings, payment: SuccessfulPa
         await _not_credited(bot, config, payload, charge_id)
         return "Оплата получена, но зачислить её не удалось. Менеджер магазина свяжется с вами."
     if topup is not None and done is not None and done.result == "paid":
-        topup.stars_charge_id = charge_id
-        await uow.commit()
         await topup_credited(bot, config, uow, topup)
         return PAID_REPLY
     if topup is not None and topup.stars_charge_id == charge_id:

@@ -6,7 +6,6 @@ from shop_bot.db.models.content import Setting
 DEFAULTS: dict[str, str] = {
     "promo_enabled": "1",
     "per_page": "8",
-    "crypto_enabled": "1",
     "cryptobot_enabled": "1",
     "stars_enabled": "1",
     "star_price_usd": "0.013",

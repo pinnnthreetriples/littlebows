@@ -7,7 +7,6 @@ SYS_LABELS: dict[str, str] = {
     "orders": "История заказов",
     "promo": "Активация промокода",
     "topup": "Пополнить баланс",
-    "topup_crypto": "Пополнение криптой (OrbChain)",
     "topup_cryptobot": "Пополнение через CryptoBot",
     "topup_stars": "Пополнение звёздами",
     "topup_sbp": "Пополнение по СБП",

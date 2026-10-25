@@ -16,9 +16,6 @@ class Settings(BaseSettings):
     timezone: str = "Europe/Moscow"
     seed_demo: bool = False
 
-    orbchain_api_key: SecretStr | None = None
-    orbchain_api_base: str = ""
-
     cryptobot_token: SecretStr | None = None
     cryptobot_api_base: str = ""
 
@@ -31,9 +28,7 @@ class Settings(BaseSettings):
             return frozenset(int(part) for part in value.replace(" ", "").split(",") if part)
         return value
 
-    @field_validator(
-        "admin_chat_id", "orbchain_api_key", "cryptobot_token", "stars_bot_token", mode="before"
-    )
+    @field_validator("admin_chat_id", "cryptobot_token", "stars_bot_token", mode="before")
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value

@@ -2,9 +2,7 @@
 
 import re
 from datetime import datetime
-from itertools import count
 
-import httpx
 import pytest
 import respx
 from aiogram import Bot
@@ -16,10 +14,9 @@ from shop_bot.keyboards.callbacks import AdmCb, AmountCb, SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.jobs import tick
-from shop_bot.services.topup import TOO_MANY_OPEN
+from tests.fake_cryptobot import CB_API, CB_TOKEN, mock_cryptobot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
-API = "https://orb.test"
 FRIEND_ID = 2002
 
 
@@ -29,22 +26,9 @@ def config() -> Settings:
         bot_token=TEST_TOKEN,
         admin_ids=frozenset({ADMIN_ID}),
         seed_demo=True,
-        orbchain_api_key="key",
-        orbchain_api_base=API,
+        cryptobot_token=CB_TOKEN,
+        cryptobot_api_base=CB_API,
     )
-
-
-def _mock_orbchain(status: str = "waiting") -> tuple[respx.Route, respx.Route]:
-    ids = count(1)
-
-    def created(_request: httpx.Request) -> httpx.Response:
-        n = next(ids)
-        return httpx.Response(200, json={"data": {"track_id": f"t{n}", "payment_url": "https://p"}})
-
-    create = respx.post(f"{API}/v1/payment/invoice").mock(side_effect=created)
-    poll = respx.get(url__regex=rf"{re.escape(API)}/v1/payment/t\d+")
-    poll.respond(json={"data": {"status": status}})
-    return create, poll
 
 
 async def _open_count(maker) -> int:
@@ -57,49 +41,57 @@ async def _open_count(maker) -> int:
 async def test_buyer_cannot_open_unlimited_invoices(
     bot: Bot, client: Chatter, sessionmaker, config: Settings
 ) -> None:
-    create, poll = _mock_orbchain()
+    fake = mock_cryptobot()
     await client.say("/start")
     for cents in (500, 1000, 2000):
-        await client.press_data(AmountCb(cents=cents, method="crypto").pack())
+        await client.press_data(AmountCb(cents=cents, method="cryptobot").pack())
     for _ in range(30):  # the same sum again shows the open invoice, no new one
-        await client.press_data(AmountCb(cents=500, method="crypto").pack())
+        await client.press_data(AmountCb(cents=500, method="cryptobot").pack())
         assert "Счёт на $5" in client.text()
-    await client.press_data(AmountCb(cents=5000, method="crypto").pack())
-    assert client.alerts()[-1] == TOO_MANY_OPEN
+    await client.press_data(AmountCb(cents=5000, method="cryptobot").pack())
+    assert "У вас есть неоплаченные счета:" in client.text()
+    assert "✖️ Отменить все и создать на $50" in client.buttons()
     await tick(bot, sessionmaker, config)
-    assert (await _open_count(sessionmaker), create.call_count, poll.call_count) == (3, 3, 3)
+    assert (await _open_count(sessionmaker), fake.created.call_count, fake.polled.call_count) == (
+        3,
+        3,
+        3,
+    )
 
 
 @respx.mock
 async def test_stale_invoices_do_not_count_against_the_limit(client: Chatter, sessionmaker) -> None:
-    create, _ = _mock_orbchain()
+    fake = mock_cryptobot()
     await client.say("/start")
     async with sessionmaker() as session:
         session.add_all(
             TopUp(
-                user_id=USER_ID, method="crypto", amount_cents=500, created_at=datetime(2020, 1, 1)
+                user_id=USER_ID,
+                method="cryptobot",
+                amount_cents=500,
+                created_at=datetime(2020, 1, 1),
             )
             for _ in range(3)
         )
         await session.commit()
-    await client.press_data(AmountCb(cents=500, method="crypto").pack())
-    assert create.call_count == 1 and "Счёт на $5" in client.text()
+    await client.press_data(AmountCb(cents=500, method="cryptobot").pack())
+    assert fake.created.call_count == 1 and "Счёт на $5" in client.text()
 
 
 @respx.mock
 async def test_invoice_and_check_buttons_have_a_cooldown(
     client: Chatter, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    create, poll = _mock_orbchain()
+    fake = mock_cryptobot()
     monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 60.0)
     await client.say("/start")
-    await client.press_data(AmountCb(cents=500, method="crypto").pack())
-    await client.press_data(AmountCb(cents=1000, method="crypto").pack())
-    assert create.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
+    await client.press_data(AmountCb(cents=500, method="cryptobot").pack())
+    await client.press_data(AmountCb(cents=1000, method="cryptobot").pack())
+    assert fake.created.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
     check = SysCb(name="check_topup", arg=1).pack()
     await client.press_data(check)
     await client.press_data(check)
-    assert poll.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
+    assert fake.polled.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
 
 
 async def _new_promo(admin: Chatter, sessionmaker) -> PromoCode:
@@ -149,11 +141,11 @@ def test_promo_lock_is_lifted_after_its_time() -> None:
 async def test_alt_account_topup_does_not_mint_money(
     dp, bot: Bot, client: Chatter, sessionmaker, config: Settings
 ) -> None:
-    _mock_orbchain(status="paid")
+    mock_cryptobot().status = "paid"
     alt = Chatter(dp, bot, client.session, FRIEND_ID)
     await client.say("/start")
     await alt.say(f"/start ref{USER_ID}")  # the buyer's own second account
-    await alt.press_data(AmountCb(cents=10_000, method="crypto").pack())
+    await alt.press_data(AmountCb(cents=10_000, method="cryptobot").pack())
     await tick(bot, sessionmaker, config)
     async with sessionmaker() as session:
         uow = Uow(session)

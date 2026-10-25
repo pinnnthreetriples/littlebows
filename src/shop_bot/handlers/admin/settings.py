@@ -34,7 +34,6 @@ class Option:
 
 
 OPTIONS = (
-    Option("crypto_enabled", "Пополнение криптой (OrbChain)", "bool"),
     Option("cryptobot_enabled", "Пополнение через CryptoBot", "bool"),
     Option("stars_enabled", "Пополнение звёздами (Telegram Stars)", "bool"),
     Option(
@@ -94,7 +93,6 @@ GROUPS = {
     "pay": (
         "💳 Пополнение баланса",
         (
-            "crypto_enabled",
             "cryptobot_enabled",
             "stars_enabled",
             "star_price_usd",

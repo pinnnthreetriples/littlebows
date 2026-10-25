@@ -12,7 +12,10 @@ LOOKS: dict[str, str] = {
     "amounts": "Суммы пополнения",
     "pay_go": "Перейти к оплате",
     "pay_check": "Проверить оплату",
+    "pay_new": "Создать новый счёт",
     "pay_back": "Другой способ пополнения",
+    "pay_resume": "Продолжить оплату счёта",
+    "pay_cancel": "Отменить счета и создать новый",
 }
 LOOK_SCREENS: dict[str, tuple[str, ...]] = {
     "items": ("catalog",),
@@ -21,11 +24,19 @@ LOOK_SCREENS: dict[str, tuple[str, ...]] = {
     "pager_next": ("catalog",),
     "orders": ("orders",),
     "amounts": ("topup_amount",),
-    "pay_go": ("topup_amount",),
-    "pay_check": ("topup_amount",),
-    "pay_back": ("topup_amount",),
+    "pay_go": ("topup_invoice",),
+    "pay_check": ("topup_invoice",),
+    "pay_new": ("topup_invoice",),
+    "pay_back": ("topup_invoice",),
+    "pay_resume": ("topup_invoice",),
+    "pay_cancel": ("topup_invoice",),
 }
-DEFAULT_STYLES = {"pay_go": "success"}
+DEFAULT_STYLES = {
+    "pay_go": "success",
+    "pay_new": "success",
+    "pay_resume": "success",
+    "pay_cancel": "danger",
+}
 DEFAULT_TEXTS = {"pager_prev": "◀️", "pager_next": "▶️"}
 FALLBACK = {"pager_prev": "pager", "pager_count": "pager", "pager_next": "pager"}
 SLOT_LOOKS = {"items": "items", "orders": "orders", "amounts": "amounts"}

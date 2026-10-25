@@ -8,11 +8,9 @@ from shop_bot.config import Settings
 from shop_bot.keyboards.callbacks import AdmCb, SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.jobs import tick
+from tests.fake_cryptobot import CB_API, CB_TOKEN, mock_cryptobot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
-API = "https://orb.test"
-CB_API = "https://cb.test/api"
-CB_TOKEN = "cb-token"  # noqa: S105 - fake test token
 FRIEND_ID = 2002
 
 
@@ -22,8 +20,6 @@ def config() -> Settings:
         bot_token=TEST_TOKEN,
         admin_ids=frozenset({ADMIN_ID}),
         seed_demo=True,
-        orbchain_api_key="key",
-        orbchain_api_base=API,
         cryptobot_token=CB_TOKEN,
         cryptobot_api_base=CB_API,
     )
@@ -52,31 +48,23 @@ def _sent_to(chatter: Chatter, chat_id: int) -> list[str]:
     ]
 
 
-def _mock_invoice() -> respx.Route:
-    respx.post(f"{API}/v1/payment/invoice").respond(
-        json={"data": {"track_id": "t9", "payment_url": "https://pay/t9"}}
-    )
-    return respx.get(f"{API}/v1/payment/t9")
-
-
 async def _open_amounts(client: Chatter) -> None:
     await client.say("/start")
     await client.press("👤 Профиль")
     await client.press("💳 Пополнить баланс")
-    await client.press("💎 Криптовалюта")
+    await client.press("🤖 CryptoBot")
 
 
 @respx.mock
-async def test_crypto_topup_credits_balance(client: Chatter, sessionmaker) -> None:
+async def test_topup_credits_balance(client: Chatter, sessionmaker) -> None:
     await _set(sessionmaker, usd_rate_manual="100")
-    status = _mock_invoice()
-    status.respond(json={"data": {"status": "waiting"}})
+    fake = mock_cryptobot()
     await _open_amounts(client)
     await client.press("$10 ")
     assert "Счёт на $10 (≈ 1 000 ₽)" in client.text()
     await client.press("🔄 Проверить оплату")
     assert any("ещё не поступила" in a for a in client.alerts())
-    status.respond(json={"data": {"status": "paid"}})
+    fake.status = "paid"
     await client.press("🔄 Проверить оплату")
     assert "Баланс: $10 (≈ 1 000 ₽)" in client.text()
     assert any("Пополнение $10 (≈ 1 000 ₽)" in t for t in _sent_to(client, ADMIN_ID))
@@ -86,7 +74,7 @@ async def test_crypto_topup_credits_balance(client: Chatter, sessionmaker) -> No
 @respx.mock
 async def test_custom_amount_and_minimum(client: Chatter, sessionmaker) -> None:
     await _set(sessionmaker, usd_rate_manual="100")
-    _mock_invoice().respond(json={"data": {"status": "waiting"}})
+    mock_cryptobot()
     await _open_amounts(client)
     await client.say("0.5")
     sent = [c.text or "" for c in client.session.calls if type(c).__name__ == "SendMessage"]
@@ -152,13 +140,13 @@ async def test_referrer_earns_on_purchases_not_topups(
     dp, bot: Bot, admin: Chatter, client: Chatter, sessionmaker, config: Settings
 ) -> None:
     await _set(sessionmaker, usd_rate_manual="100")
-    _mock_invoice().respond(json={"data": {"status": "paid"}})
+    mock_cryptobot().status = "paid"
     friend = Chatter(dp, bot, client.session, FRIEND_ID)
     await client.say("/start")
     await friend.say(f"/start ref{USER_ID}")
     await friend.press("👤 Профиль")
     await friend.press("💳 Пополнить баланс")
-    await friend.press("💎 Криптовалюта")
+    await friend.press("🤖 CryptoBot")
     await friend.press("$20 ")
     await tick(bot, sessionmaker, config)
     assert (await _user(sessionmaker, FRIEND_ID)).balance_cents == 2000

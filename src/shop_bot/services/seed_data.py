@@ -75,7 +75,6 @@ SCREENS: dict[str, dict] = {
         "title": "Пополнение баланса",
         "text": "Выберите способ пополнения:",
         "rows": [
-            [b("💎 Криптовалюта", "sys:topup_crypto", "primary")],
             [b("🤖 CryptoBot", "sys:topup_cryptobot")],
             [b("⭐ Звёзды", "sys:topup_stars")],
             [b("🏦 СБП", "sys:topup_sbp")],
@@ -86,6 +85,11 @@ SCREENS: dict[str, dict] = {
         "title": "Сумма пополнения",
         "text": "Выберите сумму или отправьте свою сообщением:",
         "rows": [[b("Суммы", "slot:amounts")], [b("⬅️ Назад", "sys:topup")]],
+    },
+    "topup_invoice": {
+        "title": "Счёт на оплату",
+        "text": "После оплаты нажмите «Проверить оплату» — баланс пополнится автоматически.",
+        "rows": [],
     },
     "referral": {
         "title": "Реферальная система",

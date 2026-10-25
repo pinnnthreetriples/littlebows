@@ -1,21 +1,16 @@
 from datetime import datetime
 
 import pytest
-import respx
 
 from shop_bot.db.models.shop import PromoCode, TopUp, User
 from shop_bot.handlers.admin.settings import BY_KEY, parse_option
 from shop_bot.payments.credit import credit
-from shop_bot.payments.orbchain.client import OrbChain
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.money import money
 from shop_bot.services.pricing import Promo, discount_for, make_quote, parse_money
 from shop_bot.services.promo import check_code
 from shop_bot.services.shop import PriceChanged, buy
-from shop_bot.services.topup import poll_topup
-
-API = "https://orb.test"
 
 
 def test_discount_is_never_negative() -> None:
@@ -45,7 +40,7 @@ async def _topup(uow: Uow) -> TopUp:
     uow.add(User(id=77, referrer_id=5))
     await uow.flush()
     return await uow.topups.add(
-        TopUp(user_id=77, method="crypto", external_id="orb:t1", amount_cents=6000)
+        TopUp(user_id=77, method="cryptobot", external_id="cb:1", amount_cents=6000)
     )
 
 
@@ -69,25 +64,6 @@ async def test_overpayment_is_capped_at_the_invoice(uow: Uow) -> None:
     topup = await _topup(uow)
     assert (await credit(uow, topup, credited_usd=70.0)).result == "paid"
     assert await _balance(uow, 77) == 6000
-
-
-@pytest.mark.parametrize(
-    ("data", "result", "balance"),
-    [
-        ({"status": "paid", "amount_usd": "58.80"}, "paid", 5880),
-        ({"status": "paid", "amount_usd": "30"}, "underpaid", 0),
-        ({"status": "paid"}, "paid", 6000),
-    ],
-)
-@respx.mock
-async def test_poll_uses_flat_amount_without_transactions(
-    uow: Uow, data: dict, result: str, balance: int
-) -> None:
-    topup = await _topup(uow)
-    respx.get(f"{API}/v1/payment/t1").respond(json={"data": data})
-    done = await poll_topup(uow, OrbChain(API, "key"), topup)
-    assert done is not None and done.result == result
-    assert await _balance(uow, 77) == balance
 
 
 async def test_buy_refuses_a_total_the_buyer_did_not_see(uow: Uow) -> None:
