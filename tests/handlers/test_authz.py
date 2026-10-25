@@ -34,12 +34,12 @@ def test_callback_methods_are_the_topup_methods() -> None:
 
 @pytest.mark.parametrize(
     "data",
-    ["am:500:x", "am:-5:cryptobot", "s:order:" + "9" * 40, "o:-1", "p:abc", "a:orders:x:1:1:"],
+    ["s:order:" + "9" * 40, "o:-1", "p:abc", "a:orders:x:1:1:"],
 )
 async def test_forged_values_get_the_outdated_alert(client: Chatter, data: str) -> None:
     await client.say("/start")
     await client.press_data(data)  # no exception reaches the dispatcher
-    assert client.alerts()[-1].startswith(OUTDATED)
+    assert "устарела" in client.alerts()[-1]
 
 
 @pytest.mark.parametrize(

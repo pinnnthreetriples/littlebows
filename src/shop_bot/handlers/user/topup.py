@@ -2,8 +2,9 @@ from aiogram import F, Router
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
+from shop_bot.db.models.shop import TopUp
 from shop_bot.handlers.context import Ctx, make_ctx, open_view, run, view
-from shop_bot.handlers.user.invoice import expired_screen, invoice_screen
+from shop_bot.handlers.user.invoice import CANCELLED, expired_screen, invoice_screen
 from shop_bot.handlers.user.resume import limit_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, AmountCb, TopUpMethod
@@ -115,6 +116,15 @@ async def topup_new_view(ctx: Ctx) -> Rendered:
     return await _create(ctx, ctx.arg)
 
 
+async def _unpaid(ctx: Ctx, topup: TopUp) -> Rendered:
+    """Nothing arrived: a dead invoice offers a new one, a live one asks to wait."""
+    if topup.status in ("cancelled", "abandoned"):
+        return await expired_screen(ctx, topup, CANCELLED)
+    if topup.status == "expired":
+        return await expired_screen(ctx, topup)
+    raise Notice(NOT_YET)
+
+
 @view("check_topup")
 async def check_topup(ctx: Ctx) -> Rendered:
     topup = await ctx.uow.topups.get(ctx.arg)
@@ -124,16 +134,16 @@ async def check_topup(ctx: Ctx) -> Rendered:
         raise Notice("Счёт не найден. Создайте новый.")
     if topup.status == "paid":
         raise Notice("Этот счёт уже оплачен, баланс пополнен.")
-    if client is None:
-        raise Notice(NOT_YET)  # the stars bot credits stars itself, so only the status is re-read
+    if client is None:  # the stars bot credits stars itself, so only the status is re-read
+        return await _unpaid(ctx, topup)
     throttle.cooldown("check_topup", ctx.user_id)
     try:
         done = await poll_topup(ctx.uow, client, topup)
     except PaymentError as error:
         raise Notice("Платёжная система не отвечает. Проверьте чуть позже.") from error
-    if done is None and topup.status != "expired":
-        raise Notice(NOT_YET)
-    if done is None or done.result == "expired":
+    if done is None:
+        return await _unpaid(ctx, topup)
+    if done.result == "expired":
         return await expired_screen(ctx, topup)
     if done.result == "underpaid":
         await topup_underpaid(ctx.bot, ctx.config, ctx.uow, topup, done)

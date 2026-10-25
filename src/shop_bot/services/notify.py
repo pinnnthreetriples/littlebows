@@ -23,6 +23,8 @@ STATUS_LABELS = {
     "cancelled": "отменён, деньги возвращены",
 }
 
+METHOD_LABELS = {"cryptobot": "CryptoBot", "stars": "Звёзды"}
+
 
 async def who(uow: Uow, user_id: int) -> str:
     user = await uow.users.get(user_id)
@@ -95,10 +97,12 @@ async def to_client(bot: Bot, user_id: int, text: str) -> bool:
 async def topup_credited(bot: Bot, config: Settings, uow: Uow, topup: TopUp) -> None:
     fmt = await money(uow)
     await to_client(bot, topup.user_id, f"✅ Баланс пополнен на {fmt(topup.amount_cents)}.")
+    method = METHOD_LABELS.get(topup.method, topup.method)
     await to_admins(
         bot,
         config,
-        f"💰 Пополнение {fmt(topup.amount_cents)} от {await who(uow, topup.user_id)}",
+        f"💰 Пополнение {fmt(topup.amount_cents)} от {await who(uow, topup.user_id)}\n"
+        f"Способ: {method}, пополнение №{topup.id}, счёт {topup.external_id or '—'}",
     )
 
 

@@ -48,6 +48,7 @@ class Provider:
     deleted: list[int] = field(default_factory=list)
     status: dict[int, str] = field(default_factory=dict)
     delete_ok: bool = True
+    paid_on_delete: set[int] = field(default_factory=set)  # paid in the very moment of the delete
 
 
 def _mock() -> Provider:
@@ -68,7 +69,10 @@ def _mock() -> Provider:
     def delete(request: httpx.Request) -> httpx.Response:
         if not fake.delete_ok:
             return httpx.Response(500, json={"ok": False})
-        fake.deleted.append(json.loads(request.content)["invoice_id"])
+        invoice_id = json.loads(request.content)["invoice_id"]
+        fake.deleted.append(invoice_id)
+        if invoice_id in fake.paid_on_delete:
+            fake.status[invoice_id] = "paid"
         return httpx.Response(200, json={"ok": True, "result": True})
 
     fake = Provider(respx.post(f"{CB_API}/createInvoice").mock(side_effect=create))
@@ -171,7 +175,7 @@ async def test_cancel_keeps_the_row_payable_when_the_provider_call_fails(
         await client.press("✖️ Отменить все")
     assert [await _status(sessionmaker, i) for i in ids] == ["abandoned"] * 3
     assert "did not delete" in caplog.text and CB_TOKEN not in caplog.text
-    assert fake.created.call_count == 1
+    assert fake.created.call_count == 0  # the abandoned rows still count toward the limit
     fake.status[2] = "paid"  # money arrives on a row we cancelled: it is still credited
     await client.press_data(f"s:check_topup:{ids[1]}")
     assert await _status(sessionmaker, ids[1]) == "paid" and await _balance(sessionmaker) == 500

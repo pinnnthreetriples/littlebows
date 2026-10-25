@@ -94,7 +94,7 @@ def minutes_left(topup: TopUp, minutes: int) -> int:
 
 
 async def open_topups(uow: Uow, user_id: int) -> list[TopUp]:
-    """The user's pending invoices that still count against the limit, newest first."""
+    """The user's unpaid invoices (pending or abandoned) that count against the limit."""
     minutes = await uow.settings.get_int("invoice_minutes")
     return await uow.topups.open_for(user_id, utc_now() - timedelta(minutes=minutes) - CRYPTO_GRACE)
 
@@ -107,7 +107,9 @@ async def _open_twin(uow: Uow, user_id: int, amount: int, method: str) -> TopUp 
     if len(open_invoices) < OPEN_INVOICES_MAX:
         return None
     twins = [
-        t for t in open_invoices if t.method == method and t.amount_cents == amount and t.pay_url
+        t
+        for t in open_invoices
+        if t.status == "pending" and t.method == method and t.amount_cents == amount and t.pay_url
     ]
     for topup in twins:
         if time_left(topup, minutes) >= REUSE_MIN_LEFT:
@@ -153,7 +155,9 @@ async def poll_topup(uow: Uow, client: CryptoBot, topup: TopUp) -> Credit | None
     if cryptobot_paid(invoice):
         return await credit(uow, topup)
     if not invoice:
-        logger.warning("CryptoBot does not know the invoice of top-up %s", topup.id)
+        # A cancelled invoice was deleted at the provider: its silence is expected, not news.
+        level = logging.DEBUG if topup.status in ("cancelled", "abandoned") else logging.WARNING
+        logger.log(level, "CryptoBot does not know the invoice of top-up %s", topup.id)
     elif cryptobot_expired(invoice):
         await uow.topups.expire(topup.id)
         await uow.commit()

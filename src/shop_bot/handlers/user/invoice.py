@@ -14,6 +14,7 @@ from shop_bot.services.topup import minutes_left
 
 SCREEN = "topup_invoice"
 EXPIRED = "Срок действия счёта истёк. Создайте новый — это займёт секунду."
+CANCELLED = "Этот счёт отменён. Создайте новый — это займёт секунду."
 
 
 def _minutes_word(n: int) -> str:
@@ -27,9 +28,9 @@ async def invoice_admin_rows(ctx: Ctx) -> Rows:
     return admin_colored([admin_row(screen.id if screen else 0)])
 
 
-async def expired_screen(ctx: Ctx, topup: TopUp) -> Rendered:
+async def expired_screen(ctx: Ctx, topup: TopUp, text: str = EXPIRED) -> Rendered:
     """The invoice is dead: one tap makes a new one for the same amount and method."""
-    rendered = await compose(ctx.uow, SCREEN, body=("", []), tail=EXPIRED)
+    rendered = await compose(ctx.uow, SCREEN, body=("", []), tail=text)
     # A method nobody serves any more (an old "crypto" row) renews as CryptoBot.
     method = topup.method if topup.method in get_args(TopUpMethod) else "cryptobot"
     again = AmountCb(cents=topup.amount_cents, method=cast(TopUpMethod, method))

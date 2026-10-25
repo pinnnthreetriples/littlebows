@@ -34,7 +34,11 @@ SHOWN_MAX = 3
 
 def resumable(topup: TopUp, minutes: int) -> bool:
     """With a payment link and enough lifetime that the link will not die in the tap."""
-    return bool(topup.pay_url) and time_left(topup, minutes) >= REUSE_MIN_LEFT
+    return (
+        topup.status == "pending"
+        and bool(topup.pay_url)
+        and time_left(topup, minutes) >= REUSE_MIN_LEFT
+    )
 
 
 def _resume_row(topup: TopUp) -> list[BtnSpec]:
@@ -91,9 +95,10 @@ async def _replace(ctx: Ctx, cents: int, method: TopUpMethod) -> Rendered:
     every = await open_topups(ctx.uow, ctx.user_id)
     if len(every) >= OPEN_INVOICES_MAX:
         found = await topup_cancel.credit_paid(ctx.uow, ctx.config, every)
+        if not found:
+            found = await topup_cancel.cancel_all(ctx.uow, ctx.config, ctx.user_id)
         if found:
             return await _credited(ctx, found)
-        await topup_cancel.cancel_all(ctx.uow, ctx.config, ctx.user_id)
     else:
         # Below the limit this is a repeated tap on a stale screen: show the invoice it made.
         minutes = await ctx.uow.settings.get_int("invoice_minutes")

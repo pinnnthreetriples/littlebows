@@ -2,7 +2,8 @@
 
 Statuses after a cancel (the column is a plain string, no migration):
 - "cancelled": closed: Crypto Pay confirmed deleteInvoice, or a stars invoice, whose
-  pre-checkout refuses anything that is not pending. Money that arrives anyway is credited.
+  pre-checkout refuses anything that is not pending. Money that arrives anyway is credited, so
+  a cancelled crypto row is polled until the usual grace ends, like an abandoned one.
 - "abandoned": the provider was not told (no delete API, or the call failed). Money may still
   arrive, so the row stays payable (credit accepts it) and polled until the usual grace ends.
 """
@@ -52,9 +53,8 @@ async def credit_paid(
     return found
 
 
-async def _delete_at_provider(config: Settings, topup: TopUp) -> bool:
-    client = provider(config, topup.method)
-    if not isinstance(client, CryptoBot) or not topup.external_id:
+async def _delete_at_provider(client: CryptoBot, topup: TopUp) -> bool:
+    if not topup.external_id:
         return False
     try:
         await client.delete_invoice(topup.external_id.removeprefix("cb:"))
@@ -64,9 +64,31 @@ async def _delete_at_provider(config: Settings, topup: TopUp) -> bool:
     return True
 
 
-async def cancel_all(uow: Uow, config: Settings, user_id: int) -> None:
-    """Closes every pending invoice of the user; call credit_paid first."""
+async def _paid_after_delete(uow: Uow, client: CryptoBot, topup: TopUp) -> Credit | None:
+    """The buyer may have paid between our check and the delete: ask once more and credit it."""
+    try:
+        done = await poll_topup(uow, client, topup)
+    except PaymentError as error:
+        # Still polled as "cancelled" until the grace ends, so a payment is not lost.
+        logger.warning("Top-up %s could not be re-checked after the delete: %s", topup.id, error)
+        return None
+    return done if done is not None and done.result in ("paid", "underpaid") else None
+
+
+async def cancel_all(uow: Uow, config: Settings, user_id: int) -> list[tuple[TopUp, Credit]]:
+    """Closes every unpaid invoice of the user; call credit_paid first.
+
+    Returns the invoices that turned out paid during the cancel: they are credited, not closed."""
+    found: list[tuple[TopUp, Credit]] = []
     for topup in await open_topups(uow, user_id):
-        closed = topup.method == "stars" or await _delete_at_provider(config, topup)
+        client = provider(config, topup.method)
+        closed = topup.method == "stars"
+        if isinstance(client, CryptoBot):
+            closed = await _delete_at_provider(client, topup)
+            done = await _paid_after_delete(uow, client, topup) if closed else None
+            if done is not None:
+                found.append((topup, done))
+                continue
         await uow.topups.release(topup.id, "cancelled" if closed else "abandoned")
         await uow.commit()
+    return found
