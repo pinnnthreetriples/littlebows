@@ -13,14 +13,14 @@ from shop_bot.services.entities import (
 from shop_bot.services.errors import Notice
 from shop_bot.services.limits import fit_caption
 from shop_bot.services.money import money
-from shop_bot.services.pagination import paginate
+from shop_bot.services.pagination import page_count, paginate
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.shop import LABELS, button_icon, button_name, label
 from shop_bot.services.stock_fields import template_text
 
 PER_PAGE = 8
-STOCK_PREVIEW = 5
+STOCK_PER_PAGE = 5
 DELIVERY = {"auto": "со склада", "manual": "вручную"}
 STOCK_HINT = (
     "Каждая строка — одна выдача (ключ, код, ссылка, логин:пароль). "
@@ -122,9 +122,17 @@ async def item_panel(ctx: Ctx, product: Product, note: str = "") -> Rendered:
     return rendered
 
 
-async def stock_panel(ctx: Ctx, product: Product, from_card: bool) -> Rendered:
+def _stock_page(pid: int, value: str, total: int, number: int, step: int) -> str:
+    """The stock screen's neighbouring page; the pager wraps around like the product list."""
+    return adm("products", "stock", pid, page=(number - 1 + step) % total + 1, value=value)
+
+
+async def stock_panel(ctx: Ctx, product: Product, from_card: bool, page_no: int = 1) -> Rendered:
     left = await ctx.uow.catalog.stock_left(product.id)
-    preview = await ctx.uow.catalog.stock_preview(product.id, STOCK_PREVIEW)
+    total = page_count(left, STOCK_PER_PAGE)
+    number = min(max(page_no, 1), total)
+    first = (number - 1) * STOCK_PER_PAGE
+    preview = await ctx.uow.catalog.stock_preview(product.id, STOCK_PER_PAGE, first)
     pid, value = product.id, "card" if from_card else ""
     rows: Rows = [
         [cb("➕ Добавить единицы", adm("products", "ask", pid, value=f"stock.{value}"), "success")],
@@ -132,7 +140,17 @@ async def stock_panel(ctx: Ctx, product: Product, from_card: bool) -> Rendered:
         [cb("🧹 Очистить склад", adm("products", "clearstock", pid, value=value), "danger")],
         [cb("⬅️ Назад", adm("products", "view" if from_card else "item", pid))],
     ]
-    text, entities = stock_text(product, left, preview)
+    if total > 1:
+        rows.insert(
+            0,
+            nav_row(
+                number,
+                total,
+                _stock_page(pid, value, total, number, -1),
+                _stock_page(pid, value, total, number, 1),
+            ),
+        )
+    text, entities = stock_text(product, left, preview, first + 1)
     rendered = panel(text, rows)
     rendered.entities = entities
     return rendered
@@ -203,7 +221,7 @@ async def _view(ctx: Ctx, product: Product, _data: AdmCb) -> Rendered:
 
 
 async def _stock(ctx: Ctx, product: Product, data: AdmCb) -> Rendered:
-    return await stock_panel(ctx, product, from_card=data.value == "card")
+    return await stock_panel(ctx, product, from_card=data.value == "card", page_no=data.page)
 
 
 async def _clear_stock(ctx: Ctx, product: Product, data: AdmCb) -> Rendered:

@@ -164,3 +164,8 @@ def test_mismatch_note_counts_unsold_lines_that_do_not_fit() -> None:
     assert mismatch_note(fields, []) == "Шаблон сохранён, полей: 2."
     note = mismatch_note(fields, ["a:b", "c", "d:e:f"])
     assert "Не подходят под шаблон 2 из 3 строк на складе" in note
+
+
+def test_render_units_can_start_from_another_number() -> None:
+    text, _ = render_units([], ["a", "b"], start=6)
+    assert text.startswith("Товар 6\na") and "\n\nТовар 7\nb" in text

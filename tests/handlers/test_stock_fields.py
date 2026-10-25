@@ -1,6 +1,8 @@
 from aiogram.types import MessageEntity
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.handlers.admin.common import adm
+from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import utf16_len
 from shop_bot.services.limits import TEXT_LIMIT
@@ -167,7 +169,7 @@ async def test_long_preview_drops_trailing_units_to_fit_the_limit(
     assert utf16_len(text) <= TEXT_LIMIT
     assert "\nТовар 1\n" in text and "Товар 5" not in text
     shown = text.count("\nТовар ")
-    assert text.endswith(f"… и ещё {7 - shown} на складе")
+    assert text.endswith(f"… ещё {5 - shown} не поместились, уменьшите шаблон")
     entities = _sent_entities(admin)
     assert entities and all(e.offset + e.length <= utf16_len(text) for e in entities)
     assert {_slice(text, e) for e in entities if e.type == "code"} == {"v" * 40}
@@ -200,3 +202,83 @@ async def test_one_line_emoji_template_labels_each_stock_part(
     assert "Товар 2\n📞 +7900\n🔒 Login_56\n🛡 ABCDEF\n🗓 04.03.1956\n🤡 ФАМИЛИЯ ИМЯ" in admin.text()
     code = [_slice(admin.text(), e) for e in _sent_entities(admin) if e.type == "code"]
     assert code[-5:] == ["+7900", "Login_56", "ABCDEF", "04.03.1956", "ФАМИЛИЯ ИМЯ"]
+
+
+async def _add_units(maker: async_sessionmaker, count: int) -> None:
+    async with maker() as session:
+        uow = Uow(session)
+        await uow.catalog.add_stock(2, [f"k{n}" for n in range(1, count + 1)])
+        await uow.commit()
+
+
+def _shown(text: str) -> list[str]:
+    return [line for line in text.split("\n") if line.startswith(("Товар ", "• "))]
+
+
+async def test_stock_pages_five_units_each_with_continuous_numbering(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _set_template(sessionmaker, [{"name": "Ключ", "entities": []}])
+    await _add_units(sessionmaker, 12)
+    await _open_stock(admin)
+    assert _shown(admin.text()) == [f"Товар {n}" for n in range(1, 6)]
+    assert "1 / 3" in admin.buttons() and "▶️" in admin.buttons()
+    await admin.press("▶️")
+    assert _shown(admin.text()) == [f"Товар {n}" for n in range(6, 11)]
+    assert "Ключ: k6" in admin.text() and "2 / 3" in admin.buttons()
+    await admin.press("▶️")
+    assert _shown(admin.text()) == ["Товар 11", "Товар 12"]
+    assert "3 / 3" in admin.buttons()
+    await admin.press("▶️")
+    assert _shown(admin.text())[0] == "Товар 1"
+
+
+async def test_stock_pages_without_template_are_a_bullet_list(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _add_units(sessionmaker, 7)
+    await _open_stock(admin)
+    assert _shown(admin.text()) == [f"• k{n}" for n in range(1, 6)]
+    await admin.press("▶️")
+    assert _shown(admin.text()) == ["• k6", "• k7"]
+    await admin.press("◀️")
+    assert _shown(admin.text())[0] == "• k1"
+
+
+async def test_single_page_stock_has_no_pager(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _add_units(sessionmaker, 5)
+    await _open_stock(admin)
+    assert "▶️" not in admin.buttons() and "◀️" not in admin.buttons()
+
+
+async def test_stock_page_keeps_origin_and_is_clamped(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _add_units(sessionmaker, 12)
+    await _open_stock(admin)
+    await admin.press_data(adm("products", "stock", 2, page=2, value="card"))
+    assert AdmCb.unpack(admin.callback_for("▶️")).value == "card"
+    assert AdmCb.unpack(admin.callback_for("◀️")).value == "card"
+    assert AdmCb.unpack(admin.callback_for("⬅️ Назад")).action == "view"
+    await admin.press_data(adm("products", "stock", 2, page=99))
+    assert _shown(admin.text()) == ["• k11", "• k12"] and "3 / 3" in admin.buttons()
+
+
+async def test_adding_stock_and_leaving_template_return_to_first_page(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _add_units(sessionmaker, 12)
+    await _open_stock(admin)
+    await admin.press("▶️")
+    await admin.press("🧩 Шаблон полей")
+    await admin.press("⬅️ Назад")
+    assert "1 / 3" in admin.buttons()
+    await admin.press("▶️")
+    await admin.press("➕ Добавить единицы")
+    await admin.say("extra")
+    assert "1 / 3" in admin.buttons() and "13 шт." in admin.text()
+    await admin.press("▶️")
+    await admin.press("🧹 Очистить склад")
+    assert "▶️" not in admin.buttons() and "0 шт." in admin.text()

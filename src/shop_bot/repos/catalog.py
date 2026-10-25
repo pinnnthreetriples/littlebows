@@ -40,12 +40,14 @@ class CatalogRepo:
         )
         return await self.session.scalar(stmt)
 
-    async def stock_preview(self, product_id: int, limit: int) -> list[str]:
+    async def stock_preview(self, product_id: int, limit: int, offset: int = 0) -> list[str]:
+        """Unsold units in the order they are sold (as free_item picks them), skipping offset."""
         stmt = (
             select(StockItem.content)
             .where(StockItem.product_id == product_id, StockItem.order_id.is_(None))
             .order_by(StockItem.id)
             .limit(limit)
+            .offset(offset)
         )
         return list((await self.session.scalars(stmt)).all())
 
