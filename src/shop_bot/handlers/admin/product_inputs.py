@@ -20,7 +20,12 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.limits import text_problem
 from shop_bot.services.pricing import parse_money
 from shop_bot.services.shop import LABELS
-from shop_bot.services.stock_fields import check_lines, parse_template, rejected_report
+from shop_bot.services.stock_fields import (
+    check_lines,
+    mismatch_note,
+    parse_template,
+    rejected_report,
+)
 
 MAX_STOCK_LINES = 1000
 MAX_FILE_BYTES = 1_000_000
@@ -161,12 +166,11 @@ async def on_stock(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
 def template_from(message: Message) -> list[dict]:
     fields = parse_template(message.text or "", message.entities)
     if not fields or len(fields) > MAX_FIELDS:
-        raise Notice(f"Нужно от 1 до {MAX_FIELDS} строк: по строке на каждое поле.")
+        raise Notice(f"Нужно от 1 до {MAX_FIELDS} полей: эмодзи по порядку или строка на поле.")
     for field in fields:
-        if len(field["name"]) > MAX_LABEL or not strip_custom_emoji(
-            field["name"], field["entities"]
-        ):
-            raise Notice(f"Название поля — до {MAX_LABEL} символов и не только из эмодзи.")
+        empty = not strip_custom_emoji(field["name"], field["entities"]) and not field["entities"]
+        if len(field["name"]) > MAX_LABEL or empty:
+            raise Notice(f"Название поля — до {MAX_LABEL} символов, текст или премиум-эмодзи.")
     return fields
 
 
@@ -176,4 +180,6 @@ async def on_fields(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None
     product.stock_fields = template_from(message)
     await finish_input(ctx)
     await ctx.uow.flush()
+    unsold = await ctx.uow.catalog.unsold_contents(product.id)
+    await message.answer(mismatch_note(product.stock_fields, unsold))
     await show(message, await fields_panel(product, bool(payload.get("from_card"))), ctx.bot)

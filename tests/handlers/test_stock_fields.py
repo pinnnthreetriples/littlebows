@@ -56,7 +56,7 @@ async def test_admin_sets_template_uploads_stock_and_sees_units(
 ) -> None:
     await _open_stock(admin)
     await admin.press("🧩 Шаблон полей")
-    assert "Шаблона нет" in admin.text() and "«<премиум-эмодзи> Название»" in admin.text()
+    assert "Шаблона нет" in admin.text() and "Вариант 1" in admin.text()
     await admin.press("✏️ Задать шаблон")
     await admin.say(TEMPLATE, entities=[_emoji(0, PHONE_ID), _emoji(11, EMOJI_ID)])
     assert "1. 🆔 Телефон\n2. 🔑 Логин" in admin.text()
@@ -171,3 +171,32 @@ async def test_long_preview_drops_trailing_units_to_fit_the_limit(
     entities = _sent_entities(admin)
     assert entities and all(e.offset + e.length <= utf16_len(text) for e in entities)
     assert {_slice(text, e) for e in entities if e.type == "code"} == {"v" * 40}
+
+
+async def test_one_line_emoji_template_labels_each_stock_part(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.catalog.add_stock(2, ["old:line"])
+        await uow.commit()
+    await _open_stock(admin)
+    await admin.press("🧩 Шаблон полей")
+    assert "«<" not in admin.text() and "Вариант 1" in admin.text()
+    await admin.press("✏️ Задать шаблон")
+    text = '"📞" "🔒"🛡""🗓""🤡"'
+    emoji = [
+        _emoji(utf16_len(text[:i]), str(n))
+        for n, i in enumerate((i for i, c in enumerate(text) if c in "📞🔒🛡🗓🤡"), 1)
+    ]
+    await admin.say(text, entities=emoji)
+    assert "Шаблон сохранён, полей: 5." in _replies(admin)
+    assert "Не подходят под шаблон 1 из 1 строк на складе" in _replies(admin)
+    assert "Полей: 5" in admin.text() and "1. 📞\n2. 🔒" in admin.text()
+    await admin.press("⬅️ Назад")
+    await admin.press("➕ Добавить единицы")
+    await admin.say("+7900:Login_56:ABCDEF:04.03.1956:ФАМИЛИЯ ИМЯ")
+    assert "Добавлено: 1 шт." in _replies(admin)
+    assert "Товар 2\n📞 +7900\n🔒 Login_56\n🛡 ABCDEF\n🗓 04.03.1956\n🤡 ФАМИЛИЯ ИМЯ" in admin.text()
+    code = [_slice(admin.text(), e) for e in _sent_entities(admin) if e.type == "code"]
+    assert code[-5:] == ["+7900", "Login_56", "ABCDEF", "04.03.1956", "ФАМИЛИЯ ИМЯ"]
