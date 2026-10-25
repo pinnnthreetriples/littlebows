@@ -67,6 +67,11 @@ def stars_for(cents: int, star_price_usd: str) -> int:
     return max(1, math.ceil(Fraction(cents, CENTS) / Fraction(star_price_usd)))
 
 
+def stars_value(stars: int, star_price_usd: str) -> int:
+    """Cents the stars are worth, rounded down: a payment never credits more than it brought."""
+    return max(0, math.floor(Fraction(stars) * Fraction(star_price_usd) * CENTS))
+
+
 def usd(cents: int) -> str:
     dollars, rest = divmod(abs(cents), CENTS)
     text = "$" + f"{dollars:,}".replace(",", " ") + (f".{rest:02d}" if rest else "")

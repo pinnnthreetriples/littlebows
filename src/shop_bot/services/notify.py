@@ -94,7 +94,10 @@ async def to_client(bot: Bot, user_id: int, text: str) -> bool:
     return True
 
 
-async def topup_credited(bot: Bot, config: Settings, uow: Uow, topup: TopUp) -> None:
+async def topup_credited(
+    bot: Bot, config: Settings, uow: Uow, topup: TopUp, note: str = ""
+) -> None:
+    """`note` is an extra line for the admins: a stars charge id, why it was credited so."""
     fmt = await money(uow)
     await to_client(bot, topup.user_id, f"✅ Баланс пополнен на {fmt(topup.amount_cents)}.")
     method = METHOD_LABELS.get(topup.method, topup.method)
@@ -102,7 +105,8 @@ async def topup_credited(bot: Bot, config: Settings, uow: Uow, topup: TopUp) -> 
         bot,
         config,
         f"💰 Пополнение {fmt(topup.amount_cents)} от {await who(uow, topup.user_id)}\n"
-        f"Способ: {method}, пополнение №{topup.id}, счёт {topup.external_id or '—'}",
+        f"Способ: {method}, пополнение №{topup.id}, счёт {topup.external_id or '—'}"
+        + (f"\n{note}" if note else ""),
     )
 
 

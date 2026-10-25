@@ -1,12 +1,21 @@
-"""Updates of the separate stars bot: it only takes payments for invoices the shop bot issued."""
+"""Updates of the separate stars bot: it only takes payments for invoices the shop bot issued.
+
+successful_payment is a service message Telegram itself puts into the stars bot's updates; no
+user can send one, so the payer is the message's sender, never anything from the payload."""
+
+import logging
 
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import CommandStart
 from aiogram.types import Message, PreCheckoutQuery
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
-from shop_bot.services.stars import checkout_error, stars_paid
+from shop_bot.services.stars import checkout_verdict
+from shop_bot.services.stars_paid import stars_paid
+
+logger = logging.getLogger(__name__)
 
 
 async def on_start(message: Message, shop_bot: Bot) -> None:
@@ -19,16 +28,26 @@ async def on_start(message: Message, shop_bot: Bot) -> None:
 
 async def on_pre_checkout(query: PreCheckoutQuery, uow: Uow) -> None:
     # Telegram waits 10 seconds for this answer, so it only reads the top-up row.
-    error = await checkout_error(uow, query.invoice_payload, query.currency, query.total_amount)
-    await query.answer(ok=error is None, error_message=error)
+    error = await checkout_verdict(
+        uow, query.from_user.id, query.invoice_payload, query.currency, query.total_amount
+    )
+    try:
+        await query.answer(ok=error is None, error_message=error)
+    except TelegramAPIError as failure:
+        logger.warning("Pre-checkout answer failed: %s", failure)
 
 
 async def on_paid(message: Message, uow: Uow, config: Settings, shop_bot: Bot) -> None:
     payment = message.successful_payment
     if payment is None:
         return
-    reply = await stars_paid(uow, shop_bot, config, payment)
-    await message.answer(reply)
+    sender = message.from_user
+    payer_id = sender.id if sender is not None and not sender.is_bot else None
+    reply = await stars_paid(uow, shop_bot, config, payment, payer_id)
+    try:
+        await message.answer(reply)
+    except TelegramAPIError as failure:
+        logger.info("Stars payment reply not delivered: %s", failure)
 
 
 def build_stars_router() -> Router:

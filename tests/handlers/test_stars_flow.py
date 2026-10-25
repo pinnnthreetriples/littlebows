@@ -159,26 +159,46 @@ async def test_payment_credits_once_and_notifies(
     assert any("уже оплачен" in a for a in friend.alerts())
 
 
-async def test_second_payment_for_a_paid_invoice_goes_to_admins(
+async def test_second_payment_for_a_paid_invoice_is_credited_too(
     client: Chatter, payer: Chatter, sessionmaker
 ) -> None:
     await _invoice(client)
     await payer.pay_stars("topup-1", 770, "charge-1")
     await payer.pay_stars("topup-1", 770, "charge-2")
-    assert (await _balance(sessionmaker, USER_ID))[0] == 1000
-    assert any("не зачислены" in t and "charge-2" in t for t in _sent(client, ADMIN_ID))
-    assert "счёт уже закрыт" in _sent(payer, USER_ID)[-1]
+    assert (await _balance(sessionmaker, USER_ID))[0] == 2000
+    admins = _sent(client, ADMIN_ID)
+    assert any("закрытому счёту №1" in t and "charge-2" in t for t in admins)
+    assert not any("Верните" in t or "свяжется" in t for t in admins + _sent(payer, USER_ID))
+    assert _sent(payer, USER_ID)[-1] == "Оплата получена, баланс пополнен в магазине."
 
 
-async def test_payment_that_does_not_match_the_invoice_is_not_credited(
+async def test_payment_that_does_not_match_the_invoice_is_credited_by_its_stars(
     client: Chatter, payer: Chatter, sessionmaker
 ) -> None:
     await _invoice(client)
-    await payer.pay_stars("topup-1", 1, "charge-1")
-    assert (await _balance(sessionmaker, USER_ID))[0] == 0
+    await payer.pay_stars("topup-1", 385, "charge-1")
+    assert (await _balance(sessionmaker, USER_ID))[0] == 500  # half the stars, half the dollars
     assert (await _topup(sessionmaker, 1)).status == "pending"
-    assert any("не зачислены" in t and "charge-1" in t for t in _sent(client, ADMIN_ID))
-    assert "не совпала" in _sent(payer, USER_ID)[-1]
+    assert any("другой суммой" in t and "charge-1" in t for t in _sent(client, ADMIN_ID))
+    assert _sent(payer, USER_ID)[-1] == "Оплата получена, баланс пополнен в магазине."
+
+
+async def test_pre_checkout_refuses_foreign_and_cancelled_invoices(
+    client: Chatter, payer: Chatter, sessionmaker
+) -> None:
+    await _invoice(client)
+    stranger = Chatter(payer.dp, payer.bot, payer.session, FRIEND_ID)
+    await stranger.pre_checkout("topup-1", 770)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.topups.release(1, "cancelled")
+        await uow.commit()
+    await payer.pre_checkout("topup-1", 770)
+    answers = _checkouts(payer)
+    assert [ok for ok, _ in answers] == [False, False]
+    assert "не найден" in (answers[0][1] or "") and "закрыт" in (answers[1][1] or "")
+    await payer.pay_stars("topup-1", 770, "charge-1")  # paid anyway, in a race with the cancel
+    assert (await _balance(sessionmaker, USER_ID))[0] == 1000
 
 
 async def test_stars_unavailable_without_token_or_when_disabled(

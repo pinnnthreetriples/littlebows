@@ -1,25 +1,26 @@
-"""Telegram Stars top-ups: the separate stars bot issues the invoice and receives the payment."""
+"""Telegram Stars top-ups: the separate stars bot issues the invoice and checks it before payment.
 
+What happens once the stars are paid lives in services/stars_paid.py."""
+
+import asyncio
 import logging
-import re
+from contextlib import suppress
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import LabeledPrice, SuccessfulPayment
+from aiogram.types import LabeledPrice
 from sqlalchemy.exc import SQLAlchemyError
 
-from shop_bot.config import Settings
 from shop_bot.db.models.shop import TopUp
-from shop_bot.payments.credit import credit
 from shop_bot.payments.errors import PaymentError
+from shop_bot.payments.stars_credit import STARS, stars_topup
 from shop_bot.repos.uow import Uow
-from shop_bot.services.notify import to_admins, topup_credited
 from shop_bot.services.pricing import usd
 
 logger = logging.getLogger(__name__)
-STARS = "XTR"
-PAYLOAD = re.compile(r"topup-(\d{1,18})")
-PAID_REPLY = "Оплата получена, баланс пополнен в магазине."
+# Telegram waits 10 seconds for the pre-checkout answer: a slow database is refused well before.
+CHECKOUT_SECONDS = 5.0
+CHECK_FAILED = "Не удалось проверить счёт. Попробуйте ещё раз через минуту."
 
 
 async def open_stars_invoice(bot: Bot, topup: TopUp) -> str:
@@ -37,16 +38,15 @@ async def open_stars_invoice(bot: Bot, topup: TopUp) -> str:
         raise PaymentError(f"Stars invoice failed: {error}") from error
 
 
-async def find_topup(uow: Uow, payload: str) -> TopUp | None:
-    match = PAYLOAD.fullmatch(payload)
-    topup = await uow.topups.get(int(match.group(1))) if match else None
-    return topup if topup is not None and topup.method == "stars" else None
+async def checkout_error(
+    uow: Uow, payer_id: int, payload: str, currency: str, total: int
+) -> str | None:
+    """None when the stars bot may take the payment, otherwise the reason shown to the buyer.
 
-
-async def checkout_error(uow: Uow, payload: str, currency: str, total: int) -> str | None:
-    """None when the stars bot may take the payment, otherwise the reason shown to the buyer."""
-    topup = await find_topup(uow, payload)
-    if topup is None:
+    Only the payer's own pending invoice for its exact stars passes. A payment that slips past
+    anyway (a race with a cancel, a second tab) is still credited by stars_paid."""
+    topup = await stars_topup(uow, payload)
+    if topup is None or topup.user_id != payer_id:
         return "Счёт не найден. Создайте новый в магазине."
     if topup.status != "pending":
         return "Этот счёт уже оплачен или закрыт. Создайте новый в магазине."
@@ -55,37 +55,15 @@ async def checkout_error(uow: Uow, payload: str, currency: str, total: int) -> s
     return None
 
 
-async def stars_paid(uow: Uow, bot: Bot, config: Settings, payment: SuccessfulPayment) -> str:
-    """Credits a paid stars invoice once; notifies through the shop bot. Returns the stars-bot reply."""
-    payload, charge_id = payment.invoice_payload, payment.telegram_payment_charge_id
-    topup = await find_topup(uow, payload)
-    if topup is not None and (payment.currency != STARS or payment.total_amount != topup.stars):
-        # Pre-checkout already compares these; checked again so a mismatch never credits.
-        logger.warning("Stars payment %s does not match %r", charge_id, payload)
-        await _not_credited(bot, config, payload, charge_id)
-        return "Оплата получена, но сумма не совпала со счётом. Менеджер магазина свяжется с вами."
+async def checkout_verdict(
+    uow: Uow, payer_id: int, payload: str, currency: str, total: int
+) -> str | None:
+    """checkout_error that never raises and never runs past Telegram's deadline."""
     try:
-        done = await credit(uow, topup, charge_id=charge_id) if topup is not None else None
-    except SQLAlchemyError:
-        # Telegram never re-sends the payment: the stars are taken, so the admins must know.
-        logger.exception("Stars payment %s for %r failed to credit", charge_id, payload)
-        await uow.rollback()
-        await _not_credited(bot, config, payload, charge_id)
-        return "Оплата получена, но зачислить её не удалось. Менеджер магазина свяжется с вами."
-    if topup is not None and done is not None and done.result == "paid":
-        await topup_credited(bot, config, uow, topup)
-        return PAID_REPLY
-    if topup is not None and topup.stars_charge_id == charge_id:
-        return PAID_REPLY  # Telegram delivered the same payment twice
-    logger.warning("Stars payment %s for %r was not credited", charge_id, payload)
-    await _not_credited(bot, config, payload, charge_id)
-    return "Оплата получена, но счёт уже закрыт. Менеджер магазина свяжется с вами."
-
-
-async def _not_credited(bot: Bot, config: Settings, payload: str, charge_id: str) -> None:
-    await to_admins(
-        bot,
-        config,
-        f"⚠️ Звёзды получены, но не зачислены: счёт {payload}, платёж {charge_id}. "
-        "Верните звёзды покупателю или пополните баланс вручную.",
-    )
+        async with asyncio.timeout(CHECKOUT_SECONDS):
+            return await checkout_error(uow, payer_id, payload, currency, total)
+    except (SQLAlchemyError, TimeoutError):
+        logger.warning("Stars pre-checkout could not be checked", exc_info=True)
+        with suppress(SQLAlchemyError):
+            await uow.rollback()
+        return CHECK_FAILED

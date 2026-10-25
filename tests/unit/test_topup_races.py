@@ -23,7 +23,7 @@ from shop_bot.payments.credit import credit
 from shop_bot.repos.uow import Uow
 from shop_bot.services import jobs
 from shop_bot.services.seed import seed
-from shop_bot.services.stars import stars_paid
+from shop_bot.services.stars_paid import stars_paid
 from shop_bot.services.topup import new_topup
 from tests.fake_cryptobot import CB_API, CB_TOKEN, invoices, mock_cryptobot
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
@@ -182,7 +182,7 @@ async def test_stars_payment_is_credited_while_the_job_polls(maker: async_sessio
     async def stars_arrive() -> str:
         await asyncio.sleep(0.3)
         async with maker() as session:
-            return await stars_paid(Uow(session), bot, CONFIG, _payment(payload, "ch-1"))
+            return await stars_paid(Uow(session), bot, CONFIG, _payment(payload, "ch-1"), 77)
 
     _, reply = await asyncio.gather(_job(maker, bot), stars_arrive())
     assert "баланс пополнен" in reply

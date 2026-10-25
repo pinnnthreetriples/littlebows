@@ -25,6 +25,10 @@ class TopUpRepo:
     async def get(self, topup_id: int) -> TopUp | None:
         return await self.session.get(TopUp, topup_id)
 
+    async def by_charge(self, charge_id: str) -> TopUp | None:
+        """The top-up a stars payment was credited by, if any."""
+        return await self.session.scalar(select(TopUp).where(TopUp.stars_charge_id == charge_id))
+
     async def open_for(self, user_id: int, since: datetime) -> list[TopUp]:
         """The user's unpaid invoices created after `since`, newest first."""
         stmt = (

@@ -66,7 +66,27 @@ class TopUp(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     # Telegram Stars only: the star price of the invoice and the charge id needed for a refund.
     stars: Mapped[int | None] = mapped_column(Integer)
-    stars_charge_id: Mapped[str | None] = mapped_column(String(128))
+    # Unique: one stars payment is credited by exactly one top-up row (NULLs do not collide).
+    stars_charge_id: Mapped[str | None] = mapped_column(String(128), unique=True, index=True)
+
+
+class StarsPayment(Base):
+    """Every successful Telegram Stars payment, saved before any balance moves.
+
+    status: "new" (to be credited; the background job retries it), "credited" (topup_id is the
+    row that put the dollars on the balance), "manual" (cannot be converted: admins credit it)."""
+
+    __tablename__ = "stars_payments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    charge_id: Mapped[str] = mapped_column(String(255), unique=True)
+    payer_id: Mapped[int | None] = mapped_column(BigInteger)  # from the update, never the payload
+    payload: Mapped[str] = mapped_column(String(255))
+    currency: Mapped[str] = mapped_column(String(8))
+    total_amount: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="new")
+    topup_id: Mapped[int | None] = mapped_column(ForeignKey("topups.id", ondelete="SET NULL"))
+    received_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class PromoCode(Base):

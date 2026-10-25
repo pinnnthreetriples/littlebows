@@ -7,6 +7,7 @@ from shop_bot.repos.payments import TopUpRepo
 from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
+from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
 from shop_bot.repos.users import UserRepo
 
@@ -20,6 +21,7 @@ class Uow:
         self.orders = OrderRepo(session)
         self.promos = PromoRepo(session)
         self.topups = TopUpRepo(session)
+        self.stars_payments = StarsPaymentRepo(session)
         self.settings = SettingsRepo(session)
         self.generic = GenericRepo(session)
         self.stats = StatsRepo(session)
