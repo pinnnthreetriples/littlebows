@@ -109,9 +109,9 @@ async def test_slow_invoice_does_not_lock_purchases(maker: async_sessionmaker) -
         await asyncio.sleep(0.3)
         async with maker() as session:
             uow = Uow(session)
-            done = await uow.users.spend(77, 100)
+            done = await uow.users.add_balance(77, -100, kind="purchase")
             await uow.commit()
-            return done
+            return done is not None
 
     _, spent = await asyncio.gather(topup(), spend())
     assert spent
@@ -159,7 +159,7 @@ async def test_job_does_not_lock_purchases_while_polling(maker: async_sessionmak
         async with maker() as session:
             uow = Uow(session)
             try:
-                done = await uow.users.spend(77, 100)
+                done = await uow.users.add_balance(77, -100, kind="purchase") is not None
                 await uow.commit()
             except OperationalError:
                 return False
