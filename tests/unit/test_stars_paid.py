@@ -143,7 +143,7 @@ async def test_charge_credited_before_the_ledger_existed_adds_nothing(
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.topups.claim(topup_id, ("pending",), status="paid", stars_charge_id="ch-old")
-        await uow.users.add_balance(OWNER, 1000)
+        await uow.users.add_balance(OWNER, 1000, kind="topup", topup_id=topup_id)
         await uow.commit()
     reply, admins = await _pay(sessionmaker, OWNER, f"topup-{topup_id}", "ch-old")
     assert reply == PAID_REPLY and admins == []

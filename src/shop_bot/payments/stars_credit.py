@@ -66,7 +66,9 @@ async def settle(uow: Uow, payment_id: int) -> Settled | None:
         await uow.users.touch(payment.payer_id, None, "", None)
     topup = await stars_topup(uow, payment.payload)
     settled = await _as_invoiced(uow, payment, topup) or await _by_stars(uow, payment, topup)
-    await uow.users.add_balance(payment.payer_id, settled.topup.amount_cents)
+    await uow.users.add_balance(
+        payment.payer_id, settled.topup.amount_cents, kind="topup", topup_id=settled.topup.id
+    )
     payment.topup_id = settled.topup.id
     await uow.commit()
     return settled

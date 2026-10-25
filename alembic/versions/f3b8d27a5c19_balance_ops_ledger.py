@@ -7,7 +7,7 @@ The «История баланса» screen and its profile button are added to
 a fresh database gets both from the seed.
 
 Revision ID: f3b8d27a5c19
-Revises: a4f19c7e2b60
+Revises: f3b8d21c6a94
 Create Date: 2026-10-25 22:00:00.000000
 
 """
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'f3b8d27a5c19'
-down_revision: Union[str, Sequence[str], None] = 'a4f19c7e2b60'
+down_revision: Union[str, Sequence[str], None] = 'f3b8d21c6a94'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
