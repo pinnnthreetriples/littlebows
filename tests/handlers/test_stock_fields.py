@@ -1,0 +1,148 @@
+from aiogram.types import MessageEntity
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.repos.uow import Uow
+from tests.handlers.harness import MESSAGE_METHODS, USER_ID, Chatter
+
+EMOJI_ID = "5368324170671202286"
+PHONE_ID = "5368324170671202287"
+TEMPLATE = "🆔 Телефон\n🔑 Логин"
+PHONE_EMOJI = {"type": "custom_emoji", "offset": 0, "length": 2, "custom_emoji_id": PHONE_ID}
+FIELDS = [{"name": "🆔 Телефон", "entities": [PHONE_EMOJI]}, {"name": "Логин", "entities": []}]
+
+
+def _emoji(offset: int, emoji_id: str, length: int = 2) -> MessageEntity:
+    return MessageEntity(
+        type="custom_emoji", offset=offset, length=length, custom_emoji_id=emoji_id
+    )
+
+
+def _sent_entities(chatter: Chatter) -> list[MessageEntity]:
+    sent = [c for c in chatter.session.calls if type(c).__name__ in MESSAGE_METHODS]
+    return list(getattr(sent[-1], "entities", None) or [])
+
+
+def _slice(text: str, entity: MessageEntity) -> str:
+    units = text.encode("utf-16-le")
+    return units[entity.offset * 2 : (entity.offset + entity.length) * 2].decode("utf-16-le")
+
+
+def _replies(chatter: Chatter) -> str:
+    return "\n".join(
+        c.text or "" for c in chatter.session.calls if type(c).__name__ == "SendMessage"
+    )
+
+
+async def _open_stock(admin: Chatter) -> None:
+    await admin.say("/admin")
+    await admin.press("📦 Товары")
+    await admin.press("Товар 2")
+    await admin.press("📦 Склад")
+
+
+async def _set_template(maker: async_sessionmaker, fields: list[dict]) -> None:
+    async with maker() as session:
+        uow = Uow(session)
+        product = await uow.catalog.product(2)
+        assert product is not None
+        product.stock_fields = fields
+        await uow.commit()
+
+
+async def test_admin_sets_template_uploads_stock_and_sees_units(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _open_stock(admin)
+    await admin.press("🧩 Шаблон полей")
+    assert "Шаблона нет" in admin.text() and "«<премиум-эмодзи> Название»" in admin.text()
+    await admin.press("✏️ Задать шаблон")
+    await admin.say(TEMPLATE, entities=[_emoji(0, PHONE_ID), _emoji(11, EMOJI_ID)])
+    assert "1. 🆔 Телефон\n2. 🔑 Логин" in admin.text()
+    shown = [e for e in _sent_entities(admin) if e.type == "custom_emoji"]
+    assert [(e.custom_emoji_id, _slice(admin.text(), e)) for e in shown] == [
+        (PHONE_ID, "🆔"),
+        (EMOJI_ID, "🔑"),
+    ]
+    await admin.press("⬅️ Назад")
+    await admin.press("➕ Добавить единицы")
+    await admin.say("+7900:login1\nbroken\n+7901:login2")
+    assert "Добавлено: 2 шт." in _replies(admin) and "№2" in _replies(admin)
+    assert "Товар 1\n🆔 Телефон: +7900\n🔑 Логин: login1" in admin.text()
+    assert "Товар 2\n🆔 Телефон: +7901" in admin.text()
+    assert "broken" not in admin.text()
+    async with sessionmaker() as session:
+        product = await Uow(session).catalog.product(2)
+    assert product is not None and product.stock_fields[0]["name"] == "🆔 Телефон"
+
+
+async def test_all_lines_rejected_adds_nothing(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _set_template(
+        sessionmaker, [{"name": "A", "entities": []}, {"name": "B", "entities": []}]
+    )
+    await _open_stock(admin)
+    await admin.press("➕ Добавить единицы")
+    await admin.say("one\ntwo:three:four")
+    assert "№1, №2" in _replies(admin)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        product = await uow.catalog.product(2)
+        assert product is not None and product.delivery == "manual"
+        assert await uow.catalog.stock_left(2) == 0
+
+
+async def test_clear_template_restores_plain_preview(admin: Chatter) -> None:
+    await _open_stock(admin)
+    await admin.press("🧩 Шаблон полей")
+    await admin.press("✏️ Задать шаблон")
+    await admin.say("Телефон")
+    assert "1. Телефон" in admin.text()
+    await admin.press("🧹 Убрать шаблон")
+    assert "Шаблона нет" in admin.text()
+
+
+async def test_stock_title_carries_product_name_entities(admin: Chatter) -> None:
+    await admin.say("/admin")
+    await admin.press("📦 Товары")
+    await admin.press("Товар 2")
+    await admin.press("✏️ Название")
+    await admin.say("🇷🇺 Госуслуги", entities=[_emoji(0, EMOJI_ID, 4)])
+    await admin.press("📦 Склад")
+    assert admin.text().startswith("📦 Склад «🇷🇺 Госуслуги»: 0 шт.")
+    emoji = next(e for e in _sent_entities(admin) if e.type == "custom_emoji")
+    assert (emoji.custom_emoji_id, emoji.offset, emoji.length) == (EMOJI_ID, 10, 4)
+
+
+async def test_buyer_sees_templated_unit_and_order_keeps_snapshot(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await client.say("/start")
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        product, user = await uow.catalog.product(3), await uow.users.get(USER_ID)
+        assert product is not None and user is not None
+        await uow.catalog.clear_stock(3)
+        await uow.catalog.add_stock(3, ["+7900:vasya"])
+        product.stock_fields = FIELDS
+        user.balance_cents = 1000
+        await uow.commit()
+    await client.press("🛍 Каталог товаров")
+    await client.press("Товар 3")
+    await client.press("🛒 Купить")
+    await client.press("✅ Оплатить с баланса")
+    assert "Товар 1\n🆔 Телефон: +7900\nЛогин: vasya" in client.text()
+    sent = _sent_entities(client)
+    code = [_slice(client.text(), e) for e in sent if e.type == "code"]
+    assert code == ["+7900", "vasya"]
+    assert [e.custom_emoji_id for e in sent if e.type == "custom_emoji"] == [PHONE_ID]
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        product, order = await uow.catalog.product(3), await uow.orders.get(1)
+        assert product is not None and order is not None
+        product.stock_fields = []
+        await uow.commit()
+    assert order.stock_fields == FIELDS
+    await client.press("📜 История заказов")
+    await client.press("№1")
+    assert "Товар 1\n🆔 Телефон: +7900\nЛогин: vasya" in client.text()

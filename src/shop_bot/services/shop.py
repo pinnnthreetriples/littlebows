@@ -100,6 +100,7 @@ async def buy(
                 promo_code=promo.code if promo else None,
                 status="delivered" if item else "pending",
                 content=item.content if item else "",
+                stock_fields=list(product.stock_fields) if item else [],
             )
         )
         if item is not None:
