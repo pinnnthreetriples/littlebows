@@ -4,6 +4,7 @@ from aiogram.types import CallbackQuery, Message
 
 from shop_bot.handlers.context import Ctx, make_ctx, open_view, run, view
 from shop_bot.handlers.user.invoice import expired_screen, invoice_screen
+from shop_bot.handlers.user.resume import limit_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, AmountCb, TopUpMethod
 from shop_bot.payments.errors import PaymentError
@@ -15,6 +16,7 @@ from shop_bot.services.pricing import CENTS, parse_amounts, parse_money, usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import admin_row, compose
 from shop_bot.services.topup import (
+    TooManyOpen,
     check_amount,
     ensure_available,
     new_topup,
@@ -91,7 +93,10 @@ async def _create(ctx: Ctx, amount: int) -> Rendered:
     throttle.cooldown("topup_new", ctx.user_id)
     method = await ctx.get("topup_method", "crypto")
     await ctx.state.set_state(None)
-    topup = await new_topup(ctx.uow, ctx.config, ctx.user_id, amount, method, ctx.stars_bot)
+    try:
+        topup = await new_topup(ctx.uow, ctx.config, ctx.user_id, amount, method, ctx.stars_bot)
+    except TooManyOpen:
+        return await limit_screen(ctx, amount, method)
     return await invoice_screen(ctx, topup)
 
 

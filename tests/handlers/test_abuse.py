@@ -16,7 +16,6 @@ from shop_bot.keyboards.callbacks import AdmCb, AmountCb, SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.jobs import tick
-from shop_bot.services.topup import TOO_MANY_OPEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 API = "https://orb.test"
@@ -65,7 +64,8 @@ async def test_buyer_cannot_open_unlimited_invoices(
         await client.press_data(AmountCb(cents=500, method="crypto").pack())
         assert "Счёт на $5" in client.text()
     await client.press_data(AmountCb(cents=5000, method="crypto").pack())
-    assert client.alerts()[-1] == TOO_MANY_OPEN
+    assert "У вас есть неоплаченные счета:" in client.text()
+    assert "✖️ Отменить все и создать на $50" in client.buttons()
     await tick(bot, sessionmaker, config)
     assert (await _open_count(sessionmaker), create.call_count, poll.call_count) == (3, 3, 3)
 

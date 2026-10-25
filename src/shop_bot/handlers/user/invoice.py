@@ -22,7 +22,7 @@ def _minutes_word(n: int) -> str:
     return "минуту" if n % 10 == 1 else "минуты"
 
 
-async def _admin_rows(ctx: Ctx) -> Rows:
+async def invoice_admin_rows(ctx: Ctx) -> Rows:
     screen = await ctx.uow.screens.get(SCREEN)
     return admin_colored([admin_row(screen.id if screen else 0)])
 
@@ -37,7 +37,7 @@ async def expired_screen(ctx: Ctx, topup: TopUp) -> Rendered:
         *rendered.rows,
     ]
     if ctx.edit_mode:
-        rendered.rows.extend(await _admin_rows(ctx))
+        rendered.rows.extend(await invoice_admin_rows(ctx))
     return rendered
 
 
@@ -69,5 +69,5 @@ async def invoice_screen(ctx: Ctx, topup: TopUp) -> Rendered:
         *rendered.rows,
     ]
     if ctx.edit_mode:
-        rendered.rows.extend(await _admin_rows(ctx))
+        rendered.rows.extend(await invoice_admin_rows(ctx))
     return rendered

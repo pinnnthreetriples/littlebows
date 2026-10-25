@@ -25,6 +25,11 @@ REUSE_MIN_LEFT = timedelta(minutes=10)
 logger = logging.getLogger(__name__)
 TOO_MANY_OPEN = "У вас уже есть неоплаченные счета — оплатите или дождитесь их отмены."
 
+
+class TooManyOpen(Notice):
+    """The open-invoice limit is reached: the handler shows the invoices instead of a dead end."""
+
+
 # Top-up method -> the setting that switches it on and the message shown when it is off.
 METHODS = {
     "crypto": ("crypto_enabled", "Пополнение криптой временно недоступно."),
@@ -101,13 +106,17 @@ def minutes_left(topup: TopUp, minutes: int) -> int:
     return max(1, min(minutes, ceil(time_left(topup, minutes).total_seconds() / 60)))
 
 
+async def open_topups(uow: Uow, user_id: int) -> list[TopUp]:
+    """The user's pending invoices that still count against the limit, newest first."""
+    minutes = await uow.settings.get_int("invoice_minutes")
+    return await uow.topups.open_for(user_id, utc_now() - timedelta(minutes=minutes) - CRYPTO_GRACE)
+
+
 async def _open_twin(uow: Uow, user_id: int, amount: int, method: str) -> TopUp | None:
     """At the open-invoice limit the same invoice is shown again, or the buyer is refused:
     otherwise one user could open invoices without end and flood the provider and the poller."""
-    lifetime = timedelta(minutes=await uow.settings.get_int("invoice_minutes")) + CRYPTO_GRACE
     minutes = await uow.settings.get_int("invoice_minutes")
-    since = utc_now() - lifetime
-    open_invoices = await uow.topups.open_for(user_id, since)
+    open_invoices = await open_topups(uow, user_id)
     if len(open_invoices) < OPEN_INVOICES_MAX:
         return None
     twins = [
@@ -118,7 +127,7 @@ async def _open_twin(uow: Uow, user_id: int, amount: int, method: str) -> TopUp 
             return topup
     if twins:
         return None  # every twin is about to die: a fresh invoice, not a dead link
-    raise Notice(TOO_MANY_OPEN)
+    raise TooManyOpen(TOO_MANY_OPEN)
 
 
 async def new_topup(

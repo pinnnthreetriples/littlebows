@@ -6,7 +6,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.pricing import CENTS
 
 UNDERPAY_TOLERANCE = 0.98
-PAYABLE = ("pending", "expired")
+PAYABLE = ("pending", "expired", "abandoned")
 _pay_lock = asyncio.Lock()
 
 

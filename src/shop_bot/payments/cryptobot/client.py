@@ -68,6 +68,12 @@ class CryptoBot:
                 return item
         return {}
 
+    async def delete_invoice(self, invoice_id: str) -> None:
+        """Closes an unpaid invoice at the provider; raises CryptoBotError when it refuses."""
+        result = await self._call("deleteInvoice", {"invoice_id": int(invoice_id)})
+        if result is not True:
+            raise CryptoBotError("CryptoBot deleteInvoice did not confirm")
+
 
 def is_paid(invoice: dict[str, Any]) -> bool:
     return invoice.get("status") == "paid"

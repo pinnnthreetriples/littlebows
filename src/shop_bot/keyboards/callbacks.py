@@ -35,6 +35,15 @@ class AmountCb(CallbackData, prefix="am"):
     method: TopUpMethod = "crypto"
 
 
+class ResumeCb(CallbackData, prefix="pr"):
+    topup_id: Id
+
+
+class CancelOpenCb(CallbackData, prefix="pc"):
+    cents: Id
+    method: TopUpMethod = "crypto"
+
+
 class NoopCb(CallbackData, prefix="noop"):
     pass
 
