@@ -154,7 +154,7 @@ async def test_payment_credits_once_and_notifies(
     assert _sent(friend, FRIEND_ID).count("✅ Баланс пополнен на $10 (≈ 1 000 ₽).") == 1
     assert sum("💰 Пополнение $10" in t for t in _sent(client, ADMIN_ID)) == 1
     assert not any("начислено" in t for t in _sent(client, USER_ID))
-    assert _sent(payer, FRIEND_ID) == ["Оплата получена, баланс пополнен в магазине."] * 2
+    assert _sent(payer, FRIEND_ID) == []  # the stars bot never writes to the client * 2
     await friend.press("🔄 Проверить оплату")
     assert any("уже оплачен" in a for a in friend.alerts())
 
@@ -169,7 +169,7 @@ async def test_second_payment_for_a_paid_invoice_is_credited_too(
     admins = _sent(client, ADMIN_ID)
     assert any("закрытому счёту №1" in t and "charge-2" in t for t in admins)
     assert not any("Верните" in t or "свяжется" in t for t in admins + _sent(payer, USER_ID))
-    assert _sent(payer, USER_ID)[-1] == "Оплата получена, баланс пополнен в магазине."
+    assert _sent(payer, USER_ID) == []  # the stars bot never writes to the client
 
 
 async def test_payment_that_does_not_match_the_invoice_is_credited_by_its_stars(
@@ -180,7 +180,7 @@ async def test_payment_that_does_not_match_the_invoice_is_credited_by_its_stars(
     assert (await _balance(sessionmaker, USER_ID))[0] == 500  # half the stars, half the dollars
     assert (await _topup(sessionmaker, 1)).status == "pending"
     assert any("другой суммой" in t and "charge-1" in t for t in _sent(client, ADMIN_ID))
-    assert _sent(payer, USER_ID)[-1] == "Оплата получена, баланс пополнен в магазине."
+    assert _sent(payer, USER_ID) == []  # the stars bot never writes to the client
 
 
 async def test_pre_checkout_refuses_foreign_and_cancelled_invoices(
