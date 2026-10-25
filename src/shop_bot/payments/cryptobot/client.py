@@ -71,3 +71,7 @@ class CryptoBot:
 
 def is_paid(invoice: dict[str, Any]) -> bool:
     return invoice.get("status") == "paid"
+
+
+def is_expired(invoice: dict[str, Any]) -> bool:
+    return invoice.get("status") == "expired"

@@ -12,6 +12,7 @@ LOOKS: dict[str, str] = {
     "amounts": "Суммы пополнения",
     "pay_go": "Перейти к оплате",
     "pay_check": "Проверить оплату",
+    "pay_new": "Создать новый счёт",
     "pay_back": "Другой способ пополнения",
 }
 LOOK_SCREENS: dict[str, tuple[str, ...]] = {
@@ -23,9 +24,10 @@ LOOK_SCREENS: dict[str, tuple[str, ...]] = {
     "amounts": ("topup_amount",),
     "pay_go": ("topup_amount",),
     "pay_check": ("topup_amount",),
+    "pay_new": ("topup_amount",),
     "pay_back": ("topup_amount",),
 }
-DEFAULT_STYLES = {"pay_go": "success"}
+DEFAULT_STYLES = {"pay_go": "success", "pay_new": "success"}
 DEFAULT_TEXTS = {"pager_prev": "◀️", "pager_next": "▶️"}
 FALLBACK = {"pager_prev": "pager", "pager_count": "pager", "pager_next": "pager"}
 SLOT_LOOKS = {"items": "items", "orders": "orders", "amounts": "amounts"}

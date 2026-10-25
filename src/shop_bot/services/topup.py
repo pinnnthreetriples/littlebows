@@ -1,4 +1,6 @@
+import logging
 from datetime import UTC, datetime, timedelta
+from math import ceil
 
 from aiogram import Bot
 
@@ -6,6 +8,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import TopUp
 from shop_bot.payments.credit import Credit, credit
 from shop_bot.payments.cryptobot.client import CryptoBot
+from shop_bot.payments.cryptobot.client import is_expired as cryptobot_expired
 from shop_bot.payments.cryptobot.client import is_paid as cryptobot_paid
 from shop_bot.payments.errors import PaymentError
 from shop_bot.payments.orbchain.client import OrbChain, credited_usd, is_paid
@@ -17,6 +20,9 @@ from shop_bot.services.stars import open_stars_invoice
 # An invoice stays open this long after its lifetime: a late payment is still credited.
 CRYPTO_GRACE = timedelta(hours=3)
 OPEN_INVOICES_MAX = 3
+# An invoice with less lifetime left than this is not shown again: it may die before payment.
+REUSE_MIN_LEFT = timedelta(minutes=10)
+logger = logging.getLogger(__name__)
 TOO_MANY_OPEN = "У вас уже есть неоплаченные счета — оплатите или дождитесь их отмены."
 
 # Top-up method -> the setting that switches it on and the message shown when it is off.
@@ -79,17 +85,39 @@ async def _open_invoice(
     return f"orb:{data['track_id']}", data["payment_url"]
 
 
+def utc_now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
+
+
+def time_left(topup: TopUp, minutes: int) -> timedelta:
+    """Lifetime the invoice has left; stars invoices have no lifetime of ours."""
+    if topup.method == "stars":
+        return timedelta.max
+    return topup.created_at + timedelta(minutes=minutes) - utc_now()
+
+
+def minutes_left(topup: TopUp, minutes: int) -> int:
+    """Whole minutes the invoice stays valid, never more than the configured lifetime."""
+    return max(1, min(minutes, ceil(time_left(topup, minutes).total_seconds() / 60)))
+
+
 async def _open_twin(uow: Uow, user_id: int, amount: int, method: str) -> TopUp | None:
     """At the open-invoice limit the same invoice is shown again, or the buyer is refused:
     otherwise one user could open invoices without end and flood the provider and the poller."""
     lifetime = timedelta(minutes=await uow.settings.get_int("invoice_minutes")) + CRYPTO_GRACE
-    since = datetime.now(UTC).replace(tzinfo=None) - lifetime
+    minutes = await uow.settings.get_int("invoice_minutes")
+    since = utc_now() - lifetime
     open_invoices = await uow.topups.open_for(user_id, since)
     if len(open_invoices) < OPEN_INVOICES_MAX:
         return None
-    for topup in open_invoices:
-        if topup.method == method and topup.amount_cents == amount and topup.pay_url:
+    twins = [
+        t for t in open_invoices if t.method == method and t.amount_cents == amount and t.pay_url
+    ]
+    for topup in twins:
+        if time_left(topup, minutes) >= REUSE_MIN_LEFT:
             return topup
+    if twins:
+        return None  # every twin is about to die: a fresh invoice, not a dead link
     raise Notice(TOO_MANY_OPEN)
 
 
@@ -119,12 +147,23 @@ async def new_topup(
 
 
 async def poll_topup(uow: Uow, client: OrbChain | CryptoBot, topup: TopUp) -> Credit | None:
-    """None while unpaid; raises PaymentError when the provider does not answer."""
+    """None while unpaid; raises PaymentError when the provider does not answer.
+
+    Credit("expired") when the provider itself says the invoice is dead: it is authoritative,
+    so the top-up expires at once instead of after the grace window."""
     external = topup.external_id or ""
     if isinstance(client, CryptoBot):
         invoice = await client.get_invoice(external.removeprefix("cb:"))
         # The invoice is priced in USD, so CryptoBot only marks it paid for the full amount.
-        return await credit(uow, topup) if cryptobot_paid(invoice) else None
+        if cryptobot_paid(invoice):
+            return await credit(uow, topup)
+        if not invoice:
+            logger.warning("CryptoBot does not know the invoice of top-up %s", topup.id)
+        elif cryptobot_expired(invoice):
+            await uow.topups.expire(topup.id)
+            await uow.commit()
+            return Credit("expired")
+        return None
     data = await client.get_payment(external.removeprefix("orb:"))
     if not is_paid(data):
         return None
