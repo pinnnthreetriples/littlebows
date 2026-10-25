@@ -1,10 +1,15 @@
 from shop_bot.db.models.catalog import Product
 from shop_bot.handlers.admin.common import AdminInput, adm, home, panel, section, send_copy
+from shop_bot.handlers.admin.product_fields import FIELD_ACTIONS, stock_text
 from shop_bot.handlers.context import Ctx, open_view
 from shop_bot.keyboards.builder import PLAIN, cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.actions import STYLE_LABELS
-from shop_bot.services.entities import load_entities, shift_entities, utf16_len
+from shop_bot.services.entities import (
+    load_entities,
+    shift_entities,
+    utf16_len,
+)
 from shop_bot.services.errors import Notice
 from shop_bot.services.limits import fit_caption
 from shop_bot.services.money import money
@@ -12,6 +17,7 @@ from shop_bot.services.pagination import paginate
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.shop import LABELS, button_icon, button_name, label
+from shop_bot.services.stock_fields import template_text
 
 PER_PAGE = 8
 STOCK_PREVIEW = 5
@@ -30,6 +36,10 @@ PROMPTS = {
     "price": "Пришлите цену в долларах, например 15 или 9.99.",
     "icon": "Пришлите один премиум-эмодзи для кнопки товара или «-», чтобы убрать иконку.",
     "stock": f"Пришлите единицы товара. {STOCK_HINT}",
+    "fields": (
+        "Пришлите шаблон одним сообщением: по строке на каждое поле, "
+        "«<премиум-эмодзи> Название», в порядке частей строки склада."
+    ),
 }
 
 
@@ -117,15 +127,14 @@ async def stock_panel(ctx: Ctx, product: Product, from_card: bool) -> Rendered:
     pid, value = product.id, "card" if from_card else ""
     rows: Rows = [
         [cb("➕ Добавить единицы", adm("products", "ask", pid, value=f"stock.{value}"), "success")],
+        [cb("🧩 Шаблон полей", adm("products", "fields", pid, value=value))],
         [cb("🧹 Очистить склад", adm("products", "clearstock", pid, value=value), "danger")],
         [cb("⬅️ Назад", adm("products", "view" if from_card else "item", pid))],
     ]
-    lines = [f"📦 Склад «{product.name}»: {left} шт."]
-    if preview:
-        lines += ["", "Ближайшие к выдаче:", *(f"• {item}" for item in preview)]
-    if product.delivery != "auto":
-        lines += ["", "Сейчас выдача ручная. Добавленные единицы включат выдачу со склада."]
-    return panel("\n".join(lines), rows)
+    text, entities = stock_text(product, left, preview)
+    rendered = panel(text, rows)
+    rendered.entities = entities
+    return rendered
 
 
 @section("products")
@@ -212,8 +221,8 @@ async def _ask(ctx: Ctx, product: Product, data: AdmCb) -> Rendered:
     await ctx.put(
         admin_input={"kind": f"product_{what}", "product_id": product.id, "from_card": from_card}
     )
-    if what == "stock":
-        back = adm("products", "stock", product.id, value="card" if from_card else "")
+    if what in {"stock", "fields"}:
+        back = adm("products", what, product.id, value="card" if from_card else "")
     else:
         back = adm("products", "view" if from_card else "item", product.id)
     prompt = panel(PROMPTS[what], [[cb("Отмена", back)]])
@@ -241,6 +250,9 @@ async def _ask_label(ctx: Ctx, product: Product, key: str, origin: str) -> Rende
 def _current_text(product: Product, what: str) -> Rendered | None:
     if what == "name":
         return Rendered(text=product.name, entities=load_entities(product.name_entities))
+    if what == "fields" and product.stock_fields:
+        text, entities = template_text(product.stock_fields)
+        return Rendered(text=text, entities=entities)
     if what == "desc":
         return Rendered(text=product.description, entities=load_entities(product.entities))
     return None
@@ -253,6 +265,7 @@ PRODUCT_ACTIONS = {
     "cardask": _ask,
     "stock": _stock,
     "clearstock": _clear_stock,
+    **FIELD_ACTIONS,
     "delivery": _delivery,
     "toggle": _toggle,
     "up": _reorder,

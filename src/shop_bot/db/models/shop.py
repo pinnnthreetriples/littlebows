@@ -1,6 +1,16 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
@@ -36,6 +46,8 @@ class Order(Base):
     promo_code: Mapped[str | None] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), default="pending")
     content: Mapped[str] = mapped_column(Text, default="")
+    # The product's field template at purchase time, so the goods keep their look if it changes.
+    stock_fields: Mapped[list[dict]] = mapped_column(JSON, default=list)
     # Paid to the buyer's referrer for this order; a refund takes exactly this back.
     ref_bonus_cents: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

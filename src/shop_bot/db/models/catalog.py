@@ -20,6 +20,7 @@ class Product(ButtonLook, Base):
     photo_file_id: Mapped[str | None] = mapped_column(String(256))
     price_cents: Mapped[int] = mapped_column(Integer, default=0)
     delivery: Mapped[str] = mapped_column(String(8), default="manual")
+    stock_fields: Mapped[list[dict]] = mapped_column(JSON, default=list)
     sort: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 

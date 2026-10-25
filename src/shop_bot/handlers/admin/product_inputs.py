@@ -5,6 +5,7 @@ from aiogram.types import Message
 
 from shop_bot.db.models.catalog import Product
 from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.product_fields import fields_panel
 from shop_bot.handlers.admin.products import item_panel, product_or_fail, stock_panel
 from shop_bot.handlers.context import Ctx, open_view
 from shop_bot.handlers.ui import show
@@ -19,9 +20,12 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.limits import text_problem
 from shop_bot.services.pricing import parse_money
 from shop_bot.services.shop import LABELS
+from shop_bot.services.stock_fields import check_lines, parse_template, rejected_report
 
 MAX_STOCK_LINES = 1000
 MAX_FILE_BYTES = 1_000_000
+MAX_FIELDS = 20
+MAX_LABEL = 64
 
 
 def product_name(message: Message) -> tuple[str, list[dict]]:
@@ -112,7 +116,8 @@ async def on_photo(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     await _finish(message, ctx, product)
 
 
-async def stock_lines(message: Message, ctx: Ctx) -> list[str]:
+async def stock_numbered(message: Message, ctx: Ctx) -> list[tuple[int, str]]:
+    """The non-empty lines of the upload with their line numbers in it."""
     text = message.text or ""
     document = message.document
     if document is not None:
@@ -125,7 +130,7 @@ async def stock_lines(message: Message, ctx: Ctx) -> list[str]:
         except DOWNLOAD_ERRORS as error:
             raise Notice("Telegram не отдал файл. Пришлите его ещё раз.") from error
         text = buffer.read().decode("utf-8-sig", errors="replace") if buffer else ""
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    lines = [(n, line.strip()) for n, line in enumerate(text.splitlines(), 1) if line.strip()]
     if not lines:
         raise Notice("Пришлите хотя бы одну строку.")
     if len(lines) > MAX_STOCK_LINES:
@@ -133,13 +138,42 @@ async def stock_lines(message: Message, ctx: Ctx) -> list[str]:
     return lines
 
 
+async def stock_lines(message: Message, ctx: Ctx) -> list[str]:
+    return [line for _, line in await stock_numbered(message, ctx)]
+
+
 @on_input("product_stock")
 async def on_stock(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     product = await product_or_fail(ctx, int(payload["product_id"]))
-    lines = await stock_lines(message, ctx)
+    lines, rejected = check_lines(await stock_numbered(message, ctx), product.stock_fields)
+    report = rejected_report(rejected, len(product.stock_fields))
+    if not lines:
+        raise Notice(report)
     await ctx.uow.catalog.add_stock(product.id, lines)
     product.delivery = "auto"
     from_card = bool(payload.get("from_card"))
     await finish_input(ctx)
-    await message.answer(f"Добавлено: {len(lines)} шт. Товар выдаётся со склада.")
+    added = f"Добавлено: {len(lines)} шт. Товар выдаётся со склада."
+    await message.answer(f"{added}\n{report}" if report else added)
     await show(message, await stock_panel(ctx, product, from_card), ctx.bot)
+
+
+def template_from(message: Message) -> list[dict]:
+    fields = parse_template(message.text or "", message.entities)
+    if not fields or len(fields) > MAX_FIELDS:
+        raise Notice(f"Нужно от 1 до {MAX_FIELDS} строк: по строке на каждое поле.")
+    for field in fields:
+        if len(field["name"]) > MAX_LABEL or not strip_custom_emoji(
+            field["name"], field["entities"]
+        ):
+            raise Notice(f"Название поля — до {MAX_LABEL} символов и не только из эмодзи.")
+    return fields
+
+
+@on_input("product_fields")
+async def on_fields(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    product = await product_or_fail(ctx, int(payload["product_id"]))
+    product.stock_fields = template_from(message)
+    await finish_input(ctx)
+    await ctx.uow.flush()
+    await show(message, await fields_panel(product, bool(payload.get("from_card"))), ctx.bot)
