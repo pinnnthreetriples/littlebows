@@ -1,8 +1,8 @@
 """Cancelling a buyer's open invoices without ever losing a payment that is on its way.
 
 Statuses after a cancel (the column is a plain string, no migration):
-- "cancelled": closed for good: Crypto Pay confirmed deleteInvoice, or a stars invoice, whose
-  pre-checkout refuses anything that is not pending, so no money can arrive.
+- "cancelled": closed: Crypto Pay confirmed deleteInvoice, or a stars invoice, whose
+  pre-checkout refuses anything that is not pending. Money that arrives anyway is credited.
 - "abandoned": the provider was not told (no delete API, or the call failed). Money may still
   arrive, so the row stays payable (credit accepts it) and polled until the usual grace ends.
 """

@@ -6,7 +6,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.pricing import CENTS
 
 UNDERPAY_TOLERANCE = 0.98
-PAYABLE = ("pending", "expired", "abandoned")
+# Money that really arrived is always credited, even on an invoice the buyer cancelled.
+PAYABLE = ("pending", "expired", "abandoned", "cancelled")
 _pay_lock = asyncio.Lock()
 
 
