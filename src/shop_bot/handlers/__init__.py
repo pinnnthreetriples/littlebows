@@ -1,0 +1,16 @@
+from aiogram import Router
+
+from shop_bot.handlers import admin
+from shop_bot.handlers.user import buy, catalog, navigation, profile, start, topup  # noqa: F401
+
+
+def build_router() -> Router:
+    root = Router(name="root")
+    admin.register(root)
+    user = Router(name="user")
+    for module in (start, catalog, profile, topup, navigation):
+        module.register(user)
+    fallback = Router(name="fallback")
+    navigation.register_fallback(fallback)
+    root.include_routers(user, fallback)
+    return root

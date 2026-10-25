@@ -1,0 +1,231 @@
+import math
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from aiogram.types import Message
+
+from shop_bot.handlers.admin.common import (
+    AdminInput,
+    adm,
+    finish_input,
+    home,
+    on_input,
+    panel,
+    section,
+)
+from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.ui import show
+from shop_bot.keyboards.builder import cb
+from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services.actions import normalize_url, valid_url
+from shop_bot.services.errors import Notice
+from shop_bot.services.pricing import parse_amounts
+from shop_bot.services.render import Rendered, Rows
+
+
+@dataclass(frozen=True)
+class Option:
+    key: str
+    label: str
+    kind: str
+    choices: dict[str, str] = field(default_factory=dict)
+    note: str = ""
+
+
+OPTIONS = (
+    Option("crypto_enabled", "Пополнение криптой (OrbChain)", "bool"),
+    Option("cryptobot_enabled", "Пополнение через CryptoBot", "bool"),
+    Option("stars_enabled", "Пополнение звёздами (Telegram Stars)", "bool"),
+    Option(
+        "star_price_usd",
+        "Цена одной звезды, $",
+        "price",
+        note="Сколько долларов зачисляется за звезду. Счёт округляется вверх до целой звезды.",
+    ),
+    Option(
+        "usd_rate_manual",
+        "Курс рубля для цен в скобках",
+        "float",
+        note="Сколько рублей за доллар. Пусто — курс ЦБ РФ, обновляется раз в час.",
+    ),
+    Option("topup_min_usd", "Минимальное пополнение, $", "int"),
+    Option(
+        "topup_amounts",
+        "Кнопки сумм пополнения, $",
+        "amounts",
+        note="Через запятую, например: 5, 10, 20, 50.",
+    ),
+    Option("invoice_minutes", "Сколько минут действует счёт", "int"),
+    Option(
+        "ref_percent",
+        "Процент рефереру с покупок, %",
+        "int",
+        note="Пригласивший получает этот процент от каждой покупки своих рефералов.",
+    ),
+    Option("promo_enabled", "Промокоды", "bool"),
+    Option("per_page", "Товаров на странице каталога", "int"),
+    Option(
+        "bot_description",
+        "Описание бота (до 512 символов)",
+        "text",
+        note="Его видят до нажатия Start.",
+    ),
+    Option(
+        "bot_short_description",
+        "Короткое описание (до 120 символов)",
+        "text",
+        note="Показывается в профиле бота.",
+    ),
+)
+TEXT_LIMITS = {"bot_description": 512, "bot_short_description": 120}
+BY_KEY = {o.key: o for o in OPTIONS}
+
+
+def _show(option: Option, value: str) -> str:
+    if option.kind == "bool":
+        return "вкл" if value == "1" else "выкл"
+    if option.choices:
+        return option.choices.get(value, value)
+    return value or "—"
+
+
+GROUPS = {
+    "pay": (
+        "💳 Пополнение баланса",
+        (
+            "crypto_enabled",
+            "cryptobot_enabled",
+            "stars_enabled",
+            "star_price_usd",
+            "usd_rate_manual",
+            "topup_min_usd",
+            "topup_amounts",
+            "invoice_minutes",
+        ),
+    ),
+    "ref": ("👥 Рефералы и промокоды", ("ref_percent", "promo_enabled")),
+    "bot": ("🤖 Описание бота и каталог", ("bot_description", "bot_short_description", "per_page")),
+}
+GROUP_OF = {key: group for group, (_, keys) in GROUPS.items() for key in keys}
+
+
+async def group_panel(ctx: Ctx, group: str) -> Rendered:
+    title, keys = GROUPS[group]
+    values = await ctx.uow.settings.all()
+    rows: Rows = []
+    for key in keys:
+        o = BY_KEY[key]
+        action = "toggle" if o.kind == "bool" else "edit"
+        rows.append(
+            [
+                cb(
+                    f"{o.label}: {_show(o, values.get(o.key, ''))}",
+                    adm("settings", action, value=o.key),
+                )
+            ]
+        )
+    rows.append([cb("⬅️ К настройкам", adm("settings", value="groups"))])
+    return panel(f"{title}. Нажмите на строку, чтобы изменить.", rows)
+
+
+def groups_panel() -> Rendered:
+    rows: Rows = [[cb(title, adm("settings", value=key))] for key, (title, _) in GROUPS.items()]
+    rows.append([cb("🎨 Цвет и иконки кнопок — в «Тексты и кнопки»", adm("screens"))])
+    rows.append([cb("⬅️ В админку", home())])
+    return panel("⚙️ Настройки магазина. Выберите раздел.", rows)
+
+
+@section("settings")
+async def settings_section(ctx: Ctx, data: AdmCb) -> Rendered:
+    option = BY_KEY.get(data.value)
+    if option is not None and data.action in {"toggle", "choice", "edit"}:
+        return await _change(ctx, option, data)
+    group = data.value if data.value in GROUPS else GROUP_OF.get(data.value)
+    return await group_panel(ctx, group) if group else groups_panel()
+
+
+async def _change(ctx: Ctx, option: Option, data: AdmCb) -> Rendered:
+    if option.kind == "bool":
+        current = await ctx.uow.settings.get_bool(option.key)
+        await ctx.uow.settings.set(option.key, "0" if current else "1")
+        return await group_panel(ctx, GROUP_OF[option.key])
+    if data.action == "choice":
+        await ctx.uow.settings.set(option.key, list(option.choices)[data.page - 1])
+        return await group_panel(ctx, GROUP_OF[option.key])
+    back = [[cb("⬅️ Назад", adm("settings", value=GROUP_OF[option.key]))]]
+    if option.choices:
+        rows = [
+            [cb(label, adm("settings", "choice", page=i, value=option.key))]
+            for i, label in enumerate(option.choices.values(), start=1)
+        ]
+        return panel(option.label, rows + back)
+    await ctx.state.set_state(AdminInput.value)
+    await ctx.put(admin_input={"kind": "setting", "key": option.key})
+    current = _show(option, await ctx.uow.settings.get(option.key))
+    return panel(
+        f"{option.label}. Сейчас: {current}\n{option.note}\nПришлите новое значение.", back
+    )
+
+
+def _amounts(raw: str) -> str:
+    try:
+        return ",".join(str(v) for v in parse_amounts(raw))
+    except ValueError as error:
+        raise Notice(str(error)) from error
+
+
+def _whole(raw: str) -> str:
+    if not raw.isdigit():
+        raise Notice("Нужно целое число.")
+    return raw
+
+
+def _rate(raw: str) -> str:
+    if raw in {"", "-"}:
+        return ""
+    value = float(raw.replace(",", "."))
+    if not math.isfinite(value) or value <= 0:
+        raise Notice("Нужно число больше нуля, например 92.5. Пусто или «-» — курс ЦБ РФ.")
+    return str(value)
+
+
+def _positive_price(raw: str) -> str:
+    try:
+        value = Decimal(raw.replace(",", "."))
+    except InvalidOperation:
+        value = Decimal(0)
+    if not value.is_finite() or value <= 0:
+        raise Notice("Нужно число больше нуля, например 0.013.")
+    return str(value)
+
+
+PARSERS = {"amounts": _amounts, "int": _whole, "float": _rate, "price": _positive_price}
+
+
+def parse_option(option: Option, raw: str) -> str:
+    raw = raw.strip()
+    parser = PARSERS.get(option.kind)
+    if parser is not None:
+        return parser(raw)
+    if option.kind == "url" and raw:
+        raw = normalize_url(raw)
+        if not valid_url(raw):
+            raise Notice("Пришлите ссылку https://…, t.me/… или @username.")
+    limit = TEXT_LIMITS.get(option.key)
+    if limit and len(raw) > limit:
+        raise Notice(f"Слишком длинно: {len(raw)} символов, можно {limit}.")
+    return raw
+
+
+@on_input("setting")
+async def on_setting(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    option = BY_KEY[str(payload["key"])]
+    value = parse_option(option, message.text or "")
+    await ctx.uow.settings.set(option.key, value)
+    if option.key == "bot_description":
+        await ctx.bot.set_my_description(description=value)
+    elif option.key == "bot_short_description":
+        await ctx.bot.set_my_short_description(short_description=value)
+    await finish_input(ctx)
+    await show(message, await group_panel(ctx, GROUP_OF[option.key]), ctx.bot)

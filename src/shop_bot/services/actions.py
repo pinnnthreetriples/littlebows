@@ -1,0 +1,59 @@
+SYS_LABELS: dict[str, str] = {
+    "catalog": "Каталог товаров",
+    "back_product": "Назад к товару",
+    "buy": "Купить (карточка товара)",
+    "pay_balance": "Оплатить с баланса",
+    "profile": "Профиль",
+    "orders": "История заказов",
+    "promo": "Активация промокода",
+    "topup": "Пополнить баланс",
+    "topup_crypto": "Пополнение криптой (OrbChain)",
+    "topup_cryptobot": "Пополнение через CryptoBot",
+    "topup_stars": "Пополнение звёздами",
+    "topup_sbp": "Пополнение по СБП",
+    "check_topup": "Проверить пополнение",
+    "referral": "Реферальная система",
+}
+
+SLOT_LABELS: dict[str, str] = {
+    "items": "список товаров и листание",
+    "orders": "список заказов",
+    "amounts": "суммы пополнения",
+}
+
+STYLE_LABELS: dict[str, str] = {
+    "": "обычная",
+    "primary": "синяя",
+    "success": "зелёная",
+    "danger": "красная",
+}
+
+
+DESCRIBERS = {
+    "url": lambda value, _titles: f"ссылка {value}",
+    "screen": lambda value, titles: f"экран «{titles.get(value, value)}»",
+    "sys": lambda value, _titles: f"действие «{SYS_LABELS.get(value, value)}»",
+    "slot": lambda value, _titles: f"блок: {SLOT_LABELS.get(value, value)}",
+}
+
+
+def describe(action: str, screen_titles: dict[str, str]) -> str:
+    kind, _, value = action.partition(":")
+    describer = DESCRIBERS.get(kind)
+    return describer(value, screen_titles) if describer else action
+
+
+def is_slot(action: str) -> bool:
+    return action.startswith("slot:")
+
+
+def normalize_url(raw: str) -> str:
+    """«@name» and «t.me/name» become https://t.me/name; anything else is returned stripped."""
+    url = raw.strip()
+    if url.startswith("@") and len(url) > 1:
+        url = "t.me/" + url[1:]
+    return "https://" + url if url.startswith(("t.me/", "telegram.me/")) else url
+
+
+def valid_url(url: str) -> bool:
+    return url.startswith(("https://", "http://", "tg://")) and " " not in url and len(url) < 500

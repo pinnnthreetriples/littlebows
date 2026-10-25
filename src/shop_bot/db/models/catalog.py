@@ -1,0 +1,33 @@
+from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from shop_bot.db.base import Base
+
+
+class ButtonLook:
+    style: Mapped[str | None] = mapped_column(String(16), default=None)
+    icon_emoji_id: Mapped[str | None] = mapped_column(String(64), default=None)
+
+
+class Product(ButtonLook, Base):
+    __tablename__ = "products"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    name_entities: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    description: Mapped[str] = mapped_column(Text, default="")
+    entities: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    photo_file_id: Mapped[str | None] = mapped_column(String(256))
+    price_cents: Mapped[int] = mapped_column(Integer, default=0)
+    delivery: Mapped[str] = mapped_column(String(8), default="manual")
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class StockItem(Base):
+    __tablename__ = "stock_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"))
+    content: Mapped[str] = mapped_column(Text)
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))

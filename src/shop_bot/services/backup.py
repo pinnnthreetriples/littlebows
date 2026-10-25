@@ -1,0 +1,79 @@
+"""Full backup: SQLite snapshot plus every image as a file, so a new bot token can reuse them."""
+
+import asyncio
+import json
+import logging
+import sqlite3
+import zipfile
+from contextlib import closing
+from datetime import datetime
+from io import BytesIO
+from pathlib import Path
+
+import aiohttp
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
+
+from shop_bot.repos.uow import Uow
+
+logger = logging.getLogger(__name__)
+MANIFEST = "manifest.json"
+DB_NAME = "bot.db"
+
+
+def sqlite_path(database_url: str) -> Path:
+    return Path(database_url.split(":///", 1)[1])
+
+
+def _snapshot(source: Path) -> bytes:
+    with (
+        closing(sqlite3.connect(f"file:{source}?mode=ro", uri=True)) as conn,
+        closing(sqlite3.connect(":memory:")) as target,
+    ):
+        conn.backup(target)
+        return bytes(target.serialize())
+
+
+async def collect_file_ids(uow: Uow) -> set[str]:
+    ids = {s.photo_file_id for s in await uow.screens.all() if s.photo_file_id}
+    ids.update(p.photo_file_id for p in await uow.catalog.products(False) if p.photo_file_id)
+    return ids
+
+
+# Errors of the file download itself: their text holds the download URL with the bot token.
+DOWNLOAD_ERRORS = (TelegramAPIError, aiohttp.ClientError, TimeoutError)
+
+
+async def _download(bot: Bot, file_id: str) -> bytes | None:
+    """One image that cannot be fetched is skipped, the rest of the backup goes on."""
+    try:
+        buffer = await bot.download(file_id)
+    except DOWNLOAD_ERRORS as error:
+        logger.warning("Backup skipped file %s: %s", file_id, type(error).__name__)
+        return None
+    return buffer.read() if buffer else None
+
+
+async def build_archive(bot: Bot, uow: Uow, database_url: str) -> tuple[bytes, int, int]:
+    db_bytes = await asyncio.to_thread(_snapshot, sqlite_path(database_url))
+    file_ids = sorted(await collect_file_ids(uow))
+    manifest: dict[str, str] = {}
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(DB_NAME, db_bytes)
+        for index, file_id in enumerate(file_ids):
+            content = await _download(bot, file_id)
+            if content is None:
+                continue
+            name = f"media/{index:04d}.jpg"
+            archive.writestr(name, content)
+            manifest[file_id] = name
+        archive.writestr(
+            MANIFEST,
+            json.dumps(
+                {"created": datetime.now().isoformat(timespec="seconds"), "files": manifest},
+                ensure_ascii=False,
+                indent=1,
+            ),
+        )
+    return out.getvalue(), len(manifest), len(file_ids)

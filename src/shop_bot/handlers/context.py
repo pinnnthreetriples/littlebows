@@ -1,0 +1,87 @@
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from aiogram import Bot
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, Message
+
+from shop_bot.config import Settings
+from shop_bot.handlers.ui import show
+from shop_bot.repos.uow import Uow
+from shop_bot.services.errors import Notice
+from shop_bot.services.looks import apply_looks
+from shop_bot.services.render import Rendered
+from shop_bot.services.screens import compose
+
+
+@dataclass
+class Ctx:
+    bot: Bot
+    uow: Uow
+    state: FSMContext
+    config: Settings
+    user_id: int
+    edit_mode: bool
+    arg: int = 0
+    maker: Any = None
+    stars_bot: Bot | None = None
+
+    def now(self) -> datetime:
+        return datetime.now(self.config.tz).replace(tzinfo=None)
+
+    async def get(self, key: str, default: Any = None) -> Any:
+        return (await self.state.get_data()).get(key, default)
+
+    async def put(self, **values: Any) -> None:
+        await self.state.update_data(**values)
+
+
+View = Callable[[Ctx], Awaitable[Rendered]]
+VIEWS: dict[str, View] = {}
+
+
+def view(*keys: str) -> Callable[[View], View]:
+    def register(func: View) -> View:
+        for key in keys:
+            VIEWS[key] = func
+        return func
+
+    return register
+
+
+async def open_view(ctx: Ctx, key: str) -> Rendered:
+    handler = VIEWS.get(key)
+    if handler is not None:
+        return await handler(ctx)
+    if await ctx.uow.screens.get(key) is None:
+        raise Notice("Этот раздел пока не настроен.")
+    return await compose(ctx.uow, key, admin=ctx.edit_mode)
+
+
+def make_ctx(event: Message | CallbackQuery, data: dict, arg: int = 0) -> Ctx:
+    user = event.from_user
+    return Ctx(
+        bot=data["bot"],
+        uow=data["uow"],
+        state=data["state"],
+        config=data["config"],
+        user_id=user.id if user else 0,
+        edit_mode=data["edit_mode"],
+        arg=arg,
+        maker=data.get("sessionmaker"),
+        stars_bot=data.get("stars_bot"),
+    )
+
+
+async def run(event: Message | CallbackQuery, ctx: Ctx, key: str) -> None:
+    try:
+        screen = await open_view(ctx, key)
+    except Notice as notice:
+        if isinstance(event, CallbackQuery):
+            await event.answer(str(notice), show_alert=True)
+        else:
+            await event.answer(str(notice))
+        return
+    await show(event, await apply_looks(ctx.uow, screen), ctx.bot)

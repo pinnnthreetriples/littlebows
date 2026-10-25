@@ -1,0 +1,133 @@
+from aiogram import Router
+from aiogram.types import CallbackQuery, MessageEntity
+
+from shop_bot.db.models.catalog import Product
+from shop_bot.handlers.context import Ctx, make_ctx, run, view
+from shop_bot.keyboards.builder import cb, nav_row
+from shop_bot.keyboards.callbacks import AdmCb, EditCb, PageCb, ProductCb
+from shop_bot.services.entities import load_entities, prepend_plain, shift_entities, utf16_len
+from shop_bot.services.errors import Notice
+from shop_bot.services.money import Money, money
+from shop_bot.services.pagination import paginate
+from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.screens import compose
+from shop_bot.services.shop import button_icon, button_name, label
+
+SOLD_OUT = "нет в наличии"
+
+
+def item_label(product: Product, left: int, fmt: Money) -> str:
+    label = f"{button_name(product)} — {fmt(product.price_cents)}"
+    return f"{label} · {SOLD_OUT}" if product.delivery == "auto" and not left else label
+
+
+@view("catalog")
+async def catalog_view(ctx: Ctx) -> Rendered:
+    products = await ctx.uow.catalog.products()
+    stock = await ctx.uow.catalog.stock_counts()
+    per_page = await ctx.uow.settings.get_int("per_page")
+    fmt = await money(ctx.uow)
+    page = paginate(products, int(await ctx.get("page", 1) or 1), per_page)
+    rows: Rows = [
+        [
+            cb(
+                item_label(p, stock.get(p.id, 0), fmt),
+                ProductCb(product_id=p.id).pack(),
+                p.style,
+                button_icon(p),
+                look="items",
+            )
+        ]
+        for p in page.items
+    ]
+    if page.total > 1:
+        prev_page = page.total if page.number == 1 else page.number - 1
+        next_page = 1 if page.number == page.total else page.number + 1
+        rows.append(
+            nav_row(
+                page.number,
+                page.total,
+                PageCb(page=prev_page).pack(),
+                PageCb(page=next_page).pack(),
+            )
+        )
+    if ctx.edit_mode:
+        rows.append(
+            [cb("➕ Добавить товар", AdmCb(section="wizard", action="start").pack(), "success")]
+        )
+    tail = "" if products else "Товаров пока нет."
+    return await compose(ctx.uow, "catalog", slots={"items": rows}, tail=tail, admin=ctx.edit_mode)
+
+
+async def current_product(ctx: Ctx) -> Product:
+    product_id = ctx.arg or int(await ctx.get("product_id", 0) or 0)
+    product = await ctx.uow.catalog.product(product_id)
+    if product is None or (not product.active and not ctx.edit_mode):
+        raise Notice("Товар не найден. Откройте каталог заново.")
+    return product
+
+
+async def card_head(ctx: Ctx, product: Product) -> tuple[str, list[MessageEntity]]:
+    fmt = await money(ctx.uow)
+    caption, caption_entities = await label(ctx.uow, "price_label")
+    lines = [product.name, f"{caption} {fmt(product.price_cents)}"]
+    if product.delivery == "auto":
+        left = await ctx.uow.catalog.stock_left(product.id)
+        lines.append(f"В наличии: {left} шт." if left else f"Сейчас {SOLD_OUT}")
+    if not product.active:
+        lines.append("🙈 Скрыт от покупателей")
+    entities = shift_entities(product.name_entities, 0)
+    entities += shift_entities(caption_entities, utf16_len(product.name) + 1)
+    return "\n".join(lines), entities
+
+
+@view("product", "back_product")
+async def product_view(ctx: Ctx) -> Rendered:
+    product = await current_product(ctx)
+    await ctx.put(product_id=product.id)
+    head, head_entities = await card_head(ctx, product)
+    text, entities = prepend_plain(head, product.description, load_entities(product.entities))
+    body = (text, head_entities + entities)
+    return await compose(
+        ctx.uow,
+        "product",
+        arg=product.id,
+        body=body,
+        photo=product.photo_file_id,
+        own_photo=True,
+        admin=ctx.edit_mode,
+        admin_rows=await product_admin_rows(ctx, product) if ctx.edit_mode else None,
+    )
+
+
+async def product_admin_rows(ctx: Ctx, product: Product) -> Rows:
+    def a(action: str, value: str = "") -> str:
+        return AdmCb(section="products", action=action, item_id=product.id, value=value).pack()
+
+    screen = await ctx.uow.screens.get("product")
+    buttons = EditCb(action="buttons", screen_id=screen.id if screen else 0).pack()
+    stock = await ctx.uow.catalog.stock_left(product.id)
+    return [
+        [cb("✏️ Название", a("cardask", "name")), cb("📝 Описание", a("cardask", "desc"))],
+        [cb("🖼 Фото", a("cardask", "photo")), cb("💰 Цена", a("cardask", "price"))],
+        [cb("🏷 Подпись цены (у всех товаров)", a("cardask", "price_label"))],
+        [cb(f"📦 Склад: {stock}", a("stock", "card")), cb("🔘 Кнопки", buttons)],
+        [cb("🗑 Удалить товар", a("del", "card"), "danger"), cb("⚙️ Весь товар", a("item"))],
+    ]
+
+
+async def on_page(query: CallbackQuery, callback_data: PageCb, **data: object) -> None:
+    ctx = make_ctx(query, data)
+    await ctx.put(page=callback_data.page)
+    await run(query, ctx, "catalog")
+
+
+async def on_product(query: CallbackQuery, callback_data: ProductCb, **data: object) -> None:
+    ctx = make_ctx(query, data)
+    await ctx.put(product_id=callback_data.product_id)
+    await run(query, ctx, "product")
+
+
+def register(router: Router) -> None:
+    router.callback_query.register(on_page, PageCb.filter())
+    router.callback_query.register(on_product, ProductCb.filter())

@@ -1,0 +1,42 @@
+from aiogram.types import BufferedInputFile
+
+from shop_bot.handlers.admin.common import adm, home, panel, section
+from shop_bot.handlers.context import Ctx
+from shop_bot.keyboards.builder import cb
+from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services.backup import build_archive
+from shop_bot.services.errors import Notice
+from shop_bot.services.render import Rendered
+
+HELP = (
+    "Резервная копия — это архив с базой и всеми картинками. Бот присылает её раз в сутки "
+    "всем администраторам, а здесь можно сделать её вручную.\n\n"
+    "Как восстановить бота на новом токене: положите архив на сервер, укажите новый "
+    "BOT_TOKEN в .env и выполните\n"
+    "docker compose run --rm bot python -m shop_bot.restore /data/backup.zip"
+)
+
+
+async def send_backup(ctx: Ctx, chat_id: int) -> int:
+    if not ctx.config.database_url.startswith("sqlite"):
+        raise Notice("Копия поддерживается только для SQLite.")
+    data, saved, total = await build_archive(ctx.bot, ctx.uow, ctx.config.database_url)
+    stamp = ctx.now().strftime("%Y-%m-%d_%H-%M")
+    await ctx.bot.send_document(
+        chat_id,
+        BufferedInputFile(data, filename=f"shop-bot_{stamp}.zip"),
+        caption=f"Резервная копия {stamp}. Картинок: {saved} из {total}.",
+    )
+    return saved
+
+
+@section("backup")
+async def backup_section(ctx: Ctx, data: AdmCb) -> Rendered:
+    rows = [
+        [cb("📦 Сделать копию сейчас", adm("backup", "make"), "success")],
+        [cb("⬅️ Назад", home())],
+    ]
+    if data.action == "make":
+        await send_backup(ctx, ctx.user_id)
+        return panel("Готово, архив выше.\n\n" + HELP, rows)
+    return panel(HELP, rows)

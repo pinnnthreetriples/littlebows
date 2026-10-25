@@ -1,0 +1,81 @@
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from itertools import groupby
+from typing import Protocol
+
+from aiogram.types import MessageEntity
+
+from shop_bot.keyboards.callbacks import NavCb, SysCb
+
+# Telegram rejects empty texts: an icon-only button gets BLANK, a text-less screen EMPTY_TEXT.
+BLANK = "\u3164"
+EMPTY_TEXT = "\u2800"
+STYLES = ("primary", "success", "danger")
+
+
+@dataclass(frozen=True)
+class BtnSpec:
+    text: str
+    callback: str | None = None
+    url: str | None = None
+    style: str | None = None
+    icon: str | None = None
+    look: str | None = None
+
+
+Rows = list[list[BtnSpec]]
+
+
+@dataclass
+class Rendered:
+    text: str
+    entities: list[MessageEntity] = field(default_factory=list)
+    photo: str | None = None
+    rows: Rows = field(default_factory=list)
+    fresh: bool = False
+
+
+class ButtonLike(Protocol):
+    row: int
+    pos: int
+    text: str
+    icon_emoji_id: str | None
+    style: str | None
+    action: str
+    visible: bool
+
+
+def action_to_spec(button: ButtonLike, arg: int) -> BtnSpec | None:
+    kind, _, value = button.action.partition(":")
+    style = button.style if button.style in STYLES else None
+    base = {"text": button.text, "style": style, "icon": button.icon_emoji_id}
+    if kind == "url" and value:
+        return BtnSpec(url=value, **base)
+    if kind == "screen" and value:
+        return BtnSpec(callback=NavCb(key=value).pack(), **base)
+    if kind == "sys" and value:
+        return BtnSpec(callback=SysCb(name=value, arg=arg).pack(), **base)
+    return None
+
+
+def slot_name(button: ButtonLike) -> str | None:
+    kind, _, value = button.action.partition(":")
+    return value if kind == "slot" else None
+
+
+def build_rows(buttons: Iterable[ButtonLike], arg: int, slots: dict[str, Rows]) -> Rows:
+    rows: Rows = []
+    ordered = sorted((b for b in buttons if b.visible), key=lambda b: (b.row, b.pos))
+    for _, group in groupby(ordered, key=lambda b: b.row):
+        current: list[BtnSpec] = []
+        for button in group:
+            name = slot_name(button)
+            if name is not None:
+                rows.extend(slots.get(name, []))
+                continue
+            spec = action_to_spec(button, arg)
+            if spec is not None:
+                current.append(spec)
+        if current:
+            rows.append(current)
+    return rows

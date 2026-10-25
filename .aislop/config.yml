@@ -1,0 +1,6 @@
+ci:
+  failBelow: 95
+rules:
+  security/hardcoded-secret: error
+  ai-slop/narrative-comment: error
+  ai-slop/trivial-comment: error
