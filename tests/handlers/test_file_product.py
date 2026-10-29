@@ -115,3 +115,27 @@ async def test_admin_replaces_the_file(admin: Chatter, sessionmaker) -> None:
         assert product is not None
         assert (product.file_id, product.file_name) == ("LeadMonitor-1.1.0.zip",) * 2
         assert product.delivery == "file"
+
+
+async def test_long_description_needs_no_photo_limit(admin: Chatter, sessionmaker) -> None:
+    """Without a photo the card is a plain message: up to 4096 characters, not 1024."""
+    await admin.say("/start")
+    product_id = await _setup(sessionmaker, 0)
+    await admin.say("/admin")
+    await admin.press("📦 Товары")
+    await admin.press("Парсинг лидов")
+    await admin.press("📝 Описание")
+    await admin.say("а" * 1500)
+    async with sessionmaker() as session:
+        product = await Uow(session).catalog.product(product_id)
+        assert product is not None and len(product.description) == 1500
+        product.photo_file_id = "photo-1"
+        await session.commit()
+    await admin.press("📝 Описание")
+    await admin.say("б" * 1500)
+    assert any("сократите" in t.lower() for t in _sent_texts(admin))
+
+
+def _sent_texts(chatter: Chatter) -> list[str]:
+    names = {"SendMessage", "EditMessageText", "AnswerCallbackQuery"}
+    return [str(getattr(c, "text", "") or "") for c in chatter.session.calls if type(c).__name__ in names]

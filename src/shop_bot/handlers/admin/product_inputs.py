@@ -67,7 +67,8 @@ async def on_name(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
 async def on_desc(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     product = await product_or_fail(ctx, int(payload["product_id"]))
     text = message.text or message.caption or ""
-    problem = text_problem(text, with_photo=True)
+    # A card without a photo is a plain message: Telegram allows 4096 characters, not 1024.
+    problem = text_problem(text, with_photo=product.photo_file_id is not None)
     if problem:
         raise Notice(problem)
     product.description = text
