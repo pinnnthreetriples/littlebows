@@ -113,6 +113,17 @@ async def on_icon(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     await _finish(message, ctx, product)
 
 
+@on_input("product_file")
+async def on_file(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    product = await product_or_fail(ctx, int(payload["product_id"]))
+    if not message.document:
+        raise Notice("Пришлите файл документом: скрепка → Файл.")
+    product.file_id = message.document.file_id
+    product.file_name = (message.document.file_name or "file")[:128]
+    product.delivery = "file"
+    await _finish(message, ctx, product)
+
+
 @on_input("product_photo")
 async def on_photo(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     product = await product_or_fail(ctx, int(payload["product_id"]))

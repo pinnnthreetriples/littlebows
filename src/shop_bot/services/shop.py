@@ -58,7 +58,16 @@ async def quote_for(
     return make_quote(product.price_cents, promo), promo
 
 
+def file_goods(product: Product) -> str:
+    """What a file order shows as its goods; the document itself is sent separately."""
+    if product.delivery != "file" or not product.file_id:
+        return ""
+    return f"📦 {product.file_name or 'Файл'}"
+
+
 async def in_stock(uow: Uow, product: Product) -> bool:
+    if product.delivery == "file":
+        return bool(product.file_id)
     return product.delivery != "auto" or await uow.catalog.stock_left(product.id) > 0
 
 
@@ -82,8 +91,9 @@ async def buy(
         if expected_total is not None and quote.total != expected_total:
             raise PriceChanged
         item = await uow.catalog.free_item(product.id) if product.delivery == "auto" else None
-        if product.delivery == "auto" and item is None:
+        if not await in_stock(uow, product) or (product.delivery == "auto" and item is None):
             raise Notice("Товар закончился. Загляните позже.")
+        goods = item.content if item else file_goods(product)
         order = await uow.orders.add(
             Order(
                 user_id=user.id,
@@ -93,8 +103,8 @@ async def buy(
                 discount_cents=quote.discount,
                 total_cents=quote.total,
                 promo_code=promo.code if promo else None,
-                status="delivered" if item else "pending",
-                content=item.content if item else "",
+                status="delivered" if goods else "pending",
+                content=goods,
                 stock_fields=list(product.stock_fields) if item else [],
             )
         )

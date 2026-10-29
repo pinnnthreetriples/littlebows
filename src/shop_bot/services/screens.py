@@ -44,7 +44,7 @@ async def compose(
     ]
     final_photo = photo if own_photo else photo or screen.photo_file_id
     buttons = [b for b in screen.buttons if b.action not in hide]
-    rows = build_rows(buttons, arg, slots or {})
+    rows = build_rows(buttons, arg, slots or {}, key)
     if admin:
         rows.extend(admin_colored(admin_rows if admin_rows is not None else [admin_row(screen.id)]))
     fitted = fit_caption(text or ("" if final_photo else EMPTY_TEXT), final_photo is not None)

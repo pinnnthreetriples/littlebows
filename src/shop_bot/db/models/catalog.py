@@ -23,6 +23,9 @@ class Product(ButtonLook, Base):
     sort: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     stock_fields: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    # Delivery "file": every buyer gets this Telegram document; the stock is not used.
+    file_id: Mapped[str | None] = mapped_column(String(256), default=None)
+    file_name: Mapped[str | None] = mapped_column(String(128), default=None)
 
 
 class StockItem(Base):

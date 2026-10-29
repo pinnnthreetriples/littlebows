@@ -5,7 +5,7 @@ from typing import Protocol
 
 from aiogram.types import MessageEntity
 
-from shop_bot.keyboards.callbacks import NavCb, SysCb
+from shop_bot.keyboards.callbacks import ItemCb, NavCb, SysCb
 
 # Telegram rejects empty texts: an icon-only button gets BLANK, a text-less screen EMPTY_TEXT.
 BLANK = "\u3164"
@@ -46,7 +46,7 @@ class ButtonLike(Protocol):
     visible: bool
 
 
-def action_to_spec(button: ButtonLike, arg: int) -> BtnSpec | None:
+def action_to_spec(button: ButtonLike, arg: int, screen: str = "") -> BtnSpec | None:
     kind, _, value = button.action.partition(":")
     style = button.style if button.style in STYLES else None
     base = {"text": button.text, "style": style, "icon": button.icon_emoji_id}
@@ -56,6 +56,8 @@ def action_to_spec(button: ButtonLike, arg: int) -> BtnSpec | None:
         return BtnSpec(callback=NavCb(key=value).pack(), **base)
     if kind == "sys" and value:
         return BtnSpec(callback=SysCb(name=value, arg=arg).pack(), **base)
+    if kind == "item" and value.isdigit():
+        return BtnSpec(callback=ItemCb(product_id=int(value), back=screen).pack(), **base)
     return None
 
 
@@ -64,7 +66,10 @@ def slot_name(button: ButtonLike) -> str | None:
     return value if kind == "slot" else None
 
 
-def build_rows(buttons: Iterable[ButtonLike], arg: int, slots: dict[str, Rows]) -> Rows:
+def build_rows(
+    buttons: Iterable[ButtonLike], arg: int, slots: dict[str, Rows], screen: str = ""
+) -> Rows:
+    """`screen` is the key of the screen being built: product buttons return to it."""
     rows: Rows = []
     ordered = sorted((b for b in buttons if b.visible), key=lambda b: (b.row, b.pos))
     for _, group in groupby(ordered, key=lambda b: b.row):
@@ -74,7 +79,7 @@ def build_rows(buttons: Iterable[ButtonLike], arg: int, slots: dict[str, Rows]) 
             if name is not None:
                 rows.extend(slots.get(name, []))
                 continue
-            spec = action_to_spec(button, arg)
+            spec = action_to_spec(button, arg, screen)
             if spec is not None:
                 current.append(spec)
         if current:
