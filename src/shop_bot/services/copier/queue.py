@@ -94,8 +94,8 @@ class CopierQueue:
                     )
             except asyncio.CancelledError:
                 raise
-            except Exception:
-                logger.exception("Copier worker failed on task #%d", task_id)
+            except Exception as exc:
+                logger.exception("Copier worker failed on task #%d: %s", task_id, exc)
             finally:
                 self.current = None
                 CANCEL_EVENTS.pop(task_id, None)

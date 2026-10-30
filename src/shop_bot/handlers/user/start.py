@@ -38,8 +38,7 @@ async def _restart(message: Message, data: dict[str, object], args: str) -> None
     await _register(ctx, message, args)
     await ctx.state.clear()
     await run(message, ctx, "main")
-    if data.get("is_admin"):
-        # After the screen: it replaces the previous screen and its hints, so the note stays under it.
+    if data.get("is_admin"):  # a new screen clears earlier hints, so the note goes out last
         await hint(ctx.bot, ctx.user_id, ADMIN_NOTE, reply_markup=reply_keyboard(ADMIN_BUTTON))
 
 
