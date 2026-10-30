@@ -138,6 +138,13 @@ async def put_screen(bot: Bot, chat_id: int, screen: Rendered) -> None:
     await take_over(bot, chat_id, sent.message_id)
 
 
+def event_bot(event: Message | CallbackQuery) -> Bot:
+    """The bot that delivered the update; aiogram always sets it on updates it dispatches."""
+    if event.bot is None:
+        raise RuntimeError("update is not bound to a bot")
+    return event.bot
+
+
 async def show(
     event: Message | CallbackQuery,
     screen: Rendered,
@@ -164,7 +171,7 @@ async def reply_hint(message: Message, text: str, parse_mode: str | None = None)
     """Answers a typed message with a note under the current screen: the input is removed,
     the note leaves with the next screen. For wrong input and short confirmations."""
     await _safe_delete(message)
-    await hint(message.bot, message.chat.id, text, parse_mode=parse_mode)  # type: ignore[arg-type]
+    await hint(event_bot(message), message.chat.id, text, parse_mode=parse_mode)
 
 
 async def _safe_delete(message: Message) -> None:

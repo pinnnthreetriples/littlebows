@@ -15,6 +15,7 @@ from shop_bot.services.copier.config import CopierConfig
 from shop_bot.services.copier.engine import ChannelCopier
 from shop_bot.services.copier.filter import DeletionFilter
 from shop_bot.services.copier.peer import parse_peer
+from shop_bot.services.copier.report import send_job_report
 from shop_bot.services.live_screen import notify
 
 logger = logging.getLogger(__name__)
@@ -82,45 +83,6 @@ async def finish_job(
             error_message=error,
         )
         await session.commit()
-
-
-async def send_job_report(
-    bot: Bot,
-    user_id: int,
-    source: str,
-    target: str,
-    result: dict[str, Any],
-    clear_mode: str = "none",
-    deletion_filter: DeletionFilter | None = None,
-    writer_label: str | None = None,
-) -> None:
-    cleared_line = ""
-    cleared_cnt = result.get("cleared", 0)
-    if cleared_cnt > 0 or clear_mode in ("all", "selective"):
-        if clear_mode == "selective":
-            cleared_line = f"• Очищено старых постов (выборочно): <b>{cleared_cnt}</b>\n"
-        else:
-            cleared_line = f"• Очищено старых постов: <b>{cleared_cnt}</b>\n"
-    stripped = result.get("emoji_stripped", 0)
-    stripped_line = f"\n• Постов без премиум-эмодзи: <b>{stripped}</b>" if stripped > 0 else ""
-    writer_line = f"• Опубликовал: <b>{writer_label}</b>\n" if writer_label else ""
-    msg_text = (
-        "🎉 <b>Копирование канала завершено!</b>\n\n"
-        f"• Источник: <code>{source}</code>\n"
-        f"• Назначение: <code>{target}</code>\n"
-        f"{writer_line}"
-        f"{cleared_line}"
-        f"• Скопировано постов: <b>{result['copied']}</b>\n"
-        f"• Ошибок: <b>{result['failed']}</b>\n"
-        f"• Пропущено (без медиа/шум): <b>{result['skipped']}</b>"
-        f"{stripped_line}"
-    )
-    if clear_mode == "selective" and deletion_filter is not None:
-        msg_text += f"\n\n{deletion_filter.format_summary()}"
-    try:
-        await notify(bot, user_id, msg_text, parse_mode="HTML")
-    except Exception as exc:
-        logger.error("Failed to notify user %d about completion: %s", user_id, exc)
 
 
 async def _notify(bot: Bot, user_id: int, text: str) -> None:
@@ -234,6 +196,23 @@ async def _start(
         )
 
 
+async def _complete(
+    sessionmaker: Any, bot: Bot, params: JobParams, result: dict[str, Any], writer_label: str
+) -> None:
+    await finish_job(sessionmaker, params.task_id, "completed", result)
+    deletion_filter = DeletionFilter.from_dict(params.filter_data) if params.filter_data else None
+    await send_job_report(
+        bot,
+        params.user_id,
+        params.source,
+        params.target,
+        result,
+        clear_mode=params.clear_mode,
+        deletion_filter=deletion_filter,
+        writer_label=writer_label,
+    )
+
+
 async def run_task(
     task_id: int,
     config: Settings,
@@ -266,19 +245,7 @@ async def run_task(
         result = _merge(
             params, await _copy(params, writer, config, sessionmaker, cancel_event, pool)
         )
-        await finish_job(sessionmaker, task_id, "completed", result)
-        await send_job_report(
-            bot,
-            params.user_id,
-            params.source,
-            params.target,
-            result,
-            clear_mode=params.clear_mode,
-            deletion_filter=DeletionFilter.from_dict(params.filter_data)
-            if params.filter_data
-            else None,
-            writer_label=writer.label,
-        )
+        await _complete(sessionmaker, bot, params, result, writer.label)
     except asyncio.CancelledError:
         if not cancel_event.is_set():
             raise  # shutting down: the task stays 'running' and resumes after the restart

@@ -43,7 +43,7 @@ async def resolve_chat_id(bot: Bot, config: Settings, pool: TelethonPool, target
     if peer.startswith("http"):
         try:
             reader = await pool.reader(config)
-            entity = await reader.get_entity(peer)
+            entity: Any = await reader.get_entity(peer)  # one link gives one entity
         except CopierUnavailableError as exc:
             raise AccessError(str(exc)) from exc
         except Exception as exc:

@@ -12,7 +12,7 @@ from shop_bot.services.copier.config import (
 )
 from shop_bot.services.copier.engine import ChannelCopier
 from shop_bot.services.copier.filter import DeletionFilter, parse_deletion_rules
-from shop_bot.services.copier.job import finish_job, run_task, send_job_report
+from shop_bot.services.copier.job import finish_job, run_task
 from shop_bot.services.copier.peer import clean_peer_url, parse_peer
 from shop_bot.services.copier.queue import (
     CANCEL_EVENTS,
@@ -22,6 +22,7 @@ from shop_bot.services.copier.queue import (
     start_copier,
     stop_copier,
 )
+from shop_bot.services.copier.report import send_job_report
 
 __all__ = [
     "ALLOWED_ENTITIES",

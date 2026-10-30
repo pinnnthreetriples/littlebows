@@ -36,14 +36,14 @@ async def download_media_file(
     cancel_event: asyncio.Event,
     handle_flood: Callable[[FloodWaitError], Awaitable[None]],
 ) -> str | None:
-    current = message
+    current: Any = message
     for _ in range(4):
         if cancel_event.is_set():
             raise asyncio.CancelledError()
         try:
             return await current.download_media(file=tmpdir)
         except FileReferenceExpiredError:
-            fresh = await reader.get_messages(source_entity, ids=message.id)
+            fresh: Any = await reader.get_messages(source_entity, ids=message.id)
             if not fresh:
                 return None
             current = fresh
@@ -67,7 +67,11 @@ async def send_media_message(
     if kind == "photo":
         return await send_entities_fn(
             lambda ents: writer.send_file(
-                target_entity, path, caption=caption, formatting_entities=ents, buttons=buttons
+                target_entity,
+                path,
+                caption=caption,  # ty: ignore[invalid-argument-type]  None means no caption
+                formatting_entities=ents,
+                buttons=buttons,
             ),
             entities,
         )
@@ -83,11 +87,12 @@ async def send_media_message(
         lambda ents: writer.send_file(
             target_entity,
             path,
-            caption=caption,
+            caption=caption,  # ty: ignore[invalid-argument-type]  None means no caption
             formatting_entities=ents,
             buttons=buttons,
-            attributes=attributes,
-            mime_type=mime_type,
+            # Telethon defaults both to None but leaves None out of their annotations.
+            attributes=attributes,  # ty: ignore[invalid-argument-type]
+            mime_type=mime_type,  # ty: ignore[invalid-argument-type]
             force_document=force_document,
             voice_note=kind == "voice",
             video_note=kind == "video_note",
@@ -198,7 +203,7 @@ async def send_album_group(
         logger.error("Album copy failed (%s), retrying item by item", exc)
         for message in messages:
             await copier._send_one(message)
-            pause = random.uniform(copier.cfg.delay_min, copier.cfg.delay_max)  # noqa: S311
+            pause = random.uniform(copier.cfg.pace.delay_min, copier.cfg.pace.delay_max)  # noqa: S311
             delay = pause * copier.delay_multiplier
             await asyncio.sleep(delay)
     finally:

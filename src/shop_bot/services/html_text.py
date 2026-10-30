@@ -1,5 +1,7 @@
 """Bot texts written in HTML, turned into text + entities for screens (which never use parse_mode)."""
 
+from typing import Any
+
 from aiogram.types import MessageEntity
 from telethon import types
 from telethon.extensions import html
@@ -18,18 +20,18 @@ _KINDS: dict[type, str] = {
 }
 
 
-def _entity(raw: object) -> MessageEntity | None:
+def _entity(raw: Any) -> MessageEntity | None:
     kind = _KINDS.get(type(raw))
     if kind is None:
         return None
-    extra: dict[str, object] = {}
+    extra: dict[str, Any] = {}
     if kind == "text_link":
-        extra["url"] = raw.url  # type: ignore[attr-defined]
+        extra["url"] = raw.url
     elif kind == "pre" and getattr(raw, "language", ""):
-        extra["language"] = raw.language  # type: ignore[attr-defined]
+        extra["language"] = raw.language
     elif kind == "custom_emoji":
-        extra["custom_emoji_id"] = str(raw.document_id)  # type: ignore[attr-defined]
-    return MessageEntity(type=kind, offset=raw.offset, length=raw.length, **extra)  # type: ignore[attr-defined]
+        extra["custom_emoji_id"] = str(raw.document_id)
+    return MessageEntity(type=kind, offset=raw.offset, length=raw.length, **extra)
 
 
 def from_html(text: str) -> tuple[str, list[MessageEntity]]:

@@ -12,13 +12,14 @@ from shop_bot.repos.copier import CopierRepo
 from shop_bot.services.copier import job
 from shop_bot.services.copier import queue as queue_mod
 from shop_bot.services.copier.access import AccessError, Writer
-from shop_bot.services.copier.job import run_task, send_job_report
+from shop_bot.services.copier.job import run_task
 from shop_bot.services.copier.queue import (
     CANCEL_EVENTS,
     CopierQueue,
     resume_unfinished,
     start_copier,
 )
+from shop_bot.services.copier.report import send_job_report
 from tests.unit.copier_job_fakes import USER, FakeBot, FakePool, FakeReader
 
 

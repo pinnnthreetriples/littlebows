@@ -8,7 +8,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
-from shop_bot.handlers.ui import reply_hint, show
+from shop_bot.handlers.ui import event_bot, reply_hint, show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.copier import (
@@ -174,7 +174,7 @@ async def show_confirmation(
         source, target, limit, media, preset, clear_mode, filter_data, writer_kind, account
     )
     rows = confirmation_rows(limit, media, preset, clear_mode)
-    await show(event, html_screen(text, rows), event.bot, toast=toast)
+    await show(event, html_screen(text, rows), event_bot(event), toast=toast)
 
 
 async def refresh_confirmation(query: CallbackQuery, state: FSMContext, **updates: Any) -> None:
@@ -236,7 +236,7 @@ async def on_filter_input(message: Message, state: FSMContext, **data: Any) -> N
         return
 
     await state.update_data(clear_mode="selective", clear_target=True, filter_data=filt.to_dict())
-    await show(message, filter_summary_screen(filt.format_summary()), message.bot)
+    await show(message, filter_summary_screen(filt.format_summary()), event_bot(message))
 
 
 async def on_filter_confirm(query: CallbackQuery, state: FSMContext, **data: Any) -> None:
@@ -259,7 +259,7 @@ async def on_filter_confirm(query: CallbackQuery, state: FSMContext, **data: Any
 
 async def on_filter_edit(query: CallbackQuery, state: FSMContext, **data: Any) -> None:
     await state.set_state(CopierWizard.waiting_clear_filter)
-    await show(query, filter_prompt_screen(), query.bot)
+    await show(query, filter_prompt_screen(), event_bot(query))
 
 
 async def on_filter_cancel(query: CallbackQuery, state: FSMContext, **data: Any) -> None:

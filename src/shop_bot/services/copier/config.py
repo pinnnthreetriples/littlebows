@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from telethon import types
@@ -131,33 +131,24 @@ class CopierConfig:
     max_file_mb: float = 1500.0
     resume_after_id: int | None = None
     delete_before_id: int | None = None
+    # The preset with the overrides above applied; the copier reads pacing only from here.
+    pace: SafetyPreset = field(init=False)
 
     def __post_init__(self) -> None:
         if self.clear_mode == "none" and self.clear_target:
             self.clear_mode = "all"
         elif self.clear_mode in ("all", "selective"):
             self.clear_target = True
-        p = SAFETY_PRESETS.get(self.preset, SAFETY_PRESETS["safe"])
-        self.delay_min = p.delay_min if self.delay_min is None else self.delay_min
-        self.delay_max = p.delay_max if self.delay_max is None else self.delay_max
-        self.album_delay_min = (
-            p.album_delay_min if self.album_delay_min is None else self.album_delay_min
-        )
-        self.album_delay_max = (
-            p.album_delay_max if self.album_delay_max is None else self.album_delay_max
-        )
-        self.batch_size = p.batch_size if self.batch_size is None else self.batch_size
-        self.batch_pause_min = (
-            p.batch_pause_min if self.batch_pause_min is None else self.batch_pause_min
-        )
-        self.batch_pause_max = (
-            p.batch_pause_max if self.batch_pause_max is None else self.batch_pause_max
-        )
-        self.max_flood_wait = (
-            p.max_flood_wait if self.max_flood_wait is None else self.max_flood_wait
-        )
-        self.max_consecutive_floods = (
-            p.max_consecutive_floods
-            if self.max_consecutive_floods is None
-            else self.max_consecutive_floods
-        )
+        overrides = {
+            "delay_min": self.delay_min,
+            "delay_max": self.delay_max,
+            "album_delay_min": self.album_delay_min,
+            "album_delay_max": self.album_delay_max,
+            "batch_size": self.batch_size,
+            "batch_pause_min": self.batch_pause_min,
+            "batch_pause_max": self.batch_pause_max,
+            "max_flood_wait": self.max_flood_wait,
+            "max_consecutive_floods": self.max_consecutive_floods,
+        }
+        preset = SAFETY_PRESETS.get(self.preset, SAFETY_PRESETS["safe"])
+        self.pace = replace(preset, **{k: v for k, v in overrides.items() if v is not None})

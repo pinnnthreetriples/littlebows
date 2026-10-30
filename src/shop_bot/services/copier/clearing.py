@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from telethon import types
 from telethon.errors import ChatAdminRequiredError, FloodWaitError, RPCError
@@ -21,8 +21,13 @@ class ClearMixin:
     target_entity: Any
     cancel_event: asyncio.Event
     boundary_cb: Callable[[int], Awaitable[None]] | None
-    _handle_flood: Callable[[FloodWaitError], Awaitable[None]]
-    _send_entities: Callable[..., Awaitable[Any]]
+    if TYPE_CHECKING:
+
+        async def _handle_flood(self, exc: FloodWaitError) -> None: ...
+
+        async def _send_entities(
+            self, call: Callable[[list[Any]], Awaitable[Any]], entities: list[Any]
+        ) -> Any: ...
 
     async def _top_message_id(self) -> int:
         if self.is_bot:

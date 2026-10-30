@@ -83,7 +83,8 @@ class TelethonPool:
                 retry_delay=3,
                 timeout=30,
             )
-            await client.start(bot_token=config.bot_token.get_secret_value())
+            # Telethon types start() as returning the client; inside a running loop it is a coroutine.
+            await client.start(bot_token=config.bot_token.get_secret_value())  # ty: ignore[invalid-await]
             self._bot = client
             return client
 

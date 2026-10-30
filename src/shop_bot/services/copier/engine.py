@@ -36,7 +36,7 @@ from shop_bot.services.copier.media import (
     is_too_large,
     message_kind,
 )
-from shop_bot.services.copier.peer import invite_hash, join_by_invite
+from shop_bot.services.copier.resolve import ResolveMixin
 from shop_bot.services.copier.sender import (
     download_media_file,
     send_album_group,
@@ -47,7 +47,7 @@ from shop_bot.services.copier.sender import (
 logger = logging.getLogger(__name__)
 
 
-class ChannelCopier(EmitMixin, ClearMixin):
+class ChannelCopier(EmitMixin, ClearMixin, ResolveMixin):
     def __init__(
         self,
         reader_client: TelegramClient,
@@ -76,42 +76,14 @@ class ChannelCopier(EmitMixin, ClearMixin):
         self._emoji_lost = False
         self._dialogs_loaded: set[int] = set()
 
-    async def _load_dialogs(self, client: TelegramClient) -> None:
-        if id(client) not in self._dialogs_loaded:
-            self._dialogs_loaded.add(id(client))
-            await client.get_dialogs()
-
-    async def _resolve_entities(self) -> None:
-        for role, client, peer in (
-            ("источник", self.reader, self.cfg.source),
-            ("целевой канал", self.writer, self.cfg.target),
-        ):
-            if link_hash := invite_hash(peer):
-                entity = await join_by_invite(client, link_hash)
-            else:
-                try:
-                    entity = await client.get_entity(peer)
-                except Exception as exc:
-                    try:
-                        await self._load_dialogs(client)
-                        entity = await client.get_entity(peer)
-                    except Exception:
-                        raise ValueError(
-                            f"Не удалось открыть {role} {peer}: проверьте доступ."
-                        ) from exc
-            if role == "источник":
-                self.source_entity = entity
-            else:
-                self.target_entity = entity
-
     async def _handle_flood(self, exc: FloodWaitError) -> None:
         self.consecutive_floods += 1
-        if exc.seconds > self.cfg.max_flood_wait:
+        if exc.seconds > self.cfg.pace.max_flood_wait:
             raise FloodSafetyAbortError(
-                f"Превышен лимит ожидания Telegram ({exc.seconds}с > {self.cfg.max_flood_wait}с). "
+                f"Превышен лимит ожидания Telegram ({exc.seconds}с > {self.cfg.pace.max_flood_wait}с). "
                 "Остановка задачи для защиты аккаунта от спам-блока."
             )
-        if self.consecutive_floods >= self.cfg.max_consecutive_floods:
+        if self.consecutive_floods >= self.cfg.pace.max_consecutive_floods:
             raise FloodSafetyAbortError(
                 f"Telegram ограничил отправку сообщений {self.consecutive_floods} раз подряд. "
                 "Остановка для защиты аккаунта от блокировки."
@@ -172,7 +144,7 @@ class ChannelCopier(EmitMixin, ClearMixin):
                 lambda e: self.writer.send_file(
                     self.target_entity,
                     message.media,
-                    caption=caption,
+                    caption=caption,  # ty: ignore[invalid-argument-type]  None means no caption
                     formatting_entities=e,
                     buttons=buttons,
                 ),
@@ -263,26 +235,6 @@ class ChannelCopier(EmitMixin, ClearMixin):
         pending.append(message)
         return pending
 
-    async def _first_min_id(self) -> int | None:
-        floor = self.cfg.resume_after_id or 0
-        if self.cfg.limit is None:
-            return floor
-        posts, last_group, start = 0, None, None
-        async for message in self.reader.iter_messages(
-            self.source_entity, **({"min_id": floor} if floor else {})
-        ):
-            if self.cancel_event.is_set():
-                raise asyncio.CancelledError()
-            if is_noise(message):
-                continue
-            if message.grouped_id is None or message.grouped_id != last_group:
-                if posts >= self.cfg.limit:
-                    break
-                posts += 1
-            last_group = message.grouped_id
-            start = message.id
-        return None if start is None else start - 1
-
     async def run(self) -> dict[str, Any]:
         self.tmpdir = tempfile.mkdtemp(prefix="tg_shopbot_copy_")
         try:
@@ -298,9 +250,7 @@ class ChannelCopier(EmitMixin, ClearMixin):
             min_id = await self._first_min_id()
             if min_id is not None:
                 pending: list[Any] = []
-                stream = self.reader.iter_messages(
-                    self.source_entity, reverse=True, **({"min_id": min_id} if min_id else {})
-                )
+                stream = self.reader.iter_messages(self.source_entity, reverse=True, min_id=min_id)
                 async for message in stream:
                     if self.cancel_event.is_set():
                         raise asyncio.CancelledError()

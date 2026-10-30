@@ -4,8 +4,8 @@ import asyncio
 import contextlib
 import logging
 import random
-from collections.abc import Awaitable, Callable, Iterator
-from typing import Any
+from collections.abc import Awaitable, Callable, Generator
+from typing import TYPE_CHECKING, Any
 
 from telethon import TelegramClient
 from telethon.errors import FloodWaitError, PremiumAccountRequiredError, RPCError
@@ -42,14 +42,16 @@ class EmitMixin:
     cfg: CopierConfig
     batch_count: int
     delay_multiplier: float
-    _handle_flood: Callable[[FloodWaitError], Awaitable[None]]
+    if TYPE_CHECKING:
+
+        async def _handle_flood(self, exc: FloodWaitError) -> None: ...
 
     @property
     def caption_limit(self) -> int:
         return PREMIUM_CAPTION_LIMIT if self.premium and not self.is_bot else CAPTION_LIMIT
 
     @contextlib.contextmanager
-    def _track_emoji(self) -> Iterator[None]:
+    def _track_emoji(self) -> Generator[None]:
         outer, self._emoji_lost = self._emoji_lost, False
         try:
             yield
@@ -115,16 +117,16 @@ class EmitMixin:
     async def _apply_pacing(self, kind: str = "text", is_album: bool = False) -> None:
         self.batch_count += 1
         album_mode = is_album or kind == "album"
-        min_d = self.cfg.album_delay_min if album_mode else self.cfg.delay_min
-        max_d = self.cfg.album_delay_max if album_mode else self.cfg.delay_max
+        min_d = self.cfg.pace.album_delay_min if album_mode else self.cfg.pace.delay_min
+        max_d = self.cfg.pace.album_delay_max if album_mode else self.cfg.pace.delay_max
         if kind in MEDIA_KINDS and not album_mode:
             min_d += 1.0
             max_d += 2.0
         delay = random.uniform(min_d, max_d) * self.delay_multiplier  # noqa: S311
         if delay > 0:
             await asyncio.sleep(delay)
-        if self.batch_count >= self.cfg.batch_size:
-            pause = random.uniform(self.cfg.batch_pause_min, self.cfg.batch_pause_max)  # noqa: S311
+        if self.batch_count >= self.cfg.pace.batch_size:
+            pause = random.uniform(self.cfg.pace.batch_pause_min, self.cfg.pace.batch_pause_max)  # noqa: S311
             logger.info("Batch cooldown pause: %.1fs to protect account from rate limits", pause)
             self.batch_count = 0
             await asyncio.sleep(pause)

@@ -9,7 +9,7 @@ from aiogram.types import CallbackQuery, Message
 from aiogram.utils.formatting import Bold, Code, Italic, Text
 
 from shop_bot.handlers.context import Ctx, view
-from shop_bot.handlers.ui import reply_hint, show
+from shop_bot.handlers.ui import event_bot, reply_hint, show
 from shop_bot.handlers.user.copier_filter import (
     CopierWizard,
     filter_prompt_screen,
@@ -19,8 +19,9 @@ from shop_bot.handlers.user.copier_filter import (
     show_confirmation,
 )
 from shop_bot.handlers.user.copier_start import on_confirm_start
+from shop_bot.handlers.user.copier_status import channel_copier_view
 from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import NavCb, SysCb
+from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.copier import (
     POOL,
     QUEUE,
@@ -32,89 +33,11 @@ from shop_bot.services.copier import (
 )
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
-from shop_bot.services.screens import compose
-
-STATUS_LABELS = {
-    "pending": "⏳ В очереди",
-    "running": "🚀 Выполняется",
-    "completed": "✅ Завершено",
-    "failed": "❌ Ошибка",
-    "cancelled": "⏹ Остановлено",
-}
-
-
-@view("channel_copier")
-async def channel_copier_view(ctx: Ctx) -> Rendered:
-    active_task = await ctx.uow.copier.active_for_user(ctx.user_id)
-    if active_task is not None:
-        status = STATUS_LABELS.get(active_task.status, active_task.status)
-        place = QUEUE.position(active_task.id)
-        if active_task.status == "pending" and place:
-            status = f"⏳ В очереди, позиция {place}"
-        # Rendered carries entities, not parse_mode, so the markup is built as nodes rather than HTML.
-        lines: list[Any] = [
-            "📋 ",
-            Bold("Копирование канала в процессе"),
-            "\n\n",
-            "• ",
-            Bold("Канал-источник:"),
-            " ",
-            Code(active_task.source),
-            "\n",
-            "• ",
-            Bold("Целевой канал:"),
-            " ",
-            Code(active_task.target),
-            "\n",
-            "• ",
-            Bold("Статус:"),
-            f" {status}\n",
-            "• ",
-            Bold("Скопировано постов:"),
-            f" {active_task.copied_count}",
-            *(
-                ["\n• ", Bold("Лимит:"), f" {active_task.limit_count}"]
-                if active_task.limit_count
-                else []
-            ),
-            *(
-                ["\n• ", Bold("Ошибок:"), f" {active_task.failed_count}"]
-                if active_task.failed_count
-                else []
-            ),
-        ]
-        rows: Rows = [
-            [
-                cb("🔄 Обновить статус", SysCb(name="channel_copier").pack(), "primary"),
-                cb("⏹ Остановить", SysCb(name="copier_stop", arg=active_task.id).pack(), "danger"),
-            ],
-            [cb("⬅️ Назад в Скрипты", NavCb(key="custom1").pack())],
-        ]
-        text, entities = Text(*lines).render()
-        return Rendered(text=text, entities=entities, rows=rows)
-
-    recent = await ctx.uow.copier.recent_for_user(ctx.user_id, limit=3)
-    account = POOL.known_account(ctx.config)
-    who = f"@{account}" if account else "аккаунт-копировщик"
-    parts: list[Any] = [
-        f"👤 Для сохранения премиум-эмодзи добавьте в канал администратором и {who} "
-        "(права на публикацию и удаление сообщений), помимо бота."
-    ]
-    if recent:
-        parts += ["\n\n🕒 ", Bold("Последние задачи:")]
-        parts += [
-            f"\n• {t.source} ➔ {t.target}: {STATUS_LABELS.get(t.status, t.status)} (скопировано: {t.copied_count})"
-            for t in recent
-        ]
-    tail, tail_entities = Text(*parts).render()
-    return await compose(
-        ctx.uow, "channel_copier", tail=tail, tail_entities=tail_entities, admin=ctx.edit_mode
-    )
 
 
 def extract_peer_from_msg(message: Message) -> str:
-    if message.forward_origin and getattr(message.forward_origin, "chat", None):
-        if ch_id := getattr(message.forward_origin.chat, "id", None):
+    if chat := getattr(message.forward_origin, "chat", None):
+        if ch_id := getattr(chat, "id", None):
             return str(ch_id)
     if message.forward_from_chat and getattr(message.forward_from_chat, "id", None):
         return str(message.forward_from_chat.id)
@@ -204,7 +127,7 @@ async def on_source_input(message: Message, state: FSMContext, **data: Any) -> N
 
     await state.update_data(source=text)
     await state.set_state(CopierWizard.waiting_target)
-    await show(message, target_prompt_screen(), message.bot)
+    await show(message, target_prompt_screen(), event_bot(message))
 
 
 async def on_target_input(message: Message, state: FSMContext, **data: Any) -> None:
@@ -225,7 +148,11 @@ async def on_target_input(message: Message, state: FSMContext, **data: Any) -> N
     config = data["config"]
     try:
         writer = await preflight(
-            message.bot, config, message.from_user.id, text, need_delete=clear_mode != "none"
+            event_bot(message),
+            config,
+            message.from_user.id if message.from_user else 0,
+            text,
+            need_delete=clear_mode != "none",
         )
     except AccessError as exc:
         await reply_hint(
@@ -280,7 +207,9 @@ async def on_toggle_clear(query: CallbackQuery, state: FSMContext) -> None:
     elif cur_mode == "all":
         await state.set_state(CopierWizard.waiting_clear_filter)
         await state.update_data(clear_mode="selective", clear_target=True)
-        await show(query, filter_prompt_screen(), query.bot, toast="Укажите фильтр для удаления")
+        await show(
+            query, filter_prompt_screen(), event_bot(query), toast="Укажите фильтр для удаления"
+        )
     else:
         await state.update_data(clear_mode="none", clear_target=False, filter_data=None)
         await refresh_confirmation(query, state)
