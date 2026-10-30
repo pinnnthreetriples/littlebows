@@ -103,6 +103,7 @@ def set_button_label(button: Any, text: str) -> None:
 
 # A product's own columns per translated part: (text column, entities column).
 PRODUCT_PARTS = {"name": ("name", "name_entities"), "desc": ("description", "entities")}
+AUTO = "auto"  # in a language's texts: the parts a machine translated
 
 
 def product_text(product: Any, part: str) -> tuple[str, list[dict]]:
@@ -127,8 +128,28 @@ def set_product_text(product: Any, part: str, text: str, entities: list[dict]) -
         setattr(product, entities_key, entities)
         return
     texts = product.texts or {}
-    own = {**texts.get(lang, {}), text_key: text, entities_key: entities}
+    current_own = texts.get(lang, {})
+    auto = [key for key in current_own.get(AUTO, []) if key != part]  # typed by hand from now on
+    own = {**current_own, text_key: text, entities_key: entities, AUTO: auto}
     product.texts = {**texts, lang: own}  # a new dict, so SQLAlchemy sees the JSON change
+
+
+def set_auto_product_text(product: Any, lang: str, part: str, text: str) -> bool:
+    """A machine translation into `lang`: it never replaces text the admin wrote by hand
+    (or the Russian base), and a later translation may replace it. True when it was stored."""
+    if lang == BASE:
+        return False
+    text_key, entities_key = PRODUCT_PARTS[part]
+    texts = product.texts or {}
+    own = texts.get(lang, {})
+    if text_key in own and part not in own.get(AUTO, []):
+        return False
+    auto = [*dict.fromkeys([*own.get(AUTO, []), part])]
+    product.texts = {
+        **texts,
+        lang: {**own, text_key: text, entities_key: [], AUTO: auto},
+    }
+    return True
 
 
 def t(text: str, /, **values: object) -> str:

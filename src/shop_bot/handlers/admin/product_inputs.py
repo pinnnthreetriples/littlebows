@@ -16,7 +16,7 @@ from shop_bot.services.entities import (
     strip_custom_emoji,
 )
 from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import set_product_text
+from shop_bot.services.i18n import current, set_product_text
 from shop_bot.services.limits import text_problem
 from shop_bot.services.live_screen import hint
 from shop_bot.services.pricing import parse_money
@@ -27,6 +27,7 @@ from shop_bot.services.stock_fields import (
     parse_template,
     rejected_report,
 )
+from shop_bot.services.translate import fill_translations
 
 MAX_STOCK_LINES = 1000
 MAX_FILE_BYTES = 1_000_000
@@ -44,7 +45,17 @@ def product_name(message: Message) -> tuple[str, list[dict]]:
     return name, entities
 
 
-async def _finish(message: Message, ctx: Ctx, product: Product) -> None:
+async def _translate(ctx: Ctx, product: Product, part: str) -> str:
+    """Fills the other languages from what the admin just saved; a note when some failed."""
+    done, wanted = await fill_translations(
+        product, part, current(), ctx.config.mymemory_api_base, ctx.config.mymemory_email
+    )
+    if done == wanted:
+        return ""
+    return f"🌐 Автоперевод: готово {done} из {wanted} языков. Остальные можно дописать вручную."
+
+
+async def _finish(message: Message, ctx: Ctx, product: Product, note: str = "") -> None:
     from_card = bool((await ctx.get("admin_input") or {}).get("from_card"))
     await finish_input(ctx)
     await ctx.uow.flush()
@@ -54,13 +65,15 @@ async def _finish(message: Message, ctx: Ctx, product: Product) -> None:
     else:
         screen = await item_panel(ctx, product)
     await show(message, screen, ctx.bot)
+    if note:
+        await hint(ctx.bot, ctx.user_id, note)
 
 
 @on_input("product_name")
 async def on_name(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     product = await product_or_fail(ctx, int(payload["product_id"]))
     set_product_text(product, "name", *product_name(message))
-    await _finish(message, ctx, product)
+    await _finish(message, ctx, product, await _translate(ctx, product, "name"))
 
 
 @on_input("product_desc")
@@ -73,7 +86,7 @@ async def on_desc(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
         raise Notice(problem)
     entities = dump_entities(message.entities or message.caption_entities)
     set_product_text(product, "desc", text, entities)
-    await _finish(message, ctx, product)
+    await _finish(message, ctx, product, await _translate(ctx, product, "desc"))
 
 
 @on_input("product_price")
