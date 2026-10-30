@@ -22,6 +22,17 @@ There is no other way in.
 `.claude/hooks/guard.py` enforces rules 1, 3 and 5 for Claude Code. The `via-pull-request`
 CI job turns `main` red if a commit lands without a merged pull request.
 
+## Editable screens
+
+Every screen a user sees is a DB screen built with `compose()` (`services/screens.py`): its
+text, photo and buttons are editable by the owner in «🎨 Тексты и кнопки». Default texts and
+buttons go into `services/seed_data.py` (or `seed_copier.py`) and, for databases that already
+exist, into a migration. Dynamic data (names, amounts, progress) is added as `tail`/`head`;
+buttons with dynamic labels fill a `slot:` button; a button that does something is a `sys:`
+action listed in `SYS_LABELS`. Back/cancel buttons default to style `danger` and the premium
+icon `5249324237650414347` (`back()` in seed_data). `tests/architecture/test_editable_screens.py`
+enforces this for `handlers/user`; its allowlist of older hardcoded screens only shrinks.
+
 ## Before you push
 
 ```bash

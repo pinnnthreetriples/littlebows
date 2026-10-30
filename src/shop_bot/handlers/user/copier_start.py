@@ -8,31 +8,56 @@ from aiogram.types import CallbackQuery
 
 from shop_bot.handlers.context import make_ctx, open_view, run
 from shop_bot.handlers.ui import show
-from shop_bot.handlers.user.copier_filter import html_screen
-from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.users import InsufficientFunds
 from shop_bot.services.copier import QUEUE, SAFETY_PRESETS, AccessError, preflight
-from shop_bot.services.copier.billing import create_charged, quote, short_text
+from shop_bot.services.copier.billing import Bill, create_charged, quote
+from shop_bot.services.html_text import from_html
 from shop_bot.services.live_screen import hint
+from shop_bot.services.pricing import usd
+from shop_bot.services.render import Rendered
+from shop_bot.services.screens import compose
 
 
-def started_text(fsm_data: dict[str, Any], mode_label: str, position: int, writer_kind: str) -> str:
+def _started_tail(fsm_data: dict[str, Any], mode_label: str, writer_kind: str) -> str:
     preset_label = SAFETY_PRESETS.get(fsm_data.get("preset", "safe"), SAFETY_PRESETS["safe"]).label
-    head = (
-        "🚀 <b>Копирование канала успешно запущено!</b>"
-        if not position
-        else f"⏳ <b>Задача в очереди, позиция {position}.</b>\nКопирование начнётся, когда освободится "
-        "аккаунт-копировщик."
-    )
     return (
-        f"{head}\n\n"
         f"• Источник: <code>{fsm_data['source']}</code>\n"
         f"• Назначение: <code>{fsm_data['target']}</code>\n"
         f"• Режим: <b>{mode_label}</b>\n"
         f"• Публикует: <b>{'аккаунт' if writer_kind == 'user' else 'бот'}</b>\n"
         f"• Режим защиты: <b>{preset_label}</b>\n\n"
         "Отслеживать статус можно в разделе «Скрипты» ➔ «Копирование каналов»."
+    )
+
+
+async def started_screen(
+    ctx: Any, fsm_data: dict[str, Any], mode_label: str, position: int, writer_kind: str
+) -> Rendered:
+    """«Запущено» (`copier_started`) or, when the job waits, «в очереди» (`copier_queued`) with
+    its place above the body; the task's parameters follow the body."""
+    tail, tail_entities = from_html(_started_tail(fsm_data, mode_label, writer_kind))
+    if not position:
+        return await compose(
+            ctx.uow, "copier_started", tail=tail, tail_entities=tail_entities, admin=ctx.edit_mode
+        )
+    head, head_entities = from_html(f"⏳ <b>Задача в очереди, позиция {position}.</b>")
+    return await compose(
+        ctx.uow,
+        "copier_queued",
+        head=f"{head}\n",
+        head_entities=head_entities,
+        tail=tail,
+        tail_entities=tail_entities,
+        admin=ctx.edit_mode,
+    )
+
+
+def _short_tail(bill: Bill) -> str:
+    return (
+        f"• Стоимость: <b>{usd(bill.price_cents)}</b>\n"
+        f"• Ваш баланс: <b>{usd(bill.balance_cents)}</b>\n"
+        f"• Не хватает: <b>{usd(bill.price_cents - bill.balance_cents)}</b>\n\n"
+        "Пополните баланс и начните копирование заново."
     )
 
 
@@ -61,13 +86,13 @@ async def spawn_copier_task(
     return labels.get(clear_mode, "Дополнение"), position
 
 
-async def _not_enough(query: CallbackQuery, ctx: Any, bill: Any) -> None:
-    rows = [
-        [cb("💳 Пополнить баланс", SysCb(name="topup").pack(), "success")],
-        [cb("❌ Отмена", SysCb(name="channel_copier").pack())],
-    ]
+async def _not_enough(query: CallbackQuery, ctx: Any, bill: Bill) -> None:
+    tail, entities = from_html(_short_tail(bill))
+    screen = await compose(
+        ctx.uow, "copier_short", tail=tail, tail_entities=entities, admin=ctx.edit_mode
+    )
     await query.answer()
-    await show(query, html_screen(short_text(bill), rows), ctx.bot)
+    await show(query, screen, ctx.bot)
 
 
 async def on_confirm_start(query: CallbackQuery, state: FSMContext, **data: Any) -> None:
@@ -111,7 +136,9 @@ async def on_confirm_start(query: CallbackQuery, state: FSMContext, **data: Any)
         return
     await state.clear()
     screen = await open_view(ctx, "channel_copier")
-    started = html_screen(started_text(fsm_data, mode_label, position, writer.kind), screen.rows)
+    started = await started_screen(ctx, fsm_data, mode_label, position, writer.kind)
+    # The status screen's buttons; in edit mode its admin row (the last) gives way to this one's.
+    started.rows = [*(screen.rows[:-1] if ctx.edit_mode else screen.rows), *started.rows]
     started.toast = "Копирование запущено!" if not position else "Задача поставлена в очередь"
     # Live like the status screen: the updater started by open_view turns it into the progress.
     started.live = screen.live

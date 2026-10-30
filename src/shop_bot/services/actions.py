@@ -14,6 +14,13 @@ SYS_LABELS: dict[str, str] = {
     "check_topup": "Проверить пополнение",
     "referral": "Реферальная система",
     "channel_copier": "Копирование каналов",
+    "copier_new": "Копирование: начать",
+    "copier_confirm_start": "Копирование: запустить (бесплатный запуск)",
+    "copier_confirm_paid": "Копирование: запустить за цену (цена допишется к надписи)",
+    "copier_filter_confirm": "Копирование: подтвердить фильтр удаления",
+    "copier_filter_edit": "Копирование: изменить фильтр удаления",
+    "copier_filter_cancel": "Копирование: отменить выборочное удаление",
+    "copier_stop": "Копирование: остановить задачу",
 }
 
 SLOT_LABELS: dict[str, str] = {
@@ -21,6 +28,7 @@ SLOT_LABELS: dict[str, str] = {
     "orders": "список заказов",
     "balance_pages": "листание истории баланса",
     "amounts": "суммы пополнения",
+    "copier_options": "параметры копирования (лимит, медиа, режим, защита)",
 }
 
 STYLE_LABELS: dict[str, str] = {

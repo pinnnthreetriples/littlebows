@@ -55,8 +55,8 @@ async def test_card_opens_from_button_and_goes_back(client: Chatter, sessionmake
     assert "Цена: $10" in client.text()
     assert "Читает чаты" in client.text()
     assert "В наличии" not in client.text()
-    assert client.buttons() == ["🛒 Купить", "⬅️ Назад"]
-    await client.press("⬅️ Назад")
+    assert client.buttons() == ["🛒 Купить", "Назад"]
+    await client.press("Назад")
     assert "💬 Парсинг лидов" in client.buttons()
 
 
@@ -167,7 +167,7 @@ async def test_video_button_sits_above_buy_and_sends_the_video(
     product_id = await _setup(sessionmaker, 0)
     await _set_video(sessionmaker, product_id, "VIDEO-1")
     await _open_card(client)
-    assert client.buttons() == ["🎬 Смотреть видео", "🛒 Купить", "⬅️ Назад"]
+    assert client.buttons() == ["🎬 Смотреть видео", "🛒 Купить", "Назад"]
     card = client.text()
     await client.press("🎬 Смотреть видео")
     assert _videos(client) == [("VIDEO-1", True)]
@@ -199,7 +199,7 @@ async def test_old_video_button_after_the_video_is_removed(client: Chatter, sess
     assert _videos(client) == []
     assert "Видео пока нет." in client.alerts()
     await _open_card(client)
-    assert client.buttons() == ["🛒 Купить", "⬅️ Назад"]
+    assert client.buttons() == ["🛒 Купить", "Назад"]
 
 
 def _video_ids(chatter: Chatter) -> list[int]:
@@ -220,7 +220,7 @@ async def test_back_removes_the_video_and_it_comes_again(client: Chatter, sessio
     await client.press("🎬 Смотреть видео")
     [first] = _video_ids(client)
     assert first not in _deleted(client)
-    await client.press("⬅️ Назад")
+    await client.press("Назад")
     assert first in _deleted(client)
     await client.press("💬 Парсинг лидов")
     await client.press("🎬 Смотреть видео")

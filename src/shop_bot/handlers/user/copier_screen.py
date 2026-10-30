@@ -6,11 +6,11 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
+from aiogram.types import MessageEntity
 from aiogram.utils.formatting import Bold, Code, Text
 
 from shop_bot.db.models.copier import CopierTask
-from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import NavCb, SysCb
+from shop_bot.repos.uow import Uow
 from shop_bot.services.copier.progress import (
     format_duration,
     progress_bar,
@@ -18,8 +18,10 @@ from shop_bot.services.copier.progress import (
     wait_estimate,
 )
 from shop_bot.services.copier.queue import QUEUE
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.render import Rendered
+from shop_bot.services.screens import compose
 
+KEY = "copier_status"
 LIVE_TAG = "copier_status"  # Rendered.live of this screen: the updater edits it while it is shown
 STATUS_LABELS = {
     "pending": "⏳ В очереди",
@@ -60,16 +62,16 @@ def _progress(task: CopierTask) -> list[Any]:
     return lines
 
 
-def active_screen(task: CopierTask, ahead: Sequence[CopierTask] = (), frame: int = 0) -> Rendered:
+def status_tail(
+    task: CopierTask, ahead: Sequence[CopierTask] = (), frame: int = 0
+) -> tuple[str, list[MessageEntity]]:
+    """What goes under the screen's editable heading: the channels, the status, the progress."""
     status = STATUS_LABELS.get(task.status, task.status)
     if task.status == "pending" and (place := QUEUE.position(task.id)):
         status = f"⏳ В очереди, позиция {place}"
     status = f"{status} {FRAMES[frame % len(FRAMES)]}"
     # Rendered carries entities, not parse_mode, so the markup is built as nodes rather than HTML.
     lines: list[Any] = [
-        "📋 ",
-        Bold("Копирование канала в процессе"),
-        "\n\n",
         "• ",
         Bold("Канал-источник:"),
         " ",
@@ -88,12 +90,18 @@ def active_screen(task: CopierTask, ahead: Sequence[CopierTask] = (), frame: int
         *(["\n• ", Bold("Ошибок:"), f" {task.failed_count}"] if task.failed_count else []),
         *_progress(task),
     ]
-    rows: Rows = [
-        [
-            cb("🔄 Обновить статус", SysCb(name="channel_copier").pack(), "primary"),
-            cb("⏹ Остановить", SysCb(name="copier_stop", arg=task.id).pack(), "danger"),
-        ],
-        [cb("⬅️ Назад в Скрипты", NavCb(key="custom1").pack())],
-    ]
-    text, entities = Text(*lines).render()
-    return Rendered(text=text, entities=entities, rows=rows, live=LIVE_TAG)
+    return Text(*lines).render()
+
+
+async def active_screen(
+    uow: Uow,
+    task: CopierTask,
+    ahead: Sequence[CopierTask] = (),
+    frame: int = 0,
+    admin: bool = False,
+) -> Rendered:
+    """The editable `copier_status` screen for `task`; its buttons get the task id (⏹)."""
+    tail, entities = status_tail(task, ahead, frame)
+    screen = await compose(uow, KEY, arg=task.id, tail=tail, tail_entities=entities, admin=admin)
+    screen.live = LIVE_TAG
+    return screen

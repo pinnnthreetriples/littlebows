@@ -52,8 +52,8 @@ async def test_product_card_has_buy_and_back(client: Chatter) -> None:
     await client.press("Товар 3")
     assert "Цена: $3 (≈ 300 ₽)" in client.text()
     assert "В наличии: 3 шт." in client.text()
-    assert client.buttons() == ["🛒 Купить", "⬅️ Назад"]
-    await client.press("⬅️ Назад")
+    assert client.buttons() == ["🛒 Купить", "Назад"]
+    await client.press("Назад")
     assert "1 / 2" in client.buttons()
 
 
@@ -127,7 +127,7 @@ async def test_profile_shows_user_data(client: Chatter, sessionmaker) -> None:
         "🎟 Активация промокода",
         "💳 Пополнить баланс",
         "👥 Реферальная система",
-        "⬅️ Назад",
+        "Назад",
     } <= set(client.buttons())
 
 
@@ -136,7 +136,7 @@ async def test_help_links_to_manager(client: Chatter) -> None:
     await client.press("❓ Помощь")
     button = client.markup().inline_keyboard[0][0]
     assert button.text == "💬 Связаться с менеджером" and button.url
-    assert "⬅️ Назад" in client.buttons()
+    assert "Назад" in client.buttons()
 
 
 async def test_client_does_not_see_edit_row(client: Chatter, admin: Chatter) -> None:

@@ -4,6 +4,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.catalog import Product, StockItem
 from shop_bot.db.models.content import Button, Screen
 from shop_bot.services import seed_data as data
+from shop_bot.services.entities import dump_entities
+from shop_bot.services.html_text import from_html
+from shop_bot.services.seed_copier import COPIER_SCREENS
 
 
 async def seed(session: AsyncSession, demo: bool) -> None:
@@ -15,12 +18,20 @@ async def seed(session: AsyncSession, demo: bool) -> None:
 
 async def _seed_screens(session: AsyncSession) -> None:
     existing = set((await session.scalars(select(Screen.key))).all())
-    for key, spec in data.SCREENS.items():
+    for key, spec in {**data.SCREENS, **COPIER_SCREENS}.items():
         if key in existing:
             continue
-        screen = Screen(key=key, title=spec["title"], text=spec["text"], entities=[])
+        text, entities = from_html(spec["html"]) if "html" in spec else (spec["text"], [])
+        screen = Screen(key=key, title=spec["title"], text=text, entities=dump_entities(entities))
         screen.buttons = [
-            Button(row=r, pos=p, text=btn["text"], action=btn["action"], style=btn["style"])
+            Button(
+                row=r,
+                pos=p,
+                text=btn["text"],
+                action=btn["action"],
+                style=btn["style"],
+                icon_emoji_id=btn.get("icon"),
+            )
             for r, row in enumerate(spec["rows"])
             for p, btn in enumerate(row)
         ]

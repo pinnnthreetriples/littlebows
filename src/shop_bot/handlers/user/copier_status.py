@@ -19,7 +19,9 @@ async def channel_copier_view(ctx: Ctx) -> Rendered:
     active_task = await ctx.uow.copier.active_for_user(ctx.user_id)
     if active_task is not None:
         ahead = await ctx.uow.copier.get_many(QUEUE.ahead(active_task.id))
-        screen = active_screen(active_task, ahead, clock_frame())
+        screen = await active_screen(
+            ctx.uow, active_task, ahead, clock_frame(), admin=ctx.edit_mode
+        )
         if ctx.maker is not None and not ctx.edit_mode:
             UPDATER.ensure(ctx.bot, ctx.user_id, ctx.maker)
         return screen

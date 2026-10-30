@@ -1,13 +1,21 @@
 MANAGER_URL = "url:https://t.me/nikkka8cc"
 
 
-def b(text: str, action: str, style: str | None = None) -> dict:
-    return {"text": text, "action": action, "style": style}
+BACK_ICON = "5249324237650414347"  # the premium arrow every back/cancel button wears by default
 
 
-BACK_MAIN = b("⬅️ Назад", "screen:main")
-BACK_PROFILE = b("⬅️ Назад", "sys:profile")
-BACK_SCRIPTS = b("⬅️ Назад в Скрипты", "screen:custom1")
+def b(text: str, action: str, style: str | None = None, icon: str | None = None) -> dict:
+    return {"text": text, "action": action, "style": style, "icon": icon}
+
+
+def back(text: str, action: str) -> dict:
+    """A back or cancel button: red, with the premium arrow, like those in production."""
+    return b(text, action, "danger", BACK_ICON)
+
+
+BACK_MAIN = back("⬅️ Назад", "screen:main")
+BACK_PROFILE = back("⬅️ Назад", "sys:profile")
+BACK_SCRIPTS = back("⬅️ Назад в Скрипты", "screen:custom1")
 
 SCREENS: dict[str, dict] = {
     "main": {
@@ -29,7 +37,7 @@ SCREENS: dict[str, dict] = {
         "text": "",
         "rows": [
             [b("🛒 Купить", "sys:buy", "success")],
-            [b("⬅️ Назад", "sys:catalog")],
+            [back("⬅️ Назад", "sys:catalog")],
         ],
     },
     "confirm": {
@@ -38,7 +46,7 @@ SCREENS: dict[str, dict] = {
         "rows": [
             [b("✅ Оплатить с баланса", "sys:pay_balance", "success")],
             [b("💳 Пополнить баланс", "sys:topup")],
-            [b("⬅️ Назад", "sys:back_product")],
+            [back("⬅️ Назад", "sys:back_product")],
         ],
     },
     "bought": {
@@ -71,7 +79,7 @@ SCREENS: dict[str, dict] = {
     "order": {
         "title": "Заказ",
         "text": "",
-        "rows": [[b("⬅️ Назад", "sys:orders")]],
+        "rows": [[back("⬅️ Назад", "sys:orders")]],
     },
     "promo": {
         "title": "Активация промокода",
@@ -91,7 +99,7 @@ SCREENS: dict[str, dict] = {
     "topup_amount": {
         "title": "Сумма пополнения",
         "text": "Выберите сумму или отправьте свою сообщением:",
-        "rows": [[b("Суммы", "slot:amounts")], [b("⬅️ Назад", "sys:topup")]],
+        "rows": [[b("Суммы", "slot:amounts")], [back("⬅️ Назад", "sys:topup")]],
     },
     "topup_invoice": {
         "title": "Счёт на оплату",

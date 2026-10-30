@@ -13,7 +13,7 @@ from shop_bot.db.models.copier import CopierTask
 from shop_bot.handlers.ui import put_screen
 from shop_bot.handlers.user import copier_screen
 from shop_bot.handlers.user.copier_live import UPDATER, StatusUpdater, _State
-from shop_bot.handlers.user.copier_screen import LIVE_TAG, active_screen
+from shop_bot.handlers.user.copier_screen import LIVE_TAG, active_screen, status_tail
 from shop_bot.keyboards.callbacks import NavCb, SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.copier import CopierQueue
@@ -70,8 +70,13 @@ async def running_task(sessionmaker: async_sessionmaker, **fields: Any) -> Copie
         return task
 
 
-async def on_status_screen(bot: Bot, task: CopierTask) -> None:
-    await put_screen(bot, USER_ID, active_screen(task))
+async def status_screen(sessionmaker: async_sessionmaker, task: CopierTask) -> Rendered:
+    async with sessionmaker() as session:
+        return await active_screen(Uow(session), task)
+
+
+async def on_status_screen(bot: Bot, task: CopierTask, sessionmaker: async_sessionmaker) -> None:
+    await put_screen(bot, USER_ID, await status_screen(sessionmaker, task))
     assert await SLOTS.tag(USER_ID) == LIVE_TAG
 
 
@@ -99,12 +104,12 @@ async def test_running_screen_shows_bar_counts_and_time_left(
     sessionmaker: async_sessionmaker,
 ) -> None:
     task = await running_task(sessionmaker)  # 29 posts left at 8 s
-    screen = active_screen(task, frame=0)
+    screen = await status_screen(sessionmaker, task)
     assert "▰▰▰▰▱▱▱▱▱▱ 42%" in screen.text
     assert "Скопировано 21 из 50" in screen.text
     assert "Осталось ≈ 4 мин" in screen.text
     assert "🚀 Выполняется 🕐" in screen.text
-    assert "🕑" in active_screen(task, frame=1).text  # the clock hand moves with every frame
+    assert "🕑" in status_tail(task, frame=1)[0]  # the clock hand moves with every frame
     assert screen.live == LIVE_TAG
 
 
@@ -112,7 +117,7 @@ async def test_screen_without_a_total_keeps_the_old_counter(
     sessionmaker: async_sessionmaker,
 ) -> None:
     task = await running_task(sessionmaker, total_count=None)
-    text = active_screen(task).text
+    text = status_tail(task)[0]
     assert "Скопировано постов: 21" in text and "Осталось" not in text
 
 
@@ -124,7 +129,7 @@ async def test_queued_task_shows_position_and_estimated_wait(
     queue.current = running.id
     queue.enqueue(waiting.id)
     monkeypatch.setattr(copier_screen, "QUEUE", queue)
-    text = active_screen(waiting, [running]).text
+    text = status_tail(waiting, [running])[0]
     assert "В очереди, позиция 2" in text
     assert "Ожидание ≈ 20 сек" in text
 
@@ -136,7 +141,7 @@ async def test_edits_the_current_status_screen_in_place_without_new_messages(
     client: Chatter, bot: Bot, sessionmaker: async_sessionmaker
 ) -> None:
     task = await running_task(sessionmaker)
-    await on_status_screen(bot, task)
+    await on_status_screen(bot, task, sessionmaker)
     screen_id = (await SLOTS.ids(USER_ID))[0]
     session = client.session
     clock = Clock()
@@ -154,7 +159,7 @@ async def test_edits_the_current_status_screen_in_place_without_new_messages(
 async def test_skips_the_edit_when_nothing_changed_and_never_edits_within_the_gap(
     client: Chatter, bot: Bot, sessionmaker: async_sessionmaker
 ) -> None:
-    await on_status_screen(bot, await running_task(sessionmaker))
+    await on_status_screen(bot, await running_task(sessionmaker), sessionmaker)
     clock = Clock()
     updater, state = make_updater(clock), _State(frame=1)
     base = len(edits(client.session))
@@ -178,7 +183,7 @@ async def test_skips_the_edit_when_nothing_changed_and_never_edits_within_the_ga
 async def test_stops_when_the_user_opens_another_screen(
     client: Chatter, bot: Bot, sessionmaker: async_sessionmaker
 ) -> None:
-    await on_status_screen(bot, await running_task(sessionmaker))
+    await on_status_screen(bot, await running_task(sessionmaker), sessionmaker)
     updater = make_updater(Clock(), min_gap=0)
     await put_screen(bot, USER_ID, Rendered(text="menu"))  # same message, other content
     assert await SLOTS.tag(USER_ID) is None
@@ -192,7 +197,7 @@ async def test_a_hint_under_the_status_screen_does_not_stop_the_updates(
 ) -> None:
     from shop_bot.services.live_screen import hint
 
-    await on_status_screen(bot, await running_task(sessionmaker))
+    await on_status_screen(bot, await running_task(sessionmaker), sessionmaker)
     await hint(bot, USER_ID, "note")
     assert await SLOTS.tag(USER_ID) == LIVE_TAG
     assert await make_updater(Clock())._tick(bot, USER_ID, sessionmaker, _State(frame=1))
@@ -202,7 +207,7 @@ async def test_stops_when_the_job_is_over(
     client: Chatter, bot: Bot, sessionmaker: async_sessionmaker
 ) -> None:
     task = await running_task(sessionmaker)
-    await on_status_screen(bot, task)
+    await on_status_screen(bot, task, sessionmaker)
     async with sessionmaker() as session:
         row = await session.get(CopierTask, task.id)
         assert row is not None
@@ -218,7 +223,7 @@ async def test_backs_off_on_retry_after_and_resumes_later(
 ) -> None:
     session = LimitedSession()
     limited_bot = Bot("1:test", session=session)
-    await on_status_screen(limited_bot, await running_task(sessionmaker))
+    await on_status_screen(limited_bot, await running_task(sessionmaker), sessionmaker)
     session.limited = 1
     clock = Clock()
     updater, state = make_updater(clock, min_gap=0), _State(frame=1)
@@ -238,7 +243,7 @@ async def test_backs_off_on_retry_after_and_resumes_later(
 async def test_background_task_edits_then_ends_on_navigation_and_on_shutdown(
     client: Chatter, bot: Bot, sessionmaker: async_sessionmaker
 ) -> None:
-    await on_status_screen(bot, await running_task(sessionmaker))
+    await on_status_screen(bot, await running_task(sessionmaker), sessionmaker)
     updater = make_updater(Clock(), min_gap=0)
     updater.ensure(bot, USER_ID, sessionmaker)
     first = updater._tasks[USER_ID]
@@ -254,7 +259,7 @@ async def test_background_task_edits_then_ends_on_navigation_and_on_shutdown(
     await asyncio.wait_for(first, 2)  # it notices on its own and ends
     assert USER_ID not in updater._tasks
 
-    await on_status_screen(bot, await running_task(sessionmaker))
+    await on_status_screen(bot, await running_task(sessionmaker), sessionmaker)
     updater.ensure(bot, USER_ID, sessionmaker)
     running = updater._tasks[USER_ID]
     await updater.stop()  # bot shutdown
@@ -281,7 +286,7 @@ async def test_status_screen_is_live_until_the_user_goes_elsewhere(
 async def test_leaving_the_status_screen_releases_it_before_the_edit_goes_out(
     client: Chatter, bot: Bot, sessionmaker: async_sessionmaker
 ) -> None:
-    await on_status_screen(bot, await running_task(sessionmaker))
+    await on_status_screen(bot, await running_task(sessionmaker), sessionmaker)
     seen: list[str | None] = []
 
     class Spy(RecordingSession):

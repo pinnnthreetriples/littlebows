@@ -53,7 +53,7 @@ async def test_client_history_hides_the_admin(client: Chatter, sessionmaker) -> 
 async def test_client_history_is_empty_at_first(client: Chatter) -> None:
     await _open_history(client)
     assert "Движений по балансу пока нет." in client.text()
-    await client.press("⬅️ Назад")
+    await client.press("Назад")
     assert "Баланс:" in client.text()
 
 

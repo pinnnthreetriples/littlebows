@@ -6,22 +6,20 @@ from typing import Any
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
-from aiogram.utils.formatting import Bold, Code, Italic, Text
 
 from shop_bot.handlers.context import Ctx, view
 from shop_bot.handlers.ui import event_bot, reply_hint, show
+from shop_bot.handlers.user.copier_confirm import START_FREE, START_PAID, refresh_confirmation
 from shop_bot.handlers.user.copier_filter import (
     CopierWizard,
     filter_prompt_screen,
-    html_screen,
-    refresh_confirmation,
+    on_button,
     register_copier_filter,
-    show_confirmation,
 )
 from shop_bot.handlers.user.copier_start import on_confirm_start
 from shop_bot.handlers.user.copier_status import channel_copier_view
-from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
+from shop_bot.repos.uow import Uow
 from shop_bot.services.copier import (
     POOL,
     QUEUE,
@@ -31,10 +29,11 @@ from shop_bot.services.copier import (
     parse_peer,
     preflight,
 )
-from shop_bot.services.copier.billing import quote, refund
+from shop_bot.services.copier.billing import refund
 from shop_bot.services.errors import Notice
 from shop_bot.services.pricing import usd
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.render import Rendered
+from shop_bot.services.screens import compose
 
 
 def extract_peer_from_msg(message: Message) -> str:
@@ -61,48 +60,11 @@ async def copier_new_view(ctx: Ctx) -> Rendered:
             "filter_data": None,
         }
     )
-    text, entities = Text(
-        "📥 ",
-        Bold("Шаг 1 из 2: Канал-источник (ОТКУДА копировать)"),
-        "\n\n",
-        "Отправьте ссылку или @username канала, ",
-        Bold("откуда"),
-        " нужно скопировать посты.\n",
-        Italic("(Либо просто перешлите любой пост из канала-источника сюда)"),
-        "\n\n",
-        "ℹ️ ",
-        Italic("Посты переносятся в хронологическом порядке (от старых к новым)."),
-        "\n\n",
-        Italic("Примеры:"),
-        "\n",
-        "• ",
-        Code("@channel_source"),
-        "\n",
-        "• ",
-        Code("https://t.me/channel_source"),
-        "\n\n",
-        Italic("(Ваш собственный канал, куда нужно скопировать, вы укажете на следующем шаге!)"),
-    ).render()
-    rows: Rows = [[cb("❌ Отмена", SysCb(name="channel_copier").pack())]]
-    return Rendered(text=text, entities=entities, rows=rows)
+    return await compose(ctx.uow, "copier_source", admin=ctx.edit_mode)
 
 
-STEP2_TEXT = (
-    "📤 <b>Шаг 2 из 2: Ваш целевой канал (КУДА копировать)</b>\n\n"
-    "Отправьте ссылку, @username, ID или инвайт-ссылку канала, <b>куда</b> нужно скопировать посты.\n"
-    "<i>(Либо просто перешлите любой пост из вашего канала сюда)</i>\n\n"
-    "<i>Примеры:</i>\n"
-    "• <code>@my_channel</code>\n"
-    "• <code>https://t.me/+6JILp7JrSwdjNzcy</code>\n"
-    "• <code>-1001234567890</code>\n\n"
-    "⚠️ <b>Важно:</b> вы должны быть администратором этого канала. Добавьте в канал администраторами "
-    "нашего бота и аккаунт-копировщик (его имя покажем ниже) с правами «Публикация сообщений» "
-    "и «Удаление сообщений» — тогда сохранятся премиум-эмодзи."
-)
-
-
-def target_prompt_screen() -> Rendered:
-    return html_screen(STEP2_TEXT, [[cb("❌ Отмена", SysCb(name="channel_copier").pack())]])
+async def target_prompt_screen(uow: Uow, admin: bool = False) -> Rendered:
+    return await compose(uow, "copier_target", admin=admin)
 
 
 async def on_source_input(message: Message, state: FSMContext, **data: Any) -> None:
@@ -129,7 +91,9 @@ async def on_source_input(message: Message, state: FSMContext, **data: Any) -> N
 
     await state.update_data(source=text)
     await state.set_state(CopierWizard.waiting_target)
-    await show(message, target_prompt_screen(), event_bot(message))
+    await show(
+        message, await target_prompt_screen(data["uow"], data["edit_mode"]), event_bot(message)
+    )
 
 
 async def on_target_input(message: Message, state: FSMContext, **data: Any) -> None:
@@ -169,19 +133,7 @@ async def on_target_input(message: Message, state: FSMContext, **data: Any) -> N
     )
     await state.update_data(target=text, writer_kind=writer.kind, account=account)
     await state.set_state(CopierWizard.confirm)
-    await show_confirmation(
-        message,
-        d.get("source", ""),
-        text,
-        d.get("limit"),
-        d.get("media", "all"),
-        d.get("preset", "safe"),
-        clear_mode=clear_mode,
-        filter_data=d.get("filter_data"),
-        writer_kind=writer.kind,
-        account=account,
-        bill=await quote(data["uow"], config, message.from_user.id if message.from_user else 0),
-    )
+    await refresh_confirmation(message, state, data)
 
 
 async def on_toggle_limit(query: CallbackQuery, state: FSMContext, **extra: Any) -> None:
@@ -210,9 +162,8 @@ async def on_toggle_clear(query: CallbackQuery, state: FSMContext, **extra: Any)
     elif cur_mode == "all":
         await state.set_state(CopierWizard.waiting_clear_filter)
         await state.update_data(clear_mode="selective", clear_target=True)
-        await show(
-            query, filter_prompt_screen(), event_bot(query), toast="Укажите фильтр для удаления"
-        )
+        screen = await filter_prompt_screen(extra["uow"], extra["edit_mode"])
+        await show(query, screen, event_bot(query), toast="Укажите фильтр для удаления")
     else:
         await state.update_data(clear_mode="none", clear_target=False, filter_data=None)
         await refresh_confirmation(query, state, extra)
@@ -256,4 +207,5 @@ def register(router: Router) -> None:
     router.callback_query.register(on_toggle_media, F.data == "copier_toggle_media")
     router.callback_query.register(on_toggle_clear, F.data == "copier_toggle_clear")
     router.callback_query.register(on_toggle_preset, F.data == "copier_toggle_preset")
-    router.callback_query.register(on_confirm_start, F.data == "copier_confirm_start")
+    on_button(router, on_confirm_start, START_FREE)
+    router.callback_query.register(on_confirm_start, SysCb.filter(F.name == START_PAID))

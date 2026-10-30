@@ -26,6 +26,8 @@ async def compose(
     slots: dict[str, Rows] | None = None,
     tail: str = "",
     tail_entities: list[MessageEntity] | None = None,
+    head: str = "",
+    head_entities: list[MessageEntity] | None = None,
     body: tuple[str, list[MessageEntity]] | None = None,
     photo: str | None = None,
     admin: bool = False,
@@ -42,6 +44,10 @@ async def compose(
     entities = entities + [
         e.model_copy(update={"offset": e.offset + shift}) for e in tail_entities or []
     ]
+    if head:  # dynamic text above the body, joined as is: it ends with its own line break
+        lead = utf16_len(head)
+        moved = [e.model_copy(update={"offset": e.offset + lead}) for e in entities]
+        text, entities = head + text, [*(head_entities or []), *moved]
     final_photo = photo if own_photo else photo or screen.photo_file_id
     buttons = [b for b in screen.buttons if b.action not in hide]
     rows = build_rows(buttons, arg, slots or {}, key)

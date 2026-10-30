@@ -63,13 +63,3 @@ async def refund(uow: Uow, task_id: int) -> int:
 
 def refund_line(cents: int) -> str:
     return f"\n\n💰 {usd(cents)} возвращены на баланс." if cents else ""
-
-
-def short_text(bill: Bill) -> str:
-    return (
-        "💳 Недостаточно средств для запуска копирования.\n\n"
-        f"• Стоимость: <b>{usd(bill.price_cents)}</b>\n"
-        f"• Ваш баланс: <b>{usd(bill.balance_cents)}</b>\n"
-        f"• Не хватает: <b>{usd(bill.price_cents - bill.balance_cents)}</b>\n\n"
-        "Пополните баланс и начните копирование заново."
-    )

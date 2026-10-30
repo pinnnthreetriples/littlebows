@@ -17,7 +17,7 @@ from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 
 from shop_bot.handlers.ui import edit_by_id
 from shop_bot.handlers.user.copier_screen import LIVE_TAG, active_screen
-from shop_bot.repos.copier import CopierRepo
+from shop_bot.repos.uow import Uow
 from shop_bot.services.copier.queue import QUEUE
 from shop_bot.services.live_screen import SLOTS
 
@@ -67,11 +67,12 @@ class StatusUpdater:
 
     async def _screen(self, sessionmaker: Any, chat_id: int, frame: int) -> Any:
         async with sessionmaker() as session:
-            repo = CopierRepo(session)
-            task = await repo.active_for_user(chat_id)
+            uow = Uow(session)
+            task = await uow.copier.active_for_user(chat_id)
             if task is None:
                 return None  # the job ended: its report takes the screen over
-            return active_screen(task, await repo.get_many(QUEUE.ahead(task.id)), frame)
+            ahead = await uow.copier.get_many(QUEUE.ahead(task.id))
+            return await active_screen(uow, task, ahead, frame)
 
     async def _run(self, bot: Bot, chat_id: int, sessionmaker: Any) -> None:
         state = _State()
