@@ -26,6 +26,16 @@ def _sent_entities(chatter: Chatter) -> list[MessageEntity]:
     return list(getattr(sent[-1], "entities", None) or [])
 
 
+def _to_screen(chatter: Chatter) -> list[MessageEntity]:
+    """A typed answer leaves a note under the screen; the screen is the last message with
+    buttons. The chat looks at it again (as the admin does) and its entities come back."""
+    sent = [c for c in chatter.session.calls if type(c).__name__ in MESSAGE_METHODS]
+    screen = next(c for c in reversed(sent) if getattr(c, "reply_markup", None))
+    chatter.last = chatter.session._message_for(screen)
+    assert chatter.buttons(), "the screen has buttons"
+    return list(getattr(screen, "entities", None) or [])
+
+
 def _slice(text: str, entity: MessageEntity) -> str:
     units = text.encode("utf-16-le")
     return units[entity.offset * 2 : (entity.offset + entity.length) * 2].decode("utf-16-le")
@@ -199,3 +209,91 @@ async def test_stock_page_keeps_origin_and_is_clamped(
     assert AdmCb.unpack(admin.callback_for("⬅️ Назад")).action == "view"
     await admin.press_data(adm("products", "stock", 2, page=99))
     assert _shown(admin.text()) == ["• k11", "• k12"] and "3 / 3" in admin.buttons()
+
+
+async def test_admin_sets_template_uploads_stock_and_sees_units(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _open_stock(admin)
+    await admin.press("🧩 Шаблон полей")
+    assert "Шаблона нет" in admin.text() and "Вариант 1" in admin.text()
+    await admin.press("✏️ Задать шаблон")
+    await admin.say(TEMPLATE, entities=[_emoji(0, PHONE_ID), _emoji(11, EMOJI_ID)])
+    shown = [e for e in _to_screen(admin) if e.type == "custom_emoji"]
+    assert "1. 🆔 Телефон\n2. 🔑 Логин" in admin.text()
+    assert [(e.custom_emoji_id, _slice(admin.text(), e)) for e in shown] == [
+        (PHONE_ID, "🆔"),
+        (EMOJI_ID, "🔑"),
+    ]
+    await admin.press("⬅️ Назад")
+    await admin.press("➕ Добавить единицы")
+    await admin.say("+7900:login1\nbroken\n+7901:login2")
+    assert "Добавлено: 2 шт." in _replies(admin) and "№2" in _replies(admin)
+    _to_screen(admin)
+    assert "Товар 1\n🆔 Телефон: +7900\n🔑 Логин: login1" in admin.text()
+    assert "Товар 2\n🆔 Телефон: +7901" in admin.text()
+    assert "broken" not in admin.text()
+    async with sessionmaker() as session:
+        product = await Uow(session).catalog.product(2)
+    assert product is not None and product.stock_fields[0]["name"] == "🆔 Телефон"
+
+
+async def test_clear_template_restores_plain_preview(admin: Chatter) -> None:
+    await _open_stock(admin)
+    await admin.press("🧩 Шаблон полей")
+    await admin.press("✏️ Задать шаблон")
+    await admin.say("Телефон")
+    _to_screen(admin)
+    assert "1. Телефон" in admin.text()
+    await admin.press("🧹 Убрать шаблон")
+    assert "Шаблона нет" in admin.text()
+
+
+async def test_one_line_emoji_template_labels_each_stock_part(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.catalog.add_stock(2, ["old:line"])
+        await uow.commit()
+    await _open_stock(admin)
+    await admin.press("🧩 Шаблон полей")
+    assert "«<" not in admin.text() and "Вариант 1" in admin.text()
+    await admin.press("✏️ Задать шаблон")
+    text = '"📞" "🔒"🛡""🗓""🤡"'
+    emoji = [
+        _emoji(utf16_len(text[:i]), str(n))
+        for n, i in enumerate((i for i, c in enumerate(text) if c in "📞🔒🛡🗓🤡"), 1)
+    ]
+    await admin.say(text, entities=emoji)
+    assert "Шаблон сохранён, полей: 5." in _replies(admin)
+    assert "Не подходят под шаблон 1 из 1 строк на складе" in _replies(admin)
+    _to_screen(admin)
+    assert "Полей: 5" in admin.text() and "1. 📞\n2. 🔒" in admin.text()
+    await admin.press("⬅️ Назад")
+    await admin.press("➕ Добавить единицы")
+    await admin.say("+7900:Login_56:ABCDEF:04.03.1956:ФАМИЛИЯ ИМЯ")
+    assert "Добавлено: 1 шт." in _replies(admin)
+    entities = _to_screen(admin)
+    assert "Товар 2\n📞 +7900\n🔒 Login_56\n🛡 ABCDEF\n🗓 04.03.1956\n🤡 ФАМИЛИЯ ИМЯ" in admin.text()
+    code = [_slice(admin.text(), e) for e in entities if e.type == "code"]
+    assert code[-5:] == ["+7900", "Login_56", "ABCDEF", "04.03.1956", "ФАМИЛИЯ ИМЯ"]
+
+
+async def test_adding_stock_and_leaving_template_return_to_first_page(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _add_units(sessionmaker, 12)
+    await _open_stock(admin)
+    await admin.press("▶️")
+    await admin.press("🧩 Шаблон полей")
+    await admin.press("⬅️ Назад")
+    assert "1 / 3" in admin.buttons()
+    await admin.press("▶️")
+    await admin.press("➕ Добавить единицы")
+    await admin.say("extra")
+    _to_screen(admin)
+    assert "1 / 3" in admin.buttons() and "13 шт." in admin.text()
+    await admin.press("▶️")
+    await admin.press("🧹 Очистить склад")
+    assert "▶️" not in admin.buttons() and "0 шт." in admin.text()
