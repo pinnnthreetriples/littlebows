@@ -159,6 +159,6 @@ async def refresh_confirmation(
         await state.update_data(**updates)
     d = await state.get_data()
     user_id = event.from_user.id if event.from_user else 0
-    bill = await quote(data["uow"], data["config"], user_id)
+    bill = await quote(data["uow"], user_id)
     screen = await confirmation_screen(data["uow"], d, bill, data["edit_mode"])
     await show(event, screen, event_bot(event), toast=toast)

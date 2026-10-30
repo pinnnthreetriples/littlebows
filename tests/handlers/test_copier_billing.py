@@ -97,14 +97,22 @@ async def test_a_free_price_charges_nothing(
     assert await ops(sessionmaker, "copier") == []
 
 
-async def test_admin_starts_for_free(
+async def test_admin_pays_like_everyone(
+    admin: Chatter, sessionmaker: async_sessionmaker, queue: CopierQueue, access: AsyncMock
+) -> None:
+    await start(admin, sessionmaker, 1_000)
+    (task,) = await tasks(sessionmaker)
+    assert (task.user_id, task.charged_cents) == (ADMIN_ID, 400)
+    assert await balance(sessionmaker, ADMIN_ID) == 600
+    assert len(await ops(sessionmaker, "copier")) == 1
+
+
+async def test_admin_without_money_is_asked_to_top_up(
     admin: Chatter, sessionmaker: async_sessionmaker, queue: CopierQueue, access: AsyncMock
 ) -> None:
     await start(admin, sessionmaker, 0)
-    (task,) = await tasks(sessionmaker)
-    assert (task.user_id, task.charged_cents) == (ADMIN_ID, 0)
-    assert await balance(sessionmaker, ADMIN_ID) == 0
-    assert await ops(sessionmaker, "copier") == []
+    assert "Недостаточно средств" in admin.text()
+    assert await tasks(sessionmaker) == []
 
 
 async def test_stopping_a_waiting_task_returns_the_price_once(

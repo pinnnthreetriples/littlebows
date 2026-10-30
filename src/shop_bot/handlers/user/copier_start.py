@@ -128,7 +128,7 @@ async def on_confirm_start(query: CallbackQuery, state: FSMContext, **data: Any)
         await run(query, ctx, "channel_copier")
         return
 
-    bill = await quote(ctx.uow, ctx.config, ctx.user_id)
+    bill = await quote(ctx.uow, ctx.user_id)
     try:
         mode_label, position = await spawn_copier_task(ctx, fsm_data, bill.price_cents, writer.kind)
     except InsufficientFunds:

@@ -10,7 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from shop_bot.config import Settings
 from shop_bot.db.models.copier import CopierTask
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.users import InsufficientFunds
@@ -21,7 +20,7 @@ PRICE_KEY = "copier_price_cents"
 
 @dataclass(frozen=True)
 class Bill:
-    price_cents: int  # what this user pays for a launch: 0 for admins and while the price is 0
+    price_cents: int  # what a launch costs: everyone pays it, admins included; 0 makes it free
     balance_cents: int
 
     @property
@@ -29,8 +28,8 @@ class Bill:
         return self.balance_cents < self.price_cents
 
 
-async def quote(uow: Uow, config: Settings, user_id: int) -> Bill:
-    price = 0 if user_id in config.admin_ids else max(0, await uow.settings.get_int(PRICE_KEY))
+async def quote(uow: Uow, user_id: int) -> Bill:
+    price = max(0, await uow.settings.get_int(PRICE_KEY))
     user = await uow.users.get(user_id)
     return Bill(price, user.balance_cents if user else 0)
 
