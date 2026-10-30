@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.keyboards.callbacks import NavCb, SysCb
+from shop_bot.services.i18n import using
 from shop_bot.services.render import BtnSpec, build_rows
 
 
@@ -64,3 +65,14 @@ def test_premium_icon_replaces_plain_leading_emoji() -> None:
         "👤 Без иконки",
         "👤",
     ]
+
+
+def test_sbp_button_is_only_for_russian_speakers() -> None:
+    buttons = [
+        FakeButton(0, 0, "Звёзды", "sys:topup_stars"),
+        FakeButton(1, 0, "СБП", "sys:topup_sbp"),
+    ]
+    with using("ru"):
+        assert [b.text for row in build_rows(buttons, 0, {}) for b in row] == ["Звёзды", "СБП"]
+    with using("en"):
+        assert [b.text for row in build_rows(buttons, 0, {}) for b in row] == ["Звёзды"]
