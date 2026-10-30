@@ -21,6 +21,7 @@ from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.users import BalanceLimit, InsufficientFunds
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import mark
 from shop_bot.services.ledger import NOTE_MAX
 from shop_bot.services.notify import to_client
 from shop_bot.services.pagination import page_count
@@ -212,9 +213,11 @@ async def _change_balance(ctx: Ctx, user: User, delta: int, note: str | None) ->
         raise Notice("Слишком большая сумма для баланса.") from None
     await ctx.uow.commit()
     await ctx.uow.refresh(user)
-    verb = "пополнен" if delta >= 0 else "уменьшен"
+    text = (
+        mark("Ваш баланс пополнен на {amount}. Сейчас: {balance}.")
+        if delta >= 0
+        else mark("Ваш баланс уменьшен на {amount}. Сейчас: {balance}.")
+    )
     await to_client(
-        ctx.bot,
-        user.id,
-        f"Ваш баланс {verb} на {usd(abs(delta))}. Сейчас: {usd(user.balance_cents)}.",
+        ctx.bot, ctx.uow, user.id, text, amount=usd(abs(delta)), balance=usd(user.balance_cents)
     )

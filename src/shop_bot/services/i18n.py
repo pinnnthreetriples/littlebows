@@ -57,7 +57,7 @@ def chain(lang: str) -> list[str]:
     return [] if lang == BASE else list(dict.fromkeys((lang, FALLBACK)))
 
 
-PARTS = ("screens", "buttons")
+PARTS = ("screens", "buttons", "messages")
 
 
 @cache
@@ -99,3 +99,18 @@ def set_button_label(button: Any, text: str) -> None:
         button.text = text
     else:
         button.texts = {**(button.texts or {}), lang: text}
+
+
+def t(text: str, /, **values: object) -> str:
+    """A message written in Russian in the code, in the current language, `values` filled in."""
+    found = text
+    for code in chain(current()):
+        if text in catalog(code)["messages"]:
+            found = catalog(code)["messages"][text]
+            break
+    return found.format(**values) if values else found
+
+
+def mark(text: str) -> str:
+    """Marks a message that is translated later with t(): a constant, a returned verdict."""
+    return text

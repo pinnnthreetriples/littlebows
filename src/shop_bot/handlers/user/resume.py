@@ -13,6 +13,7 @@ from shop_bot.keyboards.callbacks import CancelOpenCb, ResumeCb, TopUpMethod
 from shop_bot.payments.credit import Credit
 from shop_bot.services import throttle, topup_cancel
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import minutes_left, time_left
 from shop_bot.services.notify import topup_credited, topup_underpaid
 from shop_bot.services.pricing import usd
@@ -20,8 +21,8 @@ from shop_bot.services.render import BtnSpec, Rendered
 from shop_bot.services.screens import compose
 from shop_bot.services.topup import OPEN_INVOICES_MAX, REUSE_MIN_LEFT, new_topup, open_topups
 
-GONE = "Этот счёт уже недоступен. Откройте пополнение заново."
-BUSY = "Уже обрабатываем ваш запрос."
+GONE = mark("Этот счёт уже недоступен. Откройте пополнение заново.")
+BUSY = mark("Уже обрабатываем ваш запрос.")
 SHOWN_MAX = 3
 
 
@@ -35,7 +36,7 @@ def resumable(topup: TopUp, minutes: int) -> bool:
 
 
 def _resume_row(topup: TopUp) -> list[BtnSpec]:
-    label = f"💳 Продолжить оплату {usd(topup.amount_cents)}"
+    label = t("💳 Продолжить оплату {amount}", amount=usd(topup.amount_cents))
     return [cb(label, ResumeCb(topup_id=topup.id).pack(), look="pay_resume")]
 
 
@@ -45,14 +46,22 @@ async def limit_screen(ctx: Ctx, cents: int, method: TopUpMethod) -> Rendered:
     every = await open_topups(ctx.uow, ctx.user_id)
     shown = [t for t in every if resumable(t, minutes)][:SHOWN_MAX]
     lines = [
-        f"• {usd(topup.amount_cents)} — действует ещё {minutes_left(topup, minutes)} мин"
+        t(
+            "• {amount} — действует ещё {minutes} мин",
+            amount=usd(topup.amount_cents),
+            minutes=minutes_left(topup, minutes),
+        )
         for topup in shown
     ]
-    label = "Отменить все и создать" if len(every) > 1 else "Отменить и создать"
+    label = (
+        t("✖️ Отменить все и создать на {amount}", amount=usd(cents))
+        if len(every) > 1
+        else t("✖️ Отменить и создать на {amount}", amount=usd(cents))
+    )
     cancel = CancelOpenCb(cents=cents, method=method).pack()
     slots = {
         "open_invoices": [_resume_row(t) for t in shown],
-        "cancel_open": [[cb(f"✖️ {label} на {usd(cents)}", cancel, look="pay_cancel")]],
+        "cancel_open": [[cb(label, cancel, look="pay_cancel")]],
     }
     key = "topup_limit" if shown else "topup_limit_expiring"
     return await compose(ctx.uow, key, tail="\n".join(lines), slots=slots, admin=ctx.edit_mode)
@@ -63,9 +72,9 @@ async def resume_view(ctx: Ctx) -> Rendered:
     topup = await ctx.uow.topups.get(ctx.arg)
     minutes = await ctx.uow.settings.get_int("invoice_minutes")
     if topup is None or topup.user_id != ctx.user_id or topup.status != "pending":
-        raise Notice(GONE)
+        raise Notice(t(GONE))
     if time_left(topup, minutes) <= timedelta(0):
-        raise Notice(GONE)
+        raise Notice(t(GONE))
     return await invoice_screen(ctx, topup)
 
 
@@ -100,7 +109,7 @@ async def _replace(ctx: Ctx, cents: int, method: TopUpMethod) -> Rendered:
 async def cancel_view(ctx: Ctx) -> Rendered:
     method = await ctx.get("topup_method", "cryptobot")
     if not topup_cancel.try_enter(ctx.user_id):
-        raise Notice(BUSY)
+        raise Notice(t(BUSY))
     try:
         throttle.cooldown("topup_cancel", ctx.user_id)
         return await _replace(ctx, ctx.arg, method)

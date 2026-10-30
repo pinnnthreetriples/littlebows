@@ -12,6 +12,7 @@ from shop_bot.keyboards.callbacks import AdmCb, AmountCb, TopUpMethod
 from shop_bot.payments.errors import PaymentError
 from shop_bot.services import throttle
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import mark, t
 from shop_bot.services.notify import topup_credited, topup_underpaid
 from shop_bot.services.pricing import CENTS, parse_amounts, parse_money, usd
 from shop_bot.services.render import Rendered, Rows
@@ -25,8 +26,8 @@ from shop_bot.services.topup import (
     provider,
 )
 
-SOON = "Этот способ появится совсем скоро. Пока пополните через CryptoBot или звёздами."
-NOT_YET = "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут."
+SOON = mark("Этот способ появится совсем скоро. Пока пополните через CryptoBot или звёздами.")
+NOT_YET = mark("Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.")
 
 
 class TopUpState(StatesGroup):
@@ -58,7 +59,7 @@ async def amount_view(ctx: Ctx, method: TopUpMethod) -> Rendered:
         ctx.uow,
         "topup_amount",
         slots={"amounts": rows},
-        tail=f"Минимум {usd(minimum)}. Сумма в долларах, например 15 или 7.5.",
+        tail=t("Минимум {amount}. Сумма в долларах, например 15 или 7.5.", amount=usd(minimum)),
         admin=ctx.edit_mode,
         admin_rows=await _amount_admin_rows(ctx, minimum) if ctx.edit_mode else None,
     )
@@ -80,7 +81,7 @@ async def _amount_admin_rows(ctx: Ctx, minimum: int) -> Rows:
 
 @view("topup_sbp")
 async def coming_soon(_ctx: Ctx) -> Rendered:
-    raise Notice(SOON)
+    raise Notice(t(SOON))
 
 
 async def _create(ctx: Ctx, amount: int) -> Rendered:
@@ -105,7 +106,7 @@ async def on_amount_text(message: Message, **data: object) -> None:
     try:
         cents = parse_money(message.text or "")
     except ValueError:
-        await reply_hint(message, "Отправьте сумму в долларах числом, например 15 или 7.5.")
+        await reply_hint(message, t("Отправьте сумму в долларах числом, например 15 или 7.5."))
         return
     await run(message, make_ctx(message, data, cents), "topup_new")
 
@@ -121,7 +122,7 @@ async def _unpaid(ctx: Ctx, topup: TopUp) -> Rendered:
         return await expired_screen(ctx, topup, CANCELLED)
     if topup.status == "expired":
         return await expired_screen(ctx, topup)
-    raise Notice(NOT_YET)
+    raise Notice(t(NOT_YET))
 
 
 @view("check_topup")
@@ -130,23 +131,23 @@ async def check_topup(ctx: Ctx) -> Rendered:
     client = provider(ctx.config, topup.method) if topup is not None else None
     stars = topup is not None and topup.method == "stars"
     if topup is None or topup.user_id != ctx.user_id or (client is None and not stars):
-        raise Notice("Счёт не найден. Создайте новый.")
+        raise Notice(t("Счёт не найден. Создайте новый."))
     if topup.status == "paid":
-        raise Notice("Этот счёт уже оплачен, баланс пополнен.")
+        raise Notice(t("Этот счёт уже оплачен, баланс пополнен."))
     if client is None:  # the stars bot credits stars itself, so only the status is re-read
         return await _unpaid(ctx, topup)
     throttle.cooldown("check_topup", ctx.user_id)
     try:
         done = await poll_topup(ctx.uow, client, topup)
     except PaymentError as error:
-        raise Notice("Платёжная система не отвечает. Проверьте чуть позже.") from error
+        raise Notice(t("Платёжная система не отвечает. Проверьте чуть позже.")) from error
     if done is None:
         return await _unpaid(ctx, topup)
     if done.result == "expired":
         return await expired_screen(ctx, topup)
     if done.result == "underpaid":
         await topup_underpaid(ctx.bot, ctx.config, ctx.uow, topup, done)
-        raise Notice("Пришла неполная сумма. Напишите менеджеру — разберёмся.")
+        raise Notice(t("Пришла неполная сумма. Напишите менеджеру — разберёмся."))
     if done.result == "paid":
         await topup_credited(ctx.bot, ctx.config, ctx.uow, topup)
     return await open_view(ctx, "profile")

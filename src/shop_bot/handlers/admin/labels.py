@@ -1,6 +1,5 @@
 """Captions the bot puts before values on screens without a product, such as the profile."""
 
-import json
 from typing import Any
 
 from aiogram.types import Message
@@ -20,7 +19,7 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.entities import custom_emoji_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered
-from shop_bot.services.shop import LABELS, label
+from shop_bot.services.shop import LABELS, label, set_label
 
 
 def ask(key: str, view: str) -> str:
@@ -51,9 +50,7 @@ async def on_label(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     text = (message.text or "").rstrip()
     if key not in LABELS or not text or len(text) > 64:
         raise Notice("Подпись должна быть от 1 до 64 символов.")
-    await ctx.uow.settings.set(key, text)
-    entities = custom_emoji_entities(message.entities)
-    await ctx.uow.settings.set(f"{key}_entities", json.dumps(entities))
+    await set_label(ctx.uow, key, text, custom_emoji_entities(message.entities))
     await finish_input(ctx)
     await ctx.uow.flush()
     await show(message, await open_view(ctx, str(payload["view"])), ctx.bot)

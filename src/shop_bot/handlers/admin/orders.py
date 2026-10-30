@@ -4,6 +4,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import mark
 from shop_bot.services.notify import order_actions, order_text, to_client
 from shop_bot.services.pagination import page_count
 from shop_bot.services.pricing import usd
@@ -57,7 +58,8 @@ async def item_panel(ctx: Ctx, order: Order) -> Rendered:
 async def _done(ctx: Ctx, order: Order) -> None:
     if not await mark_done(ctx.uow, order):
         raise Notice("Этот заказ уже обработан.")
-    await to_client(ctx.bot, order.user_id, f"✅ Заказ №{order.id} выполнен. Спасибо за покупку!")
+    done = mark("✅ Заказ №{id} выполнен. Спасибо за покупку!")
+    await to_client(ctx.bot, ctx.uow, order.user_id, done, id=order.id)
 
 
 async def _refund(ctx: Ctx, order: Order) -> None:
@@ -65,8 +67,11 @@ async def _refund(ctx: Ctx, order: Order) -> None:
         raise Notice("Деньги по этому заказу уже возвращены.")
     await to_client(
         ctx.bot,
+        ctx.uow,
         order.user_id,
-        f"Заказ №{order.id} отменён, {usd(order.total_cents)} вернулись на ваш баланс.",
+        "Заказ №{id} отменён, {amount} вернулись на ваш баланс.",
+        id=order.id,
+        amount=usd(order.total_cents),
     )
 
 

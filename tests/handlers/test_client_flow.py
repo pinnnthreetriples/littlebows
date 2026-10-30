@@ -154,8 +154,12 @@ async def test_word_start_opens_main_menu(client: Chatter) -> None:
 async def test_commands_menu_differs_for_admins(bot, config) -> None:
     await setup_commands(bot, config)
     calls = [c for c in bot.session.calls if type(c).__name__ == "SetMyCommands"]
-    assert [c.command for c in calls[0].commands] == ["start"]
-    assert [c.command for c in calls[1].commands] == ["start", "admin"]
+    everyone = [c for c in calls if c.scope.type == "default" and c.language_code is None]
+    admins = [c for c in calls if c.scope.type == "chat"]
+    assert [c.command for c in everyone[0].commands] == ["start"]
+    assert [c.command for c in admins[0].commands] == ["start", "admin"]
+    german = next(c for c in calls if c.language_code == "de")
+    assert german.commands[0].description == "🏠 Neu starten"
 
 
 async def test_unknown_message_gets_hint(client: Chatter, admin: Chatter) -> None:

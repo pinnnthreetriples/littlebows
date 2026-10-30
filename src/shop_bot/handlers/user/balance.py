@@ -2,12 +2,13 @@ from shop_bot.handlers.context import Ctx, view
 from shop_bot.handlers.user.profile import user_or_fail
 from shop_bot.keyboards.builder import nav_row
 from shop_bot.keyboards.callbacks import SysCb
+from shop_bot.services.i18n import mark, t
 from shop_bot.services.ledger import op_line, pager
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 PER_PAGE = 8
-EMPTY = "Движений по балансу пока нет."
+EMPTY = mark("Движений по балансу пока нет.")
 
 
 @view("balance_history")
@@ -24,6 +25,6 @@ async def balance_history_view(ctx: Ctx) -> Rendered:
         ctx.uow,
         "balance_history",
         slots={"balance_pages": pager_rows},
-        tail="\n".join(lines or [EMPTY]),
+        tail="\n".join(lines or [t(EMPTY)]),
         admin=ctx.edit_mode,
     )

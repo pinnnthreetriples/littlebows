@@ -1,4 +1,3 @@
-import json
 from typing import Any
 
 from aiogram.types import Message
@@ -20,7 +19,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.limits import text_problem
 from shop_bot.services.live_screen import hint
 from shop_bot.services.pricing import parse_money
-from shop_bot.services.shop import LABELS
+from shop_bot.services.shop import LABELS, set_label
 from shop_bot.services.stock_fields import (
     check_lines,
     mismatch_note,
@@ -92,9 +91,7 @@ async def on_label(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     text = (message.text or "").rstrip()
     if key not in LABELS or not text or len(text) > 64:
         raise Notice("Подпись должна быть от 1 до 64 символов.")
-    await ctx.uow.settings.set(key, text)
-    entities = custom_emoji_entities(message.entities)
-    await ctx.uow.settings.set(f"{key}_entities", json.dumps(entities))
+    await set_label(ctx.uow, key, text, custom_emoji_entities(message.entities))
     await finish_input(ctx)
     await ctx.uow.flush()
     await ctx.put(product_id=int(payload["product_id"]))

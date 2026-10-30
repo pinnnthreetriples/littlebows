@@ -9,6 +9,7 @@ from shop_bot.handlers.context import make_ctx, open_view, run
 from shop_bot.handlers.ui import reply_hint, show
 from shop_bot.keyboards.callbacks import NavCb, NoopCb, SysCb
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import mark, t
 from shop_bot.services.looks import apply_looks
 
 logger = logging.getLogger(__name__)
@@ -17,9 +18,9 @@ ADMIN_HINT = (
     "Не понял, к чему относится это сообщение. Чтобы что-то изменить, сначала нажмите "
     "нужную кнопку (например «😀 Иконка» или «✏️ Текст»), а потом присылайте. Админка: кнопка «⚙️ Админка» внизу или /admin"
 )
-STALE_TOPUP = "Кнопка устарела — откройте пополнение заново."
+STALE_TOPUP = mark("Кнопка устарела — откройте пополнение заново.")
 STALE_TOPUP_DATA = r"^(am|pc|pr):"  # the top-up buttons: AmountCb, CancelOpenCb, ResumeCb
-CLIENT_HINT = "Пользуйтесь кнопками под сообщениями или нажмите /start."
+CLIENT_HINT = mark("Пользуйтесь кнопками под сообщениями или нажмите /start.")
 
 
 async def on_nav(query: CallbackQuery, callback_data: NavCb, **data: object) -> None:
@@ -41,11 +42,11 @@ async def on_unknown_message(message: Message, state: FSMContext, **data: Any) -
         message.content_type,
         await state.get_state(),
     )
-    await reply_hint(message, ADMIN_HINT if data.get("is_admin") else CLIENT_HINT)
+    await reply_hint(message, ADMIN_HINT if data.get("is_admin") else t(CLIENT_HINT))
 
 
 async def on_unknown_callback(query: CallbackQuery) -> None:
-    await query.answer("Эта кнопка устарела. Нажмите /start.", show_alert=True)
+    await query.answer(t("Эта кнопка устарела. Нажмите /start."), show_alert=True)
 
 
 async def on_stale_topup(query: CallbackQuery, **data: object) -> None:
@@ -54,9 +55,9 @@ async def on_stale_topup(query: CallbackQuery, **data: object) -> None:
     try:
         screen = await open_view(ctx, "topup")
     except Notice:
-        await query.answer(STALE_TOPUP, show_alert=True)
+        await query.answer(t(STALE_TOPUP), show_alert=True)
         return
-    await show(query, await apply_looks(ctx.uow, screen), ctx.bot, toast=STALE_TOPUP)
+    await show(query, await apply_looks(ctx.uow, screen), ctx.bot, toast=t(STALE_TOPUP))
 
 
 def register(router: Router) -> None:

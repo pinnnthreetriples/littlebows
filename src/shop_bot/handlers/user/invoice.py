@@ -10,6 +10,7 @@ from shop_bot.db.models.shop import TopUp
 from shop_bot.handlers.context import Ctx, view
 from shop_bot.keyboards.callbacks import AmountCb, SysCb, TopUpMethod
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import minutes_left
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered
@@ -41,8 +42,12 @@ async def invoice_screen(ctx: Ctx, topup: TopUp) -> Rendered:
     """The amount and the lifetime are the bot's; the instruction under them is the admin's text."""
     stars = f" — {topup.stars:,} ⭐".replace(",", " ") if topup.stars else ""
     left = minutes_left(topup, await ctx.uow.settings.get_int("invoice_minutes"))
-    head = (
-        f"Счёт на {usd(topup.amount_cents)}{stars}.\nСчёт действует {left} {_minutes_word(left)}."
+    head = t(
+        "Счёт на {amount}{stars}.\nСчёт действует {left} {word}.",
+        amount=usd(topup.amount_cents),
+        stars=stars,
+        left=left,
+        word=_minutes_word(left),  # Russian plurals; other languages write «min»
     )
     rendered = await compose(
         ctx.uow,
@@ -60,4 +65,4 @@ async def invoice_screen(ctx: Ctx, topup: TopUp) -> Rendered:
 @view(PAY_GO, AGAIN)
 async def outside_the_invoice(_ctx: Ctx) -> Rendered:
     """These buttons only work on the invoice screens, which fill them in."""
-    raise Notice("Эта кнопка работает только на экране счёта. Откройте пополнение заново.")
+    raise Notice(t("Эта кнопка работает только на экране счёта. Откройте пополнение заново."))
