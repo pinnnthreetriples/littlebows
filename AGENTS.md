@@ -1,6 +1,7 @@
-# Working on shop-bot
+# Working on LittleBows
 
-Production is @gosputinbot and @zvezdaprimee_bot on the VPS. Every change reaches it
+Production is the LittleBows shop bot and its Stars bot on the VPS. It is a copy of shopbot
+(@gosputinbot), kept as its own repository. Every change reaches it
 through this repository: branch → pull request → green CI → merge → `scripts/deploy.sh`.
 There is no other way in.
 
@@ -50,10 +51,10 @@ bash scripts/deploy.sh
 ```
 
 The script refuses anything but `origin/main` with green CI. On the server it backs up the
-code and `data/bot.db`, syncs the code, runs `uv sync`, restarts `shopbot` and writes the
-commit to `/opt/shopbot/app/DEPLOYED`. If the bot does not come up it puts the old code back.
+code and `data/bot.db`, syncs the code, runs `uv sync`, restarts `littlebows` and writes the
+commit to `/opt/littlebows/app/DEPLOYED`. If the bot does not come up it puts the old code back.
 Migrations run when the service starts, and a rollback does not undo them. A migration that
 drops or rewrites data needs its own pull request that says so.
 
-The server: `root@144.31.102.56`, code in `/opt/shopbot/app`, systemd unit `shopbot`, logs
-in `journalctl -u shopbot`, backups in `/opt/shopbot/backups`.
+The server: `root@144.31.102.56`, code in `/opt/littlebows/app`, systemd unit `littlebows`, logs
+in `journalctl -u littlebows`, backups in `/opt/littlebows/backups`.

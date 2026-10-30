@@ -1,4 +1,4 @@
-# shop-bot
+# LittleBows
 
 Telegram-магазин с балансом. Всё, что видит покупатель, редактируется прямо в боте: тексты с премиум-эмодзи, картинки, кнопки и их цвет, ссылки, товары, цены и склад.
 
@@ -76,11 +76,11 @@ uv run python -m shop_bot
 Нужен сервер с Docker.
 
 ```bash
-git clone <репозиторий> shop-bot
+git clone <репозиторий> LittleBows
 ```
 
 ```bash
-cd shop-bot && cp .env.example .env && nano .env
+cd LittleBows && cp .env.example .env && nano .env
 ```
 
 ```bash
