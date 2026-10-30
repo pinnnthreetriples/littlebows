@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -144,3 +146,36 @@ async def test_send_entities_strips_nested_album_custom_emoji_on_premium_require
     assert result == "success"
     assert len(calls) == 2
     assert calls[1] == [[bold], []]
+
+
+@pytest.mark.asyncio
+async def test_cancel_event_interrupts_long_pause_quickly() -> None:
+    copier = ChannelCopier(MagicMock(), MagicMock(), CopierConfig(source="src", target="dst"))
+    asyncio.get_running_loop().call_later(0.05, copier.cancel_event.set)
+    started = time.monotonic()
+    with pytest.raises(asyncio.CancelledError):
+        await copier._pause(30)
+    assert time.monotonic() - started < 2
+
+
+@pytest.mark.asyncio
+async def test_flood_wait_and_pacing_are_cancellable() -> None:
+    copier = ChannelCopier(MagicMock(), MagicMock(), CopierConfig(source="src", target="dst"))
+    copier.cancel_event.set()
+    flood_exc = FloodWaitError(request=None)
+    flood_exc.seconds = 5
+    with pytest.raises(asyncio.CancelledError):
+        await copier._handle_flood(flood_exc)
+    with pytest.raises(asyncio.CancelledError):
+        await copier._apply_pacing()
+
+
+@pytest.mark.asyncio
+async def test_delay_multiplier_decays_after_successful_sends() -> None:
+    copier = ChannelCopier(MagicMock(), MagicMock(), CopierConfig(source="src", target="dst"))
+    copier.delay_multiplier = 2.0
+    await copier._send_entities(AsyncMock(return_value="ok"), [])
+    assert 1.0 < copier.delay_multiplier < 2.0
+    for _ in range(100):
+        await copier._send_entities(AsyncMock(return_value="ok"), [])
+    assert copier.delay_multiplier == 1.0

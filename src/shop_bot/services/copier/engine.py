@@ -37,6 +37,7 @@ from shop_bot.services.copier.media import (
     message_kind,
 )
 from shop_bot.services.copier.resolve import ResolveMixin
+from shop_bot.services.copier.reuse import send_by_reference
 from shop_bot.services.copier.sender import (
     download_media_file,
     send_album_group,
@@ -91,7 +92,7 @@ class ChannelCopier(EmitMixin, ClearMixin, ResolveMixin):
         self.delay_multiplier = min(self.delay_multiplier * 1.3, 3.0)
         wait = exc.seconds + random.uniform(2.0, 5.0)  # noqa: S311
         logger.warning("FloodWait: sleeping %.1fs (flood #%d)", wait, self.consecutive_floods)
-        await asyncio.sleep(wait)
+        await self._pause(wait)
 
     async def _download(self, message: Any) -> str | None:
         return await download_media_file(
@@ -153,7 +154,9 @@ class ChannelCopier(EmitMixin, ClearMixin, ResolveMixin):
             if tail:
                 await self._send_text(*tail, None, False)
         elif kind in MEDIA_KINDS:
-            if is_too_large(message, self.cfg.max_file_mb):
+            if await send_by_reference(self, message, entities, buttons):
+                pass
+            elif is_too_large(message, self.cfg.max_file_mb):
                 self.skipped += 1
                 if not text:
                     return "skipped"
@@ -257,7 +260,7 @@ class ChannelCopier(EmitMixin, ClearMixin, ResolveMixin):
                     self.seen += 1
                     if self.seen % 30 == 0:
                         read_pause = random.uniform(0.5, 1.2)  # noqa: S311
-                        await asyncio.sleep(read_pause)
+                        await self._pause(read_pause)
                     pending = await self._process_stream_item(message, pending)
                 if pending:
                     await self._flush(pending)

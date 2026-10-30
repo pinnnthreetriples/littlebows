@@ -26,6 +26,22 @@ logger = logging.getLogger(__name__)
 TEXT_LIMIT = 4096
 CAPTION_LIMIT = 1024
 PREMIUM_CAPTION_LIMIT = 4096
+DELAY_DECAY = 0.95
+
+
+async def sleep_unless_cancelled(cancel_event: asyncio.Event, delay: float) -> None:
+    """Sleep for ``delay`` seconds, but wake up and raise CancelledError once the job is stopped."""
+    if cancel_event.is_set():
+        raise asyncio.CancelledError()
+    sleeper = asyncio.ensure_future(asyncio.sleep(delay))
+    waiter = asyncio.ensure_future(cancel_event.wait())
+    try:
+        await asyncio.wait({sleeper, waiter}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        sleeper.cancel()
+        waiter.cancel()
+    if cancel_event.is_set():
+        raise asyncio.CancelledError()
 
 
 class EmitMixin:
@@ -45,6 +61,9 @@ class EmitMixin:
     if TYPE_CHECKING:
 
         async def _handle_flood(self, exc: FloodWaitError) -> None: ...
+
+    async def _pause(self, delay: float) -> None:
+        await sleep_unless_cancelled(self.cancel_event, delay)
 
     @property
     def caption_limit(self) -> int:
@@ -70,6 +89,8 @@ class EmitMixin:
             try:
                 result = await call(current)
                 self.consecutive_floods = 0
+                # Successful sends win back the pace that FloodWaits slowed down.
+                self.delay_multiplier = max(1.0, self.delay_multiplier * DELAY_DECAY)
                 return result
             except FloodWaitError as exc:
                 await self._handle_flood(exc)
@@ -124,9 +145,9 @@ class EmitMixin:
             max_d += 2.0
         delay = random.uniform(min_d, max_d) * self.delay_multiplier  # noqa: S311
         if delay > 0:
-            await asyncio.sleep(delay)
+            await self._pause(delay)
         if self.batch_count >= self.cfg.pace.batch_size:
             pause = random.uniform(self.cfg.pace.batch_pause_min, self.cfg.pace.batch_pause_max)  # noqa: S311
             logger.info("Batch cooldown pause: %.1fs to protect account from rate limits", pause)
             self.batch_count = 0
-            await asyncio.sleep(pause)
+            await self._pause(pause)

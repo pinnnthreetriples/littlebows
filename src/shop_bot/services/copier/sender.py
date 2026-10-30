@@ -24,6 +24,7 @@ from shop_bot.services.copier.media import (
     is_too_large,
     sanitize_attributes,
 )
+from shop_bot.services.copier.reuse import send_album_by_reference
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +149,8 @@ async def prepare_album_payload(
             continue
         path = await copier._download(message)
         if not path:
+            copier.failed += 1
+            logger.error("Album item %d was not downloaded, skipping it", message.id)
             continue
         caption, ents, tail = copier._plan_caption(message.message or "", filter_entities(message))
         paths.append(path)
@@ -168,10 +171,23 @@ async def send_album_tails(copier: Any, tails: Sequence[tuple[str, list[Any]]]) 
             logger.error("Album caption tail failed: %s", exc)
 
 
+async def send_album_items(copier: Any, kept: Sequence[Any]) -> None:
+    # Only the kept items: skipped and failed ones are already counted. Progress is saved per
+    # item so a restart in the middle does not post the same items again.
+    for index, message in enumerate(kept):
+        if index:
+            pause = random.uniform(copier.cfg.pace.delay_min, copier.cfg.pace.delay_max)  # noqa: S311
+            await copier._pause(pause * copier.delay_multiplier)
+        await copier._send_one(message)
+        await copier._mark_done([message])
+
+
 async def send_album_group(
     copier: Any,
     messages: Sequence[Any],
 ) -> None:
+    if await send_album_by_reference(copier, messages):
+        return
     paths, captions, entities, kept, tails = await prepare_album_payload(copier, messages)
     if not paths:
         return
@@ -201,11 +217,7 @@ async def send_album_group(
         raise
     except (RPCError, OSError, ValueError, RuntimeError) as exc:
         logger.error("Album copy failed (%s), retrying item by item", exc)
-        for message in messages:
-            await copier._send_one(message)
-            pause = random.uniform(copier.cfg.pace.delay_min, copier.cfg.pace.delay_max)  # noqa: S311
-            delay = pause * copier.delay_multiplier
-            await asyncio.sleep(delay)
+        await send_album_items(copier, kept)
     finally:
         for path in paths:
             with contextlib.suppress(OSError):
