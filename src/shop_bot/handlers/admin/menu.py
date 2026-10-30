@@ -104,7 +104,9 @@ async def edit_language(ctx: Ctx, data: AdmCb) -> Rendered:
 async def on_admin(message: Message, **data: Any) -> None:
     ctx = make_ctx(message, data)
     await finish_input(ctx)
-    await show(message, await main_menu(ctx, AdmCb(section="menu")), ctx.bot)
+    screen = await main_menu(ctx, AdmCb(section="menu"))
+    screen.fresh = True  # see _restart in user/start.py
+    await show(message, screen, ctx.bot)
 
 
 async def on_section(query: CallbackQuery, callback_data: AdmCb, **data: Any) -> None:
