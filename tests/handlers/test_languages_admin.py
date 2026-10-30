@@ -89,7 +89,9 @@ async def test_product_name_and_description_are_translated(
     await german.press("🛍 Katalog")
     await german.press("Schlüssel — $1")
     assert "Ein guter Schlüssel" in german.text()
-    for buyer in (client, english):  # no English text: the Russian one
-        await buyer.say("/start")
-        await buyer.press(buyer.buttons()[0])
-        assert "Товар 1 — $1" in buyer.buttons()
+    await client.say("/start")  # the Russian base is never replaced by a translation
+    await client.press(client.buttons()[0])
+    assert "Товар 1 — $1" in client.buttons()
+    await english.say("/start")  # English was filled in by the machine translation
+    await english.press(english.buttons()[0])
+    assert "en: Schlüssel — $1" in english.buttons()

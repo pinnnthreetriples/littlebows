@@ -21,6 +21,9 @@ class Settings(BaseSettings):
 
     stars_bot_token: SecretStr | None = None
 
+    # Optional: MyMemory raises its free daily limit from 5 000 to 50 000 characters.
+    mymemory_email: str | None = None
+
     # Channel copier: my.telegram.org credentials; without them the copier reports "unavailable".
     tg_api_id: int | None = None
     tg_api_hash: SecretStr | None = None

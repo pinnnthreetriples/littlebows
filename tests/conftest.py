@@ -10,7 +10,7 @@ from shop_bot.config import Settings
 from shop_bot.db.base import Base
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos.uow import Uow
-from shop_bot.services import throttle
+from shop_bot.services import throttle, translate
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.seed import seed
 
@@ -25,6 +25,16 @@ def fresh_screens() -> None:
 def no_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests never read the real .env: its tokens, admins and database are not theirs."""
     monkeypatch.setitem(Settings.model_config, "env_file", None)
+
+
+@pytest.fixture(autouse=True)
+def no_translation_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never call MyMemory: a fake engine answers "<language>: <text>"."""
+
+    async def fake(_client: object, text: str, _source: str, target: str, _email: object) -> str:
+        return f"{target}: {text}"
+
+    monkeypatch.setattr(translate, "_request", fake)
 
 
 @pytest.fixture(autouse=True)

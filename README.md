@@ -57,6 +57,7 @@ uv run python -m shop_bot
 | `ADMIN_CHAT_ID` | чат или группа для уведомлений; если пусто — личка админов |
 | `TIMEZONE` | часовой пояс, по умолчанию `Europe/Moscow` |
 | `CRYPTOBOT_TOKEN`, `CRYPTOBOT_API_BASE` | пополнение через @CryptoBot: токен из @CryptoBot → Crypto Pay → Создать приложение; адрес `https://pay.crypt.bot/api` (тестовая сеть — `https://testnet-pay.crypt.bot/api`) |
+| `MYMEMORY_EMAIL` | необязательно: почта для бесплатного автоперевода товаров (MyMemory), даёт 50 000 символов в день вместо 5 000 |
 | `STARS_BOT_TOKEN` | токен отдельного бота для оплаты звёздами (см. ниже); если пусто — способ выключен |
 
 Цены, баланс и пополнения — только в долларах: «$12.50». Счета в CryptoBot выставляются в долларах; в CryptoBot покупатель сам выбирает монету (USDT, TON, BTC и другие).
