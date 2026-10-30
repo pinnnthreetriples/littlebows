@@ -23,6 +23,7 @@ dev = [
     "deptry>=0.20",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
+    "pytest-cov>=6",
     "pytest-randomly>=3.15",
     "respx>=0.21",
     "ruff>=0.6",

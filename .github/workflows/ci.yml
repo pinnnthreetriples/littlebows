@@ -5,26 +5,57 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   python:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
+      - run: uv lock --check
       - run: uv sync --frozen
-      - run: uv run ruff format --check src tests
-      - run: uv run ruff check src tests
-      - run: uv run ty check
+      - run: uv run ruff format --check src tests .claude/hooks
+      - run: uv run ruff check src tests .claude/hooks
+      - run: uv run ty check --error-on-warning
       - run: uv run deptry .
-      - run: uv run pytest
+      # Coverage only goes up: raise the floor when it grows, never lower it.
+      - run: uv run pytest --cov=shop_bot --cov-report=term --cov-fail-under=79
 
   aislop:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: npx --yes aislop@0.13.1 ci
+
+  # The free plan cannot protect main, so a direct push is caught here instead: main turns red.
+  via-pull-request:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: The commit on main came from a merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          merged=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" \
+            --jq '[.[] | select(.merged_at != null)] | length')
+          if [ "$merged" = "0" ]; then
+            echo "::error::${{ github.sha }} was pushed to main directly. Revert it and open a pull request."
+            exit 1
+          fi
