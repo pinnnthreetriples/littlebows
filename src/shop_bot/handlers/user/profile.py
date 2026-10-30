@@ -141,7 +141,9 @@ async def on_promo(message: Message, **data: object) -> None:
         await reply_hint(message, f"{notice}\nОткройте «Активация промокода», чтобы ввести другой.")
         return
     await run(message, ctx, "profile")
-    await hint(ctx.bot, ctx.user_id, f"Промокод {promo_label(promo)} активирован на следующую покупку.")
+    await hint(
+        ctx.bot, ctx.user_id, f"Промокод {promo_label(promo)} активирован на следующую покупку."
+    )
 
 
 @view("referral")

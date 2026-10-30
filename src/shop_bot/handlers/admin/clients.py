@@ -58,7 +58,11 @@ async def client_panel(ctx: Ctx, user: User) -> Rendered:
         f"Покупок: {await ctx.uow.orders.count_for(user.id)}",
         f"Приглашено: {await ctx.uow.users.referrals_count(user.id)}, "
         f"заработано на рефералах: {fmt(user.ref_earned_cents)}",
-        *([f"Долг: {fmt(user.debt_cents)} — спишется с ближайших поступлений"] if user.debt_cents else []),
+        *(
+            [f"Долг: {fmt(user.debt_cents)} — спишется с ближайших поступлений"]
+            if user.debt_cents
+            else []
+        ),
         f"Пришёл: {user.source or '—'}, с нами с {user.created_at:%d.%m.%Y}",
     ]
     rows = [

@@ -169,7 +169,9 @@ async def test_confirmation_shows_writer_and_delete_after_copy_note(
 async def test_foreign_channel_is_refused(
     client: Chatter, queue: CopierQueue, access: AsyncMock, sessionmaker: async_sessionmaker
 ) -> None:
-    access.side_effect = AccessError("Копировать можно только в канал, где вы владелец или администратор.")
+    access.side_effect = AccessError(
+        "Копировать можно только в канал, где вы владелец или администратор."
+    )
     await client.say("/start")
     await client.press_data(SysCb(name="channel_copier").pack())
     await client.press("🚀 Начать копирование")
@@ -275,7 +277,9 @@ async def test_stop_of_an_own_waiting_task_removes_it_from_the_queue(
     assert queue.position(task.id) is None
     assert (await tasks(sessionmaker))[0].status == "cancelled"
     assert "Задача убрана из очереди." in client.alerts()
-    assert "⏹ Остановлено" in client.text()  # the status screen is redrawn, not left on "Выполняется"
+    assert (
+        "⏹ Остановлено" in client.text()
+    )  # the status screen is redrawn, not left on "Выполняется"
 
 
 async def test_admin_can_stop_a_foreign_task(
@@ -285,4 +289,3 @@ async def test_admin_can_stop_a_foreign_task(
     await admin.say("/start")
     await admin.press_data(SysCb(name="copier_stop", arg=task_id).pack())
     assert (await tasks(sessionmaker))[0].status == "cancelled"
-

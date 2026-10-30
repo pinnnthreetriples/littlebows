@@ -58,7 +58,9 @@ class EmitMixin:
                 self.emoji_stripped += 1
             self._emoji_lost = outer
 
-    async def _send_entities(self, call: Callable[[list[Any]], Awaitable[Any]], entities: list[Any]) -> Any:
+    async def _send_entities(
+        self, call: Callable[[list[Any]], Awaitable[Any]], entities: list[Any]
+    ) -> Any:
         current, stage = entities, 0
         while True:
             if self.cancel_event.is_set():
@@ -70,31 +72,42 @@ class EmitMixin:
             except FloodWaitError as exc:
                 await self._handle_flood(exc)
             except RPCError as exc:
-                if not (isinstance(exc, PremiumAccountRequiredError) or is_emoji_error(exc)) or not has_custom_emoji(current):
+                if not (
+                    isinstance(exc, PremiumAccountRequiredError) or is_emoji_error(exc)
+                ) or not has_custom_emoji(current):
                     raise
                 self._emoji_lost = True
                 if stage == 0:
                     stage = 1
                     with contextlib.suppress(Exception):
-                        await load_emoji_flags(self.reader, custom_emoji_ids(current), self.emoji_free)
+                        await load_emoji_flags(
+                            self.reader, custom_emoji_ids(current), self.emoji_free
+                        )
                     partial = strip_custom_emoji(current, self.emoji_free)
                     if len(custom_emoji_ids(partial)) < len(custom_emoji_ids(current)):
                         current = partial
                         continue
                 current = strip_custom_emoji(current)
 
-    def _plan_caption(self, text: str, entities: list[Any]) -> tuple[str | None, list[Any], tuple[str, list[Any]] | None]:
+    def _plan_caption(
+        self, text: str, entities: list[Any]
+    ) -> tuple[str | None, list[Any], tuple[str, list[Any]] | None]:
         if utf16_len(text) <= self.caption_limit:
             return text or None, entities, None
         return None, [], (text, entities)
 
-    async def _send_text(self, text: str, entities: list[Any], buttons: list[list[Any]] | None, preview: bool) -> None:
+    async def _send_text(
+        self, text: str, entities: list[Any], buttons: list[list[Any]] | None, preview: bool
+    ) -> None:
         chunks = split_text(text, entities, TEXT_LIMIT)
         for index, (chunk, ents) in enumerate(chunks):
             await self._send_entities(
                 lambda e, c=chunk, i=index: self.writer.send_message(
-                    self.target_entity, c, formatting_entities=e,
-                    link_preview=preview and i == 0, buttons=buttons if i == len(chunks) - 1 else None,
+                    self.target_entity,
+                    c,
+                    formatting_entities=e,
+                    link_preview=preview and i == 0,
+                    buttons=buttons if i == len(chunks) - 1 else None,
                 ),
                 ents,
             )

@@ -49,7 +49,10 @@ logger = logging.getLogger(__name__)
 
 class ChannelCopier(EmitMixin, ClearMixin):
     def __init__(
-        self, reader_client: TelegramClient, writer_client: TelegramClient, cfg: CopierConfig,
+        self,
+        reader_client: TelegramClient,
+        writer_client: TelegramClient,
+        cfg: CopierConfig,
         cancel_event: asyncio.Event | None = None,
         progress_cb: Callable[[int, int, int, int], Awaitable[None]] | None = None,
         boundary_cb: Callable[[int], Awaitable[None]] | None = None,
@@ -62,7 +65,9 @@ class ChannelCopier(EmitMixin, ClearMixin):
         self.is_bot = False
         self.emoji_free: dict[int, bool] = {}
         self.by_kind: dict[str, int] = defaultdict(int)
-        self.copied = self.failed = self.skipped = self.seen = self.batch_count = self.consecutive_floods = 0
+        self.copied = self.failed = self.skipped = self.seen = self.batch_count = (
+            self.consecutive_floods
+        ) = 0
         self.emoji_stripped = self.last_source_id = 0
         self.delay_multiplier = 1.0
         self.tmpdir = ""
@@ -77,7 +82,10 @@ class ChannelCopier(EmitMixin, ClearMixin):
             await client.get_dialogs()
 
     async def _resolve_entities(self) -> None:
-        for role, client, peer in (("источник", self.reader, self.cfg.source), ("целевой канал", self.writer, self.cfg.target)):
+        for role, client, peer in (
+            ("источник", self.reader, self.cfg.source),
+            ("целевой канал", self.writer, self.cfg.target),
+        ):
             if link_hash := invite_hash(peer):
                 entity = await join_by_invite(client, link_hash)
             else:
@@ -88,7 +96,9 @@ class ChannelCopier(EmitMixin, ClearMixin):
                         await self._load_dialogs(client)
                         entity = await client.get_entity(peer)
                     except Exception:
-                        raise ValueError(f"Не удалось открыть {role} {peer}: проверьте доступ.") from exc
+                        raise ValueError(
+                            f"Не удалось открыть {role} {peer}: проверьте доступ."
+                        ) from exc
             if role == "источник":
                 self.source_entity = entity
             else:
@@ -113,17 +123,32 @@ class ChannelCopier(EmitMixin, ClearMixin):
 
     async def _download(self, message: Any) -> str | None:
         return await download_media_file(
-            self.reader, self.source_entity, message, self.tmpdir, self.cancel_event, self._handle_flood
+            self.reader,
+            self.source_entity,
+            message,
+            self.tmpdir,
+            self.cancel_event,
+            self._handle_flood,
         )
 
-    async def _send_media(self, message: Any, kind: str, entities: list[Any], buttons: list[list[Any]] | None) -> None:
+    async def _send_media(
+        self, message: Any, kind: str, entities: list[Any], buttons: list[list[Any]] | None
+    ) -> None:
         path = await self._download(message)
         if not path:
             raise RuntimeError("Ошибка скачивания медиафайла")
         caption, ents, tail = self._plan_caption(message.message or "", entities)
         try:
             await send_media_message(
-                self.writer, self.target_entity, path, message, kind, caption, ents, buttons, self._send_entities
+                self.writer,
+                self.target_entity,
+                path,
+                message,
+                kind,
+                caption,
+                ents,
+                buttons,
+                self._send_entities,
             )
         finally:
             with contextlib.suppress(OSError):
@@ -145,7 +170,11 @@ class ChannelCopier(EmitMixin, ClearMixin):
             caption, ents, tail = self._plan_caption(text, entities)
             await self._send_entities(
                 lambda e: self.writer.send_file(
-                    self.target_entity, message.media, caption=caption, formatting_entities=e, buttons=buttons
+                    self.target_entity,
+                    message.media,
+                    caption=caption,
+                    formatting_entities=e,
+                    buttons=buttons,
                 ),
                 ents,
             )
@@ -193,7 +222,8 @@ class ChannelCopier(EmitMixin, ClearMixin):
         if dropped := len(batch) - len(keep):
             self.skipped += dropped
         album = (
-            len(keep) > 1 and keep[0].grouped_id is not None
+            len(keep) > 1
+            and keep[0].grouped_id is not None
             and all(m.grouped_id == keep[0].grouped_id for m in keep)
             and all(message_kind(m) in ALBUM_KINDS for m in keep)
         )
@@ -223,7 +253,11 @@ class ChannelCopier(EmitMixin, ClearMixin):
             if pending:
                 await self._flush(pending)
             return [] if pending else pending
-        if pending and (message.grouped_id is None or pending[0].grouped_id != message.grouped_id) or len(pending) >= 10:
+        if (
+            pending
+            and (message.grouped_id is None or pending[0].grouped_id != message.grouped_id)
+            or len(pending) >= 10
+        ):
             await self._flush(pending)
             pending = []
         pending.append(message)
@@ -234,7 +268,9 @@ class ChannelCopier(EmitMixin, ClearMixin):
         if self.cfg.limit is None:
             return floor
         posts, last_group, start = 0, None, None
-        async for message in self.reader.iter_messages(self.source_entity, **({"min_id": floor} if floor else {})):
+        async for message in self.reader.iter_messages(
+            self.source_entity, **({"min_id": floor} if floor else {})
+        ):
             if self.cancel_event.is_set():
                 raise asyncio.CancelledError()
             if is_noise(message):
@@ -262,7 +298,9 @@ class ChannelCopier(EmitMixin, ClearMixin):
             min_id = await self._first_min_id()
             if min_id is not None:
                 pending: list[Any] = []
-                stream = self.reader.iter_messages(self.source_entity, reverse=True, **({"min_id": min_id} if min_id else {}))
+                stream = self.reader.iter_messages(
+                    self.source_entity, reverse=True, **({"min_id": min_id} if min_id else {})
+                )
                 async for message in stream:
                     if self.cancel_event.is_set():
                         raise asyncio.CancelledError()
@@ -279,9 +317,14 @@ class ChannelCopier(EmitMixin, ClearMixin):
                 cleared = await self.clear_target(boundary)
 
             return {
-                "copied": self.copied, "failed": self.failed, "skipped": self.skipped,
-                "seen": self.seen, "cleared": cleared, "by_kind": dict(self.by_kind),
-                "emoji_stripped": self.emoji_stripped, "last_source_id": self.last_source_id,
+                "copied": self.copied,
+                "failed": self.failed,
+                "skipped": self.skipped,
+                "seen": self.seen,
+                "cleared": cleared,
+                "by_kind": dict(self.by_kind),
+                "emoji_stripped": self.emoji_stripped,
+                "last_source_id": self.last_source_id,
                 "delete_before_id": boundary,
             }
         finally:

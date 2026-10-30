@@ -47,7 +47,9 @@ async def limit_screen(ctx: Ctx, cents: int, method: TopUpMethod) -> Rendered:
     shown = [t for t in every if resumable(t, minutes)][:SHOWN_MAX]
     lines = ["У вас есть неоплаченные счета:" if shown else "Неоплаченные счета скоро истекут."]
     for topup in shown:
-        lines.append(f"• {fmt(topup.amount_cents)} — действует ещё {minutes_left(topup, minutes)} мин")
+        lines.append(
+            f"• {fmt(topup.amount_cents)} — действует ещё {minutes_left(topup, minutes)} мин"
+        )
     rendered = await compose(ctx.uow, SCREEN, body=("", []), tail="\n".join(lines))
     label = "Отменить все и создать" if len(every) > 1 else "Отменить и создать"
     cancel = CancelOpenCb(cents=cents, method=method).pack()

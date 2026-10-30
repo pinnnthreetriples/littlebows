@@ -36,7 +36,9 @@ async def _ask_change(admin: Chatter, client: Chatter, amount: str) -> str:
     return admin.callback_for("Без комментария")
 
 
-async def test_no_comment_button_applies_once(admin: Chatter, client: Chatter, sessionmaker) -> None:
+async def test_no_comment_button_applies_once(
+    admin: Chatter, client: Chatter, sessionmaker
+) -> None:
     data = await _ask_change(admin, client, "5")
     assert not data.endswith(":500")  # the amount stays on the server, not in the button
     await admin.press_data(data)
@@ -45,13 +47,17 @@ async def test_no_comment_button_applies_once(admin: Chatter, client: Chatter, s
     assert any("Кнопка устарела" in a for a in admin.alerts())
 
 
-async def test_double_tap_at_once_applies_once(admin: Chatter, client: Chatter, sessionmaker) -> None:
+async def test_double_tap_at_once_applies_once(
+    admin: Chatter, client: Chatter, sessionmaker
+) -> None:
     data = await _ask_change(admin, client, "5")
     await asyncio.gather(admin.press_data(data), admin.press_data(data))
     assert await _balance(sessionmaker) == 500
 
 
-async def test_cancel_drops_the_pending_change(admin: Chatter, client: Chatter, sessionmaker) -> None:
+async def test_cancel_drops_the_pending_change(
+    admin: Chatter, client: Chatter, sessionmaker
+) -> None:
     data = await _ask_change(admin, client, "5")
     await admin.press("Отмена")
     await admin.press_data(data)

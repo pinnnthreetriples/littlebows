@@ -29,7 +29,9 @@ class ClearMixin:
             probe = await self._send_entities(
                 lambda _e: self.writer.send_message(self.target_entity, "🔄", silent=True), []
             )
-            await delete_messages_batch(self.writer, self.target_entity, [probe.id], self.cancel_event, self._handle_flood)
+            await delete_messages_batch(
+                self.writer, self.target_entity, [probe.id], self.cancel_event, self._handle_flood
+            )
             return int(probe.id) - 1
         async for message in self.writer.iter_messages(self.target_entity, limit=1):
             return int(message.id)
@@ -57,7 +59,9 @@ class ClearMixin:
 
     async def _target_messages(self, before_id: int | None) -> AsyncIterator[Any]:
         if not self.is_bot:
-            async for message in self.writer.iter_messages(self.target_entity, **({"max_id": before_id} if before_id else {})):
+            async for message in self.writer.iter_messages(
+                self.target_entity, **({"max_id": before_id} if before_id else {})
+            ):
                 yield message
             return
         top = before_id - 1 if before_id else await self._top_message_id()
@@ -85,7 +89,11 @@ class ClearMixin:
                 batch.append(message.id)
                 if len(batch) >= 100:
                     deleted += await delete_messages_batch(
-                        self.writer, self.target_entity, batch, self.cancel_event, self._handle_flood
+                        self.writer,
+                        self.target_entity,
+                        batch,
+                        self.cancel_event,
+                        self._handle_flood,
                     )
                     batch = []
             if batch:

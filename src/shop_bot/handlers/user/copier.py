@@ -53,13 +53,35 @@ async def channel_copier_view(ctx: Ctx) -> Rendered:
             status = f"⏳ В очереди, позиция {place}"
         # Rendered carries entities, not parse_mode, so the markup is built as nodes rather than HTML.
         lines: list[Any] = [
-            "📋 ", Bold("Копирование канала в процессе"), "\n\n",
-            "• ", Bold("Канал-источник:"), " ", Code(active_task.source), "\n",
-            "• ", Bold("Целевой канал:"), " ", Code(active_task.target), "\n",
-            "• ", Bold("Статус:"), f" {status}\n",
-            "• ", Bold("Скопировано постов:"), f" {active_task.copied_count}",
-            *(["\n• ", Bold("Лимит:"), f" {active_task.limit_count}"] if active_task.limit_count else []),
-            *(["\n• ", Bold("Ошибок:"), f" {active_task.failed_count}"] if active_task.failed_count else []),
+            "📋 ",
+            Bold("Копирование канала в процессе"),
+            "\n\n",
+            "• ",
+            Bold("Канал-источник:"),
+            " ",
+            Code(active_task.source),
+            "\n",
+            "• ",
+            Bold("Целевой канал:"),
+            " ",
+            Code(active_task.target),
+            "\n",
+            "• ",
+            Bold("Статус:"),
+            f" {status}\n",
+            "• ",
+            Bold("Скопировано постов:"),
+            f" {active_task.copied_count}",
+            *(
+                ["\n• ", Bold("Лимит:"), f" {active_task.limit_count}"]
+                if active_task.limit_count
+                else []
+            ),
+            *(
+                ["\n• ", Bold("Ошибок:"), f" {active_task.failed_count}"]
+                if active_task.failed_count
+                else []
+            ),
         ]
         rows: Rows = [
             [
@@ -85,7 +107,9 @@ async def channel_copier_view(ctx: Ctx) -> Rendered:
             for t in recent
         ]
     tail, tail_entities = Text(*parts).render()
-    return await compose(ctx.uow, "channel_copier", tail=tail, tail_entities=tail_entities, admin=ctx.edit_mode)
+    return await compose(
+        ctx.uow, "channel_copier", tail=tail, tail_entities=tail_entities, admin=ctx.edit_mode
+    )
 
 
 def extract_peer_from_msg(message: Message) -> str:
@@ -103,16 +127,35 @@ async def copier_new_view(ctx: Ctx) -> Rendered:
         raise Notice("Копирование каналов недоступно: сервер не настроен.")
     await ctx.state.set_state(CopierWizard.waiting_source)
     await ctx.state.set_data(
-        {"limit": None, "media": "all", "preset": "safe", "clear_mode": "none", "clear_target": False, "filter_data": None}
+        {
+            "limit": None,
+            "media": "all",
+            "preset": "safe",
+            "clear_mode": "none",
+            "clear_target": False,
+            "filter_data": None,
+        }
     )
     text, entities = Text(
-        "📥 ", Bold("Шаг 1 из 2: Канал-источник (ОТКУДА копировать)"), "\n\n",
-        "Отправьте ссылку или @username канала, ", Bold("откуда"), " нужно скопировать посты.\n",
-        Italic("(Либо просто перешлите любой пост из канала-источника сюда)"), "\n\n",
-        "ℹ️ ", Italic("Посты переносятся в хронологическом порядке (от старых к новым)."), "\n\n",
-        Italic("Примеры:"), "\n",
-        "• ", Code("@channel_source"), "\n",
-        "• ", Code("https://t.me/channel_source"), "\n\n",
+        "📥 ",
+        Bold("Шаг 1 из 2: Канал-источник (ОТКУДА копировать)"),
+        "\n\n",
+        "Отправьте ссылку или @username канала, ",
+        Bold("откуда"),
+        " нужно скопировать посты.\n",
+        Italic("(Либо просто перешлите любой пост из канала-источника сюда)"),
+        "\n\n",
+        "ℹ️ ",
+        Italic("Посты переносятся в хронологическом порядке (от старых к новым)."),
+        "\n\n",
+        Italic("Примеры:"),
+        "\n",
+        "• ",
+        Code("@channel_source"),
+        "\n",
+        "• ",
+        Code("https://t.me/channel_source"),
+        "\n\n",
         Italic("(Ваш собственный канал, куда нужно скопировать, вы укажете на следующем шаге!)"),
     ).render()
     rows: Rows = [[cb("❌ Отмена", SysCb(name="channel_copier").pack())]]
@@ -192,7 +235,9 @@ async def on_target_input(message: Message, state: FSMContext, **data: Any) -> N
         )
         return
 
-    account = POOL.known_account(config) or (writer.label.lstrip("@") if writer.kind == "user" else None)
+    account = POOL.known_account(config) or (
+        writer.label.lstrip("@") if writer.kind == "user" else None
+    )
     await state.update_data(target=text, writer_kind=writer.kind, account=account)
     await state.set_state(CopierWizard.confirm)
     await show_confirmation(

@@ -20,6 +20,7 @@ def build_router() -> Router:
     extra_modules = []
     try:
         from shop_bot.handlers.user import resume  # type: ignore
+
         extra_modules.append(resume)
     except ImportError:
         pass

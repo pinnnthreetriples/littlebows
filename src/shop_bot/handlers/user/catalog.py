@@ -124,8 +124,7 @@ async def product_view(ctx: Ctx) -> Rendered:
 def _return_to(rendered: Rendered, old: str, new: str) -> None:
     """A card opened from a screen button: its «Назад» goes back to that screen."""
     rendered.rows = [
-        [replace(b, callback=new) if b.callback == old else b for b in row]
-        for row in rendered.rows
+        [replace(b, callback=new) if b.callback == old else b for b in row] for row in rendered.rows
     ]
 
 

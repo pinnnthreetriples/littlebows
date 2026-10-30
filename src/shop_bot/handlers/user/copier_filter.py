@@ -90,7 +90,11 @@ def confirmation_text(
     account: str | None = None,
 ) -> str:
     limit_label = "Все посты" if not limit else f"{limit} постов"
-    media_labels = {"all": "Все медиа и файлы", "photo": "Только фото и текст", "text": "Только текст"}
+    media_labels = {
+        "all": "Все медиа и файлы",
+        "photo": "Только фото и текст",
+        "text": "Только текст",
+    }
     pr = SAFETY_PRESETS.get(preset, SAFETY_PRESETS["safe"])
 
     if clear_mode == "all":
@@ -140,11 +144,13 @@ def confirmation_rows(limit: int | None, media: str, preset: str, clear_mode: st
     ]
     if clear_mode == "selective":
         rows.append([cb("✏️ Изменить фильтр", "copier_filter_edit")])
-    rows.extend([
-        [cb(f"🛡 Защита: {pr.label}", "copier_toggle_preset")],
-        [cb("🚀 Запустить копирование", "copier_confirm_start")],
-        [cb("❌ Отмена", SysCb(name="channel_copier").pack())],
-    ])
+    rows.extend(
+        [
+            [cb(f"🛡 Защита: {pr.label}", "copier_toggle_preset")],
+            [cb("🚀 Запустить копирование", "copier_confirm_start")],
+            [cb("❌ Отмена", SysCb(name="channel_copier").pack())],
+        ]
+    )
     return rows
 
 

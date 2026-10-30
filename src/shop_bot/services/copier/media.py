@@ -34,7 +34,10 @@ def document_kind(doc: Any) -> str:
     attrs = doc.attributes or []
     if any(isinstance(a, types.DocumentAttributeSticker) for a in attrs):
         return "sticker"
-    if any(isinstance(a, types.DocumentAttributeAnimated) for a in attrs) or (doc.mime_type or "") == "image/gif":
+    if (
+        any(isinstance(a, types.DocumentAttributeAnimated) for a in attrs)
+        or (doc.mime_type or "") == "image/gif"
+    ):
         return "gif"
     for attr in attrs:
         if isinstance(attr, types.DocumentAttributeVideo):
@@ -99,7 +102,7 @@ async def load_emoji_flags(
 ) -> None:
     missing = sorted({i for i in document_ids if i not in emoji_free})
     for start in range(0, len(missing), 100):
-        chunk = missing[start:start + 100]
+        chunk = missing[start : start + 100]
         try:
             documents = await reader(
                 functions.messages.GetCustomEmojiDocumentsRequest(document_id=chunk)
@@ -139,7 +142,10 @@ def strip_custom_emoji(ents: Any, keep_free: dict[int, bool] | None = None) -> A
         return [
             strip_custom_emoji(x, keep_free)
             for x in ents
-            if not (isinstance(x, CUSTOM_EMOJI) and not (keep_free and keep_free.get(x.document_id, False)))
+            if not (
+                isinstance(x, CUSTOM_EMOJI)
+                and not (keep_free and keep_free.get(x.document_id, False))
+            )
         ]
     return ents
 

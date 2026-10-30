@@ -75,9 +75,14 @@ async def test_spent_referral_bonus_becomes_a_debt_paid_from_the_next_credit(fil
         uow = Uow(s)
         await uow.users.add_balance(REF_ID, 1_500, kind="topup")
         await uow.commit()
-        kinds = [(op.kind, op.delta_cents) for op in (await s.scalars(
-            select(BalanceOp).where(BalanceOp.user_id == REF_ID).order_by(BalanceOp.id)
-        )).all()]
+        kinds = [
+            (op.kind, op.delta_cents)
+            for op in (
+                await s.scalars(
+                    select(BalanceOp).where(BalanceOp.user_id == REF_ID).order_by(BalanceOp.id)
+                )
+            ).all()
+        ]
     assert await _user(filedb, REF_ID) == (500, 0, 0)
     assert kinds[-2:] == [("topup", 1_500), ("debt", -1_000)]
 

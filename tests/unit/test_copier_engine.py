@@ -163,7 +163,11 @@ async def test_poll_is_cloned_from_media_poll() -> None:
     result = await make(reader, writer).run()
     assert result["copied"] == 1
     sent = writer.files[0]["file"]
-    assert isinstance(sent, types.InputMediaPoll) and sent.poll.question.text == "Q?" and sent.poll.id == 0
+    assert (
+        isinstance(sent, types.InputMediaPoll)
+        and sent.poll.question.text == "Q?"
+        and sent.poll.id == 0
+    )
 
 
 @pytest.mark.asyncio

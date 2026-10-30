@@ -20,7 +20,10 @@ def test_split_text_utf16_entities() -> None:
     assert parts[0][1] == [] and (parts[1][1][0].offset, parts[1][1][0].length) == (0, 4)
 
     spanning = split_text("aaaa bbbb", [types.MessageEntityBold(2, 6)], 5)
-    assert [(p[0], p[1][0].offset, p[1][0].length) for p in spanning] == [("aaaa", 2, 2), ("bbbb", 0, 3)]
+    assert [(p[0], p[1][0].offset, p[1][0].length) for p in spanning] == [
+        ("aaaa", 2, 2),
+        ("bbbb", 0, 3),
+    ]
 
     assert [p[0] for p in split_text("😀😀", [], 3)] == ["😀", "😀"]
     assert utf16_len("😀a") == 3
@@ -57,11 +60,17 @@ async def test_short_caption_stays_for_premium_user_up_to_4096() -> None:
 
 
 def test_build_buttons_keeps_only_url_buttons_and_rows() -> None:
-    markup = types.ReplyInlineMarkup(rows=[
-        types.KeyboardInlineButtonRow(buttons=[url_button("A", "https://a.io"), cb_button("cb")]),
-        types.KeyboardInlineButtonRow(buttons=[cb_button("cb2")]),
-        types.KeyboardInlineButtonRow(buttons=[url_button("B", "https://b.io"), url_button("C", "https://c.io")]),
-    ])
+    markup = types.ReplyInlineMarkup(
+        rows=[
+            types.KeyboardInlineButtonRow(
+                buttons=[url_button("A", "https://a.io"), cb_button("cb")]
+            ),
+            types.KeyboardInlineButtonRow(buttons=[cb_button("cb2")]),
+            types.KeyboardInlineButtonRow(
+                buttons=[url_button("B", "https://b.io"), url_button("C", "https://c.io")]
+            ),
+        ]
+    )
     rows = build_buttons(msg(1, reply_markup=markup))
     assert rows is not None
     assert [[b.text for b in r] for r in rows] == [["A"], ["B", "C"]]
@@ -71,7 +80,9 @@ def test_build_buttons_keeps_only_url_buttons_and_rows() -> None:
 
 @pytest.mark.asyncio
 async def test_buttons_and_preview_on_text_posts() -> None:
-    markup = types.ReplyInlineMarkup(rows=[types.KeyboardInlineButtonRow(buttons=[url_button("A", "https://a.io")])])
+    markup = types.ReplyInlineMarkup(
+        rows=[types.KeyboardInlineButtonRow(buttons=[url_button("A", "https://a.io")])]
+    )
     web = types.MessageMediaWebPage(webpage=types.WebPageEmpty(id=1))
     reader = FakeClient([msg(1, "with", reply_markup=markup, media=web), msg(2, "plain")])
     writer = FakeClient(bot=True)
@@ -101,7 +112,9 @@ class InviteClient:
 async def test_invite_link_already_member_and_join() -> None:
     chat = SimpleNamespace(title="c")
     already = InviteClient(types.ChatInviteAlready(chat=chat))
-    copier = ChannelCopier(already, already, CopierConfig(source="https://t.me/+AbC_d-1", target="@t"))  # type: ignore[arg-type]
+    copier = ChannelCopier(
+        already, already, CopierConfig(source="https://t.me/+AbC_d-1", target="@t")
+    )  # type: ignore[arg-type]
     await copier._resolve_entities()
     assert copier.source_entity is chat and already.requests == ["CheckChatInviteRequest"]
     assert copier.target_entity == "entity:@t"
@@ -109,7 +122,10 @@ async def test_invite_link_already_member_and_join() -> None:
     joiner = InviteClient(SimpleNamespace(title="c"), joined=chat)
     copier2 = ChannelCopier(joiner, joiner, CopierConfig(source="joinchat/AbC", target="@t"))  # type: ignore[arg-type]
     await copier2._resolve_entities()
-    assert copier2.source_entity is chat and joiner.requests == ["CheckChatInviteRequest", "ImportChatInviteRequest"]
+    assert copier2.source_entity is chat and joiner.requests == [
+        "CheckChatInviteRequest",
+        "ImportChatInviteRequest",
+    ]
 
 
 @pytest.mark.asyncio

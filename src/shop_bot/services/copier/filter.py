@@ -8,31 +8,80 @@ from typing import Any
 
 MONTHS_MAP: dict[str, int] = {
     # Russian
-    "январь": 1, "января": 1, "янв": 1, "январе": 1,
-    "февраль": 2, "февраля": 2, "фев": 2, "феврале": 2,
-    "март": 3, "марта": 3, "мар": 3, "марте": 3,
-    "апрель": 4, "апреля": 4, "апр": 4, "апреле": 4,
-    "май": 5, "мая": 5, "мае": 5,
-    "июнь": 6, "июня": 6, "июн": 6, "июне": 6,
-    "июль": 7, "июля": 7, "июл": 7, "июле": 7,
-    "август": 8, "августа": 8, "авг": 8, "августе": 8,
-    "сентябрь": 9, "сентября": 9, "сен": 9, "сент": 9, "сентябре": 9,
-    "октябрь": 10, "октября": 10, "окт": 10, "октябре": 10,
-    "ноябрь": 11, "ноября": 11, "ноя": 11, "нояб": 11, "ноябре": 11,
-    "декабрь": 12, "декабря": 12, "дек": 12, "декабре": 12,
+    "январь": 1,
+    "января": 1,
+    "янв": 1,
+    "январе": 1,
+    "февраль": 2,
+    "февраля": 2,
+    "фев": 2,
+    "феврале": 2,
+    "март": 3,
+    "марта": 3,
+    "мар": 3,
+    "марте": 3,
+    "апрель": 4,
+    "апреля": 4,
+    "апр": 4,
+    "апреле": 4,
+    "май": 5,
+    "мая": 5,
+    "мае": 5,
+    "июнь": 6,
+    "июня": 6,
+    "июн": 6,
+    "июне": 6,
+    "июль": 7,
+    "июля": 7,
+    "июл": 7,
+    "июле": 7,
+    "август": 8,
+    "августа": 8,
+    "авг": 8,
+    "августе": 8,
+    "сентябрь": 9,
+    "сентября": 9,
+    "сен": 9,
+    "сент": 9,
+    "сентябре": 9,
+    "октябрь": 10,
+    "октября": 10,
+    "окт": 10,
+    "октябре": 10,
+    "ноябрь": 11,
+    "ноября": 11,
+    "ноя": 11,
+    "нояб": 11,
+    "ноябре": 11,
+    "декабрь": 12,
+    "декабря": 12,
+    "дек": 12,
+    "декабре": 12,
     # English
-    "january": 1, "jan": 1,
-    "february": 2, "feb": 2,
-    "march": 3, "mar": 3,
-    "april": 4, "apr": 4,
+    "january": 1,
+    "jan": 1,
+    "february": 2,
+    "feb": 2,
+    "march": 3,
+    "mar": 3,
+    "april": 4,
+    "apr": 4,
     "may": 5,
-    "june": 6, "jun": 6,
-    "july": 7, "jul": 7,
-    "august": 8, "aug": 8,
-    "september": 9, "sept": 9, "sep": 9,
-    "october": 10, "oct": 10,
-    "november": 11, "nov": 11,
-    "december": 12, "dec": 12,
+    "june": 6,
+    "jun": 6,
+    "july": 7,
+    "jul": 7,
+    "august": 8,
+    "aug": 8,
+    "september": 9,
+    "sept": 9,
+    "sep": 9,
+    "october": 10,
+    "oct": 10,
+    "november": 11,
+    "nov": 11,
+    "december": 12,
+    "dec": 12,
 }
 
 RANGE_SPLIT_RE = re.compile(
@@ -92,7 +141,10 @@ class DeletionFilter:
         if not self.date_ranges:
             return False
         msg_dt = _normalize_dt(message_date)
-        return any(_normalize_dt(start, MSK) <= msg_dt <= _normalize_dt(end, MSK) for start, end in self.date_ranges)
+        return any(
+            _normalize_dt(start, MSK) <= msg_dt <= _normalize_dt(end, MSK)
+            for start, end in self.date_ranges
+        )
 
     def format_summary(self) -> str:
         if not self.date_ranges and not self.post_ids:
@@ -105,7 +157,9 @@ class DeletionFilter:
                 if start.date() == end.date():
                     lines.append(f"• <code>{start.strftime('%d.%m.%Y')}</code>")
                 else:
-                    lines.append(f"• <code>{start.strftime('%d.%m.%Y')} — {end.strftime('%d.%m.%Y')}</code>")
+                    lines.append(
+                        f"• <code>{start.strftime('%d.%m.%Y')} — {end.strftime('%d.%m.%Y')}</code>"
+                    )
         if self.post_ids:
             lines.append("\n🆔 <b>Номера постов:</b>")
             lines.append(f"• <code>{format_post_ids(self.post_ids)}</code>")
@@ -174,8 +228,9 @@ def _parse_date_range(token: str, default_year: int) -> tuple[datetime, datetime
     start = start_d.replace(hour=0, minute=0, second=0, microsecond=0)
     end = end_d.replace(hour=23, minute=59, second=59, microsecond=999999)
     if start > end:
-        start, end = end.replace(hour=0, minute=0, second=0, microsecond=0), start.replace(
-            hour=23, minute=59, second=59, microsecond=999999
+        start, end = (
+            end.replace(hour=0, minute=0, second=0, microsecond=0),
+            start.replace(hour=23, minute=59, second=59, microsecond=999999),
         )
     return (start, end)
 
@@ -193,9 +248,15 @@ def _parse_single_date(token: str, default_year: int) -> tuple[datetime, datetim
 
 def _parse_posts(token: str) -> set[int] | None:
     has_keyword = bool(
-        re.search(r"\b(пост[ыаов]?|post[s]?|id[s]?|ид|номера?|номер|постов)\b|№|#|t\.me/", token, flags=re.I)
+        re.search(
+            r"\b(пост[ыаов]?|post[s]?|id[s]?|ид|номера?|номер|постов)\b|№|#|t\.me/",
+            token,
+            flags=re.I,
+        )
     )
-    is_numbers = bool(re.match(r"^[\d\s,–—\-#№:]+$", token.strip())) and not re.search(r"\d{1,2}\.\d{1,2}", token)
+    is_numbers = bool(re.match(r"^[\d\s,–—\-#№:]+$", token.strip())) and not re.search(
+        r"\d{1,2}\.\d{1,2}", token
+    )
     if not (has_keyword or is_numbers):
         return None
 

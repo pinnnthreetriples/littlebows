@@ -91,13 +91,22 @@ async def _edit_by_id(bot: Bot, chat_id: int, message_id: int, screen: Rendered)
     try:
         if screen.photo:
             media = InputMediaPhoto(
-                media=screen.photo, caption=screen.text, caption_entities=screen.entities, parse_mode=None
+                media=screen.photo,
+                caption=screen.text,
+                caption_entities=screen.entities,
+                parse_mode=None,
             )
-            await bot.edit_message_media(media=media, chat_id=chat_id, message_id=message_id, reply_markup=markup)
+            await bot.edit_message_media(
+                media=media, chat_id=chat_id, message_id=message_id, reply_markup=markup
+            )
         else:
             await bot.edit_message_text(
-                screen.text, chat_id=chat_id, message_id=message_id,
-                entities=screen.entities, reply_markup=markup, parse_mode=None,
+                screen.text,
+                chat_id=chat_id,
+                message_id=message_id,
+                entities=screen.entities,
+                reply_markup=markup,
+                parse_mode=None,
             )
     except TelegramBadRequest as error:
         return "not modified" in str(error)

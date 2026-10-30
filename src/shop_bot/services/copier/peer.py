@@ -18,11 +18,11 @@ USERNAME_RE = re.compile(r"^@?[A-Za-z][A-Za-z0-9_]{3,31}$")
 def clean_peer_url(raw: str) -> str:
     for prefix in ("https://", "http://"):
         if raw.lower().startswith(prefix):
-            raw = raw[len(prefix):]
+            raw = raw[len(prefix) :]
             break
     for prefix in ("t.me/", "telegram.me/"):
         if raw.lower().startswith(prefix):
-            raw = raw[len(prefix):]
+            raw = raw[len(prefix) :]
             break
     return raw.split("?", 1)[0].rstrip("/")
 
@@ -71,7 +71,9 @@ async def join_by_invite(client: TelegramClient, link_hash: str) -> Any:
         async for dialog in client.iter_dialogs():
             if title and dialog.name == title:
                 return dialog.entity
-        raise ValueError("Аккаунт уже состоит в канале, но найти его не удалось. Укажите ссылку @username.") from exc
+        raise ValueError(
+            "Аккаунт уже состоит в канале, но найти его не удалось. Укажите ссылку @username."
+        ) from exc
     except (InviteHashExpiredError, InviteHashInvalidError) as exc:
         raise ValueError("Инвайт-ссылка недействительна или истекла.") from exc
     return updates.chats[0]

@@ -99,10 +99,7 @@ async def _open_twin(
     twins = [
         t
         for t in open_invoices
-        if t.status == "pending"
-        and t.method == method
-        and t.amount_cents == amount
-        and t.pay_url
+        if t.status == "pending" and t.method == method and t.amount_cents == amount and t.pay_url
     ]
     for topup in twins:
         if topup.stars == stars and time_left(topup, minutes) >= REUSE_MIN_LEFT:

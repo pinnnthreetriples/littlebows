@@ -43,7 +43,9 @@ async def on_confirm_start(query: CallbackQuery, state: FSMContext, **data: Any)
     ctx = make_ctx(query, data)
     if await ctx.uow.copier.active_for_user(ctx.user_id) is not None:
         await state.clear()
-        await query.answer("У вас уже есть задача копирования: дождитесь её окончания.", show_alert=True)
+        await query.answer(
+            "У вас уже есть задача копирования: дождитесь её окончания.", show_alert=True
+        )
         await run(query, ctx, "channel_copier")
         return
 

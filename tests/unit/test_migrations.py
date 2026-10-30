@@ -51,20 +51,29 @@ async def test_stars_button_lands_under_cryptobot(tmp_path: Path) -> None:
         ).fetchall()
     assert [r[0] for r in rows] == [*old[:2], "sys:topup_stars", *old[2:]]
 
-    await upgrade(f"sqlite+aiosqlite:///{db}")  # full upgrade to head (a4f19c7e2b60 removes sys:topup_crypto)
+    await upgrade(
+        f"sqlite+aiosqlite:///{db}"
+    )  # full upgrade to head (a4f19c7e2b60 removes sys:topup_crypto)
     await upgrade(f"sqlite+aiosqlite:///{db}")  # a second run changes nothing
     with closing(sqlite3.connect(db)) as conn:
         rows = conn.execute(
             "SELECT action FROM buttons WHERE screen_id = 7 ORDER BY row"
         ).fetchall()
-    assert [r[0] for r in rows] == ["sys:topup_cryptobot", "sys:topup_stars", "sys:topup_sbp", "sys:profile"]
+    assert [r[0] for r in rows] == [
+        "sys:topup_cryptobot",
+        "sys:topup_stars",
+        "sys:topup_sbp",
+        "sys:profile",
+    ]
 
 
 async def test_old_invoices_get_a_lifetime_and_users_no_debt(tmp_path: Path) -> None:
     db = tmp_path / "prod.db"
     await asyncio.to_thread(_migrate, f"sqlite+aiosqlite:///{db}", "d7e4a91b3c58")
     with closing(sqlite3.connect(db)) as conn, conn:
-        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('invoice_minutes', '30')")
+        conn.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES ('invoice_minutes', '30')"
+        )
         conn.execute(
             "INSERT INTO users (id, first_name, balance_cents, ref_earned_cents, blocked, created_at)"
             " VALUES (5, 'u', 100, 0, 0, '2026-01-01 00:00:00')"

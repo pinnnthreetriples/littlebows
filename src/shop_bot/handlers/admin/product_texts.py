@@ -29,7 +29,6 @@ PROMPTS = {
 }
 
 
-
 def delivery_note(product: Product, left: int) -> str:
     """How the product reaches the buyer, for the admin's product card."""
     if product.delivery == "file":

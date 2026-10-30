@@ -126,7 +126,7 @@ async def handle_input(message: Message, **data: Any) -> None:
         await reply_hint(
             message,
             f"Изменение сохранено, но Telegram не принял ответ: {error.message}\n"
-            "Откройте /admin, чтобы продолжить."
+            "Откройте /admin, чтобы продолжить.",
         )
 
 

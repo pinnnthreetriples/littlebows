@@ -15,7 +15,9 @@ class CopierTask(Base):
     target: Mapped[str] = mapped_column(String(256))
     limit_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     media_filter: Mapped[str] = mapped_column(String(32), default="all")
-    status: Mapped[str] = mapped_column(String(32), default="pending")  # pending, running, completed, failed, cancelled
+    status: Mapped[str] = mapped_column(
+        String(32), default="pending"
+    )  # pending, running, completed, failed, cancelled
     copied_count: Mapped[int] = mapped_column(Integer, default=0)
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
     skipped_count: Mapped[int] = mapped_column(Integer, default=0)

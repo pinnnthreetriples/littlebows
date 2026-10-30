@@ -138,5 +138,3 @@ async def test_admin_change_can_be_cancelled_or_refused(
     assert "Пользователь Тест" in admin.text()
     await admin.say("просто текст")  # the step is over: nothing is waiting for a reason
     assert await stored(sessionmaker) == []
-
-

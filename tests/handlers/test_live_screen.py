@@ -41,7 +41,13 @@ async def test_notification_takes_the_screen_place_with_a_menu_button() -> None:
 
 
 def test_html_becomes_entities_with_utf16_offsets() -> None:
-    text, entities = from_html("📋 <b>Жирный</b> <code>-100</code> <a href=\"https://x.io\">ссылка</a>")
+    text, entities = from_html(
+        '📋 <b>Жирный</b> <code>-100</code> <a href="https://x.io">ссылка</a>'
+    )
     assert text == "📋 Жирный -100 ссылка"
-    assert [(e.type, e.offset, e.length) for e in entities] == [("bold", 3, 6), ("code", 10, 4), ("text_link", 15, 6)]
+    assert [(e.type, e.offset, e.length) for e in entities] == [
+        ("bold", 3, 6),
+        ("code", 10, 4),
+        ("text_link", 15, 6),
+    ]
     assert entities[2].url == "https://x.io"

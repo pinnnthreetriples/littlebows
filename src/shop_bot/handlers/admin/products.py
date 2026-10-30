@@ -23,6 +23,7 @@ from shop_bot.services.stock_fields import template_text
 PER_PAGE = 8
 STOCK_PER_PAGE = 5
 
+
 async def product_or_fail(ctx: Ctx, product_id: int) -> Product:
     product = await ctx.uow.catalog.product(product_id)
     if product is None:

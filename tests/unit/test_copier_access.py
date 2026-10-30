@@ -13,7 +13,6 @@ def config() -> Settings:
     return Settings(bot_token="1:test", tg_api_id=1, tg_api_hash="hash")  # noqa: S106
 
 
-
 async def test_foreign_channel_is_refused_before_anything_is_written(config: Settings) -> None:
     reader = FakeReader(perms())
     bot = FakeBot({USER: SimpleNamespace(status="member"), 7: bot_member()})
@@ -25,13 +24,17 @@ async def test_foreign_channel_is_refused_before_anything_is_written(config: Set
 async def test_bot_missing_from_the_channel_gets_instructions(config: Settings) -> None:
     bot = FakeBot({})
     with pytest.raises(AccessError, match="@shop_bot"):
-        await preflight(bot, config, USER, "@victim", need_delete=False, pool=FakePool(FakeReader()))  # type: ignore[arg-type]
+        await preflight(
+            bot, config, USER, "@victim", need_delete=False, pool=FakePool(FakeReader())
+        )  # type: ignore[arg-type]
 
 
 async def test_unconfigured_copier_refuses(config: Settings) -> None:
     config.tg_api_id = None
     with pytest.raises(AccessError, match="недоступно"):
-        await preflight(FakeBot(), config, USER, "@x", need_delete=False, pool=FakePool(FakeReader()))  # type: ignore[arg-type]
+        await preflight(
+            FakeBot(), config, USER, "@x", need_delete=False, pool=FakePool(FakeReader())
+        )  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -68,10 +71,17 @@ async def test_writer_choice_prefers_the_premium_account(
     assert writer.label == ("@copier_acc" if expected == "user" else "бот")
 
 
-async def test_invite_link_is_resolved_by_the_reader_then_checked_by_the_bot(config: Settings) -> None:
+async def test_invite_link_is_resolved_by_the_reader_then_checked_by_the_bot(
+    config: Settings,
+) -> None:
     bot = FakeBot({USER: SimpleNamespace(status="administrator"), 7: bot_member()})
     writer = await preflight(
-        bot, config, USER, "https://t.me/+AbCdEf", False, pool=FakePool(FakeReader(perms()))  # type: ignore[arg-type]
+        bot,
+        config,
+        USER,
+        "https://t.me/+AbCdEf",
+        False,
+        pool=FakePool(FakeReader(perms())),  # type: ignore[arg-type]
     )
     assert writer.kind == "user"
     bot.get_chat.assert_not_called()
@@ -110,7 +120,9 @@ class SourceReader(FakeReader):
         (SimpleNamespace(id=1, first_name="Bob"), "не канал"),
     ],
 )
-async def test_source_is_checked_at_step_one(config: Settings, entity: Any, error: str | None) -> None:
+async def test_source_is_checked_at_step_one(
+    config: Settings, entity: Any, error: str | None
+) -> None:
     pool = FakePool(SourceReader(entity))
     if error is None:
         await check_source(config, "@news_source", pool=pool)  # type: ignore[arg-type]

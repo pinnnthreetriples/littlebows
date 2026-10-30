@@ -19,6 +19,7 @@ from shop_bot.services.live_screen import notify
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass
 class JobParams:
     """Everything a job needs, read back from copier_tasks so a restart can pick it up."""
@@ -188,7 +189,9 @@ async def _copy(
         preset=params.preset,
         clear_target=params.clear_mode in ("all", "selective"),
         clear_mode=params.clear_mode,
-        deletion_filter=DeletionFilter.from_dict(params.filter_data) if params.filter_data else None,
+        deletion_filter=DeletionFilter.from_dict(params.filter_data)
+        if params.filter_data
+        else None,
         resume_after_id=params.last_source_id,
         delete_before_id=params.delete_before_id,
     )
@@ -213,7 +216,9 @@ async def _load_params(sessionmaker: Any, task_id: int) -> JobParams | None:
         return JobParams.from_row(task)
 
 
-async def _start(params: JobParams, writer: Writer, sessionmaker: Any, bot: Bot, resumed: bool) -> None:
+async def _start(
+    params: JobParams, writer: Writer, sessionmaker: Any, bot: Bot, resumed: bool
+) -> None:
     from shop_bot.repos.copier import CopierRepo
 
     async with sessionmaker() as session:
@@ -242,20 +247,36 @@ async def run_task(
     params = await _load_params(sessionmaker, task_id)
     if params is None:
         return
-    logger.info("Starting copier job #%d (%s, mode=%s): %s -> %s", task_id, params.preset,
-                params.clear_mode, params.source, params.target)
+    logger.info(
+        "Starting copier job #%d (%s, mode=%s): %s -> %s",
+        task_id,
+        params.preset,
+        params.clear_mode,
+        params.source,
+        params.target,
+    )
     try:
         # The channel may have changed hands or lost rights since the task was queued.
-        writer = await preflight(bot, config, params.user_id, params.target, params.clear_mode != "none", pool)
+        writer = await preflight(
+            bot, config, params.user_id, params.target, params.clear_mode != "none", pool
+        )
         await _start(params, writer, sessionmaker, bot, resumed)
         if cancel_event.is_set():
             raise asyncio.CancelledError
-        result = _merge(params, await _copy(params, writer, config, sessionmaker, cancel_event, pool))
+        result = _merge(
+            params, await _copy(params, writer, config, sessionmaker, cancel_event, pool)
+        )
         await finish_job(sessionmaker, task_id, "completed", result)
         await send_job_report(
-            bot, params.user_id, params.source, params.target, result,
+            bot,
+            params.user_id,
+            params.source,
+            params.target,
+            result,
             clear_mode=params.clear_mode,
-            deletion_filter=DeletionFilter.from_dict(params.filter_data) if params.filter_data else None,
+            deletion_filter=DeletionFilter.from_dict(params.filter_data)
+            if params.filter_data
+            else None,
             writer_label=writer.label,
         )
     except asyncio.CancelledError:
@@ -263,8 +284,11 @@ async def run_task(
             raise  # shutting down: the task stays 'running' and resumes after the restart
         logger.info("Copier job #%d was cancelled", task_id)
         await finish_job(sessionmaker, task_id, "cancelled", error="Отменено пользователем")
-        await _notify(bot, params.user_id,
-                      f"⏹ Копирование канала ({params.source} ➔ {params.target}) остановлено.")
+        await _notify(
+            bot,
+            params.user_id,
+            f"⏹ Копирование канала ({params.source} ➔ {params.target}) остановлено.",
+        )
     except AccessError as exc:
         await finish_job(sessionmaker, task_id, "failed", error=str(exc))
         await _notify(bot, params.user_id, f"❌ <b>Копирование не запущено:</b>\n\n{exc}")

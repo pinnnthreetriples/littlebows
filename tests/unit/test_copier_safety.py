@@ -43,7 +43,9 @@ def test_copier_config_defaults_from_preset(preset: str) -> None:
 
 @pytest.mark.asyncio
 async def test_flood_wait_exceeding_max_wait_aborts() -> None:
-    copier = ChannelCopier(MagicMock(), MagicMock(), CopierConfig(source="src", target="dst", max_flood_wait=60))
+    copier = ChannelCopier(
+        MagicMock(), MagicMock(), CopierConfig(source="src", target="dst", max_flood_wait=60)
+    )
     flood_exc = FloodWaitError(request=None)
     flood_exc.seconds = 100
     with pytest.raises(RuntimeError, match="Превышен лимит ожидания Telegram"):
@@ -52,7 +54,11 @@ async def test_flood_wait_exceeding_max_wait_aborts() -> None:
 
 @pytest.mark.asyncio
 async def test_consecutive_floods_aborts_to_prevent_ban() -> None:
-    copier = ChannelCopier(MagicMock(), MagicMock(), CopierConfig(source="src", target="dst", max_consecutive_floods=3, max_flood_wait=300))
+    copier = ChannelCopier(
+        MagicMock(),
+        MagicMock(),
+        CopierConfig(source="src", target="dst", max_consecutive_floods=3, max_flood_wait=300),
+    )
     flood_exc = FloodWaitError(request=None)
     flood_exc.seconds = 5
     with patch("asyncio.sleep", new_callable=AsyncMock):
@@ -87,8 +93,13 @@ async def test_peer_flood_error_aborts_immediately() -> None:
 @pytest.mark.asyncio
 async def test_batch_pacing_triggers_cooldown_pause() -> None:
     cfg = CopierConfig(
-        source="src", target="dst", batch_size=3, delay_min=1.0, delay_max=1.0,
-        batch_pause_min=10.0, batch_pause_max=10.0,
+        source="src",
+        target="dst",
+        batch_size=3,
+        delay_min=1.0,
+        delay_max=1.0,
+        batch_pause_min=10.0,
+        batch_pause_max=10.0,
     )
     copier = ChannelCopier(MagicMock(), MagicMock(), cfg)
     slept: list[float] = []
@@ -113,7 +124,9 @@ async def test_batch_pacing_triggers_cooldown_pause() -> None:
 async def test_flood_safety_abort_not_swallowed_by_send_one() -> None:
     copier = ChannelCopier(MagicMock(), MagicMock(), CopierConfig(source="src", target="dst"))
     msg = MagicMock(media=MagicMock(), text="test")
-    copier._dispatch_send = AsyncMock(side_effect=FloodSafetyAbortError("Превышен лимит ожидания Telegram"))
+    copier._dispatch_send = AsyncMock(
+        side_effect=FloodSafetyAbortError("Превышен лимит ожидания Telegram")
+    )
     with pytest.raises(FloodSafetyAbortError, match="Превышен лимит ожидания"):
         await copier._send_one(msg)
     assert copier.failed == 0
@@ -211,7 +224,9 @@ async def test_clear_target_stops_on_cancel_event() -> None:
     cancel_event.set()
     writer = MagicMock()
     writer.iter_messages.return_value = _AsyncIter([MagicMock(id=1)])
-    copier = ChannelCopier(MagicMock(), writer, CopierConfig(source="src", target="dst"), cancel_event=cancel_event)
+    copier = ChannelCopier(
+        MagicMock(), writer, CopierConfig(source="src", target="dst"), cancel_event=cancel_event
+    )
     with pytest.raises(asyncio.CancelledError):
         await copier.clear_target()
 
@@ -221,7 +236,9 @@ async def test_run_calls_clear_target_when_configured() -> None:
     reader, writer = MagicMock(), MagicMock()
     reader.iter_messages.return_value = _AsyncIter([])
     writer.get_me = AsyncMock(return_value=MagicMock(premium=False))
-    copier = ChannelCopier(reader, writer, CopierConfig(source="src", target="dst", clear_target=True))
+    copier = ChannelCopier(
+        reader, writer, CopierConfig(source="src", target="dst", clear_target=True)
+    )
     copier._resolve_entities = AsyncMock()
     copier.clear_target = AsyncMock(return_value=12)
     assert (await copier.run())["cleared"] == 12
@@ -231,10 +248,14 @@ async def test_run_calls_clear_target_when_configured() -> None:
 @pytest.mark.asyncio
 async def test_send_job_report_formatting() -> None:
     bot = MagicMock(send_message=AsyncMock())
-    await send_job_report(bot, 123, "src", "dst", {"copied": 5, "failed": 0, "skipped": 1, "cleared": 42})
+    await send_job_report(
+        bot, 123, "src", "dst", {"copied": 5, "failed": 0, "skipped": 1, "cleared": 42}
+    )
     assert "• Очищено старых постов: <b>42</b>" in bot.send_message.call_args[0][1]
     bot.send_message.reset_mock()
-    await send_job_report(bot, 123, "src", "dst", {"copied": 5, "failed": 0, "skipped": 1, "cleared": 0})
+    await send_job_report(
+        bot, 123, "src", "dst", {"copied": 5, "failed": 0, "skipped": 1, "cleared": 0}
+    )
     assert "Очищено" not in bot.send_message.call_args[0][1]
 
 
@@ -263,21 +284,29 @@ async def test_send_job_report_selective_mode() -> None:
     bot = MagicMock(send_message=AsyncMock())
     filt = DeletionFilter(post_ids={45, 48})
     await send_job_report(
-        bot, 123, "src", "dst", {"copied": 5, "failed": 0, "skipped": 0, "cleared": 2},
-        clear_mode="selective", deletion_filter=filt,
+        bot,
+        123,
+        "src",
+        "dst",
+        {"copied": 5, "failed": 0, "skipped": 0, "cleared": 2},
+        clear_mode="selective",
+        deletion_filter=filt,
     )
     text = bot.send_message.call_args[0][1]
     assert "• Очищено старых постов (выборочно): <b>2</b>" in text
     assert "45, 48" in text
 
 
-
 @pytest.mark.asyncio
 async def test_clear_target_skips_service_messages() -> None:
-    created = types.MessageService(id=1, peer_id=types.PeerChannel(1), date=None, action=types.MessageActionChannelCreate("t"))
+    created = types.MessageService(
+        id=1, peer_id=types.PeerChannel(1), date=None, action=types.MessageActionChannelCreate("t")
+    )
     writer = MagicMock()
     writer.iter_messages.return_value = _AsyncIter([created, MagicMock(id=2)])
     writer.delete_messages = AsyncMock()
-    copier = ChannelCopier(MagicMock(), writer, CopierConfig(source="src", target="dst", clear_target=True))
+    copier = ChannelCopier(
+        MagicMock(), writer, CopierConfig(source="src", target="dst", clear_target=True)
+    )
     assert await copier.clear_target() == 1
     assert writer.delete_messages.call_args.args[1] == [2]

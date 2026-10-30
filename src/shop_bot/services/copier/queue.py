@@ -84,8 +84,12 @@ class CopierQueue:
                 if deps is not None:
                     config, sessionmaker, bot = deps
                     await job.run_task(
-                        task_id, config, sessionmaker, bot,
-                        CANCEL_EVENTS.setdefault(task_id, asyncio.Event()), self.pool,
+                        task_id,
+                        config,
+                        sessionmaker,
+                        bot,
+                        CANCEL_EVENTS.setdefault(task_id, asyncio.Event()),
+                        self.pool,
                         resumed=task_id in self._resumed,
                     )
             except asyncio.CancelledError:
@@ -112,7 +116,9 @@ async def resume_unfinished(sessionmaker: Any, queue: CopierQueue = QUEUE) -> in
     return len(task_ids)
 
 
-async def start_copier(config: Settings, sessionmaker: Any, bot: Bot, queue: CopierQueue = QUEUE) -> None:
+async def start_copier(
+    config: Settings, sessionmaker: Any, bot: Bot, queue: CopierQueue = QUEUE
+) -> None:
     """Startup hook: start the worker and re-enqueue what the last process left unfinished."""
     if not config.copier_configured:
         logger.info("Channel copier is off: TG_API_ID / TG_API_HASH are not set")
@@ -121,7 +127,9 @@ async def start_copier(config: Settings, sessionmaker: Any, bot: Bot, queue: Cop
         async with sessionmaker() as session:
             repo = CopierRepo(session)
             for task in await repo.unfinished():
-                await repo.finish(task.id, "failed", error_message="Копирование недоступно на сервере")
+                await repo.finish(
+                    task.id, "failed", error_message="Копирование недоступно на сервере"
+                )
             await session.commit()
         return
     queue.start(config, sessionmaker, bot)

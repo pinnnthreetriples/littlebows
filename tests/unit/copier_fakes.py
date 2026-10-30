@@ -21,14 +21,23 @@ def cb_button(text: str) -> types.KeyboardInlineButton:
 
 def msg(mid: int, text: str = "x", **kw: Any) -> SimpleNamespace:
     base: dict[str, Any] = {
-        "id": mid, "text": text, "message": text, "entities": [], "media": None, "grouped_id": None,
-        "action": None, "reply_markup": None, "date": datetime(2024, 1, 1, tzinfo=UTC),
+        "id": mid,
+        "text": text,
+        "message": text,
+        "entities": [],
+        "media": None,
+        "grouped_id": None,
+        "action": None,
+        "reply_markup": None,
+        "date": datetime(2024, 1, 1, tzinfo=UTC),
     }
     return SimpleNamespace(**{**base, **kw})
 
 
 class FakeClient:
-    def __init__(self, messages: list[Any] | None = None, *, bot: bool = False, premium: bool = False) -> None:
+    def __init__(
+        self, messages: list[Any] | None = None, *, bot: bool = False, premium: bool = False
+    ) -> None:
         self.messages: dict[int, Any] = {m.id: m for m in messages or []}
         self.me = SimpleNamespace(bot=bot, premium=premium)
         self.events: list[tuple[str, Any]] = []
@@ -41,7 +50,14 @@ class FakeClient:
     async def get_me(self) -> Any:
         return self.me
 
-    async def iter_messages(self, _entity: Any, reverse: bool = False, min_id: int = 0, max_id: int = 0, limit: int | None = None) -> AsyncIterator[Any]:
+    async def iter_messages(
+        self,
+        _entity: Any,
+        reverse: bool = False,
+        min_id: int = 0,
+        max_id: int = 0,
+        limit: int | None = None,
+    ) -> AsyncIterator[Any]:
         self.iter_calls += 1
         ids = sorted(self.messages, reverse=not reverse)
         ids = [i for i in ids if i > min_id and (not max_id or i < max_id)]
@@ -80,8 +96,13 @@ async def _noop() -> None:
 
 def make(reader: FakeClient, writer: FakeClient, **cfg: Any) -> ChannelCopier:
     cfg = {
-        "delay_min": 0, "delay_max": 0, "album_delay_min": 0, "album_delay_max": 0,
-        "batch_pause_min": 0, "batch_pause_max": 0, **cfg,
+        "delay_min": 0,
+        "delay_max": 0,
+        "album_delay_min": 0,
+        "album_delay_max": 0,
+        "batch_pause_min": 0,
+        "batch_pause_max": 0,
+        **cfg,
     }
     copier = ChannelCopier(reader, writer, CopierConfig(source="s", target="t", **cfg))  # type: ignore[arg-type]
     copier._resolve_entities = _noop  # type: ignore[method-assign]

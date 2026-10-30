@@ -75,7 +75,8 @@ async def send_media_message(
     mime_type = getattr(document, "mime_type", None)
     force_document = kind == "document" or (kind == "sticker" and (mime_type or "") == "image/webp")
     streaming = any(
-        isinstance(attr, types.DocumentAttributeVideo) and getattr(attr, "supports_streaming", False)
+        isinstance(attr, types.DocumentAttributeVideo)
+        and getattr(attr, "supports_streaming", False)
         for attr in (getattr(document, "attributes", None) or [])
     )
     return await send_entities_fn(
@@ -197,7 +198,9 @@ async def send_album_group(
         logger.error("Album copy failed (%s), retrying item by item", exc)
         for message in messages:
             await copier._send_one(message)
-            delay = random.uniform(copier.cfg.delay_min, copier.cfg.delay_max) * copier.delay_multiplier  # noqa: S311
+            delay = (
+                random.uniform(copier.cfg.delay_min, copier.cfg.delay_max) * copier.delay_multiplier
+            )  # noqa: S311
             await asyncio.sleep(delay)
     finally:
         for path in paths:
@@ -209,8 +212,12 @@ async def send_album_group(
 
 def check_delete_rights_error(exc: Exception) -> None:
     msg = str(exc).upper()
-    if isinstance(exc, ChatAdminRequiredError) or any(k in msg for k in ("ADMIN", "RIGHT", "FORBIDDEN")):
-        raise RuntimeError("У бота или аккаунта нет прав администратора на 'Удаление сообщений' в целевом канале.") from exc
+    if isinstance(exc, ChatAdminRequiredError) or any(
+        k in msg for k in ("ADMIN", "RIGHT", "FORBIDDEN")
+    ):
+        raise RuntimeError(
+            "У бота или аккаунта нет прав администратора на 'Удаление сообщений' в целевом канале."
+        ) from exc
 
 
 async def delete_messages_batch(
@@ -233,4 +240,3 @@ async def delete_messages_batch(
         except (ChatAdminRequiredError, RPCError) as exc:
             check_delete_rights_error(exc)
             raise
-

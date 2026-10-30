@@ -67,9 +67,7 @@ async def test_file_product_is_not_in_catalog(client: Chatter, sessionmaker) -> 
     assert not any("Парсинг" in b for b in client.buttons())
 
 
-async def test_buy_sends_the_file_and_history_sends_it_again(
-    client: Chatter, sessionmaker
-) -> None:
+async def test_buy_sends_the_file_and_history_sends_it_again(client: Chatter, sessionmaker) -> None:
     await client.say("/start")
     await _setup(sessionmaker, 1500)
     await _open_card(client)
@@ -139,12 +137,18 @@ async def test_long_description_needs_no_photo_limit(admin: Chatter, sessionmake
 
 def _sent_texts(chatter: Chatter) -> list[str]:
     names = {"SendMessage", "EditMessageText", "AnswerCallbackQuery"}
-    return [str(getattr(c, "text", "") or "") for c in chatter.session.calls if type(c).__name__ in names]
+    return [
+        str(getattr(c, "text", "") or "")
+        for c in chatter.session.calls
+        if type(c).__name__ in names
+    ]
 
 
 def _videos(chatter: Chatter) -> list[tuple[str, bool]]:
     calls = [c for c in chatter.session.calls if type(c).__name__ == "SendVideo"]
-    return [(str(c.video), bool(c.supports_streaming)) for c in calls if c.chat_id == chatter.user_id]
+    return [
+        (str(c.video), bool(c.supports_streaming)) for c in calls if c.chat_id == chatter.user_id
+    ]
 
 
 async def _set_video(maker: async_sessionmaker, product_id: int, video: str | None) -> None:

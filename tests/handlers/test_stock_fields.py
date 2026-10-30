@@ -199,5 +199,3 @@ async def test_stock_page_keeps_origin_and_is_clamped(
     assert AdmCb.unpack(admin.callback_for("⬅️ Назад")).action == "view"
     await admin.press_data(adm("products", "stock", 2, page=99))
     assert _shown(admin.text()) == ["• k11", "• k12"] and "3 / 3" in admin.buttons()
-
-

@@ -83,7 +83,12 @@ async def test_worker_runs_one_job_at_a_time_in_order(
 
 
 async def make_task(sessionmaker: async_sessionmaker, **fields: Any) -> int:
-    values: dict[str, Any] = {"user_id": USER, "source": "@src_channel", "target": "@dst_channel", "status": "pending"}
+    values: dict[str, Any] = {
+        "user_id": USER,
+        "source": "@src_channel",
+        "target": "@dst_channel",
+        "status": "pending",
+    }
     values.update(fields)
     async with sessionmaker() as session:
         task = CopierTask(**values)
@@ -99,29 +104,46 @@ async def load(sessionmaker: async_sessionmaker, task_id: int) -> CopierTask:
         return task
 
 
-async def test_progress_does_not_overwrite_a_cancelled_task(sessionmaker: async_sessionmaker) -> None:
+async def test_progress_does_not_overwrite_a_cancelled_task(
+    sessionmaker: async_sessionmaker,
+) -> None:
     task_id = await make_task(sessionmaker, status="running")
-    updater = job._progress_updater(sessionmaker, job.JobParams.from_row(await load(sessionmaker, task_id)))
+    updater = job._progress_updater(
+        sessionmaker, job.JobParams.from_row(await load(sessionmaker, task_id))
+    )
     async with sessionmaker() as session:
-        await CopierRepo(session).finish(task_id, "cancelled", error_message="Отменено пользователем")
+        await CopierRepo(session).finish(
+            task_id, "cancelled", error_message="Отменено пользователем"
+        )
         await session.commit()
 
     await updater(5, 1, 2, 77)
 
     task = await load(sessionmaker, task_id)
     assert task.status == "cancelled"
-    assert (task.copied_count, task.failed_count, task.skipped_count, task.last_source_id) == (5, 1, 2, 77)
+    assert (task.copied_count, task.failed_count, task.skipped_count, task.last_source_id) == (
+        5,
+        1,
+        2,
+        77,
+    )
 
 
 async def test_finish_does_not_override_cancelled(sessionmaker: async_sessionmaker) -> None:
     task_id = await make_task(sessionmaker, status="cancelled")
-    await job.finish_job(sessionmaker, task_id, "completed", {"copied": 3, "failed": 0, "skipped": 0})
+    await job.finish_job(
+        sessionmaker, task_id, "completed", {"copied": 3, "failed": 0, "skipped": 0}
+    )
     assert (await load(sessionmaker, task_id)).status == "cancelled"
 
 
-async def test_progress_moves_pending_to_running_and_saves_resume_point(sessionmaker: async_sessionmaker) -> None:
+async def test_progress_moves_pending_to_running_and_saves_resume_point(
+    sessionmaker: async_sessionmaker,
+) -> None:
     task_id = await make_task(sessionmaker)
-    await job._progress_updater(sessionmaker, job.JobParams.from_row(await load(sessionmaker, task_id)))(1, 0, 0, 9)
+    await job._progress_updater(
+        sessionmaker, job.JobParams.from_row(await load(sessionmaker, task_id))
+    )(1, 0, 0, 9)
     task = await load(sessionmaker, task_id)
     assert (task.status, task.last_source_id) == ("running", 9)
 
@@ -144,7 +166,14 @@ class FakeCopier:
         await self.kwargs["progress_cb"](3, 1, 2, 77)
         if FakeCopier.outcome is not None:
             raise FakeCopier.outcome
-        return {"copied": 3, "failed": 1, "skipped": 2, "seen": 6, "cleared": 4, "emoji_stripped": 2}
+        return {
+            "copied": 3,
+            "failed": 1,
+            "skipped": 2,
+            "seen": 6,
+            "cleared": 4,
+            "emoji_stripped": 2,
+        }
 
 
 @pytest.fixture
@@ -152,7 +181,9 @@ def fake_engine(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
     FakeCopier.instances = []
     FakeCopier.outcome = None
     monkeypatch.setattr(job, "ChannelCopier", FakeCopier)
-    pre = AsyncMock(return_value=Writer("user", SimpleNamespace(name="writer"), "target", "@copier_acc"))
+    pre = AsyncMock(
+        return_value=Writer("user", SimpleNamespace(name="writer"), "target", "@copier_acc")
+    )
     monkeypatch.setattr(job, "preflight", pre)
     return pre
 
@@ -195,7 +226,12 @@ async def test_restart_resumes_a_running_task_with_its_saved_params(
     assert cfg.target == "target"
     task = await load(sessionmaker, task_id)
     # Counters add up across runs: 10 + 3 copied, 1 + 1 failed, 4 + 2 skipped, 3 + 2 emoji.
-    assert (task.status, task.copied_count, task.failed_count, task.skipped_count) == ("completed", 13, 2, 6)
+    assert (task.status, task.copied_count, task.failed_count, task.skipped_count) == (
+        "completed",
+        13,
+        2,
+        6,
+    )
     assert (task.emoji_stripped, task.last_source_id, task.delete_before_id) == (5, 77, 40)
     texts = [text for _, text in bot.sent]
     assert "возобновлено (с поста №50)" in texts[0]
@@ -235,7 +271,9 @@ async def test_shutdown_leaves_the_task_running_for_the_next_start(
     FakeCopier.outcome = asyncio.CancelledError()  # cancelled, but not by the stop button
     task_id = await make_task(sessionmaker)
     with pytest.raises(asyncio.CancelledError):
-        await run_task(task_id, config, sessionmaker, FakeBot(), asyncio.Event(), FakePool(FakeReader()))  # type: ignore[arg-type]
+        await run_task(
+            task_id, config, sessionmaker, FakeBot(), asyncio.Event(), FakePool(FakeReader())
+        )  # type: ignore[arg-type]
     task = await load(sessionmaker, task_id)
     assert (task.status, task.last_source_id) == ("running", 77)
 

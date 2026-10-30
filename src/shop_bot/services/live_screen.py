@@ -78,13 +78,21 @@ async def hint(
 
 
 async def notify(
-    bot: Bot, chat_id: int, text: str, rows: Rows | None = None, *, parse_mode: str | None = None, **kw: Any
+    bot: Bot,
+    chat_id: int,
+    text: str,
+    rows: Rows | None = None,
+    *,
+    parse_mode: str | None = None,
+    **kw: Any,
 ) -> bool:
     """A message that arrives on its own (a report, a payment): it takes the screen's place,
     with a way back to the menu. False when the chat is unreachable."""
     rows = [*(rows or []), [cb(MENU_BUTTON, NavCb(key="main").pack())]]
     try:
-        message = await bot.send_message(chat_id, text, reply_markup=to_markup(rows), parse_mode=parse_mode, **kw)
+        message = await bot.send_message(
+            chat_id, text, reply_markup=to_markup(rows), parse_mode=parse_mode, **kw
+        )
     except TelegramAPIError as error:
         logger.info("Chat %s unreachable: %s", chat_id, error)
         return False

@@ -140,12 +140,24 @@ class CopierConfig:
         p = SAFETY_PRESETS.get(self.preset, SAFETY_PRESETS["safe"])
         self.delay_min = p.delay_min if self.delay_min is None else self.delay_min
         self.delay_max = p.delay_max if self.delay_max is None else self.delay_max
-        self.album_delay_min = p.album_delay_min if self.album_delay_min is None else self.album_delay_min
-        self.album_delay_max = p.album_delay_max if self.album_delay_max is None else self.album_delay_max
+        self.album_delay_min = (
+            p.album_delay_min if self.album_delay_min is None else self.album_delay_min
+        )
+        self.album_delay_max = (
+            p.album_delay_max if self.album_delay_max is None else self.album_delay_max
+        )
         self.batch_size = p.batch_size if self.batch_size is None else self.batch_size
-        self.batch_pause_min = p.batch_pause_min if self.batch_pause_min is None else self.batch_pause_min
-        self.batch_pause_max = p.batch_pause_max if self.batch_pause_max is None else self.batch_pause_max
-        self.max_flood_wait = p.max_flood_wait if self.max_flood_wait is None else self.max_flood_wait
+        self.batch_pause_min = (
+            p.batch_pause_min if self.batch_pause_min is None else self.batch_pause_min
+        )
+        self.batch_pause_max = (
+            p.batch_pause_max if self.batch_pause_max is None else self.batch_pause_max
+        )
+        self.max_flood_wait = (
+            p.max_flood_wait if self.max_flood_wait is None else self.max_flood_wait
+        )
         self.max_consecutive_floods = (
-            p.max_consecutive_floods if self.max_consecutive_floods is None else self.max_consecutive_floods
+            p.max_consecutive_floods
+            if self.max_consecutive_floods is None
+            else self.max_consecutive_floods
         )
