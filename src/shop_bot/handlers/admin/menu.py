@@ -4,7 +4,15 @@ from typing import Any
 from aiogram import Router
 from aiogram.types import CallbackQuery, Message
 
-from shop_bot.handlers.admin.common import SECTIONS, adm, finish_input, home, panel, section
+from shop_bot.handlers.admin.common import (
+    SECTIONS,
+    adm,
+    attach_copy,
+    finish_input,
+    home,
+    panel,
+    section,
+)
 from shop_bot.handlers.context import Ctx, make_ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
@@ -89,6 +97,7 @@ async def on_section(query: CallbackQuery, callback_data: AdmCb, **data: Any) ->
         await query.answer(str(notice), show_alert=True)
         return
     await show(query, screen, ctx.bot)
+    await attach_copy(ctx)
 
 
 def register(router: Router) -> None:

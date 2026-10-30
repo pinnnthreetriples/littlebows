@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -11,6 +11,7 @@ from shop_bot.config import Settings
 from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
 from shop_bot.services.backup import build_archive, sqlite_path
+from shop_bot.services.lifetime import deadline, utc_now
 from shop_bot.services.notify import topup_credited, topup_underpaid
 from shop_bot.services.stars_paid import settle_stars
 from shop_bot.services.topup import CRYPTO_GRACE, poll_topup, provider
@@ -25,8 +26,8 @@ def now_local(config: Settings) -> datetime:
 
 
 async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
-    lifetime = timedelta(minutes=await uow.settings.get_int("invoice_minutes"))
-    utc_now = datetime.now(UTC).replace(tzinfo=None)
+    minutes = await uow.settings.get_int("invoice_minutes")
+    now = utc_now()
     down: set[str] = set()
     for topup in await uow.topups.pending_crypto():
         client = provider(config, topup.method)
@@ -42,8 +43,9 @@ async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
             logger.warning("%s poll failed: %s", topup.method, error)
             down.add(topup.method)
             continue
-        if done is None and utc_now - topup.created_at > lifetime + CRYPTO_GRACE:
-            # Asked one last time and still unpaid: only now the invoice expires.
+        if done is None and now > deadline(topup, minutes) + CRYPTO_GRACE:
+            # Asked one last time and still unpaid: only now the invoice expires. The lifetime
+            # is the invoice's own: shortening the setting never drops a live invoice.
             await uow.topups.expire(topup.id)
             await uow.commit()
         elif done is not None and done.result == "paid":
@@ -78,6 +80,8 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
     async with maker() as session:
         uow = Uow(session)
         await settle_stars(uow, bot, config)  # money that already arrived goes first
+        await uow.topups.expire_stars(utc_now())
+        await uow.commit()
         await poll_crypto(uow, bot, config)
         await daily_backup(uow, bot, config, now_local(config))
 

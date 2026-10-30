@@ -5,7 +5,8 @@ from aiogram.types import Message
 from shop_bot.db.models.catalog import Product
 from shop_bot.handlers.admin.common import AdminInput, adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.product_inputs import product_name, stock_lines
-from shop_bot.handlers.admin.products import STOCK_HINT, item_panel
+from shop_bot.handlers.admin.product_texts import STOCK_HINT
+from shop_bot.handlers.admin.products import item_panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb

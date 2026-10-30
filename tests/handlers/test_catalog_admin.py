@@ -66,17 +66,28 @@ async def test_add_and_delete_product_from_catalog(
     assert not any(b.startswith("Товар 1 ") for b in client.buttons())
 
 
+def _last_edit(admin: Chatter):
+    """The panel itself: a note under it comes after, so the last edit is the screen."""
+    return [c for c in admin.session.calls if type(c).__name__ == "EditMessageText"][-1]
+
+
+def _screen_text(admin: Chatter) -> str:
+    return _last_edit(admin).text or ""
+
+
 async def test_stock_lines_switch_to_auto_delivery(admin: Chatter, sessionmaker) -> None:
     await _open_card(admin, "Товар 2")
     await admin.press("📦 Склад")
     await admin.press("➕ Добавить единицы")
     await admin.say("KEY-1\nKEY-2\n\nKEY-3")
-    assert admin.text().startswith("📦 Склад «Товар 2»: 3 шт.")
+    assert "Добавлено: 3 шт." in admin.text()  # the note under the screen
+    assert _screen_text(admin).startswith("📦 Склад «Товар 2»: 3 шт.")
     async with sessionmaker() as session:
         uow = Uow(session)
         product = await uow.catalog.product(2)
         assert product is not None and product.delivery == "auto"
         assert await uow.catalog.stock_left(2) == 3
+    admin.last = admin.session._message_for(_last_edit(admin))
     await admin.press("🧹 Очистить склад")
     assert admin.text().startswith("📦 Склад «Товар 2»: 0 шт.")
 
@@ -101,25 +112,6 @@ async def test_hidden_product_disappears_for_client(admin: Chatter, client: Chat
     await client.say("/start")
     await client.press("🛍 Каталог товаров")
     assert not any(b.startswith("Товар 4") for b in client.buttons())
-
-
-async def test_admin_changes_client_balance(admin: Chatter, client: Chatter, sessionmaker) -> None:
-    await client.say("/start")
-    await admin.say("/admin")
-    await admin.press("👥 Пользователи")
-    await admin.press("🔎 Найти по ID или @тегу")
-    await admin.say("@tester")
-    await admin.press("💰 Изменить баланс")
-    await admin.say("7.5")
-    await admin.press("Без комментария")
-    assert "Баланс: $7.50 (≈ 750 ₽)" in admin.text()
-    await admin.press("💰 Изменить баланс")
-    await admin.say("-10")
-    sent = [c.text or "" for c in admin.session.calls if type(c).__name__ == "SendMessage"]
-    assert any("Нельзя списать больше" in t for t in sent)
-    async with sessionmaker() as session:
-        user = await Uow(session).users.get(USER_ID)
-        assert user is not None and user.balance_cents == 750
 
 
 async def test_refund_returns_money(admin: Chatter, client: Chatter, sessionmaker) -> None:
@@ -204,8 +196,8 @@ async def test_stock_from_txt_file(admin: Chatter, sessionmaker, monkeypatch) ->
     await admin.press("📦 Склад")
     await admin.press("➕ Добавить единицы")
     await admin.send_document("keys.txt")
-    assert admin.text().startswith("📦 Склад «Товар 2»: 3 шт.")
-    assert "• K1" in admin.text()
+    assert _screen_text(admin).startswith("📦 Склад «Товар 2»: 3 шт.")
+    assert "• K1" in _screen_text(admin)
 
 
 async def test_premium_emoji_in_name_becomes_icon(admin: Chatter, client: Chatter) -> None:

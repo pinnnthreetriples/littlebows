@@ -151,5 +151,5 @@ async def test_stale_skip_button_cannot_overdraw(
     assert "Нельзя списать больше" in last_sent(admin)
     stale = AdmCb(section="clients", action="nonote", item_id=USER_ID, value="-500").pack()
     await admin.press_data(stale)
-    assert "Нельзя списать больше" in admin.alerts()[-1]
+    assert "Кнопка устарела" in admin.alerts()[-1]
     assert await stored(sessionmaker) == []

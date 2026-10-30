@@ -18,6 +18,7 @@ from shop_bot.services.entities import (
 )
 from shop_bot.services.errors import Notice
 from shop_bot.services.limits import text_problem
+from shop_bot.services.live_screen import hint
 from shop_bot.services.pricing import parse_money
 from shop_bot.services.shop import LABELS
 from shop_bot.services.stock_fields import (
@@ -66,7 +67,8 @@ async def on_name(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
 async def on_desc(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     product = await product_or_fail(ctx, int(payload["product_id"]))
     text = message.text or message.caption or ""
-    problem = text_problem(text, with_photo=True)
+    # A card without a photo is a plain message: Telegram allows 4096 characters, not 1024.
+    problem = text_problem(text, with_photo=product.photo_file_id is not None)
     if problem:
         raise Notice(problem)
     product.description = text
@@ -109,6 +111,17 @@ async def on_icon(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
         if emoji_id is None:
             raise Notice("Это не премиум-эмодзи. Пришлите эмодзи из набора Telegram Premium.")
         product.icon_emoji_id = emoji_id
+    await _finish(message, ctx, product)
+
+
+@on_input("product_file")
+async def on_file(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    product = await product_or_fail(ctx, int(payload["product_id"]))
+    if not message.document:
+        raise Notice("Пришлите файл документом: скрепка → Файл.")
+    product.file_id = message.document.file_id
+    product.file_name = (message.document.file_name or "file")[:128]
+    product.delivery = "file"
     await _finish(message, ctx, product)
 
 
@@ -159,8 +172,8 @@ async def on_stock(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     from_card = bool(payload.get("from_card"))
     await finish_input(ctx)
     added = f"Добавлено: {len(lines)} шт. Товар выдаётся со склада."
-    await message.answer(f"{added}\n{report}" if report else added)
     await show(message, await stock_panel(ctx, product, from_card), ctx.bot)
+    await hint(ctx.bot, ctx.user_id, f"{added}\n{report}" if report else added)
 
 
 def template_from(message: Message) -> list[dict]:
@@ -181,5 +194,5 @@ async def on_fields(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None
     await finish_input(ctx)
     await ctx.uow.flush()
     unsold = await ctx.uow.catalog.unsold_contents(product.id)
-    await message.answer(mismatch_note(product.stock_fields, unsold))
     await show(message, await fields_panel(product, bool(payload.get("from_card"))), ctx.bot)
+    await hint(ctx.bot, ctx.user_id, mismatch_note(product.stock_fields, unsold))

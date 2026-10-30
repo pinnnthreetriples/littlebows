@@ -8,3 +8,5 @@ lint.mccabe.max-complexity = 10
 
 [lint.per-file-ignores]
 "tests/*" = ["S101"]
+# The hook calls git and gh from PATH on purpose: it runs on every developer machine.
+".claude/hooks/*" = ["S603", "S607"]

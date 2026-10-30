@@ -5,6 +5,7 @@ What happens once the stars are paid lives in services/stars_paid.py."""
 import asyncio
 import logging
 from contextlib import suppress
+from datetime import timedelta
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -13,14 +14,18 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot.db.models.shop import TopUp
 from shop_bot.payments.errors import PaymentError
-from shop_bot.payments.stars_credit import STARS, stars_topup
+from shop_bot.payments.stars_credit import STARS, star_price, stars_topup
 from shop_bot.repos.uow import Uow
-from shop_bot.services.pricing import usd
+from shop_bot.services.lifetime import time_left
+from shop_bot.services.pricing import stars_for, usd
 
 logger = logging.getLogger(__name__)
 # Telegram waits 10 seconds for the pre-checkout answer: a slow database is refused well before.
 CHECKOUT_SECONDS = 5.0
 CHECK_FAILED = "Не удалось проверить счёт. Попробуйте ещё раз через минуту."
+DISABLED = "Пополнение звёздами временно недоступно."
+EXPIRED = "Срок счёта истёк. Создайте новый в магазине."
+REPRICED = "Цена звезды изменилась. Создайте новый счёт в магазине."
 
 
 async def open_stars_invoice(bot: Bot, topup: TopUp) -> str:
@@ -43,15 +48,22 @@ async def checkout_error(
 ) -> str | None:
     """None when the stars bot may take the payment, otherwise the reason shown to the buyer.
 
-    Only the payer's own pending invoice for its exact stars passes. A payment that slips past
-    anyway (a race with a cancel, a second tab) is still credited by stars_paid."""
+    Only the payer's own pending, unexpired invoice for its exact stars passes, while Stars are
+    on and only if those stars still cover the amount at today's price. A payment that slips
+    past anyway (a race with a cancel, a second tab) is still credited by stars_paid."""
+    if not await uow.settings.get_bool("stars_enabled"):
+        return DISABLED
     topup = await stars_topup(uow, payload)
     if topup is None or topup.user_id != payer_id:
         return "Счёт не найден. Создайте новый в магазине."
     if topup.status != "pending":
         return "Этот счёт уже оплачен или закрыт. Создайте новый в магазине."
+    if time_left(topup, await uow.settings.get_int("invoice_minutes")) <= timedelta(0):
+        return EXPIRED
     if currency != STARS or total != topup.stars:
         return "Сумма счёта не совпадает. Создайте новый в магазине."
+    if total < stars_for(topup.amount_cents, await star_price(uow)):
+        return REPRICED
     return None
 
 

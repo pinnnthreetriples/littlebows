@@ -58,7 +58,16 @@ async def quote_for(
     return make_quote(product.price_cents, promo), promo
 
 
+def file_goods(product: Product) -> str:
+    """What a file order shows as its goods; the document itself is sent separately."""
+    if product.delivery != "file" or not product.file_id:
+        return ""
+    return f"📦 {product.file_name or 'Файл'}"
+
+
 async def in_stock(uow: Uow, product: Product) -> bool:
+    if product.delivery == "file":
+        return bool(product.file_id)
     return product.delivery != "auto" or await uow.catalog.stock_left(product.id) > 0
 
 
@@ -82,8 +91,9 @@ async def buy(
         if expected_total is not None and quote.total != expected_total:
             raise PriceChanged
         item = await uow.catalog.free_item(product.id) if product.delivery == "auto" else None
-        if product.delivery == "auto" and item is None:
+        if not await in_stock(uow, product) or (product.delivery == "auto" and item is None):
             raise Notice("Товар закончился. Загляните позже.")
+        goods = item.content if item else file_goods(product)
         order = await uow.orders.add(
             Order(
                 user_id=user.id,
@@ -93,8 +103,8 @@ async def buy(
                 discount_cents=quote.discount,
                 total_cents=quote.total,
                 promo_code=promo.code if promo else None,
-                status="delivered" if item else "pending",
-                content=item.content if item else "",
+                status="delivered" if goods else "pending",
+                content=goods,
                 stock_fields=list(product.stock_fields) if item else [],
             )
         )
@@ -139,11 +149,21 @@ async def _pay_referrer(uow: Uow, user: User, order: Order) -> int:
     return bonus
 
 
+# A refund cancels from any of these; "done" only from "pending".
+REFUNDABLE = ("pending", "delivered", "done")
+
+
 async def refund(uow: Uow, order: Order) -> bool:
+    """Cancels the order and returns its total, exactly once.
+
+    The conditional UPDATE comes first, so a concurrent refund or "done" in another session
+    loses cleanly. The referrer's bonus is taken back; what their balance lacks becomes a debt."""
     async with _buy_lock:
-        await uow.refresh(order)
-        if order.status == "cancelled":
+        if not await uow.orders.move(order.id, REFUNDABLE, "cancelled"):
+            await uow.rollback()
+            await uow.refresh(order)
             return False
+        await uow.refresh(order)
         await uow.users.add_balance(
             order.user_id, order.total_cents, kind="refund", order_id=order.id
         )
@@ -152,6 +172,13 @@ async def refund(uow: Uow, order: Order) -> bool:
             await uow.users.take_back_referral(
                 buyer.referrer_id, order.ref_bonus_cents, order_id=order.id
             )
-        order.status = "cancelled"
         await uow.commit()
         return True
+
+
+async def mark_done(uow: Uow, order: Order) -> bool:
+    """pending -> done in one statement; False when the order was refunded or done meanwhile."""
+    moved = await uow.orders.move(order.id, ("pending",), "done")
+    await uow.commit()
+    await uow.refresh(order)
+    return moved

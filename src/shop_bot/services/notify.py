@@ -9,6 +9,7 @@ from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.payments.credit import Credit
 from shop_bot.repos.uow import Uow
+from shop_bot.services.live_screen import notify
 from shop_bot.services.money import money
 from shop_bot.services.render import BtnSpec, Rows
 
@@ -86,12 +87,7 @@ async def order_to_admins(bot: Bot, config: Settings, uow: Uow, order: Order) ->
 
 
 async def to_client(bot: Bot, user_id: int, text: str) -> bool:
-    try:
-        await bot.send_message(user_id, text)
-    except TelegramAPIError as error:
-        logger.info("Client %s unreachable: %s", user_id, error)
-        return False
-    return True
+    return await notify(bot, user_id, text)
 
 
 async def topup_credited(

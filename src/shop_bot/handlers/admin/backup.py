@@ -38,5 +38,7 @@ async def backup_section(ctx: Ctx, data: AdmCb) -> Rendered:
     ]
     if data.action == "make":
         await send_backup(ctx, ctx.user_id)
-        return panel("Готово, архив выше.\n\n" + HELP, rows)
+        done = panel("Готово, архив выше.\n\n" + HELP, rows)
+        done.fresh = True  # below the archive file, which stays in the chat
+        return done
     return panel(HELP, rows)

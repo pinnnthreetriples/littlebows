@@ -35,3 +35,11 @@ class StarsPaymentRepo:
         )
         result = await self.session.execute(stmt.values(status="credited"))
         return bool(getattr(result, "rowcount", 0) == 1)
+
+    async def mark_refunded(self, payment_id: int, status: str) -> bool:
+        """status -> refunded in one statement: a redelivered refund finds nothing to do."""
+        stmt = update(StarsPayment).where(
+            StarsPayment.id == payment_id, StarsPayment.status == status
+        )
+        result = await self.session.execute(stmt.values(status="refunded"))
+        return bool(getattr(result, "rowcount", 0) == 1)

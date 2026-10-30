@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Deploys origin/main to the VPS once its CI has passed. The only way code reaches production.
+set -euo pipefail
+
+HOST="${SHOPBOT_HOST:-root@144.31.102.56}"
+KEY="${SHOPBOT_KEY:-$HOME/.ssh/id_ed25519}"
+REPO="pinnnthreetriples/shopbot"
+APP=/opt/shopbot/app
+ssh_() { ssh -o BatchMode=yes -i "$KEY" "$HOST" "$@"; }
+
+git fetch -q origin main
+sha=$(git rev-parse origin/main)
+ci=$(gh run list -R "$REPO" --workflow CI --commit "$sha" --json status,conclusion \
+  --jq 'map(select(.status == "completed")) | .[0].conclusion // "none"')
+if [ "$ci" != "success" ]; then
+  echo "CI for $sha is '$ci'. Only main with green CI is deployed." >&2
+  exit 1
+fi
+live=$(ssh_ "cat $APP/DEPLOYED 2>/dev/null || true")
+if [ "$live" = "$sha" ]; then
+  echo "$sha is already live."
+  exit 0
+fi
+
+echo "Deploying $sha (live: ${live:-unknown})"
+git -c core.autocrlf=false archive --format=tar "$sha" \
+  | ssh_ "rm -rf /opt/shopbot/releases/$sha && mkdir -p /opt/shopbot/releases/$sha \
+          && tar xf - -C /opt/shopbot/releases/$sha"
+
+ssh_ bash -s -- "$sha" <<'REMOTE'
+set -euo pipefail
+sha=$1
+app=/opt/shopbot/app
+stamp=$(date +%Y%m%d-%H%M%S)
+keep=(--exclude=/.env --exclude=/data/ --exclude=/.venv/ --exclude=/DEPLOYED
+      --exclude=__pycache__/ --exclude=/.pytest_cache/ --exclude=/.ruff_cache/)
+
+backup=/opt/shopbot/backups/app-$stamp
+mkdir -p "$backup"
+rsync -a "${keep[@]}" "$app/" "$backup/"
+"$app/.venv/bin/python" - "$app/data/bot.db" "$backup.db" <<'PY'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as src, sqlite3.connect(sys.argv[2]) as dst:
+    src.backup(dst)
+PY
+
+# Called inside `if`, where set -e is off, so every step returns on failure itself.
+install() {
+  rsync -a --delete "${keep[@]}" "$1/" "$app/" || return 1
+  chown -R shopbot:shopbot "$app" || return 1
+  (cd "$app" && runuser -u shopbot -- env HOME=/opt/shopbot \
+    /usr/local/bin/uv sync --frozen --no-dev --inexact -q) || return 1
+  local since
+  since=$(date "+%Y-%m-%d %H:%M:%S")
+  systemctl restart shopbot || return 1
+  sleep 20
+  # Up for 20 seconds without systemd seeing the process die (Restart=always hides a crash loop).
+  systemctl is-active -q shopbot \
+    && ! journalctl -u shopbot --since "$since" --no-pager | grep -q "Main process exited"
+}
+
+if install "/opt/shopbot/releases/$sha"; then
+  echo "$sha" > "$app/DEPLOYED"
+  chown shopbot:shopbot "$app/DEPLOYED"
+  ls -1dt /opt/shopbot/releases/*/ | tail -n +6 | xargs -r rm -rf
+  echo "Live: $sha. Backup: $backup (+ .db)"
+else
+  echo "The bot did not come up on $sha; restoring $backup" >&2
+  journalctl -u shopbot -n 40 --no-pager >&2 || true
+  install "$backup" || true
+  exit 1
+fi
+REMOTE

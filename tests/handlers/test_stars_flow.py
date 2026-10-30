@@ -70,6 +70,11 @@ async def _topup(maker: async_sessionmaker, topup_id: int) -> TopUp:
         return topup
 
 
+async def _setting(maker: async_sessionmaker, key: str) -> str:
+    async with maker() as session:
+        return await Uow(session).settings.get(key)
+
+
 async def _balance(maker: async_sessionmaker, user_id: int) -> tuple[int, int]:
     async with maker() as session:
         user = await Uow(session).users.get(user_id)
@@ -154,51 +159,38 @@ async def test_payment_credits_once_and_notifies(
     assert _sent(friend, FRIEND_ID).count("✅ Баланс пополнен на $10 (≈ 1 000 ₽).") == 1
     assert sum("💰 Пополнение $10" in t for t in _sent(client, ADMIN_ID)) == 1
     assert not any("начислено" in t for t in _sent(client, USER_ID))
-    assert _sent(payer, FRIEND_ID) == []  # the stars bot never writes to the client * 2
+    assert _sent(payer, FRIEND_ID) == []  # the client hears only from the shop bot
     await friend.press("🔄 Проверить оплату")
     assert any("уже оплачен" in a for a in friend.alerts())
 
 
-async def test_second_payment_for_a_paid_invoice_is_credited_too(
+async def test_second_payment_for_a_paid_invoice_is_credited_once_and_flagged(
     client: Chatter, payer: Chatter, sessionmaker
 ) -> None:
+    await _set(sessionmaker, usd_rate_manual="100")
     await _invoice(client)
     await payer.pay_stars("topup-1", 770, "charge-1")
     await payer.pay_stars("topup-1", 770, "charge-2")
+    await payer.pay_stars("topup-1", 770, "charge-2")  # Telegram re-sent the update
+    # Two payments really arrived: each is worth its stars once (a repeat adds nothing).
     assert (await _balance(sessionmaker, USER_ID))[0] == 2000
-    admins = _sent(client, ADMIN_ID)
-    assert any("закрытому счёту №1" in t and "charge-2" in t for t in admins)
-    assert not any("Верните" in t or "свяжется" in t for t in admins + _sent(payer, USER_ID))
-    assert _sent(payer, USER_ID) == []  # the stars bot never writes to the client
+    assert (await _topup(sessionmaker, 1)).stars_charge_id == "charge-1"
+    flagged = [t for t in _sent(client, ADMIN_ID) if "charge-2" in t]
+    assert len(flagged) == 1 and "закрытому счёту №1" in flagged[0]
+    assert sum("💰 Пополнение" in t for t in _sent(client, ADMIN_ID)) == 2
+    assert _sent(client, USER_ID).count("✅ Баланс пополнен на $10 (≈ 1 000 ₽).") == 2
 
 
-async def test_payment_that_does_not_match_the_invoice_is_credited_by_its_stars(
+async def test_payment_that_does_not_match_the_invoice_is_worth_only_its_stars(
     client: Chatter, payer: Chatter, sessionmaker
 ) -> None:
     await _invoice(client)
-    await payer.pay_stars("topup-1", 385, "charge-1")
-    assert (await _balance(sessionmaker, USER_ID))[0] == 500  # half the stars, half the dollars
+    await payer.pay_stars("topup-1", 1, "charge-1")
+    # One star buys one cent, never the $10 invoice it was issued for, which stays open.
+    assert (await _balance(sessionmaker, USER_ID))[0] == 1
     assert (await _topup(sessionmaker, 1)).status == "pending"
-    assert any("другой суммой" in t and "charge-1" in t for t in _sent(client, ADMIN_ID))
-    assert _sent(payer, USER_ID) == []  # the stars bot never writes to the client
-
-
-async def test_pre_checkout_refuses_foreign_and_cancelled_invoices(
-    client: Chatter, payer: Chatter, sessionmaker
-) -> None:
-    await _invoice(client)
-    stranger = Chatter(payer.dp, payer.bot, payer.session, FRIEND_ID)
-    await stranger.pre_checkout("topup-1", 770)
-    async with sessionmaker() as session:
-        uow = Uow(session)
-        await uow.topups.release(1, "cancelled")
-        await uow.commit()
-    await payer.pre_checkout("topup-1", 770)
-    answers = _checkouts(payer)
-    assert [ok for ok, _ in answers] == [False, False]
-    assert "не найден" in (answers[0][1] or "") and "закрыт" in (answers[1][1] or "")
-    await payer.pay_stars("topup-1", 770, "charge-1")  # paid anyway, in a race with the cancel
-    assert (await _balance(sessionmaker, USER_ID))[0] == 1000
+    flagged = [t for t in _sent(client, ADMIN_ID) if "charge-1" in t]
+    assert len(flagged) == 1 and "с другой суммой" in flagged[0]
 
 
 async def test_stars_unavailable_without_token_or_when_disabled(
@@ -253,7 +245,9 @@ async def test_admin_sets_star_price(admin: Chatter, sessionmaker) -> None:
     assert "Пополнение звёздами (Telegram Stars): вкл" in admin.buttons()
     await admin.press("Цена одной звезды")
     await admin.say("0")
-    assert any("больше нуля" in t for t in _sent(admin, ADMIN_ID))
+    assert any("от 0.005 до 0.05" in t for t in _sent(admin, ADMIN_ID))
+    await admin.say("13")  # a slipped decimal point
+    assert await _setting(sessionmaker, "star_price_usd") != "13"
     await admin.say("0,015")
     assert "Цена одной звезды, $: 0.015" in admin.buttons()
     async with sessionmaker() as session:

@@ -1,6 +1,7 @@
 from shop_bot.db.models.catalog import Product
 from shop_bot.handlers.admin.common import AdminInput, adm, home, panel, section, send_copy
 from shop_bot.handlers.admin.product_fields import FIELD_ACTIONS, stock_text
+from shop_bot.handlers.admin.product_texts import DELIVERY, PROMPTS, delivery_note
 from shop_bot.handlers.context import Ctx, open_view
 from shop_bot.keyboards.builder import PLAIN, cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
@@ -21,27 +22,6 @@ from shop_bot.services.stock_fields import template_text
 
 PER_PAGE = 8
 STOCK_PER_PAGE = 5
-DELIVERY = {"auto": "со склада", "manual": "вручную"}
-STOCK_HINT = (
-    "Каждая строка — одна выдача (ключ, код, ссылка, логин:пароль). "
-    "Можно прислать текстом или .txt-файлом."
-)
-PROMPTS = {
-    "name": (
-        "Пришлите новое название товара (до 64 символов). Можно с премиум-эмодзи — "
-        "в каталоге первое из них станет иконкой кнопки."
-    ),
-    "desc": "Пришлите описание одним сообщением. Форматирование и премиум-эмодзи сохранятся.",
-    "photo": "Пришлите фото товара.",
-    "price": "Пришлите цену в долларах, например 15 или 9.99.",
-    "icon": "Пришлите один премиум-эмодзи для кнопки товара или «-», чтобы убрать иконку.",
-    "stock": f"Пришлите единицы товара. {STOCK_HINT}",
-    "fields": (
-        "Пришлите шаблон одним сообщением. Вариант 1: одной строкой премиум-эмодзи по порядку "
-        "частей строки склада — 📞🔒🛡🗓🤡. Вариант 2: по строке на поле — эмодзи и название, "
-        "например «📞 Телефон». Полей должно быть столько же, сколько частей между «:»."
-    ),
-}
 
 
 async def product_or_fail(ctx: Ctx, product_id: int) -> Product:
@@ -52,7 +32,7 @@ async def product_or_fail(ctx: Ctx, product_id: int) -> Product:
 
 
 def _list_label(product: Product, left: int) -> str:
-    stock = f"склад {left}" if product.delivery == "auto" else "вручную"
+    stock = f"склад {left}" if product.delivery == "auto" else DELIVERY[product.delivery]
     hidden = "🙈 " if not product.active else ""
     return f"{hidden}{button_name(product)} · {usd(product.price_cents)} · {stock}"
 
@@ -86,11 +66,13 @@ def _card_rows(product: Product, left: int) -> Rows:
     def a(action: str, value: str = "") -> str:
         return adm("products", action, pid, value=value)
 
-    stock = f"📦 Склад: {left} шт." if product.delivery == "auto" else "📦 Склад"
+    stock = cb(f"📦 Склад: {left} шт." if product.delivery == "auto" else "📦 Склад", a("stock"))
+    if product.delivery == "file":
+        stock = cb("📎 Заменить файл", a("ask", "file"))
     return [
         [cb("✏️ Название", a("ask", "name")), cb("💰 Цена", a("ask", "price"))],
         [cb("📝 Описание", a("ask", "desc")), cb("🖼 Фото", a("ask", "photo"))],
-        [cb(stock, a("stock")), cb(f"🚚 Выдача: {DELIVERY[product.delivery]}", a("delivery"))],
+        [stock, cb(f"🚚 Выдача: {DELIVERY[product.delivery]}", a("delivery"))],
         [cb("🎨 Цвет кнопки", a("color")), cb("😀 Иконка кнопки", a("ask", "icon"))],
         [cb("⬆️ Выше в каталоге", a("up")), cb("⬇️ Ниже", a("down"))],
         [
@@ -104,9 +86,7 @@ def _card_rows(product: Product, left: int) -> Rows:
 
 async def item_panel(ctx: Ctx, product: Product, note: str = "") -> Rendered:
     left = await ctx.uow.catalog.stock_left(product.id)
-    delivery = (
-        f"со склада, осталось {left} шт." if product.delivery == "auto" else "вручную менеджером"
-    )
+    delivery = delivery_note(product, left)
     lines = [
         product.name + ("" if product.active else " — 🙈 скрыт от покупателей"),
         f"Цена: {(await money(ctx.uow))(product.price_cents)}",
@@ -174,6 +154,9 @@ async def _toggle(_ctx: Ctx, product: Product, _data: AdmCb) -> None:
 
 
 async def _delivery(ctx: Ctx, product: Product, _data: AdmCb) -> Rendered | None:
+    if product.delivery == "file":  # back to manual; a new file switches to "file" again
+        product.delivery = "manual"
+        return None
     if product.delivery == "manual" and not await ctx.uow.catalog.stock_left(product.id):
         return await _ask(ctx, product, AdmCb(section="products", action="ask", value="stock"))
     product.delivery = "manual" if product.delivery == "auto" else "auto"

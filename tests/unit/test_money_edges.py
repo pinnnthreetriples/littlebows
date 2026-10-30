@@ -1,16 +1,20 @@
 from datetime import datetime
 
 import pytest
+import respx
 
 from shop_bot.db.models.shop import PromoCode, TopUp, User
 from shop_bot.handlers.admin.settings import BY_KEY, parse_option
 from shop_bot.payments.credit import credit
+from shop_bot.payments.cryptobot.client import CryptoBot
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.money import money
 from shop_bot.services.pricing import Promo, discount_for, make_quote, parse_money
 from shop_bot.services.promo import check_code
 from shop_bot.services.shop import PriceChanged, buy
+from shop_bot.services.topup import poll_topup
+from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 
 
 def test_discount_is_never_negative() -> None:
@@ -64,6 +68,28 @@ async def test_overpayment_is_capped_at_the_invoice(uow: Uow) -> None:
     topup = await _topup(uow)
     assert (await credit(uow, topup, credited_usd=70.0)).result == "paid"
     assert await _balance(uow, 77) == 6000
+
+
+@pytest.mark.parametrize(
+    ("status", "result", "balance"),
+    [
+        ("paid", "paid", 6000),  # the invoice is priced in USD: paid means paid in full
+        ("expired", "expired", 0),
+        ("active", None, 0),
+    ],
+)
+@respx.mock
+async def test_poll_credits_the_invoice_only_when_the_provider_says_paid(
+    uow: Uow, status: str, result: str | None, balance: int
+) -> None:
+    topup = await _topup(uow)
+    FakeCryptoBot().statuses["1"] = status
+    done = await poll_topup(uow, CryptoBot(CB_API, CB_TOKEN), topup)
+    assert (done.result if done else None) == result
+    assert await _balance(uow, 77) == balance
+    again = await poll_topup(uow, CryptoBot(CB_API, CB_TOKEN), topup)
+    assert await _balance(uow, 77) == balance  # polling again never adds more
+    assert (again.result if again else None) == {"paid": "duplicate"}.get(status, result)
 
 
 async def test_buy_refuses_a_total_the_buyer_did_not_see(uow: Uow) -> None:

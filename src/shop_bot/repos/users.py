@@ -5,9 +5,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.shop import BalanceOp, OpKind, User
 
+# No balance and no single movement goes beyond $10 billion: far above any real sum, far below
+# SQLite's 64-bit integers, so `balance + delta` can never overflow into a REAL.
+BALANCE_MAX = 10**12
+
 
 class InsufficientFunds(Exception):
     """A debit larger than the balance; nothing was changed."""
+
+
+class BalanceLimit(Exception):
+    """An amount or a resulting balance beyond BALANCE_MAX; nothing was changed."""
 
 
 class UserRepo:
@@ -51,39 +59,79 @@ class UserRepo:
     ) -> BalanceOp | None:
         """The only way to move a balance: credit (amount > 0) or debit (amount < 0) and record
         the movement in the same transaction; the caller commits. A debit beyond the balance
-        raises InsufficientFunds and changes nothing. Returns None when nothing was recorded:
-        a zero amount or an unknown user. `kind="referral"` also counts a credit as earned."""
+        raises InsufficientFunds, an amount or balance beyond BALANCE_MAX raises BalanceLimit;
+        neither changes anything. Returns None when nothing was recorded: a zero amount or an
+        unknown user. `kind="referral"` also counts a credit as earned. A credit first pays off
+        the user's debt, recorded as its own "debt" movement."""
         earned = amount if kind == "referral" and amount > 0 else 0
         refs = {"topup_id": topup_id, "order_id": order_id, "admin_id": admin_id, "note": note}
-        return await self._move(user_id, amount, kind, refs, earned)
+        op = await self._move(user_id, amount, kind, refs, earned)
+        if op is not None and amount > 0:
+            await self._pay_debt(user_id)
+        return op
 
-    async def take_back_referral(self, user_id: int, amount: int, *, order_id: int) -> None:
-        """Undo a referral bonus; neither the balance nor the earnings go below zero."""
+    async def take_back(
+        self, user_id: int, amount: int, *, kind: OpKind, refs: dict[str, Any], earned: bool = False
+    ) -> int:
+        """Debits `amount`, never below zero: the part the balance cannot cover becomes a debt.
+        Returns that debt. With `earned`, the referral earnings drop as well (not below zero)."""
         # A no-op write takes SQLite's write lock and reads the row, so the clamp below is exact.
         locked = update(User).where(User.id == user_id).values(id=User.id)
         row = (
             await self.session.execute(locked.returning(User.balance_cents, User.ref_earned_cents))
         ).first()
-        if row is None:
-            return
-        balance, earned = row
+        if row is None or amount <= 0:
+            return 0
+        balance, earned_now = row
+        taken = min(balance, amount)
+        await self._move(user_id, -taken, kind, refs, -min(earned_now, amount) if earned else 0)
+        debt = amount - taken
+        if debt:
+            await self.session.execute(
+                update(User).where(User.id == user_id).values(debt_cents=User.debt_cents + debt)
+            )
+        return debt
+
+    async def take_back_referral(self, user_id: int, amount: int, *, order_id: int) -> int:
+        """Undo a referral bonus; what the balance lacks stays owed. Returns that debt."""
         refs = {"order_id": order_id}
-        await self._move(user_id, -min(balance, amount), "referral", refs, -min(earned, amount))
+        return await self.take_back(user_id, amount, kind="referral", refs=refs, earned=True)
+
+    async def _pay_debt(self, user_id: int) -> None:
+        # Runs right after a credit's UPDATE, so this transaction already holds the write lock.
+        row = (
+            await self.session.execute(
+                select(User.balance_cents, User.debt_cents).where(User.id == user_id)
+            )
+        ).first()
+        if row is None or row[1] <= 0 or row[0] <= 0:
+            return
+        paid = min(row[0], row[1])
+        await self.session.execute(
+            update(User).where(User.id == user_id).values(debt_cents=User.debt_cents - paid)
+        )
+        await self._move(user_id, -paid, "debt", {"note": None}, 0)
 
     async def _move(
         self, user_id: int, delta: int, kind: OpKind, refs: dict[str, Any], earned: int
     ) -> BalanceOp | None:
         if delta == 0 and earned == 0:
             return None
+        if abs(delta) > BALANCE_MAX:
+            raise BalanceLimit
         values = {"balance_cents": User.balance_cents + delta}
         if earned:
             values["ref_earned_cents"] = User.ref_earned_cents + earned
-        stmt = update(User).where(User.id == user_id, User.balance_cents + delta >= 0)
+        new_balance = User.balance_cents + delta
+        stmt = update(User).where(User.id == user_id, new_balance >= 0, new_balance <= BALANCE_MAX)
         after = await self.session.scalar(stmt.values(**values).returning(User.balance_cents))
         if after is None:
-            if await self.session.scalar(select(User.id).where(User.id == user_id)) is None:
+            current = await self.session.scalar(
+                select(User.balance_cents).where(User.id == user_id)
+            )
+            if current is None:
                 return None
-            raise InsufficientFunds
+            raise BalanceLimit if delta > 0 else InsufficientFunds
         if delta == 0:
             return None
         op = BalanceOp(

@@ -7,6 +7,7 @@ from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.types import InlineKeyboardMarkup
 
 from shop_bot.services.actions import valid_url
+from shop_bot.services.live_screen import take_over
 from shop_bot.services.render import BtnSpec, Rows
 
 logger = logging.getLogger(__name__)
@@ -41,10 +42,13 @@ async def _copy(
     bot: Bot, user_id: int, chat_id: int, message_id: int, markup: InlineKeyboardMarkup | None
 ) -> None:
     try:
-        await bot.copy_message(user_id, chat_id, message_id, reply_markup=markup)
+        sent = await bot.copy_message(user_id, chat_id, message_id, reply_markup=markup)
     except TelegramRetryAfter as error:
         await asyncio.sleep(error.retry_after)
-        await bot.copy_message(user_id, chat_id, message_id, reply_markup=markup)
+        sent = await bot.copy_message(user_id, chat_id, message_id, reply_markup=markup)
+    # The post takes the place of the client's screen; the author's chat keeps its broadcast panel.
+    if user_id != chat_id:
+        await take_over(bot, user_id, sent.message_id)
 
 
 async def send_all(

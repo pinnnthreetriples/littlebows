@@ -25,10 +25,35 @@ from shop_bot.services import jobs
 from shop_bot.services.seed import seed
 from shop_bot.services.stars_paid import stars_paid
 from shop_bot.services.topup import new_topup
-from tests.fake_cryptobot import CB_API, CB_TOKEN, invoices, mock_cryptobot
+from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
-CONFIG = Settings(bot_token=TEST_TOKEN, cryptobot_token=CB_TOKEN, cryptobot_api_base=CB_API)
+CONFIG = Settings(bot_token=TEST_TOKEN, cryptobot_api_base=CB_API, cryptobot_token=CB_TOKEN)
+
+
+def _invoices(status_of: dict[str, str]) -> respx.Route:
+    """getInvoices answering per invoice id; `slow` ids take 1.5 s, the rest answer at once."""
+
+    async def answer(request: httpx.Request) -> httpx.Response:
+        invoice_id = str(json.loads(request.content)["invoice_ids"])
+        if status_of[invoice_id] == "slow":
+            await asyncio.sleep(1.5)
+        items = [{"invoice_id": int(invoice_id), "status": "active"}]
+        return httpx.Response(200, json={"ok": True, "result": {"items": items}})
+
+    return respx.post(f"{CB_API}/getInvoices").mock(side_effect=answer)
+
+
+async def _spend(maker: async_sessionmaker, cents: int) -> bool:
+    """A purchase-sized debit; False when SQLite's write lock was held against it."""
+    async with maker() as session:
+        uow = Uow(session)
+        try:
+            await uow.users.add_balance(77, -cents, kind="other", note="test spend")
+            await uow.commit()
+        except OperationalError:
+            return False
+        return True
 
 
 @pytest.fixture
@@ -50,7 +75,7 @@ async def maker(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
 
 @respx.mock
 async def test_expiring_job_does_not_undo_a_fresh_payment(maker: async_sessionmaker) -> None:
-    mock_cryptobot()
+    _invoices({"1": "fast"})
     async with maker() as session:
         day_ago = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
         old = TopUp(
@@ -95,8 +120,9 @@ async def test_expiring_job_does_not_undo_a_fresh_payment(maker: async_sessionma
 async def test_slow_invoice_does_not_lock_purchases(maker: async_sessionmaker) -> None:
     async def slow(_request: httpx.Request) -> httpx.Response:
         await asyncio.sleep(1.5)
+        url = "https://t.me/CryptoBot?start=IVx"
         return httpx.Response(
-            200, json={"ok": True, "result": {"invoice_id": 5, "bot_invoice_url": "u"}}
+            200, json={"ok": True, "result": {"invoice_id": 9, "bot_invoice_url": url}}
         )
 
     respx.post(f"{CB_API}/createInvoice").mock(side_effect=slow)
@@ -107,11 +133,7 @@ async def test_slow_invoice_does_not_lock_purchases(maker: async_sessionmaker) -
 
     async def spend() -> bool:
         await asyncio.sleep(0.3)
-        async with maker() as session:
-            uow = Uow(session)
-            done = await uow.users.add_balance(77, -100, kind="purchase")
-            await uow.commit()
-            return done is not None
+        return await _spend(maker, 100)
 
     _, spent = await asyncio.gather(topup(), spend())
     assert spent
@@ -122,24 +144,11 @@ def _old_and_slow_invoices() -> list[TopUp]:
     old = TopUp(user_id=77, method="cryptobot", amount_cents=100, external_id="cb:1")
     old.created_at = day_ago  # the job asks once more, then expires it: a write
     fresh = TopUp(user_id=77, method="cryptobot", amount_cents=100, external_id="cb:2")
-    return [old, fresh]  # ...and the provider is slow to answer about the fresh one
+    return [old, fresh]  # ...and CryptoBot is slow to answer about the fresh one
 
 
 def _mock_old_and_slow() -> None:
-    async def slow(_request: httpx.Request) -> httpx.Response:
-        await asyncio.sleep(1.5)
-        return httpx.Response(200, json=invoices((2, "active")))
-
-    fake = mock_cryptobot()
-    fake.by_id = {1: "active"}
-    answer_one = fake.polled.side_effect
-
-    async def poll(request: httpx.Request) -> httpx.Response:
-        if json.loads(request.content)["invoice_ids"] == "2":
-            return await slow(request)
-        return answer_one(request)  # type: ignore[misc]
-
-    fake.polled.mock(side_effect=poll)
+    _invoices({"1": "fast", "2": "slow"})
 
 
 async def _job(maker: async_sessionmaker, bot: Bot | None = None) -> None:
@@ -156,17 +165,10 @@ async def test_job_does_not_lock_purchases_while_polling(maker: async_sessionmak
 
     async def spend() -> bool:
         await asyncio.sleep(0.3)
-        async with maker() as session:
-            uow = Uow(session)
-            try:
-                done = await uow.users.add_balance(77, -100, kind="purchase") is not None
-                await uow.commit()
-            except OperationalError:
-                return False
-            return done
+        return await _spend(maker, 100)
 
     _, spent = await asyncio.gather(_job(maker), spend())
-    assert spent, "a purchase hit 'database is locked' while the job waited for the provider"
+    assert spent, "a purchase hit 'database is locked' while the job waited for CryptoBot"
 
 
 @respx.mock

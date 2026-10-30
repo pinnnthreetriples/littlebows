@@ -26,6 +26,19 @@ class ProductCb(CallbackData, prefix="p"):
     product_id: Id
 
 
+class ItemCb(CallbackData, prefix="it"):
+    """A screen button that opens one product; "Назад" on its card returns to screen `back`."""
+
+    product_id: Id
+    back: str = ""
+
+
+class VideoCb(CallbackData, prefix="v"):
+    """«Смотреть видео» on a product card: sends the product's promo video."""
+
+    product_id: Id
+
+
 class OrderCb(CallbackData, prefix="o"):
     order_id: Id
 

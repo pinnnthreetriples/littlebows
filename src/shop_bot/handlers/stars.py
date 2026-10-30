@@ -14,6 +14,7 @@ from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.stars import checkout_verdict
 from shop_bot.services.stars_paid import stars_paid
+from shop_bot.services.stars_refund import stars_refunded
 
 logger = logging.getLogger(__name__)
 
@@ -48,9 +49,18 @@ async def on_paid(message: Message, uow: Uow, config: Settings, shop_bot: Bot) -
     logger.info("Stars payment %s: %s", payment.telegram_payment_charge_id, outcome)
 
 
+async def on_refunded(message: Message, uow: Uow, config: Settings, shop_bot: Bot) -> None:
+    # Also a service message from Telegram itself: the charge id names the payment.
+    refund = message.refunded_payment
+    if refund is not None:
+        await stars_refunded(uow, shop_bot, config, refund)
+        logger.info("Stars refund %s handled", refund.telegram_payment_charge_id)
+
+
 def build_stars_router() -> Router:
     router = Router(name="stars")
     router.message.register(on_start, CommandStart())
     router.pre_checkout_query.register(on_pre_checkout)
     router.message.register(on_paid, F.successful_payment)
+    router.message.register(on_refunded, F.refunded_payment)
     return router

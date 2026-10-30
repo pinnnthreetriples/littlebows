@@ -29,11 +29,12 @@ class TopUpRepo:
         """The top-up a stars payment was credited by, if any."""
         return await self.session.scalar(select(TopUp).where(TopUp.stars_charge_id == charge_id))
 
-    async def open_for(self, user_id: int, since: datetime) -> list[TopUp]:
-        """The user's unpaid invoices created after `since`, newest first."""
+    async def open_for(self, user_id: int) -> list[TopUp]:
+        """The user's unpaid invoices, newest first; the caller drops the ones past their life.
+        Few per user: the job expires every invoice soon after its lifetime ends."""
         stmt = (
             select(TopUp)
-            .where(TopUp.user_id == user_id, TopUp.status.in_(OPEN), TopUp.created_at >= since)
+            .where(TopUp.user_id == user_id, TopUp.status.in_(OPEN))
             .order_by(TopUp.id.desc())
         )
         return list((await self.session.scalars(stmt)).all())
@@ -49,6 +50,19 @@ class TopUpRepo:
     async def expire(self, topup_id: int) -> None:
         """Only an unpaid invoice expires: a payment credited meanwhile must stay paid."""
         stmt = update(TopUp).where(TopUp.id == topup_id, TopUp.status.in_(POLLED))
+        await self.session.execute(stmt.values(status="expired"))
+
+    async def expire_stars(self, now: datetime) -> None:
+        """Stars invoices past their own lifetime. Pre-checkout refuses them from then on; a
+        payment already on its way is still credited (expired is payable)."""
+        stmt = update(TopUp).where(
+            TopUp.method == "stars", TopUp.status.in_(OPEN), TopUp.expires_at < now
+        )
+        await self.session.execute(stmt.values(status="expired"))
+
+    async def close_open_stars(self) -> None:
+        """Every open stars invoice: their star count was set at a price that just changed."""
+        stmt = update(TopUp).where(TopUp.method == "stars", TopUp.status.in_(OPEN))
         await self.session.execute(stmt.values(status="expired"))
 
     async def release(self, topup_id: int, status: str) -> None:

@@ -13,8 +13,10 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
     MessageEntity,
+    MessageId,
     PhotoSize,
     PreCheckoutQuery,
+    ReplyKeyboardMarkup,
     SuccessfulPayment,
     Update,
     User,
@@ -24,13 +26,21 @@ USER_ID = 1001
 TEST_TOKEN = "1:test"  # noqa: S105
 ADMIN_ID = 42
 MESSAGE_METHODS = {"SendMessage", "SendPhoto", "EditMessageText", "EditMessageMedia"}
+SIDE_MESSAGES = {"SendVideo"}  # sent under the screen; never the screen the tests look at
 INVOICE_LINK = "https://t.me/$stars-invoice"
+
+
+def _is_reply_keyboard(method: TelegramMethod[Any]) -> bool:
+    """A note that carries the reply keyboard is not the screen the tests look at."""
+    markup = getattr(method, "reply_markup", None)
+    return isinstance(markup, ReplyKeyboardMarkup)
 
 
 class RecordingSession(BaseSession):
     def __init__(self) -> None:
         super().__init__()
         self.calls: list[TelegramMethod[Any]] = []
+        self.sent_ids: dict[int, int] = {}  # id(call) -> id of the message it created
         self._ids = count(100)
 
     async def make_request(self, bot: Bot, method: TelegramMethod[Any], timeout: int | None = None):
@@ -41,7 +51,16 @@ class RecordingSession(BaseSession):
         if name == "GetMe":
             return User(id=1, is_bot=True, first_name="Бот", username="shop_test_bot")
         if name in MESSAGE_METHODS:
-            return self._message_for(method)
+            message = self._message_for(method)
+            if name.startswith("Send"):
+                self.sent_ids[id(method)] = message.message_id
+            return message
+        if name in SIDE_MESSAGES:
+            message = self._message_for(method)
+            self.sent_ids[id(method)] = message.message_id
+            return message
+        if name == "CopyMessage":
+            return MessageId(message_id=next(self._ids))
         if name == "CreateInvoiceLink":
             return INVOICE_LINK
         return True
@@ -52,7 +71,8 @@ class RecordingSession(BaseSession):
         inline = markup if isinstance(markup, dict) and "inline_keyboard" in markup else None
         has_photo = "photo" in fields or (fields.get("media") or {}).get("type") == "photo"
         return Message(
-            message_id=next(self._ids),
+            # An edit keeps the message's id, as in Telegram.
+            message_id=fields.get("message_id") or next(self._ids),
             date=datetime.now(),
             chat=Chat(id=fields.get("chat_id") or USER_ID, type="private"),
             text=None if has_photo else fields.get("text"),
@@ -84,7 +104,7 @@ class Chatter:
         update = Update(update_id=next(self._updates), **payload)
         await self.dp.feed_update(self.bot, update)
         for method in self.session.calls[before:]:
-            if type(method).__name__ in MESSAGE_METHODS:
+            if type(method).__name__ in MESSAGE_METHODS and not _is_reply_keyboard(method):
                 self.last = self.session._message_for(method)
 
     async def say(self, text: str, entities: list[MessageEntity] | None = None) -> None:

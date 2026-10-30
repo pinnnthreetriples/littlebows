@@ -13,6 +13,7 @@ SYS_LABELS: dict[str, str] = {
     "topup_sbp": "Пополнение по СБП",
     "check_topup": "Проверить пополнение",
     "referral": "Реферальная система",
+    "channel_copier": "Копирование каналов",
 }
 
 SLOT_LABELS: dict[str, str] = {
@@ -35,6 +36,7 @@ DESCRIBERS = {
     "screen": lambda value, titles: f"экран «{titles.get(value, value)}»",
     "sys": lambda value, _titles: f"действие «{SYS_LABELS.get(value, value)}»",
     "slot": lambda value, _titles: f"блок: {SLOT_LABELS.get(value, value)}",
+    "item": lambda value, _titles: f"товар №{value}",
 }
 
 

@@ -1,0 +1,48 @@
+# Working on shop-bot
+
+Production is @gosputinbot and @zvezdaprimee_bot on the VPS. Every change reaches it
+through this repository: branch → pull request → green CI → merge → `scripts/deploy.sh`.
+There is no other way in.
+
+## Rules
+
+1. Never commit on `main` and never push to it. Start a branch from `origin/main`:
+   `feature/…` or `fix/…`.
+2. One pull request per change. Its description says what the user sees and how it was tested.
+3. Merge only when every CI check is green: `gh pr checks <n>` exits 0. Never merge red,
+   never skip a check, never use `--admin`.
+4. Do not weaken CI to make it pass. That includes lowering `--cov-fail-under`, adding a
+   `noqa`, `ty: ignore` or a deptry exception without a comment saying why, raising the size
+   limits in `tests/architecture/test_slop.py`, and deleting or skipping tests. Fix the code.
+5. Never change files on the server by hand: no scp, rsync, tar or editing over ssh. Reading
+   logs and the database over ssh is fine. Production is updated only by
+   `scripts/deploy.sh`, which deploys `origin/main` once its CI has passed.
+6. Never commit secrets. `.env`, `data/`, `*.session` and backups stay out of git.
+
+`.claude/hooks/guard.py` enforces rules 1, 3 and 5 for Claude Code. The `via-pull-request`
+CI job turns `main` red if a commit lands without a merged pull request.
+
+## Before you push
+
+```bash
+uv lock --check && uv run ruff format --check src tests .claude/hooks && uv run ruff check src tests .claude/hooks && uv run ty check --error-on-warning && uv run deptry . && uv run pytest --cov=shop_bot --cov-fail-under=79
+```
+
+```bash
+npx --yes aislop@0.13.1 ci
+```
+
+## Deploy
+
+```bash
+bash scripts/deploy.sh
+```
+
+The script refuses anything but `origin/main` with green CI. On the server it backs up the
+code and `data/bot.db`, syncs the code, runs `uv sync`, restarts `shopbot` and writes the
+commit to `/opt/shopbot/app/DEPLOYED`. If the bot does not come up it puts the old code back.
+Migrations run when the service starts, and a rollback does not undo them. A migration that
+drops or rewrites data needs its own pull request that says so.
+
+The server: `root@144.31.102.56`, code in `/opt/shopbot/app`, systemd unit `shopbot`, logs
+in `journalctl -u shopbot`, backups in `/opt/shopbot/backups`.

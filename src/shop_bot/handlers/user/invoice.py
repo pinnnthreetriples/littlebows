@@ -7,10 +7,10 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import admin_colored, cb
 from shop_bot.keyboards.callbacks import AmountCb, SysCb, TopUpMethod
 from shop_bot.services.entities import load_entities, prepend_plain
+from shop_bot.services.lifetime import minutes_left
 from shop_bot.services.money import money
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 from shop_bot.services.screens import admin_row, compose
-from shop_bot.services.topup import minutes_left
 
 SCREEN = "topup_invoice"
 EXPIRED = "Срок действия счёта истёк. Создайте новый — это займёт секунду."
@@ -49,9 +49,8 @@ async def invoice_screen(ctx: Ctx, topup: TopUp) -> Rendered:
     fmt = await money(ctx.uow)
     stars = f" — {topup.stars:,} ⭐".replace(",", " ") if topup.stars else ""
     head = f"Счёт на {fmt(topup.amount_cents)}{stars}."
-    if topup.method != "stars":
-        left = minutes_left(topup, await ctx.uow.settings.get_int("invoice_minutes"))
-        head += f"\nСчёт действует {left} {_minutes_word(left)}."
+    left = minutes_left(topup, await ctx.uow.settings.get_int("invoice_minutes"))
+    head += f"\nСчёт действует {left} {_minutes_word(left)}."
     screen = await ctx.uow.screens.get(SCREEN)
     text, entities = prepend_plain(
         head,

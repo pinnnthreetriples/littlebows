@@ -62,22 +62,44 @@ async def test_button_text_prompt_sends_current_label(admin: Chatter) -> None:
     assert "скопируйте" in admin.text()
 
 
-def _deletes(chatter: Chatter) -> int:
-    return sum(type(c).__name__ == "DeleteMessage" for c in chatter.session.calls)
+def _deleted(chatter: Chatter) -> list[int]:
+    return [c.message_id for c in chatter.session.calls if type(c).__name__ == "DeleteMessage"]
+
+
+def _copy_id(chatter: Chatter) -> int:
+    """The message with the current text, sent just before the prompt."""
+    sent = [c for c in chatter.session.calls if type(c).__name__ == "SendMessage"]
+    return chatter.session.sent_ids[id(sent[-2])]
 
 
 async def test_copy_message_is_removed_after_cancel_and_after_input(admin: Chatter) -> None:
     await _open_main(admin)
     await admin.press("✏️ Текст")
-    before = _deletes(admin)
+    copy = _copy_id(admin)
+    assert copy not in _deleted(admin)
     await admin.press("Отмена")
-    assert _deletes(admin) == before + 1
+    assert copy in _deleted(admin)
     await admin.press("🔘 Кнопки")
     await admin.press("3. ❓ Помощь")
     await admin.press("✏️ Текст")
-    before = _deletes(admin)
+    copy = _copy_id(admin)
+    assert copy not in _deleted(admin)
     await admin.say("Справка")
-    assert _deletes(admin) == before + 1
+    assert copy in _deleted(admin)
+
+
+async def test_typed_value_is_deleted_and_panel_edited_in_place(admin: Chatter) -> None:
+    await _open_main(admin)
+    await admin.press("✏️ Текст")
+    sent = [c for c in admin.session.calls if type(c).__name__ == "SendMessage"]
+    prompt = admin.session.sent_ids[id(sent[-1])]
+    deleted = _deleted(admin).count(1)
+    await admin.say("Новый текст")
+    assert _deleted(admin).count(1) == deleted + 1
+    edits = [c for c in admin.session.calls if type(c).__name__ == "EditMessageText"]
+    assert edits[-1].message_id == prompt
+    assert admin.last.message_id == prompt
+    assert admin.text().startswith("Предпросмотр")
 
 
 async def test_undo_restores_previous_text(
@@ -164,14 +186,14 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
 async def test_screen_hub_groups_text_photo_and_buttons(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    await admin.press("Счёт на оплату")
-    assert admin.text().startswith("Экран «Счёт на оплату»")
+    await admin.press("Сумма пополнения")
+    assert admin.text().startswith("Экран «Сумма пополнения»")
     assert {"✏️ Текст", "🖼 Картинка", "🔘 Кнопки экрана"} <= set(admin.buttons())
     await admin.press("🔘 Кнопки экрана")
-    assert "⚙️ Проверить оплату" in admin.buttons()
-    await admin.press("⚙️ Проверить оплату")
+    assert "⚙️ Суммы пополнения" in admin.buttons()  # a button the bot builds itself
+    await admin.press("⚙️ Суммы пополнения")
     await admin.press("⬅️ К кнопкам экрана")
-    assert admin.text().startswith("Кнопки экрана «Счёт на оплату»")
+    assert admin.text().startswith("Кнопки экрана «Сумма пополнения»")
 
 
 async def test_screen_text_can_be_removed(admin: Chatter, client: Chatter, sessionmaker) -> None:

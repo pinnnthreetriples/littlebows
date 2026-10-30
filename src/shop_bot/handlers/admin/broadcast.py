@@ -1,9 +1,13 @@
 import asyncio
+from contextlib import suppress
 from typing import Any
 
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import (
+    SECTIONS,
     AdminInput,
     adm,
     finish_input,
@@ -13,12 +17,13 @@ from shop_bot.handlers.admin.common import (
     section,
 )
 from shop_bot.handlers.context import Ctx
-from shop_bot.handlers.ui import show
+from shop_bot.handlers.ui import put_screen, show
 from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.broadcast import parse_link_buttons, send_all
 from shop_bot.services.errors import Notice
+from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 _tasks: set[asyncio.Task] = set()
@@ -40,7 +45,8 @@ def _markup(draft: dict[str, Any]):
 async def _ask(ctx: Ctx, kind: str, prompt: str) -> Rendered:
     await ctx.state.set_state(AdminInput.value)
     await ctx.put(admin_input={"kind": kind})
-    return panel(prompt, [[cb("Отмена", home())]])
+    cancel = adm("broadcast", "draft") if kind == "broadcast_links" else home()
+    return panel(prompt, [[cb("Отмена", cancel)]])
 
 
 async def draft_panel(ctx: Ctx, draft: dict[str, Any]) -> Rendered:
@@ -48,9 +54,11 @@ async def draft_panel(ctx: Ctx, draft: dict[str, Any]) -> Rendered:
     rows: Rows = [
         [cb("🔗 Кнопки-ссылки", adm("broadcast", "links"))],
         [cb(f"🚀 Отправить всем ({len(audience)})", adm("broadcast", "confirm"), "success")],
-        [cb("Отмена", home())],
+        [cb("Отмена", adm("broadcast", "cancel"))],
     ]
-    return panel("Сообщение выше — так его увидят клиенты. Настройте и отправьте.", rows)
+    screen = panel("Сообщение выше — так его увидят клиенты. Настройте и отправьте.", rows)
+    screen.fresh = True  # the panel goes below the draft, which is the admin's own message
+    return screen
 
 
 async def _confirm(_ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
@@ -66,7 +74,13 @@ async def _send(ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
     return panel("Рассылка запущена. Пришлю отчёт, когда закончу.", [[cb("⬅️ Назад", home())]])
 
 
-DRAFT_ACTIONS = {"confirm": _confirm, "send": _send}
+async def _cancel(ctx: Ctx, draft: dict[str, Any], data: AdmCb) -> Rendered:
+    await ctx.put(broadcast=None)
+    await _forget(ctx.bot, draft)
+    return await SECTIONS["menu"](ctx, AdmCb(section="menu"))
+
+
+DRAFT_ACTIONS = {"confirm": _confirm, "send": _send, "cancel": _cancel}
 PROMPT_ACTIONS = {
     "list": ("broadcast_msg", "Пришлите сообщение для рассылки: текст, фото или видео с подписью."),
     "links": ("broadcast_links", LINKS_HINT),
@@ -80,6 +94,12 @@ async def broadcast_section(ctx: Ctx, data: AdmCb) -> Rendered:
     draft = await _draft(ctx)
     handler = DRAFT_ACTIONS.get(data.action)
     return await handler(ctx, draft, data) if handler else await draft_panel(ctx, draft)
+
+
+async def _forget(bot: Bot, draft: dict[str, Any]) -> None:
+    """The draft is the admin's own message: it goes once the broadcast is sent or cancelled."""
+    with suppress(TelegramAPIError):
+        await bot.delete_message(draft["chat_id"], draft["message_id"])
 
 
 async def _launch(ctx: Ctx, draft: dict[str, Any]) -> None:
@@ -99,7 +119,8 @@ async def _run(ctx: Ctx, draft: dict[str, Any], user_ids: list[int]) -> None:
             uow = Uow(session)
             await uow.users.mark_blocked(report.blocked)
             await uow.commit()
-    await ctx.bot.send_message(ctx.user_id, report.text())
+    await put_screen(ctx.bot, ctx.user_id, panel(report.text(), [[cb("⬅️ Назад", home())]]))
+    await _forget(ctx.bot, draft)
 
 
 @on_input("broadcast_msg")
@@ -111,8 +132,7 @@ async def on_message(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
     }
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
-    await ctx.bot.copy_message(ctx.user_id, message.chat.id, message.message_id)
-    await show(message, await draft_panel(ctx, draft), ctx.bot)
+    await show(message, await draft_panel(ctx, draft), ctx.bot, keep_input=True)
 
 
 @on_input("broadcast_links")
@@ -125,7 +145,9 @@ async def on_links(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     draft["buttons"] = [{"text": r[0].text, "url": r[0].url} for r in rows]
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
-    await ctx.bot.copy_message(
+    preview = await ctx.bot.copy_message(
         ctx.user_id, draft["chat_id"], draft["message_id"], reply_markup=_markup(draft)
     )
     await show(message, await draft_panel(ctx, draft), ctx.bot)
+    # A companion of the panel: the next screen, or the next preview, removes it.
+    await SLOTS.add(ctx.user_id, preview.message_id)

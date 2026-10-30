@@ -65,7 +65,7 @@ def _mock_cryptobot() -> FakeCryptoBot:
 
 async def _open_topups(maker: async_sessionmaker) -> list[TopUp]:
     async with maker() as session:
-        return await Uow(session).topups.open_for(USER_ID, datetime(2000, 1, 1))
+        return await Uow(session).topups.open_for(USER_ID)
 
 
 async def _status(maker: async_sessionmaker, topup_id: int) -> str:
@@ -93,6 +93,8 @@ async def _set(maker: async_sessionmaker, **values: str) -> None:
 async def _add(maker: async_sessionmaker, minutes_ago: int, n: int, status: str = "pending") -> int:
     created = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=minutes_ago)
     async with maker() as session:
+        # Like new_topup: the lifetime is fixed on the row when the invoice is issued.
+        minutes = await Uow(session).settings.get_int("invoice_minutes")
         topup = TopUp(
             user_id=USER_ID,
             method="cryptobot",
@@ -101,6 +103,7 @@ async def _add(maker: async_sessionmaker, minutes_ago: int, n: int, status: str 
             pay_url=f"https://t.me/CryptoBot?start=IV{n}",
             status=status,
             created_at=created,
+            expires_at=created + timedelta(minutes=minutes),
         )
         session.add(topup)
         await session.commit()

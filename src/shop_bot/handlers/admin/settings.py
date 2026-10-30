@@ -23,6 +23,15 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.pricing import parse_amounts
 from shop_bot.services.render import Rendered, Rows
 
+# A referrer never earns more than half of what the referee paid: above that two accounts of one
+# person turn every purchase into a big discount, and at 100% and more into free money.
+REF_MAX = 50
+# Telegram sells a star for about $0.013-0.02 and pays developers about $0.013: this range
+# allows any real price and refuses a slipped decimal point (0.13, 13, 0.0013).
+STAR_PRICE_MIN, STAR_PRICE_MAX = Decimal("0.005"), Decimal("0.05")
+# CryptoBot refuses an invoice living longer than 31 days (expires_in up to 2 678 400 s), or 0 s.
+INVOICE_MINUTES_MAX = 31 * 24 * 60
+
 
 @dataclass(frozen=True)
 class Option:
@@ -40,7 +49,10 @@ OPTIONS = (
         "star_price_usd",
         "Цена одной звезды, $",
         "price",
-        note="Сколько долларов зачисляется за звезду. Счёт округляется вверх до целой звезды.",
+        note=(
+            "Сколько долларов зачисляется за звезду, от 0.005 до 0.05. Счёт округляется вверх "
+            "до целой звезды. После изменения открытые счета в звёздах закрываются."
+        ),
     ),
     Option(
         "usd_rate_manual",
@@ -55,12 +67,17 @@ OPTIONS = (
         "amounts",
         note="Через запятую, например: 5, 10, 20, 50.",
     ),
-    Option("invoice_minutes", "Сколько минут действует счёт", "int"),
+    Option(
+        "invoice_minutes",
+        "Сколько минут действует счёт",
+        "minutes",
+        note=f"От 1 до {INVOICE_MINUTES_MAX} (31 день — предел CryptoBot).",
+    ),
     Option(
         "ref_percent",
         "Процент рефереру с покупок, %",
-        "int",
-        note="Пригласивший получает этот процент от каждой покупки своих рефералов.",
+        "percent",
+        note=f"Пригласивший получает этот процент от каждой покупки своих рефералов, 0–{REF_MAX}.",
     ),
     Option("promo_enabled", "Промокоды", "bool"),
     Option("per_page", "Товаров на странице каталога", "int"),
@@ -179,6 +196,18 @@ def _whole(raw: str) -> str:
     return raw
 
 
+def _minutes(raw: str) -> str:
+    if not raw.isdigit() or not 1 <= int(raw) <= INVOICE_MINUTES_MAX:
+        raise Notice(f"Нужно целое число минут от 1 до {INVOICE_MINUTES_MAX} (31 день).")
+    return str(int(raw))
+
+
+def _percent(raw: str) -> str:
+    if not raw.isdigit() or int(raw) > REF_MAX:
+        raise Notice(f"Нужно целое число от 0 до {REF_MAX}.")
+    return str(int(raw))
+
+
 def _rate(raw: str) -> str:
     if raw in {"", "-"}:
         return ""
@@ -193,12 +222,19 @@ def _positive_price(raw: str) -> str:
         value = Decimal(raw.replace(",", "."))
     except InvalidOperation:
         value = Decimal(0)
-    if not value.is_finite() or value <= 0:
-        raise Notice("Нужно число больше нуля, например 0.013.")
+    if not value.is_finite() or not STAR_PRICE_MIN <= value <= STAR_PRICE_MAX:
+        raise Notice(f"Нужно число от {STAR_PRICE_MIN} до {STAR_PRICE_MAX}, например 0.013.")
     return str(value)
 
 
-PARSERS = {"amounts": _amounts, "int": _whole, "float": _rate, "price": _positive_price}
+PARSERS = {
+    "amounts": _amounts,
+    "int": _whole,
+    "percent": _percent,
+    "minutes": _minutes,
+    "float": _rate,
+    "price": _positive_price,
+}
 
 
 def parse_option(option: Option, raw: str) -> str:
@@ -220,6 +256,9 @@ def parse_option(option: Option, raw: str) -> str:
 async def on_setting(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     option = BY_KEY[str(payload["key"])]
     value = parse_option(option, message.text or "")
+    if option.key == "star_price_usd" and value != await ctx.uow.settings.get(option.key):
+        # An invoice keeps the stars it was issued with: none may be paid at the old price.
+        await ctx.uow.topups.close_open_stars()
     await ctx.uow.settings.set(option.key, value)
     if option.key == "bot_description":
         await ctx.bot.set_my_description(description=value)

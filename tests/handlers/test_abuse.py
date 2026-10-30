@@ -14,7 +14,7 @@ from shop_bot.keyboards.callbacks import AdmCb, AmountCb, SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.jobs import tick
-from tests.fake_cryptobot import CB_API, CB_TOKEN, mock_cryptobot
+from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 FRIEND_ID = 2002
@@ -41,7 +41,7 @@ async def _open_count(maker) -> int:
 async def test_buyer_cannot_open_unlimited_invoices(
     bot: Bot, client: Chatter, sessionmaker, config: Settings
 ) -> None:
-    fake = mock_cryptobot()
+    fake = FakeCryptoBot()
     await client.say("/start")
     for cents in (500, 1000, 2000):
         await client.press_data(AmountCb(cents=cents, method="cryptobot").pack())
@@ -49,10 +49,11 @@ async def test_buyer_cannot_open_unlimited_invoices(
         await client.press_data(AmountCb(cents=500, method="cryptobot").pack())
         assert "Счёт на $5" in client.text()
     await client.press_data(AmountCb(cents=5000, method="cryptobot").pack())
-    assert "У вас есть неоплаченные счета:" in client.text()
-    assert "✖️ Отменить все и создать на $50" in client.buttons()
+    # No fourth invoice: the buyer sees the open ones, with a way to cancel them first.
+    assert "У вас есть неоплаченные счета" in client.text()
+    assert any(label.startswith("✖️ Отменить все и создать на $50") for label in client.buttons())
     await tick(bot, sessionmaker, config)
-    assert (await _open_count(sessionmaker), fake.created.call_count, fake.polled.call_count) == (
+    assert (await _open_count(sessionmaker), fake.create.call_count, fake.poll.call_count) == (
         3,
         3,
         3,
@@ -61,7 +62,7 @@ async def test_buyer_cannot_open_unlimited_invoices(
 
 @respx.mock
 async def test_stale_invoices_do_not_count_against_the_limit(client: Chatter, sessionmaker) -> None:
-    fake = mock_cryptobot()
+    fake = FakeCryptoBot()
     await client.say("/start")
     async with sessionmaker() as session:
         session.add_all(
@@ -75,23 +76,23 @@ async def test_stale_invoices_do_not_count_against_the_limit(client: Chatter, se
         )
         await session.commit()
     await client.press_data(AmountCb(cents=500, method="cryptobot").pack())
-    assert fake.created.call_count == 1 and "Счёт на $5" in client.text()
+    assert fake.create.call_count == 1 and "Счёт на $5" in client.text()
 
 
 @respx.mock
 async def test_invoice_and_check_buttons_have_a_cooldown(
     client: Chatter, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake = mock_cryptobot()
+    fake = FakeCryptoBot()
     monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 60.0)
     await client.say("/start")
     await client.press_data(AmountCb(cents=500, method="cryptobot").pack())
     await client.press_data(AmountCb(cents=1000, method="cryptobot").pack())
-    assert fake.created.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
+    assert fake.create.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
     check = SysCb(name="check_topup", arg=1).pack()
     await client.press_data(check)
     await client.press_data(check)
-    assert fake.polled.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
+    assert fake.poll.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
 
 
 async def _new_promo(admin: Chatter, sessionmaker) -> PromoCode:
@@ -141,7 +142,7 @@ def test_promo_lock_is_lifted_after_its_time() -> None:
 async def test_alt_account_topup_does_not_mint_money(
     dp, bot: Bot, client: Chatter, sessionmaker, config: Settings
 ) -> None:
-    mock_cryptobot().status = "paid"
+    FakeCryptoBot(status="paid")
     alt = Chatter(dp, bot, client.session, FRIEND_ID)
     await client.say("/start")
     await alt.say(f"/start ref{USER_ID}")  # the buyer's own second account

@@ -1,3 +1,6 @@
+import asyncio
+import secrets
+from collections import deque
 from typing import Any
 
 from aiogram.types import Message
@@ -16,13 +19,13 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.users import InsufficientFunds
+from shop_bot.repos.users import BalanceLimit, InsufficientFunds
 from shop_bot.services.errors import Notice
 from shop_bot.services.ledger import NOTE_MAX
 from shop_bot.services.money import money
 from shop_bot.services.notify import to_client
 from shop_bot.services.pagination import page_count
-from shop_bot.services.pricing import parse_money, usd
+from shop_bot.services.pricing import CENTS, parse_money, usd
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 FIND_PROMPT = "Пришлите ID пользователя или его @тег."
@@ -31,6 +34,14 @@ BALANCE_PROMPT = (
     "Пришлите, на сколько долларов изменить баланс: «10» — начислить, «-2.5» — списать. "
     "Покупатель получит уведомление."
 )
+# One manual change is at most $100 000, the top-up limit: a typo never mints millions.
+MANUAL_MAX = 100_000 * CENTS
+STALE = "Кнопка устарела: это изменение уже применено или отменено. Откройте пользователя заново."
+# Reading and clearing the pending change is one step: a double tap applies it once. The used
+# nonces are remembered too: aiogram's update_data is read-modify-write, so a concurrent update
+# of the same chat can write the cleared change back into the FSM data.
+_pending_lock = asyncio.Lock()
+_used: deque[str] = deque(maxlen=1000)
 REASON_PROMPT = (
     "Укажите причину изменения баланса (например, «компенсация»): её увидят только админы "
     "в журнале движений. Или нажмите «Без комментария»."
@@ -47,6 +58,11 @@ async def client_panel(ctx: Ctx, user: User) -> Rendered:
         f"Покупок: {await ctx.uow.orders.count_for(user.id)}",
         f"Приглашено: {await ctx.uow.users.referrals_count(user.id)}, "
         f"заработано на рефералах: {fmt(user.ref_earned_cents)}",
+        *(
+            [f"Долг: {fmt(user.debt_cents)} — спишется с ближайших поступлений"]
+            if user.debt_cents
+            else []
+        ),
         f"Пришёл: {user.source or '—'}, с нами с {user.created_at:%d.%m.%Y}",
     ]
     rows = [
@@ -108,8 +124,13 @@ async def clients_section(ctx: Ctx, data: AdmCb) -> Rendered:
         raise Notice("Пользователь не найден.")
     if data.action == "balance":
         return await _ask(ctx, "client_balance", BALANCE_PROMPT, user.id)
-    if data.action == "nonote":
-        await _change_balance(ctx, user, _delta_from(data.value), None)
+    if data.action != "nonote":
+        await ctx.put(balance_change=None)  # «Отмена» or any other step drops the change
+        return await client_panel(ctx, user)
+    delta = await _take_pending(ctx, user.id, data.value)
+    if delta is None:
+        raise Notice(STALE)
+    await _change_balance(ctx, user, delta, None)
     return await client_panel(ctx, user)
 
 
@@ -122,11 +143,20 @@ async def on_find(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     await show(message, await client_panel(ctx, user), ctx.bot)
 
 
-def _delta_from(value: str) -> int:
-    try:
-        return int(value)
-    except ValueError:
-        raise Notice("Кнопка устарела. Откройте пользователя заново.") from None
+async def _take_pending(ctx: Ctx, user_id: int, nonce: object) -> int | None:
+    """The change waiting for its reason, consumed: None when it is gone or not this one.
+
+    Kept apart from admin_input, which every admin button clears before its section runs."""
+    async with _pending_lock:
+        pending = await ctx.get("balance_change") or {}
+        if not nonce or nonce in _used:
+            return None
+        if pending.get("user_id") != user_id or pending.get("nonce") != nonce:
+            return None
+        _used.append(str(nonce))
+        await ctx.put(balance_change=None)
+        await finish_input(ctx)
+        return int(pending["delta"])
 
 
 @on_input("client_balance")
@@ -138,10 +168,16 @@ async def on_balance(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
     delta = -parse_money(raw[1:]) if raw.startswith(("-", "−")) else parse_money(raw)
     if delta == 0:
         raise Notice("Сумма не может быть нулевой.")
+    if abs(delta) > MANUAL_MAX:
+        raise Notice(f"Не больше {usd(MANUAL_MAX)} за одно изменение.")
     if -delta > user.balance_cents:
         raise Notice(f"Нельзя списать больше, чем на балансе ({usd(user.balance_cents)}).")
-    await ctx.put(admin_input={"kind": "client_balance_note", "user_id": user.id, "delta": delta})
-    skip = cb("Без комментария", adm("clients", "nonote", user.id, value=str(delta)), "primary")
+    nonce = secrets.token_hex(4)
+    await ctx.put(
+        admin_input={"kind": "client_balance_note", "user_id": user.id, "nonce": nonce},
+        balance_change={"user_id": user.id, "delta": delta, "nonce": nonce},
+    )
+    skip = cb("Без комментария", adm("clients", "nonote", user.id, value=nonce), "primary")
     await show(
         message,
         panel(REASON_PROMPT, [[skip], [cb("Отмена", adm("clients", "item", user.id))]]),
@@ -157,7 +193,10 @@ async def on_balance_note(message: Message, ctx: Ctx, payload: dict[str, Any]) -
     note = (message.text or "").strip()
     if not note or len(note) > NOTE_MAX:
         raise Notice(f"Причина — от 1 до {NOTE_MAX} символов.")
-    await _change_balance(ctx, user, int(payload["delta"]), note)
+    delta = await _take_pending(ctx, user.id, payload.get("nonce"))
+    if delta is None:
+        raise Notice(STALE)
+    await _change_balance(ctx, user, delta, note)
     await show(message, await client_panel(ctx, user), ctx.bot)
 
 
@@ -171,7 +210,8 @@ async def _change_balance(ctx: Ctx, user: User, delta: int, note: str | None) ->
         raise Notice(
             f"Нельзя списать больше, чем на балансе ({usd(user.balance_cents)})."
         ) from None
-    await finish_input(ctx)
+    except BalanceLimit:
+        raise Notice("Слишком большая сумма для баланса.") from None
     await ctx.uow.commit()
     await ctx.uow.refresh(user)
     verb = "пополнен" if delta >= 0 else "уменьшен"
