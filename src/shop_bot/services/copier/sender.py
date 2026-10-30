@@ -171,14 +171,15 @@ async def send_album_tails(copier: Any, tails: Sequence[tuple[str, list[Any]]]) 
             logger.error("Album caption tail failed: %s", exc)
 
 
-async def send_album_items(copier: Any, kept: Sequence[Any]) -> None:
+async def send_album_items(copier: Any, kept: Sequence[Any], paths: Sequence[str]) -> None:
     # Only the kept items: skipped and failed ones are already counted. Progress is saved per
-    # item so a restart in the middle does not post the same items again.
-    for index, message in enumerate(kept):
+    # item so a restart in the middle does not post the same items again. The files were already
+    # downloaded for the group send, so each item reuses its path instead of downloading again.
+    for index, (message, path) in enumerate(zip(kept, paths, strict=True)):
         if index:
             pause = random.uniform(copier.cfg.pace.delay_min, copier.cfg.pace.delay_max)  # noqa: S311
             await copier._pause(pause * copier.delay_multiplier)
-        await copier._send_one(message)
+        await copier._send_one(message, path)
         await copier._mark_done([message])
 
 
@@ -217,7 +218,7 @@ async def send_album_group(
         raise
     except (RPCError, OSError, ValueError, RuntimeError) as exc:
         logger.error("Album copy failed (%s), retrying item by item", exc)
-        await send_album_items(copier, kept)
+        await send_album_items(copier, kept, paths)
     finally:
         for path in paths:
             with contextlib.suppress(OSError):

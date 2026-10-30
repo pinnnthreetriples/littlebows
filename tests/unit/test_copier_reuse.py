@@ -152,3 +152,15 @@ async def test_album_fallback_sends_kept_items_and_saves_progress(tmp_path: Any)
     assert (result["copied"], result["skipped"], result["failed"]) == (2, 1, 0)
     assert 2 not in seen and saved[:2] == [1, 3]
     assert [f["file"] for f in writer.files] == [str(tmp_path / "1.jpg"), str(tmp_path / "3.jpg")]
+
+
+@pytest.mark.asyncio
+async def test_album_fallback_reuses_downloaded_files_and_removes_them(tmp_path: Any) -> None:
+    writer = AlbumFails(bot=True)
+    copier = make(FakeClient([photo(i, grouped_id=5) for i in (1, 2)]), writer)
+    seen = downloads(copier, tmp_path)
+    result = await copier.run()
+    # Each file is downloaded once for the group send and reused for the item-by-item fallback.
+    assert result["copied"] == 2 and seen == [1, 2]
+    assert [f["file"] for f in writer.files] == [str(tmp_path / "1.jpg"), str(tmp_path / "2.jpg")]
+    assert list(tmp_path.iterdir()) == []
