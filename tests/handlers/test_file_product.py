@@ -196,3 +196,50 @@ async def test_old_video_button_after_the_video_is_removed(client: Chatter, sess
     assert "Видео пока нет." in client.alerts()
     await _open_card(client)
     assert client.buttons() == ["🛒 Купить", "⬅️ Назад"]
+
+
+def _video_ids(chatter: Chatter) -> list[int]:
+    calls = [c for c in chatter.session.calls if type(c).__name__ == "SendVideo"]
+    return [chatter.session.sent_ids[id(c)] for c in calls]
+
+
+def _deleted(chatter: Chatter) -> set[int]:
+    calls = chatter.session.calls
+    return {c.message_id for c in calls if type(c).__name__ == "DeleteMessage"}
+
+
+async def test_back_removes_the_video_and_it_comes_again(client: Chatter, sessionmaker) -> None:
+    await client.say("/start")
+    product_id = await _setup(sessionmaker, 0)
+    await _set_video(sessionmaker, product_id, "VIDEO-1")
+    await _open_card(client)
+    await client.press("🎬 Смотреть видео")
+    [first] = _video_ids(client)
+    assert first not in _deleted(client)
+    await client.press("⬅️ Назад")
+    assert first in _deleted(client)
+    await client.press("💬 Парсинг лидов")
+    await client.press("🎬 Смотреть видео")
+    second = _video_ids(client)[-1]
+    assert second != first and second not in _deleted(client)
+
+
+async def test_second_press_replaces_the_video(client: Chatter, sessionmaker) -> None:
+    await client.say("/start")
+    product_id = await _setup(sessionmaker, 0)
+    await _set_video(sessionmaker, product_id, "VIDEO-1")
+    await _open_card(client)
+    await client.press("🎬 Смотреть видео")
+    await client.press("🎬 Смотреть видео")
+    first, second = _video_ids(client)
+    assert first in _deleted(client) and second not in _deleted(client)
+
+
+async def test_buy_removes_the_video(client: Chatter, sessionmaker) -> None:
+    await client.say("/start")
+    product_id = await _setup(sessionmaker, 0)
+    await _set_video(sessionmaker, product_id, "VIDEO-1")
+    await _open_card(client)
+    await client.press("🎬 Смотреть видео")
+    await client.press("🛒 Купить")
+    assert _video_ids(client)[0] in _deleted(client)

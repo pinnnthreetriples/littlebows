@@ -18,6 +18,7 @@ from shop_bot.keyboards.callbacks import (
 )
 from shop_bot.services.entities import load_entities, prepend_plain, shift_entities, utf16_len
 from shop_bot.services.errors import Notice
+from shop_bot.services.live_screen import SLOTS, take_over
 from shop_bot.services.money import Money, money
 from shop_bot.services.pagination import paginate
 from shop_bot.services.render import Rendered, Rows
@@ -176,14 +177,18 @@ async def on_item(query: CallbackQuery, callback_data: ItemCb, **data: object) -
 
 
 async def on_video(query: CallbackQuery, callback_data: VideoCb, **data: object) -> None:
-    """Sent as a new message under the card, so the card and its «Купить» stay in place."""
+    """Sent under the card, so the card and its «Купить» stay in place. The video belongs to the
+    card: the next screen («Назад», «Купить») removes it, a second press replaces it."""
     ctx = make_ctx(query, data)
     product = await ctx.uow.catalog.product(callback_data.product_id)
     if product is None or not product.video_file_id or (not product.active and not ctx.edit_mode):
         await query.answer(NO_VIDEO, show_alert=True)
         return
     await query.answer()
-    await ctx.bot.send_video(ctx.user_id, product.video_file_id, supports_streaming=True)
+    if query.message is not None:
+        await take_over(ctx.bot, ctx.user_id, query.message.message_id)
+    video = await ctx.bot.send_video(ctx.user_id, product.video_file_id, supports_streaming=True)
+    await SLOTS.add(ctx.user_id, video.message_id)
 
 
 def register(router: Router) -> None:

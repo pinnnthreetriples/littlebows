@@ -26,6 +26,7 @@ USER_ID = 1001
 TEST_TOKEN = "1:test"  # noqa: S105
 ADMIN_ID = 42
 MESSAGE_METHODS = {"SendMessage", "SendPhoto", "EditMessageText", "EditMessageMedia"}
+SIDE_MESSAGES = {"SendVideo"}  # sent under the screen; never the screen the tests look at
 INVOICE_LINK = "https://t.me/$stars-invoice"
 
 
@@ -53,6 +54,10 @@ class RecordingSession(BaseSession):
             message = self._message_for(method)
             if name.startswith("Send"):
                 self.sent_ids[id(method)] = message.message_id
+            return message
+        if name in SIDE_MESSAGES:
+            message = self._message_for(method)
+            self.sent_ids[id(method)] = message.message_id
             return message
         if name == "CopyMessage":
             return MessageId(message_id=next(self._ids))
