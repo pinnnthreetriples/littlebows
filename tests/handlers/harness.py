@@ -118,9 +118,11 @@ class Chatter:
         if self.auto_lang and self.auto_lang in self.buttons():
             await self.press(self.auto_lang)
 
-    async def say(self, text: str, entities: list[MessageEntity] | None = None) -> None:
+    async def say(
+        self, text: str, entities: list[MessageEntity] | None = None, message_id: int = 1
+    ) -> None:
         message = Message(
-            message_id=1,
+            message_id=message_id,
             date=datetime.now(),
             chat=Chat(id=self.user_id, type="private"),
             from_user=self._user(),

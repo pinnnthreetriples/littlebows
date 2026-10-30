@@ -18,6 +18,7 @@ from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb, NavCb
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import LANGS, current, using
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 
@@ -70,12 +71,34 @@ async def screens_list(ctx: Ctx, data: AdmCb) -> Rendered:
         [cb(s.title or s.key, EditCb(action="hub", screen_id=s.id).pack())]
         for s in await ctx.uow.screens.all()
     ]
+    rows.insert(0, [cb(f"🌐 Язык правки: {LANGS[current()]}", adm("editlang"), "primary")])
     rows.append([cb("⬅️ В админку", home())])
     text = (
         "Тексты и кнопки. Выберите экран — в нём меняются текст, картинка и каждая кнопка.\n"
-        "Экраны идут в том порядке, как их проходит покупатель."
+        "Экраны идут в том порядке, как их проходит покупатель.\n"
+        f"Тексты и надписи кнопок правятся на языке {LANGS[current()]}; цвета, иконки, "
+        "картинки и действия — общие для всех языков."
     )
     return panel(text, rows)
+
+
+@section("editlang")
+async def edit_language(ctx: Ctx, data: AdmCb) -> Rendered:
+    """The admin edits the language they view the shop in: switching here switches both."""
+    if data.action == "set" and data.value in LANGS:
+        user = await ctx.uow.users.get(ctx.user_id)
+        if user is None:
+            raise Notice("Сначала нажмите /start.")
+        user.lang = data.value
+        with using(data.value):
+            return await screens_list(ctx, AdmCb(section="screens"))
+    flags = [
+        cb(name, adm("editlang", "set", value=code), "success" if code == current() else None)
+        for code, name in LANGS.items()
+    ]
+    rows = [flags[i : i + 2] for i in range(0, len(flags), 2)]
+    rows.append([cb("⬅️ К экранам", adm("screens"))])
+    return panel("На каком языке править тексты и надписи кнопок?", rows)
 
 
 async def on_admin(message: Message, **data: Any) -> None:
