@@ -14,7 +14,7 @@ from shop_bot.handlers.user.invoice import expired_screen
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.jobs import tick
-from tests.fake_cryptobot import CB_API, CB_TOKEN, mock_cryptobot
+from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 
@@ -53,7 +53,7 @@ async def test_fresh_topup_screen_has_no_crypto_button(client: Chatter, sessionm
 
 @respx.mock
 async def test_poller_ignores_legacy_crypto_rows(bot: Bot, sessionmaker, config: Settings) -> None:
-    fake = mock_cryptobot()
+    fake = FakeCryptoBot()
     topup_ids = [await _add_legacy(sessionmaker, "failed")]
     async with sessionmaker() as session:  # even an unfinished one is left alone, not polled
         pending = TopUp(user_id=USER_ID, method="crypto", amount_cents=500, external_id="orb:t2")
@@ -61,7 +61,7 @@ async def test_poller_ignores_legacy_crypto_rows(bot: Bot, sessionmaker, config:
         await session.commit()
         topup_ids.append(pending.id)
     await tick(bot, sessionmaker, config)
-    assert not fake.polled.called and respx.calls.call_count == 0
+    assert not fake.poll.called and respx.calls.call_count == 0
     async with sessionmaker() as session:
         rows = [await Uow(session).topups.get(n) for n in topup_ids]
     assert [r.status for r in rows if r] == ["failed", "pending"]
