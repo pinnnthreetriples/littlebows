@@ -17,6 +17,9 @@ class Product(ButtonLook, Base):
     name_entities: Mapped[list[dict]] = mapped_column(JSON, default=list)
     description: Mapped[str] = mapped_column(Text, default="")
     entities: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    # Translations: {"de": {"name", "name_entities", "description", "entities"}}, each optional;
+    # the columns above are Russian.
+    texts: Mapped[dict[str, dict]] = mapped_column(JSON, default=dict, server_default="{}")
     photo_file_id: Mapped[str | None] = mapped_column(String(256))
     price_cents: Mapped[int] = mapped_column(Integer, default=0)
     delivery: Mapped[str] = mapped_column(String(8), default="manual")

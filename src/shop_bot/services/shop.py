@@ -8,7 +8,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.repos.users import InsufficientFunds
 from shop_bot.services.entities import first_custom_emoji_id, load_entities, strip_custom_emoji
 from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import BASE, current, mark, t
+from shop_bot.services.i18n import BASE, current, mark, product_text, t
 from shop_bot.services.pricing import Promo, Quote, make_quote, percent_of, usd
 from shop_bot.services.promo import active_promo
 
@@ -54,13 +54,14 @@ async def set_label(uow: Uow, key: str, text: str, entities: list[dict]) -> None
 
 
 def button_name(product: Product) -> str:
-    return strip_custom_emoji(product.name, product.name_entities) or product.name
+    name, entities = product_text(product, "name")
+    return strip_custom_emoji(name, entities) or name
 
 
 def button_icon(product: Product) -> str | None:
     if product.icon_emoji_id:
         return product.icon_emoji_id
-    return first_custom_emoji_id(load_entities(product.name_entities))
+    return first_custom_emoji_id(load_entities(product_text(product, "name")[1]))
 
 
 async def quote_for(

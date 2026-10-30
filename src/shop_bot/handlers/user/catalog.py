@@ -18,7 +18,7 @@ from shop_bot.keyboards.callbacks import (
 )
 from shop_bot.services.entities import load_entities, prepend_plain, shift_entities, utf16_len
 from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import mark, t
+from shop_bot.services.i18n import mark, product_text, t
 from shop_bot.services.live_screen import SLOTS, take_over
 from shop_bot.services.pagination import paginate
 from shop_bot.services.pricing import usd
@@ -84,14 +84,15 @@ async def current_product(ctx: Ctx) -> Product:
 
 async def card_head(ctx: Ctx, product: Product) -> tuple[str, list[MessageEntity]]:
     caption, caption_entities = await label(ctx.uow, "price_label")
-    lines = [product.name, f"{caption} {usd(product.price_cents)}"]
+    name, name_entities = product_text(product, "name")
+    lines = [name, f"{caption} {usd(product.price_cents)}"]
     if product.delivery == "auto":
         left = await ctx.uow.catalog.stock_left(product.id)
         lines.append(t("В наличии: {left} шт.", left=left) if left else t("Сейчас нет в наличии"))
     if not product.active:
         lines.append("🙈 Скрыт от покупателей")
-    entities = shift_entities(product.name_entities, 0)
-    entities += shift_entities(caption_entities, utf16_len(product.name) + 1)
+    entities = shift_entities(name_entities, 0)
+    entities += shift_entities(caption_entities, utf16_len(name) + 1)
     return "\n".join(lines), entities
 
 
@@ -100,7 +101,8 @@ async def product_view(ctx: Ctx) -> Rendered:
     product = await current_product(ctx)
     await ctx.put(product_id=product.id)
     head, head_entities = await card_head(ctx, product)
-    text, entities = prepend_plain(head, product.description, load_entities(product.entities))
+    description, raw = product_text(product, "desc")
+    text, entities = prepend_plain(head, description, load_entities(raw))
     body = (text, head_entities + entities)
     rendered = await compose(
         ctx.uow,
