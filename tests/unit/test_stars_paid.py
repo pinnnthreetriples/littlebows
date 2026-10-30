@@ -157,5 +157,5 @@ async def test_buyer_hears_from_the_shop_bot(sessionmaker: async_sessionmaker) -
     bot = recording_bot()
     async with sessionmaker() as session:
         await stars_paid(Uow(session), bot, CONFIG, payment(f"topup-{topup_id}", "c"), OWNER)
-    assert sent(bot, OWNER) == ["✅ Баланс пополнен на $10 (≈ 1 000 ₽)."]
+    assert sent(bot, OWNER) == ["✅ Баланс пополнен на $10."]
     assert await topup_count(sessionmaker) == 1  # the invoice itself, no extra row

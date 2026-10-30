@@ -7,8 +7,8 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.entities import join_lines, labelled
 from shop_bot.services.errors import Notice
 from shop_bot.services.goods import goods_screen
-from shop_bot.services.money import money
 from shop_bot.services.notify import order_to_admins, referral_paid
+from shop_bot.services.pricing import usd
 from shop_bot.services.promo import promo_label
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import admin_row, compose
@@ -46,21 +46,20 @@ async def _confirmation(ctx: Ctx, notice: str = "") -> Rendered:
     user = await _user(ctx)
     quote, promo = await quote_for(ctx.uow, user, product, ctx.now())
     await ctx.put(product_id=product.id, confirm={"product": product.id, "total": quote.total})
-    fmt = await money(ctx.uow)
     uow = ctx.uow
     lines = [(notice, [])] if notice else []
     lines += [
         labelled(await label(uow, "label_product"), product.name, product.name_entities),
-        labelled(await label(uow, "price_label"), fmt(quote.price)),
+        labelled(await label(uow, "price_label"), usd(quote.price)),
     ]
     if promo is not None:
-        lines.append((f"Промокод {promo_label(promo)}: −{fmt(quote.discount)}", []))
+        lines.append((f"Промокод {promo_label(promo)}: −{usd(quote.discount)}", []))
     lines += [
-        labelled(await label(uow, "label_total"), fmt(quote.total)),
-        labelled(await label(uow, "label_balance"), fmt(user.balance_cents)),
+        labelled(await label(uow, "label_total"), usd(quote.total)),
+        labelled(await label(uow, "label_balance"), usd(user.balance_cents)),
     ]
     if user.balance_cents < quote.total:
-        short = fmt(quote.total - user.balance_cents)
+        short = usd(quote.total - user.balance_cents)
         lines.append(labelled(await label(uow, "label_short"), f"{short} — пополните баланс."))
     tail, tail_entities = join_lines(lines)
     return await compose(

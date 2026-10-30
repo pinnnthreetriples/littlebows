@@ -101,7 +101,7 @@ async def _choose_stars(chatter: Chatter) -> None:
     await chatter.press("⭐ Звёзды")
 
 
-async def _invoice(client: Chatter, amount: str = "$10 ") -> None:
+async def _invoice(client: Chatter, amount: str = "$10") -> None:
     await _choose_stars(client)
     await client.press(amount)
 
@@ -111,7 +111,7 @@ async def test_invoice_link_is_issued_by_the_stars_bot(
 ) -> None:
     await _set(sessionmaker, usd_rate_manual="100")
     await _invoice(client)
-    assert "Счёт на $10 (≈ 1 000 ₽) — 770 ⭐" in client.text()
+    assert "Счёт на $10 — 770 ⭐" in client.text()
     links = [c for c in payer.session.calls if type(c).__name__ == "CreateInvoiceLink"]
     assert len(links) == 1 and links[0].currency == "XTR" and links[0].provider_token is None
     assert links[0].payload == "topup-1" and [p.amount for p in links[0].prices] == [770]
@@ -156,7 +156,7 @@ async def test_payment_credits_once_and_notifies(
     assert await _balance(sessionmaker, FRIEND_ID) == (1000, 0)
     assert await _balance(sessionmaker, USER_ID) == (0, 0)  # referrers earn on purchases
     assert (await _topup(sessionmaker, 1)).stars_charge_id == "charge-1"
-    assert _sent(friend, FRIEND_ID).count("✅ Баланс пополнен на $10 (≈ 1 000 ₽).") == 1
+    assert _sent(friend, FRIEND_ID).count("✅ Баланс пополнен на $10.") == 1
     assert sum("💰 Пополнение $10" in t for t in _sent(client, ADMIN_ID)) == 1
     assert not any("начислено" in t for t in _sent(client, USER_ID))
     assert _sent(payer, FRIEND_ID) == []  # the client hears only from the shop bot
@@ -178,7 +178,7 @@ async def test_second_payment_for_a_paid_invoice_is_credited_once_and_flagged(
     flagged = [t for t in _sent(client, ADMIN_ID) if "charge-2" in t]
     assert len(flagged) == 1 and "закрытому счёту №1" in flagged[0]
     assert sum("💰 Пополнение" in t for t in _sent(client, ADMIN_ID)) == 2
-    assert _sent(client, USER_ID).count("✅ Баланс пополнен на $10 (≈ 1 000 ₽).") == 2
+    assert _sent(client, USER_ID).count("✅ Баланс пополнен на $10.") == 2
 
 
 async def test_payment_that_does_not_match_the_invoice_is_worth_only_its_stars(

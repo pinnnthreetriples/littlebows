@@ -14,7 +14,6 @@ from shop_bot.payments.credit import Credit
 from shop_bot.services import throttle, topup_cancel
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import minutes_left, time_left
-from shop_bot.services.money import money
 from shop_bot.services.notify import topup_credited, topup_underpaid
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import BtnSpec, Rendered
@@ -42,12 +41,11 @@ def _resume_row(topup: TopUp) -> list[BtnSpec]:
 
 async def limit_screen(ctx: Ctx, cents: int, method: TopUpMethod) -> Rendered:
     """The open invoices under the screen's text; their buttons fill its two slots."""
-    fmt = await money(ctx.uow)
     minutes = await ctx.uow.settings.get_int("invoice_minutes")
     every = await open_topups(ctx.uow, ctx.user_id)
     shown = [t for t in every if resumable(t, minutes)][:SHOWN_MAX]
     lines = [
-        f"• {fmt(topup.amount_cents)} — действует ещё {minutes_left(topup, minutes)} мин"
+        f"• {usd(topup.amount_cents)} — действует ещё {minutes_left(topup, minutes)} мин"
         for topup in shown
     ]
     label = "Отменить все и создать" if len(every) > 1 else "Отменить и создать"

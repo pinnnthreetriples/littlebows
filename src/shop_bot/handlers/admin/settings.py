@@ -1,4 +1,3 @@
-import math
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -56,12 +55,6 @@ OPTIONS = (
             "Сколько долларов зачисляется за звезду, от 0.005 до 0.05. Счёт округляется вверх "
             "до целой звезды. После изменения открытые счета в звёздах закрываются."
         ),
-    ),
-    Option(
-        "usd_rate_manual",
-        "Курс рубля для цен в скобках",
-        "float",
-        note="Сколько рублей за доллар. Пусто — курс ЦБ РФ, обновляется раз в час.",
     ),
     Option("topup_min_usd", "Минимальное пополнение, $", "int"),
     Option(
@@ -128,7 +121,6 @@ GROUPS = {
             "cryptobot_enabled",
             "stars_enabled",
             "star_price_usd",
-            "usd_rate_manual",
             "topup_min_usd",
             "topup_amounts",
             "invoice_minutes",
@@ -224,15 +216,6 @@ def _percent(raw: str) -> str:
     return str(int(raw))
 
 
-def _rate(raw: str) -> str:
-    if raw in {"", "-"}:
-        return ""
-    value = float(raw.replace(",", "."))
-    if not math.isfinite(value) or value <= 0:
-        raise Notice("Нужно число больше нуля, например 92.5. Пусто или «-» — курс ЦБ РФ.")
-    return str(value)
-
-
 def _positive_price(raw: str) -> str:
     try:
         value = Decimal(raw.replace(",", "."))
@@ -262,7 +245,6 @@ PARSERS = {
     "int": _whole,
     "percent": _percent,
     "minutes": _minutes,
-    "float": _rate,
     "price": _positive_price,
 }
 

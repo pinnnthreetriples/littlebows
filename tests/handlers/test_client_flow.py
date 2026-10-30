@@ -40,7 +40,7 @@ async def test_catalog_pages_and_marks_sold_out(client: Chatter) -> None:
     await client.say("/start")
     await client.press("🛍 Каталог товаров")
     assert "1 / 2" in client.buttons()
-    assert "Товар 2 — $2 (≈ 200 ₽)" in client.buttons()
+    assert "Товар 2 — $2" in client.buttons()
     await client.press("▶️")
     assert "2 / 2" in client.buttons()
     assert any(b.startswith("Товар 12") for b in client.buttons())
@@ -50,7 +50,7 @@ async def test_product_card_has_buy_and_back(client: Chatter) -> None:
     await client.say("/start")
     await client.press("🛍 Каталог товаров")
     await client.press("Товар 3")
-    assert "Цена: $3 (≈ 300 ₽)" in client.text()
+    assert "Цена: $3" in client.text()
     assert "В наличии: 3 шт." in client.text()
     assert client.buttons() == ["🛒 Купить", "Назад"]
     await client.press("Назад")
@@ -63,7 +63,7 @@ async def test_buy_from_stock_delivers_instantly(client: Chatter, sessionmaker) 
     await client.press("🛍 Каталог товаров")
     await client.press("Товар 3")
     await client.press("🛒 Купить")
-    assert "К оплате: $3 (≈ 300 ₽)" in client.text()
+    assert "К оплате: $3" in client.text()
     await client.press("✅ Оплатить с баланса")
     assert "DEMO-3-1" in client.text()
     assert await _balance(sessionmaker, USER_ID) == 700
@@ -96,7 +96,7 @@ async def test_not_enough_balance_is_explained(client: Chatter, sessionmaker) ->
     await client.press("🛍 Каталог товаров")
     await client.press("Товар 1 ")
     await client.press("🛒 Купить")
-    assert "Не хватает $1 (≈ 100 ₽)" in client.text()
+    assert "Не хватает $1" in client.text()
     await client.press("✅ Оплатить с баланса")
     assert any("Недостаточно средств" in a for a in client.alerts())
     async with sessionmaker() as session:
@@ -121,7 +121,7 @@ async def test_profile_shows_user_data(client: Chatter, sessionmaker) -> None:
     await client.press("👤 Профиль")
     text = client.text()
     assert "Имя: Тест" in text and f"ID: {USER_ID}" in text and "Тег: @tester" in text
-    assert "Баланс: $15 (≈ 1 500 ₽)" in text and "Покупок: 0" in text
+    assert "Баланс: $15" in text and "Покупок: 0" in text
     assert {
         "📜 История заказов",
         "🎟 Активация промокода",

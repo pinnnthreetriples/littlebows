@@ -5,8 +5,14 @@ import pytest
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.money import Money
-from shop_bot.services.pricing import Promo, make_quote, parse_amounts, parse_money, percent_of
+from shop_bot.services.pricing import (
+    Promo,
+    make_quote,
+    parse_amounts,
+    parse_money,
+    percent_of,
+    usd,
+)
 from shop_bot.services.shop import buy, refund
 
 NOW = datetime(2026, 10, 25, 12, 0)
@@ -43,9 +49,9 @@ def test_helpers() -> None:
         parse_money("1.234")
 
 
-def test_money_shows_dollars_and_roubles() -> None:
-    assert Money(92.5)(1250) == "$12.50 (≈ 1 156 ₽)"
-    assert Money(None)(300000) == "$3 000"
+def test_prices_are_shown_in_dollars_only() -> None:
+    assert usd(1250) == "$12.50"
+    assert usd(300000) == "$3 000"
 
 
 async def test_buy_takes_one_stock_item(uow: Uow) -> None:

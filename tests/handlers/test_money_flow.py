@@ -60,14 +60,14 @@ async def test_crypto_topup_credits_balance(client: Chatter, sessionmaker) -> No
     await _set(sessionmaker, usd_rate_manual="100")
     fake = FakeCryptoBot()
     await _open_amounts(client)
-    await client.press("$10 ")
-    assert "Счёт на $10 (≈ 1 000 ₽)" in client.text()
+    await client.press("$10")
+    assert "Счёт на $10" in client.text()
     await client.press("🔄 Проверить оплату")
     assert any("ещё не поступила" in a for a in client.alerts())
     fake.status = "paid"
     await client.press("🔄 Проверить оплату")
-    assert "Баланс: $10 (≈ 1 000 ₽)" in client.text()
-    assert any("Пополнение $10 (≈ 1 000 ₽)" in t for t in _sent_to(client, ADMIN_ID))
+    assert "Баланс: $10" in client.text()
+    assert any("Пополнение $10" in t for t in _sent_to(client, ADMIN_ID))
     assert (await _user(sessionmaker, USER_ID)).balance_cents == 1000
 
 
@@ -80,7 +80,7 @@ async def test_custom_amount_and_minimum(client: Chatter, sessionmaker) -> None:
     sent = [c.text or "" for c in client.session.calls if type(c).__name__ == "SendMessage"]
     assert any("Минимальная сумма" in t for t in sent)
     await client.say("15")
-    assert "Счёт на $15 (≈ 1 500 ₽)" in client.text()
+    assert "Счёт на $15" in client.text()
 
 
 def _cb_invoices(status: str) -> dict:
@@ -110,7 +110,7 @@ async def test_cryptobot_topup_credits_balance(
     await client.press("💳 Пополнить баланс")
     await client.press("🤖 CryptoBot")
     await client.say("12.5")
-    assert "Счёт на $12.50 (≈ 1 250 ₽)" in client.text()
+    assert "Счёт на $12.50" in client.text()
     request = created.calls[0].request
     assert request.headers["Crypto-Pay-API-Token"] == CB_TOKEN
     sent = request.content.replace(b" ", b"")
@@ -122,7 +122,7 @@ async def test_cryptobot_topup_credits_balance(
     assert (await _user(sessionmaker, USER_ID)).balance_cents == 1250
     await client.press("💳 Пополнить баланс")
     await client.press("🤖 CryptoBot")
-    await client.press("$5 ")
+    await client.press("$5")
     await tick(bot, sessionmaker, config)
     assert (await _user(sessionmaker, USER_ID)).balance_cents == 1250 + 500
 
@@ -147,7 +147,7 @@ async def test_referrer_earns_on_purchases_not_topups(
     await friend.press("👤 Профиль")
     await friend.press("💳 Пополнить баланс")
     await friend.press("🤖 CryptoBot")
-    await friend.press("$20 ")
+    await friend.press("$20")
     await tick(bot, sessionmaker, config)
     assert (await _user(sessionmaker, FRIEND_ID)).balance_cents == 2000
     assert (await _user(sessionmaker, USER_ID)).balance_cents == 0
@@ -226,7 +226,7 @@ async def test_promo_gives_discount_once(admin: Chatter, client: Chatter, sessio
     await client.press("🛍 Каталог товаров")
     await client.press("Товар 5")
     await client.press("🛒 Купить")
-    assert "−$1 (≈ 100 ₽)" in client.text() and "К оплате: $4 (≈ 400 ₽)" in client.text()
+    assert "−$1" in client.text() and "К оплате: $4" in client.text()
     await client.press("✅ Оплатить с баланса")
     assert (await _user(sessionmaker, USER_ID)).balance_cents == 600
     await client.press("🏠 В главное меню")

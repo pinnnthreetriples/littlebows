@@ -9,19 +9,10 @@ from sqlalchemy.pool import StaticPool
 from shop_bot.config import Settings
 from shop_bot.db.base import Base
 from shop_bot.db.session import make_engine, make_sessionmaker
-from shop_bot.payments.rates import RATES
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.seed import seed
-
-
-@pytest.fixture(autouse=True)
-def rouble_rate(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fixed_rate() -> float:
-        return 100.0
-
-    monkeypatch.setattr(RATES, "cbr_usd", fixed_rate)
 
 
 @pytest.fixture(autouse=True)

@@ -54,12 +54,12 @@ async def test_admin_changes_client_balance(
     assert "причину" in admin.text() and "Без комментария" in admin.buttons()
     assert await _ops(sessionmaker) == []  # nothing moves before the reason is given
     await admin.say("компенсация")
-    assert "Баланс: $7.50 (≈ 750 ₽)" in admin.text()
+    assert "Баланс: $7.50" in admin.text()
     assert await _ops(sessionmaker) == [(750, 750, "admin", ADMIN_ID, "компенсация")]
     await admin.press("💰 Изменить баланс")
     await admin.say("-2")
     await admin.press("Без комментария")
-    assert "Баланс: $5.50 (≈ 550 ₽)" in admin.text()
+    assert "Баланс: $5.50" in admin.text()
     assert (await _ops(sessionmaker))[-1] == (-200, 550, "admin", ADMIN_ID, None)
     await admin.press("💰 Изменить баланс")
     await admin.say("-10")

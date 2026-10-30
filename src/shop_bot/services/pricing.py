@@ -76,7 +76,3 @@ def usd(cents: int) -> str:
     dollars, rest = divmod(abs(cents), CENTS)
     text = "$" + f"{dollars:,}".replace(",", " ") + (f".{rest:02d}" if rest else "")
     return f"−{text}" if cents < 0 else text
-
-
-def rub(amount: float) -> str:
-    return f"{round(amount):,}".replace(",", " ") + " ₽"

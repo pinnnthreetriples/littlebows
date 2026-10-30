@@ -37,7 +37,7 @@ async def test_card_edits_change_only_that_product(
     )
     assert second.photo_file_id is None and screen.photo_file_id is None
     await _open_card(client, "Товар 1 ")
-    assert "Ключ Steam на 1 игру" in client.text() and "$14.90 (≈ 1 490 ₽)" in client.text()
+    assert "Ключ Steam на 1 игру" in client.text() and "$14.90" in client.text()
 
 
 async def test_add_and_delete_product_from_catalog(
@@ -98,7 +98,7 @@ async def test_sold_out_product_cannot_be_bought(client: Chatter, admin: Chatter
     await admin.press("🧹 Очистить склад")
     await client.say("/start")
     await client.press("🛍 Каталог товаров")
-    assert "Товар 1 — $1 (≈ 100 ₽) · нет в наличии" in client.buttons()
+    assert "Товар 1 — $1 · нет в наличии" in client.buttons()
     await client.press("Товар 1 ")
     await client.press("🛒 Купить")
     assert any("закончился" in a for a in client.alerts())
@@ -152,7 +152,7 @@ async def test_rename_product_from_card_and_admin(
     assert admin.text().startswith("Ключ Steam")
     await client.say("/start")
     await client.press("🛍 Каталог товаров")
-    assert {"Подписка Netflix — $1 (≈ 100 ₽)", "Ключ Steam — $2 (≈ 200 ₽)"} <= set(client.buttons())
+    assert {"Подписка Netflix — $1", "Ключ Steam — $2"} <= set(client.buttons())
 
 
 async def test_wizard_manual_product_and_cancel(
@@ -182,7 +182,7 @@ async def test_wizard_manual_product_and_cancel(
     await client.say("/start")
     await client.press("🛍 Каталог товаров")
     await client.press("▶️")
-    assert "Аккаунт под заказ — $25 (≈ 2 500 ₽)" in client.buttons()
+    assert "Аккаунт под заказ — $25" in client.buttons()
 
 
 async def test_stock_from_txt_file(admin: Chatter, sessionmaker, monkeypatch) -> None:
