@@ -7,6 +7,7 @@ from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.types import InlineKeyboardMarkup
 
 from shop_bot.services.actions import valid_url
+from shop_bot.services.i18n import BASE, chain
 from shop_bot.services.live_screen import take_over
 from shop_bot.services.render import BtnSpec, Rows
 
@@ -51,15 +52,23 @@ async def _copy(
         await take_over(bot, user_id, sent.message_id)
 
 
+def message_for(lang: str | None, base: int, variants: dict[str, int]) -> int:
+    """The admin's message in the user's language, else in English, else the main one."""
+    for code in chain(lang or BASE):
+        if code in variants:
+            return variants[code]
+    return base
+
+
 async def send_all(
     bot: Bot,
-    user_ids: list[int],
+    targets: list[tuple[int, int]],
     chat_id: int,
-    message_id: int,
     markup: InlineKeyboardMarkup | None,
 ) -> Report:
+    """`targets` are (user id, id of the admin's message that user gets)."""
     report = Report()
-    for user_id in user_ids:
+    for user_id, message_id in targets:
         try:
             await _copy(bot, user_id, chat_id, message_id, markup)
             report.delivered += 1

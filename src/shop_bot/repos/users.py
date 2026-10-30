@@ -153,6 +153,11 @@ class UserRepo:
         stmt = select(User.id).where(User.blocked.is_(False))
         return list((await self.session.scalars(stmt)).all())
 
+    async def audience_langs(self) -> list[tuple[int, str | None]]:
+        """Who a broadcast reaches, with the language each one chose (None: not chosen)."""
+        stmt = select(User.id, User.lang).where(User.blocked.is_(False))
+        return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
+
     async def mark_blocked(self, user_ids: list[int]) -> None:
         if user_ids:
             await self.session.execute(

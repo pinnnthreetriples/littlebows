@@ -21,8 +21,9 @@ from shop_bot.handlers.ui import put_screen, show
 from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
-from shop_bot.services.broadcast import parse_link_buttons, send_all
+from shop_bot.services.broadcast import message_for, parse_link_buttons, send_all
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import BASE, LANGS
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
@@ -34,7 +35,7 @@ async def _draft(ctx: Ctx) -> dict[str, Any]:
     draft = await ctx.get("broadcast")
     if not draft:
         raise Notice("Сначала пришлите сообщение для рассылки.")
-    return dict(draft)
+    return {"variants": {}} | dict(draft)  # a draft kept from before languages has none
 
 
 def _markup(draft: dict[str, Any]):
@@ -42,10 +43,10 @@ def _markup(draft: dict[str, Any]):
     return to_markup(rows)
 
 
-async def _ask(ctx: Ctx, kind: str, prompt: str) -> Rendered:
+async def _ask(ctx: Ctx, kind: str, prompt: str, **extra: str) -> Rendered:
     await ctx.state.set_state(AdminInput.value)
-    await ctx.put(admin_input={"kind": kind})
-    cancel = adm("broadcast", "draft") if kind == "broadcast_links" else home()
+    await ctx.put(admin_input={"kind": kind, **extra})
+    cancel = home() if kind == "broadcast_msg" else adm("broadcast", "draft")
     return panel(prompt, [[cb("Отмена", cancel)]])
 
 
@@ -53,10 +54,17 @@ async def draft_panel(ctx: Ctx, draft: dict[str, Any]) -> Rendered:
     audience = await ctx.uow.users.audience()
     rows: Rows = [
         [cb("🔗 Кнопки-ссылки", adm("broadcast", "links"))],
+        [cb("🌐 Текст на другом языке", adm("broadcast", "langs"))],
         [cb(f"🚀 Отправить всем ({len(audience)})", adm("broadcast", "confirm"), "success")],
         [cb("Отмена", adm("broadcast", "cancel"))],
     ]
-    screen = panel("Сообщение выше — так его увидят клиенты. Настройте и отправьте.", rows)
+    variants = " ".join(LANGS[code].split()[0] for code in draft["variants"])
+    text = (
+        "Сообщение выше — так его увидят клиенты. Настройте и отправьте.\n"
+        f"Свой текст есть для: {variants or 'никого — всем уйдёт это сообщение'}. "
+        "Языкам без своего текста уйдёт английский вариант, если он есть, иначе основной."
+    )
+    screen = panel(text, rows)
     screen.fresh = True  # the panel goes below the draft, which is the admin's own message
     return screen
 
@@ -80,7 +88,32 @@ async def _cancel(ctx: Ctx, draft: dict[str, Any], data: AdmCb) -> Rendered:
     return await SECTIONS["menu"](ctx, AdmCb(section="menu"))
 
 
-DRAFT_ACTIONS = {"confirm": _confirm, "send": _send, "cancel": _cancel}
+async def _langs(_ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
+    done = draft["variants"]
+    flags = [
+        cb(f"{'✅ ' if code in done else ''}{name}", adm("broadcast", "variant", value=code))
+        for code, name in LANGS.items()
+        if code != BASE  # the main message is the Russian one
+    ]
+    rows = [flags[i : i + 2] for i in range(0, len(flags), 2)]
+    rows.append([cb("⬅️ К рассылке", adm("broadcast", "draft"))])
+    return panel("Для какого языка прислать свой вариант? ✅ — уже есть, новый заменит его.", rows)
+
+
+async def _variant(ctx: Ctx, _draft: dict[str, Any], data: AdmCb) -> Rendered:
+    if data.value not in LANGS or data.value == BASE:
+        raise Notice("Неизвестный язык.")
+    prompt = f"Пришлите вариант рассылки для языка {LANGS[data.value]}: текст, фото или видео."
+    return await _ask(ctx, "broadcast_variant", prompt, lang=data.value)
+
+
+DRAFT_ACTIONS = {
+    "confirm": _confirm,
+    "send": _send,
+    "cancel": _cancel,
+    "langs": _langs,
+    "variant": _variant,
+}
 PROMPT_ACTIONS = {
     "list": ("broadcast_msg", "Пришлите сообщение для рассылки: текст, фото или видео с подписью."),
     "links": ("broadcast_links", LINKS_HINT),
@@ -97,23 +130,26 @@ async def broadcast_section(ctx: Ctx, data: AdmCb) -> Rendered:
 
 
 async def _forget(bot: Bot, draft: dict[str, Any]) -> None:
-    """The draft is the admin's own message: it goes once the broadcast is sent or cancelled."""
-    with suppress(TelegramAPIError):
-        await bot.delete_message(draft["chat_id"], draft["message_id"])
+    """The draft is the admin's own messages: they go once the broadcast is sent or cancelled."""
+    for message_id in [draft["message_id"], *draft["variants"].values()]:
+        with suppress(TelegramAPIError):
+            await bot.delete_message(draft["chat_id"], message_id)
 
 
 async def _launch(ctx: Ctx, draft: dict[str, Any]) -> None:
-    user_ids = await ctx.uow.users.audience()
+    variants = draft["variants"]
+    targets = [
+        (user_id, message_for(lang, draft["message_id"], variants))
+        for user_id, lang in await ctx.uow.users.audience_langs()
+    ]
     await ctx.put(broadcast=None)
-    task = asyncio.create_task(_run(ctx, draft, user_ids))
+    task = asyncio.create_task(_run(ctx, draft, targets))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
 
 
-async def _run(ctx: Ctx, draft: dict[str, Any], user_ids: list[int]) -> None:
-    report = await send_all(
-        ctx.bot, user_ids, draft["chat_id"], draft["message_id"], _markup(draft)
-    )
+async def _run(ctx: Ctx, draft: dict[str, Any], targets: list[tuple[int, int]]) -> None:
+    report = await send_all(ctx.bot, targets, draft["chat_id"], _markup(draft))
     if ctx.maker is not None:
         async with ctx.maker() as session:
             uow = Uow(session)
@@ -129,9 +165,24 @@ async def on_message(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
         "chat_id": message.chat.id,
         "message_id": message.message_id,
         "buttons": [],
+        "variants": {},
     }
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
+    await show(message, await draft_panel(ctx, draft), ctx.bot, keep_input=True)
+
+
+@on_input("broadcast_variant")
+async def on_variant(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    draft = await _draft(ctx)
+    lang = str(payload["lang"])
+    old = draft["variants"].get(lang)
+    draft["variants"] = {**draft["variants"], lang: message.message_id}
+    await finish_input(ctx)
+    await ctx.put(broadcast=draft)
+    if old is not None:  # a replaced variant is the admin's message too
+        with suppress(TelegramAPIError):
+            await ctx.bot.delete_message(draft["chat_id"], old)
     await show(message, await draft_panel(ctx, draft), ctx.bot, keep_input=True)
 
 
