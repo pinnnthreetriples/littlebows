@@ -198,9 +198,8 @@ async def send_album_group(
         logger.error("Album copy failed (%s), retrying item by item", exc)
         for message in messages:
             await copier._send_one(message)
-            delay = (
-                random.uniform(copier.cfg.delay_min, copier.cfg.delay_max) * copier.delay_multiplier
-            )  # noqa: S311
+            pause = random.uniform(copier.cfg.delay_min, copier.cfg.delay_max)  # noqa: S311
+            delay = pause * copier.delay_multiplier
             await asyncio.sleep(delay)
     finally:
         for path in paths:

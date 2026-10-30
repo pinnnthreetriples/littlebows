@@ -37,7 +37,9 @@ build-backend = "hatchling.build"
 packages = ["src/shop_bot"]
 
 [tool.deptry.per_rule_ignores]
-DEP002 = ["aiosqlite", "tzdata"]
+# Loaded without an import: pydantic-settings reads .env through python-dotenv,
+# Telethon reads video metadata through hachoir.
+DEP002 = ["aiosqlite", "tzdata", "python-dotenv", "hachoir"]
 
 [tool.ty.src]
 exclude = ["tests", "alembic"]
