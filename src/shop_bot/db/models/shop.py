@@ -18,7 +18,16 @@ from sqlalchemy.orm import Mapped, mapped_column
 from shop_bot.db.base import Base
 
 OpKind = Literal[
-    "topup", "purchase", "refund", "referral", "admin", "other", "debt", "stars_refund"
+    "topup",
+    "purchase",
+    "refund",
+    "referral",
+    "admin",
+    "other",
+    "debt",
+    "stars_refund",
+    "copier",
+    "copier_refund",
 ]
 
 

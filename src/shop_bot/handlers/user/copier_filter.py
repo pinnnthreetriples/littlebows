@@ -12,12 +12,13 @@ from shop_bot.handlers.ui import event_bot, reply_hint, show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.copier import (
-    QUEUE,
     SAFETY_PRESETS,
     DeletionFilter,
     parse_deletion_rules,
 )
+from shop_bot.services.copier.billing import Bill, quote
 from shop_bot.services.html_text import from_html
+from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 
 
@@ -78,6 +79,18 @@ def _clear_note(clear_mode: str) -> str:
     )
 
 
+def price_line(bill: Bill | None) -> str:
+    if bill is None or bill.price_cents == 0:
+        return ""
+    return (
+        f"• <b>Стоимость:</b> {usd(bill.price_cents)} (спишется с баланса при запуске)\n"
+        f"• <b>Ваш баланс:</b> {usd(bill.balance_cents)}"
+        f"{' ⚠️ не хватает' if bill.short else ''}\n"
+        "<i>Если копирование не удастся запустить или вы отмените его до старта, "
+        "деньги вернутся.</i>\n"
+    )
+
+
 def confirmation_text(
     source: str,
     target: str,
@@ -88,6 +101,7 @@ def confirmation_text(
     filter_data: dict[str, Any] | None = None,
     writer_kind: str | None = None,
     account: str | None = None,
+    bill: Bill | None = None,
 ) -> str:
     limit_label = "Все посты" if not limit else f"{limit} постов"
     media_labels = {
@@ -119,14 +133,23 @@ def confirmation_text(
         "• <b>Порядок:</b> Хронологический (от старых к новым)\n"
         f"• <b>Медиа:</b> {media_labels.get(media, 'Все медиа')}\n"
         f"• <b>Защита от спам-блока:</b> {pr.label}\n"
-        f"{writer_line}\n"
+        f"{writer_line}"
+        f"{price_line(bill)}\n"
         f"{plan}"
         f"{clear_note}"
         "<i>Интервалы и паузы защищают Telegram-аккаунт от бана и FloodWait.</i>"
     )
 
 
-def confirmation_rows(limit: int | None, media: str, preset: str, clear_mode: str = "none") -> Rows:
+def start_label(bill: Bill | None) -> str:
+    if bill is None or bill.price_cents == 0:
+        return "🚀 Запустить копирование"
+    return f"🚀 Запустить за {usd(bill.price_cents)}"
+
+
+def confirmation_rows(
+    limit: int | None, media: str, preset: str, clear_mode: str = "none", bill: Bill | None = None
+) -> Rows:
     pr = SAFETY_PRESETS.get(preset, SAFETY_PRESETS["safe"])
     if clear_mode == "all":
         mode_btn = "🧹 Режим: Полная очистка"
@@ -147,7 +170,7 @@ def confirmation_rows(limit: int | None, media: str, preset: str, clear_mode: st
     rows.extend(
         [
             [cb(f"🛡 Защита: {pr.label}", "copier_toggle_preset")],
-            [cb("🚀 Запустить копирование", "copier_confirm_start")],
+            [cb(start_label(bill), "copier_confirm_start")],
             [cb("❌ Отмена", SysCb(name="channel_copier").pack())],
         ]
     )
@@ -167,17 +190,20 @@ async def show_confirmation(
     writer_kind: str | None = None,
     account: str | None = None,
     toast: str | None = None,
+    bill: Bill | None = None,
 ) -> None:
     if clear_mode == "none" and clear_target:
         clear_mode = "all"
     text = confirmation_text(
-        source, target, limit, media, preset, clear_mode, filter_data, writer_kind, account
+        source, target, limit, media, preset, clear_mode, filter_data, writer_kind, account, bill
     )
-    rows = confirmation_rows(limit, media, preset, clear_mode)
+    rows = confirmation_rows(limit, media, preset, clear_mode, bill)
     await show(event, html_screen(text, rows), event_bot(event), toast=toast)
 
 
-async def refresh_confirmation(query: CallbackQuery, state: FSMContext, **updates: Any) -> None:
+async def refresh_confirmation(
+    query: CallbackQuery, state: FSMContext, data: dict[str, Any], **updates: Any
+) -> None:
     if updates:
         await state.update_data(**updates)
     d = await state.get_data()
@@ -193,33 +219,8 @@ async def refresh_confirmation(query: CallbackQuery, state: FSMContext, **update
         filter_data=d.get("filter_data"),
         writer_kind=d.get("writer_kind"),
         account=d.get("account"),
+        bill=await quote(data["uow"], data["config"], query.from_user.id),
     )
-
-
-async def spawn_copier_task(
-    ctx: Any, fsm_data: dict[str, Any], writer_kind: str | None = None
-) -> tuple[str, int]:
-    """Store the job with all its parameters, queue it; returns (mode label, queue position)."""
-    source, target = fsm_data["source"], fsm_data["target"]
-    clear_mode = fsm_data.get("clear_mode", "all" if fsm_data.get("clear_target") else "none")
-    task = await ctx.uow.copier.create(
-        ctx.user_id,
-        source,
-        target,
-        fsm_data.get("limit"),
-        fsm_data.get("media", "all"),
-        preset=fsm_data.get("preset", "safe"),
-        clear_mode=clear_mode,
-        filter_data=fsm_data.get("filter_data") if clear_mode == "selective" else None,
-        writer_kind=writer_kind,
-    )
-    await ctx.uow.commit()
-    position = QUEUE.enqueue(task.id)
-    if clear_mode == "all":
-        return "Полная очистка (замена)", position
-    if clear_mode == "selective":
-        return "Выборочная очистка", position
-    return "Дополнение", position
 
 
 async def on_filter_input(message: Message, state: FSMContext, **data: Any) -> None:
@@ -254,6 +255,7 @@ async def on_filter_confirm(query: CallbackQuery, state: FSMContext, **data: Any
         writer_kind=d.get("writer_kind"),
         account=d.get("account"),
         toast="Фильтр сохранён!",
+        bill=await quote(data["uow"], data["config"], query.from_user.id),
     )
 
 
@@ -278,6 +280,7 @@ async def on_filter_cancel(query: CallbackQuery, state: FSMContext, **data: Any)
         writer_kind=d.get("writer_kind"),
         account=d.get("account"),
         toast="Выборочная очистка отменена",
+        bill=await quote(data["uow"], data["config"], query.from_user.id),
     )
 
 

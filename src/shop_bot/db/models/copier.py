@@ -28,6 +28,9 @@ class CopierTask(Base):
     last_source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     delete_before_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     emoji_stripped: Mapped[int] = mapped_column(Integer, default=0)
+    # What the start debited from the balance (0: free or admin) and how much of it came back.
+    charged_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    refunded_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

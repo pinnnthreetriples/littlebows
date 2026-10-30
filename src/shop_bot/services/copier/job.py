@@ -10,6 +10,7 @@ from aiogram import Bot
 
 from shop_bot.config import Settings
 from shop_bot.services.copier.access import AccessError, Writer, preflight
+from shop_bot.services.copier.billing import refund, refund_line
 from shop_bot.services.copier.clients import POOL, TelethonPool
 from shop_bot.services.copier.config import CopierConfig
 from shop_bot.services.copier.engine import ChannelCopier
@@ -68,8 +69,11 @@ async def finish_job(
     status: str,
     result: dict[str, Any] | None = None,
     error: str | None = None,
-) -> None:
+) -> int:
+    """Closes the task; a failure with nothing copied gives the launch price back.
+    Returns the cents refunded."""
     from shop_bot.repos.copier import CopierRepo
+    from shop_bot.repos.uow import Uow
 
     async with sessionmaker() as session:
         repo = CopierRepo(session)
@@ -82,12 +86,22 @@ async def finish_job(
             emoji_stripped=result.get("emoji_stripped") if result else None,
             error_message=error,
         )
+        task = await repo.get(task_id)
+        returned = 0
+        if task is not None and task.status == "failed" and task.copied_count == 0:
+            returned = await refund(Uow(session), task_id)
         await session.commit()
+    return returned
 
 
 async def _notify(bot: Bot, user_id: int, text: str) -> None:
     with contextlib.suppress(Exception):
         await notify(bot, user_id, text, parse_mode="HTML")
+
+
+async def notify_refund(bot: Bot, user_id: int, cents: int) -> None:
+    """Tells the user that a task which could not run gave its price back."""
+    await _notify(bot, user_id, "❌ Копирование недоступно на сервере." + refund_line(cents))
 
 
 def _progress_updater(sessionmaker: Any, params: JobParams) -> Any:
@@ -213,6 +227,11 @@ async def _complete(
     )
 
 
+async def _fail(sessionmaker: Any, bot: Bot, params: JobParams, title: str, exc: Exception) -> None:
+    back = await finish_job(sessionmaker, params.task_id, "failed", error=str(exc))
+    await _notify(bot, params.user_id, f"❌ <b>{title}:</b>\n\n{exc}{refund_line(back)}")
+
+
 async def run_task(
     task_id: int,
     config: Settings,
@@ -257,9 +276,7 @@ async def run_task(
             f"⏹ Копирование канала ({params.source} ➔ {params.target}) остановлено.",
         )
     except AccessError as exc:
-        await finish_job(sessionmaker, task_id, "failed", error=str(exc))
-        await _notify(bot, params.user_id, f"❌ <b>Копирование не запущено:</b>\n\n{exc}")
+        await _fail(sessionmaker, bot, params, "Копирование не запущено", exc)
     except Exception as exc:
         logger.exception("Error in copier job #%d: %s", task_id, exc)
-        await finish_job(sessionmaker, task_id, "failed", error=str(exc))
-        await _notify(bot, params.user_id, f"❌ <b>Ошибка при копировании:</b>\n\n{exc}")
+        await _fail(sessionmaker, bot, params, "Ошибка при копировании", exc)

@@ -11,6 +11,7 @@ DEFAULTS: dict[str, str] = {
     "star_price_usd": "0.013",
     "usd_rate_manual": "",
     "topup_min_usd": "1",
+    "copier_price_cents": "400",
     "topup_amounts": "5,10,20,50",
     "invoice_minutes": "60",
     "ref_percent": "5",

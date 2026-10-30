@@ -125,12 +125,13 @@ async def start_copier(
         from shop_bot.repos.copier import CopierRepo
 
         async with sessionmaker() as session:
-            repo = CopierRepo(session)
-            for task in await repo.unfinished():
-                await repo.finish(
-                    task.id, "failed", error_message="Копирование недоступно на сервере"
-                )
-            await session.commit()
+            stuck = [(t.id, t.user_id) for t in await CopierRepo(session).unfinished()]
+        for task_id, user_id in stuck:
+            back = await job.finish_job(
+                sessionmaker, task_id, "failed", error="Копирование недоступно на сервере"
+            )
+            if back:  # nothing was copied: the launch price goes back, and the user is told
+                await job.notify_refund(bot, user_id, back)
         return
     queue.start(config, sessionmaker, bot)
     count = await resume_unfinished(sessionmaker, queue)

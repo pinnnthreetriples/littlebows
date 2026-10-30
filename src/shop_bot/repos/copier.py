@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import desc, select
+from sqlalchemy import desc, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.copier import CopierTask
@@ -24,6 +24,7 @@ class CopierRepo:
         clear_mode: str = "none",
         filter_data: dict[str, Any] | None = None,
         writer_kind: str | None = None,
+        charged_cents: int = 0,
     ) -> CopierTask:
         task = CopierTask(
             user_id=user_id,
@@ -35,11 +36,29 @@ class CopierRepo:
             clear_mode=clear_mode,
             filter_data=filter_data,
             writer_kind=writer_kind,
+            charged_cents=charged_cents,
             status="pending",
         )
         self.session.add(task)
         await self.session.flush()
         return task
+
+    async def claim_refund(self, task_id: int) -> tuple[int, int] | None:
+        """Marks the whole charge as returned, once: (user id, cents) for the caller that wins it,
+        None for everyone after (or when nothing was charged). Credit the balance in the same
+        transaction."""
+        stmt = (
+            update(CopierTask)
+            .where(
+                CopierTask.id == task_id,
+                CopierTask.charged_cents > 0,
+                CopierTask.refunded_cents == 0,
+            )
+            .values(refunded_cents=CopierTask.charged_cents)
+            .returning(CopierTask.user_id, CopierTask.charged_cents)
+        )
+        row = (await self.session.execute(stmt)).first()
+        return (row[0], row[1]) if row else None
 
     async def get(self, task_id: int) -> CopierTask | None:
         return await self.session.get(CopierTask, task_id)

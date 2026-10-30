@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.models.copier import CopierTask
 from shop_bot.keyboards.callbacks import SysCb
+from shop_bot.repos.uow import Uow
 from shop_bot.services.copier import CANCEL_EVENTS, AccessError, CopierQueue, Writer, parse_peer
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
@@ -22,12 +23,20 @@ def config() -> Settings:
     )
 
 
+@pytest.fixture(autouse=True)
+async def free_copier(sessionmaker: async_sessionmaker) -> None:
+    """These tests are about the wizard; what a launch costs is tested in test_copier_billing."""
+    async with sessionmaker() as session:
+        await Uow(session).settings.set("copier_price_cents", "0")
+        await session.commit()
+
+
 @pytest.fixture
 def queue(monkeypatch: pytest.MonkeyPatch) -> CopierQueue:
     """A queue without a worker: tasks just wait, so tests see what the handlers queued."""
     fresh = CopierQueue()
     CANCEL_EVENTS.clear()
-    for module in ("copier", "copier_filter"):
+    for module in ("copier", "copier_start"):
         monkeypatch.setattr(f"shop_bot.handlers.user.{module}.QUEUE", fresh)
     return fresh
 

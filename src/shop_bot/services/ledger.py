@@ -17,6 +17,8 @@ KIND_LABELS = {
     "other": "Прочее",
     "debt": "Погашение долга",
     "stars_refund": "Возврат оплаты звёздами",
+    "copier": "Копирование канала",
+    "copier_refund": "Возврат за копирование",
 }
 
 
@@ -53,6 +55,8 @@ def _what(row: LedgerRow, admin_view: bool) -> str:
         parts.append(f"{method} №{op.topup_id}" if method else f"№{op.topup_id}")
     if op.order_id:
         parts.append(f"заказ №{op.order_id}")
+    if op.kind in ("copier", "copier_refund") and op.note:
+        parts.append(op.note)
     return " · ".join(parts)
 
 

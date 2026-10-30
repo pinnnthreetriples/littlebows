@@ -31,7 +31,9 @@ from shop_bot.services.copier import (
     parse_peer,
     preflight,
 )
+from shop_bot.services.copier.billing import quote, refund
 from shop_bot.services.errors import Notice
+from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 
 
@@ -178,24 +180,25 @@ async def on_target_input(message: Message, state: FSMContext, **data: Any) -> N
         filter_data=d.get("filter_data"),
         writer_kind=writer.kind,
         account=account,
+        bill=await quote(data["uow"], config, message.from_user.id if message.from_user else 0),
     )
 
 
-async def on_toggle_limit(query: CallbackQuery, state: FSMContext) -> None:
+async def on_toggle_limit(query: CallbackQuery, state: FSMContext, **extra: Any) -> None:
     data = await state.get_data()
     limits = [None, 50, 100, 500]
     idx = (limits.index(data.get("limit")) + 1) % len(limits) if data.get("limit") in limits else 0
-    await refresh_confirmation(query, state, limit=limits[idx])
+    await refresh_confirmation(query, state, extra, limit=limits[idx])
 
 
-async def on_toggle_media(query: CallbackQuery, state: FSMContext) -> None:
+async def on_toggle_media(query: CallbackQuery, state: FSMContext, **extra: Any) -> None:
     data = await state.get_data()
     medias = ["all", "photo", "text"]
     idx = (medias.index(data.get("media", "all")) + 1) % len(medias)
-    await refresh_confirmation(query, state, media=medias[idx])
+    await refresh_confirmation(query, state, extra, media=medias[idx])
 
 
-async def on_toggle_clear(query: CallbackQuery, state: FSMContext) -> None:
+async def on_toggle_clear(query: CallbackQuery, state: FSMContext, **extra: Any) -> None:
     data = await state.get_data()
     cur_mode = data.get("clear_mode")
     if not cur_mode:
@@ -203,7 +206,7 @@ async def on_toggle_clear(query: CallbackQuery, state: FSMContext) -> None:
 
     if cur_mode == "none":
         await state.update_data(clear_mode="all", clear_target=True)
-        await refresh_confirmation(query, state)
+        await refresh_confirmation(query, state, extra)
     elif cur_mode == "all":
         await state.set_state(CopierWizard.waiting_clear_filter)
         await state.update_data(clear_mode="selective", clear_target=True)
@@ -212,15 +215,15 @@ async def on_toggle_clear(query: CallbackQuery, state: FSMContext) -> None:
         )
     else:
         await state.update_data(clear_mode="none", clear_target=False, filter_data=None)
-        await refresh_confirmation(query, state)
+        await refresh_confirmation(query, state, extra)
 
 
-async def on_toggle_preset(query: CallbackQuery, state: FSMContext) -> None:
+async def on_toggle_preset(query: CallbackQuery, state: FSMContext, **extra: Any) -> None:
     data = await state.get_data()
     presets = list(SAFETY_PRESETS.keys())
     cur = data.get("preset", "safe")
     idx = (presets.index(cur) + 1) % len(presets) if cur in presets else 0
-    await refresh_confirmation(query, state, preset=presets[idx])
+    await refresh_confirmation(query, state, extra, preset=presets[idx])
 
 
 @view("copier_stop")
@@ -234,9 +237,14 @@ async def copier_stop_view(ctx: Ctx) -> Rendered:
     queued = task.status == "pending"
     QUEUE.cancel(task.id)
     await ctx.uow.copier.finish(task.id, status="cancelled", error_message="Отменено пользователем")
+    back = await refund(ctx.uow, task.id) if queued else 0  # it never started: the price returns
     await ctx.uow.commit()
     screen = await channel_copier_view(ctx)
-    screen.toast = "Задача убрана из очереди." if queued else "Копирование останавливается..."
+    screen.toast = "Копирование останавливается..."
+    if queued:
+        screen.toast = "Задача убрана из очереди." + (
+            f" {usd(back)} возвращены на баланс." if back else ""
+        )
     return screen
 
 

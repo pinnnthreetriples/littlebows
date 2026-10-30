@@ -8,8 +8,12 @@ from aiogram.types import CallbackQuery
 
 from shop_bot.handlers.context import make_ctx, open_view, run
 from shop_bot.handlers.ui import show
-from shop_bot.handlers.user.copier_filter import html_screen, spawn_copier_task
-from shop_bot.services.copier import SAFETY_PRESETS, AccessError, preflight
+from shop_bot.handlers.user.copier_filter import html_screen
+from shop_bot.keyboards.builder import cb
+from shop_bot.keyboards.callbacks import SysCb
+from shop_bot.repos.users import InsufficientFunds
+from shop_bot.services.copier import QUEUE, SAFETY_PRESETS, AccessError, preflight
+from shop_bot.services.copier.billing import create_charged, quote, short_text
 from shop_bot.services.live_screen import hint
 
 
@@ -30,6 +34,40 @@ def started_text(fsm_data: dict[str, Any], mode_label: str, position: int, write
         f"• Режим защиты: <b>{preset_label}</b>\n\n"
         "Отслеживать статус можно в разделе «Скрипты» ➔ «Копирование каналов»."
     )
+
+
+async def spawn_copier_task(
+    ctx: Any, fsm_data: dict[str, Any], price_cents: int, writer_kind: str | None = None
+) -> tuple[str, int]:
+    """Stores the job with all its parameters and its price (debited in the same transaction),
+    queues it. Returns (mode label, queue position); InsufficientFunds keeps nothing."""
+    clear_mode = fsm_data.get("clear_mode", "all" if fsm_data.get("clear_target") else "none")
+    task = await create_charged(
+        ctx.uow,
+        ctx.user_id,
+        price_cents,
+        source=fsm_data["source"],
+        target=fsm_data["target"],
+        limit_count=fsm_data.get("limit"),
+        media_filter=fsm_data.get("media", "all"),
+        preset=fsm_data.get("preset", "safe"),
+        clear_mode=clear_mode,
+        filter_data=fsm_data.get("filter_data") if clear_mode == "selective" else None,
+        writer_kind=writer_kind,
+    )
+    await ctx.uow.commit()
+    position = QUEUE.enqueue(task.id)
+    labels = {"all": "Полная очистка (замена)", "selective": "Выборочная очистка"}
+    return labels.get(clear_mode, "Дополнение"), position
+
+
+async def _not_enough(query: CallbackQuery, ctx: Any, bill: Any) -> None:
+    rows = [
+        [cb("💳 Пополнить баланс", SysCb(name="topup").pack(), "success")],
+        [cb("❌ Отмена", SysCb(name="channel_copier").pack())],
+    ]
+    await query.answer()
+    await show(query, html_screen(short_text(bill), rows), ctx.bot)
 
 
 async def on_confirm_start(query: CallbackQuery, state: FSMContext, **data: Any) -> None:
@@ -65,8 +103,13 @@ async def on_confirm_start(query: CallbackQuery, state: FSMContext, **data: Any)
         await run(query, ctx, "channel_copier")
         return
 
+    bill = await quote(ctx.uow, ctx.config, ctx.user_id)
+    try:
+        mode_label, position = await spawn_copier_task(ctx, fsm_data, bill.price_cents, writer.kind)
+    except InsufficientFunds:
+        await _not_enough(query, ctx, bill)
+        return
     await state.clear()
-    mode_label, position = await spawn_copier_task(ctx, fsm_data, writer.kind)
     screen = await open_view(ctx, "channel_copier")
     started = html_screen(started_text(fsm_data, mode_label, position, writer.kind), screen.rows)
     started.toast = "Копирование запущено!" if not position else "Задача поставлена в очередь"
