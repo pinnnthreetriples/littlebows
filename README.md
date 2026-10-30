@@ -57,6 +57,7 @@ uv run python -m shop_bot
 | `ADMIN_CHAT_ID` | чат или группа для уведомлений; если пусто — личка админов |
 | `TIMEZONE` | часовой пояс, по умолчанию `Europe/Moscow` |
 | `CRYPTOBOT_TOKEN`, `CRYPTOBOT_API_BASE` | пополнение через @CryptoBot: токен из @CryptoBot → Crypto Pay → Создать приложение; адрес `https://pay.crypt.bot/api` (тестовая сеть — `https://testnet-pay.crypt.bot/api`) |
+| `MYMEMORY_API_BASE` | адрес MyMemory (`https://api.mymemory.translated.net/`) включает автоперевод названий и описаний товаров; если пусто — выключен |
 | `MYMEMORY_EMAIL` | необязательно: почта для бесплатного автоперевода товаров (MyMemory), даёт 50 000 символов в день вместо 5 000 |
 | `STARS_BOT_TOKEN` | токен отдельного бота для оплаты звёздами (см. ниже); если пусто — способ выключен |
 

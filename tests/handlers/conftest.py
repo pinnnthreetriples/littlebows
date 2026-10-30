@@ -14,7 +14,12 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, Recor
 
 @pytest.fixture
 def config() -> Settings:
-    return Settings(bot_token=TEST_TOKEN, admin_ids=frozenset({ADMIN_ID}), seed_demo=True)
+    return Settings(
+        bot_token=TEST_TOKEN,
+        admin_ids=frozenset({ADMIN_ID}),
+        seed_demo=True,
+        mymemory_api_base="https://mm.test/",
+    )
 
 
 @pytest.fixture(autouse=True)

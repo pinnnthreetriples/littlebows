@@ -103,3 +103,9 @@ async def test_mymemory_reply_is_parsed_and_quota_warning_refused() -> None:
         assert await translate.request_mymemory(client, "x", "ru", "en", "a@b.c") == "It's"
         with pytest.raises(translate.TranslateError):
             await translate.request_mymemory(client, "limit", "ru", "en", None)
+
+
+async def test_without_an_address_nothing_is_translated() -> None:
+    product = _product()
+    assert await translate.fill_translations(product, "name", "ru", "", None) == (0, 0)
+    assert product.texts == {}

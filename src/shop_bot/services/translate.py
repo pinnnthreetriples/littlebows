@@ -74,7 +74,7 @@ async def fill_translations(
     own = (product.texts or {}).get(source) or {}
     text = getattr(product, text_key) if source == BASE else own.get(text_key, "")
     targets = [code for code in LANGS if code not in (source, BASE)]
-    if not text.strip():
+    if not text.strip() or not api_base:
         return 0, 0
     # Telegram's limits: a button label, a photo caption, a plain message.
     limit = 64 if part == "name" else 1024 if product.photo_file_id else 4096
