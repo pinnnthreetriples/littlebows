@@ -14,20 +14,35 @@ CLIENT_COMMANDS = [BotCommand(command="start", description=START_OVER)]
 ADMIN_COMMANDS = [*CLIENT_COMMANDS, BotCommand(command="admin", description="⚙️ Админка")]
 START_WORDS = frozenset({"начать", "старт", "меню", "start", "/начать"})
 _bot_username: dict[str, str] = {}
+OTHER_LANGS = [lang for lang in LANGS if lang != BASE]
 
 
 async def setup_commands(bot: Bot, config: Settings) -> None:
     await bot.set_my_commands(CLIENT_COMMANDS, scope=BotCommandScopeDefault())
-    for lang in LANGS:  # Telegram shows the menu in the language of the user's app
-        if lang != BASE:
-            with using(lang):
-                start = [BotCommand(command="start", description=t(START_OVER))]
-            await bot.set_my_commands(start, scope=BotCommandScopeDefault(), language_code=lang)
+    for lang in OTHER_LANGS:  # Telegram shows the menu in the language of the user's app
+        await bot.set_my_commands(
+            [_start(lang)], scope=BotCommandScopeDefault(), language_code=lang
+        )
     for admin_id in sorted(config.admin_ids):
         try:
-            await bot.set_my_commands(ADMIN_COMMANDS, scope=BotCommandScopeChat(chat_id=admin_id))
+            await _admin_commands(bot, admin_id)
         except TelegramAPIError as error:
             logger.warning("Admin commands for %s not set: %s", admin_id, error)
+
+
+async def _admin_commands(bot: Bot, admin_id: int) -> None:
+    """A chat's own menu beats the default one, so it needs every language as well."""
+    scope = BotCommandScopeChat(chat_id=admin_id)
+    await bot.set_my_commands(ADMIN_COMMANDS, scope=scope)
+    for lang in OTHER_LANGS:
+        await bot.set_my_commands(
+            [_start(lang), ADMIN_COMMANDS[1]], scope=scope, language_code=lang
+        )
+
+
+def _start(lang: str) -> BotCommand:
+    with using(lang):
+        return BotCommand(command="start", description=t(START_OVER))
 
 
 async def bot_username(bot: Bot) -> str:

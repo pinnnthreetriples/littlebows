@@ -160,6 +160,8 @@ async def test_commands_menu_differs_for_admins(bot, config) -> None:
     assert [c.command for c in admins[0].commands] == ["start", "admin"]
     german = next(c for c in calls if c.language_code == "de")
     assert german.commands[0].description == "🏠 Neu starten"
+    german_admin = next(c for c in admins if c.language_code == "de")  # a chat menu beats default
+    assert [c.description for c in german_admin.commands] == ["🏠 Neu starten", "⚙️ Админка"]
 
 
 async def test_unknown_message_gets_hint(client: Chatter, admin: Chatter) -> None:
