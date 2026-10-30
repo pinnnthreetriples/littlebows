@@ -15,6 +15,7 @@ from shop_bot.handlers.user import copier_screen
 from shop_bot.handlers.user.copier_live import UPDATER, StatusUpdater, _State
 from shop_bot.handlers.user.copier_screen import LIVE_TAG, active_screen
 from shop_bot.keyboards.callbacks import NavCb, SysCb
+from shop_bot.repos.uow import Uow
 from shop_bot.services.copier import CopierQueue
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.render import Rendered
@@ -71,6 +72,19 @@ async def running_task(sessionmaker: async_sessionmaker, **fields: Any) -> Copie
 
 async def on_status_screen(bot: Bot, task: CopierTask) -> None:
     await put_screen(bot, USER_ID, active_screen(task))
+    assert await SLOTS.tag(USER_ID) == LIVE_TAG
+
+
+async def test_started_screen_is_live_so_the_progress_follows_without_a_press(
+    client: Chatter, queue: CopierQueue, access: Any, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        await Uow(session).settings.set("copier_price_cents", "0")
+        await session.commit()
+    await test_copier.walk_to_confirmation(client)
+    await client.press_data("copier_confirm_start")
+
+    assert "успешно запущено" in client.text()
     assert await SLOTS.tag(USER_ID) == LIVE_TAG
 
 

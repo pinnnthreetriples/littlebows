@@ -113,4 +113,6 @@ async def on_confirm_start(query: CallbackQuery, state: FSMContext, **data: Any)
     screen = await open_view(ctx, "channel_copier")
     started = html_screen(started_text(fsm_data, mode_label, position, writer.kind), screen.rows)
     started.toast = "Копирование запущено!" if not position else "Задача поставлена в очередь"
+    # Live like the status screen: the updater started by open_view turns it into the progress.
+    started.live = screen.live
     await show(query, started, ctx.bot)
