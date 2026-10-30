@@ -12,6 +12,7 @@ from aiogram.types import Message, PreCheckoutQuery
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services.i18n import t
 from shop_bot.services.stars import checkout_verdict
 from shop_bot.services.stars_paid import stars_paid
 from shop_bot.services.stars_refund import stars_refunded
@@ -22,8 +23,11 @@ logger = logging.getLogger(__name__)
 async def on_start(message: Message, shop_bot: Bot) -> None:
     shop = await shop_bot.me()
     await message.answer(
-        f"Это платёжный бот магазина @{shop.username}. Пополнить баланс звёздами можно "
-        f"в магазине: «👤 Профиль» → «💳 Пополнить баланс» → «⭐ Звёзды»."
+        t(
+            "Это платёжный бот магазина @{shop}. Пополнить баланс звёздами можно "
+            "в магазине: «👤 Профиль» → «💳 Пополнить баланс» → «⭐ Звёзды».",
+            shop=shop.username,
+        )
     )
 
 
@@ -33,7 +37,7 @@ async def on_pre_checkout(query: PreCheckoutQuery, uow: Uow) -> None:
         uow, query.from_user.id, query.invoice_payload, query.currency, query.total_amount
     )
     try:
-        await query.answer(ok=error is None, error_message=error)
+        await query.answer(ok=error is None, error_message=t(error) if error else None)
     except TelegramAPIError as failure:
         logger.warning("Pre-checkout answer failed: %s", failure)
 

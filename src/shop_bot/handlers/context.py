@@ -11,6 +11,7 @@ from shop_bot.config import Settings
 from shop_bot.handlers.ui import reply_hint, show
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import t
 from shop_bot.services.looks import apply_looks
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -56,7 +57,7 @@ async def open_view(ctx: Ctx, key: str) -> Rendered:
     if handler is not None:
         return await handler(ctx)
     if await ctx.uow.screens.get(key) is None:
-        raise Notice("Этот раздел пока не настроен.")
+        raise Notice(t("Этот раздел пока не настроен."))
     return await compose(ctx.uow, key, admin=ctx.edit_mode)
 
 

@@ -28,6 +28,14 @@ from tests.handlers.test_cryptobot_expiry import (
     _status,
 )
 
+
+@pytest.fixture
+def sessionmaker(filedb: async_sessionmaker) -> async_sessionmaker:
+    """A file database: the double tap's two updates get their own connections, as in
+    production. A shared in-memory connection lets one update roll back the other's work."""
+    return filedb
+
+
 LIMIT = "У вас есть неоплаченные счета:"
 
 

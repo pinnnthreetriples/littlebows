@@ -15,10 +15,11 @@ from aiogram.types import ReplyKeyboardMarkup
 
 from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import NavCb
+from shop_bot.services.i18n import mark, t
 from shop_bot.services.render import Rows
 
 logger = logging.getLogger(__name__)
-MENU_BUTTON = "🏠 В меню"
+MENU_BUTTON = mark("🏠 В меню")
 
 
 class ScreenSlots:
@@ -100,7 +101,7 @@ async def notify(
 ) -> bool:
     """A message that arrives on its own (a report, a payment): it takes the screen's place,
     with a way back to the menu. False when the chat is unreachable."""
-    rows = [*(rows or []), [cb(MENU_BUTTON, NavCb(key="main").pack())]]
+    rows = [*(rows or []), [cb(t(MENU_BUTTON), NavCb(key="main").pack())]]
     try:
         message = await bot.send_message(
             chat_id, text, reply_markup=to_markup(rows), parse_mode=parse_mode, **kw

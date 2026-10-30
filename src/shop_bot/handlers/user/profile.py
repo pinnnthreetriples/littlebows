@@ -12,6 +12,7 @@ from shop_bot.services.commands import bot_username
 from shop_bot.services.entities import join_lines, labelled
 from shop_bot.services.errors import Notice
 from shop_bot.services.goods import goods_screen
+from shop_bot.services.i18n import t
 from shop_bot.services.live_screen import hint
 from shop_bot.services.notify import STATUS_LABELS
 from shop_bot.services.pagination import page_count
@@ -31,7 +32,7 @@ class PromoState(StatesGroup):
 async def user_or_fail(ctx: Ctx) -> User:
     user = await ctx.uow.users.get(ctx.user_id)
     if user is None:
-        raise Notice("Нажмите /start, чтобы начать.")
+        raise Notice(t("Нажмите /start, чтобы начать."))
     return user
 
 
@@ -96,7 +97,7 @@ async def orders_view(ctx: Ctx) -> Rendered:
         prev_cb = SysCb(name="orders", arg=max(1, page - 1)).pack()
         next_cb = SysCb(name="orders", arg=min(pages, page + 1)).pack()
         rows.append(nav_row(page, pages, prev_cb, next_cb))
-    tail = "" if orders else "Заказов пока нет."
+    tail = "" if orders else t("Заказов пока нет.")
     return await compose(ctx.uow, "orders", slots={"orders": rows}, tail=tail, admin=ctx.edit_mode)
 
 
@@ -109,15 +110,16 @@ async def on_order(query: CallbackQuery, callback_data: OrderCb, **data: object)
 async def order_view(ctx: Ctx) -> Rendered:
     order = await ctx.uow.orders.get(ctx.arg)
     if order is None or order.user_id != ctx.user_id:
-        raise Notice("Заказ не найден.")
+        raise Notice(t("Заказ не найден."))
+    status = STATUS_LABELS.get(order.status)
     lines = [
-        f"Заказ №{order.id} от {order.created_at:%d.%m.%Y}",
-        f"Товар: {order.product_name}",
-        f"Оплачено: {usd(order.total_cents)}",
-        f"Статус: {STATUS_LABELS.get(order.status, order.status)}",
+        t("Заказ №{id} от {date}", id=order.id, date=f"{order.created_at:%d.%m.%Y}"),
+        t("Товар: {name}", name=order.product_name),
+        t("Оплачено: {amount}", amount=usd(order.total_cents)),
+        t("Статус: {status}", status=t(status) if status else order.status),
     ]
     if order.content and order.status != "cancelled":  # a refund takes the goods off the screen
-        head = "\n".join([*lines, "", "Ваш товар:"])
+        head = "\n".join([*lines, "", t("Ваш товар:")])
         return await goods_screen(ctx.uow, ctx.bot, order, "order", head, ctx.edit_mode)
     return await compose(ctx.uow, "order", tail="\n".join(lines), admin=ctx.edit_mode)
 
@@ -135,23 +137,24 @@ async def on_promo(message: Message, **data: object) -> None:
         # Not cut: codes are at most CODE_MAX_LEN long, so a longer text simply matches none.
         promo = await activate(ctx.uow, await user_or_fail(ctx), message.text or "", ctx.now())
     except Notice as notice:
-        await reply_hint(message, f"{notice}\nОткройте «Активация промокода», чтобы ввести другой.")
+        another = t("Откройте «Активация промокода», чтобы ввести другой.")
+        await reply_hint(message, f"{notice}\n{another}")
         return
     await run(message, ctx, "profile")
-    await hint(
-        ctx.bot, ctx.user_id, f"Промокод {promo_label(promo)} активирован на следующую покупку."
-    )
+    done = t("Промокод {promo} активирован на следующую покупку.", promo=promo_label(promo))
+    await hint(ctx.bot, ctx.user_id, done)
 
 
 @view("referral")
 async def referral_view(ctx: Ctx) -> Rendered:
     user = await user_or_fail(ctx)
     percent = await ctx.uow.settings.get_int("ref_percent")
+    link = f"https://t.me/{await bot_username(ctx.bot)}?start=ref{user.id}"
     lines = [
-        f"Ваша ссылка: https://t.me/{await bot_username(ctx.bot)}?start=ref{user.id}",
-        f"Вы получаете {percent}% от каждой покупки приглашённых.",
-        f"Приглашено: {await ctx.uow.users.referrals_count(user.id)}",
-        f"Заработано: {usd(user.ref_earned_cents)}",
+        t("Ваша ссылка: {link}", link=link),
+        t("Вы получаете {percent}% от каждой покупки приглашённых.", percent=percent),
+        t("Приглашено: {count}", count=await ctx.uow.users.referrals_count(user.id)),
+        t("Заработано: {amount}", amount=usd(user.ref_earned_cents)),
     ]
     return await compose(ctx.uow, "referral", tail="\n".join(lines), admin=ctx.edit_mode)
 

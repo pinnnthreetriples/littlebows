@@ -5,6 +5,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import t
 from shop_bot.services.pricing import CENTS, Promo, usd
 
 CODE_MAX_LEN = 32  # promo_codes.code and users.promo_code are String(32)
@@ -14,16 +15,16 @@ LOCK_SECONDS = 600
 
 async def check_code(uow: Uow, code: str, user_id: int, now: datetime) -> Promo:
     if not await uow.settings.get_bool("promo_enabled"):
-        raise Notice("Промокоды сейчас не принимаются.")
+        raise Notice(t("Промокоды сейчас не принимаются."))
     promo = await uow.promos.by_code(code)
     if promo is None or not promo.active:
-        raise Notice("Такого промокода нет.")
+        raise Notice(t("Такого промокода нет."))
     if promo.expires_at is not None and promo.expires_at.date() < now.date():
-        raise Notice("Срок действия промокода истёк.")
+        raise Notice(t("Срок действия промокода истёк."))
     if promo.max_uses is not None and promo.uses >= promo.max_uses:
-        raise Notice("Промокод закончился.")
+        raise Notice(t("Промокод закончился."))
     if await uow.promos.used_by(promo.code, user_id):
-        raise Notice("Вы уже использовали этот промокод.")
+        raise Notice(t("Вы уже использовали этот промокод."))
     return Promo(code=promo.code, kind=promo.kind, value=promo.value)
 
 
@@ -68,4 +69,4 @@ def check_discount(kind: str, value: int) -> None:
 
 def promo_label(promo: Promo) -> str:
     size = f"{promo.value}%" if promo.kind == "percent" else usd(promo.value * CENTS)
-    return f"{promo.code} (скидка {size})"
+    return t("{code} (скидка {size})", code=promo.code, size=size)

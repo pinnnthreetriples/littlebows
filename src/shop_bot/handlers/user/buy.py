@@ -7,6 +7,7 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.entities import join_lines, labelled
 from shop_bot.services.errors import Notice
 from shop_bot.services.goods import goods_screen
+from shop_bot.services.i18n import t
 from shop_bot.services.notify import order_to_admins, referral_paid
 from shop_bot.services.pricing import usd
 from shop_bot.services.promo import promo_label
@@ -22,7 +23,7 @@ async def _take_confirmation(ctx: Ctx, product_id: int) -> dict:
     async with _confirm_lock:
         shown = await ctx.get("confirm")
         if not isinstance(shown, dict) or shown.get("product") != product_id:
-            raise Notice("Откройте товар и нажмите «Купить» ещё раз.")
+            raise Notice(t("Откройте товар и нажмите «Купить» ещё раз."))
         await ctx.put(confirm=None)
         return shown
 
@@ -30,7 +31,7 @@ async def _take_confirmation(ctx: Ctx, product_id: int) -> dict:
 async def _user(ctx: Ctx):
     user = await ctx.uow.users.get(ctx.user_id)
     if user is None:
-        raise Notice("Нажмите /start, чтобы начать.")
+        raise Notice(t("Нажмите /start, чтобы начать."))
     return user
 
 
@@ -42,7 +43,7 @@ async def confirm_view(ctx: Ctx) -> Rendered:
 async def _confirmation(ctx: Ctx, notice: str = "") -> Rendered:
     product = await current_product(ctx)
     if not await in_stock(ctx.uow, product):
-        raise Notice("Товар закончился. Загляните позже.")
+        raise Notice(t("Товар закончился. Загляните позже."))
     user = await _user(ctx)
     quote, promo = await quote_for(ctx.uow, user, product, ctx.now())
     await ctx.put(product_id=product.id, confirm={"product": product.id, "total": quote.total})
@@ -53,14 +54,18 @@ async def _confirmation(ctx: Ctx, notice: str = "") -> Rendered:
         labelled(await label(uow, "price_label"), usd(quote.price)),
     ]
     if promo is not None:
-        lines.append((f"Промокод {promo_label(promo)}: −{usd(quote.discount)}", []))
+        line = t(
+            "Промокод {promo}: −{discount}", promo=promo_label(promo), discount=usd(quote.discount)
+        )
+        lines.append((line, []))
     lines += [
         labelled(await label(uow, "label_total"), usd(quote.total)),
         labelled(await label(uow, "label_balance"), usd(user.balance_cents)),
     ]
     if user.balance_cents < quote.total:
         short = usd(quote.total - user.balance_cents)
-        lines.append(labelled(await label(uow, "label_short"), f"{short} — пополните баланс."))
+        top_up = t("{short} — пополните баланс.", short=short)
+        lines.append(labelled(await label(uow, "label_short"), top_up))
     tail, tail_entities = join_lines(lines)
     return await compose(
         uow,
@@ -94,14 +99,14 @@ async def pay_balance(ctx: Ctx) -> Rendered:
     try:
         order = await buy(ctx.uow, ctx.user_id, product.id, ctx.now(), shown["total"])
     except PriceChanged:
-        return await _confirmation(ctx, "Цена изменилась, проверьте сумму.")
+        return await _confirmation(ctx, t("Цена изменилась, проверьте сумму."))
     except Notice:
         await ctx.put(confirm=shown)
         raise
     await order_to_admins(ctx.bot, ctx.config, ctx.uow, order)
     await referral_paid(ctx.bot, ctx.uow, order)
     if order.content:
-        head = f"Заказ №{order.id}. Ваш товар:"
+        head = t("Заказ №{id}. Ваш товар:", id=order.id)
         return await goods_screen(ctx.uow, ctx.bot, order, "bought", head, ctx.edit_mode)
-    tail = f"Заказ №{order.id} принят. Менеджер выдаст товар и напишет вам."
+    tail = t("Заказ №{id} принят. Менеджер выдаст товар и напишет вам.", id=order.id)
     return await compose(ctx.uow, "bought", tail=tail, admin=ctx.edit_mode)

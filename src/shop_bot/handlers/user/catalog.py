@@ -18,6 +18,7 @@ from shop_bot.keyboards.callbacks import (
 )
 from shop_bot.services.entities import load_entities, prepend_plain, shift_entities, utf16_len
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import mark, t
 from shop_bot.services.live_screen import SLOTS, take_over
 from shop_bot.services.pagination import paginate
 from shop_bot.services.pricing import usd
@@ -25,14 +26,14 @@ from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import compose
 from shop_bot.services.shop import button_icon, button_name, label
 
-SOLD_OUT = "нет в наличии"
-WATCH_VIDEO = "🎬 Смотреть видео"
-NO_VIDEO = "Видео пока нет."
+SOLD_OUT = mark("нет в наличии")
+WATCH_VIDEO = mark("🎬 Смотреть видео")
+NO_VIDEO = mark("Видео пока нет.")
 
 
 def item_label(product: Product, left: int) -> str:
     label = f"{button_name(product)} — {usd(product.price_cents)}"
-    return f"{label} · {SOLD_OUT}" if product.delivery == "auto" and not left else label
+    return f"{label} · {t(SOLD_OUT)}" if product.delivery == "auto" and not left else label
 
 
 @view("catalog")
@@ -69,7 +70,7 @@ async def catalog_view(ctx: Ctx) -> Rendered:
         rows.append(
             [cb("➕ Добавить товар", AdmCb(section="wizard", action="start").pack(), "success")]
         )
-    tail = "" if products else "Товаров пока нет."
+    tail = "" if products else t("Товаров пока нет.")
     return await compose(ctx.uow, "catalog", slots={"items": rows}, tail=tail, admin=ctx.edit_mode)
 
 
@@ -77,7 +78,7 @@ async def current_product(ctx: Ctx) -> Product:
     product_id = ctx.arg or int(await ctx.get("product_id", 0) or 0)
     product = await ctx.uow.catalog.product(product_id)
     if product is None or (not product.active and not ctx.edit_mode):
-        raise Notice("Товар не найден. Откройте каталог заново.")
+        raise Notice(t("Товар не найден. Откройте каталог заново."))
     return product
 
 
@@ -86,7 +87,7 @@ async def card_head(ctx: Ctx, product: Product) -> tuple[str, list[MessageEntity
     lines = [product.name, f"{caption} {usd(product.price_cents)}"]
     if product.delivery == "auto":
         left = await ctx.uow.catalog.stock_left(product.id)
-        lines.append(f"В наличии: {left} шт." if left else f"Сейчас {SOLD_OUT}")
+        lines.append(t("В наличии: {left} шт.", left=left) if left else t("Сейчас нет в наличии"))
     if not product.active:
         lines.append("🙈 Скрыт от покупателей")
     entities = shift_entities(product.name_entities, 0)
@@ -129,7 +130,7 @@ def _return_to(rendered: Rendered, old: str, new: str) -> None:
 def _add_video(rendered: Rendered, product_id: int) -> None:
     """«Смотреть видео» goes right above «Купить», or last when the card has no such button."""
     buy = SysCb(name="buy", arg=product_id).pack()
-    row = [cb(WATCH_VIDEO, VideoCb(product_id=product_id).pack(), "primary")]
+    row = [cb(t(WATCH_VIDEO), VideoCb(product_id=product_id).pack(), "primary")]
     at = next(
         (i for i, r in enumerate(rendered.rows) if any(b.callback == buy for b in r)),
         len(rendered.rows),
@@ -179,7 +180,7 @@ async def on_video(query: CallbackQuery, callback_data: VideoCb, **data: object)
     ctx = make_ctx(query, data)
     product = await ctx.uow.catalog.product(callback_data.product_id)
     if product is None or not product.video_file_id or (not product.active and not ctx.edit_mode):
-        await query.answer(NO_VIDEO, show_alert=True)
+        await query.answer(t(NO_VIDEO), show_alert=True)
         return
     await query.answer()
     if query.message is not None:

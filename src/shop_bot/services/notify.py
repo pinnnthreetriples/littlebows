@@ -9,6 +9,7 @@ from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.payments.credit import Credit
 from shop_bot.repos.uow import Uow
+from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.live_screen import notify
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import BtnSpec, Rows
@@ -18,13 +19,13 @@ logger = logging.getLogger(__name__)
 ADMIN_CONTENT_CHARS = 1500
 
 STATUS_LABELS = {
-    "pending": "ждёт выдачи менеджером",
-    "delivered": "выдан автоматически",
-    "done": "выполнен",
-    "cancelled": "отменён, деньги возвращены",
+    "pending": mark("ждёт выдачи менеджером"),
+    "delivered": mark("выдан автоматически"),
+    "done": mark("выполнен"),
+    "cancelled": mark("отменён, деньги возвращены"),
 }
 
-METHOD_LABELS = {"cryptobot": "CryptoBot", "stars": "Звёзды"}
+METHOD_LABELS = {"cryptobot": "CryptoBot", "stars": mark("Звёзды")}
 
 
 async def who(uow: Uow, user_id: int) -> str:
@@ -85,15 +86,19 @@ async def order_to_admins(bot: Bot, config: Settings, uow: Uow, order: Order) ->
     await to_admins(bot, config, text, order_actions(order))
 
 
-async def to_client(bot: Bot, user_id: int, text: str) -> bool:
-    return await notify(bot, user_id, text)
+async def to_client(bot: Bot, uow: Uow, user_id: int, text: str, /, **values: object) -> bool:
+    """`text` (Russian, with {values}) in the client's language, whoever caused the message."""
+    user = await uow.users.get(user_id)
+    with using(user.lang if user is not None and user.lang else BASE):
+        return await notify(bot, user_id, t(text, **values))
 
 
 async def topup_credited(
     bot: Bot, config: Settings, uow: Uow, topup: TopUp, note: str = ""
 ) -> None:
     """`note` is an extra line for the admins: a stars charge id, why it was credited so."""
-    await to_client(bot, topup.user_id, f"✅ Баланс пополнен на {usd(topup.amount_cents)}.")
+    amount = usd(topup.amount_cents)
+    await to_client(bot, uow, topup.user_id, "✅ Баланс пополнен на {amount}.", amount=amount)
     method = METHOD_LABELS.get(topup.method, topup.method)
     await to_admins(
         bot,
@@ -110,8 +115,10 @@ async def referral_paid(bot: Bot, uow: Uow, order: Order) -> None:
         return
     await to_client(
         bot,
+        uow,
         buyer.referrer_id,
-        f"🎁 Ваш реферал сделал покупку — вам начислено {usd(order.ref_bonus_cents)}.",
+        "🎁 Ваш реферал сделал покупку — вам начислено {amount}.",
+        amount=usd(order.ref_bonus_cents),
     )
 
 
@@ -119,9 +126,12 @@ async def topup_underpaid(bot: Bot, config: Settings, uow: Uow, topup: TopUp, do
     got, expected = usd(done.received), usd(topup.amount_cents)
     await to_client(
         bot,
+        uow,
         topup.user_id,
-        f"⚠️ По счёту на {expected} пришло только {got}, поэтому баланс не пополнен. "
+        "⚠️ По счёту на {expected} пришло только {got}, поэтому баланс не пополнен. "
         "Напишите менеджеру — разберёмся.",
+        expected=expected,
+        got=got,
     )
     await to_admins(
         bot,

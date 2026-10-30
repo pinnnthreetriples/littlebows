@@ -13,6 +13,7 @@ from shop_bot.payments.errors import PaymentError
 from shop_bot.payments.stars_credit import star_price
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import deadline, expiry, time_left, utc_now
 from shop_bot.services.pricing import CENTS, stars_for, usd
 from shop_bot.services.stars import open_stars_invoice
@@ -23,7 +24,7 @@ OPEN_INVOICES_MAX = 3
 # An invoice with less lifetime left than this is not shown again: it may die before payment.
 REUSE_MIN_LEFT = timedelta(minutes=10)
 logger = logging.getLogger(__name__)
-TOO_MANY_OPEN = "У вас уже есть неоплаченные счета — оплатите или дождитесь их отмены."
+TOO_MANY_OPEN = mark("У вас уже есть неоплаченные счета — оплатите или дождитесь их отмены.")
 
 
 class TooManyOpen(Notice):
@@ -32,8 +33,8 @@ class TooManyOpen(Notice):
 
 # Top-up method -> the setting that switches it on and the message shown when it is off.
 METHODS = {
-    "cryptobot": ("cryptobot_enabled", "Пополнение через CryptoBot временно недоступно."),
-    "stars": ("stars_enabled", "Пополнение звёздами временно недоступно."),
+    "cryptobot": ("cryptobot_enabled", mark("Пополнение через CryptoBot временно недоступно.")),
+    "stars": ("stars_enabled", mark("Пополнение звёздами временно недоступно.")),
 }
 
 
@@ -56,16 +57,16 @@ async def ensure_available(
     flag, message = METHODS[method]
     client = stars_bot if method == "stars" else provider(config, method)
     if client is None or not await uow.settings.get_bool(flag):
-        raise Notice(message)
+        raise Notice(t(message))
     return client
 
 
 async def check_amount(uow: Uow, amount: int) -> None:
     minimum = await uow.settings.get_int("topup_min_usd") * CENTS
     if amount < minimum:
-        raise Notice(f"Минимальная сумма пополнения — {usd(minimum)}.")
+        raise Notice(t("Минимальная сумма пополнения — {amount}.", amount=usd(minimum)))
     if amount > 100_000 * CENTS:
-        raise Notice("Слишком большая сумма. Напишите менеджеру.")
+        raise Notice(t("Слишком большая сумма. Напишите менеджеру."))
 
 
 async def _open_invoice(client: CryptoBot | Bot, topup: TopUp, minutes: int) -> tuple[str, str]:
@@ -73,7 +74,7 @@ async def _open_invoice(client: CryptoBot | Bot, topup: TopUp, minutes: int) -> 
     if isinstance(client, Bot):
         return f"stars:{topup.id}", await open_stars_invoice(client, topup)
     amount, payload = topup.amount_cents / CENTS, f"topup-{topup.id}"
-    description = f"Пополнение баланса на {usd(topup.amount_cents)}"
+    description = t("Пополнение баланса на {amount}", amount=usd(topup.amount_cents))
     data = await client.create_invoice(amount, payload, description, minutes)
     return f"cb:{data['invoice_id']}", data["bot_invoice_url"]
 
@@ -106,7 +107,7 @@ async def _open_twin(
             return topup
     if twins:
         return None  # every twin is about to die or priced before: a fresh invoice
-    raise TooManyOpen(TOO_MANY_OPEN)
+    raise TooManyOpen(t(TOO_MANY_OPEN))
 
 
 async def new_topup(
@@ -130,7 +131,7 @@ async def new_topup(
     except PaymentError as error:
         topup.status = "failed"
         await uow.commit()
-        raise Notice("Не удалось создать счёт. Попробуйте через минуту.") from error
+        raise Notice(t("Не удалось создать счёт. Попробуйте через минуту.")) from error
     await uow.commit()
     return topup
 

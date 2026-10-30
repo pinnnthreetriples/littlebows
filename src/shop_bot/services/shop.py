@@ -8,6 +8,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.repos.users import InsufficientFunds
 from shop_bot.services.entities import first_custom_emoji_id, load_entities, strip_custom_emoji
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import BASE, current, mark, t
 from shop_bot.services.pricing import Promo, Quote, make_quote, percent_of, usd
 from shop_bot.services.promo import active_promo
 
@@ -21,23 +22,35 @@ class PriceChanged(Exception):
 # Captions the bot puts before values on product, purchase and profile screens; the admin may restyle
 # them with premium emoji. Each is stored as the setting <key> plus <key>_entities.
 LABELS = {
-    "price_label": "Цена:",
-    "label_product": "Товар:",
-    "label_total": "К оплате:",
-    "label_balance": "Ваш баланс:",
-    "label_short": "Не хватает",
-    "label_name": "Имя:",
-    "label_id": "ID:",
-    "label_tag": "Тег:",
-    "label_profile_balance": "Баланс:",
-    "label_purchases": "Покупок:",
-    "label_promo": "Промокод на следующую покупку:",
+    "price_label": mark("Цена:"),
+    "label_product": mark("Товар:"),
+    "label_total": mark("К оплате:"),
+    "label_balance": mark("Ваш баланс:"),
+    "label_short": mark("Не хватает"),
+    "label_name": mark("Имя:"),
+    "label_id": mark("ID:"),
+    "label_tag": mark("Тег:"),
+    "label_profile_balance": mark("Баланс:"),
+    "label_purchases": mark("Покупок:"),
+    "label_promo": mark("Промокод на следующую покупку:"),
 }
 
 
+def _stored(key: str) -> str:
+    """Russian captions are the settings themselves; other languages are stored next to them."""
+    return key if current() == BASE else f"{key}@{current()}"
+
+
 async def label(uow: Uow, key: str) -> tuple[str, list[dict]]:
-    text = await uow.settings.get(key)
-    return text, json.loads(await uow.settings.get(f"{key}_entities") or "[]")
+    text = await uow.settings.get(_stored(key))
+    if not text:  # a language the admin has not restyled: the shipped translation, plain
+        return t(LABELS[key]), []
+    return text, json.loads(await uow.settings.get(f"{_stored(key)}_entities") or "[]")
+
+
+async def set_label(uow: Uow, key: str, text: str, entities: list[dict]) -> None:
+    await uow.settings.set(_stored(key), text)
+    await uow.settings.set(f"{_stored(key)}_entities", json.dumps(entities))
 
 
 def button_name(product: Product) -> str:
@@ -74,7 +87,7 @@ async def _load(uow: Uow, user_id: int, product_id: int) -> tuple[User, Product]
     user = await uow.users.get(user_id)
     product = await uow.catalog.product(product_id)
     if user is None or product is None or not product.active:
-        raise Notice("Товар не найден. Откройте каталог заново.")
+        raise Notice(t("Товар не найден. Откройте каталог заново."))
     await uow.refresh(user)
     await uow.refresh(product)
     return user, product
@@ -91,7 +104,7 @@ async def buy(
             raise PriceChanged
         item = await uow.catalog.free_item(product.id) if product.delivery == "auto" else None
         if not await in_stock(uow, product) or (product.delivery == "auto" and item is None):
-            raise Notice("Товар закончился. Загляните позже.")
+            raise Notice(t("Товар закончился. Загляните позже."))
         goods = item.content if item else file_goods(product)
         order = await uow.orders.add(
             Order(
@@ -124,8 +137,11 @@ async def _charge(uow: Uow, user: User, order: Order) -> None:
     except InsufficientFunds:
         await uow.rollback()
         raise Notice(
-            f"Недостаточно средств: нужно {usd(order.total_cents)}, на балансе "
-            f"{usd(have)}. Пополните баланс в профиле."
+            t(
+                "Недостаточно средств: нужно {need}, на балансе {have}. Пополните баланс в профиле.",
+                need=usd(order.total_cents),
+                have=usd(have),
+            )
         ) from None
 
 
