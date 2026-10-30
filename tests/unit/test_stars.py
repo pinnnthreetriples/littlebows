@@ -13,7 +13,7 @@ from shop_bot.handlers.admin.settings import BY_KEY, parse_option
 from shop_bot.repos.uow import Uow
 from shop_bot.services import stars_paid
 from shop_bot.services.errors import Notice
-from shop_bot.services.pricing import stars_for
+from shop_bot.services.pricing import stars_for, stars_value
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, RecordingSession
 
 
@@ -30,6 +30,20 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, RecordingSession
 )
 def test_stars_round_up_exactly(cents: int, price: str, stars: int) -> None:
     assert stars_for(cents, price) == stars
+
+
+@pytest.mark.parametrize(
+    ("stars", "price", "cents"),
+    [
+        (770, "0.013", 1001),  # 10.01 exactly
+        (77, "0.013", 100),  # 100.1 rounds down
+        (1, "0.013", 1),
+        (1, "0.001", 0),  # never rounds up to a cent the stars did not bring
+        (72_992, "0.0137", 99_999),  # 999.9904 dollars
+    ],
+)
+def test_stars_value_rounds_down_exactly(stars: int, price: str, cents: int) -> None:
+    assert stars_value(stars, price) == cents
 
 
 @pytest.mark.parametrize(
