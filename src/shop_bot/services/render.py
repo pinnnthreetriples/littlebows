@@ -6,12 +6,14 @@ from typing import Protocol
 from aiogram.types import MessageEntity
 
 from shop_bot.keyboards.callbacks import ItemCb, NavCb, SysCb
-from shop_bot.services.i18n import button_label
+from shop_bot.services.i18n import BASE, button_label
+from shop_bot.services.i18n import current as current_language
 
 # Telegram rejects empty texts: an icon-only button gets BLANK, a text-less screen EMPTY_TEXT.
 BLANK = "\u3164"
 EMPTY_TEXT = "\u2800"
 STYLES = ("primary", "success", "danger")
+RUSSIAN_ONLY = ("sys:topup_sbp",)  # СБП pays in roubles: only Russian-speaking users see it
 
 
 @dataclass(frozen=True)
@@ -73,7 +75,11 @@ def build_rows(
 ) -> Rows:
     """`screen` is the key of the screen being built: product buttons return to it."""
     rows: Rows = []
-    ordered = sorted((b for b in buttons if b.visible), key=lambda b: (b.row, b.pos))
+    russian = current_language() == BASE
+    ordered = sorted(
+        (b for b in buttons if b.visible and (russian or b.action not in RUSSIAN_ONLY)),
+        key=lambda b: (b.row, b.pos),
+    )
     for _, group in groupby(ordered, key=lambda b: b.row):
         current: list[BtnSpec] = []
         for button in group:
