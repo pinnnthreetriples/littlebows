@@ -90,7 +90,7 @@ async def test_refund_returns_money_and_takes_the_bonus_back(
     ]
 
 
-async def test_taking_a_bonus_back_never_goes_below_zero(
+async def test_taking_a_bonus_back_never_goes_below_zero_and_the_rest_is_a_debt(
     sessionmaker: async_sessionmaker,
 ) -> None:
     await _users(sessionmaker, buyer=1000)
@@ -104,6 +104,7 @@ async def test_taking_a_bonus_back_never_goes_below_zero(
     async with sessionmaker() as session:
         referrer = await session.get(User, REFERRER)
         assert referrer is not None and referrer.ref_earned_cents == 0
+        assert referrer.debt_cents == 7  # the spent part, paid off by the next credit
 
 
 async def test_insufficient_funds_changes_nothing(sessionmaker: async_sessionmaker) -> None:
