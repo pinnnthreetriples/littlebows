@@ -65,7 +65,7 @@ def _mock_cryptobot() -> FakeCryptoBot:
 
 async def _open_topups(maker: async_sessionmaker) -> list[TopUp]:
     async with maker() as session:
-        return await Uow(session).topups.open_for(USER_ID, datetime(2000, 1, 1))
+        return await Uow(session).topups.open_for(USER_ID)
 
 
 async def _status(maker: async_sessionmaker, topup_id: int) -> str:
@@ -93,6 +93,8 @@ async def _set(maker: async_sessionmaker, **values: str) -> None:
 async def _add(maker: async_sessionmaker, minutes_ago: int, n: int, status: str = "pending") -> int:
     created = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=minutes_ago)
     async with maker() as session:
+        # Like new_topup: the lifetime is fixed on the row when the invoice is issued.
+        minutes = await Uow(session).settings.get_int("invoice_minutes")
         topup = TopUp(
             user_id=USER_ID,
             method="cryptobot",
@@ -101,6 +103,7 @@ async def _add(maker: async_sessionmaker, minutes_ago: int, n: int, status: str 
             pay_url=f"https://t.me/CryptoBot?start=IV{n}",
             status=status,
             created_at=created,
+            expires_at=created + timedelta(minutes=minutes),
         )
         session.add(topup)
         await session.commit()
@@ -109,6 +112,26 @@ async def _add(maker: async_sessionmaker, minutes_ago: int, n: int, status: str 
 
 def _link(client: Chatter) -> str:
     return client.markup().inline_keyboard[0][0].url or ""
+
+
+@respx.mock
+async def test_check_on_expired_invoice_offers_a_new_one(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _set(sessionmaker, invoice_minutes="30")
+    fake = _mock_cryptobot()
+    await client.say("/start")
+    await client.press_data(AmountCb(cents=1250, method="cryptobot").pack())
+    assert "Счёт на $12.50" in client.text() and "Счёт действует 30 минут." in client.text()
+    fake.status = "expired"
+    await client.press("🔄 Проверить оплату")
+    assert "Срок действия счёта истёк" in client.text()
+    assert client.buttons() == ["🔁 Создать новый счёт", "⬅️ Другой способ"]
+    assert await _open_topups(sessionmaker) == []
+    fake.status = "active"
+    await client.press("🔁 Создать новый счёт")
+    assert fake.created.call_count == 2
+    assert "Счёт на $12.50" in client.text() and "IV78" in _link(client)
 
 
 @respx.mock

@@ -1,6 +1,7 @@
 from datetime import datetime
 
-from tests.handlers.harness import ADMIN_ID, Chatter
+from shop_bot.keyboards.callbacks import AdmCb
+from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
 from tests.handlers.ledger_helpers import last_sent, many, op, open_client_card, seed_ops, stored
 
 MOMENT = datetime(2026, 10, 25, 15, 52)  # UTC; the bot's timezone is Moscow, +3
@@ -137,4 +138,18 @@ async def test_admin_change_can_be_cancelled_or_refused(
     await admin.press_data(cancel)
     assert "Пользователь Тест" in admin.text()
     await admin.say("просто текст")  # the step is over: nothing is waiting for a reason
+    assert await stored(sessionmaker) == []
+
+
+async def test_stale_skip_button_cannot_overdraw(
+    admin: Chatter, client: Chatter, sessionmaker
+) -> None:
+    await client.say("/start")
+    await open_client_card(admin)
+    await admin.press("💰 Изменить баланс")
+    await admin.say("-5")
+    assert "Нельзя списать больше" in last_sent(admin)
+    stale = AdmCb(section="clients", action="nonote", item_id=USER_ID, value="-500").pack()
+    await admin.press_data(stale)
+    assert "Кнопка устарела" in admin.alerts()[-1]
     assert await stored(sessionmaker) == []
