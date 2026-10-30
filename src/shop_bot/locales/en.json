@@ -1,0 +1,43 @@
+{
+  "screens": {
+    "main": "Welcome to the shop! Change this text in edit mode.",
+    "catalog": "Choose a product:",
+    "confirm": "Check your purchase:",
+    "bought": "Thank you for your purchase!",
+    "profile": "👤 Your profile",
+    "orders": "Your orders. Tap an order to open it.",
+    "balance_history": "Your balance transactions, newest first.",
+    "promo": "Send the promo code as a message. The discount applies to your next purchase.",
+    "topup": "Choose a top-up method:",
+    "topup_amount": "Choose an amount or send your own as a message:",
+    "topup_invoice": "After paying, tap «Check payment» and your balance will be topped up automatically.",
+    "topup_expired": "This invoice has expired. Create a new one, it takes a second.",
+    "topup_cancelled": "This invoice has been cancelled. Create a new one, it takes a second.",
+    "topup_limit": "You have unpaid invoices:",
+    "topup_limit_expiring": "Your unpaid invoices will expire soon.",
+    "referral": "Invite friends with your link and earn a percentage of their purchases.",
+    "help": "If you have any questions, message the manager."
+  },
+  "buttons": {
+    "🛍 Каталог товаров": "🛍 Catalog",
+    "👤 Профиль": "👤 Profile",
+    "❓ Помощь": "❓ Help",
+    "⬅️ Назад": "⬅️ Back",
+    "🛒 Купить": "🛒 Buy",
+    "✅ Оплатить с баланса": "✅ Pay from balance",
+    "💳 Пополнить баланс": "💳 Top up balance",
+    "📜 История заказов": "📜 Order history",
+    "🏠 В главное меню": "🏠 Main menu",
+    "🧾 История баланса": "🧾 Balance history",
+    "🎟 Активация промокода": "🎟 Redeem promo code",
+    "👥 Реферальная система": "👥 Referral program",
+    "🌐 Язык": "🌐 Language",
+    "⭐ Звёзды": "⭐ Stars",
+    "🏦 СБП": "🏦 SBP",
+    "💳 Перейти к оплате": "💳 Go to payment",
+    "🔄 Проверить оплату": "🔄 Check payment",
+    "⬅️ Другой способ": "⬅️ Another method",
+    "🔁 Создать новый счёт": "🔁 Create a new invoice",
+    "💬 Связаться с менеджером": "💬 Contact the manager"
+  }
+}

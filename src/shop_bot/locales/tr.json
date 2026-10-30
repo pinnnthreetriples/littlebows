@@ -1,0 +1,43 @@
+{
+  "screens": {
+    "main": "Mağazaya hoş geldiniz! Bu metni düzenleme modunda değiştirin.",
+    "catalog": "Bir ürün seçin:",
+    "confirm": "Satın alımınızı kontrol edin:",
+    "bought": "Satın aldığınız için teşekkürler!",
+    "profile": "👤 Profiliniz",
+    "orders": "Siparişleriniz. Açmak için bir siparişe dokunun.",
+    "balance_history": "Bakiye hareketleriniz, en yenisi üstte.",
+    "promo": "Promosyon kodunu mesaj olarak gönderin. İndirim bir sonraki alışverişinize uygulanır.",
+    "topup": "Bir yükleme yöntemi seçin:",
+    "topup_amount": "Bir tutar seçin veya kendi tutarınızı mesaj olarak gönderin:",
+    "topup_invoice": "Ödemeden sonra «Ödemeyi kontrol et»e dokunun, bakiyeniz otomatik olarak yüklenecek.",
+    "topup_expired": "Bu faturanın süresi doldu. Yenisini oluşturun, bir saniye sürer.",
+    "topup_cancelled": "Bu fatura iptal edildi. Yenisini oluşturun, bir saniye sürer.",
+    "topup_limit": "Ödenmemiş faturalarınız var:",
+    "topup_limit_expiring": "Ödenmemiş faturalarınızın süresi yakında dolacak.",
+    "referral": "Arkadaşlarınızı bağlantınızla davet edin ve alışverişlerinden yüzde kazanın.",
+    "help": "Sorularınız varsa yöneticiye yazın."
+  },
+  "buttons": {
+    "🛍 Каталог товаров": "🛍 Katalog",
+    "👤 Профиль": "👤 Profil",
+    "❓ Помощь": "❓ Yardım",
+    "⬅️ Назад": "⬅️ Geri",
+    "🛒 Купить": "🛒 Satın al",
+    "✅ Оплатить с баланса": "✅ Bakiyeden öde",
+    "💳 Пополнить баланс": "💳 Bakiye yükle",
+    "📜 История заказов": "📜 Sipariş geçmişi",
+    "🏠 В главное меню": "🏠 Ana menü",
+    "🧾 История баланса": "🧾 Bakiye geçmişi",
+    "🎟 Активация промокода": "🎟 Promosyon kodu kullan",
+    "👥 Реферальная система": "👥 Referans programı",
+    "🌐 Язык": "🌐 Dil",
+    "⭐ Звёзды": "⭐ Yıldızlar",
+    "🏦 СБП": "🏦 SBP",
+    "💳 Перейти к оплате": "💳 Ödemeye geç",
+    "🔄 Проверить оплату": "🔄 Ödemeyi kontrol et",
+    "⬅️ Другой способ": "⬅️ Başka yöntem",
+    "🔁 Создать новый счёт": "🔁 Yeni fatura oluştur",
+    "💬 Связаться с менеджером": "💬 Yöneticiyle iletişime geç"
+  }
+}

@@ -13,6 +13,7 @@ from shop_bot.keyboards.callbacks import EditCb, NoopCb
 from shop_bot.services import layout
 from shop_bot.services.actions import STYLE_LABELS, SYS_LABELS, describe, is_slot
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import LANGS, button_label, current
 from shop_bot.services.looks import LOOK_SCREENS, LOOKS, SLOT_LOOKS
 from shop_bot.services.render import Rendered, Rows
 
@@ -46,7 +47,9 @@ def buttons_panel(screen: Screen) -> Rendered:
     rows: Rows = []
     for button in screen.buttons:
         mark = "🧩 " if is_slot(button.action) else ("🙈 " if not button.visible else "")
-        rows.append([cb(f"{mark}{button.row + 1}. {button.text}", e("btn", screen.id, button.id))])
+        rows.append(
+            [cb(f"{mark}{button.row + 1}. {button_label(button)}", e("btn", screen.id, button.id))]
+        )
     for look, label in LOOKS.items():
         if screen.key in LOOK_SCREENS.get(look, ()):
             rows.append([cb(f"⚙️ {label}", adm("looks", "item", screen.id, value=look))])
@@ -63,7 +66,7 @@ def buttons_panel(screen: Screen) -> Rendered:
 async def card(ctx: Ctx, screen: Screen, button: Button) -> Rendered:
     sid, bid = screen.id, button.id
     lines = [
-        f"Кнопка «{button.text}»",
+        f"Кнопка «{button_label(button)}» · язык надписи: {LANGS[current()]}",
         f"Действие: {describe(button.action, await titles(ctx))}",
         f"Цвет: {STYLE_LABELS.get(button.style or '', 'обычная')}",
         f"Иконка: {'премиум-эмодзи' if button.icon_emoji_id else 'нет'}",
@@ -75,7 +78,7 @@ async def card(ctx: Ctx, screen: Screen, button: Button) -> Rendered:
         [cb("⤴️ В ряд выше", e("join", sid, bid)), cb("⤵️ Отдельным рядом", e("split", sid, bid))],
     ]
     if not is_slot(button.action):
-        sample = cb(button.text, NoopCb().pack(), button.style, button.icon_emoji_id)
+        sample = cb(button_label(button), NoopCb().pack(), button.style, button.icon_emoji_id)
         rows = [
             [sample],
             [cb("✏️ Текст", e("btext", sid, bid)), cb("😀 Иконка", e("bicon", sid, bid))],
@@ -214,7 +217,7 @@ async def _ask(query: CallbackQuery, ctx: Ctx, screen: Screen, data: EditCb) -> 
         if kind == "button_icon"
         else None
     )
-    current = Rendered(text=button.text) if kind == "button_text" else None
+    shown = Rendered(text=button_label(button)) if kind == "button_text" else None
     await expect(
         query,
         ctx,
@@ -222,7 +225,7 @@ async def _ask(query: CallbackQuery, ctx: Ctx, screen: Screen, data: EditCb) -> 
         prompt,
         back,
         extra,
-        current=current,
+        current=shown,
         screen_id=screen.id,
         button_id=button.id,
     )

@@ -70,7 +70,14 @@ async def test_existing_balances_get_an_opening_op(tmp_path: Path) -> None:
 async def test_history_button_and_screen_are_added(tmp_path: Path) -> None:
     db, url = await _old_db(tmp_path)
     await upgrade(url)
-    assert _profile_actions(db) == ["sys:orders", "sys:balance_history", "sys:promo", "screen:main"]
+    # Head also has the languages migration, which puts «🌐 Язык» above «Назад».
+    assert _profile_actions(db) == [
+        "sys:orders",
+        "sys:balance_history",
+        "sys:promo",
+        "sys:language",
+        "screen:main",
+    ]
     with closing(sqlite3.connect(db)) as conn:
         actions = conn.execute(
             "SELECT b.action FROM buttons b JOIN screens s ON s.id = b.screen_id"

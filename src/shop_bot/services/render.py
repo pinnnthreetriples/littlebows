@@ -6,6 +6,7 @@ from typing import Protocol
 from aiogram.types import MessageEntity
 
 from shop_bot.keyboards.callbacks import ItemCb, NavCb, SysCb
+from shop_bot.services.i18n import button_label
 
 # Telegram rejects empty texts: an icon-only button gets BLANK, a text-less screen EMPTY_TEXT.
 BLANK = "\u3164"
@@ -50,7 +51,7 @@ class ButtonLike(Protocol):
 def action_to_spec(button: ButtonLike, arg: int, screen: str = "") -> BtnSpec | None:
     kind, _, value = button.action.partition(":")
     style = button.style if button.style in STYLES else None
-    base = {"text": button.text, "style": style, "icon": button.icon_emoji_id}
+    base = {"text": button_label(button), "style": style, "icon": button.icon_emoji_id}
     if kind == "url" and value:
         return BtnSpec(url=value, **base)
     if kind == "screen" and value:

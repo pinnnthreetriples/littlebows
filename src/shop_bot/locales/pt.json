@@ -1,0 +1,43 @@
+{
+  "screens": {
+    "main": "Bem-vindo à loja! Altere este texto no modo de edição.",
+    "catalog": "Escolha um produto:",
+    "confirm": "Confira sua compra:",
+    "bought": "Obrigado pela sua compra!",
+    "profile": "👤 Seu perfil",
+    "orders": "Seus pedidos. Toque em um pedido para abri-lo.",
+    "balance_history": "As movimentações do seu saldo, das mais recentes.",
+    "promo": "Envie o código promocional em uma mensagem. O desconto vale para a próxima compra.",
+    "topup": "Escolha uma forma de recarga:",
+    "topup_amount": "Escolha um valor ou envie o seu em uma mensagem:",
+    "topup_invoice": "Depois de pagar, toque em «Verificar pagamento» e o saldo será recarregado automaticamente.",
+    "topup_expired": "Esta fatura expirou. Crie uma nova, leva um segundo.",
+    "topup_cancelled": "Esta fatura foi cancelada. Crie uma nova, leva um segundo.",
+    "topup_limit": "Você tem faturas não pagas:",
+    "topup_limit_expiring": "Suas faturas não pagas vão expirar em breve.",
+    "referral": "Convide amigos com o seu link e ganhe uma porcentagem das compras deles.",
+    "help": "Se tiver dúvidas, escreva ao gerente."
+  },
+  "buttons": {
+    "🛍 Каталог товаров": "🛍 Catálogo",
+    "👤 Профиль": "👤 Perfil",
+    "❓ Помощь": "❓ Ajuda",
+    "⬅️ Назад": "⬅️ Voltar",
+    "🛒 Купить": "🛒 Comprar",
+    "✅ Оплатить с баланса": "✅ Pagar com saldo",
+    "💳 Пополнить баланс": "💳 Recarregar saldo",
+    "📜 История заказов": "📜 Histórico de pedidos",
+    "🏠 В главное меню": "🏠 Menu principal",
+    "🧾 История баланса": "🧾 Histórico do saldo",
+    "🎟 Активация промокода": "🎟 Usar código promocional",
+    "👥 Реферальная система": "👥 Programa de indicação",
+    "🌐 Язык": "🌐 Idioma",
+    "⭐ Звёзды": "⭐ Estrelas",
+    "🏦 СБП": "🏦 SBP",
+    "💳 Перейти к оплате": "💳 Ir para o pagamento",
+    "🔄 Проверить оплату": "🔄 Verificar pagamento",
+    "⬅️ Другой способ": "⬅️ Outro método",
+    "🔁 Создать новый счёт": "🔁 Criar nova fatura",
+    "💬 Связаться с менеджером": "💬 Falar com o gerente"
+  }
+}

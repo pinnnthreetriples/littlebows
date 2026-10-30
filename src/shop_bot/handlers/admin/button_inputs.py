@@ -10,6 +10,7 @@ from shop_bot.handlers.ui import show
 from shop_bot.services.actions import normalize_url, valid_url
 from shop_bot.services.entities import custom_emoji_of
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import set_button_label
 from shop_bot.services.limits import button_problem
 from shop_bot.services.render import BLANK
 
@@ -37,7 +38,7 @@ async def on_button_text(message: Message, ctx: Ctx, payload: dict[str, Any]) ->
     problem = button_problem(text)
     if problem:
         raise Notice(problem)
-    button.text = text
+    set_button_label(button, text)
     await _done(message, ctx, screen, button)
 
 

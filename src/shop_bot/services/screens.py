@@ -7,6 +7,7 @@ from shop_bot.keyboards.builder import admin_colored
 from shop_bot.keyboards.callbacks import EditCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import append_plain, load_entities, utf16_len
+from shop_bot.services.i18n import screen_body
 from shop_bot.services.limits import fit_caption
 from shop_bot.services.looks import apply_looks
 from shop_bot.services.render import EMPTY_TEXT, BtnSpec, Rendered, Rows, build_rows
@@ -41,7 +42,10 @@ async def compose(
     screen = await uow.screens.get(key)
     if screen is None:
         return Rendered(text=tail or key)
-    text, entities = body if body is not None else (screen.text, load_entities(screen.entities))
+    if body is None:
+        own_text, raw = screen_body(screen)
+        body = (own_text, load_entities(raw))
+    text, entities = body
     shift = utf16_len(f"{text}\n\n") if text and tail else 0
     text, entities = append_plain(text, entities, tail)
     entities = entities + [

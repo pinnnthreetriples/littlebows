@@ -1,0 +1,43 @@
+{
+  "screens": {
+    "main": "Benvenuto nel negozio! Modifica questo testo in modalità modifica.",
+    "catalog": "Scegli un prodotto:",
+    "confirm": "Controlla il tuo acquisto:",
+    "bought": "Grazie per l'acquisto!",
+    "profile": "👤 Il tuo profilo",
+    "orders": "I tuoi ordini. Tocca un ordine per aprirlo.",
+    "balance_history": "I movimenti del tuo saldo, dai più recenti.",
+    "promo": "Invia il codice promozionale in un messaggio. Lo sconto si applica al prossimo acquisto.",
+    "topup": "Scegli un metodo di ricarica:",
+    "topup_amount": "Scegli un importo o invia il tuo in un messaggio:",
+    "topup_invoice": "Dopo il pagamento tocca «Verifica pagamento»: il saldo verrà ricaricato automaticamente.",
+    "topup_expired": "Questa fattura è scaduta. Creane una nuova, ci vuole un secondo.",
+    "topup_cancelled": "Questa fattura è stata annullata. Creane una nuova, ci vuole un secondo.",
+    "topup_limit": "Hai fatture non pagate:",
+    "topup_limit_expiring": "Le tue fatture non pagate scadranno a breve.",
+    "referral": "Invita gli amici con il tuo link e ricevi una percentuale sui loro acquisti.",
+    "help": "Se hai domande, scrivi al responsabile."
+  },
+  "buttons": {
+    "🛍 Каталог товаров": "🛍 Catalogo",
+    "👤 Профиль": "👤 Profilo",
+    "❓ Помощь": "❓ Aiuto",
+    "⬅️ Назад": "⬅️ Indietro",
+    "🛒 Купить": "🛒 Acquista",
+    "✅ Оплатить с баланса": "✅ Paga con il saldo",
+    "💳 Пополнить баланс": "💳 Ricarica saldo",
+    "📜 История заказов": "📜 Cronologia ordini",
+    "🏠 В главное меню": "🏠 Menu principale",
+    "🧾 История баланса": "🧾 Cronologia saldo",
+    "🎟 Активация промокода": "🎟 Usa codice promozionale",
+    "👥 Реферальная система": "👥 Programma referral",
+    "🌐 Язык": "🌐 Lingua",
+    "⭐ Звёзды": "⭐ Stelle",
+    "🏦 СБП": "🏦 SBP",
+    "💳 Перейти к оплате": "💳 Vai al pagamento",
+    "🔄 Проверить оплату": "🔄 Verifica pagamento",
+    "⬅️ Другой способ": "⬅️ Altro metodo",
+    "🔁 Создать новый счёт": "🔁 Crea una nuova fattura",
+    "💬 Связаться с менеджером": "💬 Contatta il responsabile"
+  }
+}

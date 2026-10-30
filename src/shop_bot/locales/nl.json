@@ -1,0 +1,43 @@
+{
+  "screens": {
+    "main": "Welkom in de winkel! Wijzig deze tekst in de bewerkingsmodus.",
+    "catalog": "Kies een product:",
+    "confirm": "Controleer uw aankoop:",
+    "bought": "Bedankt voor uw aankoop!",
+    "profile": "👤 Uw profiel",
+    "orders": "Uw bestellingen. Tik op een bestelling om deze te openen.",
+    "balance_history": "Uw saldomutaties, nieuwste eerst.",
+    "promo": "Stuur de promocode als bericht. De korting geldt voor uw volgende aankoop.",
+    "topup": "Kies een manier om op te waarderen:",
+    "topup_amount": "Kies een bedrag of stuur uw eigen bedrag als bericht:",
+    "topup_invoice": "Tik na het betalen op «Betaling controleren» – uw saldo wordt automatisch opgewaardeerd.",
+    "topup_expired": "Deze factuur is verlopen. Maak een nieuwe aan, dat duurt een seconde.",
+    "topup_cancelled": "Deze factuur is geannuleerd. Maak een nieuwe aan, dat duurt een seconde.",
+    "topup_limit": "U heeft onbetaalde facturen:",
+    "topup_limit_expiring": "Uw onbetaalde facturen verlopen binnenkort.",
+    "referral": "Nodig vrienden uit met uw link en ontvang een percentage van hun aankopen.",
+    "help": "Heeft u vragen? Stuur de manager een bericht."
+  },
+  "buttons": {
+    "🛍 Каталог товаров": "🛍 Catalogus",
+    "👤 Профиль": "👤 Profiel",
+    "❓ Помощь": "❓ Hulp",
+    "⬅️ Назад": "⬅️ Terug",
+    "🛒 Купить": "🛒 Kopen",
+    "✅ Оплатить с баланса": "✅ Betalen met saldo",
+    "💳 Пополнить баланс": "💳 Saldo opwaarderen",
+    "📜 История заказов": "📜 Bestelgeschiedenis",
+    "🏠 В главное меню": "🏠 Hoofdmenu",
+    "🧾 История баланса": "🧾 Saldogeschiedenis",
+    "🎟 Активация промокода": "🎟 Promocode verzilveren",
+    "👥 Реферальная система": "👥 Verwijzingsprogramma",
+    "🌐 Язык": "🌐 Taal",
+    "⭐ Звёзды": "⭐ Sterren",
+    "🏦 СБП": "🏦 SBP",
+    "💳 Перейти к оплате": "💳 Naar betaling",
+    "🔄 Проверить оплату": "🔄 Betaling controleren",
+    "⬅️ Другой способ": "⬅️ Andere methode",
+    "🔁 Создать новый счёт": "🔁 Nieuwe factuur maken",
+    "💬 Связаться с менеджером": "💬 Contact met de manager"
+  }
+}

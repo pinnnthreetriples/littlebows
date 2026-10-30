@@ -1,0 +1,43 @@
+{
+  "screens": {
+    "main": "Willkommen im Shop! Ändern Sie diesen Text im Bearbeitungsmodus.",
+    "catalog": "Wählen Sie ein Produkt:",
+    "confirm": "Prüfen Sie Ihren Kauf:",
+    "bought": "Vielen Dank für Ihren Kauf!",
+    "profile": "👤 Ihr Profil",
+    "orders": "Ihre Bestellungen. Tippen Sie auf eine Bestellung, um sie zu öffnen.",
+    "balance_history": "Ihre Kontobewegungen, neueste zuerst.",
+    "promo": "Senden Sie den Gutscheincode als Nachricht. Der Rabatt gilt für Ihren nächsten Kauf.",
+    "topup": "Wählen Sie eine Aufladeart:",
+    "topup_amount": "Wählen Sie einen Betrag oder senden Sie Ihren eigenen als Nachricht:",
+    "topup_invoice": "Tippen Sie nach der Zahlung auf «Zahlung prüfen» – Ihr Guthaben wird automatisch aufgeladen.",
+    "topup_expired": "Diese Rechnung ist abgelaufen. Erstellen Sie eine neue – das dauert eine Sekunde.",
+    "topup_cancelled": "Diese Rechnung wurde storniert. Erstellen Sie eine neue – das dauert eine Sekunde.",
+    "topup_limit": "Sie haben unbezahlte Rechnungen:",
+    "topup_limit_expiring": "Ihre unbezahlten Rechnungen laufen bald ab.",
+    "referral": "Laden Sie Freunde über Ihren Link ein und erhalten Sie einen Anteil an ihren Käufen.",
+    "help": "Bei Fragen schreiben Sie dem Manager."
+  },
+  "buttons": {
+    "🛍 Каталог товаров": "🛍 Katalog",
+    "👤 Профиль": "👤 Profil",
+    "❓ Помощь": "❓ Hilfe",
+    "⬅️ Назад": "⬅️ Zurück",
+    "🛒 Купить": "🛒 Kaufen",
+    "✅ Оплатить с баланса": "✅ Mit Guthaben bezahlen",
+    "💳 Пополнить баланс": "💳 Guthaben aufladen",
+    "📜 История заказов": "📜 Bestellverlauf",
+    "🏠 В главное меню": "🏠 Hauptmenü",
+    "🧾 История баланса": "🧾 Guthabenverlauf",
+    "🎟 Активация промокода": "🎟 Gutscheincode einlösen",
+    "👥 Реферальная система": "👥 Empfehlungsprogramm",
+    "🌐 Язык": "🌐 Sprache",
+    "⭐ Звёзды": "⭐ Sterne",
+    "🏦 СБП": "🏦 SBP",
+    "💳 Перейти к оплате": "💳 Zur Zahlung",
+    "🔄 Проверить оплату": "🔄 Zahlung prüfen",
+    "⬅️ Другой способ": "⬅️ Andere Methode",
+    "🔁 Создать новый счёт": "🔁 Neue Rechnung erstellen",
+    "💬 Связаться с менеджером": "💬 Manager kontaktieren"
+  }
+}

@@ -95,9 +95,18 @@ class Chatter:
         self.dp, self.bot, self.session, self.user_id = dp, bot, session, user_id
         self._updates = count(1)
         self.last: Message | None = None
+        # Most tests are about the shop, not the language: the first /start picks Russian.
+        self.auto_lang: str | None = "🇷🇺 Русский"
+        self.language_code = "ru"
 
     def _user(self) -> User:
-        return User(id=self.user_id, is_bot=False, first_name="Тест", username="tester")
+        return User(
+            id=self.user_id,
+            is_bot=False,
+            first_name="Тест",
+            username="tester",
+            language_code=self.language_code,
+        )
 
     async def _feed(self, **payload: Any) -> None:
         before = len(self.session.calls)
@@ -106,6 +115,8 @@ class Chatter:
         for method in self.session.calls[before:]:
             if type(method).__name__ in MESSAGE_METHODS and not _is_reply_keyboard(method):
                 self.last = self.session._message_for(method)
+        if self.auto_lang and self.auto_lang in self.buttons():
+            await self.press(self.auto_lang)
 
     async def say(self, text: str, entities: list[MessageEntity] | None = None) -> None:
         message = Message(

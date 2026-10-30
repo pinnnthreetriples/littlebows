@@ -15,6 +15,8 @@ class Screen(Base):
     photo_file_id: Mapped[str | None] = mapped_column(String(256))
     text: Mapped[str] = mapped_column(Text, default="")
     entities: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    # Translations: {"de": {"text": ..., "entities": [...]}}; `text` itself is Russian.
+    texts: Mapped[dict[str, dict]] = mapped_column(JSON, default=dict, server_default="{}")
     buttons: Mapped[list["Button"]] = relationship(
         back_populates="screen",
         cascade="all, delete-orphan",
@@ -28,6 +30,7 @@ class ScreenVersion(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     screen_id: Mapped[int] = mapped_column(ForeignKey("screens.id", ondelete="CASCADE"))
+    lang: Mapped[str] = mapped_column(String(8), default="ru", server_default="ru")
     photo_file_id: Mapped[str | None] = mapped_column(String(256))
     text: Mapped[str] = mapped_column(Text, default="")
     entities: Mapped[list[dict]] = mapped_column(JSON, default=list)
@@ -42,6 +45,7 @@ class Button(Base):
     row: Mapped[int] = mapped_column(Integer, default=0)
     pos: Mapped[int] = mapped_column(Integer, default=0)
     text: Mapped[str] = mapped_column(String(64))
+    texts: Mapped[dict[str, str]] = mapped_column(JSON, default=dict, server_default="{}")
     icon_emoji_id: Mapped[str | None] = mapped_column(String(64))
     style: Mapped[str | None] = mapped_column(String(16))
     action: Mapped[str] = mapped_column(String(512))

@@ -1,0 +1,94 @@
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.repos.uow import Uow
+from shop_bot.services.i18n import LANGS
+from tests.handlers.harness import Chatter
+
+
+async def _screen(maker: async_sessionmaker, key: str):
+    async with maker() as session:
+        screen = await Uow(session).screens.get(key)
+        assert screen is not None
+        return screen
+
+
+async def _lang_of(maker: async_sessionmaker, user_id: int) -> str | None:
+    async with maker() as session:
+        user = await Uow(session).users.get(user_id)
+        return user.lang if user else None
+
+
+async def test_first_start_asks_the_language_then_speaks_it(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    client.auto_lang = None
+    await client.say("/start")
+    assert set(LANGS.values()) <= set(client.buttons())
+    await client.press("🇩🇪 Deutsch")
+    assert client.text().startswith("Willkommen im Shop!")
+    assert "🛍 Katalog" in client.buttons()
+    assert await _lang_of(sessionmaker, client.user_id) == "de"
+
+    await client.say("/start")  # the choice is kept: no second question
+    assert "🛍 Katalog" in client.buttons()
+    await client.press("👤 Profil")
+    assert client.text().startswith("👤 Ihr Profil")
+
+
+async def test_language_is_changed_from_the_profile(client: Chatter) -> None:
+    await client.say("/start")  # picks Russian
+    client.auto_lang = None
+    await client.press("👤 Профиль")
+    await client.press("🌐 Язык")
+    await client.press("🇸🇦 العربية")
+    assert client.text().startswith("مرحبًا بك في المتجر!")
+    assert "🛍 الكتالوج" in client.buttons()
+
+
+async def test_admin_edits_the_german_text_without_touching_russian(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    russian = (await _screen(sessionmaker, "main")).text
+    admin.auto_lang = "🇩🇪 Deutsch"
+    await admin.say("/start")
+    await admin.press("✏️ Текст")
+    assert "🇩🇪 Deutsch" in admin.text()
+    await admin.say("Hallo!")
+    await admin.press("✅ Сохранить")
+    screen = await _screen(sessionmaker, "main")
+    assert screen.text == russian
+    assert screen.texts["de"]["text"] == "Hallo!"
+
+    await admin.press("⚙️ Ещё")  # the German undo brings back the German default only
+    await admin.press("↩️ Вернуть прошлую версию")
+    screen = await _screen(sessionmaker, "main")
+    assert screen.texts["de"]["text"].startswith("Willkommen")
+    assert screen.text == russian
+
+
+async def test_admin_renames_a_button_in_one_language(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    admin.auto_lang = "🇬🇧 English"
+    await admin.say("/start")
+    await admin.press("🔘 Кнопки")
+    await admin.press("3. ❓ Help")
+    await admin.press("✏️ Текст")
+    await admin.say("❓ Support")
+    help_button = next(b for b in (await _screen(sessionmaker, "main")).buttons if b.row == 2)
+    assert help_button.texts["en"] == "❓ Support"
+    assert help_button.text == "❓ Помощь"
+
+
+async def test_a_language_without_its_own_text_falls_back_to_english(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        screen = await Uow(session).screens.get("main")
+        assert screen is not None
+        screen.texts = {k: v for k, v in screen.texts.items() if k != "pl"}
+        await session.commit()
+    client.auto_lang = "🇵🇱 Polski"
+    await client.say("/start")
+    assert client.text().startswith("Welcome to the shop!")
+    assert "🛍 Katalog" in client.buttons()  # the Polish button label is still there
