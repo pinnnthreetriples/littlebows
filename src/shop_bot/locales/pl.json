@@ -1,0 +1,43 @@
+{
+  "screens": {
+    "main": "Witamy w sklepie! Zmień ten tekst w trybie edycji.",
+    "catalog": "Wybierz produkt:",
+    "confirm": "Sprawdź zakup:",
+    "bought": "Dziękujemy za zakup!",
+    "profile": "👤 Twój profil",
+    "orders": "Twoje zamówienia. Dotknij zamówienia, aby je otworzyć.",
+    "balance_history": "Operacje na Twoim saldzie, od najnowszych.",
+    "promo": "Wyślij kod promocyjny w wiadomości. Rabat zostanie naliczony przy następnym zakupie.",
+    "topup": "Wybierz sposób doładowania:",
+    "topup_amount": "Wybierz kwotę lub wyślij własną w wiadomości:",
+    "topup_invoice": "Po zapłacie dotknij «Sprawdź płatność» – saldo zostanie doładowane automatycznie.",
+    "topup_expired": "Ten rachunek wygasł. Utwórz nowy – to zajmie sekundę.",
+    "topup_cancelled": "Ten rachunek został anulowany. Utwórz nowy – to zajmie sekundę.",
+    "topup_limit": "Masz niezapłacone rachunki:",
+    "topup_limit_expiring": "Twoje niezapłacone rachunki wkrótce wygasną.",
+    "referral": "Zapraszaj znajomych swoim linkiem i otrzymuj procent od ich zakupów.",
+    "help": "Jeśli masz pytania, napisz do menedżera."
+  },
+  "buttons": {
+    "🛍 Каталог товаров": "🛍 Katalog",
+    "👤 Профиль": "👤 Profil",
+    "❓ Помощь": "❓ Pomoc",
+    "⬅️ Назад": "⬅️ Wstecz",
+    "🛒 Купить": "🛒 Kup",
+    "✅ Оплатить с баланса": "✅ Zapłać z salda",
+    "💳 Пополнить баланс": "💳 Doładuj saldo",
+    "📜 История заказов": "📜 Historia zamówień",
+    "🏠 В главное меню": "🏠 Menu główne",
+    "🧾 История баланса": "🧾 Historia salda",
+    "🎟 Активация промокода": "🎟 Użyj kodu promocyjnego",
+    "👥 Реферальная система": "👥 Program poleceń",
+    "🌐 Язык": "🌐 Język",
+    "⭐ Звёзды": "⭐ Gwiazdki",
+    "🏦 СБП": "🏦 SBP",
+    "💳 Перейти к оплате": "💳 Przejdź do płatności",
+    "🔄 Проверить оплату": "🔄 Sprawdź płatność",
+    "⬅️ Другой способ": "⬅️ Inny sposób",
+    "🔁 Создать новый счёт": "🔁 Utwórz nowy rachunek",
+    "💬 Связаться с менеджером": "💬 Skontaktuj się z menedżerem"
+  }
+}

@@ -22,32 +22,35 @@ class ScreenRepo:
     async def button(self, button_id: int) -> Button | None:
         return await self.session.get(Button, button_id)
 
-    async def snapshot(self, screen: Screen) -> None:
+    async def snapshot(self, screen: Screen, lang: str, text: str, entities: list[dict]) -> None:
         self.session.add(
             ScreenVersion(
                 screen_id=screen.id,
+                lang=lang,
                 photo_file_id=screen.photo_file_id,
-                text=screen.text,
-                entities=list(screen.entities),
+                text=text,
+                entities=list(entities),
             )
         )
         await self.session.flush()
         keep = (
             select(ScreenVersion.id)
-            .where(ScreenVersion.screen_id == screen.id)
+            .where(ScreenVersion.screen_id == screen.id, ScreenVersion.lang == lang)
             .order_by(ScreenVersion.id.desc())
             .limit(KEEP_VERSIONS)
         )
         await self.session.execute(
             delete(ScreenVersion).where(
-                ScreenVersion.screen_id == screen.id, ScreenVersion.id.not_in(keep)
+                ScreenVersion.screen_id == screen.id,
+                ScreenVersion.lang == lang,
+                ScreenVersion.id.not_in(keep),
             )
         )
 
-    async def pop_version(self, screen: Screen) -> ScreenVersion | None:
+    async def pop_version(self, screen: Screen, lang: str) -> ScreenVersion | None:
         version = await self.session.scalar(
             select(ScreenVersion)
-            .where(ScreenVersion.screen_id == screen.id)
+            .where(ScreenVersion.screen_id == screen.id, ScreenVersion.lang == lang)
             .order_by(ScreenVersion.id.desc())
             .limit(1)
         )
@@ -55,8 +58,10 @@ class ScreenRepo:
             await self.session.delete(version)
         return version
 
-    async def versions_count(self, screen_id: int) -> int:
-        stmt = select(func.count()).where(ScreenVersion.screen_id == screen_id)
+    async def versions_count(self, screen_id: int, lang: str) -> int:
+        stmt = select(func.count()).where(
+            ScreenVersion.screen_id == screen_id, ScreenVersion.lang == lang
+        )
         return int(await self.session.scalar(stmt) or 0)
 
     async def add_button(self, screen: Screen, **fields: object) -> Button:

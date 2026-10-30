@@ -1,0 +1,43 @@
+{
+  "screens": {
+    "main": "¡Bienvenido a la tienda! Cambia este texto en el modo de edición.",
+    "catalog": "Elige un producto:",
+    "confirm": "Revisa tu compra:",
+    "bought": "¡Gracias por tu compra!",
+    "profile": "👤 Tu perfil",
+    "orders": "Tus pedidos. Toca un pedido para abrirlo.",
+    "balance_history": "Los movimientos de tu saldo, los más recientes primero.",
+    "promo": "Envía el código promocional en un mensaje. El descuento se aplicará a tu próxima compra.",
+    "topup": "Elige un método de recarga:",
+    "topup_amount": "Elige un importe o envía el tuyo en un mensaje:",
+    "topup_invoice": "Después de pagar, toca «Comprobar pago» y tu saldo se recargará automáticamente.",
+    "topup_expired": "Esta factura ha caducado. Crea una nueva, solo tarda un segundo.",
+    "topup_cancelled": "Esta factura ha sido cancelada. Crea una nueva, solo tarda un segundo.",
+    "topup_limit": "Tienes facturas sin pagar:",
+    "topup_limit_expiring": "Tus facturas sin pagar caducarán pronto.",
+    "referral": "Invita a tus amigos con tu enlace y gana un porcentaje de sus compras.",
+    "help": "Si tienes preguntas, escribe al gerente."
+  },
+  "buttons": {
+    "🛍 Каталог товаров": "🛍 Catálogo",
+    "👤 Профиль": "👤 Perfil",
+    "❓ Помощь": "❓ Ayuda",
+    "⬅️ Назад": "⬅️ Atrás",
+    "🛒 Купить": "🛒 Comprar",
+    "✅ Оплатить с баланса": "✅ Pagar con saldo",
+    "💳 Пополнить баланс": "💳 Recargar saldo",
+    "📜 История заказов": "📜 Historial de pedidos",
+    "🏠 В главное меню": "🏠 Menú principal",
+    "🧾 История баланса": "🧾 Historial de saldo",
+    "🎟 Активация промокода": "🎟 Canjear código promocional",
+    "👥 Реферальная система": "👥 Programa de referidos",
+    "🌐 Язык": "🌐 Idioma",
+    "⭐ Звёзды": "⭐ Estrellas",
+    "🏦 СБП": "🏦 SBP",
+    "💳 Перейти к оплате": "💳 Ir al pago",
+    "🔄 Проверить оплату": "🔄 Comprobar pago",
+    "⬅️ Другой способ": "⬅️ Otro método",
+    "🔁 Создать новый счёт": "🔁 Crear una nueva factura",
+    "💬 Связаться с менеджером": "💬 Contactar al gerente"
+  }
+}

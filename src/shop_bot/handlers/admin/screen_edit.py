@@ -11,6 +11,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import LANGS, current, screen_body, set_screen_body
 from shop_bot.services.limits import text_problem
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -49,10 +50,11 @@ async def _preview(ctx: Ctx, screen: Screen, pending: dict[str, Any]) -> Rendere
 
 
 def _pending_from(screen: Screen) -> dict[str, Any]:
+    text, entities = screen_body(screen)
     return {
         "screen_id": screen.id,
-        "text": screen.text,
-        "entities": list(screen.entities),
+        "text": text,
+        "entities": entities,
         "photo": screen.photo_file_id or "",
     }
 
@@ -78,7 +80,7 @@ async def on_screen_photo(message: Message, ctx: Ctx, payload: dict[str, Any]) -
     screen = await screen_or_fail(ctx, int(payload["screen_id"]))
     if not message.photo:
         raise Notice("Пришлите картинку как фото, не файлом.")
-    problem = text_problem(screen.text, with_photo=True)
+    problem = text_problem(screen_body(screen)[0], with_photo=True)
     if problem:
         raise Notice("С картинкой текст экрана не поместится. " + problem)
     pending = _pending_from(screen) | {"photo": message.photo[-1].file_id}
@@ -88,17 +90,16 @@ async def on_screen_photo(message: Message, ctx: Ctx, payload: dict[str, Any]) -
 
 
 async def _apply(ctx: Ctx, screen: Screen, pending: dict[str, Any]) -> None:
-    await ctx.uow.screens.snapshot(screen)
-    screen.text = pending["text"]
-    screen.entities = pending["entities"]
+    await ctx.uow.screens.snapshot(screen, current(), *screen_body(screen))
+    set_screen_body(screen, pending["text"], pending["entities"])
     screen.photo_file_id = pending["photo"] or None
 
 
 async def _undo(ctx: Ctx, screen: Screen) -> str:
-    version = await ctx.uow.screens.pop_version(screen)
+    version = await ctx.uow.screens.pop_version(screen, current())
     if version is None:
         return "Предыдущих версий нет."
-    screen.text, screen.entities = version.text, list(version.entities)
+    set_screen_body(screen, version.text, list(version.entities))
     screen.photo_file_id = version.photo_file_id
     return "Вернул предыдущую версию."
 
@@ -112,10 +113,11 @@ PRODUCT_NOTE = (
 
 async def hub_panel(ctx: Ctx, screen: Screen) -> Rendered:
     sid = screen.id
-    versions = await ctx.uow.screens.versions_count(sid)
-    preview = (screen.text[:300] + "…") if len(screen.text) > 300 else screen.text
+    versions = await ctx.uow.screens.versions_count(sid, current())
+    text = screen_body(screen)[0]
+    preview = (text[:300] + "…") if len(text) > 300 else text
     lines = [
-        f"Экран «{screen.title}»",
+        f"Экран «{screen.title}» · язык текста: {LANGS[current()]}",
         f"Картинка: {'есть' if screen.photo_file_id else 'нет'}, кнопок: {len(screen.buttons)}",
         "",
         preview or "(без текста)",
@@ -153,16 +155,17 @@ async def on_edit(query: CallbackQuery, callback_data: EditCb, **data: Any) -> N
     back = EditCb(action="cancel", screen_id=screen.id).pack()
     if action == "text":
         prompt = (
-            f"Экран «{screen.title}». Пришлите новый текст одним сообщением. "
+            f"Экран «{screen.title}», язык {LANGS[current()]}. Пришлите новый текст одним сообщением. "
             "Жирный, курсив, ссылки и премиум-эмодзи сохранятся.\n"
             "Чтобы экран был без текста, нажмите «Убрать текст» или пришлите «-»."
         )
         clear = [
             [cb("🧹 Убрать текст", EditCb(action="notext", screen_id=screen.id).pack(), "danger")]
         ]
-        current = Rendered(text=screen.text, entities=load_entities(screen.entities))
+        text, entities = screen_body(screen)
+        shown = Rendered(text=text, entities=load_entities(entities))
         await expect(
-            query, ctx, "screen_text", prompt, back, clear, current=current, screen_id=screen.id
+            query, ctx, "screen_text", prompt, back, clear, current=shown, screen_id=screen.id
         )
         return
     if action == "photo":

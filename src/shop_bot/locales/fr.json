@@ -1,0 +1,43 @@
+{
+  "screens": {
+    "main": "Bienvenue dans la boutique ! Modifiez ce texte en mode édition.",
+    "catalog": "Choisissez un produit :",
+    "confirm": "Vérifiez votre achat :",
+    "bought": "Merci pour votre achat !",
+    "profile": "👤 Votre profil",
+    "orders": "Vos commandes. Appuyez sur une commande pour l'ouvrir.",
+    "balance_history": "Les mouvements de votre solde, les plus récents en premier.",
+    "promo": "Envoyez le code promo dans un message. La remise s'applique à votre prochain achat.",
+    "topup": "Choisissez un mode de recharge :",
+    "topup_amount": "Choisissez un montant ou envoyez le vôtre dans un message :",
+    "topup_invoice": "Après le paiement, appuyez sur « Vérifier le paiement » : votre solde sera rechargé automatiquement.",
+    "topup_expired": "Cette facture a expiré. Créez-en une nouvelle, cela prend une seconde.",
+    "topup_cancelled": "Cette facture a été annulée. Créez-en une nouvelle, cela prend une seconde.",
+    "topup_limit": "Vous avez des factures impayées :",
+    "topup_limit_expiring": "Vos factures impayées vont bientôt expirer.",
+    "referral": "Invitez vos amis avec votre lien et touchez un pourcentage de leurs achats.",
+    "help": "Si vous avez des questions, écrivez au gestionnaire."
+  },
+  "buttons": {
+    "🛍 Каталог товаров": "🛍 Catalogue",
+    "👤 Профиль": "👤 Profil",
+    "❓ Помощь": "❓ Aide",
+    "⬅️ Назад": "⬅️ Retour",
+    "🛒 Купить": "🛒 Acheter",
+    "✅ Оплатить с баланса": "✅ Payer avec le solde",
+    "💳 Пополнить баланс": "💳 Recharger le solde",
+    "📜 История заказов": "📜 Historique des commandes",
+    "🏠 В главное меню": "🏠 Menu principal",
+    "🧾 История баланса": "🧾 Historique du solde",
+    "🎟 Активация промокода": "🎟 Utiliser un code promo",
+    "👥 Реферальная система": "👥 Programme de parrainage",
+    "🌐 Язык": "🌐 Langue",
+    "⭐ Звёзды": "⭐ Étoiles",
+    "🏦 СБП": "🏦 SBP",
+    "💳 Перейти к оплате": "💳 Passer au paiement",
+    "🔄 Проверить оплату": "🔄 Vérifier le paiement",
+    "⬅️ Другой способ": "⬅️ Autre moyen",
+    "🔁 Создать новый счёт": "🔁 Créer une nouvelle facture",
+    "💬 Связаться с менеджером": "💬 Contacter le gestionnaire"
+  }
+}

@@ -48,6 +48,7 @@ class User(Base):
     debt_cents: Mapped[int] = mapped_column(Integer, default=0)
     promo_code: Mapped[str | None] = mapped_column(String(32))
     blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    lang: Mapped[str | None] = mapped_column(String(8))  # None until the user picks one
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

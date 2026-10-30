@@ -26,6 +26,11 @@ LIMIT_ROWS = [
 ]
 
 SCREENS: dict[str, dict] = {
+    "language": {
+        "title": "Выбор языка",
+        "text": "🌐 Choose your language · Выберите язык",
+        "rows": [[b("Языки", "slot:langs")]],
+    },
     "main": {
         "title": "Главное меню",
         "text": "Добро пожаловать в магазин! Измените этот текст в режиме правки.",
@@ -71,6 +76,7 @@ SCREENS: dict[str, dict] = {
             [b("🎟 Активация промокода", "sys:promo")],
             [b("💳 Пополнить баланс", "sys:topup", "success")],
             [b("👥 Реферальная система", "sys:referral")],
+            [b("🌐 Язык", "sys:language")],
             [BACK_MAIN],
         ],
     },

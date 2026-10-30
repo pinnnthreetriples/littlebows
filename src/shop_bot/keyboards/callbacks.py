@@ -74,3 +74,9 @@ class EditCb(CallbackData, prefix="e"):
     screen_id: Id = 0
     button_id: Id = 0
     value: str = ""
+
+
+class LangCb(CallbackData, prefix="lg"):
+    """A flag on the language screen; an unknown code is refused by the handler."""
+
+    code: Annotated[str, Field(max_length=8)]

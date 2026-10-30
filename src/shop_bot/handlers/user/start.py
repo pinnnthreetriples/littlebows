@@ -2,6 +2,7 @@ from aiogram import F, Router
 from aiogram.filters import CommandObject, CommandStart, StateFilter
 from aiogram.types import Message
 
+from shop_bot.db.models.shop import User
 from shop_bot.handlers.context import Ctx, make_ctx, run
 from shop_bot.keyboards.builder import reply_keyboard
 from shop_bot.services.commands import START_WORDS
@@ -19,7 +20,7 @@ def _referrer(args: str, user_id: int) -> int | None:
     return None if referrer == user_id else referrer
 
 
-async def _register(ctx: Ctx, message: Message, args: str) -> None:
+async def _register(ctx: Ctx, message: Message, args: str) -> User:
     user = message.from_user
     referrer_id = _referrer(args, ctx.user_id)
     source = REF_PREFIX if referrer_id else args or None
@@ -31,15 +32,23 @@ async def _register(ctx: Ctx, message: Message, args: str) -> None:
     )
     if created and referrer_id and await ctx.uow.users.get(referrer_id) is not None:
         record.referrer_id = referrer_id
+    return record
+
+
+async def admin_note(ctx: Ctx) -> None:
+    await hint(ctx.bot, ctx.user_id, ADMIN_NOTE, reply_markup=reply_keyboard(ADMIN_BUTTON))
 
 
 async def _restart(message: Message, data: dict[str, object], args: str) -> None:
     ctx = make_ctx(message, data)
-    await _register(ctx, message, args)
+    record = await _register(ctx, message, args)
     await ctx.state.clear()
+    if record.lang is None:  # the first /start asks for the language; the menu comes after it
+        await run(message, ctx, "language")
+        return
     await run(message, ctx, "main")
     if data.get("is_admin"):  # a new screen clears earlier hints, so the note goes out last
-        await hint(ctx.bot, ctx.user_id, ADMIN_NOTE, reply_markup=reply_keyboard(ADMIN_BUTTON))
+        await admin_note(ctx)
 
 
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:

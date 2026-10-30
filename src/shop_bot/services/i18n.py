@@ -1,0 +1,101 @@
+"""The customer's language: chosen on the first /start, kept in users.lang.
+
+Russian is the base: it lives in the screen's own text and in the code. Every other language
+is a translation next to it; a missing one falls back to English, then to Russian."""
+
+import json
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+BASE = "ru"
+FALLBACK = "en"
+LANGS: dict[str, str] = {
+    "en": "🇬🇧 English",
+    "de": "🇩🇪 Deutsch",
+    "fr": "🇫🇷 Français",
+    "es": "🇪🇸 Español",
+    "it": "🇮🇹 Italiano",
+    "pt": "🇵🇹 Português",
+    "pl": "🇵🇱 Polski",
+    "nl": "🇳🇱 Nederlands",
+    "uk": "🇺🇦 Українська",
+    "ru": "🇷🇺 Русский",
+    "tr": "🇹🇷 Türkçe",
+    "ar": "🇸🇦 العربية",
+}
+LOCALES = Path(__file__).resolve().parents[1] / "locales"
+
+# Outside an update (jobs, notices to admins) the bot speaks the base language.
+_LANG: ContextVar[str] = ContextVar("lang", default=BASE)
+
+
+def current() -> str:
+    return _LANG.get()
+
+
+@contextmanager
+def using(lang: str) -> Generator[None]:
+    token = _LANG.set(lang if lang in LANGS else BASE)
+    try:
+        yield
+    finally:
+        _LANG.reset(token)
+
+
+def guess(telegram_code: str | None) -> str:
+    """The language of the user's Telegram app, when the bot speaks it."""
+    code = (telegram_code or "")[:2].lower()
+    return code if code in LANGS else FALLBACK
+
+
+def chain(lang: str) -> list[str]:
+    """Translations to try for `lang`, best first; the base text comes after them all."""
+    return [] if lang == BASE else list(dict.fromkeys((lang, FALLBACK)))
+
+
+PARTS = ("screens", "buttons")
+
+
+@cache
+def catalog(lang: str) -> dict[str, dict[str, str]]:
+    """The shipped translations of `lang`: every part is there, empty when the file has none."""
+    path = LOCALES / f"{lang}.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return {part: data.get(part, {}) for part in PARTS}
+
+
+def screen_body(screen: Any, lang: str | None = None) -> tuple[str, list[dict]]:
+    """The screen's text and raw entities in `lang` (the current language by default)."""
+    texts = screen.texts or {}
+    for code in chain(lang or current()):
+        if code in texts:
+            return texts[code]["text"], list(texts[code]["entities"])
+    return screen.text, list(screen.entities)
+
+
+def set_screen_body(screen: Any, text: str, entities: list[dict]) -> None:
+    lang = current()
+    if lang == BASE:
+        screen.text, screen.entities = text, entities
+    else:  # a new dict, so SQLAlchemy sees the JSON change
+        screen.texts = {**(screen.texts or {}), lang: {"text": text, "entities": entities}}
+
+
+def button_label(button: Any) -> str:
+    texts = getattr(button, "texts", None) or {}
+    for code in chain(current()):
+        if code in texts:
+            return texts[code]
+    return button.text
+
+
+def set_button_label(button: Any, text: str) -> None:
+    lang = current()
+    if lang == BASE:
+        button.text = text
+    else:
+        button.texts = {**(button.texts or {}), lang: text}
