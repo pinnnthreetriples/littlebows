@@ -33,6 +33,12 @@ class ItemCb(CallbackData, prefix="it"):
     back: str = ""
 
 
+class VideoCb(CallbackData, prefix="v"):
+    """«Смотреть видео» on a product card: sends the product's promo video."""
+
+    product_id: Id
+
+
 class OrderCb(CallbackData, prefix="o"):
     order_id: Id
 

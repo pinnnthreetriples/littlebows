@@ -26,6 +26,8 @@ class Product(ButtonLook, Base):
     # Delivery "file": every buyer gets this Telegram document; the stock is not used.
     file_id: Mapped[str | None] = mapped_column(String(256), default=None)
     file_name: Mapped[str | None] = mapped_column(String(128), default=None)
+    # A promo video: the card gets «Смотреть видео», which sends it as a playable video.
+    video_file_id: Mapped[str | None] = mapped_column(String(256), default=None)
 
 
 class StockItem(Base):

@@ -6,7 +6,16 @@ from aiogram.types import CallbackQuery, MessageEntity
 from shop_bot.db.models.catalog import Product
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
 from shop_bot.keyboards.builder import cb, nav_row
-from shop_bot.keyboards.callbacks import AdmCb, EditCb, ItemCb, NavCb, PageCb, ProductCb, SysCb
+from shop_bot.keyboards.callbacks import (
+    AdmCb,
+    EditCb,
+    ItemCb,
+    NavCb,
+    PageCb,
+    ProductCb,
+    SysCb,
+    VideoCb,
+)
 from shop_bot.services.entities import load_entities, prepend_plain, shift_entities, utf16_len
 from shop_bot.services.errors import Notice
 from shop_bot.services.money import Money, money
@@ -16,6 +25,8 @@ from shop_bot.services.screens import compose
 from shop_bot.services.shop import button_icon, button_name, label
 
 SOLD_OUT = "нет в наличии"
+WATCH_VIDEO = "🎬 Смотреть видео"
+NO_VIDEO = "Видео пока нет."
 
 
 def item_label(product: Product, left: int, fmt: Money) -> str:
@@ -101,6 +112,8 @@ async def product_view(ctx: Ctx) -> Rendered:
         admin=ctx.edit_mode,
         admin_rows=await product_admin_rows(ctx, product) if ctx.edit_mode else None,
     )
+    if product.video_file_id:
+        _add_video(rendered, product.id)
     back = await ctx.get("back_screen")
     if back:
         _return_to(rendered, SysCb(name="catalog", arg=product.id).pack(), NavCb(key=back).pack())
@@ -113,6 +126,17 @@ def _return_to(rendered: Rendered, old: str, new: str) -> None:
         [replace(b, callback=new) if b.callback == old else b for b in row]
         for row in rendered.rows
     ]
+
+
+def _add_video(rendered: Rendered, product_id: int) -> None:
+    """«Смотреть видео» goes right above «Купить», or last when the card has no such button."""
+    buy = SysCb(name="buy", arg=product_id).pack()
+    row = [cb(WATCH_VIDEO, VideoCb(product_id=product_id).pack(), "primary")]
+    at = next(
+        (i for i, r in enumerate(rendered.rows) if any(b.callback == buy for b in r)),
+        len(rendered.rows),
+    )
+    rendered.rows.insert(at, row)
 
 
 async def product_admin_rows(ctx: Ctx, product: Product) -> Rows:
@@ -151,7 +175,19 @@ async def on_item(query: CallbackQuery, callback_data: ItemCb, **data: object) -
     await run(query, ctx, "product")
 
 
+async def on_video(query: CallbackQuery, callback_data: VideoCb, **data: object) -> None:
+    """Sent as a new message under the card, so the card and its «Купить» stay in place."""
+    ctx = make_ctx(query, data)
+    product = await ctx.uow.catalog.product(callback_data.product_id)
+    if product is None or not product.video_file_id or (not product.active and not ctx.edit_mode):
+        await query.answer(NO_VIDEO, show_alert=True)
+        return
+    await query.answer()
+    await ctx.bot.send_video(ctx.user_id, product.video_file_id, supports_streaming=True)
+
+
 def register(router: Router) -> None:
     router.callback_query.register(on_page, PageCb.filter())
     router.callback_query.register(on_product, ProductCb.filter())
     router.callback_query.register(on_item, ItemCb.filter())
+    router.callback_query.register(on_video, VideoCb.filter())

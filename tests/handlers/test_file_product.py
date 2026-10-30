@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.catalog import Product
 from shop_bot.db.models.content import Button
+from shop_bot.keyboards.callbacks import ProductCb
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import USER_ID, Chatter
 
@@ -139,3 +140,59 @@ async def test_long_description_needs_no_photo_limit(admin: Chatter, sessionmake
 def _sent_texts(chatter: Chatter) -> list[str]:
     names = {"SendMessage", "EditMessageText", "AnswerCallbackQuery"}
     return [str(getattr(c, "text", "") or "") for c in chatter.session.calls if type(c).__name__ in names]
+
+
+def _videos(chatter: Chatter) -> list[tuple[str, bool]]:
+    calls = [c for c in chatter.session.calls if type(c).__name__ == "SendVideo"]
+    return [(str(c.video), bool(c.supports_streaming)) for c in calls if c.chat_id == chatter.user_id]
+
+
+async def _set_video(maker: async_sessionmaker, product_id: int, video: str | None) -> None:
+    async with maker() as session:
+        uow = Uow(session)
+        product = await uow.catalog.product(product_id)
+        assert product is not None
+        product.video_file_id = video
+        await uow.commit()
+
+
+async def test_video_button_sits_above_buy_and_sends_the_video(
+    client: Chatter, sessionmaker
+) -> None:
+    await client.say("/start")
+    product_id = await _setup(sessionmaker, 0)
+    await _set_video(sessionmaker, product_id, "VIDEO-1")
+    await _open_card(client)
+    assert client.buttons() == ["🎬 Смотреть видео", "🛒 Купить", "⬅️ Назад"]
+    card = client.text()
+    await client.press("🎬 Смотреть видео")
+    assert _videos(client) == [("VIDEO-1", True)]
+    assert client.text() == card  # the card stays as it was, the video comes as a new message
+    await client.press("🛒 Купить")
+    assert "К оплате: $10" in client.text()
+
+
+async def test_no_video_button_without_a_video(client: Chatter, sessionmaker) -> None:
+    await client.say("/start")
+    product_id = await _setup(sessionmaker, 0)
+    await _set_video(sessionmaker, product_id, "VIDEO-1")
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        other = await uow.generic.add(Product(name="Другой", price_cents=500))
+        await uow.commit()
+    await client.press_data(ProductCb(product_id=other.id).pack())
+    assert "🎬 Смотреть видео" not in client.buttons()
+
+
+async def test_old_video_button_after_the_video_is_removed(client: Chatter, sessionmaker) -> None:
+    await client.say("/start")
+    product_id = await _setup(sessionmaker, 0)
+    await _set_video(sessionmaker, product_id, "VIDEO-1")
+    await _open_card(client)
+    data = client.callback_for("🎬 Смотреть видео")
+    await _set_video(sessionmaker, product_id, None)
+    await client.press_data(data)
+    assert _videos(client) == []
+    assert "Видео пока нет." in client.alerts()
+    await _open_card(client)
+    assert client.buttons() == ["🛒 Купить", "⬅️ Назад"]
