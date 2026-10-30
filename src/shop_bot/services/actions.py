@@ -5,6 +5,7 @@ SYS_LABELS: dict[str, str] = {
     "pay_balance": "Оплатить с баланса",
     "profile": "Профиль",
     "orders": "История заказов",
+    "balance_history": "История баланса",
     "promo": "Активация промокода",
     "topup": "Пополнить баланс",
     "topup_cryptobot": "Пополнение через CryptoBot",
@@ -18,6 +19,7 @@ SYS_LABELS: dict[str, str] = {
 SLOT_LABELS: dict[str, str] = {
     "items": "список товаров и листание",
     "orders": "список заказов",
+    "balance_pages": "листание истории баланса",
     "amounts": "суммы пополнения",
 }
 
