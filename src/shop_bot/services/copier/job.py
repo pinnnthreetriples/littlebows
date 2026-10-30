@@ -17,6 +17,7 @@ from shop_bot.services.copier.engine import ChannelCopier
 from shop_bot.services.copier.filter import DeletionFilter
 from shop_bot.services.copier.peer import parse_peer
 from shop_bot.services.copier.report import send_job_report
+from shop_bot.services.copier.saver import RunProgress, progress_updater, total_saver
 from shop_bot.services.live_screen import notify
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ class JobParams:
     failed: int
     skipped: int
     emoji_stripped: int
+    done_posts: int = 0
 
     @classmethod
     def from_row(cls, task: Any) -> JobParams:
@@ -60,6 +62,7 @@ class JobParams:
             failed=task.failed_count,
             skipped=task.skipped_count,
             emoji_stripped=task.emoji_stripped,
+            done_posts=task.done_posts,
         )
 
 
@@ -102,23 +105,6 @@ async def _notify(bot: Bot, user_id: int, text: str) -> None:
 async def notify_refund(bot: Bot, user_id: int, cents: int) -> None:
     """Tells the user that a task which could not run gave its price back."""
     await _notify(bot, user_id, "❌ Копирование недоступно на сервере." + refund_line(cents))
-
-
-def _progress_updater(sessionmaker: Any, params: JobParams) -> Any:
-    async def updater(copied: int, failed: int, skipped: int, last_source_id: int) -> None:
-        from shop_bot.repos.copier import CopierRepo
-
-        async with sessionmaker() as session:
-            await CopierRepo(session).update_progress(
-                params.task_id,
-                params.copied + copied,
-                params.failed + failed,
-                params.skipped + skipped,
-                last_source_id=last_source_id,
-            )
-            await session.commit()
-
-    return updater
 
 
 def _boundary_saver(sessionmaker: Any, task_id: int) -> Any:
@@ -171,14 +157,17 @@ async def _copy(
         resume_after_id=params.last_source_id,
         delete_before_id=params.delete_before_id,
     )
+    run = RunProgress()
     copier = ChannelCopier(
         reader_client=await pool.reader(config),
         writer_client=writer.client,
         cfg=cfg,
         cancel_event=cancel_event,
-        progress_cb=_progress_updater(sessionmaker, params),
+        progress_cb=progress_updater(sessionmaker, params, run),
         boundary_cb=_boundary_saver(sessionmaker, params.task_id),
+        total_cb=total_saver(sessionmaker, params, run),
     )
+    run.copier = copier
     return await copier.run()
 
 

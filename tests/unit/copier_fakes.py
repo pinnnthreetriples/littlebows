@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from telethon import types
+from telethon.helpers import TotalList
 
 from shop_bot.services.copier.config import CopierConfig
 from shop_bot.services.copier.engine import ChannelCopier
@@ -64,8 +65,14 @@ class FakeClient:
         for i in ids[:limit]:
             yield self.messages[i]
 
-    async def get_messages(self, _entity: Any, ids: list[int]) -> list[Any]:
-        return [self.messages.get(i) for i in ids]
+    async def get_messages(
+        self, _entity: Any, ids: list[int] | None = None, limit: int | None = None
+    ) -> list[Any]:
+        if ids is not None:
+            return [self.messages.get(i) for i in ids]
+        newest = TotalList(self.messages[i] for i in sorted(self.messages, reverse=True)[:limit])
+        newest.total = len(self.messages)  # what Telegram reports: all messages of the channel
+        return newest
 
     def _post(self, **kw: Any) -> SimpleNamespace:
         m = msg(self.next_id, kw.get("text", ""))

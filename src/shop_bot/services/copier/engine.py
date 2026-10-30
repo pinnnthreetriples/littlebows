@@ -43,11 +43,13 @@ class ChannelCopier(SendMixin, ClearMixin, ResolveMixin):
         cancel_event: asyncio.Event | None = None,
         progress_cb: Callable[[int, int, int, int], Awaitable[None]] | None = None,
         boundary_cb: Callable[[int], Awaitable[None]] | None = None,
+        total_cb: Callable[[int], Awaitable[None]] | None = None,
     ) -> None:
         self.reader, self.writer, self.cfg = reader_client, writer_client, cfg
         self.cancel_event = cancel_event or asyncio.Event()
         self.progress_cb = progress_cb
         self.boundary_cb = boundary_cb
+        self.total_cb = total_cb
         self.premium = False
         self.is_bot = False
         self.emoji_free: dict[int, bool] = {}
@@ -55,7 +57,8 @@ class ChannelCopier(SendMixin, ClearMixin, ResolveMixin):
         self.copied = self.failed = self.skipped = self.seen = self.batch_count = (
             self.consecutive_floods
         ) = 0
-        self.emoji_stripped = self.last_source_id = 0
+        self.emoji_stripped = self.last_source_id = self.posts = 0
+        self.total_posts: int | None = None  # posts this run will copy, see _first_min_id
         self.delay_multiplier = 1.0
         self.tmpdir = ""
         self.source_entity: Any = None
@@ -107,11 +110,16 @@ class ChannelCopier(SendMixin, ClearMixin, ResolveMixin):
         if album:
             with self._track_emoji():
                 await send_album_group(self, keep)
+            self.posts += 1
             await self._mark_done(batch)
             await self._apply_pacing(kind="album")
             return
+        if not keep:
+            self.posts += 1  # a batch is one post even when the media filter dropped all of it
         for message in keep:
             await self._send_one(message)
+            if message is keep[-1]:
+                self.posts += 1
             await self._mark_done([message])
             await self._apply_pacing(kind=message_kind(message))
         await self._mark_done(batch)
@@ -151,6 +159,8 @@ class ChannelCopier(SendMixin, ClearMixin, ResolveMixin):
             boundary = await self._compute_boundary() if clearing else None
 
             min_id = await self._first_min_id()
+            if self.total_cb and self.total_posts is not None:
+                await self.total_cb(self.total_posts)
             if min_id is not None:
                 pending: list[Any] = []
                 stream = self.reader.iter_messages(self.source_entity, reverse=True, min_id=min_id)

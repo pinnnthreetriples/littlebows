@@ -64,6 +64,14 @@ class CopierQueue:
         ahead = waiting.index(task_id) + (1 if self.current is not None else 0)
         return ahead + 1 if ahead else 0
 
+    def ahead(self, task_id: int) -> list[int]:
+        """Task ids that run before this one: the running job first, then the waiting ones."""
+        waiting = list(self._waiting)
+        if task_id not in waiting:
+            return []
+        running = [] if self.current is None else [self.current]
+        return running + waiting[: waiting.index(task_id)]
+
     def cancel(self, task_id: int) -> None:
         if task_id in self._waiting:
             self._waiting.remove(task_id)

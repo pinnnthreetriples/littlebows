@@ -104,6 +104,7 @@ async def test_clear_target_stops_on_cancel_event() -> None:
 async def test_run_calls_clear_target_when_configured() -> None:
     reader, writer = MagicMock(), MagicMock()
     reader.iter_messages.return_value = _AsyncIter([])
+    reader.get_messages = AsyncMock(return_value=[])
     writer.get_me = AsyncMock(return_value=MagicMock(premium=False))
     copier = ChannelCopier(
         reader, writer, CopierConfig(source="src", target="dst", clear_target=True)

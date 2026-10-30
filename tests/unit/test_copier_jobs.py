@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.models.copier import CopierTask
 from shop_bot.repos.copier import CopierRepo
-from shop_bot.services.copier import job
+from shop_bot.services.copier import job, saver
 from shop_bot.services.copier import queue as queue_mod
 from shop_bot.services.copier.access import AccessError, Writer
 from shop_bot.services.copier.job import run_task
@@ -109,7 +109,7 @@ async def test_progress_does_not_overwrite_a_cancelled_task(
     sessionmaker: async_sessionmaker,
 ) -> None:
     task_id = await make_task(sessionmaker, status="running")
-    updater = job._progress_updater(
+    updater = saver.progress_updater(
         sessionmaker, job.JobParams.from_row(await load(sessionmaker, task_id))
     )
     async with sessionmaker() as session:
@@ -142,7 +142,7 @@ async def test_progress_moves_pending_to_running_and_saves_resume_point(
     sessionmaker: async_sessionmaker,
 ) -> None:
     task_id = await make_task(sessionmaker)
-    await job._progress_updater(
+    await saver.progress_updater(
         sessionmaker, job.JobParams.from_row(await load(sessionmaker, task_id))
     )(1, 0, 0, 9)
     task = await load(sessionmaker, task_id)

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, BigInteger, DateTime, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
@@ -28,6 +28,10 @@ class CopierTask(Base):
     last_source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     delete_before_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     emoji_stripped: Mapped[int] = mapped_column(Integer, default=0)
+    # Posts this task copies (an album is one), how many are handled, and smoothed seconds per post.
+    total_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    done_posts: Mapped[int] = mapped_column(Integer, default=0)
+    pace_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
     # What the start debited from the balance (0: free or admin) and how much of it came back.
     charged_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     refunded_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

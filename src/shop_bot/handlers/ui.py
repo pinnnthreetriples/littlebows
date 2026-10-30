@@ -85,7 +85,7 @@ async def _try_edit(message: Message, screen: Rendered) -> bool:
         return "not modified" in str(error)
 
 
-async def _edit_by_id(bot: Bot, chat_id: int, message_id: int, screen: Rendered) -> bool:
+async def edit_by_id(bot: Bot, chat_id: int, message_id: int, screen: Rendered) -> bool:
     """Edits the chat's screen in place; False when it cannot be (gone, or photo and text differ)."""
     markup = to_markup(screen.rows)
     try:
@@ -116,26 +116,30 @@ async def _edit_by_id(bot: Bot, chat_id: int, message_id: int, screen: Rendered)
 async def _replace(query: CallbackQuery, screen: Rendered, bot: Bot) -> None:
     message = query.message
     chat_id = query.from_user.id
+    if not screen.live:
+        await SLOTS.release(chat_id)
     if isinstance(message, Message):
         if not screen.fresh and await _try_edit(message, screen):
-            await take_over(bot, chat_id, message.message_id)
+            await take_over(bot, chat_id, message.message_id, screen.live)
             return
         sent = await send(bot, chat_id, screen)
-        await take_over(bot, chat_id, sent.message_id)
+        await take_over(bot, chat_id, sent.message_id, screen.live)
         await _safe_delete(message)
         return
     sent = await send(bot, chat_id, screen)
-    await take_over(bot, chat_id, sent.message_id)
+    await take_over(bot, chat_id, sent.message_id, screen.live)
 
 
 async def put_screen(bot: Bot, chat_id: int, screen: Rendered) -> None:
     """Shows `screen` in place of the chat's current one, without a button press to edit."""
+    if not screen.live:
+        await SLOTS.release(chat_id)
     ids = await SLOTS.ids(chat_id)
-    if ids and not screen.fresh and await _edit_by_id(bot, chat_id, ids[0], screen):
-        await take_over(bot, chat_id, ids[0])
+    if ids and not screen.fresh and await edit_by_id(bot, chat_id, ids[0], screen):
+        await take_over(bot, chat_id, ids[0], screen.live)
         return
     sent = await send(bot, chat_id, screen)
-    await take_over(bot, chat_id, sent.message_id)
+    await take_over(bot, chat_id, sent.message_id, screen.live)
 
 
 def event_bot(event: Message | CallbackQuery) -> Bot:

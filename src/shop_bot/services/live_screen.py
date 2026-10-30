@@ -37,12 +37,24 @@ class ScreenSlots:
     async def ids(self, chat_id: int) -> list[int]:
         return [int(i) for i in (await self.storage.get_data(self._key(chat_id))).get("ids", [])]
 
-    async def keep(self, chat_id: int, ids: list[int]) -> None:
-        await self.storage.set_data(self._key(chat_id), {"ids": ids})
+    async def tag(self, chat_id: int) -> str | None:
+        """What the current screen is, for screens that update themselves; None for the rest."""
+        tag = (await self.storage.get_data(self._key(chat_id))).get("tag")
+        return tag if isinstance(tag, str) else None
+
+    async def keep(self, chat_id: int, ids: list[int], tag: str | None = None) -> None:
+        """Every new screen goes through here, so its tag replaces the previous screen's."""
+        await self.storage.set_data(self._key(chat_id), {"ids": ids, "tag": tag})
+
+    async def release(self, chat_id: int) -> None:
+        """Called before a screen replaces a self-updating one, so that the updater cannot edit
+        the old text back over the new screen while the replacement is on its way."""
+        if await self.tag(chat_id) is not None:
+            await self.keep(chat_id, await self.ids(chat_id))
 
     async def add(self, chat_id: int, message_id: int) -> None:
         """A message that belongs to the current screen and leaves together with it."""
-        await self.keep(chat_id, [*await self.ids(chat_id), message_id])
+        await self.keep(chat_id, [*await self.ids(chat_id), message_id], await self.tag(chat_id))
 
 
 SLOTS = ScreenSlots()
@@ -55,10 +67,10 @@ async def drop(bot: Bot, chat_id: int, ids: list[int]) -> None:
             await bot.delete_message(chat_id, message_id)
 
 
-async def take_over(bot: Bot, chat_id: int, message_id: int) -> None:
+async def take_over(bot: Bot, chat_id: int, message_id: int, tag: str | None = None) -> None:
     """`message_id` is now the chat's screen; everything the previous screen left goes away."""
     old = await SLOTS.ids(chat_id)
-    await SLOTS.keep(chat_id, [message_id])
+    await SLOTS.keep(chat_id, [message_id], tag)
     await drop(bot, chat_id, [i for i in old if i != message_id])
 
 

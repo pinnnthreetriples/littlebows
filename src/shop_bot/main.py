@@ -15,6 +15,7 @@ from shop_bot.db.migrate import upgrade
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.handlers import build_router
 from shop_bot.handlers.stars import build_stars_router
+from shop_bot.handlers.user.copier_live import UPDATER
 from shop_bot.middlewares.context import ContextMiddleware
 from shop_bot.payments.rates import RATES
 from shop_bot.redact import RedactTokens
@@ -103,6 +104,7 @@ async def run() -> None:
         await dp.start_polling(bot)
     finally:
         jobs.cancel()
+        await UPDATER.stop()
         await stop_copier()
         if stars is not None:
             stars.cancel()

@@ -110,6 +110,19 @@ class CopierRepo:
             task.delete_before_id = delete_before_id
             await self.session.flush()
 
+    async def set_total(self, task_id: int, total_count: int) -> None:
+        task = await self.get(task_id)
+        if task is not None:
+            task.total_count = total_count
+            await self.session.flush()
+
+    async def get_many(self, task_ids: Sequence[int]) -> list[CopierTask]:
+        if not task_ids:
+            return []
+        stmt = select(CopierTask).where(CopierTask.id.in_(task_ids))
+        by_id = {t.id: t for t in await self.session.scalars(stmt)}
+        return [by_id[i] for i in task_ids if i in by_id]
+
     async def update_progress(
         self,
         task_id: int,
@@ -117,6 +130,8 @@ class CopierRepo:
         failed_count: int,
         skipped_count: int,
         last_source_id: int | None = None,
+        done_posts: int | None = None,
+        pace_seconds: float | None = None,
     ) -> None:
         """Counters and resume point only; a stopped or finished task never goes back to 'running'."""
         task = await self.get(task_id)
@@ -127,6 +142,10 @@ class CopierRepo:
         task.skipped_count = skipped_count
         if last_source_id is not None:
             task.last_source_id = last_source_id
+        if done_posts is not None:
+            task.done_posts = done_posts
+        if pace_seconds is not None:
+            task.pace_seconds = pace_seconds
         if task.status == "pending":
             task.status = "running"
         await self.session.flush()

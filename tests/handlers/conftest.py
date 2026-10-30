@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.fsm_storage import DbStorage
+from shop_bot.handlers.user.copier_live import UPDATER
 from shop_bot.main import build_dispatcher
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, RecordingSession
@@ -14,6 +15,13 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, Recor
 @pytest.fixture
 def config() -> Settings:
     return Settings(bot_token=TEST_TOKEN, admin_ids=frozenset({ADMIN_ID}), seed_demo=True)
+
+
+@pytest.fixture(autouse=True)
+async def stop_status_updaters() -> AsyncIterator[None]:
+    """A status screen shown in a test starts a background updater; none outlives its test."""
+    yield
+    await UPDATER.stop()
 
 
 @pytest.fixture

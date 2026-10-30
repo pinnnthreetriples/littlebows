@@ -34,6 +34,7 @@ class Rendered:
     rows: Rows = field(default_factory=list)
     fresh: bool = False
     toast: str | None = None  # shown over the button press that opened this screen
+    live: str | None = None  # names a screen the bot keeps editing while it is the current one
 
 
 class ButtonLike(Protocol):
