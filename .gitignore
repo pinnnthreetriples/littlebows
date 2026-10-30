@@ -6,7 +6,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
-.claude/
+.claude/settings.local.json
+.claude/worktrees/
 .aislop/history.jsonl
 .coverage
 *.session

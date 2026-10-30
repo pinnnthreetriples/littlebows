@@ -1,0 +1,70 @@
+"""PreToolUse hook: keeps agents on the branch → PR → green CI → deploy script path (AGENTS.md)."""
+
+import json
+import re
+import subprocess
+import sys
+
+SERVER = "144.31.102.56"
+PROTECTED = ("main", "master")
+# Over ssh to the server: anything that changes files or the service. Reading stays allowed.
+SERVER_WRITES = re.compile(
+    r"\btar\s+\S*x|\bsed\s+-i|\btee\b|(?<![-\w])(cp|mv|rm|ln|chown|chmod|truncate)\s"
+    r"|\bsystemctl\s+(restart|stop|start|reload|edit|disable|daemon-reload)"
+    r"|\buv\s+(sync|pip|add|remove)|\bpip\d?\s+install|\balembic\s+(upgrade|downgrade|stamp)"
+    r"|\s>{1,2}\s*(?!/dev/null)[\w/.$~]"
+)
+COMMIT = re.compile(r"^git(\s+-[cC]\s+\S+)*\s+commit\b")
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
+
+
+def blocked(command: str) -> str | None:
+    # The remote command after ssh has its own && and ;, so the server is checked as a whole.
+    if SERVER in command and (
+        re.search(r"\b(scp|rsync)\b", command) or SERVER_WRITES.search(command)
+    ):
+        return (
+            "Changing the server by hand is not allowed. Merge to main and run "
+            "bash scripts/deploy.sh. Reading logs over ssh is fine."
+        )
+    for part in re.split(r"&&|\|\||;|\n", command):
+        part = part.strip()
+        if reason := check_part(part):
+            return reason
+    return None
+
+
+def check_part(part: str) -> str | None:
+    words = part.split()
+    if COMMIT.match(part) and git("branch", "--show-current") in PROTECTED:
+        return "You are on main. Create a branch first: git switch -c fix/<name> origin/main"
+    if part.startswith("git push"):
+        targets = [w.split(":")[-1].removeprefix("refs/heads/").lstrip("+") for w in words[2:]]
+        if any(t in PROTECTED for t in targets) or (
+            len([w for w in words[2:] if not w.startswith("-")]) < 2
+            and git("branch", "--show-current") in PROTECTED
+        ):
+            return "Pushing to main is not allowed. Push your branch and open a pull request."
+    if part.startswith("gh pr merge"):
+        if "--admin" in words:
+            return "gh pr merge --admin skips the checks. Wait for green CI."
+        pr = next((w for w in words[3:] if not w.startswith("-")), "")
+        checks = subprocess.run(["gh", "pr", "checks", *([pr] if pr else [])], capture_output=True)
+        if checks.returncode != 0:
+            return "CI is not green for this pull request (gh pr checks). Fix it before merging."
+    return None
+
+
+def main() -> None:
+    event = json.load(sys.stdin)
+    command = event.get("tool_input", {}).get("command", "")
+    if reason := blocked(command):
+        print(f"Blocked by .claude/hooks/guard.py: {reason}", file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()
