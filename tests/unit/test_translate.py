@@ -26,7 +26,9 @@ def test_long_lines_break_at_spaces_and_blank_lines_stay() -> None:
 
 async def test_fills_every_language_except_the_source_and_the_base() -> None:
     product = _product()
-    done, wanted = await translate.fill_translations(product, "name", "ru", None)
+    done, wanted = await translate.fill_translations(
+        product, "name", "ru", "https://mm.test/", None
+    )
     assert done == wanted == len(LANGS) - 1  # all but Russian
     assert product.texts["de"]["name"] == "de: Ключ"
     assert product.texts["de"]["auto"] == ["name"]
@@ -35,22 +37,22 @@ async def test_fills_every_language_except_the_source_and_the_base() -> None:
 
 async def test_keeps_blank_lines_of_the_description() -> None:
     product = _product()
-    await translate.fill_translations(product, "desc", "ru", None)
+    await translate.fill_translations(product, "desc", "ru", "https://mm.test/", None)
     assert product.texts["fr"]["description"] == "fr: Описание\n\nfr: второй абзац"
 
 
 async def test_never_overwrites_a_hand_written_translation() -> None:
     product = _product(de={"name": "Schlüssel", "name_entities": []})
-    await translate.fill_translations(product, "name", "ru", None)
+    await translate.fill_translations(product, "name", "ru", "https://mm.test/", None)
     assert product.texts["de"]["name"] == "Schlüssel"
     assert product.texts["fr"]["name"] == "fr: Ключ"
 
 
 async def test_a_machine_translation_is_replaced_by_the_next_one() -> None:
     product = _product()
-    await translate.fill_translations(product, "name", "ru", None)
+    await translate.fill_translations(product, "name", "ru", "https://mm.test/", None)
     product.name = "Код"
-    await translate.fill_translations(product, "name", "ru", None)
+    await translate.fill_translations(product, "name", "ru", "https://mm.test/", None)
     assert product.texts["es"]["name"] == "es: Код"
 
 
@@ -66,7 +68,9 @@ def test_typing_by_hand_takes_a_part_out_of_the_machine_list() -> None:
 
 async def test_translating_from_another_language_leaves_the_russian_base() -> None:
     product = _product(en={"name": "Key", "name_entities": []})
-    done, wanted = await translate.fill_translations(product, "name", "en", None)
+    done, wanted = await translate.fill_translations(
+        product, "name", "en", "https://mm.test/", None
+    )
     assert done == wanted == len(LANGS) - 2
     assert product.name == "Ключ"
 
@@ -79,7 +83,9 @@ async def test_failures_skip_the_language_and_are_counted(monkeypatch: pytest.Mo
 
     monkeypatch.setattr(translate, "_request", flaky)
     product = _product()
-    done, wanted = await translate.fill_translations(product, "name", "ru", None)
+    done, wanted = await translate.fill_translations(
+        product, "name", "ru", "https://mm.test/", None
+    )
     assert (done, wanted) == (len(LANGS) - 2, len(LANGS) - 1)
     assert "ar" not in product.texts
 
@@ -91,7 +97,9 @@ async def test_mymemory_reply_is_parsed_and_quota_warning_refused() -> None:
             200, json={"responseStatus": 200, "responseData": {"translatedText": text}}
         )
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+    async with httpx.AsyncClient(
+        base_url="https://mm.test/", transport=httpx.MockTransport(reply)
+    ) as client:
         assert await translate.request_mymemory(client, "x", "ru", "en", "a@b.c") == "It's"
         with pytest.raises(translate.TranslateError):
             await translate.request_mymemory(client, "limit", "ru", "en", None)

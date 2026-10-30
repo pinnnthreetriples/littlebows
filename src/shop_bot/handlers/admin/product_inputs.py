@@ -47,7 +47,9 @@ def product_name(message: Message) -> tuple[str, list[dict]]:
 
 async def _translate(ctx: Ctx, product: Product, part: str) -> str:
     """Fills the other languages from what the admin just saved; a note when some failed."""
-    done, wanted = await fill_translations(product, part, current(), ctx.config.mymemory_email)
+    done, wanted = await fill_translations(
+        product, part, current(), ctx.config.mymemory_api_base, ctx.config.mymemory_email
+    )
     if done == wanted:
         return ""
     return f"🌐 Автоперевод: готово {done} из {wanted} языков. Остальные можно дописать вручную."

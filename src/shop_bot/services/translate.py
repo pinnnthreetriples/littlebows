@@ -13,7 +13,6 @@ from shop_bot.services.i18n import BASE, LANGS, PRODUCT_PARTS, set_auto_product_
 
 logger = logging.getLogger(__name__)
 
-API = "https://api.mymemory.translated.net/get"
 CHUNK = 450  # the API takes at most 500 bytes per request
 PARALLEL = 4
 TIMEOUT = 15.0
@@ -43,7 +42,7 @@ async def request_mymemory(
     if email:
         params["de"] = email
     try:
-        resp = await client.get(API, params=params)
+        resp = await client.get("get", params=params)
         body = resp.json()
         status = int(body["responseStatus"])
         translated = body["responseData"]["translatedText"]
@@ -67,16 +66,13 @@ async def translate(
 
 
 async def fill_translations(
-    product: Any, part: str, source: str, email: str | None
+    product: Any, part: str, source: str, api_base: str, email: str | None
 ) -> tuple[int, int]:
     """Translates the product's `part` ("name" / "desc") from `source` into every other
-    language the admin has not written by hand. Returns (done, wanted)."""
+    language the admin has not written by hand. Returns (done, wanted); `api_base` is MyMemory's address."""
     text_key, _ = PRODUCT_PARTS[part]
-    text = (
-        getattr(product, text_key)
-        if source == BASE
-        else (product.texts or {}).get(source, {}).get(text_key, "")
-    )
+    own = (product.texts or {}).get(source) or {}
+    text = getattr(product, text_key) if source == BASE else own.get(text_key, "")
     targets = [code for code in LANGS if code not in (source, BASE)]
     if not text.strip():
         return 0, 0
@@ -92,7 +88,7 @@ async def fill_translations(
                 logger.warning("Translation %s->%s skipped: %s", source, code, error)
                 return code, None
 
-    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+    async with httpx.AsyncClient(base_url=api_base, timeout=TIMEOUT) as client:
         results = await asyncio.gather(*(one(client, code) for code in targets))
     # Applied after all requests: the product is only touched here, in one task.
     done = sum(

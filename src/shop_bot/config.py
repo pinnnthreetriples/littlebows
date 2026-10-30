@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 
     # Optional: MyMemory raises its free daily limit from 5 000 to 50 000 characters.
     mymemory_email: str | None = None
+    mymemory_api_base: str = "https://api.mymemory.translated.net/"
 
     # Channel copier: my.telegram.org credentials; without them the copier reports "unavailable".
     tg_api_id: int | None = None
