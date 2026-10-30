@@ -13,11 +13,7 @@ BACK_MARKS = ("⬅️", "❌")
 RULE = "AGENTS.md, «Editable screens»: build the screen with compose() from a DB screen"
 
 # Only shrinks: convert a screen to compose() and remove it from here; never add.
-ALLOWED = {
-    ("invoice.py", "expired_screen"),  # literal body (EXPIRED/CANCELLED), «⬅️ Другой способ»
-    ("invoice.py", "invoice_screen"),  # «⬅️ Другой способ» (only its look is editable)
-    ("resume.py", "limit_screen"),  # literal body (the open invoices), «⬅️ Другой способ»
-}
+ALLOWED: set[tuple[str, str]] = set()  # (module, top-level function)
 
 
 def _constants(tree: ast.Module) -> set[str]:

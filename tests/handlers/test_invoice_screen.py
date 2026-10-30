@@ -15,8 +15,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.migrate import ALEMBIC_INI, upgrade
 from shop_bot.keyboards.callbacks import AmountCb
+from shop_bot.repos.uow import Uow
+from shop_bot.services.seed_data import BACK_ICON
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, Chatter
-from tests.handlers.test_cryptobot_expiry import CB_API, CB_TOKEN, _mock_cryptobot, _set
+from tests.handlers.test_cryptobot_expiry import CB_API, CB_TOKEN, _mock_cryptobot
 
 EMOJI_ID = "5368324170671202286"
 SHOWS = ("SendMessage", "EditMessageText")
@@ -42,13 +44,15 @@ def _button(chatter: Chatter, label: str) -> InlineKeyboardButton:
     raise AssertionError(f"{label} не найдена")
 
 
-async def _color_and_icon(admin: Chatter, look: str, color: str) -> None:
-    await admin.press(f"⚙️ {look}")
+async def _color_and_icon(admin: Chatter, button: str, color: str) -> None:
+    """In the buttons panel: gives screen button `button` (its list label) a colour and an icon."""
+    await admin.press(button)
+    await admin.press("🎨 Цвет")
     await admin.press(color)
     await admin.press("😀 Иконка")
     emoji = MessageEntity(type="custom_emoji", offset=0, length=2, custom_emoji_id=EMOJI_ID)
     await admin.say("🔥", entities=[emoji])
-    await admin.press("⬅️ К кнопкам экрана")
+    await admin.press("⬅️ К списку кнопок")
 
 
 async def _buttons_panel(admin: Chatter, title: str) -> None:
@@ -58,32 +62,34 @@ async def _buttons_panel(admin: Chatter, title: str) -> None:
     await admin.press("🔘 Кнопки экрана")
 
 
-async def test_screen_listed_and_its_buttons_panel_has_the_four_looks(admin: Chatter) -> None:
+async def test_screen_listed_and_its_buttons_are_screen_buttons(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
     assert "Счёт на оплату" in admin.buttons()
     await _buttons_panel(admin, "Счёт на оплату")
     assert admin.text().startswith("Кнопки экрана «Счёт на оплату»")
-    for label in ("Перейти к оплате", "Проверить оплату", "Другой способ пополнения"):
-        assert f"⚙️ {label}" in admin.buttons()
-    assert "⚙️ Создать новый счёт" in admin.buttons()
+    for label in ("1. 💳 Перейти к оплате", "2. 🔄 Проверить оплату", "3. ⬅️ Другой способ"):
+        assert label in admin.buttons()
+    assert not any(b.startswith("⚙️") for b in admin.buttons())  # no bot-made buttons left
+    await _buttons_panel(admin, "Счёт: срок истёк")
+    assert "1. 🔁 Создать новый счёт" in admin.buttons()
     await _buttons_panel(admin, "Сумма пополнения")
     assert "⚙️ Суммы пополнения" in admin.buttons()
-    assert "⚙️ Проверить оплату" not in admin.buttons()
 
 
 @respx.mock
 async def test_color_and_icon_reach_the_invoice_buttons(admin: Chatter, client: Chatter) -> None:
     _mock_cryptobot()
     await _buttons_panel(admin, "Счёт на оплату")
-    await _color_and_icon(admin, "Перейти к оплате", "красная")
-    await _color_and_icon(admin, "Проверить оплату", "синяя")
+    await _color_and_icon(admin, "1. 💳 Перейти к оплате", "красная")
+    await _color_and_icon(admin, "2. 🔄 Проверить оплату", "синяя")
     await client.say("/start")
     await client.press_data(PAY)
     pay, check = _button(client, "Перейти к оплате"), _button(client, "Проверить оплату")
     assert pay.url and (pay.style, pay.icon_custom_emoji_id) == ("danger", EMOJI_ID)
     assert (check.style, check.icon_custom_emoji_id) == ("primary", EMOJI_ID)
-    assert _button(client, "Другой способ").style is None
+    back = _button(client, "Другой способ")  # a back button: red with the arrow by default
+    assert (back.style, back.icon_custom_emoji_id) == ("danger", BACK_ICON)
 
 
 @respx.mock
@@ -91,27 +97,37 @@ async def test_new_invoice_button_look_on_the_expired_screen(
     admin: Chatter, client: Chatter
 ) -> None:
     fake = _mock_cryptobot()
-    await _buttons_panel(admin, "Счёт на оплату")
-    await _color_and_icon(admin, "Создать новый счёт", "синяя")
+    await _buttons_panel(admin, "Счёт: срок истёк")
+    await _color_and_icon(admin, "1. 🔁 Создать новый счёт", "синяя")
     await client.say("/start")
     await client.press_data(PAY)
     fake.status = "expired"
     await client.press("🔄 Проверить оплату")
     again = _button(client, "Создать новый счёт")
     assert (again.style, again.icon_custom_emoji_id) == ("primary", EMOJI_ID)
+    assert again.callback_data == PAY  # the same amount and method again
 
 
 @respx.mock
-async def test_default_green_and_old_look_settings_still_apply(
+async def test_default_looks_and_edited_labels_keep_the_payment_working(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     _mock_cryptobot()
     await client.say("/start")
     await client.press_data(PAY)
     assert _button(client, "Перейти к оплате").style == "success"
-    await _set(sessionmaker, **{"look_style:pay_check": "danger"})
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        screen = await uow.screens.get("topup_invoice")
+        assert screen is not None
+        for button in screen.buttons:
+            button.text = {"sys:pay_go": "Оплатить", "sys:check_topup": "Я оплатил"}.get(
+                button.action, button.text
+            )
+        await uow.commit()
     await client.press_data(PAY)
-    assert _button(client, "Проверить оплату").style == "danger"
+    assert (_button(client, "Оплатить").url or "").startswith("https://t.me/CryptoBot")
+    assert _button(client, "Я оплатил").callback_data.startswith("s:check_topup:")
 
 
 @respx.mock
@@ -143,7 +159,7 @@ async def test_admin_sees_the_edit_row_on_invoice_and_expired(admin: Chatter) ->
     await admin.press_data(PAY)
     assert {"✏️ Текст", "🖼 Фото", "🔘 Кнопки", "⚙️ Ещё"} <= set(admin.buttons())
     await admin.press("🔘 Кнопки")
-    assert "⚙️ Перейти к оплате" in admin.buttons()
+    assert "1. 💳 Перейти к оплате" in admin.buttons()
     await admin.press_data(PAY)
     fake.status = "expired"
     await admin.press("🔄 Проверить оплату")
@@ -176,7 +192,8 @@ async def test_invoice_screen_is_editable_with_its_system_buttons(admin: Chatter
     await admin.press("Счёт на оплату")  # seeded, so a fresh install can edit it too
     assert admin.text().startswith("Экран «Счёт на оплату»")
     await admin.press("🔘 Кнопки экрана")
-    assert "⚙️ Проверить оплату" in admin.buttons()
-    await admin.press("⚙️ Проверить оплату")
-    await admin.press("⬅️ К кнопкам экрана")
+    assert "2. 🔄 Проверить оплату" in admin.buttons()
+    await admin.press("2. 🔄 Проверить оплату")
+    assert "Действие: действие «Проверить пополнение»" in admin.text()
+    await admin.press("⬅️ К списку кнопок")
     assert admin.text().startswith("Кнопки экрана «Счёт на оплату»")

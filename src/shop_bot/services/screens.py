@@ -1,3 +1,6 @@
+from dataclasses import replace
+from typing import Any
+
 from aiogram.types import MessageEntity
 
 from shop_bot.keyboards.builder import admin_colored
@@ -45,6 +48,7 @@ async def compose(
         e.model_copy(update={"offset": e.offset + shift}) for e in tail_entities or []
     ]
     if head:  # dynamic text above the body, joined as is: it ends with its own line break
+        head = head if text else head.rstrip()
         lead = utf16_len(head)
         moved = [e.model_copy(update={"offset": e.offset + lead}) for e in entities]
         text, entities = head + text, [*(head_entities or []), *moved]
@@ -58,3 +62,8 @@ async def compose(
     kept = [e for e in entities if e.offset + e.length <= size] if text else []
     rendered = Rendered(text=fitted, entities=kept, photo=final_photo, rows=rows)
     return await apply_looks(uow, rendered)
+
+
+def rebind(rows: Rows, pressed: str, /, **changes: Any) -> Rows:
+    """Gives the button whose callback is `pressed` what only the bot knows: a link, a payload."""
+    return [[replace(s, **changes) if s.callback == pressed else s for s in row] for row in rows]

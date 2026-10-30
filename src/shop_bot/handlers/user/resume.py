@@ -7,9 +7,9 @@ from aiogram.types import CallbackQuery
 
 from shop_bot.db.models.shop import TopUp
 from shop_bot.handlers.context import Ctx, make_ctx, open_view, run, view
-from shop_bot.handlers.user.invoice import SCREEN, invoice_admin_rows, invoice_screen
+from shop_bot.handlers.user.invoice import invoice_screen
 from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import CancelOpenCb, ResumeCb, SysCb, TopUpMethod
+from shop_bot.keyboards.callbacks import CancelOpenCb, ResumeCb, TopUpMethod
 from shop_bot.payments.credit import Credit
 from shop_bot.services import throttle, topup_cancel
 from shop_bot.services.errors import Notice
@@ -41,27 +41,23 @@ def _resume_row(topup: TopUp) -> list[BtnSpec]:
 
 
 async def limit_screen(ctx: Ctx, cents: int, method: TopUpMethod) -> Rendered:
+    """The open invoices under the screen's text; their buttons fill its two slots."""
     fmt = await money(ctx.uow)
     minutes = await ctx.uow.settings.get_int("invoice_minutes")
     every = await open_topups(ctx.uow, ctx.user_id)
     shown = [t for t in every if resumable(t, minutes)][:SHOWN_MAX]
-    lines = ["У вас есть неоплаченные счета:" if shown else "Неоплаченные счета скоро истекут."]
-    for topup in shown:
-        lines.append(
-            f"• {fmt(topup.amount_cents)} — действует ещё {minutes_left(topup, minutes)} мин"
-        )
-    rendered = await compose(ctx.uow, SCREEN, body=("", []), tail="\n".join(lines))
+    lines = [
+        f"• {fmt(topup.amount_cents)} — действует ещё {minutes_left(topup, minutes)} мин"
+        for topup in shown
+    ]
     label = "Отменить все и создать" if len(every) > 1 else "Отменить и создать"
     cancel = CancelOpenCb(cents=cents, method=method).pack()
-    rendered.rows = [
-        *[_resume_row(t) for t in shown],
-        [cb(f"✖️ {label} на {usd(cents)}", cancel, look="pay_cancel")],
-        [cb("⬅️ Другой способ", SysCb(name="topup").pack(), look="pay_back")],
-        *rendered.rows,
-    ]
-    if ctx.edit_mode:
-        rendered.rows.extend(await invoice_admin_rows(ctx))
-    return rendered
+    slots = {
+        "open_invoices": [_resume_row(t) for t in shown],
+        "cancel_open": [[cb(f"✖️ {label} на {usd(cents)}", cancel, look="pay_cancel")]],
+    }
+    key = "topup_limit" if shown else "topup_limit_expiring"
+    return await compose(ctx.uow, key, tail="\n".join(lines), slots=slots, admin=ctx.edit_mode)
 
 
 @view("topup_resume")

@@ -1,20 +1,24 @@
-"""The invoice and the "invoice expired" screens: the admin edits the screen like any other."""
+"""The invoice and the "invoice expired / cancelled" screens: DB screens the admin edits.
+
+The invoice's amount and lifetime come above its text. Two buttons get what only the bot knows:
+«Перейти к оплате» (`sys:pay_go`) the payment link, «Создать новый счёт» (`sys:topup_again`)
+the amount and the method of the invoice that died."""
 
 from typing import cast, get_args
 
 from shop_bot.db.models.shop import TopUp
-from shop_bot.handlers.context import Ctx
-from shop_bot.keyboards.builder import admin_colored, cb
+from shop_bot.handlers.context import Ctx, view
 from shop_bot.keyboards.callbacks import AmountCb, SysCb, TopUpMethod
-from shop_bot.services.entities import load_entities, prepend_plain
+from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import minutes_left
 from shop_bot.services.money import money
-from shop_bot.services.render import BtnSpec, Rendered, Rows
-from shop_bot.services.screens import admin_row, compose
+from shop_bot.services.render import Rendered
+from shop_bot.services.screens import compose, rebind
 
 SCREEN = "topup_invoice"
-EXPIRED = "Срок действия счёта истёк. Создайте новый — это займёт секунду."
-CANCELLED = "Этот счёт отменён. Создайте новый — это займёт секунду."
+EXPIRED = "topup_expired"
+CANCELLED = "topup_cancelled"
+PAY_GO, AGAIN = "pay_go", "topup_again"
 
 
 def _minutes_word(n: int) -> str:
@@ -23,24 +27,13 @@ def _minutes_word(n: int) -> str:
     return "минуту" if n % 10 == 1 else "минуты"
 
 
-async def invoice_admin_rows(ctx: Ctx) -> Rows:
-    screen = await ctx.uow.screens.get(SCREEN)
-    return admin_colored([admin_row(screen.id if screen else 0)])
-
-
-async def expired_screen(ctx: Ctx, topup: TopUp, text: str = EXPIRED) -> Rendered:
+async def expired_screen(ctx: Ctx, topup: TopUp, key: str = EXPIRED) -> Rendered:
     """The invoice is dead: one tap makes a new one for the same amount and method."""
-    rendered = await compose(ctx.uow, SCREEN, body=("", []), tail=text)
+    rendered = await compose(ctx.uow, key, admin=ctx.edit_mode)
     # A method nobody serves any more (an old "crypto" row) renews as CryptoBot.
     method = topup.method if topup.method in get_args(TopUpMethod) else "cryptobot"
     again = AmountCb(cents=topup.amount_cents, method=cast(TopUpMethod, method))
-    rendered.rows = [
-        [cb("🔁 Создать новый счёт", again.pack(), look="pay_new")],
-        [cb("⬅️ Другой способ", SysCb(name="topup").pack(), look="pay_back")],
-        *rendered.rows,
-    ]
-    if ctx.edit_mode:
-        rendered.rows.extend(await invoice_admin_rows(ctx))
+    rendered.rows = rebind(rendered.rows, SysCb(name=AGAIN).pack(), callback=again.pack())
     return rendered
 
 
@@ -48,28 +41,24 @@ async def invoice_screen(ctx: Ctx, topup: TopUp) -> Rendered:
     """The amount and the lifetime are the bot's; the instruction under them is the admin's text."""
     fmt = await money(ctx.uow)
     stars = f" — {topup.stars:,} ⭐".replace(",", " ") if topup.stars else ""
-    head = f"Счёт на {fmt(topup.amount_cents)}{stars}."
     left = minutes_left(topup, await ctx.uow.settings.get_int("invoice_minutes"))
-    head += f"\nСчёт действует {left} {_minutes_word(left)}."
-    screen = await ctx.uow.screens.get(SCREEN)
-    text, entities = prepend_plain(
-        head,
-        screen.text if screen else "",
-        load_entities(screen.entities) if screen else [],
+    head = (
+        f"Счёт на {fmt(topup.amount_cents)}{stars}.\nСчёт действует {left} {_minutes_word(left)}."
     )
-    rendered = await compose(ctx.uow, SCREEN, body=(text, entities))
-    rendered.rows = [
-        [BtnSpec("💳 Перейти к оплате", url=topup.pay_url, look="pay_go")],
-        [
-            cb(
-                "🔄 Проверить оплату",
-                SysCb(name="check_topup", arg=topup.id).pack(),
-                look="pay_check",
-            )
-        ],
-        [cb("⬅️ Другой способ", SysCb(name="topup").pack(), look="pay_back")],
-        *rendered.rows,
-    ]
-    if ctx.edit_mode:
-        rendered.rows.extend(await invoice_admin_rows(ctx))
+    rendered = await compose(
+        ctx.uow,
+        SCREEN,
+        arg=topup.id,  # «Проверить оплату» checks this invoice
+        head=f"{head}\n\n",
+        hide=frozenset() if topup.pay_url else frozenset({f"sys:{PAY_GO}"}),
+        admin=ctx.edit_mode,
+    )
+    pay = SysCb(name=PAY_GO, arg=topup.id).pack()
+    rendered.rows = rebind(rendered.rows, pay, callback=None, url=topup.pay_url)
     return rendered
+
+
+@view(PAY_GO, AGAIN)
+async def outside_the_invoice(_ctx: Ctx) -> Rendered:
+    """These buttons only work on the invoice screens, which fill them in."""
+    raise Notice("Эта кнопка работает только на экране счёта. Откройте пополнение заново.")

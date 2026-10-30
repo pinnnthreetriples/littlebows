@@ -126,7 +126,7 @@ async def test_check_on_expired_invoice_offers_a_new_one(
     fake.status = "expired"
     await client.press("🔄 Проверить оплату")
     assert "Срок действия счёта истёк" in client.text()
-    assert client.buttons() == ["🔁 Создать новый счёт", "⬅️ Другой способ"]
+    assert client.buttons() == ["🔁 Создать новый счёт", "Другой способ"]
     assert await _open_topups(sessionmaker) == []
     fake.status = "active"
     await client.press("🔁 Создать новый счёт")

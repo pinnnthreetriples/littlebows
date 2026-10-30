@@ -109,7 +109,7 @@ async def test_check_on_a_cancelled_invoice_says_so_and_offers_a_new_one(
     topup_id = await _add(sessionmaker, 5, 1, status="cancelled")
     await client.press_data(SysCb(name="check_topup", arg=topup_id).pack())
     assert "Этот счёт отменён." in client.text()
-    assert client.buttons() == ["🔁 Создать новый счёт", "⬅️ Другой способ"]
+    assert client.buttons() == ["🔁 Создать новый счёт", "Другой способ"]
 
 
 @respx.mock

@@ -99,7 +99,7 @@ async def test_limit_shows_invoices_with_resume_and_cancel(
     assert LIMIT in client.text() and "• $5 (≈ 500 ₽) — действует ещё 48 мин" in client.text()
     assert client.buttons().count("💳 Продолжить оплату $5") == 3
     assert "✖️ Отменить все и создать на $10" in client.buttons()
-    assert "⬅️ Другой способ" in client.buttons()
+    assert "Другой способ" in client.buttons()
 
 
 @respx.mock
@@ -233,7 +233,7 @@ async def test_new_looks_are_listed_in_the_admin_buttons_panel(
 ) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    await admin.press("Счёт на оплату")
+    await admin.press("Счёт: есть неоплаченные")
     await admin.press("🔘 Кнопки экрана")
     assert "⚙️ Продолжить оплату счёта" in admin.buttons()
     assert "⚙️ Отменить счета и создать новый" in admin.buttons()

@@ -16,6 +16,14 @@ def back(text: str, action: str) -> dict:
 BACK_MAIN = back("⬅️ Назад", "screen:main")
 BACK_PROFILE = back("⬅️ Назад", "sys:profile")
 BACK_SCRIPTS = back("⬅️ Назад в Скрипты", "screen:custom1")
+OTHER_METHOD = back("⬅️ Другой способ", "sys:topup")
+# The bot gives «Создать новый счёт» the amount and the method of the invoice that died.
+AGAIN_ROWS = [[b("🔁 Создать новый счёт", "sys:topup_again", "success")], [OTHER_METHOD]]
+LIMIT_ROWS = [
+    [b("Продолжить оплату счетов", "slot:open_invoices")],
+    [b("Отменить и создать новый", "slot:cancel_open")],
+    [OTHER_METHOD],
+]
 
 SCREENS: dict[str, dict] = {
     "main": {
@@ -104,7 +112,31 @@ SCREENS: dict[str, dict] = {
     "topup_invoice": {
         "title": "Счёт на оплату",
         "text": "После оплаты нажмите «Проверить оплату» — баланс пополнится автоматически.",
-        "rows": [],
+        "rows": [
+            [b("💳 Перейти к оплате", "sys:pay_go", "success")],  # the bot puts the link in
+            [b("🔄 Проверить оплату", "sys:check_topup")],
+            [OTHER_METHOD],
+        ],
+    },
+    "topup_expired": {
+        "title": "Счёт: срок истёк",
+        "text": "Срок действия счёта истёк. Создайте новый — это займёт секунду.",
+        "rows": AGAIN_ROWS,
+    },
+    "topup_cancelled": {
+        "title": "Счёт: отменён",
+        "text": "Этот счёт отменён. Создайте новый — это займёт секунду.",
+        "rows": AGAIN_ROWS,
+    },
+    "topup_limit": {
+        "title": "Счёт: есть неоплаченные",
+        "text": "У вас есть неоплаченные счета:",
+        "rows": LIMIT_ROWS,
+    },
+    "topup_limit_expiring": {
+        "title": "Счёт: неоплаченные скоро истекут",
+        "text": "Неоплаченные счета скоро истекут.",
+        "rows": LIMIT_ROWS,
     },
     "referral": {
         "title": "Реферальная система",
