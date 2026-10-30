@@ -11,7 +11,7 @@ from shop_bot.handlers.context import Ctx, view
 from shop_bot.keyboards.callbacks import AmountCb, SysCb, TopUpMethod
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import minutes_left
-from shop_bot.services.money import money
+from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose, rebind
 
@@ -39,11 +39,10 @@ async def expired_screen(ctx: Ctx, topup: TopUp, key: str = EXPIRED) -> Rendered
 
 async def invoice_screen(ctx: Ctx, topup: TopUp) -> Rendered:
     """The amount and the lifetime are the bot's; the instruction under them is the admin's text."""
-    fmt = await money(ctx.uow)
     stars = f" — {topup.stars:,} ⭐".replace(",", " ") if topup.stars else ""
     left = minutes_left(topup, await ctx.uow.settings.get_int("invoice_minutes"))
     head = (
-        f"Счёт на {fmt(topup.amount_cents)}{stars}.\nСчёт действует {left} {_minutes_word(left)}."
+        f"Счёт на {usd(topup.amount_cents)}{stars}.\nСчёт действует {left} {_minutes_word(left)}."
     )
     rendered = await compose(
         ctx.uow,

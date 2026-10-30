@@ -13,7 +13,6 @@ from shop_bot.services.entities import (
 )
 from shop_bot.services.errors import Notice
 from shop_bot.services.limits import fit_caption
-from shop_bot.services.money import money
 from shop_bot.services.pagination import page_count, paginate
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
@@ -89,7 +88,7 @@ async def item_panel(ctx: Ctx, product: Product, note: str = "") -> Rendered:
     delivery = delivery_note(product, left)
     lines = [
         product.name + ("" if product.active else " — 🙈 скрыт от покупателей"),
-        f"Цена: {(await money(ctx.uow))(product.price_cents)}",
+        f"Цена: {usd(product.price_cents)}",
         f"Выдача: {delivery}",
         "",
         product.description or "Описания пока нет.",

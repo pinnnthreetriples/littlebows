@@ -13,9 +13,9 @@ from shop_bot.services.entities import join_lines, labelled
 from shop_bot.services.errors import Notice
 from shop_bot.services.goods import goods_screen
 from shop_bot.services.live_screen import hint
-from shop_bot.services.money import money
 from shop_bot.services.notify import STATUS_LABELS
 from shop_bot.services.pagination import page_count
+from shop_bot.services.pricing import usd
 from shop_bot.services.promo import activate, active_promo, promo_label
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import admin_row, compose
@@ -38,13 +38,12 @@ async def user_or_fail(ctx: Ctx) -> User:
 @view("profile")
 async def profile_view(ctx: Ctx) -> Rendered:
     user = await user_or_fail(ctx)
-    fmt = await money(ctx.uow)
     uow = ctx.uow
     lines = [
         labelled(await label(uow, "label_name"), user.first_name or "—"),
         labelled(await label(uow, "label_id"), str(user.id)),
         labelled(await label(uow, "label_tag"), f"@{user.username}" if user.username else "—"),
-        labelled(await label(uow, "label_profile_balance"), fmt(user.balance_cents)),
+        labelled(await label(uow, "label_profile_balance"), usd(user.balance_cents)),
         labelled(await label(uow, "label_purchases"), str(await uow.orders.count_for(user.id))),
     ]
     promo = await active_promo(uow, user.promo_code, user.id, ctx.now())
@@ -83,11 +82,10 @@ async def orders_view(ctx: Ctx) -> Rendered:
     page = min(max(ctx.arg, 1), pages)  # ctx.arg is the page number from the pager buttons
     offset = (page - 1) * ORDERS_PER_PAGE
     orders = await ctx.uow.orders.for_user(ctx.user_id, ORDERS_PER_PAGE, offset)
-    fmt = await money(ctx.uow)
     rows = [
         [
             cb(
-                f"№{o.id} · {o.created_at:%d.%m} · {o.product_name} · {fmt(o.total_cents)}",
+                f"№{o.id} · {o.created_at:%d.%m} · {o.product_name} · {usd(o.total_cents)}",
                 OrderCb(order_id=o.id).pack(),
                 look="orders",
             )
@@ -112,11 +110,10 @@ async def order_view(ctx: Ctx) -> Rendered:
     order = await ctx.uow.orders.get(ctx.arg)
     if order is None or order.user_id != ctx.user_id:
         raise Notice("Заказ не найден.")
-    fmt = await money(ctx.uow)
     lines = [
         f"Заказ №{order.id} от {order.created_at:%d.%m.%Y}",
         f"Товар: {order.product_name}",
-        f"Оплачено: {fmt(order.total_cents)}",
+        f"Оплачено: {usd(order.total_cents)}",
         f"Статус: {STATUS_LABELS.get(order.status, order.status)}",
     ]
     if order.content and order.status != "cancelled":  # a refund takes the goods off the screen
@@ -150,12 +147,11 @@ async def on_promo(message: Message, **data: object) -> None:
 async def referral_view(ctx: Ctx) -> Rendered:
     user = await user_or_fail(ctx)
     percent = await ctx.uow.settings.get_int("ref_percent")
-    fmt = await money(ctx.uow)
     lines = [
         f"Ваша ссылка: https://t.me/{await bot_username(ctx.bot)}?start=ref{user.id}",
         f"Вы получаете {percent}% от каждой покупки приглашённых.",
         f"Приглашено: {await ctx.uow.users.referrals_count(user.id)}",
-        f"Заработано: {fmt(user.ref_earned_cents)}",
+        f"Заработано: {usd(user.ref_earned_cents)}",
     ]
     return await compose(ctx.uow, "referral", tail="\n".join(lines), admin=ctx.edit_mode)
 

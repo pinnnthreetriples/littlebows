@@ -10,7 +10,7 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.payments.credit import Credit
 from shop_bot.repos.uow import Uow
 from shop_bot.services.live_screen import notify
-from shop_bot.services.money import money
+from shop_bot.services.pricing import usd
 from shop_bot.services.render import BtnSpec, Rows
 
 logger = logging.getLogger(__name__)
@@ -35,15 +35,14 @@ async def who(uow: Uow, user_id: int) -> str:
 
 
 async def order_text(uow: Uow, order: Order) -> str:
-    fmt = await money(uow)
     lines = [
         f"Заказ №{order.id} — {STATUS_LABELS.get(order.status, order.status)}",
         f"Товар: {order.product_name}",
-        f"Цена: {fmt(order.price_cents)}",
+        f"Цена: {usd(order.price_cents)}",
     ]
     if order.discount_cents:
-        lines.append(f"Скидка по промокоду {order.promo_code}: −{fmt(order.discount_cents)}")
-    lines.append(f"Списано с баланса: {fmt(order.total_cents)}")
+        lines.append(f"Скидка по промокоду {order.promo_code}: −{usd(order.discount_cents)}")
+    lines.append(f"Списано с баланса: {usd(order.total_cents)}")
     lines.append(f"Покупатель: {await who(uow, order.user_id)}")
     if order.content:
         lines.append(f"Выдано:\n{_admin_content(order.content)}")
@@ -94,13 +93,12 @@ async def topup_credited(
     bot: Bot, config: Settings, uow: Uow, topup: TopUp, note: str = ""
 ) -> None:
     """`note` is an extra line for the admins: a stars charge id, why it was credited so."""
-    fmt = await money(uow)
-    await to_client(bot, topup.user_id, f"✅ Баланс пополнен на {fmt(topup.amount_cents)}.")
+    await to_client(bot, topup.user_id, f"✅ Баланс пополнен на {usd(topup.amount_cents)}.")
     method = METHOD_LABELS.get(topup.method, topup.method)
     await to_admins(
         bot,
         config,
-        f"💰 Пополнение {fmt(topup.amount_cents)} от {await who(uow, topup.user_id)}\n"
+        f"💰 Пополнение {usd(topup.amount_cents)} от {await who(uow, topup.user_id)}\n"
         f"Способ: {method}, пополнение №{topup.id}, счёт {topup.external_id or '—'}"
         + (f"\n{note}" if note else ""),
     )
@@ -110,17 +108,15 @@ async def referral_paid(bot: Bot, uow: Uow, order: Order) -> None:
     buyer = await uow.users.get(order.user_id)
     if not order.ref_bonus_cents or buyer is None or buyer.referrer_id is None:
         return
-    fmt = await money(uow)
     await to_client(
         bot,
         buyer.referrer_id,
-        f"🎁 Ваш реферал сделал покупку — вам начислено {fmt(order.ref_bonus_cents)}.",
+        f"🎁 Ваш реферал сделал покупку — вам начислено {usd(order.ref_bonus_cents)}.",
     )
 
 
 async def topup_underpaid(bot: Bot, config: Settings, uow: Uow, topup: TopUp, done: Credit) -> None:
-    fmt = await money(uow)
-    got, expected = fmt(done.received), fmt(topup.amount_cents)
+    got, expected = usd(done.received), usd(topup.amount_cents)
     await to_client(
         bot,
         topup.user_id,

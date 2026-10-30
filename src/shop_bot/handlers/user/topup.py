@@ -12,7 +12,6 @@ from shop_bot.keyboards.callbacks import AdmCb, AmountCb, TopUpMethod
 from shop_bot.payments.errors import PaymentError
 from shop_bot.services import throttle
 from shop_bot.services.errors import Notice
-from shop_bot.services.money import money
 from shop_bot.services.notify import topup_credited, topup_underpaid
 from shop_bot.services.pricing import CENTS, parse_amounts, parse_money, usd
 from shop_bot.services.render import Rendered, Rows
@@ -49,9 +48,8 @@ async def amount_view(ctx: Ctx, method: TopUpMethod) -> Rendered:
     await ctx.state.set_state(TopUpState.amount)
     await ctx.put(topup_method=method)
     amounts = parse_amounts(await ctx.uow.settings.get("topup_amounts"))
-    fmt = await money(ctx.uow)
     buttons = [
-        cb(fmt(a * CENTS), AmountCb(cents=a * CENTS, method=method).pack(), look="amounts")
+        cb(usd(a * CENTS), AmountCb(cents=a * CENTS, method=method).pack(), look="amounts")
         for a in amounts
     ]
     rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
@@ -60,7 +58,7 @@ async def amount_view(ctx: Ctx, method: TopUpMethod) -> Rendered:
         ctx.uow,
         "topup_amount",
         slots={"amounts": rows},
-        tail=f"Минимум {fmt(minimum)}. Сумма в долларах, например 15 или 7.5.",
+        tail=f"Минимум {usd(minimum)}. Сумма в долларах, например 15 или 7.5.",
         admin=ctx.edit_mode,
         admin_rows=await _amount_admin_rows(ctx, minimum) if ctx.edit_mode else None,
     )

@@ -87,7 +87,7 @@ async def test_failed_credit_is_kept_and_the_job_credits_it_once(
     assert record is not None and record.status == "new"
     assert await balance(sessionmaker, OWNER) == 0
     first, second = await _job(sessionmaker), await _job(sessionmaker)
-    assert "✅ Баланс пополнен на $10 (≈ 1 000 ₽)." in first and second == []
+    assert "✅ Баланс пополнен на $10." in first and second == []
     assert await balance(sessionmaker, OWNER) == 1000
     assert await _pay(sessionmaker, f"topup-{topup_id}", "ch-1") == stars_paid.PAID_REPLY
     assert await balance(sessionmaker, OWNER) == 1000

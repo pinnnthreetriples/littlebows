@@ -17,7 +17,6 @@ from shop_bot.handlers import build_router
 from shop_bot.handlers.stars import build_stars_router
 from shop_bot.handlers.user.copier_live import UPDATER
 from shop_bot.middlewares.context import ContextMiddleware
-from shop_bot.payments.rates import RATES
 from shop_bot.redact import RedactTokens
 from shop_bot.services.commands import setup_commands
 from shop_bot.services.copier import start_copier, stop_copier
@@ -93,7 +92,6 @@ async def run() -> None:
     SLOTS.bind(storage, bot.id)
     dp = build_dispatcher(config, sessionmaker, stars_bot, storage)
     await setup_commands(bot, config)
-    await RATES.cbr_usd()  # starts the background fetch before the first screen
     jobs = asyncio.create_task(run_forever(bot, sessionmaker, config))
     await start_copier(config, sessionmaker, bot)
     stars = None

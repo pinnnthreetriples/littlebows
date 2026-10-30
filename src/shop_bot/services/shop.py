@@ -8,8 +8,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.repos.users import InsufficientFunds
 from shop_bot.services.entities import first_custom_emoji_id, load_entities, strip_custom_emoji
 from shop_bot.services.errors import Notice
-from shop_bot.services.money import money
-from shop_bot.services.pricing import Promo, Quote, make_quote, percent_of
+from shop_bot.services.pricing import Promo, Quote, make_quote, percent_of, usd
 from shop_bot.services.promo import active_promo
 
 _buy_lock = asyncio.Lock()
@@ -124,10 +123,9 @@ async def _charge(uow: Uow, user: User, order: Order) -> None:
         await uow.users.add_balance(user.id, -order.total_cents, kind="purchase", order_id=order.id)
     except InsufficientFunds:
         await uow.rollback()
-        fmt = await money(uow)
         raise Notice(
-            f"Недостаточно средств: нужно {fmt(order.total_cents)}, на балансе "
-            f"{fmt(have)}. Пополните баланс в профиле."
+            f"Недостаточно средств: нужно {usd(order.total_cents)}, на балансе "
+            f"{usd(have)}. Пополните баланс в профиле."
         ) from None
 
 

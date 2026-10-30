@@ -4,12 +4,10 @@ import pytest
 import respx
 
 from shop_bot.db.models.shop import PromoCode, TopUp, User
-from shop_bot.handlers.admin.settings import BY_KEY, parse_option
 from shop_bot.payments.credit import credit
 from shop_bot.payments.cryptobot.client import CryptoBot
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.money import money
 from shop_bot.services.pricing import Promo, discount_for, make_quote, parse_money
 from shop_bot.services.promo import check_code
 from shop_bot.services.shop import PriceChanged, buy
@@ -100,21 +98,3 @@ async def test_buy_refuses_a_total_the_buyer_did_not_see(uow: Uow) -> None:
     with pytest.raises(PriceChanged):
         await buy(uow, 77, 2, datetime(2026, 10, 25), expected_total=product.price_cents - 1)
     assert await _balance(uow, 77) == 5000
-
-
-@pytest.mark.parametrize("raw", ["nan", "inf", "-100", "0"])
-def test_rouble_rate_setting_rejects_nonsense(raw: str) -> None:
-    with pytest.raises(Notice):
-        parse_option(BY_KEY["usd_rate_manual"], raw)
-
-
-@pytest.mark.parametrize(("raw", "saved"), [("92,5", "92.5"), ("-", ""), ("", "")])
-def test_rouble_rate_setting_accepts_a_rate_or_nothing(raw: str, saved: str) -> None:
-    assert parse_option(BY_KEY["usd_rate_manual"], raw) == saved
-
-
-@pytest.mark.parametrize("stored", ["nan", "inf", "-5", "0", "abc"])
-async def test_bad_stored_rouble_rate_falls_back_to_cbr(uow: Uow, stored: str) -> None:
-    await uow.settings.set("usd_rate_manual", stored)
-    fmt = await money(uow)
-    assert fmt(1250) == "$12.50 (≈ 1 250 ₽)"  # the CBR rate is 100 in tests

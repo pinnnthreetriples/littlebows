@@ -9,7 +9,6 @@ DEFAULTS: dict[str, str] = {
     "cryptobot_enabled": "1",
     "stars_enabled": "1",
     "star_price_usd": "0.013",
-    "usd_rate_manual": "",
     "topup_min_usd": "1",
     "copier_price_cents": "400",
     "topup_amounts": "5,10,20,50",

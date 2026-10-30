@@ -19,8 +19,8 @@ from shop_bot.keyboards.callbacks import (
 from shop_bot.services.entities import load_entities, prepend_plain, shift_entities, utf16_len
 from shop_bot.services.errors import Notice
 from shop_bot.services.live_screen import SLOTS, take_over
-from shop_bot.services.money import Money, money
 from shop_bot.services.pagination import paginate
+from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import compose
 from shop_bot.services.shop import button_icon, button_name, label
@@ -30,8 +30,8 @@ WATCH_VIDEO = "🎬 Смотреть видео"
 NO_VIDEO = "Видео пока нет."
 
 
-def item_label(product: Product, left: int, fmt: Money) -> str:
-    label = f"{button_name(product)} — {fmt(product.price_cents)}"
+def item_label(product: Product, left: int) -> str:
+    label = f"{button_name(product)} — {usd(product.price_cents)}"
     return f"{label} · {SOLD_OUT}" if product.delivery == "auto" and not left else label
 
 
@@ -41,12 +41,11 @@ async def catalog_view(ctx: Ctx) -> Rendered:
     products = [p for p in await ctx.uow.catalog.products() if p.delivery != "file"]
     stock = await ctx.uow.catalog.stock_counts()
     per_page = await ctx.uow.settings.get_int("per_page")
-    fmt = await money(ctx.uow)
     page = paginate(products, int(await ctx.get("page", 1) or 1), per_page)
     rows: Rows = [
         [
             cb(
-                item_label(p, stock.get(p.id, 0), fmt),
+                item_label(p, stock.get(p.id, 0)),
                 ProductCb(product_id=p.id).pack(),
                 p.style,
                 button_icon(p),
@@ -83,9 +82,8 @@ async def current_product(ctx: Ctx) -> Product:
 
 
 async def card_head(ctx: Ctx, product: Product) -> tuple[str, list[MessageEntity]]:
-    fmt = await money(ctx.uow)
     caption, caption_entities = await label(ctx.uow, "price_label")
-    lines = [product.name, f"{caption} {fmt(product.price_cents)}"]
+    lines = [product.name, f"{caption} {usd(product.price_cents)}"]
     if product.delivery == "auto":
         left = await ctx.uow.catalog.stock_left(product.id)
         lines.append(f"В наличии: {left} шт." if left else f"Сейчас {SOLD_OUT}")

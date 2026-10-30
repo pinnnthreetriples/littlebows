@@ -22,7 +22,6 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.users import BalanceLimit, InsufficientFunds
 from shop_bot.services.errors import Notice
 from shop_bot.services.ledger import NOTE_MAX
-from shop_bot.services.money import money
 from shop_bot.services.notify import to_client
 from shop_bot.services.pagination import page_count
 from shop_bot.services.pricing import CENTS, parse_money, usd
@@ -49,17 +48,16 @@ REASON_PROMPT = (
 
 
 async def client_panel(ctx: Ctx, user: User) -> Rendered:
-    fmt = await money(ctx.uow)
     lines = [
         f"Пользователь {user.first_name or '—'}",
         f"ID: {user.id}",
         f"Тег: @{user.username}" if user.username else "Тег: —",
-        f"Баланс: {fmt(user.balance_cents)}",
+        f"Баланс: {usd(user.balance_cents)}",
         f"Покупок: {await ctx.uow.orders.count_for(user.id)}",
         f"Приглашено: {await ctx.uow.users.referrals_count(user.id)}, "
-        f"заработано на рефералах: {fmt(user.ref_earned_cents)}",
+        f"заработано на рефералах: {usd(user.ref_earned_cents)}",
         *(
-            [f"Долг: {fmt(user.debt_cents)} — спишется с ближайших поступлений"]
+            [f"Долг: {usd(user.debt_cents)} — спишется с ближайших поступлений"]
             if user.debt_cents
             else []
         ),
