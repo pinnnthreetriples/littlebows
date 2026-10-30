@@ -21,6 +21,13 @@ class Settings(BaseSettings):
 
     stars_bot_token: SecretStr | None = None
 
+    # Channel copier: my.telegram.org credentials; without them the copier reports "unavailable".
+    tg_api_id: int | None = None
+    tg_api_hash: SecretStr | None = None
+    tg_session_path: str = "data/copier.session"
+    # Optional override of the copier account's @username shown to users (else read via get_me).
+    copier_account_username: str | None = None
+
     @field_validator("admin_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:
@@ -28,10 +35,22 @@ class Settings(BaseSettings):
             return frozenset(int(part) for part in value.replace(" ", "").split(",") if part)
         return value
 
-    @field_validator("admin_chat_id", "cryptobot_token", "stars_bot_token", mode="before")
+    @field_validator(
+        "admin_chat_id",
+        "cryptobot_token",
+        "stars_bot_token",
+        "tg_api_id",
+        "tg_api_hash",
+        "copier_account_username",
+        mode="before",
+    )
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value
+
+    @property
+    def copier_configured(self) -> bool:
+        return self.tg_api_id is not None and self.tg_api_hash is not None
 
     @cached_property
     def tz(self) -> ZoneInfo:

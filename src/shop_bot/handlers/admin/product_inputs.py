@@ -18,6 +18,7 @@ from shop_bot.services.entities import (
 )
 from shop_bot.services.errors import Notice
 from shop_bot.services.limits import text_problem
+from shop_bot.services.live_screen import hint
 from shop_bot.services.pricing import parse_money
 from shop_bot.services.shop import LABELS
 from shop_bot.services.stock_fields import (
@@ -159,8 +160,8 @@ async def on_stock(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     from_card = bool(payload.get("from_card"))
     await finish_input(ctx)
     added = f"Добавлено: {len(lines)} шт. Товар выдаётся со склада."
-    await message.answer(f"{added}\n{report}" if report else added)
     await show(message, await stock_panel(ctx, product, from_card), ctx.bot)
+    await hint(ctx.bot, ctx.user_id, f"{added}\n{report}" if report else added)
 
 
 def template_from(message: Message) -> list[dict]:
@@ -181,5 +182,5 @@ async def on_fields(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None
     await finish_input(ctx)
     await ctx.uow.flush()
     unsold = await ctx.uow.catalog.unsold_contents(product.id)
-    await message.answer(mismatch_note(product.stock_fields, unsold))
     await show(message, await fields_panel(product, bool(payload.get("from_card"))), ctx.bot)
+    await hint(ctx.bot, ctx.user_id, mismatch_note(product.stock_fields, unsold))

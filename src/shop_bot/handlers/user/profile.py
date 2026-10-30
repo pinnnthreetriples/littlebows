@@ -5,12 +5,14 @@ from aiogram.types import CallbackQuery, Message
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.admin.labels import ask
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
+from shop_bot.handlers.ui import reply_hint
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import OrderCb, SysCb
 from shop_bot.services.commands import bot_username
 from shop_bot.services.entities import join_lines, labelled
 from shop_bot.services.errors import Notice
 from shop_bot.services.goods import goods_screen
+from shop_bot.services.live_screen import hint
 from shop_bot.services.money import money
 from shop_bot.services.notify import STATUS_LABELS
 from shop_bot.services.pagination import page_count
@@ -136,10 +138,10 @@ async def on_promo(message: Message, **data: object) -> None:
         # Not cut: codes are at most CODE_MAX_LEN long, so a longer text simply matches none.
         promo = await activate(ctx.uow, await user_or_fail(ctx), message.text or "", ctx.now())
     except Notice as notice:
-        await message.answer(f"{notice}\nОткройте «Активация промокода», чтобы ввести другой.")
+        await reply_hint(message, f"{notice}\nОткройте «Активация промокода», чтобы ввести другой.")
         return
-    await message.answer(f"Промокод {promo_label(promo)} активирован на следующую покупку.")
     await run(message, ctx, "profile")
+    await hint(ctx.bot, ctx.user_id, f"Промокод {promo_label(promo)} активирован на следующую покупку.")
 
 
 @view("referral")

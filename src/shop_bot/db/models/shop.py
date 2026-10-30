@@ -17,7 +17,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
 
-OpKind = Literal["topup", "purchase", "refund", "referral", "admin", "other"]
+OpKind = Literal[
+    "topup", "purchase", "refund", "referral", "admin", "other", "debt", "stars_refund"
+]
 
 
 class User(Base):
@@ -32,6 +34,9 @@ class User(Base):
     )
     balance_cents: Mapped[int] = mapped_column(Integer, default=0)
     ref_earned_cents: Mapped[int] = mapped_column(Integer, default=0)
+    # Money the user owes the shop (a bonus taken back, a stars refund) that the balance could
+    # not cover; every later credit pays it off first.
+    debt_cents: Mapped[int] = mapped_column(Integer, default=0)
     promo_code: Mapped[str | None] = mapped_column(String(32))
     blocked: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -68,6 +73,9 @@ class TopUp(Base):
     pay_url: Mapped[str | None] = mapped_column(String(512))
     status: Mapped[str] = mapped_column(String(16), default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # UTC end of the invoice's lifetime, fixed when it is issued: a later change of the lifetime
+    # setting never shortens or extends an invoice already handed out.
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Telegram Stars only: the star price of the invoice and the charge id needed for a refund.
     stars: Mapped[int | None] = mapped_column(Integer)
     # Unique: one stars payment is credited by exactly one top-up row (NULLs do not collide).

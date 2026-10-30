@@ -6,7 +6,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from shop_bot.handlers.context import make_ctx, open_view, run
-from shop_bot.handlers.ui import show
+from shop_bot.handlers.ui import reply_hint, show
 from shop_bot.keyboards.callbacks import NavCb, NoopCb, SysCb
 from shop_bot.services.errors import Notice
 from shop_bot.services.looks import apply_looks
@@ -41,7 +41,7 @@ async def on_unknown_message(message: Message, state: FSMContext, **data: Any) -
         message.content_type,
         await state.get_state(),
     )
-    await message.answer(ADMIN_HINT if data.get("is_admin") else CLIENT_HINT)
+    await reply_hint(message, ADMIN_HINT if data.get("is_admin") else CLIENT_HINT)
 
 
 async def on_unknown_callback(query: CallbackQuery) -> None:

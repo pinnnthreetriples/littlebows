@@ -7,6 +7,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, InputMediaPhoto, Message
 
 from shop_bot.keyboards.builder import to_markup
+from shop_bot.services.live_screen import SLOTS, hint, take_over
 from shop_bot.services.render import BLANK, Rendered
 
 logger = logging.getLogger(__name__)
@@ -84,29 +85,77 @@ async def _try_edit(message: Message, screen: Rendered) -> bool:
         return "not modified" in str(error)
 
 
+async def _edit_by_id(bot: Bot, chat_id: int, message_id: int, screen: Rendered) -> bool:
+    """Edits the chat's screen in place; False when it cannot be (gone, or photo and text differ)."""
+    markup = to_markup(screen.rows)
+    try:
+        if screen.photo:
+            media = InputMediaPhoto(
+                media=screen.photo, caption=screen.text, caption_entities=screen.entities, parse_mode=None
+            )
+            await bot.edit_message_media(media=media, chat_id=chat_id, message_id=message_id, reply_markup=markup)
+        else:
+            await bot.edit_message_text(
+                screen.text, chat_id=chat_id, message_id=message_id,
+                entities=screen.entities, reply_markup=markup, parse_mode=None,
+            )
+    except TelegramBadRequest as error:
+        return "not modified" in str(error)
+    return True
+
+
 async def _replace(query: CallbackQuery, screen: Rendered, bot: Bot) -> None:
     message = query.message
+    chat_id = query.from_user.id
     if isinstance(message, Message):
         if not screen.fresh and await _try_edit(message, screen):
+            await take_over(bot, chat_id, message.message_id)
             return
-        await send(bot, query.from_user.id, screen)
+        sent = await send(bot, chat_id, screen)
+        await take_over(bot, chat_id, sent.message_id)
         await _safe_delete(message)
         return
-    await send(bot, query.from_user.id, screen)
+    sent = await send(bot, chat_id, screen)
+    await take_over(bot, chat_id, sent.message_id)
+
+
+async def put_screen(bot: Bot, chat_id: int, screen: Rendered) -> None:
+    """Shows `screen` in place of the chat's current one, without a button press to edit."""
+    ids = await SLOTS.ids(chat_id)
+    if ids and not screen.fresh and await _edit_by_id(bot, chat_id, ids[0], screen):
+        await take_over(bot, chat_id, ids[0])
+        return
+    sent = await send(bot, chat_id, screen)
+    await take_over(bot, chat_id, sent.message_id)
 
 
 async def show(
-    event: Message | CallbackQuery, screen: Rendered, bot: Bot, toast: str | None = None
+    event: Message | CallbackQuery,
+    screen: Rendered,
+    bot: Bot,
+    toast: str | None = None,
+    keep_input: bool = False,
 ) -> None:
+    """The next screen. A typed message is consumed: it is deleted unless `keep_input`
+    (a broadcast draft is copied from the admin's own message later, so it must stay)."""
     if isinstance(event, CallbackQuery):
         # The button spinner lasts until the answer: send it alongside the edit, not after it.
-        answer = asyncio.ensure_future(event.answer(toast))
+        answer = asyncio.ensure_future(event.answer(toast or screen.toast))
         try:
             await _replace(event, screen, bot)
         finally:
             await answer
         return
-    await send(bot, event.chat.id, screen)
+    if not keep_input:
+        await _safe_delete(event)
+    await put_screen(bot, event.chat.id, screen)
+
+
+async def reply_hint(message: Message, text: str, parse_mode: str | None = None) -> None:
+    """Answers a typed message with a note under the current screen: the input is removed,
+    the note leaves with the next screen. For wrong input and short confirmations."""
+    await _safe_delete(message)
+    await hint(message.bot, message.chat.id, text, parse_mode=parse_mode)  # type: ignore[arg-type]
 
 
 async def _safe_delete(message: Message) -> None:

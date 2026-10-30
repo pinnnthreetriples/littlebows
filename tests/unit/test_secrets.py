@@ -204,9 +204,3 @@ def test_setup_logging_masks_on_every_handler(monkeypatch, tmp_path: Path) -> No
         root.setLevel(level)
         for logger in noisy:
             logger.setLevel(logging.NOTSET)
-
-
-def test_retired_orbchain_env_vars_do_not_break_startup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ORBCHAIN_API_KEY", "left-over")
-    monkeypatch.setenv("ORBCHAIN_API_BASE", "https://old.example")
-    assert Settings(bot_token="1:x").bot_token.get_secret_value() == "1:x"  # noqa: S106

@@ -16,7 +16,11 @@ async def test_broadcast_reaches_audience(admin: Chatter, client: Chatter) -> No
     reports: list[str] = []
     for _ in range(20):
         await asyncio.sleep(0.05)
-        reports = [c.text or "" for c in admin.session.calls if type(c).__name__ == "SendMessage"]
+        reports = [
+            c.text or ""
+            for c in admin.session.calls
+            if type(c).__name__ in {"SendMessage", "EditMessageText"}
+        ]
         if any("Рассылка завершена" in t for t in reports):
             break
     copies = [
@@ -56,3 +60,37 @@ async def test_waiting_orders_show_real_count_oldest_first(admin: Chatter, sessi
     for _ in range(3):
         await admin.press("▶️")
     assert [b for b in admin.buttons() if "Item" in b] == ["🕓 №31 · Item 31 · $1"]
+
+
+def _typed_deletes(admin: Chatter) -> int:
+    return sum(
+        type(c).__name__ == "DeleteMessage" and c.message_id == 1 for c in admin.session.calls
+    )
+
+
+async def test_broadcast_draft_is_kept_until_sent(admin: Chatter, client: Chatter) -> None:
+    await client.say("/start")
+    await admin.say("/admin")
+    await admin.press("📣 Рассылка")
+    before = _typed_deletes(admin)
+    await admin.say("Скидка 20% до воскресенья")
+    assert _typed_deletes(admin) == before
+    assert not [c for c in admin.session.calls if type(c).__name__ == "CopyMessage"]
+    await admin.press("🚀 Отправить всем (1)")
+    await admin.press("Да, отправить")
+    for _ in range(20):
+        await asyncio.sleep(0.05)
+        if _typed_deletes(admin) > before:
+            break
+    assert _typed_deletes(admin) == before + 1
+    assert "Доставлено: 1" in admin.text() or "Рассылка" in admin.text()
+
+
+async def test_broadcast_draft_is_removed_on_cancel(admin: Chatter) -> None:
+    await admin.say("/admin")
+    await admin.press("📣 Рассылка")
+    await admin.say("Черновик")
+    before = _typed_deletes(admin)
+    await admin.press("Отмена")
+    assert _typed_deletes(admin) == before + 1
+    assert "📦 Товары" in admin.buttons()

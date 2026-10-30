@@ -5,21 +5,36 @@ from typing import get_args
 import pytest
 from sqlalchemy import select
 
+from shop_bot.config import Settings
 from shop_bot.db.models.shop import Order, TopUp
+from shop_bot.handlers.user.navigation import STALE_TOPUP
 from shop_bot.keyboards.callbacks import AdmCb, EditCb, NavCb, OrderCb, SysCb, TopUpMethod
 from shop_bot.repos.uow import Uow
 from shop_bot.services.topup import METHODS
-from tests.handlers.harness import USER_ID, Chatter
+from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
+from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 OTHER_ID = 3003
 OUTDATED = "Эта кнопка устарела"
+
+
+@pytest.fixture
+def config() -> Settings:
+    # CryptoBot is configured, so a refused invoice is refused for its owner, not for the setup.
+    return Settings(
+        bot_token=TEST_TOKEN,
+        admin_ids=frozenset({ADMIN_ID}),
+        seed_demo=True,
+        cryptobot_token=CB_TOKEN,
+        cryptobot_api_base=CB_API,
+    )
 
 
 async def _buy_stock_item(chatter: Chatter, sessionmaker, user_id: int) -> None:
     await chatter.say("/start")
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.users.add_balance(user_id, 1000, kind="other")
+        await uow.users.add_balance(user_id, 1000, kind="other", note="test funds")
         await uow.commit()
     await chatter.press("🛍 Каталог товаров")
     await chatter.press("Товар 3")
@@ -33,13 +48,21 @@ def test_callback_methods_are_the_topup_methods() -> None:
 
 
 @pytest.mark.parametrize(
-    "data",
-    ["s:order:" + "9" * 40, "o:-1", "p:abc", "a:orders:x:1:1:"],
+    ("data", "alert"),
+    [
+        ("am:500:x", STALE_TOPUP),  # top-up buttons that no longer unpack get their own hint
+        ("am:-5:cryptobot", STALE_TOPUP),
+        ("am:-5:crypto", STALE_TOPUP),
+        ("s:order:" + "9" * 40, OUTDATED),
+        ("o:-1", OUTDATED),
+        ("p:abc", OUTDATED),
+        ("a:orders:x:1:1:", OUTDATED),
+    ],
 )
-async def test_forged_values_get_the_outdated_alert(client: Chatter, data: str) -> None:
+async def test_forged_values_get_the_outdated_alert(client: Chatter, data: str, alert: str) -> None:
     await client.say("/start")
     await client.press_data(data)  # no exception reaches the dispatcher
-    assert "устарела" in client.alerts()[-1]
+    assert client.alerts()[-1].startswith(alert)
 
 
 @pytest.mark.parametrize(
@@ -73,7 +96,9 @@ async def test_client_cannot_open_foreign_order_or_invoice(
     other = Chatter(dp, bot, client.session, OTHER_ID)
     await _buy_stock_item(other, sessionmaker, OTHER_ID)
     async with sessionmaker() as session:
-        session.add(TopUp(user_id=OTHER_ID, method="cryptobot", amount_cents=500, external_id="x"))
+        session.add(
+            TopUp(user_id=OTHER_ID, method="cryptobot", amount_cents=500, external_id="cb:x")
+        )
         await session.commit()
         order = await session.scalar(select(Order))
         topup = await session.scalar(select(TopUp))

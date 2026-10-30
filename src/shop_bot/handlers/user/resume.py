@@ -13,19 +13,13 @@ from shop_bot.keyboards.callbacks import CancelOpenCb, ResumeCb, SysCb, TopUpMet
 from shop_bot.payments.credit import Credit
 from shop_bot.services import throttle, topup_cancel
 from shop_bot.services.errors import Notice
+from shop_bot.services.lifetime import minutes_left, time_left
 from shop_bot.services.money import money
 from shop_bot.services.notify import topup_credited, topup_underpaid
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import BtnSpec, Rendered
 from shop_bot.services.screens import compose
-from shop_bot.services.topup import (
-    OPEN_INVOICES_MAX,
-    REUSE_MIN_LEFT,
-    minutes_left,
-    new_topup,
-    open_topups,
-    time_left,
-)
+from shop_bot.services.topup import OPEN_INVOICES_MAX, REUSE_MIN_LEFT, new_topup, open_topups
 
 GONE = "Этот счёт уже недоступен. Откройте пополнение заново."
 BUSY = "Уже обрабатываем ваш запрос."
@@ -53,10 +47,7 @@ async def limit_screen(ctx: Ctx, cents: int, method: TopUpMethod) -> Rendered:
     shown = [t for t in every if resumable(t, minutes)][:SHOWN_MAX]
     lines = ["У вас есть неоплаченные счета:" if shown else "Неоплаченные счета скоро истекут."]
     for topup in shown:
-        line = f"• {fmt(topup.amount_cents)}"
-        if topup.method != "stars":
-            line += f" — действует ещё {minutes_left(topup, minutes)} мин"
-        lines.append(line)
+        lines.append(f"• {fmt(topup.amount_cents)} — действует ещё {minutes_left(topup, minutes)} мин")
     rendered = await compose(ctx.uow, SCREEN, body=("", []), tail="\n".join(lines))
     label = "Отменить все и создать" if len(every) > 1 else "Отменить и создать"
     cancel = CancelOpenCb(cents=cents, method=method).pack()
@@ -77,7 +68,7 @@ async def resume_view(ctx: Ctx) -> Rendered:
     minutes = await ctx.uow.settings.get_int("invoice_minutes")
     if topup is None or topup.user_id != ctx.user_id or topup.status != "pending":
         raise Notice(GONE)
-    if topup.method != "stars" and time_left(topup, minutes) <= timedelta(0):
+    if time_left(topup, minutes) <= timedelta(0):
         raise Notice(GONE)
     return await invoice_screen(ctx, topup)
 

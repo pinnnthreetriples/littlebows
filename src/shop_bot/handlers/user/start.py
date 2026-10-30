@@ -5,6 +5,7 @@ from aiogram.types import Message
 from shop_bot.handlers.context import Ctx, make_ctx, run
 from shop_bot.keyboards.builder import reply_keyboard
 from shop_bot.services.commands import START_WORDS
+from shop_bot.services.live_screen import hint
 
 REF_PREFIX = "ref"
 ADMIN_BUTTON = "⚙️ Админка"
@@ -36,9 +37,10 @@ async def _restart(message: Message, data: dict[str, object], args: str) -> None
     ctx = make_ctx(message, data)
     await _register(ctx, message, args)
     await ctx.state.clear()
-    if data.get("is_admin"):
-        await message.answer(ADMIN_NOTE, reply_markup=reply_keyboard(ADMIN_BUTTON))
     await run(message, ctx, "main")
+    if data.get("is_admin"):
+        # After the screen: it replaces the previous screen and its hints, so the note stays under it.
+        await hint(ctx.bot, ctx.user_id, ADMIN_NOTE, reply_markup=reply_keyboard(ADMIN_BUTTON))
 
 
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:

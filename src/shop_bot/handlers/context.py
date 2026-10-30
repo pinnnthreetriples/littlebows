@@ -8,7 +8,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from shop_bot.config import Settings
-from shop_bot.handlers.ui import show
+from shop_bot.handlers.ui import reply_hint, show
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.looks import apply_looks
@@ -82,6 +82,6 @@ async def run(event: Message | CallbackQuery, ctx: Ctx, key: str) -> None:
         if isinstance(event, CallbackQuery):
             await event.answer(str(notice), show_alert=True)
         else:
-            await event.answer(str(notice))
+            await reply_hint(event, str(notice))
         return
     await show(event, await apply_looks(ctx.uow, screen), ctx.bot)

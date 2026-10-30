@@ -92,7 +92,7 @@ async def _by_stars(uow: Uow, payment: StarsPayment, topup: TopUp | None) -> Set
 
     The invoice's own rate and the current star price are both applied and the lower one wins,
     rounded down: neither an old invoice nor a price change can buy more dollars."""
-    price = await _star_price(uow)
+    price = await star_price(uow)
     cents = stars_value(payment.total_amount, price)
     rate = f"${price} за звезду"
     if topup is not None and topup.stars:
@@ -123,7 +123,7 @@ def _reason(payment: StarsPayment, topup: TopUp | None) -> str:
     return f"закрытому счёту №{topup.id} ({topup.status})"
 
 
-async def _star_price(uow: Uow) -> str:
+async def star_price(uow: Uow) -> str:
     """The admin's star price; an unusable stored value falls back to the default."""
     raw = await uow.settings.get("star_price_usd")
     try:

@@ -4,6 +4,7 @@ from aiogram.types import CallbackQuery, Message
 
 from shop_bot.db.models.shop import TopUp
 from shop_bot.handlers.context import Ctx, make_ctx, open_view, run, view
+from shop_bot.handlers.ui import reply_hint
 from shop_bot.handlers.user.invoice import CANCELLED, expired_screen, invoice_screen
 from shop_bot.handlers.user.resume import limit_screen
 from shop_bot.keyboards.builder import cb
@@ -106,7 +107,7 @@ async def on_amount_text(message: Message, **data: object) -> None:
     try:
         cents = parse_money(message.text or "")
     except ValueError:
-        await message.answer("Отправьте сумму в долларах числом, например 15 или 7.5.")
+        await reply_hint(message, "Отправьте сумму в долларах числом, например 15 или 7.5.")
         return
     await run(message, make_ctx(message, data, cents), "topup_new")
 

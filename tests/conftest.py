@@ -1,15 +1,18 @@
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
+from aiogram.fsm.storage.memory import MemoryStorage
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from shop_bot.config import Settings
 from shop_bot.db.base import Base
-from shop_bot.db.session import make_sessionmaker
+from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.payments.rates import RATES
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
+from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.seed import seed
 
 
@@ -19,6 +22,12 @@ def rouble_rate(monkeypatch: pytest.MonkeyPatch) -> None:
         return 100.0
 
     monkeypatch.setattr(RATES, "cbr_usd", fixed_rate)
+
+
+@pytest.fixture(autouse=True)
+def fresh_screens() -> None:
+    """Each test starts with no remembered screens: chat ids repeat between tests."""
+    SLOTS.bind(MemoryStorage(), 0)
 
 
 @pytest.fixture(autouse=True)
@@ -57,3 +66,17 @@ async def sessionmaker(engine: AsyncEngine) -> AsyncIterator[async_sessionmaker]
 async def uow(sessionmaker: async_sessionmaker) -> AsyncIterator[Uow]:
     async with sessionmaker() as session:
         yield Uow(session)
+
+
+@pytest.fixture
+async def filedb(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
+    """The production engine (make_engine: a file SQLite in WAL mode) with the demo catalog:
+    for races between sessions, which the in-memory StaticPool cannot show."""
+    engine = make_engine(f"sqlite+aiosqlite:///{tmp_path.as_posix()}/file.db")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    maker = make_sessionmaker(engine)
+    async with maker() as session:
+        await seed(session, demo=True)
+    yield maker
+    await engine.dispose()

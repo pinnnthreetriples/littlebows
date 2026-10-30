@@ -1,6 +1,5 @@
 import logging
-from datetime import UTC, datetime, timedelta
-from math import ceil
+from datetime import timedelta
 
 from aiogram import Bot
 
@@ -11,8 +10,10 @@ from shop_bot.payments.cryptobot.client import CryptoBot
 from shop_bot.payments.cryptobot.client import is_expired as cryptobot_expired
 from shop_bot.payments.cryptobot.client import is_paid as cryptobot_paid
 from shop_bot.payments.errors import PaymentError
+from shop_bot.payments.stars_credit import star_price
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.lifetime import deadline, expiry, time_left, utc_now
 from shop_bot.services.pricing import CENTS, stars_for, usd
 from shop_bot.services.stars import open_stars_invoice
 
@@ -77,31 +78,20 @@ async def _open_invoice(client: CryptoBot | Bot, topup: TopUp, minutes: int) -> 
     return f"cb:{data['invoice_id']}", data["bot_invoice_url"]
 
 
-def utc_now() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
-
-
-def time_left(topup: TopUp, minutes: int) -> timedelta:
-    """Lifetime the invoice has left; stars invoices have no lifetime of ours."""
-    if topup.method == "stars":
-        return timedelta.max
-    return topup.created_at + timedelta(minutes=minutes) - utc_now()
-
-
-def minutes_left(topup: TopUp, minutes: int) -> int:
-    """Whole minutes the invoice stays valid, never more than the configured lifetime."""
-    return max(1, min(minutes, ceil(time_left(topup, minutes).total_seconds() / 60)))
-
-
 async def open_topups(uow: Uow, user_id: int) -> list[TopUp]:
-    """The user's unpaid invoices (pending or abandoned) that count against the limit."""
+    """The user's unpaid invoices (pending or abandoned) that count against the limit: each
+    until its own lifetime plus the grace is over."""
     minutes = await uow.settings.get_int("invoice_minutes")
-    return await uow.topups.open_for(user_id, utc_now() - timedelta(minutes=minutes) - CRYPTO_GRACE)
+    since = utc_now() - CRYPTO_GRACE
+    return [t for t in await uow.topups.open_for(user_id) if deadline(t, minutes) >= since]
 
 
-async def _open_twin(uow: Uow, user_id: int, amount: int, method: str) -> TopUp | None:
+async def _open_twin(
+    uow: Uow, user_id: int, amount: int, method: str, stars: int | None
+) -> TopUp | None:
     """At the open-invoice limit the same invoice is shown again, or the buyer is refused:
-    otherwise one user could open invoices without end and flood the provider and the poller."""
+    otherwise one user could open invoices without end and flood the provider and the poller.
+    A stars twin must ask exactly the stars the current price requires."""
     minutes = await uow.settings.get_int("invoice_minutes")
     open_invoices = await open_topups(uow, user_id)
     if len(open_invoices) < OPEN_INVOICES_MAX:
@@ -109,13 +99,16 @@ async def _open_twin(uow: Uow, user_id: int, amount: int, method: str) -> TopUp 
     twins = [
         t
         for t in open_invoices
-        if t.status == "pending" and t.method == method and t.amount_cents == amount and t.pay_url
+        if t.status == "pending"
+        and t.method == method
+        and t.amount_cents == amount
+        and t.pay_url
     ]
     for topup in twins:
-        if time_left(topup, minutes) >= REUSE_MIN_LEFT:
+        if topup.stars == stars and time_left(topup, minutes) >= REUSE_MIN_LEFT:
             return topup
     if twins:
-        return None  # every twin is about to die: a fresh invoice, not a dead link
+        return None  # every twin is about to die or priced before: a fresh invoice
     raise TooManyOpen(TOO_MANY_OPEN)
 
 
@@ -124,14 +117,15 @@ async def new_topup(
 ) -> TopUp:
     client = await ensure_available(uow, config, method, stars_bot)
     await check_amount(uow, amount)
-    twin = await _open_twin(uow, user_id, amount, method)
+    stars = stars_for(amount, await star_price(uow)) if method == "stars" else None
+    twin = await _open_twin(uow, user_id, amount, method, stars)
     if twin is not None:
         return twin
-    topup = TopUp(user_id=user_id, method=method, amount_cents=amount)
-    if method == "stars":
-        topup.stars = stars_for(amount, await uow.settings.get("star_price_usd"))
-    await uow.topups.add(topup)
     minutes = await uow.settings.get_int("invoice_minutes")
+    topup = TopUp(
+        user_id=user_id, method=method, amount_cents=amount, stars=stars, expires_at=expiry(minutes)
+    )
+    await uow.topups.add(topup)
     # Commit before the provider call: an open write would hold SQLite's lock until it answers.
     await uow.commit()
     try:

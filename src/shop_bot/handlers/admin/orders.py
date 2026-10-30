@@ -8,7 +8,7 @@ from shop_bot.services.notify import order_actions, order_text, to_client
 from shop_bot.services.pagination import page_count
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
-from shop_bot.services.shop import refund
+from shop_bot.services.shop import mark_done, refund
 
 TABS = {
     "wait": ("🕓 Ждут выдачи", ("pending",)),
@@ -55,10 +55,8 @@ async def item_panel(ctx: Ctx, order: Order) -> Rendered:
 
 
 async def _done(ctx: Ctx, order: Order) -> None:
-    if order.status != "pending":
+    if not await mark_done(ctx.uow, order):
         raise Notice("Этот заказ уже обработан.")
-    order.status = "done"
-    await ctx.uow.commit()
     await to_client(ctx.bot, order.user_id, f"✅ Заказ №{order.id} выполнен. Спасибо за покупку!")
 
 

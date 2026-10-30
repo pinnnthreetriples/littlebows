@@ -8,5 +8,3 @@ __pycache__/
 .ruff_cache/
 .claude/
 .aislop/history.jsonl
-
-*.db*

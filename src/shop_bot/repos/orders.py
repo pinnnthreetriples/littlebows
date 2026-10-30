@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.shop import Order
@@ -17,6 +17,13 @@ class OrderRepo:
 
     async def get(self, order_id: int) -> Order | None:
         return await self.session.get(Order, order_id)
+
+    async def move(self, order_id: int, allowed: tuple[str, ...], status: str) -> bool:
+        """Sets the status only from an `allowed` one, in one statement: True for exactly one
+        caller, so two admins acting on the same order at once cannot both win."""
+        stmt = update(Order).where(Order.id == order_id, Order.status.in_(allowed))
+        result = await self.session.execute(stmt.values(status=status))
+        return bool(getattr(result, "rowcount", 0) == 1)
 
     async def for_user(self, user_id: int, limit: int = 10, offset: int = 0) -> list[Order]:
         stmt = (

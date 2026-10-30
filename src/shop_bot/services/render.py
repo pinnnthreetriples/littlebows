@@ -33,6 +33,7 @@ class Rendered:
     photo: str | None = None
     rows: Rows = field(default_factory=list)
     fresh: bool = False
+    toast: str | None = None  # shown over the button press that opened this screen
 
 
 class ButtonLike(Protocol):
