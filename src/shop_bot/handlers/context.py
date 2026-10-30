@@ -76,7 +76,7 @@ def make_ctx(event: Message | CallbackQuery, data: dict, arg: int = 0) -> Ctx:
     )
 
 
-async def run(event: Message | CallbackQuery, ctx: Ctx, key: str) -> None:
+async def run(event: Message | CallbackQuery, ctx: Ctx, key: str, *, fresh: bool = False) -> None:
     try:
         screen = await open_view(ctx, key)
     except Notice as notice:
@@ -85,4 +85,6 @@ async def run(event: Message | CallbackQuery, ctx: Ctx, key: str) -> None:
         else:
             await reply_hint(event, str(notice))
         return
-    await show(event, await apply_looks(ctx.uow, screen), ctx.bot)
+    screen = await apply_looks(ctx.uow, screen)
+    screen.fresh = screen.fresh or fresh
+    await show(event, screen, ctx.bot)

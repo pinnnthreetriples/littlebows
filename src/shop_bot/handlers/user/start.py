@@ -43,10 +43,12 @@ async def _restart(message: Message, data: dict[str, object], args: str, *, pick
     ctx = make_ctx(message, data)
     record = await _register(ctx, message, args)
     await ctx.state.clear()
+    # A command sends a new screen: editing the old one in place is invisible to a user who
+    # cleared the chat on their side, and the command itself is deleted, so nothing would show.
     if pick or record.lang is None:  # /start asks for the language; the menu comes after it
-        await run(message, ctx, "language")
+        await run(message, ctx, "language", fresh=True)
         return
-    await run(message, ctx, "main")
+    await run(message, ctx, "main", fresh=True)
     if data.get("is_admin"):  # a new screen clears earlier hints, so the note goes out last
         await admin_note(ctx)
 
