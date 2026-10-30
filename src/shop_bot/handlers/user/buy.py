@@ -7,7 +7,7 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.entities import join_lines, labelled
 from shop_bot.services.errors import Notice
 from shop_bot.services.goods import goods_screen
-from shop_bot.services.i18n import t
+from shop_bot.services.i18n import product_text, t
 from shop_bot.services.notify import order_to_admins, referral_paid
 from shop_bot.services.pricing import usd
 from shop_bot.services.promo import promo_label
@@ -50,7 +50,7 @@ async def _confirmation(ctx: Ctx, notice: str = "") -> Rendered:
     uow = ctx.uow
     lines = [(notice, [])] if notice else []
     lines += [
-        labelled(await label(uow, "label_product"), product.name, product.name_entities),
+        labelled(await label(uow, "label_product"), *product_text(product, "name")),
         labelled(await label(uow, "price_label"), usd(quote.price)),
     ]
     if promo is not None:

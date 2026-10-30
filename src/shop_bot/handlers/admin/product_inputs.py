@@ -16,6 +16,7 @@ from shop_bot.services.entities import (
     strip_custom_emoji,
 )
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import set_product_text
 from shop_bot.services.limits import text_problem
 from shop_bot.services.live_screen import hint
 from shop_bot.services.pricing import parse_money
@@ -58,7 +59,7 @@ async def _finish(message: Message, ctx: Ctx, product: Product) -> None:
 @on_input("product_name")
 async def on_name(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     product = await product_or_fail(ctx, int(payload["product_id"]))
-    product.name, product.name_entities = product_name(message)
+    set_product_text(product, "name", *product_name(message))
     await _finish(message, ctx, product)
 
 
@@ -70,8 +71,8 @@ async def on_desc(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     problem = text_problem(text, with_photo=product.photo_file_id is not None)
     if problem:
         raise Notice(problem)
-    product.description = text
-    product.entities = dump_entities(message.entities or message.caption_entities)
+    entities = dump_entities(message.entities or message.caption_entities)
+    set_product_text(product, "desc", text, entities)
     await _finish(message, ctx, product)
 
 

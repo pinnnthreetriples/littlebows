@@ -12,6 +12,7 @@ from shop_bot.services.entities import (
     utf16_len,
 )
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import LANGS, current, has_product_text, product_text
 from shop_bot.services.limits import fit_caption
 from shop_bot.services.pagination import page_count, paginate
 from shop_bot.services.pricing import usd
@@ -83,20 +84,30 @@ def _card_rows(product: Product, left: int) -> Rows:
     ]
 
 
+def _language_note(product: Product) -> str:
+    """Name and description are edited in the admin's language: «🌐 Язык правки» in the texts."""
+    note = f"Название и описание правятся на языке {LANGS[current()]}"
+    if not has_product_text(product, current()):
+        return f"{note}; своего перевода пока нет, покупатели видят английский или русский."
+    return f"{note}."
+
+
 async def item_panel(ctx: Ctx, product: Product, note: str = "") -> Rendered:
     left = await ctx.uow.catalog.stock_left(product.id)
     delivery = delivery_note(product, left)
+    name, name_entities = product_text(product, "name")
     lines = [
-        product.name + ("" if product.active else " — 🙈 скрыт от покупателей"),
+        name + ("" if product.active else " — 🙈 скрыт от покупателей"),
         f"Цена: {usd(product.price_cents)}",
         f"Выдача: {delivery}",
+        _language_note(product),
         "",
-        product.description or "Описания пока нет.",
+        product_text(product, "desc")[0] or "Описания пока нет.",
     ]
     prefix = f"{note}\n" if note else ""
     text = fit_caption(prefix + "\n".join(lines), product.photo_file_id is not None)
     rendered = panel(text, _card_rows(product, left))
-    rendered.entities = shift_entities(product.name_entities, utf16_len(prefix))
+    rendered.entities = shift_entities(name_entities, utf16_len(prefix))
     rendered.photo = product.photo_file_id
     return rendered
 
@@ -226,7 +237,10 @@ async def _ask(ctx: Ctx, product: Product, data: AdmCb) -> Rendered:
         back = adm("products", what, product.id, value="card" if from_card else "")
     else:
         back = adm("products", "view" if from_card else "item", product.id)
-    prompt = panel(PROMPTS[what], [[cb("Отмена", back)]])
+    text = PROMPTS[what]
+    if what in {"name", "desc"}:
+        text += f"\nЯзык: {LANGS[current()]}."
+    prompt = panel(text, [[cb("Отмена", back)]])
     await send_copy(ctx, prompt, _current_text(product, what))
     return prompt
 
@@ -250,12 +264,14 @@ async def _ask_label(ctx: Ctx, product: Product, key: str, origin: str) -> Rende
 
 def _current_text(product: Product, what: str) -> Rendered | None:
     if what == "name":
-        return Rendered(text=product.name, entities=load_entities(product.name_entities))
+        text, entities = product_text(product, "name")
+        return Rendered(text=text, entities=load_entities(entities))
     if what == "fields" and product.stock_fields:
         text, entities = template_text(product.stock_fields)
         return Rendered(text=text, entities=entities)
     if what == "desc":
-        return Rendered(text=product.description, entities=load_entities(product.entities))
+        text, entities = product_text(product, "desc")
+        return Rendered(text=text, entities=load_entities(entities))
     return None
 
 

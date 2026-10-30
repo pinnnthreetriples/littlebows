@@ -61,3 +61,35 @@ async def test_the_edit_language_is_switched_inside_the_admin_panel(admin: Chatt
     assert "🇫🇷 Français" in admin.text()
     await admin.press("Главное меню")
     assert "Bienvenue" in admin.text()  # the screen's French text, as the admin will edit it
+
+
+async def test_product_name_and_description_are_translated(
+    admin: Chatter, client: Chatter, dp, bot: Bot
+) -> None:
+    assert isinstance(bot.session, RecordingSession)
+    german = Chatter(dp, bot, bot.session, 2002)
+    german.auto_lang = "🇩🇪 Deutsch"
+    english = Chatter(dp, bot, bot.session, 2004)
+    english.auto_lang = "🇬🇧 English"
+    admin.auto_lang = "🇩🇪 Deutsch"  # the admin's language is the one they edit in
+    await admin.say("/start")
+    await admin.say("/admin")
+    await admin.press("📦 Товары")
+    await admin.press("Товар 1")
+    assert "своего перевода пока нет" in admin.text()
+    await admin.press("✏️ Название")
+    assert "🇩🇪 Deutsch" in admin.text()
+    await admin.say("Schlüssel")
+    await admin.press("📝 Описание")
+    await admin.say("Ein guter Schlüssel")
+    assert admin.text().startswith("Schlüssel")
+    assert "Ein guter Schlüssel" in admin.text()
+
+    await german.say("/start")
+    await german.press("🛍 Katalog")
+    await german.press("Schlüssel — $1")
+    assert "Ein guter Schlüssel" in german.text()
+    for buyer in (client, english):  # no English text: the Russian one
+        await buyer.say("/start")
+        await buyer.press(buyer.buttons()[0])
+        assert "Товар 1 — $1" in buyer.buttons()
