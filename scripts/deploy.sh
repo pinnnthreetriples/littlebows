@@ -3,9 +3,9 @@
 set -euo pipefail
 
 HOST="${SHOPBOT_HOST:-root@144.31.102.56}"
-KEY="${SHOPBOT_KEY:-$HOME/.ssh/id_ed25519}"
-REPO="pinnnthreetriples/shopbot"
-APP=/opt/shopbot/app
+KEY="${SHOPBOT_KEY:-$HOME/.ssh/gosputin_vps}"
+REPO="pinnnthreetriples/littlebows"
+APP=/opt/littlebows/app
 ssh_() { ssh -o BatchMode=yes -i "$KEY" "$HOST" "$@"; }
 
 git fetch -q origin main
@@ -24,18 +24,18 @@ fi
 
 echo "Deploying $sha (live: ${live:-unknown})"
 git -c core.autocrlf=false archive --format=tar "$sha" \
-  | ssh_ "rm -rf /opt/shopbot/releases/$sha && mkdir -p /opt/shopbot/releases/$sha \
-          && tar xf - -C /opt/shopbot/releases/$sha"
+  | ssh_ "rm -rf /opt/littlebows/releases/$sha && mkdir -p /opt/littlebows/releases/$sha \
+          && tar xf - -C /opt/littlebows/releases/$sha"
 
 ssh_ bash -s -- "$sha" <<'REMOTE'
 set -euo pipefail
 sha=$1
-app=/opt/shopbot/app
+app=/opt/littlebows/app
 stamp=$(date +%Y%m%d-%H%M%S)
 keep=(--exclude=/.env --exclude=/data/ --exclude=/.venv/ --exclude=/DEPLOYED
       --exclude=__pycache__/ --exclude=/.pytest_cache/ --exclude=/.ruff_cache/)
 
-backup=/opt/shopbot/backups/app-$stamp
+backup=/opt/littlebows/backups/app-$stamp
 mkdir -p "$backup"
 rsync -a "${keep[@]}" "$app/" "$backup/"
 "$app/.venv/bin/python" - "$app/data/bot.db" "$backup.db" <<'PY'
@@ -47,26 +47,26 @@ PY
 # Called inside `if`, where set -e is off, so every step returns on failure itself.
 install() {
   rsync -a --delete "${keep[@]}" "$1/" "$app/" || return 1
-  chown -R shopbot:shopbot "$app" || return 1
-  (cd "$app" && runuser -u shopbot -- env HOME=/opt/shopbot \
+  chown -R littlebows:littlebows "$app" || return 1
+  (cd "$app" && runuser -u littlebows -- env HOME=/opt/littlebows \
     /usr/local/bin/uv sync --frozen --no-dev --inexact -q) || return 1
   local since
   since=$(date "+%Y-%m-%d %H:%M:%S")
-  systemctl restart shopbot || return 1
+  systemctl restart littlebows || return 1
   sleep 20
   # Up for 20 seconds without systemd seeing the process die (Restart=always hides a crash loop).
-  systemctl is-active -q shopbot \
-    && ! journalctl -u shopbot --since "$since" --no-pager | grep -q "Main process exited"
+  systemctl is-active -q littlebows \
+    && ! journalctl -u littlebows --since "$since" --no-pager | grep -q "Main process exited"
 }
 
-if install "/opt/shopbot/releases/$sha"; then
+if install "/opt/littlebows/releases/$sha"; then
   echo "$sha" > "$app/DEPLOYED"
-  chown shopbot:shopbot "$app/DEPLOYED"
-  ls -1dt /opt/shopbot/releases/*/ | tail -n +6 | xargs -r rm -rf
+  chown littlebows:littlebows "$app/DEPLOYED"
+  ls -1dt /opt/littlebows/releases/*/ | tail -n +6 | xargs -r rm -rf
   echo "Live: $sha. Backup: $backup (+ .db)"
 else
   echo "The bot did not come up on $sha; restoring $backup" >&2
-  journalctl -u shopbot -n 40 --no-pager >&2 || true
+  journalctl -u littlebows -n 40 --no-pager >&2 || true
   install "$backup" || true
   exit 1
 fi
