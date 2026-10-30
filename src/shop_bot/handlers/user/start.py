@@ -39,11 +39,11 @@ async def admin_note(ctx: Ctx) -> None:
     await hint(ctx.bot, ctx.user_id, ADMIN_NOTE, reply_markup=reply_keyboard(ADMIN_BUTTON))
 
 
-async def _restart(message: Message, data: dict[str, object], args: str) -> None:
+async def _restart(message: Message, data: dict[str, object], args: str, *, pick: bool) -> None:
     ctx = make_ctx(message, data)
     record = await _register(ctx, message, args)
     await ctx.state.clear()
-    if record.lang is None:  # the first /start asks for the language; the menu comes after it
+    if pick or record.lang is None:  # /start asks for the language; the menu comes after it
         await run(message, ctx, "language")
         return
     await run(message, ctx, "main")
@@ -52,11 +52,11 @@ async def _restart(message: Message, data: dict[str, object], args: str) -> None
 
 
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:
-    await _restart(message, data, (command.args or "")[:64])
+    await _restart(message, data, (command.args or "")[:64], pick=True)
 
 
 async def on_start_word(message: Message, **data: object) -> None:
-    await _restart(message, data, "")
+    await _restart(message, data, "", pick=False)
 
 
 def register(router: Router) -> None:

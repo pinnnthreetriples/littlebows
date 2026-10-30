@@ -29,10 +29,20 @@ async def test_first_start_asks_the_language_then_speaks_it(
     assert "🛍 Katalog" in client.buttons()
     assert await _lang_of(sessionmaker, client.user_id) == "de"
 
-    await client.say("/start")  # the choice is kept: no second question
+    await client.say("Start")  # the choice is kept: the menu comes in German
     assert "🛍 Katalog" in client.buttons()
     await client.press("👤 Profil")
     assert client.text().startswith("👤 Ihr Profil")
+
+
+async def test_every_start_asks_the_language_again(client: Chatter) -> None:
+    """After the chat is cleared Telegram sends /start: it is the place to change the language."""
+    await client.say("/start")  # picks Russian
+    client.auto_lang = None
+    await client.say("/start")
+    assert set(LANGS.values()) <= set(client.buttons())
+    await client.press("🇬🇧 English")
+    assert client.text().startswith("Welcome to the shop!")
 
 
 async def test_language_is_changed_from_the_profile(client: Chatter) -> None:

@@ -5,14 +5,17 @@ from shop_bot.handlers.context import Ctx, make_ctx, run, view
 from shop_bot.handlers.user.start import admin_note
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import LangCb
-from shop_bot.services.i18n import LANGS, using
+from shop_bot.services.i18n import LANGS, current, using
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 
 @view("language")
 async def language_view(ctx: Ctx) -> Rendered:
-    flags = [cb(name, LangCb(code=code).pack()) for code, name in LANGS.items()]
+    flags = [
+        cb(name, LangCb(code=code).pack(), "success" if code == current() else None)
+        for code, name in LANGS.items()
+    ]
     rows = [flags[i : i + 2] for i in range(0, len(flags), 2)]
     return await compose(ctx.uow, "language", slots={"langs": rows}, admin=ctx.edit_mode)
 
