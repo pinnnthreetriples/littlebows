@@ -14,9 +14,11 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
 from shop_bot.services.entities import dump_entities
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import LANGS, current
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notices import rules
 from shop_bot.services.notices.delivery import deliver
+from shop_bot.services.notices.lines import line_text, set_line
 from shop_bot.services.render import Rendered, Rows
 
 INTRO = (
@@ -149,8 +151,9 @@ async def lines_panel(_ctx: Ctx, notice: AutoNotice, _data: AdmCb | None = None)
     text = (
         "Строки под текстом уведомления. {code} — сам промокод (нажатие копирует его), "
         "{time} — сколько осталось, например «23:59:59». Премиум-эмодзи в строках "
-        "сохраняются: пришлите строку со своими.\n\n"
-        + "\n".join(f"{FIELDS[k].label}: {getattr(notice, k)}" for k in rules.LINES)
+        "сохраняются: пришлите строку со своими.\n"
+        f"Язык правки: {LANGS[current()]} — меняется в «🎨 Тексты и кнопки».\n\n"
+        + "\n".join(f"{FIELDS[k].label}: {line_text(notice, k)[0]}" for k in rules.LINES)
     )
     rows: Rows = [[cb(f"✏️ {FIELDS[k].label}", _go("field", notice.id, k))] for k in rules.LINES]
     rows.append([cb("⬅️ Назад", _go("item", notice.id))])
@@ -256,9 +259,11 @@ async def notices_section(ctx: Ctx, data: AdmCb) -> Rendered:
 async def on_notice_field(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     notice = await _get(ctx, int(payload["item_id"]))
     field = FIELDS[str(payload["field"])]
-    setattr(notice, field.attr, field.parse(message.text or "", notice))
+    value = field.parse(message.text or "", notice)
     if field.attr in rules.LINES:
-        notice.line_entities = {**notice.line_entities, field.attr: dump_entities(message.entities)}
+        set_line(notice, field.attr, str(value), dump_entities(message.entities))
+    else:
+        setattr(notice, field.attr, value)
     await finish_input(ctx)
     await ctx.uow.flush()
     screen = (

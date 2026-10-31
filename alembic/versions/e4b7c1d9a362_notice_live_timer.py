@@ -2,7 +2,7 @@
 in the promo lines
 
 Revision ID: e4b7c1d9a362
-Revises: d4e9a2b7c613
+Revises: d9a4e6b2c517
 Create Date: 2026-11-03 12:00:00.000000
 
 """
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'e4b7c1d9a362'
-down_revision: Union[str, Sequence[str], None] = 'd4e9a2b7c613'
+down_revision: Union[str, Sequence[str], None] = 'd9a4e6b2c517'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

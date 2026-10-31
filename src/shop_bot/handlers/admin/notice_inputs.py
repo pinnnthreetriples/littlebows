@@ -11,6 +11,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.services.errors import Notice
 from shop_bot.services.notices import rules
+from shop_bot.services.notices.lines import line_text
 from shop_bot.services.notices.ticker import MAX_FAST_MINUTES
 from shop_bot.services.promo import check_discount
 from shop_bot.services.render import Rendered
@@ -144,6 +145,8 @@ async def ask_field(ctx: Ctx, notice: AutoNotice, name: str) -> Rendered:
     current = getattr(notice, field.attr)
     if name == "delay":
         current = rules.show_delay(current)
+    elif field.attr in rules.LINES:
+        current = line_text(notice, field.attr)[0]  # in the language the admin edits in
     await ctx.state.set_state(AdminInput.value)
     await ctx.put(admin_input={"kind": "notice_field", "field": name, "item_id": notice.id})
     back = adm("notices", "item", notice.id)

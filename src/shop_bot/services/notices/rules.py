@@ -9,6 +9,7 @@ from shop_bot.db.models.content import Button, Screen
 from shop_bot.db.models.notices import STOP_KINDS, AutoNotice
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import BASE, LANGS, catalog, mark, t, using
 
 SCREEN_PREFIX = "notice:"
 MAX_DELAY_MINUTES = 365 * 24 * 60
@@ -18,19 +19,19 @@ UNITS = {"м": 1, "мин": 1, "m": 1, "ч": 60, "час": 60, "h": 60, "д": 24
 UNITS |= {"d": 24 * 60, "н": 7 * 24 * 60, "нед": 7 * 24 * 60, "w": 7 * 24 * 60}
 DELAY = re.compile(r"(\d+)\s*([a-zа-я]*)")
 
-TEXT = (
+TEXT = mark(
     "🎁 Специально для вас — скидка 50% на первую покупку!\n\n"
     "Нажмите на промокод ниже, чтобы скопировать, и вставьте его в "
     "«Профиль → 🎟 Активация промокода» перед оплатой."
 )
 LINES = {
-    "code_line": "🎟 Ваш промокод: {code}",
-    "timer_line": "⏳ Сгорит через: {time}",
-    "expired_line": "⌛️ Срок промокода истёк.",
-    "used_line": "✅ Промокод использован. Спасибо за покупку!",
+    "code_line": mark("🎟 Ваш промокод: {code}"),
+    "timer_line": mark("⏳ Сгорит через: {time}"),
+    "expired_line": mark("⌛️ Срок промокода истёк."),
+    "used_line": mark("✅ Промокод использован. Спасибо за покупку!"),
 }
 BUTTONS = (
-    ("🎟 Ввести промокод", "sys:promo", "success"),
+    (mark("🎟 Ввести промокод"), "sys:promo", "success"),
     ("🛍 Каталог товаров", "sys:catalog", None),
 )
 
@@ -39,8 +40,11 @@ async def create(uow: Uow) -> AutoNotice:
     """A new rule, switched off, set up as «скидка 50% новичкам через 30 минут»."""
     key = SCREEN_PREFIX + secrets.token_hex(4)
     screen = Screen(key=key, title="Уведомление: скидка новичкам", text=TEXT, entities=[])
+    screen.texts = {lang: {"text": text, "entities": []} for lang, text in translations(TEXT)}
     screen.buttons = [
-        Button(row=row, pos=0, text=text, action=action, style=style)
+        Button(
+            row=row, pos=0, text=text, action=action, style=style, texts=dict(translations(text))
+        )
         for row, (text, action, style) in enumerate(BUTTONS)
     ]
     uow.add(screen)
@@ -51,6 +55,19 @@ async def create(uow: Uow) -> AutoNotice:
     uow.add(notice)
     await uow.flush()
     return notice
+
+
+def translations(text: str) -> list[tuple[str, str]]:
+    """The shipped translations of a default text or button label, language by language."""
+    found = []
+    for lang in LANGS:
+        if lang == BASE:
+            continue
+        with using(lang):
+            label = catalog(lang)["buttons"].get(text) or t(text)
+        if label != text:
+            found.append((lang, label))
+    return found
 
 
 async def remove(uow: Uow, notice: AutoNotice) -> None:

@@ -10,6 +10,8 @@ from shop_bot.db.models.notices import AutoNotice, NoticeSend
 from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import load_entities, utf16_len
+from shop_bot.services.i18n import BASE, using
+from shop_bot.services.notices.lines import line_text
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
@@ -89,8 +91,8 @@ def state(notice: AutoNotice, send: NoticeSend, promo: PromoCode | None, now: da
 
 
 def _line(notice: AutoNotice, name: str, code: str, shown: str) -> Tail:
-    entities = load_entities(notice.line_entities.get(name))
-    return fill(getattr(notice, name), code, shown, entities)
+    text, entities = line_text(notice, name)
+    return fill(text, code, shown, load_entities(entities))
 
 
 def tail(notice: AutoNotice, promo: PromoCode | None, shown: str) -> Tail:
@@ -103,6 +105,11 @@ def tail(notice: AutoNotice, promo: PromoCode | None, shown: str) -> Tail:
     return join([code, timer])
 
 
-async def render(uow: Uow, notice: AutoNotice, promo: PromoCode | None, shown: str) -> Rendered:
-    text, entities = tail(notice, promo, shown)
-    return await compose(uow, notice.screen_key, tail=text, tail_entities=entities)
+async def render(
+    uow: Uow, notice: AutoNotice, promo: PromoCode | None, shown: str, user_id: int
+) -> Rendered:
+    """The message in the language of `user_id`, whoever is sending it."""
+    user = await uow.users.get(user_id)
+    with using(user.lang if user is not None and user.lang else BASE):
+        text, entities = tail(notice, promo, shown)
+        return await compose(uow, notice.screen_key, tail=text, tail_entities=entities)

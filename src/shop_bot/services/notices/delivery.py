@@ -83,7 +83,7 @@ async def deliver(
         entry.promo_id = promo.id
     shown = state(notice, entry, promo, sent_at)
     try:
-        message = await send(bot, user_id, await render(uow, notice, promo, shown))
+        message = await send(bot, user_id, await render(uow, notice, promo, shown, user_id))
     except TelegramAPIError as error:
         await _failed(uow, entry, promo, user_id, error)
         return False
@@ -126,7 +126,9 @@ async def refresh_timers(uow: Uow, bot: Bot, now: datetime) -> None:
         if shown == row.shown:
             continue
         edits += 1
-        edited, wait = await edit_notice(bot, row, await render(uow, notice, promo, shown))
+        edited, wait = await edit_notice(
+            bot, row, await render(uow, notice, promo, shown, row.user_id)
+        )
         if wait:
             break  # Telegram asked to slow down: the rest wait for the next tick
         await settle(row, shown, edited, now)

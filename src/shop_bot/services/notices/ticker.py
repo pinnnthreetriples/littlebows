@@ -49,7 +49,7 @@ async def tick_second(uow: Uow, bot: Bot, now: datetime) -> float:
     """One second's edits, sent together. Returns how long Telegram asked to wait, if it did."""
     due = await _due(uow, now)
     screens = [
-        await render(uow, notice, await uow.notices.promo(row.promo_id), shown)
+        await render(uow, notice, await uow.notices.promo(row.promo_id), shown, row.user_id)
         for row, shown, notice in due
     ]
     results = await asyncio.gather(

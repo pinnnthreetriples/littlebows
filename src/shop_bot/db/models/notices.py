@@ -54,6 +54,10 @@ class AutoNotice(Base):
     line_entities: Mapped[dict[str, list[dict]]] = mapped_column(
         JSON, default=dict, server_default="{}"
     )
+    # The lines in other languages: language -> line name -> {"text", "entities"}.
+    line_texts: Mapped[dict[str, dict[str, dict]]] = mapped_column(
+        JSON, default=dict, server_default="{}"
+    )
     # The timer shows seconds and moves every second for this many minutes after the message
     # arrives and before the code burns; in between it moves once a minute (Telegram limits).
     fast_first: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
