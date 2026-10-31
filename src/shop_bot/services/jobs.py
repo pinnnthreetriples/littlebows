@@ -12,6 +12,7 @@ from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
 from shop_bot.services.backup import build_archive, sqlite_path
 from shop_bot.services.lifetime import deadline, utc_now
+from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import topup_credited, topup_underpaid
 from shop_bot.services.stars_paid import settle_stars
 from shop_bot.services.topup import CRYPTO_GRACE, poll_topup, provider
@@ -84,6 +85,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await uow.commit()
         await poll_crypto(uow, bot, config)
         await daily_backup(uow, bot, config, now_local(config))
+        await run_notices(uow, bot, config)
 
 
 async def run_forever(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:

@@ -19,6 +19,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb, NavCb
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import LANGS, current, using
+from shop_bot.services.notices.rules import SCREEN_PREFIX
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 
@@ -27,7 +28,7 @@ MENU: tuple[tuple[tuple[str, str, str], ...], ...] = (
     (("👥 Пользователи", "clients", ""), ("🎟 Промокоды", "crud", "promo")),
     (("📣 Рассылка", "broadcast", ""), ("📊 Статистика", "stats", "")),
     (("🎨 Тексты и кнопки", "screens", ""), ("⚙️ Настройки", "settings", "groups")),
-    (("💾 Резервная копия", "backup", ""),),
+    (("🔔 Уведомления", "notices", ""), ("💾 Резервная копия", "backup", "")),
 )
 
 
@@ -70,6 +71,7 @@ async def screens_list(ctx: Ctx, data: AdmCb) -> Rendered:
     rows = [
         [cb(s.title or s.key, EditCb(action="hub", screen_id=s.id).pack())]
         for s in await ctx.uow.screens.all()
+        if not s.key.startswith(SCREEN_PREFIX)  # edited from their notification's card
     ]
     rows.insert(0, [cb(f"🌐 Язык правки: {LANGS[current()]}", adm("editlang"), "primary")])
     rows.append([cb("⬅️ В админку", home())])

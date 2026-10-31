@@ -20,6 +20,7 @@ from shop_bot.services.render import Rows
 
 logger = logging.getLogger(__name__)
 MENU_BUTTON = mark("🏠 В меню")
+PINNED_MAX = 20  # per chat; the oldest pinned message turns back into an ordinary one
 
 
 class ScreenSlots:
@@ -52,6 +53,19 @@ class ScreenSlots:
         the old text back over the new screen while the replacement is on its way."""
         if await self.tag(chat_id) is not None:
             await self.keep(chat_id, await self.ids(chat_id))
+
+    def _pins(self, chat_id: int) -> StorageKey:
+        return StorageKey(bot_id=self.bot_id, chat_id=chat_id, user_id=chat_id, destiny="pinned")
+
+    async def pinned(self, chat_id: int, message_id: int) -> bool:
+        """A message that is not a screen: it stays in the chat whatever shows next, and a
+        button under it opens its screen as a new message instead of editing it away."""
+        return message_id in (await self.storage.get_data(self._pins(chat_id))).get("ids", [])
+
+    async def pin(self, chat_id: int, message_id: int, on: bool = True) -> None:
+        ids = (await self.storage.get_data(self._pins(chat_id))).get("ids", [])
+        ids = [i for i in ids if i != message_id] + ([message_id] if on else [])
+        await self.storage.set_data(self._pins(chat_id), {"ids": ids[-PINNED_MAX:]})
 
     async def add(self, chat_id: int, message_id: int) -> None:
         """A message that belongs to the current screen and leaves together with it."""

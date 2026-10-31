@@ -4,6 +4,7 @@ from shop_bot.repos.catalog import CatalogRepo
 from shop_bot.repos.copier import CopierRepo
 from shop_bot.repos.generic import GenericRepo
 from shop_bot.repos.ledger import LedgerRepo
+from shop_bot.repos.notices import NoticeRepo
 from shop_bot.repos.orders import OrderRepo
 from shop_bot.repos.payments import TopUpRepo
 from shop_bot.repos.promos import PromoRepo
@@ -29,6 +30,7 @@ class Uow:
         self.generic = GenericRepo(session)
         self.stats = StatsRepo(session)
         self.copier = CopierRepo(session)
+        self.notices = NoticeRepo(session)
 
     def add(self, obj: object) -> None:
         self.session.add(obj)

@@ -1,0 +1,245 @@
+"""«🔔 Уведомления»: automatic messages the bot sends by itself (services/notices)."""
+
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from aiogram.types import Message
+
+from shop_bot.db.models.notices import AutoNotice
+from shop_bot.handlers.admin.common import adm, finish_input, home, on_input, panel, section
+from shop_bot.handlers.admin.notice_inputs import FIELDS, ask_field
+from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.ui import show
+from shop_bot.keyboards.builder import cb
+from shop_bot.keyboards.callbacks import AdmCb, EditCb
+from shop_bot.services.errors import Notice
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.notices import rules
+from shop_bot.services.notices.delivery import deliver
+from shop_bot.services.render import Rendered, Rows
+
+INTRO = (
+    "🔔 Уведомления — сообщения, которые бот присылает сам: например, скидка новичку, "
+    "который зашёл и ничего не купил. Каждое приходит человеку один раз.\n\n"
+    "Новое уведомление создаётся выключенным: настройте его, пришлите себе пример "
+    "и нажмите «✅ Включить»."
+)
+STOP_SHORT = {"order": "товар", "copier": "копировщик", "topup": "пополнение"}
+
+
+def _go(action: str, notice_id: int = 0, value: str = "") -> str:
+    return adm("notices", action, notice_id, value=value)
+
+
+async def list_panel(ctx: Ctx) -> Rendered:
+    notices = await ctx.uow.notices.all()
+    rows: Rows = [
+        [cb(f"{'✅' if n.enabled else '⏸'} {n.title}", _go("item", n.id))] for n in notices
+    ]
+    rows.append([cb("➕ Новое уведомление", _go("new"), "success")])
+    rows.append([cb("⬅️ В админку", home())])
+    return panel(f"{INTRO}\n\nУведомлений: {len(notices)}.", rows)
+
+
+async def _stats(ctx: Ctx, notice: AutoNotice) -> str:
+    counts = await ctx.uow.notices.counts(notice.id)
+    sent = sum(n for status, n in counts.items() if status != "failed")
+    used = await ctx.uow.notices.promo_uses(notice.id)
+    return (
+        f"📊 Отправлено: {sent} · таймер идёт: {counts.get('live', 0)} · "
+        f"воспользовались промокодом: {used} · не доставлено: {counts.get('failed', 0)}"
+    )
+
+
+async def _promo_text(ctx: Ctx, notice: AutoNotice) -> str:
+    if notice.promo_value <= 0:
+        return "🎟 Промокод: нет (скидка 0 — уведомление без промокода)."
+    lines = [
+        f"🎟 Промокод: скидка {rules.promo_size(notice)}, личный и одноразовый, сгорает "
+        f"через {notice.promo_hours} ч, таймер {'идёт' if notice.timer else 'не показывается'}; "
+        f"код вида {notice.promo_prefix}7K2QXP."
+    ]
+    if not await ctx.uow.settings.get_bool("promo_enabled"):
+        lines.append("⚠️ Промокоды выключены в «⚙️ Настройки» — бот не примет и этот код.")
+    return "\n".join(lines)
+
+
+async def item_panel(ctx: Ctx, notice: AutoNotice) -> Rendered:
+    state = "✅ Включено — бот рассылает его сам." if notice.enabled else "⏸ Выключено."
+    text = "\n\n".join(
+        [
+            f"🔔 «{notice.title}»\n{state}",
+            rules.describe(notice, ctx.config.tz),
+            await _promo_text(ctx, notice),
+            await _stats(ctx, notice),
+        ]
+    )
+    return panel(text, await _item_rows(ctx, notice))
+
+
+async def _item_rows(ctx: Ctx, notice: AutoNotice) -> Rows:
+    nid = notice.id
+    who = "👥 Кому: только новым" if notice.audience == "new" else "👥 Кому: всем"
+    stops = [
+        cb(f"{'✅' if k in notice.stop_on else '▫️'} {label}", _go("stop", nid, k))
+        for k, label in STOP_SHORT.items()
+    ]
+    screen = await ctx.uow.screens.get(notice.screen_key)
+    rows: Rows = [
+        [cb("⏸ Выключить" if notice.enabled else "✅ Включить", _go("toggle", nid))],
+        [cb("✏️ Название", _go("field", nid, "title"))],
+        [cb(f"⏱ Через: {rules.show_delay(notice.delay_minutes)}", _go("field", nid, "delay"))],
+        [cb(who, _go("audience", nid))],
+        [cb("Не слать, если уже был(а):", _go("item", nid))],
+        stops,
+    ]
+    if screen is not None:
+        hub = EditCb(action="hub", screen_id=screen.id).pack()
+        rows.append([cb("💬 Текст, картинка и кнопки", hub, "primary")])
+    rows += _promo_rows(notice)
+    rows.append([cb("👁 Прислать себе пример", _go("test", nid))])
+    rows.append([cb("🗑 Удалить", _go("del", nid), "danger")])
+    rows.append([cb("⬅️ К уведомлениям", _go("list"))])
+    return rows
+
+
+def _promo_rows(notice: AutoNotice) -> Rows:
+    nid = notice.id
+    kind = "в %" if notice.promo_kind == "percent" else "в $"
+    rows: Rows = [
+        [
+            cb(f"🎟 Скидка: {rules.promo_size(notice)}", _go("field", nid, "promo_value")),
+            cb(f"Скидка {kind}", _go("kind", nid)),
+        ]
+    ]
+    if notice.promo_value > 0:
+        rows.append(
+            [
+                cb(f"⌛ Сгорает через: {notice.promo_hours} ч", _go("field", nid, "promo_hours")),
+                cb(f"⏳ Таймер: {'вкл' if notice.timer else 'выкл'}", _go("timer", nid)),
+            ]
+        )
+        rows.append([cb(f"🔤 Начало кода: {notice.promo_prefix}", _go("field", nid, "prefix"))])
+        rows.append([cb("📝 Строки про промокод", _go("lines", nid))])
+    return rows
+
+
+async def lines_panel(_ctx: Ctx, notice: AutoNotice, _data: AdmCb | None = None) -> Rendered:
+    text = (
+        "Строки под текстом уведомления. {code} — сам промокод (нажатие копирует его), "
+        "{time} — сколько осталось, например «23 ч 05 мин».\n\n"
+        + "\n".join(f"{FIELDS[k].label}: {getattr(notice, k)}" for k in rules.LINES)
+    )
+    rows: Rows = [[cb(f"✏️ {FIELDS[k].label}", _go("field", notice.id, k))] for k in rules.LINES]
+    rows.append([cb("⬅️ Назад", _go("item", notice.id))])
+    return panel(text, rows)
+
+
+async def _get(ctx: Ctx, notice_id: int) -> AutoNotice:
+    notice = await ctx.uow.notices.get(notice_id)
+    if notice is None:
+        raise Notice("Уведомление не найдено.")
+    return notice
+
+
+async def _delete_ask(_ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> Rendered:
+    sure = [
+        [cb("Да, удалить", _go("delok", notice.id), "danger")],
+        [cb("Нет", _go("item", notice.id))],
+    ]
+    return panel(f"Удалить уведомление «{notice.title}»?", sure)
+
+
+async def _delete(ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> Rendered:
+    await rules.remove(ctx.uow, notice)
+    return await list_panel(ctx)
+
+
+async def _field(ctx: Ctx, notice: AutoNotice, data: AdmCb) -> Rendered:
+    return await ask_field(ctx, notice, data.value)
+
+
+Panel = Callable[[Ctx, AutoNotice, AdmCb], Awaitable[Rendered]]
+PANELS: dict[str, Panel] = {
+    "field": _field,
+    "lines": lines_panel,
+    "del": _delete_ask,
+    "delok": _delete,
+}
+
+
+def _toggle(ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> str:
+    rules.switch(notice, utc_now())
+    return "Включено" if notice.enabled else "Выключено"
+
+
+def _audience(_ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> str:
+    rules.set_audience(notice, "all" if notice.audience == "new" else "new", utc_now())
+    return "Только новым" if notice.audience == "new" else "Всем, и тем, кто уже в базе"
+
+
+def _stop(_ctx: Ctx, notice: AutoNotice, data: AdmCb) -> str:
+    rules.toggle_stop(notice, data.value)
+    return "Условие изменено"
+
+
+def _kind(_ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> str:
+    notice.promo_kind = "fixed" if notice.promo_kind == "percent" else "percent"
+    if notice.promo_kind == "percent":
+        notice.promo_value = min(notice.promo_value, 100)
+    return "Скидка в процентах" if notice.promo_kind == "percent" else "Скидка в долларах"
+
+
+def _timer(_ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> str:
+    notice.timer = not notice.timer
+    return "Таймер включён" if notice.timer else "Таймер выключен"
+
+
+# Switches on the card: each changes the rule and returns its toast.
+SWITCHES: dict[str, Callable[[Ctx, AutoNotice, AdmCb], str]] = {
+    "toggle": _toggle,
+    "audience": _audience,
+    "stop": _stop,
+    "kind": _kind,
+    "timer": _timer,
+}
+
+
+async def _test(ctx: Ctx, notice: AutoNotice) -> Rendered:
+    if not await deliver(ctx.uow, ctx.bot, ctx.config, notice, ctx.user_id, test=True):
+        raise Notice("Не удалось отправить пример.")
+    screen = await item_panel(ctx, notice)
+    screen.toast = "Пример отправлен вам отдельным сообщением"
+    screen.fresh = True  # the card goes below the example just sent
+    return screen
+
+
+@section("notices")
+async def notices_section(ctx: Ctx, data: AdmCb) -> Rendered:
+    if data.action == "list":
+        return await list_panel(ctx)
+    notice = await rules.create(ctx.uow) if data.action == "new" else await _get(ctx, data.item_id)
+    if data.action in PANELS:
+        return await PANELS[data.action](ctx, notice, data)
+    if data.action == "test":
+        return await _test(ctx, notice)
+    switch = SWITCHES.get(data.action)
+    toast = switch(ctx, notice, data) if switch else None
+    screen = await item_panel(ctx, notice)
+    screen.toast = toast
+    return screen
+
+
+@on_input("notice_field")
+async def on_notice_field(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    notice = await _get(ctx, int(payload["item_id"]))
+    field = FIELDS[str(payload["field"])]
+    setattr(notice, field.attr, field.parse(message.text or "", notice))
+    await finish_input(ctx)
+    await ctx.uow.flush()
+    screen = (
+        await lines_panel(ctx, notice)
+        if field.attr in rules.LINES
+        else await item_panel(ctx, notice)
+    )
+    await show(message, screen, ctx.bot)

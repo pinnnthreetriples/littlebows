@@ -13,6 +13,8 @@ from shop_bot.handlers.admin import (  # noqa: F401
     ledger,
     looks,
     menu,
+    notice_inputs,
+    notices,
     orders,
     product_inputs,
     product_wizard,
