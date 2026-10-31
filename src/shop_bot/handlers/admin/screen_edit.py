@@ -13,6 +13,7 @@ from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import LANGS, current, screen_body, set_screen_body
 from shop_bot.services.limits import text_problem
+from shop_bot.services.notices.rules import SCREEN_PREFIX
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
@@ -142,7 +143,10 @@ async def hub_panel(ctx: Ctx, screen: Screen) -> Rendered:
                 )
             ]
         )
-    rows.append([cb("⬅️ К экранам", AdmCb(section="screens").pack())])
+    if screen.key.startswith(SCREEN_PREFIX):
+        rows.append([cb("⬅️ К уведомлениям", AdmCb(section="notices").pack())])
+    else:
+        rows.append([cb("⬅️ К экранам", AdmCb(section="screens").pack())])
     return panel("\n".join(lines), rows)
 
 

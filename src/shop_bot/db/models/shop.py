@@ -122,6 +122,9 @@ class PromoCode(Base):
     max_uses: Mapped[int | None] = mapped_column(Integer)
     uses: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # A personal code (from an automatic notification): only this user can enter it, and it
+    # ends at `expires_at` to the minute instead of at the end of that day.
+    owner_id: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class BalanceOp(Base):

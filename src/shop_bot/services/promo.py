@@ -1,7 +1,7 @@
 import math
 from datetime import datetime
 
-from shop_bot.db.models.shop import User
+from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.errors import Notice
@@ -17,15 +17,23 @@ async def check_code(uow: Uow, code: str, user_id: int, now: datetime) -> Promo:
     if not await uow.settings.get_bool("promo_enabled"):
         raise Notice(t("Промокоды сейчас не принимаются."))
     promo = await uow.promos.by_code(code)
-    if promo is None or not promo.active:
+    if promo is None or not promo.active or promo.owner_id not in (None, user_id):
         raise Notice(t("Такого промокода нет."))
-    if promo.expires_at is not None and promo.expires_at.date() < now.date():
+    if _expired(promo, now):
         raise Notice(t("Срок действия промокода истёк."))
     if promo.max_uses is not None and promo.uses >= promo.max_uses:
         raise Notice(t("Промокод закончился."))
     if await uow.promos.used_by(promo.code, user_id):
         raise Notice(t("Вы уже использовали этот промокод."))
     return Promo(code=promo.code, kind=promo.kind, value=promo.value)
+
+
+def _expired(promo: PromoCode, now: datetime) -> bool:
+    if promo.expires_at is None:
+        return False
+    if promo.owner_id is not None:  # a personal code ends to the minute
+        return now >= promo.expires_at
+    return promo.expires_at.date() < now.date()  # a code made by hand lasts its whole last day
 
 
 async def active_promo(uow: Uow, code: str | None, user_id: int, now: datetime) -> Promo | None:
