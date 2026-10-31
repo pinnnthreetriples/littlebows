@@ -1,7 +1,7 @@
 from collections.abc import Collection
 from datetime import datetime, timedelta
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.copier import CopierTask
@@ -61,6 +61,19 @@ class NoticeRepo:
         stmt = (
             select(NoticeSend)
             .where(NoticeSend.status == "live")
+            .order_by(NoticeSend.touched_at, NoticeSend.id)
+            .limit(limit)
+        )
+        return list((await self.session.scalars(stmt)).all())
+
+    async def near_edges(self, now: datetime, reach: timedelta, limit: int) -> list[NoticeSend]:
+        """Running timers that may tick every second: sent or ending within `reach` of now."""
+        stmt = (
+            select(NoticeSend)
+            .where(
+                NoticeSend.status == "live",
+                or_(NoticeSend.sent_at >= now - reach, NoticeSend.expires_at <= now + reach),
+            )
             .order_by(NoticeSend.touched_at, NoticeSend.id)
             .limit(limit)
         )

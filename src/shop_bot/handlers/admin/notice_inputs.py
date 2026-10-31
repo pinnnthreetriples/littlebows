@@ -11,11 +11,13 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.services.errors import Notice
 from shop_bot.services.notices import rules
+from shop_bot.services.notices.ticker import MAX_FAST_MINUTES
 from shop_bot.services.promo import check_discount
 from shop_bot.services.render import Rendered
 
 PREFIX = re.compile(r"[A-Z0-9_-]{0,16}")
 LINE_MAX = 300
+PREMIUM = " Премиум-эмодзи, жирный и курсив сохранятся."
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,13 @@ def _prefix(raw: str, _n: AutoNotice) -> str:
     return prefix
 
 
+def _fast(raw: str, _n: AutoNotice) -> int:
+    minutes = int(raw.strip().rstrip("мm ").replace(" ", ""))
+    if not 0 <= minutes <= MAX_FAST_MINUTES:
+        raise Notice(f"От 0 до {MAX_FAST_MINUTES} минут; 0 — секунды в это время не идут.")
+    return minutes
+
+
 def _line(placeholder: str | None) -> Callable[[str, AutoNotice], str]:
     def parse(raw: str, _n: AutoNotice) -> str:
         line = raw.strip()
@@ -60,7 +69,7 @@ def _line(placeholder: str | None) -> Callable[[str, AutoNotice], str]:
             raise Notice(f"Строка — от 1 до {LINE_MAX} символов.")
         if placeholder and placeholder not in line:
             raise Notice(f"В строке должно быть {placeholder}.")
-        return line
+        return raw  # as typed: its formatting points into this exact text
 
     return parse
 
@@ -94,18 +103,34 @@ FIELDS: dict[str, NoticeField] = {
         _prefix,
         "promo_prefix",
     ),
+    "fast_first": NoticeField(
+        "Секунды после прихода",
+        "Сколько минут после прихода уведомления таймер идёт каждую секунду (0–60). "
+        "Дальше цифры меняются раз в минуту: чаще Telegram не даёт править сообщения.",
+        _fast,
+        "fast_first",
+    ),
+    "fast_last": NoticeField(
+        "Секунды перед сгоранием",
+        "Сколько последних минут перед сгоранием промокода таймер идёт каждую секунду (0–60).",
+        _fast,
+        "fast_last",
+    ),
     "code_line": NoticeField(
-        "Строка с кодом", "Строка с промокодом.", _line("{code}"), "code_line"
+        "Строка с кодом", "Строка с промокодом." + PREMIUM, _line("{code}"), "code_line"
     ),
     "timer_line": NoticeField(
-        "Строка таймера", "Строка с таймером.", _line("{time}"), "timer_line"
+        "Строка таймера", "Строка с таймером." + PREMIUM, _line("{time}"), "timer_line"
     ),
     "expired_line": NoticeField(
-        "Когда сгорел", "Что написать, когда промокод сгорел.", _line(None), "expired_line"
+        "Когда сгорел",
+        "Что написать, когда промокод сгорел." + PREMIUM,
+        _line(None),
+        "expired_line",
     ),
     "used_line": NoticeField(
         "Когда использован",
-        "Что написать, когда промокодом уже воспользовались.",
+        "Что написать, когда промокодом уже воспользовались." + PREMIUM,
         _line(None),
         "used_line",
     ),

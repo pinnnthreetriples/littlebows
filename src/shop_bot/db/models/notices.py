@@ -50,6 +50,14 @@ class AutoNotice(Base):
     timer_line: Mapped[str] = mapped_column(Text)
     expired_line: Mapped[str] = mapped_column(Text)
     used_line: Mapped[str] = mapped_column(Text)
+    # Formatting of those lines (premium emoji, bold…): line name -> its message entities.
+    line_entities: Mapped[dict[str, list[dict]]] = mapped_column(
+        JSON, default=dict, server_default="{}"
+    )
+    # The timer shows seconds and moves every second for this many minutes after the message
+    # arrives and before the code burns; in between it moves once a minute (Telegram limits).
+    fast_first: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
+    fast_last: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
     sort: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

@@ -12,6 +12,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
+from shop_bot.services.entities import dump_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notices import rules
@@ -51,13 +52,23 @@ async def _stats(ctx: Ctx, notice: AutoNotice) -> str:
     )
 
 
+def _timer_text(notice: AutoNotice) -> str:
+    if not notice.timer:
+        return "⏳ Таймер не показывается."
+    return (
+        f"⏳ Таймер 23:59:59: секунды идут первые {notice.fast_first} мин после прихода и "
+        f"последние {notice.fast_last} мин перед сгоранием, в остальное время цифры "
+        "меняются раз в минуту (чаще Telegram не даёт)."
+    )
+
+
 async def _promo_text(ctx: Ctx, notice: AutoNotice) -> str:
     if notice.promo_value <= 0:
         return "🎟 Промокод: нет (скидка 0 — уведомление без промокода)."
     lines = [
         f"🎟 Промокод: скидка {rules.promo_size(notice)}, личный и одноразовый, сгорает "
-        f"через {notice.promo_hours} ч, таймер {'идёт' if notice.timer else 'не показывается'}; "
-        f"код вида {notice.promo_prefix}7K2QXP."
+        f"через {notice.promo_hours} ч; код вида {notice.promo_prefix}7K2QXP.",
+        _timer_text(notice),
     ]
     if not await ctx.uow.settings.get_bool("promo_enabled"):
         lines.append("⚠️ Промокоды выключены в «⚙️ Настройки» — бот не примет и этот код.")
@@ -119,6 +130,16 @@ def _promo_rows(notice: AutoNotice) -> Rows:
                 cb(f"⏳ Таймер: {'вкл' if notice.timer else 'выкл'}", _go("timer", nid)),
             ]
         )
+        if notice.timer:
+            rows.append(
+                [
+                    cb(
+                        f"⚡ Сек. в начале: {notice.fast_first} мин",
+                        _go("field", nid, "fast_first"),
+                    ),
+                    cb(f"⚡ Сек. в конце: {notice.fast_last} мин", _go("field", nid, "fast_last")),
+                ]
+            )
         rows.append([cb(f"🔤 Начало кода: {notice.promo_prefix}", _go("field", nid, "prefix"))])
         rows.append([cb("📝 Строки про промокод", _go("lines", nid))])
     return rows
@@ -127,7 +148,8 @@ def _promo_rows(notice: AutoNotice) -> Rows:
 async def lines_panel(_ctx: Ctx, notice: AutoNotice, _data: AdmCb | None = None) -> Rendered:
     text = (
         "Строки под текстом уведомления. {code} — сам промокод (нажатие копирует его), "
-        "{time} — сколько осталось, например «23 ч 05 мин».\n\n"
+        "{time} — сколько осталось, например «23:59:59». Премиум-эмодзи в строках "
+        "сохраняются: пришлите строку со своими.\n\n"
         + "\n".join(f"{FIELDS[k].label}: {getattr(notice, k)}" for k in rules.LINES)
     )
     rows: Rows = [[cb(f"✏️ {FIELDS[k].label}", _go("field", notice.id, k))] for k in rules.LINES]
@@ -235,6 +257,8 @@ async def on_notice_field(message: Message, ctx: Ctx, payload: dict[str, Any]) -
     notice = await _get(ctx, int(payload["item_id"]))
     field = FIELDS[str(payload["field"])]
     setattr(notice, field.attr, field.parse(message.text or "", notice))
+    if field.attr in rules.LINES:
+        notice.line_entities = {**notice.line_entities, field.attr: dump_entities(message.entities)}
     await finish_input(ctx)
     await ctx.uow.flush()
     screen = (

@@ -22,6 +22,7 @@ from shop_bot.services.commands import setup_commands
 from shop_bot.services.copier import start_copier, stop_copier
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
+from shop_bot.services.notices.ticker import run_ticker
 from shop_bot.services.seed import seed
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -93,6 +94,7 @@ async def run() -> None:
     dp = build_dispatcher(config, sessionmaker, stars_bot, storage)
     await setup_commands(bot, config)
     jobs = asyncio.create_task(run_forever(bot, sessionmaker, config))
+    timers = asyncio.create_task(run_ticker(bot, sessionmaker))
     await start_copier(config, sessionmaker, bot)
     stars = None
     if stars_bot is not None:
@@ -102,6 +104,7 @@ async def run() -> None:
         await dp.start_polling(bot)
     finally:
         jobs.cancel()
+        timers.cancel()
         await UPDATER.stop()
         await stop_copier()
         if stars is not None:

@@ -6,6 +6,7 @@ import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
 from aiogram.methods import EditMessageText, SendMessage
+from aiogram.types import MessageEntity
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -75,7 +76,7 @@ async def test_newcomer_gets_the_code_once_after_the_delay(sessionmaker, bot, co
     await _tick(sessionmaker, bot, config)
     (sent,) = _sends(bot)
     assert "скидка 50%" in sent.text
-    assert "⏳ Сгорит через: 24 ч 00 мин" in sent.text
+    assert "⏳ Сгорит через: 24:00:00" in sent.text  # seconds tick at first
     (code,) = [e for e in sent.entities or [] if e.type == "code"]
     promo_code = sent.text.encode("utf-16-le")[code.offset * 2 : (code.offset + code.length) * 2]
     assert promo_code.decode("utf-16-le").startswith("NEW")
@@ -116,8 +117,8 @@ async def test_all_users_audience_and_no_conditions(sessionmaker, bot, config) -
     assert (await _send_row(sessionmaker)).status == "done"
 
 
-async def test_timer_runs_then_the_code_burns(sessionmaker, bot, config) -> None:
-    await _rule(sessionmaker)
+async def test_minute_timer_runs_then_the_code_burns(sessionmaker, bot, config) -> None:
+    await _rule(sessionmaker, fast_first=0, fast_last=0)  # never every second: all on this job
     await _joined(sessionmaker, 31)
     await _tick(sessionmaker, bot, config)
     async with sessionmaker() as session:
@@ -126,7 +127,7 @@ async def test_timer_runs_then_the_code_burns(sessionmaker, bot, config) -> None
         )
         await session.commit()
     await _tick(sessionmaker, bot, config)
-    assert "⏳ Сгорит через: 1 ч 31 мин" in _edits(bot)[-1].text
+    assert "⏳ Сгорит через: 01:31:00" in _edits(bot)[-1].text
     await _tick(sessionmaker, bot, config)
     assert len(_edits(bot)) == 1  # nothing new to show, nothing edited
     async with sessionmaker() as session:
@@ -139,7 +140,7 @@ async def test_timer_runs_then_the_code_burns(sessionmaker, bot, config) -> None
 
 
 async def test_used_code_is_shown_as_used(sessionmaker, bot, config) -> None:
-    await _rule(sessionmaker)
+    await _rule(sessionmaker, fast_first=0, fast_last=0)
     await _joined(sessionmaker, 31)
     await _tick(sessionmaker, bot, config)
     async with sessionmaker() as session:
@@ -217,16 +218,22 @@ async def test_admin_sets_up_a_notification(admin: Chatter, sessionmaker) -> Non
     assert "▫️ копировщик" in admin.buttons()
     await admin.press("Скидка в %")
     assert "$40" in admin.text()
+    assert "секунды идут первые 10 мин" in admin.text()
+    await admin.press("⚡ Сек. в начале")
+    await admin.say("90")
+    await admin.say("5")
+    assert "⚡ Сек. в начале: 5 мин" in admin.buttons()
     await admin.press("⏳ Таймер")
-    assert "таймер не показывается" in admin.text()
+    assert "Таймер не показывается" in admin.text()
     await admin.press("🔤 Начало кода")
     await admin.say("vip")
     assert "VIP7K2QXP" in admin.text()
     await admin.press("📝 Строки про промокод")
     await admin.press("✏️ Строка с кодом")
     await admin.say("Код без кода")
-    await admin.say("Ваш код: {code}")
-    assert "Ваш код: {code}" in admin.text()
+    star = MessageEntity(type="custom_emoji", offset=0, length=2, custom_emoji_id="5409")
+    await admin.say("⭐ Ваш код: {code}", [star])
+    assert "⭐ Ваш код: {code}" in admin.text()
     await admin.press("⬅️ Назад")
     await admin.press("✅ Включить")
     assert "✅ Включено" in admin.text()
@@ -234,7 +241,9 @@ async def test_admin_sets_up_a_notification(admin: Chatter, sessionmaker) -> Non
         (notice,) = (await session.scalars(select(AutoNotice))).all()
         assert notice.delay_minutes == 7 * 24 * 60 and notice.promo_value == 40
         assert notice.audience == "all" and notice.stop_on == ["order", "topup"]
-        assert notice.promo_prefix == "VIP" and notice.code_line == "Ваш код: {code}"
+        assert notice.promo_prefix == "VIP" and notice.code_line == "⭐ Ваш код: {code}"
+        assert notice.line_entities["code_line"][0]["custom_emoji_id"] == "5409"
+        assert notice.fast_first == 5
 
 
 async def test_admin_test_send_text_editor_and_delete(admin: Chatter, sessionmaker) -> None:

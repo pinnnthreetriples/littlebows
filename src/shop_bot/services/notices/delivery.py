@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime, timedelta
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
+from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramRetryAfter
 
 from shop_bot.config import Settings
 from shop_bot.db.models.notices import AutoNotice, NoticeSend
@@ -15,7 +15,8 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.messages import edit_by_id, send
 from shop_bot.services.notices.rules import local
-from shop_bot.services.notices.view import render, state
+from shop_bot.services.notices.view import render, state, ticking
+from shop_bot.services.render import Rendered
 
 logger = logging.getLogger(__name__)
 SENDS_PER_TICK = 20  # new notifications per 30-second tick, all rules together
@@ -74,6 +75,7 @@ async def deliver(
     await uow.commit()
     sent_at = utc_now()
     entry = row or NoticeSend(notice_id=notice.id, user_id=user_id)
+    entry.sent_at = sent_at  # the timer's fast stretch counts from here
     promo = None
     if notice.promo_value > 0:
         ends = entry.expires_at = sent_at + timedelta(hours=notice.promo_hours)
@@ -107,27 +109,48 @@ async def _failed(
 
 
 async def refresh_timers(uow: Uow, bot: Bot, now: datetime) -> None:
-    """Edits the messages whose timer value changed; a used or expired code is shown as such
-    once and the message stops updating. At most EDITS_PER_TICK edits, the oldest first."""
+    """The once-a-minute part: timers outside their every-second stretch (that is the ticker's),
+    a used or expired code shown once. At most EDITS_PER_TICK edits, the oldest first."""
     edits = 0
     for row in await uow.notices.live(LIVE_SCAN):
         if edits >= EDITS_PER_TICK:
             break
         notice = await uow.notices.get(row.notice_id)
-        promo = await uow.notices.promo(row.promo_id)
         if notice is None or row.message_id is None:
             row.status = "done"
             continue
+        if ticking(notice, row, now):
+            continue
+        promo = await uow.notices.promo(row.promo_id)
         shown = state(notice, row, promo, now)
         if shown == row.shown:
             continue
         edits += 1
-        screen = await render(uow, notice, promo, shown)
-        if not await edit_by_id(bot, row.user_id, row.message_id, screen):
-            shown = "gone"  # deleted by the user, or a photo was added to the screen since
-        row.shown, row.touched_at = shown, now
-        if shown in FINAL or shown == "gone":
-            row.status = "done"
-            await SLOTS.pin(row.user_id, row.message_id, on=False)
+        edited, wait = await edit_notice(bot, row, await render(uow, notice, promo, shown))
+        if wait:
+            break  # Telegram asked to slow down: the rest wait for the next tick
+        await settle(row, shown, edited, now)
         await uow.commit()
     await uow.commit()
+
+
+async def edit_notice(bot: Bot, row: NoticeSend, screen: Rendered) -> tuple[bool, float]:
+    """(whether the message took the new text, seconds Telegram asked to wait before the next
+    edit). A chat that refuses the edit (the user blocked the bot) counts as a gone message."""
+    try:
+        return await edit_by_id(bot, row.user_id, row.message_id or 0, screen), 0.0
+    except TelegramRetryAfter as error:
+        return False, float(error.retry_after)
+    except TelegramAPIError as error:
+        logger.info("Notification timer %s stopped: %s", row.id, error)
+        return False, 0.0
+
+
+async def settle(row: NoticeSend, shown: str, edited: bool, now: datetime) -> None:
+    """Records what the message shows after an edit; a final state stops its updates. A failed
+    edit means the message is gone (deleted by the user) or no longer fits the screen."""
+    row.shown, row.touched_at = (shown if edited else "gone"), now
+    if row.shown in FINAL or row.shown == "gone":
+        row.status = "done"
+        if row.message_id is not None:
+            await SLOTS.pin(row.user_id, row.message_id, on=False)

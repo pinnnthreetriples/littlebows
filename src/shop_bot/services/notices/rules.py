@@ -2,8 +2,7 @@
 
 import re
 import secrets
-from datetime import UTC, datetime, timedelta
-from math import ceil
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from shop_bot.db.models.content import Button, Screen
@@ -106,13 +105,6 @@ def show_delay(minutes: int) -> str:
         f"{mins} мин" if mins else "",
     ]
     return " ".join(p for p in parts if p) or "0 мин"
-
-
-def time_left(delta: timedelta) -> str:
-    """What the timer shows: whole minutes, rounded up, so it never reads zero too early."""
-    minutes = max(1, ceil(delta.total_seconds() / 60))
-    hours, mins = divmod(minutes, 60)
-    return f"{hours} ч {mins:02d} мин" if hours else f"{mins} мин"
 
 
 def local(moment: datetime, tz: ZoneInfo) -> datetime:
