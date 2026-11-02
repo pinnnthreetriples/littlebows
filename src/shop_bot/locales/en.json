@@ -154,7 +154,7 @@
     "✖️ Отменить все и создать на {amount}": "✖️ Cancel all and create for {amount}",
     "✖️ Отменить и создать на {amount}": "✖️ Cancel and create for {amount}",
     "🎁 Ваш реферал сделал покупку — вам начислено {amount}.": "🎁 Your referral made a purchase, you earned {amount}.",
-    "🎁 Специально для вас — скидка 50% на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать, и вставьте его в «Профиль → 🎟 Активация промокода» перед оплатой.": "🎁 Especially for you — 50% off your first purchase!\n\nTap the promo code below to copy it, and paste it in «Profile → 🎟 Redeem promo code» before paying.",
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать, и вставьте его в «Профиль → 🎟 Активация промокода» перед оплатой.": "🎁 Especially for you — {discount} off your first purchase!\n\nTap the promo code below to copy it, and paste it in «Profile → 🎟 Redeem promo code» before paying.",
     "🎟 Ваш промокод: {code}": "🎟 Your promo code: {code}",
     "🎟 Ввести промокод": "🎟 Enter promo code",
     "🎬 Смотреть видео": "🎬 Watch video",

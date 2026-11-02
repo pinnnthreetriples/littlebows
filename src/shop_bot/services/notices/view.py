@@ -10,13 +10,15 @@ from shop_bot.db.models.notices import AutoNotice, NoticeSend
 from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import load_entities, utf16_len
-from shop_bot.services.i18n import BASE, using
+from shop_bot.services.i18n import BASE, screen_body, using
 from shop_bot.services.notices.lines import line_text
+from shop_bot.services.notices.rules import discount_size
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 Tail = tuple[str, list[MessageEntity]]
 PLACEHOLDER = re.compile(r"\{(code|time)\}")
+DISCOUNT = "{discount}"
 
 
 def clock(left: timedelta, seconds: bool) -> str:
@@ -66,6 +68,16 @@ def fill(template: str, code: str, left: str, entities: list[MessageEntity] | No
     return out, [_shift(e, moves) for e in entities or []] + added
 
 
+def fill_discount(text: str, size: str, entities: list[MessageEntity]) -> Tail:
+    """{discount} in the screen text becomes the size of the promo code, so the text never says
+    a different number than the code gives. The text's own formatting moves along with it."""
+    moves = [
+        (utf16_len(text[: found.start()]), utf16_len(size) - utf16_len(DISCOUNT))
+        for found in re.finditer(re.escape(DISCOUNT), text)
+    ]
+    return text.replace(DISCOUNT, size), [_shift(e, moves) for e in entities]
+
+
 def join(parts: list[Tail]) -> Tail:
     text, entities = "", []
     for part, part_entities in parts:
@@ -112,4 +124,10 @@ async def render(
     user = await uow.users.get(user_id)
     with using(user.lang if user is not None and user.lang else BASE):
         text, entities = tail(notice, promo, shown)
-        return await compose(uow, notice.screen_key, tail=text, tail_entities=entities)
+        screen = await uow.screens.get(notice.screen_key)
+        body = None
+        if screen is not None:
+            own_text, raw = screen_body(screen)
+            size = discount_size(notice) if promo is not None else ""
+            body = fill_discount(own_text, size, load_entities(raw))
+        return await compose(uow, notice.screen_key, tail=text, tail_entities=entities, body=body)

@@ -93,6 +93,26 @@ async def test_newcomer_gets_the_code_once_after_the_delay(sessionmaker, bot, co
             assert "нет" in str(notice)
 
 
+async def test_text_says_the_discount_the_code_gives(sessionmaker, bot, config) -> None:
+    await _rule(sessionmaker, promo_value=20)
+    await _joined(sessionmaker, 31)
+    await _tick(sessionmaker, bot, config)
+    (sent,) = _sends(bot)
+    assert "скидка 20% на первую" in sent.text and "50%" not in sent.text
+    assert "{discount}" not in sent.text
+    async with sessionmaker() as session:
+        promo = await session.scalar(select(PromoCode).where(PromoCode.owner_id == USER_ID))
+        assert promo is not None and promo.value == 20
+
+
+async def test_fixed_discount_is_written_in_dollars(sessionmaker, bot, config) -> None:
+    await _rule(sessionmaker, promo_kind="fixed", promo_value=5)
+    await _joined(sessionmaker, 31)
+    await _tick(sessionmaker, bot, config)
+    (sent,) = _sends(bot)
+    assert "скидка $5 на первую" in sent.text
+
+
 async def test_buyers_old_users_and_admins_get_nothing(sessionmaker, bot, config) -> None:
     await _rule(sessionmaker)
     await _joined(sessionmaker, 60)

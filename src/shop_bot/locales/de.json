@@ -154,7 +154,7 @@
     "✖️ Отменить все и создать на {amount}": "✖️ Alle stornieren und über {amount} erstellen",
     "✖️ Отменить и создать на {amount}": "✖️ Stornieren und über {amount} erstellen",
     "🎁 Ваш реферал сделал покупку — вам начислено {amount}.": "🎁 Ihr Empfohlener hat eingekauft, Ihnen wurden {amount} gutgeschrieben.",
-    "🎁 Специально для вас — скидка 50% на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать, и вставьте его в «Профиль → 🎟 Активация промокода» перед оплатой.": "🎁 Nur für Sie — 50 % Rabatt auf Ihren ersten Kauf!\n\nTippen Sie auf den Promocode unten, um ihn zu kopieren, und fügen Sie ihn vor dem Bezahlen unter «Profil → 🎟 Gutscheincode einlösen» ein.",
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать, и вставьте его в «Профиль → 🎟 Активация промокода» перед оплатой.": "🎁 Nur für Sie — {discount} Rabatt auf Ihren ersten Kauf!\n\nTippen Sie auf den Promocode unten, um ihn zu kopieren, und fügen Sie ihn vor dem Bezahlen unter «Profil → 🎟 Gutscheincode einlösen» ein.",
     "🎟 Ваш промокод: {code}": "🎟 Ihr Promocode: {code}",
     "🎟 Ввести промокод": "🎟 Promocode eingeben",
     "🎬 Смотреть видео": "🎬 Video ansehen",

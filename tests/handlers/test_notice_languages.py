@@ -54,13 +54,27 @@ def _labels(call: SendMessage) -> str:
 async def test_each_customer_gets_it_in_their_language(sessionmaker, bot, config) -> None:
     await _setup(sessionmaker, {USER_ID: "de", OTHER_ID: None})
     sent = await _sent(sessionmaker, bot, config)
-    assert "50 % Rabatt" in sent[USER_ID]
+    assert "50% Rabatt" in sent[USER_ID]
     assert "🎟 Ihr Promocode:" in sent[USER_ID]
     assert "⏳ Läuft ab in: 24:00:00" in sent[USER_ID]
     assert "🎟 Promocode eingeben" in sent[-USER_ID]
     assert "скидка 50%" in sent[OTHER_ID]  # no language chosen: the Russian base
     assert "🎟 Ваш промокод:" in sent[OTHER_ID]
     assert "🎟 Ввести промокод" in sent[-OTHER_ID]
+
+
+async def test_discount_follows_the_setting_in_every_language(sessionmaker, bot, config) -> None:
+    langs = {USER_ID + i: lang for i, lang in enumerate(["de", "fr", "tr", "ar", "en"])}
+    notice_id = await _setup(sessionmaker, langs)
+    async with sessionmaker() as session:
+        notice = await session.get(AutoNotice, notice_id)
+        assert notice is not None
+        notice.promo_value = 20
+        await session.commit()
+    sent = await _sent(sessionmaker, bot, config)
+    for user_id in langs:
+        assert "20%" in sent[user_id] and "50" not in sent[user_id].splitlines()[0]
+        assert "{discount}" not in sent[user_id]
 
 
 async def test_admin_lines_win_over_the_shipped_ones(sessionmaker, bot, config) -> None:
