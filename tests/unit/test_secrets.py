@@ -27,6 +27,7 @@ from shop_bot.payments.cryptobot.client import CryptoBot
 from shop_bot.redact import RedactTokens
 from shop_bot.repos.uow import Uow
 from shop_bot.services import jobs
+from shop_bot.services.backup import build_archive
 from shop_bot.services.seed import seed
 from tests.handlers.harness import ADMIN_ID, Chatter, RecordingSession
 
@@ -82,8 +83,8 @@ async def leak_bot(file_server: str) -> AsyncIterator[Bot]:
     await bot.session.close()
 
 
-async def test_daily_backup_skips_a_failed_image_without_logging_the_token(
-    tmp_path: Path, leak_bot: Bot, caplog: pytest.LogCaptureFixture, monkeypatch
+async def test_backup_skips_a_failed_image_without_logging_the_token(
+    tmp_path: Path, leak_bot: Bot, caplog: pytest.LogCaptureFixture
 ) -> None:
     url = f"sqlite+aiosqlite:///{(tmp_path / 'bot.db').as_posix()}"
     engine = create_async_engine(url)
@@ -94,18 +95,26 @@ async def test_daily_backup_skips_a_failed_image_without_logging_the_token(
         await seed(session, demo=True)
         await session.execute(update(Screen).where(Screen.key == "main").values(photo_file_id="F"))
         await session.commit()
-    config = Settings(bot_token=TOKEN, admin_ids=frozenset({ADMIN_ID}), database_url=url)
-    monkeypatch.setattr(jobs, "now_local", lambda _config: datetime(2026, 1, 1, 5, 0))
     caplog.set_level(logging.WARNING)
-    await jobs.tick(leak_bot, maker, config)
     async with maker() as session:
-        assert await Uow(session).settings.get("last_backup") == "2026-01-01"
+        _, saved, total = await build_archive(leak_bot, Uow(session), url)
     await engine.dispose()
-    assert isinstance(leak_bot.session, FailingDownloads)
-    sent = [c for c in leak_bot.session.calls if type(c).__name__ == "SendDocument"]
-    assert sent and "Картинок: 0 из 1" in (sent[0].caption or "")
+    assert (saved, total) == (0, 1)
     assert "skipped file F: ClientResponseError" in caplog.text
     assert SECRET not in caplog.text
+
+
+async def test_no_backup_is_sent_by_itself(tmp_path: Path, leak_bot: Bot) -> None:
+    url = f"sqlite+aiosqlite:///{(tmp_path / 'bot.db').as_posix()}"
+    engine = create_async_engine(url)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    maker = make_sessionmaker(engine)
+    config = Settings(bot_token=TOKEN, admin_ids=frozenset({ADMIN_ID}), database_url=url)
+    await jobs.tick(leak_bot, maker, config)
+    await engine.dispose()
+    assert isinstance(leak_bot.session, FailingDownloads)
+    assert not [c for c in leak_bot.session.calls if type(c).__name__ == "SendDocument"]
 
 
 def _document(update_id: int) -> Update:
