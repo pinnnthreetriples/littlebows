@@ -7,6 +7,9 @@ import sys
 
 SERVER = "144.31.102.56"
 PROTECTED = ("main", "master")
+# The folder the command runs in, from the hook event. The hook itself is started from the main
+# checkout, so without this it would read that checkout's branch, not the worktree's.
+RUN_IN: list[str | None] = [None]
 # Over ssh to the server: anything that changes files or the service. Reading stays allowed.
 SERVER_WRITES = re.compile(
     r"\btar\s+\S*x|\bsed\s+-i|\btee\b|(?<![-\w])(cp|mv|rm|ln|chown|chmod|truncate)\s"
@@ -18,7 +21,8 @@ COMMIT = re.compile(r"^git(\s+-[cC]\s+\S+)*\s+commit\b")
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
+    run = subprocess.run(["git", *args], capture_output=True, text=True, cwd=RUN_IN[0])
+    return run.stdout.strip()
 
 
 def blocked(command: str) -> str | None:
@@ -52,7 +56,9 @@ def check_part(part: str) -> str | None:
         if "--admin" in words:
             return "gh pr merge --admin skips the checks. Wait for green CI."
         pr = next((w for w in words[3:] if not w.startswith("-")), "")
-        checks = subprocess.run(["gh", "pr", "checks", *([pr] if pr else [])], capture_output=True)
+        checks = subprocess.run(
+            ["gh", "pr", "checks", *([pr] if pr else [])], capture_output=True, cwd=RUN_IN[0]
+        )
         if checks.returncode != 0:
             return "CI is not green for this pull request (gh pr checks). Fix it before merging."
     return None
@@ -60,6 +66,7 @@ def check_part(part: str) -> str | None:
 
 def main() -> None:
     event = json.load(sys.stdin)
+    RUN_IN[0] = event.get("cwd")
     command = event.get("tool_input", {}).get("command", "")
     if reason := blocked(command):
         print(f"Blocked by .claude/hooks/guard.py: {reason}", file=sys.stderr)
