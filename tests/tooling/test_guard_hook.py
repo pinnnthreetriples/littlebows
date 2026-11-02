@@ -1,6 +1,9 @@
 """The Claude Code hook that keeps agents off main and off the server (AGENTS.md)."""
 
 import importlib.util
+import io
+import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -83,3 +86,22 @@ def test_merge_waits_for_green_checks(monkeypatch: pytest.MonkeyPatch, on_branch
     monkeypatch.setattr(guard.subprocess, "run", lambda *a, **k: Done())
     assert guard.blocked("gh pr merge 7 --squash")
     assert guard.blocked("gh pr merge 7 --squash") is None
+
+
+@pytest.mark.parametrize(("branch", "blocked"), [("main", True), ("fix/x", False)])
+def test_branch_is_read_where_the_command_runs(
+    branch: str, blocked: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hook starts in the main checkout (on main); a worktree on a branch is not on main."""
+    git_dir = tmp_path / ".git"  # the least git accepts as a repository
+    (git_dir / "objects").mkdir(parents=True)
+    (git_dir / "refs").mkdir()
+    (git_dir / "HEAD").write_text(f"ref: refs/heads/{branch}\n")
+    event = {"cwd": str(tmp_path), "tool_input": {"command": "git commit -m x"}}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(event)))
+    monkeypatch.setattr(guard, "RUN_IN", [None])
+    if blocked:
+        with pytest.raises(SystemExit):
+            guard.main()
+    else:
+        guard.main()
