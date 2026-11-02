@@ -1,16 +1,12 @@
 import asyncio
 import logging
-from datetime import datetime
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
-from aiogram.types import BufferedInputFile
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
-from shop_bot.services.backup import build_archive, sqlite_path
 from shop_bot.services.lifetime import deadline, utc_now
 from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import topup_credited, topup_underpaid
@@ -19,11 +15,6 @@ from shop_bot.services.topup import CRYPTO_GRACE, poll_topup, provider
 
 logger = logging.getLogger(__name__)
 TICK_SECONDS = 30
-BACKUP_HOUR = 4
-
-
-def now_local(config: Settings) -> datetime:
-    return datetime.now(config.tz).replace(tzinfo=None)
 
 
 async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
@@ -55,28 +46,6 @@ async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
             await topup_underpaid(bot, config, uow, topup, done)
 
 
-async def daily_backup(uow: Uow, bot: Bot, config: Settings, now: datetime) -> None:
-    today = now.date().isoformat()
-    if not config.database_url.startswith("sqlite") or now.hour < BACKUP_HOUR:
-        return
-    if not sqlite_path(config.database_url).exists():
-        return
-    if await uow.settings.get("last_backup") == today:
-        return
-    data, saved, total = await build_archive(bot, uow, config.database_url)
-    # Marked only once the archive exists: a failed build is retried on the next tick.
-    await uow.settings.set("last_backup", today)
-    await uow.commit()
-    document = BufferedInputFile(data, filename=f"shop-bot_{today}.zip")
-    for admin_id in sorted(config.admin_ids):
-        try:
-            await bot.send_document(
-                admin_id, document, caption=f"Ежедневная копия. Картинок: {saved} из {total}."
-            )
-        except TelegramAPIError as error:
-            logger.warning("Daily backup not delivered to %s: %s", admin_id, error)
-
-
 async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
     async with maker() as session:
         uow = Uow(session)
@@ -84,7 +53,6 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await uow.topups.expire_stars(utc_now())
         await uow.commit()
         await poll_crypto(uow, bot, config)
-        await daily_backup(uow, bot, config, now_local(config))
         await run_notices(uow, bot, config)
 
 
