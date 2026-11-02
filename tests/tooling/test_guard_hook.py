@@ -105,3 +105,32 @@ def test_branch_is_read_where_the_command_runs(
             guard.main()
     else:
         guard.main()
+
+
+@pytest.mark.parametrize(
+    ("command", "target"),
+    [
+        ("gh pr merge 7 --squash", ["7"]),
+        ("gh pr merge --squash", []),
+        ("gh pr merge 27 --repo me/shopbot --squash", ["27", "--repo", "me/shopbot"]),
+        ("gh pr merge --repo me/shopbot 27", ["27", "--repo", "me/shopbot"]),
+        ("gh pr merge -R me/shopbot 27", ["27", "--repo", "me/shopbot"]),
+        ("gh pr merge 27 --repo=me/shopbot", ["27", "--repo", "me/shopbot"]),
+    ],
+)
+def test_merge_checks_the_pull_request_it_merges(command: str, target: list[str]) -> None:
+    assert guard.merge_target(command.split()) == target
+
+
+def test_merge_in_another_repository_checks_that_repository(
+    monkeypatch: pytest.MonkeyPatch, on_branch
+) -> None:
+    on_branch("feature/x")
+    asked: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+
+    monkeypatch.setattr(guard.subprocess, "run", lambda cmd, **k: asked.append(cmd) or Done())
+    assert guard.blocked("gh pr merge 27 --repo me/shopbot --squash") is None
+    assert asked == [["gh", "pr", "checks", "27", "--repo", "me/shopbot"]]

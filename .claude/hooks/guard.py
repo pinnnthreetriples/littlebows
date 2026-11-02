@@ -41,6 +41,23 @@ def blocked(command: str) -> str | None:
     return None
 
 
+def merge_target(words: list[str]) -> list[str]:
+    """What `gh pr checks` needs to look at the same pull request `gh pr merge` is about: its
+    number (or none, for the branch) and the repository, when the merge names one."""
+    pr, repo, skip = "", "", False
+    for i, word in enumerate(words[3:], 3):
+        if skip:
+            skip = False
+        elif word in ("--repo", "-R"):
+            repo = words[i + 1] if i + 1 < len(words) else ""
+            skip = True
+        elif word.startswith("--repo="):
+            repo = word.removeprefix("--repo=")
+        elif not word.startswith("-") and not pr:
+            pr = word
+    return [*([pr] if pr else []), *(["--repo", repo] if repo else [])]
+
+
 def check_part(part: str) -> str | None:
     words = part.split()
     if COMMIT.match(part) and git("branch", "--show-current") in PROTECTED:
@@ -55,9 +72,8 @@ def check_part(part: str) -> str | None:
     if part.startswith("gh pr merge"):
         if "--admin" in words:
             return "gh pr merge --admin skips the checks. Wait for green CI."
-        pr = next((w for w in words[3:] if not w.startswith("-")), "")
         checks = subprocess.run(
-            ["gh", "pr", "checks", *([pr] if pr else [])], capture_output=True, cwd=RUN_IN[0]
+            ["gh", "pr", "checks", *merge_target(words)], capture_output=True, cwd=RUN_IN[0]
         )
         if checks.returncode != 0:
             return "CI is not green for this pull request (gh pr checks). Fix it before merging."
