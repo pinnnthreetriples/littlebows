@@ -9,8 +9,8 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered
 
 HELP = (
-    "Резервная копия — это архив с базой и всеми картинками. Бот присылает её раз в сутки "
-    "всем администраторам, а здесь можно сделать её вручную.\n\n"
+    "Резервная копия — это архив с базой и всеми картинками. Бот сам её не присылает: "
+    "сделайте её здесь, когда нужно.\n\n"
     "Как восстановить бота на новом токене: положите архив на сервер, укажите новый "
     "BOT_TOKEN в .env и выполните\n"
     "docker compose run --rm bot python -m shop_bot.restore /data/backup.zip"
