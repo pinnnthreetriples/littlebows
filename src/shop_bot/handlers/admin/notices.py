@@ -70,6 +70,7 @@ async def _promo_text(ctx: Ctx, notice: AutoNotice) -> str:
     lines = [
         f"🎟 Промокод: скидка {rules.promo_size(notice)}, личный и одноразовый, сгорает "
         f"через {notice.promo_hours} ч; код вида {notice.promo_prefix}7K2QXP.",
+        "✏️ В тексте уведомления напишите {discount} — бот подставит туда этот размер скидки.",
         _timer_text(notice),
     ]
     if not await ctx.uow.settings.get_bool("promo_enabled"):

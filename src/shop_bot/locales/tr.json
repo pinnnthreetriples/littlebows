@@ -154,7 +154,7 @@
     "✖️ Отменить все и создать на {amount}": "✖️ Hepsini iptal et ve {amount} için oluştur",
     "✖️ Отменить и создать на {amount}": "✖️ İptal et ve {amount} için oluştur",
     "🎁 Ваш реферал сделал покупку — вам начислено {amount}.": "🎁 Davet ettiğiniz kişi alışveriş yaptı, {amount} kazandınız.",
-    "🎁 Специально для вас — скидка 50% на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать, и вставьте его в «Профиль → 🎟 Активация промокода» перед оплатой.": "🎁 Size özel — ilk alışverişinizde %50 indirim!\n\nKopyalamak için aşağıdaki promosyon koduna dokunun ve ödemeden önce «Profil → 🎟 Promosyon kodu kullan» bölümüne yapıştırın.",
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать, и вставьте его в «Профиль → 🎟 Активация промокода» перед оплатой.": "🎁 Size özel — ilk alışverişinizde {discount} indirim!\n\nKopyalamak için aşağıdaki promosyon koduna dokunun ve ödemeden önce «Profil → 🎟 Promosyon kodu kullan» bölümüne yapıştırın.",
     "🎟 Ваш промокод: {code}": "🎟 Promosyon kodunuz: {code}",
     "🎟 Ввести промокод": "🎟 Promosyon kodu gir",
     "🎬 Смотреть видео": "🎬 Videoyu izle",

@@ -20,7 +20,7 @@ UNITS |= {"d": 24 * 60, "н": 7 * 24 * 60, "нед": 7 * 24 * 60, "w": 7 * 24 * 
 DELAY = re.compile(r"(\d+)\s*([a-zа-я]*)")
 
 TEXT = mark(
-    "🎁 Специально для вас — скидка 50% на первую покупку!\n\n"
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\n"
     "Нажмите на промокод ниже, чтобы скопировать, и вставьте его в "
     "«Профиль → 🎟 Активация промокода» перед оплатой."
 )
@@ -129,10 +129,13 @@ def local(moment: datetime, tz: ZoneInfo) -> datetime:
     return moment.replace(tzinfo=UTC).astimezone(tz).replace(tzinfo=None)
 
 
-def promo_size(notice: AutoNotice) -> str:
-    if notice.promo_value <= 0:
-        return "без промокода"
+def discount_size(notice: AutoNotice) -> str:
+    """The discount as the customer reads it («50%», «$5»): what {discount} stands for."""
     return f"{notice.promo_value}%" if notice.promo_kind == "percent" else f"${notice.promo_value}"
+
+
+def promo_size(notice: AutoNotice) -> str:
+    return "без промокода" if notice.promo_value <= 0 else discount_size(notice)
 
 
 def describe(notice: AutoNotice, tz: ZoneInfo) -> str:

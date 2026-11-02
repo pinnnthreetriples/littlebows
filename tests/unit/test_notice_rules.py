@@ -6,7 +6,7 @@ from aiogram.types import MessageEntity
 from shop_bot.services.entities import utf16_len
 from shop_bot.services.errors import Notice
 from shop_bot.services.notices.rules import parse_delay, show_delay
-from shop_bot.services.notices.view import clock, fill, join
+from shop_bot.services.notices.view import clock, fill, fill_discount, join
 
 
 @pytest.mark.parametrize(
@@ -49,3 +49,12 @@ def test_line_keeps_its_premium_emoji_around_the_code() -> None:
     assert moved_star == star
     assert text.encode("utf-16-le")[moved_bold.offset * 2 :].decode("utf-16-le") == "тест"
     assert code.type == "code" and code.length == 9
+
+
+def test_discount_in_the_text_is_the_size_of_the_code() -> None:
+    bold = MessageEntity(type="bold", offset=utf16_len("🎁 Скидка {discount} на "), length=6)
+    text, (moved,) = fill_discount("🎁 Скидка {discount} на первую", "20%", [bold])
+    assert text == "🎁 Скидка 20% на первую"
+    assert text.encode("utf-16-le")[moved.offset * 2 :].decode("utf-16-le") == "первую"
+    assert fill_discount("Скидка {discount}", "$5", []) == ("Скидка $5", [])
+    assert fill_discount("без скидки", "20%", []) == ("без скидки", [])
