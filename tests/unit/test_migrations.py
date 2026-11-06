@@ -172,8 +172,8 @@ async def test_stars_payments_migration_backfills_and_rolls_back(tmp_path: Path)
             " VALUES (?, 5, 'stars', 1000, ?, 770, ?)",
             [(1, "paid", "ch-1"), (2, "pending", None), (3, "pending", None), (4, "paid", "ch-1")],
         )
-    await upgrade(url)
-    await upgrade(url)  # a second run changes nothing
+    await _up(url, "f3b8d21c6a94")
+    await _up(url, "f3b8d21c6a94")  # a second run changes nothing
     payments, charges, indexes = _stars_state(db)
     assert payments == [("ch-1", 5, 770, "credited", 1), ("ch-1#dup4", 5, 770, "credited", 4)]
     assert charges == [(1, "ch-1"), (2, None), (3, None), (4, "ch-1#dup4")]  # NULLs coexist
@@ -185,7 +185,7 @@ async def test_stars_payments_migration_backfills_and_rolls_back(tmp_path: Path)
     await asyncio.to_thread(command.downgrade, config, "a4f19c7e2b60")
     payments, charges, indexes = _stars_state(db)
     assert payments == [] and "ix_topups_stars_charge_id" not in indexes and len(charges) == 4
-    await upgrade(url)
+    await _up(url, "f3b8d21c6a94")
     assert len(_stars_state(db)[0]) == 2
 
 

@@ -10,10 +10,11 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
-from shop_bot.db.migrate import ALEMBIC_INI, upgrade
-from tests.unit.test_migrations import _migrate
+from shop_bot.db.migrate import ALEMBIC_INI
+from tests.unit.test_migrations import _migrate, _up
 
 BEFORE = "c9e5a2d7f481"
+REVISION = "e1b7d4a9c352"  # later migrations drop the balance too
 ORDER = (
     "INSERT INTO orders (id, user_id, product_id, product_name, price_cents, discount_cents,"
     " total_cents, status, content, ref_bonus_cents, stock_fields, source)"
@@ -94,8 +95,8 @@ async def migrated(tmp_path: Path) -> tuple[Path, str]:
     url = f"sqlite+aiosqlite:///{db}"
     await asyncio.to_thread(_migrate, url, BEFORE)
     _old_data(db)
-    await upgrade(url)
-    await upgrade(url)  # a second run changes nothing
+    await _up(url, REVISION)
+    await _up(url, REVISION)  # a second run changes nothing
     return db, url
 
 
@@ -160,5 +161,5 @@ async def test_downgrade_brings_the_empty_tables_and_columns_back(
     assert "free_product_id" in _columns(db, "games")
     assert "product_id" in _columns(db, "game_plays")
     assert _rows(db, "SELECT id FROM users ORDER BY id") == [(1,), (2,)]
-    await upgrade(url)  # and forward again
+    await _up(url, REVISION)  # and forward again
     assert not {"products", "stock_items", "copier_tasks"} & _tables(db)
