@@ -71,14 +71,8 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
 
 
 async def _toggle(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
-    if not game.enabled:
-        tiers = await ctx.uow.games.tiers_with_prizes(game.id)
-        playable = any(tier.enabled and prizes for tier, prizes in tiers)
-        if not playable and game.free_product_id is None:
-            raise Notice(
-                "Нельзя включить: нет ни одного включённого уровня с призами "
-                "и не задан бесплатный приз."
-            )
+    if not game.enabled and not await ctx.uow.games.has_prized_tier(game.id):
+        raise Notice("Нельзя включить: добавьте призы хотя бы в один включённый уровень.")
     game.enabled = not game.enabled
     screen = await card_panel(ctx, game)
     screen.toast = "Игра включена" if game.enabled else "Игра выключена"

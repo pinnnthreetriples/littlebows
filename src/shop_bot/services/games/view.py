@@ -76,7 +76,9 @@ async def _game_json(uow: Uow, game: Game, user_id: int) -> dict[str, Any]:
     available, free_prize = await _free(uow, game, user_id)
     tiers = []
     for tier in await uow.games.tiers(game.id, only_enabled=True):
-        tiers.append(_tier_json(tier, await _pool(uow, tier.id)))
+        pool = await _pool(uow, tier.id)
+        if pool.drawable:  # a tier with nothing to win is not offered
+            tiers.append(_tier_json(tier, pool))
     return {
         "id": game.id,
         "kind": game.kind,

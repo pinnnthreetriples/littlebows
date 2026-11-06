@@ -29,7 +29,7 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
     (game,) = body["games"]  # dice and mines stay off
     assert game["kind"] == "wheel" and game["free_available"] is True
     assert game["free_prize"] == {"name": "Товар 3", "price_cents": 300}
-    assert [t["level"] for t in game["tiers"]] == [1, 2, 3]
+    assert [t["level"] for t in game["tiers"]] == [1]  # Серебро и Золото без призов не предлагаются
     bronze = game["tiers"][0]
     assert (bronze["title"], bronze["price_cents"]) == ("Бронза", 100)
     first, second = bronze["prizes"]
@@ -38,7 +38,6 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
     assert sum(p["chance"] for p in bronze["prizes"]) == 1
     assert (first["name"], first["price_cents"], first["rarity"]) == ("Товар 1", 100, 0)
     assert second["rarity"] == 3  # the dearer of two, in the top bucket
-    assert game["tiers"][1]["prizes"] == []
 
 
 async def test_disabled_tiers_and_out_of_stock_prizes_are_hidden(
@@ -48,6 +47,8 @@ async def test_disabled_tiers_and_out_of_stock_prizes_are_hidden(
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.catalog.clear_stock(1)
+        await uow.games.add_prize(tier_id + 1, 2)
+        await uow.games.add_prize(tier_id + 2, 2)
         await uow.games.update_tier(tier_id + 2, enabled=False)
         await uow.commit()
     (game,) = (await _state(web))["games"]
@@ -55,6 +56,18 @@ async def test_disabled_tiers_and_out_of_stock_prizes_are_hidden(
     prizes = game["tiers"][0]["prizes"]
     assert [p["product_id"] for p in prizes] == [2, 4]  # product 1 has no units left
     assert [round(p["chance"], 4) for p in prizes] == [0.3333, 0.6667]
+
+
+async def test_a_tier_whose_prizes_ran_out_is_not_offered(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker, prizes=((1, 1),))
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.catalog.clear_stock(1)
+        await uow.commit()
+    (game,) = (await _state(web))["games"]
+    assert game["tiers"] == []
 
 
 async def test_free_available_flips_after_the_free_play(

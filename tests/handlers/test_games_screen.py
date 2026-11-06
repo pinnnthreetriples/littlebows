@@ -18,12 +18,15 @@ def config() -> Settings:
     )
 
 
-async def _enable_wheel(maker: async_sessionmaker) -> None:
+async def _enable_wheel(maker: async_sessionmaker, prize: bool = True) -> None:
     async with maker() as session:
         uow = Uow(session)
         game = await uow.games.game_by_kind("wheel")
         assert game is not None
         game.enabled = True
+        if prize:
+            (tier, *_) = await uow.games.tiers(game.id)
+            await uow.games.add_prize(tier.id, 1)
         await uow.commit()
 
 
@@ -56,6 +59,16 @@ async def test_no_enabled_game_means_no_play_button(client: Chatter) -> None:
     assert "Игры скоро появятся" in client.text()
     assert _web_apps(client) == []
     assert client.buttons() == ["Назад"]
+
+
+async def test_an_enabled_game_without_prizes_has_no_play_button(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _enable_wheel(sessionmaker, prize=False)
+    await client.say("/start")
+    await client.press("🎰 Испытать удачу")
+    assert "Игры скоро появятся" in client.text()
+    assert _web_apps(client) == []
 
 
 async def test_no_address_means_no_play_button(
