@@ -79,7 +79,7 @@ function mockPlay(b) {
   return res;
 }
 
-// ---- the editor: the same rules as services/games/editor.py ----
+// The editor below follows the rules of services/games/editor.py.
 const gameJson = g => ({
   id: g.id, kind: g.kind, title: g.title, enabled: g.enabled, min_sectors: g.kind === 'wheel' ? 2 : 1,
   average: g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g),

@@ -2,7 +2,6 @@
 the page asks only for texts the server has, and the server answers in the player's language."""
 
 import re
-from pathlib import Path
 
 import pytest
 from aiohttp.test_utils import TestClient
