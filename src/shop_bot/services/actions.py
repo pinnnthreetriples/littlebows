@@ -20,6 +20,7 @@ SYS_LABELS: dict[str, str] = {
 SLOT_LABELS: dict[str, str] = {
     "play": "кнопка «Играть» (открывает игры)",
     "video_options": "кнопки количества видео",
+    "tariffs": "кнопки тарифов",
     "archive_pages": "листание архива",
     "langs": "кнопки языков",
 }

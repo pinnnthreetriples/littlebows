@@ -1,8 +1,9 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.content import Button, Screen
+from shop_bot.db.models.content import Button, Screen, Setting
 from shop_bot.db.models.games import Game, GameTier
+from shop_bot.db.models.tariffs import FullAccessTariff
 from shop_bot.services import seed_data as data
 from shop_bot.services.i18n import BASE, LANGS, catalog
 
@@ -11,6 +12,7 @@ async def seed(session: AsyncSession) -> None:
     await _seed_screens(session)
     await _seed_translations(session)
     await _seed_games(session)
+    await _seed_tariffs(session)
     await session.commit()
 
 
@@ -48,6 +50,18 @@ async def _seed_games(session: AsyncSession) -> None:
             GameTier(game_id=game.id, level=level, title=name, price_cents=cents)
             for level, (name, cents) in enumerate(data.GAME_TIERS, start=1)
         )
+    await session.flush()
+
+
+async def _seed_tariffs(session: AsyncSession) -> None:
+    """The placeholder tariffs, once: a tariff the owner deletes does not come back."""
+    if await session.get(Setting, data.TARIFFS_SEEDED) is not None:
+        return
+    session.add_all(
+        FullAccessTariff(position=n, name=name, description=data.TARIFF_DESCRIPTION)
+        for n, name in enumerate(data.TARIFFS, start=1)
+    )
+    session.add(Setting(key=data.TARIFFS_SEEDED, value="1"))
     await session.flush()
 
 

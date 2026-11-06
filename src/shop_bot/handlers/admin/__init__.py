@@ -22,6 +22,8 @@ from shop_bot.handlers.admin import (  # noqa: F401
     screen_edit,
     settings,
     stats,
+    tariff_inputs,
+    tariffs,
     translations,
     videos,
 )

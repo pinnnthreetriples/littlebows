@@ -10,6 +10,16 @@ from shop_bot.services.pricing import usd
 
 
 def price_head(payable: Payable, price: Price) -> tuple[str, list[MessageEntity]]:
+    """The item, its prices and its own text, when it has one."""
+    text, entities = _prices(payable, price)
+    if not payable.details:
+        return text, entities
+    shift = utf16_len(text) + 2  # the blank line between the prices and the text
+    moved = [e.model_copy(update={"offset": e.offset + shift}) for e in payable.details_entities]
+    return f"{text}\n\n{payable.details}", [*entities, *moved]
+
+
+def _prices(payable: Payable, price: Price) -> tuple[str, list[MessageEntity]]:
     """The item and its prices; ~~old~~ new for both Stars and dollars under a promo code."""
     if price.discount.code is None:
         text = t(

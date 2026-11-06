@@ -66,6 +66,35 @@ VIDEO_SCREENS: dict[str, dict] = {
     },
 }
 
+BACK_FULL_ACCESS = back("⬅️ Назад", "sys:full_access")
+FULL_ACCESS_SCREENS: dict[str, dict] = {
+    "full_access": {
+        "title": "Полный доступ",
+        "text": "💎 Полный доступ\n\nВыберите тариф:",
+        "rows": [[b("Тарифы", "slot:tariffs")], [BACK_MAIN]],
+    },
+    "full_access_soon": {
+        "title": "Полный доступ: скоро",
+        "text": "💎 Полный доступ\n\nСкоро здесь появятся тарифы.",
+        "rows": [[BACK_MAIN]],
+    },
+    "full_access_owned": {
+        "title": "Полный доступ: уже куплено",
+        "text": "✅ Уже куплено. Ваша ссылка на архив:",
+        "rows": [[b("📂МОЙ АРХИВ📂", "sys:archive")], [BACK_FULL_ACCESS]],
+    },
+    "full_access_bought": {
+        "title": "Полный доступ: выдан",
+        "text": "✅ Спасибо за покупку! Ваша ссылка на архив:",
+        "rows": [[b("📂МОЙ АРХИВ📂", "sys:archive")], [b("🏠 В главное меню", "screen:main")]],
+    },
+}
+# The tariffs seeded once, with no link and no prices: the owner fills them in (buyers do not see
+# a tariff until then). `TARIFFS_SEEDED` is the setting that remembers it was done.
+TARIFFS = tuple(f"Тариф {n}" for n in range(1, 6))
+TARIFF_DESCRIPTION = "Описание тарифа. Измените его в админке."
+TARIFFS_SEEDED = "tariffs_seeded"
+
 SCREENS: dict[str, dict] = {
     "language": {
         "title": "Выбор языка",
@@ -95,11 +124,7 @@ SCREENS: dict[str, dict] = {
         "rows": [[b("Играть", "slot:play")], [BACK_MAIN]],
     },
     **VIDEO_SCREENS,
-    "full_access": {
-        "title": "Полный доступ",
-        "text": "💎 Полный доступ\n\nСкоро здесь появятся тарифы.",
-        "rows": [[BACK_MAIN]],
-    },
+    **FULL_ACCESS_SCREENS,
     "archive": {
         "title": "Мой архив",
         "text": "📂МОЙ АРХИВ📂",
