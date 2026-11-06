@@ -22,8 +22,9 @@ class Settings(BaseSettings):
     stars_bot_token: SecretStr | None = None
 
     # Games Mini App: the public https address of the page (empty: the games are off) and where
-    # the local web server listens (a reverse proxy forwards the public address to it).
-    webapp_url: str = ""
+    # the local web server listens. The Cloudflare tunnel `littlebows` on the VPS forwards
+    # games.noxxshop.com to this port.
+    webapp_url: str = "https://games.noxxshop.com"
     webapp_host: str = "127.0.0.1"
     webapp_port: int = 8081
 
