@@ -3,6 +3,7 @@
 Russian is the base: it lives in the screen's own text and in the code. Every other language
 is a translation next to it; a missing one falls back to English, then to Russian."""
 
+import hashlib
 import json
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -77,19 +78,33 @@ def screen_body(screen: Any, lang: str | None = None) -> tuple[str, list[dict]]:
     return screen.text, list(screen.entities)
 
 
+def source_hash(text: str, entities: list[dict] | None = None) -> str:
+    """Identifies a Russian text with its formatting: a translation made for another one is stale."""
+    raw = json.dumps([text, entities or []], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha1(raw.encode(), usedforsecurity=False).hexdigest()[:12]
+
+
+def is_manual(entry: Any, source: str) -> bool:
+    """An owner's own translation of exactly this Russian text: automatic ones leave it alone."""
+    return isinstance(entry, dict) and bool(entry.get("manual")) and entry.get("src") == source
+
+
 def set_screen_body(screen: Any, text: str, entities: list[dict]) -> None:
     lang = current()
     if lang == BASE:
         screen.text, screen.entities = text, entities
-    else:  # a new dict, so SQLAlchemy sees the JSON change
-        screen.texts = {**(screen.texts or {}), lang: {"text": text, "entities": entities}}
+        return
+    src = source_hash(screen.text, screen.entities)  # a new dict, so SQLAlchemy sees the change
+    entry = {"text": text, "entities": entities, "manual": True, "src": src}
+    screen.texts = {**(screen.texts or {}), lang: entry}
 
 
 def button_label(button: Any) -> str:
     texts = getattr(button, "texts", None) or {}
     for code in chain(current()):
         if code in texts:
-            return texts[code]
+            found = texts[code]  # a plain string, or {"text", "manual", "src"} for the owner's own
+            return found["text"] if isinstance(found, dict) else found
     return button.text
 
 
@@ -98,7 +113,8 @@ def set_button_label(button: Any, text: str) -> None:
     if lang == BASE:
         button.text = text
     else:
-        button.texts = {**(button.texts or {}), lang: text}
+        entry = {"text": text, "manual": True, "src": source_hash(button.text)}
+        button.texts = {**(button.texts or {}), lang: entry}
 
 
 def t(text: str, /, **values: object) -> str:

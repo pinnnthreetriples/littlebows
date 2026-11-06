@@ -39,6 +39,7 @@ async def on_button_text(message: Message, ctx: Ctx, payload: dict[str, Any]) ->
     if problem:
         raise Notice(problem)
     set_button_label(button, text)
+    ctx.translate("button", button.id)
     await _done(message, ctx, screen, button)
 
 

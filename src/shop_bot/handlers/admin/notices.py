@@ -247,6 +247,7 @@ async def on_notice_field(message: Message, ctx: Ctx, payload: dict[str, Any]) -
     value = field.parse(message.text or "", notice)
     if field.attr in rules.LINES:
         set_line(notice, field.attr, str(value), dump_entities(message.entities))
+        ctx.translate("line", notice.id, field.attr)
     else:
         setattr(notice, field.attr, value)
     await finish_input(ctx)

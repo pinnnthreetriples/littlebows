@@ -22,6 +22,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     screen_edit,
     settings,
     stats,
+    translations,
     videos,
 )
 from shop_bot.handlers.user.start import ADMIN_BUTTON

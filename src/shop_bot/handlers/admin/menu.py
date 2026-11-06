@@ -72,6 +72,7 @@ async def screens_list(ctx: Ctx, data: AdmCb) -> Rendered:
         if not s.key.startswith(SCREEN_PREFIX)  # edited from their notification's card
     ]
     rows.insert(0, [cb(f"🌐 Язык правки: {LANGS[current()]}", adm("editlang"), "primary")])
+    rows.append([cb("🌐 Перевести всё заново", adm("translate"))])
     rows.append([cb("⬅️ В админку", home())])
     text = (
         "Тексты и кнопки. Выберите экран — в нём меняются текст, картинка и каждая кнопка.\n"

@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+MYMEMORY_PUBLIC = "https://api.mymemory.translated.net/"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -27,9 +29,12 @@ class Settings(BaseSettings):
     webapp_host: str = "127.0.0.1"
     webapp_port: int = 8081
 
-    # Optional: MyMemory raises its free daily limit from 5 000 to 50 000 characters.
+    # Every Russian text the owner saves is translated into the other languages in the background
+    # through MyMemory (free). An email raises its daily limit from 5 000 to 50 000 characters.
+    # AUTO_TRANSLATE=0 turns it off; an empty MYMEMORY_API_BASE means the public endpoint.
+    auto_translate: bool = True
     mymemory_email: str | None = None
-    mymemory_api_base: str = ""  # empty: texts are not translated automatically
+    mymemory_api_base: str = MYMEMORY_PUBLIC
 
     @field_validator("admin_ids", mode="before")
     @classmethod
@@ -47,6 +52,11 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("mymemory_api_base", mode="before")
+    @classmethod
+    def _empty_is_public(cls, value: object) -> object:
+        return value or MYMEMORY_PUBLIC
 
     @cached_property
     def tz(self) -> ZoneInfo:

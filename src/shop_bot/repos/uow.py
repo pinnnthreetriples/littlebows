@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.games import GameRepo
@@ -27,6 +29,11 @@ class Uow:
         self.notices = NoticeRepo(session)
         self.games = GameRepo(session)
         self.videos = VideoRepo(session)
+        self._after_commit: list[Callable[[], None]] = []
+
+    def after_commit(self, action: Callable[[], None]) -> None:
+        """Runs `action` once what this unit of work wrote is committed and visible to others."""
+        self._after_commit.append(action)
 
     def add(self, obj: object) -> None:
         self.session.add(obj)
@@ -42,6 +49,10 @@ class Uow:
 
     async def commit(self) -> None:
         await self.session.commit()
+        actions, self._after_commit = self._after_commit, []
+        for action in actions:
+            action()
 
     async def rollback(self) -> None:
         await self.session.rollback()
+        self._after_commit.clear()
