@@ -1,24 +1,33 @@
 from shop_bot.handlers.context import Ctx, view
+from shop_bot.services.games.buttons import play_slot
+from shop_bot.services.games.pool import any_playable
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.render import BtnSpec, Rendered
+from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
-PLAY = mark("🎮 Играть")
 SOON = mark("Игры скоро появятся")
+TRIES_BUTTON = "sys:tries"
 
 
-async def _any_playable(ctx: Ctx) -> bool:
-    for game in await ctx.uow.games.games(only_enabled=True):
-        if await ctx.uow.games.has_prized_tier(game.id):
-            return True
-    return False
+async def tries_line(ctx: Ctx) -> str:
+    """«Попыток на счёте: N» when the user has bought tries left, else nothing."""
+    user = await ctx.uow.users.get(ctx.user_id)
+    return t("Попыток на счёте: {count}", count=user.game_tries) if user and user.game_tries else ""
 
 
 @view("games")
 async def games(ctx: Ctx) -> Rendered:
-    """The «Играть» button opens the Mini App; without its address or a game there is none."""
+    """The «Играть» button opens the Mini App; without its address or a game there is none (and
+    nothing to buy tries for)."""
     url = ctx.config.webapp_url
-    if not url or not await _any_playable(ctx):
-        return await compose(ctx.uow, "games", tail=t(SOON), admin=ctx.edit_mode)
-    play = [[BtnSpec(t(PLAY), web_app=url, style="success")]]
-    return await compose(ctx.uow, "games", slots={"play": play}, admin=ctx.edit_mode)
+    if not url or not await any_playable(ctx.uow):
+        return await compose(
+            ctx.uow, "games", tail=t(SOON), hide=frozenset({TRIES_BUTTON}), admin=ctx.edit_mode
+        )
+    return await compose(
+        ctx.uow,
+        "games",
+        slots={"play": play_slot(url)},
+        tail=await tries_line(ctx),
+        admin=ctx.edit_mode,
+    )

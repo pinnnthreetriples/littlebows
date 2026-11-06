@@ -9,28 +9,25 @@ from shop_bot.handlers.context import Ctx, open_view, view
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.payments.errors import PaymentError
 from shop_bot.services import throttle
-from shop_bot.services.checkout import method_is_on, open_free, open_invoice, provider
+from shop_bot.services.checkout import open_free, open_invoice, provider
 from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import check_crypto, deliver
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import minutes_left, utc_now
-from shop_bot.services.payables import pay_arg, price_of, unpack_arg
-from shop_bot.services.price_text import price_head
+from shop_bot.services.pay_screen import CHECK_BUTTON, payment_screen
+from shop_bot.services.payables import pay_arg, unpack_arg
 from shop_bot.services.pricing import usd
 from shop_bot.services.purchases import KINDS, kind_by_code
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose, rebind
 
-PAY, INVOICE = "pay", "pay_invoice"
+INVOICE = "pay_invoice"
 PAY_GO = "pay_go"
 NOT_YET = mark("Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.")
-NO_METHODS = mark("Оплата сейчас недоступна. Загляните позже.")
 CLOSED = mark("Срок счёта истёк. Выберите способ оплаты ещё раз.")
 SILENT = mark("Платёжная система не отвечает. Проверьте чуть позже.")
 NOT_FOUND = mark("Счёт не найден. Создайте новый.")
 OUTSIDE = mark("Эта кнопка работает только на экране счёта. Откройте оплату заново.")
-STARS_BUTTON, CRYPTO_BUTTON, CHECK_BUTTON = "sys:pay_stars", "sys:pay_crypto", "sys:pay_check"
-FREE_BUTTON, PROMO_BUTTON, CLEAR_BUTTON = "sys:pay_free", "sys:promo_enter", "sys:promo_clear"
 
 
 def _minutes_word(n: int) -> str:
@@ -40,33 +37,10 @@ def _minutes_word(n: int) -> str:
 
 
 async def pay_screen(ctx: Ctx, kind_key: str, item: int) -> Rendered:
-    """The payment screen of `item`: what it is, both prices (struck out and new ones under a
-    promo code), and the ways to pay; a free item gets «🎁 Получить бесплатно» instead."""
+    """The payment screen of `item` (services/pay_screen.py)."""
     await ctx.state.set_state(None)
-    kind = KINDS[kind_key]
-    payable = await kind.quote(ctx.uow, item)
-    price = await price_of(ctx.uow, ctx.user_id, payable)
-    stars_on = await method_is_on(ctx.uow, ctx.config, "stars", ctx.stars_bot)
-    crypto_on = await method_is_on(ctx.uow, ctx.config, "cryptobot", ctx.stars_bot)
-    if not (stars_on or crypto_on or price.free):
-        raise Notice(t(NO_METHODS))
-    applied = price.discount.code is not None
-    shown = {
-        STARS_BUTTON: stars_on and not price.free,
-        CRYPTO_BUTTON: crypto_on and not price.free,
-        FREE_BUTTON: price.free,
-        PROMO_BUTTON: not applied,
-        CLEAR_BUTTON: applied,
-    }
-    head, entities = price_head(payable, price)
-    return await compose(
-        ctx.uow,
-        PAY,
-        arg=pay_arg(kind, item),
-        head=f"{head}\n\n",
-        head_entities=entities,
-        hide=frozenset(action for action, on in shown.items() if not on),
-        admin=ctx.edit_mode,
+    return await payment_screen(
+        ctx.uow, ctx.config, ctx.stars_bot, ctx.user_id, kind_key, item, ctx.edit_mode
     )
 
 

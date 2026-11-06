@@ -9,7 +9,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     clients,
     common,
     game_inputs,
-    game_tiers,
+    game_prizes,
     games,
     labels,
     looks,

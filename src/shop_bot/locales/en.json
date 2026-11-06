@@ -12,7 +12,10 @@
     "full_access": "💎 Full access\n\nPlans will appear here soon.",
     "archive": "📂MY ARCHIVE📂",
     "support": "Send your question, photo or video in one message. /cancel to cancel.",
-    "support_sent": "✅ Message sent. The reply will come to you in Telegram."
+    "support_sent": "✅ Message sent. The reply will come to you in Telegram.",
+    "tries": "🎟 Game tries\n\nEvery day each game has one free try; it renews at 00:00 Moscow time. Bought tries work in any game and never expire.\n\nHow many tries do you want to buy?",
+    "tries_bought": "✅ Tries added!",
+    "luck_reminder": "🍀 Your free try is available again"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -32,7 +35,11 @@
     "🍀 Зона удачи": "🍀 Luck zone",
     "💬 Поддержка": "💬 Support",
     "🌐 EN / RU": "🌐 EN / RU",
-    "🔄 Обновить": "🔄 Refresh"
+    "🔄 Обновить": "🔄 Refresh",
+    "🎟 Купить попытки": "🎟 Buy tries",
+    "🍀 К играм": "🍀 To the games",
+    "🔕 Не напоминать": "🔕 Stop reminders",
+    "🔔 Напоминать": "🔔 Remind me"
   },
   "messages": {
     "ID:": "ID:",
@@ -69,7 +76,6 @@
     "🏠 В меню": "🏠 Menu",
     "🏠 Начать сначала": "🏠 Start over",
     "Игра сейчас недоступна.": "The game is unavailable right now.",
-    "Бесплатная попытка уже использована.": "The free attempt has already been used.",
     "Призы закончились. Загляните позже.": "The prizes are gone. Check back later.",
     "Откройте игры из бота.": "Open the games from the bot.",
     "Доступ закрыт.": "Access denied.",
@@ -92,7 +98,6 @@
     "Оплата получена, но выдать заказ сейчас не получилось: {reason} Мы выдадим его, как только получится — писать не нужно.": "Payment received, but the order could not be delivered right now: {reason} We will deliver it as soon as we can — no need to write to us.",
     "Оплата сейчас недоступна. Загляните позже.": "Payment is unavailable right now. Check back later.",
     "Оплата через CryptoBot временно недоступна.": "Payment with CryptoBot is temporarily unavailable.",
-    "Платные попытки скоро появятся.": "Paid attempts are coming soon.",
     "Срок счёта истёк. Выберите способ оплаты ещё раз.": "The invoice has expired. Choose a payment method again.",
     "Счёт: {price}.\nСчёт действует {left} {word}.": "Invoice: {price}.\nValid for {left} min.",
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "This button works only on the invoice screen. Open the payment again.",
@@ -107,6 +112,14 @@
     "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Especially for you — {discount} off your first purchase!\n\nTap the promo code below to copy it. On the payment screen tap «🏷 Enter promo code» and paste it.",
     "Видео получено: {count}": "Videos received: {count}",
     "У тебя пока нет личного архива. Купи первое видео — и он создастся автоматически.": "You have no personal archive yet. Buy your first video — and it will be created automatically.",
-    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Could not send the message. Please try again a bit later."
+    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Could not send the message. Please try again a bit later.",
+    "Попыток на счёте: {count}": "Tries on your account: {count}",
+    "Напоминания включены.": "Reminders are on.",
+    "Напоминания выключены.": "Reminders are off.",
+    "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.": "You are out of tries. The free one renews at 00:00 Moscow time — or buy more.",
+    "Выберите пакет: 1, 5 или 10 попыток.": "Choose a pack: 1, 5 or 10 tries.",
+    "Попытки в играх: {count}": "Game tries: {count}",
+    "Попыток в любой игре зоны удачи: {count}": "Tries for any luck zone game: {count}",
+    "Не получилось отправить счёт в чат. Откройте бота и нажмите /start.": "Could not send the invoice to the chat. Open the bot and press /start."
   }
 }

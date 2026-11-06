@@ -12,7 +12,10 @@
     "full_access": "💎 Pełny dostęp\n\nWkrótce pojawią się tu pakiety.",
     "archive": "📂MOJE ARCHIWUM📂",
     "support": "Wyślij pytanie, zdjęcie lub film w jednej wiadomości. /cancel — anuluj.",
-    "support_sent": "✅ Wiadomość wysłana. Odpowiedź przyjdzie do Ciebie w Telegramie."
+    "support_sent": "✅ Wiadomość wysłana. Odpowiedź przyjdzie do Ciebie w Telegramie.",
+    "tries": "🎟 Próby w grach\n\nCodziennie w każdej grze jest jedna darmowa próba; odnawia się o 00:00 czasu moskiewskiego. Kupione próby działają w każdej grze i nie wygasają.\n\nIle prób chcesz kupić?",
+    "tries_bought": "✅ Próby dodane!",
+    "luck_reminder": "🍀 Twoja darmowa próba jest znowu dostępna"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -32,7 +35,11 @@
     "🍀 Зона удачи": "🍀 Strefa szczęścia",
     "💬 Поддержка": "💬 Wsparcie",
     "🌐 EN / RU": "🌐 EN / RU",
-    "🔄 Обновить": "🔄 Odśwież"
+    "🔄 Обновить": "🔄 Odśwież",
+    "🎟 Купить попытки": "🎟 Kup próby",
+    "🍀 К играм": "🍀 Do gier",
+    "🔕 Не напоминать": "🔕 Nie przypominaj",
+    "🔔 Напоминать": "🔔 Przypominaj"
   },
   "messages": {
     "ID:": "ID:",
@@ -69,7 +76,6 @@
     "🏠 В меню": "🏠 Menu",
     "🏠 Начать сначала": "🏠 Zacznij od nowa",
     "Игра сейчас недоступна.": "Gra jest teraz niedostępna.",
-    "Бесплатная попытка уже использована.": "Darmowa próba została już wykorzystana.",
     "Призы закончились. Загляните позже.": "Nagrody się skończyły. Zajrzyj później.",
     "Откройте игры из бота.": "Otwórz gry z poziomu bota.",
     "Доступ закрыт.": "Brak dostępu.",
@@ -92,7 +98,6 @@
     "Оплата получена, но выдать заказ сейчас не получилось: {reason} Мы выдадим его, как только получится — писать не нужно.": "Płatność otrzymana, ale zamówienia nie udało się teraz wydać: {reason} Wydamy je, gdy tylko będzie to możliwe — nie musisz do nas pisać.",
     "Оплата сейчас недоступна. Загляните позже.": "Płatność jest teraz niedostępna. Zajrzyj później.",
     "Оплата через CryptoBot временно недоступна.": "Płatność przez CryptoBot jest chwilowo niedostępna.",
-    "Платные попытки скоро появятся.": "Płatne próby pojawią się wkrótce.",
     "Срок счёта истёк. Выберите способ оплаты ещё раз.": "Rachunek wygasł. Wybierz sposób płatności jeszcze raz.",
     "Счёт: {price}.\nСчёт действует {left} {word}.": "Rachunek: {price}.\nWażny przez {left} min.",
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Ten przycisk działa tylko na ekranie rachunku. Otwórz płatność ponownie.",
@@ -107,6 +112,14 @@
     "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Specjalnie dla Ciebie — {discount} zniżki na pierwszy zakup!\n\nDotknij kodu promocyjnego poniżej, aby go skopiować. Na ekranie płatności dotknij «🏷 Wpisz kod promocyjny» i wklej go.",
     "Видео получено: {count}": "Otrzymane filmy: {count}",
     "У тебя пока нет личного архива. Купи первое видео — и он создастся автоматически.": "Nie masz jeszcze osobistego archiwum. Kup pierwszy film — a powstanie ono automatycznie.",
-    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Nie udało się wysłać wiadomości. Spróbuj ponownie nieco później."
+    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Nie udało się wysłać wiadomości. Spróbuj ponownie nieco później.",
+    "Попыток на счёте: {count}": "Prób na koncie: {count}",
+    "Напоминания включены.": "Przypomnienia są włączone.",
+    "Напоминания выключены.": "Przypomnienia są wyłączone.",
+    "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.": "Skończyły się próby. Darmowa odnawia się o 00:00 czasu moskiewskiego — albo kup więcej.",
+    "Выберите пакет: 1, 5 или 10 попыток.": "Wybierz pakiet: 1, 5 lub 10 prób.",
+    "Попытки в играх: {count}": "Próby w grach: {count}",
+    "Попыток в любой игре зоны удачи: {count}": "Próby do dowolnej gry strefy szczęścia: {count}",
+    "Не получилось отправить счёт в чат. Откройте бота и нажмите /start.": "Nie udało się wysłać rachunku na czat. Otwórz bota i naciśnij /start."
   }
 }

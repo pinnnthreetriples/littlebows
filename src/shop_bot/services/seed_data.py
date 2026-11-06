@@ -66,6 +66,37 @@ VIDEO_SCREENS: dict[str, dict] = {
     },
 }
 
+BACK_GAMES = back("⬅️ Назад", "sys:games")
+LUCK_SCREENS: dict[str, dict] = {
+    "tries": {
+        "title": "Попытки в играх",
+        "text": (
+            "🎟 Попытки в играх\n\n"
+            "Каждый день в каждой игре — одна бесплатная попытка, она обновляется в 00:00 по "
+            "Москве. Купленные попытки подходят для любой игры и не сгорают.\n\n"
+            "Сколько попыток купить?"
+        ),
+        "rows": [[b("Пакеты", "slot:tries_packs")], [BACK_GAMES]],
+    },
+    "tries_bought": {
+        "title": "Попытки куплены",
+        "text": "✅ Попытки зачислены!",
+        "rows": [
+            [b("🍀 К играм", "sys:games", "success")],
+            [b("🏠 В главное меню", "screen:main")],
+        ],
+    },
+    "luck_reminder": {
+        "title": "Напоминание о бесплатной попытке",
+        "text": "🍀 Бесплатная попытка снова доступна",
+        "rows": [
+            [b("Играть", "slot:play")],
+            [b("🔕 Не напоминать", "sys:luck_remind_off")],  # shown while reminders are on
+            [b("🔔 Напоминать", "sys:luck_remind_on")],  # shown while they are off
+        ],
+    },
+}
+
 SCREENS: dict[str, dict] = {
     "language": {
         "title": "Выбор языка",
@@ -92,8 +123,13 @@ SCREENS: dict[str, dict] = {
             "Колесо фортуны, кости и сапёр. В каждой игре — бесплатная попытка, "
             "а призы — видео из архива."
         ),
-        "rows": [[b("Играть", "slot:play")], [BACK_MAIN]],
+        "rows": [
+            [b("Играть", "slot:play")],
+            [b("🎟 Купить попытки", "sys:tries")],
+            [BACK_MAIN],
+        ],
     },
+    **LUCK_SCREENS,
     **VIDEO_SCREENS,
     "full_access": {
         "title": "Полный доступ",
@@ -121,7 +157,13 @@ SCREENS: dict[str, dict] = {
     },
 }
 
-# The games, off until the owner sets prizes: (kind, title). Every game starts with these
-# stake tiers: (title, price in cents).
+# The games and their prize pool (one tier): (kind, title). A prize is (videos, weight): 0 videos
+# is «Пусто», the chance of a prize is weight / sum of weights. The wheel has 8 sectors; with these
+# weights a try gives 0.83 videos on average (wheel), 0.89 (dice) and 0.85 (mines).
 GAMES = (("wheel", "Колесо фортуны"), ("dice", "Кости"), ("mines", "Сапёр"))
-GAME_TIERS = (("Бронза", 100), ("Серебро", 300), ("Золото", 1000))
+TIER_TITLE = "Призы"
+PRIZES: dict[str, tuple[tuple[int, int], ...]] = {
+    "wheel": ((0, 50), (1, 22), (1, 12), (2, 6), (2, 4), (3, 3), (5, 2), (10, 1)),
+    "dice": ((0, 50), (1, 30), (2, 12), (3, 5), (5, 2), (10, 1)),
+    "mines": ((0, 55), (1, 32), (3, 11), (10, 2)),
+}

@@ -9,6 +9,7 @@ from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import CRYPTO_GRACE, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
+from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.lifetime import deadline, utc_now
 from shop_bot.services.notices import run_notices
 from shop_bot.services.stars_paid import settle_stars
@@ -56,6 +57,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await poll_crypto(uow, bot, config)
         await deliver_paid(uow, bot, config)
         await run_notices(uow, bot, config)
+        await send_reminders(uow, bot, config)
 
 
 async def run_forever(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:

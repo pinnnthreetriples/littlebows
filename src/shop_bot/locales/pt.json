@@ -12,7 +12,10 @@
     "full_access": "💎 Acesso completo\n\nOs planos vão aparecer aqui em breve.",
     "archive": "📂MEU ARQUIVO📂",
     "support": "Envie sua pergunta, foto ou vídeo em uma única mensagem. /cancel para cancelar.",
-    "support_sent": "✅ Mensagem enviada. A resposta chegará a você no Telegram."
+    "support_sent": "✅ Mensagem enviada. A resposta chegará a você no Telegram.",
+    "tries": "🎟 Tentativas nos jogos\n\nTodos os dias, cada jogo tem uma tentativa grátis; ela renova às 00:00, horário de Moscou. As tentativas compradas valem para qualquer jogo e não expiram.\n\nQuantas tentativas você quer comprar?",
+    "tries_bought": "✅ Tentativas creditadas!",
+    "luck_reminder": "🍀 Sua tentativa grátis está disponível de novo"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Voltar",
@@ -32,7 +35,11 @@
     "🍀 Зона удачи": "🍀 Zona da sorte",
     "💬 Поддержка": "💬 Suporte",
     "🌐 EN / RU": "🌐 EN / RU",
-    "🔄 Обновить": "🔄 Atualizar"
+    "🔄 Обновить": "🔄 Atualizar",
+    "🎟 Купить попытки": "🎟 Comprar tentativas",
+    "🍀 К играм": "🍀 Para os jogos",
+    "🔕 Не напоминать": "🔕 Não lembrar",
+    "🔔 Напоминать": "🔔 Lembrar"
   },
   "messages": {
     "ID:": "ID:",
@@ -69,7 +76,6 @@
     "🏠 В меню": "🏠 Menu",
     "🏠 Начать сначала": "🏠 Recomeçar",
     "Игра сейчас недоступна.": "O jogo está indisponível no momento.",
-    "Бесплатная попытка уже использована.": "A tentativa grátis já foi usada.",
     "Призы закончились. Загляните позже.": "Os prêmios acabaram. Volte mais tarde.",
     "Откройте игры из бота.": "Abra os jogos pelo bot.",
     "Доступ закрыт.": "Acesso negado.",
@@ -92,7 +98,6 @@
     "Оплата получена, но выдать заказ сейчас не получилось: {reason} Мы выдадим его, как только получится — писать не нужно.": "Pagamento recebido, mas não foi possível entregar o pedido agora: {reason} Vamos entregá-lo assim que possível — não é preciso nos escrever.",
     "Оплата сейчас недоступна. Загляните позже.": "O pagamento está indisponível no momento. Volte mais tarde.",
     "Оплата через CryptoBot временно недоступна.": "O pagamento via CryptoBot está temporariamente indisponível.",
-    "Платные попытки скоро появятся.": "As tentativas pagas chegam em breve.",
     "Срок счёта истёк. Выберите способ оплаты ещё раз.": "A fatura expirou. Escolha o método de pagamento novamente.",
     "Счёт: {price}.\nСчёт действует {left} {word}.": "Fatura: {price}.\nVálida por {left} min.",
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Este botão só funciona na tela da fatura. Abra o pagamento novamente.",
@@ -107,6 +112,14 @@
     "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Especialmente para você — {discount} de desconto na primeira compra!\n\nToque no código promocional abaixo para copiá-lo. Na tela de pagamento, toque em «🏷 Inserir código» e cole-o.",
     "Видео получено: {count}": "Vídeos recebidos: {count}",
     "У тебя пока нет личного архива. Купи первое видео — и он создастся автоматически.": "Você ainda não tem um arquivo pessoal. Compre o primeiro vídeo e ele será criado automaticamente.",
-    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Não foi possível enviar a mensagem. Tente novamente um pouco mais tarde."
+    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Não foi possível enviar a mensagem. Tente novamente um pouco mais tarde.",
+    "Попыток на счёте: {count}": "Tentativas na conta: {count}",
+    "Напоминания включены.": "Os lembretes estão ativados.",
+    "Напоминания выключены.": "Os lembretes estão desativados.",
+    "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.": "Acabaram as tentativas. A grátis renova às 00:00, horário de Moscou, ou compre mais.",
+    "Выберите пакет: 1, 5 или 10 попыток.": "Escolha um pacote: 1, 5 ou 10 tentativas.",
+    "Попытки в играх: {count}": "Tentativas nos jogos: {count}",
+    "Попыток в любой игре зоны удачи: {count}": "Tentativas para qualquer jogo da zona da sorte: {count}",
+    "Не получилось отправить счёт в чат. Откройте бота и нажмите /start.": "Não foi possível enviar a fatura ao chat. Abra o bot e toque em /start."
   }
 }

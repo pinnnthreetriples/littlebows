@@ -1,10 +1,10 @@
-// Boot, state, router, lobby, tier switch and the play flow.
+// Boot, state, router, lobby, tries and the play flow.
 import * as api from './api.js';
 import { initFx, RM } from './fx.js';
 import { SFX, haptic, unlock } from './sfx.js';
 import { ART, ICON } from './art.js';
-import { $, esc, setHtml, rar, tierBg, HINT, wait, uuid } from './ui.js';
-import { showWin, toast } from './modals.js';
+import { $, esc, setHtml, rar, tierBg, HINT, wait, uuid, hhmm } from './ui.js';
+import { showWin, showBuy, toast } from './modals.js';
 import * as wheel from './games/wheel.js';
 import * as dice from './games/dice.js';
 import * as mines from './games/mines.js';
@@ -20,7 +20,11 @@ const CARD_BG = {
 };
 const LAST_KEY = 'lb_last_play';
 
-const S = { games: [], view: 'lobby', game: null, tierIdx: 0, busy: false };
+// tries: the player's bought tries and the price terms; resetAt: when the free tries come back
+const S = {
+  games: [], view: 'lobby', game: null, tierIdx: 0, busy: false, tries: { balance: 0, packs: [] },
+  reminder: { on: true, enabled: true }, resetAt: 0,
+};
 let mod = null, token = 0, cta = null, hintEl = null;
 
 function setupTelegram() {
@@ -50,21 +54,36 @@ function renderTicker(wins) {
 function applyState(st) {
   S.games = (st.games || []).filter(x => MODS[x.kind] && x.tiers && x.tiers.length)
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  S.tries = st.tries || S.tries;
+  S.reminder = st.reminder || S.reminder;
+  S.resetAt = Date.now() + 1000 * Math.min(...S.games.map(x => x.free_resets_in || 86400), 86400);
   renderTicker(st.recent_wins);
 }
 
-// Quiet refresh (returning from a payment, app resumed): keep screen state, update numbers.
+// Quiet refresh (returning from a payment, app resumed, the free tries came back): keep the
+// screen, update the numbers.
 async function refresh() {
   try {
-    const st = await api.getState();
-    let changed = false;
-    st.games.forEach(n => {
-      const o = S.games.find(x => x.id === n.id);
-      if (o && o.free_available !== n.free_available) { o.free_available = n.free_available; changed = true; }
-    });
-    renderTicker(st.recent_wins);
-    if (changed && S.view === 'lobby' && !S.busy) lobby($('#view'), false);
+    applyState(await api.getState());
+    if (S.busy) return;
+    if (S.view === 'lobby') lobby($('#view'), false);
+    else if (S.game) {
+      S.game = S.games.find(x => x.id === S.game.id) || S.game;
+      if (cta) renderCta();
+    }
   } catch (e) { /* offline: keep what we have */ }
+}
+
+const left = () => Math.max(0, Math.round((S.resetAt - Date.now()) / 1000));
+const anyFree = () => S.games.some(x => x.free_available);
+
+// Once a second: the "next free try in HH:MM" texts; at 00:00 the state is loaded again.
+let zero = false;
+function tickClock() {
+  const text = hhmm(left());
+  document.querySelectorAll('.cd').forEach(el => { el.textContent = text; });
+  if (left() > 0) { zero = false; return; }
+  if (!zero && S.games.length && !anyFree()) { zero = true; refresh(); }
 }
 
 function show(view, game) {
@@ -90,16 +109,26 @@ function show(view, game) {
 const openGame = game => show(game.kind, game);
 
 function card(game, i) {
+  const next = `Следующая бесплатная — через <span class="cd">${hhmm(left())}</span>`;
   return `<button class="gc${i === 0 ? ' hero' : ''}" data-id="${game.id}" style="background:${CARD_BG[game.kind]}">`
     + (game.free_available ? '<div class="free">Бесплатно</div>' : '')
     + `<div class="art">${ART[game.kind]}</div><div class="meta"><div class="nm">${esc(game.title)}</div>`
-    + `<div class="fr">${game.free_available ? 'Есть бесплатная попытка' : 'Попытка использована'}</div></div></button>`;
+    + `<div class="fr">${game.free_available ? 'Есть бесплатная попытка' : next}</div></div></button>`;
 }
 
+const triesBar = () => '<div class="tb"><div class="tn">🎟 Куплено попыток: <b id="tn">' + S.tries.balance + '</b></div>'
+  + '<button class="tbuy" id="tbuy">Купить</button></div>';
+
+const remindRow = () => (S.reminder.enabled
+  ? '<button class="rm" id="rm" role="switch" aria-checked="' + !!S.reminder.on + '">'
+    + '<span>Напоминать о бесплатной попытке</span><i class="sw' + (S.reminder.on ? ' on' : '') + '"></i></button>'
+  : '');
+
 function lobby(el, animate = true) {
-  setHtml(el, '<h2 class="h1">Испытай удачу</h2><p class="sub">Призы — видео из архива</p>'
+  setHtml(el, '<h2 class="h1">Испытай удачу</h2><p class="sub">Призы — видео из архива</p>' + triesBar()
     + `<div class="grid">${S.games.map(card).join('')}</div>`
-    + `<div class="note">${ICON.gift}<div>В каждой игре — бесплатная попытка.</div></div>`);
+    + `<div class="note">${ICON.gift}<div>В каждой игре — одна бесплатная попытка в день, она обновляется в 00:00 по Москве.</div></div>`
+    + remindRow());
   el.querySelectorAll('.gc').forEach(c => {
     c.onclick = () => {
       const game = S.games.find(x => x.id === +c.dataset.id);
@@ -110,7 +139,40 @@ function lobby(el, animate = true) {
       setTimeout(() => openGame(game), 140);
     };
   });
+  $('#tbuy').onclick = buy;
+  const rm = $('#rm');
+  if (rm) rm.onclick = toggleReminder;
   if (animate && !RM) g.from(el.querySelectorAll('.gc'), { y: 40, opacity: 0, scale: .9, stagger: .07, duration: .6, ease: 'back.out(1.6)' });
+}
+
+async function toggleReminder() {
+  const on = !S.reminder.on;
+  try {
+    await api.setReminder(on);
+  } catch (e) { fail(e); return; }
+  S.reminder.on = on;
+  const rm = $('#rm');
+  rm.setAttribute('aria-checked', String(on));
+  $('.sw', rm).classList.toggle('on', on);
+  toast(on ? 'Напоминания включены' : 'Напоминания выключены');
+}
+
+// The bot sends the payment screen to the chat; the page asks to pay there and closes.
+function buy() {
+  if (S.busy) return;
+  unlock();
+  haptic.impact('light');
+  showBuy({
+    tries: S.tries,
+    onPick: async count => {
+      try {
+        await api.buyTries(count);
+      } catch (e) { fail(e); return false; }
+      toast('Счёт отправлен в чат с ботом. Оплатите его — и возвращайтесь');
+      if (!api.isMock) setTimeout(() => { try { tg.close(); } catch (e) { /* not in Telegram */ } }, 1800);
+      return true;
+    },
+  });
 }
 
 const curTier = () => S.game.tiers[S.tierIdx];
@@ -132,36 +194,52 @@ function renderStrip() {
   if (!RM) g.from('#strip .chip', { x: 24, opacity: 0, stagger: .03, duration: .35 });
 }
 
+// Free try first, then a bought one; with neither the button offers to buy.
 function renderCta() {
-  const free = !!S.game.free_available;
-  cta.disabled = !free;
-  cta.className = free ? 'btn btn-success' : 'btn btn-tertiary';
-  cta.textContent = free ? 'Бесплатная попытка' : 'Попытка использована';
+  const free = !!S.game.free_available, bought = S.tries.balance;
+  cta.disabled = false;
+  if (free) {
+    cta.className = 'btn btn-success';
+    cta.textContent = 'Бесплатная попытка';
+  } else if (bought > 0) {
+    cta.className = 'btn btn-primary';
+    cta.textContent = 'Играть · попыток: ' + bought;
+  } else {
+    cta.className = 'btn btn-secondary';
+    cta.textContent = 'Купить попытки';
+  }
+  const nx = $('#nx');
+  if (nx) setHtml(nx, free ? '' : `Следующая бесплатная попытка — через <span class="cd">${hhmm(left())}</span>`);
 }
 
 async function gameView(el, game, my) {
   S.tierIdx = Math.min(S.tierIdx, game.tiers.length - 1);
-  setHtml(el, `<div class="top"><button class="back" id="bk" aria-label="Назад">${ICON.back}</button>`
-    + `<div class="seg" id="seg"><div class="pill" id="pill"></div>${game.tiers.map((t, i) =>
-      `<button data-i="${i}"><span>${esc(t.title)}</span></button>`).join('')}</div></div>`
-    + `<div class="strip" id="strip"></div><div class="stage" id="stage"></div><div class="hint" id="hint">${HINT[game.kind]}</div><button class="btn" id="cta"></button>`);
+  const seg = game.tiers.length > 1
+    ? `<div class="seg" id="seg"><div class="pill" id="pill"></div>${game.tiers.map((t, i) =>
+      `<button data-i="${i}"><span>${esc(t.title)}</span></button>`).join('')}</div>`
+    : '';
+  setHtml(el, `<div class="top"><button class="back" id="bk" aria-label="Назад">${ICON.back}</button>${seg}</div>`
+    + `<div class="strip" id="strip"></div><div class="stage" id="stage"></div><div class="hint" id="hint">${HINT[game.kind]}</div>`
+    + '<div class="hint nx" id="nx"></div><button class="btn" id="cta"></button>');
   cta = $('#cta');
   hintEl = $('#hint');
   cta.disabled = true;
   $('#bk').onclick = () => { if (!S.busy) show('lobby'); };
-  $('#seg').onclick = e => {
-    const b = e.target.closest('button');
-    if (!b || S.busy || +b.dataset.i === S.tierIdx) return;
-    S.tierIdx = +b.dataset.i;
-    unlock();
-    SFX.tick();
-    haptic.impact('light');
-    movePill();
-    renderStrip();
-    renderCta();
-    mod && mod.onTier && mod.onTier();
-  };
-  requestAnimationFrame(movePill);
+  if (seg) {
+    $('#seg').onclick = e => {
+      const b = e.target.closest('button');
+      if (!b || S.busy || +b.dataset.i === S.tierIdx) return;
+      S.tierIdx = +b.dataset.i;
+      unlock();
+      SFX.tick();
+      haptic.impact('light');
+      movePill();
+      renderStrip();
+      renderCta();
+      mod && mod.onTier && mod.onTier();
+    };
+    requestAnimationFrame(movePill);
+  }
   renderStrip();
   renderCta();
   cta.disabled = true;
@@ -186,17 +264,29 @@ function fail(e) {
 }
 
 async function press() {
-  if (S.busy || !mod || !S.game.free_available) return;
-  const game = S.game;
+  if (S.busy || !mod) return;
+  const game = S.game, free = !!game.free_available;
+  if (!free && S.tries.balance <= 0) { buy(); return; }
   S.busy = true;
   cta.disabled = true;
   unlock();
   let res;
   try {
-    res = await api.play({ game_id: game.id, tier_id: null, request_id: uuid() });
-  } catch (e) { fail(e); return; }
+    res = await api.play({ game_id: game.id, tier_id: curTier().id, request_id: uuid() });
+  } catch (e) {
+    if (e instanceof api.ApiError && e.error === 'no_tries') {
+      S.tries.balance = 0;
+      game.free_available = false;
+      unbusy();
+      buy();
+      return;
+    }
+    fail(e);
+    return;
+  }
   haptic.impact('medium');
-  game.free_available = false;
+  if (res.free) game.free_available = false;
+  if (res.tries != null) S.tries.balance = res.tries;
   try { await mod.run(res); } catch (e) { console.error(e); }
   await wait(400);
   lsSet(LAST_KEY, res.play_id);
@@ -236,4 +326,5 @@ setupTelegram();
 initFx();
 window.addEventListener('resize', movePill);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.games.length) refresh(); });
+setInterval(tickClock, 1000);
 load();

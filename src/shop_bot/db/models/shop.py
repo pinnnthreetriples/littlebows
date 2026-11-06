@@ -26,6 +26,12 @@ class User(Base):
     promo_code: Mapped[str | None] = mapped_column(String(32))
     blocked: Mapped[bool] = mapped_column(Boolean, default=False)
     lang: Mapped[str | None] = mapped_column(String(8))  # None until the user picks one
+    # Bought game tries not played yet; usable in any game after the day's free try.
+    game_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # «🍀 Бесплатная попытка снова доступна»: wanted by the user, and the shop-time date of the
+    # last one sent (at most one a day).
+    luck_reminder: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    luck_reminded_on: Mapped[str | None] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
