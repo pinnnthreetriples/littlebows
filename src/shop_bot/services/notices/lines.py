@@ -2,7 +2,7 @@
 shipped one of a default line, then the Russian line as it is."""
 
 from shop_bot.db.models.notices import AutoNotice
-from shop_bot.services.i18n import BASE, chain, current, t
+from shop_bot.services.i18n import BASE, chain, current, source_hash, t
 from shop_bot.services.notices.rules import LINES
 
 
@@ -26,5 +26,7 @@ def set_line(notice: AutoNotice, name: str, text: str, entities: list[dict]) -> 
         notice.line_entities = {**(notice.line_entities or {}), name: entities}
         return
     own = notice.line_texts or {}
-    lines = {**own.get(lang, {}), name: {"text": text, "entities": entities}}
+    src = source_hash(getattr(notice, name), (notice.line_entities or {}).get(name, []))
+    entry = {"text": text, "entities": entities, "manual": True, "src": src}
+    lines = {**own.get(lang, {}), name: entry}
     notice.line_texts = {**own, lang: lines}  # a new dict, so SQLAlchemy sees the JSON change

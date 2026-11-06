@@ -10,8 +10,9 @@ from aiogram.types import CallbackQuery, Message
 from shop_bot.config import Settings
 from shop_bot.handlers.ui import reply_hint, show
 from shop_bot.repos.uow import Uow
+from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import t
+from shop_bot.services.i18n import BASE, current, t
 from shop_bot.services.looks import apply_looks
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -31,6 +32,13 @@ class Ctx:
 
     def now(self) -> datetime:
         return datetime.now(self.config.tz).replace(tzinfo=None)
+
+    def translate(self, kind: str, *ref: Any) -> bool:
+        """Queues the translation of a Russian text just saved (see services/auto_translate.py).
+        False when nothing was queued: the owner edits another language, or it is switched off."""
+        if current() != BASE:
+            return False
+        return auto_translate.queue(self.uow, self.maker, self.config, kind, *ref)
 
     async def get(self, key: str, default: Any = None) -> Any:
         return (await self.state.get_data()).get(key, default)

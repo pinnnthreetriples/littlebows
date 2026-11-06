@@ -1,7 +1,7 @@
 import json
 
 from shop_bot.repos.uow import Uow
-from shop_bot.services.i18n import BASE, current, mark, t
+from shop_bot.services.i18n import BASE, current, mark, source_hash, t
 
 # Captions the bot puts before values on the profile; the admin may restyle them with premium
 # emoji. Each is stored as the setting <key> plus <key>_entities.
@@ -29,3 +29,6 @@ async def label(uow: Uow, key: str) -> tuple[str, list[dict]]:
 async def set_label(uow: Uow, key: str, text: str, entities: list[dict]) -> None:
     await uow.settings.set(_stored(key), text)
     await uow.settings.set(f"{_stored(key)}_entities", json.dumps(entities))
+    if current() != BASE:  # the owner's own translation: automatic ones keep away from it
+        russian = await uow.settings.get(key), json.loads(await uow.settings.get(f"{key}_entities"))
+        await uow.settings.set(f"{_stored(key)}_manual", source_hash(*russian))

@@ -38,6 +38,14 @@ def no_translation_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+async def translations_finish() -> AsyncIterator[None]:
+    """Background translations end inside their own test, and none is remembered by the next."""
+    translate.clear_cache()
+    yield
+    await translate.drain()
+
+
+@pytest.fixture(autouse=True)
 def no_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests press buttons faster than any person; the cooldown has tests of its own."""
     throttle.reset()
