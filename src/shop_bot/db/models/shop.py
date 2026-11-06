@@ -24,7 +24,9 @@ class User(Base):
     first_name: Mapped[str] = mapped_column(String(128), default="")
     source: Mapped[str | None] = mapped_column(String(64))
     promo_code: Mapped[str | None] = mapped_column(String(32))
-    blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    blocked: Mapped[bool] = mapped_column(Boolean, default=False)  # the user blocked the bot
+    # An admin blocked the user: no bot, no games (middlewares/context.py, webapp/middleware.py).
+    banned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     lang: Mapped[str | None] = mapped_column(String(8))  # None until the user picks one
     # Bought game tries not played yet; usable in any game after the day's free try.
     game_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

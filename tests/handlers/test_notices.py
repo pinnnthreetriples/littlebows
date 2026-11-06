@@ -213,7 +213,8 @@ async def test_switched_off_rule_is_silent(sessionmaker, bot, config) -> None:
 
 async def test_admin_sets_up_a_notification(admin: Chatter, sessionmaker) -> None:
     await admin.say("/admin")
-    await admin.press("🔔 Уведомления")
+    await admin.press("📣 Рассылка")
+    await admin.press("🔔 Автоуведомления")
     await admin.press("➕ Новое уведомление")
     assert "⏸ Выключено" in admin.text() and "Через 30 мин" in admin.text()
     await admin.press("⏱ Через")
@@ -259,7 +260,8 @@ async def test_admin_sets_up_a_notification(admin: Chatter, sessionmaker) -> Non
 
 async def test_admin_test_send_text_editor_and_delete(admin: Chatter, sessionmaker) -> None:
     await admin.say("/admin")
-    await admin.press("🔔 Уведомления")
+    await admin.press("📣 Рассылка")
+    await admin.press("🔔 Автоуведомления")
     await admin.press("➕ Новое уведомление")
     await admin.press("👁 Прислать себе пример")
     assert "Пример отправлен" in " ".join(admin.alerts())
@@ -276,6 +278,6 @@ async def test_admin_test_send_text_editor_and_delete(admin: Chatter, sessionmak
     await admin.press("🗑 Удалить")
     await admin.press("Да, удалить")
     assert "Уведомлений: 0" in admin.text()
-    await admin.press("⬅️ В админку")
+    await admin.press("🏠 Админка")
     await admin.press("🎨 Тексты и кнопки")
     assert not any("Уведомление" in b for b in admin.buttons())

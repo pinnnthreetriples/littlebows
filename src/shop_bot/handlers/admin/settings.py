@@ -7,7 +7,6 @@ from shop_bot.handlers.admin.common import (
     AdminInput,
     adm,
     finish_input,
-    home,
     on_input,
     panel,
     section,
@@ -16,8 +15,10 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import admins
 from shop_bot.services.actions import normalize_url, valid_url
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import editor
 from shop_bot.services.render import Rendered, Rows
 
 # CryptoBot refuses an invoice living longer than 31 days (expires_in up to 2 678 400 s), or 0 s.
@@ -77,6 +78,18 @@ GROUPS = {
 GROUP_OF = {key: group for group, (_, keys) in GROUPS.items() for key in keys}
 
 
+def _pay_info(ctx: Ctx) -> str:
+    config = ctx.config
+    token = "задан" if config.cryptobot_token is not None else "не задан (CRYPTOBOT_TOKEN в .env)"
+    network = "тестовая" if "test" in config.cryptobot_api_base else "основная"
+    stars = "задан" if config.stars_bot_token is not None else "не задан (STARS_BOT_TOKEN в .env)"
+    return (
+        f"\nCryptoBot: токен {token}, сеть — {network}.\n"
+        f"Бот для оплаты звёздами: токен {stars}.\n"
+        "Токены хранятся только на сервере и здесь не показываются."
+    )
+
+
 async def group_panel(ctx: Ctx, group: str) -> Rendered:
     title, keys = GROUPS[group]
     values = await ctx.uow.settings.all()
@@ -92,15 +105,27 @@ async def group_panel(ctx: Ctx, group: str) -> Rendered:
                 )
             ]
         )
-    rows.append([cb("⬅️ К настройкам", adm("settings", value="groups"))])
-    return panel(f"{title}. Нажмите на строку, чтобы изменить.", rows)
+    rows.append([cb("⬅️ К настройкам", adm("settings"))])
+    text = f"{title}. Нажмите на строку, чтобы изменить."
+    return panel(text + (_pay_info(ctx) if group == "pay" else ""), rows)
 
 
-def groups_panel() -> Rendered:
-    rows: Rows = [[cb(title, adm("settings", value=key))] for key, (title, _) in GROUPS.items()]
-    rows.append([cb("🎨 Цвет и иконки кнопок — в «Тексты и кнопки»", adm("screens"))])
-    rows.append([cb("⬅️ В админку", home())])
-    return panel("⚙️ Настройки магазина. Выберите раздел.", rows)
+async def groups_panel(ctx: Ctx) -> Rendered:
+    reminder = "вкл" if await ctx.uow.settings.get_bool(editor.REMINDER) else "выкл"
+    rows: Rows = [
+        [cb(title, adm("settings", value=key)) for key, (title, _) in GROUPS.items()],
+        [cb(f"🔔 Напоминание об играх: {reminder} — в «🍀 Зона удачи»", adm("games"))],
+        [cb("💾 Резервная копия", adm("backup"))],
+    ]
+    if admins.is_main(ctx.config, ctx.user_id):
+        rows.append([cb("👮 Админы", adm("admins"))])
+    text = (
+        "⚙️ Настройки.\n\n"
+        f"🕒 Часовой пояс: {ctx.config.timezone} — по нему в 00:00 обновляется бесплатная попытка "
+        "в играх. Он задаётся на сервере (TIMEZONE в .env).\n"
+        "🔔 Напоминание о бесплатной попытке включается и выключается в «🍀 Зона удачи»."
+    )
+    return panel(text, rows)
 
 
 @section("settings")
@@ -109,7 +134,7 @@ async def settings_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if option is not None and data.action in {"toggle", "choice", "edit"}:
         return await _change(ctx, option, data)
     group = data.value if data.value in GROUPS else GROUP_OF.get(data.value)
-    return await group_panel(ctx, group) if group else groups_panel()
+    return await group_panel(ctx, group) if group else await groups_panel(ctx)
 
 
 async def _change(ctx: Ctx, option: Option, data: AdmCb) -> Rendered:

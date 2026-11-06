@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC
 
 from shop_bot.db.models.tariffs import FullAccessTariff, TariffPurchase
-from shop_bot.handlers.admin.common import home, panel, section
+from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.tariff_ask import (
     NAME_MAX,
@@ -58,7 +58,6 @@ async def list_panel(ctx: Ctx) -> Rendered:
         label = f"{_mark(tariff)} {name_of(tariff)} · {stars} · {price}"
         rows.append([cb(label, tariff_cb("item", tariff.id))])
     rows.append([cb("➕ Добавить тариф", tariff_cb("add"), "success")])
-    rows.append([cb("⬅️ В админку", home())])
     text = (
         "💎 Полный доступ — тарифы: за каждый покупатель получает свою ссылку на архив "
         "(например, на папку в Mega) и находит её потом в «📂МОЙ АРХИВ📂».\n\n"

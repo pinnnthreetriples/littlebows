@@ -19,7 +19,7 @@ from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.pay_screen import payment_screen
 from shop_bot.services.throttle import cooldown
-from shop_bot.webapp.keys import BOT, CONFIG, MAKER, STARS_BOT, TASKS, UOW, USER_ID
+from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, STARS_BOT, TASKS, UOW, USER_ID
 from shop_bot.webapp.ui_texts import ui_texts
 
 logger = logging.getLogger(__name__)
@@ -49,7 +49,7 @@ def _int(value: object, *, nullable: bool = False) -> int | None:
 async def get_state(request: web.Request) -> web.Response:
     config = request.app[CONFIG]
     body = await state(request[UOW], request[USER_ID], local_now(config))
-    admin = request[USER_ID] in config.admin_ids  # the editor's switch; the endpoints check too
+    admin = request[IS_ADMIN]  # the editor's switch; the endpoints check too
     return web.json_response({**body, "admin": admin, "lang": current(), "ui": ui_texts()})
 
 

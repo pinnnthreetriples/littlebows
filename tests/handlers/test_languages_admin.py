@@ -26,6 +26,7 @@ async def test_each_buyer_gets_the_broadcast_in_their_language(
         await buyer.say("/start")
     await admin.say("/admin")
     await admin.press("📣 Рассылка")
+    await admin.press("📨 Новая рассылка")
     await admin.say("Скидка 20%", message_id=501)
     await admin.press("🌐 Текст на другом языке")
     await admin.press("🇩🇪 Deutsch")

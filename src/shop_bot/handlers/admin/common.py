@@ -63,8 +63,25 @@ def back(section: str = "menu", action: str = "list", item_id: int = 0) -> list[
     return [cb("⬅️ Назад", adm(section, action, item_id))]
 
 
-def panel(text: str, rows: Rows) -> Rendered:
-    return Rendered(text=text, rows=admin_colored(rows))
+HOME_LABEL = "🏠 Админка"
+
+
+def _with_home(rows: Rows) -> Rows:
+    """Every admin screen can get back to the panel: «🏠 Админка» joins the last row when that
+    is a single «⬅️ …» button, otherwise it is a row of its own. Questions (they have «Отмена»)
+    and screens that already link to the panel are left alone."""
+    buttons = [b for row in rows for b in row]
+    if any(b.callback == home() or b.text.startswith("Отмена") for b in buttons):
+        return rows
+    button = cb(HOME_LABEL, home())
+    if rows and len(rows[-1]) == 1 and rows[-1][0].text.startswith("⬅️"):
+        return [*rows[:-1], [rows[-1][0], button]]
+    return [*rows, [button]]
+
+
+def panel(text: str, rows: Rows, *, top: bool = False) -> Rendered:
+    """An admin screen; `top` is the panel's own main menu, the one place without «🏠 Админка»."""
+    return Rendered(text=text, rows=admin_colored(rows if top else _with_home(rows)))
 
 
 async def expect(

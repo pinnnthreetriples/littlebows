@@ -33,17 +33,21 @@ class UserRepo:
         stmt = select(User).where(func.lower(User.username) == query.lower())
         return await self.session.scalar(stmt)
 
+    async def banned_count(self) -> int:
+        stmt = select(func.count()).select_from(User).where(User.banned.is_(True))
+        return int(await self.session.scalar(stmt) or 0)
+
     async def newest(self, limit: int, offset: int) -> list[User]:
         stmt = select(User).order_by(User.created_at.desc(), User.id.desc())
         return list((await self.session.scalars(stmt.limit(limit).offset(offset))).all())
 
     async def audience(self) -> list[int]:
-        stmt = select(User.id).where(User.blocked.is_(False))
+        stmt = select(User.id).where(User.blocked.is_(False), User.banned.is_(False))
         return list((await self.session.scalars(stmt)).all())
 
     async def audience_langs(self) -> list[tuple[int, str | None]]:
         """Who a broadcast reaches, with the language each one chose (None: not chosen)."""
-        stmt = select(User.id, User.lang).where(User.blocked.is_(False))
+        stmt = select(User.id, User.lang).where(User.blocked.is_(False), User.banned.is_(False))
         return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
 
     async def mark_blocked(self, user_ids: list[int]) -> None:
@@ -83,6 +87,11 @@ class UserRepo:
         )
         await self._reload(user_id)
 
+    async def set_banned(self, user_id: int, banned: bool) -> None:
+        user = await self.session.get(User, user_id)
+        if user is not None:
+            user.banned = banned
+
     async def take_try(self, user_id: int) -> bool:
         """Spends one bought try: True when there was one. One conditional statement, so of two
         parallel plays on the last try only one gets it."""
@@ -105,6 +114,7 @@ class UserRepo:
             select(User.id, User.lang)
             .where(
                 User.blocked.is_(False),
+                User.banned.is_(False),
                 User.luck_reminder.is_(True),
                 User.luck_reminded_on.is_distinct_from(day),
                 played,

@@ -39,7 +39,7 @@ async def main_view(ctx: Ctx) -> Rendered:
     rendered = await compose(
         ctx.uow, MAIN, admin=ctx.edit_mode, hide=frozenset(b.action for b in buttons)
     )
-    admin = ADMIN_BUTTON if ctx.user_id in ctx.config.admin_ids else None
+    admin = ADMIN_BUTTON if ctx.is_admin else None
     keys = build_rows([b for b in buttons if _opens_screen(b)], 0, {})
     rendered.reply_keyboard = main_keyboard(keys, admin)
     return rendered

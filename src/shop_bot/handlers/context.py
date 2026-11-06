@@ -26,6 +26,7 @@ class Ctx:
     config: Settings
     user_id: int
     edit_mode: bool
+    is_admin: bool = False
     arg: int = 0
     maker: Any = None
     stars_bot: Bot | None = None
@@ -78,6 +79,7 @@ def make_ctx(event: Message | CallbackQuery, data: dict, arg: int = 0) -> Ctx:
         config=data["config"],
         user_id=user.id if user else 0,
         edit_mode=data["edit_mode"],
+        is_admin=bool(data.get("is_admin")),
         arg=arg,
         maker=data.get("sessionmaker"),
         stars_bot=data.get("stars_bot"),

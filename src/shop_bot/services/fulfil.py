@@ -110,6 +110,7 @@ async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, 
     if invoice_id not in _alerted:
         _alerted.add(invoice_id)
         await to_admins(
+            uow,
             bot,
             config,
             f"⚠️ Оплаченный счёт №{invoice_id} ({invoice.kind}, {invoice.item}) от "

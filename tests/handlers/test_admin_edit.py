@@ -162,6 +162,7 @@ async def test_added_button_appears_for_client(
 
 async def test_edit_rows_toggle_from_admin_menu(admin: Chatter) -> None:
     await admin.say("/admin")
+    await admin.press("🎨 Тексты и кнопки")
     await admin.press("✏️ Правка прямо на экранах: вкл")
     assert "✏️ Правка прямо на экранах: выкл" in admin.buttons()
     await admin.say("/start")
@@ -174,10 +175,10 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
     assert any(getattr(k, "keyboard", None) for k in keyboards)
     await admin.say("⚙️ Админка")
     assert admin.text().startswith("⚙️ Админка магазина")
-    assert "🛒 За сутки: 0 покупок" in admin.text()
-    assert {"🎮 Игры", "🧾 Заказы", "👥 Пользователи", "⚙️ Настройки"} <= set(admin.buttons())
-    await admin.press("🎮 Игры")
-    await admin.press("⬅️ В админку")
+    assert "👥 Пользователей: 1" in admin.text()
+    assert {"🍀 Зона удачи", "👥 Пользователи", "⚙️ Настройки"} <= set(admin.buttons())
+    await admin.press("🍀 Зона удачи")
+    await admin.press("🏠 Админка")
     assert admin.text().startswith("⚙️ Админка магазина")
     await admin.press("🏠 Открыть магазин")
     assert admin.text().startswith("Добро пожаловать") and "✏️ Текст" in admin.buttons()
@@ -276,7 +277,7 @@ async def test_admin_buttons_are_red_and_shop_buttons_keep_their_look(
 ) -> None:
     await admin.say("/admin")
     styles = _styles(admin)
-    assert styles["🎮 Игры"] == "danger" and styles["⚙️ Настройки"] == "danger"
+    assert styles["🍀 Зона удачи"] == "danger" and styles["⚙️ Настройки"] == "danger"
     await client.say("/start")
     shop = _styles(client)
     assert "danger" not in shop.values()

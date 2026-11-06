@@ -62,6 +62,10 @@ class VideoRepo:
         orders, revenue = (await self.session.execute(stmt)).one()
         return int(orders), int(revenue)
 
+    async def issued_count(self, user_id: int) -> int:
+        stmt = select(func.count()).select_from(VideoIssue).where(VideoIssue.user_id == user_id)
+        return int(await self.session.scalar(stmt) or 0)
+
     async def issued(self, user_id: int) -> list[tuple[str, datetime]]:
         """Every link the user got (bought or won), newest first, with the time they got it."""
         stmt = (

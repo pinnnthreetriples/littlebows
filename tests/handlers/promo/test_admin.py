@@ -34,17 +34,17 @@ async def test_the_menu_leads_to_the_lists_with_their_counts(
         "➕ Создать",
         "🟢 Активные (1)",
         "⚪️ Выключенные / истёкшие (3)",
-        "⬅️ В админку",
+        "🏠 Админка",
     ]
     await admin.press("🟢 Активные")
-    assert admin.buttons() == ["ONE · 25% · 0/∞", "⬅️ Назад"]
+    assert admin.buttons() == ["ONE · 25% · 0/∞", "⬅️ Назад", "🏠 Админка"]
     await admin.press("⬅️ Назад")
     await admin.press("⚪️ Выключенные")
     labels = admin.buttons()
-    assert len(labels) == 4 and "⏸ TWO · 25% · 0/∞" in labels
+    assert len(labels) == 5 and "⏸ TWO · 25% · 0/∞" in labels
     assert "⌛ OLD · 25% · 0/∞" in labels and "🚫 ALL · 25% · 1/1" in labels
     await admin.press("⬅️ Назад")
-    await admin.press("⬅️ В админку")
+    await admin.press("🏠 Админка")
     assert "📣 Рассылка" in admin.buttons()  # back in the admin menu
 
 
@@ -179,6 +179,7 @@ async def test_the_card_shows_the_terms_and_its_buttons(
         "📊 Кто использовал",
         "🗑 Удалить",
         "⬅️ Назад",
+        "🏠 Админка",
     ]
 
 

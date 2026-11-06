@@ -114,6 +114,7 @@ async def stars_paid(
         logger.error("Stars payment not saved yet, the job keeps trying: %s", received)
         # Kept only in memory until the database answers: the admins get every detail now.
         await to_admins(
+            uow,
             bot,
             config,
             f"⚠️ База не приняла платёж звёздами, бот повторяет попытки: {received.total_amount} "
@@ -166,6 +167,7 @@ async def _manual_alert(
     payer = await who(uow, row.payer_id) if row.payer_id is not None else "неизвестен"
     why = f" ({problem})" if problem else ""
     await to_admins(
+        uow,
         bot,
         config,
         f"⚠️ Платёж звёздами не сопоставлен со счётом{why}: {row.total_amount} {row.currency}, "
@@ -190,6 +192,7 @@ async def settle_stars(uow: Uow, bot: Bot, config: Settings) -> None:
         if now - received_at > STUCK_AFTER and payment_id not in _alerted:
             _alerted.add(payment_id)
             await to_admins(
+                uow,
                 bot,
                 config,
                 f"⚠️ Платёж звёздами №{payment_id} не обрабатывается уже больше "

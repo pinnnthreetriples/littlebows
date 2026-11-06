@@ -7,11 +7,9 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import (
-    SECTIONS,
     AdminInput,
     adm,
     finish_input,
-    home,
     on_input,
     panel,
     section,
@@ -48,7 +46,7 @@ def _markup(draft: dict[str, Any]):
 async def _ask(ctx: Ctx, kind: str, prompt: str, **extra: str) -> Rendered:
     await ctx.state.set_state(AdminInput.value)
     await ctx.put(admin_input={"kind": kind, **extra})
-    cancel = home() if kind == "broadcast_msg" else adm("broadcast", "draft")
+    cancel = adm("broadcast") if kind == "broadcast_msg" else adm("broadcast", "draft")
     return panel(prompt, [[cb("Отмена", cancel)]])
 
 
@@ -82,13 +80,15 @@ async def _confirm(_ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
 
 async def _send(ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
     await _launch(ctx, draft)
-    return panel("Рассылка запущена. Пришлю отчёт, когда закончу.", [[cb("⬅️ Назад", home())]])
+    return panel(
+        "Рассылка запущена. Пришлю отчёт, когда закончу.", [[cb("⬅️ К рассылке", adm("broadcast"))]]
+    )
 
 
 async def _cancel(ctx: Ctx, draft: dict[str, Any], data: AdmCb) -> Rendered:
     await ctx.put(broadcast=None)
     await _forget(ctx.bot, draft)
-    return await SECTIONS["menu"](ctx, AdmCb(section="menu"))
+    return await menu_panel(ctx, AdmCb(section="broadcast"))
 
 
 async def _langs(_ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
@@ -150,13 +150,29 @@ DRAFT_ACTIONS = {
     "variant": _variant,
 }
 PROMPT_ACTIONS = {
-    "list": ("broadcast_msg", "Пришлите сообщение для рассылки: текст, фото или видео с подписью."),
+    "new": ("broadcast_msg", "Пришлите сообщение для рассылки: текст, фото или видео с подписью."),
     "links": ("broadcast_links", LINKS_HINT),
 }
 
 
+async def menu_panel(_ctx: Ctx, _data: AdmCb) -> Rendered:
+    rows: Rows = [
+        [cb("📨 Новая рассылка", adm("broadcast", "new"), "success")],
+        [cb("🔔 Автоуведомления", adm("notices"))],
+    ]
+    text = (
+        "📣 Рассылка.\n\n"
+        "📨 Новая рассылка — сообщение сразу всем пользователям, на их языках.\n"
+        "🔔 Автоуведомления — сообщения, которые бот присылает сам: например, скидка тем, "
+        "кто зашёл и ничего не купил."
+    )
+    return panel(text, rows)
+
+
 @section("broadcast")
 async def broadcast_section(ctx: Ctx, data: AdmCb) -> Rendered:
+    if data.action == "list":
+        return await menu_panel(ctx, data)
     if data.action in PROMPT_ACTIONS:
         return await _ask(ctx, *PROMPT_ACTIONS[data.action])
     draft = await _draft(ctx)
@@ -190,7 +206,9 @@ async def _run(ctx: Ctx, draft: dict[str, Any], targets: list[tuple[int, int]]) 
             uow = Uow(session)
             await uow.users.mark_blocked(report.blocked)
             await uow.commit()
-    await put_screen(ctx.bot, ctx.user_id, panel(report.text(), [[cb("⬅️ Назад", home())]]))
+    await put_screen(
+        ctx.bot, ctx.user_id, panel(report.text(), [[cb("⬅️ К рассылке", adm("broadcast"))]])
+    )
     await _forget(ctx.bot, draft)
 
 

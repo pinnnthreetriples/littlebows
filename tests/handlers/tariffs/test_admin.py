@@ -44,9 +44,9 @@ async def test_the_list_shows_every_tariff_with_its_status_and_prices(
         "⛔ Тариф 4 · ⭐ — · $ —",
         "⛔ Тариф 5 · ⭐ — · $ —",
         "➕ Добавить тариф",
-        "⬅️ В админку",
+        "🏠 Админка",
     ]
-    await admin.press("⬅️ В админку")
+    await admin.press("🏠 Админка")
     assert "💎 Полный доступ" in admin.buttons()
 
 
@@ -63,6 +63,7 @@ async def test_a_new_card_says_why_the_tariff_is_hidden_and_offers_every_edit(
         "📊 Покупки (0)",
         "🗑 Удалить",
         "⬅️ К тарифам",
+        "🏠 Админка",
     ]
 
 

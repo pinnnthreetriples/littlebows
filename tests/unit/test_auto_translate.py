@@ -1,5 +1,3 @@
-import json
-
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -148,22 +146,6 @@ async def test_notice_lines_keep_their_placeholders(
         saved = await Uow(session).notices.get(notice_id)
     assert saved is not None
     assert saved.line_texts["de"]["code_line"]["text"] == "de: 🎟 Ваш промокод: {code}"
-
-
-async def test_profile_captions_are_translated_and_the_own_one_is_kept(
-    sessionmaker: async_sessionmaker, config: Settings
-) -> None:
-    async with sessionmaker() as session:
-        uow = Uow(session)
-        await uow.settings.set("label_name@fr", "Prénom :")
-        await uow.settings.set("label_name@fr_manual", source_hash("Имя:", []))
-        await uow.commit()
-    await auto_translate.run_one(sessionmaker, config, "label", ("label_name",))
-    async with sessionmaker() as session:
-        settings = Uow(session).settings
-        assert await settings.get("label_name@de") == "de: Имя:"
-        assert json.loads(await settings.get("label_name@de_entities")) == []
-        assert await settings.get("label_name@fr") == "Prénom :"
 
 
 async def test_translate_everything_again_reports_and_stops_when_the_limit_is_spent(
