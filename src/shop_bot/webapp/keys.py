@@ -16,3 +16,4 @@ STARS_BOT = web.AppKey("stars_bot", Bot)  # absent when Stars are not set up
 TASKS = web.AppKey("tasks", set[asyncio.Task])
 UOW = web.RequestKey("uow", Uow)
 USER_ID = web.RequestKey("user_id", int)
+IS_ADMIN = web.RequestKey("is_admin", bool)

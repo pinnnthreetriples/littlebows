@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from shop_bot.db.models.shop import PromoCode, User
-from shop_bot.handlers.admin.common import adm, home, panel, section
+from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.promo_text import Terms, terms_lines
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb, nav_row
@@ -50,7 +50,6 @@ async def main_panel(ctx: Ctx) -> Rendered:
         [cb("➕ Создать", wizard_cb("new"), "success")],
         [cb(f"🟢 Активные ({len(active)})", promo_cb("act"))],
         [cb(f"⚪️ Выключенные / истёкшие ({len(other)})", promo_cb("off"))],
-        [cb("⬅️ В админку", home())],
     ]
     return panel(INTRO, rows)
 

@@ -151,7 +151,7 @@ def _example() -> Settings:
 
 
 def test_env_example_has_no_admin() -> None:
-    assert _example().admin_ids == frozenset()
+    assert _example().admin_ids == ()
 
 
 async def test_bot_refuses_to_start_without_admins(monkeypatch) -> None:

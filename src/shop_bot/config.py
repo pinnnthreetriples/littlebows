@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from functools import cached_property
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -8,11 +9,23 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 MYMEMORY_PUBLIC = "https://api.mymemory.translated.net/"
 
 
+@dataclass
+class AdminCache:
+    """The admins added in the bot (table `admins`), remembered between requests
+    (services/admins.py). `generation` moves on every change, so a read that started before a
+    change cannot store its stale answer."""
+
+    ids: frozenset[int] | None = None
+    generation: int = 0
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     bot_token: SecretStr
-    admin_ids: Annotated[frozenset[int], NoDecode] = Field(default=frozenset())
+    # The owner's Telegram IDs, in the order written: the FIRST one is the main admin, the only
+    # one who adds and removes the other admins in the bot (services/admins.py).
+    admin_ids: Annotated[tuple[int, ...], NoDecode] = Field(default=())
     admin_chat_id: int | None = None
     database_url: str = "sqlite+aiosqlite:///data/bot.db"
     timezone: str = "Europe/Moscow"
@@ -40,7 +53,11 @@ class Settings(BaseSettings):
     @classmethod
     def _split_ids(cls, value: object) -> object:
         if isinstance(value, str):
-            return frozenset(int(part) for part in value.replace(" ", "").split(",") if part)
+            value = [int(part) for part in value.replace(" ", "").split(",") if part]
+        if isinstance(value, set | frozenset):
+            value = sorted(value)
+        if isinstance(value, list | tuple):
+            return tuple(dict.fromkeys(value))  # no repeats, the order kept
         return value
 
     @field_validator(
@@ -57,6 +74,14 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_public(cls, value: object) -> object:
         return value or MYMEMORY_PUBLIC
+
+    @property
+    def main_admin_id(self) -> int | None:
+        return self.admin_ids[0] if self.admin_ids else None
+
+    @cached_property
+    def admin_cache(self) -> AdminCache:
+        return AdminCache()
 
     @cached_property
     def tz(self) -> ZoneInfo:

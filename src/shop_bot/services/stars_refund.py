@@ -35,7 +35,7 @@ async def stars_refunded(uow: Uow, bot: Bot, config: Settings, refund: RefundedP
         await uow.rollback()
         report = f"⚠️ {_head(refund)}. База не приняла возврат: проверьте заказ вручную."
     if report:
-        await to_admins(bot, config, report)
+        await to_admins(uow, bot, config, report)
 
 
 async def _apply(uow: Uow, refund: RefundedPayment) -> str:

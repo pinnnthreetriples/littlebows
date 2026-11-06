@@ -45,16 +45,13 @@
     "🔔 Напоминать": "🔔 Remind me"
   },
   "messages": {
-    "ID:": "ID:",
     "Вы уже использовали этот промокод.": "You have already used this promo code.",
     "Заказ №{id}": "Order #{id}",
-    "Имя:": "Name:",
     "Нажмите /start, чтобы начать.": "Press /start to begin.",
     "Не удалось проверить счёт. Попробуйте ещё раз через минуту.": "Could not check the invoice. Try again in a minute.",
     "Не удалось создать счёт. Попробуйте через минуту.": "Could not create the invoice. Try again in a minute.",
     "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.": "The payment has not arrived yet. If you have already paid, wait a couple of minutes.",
     "Платёжная система не отвечает. Проверьте чуть позже.": "The payment system is not responding. Check again a bit later.",
-    "Покупок:": "Purchases:",
     "Пользуйтесь кнопками под сообщениями или нажмите /start.": "Use the buttons under the messages or press /start.",
     "Промокод закончился.": "This promo code has run out.",
     "Слишком часто. Подождите пару секунд и нажмите ещё раз.": "Too often. Wait a couple of seconds and tap again.",
@@ -64,14 +61,10 @@
     "Счёт не найден. Создайте новый в магазине.": "Invoice not found. Create a new one in the shop.",
     "Счёт не найден. Создайте новый.": "Invoice not found. Create a new one.",
     "Такого промокода нет.": "There is no such promo code.",
-    "Тег:": "Username:",
     "Товар не помещается в сообщение, поэтому он отправлен отдельным файлом.": "The item does not fit in a message, so it was sent as a separate file.",
     "Эта кнопка устарела. Нажмите /start.": "This button is outdated. Press /start.",
     "Этот раздел пока не настроен.": "This section is not set up yet.",
     "Этот счёт уже оплачен или закрыт. Создайте новый в магазине.": "This invoice is already paid or closed. Create a new one in the shop.",
-    "выдан автоматически": "delivered automatically",
-    "выполнен": "completed",
-    "ждёт выдачи менеджером": "waiting for the manager to deliver",
     "⌛️ Срок промокода истёк.": "⌛️ The promo code has expired.",
     "⏳ Сгорит через: {time}": "⏳ Expires in: {time}",
     "✅ Промокод использован. Спасибо за покупку!": "✅ Promo code used. Thank you for your purchase!",
@@ -108,7 +101,6 @@
     "Этот товар больше недоступен.": "This item is no longer available.",
     "Этот тариф сейчас недоступен.": "This plan is not available right now.",
     "Ссылка на этот тариф ещё не добавлена.": "The link for this plan has not been added yet.",
-    "отменён": "cancelled",
     "Промокод выключен.": "This promo code is switched off.",
     "Этот промокод не действует для этого раздела.": "This promo code does not work for this section.",
     "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Too many wrong attempts. Try again in {minutes} min.",
@@ -179,6 +171,7 @@
     "Кости": "Dice",
     "Сапёр": "Minesweeper",
     "Призы": "Prizes",
-    "Это доступно только администраторам.": "This is for administrators only."
+    "Это доступно только администраторам.": "This is for administrators only.",
+    "🍀 Попыток в подарок: {count}": "🍀 Tries as a gift: {count}"
   }
 }

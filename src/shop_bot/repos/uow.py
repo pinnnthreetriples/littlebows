@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.games import GameRepo
 from shop_bot.repos.invoices import InvoiceRepo
 from shop_bot.repos.notices import NoticeRepo
@@ -20,6 +21,7 @@ class Uow:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.screens = ScreenRepo(session)
+        self.admins = AdminRepo(session)
         self.users = UserRepo(session)
         self.orders = OrderRepo(session)
         self.promos = PromoRepo(session)

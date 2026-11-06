@@ -5,7 +5,7 @@ from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import adm, finish_input, home, on_input, panel, section
+from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask, parse_price
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
@@ -62,7 +62,6 @@ async def card_panel(ctx: Ctx) -> Rendered:
             cb(f"⬇️ Минимум: {current.minimum}", videos_cb("set", "video_min")),
             cb(f"⬆️ Максимум: {current.maximum}", videos_cb("set", "video_max")),
         ],
-        [cb("⬅️ В админку", home())],
     ]
     return panel(text, rows)
 

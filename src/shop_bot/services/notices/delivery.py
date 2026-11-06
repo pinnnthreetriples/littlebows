@@ -11,6 +11,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.notices import AutoNotice, NoticeSend
 from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admins
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.messages import edit_by_id, send
@@ -30,10 +31,11 @@ FINAL = {"used", "expired", "plain"}
 async def run_notices(uow: Uow, bot: Bot, config: Settings) -> None:
     now = utc_now()
     budget = SENDS_PER_TICK
+    skip = await admins.all_ids(uow, config)  # admins are not the audience
     for notice in await uow.notices.enabled():
         if budget <= 0:
             break
-        users = await uow.notices.due_users(notice, now, config.admin_ids, budget)
+        users = await uow.notices.due_users(notice, now, skip, budget)
         for user_id in users:
             await deliver(uow, bot, config, notice, user_id)
         budget -= len(users)

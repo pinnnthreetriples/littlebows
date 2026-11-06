@@ -1,10 +1,10 @@
-"""«🎮 Игры»: the games, the price of a try (the same for every game), the reminder switch, and a
+"""«🍀 Зона удачи»: the games, the price of a try (the same for every game), the reminder switch, and a
 game's card with its prizes (a wheel sector is a prize: its videos, weight and chance)."""
 
 from collections.abc import Awaitable, Callable
 
 from shop_bot.db.models.games import Game
-from shop_bot.handlers.admin.common import home, panel, section
+from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import ask, game_cb, prize_cb, prize_line
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
@@ -37,10 +37,9 @@ async def list_panel(ctx: Ctx) -> Rendered:
         [cb(f"⭐ Цена попытки: {stars}", game_cb("price_stars"))],
         [cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))],
         [cb(f"🔔 Напоминание о бесплатной попытке: {'вкл' if on else 'выкл'}", game_cb("remind"))],
-        [cb("⬅️ В админку", home())],
     ]
     text = (
-        "🎮 Игры (зона удачи). В каждой игре у игрока одна бесплатная попытка в день — она "
+        "🍀 Зона удачи. В каждой игре у игрока одна бесплатная попытка в день — она "
         "обновляется в 00:00 по Москве; дальше он покупает попытки, цена одна на все игры. "
         "Приз — число видео из архива.\n\n"
         f"Попытка: ⭐ {stars} · {usd(cents)}. Покупают пакетами по 1, 5 и 10.\n"
@@ -80,7 +79,7 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
         line = prize_line(prize.videos_count, prize.weight, total, prize.title)
         rows.append([cb(line, prize_cb("item", prize.id))])
     rows.append([cb("➕ Приз", game_cb("padd", game.id), "success")])
-    rows.append([cb("⬅️ К играм", game_cb("list"))])
+    rows.append([cb("⬅️ К зоне удачи", game_cb("list"))])
     return panel(text, rows)
 
 

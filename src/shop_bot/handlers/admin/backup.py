@@ -1,6 +1,6 @@
 from aiogram.types import BufferedInputFile
 
-from shop_bot.handlers.admin.common import adm, home, panel, section
+from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -34,7 +34,7 @@ async def send_backup(ctx: Ctx, chat_id: int) -> int:
 async def backup_section(ctx: Ctx, data: AdmCb) -> Rendered:
     rows = [
         [cb("📦 Сделать копию сейчас", adm("backup", "make"), "success")],
-        [cb("⬅️ Назад", home())],
+        [cb("⬅️ К настройкам", adm("settings"))],
     ]
     if data.action == "make":
         await send_backup(ctx, ctx.user_id)

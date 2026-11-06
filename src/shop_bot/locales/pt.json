@@ -45,16 +45,13 @@
     "🔔 Напоминать": "🔔 Lembrar"
   },
   "messages": {
-    "ID:": "ID:",
     "Вы уже использовали этот промокод.": "Você já usou este código promocional.",
     "Заказ №{id}": "Pedido nº {id}",
-    "Имя:": "Nome:",
     "Нажмите /start, чтобы начать.": "Toque em /start para começar.",
     "Не удалось проверить счёт. Попробуйте ещё раз через минуту.": "Não foi possível verificar a fatura. Tente novamente em um minuto.",
     "Не удалось создать счёт. Попробуйте через минуту.": "Não foi possível criar a fatura. Tente em um minuto.",
     "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.": "O pagamento ainda não chegou. Se você já pagou, aguarde alguns minutos.",
     "Платёжная система не отвечает. Проверьте чуть позже.": "O sistema de pagamento não responde. Verifique um pouco mais tarde.",
-    "Покупок:": "Compras:",
     "Пользуйтесь кнопками под сообщениями или нажмите /start.": "Use os botões abaixo das mensagens ou toque em /start.",
     "Промокод закончился.": "Este código promocional esgotou.",
     "Слишком часто. Подождите пару секунд и нажмите ещё раз.": "Rápido demais. Aguarde alguns segundos e toque novamente.",
@@ -64,14 +61,10 @@
     "Счёт не найден. Создайте новый в магазине.": "Fatura não encontrada. Crie uma nova na loja.",
     "Счёт не найден. Создайте новый.": "Fatura não encontrada. Crie uma nova.",
     "Такого промокода нет.": "Esse código promocional não existe.",
-    "Тег:": "Usuário:",
     "Товар не помещается в сообщение, поэтому он отправлен отдельным файлом.": "O produto não cabe em uma mensagem, por isso foi enviado como arquivo separado.",
     "Эта кнопка устарела. Нажмите /start.": "Este botão está desatualizado. Toque em /start.",
     "Этот раздел пока не настроен.": "Esta seção ainda não foi configurada.",
     "Этот счёт уже оплачен или закрыт. Создайте новый в магазине.": "Esta fatura já foi paga ou encerrada. Crie uma nova na loja.",
-    "выдан автоматически": "entregue automaticamente",
-    "выполнен": "concluído",
-    "ждёт выдачи менеджером": "aguardando entrega pelo gerente",
     "⌛️ Срок промокода истёк.": "⌛️ O código promocional expirou.",
     "⏳ Сгорит через: {time}": "⏳ Expira em: {time}",
     "✅ Промокод использован. Спасибо за покупку!": "✅ Código promocional usado. Obrigado pela compra!",
@@ -108,7 +101,6 @@
     "Этот товар больше недоступен.": "Este item não está mais disponível.",
     "Этот тариф сейчас недоступен.": "Este plano não está disponível no momento.",
     "Ссылка на этот тариф ещё не добавлена.": "O link deste plano ainda não foi adicionado.",
-    "отменён": "cancelado",
     "Промокод выключен.": "Este código promocional está desativado.",
     "Этот промокод не действует для этого раздела.": "Este código promocional não vale para esta seção.",
     "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Muitas tentativas incorretas. Tente novamente em {minutes} min.",
@@ -179,6 +171,7 @@
     "Кости": "Dados",
     "Сапёр": "Campo minado",
     "Призы": "Prêmios",
-    "Это доступно только администраторам.": "Apenas para administradores."
+    "Это доступно только администраторам.": "Apenas para administradores.",
+    "🍀 Попыток в подарок: {count}": "🍀 Tentativas de presente: {count}"
   }
 }

@@ -37,6 +37,7 @@ class NoticeRepo:
         """Users the rule should reach now, those who joined first going first."""
         stmt = select(User.id).where(
             User.blocked.is_(False),
+            User.banned.is_(False),
             User.created_at <= now - timedelta(minutes=notice.delay_minutes),
             User.id.not_in(list(skip)),
             ~exists().where(NoticeSend.notice_id == notice.id, NoticeSend.user_id == User.id),

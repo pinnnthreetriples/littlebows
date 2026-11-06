@@ -5,17 +5,17 @@ import logging
 from aiohttp import web
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.webapp.auth import InitDataError, validate_init_data
-from shop_bot.webapp.keys import CONFIG, MAKER, UOW, USER_ID
+from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
 
 SCHEME = "tma "
 ADMIN_PATH = "/api/admin/"
 UNAUTHORIZED = mark("Откройте игры из бота.")
-BLOCKED = mark("Доступ закрыт.")
 FORBIDDEN = mark("Это доступно только администраторам.")
 FAILED = mark("Что-то пошло не так, попробуйте ещё раз")
 
@@ -42,11 +42,14 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
             return web.json_response(
                 {"error": "unauthorized", "message": t(UNAUTHORIZED)}, status=401
             )
-    if request.path.startswith(ADMIN_PATH) and web_user.id not in app[CONFIG].admin_ids:
-        with using(BASE):
-            return web.json_response({"error": "forbidden", "message": t(FORBIDDEN)}, status=403)
     async with app[MAKER]() as session:
         uow = Uow(session)
+        is_admin = await admins.is_admin(uow, app[CONFIG], web_user.id)
+        if request.path.startswith(ADMIN_PATH) and not is_admin:
+            with using(BASE):
+                return web.json_response(
+                    {"error": "forbidden", "message": t(FORBIDDEN)}, status=403
+                )
         record = await uow.users.get(web_user.id)
         if record is None:
             record, _ = await uow.users.touch(
@@ -54,9 +57,10 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
             )
             await uow.commit()
         with using(record.lang or guess(web_user.language_code)):
-            if record.blocked:
-                return web.json_response({"error": "blocked", "message": t(BLOCKED)}, status=403)
-            request[UOW], request[USER_ID] = uow, web_user.id
+            if record.blocked or (record.banned and not is_admin):
+                message = t(admins.BLOCKED)
+                return web.json_response({"error": "blocked", "message": message}, status=403)
+            request[UOW], request[USER_ID], request[IS_ADMIN] = uow, web_user.id, is_admin
             return await _answer(request, handler, uow)
 
 

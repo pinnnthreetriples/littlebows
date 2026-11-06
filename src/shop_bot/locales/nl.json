@@ -45,16 +45,13 @@
     "🔔 Напоминать": "🔔 Herinneren"
   },
   "messages": {
-    "ID:": "ID:",
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
     "Заказ №{id}": "Bestelling #{id}",
-    "Имя:": "Naam:",
     "Нажмите /start, чтобы начать.": "Druk op /start om te beginnen.",
     "Не удалось проверить счёт. Попробуйте ещё раз через минуту.": "De factuur kon niet worden gecontroleerd. Probeer het over een minuut opnieuw.",
     "Не удалось создать счёт. Попробуйте через минуту.": "De factuur kon niet worden aangemaakt. Probeer het over een minuut.",
     "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.": "De betaling is nog niet binnen. Heeft u al betaald, wacht dan een paar minuten.",
     "Платёжная система не отвечает. Проверьте чуть позже.": "Het betaalsysteem reageert niet. Controleer het later opnieuw.",
-    "Покупок:": "Aankopen:",
     "Пользуйтесь кнопками под сообщениями или нажмите /start.": "Gebruik de knoppen onder de berichten of druk op /start.",
     "Промокод закончился.": "Deze promocode is op.",
     "Слишком часто. Подождите пару секунд и нажмите ещё раз.": "Te vaak. Wacht een paar seconden en tik opnieuw.",
@@ -64,14 +61,10 @@
     "Счёт не найден. Создайте новый в магазине.": "Factuur niet gevonden. Maak een nieuwe aan in de winkel.",
     "Счёт не найден. Создайте новый.": "Factuur niet gevonden. Maak een nieuwe aan.",
     "Такого промокода нет.": "Deze promocode bestaat niet.",
-    "Тег:": "Gebruikersnaam:",
     "Товар не помещается в сообщение, поэтому он отправлен отдельным файлом.": "Het product past niet in een bericht en is daarom als apart bestand verzonden.",
     "Эта кнопка устарела. Нажмите /start.": "Deze knop is verouderd. Druk op /start.",
     "Этот раздел пока не настроен.": "Dit onderdeel is nog niet ingesteld.",
     "Этот счёт уже оплачен или закрыт. Создайте новый в магазине.": "Deze factuur is al betaald of gesloten. Maak een nieuwe aan in de winkel.",
-    "выдан автоматически": "automatisch geleverd",
-    "выполнен": "voltooid",
-    "ждёт выдачи менеджером": "wacht op levering door de manager",
     "⌛️ Срок промокода истёк.": "⌛️ De promocode is verlopen.",
     "⏳ Сгорит через: {time}": "⏳ Verloopt over: {time}",
     "✅ Промокод использован. Спасибо за покупку!": "✅ Promocode gebruikt. Bedankt voor je aankoop!",
@@ -108,7 +101,6 @@
     "Этот товар больше недоступен.": "Dit artikel is niet meer beschikbaar.",
     "Этот тариф сейчас недоступен.": "Dit abonnement is op dit moment niet beschikbaar.",
     "Ссылка на этот тариф ещё не добавлена.": "De link voor dit abonnement is nog niet toegevoegd.",
-    "отменён": "geannuleerd",
     "Промокод выключен.": "Deze promocode is uitgeschakeld.",
     "Этот промокод не действует для этого раздела.": "Deze promocode geldt niet voor dit onderdeel.",
     "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Te veel onjuiste pogingen. Probeer het over {minutes} min. opnieuw.",
@@ -179,6 +171,7 @@
     "Кости": "Dobbelstenen",
     "Сапёр": "Mijnenveger",
     "Призы": "Prijzen",
-    "Это доступно только администраторам.": "Alleen voor beheerders."
+    "Это доступно только администраторам.": "Alleen voor beheerders.",
+    "🍀 Попыток в подарок: {count}": "🍀 Pogingen cadeau: {count}"
   }
 }

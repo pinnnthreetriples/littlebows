@@ -45,16 +45,13 @@
     "🔔 Напоминать": "🔔 Hatırlat"
   },
   "messages": {
-    "ID:": "ID:",
     "Вы уже использовали этот промокод.": "Bu promosyon kodunu zaten kullandınız.",
     "Заказ №{id}": "Sipariş #{id}",
-    "Имя:": "Ad:",
     "Нажмите /start, чтобы начать.": "Başlamak için /start'a basın.",
     "Не удалось проверить счёт. Попробуйте ещё раз через минуту.": "Fatura kontrol edilemedi. Bir dakika sonra tekrar deneyin.",
     "Не удалось создать счёт. Попробуйте через минуту.": "Fatura oluşturulamadı. Bir dakika sonra deneyin.",
     "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.": "Ödeme henüz ulaşmadı. Ödediyseniz birkaç dakika bekleyin.",
     "Платёжная система не отвечает. Проверьте чуть позже.": "Ödeme sistemi yanıt vermiyor. Biraz sonra kontrol edin.",
-    "Покупок:": "Alışverişler:",
     "Пользуйтесь кнопками под сообщениями или нажмите /start.": "Mesajların altındaki düğmeleri kullanın veya /start'a basın.",
     "Промокод закончился.": "Bu promosyon kodu tükendi.",
     "Слишком часто. Подождите пару секунд и нажмите ещё раз.": "Çok sık. Birkaç saniye bekleyip tekrar dokunun.",
@@ -64,14 +61,10 @@
     "Счёт не найден. Создайте новый в магазине.": "Fatura bulunamadı. Mağazada yenisini oluşturun.",
     "Счёт не найден. Создайте новый.": "Fatura bulunamadı. Yenisini oluşturun.",
     "Такого промокода нет.": "Böyle bir promosyon kodu yok.",
-    "Тег:": "Kullanıcı adı:",
     "Товар не помещается в сообщение, поэтому он отправлен отдельным файлом.": "Ürün bir mesaja sığmadığı için ayrı bir dosya olarak gönderildi.",
     "Эта кнопка устарела. Нажмите /start.": "Bu düğme eskidi. /start'a basın.",
     "Этот раздел пока не настроен.": "Bu bölüm henüz ayarlanmadı.",
     "Этот счёт уже оплачен или закрыт. Создайте новый в магазине.": "Bu fatura zaten ödendi veya kapatıldı. Mağazada yenisini oluşturun.",
-    "выдан автоматически": "otomatik teslim edildi",
-    "выполнен": "tamamlandı",
-    "ждёт выдачи менеджером": "yöneticinin teslimatını bekliyor",
     "⌛️ Срок промокода истёк.": "⌛️ Promosyon kodunun süresi doldu.",
     "⏳ Сгорит через: {time}": "⏳ Süresinin dolmasına: {time}",
     "✅ Промокод использован. Спасибо за покупку!": "✅ Promosyon kodu kullanıldı. Alışverişiniz için teşekkürler!",
@@ -108,7 +101,6 @@
     "Этот товар больше недоступен.": "Bu ürün artık mevcut değil.",
     "Этот тариф сейчас недоступен.": "Bu paket şu anda mevcut değil.",
     "Ссылка на этот тариф ещё не добавлена.": "Bu paketin bağlantısı henüz eklenmedi.",
-    "отменён": "iptal edildi",
     "Промокод выключен.": "Bu promosyon kodu kapalı.",
     "Этот промокод не действует для этого раздела.": "Bu promosyon kodu bu bölümde geçerli değil.",
     "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Çok fazla hatalı deneme. {minutes} dk sonra tekrar deneyin.",
@@ -179,6 +171,7 @@
     "Кости": "Zar",
     "Сапёр": "Mayın Tarlası",
     "Призы": "Ödüller",
-    "Это доступно только администраторам.": "Bu yalnızca yöneticiler içindir."
+    "Это доступно только администраторам.": "Bu yalnızca yöneticiler içindir.",
+    "🍀 Попыток в подарок: {count}": "🍀 Hediye deneme hakkı: {count}"
   }
 }

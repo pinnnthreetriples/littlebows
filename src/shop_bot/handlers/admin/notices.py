@@ -6,7 +6,7 @@ from typing import Any
 from aiogram.types import Message
 
 from shop_bot.db.models.notices import AutoNotice
-from shop_bot.handlers.admin.common import adm, finish_input, home, on_input, panel, section
+from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.notice_inputs import FIELDS, ask_field
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
@@ -40,7 +40,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
         [cb(f"{'✅' if n.enabled else '⏸'} {n.title}", _go("item", n.id))] for n in notices
     ]
     rows.append([cb("➕ Новое уведомление", _go("new"), "success")])
-    rows.append([cb("⬅️ В админку", home())])
+    rows.append([cb("⬅️ К рассылке", adm("broadcast"))])
     return panel(f"{INTRO}\n\nУведомлений: {len(notices)}.", rows)
 
 

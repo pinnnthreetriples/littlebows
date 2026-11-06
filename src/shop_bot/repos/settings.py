@@ -15,14 +15,6 @@ DEFAULTS: dict[str, str] = {
     "game_try_price_cents": "50",
     "game_try_price_stars": "25",
     "luck_reminder_enabled": "1",
-    "label_name": "Имя:",
-    "label_name_entities": "[]",
-    "label_id": "ID:",
-    "label_id_entities": "[]",
-    "label_tag": "Тег:",
-    "label_tag_entities": "[]",
-    "label_purchases": "Покупок:",
-    "label_purchases_entities": "[]",
 }
 
 

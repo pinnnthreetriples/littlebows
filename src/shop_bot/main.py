@@ -17,6 +17,7 @@ from shop_bot.handlers import build_router
 from shop_bot.handlers.stars import build_stars_router
 from shop_bot.middlewares.context import ContextMiddleware
 from shop_bot.redact import RedactTokens
+from shop_bot.repos.uow import Uow
 from shop_bot.services.commands import setup_commands
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
@@ -91,7 +92,9 @@ async def run() -> None:
     storage = DbStorage()
     SLOTS.bind(storage, bot.id)
     dp = build_dispatcher(config, sessionmaker, stars_bot, storage)
-    await setup_commands(bot, config)
+    async with sessionmaker() as session:
+        added = await Uow(session).admins.ids()
+    await setup_commands(bot, config, added)
     jobs = asyncio.create_task(run_forever(bot, sessionmaker, config))
     timers = asyncio.create_task(run_ticker(bot, sessionmaker))
     stars = None

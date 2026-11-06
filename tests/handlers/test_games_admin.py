@@ -7,7 +7,7 @@ from tests.handlers.harness import Chatter
 
 async def _open_games(admin: Chatter) -> None:
     await admin.say("/admin")
-    await admin.press("🎮 Игры")
+    await admin.press("🍀 Зона удачи")
 
 
 async def _open_wheel(admin: Chatter) -> None:

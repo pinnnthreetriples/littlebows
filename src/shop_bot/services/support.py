@@ -21,7 +21,7 @@ async def forward(bot: Bot, config: Settings, uow: Uow, message: Message, user_i
     header = f"💬 Сообщение в поддержку от {await who(uow, user_id)}"
     answer = [[BtnSpec("💬 Ответить", url=f"tg://user?id={user_id}")]]
     delivered = False
-    for chat_id in admin_targets(config):
+    for chat_id in await admin_targets(uow, config):
         try:
             await bot.send_message(chat_id, header, reply_markup=to_markup(answer))
             await bot.copy_message(chat_id, message.chat.id, message.message_id)
