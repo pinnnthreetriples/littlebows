@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 Source = tuple[str, list[dict]]
 Result = dict[str, dict[str, Any]]
 LINES = ("code_line", "timer_line", "expired_line", "used_line")
-LABEL_KEYS = ("label_name", "label_id", "label_tag", "label_purchases", "label_promo")
+LABEL_KEYS = ("label_name", "label_id", "label_tag", "label_purchases")
 
 
 @dataclass(frozen=True)
