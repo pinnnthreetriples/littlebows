@@ -6,7 +6,6 @@ from aiohttp import web
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games.play import Shortfall
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.webapp.auth import InitDataError, validate_init_data
 from shop_bot.webapp.keys import CONFIG, MAKER, UOW, USER_ID
@@ -63,8 +62,6 @@ async def _answer(request: web.Request, handler, uow: Uow) -> web.StreamResponse
         return response
     except Notice as notice:
         return _notice(str(notice))
-    except Shortfall as short:
-        return web.json_response({"error": "shortfall", "need_cents": short.need_cents}, status=402)
     except web.HTTPException:
         raise
     except Exception:

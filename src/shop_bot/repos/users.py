@@ -1,21 +1,7 @@
-from typing import Any
-
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.shop import BalanceOp, OpKind, User
-
-# No balance and no single movement goes beyond $10 billion: far above any real sum, far below
-# SQLite's 64-bit integers, so `balance + delta` can never overflow into a REAL.
-BALANCE_MAX = 10**12
-
-
-class InsufficientFunds(Exception):
-    """A debit larger than the balance; nothing was changed."""
-
-
-class BalanceLimit(Exception):
-    """An amount or a resulting balance beyond BALANCE_MAX; nothing was changed."""
+from shop_bot.db.models.shop import User
 
 
 class UserRepo:
@@ -45,89 +31,6 @@ class UserRepo:
             return await self.session.get(User, int(query))
         stmt = select(User).where(func.lower(User.username) == query.lower())
         return await self.session.scalar(stmt)
-
-    async def add_balance(
-        self,
-        user_id: int,
-        amount: int,
-        *,
-        kind: OpKind,
-        topup_id: int | None = None,
-        order_id: int | None = None,
-        admin_id: int | None = None,
-        note: str | None = None,
-    ) -> BalanceOp | None:
-        """The only way to move a balance: credit (amount > 0) or debit (amount < 0) and record
-        the movement in the same transaction; the caller commits. A debit beyond the balance
-        raises InsufficientFunds, an amount or balance beyond BALANCE_MAX raises BalanceLimit;
-        neither changes anything. Returns None when nothing was recorded: a zero amount or an
-        unknown user. A credit first pays off the user's debt, recorded as its own "debt"
-        movement."""
-        refs = {"topup_id": topup_id, "order_id": order_id, "admin_id": admin_id, "note": note}
-        op = await self._move(user_id, amount, kind, refs)
-        if op is not None and amount > 0:
-            await self._pay_debt(user_id)
-        return op
-
-    async def take_back(
-        self, user_id: int, amount: int, *, kind: OpKind, refs: dict[str, Any]
-    ) -> int:
-        """Debits `amount`, never below zero: the part the balance cannot cover becomes a debt.
-        Returns that debt."""
-        # A no-op write takes SQLite's write lock and reads the row, so the clamp below is exact.
-        locked = update(User).where(User.id == user_id).values(id=User.id)
-        balance = await self.session.scalar(locked.returning(User.balance_cents))
-        if balance is None or amount <= 0:
-            return 0
-        taken = min(balance, amount)
-        await self._move(user_id, -taken, kind, refs)
-        debt = amount - taken
-        if debt:
-            await self.session.execute(
-                update(User).where(User.id == user_id).values(debt_cents=User.debt_cents + debt)
-            )
-        return debt
-
-    async def _pay_debt(self, user_id: int) -> None:
-        # Runs right after a credit's UPDATE, so this transaction already holds the write lock.
-        row = (
-            await self.session.execute(
-                select(User.balance_cents, User.debt_cents).where(User.id == user_id)
-            )
-        ).first()
-        if row is None or row[1] <= 0 or row[0] <= 0:
-            return
-        paid = min(row[0], row[1])
-        await self.session.execute(
-            update(User).where(User.id == user_id).values(debt_cents=User.debt_cents - paid)
-        )
-        await self._move(user_id, -paid, "debt", {"note": None})
-
-    async def _move(
-        self, user_id: int, delta: int, kind: OpKind, refs: dict[str, Any]
-    ) -> BalanceOp | None:
-        if delta == 0:
-            return None
-        if abs(delta) > BALANCE_MAX:
-            raise BalanceLimit
-        new_balance = User.balance_cents + delta
-        stmt = update(User).where(User.id == user_id, new_balance >= 0, new_balance <= BALANCE_MAX)
-        after = await self.session.scalar(
-            stmt.values(balance_cents=new_balance).returning(User.balance_cents)
-        )
-        if after is None:
-            current = await self.session.scalar(
-                select(User.balance_cents).where(User.id == user_id)
-            )
-            if current is None:
-                return None
-            raise BalanceLimit if delta > 0 else InsufficientFunds
-        op = BalanceOp(
-            user_id=user_id, delta_cents=delta, balance_after_cents=after, kind=kind, **refs
-        )
-        self.session.add(op)
-        await self.session.flush()
-        return op
 
     async def newest(self, limit: int, offset: int) -> list[User]:
         stmt = select(User).order_by(User.created_at.desc(), User.id.desc())

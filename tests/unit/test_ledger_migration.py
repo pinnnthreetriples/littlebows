@@ -6,9 +6,11 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
-from shop_bot.db.migrate import ALEMBIC_INI, upgrade
+from shop_bot.db.migrate import ALEMBIC_INI
+from tests.unit.test_migrations import _up
 
 BEFORE = "a4f19c7e2b60"
+LEDGER = "f3b8d27a5c19"
 PROFILE = ["sys:orders", "sys:promo", "screen:main"]
 
 
@@ -48,8 +50,8 @@ def _profile_actions(db: Path) -> list[str]:
 
 async def test_existing_balances_get_an_opening_op(tmp_path: Path) -> None:
     db, url = await _old_db(tmp_path)
-    await upgrade(url)
-    await upgrade(url)  # a second run changes nothing
+    await _up(url, LEDGER)
+    await _up(url, LEDGER)  # a second run changes nothing
     with closing(sqlite3.connect(db)) as conn:
         ops = conn.execute(
             "SELECT user_id, delta_cents, balance_after_cents, kind, note, created_at"
@@ -69,13 +71,11 @@ async def test_existing_balances_get_an_opening_op(tmp_path: Path) -> None:
 
 async def test_history_button_and_screen_are_added(tmp_path: Path) -> None:
     db, url = await _old_db(tmp_path)
-    await upgrade(url)
-    # Head also has the languages migration, which puts «🌐 Язык» above «Назад».
+    await _up(url, LEDGER)
     assert _profile_actions(db) == [
         "sys:orders",
         "sys:balance_history",
         "sys:promo",
-        "sys:language",
         "screen:main",
     ]
     with closing(sqlite3.connect(db)) as conn:
@@ -88,7 +88,7 @@ async def test_history_button_and_screen_are_added(tmp_path: Path) -> None:
 
 async def test_downgrade_removes_the_journal_screen_and_button(tmp_path: Path) -> None:
     db, url = await _old_db(tmp_path)
-    await upgrade(url)
+    await _up(url, LEDGER)
     await asyncio.to_thread(command.downgrade, _config(url), BEFORE)
     assert _profile_actions(db) == PROFILE
     with closing(sqlite3.connect(db)) as conn:
@@ -99,5 +99,5 @@ async def test_downgrade_removes_the_journal_screen_and_button(tmp_path: Path) -
     assert "balance_ops" not in tables and screens == []
     assert balances == [(1, 700), (2, 0), (3, 55)]
     assert [r[0] for r in rows] == [0, 1, 2]
-    await upgrade(url)  # and it goes up again
+    await _up(url, LEDGER)  # and it goes up again
     assert _profile_actions(db)[1] == "sys:balance_history"

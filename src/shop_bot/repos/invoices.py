@@ -1,0 +1,88 @@
+from datetime import datetime
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from shop_bot.db.models.invoices import Invoice
+
+# Money that really arrives is honoured even on an invoice that expired or was cancelled.
+PAYABLE = ("pending", "expired", "cancelled")
+# What the CryptoBot poller still asks about; "expired" is terminal.
+POLLED = ("pending", "cancelled")
+
+
+class InvoiceRepo:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def add(self, invoice: Invoice) -> Invoice:
+        self.session.add(invoice)
+        await self.session.flush()
+        return invoice
+
+    async def get(self, invoice_id: int) -> Invoice | None:
+        return await self.session.get(Invoice, invoice_id)
+
+    async def by_charge(self, charge_id: str) -> Invoice | None:
+        stmt = select(Invoice).where(Invoice.stars_charge_id == charge_id)
+        return await self.session.scalar(stmt)
+
+    async def open_for(self, user_id: int) -> list[Invoice]:
+        """The user's unpaid invoices, newest first."""
+        stmt = (
+            select(Invoice)
+            .where(Invoice.user_id == user_id, Invoice.status == "pending")
+            .order_by(Invoice.id.desc())
+        )
+        return list((await self.session.scalars(stmt)).all())
+
+    async def pending_crypto(self) -> list[Invoice]:
+        stmt = select(Invoice).where(
+            Invoice.method == "cryptobot",
+            Invoice.status.in_(POLLED),
+            Invoice.external_id.is_not(None),
+        )
+        return list((await self.session.scalars(stmt)).all())
+
+    async def paid_undelivered(self) -> list[Invoice]:
+        """Paid, goods not given yet (a failed delivery, a restart in between), oldest first."""
+        stmt = select(Invoice).where(Invoice.status == "paid").order_by(Invoice.id)
+        return list((await self.session.scalars(stmt)).all())
+
+    async def unannounced(self, since: datetime) -> list[Invoice]:
+        """Delivered, but the buyer's message may not have gone out; recent ones only."""
+        stmt = select(Invoice).where(
+            Invoice.status == "delivered",
+            Invoice.notified_at.is_(None),
+            Invoice.delivered_at >= since,
+        )
+        return list((await self.session.scalars(stmt.order_by(Invoice.id))).all())
+
+    async def expire(self, invoice_id: int) -> None:
+        """Only an unpaid invoice expires: a payment settled meanwhile must stay paid."""
+        stmt = update(Invoice).where(Invoice.id == invoice_id, Invoice.status.in_(POLLED))
+        await self.session.execute(stmt.values(status="expired"))
+
+    async def expire_stars(self, now: datetime) -> None:
+        """Stars invoices past their lifetime: pre-checkout refuses them from then on, a payment
+        already on its way is still settled (expired is payable)."""
+        stmt = update(Invoice).where(
+            Invoice.method == "stars", Invoice.status == "pending", Invoice.expires_at < now
+        )
+        await self.session.execute(stmt.values(status="expired"))
+
+    async def release(self, invoice_id: int) -> None:
+        """The buyer left an unpaid invoice for a newer one; a payment settled meanwhile stays."""
+        stmt = update(Invoice).where(Invoice.id == invoice_id, Invoice.status == "pending")
+        await self.session.execute(stmt.values(status="cancelled"))
+
+    async def claim(self, invoice_id: int, allowed: tuple[str, ...], **values: object) -> bool:
+        """Moves the row out of an `allowed` status in one statement: True for exactly one caller,
+        in any process."""
+        stmt = update(Invoice).where(Invoice.id == invoice_id, Invoice.status.in_(allowed))
+        result = await self.session.execute(stmt.values(**values))
+        return bool(getattr(result, "rowcount", 0) == 1)
+
+    async def mark_announced(self, invoice_id: int, now: datetime) -> None:
+        stmt = update(Invoice).where(Invoice.id == invoice_id, Invoice.notified_at.is_(None))
+        await self.session.execute(stmt.values(notified_at=now))

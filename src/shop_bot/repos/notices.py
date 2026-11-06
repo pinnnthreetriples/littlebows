@@ -5,7 +5,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.notices import AutoNotice, NoticeSend
-from shop_bot.db.models.shop import Order, PromoCode, TopUp, User
+from shop_bot.db.models.shop import Order, PromoCode, User
 from shop_bot.repos.orders import PAID_STATUSES
 
 
@@ -13,7 +13,6 @@ def _stop_clauses(stop_on: Collection[str]) -> list:
     """`stop_on` kinds the user has done since joining: any of them and the rule stays silent."""
     done = {
         "order": exists().where(Order.user_id == User.id, Order.status.in_(PAID_STATUSES)),
-        "topup": exists().where(TopUp.user_id == User.id, TopUp.status == "paid"),
     }
     return [~clause for kind, clause in done.items() if kind in stop_on]
 

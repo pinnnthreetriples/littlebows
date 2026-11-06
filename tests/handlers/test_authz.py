@@ -1,16 +1,12 @@
-"""What a non-admin can and cannot reach with forged callback data, and refunds vs goods."""
-
-from typing import get_args
+"""What a non-admin can and cannot reach with forged callback data."""
 
 import pytest
 from sqlalchemy import select
 
 from shop_bot.config import Settings
-from shop_bot.db.models.shop import Order, TopUp
-from shop_bot.handlers.user.navigation import STALE_TOPUP
-from shop_bot.keyboards.callbacks import AdmCb, EditCb, NavCb, OrderCb, SysCb, TopUpMethod
-from shop_bot.repos.uow import Uow
-from shop_bot.services.topup import METHODS
+from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.shop import Order
+from shop_bot.keyboards.callbacks import AdmCb, EditCb, NavCb, OrderCb, SysCb
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 from tests.handlers.video_helpers import LINK, buy_video
@@ -30,16 +26,11 @@ def config() -> Settings:
     )
 
 
-def test_callback_methods_are_the_topup_methods() -> None:
-    assert set(get_args(TopUpMethod)) == set(METHODS)
-
-
 @pytest.mark.parametrize(
     ("data", "alert"),
     [
-        ("am:500:x", STALE_TOPUP),  # top-up buttons that no longer unpack get their own hint
-        ("am:-5:cryptobot", STALE_TOPUP),
-        ("am:-5:crypto", STALE_TOPUP),
+        ("am:500:x", OUTDATED),  # buttons of the retired top-up
+        ("pr:5", OUTDATED),
         ("s:order:" + "9" * 40, OUTDATED),
         ("o:-1", OUTDATED),
         ("p:abc", OUTDATED),
@@ -55,26 +46,20 @@ async def test_forged_values_get_the_outdated_alert(client: Chatter, data: str, 
 @pytest.mark.parametrize(
     "data",
     [
-        AdmCb(section="clients", action="balance", item_id=USER_ID).pack(),
-        AdmCb(section="orders", action="refundok", item_id=1).pack(),
+        AdmCb(section="clients", action="item", item_id=USER_ID).pack(),
+        AdmCb(section="orders", action="item", item_id=1).pack(),
         AdmCb(section="backup", action="make").pack(),
         AdmCb(section="menu", action="edittoggle").pack(),
         AdmCb(section="crud", action="add", value="promo").pack(),
         EditCb(action="text", screen_id=1).pack(),
     ],
 )
-async def test_admin_callbacks_do_nothing_for_a_client(
-    client: Chatter, sessionmaker, data: str
-) -> None:
+async def test_admin_callbacks_do_nothing_for_a_client(client: Chatter, data: str) -> None:
     await client.say("/start")
     before = len(client.session.calls)
     await client.press_data(data)
     assert not any(type(c).__name__ == "SendDocument" for c in client.session.calls[before:])
     assert client.alerts()[-1].startswith(OUTDATED)
-    await client.say("5")  # would change a balance if the client had entered admin input
-    async with sessionmaker() as session:
-        user = await Uow(session).users.get(USER_ID)
-        assert user is not None and user.balance_cents == 0
 
 
 async def test_client_cannot_open_foreign_order_or_invoice(
@@ -85,17 +70,25 @@ async def test_client_cannot_open_foreign_order_or_invoice(
     await buy_video(sessionmaker, OTHER_ID)
     async with sessionmaker() as session:
         session.add(
-            TopUp(user_id=OTHER_ID, method="cryptobot", amount_cents=500, external_id="cb:x")
+            Invoice(
+                user_id=OTHER_ID,
+                kind="video",
+                item=1,
+                method="cryptobot",
+                cents=100,
+                stars=80,
+                external_id="cb:x",
+            )
         )
         await session.commit()
         order = await session.scalar(select(Order))
-        topup = await session.scalar(select(TopUp))
-    assert order is not None and topup is not None
+        invoice = await session.scalar(select(Invoice))
+    assert order is not None and invoice is not None
     await client.say("/start")
     for data in (
         OrderCb(order_id=order.id).pack(),
         SysCb(name="order", arg=order.id).pack(),
-        SysCb(name="check_topup", arg=topup.id).pack(),
+        SysCb(name="pay_check", arg=invoice.id).pack(),
     ):
         await client.press_data(data)
         assert LINK not in client.text()
@@ -106,19 +99,3 @@ async def test_client_never_gets_edit_rows_via_nav(client: Chatter, admin: Chatt
     await client.say("/start")
     await client.press_data(NavCb(key="help").pack())
     assert "✏️ Текст" not in client.buttons()
-
-
-async def test_refund_warns_the_admin_and_hides_the_goods(
-    admin: Chatter, client: Chatter, sessionmaker
-) -> None:
-    await client.say("/start")
-    await buy_video(sessionmaker, USER_ID)
-    await admin.say("/admin")
-    await admin.press_data(AdmCb(section="orders", action="refund", item_id=1).pack())
-    assert "Товар уже выдан покупателю, забрать его обратно нельзя" in admin.text()
-    await admin.press("Да, вернуть деньги")
-    async with sessionmaker() as session:
-        user = await Uow(session).users.get(USER_ID)
-        assert user is not None and user.balance_cents == 1000
-    await client.press_data(OrderCb(order_id=1).pack())
-    assert "отменён" in client.text() and LINK not in client.text()

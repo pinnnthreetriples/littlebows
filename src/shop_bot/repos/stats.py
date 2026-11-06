@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.shop import Order, TopUp, User
+from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.orders import PAID_STATUSES
 
 
@@ -30,12 +30,6 @@ class StatsRepo:
         )
         count, total = (await self.session.execute(stmt)).one()
         return int(count), int(total)
-
-    async def topups_since(self, since: datetime) -> int:
-        stmt = select(func.coalesce(func.sum(TopUp.amount_cents), 0)).where(
-            TopUp.created_at >= since, TopUp.status == "paid"
-        )
-        return int(await self.session.scalar(stmt) or 0)
 
     async def sources(self, limit: int = 10) -> list[tuple[str, int]]:
         stmt = (

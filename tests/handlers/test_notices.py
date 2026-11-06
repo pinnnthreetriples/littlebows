@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.notices import AutoNotice, NoticeSend
-from shop_bot.db.models.shop import PromoCode, TopUp, User
+from shop_bot.db.models.shop import Order, PromoCode, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
@@ -113,13 +113,17 @@ async def test_fixed_discount_is_written_in_dollars(sessionmaker, bot, config) -
     assert "скидка $5 на первую" in sent.text
 
 
+def _order(user_id: int) -> Order:
+    return Order(user_id=user_id, product_name="v", price_cents=1, total_cents=1, status="done")
+
+
 async def test_buyers_old_users_and_admins_get_nothing(sessionmaker, bot, config) -> None:
     await _rule(sessionmaker)
     await _joined(sessionmaker, 60)
     await _joined(sessionmaker, 60, ADMIN_ID)
     await _joined(sessionmaker, 3 * 24 * 60, 777)  # was there before the rule was switched on
     async with sessionmaker() as session:
-        session.add(TopUp(user_id=USER_ID, method="stars", amount_cents=100, status="paid"))
+        session.add(_order(USER_ID))
         await session.commit()
     await _tick(sessionmaker, bot, config)
     assert _sends(bot) == [] and _sends(bot, ADMIN_ID) == [] and _sends(bot, 777) == []
@@ -129,7 +133,7 @@ async def test_all_users_audience_and_no_conditions(sessionmaker, bot, config) -
     await _rule(sessionmaker, audience="all", since=None, stop_on=[], promo_value=0)
     await _joined(sessionmaker, 3 * 24 * 60, 777)
     async with sessionmaker() as session:
-        session.add(TopUp(user_id=777, method="stars", amount_cents=100, status="paid"))
+        session.add(_order(777))
         await session.commit()
     await _tick(sessionmaker, bot, config)
     (sent,) = _sends(bot, 777)
@@ -261,7 +265,7 @@ async def test_admin_sets_up_a_notification(admin: Chatter, sessionmaker) -> Non
     async with sessionmaker() as session:
         (notice,) = (await session.scalars(select(AutoNotice))).all()
         assert notice.delay_minutes == 7 * 24 * 60 and notice.promo_value == 40
-        assert notice.audience == "all" and notice.stop_on == ["order", "topup"]
+        assert notice.audience == "all" and notice.stop_on == ["order"]
         assert notice.promo_prefix == "VIP" and notice.code_line == "⭐ Ваш код: {code}"
         assert notice.line_entities["code_line"][0]["custom_emoji_id"] == "5409"
         assert notice.fast_first == 5

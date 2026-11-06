@@ -18,10 +18,12 @@ from shop_bot.services.videos import terms
 
 LINK = re.compile(r"https?://\S+")
 COUNT_MAX = 10_000
+STARS_MAX = 100_000
 FILE_MAX = 5 * 1024 * 1024  # a .txt of links; 5 MB is about 70 000 Mega links
 # Setting -> the question the admin answers with its new value.
 ASKS = {
-    "video_price_cents": "Цена одного видео в долларах, например 1, 0.5 или 2,50.",
+    "video_price_cents": "Цена одного видео в долларах (для оплаты CryptoBot), например 1, 0.5 или 2,50.",
+    "video_price_stars": f"Цена одного видео в звёздах Telegram, целое число от 1 до {STARS_MAX}, например 80.",
     "video_options": "Количество на кнопках через запятую, например: 1, 5. Кнопки идут по две в ряд.",
     "video_min": f"Наименьшее «Своё количество», от 1 до {COUNT_MAX}.",
     "video_max": f"Наибольшее «Своё количество», от 1 до {COUNT_MAX}.",
@@ -42,7 +44,8 @@ async def card_panel(ctx: Ctx) -> Rendered:
             "покупатель получает те, что ему ещё не выдавались.",
             "",
             f"📦 В архиве: {await ctx.uow.videos.count()}",
-            f"💲 Цена за видео: {usd(current.price_cents)}",
+            f"💲 Цена за видео: {usd(current.price_cents)} (CryptoBot)",
+            f"⭐ Цена за видео: {current.price_stars} (звёзды Telegram)",
             f"🔢 Кнопки: {options}",
             f"✍️ Своё количество: от {current.minimum} до {current.maximum}",
             f"📊 Продано: {orders} заказов на {usd(revenue)}",
@@ -50,7 +53,10 @@ async def card_panel(ctx: Ctx) -> Rendered:
     )
     rows = [
         [cb("➕ Добавить ссылки", videos_cb("add"), "success"), cb("➖ Удалить", videos_cb("del"))],
-        [cb(f"💲 Цена: {usd(current.price_cents)}", videos_cb("set", "video_price_cents"))],
+        [
+            cb(f"💲 Цена: {usd(current.price_cents)}", videos_cb("set", "video_price_cents")),
+            cb(f"⭐ Цена: {current.price_stars}", videos_cb("set", "video_price_stars")),
+        ],
         [cb(f"🔢 Кнопки: {options}", videos_cb("set", "video_options"))],
         [
             cb(f"⬇️ Минимум: {current.minimum}", videos_cb("set", "video_min")),
@@ -126,6 +132,10 @@ def _count(raw: str) -> int:
 async def _parse(ctx: Ctx, key: str, raw: str) -> str:
     if key == "video_price_cents":
         return str(parse_price(raw))
+    if key == "video_price_stars":
+        if not raw.isdigit() or not 1 <= int(raw) <= STARS_MAX:
+            raise Notice(f"Нужно целое число звёзд от 1 до {STARS_MAX}.")
+        return str(int(raw))
     if key == "video_options":
         try:
             options = parse_amounts(raw)

@@ -1,0 +1,86 @@
+"""A "payable" is anything with a price in Stars and a price in dollars that one invoice pays for.
+
+To sell something new through the common payment flow (the screen with «⭐ Оплатить звёздами» and
+«💲 Оплатить CryptoBot», the invoices, the delivery that happens exactly once):
+1. write a `Kind` (see services/videos.py `KIND`): how to price an item, how to give it, what the
+   buyer sees afterwards, where «⬅️ Назад» goes;
+2. add it to `KINDS` in services/purchases.py with the next free `code`;
+3. open its payment screen with `handlers.user.pay.pay_screen(ctx, kind, item)`.
+
+A promo-code discount goes through `discount_for`, the one place that both the payment screen and
+the invoice ask: it returns the percent that is taken off BOTH prices."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+from aiogram import Bot
+
+from shop_bot.db.models.invoices import Invoice
+from shop_bot.repos.uow import Uow
+from shop_bot.services.render import Rendered
+
+ITEM_SPAN = 10**12  # an item id or count below this fits next to the kind's code in one number
+
+
+@dataclass(frozen=True)
+class Payable:
+    kind: str
+    item: int
+    title: str  # in the buyer's language: the invoice's title and the payment screen's line
+    description: str
+    cents: int  # the price in US cents, before any discount
+    stars: int  # the price in Telegram Stars, before any discount
+
+
+@dataclass(frozen=True)
+class Discount:
+    percent: int = 0
+    code: str | None = None
+
+
+@dataclass(frozen=True)
+class Price:
+    cents: int  # what CryptoBot asks, after the discount
+    stars: int  # what Telegram asks, after the discount
+    discount: Discount
+
+
+@dataclass(frozen=True)
+class Kind:
+    code: int  # never reused: it travels inside button data
+    key: str
+    # The item as a Payable, or a Notice for the buyer when it cannot be bought now.
+    quote: Callable[[Uow, int], Awaitable[Payable]]
+    # Gives the paid goods inside the caller's transaction (committed by the caller, rolled back
+    # on a Notice or an error); returns the order it made, if any.
+    deliver: Callable[[Uow, Invoice], Awaitable[int | None]]
+    # What the buyer sees once it is given: (uow, bot, invoice, admin edit mode) -> screen.
+    screen: Callable[[Uow, Bot, Invoice, bool], Awaitable[Rendered]]
+    back: str  # the view «⬅️ Назад» opens; it gets the item as its argument
+
+
+def pay_arg(kind: Kind, item: int) -> int:
+    """The kind and the item in the one number a button carries."""
+    return kind.code * ITEM_SPAN + item
+
+
+def unpack_arg(arg: int) -> tuple[int, int]:
+    return divmod(arg, ITEM_SPAN)
+
+
+def take_off(amount: int, percent: int) -> int:
+    return amount - amount * percent // 100
+
+
+async def discount_for(_uow: Uow, _user_id: int, _payable: Payable) -> Discount:
+    """THE place for a promo code: return the buyer's discount for this item. Nothing yet."""
+    return Discount()
+
+
+async def price_of(uow: Uow, user_id: int, payable: Payable) -> Price:
+    discount = await discount_for(uow, user_id, payable)
+    return Price(
+        take_off(payable.cents, discount.percent),
+        take_off(payable.stars, discount.percent),
+        discount,
+    )

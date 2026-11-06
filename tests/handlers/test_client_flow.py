@@ -1,27 +1,13 @@
 from aiogram.types import MessageEntity
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services.commands import setup_commands
+from shop_bot.services.fulfil import complete
 from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
 from tests.handlers.video_helpers import LINK, buy_video
-
-
-async def _set_balance(maker: async_sessionmaker, user_id: int, amount: int) -> None:
-    async with maker() as session:
-        uow = Uow(session)
-        user = await uow.users.get(user_id)
-        assert user is not None
-        user.balance_cents = amount
-        await uow.commit()
-
-
-async def _balance(maker: async_sessionmaker, user_id: int) -> int:
-    async with maker() as session:
-        user = await Uow(session).users.get(user_id)
-        assert user is not None
-        return user.balance_cents
 
 
 def _sent_to(chatter: Chatter, chat_id: int) -> list[str]:
@@ -52,31 +38,14 @@ async def test_bought_videos_stay_in_the_order_history(client: Chatter, sessionm
     assert "Товар: 🎬 Видео ×1" in client.text()
 
 
-async def test_a_waiting_order_goes_through_the_manager(
-    client: Chatter, admin: Chatter, sessionmaker
-) -> None:
+async def test_profile_shows_user_data_and_no_balance(client: Chatter) -> None:
     await client.say("/start")
-    await _orders(sessionmaker, 1, "pending")
-    await admin.say("/admin")
-    await admin.press("🧾 Заказы")
-    await admin.press("🕓 №1")
-    await admin.press("✅ Выполнен")
-    assert any("выполнен" in t for t in _sent_to(client, USER_ID))
-
-
-async def test_profile_shows_user_data(client: Chatter, sessionmaker) -> None:
-    await client.say("/start")
-    await _set_balance(sessionmaker, USER_ID, 1500)
     await client.press("👤 Профиль")
     text = client.text()
     assert "Имя: Тест" in text and f"ID: {USER_ID}" in text and "Тег: @tester" in text
-    assert "Баланс: $15" in text and "Покупок: 0" in text
-    assert {
-        "📜 История заказов",
-        "🎟 Активация промокода",
-        "💳 Пополнить баланс",
-        "Назад",
-    } <= set(client.buttons())
+    assert "Покупок: 0" in text and "Баланс" not in text
+    assert {"📜 История заказов", "🎟 Активация промокода", "Назад"} <= set(client.buttons())
+    assert not {"💳 Пополнить баланс", "🧾 История баланса"} & set(client.buttons())
 
 
 async def test_help_links_to_manager(client: Chatter) -> None:
@@ -177,7 +146,7 @@ async def test_profile_label_cancel_returns_to_profile(admin: Chatter) -> None:
 
 
 async def test_many_videos_that_do_not_fit_a_message_are_sent_as_a_file(
-    client: Chatter, sessionmaker
+    client: Chatter, sessionmaker, bot, config
 ) -> None:
     links = [
         f"https://mega.nz/file/{n:03d}{'x' * 60}" for n in range(100)
@@ -185,16 +154,14 @@ async def test_many_videos_that_do_not_fit_a_message_are_sent_as_a_file(
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.videos.add_links(links)
-        await uow.settings.set("video_max", "100")
         await uow.users.touch(USER_ID, "tester", "Тест", None)
-        await uow.users.add_balance(USER_ID, 20_000, kind="other", note="test funds")
+        invoice = Invoice(
+            user_id=USER_ID, kind="video", item=100, method="stars", status="paid", cents=1, stars=1
+        )
+        await uow.invoices.add(invoice)
         await uow.commit()
-    await client.say("/start")
-    await client.press("🎬 Купить видео")
-    await client.press("✍️ Своё количество")
-    await client.say("100")
-    await client.press("💰 Оплатить с баланса")
-    assert "отдельным файлом" in client.text()
+        assert await complete(uow, bot, config, invoice.id)
+    assert "отдельным файлом" in _sent_to(client, USER_ID)[-1]
     documents = [
         c.document.data.decode() for c in client.session.calls if type(c).__name__ == "SendDocument"
     ]

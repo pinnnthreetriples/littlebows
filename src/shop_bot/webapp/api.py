@@ -15,12 +15,10 @@ from shop_bot.services.games.play import play
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.throttle import cooldown
-from shop_bot.services.topup import new_topup
-from shop_bot.webapp.keys import BOT, CONFIG, MAKER, STARS_BOT, TASKS, UOW, USER_ID
+from shop_bot.webapp.keys import BOT, CONFIG, MAKER, TASKS, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
-METHODS = ("stars", "cryptobot")
 BAD_REQUEST = mark("Некорректный запрос.")
 
 
@@ -58,7 +56,7 @@ def _report(task: asyncio.Task[None]) -> None:
 
 def _deliver_later(request: web.Request, order_id: int) -> None:
     app = request.app
-    task = asyncio.create_task(send_prize(app[BOT], app[MAKER], app[CONFIG], order_id))
+    task = asyncio.create_task(send_prize(app[BOT], app[MAKER], order_id))
     app[TASKS].add(task)
     task.add_done_callback(app[TASKS].discard)
     task.add_done_callback(_report)
@@ -84,19 +82,7 @@ async def post_play(request: web.Request) -> web.Response:
     return web.json_response(await play_json(uow, result))
 
 
-async def post_topup(request: web.Request) -> web.Response:
-    body, uow, user_id = await _body(request), request[UOW], request[USER_ID]
-    method, amount = body.get("method"), _int(body.get("amount_cents"))
-    if method not in METHODS or amount is None:
-        raise Notice(t(BAD_REQUEST))
-    cooldown("web_topup", user_id)
-    app = request.app
-    topup = await new_topup(uow, app[CONFIG], user_id, amount, method, app.get(STARS_BOT))
-    return web.json_response({"pay_url": topup.pay_url})
-
-
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/api/state", get_state)
     app.router.add_get("/api/plays/last", get_last_play)
     app.router.add_post("/api/play", post_play)
-    app.router.add_post("/api/topup", post_topup)

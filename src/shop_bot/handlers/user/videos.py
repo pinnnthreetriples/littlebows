@@ -1,4 +1,5 @@
-"""«🎬 Купить видео»: the count (a button or a typed number), payment and «Мои видео»."""
+"""«🎬 Купить видео»: the count (a button or a typed number), then the common payment screen
+(handlers/user/pay.py), and «Мои видео»."""
 
 from aiogram import F, Router
 from aiogram.fsm.state import State, StatesGroup
@@ -6,18 +7,14 @@ from aiogram.types import Message
 
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
 from shop_bot.handlers.ui import reply_hint
-from shop_bot.handlers.user.invoice import PAY_GO
-from shop_bot.handlers.user.profile import user_or_fail
+from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb, SysCb
-from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import t
 from shop_bot.services.pagination import page_count
-from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
-from shop_bot.services.screens import admin_row, compose, rebind
-from shop_bot.services.topup import new_topup
-from shop_bot.services.videos import announce, buy_videos, check_count, terms, video_screen
+from shop_bot.services.screens import admin_row, compose
+from shop_bot.services.videos import SOURCE, terms
 
 PER_PAGE = 20
 CONFIRM = "video_confirm"
@@ -70,43 +67,9 @@ async def on_count_text(message: Message, **data: object) -> None:
 
 @view(CONFIRM)
 async def confirm_view(ctx: Ctx) -> Rendered:
-    """`ctx.arg` is the count; the balance button shows only when the balance covers it."""
-    count = ctx.arg
-    total = (await check_count(ctx.uow, count)).total(count)
+    """`ctx.arg` is the count: the common payment screen for that many videos."""
     await ctx.state.set_state(None)
-    user = await user_or_fail(ctx)
-    head = t("🎬 Видео: {count}\n💰 Сумма: {total}", count=count, total=usd(total))
-    hide = frozenset() if user.balance_cents >= total else frozenset({"sys:video_balance"})
-    return await compose(
-        ctx.uow, "video_confirm", arg=count, head=f"{head}\n\n", hide=hide, admin=ctx.edit_mode
-    )
-
-
-@view("video_balance")
-async def pay_balance(ctx: Ctx) -> Rendered:
-    count = ctx.arg
-    total = (await check_count(ctx.uow, count)).total(count)
-    order = await buy_videos(ctx.uow, ctx.user_id, count, total)
-    await announce(ctx.bot, ctx.config, ctx.uow, order)
-    return await video_screen(ctx.uow, ctx.bot, order, ctx.edit_mode)
-
-
-@view("video_stars")
-async def pay_stars(ctx: Ctx) -> Rendered:
-    """A stars invoice for the videos; once it is paid they arrive by themselves."""
-    count = ctx.arg
-    total = (await check_count(ctx.uow, count)).total(count)
-    if total <= 0:
-        raise Notice(t("Эти видео бесплатны — нажмите «Оплатить с баланса»."))
-    topup = await new_topup(
-        ctx.uow, ctx.config, ctx.user_id, total, "stars", ctx.stars_bot, videos=count
-    )
-    stars = f"{topup.stars or 0:,}".replace(",", " ")
-    head = t("Счёт на {amount} — {stars} ⭐.", amount=usd(total), stars=stars)
-    rendered = await compose(ctx.uow, "video_invoice", head=f"{head}\n\n", admin=ctx.edit_mode)
-    pay = SysCb(name=PAY_GO).pack()
-    rendered.rows = rebind(rendered.rows, pay, callback=None, url=topup.pay_url)
-    return rendered
+    return await pay_screen(ctx, SOURCE, ctx.arg)
 
 
 @view("my_videos")

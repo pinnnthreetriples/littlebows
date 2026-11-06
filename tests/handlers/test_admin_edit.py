@@ -174,7 +174,7 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
     assert any(getattr(k, "keyboard", None) for k in keyboards)
     await admin.say("⚙️ Админка")
     assert admin.text().startswith("⚙️ Админка магазина")
-    assert "Ждут выдачи: 0" in admin.text()
+    assert "🛒 За сутки: 0 покупок" in admin.text()
     assert {"🎮 Игры", "🧾 Заказы", "👥 Пользователи", "⚙️ Настройки"} <= set(admin.buttons())
     await admin.press("🎮 Игры")
     await admin.press("⬅️ В админку")
@@ -186,14 +186,14 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
 async def test_screen_hub_groups_text_photo_and_buttons(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    await admin.press("Сумма пополнения")
-    assert admin.text().startswith("Экран «Сумма пополнения»")
+    await admin.press("История заказов")
+    assert admin.text().startswith("Экран «История заказов»")
     assert {"✏️ Текст", "🖼 Картинка", "🔘 Кнопки экрана"} <= set(admin.buttons())
     await admin.press("🔘 Кнопки экрана")
-    assert "⚙️ Суммы пополнения" in admin.buttons()  # a button the bot builds itself
-    await admin.press("⚙️ Суммы пополнения")
+    assert "⚙️ Заказы в истории" in admin.buttons()  # a button the bot builds itself
+    await admin.press("⚙️ Заказы в истории")
     await admin.press("⬅️ К кнопкам экрана")
-    assert admin.text().startswith("Кнопки экрана «Сумма пополнения»")
+    assert admin.text().startswith("Кнопки экрана «История заказов»")
 
 
 async def test_screen_text_can_be_removed(admin: Chatter, client: Chatter, sessionmaker) -> None:

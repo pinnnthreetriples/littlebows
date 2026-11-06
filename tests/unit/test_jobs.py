@@ -1,7 +1,6 @@
-"""The background top-up job: last check before expiry, underpayments, odd provider answers."""
+"""The background CryptoBot job: payments found, last check before expiry, odd provider answers."""
 
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -10,12 +9,11 @@ from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.db.models.shop import TopUp, User
-from shop_bot.payments.credit import Credit, credit
 from shop_bot.repos.uow import Uow
-from shop_bot.services import jobs
+from shop_bot.services import fulfil, jobs
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, RecordingSession
+from tests.unit.stars_fakes import LINKS, archive, invoice, orders, row
 
 CONFIG = Settings(
     bot_token=TEST_TOKEN,
@@ -40,24 +38,12 @@ def _sent_to(bot: Bot, chat_id: int) -> list[str]:
     ]
 
 
-def _hours_ago(hours: int) -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
+async def _crypto(maker: async_sessionmaker, hours_ago: int = 0) -> int:
+    return await invoice(maker, USER_ID, method="cryptobot", count=1, hours_ago=hours_ago)
 
 
-async def _add_topups(maker: async_sessionmaker, *topups: TopUp) -> None:
-    async with maker() as session:
-        session.add(User(id=USER_ID, balance_cents=0))
-        session.add_all(topups)
-        await session.commit()
-
-
-async def _state(maker: async_sessionmaker, topup_id: int) -> tuple[str, int]:
-    async with maker() as session:
-        uow = Uow(session)
-        topup = await uow.topups.get(topup_id)
-        user = await uow.users.get(USER_ID)
-        assert topup is not None and user is not None
-        return topup.status, user.balance_cents
+async def _status(maker: async_sessionmaker, invoice_id: int) -> str:
+    return (await row(maker, invoice_id)).status
 
 
 async def _run_job(maker: async_sessionmaker, bot: Bot) -> None:
@@ -65,112 +51,108 @@ async def _run_job(maker: async_sessionmaker, bot: Bot) -> None:
         await jobs.poll_crypto(Uow(session), bot, CONFIG)
 
 
-def _crypto(topup_id: int, invoice: int, cents: int = 1000, hours: int = 0) -> TopUp:
-    return TopUp(
-        id=topup_id,
-        user_id=USER_ID,
-        method="cryptobot",
-        amount_cents=cents,
-        external_id=f"cb:{invoice}",
-        created_at=_hours_ago(hours),
-    )
-
-
 @respx.mock
-async def test_old_invoice_paid_while_the_bot_was_down_is_credited(
+async def test_an_invoice_paid_while_the_bot_was_down_is_delivered(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, 101, hours=5))
+    await archive(sessionmaker)
+    invoice_id = await _crypto(sessionmaker, hours_ago=5)
     fake = FakeCryptoBot()
-    fake.statuses["101"] = "paid"
+    fake.statuses[str(invoice_id)] = "paid"
     await _run_job(sessionmaker, bot)
     assert fake.poll.called
-    assert await _state(sessionmaker, 1) == ("paid", 1000)
-    assert any("$10" in t for t in _sent_to(bot, USER_ID))
+    assert await _status(sessionmaker, invoice_id) == "delivered"
+    [order] = await orders(sessionmaker, USER_ID)
+    assert order.content == LINKS[0]
+    assert any(LINKS[0] in text for text in _sent_to(bot, USER_ID))
+    await _run_job(sessionmaker, bot)  # the delivered invoice is not polled or given again
+    assert len(await orders(sessionmaker, USER_ID)) == 1
 
 
 @respx.mock
-async def test_old_unpaid_invoice_expires_after_a_last_check(
+async def test_an_old_unpaid_invoice_expires_after_a_last_check(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, 101, hours=5), _crypto(2, 102, hours=0))
+    old, fresh = await _crypto(sessionmaker, hours_ago=5), await _crypto(sessionmaker)
     fake = FakeCryptoBot()  # the provider still calls both invoices active
     await _run_job(sessionmaker, bot)
     assert fake.poll.call_count == 2  # the old one is asked once more before it is closed
-    assert await _state(sessionmaker, 1) == ("expired", 0)
-    assert await _state(sessionmaker, 2) == ("pending", 0)
+    assert await _status(sessionmaker, old) == "expired"
+    assert await _status(sessionmaker, fresh) == "pending"
 
 
 @respx.mock
-async def test_invoice_the_provider_calls_expired_expires_at_once(
+async def test_an_invoice_the_provider_calls_expired_expires_at_once(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, 101), _crypto(2, 102))
+    first, second = await _crypto(sessionmaker), await _crypto(sessionmaker)
     fake = FakeCryptoBot()
-    fake.statuses["101"] = "expired"
+    fake.statuses[str(first)] = "expired"
     await _run_job(sessionmaker, bot)
-    assert await _state(sessionmaker, 1) == ("expired", 0)  # no grace window: it is authoritative
-    assert await _state(sessionmaker, 2) == ("pending", 0)
+    assert await _status(sessionmaker, first) == "expired"  # no grace: it is authoritative
+    assert await _status(sessionmaker, second) == "pending"
 
 
 @respx.mock
-async def test_old_invoice_is_kept_while_the_provider_is_down(
+async def test_an_old_invoice_is_kept_while_the_provider_is_down(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, 101, hours=5))
+    invoice_id = await _crypto(sessionmaker, hours_ago=5)
     fake = FakeCryptoBot()
-    fake.broken["101"] = httpx.ConnectError("down")
+    fake.broken[str(invoice_id)] = httpx.ConnectError("down")
     await _run_job(sessionmaker, bot)
     assert fake.poll.called  # it was tried: pending is not just "nobody asked"
-    assert await _state(sessionmaker, 1) == ("pending", 0)
-
-
-@respx.mock
-async def test_partial_payment_is_reported_to_buyer_and_admins(
-    sessionmaker: async_sessionmaker, bot: Bot, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # CryptoBot prices invoices in USD and only calls them paid in full, so the poller never
-    # sees a partial sum from it; a provider that did report one must not credit the invoice.
-    await _add_topups(sessionmaker, _crypto(1, 101))
-    FakeCryptoBot().statuses["101"] = "paid"
-
-    async def reports_nine_dollars(uow: Uow, _client: object, topup: TopUp) -> Credit:
-        return await credit(uow, topup, credited_usd=9.0)
-
-    monkeypatch.setattr(jobs, "poll_topup", reports_nine_dollars)
-    await _run_job(sessionmaker, bot)
-    assert await _state(sessionmaker, 1) == ("underpaid", 0)
-    buyer, admins = _sent_to(bot, USER_ID), _sent_to(bot, ADMIN_ID)
-    assert any("$10" in t and "$9" in t and "не пополнен" in t for t in buyer), buyer
-    assert any("$10" in t and "$9" in t and "cb:101" in t for t in admins), admins
+    assert await _status(sessionmaker, invoice_id) == "pending"
 
 
 @respx.mock
 async def test_one_malformed_provider_answer_does_not_stop_the_job(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, 101, cents=500), _crypto(2, 102), _crypto(3, 103))
+    await archive(sessionmaker)
+    first, second, third = [await _crypto(sessionmaker) for _ in range(3)]
     fake = FakeCryptoBot()
-    fake.broken["101"] = httpx.Response(200, json={"ok": True, "result": "not an object"})
-    fake.broken["102"] = httpx.Response(200, json={"ok": True, "result": {"items": [1, 2]}})
-    fake.statuses["103"] = "paid"
+    fake.broken[str(first)] = httpx.Response(200, json={"ok": True, "result": "not an object"})
+    fake.broken[str(second)] = httpx.Response(200, json={"ok": True, "result": {"items": [1, 2]}})
+    fake.statuses[str(third)] = "paid"
     await _run_job(sessionmaker, bot)
-    assert await _state(sessionmaker, 1) == ("pending", 1000)
-    assert (await _state(sessionmaker, 2))[0] == "pending"
-    assert (await _state(sessionmaker, 3))[0] == "paid"
+    assert [await _status(sessionmaker, n) for n in (first, second, third)] == [
+        "pending",
+        "pending",
+        "delivered",
+    ]
 
 
 @respx.mock
-async def test_unreadable_provider_answer_counts_as_down_and_is_retried_next_tick(
+async def test_an_unreadable_answer_counts_as_down_and_is_retried_next_tick(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    await _add_topups(sessionmaker, _crypto(1, 101), _crypto(2, 102))
+    await archive(sessionmaker)
+    first, second = await _crypto(sessionmaker), await _crypto(sessionmaker)
     fake = FakeCryptoBot()
-    fake.broken["101"] = httpx.Response(200, text="<html>502")
-    fake.statuses["102"] = "paid"
+    fake.broken[str(first)] = httpx.Response(200, text="<html>502")
+    fake.statuses[str(second)] = "paid"
     await _run_job(sessionmaker, bot)
-    assert [(await _state(sessionmaker, n))[0] for n in (1, 2)] == ["pending", "pending"]
-    assert fake.poll.call_count == 1  # a provider that is down is not hammered topup by topup
-    del fake.broken["101"]
+    assert [await _status(sessionmaker, n) for n in (first, second)] == ["pending", "pending"]
+    assert fake.poll.call_count == 1  # a provider that is down is not hammered invoice by invoice
+    del fake.broken[str(first)]
     await _run_job(sessionmaker, bot)
-    assert [(await _state(sessionmaker, n))[0] for n in (1, 2)] == ["pending", "paid"]
+    assert [await _status(sessionmaker, n) for n in (first, second)] == ["pending", "delivered"]
+
+
+@respx.mock
+async def test_a_paid_invoice_without_videos_waits_and_is_delivered_by_the_next_tick(
+    sessionmaker: async_sessionmaker, bot: Bot
+) -> None:
+    fulfil._told.clear()
+    fulfil._alerted.clear()
+    invoice_id = await _crypto(sessionmaker)
+    FakeCryptoBot().statuses[str(invoice_id)] = "paid"
+    await _run_job(sessionmaker, bot)
+    assert await _status(sessionmaker, invoice_id) == "paid"  # the money is in, nothing to give
+    assert len(_sent_to(bot, ADMIN_ID)) == 1
+    await archive(sessionmaker)
+    async with sessionmaker() as session:
+        await fulfil.deliver_paid(Uow(session), bot, CONFIG)
+    assert await _status(sessionmaker, invoice_id) == "delivered"
+    assert len(await orders(sessionmaker, USER_ID)) == 1

@@ -24,15 +24,15 @@ async def on_start(message: Message, shop_bot: Bot) -> None:
     shop = await shop_bot.me()
     await message.answer(
         t(
-            "Это платёжный бот магазина @{shop}. Пополнить баланс звёздами можно "
-            "в магазине: «👤 Профиль» → «💳 Пополнить баланс» → «⭐ Звёзды».",
+            "Это платёжный бот магазина @{shop}. Оплатить покупку звёздами можно "
+            "в магазине: выберите товар и нажмите «⭐ Оплатить звёздами».",
             shop=shop.username,
         )
     )
 
 
 async def on_pre_checkout(query: PreCheckoutQuery, uow: Uow) -> None:
-    # Telegram waits 10 seconds for this answer, so it only reads the top-up row.
+    # Telegram waits 10 seconds for this answer, so it only reads the invoice row.
     error = await checkout_verdict(
         uow, query.from_user.id, query.invoice_payload, query.currency, query.total_amount
     )
@@ -48,7 +48,7 @@ async def on_paid(message: Message, uow: Uow, config: Settings, shop_bot: Bot) -
         return
     sender = message.from_user
     payer_id = sender.id if sender is not None and not sender.is_bot else None
-    # The client hears only from the shop bot («✅ Баланс пополнен»); this bot stays silent.
+    # The buyer hears only from the shop bot (the goods arrive there); this bot stays silent.
     outcome = await stars_paid(uow, shop_bot, config, payment, payer_id)
     logger.info("Stars payment %s: %s", payment.telegram_payment_charge_id, outcome)
 

@@ -1,7 +1,7 @@
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.shop import Order, TopUp
+from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 
 
@@ -51,13 +51,6 @@ class VideoRepo:
             VideoIssue(user_id=user_id, link_id=link.id, order_id=order_id) for link in links
         )
         await self.session.flush()
-
-    async def take_paid(self, topup_id: int) -> int:
-        """The videos a credited invoice pays for, exactly once: the first caller gets them."""
-        count = await self.session.scalar(select(TopUp.videos).where(TopUp.id == topup_id))
-        stmt = update(TopUp).where(TopUp.id == topup_id, TopUp.videos.is_not(None))
-        result = await self.session.execute(stmt.values(videos=None))
-        return int(count or 0) if getattr(result, "rowcount", 0) == 1 else 0
 
     async def sold(self) -> tuple[int, int]:
         """(orders, revenue in cents) of «🎬 Купить видео», refunds excluded."""

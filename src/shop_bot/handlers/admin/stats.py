@@ -20,11 +20,9 @@ async def _period_lines(ctx: Ctx, label: str, days: int) -> list[str]:
     since = _since(days)
     users = await stats.users_since(since)
     orders, revenue = await stats.orders_since(since)
-    topups = await stats.topups_since(since)
     return [
         f"{label}:",
         f"  новых покупателей {users}, покупок {orders} на {usd(revenue)}",
-        f"  пополнений на {usd(topups)}",
     ]
 
 

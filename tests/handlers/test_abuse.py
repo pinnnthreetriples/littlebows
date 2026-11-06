@@ -1,7 +1,6 @@
-"""Abuse by an ordinary buyer: invoice flooding, button hammering, promo guessing, referrals."""
+"""Abuse by an ordinary buyer: invoice flooding, button hammering, promo guessing."""
 
 import re
-from datetime import datetime
 
 import pytest
 import respx
@@ -9,15 +8,14 @@ from aiogram import Bot
 from sqlalchemy import func, select
 
 from shop_bot.config import Settings
-from shop_bot.db.models.shop import PromoCode, TopUp
-from shop_bot.keyboards.callbacks import AdmCb, AmountCb, SysCb
+from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.shop import PromoCode
+from shop_bot.keyboards.callbacks import AdmCb, SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.jobs import tick
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
-
-FRIEND_ID = 2002
 
 
 @pytest.fixture
@@ -32,63 +30,88 @@ def config() -> Settings:
 
 async def _open_count(maker) -> int:
     async with maker() as session:
-        stmt = select(func.count()).where(TopUp.user_id == USER_ID, TopUp.status == "pending")
+        stmt = select(func.count()).where(Invoice.user_id == USER_ID, Invoice.status == "pending")
         return int(await session.scalar(stmt) or 0)
 
 
+async def _archive(maker) -> None:
+    async with maker() as session:
+        await Uow(session).videos.add_links([f"https://mega.nz/file/{n}" for n in range(60)])
+        await session.commit()
+
+
+async def _pay_crypto(client: Chatter, count: str) -> None:
+    await client.say("/start")
+    await client.press("🎬 Купить видео")
+    await client.press("✍️ Своё количество")
+    await client.say(count)
+    await client.press("💲 Оплатить CryptoBot")
+
+
 @respx.mock
-async def test_buyer_cannot_open_unlimited_invoices(
+async def test_the_same_tap_again_shows_the_same_invoice(client: Chatter, sessionmaker) -> None:
+    fake = FakeCryptoBot()
+    await _archive(sessionmaker)
+    await _pay_crypto(client, "2")
+    for _ in range(30):
+        await client.press("Другой способ")
+        await client.press("💲 Оплатить CryptoBot")
+        assert client.text().startswith("Счёт: $2.")
+    assert (await _open_count(sessionmaker), fake.create.call_count) == (1, 1)
+
+
+@respx.mock
+async def test_buyer_cannot_keep_unlimited_open_invoices(
     bot: Bot, client: Chatter, sessionmaker, config: Settings
 ) -> None:
     fake = FakeCryptoBot()
-    await client.say("/start")
-    for cents in (500, 1000, 2000):
-        await client.press_data(AmountCb(cents=cents, method="cryptobot").pack())
-    for _ in range(30):  # the same sum again shows the open invoice, no new one
-        await client.press_data(AmountCb(cents=500, method="cryptobot").pack())
-        assert "Счёт на $5" in client.text()
-    await client.press_data(AmountCb(cents=5000, method="cryptobot").pack())
-    # No fourth invoice: the buyer sees the open ones, with a way to cancel them first.
-    assert "У вас есть неоплаченные счета" in client.text()
-    assert any(label.startswith("✖️ Отменить все и создать на $50") for label in client.buttons())
+    await _archive(sessionmaker)
+    for count in ("2", "3", "4", "5", "6"):
+        await _pay_crypto(client, count)
+    assert fake.create.call_count == 5
+    assert await _open_count(sessionmaker) == 3  # the oldest were closed, not left open
+    async with sessionmaker() as session:
+        stmt = select(Invoice.status).order_by(Invoice.id)
+        assert list((await session.scalars(stmt)).all()) == ["cancelled"] * 2 + ["pending"] * 3
     await tick(bot, sessionmaker, config)
-    assert (await _open_count(sessionmaker), fake.create.call_count, fake.poll.call_count) == (
-        3,
-        3,
-        3,
-    )
+    assert fake.poll.call_count == 5  # a closed invoice is still asked about: money is honoured
 
 
 @respx.mock
 async def test_stale_invoices_do_not_count_against_the_limit(client: Chatter, sessionmaker) -> None:
     fake = FakeCryptoBot()
+    await _archive(sessionmaker)
     await client.say("/start")
     async with sessionmaker() as session:
         session.add_all(
-            TopUp(
+            Invoice(
                 user_id=USER_ID,
+                kind="video",
+                item=1,
                 method="cryptobot",
-                amount_cents=500,
-                created_at=datetime(2020, 1, 1),
+                cents=100,
+                stars=80,
+                status="expired",
             )
             for _ in range(3)
         )
         await session.commit()
-    await client.press_data(AmountCb(cents=500, method="cryptobot").pack())
-    assert fake.create.call_count == 1 and "Счёт на $5" in client.text()
+    await _pay_crypto(client, "2")
+    assert fake.create.call_count == 1 and client.text().startswith("Счёт: $2.")
 
 
 @respx.mock
 async def test_invoice_and_check_buttons_have_a_cooldown(
-    client: Chatter, monkeypatch: pytest.MonkeyPatch
+    client: Chatter, sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake = FakeCryptoBot()
+    await _archive(sessionmaker)
+    await _pay_crypto(client, "2")
     monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 60.0)
-    await client.say("/start")
-    await client.press_data(AmountCb(cents=500, method="cryptobot").pack())
-    await client.press_data(AmountCb(cents=1000, method="cryptobot").pack())
-    assert fake.create.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
-    check = SysCb(name="check_topup", arg=1).pack()
+    await client.press("Другой способ")
+    await client.press("💲 Оплатить CryptoBot")
+    assert client.alerts()[-1] == throttle.TOO_OFTEN and fake.create.call_count == 1
+    check = SysCb(name="pay_check", arg=1).pack()
     await client.press_data(check)
     await client.press_data(check)
     assert fake.poll.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
@@ -135,20 +158,3 @@ def test_promo_lock_is_lifted_after_its_time() -> None:
     assert throttle.locked_for("promo", 9, 6, 600) == 0  # fewer failures than the limit
     assert throttle.locked_for("promo", 9, 5, 0) == 0  # the lock time is over
     assert throttle.locked_for("promo", 9, 5, 600) == 0  # and the failures are forgotten
-
-
-@respx.mock
-async def test_alt_account_topup_does_not_mint_money(
-    dp, bot: Bot, client: Chatter, sessionmaker, config: Settings
-) -> None:
-    FakeCryptoBot(status="paid")
-    alt = Chatter(dp, bot, client.session, FRIEND_ID)
-    await client.say("/start")
-    await alt.say(f"/start ref{USER_ID}")  # the buyer's own second account
-    await alt.press_data(AmountCb(cents=10_000, method="cryptobot").pack())
-    await tick(bot, sessionmaker, config)
-    async with sessionmaker() as session:
-        uow = Uow(session)
-        main, second = await uow.users.get(USER_ID), await uow.users.get(FRIEND_ID)
-        assert main is not None and second is not None
-        assert main.balance_cents + second.balance_cents == 10_000

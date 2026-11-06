@@ -44,6 +44,8 @@ def _actions(db: Path, key: str) -> list[tuple[int, str]]:
 def test_migration_holds_the_seeded_screens_and_buttons() -> None:
     module = _module()
     for key, (title, text, buttons) in module.SCREENS.items():
+        if key not in SCREENS:  # the two old payment screens: a later migration replaced them
+            continue
         assert (title, text) == (SCREENS[key]["title"], SCREENS[key]["text"]), key
         assert [tuple(b) for b in buttons] == _seeded(key), key
     seeded = {(a, t, s, i) for key in ("main", "profile") for _r, _p, t, a, s, i in _seeded(key)}
@@ -78,7 +80,8 @@ async def test_existing_database_gets_the_screens_and_the_menu_rows(tmp_path: Pa
     await upgrade(url)
     await upgrade(url)  # a second run changes nothing
     for key in _module().SCREENS:
-        assert [(r, a) for r, _p, _t, a, _s, _i in _seeded(key)] == _actions(db, key), key
+        wanted = [(r, a) for r, _p, _t, a, _s, _i in _seeded(key)] if key in SCREENS else []
+        assert wanted == _actions(db, key), key
     # Under «Помощь» in the menu; the profile has no balance history, so it goes last.
     assert _actions(db, "main") == [  # the catalog button is gone: a later migration removes it
         (0, "screen:help"),

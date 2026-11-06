@@ -15,14 +15,6 @@ def back(text: str, action: str) -> dict:
 
 BACK_MAIN = back("⬅️ Назад", "screen:main")
 BACK_PROFILE = back("⬅️ Назад", "sys:profile")
-OTHER_METHOD = back("⬅️ Другой способ", "sys:topup")
-# The bot gives «Создать новый счёт» the amount and the method of the invoice that died.
-AGAIN_ROWS = [[b("🔁 Создать новый счёт", "sys:topup_again", "success")], [OTHER_METHOD]]
-LIMIT_ROWS = [
-    [b("Продолжить оплату счетов", "slot:open_invoices")],
-    [b("Отменить и создать новый", "slot:cancel_open")],
-    [OTHER_METHOD],
-]
 
 BACK_VIDEOS = back("⬅️ Назад", "sys:videos")
 VIDEO_SCREENS: dict[str, dict] = {
@@ -40,19 +32,23 @@ VIDEO_SCREENS: dict[str, dict] = {
         "text": "✍️ Отправьте количество видео сообщением.",
         "rows": [[BACK_VIDEOS]],
     },
-    "video_confirm": {
-        "title": "Видео: оплата",
-        "text": "После оплаты выдача начнется автоматически.",
+    "pay": {
+        "title": "Оплата",
+        "text": "Выберите способ оплаты. После оплаты выдача начнётся автоматически.",
         "rows": [
-            [b("⭐ Оплатить звёздами", "sys:video_stars", "success")],
-            [b("💰 Оплатить с баланса", "sys:video_balance")],
-            [BACK_VIDEOS],
+            [b("⭐ Оплатить звёздами", "sys:pay_stars", "success")],
+            [b("💲 Оплатить CryptoBot", "sys:pay_crypto", "primary")],
+            [back("⬅️ Назад", "sys:pay_back")],
         ],
     },
-    "video_invoice": {
-        "title": "Видео: счёт",
-        "text": "Нажмите «Оплатить» — после оплаты видео придут сюда автоматически.",
-        "rows": [[b("⭐ Оплатить", "sys:pay_go", "success")], [BACK_VIDEOS]],
+    "pay_invoice": {
+        "title": "Счёт на оплату",
+        "text": "Нажмите «Перейти к оплате» — после оплаты заказ придёт сюда автоматически.",
+        "rows": [
+            [b("💳 Перейти к оплате", "sys:pay_go", "success")],  # the bot puts the link in
+            [b("🔄 Проверить оплату", "sys:pay_check")],
+            [back("⬅️ Другой способ", "sys:pay_methods")],
+        ],
     },
     "video_bought": {
         "title": "Видео: выданы",
@@ -86,8 +82,8 @@ SCREENS: dict[str, dict] = {
         "title": "Игры",
         "text": (
             "🎰 Испытай удачу\n\n"
-            "Колесо фортуны, кости и сапёр. Первая попытка в каждой игре — бесплатно, "
-            "дальше выбирайте ставку: чем выше, тем ценнее призы."
+            "Колесо фортуны, кости и сапёр. В каждой игре — бесплатная попытка, "
+            "а призы — видео из архива."
         ),
         "rows": [[b("Играть", "slot:play")], [BACK_MAIN]],
     },
@@ -97,10 +93,8 @@ SCREENS: dict[str, dict] = {
         "text": "👤 Ваш профиль",
         "rows": [
             [b("📜 История заказов", "sys:orders")],
-            [b("🧾 История баланса", "sys:balance_history")],
             [b("🎬 Мои видео", "sys:my_videos")],
             [b("🎟 Активация промокода", "sys:promo")],
-            [b("💳 Пополнить баланс", "sys:topup", "success")],
             [b("🌐 Язык", "sys:language")],
             [BACK_MAIN],
         ],
@@ -109,11 +103,6 @@ SCREENS: dict[str, dict] = {
         "title": "История заказов",
         "text": "Ваши заказы. Нажмите на заказ, чтобы открыть его.",
         "rows": [[b("Список заказов", "slot:orders")], [BACK_PROFILE]],
-    },
-    "balance_history": {
-        "title": "История баланса",
-        "text": "Ваши движения по балансу, новые сверху.",
-        "rows": [[b("Листание", "slot:balance_pages")], [BACK_PROFILE]],
     },
     "order": {
         "title": "Заказ",
@@ -124,50 +113,6 @@ SCREENS: dict[str, dict] = {
         "title": "Активация промокода",
         "text": "Отправьте промокод сообщением. Скидка применится к следующей покупке.",
         "rows": [[BACK_PROFILE]],
-    },
-    "topup": {
-        "title": "Пополнение баланса",
-        "text": "Выберите способ пополнения:",
-        "rows": [
-            [b("🤖 CryptoBot", "sys:topup_cryptobot")],
-            [b("⭐ Звёзды", "sys:topup_stars")],
-            [b("🏦 СБП", "sys:topup_sbp")],
-            [BACK_PROFILE],
-        ],
-    },
-    "topup_amount": {
-        "title": "Сумма пополнения",
-        "text": "Выберите сумму или отправьте свою сообщением:",
-        "rows": [[b("Суммы", "slot:amounts")], [back("⬅️ Назад", "sys:topup")]],
-    },
-    "topup_invoice": {
-        "title": "Счёт на оплату",
-        "text": "После оплаты нажмите «Проверить оплату» — баланс пополнится автоматически.",
-        "rows": [
-            [b("💳 Перейти к оплате", "sys:pay_go", "success")],  # the bot puts the link in
-            [b("🔄 Проверить оплату", "sys:check_topup")],
-            [OTHER_METHOD],
-        ],
-    },
-    "topup_expired": {
-        "title": "Счёт: срок истёк",
-        "text": "Срок действия счёта истёк. Создайте новый — это займёт секунду.",
-        "rows": AGAIN_ROWS,
-    },
-    "topup_cancelled": {
-        "title": "Счёт: отменён",
-        "text": "Этот счёт отменён. Создайте новый — это займёт секунду.",
-        "rows": AGAIN_ROWS,
-    },
-    "topup_limit": {
-        "title": "Счёт: есть неоплаченные",
-        "text": "У вас есть неоплаченные счета:",
-        "rows": LIMIT_ROWS,
-    },
-    "topup_limit_expiring": {
-        "title": "Счёт: неоплаченные скоро истекут",
-        "text": "Неоплаченные счета скоро истекут.",
-        "rows": LIMIT_ROWS,
     },
     "help": {
         "title": "Помощь",

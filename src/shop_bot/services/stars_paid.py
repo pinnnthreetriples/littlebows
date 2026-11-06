@@ -1,7 +1,8 @@
-"""A successful Telegram Stars payment: saved first, then credited in dollars, exactly once.
+"""A successful Telegram Stars payment: saved first, then it pays its invoice and the goods are
+given, exactly once.
 
 Telegram sends successful_payment once and never again, so the payment is written to
-stars_payments in its own short transaction before anything else. Crediting is retried inline a
+stars_payments in its own short transaction before anything else. Settling is retried inline a
 few times; whatever stays "new" is retried by the background job every tick, also after a
 restart. A payment that could not even be saved is kept in memory for the job and logged.
 """
@@ -20,15 +21,15 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import StarsPayment
-from shop_bot.payments.stars_credit import Settled, creditable, settle
+from shop_bot.payments.stars_settle import Settled, settle, settleable
 from shop_bot.repos.uow import Uow
-from shop_bot.services.notify import to_admins, topup_credited, who
-from shop_bot.services.videos import paid_videos
+from shop_bot.services.fulfil import complete
+from shop_bot.services.notify import to_admins, who
 
 logger = logging.getLogger(__name__)
-PAID_REPLY = "Оплата получена, баланс пополнен в магазине."
-SOON_REPLY = "Оплата получена, баланс пополнится в течение минуты."
-MANUAL_REPLY = "Оплата получена, баланс пополнится после проверки."
+PAID_REPLY = "paid"
+SOON_REPLY = "saved, settles within a minute"
+MANUAL_REPLY = "saved, needs the admins"
 RETRY_DELAYS = (0.0, 0.3, 1.0, 2.0)  # seconds before each inline attempt
 JOB_DELAYS = (0.0,)  # the job tries once per tick
 STUCK_AFTER = timedelta(minutes=10)
@@ -89,7 +90,7 @@ async def save(uow: Uow, received: Received) -> tuple[StarsPayment, bool]:
         currency=received.currency,
         total_amount=received.total_amount,
     )
-    row.status = "new" if creditable(row) else "manual"
+    row.status = "new" if settleable(row) else "manual"
     try:
         await uow.stars_payments.add(row)
         await uow.commit()
@@ -117,7 +118,7 @@ async def stars_paid(
             config,
             f"⚠️ База не приняла платёж звёздами, бот повторяет попытки: {received.total_amount} "
             f"{received.currency}, платёж {received.charge_id}, счёт {received.payload}, "
-            f"покупатель id {received.payer_id}. Если не придёт «💰 Пополнение» — зачислите вручную.",
+            f"покупатель id {received.payer_id}. Если заказ не придёт покупателю — выдайте вручную.",
         )
         return SOON_REPLY
     row, created = saved
@@ -125,54 +126,56 @@ async def stars_paid(
         if created:
             await _manual_alert(uow, bot, config, row)
         return MANUAL_REPLY
-    done = await credit_saved(uow, bot, config, row.id, RETRY_DELAYS)
-    return PAID_REPLY if done else SOON_REPLY
+    if not await credit_saved(uow, bot, config, row.id, RETRY_DELAYS):
+        return SOON_REPLY
+    latest = await uow.stars_payments.by_charge(received.charge_id)
+    return MANUAL_REPLY if latest is not None and latest.status == "manual" else PAID_REPLY
 
 
 async def credit_saved(
     uow: Uow, bot: Bot, config: Settings, payment_id: int, delays: tuple[float, ...]
 ) -> bool:
-    """True once the payment is on the balance, by this call or an earlier one."""
+    """True once the payment has paid its invoice (or was refused for good), by this call or an
+    earlier one; the goods are given and the buyer told right here."""
     try:
         ok, settled = await _retrying(uow, partial(settle, uow, payment_id), delays)
     except Exception:  # a bug must neither lose the reply nor block the other payments
-        logger.exception("Stars payment #%s failed to credit", payment_id)
+        logger.exception("Stars payment #%s failed to settle", payment_id)
         await _rollback(uow)
         return False
     if ok and settled is not None:
-        await _announce(uow, bot, config, settled)
-        topup_id = settled.topup.id  # a failed purchase expires the row's loaded values
-        try:
-            await paid_videos(uow, bot, config, settled.topup)
-        except SQLAlchemyError as error:  # the money is on the balance: the buyer pays from there
-            logger.error("Videos of top-up %s not issued: %s", topup_id, error, exc_info=True)
-            await _rollback(uow)
+        await _after(uow, bot, config, settled)
     return ok
 
 
-async def _announce(uow: Uow, bot: Bot, config: Settings, settled: Settled) -> None:
-    note = f"Платёж {settled.topup.stars_charge_id}" + (f"\n{settled.note}" if settled.note else "")
+async def _after(uow: Uow, bot: Bot, config: Settings, settled: Settled) -> None:
+    if settled.invoice is None:
+        await _manual_alert(uow, bot, config, settled.payment, settled.problem)
+        return
+    invoice_id = settled.invoice.id
     try:
-        await topup_credited(bot, config, uow, settled.topup, note)
-    except (
-        SQLAlchemyError
-    ) as error:  # the money is already on the balance: only the message is lost
-        logger.warning("Stars top-up %s credited, notice failed: %s", settled.topup.id, error)
+        await complete(uow, bot, config, invoice_id)
+    except SQLAlchemyError as error:  # paid and saved: the job gives the goods on its next tick
+        logger.error("Invoice %s paid, not delivered yet: %s", invoice_id, error, exc_info=True)
         await _rollback(uow)
 
 
-async def _manual_alert(uow: Uow, bot: Bot, config: Settings, row: StarsPayment) -> None:
+async def _manual_alert(
+    uow: Uow, bot: Bot, config: Settings, row: StarsPayment, problem: str = ""
+) -> None:
     payer = await who(uow, row.payer_id) if row.payer_id is not None else "неизвестен"
+    why = f" ({problem})" if problem else ""
     await to_admins(
         bot,
         config,
-        f"⚠️ Платёж звёздами не зачислен автоматически: {row.total_amount} {row.currency}, "
-        f"платёж {row.charge_id}, покупатель {payer}. Пополните баланс вручную.",
+        f"⚠️ Платёж звёздами не сопоставлен со счётом{why}: {row.total_amount} {row.currency}, "
+        f"платёж {row.charge_id}, покупатель {payer}. Товар не выдан: выдайте его вручную "
+        "или верните звёзды.",
     )
 
 
 async def settle_stars(uow: Uow, bot: Bot, config: Settings) -> None:
-    """The background job: saves what the database refused, credits every "new" payment."""
+    """The background job: saves what the database refused, settles every "new" payment."""
     for received in list(_unsaved.values()):
         ok, saved = await _retrying(uow, partial(save, uow, received), JOB_DELAYS)
         if ok and saved is not None:
@@ -189,6 +192,6 @@ async def settle_stars(uow: Uow, bot: Bot, config: Settings) -> None:
             await to_admins(
                 bot,
                 config,
-                f"⚠️ Платёж звёздами №{payment_id} не зачисляется уже больше "
+                f"⚠️ Платёж звёздами №{payment_id} не обрабатывается уже больше "
                 f"{STUCK_AFTER.seconds // 60} минут. Повторы продолжаются — проверьте журнал бота.",
             )

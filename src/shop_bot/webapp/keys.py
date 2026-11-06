@@ -12,7 +12,6 @@ from shop_bot.repos.uow import Uow
 CONFIG = web.AppKey("config", Settings)
 MAKER = web.AppKey("sessionmaker", async_sessionmaker)
 BOT = web.AppKey("bot", Bot)
-STARS_BOT = web.AppKey("stars_bot", Bot)
 TASKS = web.AppKey("tasks", set[asyncio.Task])
 UOW = web.RequestKey("uow", Uow)
 USER_ID = web.RequestKey("user_id", int)

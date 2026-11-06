@@ -1,7 +1,6 @@
 import asyncio
 import sqlite3
 from contextlib import closing
-from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -10,11 +9,9 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from shop_bot.db.base import Base
 from shop_bot.db.migrate import ALEMBIC_INI, upgrade
-from shop_bot.repos.payments import TopUpRepo
 
 
 async def test_migrations_match_models(tmp_path: Path) -> None:
@@ -31,6 +28,11 @@ def _migrate(url: str, revision: str) -> None:
     config = Config(str(ALEMBIC_INI))
     config.set_main_option("sqlalchemy.url", url)
     command.upgrade(config, revision)
+
+
+async def _up(url: str, revision: str) -> None:
+    """Upgrades to the revision a test is about: later migrations remove what it looks at."""
+    await asyncio.to_thread(_migrate, url, revision)
 
 
 async def test_stars_button_lands_under_cryptobot(tmp_path: Path) -> None:
@@ -52,10 +54,8 @@ async def test_stars_button_lands_under_cryptobot(tmp_path: Path) -> None:
         ).fetchall()
     assert [r[0] for r in rows] == [*old[:2], "sys:topup_stars", *old[2:]]
 
-    await upgrade(
-        f"sqlite+aiosqlite:///{db}"
-    )  # full upgrade to head (a4f19c7e2b60 removes sys:topup_crypto)
-    await upgrade(f"sqlite+aiosqlite:///{db}")  # a second run changes nothing
+    await _up(f"sqlite+aiosqlite:///{db}", "a4f19c7e2b60")  # removes sys:topup_crypto
+    await _up(f"sqlite+aiosqlite:///{db}", "a4f19c7e2b60")  # a second run changes nothing
     with closing(sqlite3.connect(db)) as conn:
         rows = conn.execute(
             "SELECT action FROM buttons WHERE screen_id = 7 ORDER BY row"
@@ -87,23 +87,12 @@ async def test_old_invoices_get_a_lifetime_and_users_no_debt(tmp_path: Path) -> 
                 ("crypto", "failed", "2025-12-01 10:00:00"),
             ],
         )
-    await upgrade(f"sqlite+aiosqlite:///{db}")
+    await _up(f"sqlite+aiosqlite:///{db}", "e2c8f4a7b913")
     with closing(sqlite3.connect(db)) as conn:
         expiry = conn.execute("SELECT method, expires_at FROM topups ORDER BY id").fetchall()
         debt = conn.execute("SELECT debt_cents FROM users").fetchall()
     assert expiry == [("stars", "2026-01-01 10:30:00"), ("crypto", "2025-12-01 10:30:00")]
     assert debt == [(0,)]
-    # The old pending stars invoice, payable forever before, expires on the job's next tick.
-    engine = create_async_engine(f"sqlite+aiosqlite:///{db}")
-    async with engine.begin() as conn, AsyncSession(conn) as session:
-        await TopUpRepo(session).expire_stars(datetime(2026, 10, 29))
-        await session.commit()
-    await engine.dispose()
-    with closing(sqlite3.connect(db)) as conn:
-        assert conn.execute("SELECT status FROM topups ORDER BY id").fetchall() == [
-            ("expired",),
-            ("failed",),
-        ]
 
 
 def _topup_screen(db: Path, actions: list[str]) -> None:
@@ -135,8 +124,8 @@ async def test_orbchain_button_is_removed_by_action(tmp_path: Path) -> None:
         conn.execute(
             "INSERT INTO topups (user_id, method, amount_cents, status) VALUES (5, 'crypto', 500, 'failed')"
         )
-    await upgrade(url)
-    await upgrade(url)  # a second run changes nothing
+    await _up(url, "a4f19c7e2b60")
+    await _up(url, "a4f19c7e2b60")  # a second run changes nothing
     assert _actions(db) == old[1:]
     with closing(sqlite3.connect(db)) as conn:
         assert conn.execute("SELECT method, status FROM topups").fetchall() == [
@@ -151,7 +140,7 @@ async def test_orbchain_button_downgrade_puts_it_back_on_top(tmp_path: Path) -> 
     url = f"sqlite+aiosqlite:///{db}"
     await asyncio.to_thread(_migrate, url, "e7a3c91d4b58")
     _topup_screen(db, ["sys:topup_cryptobot", "sys:profile"])
-    await upgrade(url)
+    await _up(url, "a4f19c7e2b60")
     config = Config(str(ALEMBIC_INI))
     config.set_main_option("sqlalchemy.url", url)
     await asyncio.to_thread(command.downgrade, config, "e7a3c91d4b58")

@@ -8,31 +8,17 @@ LOOKS: dict[str, str] = {
     "pager_count": "Номер страницы (1 / 2)",
     "pager_next": "Стрелка вправо",
     "orders": "Заказы в истории",
-    "amounts": "Суммы пополнения",
-    "pay_resume": "Продолжить оплату счёта",
-    "pay_cancel": "Отменить счета и создать новый",
 }
 LOOK_SCREENS: dict[str, tuple[str, ...]] = {
-    "pager_prev": ("balance_history",),
-    "pager_count": ("balance_history",),
-    "pager_next": ("balance_history",),
+    "pager_prev": ("my_videos", "orders"),
+    "pager_count": ("my_videos", "orders"),
+    "pager_next": ("my_videos", "orders"),
     "orders": ("orders",),
-    "amounts": ("topup_amount",),
-    "pay_resume": ("topup_limit",),
-    "pay_cancel": ("topup_limit", "topup_limit_expiring"),
 }
-DEFAULT_STYLES = {
-    "pay_resume": "success",
-    "pay_cancel": "danger",
-}
+DEFAULT_STYLES: dict[str, str] = {}
 DEFAULT_TEXTS = {"pager_prev": "◀️", "pager_next": "▶️"}
 FALLBACK = {"pager_prev": "pager", "pager_count": "pager", "pager_next": "pager"}
-SLOT_LOOKS = {
-    "orders": "orders",
-    "amounts": "amounts",
-    "open_invoices": "pay_resume",
-    "cancel_open": "pay_cancel",
-}
+SLOT_LOOKS = {"orders": "orders"}
 
 
 def style_key(look: str) -> str:
