@@ -1,18 +1,16 @@
-import asyncio
 import json
 from datetime import datetime
 
-from shop_bot.db.models.catalog import Product
+from shop_bot.db.models.catalog import Product, StockItem
 from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.users import InsufficientFunds
 from shop_bot.services.entities import first_custom_emoji_id, load_entities, strip_custom_emoji
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, current, mark, product_text, t
+from shop_bot.services.locks import buy_lock as _buy_lock
 from shop_bot.services.pricing import Promo, Quote, make_quote, percent_of, usd
 from shop_bot.services.promo import active_promo
-
-_buy_lock = asyncio.Lock()
 
 
 class PriceChanged(Exception):
@@ -94,6 +92,15 @@ async def _load(uow: Uow, user_id: int, product_id: int) -> tuple[User, Product]
     return user, product
 
 
+async def claim_goods(uow: Uow, product: Product) -> tuple[StockItem | None, str]:
+    """The unit a sale hands out: the next free stock item (None for manual and file goods) and
+    the text the order shows. The caller marks the item with its order id. Out of stock: Notice."""
+    item = await uow.catalog.free_item(product.id) if product.delivery == "auto" else None
+    if not await in_stock(uow, product) or (product.delivery == "auto" and item is None):
+        raise Notice(t("Товар закончился. Загляните позже."))
+    return item, item.content if item else file_goods(product)
+
+
 async def buy(
     uow: Uow, user_id: int, product_id: int, now: datetime, expected_total: int | None = None
 ) -> Order:
@@ -103,10 +110,7 @@ async def buy(
         quote, promo = await quote_for(uow, user, product, now)
         if expected_total is not None and quote.total != expected_total:
             raise PriceChanged
-        item = await uow.catalog.free_item(product.id) if product.delivery == "auto" else None
-        if not await in_stock(uow, product) or (product.delivery == "auto" and item is None):
-            raise Notice(t("Товар закончился. Загляните позже."))
-        goods = item.content if item else file_goods(product)
+        item, goods = await claim_goods(uow, product)
         order = await uow.orders.add(
             Order(
                 user_id=user.id,

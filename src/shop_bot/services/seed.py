@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.catalog import Product, StockItem
 from shop_bot.db.models.content import Button, Screen
+from shop_bot.db.models.games import Game, GameTier
 from shop_bot.services import seed_data as data
 from shop_bot.services.entities import dump_entities
 from shop_bot.services.html_text import from_html
@@ -13,6 +14,7 @@ from shop_bot.services.seed_copier import COPIER_SCREENS
 async def seed(session: AsyncSession, demo: bool) -> None:
     await _seed_screens(session)
     await _seed_translations(session)
+    await _seed_games(session)
     if demo and not await session.scalar(select(func.count()).select_from(Product)):
         await _seed_demo_products(session)
     await session.commit()
@@ -38,6 +40,21 @@ async def _seed_screens(session: AsyncSession) -> None:
             for p, btn in enumerate(row)
         ]
         session.add(screen)
+    await session.flush()
+
+
+async def _seed_games(session: AsyncSession) -> None:
+    existing = set((await session.scalars(select(Game.kind))).all())
+    for sort, (kind, title) in enumerate(data.GAMES, start=1):
+        if kind in existing:
+            continue
+        game = Game(kind=kind, title=title, enabled=False, sort=sort)
+        session.add(game)
+        await session.flush()
+        session.add_all(
+            GameTier(game_id=game.id, level=level, title=name, price_cents=cents)
+            for level, (name, cents) in enumerate(data.GAME_TIERS, start=1)
+        )
     await session.flush()
 
 

@@ -20,6 +20,7 @@ KIND_LABELS = {
     "stars_refund": mark("Возврат оплаты звёздами"),
     "copier": mark("Копирование канала"),
     "copier_refund": mark("Возврат за копирование"),
+    "game": mark("Игра"),
 }
 REFERRAL_TAKEN_BACK = mark("Возврат реферального бонуса")
 
