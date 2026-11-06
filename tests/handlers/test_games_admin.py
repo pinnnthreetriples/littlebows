@@ -30,7 +30,7 @@ async def test_list_shows_every_game_with_stats(admin: Chatter) -> None:
     assert any(b.startswith("⛔ Сапёр") for b in admin.buttons())
 
 
-async def test_game_cannot_be_enabled_empty_until_free_prize_is_set(
+async def test_a_free_prize_alone_does_not_enable_the_game(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _open_wheel(admin)
@@ -41,6 +41,11 @@ async def test_game_cannot_be_enabled_empty_until_free_prize_is_set(
     await admin.press("🎁 Бесплатный приз")
     await admin.press("Товар 1 ·")
     assert "Бесплатный приз: Товар 1" in admin.text()
+    await admin.press("✅ Включить")
+    assert "добавьте призы" in admin.alerts()[-1]
+    await admin.press("Бронза · $1 · 0 призов")
+    await _add_prize(admin, "Товар 2 ·", "1")
+    await admin.press("⬅️ К игре")
     await admin.press("✅ Включить")
     assert "✅ включена" in admin.text()
     async with sessionmaker() as session:

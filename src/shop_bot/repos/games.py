@@ -57,6 +57,16 @@ class GameRepo:
     async def tiers_with_prizes(self, game_id: int) -> list[tuple[GameTier, list[GamePrize]]]:
         return [(tier, await self.prizes(tier.id)) for tier in await self.tiers(game_id)]
 
+    async def has_prized_tier(self, game_id: int) -> bool:
+        """An enabled tier with a prize: without one there is nothing to play for money."""
+        found = await self.session.scalar(
+            select(GameTier.id)
+            .join(GamePrize, GamePrize.tier_id == GameTier.id)
+            .where(GameTier.game_id == game_id, GameTier.enabled)
+            .limit(1)
+        )
+        return found is not None
+
     async def add_tier(self, game_id: int, title: str, price_cents: int) -> GameTier:
         top = await self.session.scalar(
             select(func.max(GameTier.level)).where(GameTier.game_id == game_id)
