@@ -17,7 +17,13 @@
     "topup_limit": "You have unpaid invoices:",
     "topup_limit_expiring": "Your unpaid invoices will expire soon.",
     "referral": "Invite friends with your link and earn a percentage of their purchases.",
-    "help": "If you have any questions, message the manager."
+    "help": "If you have any questions, message the manager.",
+    "videos": "🎬 Buy videos\n\nOur archive holds 5000+ unique videos.\n\nChoose how many:",
+    "video_count": "✍️ Send the number of videos as a message.",
+    "video_confirm": "Delivery starts automatically after payment.",
+    "video_invoice": "Tap «Pay» — after payment the videos arrive here automatically.",
+    "video_bought": "✅ Thank you for your purchase!",
+    "my_videos": "🎬 Your videos, newest first:"
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Catalog",
@@ -40,7 +46,13 @@
     "🔄 Проверить оплату": "🔄 Check payment",
     "⬅️ Другой способ": "⬅️ Another method",
     "🔁 Создать новый счёт": "🔁 Create a new invoice",
-    "💬 Связаться с менеджером": "💬 Contact the manager"
+    "💬 Связаться с менеджером": "💬 Contact the manager",
+    "🎬 Купить видео": "🎬 Buy videos",
+    "🎬 Мои видео": "🎬 My videos",
+    "✍️ Своё количество": "✍️ Custom amount",
+    "⭐ Оплатить звёздами": "⭐ Pay with Stars",
+    "💰 Оплатить с баланса": "💰 Pay from balance",
+    "⭐ Оплатить": "⭐ Pay"
   },
   "messages": {
     "ID:": "ID:",
@@ -172,6 +184,20 @@
     "Что-то пошло не так, попробуйте ещё раз": "Something went wrong, please try again",
     "Некорректный запрос.": "Invalid request.",
     "🎮 Играть": "🎮 Play",
-    "Игры скоро появятся": "Games are coming soon"
+    "Игры скоро появятся": "Games are coming soon",
+    "От {min} до {max}.": "From {min} to {max}.",
+    "🎬 Видео: {count}\n💰 Сумма: {total}": "🎬 Videos: {count}\n💰 Total: {total}",
+    "Счёт на {amount} — {stars} ⭐.": "Invoice for {amount} — {stars} ⭐.",
+    "Вы ещё не покупали видео.": "You have not bought any videos yet.",
+    "{count} видео": "{count} videos",
+    "Эти видео бесплатны — нажмите «Оплатить с баланса».": "These videos are free — tap «Pay from balance».",
+    "Отправьте количество числом, например 4.": "Send the amount as a number, for example 4.",
+    "Видео: {count}": "Videos: {count}",
+    "{count} видео из архива магазина": "{count} videos from the shop's archive",
+    "Заказ №{id}. Ваши видео:": "Order #{id}. Your videos:",
+    "Можно купить от {min} до {max} видео.": "You can buy from {min} to {max} videos.",
+    "Видео пока нет в наличии. Загляните позже.": "No videos available yet. Check back later.",
+    "Эти видео уже выданы.": "These videos have already been delivered.",
+    "Не удалось выдать видео: {reason} Деньги остались на балансе.": "Could not deliver the videos: {reason} The money stays on your balance."
   }
 }

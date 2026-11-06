@@ -1,0 +1,150 @@
+"""«🎬 Видео»: the archive of links «🎬 Купить видео» sells, the price and the counts."""
+
+import re
+from typing import Any
+
+from aiogram.types import Message
+
+from shop_bot.handlers.admin.common import adm, finish_input, home, on_input, panel, section
+from shop_bot.handlers.admin.game_ask import ask, parse_price
+from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.ui import show
+from shop_bot.keyboards.builder import cb
+from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services.errors import Notice
+from shop_bot.services.pricing import parse_amounts, usd
+from shop_bot.services.render import Rendered
+from shop_bot.services.videos import terms
+
+LINK = re.compile(r"https?://\S+")
+COUNT_MAX = 10_000
+FILE_MAX = 5 * 1024 * 1024  # a .txt of links; 5 MB is about 70 000 Mega links
+# Setting -> the question the admin answers with its new value.
+ASKS = {
+    "video_price_cents": "Цена одного видео в долларах, например 1, 0.5 или 2,50.",
+    "video_options": "Количество на кнопках через запятую, например: 1, 5. Кнопки идут по две в ряд.",
+    "video_min": f"Наименьшее «Своё количество», от 1 до {COUNT_MAX}.",
+    "video_max": f"Наибольшее «Своё количество», от 1 до {COUNT_MAX}.",
+}
+
+
+def videos_cb(action: str = "list", value: str = "") -> str:
+    return adm("videos", action, value=value)
+
+
+async def card_panel(ctx: Ctx) -> Rendered:
+    current = await terms(ctx.uow)
+    orders, revenue = await ctx.uow.videos.sold()
+    options = ", ".join(map(str, current.options)) or "нет"
+    text = "\n".join(
+        [
+            "🎬 Видео — раздел «🎬 Купить видео». Каждое видео — ссылка (например, на файл в Mega); "
+            "покупатель получает те, что ему ещё не выдавались.",
+            "",
+            f"📦 В архиве: {await ctx.uow.videos.count()}",
+            f"💲 Цена за видео: {usd(current.price_cents)}",
+            f"🔢 Кнопки: {options}",
+            f"✍️ Своё количество: от {current.minimum} до {current.maximum}",
+            f"📊 Продано: {orders} заказов на {usd(revenue)}",
+        ]
+    )
+    rows = [
+        [cb("➕ Добавить ссылки", videos_cb("add"), "success"), cb("➖ Удалить", videos_cb("del"))],
+        [cb(f"💲 Цена: {usd(current.price_cents)}", videos_cb("set", "video_price_cents"))],
+        [cb(f"🔢 Кнопки: {options}", videos_cb("set", "video_options"))],
+        [
+            cb(f"⬇️ Минимум: {current.minimum}", videos_cb("set", "video_min")),
+            cb(f"⬆️ Максимум: {current.maximum}", videos_cb("set", "video_max")),
+        ],
+        [cb("⬅️ В админку", home())],
+    ]
+    return panel(text, rows)
+
+
+async def _links_prompt(ctx: Ctx, kind: str) -> Rendered:
+    verb = "добавить" if kind == "video_add" else "удалить"
+    text = (
+        f"Пришлите ссылки, которые нужно {verb}: сообщением (каждая ссылка — одно видео) "
+        "или .txt-файлом. Можно несколькими сообщениями подряд."
+    )
+    return await ask(ctx, kind, text, videos_cb())
+
+
+@section("videos")
+async def videos_section(ctx: Ctx, data: AdmCb) -> Rendered:
+    if data.action in ("add", "del"):
+        return await _links_prompt(ctx, "video_add" if data.action == "add" else "video_del")
+    if data.action == "set" and data.value in ASKS:
+        return await ask(ctx, "video_setting", ASKS[data.value], videos_cb(), key=data.value)
+    return await card_panel(ctx)
+
+
+async def _links(message: Message, ctx: Ctx) -> list[str]:
+    text = message.text or message.caption or ""
+    document = message.document
+    if document is not None:
+        if (document.file_size or 0) > FILE_MAX:
+            raise Notice("Файл больше 5 МБ — разбейте его на части.")
+        data = await ctx.bot.download(document)
+        text = data.read().decode("utf-8", errors="ignore") if data else ""
+    links = [link[:512] for link in LINK.findall(text)]
+    if not links:
+        raise Notice("Не нашёл ни одной ссылки http(s)://")
+    return links
+
+
+@on_input("video_add")
+async def on_add(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
+    links = await _links(message, ctx)
+    added = await ctx.uow.videos.add_links(links)
+    await ctx.uow.commit()
+    note = f"Добавлено новых: {added} из {len(links)}, в архиве {await ctx.uow.videos.count()}."
+    await _more(message, ctx, note)
+
+
+@on_input("video_del")
+async def on_delete(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
+    links = await _links(message, ctx)
+    removed = await ctx.uow.videos.remove_links(links)
+    await ctx.uow.commit()
+    note = f"Удалено: {removed} из {len(links)}, в архиве {await ctx.uow.videos.count()}."
+    await _more(message, ctx, note)
+
+
+async def _more(message: Message, ctx: Ctx, note: str) -> None:
+    """The input stays open: the admin sends the next batch or presses «Готово»."""
+    screen = panel(f"{note}\nПришлите ещё или нажмите «Готово».", [[cb("✅ Готово", videos_cb())]])
+    await show(message, screen, ctx.bot)
+
+
+def _count(raw: str) -> int:
+    if not raw.isdigit() or not 1 <= int(raw) <= COUNT_MAX:
+        raise Notice(f"Нужно целое число от 1 до {COUNT_MAX}.")
+    return int(raw)
+
+
+async def _parse(ctx: Ctx, key: str, raw: str) -> str:
+    if key == "video_price_cents":
+        return str(parse_price(raw))
+    if key == "video_options":
+        try:
+            options = parse_amounts(raw)
+        except ValueError as error:
+            raise Notice(str(error)) from error
+        return ",".join(str(_count(str(n))) for n in options)
+    value = _count(raw)
+    current = await terms(ctx.uow)
+    if key == "video_min" and value > current.maximum:
+        raise Notice(f"Минимум не может быть больше максимума ({current.maximum}).")
+    if key == "video_max" and value < current.minimum:
+        raise Notice(f"Максимум не может быть меньше минимума ({current.minimum}).")
+    return str(value)
+
+
+@on_input("video_setting")
+async def on_setting(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    key = str(payload["key"])
+    await ctx.uow.settings.set(key, await _parse(ctx, key, (message.text or "").strip()))
+    await finish_input(ctx)
+    await ctx.uow.flush()
+    await show(message, await card_panel(ctx), ctx.bot)

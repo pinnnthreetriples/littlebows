@@ -17,7 +17,13 @@
     "topup_limit": "Ödenmemiş faturalarınız var:",
     "topup_limit_expiring": "Ödenmemiş faturalarınızın süresi yakında dolacak.",
     "referral": "Arkadaşlarınızı bağlantınızla davet edin ve alışverişlerinden yüzde kazanın.",
-    "help": "Sorularınız varsa yöneticiye yazın."
+    "help": "Sorularınız varsa yöneticiye yazın.",
+    "videos": "🎬 Video satın al\n\nArşivimizde 5000'den fazla benzersiz video var.\n\nAdet seçin:",
+    "video_count": "✍️ Video adedini mesaj olarak gönderin.",
+    "video_confirm": "Ödemeden sonra teslimat otomatik olarak başlar.",
+    "video_invoice": "«Öde»ye dokunun — ödemeden sonra videolar otomatik olarak buraya gelir.",
+    "video_bought": "✅ Satın aldığınız için teşekkürler!",
+    "my_videos": "🎬 Videolarınız, en yeniler üstte:"
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Katalog",
@@ -40,7 +46,13 @@
     "🔄 Проверить оплату": "🔄 Ödemeyi kontrol et",
     "⬅️ Другой способ": "⬅️ Başka yöntem",
     "🔁 Создать новый счёт": "🔁 Yeni fatura oluştur",
-    "💬 Связаться с менеджером": "💬 Yöneticiyle iletişime geç"
+    "💬 Связаться с менеджером": "💬 Yöneticiyle iletişime geç",
+    "🎬 Купить видео": "🎬 Video satın al",
+    "🎬 Мои видео": "🎬 Videolarım",
+    "✍️ Своё количество": "✍️ Özel adet",
+    "⭐ Оплатить звёздами": "⭐ Yıldızla öde",
+    "💰 Оплатить с баланса": "💰 Bakiyeden öde",
+    "⭐ Оплатить": "⭐ Öde"
   },
   "messages": {
     "ID:": "ID:",
@@ -172,6 +184,20 @@
     "Что-то пошло не так, попробуйте ещё раз": "Bir şeyler ters gitti, lütfen tekrar dene",
     "Некорректный запрос.": "Geçersiz istek.",
     "🎮 Играть": "🎮 Oyna",
-    "Игры скоро появятся": "Oyunlar yakında geliyor"
+    "Игры скоро появятся": "Oyunlar yakında geliyor",
+    "От {min} до {max}.": "{min} ile {max} arası.",
+    "🎬 Видео: {count}\n💰 Сумма: {total}": "🎬 Video: {count}\n💰 Tutar: {total}",
+    "Счёт на {amount} — {stars} ⭐.": "{amount} tutarında fatura — {stars} ⭐.",
+    "Вы ещё не покупали видео.": "Henüz video satın almadınız.",
+    "{count} видео": "{count} video",
+    "Эти видео бесплатны — нажмите «Оплатить с баланса».": "Bu videolar ücretsiz — «Bakiyeden öde»ye dokunun.",
+    "Отправьте количество числом, например 4.": "Adedi sayı olarak gönderin, örneğin 4.",
+    "Видео: {count}": "Video: {count}",
+    "{count} видео из архива магазина": "Mağaza arşivinden {count} video",
+    "Заказ №{id}. Ваши видео:": "Sipariş No. {id}. Videolarınız:",
+    "Можно купить от {min} до {max} видео.": "{min} ile {max} arasında video satın alabilirsiniz.",
+    "Видео пока нет в наличии. Загляните позже.": "Henüz video yok. Daha sonra tekrar bakın.",
+    "Эти видео уже выданы.": "Bu videolar zaten teslim edildi.",
+    "Не удалось выдать видео: {reason} Деньги остались на балансе.": "Videolar teslim edilemedi: {reason} Para bakiyenizde kalıyor."
   }
 }

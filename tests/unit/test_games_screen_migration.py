@@ -12,6 +12,7 @@ from shop_bot.services.seed_data import SCREENS
 from tests.unit.test_migrations import _migrate
 
 BEFORE = "c8f2a6d9e413"
+REVISION = "d3b9f7a1c254"  # later migrations add rows of their own to the main menu
 MIGRATION = ALEMBIC_INI.parent / "alembic" / "versions" / "d3b9f7a1c254_games_screen.py"
 BUTTONS = "SELECT row, pos, text, action, style, icon_emoji_id FROM buttons WHERE screen_id = ?"
 
@@ -62,8 +63,8 @@ async def test_existing_database_gets_the_screen_and_the_menu_button(tmp_path: P
                 (2, "Помощь", "screen:help"),
             ],
         )
-    await upgrade(url)
-    await upgrade(url)  # a second run changes nothing
+    await asyncio.to_thread(_migrate, url, REVISION)
+    await asyncio.to_thread(_migrate, url, REVISION)  # a second run changes nothing
     games = _screen(db, "games")
     assert games == (SCREENS["games"]["title"], SCREENS["games"]["text"], _seeded("games"))
     main = _screen(db, "main")

@@ -33,7 +33,13 @@ def _sent_to(chatter: Chatter, chat_id: int) -> list[str]:
 
 async def test_start_shows_main_menu(client: Chatter) -> None:
     await client.say("/start")
-    assert client.buttons() == ["🛍 Каталог товаров", "🎰 Испытать удачу", "👤 Профиль", "❓ Помощь"]
+    assert client.buttons() == [
+        "🛍 Каталог товаров",
+        "🎰 Испытать удачу",
+        "👤 Профиль",
+        "❓ Помощь",
+        "🎬 Купить видео",
+    ]
 
 
 async def test_catalog_pages_and_marks_sold_out(client: Chatter) -> None:

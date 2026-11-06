@@ -34,12 +34,15 @@ async def open_stars_invoice(bot: Bot, topup: TopUp) -> str:
     price = LabeledPrice(
         label=t("Баланс {amount}", amount=usd(topup.amount_cents)), amount=topup.stars or 0
     )
+    title = t("Пополнение баланса")
+    description = t("Пополнение баланса магазина на {amount}", amount=usd(topup.amount_cents))
+    if topup.videos:
+        title = t("Видео: {count}", count=topup.videos)
+        description = t("{count} видео из архива магазина", count=topup.videos)
     try:
         return await bot.create_invoice_link(
-            title=t("Пополнение баланса"),
-            description=t(
-                "Пополнение баланса магазина на {amount}", amount=usd(topup.amount_cents)
-            ),
+            title=title,
+            description=description,
             payload=f"topup-{topup.id}",
             currency=STARS,
             prices=[price],
