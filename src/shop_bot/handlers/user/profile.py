@@ -1,31 +1,23 @@
-from aiogram import F, Router
-from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram import Router
+from aiogram.types import CallbackQuery
 
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.admin.labels import ask
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
-from shop_bot.handlers.ui import reply_hint
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import OrderCb, SysCb
 from shop_bot.services.entities import join_lines, labelled
 from shop_bot.services.errors import Notice
 from shop_bot.services.goods import goods_screen
 from shop_bot.services.i18n import t
-from shop_bot.services.live_screen import hint
 from shop_bot.services.notify import STATUS_LABELS
 from shop_bot.services.pagination import page_count
 from shop_bot.services.pricing import usd
-from shop_bot.services.promo import activate, active_promo, promo_label
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import admin_row, compose
 from shop_bot.services.shop import label
 
 ORDERS_PER_PAGE = 10
-
-
-class PromoState(StatesGroup):
-    code = State()
 
 
 async def user_or_fail(ctx: Ctx) -> User:
@@ -45,9 +37,6 @@ async def profile_view(ctx: Ctx) -> Rendered:
         labelled(await label(uow, "label_tag"), f"@{user.username}" if user.username else "—"),
         labelled(await label(uow, "label_purchases"), str(await uow.orders.count_for(user.id))),
     ]
-    promo = await active_promo(uow, user.promo_code, user.id, ctx.now())
-    if promo is not None:
-        lines.append(labelled(await label(uow, "label_promo"), promo_label(promo)))
     tail, tail_entities = join_lines(lines)
     return await compose(
         uow,
@@ -68,7 +57,6 @@ async def _label_rows(ctx: Ctx) -> Rows:
             cb("🏷 «Тег:»", ask("label_tag", "profile")),
             cb("🏷 «Покупок:»", ask("label_purchases", "profile")),
         ],
-        [cb("🏷 «Промокод»", ask("label_promo", "profile"))],
     ]
 
 
@@ -119,27 +107,5 @@ async def order_view(ctx: Ctx) -> Rendered:
     return await compose(ctx.uow, "order", tail="\n".join(lines), admin=ctx.edit_mode)
 
 
-@view("promo")
-async def promo_view(ctx: Ctx) -> Rendered:
-    await ctx.state.set_state(PromoState.code)
-    return await compose(ctx.uow, "promo", admin=ctx.edit_mode)
-
-
-async def on_promo(message: Message, **data: object) -> None:
-    ctx = make_ctx(message, data)
-    await ctx.state.set_state(None)
-    try:
-        # Not cut: codes are at most CODE_MAX_LEN long, so a longer text simply matches none.
-        promo = await activate(ctx.uow, await user_or_fail(ctx), message.text or "", ctx.now())
-    except Notice as notice:
-        another = t("Откройте «Активация промокода», чтобы ввести другой.")
-        await reply_hint(message, f"{notice}\n{another}")
-        return
-    await run(message, ctx, "profile")
-    done = t("Промокод {promo} активирован на следующую покупку.", promo=promo_label(promo))
-    await hint(ctx.bot, ctx.user_id, done)
-
-
 def register(router: Router) -> None:
-    router.message.register(on_promo, PromoState.code, F.text)
     router.callback_query.register(on_order, OrderCb.filter())

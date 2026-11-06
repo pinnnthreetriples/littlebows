@@ -8,7 +8,9 @@ To sell something new through the common payment flow (the screen with «⭐ О�
 3. open its payment screen with `handlers.user.pay.pay_screen(ctx, kind, item)`.
 
 A promo-code discount goes through `discount_for`, the one place that both the payment screen and
-the invoice ask: it returns the percent that is taken off BOTH prices."""
+the invoice ask: it returns the percent that is taken off BOTH prices. A promo code works for a kind
+when the kind's `key` is one of the scopes in services/promo.py `SCOPES`: that is all a new kind
+declares to take promo codes (the 100% case is handled by services/checkout.py `open_free`)."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -17,6 +19,8 @@ from aiogram import Bot
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.uow import Uow
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.promo import discount_of
 from shop_bot.services.render import Rendered
 
 ITEM_SPAN = 10**12  # an item id or count below this fits next to the kind's code in one number
@@ -43,6 +47,11 @@ class Price:
     cents: int  # what CryptoBot asks, after the discount
     stars: int  # what Telegram asks, after the discount
     discount: Discount
+
+    @property
+    def free(self) -> bool:
+        """A 100% promo code: nothing to pay, the goods are given without an invoice."""
+        return self.discount.code is not None and self.discount.percent >= 100
 
 
 @dataclass(frozen=True)
@@ -72,9 +81,10 @@ def take_off(amount: int, percent: int) -> int:
     return amount - amount * percent // 100
 
 
-async def discount_for(_uow: Uow, _user_id: int, _payable: Payable) -> Discount:
-    """THE place for a promo code: return the buyer's discount for this item. Nothing yet."""
-    return Discount()
+async def discount_for(uow: Uow, user_id: int, payable: Payable) -> Discount:
+    """THE place for a promo code: the buyer's discount for this item."""
+    percent, code = await discount_of(uow, user_id, payable.kind, utc_now())
+    return Discount(percent, code)
 
 
 async def price_of(uow: Uow, user_id: int, payable: Payable) -> Price:

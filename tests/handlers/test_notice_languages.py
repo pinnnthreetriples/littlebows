@@ -27,7 +27,6 @@ async def _setup(sessionmaker: async_sessionmaker, langs: dict[int, str | None])
         uow = Uow(session)
         notice = await create(uow)
         switch(notice, utc_now() - timedelta(days=1))
-        await uow.settings.set("promo_enabled", "1")
         joined = utc_now() - timedelta(minutes=31)
         for user_id, lang in langs.items():
             session.add(User(id=user_id, first_name="Тест", lang=lang))
@@ -57,10 +56,10 @@ async def test_each_customer_gets_it_in_their_language(sessionmaker, bot, config
     assert "50% Rabatt" in sent[USER_ID]
     assert "🎟 Ihr Promocode:" in sent[USER_ID]
     assert "⏳ Läuft ab in: 24:00:00" in sent[USER_ID]
-    assert "🎟 Promocode eingeben" in sent[-USER_ID]
+    assert "🎬 Videos kaufen" in sent[-USER_ID]
     assert "скидка 50%" in sent[OTHER_ID]  # no language chosen: the Russian base
     assert "🎟 Ваш промокод:" in sent[OTHER_ID]
-    assert "🎟 Ввести промокод" in sent[-OTHER_ID]
+    assert "🎬 Купить видео" in sent[-OTHER_ID]
 
 
 async def test_discount_follows_the_setting_in_every_language(sessionmaker, bot, config) -> None:

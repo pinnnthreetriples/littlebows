@@ -7,6 +7,7 @@ from shop_bot.handlers.user import (  # noqa: F401
     navigation,
     pay,
     profile,
+    promo,
     start,
     videos,
 )
@@ -16,7 +17,7 @@ def build_router() -> Router:
     root = Router(name="root")
     admin.register(root)
     user = Router(name="user")
-    for module in (start, language, profile, videos, navigation):
+    for module in (start, language, profile, promo, videos, navigation):
         module.register(user)
     fallback = Router(name="fallback")
     navigation.register_fallback(fallback)

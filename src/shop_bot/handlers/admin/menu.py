@@ -25,7 +25,7 @@ from shop_bot.services.render import Rendered, Rows
 
 MENU: tuple[tuple[tuple[str, str, str], ...], ...] = (
     (("🧾 Заказы", "orders", ""), ("👥 Пользователи", "clients", "")),
-    (("🎟 Промокоды", "crud", "promo"), ("📣 Рассылка", "broadcast", "")),
+    (("🏷 Промокоды", "promo", ""), ("📣 Рассылка", "broadcast", "")),
     (("📊 Статистика", "stats", ""), ("🎨 Тексты и кнопки", "screens", "")),
     (("⚙️ Настройки", "settings", "groups"), ("🔔 Уведомления", "notices", "")),
     (("💾 Резервная копия", "backup", ""), ("🎮 Игры", "games", "")),

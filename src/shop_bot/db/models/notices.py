@@ -39,8 +39,7 @@ class AutoNotice(Base):
     audience: Mapped[str] = mapped_column(String(8), default="new")
     since: Mapped[datetime | None] = mapped_column(DateTime)
     stop_on: Mapped[list[str]] = mapped_column(JSON, default=lambda: list(STOP_KINDS))
-    # The personal promo code: none when promo_value is 0.
-    promo_kind: Mapped[str] = mapped_column(String(8), default="percent")
+    # The personal promo code, a percent off one purchase: none when promo_value is 0.
     promo_value: Mapped[int] = mapped_column(Integer, default=50)
     promo_hours: Mapped[int] = mapped_column(Integer, default=24)
     promo_prefix: Mapped[str] = mapped_column(String(16), default="NEW")

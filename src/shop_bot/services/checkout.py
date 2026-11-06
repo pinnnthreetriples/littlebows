@@ -14,9 +14,10 @@ from shop_bot.payments.errors import PaymentError
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.lifetime import expiry, time_left
+from shop_bot.services.lifetime import expiry, time_left, utc_now
 from shop_bot.services.payables import Payable, Price, price_of
 from shop_bot.services.pricing import CENTS
+from shop_bot.services.promo import USED_UP, consume, refusal
 from shop_bot.services.purchases import KINDS
 from shop_bot.services.stars import open_stars_invoice
 
@@ -142,5 +143,42 @@ async def open_invoice(
         invoice.status = "failed"
         await uow.commit()
         raise Notice(t("Не удалось создать счёт. Попробуйте через минуту.")) from error
+    await uow.commit()
+    return invoice
+
+
+async def open_free(uow: Uow, user_id: int, kind: str, item: int) -> Invoice:
+    """A paid invoice for an item a 100% promo code makes free: no provider, no money. It is
+    taken by the buyer's code in one statement, so a double tap or two tabs make one purchase;
+    the goods are then given like those of any paid invoice (fulfil.deliver), once."""
+    payable = await KINDS[kind].quote(uow, item)
+    price = await price_of(uow, user_id, payable)
+    code = price.discount.code
+    not_free = t("Этот заказ не бесплатный: выберите способ оплаты.")
+    if code is None or not price.free:
+        raise Notice(not_free)
+    await uow.rollback()  # a fresh transaction whose first statement takes the write lock
+    if not await uow.users.clear_promo(user_id, code):
+        await uow.rollback()
+        raise Notice(not_free)  # a second tap: the first one has taken the code
+    now = utc_now()
+    invoice = Invoice(
+        user_id=user_id,
+        kind=kind,
+        item=item,
+        method="promo",
+        status="paid",
+        cents=0,
+        stars=0,
+        discount_pct=price.discount.percent,
+        promo_code=code,
+        paid_at=now,
+        expires_at=now,
+    )
+    await uow.invoices.add(invoice)
+    if not await consume(uow, invoice, now):
+        await uow.rollback()  # the code ran out meanwhile: nothing was given, nothing is kept
+        why = await refusal(uow, await uow.promos.by_code(code), user_id, kind, now)
+        raise Notice(t(why or USED_UP))
     await uow.commit()
     return invoice

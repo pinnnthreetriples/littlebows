@@ -38,8 +38,16 @@ VIDEO_SCREENS: dict[str, dict] = {
         "rows": [
             [b("⭐ Оплатить звёздами", "sys:pay_stars", "success")],
             [b("💲 Оплатить CryptoBot", "sys:pay_crypto", "primary")],
+            [b("🎁 Получить бесплатно", "sys:pay_free", "success")],  # only at a 100% promo code
+            [b("🏷 Ввести промокод", "sys:promo_enter")],
+            [b("✖️ Убрать промокод", "sys:promo_clear")],  # only while a promo code is applied
             [back("⬅️ Назад", "sys:pay_back")],
         ],
+    },
+    "promo_ask": {
+        "title": "Ввод промокода",
+        "text": "🏷 Отправьте промокод сообщением.",
+        "rows": [[back("⬅️ Назад", "sys:pay_methods")]],
     },
     "pay_invoice": {
         "title": "Счёт на оплату",
@@ -94,7 +102,6 @@ SCREENS: dict[str, dict] = {
         "rows": [
             [b("📜 История заказов", "sys:orders")],
             [b("🎬 Мои видео", "sys:my_videos")],
-            [b("🎟 Активация промокода", "sys:promo")],
             [b("🌐 Язык", "sys:language")],
             [BACK_MAIN],
         ],
@@ -108,11 +115,6 @@ SCREENS: dict[str, dict] = {
         "title": "Заказ",
         "text": "",
         "rows": [[back("⬅️ Назад", "sys:orders")]],
-    },
-    "promo": {
-        "title": "Активация промокода",
-        "text": "Отправьте промокод сообщением. Скидка применится к следующей покупке.",
-        "rows": [[BACK_PROFILE]],
     },
     "help": {
         "title": "Помощь",

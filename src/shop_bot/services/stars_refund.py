@@ -60,6 +60,7 @@ async def _close_invoice(uow: Uow, refund: RefundedPayment, payment: StarsPaymen
         return f"{_head(refund)}. Платёж не был привязан к счёту: товар не выдавался."
     buyer = await who(uow, invoice.user_id)
     if await uow.invoices.claim(invoice.id, ("paid",), status="refunded"):
+        await uow.promos.release(invoice.id)  # a refunded purchase does not use up a promo code
         return f"↩️ {_head(refund)}. Счёт №{invoice.id} закрыт, товар покупателю {buyer} не выдан."
     return (
         f"⚠️ {_head(refund)}. Счёт №{invoice.id} уже выдан покупателю {buyer} "

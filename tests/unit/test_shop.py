@@ -1,13 +1,6 @@
 import pytest
 
-from shop_bot.services.pricing import Promo, make_quote, parse_amounts, parse_money, usd
-
-
-def test_quote_applies_percent_and_fixed_promo() -> None:
-    assert make_quote(1000, Promo("A", "percent", 15)).total == 850
-    assert make_quote(1000, Promo("B", "fixed", 3)).total == 700
-    assert make_quote(1000, Promo("C", "fixed", 50)).total == 0
-    assert make_quote(1000, None).discount == 0
+from shop_bot.services.pricing import parse_amounts, parse_money, usd
 
 
 def test_helpers() -> None:
