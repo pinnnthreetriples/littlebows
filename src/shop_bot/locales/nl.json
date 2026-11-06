@@ -1,6 +1,7 @@
 {
   "screens": {
     "main": "Welkom in de winkel! Wijzig deze tekst in de bewerkingsmodus.",
+    "games": "🎰 Beproef je geluk\n\nRad van fortuin, dobbelstenen en mijnenveger. De eerste poging in elk spel is gratis; kies daarna een inzet: hoe hoger, hoe waardevoller de prijzen.",
     "catalog": "Kies een product:",
     "confirm": "Controleer uw aankoop:",
     "bought": "Bedankt voor uw aankoop!",
@@ -20,6 +21,7 @@
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Catalogus",
+    "🎰 Испытать удачу": "🎰 Beproef je geluk",
     "👤 Профиль": "👤 Profiel",
     "❓ Помощь": "❓ Hulp",
     "⬅️ Назад": "⬅️ Terug",
@@ -164,6 +166,12 @@
     "Игра сейчас недоступна.": "Het spel is nu niet beschikbaar.",
     "Бесплатная попытка уже использована.": "De gratis poging is al gebruikt.",
     "Призы закончились. Загляните позже.": "De prijzen zijn op. Kom later terug.",
-    "Игра": "Spel"
+    "Игра": "Spel",
+    "Откройте игры из бота.": "Open de spellen via de bot.",
+    "Доступ закрыт.": "Toegang geweigerd.",
+    "Что-то пошло не так, попробуйте ещё раз": "Er ging iets mis, probeer het opnieuw",
+    "Некорректный запрос.": "Ongeldig verzoek.",
+    "🎮 Играть": "🎮 Spelen",
+    "Игры скоро появятся": "De spellen komen binnenkort"
   }
 }

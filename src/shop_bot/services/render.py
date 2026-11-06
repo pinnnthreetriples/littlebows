@@ -21,6 +21,7 @@ class BtnSpec:
     text: str
     callback: str | None = None
     url: str | None = None
+    web_app: str | None = None  # opens this https page as a Mini App
     style: str | None = None
     icon: str | None = None
     look: str | None = None

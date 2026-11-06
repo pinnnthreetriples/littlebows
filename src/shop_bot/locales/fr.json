@@ -1,6 +1,7 @@
 {
   "screens": {
     "main": "Bienvenue dans la boutique ! Modifiez ce texte en mode édition.",
+    "games": "🎰 Tentez votre chance\n\nRoue de la fortune, dés et démineur. Le premier essai de chaque jeu est gratuit ; ensuite, choisissez une mise : plus elle est élevée, plus les lots sont précieux.",
     "catalog": "Choisissez un produit :",
     "confirm": "Vérifiez votre achat :",
     "bought": "Merci pour votre achat !",
@@ -20,6 +21,7 @@
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Catalogue",
+    "🎰 Испытать удачу": "🎰 Tenter sa chance",
     "👤 Профиль": "👤 Profil",
     "❓ Помощь": "❓ Aide",
     "⬅️ Назад": "⬅️ Retour",
@@ -164,6 +166,12 @@
     "Игра сейчас недоступна.": "Le jeu est indisponible pour le moment.",
     "Бесплатная попытка уже использована.": "L'essai gratuit a déjà été utilisé.",
     "Призы закончились. Загляните позже.": "Les lots sont épuisés. Revenez plus tard.",
-    "Игра": "Jeu"
+    "Игра": "Jeu",
+    "Откройте игры из бота.": "Ouvrez les jeux depuis le bot.",
+    "Доступ закрыт.": "Accès refusé.",
+    "Что-то пошло не так, попробуйте ещё раз": "Une erreur s'est produite, veuillez réessayer",
+    "Некорректный запрос.": "Requête invalide.",
+    "🎮 Играть": "🎮 Jouer",
+    "Игры скоро появятся": "Les jeux arrivent bientôt"
   }
 }

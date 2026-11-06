@@ -21,6 +21,12 @@ class Settings(BaseSettings):
 
     stars_bot_token: SecretStr | None = None
 
+    # Games Mini App: the public https address of the page (empty: the games are off) and where
+    # the local web server listens (a reverse proxy forwards the public address to it).
+    webapp_url: str = ""
+    webapp_host: str = "127.0.0.1"
+    webapp_port: int = 8081
+
     # Optional: MyMemory raises its free daily limit from 5 000 to 50 000 characters.
     mymemory_email: str | None = None
     mymemory_api_base: str = ""  # empty: products are not translated automatically

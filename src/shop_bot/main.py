@@ -24,6 +24,7 @@ from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notices.ticker import run_ticker
 from shop_bot.services.seed import seed
+from shop_bot.webapp.server import start_webapp
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 NO_ADMINS = "ADMIN_IDS в .env пуст: укажите свой Telegram ID (несколько — через запятую)."
@@ -100,9 +101,12 @@ async def run() -> None:
     if stars_bot is not None:
         stars_dp = build_stars_dispatcher(config, sessionmaker, bot)
         stars = asyncio.create_task(poll_stars(stars_dp, stars_bot))
+    webapp = await start_webapp(config, sessionmaker, bot, stars_bot)
     try:
         await dp.start_polling(bot)
     finally:
+        if webapp is not None:
+            await webapp.cleanup()
         jobs.cancel()
         timers.cancel()
         await UPDATER.stop()

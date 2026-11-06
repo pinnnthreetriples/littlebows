@@ -1,6 +1,7 @@
 {
   "screens": {
     "main": "Bem-vindo à loja! Altere este texto no modo de edição.",
+    "games": "🎰 Teste a sua sorte\n\nRoda da fortuna, dados e campo minado. A primeira tentativa em cada jogo é grátis; depois escolha uma aposta: quanto maior, mais valiosos os prêmios.",
     "catalog": "Escolha um produto:",
     "confirm": "Confira sua compra:",
     "bought": "Obrigado pela sua compra!",
@@ -20,6 +21,7 @@
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Catálogo",
+    "🎰 Испытать удачу": "🎰 Testar a sorte",
     "👤 Профиль": "👤 Perfil",
     "❓ Помощь": "❓ Ajuda",
     "⬅️ Назад": "⬅️ Voltar",
@@ -164,6 +166,12 @@
     "Игра сейчас недоступна.": "O jogo está indisponível no momento.",
     "Бесплатная попытка уже использована.": "A tentativa grátis já foi usada.",
     "Призы закончились. Загляните позже.": "Os prêmios acabaram. Volte mais tarde.",
-    "Игра": "Jogo"
+    "Игра": "Jogo",
+    "Откройте игры из бота.": "Abra os jogos pelo bot.",
+    "Доступ закрыт.": "Acesso negado.",
+    "Что-то пошло не так, попробуйте ещё раз": "Algo deu errado, tente novamente",
+    "Некорректный запрос.": "Solicitação inválida.",
+    "🎮 Играть": "🎮 Jogar",
+    "Игры скоро появятся": "Os jogos chegam em breve"
   }
 }

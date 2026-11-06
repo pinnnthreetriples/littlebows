@@ -1,6 +1,7 @@
 {
   "screens": {
     "main": "Witamy w sklepie! Zmień ten tekst w trybie edycji.",
+    "games": "🎰 Spróbuj szczęścia\n\nKoło fortuny, kości i saper. Pierwsza próba w każdej grze jest darmowa; potem wybierz stawkę: im wyższa, tym cenniejsze nagrody.",
     "catalog": "Wybierz produkt:",
     "confirm": "Sprawdź zakup:",
     "bought": "Dziękujemy za zakup!",
@@ -20,6 +21,7 @@
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Katalog",
+    "🎰 Испытать удачу": "🎰 Spróbuj szczęścia",
     "👤 Профиль": "👤 Profil",
     "❓ Помощь": "❓ Pomoc",
     "⬅️ Назад": "⬅️ Wstecz",
@@ -164,6 +166,12 @@
     "Игра сейчас недоступна.": "Gra jest teraz niedostępna.",
     "Бесплатная попытка уже использована.": "Darmowa próba została już wykorzystana.",
     "Призы закончились. Загляните позже.": "Nagrody się skończyły. Zajrzyj później.",
-    "Игра": "Gra"
+    "Игра": "Gra",
+    "Откройте игры из бота.": "Otwórz gry z poziomu bota.",
+    "Доступ закрыт.": "Brak dostępu.",
+    "Что-то пошло не так, попробуйте ещё раз": "Coś poszło nie tak, spróbuj ponownie",
+    "Некорректный запрос.": "Nieprawidłowe żądanie.",
+    "🎮 Играть": "🎮 Graj",
+    "Игры скоро появятся": "Gry pojawią się wkrótce"
   }
 }

@@ -6,6 +6,7 @@ from shop_bot.handlers.user import (  # noqa: F401
     buy,
     catalog,
     copier,
+    games,
     language,
     navigation,
     profile,

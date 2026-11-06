@@ -1,6 +1,7 @@
 {
   "screens": {
     "main": "Welcome to the shop! Change this text in edit mode.",
+    "games": "🎰 Try your luck\n\nWheel of fortune, dice and minesweeper. The first attempt in every game is free; after that pick a stake: the higher it is, the more valuable the prizes.",
     "catalog": "Choose a product:",
     "confirm": "Check your purchase:",
     "bought": "Thank you for your purchase!",
@@ -20,6 +21,7 @@
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Catalog",
+    "🎰 Испытать удачу": "🎰 Try your luck",
     "👤 Профиль": "👤 Profile",
     "❓ Помощь": "❓ Help",
     "⬅️ Назад": "⬅️ Back",
@@ -164,6 +166,12 @@
     "Игра сейчас недоступна.": "The game is unavailable right now.",
     "Бесплатная попытка уже использована.": "The free attempt has already been used.",
     "Призы закончились. Загляните позже.": "The prizes are gone. Check back later.",
-    "Игра": "Game"
+    "Игра": "Game",
+    "Откройте игры из бота.": "Open the games from the bot.",
+    "Доступ закрыт.": "Access denied.",
+    "Что-то пошло не так, попробуйте ещё раз": "Something went wrong, please try again",
+    "Некорректный запрос.": "Invalid request.",
+    "🎮 Играть": "🎮 Play",
+    "Игры скоро появятся": "Games are coming soon"
   }
 }

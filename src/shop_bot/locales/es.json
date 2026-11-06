@@ -1,6 +1,7 @@
 {
   "screens": {
     "main": "¡Bienvenido a la tienda! Cambia este texto en el modo de edición.",
+    "games": "🎰 Prueba tu suerte\n\nRuleta de la fortuna, dados y buscaminas. El primer intento de cada juego es gratis; después elige una apuesta: cuanto más alta, más valiosos los premios.",
     "catalog": "Elige un producto:",
     "confirm": "Revisa tu compra:",
     "bought": "¡Gracias por tu compra!",
@@ -20,6 +21,7 @@
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Catálogo",
+    "🎰 Испытать удачу": "🎰 Probar suerte",
     "👤 Профиль": "👤 Perfil",
     "❓ Помощь": "❓ Ayuda",
     "⬅️ Назад": "⬅️ Atrás",
@@ -164,6 +166,12 @@
     "Игра сейчас недоступна.": "El juego no está disponible ahora.",
     "Бесплатная попытка уже использована.": "El intento gratuito ya se ha usado.",
     "Призы закончились. Загляните позже.": "Los premios se han agotado. Vuelva más tarde.",
-    "Игра": "Juego"
+    "Игра": "Juego",
+    "Откройте игры из бота.": "Abre los juegos desde el bot.",
+    "Доступ закрыт.": "Acceso denegado.",
+    "Что-то пошло не так, попробуйте ещё раз": "Algo salió mal, inténtalo de nuevo",
+    "Некорректный запрос.": "Solicitud no válida.",
+    "🎮 Играть": "🎮 Jugar",
+    "Игры скоро появятся": "Los juegos llegarán pronto"
   }
 }
