@@ -43,23 +43,34 @@ async def test_stats_show_sources(admin: Chatter, client: Chatter) -> None:
     assert "?start=" in text
 
 
-async def test_waiting_orders_show_real_count_oldest_first(admin: Chatter, sessionmaker) -> None:
+async def test_the_orders_list_shows_the_real_count_newest_first(
+    admin: Chatter, sessionmaker
+) -> None:
     async with sessionmaker() as session:
         session.add(User(id=USER_ID, first_name="Тест"))
         session.add_all(
-            Order(user_id=USER_ID, product_name=f"Item {n}", price_cents=100, total_cents=100)
+            Order(
+                user_id=USER_ID,
+                product_name=f"Item {n}",
+                price_cents=100,
+                total_cents=100,
+                status="delivered",
+            )
             for n in range(1, 32)
         )
         await session.commit()
     await admin.say("/admin")
     await admin.press("🧾 Заказы")
-    assert "Ждут выдачи: 31" in admin.text()
+    assert "Последние заказы: 31" in admin.text()
     orders = [b for b in admin.buttons() if "Item" in b]
-    assert orders[0].startswith("🕓 №1 ·") and len(orders) == 10
+    assert orders[0].startswith("✅ №31 ·") and len(orders) == 10
     assert "1 / 4" in admin.buttons()
     for _ in range(3):
         await admin.press("▶️")
-    assert [b for b in admin.buttons() if "Item" in b] == ["🕓 №31 · Item 31 · $1"]
+    assert [b for b in admin.buttons() if "Item" in b] == ["✅ №1 · Item 1 · $1"]
+    await admin.press("✅ №1")
+    assert "Оплачено: $1" in admin.text() and "💬 Написать покупателю" in admin.buttons()
+    assert not {"✅ Выполнен", "↩️ Отменить и вернуть деньги"} & set(admin.buttons())
 
 
 def _typed_deletes(admin: Chatter) -> int:

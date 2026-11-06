@@ -8,12 +8,6 @@ export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
 
-export const money = cents => {
-  const c = Math.round(cents);
-  return c % 100 === 0 ? `$${c / 100}` : `$${(c / 100).toFixed(2)}`;
-};
-export const money2 = cents => `$${(cents / 100).toFixed(2)}`;
-
 // rarity 0..3: common / rare / epic / legendary
 export const RAR = [
   { n: 'Обычный', s: 'Обычный', c: '#8fa3c7' },
@@ -30,10 +24,6 @@ export const TIER_BG = [
 ];
 export const tierBg = t => TIER_BG[Math.max(0, Math.min(2, (t.level || 1) - 1))];
 
-export const tagHtml = t =>
-  `<span class="tag"><i style="background:${tierBg(t)}"></i><span class="tn">${esc(t.title)} · </span>${money(t.price_cents)}</span>`;
-
-export const VERB = { wheel: 'Крутить', dice: 'Бросить', mines: 'Играть' };
 export const HINT = {
   wheel: 'Колесо остановится на вашем призе',
   dice: 'Сумма очков определяет редкость приза',

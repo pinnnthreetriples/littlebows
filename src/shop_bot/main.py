@@ -98,7 +98,7 @@ async def run() -> None:
     if stars_bot is not None:
         stars_dp = build_stars_dispatcher(config, sessionmaker, bot)
         stars = asyncio.create_task(poll_stars(stars_dp, stars_bot))
-    webapp = await start_webapp(config, sessionmaker, bot, stars_bot)
+    webapp = await start_webapp(config, sessionmaker, bot)
     try:
         await dp.start_polling(bot)
     finally:

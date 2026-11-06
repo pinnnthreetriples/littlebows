@@ -9,7 +9,6 @@ export class ApiError extends Error {
     super(data.message || data.error || 'error');
     this.status = status;
     this.error = data.error;
-    this.need_cents = data.need_cents;
   }
 }
 
@@ -38,9 +37,8 @@ async function call(method, path, body) {
 
 export const getState = () => call('GET', '/api/state');
 export const lastPlay = () => call('GET', '/api/plays/last');
-export const topup = (method, amount_cents) => call('POST', '/api/topup', { method, amount_cents });
 
-// Same request_id is reused on every retry, so the server never charges twice.
+// Same request_id is reused on every retry, so the server never plays twice.
 export async function play(body) {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -82,7 +80,7 @@ function buildGames() {
   }));
 }
 
-const M = { balance: 500, games: buildGames(), seen: new Map() };
+const M = { games: buildGames(), seen: new Map() };
 const WHO = ['Аня', 'Макс', 'Ира', 'Дима', 'Лера', 'Олег', 'Катя', 'Саша'];
 const WINS = [...Array(10)].map((_, i) => ({ who: WHO[i % WHO.length] + '***', product_name: NAMES.wheel[i % 3][(i * 3) % 8][0] }));
 let mockPlayId = 0;
@@ -95,7 +93,7 @@ function mockPlay(b) {
   const tier = free ? game.tiers[0] : game.tiers.find(t => t.id === b.tier_id);
   if (!tier) throw new ApiError(400, { error: 'notice', message: 'Ставка не найдена' });
   if (free && !game.free_available) throw new ApiError(400, { error: 'notice', message: 'Бесплатная попытка уже использована' });
-  if (!free && M.balance < tier.price_cents) throw new ApiError(402, { error: 'shortfall', need_cents: tier.price_cents - M.balance });
+  if (!free) throw new ApiError(400, { error: 'notice', message: 'Платные попытки скоро появятся' });
   let idx, prize;
   if (free) {
     idx = -1;
@@ -106,7 +104,6 @@ function mockPlay(b) {
     idx = tier.prizes.findIndex(p => (r -= p.chance) <= 0);
     if (idx < 0) idx = 0;
     prize = tier.prizes[idx];
-    M.balance -= tier.price_cents;
   }
   const rarity = prize.rarity;
   let params;
@@ -119,7 +116,7 @@ function mockPlay(b) {
   }
   const res = {
     play_id: ++mockPlayId, game_id: game.id, tier_id: free ? null : tier.id, order_id: 100 + mockPlayId, product_name: prize.name, price_cents: prize.price_cents,
-    stake_cents: free ? 0 : tier.price_cents, free, rarity, params, wallet_cents: M.balance,
+    stake_cents: 0, free, rarity, params,
   };
   M.seen.set(b.request_id, res);
   return res;
@@ -128,13 +125,9 @@ function mockPlay(b) {
 async function mockCall(method, path, body) {
   await sleep(250);
   if (path === '/api/state') {
-    return { wallet_cents: M.balance, star_usd_cents: 1.3, games: JSON.parse(JSON.stringify(M.games)), recent_wins: WINS };
+    return { games: JSON.parse(JSON.stringify(M.games)), recent_wins: WINS };
   }
   if (path === '/api/plays/last') return null;
   if (path === '/api/play') return mockPlay(body);
-  if (path === '/api/topup') {
-    setTimeout(() => { M.balance += body.amount_cents; }, 1500);
-    return { pay_url: 'https://t.me/mock_pay' };
-  }
   throw new ApiError(404, { error: 'notice', message: 'Не найдено' });
 }

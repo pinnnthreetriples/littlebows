@@ -1,9 +1,9 @@
-"""Telegram took a stars payment back (refunded_payment): the dollars it brought go too.
+"""Telegram took a stars payment back (refunded_payment).
 
-What the balance holds is taken at once, never below zero; the rest becomes the user's debt,
-paid off by their next credits. The admins always get the details, with a warning when the
-balance did not cover the refund. A redelivered refund changes nothing: the payment row moves
-to "refunded" with one conditional UPDATE, exactly once."""
+The admins always get the details. An invoice that was paid but not given yet is closed, so its
+goods are never handed out for stars that are gone; goods already given cannot be taken back, and
+the report says so. A redelivered refund changes nothing: the payment row moves to "refunded"
+with one conditional UPDATE, exactly once."""
 
 import logging
 
@@ -15,10 +15,9 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.uow import Uow
 from shop_bot.services.notify import to_admins, who
-from shop_bot.services.pricing import usd
 
 logger = logging.getLogger(__name__)
-ATTEMPTS = 3  # the payment may be credited between our read and our UPDATE: read again
+ATTEMPTS = 3  # the payment may be settled between our read and our UPDATE: read again
 
 
 def _head(refund: RefundedPayment) -> str:
@@ -34,7 +33,7 @@ async def stars_refunded(uow: Uow, bot: Bot, config: Settings, refund: RefundedP
     except SQLAlchemyError:
         logger.exception("Stars refund %s not applied", refund.telegram_payment_charge_id)
         await uow.rollback()
-        report = f"⚠️ {_head(refund)}. База не приняла возврат: спишите баланс вручную."
+        report = f"⚠️ {_head(refund)}. База не приняла возврат: проверьте заказ вручную."
     if report:
         await to_admins(bot, config, report)
 
@@ -48,27 +47,21 @@ async def _apply(uow: Uow, refund: RefundedPayment) -> str:
             return f"⚠️ {_head(refund)}. Такого платежа нет в базе — проверьте вручную."
         if payment.status == "refunded":
             return ""
-        before = payment.status
-        if await uow.stars_payments.mark_refunded(payment.id, before):
-            report = await _take_back(uow, refund, payment, before)
+        if await uow.stars_payments.mark_refunded(payment.id, payment.status):
+            report = await _close_invoice(uow, refund, payment)
             await uow.commit()
             return report
     return f"⚠️ {_head(refund)}. Не удалось применить возврат — проверьте вручную."
 
 
-async def _take_back(uow: Uow, refund: RefundedPayment, payment: StarsPayment, before: str) -> str:
-    topup = await uow.topups.get(payment.topup_id) if payment.topup_id else None
-    if before != "credited" or topup is None or payment.payer_id is None:
-        if before == "new":
-            return f"{_head(refund)}. Платёж ещё не был зачислен: баланс не менялся."
-        return f"⚠️ {_head(refund)}. Платёж не зачислялся автоматически: проверьте баланс вручную."
-    amount = topup.amount_cents
-    debt = await uow.users.take_back(
-        payment.payer_id, amount, kind="stars_refund", refs={"topup_id": topup.id}
+async def _close_invoice(uow: Uow, refund: RefundedPayment, payment: StarsPayment) -> str:
+    invoice = await uow.invoices.get(payment.invoice_id) if payment.invoice_id else None
+    if invoice is None:
+        return f"{_head(refund)}. Платёж не был привязан к счёту: товар не выдавался."
+    buyer = await who(uow, invoice.user_id)
+    if await uow.invoices.claim(invoice.id, ("paid",), status="refunded"):
+        return f"↩️ {_head(refund)}. Счёт №{invoice.id} закрыт, товар покупателю {buyer} не выдан."
+    return (
+        f"⚠️ {_head(refund)}. Счёт №{invoice.id} уже выдан покупателю {buyer} "
+        f"({invoice.status}): товар забрать нельзя."
     )
-    topup.status = "refunded"
-    buyer = await who(uow, payment.payer_id)
-    text = f"{_head(refund)}. Покупатель {buyer}: списано {usd(amount - debt)} из {usd(amount)}"
-    if debt:
-        return f"⚠️ {text}. Баланса не хватило: долг {usd(debt)} спишется с его поступлений."
-    return f"↩️ {text}."

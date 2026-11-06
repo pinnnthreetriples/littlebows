@@ -41,14 +41,11 @@ async def _toggle_edit(ctx: Ctx) -> None:
 
 async def summary(ctx: Ctx) -> str:
     today = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
-    waiting = await ctx.uow.orders.count_status("pending")
     orders, revenue = await ctx.uow.stats.orders_since(today)
     lines = [
         "⚙️ Админка магазина",
         "",
-        f"🧾 Ждут выдачи: {waiting}" + (" — откройте «Заказы»" if waiting else ""),
         f"🛒 За сутки: {orders} покупок на {usd(revenue)}",
-        f"💰 Пополнения за сутки: {usd(await ctx.uow.stats.topups_since(today))}",
         f"👥 Пользователей: {await ctx.uow.stats.users_since(None)}, "
         f"из них купили: {await ctx.uow.stats.buyers()}",
         f"🎬 Видео в архиве: {await ctx.uow.videos.count()}",

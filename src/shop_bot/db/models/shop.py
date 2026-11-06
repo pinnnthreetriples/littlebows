@@ -16,6 +16,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
 
+# The balance is gone: nothing reads or writes the balance columns and the tables `topups` and
+# `balance_ops` any more (purchases are paid directly, see models/invoices.py). They stay in the
+# database untouched until a separate migration drops them.
 OpKind = Literal[
     "topup",
     "purchase",
@@ -38,8 +41,8 @@ class User(Base):
     username: Mapped[str | None] = mapped_column(String(64))
     first_name: Mapped[str] = mapped_column(String(128), default="")
     source: Mapped[str | None] = mapped_column(String(64))
-    balance_cents: Mapped[int] = mapped_column(Integer, default=0)
-    # Money the user owes the shop (a stars refund) that the balance could
+    balance_cents: Mapped[int] = mapped_column(Integer, default=0)  # unused, see above
+    # Unused: money the user owes the shop (a stars refund) that the balance could
     # not cover; every later credit pays it off first.
     debt_cents: Mapped[int] = mapped_column(Integer, default=0)
     promo_code: Mapped[str | None] = mapped_column(String(32))
@@ -68,6 +71,8 @@ class Order(Base):
 
 
 class TopUp(Base):
+    """History of the retired balance top-ups: nothing reads or writes it any more."""
+
     __tablename__ = "topups"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -93,8 +98,10 @@ class TopUp(Base):
 class StarsPayment(Base):
     """Every successful Telegram Stars payment, saved before any balance moves.
 
-    status: "new" (to be credited; the background job retries it), "credited" (topup_id is the
-    row that put the dollars on the balance), "manual" (cannot be converted: admins credit it)."""
+    status: "new" (to be settled; the background job retries it), "credited" (settled: invoice_id
+    is the invoice it paid, unless that was refused: then the admins were told), "manual" (could
+    not be matched to an invoice: the admins deal with it), "refunded" (Telegram took it back).
+    `topup_id` is history: the balance it once credited is gone."""
 
     __tablename__ = "stars_payments"
 
@@ -106,6 +113,7 @@ class StarsPayment(Base):
     total_amount: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16), default="new")
     topup_id: Mapped[int | None] = mapped_column(ForeignKey("topups.id", ondelete="SET NULL"))
+    invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"))
     received_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -126,8 +134,7 @@ class PromoCode(Base):
 
 
 class BalanceOp(Base):
-    """One balance movement. Rows are only written by UserRepo.add_balance, in the same
-    transaction as the users.balance_cents update, so sum(delta_cents) always equals the balance."""
+    """History of the retired balance journal: nothing reads or writes it any more."""
 
     __tablename__ = "balance_ops"
     __table_args__ = (Index("ix_balance_ops_user_id_id", "user_id", "id"),)

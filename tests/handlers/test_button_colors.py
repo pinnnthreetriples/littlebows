@@ -7,7 +7,6 @@ from aiogram.types import Chat, Message, Sticker, User
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
-from tests.handlers.ledger_helpers import many, seed_ops
 
 EMOJI_ID = "5368324170671202286"
 
@@ -21,11 +20,16 @@ def _button(chatter: Chatter, label: str):
 
 
 async def _open_history(chatter: Chatter, sessionmaker, entries: int = 11) -> None:
-    """The balance history with `entries` rows: more than one page of eight."""
+    """The order history with `entries` orders: more than one page of ten."""
     await chatter.say("/start")
-    await seed_ops(sessionmaker, many(entries))
+    async with sessionmaker() as session:
+        session.add_all(
+            Order(user_id=USER_ID, product_name="Заказ", price_cents=100, total_cents=100)
+            for _ in range(entries)
+        )
+        await session.commit()
     await chatter.press("👤 Профиль")
-    await chatter.press("🧾 История баланса")
+    await chatter.press("📜 История заказов")
 
 
 async def _order(sessionmaker) -> None:
@@ -86,14 +90,14 @@ async def test_screen_still_sent_when_telegram_rejects_icons(client: Chatter, se
 async def test_arrows_edited_separately(admin: Chatter, client: Chatter, sessionmaker) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    await admin.press("История баланса")
+    await admin.press("История заказов")
     await admin.press("🔘 Кнопки экрана")
     await admin.press("⚙️ Стрелка вправо")
     await admin.press("✏️ Текст кнопки")
     await admin.say("Дальше ➡️")
     await admin.press("зелёная")
     await admin.press("⬅️ К кнопкам экрана")
-    assert admin.text().startswith("Кнопки экрана «История баланса»")
+    assert admin.text().startswith("Кнопки экрана «История заказов»")
     await _open_history(client, sessionmaker)
     forward, back = _button(client, "Дальше ➡️"), _button(client, "◀️")
     assert forward.style == "success"
@@ -118,7 +122,7 @@ async def test_arrow_with_icon_hides_plain_arrow(client: Chatter, sessionmaker) 
         await uow.settings.set("look_icon:pager_next", EMOJI_ID)
         await uow.commit()
     await _open_history(client, sessionmaker)
-    row = client.markup().inline_keyboard[0]
+    row = client.markup().inline_keyboard[-2]  # the pager, under the ten orders
     assert row[2].icon_custom_emoji_id == EMOJI_ID
     assert row[2].text == "ㅤ"
     assert row[0].text == "◀️"

@@ -1,11 +1,9 @@
 """What the games Mini App shows: the games with their prizes and chances, and a play's result."""
 
 from dataclasses import dataclass
-from fractions import Fraction
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
-from shop_bot.payments.stars_credit import star_price
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.play import PlayResult, drawable_prizes, result_of
 from shop_bot.services.games.prize import prize_name, prize_value_cents
@@ -13,7 +11,6 @@ from shop_bot.services.games.roll import gems, price_ranks
 
 RECENT_WINS = 20
 FREE_RARITY = gems(0, 1)  # the free prize stands alone, as play() ranks it
-BALANCE = "wallet_cents"  # the API's JSON key for the player's balance (read-only, in cents)
 FREE_SEGMENT = -1  # a free wheel prize is usually not on the wheel
 
 
@@ -54,7 +51,6 @@ async def _tier_json(uow: Uow, tier: GameTier, pool: _Pool) -> dict[str, Any]:
         "id": tier.id,
         "level": tier.level,
         "title": tier.title,
-        "price_cents": tier.price_cents,
         "prizes": prizes,
     }
 
@@ -93,13 +89,9 @@ def mask(first_name: str) -> str:
 
 
 async def state(uow: Uow, user_id: int) -> dict[str, Any]:
-    user = await uow.users.get(user_id)
-    star_cents = float(Fraction(await star_price(uow)) * 100)
     games = [await _game_json(uow, g, user_id) for g in await uow.games.games(only_enabled=True)]
     wins = await uow.games.recent_wins(RECENT_WINS)
     return {
-        BALANCE: user.balance_cents if user else 0,
-        "star_usd_cents": star_cents,
         "games": games,
         "recent_wins": [{"who": mask(who), "product_name": prize_name(n)} for who, n in wins],
     }
@@ -137,7 +129,6 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
         "free": result.free,
         "rarity": await _rarity(uow, play),
         "params": params,
-        BALANCE: result.balance_cents,
     }
 
 

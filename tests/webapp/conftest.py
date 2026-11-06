@@ -14,7 +14,6 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.webapp.server import build_app
-from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
 PLAYER = 7001
@@ -48,8 +47,6 @@ def config() -> Settings:
     return Settings(
         bot_token=TEST_TOKEN,
         webapp_url="https://games.test",
-        cryptobot_token=CB_TOKEN,
-        cryptobot_api_base=CB_API,
     )
 
 
@@ -64,7 +61,7 @@ async def bot() -> AsyncIterator[Bot]:
 async def web(
     sessionmaker: async_sessionmaker, config: Settings, bot: Bot
 ) -> AsyncIterator[TestClient]:
-    async with TestClient(TestServer(build_app(config, sessionmaker, bot, None))) as client:
+    async with TestClient(TestServer(build_app(config, sessionmaker, bot))) as client:
         yield client
 
 
@@ -73,15 +70,13 @@ async def open_game(
     kind: str = "wheel",
     prizes: tuple[tuple[int, int], ...] = ((1, 3), (2, 1)),
     free_videos: int | None = None,
-    balance: int | None = 1000,
     links: int = 10,
 ) -> tuple[int, int]:
-    """Enables the game with (videos, weight) prizes in its first tier, puts `links` videos in the
-    archive and gives the player `balance`. Returns (game id, first tier id)."""
+    """Enables the game with (videos, weight) prizes in its first tier and puts `links` videos in
+    the archive. Returns (game id, first tier id)."""
     async with maker() as session:
         uow = Uow(session)
-        if balance is not None:
-            uow.add(User(id=PLAYER, first_name="Анна", balance_cents=balance))
+        uow.add(User(id=PLAYER, first_name="Анна"))
         game = await uow.games.game_by_kind(kind)
         assert game is not None
         game.enabled, game.free_videos = True, free_videos

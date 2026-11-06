@@ -1,5 +1,4 @@
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from aiogram.types import Message
@@ -19,12 +18,8 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.actions import normalize_url, valid_url
 from shop_bot.services.errors import Notice
-from shop_bot.services.pricing import parse_amounts
 from shop_bot.services.render import Rendered, Rows
 
-# Telegram sells a star for about $0.013-0.02 and pays developers about $0.013: this range
-# allows any real price and refuses a slipped decimal point (0.13, 13, 0.0013).
-STAR_PRICE_MIN, STAR_PRICE_MAX = Decimal("0.005"), Decimal("0.05")
 # CryptoBot refuses an invoice living longer than 31 days (expires_in up to 2 678 400 s), or 0 s.
 INVOICE_MINUTES_MAX = 31 * 24 * 60
 
@@ -39,24 +34,8 @@ class Option:
 
 
 OPTIONS = (
-    Option("cryptobot_enabled", "Пополнение через CryptoBot", "bool"),
-    Option("stars_enabled", "Пополнение звёздами (Telegram Stars)", "bool"),
-    Option(
-        "star_price_usd",
-        "Цена одной звезды, $",
-        "price",
-        note=(
-            "Сколько долларов зачисляется за звезду, от 0.005 до 0.05. Счёт округляется вверх "
-            "до целой звезды. После изменения открытые счета в звёздах закрываются."
-        ),
-    ),
-    Option("topup_min_usd", "Минимальное пополнение, $", "int"),
-    Option(
-        "topup_amounts",
-        "Кнопки сумм пополнения, $",
-        "amounts",
-        note="Через запятую, например: 5, 10, 20, 50.",
-    ),
+    Option("cryptobot_enabled", "Оплата через CryptoBot", "bool"),
+    Option("stars_enabled", "Оплата звёздами (Telegram Stars)", "bool"),
     Option(
         "invoice_minutes",
         "Сколько минут действует счёт",
@@ -91,15 +70,8 @@ def _show(option: Option, value: str) -> str:
 
 GROUPS = {
     "pay": (
-        "💳 Пополнение баланса",
-        (
-            "cryptobot_enabled",
-            "stars_enabled",
-            "star_price_usd",
-            "topup_min_usd",
-            "topup_amounts",
-            "invoice_minutes",
-        ),
+        "💳 Оплата",
+        ("cryptobot_enabled", "stars_enabled", "invoice_minutes"),
     ),
     "promo": ("🎟 Промокоды", ("promo_enabled",)),
     "bot": ("🤖 Описание бота", ("bot_description", "bot_short_description")),
@@ -165,41 +137,13 @@ async def _change(ctx: Ctx, option: Option, data: AdmCb) -> Rendered:
     )
 
 
-def _amounts(raw: str) -> str:
-    try:
-        return ",".join(str(v) for v in parse_amounts(raw))
-    except ValueError as error:
-        raise Notice(str(error)) from error
-
-
-def _whole(raw: str) -> str:
-    if not raw.isdigit():
-        raise Notice("Нужно целое число.")
-    return raw
-
-
 def _minutes(raw: str) -> str:
     if not raw.isdigit() or not 1 <= int(raw) <= INVOICE_MINUTES_MAX:
         raise Notice(f"Нужно целое число минут от 1 до {INVOICE_MINUTES_MAX} (31 день).")
     return str(int(raw))
 
 
-def _positive_price(raw: str) -> str:
-    try:
-        value = Decimal(raw.replace(",", "."))
-    except InvalidOperation:
-        value = Decimal(0)
-    if not value.is_finite() or not STAR_PRICE_MIN <= value <= STAR_PRICE_MAX:
-        raise Notice(f"Нужно число от {STAR_PRICE_MIN} до {STAR_PRICE_MAX}, например 0.013.")
-    return str(value)
-
-
-PARSERS = {
-    "amounts": _amounts,
-    "int": _whole,
-    "minutes": _minutes,
-    "price": _positive_price,
-}
+PARSERS = {"minutes": _minutes}
 
 
 def parse_option(option: Option, raw: str) -> str:
@@ -221,9 +165,6 @@ def parse_option(option: Option, raw: str) -> str:
 async def on_setting(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     option = BY_KEY[str(payload["key"])]
     value = parse_option(option, message.text or "")
-    if option.key == "star_price_usd" and value != await ctx.uow.settings.get(option.key):
-        # An invoice keeps the stars it was issued with: none may be paid at the old price.
-        await ctx.uow.topups.close_open_stars()
     await ctx.uow.settings.set(option.key, value)
     if option.key == "bot_description":
         await ctx.bot.set_my_description(description=value)

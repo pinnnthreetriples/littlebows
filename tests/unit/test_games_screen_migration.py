@@ -41,7 +41,7 @@ def test_migration_holds_the_seeded_screen_and_button() -> None:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert (module.TITLE, module.TEXT) == (SCREENS["games"]["title"], SCREENS["games"]["text"])
+    assert module.TITLE == SCREENS["games"]["title"]  # its text was reworded by a later migration
     assert [tuple(b) for b in module.BUTTONS] == _seeded("games")
     seeded_main = {(t, a, s, i) for _r, _p, t, a, s, i in _seeded("main")}
     _row, _pos, text, action, style, icon = module.MAIN_BUTTON
@@ -68,7 +68,9 @@ async def test_existing_database_gets_the_screen_and_the_menu_button(tmp_path: P
     await asyncio.to_thread(_migrate, url, REVISION)
     await asyncio.to_thread(_migrate, url, REVISION)  # a second run changes nothing
     games = _screen(db, "games")
-    assert games == (SCREENS["games"]["title"], SCREENS["games"]["text"], _seeded("games"))
+    assert games is not None
+    assert (games[0], games[2]) == (SCREENS["games"]["title"], _seeded("games"))
+    assert games[1].startswith("🎰 Испытай удачу")
     main = _screen(db, "main")
     assert main is not None
     assert [(r, a) for r, _p, _t, a, _s, _i in main[2]] == [

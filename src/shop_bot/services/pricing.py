@@ -1,8 +1,6 @@
-import math
 import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from fractions import Fraction
 
 # Money is stored in US cents; fixed promo codes are set in whole dollars.
 CENTS = 100
@@ -56,16 +54,6 @@ def parse_amounts(raw: str) -> tuple[int, ...]:
     if not values or any(v <= 0 for v in values):
         raise ValueError("Суммы должны быть положительными числами через запятую.")
     return values
-
-
-def stars_for(cents: int, star_price_usd: str) -> int:
-    """Whole stars covering the sum, rounded up; exact fractions, so 0.013 never drifts."""
-    return max(1, math.ceil(Fraction(cents, CENTS) / Fraction(star_price_usd)))
-
-
-def stars_value(stars: int, star_price_usd: str) -> int:
-    """Cents the stars are worth, rounded down: a payment never credits more than it brought."""
-    return max(0, math.floor(Fraction(stars) * Fraction(star_price_usd) * CENTS))
 
 
 def usd(cents: int) -> str:

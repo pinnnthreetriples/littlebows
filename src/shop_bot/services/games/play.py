@@ -1,4 +1,6 @@
-"""One play of a game: the server draws the prize, takes the stake and gives the videos."""
+"""One play of a game: the server draws the prize and gives the videos.
+
+Only the free attempt can be played for now: paid tries come with the common payment flow."""
 
 import random
 import secrets
@@ -6,27 +8,18 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
-from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.games import Game, GamePlay, GamePrize
 from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
-from shop_bot.repos.users import InsufficientFunds
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.prize import prize_value_cents
-from shop_bot.services.games.roll import animation, pick_prize, price_ranks
-from shop_bot.services.i18n import t
+from shop_bot.services.games.roll import animation
+from shop_bot.services.i18n import mark, t
 from shop_bot.services.locks import buy_lock
 from shop_bot.services.videos import order_name
 
 _RNG = secrets.SystemRandom()
 SOURCE = "game"
-
-
-class Shortfall(Exception):
-    """The stake is more than the balance by `need_cents`; nothing was written."""
-
-    def __init__(self, need_cents: int) -> None:
-        super().__init__(need_cents)
-        self.need_cents = need_cents
 
 
 @dataclass(frozen=True)
@@ -38,7 +31,6 @@ class PlayResult:
     stake_cents: int
     free: bool
     params: dict[str, Any]
-    balance_cents: int
     replayed: bool = field(
         default=False, compare=False
     )  # the request had been played already: nothing new happened
@@ -46,13 +38,14 @@ class PlayResult:
 
 @dataclass(frozen=True)
 class _Draw:
-    """What one play gives and takes: the videos, the tier (None for the free attempt) and the stake."""
+    """What one play gives: the videos and the animation parameters."""
 
     game: Game
-    tier: GameTier | None
     videos: int
-    stake: int
     params: dict[str, Any]
+
+
+PAID_SOON = mark("Платные попытки скоро появятся.")
 
 
 def _unavailable() -> Notice:
@@ -64,8 +57,6 @@ def _sold_out() -> Notice:
 
 
 async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
-    user = await uow.users.get(play.user_id)
-    # Positional: balance_cents here is read, never written (see test_balance_writes).
     return PlayResult(
         play.id,
         play.order_id,
@@ -74,7 +65,6 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
         play.price_cents,
         play.free,
         dict(play.result),
-        user.balance_cents if user else 0,
     )
 
 
@@ -88,41 +78,10 @@ async def _free_prize(uow: Uow, game: Game, user: User) -> int:
     return game.free_videos
 
 
-async def _tier(uow: Uow, game: Game, tier_id: int) -> GameTier:
-    tier = await uow.games.tier(tier_id)
-    if tier is None or not tier.enabled or tier.game_id != game.id:
-        raise _unavailable()
-    return tier
-
-
 async def drawable_prizes(uow: Uow, prizes: list[GamePrize]) -> list[GamePrize]:
     """The prizes the archive can pay out in full now; an empty prize is always one of them."""
     stock = await uow.videos.count()
     return [p for p in prizes if p.videos_count <= stock]
-
-
-async def _paid_prize(
-    uow: Uow, tier: GameTier, rng: random.Random
-) -> tuple[GamePrize, int, int, int]:
-    """The drawn prize with its place: (prize, rank by videos, n_ranks, wheel segment).
-    The segment counts the drawable prizes only: those are the ones the Mini App shows."""
-    prizes = await uow.games.prizes(tier.id)
-    drawable = await drawable_prizes(uow, prizes)
-    if not any(p.weight > 0 and p.videos_count > 0 for p in drawable):
-        raise _sold_out()
-    won = pick_prize(drawable, rng)
-    ranks = price_ranks({p.id: p.videos_count for p in prizes})
-    return won, ranks[won.id], len(ranks), drawable.index(won)
-
-
-async def _debit(uow: Uow, user: User, stake: int, order: Order | None) -> None:
-    have = user.balance_cents
-    try:
-        order_id = order.id if order else None
-        await uow.users.add_balance(user.id, -stake, kind="game", order_id=order_id)
-    except InsufficientFunds:
-        await uow.rollback()
-        raise Shortfall(stake - have) from None
 
 
 async def play(
@@ -134,8 +93,8 @@ async def play(
     now: datetime,
     rng: random.Random | None = None,
 ) -> PlayResult:
-    """Play once; `tier_id` None is the free attempt. A repeated `request_id` returns the play
-    it already made. The stake is taken and the prize given in one transaction, or neither."""
+    """Play the free attempt (`tier_id` must be None: paid tries do not exist yet). A repeated
+    `request_id` returns the play it already made. The prize is given in one transaction."""
     rng = rng or _RNG
     async with buy_lock:
         known = await uow.games.play_by_request(request_id)
@@ -148,18 +107,14 @@ async def play(
         if game is None or not game.enabled or user is None:
             raise _unavailable()
         await uow.refresh(user)
-        tier = None if tier_id is None else await _tier(uow, game, tier_id)
-        if tier is None:
-            videos, rank, ranks, index = await _free_prize(uow, game, user), 0, 1, 0
-        else:
-            prize, rank, ranks, index = await _paid_prize(uow, tier, rng)
-            videos = prize.videos_count
-        stake = tier.price_cents if tier else 0
-        params = animation(game.kind, rank, ranks, rng, index)
-        return await _settle(uow, user, _Draw(game, tier, videos, stake, params), request_id)
+        if tier_id is not None:
+            raise Notice(t(PAID_SOON))
+        videos = await _free_prize(uow, game, user)
+        params = animation(game.kind, 0, 1, rng, 0)
+        return await _settle(uow, user, _Draw(game, videos, params), request_id)
 
 
-async def _give_videos(uow: Uow, user: User, videos: int, stake: int) -> Order | None:
+async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
     """The order with the videos the player gets, or None for an empty prize."""
     if videos <= 0:
         return None
@@ -170,9 +125,9 @@ async def _give_videos(uow: Uow, user: User, videos: int, stake: int) -> Order |
         Order(
             user_id=user.id,
             product_name=order_name(videos),
-            price_cents=stake,
+            price_cents=0,
             discount_cents=0,
-            total_cents=stake,
+            total_cents=0,
             status="delivered",
             content="\n".join(link.url for link in links),
             source=SOURCE,
@@ -183,18 +138,16 @@ async def _give_videos(uow: Uow, user: User, videos: int, stake: int) -> Order |
 
 
 async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str) -> PlayResult:
-    game, tier, stake = draw.game, draw.tier, draw.stake
-    order = await _give_videos(uow, user, draw.videos, stake)
-    if stake > 0:
-        await _debit(uow, user, stake, order)
+    game = draw.game
+    order = await _give_videos(uow, user, draw.videos)
     row = GamePlay(
         user_id=user.id,
         game_id=game.id,
-        tier_id=tier.id if tier else None,
+        tier_id=None,
         videos_count=draw.videos,
         order_id=order.id if order else None,
-        price_cents=stake,
-        free=tier is None,
+        price_cents=0,
+        free=True,
         request_id=request_id,
         result=draw.params,
     )

@@ -1,7 +1,6 @@
 import asyncio
 
 import pytest
-import respx
 from aiogram import Bot
 from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient
@@ -13,7 +12,6 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
-from tests.handlers.cryptobot_fake import CB_API
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import PLAYER, auth, open_game
 
@@ -41,73 +39,56 @@ async def _plays(maker: async_sessionmaker) -> int:
         return int(await session.scalar(select(func.count()).select_from(GamePlay)) or 0)
 
 
-async def test_paid_play_takes_the_stake_and_sends_the_prize(
+async def test_the_free_play_gives_the_prize_and_sends_it(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),))
-    resp = await _post(web, _body(game_id, tier_id))
+    game_id, _ = await open_game(sessionmaker, free_videos=1)
+    resp = await _post(web, _body(game_id, None))
     assert resp.status == 200
     body = await resp.json()
-    assert (body["game_id"], body["tier_id"], body["product_name"]) == (game_id, tier_id, "1 видео")
-    assert (body["stake_cents"], body["price_cents"], body["free"]) == (100, 100, False)
-    assert (body["wallet_cents"], body["params"], body["rarity"]) == (900, {"segment": 0}, 2)
+    assert (body["game_id"], body["tier_id"], body["product_name"]) == (game_id, None, "1 видео")
+    assert (body["stake_cents"], body["price_cents"], body["free"]) == (0, 100, True)
+    assert (body["params"], "wallet_cents" in body) == ({"segment": -1}, False)
     assert body["order_id"] and body["play_id"]
     sent = await _delivered(web, bot)
     assert len(sent) == 1 and "https://mega.nz/1" in sent[0]
 
 
-async def test_shortfall_is_402_and_writes_nothing(
+async def test_a_paid_play_is_a_notice_and_writes_nothing(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    game_id, tier_id = await open_game(sessionmaker, balance=30, prizes=((1, 1),))
+    game_id, tier_id = await open_game(sessionmaker, free_videos=1, prizes=((1, 1),))
     resp = await _post(web, _body(game_id, tier_id))
-    assert resp.status == 402
-    assert await resp.json() == {"error": "shortfall", "need_cents": 70}
+    assert resp.status == 400
+    body = await resp.json()
+    assert body["error"] == "notice" and "Платные попытки" in body["message"]
     assert await _plays(sessionmaker) == 0 and await _delivered(web, bot) == []
-    state = await (await web.get("/api/state", headers=auth())).json()
-    assert state["wallet_cents"] == 30
     assert await (await web.get("/api/plays/last", headers=auth())).json() is None
 
 
-async def test_replay_returns_the_same_body_charges_once_and_sends_once(
+async def test_replay_returns_the_same_body_and_sends_once(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 60.0)  # a replay is never throttled
-    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1), (2, 1), (3, 1)))
-    first = await _post(web, _body(game_id, tier_id))
-    again = await _post(web, _body(game_id, tier_id))
+    game_id, _ = await open_game(sessionmaker, free_videos=2)
+    first = await _post(web, _body(game_id, None))
+    again = await _post(web, _body(game_id, None))
     assert (first.status, again.status) == (200, 200)
     assert await first.json() == await again.json()
     assert await _plays(sessionmaker) == 1
     assert len(await _delivered(web, bot)) == 1
-    state = await (await web.get("/api/state", headers=auth())).json()
-    assert state["wallet_cents"] == 900
-    other = await _post(web, _body(game_id, tier_id, "req-00002"))  # a new play is throttled
+    other = await _post(web, _body(game_id, None, "req-00002"))  # a new play is throttled
     assert other.status == 400
     assert (await other.json())["error"] == "notice"
 
 
-async def test_free_wheel_play_stops_outside_the_wheel(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
+async def test_the_free_play_comes_once(web: TestClient, sessionmaker: async_sessionmaker) -> None:
     game_id, _ = await open_game(sessionmaker, free_videos=3)
     body = await (await _post(web, _body(game_id, None))).json()
     assert (body["free"], body["stake_cents"], body["tier_id"]) == (True, 0, None)
-    assert (body["params"], body["wallet_cents"], body["product_name"]) == (
-        {"segment": -1},
-        1000,
-        "3 видео",
-    )
-    again = await (await _post(web, _body(game_id, None, "req-00003"))).json()
-    assert again["error"] == "notice" and "Бесплатная" in again["message"]
-
-
-async def test_the_wheel_segment_counts_the_prizes_the_state_shows(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    game_id, tier_id = await open_game(sessionmaker, prizes=((20, 1), (2, 1)))  # 20 > the archive
-    body = await (await _post(web, _body(game_id, tier_id))).json()
-    assert (body["product_name"], body["params"]) == ("2 видео", {"segment": 0})
+    assert (body["params"], body["product_name"]) == ({"segment": -1}, "3 видео")
+    again = await _post(web, _body(game_id, None, "req-00003"))
+    assert again.status == 400 and "Бесплатная" in (await again.json())["message"]
 
 
 @pytest.mark.parametrize(
@@ -130,13 +111,13 @@ async def test_a_malformed_play_is_a_notice(web: TestClient, body: dict) -> None
 async def test_a_game_that_is_off_is_a_notice(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, tier_id = await open_game(sessionmaker)
+    game_id, _ = await open_game(sessionmaker, free_videos=1)
     async with sessionmaker() as session:
         game = await Uow(session).games.game(game_id)
         assert game is not None
         game.enabled = False
         await session.commit()
-    resp = await _post(web, _body(game_id, tier_id))
+    resp = await _post(web, _body(game_id, None))
     assert resp.status == 400
     assert "недоступна" in (await resp.json())["message"]
     assert await _plays(sessionmaker) == 0
@@ -161,34 +142,11 @@ async def test_an_unexpected_failure_is_a_500_notice(
 async def test_last_play_is_the_latest_one(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),))
+    game_id, _ = await open_game(sessionmaker, free_videos=2)
     assert await (await web.get("/api/plays/last", headers=auth())).json() is None
-    played = await (await _post(web, _body(game_id, tier_id))).json()
+    played = await (await _post(web, _body(game_id, None))).json()
     last = await (await web.get("/api/plays/last", headers=auth())).json()
     assert last == played and last["product_name"] == "2 видео"
-
-
-@respx.mock
-async def test_topup_through_cryptobot_gives_the_pay_link(web: TestClient) -> None:
-    url = "https://t.me/CryptoBot?start=IV9"
-    result = {"invoice_id": 9, "bot_invoice_url": url}
-    respx.post(f"{CB_API}/createInvoice").respond(json={"ok": True, "result": result})
-    resp = await web.post(
-        "/api/topup", headers=auth(), json={"method": "cryptobot", "amount_cents": 1500}
-    )
-    assert resp.status == 200 and await resp.json() == {"pay_url": url}
-
-
-async def test_topup_refusals_are_notices(web: TestClient) -> None:
-    cases = [
-        {"method": "stars", "amount_cents": 1500},  # no stars bot in this server
-        {"method": "cryptobot", "amount_cents": 10},  # below the minimum
-        {"method": "paypal", "amount_cents": 1500},
-        {"method": "cryptobot", "amount_cents": "15"},
-    ]
-    for body in cases:
-        resp = await web.post("/api/topup", headers=auth(), json=body)
-        assert resp.status == 400 and (await resp.json())["error"] == "notice", body
 
 
 async def test_static_index_and_headers(web: TestClient) -> None:

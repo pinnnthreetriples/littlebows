@@ -1,4 +1,4 @@
-"""«🎬 Видео» in the admin: the archive of links, the price and the counts."""
+"""«🎬 Видео» in the admin: the archive of links, both prices and the counts."""
 
 from io import BytesIO
 
@@ -55,9 +55,16 @@ async def test_price_counts_and_limits_are_settings(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _open(admin)
+    assert "💲 Цена за видео: $1 (CryptoBot)" in admin.text()
+    assert "⭐ Цена за видео: 80 (звёзды Telegram)" in admin.text()
     await admin.press("💲 Цена: $1")
     await admin.say("0,5")
     assert "💲 Цена за видео: $0.50" in admin.text()
+    await admin.press("⭐ Цена: 80")
+    await admin.say("много")  # refused, the input stays open
+    await admin.say("0")
+    await admin.say("45")
+    assert "⭐ Цена за видео: 45" in admin.text()
     await admin.press("🔢 Кнопки: 1, 5")
     await admin.say("1, 3, 10")
     assert "🔢 Кнопки: 1, 3, 10" in admin.text()
@@ -68,6 +75,7 @@ async def test_price_counts_and_limits_are_settings(
     await admin.say("2")
     assert "✍️ Своё количество: от 2 до 20" in admin.text()
     assert await _setting(sessionmaker, "video_price_cents") == "50"
+    assert await _setting(sessionmaker, "video_price_stars") == "45"
     assert await _setting(sessionmaker, "video_options") == "1,3,10"
 
 
@@ -87,5 +95,5 @@ async def test_the_shop_screen_follows_the_settings(
 async def test_the_video_screens_are_editable(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    for title in ("Купить видео", "Видео: оплата", "Мои видео"):
+    for title in ("Купить видео", "Оплата", "Счёт на оплату", "Мои видео"):
         assert title in admin.buttons()

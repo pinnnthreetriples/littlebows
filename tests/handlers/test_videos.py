@@ -1,14 +1,17 @@
-"""«🎬 Купить видео»: choosing a count, paying from the balance or with stars, «Мои видео»."""
+"""«🎬 Купить видео»: choosing a count, the common payment screen, paying with stars or CryptoBot."""
 
 from collections.abc import AsyncIterator
 
 import pytest
+import respx
 from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.main import build_dispatcher, build_stars_dispatcher
 from shop_bot.repos.uow import Uow
+from shop_bot.services.jobs import tick
+from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import (
     ADMIN_ID,
     INVOICE_LINK,
@@ -17,9 +20,12 @@ from tests.handlers.harness import (
     Chatter,
     RecordingSession,
 )
+from tests.unit.stars_fakes import orders, row
 
 STARS_TOKEN = "2:stars"  # noqa: S105 - fake test token
 LINKS = [f"https://mega.nz/file/v{n}#key" for n in range(1, 4)]
+CRYPTO = "💲 Оплатить CryptoBot"
+STARS = "⭐ Оплатить звёздами"
 
 
 @pytest.fixture
@@ -28,6 +34,8 @@ def config() -> Settings:
         bot_token=TEST_TOKEN,
         admin_ids=frozenset({ADMIN_ID}),
         stars_bot_token=STARS_TOKEN,
+        cryptobot_token=CB_TOKEN,
+        cryptobot_api_base=CB_API,
     )
 
 
@@ -50,26 +58,29 @@ def payer(config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars_bo
     return Chatter(stars_dp, stars_bot, stars_bot.session, USER_ID)
 
 
-async def _archive(maker: async_sessionmaker, links: list[str], balance: int = 0) -> None:
+async def _archive(maker: async_sessionmaker, links: list[str]) -> None:
     async with maker() as session:
         uow = Uow(session)
         await uow.videos.add_links(links)
         await uow.users.touch(USER_ID, "tester", "Тест", None)
-        if balance:
-            await uow.users.add_balance(USER_ID, balance, kind="admin")
         await uow.commit()
 
 
-async def _balance(maker: async_sessionmaker) -> int:
+async def _set(maker: async_sessionmaker, **values: str) -> None:
     async with maker() as session:
-        user = await Uow(session).users.get(USER_ID)
-        assert user is not None
-        return user.balance_cents
+        uow = Uow(session)
+        for key, value in values.items():
+            await uow.settings.set(key, value)
+        await uow.commit()
 
 
 async def _open(client: Chatter) -> None:
     await client.say("/start")
     await client.press("🎬 Купить видео")
+
+
+def _replies(client: Chatter) -> list[str]:
+    return [c.text or "" for c in client.session.calls if type(c).__name__ == "SendMessage"]
 
 
 async def test_the_screen_offers_the_counts_and_a_custom_one(client: Chatter) -> None:
@@ -87,35 +98,46 @@ async def test_an_empty_archive_sells_nothing(client: Chatter) -> None:
     assert "Видео пока нет в наличии" in client.alerts()[-1]
 
 
-async def test_buying_from_the_balance_gives_new_videos_first(
+async def test_the_payment_screen_shows_both_prices_and_both_ways_to_pay(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
-    await _archive(sessionmaker, LINKS, balance=1000)
+    await _archive(sessionmaker, LINKS)
     await _open(client)
     await client.press("1 видео")
-    assert client.text().startswith("🎬 Видео: 1\n💰 Сумма: $1\n\nПосле оплаты выдача")
-    assert client.buttons() == ["⭐ Оплатить звёздами", "💰 Оплатить с баланса", "Назад"]
-    await client.press("💰 Оплатить с баланса")
-    assert LINKS[0] in client.text() and "Ваши видео" in client.text()
-    await _open(client)
+    assert client.text().startswith("Видео: 1\n⭐ 80 · 💲 $1\n\nВыберите способ оплаты.")
+    assert client.buttons() == [STARS, CRYPTO, "Назад"]
+    styles = [button.style for rw in client.markup().inline_keyboard for button in rw]
+    assert styles == ["success", "primary", "danger"]
+    await client.press("Назад")
+    assert client.text().startswith("🎬 Купить видео")
     await client.press("✍️ Своё количество")
     assert "От 1 до 50." in client.text()
     await client.say("3")
-    assert "🎬 Видео: 3" in client.text() and "$3" in client.text()
-    await client.press("💰 Оплатить с баланса")
-    # Two new videos first, then the one this buyer got longest ago.
-    got = [line for line in client.text().splitlines() if line.startswith("https://")]
-    assert got == [LINKS[1], LINKS[2], LINKS[0]]
-    assert await _balance(sessionmaker) == 600
+    assert client.text().startswith("Видео: 3\n⭐ 240 · 💲 $3")
 
 
-async def test_a_short_balance_offers_only_stars(
+async def test_a_way_to_pay_that_is_off_is_not_offered(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
-    await _archive(sessionmaker, LINKS, balance=50)
+    await _archive(sessionmaker, LINKS)
+    await _set(sessionmaker, stars_enabled="0")
+    await _open(client)
+    await client.press("1 видео")
+    assert client.buttons() == [CRYPTO, "Назад"]
+    await _set(sessionmaker, cryptobot_enabled="0")
+    await client.press("Назад")
+    await client.press("1 видео")
+    assert "Оплата сейчас недоступна" in client.alerts()[-1]
+
+
+async def test_the_prices_follow_the_settings(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _archive(sessionmaker, LINKS)
+    await _set(sessionmaker, video_price_cents="250", video_price_stars="200")
     await _open(client)
     await client.press("5 видео")
-    assert client.buttons() == ["⭐ Оплатить звёздами", "Назад"]
+    assert client.text().startswith("Видео: 5\n⭐ 1000 · 💲 $12.50")
 
 
 async def test_a_custom_count_outside_the_limits_is_refused(
@@ -130,10 +152,6 @@ async def test_a_custom_count_outside_the_limits_is_refused(
     assert "от 1 до 50 видео" in _replies(client)[-1]
 
 
-def _replies(client: Chatter) -> list[str]:
-    return [c.text or "" for c in client.session.calls if type(c).__name__ == "SendMessage"]
-
-
 async def test_stars_payment_delivers_the_videos_by_itself(
     client: Chatter, payer: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
@@ -141,21 +159,97 @@ async def test_stars_payment_delivers_the_videos_by_itself(
     await _open(client)
     await client.press("✍️ Своё количество")
     await client.say("2")
-    await client.press("⭐ Оплатить звёздами")
-    assert client.text().startswith("Счёт на $2 — 154 ⭐.")
+    await client.press(STARS)
+    assert client.text().startswith("Счёт: ⭐ 160.")
+    assert client.buttons() == ["💳 Перейти к оплате", "Другой способ"]
     assert client.markup().inline_keyboard[0][0].url == INVOICE_LINK
     invoice = [c for c in payer.session.calls if type(c).__name__ == "CreateInvoiceLink"][-1]
-    assert invoice.title == "Видео: 2" and invoice.payload == "topup-1"
-    await payer.pre_checkout("topup-1", 154)
-    await payer.pay_stars("topup-1", 154, "charge-1")
-    await payer.pay_stars("topup-1", 154, "charge-1")  # Telegram re-sent the update
+    assert invoice.title == "Видео: 2" and invoice.payload == "inv-1"
+    assert invoice.currency == "XTR" and [p.amount for p in invoice.prices] == [160]
+    await client.press("Другой способ")  # a second tap on the same way shows the same invoice
+    await client.press(STARS)
+    assert sum(type(c).__name__ == "CreateInvoiceLink" for c in payer.session.calls) == 1
+    await payer.pre_checkout("inv-1", 160)
+    await payer.pay_stars("inv-1", 160, "charge-1")
+    await payer.pay_stars("inv-1", 160, "charge-1")  # Telegram re-sent the update
     delivered = [text for text in _replies(client) if "Ваши видео" in text]
     assert len(delivered) == 1 and LINKS[0] in delivered[0] and LINKS[1] in delivered[0]
-    assert await _balance(sessionmaker) == 0
+    assert len(await orders(sessionmaker, USER_ID)) == 1
+    assert (await row(sessionmaker, 1)).status == "delivered"
     await client.say("/start")
     await client.press("👤 Профиль")
     await client.press("🎬 Мои видео")
     assert client.text().endswith(f"{LINKS[1]}\n{LINKS[0]}")
+
+
+@respx.mock
+async def test_cryptobot_payment_is_checked_and_delivers_once(
+    client: Chatter, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
+) -> None:
+    fake = FakeCryptoBot()
+    await _archive(sessionmaker, LINKS)
+    await _open(client)
+    await client.press("1 видео")
+    await client.press(CRYPTO)
+    assert client.text().startswith("Счёт: $1.")
+    assert client.buttons() == ["💳 Перейти к оплате", "🔄 Проверить оплату", "Другой способ"]
+    assert client.markup().inline_keyboard[0][0].url == "https://t.me/CryptoBot?start=IV1"
+    await client.press("🔄 Проверить оплату")
+    assert "ещё не поступила" in client.alerts()[-1] and await orders(sessionmaker, USER_ID) == []
+    fake.statuses["1"] = "paid"
+    check = client.callback_for("🔄 Проверить оплату")
+    await client.press_data(check)
+    assert "Ваши видео" in client.text() and LINKS[0] in client.text()
+    await client.press_data(check)  # an old button pressed again gives nothing twice
+    await tick(bot, sessionmaker, config)
+    assert len(await orders(sessionmaker, USER_ID)) == 1
+    assert (await row(sessionmaker, 1)).status == "delivered"
+    assert not [text for text in _replies(client) if LINKS[0] in text]  # shown, never sent twice
+
+
+@respx.mock
+async def test_the_job_delivers_a_cryptobot_payment_nobody_checked(
+    client: Chatter, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
+) -> None:
+    fake = FakeCryptoBot()
+    await _archive(sessionmaker, LINKS)
+    await _open(client)
+    await client.press("1 видео")
+    await client.press(CRYPTO)
+    fake.statuses["1"] = "paid"
+    await tick(bot, sessionmaker, config)
+    await tick(bot, sessionmaker, config)
+    delivered = [text for text in _replies(client) if LINKS[0] in text]
+    assert len(delivered) == 1 and len(await orders(sessionmaker, USER_ID)) == 1
+
+
+@respx.mock
+async def test_a_closed_invoice_sends_the_buyer_back_to_the_payment_screen(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    FakeCryptoBot()
+    await _archive(sessionmaker, LINKS)
+    await _open(client)
+    await client.press("1 видео")
+    await client.press(CRYPTO)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        found = await uow.invoices.get(1)
+        assert found is not None
+        found.status = "failed"
+        await uow.commit()
+    await client.press("🔄 Проверить оплату")
+    assert client.text().startswith("Видео: 1\n⭐ 80 · 💲 $1")
+    assert any("Срок счёта истёк" in text for text in client.alerts())
+
+
+async def test_somebody_elses_invoice_cannot_be_checked(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _archive(sessionmaker, LINKS)
+    await _open(client)
+    await client.press_data("s:pay_check:999")
+    assert "Счёт не найден" in client.alerts()[-1]
 
 
 async def test_my_videos_is_empty_before_a_purchase(client: Chatter) -> None:
@@ -163,18 +257,3 @@ async def test_my_videos_is_empty_before_a_purchase(client: Chatter) -> None:
     await client.press("👤 Профиль")
     await client.press("🎬 Мои видео")
     assert "Вы ещё не покупали видео." in client.text()
-
-
-async def test_stars_paid_after_the_archive_emptied_stay_on_the_balance(
-    client: Chatter, payer: Chatter, sessionmaker: async_sessionmaker
-) -> None:
-    await _archive(sessionmaker, LINKS[:1])
-    await _open(client)
-    await client.press("1 видео")
-    await client.press("⭐ Оплатить звёздами")
-    async with sessionmaker() as session:
-        await Uow(session).videos.remove_links(LINKS)
-        await session.commit()
-    await payer.pay_stars("topup-1", 77, "charge-1")
-    assert any("Не удалось выдать видео" in text for text in _replies(client))
-    assert await _balance(sessionmaker) == 100

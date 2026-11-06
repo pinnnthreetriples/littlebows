@@ -14,7 +14,7 @@ from shop_bot.services.i18n import BASE, LANGS, catalog, mark, t, using
 SCREEN_PREFIX = "notice:"
 MAX_DELAY_MINUTES = 365 * 24 * 60
 MAX_PROMO_HOURS = 24 * 90
-STOP_LABELS = {"order": "купил видео", "topup": "пополнил баланс"}
+STOP_LABELS = {"order": "купил видео"}
 UNITS = {"м": 1, "мин": 1, "m": 1, "ч": 60, "час": 60, "h": 60, "д": 24 * 60, "дн": 24 * 60}
 UNITS |= {"d": 24 * 60, "н": 7 * 24 * 60, "нед": 7 * 24 * 60, "w": 7 * 24 * 60}
 DELAY = re.compile(r"(\d+)\s*([a-zа-я]*)")

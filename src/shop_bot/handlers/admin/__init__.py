@@ -13,7 +13,6 @@ from shop_bot.handlers.admin import (  # noqa: F401
     game_tiers,
     games,
     labels,
-    ledger,
     looks,
     menu,
     notice_inputs,

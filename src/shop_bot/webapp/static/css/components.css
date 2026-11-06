@@ -13,8 +13,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .hd{position:relative;z-index:2;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(var(--sat) + 8px) 16px 8px}
 .logo{display:flex;align-items:center;gap:8px;font:700 15px/20px var(--font-d)}
 .logo i{font:800 11px/12px var(--font);font-style:normal;padding:4px 8px;border-radius:var(--r-s);background:var(--gold);color:var(--goldink)}
-.bal{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 4px;border-radius:var(--r-m);background:rgba(255,255,255,.08);border:1px solid var(--line);font:800 15px/20px var(--font)}
-.coin{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffc93c 45%,#b97a00);display:grid;place-items:center;font:800 12px/16px var(--font);color:#5a3600}
 .tkw{position:relative;z-index:2;flex:none;margin:0 16px 8px;height:28px;border-radius:var(--r-s);background:rgba(0,0,0,.3);overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 20px),transparent)}
 .tkw[hidden]{display:none}
 .tk{position:absolute;white-space:nowrap;font:600 12px/28px var(--font);color:var(--t2);animation:mq 44s linear infinite}
@@ -69,7 +67,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 /* ---------- buttons ---------- */
 #cta{min-height:56px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;width:100%;border-radius:var(--r-m);position:relative;overflow:hidden;text-align:center;white-space:nowrap;transition:box-shadow .12s,filter .2s}
-.btn.split{justify-content:space-between;padding:0 8px 0 20px}
 .btn-primary{height:56px;font:800 16px/20px var(--font);color:var(--goldink);background:linear-gradient(180deg,var(--goldhi),var(--gold) 55%,var(--goldlo));box-shadow:0 4px 0 #9a5a00,0 12px 24px -12px rgba(255,178,31,.7)}
 .btn-success{height:56px;font:800 16px/20px var(--font);color:var(--mintink);background:linear-gradient(180deg,#a5ffe0,var(--mint) 55%,#0aa877);box-shadow:0 4px 0 #06704f,0 12px 24px -12px rgba(32,227,162,.7)}
 .btn-primary:active,.btn-success:active{transform:translateY(3px);box-shadow:0 1px 0 #6a3e00}
@@ -79,14 +76,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .btn-tertiary{height:44px;font:700 14px/20px var(--font);color:var(--t3)}
 .btn-tertiary:hover{color:#fff}
 .btn[disabled]{filter:grayscale(.85) brightness(.6);pointer-events:none}
-.tag{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:var(--r-s);font:800 13px/16px var(--font);background:rgba(42,23,0,.14);color:var(--goldink);white-space:nowrap}
-.tag i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
-.btn-secondary .tag{height:32px;background:rgba(255,255,255,.16);color:#fff}
-.btn-pay{height:64px;justify-content:flex-start;padding:0 16px;gap:12px;color:#fff;text-align:left;font:800 15px/20px var(--font)}
-.btn-pay small{display:block;font:600 12px/16px var(--font);opacity:.95;margin-top:2px}
-.btn-pay svg{flex:none}
-.stars{background:linear-gradient(90deg,#c9500d,#a8360a);box-shadow:0 3px 0 #7c2d12}
-.crypto{background:linear-gradient(90deg,#1d6fe0,#0b4fb3);box-shadow:0 3px 0 #0a3a80}
 .spin{flex:none;width:24px;height:24px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:rot .8s linear infinite}
 
 /* ---------- wheel ---------- */
@@ -128,20 +117,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .sent{display:flex;gap:8px;justify-content:center;align-items:center;color:#9ff3d6;font:600 13px/20px var(--font);margin:8px 0 16px}
 .acts{display:flex;flex-direction:column;gap:8px}
 
-/* ---------- pay sheet ---------- */
-.dim{position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.6)}
-.sh{position:fixed;left:0;right:0;bottom:0;z-index:45;margin:0 auto;max-width:480px;border-radius:var(--r-x) var(--r-x) 0 0;background:linear-gradient(180deg,var(--sf2),#140c33);padding:12px calc(var(--sar) + 16px) calc(var(--sab) + 24px) calc(var(--sal) + 16px);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
-.grab{width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.25);margin:0 auto 4px}
-.sht{font:800 20px/24px var(--font)}
-.sht span{color:var(--gold)}
-.shs{color:var(--t3);font:600 14px/20px var(--font);margin-top:4px}
+/* ---------- toast ---------- */
 .toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sab) + 16px);z-index:60;max-width:400px;margin:0 auto;padding:12px 16px;border-radius:var(--r-m);background:#2a1550;border:1px solid rgba(255,107,139,.55);font:700 14px/20px var(--font);color:#fff;text-align:center;pointer-events:none}
 .retry{display:flex;flex-direction:column;gap:16px;align-items:stretch;margin:auto 0}
 
-@media (max-width:359px){
-  .tag .tn{display:none}
-  .btn.split{padding-left:16px}
-}
 @media (prefers-reduced-motion:reduce){
   .rays,.btn-primary::after,.btn-success::after,.tk,.free,.a-rot,.a-fl,.spin{animation:none}
   .pill,.lad div,.seg button{transition:none}

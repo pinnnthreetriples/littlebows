@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated
 
 from aiogram.filters.callback_data import CallbackData
 from pydantic import Field
@@ -6,7 +6,6 @@ from pydantic import Field
 # Callback data comes back from the client and can be forged. A value outside these bounds
 # fails to unpack, so the handler is never called and the button gets the "outdated" alert.
 Id = Annotated[int, Field(ge=0, le=2**63 - 1)]  # fits an SQLite INTEGER
-TopUpMethod = Literal["cryptobot", "stars"]
 
 
 class NavCb(CallbackData, prefix="n"):
@@ -24,20 +23,6 @@ class PageCb(CallbackData, prefix="pg"):
 
 class OrderCb(CallbackData, prefix="o"):
     order_id: Id
-
-
-class AmountCb(CallbackData, prefix="am"):
-    cents: Id
-    method: TopUpMethod = "cryptobot"
-
-
-class ResumeCb(CallbackData, prefix="pr"):
-    topup_id: Id
-
-
-class CancelOpenCb(CallbackData, prefix="pc"):
-    cents: Id
-    method: TopUpMethod = "cryptobot"
 
 
 class NoopCb(CallbackData, prefix="noop"):

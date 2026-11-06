@@ -23,15 +23,14 @@ async def test_api_needs_valid_init_data(web: TestClient) -> None:
 async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sessionmaker) -> None:
     await open_game(sessionmaker, free_videos=3)
     body = await _state(web)
-    assert body["wallet_cents"] == 1000
-    assert body["star_usd_cents"] == 1.3
+    assert set(body) == {"games", "recent_wins"}  # no balance, no stars rate: nothing is paid here
     assert body["recent_wins"] == []
     (game,) = body["games"]  # dice and mines stay off
     assert game["kind"] == "wheel" and game["free_available"] is True
     assert game["free_prize"] == {"videos": 3, "name": "3 видео", "price_cents": 300}
     assert [t["level"] for t in game["tiers"]] == [1]  # Серебро и Золото без призов не предлагаются
     bronze = game["tiers"][0]
-    assert (bronze["title"], bronze["price_cents"]) == ("Бронза", 100)
+    assert bronze["title"] == "Бронза" and "price_cents" not in bronze
     first, second = bronze["prizes"]
     assert (first["videos"], second["videos"]) == (1, 2)
     assert first["chance"] == 0.75 and second["chance"] == 0.25
@@ -82,7 +81,7 @@ async def test_a_new_telegram_user_is_registered_and_a_blocked_one_refused(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     resp = await web.get("/api/state", headers=auth(555))
-    assert resp.status == 200 and (await resp.json())["wallet_cents"] == 0
+    assert resp.status == 200
     async with sessionmaker() as session:
         user = await Uow(session).users.get(555)
         assert user is not None and user.source == "webapp"

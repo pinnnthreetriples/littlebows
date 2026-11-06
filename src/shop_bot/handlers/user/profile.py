@@ -43,7 +43,6 @@ async def profile_view(ctx: Ctx) -> Rendered:
         labelled(await label(uow, "label_name"), user.first_name or "—"),
         labelled(await label(uow, "label_id"), str(user.id)),
         labelled(await label(uow, "label_tag"), f"@{user.username}" if user.username else "—"),
-        labelled(await label(uow, "label_profile_balance"), usd(user.balance_cents)),
         labelled(await label(uow, "label_purchases"), str(await uow.orders.count_for(user.id))),
     ]
     promo = await active_promo(uow, user.promo_code, user.id, ctx.now())
@@ -67,12 +66,9 @@ async def _label_rows(ctx: Ctx) -> Rows:
         [cb("🏷 «Имя:»", ask("label_name", "profile")), cb("🏷 «ID:»", ask("label_id", "profile"))],
         [
             cb("🏷 «Тег:»", ask("label_tag", "profile")),
-            cb("🏷 «Баланс:»", ask("label_profile_balance", "profile")),
-        ],
-        [
             cb("🏷 «Покупок:»", ask("label_purchases", "profile")),
-            cb("🏷 «Промокод»", ask("label_promo", "profile")),
         ],
+        [cb("🏷 «Промокод»", ask("label_promo", "profile"))],
     ]
 
 
