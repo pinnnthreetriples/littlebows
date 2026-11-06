@@ -36,7 +36,6 @@ def _snapshot(source: Path) -> bytes:
 
 async def collect_file_ids(uow: Uow) -> set[str]:
     ids = {s.photo_file_id for s in await uow.screens.all() if s.photo_file_id}
-    ids.update(p.photo_file_id for p in await uow.catalog.products(False) if p.photo_file_id)
     return ids
 
 

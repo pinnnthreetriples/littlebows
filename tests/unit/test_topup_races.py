@@ -66,7 +66,7 @@ async def maker(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
         await conn.run_sync(Base.metadata.create_all)
     maker = make_sessionmaker(engine)
     async with maker() as session:
-        await seed(session, demo=False)
+        await seed(session)
         session.add(User(id=77, balance_cents=5000))
         await session.commit()
     yield maker

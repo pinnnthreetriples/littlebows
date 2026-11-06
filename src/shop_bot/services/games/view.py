@@ -4,13 +4,12 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any
 
-from shop_bot.db.models.catalog import Product
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.payments.stars_credit import star_price
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games.play import PlayResult, result_of
+from shop_bot.services.games.play import PlayResult, drawable_prizes, result_of
+from shop_bot.services.games.prize import prize_name, prize_value_cents
 from shop_bot.services.games.roll import gems, price_ranks
-from shop_bot.services.shop import in_stock
 
 RECENT_WINS = 20
 FREE_RARITY = gems(0, 1)  # the free prize stands alone, as play() ranks it
@@ -20,36 +19,32 @@ FREE_SEGMENT = -1  # a free wheel prize is usually not on the wheel
 
 @dataclass(frozen=True)
 class _Pool:
-    """A tier's prizes with their products; the drawable ones are what play() draws from."""
+    """A tier's prizes; the drawable ones are what play() draws from."""
 
     prizes: list[GamePrize]
-    products: dict[int, Product]  # by prize id
     drawable: list[GamePrize]
+
+    def worth_playing(self) -> bool:
+        return any(p.weight > 0 and p.videos_count > 0 for p in self.drawable)
 
 
 async def _pool(uow: Uow, tier_id: int) -> _Pool:
     prizes = await uow.games.prizes(tier_id)
-    products: dict[int, Product] = {}
-    for prize in prizes:
-        product = await uow.catalog.product(prize.product_id)
-        if product is not None:
-            products[prize.id] = product
-    drawable = [p for p in prizes if p.id in products and await _sellable(uow, products[p.id])]
-    return _Pool(prizes, products, drawable)
+    return _Pool(prizes, await drawable_prizes(uow, prizes))
 
 
-async def _sellable(uow: Uow, product: Product) -> bool:
-    return product.active and await in_stock(uow, product)
+def _ranks(pool: _Pool) -> dict[int, int]:
+    return price_ranks({p.id: p.videos_count for p in pool.prizes})
 
 
-def _tier_json(tier: GameTier, pool: _Pool) -> dict[str, Any]:
-    ranks = price_ranks({pid: p.price_cents for pid, p in pool.products.items()})
+async def _tier_json(uow: Uow, tier: GameTier, pool: _Pool) -> dict[str, Any]:
+    ranks = _ranks(pool)
     total = sum(max(p.weight, 0) for p in pool.drawable)
     prizes = [
         {
-            "product_id": pool.products[p.id].id,
-            "name": pool.products[p.id].name,
-            "price_cents": pool.products[p.id].price_cents,
+            "videos": p.videos_count,
+            "name": prize_name(p.videos_count),
+            "price_cents": await prize_value_cents(uow, p.videos_count),
             "chance": max(p.weight, 0) / total if total else 0.0,
             "rarity": gems(ranks[p.id], len(ranks)),
         }
@@ -65,10 +60,14 @@ def _tier_json(tier: GameTier, pool: _Pool) -> dict[str, Any]:
 
 
 async def _free(uow: Uow, game: Game, user_id: int) -> tuple[bool, dict[str, Any] | None]:
-    product = await uow.catalog.product(game.free_product_id) if game.free_product_id else None
-    if product is None or not await _sellable(uow, product):
+    videos = game.free_videos or 0
+    if videos <= 0 or videos > await uow.videos.count():
         return False, None
-    prize = {"name": product.name, "price_cents": product.price_cents}
+    prize = {
+        "videos": videos,
+        "name": prize_name(videos),
+        "price_cents": await prize_value_cents(uow, videos),
+    }
     return not await uow.games.has_free_play(user_id, game.id), prize
 
 
@@ -77,8 +76,8 @@ async def _game_json(uow: Uow, game: Game, user_id: int) -> dict[str, Any]:
     tiers = []
     for tier in await uow.games.tiers(game.id, only_enabled=True):
         pool = await _pool(uow, tier.id)
-        if pool.drawable:  # a tier with nothing to win is not offered
-            tiers.append(_tier_json(tier, pool))
+        if pool.worth_playing():  # a tier with nothing to win is not offered
+            tiers.append(await _tier_json(uow, tier, pool))
     return {
         "id": game.id,
         "kind": game.kind,
@@ -102,7 +101,7 @@ async def state(uow: Uow, user_id: int) -> dict[str, Any]:
         BALANCE: user.balance_cents if user else 0,
         "star_usd_cents": star_cents,
         "games": games,
-        "recent_wins": [{"who": mask(who), "product_name": prize} for who, prize in wins],
+        "recent_wins": [{"who": mask(who), "product_name": prize_name(n)} for who, n in wins],
     }
 
 
@@ -110,9 +109,9 @@ async def _rarity(uow: Uow, play: GamePlay) -> int:
     if play.free or play.tier_id is None:
         return FREE_RARITY
     pool = await _pool(uow, play.tier_id)
-    ranks = price_ranks({pid: p.price_cents for pid, p in pool.products.items()})
+    ranks = _ranks(pool)
     for prize in pool.prizes:
-        if prize.product_id == play.product_id and prize.id in ranks:
+        if prize.videos_count == play.videos_count:
             return gems(ranks[prize.id], len(ranks))
     return 0
 
@@ -131,7 +130,8 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
         "order_id": result.order_id,
         "game_id": play.game_id,
         "tier_id": play.tier_id,
-        "product_name": result.product_name,
+        "videos": result.videos,
+        "product_name": prize_name(result.videos),
         "price_cents": result.price_cents,
         "stake_cents": result.stake_cents,
         "free": result.free,

@@ -55,8 +55,6 @@ async def client_panel(ctx: Ctx, user: User) -> Rendered:
         f"Тег: @{user.username}" if user.username else "Тег: —",
         f"Баланс: {usd(user.balance_cents)}",
         f"Покупок: {await ctx.uow.orders.count_for(user.id)}",
-        f"Приглашено: {await ctx.uow.users.referrals_count(user.id)}, "
-        f"заработано на рефералах: {usd(user.ref_earned_cents)}",
         *(
             [f"Долг: {usd(user.debt_cents)} — спишется с ближайших поступлений"]
             if user.debt_cents

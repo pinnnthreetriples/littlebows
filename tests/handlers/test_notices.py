@@ -178,8 +178,8 @@ async def test_buttons_under_the_notification_keep_it(sessionmaker, bot, config,
     notification = _sends(bot)[-1]
     client.last = client.session._message_for(notification)
     before = len(_edits(bot))
-    await client.press("🛍 Каталог товаров")
-    assert "Выберите товар" in client.text()
+    await client.press("🎟 Ввести промокод")
+    assert "Отправьте промокод" in client.text()
     edited = [e.message_id for e in _edits(bot)[before:]]
     assert client.session.sent_ids[id(notification)] not in edited
 
@@ -234,8 +234,9 @@ async def test_admin_sets_up_a_notification(admin: Chatter, sessionmaker) -> Non
     await admin.say("40")
     await admin.press("👥 Кому")
     assert "всем пользователям" in admin.text()
-    await admin.press("✅ копировщик")
-    assert "▫️ копировщик" in admin.buttons()
+    await admin.press("✅ покупка")
+    assert "▫️ покупка" in admin.buttons()
+    await admin.press("▫️ покупка")
     await admin.press("Скидка в %")
     assert "$40" in admin.text()
     assert "секунды идут первые 10 мин" in admin.text()

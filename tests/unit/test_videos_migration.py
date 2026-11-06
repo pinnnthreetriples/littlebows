@@ -80,11 +80,10 @@ async def test_existing_database_gets_the_screens_and_the_menu_rows(tmp_path: Pa
     for key in _module().SCREENS:
         assert [(r, a) for r, _p, _t, a, _s, _i in _seeded(key)] == _actions(db, key), key
     # Under «Помощь» in the menu; the profile has no balance history, so it goes last.
-    assert _actions(db, "main") == [
-        (0, "sys:catalog"),
-        (1, "screen:help"),
-        (2, "sys:videos"),
-        (3, "url:https://t.me/x"),
+    assert _actions(db, "main") == [  # the catalog button is gone: a later migration removes it
+        (0, "screen:help"),
+        (1, "sys:videos"),
+        (2, "url:https://t.me/x"),
     ]
     assert _actions(db, "profile") == [(0, "sys:orders"), (1, "sys:profile"), (2, "sys:my_videos")]
 
@@ -92,11 +91,7 @@ async def test_existing_database_gets_the_screens_and_the_menu_rows(tmp_path: Pa
     config.set_main_option("sqlalchemy.url", url)
     await asyncio.to_thread(command.downgrade, config, BEFORE)
     assert _actions(db, "videos") == []
-    assert _actions(db, "main") == [
-        (0, "sys:catalog"),
-        (1, "screen:help"),
-        (2, "url:https://t.me/x"),
-    ]
+    assert _actions(db, "main") == [(0, "screen:help"), (1, "url:https://t.me/x")]
     assert _actions(db, "profile") == [(0, "sys:orders"), (1, "sys:profile")]
 
 

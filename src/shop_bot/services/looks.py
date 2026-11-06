@@ -4,7 +4,6 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.render import BLANK, Rendered
 
 LOOKS: dict[str, str] = {
-    "items": "Все товары в списке",
     "pager_prev": "Стрелка влево",
     "pager_count": "Номер страницы (1 / 2)",
     "pager_next": "Стрелка вправо",
@@ -14,10 +13,9 @@ LOOKS: dict[str, str] = {
     "pay_cancel": "Отменить счета и создать новый",
 }
 LOOK_SCREENS: dict[str, tuple[str, ...]] = {
-    "items": ("catalog",),
-    "pager_prev": ("catalog", "balance_history"),
-    "pager_count": ("catalog", "balance_history"),
-    "pager_next": ("catalog", "balance_history"),
+    "pager_prev": ("balance_history",),
+    "pager_count": ("balance_history",),
+    "pager_next": ("balance_history",),
     "orders": ("orders",),
     "amounts": ("topup_amount",),
     "pay_resume": ("topup_limit",),
@@ -30,7 +28,6 @@ DEFAULT_STYLES = {
 DEFAULT_TEXTS = {"pager_prev": "◀️", "pager_next": "▶️"}
 FALLBACK = {"pager_prev": "pager", "pager_count": "pager", "pager_next": "pager"}
 SLOT_LOOKS = {
-    "items": "items",
     "orders": "orders",
     "amounts": "amounts",
     "open_invoices": "pay_resume",

@@ -1,4 +1,4 @@
-"""Captions the bot puts before values on screens without a product, such as the profile."""
+"""Captions the bot puts before values on the profile."""
 
 from typing import Any
 

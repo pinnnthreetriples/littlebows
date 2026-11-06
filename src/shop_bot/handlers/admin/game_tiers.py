@@ -1,12 +1,10 @@
-"""A game's tier card and its prizes: weights, chances, stock and the expected prize cost."""
+"""A game's tier card and its prizes: videos, weights, chances and the expected prize cost."""
 
 from collections.abc import Awaitable, Callable
 
-from shop_bot.db.models.catalog import Product
 from shop_bot.db.models.games import GamePrize, GameTier
 from shop_bot.handlers.admin.common import panel, section
-from shop_bot.handlers.admin.game_ask import ask, game_cb, tier_cb
-from shop_bot.handlers.admin.game_pick import pick_product
+from shop_bot.handlers.admin.game_ask import VIDEOS_MAX, ask, game_cb, tier_cb, videos_word
 from shop_bot.handlers.admin.games import card_panel, get_game
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
@@ -16,22 +14,8 @@ from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 
 
-async def _stock(ctx: Ctx, product: Product) -> str:
-    if product.delivery != "auto":
-        return "∞"
-    return str(await ctx.uow.catalog.stock_left(product.id))
-
-
-async def _product(ctx: Ctx, product_id: int) -> Product:
-    product = await ctx.uow.catalog.product(product_id)
-    if product is None:
-        raise Notice("Товар не найден.")
-    return product
-
-
-def _line(product: Product, weight: int, total: int, stock: str) -> str:
-    chance = weight / total * 100
-    return f"{product.name[:28]} · вес {weight} · {chance:.1f}% · остаток {stock}"
+def _line(videos: int, weight: int, total: int) -> str:
+    return f"{videos_word(videos).capitalize()} · вес {weight} · {weight / total * 100:.1f}%"
 
 
 async def tier_panel(ctx: Ctx, tier: GameTier) -> Rendered:
@@ -46,21 +30,23 @@ async def tier_panel(ctx: Ctx, tier: GameTier) -> Rendered:
             cb("💵 Цена", tier_cb("price", tier.id)),
         ],
     ]
-    worth = 0
+    price = await ctx.uow.settings.get_int("video_price_cents")
+    worth = sum(p.weight * p.videos_count * price for p in prizes)
     for prize in prizes:
-        product = await _product(ctx, prize.product_id)
-        worth += prize.weight * product.price_cents
-        label = _line(product, prize.weight, total, await _stock(ctx, product))
-        rows.append([cb(label, tier_cb("prize", prize.id))])
+        rows.append(
+            [cb(_line(prize.videos_count, prize.weight, total), tier_cb("prize", prize.id))]
+        )
     if prizes:
-        lines.append(f"💸 Средняя цена приза за игру: {usd(round(worth / total))}")
+        lines.append(
+            f"💸 Средняя цена приза за игру (видео по цене магазина): {usd(round(worth / total))}"
+        )
         if worth >= tier.price_cents * total:
             lines.append(
                 f"⚠️ Уровень в минус: средняя цена приза {usd(round(worth / total))} "
                 f"≥ ставки {usd(tier.price_cents)}"
             )
     else:
-        lines.append("Призов пока нет — добавьте хотя бы один.")
+        lines.append("Призов пока нет — добавьте хотя бы один с видео.")
     rows.append([cb("➕ Приз", tier_cb("padd", tier.id), "success")])
     rows.append([cb("🗑 Удалить уровень", tier_cb("del", tier.id), "danger")])
     rows.append([cb("⬅️ К игре", game_cb("item", tier.game_id))])
@@ -68,14 +54,16 @@ async def tier_panel(ctx: Ctx, tier: GameTier) -> Rendered:
 
 
 async def prize_panel(ctx: Ctx, prize: GamePrize, tier: GameTier) -> Rendered:
-    product = await _product(ctx, prize.product_id)
     total = sum(p.weight for p in await ctx.uow.games.prizes(tier.id))
+    price = await ctx.uow.settings.get_int("video_price_cents")
     text = (
-        f"🎁 {_line(product, prize.weight, total, await _stock(ctx, product))}\n"
-        f"Цена товара: {usd(product.price_cents)}"
+        f"🎁 {_line(prize.videos_count, prize.weight, total)}\nЦена видео в магазине: {usd(price)}"
     )
     rows: Rows = [
-        [cb("✏️ Вес", tier_cb("pweight", prize.id))],
+        [
+            cb("✏️ Видео", tier_cb("pvideos", prize.id)),
+            cb("✏️ Вес", tier_cb("pweight", prize.id)),
+        ],
         [cb("🗑 Удалить приз", tier_cb("pdel", prize.id), "danger")],
         [cb("⬅️ К уровню", tier_cb("item", tier.id))],
     ]
@@ -118,25 +106,12 @@ async def _delete(ctx: Ctx, tier: GameTier, _data: AdmCb) -> Rendered:
     return await card_panel(ctx, await get_game(ctx, tier.game_id))
 
 
-async def _prize_add(ctx: Ctx, tier: GameTier, data: AdmCb) -> Rendered:
-    return await pick_product(
-        ctx,
-        "🎁 Выберите товар-приз для уровня.",
-        data.page,
-        here=lambda page: tier_cb("padd", tier.id, page),
-        choose=lambda pid: tier_cb("ppick", tier.id, value=str(pid)),
-        back=tier_cb("item", tier.id),
-    )
-
-
-async def _prize_pick(ctx: Ctx, tier: GameTier, data: AdmCb) -> Rendered:
-    product = await _product(ctx, int(data.value or 0))
+async def _prize_add(ctx: Ctx, tier: GameTier, _data: AdmCb) -> Rendered:
     text = (
-        f"Приз: {product.name}. Какой у него вес? Шанс = вес / сумма весов уровня.\n\n"
-        "Пришлите целое число, например 30."
+        "🎁 Сколько видео получит игрок в этом призе? Пришлите число от 0 "
+        f"до {VIDEOS_MAX}; 0 — пустой приз («пусто»)."
     )
-    cancel = tier_cb("item", tier.id)
-    return await ask(ctx, "prize_new_weight", text, cancel, item_id=tier.id, product_id=product.id)
+    return await ask(ctx, "prize_new_videos", text, tier_cb("item", tier.id), item_id=tier.id)
 
 
 Action = Callable[[Ctx, GameTier, AdmCb], Awaitable[Rendered]]
@@ -147,7 +122,6 @@ TIER_ACTIONS: dict[str, Action] = {
     "del": _delete_ask,
     "delok": _delete,
     "padd": _prize_add,
-    "ppick": _prize_pick,
 }
 
 
@@ -167,6 +141,14 @@ async def get_prize(ctx: Ctx, prize_id: int) -> GamePrize:
 
 async def _prize(ctx: Ctx, prize: GamePrize, tier: GameTier, _data: AdmCb) -> Rendered:
     return await prize_panel(ctx, prize, tier)
+
+
+async def _prize_videos(ctx: Ctx, prize: GamePrize, tier: GameTier, _data: AdmCb) -> Rendered:
+    text = (
+        f"Видео в призе. Сейчас: {videos_word(prize.videos_count)}\n\n"
+        f"Пришлите число от 0 до {VIDEOS_MAX}; 0 — пустой приз."
+    )
+    return await ask(ctx, "prize_videos", text, tier_cb("prize", prize.id), item_id=prize.id)
 
 
 async def _prize_weight(ctx: Ctx, prize: GamePrize, tier: GameTier, _data: AdmCb) -> Rendered:
@@ -192,6 +174,7 @@ async def _prize_delete(ctx: Ctx, prize: GamePrize, tier: GameTier, _data: AdmCb
 PrizeAction = Callable[[Ctx, GamePrize, GameTier, AdmCb], Awaitable[Rendered]]
 PRIZE_ACTIONS: dict[str, PrizeAction] = {
     "prize": _prize,
+    "pvideos": _prize_videos,
     "pweight": _prize_weight,
     "pdel": _prize_delete_ask,
     "pdelok": _prize_delete,

@@ -28,7 +28,7 @@ async def test_archive_contains_database_and_images(tmp_path: Path) -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     async with make_sessionmaker(engine)() as session:
-        await seed(session, demo=False)
+        await seed(session)
         uow = Uow(session)
         screen = await uow.screens.get("main")
         assert screen is not None

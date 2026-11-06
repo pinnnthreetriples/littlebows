@@ -1,20 +1,16 @@
-"""Machine translation of product texts through MyMemory (free, no key; an email raises the
+"""Machine translation of texts through MyMemory (free, no key; an email raises the
 daily limit from 5 000 to 50 000 characters). The engine is this module only: another
 service replaces `request_mymemory` without touching the callers."""
 
-import asyncio
 import html
 import logging
 from typing import Any
 
 import httpx
 
-from shop_bot.services.i18n import BASE, LANGS, PRODUCT_PARTS, set_auto_product_text
-
 logger = logging.getLogger(__name__)
 
 CHUNK = 450  # the API takes at most 500 bytes per request
-PARALLEL = 4
 TIMEOUT = 15.0
 
 
@@ -63,37 +59,3 @@ async def translate(
     for piece in split_text(text):
         out.append(await _request(client, piece, source, target, email) if piece.strip() else piece)
     return "\n".join(out)
-
-
-async def fill_translations(
-    product: Any, part: str, source: str, api_base: str, email: str | None
-) -> tuple[int, int]:
-    """Translates the product's `part` ("name" / "desc") from `source` into every other
-    language the admin has not written by hand. Returns (done, wanted); `api_base` is MyMemory's address."""
-    text_key, _ = PRODUCT_PARTS[part]
-    own = (product.texts or {}).get(source) or {}
-    text = getattr(product, text_key) if source == BASE else own.get(text_key, "")
-    targets = [code for code in LANGS if code not in (source, BASE)]
-    if not text.strip() or not api_base:
-        return 0, 0
-    # Telegram's limits: a button label, a photo caption, a plain message.
-    limit = 64 if part == "name" else 1024 if product.photo_file_id else 4096
-    gate = asyncio.Semaphore(PARALLEL)
-
-    async def one(client: httpx.AsyncClient, code: str) -> tuple[str, str | None]:
-        async with gate:
-            try:
-                return code, await translate(client, text, source, code, email)
-            except TranslateError as error:
-                logger.warning("Translation %s->%s skipped: %s", source, code, error)
-                return code, None
-
-    async with httpx.AsyncClient(base_url=api_base, timeout=TIMEOUT) as client:
-        results = await asyncio.gather(*(one(client, code) for code in targets))
-    # Applied after all requests: the product is only touched here, in one task.
-    done = sum(
-        1
-        for code, translated in results
-        if translated and set_auto_product_text(product, code, part, translated[:limit])
-    )
-    return done, len(targets)

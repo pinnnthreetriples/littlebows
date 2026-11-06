@@ -109,19 +109,6 @@ async def topup_credited(
     )
 
 
-async def referral_paid(bot: Bot, uow: Uow, order: Order) -> None:
-    buyer = await uow.users.get(order.user_id)
-    if not order.ref_bonus_cents or buyer is None or buyer.referrer_id is None:
-        return
-    await to_client(
-        bot,
-        uow,
-        buyer.referrer_id,
-        "🎁 Ваш реферал сделал покупку — вам начислено {amount}.",
-        amount=usd(order.ref_bonus_cents),
-    )
-
-
 async def topup_underpaid(bot: Bot, config: Settings, uow: Uow, topup: TopUp, done: Credit) -> None:
     got, expected = usd(done.received), usd(topup.amount_cents)
     await to_client(

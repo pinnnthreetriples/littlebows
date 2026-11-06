@@ -3,7 +3,6 @@
 import logging
 import sys
 from collections.abc import AsyncIterator
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +10,7 @@ import pytest
 from aiogram import Bot
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
-from aiogram.types import Chat, Document, File, Message, Update, User
+from aiogram.types import File
 from aiohttp import web
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -21,15 +20,13 @@ from shop_bot.config import Settings
 from shop_bot.db.base import Base
 from shop_bot.db.models.content import Screen
 from shop_bot.db.session import make_sessionmaker
-from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.main import build_dispatcher
 from shop_bot.payments.cryptobot.client import CryptoBot
 from shop_bot.redact import RedactTokens
 from shop_bot.repos.uow import Uow
 from shop_bot.services import jobs
 from shop_bot.services.backup import build_archive
 from shop_bot.services.seed import seed
-from tests.handlers.harness import ADMIN_ID, Chatter, RecordingSession
+from tests.handlers.harness import ADMIN_ID, RecordingSession
 
 TOKEN = "123456789:" + "LEAKsecret" * 3 + "fake0"  # fake, shaped like a real bot token
 SECRET = TOKEN.split(":", 1)[1]
@@ -92,7 +89,7 @@ async def test_backup_skips_a_failed_image_without_logging_the_token(
         await conn.run_sync(Base.metadata.create_all)
     maker = make_sessionmaker(engine)
     async with maker() as session:
-        await seed(session, demo=True)
+        await seed(session)
         await session.execute(update(Screen).where(Screen.key == "main").values(photo_file_id="F"))
         await session.commit()
     caplog.set_level(logging.WARNING)
@@ -115,32 +112,6 @@ async def test_no_backup_is_sent_by_itself(tmp_path: Path, leak_bot: Bot) -> Non
     await engine.dispose()
     assert isinstance(leak_bot.session, FailingDownloads)
     assert not [c for c in leak_bot.session.calls if type(c).__name__ == "SendDocument"]
-
-
-def _document(update_id: int) -> Update:
-    message = Message(
-        message_id=7,
-        date=datetime.now(),
-        chat=Chat(id=ADMIN_ID, type="private"),
-        from_user=User(id=ADMIN_ID, is_bot=False, first_name="Admin"),
-        document=Document(file_id="D", file_unique_id="D", file_name="keys.txt", file_size=10),
-    )
-    return Update(update_id=update_id, message=message)
-
-
-async def test_failed_stock_file_download_is_explained_not_logged(
-    leak_bot: Bot, sessionmaker, caplog: pytest.LogCaptureFixture
-) -> None:
-    dp = build_dispatcher(Settings(bot_token=TOKEN, admin_ids=frozenset({ADMIN_ID})), sessionmaker)
-    assert isinstance(leak_bot.session, FailingDownloads)
-    admin = Chatter(dp, leak_bot, leak_bot.session, ADMIN_ID)
-    await admin.say("/admin")
-    await admin.press_data(AdmCb(section="products", action="ask", item_id=1, value="stock").pack())
-    caplog.set_level(logging.INFO)
-    await dp._process_update(leak_bot, _document(99))  # the entry point polling uses
-    replies = [c.text or "" for c in leak_bot.session.calls if type(c).__name__ == "SendMessage"]
-    assert "Telegram не отдал файл" in replies[-1]
-    assert SECRET not in caplog.text
 
 
 def test_log_filter_masks_tokens_in_message_args_and_traceback() -> None:
@@ -179,9 +150,8 @@ def _example() -> Settings:
     return Settings(_env_file=EXAMPLE, bot_token="1:placeholder")  # type: ignore[call-arg]  # noqa: S106
 
 
-def test_env_example_has_no_admin_and_no_demo_goods() -> None:
+def test_env_example_has_no_admin() -> None:
     assert _example().admin_ids == frozenset()
-    assert _example().seed_demo is False
 
 
 async def test_bot_refuses_to_start_without_admins(monkeypatch) -> None:

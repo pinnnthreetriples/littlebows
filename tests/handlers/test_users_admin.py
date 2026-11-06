@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.shop import BalanceOp
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
+from tests.handlers.video_helpers import buy_video
 
 
 async def test_users_list_shows_everyone_and_counts_buyers(
@@ -14,14 +15,8 @@ async def test_users_list_shows_everyone_and_counts_buyers(
         uow = Uow(session)
         for n in range(12):
             await uow.users.touch(5000 + n, None, f"Гость {n}", None)
-        user = await uow.users.get(USER_ID)
-        assert user is not None
-        user.balance_cents = 200
         await uow.commit()
-    await client.press("🛍 Каталог товаров")
-    await client.press("Товар 2")
-    await client.press("🛒 Купить")
-    await client.press("✅ Оплатить с баланса")
+    await buy_video(sessionmaker, USER_ID, balance=100)
     await admin.say("/admin")
     assert "👥 Пользователей: 13, из них купили: 1" in admin.text()
     await admin.press("👥 Пользователи")

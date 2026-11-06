@@ -17,9 +17,9 @@ from shop_bot.services.goods import goods_screen
 from shop_bot.services.i18n import BASE, t, using
 from shop_bot.services.locks import buy_lock
 from shop_bot.services.messages import send
-from shop_bot.services.notify import order_to_admins, referral_paid, to_client
+from shop_bot.services.notify import order_to_admins, to_client
 from shop_bot.services.pricing import parse_amounts
-from shop_bot.services.shop import _charge, _pay_referrer
+from shop_bot.services.shop import _charge
 
 logger = logging.getLogger(__name__)
 SOURCE = "video"
@@ -87,7 +87,6 @@ async def buy_videos(uow: Uow, user_id: int, count: int, total: int, topup_id: i
         )
         await _charge(uow, user, order)
         await uow.videos.issue(user_id, order.id, links)
-        order.ref_bonus_cents = await _pay_referrer(uow, user, order)
         await uow.commit()
         return order
 
@@ -99,7 +98,6 @@ async def video_screen(uow: Uow, bot: Bot, order: Order, admin: bool = False):
 
 async def announce(bot: Bot, config: Settings, uow: Uow, order: Order) -> None:
     await order_to_admins(bot, config, uow, order)
-    await referral_paid(bot, uow, order)
 
 
 async def paid_videos(uow: Uow, bot: Bot, config: Settings, topup: TopUp) -> None:

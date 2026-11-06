@@ -23,7 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
 
-STOP_KINDS = ("order", "copier", "topup")
+STOP_KINDS = ("order", "topup")
 
 
 class AutoNotice(Base):

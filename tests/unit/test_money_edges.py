@@ -10,7 +10,6 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.pricing import Promo, discount_for, make_quote, parse_money
 from shop_bot.services.promo import check_code
-from shop_bot.services.shop import PriceChanged, buy
 from shop_bot.services.topup import poll_topup
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 
@@ -37,9 +36,7 @@ async def test_promo_works_through_its_last_day(uow: Uow) -> None:
 
 
 async def _topup(uow: Uow) -> TopUp:
-    uow.add(User(id=5))
-    await uow.flush()
-    uow.add(User(id=77, referrer_id=5))
+    uow.add(User(id=77))
     await uow.flush()
     return await uow.topups.add(
         TopUp(user_id=77, method="cryptobot", external_id="cb:1", amount_cents=6000)
@@ -59,7 +56,6 @@ async def test_partial_payment_credits_what_arrived(uow: Uow) -> None:
     assert done.result == "paid"
     assert (await credit(uow, topup, credited_usd=58.8)).result == "duplicate"
     assert await _balance(uow, 77) == 5880
-    assert await _balance(uow, 5) == 0  # the referrer earns on purchases only
 
 
 async def test_overpayment_is_capped_at_the_invoice(uow: Uow) -> None:
@@ -88,13 +84,3 @@ async def test_poll_credits_the_invoice_only_when_the_provider_says_paid(
     again = await poll_topup(uow, CryptoBot(CB_API, CB_TOKEN), topup)
     assert await _balance(uow, 77) == balance  # polling again never adds more
     assert (again.result if again else None) == {"paid": "duplicate"}.get(status, result)
-
-
-async def test_buy_refuses_a_total_the_buyer_did_not_see(uow: Uow) -> None:
-    uow.add(User(id=77, balance_cents=5000))
-    await uow.flush()
-    product = await uow.catalog.product(2)
-    assert product is not None
-    with pytest.raises(PriceChanged):
-        await buy(uow, 77, 2, datetime(2026, 10, 25), expected_total=product.price_cents - 1)
-    assert await _balance(uow, 77) == 5000

@@ -19,7 +19,7 @@ async def _open_main(admin: Chatter) -> None:
 
 async def test_client_cannot_open_admin(client: Chatter) -> None:
     await client.say("/admin")
-    assert "📦 Товары" not in client.buttons()
+    assert "🧾 Заказы" not in client.buttons()
     assert "нажмите /start" in client.text()
 
 
@@ -55,7 +55,7 @@ async def test_text_button_sends_current_text_to_copy(
 async def test_button_text_prompt_sends_current_label(admin: Chatter) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("4. ❓ Помощь")
+    await admin.press("3. ❓ Помощь")
     await admin.press("✏️ Текст")
     sent = [c for c in admin.session.calls if type(c).__name__ == "SendMessage"]
     assert sent[-2].text == "❓ Помощь"
@@ -80,7 +80,7 @@ async def test_copy_message_is_removed_after_cancel_and_after_input(admin: Chatt
     await admin.press("Отмена")
     assert copy in _deleted(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("4. ❓ Помощь")
+    await admin.press("3. ❓ Помощь")
     await admin.press("✏️ Текст")
     copy = _copy_id(admin)
     assert copy not in _deleted(admin)
@@ -134,7 +134,7 @@ async def test_button_color_link_and_delete(
 ) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("4. ❓ Помощь")
+    await admin.press("3. ❓ Помощь")
     await admin.press("🎨 Цвет")
     await admin.press("красная")
     await admin.press("🔗 Действие")
@@ -175,12 +175,12 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
     await admin.say("⚙️ Админка")
     assert admin.text().startswith("⚙️ Админка магазина")
     assert "Ждут выдачи: 0" in admin.text()
-    assert {"📦 Товары", "🧾 Заказы", "👥 Пользователи", "⚙️ Настройки"} <= set(admin.buttons())
-    await admin.press("📦 Товары")
+    assert {"🎮 Игры", "🧾 Заказы", "👥 Пользователи", "⚙️ Настройки"} <= set(admin.buttons())
+    await admin.press("🎮 Игры")
     await admin.press("⬅️ В админку")
     assert admin.text().startswith("⚙️ Админка магазина")
     await admin.press("🏠 Открыть магазин")
-    assert "🛍 Каталог товаров" in admin.buttons()
+    assert "🎰 Испытать удачу" in admin.buttons()
 
 
 async def test_screen_hub_groups_text_photo_and_buttons(admin: Chatter) -> None:
@@ -205,7 +205,7 @@ async def test_screen_text_can_be_removed(admin: Chatter, client: Chatter, sessi
         assert screen is not None and screen.text == ""
     await client.say("/start")
     assert client.text() == "⠀"
-    assert "🛍 Каталог товаров" in client.buttons()
+    assert "🎰 Испытать удачу" in client.buttons()
 
 
 async def test_dash_clears_text_after_preview(admin: Chatter, sessionmaker) -> None:
@@ -229,7 +229,7 @@ async def test_removed_text_survives_telegram_refusal(admin: Chatter, sessionmak
     await admin.press("✏️ Текст")
     await admin.press("🧹 Убрать текст")
     assert admin.text() == "·"
-    assert "🛍 Каталог товаров" in admin.buttons()
+    assert "🎰 Испытать удачу" in admin.buttons()
     async with sessionmaker() as session:
         screen = await Uow(session).screens.get("main")
         assert screen is not None and screen.text == ""
@@ -245,12 +245,12 @@ async def test_button_can_open_existing_and_new_screen(
 ) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("4. ❓ Помощь")
+    await admin.press("3. ❓ Помощь")
     await admin.press("🔗 Действие")
     await admin.press("⚙️ Действие бота")
-    await admin.press("Каталог товаров")
+    await admin.press("Профиль")
     button = await _help_button(sessionmaker)
-    assert button.action == "sys:catalog"
+    assert button.action == "sys:profile"
     await admin.press("🔗 Действие")
     await admin.press("📄 Открыть экран")
     await admin.press("➕ Новый экран")
@@ -276,7 +276,7 @@ async def test_admin_buttons_are_red_and_shop_buttons_keep_their_look(
 ) -> None:
     await admin.say("/admin")
     styles = _styles(admin)
-    assert styles["📦 Товары"] == "danger" and styles["⚙️ Настройки"] == "danger"
+    assert styles["🎮 Игры"] == "danger" and styles["⚙️ Настройки"] == "danger"
     await client.say("/start")
     shop = _styles(client)
     assert "danger" not in shop.values()
@@ -289,7 +289,7 @@ async def test_admin_buttons_are_red_and_shop_buttons_keep_their_look(
 async def test_color_picker_keeps_plain_option_uncoloured(admin: Chatter) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("4. ❓ Помощь")
+    await admin.press("3. ❓ Помощь")
     assert _styles(admin)["❓ Помощь"] is None  # the sample shows the button's real look
     await admin.press("🎨 Цвет")
     styles = _styles(admin)

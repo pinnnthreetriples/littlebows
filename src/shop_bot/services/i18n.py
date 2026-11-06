@@ -101,57 +101,6 @@ def set_button_label(button: Any, text: str) -> None:
         button.texts = {**(button.texts or {}), lang: text}
 
 
-# A product's own columns per translated part: (text column, entities column).
-PRODUCT_PARTS = {"name": ("name", "name_entities"), "desc": ("description", "entities")}
-AUTO = "auto"  # in a language's texts: the parts a machine translated
-
-
-def product_text(product: Any, part: str) -> tuple[str, list[dict]]:
-    """The product's name or description ("name" / "desc") in the current language."""
-    text_key, entities_key = PRODUCT_PARTS[part]
-    texts = product.texts or {}
-    for code in chain(current()):
-        if text_key in texts.get(code, {}):
-            return texts[code][text_key], list(texts[code][entities_key])
-    return getattr(product, text_key), list(getattr(product, entities_key))
-
-
-def has_product_text(product: Any, lang: str) -> bool:
-    return lang == BASE or bool((product.texts or {}).get(lang))
-
-
-def set_product_text(product: Any, part: str, text: str, entities: list[dict]) -> None:
-    text_key, entities_key = PRODUCT_PARTS[part]
-    lang = current()
-    if lang == BASE:
-        setattr(product, text_key, text)
-        setattr(product, entities_key, entities)
-        return
-    texts = product.texts or {}
-    current_own = texts.get(lang, {})
-    auto = [key for key in current_own.get(AUTO, []) if key != part]  # typed by hand from now on
-    own = {**current_own, text_key: text, entities_key: entities, AUTO: auto}
-    product.texts = {**texts, lang: own}  # a new dict, so SQLAlchemy sees the JSON change
-
-
-def set_auto_product_text(product: Any, lang: str, part: str, text: str) -> bool:
-    """A machine translation into `lang`: it never replaces text the admin wrote by hand
-    (or the Russian base), and a later translation may replace it. True when it was stored."""
-    if lang == BASE:
-        return False
-    text_key, entities_key = PRODUCT_PARTS[part]
-    texts = product.texts or {}
-    own = texts.get(lang, {})
-    if text_key in own and part not in own.get(AUTO, []):
-        return False
-    auto = [*dict.fromkeys([*own.get(AUTO, []), part])]
-    product.texts = {
-        **texts,
-        lang: {**own, text_key: text, entities_key: [], AUTO: auto},
-    }
-    return True
-
-
 def t(text: str, /, **values: object) -> str:
     """A message written in Russian in the code, in the current language, `values` filled in."""
     found = text

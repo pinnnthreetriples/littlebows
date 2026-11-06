@@ -37,16 +37,6 @@ class StatsRepo:
         )
         return int(await self.session.scalar(stmt) or 0)
 
-    async def top_products(self, since: datetime, limit: int = 5) -> list[tuple[str, int]]:
-        stmt = (
-            select(Order.product_name, func.count(Order.id))
-            .where(Order.created_at >= since, Order.status.in_(PAID_STATUSES))
-            .group_by(Order.product_name)
-            .order_by(func.count(Order.id).desc())
-            .limit(limit)
-        )
-        return [(str(row[0]), int(row[1])) for row in await self.session.execute(stmt)]
-
     async def sources(self, limit: int = 10) -> list[tuple[str, int]]:
         stmt = (
             select(User.source, func.count())

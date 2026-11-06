@@ -5,7 +5,7 @@ from typing import Protocol
 
 from aiogram.types import MessageEntity
 
-from shop_bot.keyboards.callbacks import ItemCb, NavCb, SysCb
+from shop_bot.keyboards.callbacks import NavCb, SysCb
 from shop_bot.services.i18n import BASE, button_label
 from shop_bot.services.i18n import current as current_language
 
@@ -51,7 +51,7 @@ class ButtonLike(Protocol):
     visible: bool
 
 
-def action_to_spec(button: ButtonLike, arg: int, screen: str = "") -> BtnSpec | None:
+def action_to_spec(button: ButtonLike, arg: int) -> BtnSpec | None:
     kind, _, value = button.action.partition(":")
     style = button.style if button.style in STYLES else None
     base = {"text": button_label(button), "style": style, "icon": button.icon_emoji_id}
@@ -61,8 +61,6 @@ def action_to_spec(button: ButtonLike, arg: int, screen: str = "") -> BtnSpec | 
         return BtnSpec(callback=NavCb(key=value).pack(), **base)
     if kind == "sys" and value:
         return BtnSpec(callback=SysCb(name=value, arg=arg).pack(), **base)
-    if kind == "item" and value.isdigit():
-        return BtnSpec(callback=ItemCb(product_id=int(value), back=screen).pack(), **base)
     return None
 
 
@@ -71,10 +69,7 @@ def slot_name(button: ButtonLike) -> str | None:
     return value if kind == "slot" else None
 
 
-def build_rows(
-    buttons: Iterable[ButtonLike], arg: int, slots: dict[str, Rows], screen: str = ""
-) -> Rows:
-    """`screen` is the key of the screen being built: product buttons return to it."""
+def build_rows(buttons: Iterable[ButtonLike], arg: int, slots: dict[str, Rows]) -> Rows:
     rows: Rows = []
     russian = current_language() == BASE
     ordered = sorted(
@@ -88,7 +83,7 @@ def build_rows(
             if name is not None:
                 rows.extend(slots.get(name, []))
                 continue
-            spec = action_to_spec(button, arg, screen)
+            spec = action_to_spec(button, arg)
             if spec is not None:
                 current.append(spec)
         if current:

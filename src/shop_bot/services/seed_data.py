@@ -15,7 +15,6 @@ def back(text: str, action: str) -> dict:
 
 BACK_MAIN = back("⬅️ Назад", "screen:main")
 BACK_PROFILE = back("⬅️ Назад", "sys:profile")
-BACK_SCRIPTS = back("⬅️ Назад в Скрипты", "screen:custom1")
 OTHER_METHOD = back("⬅️ Другой способ", "sys:topup")
 # The bot gives «Создать новый счёт» the amount and the method of the invoice that died.
 AGAIN_ROWS = [[b("🔁 Создать новый счёт", "sys:topup_again", "success")], [OTHER_METHOD]]
@@ -77,7 +76,6 @@ SCREENS: dict[str, dict] = {
         "title": "Главное меню",
         "text": "Добро пожаловать в магазин! Измените этот текст в режиме правки.",
         "rows": [
-            [b("🛍 Каталог товаров", "sys:catalog", "primary")],
             [b("🎰 Испытать удачу", "sys:games")],
             [b("👤 Профиль", "sys:profile")],
             [b("❓ Помощь", "screen:help")],
@@ -94,33 +92,6 @@ SCREENS: dict[str, dict] = {
         "rows": [[b("Играть", "slot:play")], [BACK_MAIN]],
     },
     **VIDEO_SCREENS,
-    "catalog": {
-        "title": "Каталог товаров",
-        "text": "Выберите товар:",
-        "rows": [[b("Список товаров", "slot:items")], [BACK_MAIN]],
-    },
-    "product": {
-        "title": "Карточка товара",
-        "text": "",
-        "rows": [
-            [b("🛒 Купить", "sys:buy", "success")],
-            [back("⬅️ Назад", "sys:catalog")],
-        ],
-    },
-    "confirm": {
-        "title": "Подтверждение покупки",
-        "text": "Проверьте покупку:",
-        "rows": [
-            [b("✅ Оплатить с баланса", "sys:pay_balance", "success")],
-            [b("💳 Пополнить баланс", "sys:topup")],
-            [back("⬅️ Назад", "sys:back_product")],
-        ],
-    },
-    "bought": {
-        "title": "Покупка оформлена",
-        "text": "Спасибо за покупку!",
-        "rows": [[b("📜 История заказов", "sys:orders")], [b("🏠 В главное меню", "screen:main")]],
-    },
     "profile": {
         "title": "Профиль",
         "text": "👤 Ваш профиль",
@@ -130,7 +101,6 @@ SCREENS: dict[str, dict] = {
             [b("🎬 Мои видео", "sys:my_videos")],
             [b("🎟 Активация промокода", "sys:promo")],
             [b("💳 Пополнить баланс", "sys:topup", "success")],
-            [b("👥 Реферальная система", "sys:referral")],
             [b("🌐 Язык", "sys:language")],
             [BACK_MAIN],
         ],
@@ -199,37 +169,12 @@ SCREENS: dict[str, dict] = {
         "text": "Неоплаченные счета скоро истекут.",
         "rows": LIMIT_ROWS,
     },
-    "referral": {
-        "title": "Реферальная система",
-        "text": "Приглашайте друзей по своей ссылке и получайте процент с их покупок.",
-        "rows": [[BACK_PROFILE]],
-    },
     "help": {
         "title": "Помощь",
         "text": "Если возникли вопросы, напишите менеджеру.",
         "rows": [[b("💬 Связаться с менеджером", MANAGER_URL, "primary")], [BACK_MAIN]],
     },
-    "channel_copier": {
-        "title": "Копирование каналов",
-        "text": (
-            "📋 Копирование Telegram-каналов\n\n"
-            "Перенос постов из любого канала в ваш канал с сохранением текста, "
-            "форматирования, фото, видео и альбомов.\n\n"
-            "📌 Как настроить:\n"
-            "1. Добавьте в ваш целевой канал администраторами нашего бота И аккаунт-копировщик "
-            "(его @username указан ниже) с правами «Публикация сообщений» и «Удаление сообщений». "
-            "Через аккаунт сохраняются премиум-эмодзи; если добавить только бота, они могут потеряться. "
-            "Вы сами должны быть администратором этого канала.\n"
-            "2. Нажмите «🚀 Начать копирование» ниже и отправьте ссылки на каналы."
-        ),
-        "rows": [
-            [b("🚀 Начать копирование", "sys:copier_new", "primary")],
-            [BACK_SCRIPTS],
-        ],
-    },
 }
-
-DEMO_PRODUCTS = 12
 
 # The games, off until the owner sets prizes: (kind, title). Every game starts with these
 # stake tiers: (title, price in cents).
