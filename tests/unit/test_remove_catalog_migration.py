@@ -14,6 +14,7 @@ from shop_bot.db.migrate import ALEMBIC_INI, upgrade
 from tests.unit.test_migrations import _migrate
 
 BEFORE = "a7c4e9b2d813"
+REVISION = "c9e5a2d7f481"  # later migrations drop what this one leaves
 BUTTON = (
     "INSERT INTO buttons (screen_id, row, pos, text, action, visible) VALUES (?, ?, 0, 'b', ?, 1)"
 )
@@ -103,8 +104,8 @@ async def test_prizes_become_videos_and_the_removed_features_leave_the_menus(
     url = f"sqlite+aiosqlite:///{db}"
     await asyncio.to_thread(_migrate, url, BEFORE)
     _old_shop(db)
-    await upgrade(url)
-    await upgrade(url)  # a second run changes nothing
+    await asyncio.to_thread(_migrate, url, REVISION)
+    await asyncio.to_thread(_migrate, url, REVISION)  # a second run changes nothing
 
     assert _rows(db, "SELECT kind, free_videos FROM games ORDER BY id") == [
         ("wheel", 1),
@@ -144,7 +145,7 @@ async def test_downgrade_brings_the_schema_back_with_empty_prizes(tmp_path: Path
     url = f"sqlite+aiosqlite:///{db}"
     await asyncio.to_thread(_migrate, url, BEFORE)
     _old_shop(db)
-    await upgrade(url)
+    await asyncio.to_thread(_migrate, url, REVISION)
     config = Config(str(ALEMBIC_INI))
     config.set_main_option("sqlalchemy.url", url)
     await asyncio.to_thread(command.downgrade, config, BEFORE)
