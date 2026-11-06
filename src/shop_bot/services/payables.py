@@ -16,6 +16,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from aiogram import Bot
+from aiogram.types import MessageEntity
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.uow import Uow
@@ -34,6 +35,9 @@ class Payable:
     description: str
     cents: int  # the price in US cents, before any discount
     stars: int  # the price in Telegram Stars, before any discount
+    # The item's own text under the prices on the payment screen (a tariff's description).
+    details: str = ""
+    details_entities: tuple[MessageEntity, ...] = ()
 
 
 @dataclass(frozen=True)
