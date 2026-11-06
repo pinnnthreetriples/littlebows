@@ -28,6 +28,7 @@ OpKind = Literal[
     "stars_refund",
     "copier",
     "copier_refund",
+    "game",
 ]
 
 
@@ -69,6 +70,8 @@ class Order(Base):
     stock_fields: Mapped[list[dict]] = mapped_column(JSON, default=list)
     # Paid to the buyer's referrer for this order; a refund takes exactly this back.
     ref_bonus_cents: Mapped[int] = mapped_column(Integer, default=0)
+    # Where the order came from: "shop" (bought from the catalog) or "game" (a game prize).
+    source: Mapped[str] = mapped_column(String(8), default="shop", server_default="shop")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

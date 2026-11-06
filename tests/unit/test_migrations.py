@@ -198,3 +198,37 @@ async def test_stars_payments_migration_backfills_and_rolls_back(tmp_path: Path)
     assert payments == [] and "ix_topups_stars_charge_id" not in indexes and len(charges) == 4
     await upgrade(url)
     assert len(_stars_state(db)[0]) == 2
+
+
+async def test_games_migration_seeds_three_disabled_games(tmp_path: Path) -> None:
+    db = tmp_path / "old.db"
+    url = f"sqlite+aiosqlite:///{db}"
+    await asyncio.to_thread(_migrate, url, "a7d2e5f19c36")
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute(
+            "INSERT INTO users (id, first_name, balance_cents, ref_earned_cents, blocked)"
+            " VALUES (5, 'u', 0, 0, 0)"
+        )
+        conn.execute(
+            "INSERT INTO orders (user_id, product_name, price_cents, discount_cents, total_cents,"
+            " status, content, stock_fields, ref_bonus_cents) VALUES (5, 'p', 1, 0, 1, 'done', '', '[]', 0)"
+        )
+    await upgrade(url)
+    await upgrade(url)  # a second run changes nothing
+    with closing(sqlite3.connect(db)) as conn:
+        games = conn.execute("SELECT kind, title, enabled FROM games ORDER BY sort").fetchall()
+        tiers = conn.execute(
+            "SELECT t.title, price_cents FROM game_tiers t JOIN games g ON g.id = t.game_id"
+            " WHERE g.kind = 'dice' ORDER BY level"
+        ).fetchall()
+        sources = conn.execute("SELECT source FROM orders").fetchall()
+    assert games == [("wheel", "Колесо фортуны", 0), ("dice", "Кости", 0), ("mines", "Сапёр", 0)]
+    assert tiers == [("Бронза", 100), ("Серебро", 300), ("Золото", 1000)]
+    assert sources == [("shop",)]
+    config = Config(str(ALEMBIC_INI))
+    config.set_main_option("sqlalchemy.url", url)
+    await asyncio.to_thread(command.downgrade, config, "a7d2e5f19c36")
+    with closing(sqlite3.connect(db)) as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        columns = [r[1] for r in conn.execute("PRAGMA table_info('orders')")]
+    assert "games" not in tables and "source" not in columns

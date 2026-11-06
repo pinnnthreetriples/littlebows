@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.catalog import CatalogRepo
 from shop_bot.repos.copier import CopierRepo
+from shop_bot.repos.games import GameRepo
 from shop_bot.repos.generic import GenericRepo
 from shop_bot.repos.ledger import LedgerRepo
 from shop_bot.repos.notices import NoticeRepo
@@ -31,6 +32,7 @@ class Uow:
         self.stats = StatsRepo(session)
         self.copier = CopierRepo(session)
         self.notices = NoticeRepo(session)
+        self.games = GameRepo(session)
 
     def add(self, obj: object) -> None:
         self.session.add(obj)

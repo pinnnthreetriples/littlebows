@@ -1,0 +1,67 @@
+"""Shared bits of the «🎮 Игры» admin screens: parsing typed values and asking for them."""
+
+import re
+from decimal import Decimal
+
+from shop_bot.handlers.admin.common import AdminInput, adm, panel
+from shop_bot.handlers.context import Ctx
+from shop_bot.keyboards.builder import cb
+from shop_bot.services.errors import Notice
+from shop_bot.services.render import Rendered
+
+TITLE_MAX = 32
+WEIGHT_MAX = 1_000_000
+PRICE_MAX_DOLLARS = 100_000
+PRICE_RE = re.compile(r"\d{1,6}(\.\d{1,2})?")
+
+
+def parse_title(raw: str) -> str:
+    title = raw.strip()
+    if not 1 <= len(title) <= TITLE_MAX:
+        raise Notice(f"Название — от 1 до {TITLE_MAX} символов.")
+    return title
+
+
+def parse_price(raw: str) -> int:
+    """«3», «3.5», «$3» or «3,50» dollars -> cents; at least one cent."""
+    text = raw.strip().lstrip("$").strip().replace(",", ".")
+    if not PRICE_RE.fullmatch(text) or Decimal(text) > PRICE_MAX_DOLLARS:
+        raise Notice("Нужна сумма в долларах, например 3, 3.5 или 3,50.")
+    cents = int(Decimal(text) * 100)
+    if cents < 1:
+        raise Notice("Цена — не меньше 1 цента.")
+    return cents
+
+
+def parse_weight(raw: str) -> int:
+    text = raw.strip()
+    if not text.isdigit() or not 1 <= int(text) <= WEIGHT_MAX:
+        raise Notice(f"Вес — целое число от 1 до {WEIGHT_MAX}.")
+    return int(text)
+
+
+def plural(n: int, one: str, few: str, many: str) -> str:
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return few
+    return many
+
+
+def prizes_word(n: int) -> str:
+    return f"{n} {plural(n, 'приз', 'приза', 'призов')}"
+
+
+async def ask(ctx: Ctx, kind: str, text: str, cancel: str, **payload: object) -> Rendered:
+    """Waits for the admin's next message as `kind`; Cancel goes back to the `cancel` screen."""
+    await ctx.state.set_state(AdminInput.value)
+    await ctx.put(admin_input={"kind": kind, "cancel": cancel, **payload})
+    return panel(text, [[cb("Отмена", cancel)]])
+
+
+def game_cb(action: str, game_id: int = 0, page: int = 1, value: str = "") -> str:
+    return adm("games", action, game_id, page, value)
+
+
+def tier_cb(action: str, item_id: int = 0, page: int = 1, value: str = "") -> str:
+    return adm("gtier", action, item_id, page, value)

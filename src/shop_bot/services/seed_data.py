@@ -175,3 +175,8 @@ SCREENS: dict[str, dict] = {
 }
 
 DEMO_PRODUCTS = 12
+
+# The games, off until the owner sets prizes: (kind, title). Every game starts with these
+# stake tiers: (title, price in cents).
+GAMES = (("wheel", "Колесо фортуны"), ("dice", "Кости"), ("mines", "Сапёр"))
+GAME_TIERS = (("Бронза", 100), ("Серебро", 300), ("Золото", 1000))

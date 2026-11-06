@@ -160,6 +160,10 @@
     "🎬 Смотреть видео": "🎬 Voir la vidéo",
     "🏠 В меню": "🏠 Menu",
     "🏠 Начать сначала": "🏠 Recommencer",
-    "💳 Продолжить оплату {amount}": "💳 Continuer le paiement de {amount}"
+    "💳 Продолжить оплату {amount}": "💳 Continuer le paiement de {amount}",
+    "Игра сейчас недоступна.": "Le jeu est indisponible pour le moment.",
+    "Бесплатная попытка уже использована.": "L'essai gratuit a déjà été utilisé.",
+    "Призы закончились. Загляните позже.": "Les lots sont épuisés. Revenez plus tard.",
+    "Игра": "Jeu"
   }
 }
