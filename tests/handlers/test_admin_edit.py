@@ -55,7 +55,7 @@ async def test_text_button_sends_current_text_to_copy(
 async def test_button_text_prompt_sends_current_label(admin: Chatter) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("4. ❓ Помощь")
     await admin.press("✏️ Текст")
     sent = [c for c in admin.session.calls if type(c).__name__ == "SendMessage"]
     assert sent[-2].text == "❓ Помощь"
@@ -80,7 +80,7 @@ async def test_copy_message_is_removed_after_cancel_and_after_input(admin: Chatt
     await admin.press("Отмена")
     assert copy in _deleted(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("4. ❓ Помощь")
     await admin.press("✏️ Текст")
     copy = _copy_id(admin)
     assert copy not in _deleted(admin)
@@ -134,7 +134,7 @@ async def test_button_color_link_and_delete(
 ) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("4. ❓ Помощь")
     await admin.press("🎨 Цвет")
     await admin.press("красная")
     await admin.press("🔗 Действие")
@@ -245,7 +245,7 @@ async def test_button_can_open_existing_and_new_screen(
 ) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("4. ❓ Помощь")
     await admin.press("🔗 Действие")
     await admin.press("⚙️ Действие бота")
     await admin.press("Каталог товаров")
@@ -289,7 +289,7 @@ async def test_admin_buttons_are_red_and_shop_buttons_keep_their_look(
 async def test_color_picker_keeps_plain_option_uncoloured(admin: Chatter) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("4. ❓ Помощь")
     assert _styles(admin)["❓ Помощь"] is None  # the sample shows the button's real look
     await admin.press("🎨 Цвет")
     styles = _styles(admin)

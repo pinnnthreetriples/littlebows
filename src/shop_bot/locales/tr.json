@@ -1,6 +1,7 @@
 {
   "screens": {
     "main": "Mağazaya hoş geldiniz! Bu metni düzenleme modunda değiştirin.",
+    "games": "🎰 Şansını dene\n\nŞans çarkı, zar ve mayın tarlası. Her oyundaki ilk deneme ücretsizdir; sonra bir bahis seç: ne kadar yüksekse ödüller o kadar değerli.",
     "catalog": "Bir ürün seçin:",
     "confirm": "Satın alımınızı kontrol edin:",
     "bought": "Satın aldığınız için teşekkürler!",
@@ -20,6 +21,7 @@
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Katalog",
+    "🎰 Испытать удачу": "🎰 Şansını dene",
     "👤 Профиль": "👤 Profil",
     "❓ Помощь": "❓ Yardım",
     "⬅️ Назад": "⬅️ Geri",
@@ -164,6 +166,12 @@
     "Игра сейчас недоступна.": "Oyun şu anda kullanılamıyor.",
     "Бесплатная попытка уже использована.": "Ücretsiz deneme hakkı zaten kullanıldı.",
     "Призы закончились. Загляните позже.": "Ödüller tükendi. Daha sonra tekrar bakın.",
-    "Игра": "Oyun"
+    "Игра": "Oyun",
+    "Откройте игры из бота.": "Oyunları bottan aç.",
+    "Доступ закрыт.": "Erişim reddedildi.",
+    "Что-то пошло не так, попробуйте ещё раз": "Bir şeyler ters gitti, lütfen tekrar dene",
+    "Некорректный запрос.": "Geçersiz istek.",
+    "🎮 Играть": "🎮 Oyna",
+    "Игры скоро появятся": "Oyunlar yakında geliyor"
   }
 }

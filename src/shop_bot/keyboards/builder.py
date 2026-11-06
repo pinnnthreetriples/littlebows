@@ -6,6 +6,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     KeyboardButton,
     ReplyKeyboardMarkup,
+    WebAppInfo,
 )
 
 from shop_bot.keyboards.callbacks import NoopCb
@@ -46,6 +47,13 @@ def to_button(spec: BtnSpec) -> InlineKeyboardButton:
     if spec.url:
         return InlineKeyboardButton(
             text=text, url=spec.url, style=style, icon_custom_emoji_id=spec.icon
+        )
+    if spec.web_app:
+        return InlineKeyboardButton(
+            text=text,
+            web_app=WebAppInfo(url=spec.web_app),
+            style=style,
+            icon_custom_emoji_id=spec.icon,
         )
     return InlineKeyboardButton(
         text=text,

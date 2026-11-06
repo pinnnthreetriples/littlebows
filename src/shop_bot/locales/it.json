@@ -1,6 +1,7 @@
 {
   "screens": {
     "main": "Benvenuto nel negozio! Modifica questo testo in modalità modifica.",
+    "games": "🎰 Prova la fortuna\n\nRuota della fortuna, dadi e campo minato. Il primo tentativo in ogni gioco è gratuito; poi scegli una puntata: più è alta, più preziosi sono i premi.",
     "catalog": "Scegli un prodotto:",
     "confirm": "Controlla il tuo acquisto:",
     "bought": "Grazie per l'acquisto!",
@@ -20,6 +21,7 @@
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Catalogo",
+    "🎰 Испытать удачу": "🎰 Tenta la fortuna",
     "👤 Профиль": "👤 Profilo",
     "❓ Помощь": "❓ Aiuto",
     "⬅️ Назад": "⬅️ Indietro",
@@ -164,6 +166,12 @@
     "Игра сейчас недоступна.": "Il gioco non è disponibile al momento.",
     "Бесплатная попытка уже использована.": "Il tentativo gratuito è già stato usato.",
     "Призы закончились. Загляните позже.": "I premi sono esauriti. Riprova più tardi.",
-    "Игра": "Gioco"
+    "Игра": "Gioco",
+    "Откройте игры из бота.": "Apri i giochi dal bot.",
+    "Доступ закрыт.": "Accesso negato.",
+    "Что-то пошло не так, попробуйте ещё раз": "Qualcosa è andato storto, riprova",
+    "Некорректный запрос.": "Richiesta non valida.",
+    "🎮 Играть": "🎮 Gioca",
+    "Игры скоро появятся": "I giochi arriveranno presto"
   }
 }

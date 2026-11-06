@@ -1,0 +1,30 @@
+/* Fonts: variable woff2, Cyrillic + Latin subsets, self-hosted. */
+@font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url(../fonts/manrope-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url(../fonts/manrope-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Unbounded;font-style:normal;font-weight:200 900;font-display:swap;src:url(../fonts/unbounded-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Unbounded;font-style:normal;font-weight:200 900;font-display:swap;src:url(../fonts/unbounded-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  /* colour */
+  --bg0:#08061a;--bg1:#170b3a;--bg2:#35197f;--sf2:#241a55;--sf3:#120b2c;
+  --line:rgba(255,255,255,.12);
+  --t1:#fff;--t2:#d4cbff;--t3:#b3a6e8;
+  --gold:#ffc93c;--goldhi:#ffe58a;--goldlo:#e08a00;--goldink:#2a1700;
+  --vio:#5636e6;--viohi:#6f52fb;
+  --mint:#20e3a2;--mintink:#04261a;
+  --danger:#ff6b8b;
+  /* spacing: 4 / 8 grid */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  /* radii */
+  --r-s:12px;--r-m:16px;--r-l:24px;--r-x:28px;
+  /* type */
+  --font:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-d:Unbounded,Manrope,system-ui,sans-serif;
+  /* safe areas: Telegram insets (system + Telegram UI) with env() fallback */
+  --sat:calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px));
+  --sab:calc(max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)) + var(--tg-content-safe-area-inset-bottom,0px));
+  --sal:calc(max(env(safe-area-inset-left,0px),var(--tg-safe-area-inset-left,0px)) + var(--tg-content-safe-area-inset-left,0px));
+  --sar:calc(max(env(safe-area-inset-right,0px),var(--tg-safe-area-inset-right,0px)) + var(--tg-content-safe-area-inset-right,0px));
+  /* elevation */
+  --shadow-card:0 24px 60px -20px rgba(0,0,0,.8);
+}

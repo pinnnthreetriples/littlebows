@@ -2,7 +2,7 @@
 
 import random
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
@@ -12,7 +12,7 @@ from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.users import InsufficientFunds
 from shop_bot.services.errors import Notice
-from shop_bot.services.games.roll import animation, pick_prize
+from shop_bot.services.games.roll import animation, pick_prize, price_ranks
 from shop_bot.services.i18n import t
 from shop_bot.services.locks import buy_lock
 from shop_bot.services.shop import _pay_referrer, claim_goods, in_stock
@@ -39,6 +39,9 @@ class PlayResult:
     free: bool
     params: dict[str, Any]
     balance_cents: int
+    replayed: bool = field(
+        default=False, compare=False
+    )  # the request had been played already: nothing new happened
 
 
 @dataclass(frozen=True)
@@ -60,7 +63,7 @@ def _sold_out() -> Notice:
     return Notice(t("Призы закончились. Загляните позже."))
 
 
-async def _result(uow: Uow, play: GamePlay) -> PlayResult:
+async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
     product = await uow.catalog.product(play.product_id) if play.product_id else None
     order = await uow.orders.get(play.order_id) if play.order_id else None
     user = await uow.users.get(play.user_id)
@@ -99,7 +102,8 @@ async def _tier(uow: Uow, game: Game, tier_id: int) -> GameTier:
 async def _paid_prize(
     uow: Uow, tier: GameTier, rng: random.Random
 ) -> tuple[Product, int, int, int]:
-    """The drawn product with its place among the tier's prizes: (product, rank, n_ranks, index)."""
+    """The drawn product with its place: (product, rank by price, n_ranks, wheel segment).
+    The segment counts the drawable prizes only: those are the ones the Mini App shows."""
     prizes = await uow.games.prizes(tier.id)
     products: dict[int, Product] = {}
     for prize in prizes:
@@ -114,8 +118,8 @@ async def _paid_prize(
     if not any(p.weight > 0 for p in drawable):
         raise _sold_out()
     won = pick_prize(drawable, rng)
-    by_price = sorted(products, key=lambda pid: (products[pid].price_cents, pid))
-    return products[won.id], by_price.index(won.id), len(by_price), prizes.index(won)
+    ranks = price_ranks({pid: product.price_cents for pid, product in products.items()})
+    return products[won.id], ranks[won.id], len(ranks), drawable.index(won)
 
 
 async def _debit(uow: Uow, user: User, stake: int, order: Order) -> None:
@@ -144,7 +148,7 @@ async def play(
         if known is not None:
             if known.user_id != user_id:
                 raise _unavailable()
-            return await _result(uow, known)
+            return replace(await result_of(uow, known), replayed=True)
         game = await uow.games.game(game_id)
         user = await uow.users.get(user_id)
         if game is None or not game.enabled or user is None:
@@ -198,4 +202,4 @@ async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str) -> PlayRes
     await uow.flush()
     await uow.commit()
     await uow.refresh(user)
-    return await _result(uow, row)
+    return await result_of(uow, row)

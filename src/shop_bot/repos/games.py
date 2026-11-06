@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.catalog import Product
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.shop import Order, User
 
 TIER_FIELDS = ("title", "price_cents", "enabled", "level")
 
@@ -92,6 +93,21 @@ class GameRepo:
     async def play_by_request(self, request_id: str) -> GamePlay | None:
         stmt = select(GamePlay).where(GamePlay.request_id == request_id)
         return await self.session.scalar(stmt)
+
+    async def play_by_id(self, play_id: int) -> GamePlay | None:
+        return await self.session.get(GamePlay, play_id)
+
+    async def recent_wins(self, limit: int) -> list[tuple[str, str]]:
+        """(first name, prize name) of the latest plays, newest first."""
+        stmt = (
+            select(User.first_name, Order.product_name)
+            .select_from(GamePlay)
+            .join(User, User.id == GamePlay.user_id)
+            .join(Order, Order.id == GamePlay.order_id)
+            .order_by(GamePlay.id.desc())
+            .limit(limit)
+        )
+        return [(str(name), str(prize)) for name, prize in (await self.session.execute(stmt)).all()]
 
     async def has_free_play(self, user_id: int, game_id: int) -> bool:
         stmt = select(GamePlay.id).where(

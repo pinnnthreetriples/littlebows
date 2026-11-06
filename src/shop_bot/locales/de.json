@@ -1,6 +1,7 @@
 {
   "screens": {
     "main": "Willkommen im Shop! Ändern Sie diesen Text im Bearbeitungsmodus.",
+    "games": "🎰 Probiere dein Glück\n\nGlücksrad, Würfel und Minesweeper. Der erste Versuch in jedem Spiel ist kostenlos, danach wählst du einen Einsatz: je höher, desto wertvoller die Preise.",
     "catalog": "Wählen Sie ein Produkt:",
     "confirm": "Prüfen Sie Ihren Kauf:",
     "bought": "Vielen Dank für Ihren Kauf!",
@@ -20,6 +21,7 @@
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Katalog",
+    "🎰 Испытать удачу": "🎰 Glück versuchen",
     "👤 Профиль": "👤 Profil",
     "❓ Помощь": "❓ Hilfe",
     "⬅️ Назад": "⬅️ Zurück",
@@ -164,6 +166,12 @@
     "Игра сейчас недоступна.": "Das Spiel ist gerade nicht verfügbar.",
     "Бесплатная попытка уже использована.": "Der kostenlose Versuch wurde bereits genutzt.",
     "Призы закончились. Загляните позже.": "Die Preise sind vergriffen. Schauen Sie später wieder vorbei.",
-    "Игра": "Spiel"
+    "Игра": "Spiel",
+    "Откройте игры из бота.": "Öffne die Spiele über den Bot.",
+    "Доступ закрыт.": "Zugriff verweigert.",
+    "Что-то пошло не так, попробуйте ещё раз": "Etwas ist schiefgelaufen, bitte versuche es erneut",
+    "Некорректный запрос.": "Ungültige Anfrage.",
+    "🎮 Играть": "🎮 Spielen",
+    "Игры скоро появятся": "Die Spiele kommen bald"
   }
 }

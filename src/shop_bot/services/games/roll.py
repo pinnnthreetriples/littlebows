@@ -30,6 +30,12 @@ def _share(rank: int, n_ranks: int) -> float:
     return rank / (n_ranks - 1) if n_ranks > 1 else 0.5
 
 
+def price_ranks(prices: dict[int, int]) -> dict[int, int]:
+    """Rank by shop price (0 the cheapest; ties by key) of each key of `prices`."""
+    ordered = sorted(prices, key=lambda key: (prices[key], key))
+    return {key: rank for rank, key in enumerate(ordered)}
+
+
 def dice_pair(rank: int, n_ranks: int, rng: random.Random) -> tuple[int, int]:
     """Two dice whose sum grows with the rank: the cheapest 2-6, the most expensive 11-12."""
     low = 2 + round(_share(rank, n_ranks) * 9)

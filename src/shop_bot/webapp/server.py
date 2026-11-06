@@ -1,0 +1,54 @@
+"""Starts the Mini App's web server beside the bot; a failure here never stops the bot."""
+
+import asyncio
+import logging
+
+from aiogram import Bot
+from aiohttp import web
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.config import Settings
+from shop_bot.webapp import api, static_files
+from shop_bot.webapp.keys import BOT, CONFIG, MAKER, STARS_BOT, TASKS
+from shop_bot.webapp.middleware import api_guard
+
+logger = logging.getLogger(__name__)
+
+
+async def _finish_deliveries(app: web.Application) -> None:
+    await asyncio.gather(*app[TASKS], return_exceptions=True)
+
+
+def build_app(
+    config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars_bot: Bot | None
+) -> web.Application:
+    app = web.Application(middlewares=[api_guard])
+    app[CONFIG], app[MAKER], app[BOT], app[TASKS] = config, sessionmaker, bot, set()
+    if stars_bot is not None:
+        app[STARS_BOT] = stars_bot
+    api.add_routes(app)
+    static_files.add_routes(app)
+    app.on_response_prepare.append(static_files.add_headers)
+    app.on_cleanup.append(_finish_deliveries)
+    return app
+
+
+async def start_webapp(
+    config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars_bot: Bot | None
+) -> web.AppRunner | None:
+    """The running server (stop it with `cleanup()`), or None when it is not configured or the
+    port is taken."""
+    if not config.webapp_url:
+        logger.warning("WEBAPP_URL is not set: the games Mini App server is not started")
+        return None
+    runner = web.AppRunner(build_app(config, sessionmaker, bot, stars_bot), access_log=None)
+    await runner.setup()
+    where = f"{config.webapp_host}:{config.webapp_port}"
+    try:
+        await web.TCPSite(runner, config.webapp_host, config.webapp_port).start()
+    except OSError as error:
+        logger.warning("Mini App server cannot listen on %s: %s", where, error)
+        await runner.cleanup()
+        return None
+    logger.info("Mini App server listens on %s", where)
+    return runner
