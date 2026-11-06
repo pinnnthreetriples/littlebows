@@ -3,6 +3,7 @@
 import logging
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
@@ -18,12 +19,13 @@ logger = logging.getLogger(__name__)
 
 async def send_prize(bot: Bot, maker: async_sessionmaker, config: Settings, order_id: int) -> None:
     """Sends the goods (or the note that the manager will issue them) and tells the admins.
-    Never raises: the play is already settled and the order stays in «Покупки»."""
+    A Telegram failure is logged, not raised: the play is already settled and the order stays
+    in «Покупки», where the player finds the goods."""
     try:
         async with maker() as session:
             await _send(bot, Uow(session), config, order_id)
-    except Exception:
-        logger.exception("Could not send the prize of order %s", order_id)
+    except (TelegramAPIError, OSError) as error:
+        logger.warning("Could not send the prize of order %s: %s", order_id, error)
 
 
 async def _send(bot: Bot, uow: Uow, config: Settings, order_id: int) -> None:
