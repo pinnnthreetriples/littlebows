@@ -25,20 +25,6 @@ class OrderRepo:
         result = await self.session.execute(stmt.values(status=status))
         return bool(getattr(result, "rowcount", 0) == 1)
 
-    async def for_user(self, user_id: int, limit: int = 10, offset: int = 0) -> list[Order]:
-        stmt = (
-            select(Order)
-            .where(Order.user_id == user_id)
-            .order_by(Order.id.desc())
-            .limit(limit)
-            .offset(offset)
-        )
-        return list((await self.session.scalars(stmt)).all())
-
-    async def count_all_for(self, user_id: int) -> int:
-        stmt = select(func.count()).where(Order.user_id == user_id)
-        return int(await self.session.scalar(stmt) or 0)
-
     async def count_for(self, user_id: int) -> int:
         stmt = select(func.count()).where(Order.user_id == user_id, Order.status.in_(PAID_STATUSES))
         return int(await self.session.scalar(stmt) or 0)

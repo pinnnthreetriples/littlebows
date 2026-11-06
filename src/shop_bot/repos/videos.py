@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,18 +62,12 @@ class VideoRepo:
         orders, revenue = (await self.session.execute(stmt)).one()
         return int(orders), int(revenue)
 
-    async def bought(self, user_id: int, limit: int, offset: int) -> list[str]:
-        """The links the buyer got, newest first."""
+    async def issued(self, user_id: int) -> list[tuple[str, datetime]]:
+        """Every link the user got (bought or won), newest first, with the time they got it."""
         stmt = (
-            select(VideoLink.url)
+            select(VideoLink.url, VideoIssue.created_at)
             .join(VideoIssue, VideoIssue.link_id == VideoLink.id)
             .where(VideoIssue.user_id == user_id)
             .order_by(VideoIssue.id.desc())
-            .limit(limit)
-            .offset(offset)
         )
-        return list((await self.session.scalars(stmt)).all())
-
-    async def bought_count(self, user_id: int) -> int:
-        stmt = select(func.count()).where(VideoIssue.user_id == user_id)
-        return int(await self.session.scalar(stmt) or 0)
+        return [(url, at) for url, at in (await self.session.execute(stmt)).all()]

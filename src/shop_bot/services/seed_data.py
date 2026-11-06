@@ -1,6 +1,3 @@
-MANAGER_URL = "url:https://t.me/nikkka8cc"
-
-
 BACK_ICON = "5249324237650414347"  # the premium arrow every back/cancel button wears by default
 
 
@@ -14,7 +11,6 @@ def back(text: str, action: str) -> dict:
 
 
 BACK_MAIN = back("⬅️ Назад", "screen:main")
-BACK_PROFILE = back("⬅️ Назад", "sys:profile")
 
 BACK_VIDEOS = back("⬅️ Назад", "sys:videos")
 VIDEO_SCREENS: dict[str, dict] = {
@@ -53,12 +49,12 @@ VIDEO_SCREENS: dict[str, dict] = {
     "video_bought": {
         "title": "Видео: выданы",
         "text": "✅ Спасибо за покупку!",
-        "rows": [[b("🎬 Мои видео", "sys:my_videos")], [b("🏠 В главное меню", "screen:main")]],
+        "rows": [[b("📂МОЙ АРХИВ📂", "sys:archive")], [b("🏠 В главное меню", "screen:main")]],
     },
-    "my_videos": {
-        "title": "Мои видео",
-        "text": "🎬 Ваши видео, новые сверху:",
-        "rows": [[b("Листание", "slot:video_pages")], [BACK_PROFILE]],
+    "videos_soon": {
+        "title": "Видео: скоро будет",
+        "text": "🎬 Купить видео\n\nСкоро будет! Видео пока готовятся — загляните позже.",
+        "rows": [[BACK_MAIN]],
     },
 }
 
@@ -70,12 +66,15 @@ SCREENS: dict[str, dict] = {
     },
     "main": {
         "title": "Главное меню",
-        "text": "Добро пожаловать в магазин! Измените этот текст в режиме правки.",
+        "text": "Добро пожаловать! Выберите раздел в меню внизу.",
+        # The rows are the reply keyboard under the chat (handlers/user/menu.py).
         "rows": [
-            [b("🎰 Испытать удачу", "sys:games")],
-            [b("👤 Профиль", "sys:profile")],
-            [b("❓ Помощь", "screen:help")],
-            [b("🎬 Купить видео", "sys:videos")],
+            [
+                b("🎬 Купить видео", "sys:videos", "success"),
+                b("💎 Полный доступ", "sys:full_access", "primary"),
+            ],
+            [b("📂МОЙ АРХИВ📂", "sys:archive"), b("🍀 Зона удачи", "sys:games", "success")],
+            [b("💬 Поддержка", "sys:support"), b("🌐 EN / RU", "sys:language")],
         ],
     },
     "games": {
@@ -88,36 +87,29 @@ SCREENS: dict[str, dict] = {
         "rows": [[b("Играть", "slot:play")], [BACK_MAIN]],
     },
     **VIDEO_SCREENS,
-    "profile": {
-        "title": "Профиль",
-        "text": "👤 Ваш профиль",
+    "full_access": {
+        "title": "Полный доступ",
+        "text": "💎 Полный доступ\n\nСкоро здесь появятся тарифы.",
+        "rows": [[BACK_MAIN]],
+    },
+    "archive": {
+        "title": "Мой архив",
+        "text": "📂МОЙ АРХИВ📂",
         "rows": [
-            [b("📜 История заказов", "sys:orders")],
-            [b("🎬 Мои видео", "sys:my_videos")],
-            [b("🎟 Активация промокода", "sys:promo")],
-            [b("🌐 Язык", "sys:language")],
+            [b("Листание", "slot:archive_pages")],
+            [b("🔄 Обновить", "sys:archive")],
             [BACK_MAIN],
         ],
     },
-    "orders": {
-        "title": "История заказов",
-        "text": "Ваши заказы. Нажмите на заказ, чтобы открыть его.",
-        "rows": [[b("Список заказов", "slot:orders")], [BACK_PROFILE]],
+    "support": {
+        "title": "Поддержка",
+        "text": "Отправь вопрос, фото или видео одним сообщением. /cancel — отмена.",
+        "rows": [[BACK_MAIN]],
     },
-    "order": {
-        "title": "Заказ",
-        "text": "",
-        "rows": [[back("⬅️ Назад", "sys:orders")]],
-    },
-    "promo": {
-        "title": "Активация промокода",
-        "text": "Отправьте промокод сообщением. Скидка применится к следующей покупке.",
-        "rows": [[BACK_PROFILE]],
-    },
-    "help": {
-        "title": "Помощь",
-        "text": "Если возникли вопросы, напишите менеджеру.",
-        "rows": [[b("💬 Связаться с менеджером", MANAGER_URL, "primary")], [BACK_MAIN]],
+    "support_sent": {
+        "title": "Поддержка: отправлено",
+        "text": "✅ Сообщение отправлено. Ответ придёт вам в Telegram.",
+        "rows": [[b("🏠 В главное меню", "screen:main")]],
     },
 }
 

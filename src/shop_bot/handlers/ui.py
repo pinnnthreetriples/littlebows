@@ -9,7 +9,10 @@ from shop_bot.services.live_screen import SLOTS, hint, take_over
 from shop_bot.services.messages import edit_by_id, send
 from shop_bot.services.render import Rendered
 
-__all__ = ["edit_by_id", "send", "show"]
+__all__ = ["MENU_NOTE", "edit_by_id", "send", "show"]
+
+# Carries the menu under the chat when the screen itself has inline buttons (an admin's edit rows).
+MENU_NOTE = "⌨️ Меню — кнопками внизу."
 
 
 async def _edit(message: Message, screen: Rendered) -> bool:
@@ -88,6 +91,8 @@ async def show(
 ) -> None:
     """The next screen. A typed message is consumed: it is deleted unless `keep_input`
     (a broadcast draft is copied from the admin's own message later, so it must stay)."""
+    # A keyboard can only be set on a new message, so the screen that carries it is sent anew.
+    screen.fresh = screen.fresh or (screen.reply_keyboard is not None and not screen.rows)
     if isinstance(event, CallbackQuery):
         # The button spinner lasts until the answer: send it alongside the edit, not after it.
         answer = asyncio.ensure_future(event.answer(toast or screen.toast))
@@ -95,10 +100,17 @@ async def show(
             await _replace(event, screen, bot)
         finally:
             await answer
+        await _menu_note(bot, event.from_user.id, screen)
         return
     if not keep_input:
         await _safe_delete(event)
     await put_screen(bot, event.chat.id, screen)
+    await _menu_note(bot, event.chat.id, screen)
+
+
+async def _menu_note(bot: Bot, chat_id: int, screen: Rendered) -> None:
+    if screen.reply_keyboard is not None and screen.rows:
+        await hint(bot, chat_id, MENU_NOTE, reply_markup=screen.reply_keyboard)
 
 
 async def reply_hint(message: Message, text: str, parse_mode: str | None = None) -> None:

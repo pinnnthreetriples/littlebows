@@ -21,10 +21,6 @@ class PageCb(CallbackData, prefix="pg"):
     page: Id
 
 
-class OrderCb(CallbackData, prefix="o"):
-    order_id: Id
-
-
 class NoopCb(CallbackData, prefix="noop"):
     pass
 
