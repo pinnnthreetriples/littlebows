@@ -41,6 +41,17 @@ class PlayResult:
     balance_cents: int
 
 
+@dataclass(frozen=True)
+class _Draw:
+    """What one play gives and takes: the prize, the tier (None for the free attempt) and the stake."""
+
+    game: Game
+    tier: GameTier | None
+    product: Product
+    stake: int
+    params: dict[str, Any]
+
+
 def _unavailable() -> Notice:
     return Notice(t("Игра сейчас недоступна."))
 
@@ -146,19 +157,11 @@ async def play(
             product, rank, ranks, index = await _paid_prize(uow, tier, rng)
         stake = tier.price_cents if tier else 0
         params = animation(game.kind, rank, ranks, rng, index)
-        return await _settle(uow, user, game, tier, product, stake, request_id, params)
+        return await _settle(uow, user, _Draw(game, tier, product, stake, params), request_id)
 
 
-async def _settle(
-    uow: Uow,
-    user: User,
-    game: Game,
-    tier: GameTier | None,
-    product: Product,
-    stake: int,
-    request_id: str,
-    params: dict[str, Any],
-) -> PlayResult:
+async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str) -> PlayResult:
+    game, tier, product, stake = draw.game, draw.tier, draw.product, draw.stake
     item, goods = await claim_goods(uow, product)
     order = await uow.orders.add(
         Order(
@@ -189,7 +192,7 @@ async def _settle(
         price_cents=stake,
         free=tier is None,
         request_id=request_id,
-        result=params,
+        result=draw.params,
     )
     uow.add(row)
     await uow.flush()
