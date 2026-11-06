@@ -53,7 +53,7 @@ export async function play(body) {
   }
 }
 
-// ---- mock server: the same contract as the bot's /api, prizes are numbers of videos ----
+// The mock server below has the same contract as the bot's /api; its prizes are numbers of videos.
 const POOLS = {
   wheel: [[0, 50], [1, 22], [1, 12], [2, 6], [2, 4], [3, 3], [5, 2], [10, 1]],
   dice: [[0, 50], [1, 30], [2, 12], [3, 5], [5, 2], [10, 1]],

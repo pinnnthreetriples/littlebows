@@ -2,7 +2,6 @@ from aiogram import Router
 from aiogram.types import CallbackQuery
 
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
-from shop_bot.handlers.user.start import admin_note
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import LangCb
 from shop_bot.services.i18n import LANGS, current, using
@@ -30,8 +29,6 @@ async def on_lang(query: CallbackQuery, callback_data: LangCb, **data: object) -
         user.lang = callback_data.code
     with using(callback_data.code):
         await run(query, ctx, "main")
-    if data.get("is_admin"):  # the menu cleared the note /start sent, so it goes out again
-        await admin_note(ctx)
 
 
 def register(router: Router) -> None:

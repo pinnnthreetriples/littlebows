@@ -10,6 +10,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import play as play_module
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.play import NoTries, PlayResult, play
 from tests.unit.test_games_roll import seeded
@@ -58,6 +59,12 @@ async def _tries(uow: Uow) -> int:
     return user.game_tries
 
 
+@pytest.fixture(autouse=True)
+def own_lock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The plays' lock is shared by the whole process; each test's event loop gets its own."""
+    monkeypatch.setattr(play_module, "buy_lock", asyncio.Lock())
+
+
 def _rng() -> Random:
     return seeded(11)
 
@@ -71,7 +78,7 @@ async def test_the_free_play_gives_the_videos_once_a_day_then_refuses(uow: Uow) 
     assert order is not None
     assert (order.source, order.total_cents, order.status) == ("game", 0, "delivered")
     assert order.content.splitlines() == LINKS[:2]
-    assert await uow.videos.bought(USER, 10, 0) == [LINKS[1], LINKS[0]]
+    assert [url for url, _ in await uow.videos.issued(USER)] == [LINKS[1], LINKS[0]]
     row = await uow.games.play_by_id(res.play_id)
     assert row is not None and (row.day, row.tier_id) == ("2026-11-06", tier_id)
     with pytest.raises(NoTries, match="Попытки закончились"):
@@ -163,7 +170,7 @@ async def test_the_next_game_gives_videos_the_player_has_not_had(uow: Uow) -> No
 
 
 async def test_an_empty_prize_sends_nothing_but_uses_the_try(uow: Uow) -> None:
-    game_id, _ = await _setup(uow, prizes=((0, 1), (1, 0)))
+    game_id, _ = await _setup(uow, prizes=((0, 1_000_000), (1, 1)))
     res = await play(uow, USER, game_id, None, "e", NOW, _rng())
     assert (res.videos, res.order_id, res.free) == (0, None, True)
     assert await _counts(uow) == (0, 1)

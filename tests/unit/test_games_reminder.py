@@ -1,0 +1,192 @@
+"""«🍀 Бесплатная попытка снова доступна»: who gets it, once a day, and the switches."""
+
+from collections.abc import AsyncIterator
+from datetime import datetime
+from typing import Any
+
+import pytest
+from aiogram import Bot
+from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
+from aiogram.methods import SendMessage
+
+from shop_bot.config import Settings
+from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.shop import User
+from shop_bot.repos.uow import Uow
+from shop_bot.services.games import reminder
+from shop_bot.services.games.reminder import send_reminders
+from tests.handlers.harness import TEST_TOKEN, RecordingSession
+
+DAY_ONE = datetime(2026, 11, 6, 0, 5)
+DAY_TWO = datetime(2026, 11, 7, 0, 5)
+TEXT = "🍀 Бесплатная попытка снова доступна"
+
+
+@pytest.fixture(autouse=True)
+def no_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reminder, "SEND_DELAY", 0.0)
+
+
+@pytest.fixture
+async def bot() -> AsyncIterator[Bot]:
+    bot = Bot(TEST_TOKEN, session=RecordingSession())
+    yield bot
+    await bot.session.close()
+
+
+@pytest.fixture
+def config() -> Settings:
+    return Settings(bot_token=TEST_TOKEN, webapp_url="https://games.test")
+
+
+def _at(monkeypatch: pytest.MonkeyPatch, moment: datetime) -> None:
+    monkeypatch.setattr(reminder, "local_now", lambda _config: moment)
+
+
+async def _player(
+    uow: Uow, user_id: int, played_on: str | None = "2026-11-01", **fields: Any
+) -> None:
+    """A user who has played once, on `played_on` (None: never played)."""
+    uow.add(User(id=user_id, first_name="t", lang="ru", **fields))
+    await uow.flush()
+    if played_on is not None:
+        game = await uow.games.game_by_kind("wheel")
+        assert game is not None
+        uow.add(
+            GamePlay(
+                user_id=user_id,
+                game_id=game.id,
+                free=True,
+                day=played_on,
+                request_id=f"r{user_id}-{played_on}",
+            )
+        )
+    await uow.commit()
+
+
+async def _links(uow: Uow) -> None:
+    await uow.videos.add_links(["https://mega.nz/1", "https://mega.nz/2"])
+    await uow.commit()
+
+
+def _sent_to(bot: Bot) -> list[SendMessage]:
+    assert isinstance(bot.session, RecordingSession)
+    return [c for c in bot.session.calls if isinstance(c, SendMessage)]
+
+
+async def test_a_player_gets_one_reminder_a_day(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    await _player(uow, 1)
+    _at(monkeypatch, DAY_ONE)
+    assert await send_reminders(uow, bot, config) == 1
+    assert await send_reminders(uow, bot, config) == 0  # the same day: nothing more
+    (message,) = _sent_to(bot)
+    assert message.chat_id == 1 and message.text == TEXT
+    buttons = [b for row in message.reply_markup.inline_keyboard for b in row]
+    assert [b.text for b in buttons] == ["🎮 Играть", "🔕 Не напоминать"]
+    assert buttons[0].web_app.url == "https://games.test"
+    _at(monkeypatch, DAY_TWO)
+    assert await send_reminders(uow, bot, config) == 1  # the next day: again
+    assert len(_sent_to(bot)) == 2
+
+
+async def test_only_players_who_want_it_and_can_be_reached_are_reminded(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    await _player(uow, 1)  # played before: reminded
+    await _player(uow, 2, played_on=None)  # never played
+    await _player(uow, 3, luck_reminder=False)  # switched it off
+    await _player(uow, 4, blocked=True)  # blocked the bot
+    await _player(uow, 5, played_on="2026-11-06")  # already used a free try today
+    await _player(uow, 6, luck_reminded_on="2026-11-06")  # was reminded today already
+    _at(monkeypatch, DAY_ONE)
+    assert await send_reminders(uow, bot, config) == 1
+    assert [m.chat_id for m in _sent_to(bot)] == [1]
+
+
+async def test_the_owner_can_switch_the_whole_reminder_off(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    await _player(uow, 1)
+    _at(monkeypatch, DAY_ONE)
+    await uow.settings.set("luck_reminder_enabled", "0")
+    assert await send_reminders(uow, bot, config) == 0
+    await uow.settings.set("luck_reminder_enabled", "1")
+    assert await send_reminders(uow, bot, config) == 1
+
+
+async def test_no_games_or_no_address_means_no_reminder(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _player(uow, 1)  # the archive is empty: nothing to win
+    _at(monkeypatch, DAY_ONE)
+    assert await send_reminders(uow, bot, config) == 0
+    await _links(uow)
+    config.webapp_url = ""
+    assert await send_reminders(uow, bot, config) == 0
+    assert _sent_to(bot) == []
+
+
+async def test_a_user_who_blocked_the_bot_is_marked_and_reminded_no_more(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    await _player(uow, 1)
+
+    async def refuse(*_args: object, **_kwargs: object) -> None:
+        raise TelegramForbiddenError(method=SendMessage(chat_id=1, text="x"), message="blocked")
+
+    monkeypatch.setattr(reminder, "send", refuse)
+    _at(monkeypatch, DAY_ONE)
+    assert await send_reminders(uow, bot, config) == 1
+    user = await uow.users.get(1)
+    assert user is not None and user.blocked is True
+
+
+async def test_a_telegram_slowdown_stops_the_tick_and_keeps_the_rest_for_later(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    for user_id in (1, 2):
+        await _player(uow, user_id)
+    calls: list[int] = []
+
+    async def slow(_bot: Bot, chat_id: int, _screen: object) -> None:
+        calls.append(chat_id)
+        raise TelegramRetryAfter(method=SendMessage(chat_id=1, text="x"), message="", retry_after=0)
+
+    monkeypatch.setattr(reminder, "send", slow)
+    _at(monkeypatch, DAY_ONE)
+    assert await send_reminders(uow, bot, config) == 0 and calls == [1]
+    assert [u for u, _ in await uow.users.luck_reminder_due("2026-11-06", 10)] == [1, 2]
+
+
+async def test_a_tick_sends_to_a_limited_number_of_people(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    for user_id in range(1, 6):
+        await _player(uow, user_id)
+    monkeypatch.setattr(reminder, "REMINDERS_PER_TICK", 2)
+    _at(monkeypatch, DAY_ONE)
+    assert [await send_reminders(uow, bot, config) for _ in range(4)] == [2, 2, 1, 0]
+    assert sorted(m.chat_id for m in _sent_to(bot)) == [1, 2, 3, 4, 5]
+
+
+async def test_the_reminder_speaks_the_users_language(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    await _player(uow, 1)
+    user = await uow.users.get(1)
+    assert user is not None
+    user.lang = "de"
+    await uow.commit()
+    _at(monkeypatch, DAY_ONE)
+    await send_reminders(uow, bot, config)
+    (message,) = _sent_to(bot)
+    assert message.text == "🍀 Dein kostenloser Versuch ist wieder verfügbar"

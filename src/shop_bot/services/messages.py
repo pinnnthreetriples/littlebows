@@ -44,7 +44,7 @@ async def send(bot: Bot, chat_id: int, screen: Rendered) -> Message:
 
 
 async def _send(bot: Bot, chat_id: int, screen: Rendered) -> Message:
-    markup = to_markup(screen.rows)
+    markup = to_markup(screen.rows) or screen.reply_keyboard
     if screen.photo:
         return await bot.send_photo(
             chat_id,

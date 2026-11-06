@@ -34,8 +34,10 @@ async def load_pool(uow: Uow, tier_id: int) -> Pool:
 
 
 async def any_playable(uow: Uow) -> bool:
-    """An enabled game with something to win: without one there is nothing to open."""
+    """An enabled game with something the archive can pay out: without one there is nothing to
+    open (the Mini App offers such a game's tiers only when they are worth playing)."""
     for game in await uow.games.games(only_enabled=True):
-        if await uow.games.has_prized_tier(game.id):
-            return True
+        for tier in await uow.games.tiers(game.id, only_enabled=True):
+            if (await load_pool(uow, tier.id)).worth_playing():
+                return True
     return False

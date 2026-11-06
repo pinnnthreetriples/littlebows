@@ -59,9 +59,12 @@ def order_actions(order: Order) -> Rows:
     return [[BtnSpec("💬 Написать покупателю", url=f"tg://user?id={order.user_id}")]]
 
 
+def admin_targets(config: Settings) -> list[int]:
+    return [config.admin_chat_id] if config.admin_chat_id else sorted(config.admin_ids)
+
+
 async def to_admins(bot: Bot, config: Settings, text: str, rows: Rows | None = None) -> None:
-    targets = [config.admin_chat_id] if config.admin_chat_id else sorted(config.admin_ids)
-    for chat_id in targets:
+    for chat_id in admin_targets(config):
         try:
             await bot.send_message(chat_id, text, reply_markup=to_markup(rows or []))
         except TelegramAPIError as error:

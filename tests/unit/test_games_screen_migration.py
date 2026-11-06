@@ -25,6 +25,16 @@ def _seeded(key: str) -> list[tuple]:
     ]
 
 
+def _games_then() -> list[tuple]:
+    """The games screen as this migration made it: «🎟 Купить попытки» came with a later one."""
+    rows = [row for row in SCREENS["games"]["rows"] if row[0]["action"] != "sys:tries"]
+    return [
+        (r, p, b["text"], b["action"], b["style"], b.get("icon"))
+        for r, row in enumerate(rows)
+        for p, b in enumerate(row)
+    ]
+
+
 def _screen(db: Path, key: str) -> tuple | None:
     with closing(sqlite3.connect(db)) as conn:
         found = conn.execute(
@@ -42,10 +52,8 @@ def test_migration_holds_the_seeded_screen_and_button() -> None:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.TITLE == SCREENS["games"]["title"]  # its text was reworded by a later migration
-    assert [tuple(b) for b in module.BUTTONS] == _seeded("games")
-    seeded_main = {(t, a, s, i) for _r, _p, t, a, s, i in _seeded("main")}
-    _row, _pos, text, action, style, icon = module.MAIN_BUTTON
-    assert (text, action, style, icon) in seeded_main  # its row was under the removed catalog
+    assert [tuple(b) for b in module.BUTTONS] == _games_then()
+    # Its menu button is not checked: a later migration replaced the whole menu.
 
 
 async def test_existing_database_gets_the_screen_and_the_menu_button(tmp_path: Path) -> None:
@@ -69,7 +77,7 @@ async def test_existing_database_gets_the_screen_and_the_menu_button(tmp_path: P
     await asyncio.to_thread(_migrate, url, REVISION)  # a second run changes nothing
     games = _screen(db, "games")
     assert games is not None
-    assert (games[0], games[2]) == (SCREENS["games"]["title"], _seeded("games"))
+    assert (games[0], games[2]) == (SCREENS["games"]["title"], _games_then())
     assert games[1].startswith("🎰 Испытай удачу")
     main = _screen(db, "main")
     assert main is not None

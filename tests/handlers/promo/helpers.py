@@ -67,7 +67,7 @@ async def archive(maker: async_sessionmaker) -> None:
 
 async def open_payment(client: Chatter, count: str = "1 видео") -> None:
     await client.say("/start")
-    await client.press("🎬 Купить видео")
+    await client.tap("🎬 Купить видео")
     await client.press(count)
 
 

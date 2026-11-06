@@ -1,5 +1,5 @@
 """«🎬 Купить видео»: the count (a button or a typed number), then the common payment screen
-(handlers/user/pay.py), and «Мои видео»."""
+(handlers/user/pay.py)."""
 
 from aiogram import F, Router
 from aiogram.fsm.state import State, StatesGroup
@@ -8,15 +8,13 @@ from aiogram.types import Message
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
 from shop_bot.handlers.ui import reply_hint
 from shop_bot.handlers.user.pay import pay_screen
-from shop_bot.keyboards.builder import cb, nav_row
+from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, SysCb
 from shop_bot.services.i18n import t
-from shop_bot.services.pagination import page_count
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import admin_row, compose
 from shop_bot.services.videos import SOURCE, terms
 
-PER_PAGE = 20
 CONFIRM = "video_confirm"
 
 
@@ -31,6 +29,8 @@ def _option(count: int) -> str:
 @view("videos")
 async def videos_view(ctx: Ctx) -> Rendered:
     await ctx.state.set_state(None)
+    if not await ctx.uow.videos.count():  # nothing to sell yet
+        return await compose(ctx.uow, "videos_soon", admin=ctx.edit_mode)
     options = (await terms(ctx.uow)).options
     buttons = [cb(t("{count} видео", count=n), _option(n), look="video_options") for n in options]
     rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
@@ -70,23 +70,6 @@ async def confirm_view(ctx: Ctx) -> Rendered:
     """`ctx.arg` is the count: the common payment screen for that many videos."""
     await ctx.state.set_state(None)
     return await pay_screen(ctx, SOURCE, ctx.arg)
-
-
-@view("my_videos")
-async def my_videos(ctx: Ctx) -> Rendered:
-    """`ctx.arg` is the page from the pager buttons."""
-    pages = page_count(await ctx.uow.videos.bought_count(ctx.user_id), PER_PAGE)
-    page = min(max(ctx.arg, 1), pages)
-    bought = await ctx.uow.videos.bought(ctx.user_id, PER_PAGE, (page - 1) * PER_PAGE)
-    rows: Rows = []
-    if pages > 1:
-        prev_cb = SysCb(name="my_videos", arg=max(1, page - 1)).pack()
-        next_cb = SysCb(name="my_videos", arg=min(pages, page + 1)).pack()
-        rows.append(nav_row(page, pages, prev_cb, next_cb))
-    tail = "\n".join(bought) if bought else t("Вы ещё не покупали видео.")
-    return await compose(
-        ctx.uow, "my_videos", slots={"video_pages": rows}, tail=tail, admin=ctx.edit_mode
-    )
 
 
 def register(router: Router) -> None:

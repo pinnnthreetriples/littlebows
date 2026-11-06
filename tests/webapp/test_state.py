@@ -86,7 +86,9 @@ async def test_prize_names_come_in_the_players_language(
         uow = Uow(session)
         tier = await uow.games.main_tier(1)
         ten, _empty = await uow.games.prizes(tier.id)
-        await uow.games.update_prize(ten.id, title="Джекпот", titles={"en": "Jackpot", "de": "Hauptpreis"})
+        await uow.games.update_prize(
+            ten.id, title="Джекпот", titles={"en": "Jackpot", "de": "Hauptpreis"}
+        )
         user = await uow.users.get(PLAYER)
         assert user is not None
         user.lang = "de"

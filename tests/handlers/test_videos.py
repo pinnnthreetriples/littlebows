@@ -77,14 +77,17 @@ async def _set(maker: async_sessionmaker, **values: str) -> None:
 
 async def _open(client: Chatter) -> None:
     await client.say("/start")
-    await client.press("🎬 Купить видео")
+    await client.tap("🎬 Купить видео")
 
 
 def _replies(client: Chatter) -> list[str]:
     return [c.text or "" for c in client.session.calls if type(c).__name__ == "SendMessage"]
 
 
-async def test_the_screen_offers_the_counts_and_a_custom_one(client: Chatter) -> None:
+async def test_the_screen_offers_the_counts_and_a_custom_one(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _archive(sessionmaker, LINKS)
     await _open(client)
     assert client.text().startswith("🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.")
     assert client.buttons() == ["1 видео", "5 видео", "✍️ Своё количество", "Назад"]
@@ -93,9 +96,19 @@ async def test_the_screen_offers_the_counts_and_a_custom_one(client: Chatter) ->
     assert rows[1][0].style == "success"
 
 
-async def test_an_empty_archive_sells_nothing(client: Chatter) -> None:
+async def test_an_empty_archive_shows_coming_soon(client: Chatter) -> None:
     await _open(client)
-    await client.press("1 видео")
+    assert "Скоро будет" in client.text()
+    assert client.buttons() == ["Назад"]
+    await client.press("Назад")
+    assert client.menu()[0][0] == "🎬 Купить видео"
+
+
+async def test_a_video_bought_by_a_stale_button_is_refused_when_the_archive_is_empty(
+    client: Chatter,
+) -> None:
+    await client.say("/start")
+    await client.press_data("s:video_confirm:1")
     assert "Видео пока нет в наличии" in client.alerts()[-1]
 
 
@@ -178,9 +191,8 @@ async def test_stars_payment_delivers_the_videos_by_itself(
     assert len(await orders(sessionmaker, USER_ID)) == 1
     assert (await row(sessionmaker, 1)).status == "delivered"
     await client.say("/start")
-    await client.press("👤 Профиль")
-    await client.press("🎬 Мои видео")
-    assert client.text().endswith(f"{LINKS[1]}\n{LINKS[0]}")
+    await client.tap("📂МОЙ АРХИВ📂")
+    assert client.text().endswith(f"2. {LINKS[1]}\n1. {LINKS[0]}")
 
 
 @respx.mock
@@ -251,10 +263,3 @@ async def test_somebody_elses_invoice_cannot_be_checked(
     await _open(client)
     await client.press_data("s:pay_check:999")
     assert "Счёт не найден" in client.alerts()[-1]
-
-
-async def test_my_videos_is_empty_before_a_purchase(client: Chatter) -> None:
-    await client.say("/start")
-    await client.press("👤 Профиль")
-    await client.press("🎬 Мои видео")
-    assert "Вы ещё не покупали видео." in client.text()
