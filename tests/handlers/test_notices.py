@@ -14,11 +14,10 @@ from shop_bot.config import Settings
 from shop_bot.db.models.notices import AutoNotice, NoticeSend
 from shop_bot.db.models.shop import Order, PromoCode, User
 from shop_bot.repos.uow import Uow
-from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notices import run_notices
-from shop_bot.services.notices.rules import create, local, switch
-from shop_bot.services.promo import check_code
+from shop_bot.services.notices.rules import create, switch
+from shop_bot.services.promo import NOT_FOUND, SCOPES, refusal
 from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter, RecordingSession
 
 
@@ -29,7 +28,6 @@ async def _rule(sessionmaker: async_sessionmaker, **changes: object) -> int:
         switch(notice, utc_now() - timedelta(days=1))
         for name, value in changes.items():
             setattr(notice, name, value)
-        await uow.settings.set("promo_enabled", "1")
         await uow.commit()
         return notice.id
 
@@ -83,14 +81,11 @@ async def test_newcomer_gets_the_code_once_after_the_delay(sessionmaker, bot, co
     async with sessionmaker() as session:
         uow = Uow(session)
         promo = await session.scalar(select(PromoCode).where(PromoCode.owner_id == USER_ID))
-        assert promo is not None and promo.value == 50 and promo.max_uses == 1
-        now = local(utc_now() + timedelta(hours=3), config.tz)
-        assert (await check_code(uow, promo.code, USER_ID, now)).value == 50
-        try:
-            await check_code(uow, promo.code, USER_ID + 1, now)
-            raise AssertionError("someone else's personal code was accepted")
-        except Notice as notice:
-            assert "нет" in str(notice)
+        assert promo is not None and promo.percent == 50 and promo.max_uses == 1
+        assert promo.per_user == 1 and promo.scopes == list(SCOPES)
+        now = utc_now() + timedelta(hours=3)
+        assert await refusal(uow, promo, USER_ID, "video", now) is None
+        assert await refusal(uow, promo, USER_ID + 1, "video", now) == NOT_FOUND  # personal
 
 
 async def test_text_says_the_discount_the_code_gives(sessionmaker, bot, config) -> None:
@@ -102,15 +97,7 @@ async def test_text_says_the_discount_the_code_gives(sessionmaker, bot, config) 
     assert "{discount}" not in sent.text
     async with sessionmaker() as session:
         promo = await session.scalar(select(PromoCode).where(PromoCode.owner_id == USER_ID))
-        assert promo is not None and promo.value == 20
-
-
-async def test_fixed_discount_is_written_in_dollars(sessionmaker, bot, config) -> None:
-    await _rule(sessionmaker, promo_kind="fixed", promo_value=5)
-    await _joined(sessionmaker, 31)
-    await _tick(sessionmaker, bot, config)
-    (sent,) = _sends(bot)
-    assert "скидка $5 на первую" in sent.text
+        assert promo is not None and promo.percent == 20
 
 
 def _order(user_id: int) -> Order:
@@ -182,8 +169,8 @@ async def test_buttons_under_the_notification_keep_it(sessionmaker, bot, config,
     notification = _sends(bot)[-1]
     client.last = client.session._message_for(notification)
     before = len(_edits(bot))
-    await client.press("🎟 Ввести промокод")
-    assert "Отправьте промокод" in client.text()
+    await client.press("🎬 Купить видео")
+    assert client.text().startswith("🎬 Купить видео")
     edited = [e.message_id for e in _edits(bot)[before:]]
     assert client.session.sent_ids[id(notification)] not in edited
 
@@ -241,8 +228,7 @@ async def test_admin_sets_up_a_notification(admin: Chatter, sessionmaker) -> Non
     await admin.press("✅ покупка")
     assert "▫️ покупка" in admin.buttons()
     await admin.press("▫️ покупка")
-    await admin.press("Скидка в %")
-    assert "$40" in admin.text()
+    assert "скидка 40%" in admin.text()
     assert "секунды идут первые 10 мин" in admin.text()
     await admin.press("⚡ Сек. в начале")
     await admin.say("90")

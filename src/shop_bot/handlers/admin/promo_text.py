@@ -1,0 +1,62 @@
+"""How the admin reads a promo code: the same lines on its card and in the wizard's summary."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from shop_bot.services.promo import SCOPES, localize
+
+
+def zone(tz: ZoneInfo) -> str:
+    return "МСК" if tz.key == "Europe/Moscow" else tz.key
+
+
+def scopes_text(scopes: list[str]) -> str:
+    return ", ".join(SCOPES.get(key, key) for key in scopes) or "ничего не выбрано"
+
+
+def total_text(max_uses: int | None) -> str:
+    return "без лимита" if max_uses is None else str(max_uses)
+
+
+def per_user_text(per_user: int | None) -> str:
+    return "без ограничений" if per_user is None else f"{per_user} раз(а)"
+
+
+def expiry_text(expires_at: datetime | None, now: datetime, tz: ZoneInfo) -> str:
+    """The end of the code in the shop's time zone, with the days left; both are UTC."""
+    if expires_at is None:
+        return "без срока"
+    ends, today = localize(expires_at, tz), localize(now, tz)
+    date = f"{ends:%d.%m.%Y %H:%M} {zone(tz)}"
+    if expires_at <= now:
+        return f"истёк {date}"
+    days = (ends.date() - today.date()).days
+    return f"до {date} (осталось {days} дн.)" if days else f"до {date} (сегодня)"
+
+
+@dataclass(frozen=True)
+class Terms:
+    """What a code gives and how far it goes; `expires_at` is UTC."""
+
+    percent: int | None
+    scopes: list[str]
+    max_uses: int | None
+    per_user: int | None
+    expires_at: datetime | None
+
+
+def terms_lines(terms: Terms, now: datetime, tz: ZoneInfo, used: int | None = None) -> list[str]:
+    """`used`: how many purchases the code has had; the card shows it, the summary does not."""
+    total = (
+        f"Всего использований: {total_text(terms.max_uses)}"
+        if used is None
+        else f"Использовано: {used} из {'∞' if terms.max_uses is None else terms.max_uses}"
+    )
+    return [
+        f"Скидка: {terms.percent}%" if terms.percent else "Скидка: —",
+        f"Действует на: {scopes_text(terms.scopes)}",
+        total,
+        f"На одного человека: {per_user_text(terms.per_user)}",
+        f"Срок: {expiry_text(terms.expires_at, now, tz)}",
+    ]

@@ -26,6 +26,7 @@ STARS_TOKEN = "2:stars"  # noqa: S105 - fake test token
 LINKS = [f"https://mega.nz/file/v{n}#key" for n in range(1, 4)]
 CRYPTO = "💲 Оплатить CryptoBot"
 STARS = "⭐ Оплатить звёздами"
+PROMO = "🏷 Ввести промокод"
 
 
 @pytest.fixture
@@ -105,9 +106,9 @@ async def test_the_payment_screen_shows_both_prices_and_both_ways_to_pay(
     await _open(client)
     await client.press("1 видео")
     assert client.text().startswith("Видео: 1\n⭐ 80 · 💲 $1\n\nВыберите способ оплаты.")
-    assert client.buttons() == [STARS, CRYPTO, "Назад"]
+    assert client.buttons() == [STARS, CRYPTO, PROMO, "Назад"]
     styles = [button.style for rw in client.markup().inline_keyboard for button in rw]
-    assert styles == ["success", "primary", "danger"]
+    assert styles == ["success", "primary", None, "danger"]
     await client.press("Назад")
     assert client.text().startswith("🎬 Купить видео")
     await client.press("✍️ Своё количество")
@@ -123,7 +124,7 @@ async def test_a_way_to_pay_that_is_off_is_not_offered(
     await _set(sessionmaker, stars_enabled="0")
     await _open(client)
     await client.press("1 видео")
-    assert client.buttons() == [CRYPTO, "Назад"]
+    assert client.buttons() == [CRYPTO, PROMO, "Назад"]
     await _set(sessionmaker, cryptobot_enabled="0")
     await client.press("Назад")
     await client.press("1 видео")

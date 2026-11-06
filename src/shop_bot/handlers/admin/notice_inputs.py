@@ -13,7 +13,6 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.notices import rules
 from shop_bot.services.notices.lines import line_text
 from shop_bot.services.notices.ticker import MAX_FAST_MINUTES
-from shop_bot.services.promo import check_discount
 from shop_bot.services.render import Rendered
 
 PREFIX = re.compile(r"[A-Z0-9_-]{0,16}")
@@ -35,11 +34,11 @@ def _title(raw: str, _n: AutoNotice) -> str:
     return raw.strip()
 
 
-def _discount(raw: str, notice: AutoNotice) -> int:
-    value = int(raw.strip().rstrip("%$ ").replace(" ", ""))
-    if value:
-        check_discount(notice.promo_kind, value)
-    return max(value, 0)
+def _discount(raw: str, _n: AutoNotice) -> int:
+    value = int(raw.strip().rstrip("% ").replace(" ", ""))
+    if not 0 <= value <= 100:
+        raise Notice("Скидка — от 1 до 100 процентов; 0 — уведомление без промокода.")
+    return value
 
 
 def _hours(raw: str, _n: AutoNotice) -> int:
@@ -86,8 +85,7 @@ FIELDS: dict[str, NoticeField] = {
     ),
     "promo_value": NoticeField(
         "Скидка",
-        "Размер скидки по промокоду: процент или целое число долларов, смотря по типу. "
-        "0 — уведомление без промокода.",
+        "Размер скидки по промокоду в процентах, от 1 до 100. 0 — уведомление без промокода.",
         _discount,
         "promo_value",
     ),

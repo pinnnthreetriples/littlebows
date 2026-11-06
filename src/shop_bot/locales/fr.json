@@ -4,14 +4,14 @@
     "games": "🎰 Tentez votre chance\n\nRoue de la fortune, dés et démineur. Chaque jeu offre un essai gratuit, et les lots sont des vidéos de l'archive.",
     "profile": "👤 Votre profil",
     "orders": "Vos commandes. Appuyez sur une commande pour l'ouvrir.",
-    "promo": "Envoyez le code promo dans un message. La remise s'applique à votre prochain achat.",
     "help": "Si vous avez des questions, écrivez au gestionnaire.",
     "videos": "🎬 Acheter des vidéos\n\nNotre archive compte plus de 5000 vidéos uniques.\n\nChoisissez la quantité :",
     "video_count": "✍️ Envoyez le nombre de vidéos dans un message.",
     "video_bought": "✅ Merci pour votre achat !",
     "my_videos": "🎬 Vos vidéos, les plus récentes d'abord :",
     "pay": "Choisissez un moyen de paiement. Après le paiement, la livraison commence automatiquement.",
-    "pay_invoice": "Appuyez sur «Passer au paiement» — après le paiement, la commande arrive ici automatiquement."
+    "pay_invoice": "Appuyez sur «Passer au paiement» — après le paiement, la commande arrive ici automatiquement.",
+    "promo_ask": "🏷 Envoyez le code promo dans un message."
   },
   "buttons": {
     "🎰 Испытать удачу": "🎰 Tenter sa chance",
@@ -20,7 +20,6 @@
     "⬅️ Назад": "⬅️ Retour",
     "📜 История заказов": "📜 Historique des commandes",
     "🏠 В главное меню": "🏠 Menu principal",
-    "🎟 Активация промокода": "🎟 Utiliser un code promo",
     "🌐 Язык": "🌐 Langue",
     "💳 Перейти к оплате": "💳 Passer au paiement",
     "🔄 Проверить оплату": "🔄 Vérifier le paiement",
@@ -30,11 +29,13 @@
     "🎬 Мои видео": "🎬 Mes vidéos",
     "✍️ Своё количество": "✍️ Autre quantité",
     "⭐ Оплатить звёздами": "⭐ Payer en étoiles",
-    "💲 Оплатить CryptoBot": "💲 Payer avec CryptoBot"
+    "💲 Оплатить CryptoBot": "💲 Payer avec CryptoBot",
+    "🎁 Получить бесплатно": "🎁 Obtenir gratuitement",
+    "🏷 Ввести промокод": "🏷 Saisir un code promo",
+    "✖️ Убрать промокод": "✖️ Retirer le code promo"
   },
   "messages": {
     "ID:": "ID :",
-    "{code} (скидка {size})": "{code} (remise de {size})",
     "Ваш товар:": "Votre produit :",
     "Вы уже использовали этот промокод.": "Vous avez déjà utilisé ce code promo.",
     "Заказ не найден.": "Commande introuvable.",
@@ -47,14 +48,10 @@
     "Не удалось создать счёт. Попробуйте через минуту.": "Impossible de créer la facture. Réessayez dans une minute.",
     "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.": "Le paiement n'est pas encore arrivé. Si vous avez déjà payé, patientez quelques minutes.",
     "Оплачено: {amount}": "Payé : {amount}",
-    "Откройте «Активация промокода», чтобы ввести другой.": "Ouvrez « 🎟 Utiliser un code promo » pour en saisir un autre.",
     "Платёжная система не отвечает. Проверьте чуть позже.": "Le système de paiement ne répond pas. Vérifiez un peu plus tard.",
     "Покупок:": "Achats :",
     "Пользуйтесь кнопками под сообщениями или нажмите /start.": "Utilisez les boutons sous les messages ou appuyez sur /start.",
-    "Промокод {promo} активирован на следующую покупку.": "Le code promo {promo} est activé pour votre prochain achat.",
     "Промокод закончился.": "Ce code promo est épuisé.",
-    "Промокод на следующую покупку:": "Code promo pour le prochain achat :",
-    "Промокоды сейчас не принимаются.": "Les codes promo ne sont pas acceptés pour le moment.",
     "Слишком часто. Подождите пару секунд и нажмите ещё раз.": "Trop souvent. Patientez quelques secondes et réessayez.",
     "Срок действия промокода истёк.": "Ce code promo a expiré.",
     "Срок счёта истёк. Создайте новый в магазине.": "La facture a expiré. Créez-en une nouvelle dans la boutique.",
@@ -75,9 +72,7 @@
     "⌛️ Срок промокода истёк.": "⌛️ Le code promo a expiré.",
     "⏳ Сгорит через: {time}": "⏳ Expire dans : {time}",
     "✅ Промокод использован. Спасибо за покупку!": "✅ Code promo utilisé. Merci pour votre achat !",
-    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать, и вставьте его в «Профиль → 🎟 Активация промокода» перед оплатой.": "🎁 Rien que pour vous — {discount} de réduction sur votre premier achat !\n\nTouchez le code promo ci-dessous pour le copier, puis collez-le dans «Profil → 🎟 Utiliser un code promo» avant de payer.",
     "🎟 Ваш промокод: {code}": "🎟 Votre code promo : {code}",
-    "🎟 Ввести промокод": "🎟 Saisir un code promo",
     "🏠 В меню": "🏠 Menu",
     "🏠 Начать сначала": "🏠 Recommencer",
     "Игра сейчас недоступна.": "Le jeu est indisponible pour le moment.",
@@ -111,6 +106,12 @@
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Ce bouton ne fonctionne que sur l'écran de facture. Rouvrez le paiement.",
     "Это платёжный бот магазина @{shop}. Оплатить покупку звёздами можно в магазине: выберите товар и нажмите «⭐ Оплатить звёздами».": "Ceci est le bot de paiement de la boutique @{shop}. Vous pouvez payer un achat en étoiles dans la boutique : choisissez un article et appuyez sur «⭐ Payer en étoiles».",
     "Этот товар больше недоступен.": "Cet article n'est plus disponible.",
-    "отменён": "annulé"
+    "отменён": "annulé",
+    "Промокод выключен.": "Ce code promo est désactivé.",
+    "Этот промокод не действует для этого раздела.": "Ce code promo n'est pas valable pour cette rubrique.",
+    "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Trop de tentatives incorrectes. Réessayez dans {minutes} min.",
+    "Этот заказ не бесплатный: выберите способ оплаты.": "Cette commande n'est pas gratuite : choisissez un mode de paiement.",
+    "🏷 Промокод {code}: −{percent}%": "🏷 Code promo {code} : −{percent}%",
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Rien que pour vous — {discount} de réduction sur votre premier achat !\n\nTouchez le code promo ci-dessous pour le copier. Sur l'écran de paiement, touchez «🏷 Saisir un code promo» et collez-le."
   }
 }

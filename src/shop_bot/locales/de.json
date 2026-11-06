@@ -4,14 +4,14 @@
     "games": "🎰 Probiere dein Glück\n\nGlücksrad, Würfel und Minesweeper. In jedem Spiel gibt es einen kostenlosen Versuch, die Preise sind Videos aus dem Archiv.",
     "profile": "👤 Ihr Profil",
     "orders": "Ihre Bestellungen. Tippen Sie auf eine Bestellung, um sie zu öffnen.",
-    "promo": "Senden Sie den Gutscheincode als Nachricht. Der Rabatt gilt für Ihren nächsten Kauf.",
     "help": "Bei Fragen schreiben Sie dem Manager.",
     "videos": "🎬 Videos kaufen\n\nIn unserem Archiv sind über 5000 einzigartige Videos.\n\nWählen Sie die Anzahl:",
     "video_count": "✍️ Senden Sie die Anzahl der Videos als Nachricht.",
     "video_bought": "✅ Vielen Dank für Ihren Kauf!",
     "my_videos": "🎬 Ihre Videos, die neuesten zuerst:",
     "pay": "Wählen Sie die Zahlungsmethode. Nach der Zahlung beginnt die Ausgabe automatisch.",
-    "pay_invoice": "Tippen Sie auf «Zur Zahlung» — nach der Zahlung kommt die Bestellung automatisch hierher."
+    "pay_invoice": "Tippen Sie auf «Zur Zahlung» — nach der Zahlung kommt die Bestellung automatisch hierher.",
+    "promo_ask": "🏷 Senden Sie den Gutscheincode als Nachricht."
   },
   "buttons": {
     "🎰 Испытать удачу": "🎰 Glück versuchen",
@@ -20,7 +20,6 @@
     "⬅️ Назад": "⬅️ Zurück",
     "📜 История заказов": "📜 Bestellverlauf",
     "🏠 В главное меню": "🏠 Hauptmenü",
-    "🎟 Активация промокода": "🎟 Gutscheincode einlösen",
     "🌐 Язык": "🌐 Sprache",
     "💳 Перейти к оплате": "💳 Zur Zahlung",
     "🔄 Проверить оплату": "🔄 Zahlung prüfen",
@@ -30,11 +29,13 @@
     "🎬 Мои видео": "🎬 Meine Videos",
     "✍️ Своё количество": "✍️ Eigene Anzahl",
     "⭐ Оплатить звёздами": "⭐ Mit Sternen bezahlen",
-    "💲 Оплатить CryptoBot": "💲 Mit CryptoBot bezahlen"
+    "💲 Оплатить CryptoBot": "💲 Mit CryptoBot bezahlen",
+    "🎁 Получить бесплатно": "🎁 Kostenlos erhalten",
+    "🏷 Ввести промокод": "🏷 Gutscheincode eingeben",
+    "✖️ Убрать промокод": "✖️ Gutscheincode entfernen"
   },
   "messages": {
     "ID:": "ID:",
-    "{code} (скидка {size})": "{code} ({size} Rabatt)",
     "Ваш товар:": "Ihr Produkt:",
     "Вы уже использовали этот промокод.": "Sie haben diesen Gutscheincode bereits verwendet.",
     "Заказ не найден.": "Bestellung nicht gefunden.",
@@ -47,14 +48,10 @@
     "Не удалось создать счёт. Попробуйте через минуту.": "Die Rechnung konnte nicht erstellt werden. Versuchen Sie es in einer Minute erneut.",
     "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.": "Die Zahlung ist noch nicht eingegangen. Wenn Sie bereits bezahlt haben, warten Sie ein paar Minuten.",
     "Оплачено: {amount}": "Bezahlt: {amount}",
-    "Откройте «Активация промокода», чтобы ввести другой.": "Öffnen Sie «🎟 Gutscheincode einlösen», um einen anderen einzugeben.",
     "Платёжная система не отвечает. Проверьте чуть позже.": "Das Zahlungssystem antwortet nicht. Prüfen Sie es etwas später.",
     "Покупок:": "Käufe:",
     "Пользуйтесь кнопками под сообщениями или нажмите /start.": "Nutzen Sie die Schaltflächen unter den Nachrichten oder drücken Sie /start.",
-    "Промокод {promo} активирован на следующую покупку.": "Gutscheincode {promo} ist für Ihren nächsten Kauf aktiviert.",
     "Промокод закончился.": "Dieser Gutscheincode ist aufgebraucht.",
-    "Промокод на следующую покупку:": "Gutscheincode für den nächsten Kauf:",
-    "Промокоды сейчас не принимаются.": "Gutscheincodes werden derzeit nicht angenommen.",
     "Слишком часто. Подождите пару секунд и нажмите ещё раз.": "Zu oft. Warten Sie ein paar Sekunden und tippen Sie erneut.",
     "Срок действия промокода истёк.": "Dieser Gutscheincode ist abgelaufen.",
     "Срок счёта истёк. Создайте новый в магазине.": "Die Rechnung ist abgelaufen. Erstellen Sie im Shop eine neue.",
@@ -75,9 +72,7 @@
     "⌛️ Срок промокода истёк.": "⌛️ Der Promocode ist abgelaufen.",
     "⏳ Сгорит через: {time}": "⏳ Läuft ab in: {time}",
     "✅ Промокод использован. Спасибо за покупку!": "✅ Promocode eingelöst. Vielen Dank für Ihren Kauf!",
-    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать, и вставьте его в «Профиль → 🎟 Активация промокода» перед оплатой.": "🎁 Nur für Sie — {discount} Rabatt auf Ihren ersten Kauf!\n\nTippen Sie auf den Promocode unten, um ihn zu kopieren, und fügen Sie ihn vor dem Bezahlen unter «Profil → 🎟 Gutscheincode einlösen» ein.",
     "🎟 Ваш промокод: {code}": "🎟 Ihr Promocode: {code}",
-    "🎟 Ввести промокод": "🎟 Promocode eingeben",
     "🏠 В меню": "🏠 Menü",
     "🏠 Начать сначала": "🏠 Neu starten",
     "Игра сейчас недоступна.": "Das Spiel ist gerade nicht verfügbar.",
@@ -111,6 +106,12 @@
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Diese Schaltfläche funktioniert nur auf dem Rechnungsbildschirm. Öffnen Sie die Zahlung erneut.",
     "Это платёжный бот магазина @{shop}. Оплатить покупку звёздами можно в магазине: выберите товар и нажмите «⭐ Оплатить звёздами».": "Dies ist der Zahlungsbot des Shops @{shop}. Mit Sternen bezahlen Sie im Shop: Wählen Sie einen Artikel und tippen Sie auf «⭐ Mit Sternen bezahlen».",
     "Этот товар больше недоступен.": "Dieser Artikel ist nicht mehr verfügbar.",
-    "отменён": "storniert"
+    "отменён": "storniert",
+    "Промокод выключен.": "Dieser Gutscheincode ist deaktiviert.",
+    "Этот промокод не действует для этого раздела.": "Dieser Gutscheincode gilt nicht für diesen Bereich.",
+    "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Zu viele falsche Versuche. Versuchen Sie es in {minutes} Min. erneut.",
+    "Этот заказ не бесплатный: выберите способ оплаты.": "Diese Bestellung ist nicht kostenlos: Wählen Sie eine Zahlungsart.",
+    "🏷 Промокод {code}: −{percent}%": "🏷 Gutscheincode {code}: −{percent}%",
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Nur für Sie — {discount} Rabatt auf Ihren ersten Kauf!\n\nTippen Sie auf den Gutscheincode unten, um ihn zu kopieren. Tippen Sie auf dem Zahlungsbildschirm auf «🏷 Gutscheincode eingeben» und fügen Sie ihn ein."
   }
 }

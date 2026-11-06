@@ -4,14 +4,14 @@
     "games": "🎰 Beproef je geluk\n\nRad van fortuin, dobbelstenen en mijnenveger. Elk spel heeft een gratis poging en de prijzen zijn video's uit het archief.",
     "profile": "👤 Uw profiel",
     "orders": "Uw bestellingen. Tik op een bestelling om deze te openen.",
-    "promo": "Stuur de promocode als bericht. De korting geldt voor uw volgende aankoop.",
     "help": "Heeft u vragen? Stuur de manager een bericht.",
     "videos": "🎬 Video's kopen\n\nOns archief bevat meer dan 5000 unieke video's.\n\nKies het aantal:",
     "video_count": "✍️ Stuur het aantal video's als bericht.",
     "video_bought": "✅ Bedankt voor je aankoop!",
     "my_videos": "🎬 Je video's, nieuwste eerst:",
     "pay": "Kies een betaalmethode. Na betaling start de levering automatisch.",
-    "pay_invoice": "Tik op «Naar betaling» — na betaling komt de bestelling automatisch hier binnen."
+    "pay_invoice": "Tik op «Naar betaling» — na betaling komt de bestelling automatisch hier binnen.",
+    "promo_ask": "🏷 Stuur de promocode als bericht."
   },
   "buttons": {
     "🎰 Испытать удачу": "🎰 Beproef je geluk",
@@ -20,7 +20,6 @@
     "⬅️ Назад": "⬅️ Terug",
     "📜 История заказов": "📜 Bestelgeschiedenis",
     "🏠 В главное меню": "🏠 Hoofdmenu",
-    "🎟 Активация промокода": "🎟 Promocode verzilveren",
     "🌐 Язык": "🌐 Taal",
     "💳 Перейти к оплате": "💳 Naar betaling",
     "🔄 Проверить оплату": "🔄 Betaling controleren",
@@ -30,11 +29,13 @@
     "🎬 Мои видео": "🎬 Mijn video's",
     "✍️ Своё количество": "✍️ Eigen aantal",
     "⭐ Оплатить звёздами": "⭐ Betalen met sterren",
-    "💲 Оплатить CryptoBot": "💲 Betalen met CryptoBot"
+    "💲 Оплатить CryptoBot": "💲 Betalen met CryptoBot",
+    "🎁 Получить бесплатно": "🎁 Gratis ontvangen",
+    "🏷 Ввести промокод": "🏷 Promocode invoeren",
+    "✖️ Убрать промокод": "✖️ Promocode verwijderen"
   },
   "messages": {
     "ID:": "ID:",
-    "{code} (скидка {size})": "{code} ({size} korting)",
     "Ваш товар:": "Uw product:",
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
     "Заказ не найден.": "Bestelling niet gevonden.",
@@ -47,14 +48,10 @@
     "Не удалось создать счёт. Попробуйте через минуту.": "De factuur kon niet worden aangemaakt. Probeer het over een minuut.",
     "Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.": "De betaling is nog niet binnen. Heeft u al betaald, wacht dan een paar minuten.",
     "Оплачено: {amount}": "Betaald: {amount}",
-    "Откройте «Активация промокода», чтобы ввести другой.": "Open «🎟 Promocode verzilveren» om een andere in te voeren.",
     "Платёжная система не отвечает. Проверьте чуть позже.": "Het betaalsysteem reageert niet. Controleer het later opnieuw.",
     "Покупок:": "Aankopen:",
     "Пользуйтесь кнопками под сообщениями или нажмите /start.": "Gebruik de knoppen onder de berichten of druk op /start.",
-    "Промокод {promo} активирован на следующую покупку.": "Promocode {promo} is geactiveerd voor uw volgende aankoop.",
     "Промокод закончился.": "Deze promocode is op.",
-    "Промокод на следующую покупку:": "Promocode voor de volgende aankoop:",
-    "Промокоды сейчас не принимаются.": "Promocodes worden momenteel niet geaccepteerd.",
     "Слишком часто. Подождите пару секунд и нажмите ещё раз.": "Te vaak. Wacht een paar seconden en tik opnieuw.",
     "Срок действия промокода истёк.": "Deze promocode is verlopen.",
     "Срок счёта истёк. Создайте новый в магазине.": "De factuur is verlopen. Maak een nieuwe aan in de winkel.",
@@ -75,9 +72,7 @@
     "⌛️ Срок промокода истёк.": "⌛️ De promocode is verlopen.",
     "⏳ Сгорит через: {time}": "⏳ Verloopt over: {time}",
     "✅ Промокод использован. Спасибо за покупку!": "✅ Promocode gebruikt. Bedankt voor je aankoop!",
-    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать, и вставьте его в «Профиль → 🎟 Активация промокода» перед оплатой.": "🎁 Speciaal voor jou — {discount} korting op je eerste aankoop!\n\nTik op de promocode hieronder om hem te kopiëren en plak hem vóór het betalen in «Profiel → 🎟 Promocode verzilveren».",
     "🎟 Ваш промокод: {code}": "🎟 Je promocode: {code}",
-    "🎟 Ввести промокод": "🎟 Promocode invoeren",
     "🏠 В меню": "🏠 Menu",
     "🏠 Начать сначала": "🏠 Opnieuw beginnen",
     "Игра сейчас недоступна.": "Het spel is nu niet beschikbaar.",
@@ -111,6 +106,12 @@
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Deze knop werkt alleen op het factuurscherm. Open de betaling opnieuw.",
     "Это платёжный бот магазина @{shop}. Оплатить покупку звёздами можно в магазине: выберите товар и нажмите «⭐ Оплатить звёздами».": "Dit is de betaalbot van de winkel @{shop}. U kunt een aankoop met sterren betalen in de winkel: kies een artikel en tik op «⭐ Betalen met sterren».",
     "Этот товар больше недоступен.": "Dit artikel is niet meer beschikbaar.",
-    "отменён": "geannuleerd"
+    "отменён": "geannuleerd",
+    "Промокод выключен.": "Deze promocode is uitgeschakeld.",
+    "Этот промокод не действует для этого раздела.": "Deze promocode geldt niet voor dit onderdeel.",
+    "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Te veel onjuiste pogingen. Probeer het over {minutes} min. opnieuw.",
+    "Этот заказ не бесплатный: выберите способ оплаты.": "Deze bestelling is niet gratis: kies een betaalmethode.",
+    "🏷 Промокод {code}: −{percent}%": "🏷 Promocode {code}: −{percent}%",
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Speciaal voor jou — {discount} korting op je eerste aankoop!\n\nTik op de promocode hieronder om hem te kopiëren. Tik op het betaalscherm op «🏷 Promocode invoeren» en plak hem."
   }
 }

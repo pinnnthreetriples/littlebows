@@ -1,7 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.games import GameRepo
-from shop_bot.repos.generic import GenericRepo
 from shop_bot.repos.invoices import InvoiceRepo
 from shop_bot.repos.notices import NoticeRepo
 from shop_bot.repos.orders import OrderRepo
@@ -24,7 +23,6 @@ class Uow:
         self.invoices = InvoiceRepo(session)
         self.stars_payments = StarsPaymentRepo(session)
         self.settings = SettingsRepo(session)
-        self.generic = GenericRepo(session)
         self.stats = StatsRepo(session)
         self.notices = NoticeRepo(session)
         self.games = GameRepo(session)

@@ -64,7 +64,7 @@ def _timer_text(notice: AutoNotice) -> str:
     )
 
 
-async def _promo_text(ctx: Ctx, notice: AutoNotice) -> str:
+def _promo_text(notice: AutoNotice) -> str:
     if notice.promo_value <= 0:
         return "🎟 Промокод: нет (скидка 0 — уведомление без промокода)."
     lines = [
@@ -73,8 +73,6 @@ async def _promo_text(ctx: Ctx, notice: AutoNotice) -> str:
         "✏️ В тексте уведомления напишите {discount} — бот подставит туда этот размер скидки.",
         _timer_text(notice),
     ]
-    if not await ctx.uow.settings.get_bool("promo_enabled"):
-        lines.append("⚠️ Промокоды выключены в «⚙️ Настройки» — бот не примет и этот код.")
     return "\n".join(lines)
 
 
@@ -84,7 +82,7 @@ async def item_panel(ctx: Ctx, notice: AutoNotice) -> Rendered:
         [
             f"🔔 «{notice.title}»\n{state}",
             rules.describe(notice, ctx.config.tz),
-            await _promo_text(ctx, notice),
+            _promo_text(notice),
             await _stats(ctx, notice),
         ]
     )
@@ -119,13 +117,7 @@ async def _item_rows(ctx: Ctx, notice: AutoNotice) -> Rows:
 
 def _promo_rows(notice: AutoNotice) -> Rows:
     nid = notice.id
-    kind = "в %" if notice.promo_kind == "percent" else "в $"
-    rows: Rows = [
-        [
-            cb(f"🎟 Скидка: {rules.promo_size(notice)}", _go("field", nid, "promo_value")),
-            cb(f"Скидка {kind}", _go("kind", nid)),
-        ]
-    ]
+    rows: Rows = [[cb(f"🎟 Скидка: {rules.promo_size(notice)}", _go("field", nid, "promo_value"))]]
     if notice.promo_value > 0:
         rows.append(
             [
@@ -209,13 +201,6 @@ def _stop(_ctx: Ctx, notice: AutoNotice, data: AdmCb) -> str:
     return "Условие изменено"
 
 
-def _kind(_ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> str:
-    notice.promo_kind = "fixed" if notice.promo_kind == "percent" else "percent"
-    if notice.promo_kind == "percent":
-        notice.promo_value = min(notice.promo_value, 100)
-    return "Скидка в процентах" if notice.promo_kind == "percent" else "Скидка в долларах"
-
-
 def _timer(_ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> str:
     notice.timer = not notice.timer
     return "Таймер включён" if notice.timer else "Таймер выключен"
@@ -226,7 +211,6 @@ SWITCHES: dict[str, Callable[[Ctx, AutoNotice, AdmCb], str]] = {
     "toggle": _toggle,
     "audience": _audience,
     "stop": _stop,
-    "kind": _kind,
     "timer": _timer,
 }
 

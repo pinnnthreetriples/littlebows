@@ -10,7 +10,6 @@ LABELS = {
     "label_id": mark("ID:"),
     "label_tag": mark("Тег:"),
     "label_purchases": mark("Покупок:"),
-    "label_promo": mark("Промокод на следующую покупку:"),
 }
 
 

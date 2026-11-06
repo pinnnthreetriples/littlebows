@@ -14,8 +14,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.messages import edit_by_id, send
-from shop_bot.services.notices.rules import local
 from shop_bot.services.notices.view import render, state, ticking
+from shop_bot.services.promo import SCOPES
 from shop_bot.services.render import Rendered
 
 logger = logging.getLogger(__name__)
@@ -54,10 +54,11 @@ async def issue_promo(
     """A one-time code only `user_id` can enter, valid until `ends` (UTC)."""
     promo = PromoCode(
         code=await _new_code(uow, notice.promo_prefix),
-        kind=notice.promo_kind,
-        value=notice.promo_value,
-        expires_at=local(ends, config.tz),
+        percent=notice.promo_value,
+        scopes=list(SCOPES),
+        expires_at=ends,
         max_uses=1,
+        per_user=1,
         active=True,
         owner_id=user_id,
     )

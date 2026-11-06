@@ -50,3 +50,19 @@ class UserRepo:
             await self.session.execute(
                 update(User).where(User.id.in_(user_ids)).values(blocked=True)
             )
+
+    async def clear_promo(self, user_id: int, code: str | None = None) -> bool:
+        """Drops the promo code the user applied (only `code`, when given): True when one was
+        dropped. One statement, so of two simultaneous callers only one gets True."""
+        stmt = update(User).where(User.id == user_id, User.promo_code.is_not(None))
+        if code is not None:
+            stmt = stmt.where(func.upper(User.promo_code) == code.upper())
+        result = await self.session.execute(
+            stmt.values(promo_code=None).execution_options(synchronize_session=False)
+        )
+        if getattr(result, "rowcount", 0) != 1:
+            return False
+        user = await self.session.get(User, user_id)
+        if user is not None:
+            await self.session.refresh(user)  # the row changed behind the loaded object's back
+        return True

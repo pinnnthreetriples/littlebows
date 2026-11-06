@@ -14,6 +14,7 @@ from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.invoices import PAYABLE
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.promo import consume
 
 STARS = "XTR"
 PAYLOAD = re.compile(r"inv-([1-9]\d{0,17})")
@@ -76,6 +77,8 @@ async def settle(uow: Uow, payment_id: int) -> Settled | None:
             stars_charge_id=payment.charge_id,
         )
         problem = "" if claimed else f"счёт №{invoice.id} уже оплачен другим платежом"
+        if claimed:
+            await consume(uow, invoice, utc_now())  # the promo code is used by a paid purchase only
     if problem or invoice is None:
         payment.status = "manual"
         await uow.commit()

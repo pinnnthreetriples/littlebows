@@ -44,7 +44,8 @@ async def test_profile_shows_user_data_and_no_balance(client: Chatter) -> None:
     text = client.text()
     assert "Имя: Тест" in text and f"ID: {USER_ID}" in text and "Тег: @tester" in text
     assert "Покупок: 0" in text and "Баланс" not in text
-    assert {"📜 История заказов", "🎟 Активация промокода", "Назад"} <= set(client.buttons())
+    assert {"📜 История заказов", "Назад"} <= set(client.buttons())
+    assert "🎟 Активация промокода" not in client.buttons()
     assert not {"💳 Пополнить баланс", "🧾 История баланса"} & set(client.buttons())
 
 

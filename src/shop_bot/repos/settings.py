@@ -4,7 +4,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.content import Setting
 
 DEFAULTS: dict[str, str] = {
-    "promo_enabled": "1",
     "cryptobot_enabled": "1",
     "stars_enabled": "1",
     "video_price_cents": "100",
@@ -21,8 +20,6 @@ DEFAULTS: dict[str, str] = {
     "label_tag_entities": "[]",
     "label_purchases": "Покупок:",
     "label_purchases_entities": "[]",
-    "label_promo": "Промокод на следующую покупку:",
-    "label_promo_entities": "[]",
 }
 
 
