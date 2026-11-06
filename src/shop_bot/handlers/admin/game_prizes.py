@@ -18,6 +18,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import editor
 from shop_bot.services.render import Rendered, Rows
 
 
@@ -90,7 +91,7 @@ async def _delete_ask(_ctx: Ctx, prize: GamePrize) -> Rendered:
 
 async def _delete(ctx: Ctx, prize: GamePrize) -> Rendered:
     game = await get_game(ctx, await game_id_of(ctx, prize))
-    await ctx.uow.games.delete_prize(prize.id)
+    await editor.delete_prize(ctx.uow, game, prize)
     screen = await card_panel(ctx, game)
     screen.toast = "Приз удалён"
     return screen

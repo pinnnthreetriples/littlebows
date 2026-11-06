@@ -1,4 +1,7 @@
 // Shared constants and tiny helpers (no side effects).
+import { T, esc } from './i18n.js';
+
+export { esc };
 export const $ = (s, root = document) => root.querySelector(s);
 // Replaces children with parsed markup. Callers pass only static markup or values run through esc().
 export const setHtml = (el, markup) => el.replaceChildren(document.createRange().createContextualFragment(markup));
@@ -9,16 +12,12 @@ export const hhmm = sec => {
   return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 };
 
-export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-));
-
 // rarity 0..3: common / rare / epic / legendary
 export const RAR = [
-  { n: 'Обычный', s: 'Обычный', c: '#8fa3c7' },
-  { n: 'Редкий', s: 'Редкий', c: '#3fa9ff' },
-  { n: 'Эпический', s: 'Эпик', c: '#b65cff' },
-  { n: 'Легендарный', s: 'Легенда', c: '#ffc93c' },
+  { get n() { return T('Обычный'); }, c: '#8fa3c7' },
+  { get n() { return T('Редкий'); }, c: '#3fa9ff' },
+  { get n() { return T('Эпический'); }, c: '#b65cff' },
+  { get n() { return T('Легендарный'); }, c: '#ffc93c' },
 ];
 export const rar = r => RAR[Math.max(0, Math.min(3, r | 0))];
 
@@ -30,9 +29,9 @@ export const TIER_BG = [
 export const tierBg = t => TIER_BG[Math.max(0, Math.min(2, (t.level || 1) - 1))];
 
 export const HINT = {
-  wheel: 'Колесо остановится на вашем призе',
-  dice: 'Сумма очков определяет редкость приза',
-  mines: 'Нажмите «Играть», затем откройте 3 клетки',
+  get wheel() { return T('Колесо остановится на вашем призе'); },
+  get dice() { return T('Сумма очков определяет редкость приза'); },
+  get mines() { return T('Нажмите «Играть», затем откройте 3 клетки'); },
 };
 
 export function shade(hex, a) {

@@ -28,7 +28,8 @@ async def test_api_needs_valid_init_data(web: TestClient) -> None:
 async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sessionmaker) -> None:
     await open_game(sessionmaker, tries=4)
     body = await _state(web)
-    assert set(body) == {"games", "tries", "reminder", "recent_wins"}
+    assert set(body) == {"games", "tries", "reminder", "recent_wins", "admin", "lang", "ui"}
+    assert body["admin"] is False and body["lang"] == "ru"
     assert body["recent_wins"] == []
     assert len(body["games"]) == 3  # wheel, dice and mines come on with their default prizes
     game = next(g for g in body["games"] if g["kind"] == "wheel")

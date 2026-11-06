@@ -16,10 +16,11 @@ from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.play import NoTries, play
 from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
-from shop_bot.services.i18n import mark, t
+from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.pay_screen import payment_screen
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER, STARS_BOT, TASKS, UOW, USER_ID
+from shop_bot.webapp.ui_texts import ui_texts
 
 logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
@@ -27,7 +28,7 @@ BAD_REQUEST = mark("Некорректный запрос.")
 NOT_SENT = mark("Не получилось отправить счёт в чат. Откройте бота и нажмите /start.")
 
 
-async def _body(request: web.Request) -> dict[str, Any]:
+async def body_of(request: web.Request) -> dict[str, Any]:
     try:
         body = await request.json()
     except ValueError:
@@ -46,8 +47,10 @@ def _int(value: object, *, nullable: bool = False) -> int | None:
 
 
 async def get_state(request: web.Request) -> web.Response:
-    now = local_now(request.app[CONFIG])
-    return web.json_response(await state(request[UOW], request[USER_ID], now))
+    config = request.app[CONFIG]
+    body = await state(request[UOW], request[USER_ID], local_now(config))
+    admin = request[USER_ID] in config.admin_ids  # the editor's switch; the endpoints check too
+    return web.json_response({**body, "admin": admin, "lang": current(), "ui": ui_texts()})
 
 
 async def get_last_play(request: web.Request) -> web.Response:
@@ -74,7 +77,7 @@ async def _is_replay(uow: Uow, user_id: int, request_id: str) -> bool:
 
 
 async def post_play(request: web.Request) -> web.Response:
-    body, uow, user_id = await _body(request), request[UOW], request[USER_ID]
+    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     game_id, tier_id = _int(body.get("game_id")), _int(body.get("tier_id"), nullable=True)
     request_id = body.get("request_id")
     if game_id is None or not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
@@ -95,7 +98,7 @@ async def post_buy_tries(request: web.Request) -> web.Response:
     """The Mini App cannot show the bot's payment screen, so the bot puts it in the player's chat
     (in place of the chat's current screen) and the page tells the player to pay there; the tries
     arrive when the invoice is paid, and the page shows them when it is opened again."""
-    body, uow, user_id = await _body(request), request[UOW], request[USER_ID]
+    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     count = _int(body.get("count"))
     if count is None:
         raise Notice(t(BAD_REQUEST))
@@ -112,7 +115,7 @@ async def post_buy_tries(request: web.Request) -> web.Response:
 
 async def post_reminder(request: web.Request) -> web.Response:
     """The player's switch of the «Бесплатная попытка снова доступна» reminder."""
-    body, uow, user_id = await _body(request), request[UOW], request[USER_ID]
+    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     wanted = body.get("on")
     user = await uow.users.get(user_id)
     if not isinstance(wanted, bool) or user is None:

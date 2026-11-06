@@ -3,7 +3,7 @@ and bought ones, the reminder switch and a play's result.
 
 The body of `state` (the contract of GET /api/state):
 
-    games[]: id, kind, title, free_available, free_resets_in (seconds to 00:00 shop time),
+    games[]: id, kind, title (in the player's language), free_available, free_resets_in (seconds to 00:00 shop time),
              tiers[]: id, level, title, prizes[]: id, videos, name (owner's own name in the
              player's language, else «Пусто» / «N видео»), price_cents, chance (0..1), rarity (0..3)
     tries: balance (bought tries), price_cents, price_stars, packs[]: count, cents, stars
@@ -22,8 +22,12 @@ from shop_bot.services.games.play import PlayResult, result_of
 from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import label_of, prize_name, prize_value_cents
 from shop_bot.services.games.roll import gems
+from shop_bot.services.i18n import mark, t
 
 RECENT_WINS = 20
+# The shipped names of the games and of their pool: shown in the player's language; a name the
+# owner has changed is shown as he wrote it.
+DEFAULT_NAMES = (mark("Колесо фортуны"), mark("Кости"), mark("Сапёр"), mark("Призы"))
 
 
 @dataclass(frozen=True)
@@ -48,7 +52,7 @@ async def _tier_json(uow: Uow, tier: GameTier, pool: Pool) -> dict[str, Any]:
         }
         for p in pool.drawable
     ]
-    return {"id": tier.id, "level": tier.level, "title": tier.title, "prizes": prizes}
+    return {"id": tier.id, "level": tier.level, "title": t(tier.title), "prizes": prizes}
 
 
 async def _game_json(uow: Uow, game: Game, day: _Day) -> dict[str, Any]:
@@ -60,7 +64,7 @@ async def _game_json(uow: Uow, game: Game, day: _Day) -> dict[str, Any]:
     return {
         "id": game.id,
         "kind": game.kind,
-        "title": game.title,
+        "title": t(game.title),
         "free_available": game.id not in day.spent,
         "free_resets_in": day.resets_in,
         "tiers": tiers,

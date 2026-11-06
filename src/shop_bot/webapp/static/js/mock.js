@@ -1,0 +1,160 @@
+// The mock server (?mock=1 or no Telegram initData): the same contract as the bot's /api, kept in
+// memory, so the page runs from any static server. Prizes are numbers of videos; the editor's
+// endpoints work on the same pools, so an edit changes the wheel at once.
+import { ApiError } from './errors.js';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const POOLS = {
+  wheel: [[0, 50], [1, 22], [1, 12], [2, 6], [2, 4], [3, 3], [5, 2], [10, 1]],
+  dice: [[0, 50], [1, 30], [2, 12], [3, 5], [5, 2], [10, 1]],
+  mines: [[0, 55], [1, 32], [3, 11], [10, 2]],
+};
+const KINDS = [['wheel', 'Колесо фортуны'], ['dice', 'Кости'], ['mines', 'Сапёр']];
+const SUM_RANGE = [[2, 6], [7, 8], [9, 10], [11, 12]];
+const nameOf = v => (v ? v + ' видео' : 'Пусто');
+const bad = message => new ApiError(400, { error: 'notice', message });
+
+let pid = 1;
+const M = {
+  games: KINDS.map(([kind, title], i) => ({
+    id: i + 1, kind, title, enabled: true, free: true,
+    prizes: POOLS[kind].map(([videos, weight]) => ({ id: pid++, videos, weight, title: null })),
+  })),
+  seen: new Map(), tries: 2, reminder: true, reminderOn: true, stars: 25, cents: 50,
+};
+const WHO = ['Аня', 'Макс', 'Ира', 'Дима', 'Лера', 'Олег', 'Катя', 'Саша'];
+const WINS = [...Array(10)].map((_, i) => ({ who: WHO[i % WHO.length] + '***', product_name: nameOf([1, 2, 1, 3, 1, 5, 2, 1, 10, 1][i]) }));
+let mockPlayId = 0;
+
+const total = g => g.prizes.reduce((s, p) => s + p.weight, 0);
+// rarity 0..3 by the place of the prize among the pool's by videos, as the server does it
+function rarityOf(g, p) {
+  const order = [...g.prizes].sort((a, b) => a.videos - b.videos || a.id - b.id);
+  const n = order.length, rank = order.indexOf(p);
+  return Math.min(3, Math.floor((n > 1 ? rank / (n - 1) : .5) * 4));
+}
+const prizeJson = (g, p) => ({
+  id: p.id, videos: p.videos, weight: p.weight, title: p.title, name: p.title || nameOf(p.videos),
+  price_cents: p.videos * 100, chance: p.weight / total(g), rarity: rarityOf(g, p),
+});
+const publicGame = g => ({
+  id: g.id, kind: g.kind, title: g.title, free_available: g.free, free_resets_in: 3 * 3600 + 25 * 60,
+  tiers: [{ id: g.id, level: 1, title: 'Призы', prizes: g.prizes.map(p => prizeJson(g, p)) }],
+});
+
+const mockState = () => ({
+  games: M.games.filter(g => g.enabled).map(publicGame),
+  tries: {
+    balance: M.tries, price_cents: M.cents, price_stars: M.stars,
+    packs: [1, 5, 10].map(n => ({ count: n, cents: n * M.cents, stars: n * M.stars })),
+  },
+  reminder: { on: M.reminderOn, enabled: M.reminder },
+  recent_wins: WINS, admin: true, lang: 'ru', ui: null,
+});
+
+function mockParams(kind, idx, rarity) {
+  if (kind === 'wheel') return { segment: idx };
+  if (kind === 'mines') return { gems: rarity };
+  const [lo, hi] = SUM_RANGE[rarity], s = lo + Math.floor(Math.random() * (hi - lo + 1));
+  const a = Math.max(1, s - 6) + Math.floor(Math.random() * (Math.min(6, s - 1) - Math.max(1, s - 6) + 1));
+  return { dice: [a, s - a] };
+}
+
+function mockPlay(b) {
+  if (M.seen.has(b.request_id)) return M.seen.get(b.request_id);
+  const game = M.games.find(x => x.id === b.game_id);
+  if (!game) throw bad('Игра не найдена');
+  const free = game.free;
+  if (!free && M.tries <= 0) throw new ApiError(400, { error: 'no_tries', message: 'Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.' });
+  if (free) game.free = false; else M.tries--;
+  let r = Math.random() * total(game), idx = game.prizes.findIndex(p => (r -= p.weight) < 0);
+  if (idx < 0) idx = 0;
+  const prize = prizeJson(game, game.prizes[idx]);
+  const res = {
+    play_id: ++mockPlayId, game_id: game.id, tier_id: game.id, order_id: prize.videos ? 100 + mockPlayId : null,
+    videos: prize.videos, product_name: prize.name, price_cents: prize.price_cents, free,
+    tries: M.tries, rarity: prize.rarity, params: mockParams(game.kind, idx, prize.rarity),
+  };
+  M.seen.set(b.request_id, res);
+  return res;
+}
+
+// The editor below follows the rules of services/games/editor.py.
+const gameJson = g => ({
+  id: g.id, kind: g.kind, title: g.title, enabled: g.enabled, min_sectors: g.kind === 'wheel' ? 2 : 1,
+  average: g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g),
+  prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; return j; }),
+});
+const editorJson = () => ({
+  games: M.games.map(gameJson), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder,
+});
+const playable = g => g.prizes.some(p => p.videos > 0);
+const range = (v, lo, hi, label) => {
+  if (!Number.isInteger(v) || v < lo || v > hi) throw bad(`${label}: целое число от ${lo} до ${hi}.`);
+  return v;
+};
+const findPrize = id => {
+  for (const g of M.games) { const p = g.prizes.find(x => x.id === id); if (p) return [g, p]; }
+  throw bad('Приз не найден.');
+};
+const cleanTitle = t => {
+  if (t == null) return null;
+  if (typeof t !== 'string' || t.trim().length > 40) throw bad('Название — не длиннее 40 символов.');
+  return t.trim() || null;
+};
+
+function editPrize(g, p, b) {
+  const keep = { ...p };
+  if ('videos' in b) p.videos = range(b.videos, 0, 100, 'Видео');
+  if ('weight' in b) p.weight = range(b.weight, 1, 10000, 'Вес');
+  if ('title' in b) p.title = cleanTitle(b.title);
+  if (g.enabled && !playable(g)) { Object.assign(p, keep); throw bad('Нельзя: в включённой игре должен остаться приз с видео.'); }
+}
+
+function editorCall(method, path, b) {
+  let m = path.match(/^\/api\/admin\/games\/(\d+)\/prizes$/);
+  if (m) {
+    const g = M.games.find(x => x.id === +m[1]);
+    g.prizes.push({ id: pid++, videos: range(b.videos, 0, 100, 'Видео'), weight: range(b.weight, 1, 10000, 'Вес'), title: cleanTitle(b.title) });
+    return { game: gameJson(g) };
+  }
+  if ((m = path.match(/^\/api\/admin\/games\/(\d+)$/))) {
+    const g = M.games.find(x => x.id === +m[1]);
+    if (b.enabled && !playable(g)) throw bad('Нельзя включить: добавьте хотя бы один приз с видео.');
+    g.enabled = b.enabled;
+    return { game: gameJson(g) };
+  }
+  if ((m = path.match(/^\/api\/admin\/prizes\/(\d+)(\/move)?$/))) {
+    const [g, p] = findPrize(+m[1]);
+    if (m[2]) {
+      const i = g.prizes.indexOf(p), j = i + (b.direction === 'up' ? -1 : 1);
+      if (g.prizes[j]) [g.prizes[i], g.prizes[j]] = [g.prizes[j], g.prizes[i]];
+    } else if (method === 'DELETE') {
+      const least = g.kind === 'wheel' ? 2 : 1;
+      if (g.prizes.length <= least) throw bad(`Нельзя: в игре должно остаться не меньше ${least} призов.`);
+      g.prizes.splice(g.prizes.indexOf(p), 1);
+      if (g.enabled && !playable(g)) { g.prizes.push(p); throw bad('Нельзя: в включённой игре должен остаться приз с видео.'); }
+    } else editPrize(g, p, b);
+    return { game: gameJson(g) };
+  }
+  if (path === '/api/admin/settings') {
+    if ('price_stars' in b) M.stars = range(b.price_stars, 1, 100000, 'Цена в Stars');
+    if ('price_cents' in b) M.cents = range(b.price_cents, 1, 10000000, 'Цена в центах');
+    if ('reminder_enabled' in b) M.reminder = b.reminder_enabled;
+    return { tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder };
+  }
+  return null;
+}
+
+export async function mockCall(method, path, body) {
+  await sleep(250);
+  if (path === '/api/state') return mockState();
+  if (path === '/api/plays/last') return null;
+  if (path === '/api/play') return mockPlay(body);
+  if (path === '/api/tries/buy') { M.tries += body.count; return { sent: true }; }
+  if (path === '/api/reminder') { M.reminderOn = body.on; return { on: body.on }; }
+  if (path === '/api/admin/editor') return editorJson();
+  const done = path.startsWith('/api/admin/') ? editorCall(method, path, body || {}) : null;
+  if (done) return done;
+  throw new ApiError(404, { error: 'notice', message: 'Не найдено' });
+}

@@ -1,0 +1,148 @@
+"""The owner's editor of the games, inside the Mini App: /api/admin/*.
+
+Only admins get here: api_guard answers 403 to anyone else before a handler runs. Every
+change goes through services/games/editor.py, the same functions the bot's «🎮 Игры» uses. A
+change answers with the game as it is now, so the page redraws from the answer."""
+
+from typing import Any
+
+from aiohttp import web
+
+from shop_bot.db.models.games import Game
+from shop_bot.repos.uow import Uow
+from shop_bot.services.errors import Notice
+from shop_bot.services.games import editor
+from shop_bot.services.games.admin_view import editor_state, game_json, settings_json
+from shop_bot.webapp.api import body_of
+from shop_bot.webapp.keys import CONFIG, MAKER, UOW
+
+VIDEOS = (0, 100)
+WEIGHT = (1, 10_000)
+TITLE_MAX = 40
+STARS = (1, 100_000)
+CENTS = (1, 10_000_000)
+MOVES = {"up": -1, "down": 1}
+BAD = "Некорректный запрос."
+
+
+def _int(body: dict[str, Any], key: str, low_high: tuple[int, int], label: str) -> int:
+    value = body[key]
+    low, high = low_high
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise Notice(f"{label}: целое число от {low} до {high}.")
+    return value
+
+
+def _title(value: object) -> str | None:
+    """The prize's own name; empty or null gives it back to «Пусто» / «N видео»."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value.strip()) > TITLE_MAX:
+        raise Notice(f"Название — не длиннее {TITLE_MAX} символов.")
+    return value.strip() or None
+
+
+def _known(body: dict[str, Any], *keys: str) -> None:
+    if not body or not set(body) <= set(keys):
+        raise Notice(BAD)
+
+
+def _id(request: web.Request, name: str) -> int:
+    raw = request.match_info[name]
+    if not raw.isdigit():
+        raise Notice(BAD)
+    return int(raw)
+
+
+async def _game(uow: Uow, request: web.Request) -> Game:
+    return await editor.game_of(uow, _id(request, "game_id"))
+
+
+def _game_answer(body: dict[str, Any]) -> web.Response:
+    return web.json_response({"game": body})
+
+
+async def get_editor(request: web.Request) -> web.Response:
+    return web.json_response(await editor_state(request[UOW]))
+
+
+async def add_prize(request: web.Request) -> web.Response:
+    uow, body = request[UOW], await body_of(request)
+    game = await _game(uow, request)
+    _known(body, "videos", "weight", "title")
+    if not {"videos", "weight"} <= set(body):
+        raise Notice(BAD)
+    title = _title(body.get("title"))
+    prize = await editor.add_prize(
+        uow,
+        game,
+        _int(body, "videos", VIDEOS, "Видео"),
+        _int(body, "weight", WEIGHT, "Вес"),
+    )
+    if title:
+        await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
+    return _game_answer(await game_json(uow, game))
+
+
+async def patch_game(request: web.Request) -> web.Response:
+    uow, body = request[UOW], await body_of(request)
+    game = await _game(uow, request)
+    _known(body, "enabled")
+    if not isinstance(body["enabled"], bool):
+        raise Notice(BAD)
+    await editor.set_enabled(uow, game, body["enabled"])
+    return _game_answer(await game_json(uow, game))
+
+
+async def patch_prize(request: web.Request) -> web.Response:
+    uow, body = request[UOW], await body_of(request)
+    game, prize = await editor.prize_of(uow, _id(request, "prize_id"))
+    _known(body, "videos", "weight", "title")
+    videos = _int(body, "videos", VIDEOS, "Видео") if "videos" in body else None
+    weight = _int(body, "weight", WEIGHT, "Вес") if "weight" in body else None
+    title = _title(body["title"]) if "title" in body else prize.title
+    await editor.edit_prize(uow, game, prize, videos, weight)
+    if "title" in body:
+        await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
+    return _game_answer(await game_json(uow, game))
+
+
+async def delete_prize(request: web.Request) -> web.Response:
+    uow = request[UOW]
+    game, prize = await editor.prize_of(uow, _id(request, "prize_id"))
+    await editor.delete_prize(uow, game, prize)
+    return _game_answer(await game_json(uow, game))
+
+
+async def move_prize(request: web.Request) -> web.Response:
+    uow, body = request[UOW], await body_of(request)
+    game, prize = await editor.prize_of(uow, _id(request, "prize_id"))
+    _known(body, "direction")
+    if body["direction"] not in MOVES:
+        raise Notice(BAD)
+    await editor.move_prize(uow, prize, MOVES[body["direction"]])
+    return _game_answer(await game_json(uow, game))
+
+
+async def patch_settings(request: web.Request) -> web.Response:
+    uow, body = request[UOW], await body_of(request)
+    _known(body, "price_stars", "price_cents", "reminder_enabled")
+    stars = _int(body, "price_stars", STARS, "Цена в Stars") if "price_stars" in body else None
+    cents = _int(body, "price_cents", CENTS, "Цена в центах") if "price_cents" in body else None
+    await editor.set_try_price(uow, stars, cents)
+    if "reminder_enabled" in body:
+        if not isinstance(body["reminder_enabled"], bool):
+            raise Notice(BAD)
+        await editor.set_reminder(uow, body["reminder_enabled"])
+    return web.json_response(await settings_json(uow))
+
+
+def add_routes(app: web.Application) -> None:
+    router = app.router
+    router.add_get("/api/admin/editor", get_editor)
+    router.add_post("/api/admin/games/{game_id}/prizes", add_prize)
+    router.add_patch("/api/admin/games/{game_id}", patch_game)
+    router.add_patch("/api/admin/prizes/{prize_id}", patch_prize)
+    router.add_delete("/api/admin/prizes/{prize_id}", delete_prize)
+    router.add_post("/api/admin/prizes/{prize_id}/move", move_prize)
+    router.add_patch("/api/admin/settings", patch_settings)
