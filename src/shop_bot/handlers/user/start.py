@@ -4,12 +4,9 @@ from aiogram.types import Message
 
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.context import Ctx, make_ctx, run
-from shop_bot.keyboards.builder import reply_keyboard
 from shop_bot.services.commands import START_WORDS
-from shop_bot.services.live_screen import hint
 
 ADMIN_BUTTON = "⚙️ Админка"
-ADMIN_NOTE = "Вы администратор: управление магазином — по кнопке «⚙️ Админка» внизу."
 
 
 async def _register(ctx: Ctx, message: Message, args: str) -> User:
@@ -23,10 +20,6 @@ async def _register(ctx: Ctx, message: Message, args: str) -> User:
     return record
 
 
-async def admin_note(ctx: Ctx) -> None:
-    await hint(ctx.bot, ctx.user_id, ADMIN_NOTE, reply_markup=reply_keyboard(ADMIN_BUTTON))
-
-
 async def _restart(message: Message, data: dict[str, object], args: str, *, pick: bool) -> None:
     ctx = make_ctx(message, data)
     record = await _register(ctx, message, args)
@@ -37,8 +30,6 @@ async def _restart(message: Message, data: dict[str, object], args: str, *, pick
         await run(message, ctx, "language", fresh=True)
         return
     await run(message, ctx, "main", fresh=True)
-    if data.get("is_admin"):  # a new screen clears earlier hints, so the note goes out last
-        await admin_note(ctx)
 
 
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:

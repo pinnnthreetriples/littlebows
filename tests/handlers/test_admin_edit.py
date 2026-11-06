@@ -55,10 +55,10 @@ async def test_text_button_sends_current_text_to_copy(
 async def test_button_text_prompt_sends_current_label(admin: Chatter) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("3. 💬 Поддержка")
     await admin.press("✏️ Текст")
     sent = [c for c in admin.session.calls if type(c).__name__ == "SendMessage"]
-    assert sent[-2].text == "❓ Помощь"
+    assert sent[-2].text == "💬 Поддержка"
     assert "скопируйте" in admin.text()
 
 
@@ -80,7 +80,7 @@ async def test_copy_message_is_removed_after_cancel_and_after_input(admin: Chatt
     await admin.press("Отмена")
     assert copy in _deleted(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("3. 💬 Поддержка")
     await admin.press("✏️ Текст")
     copy = _copy_id(admin)
     assert copy not in _deleted(admin)
@@ -134,18 +134,18 @@ async def test_button_color_link_and_delete(
 ) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("3. 💬 Поддержка")
     await admin.press("🎨 Цвет")
     await admin.press("красная")
     await admin.press("🔗 Действие")
     await admin.press("🔗 Ссылка")
     await admin.say("@new_admin")
     screen = await _main_screen(sessionmaker)
-    button = next(b for b in screen.buttons if b.text == "❓ Помощь")
+    button = next(b for b in screen.buttons if b.text == "💬 Поддержка")
     assert (button.style, button.action) == ("danger", "url:https://t.me/new_admin")
     await admin.press("🗑 Удалить")
     await admin.press("Да, удалить")
-    assert all(b.text != "❓ Помощь" for b in (await _main_screen(sessionmaker)).buttons)
+    assert all(b.text != "💬 Поддержка" for b in (await _main_screen(sessionmaker)).buttons)
 
 
 async def test_added_button_appears_for_client(
@@ -157,7 +157,7 @@ async def test_added_button_appears_for_client(
     await admin.press("✏️ Текст")
     await admin.say("Акции")
     await client.say("/start")
-    assert "Акции" in client.buttons()
+    assert "Акции" in [key for row in client.menu() for key in row]
 
 
 async def test_edit_rows_toggle_from_admin_menu(admin: Chatter) -> None:
@@ -180,20 +180,20 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
     await admin.press("⬅️ В админку")
     assert admin.text().startswith("⚙️ Админка магазина")
     await admin.press("🏠 Открыть магазин")
-    assert "🎰 Испытать удачу" in admin.buttons()
+    assert admin.text().startswith("Добро пожаловать") and "✏️ Текст" in admin.buttons()
 
 
 async def test_screen_hub_groups_text_photo_and_buttons(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    await admin.press("История заказов")
-    assert admin.text().startswith("Экран «История заказов»")
+    await admin.press("Мой архив")
+    assert admin.text().startswith("Экран «Мой архив»")
     assert {"✏️ Текст", "🖼 Картинка", "🔘 Кнопки экрана"} <= set(admin.buttons())
     await admin.press("🔘 Кнопки экрана")
-    assert "⚙️ Заказы в истории" in admin.buttons()  # a button the bot builds itself
-    await admin.press("⚙️ Заказы в истории")
+    assert "⚙️ Стрелка вправо" in admin.buttons()  # a button the bot builds itself
+    await admin.press("⚙️ Стрелка вправо")
     await admin.press("⬅️ К кнопкам экрана")
-    assert admin.text().startswith("Кнопки экрана «История заказов»")
+    assert admin.text().startswith("Кнопки экрана «Мой архив»")
 
 
 async def test_screen_text_can_be_removed(admin: Chatter, client: Chatter, sessionmaker) -> None:
@@ -205,7 +205,7 @@ async def test_screen_text_can_be_removed(admin: Chatter, client: Chatter, sessi
         assert screen is not None and screen.text == ""
     await client.say("/start")
     assert client.text() == "⠀"
-    assert "🎰 Испытать удачу" in client.buttons()
+    assert client.menu()[0][0] == "🎬 Купить видео"
 
 
 async def test_dash_clears_text_after_preview(admin: Chatter, sessionmaker) -> None:
@@ -229,15 +229,15 @@ async def test_removed_text_survives_telegram_refusal(admin: Chatter, sessionmak
     await admin.press("✏️ Текст")
     await admin.press("🧹 Убрать текст")
     assert admin.text() == "·"
-    assert "🎰 Испытать удачу" in admin.buttons()
+    assert "✏️ Текст" in admin.buttons()
     async with sessionmaker() as session:
         screen = await Uow(session).screens.get("main")
         assert screen is not None and screen.text == ""
 
 
-async def _help_button(maker: async_sessionmaker):
+async def _support_button(maker: async_sessionmaker):
     screen = await _main_screen(maker)
-    return next(b for b in screen.buttons if b.text == "❓ Помощь")
+    return next(b for b in screen.buttons if b.text == "💬 Поддержка")
 
 
 async def test_button_can_open_existing_and_new_screen(
@@ -245,25 +245,25 @@ async def test_button_can_open_existing_and_new_screen(
 ) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("3. 💬 Поддержка")
     await admin.press("🔗 Действие")
     await admin.press("⚙️ Действие бота")
-    await admin.press("Профиль")
-    button = await _help_button(sessionmaker)
-    assert button.action == "sys:profile"
+    await admin.press("Мой архив")
+    button = await _support_button(sessionmaker)
+    assert button.action == "sys:archive"
     await admin.press("🔗 Действие")
     await admin.press("📄 Открыть экран")
     await admin.press("➕ Новый экран")
-    button = await _help_button(sessionmaker)
+    button = await _support_button(sessionmaker)
     key = button.action.removeprefix("screen:")
     async with sessionmaker() as session:
         new = await Uow(session).screens.get(key)
-    assert new is not None and new.title == "Помощь"
+    assert new is not None and new.title == "Поддержка"
     await client.say("/start")
-    await client.press("❓ Помощь")
-    assert client.text() == "Помощь" and "⬅️ Назад" in client.buttons()
+    await client.tap("💬 Поддержка")
+    assert client.text() == "Поддержка" and "⬅️ Назад" in client.buttons()
     await client.press("⬅️ Назад")
-    assert "❓ Помощь" in client.buttons()
+    assert "💬 Поддержка" in [key for row in client.menu() for key in row]
 
 
 def _styles(chatter: Chatter) -> dict[str, str | None]:
@@ -289,10 +289,10 @@ async def test_admin_buttons_are_red_and_shop_buttons_keep_their_look(
 async def test_color_picker_keeps_plain_option_uncoloured(admin: Chatter) -> None:
     await _open_main(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
-    assert _styles(admin)["❓ Помощь"] is None  # the sample shows the button's real look
+    await admin.press("3. 💬 Поддержка")
+    assert _styles(admin)["💬 Поддержка"] is None  # the sample shows the button's real look
     await admin.press("🎨 Цвет")
     styles = _styles(admin)
     assert styles["обычная"] is None and styles["синяя"] == "primary"
     await admin.press("обычная")
-    assert _styles(admin)["❓ Помощь"] is None
+    assert _styles(admin)["💬 Поддержка"] is None

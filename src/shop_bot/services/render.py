@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from itertools import groupby
 from typing import Protocol
 
-from aiogram.types import MessageEntity
+from aiogram.types import MessageEntity, ReplyKeyboardMarkup
 
 from shop_bot.keyboards.callbacks import NavCb, SysCb
 from shop_bot.services.i18n import button_label
@@ -37,6 +37,9 @@ class Rendered:
     fresh: bool = False
     toast: str | None = None  # shown over the button press that opened this screen
     live: str | None = None  # names a screen the bot keeps editing while it is the current one
+    # The menu under the chat. It rides on the screen's own message when that has no buttons;
+    # otherwise a short note carries it (handlers/ui.py).
+    reply_keyboard: ReplyKeyboardMarkup | None = None
 
 
 class ButtonLike(Protocol):

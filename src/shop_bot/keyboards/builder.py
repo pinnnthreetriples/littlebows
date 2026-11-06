@@ -87,9 +87,16 @@ def nav_row(current: int, total: int, prev_cb: str, next_cb: str) -> list[BtnSpe
     ]
 
 
-def reply_keyboard(label: str) -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text=label, style="danger")]],
-        resize_keyboard=True,
-        is_persistent=True,
-    )
+def main_keyboard(rows: Rows, admin_label: str | None = None) -> ReplyKeyboardMarkup:
+    """The menu under the chat: a key for every button of the «main» screen, in its rows.
+    An admin gets one more row, for the admin panel."""
+    keys = [
+        [
+            KeyboardButton(text=button_text(s), style=s.style, icon_custom_emoji_id=s.icon)
+            for s in row
+        ]
+        for row in rows
+    ]
+    if admin_label:
+        keys.append([KeyboardButton(text=admin_label, style="danger")])
+    return ReplyKeyboardMarkup(keyboard=keys, resize_keyboard=True, is_persistent=True)

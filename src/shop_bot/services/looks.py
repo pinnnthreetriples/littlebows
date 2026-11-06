@@ -7,18 +7,16 @@ LOOKS: dict[str, str] = {
     "pager_prev": "Стрелка влево",
     "pager_count": "Номер страницы (1 / 2)",
     "pager_next": "Стрелка вправо",
-    "orders": "Заказы в истории",
 }
 LOOK_SCREENS: dict[str, tuple[str, ...]] = {
-    "pager_prev": ("my_videos", "orders"),
-    "pager_count": ("my_videos", "orders"),
-    "pager_next": ("my_videos", "orders"),
-    "orders": ("orders",),
+    "pager_prev": ("archive",),
+    "pager_count": ("archive",),
+    "pager_next": ("archive",),
 }
 DEFAULT_STYLES: dict[str, str] = {}
 DEFAULT_TEXTS = {"pager_prev": "◀️", "pager_next": "▶️"}
 FALLBACK = {"pager_prev": "pager", "pager_count": "pager", "pager_next": "pager"}
-SLOT_LOOKS = {"orders": "orders"}
+SLOT_LOOKS: dict[str, str] = {}
 
 
 def style_key(look: str) -> str:

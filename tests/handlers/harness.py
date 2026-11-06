@@ -22,6 +22,8 @@ from aiogram.types import (
     User,
 )
 
+from shop_bot.handlers.ui import MENU_NOTE
+
 USER_ID = 1001
 TEST_TOKEN = "1:test"  # noqa: S105
 ADMIN_ID = 42
@@ -30,10 +32,10 @@ SIDE_MESSAGES = {"SendVideo"}  # sent under the screen; never the screen the tes
 INVOICE_LINK = "https://t.me/$stars-invoice"
 
 
-def _is_reply_keyboard(method: TelegramMethod[Any]) -> bool:
-    """A note that carries the reply keyboard is not the screen the tests look at."""
+def _is_menu_note(method: TelegramMethod[Any]) -> bool:
+    """The note that carries the menu under an admin's edit rows is not the screen tests look at."""
     markup = getattr(method, "reply_markup", None)
-    return isinstance(markup, ReplyKeyboardMarkup)
+    return isinstance(markup, ReplyKeyboardMarkup) and getattr(method, "text", None) == MENU_NOTE
 
 
 class RecordingSession(BaseSession):
@@ -113,7 +115,7 @@ class Chatter:
         update = Update(update_id=next(self._updates), **payload)
         await self.dp.feed_update(self.bot, update)
         for method in self.session.calls[before:]:
-            if type(method).__name__ in MESSAGE_METHODS and not _is_reply_keyboard(method):
+            if type(method).__name__ in MESSAGE_METHODS and not _is_menu_note(method):
                 self.last = self.session._message_for(method)
         if self.auto_lang and self.auto_lang in self.buttons():
             await self.press(self.auto_lang)
@@ -186,6 +188,19 @@ class Chatter:
             id="q", from_user=self._user(), chat_instance="ci", data=data, message=self.last
         )
         await self._feed(callback_query=query)
+
+    def menu(self) -> list[list[str]]:
+        """The keys of the menu under the chat, as the last message that set one shows them."""
+        for method in reversed(self.session.calls):
+            markup = getattr(method, "reply_markup", None)
+            if isinstance(markup, ReplyKeyboardMarkup) and method.chat_id == self.user_id:
+                return [[key.text for key in row] for row in markup.keyboard]
+        return []
+
+    async def tap(self, label: str) -> None:
+        """Presses a key of the menu under the chat: the bot receives its label as a message."""
+        assert label in [key for row in self.menu() for key in row], f"{label!r} not in the menu"
+        await self.say(label)
 
     def buttons(self) -> list[str]:
         markup = self.last.reply_markup if self.last else None

@@ -43,18 +43,18 @@ async def test_games_screen_opens_the_mini_app(
 ) -> None:
     await _enable_wheel(sessionmaker)
     await client.say("/start")
-    await client.press("🎰 Испытать удачу")
+    await client.tap("🍀 Зона удачи")
     assert client.text().startswith("🎰 Испытай удачу")
     assert "Игры скоро" not in client.text()
     assert _web_apps(client) == [("🎮 Играть", URL)]
     assert "Назад" in client.buttons()
     await client.press("Назад")
-    assert "🎰 Испытать удачу" in client.buttons()
+    assert client.text().startswith("Добро пожаловать")
 
 
 async def test_no_enabled_game_means_no_play_button(client: Chatter) -> None:
     await client.say("/start")
-    await client.press("🎰 Испытать удачу")
+    await client.tap("🍀 Зона удачи")
     assert "Игры скоро появятся" in client.text()
     assert _web_apps(client) == []
     assert client.buttons() == ["Назад"]
@@ -65,7 +65,7 @@ async def test_an_enabled_game_without_prizes_has_no_play_button(
 ) -> None:
     await _enable_wheel(sessionmaker, prize=False)
     await client.say("/start")
-    await client.press("🎰 Испытать удачу")
+    await client.tap("🍀 Зона удачи")
     assert "Игры скоро появятся" in client.text()
     assert _web_apps(client) == []
 
@@ -76,6 +76,6 @@ async def test_no_address_means_no_play_button(
     await _enable_wheel(sessionmaker)
     config.webapp_url = ""
     await client.say("/start")
-    await client.press("🎰 Испытать удачу")
+    await client.tap("🍀 Зона удачи")
     assert "Игры скоро появятся" in client.text()
     assert _web_apps(client) == []

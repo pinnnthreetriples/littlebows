@@ -39,7 +39,7 @@ async def _archive(maker) -> None:
 
 async def _pay_crypto(client: Chatter, count: str) -> None:
     await client.say("/start")
-    await client.press("🎬 Купить видео")
+    await client.tap("🎬 Купить видео")
     await client.press("✍️ Своё количество")
     await client.say(count)
     await client.press("💲 Оплатить CryptoBot")

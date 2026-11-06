@@ -58,7 +58,7 @@ async def test_the_free_play_gives_the_videos_once_then_refuses(uow: Uow) -> Non
     assert order is not None
     assert (order.source, order.total_cents, order.status) == ("game", 0, "delivered")
     assert order.content.splitlines() == LINKS[:2]
-    assert await uow.videos.bought(USER, 10, 0) == [LINKS[1], LINKS[0]]
+    assert [url for url, _ in await uow.videos.issued(USER)] == [LINKS[1], LINKS[0]]
     with pytest.raises(Notice, match="Бесплатная попытка"):
         await play(uow, USER, game_id, None, "f2", NOW, _rng())
     assert await _counts(uow) == (1, 1)
@@ -83,7 +83,7 @@ async def test_a_paid_play_is_not_available_yet(uow: Uow) -> None:
     with pytest.raises(Notice, match="Платные попытки"):
         await play(uow, USER, game_id, tier_id, "r1", NOW, _rng())
     assert await _counts(uow) == (0, 0)
-    assert await uow.videos.bought_count(USER) == 0
+    assert await uow.videos.issued(USER) == []
 
 
 async def test_free_play_needs_free_videos(uow: Uow) -> None:
