@@ -21,8 +21,8 @@ DELAY = re.compile(r"(\d+)\s*([a-zа-я]*)")
 
 TEXT = mark(
     "🎁 Специально для вас — скидка {discount} на первую покупку!\n\n"
-    "Нажмите на промокод ниже, чтобы скопировать, и вставьте его в "
-    "«Профиль → 🎟 Активация промокода» перед оплатой."
+    "Нажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите "
+    "«🏷 Ввести промокод» и вставьте его."
 )
 LINES = {
     "code_line": mark("🎟 Ваш промокод: {code}"),
@@ -30,7 +30,7 @@ LINES = {
     "expired_line": mark("⌛️ Срок промокода истёк."),
     "used_line": mark("✅ Промокод использован. Спасибо за покупку!"),
 }
-BUTTONS = ((mark("🎟 Ввести промокод"), "sys:promo", "success"),)
+BUTTONS = (("🎬 Купить видео", "sys:videos", "success"),)
 
 
 async def create(uow: Uow) -> AutoNotice:
@@ -127,8 +127,8 @@ def local(moment: datetime, tz: ZoneInfo) -> datetime:
 
 
 def discount_size(notice: AutoNotice) -> str:
-    """The discount as the customer reads it («50%», «$5»): what {discount} stands for."""
-    return f"{notice.promo_value}%" if notice.promo_kind == "percent" else f"${notice.promo_value}"
+    """The discount as the customer reads it («50%»): what {discount} stands for."""
+    return f"{notice.promo_value}%"
 
 
 def promo_size(notice: AutoNotice) -> str:

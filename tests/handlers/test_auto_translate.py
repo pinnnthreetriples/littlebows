@@ -60,7 +60,7 @@ async def test_a_button_label_is_translated_after_the_save(
 ) -> None:
     await admin.say("/start")
     await admin.press("🔘 Кнопки")
-    await admin.press("3. ❓ Помощь")
+    await admin.press("3. 💬 Поддержка")
     await admin.press("✏️ Текст")
     await admin.say("❓ Справка")
     await translate.drain()

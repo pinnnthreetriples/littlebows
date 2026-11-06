@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from itertools import groupby
 from typing import Protocol
 
-from aiogram.types import MessageEntity, ReplyKeyboardMarkup, ReplyKeyboardMarkup
+from aiogram.types import MessageEntity, ReplyKeyboardMarkup
 
 from shop_bot.keyboards.callbacks import NavCb, SysCb
 from shop_bot.services.i18n import button_label

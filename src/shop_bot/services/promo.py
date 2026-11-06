@@ -1,80 +1,175 @@
-import math
-from datetime import datetime
+"""Promo codes: a percent off ONE purchase, taken off both the Stars and the dollar price.
 
-from shop_bot.db.models.shop import PromoCode, User
+A code works for the kinds of goods in its `scopes`. A scope is a payable's kind key
+(services/payables.py `Kind.key`): to let a new kind of goods take promo codes, give it a key
+listed in SCOPES (the admin's wizard offers those) and nothing else.
+
+The buyer applies a code on the payment screen: it is remembered in `users.promo_code`, the screen
+shows the new prices and every invoice for that item carries the discount. A code only counts as
+used when the purchase is paid (`consume`, one conditional UPDATE, so limits hold under parallel
+purchases) or, for a 100% code, when the free delivery happens (services/checkout.py)."""
+
+import logging
+import math
+import re
+import secrets
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import t
-from shop_bot.services.pricing import CENTS, Promo, usd
+from shop_bot.services.i18n import mark, t
 
-CODE_MAX_LEN = 32  # promo_codes.code and users.promo_code are String(32)
+logger = logging.getLogger(__name__)
+SCOPES: dict[str, str] = {
+    "video": "🎬 Купить видео",
+    "full_access": "💎 Полный доступ",
+    "game_tries": "🍀 Попытки в играх",
+}
+CODE = re.compile(r"[\w-]{3,32}")
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O and 1/I to mix up
+GENERATED_LENGTH = 8
 MAX_WRONG = 5
 LOCK_SECONDS = 600
 
+NOT_FOUND = mark("Такого промокода нет.")
+OFF = mark("Промокод выключен.")
+EXPIRED = mark("Срок действия промокода истёк.")
+USED_UP = mark("Промокод закончился.")
+WRONG_SECTION = mark("Этот промокод не действует для этого раздела.")
+ALREADY_USED = mark("Вы уже использовали этот промокод.")
 
-async def check_code(uow: Uow, code: str, user_id: int, now: datetime) -> Promo:
-    if not await uow.settings.get_bool("promo_enabled"):
-        raise Notice(t("Промокоды сейчас не принимаются."))
-    promo = await uow.promos.by_code(code)
-    if promo is None or not promo.active or promo.owner_id not in (None, user_id):
-        raise Notice(t("Такого промокода нет."))
-    if _expired(promo, now):
-        raise Notice(t("Срок действия промокода истёк."))
+
+def normalize(raw: str) -> str:
+    """The code as stored: codes do not care about case or spaces around them."""
+    return raw.strip().upper()
+
+
+def valid_code(code: str) -> bool:
+    return CODE.fullmatch(code) is not None
+
+
+async def generate(uow: Uow) -> str:
+    while True:
+        code = "".join(secrets.choice(ALPHABET) for _ in range(GENERATED_LENGTH))
+        if await uow.promos.by_code(code) is None:
+            return code
+
+
+def status(promo: PromoCode, now: datetime) -> str:
+    """ "on", or why the code does not work now: "off", "expired", "used_up". `now` is UTC."""
+    if not promo.active:
+        return "off"
+    if promo.expires_at is not None and now >= promo.expires_at:
+        return "expired"
     if promo.max_uses is not None and promo.uses >= promo.max_uses:
-        raise Notice(t("Промокод закончился."))
-    if await uow.promos.used_by(promo.code, user_id):
-        raise Notice(t("Вы уже использовали этот промокод."))
-    return Promo(code=promo.code, kind=promo.kind, value=promo.value)
+        return "used_up"
+    return "on"
 
 
-def _expired(promo: PromoCode, now: datetime) -> bool:
-    if promo.expires_at is None:
-        return False
-    if promo.owner_id is not None:  # a personal code ends to the minute
-        return now >= promo.expires_at
-    return promo.expires_at.date() < now.date()  # a code made by hand lasts its whole last day
+REFUSALS = {"off": OFF, "expired": EXPIRED, "used_up": USED_UP}
 
 
-async def active_promo(uow: Uow, code: str | None, user_id: int, now: datetime) -> Promo | None:
-    if not code:
-        return None
-    try:
-        return await check_code(uow, code, user_id, now)
-    except Notice:
-        return None
+async def refusal(
+    uow: Uow, promo: PromoCode | None, user_id: int, scope: str | None, now: datetime
+) -> str | None:
+    """Why `user_id` cannot use the code for goods of kind `scope` (a message to translate with
+    t()), None when they can."""
+    if promo is None or promo.owner_id not in (None, user_id):
+        return NOT_FOUND  # a personal code does not exist for anybody else
+    state = status(promo, now)
+    if state != "on":
+        return REFUSALS[state]
+    if scope is not None and scope not in promo.scopes:
+        return WRONG_SECTION
+    if promo.per_user is not None and await uow.promos.used_by_count(promo.id, user_id) >= (
+        promo.per_user
+    ):
+        return ALREADY_USED
+    return None
 
 
-async def activate(uow: Uow, user: User, code: str, now: datetime) -> Promo:
-    """Wrong codes in a row lock the input for a while, so codes cannot be guessed."""
-    left = throttle.locked_for("promo", user.id, MAX_WRONG, LOCK_SECONDS)
+async def apply(uow: Uow, user_id: int, raw: str, scope: str, now: datetime) -> PromoCode:
+    """The buyer typed `raw` on the payment screen of goods of kind `scope`: remembers the code or
+    raises a Notice with the reason. Wrong codes in a row lock the input for a while, so codes
+    cannot be guessed."""
+    left = throttle.locked_for("promo", user_id, MAX_WRONG, LOCK_SECONDS)
     if left:
         raise Notice(
-            f"Слишком много неверных попыток. Попробуйте через {math.ceil(left / 60)} мин."
+            t(
+                "Слишком много неверных попыток. Попробуйте через {minutes} мин.",
+                minutes=math.ceil(left / 60),
+            )
         )
-    try:
-        promo = await check_code(uow, code, user.id, now)
-    except Notice:
-        throttle.failed("promo", user.id)
-        raise
-    throttle.succeeded("promo", user.id)
+    promo = await uow.promos.by_code(raw)
+    why = await refusal(uow, promo, user_id, scope, now)
+    if why is not None or promo is None:
+        throttle.failed("promo", user_id)
+        raise Notice(t(why or NOT_FOUND))
+    user = await uow.users.get(user_id)
+    if user is None:
+        raise Notice(t("Нажмите /start, чтобы начать."))
+    throttle.succeeded("promo", user_id)
     user.promo_code = promo.code
     await uow.commit()
     return promo
 
 
-def check_code_length(code: str) -> None:
-    if len(code) > CODE_MAX_LEN:
-        raise Notice(f"Промокод — не длиннее {CODE_MAX_LEN} символов, сейчас {len(code)}.")
+async def discount_of(uow: Uow, user_id: int, scope: str, now: datetime) -> tuple[int, str | None]:
+    """(percent, code) the buyer's remembered code takes off goods of kind `scope`; (0, None)
+    when there is none or it does not work any more."""
+    user = await uow.users.get(user_id)
+    if user is None or not user.promo_code:
+        return 0, None
+    promo = await uow.promos.by_code(user.promo_code)
+    if promo is None or await refusal(uow, promo, user_id, scope, now) is not None:
+        return 0, None
+    return promo.percent, promo.code
 
 
-def check_discount(kind: str, value: int) -> None:
-    if value <= 0:
-        raise Notice("Скидка должна быть больше нуля.")
-    if kind == "percent" and value > 100:
-        raise Notice("Процент скидки — не больше 100.")
+async def consume(uow: Uow, invoice: Invoice, now: datetime) -> bool:
+    """Counts the paid `invoice` as a use of its promo code and forgets the code the buyer had
+    applied (it was for this one purchase). False when the limits were reached by purchases paid
+    meanwhile: the buyer already paid the price they were shown, so the goods are still given and
+    the code is not counted over its limit. The caller commits."""
+    if not invoice.promo_code:
+        return True
+    await uow.users.clear_promo(invoice.user_id, invoice.promo_code)
+    promo = await uow.promos.by_code(invoice.promo_code)
+    if promo is None:  # deleted by an admin meanwhile
+        return False
+    counted = await uow.promos.consume(promo.id, invoice.user_id, invoice.id, now)
+    if not counted:
+        logger.warning(
+            "Promo code %s is over its limit: invoice %s was paid anyway", promo.code, invoice.id
+        )
+    return counted
 
 
-def promo_label(promo: Promo) -> str:
-    size = f"{promo.value}%" if promo.kind == "percent" else usd(promo.value * CENTS)
-    return t("{code} (скидка {size})", code=promo.code, size=size)
+def expires_in(days: int, now: datetime) -> datetime:
+    return now + timedelta(days=days)
+
+
+def end_of_day(day: date, tz: ZoneInfo) -> datetime:
+    """The last moment of `day` in the shop's time zone, as UTC."""
+    local = datetime.combine(day, time(23, 59, 59), tzinfo=tz)
+    return local.astimezone(UTC).replace(tzinfo=None)
+
+
+def parse_date(raw: str, tz: ZoneInfo, now: datetime) -> datetime:
+    """«31.12.2026» -> the end of that day in `tz` (UTC); a date already past is refused."""
+    try:
+        day = datetime.strptime(raw.strip(), "%d.%m.%Y").date()
+    except ValueError as error:
+        raise Notice("Напишите дату так: 31.12.2026.") from error
+    ends = end_of_day(day, tz)
+    if ends <= now:
+        raise Notice("Эта дата уже прошла.")
+    return ends
+
+
+def localize(moment: datetime, tz: ZoneInfo) -> datetime:
+    return moment.replace(tzinfo=UTC).astimezone(tz)

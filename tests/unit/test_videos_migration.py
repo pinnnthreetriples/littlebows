@@ -47,10 +47,9 @@ def test_migration_holds_the_seeded_screens_and_buttons() -> None:
         if key not in SCREENS:  # the two old payment screens: a later migration replaced them
             continue
         assert (title, text) == (SCREENS[key]["title"], SCREENS[key]["text"]), key
-        assert [tuple(b) for b in buttons] == _seeded(key), key
-    seeded = {(a, t, s, i) for key in ("main", "profile") for _r, _p, t, a, s, i in _seeded(key)}
-    for _screen, _under, (text, action, style, icon) in module.MENU_BUTTONS:
-        assert (action, text, style, icon) in seeded
+        if key != "video_bought":  # its «Мои видео» button became «МОЙ АРХИВ» later
+            assert [tuple(b) for b in buttons] == _seeded(key), key
+    # Its menu rows (under «Помощь» and in the profile) belong to screens a later migration removed.
 
 
 def _old_menus(db: Path) -> None:
@@ -82,20 +81,17 @@ async def test_existing_database_gets_the_screens_and_the_menu_rows(tmp_path: Pa
     for key in _module().SCREENS:
         wanted = [(r, a) for r, _p, _t, a, _s, _i in _seeded(key)] if key in SCREENS else []
         assert wanted == _actions(db, key), key
-    # Under «Помощь» in the menu; the profile has no balance history, so it goes last.
-    assert _actions(db, "main") == [  # the catalog button is gone: a later migration removes it
-        (0, "screen:help"),
-        (1, "sys:videos"),
-        (2, "url:https://t.me/x"),
-    ]
-    assert _actions(db, "profile") == [(0, "sys:orders"), (1, "sys:profile"), (2, "sys:my_videos")]
+    # The menu and the profile this migration added to were replaced by a later one.
+    assert [a for _r, a in _actions(db, "main")] == [a for _r, _p, _t, a, _s, _i in _seeded("main")]
+    assert _actions(db, "profile") == []
 
     config = Config(str(ALEMBIC_INI))
     config.set_main_option("sqlalchemy.url", url)
     await asyncio.to_thread(command.downgrade, config, BEFORE)
     assert _actions(db, "videos") == []
-    assert _actions(db, "main") == [(0, "screen:help"), (1, "url:https://t.me/x")]
-    assert _actions(db, "profile") == [(0, "sys:orders"), (1, "sys:profile")]
+    # Going down removes the video button it added; the later migration's menu is not undone.
+    assert "sys:videos" not in [a for _r, a in _actions(db, "main")]
+    assert _actions(db, "profile") == []
 
 
 async def test_fresh_database_leaves_the_screens_to_the_seed(tmp_path: Path) -> None:

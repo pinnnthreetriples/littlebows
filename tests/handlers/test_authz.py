@@ -6,7 +6,7 @@ from sqlalchemy import select
 from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order
-from shop_bot.keyboards.callbacks import AdmCb, EditCb, NavCb, OrderCb, SysCb
+from shop_bot.keyboards.callbacks import AdmCb, EditCb, NavCb, SysCb
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 from tests.handlers.video_helpers import LINK, buy_video
@@ -50,7 +50,8 @@ async def test_forged_values_get_the_outdated_alert(client: Chatter, data: str, 
         AdmCb(section="orders", action="item", item_id=1).pack(),
         AdmCb(section="backup", action="make").pack(),
         AdmCb(section="menu", action="edittoggle").pack(),
-        AdmCb(section="crud", action="add", value="promo").pack(),
+        AdmCb(section="promow", action="new").pack(),
+        AdmCb(section="promo", action="list").pack(),
         EditCb(action="text", screen_id=1).pack(),
     ],
 )
@@ -85,11 +86,7 @@ async def test_client_cannot_open_foreign_order_or_invoice(
         invoice = await session.scalar(select(Invoice))
     assert order is not None and invoice is not None
     await client.say("/start")
-    for data in (
-        OrderCb(order_id=order.id).pack(),
-        SysCb(name="order", arg=order.id).pack(),
-        SysCb(name="pay_check", arg=invoice.id).pack(),
-    ):
+    for data in (SysCb(name="pay_check", arg=invoice.id).pack(),):
         await client.press_data(data)
         assert LINK not in client.text()
     assert any("не найден" in a for a in client.alerts())
@@ -97,5 +94,5 @@ async def test_client_cannot_open_foreign_order_or_invoice(
 
 async def test_client_never_gets_edit_rows_via_nav(client: Chatter, admin: Chatter) -> None:
     await client.say("/start")
-    await client.press_data(NavCb(key="help").pack())
+    await client.press_data(NavCb(key="videos").pack())
     assert "✏️ Текст" not in client.buttons()

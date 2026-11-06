@@ -85,9 +85,10 @@ async def test_the_shop_screen_follows_the_settings(
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.settings.set("video_options", "2,4,6")
+        await uow.videos.add_links(["https://mega.nz/file/a#k"])
         await uow.commit()
     await client.say("/start")
-    await client.press("🎬 Купить видео")
+    await client.tap("🎬 Купить видео")
     assert client.buttons()[:3] == ["2 видео", "4 видео", "6 видео"]
     assert [len(row) for row in client.markup().inline_keyboard[:2]] == [2, 1]
 
@@ -95,5 +96,13 @@ async def test_the_shop_screen_follows_the_settings(
 async def test_the_video_screens_are_editable(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    for title in ("Купить видео", "Оплата", "Счёт на оплату", "Мои видео"):
+    for title in (
+        "Купить видео",
+        "Видео: скоро будет",
+        "Оплата",
+        "Счёт на оплату",
+        "Мой архив",
+        "Поддержка",
+        "Полный доступ",
+    ):
         assert title in admin.buttons()

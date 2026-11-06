@@ -1,36 +1,8 @@
 import re
-from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
-# Money is stored in US cents; fixed promo codes are set in whole dollars.
+# Money is stored in US cents.
 CENTS = 100
-
-
-@dataclass(frozen=True)
-class Promo:
-    code: str
-    kind: str
-    value: int
-
-
-@dataclass(frozen=True)
-class Quote:
-    price: int
-    discount: int
-    total: int
-
-
-def discount_for(price: int, promo: Promo | None) -> int:
-    if promo is None:
-        return 0
-    if promo.kind == "percent":
-        return max(0, min(price, price * promo.value // 100))
-    return max(0, min(price, promo.value * CENTS))
-
-
-def make_quote(price: int, promo: Promo | None) -> Quote:
-    discount = discount_for(price, promo)
-    return Quote(price, discount, price - discount)
 
 
 def parse_money(raw: str) -> int:

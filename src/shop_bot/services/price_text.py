@@ -1,0 +1,39 @@
+"""The price lines of the payment screen: the plain ones, or the old price struck out and the
+discounted one next to it when a promo code is applied."""
+
+from aiogram.types import MessageEntity
+
+from shop_bot.services.entities import utf16_len
+from shop_bot.services.i18n import t
+from shop_bot.services.payables import Payable, Price
+from shop_bot.services.pricing import usd
+
+
+def price_head(payable: Payable, price: Price) -> tuple[str, list[MessageEntity]]:
+    """The item and its prices; ~~old~~ new for both Stars and dollars under a promo code."""
+    if price.discount.code is None:
+        text = t(
+            "{title}\n⭐ {stars} · 💲 {price}",
+            title=payable.title,
+            stars=price.stars,
+            price=usd(price.cents),
+        )
+        return text, []
+    promo = t(
+        "🏷 Промокод {code}: −{percent}%", code=price.discount.code, percent=price.discount.percent
+    )
+    pieces = [
+        (f"{payable.title}\n⭐ ", False),
+        (str(payable.stars), True),
+        (f" {price.stars} · 💲 ", False),
+        (usd(payable.cents), True),
+        (f" {usd(price.cents)}\n{promo}", False),
+    ]
+    text, entities = "", []
+    for piece, struck in pieces:
+        if struck:
+            entities.append(
+                MessageEntity(type="strikethrough", offset=utf16_len(text), length=utf16_len(piece))
+            )
+        text += piece
+    return text, entities

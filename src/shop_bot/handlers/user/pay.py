@@ -9,12 +9,13 @@ from shop_bot.handlers.context import Ctx, open_view, view
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.payments.errors import PaymentError
 from shop_bot.services import throttle
-from shop_bot.services.checkout import method_is_on, open_invoice, provider
+from shop_bot.services.checkout import method_is_on, open_free, open_invoice, provider
 from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import check_crypto, deliver
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import minutes_left, utc_now
 from shop_bot.services.payables import pay_arg, price_of, unpack_arg
+from shop_bot.services.price_text import price_head
 from shop_bot.services.pricing import usd
 from shop_bot.services.purchases import KINDS, kind_by_code
 from shop_bot.services.render import Rendered
@@ -29,6 +30,7 @@ SILENT = mark("Платёжная система не отвечает. Пров
 NOT_FOUND = mark("Счёт не найден. Создайте новый.")
 OUTSIDE = mark("Эта кнопка работает только на экране счёта. Откройте оплату заново.")
 STARS_BUTTON, CRYPTO_BUTTON, CHECK_BUTTON = "sys:pay_stars", "sys:pay_crypto", "sys:pay_check"
+FREE_BUTTON, PROMO_BUTTON, CLEAR_BUTTON = "sys:pay_free", "sys:promo_enter", "sys:promo_clear"
 
 
 def _minutes_word(n: int) -> str:
@@ -38,26 +40,31 @@ def _minutes_word(n: int) -> str:
 
 
 async def pay_screen(ctx: Ctx, kind_key: str, item: int) -> Rendered:
-    """The payment screen of `item`: what it is, both prices, and the ways to pay."""
+    """The payment screen of `item`: what it is, both prices (struck out and new ones under a
+    promo code), and the ways to pay; a free item gets «🎁 Получить бесплатно» instead."""
+    await ctx.state.set_state(None)
     kind = KINDS[kind_key]
     payable = await kind.quote(ctx.uow, item)
     price = await price_of(ctx.uow, ctx.user_id, payable)
     stars_on = await method_is_on(ctx.uow, ctx.config, "stars", ctx.stars_bot)
     crypto_on = await method_is_on(ctx.uow, ctx.config, "cryptobot", ctx.stars_bot)
-    if not (stars_on or crypto_on):
+    if not (stars_on or crypto_on or price.free):
         raise Notice(t(NO_METHODS))
-    shown = {STARS_BUTTON: stars_on, CRYPTO_BUTTON: crypto_on}
-    head = t(
-        "{title}\n⭐ {stars} · 💲 {price}",
-        title=payable.title,
-        stars=price.stars,
-        price=usd(price.cents),
-    )
+    applied = price.discount.code is not None
+    shown = {
+        STARS_BUTTON: stars_on and not price.free,
+        CRYPTO_BUTTON: crypto_on and not price.free,
+        FREE_BUTTON: price.free,
+        PROMO_BUTTON: not applied,
+        CLEAR_BUTTON: applied,
+    }
+    head, entities = price_head(payable, price)
     return await compose(
         ctx.uow,
         PAY,
         arg=pay_arg(kind, item),
         head=f"{head}\n\n",
+        head_entities=entities,
         hide=frozenset(action for action, on in shown.items() if not on),
         admin=ctx.edit_mode,
     )
@@ -109,6 +116,17 @@ async def _pay(ctx: Ctx, method: str) -> Rendered:
         ctx.uow, ctx.config, ctx.user_id, kind_by_code(code).key, item, method, ctx.stars_bot
     )
     return await invoice_screen(ctx, invoice)
+
+
+@view("pay_free")
+async def free_view(ctx: Ctx) -> Rendered:
+    """A 100% promo code: the goods are given right away, once, without an invoice at a provider."""
+    code, item = unpack_arg(ctx.arg)
+    throttle.cooldown("pay_new", ctx.user_id)
+    invoice = await open_free(ctx.uow, ctx.user_id, kind_by_code(code).key, item)
+    await deliver(ctx.uow, invoice.id)  # a Notice here reaches the buyer; the job gives it later
+    await ctx.uow.refresh(invoice)
+    return await _goods(ctx, invoice)
 
 
 @view("pay_stars")

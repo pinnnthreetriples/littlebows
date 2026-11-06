@@ -26,6 +26,7 @@ from shop_bot.services.i18n import BASE, using
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messages import send
 from shop_bot.services.notify import to_admins, to_client, who
+from shop_bot.services.promo import consume
 from shop_bot.services.purchases import KINDS
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,12 @@ async def mark_paid(uow: Uow, invoice_id: int, charge_id: str | None = None) -> 
     values: dict[str, object] = {"status": "paid", "paid_at": utc_now()}
     if charge_id:
         values["stars_charge_id"] = charge_id
-    return await uow.invoices.claim(invoice_id, PAYABLE, **values)
+    if not await uow.invoices.claim(invoice_id, PAYABLE, **values):
+        return False
+    invoice = await uow.invoices.get(invoice_id)
+    if invoice is not None:
+        await consume(uow, invoice, utc_now())  # the promo code is used by a paid purchase only
+    return True
 
 
 async def deliver(uow: Uow, invoice_id: int) -> Invoice | None:

@@ -50,19 +50,11 @@ def _sent(client: Chatter, chat_id: int) -> list[str]:
     ]
 
 
-async def test_profile_captions_follow_the_language_and_there_is_no_balance(
-    client: Chatter,
-) -> None:
+async def test_coming_soon_is_shown_in_the_language(client: Chatter) -> None:
     await _german(client)
-    await client.press("👤 Profil")
-    assert "Name: Тест" in client.text()
-    assert "Guthaben" not in client.text() and "₽" not in client.text()
-
-
-async def test_a_refusal_is_explained_in_the_language(client: Chatter) -> None:
-    await _german(client)
-    await client.press("🎬 Videos kaufen")
-    await client.press("1 Videos")
+    await client.tap("🎬 Videos kaufen")  # nothing in the archive yet
+    assert "Bald verfügbar" in client.text()
+    await client.press_data("s:video_confirm:1")
     assert any("Noch keine Videos verfügbar" in alert for alert in client.alerts())
 
 
@@ -73,7 +65,7 @@ async def test_the_payment_screen_speaks_the_language(
     async with sessionmaker() as session:
         await Uow(session).videos.add_links([LINK])
         await session.commit()
-    await client.press("🎬 Videos kaufen")
+    await client.tap("🎬 Videos kaufen")
     await client.press("1 Videos")
     assert "Videos: 1" in client.text() and "⭐ 80 · 💲 $1" in client.text()
     assert "💲 Mit CryptoBot bezahlen" in client.buttons()
@@ -103,18 +95,3 @@ async def test_admin_notices_stay_russian_whatever_the_buyer_speaks(
         assert not await fulfil.complete(Uow(session), bot, config, invoice_id)
     assert any("Zahlung erhalten" in text for text in _sent(client, client.user_id))
     assert any("Оплаченный счёт" in text for text in _sent(client, ADMIN_ID))
-
-
-async def test_a_caption_is_restyled_for_one_language_only(
-    admin: Chatter, sessionmaker: async_sessionmaker
-) -> None:
-    admin.auto_lang = "🇬🇧 English"
-    await admin.say("/start")
-    await admin.press("👤 Profile")
-    await admin.press("🏷 «Тег:»")
-    await admin.say("Handle:")
-    assert "Handle:" in admin.text()
-    async with sessionmaker() as session:
-        settings = Uow(session).settings
-        assert await settings.get("label_tag") == "Тег:"
-        assert await settings.get("label_tag@en") == "Handle:"

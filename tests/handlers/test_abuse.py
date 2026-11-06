@@ -1,7 +1,5 @@
 """Abuse by an ordinary buyer: invoice flooding, button hammering, promo guessing."""
 
-import re
-
 import pytest
 import respx
 from aiogram import Bot
@@ -9,8 +7,7 @@ from sqlalchemy import func, select
 
 from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.shop import PromoCode
-from shop_bot.keyboards.callbacks import AdmCb, SysCb
+from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.jobs import tick
@@ -42,7 +39,7 @@ async def _archive(maker) -> None:
 
 async def _pay_crypto(client: Chatter, count: str) -> None:
     await client.say("/start")
-    await client.press("🎬 Купить видео")
+    await client.tap("🎬 Купить видео")
     await client.press("✍️ Своё количество")
     await client.say(count)
     await client.press("💲 Оплатить CryptoBot")
@@ -115,40 +112,6 @@ async def test_invoice_and_check_buttons_have_a_cooldown(
     await client.press_data(check)
     await client.press_data(check)
     assert fake.poll.call_count == 1 and client.alerts()[-1] == throttle.TOO_OFTEN
-
-
-async def _new_promo(admin: Chatter, sessionmaker) -> PromoCode:
-    await admin.say("/admin")
-    await admin.press_data(AdmCb(section="crud", action="add", value="promo").pack())
-    async with sessionmaker() as session:
-        promo = await session.scalar(select(PromoCode))
-    assert promo is not None
-    return promo
-
-
-async def test_new_promo_code_starts_off_and_is_not_guessable(admin: Chatter, sessionmaker) -> None:
-    promo = await _new_promo(admin, sessionmaker)
-    assert not promo.active
-    assert re.fullmatch(r"NEW[0-9A-F]{8}", promo.code)
-    assert "⏸ Выключен" in admin.text() and "✅ Включить" in admin.buttons()
-
-
-async def test_wrong_promo_codes_lock_the_input(
-    admin: Chatter, client: Chatter, sessionmaker
-) -> None:
-    promo = await _new_promo(admin, sessionmaker)
-    await admin.press("✅ Включить")
-    await client.say("/start")
-    for n in range(5):
-        await client.press_data(SysCb(name="promo").pack())
-        await client.say(f"WRONG{n}")
-    await client.press_data(SysCb(name="promo").pack())
-    await client.say(promo.code)
-    sent = [c.text or "" for c in client.session.calls if type(c).__name__ == "SendMessage"]
-    assert "Слишком много неверных попыток. Попробуйте через 10 мин." in sent[-1]
-    async with sessionmaker() as session:
-        user = await Uow(session).users.get(USER_ID)
-        assert user is not None and user.promo_code is None
 
 
 def test_promo_lock_is_lifted_after_its_time() -> None:

@@ -42,7 +42,6 @@ OPTIONS = (
         "minutes",
         note=f"От 1 до {INVOICE_MINUTES_MAX} (31 день — предел CryptoBot).",
     ),
-    Option("promo_enabled", "Промокоды", "bool"),
     Option(
         "bot_description",
         "Описание бота (до 512 символов)",
@@ -73,7 +72,6 @@ GROUPS = {
         "💳 Оплата",
         ("cryptobot_enabled", "stars_enabled", "invoice_minutes"),
     ),
-    "promo": ("🎟 Промокоды", ("promo_enabled",)),
     "bot": ("🤖 Описание бота", ("bot_description", "bot_short_description")),
 }
 GROUP_OF = {key: group for group, (_, keys) in GROUPS.items() for key in keys}

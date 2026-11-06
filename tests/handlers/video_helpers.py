@@ -1,8 +1,10 @@
 from datetime import datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.services.fulfil import deliver
 
@@ -32,3 +34,18 @@ async def buy_video(maker: async_sessionmaker, user_id: int) -> int:
         done = await deliver(uow, invoice.id)
         assert done is not None and done.order_id is not None
         return done.order_id
+
+
+async def give_links(maker: async_sessionmaker, user_id: int, urls: list[str]) -> None:
+    """Puts the links into the archive and hands them to the user one after another, as if won."""
+    async with maker() as session:
+        uow = Uow(session)
+        await uow.videos.add_links(urls)
+        if await uow.users.get(user_id) is None:
+            await uow.users.touch(user_id, None, "Тест", None)
+        for url in urls:
+            link = await session.scalar(select(VideoLink).where(VideoLink.url == url))
+            assert link is not None
+            session.add(VideoIssue(user_id=user_id, link_id=link.id))
+            await session.flush()
+        await uow.commit()

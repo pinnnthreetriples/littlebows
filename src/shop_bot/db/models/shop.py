@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     DateTime,
@@ -68,16 +69,41 @@ class StarsPayment(Base):
 
 
 class PromoCode(Base):
+    """A percent off one purchase (services/promo.py). Made by an admin, or personal: issued by an
+    automatic notification (`owner_id`), one use, ending to the minute.
+
+    `scopes` lists the kinds of goods it works for (payables' kind keys); `max_uses` and `per_user`
+    are limits, None meaning unlimited. `uses` counts paid purchases only; `expires_at` is UTC."""
+
     __tablename__ = "promo_codes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(32), unique=True)
-    kind: Mapped[str] = mapped_column(String(8))
-    value: Mapped[int] = mapped_column(Integer)
+    percent: Mapped[int] = mapped_column(Integer)
+    scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     max_uses: Mapped[int | None] = mapped_column(Integer)
+    per_user: Mapped[int | None] = mapped_column(Integer)
     uses: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
-    # A personal code (from an automatic notification): only this user can enter it, and it
-    # ends at `expires_at` to the minute instead of at the end of that day.
     owner_id: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class PromoUse(Base):
+    """One paid purchase made with a promo code: the "who used it" list and the per-user limit."""
+
+    __tablename__ = "promo_uses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    promo_id: Mapped[int] = mapped_column(
+        ForeignKey("promo_codes.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # Unique: a payment uses a code once (NULLs do not collide).
+    invoice_id: Mapped[int | None] = mapped_column(
+        ForeignKey("invoices.id", ondelete="SET NULL"), unique=True
+    )
+    used_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
