@@ -192,3 +192,29 @@ async def test_a_prize_name_is_translated_by_itself_and_can_be_taken_back(
     await admin.press("✏️ Название")
     await admin.say("x" * 65)
     assert "от 1 до 64" in admin.text()
+
+
+async def test_a_wheel_keeps_two_sectors_and_an_enabled_game_a_prize_with_videos(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        wheel = await uow.games.game_by_kind("wheel")
+        assert wheel is not None
+        for prize in (await _prizes(sessionmaker))[:-2]:
+            await uow.games.delete_prize(prize.id)
+        await uow.commit()
+    await _open_wheel(admin)
+    await admin.press("5 видео · вес 2")
+    await admin.press("🗑 Удалить приз")
+    await admin.press("Да, удалить")
+    assert "не меньше 2 призов" in admin.alerts()[-1]
+    assert len(await _prizes(sessionmaker)) == 2
+    await admin.press("Нет")
+    await admin.press("✏️ Видео")
+    await admin.say("0")
+    await admin.press("⬅️ К игре")
+    await admin.press("10 видео · вес 1")
+    await admin.press("✏️ Видео")
+    await admin.say("0")
+    assert "должен остаться приз с видео" in admin.text()

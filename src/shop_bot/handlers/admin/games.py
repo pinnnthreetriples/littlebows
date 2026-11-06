@@ -10,13 +10,12 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.games import GameStats
-from shop_bot.services.errors import Notice
+from shop_bot.services.games import editor
 from shop_bot.services.games.tries import price
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 
 NO_STATS = GameStats(0, 0, 0)
-REMINDER = "luck_reminder_enabled"
 
 
 async def list_panel(ctx: Ctx) -> Rendered:
@@ -33,7 +32,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
                 )
             ]
         )
-    on = await ctx.uow.settings.get_bool(REMINDER)
+    on = await ctx.uow.settings.get_bool(editor.REMINDER)
     rows += [
         [cb(f"⭐ Цена попытки: {stars}", game_cb("price_stars"))],
         [cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))],
@@ -86,9 +85,7 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
 
 
 async def _toggle(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
-    if not game.enabled and not await ctx.uow.games.has_prized_tier(game.id):
-        raise Notice("Нельзя включить: добавьте хотя бы один приз с видео.")
-    game.enabled = not game.enabled
+    await editor.set_enabled(ctx.uow, game, not game.enabled)
     screen = await card_panel(ctx, game)
     screen.toast = "Игра включена" if game.enabled else "Игра выключена"
     return screen
@@ -116,10 +113,7 @@ ACTIONS: dict[str, Action] = {"toggle": _toggle, "title": _title, "padd": _prize
 
 
 async def get_game(ctx: Ctx, game_id: int) -> Game:
-    game = await ctx.uow.games.game(game_id)
-    if game is None:
-        raise Notice("Игра не найдена.")
-    return game
+    return await editor.game_of(ctx.uow, game_id)
 
 
 async def _settings_action(ctx: Ctx, action: str) -> Rendered | None:
@@ -133,9 +127,7 @@ async def _settings_action(ctx: Ctx, action: str) -> Rendered | None:
         text = f"Цена одной попытки в долларах. Сейчас: {usd(cents)}\n\nПришлите сумму: 0,5 или $1."
         return await ask(ctx, "try_price_usd", text, cancel)
     if action == "remind":
-        await ctx.uow.settings.set(
-            REMINDER, "0" if await ctx.uow.settings.get_bool(REMINDER) else "1"
-        )
+        await editor.set_reminder(ctx.uow, not await ctx.uow.settings.get_bool(editor.REMINDER))
         return await list_panel(ctx)
     return None
 

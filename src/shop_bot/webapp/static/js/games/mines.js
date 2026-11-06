@@ -3,6 +3,7 @@ import { burst, flash, RM } from '../fx.js';
 import { SFX, haptic } from '../sfx.js';
 import { ICON } from '../art.js';
 import { RAR, center, setHtml } from '../ui.js';
+import { T } from '../i18n.js';
 
 const g = window.gsap;
 
@@ -17,9 +18,9 @@ function flip(t, gem, mine) {
 
 export function mount(stage, ctx) {
   setHtml(stage, `<div class="lad">${RAR.map((r, i) =>
-    `<div style="--c:${r.c}" class="${i === 0 ? 'on' : ''} ${i === 2 ? 'ep' : ''}">${r.s}</div>`).join('')}</div>`
+    `<div style="--c:${r.c}" class="${i === 0 ? 'on' : ''} ${i === 2 ? 'ep' : ''}">${r.n}</div>`).join('')}</div>`
     + `<div class="mg">${[...Array(25)].map((_, i) =>
-      `<button class="tile" data-i="${i}" aria-label="Клетка ${i + 1}"><div class="in"><div class="f">${ICON.q}</div><div class="b"></div></div></button>`).join('')}</div>`);
+      `<button class="tile" data-i="${i}" aria-label="${T('Клетка {n}', { n: i + 1 })}"><div class="in"><div class="f">${ICON.q}</div><div class="b"></div></div></button>`).join('')}</div>`);
   const mg = stage.querySelector('.mg'), lad = stage.querySelector('.lad');
   if (!RM) g.from(mg.children, { scale: 0, opacity: 0, stagger: { each: .025, from: 'center', grid: [5, 5] }, duration: .5, ease: 'back.out(2)' });
   let seq = null, picks = 0, gems = 0, done = null;
@@ -48,7 +49,7 @@ export function mount(stage, ctx) {
         burst(px, py, ['#ff5a1f', '#ffb21f', '#ff2d55', '#555'], 60, 8);
       }, 220);
     }
-    ctx.hint(picks < 3 ? `Осталось открыть: ${3 - picks}` : 'Раскрываем поле…');
+    ctx.hint(picks < 3 ? T('Осталось открыть: {n}', { n: 3 - picks }) : T('Раскрываем поле…'));
     if (picks === 3) {
       seq = null;
       setTimeout(() => {
@@ -71,10 +72,10 @@ export function mount(stage, ctx) {
         seq = s;
         picks = 0;
         gems = 0;
-        ctx.hint('Откройте 3 клетки — осталось 3');
+        ctx.hint(T('Осталось открыть: {n}', { n: 3 }));
         ctx.cta.disabled = false;
         ctx.cta.className = 'btn btn-secondary';
-        ctx.cta.textContent = 'Выбирайте клетки на поле';
+        ctx.cta.textContent = T('Выбирайте клетки на поле');
         if (!RM) g.fromTo(mg.querySelectorAll('.f'), { filter: 'brightness(1.6)' }, { filter: 'brightness(1)', stagger: { each: .02, from: 'random' }, duration: .5 });
       });
     },

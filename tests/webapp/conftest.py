@@ -17,6 +17,7 @@ from shop_bot.webapp.server import build_app
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
 PLAYER = 7001
+ADMIN = 9001
 LINKS = [f"https://mega.nz/{n}" for n in range(1, 11)]
 
 
@@ -47,6 +48,7 @@ def config() -> Settings:
     return Settings(
         bot_token=TEST_TOKEN,
         webapp_url="https://games.test",
+        admin_ids=frozenset({ADMIN}),
     )
 
 

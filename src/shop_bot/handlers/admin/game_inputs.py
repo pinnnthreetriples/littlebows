@@ -20,7 +20,7 @@ from shop_bot.handlers.admin.game_prizes import get_prize, prize_panel
 from shop_bot.handlers.admin.games import card_panel, get_game, list_panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
-from shop_bot.services import auto_translate
+from shop_bot.services.games import editor
 
 
 @on_input("game_title")
@@ -34,14 +34,14 @@ async def on_game_title(message: Message, ctx: Ctx, payload: dict[str, Any]) -> 
 
 @on_input("try_price_stars")
 async def on_try_price_stars(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
-    await ctx.uow.settings.set("game_try_price_stars", str(parse_stars(message.text or "")))
+    await editor.set_try_price(ctx.uow, stars=parse_stars(message.text or ""))
     await finish_input(ctx)
     await show(message, await list_panel(ctx), ctx.bot)
 
 
 @on_input("try_price_usd")
 async def on_try_price_usd(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
-    await ctx.uow.settings.set("game_try_price_cents", str(parse_price(message.text or "")))
+    await editor.set_try_price(ctx.uow, cents=parse_price(message.text or ""))
     await finish_input(ctx)
     await show(message, await list_panel(ctx), ctx.bot)
 
@@ -64,27 +64,24 @@ async def on_prize_new_videos(message: Message, ctx: Ctx, payload: dict[str, Any
 async def on_prize_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     game = await get_game(ctx, int(payload["game_id"]))
     weight = parse_weight(message.text or "")
-    tier = await ctx.uow.games.main_tier(game.id)
-    await ctx.uow.games.add_prize(tier.id, int(payload["videos"]), weight)
+    await editor.add_prize(ctx.uow, game, int(payload["videos"]), weight)
     await finish_input(ctx)
     await show(message, await card_panel(ctx, game), ctx.bot)
 
 
 @on_input("prize_videos")
 async def on_prize_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    prize = await get_prize(ctx, int(payload["item_id"]))
-    prize.videos_count = parse_videos(message.text or "")
+    game, prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
+    await editor.edit_prize(ctx.uow, game, prize, videos=parse_videos(message.text or ""))
     await finish_input(ctx)
-    await ctx.uow.flush()
     await show(message, await prize_panel(ctx, prize), ctx.bot)
 
 
 @on_input("prize_weight")
 async def on_prize_weight(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    prize = await get_prize(ctx, int(payload["item_id"]))
-    prize.weight = parse_weight(message.text or "")
+    game, prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
+    await editor.edit_prize(ctx.uow, game, prize, weight=parse_weight(message.text or ""))
     await finish_input(ctx)
-    await ctx.uow.flush()
     await show(message, await prize_panel(ctx, prize), ctx.bot)
 
 
@@ -93,10 +90,8 @@ async def on_prize_title(message: Message, ctx: Ctx, payload: dict[str, Any]) ->
     """The name is Russian whatever language the admin views the shop in (the admin panel is
     Russian), so it is always translated; the old translations go with the old name."""
     prize = await get_prize(ctx, int(payload["item_id"]))
-    prize.title = parse_prize_title(message.text or "")
-    prize.titles = {}
+    await editor.set_title(
+        ctx.uow, ctx.maker, ctx.config, prize, parse_prize_title(message.text or "")
+    )
     await finish_input(ctx)
-    await ctx.uow.flush()
-    if prize.title:
-        auto_translate.queue(ctx.uow, ctx.maker, ctx.config, "prize", prize.id)
     await show(message, await prize_panel(ctx, prize), ctx.bot)

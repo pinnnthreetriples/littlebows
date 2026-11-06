@@ -3,6 +3,7 @@ import { DPR, RM, onFrame } from '../fx.js';
 import { SFX, haptic } from '../sfx.js';
 import { ICON } from '../art.js';
 import { rar, shade, setHtml } from '../ui.js';
+import { T } from '../i18n.js';
 
 const g = window.gsap;
 const SZ = 310, C = SZ / 2, R = 128, CSS_MAX = 340;
@@ -167,6 +168,17 @@ export function mount(stage, ctx) {
     haptic.impact('light');
     if (!RM) g.fromTo(ptr, { rotation: -28 }, { rotation: 0, duration: .45, ease: 'elastic.out(1,.3)' });
   }
+  // The editor passes ctx.onPick: a tap on a sector gives its prize's index.
+  if (ctx.onPick) {
+    cv.style.cursor = 'pointer';
+    cv.onclick = e => {
+      const a = cv.getBoundingClientRect(), u = a.width / SZ * .94;
+      const dx = (e.clientX - a.left - a.width / 2) / u, dy = (e.clientY - a.top - a.height / 2) / u;
+      if (Math.hypot(dx, dy) > R) return;
+      const A = 360 / segs.length, deg = (Math.atan2(dx, -dy) * 180 / Math.PI - W.r + 3600) % 360;
+      ctx.onPick(segs[Math.floor(deg / A)].idx);
+    };
+  }
   const off = onFrame(draw);
   if (document.fonts) document.fonts.ready.then(() => { face = paintFace(segs, cv.width, k); });
 
@@ -182,7 +194,7 @@ export function mount(stage, ctx) {
         const { j, target } = pickTarget(W, segs, res);
         W.mode = 1;
         W.win = -1;
-        ctx.hint('Крутим…');
+        ctx.hint(T('Крутим…'));
         animateSpin(W, target, () => {
           W.mode = 2;
           W.win = j;

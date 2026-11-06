@@ -3,6 +3,7 @@ import { onFrame, DPR, RM } from '../fx.js';
 import { SFX, haptic } from '../sfx.js';
 import { PIP } from '../art.js';
 import { rar, setHtml } from '../ui.js';
+import { T } from '../i18n.js';
 
 const g = window.gsap;
 // rotation (x, z) that brings face value v to the top
@@ -114,10 +115,10 @@ function textOnlyDice(stage, ctx, cleanup) {
   return {
     ...cleanup,
     run: res => new Promise(done => {
-      ctx.hint('Кости летят…');
+      ctx.hint(T('Кости летят…'));
       setTimeout(() => {
         showSum(stage, res.params.dice, res);
-        ctx.hint('Сумма ' + (res.params.dice[0] + res.params.dice[1]));
+        ctx.hint(T('Сумма {n}', { n: res.params.dice[0] + res.params.dice[1] }));
         done();
       }, 900);
     }),
@@ -133,7 +134,7 @@ async function loadThree(cv) {
 
 export async function mount(stage, ctx) {
   stage.classList.add('tall');
-  setHtml(stage, '<canvas class="dc3" aria-label="Игральные кости"></canvas><div class="sum" aria-live="polite"></div>');
+  setHtml(stage, `<canvas class="dc3" aria-label="${T('Игральные кости')}"></canvas><div class="sum" aria-live="polite"></div>`);
   let alive = true, off = () => {}, ro;
   const cleanup = { destroy() { alive = false; off(); ro && ro.disconnect(); g.killTweensOf('.sum'); } };
   const cv = stage.querySelector('canvas');
@@ -185,11 +186,11 @@ export async function mount(stage, ctx) {
         idle = false;
         const vals = res.params.dice;
         SFX.whoosh();
-        ctx.hint('Кости летят…');
+        ctx.hint(T('Кости летят…'));
         g.to('.sum', { opacity: 0, duration: .2 });
         throwDice(dice, vals, onImpact, done).call(() => {
           showSum(stage, vals, res);
-          ctx.hint('Сумма ' + (vals[0] + vals[1]));
+          ctx.hint(T('Сумма {n}', { n: vals[0] + vals[1] }));
         }, null, '+=0.15');
       });
     },

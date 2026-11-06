@@ -5,6 +5,8 @@ import { SFX, haptic, unlock } from './sfx.js';
 import { ART, ICON } from './art.js';
 import { $, esc, setHtml, rar, tierBg, HINT, wait, uuid, hhmm } from './ui.js';
 import { showWin, showBuy, toast } from './modals.js';
+import { T, TH, setUi } from './i18n.js';
+import * as editor from './editor.js';
 import * as wheel from './games/wheel.js';
 import * as dice from './games/dice.js';
 import * as mines from './games/mines.js';
@@ -20,10 +22,11 @@ const CARD_BG = {
 };
 const LAST_KEY = 'lb_last_play';
 
-// tries: the player's bought tries and the price terms; resetAt: when the free tries come back
+// tries: the player's bought tries and the price terms; resetAt: when the free tries come back;
+// admin: the player is an admin and may switch edit mode (edit) on
 const S = {
   games: [], view: 'lobby', game: null, tierIdx: 0, busy: false, tries: { balance: 0, packs: [] },
-  reminder: { on: true, enabled: true }, resetAt: 0,
+  reminder: { on: true, enabled: true }, resetAt: 0, admin: false, edit: false,
 };
 let mod = null, token = 0, cta = null, hintEl = null;
 
@@ -46,12 +49,20 @@ function renderTicker(wins) {
   if (!wins || !wins.length) { box.hidden = true; return; }
   let list = [];
   while (list.length < 12) list = list.concat(wins);
-  const html = list.map(w => `${esc(w.who)} выиграл(а) <b>${esc(w.product_name)}</b>`).join('&nbsp;&nbsp;·&nbsp;&nbsp;');
+  const html = list.map(w => TH('{who} выиграл(а) {prize}', { who: esc(w.who), prize: `<b>${esc(w.product_name)}</b>` })).join('&nbsp;&nbsp;·&nbsp;&nbsp;');
   setHtml($('#tk'), html + '&nbsp;&nbsp;·&nbsp;&nbsp;' + html);
   box.hidden = false;
 }
 
+function setAdmin(on) {
+  S.admin = on;
+  $('#edt').hidden = !on;
+}
+
 function applyState(st) {
+  setUi(st.ui, st.lang);
+  setAdmin(!!st.admin);
+  $('#ttl').textContent = 'LittleBows Luck — ' + T('Мини-игры с призами');
   S.games = (st.games || []).filter(x => MODS[x.kind] && x.tiers && x.tiers.length)
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   S.tries = st.tries || S.tries;
@@ -66,7 +77,7 @@ async function refresh() {
   try {
     applyState(await api.getState());
     if (S.busy) return;
-    if (S.view === 'lobby') lobby($('#view'), false);
+    if (S.view === 'lobby') { if (!S.edit) lobby($('#view'), false); }
     else if (S.game) {
       S.game = S.games.find(x => x.id === S.game.id) || S.game;
       if (cta) renderCta();
@@ -91,6 +102,7 @@ function show(view, game) {
   const my = token;
   if (mod) { mod.destroy(); mod = null; }
   S.view = view;
+  if (view !== 'lobby') S.edit = false;
   S.game = game || null;
   try { view === 'lobby' ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) { /* no BackButton */ }
   const el = $('#view');
@@ -101,33 +113,49 @@ function show(view, game) {
       if (my !== token) return;
       el.replaceChildren();
       el.scrollTop = 0;
-      if (view === 'lobby') lobby(el); else gameView(el, game, my);
+      if (view === 'lobby' && S.edit) openEditor(el, my);
+      else if (view === 'lobby') lobby(el);
+      else gameView(el, game, my);
       g.fromTo(el, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: RM ? 0 : .3, ease: 'power2.out' });
     },
   });
 }
 const openGame = game => show(game.kind, game);
 
-function card(game, i) {
-  const next = `Следующая бесплатная — через <span class="cd">${hhmm(left())}</span>`;
-  return `<button class="gc${i === 0 ? ' hero' : ''}" data-id="${game.id}" style="background:${CARD_BG[game.kind]}">`
-    + (game.free_available ? '<div class="free">Бесплатно</div>' : '')
-    + `<div class="art">${ART[game.kind]}</div><div class="meta"><div class="nm">${esc(game.title)}</div>`
-    + `<div class="fr">${game.free_available ? 'Есть бесплатная попытка' : next}</div></div></button>`;
+async function openEditor(el, my) {
+  const m = await editor.mount(el, () => api.getState().then(applyState).catch(() => {}));
+  if (my !== token) m.destroy(); else mod = m;
 }
 
-const triesBar = () => '<div class="tb"><div class="tn">🎟 Куплено попыток: <b id="tn">' + S.tries.balance + '</b></div>'
-  + '<button class="tbuy" id="tbuy">Купить</button></div>';
+function toggleEdit() {
+  if (S.busy) return;
+  S.edit = !S.edit;
+  const b = $('#edt');
+  b.setAttribute('aria-pressed', String(S.edit));
+  b.classList.toggle('on', S.edit);
+  show('lobby');
+}
+
+function card(game, i) {
+  const next = TH('Следующая бесплатная — через {time}', { time: `<span class="cd">${hhmm(left())}</span>` });
+  return `<button class="gc${i === 0 ? ' hero' : ''}" data-id="${game.id}" style="background:${CARD_BG[game.kind]}">`
+    + (game.free_available ? `<div class="free">${esc(T('Бесплатно'))}</div>` : '')
+    + `<div class="art">${ART[game.kind]}</div><div class="meta"><div class="nm">${esc(game.title)}</div>`
+    + `<div class="fr">${game.free_available ? esc(T('Есть бесплатная попытка')) : next}</div></div></button>`;
+}
+
+const triesBar = () => '<div class="tb"><div class="tn">🎟 ' + TH('Куплено попыток: {n}', { n: '<b id="tn">' + S.tries.balance + '</b>' }) + '</div>'
+  + `<button class="tbuy" id="tbuy">${esc(T('Купить'))}</button></div>`;
 
 const remindRow = () => (S.reminder.enabled
   ? '<button class="rm" id="rm" role="switch" aria-checked="' + !!S.reminder.on + '">'
-    + '<span>Напоминать о бесплатной попытке</span><i class="sw' + (S.reminder.on ? ' on' : '') + '"></i></button>'
+    + '<span>' + esc(T('Напоминать о бесплатной попытке')) + '</span><i class="sw' + (S.reminder.on ? ' on' : '') + '"></i></button>'
   : '');
 
 function lobby(el, animate = true) {
-  setHtml(el, '<h2 class="h1">Испытай удачу</h2><p class="sub">Призы — видео из архива</p>' + triesBar()
+  setHtml(el, `<h2 class="h1">${esc(T('Испытай удачу'))}</h2><p class="sub">${esc(T('Призы — видео из архива'))}</p>` + triesBar()
     + `<div class="grid">${S.games.map(card).join('')}</div>`
-    + `<div class="note">${ICON.gift}<div>В каждой игре — одна бесплатная попытка в день, она обновляется в 00:00 по Москве.</div></div>`
+    + `<div class="note">${ICON.gift}<div>${esc(T('В каждой игре — одна бесплатная попытка в день, она обновляется в 00:00 по Москве.'))}</div></div>`
     + remindRow());
   el.querySelectorAll('.gc').forEach(c => {
     c.onclick = () => {
@@ -154,7 +182,7 @@ async function toggleReminder() {
   const rm = $('#rm');
   rm.setAttribute('aria-checked', String(on));
   $('.sw', rm).classList.toggle('on', on);
-  toast(on ? 'Напоминания включены' : 'Напоминания выключены');
+  toast(on ? T('Напоминания включены') : T('Напоминания выключены'));
 }
 
 // The bot sends the payment screen to the chat; the page asks to pay there and closes.
@@ -168,7 +196,7 @@ function buy() {
       try {
         await api.buyTries(count);
       } catch (e) { fail(e); return false; }
-      toast('Счёт отправлен в чат с ботом. Оплатите его — и возвращайтесь');
+      toast(T('Счёт отправлен в чат с ботом. Оплатите его — и возвращайтесь'));
       if (!api.isMock) setTimeout(() => { try { tg.close(); } catch (e) { /* not in Telegram */ } }, 1800);
       return true;
     },
@@ -200,16 +228,16 @@ function renderCta() {
   cta.disabled = false;
   if (free) {
     cta.className = 'btn btn-success';
-    cta.textContent = 'Бесплатная попытка';
+    cta.textContent = T('Бесплатная попытка');
   } else if (bought > 0) {
     cta.className = 'btn btn-primary';
-    cta.textContent = 'Играть · попыток: ' + bought;
+    cta.textContent = T('Играть · попыток: {n}', { n: bought });
   } else {
     cta.className = 'btn btn-secondary';
-    cta.textContent = 'Купить попытки';
+    cta.textContent = T('Купить попытки');
   }
   const nx = $('#nx');
-  if (nx) setHtml(nx, free ? '' : `Следующая бесплатная попытка — через <span class="cd">${hhmm(left())}</span>`);
+  if (nx) setHtml(nx, free ? '' : TH('Следующая бесплатная попытка — через {time}', { time: `<span class="cd">${hhmm(left())}</span>` }));
 }
 
 async function gameView(el, game, my) {
@@ -218,7 +246,7 @@ async function gameView(el, game, my) {
     ? `<div class="seg" id="seg"><div class="pill" id="pill"></div>${game.tiers.map((t, i) =>
       `<button data-i="${i}"><span>${esc(t.title)}</span></button>`).join('')}</div>`
     : '';
-  setHtml(el, `<div class="top"><button class="back" id="bk" aria-label="Назад">${ICON.back}</button>${seg}</div>`
+  setHtml(el, `<div class="top"><button class="back" id="bk" aria-label="${esc(T('Назад'))}">${ICON.back}</button>${seg}</div>`
     + `<div class="strip" id="strip"></div><div class="stage" id="stage"></div><div class="hint" id="hint">${HINT[game.kind]}</div>`
     + '<div class="hint nx" id="nx"></div><button class="btn" id="cta"></button>');
   cta = $('#cta');
@@ -258,8 +286,8 @@ function unbusy() {
 
 function fail(e) {
   haptic.notify('error');
-  if (e instanceof api.NetError) toast('Нет связи. Результат сохранится — откройте игру снова');
-  else toast(e instanceof api.ApiError && e.message && e.error === 'notice' ? e.message : 'Что-то пошло не так. Попробуйте ещё раз');
+  if (e instanceof api.NetError) toast(T('Нет связи. Результат сохранится — откройте игру снова'));
+  else toast(e instanceof api.ApiError && e.message && e.error === 'notice' ? e.message : T('Что-то пошло не так. Попробуйте ещё раз'));
   unbusy();
 }
 
@@ -309,12 +337,12 @@ async function recoverLast() {
 
 async function load() {
   const el = $('#view');
-  setHtml(el, '<div class="spin" style="margin:auto" role="status" aria-label="Загрузка"></div>');
+  setHtml(el, `<div class="spin" style="margin:auto" role="status" aria-label="${esc(T('Загрузка'))}"></div>`);
   try {
     applyState(await api.getState());
   } catch (e) {
-    setHtml(el, '<div class="retry"><div class="h1">Нет связи</div><p class="sub">Не удалось загрузить игры. Проверьте интернет и попробуйте снова.</p>'
-      + '<button class="btn btn-primary" id="rt">Повторить</button></div>');
+    setHtml(el, `<div class="retry"><div class="h1">${esc(T('Нет связи'))}</div><p class="sub">${esc(T('Не удалось загрузить игры. Проверьте интернет и попробуйте снова.'))}</p>`
+      + `<button class="btn btn-primary" id="rt">${esc(T('Повторить'))}</button></div>`);
     $('#rt').onclick = load;
     return;
   }
@@ -323,6 +351,7 @@ async function load() {
 }
 
 setupTelegram();
+$('#edt').onclick = toggleEdit;
 initFx();
 window.addEventListener('resize', movePill);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.games.length) refresh(); });

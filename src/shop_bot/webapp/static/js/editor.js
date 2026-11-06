@@ -1,0 +1,97 @@
+// The owner's editor (✏️ mode, admins only): every game's sectors with their chances, the price
+// of a try and the reminder. Every change goes to /api/admin/*, which answers with the game as it
+// is now; the page and the wheel are drawn from that answer. Texts are Russian: it is the owner's.
+import * as api from './api.js';
+import * as wheel from './games/wheel.js';
+import { $, esc, setHtml, rar } from './ui.js';
+import { openSheet } from './sheet.js';
+import { toast } from './modals.js';
+
+const ICONS = { wheel: '🎡', dice: '🎲', mines: '💣' };
+const pct = c => (c * 100).toFixed(1).replace(/\.0$/, '') + '%';
+
+const row = (p, i, last) => `<div class="er" data-p="${p.id}" role="button" tabindex="0">`
+  + `<i style="background:${rar(p.rarity).c}"></i><div class="en"><b>${esc(p.name)}</b>`
+  + `<small>${p.videos ? p.videos + ' видео' : 'пусто'} · вес ${p.weight}</small></div><em>${pct(p.chance)}</em>`
+  + `<button class="mv" data-mv="up" aria-label="Выше"${i ? '' : ' disabled'}>↑</button>`
+  + `<button class="mv" data-mv="down" aria-label="Ниже"${last ? ' disabled' : ''}>↓</button></div>`;
+
+const gameCard = game => `<section class="ec" data-g="${game.id}"><div class="eh"><h3>${ICONS[game.kind] || ''} ${esc(game.title)}</h3>`
+  + `<button class="sw-row" data-en role="switch" aria-checked="${game.enabled}" aria-label="Игра включена"><i class="sw${game.enabled ? ' on' : ''}"></i></button></div>`
+  + `<p class="em">В среднем за попытку: <b>${game.average.toFixed(2)}</b> видео · секторов: ${game.prizes.length}</p>`
+  + (game.kind === 'wheel' ? '<div class="ed-wheel"></div>' : '')
+  + `<div class="el">${game.prizes.map((p, i) => row(p, i, i === game.prizes.length - 1)).join('')}</div>`
+  + `<button class="btn btn-secondary" data-add>➕ ${game.kind === 'wheel' ? 'Сектор' : 'Приз'}</button></section>`;
+
+const settingsCard = E => '<section class="ec"><div class="eh"><h3>Попытки</h3></div>'
+  + '<div class="two"><label class="fld">Цена в ⭐ Stars'
+  + `<input id="ep-s" type="number" inputmode="numeric" min="1" value="${E.tries.price_stars}"></label>`
+  + '<label class="fld">Цена в $'
+  + `<input id="ep-c" type="number" inputmode="decimal" min="0.01" step="0.01" value="${(E.tries.price_cents / 100).toFixed(2)}"></label></div>`
+  + '<button class="btn btn-secondary" id="ep-save">Сохранить цену</button>'
+  + '<button class="rm" id="ep-rem" role="switch" aria-checked="' + E.reminder_enabled + '"><span>Напоминание о бесплатной попытке</span>'
+  + `<i class="sw${E.reminder_enabled ? ' on' : ''}"></i></button></section>`;
+
+// Mounts the editor in `el`; onChange runs after every saved change (the page reloads its state).
+export async function mount(el, onChange) {
+  let E, wheels = [], dead = false;
+  const killWheels = () => { wheels.forEach(w => w.destroy()); wheels = []; };
+
+  const fail = e => toast(e && e.message ? e.message : 'Не получилось сохранить');
+  const gameOf = id => E.games.find(x => x.id === id);
+  const apply = answer => {
+    if (answer.game) E.games = E.games.map(x => (x.id === answer.game.id ? answer.game : x));
+    else Object.assign(E, answer);
+    draw();
+    onChange();
+  };
+  const save = job => job().then(apply);
+
+  function edit(game, prize) {
+    openSheet({
+      game,
+      prize,
+      onSave: body => {
+        if (prize && !Object.keys(body).length) return Promise.resolve();
+        return save(() => (prize ? api.admin.editPrize(prize.id, body) : api.admin.addPrize(game.id, body)));
+      },
+      onDelete: () => save(() => api.admin.deletePrize(prize.id)),
+    });
+  }
+
+  function mountWheels() {
+    E.games.filter(x => x.kind === 'wheel' && x.prizes.length).forEach(game => {
+      const box = $(`[data-g="${game.id}"] .ed-wheel`, el);
+      const ctx = { game, tier: () => game, hint() {}, onPick: i => edit(game, game.prizes[i]) };
+      Promise.resolve(wheel.mount(box, ctx)).then(m => { if (dead) m.destroy(); else wheels.push(m); });
+    });
+  }
+
+  function draw() {
+    const top = el.scrollTop;
+    killWheels();
+    setHtml(el, '<h2 class="h1">Редактор</h2><p class="sub">Нажмите на сектор, чтобы изменить его. Игроки увидят правки сразу.</p>'
+      + settingsCard(E) + E.games.map(gameCard).join(''));
+    mountWheels();
+    el.scrollTop = top;
+  }
+
+  const onClick = e => {
+    if (!E) return;
+    const card = e.target.closest('[data-g]'), game = card && gameOf(+card.dataset.g);
+    const mv = e.target.closest('[data-mv]'), line = e.target.closest('[data-p]');
+    if (e.target.closest('#ep-save')) save(() => api.admin.settings({
+      price_stars: Number($('#ep-s', el).value), price_cents: Math.round(Number($('#ep-c', el).value) * 100),
+    })).then(() => toast('Цена сохранена')).catch(fail);
+    else if (e.target.closest('#ep-rem')) save(() => api.admin.settings({ reminder_enabled: !E.reminder_enabled })).catch(fail);
+    else if (!game) return;
+    else if (e.target.closest('[data-en]')) save(() => api.admin.setEnabled(game.id, !game.enabled)).catch(fail);
+    else if (e.target.closest('[data-add]')) edit(game, null);
+    else if (mv) save(() => api.admin.movePrize(+line.dataset.p, mv.dataset.mv)).catch(fail);
+    else if (line) edit(game, game.prizes.find(p => p.id === +line.dataset.p));
+  };
+  el.addEventListener('click', onClick);
+  E = await api.admin.editor().catch(e => { fail(e); return null; });
+  if (E && !dead) draw();
+  return { destroy() { dead = true; killWheels(); el.removeEventListener('click', onClick); } };
+}

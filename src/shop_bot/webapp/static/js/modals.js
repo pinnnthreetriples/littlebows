@@ -3,6 +3,7 @@ import { SFX, haptic } from './sfx.js';
 import { burst, celebrate, flash, giftSVG, RM } from './fx.js';
 import { ICON } from './art.js';
 import { $, esc, setHtml, rar, center } from './ui.js';
+import { T, TH } from './i18n.js';
 
 const g = window.gsap;
 const layer = () => document.getElementById('layer');
@@ -29,14 +30,14 @@ export function showWin({ res, onDone }) {
   haptic.notify('success');
   ov.className = 'ov';
   ov.setAttribute('role', 'dialog');
-  ov.setAttribute('aria-label', 'Выигрыш');
+  ov.setAttribute('aria-label', T('Выигрыш'));
   ov.style.setProperty('--rc', R.c);
   const empty = !res.videos;
-  const acts = `<button class="btn btn-primary" id="lb">${empty ? 'Понятно' : 'Отлично'}</button>`;
+  const acts = `<button class="btn btn-primary" id="lb">${empty ? T('Понятно') : T('Отлично')}</button>`;
   setHtml(ov, `<div class="rays"></div><div class="pc"><div class="gift" id="gift">${giftSVG(res.rarity)}</div>`
-    + `<div class="rt ${res.rarity === 2 ? 'ep' : ''}">${empty ? 'НЕ ПОВЕЗЛО' : R.n.toUpperCase()}</div><div class="pn">${esc(res.product_name)}</div>`
-    + (empty ? '' : '<div class="pv">Цена в магазине <b id="pvv">$0.00</b></div>')
-    + `<div class="sent">${empty ? 'В этот раз без видео — повезёт в следующий' : ICON.check + 'Видео уже в чате с ботом'}</div><div class="acts">${acts}</div></div>`);
+    + `<div class="rt ${res.rarity === 2 ? 'ep' : ''}">${esc(empty ? T('Не повезло') : R.n)}</div><div class="pn">${esc(res.product_name)}</div>`
+    + (empty ? '' : `<div class="pv">${TH('Цена в магазине {price}', { price: '<b id="pvv">$0.00</b>' })}</div>`)
+    + `<div class="sent">${empty ? esc(T('В этот раз без видео — повезёт в следующий')) : ICON.check + esc(T('Видео уже в чате с ботом'))}</div><div class="acts">${acts}</div></div>`);
   layer().appendChild(ov);
   const card = $('.pc', ov), lid = $('#glid', ov), gift = $('#gift', ov), rays = $('.rays', ov);
   rays.style.top = center(gift)[1] + 'px';
@@ -75,11 +76,11 @@ export function showBuy({ tries, onPick }) {
   const ov = document.createElement('div');
   ov.className = 'ov';
   ov.setAttribute('role', 'dialog');
-  ov.setAttribute('aria-label', 'Купить попытки');
+  ov.setAttribute('aria-label', T('Купить попытки'));
   const packs = tries.packs.map(p => `<button class="btn btn-secondary" data-n="${p.count}">🎟 ×${p.count} · ⭐ ${p.stars} · ${money(p.cents)}</button>`).join('');
-  setHtml(ov, '<div class="pc sheet"><div class="pn">Купить попытки</div>'
-    + '<p class="sub">Подходят для любой игры. Оплата — Stars или CryptoBot, счёт придёт в чат с ботом.</p>'
-    + `<div class="acts">${packs}<button class="btn btn-tertiary" id="bx">Закрыть</button></div></div>`);
+  setHtml(ov, `<div class="pc sheet"><div class="pn">${esc(T('Купить попытки'))}</div>`
+    + `<p class="sub">${esc(T('Подходят для любой игры. Оплата — Stars или CryptoBot, счёт придёт в чат с ботом.'))}</p>`
+    + `<div class="acts">${packs}<button class="btn btn-tertiary" id="bx">${esc(T('Закрыть'))}</button></div></div>`);
   layer().appendChild(ov);
   g.from(ov, { opacity: 0, duration: .2 });
   g.from($('.pc', ov), { y: 24, opacity: 0, duration: .3, ease: 'power2.out' });
