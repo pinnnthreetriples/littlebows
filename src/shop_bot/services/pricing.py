@@ -35,10 +35,6 @@ def make_quote(price: int, promo: Promo | None) -> Quote:
     return Quote(price, discount, price - discount)
 
 
-def percent_of(amount: int, percent: int) -> int:
-    return max(0, amount * percent // 100)
-
-
 def parse_money(raw: str) -> int:
     """Dollars typed by an admin («12», «12.5», «$12,50») to cents."""
     text = raw.replace(" ", "").replace("$", "")

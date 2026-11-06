@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, Chatter
+from tests.handlers.video_helpers import LINK
 
 
 async def _set_balance(maker: async_sessionmaker, user_id: int, cents: int) -> None:
@@ -29,14 +30,11 @@ async def test_profile_captions_and_prices_follow_the_language(
     assert "₽" not in client.text()
 
 
-async def test_a_purchase_without_money_is_explained_in_the_language(client: Chatter) -> None:
+async def test_a_refusal_is_explained_in_the_language(client: Chatter) -> None:
     await _german(client)
-    await client.press("🛍 Katalog")
-    await client.press("Товар 1")
-    await client.press("🛒 Kaufen")
-    assert "Es fehlen" in client.text() and "laden Sie Ihr Guthaben auf" in client.text()
-    await client.press("✅ Mit Guthaben bezahlen")
-    assert any("Nicht genug Guthaben" in alert for alert in client.alerts())
+    await client.press("🎬 Videos kaufen")
+    await client.press("1 Videos")
+    assert any("Noch keine Videos verfügbar" in alert for alert in client.alerts())
 
 
 async def test_admin_actions_reach_the_buyer_in_the_buyer_language(
@@ -63,18 +61,19 @@ async def test_admin_notices_stay_russian_whatever_the_buyer_speaks(
 ) -> None:
     await _german(client)
     await _set_balance(sessionmaker, client.user_id, 10_000)
-    await client.press("🛍 Katalog")
-    await client.press("Товар 1")
-    await client.press("🛒 Kaufen")
-    await client.press("✅ Mit Guthaben bezahlen")
+    async with sessionmaker() as session:
+        await Uow(session).videos.add_links([LINK])
+        await session.commit()
+    await client.press("🎬 Videos kaufen")
+    await client.press("1 Videos")
+    await client.press("💰 Vom Guthaben bezahlen")
+    assert "Bestellung Nr. 1. Ihre Videos:" in client.text() and LINK in client.text()
     to_admin = [
         getattr(c, "text", "")
         for c in client.session.calls
         if getattr(c, "chat_id", None) == ADMIN_ID
     ]
     assert any("🛒 Новая покупка" in (text or "") for text in to_admin)
-    await client.press("📜 Bestellverlauf")
-    assert "Ihre Bestellungen" in client.text()
 
 
 async def test_balance_history_speaks_the_language(

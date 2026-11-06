@@ -43,7 +43,9 @@ def test_migration_holds_the_seeded_screen_and_button() -> None:
     spec.loader.exec_module(module)
     assert (module.TITLE, module.TEXT) == (SCREENS["games"]["title"], SCREENS["games"]["text"])
     assert [tuple(b) for b in module.BUTTONS] == _seeded("games")
-    assert tuple(module.MAIN_BUTTON) in _seeded("main")
+    seeded_main = {(t, a, s, i) for _r, _p, t, a, s, i in _seeded("main")}
+    _row, _pos, text, action, style, icon = module.MAIN_BUTTON
+    assert (text, action, style, icon) in seeded_main  # its row was under the removed catalog
 
 
 async def test_existing_database_gets_the_screen_and_the_menu_button(tmp_path: Path) -> None:

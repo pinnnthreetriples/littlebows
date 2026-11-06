@@ -15,11 +15,9 @@ from shop_bot.db.migrate import upgrade
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.handlers import build_router
 from shop_bot.handlers.stars import build_stars_router
-from shop_bot.handlers.user.copier_live import UPDATER
 from shop_bot.middlewares.context import ContextMiddleware
 from shop_bot.redact import RedactTokens
 from shop_bot.services.commands import setup_commands
-from shop_bot.services.copier import start_copier, stop_copier
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notices.ticker import run_ticker
@@ -85,7 +83,7 @@ async def run() -> None:
     engine = make_engine(config.database_url)
     sessionmaker = make_sessionmaker(engine)
     async with sessionmaker() as session:
-        await seed(session, demo=config.seed_demo)
+        await seed(session)
     bot = Bot(config.bot_token.get_secret_value(), default=DefaultBotProperties())
     stars_bot = None
     if config.stars_bot_token is not None:
@@ -96,7 +94,6 @@ async def run() -> None:
     await setup_commands(bot, config)
     jobs = asyncio.create_task(run_forever(bot, sessionmaker, config))
     timers = asyncio.create_task(run_ticker(bot, sessionmaker))
-    await start_copier(config, sessionmaker, bot)
     stars = None
     if stars_bot is not None:
         stars_dp = build_stars_dispatcher(config, sessionmaker, bot)
@@ -109,8 +106,6 @@ async def run() -> None:
             await webapp.cleanup()
         jobs.cancel()
         timers.cancel()
-        await UPDATER.stop()
-        await stop_copier()
         if stars is not None:
             stars.cancel()
             with suppress(asyncio.CancelledError):

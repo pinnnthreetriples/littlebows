@@ -26,12 +26,12 @@ def pick_prize(prizes: Sequence[GamePrize], rng: random.Random) -> GamePrize:
 
 
 def _share(rank: int, n_ranks: int) -> float:
-    """Where the prize stands by price: 0 the cheapest, 1 the most expensive, 0.5 when alone."""
+    """Where the prize stands by value: 0 the lowest, 1 the highest, 0.5 when alone."""
     return rank / (n_ranks - 1) if n_ranks > 1 else 0.5
 
 
 def price_ranks(prices: dict[int, int]) -> dict[int, int]:
-    """Rank by shop price (0 the cheapest; ties by key) of each key of `prices`."""
+    """Rank by value (0 the lowest; ties by key) of each key of `prices`."""
     ordered = sorted(prices, key=lambda key: (prices[key], key))
     return {key: rank for rank, key in enumerate(ordered)}
 
@@ -52,7 +52,7 @@ def gems(rank: int, n_ranks: int) -> int:
 def animation(
     kind: str, rank: int, n_ranks: int, rng: random.Random, index: int = 0
 ) -> dict[str, Any]:
-    """JSON parameters of the animation. `rank` is the prize's place by shop price among the
+    """JSON parameters of the animation. `rank` is the prize's place by value (videos) among the
     tier's `n_ranks` prizes (0 the cheapest); `index` is its place in the tier's list (the
     wheel stops on that segment)."""
     if kind == "wheel":

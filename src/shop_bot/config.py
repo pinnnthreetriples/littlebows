@@ -14,7 +14,6 @@ class Settings(BaseSettings):
     admin_chat_id: int | None = None
     database_url: str = "sqlite+aiosqlite:///data/bot.db"
     timezone: str = "Europe/Moscow"
-    seed_demo: bool = False
 
     cryptobot_token: SecretStr | None = None
     cryptobot_api_base: str = ""
@@ -30,14 +29,7 @@ class Settings(BaseSettings):
 
     # Optional: MyMemory raises its free daily limit from 5 000 to 50 000 characters.
     mymemory_email: str | None = None
-    mymemory_api_base: str = ""  # empty: products are not translated automatically
-
-    # Channel copier: my.telegram.org credentials; without them the copier reports "unavailable".
-    tg_api_id: int | None = None
-    tg_api_hash: SecretStr | None = None
-    tg_session_path: str = "data/copier.session"
-    # Optional override of the copier account's @username shown to users (else read via get_me).
-    copier_account_username: str | None = None
+    mymemory_api_base: str = ""  # empty: texts are not translated automatically
 
     @field_validator("admin_ids", mode="before")
     @classmethod
@@ -50,18 +42,11 @@ class Settings(BaseSettings):
         "admin_chat_id",
         "cryptobot_token",
         "stars_bot_token",
-        "tg_api_id",
-        "tg_api_hash",
-        "copier_account_username",
         mode="before",
     )
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value
-
-    @property
-    def copier_configured(self) -> bool:
-        return self.tg_api_id is not None and self.tg_api_hash is not None
 
     @cached_property
     def tz(self) -> ZoneInfo:

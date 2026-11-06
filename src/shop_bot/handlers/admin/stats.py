@@ -33,10 +33,6 @@ async def stats_section(ctx: Ctx, data: AdmCb) -> Rendered:
     lines = [f"Всего покупателей: {await ctx.uow.stats.users_since(None)}", ""]
     for label, days in PERIODS:
         lines += await _period_lines(ctx, label, days)
-    top = await ctx.uow.stats.top_products(_since(30))
-    if top:
-        lines += ["", "Популярные товары за 30 дней:"]
-        lines += [f"  {name} — {count}" for name, count in top]
     sources = await ctx.uow.stats.sources()
     lines += [
         "",

@@ -2,10 +2,12 @@ from datetime import datetime
 
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import EditMessageText, SendMessage
-from aiogram.types import Chat, Message, MessageEntity, Sticker, User
+from aiogram.types import Chat, Message, Sticker, User
 
+from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
-from tests.handlers.harness import Chatter
+from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
+from tests.handlers.ledger_helpers import many, seed_ops
 
 EMOJI_ID = "5368324170671202286"
 
@@ -18,57 +20,54 @@ def _button(chatter: Chatter, label: str):
     raise AssertionError(f"{label} не найдена")
 
 
-async def _open_catalog(chatter: Chatter) -> None:
+async def _open_history(chatter: Chatter, sessionmaker, entries: int = 11) -> None:
+    """The balance history with `entries` rows: more than one page of eight."""
     await chatter.say("/start")
-    await chatter.press("🛍 Каталог товаров")
+    await seed_ops(sessionmaker, many(entries))
+    await chatter.press("👤 Профиль")
+    await chatter.press("🧾 История баланса")
 
 
-async def _open_product_admin(admin: Chatter, name: str) -> None:
-    await admin.say("/admin")
-    await admin.press("📦 Товары")
-    await admin.press(name)
+async def _order(sessionmaker) -> None:
+    async with sessionmaker() as session:
+        session.add(Order(user_id=USER_ID, product_name="Заказ", price_cents=100, total_cents=100))
+        await session.commit()
 
 
-async def test_each_product_gets_own_color_and_icon(admin: Chatter, client: Chatter) -> None:
-    await _open_product_admin(admin, "Товар 2")
-    await admin.press("🎨 Цвет кнопки")
-    await admin.press("красная")
-    await admin.press("😀 Иконка кнопки")
-    emoji = MessageEntity(type="custom_emoji", offset=0, length=2, custom_emoji_id=EMOJI_ID)
-    await admin.say("🔥", entities=[emoji])
-    await _open_catalog(client)
-    second, first = _button(client, "Товар 2"), _button(client, "Товар 1 ")
-    assert (second.style, second.icon_custom_emoji_id) == ("danger", EMOJI_ID)
-    assert first.style is None
+async def _open_orders(chatter: Chatter) -> None:
+    await chatter.say("/start")
+    await chatter.press("👤 Профиль")
+    await chatter.press("📜 История заказов")
 
 
-async def test_list_color_applies_where_item_has_none(admin: Chatter, client: Chatter) -> None:
+async def test_orders_list_color_applies_to_every_order(
+    admin: Chatter, client: Chatter, sessionmaker
+) -> None:
+    await _order(sessionmaker)
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    await admin.press("Каталог товаров")
+    await admin.press("История заказов")
     await admin.press("🔘 Кнопки экрана")
-    await admin.press("⚙️ Все товары в списке")
+    await admin.press("⚙️ Заказы в истории")
     await admin.press("синяя")
-    await _open_product_admin(admin, "Товар 2")
-    await admin.press("🎨 Цвет кнопки")
-    await admin.press("красная")
-    await _open_catalog(client)
-    assert _button(client, "Товар 1 ").style == "primary"
-    assert _button(client, "Товар 2").style == "danger"
+    await _open_orders(client)
+    assert _button(client, "№1").style == "primary"
 
 
-async def test_slot_card_links_to_list_colors(admin: Chatter) -> None:
-    await _open_catalog(admin)
+async def test_slot_card_links_to_list_colors(admin: Chatter, sessionmaker) -> None:
+    await _order(sessionmaker)
+    await _open_orders(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("🧩 1. Список товаров")
+    await admin.press("🧩 1. Список заказов")
     await admin.press("🎨 Цвет и иконка этого списка")
-    assert admin.text().startswith("Все товары в списке")
+    assert admin.text().startswith("Заказы в истории")
 
 
 async def test_screen_still_sent_when_telegram_rejects_icons(client: Chatter, sessionmaker) -> None:
+    await _order(sessionmaker)
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.settings.set("look_icon:items", EMOJI_ID)
+        await uow.settings.set("look_icon:orders", EMOJI_ID)
         await uow.commit()
     original = client.session.make_request
 
@@ -80,22 +79,22 @@ async def test_screen_still_sent_when_telegram_rejects_icons(client: Chatter, se
         return await original(bot, method, timeout)
 
     client.session.make_request = picky  # type: ignore[method-assign]
-    await _open_catalog(client)
-    assert _button(client, "Товар 1 ").icon_custom_emoji_id is None
+    await _open_orders(client)
+    assert _button(client, "№1").icon_custom_emoji_id is None
 
 
-async def test_arrows_edited_separately(admin: Chatter, client: Chatter) -> None:
+async def test_arrows_edited_separately(admin: Chatter, client: Chatter, sessionmaker) -> None:
     await admin.say("/admin")
     await admin.press("🎨 Тексты и кнопки")
-    await admin.press("Каталог товаров")
+    await admin.press("История баланса")
     await admin.press("🔘 Кнопки экрана")
     await admin.press("⚙️ Стрелка вправо")
     await admin.press("✏️ Текст кнопки")
     await admin.say("Дальше ➡️")
     await admin.press("зелёная")
     await admin.press("⬅️ К кнопкам экрана")
-    assert admin.text().startswith("Кнопки экрана «Каталог товаров»")
-    await _open_catalog(client)
+    assert admin.text().startswith("Кнопки экрана «История баланса»")
+    await _open_history(client, sessionmaker)
     forward, back = _button(client, "Дальше ➡️"), _button(client, "◀️")
     assert forward.style == "success"
     assert back.style is None
@@ -108,7 +107,7 @@ async def test_old_pager_look_still_applies(client: Chatter, sessionmaker) -> No
         uow = Uow(session)
         await uow.settings.set("look_style:pager", "primary")
         await uow.commit()
-    await _open_catalog(client)
+    await _open_history(client, sessionmaker)
     assert _button(client, "◀️").style == "primary"
     assert _button(client, "1 / 2").style == "primary"
 
@@ -118,8 +117,8 @@ async def test_arrow_with_icon_hides_plain_arrow(client: Chatter, sessionmaker) 
         uow = Uow(session)
         await uow.settings.set("look_icon:pager_next", EMOJI_ID)
         await uow.commit()
-    await _open_catalog(client)
-    row = client.markup().inline_keyboard[8]
+    await _open_history(client, sessionmaker)
+    row = client.markup().inline_keyboard[0]
     assert row[2].icon_custom_emoji_id == EMOJI_ID
     assert row[2].text == "ㅤ"
     assert row[0].text == "◀️"
@@ -128,22 +127,24 @@ async def test_arrow_with_icon_hides_plain_arrow(client: Chatter, sessionmaker) 
 async def test_list_color_kept_after_admin_edit(admin: Chatter, sessionmaker) -> None:
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.settings.set("look_style:items", "primary")
+        await uow.settings.set("look_style:orders", "primary")
+        session.add(Order(user_id=ADMIN_ID, product_name="Заказ", price_cents=100, total_cents=100))
         await uow.commit()
-    await _open_catalog(admin)
+    await _open_orders(admin)
     await admin.press("✏️ Текст")
     await admin.say("Новый текст")
     await admin.press("✅ Сохранить")
-    assert _button(admin, "Товар 1 ").style == "primary"
+    assert _button(admin, "№1").style == "primary"
     await admin.press("⚙️ Ещё")
     await admin.press("👁 Открыть как клиент")
-    assert _button(admin, "Товар 1 ").style == "primary"
+    assert _button(admin, "№1").style == "primary"
 
 
 async def test_icon_from_custom_emoji_sticker(admin: Chatter, sessionmaker) -> None:
-    await _open_catalog(admin)
+    await _order(sessionmaker)
+    await _open_orders(admin)
     await admin.press("🔘 Кнопки")
-    await admin.press("🧩 1. Список товаров")
+    await admin.press("🧩 1. Список заказов")
     await admin.press("🎨 Цвет и иконка этого списка")
     await admin.press("😀 Иконка")
     sticker = Sticker(
@@ -165,4 +166,4 @@ async def test_icon_from_custom_emoji_sticker(admin: Chatter, sessionmaker) -> N
     )
     await admin._feed(message=message)
     async with sessionmaker() as session:
-        assert await Uow(session).settings.get("look_icon:items") == EMOJI_ID
+        assert await Uow(session).settings.get("look_icon:orders") == EMOJI_ID

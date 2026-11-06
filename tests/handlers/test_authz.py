@@ -13,6 +13,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.topup import METHODS
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
+from tests.handlers.video_helpers import LINK, buy_video
 
 OTHER_ID = 3003
 OUTDATED = "Эта кнопка устарела"
@@ -24,23 +25,9 @@ def config() -> Settings:
     return Settings(
         bot_token=TEST_TOKEN,
         admin_ids=frozenset({ADMIN_ID}),
-        seed_demo=True,
         cryptobot_token=CB_TOKEN,
         cryptobot_api_base=CB_API,
     )
-
-
-async def _buy_stock_item(chatter: Chatter, sessionmaker, user_id: int) -> None:
-    await chatter.say("/start")
-    async with sessionmaker() as session:
-        uow = Uow(session)
-        await uow.users.add_balance(user_id, 1000, kind="other", note="test funds")
-        await uow.commit()
-    await chatter.press("🛍 Каталог товаров")
-    await chatter.press("Товар 3")
-    await chatter.press("🛒 Купить")
-    await chatter.press("✅ Оплатить с баланса")
-    assert "DEMO-3-1" in chatter.text()
 
 
 def test_callback_methods_are_the_topup_methods() -> None:
@@ -94,7 +81,8 @@ async def test_client_cannot_open_foreign_order_or_invoice(
     dp, bot, client: Chatter, sessionmaker
 ) -> None:
     other = Chatter(dp, bot, client.session, OTHER_ID)
-    await _buy_stock_item(other, sessionmaker, OTHER_ID)
+    await other.say("/start")
+    await buy_video(sessionmaker, OTHER_ID)
     async with sessionmaker() as session:
         session.add(
             TopUp(user_id=OTHER_ID, method="cryptobot", amount_cents=500, external_id="cb:x")
@@ -110,20 +98,21 @@ async def test_client_cannot_open_foreign_order_or_invoice(
         SysCb(name="check_topup", arg=topup.id).pack(),
     ):
         await client.press_data(data)
-        assert "DEMO-3-1" not in client.text()
+        assert LINK not in client.text()
     assert any("не найден" in a for a in client.alerts())
 
 
 async def test_client_never_gets_edit_rows_via_nav(client: Chatter, admin: Chatter) -> None:
     await client.say("/start")
-    await client.press_data(NavCb(key="catalog").pack())
+    await client.press_data(NavCb(key="help").pack())
     assert "✏️ Текст" not in client.buttons()
 
 
 async def test_refund_warns_the_admin_and_hides_the_goods(
     admin: Chatter, client: Chatter, sessionmaker
 ) -> None:
-    await _buy_stock_item(client, sessionmaker, USER_ID)
+    await client.say("/start")
+    await buy_video(sessionmaker, USER_ID)
     await admin.say("/admin")
     await admin.press_data(AdmCb(section="orders", action="refund", item_id=1).pack())
     assert "Товар уже выдан покупателю, забрать его обратно нельзя" in admin.text()
@@ -132,4 +121,4 @@ async def test_refund_warns_the_admin_and_hides_the_goods(
         user = await Uow(session).users.get(USER_ID)
         assert user is not None and user.balance_cents == 1000
     await client.press_data(OrderCb(order_id=1).pack())
-    assert "отменён" in client.text() and "DEMO-3-1" not in client.text()
+    assert "отменён" in client.text() and LINK not in client.text()

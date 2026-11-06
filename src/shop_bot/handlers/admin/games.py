@@ -4,8 +4,14 @@ from collections.abc import Awaitable, Callable
 
 from shop_bot.db.models.games import Game
 from shop_bot.handlers.admin.common import home, panel, section
-from shop_bot.handlers.admin.game_ask import ask, game_cb, prizes_word, tier_cb
-from shop_bot.handlers.admin.game_pick import pick_product
+from shop_bot.handlers.admin.game_ask import (
+    VIDEOS_MAX,
+    ask,
+    game_cb,
+    prizes_word,
+    tier_cb,
+    videos_word,
+)
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -27,22 +33,17 @@ async def list_panel(ctx: Ctx) -> Rendered:
         rows.append([cb(label, game_cb("item", game.id))])
     rows.append([cb("⬅️ В админку", home())])
     text = (
-        "🎮 Игры — за ставку игрок получает товар из магазина. У каждой игры есть уровни "
-        "со своей ставкой и набором призов, а ещё одна бесплатная попытка на игрока."
+        "🎮 Игры — за ставку игрок получает видео из архива «🎬 Купить видео». У каждой игры "
+        "есть уровни со своей ставкой и набором призов (число видео), а ещё одна бесплатная "
+        "попытка на игрока."
     )
     return panel(text, rows)
 
 
-async def _free_name(ctx: Ctx, game: Game) -> str:
-    if game.free_product_id is None:
-        return "не задан"
-    product = await ctx.uow.catalog.product(game.free_product_id)
-    return "не задан" if product is None else product.name
-
-
 async def card_panel(ctx: Ctx, game: Game) -> Rendered:
     s = (await ctx.uow.games.stats()).get(game.id, NO_STATS)
-    free = await _free_name(ctx, game)
+    free = videos_word(game.free_videos) if game.free_videos else "не задан"
+    cost = s.videos * await ctx.uow.settings.get_int("video_price_cents")
     state = "✅ включена" if game.enabled else "⛔ выключена"
     text = "\n".join(
         [
@@ -52,8 +53,8 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
             "📊 Статистика",
             f"Игр: {s.plays}",
             f"Выручка: {usd(s.revenue_cents)}",
-            f"Призы (по цене магазина): {usd(s.prize_cost_cents)}",
-            f"Маржа: {usd(s.revenue_cents - s.prize_cost_cents)}",
+            f"Выдано видео: {s.videos} (по цене «🎬 Купить видео» — {usd(cost)})",
+            f"Маржа: {usd(s.revenue_cents - cost)}",
         ]
     )
     rows: Rows = [
@@ -61,6 +62,8 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
         [cb("✏️ Название", game_cb("title", game.id))],
         [cb(f"🎁 Бесплатный приз: {free}", game_cb("free", game.id))],
     ]
+    if game.free_videos:
+        rows.append([cb("🚫 Убрать бесплатный приз", game_cb("freeclear", game.id))])
     for tier, prizes in await ctx.uow.games.tiers_with_prizes(game.id):
         mark = "" if tier.enabled else "⛔ "
         label = f"{mark}{tier.title} · {usd(tier.price_cents)} · {prizes_word(len(prizes))}"
@@ -84,31 +87,16 @@ async def _title(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
     return await ask(ctx, "game_title", text, game_cb("item", game.id), game_id=game.id)
 
 
-async def _free(ctx: Ctx, game: Game, data: AdmCb) -> Rendered:
-    extra: Rows = []
-    if game.free_product_id is not None:
-        extra.append([cb("🚫 Убрать бесплатный приз", game_cb("freeclear", game.id))])
-    return await pick_product(
-        ctx,
-        "🎁 Выберите товар — бесплатный приз первой попытки каждого игрока.",
-        data.page,
-        here=lambda page: game_cb("free", game.id, page),
-        choose=lambda pid: game_cb("freeset", game.id, value=str(pid)),
-        back=game_cb("item", game.id),
-        extra=extra,
+async def _free(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
+    text = (
+        "🎁 Сколько видео получит игрок за бесплатную попытку? Пришлите число от 1 "
+        f"до {VIDEOS_MAX}. Сейчас: {videos_word(game.free_videos) if game.free_videos else 'не задан'}."
     )
-
-
-async def _free_set(ctx: Ctx, game: Game, data: AdmCb) -> Rendered:
-    product = await ctx.uow.catalog.product(int(data.value or 0))
-    if product is None:
-        raise Notice("Товар не найден.")
-    game.free_product_id = product.id
-    return await card_panel(ctx, game)
+    return await ask(ctx, "game_free", text, game_cb("item", game.id), game_id=game.id)
 
 
 async def _free_clear(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
-    game.free_product_id = None
+    game.free_videos = None
     return await card_panel(ctx, game)
 
 
@@ -126,7 +114,6 @@ ACTIONS: dict[str, Action] = {
     "toggle": _toggle,
     "title": _title,
     "free": _free,
-    "freeset": _free_set,
     "freeclear": _free_clear,
     "tadd": _tier_add,
 }

@@ -18,6 +18,7 @@ from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
 PLAYER = 7001
+LINKS = [f"https://mega.nz/{n}" for n in range(1, 11)]
 
 
 def init_data(
@@ -71,20 +72,22 @@ async def open_game(
     maker: async_sessionmaker,
     kind: str = "wheel",
     prizes: tuple[tuple[int, int], ...] = ((1, 3), (2, 1)),
-    free_product: int | None = None,
+    free_videos: int | None = None,
     balance: int | None = 1000,
+    links: int = 10,
 ) -> tuple[int, int]:
-    """Enables the game with (product id, weight) prizes in its first tier and gives the player
-    `balance`. Returns (game id, first tier id)."""
+    """Enables the game with (videos, weight) prizes in its first tier, puts `links` videos in the
+    archive and gives the player `balance`. Returns (game id, first tier id)."""
     async with maker() as session:
         uow = Uow(session)
         if balance is not None:
             uow.add(User(id=PLAYER, first_name="Анна", balance_cents=balance))
         game = await uow.games.game_by_kind(kind)
         assert game is not None
-        game.enabled, game.free_product_id = True, free_product
+        game.enabled, game.free_videos = True, free_videos
+        await uow.videos.add_links(LINKS[:links])
         (tier, *_) = await uow.games.tiers(game.id)
-        for product_id, weight in prizes:
-            await uow.games.add_prize(tier.id, product_id, weight)
+        for videos, weight in prizes:
+            await uow.games.add_prize(tier.id, videos, weight)
         await uow.commit()
         return game.id, tier.id

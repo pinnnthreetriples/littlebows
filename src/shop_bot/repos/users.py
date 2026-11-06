@@ -61,41 +61,32 @@ class UserRepo:
         the movement in the same transaction; the caller commits. A debit beyond the balance
         raises InsufficientFunds, an amount or balance beyond BALANCE_MAX raises BalanceLimit;
         neither changes anything. Returns None when nothing was recorded: a zero amount or an
-        unknown user. `kind="referral"` also counts a credit as earned. A credit first pays off
-        the user's debt, recorded as its own "debt" movement."""
-        earned = amount if kind == "referral" and amount > 0 else 0
+        unknown user. A credit first pays off the user's debt, recorded as its own "debt"
+        movement."""
         refs = {"topup_id": topup_id, "order_id": order_id, "admin_id": admin_id, "note": note}
-        op = await self._move(user_id, amount, kind, refs, earned)
+        op = await self._move(user_id, amount, kind, refs)
         if op is not None and amount > 0:
             await self._pay_debt(user_id)
         return op
 
     async def take_back(
-        self, user_id: int, amount: int, *, kind: OpKind, refs: dict[str, Any], earned: bool = False
+        self, user_id: int, amount: int, *, kind: OpKind, refs: dict[str, Any]
     ) -> int:
         """Debits `amount`, never below zero: the part the balance cannot cover becomes a debt.
-        Returns that debt. With `earned`, the referral earnings drop as well (not below zero)."""
+        Returns that debt."""
         # A no-op write takes SQLite's write lock and reads the row, so the clamp below is exact.
         locked = update(User).where(User.id == user_id).values(id=User.id)
-        row = (
-            await self.session.execute(locked.returning(User.balance_cents, User.ref_earned_cents))
-        ).first()
-        if row is None or amount <= 0:
+        balance = await self.session.scalar(locked.returning(User.balance_cents))
+        if balance is None or amount <= 0:
             return 0
-        balance, earned_now = row
         taken = min(balance, amount)
-        await self._move(user_id, -taken, kind, refs, -min(earned_now, amount) if earned else 0)
+        await self._move(user_id, -taken, kind, refs)
         debt = amount - taken
         if debt:
             await self.session.execute(
                 update(User).where(User.id == user_id).values(debt_cents=User.debt_cents + debt)
             )
         return debt
-
-    async def take_back_referral(self, user_id: int, amount: int, *, order_id: int) -> int:
-        """Undo a referral bonus; what the balance lacks stays owed. Returns that debt."""
-        refs = {"order_id": order_id}
-        return await self.take_back(user_id, amount, kind="referral", refs=refs, earned=True)
 
     async def _pay_debt(self, user_id: int) -> None:
         # Runs right after a credit's UPDATE, so this transaction already holds the write lock.
@@ -110,21 +101,20 @@ class UserRepo:
         await self.session.execute(
             update(User).where(User.id == user_id).values(debt_cents=User.debt_cents - paid)
         )
-        await self._move(user_id, -paid, "debt", {"note": None}, 0)
+        await self._move(user_id, -paid, "debt", {"note": None})
 
     async def _move(
-        self, user_id: int, delta: int, kind: OpKind, refs: dict[str, Any], earned: int
+        self, user_id: int, delta: int, kind: OpKind, refs: dict[str, Any]
     ) -> BalanceOp | None:
-        if delta == 0 and earned == 0:
+        if delta == 0:
             return None
         if abs(delta) > BALANCE_MAX:
             raise BalanceLimit
-        values = {"balance_cents": User.balance_cents + delta}
-        if earned:
-            values["ref_earned_cents"] = User.ref_earned_cents + earned
         new_balance = User.balance_cents + delta
         stmt = update(User).where(User.id == user_id, new_balance >= 0, new_balance <= BALANCE_MAX)
-        after = await self.session.scalar(stmt.values(**values).returning(User.balance_cents))
+        after = await self.session.scalar(
+            stmt.values(balance_cents=new_balance).returning(User.balance_cents)
+        )
         if after is None:
             current = await self.session.scalar(
                 select(User.balance_cents).where(User.id == user_id)
@@ -132,18 +122,12 @@ class UserRepo:
             if current is None:
                 return None
             raise BalanceLimit if delta > 0 else InsufficientFunds
-        if delta == 0:
-            return None
         op = BalanceOp(
             user_id=user_id, delta_cents=delta, balance_after_cents=after, kind=kind, **refs
         )
         self.session.add(op)
         await self.session.flush()
         return op
-
-    async def referrals_count(self, user_id: int) -> int:
-        stmt = select(func.count()).where(User.referrer_id == user_id)
-        return int(await self.session.scalar(stmt) or 0)
 
     async def newest(self, limit: int, offset: int) -> list[User]:
         stmt = select(User).order_by(User.created_at.desc(), User.id.desc())

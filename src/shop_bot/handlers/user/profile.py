@@ -8,7 +8,6 @@ from shop_bot.handlers.context import Ctx, make_ctx, run, view
 from shop_bot.handlers.ui import reply_hint
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import OrderCb, SysCb
-from shop_bot.services.commands import bot_username
 from shop_bot.services.entities import join_lines, labelled
 from shop_bot.services.errors import Notice
 from shop_bot.services.goods import goods_screen
@@ -143,20 +142,6 @@ async def on_promo(message: Message, **data: object) -> None:
     await run(message, ctx, "profile")
     done = t("Промокод {promo} активирован на следующую покупку.", promo=promo_label(promo))
     await hint(ctx.bot, ctx.user_id, done)
-
-
-@view("referral")
-async def referral_view(ctx: Ctx) -> Rendered:
-    user = await user_or_fail(ctx)
-    percent = await ctx.uow.settings.get_int("ref_percent")
-    link = f"https://t.me/{await bot_username(ctx.bot)}?start=ref{user.id}"
-    lines = [
-        t("Ваша ссылка: {link}", link=link),
-        t("Вы получаете {percent}% от каждой покупки приглашённых.", percent=percent),
-        t("Приглашено: {count}", count=await ctx.uow.users.referrals_count(user.id)),
-        t("Заработано: {amount}", amount=usd(user.ref_earned_cents)),
-    ]
-    return await compose(ctx.uow, "referral", tail="\n".join(lines), admin=ctx.edit_mode)
 
 
 def register(router: Router) -> None:

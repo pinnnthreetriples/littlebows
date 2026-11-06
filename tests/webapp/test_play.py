@@ -48,12 +48,12 @@ async def test_paid_play_takes_the_stake_and_sends_the_prize(
     resp = await _post(web, _body(game_id, tier_id))
     assert resp.status == 200
     body = await resp.json()
-    assert (body["game_id"], body["tier_id"], body["product_name"]) == (game_id, tier_id, "Товар 1")
+    assert (body["game_id"], body["tier_id"], body["product_name"]) == (game_id, tier_id, "1 видео")
     assert (body["stake_cents"], body["price_cents"], body["free"]) == (100, 100, False)
     assert (body["wallet_cents"], body["params"], body["rarity"]) == (900, {"segment": 0}, 2)
     assert body["order_id"] and body["play_id"]
     sent = await _delivered(web, bot)
-    assert len(sent) == 1 and "DEMO-1-1" in sent[0]
+    assert len(sent) == 1 and "https://mega.nz/1" in sent[0]
 
 
 async def test_shortfall_is_402_and_writes_nothing(
@@ -90,13 +90,13 @@ async def test_replay_returns_the_same_body_charges_once_and_sends_once(
 async def test_free_wheel_play_stops_outside_the_wheel(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, _ = await open_game(sessionmaker, free_product=3)
+    game_id, _ = await open_game(sessionmaker, free_videos=3)
     body = await (await _post(web, _body(game_id, None))).json()
     assert (body["free"], body["stake_cents"], body["tier_id"]) == (True, 0, None)
     assert (body["params"], body["wallet_cents"], body["product_name"]) == (
         {"segment": -1},
         1000,
-        "Товар 3",
+        "3 видео",
     )
     again = await (await _post(web, _body(game_id, None, "req-00003"))).json()
     assert again["error"] == "notice" and "Бесплатная" in again["message"]
@@ -105,12 +105,9 @@ async def test_free_wheel_play_stops_outside_the_wheel(
 async def test_the_wheel_segment_counts_the_prizes_the_state_shows(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1), (2, 1)))
-    async with sessionmaker() as session:
-        await Uow(session).catalog.clear_stock(1)
-        await session.commit()
+    game_id, tier_id = await open_game(sessionmaker, prizes=((20, 1), (2, 1)))  # 20 > the archive
     body = await (await _post(web, _body(game_id, tier_id))).json()
-    assert (body["product_name"], body["params"]) == ("Товар 2", {"segment": 0})
+    assert (body["product_name"], body["params"]) == ("2 видео", {"segment": 0})
 
 
 @pytest.mark.parametrize(
@@ -168,7 +165,7 @@ async def test_last_play_is_the_latest_one(
     assert await (await web.get("/api/plays/last", headers=auth())).json() is None
     played = await (await _post(web, _body(game_id, tier_id))).json()
     last = await (await web.get("/api/plays/last", headers=auth())).json()
-    assert last == played and last["product_name"] == "Товар 2"
+    assert last == played and last["product_name"] == "2 видео"
 
 
 @respx.mock

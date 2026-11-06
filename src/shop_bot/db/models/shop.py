@@ -39,12 +39,13 @@ class User(Base):
     username: Mapped[str | None] = mapped_column(String(64))
     first_name: Mapped[str] = mapped_column(String(128), default="")
     source: Mapped[str | None] = mapped_column(String(64))
+    # Referrals are gone: these two columns are only kept until the migration that drops them.
     referrer_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="SET NULL")
     )
     balance_cents: Mapped[int] = mapped_column(Integer, default=0)
     ref_earned_cents: Mapped[int] = mapped_column(Integer, default=0)
-    # Money the user owes the shop (a bonus taken back, a stars refund) that the balance could
+    # Money the user owes the shop (a stars refund) that the balance could
     # not cover; every later credit pays it off first.
     debt_cents: Mapped[int] = mapped_column(Integer, default=0)
     promo_code: Mapped[str | None] = mapped_column(String(32))
@@ -58,6 +59,8 @@ class Order(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Catalog orders are gone: product_id, stock_fields and ref_bonus_cents are only kept until the
+    # migration that drops them. A video order's `product_name` is its title.
     product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="SET NULL"))
     product_name: Mapped[str] = mapped_column(String(64))
     price_cents: Mapped[int] = mapped_column(Integer)
@@ -66,12 +69,10 @@ class Order(Base):
     promo_code: Mapped[str | None] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), default="pending")
     content: Mapped[str] = mapped_column(Text, default="")
-    # The product's field template at purchase time, so the goods keep their look if it changes.
     stock_fields: Mapped[list[dict]] = mapped_column(JSON, default=list)
-    # Paid to the buyer's referrer for this order; a refund takes exactly this back.
     ref_bonus_cents: Mapped[int] = mapped_column(Integer, default=0)
-    # Where the order came from: "shop" (bought from the catalog), "game" (a game prize) or
-    # "video" (videos from «🎬 Купить видео»).
+    # Where the order came from: "game" (a game prize), "video" (videos from «🎬 Купить видео»)
+    # or "shop" (an old catalog order).
     source: Mapped[str] = mapped_column(String(8), default="shop", server_default="shop")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

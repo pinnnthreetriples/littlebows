@@ -30,10 +30,8 @@ def test_every_language_ships_the_same_keys_as_english(lang: str) -> None:
 def test_translations_cover_the_default_screens_and_buttons() -> None:
     english = catalog("en")
     texts = {k for k, spec in seed_data.SCREENS.items() if spec.get("text") and k != "language"}
-    texts.discard("channel_copier")  # the copier is not part of this shop
     assert set(english["screens"]) == texts
-    copier = {b["text"] for row in seed_data.SCREENS["channel_copier"]["rows"] for b in row}
-    labels = _default_labels() - copier - {"🤖 CryptoBot"}  # a brand name stays as it is
+    labels = _default_labels() - {"🤖 CryptoBot"}  # a brand name stays as it is
     assert set(english["buttons"]) == labels
 
 

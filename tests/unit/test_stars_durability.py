@@ -48,7 +48,7 @@ async def file_maker(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
         await conn.run_sync(Base.metadata.create_all)
     maker = make_sessionmaker(engine)
     async with maker() as session:
-        await seed(session, demo=False)
+        await seed(session)
     yield maker
     await engine.dispose()
 

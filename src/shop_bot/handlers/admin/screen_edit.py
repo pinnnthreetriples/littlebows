@@ -105,13 +105,6 @@ async def _undo(ctx: Ctx, screen: Screen) -> str:
     return "Вернул предыдущую версию."
 
 
-PER_PRODUCT = {"product"}
-PRODUCT_NOTE = (
-    "\nОписание и фото у каждого товара свои: откройте товар в каталоге и нажмите "
-    "«✏️ Описание» или «🖼 Фото». Здесь меняются только кнопки."
-)
-
-
 async def hub_panel(ctx: Ctx, screen: Screen) -> Rendered:
     sid = screen.id
     versions = await ctx.uow.screens.versions_count(sid, current())
@@ -124,15 +117,12 @@ async def hub_panel(ctx: Ctx, screen: Screen) -> Rendered:
         preview or "(без текста)",
     ]
     rows = [[cb("👁 Открыть как клиент", EditCb(action="open", screen_id=sid).pack())]]
-    if screen.key in PER_PRODUCT:
-        lines.append(PRODUCT_NOTE)
-    else:
-        rows.append(
-            [
-                cb("✏️ Текст", EditCb(action="text", screen_id=sid).pack()),
-                cb("🖼 Картинка", EditCb(action="photo", screen_id=sid).pack()),
-            ]
-        )
+    rows.append(
+        [
+            cb("✏️ Текст", EditCb(action="text", screen_id=sid).pack()),
+            cb("🖼 Картинка", EditCb(action="photo", screen_id=sid).pack()),
+        ]
+    )
     rows.append([cb("🔘 Кнопки экрана", EditCb(action="buttons", screen_id=sid).pack(), "primary")])
     if versions:
         rows.append(

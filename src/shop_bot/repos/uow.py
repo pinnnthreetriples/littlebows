@@ -1,7 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.repos.catalog import CatalogRepo
-from shop_bot.repos.copier import CopierRepo
 from shop_bot.repos.games import GameRepo
 from shop_bot.repos.generic import GenericRepo
 from shop_bot.repos.ledger import LedgerRepo
@@ -21,7 +19,6 @@ class Uow:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.screens = ScreenRepo(session)
-        self.catalog = CatalogRepo(session)
         self.users = UserRepo(session)
         self.ledger = LedgerRepo(session)
         self.orders = OrderRepo(session)
@@ -31,7 +28,6 @@ class Uow:
         self.settings = SettingsRepo(session)
         self.generic = GenericRepo(session)
         self.stats = StatsRepo(session)
-        self.copier = CopierRepo(session)
         self.notices = NoticeRepo(session)
         self.games = GameRepo(session)
         self.videos = VideoRepo(session)

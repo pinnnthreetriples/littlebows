@@ -26,11 +26,11 @@ async def test_first_start_asks_the_language_then_speaks_it(
     assert set(LANGS.values()) <= set(client.buttons())
     await client.press("🇩🇪 Deutsch")
     assert client.text().startswith("Willkommen im Shop!")
-    assert "🛍 Katalog" in client.buttons()
+    assert "🎰 Glück versuchen" in client.buttons()
     assert await _lang_of(sessionmaker, client.user_id) == "de"
 
     await client.say("Start")  # the choice is kept: the menu comes in German
-    assert "🛍 Katalog" in client.buttons()
+    assert "🎰 Glück versuchen" in client.buttons()
     await client.press("👤 Profil")
     assert client.text().startswith("👤 Ihr Profil")
 
@@ -52,7 +52,7 @@ async def test_language_is_changed_from_the_profile(client: Chatter) -> None:
     await client.press("🌐 Язык")
     await client.press("🇸🇦 العربية")
     assert client.text().startswith("مرحبًا بك في المتجر!")
-    assert "🛍 الكتالوج" in client.buttons()
+    assert "🎰 جرّب حظك" in client.buttons()
 
 
 async def test_admin_edits_the_german_text_without_touching_russian(
@@ -82,10 +82,10 @@ async def test_admin_renames_a_button_in_one_language(
     admin.auto_lang = "🇬🇧 English"
     await admin.say("/start")
     await admin.press("🔘 Кнопки")
-    await admin.press("4. ❓ Help")
+    await admin.press("3. ❓ Help")
     await admin.press("✏️ Текст")
     await admin.say("❓ Support")
-    help_button = next(b for b in (await _screen(sessionmaker, "main")).buttons if b.row == 3)
+    help_button = next(b for b in (await _screen(sessionmaker, "main")).buttons if b.row == 2)
     assert help_button.texts["en"] == "❓ Support"
     assert help_button.text == "❓ Помощь"
 
@@ -101,4 +101,4 @@ async def test_a_language_without_its_own_text_falls_back_to_english(
     client.auto_lang = "🇵🇱 Polski"
     await client.say("/start")
     assert client.text().startswith("Welcome to the shop!")
-    assert "🛍 Katalog" in client.buttons()  # the Polish button label is still there
+    assert "🎰 Spróbuj szczęścia" in client.buttons()  # the Polish button label is still there

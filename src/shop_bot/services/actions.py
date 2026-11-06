@@ -1,7 +1,4 @@
 SYS_LABELS: dict[str, str] = {
-    "catalog": "Каталог товаров",
-    "back_product": "Назад к товару",
-    "buy": "Купить (карточка товара)",
     "pay_balance": "Оплатить с баланса",
     "profile": "Профиль",
     "orders": "История заказов",
@@ -14,7 +11,6 @@ SYS_LABELS: dict[str, str] = {
     "check_topup": "Проверить пополнение",
     "pay_go": "Перейти к оплате (ссылка счёта; только на экране счёта)",
     "topup_again": "Создать новый счёт (только на экранах «срок истёк» и «отменён»)",
-    "referral": "Реферальная система",
     "language": "Выбор языка",
     "games": "Игры (открыть мини-приложение)",
     "videos": "Купить видео",
@@ -22,18 +18,9 @@ SYS_LABELS: dict[str, str] = {
     "video_stars": "Видео: оплатить звёздами (только на экране оплаты видео)",
     "video_balance": "Видео: оплатить с баланса (только на экране оплаты видео)",
     "my_videos": "Мои видео",
-    "channel_copier": "Копирование каналов",
-    "copier_new": "Копирование: начать",
-    "copier_confirm_start": "Копирование: запустить (бесплатный запуск)",
-    "copier_confirm_paid": "Копирование: запустить за цену (цена допишется к надписи)",
-    "copier_filter_confirm": "Копирование: подтвердить фильтр удаления",
-    "copier_filter_edit": "Копирование: изменить фильтр удаления",
-    "copier_filter_cancel": "Копирование: отменить выборочное удаление",
-    "copier_stop": "Копирование: остановить задачу",
 }
 
 SLOT_LABELS: dict[str, str] = {
-    "items": "список товаров и листание",
     "play": "кнопка «Играть» (открывает игры)",
     "video_options": "кнопки количества видео",
     "video_pages": "листание купленных видео",
@@ -43,7 +30,6 @@ SLOT_LABELS: dict[str, str] = {
     "amounts": "суммы пополнения",
     "open_invoices": "неоплаченные счета (продолжить оплату)",
     "cancel_open": "отменить счета и создать новый",
-    "copier_options": "параметры копирования (лимит, медиа, режим, защита)",
 }
 
 STYLE_LABELS: dict[str, str] = {
@@ -59,7 +45,6 @@ DESCRIBERS = {
     "screen": lambda value, titles: f"экран «{titles.get(value, value)}»",
     "sys": lambda value, _titles: f"действие «{SYS_LABELS.get(value, value)}»",
     "slot": lambda value, _titles: f"блок: {SLOT_LABELS.get(value, value)}",
-    "item": lambda value, _titles: f"товар №{value}",
 }
 
 

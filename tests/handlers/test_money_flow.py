@@ -5,13 +5,10 @@ from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.keyboards.callbacks import AdmCb, NavCb, SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.jobs import tick
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
-
-FRIEND_ID = 2002
 
 
 @pytest.fixture
@@ -19,7 +16,6 @@ def config() -> Settings:
     return Settings(
         bot_token=TEST_TOKEN,
         admin_ids=frozenset({ADMIN_ID}),
-        seed_demo=True,
         cryptobot_token=CB_TOKEN,
         cryptobot_api_base=CB_API,
     )
@@ -135,70 +131,7 @@ async def test_sbp_is_coming_soon(client: Chatter) -> None:
     assert any("скоро" in a for a in client.alerts())
 
 
-@respx.mock
-async def test_referrer_earns_on_purchases_not_topups(
-    dp, bot: Bot, admin: Chatter, client: Chatter, sessionmaker, config: Settings
-) -> None:
-    await _set(sessionmaker, usd_rate_manual="100")
-    FakeCryptoBot(status="paid")
-    friend = Chatter(dp, bot, client.session, FRIEND_ID)
-    await client.say("/start")
-    await friend.say(f"/start ref{USER_ID}")
-    await friend.press("👤 Профиль")
-    await friend.press("💳 Пополнить баланс")
-    await friend.press("🤖 CryptoBot")
-    await friend.press("$20")
-    await tick(bot, sessionmaker, config)
-    assert (await _user(sessionmaker, FRIEND_ID)).balance_cents == 2000
-    assert (await _user(sessionmaker, USER_ID)).balance_cents == 0
-    await friend.press_data(SysCb(name="catalog").pack())
-    await friend.press("Товар 5")
-    await friend.press("🛒 Купить")
-    await friend.press("✅ Оплатить с баланса")
-    referrer = await _user(sessionmaker, USER_ID)
-    assert (referrer.balance_cents, referrer.ref_earned_cents) == (25, 25)
-    assert any("покупку — вам начислено $0.25" in t for t in _sent_to(client, USER_ID))
-    await client.press("👤 Профиль")
-    await client.press("👥 Реферальная система")
-    assert f"?start=ref{USER_ID}" in client.text() and "каждой покупки" in client.text()
-    assert "Приглашено: 1" in client.text() and "Заработано: $0.25" in client.text()
-    await admin.say("/admin")
-    await admin.press_data(AdmCb(section="orders", action="refundok", item_id=1).pack())
-    referrer = await _user(sessionmaker, USER_ID)
-    assert (referrer.balance_cents, referrer.ref_earned_cents) == (0, 0)
-
-
-async def test_refund_takes_back_the_bonus_but_never_below_zero(
-    dp, bot: Bot, admin: Chatter, client: Chatter, sessionmaker
-) -> None:
-    friend = Chatter(dp, bot, client.session, FRIEND_ID)
-    await client.say("/start")
-    await friend.say(f"/start ref{USER_ID}")
-    async with sessionmaker() as session:
-        uow = Uow(session)
-        await uow.users.add_balance(FRIEND_ID, 1000, kind="other", note="test funds")
-        await uow.commit()
-    await friend.press_data(SysCb(name="catalog").pack())
-    await friend.press("Товар 4")
-    await friend.press("🛒 Купить")
-    await friend.press("✅ Оплатить с баланса")
-    async with sessionmaker() as session:  # the referrer already spent the bonus
-        uow = Uow(session)
-        await uow.users.add_balance(USER_ID, -15, kind="other", note="spent")
-        await uow.commit()
-    await admin.say("/admin")
-    await admin.press_data(AdmCb(section="orders", action="refundok", item_id=1).pack())
-    referrer = await _user(sessionmaker, USER_ID)
-    assert (referrer.balance_cents, referrer.ref_earned_cents) == (0, 0)
-    assert (await _user(sessionmaker, FRIEND_ID)).balance_cents == 1000
-
-
-async def test_self_referral_is_ignored(client: Chatter, sessionmaker) -> None:
-    await client.say(f"/start ref{USER_ID}")
-    assert (await _user(sessionmaker, USER_ID)).referrer_id is None
-
-
-async def test_promo_gives_discount_once(admin: Chatter, client: Chatter, sessionmaker) -> None:
+async def test_promo_is_activated_by_its_code(admin: Chatter, client: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("🎟 Промокоды")
     await admin.press("➕ Добавить")
@@ -210,31 +143,12 @@ async def test_promo_gives_discount_once(admin: Chatter, client: Chatter, sessio
     await admin.press("✅ Включить")
     assert "✅ Включён" in admin.text()
     await client.say("/start")
-    async with sessionmaker() as session:
-        uow = Uow(session)
-        user = await uow.users.get(USER_ID)
-        assert user is not None
-        user.balance_cents = 1000
-        await uow.commit()
     await client.press("👤 Профиль")
     await client.press("🎟 Активация промокода")
     await client.say("vip20")
     assert "Промокод VIP20 (скидка 20%) активирован" in client.text()  # the note under the screen
     screens = [c.text or "" for c in client.session.calls if type(c).__name__ == "EditMessageText"]
     assert "Промокод на следующую покупку: VIP20 (скидка 20%)" in screens[-1]
-    await client.press_data(NavCb(key="main").pack())
-    await client.press("🛍 Каталог товаров")
-    await client.press("Товар 5")
-    await client.press("🛒 Купить")
-    assert "−$1" in client.text() and "К оплате: $4" in client.text()
-    await client.press("✅ Оплатить с баланса")
-    assert (await _user(sessionmaker, USER_ID)).balance_cents == 600
-    await client.press("🏠 В главное меню")
-    await client.press("👤 Профиль")
-    await client.press("🎟 Активация промокода")
-    await client.say("VIP20")
-    sent = [c.text or "" for c in client.session.calls if type(c).__name__ == "SendMessage"]
-    assert any("уже использовали" in t for t in sent)
 
 
 async def test_admin_changes_minimum_from_amount_screen(admin: Chatter, client: Chatter) -> None:

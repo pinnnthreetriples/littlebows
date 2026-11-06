@@ -13,7 +13,6 @@ def config() -> Settings:
     return Settings(
         bot_token=TEST_TOKEN,
         admin_ids=frozenset({ADMIN_ID}),
-        seed_demo=True,
         webapp_url=URL,
     )
 

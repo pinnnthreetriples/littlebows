@@ -12,7 +12,7 @@ def seeded(seed: int) -> random.Random:
 
 
 def _prizes(*weights: int) -> list[GamePrize]:
-    return [GamePrize(id=i, tier_id=1, product_id=i, weight=w) for i, w in enumerate(weights, 1)]
+    return [GamePrize(id=i, tier_id=1, videos_count=i, weight=w) for i, w in enumerate(weights, 1)]
 
 
 def test_pick_prize_follows_the_weights() -> None:

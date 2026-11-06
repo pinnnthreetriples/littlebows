@@ -25,7 +25,6 @@ logger = logging.getLogger(__name__)
 PHOTO_COLUMNS = (
     ("screens", "photo_file_id"),
     ("screen_versions", "photo_file_id"),
-    ("products", "photo_file_id"),
 )
 
 

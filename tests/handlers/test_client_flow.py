@@ -5,6 +5,7 @@ from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services.commands import setup_commands
 from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
+from tests.handlers.video_helpers import LINK, buy_video
 
 
 async def _set_balance(maker: async_sessionmaker, user_id: int, amount: int) -> None:
@@ -34,7 +35,6 @@ def _sent_to(chatter: Chatter, chat_id: int) -> list[str]:
 async def test_start_shows_main_menu(client: Chatter) -> None:
     await client.say("/start")
     assert client.buttons() == [
-        "🛍 Каталог товаров",
         "🎰 Испытать удачу",
         "👤 Профиль",
         "❓ Помощь",
@@ -42,83 +42,26 @@ async def test_start_shows_main_menu(client: Chatter) -> None:
     ]
 
 
-async def test_catalog_pages_and_marks_sold_out(client: Chatter) -> None:
+async def test_bought_videos_stay_in_the_order_history(client: Chatter, sessionmaker) -> None:
     await client.say("/start")
-    await client.press("🛍 Каталог товаров")
-    assert "1 / 2" in client.buttons()
-    assert "Товар 2 — $2" in client.buttons()
-    await client.press("▶️")
-    assert "2 / 2" in client.buttons()
-    assert any(b.startswith("Товар 12") for b in client.buttons())
-
-
-async def test_product_card_has_buy_and_back(client: Chatter) -> None:
-    await client.say("/start")
-    await client.press("🛍 Каталог товаров")
-    await client.press("Товар 3")
-    assert "Цена: $3" in client.text()
-    assert "В наличии: 3 шт." in client.text()
-    assert client.buttons() == ["🛒 Купить", "Назад"]
-    await client.press("Назад")
-    assert "1 / 2" in client.buttons()
-
-
-async def test_buy_from_stock_delivers_instantly(client: Chatter, sessionmaker) -> None:
-    await client.say("/start")
-    await _set_balance(sessionmaker, USER_ID, 1000)
-    await client.press("🛍 Каталог товаров")
-    await client.press("Товар 3")
-    await client.press("🛒 Купить")
-    assert "К оплате: $3" in client.text()
-    await client.press("✅ Оплатить с баланса")
-    assert "DEMO-3-1" in client.text()
-    assert await _balance(sessionmaker, USER_ID) == 700
-    assert any("Новая покупка" in t for t in _sent_to(client, ADMIN_ID))
+    await buy_video(sessionmaker, USER_ID)
+    await client.press("👤 Профиль")
     await client.press("📜 История заказов")
     await client.press("№1")
-    assert "DEMO-3-1" in client.text()
+    assert LINK in client.text()
+    assert "Товар: 🎬 Видео ×1" in client.text()
 
 
-async def test_manual_product_goes_to_manager(
+async def test_a_waiting_order_goes_through_the_manager(
     client: Chatter, admin: Chatter, sessionmaker
 ) -> None:
     await client.say("/start")
-    await _set_balance(sessionmaker, USER_ID, 500)
-    await client.press("🛍 Каталог товаров")
-    await client.press("Товар 2")
-    await client.press("🛒 Купить")
-    await client.press("✅ Оплатить с баланса")
-    assert "Менеджер выдаст товар" in client.text()
-    assert any("выдайте товар" in t for t in _sent_to(client, ADMIN_ID))
+    await _orders(sessionmaker, 1, "pending")
     await admin.say("/admin")
     await admin.press("🧾 Заказы")
     await admin.press("🕓 №1")
     await admin.press("✅ Выполнен")
     assert any("выполнен" in t for t in _sent_to(client, USER_ID))
-
-
-async def test_not_enough_balance_is_explained(client: Chatter, sessionmaker) -> None:
-    await client.say("/start")
-    await client.press("🛍 Каталог товаров")
-    await client.press("Товар 1 ")
-    await client.press("🛒 Купить")
-    assert "Не хватает $1" in client.text()
-    await client.press("✅ Оплатить с баланса")
-    assert any("Недостаточно средств" in a for a in client.alerts())
-    async with sessionmaker() as session:
-        assert await Uow(session).orders.for_user(USER_ID) == []
-
-
-async def test_double_press_buys_once(client: Chatter, sessionmaker) -> None:
-    await client.say("/start")
-    await _set_balance(sessionmaker, USER_ID, 1000)
-    await client.press("🛍 Каталог товаров")
-    await client.press("Товар 1 ")
-    await client.press("🛒 Купить")
-    pay = client.callback_for("✅ Оплатить с баланса")
-    await client.press("✅ Оплатить с баланса")
-    await client.press_data(pay)
-    assert await _balance(sessionmaker, USER_ID) == 900
 
 
 async def test_profile_shows_user_data(client: Chatter, sessionmaker) -> None:
@@ -132,7 +75,6 @@ async def test_profile_shows_user_data(client: Chatter, sessionmaker) -> None:
         "📜 История заказов",
         "🎟 Активация промокода",
         "💳 Пополнить баланс",
-        "👥 Реферальная система",
         "Назад",
     } <= set(client.buttons())
 
@@ -154,7 +96,7 @@ async def test_client_does_not_see_edit_row(client: Chatter, admin: Chatter) -> 
 
 async def test_word_start_opens_main_menu(client: Chatter) -> None:
     await client.say("Начать")
-    assert "🛍 Каталог товаров" in client.buttons()
+    assert "🎰 Испытать удачу" in client.buttons()
 
 
 async def test_commands_menu_differs_for_admins(bot, config) -> None:
@@ -175,39 +117,6 @@ async def test_unknown_message_gets_hint(client: Chatter, admin: Chatter) -> Non
     assert any("нажмите /start" in t for t in _sent_to(client, USER_ID))
     await admin.say("🔥")
     assert any("Админка" in t for t in _sent_to(admin, ADMIN_ID))
-
-
-def _documents(chatter: Chatter) -> list[str]:
-    calls = chatter.session.calls
-    return [c.document.data.decode() for c in calls if type(c).__name__ == "SendDocument"]
-
-
-async def _stock_one(maker: async_sessionmaker, line: str) -> None:
-    async with maker() as session:
-        uow = Uow(session)
-        product = next(p for p in await uow.catalog.products() if p.name == "Товар 3")
-        await uow.catalog.clear_stock(product.id)
-        await uow.catalog.add_stock(product.id, [line])
-        await uow.commit()
-
-
-async def test_long_stock_item_reaches_the_buyer_in_full(client: Chatter, sessionmaker) -> None:
-    item = "KEY-" + "x" * 4996 + "-END"  # a cookie or session string from a .txt
-    await client.say("/start")
-    await _set_balance(sessionmaker, USER_ID, 1000)
-    await _stock_one(sessionmaker, item)
-    await client.press("🛍 Каталог товаров")
-    await client.press("Товар 3")
-    await client.press("🛒 Купить")
-    await client.press("✅ Оплатить с баланса")
-    assert "отдельным файлом" in client.text()
-    assert _documents(client) == [item]
-    await client.press("📜 История заказов")
-    await client.press("№1")
-    assert "отдельным файлом" in client.text()
-    assert _documents(client) == [item, item]
-    notice = next(t for t in _sent_to(client, ADMIN_ID) if "Новая покупка" in t)
-    assert "KEY-xxx" in notice and "обрезано: всего 5004 символов" in notice
 
 
 async def _orders(maker: async_sessionmaker, count: int, status: str) -> None:
@@ -265,3 +174,28 @@ async def test_profile_label_cancel_returns_to_profile(admin: Chatter) -> None:
     assert "Тег: @tester" in admin.text()
     await admin.say("просто текст")
     assert "просто текст @tester" not in admin.text()
+
+
+async def test_many_videos_that_do_not_fit_a_message_are_sent_as_a_file(
+    client: Chatter, sessionmaker
+) -> None:
+    links = [
+        f"https://mega.nz/file/{n:03d}{'x' * 60}" for n in range(100)
+    ]  # about 7 000 characters
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.videos.add_links(links)
+        await uow.settings.set("video_max", "100")
+        await uow.users.touch(USER_ID, "tester", "Тест", None)
+        await uow.users.add_balance(USER_ID, 20_000, kind="other", note="test funds")
+        await uow.commit()
+    await client.say("/start")
+    await client.press("🎬 Купить видео")
+    await client.press("✍️ Своё количество")
+    await client.say("100")
+    await client.press("💰 Оплатить с баланса")
+    assert "отдельным файлом" in client.text()
+    documents = [
+        c.document.data.decode() for c in client.session.calls if type(c).__name__ == "SendDocument"
+    ]
+    assert documents == ["\n".join(links)]

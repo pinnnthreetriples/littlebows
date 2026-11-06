@@ -1,4 +1,3 @@
-import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -20,19 +19,14 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.actions import normalize_url, valid_url
 from shop_bot.services.errors import Notice
-from shop_bot.services.pricing import parse_amounts, usd
+from shop_bot.services.pricing import parse_amounts
 from shop_bot.services.render import Rendered, Rows
 
-# A referrer never earns more than half of what the referee paid: above that two accounts of one
-# person turn every purchase into a big discount, and at 100% and more into free money.
-REF_MAX = 50
 # Telegram sells a star for about $0.013-0.02 and pays developers about $0.013: this range
 # allows any real price and refuses a slipped decimal point (0.13, 13, 0.0013).
 STAR_PRICE_MIN, STAR_PRICE_MAX = Decimal("0.005"), Decimal("0.05")
 # CryptoBot refuses an invoice living longer than 31 days (expires_in up to 2 678 400 s), or 0 s.
 INVOICE_MINUTES_MAX = 31 * 24 * 60
-# The copier costs a few dollars: a slipped decimal point (400 instead of 4) is refused.
-COPIER_PRICE_MAX = 100
 
 
 @dataclass(frozen=True)
@@ -69,24 +63,7 @@ OPTIONS = (
         "minutes",
         note=f"От 1 до {INVOICE_MINUTES_MAX} (31 день — предел CryptoBot).",
     ),
-    Option(
-        "ref_percent",
-        "Процент рефереру с покупок, %",
-        "percent",
-        note=f"Пригласивший получает этот процент от каждой покупки своих рефералов, 0–{REF_MAX}.",
-    ),
-    Option(
-        "copier_price_cents",
-        "Цена запуска копирования канала, $",
-        "cents",
-        note=(
-            f"Сколько долларов списывается с баланса за запуск, от 0 до {COPIER_PRICE_MAX}, "
-            "например 4 или 4.50. 0 — бесплатно. Админы платят так же, как все. Если копирование не "
-            "удалось запустить, деньги возвращаются."
-        ),
-    ),
     Option("promo_enabled", "Промокоды", "bool"),
-    Option("per_page", "Товаров на странице каталога", "int"),
     Option(
         "bot_description",
         "Описание бота (до 512 символов)",
@@ -109,8 +86,6 @@ def _show(option: Option, value: str) -> str:
         return "вкл" if value == "1" else "выкл"
     if option.choices:
         return option.choices.get(value, value)
-    if option.kind == "cents":
-        return usd(int(value)) if value.isdigit() else "—"
     return value or "—"
 
 
@@ -126,9 +101,8 @@ GROUPS = {
             "invoice_minutes",
         ),
     ),
-    "ref": ("👥 Рефералы и промокоды", ("ref_percent", "promo_enabled")),
-    "copier": ("📥 Копирование каналов", ("copier_price_cents",)),
-    "bot": ("🤖 Описание бота и каталог", ("bot_description", "bot_short_description", "per_page")),
+    "promo": ("🎟 Промокоды", ("promo_enabled",)),
+    "bot": ("🤖 Описание бота", ("bot_description", "bot_short_description")),
 }
 GROUP_OF = {key: group for group, (_, keys) in GROUPS.items() for key in keys}
 
@@ -210,12 +184,6 @@ def _minutes(raw: str) -> str:
     return str(int(raw))
 
 
-def _percent(raw: str) -> str:
-    if not raw.isdigit() or int(raw) > REF_MAX:
-        raise Notice(f"Нужно целое число от 0 до {REF_MAX}.")
-    return str(int(raw))
-
-
 def _positive_price(raw: str) -> str:
     try:
         value = Decimal(raw.replace(",", "."))
@@ -226,24 +194,9 @@ def _positive_price(raw: str) -> str:
     return str(value)
 
 
-def _dollars_to_cents(raw: str) -> str:
-    """ "4" or "4.50" dollars -> "400" or "450" cents."""
-    if (
-        not re.fullmatch(r"\d{1,3}([.,]\d{1,2})?", raw)
-        or Decimal(raw.replace(",", ".")) > COPIER_PRICE_MAX
-    ):
-        raise Notice(
-            f"Нужна сумма в долларах от 0 до {COPIER_PRICE_MAX}, не больше двух знаков "
-            "после точки, например 4 или 4.50."
-        )
-    return str(int(Decimal(raw.replace(",", ".")) * 100))
-
-
 PARSERS = {
-    "cents": _dollars_to_cents,
     "amounts": _amounts,
     "int": _whole,
-    "percent": _percent,
     "minutes": _minutes,
     "price": _positive_price,
 }

@@ -24,12 +24,12 @@ from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 
 MENU: tuple[tuple[tuple[str, str, str], ...], ...] = (
-    (("📦 Товары", "products", ""), ("🧾 Заказы", "orders", "")),
-    (("👥 Пользователи", "clients", ""), ("🎟 Промокоды", "crud", "promo")),
-    (("📣 Рассылка", "broadcast", ""), ("📊 Статистика", "stats", "")),
-    (("🎨 Тексты и кнопки", "screens", ""), ("⚙️ Настройки", "settings", "groups")),
-    (("🔔 Уведомления", "notices", ""), ("💾 Резервная копия", "backup", "")),
-    (("🎮 Игры", "games", ""), ("🎬 Видео", "videos", "")),
+    (("🧾 Заказы", "orders", ""), ("👥 Пользователи", "clients", "")),
+    (("🎟 Промокоды", "crud", "promo"), ("📣 Рассылка", "broadcast", "")),
+    (("📊 Статистика", "stats", ""), ("🎨 Тексты и кнопки", "screens", "")),
+    (("⚙️ Настройки", "settings", "groups"), ("🔔 Уведомления", "notices", "")),
+    (("💾 Резервная копия", "backup", ""), ("🎮 Игры", "games", "")),
+    (("🎬 Видео", "videos", ""),),
 )
 
 
@@ -51,7 +51,7 @@ async def summary(ctx: Ctx) -> str:
         f"💰 Пополнения за сутки: {usd(await ctx.uow.stats.topups_since(today))}",
         f"👥 Пользователей: {await ctx.uow.stats.users_since(None)}, "
         f"из них купили: {await ctx.uow.stats.buyers()}",
-        f"📦 Товаров в каталоге: {len(await ctx.uow.catalog.products())}",
+        f"🎬 Видео в архиве: {await ctx.uow.videos.count()}",
     ]
     return "\n".join(lines)
 

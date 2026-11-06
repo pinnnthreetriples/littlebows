@@ -11,6 +11,7 @@ from shop_bot.services.render import Rendered
 
 TITLE_MAX = 32
 WEIGHT_MAX = 1_000_000
+VIDEOS_MAX = 1000
 PRICE_MAX_DOLLARS = 100_000
 PRICE_RE = re.compile(r"\d{1,6}(\.\d{1,2})?")
 
@@ -40,6 +41,14 @@ def parse_weight(raw: str) -> int:
     return int(text)
 
 
+def parse_videos(raw: str, minimum: int = 0) -> int:
+    """A number of videos; a prize may be 0 (empty), the free attempt gives at least one."""
+    text = raw.strip()
+    if not text.isdigit() or not minimum <= int(text) <= VIDEOS_MAX:
+        raise Notice(f"Нужно целое число видео от {minimum} до {VIDEOS_MAX}.")
+    return int(text)
+
+
 def plural(n: int, one: str, few: str, many: str) -> str:
     if n % 10 == 1 and n % 100 != 11:
         return one
@@ -50,6 +59,11 @@ def plural(n: int, one: str, few: str, many: str) -> str:
 
 def prizes_word(n: int) -> str:
     return f"{n} {plural(n, 'приз', 'приза', 'призов')}"
+
+
+def videos_word(n: int) -> str:
+    """The prize as the admin reads it: «3 видео», or «пусто» for 0."""
+    return f"{n} видео" if n > 0 else "пусто"
 
 
 async def ask(ctx: Ctx, kind: str, text: str, cancel: str, **payload: object) -> Rendered:

@@ -93,4 +93,4 @@ async def test_broadcast_draft_is_removed_on_cancel(admin: Chatter) -> None:
     before = _typed_deletes(admin)
     await admin.press("Отмена")
     assert _typed_deletes(admin) == before + 1
-    assert "📦 Товары" in admin.buttons()
+    assert "🎮 Игры" in admin.buttons()
