@@ -11,7 +11,10 @@
     "my_videos": "🎬 Je video's, nieuwste eerst:",
     "pay": "Kies een betaalmethode. Na betaling start de levering automatisch.",
     "pay_invoice": "Tik op «Naar betaling» — na betaling komt de bestelling automatisch hier binnen.",
-    "promo_ask": "🏷 Stuur de promocode als bericht."
+    "promo_ask": "🏷 Stuur de promocode als bericht.",
+    "tries": "🎟 Pogingen in spellen\n\nElke dag heeft elk spel één gratis poging; die wordt om 00:00 Moskouse tijd vernieuwd. Gekochte pogingen gelden voor elk spel en vervallen niet.\n\nHoeveel pogingen wil je kopen?",
+    "tries_bought": "✅ Pogingen bijgeschreven!",
+    "luck_reminder": "🍀 Je gratis poging is weer beschikbaar"
   },
   "buttons": {
     "🎰 Испытать удачу": "🎰 Beproef je geluk",
@@ -32,7 +35,11 @@
     "💲 Оплатить CryptoBot": "💲 Betalen met CryptoBot",
     "🎁 Получить бесплатно": "🎁 Gratis ontvangen",
     "🏷 Ввести промокод": "🏷 Promocode invoeren",
-    "✖️ Убрать промокод": "✖️ Promocode verwijderen"
+    "✖️ Убрать промокод": "✖️ Promocode verwijderen",
+    "🎟 Купить попытки": "🎟 Pogingen kopen",
+    "🍀 К играм": "🍀 Naar de spellen",
+    "🔕 Не напоминать": "🔕 Niet herinneren",
+    "🔔 Напоминать": "🔔 Herinneren"
   },
   "messages": {
     "ID:": "ID:",
@@ -76,7 +83,6 @@
     "🏠 В меню": "🏠 Menu",
     "🏠 Начать сначала": "🏠 Opnieuw beginnen",
     "Игра сейчас недоступна.": "Het spel is nu niet beschikbaar.",
-    "Бесплатная попытка уже использована.": "De gratis poging is al gebruikt.",
     "Призы закончились. Загляните позже.": "De prijzen zijn op. Kom later terug.",
     "Откройте игры из бота.": "Open de spellen via de bot.",
     "Доступ закрыт.": "Toegang geweigerd.",
@@ -100,7 +106,6 @@
     "Оплата получена, но выдать заказ сейчас не получилось: {reason} Мы выдадим его, как только получится — писать не нужно.": "Betaling ontvangen, maar de bestelling kon nu niet worden geleverd: {reason} We leveren hem zodra het kan — u hoeft ons niet te schrijven.",
     "Оплата сейчас недоступна. Загляните позже.": "Betalen is nu niet beschikbaar. Kom later terug.",
     "Оплата через CryptoBot временно недоступна.": "Betalen via CryptoBot is tijdelijk niet beschikbaar.",
-    "Платные попытки скоро появятся.": "Betaalde pogingen komen binnenkort.",
     "Срок счёта истёк. Выберите способ оплаты ещё раз.": "De factuur is verlopen. Kies opnieuw een betaalmethode.",
     "Счёт: {price}.\nСчёт действует {left} {word}.": "Factuur: {price}.\nGeldig voor {left} min.",
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Deze knop werkt alleen op het factuurscherm. Open de betaling opnieuw.",
@@ -112,6 +117,14 @@
     "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Te veel onjuiste pogingen. Probeer het over {minutes} min. opnieuw.",
     "Этот заказ не бесплатный: выберите способ оплаты.": "Deze bestelling is niet gratis: kies een betaalmethode.",
     "🏷 Промокод {code}: −{percent}%": "🏷 Promocode {code}: −{percent}%",
-    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Speciaal voor jou — {discount} korting op je eerste aankoop!\n\nTik op de promocode hieronder om hem te kopiëren. Tik op het betaalscherm op «🏷 Promocode invoeren» en plak hem."
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Speciaal voor jou — {discount} korting op je eerste aankoop!\n\nTik op de promocode hieronder om hem te kopiëren. Tik op het betaalscherm op «🏷 Promocode invoeren» en plak hem.",
+    "Попыток на счёте: {count}": "Pogingen op je account: {count}",
+    "Напоминания включены.": "Herinneringen staan aan.",
+    "Напоминания выключены.": "Herinneringen staan uit.",
+    "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.": "Je pogingen zijn op. De gratis wordt om 00:00 Moskouse tijd vernieuwd — of koop meer.",
+    "Выберите пакет: 1, 5 или 10 попыток.": "Kies een pakket: 1, 5 of 10 pogingen.",
+    "Попытки в играх: {count}": "Pogingen in spellen: {count}",
+    "Попыток в любой игре зоны удачи: {count}": "Pogingen voor elk spel van de gelukszone: {count}",
+    "Не получилось отправить счёт в чат. Откройте бота и нажмите /start.": "De factuur kon niet naar de chat worden gestuurd. Open de bot en druk op /start."
   }
 }

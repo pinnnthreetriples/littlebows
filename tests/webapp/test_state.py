@@ -1,12 +1,16 @@
+from datetime import datetime
+
+import pytest
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
-from tests.webapp.conftest import auth, open_game
+from shop_bot.webapp import api
+from tests.webapp.conftest import PLAYER, auth, open_game
 
 
-async def _state(web: TestClient) -> dict:
-    resp = await web.get("/api/state", headers=auth())
+async def _state(web: TestClient, user_id: int = PLAYER) -> dict:
+    resp = await web.get("/api/state", headers=auth(user_id))
     assert resp.status == 200
     return await resp.json()
 
@@ -17,64 +21,132 @@ async def test_api_needs_valid_init_data(web: TestClient) -> None:
             resp = await web.get(path, headers=headers)
             assert resp.status == 401
             assert (await resp.json())["error"] == "unauthorized"
-    assert (await web.post("/api/play", json={})).status == 401
+    for path in ("/api/play", "/api/tries/buy", "/api/reminder"):
+        assert (await web.post(path, json={})).status == 401
 
 
 async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sessionmaker) -> None:
-    await open_game(sessionmaker, free_videos=3)
+    await open_game(sessionmaker, tries=4)
     body = await _state(web)
-    assert set(body) == {"games", "recent_wins"}  # no balance, no stars rate: nothing is paid here
+    assert set(body) == {"games", "tries", "reminder", "recent_wins"}
     assert body["recent_wins"] == []
-    (game,) = body["games"]  # dice and mines stay off
-    assert game["kind"] == "wheel" and game["free_available"] is True
-    assert game["free_prize"] == {"videos": 3, "name": "3 видео", "price_cents": 300}
-    assert [t["level"] for t in game["tiers"]] == [1]  # Серебро и Золото без призов не предлагаются
-    bronze = game["tiers"][0]
-    assert bronze["title"] == "Бронза" and "price_cents" not in bronze
-    first, second = bronze["prizes"]
+    assert len(body["games"]) == 3  # wheel, dice and mines come on with their default prizes
+    game = next(g for g in body["games"] if g["kind"] == "wheel")
+    assert game["free_available"] is True and 0 < game["free_resets_in"] <= 86400
+    (tier,) = game["tiers"]
+    first, second = tier["prizes"]
     assert (first["videos"], second["videos"]) == (1, 2)
     assert first["chance"] == 0.75 and second["chance"] == 0.25
-    assert sum(p["chance"] for p in bronze["prizes"]) == 1
     assert (first["name"], first["price_cents"], first["rarity"]) == ("1 видео", 100, 0)
-    assert second["rarity"] == 3  # the dearer of two, in the top bucket
+    assert first["id"] and second["rarity"] == 3  # the larger of two, in the top bucket
+    assert body["tries"] == {
+        "balance": 4,
+        "price_cents": 50,
+        "price_stars": 25,
+        "packs": [
+            {"count": 1, "cents": 50, "stars": 25},
+            {"count": 5, "cents": 250, "stars": 125},
+            {"count": 10, "cents": 500, "stars": 250},
+        ],
+    }
+    assert body["reminder"] == {"on": True, "enabled": True}
+
+
+async def test_the_default_wheel_has_eight_sectors_with_rare_ten_videos(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker, kind="dice", links=12)  # the wheel and mines keep their defaults
+    body = await _state(web)
+    wheel = next(g for g in body["games"] if g["kind"] == "wheel")
+    prizes = wheel["tiers"][0]["prizes"]
+    assert [p["videos"] for p in prizes] == [0, 1, 1, 2, 2, 3, 5, 10]
+    assert [p["name"] for p in prizes][:2] == ["Пусто", "1 видео"]
+    assert [round(p["chance"] * 100) for p in prizes] == [50, 22, 12, 6, 4, 3, 2, 1]
+    mines = next(g for g in body["games"] if g["kind"] == "mines")
+    assert [p["videos"] for p in mines["tiers"][0]["prizes"]] == [0, 1, 3, 10]
+
+
+async def test_the_next_free_try_is_counted_to_midnight(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await open_game(sessionmaker)
+    monkeypatch.setattr(api, "local_now", lambda _config: datetime(2026, 11, 6, 23, 30, 0))
+    game = next(g for g in (await _state(web))["games"] if g["kind"] == "wheel")
+    assert game["free_resets_in"] == 1800
+    monkeypatch.setattr(api, "local_now", lambda _config: datetime(2026, 11, 7, 0, 0, 0))
+    game = next(g for g in (await _state(web))["games"] if g["kind"] == "wheel")
+    assert game["free_resets_in"] == 86400
+
+
+async def test_prize_names_come_in_the_players_language(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker, prizes=((10, 1), (0, 1)))
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        tier = await uow.games.main_tier(1)
+        ten, _empty = await uow.games.prizes(tier.id)
+        await uow.games.update_prize(ten.id, title="Джекпот", titles={"en": "Jackpot", "de": "Hauptpreis"})
+        user = await uow.users.get(PLAYER)
+        assert user is not None
+        user.lang = "de"
+        await uow.commit()
+    names = [p["name"] for p in (await _state(web))["games"][0]["tiers"][0]["prizes"]]
+    assert names == ["Hauptpreis", "Leer"]
+    async with sessionmaker() as session:
+        user = await Uow(session).users.get(PLAYER)
+        assert user is not None
+        user.lang = "fr"  # no French name: English comes next, then the Russian one
+        await session.commit()
+    assert (await _state(web))["games"][0]["tiers"][0]["prizes"][0]["name"] == "Jackpot"
 
 
 async def test_disabled_tiers_and_prizes_beyond_the_archive_are_hidden(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    _, tier_id = await open_game(sessionmaker, prizes=((1, 3), (2, 1), (40, 2)))
+    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 3), (2, 1), (40, 2)))
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.games.add_prize(tier_id + 1, 2)
-        await uow.games.add_prize(tier_id + 2, 2)
-        await uow.games.update_tier(tier_id + 2, enabled=False)
+        second = await uow.games.add_tier(game_id, "Второй")
+        await uow.games.add_prize(second.id, 2)
+        third = await uow.games.add_tier(game_id, "Третий")
+        await uow.games.add_prize(third.id, 2)
+        await uow.games.update_tier(third.id, enabled=False)
         await uow.commit()
-    (game,) = (await _state(web))["games"]
+    game = next(g for g in (await _state(web))["games"] if g["id"] == game_id)
     assert [t["level"] for t in game["tiers"]] == [1, 2]
     prizes = game["tiers"][0]["prizes"]
     assert [p["videos"] for p in prizes] == [1, 2]  # 40 videos are more than the archive holds
     assert [round(p["chance"], 4) for p in prizes] == [0.75, 0.25]
+    assert tier_id == game["tiers"][0]["id"]
 
 
 async def test_a_tier_without_videos_to_win_is_not_offered(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    await open_game(sessionmaker, prizes=((1, 1), (0, 5)), links=0)
-    (game,) = (await _state(web))["games"]
+    game_id, _ = await open_game(sessionmaker, prizes=((1, 1), (0, 5)), links=0)
+    game = next(g for g in (await _state(web))["games"] if g["id"] == game_id)
     assert game["tiers"] == []
 
 
-async def test_free_available_flips_after_the_free_play(
-    web: TestClient, sessionmaker: async_sessionmaker
+async def test_free_available_flips_after_the_free_play_and_comes_back(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    game_id, _ = await open_game(sessionmaker, free_videos=3, prizes=())
-    (game,) = (await _state(web))["games"]
-    assert game["free_available"] is True
+    game_id, _ = await open_game(sessionmaker, prizes=((3, 1),))
+    monkeypatch.setattr(api, "local_now", lambda _config: datetime(2026, 11, 6, 20, 0, 0))
+
+    def wheel(state: dict) -> dict:
+        return next(g for g in state["games"] if g["id"] == game_id)
+
+    assert wheel(await _state(web))["free_available"] is True
     body = {"game_id": game_id, "tier_id": None, "request_id": "free-0001"}
     assert (await web.post("/api/play", headers=auth(), json=body)).status == 200
     state = await _state(web)
-    assert state["games"][0]["free_available"] is False
+    assert wheel(state)["free_available"] is False
+    assert [g["free_available"] for g in state["games"]].count(True) == 2  # the other games
     assert state["recent_wins"] == [{"who": "А***", "product_name": "3 видео"}]
+    monkeypatch.setattr(api, "local_now", lambda _config: datetime(2026, 11, 7, 0, 1, 0))
+    assert wheel(await _state(web))["free_available"] is True
 
 
 async def test_a_new_telegram_user_is_registered_and_a_blocked_one_refused(
@@ -93,17 +165,9 @@ async def test_a_new_telegram_user_is_registered_and_a_blocked_one_refused(
 async def test_an_empty_prize_is_listed_as_empty_and_worth_nothing(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    await open_game(sessionmaker, prizes=((0, 1), (2, 1)))
-    (game,) = (await _state(web))["games"]
+    game_id, _ = await open_game(sessionmaker, prizes=((0, 1), (2, 1)))
+    game = next(g for g in (await _state(web))["games"] if g["id"] == game_id)
     empty, two = game["tiers"][0]["prizes"]
     assert (empty["videos"], empty["name"], empty["price_cents"]) == (0, "Пусто", 0)
     assert (two["videos"], two["name"], two["price_cents"]) == (2, "2 видео", 200)
     assert empty["rarity"] == 0 and two["rarity"] == 3
-
-
-async def test_a_free_prize_larger_than_the_archive_is_not_offered(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    await open_game(sessionmaker, free_videos=5, links=2)
-    (game,) = (await _state(web))["games"]
-    assert (game["free_available"], game["free_prize"]) == (False, None)

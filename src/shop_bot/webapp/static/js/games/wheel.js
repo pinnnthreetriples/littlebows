@@ -2,7 +2,7 @@
 import { DPR, RM, onFrame } from '../fx.js';
 import { SFX, haptic } from '../sfx.js';
 import { ICON } from '../art.js';
-import { rar, shade, money, setHtml } from '../ui.js';
+import { rar, shade, setHtml } from '../ui.js';
 
 const g = window.gsap;
 const SZ = 310, C = SZ / 2, R = 128, CSS_MAX = 340;
@@ -44,11 +44,8 @@ function paintSegment(c, s, i, m) {
   c.fillStyle = '#fff';
   c.shadowColor = 'rgba(0,0,0,.75)';
   c.shadowBlur = 4;
-  c.font = '700 12px Manrope, sans-serif';
-  c.fillText(fitText(c, s.name, R - 14 - 44), R - 14, m > 8 ? 0 : 3);
-  c.font = '800 11px Manrope, sans-serif';
-  c.fillStyle = 'rgba(255,255,255,.88)';
-  c.fillText(money(s.price_cents), R - 14, m > 8 ? 13 : 16);
+  c.font = '700 13px Manrope, sans-serif';
+  c.fillText(fitText(c, s.name, R - 14 - 44), R - 14, 5);
   c.restore();
 }
 
@@ -125,14 +122,9 @@ function drawHighlight(x, W, A, t) {
 
 function pickTarget(W, segs, res) {
   const m = segs.length, A = 360 / m;
-  let j = res.params.segment;
-  if (j < 0) {
-    j = Math.floor(Math.random() * m);
-    segs[j] = { idx: -1, name: res.product_name, price_cents: res.price_cents, rarity: res.rarity };
-  } else {
-    const cand = segs.map((s, i) => (s.idx === j ? i : -1)).filter(i => i >= 0);
-    j = cand.length ? cand[Math.floor(Math.random() * cand.length)] : Math.floor(Math.random() * m);
-  }
+  const want = res.params.segment;
+  const cand = segs.map((s, i) => (s.idx === want ? i : -1)).filter(i => i >= 0);
+  const j = cand.length ? cand[Math.floor(Math.random() * cand.length)] : Math.floor(Math.random() * m);
   const near = Math.random() < .4;
   const off = near ? A * (Math.random() < .5 ? .1 + Math.random() * .06 : .84 + Math.random() * .06) : A * (.22 + Math.random() * .56);
   const base = W.r - (W.r % 360);
@@ -188,7 +180,6 @@ export function mount(stage, ctx) {
     run(res) {
       return new Promise(done => {
         const { j, target } = pickTarget(W, segs, res);
-        if (res.params.segment < 0) face = paintFace(segs, cv.width, k);
         W.mode = 1;
         W.win = -1;
         ctx.hint('Крутим…');

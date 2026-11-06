@@ -1,0 +1,119 @@
+"""A game's prize: its videos, weight, name (translated automatically) and chance."""
+
+from collections.abc import Awaitable, Callable
+
+from shop_bot.db.models.games import GamePrize
+from shop_bot.handlers.admin.common import panel, section
+from shop_bot.handlers.admin.game_ask import (
+    VIDEOS_MAX,
+    WEIGHT_MAX,
+    ask,
+    game_cb,
+    prize_cb,
+    prize_line,
+    videos_word,
+)
+from shop_bot.handlers.admin.games import card_panel, get_game
+from shop_bot.handlers.context import Ctx
+from shop_bot.keyboards.builder import cb
+from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services.errors import Notice
+from shop_bot.services.render import Rendered, Rows
+
+
+async def game_id_of(ctx: Ctx, prize: GamePrize) -> int:
+    tier = await ctx.uow.games.tier(prize.tier_id)
+    if tier is None:
+        raise Notice("Игра не найдена.")
+    return tier.game_id
+
+
+async def prize_panel(ctx: Ctx, prize: GamePrize) -> Rendered:
+    total = sum(p.weight for p in await ctx.uow.games.prizes(prize.tier_id))
+    own = prize.title or "нет (покажется «Пусто» или «N видео»)"
+    translated = len(prize.titles or {})
+    text = "\n".join(
+        [
+            f"🎁 {prize_line(prize.videos_count, prize.weight, total, prize.title)}",
+            f"Своё название: {own}",
+            f"Переводов названия: {translated}" if prize.title else "",
+        ]
+    ).strip()
+    rows: Rows = [
+        [
+            cb("✏️ Видео", prize_cb("videos", prize.id)),
+            cb("✏️ Вес", prize_cb("weight", prize.id)),
+        ],
+        [cb("✏️ Название", prize_cb("title", prize.id))],
+        [cb("🗑 Удалить приз", prize_cb("del", prize.id), "danger")],
+        [cb("⬅️ К игре", game_cb("item", await game_id_of(ctx, prize)))],
+    ]
+    return panel(text, rows)
+
+
+async def _item(ctx: Ctx, prize: GamePrize) -> Rendered:
+    return await prize_panel(ctx, prize)
+
+
+async def _videos(ctx: Ctx, prize: GamePrize) -> Rendered:
+    text = (
+        f"Видео в призе. Сейчас: {videos_word(prize.videos_count)}\n\n"
+        f"Пришлите число от 0 до {VIDEOS_MAX}; 0 — пустой приз."
+    )
+    return await ask(ctx, "prize_videos", text, prize_cb("item", prize.id), item_id=prize.id)
+
+
+async def _weight(ctx: Ctx, prize: GamePrize) -> Rendered:
+    text = (
+        f"Вес приза. Сейчас: {prize.weight}\n\nШанс = вес / сумма весов игры. "
+        f"Пришлите целое число от 1 до {WEIGHT_MAX}."
+    )
+    return await ask(ctx, "prize_weight", text, prize_cb("item", prize.id), item_id=prize.id)
+
+
+async def _title(ctx: Ctx, prize: GamePrize) -> Rendered:
+    text = (
+        "Название приза (сектора колеса): его видят игроки. Пишите по-русски — на остальные "
+        "языки оно переведётся само. Пришлите название до 64 символов или «-», чтобы вернуть "
+        "стандартное («Пусто» или «N видео»)."
+    )
+    return await ask(ctx, "prize_title", text, prize_cb("item", prize.id), item_id=prize.id)
+
+
+async def _delete_ask(_ctx: Ctx, prize: GamePrize) -> Rendered:
+    sure = [
+        [cb("Да, удалить", prize_cb("delok", prize.id), "danger")],
+        [cb("Нет", prize_cb("item", prize.id))],
+    ]
+    return panel("Удалить приз?", sure)
+
+
+async def _delete(ctx: Ctx, prize: GamePrize) -> Rendered:
+    game = await get_game(ctx, await game_id_of(ctx, prize))
+    await ctx.uow.games.delete_prize(prize.id)
+    screen = await card_panel(ctx, game)
+    screen.toast = "Приз удалён"
+    return screen
+
+
+Action = Callable[[Ctx, GamePrize], Awaitable[Rendered]]
+ACTIONS: dict[str, Action] = {
+    "videos": _videos,
+    "weight": _weight,
+    "title": _title,
+    "del": _delete_ask,
+    "delok": _delete,
+}
+
+
+async def get_prize(ctx: Ctx, prize_id: int) -> GamePrize:
+    prize = await ctx.uow.games.prize(prize_id)
+    if prize is None:
+        raise Notice("Приз не найден.")
+    return prize
+
+
+@section("gprize")
+async def prize_section(ctx: Ctx, data: AdmCb) -> Rendered:
+    prize = await get_prize(ctx, data.item_id)
+    return await ACTIONS.get(data.action, _item)(ctx, prize)

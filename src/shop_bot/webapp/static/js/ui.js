@@ -3,6 +3,11 @@ export const $ = (s, root = document) => root.querySelector(s);
 // Replaces children with parsed markup. Callers pass only static markup or values run through esc().
 export const setHtml = (el, markup) => el.replaceChildren(document.createRange().createContextualFragment(markup));
 export const wait = ms => new Promise(r => setTimeout(r, ms));
+// Seconds as HH:MM, rounded up to the minute: the time to the next free try.
+export const hhmm = sec => {
+  const m = Math.ceil(Math.max(0, sec) / 60);
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+};
 
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]

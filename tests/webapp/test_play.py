@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime
 
 import pytest
 from aiogram import Bot
@@ -42,35 +43,64 @@ async def _plays(maker: async_sessionmaker) -> int:
 async def test_the_free_play_gives_the_prize_and_sends_it(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    game_id, _ = await open_game(sessionmaker, free_videos=1)
+    game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),))
     resp = await _post(web, _body(game_id, None))
     assert resp.status == 200
     body = await resp.json()
-    assert (body["game_id"], body["tier_id"], body["product_name"]) == (game_id, None, "1 видео")
-    assert (body["stake_cents"], body["price_cents"], body["free"]) == (0, 100, True)
-    assert (body["params"], "wallet_cents" in body) == ({"segment": -1}, False)
+    assert (body["game_id"], body["tier_id"], body["product_name"]) == (game_id, tier_id, "2 видео")
+    assert (body["videos"], body["price_cents"], body["free"], body["tries"]) == (2, 200, True, 0)
+    assert body["params"] == {"segment": 0} and "stake_cents" not in body
     assert body["order_id"] and body["play_id"]
     sent = await _delivered(web, bot)
     assert len(sent) == 1 and "https://mega.nz/1" in sent[0]
 
 
-async def test_a_paid_play_is_a_notice_and_writes_nothing(
+async def test_with_the_free_try_spent_a_bought_try_is_used(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    game_id, _ = await open_game(sessionmaker, tries=2, prizes=((1, 1),))
+    first = await (await _post(web, _body(game_id, None))).json()
+    second = await (await _post(web, _body(game_id, None, "req-00002"))).json()
+    third = await (await _post(web, _body(game_id, None, "req-00003"))).json()
+    assert [(p["free"], p["tries"]) for p in (first, second, third)] == [
+        (True, 2),
+        (False, 1),
+        (False, 0),
+    ]
+    out = await _post(web, _body(game_id, None, "req-00004"))
+    body = await out.json()
+    assert out.status == 400 and body["error"] == "no_tries"
+    assert "Попытки закончились" in body["message"]
+    assert await _plays(sessionmaker) == 3
+
+
+async def test_no_free_try_and_no_bought_ones_is_a_no_tries_answer_and_writes_nothing(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    game_id, tier_id = await open_game(sessionmaker, free_videos=1, prizes=((1, 1),))
-    resp = await _post(web, _body(game_id, tier_id))
-    assert resp.status == 400
-    body = await resp.json()
-    assert body["error"] == "notice" and "Платные попытки" in body["message"]
-    assert await _plays(sessionmaker) == 0 and await _delivered(web, bot) == []
-    assert await (await web.get("/api/plays/last", headers=auth())).json() is None
+    game_id, _ = await open_game(sessionmaker, prizes=((1, 1),))
+    await _post(web, _body(game_id, None))
+    resp = await _post(web, _body(game_id, None, "req-00002"))
+    assert resp.status == 400 and (await resp.json())["error"] == "no_tries"
+    assert await _plays(sessionmaker) == 1 and len(await _delivered(web, bot)) == 1
+
+
+async def test_a_new_day_brings_the_free_try_back(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    game_id, _ = await open_game(sessionmaker, prizes=((1, 1),))
+    monkeypatch.setattr(api, "local_now", lambda _config: datetime(2026, 11, 6, 23, 59, 59))
+    assert (await _post(web, _body(game_id, None))).status == 200
+    assert (await _post(web, _body(game_id, None, "req-00002"))).status == 400
+    monkeypatch.setattr(api, "local_now", lambda _config: datetime(2026, 11, 7, 0, 0, 0))
+    body = await (await _post(web, _body(game_id, None, "req-00003"))).json()
+    assert body["free"] is True
 
 
 async def test_replay_returns_the_same_body_and_sends_once(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 60.0)  # a replay is never throttled
-    game_id, _ = await open_game(sessionmaker, free_videos=2)
+    game_id, _ = await open_game(sessionmaker, tries=3)
     first = await _post(web, _body(game_id, None))
     again = await _post(web, _body(game_id, None))
     assert (first.status, again.status) == (200, 200)
@@ -80,15 +110,6 @@ async def test_replay_returns_the_same_body_and_sends_once(
     other = await _post(web, _body(game_id, None, "req-00002"))  # a new play is throttled
     assert other.status == 400
     assert (await other.json())["error"] == "notice"
-
-
-async def test_the_free_play_comes_once(web: TestClient, sessionmaker: async_sessionmaker) -> None:
-    game_id, _ = await open_game(sessionmaker, free_videos=3)
-    body = await (await _post(web, _body(game_id, None))).json()
-    assert (body["free"], body["stake_cents"], body["tier_id"]) == (True, 0, None)
-    assert (body["params"], body["product_name"]) == ({"segment": -1}, "3 видео")
-    again = await _post(web, _body(game_id, None, "req-00003"))
-    assert again.status == 400 and "Бесплатная" in (await again.json())["message"]
 
 
 @pytest.mark.parametrize(
@@ -111,7 +132,7 @@ async def test_a_malformed_play_is_a_notice(web: TestClient, body: dict) -> None
 async def test_a_game_that_is_off_is_a_notice(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, _ = await open_game(sessionmaker, free_videos=1)
+    game_id, _ = await open_game(sessionmaker)
     async with sessionmaker() as session:
         game = await Uow(session).games.game(game_id)
         assert game is not None
@@ -142,7 +163,7 @@ async def test_an_unexpected_failure_is_a_500_notice(
 async def test_last_play_is_the_latest_one(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, _ = await open_game(sessionmaker, free_videos=2)
+    game_id, _ = await open_game(sessionmaker, prizes=((2, 1),))
     assert await (await web.get("/api/plays/last", headers=auth())).json() is None
     played = await (await _post(web, _body(game_id, None))).json()
     last = await (await web.get("/api/plays/last", headers=auth())).json()

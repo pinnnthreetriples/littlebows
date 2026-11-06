@@ -1,12 +1,13 @@
 """Automatic translation of the owner's Russian texts, stored next to them.
 
 A text the owner saves in Russian is queued here (`queue`); a few seconds later, after the
-save is committed, the other languages appear without anyone waiting. Four kinds of texts:
+save is committed, the other languages appear without anyone waiting. Five kinds of texts:
 
     "screen"  (screen_id,)         Screen.texts[lang] = {"text", "entities", "src"}
     "button"  (button_id,)         Button.texts[lang] = "label"
     "line"    (notice_id, name)    AutoNotice.line_texts[lang][name] = {"text", "entities", "src"}
     "label"   (key,)               settings "<key>@<lang>" (+ "_entities")
+    "prize"   (prize_id,)          GamePrize.titles[lang] = "name" (a wheel sector, a game prize)
 
 The owner's own translation (a text saved while editing in another language) carries
 {"manual": True, "src": hash of the Russian text it was written for}. It is kept while the Russian
@@ -112,11 +113,24 @@ async def _write_label(uow: Uow, ref: tuple, src: str, result: Result) -> None:
         await uow.settings.set(f"{key}@{lang}_entities", json.dumps(entry["entities"]))
 
 
+async def _read_prize(uow: Uow, ref: tuple) -> Source | None:
+    prize = await uow.games.prize(int(ref[0]))
+    return (prize.title, []) if prize is not None and prize.title else None
+
+
+async def _write_prize(uow: Uow, ref: tuple, src: str, result: Result) -> None:
+    prize = await uow.games.prize(int(ref[0]))
+    if prize is None or not prize.title or source_hash(prize.title) != src:
+        return
+    prize.titles = {**(prize.titles or {}), **{lang: e["text"] for lang, e in result.items()}}
+
+
 KINDS = {
     "screen": Kind(_read_screen, _write_screen),
     "button": Kind(_read_button, _write_button),
     "line": Kind(_read_line, _write_line),
     "label": Kind(_read_label, _write_label),
+    "prize": Kind(_read_prize, _write_prize),
 }
 
 
@@ -174,15 +188,17 @@ class Report:
 
 async def every_text(maker: async_sessionmaker) -> list[tuple[str, tuple]]:
     """All Russian texts of the shop that have translations: screens, their buttons, the lines
-    of notifications and the profile captions."""
+    of notifications, the profile captions and the game prizes' names."""
     async with maker() as session:
         uow = Uow(session)
         screens: list[Screen] = await uow.screens.all()
         buttons: list[Button] = [b for s in screens for b in s.buttons]
         notices: list[AutoNotice] = await uow.notices.all()
+        prizes = await uow.games.titled_prizes()
     found: list[tuple[str, tuple]] = [("screen", (s.id,)) for s in screens]
     found += [("button", (b.id,)) for b in buttons]
     found += [("line", (n.id, name)) for n in notices for name in LINES]
+    found += [("prize", (p.id,)) for p in prizes]
     return found + [("label", (key,)) for key in LABEL_KEYS]
 
 

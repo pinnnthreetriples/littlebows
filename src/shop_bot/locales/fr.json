@@ -11,7 +11,10 @@
     "my_videos": "🎬 Vos vidéos, les plus récentes d'abord :",
     "pay": "Choisissez un moyen de paiement. Après le paiement, la livraison commence automatiquement.",
     "pay_invoice": "Appuyez sur «Passer au paiement» — après le paiement, la commande arrive ici automatiquement.",
-    "promo_ask": "🏷 Envoyez le code promo dans un message."
+    "promo_ask": "🏷 Envoyez le code promo dans un message.",
+    "tries": "🎟 Essais de jeu\n\nChaque jour, chaque jeu offre un essai gratuit ; il se renouvelle à 00:00 heure de Moscou. Les essais achetés valent pour tous les jeux et n'expirent pas.\n\nCombien d'essais voulez-vous acheter ?",
+    "tries_bought": "✅ Essais crédités !",
+    "luck_reminder": "🍀 Votre essai gratuit est de nouveau disponible"
   },
   "buttons": {
     "🎰 Испытать удачу": "🎰 Tenter sa chance",
@@ -32,7 +35,11 @@
     "💲 Оплатить CryptoBot": "💲 Payer avec CryptoBot",
     "🎁 Получить бесплатно": "🎁 Obtenir gratuitement",
     "🏷 Ввести промокод": "🏷 Saisir un code promo",
-    "✖️ Убрать промокод": "✖️ Retirer le code promo"
+    "✖️ Убрать промокод": "✖️ Retirer le code promo",
+    "🎟 Купить попытки": "🎟 Acheter des essais",
+    "🍀 К играм": "🍀 Vers les jeux",
+    "🔕 Не напоминать": "🔕 Ne plus me rappeler",
+    "🔔 Напоминать": "🔔 Me rappeler"
   },
   "messages": {
     "ID:": "ID :",
@@ -76,7 +83,6 @@
     "🏠 В меню": "🏠 Menu",
     "🏠 Начать сначала": "🏠 Recommencer",
     "Игра сейчас недоступна.": "Le jeu est indisponible pour le moment.",
-    "Бесплатная попытка уже использована.": "L'essai gratuit a déjà été utilisé.",
     "Призы закончились. Загляните позже.": "Les lots sont épuisés. Revenez plus tard.",
     "Откройте игры из бота.": "Ouvrez les jeux depuis le bot.",
     "Доступ закрыт.": "Accès refusé.",
@@ -100,7 +106,6 @@
     "Оплата получена, но выдать заказ сейчас не получилось: {reason} Мы выдадим его, как только получится — писать не нужно.": "Paiement reçu, mais la commande n'a pas pu être livrée pour l'instant : {reason} Nous la livrerons dès que possible — inutile de nous écrire.",
     "Оплата сейчас недоступна. Загляните позже.": "Le paiement est indisponible pour le moment. Revenez plus tard.",
     "Оплата через CryptoBot временно недоступна.": "Le paiement via CryptoBot est temporairement indisponible.",
-    "Платные попытки скоро появятся.": "Les essais payants arrivent bientôt.",
     "Срок счёта истёк. Выберите способ оплаты ещё раз.": "La facture a expiré. Choisissez à nouveau un moyen de paiement.",
     "Счёт: {price}.\nСчёт действует {left} {word}.": "Facture : {price}.\nValable {left} min.",
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Ce bouton ne fonctionne que sur l'écran de facture. Rouvrez le paiement.",
@@ -112,6 +117,14 @@
     "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Trop de tentatives incorrectes. Réessayez dans {minutes} min.",
     "Этот заказ не бесплатный: выберите способ оплаты.": "Cette commande n'est pas gratuite : choisissez un mode de paiement.",
     "🏷 Промокод {code}: −{percent}%": "🏷 Code promo {code} : −{percent}%",
-    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Rien que pour vous — {discount} de réduction sur votre premier achat !\n\nTouchez le code promo ci-dessous pour le copier. Sur l'écran de paiement, touchez «🏷 Saisir un code promo» et collez-le."
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Rien que pour vous — {discount} de réduction sur votre premier achat !\n\nTouchez le code promo ci-dessous pour le copier. Sur l'écran de paiement, touchez «🏷 Saisir un code promo» et collez-le.",
+    "Попыток на счёте: {count}": "Essais sur le compte : {count}",
+    "Напоминания включены.": "Les rappels sont activés.",
+    "Напоминания выключены.": "Les rappels sont désactivés.",
+    "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.": "Plus d'essais. Le gratuit se renouvelle à 00:00 heure de Moscou — ou achetez-en d'autres.",
+    "Выберите пакет: 1, 5 или 10 попыток.": "Choisissez un pack : 1, 5 ou 10 essais.",
+    "Попытки в играх: {count}": "Essais de jeu : {count}",
+    "Попыток в любой игре зоны удачи: {count}": "Essais pour tout jeu de la zone de chance : {count}",
+    "Не получилось отправить счёт в чат. Откройте бота и нажмите /start.": "Impossible d'envoyer la facture dans le chat. Ouvrez le bot et appuyez sur /start."
   }
 }

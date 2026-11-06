@@ -10,6 +10,8 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered
 
 TITLE_MAX = 32
+PRIZE_TITLE_MAX = 64
+STARS_MAX = 100_000
 WEIGHT_MAX = 1_000_000
 VIDEOS_MAX = 1000
 PRICE_MAX_DOLLARS = 100_000
@@ -21,6 +23,23 @@ def parse_title(raw: str) -> str:
     if not 1 <= len(title) <= TITLE_MAX:
         raise Notice(f"Название — от 1 до {TITLE_MAX} символов.")
     return title
+
+
+def parse_prize_title(raw: str) -> str | None:
+    """The prize's own name; «-» takes it back (the name is «Пусто» / «N видео» again)."""
+    title = raw.strip()
+    if title == "-":
+        return None
+    if not 1 <= len(title) <= PRIZE_TITLE_MAX:
+        raise Notice(f"Название — от 1 до {PRIZE_TITLE_MAX} символов, или «-», чтобы убрать его.")
+    return title
+
+
+def parse_stars(raw: str) -> int:
+    text = raw.strip().lstrip("⭐").strip()
+    if not text.isdigit() or not 1 <= int(text) <= STARS_MAX:
+        raise Notice(f"Цена в Stars — целое число от 1 до {STARS_MAX}.")
+    return int(text)
 
 
 def parse_price(raw: str) -> int:
@@ -42,7 +61,7 @@ def parse_weight(raw: str) -> int:
 
 
 def parse_videos(raw: str, minimum: int = 0) -> int:
-    """A number of videos; a prize may be 0 (empty), the free attempt gives at least one."""
+    """A number of videos; a prize may be 0 (empty)."""
     text = raw.strip()
     if not text.isdigit() or not minimum <= int(text) <= VIDEOS_MAX:
         raise Notice(f"Нужно целое число видео от {minimum} до {VIDEOS_MAX}.")
@@ -77,5 +96,16 @@ def game_cb(action: str, game_id: int = 0, page: int = 1, value: str = "") -> st
     return adm("games", action, game_id, page, value)
 
 
-def tier_cb(action: str, item_id: int = 0, page: int = 1, value: str = "") -> str:
-    return adm("gtier", action, item_id, page, value)
+def prize_cb(action: str, item_id: int = 0, page: int = 1, value: str = "") -> str:
+    return adm("gprize", action, item_id, page, value)
+
+
+def prize_line(videos: int, weight: int, total: int, title: str | None = None) -> str:
+    """A prize as the admin reads it: «1 видео · вес 22 · 22.0%», with its own name first."""
+    base = videos_word(videos)
+    name = f"{title} ({base})" if title else base.capitalize()
+    return (
+        f"{name} · вес {weight} · {weight / total * 100:.1f}%"
+        if total
+        else f"{name} · вес {weight}"
+    )

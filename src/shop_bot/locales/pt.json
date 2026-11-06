@@ -11,7 +11,10 @@
     "my_videos": "🎬 Seus vídeos, os mais recentes primeiro:",
     "pay": "Escolha o método de pagamento. Após o pagamento, a entrega começa automaticamente.",
     "pay_invoice": "Toque em «Ir para o pagamento» — após o pagamento, o pedido chega aqui automaticamente.",
-    "promo_ask": "🏷 Envie o código promocional em uma mensagem."
+    "promo_ask": "🏷 Envie o código promocional em uma mensagem.",
+    "tries": "🎟 Tentativas nos jogos\n\nTodos os dias, cada jogo tem uma tentativa grátis; ela renova às 00:00, horário de Moscou. As tentativas compradas valem para qualquer jogo e não expiram.\n\nQuantas tentativas você quer comprar?",
+    "tries_bought": "✅ Tentativas creditadas!",
+    "luck_reminder": "🍀 Sua tentativa grátis está disponível de novo"
   },
   "buttons": {
     "🎰 Испытать удачу": "🎰 Testar a sorte",
@@ -32,7 +35,11 @@
     "💲 Оплатить CryptoBot": "💲 Pagar com CryptoBot",
     "🎁 Получить бесплатно": "🎁 Receber de graça",
     "🏷 Ввести промокод": "🏷 Inserir código",
-    "✖️ Убрать промокод": "✖️ Remover código"
+    "✖️ Убрать промокод": "✖️ Remover código",
+    "🎟 Купить попытки": "🎟 Comprar tentativas",
+    "🍀 К играм": "🍀 Para os jogos",
+    "🔕 Не напоминать": "🔕 Não lembrar",
+    "🔔 Напоминать": "🔔 Lembrar"
   },
   "messages": {
     "ID:": "ID:",
@@ -76,7 +83,6 @@
     "🏠 В меню": "🏠 Menu",
     "🏠 Начать сначала": "🏠 Recomeçar",
     "Игра сейчас недоступна.": "O jogo está indisponível no momento.",
-    "Бесплатная попытка уже использована.": "A tentativa grátis já foi usada.",
     "Призы закончились. Загляните позже.": "Os prêmios acabaram. Volte mais tarde.",
     "Откройте игры из бота.": "Abra os jogos pelo bot.",
     "Доступ закрыт.": "Acesso negado.",
@@ -100,7 +106,6 @@
     "Оплата получена, но выдать заказ сейчас не получилось: {reason} Мы выдадим его, как только получится — писать не нужно.": "Pagamento recebido, mas não foi possível entregar o pedido agora: {reason} Vamos entregá-lo assim que possível — não é preciso nos escrever.",
     "Оплата сейчас недоступна. Загляните позже.": "O pagamento está indisponível no momento. Volte mais tarde.",
     "Оплата через CryptoBot временно недоступна.": "O pagamento via CryptoBot está temporariamente indisponível.",
-    "Платные попытки скоро появятся.": "As tentativas pagas chegam em breve.",
     "Срок счёта истёк. Выберите способ оплаты ещё раз.": "A fatura expirou. Escolha o método de pagamento novamente.",
     "Счёт: {price}.\nСчёт действует {left} {word}.": "Fatura: {price}.\nVálida por {left} min.",
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Este botão só funciona na tela da fatura. Abra o pagamento novamente.",
@@ -112,6 +117,14 @@
     "Слишком много неверных попыток. Попробуйте через {minutes} мин.": "Muitas tentativas incorretas. Tente novamente em {minutes} min.",
     "Этот заказ не бесплатный: выберите способ оплаты.": "Este pedido não é gratuito: escolha uma forma de pagamento.",
     "🏷 Промокод {code}: −{percent}%": "🏷 Código promocional {code}: −{percent}%",
-    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Especialmente para você — {discount} de desconto na primeira compra!\n\nToque no código promocional abaixo para copiá-lo. Na tela de pagamento, toque em «🏷 Inserir código» e cole-o."
+    "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Especialmente para você — {discount} de desconto na primeira compra!\n\nToque no código promocional abaixo para copiá-lo. Na tela de pagamento, toque em «🏷 Inserir código» e cole-o.",
+    "Попыток на счёте: {count}": "Tentativas na conta: {count}",
+    "Напоминания включены.": "Os lembretes estão ativados.",
+    "Напоминания выключены.": "Os lembretes estão desativados.",
+    "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.": "Acabaram as tentativas. A grátis renova às 00:00, horário de Moscou, ou compre mais.",
+    "Выберите пакет: 1, 5 или 10 попыток.": "Escolha um pacote: 1, 5 ou 10 tentativas.",
+    "Попытки в играх: {count}": "Tentativas nos jogos: {count}",
+    "Попыток в любой игре зоны удачи: {count}": "Tentativas para qualquer jogo da zona da sorte: {count}",
+    "Не получилось отправить счёт в чат. Откройте бота и нажмите /start.": "Não foi possível enviar a fatura ao chat. Abra o bot e toque em /start."
   }
 }

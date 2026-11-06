@@ -9,6 +9,7 @@ from shop_bot.handlers.user import (  # noqa: F401
     profile,
     promo,
     start,
+    tries,
     videos,
 )
 

@@ -1,6 +1,9 @@
 """One play of a game: the server draws the prize and gives the videos.
 
-Only the free attempt can be played for now: paid tries come with the common payment flow."""
+A play uses the game's free try of the day first (one per game per shop day, see daily.py); with
+that spent it takes a bought try (`users.game_tries`, any game). With neither it raises NoTries
+and nothing happens. A free play is told apart by its `day`: the unique index lets a user have
+one per game per day, so a double tap or a second tab cannot take two."""
 
 import random
 import secrets
@@ -8,18 +11,26 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
-from shop_bot.db.models.games import Game, GamePlay, GamePrize
+from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.daily import day_of
+from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
-from shop_bot.services.games.roll import animation
+from shop_bot.services.games.roll import animation, pick_prize
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.locks import buy_lock
 from shop_bot.services.videos import order_name
 
 _RNG = secrets.SystemRandom()
 SOURCE = "game"
+NO_TRIES = mark("Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.")
+
+
+class NoTries(Notice):
+    """The free try of this game is spent today and no bought try is left: the Mini App offers
+    to buy some (it gets error "no_tries")."""
 
 
 @dataclass(frozen=True)
@@ -28,9 +39,9 @@ class PlayResult:
     order_id: int | None  # None: the prize was empty, no videos were sent
     videos: int
     price_cents: int  # the prize at the price of «🎬 Купить видео»
-    stake_cents: int
     free: bool
     params: dict[str, Any]
+    prize_id: int | None
     replayed: bool = field(
         default=False, compare=False
     )  # the request had been played already: nothing new happened
@@ -38,14 +49,12 @@ class PlayResult:
 
 @dataclass(frozen=True)
 class _Draw:
-    """What one play gives: the videos and the animation parameters."""
+    """What one play gives: the prize and the animation parameters."""
 
     game: Game
-    videos: int
+    tier: GameTier
+    prize: GamePrize
     params: dict[str, Any]
-
-
-PAID_SOON = mark("Платные попытки скоро появятся.")
 
 
 def _unavailable() -> Notice:
@@ -62,26 +71,34 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
         play.order_id,
         play.videos_count,
         await prize_value_cents(uow, play.videos_count),
-        play.price_cents,
         play.free,
         dict(play.result),
+        play.prize_id,
     )
 
 
-async def _free_prize(uow: Uow, game: Game, user: User) -> int:
-    if not game.free_videos:
-        raise _unavailable()
-    if await uow.games.has_free_play(user.id, game.id):
-        raise Notice(t("Бесплатная попытка уже использована."))
-    if game.free_videos > await uow.videos.count():
-        raise _sold_out()
-    return game.free_videos
+async def _tier(uow: Uow, game: Game, tier_id: int | None) -> tuple[GameTier, Pool]:
+    """The pool to draw from: the asked tier, else the game's first one with something to win."""
+    if tier_id is None:
+        tiers = await uow.games.tiers(game.id, only_enabled=True)
+    else:
+        tier = await uow.games.tier(tier_id)
+        if tier is None or tier.game_id != game.id or not tier.enabled:
+            raise _unavailable()
+        tiers = [tier]
+    for tier in tiers:
+        pool = await load_pool(uow, tier.id)
+        if pool.worth_playing():
+            return tier, pool
+    raise _sold_out() if tiers else _unavailable()
 
 
-async def drawable_prizes(uow: Uow, prizes: list[GamePrize]) -> list[GamePrize]:
-    """The prizes the archive can pay out in full now; an empty prize is always one of them."""
-    stock = await uow.videos.count()
-    return [p for p in prizes if p.videos_count <= stock]
+def _draw(game: Game, tier: GameTier, pool: Pool, rng: random.Random) -> _Draw:
+    prize = pick_prize(pool.drawable, rng)
+    ranks = pool.ranks()
+    index = pool.drawable.index(prize)  # the wheel stops on this sector
+    params = animation(game.kind, ranks[prize.id], len(ranks), rng, index)
+    return _Draw(game, tier, prize, params)
 
 
 async def play(
@@ -93,8 +110,9 @@ async def play(
     now: datetime,
     rng: random.Random | None = None,
 ) -> PlayResult:
-    """Play the free attempt (`tier_id` must be None: paid tries do not exist yet). A repeated
-    `request_id` returns the play it already made. The prize is given in one transaction."""
+    """One play: the free try of the game for `now`'s day, else a bought try. A repeated
+    `request_id` returns the play it already made. The try is spent and the prize given in one
+    transaction; when anything fails neither happens."""
     rng = rng or _RNG
     async with buy_lock:
         known = await uow.games.play_by_request(request_id)
@@ -107,11 +125,19 @@ async def play(
         if game is None or not game.enabled or user is None:
             raise _unavailable()
         await uow.refresh(user)
-        if tier_id is not None:
-            raise Notice(t(PAID_SOON))
-        videos = await _free_prize(uow, game, user)
-        params = animation(game.kind, 0, 1, rng, 0)
-        return await _settle(uow, user, _Draw(game, videos, params), request_id)
+        tier, pool = await _tier(uow, game, tier_id)
+        day = day_of(now)
+        free = not await uow.games.has_free_play(user.id, game.id, day)
+        if not free and user.game_tries <= 0:
+            raise NoTries(t(NO_TRIES))
+        draw = _draw(game, tier, pool, rng)
+        try:
+            if not free and not await uow.users.take_try(user.id):
+                raise NoTries(t(NO_TRIES))
+            return await _settle(uow, user, draw, request_id, day if free else None)
+        except BaseException:  # a Notice, a database error or a cancelled task: nothing is kept
+            await uow.rollback()
+            raise
 
 
 async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
@@ -137,17 +163,20 @@ async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
     return order
 
 
-async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str) -> PlayResult:
-    game = draw.game
-    order = await _give_videos(uow, user, draw.videos)
+async def _settle(
+    uow: Uow, user: User, draw: _Draw, request_id: str, free_day: str | None
+) -> PlayResult:
+    """Gives the prize and records the play; `free_day` is set for the day's free try."""
+    order = await _give_videos(uow, user, draw.prize.videos_count)
     row = GamePlay(
         user_id=user.id,
-        game_id=game.id,
-        tier_id=None,
-        videos_count=draw.videos,
+        game_id=draw.game.id,
+        tier_id=draw.tier.id,
+        prize_id=draw.prize.id,
+        videos_count=draw.prize.videos_count,
         order_id=order.id if order else None,
-        price_cents=0,
-        free=True,
+        free=free_day is not None,
+        day=free_day,
         request_id=request_id,
         result=draw.params,
     )
