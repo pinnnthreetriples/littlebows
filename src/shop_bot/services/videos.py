@@ -76,7 +76,6 @@ async def buy_videos(uow: Uow, user_id: int, count: int, total: int, topup_id: i
         order = await uow.orders.add(
             Order(
                 user_id=user_id,
-                product_id=None,
                 product_name=order_name(count),
                 price_cents=total,
                 total_cents=total,

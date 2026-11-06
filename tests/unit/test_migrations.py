@@ -213,8 +213,8 @@ async def test_games_migration_seeds_three_disabled_games(tmp_path: Path) -> Non
             "INSERT INTO orders (user_id, product_name, price_cents, discount_cents, total_cents,"
             " status, content, stock_fields, ref_bonus_cents) VALUES (5, 'p', 1, 0, 1, 'done', '', '[]', 0)"
         )
-    await upgrade(url)
-    await upgrade(url)  # a second run changes nothing
+    await asyncio.to_thread(_migrate, url, "c8f2a6d9e413")  # a later one deletes the old order
+    await asyncio.to_thread(_migrate, url, "c8f2a6d9e413")  # a second run changes nothing
     with closing(sqlite3.connect(db)) as conn:
         games = conn.execute("SELECT kind, title, enabled FROM games ORDER BY sort").fetchall()
         tiers = conn.execute(

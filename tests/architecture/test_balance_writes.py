@@ -34,7 +34,7 @@ def _violations(path: Path) -> list[str]:
             found.append(f"{node.lineno}: assigns .balance_cents")
         if isinstance(node, ast.keyword) and node.arg == "balance_cents":
             found.append(f"{node.value.lineno}: passes balance_cents=")
-        if isinstance(node, ast.Constant) and node.value in ("balance_cents", "ref_earned_cents"):
+        if isinstance(node, ast.Constant) and node.value == "balance_cents":
             if path != MODEL:  # the column definition itself is a name, never a string
                 found.append(f"{node.lineno}: names the column as a string")
         if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "BalanceOp":

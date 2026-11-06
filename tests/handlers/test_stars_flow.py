@@ -74,11 +74,11 @@ async def _setting(maker: async_sessionmaker, key: str) -> str:
         return await Uow(session).settings.get(key)
 
 
-async def _balance(maker: async_sessionmaker, user_id: int) -> tuple[int, int]:
+async def _balance(maker: async_sessionmaker, user_id: int) -> int:
     async with maker() as session:
         user = await Uow(session).users.get(user_id)
         assert user is not None
-        return user.balance_cents, user.ref_earned_cents
+        return user.balance_cents
 
 
 def _sent(chatter: Chatter, chat_id: int) -> list[str]:
@@ -147,13 +147,13 @@ async def test_payment_credits_once_and_notifies(
     await _set(sessionmaker, usd_rate_manual="100")
     await client.say("/start")
     friend = Chatter(dp, bot, client.session, FRIEND_ID)
-    await friend.say(f"/start ref{USER_ID}")
+    await friend.say("/start")
     await _invoice(friend)
     friend_payer = Chatter(payer.dp, payer.bot, payer.session, FRIEND_ID)
     await friend_payer.pay_stars("topup-1", 770, "charge-1")
     await friend_payer.pay_stars("topup-1", 770, "charge-1")  # Telegram re-sent the update
-    assert await _balance(sessionmaker, FRIEND_ID) == (1000, 0)
-    assert await _balance(sessionmaker, USER_ID) == (0, 0)  # referrers earn on purchases
+    assert await _balance(sessionmaker, FRIEND_ID) == 1000
+    assert await _balance(sessionmaker, USER_ID) == 0
     assert (await _topup(sessionmaker, 1)).stars_charge_id == "charge-1"
     assert _sent(friend, FRIEND_ID).count("✅ Баланс пополнен на $10.") == 1
     assert sum("💰 Пополнение $10" in t for t in _sent(client, ADMIN_ID)) == 1
@@ -172,7 +172,7 @@ async def test_second_payment_for_a_paid_invoice_is_credited_once_and_flagged(
     await payer.pay_stars("topup-1", 770, "charge-2")
     await payer.pay_stars("topup-1", 770, "charge-2")  # Telegram re-sent the update
     # Two payments really arrived: each is worth its stars once (a repeat adds nothing).
-    assert (await _balance(sessionmaker, USER_ID))[0] == 2000
+    assert await _balance(sessionmaker, USER_ID) == 2000
     assert (await _topup(sessionmaker, 1)).stars_charge_id == "charge-1"
     flagged = [t for t in _sent(client, ADMIN_ID) if "charge-2" in t]
     assert len(flagged) == 1 and "закрытому счёту №1" in flagged[0]
@@ -186,7 +186,7 @@ async def test_payment_that_does_not_match_the_invoice_is_worth_only_its_stars(
     await _invoice(client)
     await payer.pay_stars("topup-1", 1, "charge-1")
     # One star buys one cent, never the $10 invoice it was issued for, which stays open.
-    assert (await _balance(sessionmaker, USER_ID))[0] == 1
+    assert await _balance(sessionmaker, USER_ID) == 1
     assert (await _topup(sessionmaker, 1)).status == "pending"
     flagged = [t for t in _sent(client, ADMIN_ID) if "charge-1" in t]
     assert len(flagged) == 1 and "с другой суммой" in flagged[0]

@@ -16,11 +16,8 @@ from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import TEST_TOKEN
 
 
-async def _topup(uow: Uow, referrer: int | None = None) -> TopUp:
-    if referrer is not None:
-        uow.add(User(id=referrer))
-        await uow.flush()
-    uow.add(User(id=77, referrer_id=referrer))
+async def _topup(uow: Uow) -> TopUp:
+    uow.add(User(id=77))
     await uow.flush()
     return await uow.topups.add(
         TopUp(user_id=77, method="cryptobot", external_id="cb:1", amount_cents=6000)
@@ -45,12 +42,6 @@ async def test_underpayment_is_not_accepted(uow: Uow) -> None:
     topup = await _topup(uow)
     assert (await credit(uow, topup, credited_usd=50.0)).result == "underpaid"
     assert await _balance(uow, 77) == 0
-
-
-async def test_topup_pays_the_referrer_nothing(uow: Uow) -> None:
-    topup = await _topup(uow, referrer=5)
-    assert (await credit(uow, topup)).result == "paid"
-    assert await _balance(uow, 5) == 0
 
 
 def test_provider_statuses() -> None:

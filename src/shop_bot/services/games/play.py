@@ -169,7 +169,6 @@ async def _give_videos(uow: Uow, user: User, videos: int, stake: int) -> Order |
     order = await uow.orders.add(
         Order(
             user_id=user.id,
-            product_id=None,
             product_name=order_name(videos),
             price_cents=stake,
             discount_cents=0,

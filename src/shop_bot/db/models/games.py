@@ -29,10 +29,6 @@ class Game(Base):
     sort: Mapped[int] = mapped_column(Integer, default=0)
     # Videos the one free attempt every user has per game gives; None: no free attempt.
     free_videos: Mapped[int | None] = mapped_column(Integer, default=None)
-    # Where the free prize was a product; dropped with the catalog's tables.
-    free_product_id: Mapped[int | None] = mapped_column(
-        ForeignKey("products.id", ondelete="SET NULL")
-    )
 
 
 class GameTier(Base):
@@ -78,8 +74,6 @@ class GamePlay(Base):
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
     tier_id: Mapped[int | None] = mapped_column(ForeignKey("game_tiers.id", ondelete="SET NULL"))
     videos_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # Where the prize was a product; dropped with the catalog's tables.
-    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="SET NULL"))
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
     price_cents: Mapped[int] = mapped_column(Integer)  # the stake paid
     free: Mapped[bool] = mapped_column(Boolean)
