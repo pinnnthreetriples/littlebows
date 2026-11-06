@@ -141,10 +141,11 @@ async def credit_saved(
         return False
     if ok and settled is not None:
         await _announce(uow, bot, config, settled)
+        topup_id = settled.topup.id  # a failed purchase expires the row's loaded values
         try:
             await paid_videos(uow, bot, config, settled.topup)
-        except SQLAlchemyError:  # the money is on the balance: the buyer pays from there
-            logger.exception("Videos of top-up %s not issued", settled.topup.id)
+        except SQLAlchemyError as error:  # the money is on the balance: the buyer pays from there
+            logger.error("Videos of top-up %s not issued: %s", topup_id, error, exc_info=True)
             await _rollback(uow)
     return ok
 
