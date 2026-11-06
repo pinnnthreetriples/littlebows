@@ -1,20 +1,21 @@
 """Automatic translation of the owner's Russian texts, stored next to them.
 
 A text the owner saves in Russian is queued here (`queue`); a few seconds later, after the
-save is committed, the other languages appear without anyone waiting. Five kinds of texts:
+save is committed, the other languages appear without anyone waiting. Kinds of texts:
 
     "screen"  (screen_id,)         Screen.texts[lang] = {"text", "entities", "src"}
     "button"  (button_id,)         Button.texts[lang] = "label"
     "line"    (notice_id, name)    AutoNotice.line_texts[lang][name] = {"text", "entities", "src"}
     "label"   (key,)               settings "<key>@<lang>" (+ "_entities")
     "prize"   (prize_id,)          GamePrize.titles[lang] = "name" (a wheel sector, a game prize)
+    "tariff_name" / "tariff_text"  (tariff_id,)   see services/tariff_texts.py
 
 The owner's own translation (a text saved while editing in another language) carries
 {"manual": True, "src": hash of the Russian text it was written for}. It is kept while the Russian
 text is the same and replaced once the Russian text changes. Entries made here have no
 "manual" flag, so a later automatic run replaces them freely.
 
-A new kind of text (a tariff name, a wheel sector) needs a `Kind` with its two functions; the
+A new kind of text needs a `Kind` with its two functions; the
 engine is `translate.translate_all`."""
 
 import json
@@ -30,6 +31,12 @@ from shop_bot.db.models.content import Button, Screen
 from shop_bot.db.models.notices import AutoNotice
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import is_manual, source_hash
+from shop_bot.services.tariff_texts import (
+    read_description,
+    read_name,
+    write_description,
+    write_name,
+)
 from shop_bot.services.translate import QuotaError, TranslateError, spawn, translate_all
 
 logger = logging.getLogger(__name__)
@@ -130,6 +137,8 @@ KINDS = {
     "button": Kind(_read_button, _write_button),
     "line": Kind(_read_line, _write_line),
     "label": Kind(_read_label, _write_label),
+    "tariff_name": Kind(read_name, write_name),
+    "tariff_text": Kind(read_description, write_description),
     "prize": Kind(_read_prize, _write_prize),
 }
 
@@ -195,10 +204,12 @@ async def every_text(maker: async_sessionmaker) -> list[tuple[str, tuple]]:
         buttons: list[Button] = [b for s in screens for b in s.buttons]
         notices: list[AutoNotice] = await uow.notices.all()
         prizes = await uow.games.titled_prizes()
+        tariffs = await uow.tariffs.all()
     found: list[tuple[str, tuple]] = [("screen", (s.id,)) for s in screens]
     found += [("button", (b.id,)) for b in buttons]
     found += [("line", (n.id, name)) for n in notices for name in LINES]
     found += [("prize", (p.id,)) for p in prizes]
+    found += [(kind, (x.id,)) for x in tariffs for kind in ("tariff_name", "tariff_text")]
     return found + [("label", (key,)) for key in LABEL_KEYS]
 
 

@@ -9,12 +9,14 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services.tariffs import purchase_name
 
 
 @dataclass(frozen=True)
 class Entry:
     url: str
     at: datetime  # when the user got it
+    title: str = ""  # what it is, when the link alone does not say (a tariff's name)
 
 
 Source = Callable[[Uow, int], Awaitable[list[Entry]]]
@@ -24,7 +26,18 @@ async def _videos(uow: Uow, user_id: int) -> list[Entry]:
     return [Entry(url, at) for url, at in await uow.videos.issued(user_id)]
 
 
-SOURCES: list[Source] = [_videos]
+async def _tariffs(uow: Uow, user_id: int) -> list[Entry]:
+    """The links of the tariffs the user bought; a tariff bought twice is listed once."""
+    found: dict[str, Entry] = {}
+    for purchase in reversed(await uow.tariffs.purchases_of(user_id)):  # oldest first
+        found.setdefault(
+            purchase.url,
+            Entry(purchase.url, purchase.created_at, await purchase_name(uow, purchase)),
+        )
+    return list(found.values())
+
+
+SOURCES: list[Source] = [_videos, _tariffs]
 
 
 async def entries(uow: Uow, user_id: int) -> list[Entry]:

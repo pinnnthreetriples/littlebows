@@ -3,6 +3,7 @@ from aiogram import Router
 from shop_bot.handlers import admin
 from shop_bot.handlers.user import (  # noqa: F401
     archive,
+    full_access,
     games,
     language,
     menu,
