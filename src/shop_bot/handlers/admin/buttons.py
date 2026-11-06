@@ -178,6 +178,8 @@ async def _new_screen(ctx: Ctx, parent: Screen, button: Button) -> None:
     ctx.uow.session.add(Screen(key=key, title=title[:128], text=title, entities=[], buttons=[back]))
     button.action = f"screen:{key}"
     await ctx.uow.flush()
+    ctx.translate("screen", back.screen_id)
+    ctx.translate("button", back.id)
 
 
 async def _mutate(ctx: Ctx, screen: Screen, data: EditCb) -> Rendered:
@@ -234,6 +236,7 @@ async def _ask(query: CallbackQuery, ctx: Ctx, screen: Screen, data: EditCb) -> 
 
 async def _add(ctx: Ctx, screen: Screen, _data: EditCb) -> Rendered:
     button = await ctx.uow.screens.add_button(screen, text="Новая кнопка", action="screen:main")
+    ctx.translate("button", button.id)
     return await card(ctx, screen, button)
 
 

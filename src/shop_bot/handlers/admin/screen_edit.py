@@ -90,10 +90,17 @@ async def on_screen_photo(message: Message, ctx: Ctx, payload: dict[str, Any]) -
     await show(message, await _preview(ctx, screen, pending), ctx.bot)
 
 
-async def _apply(ctx: Ctx, screen: Screen, pending: dict[str, Any]) -> None:
-    await ctx.uow.screens.snapshot(screen, current(), *screen_body(screen))
+async def _apply(ctx: Ctx, screen: Screen, pending: dict[str, Any]) -> bool:
+    """Saves the pending text and picture; True when the new text's translations are on the way."""
+    before = screen_body(screen)
+    await ctx.uow.screens.snapshot(screen, current(), *before)
     set_screen_body(screen, pending["text"], pending["entities"])
     screen.photo_file_id = pending["photo"] or None
+    return before != screen_body(screen) and ctx.translate("screen", screen.id)
+
+
+def _updating(note: str, queued: bool) -> str:
+    return f"{note.rstrip('.')}. Переводы обновляются…" if queued else note
 
 
 async def _undo(ctx: Ctx, screen: Screen) -> str:
@@ -102,7 +109,7 @@ async def _undo(ctx: Ctx, screen: Screen) -> str:
         return "Предыдущих версий нет."
     set_screen_body(screen, version.text, list(version.entities))
     screen.photo_file_id = version.photo_file_id
-    return "Вернул предыдущую версию."
+    return _updating("Вернул предыдущую версию.", ctx.translate("screen", screen.id))
 
 
 async def hub_panel(ctx: Ctx, screen: Screen) -> Rendered:
@@ -187,14 +194,13 @@ async def _apply_action(ctx: Ctx, screen: Screen, action: str) -> str:
     await ctx.put(pending=None)
     await finish_input(ctx)
     if action == "save" and pending and pending.get("screen_id") == screen.id:
-        await _apply(ctx, screen, pending)
-        return "Сохранено"
+        return _updating("Сохранено", await _apply(ctx, screen, pending))
     if action == "nophoto":
         await _apply(ctx, screen, _pending_from(screen) | {"photo": ""})
         return "Картинка убрана"
     if action == "notext":
-        await _apply(ctx, screen, _pending_from(screen) | {"text": "", "entities": []})
-        return "Текст убран"
+        queued = await _apply(ctx, screen, _pending_from(screen) | {"text": "", "entities": []})
+        return _updating("Текст убран", queued)
     if action == "undo":
         return await _undo(ctx, screen)
     return ""

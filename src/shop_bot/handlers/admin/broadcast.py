@@ -22,10 +22,12 @@ from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.broadcast import message_for, parse_link_buttons, send_all
+from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, LANGS
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.render import BtnSpec, Rendered, Rows
+from shop_bot.services.translate import TranslateError, translate_all
 
 _tasks: set[asyncio.Task] = set()
 LINKS_HINT = "Пришлите кнопки-ссылки, по одной в строке:\nТекст кнопки | https://ссылка"
@@ -54,6 +56,7 @@ async def draft_panel(ctx: Ctx, draft: dict[str, Any]) -> Rendered:
     audience = await ctx.uow.users.audience()
     rows: Rows = [
         [cb("🔗 Кнопки-ссылки", adm("broadcast", "links"))],
+        [cb("🌐 Перевести автоматически", adm("broadcast", "auto"))],
         [cb("🌐 Текст на другом языке", adm("broadcast", "langs"))],
         [cb(f"🚀 Отправить всем ({len(audience)})", adm("broadcast", "confirm"), "success")],
         [cb("Отмена", adm("broadcast", "cancel"))],
@@ -100,6 +103,37 @@ async def _langs(_ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
     return panel("Для какого языка прислать свой вариант? ✅ — уже есть, новый заменит его.", rows)
 
 
+async def _auto(ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
+    """A variant in every language that has none yet: a copy of the message with the machine
+    translation of its text or caption (the admin's own variants are not touched)."""
+    text = draft.get("text", "")
+    todo = [code for code in LANGS if code != BASE and code not in draft["variants"]]
+    if not text.strip() or not todo or not ctx.config.auto_translate:
+        raise Notice(
+            "Переводить нечего: в сообщении нет текста, все языки заполнены или автоперевод выключен."
+        )
+    try:
+        found = await translate_all(text, draft.get("entities"), config=ctx.config, langs=todo)
+    except TranslateError as error:
+        raise Notice("Переводчик сейчас недоступен, попробуйте позже.") from error
+    variants = dict(draft["variants"])
+    for code, translated in found.items():
+        entities = load_entities(translated["entities"])
+        if draft.get("media"):
+            args = (draft["chat_id"], draft["chat_id"], draft["message_id"])
+            sent = await ctx.bot.copy_message(
+                *args, caption=translated["text"], caption_entities=entities
+            )
+        else:
+            sent = await ctx.bot.send_message(
+                draft["chat_id"], translated["text"], entities=entities
+            )
+        variants[code] = sent.message_id
+    draft["variants"] = variants
+    await ctx.put(broadcast=draft)
+    return await draft_panel(ctx, draft)
+
+
 async def _variant(ctx: Ctx, _draft: dict[str, Any], data: AdmCb) -> Rendered:
     if data.value not in LANGS or data.value == BASE:
         raise Notice("Неизвестный язык.")
@@ -112,6 +146,7 @@ DRAFT_ACTIONS = {
     "send": _send,
     "cancel": _cancel,
     "langs": _langs,
+    "auto": _auto,
     "variant": _variant,
 }
 PROMPT_ACTIONS = {
@@ -166,6 +201,9 @@ async def on_message(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
         "message_id": message.message_id,
         "buttons": [],
         "variants": {},
+        "text": message.text or message.caption or "",
+        "entities": dump_entities(message.entities or message.caption_entities),
+        "media": message.text is None,
     }
     await finish_input(ctx)
     await ctx.put(broadcast=draft)

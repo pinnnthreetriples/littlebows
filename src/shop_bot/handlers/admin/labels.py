@@ -51,6 +51,7 @@ async def on_label(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     if key not in LABELS or not text or len(text) > 64:
         raise Notice("Подпись должна быть от 1 до 64 символов.")
     await set_label(ctx.uow, key, text, custom_emoji_entities(message.entities))
+    ctx.translate("label", key)
     await finish_input(ctx)
     await ctx.uow.flush()
     await show(message, await open_view(ctx, str(payload["view"])), ctx.bot)
