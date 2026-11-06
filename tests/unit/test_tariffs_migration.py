@@ -13,7 +13,7 @@ from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.services import seed_data
 from tests.unit.test_migrations import _migrate
 
-BEFORE = "c3d8f1a5e692"
+BEFORE = "c4a7d9e2b815"
 REVISION = "d8f3a1c6e425"
 MIGRATION = ALEMBIC_INI.parent / "alembic" / "versions" / "d8f3a1c6e425_full_access_tariffs.py"
 OLD_TEXT = "💎 Полный доступ\n\nСкоро здесь появятся тарифы."

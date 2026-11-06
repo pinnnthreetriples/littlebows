@@ -12,6 +12,7 @@ from shop_bot.handlers.user import (  # noqa: F401
     promo,
     start,
     support,
+    tries,
     videos,
 )
 

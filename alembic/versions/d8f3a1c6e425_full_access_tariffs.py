@@ -12,7 +12,7 @@ For a database seeded before, this migration:
 Nothing is removed and no data is rewritten besides that one screen text.
 
 Revision ID: d8f3a1c6e425
-Revises: c3d8f1a5e692
+Revises: c4a7d9e2b815
 Create Date: 2026-11-07 19:00:00.000000
 
 """
@@ -24,7 +24,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'd8f3a1c6e425'
-down_revision: Union[str, Sequence[str], None] = 'c3d8f1a5e692'
+down_revision: Union[str, Sequence[str], None] = 'c4a7d9e2b815'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

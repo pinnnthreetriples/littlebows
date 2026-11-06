@@ -15,7 +15,10 @@
     "full_access_bought": "✅ Satın aldığınız için teşekkürler! Arşiv bağlantın:",
     "archive": "📂ARŞİVİM📂",
     "support": "Sorunuzu, fotoğrafınızı veya videonuzu tek mesajla gönderin. /cancel — iptal.",
-    "support_sent": "✅ Mesaj gönderildi. Yanıt size Telegram'da gelecek."
+    "support_sent": "✅ Mesaj gönderildi. Yanıt size Telegram'da gelecek.",
+    "tries": "🎟 Oyun hakları\n\nHer gün her oyunda bir ücretsiz hak vardır; Moskova saatiyle 00:00'da yenilenir. Satın alınan haklar her oyunda geçerlidir ve süresi dolmaz.\n\nKaç hak satın almak istiyorsunuz?",
+    "tries_bought": "✅ Haklar hesabınıza eklendi!",
+    "luck_reminder": "🍀 Ücretsiz hakkınız yeniden kullanılabilir"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -35,7 +38,11 @@
     "🍀 Зона удачи": "🍀 Şans bölgesi",
     "💬 Поддержка": "💬 Destek",
     "🌐 EN / RU": "🌐 EN / RU",
-    "🔄 Обновить": "🔄 Yenile"
+    "🔄 Обновить": "🔄 Yenile",
+    "🎟 Купить попытки": "🎟 Hak satın al",
+    "🍀 К играм": "🍀 Oyunlara",
+    "🔕 Не напоминать": "🔕 Hatırlatma",
+    "🔔 Напоминать": "🔔 Hatırlat"
   },
   "messages": {
     "ID:": "ID:",
@@ -72,7 +79,6 @@
     "🏠 В меню": "🏠 Menü",
     "🏠 Начать сначала": "🏠 Baştan başla",
     "Игра сейчас недоступна.": "Oyun şu anda kullanılamıyor.",
-    "Бесплатная попытка уже использована.": "Ücretsiz deneme hakkı zaten kullanıldı.",
     "Призы закончились. Загляните позже.": "Ödüller tükendi. Daha sonra tekrar bakın.",
     "Откройте игры из бота.": "Oyunları bottan aç.",
     "Доступ закрыт.": "Erişim reddedildi.",
@@ -95,7 +101,6 @@
     "Оплата получена, но выдать заказ сейчас не получилось: {reason} Мы выдадим его, как только получится — писать не нужно.": "Ödeme alındı, ancak sipariş şu anda teslim edilemedi: {reason} Mümkün olur olmaz teslim edeceğiz — bize yazmanıza gerek yok.",
     "Оплата сейчас недоступна. Загляните позже.": "Ödeme şu anda kullanılamıyor. Daha sonra tekrar bakın.",
     "Оплата через CryptoBot временно недоступна.": "CryptoBot ile ödeme geçici olarak kullanılamıyor.",
-    "Платные попытки скоро появятся.": "Ücretli denemeler yakında geliyor.",
     "Срок счёта истёк. Выберите способ оплаты ещё раз.": "Faturanın süresi doldu. Ödeme yöntemini yeniden seçin.",
     "Счёт: {price}.\nСчёт действует {left} {word}.": "Fatura: {price}.\n{left} dk geçerli.",
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Bu düğme yalnızca fatura ekranında çalışır. Ödemeyi yeniden açın.",
@@ -112,6 +117,14 @@
     "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Size özel — ilk alışverişinizde {discount} indirim!\n\nKopyalamak için aşağıdaki promosyon koduna dokunun. Ödeme ekranında «🏷 Promosyon kodu gir» düğmesine dokunup kodu yapıştırın.",
     "Видео получено: {count}": "Alınan videolar: {count}",
     "У тебя пока нет личного архива. Купи первое видео — и он создастся автоматически.": "Henüz kişisel arşivin yok. İlk videonu satın al — arşiv otomatik oluşturulacak.",
-    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Mesaj gönderilemedi. Lütfen biraz sonra tekrar deneyin."
+    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Mesaj gönderilemedi. Lütfen biraz sonra tekrar deneyin.",
+    "Попыток на счёте: {count}": "Hesabınızdaki haklar: {count}",
+    "Напоминания включены.": "Hatırlatmalar açık.",
+    "Напоминания выключены.": "Hatırlatmalar kapalı.",
+    "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.": "Hakkınız kalmadı. Ücretsiz hak Moskova saatiyle 00:00'da yenilenir — ya da yenisini satın alın.",
+    "Выберите пакет: 1, 5 или 10 попыток.": "Bir paket seçin: 1, 5 veya 10 hak.",
+    "Попытки в играх: {count}": "Oyun hakları: {count}",
+    "Попыток в любой игре зоны удачи: {count}": "Şans bölgesindeki her oyun için haklar: {count}",
+    "Не получилось отправить счёт в чат. Откройте бота и нажмите /start.": "Fatura sohbete gönderilemedi. Botu açıp /start yazın."
   }
 }

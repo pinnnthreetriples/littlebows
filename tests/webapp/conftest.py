@@ -69,19 +69,22 @@ async def open_game(
     maker: async_sessionmaker,
     kind: str = "wheel",
     prizes: tuple[tuple[int, int], ...] = ((1, 3), (2, 1)),
-    free_videos: int | None = None,
+    tries: int = 0,
     links: int = 10,
 ) -> tuple[int, int]:
-    """Enables the game with (videos, weight) prizes in its first tier and puts `links` videos in
-    the archive. Returns (game id, first tier id)."""
+    """Enables the game with exactly these (videos, weight) prizes in its pool (its first tier),
+    gives the player `tries` bought tries and puts `links` videos in the archive. Returns
+    (game id, tier id)."""
     async with maker() as session:
         uow = Uow(session)
-        uow.add(User(id=PLAYER, first_name="Анна"))
+        uow.add(User(id=PLAYER, first_name="Анна", game_tries=tries))
         game = await uow.games.game_by_kind(kind)
         assert game is not None
-        game.enabled, game.free_videos = True, free_videos
+        game.enabled = True
         await uow.videos.add_links(LINKS[:links])
-        (tier, *_) = await uow.games.tiers(game.id)
+        tier = await uow.games.main_tier(game.id)
+        for old in await uow.games.prizes(tier.id):
+            await uow.games.delete_prize(old.id)
         for videos, weight in prizes:
             await uow.games.add_prize(tier.id, videos, weight)
         await uow.commit()

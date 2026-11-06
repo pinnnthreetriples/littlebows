@@ -7,6 +7,7 @@ save is committed, the other languages appear without anyone waiting. Kinds of t
     "button"  (button_id,)         Button.texts[lang] = "label"
     "line"    (notice_id, name)    AutoNotice.line_texts[lang][name] = {"text", "entities", "src"}
     "label"   (key,)               settings "<key>@<lang>" (+ "_entities")
+    "prize"   (prize_id,)          GamePrize.titles[lang] = "name" (a wheel sector, a game prize)
     "tariff_name" / "tariff_text"  (tariff_id,)   see services/tariff_texts.py
 
 The owner's own translation (a text saved while editing in another language) carries
@@ -14,7 +15,7 @@ The owner's own translation (a text saved while editing in another language) car
 text is the same and replaced once the Russian text changes. Entries made here have no
 "manual" flag, so a later automatic run replaces them freely.
 
-A new kind of text (a wheel sector) needs a `Kind` with its two functions; the
+A new kind of text needs a `Kind` with its two functions; the
 engine is `translate.translate_all`."""
 
 import json
@@ -119,6 +120,18 @@ async def _write_label(uow: Uow, ref: tuple, src: str, result: Result) -> None:
         await uow.settings.set(f"{key}@{lang}_entities", json.dumps(entry["entities"]))
 
 
+async def _read_prize(uow: Uow, ref: tuple) -> Source | None:
+    prize = await uow.games.prize(int(ref[0]))
+    return (prize.title, []) if prize is not None and prize.title else None
+
+
+async def _write_prize(uow: Uow, ref: tuple, src: str, result: Result) -> None:
+    prize = await uow.games.prize(int(ref[0]))
+    if prize is None or not prize.title or source_hash(prize.title) != src:
+        return
+    prize.titles = {**(prize.titles or {}), **{lang: e["text"] for lang, e in result.items()}}
+
+
 KINDS = {
     "screen": Kind(_read_screen, _write_screen),
     "button": Kind(_read_button, _write_button),
@@ -126,6 +139,7 @@ KINDS = {
     "label": Kind(_read_label, _write_label),
     "tariff_name": Kind(read_name, write_name),
     "tariff_text": Kind(read_description, write_description),
+    "prize": Kind(_read_prize, _write_prize),
 }
 
 
@@ -183,16 +197,18 @@ class Report:
 
 async def every_text(maker: async_sessionmaker) -> list[tuple[str, tuple]]:
     """All Russian texts of the shop that have translations: screens, their buttons, the lines
-    of notifications and the profile captions."""
+    of notifications, the profile captions and the game prizes' names."""
     async with maker() as session:
         uow = Uow(session)
         screens: list[Screen] = await uow.screens.all()
         buttons: list[Button] = [b for s in screens for b in s.buttons]
         notices: list[AutoNotice] = await uow.notices.all()
+        prizes = await uow.games.titled_prizes()
         tariffs = await uow.tariffs.all()
     found: list[tuple[str, tuple]] = [("screen", (s.id,)) for s in screens]
     found += [("button", (b.id,)) for b in buttons]
     found += [("line", (n.id, name)) for n in notices for name in LINES]
+    found += [("prize", (p.id,)) for p in prizes]
     found += [(kind, (x.id,)) for x in tariffs for kind in ("tariff_name", "tariff_text")]
     return found + [("label", (key,)) for key in LABEL_KEYS]
 

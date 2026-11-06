@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.content import Button, Screen, Setting
-from shop_bot.db.models.games import Game, GameTier
+from shop_bot.db.models.games import Game, GamePrize, GameTier
 from shop_bot.db.models.tariffs import FullAccessTariff
 from shop_bot.services import seed_data as data
 from shop_bot.services.i18n import BASE, LANGS, catalog
@@ -39,16 +39,20 @@ async def _seed_screens(session: AsyncSession) -> None:
 
 
 async def _seed_games(session: AsyncSession) -> None:
+    """A game that does not exist yet comes on, with its default prizes (seed_data.PRIZES)."""
     existing = set((await session.scalars(select(Game.kind))).all())
     for sort, (kind, title) in enumerate(data.GAMES, start=1):
         if kind in existing:
             continue
-        game = Game(kind=kind, title=title, enabled=False, sort=sort)
+        game = Game(kind=kind, title=title, enabled=True, sort=sort)
         session.add(game)
         await session.flush()
+        tier = GameTier(game_id=game.id, level=1, title=data.TIER_TITLE)
+        session.add(tier)
+        await session.flush()
         session.add_all(
-            GameTier(game_id=game.id, level=level, title=name, price_cents=cents)
-            for level, (name, cents) in enumerate(data.GAME_TIERS, start=1)
+            GamePrize(tier_id=tier.id, videos_count=videos, weight=weight)
+            for videos, weight in data.PRIZES[kind]
         )
     await session.flush()
 

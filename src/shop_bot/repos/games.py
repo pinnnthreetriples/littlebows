@@ -6,13 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 
-TIER_FIELDS = ("title", "price_cents", "enabled", "level")
+TIER_FIELDS = ("title", "enabled", "level")
+PRIZE_FIELDS = ("videos_count", "weight", "title", "titles")
 
 
 @dataclass(frozen=True)
 class GameStats:
     plays: int
-    revenue_cents: int  # stakes paid
+    paid_plays: int  # played with a bought try
     videos: int  # videos given as prizes
 
 
@@ -38,10 +39,6 @@ class GameRepo:
             stmt = stmt.where(GameTier.enabled.is_(True))
         return list((await self.session.scalars(stmt.order_by(GameTier.level, GameTier.id))).all())
 
-    async def game_with_tiers(self, game_id: int) -> tuple[Game, list[GameTier]] | None:
-        game = await self.game(game_id)
-        return None if game is None else (game, await self.tiers(game_id))
-
     async def tier(self, tier_id: int) -> GameTier | None:
         return await self.session.get(GameTier, tier_id)
 
@@ -53,9 +50,6 @@ class GameRepo:
         stmt = select(GamePrize).where(GamePrize.tier_id == tier_id).order_by(GamePrize.id)
         return list((await self.session.scalars(stmt)).all())
 
-    async def tiers_with_prizes(self, game_id: int) -> list[tuple[GameTier, list[GamePrize]]]:
-        return [(tier, await self.prizes(tier.id)) for tier in await self.tiers(game_id)]
-
     async def has_prized_tier(self, game_id: int) -> bool:
         """An enabled tier with a prize of videos: without one there is nothing to play for."""
         found = await self.session.scalar(
@@ -66,14 +60,19 @@ class GameRepo:
         )
         return found is not None
 
-    async def add_tier(self, game_id: int, title: str, price_cents: int) -> GameTier:
+    async def add_tier(self, game_id: int, title: str) -> GameTier:
         top = await self.session.scalar(
             select(func.max(GameTier.level)).where(GameTier.game_id == game_id)
         )
-        tier = GameTier(game_id=game_id, level=(top or 0) + 1, title=title, price_cents=price_cents)
+        tier = GameTier(game_id=game_id, level=(top or 0) + 1, title=title)
         self.session.add(tier)
         await self.session.flush()
         return tier
+
+    async def main_tier(self, game_id: int) -> GameTier:
+        """The prize pool the owner edits: the game's first tier (made when there is none)."""
+        tiers = await self.tiers(game_id)
+        return tiers[0] if tiers else await self.add_tier(game_id, "Призы")
 
     async def update_tier(self, tier_id: int, **values: object) -> None:
         values = {k: v for k, v in values.items() if k in TIER_FIELDS}
@@ -82,19 +81,27 @@ class GameRepo:
                 update(GameTier).where(GameTier.id == tier_id).values(**values)
             )
 
-    async def delete_tier(self, tier_id: int) -> None:
-        await self.session.execute(delete(GamePrize).where(GamePrize.tier_id == tier_id))
-        await self.session.execute(delete(GameTier).where(GameTier.id == tier_id))
-
-    async def add_prize(self, tier_id: int, videos_count: int, weight: int = 1) -> GamePrize:
-        prize = GamePrize(tier_id=tier_id, videos_count=videos_count, weight=weight)
+    async def add_prize(
+        self, tier_id: int, videos_count: int, weight: int = 1, title: str | None = None
+    ) -> GamePrize:
+        prize = GamePrize(
+            tier_id=tier_id, videos_count=videos_count, weight=weight, title=title, titles={}
+        )
         self.session.add(prize)
         await self.session.flush()
         return prize
 
-    async def update_prize(self, prize_id: int, weight: int) -> None:
-        stmt = update(GamePrize).where(GamePrize.id == prize_id)
-        await self.session.execute(stmt.values(weight=weight))
+    async def update_prize(self, prize_id: int, **values: object) -> None:
+        values = {k: v for k, v in values.items() if k in PRIZE_FIELDS}
+        if values:
+            await self.session.execute(
+                update(GamePrize).where(GamePrize.id == prize_id).values(**values)
+            )
+
+    async def titled_prizes(self) -> list[GamePrize]:
+        """Prizes with a name of their own: the owner's texts to translate."""
+        stmt = select(GamePrize).where(GamePrize.title.is_not(None)).order_by(GamePrize.id)
+        return list((await self.session.scalars(stmt)).all())
 
     async def delete_prize(self, prize_id: int) -> None:
         await self.session.execute(delete(GamePrize).where(GamePrize.id == prize_id))
@@ -117,11 +124,16 @@ class GameRepo:
         )
         return [(str(name), int(won)) for name, won in (await self.session.execute(stmt)).all()]
 
-    async def has_free_play(self, user_id: int, game_id: int) -> bool:
+    async def has_free_play(self, user_id: int, game_id: int, day: str) -> bool:
         stmt = select(GamePlay.id).where(
-            GamePlay.user_id == user_id, GamePlay.game_id == game_id, GamePlay.free.is_(True)
+            GamePlay.user_id == user_id, GamePlay.game_id == game_id, GamePlay.day == day
         )
         return await self.session.scalar(stmt.limit(1)) is not None
+
+    async def free_games(self, user_id: int, day: str) -> set[int]:
+        """The games whose free try the user has used on `day`."""
+        stmt = select(GamePlay.game_id).where(GamePlay.user_id == user_id, GamePlay.day == day)
+        return set((await self.session.scalars(stmt)).all())
 
     async def last_play(self, user_id: int, game_id: int | None = None) -> GamePlay | None:
         stmt = select(GamePlay).where(GamePlay.user_id == user_id)
@@ -130,12 +142,12 @@ class GameRepo:
         return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
 
     async def stats(self) -> dict[int, GameStats]:
-        """Per game id: plays, stakes taken and videos given."""
+        """Per game id: plays, plays with a bought try and videos given."""
         stmt = select(
             GamePlay.game_id,
             func.count(),
-            func.coalesce(func.sum(GamePlay.price_cents), 0),
+            func.count().filter(GamePlay.free.is_(False)),
             func.coalesce(func.sum(GamePlay.videos_count), 0),
         ).group_by(GamePlay.game_id)
         rows = (await self.session.execute(stmt)).all()
-        return {int(g): GameStats(int(n), int(rev), int(cost)) for g, n, rev, cost in rows}
+        return {int(g): GameStats(int(n), int(paid), int(v)) for g, n, paid, v in rows}

@@ -10,7 +10,6 @@ from sqlalchemy import (
     Integer,
     String,
     func,
-    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -27,12 +26,11 @@ class Game(Base):
     title: Mapped[str] = mapped_column(String(64))
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     sort: Mapped[int] = mapped_column(Integer, default=0)
-    # Videos the one free attempt every user has per game gives; None: no free attempt.
-    free_videos: Mapped[int | None] = mapped_column(Integer, default=None)
 
 
 class GameTier(Base):
-    """A stake level of a game with its own prize pool."""
+    """A prize pool of a game. Every try costs the same, so a game plays from one pool (its first
+    tier); the bot's admin edits that one."""
 
     __tablename__ = "game_tiers"
 
@@ -40,43 +38,40 @@ class GameTier(Base):
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
     level: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(String(32))
-    price_cents: Mapped[int] = mapped_column(Integer)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class GamePrize(Base):
+    """A prize (a wheel sector): a number of videos, 0 meaning empty. `title` is the owner's own
+    Russian name (None: «Пусто» / «N видео»), `titles` its translations by language code."""
+
     __tablename__ = "game_prizes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tier_id: Mapped[int] = mapped_column(ForeignKey("game_tiers.id", ondelete="CASCADE"))
     videos_count: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # 0: empty
     weight: Mapped[int] = mapped_column(Integer, default=1)
+    title: Mapped[str | None] = mapped_column(String(64), default=None)
+    titles: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class GamePlay(Base):
-    """One play. `request_id` makes a retried request return the same play; the partial unique
-    index lets a user have only one free play per game."""
+    """One play. `request_id` makes a retried request return the same play. A free play carries
+    `day` (the shop-time date whose free try it used); the unique index lets a user have one
+    free play per game per day, a paid play has no day."""
 
     __tablename__ = "game_plays"
-    __table_args__ = (
-        Index(
-            "uq_game_plays_free",
-            "user_id",
-            "game_id",
-            unique=True,
-            sqlite_where=text("free = 1"),
-            postgresql_where=text("free = 1"),
-        ),
-    )
+    __table_args__ = (Index("uq_game_plays_free_day", "user_id", "game_id", "day", unique=True),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
     tier_id: Mapped[int | None] = mapped_column(ForeignKey("game_tiers.id", ondelete="SET NULL"))
+    prize_id: Mapped[int | None] = mapped_column(Integer)  # the prize drawn; may be deleted since
     videos_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
-    price_cents: Mapped[int] = mapped_column(Integer)  # the stake paid
     free: Mapped[bool] = mapped_column(Boolean)
+    day: Mapped[str | None] = mapped_column(String(10))
     request_id: Mapped[str] = mapped_column(String(64), unique=True)
     result: Mapped[dict] = mapped_column(JSON, default=dict)  # animation parameters
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

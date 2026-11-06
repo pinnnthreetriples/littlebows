@@ -1,0 +1,124 @@
+"""Bought game tries: the price, the packs, a promo code on them, and the delivery that adds them
+exactly once."""
+
+from datetime import datetime, timedelta
+
+import pytest
+
+from shop_bot.db.models.invoices import Invoice
+from shop_bot.repos.uow import Uow
+from shop_bot.services.checkout import open_free
+from shop_bot.services.errors import Notice
+from shop_bot.services.fulfil import deliver
+from shop_bot.services.games.tries import KEY, PACKS, quote, terms
+from shop_bot.services.payables import price_of
+from shop_bot.services.purchases import KINDS
+from tests.unit.promo_fakes import add_user, make_code
+
+USER = 71
+
+
+async def _invoice(uow: Uow, count: int, status: str = "paid") -> Invoice:
+    await add_user(uow, USER)
+    invoice = Invoice(
+        user_id=USER,
+        kind=KEY,
+        item=count,
+        method="stars",
+        status=status,
+        cents=count * 50,
+        stars=count * 25,
+        expires_at=datetime.now() + timedelta(hours=1),
+    )
+    await uow.invoices.add(invoice)
+    await uow.commit()
+    return invoice
+
+
+async def _tries(uow: Uow) -> int:
+    user = await uow.users.get(USER)
+    assert user is not None
+    await uow.refresh(user)
+    return user.game_tries
+
+
+def test_tries_are_a_payable_kind_with_the_promo_scope() -> None:
+    assert KINDS[KEY].key == "game_tries" and KINDS[KEY].back == "games"
+    assert PACKS == (1, 5, 10)
+
+
+async def test_a_pack_costs_the_try_price_times_the_count(uow: Uow) -> None:
+    for count in PACKS:
+        payable = await quote(uow, count)
+        assert (payable.kind, payable.item) == ("game_tries", count)
+        assert (payable.cents, payable.stars) == (count * 50, count * 25)
+    await uow.settings.set("game_try_price_cents", "30")
+    await uow.settings.set("game_try_price_stars", "12")
+    again = await quote(uow, 5)
+    assert (again.cents, again.stars) == (150, 60)
+    listed = await terms(uow)
+    assert listed["packs"][2] == {"count": 10, "cents": 300, "stars": 120}
+    assert (listed["price_cents"], listed["price_stars"]) == (30, 12)
+
+
+@pytest.mark.parametrize("count", [0, 2, 3, 11, -1])
+async def test_only_the_packs_can_be_quoted(uow: Uow, count: int) -> None:
+    with pytest.raises(Notice, match="Выберите пакет"):
+        await quote(uow, count)
+
+
+@pytest.mark.parametrize("count", PACKS)
+async def test_a_paid_pack_adds_its_tries_exactly_once(uow: Uow, count: int) -> None:
+    invoice = await _invoice(uow, count)
+    first = await deliver(uow, invoice.id)
+    again = await deliver(uow, invoice.id)  # the poller, the stars job, a double tap
+    assert first is not None and again is None
+    assert await _tries(uow) == count
+
+
+async def test_the_packs_add_up(uow: Uow) -> None:
+    for count in PACKS:
+        await deliver(uow, (await _invoice(uow, count)).id)
+    assert await _tries(uow) == 16
+
+
+async def test_an_unpaid_invoice_adds_nothing(uow: Uow) -> None:
+    invoice = await _invoice(uow, 5, status="pending")
+    assert await deliver(uow, invoice.id) is None
+    assert await _tries(uow) == 0
+
+
+async def test_a_promo_code_takes_its_percent_off_the_pack(uow: Uow) -> None:
+    await add_user(uow, USER)
+    uow.add(make_code(code="TRY50", percent=50, scopes=["game_tries"]))
+    user = await uow.users.get(USER)
+    assert user is not None
+    user.promo_code = "TRY50"
+    await uow.commit()
+    price = await price_of(uow, USER, await quote(uow, 5))
+    assert (price.cents, price.stars, price.discount.code) == (125, 63, "TRY50")
+
+
+async def test_a_code_for_videos_only_does_not_touch_tries(uow: Uow) -> None:
+    await add_user(uow, USER)
+    uow.add(make_code(code="VID", percent=50, scopes=["video"]))
+    user = await uow.users.get(USER)
+    assert user is not None
+    user.promo_code = "VID"
+    await uow.commit()
+    price = await price_of(uow, USER, await quote(uow, 5))
+    assert (price.cents, price.stars, price.discount.code) == (250, 125, None)
+
+
+async def test_a_free_code_gives_the_tries_without_a_payment(uow: Uow) -> None:
+    await add_user(uow, USER)
+    uow.add(make_code(code="FREE", percent=100, scopes=["game_tries"], max_uses=5))
+    user = await uow.users.get(USER)
+    assert user is not None
+    user.promo_code = "FREE"
+    await uow.commit()
+    invoice = await open_free(uow, USER, KEY, 10)
+    assert (invoice.status, invoice.cents, invoice.stars) == ("paid", 0, 0)
+    assert await deliver(uow, invoice.id) is not None
+    assert await deliver(uow, invoice.id) is None
+    assert await _tries(uow) == 10

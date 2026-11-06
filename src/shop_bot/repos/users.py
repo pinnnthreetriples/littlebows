@@ -1,6 +1,7 @@
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
 
 
@@ -66,3 +67,55 @@ class UserRepo:
         if user is not None:
             await self.session.refresh(user)  # the row changed behind the loaded object's back
         return True
+
+    async def _reload(self, user_id: int) -> None:
+        user = await self.session.get(User, user_id)
+        if user is not None:
+            await self.session.refresh(user)  # the row changed behind the loaded object's back
+
+    async def add_tries(self, user_id: int, count: int) -> None:
+        """Adds bought game tries. One statement, so parallel additions never lose one."""
+        await self.session.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(game_tries=User.game_tries + count)
+            .execution_options(synchronize_session=False)
+        )
+        await self._reload(user_id)
+
+    async def take_try(self, user_id: int) -> bool:
+        """Spends one bought try: True when there was one. One conditional statement, so of two
+        parallel plays on the last try only one gets it."""
+        result = await self.session.execute(
+            update(User)
+            .where(User.id == user_id, User.game_tries > 0)
+            .values(game_tries=User.game_tries - 1)
+            .execution_options(synchronize_session=False)
+        )
+        await self._reload(user_id)
+        return getattr(result, "rowcount", 0) == 1
+
+    async def luck_reminder_due(self, day: str, limit: int) -> list[tuple[int, str | None]]:
+        """Who gets «🍀 Бесплатная попытка снова доступна» on `day`: players (at least one play)
+        who want it, have not blocked the bot, were not reminded today and have not used a free
+        try today already. (user id, language), at most `limit`."""
+        played = exists().where(GamePlay.user_id == User.id)
+        today = exists().where(GamePlay.user_id == User.id, GamePlay.day == day)
+        stmt = (
+            select(User.id, User.lang)
+            .where(
+                User.blocked.is_(False),
+                User.luck_reminder.is_(True),
+                User.luck_reminded_on.is_distinct_from(day),
+                played,
+                ~today,
+            )
+            .order_by(User.id)
+            .limit(limit)
+        )
+        return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
+
+    async def mark_reminded(self, user_id: int, day: str) -> None:
+        await self.session.execute(
+            update(User).where(User.id == user_id).values(luck_reminded_on=day)
+        )

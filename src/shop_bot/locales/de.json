@@ -15,7 +15,10 @@
     "full_access_bought": "✅ Vielen Dank für deinen Kauf! Dein Archiv-Link:",
     "archive": "📂MEIN ARCHIV📂",
     "support": "Sende deine Frage, ein Foto oder Video in einer Nachricht. /cancel zum Abbrechen.",
-    "support_sent": "✅ Nachricht gesendet. Die Antwort kommt zu dir in Telegram."
+    "support_sent": "✅ Nachricht gesendet. Die Antwort kommt zu dir in Telegram.",
+    "tries": "🎟 Spielversuche\n\nJeden Tag gibt es in jedem Spiel einen kostenlosen Versuch; er erneuert sich um 00:00 Uhr Moskauer Zeit. Gekaufte Versuche gelten für jedes Spiel und verfallen nicht.\n\nWie viele Versuche möchten Sie kaufen?",
+    "tries_bought": "✅ Versuche gutgeschrieben!",
+    "luck_reminder": "🍀 Dein kostenloser Versuch ist wieder verfügbar"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Zurück",
@@ -35,7 +38,11 @@
     "🍀 Зона удачи": "🍀 Glückszone",
     "💬 Поддержка": "💬 Support",
     "🌐 EN / RU": "🌐 EN / RU",
-    "🔄 Обновить": "🔄 Aktualisieren"
+    "🔄 Обновить": "🔄 Aktualisieren",
+    "🎟 Купить попытки": "🎟 Versuche kaufen",
+    "🍀 К играм": "🍀 Zu den Spielen",
+    "🔕 Не напоминать": "🔕 Nicht erinnern",
+    "🔔 Напоминать": "🔔 Erinnern"
   },
   "messages": {
     "ID:": "ID:",
@@ -72,7 +79,6 @@
     "🏠 В меню": "🏠 Menü",
     "🏠 Начать сначала": "🏠 Neu starten",
     "Игра сейчас недоступна.": "Das Spiel ist gerade nicht verfügbar.",
-    "Бесплатная попытка уже использована.": "Der kostenlose Versuch wurde bereits genutzt.",
     "Призы закончились. Загляните позже.": "Die Preise sind vergriffen. Schauen Sie später wieder vorbei.",
     "Откройте игры из бота.": "Öffne die Spiele über den Bot.",
     "Доступ закрыт.": "Zugriff verweigert.",
@@ -95,7 +101,6 @@
     "Оплата получена, но выдать заказ сейчас не получилось: {reason} Мы выдадим его, как только получится — писать не нужно.": "Zahlung erhalten, aber die Bestellung konnte gerade nicht ausgeliefert werden: {reason} Wir liefern sie, sobald es möglich ist — Sie müssen uns nicht schreiben.",
     "Оплата сейчас недоступна. Загляните позже.": "Die Zahlung ist gerade nicht verfügbar. Schauen Sie später wieder vorbei.",
     "Оплата через CryptoBot временно недоступна.": "Die Zahlung über CryptoBot ist vorübergehend nicht verfügbar.",
-    "Платные попытки скоро появятся.": "Kostenpflichtige Versuche kommen bald.",
     "Срок счёта истёк. Выберите способ оплаты ещё раз.": "Die Rechnung ist abgelaufen. Wählen Sie die Zahlungsmethode erneut.",
     "Счёт: {price}.\nСчёт действует {left} {word}.": "Rechnung: {price}.\nGültig für {left} Min.",
     "Эта кнопка работает только на экране счёта. Откройте оплату заново.": "Diese Schaltfläche funktioniert nur auf dem Rechnungsbildschirm. Öffnen Sie die Zahlung erneut.",
@@ -112,6 +117,14 @@
     "🎁 Специально для вас — скидка {discount} на первую покупку!\n\nНажмите на промокод ниже, чтобы скопировать. На экране оплаты нажмите «🏷 Ввести промокод» и вставьте его.": "🎁 Nur für Sie — {discount} Rabatt auf Ihren ersten Kauf!\n\nTippen Sie auf den Gutscheincode unten, um ihn zu kopieren. Tippen Sie auf dem Zahlungsbildschirm auf «🏷 Gutscheincode eingeben» und fügen Sie ihn ein.",
     "Видео получено: {count}": "Videos erhalten: {count}",
     "У тебя пока нет личного архива. Купи первое видео — и он создастся автоматически.": "Du hast noch kein persönliches Archiv. Kaufe dein erstes Video — und es wird automatisch angelegt.",
-    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Die Nachricht konnte nicht gesendet werden. Bitte versuche es etwas später erneut."
+    "Не удалось отправить сообщение. Попробуйте чуть позже.": "Die Nachricht konnte nicht gesendet werden. Bitte versuche es etwas später erneut.",
+    "Попыток на счёте: {count}": "Versuche auf dem Konto: {count}",
+    "Напоминания включены.": "Erinnerungen sind eingeschaltet.",
+    "Напоминания выключены.": "Erinnerungen sind ausgeschaltet.",
+    "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.": "Keine Versuche mehr. Der kostenlose erneuert sich um 00:00 Uhr Moskauer Zeit — oder kaufen Sie weitere.",
+    "Выберите пакет: 1, 5 или 10 попыток.": "Wählen Sie ein Paket: 1, 5 oder 10 Versuche.",
+    "Попытки в играх: {count}": "Spielversuche: {count}",
+    "Попыток в любой игре зоны удачи: {count}": "Versuche für jedes Spiel der Glückszone: {count}",
+    "Не получилось отправить счёт в чат. Откройте бота и нажмите /start.": "Die Rechnung konnte nicht in den Chat gesendet werden. Öffnen Sie den Bot und drücken Sie /start."
   }
 }
