@@ -88,7 +88,7 @@ async def open_topups(uow: Uow, user_id: int) -> list[TopUp]:
 
 
 async def _open_twin(
-    uow: Uow, user_id: int, amount: int, method: str, stars: int | None
+    uow: Uow, user_id: int, amount: int, method: str, stars: int | None, videos: int | None
 ) -> TopUp | None:
     """At the open-invoice limit the same invoice is shown again, or the buyer is refused:
     otherwise one user could open invoices without end and flood the provider and the poller.
@@ -100,7 +100,11 @@ async def _open_twin(
     twins = [
         t
         for t in open_invoices
-        if t.status == "pending" and t.method == method and t.amount_cents == amount and t.pay_url
+        if t.status == "pending"
+        and t.method == method
+        and t.amount_cents == amount
+        and t.videos == videos
+        and t.pay_url
     ]
     for topup in twins:
         if topup.stars == stars and time_left(topup, minutes) >= REUSE_MIN_LEFT:
@@ -111,17 +115,31 @@ async def _open_twin(
 
 
 async def new_topup(
-    uow: Uow, config: Settings, user_id: int, amount: int, method: str, stars_bot: Bot | None = None
+    uow: Uow,
+    config: Settings,
+    user_id: int,
+    amount: int,
+    method: str,
+    stars_bot: Bot | None = None,
+    videos: int | None = None,
 ) -> TopUp:
+    """With `videos` the invoice pays for that many videos (services/videos.py): its amount is
+    their price, so the top-up minimum does not apply."""
     client = await ensure_available(uow, config, method, stars_bot)
-    await check_amount(uow, amount)
+    if videos is None:
+        await check_amount(uow, amount)
     stars = stars_for(amount, await star_price(uow)) if method == "stars" else None
-    twin = await _open_twin(uow, user_id, amount, method, stars)
+    twin = await _open_twin(uow, user_id, amount, method, stars, videos)
     if twin is not None:
         return twin
     minutes = await uow.settings.get_int("invoice_minutes")
     topup = TopUp(
-        user_id=user_id, method=method, amount_cents=amount, stars=stars, expires_at=expiry(minutes)
+        user_id=user_id,
+        method=method,
+        amount_cents=amount,
+        stars=stars,
+        expires_at=expiry(minutes),
+        videos=videos,
     )
     await uow.topups.add(topup)
     # Commit before the provider call: an open write would hold SQLite's lock until it answers.

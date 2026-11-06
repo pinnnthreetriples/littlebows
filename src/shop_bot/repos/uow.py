@@ -14,6 +14,7 @@ from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
 from shop_bot.repos.users import UserRepo
+from shop_bot.repos.videos import VideoRepo
 
 
 class Uow:
@@ -33,6 +34,7 @@ class Uow:
         self.copier = CopierRepo(session)
         self.notices = NoticeRepo(session)
         self.games = GameRepo(session)
+        self.videos = VideoRepo(session)
 
     def add(self, obj: object) -> None:
         self.session.add(obj)

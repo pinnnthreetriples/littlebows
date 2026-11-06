@@ -17,7 +17,13 @@
     "topup_limit": "Você tem faturas não pagas:",
     "topup_limit_expiring": "Suas faturas não pagas vão expirar em breve.",
     "referral": "Convide amigos com o seu link e ganhe uma porcentagem das compras deles.",
-    "help": "Se tiver dúvidas, escreva ao gerente."
+    "help": "Se tiver dúvidas, escreva ao gerente.",
+    "videos": "🎬 Comprar vídeos\n\nNosso arquivo tem mais de 5000 vídeos únicos.\n\nEscolha a quantidade:",
+    "video_count": "✍️ Envie a quantidade de vídeos em uma mensagem.",
+    "video_confirm": "A entrega começa automaticamente após o pagamento.",
+    "video_invoice": "Toque em «Pagar» — após o pagamento os vídeos chegam aqui automaticamente.",
+    "video_bought": "✅ Obrigado pela compra!",
+    "my_videos": "🎬 Seus vídeos, os mais recentes primeiro:"
   },
   "buttons": {
     "🛍 Каталог товаров": "🛍 Catálogo",
@@ -40,7 +46,13 @@
     "🔄 Проверить оплату": "🔄 Verificar pagamento",
     "⬅️ Другой способ": "⬅️ Outro método",
     "🔁 Создать новый счёт": "🔁 Criar nova fatura",
-    "💬 Связаться с менеджером": "💬 Falar com o gerente"
+    "💬 Связаться с менеджером": "💬 Falar com o gerente",
+    "🎬 Купить видео": "🎬 Comprar vídeos",
+    "🎬 Мои видео": "🎬 Meus vídeos",
+    "✍️ Своё количество": "✍️ Outra quantidade",
+    "⭐ Оплатить звёздами": "⭐ Pagar com estrelas",
+    "💰 Оплатить с баланса": "💰 Pagar com o saldo",
+    "⭐ Оплатить": "⭐ Pagar"
   },
   "messages": {
     "ID:": "ID:",
@@ -172,6 +184,20 @@
     "Что-то пошло не так, попробуйте ещё раз": "Algo deu errado, tente novamente",
     "Некорректный запрос.": "Solicitação inválida.",
     "🎮 Играть": "🎮 Jogar",
-    "Игры скоро появятся": "Os jogos chegam em breve"
+    "Игры скоро появятся": "Os jogos chegam em breve",
+    "От {min} до {max}.": "De {min} a {max}.",
+    "🎬 Видео: {count}\n💰 Сумма: {total}": "🎬 Vídeos: {count}\n💰 Valor: {total}",
+    "Счёт на {amount} — {stars} ⭐.": "Fatura de {amount} — {stars} ⭐.",
+    "Вы ещё не покупали видео.": "Você ainda não comprou vídeos.",
+    "{count} видео": "{count} vídeos",
+    "Эти видео бесплатны — нажмите «Оплатить с баланса».": "Estes vídeos são grátis — toque em «Pagar com o saldo».",
+    "Отправьте количество числом, например 4.": "Envie a quantidade como número, por exemplo 4.",
+    "Видео: {count}": "Vídeos: {count}",
+    "{count} видео из архива магазина": "{count} vídeos do arquivo da loja",
+    "Заказ №{id}. Ваши видео:": "Pedido nº {id}. Seus vídeos:",
+    "Можно купить от {min} до {max} видео.": "Você pode comprar de {min} a {max} vídeos.",
+    "Видео пока нет в наличии. Загляните позже.": "Ainda não há vídeos disponíveis. Volte mais tarde.",
+    "Эти видео уже выданы.": "Estes vídeos já foram entregues.",
+    "Не удалось выдать видео: {reason} Деньги остались на балансе.": "Não foi possível entregar os vídeos: {reason} O dinheiro fica no seu saldo."
   }
 }

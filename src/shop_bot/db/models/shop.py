@@ -70,7 +70,8 @@ class Order(Base):
     stock_fields: Mapped[list[dict]] = mapped_column(JSON, default=list)
     # Paid to the buyer's referrer for this order; a refund takes exactly this back.
     ref_bonus_cents: Mapped[int] = mapped_column(Integer, default=0)
-    # Where the order came from: "shop" (bought from the catalog) or "game" (a game prize).
+    # Where the order came from: "shop" (bought from the catalog), "game" (a game prize) or
+    # "video" (videos from «🎬 Купить видео»).
     source: Mapped[str] = mapped_column(String(8), default="shop", server_default="shop")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -93,6 +94,9 @@ class TopUp(Base):
     stars: Mapped[int | None] = mapped_column(Integer)
     # Unique: one stars payment is credited by exactly one top-up row (NULLs do not collide).
     stars_charge_id: Mapped[str | None] = mapped_column(String(128), unique=True, index=True)
+    # «🎬 Купить видео» paid by this invoice: once credited, this many videos are bought from the
+    # balance. Cleared in the purchase's transaction, so they are bought exactly once.
+    videos: Mapped[int | None] = mapped_column(Integer)
 
 
 class StarsPayment(Base):

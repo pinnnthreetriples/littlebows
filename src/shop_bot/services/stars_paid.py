@@ -23,6 +23,7 @@ from shop_bot.db.models.shop import StarsPayment
 from shop_bot.payments.stars_credit import Settled, creditable, settle
 from shop_bot.repos.uow import Uow
 from shop_bot.services.notify import to_admins, topup_credited, who
+from shop_bot.services.videos import paid_videos
 
 logger = logging.getLogger(__name__)
 PAID_REPLY = "Оплата получена, баланс пополнен в магазине."
@@ -140,6 +141,12 @@ async def credit_saved(
         return False
     if ok and settled is not None:
         await _announce(uow, bot, config, settled)
+        topup_id = settled.topup.id  # a failed purchase expires the row's loaded values
+        try:
+            await paid_videos(uow, bot, config, settled.topup)
+        except SQLAlchemyError as error:  # the money is on the balance: the buyer pays from there
+            logger.error("Videos of top-up %s not issued: %s", topup_id, error, exc_info=True)
+            await _rollback(uow)
     return ok
 
 

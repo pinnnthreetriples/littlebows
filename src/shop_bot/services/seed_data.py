@@ -25,6 +25,48 @@ LIMIT_ROWS = [
     [OTHER_METHOD],
 ]
 
+BACK_VIDEOS = back("⬅️ Назад", "sys:videos")
+VIDEO_SCREENS: dict[str, dict] = {
+    "videos": {
+        "title": "Купить видео",
+        "text": "🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.\n\nВыберите количество:",
+        "rows": [
+            [b("Количество", "slot:video_options")],
+            [b("✍️ Своё количество", "sys:video_custom", "success")],
+            [BACK_MAIN],
+        ],
+    },
+    "video_count": {
+        "title": "Видео: своё количество",
+        "text": "✍️ Отправьте количество видео сообщением.",
+        "rows": [[BACK_VIDEOS]],
+    },
+    "video_confirm": {
+        "title": "Видео: оплата",
+        "text": "После оплаты выдача начнется автоматически.",
+        "rows": [
+            [b("⭐ Оплатить звёздами", "sys:video_stars", "success")],
+            [b("💰 Оплатить с баланса", "sys:video_balance")],
+            [BACK_VIDEOS],
+        ],
+    },
+    "video_invoice": {
+        "title": "Видео: счёт",
+        "text": "Нажмите «Оплатить» — после оплаты видео придут сюда автоматически.",
+        "rows": [[b("⭐ Оплатить", "sys:pay_go", "success")], [BACK_VIDEOS]],
+    },
+    "video_bought": {
+        "title": "Видео: выданы",
+        "text": "✅ Спасибо за покупку!",
+        "rows": [[b("🎬 Мои видео", "sys:my_videos")], [b("🏠 В главное меню", "screen:main")]],
+    },
+    "my_videos": {
+        "title": "Мои видео",
+        "text": "🎬 Ваши видео, новые сверху:",
+        "rows": [[b("Листание", "slot:video_pages")], [BACK_PROFILE]],
+    },
+}
+
 SCREENS: dict[str, dict] = {
     "language": {
         "title": "Выбор языка",
@@ -39,6 +81,7 @@ SCREENS: dict[str, dict] = {
             [b("🎰 Испытать удачу", "sys:games")],
             [b("👤 Профиль", "sys:profile")],
             [b("❓ Помощь", "screen:help")],
+            [b("🎬 Купить видео", "sys:videos")],
         ],
     },
     "games": {
@@ -50,6 +93,7 @@ SCREENS: dict[str, dict] = {
         ),
         "rows": [[b("Играть", "slot:play")], [BACK_MAIN]],
     },
+    **VIDEO_SCREENS,
     "catalog": {
         "title": "Каталог товаров",
         "text": "Выберите товар:",
@@ -83,6 +127,7 @@ SCREENS: dict[str, dict] = {
         "rows": [
             [b("📜 История заказов", "sys:orders")],
             [b("🧾 История баланса", "sys:balance_history")],
+            [b("🎬 Мои видео", "sys:my_videos")],
             [b("🎟 Активация промокода", "sys:promo")],
             [b("💳 Пополнить баланс", "sys:topup", "success")],
             [b("👥 Реферальная система", "sys:referral")],

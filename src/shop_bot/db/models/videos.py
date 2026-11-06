@@ -1,0 +1,29 @@
+from datetime import datetime
+
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from shop_bot.db.base import Base
+
+
+class VideoLink(Base):
+    """One video of the archive «🎬 Купить видео» sells: a link (a Mega file) the admin added."""
+
+    __tablename__ = "video_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    url: Mapped[str] = mapped_column(String(512), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class VideoIssue(Base):
+    """A video handed to a buyer: the next purchase picks the ones they have not had yet."""
+
+    __tablename__ = "video_issues"
+    __table_args__ = (Index("ix_video_issues_user_id_link_id", "user_id", "link_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    link_id: Mapped[int] = mapped_column(ForeignKey("video_links.id", ondelete="CASCADE"))
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
