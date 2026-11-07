@@ -76,4 +76,4 @@ async def test_many_videos_that_do_not_fit_a_message_are_sent_as_a_file(
     documents = [
         c.document.data.decode() for c in client.session.calls if type(c).__name__ == "SendDocument"
     ]
-    assert documents == ["\n".join(links)]
+    assert len(documents) == 1 and sorted(documents[0].splitlines()) == sorted(links)

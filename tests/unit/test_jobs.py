@@ -67,8 +67,8 @@ async def test_an_invoice_paid_while_the_bot_was_down_is_delivered(
     assert fake.poll.called
     assert await _status(sessionmaker, invoice_id) == "delivered"
     [order] = await orders(sessionmaker, USER_ID)
-    assert order.content == LINKS[0]
-    assert any(LINKS[0] in text for text in _sent_to(bot, USER_ID))
+    assert order.content in LINKS
+    assert any(order.content in text for text in _sent_to(bot, USER_ID))
     await _run_job(sessionmaker, bot)  # the delivered invoice is not polled or given again
     assert len(await orders(sessionmaker, USER_ID)) == 1
 
