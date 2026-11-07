@@ -9,13 +9,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.webapp import admin_api, api, static_files
-from shop_bot.webapp.keys import BOT, CONFIG, MAKER, STARS_BOT, TASKS
+from shop_bot.webapp.keys import BOT, CONFIG, MAKER, REVEALS, STARS_BOT, TASKS
 from shop_bot.webapp.middleware import api_guard
 
 logger = logging.getLogger(__name__)
 
 
 async def _finish_deliveries(app: web.Application) -> None:
+    for shown in app[REVEALS].values():  # stopping: the waiting prizes go out now
+        shown.set()
     await asyncio.gather(*app[TASKS], return_exceptions=True)
 
 
@@ -24,6 +26,7 @@ def build_app(
 ) -> web.Application:
     app = web.Application(middlewares=[api_guard])
     app[CONFIG], app[MAKER], app[BOT], app[TASKS] = config, sessionmaker, bot, set()
+    app[REVEALS] = {}
     if stars_bot is not None:
         app[STARS_BOT] = stars_bot
     api.add_routes(app)
