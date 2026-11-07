@@ -52,11 +52,11 @@ const stud = i => {
 // Isometric ivory dice: three faces, the pips lie on them by an affine map of the unit square.
 const K = .866;
 const pips = (v, m) => `<g transform="${m}">${PIP[v].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="${v === 1 ? .13 : .09}" fill="${v === 1 ? '#e0193f' : '#2a1d55'}"/>`).join('')}</g>`;
-function cube(cx, cy, r, rot, [t, l, rt], cls) {
-  const k = K * r, h = r / 2;
+function cube(o) {
+  const r = o.r, [t, l, rt] = o.faces, k = K * r, h = r / 2;
   const face = (pts, fill, edge) => `<polygon points="${pts}" fill="${fill}" stroke="${edge}" stroke-width="2.4" stroke-linejoin="round"/>`;
-  return `<g transform="translate(${cx} ${cy}) rotate(${rot})"><ellipse cx="0" cy="${(r * 1.15).toFixed(1)}" rx="${(r * 1.05).toFixed(1)}" ry="${(r * .3).toFixed(1)}" fill="url(#ads)"/>`
-    + `<g class="dc ${cls}">${face(`${-k},${-h} 0,0 0,${r} ${-k},${h}`, 'url(#adl)', '#dccaa2')}${face(`0,0 ${k},${-h} ${k},${h} 0,${r}`, 'url(#adr)', '#c2ad86')}`
+  return `<g transform="translate(${o.cx} ${o.cy}) rotate(${o.rot})"><ellipse cx="0" cy="${(r * 1.15).toFixed(1)}" rx="${(r * 1.05).toFixed(1)}" ry="${(r * .3).toFixed(1)}" fill="url(#ads)"/>`
+    + `<g class="dc ${o.cls}">${face(`${-k},${-h} 0,0 0,${r} ${-k},${h}`, 'url(#adl)', '#dccaa2')}${face(`0,0 ${k},${-h} ${k},${h} 0,${r}`, 'url(#adr)', '#c2ad86')}`
     + face(`0,${-r} ${k},${-h} 0,0 ${-k},${-h}`, 'url(#adt)', '#f6eedb')
     + pips(t, `matrix(${k} ${-h} ${k} ${h} ${-k} ${-h})`) + pips(l, `matrix(${k} ${h} 0 ${r} ${-k} ${-h})`) + pips(rt, `matrix(${k} ${-h} 0 ${r} 0 0)`)
     + `<path d="M${-k} ${-h} L0 ${-r} L${k} ${-h}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1" stroke-linecap="round"/></g></g>`;
@@ -86,7 +86,7 @@ export const ART = {
     + '<linearGradient id="adl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ecdfc4"/><stop offset="1" stop-color="#d6c39d"/></linearGradient>'
     + '<linearGradient id="adr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfbd98"/><stop offset="1" stop-color="#b39d74"/></linearGradient>'
     + '<radialGradient id="ads"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>'
-    + `${cube(88, 40, 22, 9, [6, 5, 1], 'd2')}${cube(40, 58, 27, -8, [4, 2, 3], 'd1')}</svg>`,
+    + `${cube({ cx: 88, cy: 40, r: 22, rot: 9, faces: [6, 5, 1], cls: 'd2' })}${cube({ cx: 40, cy: 58, r: 27, rot: -8, faces: [4, 2, 3], cls: 'd1' })}</svg>`,
   mines: `<svg viewBox="0 0 110 110" aria-hidden="true">${GDEF}<defs>`
     + '<linearGradient id="amt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient>'
     + '<radialGradient id="amg"><stop offset="0" stop-color="#7ff3ff" stop-opacity=".95"/><stop offset=".45" stop-color="#3fa9ff" stop-opacity=".45"/><stop offset="1" stop-color="#3fa9ff" stop-opacity="0"/></radialGradient>'
