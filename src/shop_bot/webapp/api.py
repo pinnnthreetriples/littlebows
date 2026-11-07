@@ -17,13 +17,24 @@ from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.throttle import cooldown
-from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, STARS_BOT, TASKS, UOW, USER_ID
+from shop_bot.webapp.keys import (
+    BOT,
+    CONFIG,
+    IS_ADMIN,
+    MAKER,
+    REVEALS,
+    STARS_BOT,
+    TASKS,
+    UOW,
+    USER_ID,
+)
 from shop_bot.webapp.ui_texts import ui_texts
 
 logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 PAY_METHODS = ("stars", "cryptobot")  # in the order the page offers them
 BAD_REQUEST = mark("Некорректный запрос.")
+REVEAL_WAIT = 30.0  # seconds a prize waits for the page to show it, then goes out anyway
 
 
 async def body_of(request: web.Request) -> dict[str, Any]:
@@ -66,9 +77,21 @@ def _report(task: asyncio.Task[None]) -> None:
         logger.error("Prize delivery failed", exc_info=task.exception())
 
 
-def _deliver_later(request: web.Request, order_id: int) -> None:
+def _deliver_later(request: web.Request, user_id: int, order_id: int) -> None:
+    """The videos go to the chat once the page has shown the prize (the wheel has stopped), not
+    while it still spins; a page that never says so (closed, offline) gets them after REVEAL_WAIT."""
     app = request.app
-    task = asyncio.create_task(send_prize(app[BOT], app[MAKER], order_id))
+    key = (user_id, order_id)
+    shown = app[REVEALS][key] = asyncio.Event()
+
+    async def deliver() -> None:
+        waiting = asyncio.ensure_future(shown.wait())
+        await asyncio.wait({waiting}, timeout=REVEAL_WAIT)  # shown, or not worth waiting more
+        waiting.cancel()
+        app[REVEALS].pop(key, None)
+        await send_prize(app[BOT], app[MAKER], order_id)
+
+    task = asyncio.create_task(deliver())
     app[TASKS].add(task)
     task.add_done_callback(app[TASKS].discard)
     task.add_done_callback(_report)
@@ -93,8 +116,17 @@ async def post_play(request: web.Request) -> web.Response:
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
     if not result.replayed and result.order_id is not None:
-        _deliver_later(request, result.order_id)
+        _deliver_later(request, user_id, result.order_id)
     return web.json_response(await play_json(uow, result))
+
+
+async def post_shown(request: web.Request) -> web.Response:
+    """The page has shown the prize of `order_id`: its videos may go to the chat now."""
+    order_id = _int((await body_of(request)).get("order_id"))
+    shown = request.app[REVEALS].get((request[USER_ID], order_id or 0))
+    if shown is not None:
+        shown.set()
+    return web.json_response({"ok": True})
 
 
 async def post_buy_tries(request: web.Request) -> web.Response:
@@ -125,5 +157,6 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get("/api/state", get_state)
     app.router.add_get("/api/plays/last", get_last_play)
     app.router.add_post("/api/play", post_play)
+    app.router.add_post("/api/play/shown", post_shown)
     app.router.add_post("/api/tries/buy", post_buy_tries)
     app.router.add_post("/api/reminder", post_reminder)

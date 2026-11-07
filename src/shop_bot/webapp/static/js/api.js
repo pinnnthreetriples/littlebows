@@ -32,6 +32,8 @@ async function call(method, path, body) {
 
 export const getState = () => call('GET', '/api/state');
 export const lastPlay = () => call('GET', '/api/plays/last');
+// The prize is on the screen: the bot may send its videos to the chat now.
+export const shown = orderId => call('POST', '/api/play/shown', { order_id: orderId });
 // The payment link of `count` tries (1, 5 or 10) for `method` ("stars" or "cryptobot"): {url, method}.
 export const buyTries = (count, method) => call('POST', '/api/tries/buy', { count, method });
 export const setReminder = on => call('POST', '/api/reminder', { on });

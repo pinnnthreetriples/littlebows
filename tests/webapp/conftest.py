@@ -13,12 +13,19 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
+from shop_bot.webapp import api
 from shop_bot.webapp.server import build_app
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
 PLAYER = 7001
 ADMIN = 9001
 LINKS = [f"https://mega.nz/{n}" for n in range(1, 11)]
+
+
+@pytest.fixture(autouse=True)
+def prize_goes_out_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A won prize waits for the page to show it; these tests do not wait (test_play checks it)."""
+    monkeypatch.setattr(api, "REVEAL_WAIT", 0.0)
 
 
 def init_data(

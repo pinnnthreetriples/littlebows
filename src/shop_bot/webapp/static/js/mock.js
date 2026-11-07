@@ -152,6 +152,7 @@ export async function mockCall(method, path, body) {
   if (path === '/api/state') return mockState();
   if (path === '/api/plays/last') return null;
   if (path === '/api/play') return mockPlay(body);
+  if (path === '/api/play/shown') return { ok: true };
   if (path === '/api/tries/buy') { M.tries += body.count; return { url: 'mock', method: body.method }; }  // paid at once
   if (path === '/api/reminder') { M.reminderOn = body.on; return { on: body.on }; }
   if (path === '/api/admin/editor') return editorJson();
