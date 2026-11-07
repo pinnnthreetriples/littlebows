@@ -49,6 +49,7 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
             {"count": 5, "cents": 250, "stars": 125},
             {"count": 10, "cents": 500, "stars": 250},
         ],
+        "methods": [],  # this app has neither a Stars bot nor CryptoBot
     }
     assert body["reminder"] == {"on": True, "enabled": True}
 

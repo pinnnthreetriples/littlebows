@@ -47,6 +47,7 @@ const mockState = () => ({
   tries: {
     balance: M.tries, price_cents: M.cents, price_stars: M.stars,
     packs: [1, 5, 10].map(n => ({ count: n, cents: n * M.cents, stars: n * M.stars })),
+    methods: ['stars', 'cryptobot'],
   },
   reminder: { on: M.reminderOn, enabled: M.reminder },
   recent_wins: WINS, admin: true, lang: 'ru', ui: null,
@@ -152,7 +153,7 @@ export async function mockCall(method, path, body) {
   if (path === '/api/plays/last') return null;
   if (path === '/api/play') return mockPlay(body);
   if (path === '/api/play/shown') return { ok: true };
-  if (path === '/api/tries/buy') { M.tries += body.count; return { sent: true }; }
+  if (path === '/api/tries/buy') { M.tries += body.count; return { url: 'mock', method: body.method }; }  // paid at once
   if (path === '/api/reminder') { M.reminderOn = body.on; return { on: body.on }; }
   if (path === '/api/admin/editor') return editorJson();
   const done = path.startsWith('/api/admin/') ? editorCall(method, path, body || {}) : null;

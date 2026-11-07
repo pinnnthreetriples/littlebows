@@ -70,28 +70,40 @@ export function showWin({ res, onDone }) {
 
 const money = cents => '$' + (cents / 100).toFixed(2).replace(/\.00$/, '');
 
-// The packs of tries to buy. opts.tries: the balance and packs; opts.onPick(count) resolves true
-// once the bot has put the payment screen in the player's chat.
-export function showBuy({ tries, onPick }) {
+// The packs of tries to buy, then the way to pay for the picked pack. opts.tries: the balance,
+// the packs and the payment methods that are on; opts.onPay(count, method) resolves true once the
+// payment has been started, and the sheet closes.
+export function showBuy({ tries, onPay }) {
   const ov = document.createElement('div');
   ov.className = 'ov';
   ov.setAttribute('role', 'dialog');
   ov.setAttribute('aria-label', T('Купить попытки'));
-  const packs = tries.packs.map(p => `<button class="btn btn-secondary" data-n="${p.count}">🎟 ×${p.count} · ⭐ ${p.stars} · ${money(p.cents)}</button>`).join('');
-  setHtml(ov, `<div class="pc sheet"><div class="pn">${esc(T('Купить попытки'))}</div>`
-    + `<p class="sub">${esc(T('Подходят для любой игры. Оплата — Stars или CryptoBot, счёт придёт в чат с ботом.'))}</p>`
-    + `<div class="acts">${packs}<button class="btn btn-tertiary" id="bx">${esc(T('Закрыть'))}</button></div></div>`);
+  // With every method off the server says so on the first tap, in the player's language.
+  const methods = tries.methods && tries.methods.length ? tries.methods : ['stars'];
+  const sheet = (sub, buttons, last) => setHtml(ov, `<div class="pc sheet"><div class="pn">${esc(T('Купить попытки'))}</div>`
+    + `<p class="sub">${esc(sub)}</p><div class="acts">${buttons}<button class="btn btn-tertiary" id="bx">${esc(last)}</button></div></div>`);
+  const close = () => g.to(ov, { opacity: 0, duration: .2, onComplete: () => ov.remove() });
+  const lock = busy => ov.querySelectorAll('.btn').forEach(x => { x.disabled = busy; });
+
+  const label = (m, p) => (m === 'stars' ? `⭐ ${T('Звёзды')} · ${p.stars} ⭐` : `💲 CryptoBot · ${money(p.cents)}`);
+  const methodsStep = pack => {
+    sheet(T('Выберите способ оплаты'), methods.map(m => `<button class="btn btn-secondary" data-m="${m}">${esc(label(m, pack))}</button>`).join(''), T('Назад'));
+    $('#bx', ov).onclick = packsStep;
+    ov.querySelectorAll('[data-m]').forEach(b => {
+      b.onclick = async () => {
+        lock(true);
+        if (await onPay(pack.count, b.dataset.m)) close();
+        else lock(false);
+      };
+    });
+  };
+  const packsStep = () => {
+    sheet(T('Подходят для любой игры.'), tries.packs.map(p => `<button class="btn btn-secondary" data-n="${p.count}">🎟 ×${p.count} · ⭐ ${p.stars} · ${money(p.cents)}</button>`).join(''), T('Закрыть'));
+    $('#bx', ov).onclick = close;
+    ov.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => methodsStep(tries.packs.find(p => p.count === +b.dataset.n)); });
+  };
+  packsStep();
   layer().appendChild(ov);
   g.from(ov, { opacity: 0, duration: .2 });
   g.from($('.pc', ov), { y: 24, opacity: 0, duration: .3, ease: 'power2.out' });
-  const close = () => g.to(ov, { opacity: 0, duration: .2, onComplete: () => ov.remove() });
-  $('#bx', ov).onclick = close;
-  ov.querySelectorAll('[data-n]').forEach(b => {
-    b.onclick = async () => {
-      const all = ov.querySelectorAll('.btn');
-      all.forEach(x => { x.disabled = true; });
-      if (await onPick(+b.dataset.n)) close();
-      else all.forEach(x => { x.disabled = false; });
-    };
-  });
 }
