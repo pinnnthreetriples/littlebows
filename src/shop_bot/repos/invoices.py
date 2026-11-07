@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import Invoice
@@ -37,6 +37,13 @@ class InvoiceRepo:
             .order_by(Invoice.id.desc())
         )
         return list((await self.session.scalars(stmt)).all())
+
+    async def last_stars_deadline(self) -> datetime | None:
+        """When the last unpaid Stars invoice ends: until then it can still be paid."""
+        stmt = select(func.max(Invoice.expires_at)).where(
+            Invoice.method == "stars", Invoice.status == "pending"
+        )
+        return await self.session.scalar(stmt)
 
     async def live_with_promo(self, user_id: int, code: str) -> list[Invoice]:
         """The user's invoices with `code` that can still be paid at a discount: unpaid ones, and

@@ -1,13 +1,15 @@
 import asyncio
 import logging
-from contextlib import suppress
+from collections.abc import Coroutine
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import Any
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.base import BaseStorage
+from aiogram.utils.token import TokenValidationError
 
 from shop_bot.config import Settings
 from shop_bot.db.fsm_storage import DbStorage
@@ -23,6 +25,8 @@ from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notices.ticker import run_ticker
 from shop_bot.services.seed import seed
+from shop_bot.services.stars_bot import PREVIOUS, StarsBot, resume_previous
+from shop_bot.services.stars_bot import SETTING as STARS_TOKEN_SETTING
 from shop_bot.webapp.server import start_webapp
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -31,9 +35,12 @@ logger = logging.getLogger(__name__)
 
 
 def build_dispatcher(
-    config: Settings, sessionmaker, stars_bot: Bot | None = None, storage: BaseStorage | None = None
+    config: Settings,
+    sessionmaker,
+    stars: StarsBot | None = None,
+    storage: BaseStorage | None = None,
 ) -> Dispatcher:
-    dp = Dispatcher(storage=storage, config=config, stars_bot=stars_bot)
+    dp = Dispatcher(storage=storage, config=config, stars=stars or StarsBot())
     middleware = ContextMiddleware(sessionmaker, config)
     dp.message.outer_middleware(middleware)
     dp.callback_query.outer_middleware(middleware)
@@ -57,6 +64,24 @@ async def poll_stars(dp: Dispatcher, bot: Bot) -> None:
         await dp.start_polling(bot, handle_signals=False)
     except TelegramAPIError as error:
         logger.exception("Stars bot stopped, the shop keeps working without Stars: %s", error)
+
+
+def build_stars(config: Settings, sessionmaker, shop_bot: Bot) -> StarsBot:
+    """The holder of the Stars bot; each bot it gets listens through a dispatcher of its own."""
+
+    def poll(bot: Bot) -> Coroutine[Any, Any, None]:
+        return poll_stars(build_stars_dispatcher(config, sessionmaker, shop_bot), bot)
+
+    return StarsBot(poll)
+
+
+async def stars_token(config: Settings, sessionmaker) -> str:
+    """The token chosen in the admin panel, else the one of the .env file ('' when neither)."""
+    async with sessionmaker() as session:
+        saved = await Uow(session).settings.get(STARS_TOKEN_SETTING)
+    if saved:
+        return saved
+    return config.stars_bot_token.get_secret_value() if config.stars_bot_token else ""
 
 
 def setup_logging() -> None:
@@ -86,22 +111,26 @@ async def run() -> None:
     async with sessionmaker() as session:
         await seed(session)
     bot = Bot(config.bot_token.get_secret_value(), default=DefaultBotProperties())
-    stars_bot = None
-    if config.stars_bot_token is not None:
-        stars_bot = Bot(config.stars_bot_token.get_secret_value(), default=DefaultBotProperties())
+    stars = build_stars(config, sessionmaker, bot)
     storage = DbStorage()
     SLOTS.bind(storage, bot.id)
-    dp = build_dispatcher(config, sessionmaker, stars_bot, storage)
+    dp = build_dispatcher(config, sessionmaker, stars, storage)
     async with sessionmaker() as session:
         added = await Uow(session).admins.ids()
     await setup_commands(bot, config, added)
     jobs = asyncio.create_task(run_forever(bot, sessionmaker, config))
     timers = asyncio.create_task(run_ticker(bot, sessionmaker))
-    stars = None
-    if stars_bot is not None:
-        stars_dp = build_stars_dispatcher(config, sessionmaker, bot)
-        stars = asyncio.create_task(poll_stars(stars_dp, stars_bot))
-    webapp = await start_webapp(config, sessionmaker, bot, stars_bot)
+    token = await stars_token(config, sessionmaker)
+    if token:
+        try:
+            await stars.attach(Bot(token, default=DefaultBotProperties()))
+        except TokenValidationError as error:
+            logger.error(
+                "The Stars bot token is malformed, the shop starts without Stars: %s", error
+            )
+    async with sessionmaker() as session:
+        resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
+    webapp = await start_webapp(config, sessionmaker, bot, stars)
     try:
         await dp.start_polling(bot)
     finally:
@@ -109,10 +138,7 @@ async def run() -> None:
             await webapp.cleanup()
         jobs.cancel()
         timers.cancel()
-        if stars is not None:
-            stars.cancel()
-            with suppress(asyncio.CancelledError):
-                await stars
+        await stars.close()
         await engine.dispose()
 
 

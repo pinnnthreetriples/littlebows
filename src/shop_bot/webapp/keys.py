@@ -8,11 +8,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services.stars_bot import StarsBot
 
 CONFIG = web.AppKey("config", Settings)
 MAKER = web.AppKey("sessionmaker", async_sessionmaker)
 BOT = web.AppKey("bot", Bot)
-STARS_BOT = web.AppKey("stars_bot", Bot)  # absent when Stars are not set up
+STARS = web.AppKey("stars", StarsBot)
 TASKS = web.AppKey("tasks", set[asyncio.Task])
 # A prize waits for its page to show it: (user, order) → set when the page says so.
 REVEALS = web.AppKey("reveals", dict[tuple[int, int], asyncio.Event])
