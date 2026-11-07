@@ -23,7 +23,7 @@ from shop_bot.webapp.keys import (
     IS_ADMIN,
     MAKER,
     REVEALS,
-    STARS_BOT,
+    STARS,
     TASKS,
     UOW,
     USER_ID,
@@ -59,7 +59,7 @@ async def get_state(request: web.Request) -> web.Response:
     config = request.app[CONFIG]
     uow = request[UOW]
     body = await state(uow, request[USER_ID], local_now(config))
-    stars_bot = request.app.get(STARS_BOT)
+    stars_bot = request.app[STARS].bot
     body["tries"]["methods"] = [
         m for m in PAY_METHODS if await method_is_on(uow, config, m, stars_bot)
     ]
@@ -138,7 +138,7 @@ async def post_buy_tries(request: web.Request) -> web.Response:
         raise Notice(t(BAD_REQUEST))
     cooldown("web_buy", user_id)
     app = request.app
-    invoice = await open_invoice(uow, app[CONFIG], user_id, KEY, count, method, app.get(STARS_BOT))
+    invoice = await open_invoice(uow, app[CONFIG], user_id, KEY, count, method, app[STARS].bot)
     return web.json_response({"url": invoice.pay_url, "method": method})
 
 

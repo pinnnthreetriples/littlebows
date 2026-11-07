@@ -8,8 +8,9 @@ from aiohttp import web
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp import admin_api, api, static_files
-from shop_bot.webapp.keys import BOT, CONFIG, MAKER, REVEALS, STARS_BOT, TASKS
+from shop_bot.webapp.keys import BOT, CONFIG, MAKER, REVEALS, STARS, TASKS
 from shop_bot.webapp.middleware import api_guard
 
 logger = logging.getLogger(__name__)
@@ -22,13 +23,12 @@ async def _finish_deliveries(app: web.Application) -> None:
 
 
 def build_app(
-    config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars_bot: Bot | None = None
+    config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars: StarsBot | None = None
 ) -> web.Application:
     app = web.Application(middlewares=[api_guard])
     app[CONFIG], app[MAKER], app[BOT], app[TASKS] = config, sessionmaker, bot, set()
     app[REVEALS] = {}
-    if stars_bot is not None:
-        app[STARS_BOT] = stars_bot
+    app[STARS] = stars or StarsBot()
     api.add_routes(app)
     admin_api.add_routes(app)
     static_files.add_routes(app)
@@ -38,14 +38,14 @@ def build_app(
 
 
 async def start_webapp(
-    config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars_bot: Bot | None = None
+    config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars: StarsBot | None = None
 ) -> web.AppRunner | None:
     """The running server (stop it with `cleanup()`), or None when it is not configured or the
     port is taken."""
     if not config.webapp_url:
         logger.warning("WEBAPP_URL is not set: the games Mini App server is not started")
         return None
-    runner = web.AppRunner(build_app(config, sessionmaker, bot, stars_bot), access_log=None)
+    runner = web.AppRunner(build_app(config, sessionmaker, bot, stars), access_log=None)
     await runner.setup()
     where = f"{config.webapp_host}:{config.webapp_port}"
     try:
