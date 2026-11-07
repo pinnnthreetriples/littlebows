@@ -5,6 +5,7 @@ from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import CRYPTO_GRACE, provider
@@ -12,17 +13,43 @@ from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.lifetime import deadline, utc_now
 from shop_bot.services.notices import run_notices
+from shop_bot.services.notify import to_admins, who
 from shop_bot.services.stars_paid import settle_stars
 
 logger = logging.getLogger(__name__)
 TICK_SECONDS = 30
+_unknown_alerted: set[int] = set()  # invoices the admins were told the provider does not know
+
+
+async def _unknown_at_last_chance(uow: Uow, bot: Bot, config: Settings, invoice: Invoice) -> None:
+    """The provider has no such invoice, long after its lifetime. A cancelled one was deleted
+    there (it is expected to be unknown): it expires quietly. Any other is not closed: an empty
+    answer may hide a payment, so the admins are told once and the invoice is asked about again."""
+    if invoice.status == "cancelled":
+        await uow.invoices.expire(invoice.id)
+        await uow.commit()
+    elif invoice.id not in _unknown_alerted:
+        _unknown_alerted.add(invoice.id)
+        await to_admins(
+            uow,
+            bot,
+            config,
+            f"⚠️ CryptoBot не знает счёт №{invoice.id} ({invoice.kind}, {invoice.item}) от "
+            f"{await who(uow, invoice.user_id)}, хотя срок его жизни давно прошёл. Бот не закрывает "
+            "его и продолжает спрашивать: проверьте счёт в @CryptoBot вручную.",
+        )
 
 
 async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
     minutes = await uow.settings.get_int("invoice_minutes")
     now = utc_now()
     down: set[str] = set()
-    for invoice in await uow.invoices.pending_crypto():
+    # Ids first, rows read one by one: delivering an invoice rolls the session back, which
+    # expires every row loaded before it.
+    for pending_id in [i.id for i in await uow.invoices.pending_crypto()]:
+        invoice = await uow.invoices.get(pending_id)
+        if invoice is None:
+            continue
         client = provider(config, invoice.method)
         if client is None or invoice.method in down:
             continue
@@ -46,6 +73,8 @@ async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
             # is the invoice's own: shortening the setting never drops a live invoice.
             await uow.invoices.expire(invoice_id)
             await uow.commit()
+        elif done == "unknown" and last_chance:
+            await _unknown_at_last_chance(uow, bot, config, invoice)
 
 
 async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:

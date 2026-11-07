@@ -122,9 +122,11 @@ async def _reopen(ctx: Ctx, invoice: Invoice) -> Rendered:
 
 async def _goods(ctx: Ctx, invoice: Invoice) -> Rendered:
     """The goods' screen for a delivered invoice, shown here instead of sent as a message."""
+    # Built first: when it cannot be built the invoice stays unannounced, and the job sends it.
+    screen = await KINDS[invoice.kind].screen(ctx.uow, ctx.bot, invoice, ctx.edit_mode)
     await ctx.uow.invoices.mark_announced(invoice.id, utc_now())
     await ctx.uow.commit()
-    return await KINDS[invoice.kind].screen(ctx.uow, ctx.bot, invoice, ctx.edit_mode)
+    return screen
 
 
 @view("pay_check")
@@ -142,7 +144,7 @@ async def check_view(ctx: Ctx) -> Rendered:
             done = await check_crypto(ctx.uow, client, invoice)
         except PaymentError as error:
             raise Notice(t(SILENT)) from error
-        if done is None:
+        if done in (None, "unknown"):
             raise Notice(t(NOT_YET))
     await ctx.uow.refresh(invoice)
     if invoice.status == "paid":
