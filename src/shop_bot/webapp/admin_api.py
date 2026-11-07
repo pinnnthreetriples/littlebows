@@ -17,7 +17,7 @@ from shop_bot.webapp.api import body_of
 from shop_bot.webapp.keys import CONFIG, MAKER, UOW
 
 VIDEOS = (0, 100)
-TRIES = (0, 1)  # the prize is a try or not
+TRIES = (0, 100)  # tries a prize gives: 0 is none
 WEIGHT = (1, 10_000)
 TITLE_MAX = 40
 STARS = (1, 100_000)
