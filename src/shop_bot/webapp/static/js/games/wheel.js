@@ -6,7 +6,7 @@ import { rar, shade, setHtml } from '../ui.js';
 import { T } from '../i18n.js';
 
 const g = window.gsap;
-const SZ = 310, C = SZ / 2, R = 128, CSS_MAX = 340;
+const SZ = 310, C = SZ / 2, R = 128, CSS_MAX = 400;
 
 function buildSegments(tier) {
   const L = tier.prizes, n = L.length;
