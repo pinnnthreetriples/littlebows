@@ -34,7 +34,7 @@ async def test_no_tariff_on_sale_shows_coming_soon(client: Chatter) -> None:
     assert client.text() == "💎 Полный доступ\n\nСкоро здесь появятся тарифы."
     assert client.buttons() == ["Назад"]
     await client.press("Назад")
-    assert client.menu()[0][1] == OPEN
+    assert client.menu()[1][1] == OPEN
 
 
 async def test_the_list_hides_paused_and_incomplete_tariffs(
