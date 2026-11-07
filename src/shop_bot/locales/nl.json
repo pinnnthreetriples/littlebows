@@ -177,6 +177,8 @@
     "Сапёр": "Mijnenveger",
     "Призы": "Prijzen",
     "Это доступно только администраторам.": "Alleen voor beheerders.",
-    "🍀 Попыток в подарок: {count}": "🍀 Pogingen cadeau: {count}"
+    "🍀 Попыток в подарок: {count}": "🍀 Pogingen cadeau: {count}",
+    "{h} ч {m} мин": "{h} u {m} min",
+    "{m} мин": "{m} min"
   }
 }

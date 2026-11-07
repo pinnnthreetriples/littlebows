@@ -6,10 +6,12 @@ export const $ = (s, root = document) => root.querySelector(s);
 // Replaces children with parsed markup. Callers pass only static markup or values run through esc().
 export const setHtml = (el, markup) => el.replaceChildren(document.createRange().createContextualFragment(markup));
 export const wait = ms => new Promise(r => setTimeout(r, ms));
-// Seconds as HH:MM, rounded up to the minute: the time to the next free try.
-export const hhmm = sec => {
+// Seconds as «9 ч 54 мин» («54 мин» in the last hour), rounded up to the minute: the time to the
+// next free try. Plain text: callers put it into markup through esc().
+export const until = sec => {
   const m = Math.ceil(Math.max(0, sec) / 60);
-  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const h = Math.floor(m / 60);
+  return h ? T('{h} ч {m} мин', { h, m: m % 60 }) : T('{m} мин', { m });
 };
 
 // rarity 0..3: common / rare / epic / legendary

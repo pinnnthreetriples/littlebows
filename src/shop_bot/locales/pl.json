@@ -177,6 +177,8 @@
     "Сапёр": "Saper",
     "Призы": "Nagrody",
     "Это доступно только администраторам.": "Tylko dla administratorów.",
-    "🍀 Попыток в подарок: {count}": "🍀 Próby w prezencie: {count}"
+    "🍀 Попыток в подарок: {count}": "🍀 Próby w prezencie: {count}",
+    "{h} ч {m} мин": "{h} godz. {m} min",
+    "{m} мин": "{m} min"
   }
 }
