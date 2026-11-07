@@ -55,6 +55,35 @@ async def test_the_free_play_gives_the_prize_and_sends_it(
     assert len(sent) == 1 and "https://mega.nz/1" in sent[0]
 
 
+async def test_the_videos_wait_until_the_page_shows_the_prize(
+    web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(api, "REVEAL_WAIT", 30.0)
+    game_id, _ = await open_game(sessionmaker, prizes=((2, 1),))
+    body = await (await _post(web, _body(game_id, None))).json()
+    await asyncio.sleep(0.05)  # the wheel still spins: nothing in the chat yet
+    assert isinstance(bot.session, RecordingSession)
+    assert not [c for c in bot.session.calls if type(c).__name__ == "SendMessage"]
+    other = await web.post(
+        "/api/play/shown", headers=auth(PLAYER + 1), json={"order_id": body["order_id"]}
+    )
+    assert other.status == 200 and web.app[api.REVEALS]  # someone else's word changes nothing
+    resp = await web.post("/api/play/shown", headers=auth(), json={"order_id": body["order_id"]})
+    assert resp.status == 200
+    sent = await _delivered(web, bot)
+    assert len(sent) == 1 and "https://mega.nz/1" in sent[0]
+
+
+async def test_a_prize_never_shown_still_goes_out(
+    web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(api, "REVEAL_WAIT", 0.05)
+    game_id, _ = await open_game(sessionmaker, prizes=((2, 1),))
+    await _post(web, _body(game_id, None))
+    sent = await _delivered(web, bot)
+    assert len(sent) == 1 and not web.app[api.REVEALS]
+
+
 async def test_with_the_free_try_spent_a_bought_try_is_used(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:

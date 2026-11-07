@@ -14,6 +14,8 @@ MAKER = web.AppKey("sessionmaker", async_sessionmaker)
 BOT = web.AppKey("bot", Bot)
 STARS_BOT = web.AppKey("stars_bot", Bot)  # absent when Stars are not set up
 TASKS = web.AppKey("tasks", set[asyncio.Task])
+# A prize waits for its page to show it: (user, order) → set when the page says so.
+REVEALS = web.AppKey("reveals", dict[tuple[int, int], asyncio.Event])
 UOW = web.RequestKey("uow", Uow)
 USER_ID = web.RequestKey("user_id", int)
 IS_ADMIN = web.RequestKey("is_admin", bool)
