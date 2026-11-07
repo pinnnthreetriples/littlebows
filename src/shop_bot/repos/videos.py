@@ -29,10 +29,10 @@ class VideoRepo:
         return int(getattr(result, "rowcount", 0) or 0)
 
     async def pick(self, user_id: int, count: int) -> list[VideoLink]:
-        """`count` videos for the buyer: first the ones they never got, oldest first; when the
-        archive runs short, the ones they got longest ago."""
+        """`count` videos for the buyer: random ones they never got; when the archive runs
+        short, the ones they got longest ago."""
         had = select(VideoIssue.link_id).where(VideoIssue.user_id == user_id)
-        fresh = select(VideoLink).where(VideoLink.id.not_in(had)).order_by(VideoLink.id)
+        fresh = select(VideoLink).where(VideoLink.id.not_in(had)).order_by(func.random())
         picked = list((await self.session.scalars(fresh.limit(count))).all())
         if len(picked) < count:
             last = func.max(VideoIssue.id).label("last")
