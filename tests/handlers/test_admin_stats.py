@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.shop import PromoCode, PromoUse, User
+from shop_bot.db.models.shop import PromoCode, PromoUse, StarsPayment, User
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from tests.handlers.harness import Chatter
 
@@ -129,3 +129,30 @@ async def test_an_empty_database_shows_zeros(admin: Chatter) -> None:
         "Всего: ⭐ 0 · $0" in admin.text()
         and "🎮 Игр: 0 (бесплатных 0, за попытки 0)" in admin.text()
     )
+
+
+async def test_refunded_stars_are_listed_apart_and_left_out_of_the_revenue(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        session.add(User(id=1, first_name="Покупатель"))
+        await session.flush()
+        gone = _invoice("video", "stars", _ago(minutes=1), stars=160)
+        gone.stars_charge_id = "ch-gone"
+        session.add_all([gone, _invoice("video", "stars", _ago(minutes=2), stars=80)])
+        await session.flush()
+        session.add(
+            StarsPayment(
+                charge_id="ch-gone",
+                payload=f"inv-{gone.id}",
+                currency="XTR",
+                total_amount=160,
+                status="refunded",
+                invoice_id=gone.id,
+            )
+        )
+        await session.commit()
+    await admin.say("/admin")
+    await admin.press("📊 Статистика")
+    assert "Сегодня: ⭐ 80 · $0" in admin.text()
+    assert "↩️ Возвращено Stars (не в выручке): ⭐ 160" in admin.text()
