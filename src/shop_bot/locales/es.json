@@ -177,6 +177,8 @@
     "Сапёр": "Buscaminas",
     "Призы": "Premios",
     "Это доступно только администраторам.": "Solo para administradores.",
-    "🍀 Попыток в подарок: {count}": "🍀 Intentos de regalo: {count}"
+    "🍀 Попыток в подарок: {count}": "🍀 Intentos de regalo: {count}",
+    "{h} ч {m} мин": "{h} h {m} min",
+    "{m} мин": "{m} min"
   }
 }

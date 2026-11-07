@@ -3,7 +3,7 @@ import * as api from './api.js';
 import { initFx, RM } from './fx.js';
 import { SFX, haptic, unlock } from './sfx.js';
 import { ART, ICON } from './art.js';
-import { $, esc, setHtml, rar, tierBg, HINT, wait, uuid, hhmm } from './ui.js';
+import { $, esc, setHtml, rar, tierBg, HINT, wait, uuid, until } from './ui.js';
 import { showWin, showBuy, toast } from './modals.js';
 import { T, TH, setUi } from './i18n.js';
 import * as editor from './editor.js';
@@ -88,10 +88,10 @@ async function refresh() {
 const left = () => Math.max(0, Math.round((S.resetAt - Date.now()) / 1000));
 const anyFree = () => S.games.some(x => x.free_available);
 
-// Once a second: the "next free try in HH:MM" texts; at 00:00 the state is loaded again.
+// Once a second: the "next free try in 9 ч 54 мин" texts; at 00:00 the state is loaded again.
 let zero = false;
 function tickClock() {
-  const text = hhmm(left());
+  const text = until(left());
   document.querySelectorAll('.cd').forEach(el => { el.textContent = text; });
   if (left() > 0) { zero = false; return; }
   if (!zero && S.games.length && !anyFree()) { zero = true; refresh(); }
@@ -137,7 +137,7 @@ function toggleEdit() {
 }
 
 function card(game, i) {
-  const next = TH('Следующая бесплатная — через {time}', { time: `<span class="cd">${hhmm(left())}</span>` });
+  const next = TH('Следующая бесплатная — через {time}', { time: `<span class="cd">${esc(until(left()))}</span>` });
   return `<button class="gc${i === 0 ? ' hero' : ''}" data-id="${game.id}" style="background:${CARD_BG[game.kind]}">`
     + (game.free_available ? `<div class="free">${esc(T('Бесплатно'))}</div>` : '')
     + `<div class="art">${ART[game.kind]}</div><div class="meta"><div class="nm">${esc(game.title)}</div>`
@@ -284,7 +284,7 @@ function renderCta() {
     cta.textContent = T('Купить попытки');
   }
   const nx = $('#nx');
-  if (nx) setHtml(nx, free ? '' : TH('Следующая бесплатная попытка — через {time}', { time: `<span class="cd">${hhmm(left())}</span>` }));
+  if (nx) setHtml(nx, free ? '' : TH('Следующая бесплатная попытка — через {time}', { time: `<span class="cd">${esc(until(left()))}</span>` }));
 }
 
 async function gameView(el, game, my) {

@@ -177,6 +177,8 @@
     "Сапёр": "Démineur",
     "Призы": "Prix",
     "Это доступно только администраторам.": "Réservé aux administrateurs.",
-    "🍀 Попыток в подарок: {count}": "🍀 Essais offerts : {count}"
+    "🍀 Попыток в подарок: {count}": "🍀 Essais offerts : {count}",
+    "{h} ч {m} мин": "{h} h {m} min",
+    "{m} мин": "{m} min"
   }
 }

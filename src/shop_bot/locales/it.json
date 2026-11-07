@@ -177,6 +177,8 @@
     "Сапёр": "Campo minato",
     "Призы": "Premi",
     "Это доступно только администраторам.": "Solo per gli amministratori.",
-    "🍀 Попыток в подарок: {count}": "🍀 Tentativi in regalo: {count}"
+    "🍀 Попыток в подарок: {count}": "🍀 Tentativi in regalo: {count}",
+    "{h} ч {m} мин": "{h} h {m} min",
+    "{m} мин": "{m} min"
   }
 }

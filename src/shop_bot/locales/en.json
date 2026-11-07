@@ -177,6 +177,8 @@
     "Сапёр": "Minesweeper",
     "Призы": "Prizes",
     "Это доступно только администраторам.": "This is for administrators only.",
-    "🍀 Попыток в подарок: {count}": "🍀 Tries as a gift: {count}"
+    "🍀 Попыток в подарок: {count}": "🍀 Tries as a gift: {count}",
+    "{h} ч {m} мин": "{h} h {m} min",
+    "{m} мин": "{m} min"
   }
 }

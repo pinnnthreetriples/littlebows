@@ -177,6 +177,8 @@
     "Сапёр": "Mayın Tarlası",
     "Призы": "Ödüller",
     "Это доступно только администраторам.": "Bu yalnızca yöneticiler içindir.",
-    "🍀 Попыток в подарок: {count}": "🍀 Hediye deneme hakkı: {count}"
+    "🍀 Попыток в подарок: {count}": "🍀 Hediye deneme hakkı: {count}",
+    "{h} ч {m} мин": "{h} sa {m} dk",
+    "{m} мин": "{m} dk"
   }
 }

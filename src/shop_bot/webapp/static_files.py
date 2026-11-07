@@ -8,7 +8,9 @@ from pathlib import Path
 from aiohttp import web
 
 STATIC = Path(__file__).parent / "static"
-LONG_CACHE = ("/vendor/", "/fonts/")
+LONG_CACHE = ("/vendor/", "/fonts/", "/v/")
+# The page's own files (css/, js/, vendor/, fonts/) as index.html links them.
+ASSET = re.compile(r'((?:src|href)=")(?=(?:css|js|vendor|fonts)/)')
 INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.DOTALL)
 TELEGRAM_FRAMES = "https://web.telegram.org https://webk.telegram.org https://webz.telegram.org"
 
@@ -36,8 +38,31 @@ def _csp(html: str) -> str:
     )
 
 
-async def index(_request: web.Request) -> web.Response:
+def _version() -> str:
+    """A hash of every file the page loads: it changes exactly when a deploy changes one."""
+    digest = hashlib.sha256()
+    for path in sorted(STATIC.rglob("*")):
+        if path.is_file() and path.name != "index.html":
+            digest.update(path.relative_to(STATIC).as_posix().encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+# The files are served under /v/<version>/ as well: index.html is never cached, so after a deploy
+# it names new addresses and no browser or Cloudflare cache can hand out the old scripts. Their
+# relative imports and url()s stay under the same prefix.
+VERSION = _version()
+PREFIX = f"v/{VERSION}/"
+
+
+def page() -> str:
     html = (STATIC / "index.html").read_text(encoding="utf-8")
+    html = ASSET.sub(rf"\g<1>{PREFIX}", html)
+    return html.replace('"./vendor/', f'"./{PREFIX}vendor/')  # the import map
+
+
+async def index(_request: web.Request) -> web.Response:
+    html = page()
     return web.Response(
         text=html, content_type="text/html", headers={"Content-Security-Policy": _csp(html)}
     )
@@ -58,4 +83,5 @@ async def add_headers(request: web.Request, response: web.StreamResponse) -> Non
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/", index)
     app.router.add_get("/index.html", index)
+    app.router.add_static(f"/{PREFIX}", STATIC, follow_symlinks=False)
     app.router.add_static("/", STATIC, follow_symlinks=False)
