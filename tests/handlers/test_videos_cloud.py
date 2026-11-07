@@ -1,0 +1,95 @@
+"""«☁️ Импорт из Облака» in the videos admin."""
+
+import asyncio
+
+import pytest
+import respx
+
+from shop_bot.config import Settings
+from shop_bot.handlers.admin import video_cloud
+from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, Chatter
+from tests.unit.mailru_fakes import LOGIN, PASSWORD, FakeCloud, file
+
+IMPORT = "☁️ Импорт из Облака"
+
+
+@pytest.fixture
+def config() -> Settings:
+    return Settings(
+        bot_token=TEST_TOKEN,
+        admin_ids=frozenset({ADMIN_ID}),
+        mailru_login=LOGIN,
+        mailru_app_password=PASSWORD,
+    )
+
+
+@pytest.fixture(autouse=True)
+def quick_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(video_cloud, "START_DELAY", 0.2)
+
+
+def _report(admin: Chatter) -> str:
+    """The last text the bot put on the admin's screen, also the one a background job edited in."""
+    texts = [
+        c.text or ""
+        for c in admin.session.calls
+        if type(c).__name__ in {"SendMessage", "EditMessageText"} and c.chat_id == ADMIN_ID
+    ]
+    return texts[-1]
+
+
+async def _open(admin: Chatter) -> None:
+    await admin.say("/admin")
+    await admin.press("🎬 Видео")
+
+
+@respx.mock
+async def test_the_folder_is_imported_and_can_be_refreshed(admin: Chatter) -> None:
+    fake = FakeCloud({"/Видео": [file("/Видео", "a.mp4"), file("/Видео", "b.mp4")]})
+    await _open(admin)
+    assert "🔄" not in "".join(admin.buttons())
+    await admin.press(IMPORT)
+    assert "Пришлите путь к папке" in admin.text()
+    await admin.say("Видео/")
+    assert "Импорт запущен: папка /Видео" in admin.text()
+    await asyncio.gather(*video_cloud._tasks)
+    assert "Новых видео: 2" in _report(admin)
+    assert sorted(fake.published) == ["/Видео/a.mp4", "/Видео/b.mp4"]
+    await admin.press("⬅️ К видео")
+    assert "📦 В архиве: 2" in admin.text()
+    fake.tree["/Видео"].append(file("/Видео", "c.mp4"))
+    await admin.press("🔄 Обновить: /Видео")
+    await asyncio.gather(*video_cloud._tasks)
+    assert "Новых видео: 1" in _report(admin) and "Уже были: 2" in _report(admin)
+
+
+@respx.mock
+async def test_a_missing_folder_is_reported_to_the_admin(admin: Chatter) -> None:
+    FakeCloud({})
+    await _open(admin)
+    await admin.press(IMPORT)
+    await admin.say("Нет")
+    await asyncio.gather(*video_cloud._tasks)
+    assert "Импорт не удался" in _report(admin) and "нет такой папки" in _report(admin)
+
+
+@respx.mock
+async def test_a_second_import_waits_for_the_first(admin: Chatter) -> None:
+    FakeCloud({"/V": [file("/V", "a.mp4")]})
+    await _open(admin)
+    await admin.press(IMPORT)
+    await admin.say("V")
+    await admin.press("⬅️ К видео")
+    await admin.press("🔄 Обновить: /V")
+    assert "Импорт уже идёт" in admin.alerts()[-1]
+    await asyncio.gather(*video_cloud._tasks)
+
+
+@pytest.mark.parametrize("login", [None, ""])
+async def test_without_the_account_in_env_the_import_says_so(
+    admin: Chatter, config: Settings, login: str | None
+) -> None:
+    config.mailru_login = login
+    await _open(admin)
+    await admin.press(IMPORT)
+    assert "MAILRU_LOGIN" in admin.alerts()[-1]

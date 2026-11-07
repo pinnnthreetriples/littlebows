@@ -35,6 +35,11 @@ class Settings(BaseSettings):
 
     stars_bot_token: SecretStr | None = None
 
+    # Mail.ru Cloud, for «Импорт из Облака» in the videos admin: the account's address and an
+    # app password (id.mail.ru/security), never the main password. Empty: the import is off.
+    mailru_login: str | None = None
+    mailru_app_password: SecretStr | None = None
+
     # Games Mini App: the public https address of the page (empty: the games are off) and where
     # the local web server listens. The Cloudflare tunnel `littlebows` on the VPS forwards
     # games.noxxshop.com to this port.
@@ -64,6 +69,8 @@ class Settings(BaseSettings):
         "admin_chat_id",
         "cryptobot_token",
         "stars_bot_token",
+        "mailru_login",
+        "mailru_app_password",
         mode="before",
     )
     @classmethod

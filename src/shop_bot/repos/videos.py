@@ -24,6 +24,22 @@ class VideoRepo:
         await self.session.flush()
         return len(new)
 
+    async def cloud_paths(self) -> set[str]:
+        """The Mail.ru Cloud files that already have a link in the archive."""
+        stmt = select(VideoLink.cloud_path).where(VideoLink.cloud_path.is_not(None))
+        return {path for path in await self.session.scalars(stmt) if path}
+
+    async def add_cloud(self, path: str, url: str) -> bool:
+        """The link of a Cloud file; True when it is new. A link added by hand earlier is not
+        added twice, it just learns where its file is."""
+        link = await self.session.scalar(select(VideoLink).where(VideoLink.url == url))
+        if link is not None:
+            link.cloud_path = link.cloud_path or path
+            return False
+        self.session.add(VideoLink(url=url[:512], cloud_path=path))
+        await self.session.flush()
+        return True
+
     async def remove_links(self, urls: list[str]) -> int:
         result = await self.session.execute(delete(VideoLink).where(VideoLink.url.in_(urls)))
         return int(getattr(result, "rowcount", 0) or 0)

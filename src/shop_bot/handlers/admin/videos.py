@@ -7,13 +7,14 @@ from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask, parse_price
+from shop_bot.handlers.admin.video_cloud import FOLDER_KEY
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.errors import Notice
 from shop_bot.services.pricing import parse_amounts, usd
-from shop_bot.services.render import Rendered
+from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.videos import terms
 
 LINK = re.compile(r"https?://\S+")
@@ -32,6 +33,14 @@ ASKS = {
 
 def videos_cb(action: str = "list", value: str = "") -> str:
     return adm("videos", action, value=value)
+
+
+async def _cloud_rows(ctx: Ctx) -> Rows:
+    rows: Rows = [[cb("☁️ Импорт из Облака", adm("videos_cloud"), "success")]]
+    folder = await ctx.uow.settings.get(FOLDER_KEY)
+    if folder:
+        rows.append([cb(f"🔄 Обновить: {folder[:30]}", adm("videos_cloud", "sync"))])
+    return rows
 
 
 async def card_panel(ctx: Ctx) -> Rendered:
@@ -53,6 +62,7 @@ async def card_panel(ctx: Ctx) -> Rendered:
     )
     rows = [
         [cb("➕ Добавить ссылки", videos_cb("add"), "success"), cb("➖ Удалить", videos_cb("del"))],
+        *await _cloud_rows(ctx),
         [
             cb(f"💲 Цена: {usd(current.price_cents)}", videos_cb("set", "video_price_cents")),
             cb(f"⭐ Цена: {current.price_stars}", videos_cb("set", "video_price_stars")),
