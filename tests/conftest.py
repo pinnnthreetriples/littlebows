@@ -60,6 +60,7 @@ async def engine() -> AsyncIterator[AsyncEngine]:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield engine
+    await translate.drain()  # background jobs still use the engine: end them before closing it
     await engine.dispose()
 
 
@@ -88,4 +89,5 @@ async def filedb(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
     async with maker() as session:
         await seed(session)
     yield maker
+    await translate.drain()  # as in `engine`: jobs end before the connections are closed
     await engine.dispose()
