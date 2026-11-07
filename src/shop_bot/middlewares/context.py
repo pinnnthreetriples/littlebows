@@ -24,8 +24,11 @@ async def _refuse(event: TelegramObject) -> None:
 
 
 def _settles_payment(event: TelegramObject) -> bool:
-    """Stars already paid are always recorded, whoever the payer is now."""
-    return isinstance(event, Message) and event.successful_payment is not None
+    """Stars already paid are always recorded, and stars Telegram took back are always
+    reported, whoever the payer is now: a banned buyer's refund must still close the invoice."""
+    return isinstance(event, Message) and (
+        event.successful_payment is not None or event.refunded_payment is not None
+    )
 
 
 class ContextMiddleware(BaseMiddleware):

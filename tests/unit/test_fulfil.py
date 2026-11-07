@@ -127,3 +127,15 @@ async def test_an_old_unannounced_delivery_is_left_alone(
     async with sessionmaker() as session:
         await fulfil.deliver_paid(Uow(session), bot, CONFIG)
     assert sent(bot, OWNER) == []
+
+
+async def test_one_run_of_the_job_gives_every_paid_invoice_and_tells_every_buyer(
+    sessionmaker: async_sessionmaker,
+) -> None:
+    await archive(sessionmaker)
+    ids = [await invoice(sessionmaker, status="paid", count=1) for _ in range(3)]
+    async with sessionmaker() as session:
+        await fulfil.deliver_paid(Uow(session), recording_bot(), CONFIG)
+    rows = [await row(sessionmaker, n) for n in ids]
+    assert [r.status for r in rows] == ["delivered"] * 3
+    assert all(r.notified_at is not None for r in rows)

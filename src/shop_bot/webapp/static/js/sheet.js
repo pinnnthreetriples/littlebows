@@ -22,8 +22,11 @@ export function openSheet({ game, prize, onSave, onDelete }) {
   setHtml(ov, `<div class="pc sheet"><div class="pn">${isNew ? '➕ Новый сектор' : '✏️ Сектор'}</div>`
     + '<label class="fld">Название<input id="sf-t" maxlength="' + TITLE_MAX + '" autocomplete="off" placeholder="Пусто / N видео"'
     + ` value="${esc(prize ? prize.title || '' : '')}"></label>`
-    + '<div class="two"><label class="fld">Видео (0 — пусто)<input id="sf-v" type="number" inputmode="numeric" min="0" max="100"'
-    + ` value="${prize ? prize.videos : 1}"></label>`
+    + '<div class="two"><label class="fld">Приз<select id="sf-k"><option value="videos">Видео</option><option value="try">🎟 Попытка</option>'
+    + '<option value="empty">Пусто</option></select></label>'
+    + '<label class="fld" id="sf-vl">Видео<input id="sf-v" type="number" inputmode="numeric" min="1" max="100"'
+    + ` value="${prize && prize.videos ? prize.videos : 1}"></label></div>`
+    + '<div class="two">'
     + '<label class="fld">Вес<input id="sf-w" type="number" inputmode="numeric" min="1" max="10000"'
     + ` value="${prize ? prize.weight : 10}"></label></div>`
     + '<div class="chance" id="sf-c"></div><div class="err" id="sf-e" role="alert"></div>'
@@ -39,6 +42,11 @@ export function openSheet({ game, prize, onSave, onDelete }) {
   };
   showChance();
   $('#sf-w', ov).oninput = showChance;
+  const kind = $('#sf-k', ov);
+  kind.value = prize ? kindOf(prize) : 'videos';
+  const showKind = () => { $('#sf-vl', ov).style.display = kind.value === 'videos' ? '' : 'none'; };
+  showKind();
+  kind.onchange = showKind;
   const close = () => g.to(ov, { opacity: 0, duration: .2, onComplete: () => ov.remove() });
   const run = async job => {
     const all = ov.querySelectorAll('.btn');
@@ -65,12 +73,22 @@ export function openSheet({ game, prize, onSave, onDelete }) {
   }
 }
 
-// What changed: a new sector sends everything, an old one only what differs.
+const kindOf = p => (p.tries ? 'try' : p.videos ? 'videos' : 'empty');
+
+// What changed: a new sector sends everything, an old one only what differs. A prize gives videos
+// or a try, never both: the kind decides which of the two numbers is sent.
 function body(ov, prize) {
-  const next = { title: $('#sf-t', ov).value.trim(), videos: num($('#sf-v', ov), NaN), weight: num($('#sf-w', ov), NaN) };
-  if (!prize) return { videos: next.videos, weight: next.weight, ...(next.title ? { title: next.title } : {}) };
+  const kind = $('#sf-k', ov).value;
+  const next = {
+    title: $('#sf-t', ov).value.trim(),
+    videos: kind === 'videos' ? num($('#sf-v', ov), NaN) : 0,
+    tries: kind === 'try' ? 1 : 0,
+    weight: num($('#sf-w', ov), NaN),
+  };
+  if (!prize) return { videos: next.videos, tries: next.tries, weight: next.weight, ...(next.title ? { title: next.title } : {}) };
   const diff = {};
   if (next.videos !== prize.videos) diff.videos = next.videos;
+  if (next.tries !== prize.tries) diff.tries = next.tries;
   if (next.weight !== prize.weight) diff.weight = next.weight;
   if (next.title !== (prize.title || '')) diff.title = next.title || null;
   return diff;

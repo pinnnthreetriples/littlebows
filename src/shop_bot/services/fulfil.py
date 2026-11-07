@@ -88,6 +88,10 @@ async def announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     except TelegramAPIError as error:
         logger.warning("Invoice %s: the goods message was not sent: %s", invoice_id, error)
         return
+    except Exception:  # a screen that cannot be built is this invoice's problem, not the others'
+        logger.exception("Invoice %s: the goods message could not be built", invoice_id)
+        await uow.rollback()  # it stays unannounced: tried again until ANNOUNCE_WINDOW ends
+        return
     await uow.invoices.mark_announced(invoice_id, utc_now())
     await uow.commit()
 
@@ -137,15 +141,18 @@ async def complete(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> boo
 
 async def deliver_paid(uow: Uow, bot: Bot, config: Settings) -> None:
     """The background job: everything paid and not given yet, then every message not sent yet."""
-    for invoice in await uow.invoices.paid_undelivered():
-        await complete(uow, bot, config, invoice.id)
-    for invoice in await uow.invoices.unannounced(utc_now() - ANNOUNCE_WINDOW):
-        await announce(uow, bot, invoice.id)
+    # The ids first: every step may roll the session back, which expires the loaded rows.
+    for invoice_id in [i.id for i in await uow.invoices.paid_undelivered()]:
+        await complete(uow, bot, config, invoice_id)
+    for invoice_id in [i.id for i in await uow.invoices.unannounced(utc_now() - ANNOUNCE_WINDOW)]:
+        await announce(uow, bot, invoice_id)
 
 
 async def check_crypto(uow: Uow, client: CryptoBot, invoice: Invoice) -> str | None:
     """Asks CryptoBot about an unpaid invoice. "paid" when this call took the payment, "expired"
-    when the provider says the invoice is dead, None while unpaid; PaymentError when it fails."""
+    when the provider says the invoice is dead, "unknown" when the provider has no such invoice
+    (an empty answer: deleted, or a glitch), None while it is active and unpaid; PaymentError
+    when it fails."""
     invoice_id = invoice.id
     data = await client.get_invoice((invoice.external_id or "").removeprefix("cb:"))
     if cryptobot_paid(data):
@@ -159,7 +166,8 @@ async def check_crypto(uow: Uow, client: CryptoBot, invoice: Invoice) -> str | N
         # known to the provider, still polled, and honoured if paid; the poller deletes it again.)
         level = logging.DEBUG if invoice.status == "cancelled" else logging.WARNING
         logger.log(level, "CryptoBot does not know the invoice %s", invoice_id)
-    elif cryptobot_expired(data):
+        return "unknown"
+    if cryptobot_expired(data):
         await uow.invoices.expire(invoice_id)
         await uow.commit()
         return "expired"

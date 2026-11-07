@@ -42,14 +42,17 @@ class GameTier(Base):
 
 
 class GamePrize(Base):
-    """A prize (a wheel sector): a number of videos, 0 meaning empty. `title` is the owner's own
-    Russian name (None: «Пусто» / «N видео»), `titles` its translations by language code."""
+    """A prize (a wheel sector): a number of videos, or a number of tries (never both), or neither
+    (empty).
+    `title` is the owner's own Russian name (None: «Пусто» / «N видео» / «🎟 Попытка»), `titles`
+    its translations by language code."""
 
     __tablename__ = "game_prizes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tier_id: Mapped[int] = mapped_column(ForeignKey("game_tiers.id", ondelete="CASCADE"))
-    videos_count: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # 0: empty
+    videos_count: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # 0: none
+    tries_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # 0: none
     weight: Mapped[int] = mapped_column(Integer, default=1)
     title: Mapped[str | None] = mapped_column(String(64), default=None)
     titles: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -69,6 +72,7 @@ class GamePlay(Base):
     tier_id: Mapped[int | None] = mapped_column(ForeignKey("game_tiers.id", ondelete="SET NULL"))
     prize_id: Mapped[int | None] = mapped_column(Integer)  # the prize drawn; may be deleted since
     videos_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    tries_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
     free: Mapped[bool] = mapped_column(Boolean)
     day: Mapped[str | None] = mapped_column(String(10))

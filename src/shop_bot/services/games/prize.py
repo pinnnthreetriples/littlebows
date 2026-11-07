@@ -1,7 +1,8 @@
-"""What a game prize is called and is worth: a number of videos from the shop's video archive.
+"""What a game prize is called and is worth: a number of videos from the shop's video archive, or
+one more try (it goes to the player's bought tries).
 
 A prize has the owner's own name (`title`, Russian) translated into every language (`titles`,
-by services/auto_translate.py), or none: then it is «Пусто» / «N видео»."""
+by services/auto_translate.py), or none: then it is «Пусто» / «N видео» / «🎟 Попытка»."""
 
 from collections.abc import Mapping
 
@@ -10,19 +11,25 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import chain, current, mark, t
 
 EMPTY = mark("Пусто")
+TRY = mark("🎟 Попытка")
 
 
-def prize_name(videos: int) -> str:
-    return t(EMPTY) if videos <= 0 else t("{count} видео", count=videos)
+def prize_name(videos: int, tries: int = 0) -> str:
+    if videos > 0:
+        return t("{count} видео", count=videos)
+    return t(TRY) if tries > 0 else t(EMPTY)
 
 
 def prize_label(
-    videos: int, title: str | None = None, titles: Mapping[str, str] | None = None
+    videos: int,
+    title: str | None = None,
+    titles: Mapping[str, str] | None = None,
+    tries: int = 0,
 ) -> str:
     """The prize's name for the current language: the owner's own name when there is one (in
     this language, else English, else the Russian original), otherwise the default."""
     if not title:
-        return prize_name(videos)
+        return prize_name(videos, tries)
     for code in chain(current()):
         found = (titles or {}).get(code)
         if found:
@@ -31,9 +38,10 @@ def prize_label(
 
 
 def label_of(prize: GamePrize) -> str:
-    return prize_label(prize.videos_count, prize.title, prize.titles)
+    return prize_label(prize.videos_count, prize.title, prize.titles, prize.tries_count)
 
 
 async def prize_value_cents(uow: Uow, videos: int) -> int:
-    """The prize at the price of «🎬 Купить видео»: it only sets how a prize looks in the Mini App."""
+    """The prize at the price of «🎬 Купить видео»: it only sets how a prize looks in the Mini App.
+    A try has no price in the shop: it is 0, like an empty prize."""
     return videos * await uow.settings.get_int("video_price_cents")

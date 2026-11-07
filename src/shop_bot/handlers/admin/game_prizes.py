@@ -31,18 +31,18 @@ async def game_id_of(ctx: Ctx, prize: GamePrize) -> int:
 
 async def prize_panel(ctx: Ctx, prize: GamePrize) -> Rendered:
     total = sum(p.weight for p in await ctx.uow.games.prizes(prize.tier_id))
-    own = prize.title or "нет (покажется «Пусто» или «N видео»)"
+    own = prize.title or "нет (покажется «Пусто», «N видео» или «🎟 Попытка»)"
     translated = len(prize.titles or {})
     text = "\n".join(
         [
-            f"🎁 {prize_line(prize.videos_count, prize.weight, total, prize.title)}",
+            f"🎁 {prize_line(prize.videos_count, prize.weight, total, prize.title, prize.tries_count)}",
             f"Своё название: {own}",
             f"Переводов названия: {translated}" if prize.title else "",
         ]
     ).strip()
     rows: Rows = [
         [
-            cb("✏️ Видео", prize_cb("videos", prize.id)),
+            cb("✏️ Приз", prize_cb("videos", prize.id)),
             cb("✏️ Вес", prize_cb("weight", prize.id)),
         ],
         [cb("✏️ Название", prize_cb("title", prize.id))],
@@ -58,8 +58,9 @@ async def _item(ctx: Ctx, prize: GamePrize) -> Rendered:
 
 async def _videos(ctx: Ctx, prize: GamePrize) -> Rendered:
     text = (
-        f"Видео в призе. Сейчас: {videos_word(prize.videos_count)}\n\n"
-        f"Пришлите число от 0 до {VIDEOS_MAX}; 0 — пустой приз."
+        f"Что даёт приз. Сейчас: {videos_word(prize.videos_count, prize.tries_count)}\n\n"
+        f"Пришлите число видео от 0 до {VIDEOS_MAX} (0 — пустой приз) или «попытка» — "
+        "приз 🎟 одна дополнительная попытка."
     )
     return await ask(ctx, "prize_videos", text, prize_cb("item", prize.id), item_id=prize.id)
 
@@ -76,7 +77,7 @@ async def _title(ctx: Ctx, prize: GamePrize) -> Rendered:
     text = (
         "Название приза (сектора колеса): его видят игроки. Пишите по-русски — на остальные "
         "языки оно переведётся само. Пришлите название до 64 символов или «-», чтобы вернуть "
-        "стандартное («Пусто» или «N видео»)."
+        "стандартное («Пусто», «N видео» или «🎟 Попытка»)."
     )
     return await ask(ctx, "prize_title", text, prize_cb("item", prize.id), item_id=prize.id)
 

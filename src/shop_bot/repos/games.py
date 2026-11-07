@@ -7,7 +7,7 @@ from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 
 TIER_FIELDS = ("title", "enabled", "level")
-PRIZE_FIELDS = ("videos_count", "weight", "title", "titles")
+PRIZE_FIELDS = ("videos_count", "tries_count", "weight", "title", "titles")
 
 
 @dataclass(frozen=True)
@@ -82,10 +82,20 @@ class GameRepo:
             )
 
     async def add_prize(
-        self, tier_id: int, videos_count: int, weight: int = 1, title: str | None = None
+        self,
+        tier_id: int,
+        videos_count: int,
+        weight: int = 1,
+        title: str | None = None,
+        tries_count: int = 0,
     ) -> GamePrize:
         prize = GamePrize(
-            tier_id=tier_id, videos_count=videos_count, weight=weight, title=title, titles={}
+            tier_id=tier_id,
+            videos_count=videos_count,
+            tries_count=tries_count,
+            weight=weight,
+            title=title,
+            titles={},
         )
         self.session.add(prize)
         await self.session.flush()

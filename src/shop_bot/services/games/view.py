@@ -4,8 +4,9 @@ and bought ones, the reminder switch and a play's result.
 The body of `state` (the contract of GET /api/state):
 
     games[]: id, kind, title (in the player's language), free_available, free_resets_in (seconds to 00:00 shop time),
-             tiers[]: id, level, title, prizes[]: id, videos, name (owner's own name in the
-             player's language, else «Пусто» / «N видео»), price_cents, chance (0..1), rarity (0..3)
+             tiers[]: id, level, title, prizes[]: id, videos, tries (1: the prize is a try, then
+             videos is 0), name (owner's own name in the player's language, else «Пусто» /
+             «N видео» / «🎟 Попытка»), price_cents (0 for a try), chance (0..1), rarity (0..3)
     tries: balance (bought tries), price_cents, price_stars, packs[]: count, cents, stars
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name"""
@@ -45,6 +46,7 @@ async def _tier_json(uow: Uow, tier: GameTier, pool: Pool) -> dict[str, Any]:
         {
             "id": p.id,
             "videos": p.videos_count,
+            "tries": p.tries_count,
             "name": label_of(p),
             "price_cents": await prize_value_cents(uow, p.videos_count),
             "chance": max(p.weight, 0) / total if total else 0.0,
@@ -99,7 +101,7 @@ async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
         for prize in pool.prizes:
             if prize.id == play.prize_id:
                 return label_of(prize), gems(ranks[prize.id], len(ranks))
-    return prize_name(play.videos_count), 0
+    return prize_name(play.videos_count, play.tries_count), 0
 
 
 async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
@@ -115,6 +117,7 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
         "game_id": play.game_id,
         "tier_id": play.tier_id,
         "videos": result.videos,
+        "won_tries": result.tries,  # tries the prize added; `tries` is the balance now
         "product_name": name,
         "price_cents": result.price_cents,
         "free": result.free,
