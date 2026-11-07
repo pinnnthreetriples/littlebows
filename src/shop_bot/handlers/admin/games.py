@@ -41,7 +41,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
     text = (
         "🍀 Зона удачи. В каждой игре у игрока одна бесплатная попытка в день — она "
         "обновляется в 00:00 по Москве; дальше он покупает попытки, цена одна на все игры. "
-        "Приз — число видео из архива.\n\n"
+        "Приз — число видео из архива или 🎟 дополнительная попытка.\n\n"
         f"Попытка: ⭐ {stars} · {usd(cents)}. Покупают пакетами по 1, 5 и 10.\n"
         "Напоминание «🍀 Бесплатная попытка снова доступна» приходит один раз в день тем, кто "
         "уже играл; каждый может отключить его у себя. Текст напоминания — в «🎨 Тексты и кнопки»."
@@ -76,7 +76,7 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
         [cb("✏️ Название игры", game_cb("title", game.id))],
     ]
     for prize in prizes:
-        line = prize_line(prize.videos_count, prize.weight, total, prize.title)
+        line = prize_line(prize.videos_count, prize.weight, total, prize.title, prize.tries_count)
         rows.append([cb(line, prize_cb("item", prize.id))])
     rows.append([cb("➕ Приз", game_cb("padd", game.id), "success")])
     rows.append([cb("⬅️ К зоне удачи", game_cb("list"))])
@@ -98,7 +98,7 @@ async def _title(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
 async def _prize_add(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
     text = (
         "🎁 Новый приз. Сколько видео получит игрок? Пришлите число от 0 до 1000; "
-        "0 — пустой приз («Пусто»)."
+        "0 — пустой приз («Пусто»). Или пришлите «попытка» — приз 🎟 одна дополнительная попытка."
     )
     return await ask(ctx, "prize_new_videos", text, game_cb("item", game.id), game_id=game.id)
 

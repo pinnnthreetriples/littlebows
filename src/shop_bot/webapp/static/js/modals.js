@@ -23,6 +23,14 @@ export function toast(msg) {
   toastTimer = setTimeout(() => g.to(t, { opacity: 0, duration: .3, onComplete: () => t.remove() }), 4000);
 }
 
+// The line under the prize: nothing won, a try on the balance (no videos are sent for it), or the
+// videos that are already in the chat.
+const sentLine = (res, empty, gotTry) => {
+  if (empty) return esc(T('В этот раз без видео — повезёт в следующий'));
+  if (gotTry) return '🎟 ' + esc(T('Попыток на балансе: {n}', { n: res.tries }));
+  return ICON.check + esc(T('Видео уже в чате с ботом'));
+};
+
 // opts: res (the play), onDone (back to the lobby).
 export function showWin({ res, onDone }) {
   const R = rar(res.rarity), ov = document.createElement('div');
@@ -32,12 +40,13 @@ export function showWin({ res, onDone }) {
   ov.setAttribute('role', 'dialog');
   ov.setAttribute('aria-label', T('Выигрыш'));
   ov.style.setProperty('--rc', R.c);
-  const empty = !res.videos;
+  const gotTry = res.won_tries > 0, empty = !res.videos && !gotTry;
   const acts = `<button class="btn btn-primary" id="lb">${empty ? T('Понятно') : T('Отлично')}</button>`;
   setHtml(ov, `<div class="rays"></div><div class="pc"><div class="gift" id="gift">${giftSVG(res.rarity)}</div>`
     + `<div class="rt ${res.rarity === 2 ? 'ep' : ''}">${esc(empty ? T('Не повезло') : R.n)}</div><div class="pn">${esc(res.product_name)}</div>`
-    + (empty ? '' : `<div class="pv">${TH('Цена в магазине {price}', { price: '<b id="pvv">$0.00</b>' })}</div>`)
-    + `<div class="sent">${empty ? esc(T('В этот раз без видео — повезёт в следующий')) : ICON.check + esc(T('Видео уже в чате с ботом'))}</div><div class="acts">${acts}</div></div>`);
+    + (empty || gotTry ? '' : `<div class="pv">${TH('Цена в магазине {price}', { price: '<b id="pvv">$0.00</b>' })}</div>`)
+    + (gotTry ? `<div class="pv"><b>${esc(T('🎟 +1 попытка'))}</b></div>` : '')
+    + `<div class="sent">${sentLine(res, empty, gotTry)}</div><div class="acts">${acts}</div></div>`);
   layer().appendChild(ov);
   const card = $('.pc', ov), lid = $('#glid', ov), gift = $('#gift', ov), rays = $('.rays', ov);
   rays.style.top = center(gift)[1] + 'px';
@@ -54,7 +63,7 @@ export function showWin({ res, onDone }) {
   if (!RM) g.to(gift, { y: -5, duration: 1.2, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 1.9 });
   g.from(card.querySelectorAll('.rt,.pn,.pv,.sent,.btn'), { y: 12, opacity: 0, stagger: .05, delay: .3, duration: .35, ease: 'power2.out' });
   const o = { v: 0 };
-  if (!empty) g.to(o, { v: res.price_cents / 100, duration: 1.2, delay: .45, ease: 'power2.out', onUpdate: () => { $('#pvv', ov).textContent = '$' + o.v.toFixed(2); } });
+  if (res.videos) g.to(o, { v: res.price_cents / 100, duration: 1.2, delay: .45, ease: 'power2.out', onUpdate: () => { $('#pvv', ov).textContent = '$' + o.v.toFixed(2); } });
   if (res.rarity >= 2 && !empty) flash();
   if (!empty) celebrate(res.rarity);
 

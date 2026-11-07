@@ -1,9 +1,10 @@
-"""One play of a game: the server draws the prize and gives the videos.
+"""One play of a game: the server draws the prize and gives the videos (or a try).
 
 A play uses the game's free try of the day first (one per game per shop day, see daily.py); with
 that spent it takes a bought try (`users.game_tries`, any game). With neither it raises NoTries
 and nothing happens. A free play is told apart by its `day`: the unique index lets a user have
-one per game per day, so a double tap or a second tab cannot take two."""
+one per game per day, so a double tap or a second tab cannot take two. A prize that is a try is
+added to `users.game_tries` in the same transaction: no order, no message in the chat."""
 
 import random
 import secrets
@@ -36,8 +37,9 @@ class NoTries(Notice):
 @dataclass(frozen=True)
 class PlayResult:
     play_id: int
-    order_id: int | None  # None: the prize was empty, no videos were sent
+    order_id: int | None  # None: no videos were sent (an empty prize or a try)
     videos: int
+    tries: int  # tries the prize added to the player's bought tries
     price_cents: int  # the prize at the price of «🎬 Купить видео»
     free: bool
     params: dict[str, Any]
@@ -70,6 +72,7 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
         play.id,
         play.order_id,
         play.videos_count,
+        play.tries_count,
         await prize_value_cents(uow, play.videos_count),
         play.free,
         dict(play.result),
@@ -168,12 +171,15 @@ async def _settle(
 ) -> PlayResult:
     """Gives the prize and records the play; `free_day` is set for the day's free try."""
     order = await _give_videos(uow, user, draw.prize.videos_count)
+    if draw.prize.tries_count > 0:
+        await uow.users.add_tries(user.id, draw.prize.tries_count)
     row = GamePlay(
         user_id=user.id,
         game_id=draw.game.id,
         tier_id=draw.tier.id,
         prize_id=draw.prize.id,
         videos_count=draw.prize.videos_count,
+        tries_count=draw.prize.tries_count,
         order_id=order.id if order else None,
         free=free_day is not None,
         day=free_day,

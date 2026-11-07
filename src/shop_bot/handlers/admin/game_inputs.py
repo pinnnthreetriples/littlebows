@@ -9,10 +9,10 @@ from shop_bot.handlers.admin.game_ask import (
     ask,
     game_cb,
     parse_price,
+    parse_prize,
     parse_prize_title,
     parse_stars,
     parse_title,
-    parse_videos,
     parse_weight,
     videos_word,
 )
@@ -49,13 +49,19 @@ async def on_try_price_usd(message: Message, ctx: Ctx, _payload: dict[str, Any])
 @on_input("prize_new_videos")
 async def on_prize_new_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     game = await get_game(ctx, int(payload["game_id"]))
-    videos = parse_videos(message.text or "")
+    videos, tries = parse_prize(message.text or "")
     text = (
-        f"Приз: {videos_word(videos)}. Какой у него вес? Шанс = вес / сумма весов игры.\n\n"
+        f"Приз: {videos_word(videos, tries)}. Какой у него вес? Шанс = вес / сумма весов игры.\n\n"
         "Пришлите целое число, например 30."
     )
     screen = await ask(
-        ctx, "prize_new_weight", text, game_cb("item", game.id), game_id=game.id, videos=videos
+        ctx,
+        "prize_new_weight",
+        text,
+        game_cb("item", game.id),
+        game_id=game.id,
+        videos=videos,
+        tries=tries,
     )
     await show(message, screen, ctx.bot)
 
@@ -64,7 +70,9 @@ async def on_prize_new_videos(message: Message, ctx: Ctx, payload: dict[str, Any
 async def on_prize_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     game = await get_game(ctx, int(payload["game_id"]))
     weight = parse_weight(message.text or "")
-    await editor.add_prize(ctx.uow, game, int(payload["videos"]), weight)
+    await editor.add_prize(
+        ctx.uow, game, int(payload["videos"]), weight, tries=int(payload["tries"])
+    )
     await finish_input(ctx)
     await show(message, await card_panel(ctx, game), ctx.bot)
 
@@ -72,7 +80,8 @@ async def on_prize_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any
 @on_input("prize_videos")
 async def on_prize_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     game, prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
-    await editor.edit_prize(ctx.uow, game, prize, videos=parse_videos(message.text or ""))
+    videos, tries = parse_prize(message.text or "")
+    await editor.edit_prize(ctx.uow, game, prize, videos=videos, tries=tries)
     await finish_input(ctx)
     await show(message, await prize_panel(ctx, prize), ctx.bot)
 

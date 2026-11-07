@@ -136,6 +136,23 @@ async def test_a_new_prize_shows_its_chance(
     assert [(p.videos_count, p.weight) for p in await _prizes(sessionmaker)][-1] == (4, 10)
 
 
+async def test_a_prize_can_be_a_try_and_switched_between_kinds(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _open_wheel(admin)
+    await _add_prize(admin, "попытка", "10")
+    assert "🎟 Попытка · вес 10 · 9.1%" in admin.buttons()
+    assert [(p.videos_count, p.tries_count) for p in await _prizes(sessionmaker)][-1] == (0, 1)
+    await admin.press("🎟 Попытка · вес 10 · 9.1%")
+    assert admin.text().startswith("🎁 🎟 Попытка · вес 10")
+    await admin.press("✏️ Приз")
+    await admin.say("3")  # videos instead of the try
+    assert [(p.videos_count, p.tries_count) for p in await _prizes(sessionmaker)][-1] == (3, 0)
+    await admin.press("✏️ Приз")
+    await admin.say("попытка")
+    assert [(p.videos_count, p.tries_count) for p in await _prizes(sessionmaker)][-1] == (0, 1)
+
+
 async def test_invalid_numbers_are_refused(admin: Chatter) -> None:
     await _open_wheel(admin)
     await admin.press("➕ Приз")
@@ -160,7 +177,7 @@ async def test_edit_videos_weight_and_delete_a_prize(
     await admin.press("✏️ Вес")
     await admin.say("94")
     assert admin.text().startswith("🎁 2 видео · вес 94 · 50.0%")  # 94 of 188
-    await admin.press("✏️ Видео")
+    await admin.press("✏️ Приз")
     await admin.say("0")
     assert admin.text().startswith("🎁 Пусто · вес 94 · 50.0%")
     await admin.press("🗑 Удалить приз")
@@ -211,10 +228,10 @@ async def test_a_wheel_keeps_two_sectors_and_an_enabled_game_a_prize_with_videos
     assert "не меньше 2 призов" in admin.alerts()[-1]
     assert len(await _prizes(sessionmaker)) == 2
     await admin.press("Нет")
-    await admin.press("✏️ Видео")
+    await admin.press("✏️ Приз")
     await admin.say("0")
     await admin.press("⬅️ К игре")
     await admin.press("10 видео · вес 1")
-    await admin.press("✏️ Видео")
+    await admin.press("✏️ Приз")
     await admin.say("0")
     assert "должен остаться приз с видео" in admin.text()

@@ -68,6 +68,16 @@ def parse_videos(raw: str, minimum: int = 0) -> int:
     return int(text)
 
 
+TRY_WORDS = ("попытка", "п", "try", "🎟")
+
+
+def parse_prize(raw: str) -> tuple[int, int]:
+    """What a prize gives, as (videos, tries): a number of videos (0: empty) or «попытка»."""
+    if raw.strip().lower() in TRY_WORDS:
+        return 0, 1
+    return parse_videos(raw), 0
+
+
 def plural(n: int, one: str, few: str, many: str) -> str:
     if n % 10 == 1 and n % 100 != 11:
         return one
@@ -80,9 +90,11 @@ def prizes_word(n: int) -> str:
     return f"{n} {plural(n, 'приз', 'приза', 'призов')}"
 
 
-def videos_word(n: int) -> str:
-    """The prize as the admin reads it: «3 видео», or «пусто» for 0."""
-    return f"{n} видео" if n > 0 else "пусто"
+def videos_word(n: int, tries: int = 0) -> str:
+    """The prize as the admin reads it: «3 видео», «🎟 попытка» or «пусто»."""
+    if n > 0:
+        return f"{n} видео"
+    return "🎟 попытка" if tries > 0 else "пусто"
 
 
 async def ask(ctx: Ctx, kind: str, text: str, cancel: str, **payload: object) -> Rendered:
@@ -100,10 +112,18 @@ def prize_cb(action: str, item_id: int = 0, page: int = 1, value: str = "") -> s
     return adm("gprize", action, item_id, page, value)
 
 
-def prize_line(videos: int, weight: int, total: int, title: str | None = None) -> str:
+def prize_line(
+    videos: int, weight: int, total: int, title: str | None = None, tries: int = 0
+) -> str:
     """A prize as the admin reads it: «1 видео · вес 22 · 22.0%», with its own name first."""
-    base = videos_word(videos)
-    name = f"{title} ({base})" if title else base.capitalize()
+    base = videos_word(videos, tries)
+    name = (
+        f"{title} ({base})"
+        if title
+        else "🎟 Попытка"
+        if tries > 0 and videos <= 0
+        else base.capitalize()
+    )
     return (
         f"{name} · вес {weight} · {weight / total * 100:.1f}%"
         if total
