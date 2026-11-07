@@ -7,7 +7,6 @@ import pytest
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import BASE, LANGS, catalog
 from shop_bot.webapp import static_files
@@ -60,7 +59,9 @@ def test_all_twelve_languages_are_covered() -> None:
 async def _player(maker: async_sessionmaker, lang: str | None) -> None:
     async with maker() as session:
         uow = Uow(session)
-        uow.add(User(id=PLAYER, first_name="Анна", lang=lang))
+        user = await uow.users.get(PLAYER)
+        assert user is not None
+        user.lang = lang
         await uow.commit()
 
 

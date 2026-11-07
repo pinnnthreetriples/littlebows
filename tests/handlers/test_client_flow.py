@@ -49,7 +49,11 @@ async def test_commands_menu_differs_for_admins(bot, config) -> None:
     assert [c.description for c in german_admin.commands] == ["🏠 Neu starten", "⚙️ Админка"]
 
 
-async def test_unknown_message_gets_hint(client: Chatter, admin: Chatter) -> None:
+async def test_unknown_message_gets_hint(client: Chatter, admin: Chatter, sessionmaker) -> None:
+    async with sessionmaker() as session:
+        user, _ = await Uow(session).users.touch(USER_ID, "tester", "Тест", None)
+        user.captcha_verified = True
+        await session.commit()
     await client.say("привет")
     assert any("нажмите /start" in t for t in _sent_to(client, USER_ID))
     await admin.say("🔥")

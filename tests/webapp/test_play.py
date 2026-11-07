@@ -64,6 +64,10 @@ async def test_the_videos_wait_until_the_page_shows_the_prize(
     await asyncio.sleep(0.05)  # the wheel still spins: nothing in the chat yet
     assert isinstance(bot.session, RecordingSession)
     assert not [c for c in bot.session.calls if type(c).__name__ == "SendMessage"]
+    async with sessionmaker() as session:
+        user, _ = await Uow(session).users.touch(PLAYER + 1, None, "Другой игрок", None)
+        user.captcha_verified = True
+        await session.commit()
     other = await web.post(
         "/api/play/shown", headers=auth(PLAYER + 1), json={"order_id": body["order_id"]}
     )

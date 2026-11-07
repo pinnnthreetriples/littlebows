@@ -18,7 +18,9 @@
     "support_sent": "✅ Message envoyé. La réponse vous arrivera sur Telegram.",
     "tries": "🎟 Essais de jeu\n\nChaque jour, chaque jeu offre un essai gratuit ; il se renouvelle à 00:00 heure de Moscou. Les essais achetés valent pour tous les jeux et n'expirent pas.\n\nCombien d'essais voulez-vous acheter ?",
     "tries_bought": "✅ Essais crédités !",
-    "luck_reminder": "🍀 Votre essai gratuit est de nouveau disponible"
+    "luck_reminder": "🍀 Votre essai gratuit est de nouveau disponible",
+    "captcha": "🔐 Envoyez les cinq chiffres de l’image pour continuer. Le code est valable 5 minutes.",
+    "captcha_locked": "Plus de tentatives. Attendez 5 minutes, puis envoyez /start pour une nouvelle image."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Retour",
@@ -180,6 +182,8 @@
     "Это доступно только администраторам.": "Réservé aux administrateurs.",
     "🍀 Попыток в подарок: {count}": "🍀 Essais offerts : {count}",
     "{h} ч {m} мин": "{h} h {m} min",
-    "{m} мин": "{m} min"
+    "{m} мин": "{m} min",
+    "Сначала пройдите проверку в боте: нажмите /start.": "Effectuez d’abord la vérification dans le bot : envoyez /start.",
+    "Неверный код. Попробуйте ещё раз.": "Code incorrect. Réessayez."
   }
 }

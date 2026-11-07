@@ -18,7 +18,9 @@
     "support_sent": "✅ Wiadomość wysłana. Odpowiedź przyjdzie do Ciebie w Telegramie.",
     "tries": "🎟 Próby w grach\n\nCodziennie w każdej grze jest jedna darmowa próba; odnawia się o 00:00 czasu moskiewskiego. Kupione próby działają w każdej grze i nie wygasają.\n\nIle prób chcesz kupić?",
     "tries_bought": "✅ Próby dodane!",
-    "luck_reminder": "🍀 Twoja darmowa próba jest znowu dostępna"
+    "luck_reminder": "🍀 Twoja darmowa próba jest znowu dostępna",
+    "captcha": "🔐 Wyślij pięć cyfr z obrazka, aby kontynuować. Kod jest ważny przez 5 minut.",
+    "captcha_locked": "Brak prób. Poczekaj 5 minut i wyślij /start, aby dostać nowy obrazek."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -180,6 +182,8 @@
     "Это доступно только администраторам.": "Tylko dla administratorów.",
     "🍀 Попыток в подарок: {count}": "🍀 Próby w prezencie: {count}",
     "{h} ч {m} мин": "{h} godz. {m} min",
-    "{m} мин": "{m} min"
+    "{m} мин": "{m} min",
+    "Сначала пройдите проверку в боте: нажмите /start.": "Najpierw przejdź weryfikację w bocie: wyślij /start.",
+    "Неверный код. Попробуйте ещё раз.": "Nieprawidłowy kod. Spróbuj ponownie."
   }
 }

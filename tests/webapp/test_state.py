@@ -153,14 +153,20 @@ async def test_free_available_flips_after_the_free_play_and_comes_back(
     assert wheel(await _state(web))["free_available"] is True
 
 
-async def test_a_new_telegram_user_is_registered_and_a_blocked_one_refused(
+async def test_a_new_user_needs_captcha_and_a_verified_blocked_user_is_refused(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     resp = await web.get("/api/state", headers=auth(555))
-    assert resp.status == 200
+    assert resp.status == 403 and (await resp.json())["error"] == "captcha_required"
+    async with sessionmaker() as session:
+        assert await Uow(session).users.get(555) is None
+        user, _ = await Uow(session).users.touch(555, None, "Тест", None)
+        await session.commit()
+    assert (await web.get("/api/state", headers=auth(555))).status == 403
     async with sessionmaker() as session:
         user = await Uow(session).users.get(555)
-        assert user is not None and user.source == "webapp"
+        assert user is not None
+        user.captcha_verified = True
         user.blocked = True
         await session.commit()
     assert (await web.get("/api/state", headers=auth(555))).status == 403

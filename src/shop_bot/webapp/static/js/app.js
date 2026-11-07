@@ -389,7 +389,10 @@ async function load() {
   try {
     applyState(await api.getState());
   } catch (e) {
-    setHtml(el, `<div class="retry"><div class="h1">${esc(T('Нет связи'))}</div><p class="sub">${esc(T('Не удалось загрузить игры. Проверьте интернет и попробуйте снова.'))}</p>`
+    const needsCaptcha = e instanceof api.ApiError && e.error === 'captcha_required';
+    const title = needsCaptcha ? e.message : T('Нет связи');
+    const detail = needsCaptcha ? '' : T('Не удалось загрузить игры. Проверьте интернет и попробуйте снова.');
+    setHtml(el, `<div class="retry"><div class="h1">${esc(title)}</div><p class="sub">${esc(detail)}</p>`
       + `<button class="btn btn-primary" id="rt">${esc(T('Повторить'))}</button></div>`);
     $('#rt').onclick = load;
     return;

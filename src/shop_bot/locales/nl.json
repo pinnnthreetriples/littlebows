@@ -18,7 +18,9 @@
     "support_sent": "✅ Bericht verzonden. Het antwoord komt naar je toe in Telegram.",
     "tries": "🎟 Pogingen in spellen\n\nElke dag heeft elk spel één gratis poging; die wordt om 00:00 Moskouse tijd vernieuwd. Gekochte pogingen gelden voor elk spel en vervallen niet.\n\nHoeveel pogingen wil je kopen?",
     "tries_bought": "✅ Pogingen bijgeschreven!",
-    "luck_reminder": "🍀 Je gratis poging is weer beschikbaar"
+    "luck_reminder": "🍀 Je gratis poging is weer beschikbaar",
+    "captcha": "🔐 Stuur de vijf cijfers uit de afbeelding om door te gaan. De code is 5 minuten geldig.",
+    "captcha_locked": "Geen pogingen over. Wacht 5 minuten en stuur /start voor een nieuwe afbeelding."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -180,6 +182,8 @@
     "Это доступно только администраторам.": "Alleen voor beheerders.",
     "🍀 Попыток в подарок: {count}": "🍀 Pogingen cadeau: {count}",
     "{h} ч {m} мин": "{h} u {m} min",
-    "{m} мин": "{m} min"
+    "{m} мин": "{m} min",
+    "Сначала пройдите проверку в боте: нажмите /start.": "Voltooi eerst de verificatie in de bot: stuur /start.",
+    "Неверный код. Попробуйте ещё раз.": "Onjuiste code. Probeer het opnieuw."
   }
 }

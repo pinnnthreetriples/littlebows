@@ -6,6 +6,7 @@ from aiogram.types import CallbackQuery, Message, PreCheckoutQuery, TelegramObje
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.middlewares.captcha import gate
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.i18n import guess, t, using
@@ -32,9 +33,12 @@ def _settles_payment(event: TelegramObject) -> bool:
 
 
 class ContextMiddleware(BaseMiddleware):
-    def __init__(self, sessionmaker: async_sessionmaker, config: Settings) -> None:
+    def __init__(
+        self, sessionmaker: async_sessionmaker, config: Settings, *, captcha: bool = False
+    ) -> None:
         self.sessionmaker = sessionmaker
         self.config = config
+        self.captcha = captcha
 
     async def __call__(self, handler: Handler, event: TelegramObject, data: dict[str, Any]) -> Any:
         user: User | None = data.get("event_from_user")
@@ -53,6 +57,15 @@ class ContextMiddleware(BaseMiddleware):
                 if record is not None and record.banned and not is_admin:
                     if not _settles_payment(event):
                         await _refuse(event)
+                        return None
+                if (
+                    self.captcha
+                    and user is not None
+                    and not is_admin
+                    and not _settles_payment(event)
+                ):
+                    if record is None or not record.captcha_verified:
+                        await gate(event, data, user)
                         return None
                 result = await handler(event, data)
             await uow.commit()

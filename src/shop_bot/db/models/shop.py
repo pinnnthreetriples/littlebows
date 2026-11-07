@@ -28,6 +28,7 @@ class User(Base):
     # An admin blocked the user: no bot, no games (middlewares/context.py, webapp/middleware.py).
     banned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     lang: Mapped[str | None] = mapped_column(String(8))  # None until the user picks one
+    captcha_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Bought game tries not played yet; usable in any game after the day's free try.
     game_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # «🍀 Бесплатная попытка снова доступна»: wanted by the user, and the shop-time date of the

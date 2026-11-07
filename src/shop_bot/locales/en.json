@@ -18,7 +18,9 @@
     "support_sent": "✅ Message sent. The reply will come to you in Telegram.",
     "tries": "🎟 Game tries\n\nEvery day each game has one free try; it renews at 00:00 Moscow time. Bought tries work in any game and never expire.\n\nHow many tries do you want to buy?",
     "tries_bought": "✅ Tries added!",
-    "luck_reminder": "🍀 Your free try is available again"
+    "luck_reminder": "🍀 Your free try is available again",
+    "captcha": "🔐 Send the five digits shown in the image to continue. The code is valid for 5 minutes.",
+    "captcha_locked": "No attempts left. Wait 5 minutes, then send /start for a new image."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -180,6 +182,8 @@
     "Это доступно только администраторам.": "This is for administrators only.",
     "🍀 Попыток в подарок: {count}": "🍀 Tries as a gift: {count}",
     "{h} ч {m} мин": "{h} h {m} min",
-    "{m} мин": "{m} min"
+    "{m} мин": "{m} min",
+    "Сначала пройдите проверку в боте: нажмите /start.": "First complete verification in the bot: send /start.",
+    "Неверный код. Попробуйте ещё раз.": "Incorrect code. Please try again."
   }
 }

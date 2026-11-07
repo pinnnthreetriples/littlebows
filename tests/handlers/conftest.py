@@ -11,6 +11,12 @@ from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, RecordingSession
 
 
+@pytest.fixture(autouse=True)
+def captcha_digits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The chat harness types the image's code like a new customer."""
+    monkeypatch.setattr("shop_bot.services.captcha.new_code", lambda: "37294")
+
+
 @pytest.fixture
 def config() -> Settings:
     return Settings(

@@ -18,6 +18,7 @@ async def _open_main(admin: Chatter) -> None:
 
 
 async def test_client_cannot_open_admin(client: Chatter) -> None:
+    await client.say("/start")
     await client.say("/admin")
     assert "🧾 Заказы" not in client.buttons()
     assert "нажмите /start" in client.text()

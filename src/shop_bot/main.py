@@ -34,7 +34,7 @@ def build_dispatcher(
     config: Settings, sessionmaker, stars_bot: Bot | None = None, storage: BaseStorage | None = None
 ) -> Dispatcher:
     dp = Dispatcher(storage=storage, config=config, stars_bot=stars_bot)
-    middleware = ContextMiddleware(sessionmaker, config)
+    middleware = ContextMiddleware(sessionmaker, config, captcha=True)
     dp.message.outer_middleware(middleware)
     dp.callback_query.outer_middleware(middleware)
     dp.include_router(build_router())

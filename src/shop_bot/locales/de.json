@@ -18,7 +18,9 @@
     "support_sent": "✅ Nachricht gesendet. Die Antwort kommt zu dir in Telegram.",
     "tries": "🎟 Spielversuche\n\nJeden Tag gibt es in jedem Spiel einen kostenlosen Versuch; er erneuert sich um 00:00 Uhr Moskauer Zeit. Gekaufte Versuche gelten für jedes Spiel und verfallen nicht.\n\nWie viele Versuche möchten Sie kaufen?",
     "tries_bought": "✅ Versuche gutgeschrieben!",
-    "luck_reminder": "🍀 Dein kostenloser Versuch ist wieder verfügbar"
+    "luck_reminder": "🍀 Dein kostenloser Versuch ist wieder verfügbar",
+    "captcha": "🔐 Sende die fünf Ziffern aus dem Bild, um fortzufahren. Der Code gilt 5 Minuten.",
+    "captcha_locked": "Keine Versuche mehr. Warte 5 Minuten und sende /start für ein neues Bild."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Zurück",
@@ -180,6 +182,8 @@
     "Это доступно только администраторам.": "Das ist nur für Administratoren.",
     "🍀 Попыток в подарок: {count}": "🍀 Versuche als Geschenk: {count}",
     "{h} ч {m} мин": "{h} Std. {m} Min.",
-    "{m} мин": "{m} Min."
+    "{m} мин": "{m} Min.",
+    "Сначала пройдите проверку в боте: нажмите /start.": "Bestätige dich zuerst im Bot: sende /start.",
+    "Неверный код. Попробуйте ещё раз.": "Falscher Code. Versuche es noch einmal."
   }
 }
