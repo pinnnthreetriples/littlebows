@@ -25,8 +25,8 @@ from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notices.ticker import run_ticker
 from shop_bot.services.seed import seed
+from shop_bot.services.stars_bot import PREVIOUS, StarsBot, resume_previous
 from shop_bot.services.stars_bot import SETTING as STARS_TOKEN_SETTING
-from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp.server import start_webapp
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -123,11 +123,13 @@ async def run() -> None:
     token = await stars_token(config, sessionmaker)
     if token:
         try:
-            stars.attach(Bot(token, default=DefaultBotProperties()))
+            await stars.attach(Bot(token, default=DefaultBotProperties()))
         except TokenValidationError as error:
             logger.error(
                 "The Stars bot token is malformed, the shop starts without Stars: %s", error
             )
+    async with sessionmaker() as session:
+        resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
     webapp = await start_webapp(config, sessionmaker, bot, stars)
     try:
         await dp.start_polling(bot)

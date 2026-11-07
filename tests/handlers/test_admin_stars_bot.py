@@ -1,20 +1,24 @@
 """«⚙️ Настройки» → «💳 Оплата»: the owner connects another Stars bot by its token, live."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
 from aiogram import Bot
-from aiogram.exceptions import TelegramUnauthorizedError
+from aiogram.exceptions import TelegramBadRequest, TelegramUnauthorizedError
 from aiogram.types import InlineKeyboardMarkup
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.handlers.admin import settings as settings_screen
 from shop_bot.main import build_dispatcher, stars_token
+from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import method_is_on
 from shop_bot.services.stars_bot import SETTING, StarsBot
-from tests.handlers.harness import Chatter, RecordingSession
+from tests.handlers.harness import ADMIN_ID, Chatter, RecordingSession
 
 NEW_TOKEN = "3:newbot"  # noqa: S105 - fake test token
 OLD_TOKEN = "2:stars"  # noqa: S105
@@ -25,7 +29,32 @@ CONNECT = "🔑 Подключить бота для звёзд"
 CHANGE = "🔑 Сменить бота для звёзд"
 
 
-class RevokedSession(RecordingSession):
+class TrackedSession(RecordingSession):
+    closed = False
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class UndeletableSession(RecordingSession):
+    """Telegram refuses to delete the message with the token (too old, no rights)."""
+
+    async def make_request(self, bot: Bot, method: Any, timeout: int | None = None) -> Any:
+        if type(method).__name__ == "DeleteMessage" and method.message_id == 77:
+            raise TelegramBadRequest(method=method, message="message can't be deleted")
+        return await super().make_request(bot, method, timeout)
+
+
+class SilentSession(RecordingSession):
+    """A Telegram that never answers getMe."""
+
+    async def make_request(self, bot: Bot, method: Any, timeout: int | None = None) -> Any:
+        if type(method).__name__ == "GetMe":
+            await asyncio.sleep(30)
+        return await super().make_request(bot, method, timeout)
+
+
+class RevokedSession(TrackedSession):
     async def make_request(self, bot: Bot, method: Any, timeout: int | None = None) -> Any:
         if type(method).__name__ == "GetMe":
             raise TelegramUnauthorizedError(method=method, message="Unauthorized")
@@ -40,7 +69,7 @@ def made() -> dict[str, Bot]:
 @pytest.fixture
 def stars(made: dict[str, Bot]) -> StarsBot:
     def make(token: str) -> Bot:
-        session = RevokedSession() if token == REVOKED_TOKEN else RecordingSession()
+        session = RevokedSession() if token == REVOKED_TOKEN else TrackedSession()
         made[token] = Bot(token, session=session)
         return made[token]
 
@@ -92,7 +121,7 @@ async def test_without_a_stars_bot_the_panel_offers_to_connect_one(admin: Chatte
 async def test_a_connected_stars_bot_is_shown_with_a_link_to_it(
     admin: Chatter, stars: StarsBot, made: dict[str, Bot]
 ) -> None:
-    stars.attach(Bot(OLD_TOKEN, session=RecordingSession()))
+    await stars.attach(Bot(OLD_TOKEN, session=RecordingSession()))
     assert stars.bot is not None
     made[OLD_TOKEN] = stars.bot
     await admin.say("/admin")
@@ -191,3 +220,61 @@ async def test_without_any_token_there_is_no_stars_bot(
     config: Settings, sessionmaker: async_sessionmaker
 ) -> None:
     assert await stars_token(config, sessionmaker) == ""
+
+
+async def test_the_same_bot_with_a_reissued_token_is_accepted(
+    admin: Chatter, stars: StarsBot, made: dict[str, Bot], sessionmaker: async_sessionmaker
+) -> None:
+    await _open_prompt(admin, CONNECT)
+    await admin.say("3:first-token")
+    await admin.press(CHANGE)
+    await admin.say("3:second-token")  # BotFather gave the same bot a new token
+    assert stars.bot is made["3:second-token"]
+    assert await _saved(sessionmaker) == "3:second-token"
+
+
+async def test_a_message_that_cannot_be_deleted_comes_with_a_warning(
+    dp, admin: Chatter, stars: StarsBot
+) -> None:
+    shaky = Bot(SHOP_BOT_TOKEN, session=UndeletableSession())
+    chatter = Chatter(dp, shaky, shaky.session, ADMIN_ID)  # type: ignore[arg-type]
+    try:
+        await _open_prompt(chatter, CONNECT)
+        await chatter.say(NEW_TOKEN, message_id=77)
+        assert "удалите его сами" in chatter.text()
+        assert "✅ Бот для оплаты звёздами подключён" in chatter.text()
+    finally:
+        await shaky.session.close()
+
+
+async def test_a_database_failure_keeps_the_old_bot_and_closes_the_new_one(
+    admin: Chatter,
+    stars: StarsBot,
+    made: dict[str, Bot],
+    sessionmaker: async_sessionmaker,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def broken(*_args: object) -> None:
+        raise SQLAlchemyError("database is locked")
+
+    await _open_prompt(admin, CONNECT)
+    monkeypatch.setattr(SettingsRepo, "set", broken)
+    await admin.say(NEW_TOKEN)
+    assert "Не удалось сохранить токен" in admin.text()
+    assert stars.bot is None and await _saved(sessionmaker) == ""
+    session: Any = made[NEW_TOKEN].session
+    assert session.closed
+
+
+async def test_the_panel_does_not_wait_for_a_silent_telegram(
+    admin: Chatter, stars: StarsBot, made: dict[str, Bot], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings_screen, "ME_SECONDS", 0.05)
+    silent = Bot(OLD_TOKEN, session=SilentSession())
+    made[OLD_TOKEN] = silent
+    await stars.attach(silent)
+    await admin.say("/admin")
+    for step in PAY:
+        await admin.press(step)
+    assert "Telegram не ответил, имя неизвестно" in admin.text()
+    assert CHANGE in admin.buttons() and not _links(admin)

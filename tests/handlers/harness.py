@@ -21,6 +21,7 @@ from aiogram.types import (
     SuccessfulPayment,
     Update,
     User,
+    WebhookInfo,
 )
 
 from shop_bot.handlers.ui import MENU_NOTE
@@ -66,6 +67,8 @@ class RecordingSession(BaseSession):
             return MessageId(message_id=next(self._ids))
         if name == "CreateInvoiceLink":
             return INVOICE_LINK
+        if name == "GetWebhookInfo":
+            return WebhookInfo(url="", has_custom_certificate=False, pending_update_count=0)
         return True
 
     def _message_for(self, method: TelegramMethod[Any]) -> Message:
