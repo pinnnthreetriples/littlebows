@@ -213,6 +213,8 @@ function startPayment({ url, method }) {
   if (method === 'stars') {
     try {
       tg.openInvoice(url, status => {
+        // An invoice of the stars bot the client would not open here: the link opens in the chat.
+        if (status === 'failed') { payWait = before; openLink(url); return; }
         if (status !== 'paid') return;
         haptic.notify('success');
         toast(T('Оплачено! Попытки начислены'));
