@@ -12,7 +12,8 @@ class Invoice(Base):
 
     status: "pending" (waiting for the money), "paid" (the money is in, the goods are not given
     yet: the background job keeps trying), "delivered" (given, exactly once), "expired" /
-    "cancelled" (closed unpaid; money that still arrives is honoured), "refunded" (Telegram took
+    "cancelled" (closed unpaid; a CryptoBot invoice stays "cancelled" until the provider has
+    deleted it, and money that still arrives is honoured), "refunded" (Telegram took
     the stars back before the goods were given), "failed" (the provider refused to make a link)."""
 
     __tablename__ = "invoices"

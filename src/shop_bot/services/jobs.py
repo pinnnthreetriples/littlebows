@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
-from shop_bot.services.checkout import CRYPTO_GRACE, provider
+from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.lifetime import deadline, utc_now
@@ -28,6 +28,7 @@ async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
             continue
         # Every write is committed right away: no SQLite write lock is held across HTTP calls.
         invoice_id, last_chance = invoice.id, now > deadline(invoice, minutes) + CRYPTO_GRACE
+        cancelled = invoice.status == "cancelled"
         try:
             done = await check_crypto(uow, client, invoice)
         except BadReply as error:
@@ -46,6 +47,10 @@ async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
             # is the invoice's own: shortening the setting never drops a live invoice.
             await uow.invoices.expire(invoice_id)
             await uow.commit()
+        elif done is None and cancelled:
+            # Still unpaid and still open at the provider: its deletion failed when the buyer
+            # left it, so it is tried again (it stays cancelled, and honoured, until it works).
+            await close_at_provider(uow, client, invoice)
 
 
 async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
