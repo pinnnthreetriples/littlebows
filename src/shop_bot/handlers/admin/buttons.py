@@ -73,7 +73,7 @@ async def card(ctx: Ctx, screen: Screen, button: Button) -> Rendered:
         f"Ряд {button.row + 1}, место {button.pos + 1}",
     ]
     rows: Rows = [
-        [cb("↑ Ряд выше", e("up", sid, bid)), cb("↓ Ряд ниже", e("down", sid, bid))],
+        [cb("↑ Выше", e("up", sid, bid)), cb("↓ Ниже", e("down", sid, bid))],
         [cb("← Левее", e("left", sid, bid)), cb("→ Правее", e("right", sid, bid))],
         [cb("⤴️ В ряд выше", e("join", sid, bid)), cb("⤵️ Отдельным рядом", e("split", sid, bid))],
     ]

@@ -23,7 +23,7 @@ async def test_full_access_is_a_placeholder_with_a_way_back(client: Chatter) -> 
     assert client.text() == "💎 Полный доступ\n\nСкоро здесь появятся тарифы."
     assert client.buttons() == ["Назад"]
     await client.press("Назад")
-    assert client.menu()[0] == ["🎬 Купить видео", "💎 Полный доступ"]
+    assert client.menu()[0] == ["🎬 Купить видео", "🍀 Зона удачи"]
 
 
 async def test_luck_zone_opens_the_games_screen(client: Chatter) -> None:
@@ -38,7 +38,7 @@ async def test_language_key_opens_the_picker_and_the_menu_returns(client: Chatte
     await client.tap("🌐 EN / RU")
     assert "🇬🇧 English" in client.buttons() and "🇷🇺 Русский" in client.buttons()
     await client.press("🇷🇺 Русский")
-    assert client.menu()[2] == ["💬 Поддержка", "🌐 EN / RU"]
+    assert client.menu()[2] == ["🌐 EN / RU", "💬 Поддержка"]
 
 
 async def test_a_key_works_in_the_middle_of_another_step(client: Chatter) -> None:
@@ -53,7 +53,7 @@ async def test_a_key_works_in_the_middle_of_another_step(client: Chatter) -> Non
 async def test_the_key_of_another_language_still_works(client: Chatter) -> None:
     client.auto_lang = "🇩🇪 Deutsch"
     await client.say("/start")
-    assert "💎 Voller Zugang" in client.menu()[0]
+    assert "💎 Voller Zugang" in client.menu()[1]
     await client.say("💎 Полный доступ")  # a keyboard shown before the language was changed
     assert client.text().startswith("💎 Voller Zugang")
 

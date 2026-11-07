@@ -74,7 +74,8 @@ def test_the_migration_holds_the_seeded_menu() -> None:
         for r, row in enumerate(SCREENS["main"]["rows"])
         for p, b in enumerate(row)
     ]
-    assert list(module.MAIN) == seeded
+    # The keys are the seeded ones; a later migration (main_menu_order) puts them in today's order.
+    assert sorted(b[2:] for b in module.MAIN) == sorted(b[2:] for b in seeded)
     assert module.NEW_MAIN_TEXT == SCREENS["main"]["text"]
 
 

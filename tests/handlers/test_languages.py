@@ -26,11 +26,11 @@ async def test_first_start_asks_the_language_then_speaks_it(
     assert set(LANGS.values()) <= set(client.buttons())
     await client.press("🇩🇪 Deutsch")
     assert client.text().startswith("Willkommen!")
-    assert "🍀 Glückszone" in client.menu()[1]
+    assert "🍀 Glückszone" in client.menu()[0]
     assert await _lang_of(sessionmaker, client.user_id) == "de"
 
     await client.say("Start")  # the choice is kept: the menu comes in German
-    assert "🍀 Glückszone" in client.menu()[1]
+    assert "🍀 Glückszone" in client.menu()[0]
     await client.tap("📂MEIN ARCHIV📂")
     assert client.text().startswith("📂MEIN ARCHIV📂")
 
@@ -51,7 +51,7 @@ async def test_language_is_changed_from_the_menu(client: Chatter) -> None:
     await client.tap("🌐 EN / RU")
     await client.press("🇸🇦 العربية")
     assert client.text().startswith("مرحبًا!")
-    assert "🍀 منطقة الحظ" in client.menu()[1]
+    assert "🍀 منطقة الحظ" in client.menu()[0]
 
 
 async def test_admin_edits_the_german_text_without_touching_russian(
@@ -84,7 +84,9 @@ async def test_admin_renames_a_button_in_one_language(
     await admin.press("3. 💬 Support")
     await admin.press("✏️ Текст")
     await admin.say("💬 Help")
-    help_button = next(b for b in (await _screen(sessionmaker, "main")).buttons if b.row == 2)
+    help_button = next(
+        b for b in (await _screen(sessionmaker, "main")).buttons if b.action == "sys:support"
+    )
     assert help_button.texts["en"]["text"] == "💬 Help"
     assert help_button.text == "💬 Поддержка"
 
@@ -100,4 +102,4 @@ async def test_a_language_without_its_own_text_falls_back_to_english(
     client.auto_lang = "🇵🇱 Polski"
     await client.say("/start")
     assert client.text().startswith("Welcome!")
-    assert "🍀 Strefa szczęścia" in client.menu()[1]  # the Polish button label is still there
+    assert "🍀 Strefa szczęścia" in client.menu()[0]  # the Polish button label is still there

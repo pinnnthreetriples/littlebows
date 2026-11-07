@@ -16,9 +16,9 @@ def _sent_to(chatter: Chatter, chat_id: int) -> list[str]:
 async def test_start_shows_main_menu(client: Chatter) -> None:
     await client.say("/start")
     assert client.menu() == [
-        ["🎬 Купить видео", "💎 Полный доступ"],
-        ["📂МОЙ АРХИВ📂", "🍀 Зона удачи"],
-        ["💬 Поддержка", "🌐 EN / RU"],
+        ["🎬 Купить видео", "🍀 Зона удачи"],
+        ["📂МОЙ АРХИВ📂", "💎 Полный доступ"],
+        ["🌐 EN / RU", "💬 Поддержка"],
     ]
     assert client.buttons() == []  # the menu is under the chat, not under the message
 

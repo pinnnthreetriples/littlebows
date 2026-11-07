@@ -20,12 +20,14 @@ def _locate(grid: Grid, button_id: int) -> tuple[int, int]:
 
 
 def move_row(grid: Grid, button_id: int, delta: int) -> Grid:
-    r, _ = _locate(grid, button_id)
+    """Moves one button to the row above or below: it trades places with the button there."""
+    r, p = _locate(grid, button_id)
     target = r + delta
     if not 0 <= target < len(grid):
         return grid
     grid = [row[:] for row in grid]
-    grid[r], grid[target] = grid[target], grid[r]
+    q = min(p, len(grid[target]) - 1)
+    grid[r][p], grid[target][q] = grid[target][q], grid[r][p]
     return grid
 
 

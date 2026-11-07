@@ -138,10 +138,13 @@ SCREENS: dict[str, dict] = {
         "rows": [
             [
                 b("🎬 Купить видео", "sys:videos", "success"),
+                b("🍀 Зона удачи", "sys:games", "success"),
+            ],
+            [
+                b("📂МОЙ АРХИВ📂", "sys:archive"),
                 b("💎 Полный доступ", "sys:full_access", "primary"),
             ],
-            [b("📂МОЙ АРХИВ📂", "sys:archive"), b("🍀 Зона удачи", "sys:games", "success")],
-            [b("💬 Поддержка", "sys:support"), b("🌐 EN / RU", "sys:language")],
+            [b("🌐 EN / RU", "sys:language"), b("💬 Поддержка", "sys:support")],
         ],
     },
     "games": {
