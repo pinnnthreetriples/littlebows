@@ -34,6 +34,13 @@ action listed in `SYS_LABELS`. Back/cancel buttons default to style `danger` and
 icon `5249324237650414347` (`back()` in seed_data). `tests/architecture/test_editable_screens.py`
 enforces this for `handlers/user`; its allowlist of older hardcoded screens only shrinks.
 
+## Mini App look
+
+The Mini App is built from the components in `src/shop_bot/webapp/DESIGN.md` (styles in
+`static/css/components.css`). Use them; do not restyle a control in place. A list to pick from is
+`mountSelect()` (`static/js/select.js`), never a native `<select>`. A new component is added to
+the CSS and to that file. `tests/architecture/test_miniapp_design.py` checks it.
+
 ## Before you push
 
 ```bash

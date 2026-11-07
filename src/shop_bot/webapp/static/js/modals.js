@@ -45,7 +45,7 @@ export function showWin({ res, onDone }) {
   setHtml(ov, `<div class="rays"></div><div class="pc"><div class="gift" id="gift">${giftSVG(res.rarity)}</div>`
     + `<div class="rt ${res.rarity === 2 ? 'ep' : ''}">${esc(empty ? T('Не повезло') : R.n)}</div><div class="pn">${esc(res.product_name)}</div>`
     + (empty || gotTry ? '' : `<div class="pv">${TH('Цена в магазине {price}', { price: '<b id="pvv">$0.00</b>' })}</div>`)
-    + (gotTry ? `<div class="pv"><b>${esc(T('🎟 +1 попытка'))}</b></div>` : '')
+    + (gotTry ? `<div class="pv"><b>${esc(T('🎟 Попытки: +{n}', { n: res.won_tries }))}</b></div>` : '')
     + `<div class="sent">${sentLine(res, empty, gotTry)}</div><div class="acts">${acts}</div></div>`);
   layer().appendChild(ov);
   const card = $('.pc', ov), lid = $('#glid', ov), gift = $('#gift', ov), rays = $('.rays', ov);

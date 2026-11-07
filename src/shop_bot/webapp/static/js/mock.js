@@ -12,7 +12,7 @@ const POOLS = {
 };
 const KINDS = [['wheel', 'Колесо фортуны'], ['dice', 'Кости'], ['mines', 'Сапёр']];
 const SUM_RANGE = [[2, 6], [7, 8], [9, 10], [11, 12]];
-const nameOf = (v, tries = 0) => (v ? v + ' видео' : tries ? '🎟 Попытка' : 'Пусто');
+const nameOf = (v, tries = 0) => (v ? v + ' видео' : tries > 1 ? '🎟 Попытки ×' + tries : tries ? '🎟 Попытка' : 'Пусто');
 const bad = message => new ApiError(400, { error: 'notice', message });
 
 let pid = 1;
@@ -109,7 +109,7 @@ const cleanTitle = t => {
 function editPrize(g, p, b) {
   const keep = { ...p };
   if ('videos' in b) p.videos = range(b.videos, 0, 100, 'Видео');
-  if ('tries' in b) p.tries = range(b.tries, 0, 1, 'Попытка');
+  if ('tries' in b) p.tries = range(b.tries, 0, 100, 'Попытка');
   if (p.videos && p.tries) {
     Object.assign(p, keep);
     throw bad('Приз даёт или видео, или попытку — не оба сразу.');
@@ -123,7 +123,7 @@ function editorCall(method, path, b) {
   let m = path.match(/^\/api\/admin\/games\/(\d+)\/prizes$/);
   if (m) {
     const g = M.games.find(x => x.id === +m[1]);
-    const prize = { id: pid++, videos: range(b.videos, 0, 100, 'Видео'), tries: range(b.tries || 0, 0, 1, 'Попытка'), weight: range(b.weight, 1, 10000, 'Вес'), title: cleanTitle(b.title) };
+    const prize = { id: pid++, videos: range(b.videos, 0, 100, 'Видео'), tries: range(b.tries || 0, 0, 100, 'Попытка'), weight: range(b.weight, 1, 10000, 'Вес'), title: cleanTitle(b.title) };
     if (prize.videos && prize.tries) throw bad('Приз даёт или видео, или попытку — не оба сразу.');
     g.prizes.push(prize);
     return { game: gameJson(g) };

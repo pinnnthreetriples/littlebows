@@ -91,9 +91,11 @@ def prizes_word(n: int) -> str:
 
 
 def videos_word(n: int, tries: int = 0) -> str:
-    """The prize as the admin reads it: «3 видео», «🎟 попытка» or «пусто»."""
+    """The prize as the admin reads it: «3 видео», «🎟 попытка», «🎟 попыток: 3» or «пусто»."""
     if n > 0:
         return f"{n} видео"
+    if tries > 1:
+        return f"🎟 попыток: {tries}"
     return "🎟 попытка" if tries > 0 else "пусто"
 
 
@@ -117,13 +119,12 @@ def prize_line(
 ) -> str:
     """A prize as the admin reads it: «1 видео · вес 22 · 22.0%», with its own name first."""
     base = videos_word(videos, tries)
-    name = (
-        f"{title} ({base})"
-        if title
-        else "🎟 Попытка"
-        if tries > 0 and videos <= 0
-        else base.capitalize()
-    )
+    if title:
+        name = f"{title} ({base})"
+    elif tries > 0 and videos <= 0:
+        name = "🎟 Попытка" if tries == 1 else f"🎟 Попыток: {tries}"
+    else:
+        name = base.capitalize()
     return (
         f"{name} · вес {weight} · {weight / total * 100:.1f}%"
         if total

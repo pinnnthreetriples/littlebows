@@ -4,9 +4,9 @@ and bought ones, the reminder switch and a play's result.
 The body of `state` (the contract of GET /api/state):
 
     games[]: id, kind, title (in the player's language), free_available, free_resets_in (seconds to 00:00 shop time),
-             tiers[]: id, level, title, prizes[]: id, videos, tries (1: the prize is a try, then
-             videos is 0), name (owner's own name in the player's language, else «Пусто» /
-             «N видео» / «🎟 Попытка»), price_cents (0 for a try), chance (0..1), rarity (0..3)
+             tiers[]: id, level, title, prizes[]: id, videos, tries (how many tries the prize adds,
+             then videos is 0), name (owner's own name in the player's language, else «Пусто» /
+             «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»), price_cents (0 for a try), chance (0..1), rarity (0..3)
     tries: balance (bought tries), price_cents, price_stars, packs[]: count, cents, stars
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name"""
