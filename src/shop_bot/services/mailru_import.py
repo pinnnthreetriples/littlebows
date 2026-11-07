@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
-from shop_bot.services.mailru_cloud import CloudError, MailruCloud
+from shop_bot.services.mailru_cloud import LOGIN_KEY, PASSWORD_KEY, CloudError, MailruCloud
 
 VIDEO_SUFFIXES = frozenset(
     {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg", ".3gp"}
@@ -38,6 +38,13 @@ class ImportReport:
         if self.stopped:
             lines.append(f"{self.stopped} Запустите импорт ещё раз: готовое не пропадёт.")
         return "\n".join(lines)
+
+
+async def account(uow: Uow) -> tuple[str, str] | None:
+    """The login and app password the admin saved in the settings; None until both are there."""
+    login = (await uow.settings.get(LOGIN_KEY)).strip()
+    password = (await uow.settings.get(PASSWORD_KEY)).strip()
+    return (login, password) if login and password else None
 
 
 def folder_path(raw: str) -> str:

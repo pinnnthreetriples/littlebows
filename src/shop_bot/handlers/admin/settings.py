@@ -154,7 +154,7 @@ async def groups_panel(ctx: Ctx) -> Rendered:
         [cb("💾 Резервная копия", adm("backup"))],
     ]
     if admins.is_main(ctx.config, ctx.user_id):
-        rows.append([cb("👮 Админы", adm("admins"))])
+        rows.append([cb("👮 Админы", adm("admins")), cb("☁️ Облако Mail.ru", adm("cloud"))])
     text = (
         "⚙️ Настройки.\n\n"
         f"🕒 Часовой пояс: {ctx.config.timezone} — по нему в 00:00 обновляется бесплатная попытка "

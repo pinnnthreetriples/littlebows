@@ -6,6 +6,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     broadcast,
     button_inputs,
     buttons,
+    cloud_settings,
     common,
     game_inputs,
     game_prizes,

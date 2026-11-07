@@ -15,6 +15,9 @@ CLIENT_ID = "cloud-win"
 PAGE = 500
 TIMEOUT = 30.0
 EXPIRED = (401, 403)
+# Where the admin's account is kept (table `settings`); the password stays out of the backup.
+LOGIN_KEY = "mailru_login"
+PASSWORD_KEY = "mailru_app_password"  # noqa: S105 - the name of a setting, not a password
 
 
 class CloudError(Exception):

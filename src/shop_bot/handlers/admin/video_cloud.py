@@ -15,7 +15,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.errors import Notice
 from shop_bot.services.mailru_cloud import CloudError, MailruCloud
-from shop_bot.services.mailru_import import folder_path, import_folder
+from shop_bot.services.mailru_import import account, folder_path, import_folder
 from shop_bot.services.render import Rendered, Rows
 
 logger = logging.getLogger(__name__)
@@ -35,11 +35,11 @@ def _back() -> Rows:
     return [[cb("⬅️ К видео", adm("videos"))]]
 
 
-def _credentials(ctx: Ctx) -> tuple[str, str]:
-    password = ctx.config.mailru_app_password
-    if not ctx.config.mailru_login or password is None:
-        raise Notice("Импорт выключен: в .env на сервере нет MAILRU_LOGIN и MAILRU_APP_PASSWORD.")
-    return ctx.config.mailru_login, password.get_secret_value()
+async def _credentials(ctx: Ctx) -> tuple[str, str]:
+    found = await account(ctx.uow)
+    if found is None:
+        raise Notice("Сначала укажите логин и пароль: Настройки → ☁️ Облако Mail.ru.")
+    return found
 
 
 async def _run(bot: Bot, maker: Any, chat_id: int, credentials: tuple[str, str], folder: str):
@@ -55,8 +55,7 @@ async def _run(bot: Bot, maker: Any, chat_id: int, credentials: tuple[str, str],
     await put_screen(bot, chat_id, panel(text, _back()))
 
 
-def _start(ctx: Ctx, folder: str) -> Rendered:
-    credentials = _credentials(ctx)
+def _start(ctx: Ctx, folder: str, credentials: tuple[str, str]) -> Rendered:
     if _tasks:
         raise Notice("Импорт уже идёт. Дождитесь отчёта.")
     task = asyncio.create_task(_run(ctx.bot, ctx.maker, ctx.user_id, credentials, folder))
@@ -68,12 +67,12 @@ def _start(ctx: Ctx, folder: str) -> Rendered:
 
 @section("videos_cloud")
 async def cloud_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    _credentials(ctx)
+    credentials = await _credentials(ctx)
     saved = await ctx.uow.settings.get(FOLDER_KEY)
     if data.action == "sync":
         if not saved:
             raise Notice("Папка ещё не выбрана: сначала запустите импорт.")
-        return _start(ctx, saved)
+        return _start(ctx, saved, credentials)
     note = f"Сейчас: {saved}\n\n" if saved else ""
     return await ask(ctx, "video_cloud", note + ASK, adm("videos"))
 
@@ -81,7 +80,7 @@ async def cloud_section(ctx: Ctx, data: AdmCb) -> Rendered:
 @on_input("video_cloud")
 async def on_folder(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
     folder = folder_path(message.text or "")
-    screen = _start(ctx, folder)
+    screen = _start(ctx, folder, await _credentials(ctx))
     await ctx.uow.settings.set(FOLDER_KEY, folder)
     await finish_input(ctx)
     await ctx.uow.flush()

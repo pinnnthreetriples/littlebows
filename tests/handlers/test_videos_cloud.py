@@ -4,23 +4,24 @@ import asyncio
 
 import pytest
 import respx
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.config import Settings
 from shop_bot.handlers.admin import video_cloud
-from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, Chatter
+from shop_bot.repos.uow import Uow
+from shop_bot.services.mailru_cloud import LOGIN_KEY, PASSWORD_KEY
+from tests.handlers.harness import ADMIN_ID, Chatter
 from tests.unit.mailru_fakes import LOGIN, PASSWORD, FakeCloud, file
 
 IMPORT = "☁️ Импорт из Облака"
 
 
-@pytest.fixture
-def config() -> Settings:
-    return Settings(
-        bot_token=TEST_TOKEN,
-        admin_ids=frozenset({ADMIN_ID}),
-        mailru_login=LOGIN,
-        mailru_app_password=PASSWORD,
-    )
+async def _account(maker: async_sessionmaker, *, password: str = PASSWORD) -> None:
+    """The login and app password the admin saved in the settings."""
+    async with maker() as session:
+        uow = Uow(session)
+        await uow.settings.set(LOGIN_KEY, LOGIN)
+        await uow.settings.set(PASSWORD_KEY, password)
+        await uow.commit()
 
 
 @pytest.fixture(autouse=True)
@@ -44,7 +45,10 @@ async def _open(admin: Chatter) -> None:
 
 
 @respx.mock
-async def test_the_folder_is_imported_and_can_be_refreshed(admin: Chatter) -> None:
+async def test_the_folder_is_imported_and_can_be_refreshed(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _account(sessionmaker)
     fake = FakeCloud({"/Видео": [file("/Видео", "a.mp4"), file("/Видео", "b.mp4")]})
     await _open(admin)
     assert "🔄" not in "".join(admin.buttons())
@@ -64,7 +68,10 @@ async def test_the_folder_is_imported_and_can_be_refreshed(admin: Chatter) -> No
 
 
 @respx.mock
-async def test_a_missing_folder_is_reported_to_the_admin(admin: Chatter) -> None:
+async def test_a_missing_folder_is_reported_to_the_admin(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _account(sessionmaker)
     FakeCloud({})
     await _open(admin)
     await admin.press(IMPORT)
@@ -74,7 +81,10 @@ async def test_a_missing_folder_is_reported_to_the_admin(admin: Chatter) -> None
 
 
 @respx.mock
-async def test_a_second_import_waits_for_the_first(admin: Chatter) -> None:
+async def test_a_second_import_waits_for_the_first(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _account(sessionmaker)
     FakeCloud({"/V": [file("/V", "a.mp4")]})
     await _open(admin)
     await admin.press(IMPORT)
@@ -85,11 +95,11 @@ async def test_a_second_import_waits_for_the_first(admin: Chatter) -> None:
     await asyncio.gather(*video_cloud._tasks)
 
 
-@pytest.mark.parametrize("login", [None, ""])
-async def test_without_the_account_in_env_the_import_says_so(
-    admin: Chatter, config: Settings, login: str | None
+@pytest.mark.parametrize("password", ["", "  "])
+async def test_without_the_account_in_the_settings_the_import_says_so(
+    admin: Chatter, sessionmaker: async_sessionmaker, password: str
 ) -> None:
-    config.mailru_login = login
+    await _account(sessionmaker, password=password)
     await _open(admin)
     await admin.press(IMPORT)
-    assert "MAILRU_LOGIN" in admin.alerts()[-1]
+    assert "Настройки → ☁️ Облако Mail.ru" in admin.alerts()[-1]
