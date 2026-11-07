@@ -8,7 +8,7 @@ from shop_bot.keyboards.callbacks import EditCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import append_plain, load_entities, utf16_len
 from shop_bot.services.i18n import screen_body
-from shop_bot.services.limits import fit_caption
+from shop_bot.services.limits import fit_caption, uses_caption
 from shop_bot.services.looks import apply_looks
 from shop_bot.services.render import EMPTY_TEXT, BtnSpec, Rendered, Rows, build_rows
 
@@ -61,7 +61,9 @@ async def compose(
     rows = build_rows(buttons, arg, slots or {})
     if admin:
         rows.extend(admin_colored(admin_rows if admin_rows is not None else [admin_row(screen.id)]))
-    fitted = fit_caption(text or ("" if final_photo else EMPTY_TEXT), final_photo is not None)
+    fitted = fit_caption(
+        text or ("" if final_photo else EMPTY_TEXT), uses_caption(key, final_photo)
+    )
     size = utf16_len(fitted)
     kept = [e for e in entities if e.offset + e.length <= size] if text else []
     rendered = Rendered(text=fitted, entities=kept, photo=final_photo, rows=rows)

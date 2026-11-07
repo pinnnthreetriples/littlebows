@@ -29,6 +29,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    targets = "SELECT id FROM screens WHERE key IN ('captcha', 'captcha_locked')"
+    op.execute(f"DELETE FROM buttons WHERE screen_id IN ({targets})")
+    op.execute(f"DELETE FROM screen_versions WHERE screen_id IN ({targets})")
     op.execute("DELETE FROM screens WHERE key IN ('captcha', 'captcha_locked')")
     op.drop_table("user_captchas")
     with op.batch_alter_table("users") as batch:

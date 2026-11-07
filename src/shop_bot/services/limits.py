@@ -5,6 +5,11 @@ TEXT_LIMIT = 4096
 BUTTON_TEXT_LIMIT = 64
 
 
+def uses_caption(key: str, photo: str | None) -> bool:
+    # CAPTCHA has a generated photo rather than a stored Telegram file ID.
+    return bool(photo) or key == "captcha"
+
+
 def text_problem(text: str, with_photo: bool) -> str | None:
     limit = CAPTION_LIMIT if with_photo else TEXT_LIMIT
     size = utf16_len(text)

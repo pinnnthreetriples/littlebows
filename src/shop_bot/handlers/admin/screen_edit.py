@@ -12,7 +12,7 @@ from shop_bot.keyboards.callbacks import AdmCb, EditCb
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import LANGS, current, screen_body, set_screen_body
-from shop_bot.services.limits import text_problem
+from shop_bot.services.limits import text_problem, uses_caption
 from shop_bot.services.notices.rules import SCREEN_PREFIX
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -67,7 +67,7 @@ async def on_screen_text(message: Message, ctx: Ctx, payload: dict[str, Any]) ->
     entities = message.entities or message.caption_entities
     if text.strip() in {"-", "—"}:
         text, entities = "", None
-    problem = text_problem(text, with_photo=bool(screen.photo_file_id))
+    problem = text_problem(text, with_photo=uses_caption(screen.key, screen.photo_file_id))
     if problem:
         raise Notice(problem)
     pending = _pending_from(screen) | {"text": text, "entities": dump_entities(entities)}
