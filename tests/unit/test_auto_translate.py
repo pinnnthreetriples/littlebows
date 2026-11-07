@@ -129,7 +129,8 @@ async def test_a_button_label_is_translated_as_a_plain_string(
     async with sessionmaker() as session:
         saved = await Uow(session).screens.button(button.id)
     assert saved is not None
-    assert saved.texts["de"] == f"de: {button.text}"
+    emoji, words = button.text.split(" ", 1)  # «🎬 Купить видео»: the emoji is not sent
+    assert saved.texts["de"] == f"{emoji} de: {words}"
 
 
 async def test_notice_lines_keep_their_placeholders(
@@ -145,7 +146,7 @@ async def test_notice_lines_keep_their_placeholders(
     async with sessionmaker() as session:
         saved = await Uow(session).notices.get(notice_id)
     assert saved is not None
-    assert saved.line_texts["de"]["code_line"]["text"] == "de: 🎟 Ваш промокод: {code}"
+    assert saved.line_texts["de"]["code_line"]["text"] == "🎟 de: Ваш промокод: {code}"
 
 
 async def test_translate_everything_again_reports_and_stops_when_the_limit_is_spent(

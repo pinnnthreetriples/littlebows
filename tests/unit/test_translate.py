@@ -124,6 +124,16 @@ async def test_text_without_letters_is_copied_without_asking(config: Settings) -
 
 
 @respx.mock
+async def test_emoji_at_the_edges_are_kept_and_never_sent(config: Settings) -> None:
+    route = respx.get(MM).mock(side_effect=_answer)
+    result = await translate.translate_all("Папка📁", config=config, langs=["de"])
+    assert result["de"]["text"] == "de: Папка📁"
+    result = await translate.translate_all("🌐 Язык ", config=config, langs=["de"])
+    assert result["de"]["text"] == "🌐 de: Язык "
+    assert [call.request.url.params["q"] for call in route.calls] == ["Папка", "Язык"]
+
+
+@respx.mock
 async def test_a_failed_request_is_retried_once(config: Settings) -> None:
     def flaky(request: httpx.Request) -> httpx.Response:
         if not route.called:
