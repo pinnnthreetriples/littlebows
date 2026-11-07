@@ -20,6 +20,7 @@ the callers."""
 import asyncio
 import html
 import logging
+import unicodedata
 from collections.abc import Coroutine
 from typing import Any
 
@@ -201,6 +202,21 @@ async def _one_language(
     return {"text": out, "entities": moved(entities, ids, places)}
 
 
+def _decor(char: str) -> bool:
+    """An emoji, a symbol or a space: the engine drops or moves these, so they are not sent."""
+    return char.isspace() or unicodedata.category(char)[0] in "SM" or char in "‍️"
+
+
+def _edges(text: str) -> tuple[str, str, str]:
+    """`text` as (the emoji and spaces before the words, the words, the ones after them)."""
+    start, end = 0, len(text)
+    while start < end and _decor(text[start]):
+        start += 1
+    while end > start and _decor(text[end - 1]):
+        end -= 1
+    return text[:start], text[start:end], text[end:]
+
+
 async def translate_all(
     text: str,
     entities: list[Entity] | None = None,
@@ -219,9 +235,13 @@ async def translate_all(
     sem = asyncio.Semaphore(PARALLEL)
     base = config.mymemory_api_base.rstrip("/") + "/"
 
+    # A plain label («🎬 Купить видео», «Папка📁»): its emoji stay where the owner put them.
+    head, core, tail = _edges(text) if not raw else ("", text, "")
+
     async def one(client: httpx.AsyncClient, lang: str) -> dict[str, Any]:
         async with sem:
-            return await _one_language(client, text, raw, lang, config.mymemory_email)
+            done = await _one_language(client, core, raw, lang, config.mymemory_email)
+        return {**done, "text": head + done["text"].strip() + tail} if head or tail else done
 
     async with httpx.AsyncClient(base_url=base, timeout=TIMEOUT) as client:
         outcomes = await asyncio.gather(
