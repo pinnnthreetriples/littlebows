@@ -13,6 +13,9 @@ class VideoLink(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     url: Mapped[str] = mapped_column(String(512), unique=True)
+    # Where the file lies in the admin's Mail.ru Cloud, when the link came from «Импорт из
+    # Облака»: the next import skips what it already has.
+    cloud_path: Mapped[str | None] = mapped_column(String(1024), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

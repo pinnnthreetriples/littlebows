@@ -15,6 +15,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services.mailru_cloud import PASSWORD_KEY
 from shop_bot.services.stars_bot import SECRET_KEYS
 
 logger = logging.getLogger(__name__)
@@ -32,9 +33,10 @@ def _snapshot(source: Path) -> bytes:
         closing(sqlite3.connect(":memory:")) as target,
     ):
         conn.backup(target)
-        # The archive goes to every admin and may be restored elsewhere: no bot tokens in it.
-        marks = ", ".join("?" * len(SECRET_KEYS))
-        target.execute(f"DELETE FROM settings WHERE key IN ({marks})", SECRET_KEYS)  # noqa: S608
+        # The archive goes to every admin and may be restored elsewhere: no bot tokens or passwords in it.
+        secrets = (*SECRET_KEYS, PASSWORD_KEY)
+        marks = ", ".join("?" * len(secrets))
+        target.execute(f"DELETE FROM settings WHERE key IN ({marks})", secrets)  # noqa: S608
         target.commit()
         return bytes(target.serialize())
 
