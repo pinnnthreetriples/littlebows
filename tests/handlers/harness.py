@@ -16,6 +16,7 @@ from aiogram.types import (
     MessageId,
     PhotoSize,
     PreCheckoutQuery,
+    RefundedPayment,
     ReplyKeyboardMarkup,
     SuccessfulPayment,
     Update,
@@ -177,6 +178,23 @@ class Chatter:
             chat=Chat(id=self.user_id, type="private"),
             from_user=self._user(),
             successful_payment=payment,
+        )
+        await self._feed(message=message)
+
+    async def refund_stars(self, payload: str, total: int, charge_id: str) -> None:
+        """Telegram's service message that took the stars back (it reaches the stars bot)."""
+        refund = RefundedPayment(
+            currency="XTR",
+            total_amount=total,
+            invoice_payload=payload,
+            telegram_payment_charge_id=charge_id,
+        )
+        message = Message(
+            message_id=1,
+            date=datetime.now(),
+            chat=Chat(id=self.user_id, type="private"),
+            from_user=self._user(),
+            refunded_payment=refund,
         )
         await self._feed(message=message)
 
