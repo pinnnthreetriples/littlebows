@@ -46,9 +46,11 @@ async def _period_lines(ctx: Ctx, period: str, now: datetime) -> list[str]:
     stats, since = ctx.uow.stats, since_of(period, now, ctx.config.tz)
     revenue = await stats.revenue(since)
     free, paid = await stats.plays(since)
+    refunded = await stats.refunded_stars(since)
     return [
         f"За период «{PERIODS[period]}»",
         *[f"{label}: {money(revenue.get(kind, Money()))}" for kind, label in GOODS],
+        *([f"↩️ Возвращено Stars (не в выручке): ⭐ {refunded}"] if refunded else []),
         f"🎬 Выдано видео: {await stats.videos_issued(since)}",
         f"🎮 Игр: {free + paid} (бесплатных {free}, за попытки {paid})",
         f"🏷 Использовано промокодов: {await stats.promo_uses(since)}",

@@ -1,16 +1,29 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, func, select, union
+from sqlalchemy import ColumnElement, Select, exists, func, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.shop import PromoUse, User
+from shop_bot.db.models.shop import PromoUse, StarsPayment, User
 from shop_bot.db.models.videos import VideoIssue
 
 # Invoices whose money is in (refunded ones are out). "promo" invoices cost nothing.
 PAID = ("paid", "delivered")
+
+
+def _refunded() -> ColumnElement[bool]:
+    """The invoice's Stars were taken back. After delivery the invoice stays "delivered" (the
+    goods cannot be taken back); only its Stars payment says "refunded"."""
+    return exists().where(
+        StarsPayment.charge_id == Invoice.stars_charge_id, StarsPayment.status == "refunded"
+    )
+
+
+def _kept() -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+    """Paid invoices whose money is still ours: what revenue and purchases are made of."""
+    return Invoice.status.in_(PAID), ~_refunded()
 
 
 @dataclass(frozen=True)
@@ -38,7 +51,7 @@ class StatsRepo:
     async def active_users(self, since: datetime | None) -> int:
         """People who played or paid in the period: the bot keeps no other trace of activity."""
         played = select(GamePlay.user_id)
-        paid = select(Invoice.user_id).where(Invoice.status.in_(PAID))
+        paid = select(Invoice.user_id).where(*_kept())
         if since is not None:
             played = played.where(GamePlay.created_at >= since)
             paid = paid.where(func.coalesce(Invoice.paid_at, Invoice.created_at) >= since)
@@ -53,7 +66,7 @@ class StatsRepo:
             func.coalesce(func.sum(Invoice.stars), 0),
             func.coalesce(func.sum(Invoice.cents), 0),
             Invoice.method,
-        ).where(Invoice.status.in_(PAID), Invoice.method.in_(("stars", "cryptobot")))
+        ).where(*_kept(), Invoice.method.in_(("stars", "cryptobot")))
         if since is not None:
             stmt = stmt.where(paid_at >= since)
         found: dict[str, Money] = {}
@@ -63,6 +76,15 @@ class StatsRepo:
             part = Money(stars=int(stars)) if method == "stars" else Money(cents=int(cents))
             found[kind] = found.get(kind, Money()) + part
         return found
+
+    async def refunded_stars(self, since: datetime | None) -> int:
+        """Stars Telegram took back (before or after the goods were given), by payment date."""
+        stmt = select(func.coalesce(func.sum(Invoice.stars), 0)).where(
+            _refunded(), Invoice.method == "stars"
+        )
+        if since is not None:
+            stmt = stmt.where(func.coalesce(Invoice.paid_at, Invoice.created_at) >= since)
+        return await self._count(stmt)
 
     async def videos_issued(self, since: datetime | None) -> int:
         stmt = select(func.count()).select_from(VideoIssue)
@@ -88,7 +110,7 @@ class StatsRepo:
         """(paid purchases, what the user paid) of one user."""
         stmt = select(Invoice.stars, Invoice.cents, Invoice.method).where(
             Invoice.user_id == user_id,
-            Invoice.status.in_(PAID),
+            *_kept(),
             Invoice.method.in_(("stars", "cryptobot")),
         )
         rows = (await self.session.execute(stmt)).all()
