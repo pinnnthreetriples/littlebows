@@ -119,7 +119,7 @@ def test_the_bot_admin_reads_a_try_prize() -> None:
     with pytest.raises(Notice):
         parse_prize("много")
     assert videos_word(0, 1) == "🎟 попытка" and videos_word(2, 0) == "2 видео"
-    assert prize_line(0, 4, 8, None, 1) == "🎟 попытка · вес 4 · 50.0%"
+    assert prize_line(0, 4, 8, None, 1) == "🎟 Попытка · вес 4 · 50.0%"
 
 
 async def test_the_editor_keeps_videos_and_a_try_apart(uow: Uow) -> None:

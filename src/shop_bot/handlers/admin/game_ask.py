@@ -117,7 +117,13 @@ def prize_line(
 ) -> str:
     """A prize as the admin reads it: «1 видео · вес 22 · 22.0%», with its own name first."""
     base = videos_word(videos, tries)
-    name = f"{title} ({base})" if title else base[0].upper() + base[1:]
+    name = (
+        f"{title} ({base})"
+        if title
+        else "🎟 Попытка"
+        if tries > 0 and videos <= 0
+        else base.capitalize()
+    )
     return (
         f"{name} · вес {weight} · {weight / total * 100:.1f}%"
         if total
