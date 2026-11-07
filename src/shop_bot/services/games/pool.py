@@ -15,11 +15,14 @@ class Pool:
     drawable: list[GamePrize]
 
     def worth_playing(self) -> bool:
+        """Something to open the game for: a drawable prize of videos. A try prize alone does not
+        count (and the editor keeps a prize of videos in an enabled game): a game that only hands
+        out tries while the archive is empty would just recycle the player's tries."""
         return any(p.weight > 0 and p.videos_count > 0 for p in self.drawable)
 
     def ranks(self) -> dict[int, int]:
-        """The place of each prize by number of videos: 0 the smallest."""
-        return price_ranks({p.id: p.videos_count for p in self.prizes})
+        """The place of each prize by value: 0 the smallest. Empty, then a try, then videos."""
+        return price_ranks({p.id: p.videos_count * 2 + bool(p.tries_count) for p in self.prizes})
 
 
 async def drawable_prizes(uow: Uow, prizes: list[GamePrize]) -> list[GamePrize]:

@@ -17,6 +17,7 @@ from shop_bot.webapp.api import body_of
 from shop_bot.webapp.keys import CONFIG, MAKER, UOW
 
 VIDEOS = (0, 100)
+TRIES = (0, 1)  # the prize is a try or not
 WEIGHT = (1, 10_000)
 TITLE_MAX = 40
 STARS = (1, 100_000)
@@ -69,7 +70,7 @@ async def get_editor(request: web.Request) -> web.Response:
 async def add_prize(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
     game = await _game(uow, request)
-    _known(body, "videos", "weight", "title")
+    _known(body, "videos", "tries", "weight", "title")
     if not {"videos", "weight"} <= set(body):
         raise Notice(BAD)
     title = _title(body.get("title"))
@@ -78,6 +79,7 @@ async def add_prize(request: web.Request) -> web.Response:
         game,
         _int(body, "videos", VIDEOS, "Видео"),
         _int(body, "weight", WEIGHT, "Вес"),
+        tries=_int(body, "tries", TRIES, "Попытка") if "tries" in body else 0,
     )
     if title:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
@@ -97,11 +99,12 @@ async def patch_game(request: web.Request) -> web.Response:
 async def patch_prize(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
     game, prize = await editor.prize_of(uow, _id(request, "prize_id"))
-    _known(body, "videos", "weight", "title")
+    _known(body, "videos", "tries", "weight", "title")
     videos = _int(body, "videos", VIDEOS, "Видео") if "videos" in body else None
     weight = _int(body, "weight", WEIGHT, "Вес") if "weight" in body else None
+    tries = _int(body, "tries", TRIES, "Попытка") if "tries" in body else None
     title = _title(body["title"]) if "title" in body else prize.title
-    await editor.edit_prize(uow, game, prize, videos, weight)
+    await editor.edit_prize(uow, game, prize, videos, weight, tries)
     if "title" in body:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
     return _game_answer(await game_json(uow, game))

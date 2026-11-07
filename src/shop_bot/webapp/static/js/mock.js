@@ -1,24 +1,25 @@
 // The mock server (?mock=1 or no Telegram initData): the same contract as the bot's /api, kept in
-// memory, so the page runs from any static server. Prizes are numbers of videos; the editor's
+// memory, so the page runs from any static server. Prizes are numbers of videos or a try (`tries`:
+// 1; the third number of a POOLS row marks it); the editor's
 // endpoints work on the same pools, so an edit changes the wheel at once.
 import { ApiError } from './errors.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const POOLS = {
-  wheel: [[0, 50], [1, 22], [1, 12], [2, 6], [2, 4], [3, 3], [5, 2], [10, 1]],
-  dice: [[0, 50], [1, 30], [2, 12], [3, 5], [5, 2], [10, 1]],
-  mines: [[0, 55], [1, 32], [3, 11], [10, 2]],
+  wheel: [[0, 40], [0, 10, 1], [1, 22], [1, 12], [2, 6], [2, 4], [3, 3], [5, 2], [10, 1]],
+  dice: [[0, 45], [0, 5, 1], [1, 30], [2, 12], [3, 5], [5, 2], [10, 1]],
+  mines: [[0, 50], [0, 5, 1], [1, 32], [3, 11], [10, 2]],
 };
 const KINDS = [['wheel', 'Колесо фортуны'], ['dice', 'Кости'], ['mines', 'Сапёр']];
 const SUM_RANGE = [[2, 6], [7, 8], [9, 10], [11, 12]];
-const nameOf = v => (v ? v + ' видео' : 'Пусто');
+const nameOf = (v, tries = 0) => (v ? v + ' видео' : tries ? '🎟 Попытка' : 'Пусто');
 const bad = message => new ApiError(400, { error: 'notice', message });
 
 let pid = 1;
 const M = {
   games: KINDS.map(([kind, title], i) => ({
     id: i + 1, kind, title, enabled: true, free: true,
-    prizes: POOLS[kind].map(([videos, weight]) => ({ id: pid++, videos, weight, title: null })),
+    prizes: POOLS[kind].map(([videos, weight, tries = 0]) => ({ id: pid++, videos, tries, weight, title: null })),
   })),
   seen: new Map(), tries: 2, reminder: true, reminderOn: true, stars: 25, cents: 50,
 };
@@ -29,12 +30,13 @@ let mockPlayId = 0;
 const total = g => g.prizes.reduce((s, p) => s + p.weight, 0);
 // rarity 0..3 by the place of the prize among the pool's by videos, as the server does it
 function rarityOf(g, p) {
-  const order = [...g.prizes].sort((a, b) => a.videos - b.videos || a.id - b.id);
+  const value = q => q.videos * 2 + (q.tries ? 1 : 0);
+  const order = [...g.prizes].sort((a, b) => value(a) - value(b) || a.id - b.id);
   const n = order.length, rank = order.indexOf(p);
   return Math.min(3, Math.floor((n > 1 ? rank / (n - 1) : .5) * 4));
 }
 const prizeJson = (g, p) => ({
-  id: p.id, videos: p.videos, weight: p.weight, title: p.title, name: p.title || nameOf(p.videos),
+  id: p.id, videos: p.videos, tries: p.tries, weight: p.weight, title: p.title, name: p.title || nameOf(p.videos, p.tries),
   price_cents: p.videos * 100, chance: p.weight / total(g), rarity: rarityOf(g, p),
 });
 const publicGame = g => ({
@@ -71,9 +73,10 @@ function mockPlay(b) {
   let r = Math.random() * total(game), idx = game.prizes.findIndex(p => (r -= p.weight) < 0);
   if (idx < 0) idx = 0;
   const prize = prizeJson(game, game.prizes[idx]);
+  M.tries += prize.tries;
   const res = {
     play_id: ++mockPlayId, game_id: game.id, tier_id: game.id, order_id: prize.videos ? 100 + mockPlayId : null,
-    videos: prize.videos, product_name: prize.name, price_cents: prize.price_cents, free,
+    videos: prize.videos, won_tries: prize.tries, product_name: prize.name, price_cents: prize.price_cents, free,
     tries: M.tries, rarity: prize.rarity, params: mockParams(game.kind, idx, prize.rarity),
   };
   M.seen.set(b.request_id, res);
@@ -107,6 +110,11 @@ const cleanTitle = t => {
 function editPrize(g, p, b) {
   const keep = { ...p };
   if ('videos' in b) p.videos = range(b.videos, 0, 100, 'Видео');
+  if ('tries' in b) p.tries = range(b.tries, 0, 1, 'Попытка');
+  if (p.videos && p.tries) {
+    Object.assign(p, keep);
+    throw bad('Приз даёт или видео, или попытку — не оба сразу.');
+  }
   if ('weight' in b) p.weight = range(b.weight, 1, 10000, 'Вес');
   if ('title' in b) p.title = cleanTitle(b.title);
   if (g.enabled && !playable(g)) { Object.assign(p, keep); throw bad('Нельзя: в включённой игре должен остаться приз с видео.'); }
@@ -116,7 +124,9 @@ function editorCall(method, path, b) {
   let m = path.match(/^\/api\/admin\/games\/(\d+)\/prizes$/);
   if (m) {
     const g = M.games.find(x => x.id === +m[1]);
-    g.prizes.push({ id: pid++, videos: range(b.videos, 0, 100, 'Видео'), weight: range(b.weight, 1, 10000, 'Вес'), title: cleanTitle(b.title) });
+    const prize = { id: pid++, videos: range(b.videos, 0, 100, 'Видео'), tries: range(b.tries || 0, 0, 1, 'Попытка'), weight: range(b.weight, 1, 10000, 'Вес'), title: cleanTitle(b.title) };
+    if (prize.videos && prize.tries) throw bad('Приз даёт или видео, или попытку — не оба сразу.');
+    g.prizes.push(prize);
     return { game: gameJson(g) };
   }
   if ((m = path.match(/^\/api\/admin\/games\/(\d+)$/))) {
