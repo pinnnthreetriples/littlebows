@@ -2,8 +2,9 @@
 import * as api from './api.js';
 import { initFx, RM } from './fx.js';
 import { SFX, haptic, unlock } from './sfx.js';
-import { ART, ICON } from './art.js';
-import { $, esc, setHtml, rar, tierBg, HINT, wait, uuid, until } from './ui.js';
+import { ART, ICON, ticketSvg } from './art.js';
+import { $, esc, setHtml, tierBg, HINT, wait, uuid, until } from './ui.js';
+import { prizeBlock } from './prizes.js';
 import { showWin, showBuy, toast } from './modals.js';
 import { T, TH, setUi } from './i18n.js';
 import * as editor from './editor.js';
@@ -12,21 +13,17 @@ import * as dice from './games/dice.js';
 import * as mines from './games/mines.js';
 
 const g = window.gsap;
+const TICKET = ticketSvg('#fff', 'currentColor', 30);
 const tg = window.Telegram && window.Telegram.WebApp;
 const MODS = { wheel, dice, mines };
 const ORDER = ['wheel', 'dice', 'mines'];
-const CARD_BG = {
-  wheel: 'linear-gradient(160deg,#b8327a,#4a1a9e)',
-  dice: 'linear-gradient(160deg,#c2562a,#8e1a3c)',
-  mines: 'linear-gradient(160deg,#b8861a,#8a3a0a)',
-};
 const LAST_KEY = 'lb_last_play';
 
 // tries: the player's bought tries and the price terms; resetAt: when the free tries come back;
 // admin: the player is an admin and may switch edit mode (edit) on
 const S = {
   games: [], view: 'lobby', game: null, tierIdx: 0, busy: false, tries: { balance: 0, packs: [] },
-  reminder: { on: true, enabled: true }, resetAt: 0, admin: false, edit: false,
+  resetAt: 0, admin: false, edit: false,
 };
 let mod = null, token = 0, cta = null, hintEl = null;
 
@@ -66,7 +63,6 @@ function applyState(st) {
   S.games = (st.games || []).filter(x => MODS[x.kind] && x.tiers && x.tiers.length)
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   S.tries = st.tries || S.tries;
-  S.reminder = st.reminder || S.reminder;
   S.resetAt = Date.now() + 1000 * Math.min(...S.games.map(x => x.free_resets_in || 86400), 86400);
   renderTicker(st.recent_wins);
 }
@@ -105,6 +101,8 @@ function show(view, game) {
   if (view !== 'lobby') S.edit = false;
   S.game = game || null;
   try { view === 'lobby' ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) { /* no BackButton */ }
+  $('#bk').hidden = view === 'lobby';
+  $('#bk').setAttribute('aria-label', T('Назад'));
   const el = $('#view');
   g.killTweensOf(el);
   g.to(el, {
@@ -138,25 +136,25 @@ function toggleEdit() {
 
 function card(game, i) {
   const next = TH('Следующая бесплатная — через {time}', { time: `<span class="cd">${esc(until(left()))}</span>` });
-  return `<button class="gc${i === 0 ? ' hero' : ''}" data-id="${game.id}" style="background:${CARD_BG[game.kind]}">`
-    + (game.free_available ? `<div class="free">${esc(T('Бесплатно'))}</div>` : '')
-    + `<div class="art">${ART[game.kind]}</div><div class="meta"><div class="nm">${esc(game.title)}</div>`
-    + `<div class="fr">${game.free_available ? esc(T('Есть бесплатная попытка')) : next}</div></div></button>`;
+  // A ribbon with the number of tries: the free one (green, 1) first, else the bought ones (violet).
+  const free = game.free_available, bought = S.tries.balance;
+  const ribbon = free ? `<div class="rb"><div class="rbi">${TICKET}<b>1</b><span class="sr-only">${esc(T('Бесплатно'))}</span></div></div>`
+    : bought > 0 ? `<div class="rb buy"><div class="rbi">${TICKET}<b>${bought}</b></div></div>` : '';
+  const line = free ? `<div class="fr on">${esc(T('Есть бесплатная попытка'))}</div>`
+    : bought > 0 ? `<div class="fr on buy">${esc(T('Играть · попыток: {n}', { n: bought }))}</div>`
+      : `<div class="fr">${ICON.clock}<span>${next}</span></div>`;
+  return `<button class="gc k-${game.kind}${i === 0 ? ' hero' : ''}" data-id="${game.id}" style="--d:${(i * .9).toFixed(1)}s">`
+    + ribbon + `<div class="art">${ART[game.kind]}</div><div class="meta"><div class="tx"><div class="nm">${esc(game.title)}</div>`
+    + `${line}</div></div></button>`;
 }
 
 const triesBar = () => '<div class="tb"><div class="tn">🎟 ' + TH('Куплено попыток: {n}', { n: '<b id="tn">' + S.tries.balance + '</b>' }) + '</div>'
   + `<button class="tbuy" id="tbuy">${esc(T('Купить'))}</button></div>`;
 
-const remindRow = () => (S.reminder.enabled
-  ? '<button class="rm" id="rm" role="switch" aria-checked="' + !!S.reminder.on + '">'
-    + '<span>' + esc(T('Напоминать о бесплатной попытке')) + '</span><i class="sw' + (S.reminder.on ? ' on' : '') + '"></i></button>'
-  : '');
-
 function lobby(el, animate = true) {
-  setHtml(el, `<h2 class="h1">${esc(T('Испытай удачу'))}</h2><p class="sub">${esc(T('Призы — видео из архива'))}</p>` + triesBar()
-    + `<div class="grid">${S.games.map(card).join('')}</div>`
+  setHtml(el, `<h2 class="h1">${esc(T('Испытай удачу'))}</h2><p class="sub">${esc(T('Призы — видео из архива'))}</p>`
     + `<div class="note">${ICON.gift}<div>${esc(T('В каждой игре — одна бесплатная попытка в день, она обновляется в 00:00 по Москве.'))}</div></div>`
-    + remindRow());
+    + triesBar() + `<div class="grid">${S.games.map(card).join('')}</div>`);
   el.querySelectorAll('.gc').forEach(c => {
     c.onclick = () => {
       const game = S.games.find(x => x.id === +c.dataset.id);
@@ -168,21 +166,7 @@ function lobby(el, animate = true) {
     };
   });
   $('#tbuy').onclick = buy;
-  const rm = $('#rm');
-  if (rm) rm.onclick = toggleReminder;
   if (animate && !RM) g.from(el.querySelectorAll('.gc'), { y: 40, opacity: 0, scale: .9, stagger: .07, duration: .6, ease: 'back.out(1.6)' });
-}
-
-async function toggleReminder() {
-  const on = !S.reminder.on;
-  try {
-    await api.setReminder(on);
-  } catch (e) { fail(e); return; }
-  S.reminder.on = on;
-  const rm = $('#rm');
-  rm.setAttribute('aria-checked', String(on));
-  $('.sw', rm).classList.toggle('on', on);
-  toast(on ? T('Напоминания включены') : T('Напоминания выключены'));
 }
 
 // The player pays inside Telegram: Stars in the invoice window, CryptoBot in its own chat. The
@@ -264,9 +248,8 @@ function movePill() {
 
 function renderStrip() {
   const ord = [...curTier().prizes].sort((a, b) => b.rarity - a.rarity);
-  setHtml($('#strip'), ord.map(p => `<div class="chip"><i style="background:${rar(p.rarity).c}"></i>${esc(p.name)}`
-    + (p.chance != null ? `<em>${+(p.chance * 100).toFixed(1)}%</em>` : '') + '</div>').join(''));
-  if (!RM) g.from('#strip .chip', { x: 24, opacity: 0, stagger: .03, duration: .35 });
+  setHtml($('#strip'), ord.map(prizeBlock).join(''));
+  if (!RM) g.from('#strip .pz', { x: 28, y: 10, scale: .85, opacity: 0, stagger: .05, duration: .5, ease: 'back.out(1.5)' });
 }
 
 // Free try first, then a bought one; with neither the button offers to buy.
@@ -290,16 +273,15 @@ function renderCta() {
 async function gameView(el, game, my) {
   S.tierIdx = Math.min(S.tierIdx, game.tiers.length - 1);
   const seg = game.tiers.length > 1
-    ? `<div class="seg" id="seg"><div class="pill" id="pill"></div>${game.tiers.map((t, i) =>
-      `<button data-i="${i}"><span>${esc(t.title)}</span></button>`).join('')}</div>`
+    ? `<div class="top"><div class="seg" id="seg"><div class="pill" id="pill"></div>${game.tiers.map((t, i) =>
+      `<button data-i="${i}"><span>${esc(t.title)}</span></button>`).join('')}</div></div>`
     : '';
-  setHtml(el, `<div class="top"><button class="back" id="bk" aria-label="${esc(T('Назад'))}">${ICON.back}</button>${seg}</div>`
+  setHtml(el, seg
     + `<div class="strip" id="strip"></div><div class="stage" id="stage"></div><div class="hint" id="hint">${HINT[game.kind]}</div>`
     + '<div class="hint nx" id="nx"></div><button class="btn" id="cta"></button>');
   cta = $('#cta');
   hintEl = $('#hint');
   cta.disabled = true;
-  $('#bk').onclick = () => { if (!S.busy) show('lobby'); };
   if (seg) {
     $('#seg').onclick = e => {
       const b = e.target.closest('button');
@@ -400,6 +382,8 @@ async function load() {
 
 setupTelegram();
 $('#edt').onclick = toggleEdit;
+setHtml($('#bk'), ICON.back);
+$('#bk').onclick = () => { if (!S.busy) show('lobby'); };
 initFx();
 window.addEventListener('resize', movePill);
 document.addEventListener('visibilitychange', () => {

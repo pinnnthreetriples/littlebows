@@ -21,7 +21,7 @@ const M = {
     id: i + 1, kind, title, enabled: true, free: true,
     prizes: POOLS[kind].map(([videos, weight, tries = 0]) => ({ id: pid++, videos, tries, weight, title: null })),
   })),
-  seen: new Map(), tries: 2, reminder: true, reminderOn: true, stars: 25, cents: 50,
+  seen: new Map(), tries: 2, reminder: true, stars: 25, cents: 50,
 };
 const WHO = ['Аня', 'Макс', 'Ира', 'Дима', 'Лера', 'Олег', 'Катя', 'Саша'];
 const WINS = [...Array(10)].map((_, i) => ({ who: WHO[i % WHO.length] + '***', product_name: nameOf([1, 2, 1, 3, 1, 5, 2, 1, 10, 1][i]) }));
@@ -51,7 +51,6 @@ const mockState = () => ({
     packs: [1, 5, 10].map(n => ({ count: n, cents: n * M.cents, stars: n * M.stars })),
     methods: ['stars', 'cryptobot'],
   },
-  reminder: { on: M.reminderOn, enabled: M.reminder },
   recent_wins: WINS, admin: true, lang: 'ru', ui: null,
 });
 
@@ -164,7 +163,6 @@ export async function mockCall(method, path, body) {
   if (path === '/api/play') return mockPlay(body);
   if (path === '/api/play/shown') return { ok: true };
   if (path === '/api/tries/buy') { M.tries += body.count; return { url: 'mock', method: body.method }; }  // paid at once
-  if (path === '/api/reminder') { M.reminderOn = body.on; return { on: body.on }; }
   if (path === '/api/admin/editor') return editorJson();
   const done = path.startsWith('/api/admin/') ? editorCall(method, path, body || {}) : null;
   if (done) return done;
