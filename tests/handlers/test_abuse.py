@@ -67,11 +67,35 @@ async def test_buyer_cannot_keep_unlimited_open_invoices(
         await _pay_crypto(client, count)
     assert fake.create.call_count == 5
     assert await _open_count(sessionmaker) == 3  # the oldest were closed, not left open
+    assert fake.deleted == ["1", "2"]  # ... and deleted at the provider: they cannot be paid
+    async with sessionmaker() as session:
+        stmt = select(Invoice.status).order_by(Invoice.id)
+        assert list((await session.scalars(stmt)).all()) == ["expired"] * 2 + ["pending"] * 3
+    await tick(bot, sessionmaker, config)
+    assert fake.poll.call_count == 3  # only the open ones are asked about
+
+
+@respx.mock
+async def test_a_closed_invoice_the_provider_would_not_delete_is_still_honoured(
+    bot: Bot, client: Chatter, sessionmaker, config: Settings
+) -> None:
+    fake = FakeCryptoBot()
+    fake.delete_fails = True
+    await _archive(sessionmaker)
+    for count in ("2", "3", "4", "5", "6"):
+        await _pay_crypto(client, count)
     async with sessionmaker() as session:
         stmt = select(Invoice.status).order_by(Invoice.id)
         assert list((await session.scalars(stmt)).all()) == ["cancelled"] * 2 + ["pending"] * 3
     await tick(bot, sessionmaker, config)
     assert fake.poll.call_count == 5  # a closed invoice is still asked about: money is honoured
+    assert fake.deleted == []
+    fake.delete_fails = False  # the provider recovers: the next ticks close what is left open
+    await tick(bot, sessionmaker, config)
+    assert fake.deleted == ["1", "2"]
+    async with sessionmaker() as session:
+        stmt = select(Invoice.status).order_by(Invoice.id)
+        assert list((await session.scalars(stmt)).all()) == ["expired"] * 2 + ["pending"] * 3
 
 
 @respx.mock

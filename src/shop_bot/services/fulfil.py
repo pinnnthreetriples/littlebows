@@ -161,7 +161,9 @@ async def check_crypto(uow: Uow, client: CryptoBot, invoice: Invoice) -> str | N
         await uow.commit()
         return "paid" if claimed else None
     if not data:
-        # A cancelled invoice was deleted at the provider: its silence is expected, not news.
+        # A cancelled invoice is one the buyer left for a newer one: checkout deletes it at the
+        # provider, so its silence is expected, not news. (When that deletion failed it is still
+        # known to the provider, still polled, and honoured if paid; the poller deletes it again.)
         level = logging.DEBUG if invoice.status == "cancelled" else logging.WARNING
         logger.log(level, "CryptoBot does not know the invoice %s", invoice_id)
         return "unknown"

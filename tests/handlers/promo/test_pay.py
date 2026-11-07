@@ -9,8 +9,10 @@ from aiogram.methods import AnswerPreCheckoutQuery, CreateInvoiceLink
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.config import Settings
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
+from shop_bot.services.jobs import tick
 from tests.handlers.cryptobot_fake import FakeCryptoBot
 from tests.handlers.harness import USER_ID, Chatter
 from tests.handlers.promo.helpers import (
@@ -158,3 +160,80 @@ async def test_a_free_order_after_the_limit_is_refused(
     await client.press(FREE)
     assert not await invoices(sessionmaker) and await uses(sessionmaker) == 0
     assert "не бесплатный" in client.alerts()[-1]
+
+
+async def _two_crypto_invoices_with_one_code(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    """SALE (50%, one use in all): the buyer opens a CryptoBot invoice for 1 video, then goes back
+    and opens another one for 2."""
+    await archive(sessionmaker)
+    await make_code(sessionmaker, "SALE", percent=50, max_uses=1)
+    await open_payment(client)
+    await apply_code(client, "SALE")
+    await client.press(CRYPTO)
+    await client.press("Другой способ")
+    await client.press("Назад")
+    await client.press("✍️ Своё количество")
+    await client.say("2")
+    await client.press(CRYPTO)
+
+
+@respx.mock
+async def test_a_second_discounted_cryptobot_invoice_closes_the_first(
+    client: Chatter, bot: Bot, config: Settings, sessionmaker: async_sessionmaker
+) -> None:
+    fake = FakeCryptoBot()
+    await _two_crypto_invoices_with_one_code(client, sessionmaker)
+    assert client.text().startswith("Счёт: $1.")  # 2 videos at 50%
+    assert fake.deleted == ["1"]  # the first one cannot be paid any more
+    assert [i.status for i in await invoices(sessionmaker)] == ["expired", "pending"]
+    fake.statuses["1"] = "paid"  # a payment of the first one is impossible at the provider
+    fake.statuses["2"] = "paid"
+    await tick(bot, sessionmaker, config)
+    assert (await stored(sessionmaker)).uses == 1
+    assert [i.status for i in await invoices(sessionmaker)] == ["expired", "delivered"]
+    assert len(await _orders(sessionmaker)) == 1
+
+
+@respx.mock
+async def test_a_first_invoice_the_provider_keeps_blocks_a_second_discounted_one(
+    client: Chatter, bot: Bot, config: Settings, sessionmaker: async_sessionmaker
+) -> None:
+    fake = FakeCryptoBot()
+    fake.delete_fails = True
+    await _two_crypto_invoices_with_one_code(client, sessionmaker)
+    assert client.alerts()[-1] == "Не удалось создать счёт. Попробуйте через минуту."
+    assert fake.create.call_count == 1  # no second invoice at the discount
+    assert [i.status for i in await invoices(sessionmaker)] == ["cancelled"]
+    fake.statuses["1"] = "paid"  # it is still payable at the provider, so a payment is honoured
+    await tick(bot, sessionmaker, config)
+    assert [i.status for i in await invoices(sessionmaker)] == ["delivered"]
+    assert (await stored(sessionmaker)).uses == 1
+    assert len(await _orders(sessionmaker)) == 1
+
+
+async def _orders(maker: async_sessionmaker) -> list[Order]:
+    async with maker() as session:
+        return list((await session.scalars(select(Order))).all())
+
+
+@respx.mock
+async def test_a_stars_invoice_with_the_code_is_closed_by_a_cryptobot_one(
+    client: Chatter, payer: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    fake = FakeCryptoBot()
+    await archive(sessionmaker)
+    await make_code(sessionmaker, "SALE", percent=50, max_uses=1)
+    await open_payment(client)
+    await apply_code(client, "SALE")
+    await client.press(STARS)
+    await client.press("Другой способ")
+    await client.press(CRYPTO)
+    assert [(i.method, i.status) for i in await invoices(sessionmaker)] == [
+        ("stars", "cancelled"),
+        ("cryptobot", "pending"),
+    ]
+    await payer.pre_checkout("inv-1", 40)  # the closed Stars invoice is refused at pre-checkout
+    answer = [c for c in payer.session.calls if isinstance(c, AnswerPreCheckoutQuery)][-1]
+    assert answer.ok is False and fake.deleted == []

@@ -81,11 +81,56 @@ async def _twin(
     return None
 
 
-async def _release_oldest(uow: Uow, user_id: int) -> None:
-    """At the limit the oldest unpaid invoices are closed (still honoured if they get paid)."""
-    open_invoices = await uow.invoices.open_for(user_id)
-    for invoice in open_invoices[OPEN_INVOICES_MAX - 1 :]:
+async def _release_oldest(uow: Uow, user_id: int) -> list[Invoice]:
+    """At the limit the oldest unpaid invoices are closed (still honoured if they get paid).
+    Returns them: the caller deletes the CryptoBot ones at the provider after its commit."""
+    released = (await uow.invoices.open_for(user_id))[OPEN_INVOICES_MAX - 1 :]
+    for invoice in released:
         await uow.invoices.release(invoice.id)
+    return released
+
+
+async def close_at_provider(uow: Uow, client: CryptoBot, invoice: Invoice) -> bool:
+    """Deletes a cancelled, unpaid CryptoBot invoice at the provider, so it cannot be paid any
+    more, and marks it "expired". Best effort: when the provider refuses (it may have been paid
+    this very moment) it stays "cancelled", still polled and honoured, and False is returned.
+    Call it with no write open: it commits."""
+    invoice_id = invoice.id
+    try:
+        await client.delete_invoice((invoice.external_id or "").removeprefix("cb:"))
+    except PaymentError as error:
+        logger.warning("CryptoBot invoice %s was not deleted: %s", invoice_id, error)
+        return False
+    await uow.invoices.expire(invoice_id)
+    await uow.commit()
+    return True
+
+
+async def _delete_at_provider(uow: Uow, config: Settings, released: list[Invoice]) -> list[Invoice]:
+    """Closes the released CryptoBot invoices at the provider; the ones it could not close."""
+    client = cryptobot(config)
+    if client is None:
+        return []  # no provider configured: nothing can be paid there or polled any more
+    crypto = [i for i in released if i.method == "cryptobot" and i.external_id]
+    return [i for i in crypto if not await close_at_provider(uow, client, i)]
+
+
+async def _close_promo_rivals(
+    uow: Uow, config: Settings, user_id: int, code: str, keep: int | None
+) -> None:
+    """A promo code is a discount on ONE purchase, and the discount is frozen into an invoice when
+    it is opened. So the buyer's earlier unpaid invoices with the same code are closed first
+    (a CryptoBot one is deleted at the provider): two of them paid would use the code twice,
+    past its limits. A Notice when one cannot be closed now, so the second is not opened.
+    The invoice `keep` (the one about to be shown again) stays."""
+    rivals = [i for i in await uow.invoices.live_with_promo(user_id, code) if i.id != keep]
+    if not rivals:
+        return
+    for rival in rivals:
+        await uow.invoices.release(rival.id)
+    await uow.commit()
+    if await _delete_at_provider(uow, config, rivals):
+        raise Notice(t("Не удалось создать счёт. Попробуйте через минуту."))
 
 
 async def _open_at_provider(
@@ -117,9 +162,13 @@ async def open_invoice(
     if price.cents <= 0 or price.stars <= 0:
         raise Notice(t("Для этого товара цена не задана. Напишите менеджеру."))
     twin = await _twin(uow, kind, user_id, item, method, price)
+    if price.discount.code is not None:
+        await _close_promo_rivals(
+            uow, config, user_id, price.discount.code, twin.id if twin is not None else None
+        )
     if twin is not None:
         return twin
-    await _release_oldest(uow, user_id)
+    released = await _release_oldest(uow, user_id)
     minutes = await uow.settings.get_int("invoice_minutes")
     invoice = Invoice(
         user_id=user_id,
@@ -144,6 +193,7 @@ async def open_invoice(
         await uow.commit()
         raise Notice(t("Не удалось создать счёт. Попробуйте через минуту.")) from error
     await uow.commit()
+    await _delete_at_provider(uow, config, released)  # best effort: a failure keeps them polled
     return invoice
 
 
