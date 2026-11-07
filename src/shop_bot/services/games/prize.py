@@ -1,8 +1,8 @@
 """What a game prize is called and is worth: a number of videos from the shop's video archive, or
-one more try (it goes to the player's bought tries).
+tries (they go to the player's bought tries).
 
 A prize has the owner's own name (`title`, Russian) translated into every language (`titles`,
-by services/auto_translate.py), or none: then it is «Пусто» / «N видео» / «🎟 Попытка»."""
+by services/auto_translate.py), or none: then it is «Пусто» / «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»."""
 
 from collections.abc import Mapping
 
@@ -12,11 +12,14 @@ from shop_bot.services.i18n import chain, current, mark, t
 
 EMPTY = mark("Пусто")
 TRY = mark("🎟 Попытка")
+TRIES = mark("🎟 Попытки ×{count}")
 
 
 def prize_name(videos: int, tries: int = 0) -> str:
     if videos > 0:
         return t("{count} видео", count=videos)
+    if tries > 1:
+        return t(TRIES, count=tries)
     return t(TRY) if tries > 0 else t(EMPTY)
 
 
