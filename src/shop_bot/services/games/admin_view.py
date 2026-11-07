@@ -4,7 +4,7 @@ its pool in the order of the wheel, the price of a try and the reminder switch.
 The body of `editor_state` (GET /api/admin/editor):
 
     games[]: id, kind, title, enabled, min_sectors, average (videos a try gives on average),
-             prizes[]: id, videos, tries (1: the prize is a try, then videos is 0), weight,
+             prizes[]: id, videos, tries (how many tries the prize adds, then videos is 0), weight,
              title (the owner's Russian name or null), name (as the player sees it),
              chance (0..1), rarity (0..3)
     tries: price_stars, price_cents

@@ -42,6 +42,17 @@ async def test_a_won_try_is_added_to_the_bought_tries_without_an_order(uow: Uow)
     assert await uow.videos.issued(USER) == []
 
 
+async def test_a_prize_of_three_tries_adds_three(uow: Uow) -> None:
+    game_id, tier_id = await _setup(uow, prizes=((2, 1),), links=10)
+    await uow.games.add_prize(tier_id, 0, 1_000_000, tries_count=3)
+    await uow.commit()
+    res = await play(uow, USER, game_id, None, "t3", NOW, _rng())
+    assert (res.videos, res.tries, res.free) == (0, 3, True)
+    assert await _tries(uow) == 3
+    again = await play(uow, USER, game_id, None, "t3", NOW, _rng())
+    assert again.replayed and await _tries(uow) == 3
+
+
 async def test_the_won_try_can_be_played_in_another_game_on_the_same_day(uow: Uow) -> None:
     game_id, _ = await _only_try_wins(uow)
     mines = await uow.games.game_by_kind("mines")
@@ -111,6 +122,9 @@ def test_the_names_of_a_try_prize() -> None:
     with using("en"):
         assert prize_name(0, 1) == "🎟 Try"
     assert label_of(GamePrize(videos_count=0, tries_count=1, title=None, titles={})) == "🎟 Попытка"
+    assert prize_name(0, 3) == "🎟 Попытки ×3"
+    with using("en"):
+        assert prize_name(0, 3) == "🎟 Tries ×3"
 
 
 def test_the_bot_admin_reads_a_try_prize() -> None:
@@ -120,6 +134,8 @@ def test_the_bot_admin_reads_a_try_prize() -> None:
         parse_prize("много")
     assert videos_word(0, 1) == "🎟 попытка" and videos_word(2, 0) == "2 видео"
     assert prize_line(0, 4, 8, None, 1) == "🎟 Попытка · вес 4 · 50.0%"
+    assert videos_word(0, 3) == "🎟 попыток: 3"
+    assert prize_line(0, 4, 8, None, 3) == "🎟 Попыток: 3 · вес 4 · 50.0%"
 
 
 async def test_the_editor_keeps_videos_and_a_try_apart(uow: Uow) -> None:
@@ -134,8 +150,8 @@ async def test_the_editor_keeps_videos_and_a_try_apart(uow: Uow) -> None:
         await editor.edit_prize(uow, game, first, videos=3, tries=1)
     with pytest.raises(Notice, match="или видео, или попытку"):
         await editor.add_prize(uow, game, 2, 1, tries=1)
-    added = await editor.add_prize(uow, game, 0, 7, tries=1)
-    assert (added.videos_count, added.tries_count) == (0, 1)
+    added = await editor.add_prize(uow, game, 0, 7, tries=5)
+    assert (added.videos_count, added.tries_count) == (0, 5)
     await editor.edit_prize(uow, game, added, videos=0, tries=0)  # empty
     assert (added.videos_count, added.tries_count) == (0, 0)
 

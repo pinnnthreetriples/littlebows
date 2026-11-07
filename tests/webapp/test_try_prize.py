@@ -94,5 +94,19 @@ async def test_a_prize_never_gives_videos_and_a_try_at_once(web: TestClient) -> 
     prize = game["prizes"][1]
     msg = await _error(web, "PATCH", f"/api/admin/prizes/{prize['id']}", {"videos": 2, "tries": 1})
     assert "или видео, или попытку" in msg
-    assert "Попытка" in await _error(web, "PATCH", f"/api/admin/prizes/{prize['id']}", {"tries": 2})
+    assert "Попытка" in await _error(
+        web, "PATCH", f"/api/admin/prizes/{prize['id']}", {"tries": 101}
+    )
     assert (await _wheel(web))["prizes"] == game["prizes"]  # nothing changed
+
+
+async def test_the_owner_sets_how_many_tries_a_prize_gives(web: TestClient) -> None:
+    game = await _wheel(web)
+    path = f"/api/admin/games/{game['id']}/prizes"
+    added = (await _send(web, "POST", path, {"videos": 0, "tries": 3, "weight": 10}))["game"]
+    three = added["prizes"][-1]
+    assert (three["videos"], three["tries"], three["name"]) == (0, 3, "🎟 Попытки ×3")
+    more = (await _send(web, "PATCH", f"/api/admin/prizes/{three['id']}", {"tries": 100}))["game"]
+    assert more["prizes"][-1]["tries"] == 100
+    msg = await _error(web, "PATCH", f"/api/admin/prizes/{three['id']}", {"tries": 101})
+    assert "от 0 до 100" in msg
