@@ -185,19 +185,64 @@ async function toggleReminder() {
   toast(on ? T('Напоминания включены') : T('Напоминания выключены'));
 }
 
-// The bot sends the payment screen to the chat; the page asks to pay there and closes.
+// The player pays inside Telegram: Stars in the invoice window, CryptoBot in its own chat. The
+// bot credits the tries once the payment is settled, so the page looks at the balance again
+// until it grows. payWait: the balance before a payment that is paid outside the page.
+let payWait = null;
+
+async function watchBalance(before) {
+  for (let i = 0; i < 8; i++) {
+    await wait(i ? 2000 : 800);
+    await refresh();
+    if (S.tries.balance > before) return true;
+  }
+  return false;
+}
+
+function openLink(url) {
+  try { tg.openTelegramLink(url); } catch (e) { window.open(url, '_blank'); }
+}
+
+function startPayment({ url, method }) {
+  const before = S.tries.balance;
+  if (api.isMock) {
+    toast(T('Оплачено! Попытки начислены'));
+    refresh();
+    return;
+  }
+  if (method === 'stars') {
+    try {
+      tg.openInvoice(url, status => {
+        if (status !== 'paid') return;
+        haptic.notify('success');
+        toast(T('Оплачено! Попытки начислены'));
+        watchBalance(before);
+      });
+      return;
+    } catch (e) { /* an older client: the link opens in the chat */ }
+  }
+  payWait = before;
+  openLink(url);
+  if (method === 'cryptobot') toast(T('Оплатите счёт в CryptoBot — попытки появятся здесь'));
+}
+
+// Back from the payment outside the page.
+async function paidOutside() {
+  const before = payWait;
+  payWait = null;
+  if (await watchBalance(before)) toast(T('Оплачено! Попытки начислены'));
+}
+
 function buy() {
   if (S.busy) return;
   unlock();
   haptic.impact('light');
   showBuy({
     tries: S.tries,
-    onPick: async count => {
+    onPay: async (count, method) => {
       try {
-        await api.buyTries(count);
+        startPayment(await api.buyTries(count, method));
       } catch (e) { fail(e); return false; }
-      toast(T('Счёт отправлен в чат с ботом. Оплатите его — и возвращайтесь'));
-      if (!api.isMock) setTimeout(() => { try { tg.close(); } catch (e) { /* not in Telegram */ } }, 1800);
       return true;
     },
   });
@@ -354,6 +399,9 @@ setupTelegram();
 $('#edt').onclick = toggleEdit;
 initFx();
 window.addEventListener('resize', movePill);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.games.length) refresh(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !S.games.length) return;
+  if (payWait !== null) paidOutside(); else refresh();
+});
 setInterval(tickClock, 1000);
 load();
