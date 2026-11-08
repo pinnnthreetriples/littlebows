@@ -1,28 +1,61 @@
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.shop import Order
+from shop_bot.db.models.shop import Order, User
+from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue, VideoLink
+from shop_bot.repos.video_capture import capture
+from shop_bot.services.channel_posts import ChannelVideo
 
 
 class VideoRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
+    async def capture(self, post: ChannelVideo) -> bool:
+        return await capture(self.session, post)
+
     async def count(self) -> int:
-        return int(await self.session.scalar(select(func.count()).select_from(VideoLink)) or 0)
+        stmt = select(func.count()).select_from(VideoLink).where(VideoLink.active.is_(True))
+        return int(await self.session.scalar(stmt) or 0)
+
+    async def uncached_posts(self) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(VideoLink)
+            .where(
+                VideoLink.active.is_(True),
+                VideoLink.file_id.is_(None),
+                VideoLink.url.like("%://t.me/%"),
+            )
+        )
+        return int(await self.session.scalar(stmt) or 0)
 
     async def add_links(self, urls: list[str]) -> int:
         """Adds the links the archive does not have yet; returns how many were new."""
-        known = set(
-            await self.session.scalars(select(VideoLink.url).where(VideoLink.url.in_(urls)))
-        )
-        new = [url for url in dict.fromkeys(urls) if url not in known]
-        self.session.add_all(VideoLink(url=url) for url in new)
-        await self.session.flush()
-        return len(new)
+        added = 0
+        unique = list(dict.fromkeys(urls))
+        for offset in range(0, len(unique), 250):
+            batch = unique[offset : offset + 250]
+            result = await self.session.execute(
+                insert(VideoLink)
+                .values([dict(url=url, active=True) for url in batch])
+                .on_conflict_do_nothing(index_elements=[VideoLink.url])
+            )
+            added += int(getattr(result, "rowcount", 0) or 0)
+            result = await self.session.execute(
+                update(VideoLink)
+                .where(
+                    VideoLink.url.in_(batch),
+                    VideoLink.active.is_(False),
+                )
+                .values(active=True)
+            )
+            added += int(getattr(result, "rowcount", 0) or 0)
+        return added
 
     async def cloud_paths(self) -> set[str]:
         """The Mail.ru Cloud files that already have a link in the archive."""
@@ -41,14 +74,30 @@ class VideoRepo:
         return True
 
     async def remove_links(self, urls: list[str]) -> int:
-        result = await self.session.execute(delete(VideoLink).where(VideoLink.url.in_(urls)))
+        result = await self.session.execute(
+            update(VideoLink)
+            .where(
+                VideoLink.url.in_(urls),
+                VideoLink.active.is_(True),
+            )
+            .values(active=False)
+        )
         return int(getattr(result, "rowcount", 0) or 0)
 
     async def pick(self, user_id: int, count: int) -> list[VideoLink]:
         """`count` videos for the buyer: random ones they never got; when the archive runs
         short, the ones they got longest ago."""
+        # Take SQLite's writer lock before reading history, including across bot processes.
+        await self.session.execute(update(User).where(User.id == user_id).values(id=User.id))
         had = select(VideoIssue.link_id).where(VideoIssue.user_id == user_id)
-        fresh = select(VideoLink).where(VideoLink.id.not_in(had)).order_by(func.random())
+        fresh = (
+            select(VideoLink)
+            .where(
+                VideoLink.active.is_(True),
+                VideoLink.id.not_in(had),
+            )
+            .order_by(func.random())
+        )
         picked = list((await self.session.scalars(fresh.limit(count))).all())
         if len(picked) < count:
             last = func.max(VideoIssue.id).label("last")
@@ -59,12 +108,15 @@ class VideoRepo:
                 .subquery()
             )
             again = (
-                select(VideoLink).join(seen, seen.c.link_id == VideoLink.id).order_by(seen.c.last)
+                select(VideoLink)
+                .join(seen, seen.c.link_id == VideoLink.id)
+                .where(VideoLink.active.is_(True))
+                .order_by(seen.c.last)
             )
             picked += (await self.session.scalars(again.limit(count - len(picked)))).all()
         return picked
 
-    async def issue(self, user_id: int, order_id: int, links: list[VideoLink]) -> None:
+    async def issue(self, user_id: int, order_id: int | None, links: list[VideoLink]) -> None:
         self.session.add_all(
             VideoIssue(user_id=user_id, link_id=link.id, order_id=order_id) for link in links
         )
@@ -79,7 +131,14 @@ class VideoRepo:
         return int(orders), int(revenue)
 
     async def issued_count(self, user_id: int) -> int:
-        stmt = select(func.count()).select_from(VideoIssue).where(VideoIssue.user_id == user_id)
+        stmt = (
+            select(func.count())
+            .select_from(VideoIssue)
+            .where(
+                VideoIssue.user_id == user_id,
+                _received(),
+            )
+        )
         return int(await self.session.scalar(stmt) or 0)
 
     async def issued(self, user_id: int) -> list[tuple[str, datetime]]:
@@ -87,7 +146,28 @@ class VideoRepo:
         stmt = (
             select(VideoLink.url, VideoIssue.created_at)
             .join(VideoIssue, VideoIssue.link_id == VideoLink.id)
-            .where(VideoIssue.user_id == user_id)
+            .where(VideoIssue.user_id == user_id, _received())
             .order_by(VideoIssue.id.desc())
         )
         return [(url, at) for url, at in (await self.session.execute(stmt)).all()]
+
+
+def _received():
+    delivered_order = (
+        select(Order.id)
+        .where(
+            Order.id == VideoIssue.order_id,
+            Order.status.in_(("delivered", "done")),
+        )
+        .exists()
+    )
+    sent_video = (
+        select(VideoDelivery.id)
+        .where(
+            VideoDelivery.order_id == VideoIssue.order_id,
+            VideoDelivery.link_id == VideoIssue.link_id,
+            VideoDelivery.status == "sent",
+        )
+        .exists()
+    )
+    return or_(VideoIssue.order_id.is_(None), delivered_order, sent_video)

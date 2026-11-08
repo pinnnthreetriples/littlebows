@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     webapp_url: str = "https://games.noxxshop.com"
     webapp_host: str = "127.0.0.1"
     webapp_port: int = 8081
+    video_delivery_workers: int = Field(default=8, ge=1, le=32)
 
     # Every Russian text the owner saves is translated into the other languages in the background
     # through MyMemory (free). An email raises its daily limit from 5 000 to 50 000 characters.

@@ -35,12 +35,15 @@ async def admin_targets(uow: Uow, config: Settings) -> list[int]:
 
 async def to_admins(
     uow: Uow, bot: Bot, config: Settings, text: str, rows: Rows | None = None
-) -> None:
+) -> bool:
+    delivered = False
     for chat_id in await admin_targets(uow, config):
         try:
             await bot.send_message(chat_id, text, reply_markup=to_markup(rows or []))
+            delivered = True
         except TelegramAPIError as error:
             logger.warning("Admin notification to %s failed: %s", chat_id, error)
+    return delivered
 
 
 async def to_client(bot: Bot, uow: Uow, user_id: int, text: str, /, **values: object) -> bool:

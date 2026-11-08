@@ -150,7 +150,7 @@ async def check_view(ctx: Ctx) -> Rendered:
     if invoice.status == "paid":
         await deliver(ctx.uow, invoice.id)  # a Notice here reaches the buyer as an alert
         await ctx.uow.refresh(invoice)
-    if invoice.status == "delivered":
+    if invoice.status in ("delivered", "delivering"):
         return await _goods(ctx, invoice)
     return await _reopen(ctx, invoice)
 

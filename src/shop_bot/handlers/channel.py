@@ -7,7 +7,7 @@ from aiogram.types import Message
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
-from shop_bot.services.channel_posts import CHANNEL_KEY, is_channel_video, make_channel_post_url
+from shop_bot.services.channel_posts import CHANNEL_KEY, ChannelVideo, is_channel_video
 from shop_bot.services.notify import to_admins
 
 logger = logging.getLogger(__name__)
@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 def register(root: Router) -> None:
     router = Router(name="channel_posts")
     router.channel_post.register(on_channel_post, F.video | F.document)
+    router.edited_channel_post.register(on_channel_post, F.video | F.document)
     root.include_router(router)
 
 
@@ -29,10 +30,23 @@ async def on_channel_post(message: Message, uow: Uow, bot: Bot, config: Settings
     if saved_channel and saved_channel not in (str(chat.id), chat_num, f"@{chat.username}"):
         return
     if not saved_channel:
-        await uow.settings.set(CHANNEL_KEY, chat_num)
+        return
+    await uow.commit()
 
-    url = make_channel_post_url(chat_num, message.message_id)
-    added = await uow.videos.add_links([url])
+    media = message.video or message.document
+    if media is None:
+        return
+    added = await uow.videos.capture(
+        ChannelVideo(
+            chat.id,
+            message.message_id,
+            chat.username,
+            media.file_id,
+            media.file_unique_id,
+            "video" if message.video else "document",
+        )
+    )
+    await uow.commit()
     if added:
         await uow.commit()
         count = await uow.videos.count()

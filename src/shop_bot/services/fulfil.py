@@ -28,6 +28,7 @@ from shop_bot.services.messages import send
 from shop_bot.services.notify import to_admins, to_client, who
 from shop_bot.services.promo import consume
 from shop_bot.services.purchases import KINDS
+from shop_bot.services.video_delivery import DeliveryPending
 
 logger = logging.getLogger(__name__)
 ANNOUNCE_WINDOW = timedelta(hours=1)  # a message that cannot be sent is retried this long
@@ -64,6 +65,9 @@ async def deliver(uow: Uow, invoice_id: int) -> Invoice | None:
     await uow.refresh(invoice)
     try:
         invoice.order_id = await KINDS[invoice.kind].deliver(uow, invoice)
+        order = await uow.orders.get(invoice.order_id) if invoice.order_id else None
+        if order is not None and order.status == "delivering":
+            invoice.status = "delivering"
         await uow.commit()
     except BaseException:  # a Notice, a database error or a cancelled task: nothing is kept
         await uow.rollback()
@@ -83,6 +87,8 @@ async def announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
         with using(lang):
             screen = await KINDS[invoice.kind].screen(uow, bot, invoice, False)
             await send(bot, invoice.user_id, screen)
+    except DeliveryPending:
+        return
     except TelegramForbiddenError as error:  # the buyer blocked the bot: no point in retrying
         logger.info("Invoice %s: the buyer cannot be reached: %s", invoice_id, error)
     except TelegramAPIError as error:
@@ -136,7 +142,8 @@ async def complete(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> boo
         await uow.rollback()
         return False
     await announce(uow, bot, invoice_id)
-    return True
+    latest = await uow.invoices.get(invoice_id)
+    return latest is not None and latest.status == "delivered"
 
 
 async def deliver_paid(uow: Uow, bot: Bot, config: Settings) -> None:

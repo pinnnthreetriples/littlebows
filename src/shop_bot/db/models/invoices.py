@@ -11,7 +11,8 @@ class Invoice(Base):
     later): `kind` says what it is, `item` which one (a count, a tariff id).
 
     status: "pending" (waiting for the money), "paid" (the money is in, the goods are not given
-    yet: the background job keeps trying), "delivered" (given, exactly once), "expired" /
+    yet: the background job keeps trying), "delivering" (videos reserved, sends pending),
+    "delivered" (given), "expired" /
     "cancelled" (closed unpaid; a CryptoBot invoice stays "cancelled" until the provider has
     deleted it, and money that still arrives is honoured), "refunded" (Telegram took
     the stars back before the goods were given), "failed" (the provider refused to make a link)."""

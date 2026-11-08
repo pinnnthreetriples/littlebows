@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import BASE, using
 from shop_bot.services.messages import send
+from shop_bot.services.video_delivery import DeliveryPending
 from shop_bot.services.videos import order_screen
 
 logger = logging.getLogger(__name__)
@@ -20,7 +21,7 @@ async def send_prize(bot: Bot, maker: async_sessionmaker, order_id: int) -> None
     try:
         async with maker() as session:
             await _send(bot, Uow(session), order_id)
-    except (TelegramAPIError, OSError) as error:
+    except (TelegramAPIError, OSError, DeliveryPending) as error:
         logger.warning("Could not send the prize of order %s: %s", order_id, error)
 
 

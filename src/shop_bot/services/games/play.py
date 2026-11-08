@@ -163,6 +163,7 @@ async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
         )
     )
     await uow.videos.issue(user.id, order.id, links)
+    await uow.deliveries.enqueue(order)
     return order
 
 

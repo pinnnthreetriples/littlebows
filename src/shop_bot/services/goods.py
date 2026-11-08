@@ -1,9 +1,6 @@
 """Bought videos on the buyer's screens: shown in the text when they fit, otherwise sent as a file."""
 
-import logging
-
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile
 
 from shop_bot.db.models.shop import Order
@@ -12,41 +9,19 @@ from shop_bot.services.channel_posts import parse_post
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
-
-logger = logging.getLogger(__name__)
+from shop_bot.services.video_delivery import DeliveryPending, run
 
 IN_FILE = mark("Товар не помещается в сообщение, поэтому он отправлен отдельным файлом.")
 IN_CHAT = mark("Видео уже в чате с ботом")
 
-_delivered_orders: set[int] = set()
 
-
-async def send_order_posts(bot: Bot, order: Order) -> None:
-    """Copies the order's channel posts directly to the buyer's chat."""
-    if order.id in _delivered_orders:
-        return
-    _delivered_orders.add(order.id)
-    lines = [line.strip() for line in order.content.splitlines() if line.strip()]
-    for line in lines:
-        parsed = parse_post(line)
-        if parsed is not None:
-            chat_id, message_id = parsed
-            try:
-                await bot.copy_message(
-                    chat_id=order.user_id,
-                    from_chat_id=chat_id,
-                    message_id=message_id,
-                    protect_content=True,
-                )
-            except TelegramAPIError as error:
-                logger.warning(
-                    "Order %s: could not copy post %s from %s to %s: %s",
-                    order.id,
-                    message_id,
-                    chat_id,
-                    order.user_id,
-                    error,
-                )
+async def send_order_posts(uow: Uow, bot: Bot, order: Order) -> None:
+    await uow.deliveries.enqueue(order)
+    await uow.commit()
+    await run(uow, bot, order.id)
+    if not await uow.deliveries.complete(order.id):
+        raise DeliveryPending()
+    await uow.commit()
 
 
 async def goods_screen(
@@ -59,7 +34,7 @@ async def goods_screen(
     external_links = [line for line, p in zip(lines, posts, strict=True) if p is None]
 
     if not admin and has_posts:
-        await send_order_posts(bot, order)
+        await send_order_posts(uow, bot, order)
 
     if has_posts and not external_links:
         note = f"👇 {t(IN_CHAT)}"

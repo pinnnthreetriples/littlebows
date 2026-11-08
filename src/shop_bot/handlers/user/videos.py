@@ -59,7 +59,7 @@ async def custom_view(ctx: Ctx) -> Rendered:
 
 async def on_count_text(message: Message, **data: object) -> None:
     raw = (message.text or "").strip()
-    if not raw.isdigit() or len(raw) > 6:
+    if not raw.isdecimal() or len(raw) > 6:
         await reply_hint(message, t("Отправьте количество числом, например 4."))
         return
     await run(message, make_ctx(message, data, int(raw)), CONFIRM)

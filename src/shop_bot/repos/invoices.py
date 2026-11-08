@@ -4,6 +4,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.video_delivery import VideoDelivery
 
 # Money that really arrives is honoured even on an invoice that expired or was cancelled.
 PAYABLE = ("pending", "expired", "cancelled")
@@ -72,9 +73,16 @@ class InvoiceRepo:
     async def unannounced(self, since: datetime) -> list[Invoice]:
         """Delivered, but the buyer's message may not have gone out; recent ones only."""
         stmt = select(Invoice).where(
-            Invoice.status == "delivered",
+            Invoice.status.in_(("delivered", "delivering")),
             Invoice.notified_at.is_(None),
-            Invoice.delivered_at >= since,
+            or_(
+                Invoice.delivered_at >= since,
+                select(VideoDelivery.id)
+                .where(
+                    VideoDelivery.order_id == Invoice.order_id,
+                )
+                .exists(),
+            ),
         )
         return list((await self.session.scalars(stmt.order_by(Invoice.id))).all())
 

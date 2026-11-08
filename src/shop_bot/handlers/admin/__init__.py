@@ -28,6 +28,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     user_inputs,
     users,
     video_cloud,
+    video_delivery,
     videos,
 )
 from shop_bot.handlers.user.start import ADMIN_BUTTON

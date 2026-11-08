@@ -1,11 +1,16 @@
+from datetime import timedelta
+from itertools import count
+
 from aiogram import Bot
 from aiogram.methods import CopyMessage
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
+from shop_bot.services import video_delivery
 from shop_bot.services.channel_posts import expand_ranges, is_channel_post, parse_post
-from shop_bot.services.goods import _delivered_orders, goods_screen
+from shop_bot.services.goods import goods_screen
+from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import RecordingSession
 from tests.unit.stars_fakes import TEST_TOKEN
 
@@ -39,8 +44,12 @@ def test_expand_ranges_expands_post_numbers() -> None:
 
 async def test_goods_screen_copies_channel_posts_with_protection(
     sessionmaker: async_sessionmaker,
+    monkeypatch,
 ) -> None:
-    _delivered_orders.clear()
+    ticks, start = count(), utc_now()
+    monkeypatch.setattr(
+        video_delivery, "utc_now", lambda: start + timedelta(seconds=next(ticks) * 2)
+    )
     session = RecordingSession()
     bot = Bot(TEST_TOKEN, session=session)
     order = Order(
@@ -53,6 +62,9 @@ async def test_goods_screen_copies_channel_posts_with_protection(
         content="https://t.me/c/9876543210/10\nhttps://t.me/c/9876543210/11",
     )
     async with sessionmaker() as db_session:
+        await Uow(db_session).users.touch(12345, None, "Buyer", None)
+        db_session.add(order)
+        await db_session.commit()
         rendered = await goods_screen(
             Uow(db_session), bot, order, "video_bought", "Заказ №77. Ваши видео:", admin=False
         )

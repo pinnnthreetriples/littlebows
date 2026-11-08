@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
@@ -16,6 +16,10 @@ class VideoLink(Base):
     # Where the file lies in the admin's Mail.ru Cloud, when the link came from «Импорт из
     # Облака»: the next import skips what it already has.
     cloud_path: Mapped[str | None] = mapped_column(String(1024), unique=True, index=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    file_id: Mapped[str | None] = mapped_column(String(512))
+    file_unique_id: Mapped[str | None] = mapped_column(String(128), index=True)
+    media_kind: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

@@ -43,7 +43,7 @@ async def test_the_screen_offers_a_code_and_a_code_shows_both_new_prices(
 async def test_the_discount_is_taken_off_both_prices_of_a_bigger_order(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
-    await archive(sessionmaker)
+    await archive(sessionmaker, count=5)
     await make_code(sessionmaker, "HALF", percent=50)
     await open_payment(client, "5 видео")
     await apply_code(client, "HALF")
@@ -53,7 +53,7 @@ async def test_the_discount_is_taken_off_both_prices_of_a_bigger_order(
 async def test_a_code_stays_when_the_buyer_goes_back_and_forth(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
-    await archive(sessionmaker)
+    await archive(sessionmaker, count=5)
     await make_code(sessionmaker, "SALE")
     await open_payment(client)
     await apply_code(client, "SALE")

@@ -60,8 +60,13 @@ async def check_count(uow: Uow, count: int) -> Terms:
         raise Notice(
             t("Можно купить от {min} до {max} видео.", min=current.minimum, max=current.maximum)
         )
-    if not await uow.videos.count():
+    stock = await uow.videos.count()
+    if not stock:
         raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+    if stock < count:
+        raise Notice(
+            t("В архиве доступно {count} видео. Выберите меньшее количество.", count=stock)
+        )
     return current
 
 
@@ -102,6 +107,7 @@ async def deliver(uow: Uow, invoice: Invoice) -> int:
             )
         )
         await uow.videos.issue(invoice.user_id, order.id, links)
+        await uow.deliveries.enqueue(order)
         return order.id
 
 

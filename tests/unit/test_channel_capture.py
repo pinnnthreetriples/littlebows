@@ -40,6 +40,8 @@ async def test_channel_post_auto_captures_video(sessionmaker: async_sessionmaker
 
     async with sessionmaker() as db_session:
         uow = Uow(db_session)
+        await uow.settings.set(CHANNEL_KEY, "1234567890")
+        await uow.commit()
         await on_channel_post(msg, uow, bot, CONFIG)
 
     async with sessionmaker() as db_session:
