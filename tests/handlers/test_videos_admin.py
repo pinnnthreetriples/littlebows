@@ -106,3 +106,10 @@ async def test_the_video_screens_are_editable(admin: Chatter) -> None:
         "Полный доступ",
     ):
         assert title in admin.buttons()
+
+
+async def test_admin_adds_channel_post_range(admin: Chatter) -> None:
+    await _open(admin)
+    await admin.press("➕ Добавить ссылки")
+    await admin.say("https://t.me/c/5555555555/ 1-3")
+    assert "Добавлено новых: 3 из 3, в архиве 3." in admin.text()
