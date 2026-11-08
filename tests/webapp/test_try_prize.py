@@ -14,7 +14,7 @@ from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import PLAYER, auth, open_game
-from tests.webapp.test_admin import _error, _send, _wheel
+from tests.webapp.test_admin import _error, _fill_archive, _send, _wheel
 
 
 async def _game_of_a_try(maker: async_sessionmaker) -> tuple[int, int]:
@@ -66,7 +66,10 @@ async def test_a_won_try_is_in_the_answer_and_the_balance_and_sends_nothing(
     assert (await plain.json())["tries"]["balance"] == 1
 
 
-async def test_the_owner_sets_a_try_prize_in_the_editor(web: TestClient) -> None:
+async def test_the_owner_sets_a_try_prize_in_the_editor(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await _fill_archive(sessionmaker)
     game = await _wheel(web)
     path = f"/api/admin/games/{game['id']}/prizes"
     added = (await _send(web, "POST", path, {"videos": 0, "tries": 1, "weight": 10}))["game"]

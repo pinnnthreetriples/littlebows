@@ -7,12 +7,12 @@ from shop_bot.handlers.admin.common import AdminInput, adm, panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.editor import WEIGHT_MAX, WEIGHT_MIN
 from shop_bot.services.render import Rendered
 
 TITLE_MAX = 32
 PRIZE_TITLE_MAX = 64
 STARS_MAX = 100_000
-WEIGHT_MAX = 1_000_000
 VIDEOS_MAX = 1000
 PRICE_MAX_DOLLARS = 100_000
 PRICE_RE = re.compile(r"\d{1,6}(\.\d{1,2})?")
@@ -55,8 +55,8 @@ def parse_price(raw: str) -> int:
 
 def parse_weight(raw: str) -> int:
     text = raw.strip()
-    if not text.isdigit() or not 1 <= int(text) <= WEIGHT_MAX:
-        raise Notice(f"Вес — целое число от 1 до {WEIGHT_MAX}.")
+    if not text.isdigit() or not WEIGHT_MIN <= int(text) <= WEIGHT_MAX:
+        raise Notice(f"Вес — целое число от {WEIGHT_MIN} до {WEIGHT_MAX}.")
     return int(text)
 
 

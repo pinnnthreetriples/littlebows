@@ -6,7 +6,6 @@ from shop_bot.db.models.games import GamePrize
 from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import (
     VIDEOS_MAX,
-    WEIGHT_MAX,
     ask,
     game_cb,
     prize_cb,
@@ -19,6 +18,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor
+from shop_bot.services.games.editor import WEIGHT_MAX
 from shop_bot.services.render import Rendered, Rows
 
 

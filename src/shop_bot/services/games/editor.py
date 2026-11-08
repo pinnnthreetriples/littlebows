@@ -45,6 +45,9 @@ async def _still_playable(uow: Uow, game: Game) -> None:
         raise Notice(NEEDS_PRIZE)
 
 
+WEIGHT_MIN, WEIGHT_MAX = 1, 100  # a weight reads as a percent: all the weights are about 100
+
+
 async def add_prize(
     uow: Uow, game: Game, videos: int, weight: int, title: str | None = None, tries: int = 0
 ) -> GamePrize:
