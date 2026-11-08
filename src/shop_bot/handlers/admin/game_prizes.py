@@ -7,6 +7,7 @@ from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import (
     VIDEOS_MAX,
     ask,
+    chance_base,
     game_cb,
     prize_cb,
     prize_line,
@@ -18,7 +19,6 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor
-from shop_bot.services.games.editor import WEIGHT_MAX
 from shop_bot.services.render import Rendered, Rows
 
 
@@ -30,12 +30,20 @@ async def game_id_of(ctx: Ctx, prize: GamePrize) -> int:
 
 
 async def prize_panel(ctx: Ctx, prize: GamePrize) -> Rendered:
-    total = sum(p.weight for p in await ctx.uow.games.prizes(prize.tier_id))
+    total, live = await chance_base(ctx.uow, await ctx.uow.games.prizes(prize.tier_id))
     own = prize.title or "нет (покажется «Пусто», «N видео» или «🎟 Попытка»)"
     translated = len(prize.titles or {})
     text = "\n".join(
         [
-            f"🎁 {prize_line(prize.videos_count, prize.weight, total, prize.title, prize.tries_count)}",
+            "🎁 "
+            + prize_line(
+                prize.videos_count,
+                prize.weight,
+                total,
+                prize.title,
+                prize.tries_count,
+                prize.id in live,
+            ),
             f"Своё название: {own}",
             f"Переводов названия: {translated}" if prize.title else "",
         ]
@@ -67,8 +75,8 @@ async def _videos(ctx: Ctx, prize: GamePrize) -> Rendered:
 
 async def _weight(ctx: Ctx, prize: GamePrize) -> Rendered:
     text = (
-        f"Вес приза. Сейчас: {prize.weight}\n\nШанс = вес / сумма весов игры. "
-        f"Пришлите целое число от 1 до {WEIGHT_MAX}."
+        f"Вес приза. Сейчас: {prize.weight}\n\nШанс = вес / сумма весов призов, на которые хватает видео в архиве. "
+        f"Пришлите целое число от 1 до {editor.WEIGHT_MAX}."
     )
     return await ask(ctx, "prize_weight", text, prize_cb("item", prize.id), item_id=prize.id)
 

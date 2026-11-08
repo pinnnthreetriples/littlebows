@@ -14,6 +14,7 @@ from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
 
 MIN_SECTORS = {"wheel": 2}
+WEIGHT_MIN, WEIGHT_MAX = 1, 100  # a weight reads as a percent: all the weights are about 100
 REMINDER = "luck_reminder_enabled"
 ONE_KIND = "Приз даёт или видео, или попытку — не оба сразу."
 NEEDS_PRIZE = "Нельзя: в включённой игре должен остаться приз с видео."
@@ -43,9 +44,6 @@ async def _still_playable(uow: Uow, game: Game) -> None:
     await uow.flush()
     if game.enabled and not await uow.games.has_prized_tier(game.id):
         raise Notice(NEEDS_PRIZE)
-
-
-WEIGHT_MIN, WEIGHT_MAX = 1, 100  # a weight reads as a percent: all the weights are about 100
 
 
 async def add_prize(

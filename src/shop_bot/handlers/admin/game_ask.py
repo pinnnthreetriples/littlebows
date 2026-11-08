@@ -3,11 +3,14 @@
 import re
 from decimal import Decimal
 
+from shop_bot.db.models.games import GamePrize
 from shop_bot.handlers.admin.common import AdminInput, adm, panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
+from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.editor import WEIGHT_MAX, WEIGHT_MIN
+from shop_bot.services.games.pool import drawable_prizes
 from shop_bot.services.render import Rendered
 
 TITLE_MAX = 32
@@ -114,10 +117,23 @@ def prize_cb(action: str, item_id: int = 0, page: int = 1, value: str = "") -> s
     return adm("gprize", action, item_id, page, value)
 
 
+async def chance_base(uow: Uow, prizes: list[GamePrize]) -> tuple[int, set[int]]:
+    """(sum of the weights, ids) of the prizes the archive can pay out: the players' wheel shows
+    only those, so a chance is a share of that sum."""
+    live = await drawable_prizes(uow, prizes)
+    return sum(max(p.weight, 0) for p in live), {p.id for p in live}
+
+
 def prize_line(
-    videos: int, weight: int, total: int, title: str | None = None, tries: int = 0
+    videos: int,
+    weight: int,
+    total: int,
+    title: str | None = None,
+    tries: int = 0,
+    active: bool = True,
 ) -> str:
-    """A prize as the admin reads it: «1 видео · вес 22 · 22.0%», with its own name first."""
+    """A prize as the admin reads it: «1 видео · вес 22 · 22.0%», with its own name first; one
+    the archive cannot pay out reads «не выпадает» (the players do not see it)."""
     base = videos_word(videos, tries)
     if title:
         name = f"{title} ({base})"
@@ -125,8 +141,10 @@ def prize_line(
         name = "🎟 Попытка" if tries == 1 else f"🎟 Попыток: {tries}"
     else:
         name = base.capitalize()
+    if not active:
+        return f"{name} · вес {weight} · не выпадает: мало видео"
     return (
-        f"{name} · вес {weight} · {weight / total * 100:.1f}%"
+        f"{name} · вес {weight} · {max(weight, 0) / total * 100:.1f}%"
         if total
         else f"{name} · вес {weight}"
     )

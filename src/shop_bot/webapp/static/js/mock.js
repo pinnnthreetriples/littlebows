@@ -85,7 +85,7 @@ function mockPlay(b) {
 // The editor below follows the rules of services/games/editor.py.
 const gameJson = g => ({
   id: g.id, kind: g.kind, title: g.title, enabled: g.enabled, min_sectors: g.kind === 'wheel' ? 2 : 1,
-  average: g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g), stock: 1000,
+  average: g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g), stock: 1000, playable: true,
   prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; j.active = true; return j; }),
 });
 const editorJson = () => ({

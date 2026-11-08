@@ -19,6 +19,7 @@ const row = (p, i, last) => `<div class="er" data-p="${p.id}" role="button" tabi
 const gameCard = game => `<section class="ec" data-g="${game.id}"><div class="eh"><h3>${ICONS[game.kind] || ''} ${esc(game.title)}</h3>`
   + `<button class="sw-row" data-en role="switch" aria-checked="${game.enabled}" aria-label="Игра включена"><i class="sw${game.enabled ? ' on' : ''}"></i></button></div>`
   + `<p class="em">В среднем за попытку: <b>${game.average.toFixed(2)}</b> видео · секторов: ${game.prizes.length}</p>`
+  + (game.enabled && !game.playable ? '<p class="hint nx">Игроки сейчас игру не видят: в архиве мало видео.</p>' : '')
   + (game.kind === 'wheel' ? '<div class="ed-wheel"></div>' : '')
   + `<div class="el">${game.prizes.map((p, i) => row(p, i, i === game.prizes.length - 1)).join('')}</div>`
   + `<button class="btn btn-secondary" data-add>➕ ${game.kind === 'wheel' ? 'Сектор' : 'Приз'}</button></section>`;

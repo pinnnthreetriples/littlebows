@@ -5,6 +5,8 @@ The body of `editor_state` (GET /api/admin/editor):
 
     games[]: id, kind, title, enabled, min_sectors, average (videos a try gives on average),
              stock (videos in the archive),
+             playable (false: nothing the archive can pay out is worth opening, so the players
+             do not see the game),
              prizes[]: id, videos, tries (how many tries the prize adds, then videos is 0), weight,
              title (the owner's Russian name or null), name (as the player sees it),
              active (the archive can pay it out: false means the players' wheel hides it),
@@ -58,6 +60,7 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
         "min_sectors": min_sectors(game),
         "average": videos / everything if everything else 0.0,
         "stock": stock,
+        "playable": pool.worth_playing(),
         "prizes": [_prize_json(p, total, ranks, p.id in live) for p in prizes],
     }
 

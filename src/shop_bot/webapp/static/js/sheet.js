@@ -8,8 +8,9 @@ import { $, esc, setHtml } from './ui.js';
 const g = window.gsap;
 const layer = () => document.getElementById('layer');
 const TITLE_MAX = 40;
-const SKEW = .8; // a sector with this share or more takes the wheel
-const SKEW_RARE = 100; // under 1 in 100 is almost never
+const SKEW = 80; // percent: a sector with this share or more takes the wheel
+const SKEW_RARE = 1; // percent: under this (as shown) is almost never
+const WEIGHT_MAX = 100; // the same as services/games/editor.py
 
 const num = (el, fallback) => (el.value.trim() === '' ? fallback : Number(el.value));
 
@@ -45,17 +46,17 @@ export function openSheet({ game, prize, onSave, onDelete }) {
   // The sector is out of the players' wheel while the archive has fewer videos than it gives.
   const inStock = () => kind.value !== 'videos' || num($('#sf-v', ov), 1) <= game.stock;
   const showChance = () => {
-    const w = Math.max(1, num($('#sf-w', ov), 1)), hint = $('#sf-h', ov);
+    const w = Math.min(WEIGHT_MAX, Math.max(1, num($('#sf-w', ov), 1))), hint = $('#sf-h', ov);
     if (!inStock()) {
       $('#sf-c', ov).textContent = 'Сейчас не выпадает';
       hint.textContent = `В архиве видео: ${game.stock}. Пока их меньше, игроки этот сектор не видят.`;
       return;
     }
-    const share = w / (others + w);
-    $('#sf-c', ov).textContent = `Шанс ≈ ${(share * 100).toFixed(1)}% (вес ${w} из ${others + w})`;
+    const percent = (w / (others + w) * 100).toFixed(1), shown = Number(percent);
+    $('#sf-c', ov).textContent = `Шанс ≈ ${percent}% (вес ${w} из ${others + w})`;
     hint.textContent = !others ? ''
-      : share >= SKEW ? 'Сектор выпадает почти всегда, остальным почти ничего не достанется.'
-        : share < 1 / SKEW_RARE ? 'Сектор почти никогда не выпадет.' : '';
+      : shown >= SKEW ? 'Сектор выпадает почти всегда, остальным почти ничего не достанется.'
+        : shown < SKEW_RARE ? 'Сектор почти никогда не выпадет.' : '';
   };
   $('#sf-w', ov).oninput = showChance;
   $('#sf-v', ov).oninput = showChance;
