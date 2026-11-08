@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.main import build_dispatcher, build_stars_dispatcher
+from shop_bot.services.stars_bot import StarsBot
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, RecordingSession
 
@@ -34,7 +35,7 @@ async def stars_bot() -> AsyncIterator[Bot]:
 
 @pytest.fixture
 def dp(config: Settings, sessionmaker: async_sessionmaker, stars_bot: Bot):
-    return build_dispatcher(config, sessionmaker, stars_bot)
+    return build_dispatcher(config, sessionmaker, StarsBot(bot=stars_bot))
 
 
 @pytest.fixture

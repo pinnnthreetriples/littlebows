@@ -94,7 +94,7 @@ async def test_a_cryptobot_invoice_asks_for_the_discounted_dollars(
     assert json.loads(fake.create.calls.last.request.content)["amount"] == "0.75"
     fake.statuses["1"] = "paid"
     await client.press("🔄 Проверить оплату")
-    assert LINKS[0] in client.text()
+    assert any(link in client.text() for link in LINKS)
     assert (await stored(sessionmaker)).uses == 1
 
 
@@ -127,7 +127,7 @@ async def test_a_hundred_percent_code_gives_the_goods_free_once(
     assert client.buttons() == [FREE, REMOVE, "Назад"]  # nothing to pay
     free = client.callback_for(FREE)
     await client.press_data(free)
-    assert "Ваши видео" in client.text() and LINKS[0] in client.text()
+    assert "Ваши видео" in client.text() and any(link in client.text() for link in LINKS)
     await client.press_data(free)  # a second tap on the old button gives nothing
     assert "не бесплатный" in client.alerts()[-1]
     assert not [c for c in payer.session.calls if isinstance(c, CreateInvoiceLink)]

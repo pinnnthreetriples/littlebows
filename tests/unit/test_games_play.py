@@ -77,8 +77,9 @@ async def test_the_free_play_gives_the_videos_once_a_day_then_refuses(uow: Uow) 
     order = await uow.orders.get(res.order_id or 0)
     assert order is not None
     assert (order.source, order.total_cents, order.status) == ("game", 0, "delivered")
-    assert order.content.splitlines() == LINKS[:2]
-    assert [url for url, _ in await uow.videos.issued(USER)] == [LINKS[1], LINKS[0]]
+    given = order.content.splitlines()
+    assert len(set(given)) == 2 and set(given) <= set(LINKS)
+    assert [url for url, _ in await uow.videos.issued(USER)] == given[::-1]
     row = await uow.games.play_by_id(res.play_id)
     assert row is not None and (row.day, row.tier_id) == ("2026-11-06", tier_id)
     with pytest.raises(NoTries, match="Попытки закончились"):
@@ -161,12 +162,16 @@ async def test_the_next_game_gives_videos_the_player_has_not_had(uow: Uow) -> No
         await uow.games.delete_prize(old.id)
     await uow.games.add_prize(tier.id, 2, 1)
     await uow.commit()
-    await play(uow, USER, game_id, None, "r1", NOW, _rng())
+    first = await play(uow, USER, game_id, None, "r1", NOW, _rng())
+    first_order = await uow.orders.get(first.order_id or 0)
+    assert first_order is not None
+    had = first_order.content.splitlines()
     second = await play(uow, USER, other.id, None, "r2", NOW, _rng())
     order = await uow.orders.get(second.order_id or 0)
     assert order is not None
-    # One unseen link first, then the one seen longest ago.
-    assert order.content.splitlines() == [LINKS[2], LINKS[0]]
+    # The one unseen link first, then the one seen longest ago.
+    [unseen] = set(LINKS[:3]) - set(had)
+    assert order.content.splitlines() == [unseen, had[0]]
 
 
 async def test_an_empty_prize_sends_nothing_but_uses_the_try(uow: Uow) -> None:

@@ -40,8 +40,9 @@ async def test_invoice_paid_as_issued_gives_the_videos_once(
     again, buyer_again, _ = await _pay(sessionmaker, OWNER, f"inv-{invoice_id}", "ch-1")
     assert reply == again == PAID_REPLY
     [order] = await orders(sessionmaker, OWNER)
-    assert order.content.splitlines() == LINKS[:2] and order.total_cents == 200
-    assert all(link in buyer[0] for link in LINKS[:2]) and buyer_again == []
+    given = order.content.splitlines()
+    assert len(set(given)) == 2 and set(given) <= set(LINKS) and order.total_cents == 200
+    assert all(link in buyer[0] for link in given) and buyer_again == []
     assert admins == []  # no purchase notifications: only trouble is reported
     done = await row(sessionmaker, invoice_id)
     assert (done.status, done.stars_charge_id, done.order_id) == ("delivered", "ch-1", order.id)
@@ -128,5 +129,5 @@ async def test_an_empty_archive_keeps_the_payment_and_the_job_delivers_later(
         await fulfil.deliver_paid(Uow(session), bot, CONFIG)
         await fulfil.deliver_paid(Uow(session), bot, CONFIG)
     assert len(await orders(sessionmaker, OWNER)) == 1
-    assert len(sent(bot, OWNER)) == 1 and LINKS[0] in sent(bot, OWNER)[0]
+    assert len(sent(bot, OWNER)) == 1 and any(link in sent(bot, OWNER)[0] for link in LINKS)
     assert (await row(sessionmaker, invoice_id)).status == "delivered"

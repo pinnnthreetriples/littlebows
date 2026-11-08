@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.uow import Uow
+from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp.server import build_app
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import INVOICE_LINK, TEST_TOKEN, RecordingSession
@@ -27,7 +28,9 @@ async def paying(
     sessionmaker: async_sessionmaker, config: Settings, bot: Bot, stars_bot: Bot
 ) -> AsyncIterator[TestClient]:
     """The Mini App with the Stars bot set up, so there is a way to pay."""
-    async with TestClient(TestServer(build_app(config, sessionmaker, bot, stars_bot))) as client:
+    async with TestClient(
+        TestServer(build_app(config, sessionmaker, bot, StarsBot(bot=stars_bot)))
+    ) as client:
         yield client
 
 
@@ -43,7 +46,9 @@ async def both(
         cryptobot_token=CB_TOKEN,
         cryptobot_api_base=CB_API,
     )
-    async with TestClient(TestServer(build_app(config, sessionmaker, bot, stars_bot))) as client:
+    async with TestClient(
+        TestServer(build_app(config, sessionmaker, bot, StarsBot(bot=stars_bot)))
+    ) as client:
         yield client
 
 

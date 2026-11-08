@@ -97,3 +97,28 @@ async def test_downgrade_cleans_children_and_preserves_unrelated_data(tmp_path: 
         assert conn.execute(
             "SELECT count(*) FROM screens WHERE key IN ('captcha', 'captcha_locked')"
         ).fetchone() == (2,)
+
+
+async def test_upgrade_from_cloud_main_preserves_videos_and_adds_captcha(tmp_path: Path) -> None:
+    db = tmp_path / "cloud-main.db"
+    url = f"sqlite+aiosqlite:///{db}"
+    await asyncio.to_thread(_migrate, url, "b5d2e8f1a374")
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute(
+            "INSERT INTO users (id, first_name, game_tries, blocked) VALUES (71, 'Тест', 5, 0)"
+        )
+        conn.execute(
+            "INSERT INTO video_links (url, cloud_path) VALUES ('https://video.test/1', '/archive/1')"
+        )
+    await asyncio.to_thread(_migrate, url, "head")
+    with closing(sqlite3.connect(db)) as conn:
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [
+            ("c6f9a2d4e801",)
+        ]
+        assert conn.execute("SELECT url, cloud_path FROM video_links").fetchall() == [
+            ("https://video.test/1", "/archive/1")
+        ]
+        assert conn.execute(
+            "SELECT captcha_verified, game_tries FROM users WHERE id=71"
+        ).fetchone() == (1, 5)
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []

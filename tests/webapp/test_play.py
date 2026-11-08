@@ -14,7 +14,7 @@ from shop_bot.services import throttle
 from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
-from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.conftest import LINKS, PLAYER, auth, open_game
 
 
 def _body(game_id: int, tier_id: int | None, request_id: str = "req-00001") -> dict:
@@ -52,7 +52,7 @@ async def test_the_free_play_gives_the_prize_and_sends_it(
     assert body["params"] == {"segment": 0} and "stake_cents" not in body
     assert body["order_id"] and body["play_id"]
     sent = await _delivered(web, bot)
-    assert len(sent) == 1 and "https://mega.nz/1" in sent[0]
+    assert len(sent) == 1 and len(set(LINKS) & set(sent[0].splitlines())) == 2
 
 
 async def test_the_videos_wait_until_the_page_shows_the_prize(
@@ -75,7 +75,7 @@ async def test_the_videos_wait_until_the_page_shows_the_prize(
     resp = await web.post("/api/play/shown", headers=auth(), json={"order_id": body["order_id"]})
     assert resp.status == 200
     sent = await _delivered(web, bot)
-    assert len(sent) == 1 and "https://mega.nz/1" in sent[0]
+    assert len(sent) == 1 and len(set(LINKS) & set(sent[0].splitlines())) == 2
 
 
 async def test_a_prize_never_shown_still_goes_out(

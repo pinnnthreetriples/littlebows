@@ -1,5 +1,5 @@
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -16,6 +16,7 @@ from shop_bot.services.i18n import BASE, current, t
 from shop_bot.services.looks import apply_looks
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
+from shop_bot.services.stars_bot import StarsBot
 
 
 @dataclass
@@ -29,7 +30,11 @@ class Ctx:
     is_admin: bool = False
     arg: int = 0
     maker: Any = None
-    stars_bot: Bot | None = None
+    stars: StarsBot = field(default_factory=StarsBot)
+
+    @property
+    def stars_bot(self) -> Bot | None:
+        return self.stars.bot
 
     def now(self) -> datetime:
         return datetime.now(self.config.tz).replace(tzinfo=None)
@@ -82,7 +87,7 @@ def make_ctx(event: Message | CallbackQuery, data: dict, arg: int = 0) -> Ctx:
         is_admin=bool(data.get("is_admin")),
         arg=arg,
         maker=data.get("sessionmaker"),
-        stars_bot=data.get("stars_bot"),
+        stars=data.get("stars") or StarsBot(),
     )
 
 

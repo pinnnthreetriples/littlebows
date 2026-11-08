@@ -11,6 +11,7 @@ from shop_bot.config import Settings
 from shop_bot.main import build_dispatcher, build_stars_dispatcher
 from shop_bot.repos.uow import Uow
 from shop_bot.services.jobs import tick
+from shop_bot.services.stars_bot import StarsBot
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import (
     ADMIN_ID,
@@ -49,7 +50,7 @@ async def stars_bot() -> AsyncIterator[Bot]:
 
 @pytest.fixture
 def dp(config: Settings, sessionmaker: async_sessionmaker, stars_bot: Bot):
-    return build_dispatcher(config, sessionmaker, stars_bot)
+    return build_dispatcher(config, sessionmaker, StarsBot(bot=stars_bot))
 
 
 @pytest.fixture
@@ -57,6 +58,11 @@ def payer(config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars_bo
     assert isinstance(stars_bot.session, RecordingSession)
     stars_dp = build_stars_dispatcher(config, sessionmaker, bot)
     return Chatter(stars_dp, stars_bot, stars_bot.session, USER_ID)
+
+
+def _links_in(text: str) -> list[str]:
+    """The archive links the text shows: the video picked for a buyer is random."""
+    return [link for link in LINKS if link in text]
 
 
 async def _archive(maker: async_sessionmaker, links: list[str]) -> None:
@@ -187,12 +193,14 @@ async def test_stars_payment_delivers_the_videos_by_itself(
     await payer.pay_stars("inv-1", 160, "charge-1")
     await payer.pay_stars("inv-1", 160, "charge-1")  # Telegram re-sent the update
     delivered = [text for text in _replies(client) if "Ваши видео" in text]
-    assert len(delivered) == 1 and LINKS[0] in delivered[0] and LINKS[1] in delivered[0]
+    assert len(delivered) == 1 and len(_links_in(delivered[0])) == 2
     assert len(await orders(sessionmaker, USER_ID)) == 1
     assert (await row(sessionmaker, 1)).status == "delivered"
     await client.say("/start")
     await client.tap("📂МОЙ АРХИВ📂")
-    assert client.text().endswith(f"2. {LINKS[1]}\n1. {LINKS[0]}")
+    archive = client.text().splitlines()[-2:]
+    assert [line[:3] for line in archive] == ["2. ", "1. "]
+    assert {line[3:] for line in archive} == set(_links_in(delivered[0]))
 
 
 @respx.mock
@@ -212,12 +220,13 @@ async def test_cryptobot_payment_is_checked_and_delivers_once(
     fake.statuses["1"] = "paid"
     check = client.callback_for("🔄 Проверить оплату")
     await client.press_data(check)
-    assert "Ваши видео" in client.text() and LINKS[0] in client.text()
+    got = _links_in(client.text())
+    assert "Ваши видео" in client.text() and len(got) == 1
     await client.press_data(check)  # an old button pressed again gives nothing twice
     await tick(bot, sessionmaker, config)
     assert len(await orders(sessionmaker, USER_ID)) == 1
     assert (await row(sessionmaker, 1)).status == "delivered"
-    assert not [text for text in _replies(client) if LINKS[0] in text]  # shown, never sent twice
+    assert not [text for text in _replies(client) if got[0] in text]  # shown, never sent twice
 
 
 @respx.mock
@@ -232,7 +241,7 @@ async def test_the_job_delivers_a_cryptobot_payment_nobody_checked(
     fake.statuses["1"] = "paid"
     await tick(bot, sessionmaker, config)
     await tick(bot, sessionmaker, config)
-    delivered = [text for text in _replies(client) if LINKS[0] in text]
+    delivered = [text for text in _replies(client) if _links_in(text)]
     assert len(delivered) == 1 and len(await orders(sessionmaker, USER_ID)) == 1
 
 

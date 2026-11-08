@@ -6,6 +6,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     broadcast,
     button_inputs,
     buttons,
+    cloud_settings,
     common,
     game_inputs,
     game_prizes,
@@ -26,6 +27,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     translations,
     user_inputs,
     users,
+    video_cloud,
     videos,
 )
 from shop_bot.handlers.user.start import ADMIN_BUTTON
