@@ -44,6 +44,7 @@ def build_dispatcher(
     middleware = ContextMiddleware(sessionmaker, config)
     dp.message.outer_middleware(middleware)
     dp.callback_query.outer_middleware(middleware)
+    dp.channel_post.outer_middleware(middleware)
     dp.include_router(build_router())
     return dp
 

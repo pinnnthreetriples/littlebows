@@ -1,6 +1,6 @@
 from aiogram import Router
 
-from shop_bot.handlers import admin
+from shop_bot.handlers import admin, channel
 from shop_bot.handlers.user import (  # noqa: F401
     archive,
     full_access,
@@ -19,6 +19,7 @@ from shop_bot.handlers.user import (  # noqa: F401
 
 def build_router() -> Router:
     root = Router(name="root")
+    channel.register(root)
     menu.register(root)  # a tap on the menu wins over whatever the user is in the middle of
     admin.register(root)
     user = Router(name="user")

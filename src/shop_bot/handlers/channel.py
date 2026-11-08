@@ -1,0 +1,52 @@
+"""Captures new video posts in Telegram channels and adds them to the video archive."""
+
+import logging
+
+from aiogram import Bot, F, Router
+from aiogram.types import Message
+
+from shop_bot.config import Settings
+from shop_bot.repos.uow import Uow
+from shop_bot.services.channel_posts import CHANNEL_KEY, is_channel_video, make_channel_post_url
+from shop_bot.services.notify import to_admins
+
+logger = logging.getLogger(__name__)
+
+
+def register(root: Router) -> None:
+    router = Router(name="channel_posts")
+    router.channel_post.register(on_channel_post, F.video | F.document)
+    root.include_router(router)
+
+
+async def on_channel_post(message: Message, uow: Uow, bot: Bot, config: Settings) -> None:
+    """When a video is posted to a connected channel, saves its link into the archive."""
+    chat = message.chat
+    if not chat or not is_channel_video(message):
+        return
+    chat_num = str(chat.id).removeprefix("-100")
+    saved_channel = await uow.settings.get(CHANNEL_KEY)
+    if saved_channel and saved_channel not in (str(chat.id), chat_num, f"@{chat.username}"):
+        return
+    if not saved_channel:
+        await uow.settings.set(CHANNEL_KEY, chat_num)
+
+    url = make_channel_post_url(chat_num, message.message_id)
+    added = await uow.videos.add_links([url])
+    if added:
+        await uow.commit()
+        count = await uow.videos.count()
+        title = chat.title or str(chat.id)
+        logger.info(
+            "Captured video from channel %s: message %s (archive: %s)",
+            chat.id,
+            message.message_id,
+            count,
+        )
+        await to_admins(
+            uow,
+            bot,
+            config,
+            f"🎬 Новое видео из канала «{title}» добавлено в архив (пост №{message.message_id}). "
+            f"Всего в архиве: {count}.",
+        )
