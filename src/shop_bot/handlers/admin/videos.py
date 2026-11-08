@@ -12,6 +12,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services.channel_posts import extract_ranges
 from shop_bot.services.errors import Notice
 from shop_bot.services.pricing import parse_amounts, usd
 from shop_bot.services.render import Rendered, Rows
@@ -49,8 +50,8 @@ async def card_panel(ctx: Ctx) -> Rendered:
     options = ", ".join(map(str, current.options)) or "нет"
     text = "\n".join(
         [
-            "🎬 Видео — раздел «🎬 Купить видео». Каждое видео — ссылка (например, на файл в Mega); "
-            "покупатель получает те, что ему ещё не выдавались.",
+            "🎬 Видео — раздел «🎬 Купить видео». Каждое видео — ссылка (например, на файл в Mega "
+            "или пост в канале Telegram); покупатель получает те, что ему ещё не выдавались.",
             "",
             f"📦 В архиве: {await ctx.uow.videos.count()}",
             f"💲 Цена за видео: {usd(current.price_cents)} (CryptoBot)",
@@ -79,8 +80,9 @@ async def card_panel(ctx: Ctx) -> Rendered:
 async def _links_prompt(ctx: Ctx, kind: str) -> Rendered:
     verb = "добавить" if kind == "video_add" else "удалить"
     text = (
-        f"Пришлите ссылки, которые нужно {verb}: сообщением (каждая ссылка — одно видео) "
-        "или .txt-файлом. Можно несколькими сообщениями подряд."
+        f"Пришлите ссылки, которые нужно {verb}: сообщением (каждая ссылка — одно видео), "
+        "диапазоном постов канала (например, https://t.me/c/12345/ 1-200), пересылкой постов "
+        "из канала или .txt-файлом. Можно несколькими сообщениями подряд."
     )
     return await ask(ctx, kind, text, videos_cb())
 
@@ -94,6 +96,22 @@ async def videos_section(ctx: Ctx, data: AdmCb) -> Rendered:
     return await card_panel(ctx)
 
 
+def _forwarded_post(message: Message) -> str | None:
+    origin = getattr(message, "forward_origin", None)
+    if origin is not None and getattr(origin, "type", "") == "channel":
+        chat = getattr(origin, "chat", None)
+        msg_id = getattr(origin, "message_id", None)
+        if chat and msg_id:
+            num = str(chat.id).removeprefix("-100")
+            return f"https://t.me/c/{num}/{msg_id}"
+    forward_chat = getattr(message, "forward_from_chat", None)
+    forward_id = getattr(message, "forward_from_message_id", None)
+    if forward_chat and forward_id:
+        num = str(forward_chat.id).removeprefix("-100")
+        return f"https://t.me/c/{num}/{forward_id}"
+    return None
+
+
 async def _links(message: Message, ctx: Ctx) -> list[str]:
     text = message.text or message.caption or ""
     document = message.document
@@ -102,7 +120,13 @@ async def _links(message: Message, ctx: Ctx) -> list[str]:
             raise Notice("Файл больше 5 МБ — разбейте его на части.")
         data = await ctx.bot.download(document)
         text = data.read().decode("utf-8", errors="ignore") if data else ""
-    links = [link[:512] for link in LINK.findall(text)]
+    links: list[str] = []
+    forwarded = _forwarded_post(message)
+    if forwarded:
+        links.append(forwarded)
+    ranges, remaining_text = extract_ranges(text)
+    links.extend(ranges)
+    links.extend(link[:512] for link in LINK.findall(remaining_text))
     if not links:
         raise Notice("Не нашёл ни одной ссылки http(s)://")
     return links
