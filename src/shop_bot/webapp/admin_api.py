@@ -18,7 +18,7 @@ from shop_bot.webapp.keys import CONFIG, MAKER, UOW
 
 VIDEOS = (0, 100)
 TRIES = (0, 100)  # tries a prize gives: 0 is none
-WEIGHT = (1, 10_000)
+WEIGHT = (editor.WEIGHT_MIN, editor.WEIGHT_MAX)
 TITLE_MAX = 40
 STARS = (1, 100_000)
 CENTS = (1, 10_000_000)

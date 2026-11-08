@@ -12,13 +12,14 @@ const pct = c => (c * 100).toFixed(1).replace(/\.0$/, '') + '%';
 
 const row = (p, i, last) => `<div class="er" data-p="${p.id}" role="button" tabindex="0">`
   + `<i style="background:${rar(p.rarity).c}"></i><div class="en"><b>${esc(p.name)}</b>`
-  + `<small>${p.videos ? p.videos + ' видео' : p.tries > 1 ? '🎟 попыток: ' + p.tries : p.tries ? '🎟 попытка' : 'пусто'} · вес ${p.weight}</small></div><em>${pct(p.chance)}</em>`
+  + `<small>${p.videos ? p.videos + ' видео' : p.tries > 1 ? '🎟 попыток: ' + p.tries : p.tries ? '🎟 попытка' : 'пусто'} · вес ${p.weight}${p.active ? '' : ' · не выпадает: мало видео в архиве'}</small></div><em>${p.active ? pct(p.chance) : '—'}</em>`
   + `<button class="mv" data-mv="up" aria-label="Выше"${i ? '' : ' disabled'}>↑</button>`
   + `<button class="mv" data-mv="down" aria-label="Ниже"${last ? ' disabled' : ''}>↓</button></div>`;
 
 const gameCard = game => `<section class="ec" data-g="${game.id}"><div class="eh"><h3>${ICONS[game.kind] || ''} ${esc(game.title)}</h3>`
   + `<button class="sw-row" data-en role="switch" aria-checked="${game.enabled}" aria-label="Игра включена"><i class="sw${game.enabled ? ' on' : ''}"></i></button></div>`
   + `<p class="em">В среднем за попытку: <b>${game.average.toFixed(2)}</b> видео · секторов: ${game.prizes.length}</p>`
+  + (game.enabled && !game.playable ? '<p class="hint nx">Игроки сейчас игру не видят: в архиве мало видео.</p>' : '')
   + (game.kind === 'wheel' ? '<div class="ed-wheel"></div>' : '')
   + `<div class="el">${game.prizes.map((p, i) => row(p, i, i === game.prizes.length - 1)).join('')}</div>`
   + `<button class="btn btn-secondary" data-add>➕ ${game.kind === 'wheel' ? 'Сектор' : 'Приз'}</button></section>`;

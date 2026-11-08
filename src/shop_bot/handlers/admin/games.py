@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 
 from shop_bot.db.models.games import Game
 from shop_bot.handlers.admin.common import panel, section
-from shop_bot.handlers.admin.game_ask import ask, game_cb, prize_cb, prize_line
+from shop_bot.handlers.admin.game_ask import ask, chance_base, game_cb, prize_cb, prize_line
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -57,16 +57,17 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
     s = (await ctx.uow.games.stats()).get(game.id, NO_STATS)
     tier = await ctx.uow.games.main_tier(game.id)
     prizes = await ctx.uow.games.prizes(tier.id)
-    total = sum(p.weight for p in prizes)
+    total, live = await chance_base(ctx.uow, prizes)
     video_cents = await ctx.uow.settings.get_int("video_price_cents")
-    mean = _average(sum(p.weight * p.videos_count for p in prizes), total)
+    mean = _average(sum(p.weight * p.videos_count for p in prizes), sum(p.weight for p in prizes))
     state = "✅ включена" if game.enabled else "⛔ выключена"
     text = "\n".join(
         [
             f"🎮 {game.title} — {state}",
             f"Игр: {s.plays}, из них за купленные попытки: {s.paid_plays}. Выдано видео: {s.videos}.",
             "",
-            "🎁 Призы: шанс = вес / сумма весов. Нажмите на приз, чтобы изменить его.",
+            "🎁 Призы: шанс = вес / сумма весов призов, на которые хватает видео в архиве "
+            "(остальных игроки не видят). Нажмите на приз, чтобы изменить его.",
             f"В среднем за попытку: {mean} видео (по цене «🎬 Купить видео» — "
             f"{usd(round(float(mean) * video_cents))}).",
         ]
@@ -76,7 +77,14 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
         [cb("✏️ Название игры", game_cb("title", game.id))],
     ]
     for prize in prizes:
-        line = prize_line(prize.videos_count, prize.weight, total, prize.title, prize.tries_count)
+        line = prize_line(
+            prize.videos_count,
+            prize.weight,
+            total,
+            prize.title,
+            prize.tries_count,
+            prize.id in live,
+        )
         rows.append([cb(line, prize_cb("item", prize.id))])
     rows.append([cb("➕ Приз", game_cb("padd", game.id), "success")])
     rows.append([cb("⬅️ К зоне удачи", game_cb("list"))])

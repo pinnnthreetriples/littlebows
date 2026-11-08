@@ -51,8 +51,9 @@ async def on_prize_new_videos(message: Message, ctx: Ctx, payload: dict[str, Any
     game = await get_game(ctx, int(payload["game_id"]))
     videos, tries = parse_prize(message.text or "")
     text = (
-        f"Приз: {videos_word(videos, tries)}. Какой у него вес? Шанс = вес / сумма весов игры.\n\n"
-        "Пришлите целое число, например 30."
+        f"Приз: {videos_word(videos, tries)}. Какой у него вес? Шанс = вес / сумма весов призов, "
+        "на которые хватает видео в архиве.\n\n"
+        f"Пришлите целое число от {editor.WEIGHT_MIN} до {editor.WEIGHT_MAX}, например 30."
     )
     screen = await ask(
         ctx,

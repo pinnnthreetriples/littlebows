@@ -85,8 +85,8 @@ function mockPlay(b) {
 // The editor below follows the rules of services/games/editor.py.
 const gameJson = g => ({
   id: g.id, kind: g.kind, title: g.title, enabled: g.enabled, min_sectors: g.kind === 'wheel' ? 2 : 1,
-  average: g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g),
-  prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; return j; }),
+  average: g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g), stock: 1000, playable: true,
+  prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; j.active = true; return j; }),
 });
 const editorJson = () => ({
   games: M.games.map(gameJson), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder,
@@ -114,7 +114,7 @@ function editPrize(g, p, b) {
     Object.assign(p, keep);
     throw bad('Приз даёт или видео, или попытку — не оба сразу.');
   }
-  if ('weight' in b) p.weight = range(b.weight, 1, 10000, 'Вес');
+  if ('weight' in b) p.weight = range(b.weight, 1, 100, 'Вес');
   if ('title' in b) p.title = cleanTitle(b.title);
   if (g.enabled && !playable(g)) { Object.assign(p, keep); throw bad('Нельзя: в включённой игре должен остаться приз с видео.'); }
 }
@@ -123,7 +123,7 @@ function editorCall(method, path, b) {
   let m = path.match(/^\/api\/admin\/games\/(\d+)\/prizes$/);
   if (m) {
     const g = M.games.find(x => x.id === +m[1]);
-    const prize = { id: pid++, videos: range(b.videos, 0, 100, 'Видео'), tries: range(b.tries || 0, 0, 100, 'Попытка'), weight: range(b.weight, 1, 10000, 'Вес'), title: cleanTitle(b.title) };
+    const prize = { id: pid++, videos: range(b.videos, 0, 100, 'Видео'), tries: range(b.tries || 0, 0, 100, 'Попытка'), weight: range(b.weight, 1, 100, 'Вес'), title: cleanTitle(b.title) };
     if (prize.videos && prize.tries) throw bad('Приз даёт или видео, или попытку — не оба сразу.');
     g.prizes.push(prize);
     return { game: gameJson(g) };

@@ -18,6 +18,13 @@ async def _editor(web: TestClient) -> dict:
     return await resp.json()
 
 
+async def _fill_archive(maker: async_sessionmaker, links: int = len(LINKS)) -> None:
+    async with maker() as session:
+        uow = Uow(session)
+        await uow.videos.add_links(LINKS[:links])
+        await uow.commit()
+
+
 async def _wheel(web: TestClient) -> dict:
     return next(g for g in (await _editor(web))["games"] if g["kind"] == "wheel")
 
@@ -61,7 +68,10 @@ async def test_the_state_tells_only_admins_about_the_editor(web: TestClient) -> 
         assert (await resp.json())["admin"] is admin
 
 
-async def test_the_editor_lists_every_game_with_its_sectors_and_chances(web: TestClient) -> None:
+async def test_the_editor_lists_every_game_with_its_sectors_and_chances(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await _fill_archive(sessionmaker)
     body = await _editor(web)
     assert [g["kind"] for g in body["games"]] == ["wheel", "dice", "mines"]
     wheel = body["games"][0]
@@ -74,13 +84,17 @@ async def test_the_editor_lists_every_game_with_its_sectors_and_chances(web: Tes
         None,
         "Пусто",
     )
-    assert first["chance"] == 0.5 and first["rarity"] == 0
+    assert first["chance"] == 0.5 and first["rarity"] == 0 and first["active"] is True
+    assert wheel["stock"] == len(LINKS)
     assert round(wheel["average"], 2) == 0.83  # the same figure the bot's card shows
     assert body["tries"] == {"price_stars": 25, "price_cents": 50}
     assert body["reminder_enabled"] is True
 
 
-async def test_a_sector_is_added_edited_moved_and_deleted(web: TestClient) -> None:
+async def test_a_sector_is_added_edited_moved_and_deleted(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await _fill_archive(sessionmaker)
     game = await _wheel(web)
     added = (
         await _send(
@@ -107,6 +121,26 @@ async def test_a_sector_is_added_edited_moved_and_deleted(web: TestClient) -> No
     gone = (await _send(web, "DELETE", f"/api/admin/prizes/{moved['prizes'][-2]['id']}"))["game"]
     assert [p["videos"] for p in gone["prizes"]] == list(WHEEL)
     assert (await _wheel(web))["prizes"] == gone["prizes"]  # kept, not only answered
+
+
+async def test_chances_count_only_the_sectors_the_archive_can_pay_out(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The players' wheel hides a sector that gives more videos than the archive has, and its
+    chances are drawn among the rest: the editor shows the same numbers."""
+    await _fill_archive(sessionmaker, links=2)
+    wheel = await _wheel(web)
+    assert wheel["stock"] == 2
+    hidden = [p for p in wheel["prizes"] if not p["active"]]
+    assert {p["videos"] for p in hidden} == {3, 5, 10}
+    assert all(p["chance"] == 0 for p in hidden)
+    shown = [p for p in wheel["prizes"] if p["active"]]
+    assert round(sum(p["chance"] for p in shown), 9) == 1
+    state = await (await web.get("/api/state", headers=auth(PLAYER))).json()
+    players = next(g for g in state["games"] if g["kind"] == "wheel")["tiers"][0]["prizes"]
+    assert [(p["id"], round(p["chance"], 9)) for p in players] == [
+        (p["id"], round(p["chance"], 9)) for p in shown
+    ]
 
 
 async def test_the_edge_sectors_do_not_move_out_of_the_list(web: TestClient) -> None:
@@ -182,8 +216,8 @@ async def test_a_new_sector_with_a_name_is_translated(
         ({"videos": -1}, "Видео: целое число от 0 до 100"),
         ({"videos": 1.5}, "Видео: целое число"),
         ({"videos": True}, "Видео: целое число"),
-        ({"weight": 0}, "Вес: целое число от 1 до 10000"),
-        ({"weight": 10001}, "Вес: целое число от 1 до 10000"),
+        ({"weight": 0}, "Вес: целое число от 1 до 100"),
+        ({"weight": 101}, "Вес: целое число от 1 до 100"),
         ({"weight": "5"}, "Вес: целое число"),
         ({"title": "я" * 41}, "не длиннее 40"),
         ({"title": 5}, "не длиннее 40"),

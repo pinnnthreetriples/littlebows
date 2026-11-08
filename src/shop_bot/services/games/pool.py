@@ -25,10 +25,14 @@ class Pool:
         return price_ranks({p.id: p.videos_count * 2 + bool(p.tries_count) for p in self.prizes})
 
 
-async def drawable_prizes(uow: Uow, prizes: list[GamePrize]) -> list[GamePrize]:
-    """The prizes the archive can pay out in full now; an empty prize is always one of them."""
-    stock = await uow.videos.count()
+def within_stock(prizes: list[GamePrize], stock: int) -> list[GamePrize]:
+    """The prizes an archive of `stock` videos can pay out in full; an empty prize is always one."""
     return [p for p in prizes if p.videos_count <= stock]
+
+
+async def drawable_prizes(uow: Uow, prizes: list[GamePrize]) -> list[GamePrize]:
+    """The prizes the archive can pay out in full now."""
+    return within_stock(prizes, await uow.videos.count())
 
 
 async def load_pool(uow: Uow, tier_id: int) -> Pool:
