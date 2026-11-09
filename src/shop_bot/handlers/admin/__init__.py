@@ -17,6 +17,8 @@ from shop_bot.handlers.admin import (  # noqa: F401
     notices,
     promo_wizard,
     promos,
+    repeat,
+    repeat_inputs,
     screen_edit,
     screens,
     settings,

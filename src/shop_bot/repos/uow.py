@@ -8,6 +8,7 @@ from shop_bot.repos.invoices import InvoiceRepo
 from shop_bot.repos.notices import NoticeRepo
 from shop_bot.repos.orders import OrderRepo
 from shop_bot.repos.promos import PromoRepo
+from shop_bot.repos.repeat import RepeatRepo
 from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.stars_payments import StarsPaymentRepo
@@ -31,6 +32,7 @@ class Uow:
         self.settings = SettingsRepo(session)
         self.stats = StatsRepo(session)
         self.notices = NoticeRepo(session)
+        self.repeat = RepeatRepo(session)
         self.games = GameRepo(session)
         self.videos = VideoRepo(session)
         self.deliveries = VideoDeliveryRepo(session)

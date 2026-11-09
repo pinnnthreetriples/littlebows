@@ -155,14 +155,18 @@ PROMPT_ACTIONS = {
 }
 
 
-async def menu_panel(_ctx: Ctx, _data: AdmCb) -> Rendered:
+async def menu_panel(ctx: Ctx, _data: AdmCb) -> Rendered:
+    running = await ctx.uow.repeat.count_enabled()
     rows: Rows = [
         [cb("📨 Новая рассылка", adm("broadcast", "new"), "success")],
+        [cb(f"🔁 Повторяющиеся ({running} включено)", adm("repeat"))],
         [cb("🔔 Автоуведомления", adm("notices"))],
     ]
     text = (
         "📣 Рассылка.\n\n"
         "📨 Новая рассылка — сообщение сразу всем пользователям, на их языках.\n"
+        "🔁 Повторяющиеся — сообщение, которое бот сам шлёт всем снова и снова: "
+        "каждые несколько часов или в заданное время.\n"
         "🔔 Автоуведомления — сообщения, которые бот присылает сам: например, скидка тем, "
         "кто зашёл и ничего не купил."
     )

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from aiogram import Bot
@@ -39,20 +40,27 @@ def parse_link_buttons(text: str) -> Rows:
     return rows
 
 
+async def flood_safe[T](call: Callable[[], Awaitable[T]]) -> T:
+    """`call()`, once more after the pause when Telegram asks to slow down."""
+    try:
+        return await call()
+    except TelegramRetryAfter as error:
+        await asyncio.sleep(error.retry_after)
+        return await call()
+
+
 async def _copy(
     bot: Bot, user_id: int, chat_id: int, message_id: int, markup: InlineKeyboardMarkup | None
 ) -> None:
-    try:
-        sent = await bot.copy_message(user_id, chat_id, message_id, reply_markup=markup)
-    except TelegramRetryAfter as error:
-        await asyncio.sleep(error.retry_after)
-        sent = await bot.copy_message(user_id, chat_id, message_id, reply_markup=markup)
+    sent = await flood_safe(
+        lambda: bot.copy_message(user_id, chat_id, message_id, reply_markup=markup)
+    )
     # The post takes the place of the client's screen; the author's chat keeps its broadcast panel.
     if user_id != chat_id:
         await take_over(bot, user_id, sent.message_id)
 
 
-def message_for(lang: str | None, base: int, variants: dict[str, int]) -> int:
+def message_for[T](lang: str | None, base: T, variants: dict[str, T]) -> T:
     """The admin's message in the user's language, else in English, else the main one."""
     for code in chain(lang or BASE):
         if code in variants:
