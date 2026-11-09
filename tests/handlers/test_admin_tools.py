@@ -7,7 +7,7 @@ async def test_broadcast_reaches_audience(admin: Chatter, client: Chatter) -> No
     await client.say("/start")
     await admin.say("/admin")
     await admin.press("📣 Рассылка")
-    await admin.press("📨 Новая рассылка")
+    await admin.press("📨 Разовая рассылка")
     await admin.say("Скидка 20% до воскресенья")
     await admin.press("🔗 Кнопки-ссылки")
     await admin.say("Подробнее | https://example.com")
@@ -43,7 +43,7 @@ async def test_broadcast_draft_is_kept_until_sent(admin: Chatter, client: Chatte
     await client.say("/start")
     await admin.say("/admin")
     await admin.press("📣 Рассылка")
-    await admin.press("📨 Новая рассылка")
+    await admin.press("📨 Разовая рассылка")
     before = _typed_deletes(admin)
     await admin.say("Скидка 20% до воскресенья")
     assert _typed_deletes(admin) == before
@@ -61,9 +61,9 @@ async def test_broadcast_draft_is_kept_until_sent(admin: Chatter, client: Chatte
 async def test_broadcast_draft_is_removed_on_cancel(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("📣 Рассылка")
-    await admin.press("📨 Новая рассылка")
+    await admin.press("📨 Разовая рассылка")
     await admin.say("Черновик")
     before = _typed_deletes(admin)
     await admin.press("Отмена")
     assert _typed_deletes(admin) == before + 1
-    assert "📨 Новая рассылка" in admin.buttons()  # back in the broadcast menu
+    assert "📨 Разовая рассылка" in admin.buttons()  # back in the broadcast menu

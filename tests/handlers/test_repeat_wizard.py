@@ -45,7 +45,7 @@ async def test_the_menu_shows_how_many_are_running_and_explains_the_section(
     assert "Рассылок: 0, включено: 0" in admin.text()
     assert admin.buttons()[:2] == ["➕ Новая рассылка", "⬅️ К рассылке"]
     await admin.press("⬅️ К рассылке")
-    assert "📨 Новая рассылка" in admin.buttons()
+    assert "📨 Разовая рассылка" in admin.buttons()
 
 
 async def test_four_steps_from_the_message_to_a_running_broadcast(

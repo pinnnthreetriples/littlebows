@@ -28,6 +28,16 @@ from shop_bot.services.render import BtnSpec, Rendered, Rows
 from shop_bot.services.translate import TranslateError, translate_all
 
 _tasks: set[asyncio.Task] = set()
+ONE_OFF_HINT = (
+    "📨 Разовая рассылка\n\n"
+    "Что это: одно сообщение уходит всем пользователям бота прямо сейчас, один раз.\n"
+    "Пример: «Скидка 20% до воскресенья!»\n\n"
+    "Как сделать:\n"
+    "1. Пришлите сюда сообщение: текст, фото или видео с подписью.\n"
+    "2. Проверьте, добавьте кнопки-ссылки и перевод.\n"
+    "3. Нажмите «Отправить всем».\n\n"
+    "⚠️ Отменить после запуска нельзя."
+)
 LINKS_HINT = "Пришлите кнопки-ссылки, по одной в строке:\nТекст кнопки | https://ссылка"
 
 
@@ -150,7 +160,7 @@ DRAFT_ACTIONS = {
     "variant": _variant,
 }
 PROMPT_ACTIONS = {
-    "new": ("broadcast_msg", "Пришлите сообщение для рассылки: текст, фото или видео с подписью."),
+    "new": ("broadcast_msg", ONE_OFF_HINT),
     "links": ("broadcast_links", LINKS_HINT),
 }
 
@@ -158,13 +168,14 @@ PROMPT_ACTIONS = {
 async def menu_panel(ctx: Ctx, _data: AdmCb) -> Rendered:
     running = await ctx.uow.repeat.count_enabled()
     rows: Rows = [
-        [cb("📨 Новая рассылка", adm("broadcast", "new"), "success")],
-        [cb(f"🔁 Повторяющиеся ({running} включено)", adm("repeat"))],
-        [cb("🔔 Автоуведомления", adm("notices"))],
+        [cb("📨 Разовая рассылка", adm("broadcast", "new"), "primary")],
+        [cb(f"🔁 Повторяющиеся ({running} включено)", adm("repeat"), "primary")],
+        [cb("🔔 Автоуведомления", adm("notices"), "primary")],
     ]
     text = (
         "📣 Рассылка.\n\n"
-        "📨 Новая рассылка — сообщение сразу всем пользователям, на их языках.\n"
+        "📨 Разовая рассылка — одно сообщение всем сразу, один раз. "
+        "Например: «Скидка до воскресенья».\n"
         "🔁 Повторяющиеся — сообщение, которое бот сам шлёт всем снова и снова: "
         "каждые несколько часов или в заданное время.\n"
         "🔔 Автоуведомления — сообщения, которые бот присылает сам: например, скидка тем, "

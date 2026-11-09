@@ -98,7 +98,7 @@ async def test_a_broadcast_gets_machine_translated_variants_but_keeps_the_own_on
 ) -> None:
     await admin.say("/admin")
     await admin.press("📣 Рассылка")
-    await admin.press("📨 Новая рассылка")
+    await admin.press("📨 Разовая рассылка")
     await admin.say("Скидка 20%", message_id=501)
     await admin.press("🌐 Текст на другом языке")
     await admin.press("🇩🇪 Deutsch")
