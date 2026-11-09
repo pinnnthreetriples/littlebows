@@ -41,7 +41,7 @@ def build_dispatcher(
     storage: BaseStorage | None = None,
 ) -> Dispatcher:
     dp = Dispatcher(storage=storage, config=config, stars=stars or StarsBot())
-    middleware = ContextMiddleware(sessionmaker, config)
+    middleware = ContextMiddleware(sessionmaker, config, captcha=True)
     dp.message.outer_middleware(middleware)
     dp.callback_query.outer_middleware(middleware)
     dp.channel_post.outer_middleware(middleware)

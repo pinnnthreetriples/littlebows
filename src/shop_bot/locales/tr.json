@@ -18,7 +18,9 @@
     "support_sent": "✅ Mesaj gönderildi. Yanıt size Telegram'da gelecek.",
     "tries": "🎟 Oyun hakları\n\nHer gün her oyunda bir ücretsiz hak vardır; Moskova saatiyle 00:00'da yenilenir. Satın alınan haklar her oyunda geçerlidir ve süresi dolmaz.\n\nKaç hak satın almak istiyorsunuz?",
     "tries_bought": "✅ Haklar hesabınıza eklendi!",
-    "luck_reminder": "🍀 Ücretsiz hakkınız yeniden kullanılabilir"
+    "luck_reminder": "🍀 Ücretsiz hakkınız yeniden kullanılabilir",
+    "captcha": "🔐 Devam etmek için resimdeki beş rakamı mesaj olarak gönderin. Kod 5 dakika geçerlidir.",
+    "captcha_locked": "Deneme hakkınız kalmadı. 5 dakika bekleyip yeni resim için /start gönderin."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -177,6 +179,8 @@
     "Это доступно только администраторам.": "Bu yalnızca yöneticiler içindir.",
     "🍀 Попыток в подарок: {count}": "🍀 Hediye deneme hakkı: {count}",
     "{h} ч {m} мин": "{h} sa {m} dk",
-    "{m} мин": "{m} dk"
+    "{m} мин": "{m} dk",
+    "Сначала пройдите проверку в боте: нажмите /start.": "Önce botta doğrulamayı tamamlayın: /start gönderin.",
+    "Неверный код. Попробуйте ещё раз.": "Yanlış kod. Tekrar deneyin."
   }
 }

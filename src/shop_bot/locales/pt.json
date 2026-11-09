@@ -18,7 +18,9 @@
     "support_sent": "✅ Mensagem enviada. A resposta chegará a você no Telegram.",
     "tries": "🎟 Tentativas nos jogos\n\nTodos os dias, cada jogo tem uma tentativa grátis; ela renova às 00:00, horário de Moscou. As tentativas compradas valem para qualquer jogo e não expiram.\n\nQuantas tentativas você quer comprar?",
     "tries_bought": "✅ Tentativas creditadas!",
-    "luck_reminder": "🍀 Sua tentativa grátis está disponível de novo"
+    "luck_reminder": "🍀 Sua tentativa grátis está disponível de novo",
+    "captcha": "🔐 Envie os cinco dígitos da imagem para continuar. O código vale por 5 minutos.",
+    "captcha_locked": "Não há tentativas restantes. Espere 5 minutos e envie /start para outra imagem."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Voltar",
@@ -177,6 +179,8 @@
     "Это доступно только администраторам.": "Apenas para administradores.",
     "🍀 Попыток в подарок: {count}": "🍀 Tentativas de presente: {count}",
     "{h} ч {m} мин": "{h} h {m} min",
-    "{m} мин": "{m} min"
+    "{m} мин": "{m} min",
+    "Сначала пройдите проверку в боте: нажмите /start.": "Primeiro conclua a verificação no bot: envie /start.",
+    "Неверный код. Попробуйте ещё раз.": "Código incorreto. Tente novamente."
   }
 }

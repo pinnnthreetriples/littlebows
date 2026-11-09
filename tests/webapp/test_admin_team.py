@@ -26,6 +26,10 @@ async def test_an_admin_added_in_the_bot_gets_the_editor_and_loses_it_when_remov
     web: TestClient, sessionmaker: async_sessionmaker, config: Settings
 ) -> None:
     assert await _editor_status(web, CO_ADMIN) == 403  # a new Telegram user is no admin
+    async with sessionmaker() as session:
+        user, _ = await Uow(session).users.touch(CO_ADMIN, None, "Админ", None)
+        user.captcha_verified = True
+        await session.commit()
     assert await _state_admin_flag(web, CO_ADMIN) is False
     async with sessionmaker() as session:
         uow = Uow(session)

@@ -104,6 +104,7 @@ class Chatter:
         # Most tests are about the shop, not the language: the first /start picks Russian.
         self.auto_lang: str | None = "🇷🇺 Русский"
         self.language_code = "ru"
+        self.auto_captcha = True
 
     def _user(self) -> User:
         return User(
@@ -121,6 +122,11 @@ class Chatter:
         for method in self.session.calls[before:]:
             if type(method).__name__ in MESSAGE_METHODS and not _is_menu_note(method):
                 self.last = self.session._message_for(method)
+        if self.auto_captcha and any(
+            getattr(getattr(call, "photo", None), "filename", None) == "captcha.png"
+            for call in self.session.calls[before:]
+        ):
+            await self.say("37294")
         if self.auto_lang and self.auto_lang in self.buttons():
             await self.press(self.auto_lang)
 

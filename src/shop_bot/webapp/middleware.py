@@ -6,6 +6,7 @@ from aiohttp import web
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
+from shop_bot.services.captcha import REQUIRED
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.webapp.auth import InitDataError, validate_init_data
@@ -51,6 +52,11 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
                     {"error": "forbidden", "message": t(FORBIDDEN)}, status=403
                 )
         record = await uow.users.get(web_user.id)
+        if not is_admin and (record is None or not record.captcha_verified):
+            with using(guess(web_user.language_code)):
+                return web.json_response(
+                    {"error": "captcha_required", "message": t(REQUIRED)}, status=403
+                )
         if record is None:
             record, _ = await uow.users.touch(
                 web_user.id, web_user.username, web_user.first_name, "webapp"

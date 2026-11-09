@@ -70,6 +70,9 @@ async def bot() -> AsyncIterator[Bot]:
 async def web(
     sessionmaker: async_sessionmaker, config: Settings, bot: Bot
 ) -> AsyncIterator[TestClient]:
+    async with sessionmaker() as session:
+        session.add(User(id=PLAYER, first_name="Анна", captcha_verified=True))
+        await session.commit()
     async with TestClient(TestServer(build_app(config, sessionmaker, bot))) as client:
         yield client
 
@@ -86,7 +89,11 @@ async def open_game(
     (game id, tier id)."""
     async with maker() as session:
         uow = Uow(session)
-        uow.add(User(id=PLAYER, first_name="Анна", game_tries=tries))
+        user = await uow.users.get(PLAYER)
+        if user is None:
+            uow.add(User(id=PLAYER, first_name="Анна", game_tries=tries, captcha_verified=True))
+        else:
+            user.game_tries = tries
         game = await uow.games.game_by_kind(kind)
         assert game is not None
         game.enabled = True
