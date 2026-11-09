@@ -6,14 +6,15 @@ from aiogram.types import Message
 
 from shop_bot.db.models.repeat import RepeatBroadcast, RepeatMessage
 from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.link_picker import parse_own
 from shop_bot.handlers.admin.repeat_common import broadcast_of, message_of
 from shop_bot.handlers.admin.repeat_extras import extras_panel
+from shop_bot.handlers.admin.repeat_links import links_screen
 from shop_bot.handlers.admin.repeat_msgs import message_panel
 from shop_bot.handlers.admin.repeat_when import langs_panel, replan, when_panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
-from shop_bot.services.broadcast import parse_link_buttons
-from shop_bot.services.errors import Notice
+from shop_bot.services import link_buttons
 from shop_bot.services.notices.rules import parse_delay
 from shop_bot.services.render import Rendered
 from shop_bot.services.repeat import content as texts
@@ -56,13 +57,8 @@ async def on_message(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
 async def on_links(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     broadcast = await broadcast_of(ctx, int(payload["item_id"]))
     saved = await message_of(ctx, broadcast, str(payload["message_id"]))
-    raw = (message.text or "").strip()
-    try:
-        rows = [] if raw in {"-", "—"} else parse_link_buttons(raw)
-    except ValueError as error:
-        raise Notice(f"Не понял строку «{error}». Формат: Текст | https://ссылка") from error
-    saved.buttons = [{"text": r[0].text, "url": r[0].url} for r in rows]
-    await _finish(message, ctx, await message_panel(ctx, broadcast, saved))
+    saved.buttons = link_buttons.with_links(saved.buttons, parse_own(message.text or ""))
+    await _finish(message, ctx, links_screen(ctx, broadcast, saved))
 
 
 @on_input("repeat_interval")

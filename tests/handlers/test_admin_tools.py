@@ -10,7 +10,10 @@ async def test_broadcast_reaches_audience(admin: Chatter, client: Chatter) -> No
     await admin.press("📨 Разовая рассылка")
     await admin.say("Скидка 20% до воскресенья")
     await admin.press("🔗 Кнопки-ссылки")
+    await admin.press("✏️ Своя ссылка")
     await admin.say("Подробнее | https://example.com")
+    await admin.press("Готово")
+    assert "🔗 Кнопки: Подробнее" in admin.text()
     await admin.press("🚀 Отправить всем (1)")
     await admin.press("Да, отправить")
     reports: list[str] = []

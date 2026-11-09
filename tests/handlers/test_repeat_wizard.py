@@ -58,8 +58,10 @@ async def test_four_steps_from_the_message_to_a_running_broadcast(
     await admin.say("Акция выходного дня\nСкидка 20% на всё")
     assert "Шаг 1 из 4" in admin.text() and "Скидка 20% на всё" in admin.text()
     await admin.press("🔗 Кнопки-ссылки")
+    await admin.press("✏️ Своя ссылка")
     await admin.say("не ссылка")  # a question with an example is repeated, not dropped
     await admin.say("Скидка | https://example.com/sale")
+    await admin.press("Готово")
     assert "🔗 Кнопки: Скидка" in admin.text()
     await admin.press("🌐 Перевести автоматически")
     await admin.press("Дальше: когда слать")

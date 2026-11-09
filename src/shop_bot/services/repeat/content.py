@@ -10,12 +10,10 @@ from aiogram.types import InlineKeyboardMarkup, Message
 
 from shop_bot.config import Settings
 from shop_bot.db.models.repeat import RepeatMessage
-from shop_bot.keyboards.builder import to_markup
 from shop_bot.services.broadcast import message_for
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, LANGS
-from shop_bot.services.render import BtnSpec
 from shop_bot.services.translate import TranslateError, translate_all
 
 Content = dict[str, Any]  # {"kind": "text"|"photo"|"video", "file_id", "text", "entities"}
@@ -61,10 +59,6 @@ def apply(message: RepeatMessage, content: Content) -> None:
     """Replaces the main content of a message; its variants and buttons stay."""
     message.kind, message.file_id = content["kind"], content["file_id"]
     message.text, message.entities = content["text"], content["entities"]
-
-
-def markup(message: RepeatMessage) -> InlineKeyboardMarkup | None:
-    return to_markup([[BtnSpec(text=b["text"], url=b["url"])] for b in message.buttons])
 
 
 def label(message: RepeatMessage, width: int = 28) -> str:

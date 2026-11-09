@@ -72,13 +72,19 @@ async def send_all(
     bot: Bot,
     targets: list[tuple[int, int]],
     chat_id: int,
-    markup: InlineKeyboardMarkup | None,
+    markup: InlineKeyboardMarkup | Callable[[int], InlineKeyboardMarkup | None] | None,
 ) -> Report:
-    """`targets` are (user id, id of the admin's message that user gets)."""
+    """`targets` are (user id, id of the admin's message that user gets). `markup` is the one
+    keyboard for everyone, or a function from a user id to that person's keyboard."""
     report = Report()
     for user_id, message_id in targets:
         try:
-            await _copy(bot, user_id, chat_id, message_id, markup)
+            reply = (
+                markup
+                if markup is None or isinstance(markup, InlineKeyboardMarkup)
+                else markup(user_id)
+            )
+            await _copy(bot, user_id, chat_id, message_id, reply)
             report.delivered += 1
         except TelegramForbiddenError:
             report.blocked.append(user_id)
