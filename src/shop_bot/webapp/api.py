@@ -13,6 +13,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.play import NoTries, play
+from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
@@ -34,7 +35,6 @@ logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 PAY_METHODS = ("stars", "cryptobot")  # in the order the page offers them
 BAD_REQUEST = mark("Некорректный запрос.")
-REVEAL_WAIT = 30.0  # seconds a prize waits for the page to show it, then goes out anyway
 
 
 async def body_of(request: web.Request) -> dict[str, Any]:
@@ -86,9 +86,12 @@ def _deliver_later(request: web.Request, user_id: int, order_id: int) -> None:
 
     async def deliver() -> None:
         waiting = asyncio.ensure_future(shown.wait())
-        await asyncio.wait({waiting}, timeout=REVEAL_WAIT)  # shown, or not worth waiting more
+        done, _ = await asyncio.wait({waiting}, timeout=REVEAL_WAIT)
         waiting.cancel()
         app[REVEALS].pop(key, None)
+        if not done:
+            async with app[MAKER]() as session:
+                await release(Uow(session), user_id, order_id)
         await send_prize(app[BOT], app[MAKER], order_id)
 
     task = asyncio.create_task(deliver())
@@ -123,6 +126,8 @@ async def post_play(request: web.Request) -> web.Response:
 async def post_shown(request: web.Request) -> web.Response:
     """The page has shown the prize of `order_id`: its videos may go to the chat now."""
     order_id = _int((await body_of(request)).get("order_id"))
+    if order_id is not None:
+        await release(request[UOW], request[USER_ID], order_id)
     shown = request.app[REVEALS].get((request[USER_ID], order_id or 0))
     if shown is not None:
         shown.set()

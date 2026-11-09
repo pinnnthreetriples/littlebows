@@ -23,6 +23,17 @@ class VideoLink(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class VideoAlias(Base):
+    """A retained source address of an asset, including posts merged as identical files."""
+
+    __tablename__ = "video_aliases"
+
+    url: Mapped[str] = mapped_column(String(512), primary_key=True)
+    link_id: Mapped[int] = mapped_column(
+        ForeignKey("video_links.id", ondelete="CASCADE"), index=True
+    )
+
+
 class VideoIssue(Base):
     """A video handed to a buyer: the next purchase picks the ones they have not had yet."""
 

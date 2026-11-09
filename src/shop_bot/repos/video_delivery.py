@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.video_delivery import VideoDelivery
-from shop_bot.db.models.videos import VideoIssue, VideoLink
+from shop_bot.db.models.videos import VideoIssue
+from shop_bot.repos.video_aliases import normalize, targets
+from shop_bot.repos.video_history import UNKNOWN_OUTCOME, retained
 from shop_bot.repos.video_rate import reserve
 from shop_bot.services.channel_posts import parse_post
 
@@ -17,7 +19,7 @@ class VideoDeliveryRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def enqueue(self, order: Order) -> bool:
+    async def enqueue(self, order: Order, *, not_before: datetime | None = None) -> bool:
         existing = await self.session.scalar(
             select(VideoDelivery.id)
             .where(
@@ -41,14 +43,11 @@ class VideoDeliveryRepo:
         ]
         if not rows:
             return False
-        sources = {
-            link.url: link
-            for link in await self.session.scalars(
-                select(VideoLink).where(VideoLink.url.in_([row["url"] for row in rows])),
-            )
-        }
+        sources = await targets(self.session, [row["url"] for row in rows])
         for row in rows:
-            link = sources.get(row["url"])
+            if not_before is not None:
+                row["next_attempt_at"] = not_before
+            link = sources.get(normalize(row["url"]))
             row.update(
                 link_id=link.id if link else None,
                 file_id=link.file_id if link else None,
@@ -57,6 +56,19 @@ class VideoDeliveryRepo:
         await self.session.execute(insert(VideoDelivery).on_conflict_do_nothing(), rows)
         order.status = "delivering"
         return True
+
+    async def release(self, order_id: int, now: datetime) -> None:
+        await self.session.execute(
+            update(VideoDelivery)
+            .where(
+                VideoDelivery.order_id == order_id,
+                VideoDelivery.status == "pending",
+                VideoDelivery.attempts == 0,
+                VideoDelivery.started_at.is_(None),
+                VideoDelivery.next_attempt_at > now,
+            )
+            .values(next_attempt_at=now)
+        )
 
     async def get(self, item_id: int) -> VideoDelivery | None:
         return await self.session.get(VideoDelivery, item_id, populate_existing=True)
@@ -104,7 +116,9 @@ class VideoDeliveryRepo:
             return False
         ready = await reserve(self.session, owner, now)
         if ready > now:
-            await self.finish(item_id, token, status="pending", next_attempt_at=ready)
+            await self.finish(
+                item_id, token, proven_unsent=True, status="pending", next_attempt_at=ready
+            )
             return False
         await self.session.execute(
             update(VideoDelivery)
@@ -113,8 +127,11 @@ class VideoDeliveryRepo:
         )
         return True
 
-    async def finish(self, item_id: int, token: str, **values: object) -> None:
-        if values.get("status") == "pending":
+    async def finish(
+        self, item_id: int, token: str, *, proven_unsent: bool = False, **values: object
+    ) -> None:
+        status = values.get("status")
+        if status == "pending" or (status == "uncertain" and proven_unsent):
             cancelled = (
                 select(Order.id)
                 .where(
@@ -123,8 +140,8 @@ class VideoDeliveryRepo:
                 )
                 .exists()
             )
-            values["status"] = case((cancelled, "cancelled"), else_="pending")
-        await self.session.execute(
+            values["status"] = case((cancelled, "cancelled"), else_=status)
+        result = await self.session.execute(
             update(VideoDelivery)
             .where(
                 VideoDelivery.id == item_id,
@@ -133,6 +150,22 @@ class VideoDeliveryRepo:
             )
             .values(**values)
         )
+        if proven_unsent and getattr(result, "rowcount", 0) == 1:
+            unused = select(VideoDelivery.link_id).where(
+                VideoDelivery.id == item_id,
+                VideoDelivery.status == "cancelled",
+                ~VideoDelivery.last_error.startswith(UNKNOWN_OUTCOME),
+            )
+            await self.session.execute(
+                delete(VideoIssue).where(
+                    VideoIssue.order_id
+                    == select(VideoDelivery.order_id)
+                    .where(VideoDelivery.id == item_id)
+                    .scalar_subquery(),
+                    VideoIssue.link_id.in_(unused),
+                    ~retained(item_id),
+                )
+            )
 
     async def complete(self, order_id: int) -> bool:
         remaining = await self.session.scalar(
@@ -161,7 +194,12 @@ class VideoDeliveryRepo:
         return True
 
     async def problems(
-        self, *, unalerted: bool = False, offset: int = 0, limit: int = 50
+        self,
+        *,
+        unalerted: bool = False,
+        offset: int = 0,
+        limit: int = 50,
+        now: datetime | None = None,
     ) -> list[VideoDelivery]:
         stmt = (
             select(VideoDelivery)
@@ -173,6 +211,13 @@ class VideoDeliveryRepo:
         )
         if unalerted:
             stmt = stmt.where(VideoDelivery.alerted_at.is_(None))
+        if now is not None:
+            stmt = stmt.where(
+                or_(
+                    VideoDelivery.status == "uncertain",
+                    VideoDelivery.created_at <= now - timedelta(minutes=10),
+                )
+            )
         return list(await self.session.scalars(stmt.offset(offset).limit(limit)))
 
     async def summary(self) -> dict[str, int]:
@@ -196,7 +241,12 @@ class VideoDeliveryRepo:
                 VideoDelivery.id == item_id,
                 VideoDelivery.status == "uncertain",
             )
-            .values(status=status, next_attempt_at=now, last_error="", alerted_at=None)
+            .values(
+                status=status,
+                next_attempt_at=now,
+                last_error=UNKNOWN_OUTCOME if status == "pending" else "",
+                alerted_at=None,
+            )
         )
         if status == "pending":
             stmt = stmt.where(
@@ -215,11 +265,13 @@ class VideoDeliveryRepo:
             VideoDelivery.order_id == order_id,
             VideoDelivery.status == "pending",
             VideoDelivery.link_id.is_not(None),
+            ~VideoDelivery.last_error.startswith(UNKNOWN_OUTCOME),
         )
         await self.session.execute(
             delete(VideoIssue).where(
                 VideoIssue.order_id == order_id,
                 VideoIssue.link_id.in_(unused),
+                ~retained(),
             )
         )
         await self.session.execute(
@@ -228,7 +280,16 @@ class VideoDeliveryRepo:
                 VideoDelivery.order_id == order_id,
                 VideoDelivery.status.in_(("pending", "uncertain")),
             )
-            .values(status="cancelled")
+            .values(
+                status="cancelled",
+                last_error=case(
+                    (
+                        VideoDelivery.status == "uncertain",
+                        UNKNOWN_OUTCOME + VideoDelivery.last_error,
+                    ),
+                    else_=VideoDelivery.last_error,
+                ),
+            )
         )
         await self.session.execute(
             update(Order).where(Order.id == order_id).values(status="cancelled")

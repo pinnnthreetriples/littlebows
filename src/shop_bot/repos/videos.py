@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue, VideoLink
+from shop_bot.repos.video_aliases import normalize, remember, targets
 from shop_bot.repos.video_capture import capture
 from shop_bot.services.channel_posts import ChannelVideo
 
@@ -36,20 +37,26 @@ class VideoRepo:
 
     async def add_links(self, urls: list[str]) -> int:
         """Adds the links the archive does not have yet; returns how many were new."""
+        await self.session.execute(update(User).where(User.id == 0).values(id=User.id))
         added = 0
-        unique = list(dict.fromkeys(urls))
+        unique = list(dict.fromkeys(normalize(url) for url in urls))
         for offset in range(0, len(unique), 250):
             batch = unique[offset : offset + 250]
-            result = await self.session.execute(
-                insert(VideoLink)
-                .values([dict(url=url, active=True) for url in batch])
-                .on_conflict_do_nothing(index_elements=[VideoLink.url])
-            )
-            added += int(getattr(result, "rowcount", 0) or 0)
+            known = await targets(self.session, batch)
+            missing = [url for url in batch if url not in known]
+            if missing:
+                result = await self.session.execute(
+                    insert(VideoLink)
+                    .values([dict(url=url, active=True) for url in missing])
+                    .on_conflict_do_nothing(index_elements=[VideoLink.url])
+                )
+                added += int(getattr(result, "rowcount", 0) or 0)
+                known = await targets(self.session, batch)
+            await remember(self.session, {url: link.id for url, link in known.items()})
             result = await self.session.execute(
                 update(VideoLink)
                 .where(
-                    VideoLink.url.in_(batch),
+                    VideoLink.id.in_({link.id for link in known.values()}),
                     VideoLink.active.is_(False),
                 )
                 .values(active=True)
@@ -74,10 +81,11 @@ class VideoRepo:
         return True
 
     async def remove_links(self, urls: list[str]) -> int:
+        known = await targets(self.session, urls)
         result = await self.session.execute(
             update(VideoLink)
             .where(
-                VideoLink.url.in_(urls),
+                VideoLink.id.in_({link.id for link in known.values()}),
                 VideoLink.active.is_(True),
             )
             .values(active=False)

@@ -59,8 +59,10 @@ def _legacy_orders() -> None:
             continue
         for position, url in posts:
             bind.execute(sa.text(
-                "INSERT INTO video_deliveries (order_id,position,url,status,attempts,last_error) "
-                "VALUES (:order,:position,:url,'uncertain',0,:error)"
+                "INSERT INTO video_deliveries "
+                "(order_id,position,url,link_id,status,attempts,last_error) "
+                "VALUES (:order,:position,:url,"
+                "(SELECT id FROM video_links WHERE url=:url),'uncertain',0,:error)"
             ), dict(order=order_id, position=position, url=url,
                     error="Заказ создан до очереди доставки: проверьте фактическую отправку."))
         bind.execute(sa.text("UPDATE orders SET status='delivering' WHERE id=:id"), {"id": order_id})

@@ -2,18 +2,21 @@
 
 from aiogram import Bot
 from aiogram.types import InputMediaDocument, InputMediaVideo
-from sqlalchemy import select
 
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
+from shop_bot.repos.video_aliases import normalize, targets
 from shop_bot.services.channel_posts import parse_post
 from shop_bot.services.i18n import t
 
 
 async def send(bot: Bot, uow: Uow, row: VideoDelivery, user_id: int) -> int | None:
-    source = VideoLink.id == row.link_id if row.link_id else VideoLink.url == row.url
-    link = await uow.session.scalar(select(VideoLink).where(source))
+    link = await uow.session.get(VideoLink, row.link_id) if row.link_id else None
+    if link is None:
+        link = (await targets(uow.session, [row.url])).get(normalize(row.url))
+    if row.link_id is None and link is not None:
+        row.link_id = link.id
     if not row.file_id and link and link.file_id:
         row.file_id, row.media_kind = link.file_id, link.media_kind
     await uow.commit()
