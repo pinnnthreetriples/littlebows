@@ -5,7 +5,7 @@ It is part of the background tick (services/jobs.py) and sends to at most REMIND
 a tick, 20 a second, so Telegram's limits hold; the rest follow on the next ticks. Who is due:
 users.luck_reminder_due (played at least once, wants it, has not blocked the bot, not reminded
 today, has not played today). A user gets at most one a day (`luck_reminded_on`). Switches: the
-user's own (a button under the message, a toggle in the Mini App) and the owner's
+user's own (a toggle in the Mini App) and the owner's
 (`luck_reminder_enabled`, «🎮 Игры» in the admin)."""
 
 import asyncio
@@ -30,10 +30,9 @@ SEND_DELAY = 0.05
 OFF_BUTTON, ON_BUTTON = "sys:luck_remind_off", "sys:luck_remind_on"
 
 
-async def reminder_screen(uow: Uow, url: str, wanted: bool, admin: bool = False) -> Rendered:
-    """The reminder with the button that switches it: «не напоминать» while it is on, «напоминать»
-    once it is off. `url` is the Mini App's address (empty: no «Играть» button)."""
-    hide = frozenset({OFF_BUTTON if not wanted else ON_BUTTON})
+async def reminder_screen(uow: Uow, url: str, admin: bool = False) -> Rendered:
+    """The reminder with «Играть» opening the Mini App; legacy reminder switches stay hidden."""
+    hide = frozenset({OFF_BUTTON, ON_BUTTON})
     slots = {"play": play_slot(url)} if url else {}
     return await compose(uow, "luck_reminder", slots=slots, hide=hide, admin=admin)
 
@@ -41,7 +40,7 @@ async def reminder_screen(uow: Uow, url: str, wanted: bool, admin: bool = False)
 async def _deliver(uow: Uow, bot: Bot, config: Settings, user_id: int, lang: str | None) -> bool:
     """Sends one reminder. False when Telegram asked to slow down: stop for this tick."""
     with using(lang or BASE):
-        screen = await reminder_screen(uow, config.webapp_url, True)
+        screen = await reminder_screen(uow, config.webapp_url)
     try:
         await send(bot, user_id, screen)
     except TelegramRetryAfter as error:

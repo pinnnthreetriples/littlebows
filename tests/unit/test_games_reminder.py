@@ -85,7 +85,7 @@ async def test_a_player_gets_one_reminder_a_day(
     (message,) = _sent_to(bot)
     assert message.chat_id == 1 and message.text == TEXT
     buttons = [b for row in message.reply_markup.inline_keyboard for b in row]
-    assert [b.text for b in buttons] == ["🎮 Играть", "🔕 Не напоминать"]
+    assert [b.text for b in buttons] == ["🎮 Играть"]
     assert buttons[0].web_app.url == "https://games.test"
     _at(monkeypatch, DAY_TWO)
     assert await send_reminders(uow, bot, config) == 1  # the next day: again

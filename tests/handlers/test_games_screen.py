@@ -137,7 +137,7 @@ async def test_a_stale_pack_button_is_refused(
     assert "Выберите пакет" in client.alerts()[-1]
 
 
-async def test_the_reminder_message_switches_itself_off_and_on(
+async def test_the_reminder_has_only_play_and_legacy_callbacks_still_work(
     client: Chatter,
     sessionmaker: async_sessionmaker,
     config: Settings,
@@ -160,15 +160,15 @@ async def test_the_reminder_message_switches_itself_off_and_on(
     sent = [c for c in client.session.calls if type(c).__name__ == "SendMessage"][-1]
     client.last = client.session._message_for(sent)
     assert client.text() == "🍀 Бесплатная попытка снова доступна"
-    assert client.buttons() == ["🎮 Играть", "🔕 Не напоминать"]
-    await client.press("🔕 Не напоминать")
-    assert client.buttons() == ["🎮 Играть", "🔔 Напоминать"]
+    assert client.buttons() == ["🎮 Играть"]
+    await client.press_data("s:luck_remind_off:0")
+    assert client.buttons() == ["🎮 Играть"]
     assert client.alerts()[-1] == "Напоминания выключены."
     async with sessionmaker() as session:
         user = await Uow(session).users.get(USER_ID)
         assert user is not None and user.luck_reminder is False
-    await client.press("🔔 Напоминать")
-    assert client.buttons() == ["🎮 Играть", "🔕 Не напоминать"]
+    await client.press_data("s:luck_remind_on:0")
+    assert client.buttons() == ["🎮 Играть"]
     assert client.alerts()[-1] == "Напоминания включены."
     async with sessionmaker() as session:
         user = await Uow(session).users.get(USER_ID)

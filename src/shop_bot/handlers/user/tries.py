@@ -50,7 +50,7 @@ async def _switch(ctx: Ctx, wanted: bool) -> Rendered:
     if user is None:
         raise Notice(t("Этот раздел пока не настроен."))
     user.luck_reminder = wanted
-    screen = await reminder_screen(ctx.uow, ctx.config.webapp_url, wanted, ctx.edit_mode)
+    screen = await reminder_screen(ctx.uow, ctx.config.webapp_url, ctx.edit_mode)
     screen.toast = t(REMINDER_ON if wanted else REMINDER_OFF)
     return screen
 
