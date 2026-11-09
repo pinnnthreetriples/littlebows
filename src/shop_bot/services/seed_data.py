@@ -117,11 +117,7 @@ LUCK_SCREENS: dict[str, dict] = {
     "luck_reminder": {
         "title": "Напоминание о бесплатной попытке",
         "text": "🍀 Бесплатная попытка снова доступна",
-        "rows": [
-            [b("Играть", "slot:play")],
-            [b("🔕 Не напоминать", "sys:luck_remind_off")],  # shown while reminders are on
-            [b("🔔 Напоминать", "sys:luck_remind_on")],  # shown while they are off
-        ],
+        "rows": [[b("Играть", "slot:play")]],
     },
 }
 
