@@ -5,11 +5,23 @@ from shop_bot.db.models import (
     games,
     invoices,
     notices,
+    repeat,
     shop,
     tariffs,
     video_delivery,
     videos,
 )
 
-MODEL_MODULES = (admins, content, games, invoices, notices, shop, tariffs, video_delivery, videos)
+MODEL_MODULES = (
+    admins,
+    content,
+    games,
+    invoices,
+    notices,
+    repeat,
+    shop,
+    tariffs,
+    video_delivery,
+    videos,
+)
 metadata = Base.metadata
