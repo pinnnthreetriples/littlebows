@@ -14,17 +14,12 @@ from shop_bot.handlers.admin.repeat_common import (
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import link_buttons
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, LANGS
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.repeat import content as texts
 from shop_bot.services.repeat import manage, runner
-
-LINKS_PROMPT = (
-    "Пришлите кнопки-ссылки под сообщением, по одной в строке:\n"
-    "Текст кнопки | https://ссылка\n\n"
-    "Например:\nСкидка 20% | https://example.com/sale\n\n«-» — убрать кнопки."
-)
 
 
 async def messages_panel(ctx: Ctx, broadcast: RepeatBroadcast) -> Rendered:
@@ -45,12 +40,6 @@ async def messages_panel(ctx: Ctx, broadcast: RepeatBroadcast) -> Rendered:
     return panel(text, [*rows, *footer(broadcast, 1, go("item", broadcast.id))])
 
 
-def _buttons_line(message: RepeatMessage) -> str:
-    if not message.buttons:
-        return "🔗 Кнопок-ссылок нет."
-    return "🔗 Кнопки: " + ", ".join(b["text"] for b in message.buttons)
-
-
 async def message_panel(ctx: Ctx, broadcast: RepeatBroadcast, message: RepeatMessage) -> Rendered:
     mid = str(message.id)
     shown = message.text.strip()[:300] or "без текста"
@@ -58,7 +47,7 @@ async def message_panel(ctx: Ctx, broadcast: RepeatBroadcast, message: RepeatMes
     text += (
         f"{texts.ICONS[message.kind]} {texts.KIND_NAMES[message.kind].capitalize()}: {shown}\n\n"
     )
-    text += f"{_buttons_line(message)}\n🌐 {texts.variants_line(message)}\n"
+    text += f"{link_buttons.describe(message.buttons)}\n🌐 {texts.variants_line(message)}\n"
     text += "Языкам без своего текста уйдёт английский вариант, если он есть, иначе основной."
     rows: Rows = [
         [cb("🔗 Кнопки-ссылки", go("links", broadcast.id, mid))],
@@ -144,14 +133,6 @@ async def _auto(ctx: Ctx, broadcast: RepeatBroadcast, data: AdmCb) -> Rendered:
     return screen
 
 
-async def _links(ctx: Ctx, broadcast: RepeatBroadcast, data: AdmCb) -> Rendered:
-    message = await message_of(ctx, broadcast, data.value)
-    back = go("msg", broadcast.id, str(message.id))
-    return await ask(
-        ctx, "repeat_links", LINKS_PROMPT, back, item_id=broadcast.id, message_id=message.id
-    )
-
-
 async def _remove_ask(ctx: Ctx, broadcast: RepeatBroadcast, data: AdmCb) -> Rendered:
     message = await message_of(ctx, broadcast, data.value)
     sure = [
@@ -171,7 +152,9 @@ async def send_preview(ctx: Ctx, broadcast: RepeatBroadcast) -> str:
     """Sends the admin every message of the broadcast, as a person sees it; returns the toast."""
     user = await ctx.uow.users.get(ctx.user_id)
     messages = await ctx.uow.repeat.messages(broadcast.id)
-    count = await runner.preview(ctx.bot, ctx.user_id, messages, user.lang if user else None)
+    count = await runner.preview(
+        ctx.bot, ctx.user_id, messages, user.lang if user else None, ctx.config.webapp_url
+    )
     return f"Пример отправлен вам отдельным сообщением ({count} шт.)"
 
 
@@ -191,7 +174,6 @@ ACTIONS: dict[str, Handler] = {
     "langs": _langs,
     "variant": _variant,
     "auto": _auto,
-    "links": _links,
     "rmmsg": _remove_ask,
     "rmok": _remove,
     "test": _test,

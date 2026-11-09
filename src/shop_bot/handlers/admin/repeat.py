@@ -4,6 +4,7 @@ from shop_bot.db.models.repeat import RepeatBroadcast
 from shop_bot.handlers.admin import (
     repeat_card,
     repeat_extras,
+    repeat_links,
     repeat_msgs,
     repeat_when,
     repeat_wizard,
@@ -17,6 +18,7 @@ from shop_bot.services.render import Rendered
 ACTIONS: dict[str, Handler] = {
     **repeat_card.ACTIONS,
     **repeat_msgs.ACTIONS,
+    **repeat_links.ACTIONS,
     **repeat_when.ACTIONS,
     **repeat_extras.ACTIONS,
     **repeat_wizard.ACTIONS,

@@ -1,10 +1,11 @@
 import asyncio
+from collections.abc import Callable
 from contextlib import suppress
 from typing import Any
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardMarkup, Message
 
 from shop_bot.handlers.admin.common import (
     AdminInput,
@@ -14,21 +15,31 @@ from shop_bot.handlers.admin.common import (
     panel,
     section,
 )
+from shop_bot.handlers.admin.link_picker import OWN_PROMPT, parse_own, picker
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import put_screen, show
-from shop_bot.keyboards.builder import cb, to_markup
+from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
-from shop_bot.services.broadcast import message_for, parse_link_buttons, send_all
+from shop_bot.services import link_buttons
+from shop_bot.services.broadcast import message_for, send_all
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, LANGS
-from shop_bot.services.live_screen import SLOTS
-from shop_bot.services.render import BtnSpec, Rendered, Rows
+from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.translate import TranslateError, translate_all
 
 _tasks: set[asyncio.Task] = set()
-LINKS_HINT = "Пришлите кнопки-ссылки, по одной в строке:\nТекст кнопки | https://ссылка"
+ONE_OFF_HINT = (
+    "📨 Разовая рассылка\n\n"
+    "Что это: одно сообщение уходит всем пользователям бота прямо сейчас, один раз.\n"
+    "Пример: «Скидка 20% до воскресенья!»\n\n"
+    "Как сделать:\n"
+    "1. Пришлите сюда сообщение: текст, фото или видео с подписью.\n"
+    "2. Проверьте, добавьте кнопки-ссылки и перевод.\n"
+    "3. Нажмите «Отправить всем».\n\n"
+    "⚠️ Отменить после запуска нельзя."
+)
 
 
 async def _draft(ctx: Ctx) -> dict[str, Any]:
@@ -38,16 +49,11 @@ async def _draft(ctx: Ctx) -> dict[str, Any]:
     return {"variants": {}} | dict(draft)  # a draft kept from before languages has none
 
 
-def _markup(draft: dict[str, Any]):
-    rows = [[BtnSpec(text=b["text"], url=b["url"])] for b in draft.get("buttons", [])]
-    return to_markup(rows)
-
-
 async def _ask(ctx: Ctx, kind: str, prompt: str, **extra: str) -> Rendered:
     await ctx.state.set_state(AdminInput.value)
     await ctx.put(admin_input={"kind": kind, **extra})
-    cancel = adm("broadcast") if kind == "broadcast_msg" else adm("broadcast", "draft")
-    return panel(prompt, [[cb("Отмена", cancel)]])
+    back = {"broadcast_msg": adm("broadcast"), "broadcast_links": adm("broadcast", "links")}
+    return panel(prompt, [[cb("Отмена", back.get(kind, adm("broadcast", "draft")))]])
 
 
 async def draft_panel(ctx: Ctx, draft: dict[str, Any]) -> Rendered:
@@ -62,6 +68,7 @@ async def draft_panel(ctx: Ctx, draft: dict[str, Any]) -> Rendered:
     variants = " ".join(LANGS[code].split()[0] for code in draft["variants"])
     text = (
         "Сообщение выше — так его увидят клиенты. Настройте и отправьте.\n"
+        f"{link_buttons.describe(draft.get('buttons', []))}\n"
         f"Свой текст есть для: {variants or 'никого — всем уйдёт это сообщение'}. "
         "Языкам без своего текста уйдёт английский вариант, если он есть, иначе основной."
     )
@@ -141,6 +148,27 @@ async def _variant(ctx: Ctx, _draft: dict[str, Any], data: AdmCb) -> Rendered:
     return await _ask(ctx, "broadcast_variant", prompt, lang=data.value)
 
 
+def _pick_cb(key: str) -> str:
+    return adm("broadcast", "pick", value=key)
+
+
+async def _links(ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
+    """The list of ready buttons to pick from."""
+    own, done = adm("broadcast", "own"), adm("broadcast", "draft")
+    return picker(draft.get("buttons", []), ctx.config.webapp_url, _pick_cb, own, done)
+
+
+async def _pick(ctx: Ctx, draft: dict[str, Any], data: AdmCb) -> Rendered:
+    """A tap on a button of the list: it is added, or removed when it was chosen."""
+    draft["buttons"] = link_buttons.toggle(draft.get("buttons", []), data.value)
+    await ctx.put(broadcast=draft)
+    return await _links(ctx, draft, data)
+
+
+async def _own(ctx: Ctx, _draft: dict[str, Any], _data: AdmCb) -> Rendered:
+    return await _ask(ctx, "broadcast_links", OWN_PROMPT)
+
+
 DRAFT_ACTIONS = {
     "confirm": _confirm,
     "send": _send,
@@ -148,23 +176,24 @@ DRAFT_ACTIONS = {
     "langs": _langs,
     "auto": _auto,
     "variant": _variant,
+    "links": _links,
+    "pick": _pick,
+    "own": _own,
 }
-PROMPT_ACTIONS = {
-    "new": ("broadcast_msg", "Пришлите сообщение для рассылки: текст, фото или видео с подписью."),
-    "links": ("broadcast_links", LINKS_HINT),
-}
+PROMPT_ACTIONS = {"new": ("broadcast_msg", ONE_OFF_HINT)}
 
 
 async def menu_panel(ctx: Ctx, _data: AdmCb) -> Rendered:
     running = await ctx.uow.repeat.count_enabled()
     rows: Rows = [
-        [cb("📨 Новая рассылка", adm("broadcast", "new"), "success")],
-        [cb(f"🔁 Повторяющиеся ({running} включено)", adm("repeat"))],
-        [cb("🔔 Автоуведомления", adm("notices"))],
+        [cb("📨 Разовая рассылка", adm("broadcast", "new"), "primary")],
+        [cb(f"🔁 Повторяющиеся ({running} включено)", adm("repeat"), "primary")],
+        [cb("🔔 Автоуведомления", adm("notices"), "primary")],
     ]
     text = (
         "📣 Рассылка.\n\n"
-        "📨 Новая рассылка — сообщение сразу всем пользователям, на их языках.\n"
+        "📨 Разовая рассылка — одно сообщение всем сразу, один раз. "
+        "Например: «Скидка до воскресенья».\n"
         "🔁 Повторяющиеся — сообщение, которое бот сам шлёт всем снова и снова: "
         "каждые несколько часов или в заданное время.\n"
         "🔔 Автоуведомления — сообщения, которые бот присылает сам: например, скидка тем, "
@@ -193,18 +222,26 @@ async def _forget(bot: Bot, draft: dict[str, Any]) -> None:
 
 async def _launch(ctx: Ctx, draft: dict[str, Any]) -> None:
     variants = draft["variants"]
+    people = await ctx.uow.users.audience_langs()
     targets = [
-        (user_id, message_for(lang, draft["message_id"], variants))
-        for user_id, lang in await ctx.uow.users.audience_langs()
+        (user_id, message_for(lang, draft["message_id"], variants)) for user_id, lang in people
     ]
+    # The labels of ready buttons come in each person's language.
+    by_language = link_buttons.per_language(draft.get("buttons", []), ctx.config.webapp_url)
+    langs = dict(people)
     await ctx.put(broadcast=None)
-    task = asyncio.create_task(_run(ctx, draft, targets))
+    task = asyncio.create_task(_run(ctx, draft, targets, lambda uid: by_language(langs.get(uid))))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
 
 
-async def _run(ctx: Ctx, draft: dict[str, Any], targets: list[tuple[int, int]]) -> None:
-    report = await send_all(ctx.bot, targets, draft["chat_id"], _markup(draft))
+async def _run(
+    ctx: Ctx,
+    draft: dict[str, Any],
+    targets: list[tuple[int, int]],
+    markup: Callable[[int], InlineKeyboardMarkup | None],
+) -> None:
+    report = await send_all(ctx.bot, targets, draft["chat_id"], markup)
     if ctx.maker is not None:
         async with ctx.maker() as session:
             uow = Uow(session)
@@ -248,17 +285,10 @@ async def on_variant(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
 
 @on_input("broadcast_links")
 async def on_links(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    """Own links are added to the buttons already chosen."""
     draft = await _draft(ctx)
-    try:
-        rows = parse_link_buttons(message.text or "")
-    except ValueError as error:
-        raise Notice(f"Не понял строку «{error}». Формат: Текст | https://ссылка") from error
-    draft["buttons"] = [{"text": r[0].text, "url": r[0].url} for r in rows]
+    added = parse_own(message.text or "")
+    draft["buttons"] = link_buttons.with_links(draft.get("buttons", []), added)
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
-    preview = await ctx.bot.copy_message(
-        ctx.user_id, draft["chat_id"], draft["message_id"], reply_markup=_markup(draft)
-    )
-    await show(message, await draft_panel(ctx, draft), ctx.bot)
-    # A companion of the panel: the next screen, or the next preview, removes it.
-    await SLOTS.add(ctx.user_id, preview.message_id)
+    await show(message, await _links(ctx, draft, AdmCb(section="broadcast")), ctx.bot)

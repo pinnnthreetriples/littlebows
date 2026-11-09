@@ -117,7 +117,7 @@ async def _now_ask(ctx: Ctx, broadcast: RepeatBroadcast, _data: AdmCb) -> Render
 
 
 async def _now(ctx: Ctx, broadcast: RepeatBroadcast, _data: AdmCb) -> Rendered:
-    await runner.send_now(ctx.uow, ctx.bot, ctx.maker, broadcast)
+    await runner.send_now(ctx.uow, ctx.bot, ctx.maker, broadcast, ctx.config.webapp_url)
     screen = await card_panel(ctx, broadcast)
     screen.toast = "Отправка началась. Расписание не изменилось"
     return screen

@@ -21,8 +21,10 @@ from shop_bot.config import Settings
 from shop_bot.db.models.repeat import RepeatBroadcast, RepeatMessage, RepeatSlot
 from shop_bot.repos.uow import Uow
 from shop_bot.services import broadcast as pacing
+from shop_bot.services import link_buttons
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notify import to_admins
 from shop_bot.services.repeat import content as texts
 from shop_bot.services.repeat import manage, schedule
@@ -96,12 +98,16 @@ async def _claim(
         if taken:
             logger.info("Repeating broadcast %s skipped a send: %s", key, "busy or empty")
         return False
-    spawn(key, run(maker, bot, broadcast.id, slot.lang, index))
+    spawn(key, run(maker, bot, broadcast.id, slot.lang, index, config.webapp_url))
     return True
 
 
 async def send_now(
-    uow: Uow, bot: Bot, maker: async_sessionmaker, broadcast: RepeatBroadcast
+    uow: Uow,
+    bot: Bot,
+    maker: async_sessionmaker,
+    broadcast: RepeatBroadcast,
+    webapp_url: str = "",
 ) -> None:
     """A send to everyone right now, in its turn of the messages; the schedule does not move."""
     if busy(broadcast.id):
@@ -113,7 +119,7 @@ async def send_now(
     for slot in slots:
         slot.cursor = index + 1  # the scheduled send goes on with the next message
     key = (broadcast.id, EVERYONE)
-    uow.after_commit(lambda: spawn(key, run(maker, bot, broadcast.id, None, index)))
+    uow.after_commit(lambda: spawn(key, run(maker, bot, broadcast.id, None, index, webapp_url)))
 
 
 def kick(maker: async_sessionmaker, bot: Bot, config: Settings) -> None:
@@ -130,9 +136,15 @@ def kick(maker: async_sessionmaker, bot: Bot, config: Settings) -> None:
 
 
 async def run(
-    maker: async_sessionmaker, bot: Bot, broadcast_id: int, group: str | None, index: int
+    maker: async_sessionmaker,
+    bot: Bot,
+    broadcast_id: int,
+    group: str | None,
+    index: int,
+    webapp_url: str = "",
 ) -> pacing.Report:
-    """One send of a broadcast: the message number `index` to the people of `group` (None: all)."""
+    """One send of a broadcast: the message number `index` to the people of `group` (None: all).
+    `webapp_url` is the address the «🎮 Играть» button opens."""
     async with maker() as session:
         uow = Uow(session)
         broadcast = await uow.repeat.get(broadcast_id)
@@ -145,7 +157,7 @@ async def run(
             for user_id, lang in await uow.users.audience_langs()
             if group is None or schedule.group_of(broadcast, lang) == group
         ]
-        report = await _send_all(uow, bot, broadcast, message, people)
+        report = await _send_all(uow, bot, broadcast, message, people, webapp_url)
         await uow.repeat.add_report(
             broadcast_id, report.delivered, len(report.blocked), report.failed, utc_now()
         )
@@ -159,16 +171,17 @@ async def _send_all(
     broadcast: RepeatBroadcast,
     message: RepeatMessage,
     people: list[tuple[int, str | None]],
+    webapp_url: str,
 ) -> pacing.Report:
     report = pacing.Report()
     last = await uow.repeat.last_messages(broadcast.id) if broadcast.delete_previous else {}
-    reply = texts.markup(message)
+    keyboard = link_buttons.per_language(message.buttons, webapp_url)
     for start in range(0, len(people), CHUNK):
         sent: dict[int, int] = {}
         blocked_before = len(report.blocked)
         for user_id, lang in people[start : start + CHUNK]:
             content = texts.content_for(message, lang)
-            new_id = await _one(bot, user_id, content, reply, last.get(user_id), report)
+            new_id = await _one(bot, user_id, content, keyboard(lang), last.get(user_id), report)
             if new_id is not None:
                 sent[user_id] = new_id
         await uow.repeat.remember(broadcast.id, sent, utc_now())
@@ -199,20 +212,32 @@ async def _one(
         await asyncio.sleep(pacing.SEND_DELAY)
         return None
     report.delivered += 1
+    if link_buttons.has_callback(reply):
+        # A press under it opens a screen as a new message: this one stays until the next send.
+        await SLOTS.pin(user_id, sent.message_id)
     await asyncio.sleep(pacing.SEND_DELAY)
     if old is not None:
         with suppress(TelegramAPIError):  # gone already, or older than 48 hours: it stays
             await bot.delete_message(user_id, old)
+        await SLOTS.pin(user_id, old, on=False)
         await asyncio.sleep(pacing.SEND_DELAY)
     return sent.message_id
 
 
-async def preview(bot: Bot, chat_id: int, messages: list[RepeatMessage], lang: str | None) -> int:
-    """Sends the admin every message of the broadcast as it looks to a person; returns how many."""
+async def preview(
+    bot: Bot,
+    chat_id: int,
+    messages: list[RepeatMessage],
+    lang: str | None,
+    webapp_url: str = "",
+) -> int:
+    """Sends the admin every message of the broadcast as it looks to a person; returns how many.
+    Its buttons that open the bot's screens do nothing: the admin stays where they are."""
     count = 0
     for message in messages:
+        keyboard = link_buttons.markup(message.buttons, webapp_url, lang, preview=True)
         try:
-            await texts.send(bot, chat_id, texts.content_for(message, lang), texts.markup(message))
+            await texts.send(bot, chat_id, texts.content_for(message, lang), keyboard)
         except TelegramAPIError as error:
             raise Notice(f"Не удалось отправить пример: {error.message}") from error
         count += 1
