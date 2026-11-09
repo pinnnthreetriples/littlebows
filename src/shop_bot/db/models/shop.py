@@ -48,7 +48,7 @@ class Order(Base):
     discount_cents: Mapped[int] = mapped_column(Integer, default=0)
     total_cents: Mapped[int] = mapped_column(Integer)
     promo_code: Mapped[str | None] = mapped_column(String(32))
-    status: Mapped[str] = mapped_column(String(16), default="pending")
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     content: Mapped[str] = mapped_column(Text, default="")
     # Where the order came from: "video" (videos from «🎬 Купить видео») or "game" (a game
     # prize); "shop" is what an order made by hand gets.

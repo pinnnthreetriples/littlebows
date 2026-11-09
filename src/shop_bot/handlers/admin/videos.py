@@ -12,7 +12,14 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services.channel_posts import extract_ranges
+from shop_bot.repos.uow import Uow
+from shop_bot.services.channel_posts import (
+    ChannelVideo,
+    extract_ranges,
+    is_channel_video,
+    parse_post,
+    resolve_channel_urls,
+)
 from shop_bot.services.errors import Notice
 from shop_bot.services.pricing import parse_amounts, usd
 from shop_bot.services.render import Rendered, Rows
@@ -29,6 +36,8 @@ ASKS = {
     "video_options": "Количество на кнопках через запятую, например: 1, 5. Кнопки идут по две в ряд.",
     "video_min": f"Наименьшее «Своё количество», от 1 до {COUNT_MAX}.",
     "video_max": f"Наибольшее «Своё количество», от 1 до {COUNT_MAX}.",
+    "video_channel_id": "Пришлите ID канала вида -1001234567890 или его @username. "
+    "Бот должен иметь доступ к каналу. 0 — выключить автозахват.",
 }
 
 
@@ -54,6 +63,9 @@ async def card_panel(ctx: Ctx) -> Rendered:
             "или пост в канале Telegram); покупатель получает те, что ему ещё не выдавались.",
             "",
             f"📦 В архиве: {await ctx.uow.videos.count()}",
+            f"📺 Канал: {await ctx.uow.settings.get('video_channel_id') or 'не выбран'}",
+            f"Старых постов для повторного импорта: {await ctx.uow.videos.uncached_posts()}. "
+            "Перешлите их сюда через «Добавить ссылки» для восстановления выдачи после сбоев.",
             f"💲 Цена за видео: {usd(current.price_cents)} (CryptoBot)",
             f"⭐ Цена за видео: {current.price_stars} (звёзды Telegram)",
             f"🔢 Кнопки: {options}",
@@ -64,6 +76,10 @@ async def card_panel(ctx: Ctx) -> Rendered:
     rows = [
         [cb("➕ Добавить ссылки", videos_cb("add"), "success"), cb("➖ Удалить", videos_cb("del"))],
         *await _cloud_rows(ctx),
+        [
+            cb("📺 Канал", videos_cb("set", "video_channel_id")),
+            cb("🚚 Доставка", adm("video_delivery")),
+        ],
         [
             cb(f"💲 Цена: {usd(current.price_cents)}", videos_cb("set", "video_price_cents")),
             cb(f"⭐ Цена: {current.price_stars}", videos_cb("set", "video_price_stars")),
@@ -113,6 +129,9 @@ def _forwarded_post(message: Message) -> str | None:
 
 
 async def _links(message: Message, ctx: Ctx) -> list[str]:
+    forwarded = _forwarded_post(message)
+    if forwarded and is_channel_video(message):
+        return await resolve_channel_urls(ctx.bot, [forwarded])
     text = message.text or message.caption or ""
     document = message.document
     if document is not None:
@@ -121,7 +140,6 @@ async def _links(message: Message, ctx: Ctx) -> list[str]:
         data = await ctx.bot.download(document)
         text = data.read().decode("utf-8", errors="ignore") if data else ""
     links: list[str] = []
-    forwarded = _forwarded_post(message)
     if forwarded:
         links.append(forwarded)
     ranges, remaining_text = extract_ranges(text)
@@ -129,16 +147,41 @@ async def _links(message: Message, ctx: Ctx) -> list[str]:
     links.extend(link[:512] for link in LINK.findall(remaining_text))
     if not links:
         raise Notice("Не нашёл ни одной ссылки http(s)://")
-    return links
+    return await resolve_channel_urls(ctx.bot, links)
 
 
 @on_input("video_add")
 async def on_add(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
     links = await _links(message, ctx)
     added = await ctx.uow.videos.add_links(links)
+    await _cache_forwarded(message, ctx.uow)
     await ctx.uow.commit()
     note = f"Добавлено новых: {added} из {len(links)}, в архиве {await ctx.uow.videos.count()}."
     await _more(message, ctx, note)
+
+
+async def _cache_forwarded(message: Message, uow: Uow) -> None:
+    source = parse_post(_forwarded_post(message) or "")
+    media = message.video or message.document
+    if (
+        source is None
+        or not isinstance(source[0], int)
+        or media is None
+        or not is_channel_video(message)
+    ):
+        return
+    origin = message.forward_origin
+    username = origin.chat.username if origin and origin.type == "channel" else None
+    await uow.videos.capture(
+        ChannelVideo(
+            source[0],
+            source[1],
+            username,
+            media.file_id,
+            media.file_unique_id,
+            "video" if message.video else "document",
+        )
+    )
 
 
 @on_input("video_del")
@@ -187,7 +230,32 @@ async def _parse(ctx: Ctx, key: str, raw: str) -> str:
 @on_input("video_setting")
 async def on_setting(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     key = str(payload["key"])
-    await ctx.uow.settings.set(key, await _parse(ctx, key, (message.text or "").strip()))
+    raw = (message.text or "").strip()
+    if key == "video_channel_id":
+        await _set_channel(ctx, raw)
+    else:
+        await ctx.uow.settings.set(key, await _parse(ctx, key, raw))
     await finish_input(ctx)
     await ctx.uow.flush()
     await show(message, await card_panel(ctx), ctx.bot)
+
+
+async def _set_channel(ctx: Ctx, raw: str) -> None:
+    from aiogram.exceptions import TelegramAPIError
+
+    if raw == "0":
+        await ctx.uow.settings.set("video_channel_id", "")
+        return
+    if raw.startswith("@"):
+        reference = raw
+    elif raw.startswith("-100") and raw[1:].isdecimal() and len(raw) < 24:
+        reference = int(raw)
+    else:
+        raise Notice("Пришлите ID вида -100… или @username канала.")
+    try:
+        chat = await ctx.bot.get_chat(reference)
+    except TelegramAPIError as error:
+        raise Notice("Не удалось открыть канал. Проверьте ID и права бота.") from error
+    if chat.type != "channel":
+        raise Notice("Нужен Telegram-канал.")
+    await ctx.uow.settings.set("video_channel_id", str(chat.id))

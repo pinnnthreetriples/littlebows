@@ -27,6 +27,7 @@ from shop_bot.services.notices.ticker import run_ticker
 from shop_bot.services.seed import seed
 from shop_bot.services.stars_bot import PREVIOUS, StarsBot, resume_previous
 from shop_bot.services.stars_bot import SETTING as STARS_TOKEN_SETTING
+from shop_bot.services.video_dispatch import forever as dispatch_videos
 from shop_bot.webapp.server import start_webapp
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -45,6 +46,7 @@ def build_dispatcher(
     dp.message.outer_middleware(middleware)
     dp.callback_query.outer_middleware(middleware)
     dp.channel_post.outer_middleware(middleware)
+    dp.edited_channel_post.outer_middleware(middleware)
     dp.include_router(build_router())
     return dp
 
@@ -120,6 +122,8 @@ async def run() -> None:
         added = await Uow(session).admins.ids()
     await setup_commands(bot, config, added)
     jobs = asyncio.create_task(run_forever(bot, sessionmaker, config))
+    stop_delivery = asyncio.Event()
+    deliveries = asyncio.create_task(dispatch_videos(bot, sessionmaker, config, stop_delivery))
     timers = asyncio.create_task(run_ticker(bot, sessionmaker))
     token = await stars_token(config, sessionmaker)
     if token:
@@ -133,14 +137,27 @@ async def run() -> None:
         resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
     webapp = await start_webapp(config, sessionmaker, bot, stars)
     try:
-        await dp.start_polling(bot)
+        await dp.start_polling(bot, tasks_concurrency_limit=64, close_bot_session=False)
     finally:
         if webapp is not None:
             await webapp.cleanup()
         jobs.cancel()
         timers.cancel()
+        stop_delivery.set()
+        await _stop_tasks(deliveries, jobs, timers, bot)
         await stars.close()
         await engine.dispose()
+
+
+async def _stop_tasks(deliveries, jobs, timers, bot: Bot) -> None:
+    try:
+        await asyncio.wait_for(deliveries, timeout=35)
+    except TimeoutError as error:
+        logger.warning(
+            "Delivery shutdown timed out; in-flight sends retained for reconciliation: %s", error
+        )
+    await asyncio.gather(jobs, timers, return_exceptions=True)
+    await bot.session.close()
 
 
 def main() -> None:

@@ -1,13 +1,29 @@
 """Parsing and formatting of Telegram channel post links for video storage and delivery."""
 
 import re
+from dataclasses import dataclass
 
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
+
+from shop_bot.services.errors import Notice
 
 CHANNEL_KEY = "video_channel_id"
 
-TG_PRIVATE_POST = re.compile(r"^https?://t\.me/c/(\d+)/(\d+)/?$")
-TG_PUBLIC_POST = re.compile(r"^https?://t\.me/([a-zA-Z0-9_]{4,})/(\d+)/?$")
+
+@dataclass(frozen=True)
+class ChannelVideo:
+    chat_id: int
+    message_id: int
+    username: str | None
+    file_id: str
+    unique_id: str
+    kind: str
+
+
+TG_PRIVATE_POST = re.compile(r"^https?://t\.me/c/(\d+)/(\d+)/?$", re.IGNORECASE)
+TG_PUBLIC_POST = re.compile(r"^https?://t\.me/([a-zA-Z0-9_]{4,})/(\d+)/?$", re.IGNORECASE)
 
 RESERVED_NAMES = frozenset(
     {"c", "addlist", "joinchat", "share", "s", "proxy", "socks", "bg", "invoice", "login"}
@@ -90,3 +106,28 @@ def is_channel_video(message: Message) -> bool:
             return True
         return any(name.endswith(ext) for ext in VIDEO_SUFFIXES)
     return False
+
+
+async def resolve_channel_urls(bot: Bot, urls: list[str]) -> list[str]:
+    channels: dict[str, int] = {}
+    result = []
+    for url in urls:
+        parsed = parse_post(url)
+        if parsed is None:
+            result.append(url)
+            continue
+        chat_id, message_id = parsed
+        if isinstance(chat_id, str):
+            if chat_id not in channels:
+                try:
+                    chat = await bot.get_chat(chat_id)
+                except TelegramAPIError as error:
+                    raise Notice(
+                        "Не удалось проверить канал. Проверьте права бота и повторите импорт."
+                    ) from error
+                if chat.type != "channel":
+                    raise Notice("Ссылка должна вести на пост канала.")
+                channels[chat_id] = chat.id
+            chat_id = channels[chat_id]
+        result.append(make_channel_post_url(str(chat_id).removeprefix("-100"), message_id))
+    return result

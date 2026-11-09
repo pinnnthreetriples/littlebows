@@ -153,7 +153,9 @@ async def test_a_way_to_pay_that_is_off_is_not_offered(
 async def test_the_prices_follow_the_settings(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
-    await _archive(sessionmaker, LINKS)
+    await _archive(
+        sessionmaker, [*LINKS, "https://mega.nz/file/extra1", "https://mega.nz/file/extra2"]
+    )
     await _set(sessionmaker, video_price_cents="250", video_price_stars="200")
     await _open(client)
     await client.press("5 видео")

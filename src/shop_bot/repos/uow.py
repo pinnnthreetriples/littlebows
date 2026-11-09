@@ -14,6 +14,7 @@ from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
 from shop_bot.repos.tariffs import TariffRepo
 from shop_bot.repos.users import UserRepo
+from shop_bot.repos.video_delivery import VideoDeliveryRepo
 from shop_bot.repos.videos import VideoRepo
 
 
@@ -32,6 +33,7 @@ class Uow:
         self.notices = NoticeRepo(session)
         self.games = GameRepo(session)
         self.videos = VideoRepo(session)
+        self.deliveries = VideoDeliveryRepo(session)
         self.tariffs = TariffRepo(session)
         self._after_commit: list[Callable[[], None]] = []
 

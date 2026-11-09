@@ -175,6 +175,9 @@
     "Это доступно только администраторам.": "Apenas para administradores.",
     "🍀 Попыток в подарок: {count}": "🍀 Tentativas de presente: {count}",
     "{h} ч {m} мин": "{h} h {m} min",
-    "{m} мин": "{m} min"
+    "{m} мин": "{m} min",
+    "В архиве доступно {count} видео. Выберите меньшее количество.": "Há {count} vídeos disponíveis no arquivo. Escolha uma quantidade menor.",
+    "Оплата сохранена. Видео отправляются; заказ не потерян.": "O pagamento foi guardado. Os vídeos estão a ser enviados; o seu pedido está seguro.",
+    "Готовим ваше видео…": "A preparar o seu vídeo…"
   }
 }

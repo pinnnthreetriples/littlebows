@@ -10,7 +10,7 @@ from shop_bot.db.models.shop import PromoUse, StarsPayment, User
 from shop_bot.db.models.videos import VideoIssue
 
 # Invoices whose money is in (refunded ones are out). "promo" invoices cost nothing.
-PAID = ("paid", "delivered")
+PAID = ("paid", "delivering", "delivered")
 
 
 def _refunded() -> ColumnElement[bool]:

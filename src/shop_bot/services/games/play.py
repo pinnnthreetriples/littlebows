@@ -19,6 +19,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
+from shop_bot.services.games.reveal import deadline
 from shop_bot.services.games.roll import animation, pick_prize
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.locks import buy_lock
@@ -163,6 +164,7 @@ async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
         )
     )
     await uow.videos.issue(user.id, order.id, links)
+    await uow.deliveries.enqueue(order, not_before=deadline())
     return order
 
 

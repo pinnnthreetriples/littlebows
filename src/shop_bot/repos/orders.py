@@ -2,7 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.shop import Order
 
-PAID_STATUSES = ("pending", "delivered", "done")
+PAID_STATUSES = ("pending", "delivering", "delivered", "done")
 
 
 class OrderRepo:
