@@ -14,6 +14,7 @@ from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.lifetime import deadline, utc_now
 from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import to_admins, who
+from shop_bot.services.repeat import start_due as start_repeats
 from shop_bot.services.stars_paid import settle_stars
 from shop_bot.services.video_delivery import alert as alert_deliveries
 from shop_bot.services.video_delivery import run as send_videos
@@ -96,6 +97,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await alert_deliveries(uow, bot, config)
         await run_notices(uow, bot, config)
         await send_reminders(uow, bot, config)
+        await start_repeats(uow, bot, maker, config)
 
 
 async def run_forever(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
