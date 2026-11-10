@@ -5,11 +5,13 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from shop_bot.db.models.shop import PromoCode, User
+from shop_bot.handlers.admin.admin_lists import name_of
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.promo_text import Terms, terms_lines
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.repos.list_rows import Who
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.pagination import paginate
@@ -106,8 +108,7 @@ async def card_panel(ctx: Ctx, promo: PromoCode) -> Rendered:
 
 
 def _name(user: User) -> str:
-    who = f"@{user.username}" if user.username else (user.first_name or "—")
-    return f"{who} ({user.id})"
+    return name_of(Who(user.id, user.username, user.first_name))
 
 
 async def who_panel(ctx: Ctx, promo: PromoCode, page_no: int) -> Rendered:

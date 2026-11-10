@@ -1,0 +1,179 @@
+"""The look every admin list shares: how a person, a moment and a reason are written, the page
+of a list, the period row and the buttons that open an order. Lists are plain text, numbered;
+the numbers under the text are the buttons."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from shop_bot.handlers.admin.common import adm, panel
+from shop_bot.handlers.admin.game_ask import plural
+from shop_bot.handlers.admin.stats import PERIODS
+from shop_bot.keyboards.builder import cb, nav_row
+from shop_bot.repos.list_rows import OrderRow, PayInfo, Who
+from shop_bot.services.pagination import page_count
+from shop_bot.services.pricing import usd
+from shop_bot.services.promo import localize
+from shop_bot.services.render import BtnSpec, Rendered, Rows
+
+PER_PAGE = 8
+EMPTY = "Пока никого."
+VIDEOS_SHOWN = 5
+# The screens an order can be opened from; its «Назад» goes back to the same one.
+PARENTS = ("st_vid", "delivery_list")
+METHODS = {"stars": "Stars", "cryptobot": "CryptoBot", "promo": "промокод"}
+REASONS = {"video": "🛒 покупка", "gift": "🎁 подарок", "shop": "ручной заказ"}
+
+
+def name_of(who: Who) -> str:
+    """«@ник (id)», else «Имя (id)», else «— (id)»."""
+    label = f"@{who.username}" if who.username else (who.first_name or "—")
+    return f"{label} ({who.user_id})"
+
+
+def stamp(at: datetime, tz: ZoneInfo) -> str:
+    """A UTC moment of the database as shop time: «10.11 14:32»."""
+    return f"{localize(at, tz):%d.%m %H:%M}"
+
+
+def reason_of(source: str | None, game: str | None = None) -> str:
+    if source == "game":
+        return f"🎮 {game}" if game else "🎮 приз"
+    return REASONS.get(source or "", "причина неизвестна")
+
+
+def prize_text(videos: int, tries: int, title: str | None) -> str:
+    """«2 видео», «🎟 попытка», «пусто»; the prize's own title when it is still known."""
+    if videos:
+        prize = f"{videos} видео"
+    elif tries:
+        prize = (
+            "🎟 попытка"
+            if tries == 1
+            else f"🎟 {tries} {plural(tries, 'попытка', 'попытки', 'попыток')}"
+        )
+    else:
+        prize = "пусто"
+    return f"{prize} («{title}»)" if title else prize
+
+
+def pay_text(pay: PayInfo) -> str:
+    """What was paid: «⭐ 80 · Stars», «$2.50 · CryptoBot», «бесплатно · промокод»."""
+    if pay.method == "stars":
+        amount = f"⭐ {pay.stars}"
+    elif pay.method == "cryptobot":
+        amount = usd(pay.cents)
+    else:
+        amount = "бесплатно"
+    parts = [amount, METHODS.get(pay.method, pay.method)]
+    if pay.promo_code:
+        parts.append(f"код {pay.promo_code}")
+    if pay.refunded:
+        parts.append("↩️ возвращено")
+    return " · ".join(parts)
+
+
+def video_nums(link_ids: tuple[int, ...]) -> str:
+    """«видео №12, №57»; a video that left the archive is «удалено»; long ones are cut."""
+    shown = ", ".join(f"№{link}" if link else "удалено" for link in link_ids[:VIDEOS_SHOWN])
+    rest = len(link_ids) - VIDEOS_SHOWN
+    return f"видео {shown}" + (f" …ещё {rest}" if rest > 0 else "")
+
+
+def recipient_line(row: OrderRow, tz: ZoneInfo) -> str:
+    parts = [name_of(row.who), stamp(row.at, tz), reason_of(row.source, row.game)]
+    return " · ".join([*parts, video_nums(row.link_ids)])
+
+
+@dataclass(frozen=True)
+class Slice:
+    page: int
+    pages: int
+    offset: int
+
+
+def slice_of(total: int, page: int) -> Slice:
+    """The page to show, held inside the list: a stale button never opens an empty page."""
+    pages = page_count(total, PER_PAGE)
+    page = min(max(page, 1), pages)
+    return Slice(page, pages, (page - 1) * PER_PAGE)
+
+
+def pager(make: Callable[[int], str], where: Slice) -> Rows:
+    """«◀️ n / N ▶️», only when there is more than one page."""
+    if where.pages <= 1:
+        return []
+    prev_page, next_page = max(1, where.page - 1), min(where.pages, where.page + 1)
+    return [nav_row(where.page, where.pages, make(prev_page), make(next_page))]
+
+
+def period_row(make: Callable[[str], str], period: str) -> list[BtnSpec]:
+    return [
+        cb(f"✅ {label}" if key == period else label, make(key)) for key, label in PERIODS.items()
+    ]
+
+
+def choice_row(make: Callable[[str], str], options: dict[str, str], current: str) -> list[BtnSpec]:
+    """A row of filter buttons; the current one is ticked."""
+    return [
+        cb(f"✅ {label}" if key == current else label, make(key)) for key, label in options.items()
+    ]
+
+
+def parse(value: str, *defaults: str) -> list[str]:
+    """The parts of a button's value («d7.a.2»), the missing ones taken from `defaults`."""
+    parts = value.split(".")
+    return [parts[n] if n < len(parts) and parts[n] else d for n, d in enumerate(defaults)]
+
+
+def period_in(code: str) -> str:
+    return code if code in PERIODS else "today"
+
+
+@dataclass(frozen=True)
+class Nav:
+    """Where a list stands: its page, its period and how its buttons call it again."""
+
+    where: Slice
+    period: str
+    page_cb: Callable[[int], str]
+    period_cb: Callable[[str], str]
+
+
+def stats_list(head: str, body: str, tools: Rows, nav: Nav, note: str = "") -> Rendered:
+    """A list of the statistics: head, numbered lines, a note; the buttons are the screen's own
+    `tools`, the pager, the period row and «⬅️ Назад» to the statistics of the same period."""
+    rows = [
+        *tools,
+        *pager(nav.page_cb, nav.where),
+        period_row(nav.period_cb, nav.period),
+        [cb("⬅️ Назад", adm("stats", value=nav.period))],
+    ]
+    return panel("\n\n".join(part for part in (head, body, note) if part), rows)
+
+
+def numbered(lines: list[str], offset: int) -> str:
+    return "\n".join(f"{offset + n}. {line}" for n, line in enumerate(lines, start=1)) or EMPTY
+
+
+def order_cb(order_id: int, page: int, section: str, value: str) -> str:
+    return adm("order", "card", order_id, page, f"{section}|{value}")
+
+
+def parent_cb(token: str, page: int) -> str:
+    """The list an order was opened from: the screen, its filters and its page."""
+    section, _, value = token.partition("|")
+    if section not in PARENTS:
+        return adm("stats")
+    return adm(section, "list", 0, page, value)
+
+
+def order_buttons(rows: list[OrderRow], where: Slice, section: str, value: str) -> Rows:
+    """One numbered button per line that has an order to open, up to eight in a row."""
+    buttons = [
+        cb(str(where.offset + n), order_cb(row.order_id, where.page, section, value))
+        for n, row in enumerate(rows, start=1)
+        if row.order_id is not None
+    ]
+    return [buttons] if buttons else []
