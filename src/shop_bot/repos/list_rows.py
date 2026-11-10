@@ -1,0 +1,125 @@
+"""Plain rows of the admin drill-down lists: no ORM objects leave the repos."""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+
+@dataclass(frozen=True)
+class Who:
+    """A person as the lists name them. The user's row may be gone: only the id is certain."""
+
+    user_id: int
+    username: str | None = None
+    first_name: str | None = None
+
+
+@dataclass(frozen=True)
+class Totals:
+    """What a list adds up to: `rows` lines (the pages), `items` things in them (videos),
+    `people` distinct users."""
+
+    rows: int = 0
+    items: int = 0
+    people: int = 0
+
+
+@dataclass(frozen=True)
+class OrderRow:
+    """One recipient of videos: an order, or a lone video issue that has no order any more.
+    `link_ids` hold 0 for a video that left the archive."""
+
+    who: Who
+    at: datetime
+    link_ids: tuple[int, ...]
+    order_id: int | None
+    source: str | None
+    game: str | None = None
+
+
+@dataclass(frozen=True)
+class PlayRow:
+    """One play of a game. `prize` is the prize's own title, None when it is gone or unnamed."""
+
+    who: Who
+    at: datetime
+    game: str | None
+    free: bool
+    videos: int
+    tries: int
+    prize: str | None
+
+
+@dataclass(frozen=True)
+class PayInfo:
+    """How an invoice was paid. `refunded`: Telegram took the Stars back."""
+
+    kind: str
+    item: int
+    method: str
+    stars: int
+    cents: int
+    promo_code: str | None
+    refunded: bool
+
+
+@dataclass(frozen=True)
+class PayRow:
+    who: Who
+    at: datetime
+    pay: PayInfo
+
+
+@dataclass(frozen=True)
+class NewUserRow:
+    who: Who
+    at: datetime
+    source: str | None
+
+
+@dataclass(frozen=True)
+class PromoUseRow:
+    who: Who
+    at: datetime
+    code: str | None
+
+
+@dataclass(frozen=True)
+class ActiveRow:
+    who: Who
+    at: datetime
+    played: bool
+    paid: bool
+
+
+@dataclass(frozen=True)
+class VideoItem:
+    """A video of an order. `link_id` is None when the archive no longer has it; `status` is the
+    delivery's status, None when the order has no delivery rows (a gift, an old order)."""
+
+    link_id: int | None
+    url: str
+    status: str | None = None
+    attempts: int = 0
+    error: str = ""
+    at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class PlayInfo:
+    game: str | None
+    free: bool
+    videos: int
+    tries: int
+    prize: str | None
+
+
+@dataclass(frozen=True)
+class OrderCard:
+    order_id: int
+    who: Who
+    source: str | None
+    title: str
+    at: datetime
+    pay: PayInfo | None
+    play: PlayInfo | None
+    items: tuple[VideoItem, ...]

@@ -1,10 +1,11 @@
 from shop_bot.handlers.admin.common import adm, panel, section
+from shop_bot.handlers.admin.delivery_list import STATES
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.render import Rendered
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 
 @section("video_delivery")
@@ -13,12 +14,17 @@ async def delivery_panel(ctx: Ctx, data: AdmCb) -> Rendered:
         confirmation = await _resolve(ctx, data)
         if confirmation is not None:
             return confirmation
-    rows, text = [], ["🚚 Доставка видео"]
+    rows: Rows = []
+    text = ["🚚 Доставка видео"]
     counts = await ctx.uow.deliveries.summary()
     text.append(
         f"Ожидают: {counts.get('pending', 0)} · отправляются: {counts.get('sending', 0)} · "
         f"требуют проверки: {counts.get('uncertain', 0)} · отправлены: {counts.get('sent', 0)}"
     )
+    rows += [
+        _state_buttons(counts, ("sent", "pending")),
+        _state_buttons(counts, ("sending", "uncertain")),
+    ]
     page = max(1, data.page)
     problems = await ctx.uow.deliveries.problems(offset=(page - 1) * 10, limit=10)
     for row in problems:
@@ -43,6 +49,14 @@ async def delivery_panel(ctx: Ctx, data: AdmCb) -> Rendered:
     )
     rows.append([cb("Обновить", adm("video_delivery", page=page)), cb("Назад", adm("videos"))])
     return panel("\n".join(text), rows)
+
+
+def _state_buttons(counts: dict[str, int], states: tuple[str, ...]) -> list[BtnSpec]:
+    """The counters are buttons: each opens the list of people in that state."""
+    return [
+        cb(f"{STATES[s][0]} · {counts.get(s, 0)}", adm("delivery_list", "list", 0, 1, s))
+        for s in states
+    ]
 
 
 async def _resolve(ctx: Ctx, data: AdmCb) -> Rendered | None:
