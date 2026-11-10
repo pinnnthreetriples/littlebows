@@ -95,7 +95,8 @@ async def archive_panel(ctx: Ctx, user: User, page_no: int) -> Rendered:
     found = await archive.entries(ctx.uow, user.id)
     page = paginate(found, page_no, ARCHIVE_PER_PAGE)
     lines = [
-        f"{localize(e.at, ctx.config.tz):%d.%m.%Y} · {e.title + ' · ' if e.title else ''}{e.url}"
+        f"{localize(e.at, ctx.config.tz):%d.%m.%Y} · "
+        f"{e.title + ' · ' if e.title else ''}{e.url or f'Видео №{e.issue_id}'}"
         for e in page.items
     ]
     rows: Rows = []

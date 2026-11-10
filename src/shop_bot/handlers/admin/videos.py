@@ -128,7 +128,7 @@ def _forwarded_post(message: Message) -> str | None:
     return None
 
 
-async def _links(message: Message, ctx: Ctx) -> list[str]:
+async def _links(message: Message, ctx: Ctx, *, allow_unsupported: bool = False) -> list[str]:
     forwarded = _forwarded_post(message)
     if forwarded and is_channel_video(message):
         return await resolve_channel_urls(ctx.bot, [forwarded])
@@ -147,7 +147,7 @@ async def _links(message: Message, ctx: Ctx) -> list[str]:
     links.extend(link[:512] for link in LINK.findall(remaining_text))
     if not links:
         raise Notice("Не нашёл ни одной ссылки http(s)://")
-    return await resolve_channel_urls(ctx.bot, links)
+    return await resolve_channel_urls(ctx.bot, links, allow_unsupported=allow_unsupported)
 
 
 @on_input("video_add")
@@ -186,7 +186,7 @@ async def _cache_forwarded(message: Message, uow: Uow) -> None:
 
 @on_input("video_del")
 async def on_delete(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
-    links = await _links(message, ctx)
+    links = await _links(message, ctx, allow_unsupported=True)
     removed = await ctx.uow.videos.remove_links(links)
     await ctx.uow.commit()
     note = f"Удалено: {removed} из {len(links)}, в архиве {await ctx.uow.videos.count()}."

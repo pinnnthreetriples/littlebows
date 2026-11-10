@@ -178,6 +178,9 @@
     "{m} мин": "{m} dk",
     "В архиве доступно {count} видео. Выберите меньшее количество.": "Arşivde {count} video mevcut. Daha az sayıda video seçin.",
     "Оплата сохранена. Видео отправляются; заказ не потерян.": "Ödemeniz kaydedildi. Videolar gönderiliyor; siparişiniz güvende.",
-    "Готовим ваше видео…": "Videonuz hazırlanıyor…"
+    "Готовим ваше видео…": "Videonuz hazırlanıyor…",
+    "🎬 Видео №{number}": "🎬 Video No. {number}",
+    "Видео временно недоступно. Обратитесь в поддержку.": "Video geçici olarak kullanılamıyor. Lütfen destekle iletişime geçin.",
+    "🎬 Ваше видео": "🎬 Videonuz"
   }
 }

@@ -1,7 +1,7 @@
 """Install cached media into a persistent message slot so retries do not duplicate videos."""
 
 from aiogram import Bot
-from aiogram.types import InputMediaDocument, InputMediaVideo
+from aiogram.types import InlineKeyboardMarkup, InputMediaDocument, InputMediaVideo
 
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoLink
@@ -29,6 +29,9 @@ async def send(bot: Bot, uow: Uow, row: VideoDelivery, user_id: int) -> int | No
         user_id,
         parsed[0],
         parsed[1],
+        caption=t("🎬 Ваше видео"),
+        caption_entities=[],
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[]),
         protect_content=True,
         request_timeout=30,
     )
