@@ -9,6 +9,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import PromoCode, PromoUse, StarsPayment, User
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from tests.handlers.harness import Chatter
+from tests.handlers.stats_data import assert_short
 
 
 def _ago(**delta: float) -> datetime:
@@ -78,7 +79,7 @@ async def seed(maker: async_sessionmaker) -> None:
         await session.commit()
 
 
-async def test_the_screen_shows_people_revenue_and_the_period(
+async def test_the_screen_shows_people_revenue_and_the_sections(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await seed(sessionmaker)
@@ -91,44 +92,51 @@ async def test_the_screen_shows_people_revenue_and_the_period(
     assert "7 дней: ⭐ 80 · $1" in text
     assert "30 дней: ⭐ 580 · $1" in text
     assert "Всего: ⭐ 580 · $3.50" in text
-    assert "За период «Сегодня»" in text
-    assert "🎬 Видео: ⭐ 80 · $0" in text and "💎 Полный доступ: ⭐ 0 · $0" in text
-    assert "🎬 Выдано видео: 1" in text
-    assert "🎮 Игр: 1 (бесплатных 1, за попытки 0)" in text
-    assert "🏷 Использовано промокодов: 0" in text
+    assert "Подробности за период «Сегодня»" in text
     assert "Откуда пришли: vk — 2" in text
-    assert "✅ Сегодня" in admin.buttons() and "🏠 Админка" in admin.buttons()
+    # The numbers of the period are on the buttons that open the sections.
+    buttons = admin.buttons()
+    for label in ("💰 Выручка · ⭐ 80 · $0", "🎬 Видео · 1", "🎮 Игры · 1", "👥 Новые · 1"):
+        assert label in buttons
+    assert "🔥 Активные · 1" in buttons and "🏷 Промокоды · 0" in buttons
+    assert "✅ Сегодня" in buttons and "🏠 Админка" in buttons and "🔄 Обновить" in buttons
+    assert_short(admin)
 
 
-async def test_the_period_buttons_change_the_lower_block(
+async def test_the_period_buttons_change_the_numbers_and_stay_when_a_section_opens(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await seed(sessionmaker)
     await admin.say("/admin")
     await admin.press("📊 Статистика")
     await admin.press("7 дней")
-    text = admin.text()
-    assert "За период «7 дней»" in text and "✅ 7 дней" in admin.buttons()
-    assert "🎬 Видео: ⭐ 80 · $1" in text
-    assert "🎮 Игр: 3 (бесплатных 2, за попытки 1)" in text
-    assert "🏷 Использовано промокодов: 1" in text
+    assert "Подробности за период «7 дней»" in admin.text() and "✅ 7 дней" in admin.buttons()
+    assert "🎬 Видео · 1" in admin.buttons() and "💰 Выручка · ⭐ 80 · $1" in admin.buttons()
+    assert "🎮 Игры · 3" in admin.buttons() and "🏷 Промокоды · 1" in admin.buttons()
     await admin.press("Всего")
-    text = admin.text()
-    assert "🍀 Попытки: ⭐ 0 · $2.50" in text and "💎 Полный доступ: ⭐ 500 · $0" in text
-    assert "🎬 Выдано видео: 2" in text and "🎮 Игр: 3 (бесплатных 2, за попытки 1)" in text
-    assert "🔥 Активных (играли или платили): 2" in text  # users 1 (paid, played) and 3 (played)
+    buttons = admin.buttons()
+    assert "💰 Выручка · ⭐ 580 · $3.50" in buttons and "🎬 Видео · 2" in buttons
+    assert "🎮 Игры · 3" in buttons and "🔥 Активные · 2" in buttons  # users 1 and 3
     # The people and revenue blocks above do not move with the period.
-    assert "Всего: ⭐ 580 · $3.50" in text and "Новых: сегодня 1" in text
+    assert "Всего: ⭐ 580 · $3.50" in admin.text() and "Новых: сегодня 1" in admin.text()
+    await admin.press("🎬 Видео")
+    assert "Выдано видео · Всего" in admin.text() and "✅ Всего" in admin.buttons()
+    await admin.press("⬅️ Назад")
+    assert "✅ Всего" in admin.buttons() and "🎬 Видео · 2" in admin.buttons()
 
 
 async def test_an_empty_database_shows_zeros(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("📊 Статистика")
-    assert "👥 Пользователей: 0" in admin.text()
-    assert (
-        "Всего: ⭐ 0 · $0" in admin.text()
-        and "🎮 Игр: 0 (бесплатных 0, за попытки 0)" in admin.text()
-    )
+    assert "👥 Пользователей: 0" in admin.text() and "Всего: ⭐ 0 · $0" in admin.text()
+    for label in (
+        "🎬 Видео · 0",
+        "🎮 Игры · 0",
+        "👥 Новые · 0",
+        "🔥 Активные · 0",
+        "🏷 Промокоды · 0",
+    ):
+        assert label in admin.buttons()
 
 
 async def test_refunded_stars_are_listed_apart_and_left_out_of_the_revenue(
@@ -155,4 +163,5 @@ async def test_refunded_stars_are_listed_apart_and_left_out_of_the_revenue(
     await admin.say("/admin")
     await admin.press("📊 Статистика")
     assert "Сегодня: ⭐ 80 · $0" in admin.text()
+    await admin.press("💰 Выручка")
     assert "↩️ Возвращено Stars (не в выручке): ⭐ 160" in admin.text()

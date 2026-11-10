@@ -1,5 +1,6 @@
-"""«📊 Статистика»: one compact screen. People and revenue are always shown; the period buttons
-pick the period of the lower block (revenue by goods, videos, games, promo codes)."""
+"""«📊 Статистика»: one compact screen. People and revenue are always shown; under them are the
+sections (revenue, videos, games, new people, promo codes, active people) as buttons with their
+numbers for the period the period buttons pick. A section opens its list (stats_*.py)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -42,19 +43,35 @@ async def _revenue_lines(ctx: Ctx, now: datetime) -> list[str]:
     return lines
 
 
-async def _period_lines(ctx: Ctx, period: str, now: datetime) -> list[str]:
+def drill(target: str, period: str) -> str:
+    """A section of the statistics, opened for the period."""
+    return adm(target, "list", 0, 1, period)
+
+
+async def _drill_rows(ctx: Ctx, period: str, now: datetime) -> Rows:
+    """The sections with their numbers for the period. Each number comes from the same
+    function the section's list is checked against (repos/stats.py)."""
     stats, since = ctx.uow.stats, since_of(period, now, ctx.config.tz)
-    revenue = await stats.revenue(since)
+    revenue = sum((await stats.revenue(since)).values(), Money())
     free, paid = await stats.plays(since)
-    refunded = await stats.refunded_stars(since)
+    counts = {
+        "videos": await stats.videos_issued(since),
+        "games": free + paid,
+        "new": await stats.users_since(since),
+        "promo": await stats.promo_uses(since),
+        "active": await stats.active_users(since),
+    }
     return [
-        f"За период «{PERIODS[period]}»",
-        *[f"{label}: {money(revenue.get(kind, Money()))}" for kind, label in GOODS],
-        *([f"↩️ Возвращено Stars (не в выручке): ⭐ {refunded}"] if refunded else []),
-        f"🎬 Выдано видео: {await stats.videos_issued(since)}",
-        f"🎮 Игр: {free + paid} (бесплатных {free}, за попытки {paid})",
-        f"🏷 Использовано промокодов: {await stats.promo_uses(since)}",
-        f"🔥 Активных (играли или платили): {await stats.active_users(since)}",
+        [cb(f"💰 Выручка · {money(revenue)}", drill("st_cash", period))],
+        [
+            cb(f"🎬 Видео · {counts['videos']}", drill("st_vid", period)),
+            cb(f"🎮 Игры · {counts['games']}", drill("st_game", period)),
+        ],
+        [
+            cb(f"👥 Новые · {counts['new']}", drill("st_new", period)),
+            cb(f"🔥 Активные · {counts['active']}", drill("st_act", period)),
+        ],
+        [cb(f"🏷 Промокоды · {counts['promo']}", drill("st_promo", period))],
     ]
 
 
@@ -87,12 +104,13 @@ async def stats_section(ctx: Ctx, data: AdmCb) -> Rendered:
         ["📊 Статистика"],
         await _people_lines(ctx, now),
         await _revenue_lines(ctx, now),
-        await _period_lines(ctx, period, now),
         await _sources_lines(ctx),
+        [f"Подробности за период «{PERIODS[period]}»:"],
     ]
-    buttons = [
+    periods = [
         cb(f"✅ {label}" if key == period else label, adm("stats", value=key))
         for key, label in PERIODS.items()
     ]
-    rows: Rows = [buttons[:2], buttons[2:], [cb("🔄 Обновить", adm("stats", value=period))]]
+    refresh = [cb("🔄 Обновить", adm("stats", value=period))]
+    rows = [*await _drill_rows(ctx, period, now), periods, refresh]
     return panel("\n\n".join("\n".join(block) for block in blocks), rows)
