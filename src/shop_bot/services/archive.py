@@ -1,7 +1,8 @@
-"""«📂МОЙ АРХИВ📂»: every link the user ever got, wherever it came from.
+"""«📂МОЙ АРХИВ📂»: received video references and purchased external links.
 
 A source is a function that lists the user's links; the archive merges all of them, newest first.
-Videos (bought, or won in the games) are the first one. Another kind of link, such as the archive
+Videos (bought, or won in the games) are the first one, with internal Telegram sources hidden.
+Another kind of link, such as the archive
 a full-access tariff sells, joins by appending its own source to SOURCES."""
 
 from collections.abc import Awaitable, Callable
@@ -9,6 +10,8 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from shop_bot.repos.uow import Uow
+from shop_bot.repos.video_archive import items
+from shop_bot.services.channel_posts import is_telegram_url
 from shop_bot.services.tariffs import purchase_name
 
 
@@ -17,13 +20,19 @@ class Entry:
     url: str
     at: datetime  # when the user got it
     title: str = ""  # what it is, when the link alone does not say (a tariff's name)
+    issue_id: int | None = None  # Telegram media is opened through an owner-checked bot link
 
 
 Source = Callable[[Uow, int], Awaitable[list[Entry]]]
 
 
 async def _videos(uow: Uow, user_id: int) -> list[Entry]:
-    return [Entry(url, at) for url, at in await uow.videos.issued(user_id)]
+    return [
+        Entry("", video.at, issue_id=video.issue_id)
+        if video.file_id or is_telegram_url(video.url)
+        else Entry(video.url, video.at)
+        for video in await items(uow.session, user_id)
+    ]
 
 
 async def _tariffs(uow: Uow, user_id: int) -> list[Entry]:

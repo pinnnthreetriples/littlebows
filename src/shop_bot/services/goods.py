@@ -5,7 +5,8 @@ from aiogram.types import BufferedInputFile
 
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
-from shop_bot.services.channel_posts import parse_post
+from shop_bot.services.channel_posts import is_telegram_url, parse_post
+from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -30,6 +31,8 @@ async def goods_screen(
     """The screen `key` with `head` and the goods; Telegram's length limit never cuts them."""
     lines = [line.strip() for line in order.content.splitlines() if line.strip()]
     posts = [parse_post(line) for line in lines]
+    if any(is_telegram_url(line) and p is None for line, p in zip(lines, posts, strict=True)):
+        raise Notice(t("Видео временно недоступно. Обратитесь в поддержку."))
     has_posts = any(p is not None for p in posts)
     external_links = [line for line, p in zip(lines, posts, strict=True) if p is None]
 

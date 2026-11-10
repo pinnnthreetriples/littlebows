@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -71,6 +72,19 @@ def is_channel_post(url: str) -> bool:
     return parse_post(url) is not None
 
 
+def is_telegram_url(url: str) -> bool:
+    """Recognize Telegram addresses even when they are not supported video post URLs."""
+    try:
+        parsed = urlsplit(url.strip())
+        host = (parsed.hostname or "").lower().rstrip(".").removeprefix("www.")
+    except ValueError:
+        return False
+    domains = ("t.me", "telegram.me", "telegram.dog")
+    return parsed.scheme.lower() == "tg" or any(
+        host == domain or host.endswith(f".{domain}") for domain in domains
+    )
+
+
 def extract_ranges(text: str) -> tuple[list[str], str]:
     """Expands range specifications and returns (urls, remaining_text_without_ranges)."""
     expanded: list[str] = []
@@ -108,12 +122,16 @@ def is_channel_video(message: Message) -> bool:
     return False
 
 
-async def resolve_channel_urls(bot: Bot, urls: list[str]) -> list[str]:
+async def resolve_channel_urls(
+    bot: Bot, urls: list[str], *, allow_unsupported: bool = False
+) -> list[str]:
     channels: dict[str, int] = {}
     result = []
     for url in urls:
         parsed = parse_post(url)
         if parsed is None:
+            if is_telegram_url(url) and not allow_unsupported:
+                raise Notice("Нужна ссылка на отдельный пост с видео, а не на Telegram-канал.")
             result.append(url)
             continue
         chat_id, message_id = parsed

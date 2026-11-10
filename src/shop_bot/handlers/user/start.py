@@ -4,7 +4,10 @@ from aiogram.types import Message
 
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.context import Ctx, make_ctx, run
+from shop_bot.handlers.ui import reply_hint
+from shop_bot.handlers.user.navigation import CLIENT_HINT
 from shop_bot.services.commands import START_WORDS
+from shop_bot.services.i18n import t
 
 ADMIN_BUTTON = "⚙️ Админка"
 
@@ -33,6 +36,18 @@ async def _restart(message: Message, data: dict[str, object], args: str, *, pick
 
 
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:
+    args = command.args or ""
+    if args.startswith("archive_"):
+        if message.chat.type != "private":
+            await reply_hint(message, t(CLIENT_HINT))
+            return
+        raw = args.removeprefix("archive_")
+        valid = raw.isascii() and raw.isdecimal() and len(raw) <= 19
+        issue_id = int(raw) if valid else 0
+        ctx = make_ctx(message, data, issue_id if 0 < issue_id < 2**63 else 0)
+        await ctx.state.clear()
+        await run(message, ctx, "archive_video", fresh=True)
+        return
     await _restart(message, data, (command.args or "")[:64], pick=True)
 
 

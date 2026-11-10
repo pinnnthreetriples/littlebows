@@ -178,6 +178,9 @@
     "{m} мин": "{m} Min.",
     "В архиве доступно {count} видео. Выберите меньшее количество.": "Im Archiv sind {count} Videos verfügbar. Wähle eine kleinere Anzahl.",
     "Оплата сохранена. Видео отправляются; заказ не потерян.": "Deine Zahlung ist gespeichert. Die Videos werden gesendet; deine Bestellung ist gesichert.",
-    "Готовим ваше видео…": "Dein Video wird vorbereitet…"
+    "Готовим ваше видео…": "Dein Video wird vorbereitet…",
+    "🎬 Видео №{number}": "🎬 Video Nr. {number}",
+    "Видео временно недоступно. Обратитесь в поддержку.": "Das Video ist vorübergehend nicht verfügbar. Bitte kontaktiere den Support.",
+    "🎬 Ваше видео": "🎬 Dein Video"
   }
 }

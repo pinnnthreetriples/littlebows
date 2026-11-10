@@ -1,14 +1,14 @@
 from datetime import datetime
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.shop import Order, User
-from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.video_aliases import normalize, remember, targets
 from shop_bot.repos.video_capture import capture
+from shop_bot.repos.video_history import received
 from shop_bot.services.channel_posts import ChannelVideo
 
 
@@ -144,7 +144,7 @@ class VideoRepo:
             .select_from(VideoIssue)
             .where(
                 VideoIssue.user_id == user_id,
-                _received(),
+                received(),
             )
         )
         return int(await self.session.scalar(stmt) or 0)
@@ -154,28 +154,7 @@ class VideoRepo:
         stmt = (
             select(VideoLink.url, VideoIssue.created_at)
             .join(VideoIssue, VideoIssue.link_id == VideoLink.id)
-            .where(VideoIssue.user_id == user_id, _received())
+            .where(VideoIssue.user_id == user_id, received())
             .order_by(VideoIssue.id.desc())
         )
         return [(url, at) for url, at in (await self.session.execute(stmt)).all()]
-
-
-def _received():
-    delivered_order = (
-        select(Order.id)
-        .where(
-            Order.id == VideoIssue.order_id,
-            Order.status.in_(("delivered", "done")),
-        )
-        .exists()
-    )
-    sent_video = (
-        select(VideoDelivery.id)
-        .where(
-            VideoDelivery.order_id == VideoIssue.order_id,
-            VideoDelivery.link_id == VideoIssue.link_id,
-            VideoDelivery.status == "sent",
-        )
-        .exists()
-    )
-    return or_(VideoIssue.order_id.is_(None), delivered_order, sent_video)

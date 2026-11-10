@@ -30,7 +30,7 @@ USER_ID = 1001
 TEST_TOKEN = "1:test"  # noqa: S105
 ADMIN_ID = 42
 MESSAGE_METHODS = {"SendMessage", "SendPhoto", "EditMessageText", "EditMessageMedia"}
-SIDE_MESSAGES = {"SendVideo"}  # sent under the screen; never the screen the tests look at
+SIDE_MESSAGES = {"SendVideo", "SendDocument"}  # media under the screen, never the screen itself
 INVOICE_LINK = "https://t.me/$stars-invoice"
 
 
