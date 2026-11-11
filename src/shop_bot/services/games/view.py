@@ -57,10 +57,10 @@ async def _tier_json(uow: Uow, tier: GameTier, pool: Pool) -> dict[str, Any]:
     return {"id": tier.id, "level": tier.level, "title": t(tier.title), "prizes": prizes}
 
 
-async def _game_json(uow: Uow, game: Game, day: _Day) -> dict[str, Any]:
+async def _game_json(uow: Uow, game: Game, day: _Day, user_id: int) -> dict[str, Any]:
     tiers = []
     for tier in await uow.games.tiers(game.id, only_enabled=True):
-        pool = await load_pool(uow, tier.id)
+        pool = await load_pool(uow, tier.id, user_id)
         if pool.worth_playing():  # a tier with nothing to win is not offered
             tiers.append(await _tier_json(uow, tier, pool))
     return {
@@ -79,7 +79,9 @@ def mask(first_name: str) -> str:
 
 async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
     day = _Day(await uow.games.free_games(user_id, day_of(now)), resets_in(now))
-    games = [await _game_json(uow, g, day) for g in await uow.games.games(only_enabled=True)]
+    games = [
+        await _game_json(uow, g, day, user_id) for g in await uow.games.games(only_enabled=True)
+    ]
     wins = await uow.games.recent_wins(RECENT_WINS)
     user = await uow.users.get(user_id)
     return {
@@ -96,7 +98,7 @@ async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
 async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
     """(name, rarity) of what the play won: by its prize, or by its videos once it is deleted."""
     if play.tier_id is not None:
-        pool = await load_pool(uow, play.tier_id)
+        pool = await load_pool(uow, play.tier_id, play.user_id)
         ranks = pool.ranks()
         for prize in pool.prizes:
             if prize.id == play.prize_id:
@@ -113,6 +115,7 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
     user = await uow.users.get(play.user_id)
     return {
         "play_id": play.id,
+        "prize_id": play.prize_id,
         "order_id": result.order_id,
         "game_id": play.game_id,
         "tier_id": play.tier_id,

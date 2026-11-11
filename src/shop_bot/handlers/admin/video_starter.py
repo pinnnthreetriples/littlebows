@@ -1,4 +1,4 @@
-"""A compact admin editor for the first-purchase offer."""
+"""A compact admin editor for the shared starter offer."""
 
 from functools import partial
 from typing import Any
@@ -19,16 +19,16 @@ from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
-from shop_bot.services.channel_posts import parse_post
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.video_starter import verified
 
 PROMPTS = {
     "channel": "Пришлите ID второго закрытого канала: -100… или @username. "
     "Добавьте бота в канал. При смене канала подборка выключится; уже начатые сохранятся. "
     "0 — отключить канал.",
-    "count": "Сколько первых купленных видео выдавать по подборке? Целое число от 1 до 1000. "
-    "Изменение действует только для тех, кто ещё не покупал видео.",
+    "count": "Сколько первых полученных видео выдавать по подборке? Целое число от 1 до 1000. "
+    "Изменение действует только для тех, кто ещё не получал видео.",
     "order": "Пришлите номера постов второго канала в нужном порядке через пробел или запятую, "
     "например: 12, 7, 25, 9, 18. Можно ссылки на посты, по одной на строку. "
     "Сначала добавьте видео через «Добавить видео». Для длинного списка можно .txt-файл. "
@@ -49,6 +49,7 @@ async def card(ctx: Ctx, note: str = "") -> Rendered:
     count = await settings.get_int(COUNT)
     links = await ctx.uow.video_starter.sequence()
     inventory = await ctx.uow.video_starter.inventory()
+    numbers = await ctx.uow.video_starter.post_numbers(links)
     lines = [
         f"🌱 Первые видео · {'включено' if enabled else 'выключено'}",
         "",
@@ -56,20 +57,25 @@ async def card(ctx: Ctx, note: str = "") -> Rendered:
         f"🔢 Первых видео: {count}",
         f"📦 Видео канала: {len(inventory)} · в последовательности: {len(links)}",
         "",
-        "Только для новых покупателей видео. При первой оплате количество и порядок "
-        "сохраняются для человека. Далее — обычный архив. Выигрыши не расходуют подборку.",
+        "Только для тех, кто ещё не получал видео. При первой оплате или выдаче количество и порядок "
+        "сохраняются для человека. Покупки и подарки расходуют одну подборку. Далее — обычный архив.",
         "Покупатель получает обычные сообщения магазина без названия подборки и канала.",
     ]
     for n, link in enumerate(links[:10], 1):
-        post = parse_post(link.url)
         lines.append(
-            f"{n}. Пост №{post[1] if post else link.id}"
+            f"{n}. Пост №{numbers.get(link.id, link.id)}"
             + (" · недоступен" if not link.active else "")
         )
     if len(links) > 10:
         lines.append(f"… ещё {len(links) - 10}; полный порядок — в редакторе.")
-    if len(links) < count or any(not v.active for v in links[:count]):
-        lines.append("⚠️ Для новых покупателей нужно заполнить первые позиции активными видео.")
+    if (
+        len(links) < count
+        or any(not v.active for v in links[:count])
+        or not verified(links[:count])
+    ):
+        lines.append(
+            "⚠️ Заполните первые позиции активными видео и передайте боту сами видео для проверки повторов."
+        )
     return panel("\n".join([note, *lines]).strip(), card_rows(enabled, count))
 
 
@@ -82,8 +88,10 @@ def card_rows(enabled: bool, count: int) -> Rows:
             cb("5", route("preset", item_id=5)),
             cb("6", route("preset", item_id=6)),
         ],
+        [cb("7", route("preset", item_id=7)), cb("8", route("preset", item_id=8))],
         [cb("↕️ Задать порядок", route("order")), cb("📋 Видео канала", route("inventory"))],
         [cb("➕ Добавить видео", route("import"), "success")],
+        [cb("📺 Оба канала", adm("video_sources"))],
         [cb("⬅️ К видео", adm("videos"))],
     ]
     return rows
@@ -93,13 +101,13 @@ async def inventory_panel(ctx: Ctx, page: int) -> Rendered:
     videos = await ctx.uow.video_starter.inventory()
     sequence = await ctx.uow.video_starter.sequence()
     positions = {link.id: n for n, link in enumerate(sequence, 1)}
+    numbers = await ctx.uow.video_starter.post_numbers(videos)
     pages = max(1, (len(videos) + 7) // 8)
     page = min(max(1, page), pages)
     rows: Rows = []
     for link in videos[(page - 1) * 8 : page * 8]:
-        post = parse_post(link.url)
         prefix = f"✓ {positions[link.id]}." if link.id in positions else "➕"
-        label = f"{prefix} Пост №{post[1] if post else link.id}"
+        label = f"{prefix} Пост №{numbers.get(link.id, link.id)}"
         rows.append([cb(label, route("append", page=page, item_id=link.id))])
     rows.append(
         [cb("◀️", route("inventory", page=page - 1)), cb("▶️", route("inventory", page=page + 1))]
@@ -119,14 +127,15 @@ async def starter_section(ctx: Ctx, data: AdmCb) -> Rendered:
             await validate(ctx, await ctx.uow.video_starter.sequence())
         await settings.set(ENABLED, "0" if enabled else "1")
     elif data.action == "preset":
-        if data.item_id not in (2, 5, 6):
+        if data.item_id not in (2, 5, 6, 7, 8):
             raise Notice("Выберите количество кнопкой или введите своё.")
         await change_count(ctx, data.item_id)
     elif data.action in PROMPTS:
         text = PROMPTS[data.action]
         if data.action == "order":
             links = await ctx.uow.video_starter.sequence()
-            order = [str(post[1]) for v in links[:100] if (post := parse_post(v.url))]
+            numbers = await ctx.uow.video_starter.post_numbers(links[:100])
+            order = [str(numbers.get(v.id, v.id)) for v in links[:100]]
             text += "\nСейчас: " + (", ".join(order) or "пусто")
             if len(links) > 100:
                 text += f" … всего {len(links)} позиций."

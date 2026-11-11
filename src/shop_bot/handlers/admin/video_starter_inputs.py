@@ -10,6 +10,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.repos.video_starter import CHANNEL, COUNT
 from shop_bot.services.channel_posts import parse_post, resolve_channel_urls
 from shop_bot.services.errors import Notice
+from shop_bot.services.video_starter import verified
 
 
 async def validate(ctx: Ctx, links: list[VideoLink], count: int | None = None) -> None:
@@ -18,8 +19,14 @@ async def validate(ctx: Ctx, links: list[VideoLink], count: int | None = None) -
     count = count if count is not None else await ctx.uow.settings.get_int(COUNT)
     if count < 1 or len(links) < count or any(not v.active for v in links[:count]):
         raise Notice(f"Добавьте и расставьте не менее {count} активных видео.")
-    if len({v.id for v in links}) != len(links):
-        raise Notice("В последовательности есть одинаковые видео. Задайте порядок заново.")
+    inventory = {v.id for v in await ctx.uow.video_starter.inventory()}
+    if any(v.id not in inventory for v in links[:count]):
+        raise Notice("В последовательности есть видео другого канала. Задайте порядок заново.")
+    if not verified(links[:count]):
+        raise Notice(
+            "Нужно получить сами видео и проверить повторы. Перешлите выбранные посты боту "
+            "или опубликуйте видео заново в подключённом канале."
+        )
 
 
 async def channel_urls(ctx: Ctx, urls: list[str]) -> list[str]:

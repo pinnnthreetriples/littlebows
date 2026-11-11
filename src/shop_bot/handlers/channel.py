@@ -7,8 +7,7 @@ from aiogram.types import Message
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
-from shop_bot.repos.video_starter import CHANNEL
-from shop_bot.services.channel_posts import CHANNEL_KEY, ChannelVideo, is_channel_video
+from shop_bot.services.channel_posts import ChannelVideo, is_channel_video
 from shop_bot.services.notify import to_admins
 
 logger = logging.getLogger(__name__)
@@ -26,13 +25,10 @@ async def on_channel_post(message: Message, uow: Uow, bot: Bot, config: Settings
     chat = message.chat
     if not chat or not is_channel_video(message):
         return
-    chat_num = str(chat.id).removeprefix("-100")
-    saved_channel = await uow.settings.get(CHANNEL_KEY)
-    starter_channel = await uow.settings.get(CHANNEL)
-    references = (str(chat.id), chat_num, f"@{chat.username}".lower())
-    if not any(value and value.lower() in references for value in (saved_channel, starter_channel)):
-        return
     await uow.commit()
+    if not await uow.video_channels.accepts(chat.id, chat.username):
+        await uow.commit()
+        return
 
     media = message.video or message.document
     if media is None:

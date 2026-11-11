@@ -352,7 +352,7 @@ async function press() {
 
 function presentWin(res) {
   if (res.order_id) api.shown(res.order_id).catch(() => { /* the bot sends it a bit later anyway */ });
-  showWin({ res, onDone: () => { S.busy = false; show('lobby'); } });
+  showWin({ res, onDone: () => { S.busy = false; load(); } });
 }
 
 async function recoverLast() {

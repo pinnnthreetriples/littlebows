@@ -17,11 +17,15 @@ async def setup(maker, count=5, ordinary=8):
         await uow.settings.set(CHANNEL, str(CHANNEL_ID))
         await uow.settings.set(COUNT, str(count))
         await uow.settings.set(ENABLED, "1")
-        for n in range(1, 7):
+        for n in range(1, max(6, count) + 1):
             await uow.videos.capture(
                 ChannelVideo(CHANNEL_ID, n, None, f"file{n}", f"unique{n}", "video")
             )
-        await uow.video_starter.set_sequence(await uow.video_starter.resolve(STARTER))
+        await uow.video_starter.set_sequence(
+            await uow.video_starter.resolve(
+                STARTER + [f"https://t.me/c/5555555555/{n}" for n in range(7, count + 1)]
+            )
+        )
         await uow.videos.add_links(ORDINARY[:ordinary])
         await uow.commit()
 

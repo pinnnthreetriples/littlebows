@@ -24,16 +24,16 @@ class SettingsRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def get(self, key: str) -> str:
-        row = await self.session.get(Setting, key)
+    async def get(self, key: str, *, fresh: bool = False) -> str:
+        row = await self.session.get(Setting, key, populate_existing=fresh)
         return row.value if row else DEFAULTS.get(key, "")
 
-    async def get_int(self, key: str) -> int:
-        value = await self.get(key)
+    async def get_int(self, key: str, *, fresh: bool = False) -> int:
+        value = await self.get(key, fresh=fresh)
         return int(value) if value.lstrip("-").isdigit() else int(DEFAULTS.get(key, "0") or 0)
 
-    async def get_bool(self, key: str) -> bool:
-        return (await self.get(key)) == "1"
+    async def get_bool(self, key: str, *, fresh: bool = False) -> bool:
+        return (await self.get(key, fresh=fresh)) == "1"
 
     async def set(self, key: str, value: str) -> None:
         row = await self.session.get(Setting, key)

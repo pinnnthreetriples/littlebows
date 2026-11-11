@@ -44,7 +44,11 @@ def upgrade() -> None:
             "INSERT INTO video_starter_plans (user_id,next_position,target_count) "
             "SELECT DISTINCT invoices.user_id,0,0 FROM invoices JOIN users ON users.id=invoices.user_id "
             "WHERE kind='video' AND "
-            "(paid_at IS NOT NULL OR status IN ('paid','delivering','delivered'))"
+            "(paid_at IS NOT NULL OR status IN ('paid','delivering','delivered')) "
+            "UNION SELECT DISTINCT video_issues.user_id,0,0 FROM video_issues "
+            "JOIN users ON users.id=video_issues.user_id "
+            "UNION SELECT DISTINCT orders.user_id,0,0 FROM orders JOIN users ON users.id=orders.user_id "
+            "WHERE orders.source IN ('video','game','gift')"
         )
     )
 

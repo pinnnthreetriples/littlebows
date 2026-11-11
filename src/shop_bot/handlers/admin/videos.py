@@ -77,7 +77,7 @@ async def card_panel(ctx: Ctx) -> Rendered:
     rows = [
         [cb("➕ Добавить ссылки", videos_cb("add"), "success"), cb("➖ Удалить", videos_cb("del"))],
         *await _cloud_rows(ctx),
-        [cb("🌱 Первые видео", adm("video_starter"))],
+        [cb("🌱 Первые видео", adm("video_starter")), cb("📺 Оба канала", adm("video_sources"))],
         [
             cb("📺 Канал", videos_cb("set", "video_channel_id")),
             cb("🚚 Доставка", adm("video_delivery")),

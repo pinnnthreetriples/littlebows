@@ -84,6 +84,7 @@ async def deliver(uow: Uow, invoice: Invoice) -> int:
     """Reserve the frozen starter sequence, then ordinary videos, in the paid transaction.
     A stock Notice rolls back the plan, order, history and delivery queue together."""
     count = invoice.item
+    await uow.video_starter.lock(invoice.user_id)
     async with buy_lock:
         links = await pick(uow, invoice.user_id, count)
         if len(links) < count:

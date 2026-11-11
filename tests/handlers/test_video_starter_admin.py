@@ -5,6 +5,7 @@ from pydantic import SecretStr
 
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
+from shop_bot.services.channel_posts import ChannelVideo
 from tests.unit.starter_fakes import STARTER, buy, setup
 
 
@@ -35,6 +36,15 @@ async def test_owner_sets_channel_import_order_count_and_activation(
     await admin.press("↕️ Задать порядок")
     await admin.say("3, 1, 5, 2, 6, 4")
     assert "1. Пост №3" in admin.text()
+    await admin.press("▶️ Включить")
+    assert "Нужно получить сами видео" in admin.alerts()[-1]
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        for n in range(1, 7):
+            await uow.videos.capture(
+                ChannelVideo(-1005555555555, n, None, f"file{n}", f"unique{n}", "video")
+            )
+        await uow.commit()
     await admin.press("▶️ Включить")
     assert "· включено" in admin.text()
     await admin.press("6")

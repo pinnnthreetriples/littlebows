@@ -20,7 +20,7 @@ async def games(ctx: Ctx) -> Rendered:
     """The «Играть» button opens the Mini App; without its address or a game there is none (and
     nothing to buy tries for)."""
     url = ctx.config.webapp_url
-    if not url or not await any_playable(ctx.uow):
+    if not url or not await any_playable(ctx.uow, ctx.user_id):
         return await compose(
             ctx.uow, "games", tail=t(SOON), hide=frozenset({TRIES_BUTTON}), admin=ctx.edit_mode
         )

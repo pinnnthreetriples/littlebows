@@ -40,6 +40,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     users,
     video_cloud,
     video_delivery,
+    video_sources,
     video_starter,
     videos,
 )

@@ -71,3 +71,9 @@ async def remember(session: AsyncSession, aliases: dict[str, int]) -> None:
             ),
             rows,
         )
+
+
+def from_channel(channel: str):
+    prefix = f"https://t.me/c/{channel.removeprefix('-100')}/%"
+    aliases = select(VideoAlias.link_id).where(VideoAlias.url.like(prefix))
+    return VideoLink.url.like(prefix) | VideoLink.id.in_(aliases)

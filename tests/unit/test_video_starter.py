@@ -69,7 +69,7 @@ async def test_disabling_does_not_change_started_plans_or_enroll_existing_custom
     assert await buy(sessionmaker, user_id=3003) == STARTER[:1]
 
 
-async def test_preexisting_paid_orders_skip_starter_but_game_wins_do_not(sessionmaker):
+async def test_preexisting_paid_orders_and_game_wins_both_skip_starter(sessionmaker):
     await setup(sessionmaker)
     async with sessionmaker() as session:
         uow = Uow(session)
@@ -89,7 +89,7 @@ async def test_preexisting_paid_orders_skip_starter_but_game_wins_do_not(session
             await uow.videos.issue(uid, order.id, await uow.video_starter.resolve([ORDINARY[0]]))
         await uow.commit()
     assert set(await buy(sessionmaker, user_id=2002)) <= set(ORDINARY)
-    assert await buy(sessionmaker, user_id=3003) == STARTER[:1]
+    assert set(await buy(sessionmaker, user_id=3003)) <= set(ORDINARY)
 
 
 async def test_only_starter_stock_can_be_bought_and_quote_does_not_freeze_a_plan(sessionmaker):
