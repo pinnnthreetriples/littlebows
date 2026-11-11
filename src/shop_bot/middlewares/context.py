@@ -11,18 +11,22 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.i18n import guess, t, using
 from shop_bot.services.live_screen import SCREEN_UOW
+from shop_bot.services.widgets.api import WidgetQuery, code_answer
 
 Handler = Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]]
 
 
 async def _refuse(event: TelegramObject) -> None:
     """The answer a blocked user gets: «Доступ закрыт», in the form their update allows."""
-    if isinstance(event, CallbackQuery):
-        await event.answer(t(admins.BLOCKED), show_alert=True)
-    elif isinstance(event, PreCheckoutQuery):
-        await event.answer(ok=False, error_message=t(admins.BLOCKED))
-    elif isinstance(event, Message):
-        await event.answer(t(admins.BLOCKED))
+    match event:
+        case CallbackQuery():
+            await event.answer(t(admins.BLOCKED), show_alert=True)
+        case PreCheckoutQuery():
+            await event.answer(ok=False, error_message=t(admins.BLOCKED))
+        case Message():
+            await event.answer(t(admins.BLOCKED))
+        case WidgetQuery():
+            await event.answer(code_answer("forbidden"))
 
 
 def _settles_payment(event: TelegramObject) -> bool:
