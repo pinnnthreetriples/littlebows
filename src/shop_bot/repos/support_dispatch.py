@@ -186,6 +186,11 @@ class SupportDispatchRepo:
         if message is None:
             return
         message.visible = True
+        await self.session.execute(
+            update(SupportThread)
+            .where(SupportThread.id == job.thread_id)
+            .values(updated_at=func.now())
+        )
         remaining = await self.session.scalar(
             select(func.count())
             .select_from(SupportOutbox)

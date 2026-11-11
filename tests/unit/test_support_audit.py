@@ -4,16 +4,44 @@ import asyncio
 import sqlite3
 from collections import Counter
 from contextlib import closing
+from datetime import datetime
 
 from aiogram.methods import SendMessage
 
+from shop_bot.db.models.support import SupportThread
 from shop_bot.repos.uow import Uow
 from shop_bot.services import support, support_admin
 from shop_bot.services.seed_support import SUPPORT_SCREENS
 from shop_bot.services.support_dispatch import dispatch_once
-from tests.unit.support_dispatch_fakes import SupportSession, bot_with, configured
+from tests.unit.support_dispatch_fakes import SupportSession, bot_with, configured, queue_reply
 from tests.unit.test_migrations import _migrate
 from tests.unit.test_support_core import ADMIN, CLIENT, message
+
+
+async def test_delivered_answer_updates_activity_order_but_service_label_does_not(sessionmaker):
+    thread_id, _, _ = await queue_reply(sessionmaker, label=True)
+    old = datetime(2020, 1, 1)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        thread = await uow.support.get_thread(thread_id)
+        thread.updated_at = old
+        await uow.users.touch(thread.user_id + 1, None, "Another client", None)
+        other = await uow.support.thread_for_user(thread.user_id + 1, create=True)
+        other.updated_at = datetime(2021, 1, 1)
+        other_id = other.id
+        await uow.commit()
+    bot = bot_with(SupportSession())
+    assert await dispatch_once(bot, sessionmaker, configured())
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        assert (await uow.support.list_threads(status="all"))[0].id == other_id
+        assert (await session.get(SupportThread, thread_id)).updated_at == old
+    assert await dispatch_once(bot, sessionmaker, configured())
+    async with sessionmaker() as session:
+        rows = await Uow(session).support.list_threads(status="all")
+        assert rows[0].id == thread_id
+        assert rows[0].updated_at > old
+        assert rows[0].version == 1
 
 
 async def test_late_part_of_older_album_during_send_stays_waiting(sessionmaker):
