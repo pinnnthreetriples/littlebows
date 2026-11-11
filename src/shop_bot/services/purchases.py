@@ -1,9 +1,10 @@
 """Everything the common payment flow can sell. Add a kind here to sell something new."""
 
+from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.tries import KIND as GAME_TRIES
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.payables import Kind
+from shop_bot.services.payables import Kind, Payable
 from shop_bot.services.tariffs import KIND as TARIFFS
 from shop_bot.services.videos import KIND as VIDEOS
 
@@ -17,3 +18,11 @@ def kind_by_code(code: int) -> Kind:
     if kind is None:
         raise Notice(t(GONE))
     return kind
+
+
+async def quote_for(uow: Uow, user_id: int, kind_key: str, item: int) -> Payable:
+    kind = KINDS[kind_key]
+    payable = await kind.quote(uow, item)
+    if kind.check is not None:
+        await kind.check(uow, user_id, item)
+    return payable

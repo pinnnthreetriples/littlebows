@@ -18,7 +18,7 @@ from shop_bot.services.lifetime import expiry, time_left, utc_now
 from shop_bot.services.payables import Payable, Price, price_of
 from shop_bot.services.pricing import CENTS
 from shop_bot.services.promo import USED_UP, consume, refusal
-from shop_bot.services.purchases import KINDS
+from shop_bot.services.purchases import quote_for
 from shop_bot.services.stars import open_stars_invoice
 
 # An invoice stays open this long after its lifetime: a late payment is still settled.
@@ -156,7 +156,7 @@ async def open_invoice(
 ) -> Invoice:
     """An invoice with a payment link for `item` of `kind`, paid by `method`; a Notice for the
     buyer when it cannot be made (the item is gone, the method is off, the provider is down)."""
-    payable = await KINDS[kind].quote(uow, item)
+    payable = await quote_for(uow, user_id, kind, item)
     client = await ensure_available(uow, config, method, stars_bot)
     price = await price_of(uow, user_id, payable)
     if price.cents <= 0 or price.stars <= 0:
@@ -201,7 +201,7 @@ async def open_free(uow: Uow, user_id: int, kind: str, item: int) -> Invoice:
     """A paid invoice for an item a 100% promo code makes free: no provider, no money. It is
     taken by the buyer's code in one statement, so a double tap or two tabs make one purchase;
     the goods are then given like those of any paid invoice (fulfil.deliver), once."""
-    payable = await KINDS[kind].quote(uow, item)
+    payable = await quote_for(uow, user_id, kind, item)
     price = await price_of(uow, user_id, payable)
     code = price.discount.code
     not_free = t("Этот заказ не бесплатный: выберите способ оплаты.")

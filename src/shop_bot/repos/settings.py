@@ -6,6 +6,8 @@ from shop_bot.db.models.content import Setting
 DEFAULTS: dict[str, str] = {
     "cryptobot_enabled": "1",
     "stars_enabled": "1",
+    "video_starter_count": "5",
+    "video_starter_enabled": "0",
     "video_price_cents": "100",
     "video_price_stars": "80",
     "video_options": "1,5",

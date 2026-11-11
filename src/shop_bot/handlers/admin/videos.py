@@ -7,6 +7,7 @@ from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask, parse_price
+from shop_bot.handlers.admin.video_channels import set_channel
 from shop_bot.handlers.admin.video_cloud import FOLDER_KEY
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
@@ -76,6 +77,7 @@ async def card_panel(ctx: Ctx) -> Rendered:
     rows = [
         [cb("➕ Добавить ссылки", videos_cb("add"), "success"), cb("➖ Удалить", videos_cb("del"))],
         *await _cloud_rows(ctx),
+        [cb("🌱 Первые видео", adm("video_starter"))],
         [
             cb("📺 Канал", videos_cb("set", "video_channel_id")),
             cb("🚚 Доставка", adm("video_delivery")),
@@ -232,30 +234,9 @@ async def on_setting(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
     key = str(payload["key"])
     raw = (message.text or "").strip()
     if key == "video_channel_id":
-        await _set_channel(ctx, raw)
+        await set_channel(ctx, raw)
     else:
         await ctx.uow.settings.set(key, await _parse(ctx, key, raw))
     await finish_input(ctx)
     await ctx.uow.flush()
     await show(message, await card_panel(ctx), ctx.bot)
-
-
-async def _set_channel(ctx: Ctx, raw: str) -> None:
-    from aiogram.exceptions import TelegramAPIError
-
-    if raw == "0":
-        await ctx.uow.settings.set("video_channel_id", "")
-        return
-    if raw.startswith("@"):
-        reference = raw
-    elif raw.startswith("-100") and raw[1:].isdecimal() and len(raw) < 24:
-        reference = int(raw)
-    else:
-        raise Notice("Пришлите ID вида -100… или @username канала.")
-    try:
-        chat = await ctx.bot.get_chat(reference)
-    except TelegramAPIError as error:
-        raise Notice("Не удалось открыть канал. Проверьте ID и права бота.") from error
-    if chat.type != "channel":
-        raise Notice("Нужен Telegram-канал.")
-    await ctx.uow.settings.set("video_channel_id", str(chat.id))

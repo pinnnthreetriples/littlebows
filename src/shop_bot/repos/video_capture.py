@@ -5,8 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.video_delivery import VideoDelivery
+from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterSlot
 from shop_bot.db.models.videos import VideoAlias, VideoIssue, VideoLink
 from shop_bot.repos.video_aliases import matching, normalize, remember
+from shop_bot.repos.video_starter import isolate_sources
 from shop_bot.services.channel_posts import ChannelVideo, make_channel_post_url
 
 logger = logging.getLogger(__name__)
@@ -52,11 +54,15 @@ async def capture(session: AsyncSession, post: ChannelVideo) -> bool:
     link.active, link.file_id = True, post.file_id
     link.file_unique_id, link.media_kind = post.unique_id, post.kind
     await session.flush()
+    await isolate_sources(session, aliases)
     return not matches
 
 
 async def _retire(session: AsyncSession, duplicate: VideoLink, survivor_id: int) -> None:
-    for model in (VideoIssue, VideoDelivery, VideoAlias):
+    survivor = await session.get(VideoLink, survivor_id)
+    if survivor is not None and duplicate.starter_only:
+        survivor.starter_only = True
+    for model in (VideoIssue, VideoDelivery, VideoAlias, VideoStarterItem, VideoStarterSlot):
         await session.execute(
             update(model).where(model.link_id == duplicate.id).values(link_id=survivor_id)
         )

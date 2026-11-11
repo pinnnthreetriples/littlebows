@@ -9,6 +9,7 @@ from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.video_aliases import normalize, remember, targets
 from shop_bot.repos.video_capture import capture
 from shop_bot.repos.video_history import received
+from shop_bot.repos.video_starter import isolate_sources
 from shop_bot.services.channel_posts import ChannelVideo
 
 
@@ -20,7 +21,11 @@ class VideoRepo:
         return await capture(self.session, post)
 
     async def count(self) -> int:
-        stmt = select(func.count()).select_from(VideoLink).where(VideoLink.active.is_(True))
+        stmt = (
+            select(func.count())
+            .select_from(VideoLink)
+            .where(VideoLink.active.is_(True), VideoLink.starter_only.is_(False))
+        )
         return int(await self.session.scalar(stmt) or 0)
 
     async def uncached_posts(self) -> int:
@@ -62,6 +67,7 @@ class VideoRepo:
                 .values(active=True)
             )
             added += int(getattr(result, "rowcount", 0) or 0)
+        await isolate_sources(self.session, unique)
         return added
 
     async def cloud_paths(self) -> set[str]:
@@ -102,6 +108,7 @@ class VideoRepo:
             select(VideoLink)
             .where(
                 VideoLink.active.is_(True),
+                VideoLink.starter_only.is_(False),
                 VideoLink.id.not_in(had),
             )
             .order_by(func.random())
@@ -118,7 +125,7 @@ class VideoRepo:
             again = (
                 select(VideoLink)
                 .join(seen, seen.c.link_id == VideoLink.id)
-                .where(VideoLink.active.is_(True))
+                .where(VideoLink.active.is_(True), VideoLink.starter_only.is_(False))
                 .order_by(seen.c.last)
             )
             picked += (await self.session.scalars(again.limit(count - len(picked)))).all()

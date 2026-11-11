@@ -12,6 +12,7 @@ from shop_bot.db.models.videos import VideoIssue
 from shop_bot.repos.video_aliases import normalize, targets
 from shop_bot.repos.video_history import UNKNOWN_OUTCOME, retained
 from shop_bot.repos.video_rate import reserve
+from shop_bot.repos.video_sequence import blocked
 from shop_bot.services.channel_posts import parse_post
 
 
@@ -75,7 +76,9 @@ class VideoDeliveryRepo:
 
     async def ids(self, now: datetime, order_id: int | None = None, limit: int = 25) -> list[int]:
         due = or_(
-            (VideoDelivery.status == "pending") & (VideoDelivery.next_attempt_at <= now),
+            (VideoDelivery.status == "pending")
+            & (VideoDelivery.next_attempt_at <= now)
+            & ~blocked(),
             (VideoDelivery.status == "sending")
             & (VideoDelivery.started_at < now - timedelta(minutes=5)),
         )
@@ -95,6 +98,7 @@ class VideoDeliveryRepo:
                 VideoDelivery.id == item_id,
                 VideoDelivery.status == "pending",
                 VideoDelivery.next_attempt_at <= now,
+                ~blocked(),
                 select(Order.id)
                 .where(Order.id == VideoDelivery.order_id, Order.status != "cancelled")
                 .exists(),

@@ -29,7 +29,8 @@ def _option(count: int) -> str:
 @view("videos")
 async def videos_view(ctx: Ctx) -> Rendered:
     await ctx.state.set_state(None)
-    if not await ctx.uow.videos.count():  # nothing to sell yet
+    starter, _ = await ctx.uow.video_starter.candidate(ctx.user_id)
+    if not await ctx.uow.videos.count() and not starter:  # nothing to sell yet
         return await compose(ctx.uow, "videos_soon", admin=ctx.edit_mode)
     options = (await terms(ctx.uow)).options
     buttons = [cb(t("{count} видео", count=n), _option(n), look="video_options") for n in options]

@@ -17,6 +17,7 @@ class VideoLink(Base):
     # Облака»: the next import skips what it already has.
     cloud_path: Mapped[str | None] = mapped_column(String(1024), unique=True, index=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    starter_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     file_id: Mapped[str | None] = mapped_column(String(512))
     file_unique_id: Mapped[str | None] = mapped_column(String(128), index=True)
     media_kind: Mapped[str | None] = mapped_column(String(16))

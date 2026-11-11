@@ -70,6 +70,7 @@ class Kind:
     # What the buyer sees once it is given: (uow, bot, invoice, admin edit mode) -> screen.
     screen: Callable[[Uow, Bot, Invoice, bool], Awaitable[Rendered]]
     back: str  # the view «⬅️ Назад» opens; it gets the item as its argument
+    check: Callable[[Uow, int, int], Awaitable[None]] | None = None
 
 
 def pay_arg(kind: Kind, item: int) -> int:
