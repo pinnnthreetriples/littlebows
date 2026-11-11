@@ -20,6 +20,7 @@ from shop_bot.repos.support import SupportRepo
 from shop_bot.repos.tariffs import TariffRepo
 from shop_bot.repos.users import UserRepo
 from shop_bot.repos.video_delivery import VideoDeliveryRepo
+from shop_bot.repos.video_widget import VideoWidgetRepo
 from shop_bot.repos.videos import VideoRepo
 
 
@@ -45,6 +46,7 @@ class Uow:
         self.videos = VideoRepo(session)
         self.deliveries = VideoDeliveryRepo(session)
         self.tariffs = TariffRepo(session)
+        self.widgets = VideoWidgetRepo(session)
         self._after_commit: list[Callable[[], None]] = []
 
     def after_commit(self, action: Callable[[], None]) -> None:

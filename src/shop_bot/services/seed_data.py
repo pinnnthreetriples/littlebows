@@ -50,6 +50,16 @@ VIDEO_SCREENS: dict[str, dict] = {
         "text": "✅ Спасибо за покупку!",
         "rows": [[b("📂МОЙ АРХИВ📂", "sys:archive")], [b("🏠 В главное меню", "screen:main")]],
     },
+    "video_widget": {  # the buttons under the video widget; its text is the caption (empty)
+        "title": "Карточка покупки видео",
+        "text": "",
+        "rows": [[b("Обычный экран", "sys:widget_classic"), b("В меню", "sys:widget_menu")]],
+    },
+    "video_widget_help": {  # the same, while an order is being delivered
+        "title": "Карточка покупки видео: помощь по заказу",
+        "text": "",
+        "rows": [[b("Помощь по заказу", "sys:support"), b("В меню", "sys:widget_menu")]],
+    },
     "videos_soon": {
         "title": "Видео: скоро будет",
         "text": "🎬 Купить видео\n\nСкоро будет! Видео пока готовятся — загляните позже.",

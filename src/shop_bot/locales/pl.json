@@ -54,7 +54,10 @@
     "⬅️ К переписке": "⬅️ Do rozmowy",
     "🏠 Главное меню": "🏠 Menu główne",
     "Перейти в поддержку": "Przejdź do pomocy",
-    "Остаться": "Zostań"
+    "Остаться": "Zostań",
+    "Обычный экран": "Zwykły ekran",
+    "В меню": "Menu",
+    "Помощь по заказу": "Pomoc z zamówieniem"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Ten kod promocyjny został już przez Ciebie użyty.",
@@ -218,6 +221,33 @@
     "Не удалось открыть поддержку. Попробуйте позже.": "Nie udało się otworzyć pomocy. Spróbuj później.",
     "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Nie udało się zapisać wiadomości. Spróbuj ponownie za chwilę.",
     "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Wyślij tekst, zdjęcie, film, plik, wiadomość głosową, dźwięk lub naklejkę.",
-    "Откройте поддержку в личном чате бота.": "Otwórz pomoc w prywatnym czacie z botem."
+    "Откройте поддержку в личном чате бота.": "Otwórz pomoc w prywatnym czacie z botem.",
+    "Выберите количество видео": "Wybierz liczbę filmów",
+    "Счёт готов": "Faktura gotowa",
+    "Получить бесплатно": "Odbierz za darmo",
+    "Оплатить": "Zapłać",
+    "Изменить количество": "Zmień liczbę",
+    "Обновить": "Odśwież",
+    "Готовим счёт…": "Przygotowujemy fakturę…",
+    "Итого: {n} видео": "Razem: {n} filmów",
+    "В архиве доступно {st} видео": "W archiwum jest {st} filmów",
+    "Промокод": "Kod promocyjny",
+    "Счёт №{iid} · действует {lf} мин": "Faktura nr {iid} · ważna {lf} min",
+    "Видео пока нет в наличии": "Brak filmów w ofercie",
+    "Загляните позже.": "Zajrzyj później.",
+    "Условия изменились": "Warunki się zmieniły",
+    "Итого изменилось: теперь {t}. Нажмите ещё раз.": "Suma się zmieniła: teraz {t}. Sprawdź i dotknij ponownie.",
+    "Столько нет": "Nie ma tylu",
+    "В архиве осталось {st} видео. Выберите меньше.": "W archiwum zostało {st} filmów. Wybierz mniej.",
+    "Оплата звёздами недоступна": "Płatność Stars niedostępna",
+    "Попробуйте позже или напишите в поддержку.": "Spróbuj później lub napisz do wsparcia.",
+    "Слишком часто": "Zbyt szybko",
+    "Подождите секунду и повторите.": "Poczekaj sekundę i spróbuj ponownie.",
+    "Ничего не списано": "Nic nie pobrano",
+    "Нет связи с ботом. Попробуйте ещё раз.": "Nie udało się połączyć z botem. Spróbuj ponownie.",
+    "Карточка устарела": "Karta nieaktualna",
+    "Откройте покупку заново.": "Otwórz zakup ponownie, aby wybrać liczbę.",
+    "Открыть покупку": "Otwórz zakup",
+    "🎬 Купить видео": "🎬 Kup filmy"
   }
 }

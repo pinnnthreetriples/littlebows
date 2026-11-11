@@ -40,6 +40,13 @@ class Rendered:
     # The menu under the chat. It rides on the screen's own message when that has no buttons;
     # otherwise a short note carries it (handlers/ui.py).
     reply_keyboard: ReplyKeyboardMarkup | None = None
+    # The view already sent its own message (the video widget): nothing is shown for this screen.
+    shown: bool = False
+
+
+def already_shown() -> Rendered:
+    """What a view returns when it has sent its own message: there is nothing left to show."""
+    return Rendered(text="", shown=True)
 
 
 class ButtonLike(Protocol):

@@ -2,7 +2,7 @@
 
 import logging
 
-from aiogram import Bot
+from aiogram import Bot, F
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject
 from aiogram.types import LabeledPrice, Message
@@ -76,4 +76,4 @@ async def on_widget_query(query: WidgetQuery, bot: Bot) -> None:
 def register(router: WidgetRouter) -> None:
     router.message.register(on_widgettest, Command("widgettest"))
     router.widget_query.filter(common.admin_only)
-    router.widget_query.register(on_widget_query)
+    router.widget_query.register(on_widget_query, ~F.data.startswith("v1:"))  # v1 is the card's

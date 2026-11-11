@@ -41,6 +41,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     video_cloud,
     video_delivery,
     videos,
+    widget_switch,
     widget_test,
 )
 from shop_bot.handlers.user.start import ADMIN_BUTTON
@@ -52,6 +53,7 @@ def register(root: Router) -> None:
     router.message.filter(common.admin_only)
     router.callback_query.filter(common.admin_only)
     widget_test.register(router)
+    widget_switch.register(router)
     router.message.register(menu.on_admin, Command("admin"))
     router.message.register(menu.on_admin, F.text == ADMIN_BUTTON)
     support_albums.register(router)

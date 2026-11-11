@@ -54,7 +54,10 @@
     "⬅️ К переписке": "⬅️ Conversation",
     "🏠 Главное меню": "🏠 Menu principal",
     "Перейти в поддержку": "Passer à l’assistance",
-    "Остаться": "Rester"
+    "Остаться": "Rester",
+    "Обычный экран": "Écran classique",
+    "В меню": "Menu",
+    "Помощь по заказу": "Aide pour la commande"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Vous avez déjà utilisé ce code promo.",
@@ -218,6 +221,33 @@
     "Не удалось открыть поддержку. Попробуйте позже.": "Impossible d’ouvrir l’assistance. Réessayez plus tard.",
     "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Impossible d’enregistrer le message. Réessayez un peu plus tard.",
     "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Envoyez du texte, une photo, une vidéo, un fichier, un message vocal, un audio ou un sticker.",
-    "Откройте поддержку в личном чате бота.": "Ouvrez l’assistance dans une conversation privée avec le bot."
+    "Откройте поддержку в личном чате бота.": "Ouvrez l’assistance dans une conversation privée avec le bot.",
+    "Выберите количество видео": "Choisissez le nombre de vidéos",
+    "Счёт готов": "Facture prête",
+    "Получить бесплатно": "Obtenir gratuitement",
+    "Оплатить": "Payer",
+    "Изменить количество": "Changer la quantité",
+    "Обновить": "Actualiser",
+    "Готовим счёт…": "Création de la facture…",
+    "Итого: {n} видео": "Total : {n} vidéos",
+    "В архиве доступно {st} видео": "{st} vidéos dans l'archive",
+    "Промокод": "Code promo",
+    "Счёт №{iid} · действует {lf} мин": "Facture n°{iid} · valable {lf} min",
+    "Видео пока нет в наличии": "Aucune vidéo disponible",
+    "Загляните позже.": "Revenez plus tard.",
+    "Условия изменились": "Conditions modifiées",
+    "Итого изменилось: теперь {t}. Нажмите ещё раз.": "Le total a changé : {t} maintenant. Vérifiez et appuyez à nouveau.",
+    "Столько нет": "Pas autant de vidéos",
+    "В архиве осталось {st} видео. Выберите меньше.": "Il ne reste que {st} vidéos dans l'archive. Choisissez moins.",
+    "Оплата звёздами недоступна": "Paiement par Stars indisponible",
+    "Попробуйте позже или напишите в поддержку.": "Réessayez plus tard ou écrivez au support.",
+    "Слишком часто": "Trop rapide",
+    "Подождите секунду и повторите.": "Attendez une seconde et réessayez.",
+    "Ничего не списано": "Rien n'a été débité",
+    "Нет связи с ботом. Попробуйте ещё раз.": "Impossible de joindre le bot. Réessayez.",
+    "Карточка устарела": "Carte obsolète",
+    "Откройте покупку заново.": "Rouvrez l'achat pour choisir la quantité.",
+    "Открыть покупку": "Rouvrir l'achat",
+    "🎬 Купить видео": "🎬 Acheter des vidéos"
   }
 }
