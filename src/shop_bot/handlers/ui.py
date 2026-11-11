@@ -68,7 +68,12 @@ async def put_screen(bot: Bot, chat_id: int, screen: Rendered) -> None:
     if not screen.live:
         await SLOTS.release(chat_id)
     ids = await SLOTS.ids(chat_id)
-    if ids and not screen.fresh and await edit_by_id(bot, chat_id, ids[0], screen):
+    if (
+        ids
+        and not screen.fresh
+        and not await SLOTS.pinned(chat_id, ids[0])
+        and await edit_by_id(bot, chat_id, ids[0], screen)
+    ):
         await take_over(bot, chat_id, ids[0], screen.live)
         return
     sent = await send(bot, chat_id, screen)
@@ -121,6 +126,8 @@ async def reply_hint(message: Message, text: str, parse_mode: str | None = None)
 
 
 async def _safe_delete(message: Message) -> None:
+    if await SLOTS.pinned(message.chat.id, message.message_id):
+        return
     try:
         await message.delete()
     except TelegramBadRequest:

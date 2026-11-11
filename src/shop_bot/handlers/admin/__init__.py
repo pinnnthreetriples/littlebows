@@ -29,6 +29,8 @@ from shop_bot.handlers.admin import (  # noqa: F401
     stats_money,
     stats_people,
     stats_videos,
+    support,
+    support_inputs,
     tariff_inputs,
     tariffs,
     team,

@@ -1,14 +1,5 @@
-BACK_ICON = "5249324237650414347"  # the premium arrow every back/cancel button wears by default
-
-
-def b(text: str, action: str, style: str | None = None, icon: str | None = None) -> dict:
-    return {"text": text, "action": action, "style": style, "icon": icon}
-
-
-def back(text: str, action: str) -> dict:
-    """A back or cancel button: red, with the premium arrow, like those in production."""
-    return b(text, action, "danger", BACK_ICON)
-
+from shop_bot.services.seed_buttons import b, back
+from shop_bot.services.seed_support import SUPPORT_SCREENS
 
 BACK_MAIN = back("⬅️ Назад", "screen:main")
 
@@ -168,16 +159,7 @@ SCREENS: dict[str, dict] = {
             [BACK_MAIN],
         ],
     },
-    "support": {
-        "title": "Поддержка",
-        "text": "Отправь вопрос, фото или видео одним сообщением. /cancel — отмена.",
-        "rows": [[BACK_MAIN]],
-    },
-    "support_sent": {
-        "title": "Поддержка: отправлено",
-        "text": "✅ Сообщение отправлено. Ответ придёт вам в Telegram.",
-        "rows": [[b("🏠 В главное меню", "screen:main")]],
-    },
+    **SUPPORT_SCREENS,
 }
 
 # The games and their prize pool (one tier): (kind, title). A prize is (videos, weight): 0 videos

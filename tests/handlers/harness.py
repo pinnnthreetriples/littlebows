@@ -30,7 +30,14 @@ USER_ID = 1001
 TEST_TOKEN = "1:test"  # noqa: S105
 ADMIN_ID = 42
 MESSAGE_METHODS = {"SendMessage", "SendPhoto", "EditMessageText", "EditMessageMedia"}
-SIDE_MESSAGES = {"SendVideo", "SendDocument"}  # media under the screen, never the screen itself
+SIDE_MESSAGES = {
+    "SendVideo",
+    "SendDocument",
+    "SendVoice",
+    "SendAudio",
+    "SendSticker",
+    "SendVideoNote",
+}  # media under the screen, never the screen itself
 INVOICE_LINK = "https://t.me/$stars-invoice"
 
 
@@ -51,7 +58,15 @@ class RecordingSession(BaseSession):
         self.calls.append(method)
         name = type(method).__name__
         if isinstance(method, SendMediaGroup):
-            return []
+            return [
+                Message(
+                    message_id=next(self._ids),
+                    date=datetime.now(),
+                    chat=Chat(id=int(method.chat_id), type="private"),
+                    caption=item.caption,
+                )
+                for item in method.media
+            ]
         if name == "GetMe":
             return User(id=1, is_bot=True, first_name="Бот", username="shop_test_bot")
         if name in MESSAGE_METHODS:

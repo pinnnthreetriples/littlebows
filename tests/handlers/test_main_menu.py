@@ -3,6 +3,8 @@
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.handlers.user.archive import PER_PAGE
+from shop_bot.repos.uow import Uow
+from shop_bot.services.support_dispatch import dispatch_once
 from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
 from tests.handlers.video_helpers import give_links
 
@@ -111,32 +113,53 @@ async def test_a_long_archive_is_paged_and_refresh_keeps_the_page(
     assert len(client.text()) < 4096
 
 
-async def test_the_support_message_goes_to_the_admins(client: Chatter, admin: Chatter) -> None:
+async def test_the_support_message_goes_to_the_admins(
+    client: Chatter,
+    admin: Chatter,
+    sessionmaker: async_sessionmaker,
+    config,
+) -> None:
     await client.say("/start")
     await client.tap("💬 Поддержка")
-    assert client.text() == "Отправь вопрос, фото или видео одним сообщением. /cancel — отмена."
+    assert "✍️ Задать вопрос" in client.buttons()
+    await client.press("✍️ Задать вопрос")
     await client.say("Не пришло видео", message_id=77)
-    assert client.text().startswith("✅ Сообщение отправлено")
-    assert client.buttons() == ["🏠 В главное меню"]
+    assert client.text().startswith("✅ Сообщение сохранено")
+    assert "✅ Готово" in client.buttons()
+    await dispatch_once(client.bot, sessionmaker, config)
     header = _calls(client, "SendMessage", ADMIN_ID)[-1]
-    assert "@tester" in (header.text or "") and f"id {USER_ID}" in (header.text or "")
-    assert header.reply_markup.inline_keyboard[0][0].url == f"tg://user?id={USER_ID}"
-    (copy,) = _calls(client, "CopyMessage", ADMIN_ID)
-    assert (copy.from_chat_id, copy.message_id) == (USER_ID, 77)
-    await client.say("ещё текст")  # one message only: the next one is not a question
-    assert len(_calls(client, "CopyMessage", ADMIN_ID)) == 1
+    assert "tester" in (header.text or "") and "Не пришло видео" in (header.text or "")
+    assert "support_" in header.reply_markup.inline_keyboard[0][0].url
+    await client.say("ещё текст", message_id=78)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        thread = await uow.support.thread_for_user(USER_ID)
+        messages = await uow.support.history(thread.id, client=True)
+        assert [row.text for row in messages] == ["ещё текст", "Не пришло видео"]
+    await client.press("✅ Готово")
+    assert "Не пришло видео" in client.text()
 
 
-async def test_a_photo_is_a_support_message_too(client: Chatter) -> None:
+async def test_a_photo_is_a_support_message_too(
+    client: Chatter,
+    sessionmaker: async_sessionmaker,
+) -> None:
     await client.say("/start")
     await client.tap("💬 Поддержка")
+    await client.press("✍️ Задать вопрос")
     await client.send_photo("p1")
-    assert len(_calls(client, "CopyMessage", ADMIN_ID)) == 1
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        thread = await uow.support.thread_for_user(USER_ID)
+        (row,) = await uow.support.history(thread.id, client=True)
+        (attachment,) = await uow.support.attachments(row.id)
+        assert attachment.file_id == "p1"
 
 
 async def test_support_can_be_cancelled(client: Chatter) -> None:
     await client.say("/start")
     await client.tap("💬 Поддержка")
+    await client.press("✍️ Задать вопрос")
     await client.say("/cancel")
     assert client.text().startswith("Добро пожаловать")
     await client.say("текст после отмены")
@@ -146,6 +169,8 @@ async def test_support_can_be_cancelled(client: Chatter) -> None:
 async def test_support_back_button_leaves_the_state(client: Chatter) -> None:
     await client.say("/start")
     await client.tap("💬 Поддержка")
-    await client.press("Назад")
+    await client.press("✍️ Задать вопрос")
+    await client.press("Отмена")
+    assert "✍️ Задать вопрос" in client.buttons()
     await client.say("текст после возврата")
     assert not _calls(client, "CopyMessage", ADMIN_ID)

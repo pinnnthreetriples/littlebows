@@ -4,7 +4,9 @@ Each chat remembers the ids of its current screen and of the messages that belon
 under it, a copy of the text being edited). Whatever shows next removes them."""
 
 import logging
+from asyncio import Task, current_task
 from contextlib import suppress
+from contextvars import ContextVar
 from typing import Any
 
 from aiogram import Bot
@@ -12,15 +14,18 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import ReplyKeyboardMarkup
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import NavCb
+from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.render import Rows
 
 logger = logging.getLogger(__name__)
 MENU_BUTTON = mark("🏠 В меню")
 PINNED_MAX = 20  # per chat; the oldest pinned message turns back into an ordinary one
+SCREEN_UOW: ContextVar[tuple[Uow, Task | None] | None] = ContextVar("screen_uow", default=None)
 
 
 class ScreenSlots:
@@ -29,9 +34,16 @@ class ScreenSlots:
     def __init__(self) -> None:
         self.storage: BaseStorage = MemoryStorage()
         self.bot_id = 0
+        self.maker: async_sessionmaker[AsyncSession] | None = None
 
-    def bind(self, storage: BaseStorage, bot_id: int) -> None:
+    def bind(
+        self,
+        storage: BaseStorage,
+        bot_id: int,
+        maker: async_sessionmaker[AsyncSession] | None = None,
+    ) -> None:
         self.storage, self.bot_id = storage, bot_id
+        self.maker = maker
 
     def _key(self, chat_id: int) -> StorageKey:
         return StorageKey(bot_id=self.bot_id, chat_id=chat_id, user_id=chat_id, destiny="screen")
@@ -60,7 +72,17 @@ class ScreenSlots:
     async def pinned(self, chat_id: int, message_id: int) -> bool:
         """A message that is not a screen: it stays in the chat whatever shows next, and a
         button under it opens its screen as a new message instead of editing it away."""
-        return message_id in (await self.storage.get_data(self._pins(chat_id))).get("ids", [])
+        if message_id in (await self.storage.get_data(self._pins(chat_id))).get("ids", []):
+            return True
+        active = SCREEN_UOW.get()
+        if active is not None and active[1] is current_task():
+            ref = await active[0].support.telegram_ref(self.bot_id, chat_id, message_id)
+            return ref is not None and ref.kind in {"reply", "incoming", "notification"}
+        if self.maker is None:
+            return False
+        async with self.maker() as session:
+            ref = await Uow(session).support.telegram_ref(self.bot_id, chat_id, message_id)
+            return ref is not None and ref.kind in {"reply", "incoming", "notification"}
 
     async def pin(self, chat_id: int, message_id: int, on: bool = True) -> None:
         ids = (await self.storage.get_data(self._pins(chat_id))).get("ids", [])
@@ -77,6 +99,8 @@ SLOTS = ScreenSlots()
 
 async def drop(bot: Bot, chat_id: int, ids: list[int]) -> None:
     for message_id in ids:
+        if await SLOTS.pinned(chat_id, message_id):
+            continue
         # Bots cannot delete messages older than 48 hours; such a leftover simply stays.
         with suppress(TelegramAPIError):
             await bot.delete_message(chat_id, message_id)

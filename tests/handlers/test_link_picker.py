@@ -160,7 +160,8 @@ async def test_a_press_under_the_broadcast_opens_the_screen_as_usual(
     await client.press_data(videos)
     assert "Купить видео" in client.text()
     await client.press_data(support)
-    assert "Отправь вопрос" in client.text()
+    assert "Здесь можно задать вопрос" in client.text()
+    assert "✍️ Задать вопрос" in client.buttons()
     await client.press_data(menu)
     assert "Добро пожаловать" in client.text()
 

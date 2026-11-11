@@ -92,6 +92,11 @@ def make_ctx(event: Message | CallbackQuery, data: dict, arg: int = 0) -> Ctx:
 
 
 async def run(event: Message | CallbackQuery, ctx: Ctx, key: str, *, fresh: bool = False) -> None:
+    if await ctx.state.get_state() == "SupportState:message" and key not in {
+        "support_write",
+        "support_confirm",
+    }:
+        await ctx.state.set_state(None)
     try:
         screen = await open_view(ctx, key)
     except Notice as notice:
