@@ -3,7 +3,7 @@
 import asyncio
 from datetime import UTC, datetime
 
-from aiogram.types import Chat, Message, User
+from aiogram.types import Chat, Message, PhotoSize, User
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
@@ -90,3 +90,35 @@ async def test_parallel_operators_only_one_obtains_reservation(filedb):
 
     tokens = await asyncio.gather(reserve(ADMIN), reserve(ADMIN + 1))
     assert sum(token is not None for token in tokens) == 1
+
+
+async def test_parallel_operator_album_elements_share_one_complete_draft(filedb):
+    async with filedb() as session:
+        uow = Uow(session)
+        incoming = await support.accept(uow, config(), question(1), CLIENT)
+        token = await support_admin.acquire(uow, config(), incoming.thread_id, ADMIN)
+        await uow.commit()
+
+    async def element(number):
+        message = question(number).model_copy(
+            update={
+                "text": None,
+                "media_group_id": "parallel-album",
+                "photo": [
+                    PhotoSize(file_id=str(number), file_unique_id=str(number), width=1, height=1)
+                ],
+            }
+        )
+        async with filedb() as session:
+            uow = Uow(session)
+            draft = await support_admin.draft(
+                uow, config(), incoming.thread_id, ADMIN, token, message
+            )
+            await uow.commit()
+            return draft.id
+
+    ids = await asyncio.gather(element(2), element(3))
+    assert ids[0] == ids[1]
+    async with filedb() as session:
+        draft = await Uow(session).support.get_draft(ids[0])
+        assert {item["source_message_id"] for item in draft.content["items"]} == {2, 3}

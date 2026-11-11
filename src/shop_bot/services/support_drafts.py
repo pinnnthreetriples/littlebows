@@ -8,7 +8,13 @@ from aiogram.types import Message
 from sqlalchemy import select, update
 
 from shop_bot.config import Settings
-from shop_bot.db.models.support import SupportDraft, SupportEvent, SupportMessage, SupportOutbox
+from shop_bot.db.models.support import (
+    SupportDraft,
+    SupportEvent,
+    SupportLease,
+    SupportMessage,
+    SupportOutbox,
+)
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark
@@ -29,6 +35,12 @@ async def draft(
     message: Message,
 ) -> SupportDraft:
     await operator(uow, config, actor)
+    await uow.session.execute(
+        update(SupportLease)
+        .where(SupportLease.thread_id == thread_id)
+        .values(token=SupportLease.token)
+        .execution_options(synchronize_session=False)
+    )
     reservation = await lease(uow, thread_id, actor, token)
     current = await thread(uow, thread_id)
     value = content(message)
