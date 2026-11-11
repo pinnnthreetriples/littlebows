@@ -6,7 +6,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
 
-from shop_bot.handlers.context import Ctx, make_ctx, run, view
+from shop_bot.handlers.context import Ctx, make_ctx, run, support_private, view
 from shop_bot.handlers.ui import show
 from shop_bot.handlers.user import support_history
 from shop_bot.repos.uow import Uow
@@ -53,6 +53,8 @@ async def on_cancel(message: Message, **data: object) -> None:
 
 
 async def on_support_message(message: Message, **data: object) -> None:
+    if not await support_private(message):
+        return
     ctx = make_ctx(message, data)
     try:
         await support.accept(ctx.uow, ctx.config, message, ctx.user_id)
@@ -69,6 +71,7 @@ async def _known_reply(message: Message, uow: Uow) -> bool:
     reply = message.reply_to_message
     if (
         reply is None
+        or message.chat.type != "private"
         or message.from_user is None
         or message.bot is None
         or (message.text or "").startswith("/")

@@ -5,6 +5,7 @@ Revises: s1supportcore
 """
 
 import json
+from collections import Counter
 
 from alembic import op
 import sqlalchemy as sa
@@ -175,11 +176,13 @@ def _screen(bind, key, spec):
 def _buttons(bind, screen_id, spec):
     current = bind.execute(sa.text('SELECT action, row FROM buttons WHERE screen_id = :id'),
                            {"id": screen_id}).all()
-    actions = {row.action for row in current}
+    actions = Counter(row.action for row in current)
+    wanted = Counter()
     offset = max((row.row for row in current), default=-1) + 1
     for row_no, row in enumerate(spec["rows"]):
         for pos, button in enumerate(row):
-            if button["action"] in actions:
+            wanted[button["action"]] += 1
+            if actions[button["action"]] >= wanted[button["action"]]:
                 continue
             bind.execute(sa.text('INSERT INTO buttons '
                 '(screen_id, row, pos, text, action, style, icon_emoji_id, visible, texts) '
@@ -187,7 +190,7 @@ def _buttons(bind, screen_id, spec):
                 {"id": screen_id, "row": offset + row_no, "pos": pos,
                  "text": button["text"], "action": button["action"],
                  "style": button["style"], "icon": button.get("icon"), "texts": "{}"})
-            actions.add(button["action"])
+            actions[button["action"]] += 1
 
 
 def upgrade():

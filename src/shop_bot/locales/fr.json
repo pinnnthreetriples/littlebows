@@ -217,6 +217,7 @@
     "Слишком много сообщений. Пожалуйста, попробуйте позже.": "Trop de messages. Réessayez plus tard.",
     "Не удалось открыть поддержку. Попробуйте позже.": "Impossible d’ouvrir l’assistance. Réessayez plus tard.",
     "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Impossible d’enregistrer le message. Réessayez un peu plus tard.",
-    "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Envoyez du texte, une photo, une vidéo, un fichier, un message vocal, un audio ou un sticker."
+    "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Envoyez du texte, une photo, une vidéo, un fichier, un message vocal, un audio ou un sticker.",
+    "Откройте поддержку в личном чате бота.": "Ouvrez l’assistance dans une conversation privée avec le bot."
   }
 }

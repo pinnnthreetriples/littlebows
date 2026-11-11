@@ -217,6 +217,7 @@
     "Слишком много сообщений. Пожалуйста, попробуйте позже.": "Too many messages. Please try again later.",
     "Не удалось открыть поддержку. Попробуйте позже.": "Could not open support. Please try later.",
     "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Could not save the message. Please try again a little later.",
-    "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Send text, a photo, video, file, voice message, audio or sticker."
+    "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Send text, a photo, video, file, voice message, audio or sticker.",
+    "Откройте поддержку в личном чате бота.": "Open support in a private chat with the bot."
   }
 }

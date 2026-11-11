@@ -5,7 +5,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery
 
 from shop_bot.db.models.support import SupportMessage
-from shop_bot.handlers.context import Ctx, make_ctx, view
+from shop_bot.handlers.context import Ctx, make_ctx, support_private, view
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.errors import Notice
@@ -149,6 +149,8 @@ async def _payload(ctx: Ctx, callback: SysCb) -> dict:
 
 
 async def on_content(query: CallbackQuery, callback_data: SysCb, **data: object) -> None:
+    if not await support_private(query):
+        return
     ctx = make_ctx(query, data)
     try:
         payload = await _payload(ctx, callback_data)

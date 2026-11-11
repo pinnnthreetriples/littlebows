@@ -50,13 +50,13 @@ async def begin_reply(ctx: Ctx, thread_id: int, takeover: bool = False) -> Rende
 
 async def preview_panel(ctx: Ctx, draft_id: int, *, review: bool = False) -> Rendered:
     await require_access(ctx)
-    token = str(await ctx.get("support_lease_token", ""))
-    if review:
-        draft = await support_admin.review(ctx.uow, ctx.config, draft_id, ctx.user_id, token)
-    else:
-        draft = await ctx.uow.support.get_draft(draft_id)
+    draft = await ctx.uow.support.get_draft(draft_id)
     if draft is None or draft.admin_id != ctx.user_id:
         raise Notice("Черновик не найден.")
+    if review:
+        draft = await support_admin.review(
+            ctx.uow, ctx.config, draft_id, ctx.user_id, draft.lease_token
+        )
     thread = await get_thread(ctx, draft.thread_id)
     recipient = await recipient_label(ctx, thread.user_id)
     text = f"Предпросмотр ответа · диалог #{thread.id}\nПолучатель: {recipient}\n"

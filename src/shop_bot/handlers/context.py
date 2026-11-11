@@ -12,11 +12,13 @@ from shop_bot.handlers.ui import reply_hint, show
 from shop_bot.repos.uow import Uow
 from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import BASE, current, t
+from shop_bot.services.i18n import BASE, current, mark, t
 from shop_bot.services.looks import apply_looks
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 from shop_bot.services.stars_bot import StarsBot
+
+PRIVATE_SUPPORT = mark("Откройте поддержку в личном чате бота.")
 
 
 @dataclass
@@ -92,6 +94,8 @@ def make_ctx(event: Message | CallbackQuery, data: dict, arg: int = 0) -> Ctx:
 
 
 async def run(event: Message | CallbackQuery, ctx: Ctx, key: str, *, fresh: bool = False) -> None:
+    if key.startswith("support") and not await support_private(event):
+        return
     if await ctx.state.get_state() == "SupportState:message" and key not in {
         "support_write",
         "support_confirm",
@@ -108,3 +112,14 @@ async def run(event: Message | CallbackQuery, ctx: Ctx, key: str, *, fresh: bool
     screen = await apply_looks(ctx.uow, screen)
     screen.fresh = screen.fresh or fresh
     await show(event, screen, ctx.bot)
+
+
+async def support_private(event: Message | CallbackQuery) -> bool:
+    message = event if isinstance(event, Message) else event.message
+    if isinstance(message, Message) and message.chat.type == "private":
+        return True
+    if isinstance(event, CallbackQuery):
+        await event.answer(t(PRIVATE_SUPPORT), show_alert=True)
+    else:
+        await event.answer(t(PRIVATE_SUPPORT))
+    return False

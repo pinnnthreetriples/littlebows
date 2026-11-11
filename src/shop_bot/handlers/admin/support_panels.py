@@ -7,6 +7,7 @@ from shop_bot.handlers.admin.common import adm, panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.services import admins
+from shop_bot.services.entities import utf16_len
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
 
@@ -45,7 +46,14 @@ async def get_thread(ctx: Ctx, thread_id: int) -> SupportThread:
 
 
 def clip(text: str, size: int = 180) -> str:
-    return text if len(text) <= size else text[: size - 1] + "…"
+    if utf16_len(text) <= size:
+        return text
+    used = 0
+    for index, character in enumerate(text):
+        used += utf16_len(character)
+        if used > size - 1:
+            return text[:index] + "…"
+    return text
 
 
 def stamp(ctx: Ctx, value: datetime) -> str:

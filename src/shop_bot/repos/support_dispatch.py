@@ -207,15 +207,18 @@ class SupportDispatchRepo:
             (SupportThread.answered_message_id < boundary, boundary),
             else_=SupportThread.answered_message_id,
         )
+        revision = job.payload.get("thread_version")
+        unchanged = (
+            SupportThread.version == revision if revision is not None else boundary_unchanged
+        )
         await self.session.execute(
             update(SupportThread)
             .where(SupportThread.id == job.thread_id)
             .values(
                 answered_message_id=answered,
                 waiting_since=case(
-                    ((SupportThread.last_client_message_id <= answered) & boundary_unchanged, None),
+                    ((SupportThread.last_client_message_id <= answered) & unchanged, None),
                     else_=SupportThread.waiting_since,
                 ),
-                version=SupportThread.version + 1,
             )
         )

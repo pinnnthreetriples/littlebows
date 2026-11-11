@@ -41,6 +41,18 @@ class SupportRepo:
     async def get_message(self, message_id: int) -> SupportMessage | None:
         return await self.session.get(SupportMessage, message_id)
 
+    async def confirmed_album_draft(self, admin_id: int, group: str) -> SupportDraft | None:
+        return await self.session.scalar(
+            select(SupportDraft)
+            .where(
+                SupportDraft.admin_id == admin_id,
+                SupportDraft.message_id.is_not(None),
+                SupportDraft.content["media_group_id"].as_string() == group,
+            )
+            .order_by(SupportDraft.id.desc())
+            .limit(1)
+        )
+
     async def history(
         self, thread_id: int, before: int = 0, limit: int = 10, client: bool = False
     ) -> list[SupportMessage]:

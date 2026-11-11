@@ -164,8 +164,12 @@ async def draft_action(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action == "preview":
         await ctx.put(support_view_draft=data.item_id)
         return await preview_panel(ctx, data.item_id, review=True)
-    token = str(await ctx.get("support_lease_token", ""))
-    entry = await support_admin.confirm(ctx.uow, ctx.config, data.item_id, ctx.user_id, token)
+    draft = await ctx.uow.support.get_draft(data.item_id)
+    if draft is None or draft.admin_id != ctx.user_id:
+        raise Notice("Черновик не найден.")
+    entry = await support_admin.confirm(
+        ctx.uow, ctx.config, data.item_id, ctx.user_id, draft.lease_token
+    )
     await ctx.uow.commit()
     return await message_panel(ctx, entry.id)
 

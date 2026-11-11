@@ -94,6 +94,7 @@ async def _existing(
             )
             .order_by(SupportDraft.id.desc())
             .limit(1)
+            .execution_options(populate_existing=True)
         )
         if matched is not None:
             return matched
@@ -107,6 +108,7 @@ async def _existing(
         )
         .order_by(SupportDraft.id.desc())
         .limit(1)
+        .execution_options(populate_existing=True)
     )
 
 
