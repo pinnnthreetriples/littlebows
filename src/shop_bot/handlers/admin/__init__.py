@@ -29,6 +29,9 @@ from shop_bot.handlers.admin import (  # noqa: F401
     stats_money,
     stats_people,
     stats_videos,
+    support,
+    support_albums,
+    support_inputs,
     tariff_inputs,
     tariffs,
     team,
@@ -48,6 +51,7 @@ def register(root: Router) -> None:
     router.callback_query.filter(common.admin_only)
     router.message.register(menu.on_admin, Command("admin"))
     router.message.register(menu.on_admin, F.text == ADMIN_BUTTON)
+    support_albums.register(router)
     router.message.register(common.handle_input, common.AdminInput.value, ~F.text.startswith("/"))
     screen_edit.register(router)
     buttons.register(router)

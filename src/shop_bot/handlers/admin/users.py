@@ -131,6 +131,15 @@ async def _archive(ctx: Ctx, user: User, data: AdmCb) -> Rendered:
     return await archive_panel(ctx, user, data.page)
 
 
+async def _message(ctx: Ctx, user: User, _data: AdmCb) -> Rendered:
+    from shop_bot.handlers.admin.support_inputs import begin_reply
+
+    thread = await ctx.uow.support.thread_for_user(user.id, create=True)
+    if thread is None:
+        raise Notice("Не удалось открыть переписку.")
+    return await begin_reply(ctx, thread.id)
+
+
 def _asker(kind: str, text: str) -> Callable[[Ctx, User, AdmCb], Awaitable[Rendered]]:
     async def handler(ctx: Ctx, user: User, _data: AdmCb) -> Rendered:
         who = user.first_name or user.id
@@ -145,11 +154,7 @@ ACTIONS: dict[str, Callable[[Ctx, User, AdmCb], Awaitable[Rendered]]] = {
     "archive": _archive,
     "videos": _asker("user_videos", "сколько видео выдать? Пришлите число."),
     "tries": _asker("user_tries", "сколько попыток в играх выдать? Пришлите число."),
-    "msg": _asker(
-        "user_msg",
-        "пришлите сообщение, бот отправит его этому пользователю от своего имени "
-        "(текст, фото или видео).",
-    ),
+    "msg": _message,
 }
 
 

@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
 from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import finish_input, on_input
@@ -55,13 +54,13 @@ async def on_tries(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
 
 @on_input("user_msg")
 async def on_message(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    """An unfinished old direct-message step now produces a support draft."""
+    from shop_bot.handlers.admin.support_inputs import begin_reply, on_reply
+
     user = await get_user(ctx, int(payload["user_id"]))
-    try:
-        await ctx.bot.copy_message(user.id, message.chat.id, message.message_id)
-    except TelegramForbiddenError as error:
-        user.blocked = True  # the user stopped the bot: the others' broadcasts skip them too
-        raise Notice("Пользователь остановил бота: сообщение не доставлено.") from error
-    except TelegramAPIError as error:
-        raise Notice(f"Telegram не отправил сообщение: {error.message}") from error
-    await finish_input(ctx)
-    await show(message, await card_panel(ctx, user, "💬 Сообщение отправлено."), ctx.bot)
+    thread = await ctx.uow.support.thread_for_user(user.id, create=True)
+    if thread is None:
+        raise Notice("Не удалось открыть переписку.")
+    await begin_reply(ctx, thread.id)
+    token = str(await ctx.get("support_lease_token", ""))
+    await on_reply(message, ctx, {"thread_id": thread.id, "token": token})

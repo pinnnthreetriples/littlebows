@@ -14,11 +14,17 @@
     "full_access_owned": "✅ Bereits gekauft. Dein Archiv-Link:",
     "full_access_bought": "✅ Vielen Dank für deinen Kauf! Dein Archiv-Link:",
     "archive": "📂MEIN ARCHIV📂",
-    "support": "Sende deine Frage, ein Foto oder Video in einer Nachricht. /cancel zum Abbrechen.",
-    "support_sent": "✅ Nachricht gesendet. Die Antwort kommt zu dir in Telegram.",
+    "support": "💬 Support\n\nStelle hier eine Frage. Antworten kommen in diesem Bot an und der Verlauf bleibt in diesem Bereich gespeichert.",
+    "support_sent": "✅ Nachricht gespeichert und an den Support übermittelt. Sende eine weitere Nachricht oder tippe auf „Fertig“.",
     "tries": "🎟 Spielversuche\n\nJeden Tag gibt es in jedem Spiel einen kostenlosen Versuch; er erneuert sich um 00:00 Uhr Moskauer Zeit. Gekaufte Versuche gelten für jedes Spiel und verfallen nicht.\n\nWie viele Versuche möchten Sie kaufen?",
     "tries_bought": "✅ Versuche gutgeschrieben!",
-    "luck_reminder": "🍀 Dein kostenloser Versuch ist wieder verfügbar"
+    "luck_reminder": "🍀 Dein kostenloser Versuch ist wieder verfügbar",
+    "support_write": "Schreibe deine Frage. Du kannst mehrere Nachrichten, Fotos, Videos oder Dateien senden. Tippe anschließend auf „Fertig“.\n\nGesendete Nachrichten werden beim Support gespeichert. Sende Korrekturen als neue Nachricht.",
+    "support_history": "📜 Gespräch mit dem Support",
+    "support_entry": "💬 Nachricht im Verlauf",
+    "support_switch": "Du gibst gerade Daten in einem anderen Bereich ein. Zum Support wechseln? Die vorherige Eingabe wird beendet. Bereits ausgeführte Aktionen bleiben erhalten.",
+    "support_stay": "Du bist im vorherigen Bereich geblieben. Setze die Eingabe fort oder verlasse ihn mit /cancel.",
+    "support_error": "Nachricht nicht angenommen. Korrigiere sie und sende sie erneut."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Zurück",
@@ -40,7 +46,15 @@
     "🌐 EN / RU": "🌐 EN / RU",
     "🔄 Обновить": "🔄 Aktualisieren",
     "🎟 Купить попытки": "🎟 Versuche kaufen",
-    "🍀 К играм": "🍀 Zu den Spielen"
+    "🍀 К играм": "🍀 Zu den Spielen",
+    "✍️ Задать вопрос": "✍️ Frage stellen",
+    "📜 История": "📜 Verlauf",
+    "✅ Готово": "✅ Fertig",
+    "Отмена": "Abbrechen",
+    "⬅️ К переписке": "⬅️ Zum Gespräch",
+    "🏠 Главное меню": "🏠 Hauptmenü",
+    "Перейти в поддержку": "Zum Support wechseln",
+    "Остаться": "Hier bleiben"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Sie haben diesen Gutscheincode bereits verwendet.",
@@ -181,6 +195,29 @@
     "Готовим ваше видео…": "Dein Video wird vorbereitet…",
     "🎬 Видео №{number}": "🎬 Video Nr. {number}",
     "Видео временно недоступно. Обратитесь в поддержку.": "Das Video ist vorübergehend nicht verfügbar. Bitte kontaktiere den Support.",
-    "🎬 Ваше видео": "🎬 Dein Video"
+    "🎬 Ваше видео": "🎬 Dein Video",
+    "Вы": "Du",
+    "Поддержка": "Support",
+    "Вложение: {kind}": "Anhang: {kind}",
+    "Ожидает ответа поддержки": "Wartet auf Support-Antwort",
+    "Поддержка ответила": "Support hat geantwortet",
+    "Вопрос решён. Если нужна помощь, задайте новый вопрос.": "Frage gelöst. Stelle bei Bedarf eine neue Frage.",
+    "Предыдущие сообщения": "Vorherige Nachrichten",
+    "К последним": "Neueste Nachrichten",
+    "Открыть сообщение #{id}": "Nachricht #{id} öffnen",
+    "Открыть полный текст": "Vollständigen Text öffnen",
+    "Открыть вложение #{id}": "Anhang #{id} öffnen",
+    "Сообщение недоступно.": "Nachricht nicht verfügbar.",
+    "Вложение недоступно.": "Anhang nicht verfügbar.",
+    "После перехода отправьте сообщение ещё раз.": "Sende deine Nachricht nach dem Wechsel erneut.",
+    "Поддержка временно недоступна. Попробуйте позже.": "Der Support ist vorübergehend nicht verfügbar. Versuche es später erneut.",
+    "↩️ Ответить": "↩️ Antworten",
+    "📜 Переписка": "📜 Gespräch",
+    "💬 Поддержка": "💬 Support",
+    "Слишком много сообщений. Пожалуйста, попробуйте позже.": "Zu viele Nachrichten. Versuche es später erneut.",
+    "Не удалось открыть поддержку. Попробуйте позже.": "Der Support konnte nicht geöffnet werden. Versuche es später erneut.",
+    "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Die Nachricht konnte nicht gespeichert werden. Versuche es etwas später erneut.",
+    "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Sende Text, ein Foto, Video, eine Datei, Sprachnachricht, Audio oder einen Sticker.",
+    "Откройте поддержку в личном чате бота.": "Öffne den Support im privaten Chat mit dem Bot."
   }
 }

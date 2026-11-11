@@ -8,7 +8,7 @@ from pathlib import Path
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
-from shop_bot.db.migrate import ALEMBIC_INI, upgrade
+from shop_bot.db.migrate import ALEMBIC_INI
 from tests.unit.test_migrations import _migrate
 
 BEFORE = "d2e6a4b8c903"
@@ -48,13 +48,13 @@ async def test_upgrade_adds_the_tables_and_keeps_the_data(tmp_path: Path) -> Non
             "total_cents,status,content,source) VALUES (1,1,'Video',100,0,100,'delivered','x','video')"
         )
         before = _rows(db)
-    await upgrade(url)
-    head = ScriptDirectory.from_config(Config(str(ALEMBIC_INI))).get_current_head()
+    # Check this additive migration in isolation; later screen migrations add editable rows.
+    await asyncio.to_thread(_migrate, url, THIS)
     assert TABLES <= _tables(path)
     with closing(sqlite3.connect(path)) as db:
         after = _rows(db)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert db.execute("SELECT version_num FROM alembic_version").fetchall() == [(head,)]
+        assert db.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]
     assert after == before  # not one existing row, in any table, was touched
-    await upgrade(url)  # a second run changes nothing
+    await asyncio.to_thread(_migrate, url, THIS)  # a second run changes nothing
     assert TABLES <= _tables(path)

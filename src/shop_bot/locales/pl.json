@@ -14,11 +14,17 @@
     "full_access_owned": "✅ Już kupione. Twój link do archiwum:",
     "full_access_bought": "✅ Dziękujemy za zakup! Twój link do archiwum:",
     "archive": "📂MOJE ARCHIWUM📂",
-    "support": "Wyślij pytanie, zdjęcie lub film w jednej wiadomości. /cancel — anuluj.",
-    "support_sent": "✅ Wiadomość wysłana. Odpowiedź przyjdzie do Ciebie w Telegramie.",
+    "support": "💬 Pomoc\n\nZadaj pytanie tutaj. Odpowiedzi przychodzą w tym bocie, a rozmowa jest zapisywana w tej sekcji.",
+    "support_sent": "✅ Wiadomość zapisana i przekazana do pomocy. Wyślij kolejną wiadomość lub naciśnij „Gotowe”.",
     "tries": "🎟 Próby w grach\n\nCodziennie w każdej grze jest jedna darmowa próba; odnawia się o 00:00 czasu moskiewskiego. Kupione próby działają w każdej grze i nie wygasają.\n\nIle prób chcesz kupić?",
     "tries_bought": "✅ Próby dodane!",
-    "luck_reminder": "🍀 Twoja darmowa próba jest znowu dostępna"
+    "luck_reminder": "🍀 Twoja darmowa próba jest znowu dostępna",
+    "support_write": "Napisz pytanie. Możesz wysłać kilka wiadomości, zdjęć, filmów lub plików. Gdy skończysz, naciśnij „Gotowe”.\n\nWysłane wiadomości są zapisywane w pomocy. Poprawki wyślij w nowej wiadomości.",
+    "support_history": "📜 Rozmowa z pomocą",
+    "support_entry": "💬 Wiadomość w rozmowie",
+    "support_switch": "Wprowadzasz dane w innej sekcji. Przejść do pomocy? Poprzednie wprowadzanie zostanie zakończone. Wykonane działania zostaną zachowane.",
+    "support_stay": "Pozostajesz w poprzedniej sekcji. Kontynuuj wprowadzanie danych lub użyj /cancel, aby wyjść.",
+    "support_error": "Wiadomość nie została przyjęta. Popraw ją i wyślij ponownie."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -40,7 +46,15 @@
     "🌐 EN / RU": "🌐 EN / RU",
     "🔄 Обновить": "🔄 Odśwież",
     "🎟 Купить попытки": "🎟 Kup próby",
-    "🍀 К играм": "🍀 Do gier"
+    "🍀 К играм": "🍀 Do gier",
+    "✍️ Задать вопрос": "✍️ Zadaj pytanie",
+    "📜 История": "📜 Historia",
+    "✅ Готово": "✅ Gotowe",
+    "Отмена": "Anuluj",
+    "⬅️ К переписке": "⬅️ Do rozmowy",
+    "🏠 Главное меню": "🏠 Menu główne",
+    "Перейти в поддержку": "Przejdź do pomocy",
+    "Остаться": "Zostań"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Ten kod promocyjny został już przez Ciebie użyty.",
@@ -181,6 +195,29 @@
     "Готовим ваше видео…": "Przygotowujemy Twój film…",
     "🎬 Видео №{number}": "🎬 Film nr {number}",
     "Видео временно недоступно. Обратитесь в поддержку.": "Film jest chwilowo niedostępny. Skontaktuj się z pomocą techniczną.",
-    "🎬 Ваше видео": "🎬 Twój film"
+    "🎬 Ваше видео": "🎬 Twój film",
+    "Вы": "Ty",
+    "Поддержка": "Pomoc",
+    "Вложение: {kind}": "Załącznik: {kind}",
+    "Ожидает ответа поддержки": "Oczekiwanie na odpowiedź pomocy",
+    "Поддержка ответила": "Pomoc odpowiedziała",
+    "Вопрос решён. Если нужна помощь, задайте новый вопрос.": "Pytanie rozwiązane. Zadaj nowe pytanie, jeśli potrzebujesz pomocy.",
+    "Предыдущие сообщения": "Poprzednie wiadomości",
+    "К последним": "Najnowsze wiadomości",
+    "Открыть сообщение #{id}": "Otwórz wiadomość #{id}",
+    "Открыть полный текст": "Otwórz pełny tekst",
+    "Открыть вложение #{id}": "Otwórz załącznik #{id}",
+    "Сообщение недоступно.": "Wiadomość niedostępna.",
+    "Вложение недоступно.": "Załącznik niedostępny.",
+    "После перехода отправьте сообщение ещё раз.": "Po przejściu wyślij wiadomość ponownie.",
+    "Поддержка временно недоступна. Попробуйте позже.": "Pomoc jest chwilowo niedostępna. Spróbuj później.",
+    "↩️ Ответить": "↩️ Odpowiedz",
+    "📜 Переписка": "📜 Rozmowa",
+    "💬 Поддержка": "💬 Pomoc",
+    "Слишком много сообщений. Пожалуйста, попробуйте позже.": "Za dużo wiadomości. Spróbuj później.",
+    "Не удалось открыть поддержку. Попробуйте позже.": "Nie udało się otworzyć pomocy. Spróbuj później.",
+    "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Nie udało się zapisać wiadomości. Spróbuj ponownie za chwilę.",
+    "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Wyślij tekst, zdjęcie, film, plik, wiadomość głosową, dźwięk lub naklejkę.",
+    "Откройте поддержку в личном чате бота.": "Otwórz pomoc w prywatnym czacie z botem."
   }
 }

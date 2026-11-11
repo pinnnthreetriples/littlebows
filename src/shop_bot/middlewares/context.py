@@ -1,3 +1,4 @@
+from asyncio import current_task
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -9,6 +10,7 @@ from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.i18n import guess, t, using
+from shop_bot.services.live_screen import SCREEN_UOW
 
 Handler = Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]]
 
@@ -49,11 +51,15 @@ class ContextMiddleware(BaseMiddleware):
             data["edit_mode"] = editing
             record = await uow.users.get(user_id) if user is not None else None
             lang = record.lang if record is not None else None
-            with using(lang or guess(user.language_code if user is not None else None)):
-                if record is not None and record.banned and not is_admin:
-                    if not _settles_payment(event):
-                        await _refuse(event)
-                        return None
-                result = await handler(event, data)
-            await uow.commit()
-            return result
+            token = SCREEN_UOW.set((uow, current_task()))
+            try:
+                with using(lang or guess(user.language_code if user is not None else None)):
+                    if record is not None and record.banned and not is_admin:
+                        if not _settles_payment(event):
+                            await _refuse(event)
+                            return None
+                    result = await handler(event, data)
+                await uow.commit()
+                return result
+            finally:
+                SCREEN_UOW.reset(token)

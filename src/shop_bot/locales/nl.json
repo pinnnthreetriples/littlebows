@@ -14,11 +14,17 @@
     "full_access_owned": "✅ Al gekocht. Je link naar het archief:",
     "full_access_bought": "✅ Bedankt voor je aankoop! Je link naar het archief:",
     "archive": "📂MIJN ARCHIEF📂",
-    "support": "Stuur je vraag, foto of video in één bericht. /cancel om te annuleren.",
-    "support_sent": "✅ Bericht verzonden. Het antwoord komt naar je toe in Telegram.",
+    "support": "💬 Ondersteuning\n\nStel hier je vraag. Antwoorden komen in deze bot en het gesprek wordt in dit onderdeel bewaard.",
+    "support_sent": "✅ Bericht opgeslagen en doorgestuurd naar ondersteuning. Stuur nog een bericht of tik op ‘Klaar’.",
     "tries": "🎟 Pogingen in spellen\n\nElke dag heeft elk spel één gratis poging; die wordt om 00:00 Moskouse tijd vernieuwd. Gekochte pogingen gelden voor elk spel en vervallen niet.\n\nHoeveel pogingen wil je kopen?",
     "tries_bought": "✅ Pogingen bijgeschreven!",
-    "luck_reminder": "🍀 Je gratis poging is weer beschikbaar"
+    "luck_reminder": "🍀 Je gratis poging is weer beschikbaar",
+    "support_write": "Schrijf je vraag. Je kunt meerdere berichten, foto’s, video’s of bestanden sturen. Tik op ‘Klaar’ als je klaar bent.\n\nVerzonden berichten worden bij ondersteuning bewaard. Stuur correcties in een nieuw bericht.",
+    "support_history": "📜 Gesprek met ondersteuning",
+    "support_entry": "💬 Gespreksbericht",
+    "support_switch": "Je voert gegevens in een ander onderdeel in. Naar ondersteuning gaan? De vorige invoer wordt beëindigd. Voltooide acties blijven behouden.",
+    "support_stay": "Je bent in het vorige onderdeel gebleven. Ga verder met invoeren of gebruik /cancel om te stoppen.",
+    "support_error": "Bericht niet geaccepteerd. Corrigeer het en stuur het opnieuw."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -40,7 +46,15 @@
     "🌐 EN / RU": "🌐 EN / RU",
     "🔄 Обновить": "🔄 Vernieuwen",
     "🎟 Купить попытки": "🎟 Pogingen kopen",
-    "🍀 К играм": "🍀 Naar de spellen"
+    "🍀 К играм": "🍀 Naar de spellen",
+    "✍️ Задать вопрос": "✍️ Stel een vraag",
+    "📜 История": "📜 Geschiedenis",
+    "✅ Готово": "✅ Klaar",
+    "Отмена": "Annuleren",
+    "⬅️ К переписке": "⬅️ Gesprek",
+    "🏠 Главное меню": "🏠 Hoofdmenu",
+    "Перейти в поддержку": "Naar ondersteuning",
+    "Остаться": "Blijven"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
@@ -181,6 +195,29 @@
     "Готовим ваше видео…": "Je video wordt voorbereid…",
     "🎬 Видео №{number}": "🎬 Video nr. {number}",
     "Видео временно недоступно. Обратитесь в поддержку.": "De video is tijdelijk niet beschikbaar. Neem contact op met de ondersteuning.",
-    "🎬 Ваше видео": "🎬 Je video"
+    "🎬 Ваше видео": "🎬 Je video",
+    "Вы": "Jij",
+    "Поддержка": "Ondersteuning",
+    "Вложение: {kind}": "Bijlage: {kind}",
+    "Ожидает ответа поддержки": "Wacht op ondersteuning",
+    "Поддержка ответила": "Ondersteuning heeft geantwoord",
+    "Вопрос решён. Если нужна помощь, задайте новый вопрос.": "Vraag opgelost. Stel een nieuwe vraag als je hulp nodig hebt.",
+    "Предыдущие сообщения": "Vorige berichten",
+    "К последним": "Nieuwste berichten",
+    "Открыть сообщение #{id}": "Bericht #{id} openen",
+    "Открыть полный текст": "Volledige tekst openen",
+    "Открыть вложение #{id}": "Bijlage #{id} openen",
+    "Сообщение недоступно.": "Bericht niet beschikbaar.",
+    "Вложение недоступно.": "Bijlage niet beschikbaar.",
+    "После перехода отправьте сообщение ещё раз.": "Stuur je bericht opnieuw na het wisselen.",
+    "Поддержка временно недоступна. Попробуйте позже.": "Ondersteuning is tijdelijk niet beschikbaar. Probeer het later opnieuw.",
+    "↩️ Ответить": "↩️ Antwoorden",
+    "📜 Переписка": "📜 Gesprek",
+    "💬 Поддержка": "💬 Ondersteuning",
+    "Слишком много сообщений. Пожалуйста, попробуйте позже.": "Te veel berichten. Probeer het later opnieuw.",
+    "Не удалось открыть поддержку. Попробуйте позже.": "Ondersteuning kon niet worden geopend. Probeer het later opnieuw.",
+    "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Het bericht kon niet worden opgeslagen. Probeer het straks opnieuw.",
+    "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Stuur tekst, een foto, video, bestand, spraakbericht, audio of sticker.",
+    "Откройте поддержку в личном чате бота.": "Open de ondersteuning in een privéchat met de bot."
   }
 }
