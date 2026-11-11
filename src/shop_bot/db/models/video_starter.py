@@ -18,6 +18,7 @@ class VideoStarterPlan(Base):
 
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), primary_key=True)
     next_position: Mapped[int] = mapped_column(default=0, server_default="0")
+    target_count: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class VideoStarterItem(Base):

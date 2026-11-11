@@ -24,6 +24,7 @@ def upgrade() -> None:
         "video_starter_plans",
         sa.Column("user_id", sa.BigInteger(), sa.ForeignKey("users.id"), primary_key=True),
         sa.Column("next_position", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("target_count", sa.Integer(), nullable=False, server_default="0"),
     )
     op.create_table(
         "video_starter_items",
@@ -38,9 +39,23 @@ def upgrade() -> None:
     )
     op.create_index("ix_video_starter_items_link_id", "video_starter_items", ["link_id"])
 
+    op.execute(
+        sa.text(
+            "INSERT INTO video_starter_plans (user_id,next_position,target_count) "
+            "SELECT DISTINCT invoices.user_id,0,0 FROM invoices JOIN users ON users.id=invoices.user_id "
+            "WHERE kind='video' AND "
+            "(paid_at IS NOT NULL OR status IN ('paid','delivering','delivered'))"
+        )
+    )
+
 
 def downgrade() -> None:
-    if op.get_bind().scalar(sa.text("SELECT count(*) FROM video_starter_plans")):
+    if op.get_bind().scalar(
+        sa.text(
+            "SELECT EXISTS(SELECT 1 FROM video_starter_items) OR "
+            "EXISTS(SELECT 1 FROM video_starter_plans WHERE target_count > 0)"
+        )
+    ):
         raise RuntimeError("Cannot remove frozen buyer sequences; roll forward instead")
     op.drop_table("video_starter_items")
     op.drop_table("video_starter_plans")

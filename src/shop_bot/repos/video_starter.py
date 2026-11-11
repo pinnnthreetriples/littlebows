@@ -91,7 +91,11 @@ class VideoStarterRepo:
                 )
                 .order_by(VideoStarterItem.position)
             )
-            return list(await self.session.scalars(stmt)), plan.next_position
+            links = list(await self.session.scalars(stmt))
+            position = (
+                plan.next_position if len(links) == plan.target_count - plan.next_position else -1
+            )
+            return links, position
         purchased = await self.session.scalar(
             select(Order.id).where(Order.user_id == user_id, Order.source == "video").limit(1)
         )
@@ -105,12 +109,32 @@ class VideoStarterRepo:
             return [], -1
         return links, 0
 
-    async def reserve(self, user_id: int, links: list[VideoLink], consumed: int) -> None:
+    async def freeze(self, user_id: int) -> None:
+        if await self.session.get(VideoStarterPlan, user_id) is not None:
+            return
+        links, position = await self.candidate(user_id)
+        target = (
+            len(links) if position >= 0 else max(1, await SettingsRepo(self.session).get_int(COUNT))
+        )
+        await self.reserve(user_id, links, 0, target_count=target)
+
+    async def reserve(
+        self,
+        user_id: int,
+        links: list[VideoLink],
+        consumed: int,
+        *,
+        target_count: int | None = None,
+    ) -> None:
         plan = await self.session.get(VideoStarterPlan, user_id, populate_existing=True)
         if plan is None:
-            if not links:
+            if not links and target_count is None:
                 return
-            plan = VideoStarterPlan(user_id=user_id, next_position=0)
+            plan = VideoStarterPlan(
+                user_id=user_id,
+                next_position=0,
+                target_count=len(links) if target_count is None else target_count,
+            )
             self.session.add(plan)
             await self.session.flush()
             self.session.add_all(

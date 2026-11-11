@@ -53,3 +53,21 @@ async def test_unused_feature_can_be_downgraded_without_losing_videos(tmp_path):
         assert "starter_only" not in [
             row[1] for row in db.execute("PRAGMA table_info(video_links)")
         ]
+
+
+async def test_migration_excludes_already_paid_buyers_waiting_for_fulfilment(tmp_path):
+    path = tmp_path / "paid.db"
+    url = f"sqlite+aiosqlite:///{path}"
+    await _up(url, "s2supportscreen")
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("INSERT INTO users (id,first_name,blocked) VALUES (1,'Buyer',0)")
+        db.execute(
+            "INSERT INTO invoices (user_id,kind,item,method,status,cents,stars) "
+            "VALUES (1,'video',5,'stars','paid',500,400)"
+        )
+    await upgrade(url)
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute(
+            "SELECT user_id,target_count,next_position FROM video_starter_plans"
+        ).fetchall() == [(1, 0, 0)]
+        assert db.execute("SELECT status FROM invoices").fetchall() == [("paid",)]

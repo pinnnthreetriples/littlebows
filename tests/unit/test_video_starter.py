@@ -11,7 +11,7 @@ from shop_bot.repos.video_starter import COUNT, ENABLED
 from shop_bot.services import videos
 from shop_bot.services.channel_posts import ChannelVideo
 from shop_bot.services.errors import Notice
-from shop_bot.services.fulfil import deliver
+from shop_bot.services.fulfil import deliver, mark_paid
 from shop_bot.services.purchases import quote_for
 from tests.unit.starter_fakes import BUYER, ORDINARY, STARTER, buy, paid, setup
 
@@ -205,3 +205,44 @@ async def test_second_channel_is_captured_while_disabled_without_joining_regular
         assert len(await uow.video_starter.inventory()) == 7
         assert await uow.videos.count() == 8
         assert len(await uow.video_starter.sequence()) == 6
+
+
+async def test_first_payment_freezes_the_offer_before_delayed_fulfilment(sessionmaker):
+    await setup(sessionmaker, ordinary=0)
+    invoice_id = await paid(sessionmaker, count=6)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        invoice = await uow.invoices.get(invoice_id)
+        invoice.status = "pending"
+        await uow.commit()
+        assert await mark_paid(uow, invoice_id)
+        await uow.commit()
+        plan = await session.get(VideoStarterPlan, BUYER)
+        assert (plan.target_count, plan.next_position) == (5, 0)
+        await uow.settings.set(COUNT, "2")
+        await uow.video_starter.set_sequence(await uow.video_starter.resolve(STARTER[::-1]))
+        await uow.commit()
+        with pytest.raises(Notice):
+            await deliver(uow, invoice_id)
+        await uow.videos.add_links(ORDINARY[:1])
+        await uow.commit()
+        result = await deliver(uow, invoice_id)
+        order = await uow.orders.get(result.order_id)
+        assert order.content.splitlines() == STARTER[:5] + ORDINARY[:1]
+
+
+async def test_payment_while_disabled_does_not_enroll_after_enable_before_delivery(sessionmaker):
+    await setup(sessionmaker)
+    invoice_id = await paid(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        invoice = await uow.invoices.get(invoice_id)
+        invoice.status = "pending"
+        await uow.settings.set(ENABLED, "0")
+        await uow.commit()
+        assert await mark_paid(uow, invoice_id)
+        await uow.commit()
+        await uow.settings.set(ENABLED, "1")
+        await uow.commit()
+        result = await deliver(uow, invoice_id)
+        assert (await uow.orders.get(result.order_id)).content in ORDINARY

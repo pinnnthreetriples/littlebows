@@ -226,6 +226,8 @@ async def open_free(uow: Uow, user_id: int, kind: str, item: int) -> Invoice:
         expires_at=now,
     )
     await uow.invoices.add(invoice)
+    if kind == "video":
+        await uow.video_starter.freeze(user_id)
     if not await consume(uow, invoice, now):
         await uow.rollback()  # the code ran out meanwhile: nothing was given, nothing is kept
         why = await refusal(uow, await uow.promos.by_code(code), user_id, kind, now)
