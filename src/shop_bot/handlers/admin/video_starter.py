@@ -140,7 +140,7 @@ SCREENS = {
 }
 
 
-async def toggle(ctx: Ctx, _data: AdmCb) -> str:
+async def toggle(ctx: Ctx, _data: AdmCb | None = None) -> str:
     async with editing(ctx):
         enabled = await ctx.uow.settings.get_bool(ENABLED)
         if not enabled:

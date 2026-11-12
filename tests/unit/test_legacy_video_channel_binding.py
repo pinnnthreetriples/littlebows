@@ -30,8 +30,13 @@ PREFIX = [f"https://t.me/c/1234567890/{n}" for n in range(2, 7)]
 
 
 class ChannelBot:
+    id = 1
+
     def __init__(self):
         self.owner = OLD
+
+    async def get_chat_member(self, chat_id, user_id):
+        return None
 
     async def get_chat(self, reference):
         channel = self.owner if reference == "@oldchannel" else str(reference)
@@ -181,7 +186,13 @@ async def test_swap_resolves_both_sources_before_binding(legacy_maker, monkeypat
         data = AdmCb(section="video_sources", action="apply", value=fingerprint((OLD, OTHER)))
         await sources_section(SimpleNamespace(uow=uow, bot=bot), data)
         await uow.commit()
-        assert events == [("get_chat", OLD), ("get_chat", OTHER), ("bind", OLD), ("bind", OTHER)]
+        # The result screen then looks both channels up again for their names.
+        assert events[:4] == [
+            ("get_chat", OLD),
+            ("get_chat", OTHER),
+            ("bind", OLD),
+            ("bind", OTHER),
+        ]
         assert await uow.settings.get(CHANNEL) == OLD
         assert (await session.get(VideoLink, 1)).starter_only
 
