@@ -44,7 +44,12 @@ async def legacy_maker(tmp_path):
     url = await _legacy(tmp_path / "legacy.db")
     await upgrade(url)
     engine = make_engine(url)
-    yield make_sessionmaker(engine)
+    maker = make_sessionmaker(engine)
+    async with maker() as session:
+        # Reclassifying an existing archive requires an explicitly configured main source.
+        await Uow(session).settings.set(CHANNEL_KEY, "-1009999999999")
+        await session.commit()
+    yield maker
     await engine.dispose()
 
 

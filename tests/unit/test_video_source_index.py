@@ -5,6 +5,7 @@ from shop_bot.db.models.videos import VideoAlias, VideoIssue, VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_aliases import targets
 from shop_bot.repos.video_starter import CHANNEL
+from shop_bot.services.channel_posts import CHANNEL_KEY
 
 SOURCE = "-1001234567890"
 PUBLIC = "https://t.me/oldchannel/"
@@ -15,6 +16,8 @@ NUMERIC = "https://t.me/c/1234567890/"
 async def test_configuring_a_thousand_posts_reads_each_archive_table_once(sessionmaker, shared):
     async with sessionmaker() as session:
         uow = Uow(session)
+        # Explicitly separate the existing source being assigned from the main archive.
+        await uow.settings.set(CHANNEL_KEY, "-1009999999999")
         if shared:
             link = VideoLink(url=NUMERIC + "1", file_unique_id="shared")
             uow.add(link)
@@ -61,6 +64,7 @@ async def test_configuring_a_thousand_posts_reads_each_archive_table_once(sessio
 async def test_later_posts_follow_chained_merges_without_rebinding_other_sources(sessionmaker):
     async with sessionmaker() as session:
         uow = Uow(session)
+        await uow.settings.set(CHANNEL_KEY, "-1009999999999")
         links = [
             VideoLink(url=url, file_unique_id="shared")
             for url in (PUBLIC + "3", NUMERIC + "2", PUBLIC + "1")

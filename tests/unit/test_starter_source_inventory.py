@@ -9,6 +9,7 @@ from shop_bot.handlers.admin.video_starter import append_video, change_count, to
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_aliases import targets
 from shop_bot.repos.video_starter import CHANNEL
+from shop_bot.services.channel_posts import CHANNEL_KEY
 
 SOURCE = "-1001234567890"
 PUBLIC = "https://t.me/oldchannel/17"
@@ -34,6 +35,8 @@ async def test_distinct_public_asset_with_only_source_provenance_is_editable(fil
         )
         for link in (public, numeric, unrelated):
             uow.add(link)
+        # The administrator explicitly distinguishes this source from the ordinary archive.
+        await uow.settings.set(CHANNEL_KEY, "-1009999999999")
         await uow.commit()
         context = SimpleNamespace(uow=uow, bot=ChannelBot())
         await set_channel(context, "@oldchannel", CHANNEL)

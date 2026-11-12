@@ -1,6 +1,6 @@
 """Atomic channel configuration and role changes, preserving frozen per-user sequences."""
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.content import Setting
@@ -12,6 +12,10 @@ from shop_bot.repos.video_aliases import from_channel
 from shop_bot.repos.video_source_bindings import bind_channel
 from shop_bot.repos.video_starter import CHANNEL, ENABLED
 from shop_bot.services.channel_posts import CHANNEL_KEY
+
+
+class ArchiveSourceRequired(ValueError):
+    """An unconfigured ordinary archive must not silently become starter-only."""
 
 
 class VideoChannelsRepo:
@@ -50,21 +54,67 @@ class VideoChannelsRepo:
         await SettingsRepo(self.session).set(ENABLED, "0")
         await self.session.execute(delete(VideoStarterSlot))
 
-    async def configure(self, key: str, channel: str, *, usernames: set[str] | None = None) -> bool:
+    async def configure(
+        self,
+        key: str,
+        channel: str,
+        *,
+        usernames: set[str] | None = None,
+        expected_other: tuple[str, str] | None = None,
+    ) -> bool:
         if key not in (CHANNEL_KEY, CHANNEL):
             return False
         sources = await self._locked_sources()
         other = CHANNEL if key == CHANNEL_KEY else CHANNEL_KEY
         saved = sources.get(other, "")
-        if channel and saved and channel.removeprefix("-100") == saved.removeprefix("-100"):
+        if expected_other is not None and saved != expected_other[0]:
             return False
-        await self.bind(channel, usernames or set())
+        resolved = expected_other[1] if expected_other is not None else saved
+        if (
+            channel
+            and resolved
+            and (
+                resolved.startswith("@")
+                or channel.removeprefix("-100") == resolved.removeprefix("-100")
+            )
+        ):
+            return False
+        ordinary = None
+        if key == CHANNEL and channel and not sources.get(CHANNEL_KEY):
+            ordinary = await self._ordinary_count()
+        async with self.session.begin_nested():
+            await self.bind(channel, usernames or set())
+            if saved.startswith("@") and resolved != saved:
+                await self.bind(resolved, {saved})
+                await SettingsRepo(self.session).set(other, resolved)
+                sources[other] = resolved
+            await self._save(key, channel, sources, ordinary)
+        return True
+
+    async def _ordinary_count(self) -> int:
+        count = (
+            select(func.count())
+            .select_from(VideoLink)
+            .where(VideoLink.active.is_(True), VideoLink.starter_only.is_(False))
+        )
+        return int(await self.session.scalar(count) or 0)
+
+    async def _save(
+        self, key: str, channel: str, sources: dict[str, str], ordinary: int | None
+    ) -> None:
+        if ordinary is not None:
+            archived = select(VideoLink.id).where(
+                VideoLink.active.is_(True), VideoLink.starter_only.is_(False), from_channel(channel)
+            )
+            if await self._ordinary_count() < ordinary or await self.session.scalar(
+                select(archived.exists())
+            ):
+                raise ArchiveSourceRequired
         if key == CHANNEL and channel != sources.get(CHANNEL, ""):
             await self._reset_offer()
         await SettingsRepo(self.session).set(key, channel)
         sources[key] = channel
         await self._roles(sources.get(CHANNEL_KEY, ""), sources.get(CHANNEL, ""))
-        return True
 
     async def swap(
         self,

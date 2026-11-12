@@ -4,6 +4,8 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Chat, ChatFullInfo
 
 from shop_bot.handlers.context import Ctx
+from shop_bot.repos.video_channels import ArchiveSourceRequired
+from shop_bot.repos.video_starter import CHANNEL
 from shop_bot.services.channel_posts import CHANNEL_KEY
 from shop_bot.services.errors import Notice
 
@@ -34,10 +36,27 @@ def channel_reference(raw: str, chat: Chat | ChatFullInfo | None) -> tuple[str, 
 
 
 async def set_channel(ctx: Ctx, raw: str, key: str = CHANNEL_KEY) -> None:
+    other = CHANNEL if key == CHANNEL_KEY else CHANNEL_KEY
+    saved = await ctx.uow.settings.get(other, fresh=True)
     chat = await inspect_channel(ctx, raw)
     channel, usernames = channel_reference(raw, chat)
-    if not await ctx.uow.video_channels.configure(key, channel, usernames=usernames):
+    resolved = saved
+    if channel and saved.startswith("@"):
+        opposite = await inspect_channel(ctx, saved)
+        resolved, _ = channel_reference(saved, opposite)
+    try:
+        changed = await ctx.uow.video_channels.configure(
+            key, channel, usernames=usernames, expected_other=(saved, resolved)
+        )
+    except ArchiveSourceRequired as error:
+        raise Notice(
+            "В этом канале есть видео обычного архива, а основной канал не настроен. "
+            "Сначала сохраните основной канал в «Настройки → Каналы видео», "
+            "затем выберите отдельный канал новичков. Архив не изменён."
+        ) from error
+    if not changed:
         raise Notice(
             "Для первых видео нужен отдельный канал, отличный от основного. "
+            "Если настройки изменились, откройте их заново. "
             "Для обмена ролями откройте «Оба канала → Поменять местами»."
         )
