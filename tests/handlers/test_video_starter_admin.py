@@ -23,19 +23,20 @@ async def test_owner_sets_channel_import_order_count_and_activation(
 
     monkeypatch.setattr(bot, "get_chat", get_chat)
     await open_panel(admin)
-    assert "выключено" in admin.text()
+    assert "⏸ выключено" in admin.text()
     await admin.press("▶️ Включить")
     assert "Сначала подключите второй канал" in admin.alerts()[-1]
-    await admin.press("📺 Второй канал")
+    await admin.press("➕ Подключить канал")
     await admin.say("-1005555555555")
     assert "✅ Сохранено" in admin.text()
     await admin.press("➕ Добавить видео")
     await admin.say("https://t.me/c/5555555555/ 1-6")
     assert "Добавлено: 6" in admin.text()
     await admin.press("✅ Готово")
-    await admin.press("↕️ Задать порядок")
+    await admin.press("📋 Порядок")
+    await admin.press("↕️ Ввести вручную")
     await admin.say("3, 1, 5, 2, 6, 4")
-    assert "1. Пост №3" in admin.text()
+    assert "Порядок: 6 поз. · начало: №3, №1, №5, №2, №6" in admin.text()
     await admin.press("▶️ Включить")
     assert "Нужно получить сами видео" in admin.alerts()[-1]
     async with sessionmaker() as session:
@@ -46,12 +47,15 @@ async def test_owner_sets_channel_import_order_count_and_activation(
             )
         await uow.commit()
     await admin.press("▶️ Включить")
-    assert "· включено" in admin.text()
-    await admin.press("6")
+    assert "· ✅ включено" in admin.text()
+    await admin.press("🔢 Количество: 5")
+    await admin.press("Все 6")
     assert "🔢 Первых видео: 6" in admin.text()
+    await admin.press("🔢 Количество: 6")
     await admin.press("2")
     assert "🔢 Первых видео: 2" in admin.text()
     await admin.press("🔢 Количество: 2")
+    await admin.press("✏️ Своё число")
     for invalid in ("0", "-1", "1001", "2.5", "много"):
         await admin.say(invalid)
         assert "Нужно целое число" in admin.text()
@@ -68,7 +72,8 @@ async def test_owner_sets_channel_import_order_count_and_activation(
 async def test_bad_imports_and_duplicate_or_incomplete_order_are_refused(admin, sessionmaker):
     await setup(sessionmaker)
     await open_panel(admin)
-    await admin.press("↕️ Задать порядок")
+    await admin.press("📋 Порядок")
+    await admin.press("↕️ Ввести вручную")
     for invalid, reason in (
         ("3,3,5,2,6", "нельзя указать дважды"),
         ("999", "Сначала добавьте"),
@@ -93,18 +98,20 @@ async def test_inventory_builds_manual_order_and_rejects_insufficient_activation
     await setup(sessionmaker)
     await open_panel(admin)
     await admin.press("⏸ Выключить")
-    await admin.press("↕️ Задать порядок")
-    await admin.say("0")
-    await admin.press("📋 Видео канала")
+    await admin.press("📋 Порядок")
+    await admin.press("🗑 Очистить порядок")
+    await admin.press("📋 Выбрать по одному")
     await admin.press("➕ Пост №5")
     await admin.press("➕ Пост №1")
     await admin.press("✓ 1. Пост №5")
-    await admin.press("⬅️ К подборке")
+    await admin.press("⬅️ К порядку")
+    await admin.press("⬅️ Назад")
     await admin.press("▶️ Включить")
     assert "не менее 5" in admin.alerts()[-1]
+    await admin.press("🔢 Количество: 5")
     await admin.press("2")
     await admin.press("▶️ Включить")
-    assert "· включено" in admin.text()
+    assert "· ✅ включено" in admin.text()
     async with sessionmaker() as session:
         sequence = await Uow(session).video_starter.sequence()
         assert [v.url for v in sequence] == [STARTER[2], STARTER[1]]
@@ -125,11 +132,11 @@ async def test_channel_change_preserves_started_plan_and_rejects_main_channel(
         await uow.settings.set("video_channel_id", "-1001111111111")
         await uow.commit()
     await open_panel(admin)
-    await admin.press("📺 Второй канал")
+    await admin.press("✏️ Изменить канал")
     await admin.say("-1001111111111")
     assert "отличный от основного" in admin.text()
     await admin.say("-1007777777777")
-    assert "выключено" in admin.text()
+    assert "⏸ выключено" in admin.text()
     async with sessionmaker() as session:
         uow = Uow(session)
         assert await uow.settings.get(CHANNEL) == "-1007777777777"
@@ -166,9 +173,10 @@ async def test_sequence_can_be_loaded_from_utf8_text_file(admin, bot, monkeypatc
 
     monkeypatch.setattr(bot, "download", download)
     await open_panel(admin)
-    await admin.press("↕️ Задать порядок")
+    await admin.press("📋 Порядок")
+    await admin.press("↕️ Ввести вручную")
     await admin.send_document("sequence.txt")
-    assert "1. Пост №4" in admin.text()
+    assert "начало: №4, №6, №2, №5, №1" in admin.text()
     async with sessionmaker() as session:
         sequence = await Uow(session).video_starter.sequence()
         assert [int(v.url.rsplit("/", 1)[1]) for v in sequence] == [4, 6, 2, 5, 1, 3]

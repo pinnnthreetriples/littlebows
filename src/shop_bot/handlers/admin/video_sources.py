@@ -7,15 +7,17 @@ from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
+from shop_bot.handlers.admin.video_channel_info import channel_info, channel_input
 from shop_bot.handlers.admin.video_channels import channel_reference, inspect_channel, set_channel
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.video_starter import CHANNEL
+from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
 from shop_bot.services.channel_posts import CHANNEL_KEY
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered
+from shop_bot.services.video_starter_scan import has_file
 
 
 async def sources(ctx: Ctx) -> tuple[str, str]:
@@ -28,25 +30,48 @@ def fingerprint(values: tuple[str, str]) -> str:
 
 async def card(ctx: Ctx, note: str = "") -> Rendered:
     main, starter = await sources(ctx)
-    text = (
-        f"{note}📺 Каналы видео\n\nОсновной: {main or 'не выбран'}\n"
-        f"Для новичков: {starter or 'не выбран'}\n\n"
-        "Первые N видео — общая очередь покупок, выигрышей и подарков. "
-        "Далее — обычный архив. Количество и порядок задаются в «Первые видео».\n\n"
-        "При замене канала новичков его прежние видео сохраняются для начатых подборок "
-        "и не переходят в обычную продажу. Чтобы продавать их из обычного архива, "
-        "назначьте прежний канал основным. "
-        "Для обмена ролями используйте «Поменять местами». "
-        "Начатые подборки пользователей сохраняются."
-    )
+    main_info, starter_info = await channel_info(ctx, main), await channel_info(ctx, starter)
+    inventory = await ctx.uow.video_starter.inventory()
+    ready = sum(1 for v in inventory if v.active and has_file(v))
+    enabled = await ctx.uow.settings.get_bool(ENABLED)
+    count = await ctx.uow.settings.get_int(COUNT)
+    lines = [
+        f"{note}📺 Каналы видео",
+        "",
+        "1️⃣ Основной канал — обычная продажа",
+        f"📺 {main_info.name}",
+        *filter(None, [main_info.access]),
+        f"📦 Видео в архиве: {await ctx.uow.videos.count()}",
+        "",
+        "2️⃣ Канал новичков — первые покупки",
+        f"📺 {starter_info.name}",
+        *filter(None, [starter_info.access]),
+        f"🌱 Видео в канале: {len(inventory)} · готовы к выдаче: {ready}",
+        f"Первых видео новичку: {count} · подборка {'включена' if enabled else 'выключена'}",
+        "",
+        "Первые N видео — общая очередь покупок, выигрышей и подарков, дальше — обычный "
+        "архив. При замене канала новичков его прежние видео сохраняются для начатых "
+        "подборок и не уходят в обычную продажу; чтобы продавать их, назначьте прежний "
+        "канал основным. «Поменять местами» делает это за один шаг.",
+    ]
     rows = [
-        [cb("📺 Основной канал", adm("video_sources", "main"))],
-        [cb("🌱 Канал новичков", adm("video_sources", "starter"))],
+        [
+            cb(
+                "✏️ Изменить основной" if main else "➕ Подключить основной",
+                adm("video_sources", "main"),
+            )
+        ],
+        [
+            cb(
+                "✏️ Изменить новичков" if starter else "➕ Подключить новичков",
+                adm("video_sources", "starter"),
+            )
+        ],
         [cb("🔁 Поменять местами", adm("video_sources", "swap"))],
-        [cb("🌱 Первые видео", adm("video_starter"))],
+        [cb("🌱 Настроить первые видео", adm("video_starter"))],
         [cb("⬅️ К видео", adm("videos"))],
     ]
-    return panel(text, rows)
+    return panel("\n".join(lines), rows)
 
 
 async def swap_panel(ctx: Ctx) -> Rendered:
@@ -75,9 +100,9 @@ async def sources_section(ctx: Ctx, data: AdmCb) -> Rendered:
         key = CHANNEL_KEY if data.action == "main" else CHANNEL
         title = "основного канала" if data.action == "main" else "канала новичков"
         prompt = (
-            f"Пришлите ID {title}: -100… или @username. Бот должен иметь доступ. "
-            "0 — отключить захват новых постов. При смене канала новичков "
-            "новая подборка выключится; уже начатые сохранятся."
+            f"Перешлите сюда любой пост из {title} или пришлите его ID: -100… либо @username. "
+            "Бот должен быть администратором канала. 0 — отключить захват новых постов. "
+            "При смене канала новичков подборка выключится; уже начатые сохранятся."
         )
         return await ask(ctx, "video_source", prompt, adm("video_sources"), key=key)
     if data.action == "swap":
@@ -102,7 +127,7 @@ async def sources_section(ctx: Ctx, data: AdmCb) -> Rendered:
 
 @on_input("video_source")
 async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    await set_channel(ctx, (message.text or "").strip(), str(payload["key"]))
+    await set_channel(ctx, channel_input(message), str(payload["key"]))
     await finish_input(ctx)
     await ctx.uow.flush()
     await show(message, await card(ctx, "✅ Сохранено.\n\n"), ctx.bot)
