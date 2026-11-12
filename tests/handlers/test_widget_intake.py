@@ -156,6 +156,25 @@ async def test_a_query_that_does_not_parse_is_answered_when_it_has_an_id(dp, bot
     assert (answer.widget_query_id, answer.data) == ("wq1", '{"v":1,"code":"invalid"}')
 
 
+async def test_a_query_without_a_type_is_a_data_query(dp, bot: Bot) -> None:
+    seen: dict[str, Any] = {}
+    dp.widget_query.register(probe(seen))
+    raw = raw_query()
+    del raw["widget_query"]["type"]  # the docs' example of a plain tap has none
+    await feed(dp, bot, raw)
+    assert seen["event"].type.type == "data"
+    assert [a.data for a in calls(bot, AnswerWidgetQuery)] == ["probe-answer"]
+
+
+async def test_the_log_names_the_fields_that_did_not_parse(
+    dp, bot: Bot, caplog: pytest.LogCaptureFixture
+) -> None:
+    raw = raw_query()
+    del raw["widget_query"]["from"]
+    await feed(dp, bot, raw)
+    assert "fields: from" in caplog.text
+
+
 async def test_a_query_without_even_an_id_changes_nothing(dp, bot: Bot) -> None:
     await feed(dp, bot, {"update_id": 1, "widget_query": {"junk": 1}})
     assert calls(bot, AnswerWidgetQuery) == []
