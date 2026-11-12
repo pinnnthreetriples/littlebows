@@ -62,7 +62,9 @@ class WidgetDispatcher(Dispatcher):
         try:
             query = WidgetQuery.model_validate(raw, context={"bot": bot})
         except ValidationError as error:
-            logger.warning("A widget query that does not parse: %s", error.error_count())
+            # Field names only: the values are the user's data.
+            fields = sorted({".".join(map(str, e["loc"])) for e in error.errors()})
+            logger.warning("A widget query that does not parse, fields: %s", ", ".join(fields))
             await _answer_unparsed(bot, raw)
             return
         user, chat = query.from_user, query.chat
