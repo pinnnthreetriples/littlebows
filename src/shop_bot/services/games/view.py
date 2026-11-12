@@ -12,7 +12,7 @@ The body of `state` (the contract of GET /api/state):
     recent_wins[]: who, product_name"""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GameTier
@@ -26,6 +26,9 @@ from shop_bot.services.games.roll import gems
 from shop_bot.services.i18n import mark, t
 
 RECENT_WINS = 20
+# A play the page may not have shown (the connection dropped) is offered again only this long;
+# an older one was shown or is not worth a pop-up on entry.
+REPLAY_WINDOW = timedelta(minutes=10)
 # The shipped names of the games and of their pool: shown in the player's language; a name the
 # owner has changed is shown as he wrote it.
 DEFAULT_NAMES = (mark("Колесо фортуны"), mark("Кости"), mark("Сапёр"), mark("Призы"))
@@ -130,6 +133,9 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
     }
 
 
-async def last_play_json(uow: Uow, user_id: int) -> dict[str, Any] | None:
+async def last_play_json(uow: Uow, user_id: int, now: datetime) -> dict[str, Any] | None:
+    """The player's latest play if it is fresh (`now` and `created_at` are UTC), else None."""
     play = await uow.games.last_play(user_id)
-    return None if play is None else await play_json(uow, await result_of(uow, play))
+    if play is None or now - play.created_at > REPLAY_WINDOW:
+        return None
+    return await play_json(uow, await result_of(uow, play))
