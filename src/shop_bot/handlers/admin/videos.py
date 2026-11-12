@@ -14,6 +14,7 @@ from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
+from shop_bot.repos.video_removal import VideoRemovalBlocked
 from shop_bot.services.channel_posts import (
     ChannelVideo,
     extract_ranges,
@@ -189,7 +190,20 @@ async def _cache_forwarded(message: Message, uow: Uow) -> None:
 @on_input("video_del")
 async def on_delete(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
     links = await _links(message, ctx, allow_unsupported=True)
-    removed = await ctx.uow.videos.remove_links(links)
+    try:
+        removed = await ctx.uow.videos.remove_links(links)
+    except VideoRemovalBlocked as error:
+        await ctx.uow.rollback()
+        text = (
+            "Удаление отменено целиком: видео нужны стартовым подборкам.\n"
+            f"Во включённой подборке: {error.offer_videos}. "
+            f"Покупателей с незавершёнными подборками: {error.buyers}.\n"
+        )
+        if error.offer_videos:
+            text += "Выключите или измените общую подборку в «Первые видео». "
+        if error.buyers:
+            text += "Дождитесь завершения личных подборок покупателей. "
+        raise Notice(text.strip()) from error
     await ctx.uow.commit()
     note = f"Удалено: {removed} из {len(links)}, в архиве {await ctx.uow.videos.count()}."
     await _more(message, ctx, note)

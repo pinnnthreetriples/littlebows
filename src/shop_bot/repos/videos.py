@@ -10,6 +10,7 @@ from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.video_aliases import normalize, remember, targets
 from shop_bot.repos.video_capture import capture
 from shop_bot.repos.video_history import received
+from shop_bot.repos.video_removal import protect_starter_items
 from shop_bot.repos.video_starter import classify_sources
 from shop_bot.services.channel_posts import ChannelVideo
 
@@ -90,11 +91,15 @@ class VideoRepo:
         return True
 
     async def remove_links(self, urls: list[str]) -> int:
+        # Share the SQLite writer lock with offer edits and personal plan reservations.
+        await self.session.execute(update(User).where(User.id == 0).values(id=User.id))
         known = await targets(self.session, urls)
+        link_ids = {link.id for link in known.values()}
+        await protect_starter_items(self.session, link_ids)
         result = await self.session.execute(
             update(VideoLink)
             .where(
-                VideoLink.id.in_({link.id for link in known.values()}),
+                VideoLink.id.in_(link_ids),
                 VideoLink.active.is_(True),
             )
             .values(active=False)
