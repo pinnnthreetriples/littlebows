@@ -23,6 +23,7 @@ from shop_bot.services.games.reveal import deadline
 from shop_bot.services.games.roll import animation, pick_prize
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.locks import buy_lock
+from shop_bot.services.video_starter import pick
 from shop_bot.services.videos import order_name
 
 _RNG = secrets.SystemRandom()
@@ -60,6 +61,15 @@ class _Draw:
     params: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class _Request:
+    user_id: int
+    game_id: int
+    tier_id: int | None
+    request_id: str
+    now: datetime
+
+
 def _unavailable() -> Notice:
     return Notice(t("Игра сейчас недоступна."))
 
@@ -81,7 +91,7 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
     )
 
 
-async def _tier(uow: Uow, game: Game, tier_id: int | None) -> tuple[GameTier, Pool]:
+async def _tier(uow: Uow, game: Game, tier_id: int | None, user_id: int) -> tuple[GameTier, Pool]:
     """The pool to draw from: the asked tier, else the game's first one with something to win."""
     if tier_id is None:
         tiers = await uow.games.tiers(game.id, only_enabled=True)
@@ -91,7 +101,7 @@ async def _tier(uow: Uow, game: Game, tier_id: int | None) -> tuple[GameTier, Po
             raise _unavailable()
         tiers = [tier]
     for tier in tiers:
-        pool = await load_pool(uow, tier.id)
+        pool = await load_pool(uow, tier.id, user_id)
         if pool.worth_playing():
             return tier, pool
     raise _sold_out() if tiers else _unavailable()
@@ -117,38 +127,47 @@ async def play(
     """One play: the free try of the game for `now`'s day, else a bought try. A repeated
     `request_id` returns the play it already made. The try is spent and the prize given in one
     transaction; when anything fails neither happens."""
-    rng = rng or _RNG
-    async with buy_lock:
-        known = await uow.games.play_by_request(request_id)
-        if known is not None:
-            if known.user_id != user_id:
-                raise _unavailable()
-            return replace(await result_of(uow, known), replayed=True)
-        game = await uow.games.game(game_id)
-        user = await uow.users.get(user_id)
-        if game is None or not game.enabled or user is None:
+    try:
+        await uow.video_starter.lock(user_id)
+        async with buy_lock:
+            result = await _play_locked(
+                uow, _Request(user_id, game_id, tier_id, request_id, now), rng or _RNG
+            )
+            if result.replayed:
+                await uow.commit()
+            return result
+    except BaseException:  # Includes validation and cancellation: never leave a writer lock open.
+        await uow.rollback()
+        raise
+
+
+async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayResult:
+    known = await uow.games.play_by_request(request.request_id)
+    if known is not None:
+        if known.user_id != request.user_id:
             raise _unavailable()
-        await uow.refresh(user)
-        tier, pool = await _tier(uow, game, tier_id)
-        day = day_of(now)
-        free = not await uow.games.has_free_play(user.id, game.id, day)
-        if not free and user.game_tries <= 0:
-            raise NoTries(t(NO_TRIES))
-        draw = _draw(game, tier, pool, rng)
-        try:
-            if not free and not await uow.users.take_try(user.id):
-                raise NoTries(t(NO_TRIES))
-            return await _settle(uow, user, draw, request_id, day if free else None)
-        except BaseException:  # a Notice, a database error or a cancelled task: nothing is kept
-            await uow.rollback()
-            raise
+        return replace(await result_of(uow, known), replayed=True)
+    game = await uow.games.game(request.game_id)
+    user = await uow.users.get(request.user_id)
+    if game is None or not game.enabled or user is None:
+        raise _unavailable()
+    await uow.refresh(user)
+    tier, pool = await _tier(uow, game, request.tier_id, request.user_id)
+    day = day_of(request.now)
+    free = not await uow.games.has_free_play(user.id, game.id, day)
+    if not free and user.game_tries <= 0:
+        raise NoTries(t(NO_TRIES))
+    draw = _draw(game, tier, pool, rng)
+    if not free and not await uow.users.take_try(user.id):
+        raise NoTries(t(NO_TRIES))
+    return await _settle(uow, user, draw, request.request_id, day if free else None)
 
 
 async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
     """The order with the videos the player gets, or None for an empty prize."""
     if videos <= 0:
         return None
-    links = await uow.videos.pick(user.id, videos)
+    links = await pick(uow, user.id, videos)
     if len(links) < videos:
         raise _sold_out()
     order = await uow.orders.add(

@@ -5,10 +5,13 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.shop import Order, User
+from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.video_aliases import normalize, remember, targets
 from shop_bot.repos.video_capture import capture
 from shop_bot.repos.video_history import received
+from shop_bot.repos.video_removal import protect_starter_items
+from shop_bot.repos.video_starter import classify_sources
 from shop_bot.services.channel_posts import ChannelVideo
 
 
@@ -19,8 +22,14 @@ class VideoRepo:
     async def capture(self, post: ChannelVideo) -> bool:
         return await capture(self.session, post)
 
-    async def count(self) -> int:
-        stmt = select(func.count()).select_from(VideoLink).where(VideoLink.active.is_(True))
+    async def count(self, user_id: int | None = None) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(VideoLink)
+            .where(VideoLink.active.is_(True), VideoLink.starter_only.is_(False))
+        )
+        if user_id is not None:
+            stmt = stmt.where(VideoLink.id.not_in(_pending_starter_ids(user_id)))
         return int(await self.session.scalar(stmt) or 0)
 
     async def uncached_posts(self) -> int:
@@ -62,6 +71,7 @@ class VideoRepo:
                 .values(active=True)
             )
             added += int(getattr(result, "rowcount", 0) or 0)
+        await classify_sources(self.session, unique)
         return added
 
     async def cloud_paths(self) -> set[str]:
@@ -81,11 +91,15 @@ class VideoRepo:
         return True
 
     async def remove_links(self, urls: list[str]) -> int:
+        # Share the SQLite writer lock with offer edits and personal plan reservations.
+        await self.session.execute(update(User).where(User.id == 0).values(id=User.id))
         known = await targets(self.session, urls)
+        link_ids = {link.id for link in known.values()}
+        await protect_starter_items(self.session, link_ids)
         result = await self.session.execute(
             update(VideoLink)
             .where(
-                VideoLink.id.in_({link.id for link in known.values()}),
+                VideoLink.id.in_(link_ids),
                 VideoLink.active.is_(True),
             )
             .values(active=False)
@@ -102,7 +116,9 @@ class VideoRepo:
             select(VideoLink)
             .where(
                 VideoLink.active.is_(True),
+                VideoLink.starter_only.is_(False),
                 VideoLink.id.not_in(had),
+                VideoLink.id.not_in(_pending_starter_ids(user_id)),
             )
             .order_by(func.random())
         )
@@ -118,7 +134,11 @@ class VideoRepo:
             again = (
                 select(VideoLink)
                 .join(seen, seen.c.link_id == VideoLink.id)
-                .where(VideoLink.active.is_(True))
+                .where(
+                    VideoLink.active.is_(True),
+                    VideoLink.starter_only.is_(False),
+                    VideoLink.id.not_in(_pending_starter_ids(user_id)),
+                )
                 .order_by(seen.c.last)
             )
             picked += (await self.session.scalars(again.limit(count - len(picked)))).all()
@@ -158,3 +178,14 @@ class VideoRepo:
             .order_by(VideoIssue.id.desc())
         )
         return [(url, at) for url, at in (await self.session.execute(stmt)).all()]
+
+
+def _pending_starter_ids(user_id: int):
+    return (
+        select(VideoStarterItem.link_id)
+        .join(VideoStarterPlan)
+        .where(
+            VideoStarterItem.user_id == user_id,
+            VideoStarterItem.position >= VideoStarterPlan.next_position,
+        )
+    )

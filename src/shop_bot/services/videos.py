@@ -18,6 +18,7 @@ from shop_bot.services.payables import Kind, Payable
 from shop_bot.services.pricing import parse_amounts
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
+from shop_bot.services.video_starter import available, pick
 
 SOURCE = "video"
 
@@ -54,18 +55,11 @@ async def terms(uow: Uow) -> Terms:
 
 
 async def check_count(uow: Uow, count: int) -> Terms:
-    """The terms, when `count` can be bought now; otherwise a Notice for the buyer."""
+    """Validate quantity and pricing terms; quote_for checks stock for this buyer."""
     current = await terms(uow)
     if count not in current.options and not current.minimum <= count <= current.maximum:
         raise Notice(
             t("Можно купить от {min} до {max} видео.", min=current.minimum, max=current.maximum)
-        )
-    stock = await uow.videos.count()
-    if not stock:
-        raise Notice(t("Видео пока нет в наличии. Загляните позже."))
-    if stock < count:
-        raise Notice(
-            t("В архиве доступно {count} видео. Выберите меньшее количество.", count=stock)
         )
     return current
 
@@ -87,11 +81,12 @@ async def quote(uow: Uow, count: int) -> Payable:
 
 
 async def deliver(uow: Uow, invoice: Invoice) -> int:
-    """Hands `invoice.item` videos to the buyer: the ones they have not had yet first. Raises
-    Notice when the archive has too few; the caller rolls everything back then."""
+    """Reserve the frozen starter sequence, then ordinary videos, in the paid transaction.
+    A stock Notice rolls back the plan, order, history and delivery queue together."""
     count = invoice.item
+    await uow.video_starter.lock(invoice.user_id)
     async with buy_lock:
-        links = await uow.videos.pick(invoice.user_id, count)
+        links = await pick(uow, invoice.user_id, count)
         if len(links) < count:
             raise Notice(t("Видео пока нет в наличии. Загляните позже."))
         order = await uow.orders.add(
@@ -124,4 +119,12 @@ async def video_screen(uow: Uow, bot: Bot, invoice: Invoice, admin: bool = False
     return await order_screen(uow, bot, order, admin)
 
 
-KIND = Kind(code=1, key=SOURCE, quote=quote, deliver=deliver, screen=video_screen, back="videos")
+KIND = Kind(
+    code=1,
+    key=SOURCE,
+    quote=quote,
+    deliver=deliver,
+    screen=video_screen,
+    back="videos",
+    check=available,
+)

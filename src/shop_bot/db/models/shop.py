@@ -41,7 +41,7 @@ class Order(Base):
     __tablename__ = "orders"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     # What the order is called: «🎬 Видео ×3»; `content` holds the links it handed out.
     product_name: Mapped[str] = mapped_column(String(64))
     price_cents: Mapped[int] = mapped_column(Integer)

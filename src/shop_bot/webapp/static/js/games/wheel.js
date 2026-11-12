@@ -13,7 +13,7 @@ function buildSegments(tier) {
   const reps = n < 6 ? Math.ceil(6 / n) : 1;
   return [...Array(n * reps)].map((_, i) => {
     const p = L[i % n];
-    return { idx: i % n, name: p.name, price_cents: p.price_cents, rarity: p.rarity };
+    return { id: p.id, idx: i % n, name: p.name, price_cents: p.price_cents, rarity: p.rarity };
   });
 }
 
@@ -124,7 +124,7 @@ function drawHighlight(x, W, A, t) {
 function pickTarget(W, segs, res) {
   const m = segs.length, A = 360 / m;
   const want = res.params.segment;
-  const cand = segs.map((s, i) => (s.idx === want ? i : -1)).filter(i => i >= 0);
+  const cand = segs.map((s, i) => ((res.prize_id == null ? s.idx === want : s.id === res.prize_id) ? i : -1)).filter(i => i >= 0);
   const j = cand.length ? cand[Math.floor(Math.random() * cand.length)] : Math.floor(Math.random() * m);
   const near = Math.random() < .4;
   const off = near ? A * (Math.random() < .5 ? .1 + Math.random() * .06 : .84 + Math.random() * .06) : A * (.22 + Math.random() * .56);
@@ -191,6 +191,11 @@ export function mount(stage, ctx) {
     },
     run(res) {
       return new Promise(done => {
+        if (res.prize_id != null && !segs.some(s => s.id === res.prize_id)) {
+          const won = { id: res.prize_id, name: res.product_name, price_cents: res.price_cents, rarity: res.rarity };
+          segs = buildSegments({ prizes: [...ctx.tier().prizes, won] });
+          face = paintFace(segs, cv.width, k);
+        }
         const { j, target } = pickTarget(W, segs, res);
         W.mode = 1;
         W.win = -1;

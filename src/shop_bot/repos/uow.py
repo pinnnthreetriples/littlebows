@@ -19,7 +19,9 @@ from shop_bot.repos.stats_lists import StatsListRepo
 from shop_bot.repos.support import SupportRepo
 from shop_bot.repos.tariffs import TariffRepo
 from shop_bot.repos.users import UserRepo
+from shop_bot.repos.video_channels import VideoChannelsRepo
 from shop_bot.repos.video_delivery import VideoDeliveryRepo
+from shop_bot.repos.video_starter import VideoStarterRepo
 from shop_bot.repos.videos import VideoRepo
 
 
@@ -43,6 +45,8 @@ class Uow:
         self.repeat = RepeatRepo(session)
         self.games = GameRepo(session)
         self.videos = VideoRepo(session)
+        self.video_starter = VideoStarterRepo(session)
+        self.video_channels = VideoChannelsRepo(session)
         self.deliveries = VideoDeliveryRepo(session)
         self.tariffs = TariffRepo(session)
         self._after_commit: list[Callable[[], None]] = []

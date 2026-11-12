@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta
-from typing import Any
 
 from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.dialects.sqlite import insert
@@ -9,10 +8,10 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue
-from shop_bot.repos.video_aliases import normalize, targets
+from shop_bot.repos.video_delivery_queue import rows_for
 from shop_bot.repos.video_history import UNKNOWN_OUTCOME, retained
 from shop_bot.repos.video_rate import reserve
-from shop_bot.services.channel_posts import parse_post
+from shop_bot.repos.video_sequence import blocked
 
 
 class VideoDeliveryRepo:
@@ -20,42 +19,12 @@ class VideoDeliveryRepo:
         self.session = session
 
     async def enqueue(self, order: Order, *, not_before: datetime | None = None) -> bool:
-        existing = await self.session.scalar(
-            select(VideoDelivery.id)
-            .where(
-                VideoDelivery.order_id == order.id,
-            )
-            .limit(1)
-        )
-        if existing is not None:
-            return True
-        rows: list[dict[str, Any]] = [
-            dict(
-                order_id=order.id,
-                position=n,
-                url=url.strip(),
-                status="pending",
-                attempts=0,
-                last_error="",
-            )
-            for n, url in enumerate(order.content.splitlines())
-            if parse_post(url)
-        ]
-        if not rows:
-            return False
-        sources = await targets(self.session, [row["url"] for row in rows])
-        for row in rows:
-            if not_before is not None:
-                row["next_attempt_at"] = not_before
-            link = sources.get(normalize(row["url"]))
-            row.update(
-                link_id=link.id if link else None,
-                file_id=link.file_id if link else None,
-                media_kind=link.media_kind if link else None,
-            )
-        await self.session.execute(insert(VideoDelivery).on_conflict_do_nothing(), rows)
-        order.status = "delivering"
-        return True
+        rows, existing = await rows_for(self.session, order, not_before)
+        if rows:
+            await self.session.execute(insert(VideoDelivery).on_conflict_do_nothing(), rows)
+            if order.status != "cancelled":
+                order.status = "delivering"
+        return bool(rows or existing)
 
     async def release(self, order_id: int, now: datetime) -> None:
         await self.session.execute(
@@ -75,7 +44,9 @@ class VideoDeliveryRepo:
 
     async def ids(self, now: datetime, order_id: int | None = None, limit: int = 25) -> list[int]:
         due = or_(
-            (VideoDelivery.status == "pending") & (VideoDelivery.next_attempt_at <= now),
+            (VideoDelivery.status == "pending")
+            & (VideoDelivery.next_attempt_at <= now)
+            & ~blocked(),
             (VideoDelivery.status == "sending")
             & (VideoDelivery.started_at < now - timedelta(minutes=5)),
         )
@@ -95,6 +66,7 @@ class VideoDeliveryRepo:
                 VideoDelivery.id == item_id,
                 VideoDelivery.status == "pending",
                 VideoDelivery.next_attempt_at <= now,
+                ~blocked(),
                 select(Order.id)
                 .where(Order.id == VideoDelivery.order_id, Order.status != "cancelled")
                 .exists(),
