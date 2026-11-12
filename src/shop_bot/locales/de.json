@@ -54,7 +54,10 @@
     "⬅️ К переписке": "⬅️ Zum Gespräch",
     "🏠 Главное меню": "🏠 Hauptmenü",
     "Перейти в поддержку": "Zum Support wechseln",
-    "Остаться": "Hier bleiben"
+    "Остаться": "Hier bleiben",
+    "Обычный экран": "Normaler Bildschirm",
+    "В меню": "Menü",
+    "Помощь по заказу": "Hilfe zur Bestellung"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Sie haben diesen Gutscheincode bereits verwendet.",
@@ -218,6 +221,33 @@
     "Не удалось открыть поддержку. Попробуйте позже.": "Der Support konnte nicht geöffnet werden. Versuche es später erneut.",
     "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Die Nachricht konnte nicht gespeichert werden. Versuche es etwas später erneut.",
     "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Sende Text, ein Foto, Video, eine Datei, Sprachnachricht, Audio oder einen Sticker.",
-    "Откройте поддержку в личном чате бота.": "Öffne den Support im privaten Chat mit dem Bot."
+    "Откройте поддержку в личном чате бота.": "Öffne den Support im privaten Chat mit dem Bot.",
+    "Выберите количество видео": "Anzahl der Videos wählen",
+    "Счёт готов": "Rechnung bereit",
+    "Получить бесплатно": "Kostenlos erhalten",
+    "Оплатить": "Bezahlen",
+    "Изменить количество": "Anzahl ändern",
+    "Обновить": "Aktualisieren",
+    "Готовим счёт…": "Rechnung wird erstellt…",
+    "Итого: {n} видео": "Gesamt: {n} Videos",
+    "В архиве доступно {st} видео": "{st} Videos im Archiv",
+    "Промокод": "Gutscheincode",
+    "Счёт №{iid} · действует {lf} мин": "Rechnung Nr. {iid} · gültig {lf} Min.",
+    "Видео пока нет в наличии": "Noch keine Videos verfügbar",
+    "Загляните позже.": "Schau später wieder vorbei.",
+    "Условия изменились": "Bedingungen geändert",
+    "Итого изменилось: теперь {t}. Нажмите ещё раз.": "Die Summe hat sich geändert: jetzt {t}. Prüfen und erneut tippen.",
+    "Столько нет": "So viele gibt es nicht",
+    "В архиве осталось {st} видео. Выберите меньше.": "Im Archiv sind nur noch {st} Videos. Wähle weniger.",
+    "Оплата звёздами недоступна": "Zahlung mit Stars nicht verfügbar",
+    "Попробуйте позже или напишите в поддержку.": "Versuche es später oder schreibe an den Support.",
+    "Слишком часто": "Zu schnell",
+    "Подождите секунду и повторите.": "Warte eine Sekunde und versuche es erneut.",
+    "Ничего не списано": "Nichts abgebucht",
+    "Нет связи с ботом. Попробуйте ещё раз.": "Der Bot antwortet nicht. Bitte erneut versuchen.",
+    "Карточка устарела": "Karte veraltet",
+    "Откройте покупку заново.": "Öffne den Kauf erneut, um die Anzahl zu wählen.",
+    "Открыть покупку": "Kauf öffnen",
+    "🎬 Купить видео": "🎬 Videos kaufen"
   }
 }

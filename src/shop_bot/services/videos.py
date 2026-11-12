@@ -124,4 +124,6 @@ async def video_screen(uow: Uow, bot: Bot, invoice: Invoice, admin: bool = False
     return await order_screen(uow, bot, order, admin)
 
 
-KIND = Kind(code=1, key=SOURCE, quote=quote, deliver=deliver, screen=video_screen, back="videos")
+KIND = Kind(
+    code=1, key=SOURCE, quote=quote, deliver=deliver, screen=video_screen, back="videos_classic"
+)

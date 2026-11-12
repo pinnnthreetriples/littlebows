@@ -41,12 +41,16 @@ async def test_commands_menu_differs_for_admins(bot, config) -> None:
     calls = [c for c in bot.session.calls if type(c).__name__ == "SetMyCommands"]
     everyone = [c for c in calls if c.scope.type == "default" and c.language_code is None]
     admins = [c for c in calls if c.scope.type == "chat"]
-    assert [c.command for c in everyone[0].commands] == ["start"]
-    assert [c.command for c in admins[0].commands] == ["start", "admin"]
+    assert [c.command for c in everyone[0].commands] == ["start", "buyvideos"]
+    assert [c.command for c in admins[0].commands] == ["start", "buyvideos", "admin"]
     german = next(c for c in calls if c.language_code == "de")
     assert german.commands[0].description == "🏠 Neu starten"
     german_admin = next(c for c in admins if c.language_code == "de")  # a chat menu beats default
-    assert [c.description for c in german_admin.commands] == ["🏠 Neu starten", "⚙️ Админка"]
+    assert [c.description for c in german_admin.commands] == [
+        "🏠 Neu starten",
+        "🎬 Videos kaufen",
+        "⚙️ Админка",
+    ]
 
 
 async def test_unknown_message_gets_hint(client: Chatter, admin: Chatter) -> None:

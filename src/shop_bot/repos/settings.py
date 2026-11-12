@@ -15,6 +15,10 @@ DEFAULTS: dict[str, str] = {
     "game_try_price_cents": "50",
     "game_try_price_stars": "25",
     "luck_reminder_enabled": "1",
+    # The «Купить видео» widget (services/widgets): off, a pilot list of user ids, a share of all.
+    "video_widgets_enabled": "0",
+    "video_widgets_pilot_ids": "",
+    "video_widgets_rollout_percent": "0",
 }
 
 

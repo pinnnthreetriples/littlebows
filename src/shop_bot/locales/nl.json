@@ -54,7 +54,10 @@
     "⬅️ К переписке": "⬅️ Gesprek",
     "🏠 Главное меню": "🏠 Hoofdmenu",
     "Перейти в поддержку": "Naar ondersteuning",
-    "Остаться": "Blijven"
+    "Остаться": "Blijven",
+    "Обычный экран": "Gewoon scherm",
+    "В меню": "Menu",
+    "Помощь по заказу": "Hulp bij bestelling"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
@@ -218,6 +221,33 @@
     "Не удалось открыть поддержку. Попробуйте позже.": "Ondersteuning kon niet worden geopend. Probeer het later opnieuw.",
     "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Het bericht kon niet worden opgeslagen. Probeer het straks opnieuw.",
     "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Stuur tekst, een foto, video, bestand, spraakbericht, audio of sticker.",
-    "Откройте поддержку в личном чате бота.": "Open de ondersteuning in een privéchat met de bot."
+    "Откройте поддержку в личном чате бота.": "Open de ondersteuning in een privéchat met de bot.",
+    "Выберите количество видео": "Kies het aantal video's",
+    "Счёт готов": "Factuur klaar",
+    "Получить бесплатно": "Gratis ophalen",
+    "Оплатить": "Betalen",
+    "Изменить количество": "Aantal wijzigen",
+    "Обновить": "Vernieuwen",
+    "Готовим счёт…": "Factuur voorbereiden…",
+    "Итого: {n} видео": "Totaal: {n} video's",
+    "В архиве доступно {st} видео": "{st} video's in het archief",
+    "Промокод": "Promocode",
+    "Счёт №{iid} · действует {lf} мин": "Factuur nr. {iid} · {lf} min geldig",
+    "Видео пока нет в наличии": "Nog geen video's beschikbaar",
+    "Загляните позже.": "Kom later terug.",
+    "Условия изменились": "Voorwaarden gewijzigd",
+    "Итого изменилось: теперь {t}. Нажмите ещё раз.": "Het totaal is gewijzigd: nu {t}. Controleer en tik opnieuw.",
+    "Столько нет": "Zoveel zijn er niet",
+    "В архиве осталось {st} видео. Выберите меньше.": "Er zijn nog {st} video's in het archief. Kies minder.",
+    "Оплата звёздами недоступна": "Betalen met Stars niet beschikbaar",
+    "Попробуйте позже или напишите в поддержку.": "Probeer het later of neem contact op met support.",
+    "Слишком часто": "Te snel",
+    "Подождите секунду и повторите.": "Wacht even en probeer opnieuw.",
+    "Ничего не списано": "Er is niets afgeschreven",
+    "Нет связи с ботом. Попробуйте ещё раз.": "De bot is niet bereikbaar. Probeer opnieuw.",
+    "Карточка устарела": "Kaart verouderd",
+    "Откройте покупку заново.": "Open de aankoop opnieuw om het aantal te kiezen.",
+    "Открыть покупку": "Aankoop openen",
+    "🎬 Купить видео": "🎬 Video's kopen"
   }
 }

@@ -29,7 +29,7 @@ from shop_bot.handlers.ui import MENU_NOTE
 USER_ID = 1001
 TEST_TOKEN = "1:test"  # noqa: S105
 ADMIN_ID = 42
-MESSAGE_METHODS = {"SendMessage", "SendPhoto", "EditMessageText", "EditMessageMedia"}
+MESSAGE_METHODS = {"SendMessage", "SendPhoto", "SendWidget", "EditMessageText", "EditMessageMedia"}
 SIDE_MESSAGES = {
     "SendVideo",
     "SendDocument",
