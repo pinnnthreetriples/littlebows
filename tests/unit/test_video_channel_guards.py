@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -25,6 +26,32 @@ class ChannelBot:
             title="Source",
             username="archive" if source == ARCHIVE else None,
         )
+
+
+async def write_after_refusal(maker):
+    async with maker() as session:
+        fresh = Uow(session)
+        assert await fresh.settings.get("uncommitted_channel_edit") == ""
+        await fresh.settings.set("writer_after_refusal", "available")
+        await fresh.commit()
+
+
+@pytest.mark.parametrize("same_channel", [False, True])
+async def test_channel_refusal_releases_writer_before_notice_is_sent(filedb, same_channel):
+    async with filedb() as session:
+        uow = Uow(session)
+        await uow.videos.add_links(URLS)
+        if same_channel:
+            await uow.settings.set(CHANNEL_KEY, ARCHIVE)
+        await uow.commit()
+        await uow.settings.set("uncommitted_channel_edit", "must roll back")
+        ctx = SimpleNamespace(uow=uow, bot=ChannelBot())
+        reason = "отличный от основного" if same_channel else "Сначала сохраните основной канал"
+        with pytest.raises(Notice, match=reason):
+            await set_channel(ctx, ARCHIVE, CHANNEL)
+        # The original session stays open, without a caller commit or rollback before the reply.
+        await asyncio.wait_for(write_after_refusal(filedb), timeout=1)
+        assert await uow.videos.count() == 3
 
 
 async def test_unconfigured_archive_cannot_become_starter_only(sessionmaker):
@@ -138,6 +165,7 @@ async def test_source_changed_during_resolution_is_not_overwritten(filedb):
 
         with pytest.raises(Notice, match="настройки изменились"):
             await set_channel(SimpleNamespace(uow=uow, bot=ChangingBot()), OTHER, CHANNEL)
+        await asyncio.wait_for(write_after_refusal(filedb), timeout=1)
         await uow.commit()
         assert await uow.settings.get(CHANNEL_KEY, fresh=True) == OTHER
         assert await uow.settings.get(CHANNEL) == ""

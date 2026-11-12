@@ -49,12 +49,14 @@ async def set_channel(ctx: Ctx, raw: str, key: str = CHANNEL_KEY) -> None:
             key, channel, usernames=usernames, expected_other=(saved, resolved)
         )
     except ArchiveSourceRequired as error:
+        await ctx.uow.rollback()
         raise Notice(
             "В этом канале есть видео обычного архива, а основной канал не настроен. "
             "Сначала сохраните основной канал в «Настройки → Каналы видео», "
             "затем выберите отдельный канал новичков. Архив не изменён."
         ) from error
     if not changed:
+        await ctx.uow.rollback()
         raise Notice(
             "Для первых видео нужен отдельный канал, отличный от основного. "
             "Если настройки изменились, откройте их заново. "

@@ -252,5 +252,6 @@ async def test_rejected_source_configuration_does_not_merge_legacy_rows(legacy_m
         with pytest.raises(Notice, match="отдельный канал"):
             await set_channel(SimpleNamespace(uow=uow, bot=ChannelBot()), "@oldchannel", CHANNEL)
         await uow.commit()
+        await uow.refresh(duplicate)  # The rejected input rolls back and expires cached ORM rows.
         assert duplicate.active and duplicate.url == "http://t.me/OldChannel/1/"
         assert await targets(session, [PRIVATE]) == {}
