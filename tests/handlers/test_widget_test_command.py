@@ -95,3 +95,4 @@ def test_the_chat_data_fits_its_limit() -> None:
     assert len(hello.chat_data(999999, "https://t.me/$" + "x" * 200).encode()) <= 1024
     assert hello.counter_of("ed:12") == 12
     assert hello.counter_of("ed:abc") == 0
+    assert hello.counter_of("ed:²") == 0  # a «digit» int() does not take
