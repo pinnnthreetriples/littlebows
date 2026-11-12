@@ -19,8 +19,8 @@ class VideoChannelsRepo:
         self.session = session
 
     async def bind(self, channel: str, usernames: set[str]) -> None:
-        for username in usernames:
-            await bind_channel(self.session, channel, username)
+        if usernames:
+            await bind_channel(self.session, channel, usernames)
 
     async def _locked_sources(self) -> dict[str, str]:
         await self.session.execute(update(User).where(User.id == 0).values(id=User.id))
