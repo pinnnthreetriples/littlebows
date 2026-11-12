@@ -7,7 +7,7 @@ from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
-from shop_bot.handlers.admin.video_channels import resolve_channel, set_channel
+from shop_bot.handlers.admin.video_channels import channel_reference, inspect_channel, set_channel
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
@@ -84,8 +84,14 @@ async def sources_section(ctx: Ctx, data: AdmCb) -> Rendered:
         current = await sources(ctx)
         if data.value != fingerprint(current):
             raise Notice("Каналы изменились. Откройте обмен заново и проверьте настройки.")
-        resolved = (await resolve_channel(ctx, current[0]), await resolve_channel(ctx, current[1]))
-        if not await ctx.uow.video_channels.swap(current, resolved):
+        chats = (await inspect_channel(ctx, current[0]), await inspect_channel(ctx, current[1]))
+        first, second = (
+            channel_reference(current[0], chats[0]),
+            channel_reference(current[1], chats[1]),
+        )
+        if not await ctx.uow.video_channels.swap(
+            current, (first[0], second[0]), usernames=(first[1], second[1])
+        ):
             raise Notice("Каналы изменились или совпадают. Откройте обмен заново.")
         await ctx.uow.flush()
         return await card(ctx, "✅ Каналы поменялись местами.\n\n")

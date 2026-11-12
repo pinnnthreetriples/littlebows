@@ -33,6 +33,8 @@ class VideoAlias(Base):
     link_id: Mapped[int] = mapped_column(
         ForeignKey("video_links.id", ondelete="CASCADE"), index=True
     )
+    # The channel verified for this exact post address, independent of its asset identity.
+    channel_id: Mapped[str | None] = mapped_column(String(24), index=True)
 
 
 class VideoIssue(Base):

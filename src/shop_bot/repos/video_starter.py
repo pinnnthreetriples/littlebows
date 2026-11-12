@@ -25,15 +25,15 @@ async def classify_sources(session: AsyncSession, urls: list[str]) -> None:
         ).all()
     )
     main, starter = values.get(CHANNEL_KEY, ""), values.get(CHANNEL, "")
+    known = await targets(session, urls)
     for channel, only in ((main, False), (starter, True)):
         if not channel:
             continue
-        prefix = f"https://t.me/c/{channel.removeprefix('-100')}/"
-        sources = [url for url in urls if url.startswith(prefix)]
-        known = await targets(session, sources) if sources else {}
         if not known:
             continue
-        statement = update(VideoLink).where(VideoLink.id.in_({v.id for v in known.values()}))
+        statement = update(VideoLink).where(
+            VideoLink.id.in_({v.id for v in known.values()}), from_channel(channel)
+        )
         if not only and starter:
             statement = statement.where(~from_channel(starter))
         await session.execute(statement.values(starter_only=only))
@@ -45,6 +45,16 @@ class VideoStarterRepo:
 
     async def lock(self, user_id: int) -> None:
         await self.session.execute(update(User).where(User.id == user_id).values(id=User.id))
+
+    async def lock_offer(self) -> None:
+        await self.lock(0)
+        rows = await self.session.scalars(
+            select(Setting)
+            .where(Setting.key.in_((CHANNEL, COUNT, ENABLED)))
+            .execution_options(populate_existing=True)
+        )
+        # Consume the result so cached settings are refreshed after obtaining the writer lock.
+        list(rows)
 
     async def sequence(self) -> list[VideoLink]:
         stmt = select(VideoLink).join(VideoStarterSlot).order_by(VideoStarterSlot.position)
@@ -61,14 +71,9 @@ class VideoStarterRepo:
         channel = await SettingsRepo(self.session).get(CHANNEL)
         if not channel:
             return []
-        prefix = f"https://t.me/c/{channel.removeprefix('-100')}/%"
-        aliases = select(VideoAlias.link_id).where(VideoAlias.url.like(prefix))
         stmt = (
             select(VideoLink)
-            .where(
-                VideoLink.starter_only.is_(True),
-                (VideoLink.url.like(prefix) | VideoLink.id.in_(aliases)),
-            )
+            .where(VideoLink.starter_only.is_(True), from_channel(channel))
             .order_by(VideoLink.id)
         )
         return list(await self.session.scalars(stmt.execution_options(populate_existing=True)))
@@ -78,7 +83,8 @@ class VideoStarterRepo:
         prefix = f"https://t.me/c/{channel.removeprefix('-100')}/"
         aliases = await self.session.execute(
             select(VideoAlias.link_id, VideoAlias.url).where(
-                VideoAlias.link_id.in_([v.id for v in links]), VideoAlias.url.startswith(prefix)
+                VideoAlias.link_id.in_([v.id for v in links]),
+                (VideoAlias.channel_id == channel) | VideoAlias.url.startswith(prefix),
             )
         )
         rows = [(link_id, url) for link_id, url in aliases]
@@ -97,20 +103,7 @@ class VideoStarterRepo:
         """A frozen plan, or today's offer for someone with no allocated videos."""
         plan = await self.session.get(VideoStarterPlan, user_id, populate_existing=True)
         if plan is not None:
-            stmt = (
-                select(VideoLink)
-                .join(VideoStarterItem)
-                .where(
-                    VideoStarterItem.user_id == user_id,
-                    VideoStarterItem.position >= plan.next_position,
-                )
-                .order_by(VideoStarterItem.position)
-            )
-            links = list(await self.session.scalars(stmt.execution_options(populate_existing=True)))
-            position = (
-                plan.next_position if len(links) == plan.target_count - plan.next_position else -1
-            )
-            return links, position
+            return await self._planned(plan)
         allocated = select(VideoIssue.id).where(VideoIssue.user_id == user_id).exists()
         ordered = (
             select(Order.id)
@@ -127,6 +120,38 @@ class VideoStarterRepo:
             # Keep a missing slot visible to availability checks; never fall back to random.
             return [], -1
         return links, 0
+
+    async def _waiting(self, plan: VideoStarterPlan) -> bool:
+        if plan.target_count <= 0 or plan.next_position != 0:
+            return False
+        count = await self.session.scalar(
+            select(func.count())
+            .select_from(VideoStarterItem)
+            .where(VideoStarterItem.user_id == plan.user_id)
+        )
+        return count == 0
+
+    async def _planned(self, plan: VideoStarterPlan) -> tuple[list[VideoLink], int]:
+        if await self._waiting(plan):
+            # A paid invoice may have frozen N while the global configuration was broken.
+            # Preview the repaired current order; reserve installs it only at allocation.
+            links = (await self.sequence())[: plan.target_count]
+            ready = len(links) == plan.target_count and all(v.active for v in links)
+            return (links, 0) if ready else ([], -1)
+        stmt = (
+            select(VideoLink)
+            .join(VideoStarterItem)
+            .where(
+                VideoStarterItem.user_id == plan.user_id,
+                VideoStarterItem.position >= plan.next_position,
+            )
+            .order_by(VideoStarterItem.position)
+        )
+        links = list(await self.session.scalars(stmt.execution_options(populate_existing=True)))
+        position = (
+            plan.next_position if len(links) == plan.target_count - plan.next_position else -1
+        )
+        return links, position
 
     async def pending_capacity(self) -> int:
         stmt = select(func.max(VideoStarterPlan.target_count - VideoStarterPlan.next_position))
@@ -162,9 +187,16 @@ class VideoStarterRepo:
             )
             self.session.add(plan)
             await self.session.flush()
-            self.session.add_all(
-                VideoStarterItem(user_id=user_id, position=n, link_id=link.id)
-                for n, link in enumerate(links)
-            )
+            self._snapshot(user_id, links)
+        elif links and await self._waiting(plan):
+            if len(links) != plan.target_count:
+                raise ValueError("Cannot restore an incomplete starter plan")
+            self._snapshot(user_id, links)
         plan.next_position += consumed
         await self.session.flush()
+
+    def _snapshot(self, user_id: int, links: list[VideoLink]) -> None:
+        self.session.add_all(
+            VideoStarterItem(user_id=user_id, position=n, link_id=link.id)
+            for n, link in enumerate(links)
+        )

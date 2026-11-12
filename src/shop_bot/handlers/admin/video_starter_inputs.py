@@ -1,6 +1,8 @@
 """Validation and channel-only import for the starter editor."""
 
 import re
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from aiogram.types import Message
 
@@ -29,34 +31,57 @@ async def validate(ctx: Ctx, links: list[VideoLink], count: int | None = None) -
         )
 
 
-async def channel_urls(ctx: Ctx, urls: list[str]) -> list[str]:
-    channel = await ctx.uow.settings.get(CHANNEL)
+@asynccontextmanager
+async def editing(ctx: Ctx) -> AsyncGenerator[None]:
+    try:
+        await ctx.uow.video_starter.lock_offer()
+        yield
+    except BaseException:
+        # Error screens and Telegram replies must not keep the SQLite writer locked.
+        await ctx.uow.rollback()
+        raise
+
+
+def check_channel(channel: str, urls: list[str]) -> None:
     if not channel:
         raise Notice("Сначала подключите второй канал.")
-    urls = await resolve_channel_urls(ctx.bot, urls)
     if any(not (post := parse_post(url)) or str(post[0]) != channel for url in urls):
         raise Notice("Все видео должны быть из выбранного второго канала.")
-    return urls
+
+
+async def unchanged(ctx: Ctx, expected: str, urls: list[str]) -> None:
+    channel = await ctx.uow.settings.get(CHANNEL)
+    if channel != expected:
+        raise Notice("Канал изменился. Откройте подборку заново и повторите действие.")
+    check_channel(channel, urls)
 
 
 async def import_videos(ctx: Ctx, message: Message) -> int:
-    urls = await channel_urls(ctx, await _links(message, ctx))
-    added = await ctx.uow.videos.add_links(urls)
-    await _cache_forwarded(message, ctx.uow)
-    return added
+    channel = await ctx.uow.settings.get(CHANNEL, fresh=True)
+    urls = await resolve_channel_urls(ctx.bot, await _links(message, ctx))
+    async with editing(ctx):
+        await unchanged(ctx, channel, urls)
+        added = await ctx.uow.videos.add_links(urls)
+        await _cache_forwarded(message, ctx.uow)
+        return added
 
 
-async def parse_sequence(ctx: Ctx, raw: str) -> list[VideoLink]:
+async def prepare_sequence(ctx: Ctx, raw: str) -> tuple[str, list[str]]:
+    channel = await ctx.uow.settings.get(CHANNEL, fresh=True)
     if raw == "0":
-        return []
+        return channel, []
     tokens = [s for s in re.split(r"[,\s]+", raw) if s]
-    channel = await ctx.uow.settings.get(CHANNEL)
     if not tokens or len(tokens) > 1000:
         raise Notice("Пришлите от 1 до 1000 номеров постов или ссылок.")
+    check_channel(channel, [])
     urls = [
         f"https://t.me/c/{channel.removeprefix('-100')}/{t}" if t.isdecimal() else t for t in tokens
     ]
-    urls = await channel_urls(ctx, urls)
+    return channel, await resolve_channel_urls(ctx.bot, urls)
+
+
+async def sequence_links(ctx: Ctx, channel: str, urls: list[str]) -> list[VideoLink]:
+    await unchanged(ctx, channel, urls)
     inventory = await ctx.uow.video_starter.inventory()
     links = await ctx.uow.video_starter.resolve(urls)
     allowed = {v.id for v in inventory if v.active}

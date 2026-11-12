@@ -9,8 +9,10 @@ from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, s
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.video_channels import set_channel
 from shop_bot.handlers.admin.video_starter_inputs import (
+    editing,
     import_videos,
-    parse_sequence,
+    prepare_sequence,
+    sequence_links,
     sequence_text,
     validate,
 )
@@ -120,12 +122,8 @@ async def inventory_panel(ctx: Ctx, page: int) -> Rendered:
 
 @section("video_starter")
 async def starter_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    settings = ctx.uow.settings
     if data.action == "toggle":
-        enabled = await settings.get_bool(ENABLED)
-        if not enabled:
-            await validate(ctx, await ctx.uow.video_starter.sequence())
-        await settings.set(ENABLED, "0" if enabled else "1")
+        await toggle(ctx)
     elif data.action == "preset":
         if data.item_id not in (2, 5, 6, 7, 8):
             raise Notice("Выберите количество кнопкой или введите своё.")
@@ -142,25 +140,37 @@ async def starter_section(ctx: Ctx, data: AdmCb) -> Rendered:
         return await ask(ctx, "video_starter", text, route(), action=data.action)
     elif data.action == "append":
         await append_video(ctx, data.item_id)
+        await ctx.uow.commit()
         return await inventory_panel(ctx, data.page)
     elif data.action == "inventory":
         return await inventory_panel(ctx, data.page)
+    await ctx.uow.commit()
     return await card(ctx)
 
 
+async def toggle(ctx: Ctx) -> None:
+    async with editing(ctx):
+        enabled = await ctx.uow.settings.get_bool(ENABLED)
+        if not enabled:
+            await validate(ctx, await ctx.uow.video_starter.sequence())
+        await ctx.uow.settings.set(ENABLED, "0" if enabled else "1")
+
+
 async def append_video(ctx: Ctx, item_id: int) -> None:
-    links = await ctx.uow.video_starter.sequence()
-    found = [v for v in await ctx.uow.video_starter.inventory() if v.id == item_id]
-    if not found or not found[0].active:
-        raise Notice("Видео недоступно. Обновите список.")
-    if item_id not in {v.id for v in links}:
-        await ctx.uow.video_starter.set_sequence([*links, found[0]])
+    async with editing(ctx):
+        links = await ctx.uow.video_starter.sequence()
+        found = [v for v in await ctx.uow.video_starter.inventory() if v.id == item_id]
+        if not found or not found[0].active:
+            raise Notice("Видео недоступно. Обновите список.")
+        if item_id not in {v.id for v in links}:
+            await ctx.uow.video_starter.set_sequence([*links, found[0]])
 
 
 async def change_count(ctx: Ctx, count: int) -> None:
-    if await ctx.uow.settings.get_bool(ENABLED):
-        await validate(ctx, await ctx.uow.video_starter.sequence(), count)
-    await ctx.uow.settings.set(COUNT, str(count))
+    async with editing(ctx):
+        if await ctx.uow.settings.get_bool(ENABLED):
+            await validate(ctx, await ctx.uow.video_starter.sequence(), count)
+        await ctx.uow.settings.set(COUNT, str(count))
 
 
 async def save_count(ctx: Ctx, raw: str) -> None:
@@ -170,10 +180,12 @@ async def save_count(ctx: Ctx, raw: str) -> None:
 
 
 async def save_order(ctx: Ctx, raw: str) -> None:
-    links = await parse_sequence(ctx, raw)
-    if await ctx.uow.settings.get_bool(ENABLED):
-        await validate(ctx, links)
-    await ctx.uow.video_starter.set_sequence(links)
+    channel, urls = await prepare_sequence(ctx, raw)
+    async with editing(ctx):
+        links = await sequence_links(ctx, channel, urls)
+        if await ctx.uow.settings.get_bool(ENABLED):
+            await validate(ctx, links)
+        await ctx.uow.video_starter.set_sequence(links)
 
 
 INPUT_HANDLERS = {
@@ -203,6 +215,6 @@ async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
         raise Notice("Откройте настройки первых видео заново.")
     raw = await sequence_text(ctx, message) if action == "order" else (message.text or "").strip()
     await handler(ctx, raw)
+    await ctx.uow.commit()
     await finish_input(ctx)
-    await ctx.uow.flush()
     await show(message, await card(ctx, "✅ Сохранено."), ctx.bot)

@@ -9,6 +9,7 @@ from shop_bot.db.models.video_starter import VideoStarterSlot
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.video_aliases import from_channel
+from shop_bot.repos.video_source_bindings import bind_channel
 from shop_bot.repos.video_starter import CHANNEL, ENABLED
 from shop_bot.services.channel_posts import CHANNEL_KEY
 
@@ -16,6 +17,10 @@ from shop_bot.services.channel_posts import CHANNEL_KEY
 class VideoChannelsRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def bind(self, channel: str, usernames: set[str]) -> None:
+        for username in usernames:
+            await bind_channel(self.session, channel, username)
 
     async def _locked_sources(self) -> dict[str, str]:
         await self.session.execute(update(User).where(User.id == 0).values(id=User.id))
@@ -45,7 +50,7 @@ class VideoChannelsRepo:
         await SettingsRepo(self.session).set(ENABLED, "0")
         await self.session.execute(delete(VideoStarterSlot))
 
-    async def configure(self, key: str, channel: str) -> bool:
+    async def configure(self, key: str, channel: str, *, usernames: set[str] | None = None) -> bool:
         if key not in (CHANNEL_KEY, CHANNEL):
             return False
         sources = await self._locked_sources()
@@ -53,6 +58,7 @@ class VideoChannelsRepo:
         saved = sources.get(other, "")
         if channel and saved and channel.removeprefix("-100") == saved.removeprefix("-100"):
             return False
+        await self.bind(channel, usernames or set())
         if key == CHANNEL and channel != sources.get(CHANNEL, ""):
             await self._reset_offer()
         await SettingsRepo(self.session).set(key, channel)
@@ -60,11 +66,20 @@ class VideoChannelsRepo:
         await self._roles(sources.get(CHANNEL_KEY, ""), sources.get(CHANNEL, ""))
         return True
 
-    async def swap(self, expected: tuple[str, str], resolved: tuple[str, str]) -> bool:
+    async def swap(
+        self,
+        expected: tuple[str, str],
+        resolved: tuple[str, str],
+        *,
+        usernames: tuple[set[str], set[str]] | None = None,
+    ) -> bool:
         sources = await self._locked_sources()
         current = (sources.get(CHANNEL_KEY, ""), sources.get(CHANNEL, ""))
         if current != expected or not all(resolved) or resolved[0] == resolved[1]:
             return False
+        if usernames is not None:
+            for channel, names in zip(resolved, usernames, strict=True):
+                await self.bind(channel, names)
         settings = SettingsRepo(self.session)
         await settings.set(CHANNEL_KEY, resolved[1])
         await settings.set(CHANNEL, resolved[0])

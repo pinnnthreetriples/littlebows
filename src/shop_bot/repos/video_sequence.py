@@ -1,6 +1,6 @@
-"""Keep a starter buyer's Telegram messages in purchase and slot order across workers."""
+"""Keep every starter buyer's video in order of reservation and position across workers."""
 
-from sqlalchemy import case, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import aliased
 
 from shop_bot.db.models.shop import Order
@@ -24,7 +24,11 @@ def blocked():
         .where(
             purchase.user_id == owner,
             purchase.status != "cancelled",
-            earlier.id < VideoDelivery.id,
+            or_(
+                earlier.order_id < VideoDelivery.order_id,
+                (earlier.order_id == VideoDelivery.order_id)
+                & (earlier.position < VideoDelivery.position),
+            ),
             earlier.status.not_in(("sent", "cancelled")),
         )
         .correlate(VideoDelivery)

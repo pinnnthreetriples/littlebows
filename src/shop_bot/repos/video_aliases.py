@@ -60,14 +60,27 @@ async def targets(session: AsyncSession, urls: list[str]) -> dict[str, VideoLink
     return result
 
 
-async def remember(session: AsyncSession, aliases: dict[str, int]) -> None:
+async def remember(
+    session: AsyncSession, aliases: dict[str, int], *, channel_id: str | None = None
+) -> None:
     """Record addresses before their archive rows are renamed or merged."""
     rows = [{"url": normalize(url), "link_id": link_id} for url, link_id in aliases.items()]
+    if channel_id is not None:
+        rows = [row | {"channel_id": channel_id} for row in rows]
     if rows:
         statement = insert(VideoAlias)
+        values = {"link_id": statement.excluded.link_id}
+        if channel_id is not None:
+            values["channel_id"] = func.coalesce(
+                VideoAlias.channel_id, statement.excluded.channel_id
+            )
         await session.execute(
             statement.on_conflict_do_update(
-                index_elements=[VideoAlias.url], set_={"link_id": statement.excluded.link_id}
+                index_elements=[VideoAlias.url],
+                set_=values,
+                where=(VideoAlias.channel_id.is_(None) | (VideoAlias.channel_id == channel_id))
+                if channel_id is not None
+                else None,
             ),
             rows,
         )
@@ -75,5 +88,17 @@ async def remember(session: AsyncSession, aliases: dict[str, int]) -> None:
 
 def from_channel(channel: str):
     prefix = f"https://t.me/c/{channel.removeprefix('-100')}/%"
-    aliases = select(VideoAlias.link_id).where(VideoAlias.url.like(prefix))
-    return VideoLink.url.like(prefix) | VideoLink.id.in_(aliases)
+
+    def normalized(column):
+        return func.replace(func.lower(func.rtrim(func.trim(column), "/")), "http://", "https://")
+
+    source = channel if channel.startswith("-100") else f"-100{channel}"
+    aliases = select(VideoAlias.link_id).where(
+        normalized(VideoAlias.url).like(prefix) | (VideoAlias.channel_id == source)
+    )
+    addresses = select(VideoAlias.url).where(VideoAlias.link_id.in_(aliases))
+    return (
+        normalized(VideoLink.url).like(prefix)
+        | VideoLink.id.in_(aliases)
+        | normalized(VideoLink.url).in_(addresses)
+    )

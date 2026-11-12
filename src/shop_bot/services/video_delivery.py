@@ -19,6 +19,8 @@ from shop_bot.redact import mask
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_delivery import UNKNOWN_OUTCOME
 from shop_bot.services.errors import Notice
+from shop_bot.services.external_video import send as send_external
+from shop_bot.services.external_video import uses_slot as external_slot
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notify import to_admins
@@ -34,7 +36,8 @@ class DeliveryPending(Notice):
 
 async def _attempt(uow: Uow, bot: Bot, row: VideoDelivery, user_id: int, token: str) -> None:
     try:
-        message_id = await send_video(bot, uow, row, user_id)
+        sender = send_external if row.media_kind == "external" else send_video
+        message_id = await sender(bot, uow, row, user_id)
     except TelegramRetryAfter as error:
         await _failed(uow, row, token, str(error), max(1, error.retry_after))
     except (TelegramNetworkError, TelegramServerError, TimeoutError, OSError) as error:
@@ -44,8 +47,8 @@ async def _attempt(uow: Uow, bot: Bot, row: VideoDelivery, user_id: int, token: 
             token,
             str(error),
             30,
-            uncertain=not bool(row.file_id),
-            ambiguous=bool(row.file_id and row.slot_message_id),
+            uncertain=not bool(row.file_id or external_slot(row)),
+            ambiguous=bool((row.file_id or external_slot(row)) and row.slot_message_id),
         )
     except TelegramBadRequest as error:
         await _bad_request(uow, row, token, error)
@@ -73,9 +76,17 @@ async def _succeeded(uow: Uow, row: VideoDelivery, token: str, message_id: int |
 
 async def _bad_request(uow: Uow, row: VideoDelivery, token: str, error: TelegramBadRequest) -> None:
     description = str(error).lower()
-    if row.file_id and row.slot_message_id and "message is not modified" in description:
+    if (
+        (row.file_id or external_slot(row))
+        and row.slot_message_id
+        and "message is not modified" in description
+    ):
         await _succeeded(uow, row, token, row.slot_message_id)
-    elif row.file_id and row.slot_message_id and "message to edit not found" in description:
+    elif (
+        (row.file_id or external_slot(row))
+        and row.slot_message_id
+        and "message to edit not found" in description
+    ):
         # The old slot is gone; previous ambiguous edits may still belong in buyer history.
         ambiguous = row.last_error.startswith(UNKNOWN_OUTCOME)
         await uow.deliveries.finish(
@@ -127,8 +138,8 @@ async def run(uow: Uow, bot: Bot, order_id: int | None = None, item_id: int | No
                     row,
                     row.token or "",
                     "Ответ Telegram не сохранён после сбоя.",
-                    uncertain=not bool(row.file_id),
-                    ambiguous=bool(row.file_id and row.slot_message_id),
+                    uncertain=not bool(row.file_id or external_slot(row)),
+                    ambiguous=bool((row.file_id or external_slot(row)) and row.slot_message_id),
                 )
             continue
         token = uuid4().hex
