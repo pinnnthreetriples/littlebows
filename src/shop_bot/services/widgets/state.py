@@ -21,6 +21,7 @@ from shop_bot.services.checkout import method_is_on
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import deadline, time_left
 from shop_bot.services.payables import price_of
+from shop_bot.services.video_starter import capacity
 from shop_bot.services.videos import Terms, quote, terms
 
 LINK_MAX = 256
@@ -51,8 +52,8 @@ class Frame:
         return max(self.terms.minimum, min(DEFAULT_COUNT, self.terms.maximum))
 
 
-async def frame(uow: Uow) -> Frame:
-    return Frame(await terms(uow), await uow.videos.count())
+async def frame(uow: Uow, user_id: int) -> Frame:
+    return Frame(await terms(uow), await capacity(uow, user_id))
 
 
 def pay_link(url: str | None) -> str | None:
@@ -83,7 +84,7 @@ async def selection(
     uow: Uow, config: Settings, stars_bot: Bot | None, card: VideoWidgetCard
 ) -> dict[str, Any]:
     """The choice of videos: states sel (also free), none, lim and nopay."""
-    shown = await frame(uow)
+    shown = await frame(uow, card.user_id)
     head = _head(card, shown)
     if shown.stock == 0:
         return {**head, "s": "none"}

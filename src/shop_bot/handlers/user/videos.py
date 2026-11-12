@@ -13,6 +13,7 @@ from shop_bot.keyboards.callbacks import AdmCb, SysCb
 from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows, already_shown
 from shop_bot.services.screens import admin_row, compose
+from shop_bot.services.video_starter import capacity
 from shop_bot.services.videos import SOURCE, terms
 from shop_bot.services.widgets.entry import allowed, open_card
 
@@ -38,7 +39,7 @@ async def videos_view(ctx: Ctx) -> Rendered:
 
 
 async def _card_sent(ctx: Ctx) -> bool:
-    if ctx.edit_mode or not await ctx.uow.videos.count():
+    if ctx.edit_mode or not await capacity(ctx.uow, ctx.user_id):
         return False  # an admin editing screens, or nothing to sell, sees the ordinary screens
     if not await allowed(ctx.uow, ctx.user_id):
         return False

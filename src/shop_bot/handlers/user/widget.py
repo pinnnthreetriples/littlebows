@@ -18,6 +18,7 @@ from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.looks import apply_looks
 from shop_bot.services.render import Rendered
 from shop_bot.services.stars_bot import StarsBot
+from shop_bot.services.video_starter import capacity
 from shop_bot.services.widgets.actions import Env, Maker, handle, locate
 from shop_bot.services.widgets.api import WidgetQuery
 from shop_bot.services.widgets.entry import allowed, open_card
@@ -70,7 +71,7 @@ async def _navigate(command: Request, ctx: Ctx, chat_id: int, rev: int) -> str:
     """o: the ordinary screen, m: the menu, n: a new card. The card is closed by the screen that
     replaces it (handlers/ui.py), the widget gets the state «old»."""
     if command.action == "n":
-        stock = await ctx.uow.videos.count()
+        stock = await capacity(ctx.uow, ctx.user_id)
         if stock and await allowed(ctx.uow, ctx.user_id):
             if await open_card(ctx.bot, ctx.uow, ctx.config, ctx.stars_bot, ctx.user_id, chat_id):
                 return answer({"r": rev, "s": "old"})

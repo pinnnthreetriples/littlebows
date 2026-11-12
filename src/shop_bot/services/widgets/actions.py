@@ -90,7 +90,7 @@ async def choose(env: Env, card: VideoWidgetCard, command: Command) -> str:
         return await _say(env, card, "busy")
     if command.rev != card.rev:
         return await _say(env, card, "stale")
-    if not (await frame(env.uow)).allows(command.count):
+    if not (await frame(env.uow, env.user_id)).allows(command.count):
         return await _say(env, card, "invalid")
     open_invoice_ = await live_invoice(env.uow, card)
     if command.count != card.count or open_invoice_ is not None:
