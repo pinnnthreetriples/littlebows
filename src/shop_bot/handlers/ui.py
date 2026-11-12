@@ -8,6 +8,7 @@ from shop_bot.keyboards.builder import to_markup
 from shop_bot.services.live_screen import SLOTS, hint, take_over
 from shop_bot.services.messages import edit_by_id, send
 from shop_bot.services.render import Rendered
+from shop_bot.services.widgets.entry import leave as leave_widget
 
 __all__ = ["MENU_NOTE", "edit_by_id", "send", "show"]
 
@@ -44,6 +45,8 @@ async def _try_edit(message: Message, screen: Rendered) -> bool:
 async def _replace(query: CallbackQuery, screen: Rendered, bot: Bot) -> None:
     message = query.message
     chat_id = query.from_user.id
+    left_widget = await leave_widget(chat_id)  # a widget cannot be edited into another screen
+    screen.fresh = screen.fresh or left_widget
     if not screen.live:
         await SLOTS.release(chat_id)
     if isinstance(message, Message) and await SLOTS.pinned(chat_id, message.message_id):
@@ -65,6 +68,8 @@ async def _replace(query: CallbackQuery, screen: Rendered, bot: Bot) -> None:
 
 async def put_screen(bot: Bot, chat_id: int, screen: Rendered) -> None:
     """Shows `screen` in place of the chat's current one, without a button press to edit."""
+    left_widget = await leave_widget(chat_id)
+    screen.fresh = screen.fresh or left_widget
     if not screen.live:
         await SLOTS.release(chat_id)
     ids = await SLOTS.ids(chat_id)
@@ -111,6 +116,14 @@ async def show(
         await _safe_delete(event)
     await put_screen(bot, event.chat.id, screen)
     await _menu_note(bot, event.chat.id, screen)
+
+
+async def consume(event: Message | CallbackQuery) -> None:
+    """A view sent its own message: the press is answered, a typed message is removed."""
+    if isinstance(event, CallbackQuery):
+        await event.answer()
+    else:
+        await _safe_delete(event)
 
 
 async def _menu_note(bot: Bot, chat_id: int, screen: Rendered) -> None:

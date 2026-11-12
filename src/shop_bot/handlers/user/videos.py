@@ -11,9 +11,10 @@ from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, SysCb
 from shop_bot.services.i18n import t
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.render import Rendered, Rows, already_shown
 from shop_bot.services.screens import admin_row, compose
 from shop_bot.services.videos import SOURCE, terms
+from shop_bot.services.widgets.entry import allowed, open_card
 
 CONFIRM = "video_confirm"
 
@@ -28,6 +29,25 @@ def _option(count: int) -> str:
 
 @view("videos")
 async def videos_view(ctx: Ctx) -> Rendered:
+    """«🎬 Купить видео»: the card for those it is opened for, the ordinary screen for the rest
+    (and for everyone when the card cannot be sent)."""
+    await ctx.state.set_state(None)
+    if await _card_sent(ctx):
+        return already_shown()
+    return await ordinary_view(ctx)
+
+
+async def _card_sent(ctx: Ctx) -> bool:
+    if ctx.edit_mode or not await ctx.uow.videos.count():
+        return False  # an admin editing screens, or nothing to sell, sees the ordinary screens
+    if not await allowed(ctx.uow, ctx.user_id):
+        return False
+    return await open_card(ctx.bot, ctx.uow, ctx.config, ctx.stars_bot, ctx.user_id, ctx.user_id)
+
+
+@view("videos_classic")
+async def ordinary_view(ctx: Ctx) -> Rendered:
+    """The ordinary «Купить видео» screen: the counts on buttons."""
     await ctx.state.set_state(None)
     starter, _ = await ctx.uow.video_starter.candidate(ctx.user_id)
     if not await ctx.uow.videos.count() and not starter:  # nothing to sell yet

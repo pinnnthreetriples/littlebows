@@ -1,0 +1,30 @@
+<style>
+body{margin:0;padding:12px;font:13px/1.35 system-ui,sans-serif;color:#f1f1f5;background:#1c1c2e}
+h1{margin:0 0 8px;font-size:16px}
+.r{display:flex;align-items:center;gap:10px;margin:8px 0}
+.t{width:56px;height:56px;border-radius:12px;flex:none;background:#3a3a5c}
+.l{flex:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.25)}100%{transform:scale(1)}}
+.spin{background:#f5c542;animation:spin 1.5s linear infinite}
+.pulse{background:#4ade80;animation:pulse 1s ease-in-out infinite}
+.mask{background:#a78bfa;-webkit-mask-image:radial-gradient(circle,#000 40%,transparent 41%);mask-image:radial-gradient(circle,#000 40%,transparent 41%)}
+.conic{background:conic-gradient(#f5c542,#4ade80,#a78bfa,#f5c542)}
+.lin{background:linear-gradient(135deg,#f5c542,#a78bfa)}
+svg{width:56px;height:56px;flex:none}
+</style>
+<h1>Проба возможностей</h1>
+<p>У каждой строки слева должна быть фигура, описанная справа.</p>
+<svg width="0" height="0"><symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#4ade80"/><path d="M7 12l3 3 7-7" stroke="#1b1b1b" stroke-width="2.5" fill="none"/></symbol></svg>
+<div class="r"><svg viewBox="0 0 24 24"><use href="#ok"/></svg><div class="l">1. svg symbol + use: зелёный круг с галочкой</div></div>
+<div class="r"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#4ade80"/><path d="M7 12l3 3 7-7" stroke="#1b1b1b" stroke-width="2.5" fill="none"/></svg><div class="l">2. обычный inline svg: то же самое</div></div>
+<div class="r"><div class="t spin"></div><div class="l">3. @keyframes + animation: жёлтый квадрат вращается</div></div>
+<div class="r"><div class="t pulse"></div><div class="l">4. transform в анимации: зелёный квадрат пульсирует</div></div>
+<div class="r"><div class="t mask"></div><div class="l">5. mask-image: фиолетовый КРУГ (если квадрат, маски нет)</div></div>
+<div class="r"><div class="t conic"></div><div class="l">6. conic-gradient: цветной «круговой» градиент (если однотонный или пусто, нет)</div></div>
+<div class="r"><div class="t lin"></div><div class="l">7. linear-gradient: контроль, должен быть виден всегда</div></div>
+<p id="v"></p>
+<script>
+var W = window.TelegramWidget;
+document.getElementById('v').textContent = 'profile: ' + W.profile + ', scheme: ' + W.colorScheme;
+</script>

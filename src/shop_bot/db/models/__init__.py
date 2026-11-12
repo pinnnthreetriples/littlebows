@@ -11,6 +11,7 @@ from shop_bot.db.models import (
     tariffs,
     video_delivery,
     video_starter,
+    video_widget,
     videos,
 )
 
@@ -26,6 +27,7 @@ MODEL_MODULES = (
     tariffs,
     video_delivery,
     video_starter,
+    video_widget,
     videos,
 )
 metadata = Base.metadata

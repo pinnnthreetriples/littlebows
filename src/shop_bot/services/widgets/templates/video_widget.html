@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="{{LANG}}" dir="{{DIR}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px 14px;color:#fff;font:600 14px/20px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(#241a55,#120b2c)}
+button{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;color:inherit;background:0;border:0;padding:0;margin:0}
+.i{width:20px;height:20px;flex:none}
+svg{display:block}
+h3{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:16px}
+h3 .i,.t i{color:#ffc93c}.t i{font-style:normal;font-size:15px}
+.al{display:flex;gap:12px;padding:10px 12px;margin:0 0 14px;border:1px solid #6b5a2e;border-radius:16px;background:#2d2248}
+.al i{flex:none;width:32px;height:32px;line-height:32px;text-align:center;font-style:normal;font-weight:800;font-size:18px;border-radius:12px;background:#4a3f2a;color:#ffc93c}
+.e{border-color:#7a3550}.e i{background:#4d2640;color:#ff6b8b}
+b{display:block}
+u{display:block;margin-top:2px;font-size:12px;line-height:16px;text-decoration:none;color:#b3a6e8}
+.em{padding:18px 8px 14px;text-align:center;color:#b3a6e8}
+.em b{color:#fff}
+.qty{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.cnt,.chips{display:flex;align-items:center;gap:6px}
+.cnt{border-radius:16px;background:#2e2563;border:1px solid #3d3470}
+.cnt button{width:44px;height:44px;font-size:22px;color:#d4cbff}
+.cnt b{min-width:34px;text-align:center;font-size:18px}
+.chips button{height:44px;min-width:44px;padding:0 12px;border-radius:12px;border:1px solid #3d3470;color:#b3a6e8}
+.chips .s{background:#5f43ee;border-color:#5f43ee;color:#fff}
+.chips .x{background:#4d2640;border-color:#ff6b8b;color:#ff9db2}
+.o{color:#5d5490!important;border-style:dashed}
+.q{pointer-events:none}
+.hr{margin:-2px 0 8px;text-align:center;font-size:13px;color:#b3a6e8}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;color:#b3a6e8}
+.t{margin-top:8px;padding-top:10px;border-top:1px solid #3d3470;font-size:15px;color:#d4cbff}
+.t span:last-child{display:flex;align-items:center;gap:4px;font-size:18px;font-weight:800;color:#ffc93c}
+.t s{font-size:13px;color:#b3a6e8}
+.pc{padding:0 7px;border-radius:8px;background:#ffc93c;color:#2a1700;font-size:11px}
+.m,.g{width:100%;height:56px;margin-top:14px;border-radius:16px;font-size:16px;font-weight:800;color:#2a1700;background:linear-gradient(#ffe58a,#ffc93c 55%,#e08a00);box-shadow:0 4px 0 #9a5a00}
+.g{color:#04261a;background:linear-gradient(#a5ffe0,#20e3a2 55%,#0aa877);box-shadow:0 4px 0 #06704f}
+.p,.d{color:#8f86b8;background:#3a3563;box-shadow:none}
+.d{pointer-events:none}
+.s2{width:100%;height:44px;margin-top:10px;color:#b3a6e8}
+.sp{width:18px;height:18px;border:2px solid;border-top-color:transparent;border-radius:50%;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.sp{animation:none}}
+.h{display:none!important}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">
+<symbol id="gf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></symbol>
+</svg>
+<h3><svg class="i"><use href="#gf"/></svg><span id="ht"></span></h3>
+<div class="al" id="ad"><i>!</i><div><b id="at"></b><u id="ab"></u></div></div>
+<div class="em h" id="em"><b id="et"></b><u id="eb"></u></div>
+<div class="qty" id="qty"><div class="cnt"><button id="mi">&minus;</button><b id="n"></b><button id="pl">+</button></div><div class="chips"><button id="c0"></button><button id="c1"></button><button id="c2"></button></div></div>
+<div class="hr h" id="hr"></div>
+<div class="row h" id="ir"><span id="il"></span><span id="ic"></span></div>
+<div class="row t" id="tr"><span id="tl"></span><span><span class="pc h" id="pc"></span><s class="h" id="sb"></s><span id="tv"></span><i class="h" id="ts">★</i></span></div>
+<div class="row h" id="iv"></div>
+<button class="m" id="m"><i class="sp h" id="m1"></i><span class="i h" id="m2"><svg class="i"><use href="#gf"/></svg></span><span id="mt"></span></button>
+<button class="s2 h" id="s2"></button>
+<script>
+var W=window.TelegramWidget,T={{TEXTS}},S={},R=0,Q=0,A=0,L=0,
+N={chg:['',T.c0,T.c1],lim:['',T.l0,T.l1],nopay:['',T.p0,T.p1],rate:['',T.r0,T.r1],err:['e',T.e0,T.e1],old:['',T.o0,T.o1]};
+function $(i){return document.getElementById(i)}
+function X(i,t){$(i).textContent=t}
+function V(i,on,e){e=$(i);e.className=e.className.replace(/(^| )h$/,'')+(on?'':' h')}
+function F(s){return s.replace(/\{(\w+)\}/g,function(_,k){return k=='t'&&S.fr?T.t1:S[k]})}
+function draw(){
+var k=S.s,n=S.n,o=S.o||[],i,e,f=S.fr,v=k=='inv',c=!v&&k!='none'&&k!='err'&&k!='old',a=N[S.note?'rate':k];
+L=k=='prep'?1:0;
+S.lf=Math.max(1,S.ex-(Date.now()/6e4|0));
+X('ht',v?T.v0:T.h);
+
+$('ad').className='al '+(a?a[0]:'h');
+if(a){X('at',a[1]);X('ab',S.m||F(a[2]))}
+V('em',k=='none');X('et',T.n0);X('eb',T.n1);
+$('qty').className=(L?'qty q':'qty')+(c?'':' h');
+X('n',n);$('mi').className=n<=S.mn?'o':'';$('pl').className=n>=S.mx?'o':'';
+for(i=0;i<3;i++){e=o[i];V('c'+i,!!e);if(e){X('c'+i,e[0]);$('c'+i).className=k=='lim'&&e[0]==n?'x':e[0]==n?'s':e[1]?'':'o'}}
+V('hr',c&&S.st!==undefined&&k!='lim');X('hr',F(T.i0));
+V('ir',v&&!!S.pc);X('il',T.i1);X('ic',S.pc||'');
+V('tr',c||v);X('tl',F(T.t0));
+V('pc',!!S.d);X('pc','−'+S.d+'%');V('sb',!!S.d);X('sb',S.b);
+X('tv',f?T.t1:S.t);V('ts',!f);
+V('iv',v);X('iv',F(T.i2));
+X('mt',v?T.pay:k=='prep'?T.m1:k=='old'?T.o2:k=='err'?T.rf:f?T.fr:T.buy);
+$('m').className=(k=='prep'?'m p':k=='lim'||k=='nopay'?'m d':f&&!v?'g':'m')+(k=='none'?' h':'');
+V('m1',k=='prep');V('m2',!!f&&!v&&k!='prep');
+V('s2',v||k=='none'||k=='nopay'||k=='prep');X('s2',v?T.ch:T.rf);
+}
+function put(s){if(s.r>=R){R=s.r;S=s;draw()}}
+function fail(){S={s:'err',r:R};draw()}
+function calm(){S.note=1;draw()}
+function go(c,bg){var t=Date.now();if(Q||(!bg&&t-A<1200))return;Q=1;A=t;
+W.request(c).then(function(r){Q=0;var d;try{d=JSON.parse(r.result)}catch(e){d={}}
+if(d.s){put(d);if(d.code=='busy')calm()}else fail()})
+.catch(function(e){Q=0;e=e&&e.code;if(e=='RATE_LIMITED'||e=='BUSY')calm();else fail()})}
+function set(n){go('v1:s:'+R+':'+n)}
+function chip(i){return function(){var e=(S.o||[])[i];if(e&&e[1]&&e[0]!=S.n&&!L)set(e[0])}}
+$('mi').onclick=function(){if(S.n>S.mn&&!L)set(S.n-1)};
+$('pl').onclick=function(){if(S.n<S.mx&&!L)set(S.n+1)};
+$('c0').onclick=chip(0);$('c1').onclick=chip(1);$('c2').onclick=chip(2);
+$('s2').onclick=function(){go(S.s=='inv'?'v1:s:'+R+':'+S.n:'v1:g:'+R)};
+$('m').onclick=function(){var k=S.s,x;
+if(k=='inv'){if(S.u)W.openTelegramLink(S.u);else go('v1:o');return}
+if(k=='old'){go('v1:n');return}
+if(k=='err'){go('v1:g:'+R);return}
+if(k!='sel'&&k!='chg')return;
+x=(Math.random()+1).toString(36).slice(2,10);
+go(S.fr?'v1:f:'+R+':'+S.n+':'+x:'v1:c:'+R+':'+S.n+':'+S.t+':'+x)};
+function seen(){var d;try{d=JSON.parse(W.chatData)}catch(e){d=0}if(d&&d.s)put(d)}
+W.onEvent('chatDataChanged',seen);
+seen();
+if(!S.s)S={s:'err',r:0};
+draw();
+go('v1:g:'+R,1);
+</script></body></html>

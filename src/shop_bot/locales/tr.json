@@ -54,7 +54,10 @@
     "⬅️ К переписке": "⬅️ Yazışmaya dön",
     "🏠 Главное меню": "🏠 Ana menü",
     "Перейти в поддержку": "Desteğe geç",
-    "Остаться": "Kal"
+    "Остаться": "Kal",
+    "Обычный экран": "Normal ekran",
+    "В меню": "Menü",
+    "Помощь по заказу": "Sipariş yardımı"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Bu promosyon kodunu zaten kullandınız.",
@@ -218,6 +221,33 @@
     "Не удалось открыть поддержку. Попробуйте позже.": "Destek açılamadı. Lütfen daha sonra deneyin.",
     "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Mesaj kaydedilemedi. Lütfen biraz sonra tekrar deneyin.",
     "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Metin, fotoğraf, video, dosya, sesli mesaj, ses dosyası veya çıkartma gönderin.",
-    "Откройте поддержку в личном чате бота.": "Desteği botla özel sohbette açın."
+    "Откройте поддержку в личном чате бота.": "Desteği botla özel sohbette açın.",
+    "Выберите количество видео": "Video sayısını seçin",
+    "Счёт готов": "Fatura hazır",
+    "Получить бесплатно": "Ücretsiz al",
+    "Оплатить": "Öde",
+    "Изменить количество": "Miktarı değiştir",
+    "Обновить": "Yenile",
+    "Готовим счёт…": "Fatura hazırlanıyor…",
+    "Итого: {n} видео": "Toplam: {n} video",
+    "В архиве доступно {st} видео": "Arşivde {st} video var",
+    "Промокод": "Promosyon kodu",
+    "Счёт №{iid} · действует {lf} мин": "Fatura no. {iid} · {lf} dk geçerli",
+    "Видео пока нет в наличии": "Henüz video yok",
+    "Загляните позже.": "Daha sonra tekrar bakın.",
+    "Условия изменились": "Koşullar değişti",
+    "Итого изменилось: теперь {t}. Нажмите ещё раз.": "Toplam değişti: şimdi {t}. Kontrol edip tekrar dokunun.",
+    "Столько нет": "O kadar yok",
+    "В архиве осталось {st} видео. Выберите меньше.": "Arşivde {st} video kaldı. Daha azını seçin.",
+    "Оплата звёздами недоступна": "Stars ile ödeme kullanılamıyor",
+    "Попробуйте позже или напишите в поддержку.": "Daha sonra deneyin veya desteğe yazın.",
+    "Слишком часто": "Çok hızlı",
+    "Подождите секунду и повторите.": "Bir saniye bekleyip tekrar deneyin.",
+    "Ничего не списано": "Hiçbir şey çekilmedi",
+    "Нет связи с ботом. Попробуйте ещё раз.": "Bota ulaşılamadı. Lütfen tekrar deneyin.",
+    "Карточка устарела": "Kart eskimiş",
+    "Откройте покупку заново.": "Miktarı seçmek için satın almayı yeniden açın.",
+    "Открыть покупку": "Satın almayı aç",
+    "🎬 Купить видео": "🎬 Video satın al"
   }
 }

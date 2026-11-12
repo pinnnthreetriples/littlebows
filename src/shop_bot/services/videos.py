@@ -125,6 +125,6 @@ KIND = Kind(
     quote=quote,
     deliver=deliver,
     screen=video_screen,
-    back="videos",
+    back="videos_classic",
     check=available,
 )

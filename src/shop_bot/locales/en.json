@@ -54,7 +54,10 @@
     "⬅️ К переписке": "⬅️ Conversation",
     "🏠 Главное меню": "🏠 Main menu",
     "Перейти в поддержку": "Switch to support",
-    "Остаться": "Stay"
+    "Остаться": "Stay",
+    "Обычный экран": "Standard screen",
+    "В меню": "Menu",
+    "Помощь по заказу": "Order help"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "You have already used this promo code.",
@@ -218,6 +221,33 @@
     "Не удалось открыть поддержку. Попробуйте позже.": "Could not open support. Please try later.",
     "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Could not save the message. Please try again a little later.",
     "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Send text, a photo, video, file, voice message, audio or sticker.",
-    "Откройте поддержку в личном чате бота.": "Open support in a private chat with the bot."
+    "Откройте поддержку в личном чате бота.": "Open support in a private chat with the bot.",
+    "Выберите количество видео": "Choose how many videos",
+    "Счёт готов": "Invoice ready",
+    "Получить бесплатно": "Get for free",
+    "Оплатить": "Pay",
+    "Изменить количество": "Change quantity",
+    "Обновить": "Refresh",
+    "Готовим счёт…": "Preparing invoice…",
+    "Итого: {n} видео": "Total: {n} videos",
+    "В архиве доступно {st} видео": "{st} videos in the archive",
+    "Промокод": "Promo code",
+    "Счёт №{iid} · действует {lf} мин": "Invoice #{iid} · valid {lf} min",
+    "Видео пока нет в наличии": "No videos in stock yet",
+    "Загляните позже.": "Check back later.",
+    "Условия изменились": "Terms changed",
+    "Итого изменилось: теперь {t}. Нажмите ещё раз.": "The total changed: now {t}. Check and tap again.",
+    "Столько нет": "Not that many",
+    "В архиве осталось {st} видео. Выберите меньше.": "Only {st} videos left in the archive. Choose fewer.",
+    "Оплата звёздами недоступна": "Payment with Stars is unavailable",
+    "Попробуйте позже или напишите в поддержку.": "Try later or contact support.",
+    "Слишком часто": "Too fast",
+    "Подождите секунду и повторите.": "Wait a second and try again.",
+    "Ничего не списано": "Nothing was charged",
+    "Нет связи с ботом. Попробуйте ещё раз.": "Could not reach the bot. Please try again.",
+    "Карточка устарела": "This card is outdated",
+    "Откройте покупку заново.": "Open the purchase again to choose the quantity.",
+    "Открыть покупку": "Open purchase",
+    "🎬 Купить видео": "🎬 Buy videos"
   }
 }

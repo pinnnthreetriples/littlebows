@@ -34,6 +34,9 @@ class User(Base):
     # last one sent (at most one a day).
     luck_reminder: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     luck_reminded_on: Mapped[str | None] = mapped_column(String(10))
+    # «Обычный экран» under the video widget: "classic" keeps the buyer off the widget; None lets
+    # the settings decide (services/widgets/entry.py).
+    video_ui: Mapped[str | None] = mapped_column(String(8))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
