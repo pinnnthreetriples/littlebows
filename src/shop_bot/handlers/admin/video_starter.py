@@ -1,12 +1,13 @@
-"""A compact admin editor for the shared starter offer."""
+"""The owner's editor of the shared beginners' offer: channel, count and order of the videos."""
 
 from functools import partial
 from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
+from shop_bot.handlers.admin.common import finish_input, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
+from shop_bot.handlers.admin.video_channel_info import channel_input
 from shop_bot.handlers.admin.video_channels import set_channel
 from shop_bot.handlers.admin.video_starter_inputs import (
     editing,
@@ -16,6 +17,13 @@ from shop_bot.handlers.admin.video_starter_inputs import (
     sequence_text,
     validate,
 )
+from shop_bot.handlers.admin.video_starter_view import (
+    counts,
+    load,
+    orders,
+    overview,
+    route,
+)
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
@@ -23,80 +31,27 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
-from shop_bot.services.video_starter import verified
+from shop_bot.services.video_starter_scan import ready_videos
 
+COUNT_MAX = 1000
 PROMPTS = {
-    "channel": "Пришлите ID второго закрытого канала: -100… или @username. "
-    "Добавьте бота в канал. При смене канала подборка выключится; уже начатые сохранятся. "
-    "0 — отключить канал.",
-    "count": "Сколько первых полученных видео выдавать по подборке? Целое число от 1 до 1000. "
-    "Изменение действует только для тех, кто ещё не получал видео.",
-    "order": "Пришлите номера постов второго канала в нужном порядке через пробел или запятую, "
+    "channel": "Перешлите сюда любой пост из канала новичков или пришлите его ID: -100… либо "
+    "@username. Бот должен быть администратором канала. При смене канала подборка выключится, "
+    "порядок очистится; уже начатые подборки покупателей сохранятся. 0 — отключить канал.",
+    "count": "Сколько первых полученных видео выдавать по подборке? Целое число от 1 до "
+    f"{COUNT_MAX}. Изменение действует только для тех, кто ещё не получал видео.",
+    "order": "Пришлите номера постов канала новичков в нужном порядке через пробел или запятую, "
     "например: 12, 7, 25, 9, 18. Можно ссылки на посты, по одной на строку. "
     "Сначала добавьте видео через «Добавить видео». Для длинного списка можно .txt-файл. "
-    "0 — очистить последовательность.",
-    "import": "Перешлите видео из второго канала или пришлите ссылки на его посты. "
+    "0 — очистить порядок.",
+    "import": "Перешлите видео из канала новичков или пришлите ссылки на его посты. "
     "Можно диапазон: https://t.me/c/12345/ 1-20. Пересылка сохраняет файл для надёжной доставки. "
-    "После импорта задайте порядок; новые посты не добавляются в последовательность сами.",
+    "После импорта нажмите «📋 Порядок → Добавить новые»: сами новые посты в порядок не попадают.",
 }
 
 
-def route(action: str = "list", page: int = 1, item_id: int = 0) -> str:
-    return adm("video_starter", action, page=page, item_id=item_id)
-
-
 async def card(ctx: Ctx, note: str = "") -> Rendered:
-    settings = ctx.uow.settings
-    enabled = await settings.get_bool(ENABLED)
-    count = await settings.get_int(COUNT)
-    links = await ctx.uow.video_starter.sequence()
-    inventory = await ctx.uow.video_starter.inventory()
-    numbers = await ctx.uow.video_starter.post_numbers(links)
-    lines = [
-        f"🌱 Первые видео · {'включено' if enabled else 'выключено'}",
-        "",
-        f"📺 Второй канал: {await settings.get(CHANNEL) or 'не выбран'}",
-        f"🔢 Первых видео: {count}",
-        f"📦 Видео канала: {len(inventory)} · в последовательности: {len(links)}",
-        "",
-        "Только для тех, кто ещё не получал видео. При первой оплате или выдаче количество и порядок "
-        "сохраняются для человека. Покупки и подарки расходуют одну подборку. Далее — обычный архив.",
-        "Покупатель получает обычные сообщения магазина без названия подборки и канала.",
-    ]
-    for n, link in enumerate(links[:10], 1):
-        lines.append(
-            f"{n}. Пост №{numbers.get(link.id, link.id)}"
-            + (" · недоступен" if not link.active else "")
-        )
-    if len(links) > 10:
-        lines.append(f"… ещё {len(links) - 10}; полный порядок — в редакторе.")
-    if (
-        len(links) < count
-        or any(not v.active for v in links[:count])
-        or not verified(links[:count])
-    ):
-        lines.append(
-            "⚠️ Заполните первые позиции активными видео и передайте боту сами видео для проверки повторов."
-        )
-    return panel("\n".join([note, *lines]).strip(), card_rows(enabled, count))
-
-
-def card_rows(enabled: bool, count: int) -> Rows:
-    rows: Rows = [
-        [cb("⏸ Выключить" if enabled else "▶️ Включить", route("toggle"))],
-        [cb("📺 Второй канал", route("channel")), cb(f"🔢 Количество: {count}", route("count"))],
-        [
-            cb("2", route("preset", item_id=2)),
-            cb("5", route("preset", item_id=5)),
-            cb("6", route("preset", item_id=6)),
-        ],
-        [cb("7", route("preset", item_id=7)), cb("8", route("preset", item_id=8))],
-        [cb("↕️ Задать порядок", route("order")), cb("📋 Видео канала", route("inventory"))],
-        [cb("➕ Добавить видео", route("import"), "success")],
-        [cb("📺 Оба канала", adm("video_sources"))],
-        [cb("⬅️ К видео", adm("videos"))],
-    ]
-    return rows
+    return overview(await load(ctx), note)
 
 
 async def inventory_panel(ctx: Ctx, page: int) -> Rendered:
@@ -114,46 +69,84 @@ async def inventory_panel(ctx: Ctx, page: int) -> Rendered:
     rows.append(
         [cb("◀️", route("inventory", page=page - 1)), cb("▶️", route("inventory", page=page + 1))]
     )
-    rows.append([cb("⬅️ К подборке", route())])
-    text = f"📋 Видео второго канала · {page}/{pages}\nНажимайте ➕ в нужном порядке. "
-    text += "Отмеченные видео уже в последовательности; изменить её можно через «Задать порядок»."
+    rows.append([cb("⬅️ К порядку", route("orders"))])
+    text = f"📋 Видео канала новичков · {page}/{pages}\nНажимайте ➕ в нужном порядке. "
+    text += "Отмеченные видео уже в порядке; изменить его можно через «Ввести вручную»."
     return panel(text, rows)
+
+
+async def prompt(ctx: Ctx, action: str) -> Rendered:
+    text = PROMPTS[action]
+    if action == "channel":
+        text += f"\nСейчас: {await ctx.uow.settings.get(CHANNEL) or 'не подключён'}"
+    if action == "order":
+        links = await ctx.uow.video_starter.sequence()
+        numbers = await ctx.uow.video_starter.post_numbers(links[:100])
+        order = [str(numbers.get(v.id, v.id)) for v in links[:100]]
+        text += "\nСейчас: " + (", ".join(order) or "пусто")
+        if len(links) > 100:
+            text += f" … всего {len(links)} позиций."
+    return await ask(ctx, "video_starter", text, route(), action=action)
 
 
 @section("video_starter")
 async def starter_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    if data.action == "toggle":
-        await toggle(ctx)
-    elif data.action == "preset":
-        if data.item_id not in (2, 5, 6, 7, 8):
-            raise Notice("Выберите количество кнопкой или введите своё.")
-        await change_count(ctx, data.item_id)
-    elif data.action in PROMPTS:
-        text = PROMPTS[data.action]
-        if data.action == "order":
-            links = await ctx.uow.video_starter.sequence()
-            numbers = await ctx.uow.video_starter.post_numbers(links[:100])
-            order = [str(numbers.get(v.id, v.id)) for v in links[:100]]
-            text += "\nСейчас: " + (", ".join(order) or "пусто")
-            if len(links) > 100:
-                text += f" … всего {len(links)} позиций."
-        return await ask(ctx, "video_starter", text, route(), action=data.action)
-    elif data.action == "append":
-        await append_video(ctx, data.item_id)
+    action = data.action
+    if action in PROMPTS:
+        return await prompt(ctx, action)
+    if action in SCREENS:
+        return await SCREENS[action](ctx, data)
+    if action in ACTIONS:
+        note = await ACTIONS[action](ctx, data)
         await ctx.uow.commit()
-        return await inventory_panel(ctx, data.page)
-    elif data.action == "inventory":
-        return await inventory_panel(ctx, data.page)
-    await ctx.uow.commit()
+        if action in ORDER_ACTIONS:
+            return await orders_screen(ctx, data, note)
+        return await card(ctx, note)
     return await card(ctx)
 
 
-async def toggle(ctx: Ctx) -> None:
+async def counts_screen(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return counts(await load(ctx))
+
+
+async def orders_screen(ctx: Ctx, _data: AdmCb, note: str = "") -> Rendered:
+    screen = orders(await load(ctx))
+    return Rendered(text=f"{note}\n\n{screen.text}" if note else screen.text, rows=screen.rows)
+
+
+async def inventory_screen(ctx: Ctx, data: AdmCb) -> Rendered:
+    return await inventory_panel(ctx, data.page)
+
+
+async def scan_screen(ctx: Ctx, _data: AdmCb) -> Rendered:
+    offer = await load(ctx)
+    found = offer.scan
+    note = f"🔄 Проверено: найдено видео — {found.total}, готовы к выдаче — {found.ready}."
+    return overview(offer, note)
+
+
+async def append_screen(ctx: Ctx, data: AdmCb) -> Rendered:
+    await append_video(ctx, data.item_id)
+    await ctx.uow.commit()
+    return await inventory_panel(ctx, data.page)
+
+
+SCREENS = {
+    "counts": counts_screen,
+    "orders": orders_screen,
+    "inventory": inventory_screen,
+    "scan": scan_screen,
+    "append": append_screen,
+}
+
+
+async def toggle(ctx: Ctx, _data: AdmCb) -> str:
     async with editing(ctx):
         enabled = await ctx.uow.settings.get_bool(ENABLED)
         if not enabled:
             await validate(ctx, await ctx.uow.video_starter.sequence())
         await ctx.uow.settings.set(ENABLED, "0" if enabled else "1")
+    return "✅ Подборка выключена." if enabled else "✅ Подборка включена."
 
 
 async def append_video(ctx: Ctx, item_id: int) -> None:
@@ -173,10 +166,64 @@ async def change_count(ctx: Ctx, count: int) -> None:
         await ctx.uow.settings.set(COUNT, str(count))
 
 
+async def preset(ctx: Ctx, data: AdmCb) -> str:
+    if not 1 <= data.item_id <= COUNT_MAX:
+        raise Notice("Выберите количество кнопкой или введите своё.")
+    await change_count(ctx, data.item_id)
+    return f"✅ Первых видео: {data.item_id}."
+
+
 async def save_count(ctx: Ctx, raw: str) -> None:
-    if not raw.isdecimal() or len(raw) > 4 or not 1 <= int(raw) <= 1000:
-        raise Notice("Нужно целое число от 1 до 1000.")
+    if not raw.isdecimal() or len(raw) > 4 or not 1 <= int(raw) <= COUNT_MAX:
+        raise Notice(f"Нужно целое число от 1 до {COUNT_MAX}.")
     await change_count(ctx, int(raw))
+
+
+async def fill_order(ctx: Ctx, *, keep: bool) -> int:
+    """The order is the ready videos of the channel by post number, after the kept ones."""
+    async with editing(ctx):
+        inventory = await ctx.uow.video_starter.inventory()
+        numbers = await ctx.uow.video_starter.post_numbers(inventory)
+        current = await ctx.uow.video_starter.sequence() if keep else []
+        placed = {v.id for v in current}
+        fresh = [v for v in ready_videos(inventory, numbers) if v.id not in placed]
+        if not fresh:
+            raise Notice(
+                "Все готовые видео канала уже в порядке."
+                if keep and current
+                else "В канале нет готовых видео. Опубликуйте их или перешлите посты боту."
+            )
+        links = [*current, *fresh]
+        if await ctx.uow.settings.get_bool(ENABLED):
+            await validate(ctx, links)
+        await ctx.uow.video_starter.set_sequence(links)
+        return len(links)
+
+
+async def autofill(ctx: Ctx, _data: AdmCb) -> str:
+    return f"✅ Порядок по номерам постов: {await fill_order(ctx, keep=False)} поз."
+
+
+async def extend(ctx: Ctx, _data: AdmCb) -> str:
+    return f"✅ Новые видео добавлены в конец: всего {await fill_order(ctx, keep=True)} поз."
+
+
+async def clear(ctx: Ctx, _data: AdmCb) -> str:
+    async with editing(ctx):
+        if await ctx.uow.settings.get_bool(ENABLED):
+            raise Notice("Сначала выключите подборку.")
+        await ctx.uow.video_starter.set_sequence([])
+    return "✅ Порядок очищен."
+
+
+ORDER_ACTIONS = ("autofill", "extend", "clear")
+ACTIONS = {
+    "toggle": toggle,
+    "preset": preset,
+    "autofill": autofill,
+    "extend": extend,
+    "clear": clear,
+}
 
 
 async def save_order(ctx: Ctx, raw: str) -> None:
@@ -193,6 +240,12 @@ INPUT_HANDLERS = {
     "count": save_count,
     "order": save_order,
 }
+
+
+async def read_input(ctx: Ctx, message: Message, action: str) -> str:
+    if action == "order":
+        return await sequence_text(ctx, message)
+    return channel_input(message) if action == "channel" else (message.text or "").strip()
 
 
 @on_input("video_starter")
@@ -213,8 +266,7 @@ async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     handler = INPUT_HANDLERS.get(action)
     if handler is None:
         raise Notice("Откройте настройки первых видео заново.")
-    raw = await sequence_text(ctx, message) if action == "order" else (message.text or "").strip()
-    await handler(ctx, raw)
+    await handler(ctx, await read_input(ctx, message, action))
     await ctx.uow.commit()
     await finish_input(ctx)
     await show(message, await card(ctx, "✅ Сохранено."), ctx.bot)

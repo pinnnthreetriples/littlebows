@@ -36,12 +36,12 @@ async def test_settings_expose_both_replaceable_channels_and_explicit_role_swap(
         assert await uow.settings.get(CHANNEL_KEY) == START
         assert await uow.settings.get(CHANNEL) == MAIN
         assert not await uow.settings.get_bool(ENABLED)
-    await admin.press("📺 Основной канал")
+    await admin.press("✏️ Изменить основной")
     await admin.say("-1007777777777")
-    assert "Основной: -1007777777777" in admin.text()
-    await admin.press("🌱 Канал новичков")
+    assert "«Channel» · -1007777777777" in admin.text()
+    await admin.press("✏️ Изменить новичков")
     await admin.say("-1008888888888")
-    assert "Для новичков: -1008888888888" in admin.text()
+    assert "«Channel» · -1008888888888" in admin.text()
 
 
 async def test_missing_source_and_identical_channel_are_refused(admin, bot, monkeypatch):
@@ -52,9 +52,9 @@ async def test_missing_source_and_identical_channel_are_refused(admin, bot, monk
     await open_sources(admin)
     await admin.press("🔁 Поменять местами")
     assert "подключите оба канала" in admin.alerts()[-1]
-    await admin.press("📺 Основной канал")
+    await admin.press("➕ Подключить основной")
     await admin.say(MAIN)
-    await admin.press("🌱 Канал новичков")
+    await admin.press("➕ Подключить новичков")
     await admin.say(MAIN)
     assert "отличный от основного" in admin.text()
 
