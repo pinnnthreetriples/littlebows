@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from aiogram.types import Message
 
 from shop_bot.db.models.videos import VideoLink
-from shop_bot.handlers.admin.videos import _cache_forwarded, _links
+from shop_bot.handlers.admin.video_archive import _cache_forwarded, _links
 from shop_bot.handlers.context import Ctx
 from shop_bot.repos.video_starter import CHANNEL, COUNT
 from shop_bot.services.channel_posts import parse_post, resolve_channel_urls
@@ -17,7 +17,7 @@ from shop_bot.services.video_starter import verified
 
 async def validate(ctx: Ctx, links: list[VideoLink], count: int | None = None) -> None:
     if not await ctx.uow.settings.get(CHANNEL):
-        raise Notice("Сначала подключите второй канал.")
+        raise Notice("Сначала подключите канал новичков: «Видео › Каналы».")
     count = count if count is not None else await ctx.uow.settings.get_int(COUNT)
     if count < 1 or len(links) < count or any(not v.active for v in links[:count]):
         raise Notice(f"Добавьте и расставьте не менее {count} активных видео.")
@@ -44,9 +44,9 @@ async def editing(ctx: Ctx) -> AsyncGenerator[None]:
 
 def check_channel(channel: str, urls: list[str]) -> None:
     if not channel:
-        raise Notice("Сначала подключите второй канал.")
+        raise Notice("Сначала подключите канал новичков: «Видео › Каналы».")
     if any(not (post := parse_post(url)) or str(post[0]) != channel for url in urls):
-        raise Notice("Все видео должны быть из выбранного второго канала.")
+        raise Notice("Все видео должны быть из канала новичков.")
 
 
 async def unchanged(ctx: Ctx, expected: str, urls: list[str]) -> None:

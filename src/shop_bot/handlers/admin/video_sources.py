@@ -1,4 +1,4 @@
-"""Manage both source channels together, including an explicit, stale-safe role swap."""
+"""«🎬 Видео › Каналы»: the one place that sets both source channels, and the stale-safe role swap."""
 
 import hashlib
 from typing import Any
@@ -13,11 +13,10 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
+from shop_bot.repos.video_starter import CHANNEL
 from shop_bot.services.channel_posts import CHANNEL_KEY
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered
-from shop_bot.services.video_starter_scan import has_file
 
 
 async def sources(ctx: Ctx) -> tuple[str, str]:
@@ -31,45 +30,27 @@ def fingerprint(values: tuple[str, str]) -> str:
 async def card(ctx: Ctx, note: str = "") -> Rendered:
     main, starter = await sources(ctx)
     main_info, starter_info = await channel_info(ctx, main), await channel_info(ctx, starter)
-    inventory = await ctx.uow.video_starter.inventory()
-    ready = sum(1 for v in inventory if v.active and has_file(v))
-    enabled = await ctx.uow.settings.get_bool(ENABLED)
-    count = await ctx.uow.settings.get_int(COUNT)
     lines = [
-        f"{note}📺 Каналы видео",
+        f"{note}🎬 Видео › Каналы",
         "",
-        "1️⃣ Основной канал — обычная продажа",
+        "1️⃣ Основной · обычная продажа",
         f"📺 {main_info.name}",
         *filter(None, [main_info.access]),
-        f"📦 Видео в архиве: {await ctx.uow.videos.count()}",
         "",
-        "2️⃣ Канал новичков — первые покупки",
+        "2️⃣ Новичков · первые покупки",
         f"📺 {starter_info.name}",
         *filter(None, [starter_info.access]),
-        f"🌱 Видео в канале: {len(inventory)} · готовы к выдаче: {ready}",
-        f"Первых видео новичку: {count} · подборка {'включена' if enabled else 'выключена'}",
         "",
-        "Первые N видео — общая очередь покупок, выигрышей и подарков, дальше — обычный "
-        "архив. При замене канала новичков его прежние видео сохраняются для начатых "
-        "подборок и не уходят в обычную продажу; чтобы продавать их, назначьте прежний "
-        "канал основным. «Поменять местами» делает это за один шаг.",
+        "Каналы меняются только здесь. Прежние видео канала новичков остаются у начатых "
+        "подборок; «Поменять местами» назначает его основным за один шаг.",
     ]
     rows = [
         [
-            cb(
-                "✏️ Изменить основной" if main else "➕ Подключить основной",
-                adm("video_sources", "main"),
-            )
-        ],
-        [
-            cb(
-                "✏️ Изменить новичков" if starter else "➕ Подключить новичков",
-                adm("video_sources", "starter"),
-            )
+            cb("✏️ Основной", adm("video_sources", "main")),
+            cb("✏️ Новичков", adm("video_sources", "starter")),
         ],
         [cb("🔁 Поменять местами", adm("video_sources", "swap"))],
-        [cb("🌱 Настроить первые видео", adm("video_starter"))],
-        [cb("⬅️ К видео", adm("videos"))],
+        [cb("⬅️ Видео", adm("videos"))],
     ]
     return panel("\n".join(lines), rows)
 
@@ -79,7 +60,7 @@ async def swap_panel(ctx: Ctx) -> Rendered:
     if not all(values):
         raise Notice("Сначала подключите оба канала.")
     text = (
-        f"🔁 Поменять каналы местами?\n\nОсновной станет: {values[1]}\n"
+        f"🎬 Видео › Каналы › Обмен\n\n🔁 Поменять каналы местами?\n\nОсновной станет: {values[1]}\n"
         f"Канал новичков станет: {values[0]}\n\n"
         "Новая стартовая подборка выключится: задайте порядок видео нового канала "
         "и включите её. Уже начатые подборки сохранятся; "
@@ -101,7 +82,7 @@ async def sources_section(ctx: Ctx, data: AdmCb) -> Rendered:
         title = "основного канала" if data.action == "main" else "канала новичков"
         prompt = (
             f"Перешлите сюда любой пост из {title} или пришлите его ID: -100… либо @username. "
-            "Бот должен быть администратором канала. 0 — отключить захват новых постов. "
+            "Бот должен быть администратором канала. 0 — отключить канал. "
             "При смене канала новичков подборка выключится; уже начатые сохранятся."
         )
         return await ask(ctx, "video_source", prompt, adm("video_sources"), key=key)

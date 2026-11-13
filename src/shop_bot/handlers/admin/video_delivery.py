@@ -15,7 +15,7 @@ async def delivery_panel(ctx: Ctx, data: AdmCb) -> Rendered:
         if confirmation is not None:
             return confirmation
     rows: Rows = []
-    text = ["🚚 Доставка видео"]
+    text = ["🎬 Видео › Доставка"]
     counts = await ctx.uow.deliveries.summary()
     text.append(
         f"Ожидают: {counts.get('pending', 0)} · отправляются: {counts.get('sending', 0)} · "
