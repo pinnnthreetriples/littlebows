@@ -14,17 +14,10 @@
     "full_access_owned": "✅ Already purchased. Your archive link:",
     "full_access_bought": "✅ Thank you for your purchase! Your archive link:",
     "archive": "📂MY ARCHIVE📂",
-    "support": "💬 Support\n\nAsk a question here. Replies arrive in this bot and your conversation is saved in this section.",
-    "support_sent": "✅ Message saved and submitted to support. Send another message or tap “Done”.",
+    "support": "💬 Support\n\nHave a question or a problem? Write to our manager.",
     "tries": "🎟 Game tries\n\nEvery day each game has one free try; it renews at 00:00 Moscow time. Bought tries work in any game and never expire.\n\nHow many tries do you want to buy?",
     "tries_bought": "✅ Tries added!",
-    "luck_reminder": "🍀 Your free try is available again",
-    "support_write": "Write your question. You can send several messages, photos, videos or files. Tap “Done” when finished.\n\nSent messages are saved by support. Send corrections in a new message.",
-    "support_history": "📜 Conversation with support",
-    "support_entry": "💬 Conversation message",
-    "support_switch": "You are entering information in another section. Switch to support? The previous input will end. Completed actions will be kept.",
-    "support_stay": "You stayed in the previous section. Continue entering information or use /cancel to leave.",
-    "support_error": "Message not accepted. Correct it and send it again."
+    "luck_reminder": "🍀 Your free try is available again"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -47,14 +40,7 @@
     "🔄 Обновить": "🔄 Refresh",
     "🎟 Купить попытки": "🎟 Buy tries",
     "🍀 К играм": "🍀 To the games",
-    "✍️ Задать вопрос": "✍️ Ask a question",
-    "📜 История": "📜 History",
-    "✅ Готово": "✅ Done",
-    "Отмена": "Cancel",
-    "⬅️ К переписке": "⬅️ Conversation",
-    "🏠 Главное меню": "🏠 Main menu",
-    "Перейти в поддержку": "Switch to support",
-    "Остаться": "Stay"
+    "✉️ Написать менеджеру": "✉️ Write to the manager"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "You have already used this promo code.",
@@ -196,29 +182,6 @@
     "Готовим ваше видео…": "Preparing your video…",
     "🎬 Видео №{number}": "🎬 Video #{number}",
     "Видео временно недоступно. Обратитесь в поддержку.": "The video is temporarily unavailable. Please contact support.",
-    "🎬 Ваше видео": "🎬 Your video",
-    "Вы": "You",
-    "Поддержка": "Support",
-    "Вложение: {kind}": "Attachment: {kind}",
-    "Ожидает ответа поддержки": "Waiting for support",
-    "Поддержка ответила": "Support replied",
-    "Вопрос решён. Если нужна помощь, задайте новый вопрос.": "Question resolved. Ask a new question if you need help.",
-    "Предыдущие сообщения": "Previous messages",
-    "К последним": "Latest messages",
-    "Открыть сообщение #{id}": "Open message #{id}",
-    "Открыть полный текст": "Open full text",
-    "Открыть вложение #{id}": "Open attachment #{id}",
-    "Сообщение недоступно.": "Message unavailable.",
-    "Вложение недоступно.": "Attachment unavailable.",
-    "После перехода отправьте сообщение ещё раз.": "Send your message again after switching.",
-    "Поддержка временно недоступна. Попробуйте позже.": "Support is temporarily unavailable. Please try later.",
-    "↩️ Ответить": "↩️ Reply",
-    "📜 Переписка": "📜 Conversation",
-    "💬 Поддержка": "💬 Support",
-    "Слишком много сообщений. Пожалуйста, попробуйте позже.": "Too many messages. Please try again later.",
-    "Не удалось открыть поддержку. Попробуйте позже.": "Could not open support. Please try later.",
-    "Не удалось сохранить сообщение. Попробуйте ещё раз чуть позже.": "Could not save the message. Please try again a little later.",
-    "Отправьте текст, фото, видео, файл, голосовое сообщение, аудио или стикер.": "Send text, a photo, video, file, voice message, audio or sticker.",
-    "Откройте поддержку в личном чате бота.": "Open support in a private chat with the bot."
+    "🎬 Ваше видео": "🎬 Your video"
   }
 }

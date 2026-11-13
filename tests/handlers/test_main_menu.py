@@ -1,22 +1,15 @@
-"""The main menu under the chat: every key, the archive (empty state, pages), the support message."""
+"""The main menu under the chat: every key, the archive (empty state, pages), the support screen."""
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.content import Button, Screen
 from shop_bot.handlers.user.archive import PER_PAGE
-from shop_bot.repos.uow import Uow
-from shop_bot.services.support_dispatch import dispatch_once
-from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
+from tests.handlers.harness import USER_ID, Chatter
 from tests.handlers.video_helpers import give_links
 
+MANAGER = "https://t.me/manager"
 EMPTY = "У тебя пока нет личного архива. Купи первое видео — и он создастся автоматически."
-
-
-def _calls(chatter: Chatter, name: str, chat_id: int) -> list:
-    return [
-        c
-        for c in chatter.session.calls
-        if type(c).__name__ == name and getattr(c, "chat_id", None) == chat_id
-    ]
 
 
 async def test_full_access_is_a_placeholder_with_a_way_back(client: Chatter) -> None:
@@ -41,15 +34,6 @@ async def test_language_key_opens_the_picker_and_the_menu_returns(client: Chatte
     assert "🇬🇧 English" in client.buttons() and "🇷🇺 Русский" in client.buttons()
     await client.press("🇷🇺 Русский")
     assert client.menu()[2] == ["🌐 EN / RU", "💬 Поддержка"]
-
-
-async def test_a_key_works_in_the_middle_of_another_step(client: Chatter) -> None:
-    await client.say("/start")
-    await client.tap("💬 Поддержка")  # the next message would be a question
-    await client.tap("💎 Полный доступ")
-    assert client.text().startswith("💎 Полный доступ")
-    await client.say("просто текст")
-    assert not _calls(client, "CopyMessage", ADMIN_ID)  # it was not taken for a question
 
 
 async def test_the_key_of_another_language_still_works(client: Chatter) -> None:
@@ -113,64 +97,41 @@ async def test_a_long_archive_is_paged_and_refresh_keeps_the_page(
     assert len(client.text()) < 4096
 
 
-async def test_the_support_message_goes_to_the_admins(
+async def _set_manager(maker: async_sessionmaker, url: str) -> None:
+    async with maker() as session:
+        button = await session.scalar(
+            select(Button)
+            .join(Screen)
+            .where(Screen.key == "support", Button.action.startswith("url:"))
+        )
+        assert button is not None
+        button.action = f"url:{url}"
+        await session.commit()
+
+
+async def test_support_is_a_link_to_the_manager_with_a_way_back(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _set_manager(sessionmaker, MANAGER)
+    await client.say("/start")
+    await client.tap("💬 Поддержка")
+    assert client.text() == "💬 Поддержка\n\nЕсть вопрос или проблема? Напишите нашему менеджеру."
+    assert client.buttons() == ["✉️ Написать менеджеру", "Назад"]
+    assert client.markup().inline_keyboard[0][0].url == MANAGER
+    await client.press("Назад")
+    assert client.menu()[0] == ["🎬 Купить видео", "🍀 Зона удачи"]
+
+
+async def test_support_hides_the_link_button_until_the_owner_sets_the_manager(
     client: Chatter,
-    admin: Chatter,
-    sessionmaker: async_sessionmaker,
-    config,
 ) -> None:
     await client.say("/start")
     await client.tap("💬 Поддержка")
-    assert "✍️ Задать вопрос" in client.buttons()
-    await client.press("✍️ Задать вопрос")
-    await client.say("Не пришло видео", message_id=77)
-    assert client.text().startswith("✅ Сообщение сохранено")
-    assert "✅ Готово" in client.buttons()
-    await dispatch_once(client.bot, sessionmaker, config)
-    header = _calls(client, "SendMessage", ADMIN_ID)[-1]
-    assert "tester" in (header.text or "") and "Не пришло видео" in (header.text or "")
-    assert "support_" in header.reply_markup.inline_keyboard[0][0].url
-    await client.say("ещё текст", message_id=78)
-    async with sessionmaker() as session:
-        uow = Uow(session)
-        thread = await uow.support.thread_for_user(USER_ID)
-        messages = await uow.support.history(thread.id, client=True)
-        assert [row.text for row in messages] == ["ещё текст", "Не пришло видео"]
-    await client.press("✅ Готово")
-    assert "Не пришло видео" in client.text()
+    assert client.buttons() == ["Назад"]
 
 
-async def test_a_photo_is_a_support_message_too(
-    client: Chatter,
-    sessionmaker: async_sessionmaker,
-) -> None:
+async def test_a_message_sent_to_support_is_not_taken_for_a_question(client: Chatter) -> None:
     await client.say("/start")
     await client.tap("💬 Поддержка")
-    await client.press("✍️ Задать вопрос")
-    await client.send_photo("p1")
-    async with sessionmaker() as session:
-        uow = Uow(session)
-        thread = await uow.support.thread_for_user(USER_ID)
-        (row,) = await uow.support.history(thread.id, client=True)
-        (attachment,) = await uow.support.attachments(row.id)
-        assert attachment.file_id == "p1"
-
-
-async def test_support_can_be_cancelled(client: Chatter) -> None:
-    await client.say("/start")
-    await client.tap("💬 Поддержка")
-    await client.press("✍️ Задать вопрос")
-    await client.say("/cancel")
-    assert client.text().startswith("Добро пожаловать")
-    await client.say("текст после отмены")
-    assert not _calls(client, "CopyMessage", ADMIN_ID)
-
-
-async def test_support_back_button_leaves_the_state(client: Chatter) -> None:
-    await client.say("/start")
-    await client.tap("💬 Поддержка")
-    await client.press("✍️ Задать вопрос")
-    await client.press("Отмена")
-    assert "✍️ Задать вопрос" in client.buttons()
-    await client.say("текст после возврата")
-    assert not _calls(client, "CopyMessage", ADMIN_ID)
+    await client.say("Не пришло видео")
+    assert client.text() == "Пользуйтесь кнопками под сообщениями или нажмите /start."

@@ -25,7 +25,7 @@ def test_sections_of_the_bot_are_buttons_that_call_the_bot() -> None:
     rows = lb.rows([{"preset": "videos"}, {"preset": "support"}, {"preset": "main"}], URL)
     assert [r[0].callback for r in rows] == [
         SysCb(name="videos").pack(),
-        SysCb(name="support").pack(),
+        NavCb(key="support").pack(),
         NavCb(key="main").pack(),
     ]
 

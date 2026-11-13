@@ -21,7 +21,7 @@ def test_the_migration_holds_the_seeded_order() -> None:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     seeded = [
-        (r, p, b["action"])
+        (r, p, b["action"].replace("screen:support", "sys:support"))  # see t4supportsimple
         for r, row in enumerate(SCREENS["main"]["rows"])
         for p, b in enumerate(row)
     ]

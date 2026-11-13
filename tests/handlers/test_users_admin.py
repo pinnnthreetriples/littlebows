@@ -3,11 +3,8 @@
 from sqlalchemy import select
 
 from shop_bot.db.models.shop import User
-from shop_bot.db.models.support import SupportDraft, SupportMessage
-from shop_bot.handlers.admin.support_panels import support_cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb
 from shop_bot.repos.uow import Uow
-from shop_bot.services.support_dispatch import dispatch_once
 from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
 from tests.handlers.video_helpers import LINK, buy_video, give_links
 
@@ -86,9 +83,7 @@ async def test_the_card_shows_language_purchases_videos_tries_and_reminder(
     assert "🎬 Видео в архиве: 1" in text and "🍀 Попыток на счёте: 5" in text
     assert "(выиграно и подарено: 2, куплено: 3)" in text
     assert "🔔 Напоминание об играх: выкл" in text and "✅ может пользоваться ботом" in text
-    assert {"🎬 Выдать видео", "🍀 Выдать попытки", "💬 Написать", "📂 Архив"} <= set(
-        admin.buttons()
-    )
+    assert {"🎬 Выдать видео", "🍀 Выдать попытки", "📂 Архив"} <= set(admin.buttons())
     assert "🚫 Заблокировать" in admin.buttons()
 
 
@@ -129,40 +124,6 @@ async def test_give_tries_adds_them_and_tells_the_user(
         user = await session.get(User, USER_ID)
         assert user is not None and (user.bonus_tries, user.game_tries) == (5, 0)  # a gift: won
     assert "🍀 Попыток в подарок: 5" in await _sent_to(admin, USER_ID)
-
-
-async def test_send_a_message_to_the_user(
-    admin: Chatter, client: Chatter, sessionmaker, bot, config
-) -> None:
-    await _open_card(admin, client)
-    await admin.press("💬 Написать")
-    await admin.say("Спасибо, что с нами!", message_id=900)
-    async with sessionmaker() as session:
-        draft = await session.scalar(select(SupportDraft))
-        assert draft is not None and draft.content["text"] == "Спасибо, что с нами!"
-        assert await session.scalar(select(SupportMessage)) is None
-        draft_id = draft.id
-    await admin.press_data(support_cb("send", draft_id))
-    assert "В очереди" in admin.buttons()
-    async with sessionmaker() as session:
-        entry = await session.scalar(select(SupportMessage))
-        assert entry is not None and entry.direction == "out"
-        assert entry.text == "Спасибо, что с нами!" and not entry.visible
-    copies = [c for c in admin.session.calls if type(c).__name__ == "CopyMessage"]
-    assert not copies
-    assert await dispatch_once(bot, sessionmaker, config)
-    assert await dispatch_once(bot, sessionmaker, config)
-    delivered = [
-        call
-        for call in admin.session.calls
-        if type(call).__name__ == "SendMessage"
-        and call.chat_id == USER_ID
-        and call.text == "Спасибо, что с нами!"
-    ]
-    assert len(delivered) == 1
-    async with sessionmaker() as session:
-        entry = await session.scalar(select(SupportMessage))
-        assert entry is not None and entry.visible
 
 
 async def test_the_archive_of_the_user_is_listed(
@@ -214,7 +175,7 @@ async def test_an_admin_cannot_be_blocked(admin: Chatter, sessionmaker) -> None:
 
 async def test_the_card_actions_do_nothing_for_a_client(client: Chatter, sessionmaker) -> None:
     await client.say("/start")
-    for action in ("ban", "videos", "tries", "msg", "archive", "card"):
+    for action in ("ban", "videos", "tries", "archive", "card"):
         await client.press_data(AdmCb(section="users", action=action, item_id=USER_ID).pack())
         assert client.alerts()[-1].startswith("Эта кнопка устарела")
     async with sessionmaker() as session:
