@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC
 
 import pytest
 from sqlalchemy import func, select
@@ -79,7 +80,7 @@ async def test_starter_only_stock_is_playable_then_exhaustion_preserves_the_try(
         uow = Uow(session)
         before = (await uow.users.get(BUYER)).game_tries
         with pytest.raises(Notice, match="Призы закончились"):
-            await play(uow, BUYER, game_id, None, "too-big", NOW)
+            await play(uow, BUYER, game_id, "too-big", NOW, tz=UTC)
         assert (await uow.users.get(BUYER)).game_tries == before
         (await uow.games.prize(prize_id)).videos_count = 1
         await uow.commit()
@@ -144,10 +145,10 @@ async def test_interrupted_gift_rolls_back_the_plan_history_order_and_free_play(
 
         monkeypatch.setattr(uow.deliveries, "enqueue", interrupted)
         with pytest.raises(asyncio.CancelledError):
-            await play(uow, BUYER, game_id, None, "failed", NOW)
+            await play(uow, BUYER, game_id, "failed", NOW, tz=UTC)
         for model in (VideoIssue, VideoStarterPlan, GamePlay, Order):
             assert await session.scalar(select(func.count()).select_from(model)) == 0
         monkeypatch.setattr(uow.deliveries, "enqueue", original)
-        result = await play(uow, BUYER, game_id, None, "retry", NOW)
+        result = await play(uow, BUYER, game_id, "retry", NOW, tz=UTC)
         assert (await uow.orders.get(result.order_id)).content == STARTER[0]
         assert result.free

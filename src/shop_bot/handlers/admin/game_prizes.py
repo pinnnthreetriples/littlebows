@@ -88,7 +88,8 @@ async def _paid(ctx: Ctx, prize: GamePrize) -> Rendered:
     text = (
         f"Вес приза для купленных попыток. Сейчас: {prize.paid_weight}\n\n"
         "Купленная попытка выбирает приз по этим весам, без скрытых лимитов; игроки видят "
-        "обычные шансы. 0 — с купленной попыткой приз не выпадает. "
+        "обычные шансы. 0 — с купленной попыткой приз не выпадает. У приза с весом 0 и этот вес "
+        "только 0. "
         f"Пришлите целое число от {editor.PAID_WEIGHT_MIN} до {editor.WEIGHT_MAX}."
     )
     return await ask(ctx, "prize_paid_weight", text, prize_cb("item", prize.id), item_id=prize.id)

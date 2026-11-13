@@ -21,12 +21,15 @@ const row = (p, i, last) => `<div class="er" data-p="${p.id}" role="button" tabi
 const chain = game => game.endless
   ? '<p class="hint nx">⚠️ Попытка в среднем выигрывает не меньше одной попытки: цепочка выигранных попыток не кончается. Уменьшите вес призов-попыток.</p>'
   : game.tries_per_play > 0
-    ? `<p class="em">С выигранными попытками бесплатная попытка даёт: <b>${game.per_free_try.toFixed(2)}</b> видео</p>`
+    ? `<p class="em">С выигранными попытками бесплатная попытка даёт: <b>${game.per_free_try.toFixed(2)}</b> видео, без учёта ограничений</p>`
     : '';
 
 const gameCard = game => `<section class="ec" data-g="${game.id}"><div class="eh"><h3>${ICONS[game.kind] || ''} ${esc(game.title)}</h3>`
   + `<button class="sw-row" data-en role="switch" aria-checked="${game.enabled}" aria-label="Игра включена"><i class="sw${game.enabled ? ' on' : ''}"></i></button></div>`
-  + `<p class="em">В среднем за попытку: <b>${game.average.toFixed(2)}</b> видео · секторов: ${game.prizes.length}</p>`
+  + `<p class="em">В среднем за попытку: <b>${game.average.toFixed(2)}</b> видео, без учёта ограничений · секторов: ${game.prizes.length}</p>`
+  + (game.week_plays
+    ? `<p class="em">На деле за 7 дней: <b>${(game.week_videos / game.week_plays).toFixed(2)}</b> видео за бесплатную или выигранную игру (${game.week_videos} за ${game.week_plays})</p>`
+    : '<p class="em">За 7 дней бесплатных и выигранных игр не было</p>')
   + `<p class="em">За купленную попытку: <b>${game.paid_average.toFixed(2)}</b> видео</p>`
   + chain(game)
   + (game.enabled && !game.playable ? '<p class="hint nx">Игроки сейчас игру не видят: в архиве мало видео.</p>' : '')
@@ -49,14 +52,14 @@ const settingsCard = E => '<section class="ec"><div class="eh"><h3>Попытк�
 // The hour the reminders start from: a dropdown of 0:00 … 23:00, saved on pick.
 const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: h, label: h + ':00' }));
 
-// The hidden limits of the free and won tries (services/games/policy.py): the players never see them.
+// The limits of the free and won tries (services/games/policy.py); the bot's admin explains them.
 const LIMITS = [
   ['week_video_cap', 'Видео в неделю на игрока'],
   ['day_bonus_cap', 'Выигранных попыток в день'],
   ['week_video_budget', 'Бюджет видео в неделю на всех'],
 ];
-const limitsCard = E => '<section class="ec"><div class="eh"><h3>Скрытые лимиты</h3></div>'
-  + '<p class="hint nx">Для бесплатных и выигранных попыток. Игроки их не видят: колесо и шансы те же, приз сверх лимита просто не выпадает. Купленные попытки — без лимитов. 0 — без лимита.</p>'
+const limitsCard = E => '<section class="ec"><div class="eh"><h3>Ограничения бесплатной игры</h3></div>'
+  + '<p class="hint nx">Для бесплатных и выигранных попыток: приз сверх ограничения не выпадает, его доля уходит «Пусто». Бюджет на всех открывается по дням с понедельника: 1/7, 2/7 … в воскресенье весь; что не выиграли, переходит дальше. Купленные попытки — без ограничений. 0 — без ограничения. Подробнее — в боте, «🍀 Зона удачи».</p>'
   + LIMITS.map(([key, label]) => `<label class="fld">${label}`
     + `<input id="el-${key}" type="number" inputmode="numeric" min="0" max="10000" value="${E.limits[key]}"></label>`).join('')
   + '<button class="btn btn-secondary" id="el-save">Сохранить лимиты</button></section>';

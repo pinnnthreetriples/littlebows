@@ -5,6 +5,7 @@ tries; the owner's averages count the chain of won tries."""
 import asyncio
 import sqlite3
 from contextlib import closing
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -46,12 +47,12 @@ async def test_a_play_spends_free_then_won_then_bought(uow: Uow) -> None:
     await uow.commit()
     sources = []
     for n in range(4):
-        result = await play(uow, USER, game_id, None, f"r{n}", NOW, _rng())
+        result = await play(uow, USER, game_id, f"r{n}", NOW, _rng(), tz=UTC)
         sources.append(await _source(uow, result.play_id))
     assert sources == ["free", "bonus", "bonus", "bought"]
     assert await _balances(uow) == (0, 0)
     with pytest.raises(NoTries):
-        await play(uow, USER, game_id, None, "r9", NOW, _rng())
+        await play(uow, USER, game_id, "r9", NOW, _rng(), tz=UTC)
     stats = (await uow.games.stats())[game_id]
     assert (stats.free_plays, stats.bonus_plays, stats.bought_plays) == (1, 2, 1)
     assert (stats.free_videos, stats.bonus_videos, stats.bought_videos) == (2, 4, 2)
@@ -78,7 +79,7 @@ async def test_the_player_sees_won_and_bought_as_one_balance(uow: Uow) -> None:
     prize = game["tiers"][0]["prizes"][0]
     assert set(prize) == {"id", "videos", "tries", "name", "price_cents", "chance", "rarity"}
     assert prize["price_cents"] == 200
-    result = await play(uow, USER, game_id, None, "r1", NOW, _rng())
+    result = await play(uow, USER, game_id, "r1", NOW, _rng(), tz=UTC)
     assert (await play_json(uow, result))["tries"] == 5  # the free try was spent
 
 

@@ -7,7 +7,6 @@ import { $, esc, setHtml, tierBg, HINT, wait, uuid, until } from './ui.js';
 import { prizeBlock } from './prizes.js';
 import { showWin, showBuy, toast } from './modals.js';
 import { T, TH, setUi } from './i18n.js';
-import * as editor from './editor.js';
 import * as wheel from './games/wheel.js';
 import * as dice from './games/dice.js';
 import * as mines from './games/mines.js';
@@ -120,13 +119,17 @@ function show(view, game) {
 }
 const openGame = game => show(game.kind, game);
 
+// The editor is the owner's: its code is loaded only when an admin opens it, never for a player.
 async function openEditor(el, my) {
+  if (!S.admin) return;
+  const editor = await import('./editor.js');
+  if (my !== token) return;
   const m = await editor.mount(el, () => api.getState().then(applyState).catch(() => {}));
   if (my !== token) m.destroy(); else mod = m;
 }
 
 function toggleEdit() {
-  if (S.busy) return;
+  if (S.busy || !S.admin) return;
   S.edit = !S.edit;
   const b = $('#edt');
   b.setAttribute('aria-pressed', String(S.edit));

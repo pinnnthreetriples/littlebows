@@ -3,7 +3,7 @@ tries past the caps, bought tries do not, and the players see nothing different.
 
 import asyncio
 import json
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 
@@ -48,21 +48,21 @@ async def _segment_is_the_prize(uow: Uow, tier_id: int, result: PlayResult) -> N
 
 async def test_one_free_video_then_nothing_but_a_bought_try_still_wins(uow: Uow) -> None:
     game_id, tier_id = await _setup(uow, prizes=((1, 100), (0, 1)), limits=True)
-    first = await play(uow, USER, game_id, None, "free", NOW, _rng())
+    first = await play(uow, USER, game_id, "free", NOW, _rng(), tz=UTC)
     assert first.videos == 1
     await _give(uow, USER, 500)
     for n in range(500):
-        result = await play(uow, USER, game_id, None, f"b{n}", NOW, _rng())
+        result = await play(uow, USER, game_id, f"b{n}", NOW, _rng(), tz=UTC)
         assert result.videos == 0
         assert (await _row(uow, result)).capped == "video_week"
         await _segment_is_the_prize(uow, tier_id, result)
     await _give(uow, USER, 1, bonus=False)
-    bought = await play(uow, USER, game_id, None, "paid", NOW, _rng())
+    bought = await play(uow, USER, game_id, "paid", NOW, _rng(), tz=UTC)
     row = await _row(uow, bought)
     assert (bought.videos, row.source, row.capped) == (1, "bought", "")
     await _give(uow, USER, 1)
     later = await play(
-        uow, USER, game_id, None, "later", NOW + timedelta(days=7, minutes=1), _rng()
+        uow, USER, game_id, "later", NOW + timedelta(days=7, minutes=1), _rng(), tz=UTC
     )
     assert later.videos == 1  # the free video of a week ago is out of the last 7 days
 
@@ -75,12 +75,12 @@ async def test_the_daily_cap_stops_won_tries_until_the_next_day(uow: Uow) -> Non
     won = []
     while True:  # the won tries pay for the next plays: the chain ends at the cap
         try:
-            won.append((await play(uow, USER, game_id, None, f"r{len(won)}", NOW, _rng())).tries)
+            won.append((await play(uow, USER, game_id, f"r{len(won)}", NOW, _rng(), tz=UTC)).tries)
         except NoTries:
             break
     assert won == [1, 1, 1, 0]
     tomorrow = NOW + timedelta(days=1)
-    assert (await play(uow, USER, game_id, None, "next", tomorrow, _rng())).tries == 1
+    assert (await play(uow, USER, game_id, "next", tomorrow, _rng(), tz=UTC)).tries == 1
 
 
 async def test_the_budget_stops_free_videos_for_everyone_but_not_bought_ones(uow: Uow) -> None:
@@ -89,13 +89,13 @@ async def test_the_budget_stops_free_videos_for_everyone_but_not_bought_ones(uow
     uow.add(User(id=OTHER))
     await uow.commit()
     await _give(uow, USER, 1)
-    assert (await play(uow, USER, game_id, None, "a1", NOW, _rng())).videos == 1
-    assert (await play(uow, USER, game_id, None, "a2", NOW, _rng())).videos == 1
-    other = await play(uow, OTHER, game_id, None, "o1", NOW, _rng())
+    assert (await play(uow, USER, game_id, "a1", NOW, _rng(), tz=UTC)).videos == 1
+    assert (await play(uow, USER, game_id, "a2", NOW, _rng(), tz=UTC)).videos == 1
+    other = await play(uow, OTHER, game_id, "o1", NOW, _rng(), tz=UTC)
     assert other.videos == 0
     assert (await _row(uow, other)).capped == "budget"
     await _give(uow, OTHER, 1, bonus=False)
-    assert (await play(uow, OTHER, game_id, None, "o2", NOW, _rng())).videos == 1
+    assert (await play(uow, OTHER, game_id, "o2", NOW, _rng(), tz=UTC)).videos == 1
     stats = await uow.game_limits.videos_by_source(NOW - timedelta(days=7))
     assert stats == {"free": 1, "bonus": 1, "bought": 1}
 
@@ -105,7 +105,7 @@ async def test_a_capped_player_sees_the_same_prizes_and_chances(uow: Uow) -> Non
     uow.add(User(id=OTHER))
     await uow.commit()
     before = (await state(uow, USER, NOW))["games"]
-    await play(uow, USER, game_id, None, "win", NOW, _rng())
+    await play(uow, USER, game_id, "win", NOW, _rng(), tz=UTC)
     capped, fresh = (await state(uow, USER, NOW))["games"], (await state(uow, OTHER, NOW))["games"]
     for games in (capped, fresh):
         for old, new in zip(before, games, strict=True):
@@ -115,10 +115,10 @@ async def test_a_capped_player_sees_the_same_prizes_and_chances(uow: Uow) -> Non
 
 async def test_a_replay_of_a_capped_play_is_the_same_play(uow: Uow) -> None:
     game_id, _ = await _setup(uow, prizes=((1, 100), (0, 1)), limits=True)
-    await play(uow, USER, game_id, None, "win", NOW, _rng())
+    await play(uow, USER, game_id, "win", NOW, _rng(), tz=UTC)
     await _give(uow, USER, 1)
-    first = await play(uow, USER, game_id, None, "same", NOW, _rng())
-    again = await play(uow, USER, game_id, None, "same", NOW, _rng())
+    first = await play(uow, USER, game_id, "same", NOW, _rng(), tz=UTC)
+    again = await play(uow, USER, game_id, "same", NOW, _rng(), tz=UTC)
     assert again.replayed and again == first
     user = await uow.users.get(USER)
     assert user is not None and user.tries_balance == 0
@@ -126,9 +126,9 @@ async def test_a_replay_of_a_capped_play_is_the_same_play(uow: Uow) -> None:
 
 async def test_the_player_never_sees_which_limit_fired(uow: Uow) -> None:
     game_id, _ = await _setup(uow, prizes=((1, 100), (0, 1)), limits=True)
-    await play(uow, USER, game_id, None, "win", NOW, _rng())
+    await play(uow, USER, game_id, "win", NOW, _rng(), tz=UTC)
     await _give(uow, USER, 1)
-    result = await play(uow, USER, game_id, None, "capped", NOW, _rng())
+    result = await play(uow, USER, game_id, "capped", NOW, _rng(), tz=UTC)
     assert (await _row(uow, result)).capped == "video_week"
     body = await play_json(uow, result)
     assert "capped" not in body and "video_week" not in json.dumps(body)

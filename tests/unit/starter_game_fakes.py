@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.play import play
@@ -34,7 +34,7 @@ async def game(maker, count=1, kind="wheel", user_id=BUYER, tries=20):
 async def award(maker, game_id, request_id, user_id=BUYER):
     async with maker() as session:
         uow = Uow(session)
-        result = await play(uow, user_id, game_id, None, request_id, NOW, seeded(1))
+        result = await play(uow, user_id, game_id, request_id, NOW, seeded(1), tz=UTC)
         order = await uow.orders.get(result.order_id) if result.order_id else None
         return result, order.content.splitlines() if order else []
 

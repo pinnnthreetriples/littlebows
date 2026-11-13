@@ -7,7 +7,11 @@ The body of `editor_state` (GET /api/admin/editor):
              tries_per_play (won tries one play gives on average),
              per_free_try (videos one free try gives with the won tries it chains into; null
              when the won tries never run out), endless (that chain never ends),
+             (average, tries_per_play and per_free_try are by the weights, before the hidden
+             limits of the free tries),
              paid_average (videos one play of a bought try gives on average, by paid weights),
+             week_plays, week_videos (the game's free and won plays of the last 7 days and the
+             videos they really gave, the hidden limits included),
              stock (videos in the archive),
              playable (false: nothing the archive can pay out is worth opening, so the players
              do not see the game),
@@ -23,6 +27,7 @@ The body of `editor_state` (GET /api/admin/editor):
     limits: week_video_cap, day_bonus_cap, week_video_budget (the hidden limits of the free
             tries, services/games/policy.py; 0 is no limit)"""
 
+from datetime import UTC, datetime
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePrize
@@ -30,7 +35,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import tries
 from shop_bot.services.games.economics import economics
 from shop_bot.services.games.editor import REMINDER, STREAK, min_sectors
-from shop_bot.services.games.limits import caps
+from shop_bot.services.games.limits import WEEK, caps
 from shop_bot.services.games.pool import Pool, within_stock
 from shop_bot.services.games.prize import label_of
 from shop_bot.services.games.reminder import reminder_hour
@@ -64,6 +69,8 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
     averages = economics(prizes)
     ranks = pool.ranks()
     live = {p.id for p in pool.drawable}
+    week_ago = datetime.now(UTC).replace(tzinfo=None) - WEEK  # created_at is naive UTC
+    plays, videos = await uow.game_limits.watched_plays(week_ago, game.id)
     return {
         "id": game.id,
         "kind": game.kind,
@@ -75,6 +82,8 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
         "per_free_try": averages.videos_per_free_try,
         "endless": averages.endless,
         "paid_average": economics(prizes, paid=True).videos_per_play,
+        "week_plays": plays,
+        "week_videos": videos,
         "stock": stock,
         "playable": pool.worth_playing(),
         "prizes": [_prize_json(p, total, ranks, p.id in live) for p in prizes],

@@ -58,7 +58,22 @@ async def test_the_limits_and_their_week_are_on_the_luck_zone(
     assert "За 7 дней выдано видео — за бесплатные: 2, за выигранные: 1, за купленные: 1." in text
     assert "Игр, где сработал лимит: 1." in text
     assert "1. 7 — 3 (2)" in text and "2. 8 — 1 (1)" in text
-    assert "Бюджет недели: " in text
+    assert "Бюджет недели: " in text and " / 20, доступно на сегодня: " in text
+    assert "его доля уходит призу «Пусто»" in text
+
+
+async def test_the_card_says_its_averages_are_before_the_limits_and_shows_the_real_week(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _open_wheel(admin)
+    assert "без учёта скрытых лимитов" in admin.text()
+    assert "За 7 дней бесплатных и выигранных игр не было." in admin.text()
+    await _plays(sessionmaker)
+    await admin.press("⬅️ К зоне удачи")
+    await _open_wheel(admin)
+    text = admin.text()
+    # 2 free videos and 1 + 0 won ones in 3 plays; the bought one and the old one do not count
+    assert "1.00 видео за бесплатную или выигранную игру (3 видео за 3 игр)" in text
 
 
 async def test_a_limit_is_set_and_0_turns_it_off(
@@ -67,6 +82,7 @@ async def test_a_limit_is_set_and_0_turns_it_off(
     await _open_games(admin)
     await admin.press("📦 Бюджет видео в неделю: 20")
     assert "0 — без лимита" in admin.text()
+    assert "в воскресенье — весь" in admin.text()
     await admin.say("много")
     assert "Нужно целое число от 0" in admin.text()
     await admin.say("0")

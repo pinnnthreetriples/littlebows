@@ -80,7 +80,7 @@ def _average_lines(prizes: list[GamePrize], video_cents: int) -> list[str]:
     e, paid = economics(prizes), economics(prizes, paid=True).videos_per_play
     lines = [
         f"В среднем за попытку: {e.videos_per_play:.2f} видео (по цене «🎬 Купить видео» — "
-        f"{usd(round(e.videos_per_play * video_cents))}), без скрытых лимитов.",
+        f"{usd(round(e.videos_per_play * video_cents))}), без учёта скрытых лимитов.",
         f"За купленную попытку (по весам для купленных): {paid:.2f} видео "
         f"({usd(round(paid * video_cents))}).",
     ]
@@ -94,9 +94,22 @@ def _average_lines(prizes: list[GamePrize], video_cents: int) -> list[str]:
     elif e.tries_per_play:
         lines.append(
             f"С выигранными попытками одна бесплатная попытка даёт в среднем "
-            f"{e.videos_per_free_try:.2f} видео ({usd(round(e.videos_per_free_try * video_cents))})."
+            f"{e.videos_per_free_try:.2f} видео ({usd(round(e.videos_per_free_try * video_cents))}), "
+            "без учёта скрытых лимитов."
         )
     return lines
+
+
+async def _actual_line(ctx: Ctx, game: Game) -> str:
+    """What free and won plays of the game really gave in the last 7 days, the limits included."""
+    week_ago = Moment.at(datetime.now(UTC), ctx.config.tz).week_ago
+    plays, videos = await ctx.uow.game_limits.watched_plays(week_ago, game.id)
+    if not plays:
+        return "За 7 дней бесплатных и выигранных игр не было."
+    return (
+        f"На деле за 7 дней, со скрытыми лимитами: {videos / plays:.2f} видео за бесплатную или "
+        f"выигранную игру ({videos} видео за {plays} игр)."
+    )
 
 
 def _plays_lines(s: GameStats) -> list[str]:
@@ -123,6 +136,7 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
             "🎁 Призы: шанс = вес / сумма весов призов, на которые хватает видео в архиве "
             "(остальных игроки не видят). Нажмите на приз, чтобы изменить его.",
             *_average_lines(prizes, video_cents),
+            await _actual_line(ctx, game),
         ]
     )
     rows: Rows = [

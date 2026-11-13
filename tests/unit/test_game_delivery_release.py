@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services import video_delivery, video_dispatch
@@ -15,7 +15,9 @@ async def won(maker):
         game_id, tier_id = await _setup(uow, links=0, prizes=((1, 1),))
         await uow.videos.add_links(["https://t.me/c/1234567890/1"])
         await uow.commit()
-        result = await play(uow, USER, game_id, tier_id, "reveal-probe-01", utc_now())
+        result = await play(
+            uow, USER, game_id, "reveal-probe-01", utc_now(), tz=UTC, tier_id=tier_id
+        )
         return result.order_id
 
 
