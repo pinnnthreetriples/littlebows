@@ -3,7 +3,7 @@ from aiogram.types import Chat
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_starter import CHANNEL
 from shop_bot.services.channel_posts import CHANNEL_KEY
-from tests.handlers.test_video_sources import open_sources
+from tests.handlers.test_video_sources import change_channel, open_sources
 
 ARCHIVE = "-1001234567890"
 URLS = [f"https://t.me/c/1234567890/{n}" for n in range(1, 4)]
@@ -22,7 +22,7 @@ async def test_owner_is_told_to_configure_main_before_reclassifying_archive(
 
     monkeypatch.setattr(bot, "get_chat", get_chat)
     await open_sources(admin)
-    await admin.press("✏️ Новичков")
+    await change_channel(admin, "starter")
     await admin.say(ARCHIVE)
     assert "Сначала сохраните основной канал" in admin.text()
     assert "Архив не изменён" in admin.text()
@@ -46,7 +46,7 @@ async def test_owner_cannot_select_numeric_main_hidden_behind_legacy_username(
 
     monkeypatch.setattr(bot, "get_chat", get_chat)
     await open_sources(admin)
-    await admin.press("✏️ Новичков")
+    await change_channel(admin, "starter")
     await admin.say(ARCHIVE)
     assert "отличный от основного" in admin.text()
     async with sessionmaker() as session:

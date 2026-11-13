@@ -40,6 +40,46 @@ class VideoChannelsRepo:
         references = (str(chat_id), str(chat_id).removeprefix("-100"), f"@{username}".lower())
         return any(value and value.lower() in references for value in sources.values())
 
+    def _telegram_archive(self):
+        """Active videos of the ordinary archive that are posts of some Telegram channel."""
+        return (
+            VideoLink.active.is_(True),
+            VideoLink.starter_only.is_(False),
+            VideoLink.url.like("%://t.me/%"),
+        )
+
+    async def archive_split(self, channel: str) -> tuple[int, int]:
+        """(archive videos of this channel, archive videos of other Telegram channels)."""
+        total = int(
+            await self.session.scalar(
+                select(func.count()).select_from(VideoLink).where(*self._telegram_archive())
+            )
+            or 0
+        )
+        if not channel:
+            return 0, total
+        own = int(
+            await self.session.scalar(
+                select(func.count())
+                .select_from(VideoLink)
+                .where(*self._telegram_archive(), from_channel(channel))
+            )
+            or 0
+        )
+        return own, total - own
+
+    async def retire_others(self, channel: str) -> int:
+        """Takes the posts of other Telegram channels out of the ordinary archive.
+
+        Soft removal, like the archive screen: delivered videos stay with their owners, and
+        videos reached by cloud or other links are left alone."""
+        await self.session.execute(update(User).where(User.id == 0).values(id=User.id))
+        rule = [*self._telegram_archive()]
+        if channel:
+            rule.append(~from_channel(channel))
+        result = await self.session.execute(update(VideoLink).where(*rule).values(active=False))
+        return int(getattr(result, "rowcount", 0) or 0)
+
     async def _roles(self, main: str, starter: str) -> None:
         if main:
             await self.session.execute(
