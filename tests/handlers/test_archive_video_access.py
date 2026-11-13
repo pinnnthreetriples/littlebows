@@ -37,7 +37,7 @@ async def test_deep_link_delivers_the_same_cached_file_without_choosing_language
     assert isinstance(sent, method)
     assert getattr(sent, kind) == "owned-file"
     assert sent.protect_content is True
-    assert not sent.caption and not sent.caption_entities
+    assert sent.caption == "🎬 Ваше видео" and not sent.caption_entities
     assert "📂МОЙ АРХИВ📂" in client.text()
     assert "🇷🇺 Русский" not in client.buttons()
     async with sessionmaker() as session:

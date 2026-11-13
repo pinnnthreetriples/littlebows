@@ -113,6 +113,7 @@ async def test_replay_sends_the_purchased_file_without_changing_delivery(uow, ki
     assert isinstance(call, method_type)
     assert call.chat_id == USER and call.protect_content is True
     assert getattr(call, kind) == "purchased-file"
+    assert call.caption == "🎬 Ваше видео"
     await uow.refresh(delivery)
     assert {
         column.name: getattr(delivery, column.name) for column in delivery.__table__.columns
