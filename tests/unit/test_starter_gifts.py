@@ -108,8 +108,8 @@ async def test_empty_or_try_prize_does_not_freeze_or_consume_the_starter_offer(
         assert await session.get(VideoStarterPlan, BUYER) is None
         assert await session.scalar(select(func.count()).select_from(VideoIssue)) == 0
         await uow.settings.set(COUNT, "6")
-        for prize in await uow.games.prizes(tier_id):
-            prize.weight = 1 if prize.videos_count else 0
+        for prize in await uow.games.prizes(tier_id):  # this play spends a bought try
+            prize.weight = prize.paid_weight = 1 if prize.videos_count else 0
         await uow.commit()
     assert (await award(sessionmaker, game_id, "first-video"))[1] == STARTER[:1]
     async with sessionmaker() as session:

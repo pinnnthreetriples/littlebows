@@ -141,9 +141,9 @@ def test_the_bot_admin_reads_a_try_prize() -> None:
 
 
 async def test_the_editor_keeps_videos_and_a_try_apart(uow: Uow) -> None:
-    game_id, tier_id = await _setup(uow, prizes=((2, 1), (1, 1)))
+    game_id, tier_id = await _setup(uow, prizes=((2, 1), (1, 1), (0, 1)))  # and «Пусто»
     game = await editor.game_of(uow, game_id)
-    first, _second = await uow.games.prizes(tier_id)
+    first, _second, _empty = await uow.games.prizes(tier_id)
     await editor.edit_prize(uow, game, first, tries=1)  # a try alone: it was 2 videos
     assert (first.videos_count, first.tries_count) == (0, 1)
     await editor.edit_prize(uow, game, first, videos=3)  # videos alone: the try goes
