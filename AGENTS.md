@@ -60,6 +60,10 @@ bash scripts/deploy.sh
 The script refuses anything but `origin/main` with green CI. On the server it backs up the
 code and `data/bot.db`, syncs the code, runs `uv sync`, restarts `littlebows` and writes the
 commit to `/opt/littlebows/app/DEPLOYED`. If the bot does not come up it puts the old code back.
+
+If GitHub fails in the middle of a merge, the commit can land on `main` while the pull request
+stays open and no CI runs for it. Do not merge it again and do not push to `main`: close the pull
+request with a note, and the next merged pull request runs CI on `main` again.
 Migrations run when the service starts, and a rollback does not undo them. A migration that
 drops or rewrites data needs its own pull request that says so.
 
