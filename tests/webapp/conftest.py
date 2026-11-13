@@ -16,6 +16,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.webapp import api
 from shop_bot.webapp.server import build_app
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
+from tests.limits_off import limits_off
 
 PLAYER = 7001
 ADMIN = 9001
@@ -87,6 +88,7 @@ async def open_game(
     async with maker() as session:
         uow = Uow(session)
         uow.add(User(id=PLAYER, first_name="Анна", game_tries=tries))
+        await limits_off(uow)
         game = await uow.games.game_by_kind(kind)
         assert game is not None
         game.enabled = True

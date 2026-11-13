@@ -12,8 +12,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.daily import day_of, resets_in
-from shop_bot.services.games.limits import KEYS
 from shop_bot.services.games.play import NoTries, PlayResult, play
+from tests.limits_off import limits_off
 from tests.unit.test_games_roll import seeded
 
 NOW = datetime(2026, 11, 6, 12, 0)
@@ -35,8 +35,7 @@ async def _setup(
     hidden limits of the free game are off unless `limits` (tests/unit/test_game_limits*.py)."""
     uow.add(User(id=USER, game_tries=tries))
     if not limits:
-        for key in KEYS.values():
-            await uow.settings.set(key, "0")
+        await limits_off(uow)
     await uow.videos.add_links(LINKS[:links])
     game = await uow.games.game_by_kind(kind)
     assert game is not None
