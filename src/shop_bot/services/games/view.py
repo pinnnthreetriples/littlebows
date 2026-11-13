@@ -7,7 +7,7 @@ The body of `state` (the contract of GET /api/state):
              tiers[]: id, level, title, prizes[]: id, videos, tries (how many tries the prize adds,
              then videos is 0), name (owner's own name in the player's language, else «Пусто» /
              «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»), price_cents (0 for a try), chance (0..1), rarity (0..3)
-    tries: balance (bought tries), price_cents, price_stars, packs[]: count, cents, stars
+    tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name"""
 
@@ -20,10 +20,11 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import tries
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.play import PlayResult, result_of
-from shop_bot.services.games.pool import Pool, load_pool
+from shop_bot.services.games.pool import Pool, pool_of
 from shop_bot.services.games.prize import label_of, prize_name, prize_value_cents
 from shop_bot.services.games.roll import gems
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.video_starter import capacity
 
 RECENT_WINS = 20
 # A play the page may not have shown (the connection dropped) is offered again only this long;
@@ -36,13 +37,16 @@ DEFAULT_NAMES = (mark("Колесо фортуны"), mark("Кости"), mark("
 
 @dataclass(frozen=True)
 class _Day:
-    """The player's day: which games' free try is used, and when it comes back."""
+    """What one state request shares: which games' free try the player used today, when it comes
+    back, the videos the archive can give him and the price of a video (read once, not per prize)."""
 
     spent: set[int]
     resets_in: int
+    stock: int
+    video_cents: int
 
 
-async def _tier_json(uow: Uow, tier: GameTier, pool: Pool) -> dict[str, Any]:
+def _tier_json(tier: GameTier, pool: Pool, video_cents: int) -> dict[str, Any]:
     ranks = pool.ranks()
     total = sum(max(p.weight, 0) for p in pool.drawable)
     prizes = [
@@ -51,7 +55,7 @@ async def _tier_json(uow: Uow, tier: GameTier, pool: Pool) -> dict[str, Any]:
             "videos": p.videos_count,
             "tries": p.tries_count,
             "name": label_of(p),
-            "price_cents": await prize_value_cents(uow, p.videos_count),
+            "price_cents": p.videos_count * video_cents,  # as prize.prize_value_cents
             "chance": max(p.weight, 0) / total if total else 0.0,
             "rarity": gems(ranks[p.id], len(ranks)),
         }
@@ -60,12 +64,12 @@ async def _tier_json(uow: Uow, tier: GameTier, pool: Pool) -> dict[str, Any]:
     return {"id": tier.id, "level": tier.level, "title": t(tier.title), "prizes": prizes}
 
 
-async def _game_json(uow: Uow, game: Game, day: _Day, user_id: int) -> dict[str, Any]:
+async def _game_json(uow: Uow, game: Game, day: _Day) -> dict[str, Any]:
     tiers = []
     for tier in await uow.games.tiers(game.id, only_enabled=True):
-        pool = await load_pool(uow, tier.id, user_id)
+        pool = pool_of(await uow.games.prizes(tier.id), day.stock)
         if pool.worth_playing():  # a tier with nothing to win is not offered
-            tiers.append(await _tier_json(uow, tier, pool))
+            tiers.append(_tier_json(tier, pool, day.video_cents))
     return {
         "id": game.id,
         "kind": game.kind,
@@ -81,15 +85,18 @@ def mask(first_name: str) -> str:
 
 
 async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
-    day = _Day(await uow.games.free_games(user_id, day_of(now)), resets_in(now))
-    games = [
-        await _game_json(uow, g, day, user_id) for g in await uow.games.games(only_enabled=True)
-    ]
+    day = _Day(
+        await uow.games.free_games(user_id, day_of(now)),
+        resets_in(now),
+        await capacity(uow, user_id),
+        await prize_value_cents(uow, 1),
+    )
+    games = [await _game_json(uow, g, day) for g in await uow.games.games(only_enabled=True)]
     wins = await uow.games.recent_wins(RECENT_WINS)
     user = await uow.users.get(user_id)
     return {
         "games": games,
-        "tries": {"balance": user.game_tries if user else 0, **await tries.terms(uow)},
+        "tries": {"balance": user.tries_balance if user else 0, **await tries.terms(uow)},
         "reminder": {
             "on": bool(user and user.luck_reminder),
             "enabled": await uow.settings.get_bool("luck_reminder_enabled"),
@@ -101,9 +108,9 @@ async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
 async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
     """(name, rarity) of what the play won: by its prize, or by its videos once it is deleted."""
     if play.tier_id is not None:
-        pool = await load_pool(uow, play.tier_id, play.user_id)
-        ranks = pool.ranks()
-        for prize in pool.prizes:
+        prizes = await uow.games.prizes(play.tier_id)
+        ranks = Pool(prizes, []).ranks()  # by value among all the prizes: no stock needed
+        for prize in prizes:
             if prize.id == play.prize_id:
                 return label_of(prize), gems(ranks[prize.id], len(ranks))
     return prize_name(play.videos_count, play.tries_count), 0
@@ -127,7 +134,7 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
         "product_name": name,
         "price_cents": result.price_cents,
         "free": result.free,
-        "tries": user.game_tries if user else 0,
+        "tries": user.tries_balance if user else 0,
         "rarity": rarity,
         "params": dict(result.params),
     }

@@ -83,9 +83,15 @@ function mockPlay(b) {
 }
 
 // The editor below follows the rules of services/games/editor.py.
+// The averages as services/games/economics.py counts them.
+const averages = g => {
+  const q = g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g);
+  const m = g.prizes.reduce((s, p) => s + p.weight * (p.tries || 0), 0) / total(g);
+  return { average: q, tries_per_play: m, per_free_try: m < 1 ? q / (1 - m) : null, endless: m >= 1 };
+};
 const gameJson = g => ({
   id: g.id, kind: g.kind, title: g.title, enabled: g.enabled, min_sectors: g.kind === 'wheel' ? 2 : 1,
-  average: g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g), stock: 1000, playable: true,
+  ...averages(g), stock: 1000, playable: true,
   prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; j.active = true; return j; }),
 });
 const editorJson = () => ({

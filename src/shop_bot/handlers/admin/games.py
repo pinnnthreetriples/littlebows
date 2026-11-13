@@ -3,7 +3,7 @@ game's card with its prizes (a wheel sector is a prize: its videos, weight and c
 
 from collections.abc import Awaitable, Callable
 
-from shop_bot.db.models.games import Game
+from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import ask, chance_base, game_cb, prize_cb, prize_line
 from shop_bot.handlers.context import Ctx
@@ -11,11 +11,12 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.games import GameStats
 from shop_bot.services.games import editor
+from shop_bot.services.games.economics import economics
 from shop_bot.services.games.tries import price
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 
-NO_STATS = GameStats(0, 0, 0)
+NO_STATS = GameStats()
 
 
 async def list_panel(ctx: Ctx) -> Rendered:
@@ -49,8 +50,35 @@ async def list_panel(ctx: Ctx) -> Rendered:
     return panel(text, rows)
 
 
-def _average(videos: int, total: int) -> str:
-    return f"{videos / total:.2f}" if total else "0"
+def _average_lines(prizes: list[GamePrize], video_cents: int) -> list[str]:
+    """What a play and a free try give on average (services/games/economics.py)."""
+    e = economics(prizes)
+    lines = [
+        f"В среднем за попытку: {e.videos_per_play:.2f} видео (по цене «🎬 Купить видео» — "
+        f"{usd(round(e.videos_per_play * video_cents))})."
+    ]
+    if e.tries_per_play:
+        lines.append(f"Выигранных попыток за попытку: {e.tries_per_play:.2f}.")
+    if e.videos_per_free_try is None:
+        lines.append(
+            "⚠️ Попытка в среднем выигрывает не меньше одной попытки: цепочка выигранных "
+            "попыток не кончается. Уменьшите вес призов-попыток."
+        )
+    elif e.tries_per_play:
+        lines.append(
+            f"С выигранными попытками одна бесплатная попытка даёт в среднем "
+            f"{e.videos_per_free_try:.2f} видео ({usd(round(e.videos_per_free_try * video_cents))})."
+        )
+    return lines
+
+
+def _plays_lines(s: GameStats) -> list[str]:
+    return [
+        f"Игр: {s.plays} — бесплатных: {s.free_plays}, за выигранные и подаренные попытки: "
+        f"{s.bonus_plays}, за купленные: {s.bought_plays}.",
+        f"Выдано видео: {s.videos} — за бесплатные: {s.free_videos}, за выигранные: "
+        f"{s.bonus_videos}, за купленные: {s.bought_videos}.",
+    ]
 
 
 async def card_panel(ctx: Ctx, game: Game) -> Rendered:
@@ -59,17 +87,15 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
     prizes = await ctx.uow.games.prizes(tier.id)
     total, live = await chance_base(ctx.uow, prizes)
     video_cents = await ctx.uow.settings.get_int("video_price_cents")
-    mean = _average(sum(p.weight * p.videos_count for p in prizes), sum(p.weight for p in prizes))
     state = "✅ включена" if game.enabled else "⛔ выключена"
     text = "\n".join(
         [
             f"🎮 {game.title} — {state}",
-            f"Игр: {s.plays}, из них за купленные попытки: {s.paid_plays}. Выдано видео: {s.videos}.",
+            *_plays_lines(s),
             "",
             "🎁 Призы: шанс = вес / сумма весов призов, на которые хватает видео в архиве "
             "(остальных игроки не видят). Нажмите на приз, чтобы изменить его.",
-            f"В среднем за попытку: {mean} видео (по цене «🎬 Купить видео» — "
-            f"{usd(round(float(mean) * video_cents))}).",
+            *_average_lines(prizes, video_cents),
         ]
     )
     rows: Rows = [

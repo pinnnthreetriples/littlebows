@@ -36,10 +36,10 @@ async def give_videos(uow: Uow, user_id: int, count: int) -> Order:
 
 
 async def give_tries(uow: Uow, user_id: int, count: int) -> int:
-    """Adds bought-style game tries; returns how many the user has now."""
-    await uow.users.add_tries(user_id, count)
+    """Gifts game tries (they count as won ones, not bought); returns the user's balance now."""
+    await uow.users.add_tries(user_id, count, bonus=True)
     user = await uow.users.get(user_id)
-    return user.game_tries if user else count
+    return user.tries_balance if user else count
 
 
 async def set_banned(uow: Uow, admin_ids: list[int], user: User, banned: bool) -> None:

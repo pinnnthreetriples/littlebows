@@ -10,19 +10,22 @@ user's own (a toggle in the Mini App) and the owner's
 
 import asyncio
 import logging
+from dataclasses import dataclass
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramRetryAfter
 
 from shop_bot.config import Settings
+from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.buttons import play_slot
 from shop_bot.services.games.daily import day_of, local_now
-from shop_bot.services.games.pool import any_playable
+from shop_bot.services.games.pool import any_worth_playing, enabled_prizes
 from shop_bot.services.i18n import BASE, using
 from shop_bot.services.messages import send
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
+from shop_bot.services.video_starter import capacity
 
 logger = logging.getLogger(__name__)
 REMINDERS_PER_TICK = 120
@@ -37,10 +40,19 @@ async def reminder_screen(uow: Uow, url: str, admin: bool = False) -> Rendered:
     return await compose(uow, "luck_reminder", slots=slots, hide=hide, admin=admin)
 
 
-async def _deliver(uow: Uow, bot: Bot, config: Settings, user_id: int, lang: str | None) -> bool:
+@dataclass(frozen=True)
+class _Tick:
+    """What every reminder of one tick shares: the config and the prizes of the enabled games."""
+
+    config: Settings
+    tiers: list[list[GamePrize]]
+
+
+async def _deliver(uow: Uow, bot: Bot, tick: _Tick, user_id: int, lang: str | None) -> bool:
     """Sends one reminder. False when Telegram asked to slow down: stop for this tick."""
-    if not await any_playable(uow, user_id):
+    if not any_worth_playing(tick.tiers, await capacity(uow, user_id)):
         return True
+    config = tick.config
     with using(lang or BASE):
         screen = await reminder_screen(uow, config.webapp_url)
     try:
@@ -59,12 +71,14 @@ async def send_reminders(uow: Uow, bot: Bot, config: Settings) -> int:
     """Sends the reminders that are due now; returns how many were handled (sent, or given up on for today)."""
     if not config.webapp_url or not await uow.settings.get_bool("luck_reminder_enabled"):
         return 0
-    if not await any_playable(uow):
+    tiers = await enabled_prizes(uow)
+    if not tiers or not any_worth_playing(tiers, await capacity(uow)):
         return 0
+    tick = _Tick(config, tiers)
     day = day_of(local_now(config))
     sent = 0
     for user_id, lang in await uow.users.luck_reminder_due(day, REMINDERS_PER_TICK):
-        if not await _deliver(uow, bot, config, user_id, lang):
+        if not await _deliver(uow, bot, tick, user_id, lang):
             break
         await uow.users.mark_reminded(user_id, day)  # at most once a day, whatever happened
         await uow.commit()

@@ -16,9 +16,17 @@ const row = (p, i, last) => `<div class="er" data-p="${p.id}" role="button" tabi
   + `<button class="mv" data-mv="up" aria-label="Выше"${i ? '' : ' disabled'}>↑</button>`
   + `<button class="mv" data-mv="down" aria-label="Ниже"${last ? ' disabled' : ''}>↓</button></div>`;
 
+// What one free try gives with the won tries it chains into (services/games/economics.py).
+const chain = game => game.endless
+  ? '<p class="hint nx">⚠️ Попытка в среднем выигрывает не меньше одной попытки: цепочка выигранных попыток не кончается. Уменьшите вес призов-попыток.</p>'
+  : game.tries_per_play > 0
+    ? `<p class="em">С выигранными попытками бесплатная попытка даёт: <b>${game.per_free_try.toFixed(2)}</b> видео</p>`
+    : '';
+
 const gameCard = game => `<section class="ec" data-g="${game.id}"><div class="eh"><h3>${ICONS[game.kind] || ''} ${esc(game.title)}</h3>`
   + `<button class="sw-row" data-en role="switch" aria-checked="${game.enabled}" aria-label="Игра включена"><i class="sw${game.enabled ? ' on' : ''}"></i></button></div>`
   + `<p class="em">В среднем за попытку: <b>${game.average.toFixed(2)}</b> видео · секторов: ${game.prizes.length}</p>`
+  + chain(game)
   + (game.enabled && !game.playable ? '<p class="hint nx">Игроки сейчас игру не видят: в архиве мало видео.</p>' : '')
   + (game.kind === 'wheel' ? '<div class="ed-wheel"></div>' : '')
   + `<div class="el">${game.prizes.map((p, i) => row(p, i, i === game.prizes.length - 1)).join('')}</div>`

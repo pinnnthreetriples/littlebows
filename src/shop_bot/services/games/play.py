@@ -1,10 +1,11 @@
 """One play of a game: the server draws the prize and gives the videos (or a try).
 
 A play uses the game's free try of the day first (one per game per shop day, see daily.py); with
-that spent it takes a bought try (`users.game_tries`, any game). With neither it raises NoTries
-and nothing happens. A free play is told apart by its `day`: the unique index lets a user have
-one per game per day, so a double tap or a second tab cannot take two. A prize that is a try is
-added to `users.game_tries` in the same transaction: no order, no message in the chat."""
+that spent it takes a won try (`users.bonus_tries`, any game), then a bought one
+(`users.game_tries`). With none it raises NoTries and nothing happens. The play records which it
+spent (`source`). A free play is told apart by its `day`: the unique index lets a user have one
+per game per day, so a double tap or a second tab cannot take two. A prize that is a try is added
+to `users.bonus_tries` in the same transaction: no order, no message in the chat."""
 
 import random
 import secrets
@@ -41,7 +42,7 @@ class PlayResult:
     play_id: int
     order_id: int | None  # None: no videos were sent (an empty prize or a try)
     videos: int
-    tries: int  # tries the prize added to the player's bought tries
+    tries: int  # tries the prize added to the player's won tries
     price_cents: int  # the prize at the price of «🎬 Купить видео»
     free: bool
     params: dict[str, Any]
@@ -59,6 +60,14 @@ class _Draw:
     tier: GameTier
     prize: GamePrize
     params: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class _Spent:
+    """The try a play spent: its source, and the day for the day's free try."""
+
+    source: str
+    free_day: str | None
 
 
 @dataclass(frozen=True)
@@ -155,12 +164,13 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     tier, pool = await _tier(uow, game, request.tier_id, request.user_id)
     day = day_of(request.now)
     free = not await uow.games.has_free_play(user.id, game.id, day)
-    if not free and user.game_tries <= 0:
+    if not free and user.tries_balance <= 0:
         raise NoTries(t(NO_TRIES))
     draw = _draw(game, tier, pool, rng)
-    if not free and not await uow.users.take_try(user.id):
+    source = "free" if free else await uow.users.take_try(user.id)
+    if source is None:
         raise NoTries(t(NO_TRIES))
-    return await _settle(uow, user, draw, request.request_id, day if free else None)
+    return await _settle(uow, user, draw, request.request_id, _Spent(source, day if free else None))
 
 
 async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
@@ -187,13 +197,11 @@ async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
     return order
 
 
-async def _settle(
-    uow: Uow, user: User, draw: _Draw, request_id: str, free_day: str | None
-) -> PlayResult:
-    """Gives the prize and records the play; `free_day` is set for the day's free try."""
+async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Spent) -> PlayResult:
+    """Gives the prize and records the play with the try it spent."""
     order = await _give_videos(uow, user, draw.prize.videos_count)
     if draw.prize.tries_count > 0:
-        await uow.users.add_tries(user.id, draw.prize.tries_count)
+        await uow.users.add_tries(user.id, draw.prize.tries_count, bonus=True)
     row = GamePlay(
         user_id=user.id,
         game_id=draw.game.id,
@@ -202,8 +210,9 @@ async def _settle(
         videos_count=draw.prize.videos_count,
         tries_count=draw.prize.tries_count,
         order_id=order.id if order else None,
-        free=free_day is not None,
-        day=free_day,
+        free=spent.free_day is not None,
+        source=spent.source,
+        day=spent.free_day,
         request_id=request_id,
         result=draw.params,
     )
