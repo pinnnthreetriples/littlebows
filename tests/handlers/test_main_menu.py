@@ -2,7 +2,9 @@
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.shop import User
 from shop_bot.handlers.user.archive import PER_PAGE
+from shop_bot.keyboards.callbacks import SysCb
 from tests.handlers.harness import USER_ID, Chatter
 from tests.handlers.video_helpers import give_links
 
@@ -110,3 +112,23 @@ async def test_a_message_sent_to_support_is_not_taken_for_a_question(client: Cha
     await client.tap("💬 Поддержка")
     await client.say("Не пришло видео")
     assert client.text() == "Пользуйтесь кнопками под сообщениями или нажмите /start."
+
+
+async def test_old_support_buttons_open_the_manager_screen_instead_of_an_alert(
+    client: Chatter,
+) -> None:
+    await client.say("/start")
+    for name in ("support_write", "support_history", "support_confirm", "support_file"):
+        await client.press_data(SysCb(name=name).pack())  # a button under an old support message
+        assert client.text().startswith("💬 Поддержка\n\nЕсть вопрос или проблема?")
+        assert client.markup().inline_keyboard[0][0].url == MANAGER
+        assert not any(client.alerts())  # no popup
+
+
+async def test_an_old_support_link_is_a_plain_start(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await client.say("/start support_5")
+    async with sessionmaker() as session:
+        user = await session.get(User, USER_ID)
+        assert user is not None and user.source is None

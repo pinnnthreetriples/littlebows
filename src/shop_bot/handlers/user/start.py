@@ -37,6 +37,8 @@ async def _restart(message: Message, data: dict[str, object], args: str, *, pick
 
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:
     args = command.args or ""
+    if args.startswith("support_"):  # the retired link of a support dialogue: a plain /start
+        args = ""
     if args.startswith("archive_"):
         if message.chat.type != "private":
             await reply_hint(message, t(CLIENT_HINT))
@@ -48,7 +50,7 @@ async def on_start(message: Message, command: CommandObject, **data: object) -> 
         await ctx.state.clear()
         await run(message, ctx, "archive_video", fresh=True)
         return
-    await _restart(message, data, (command.args or "")[:64], pick=True)
+    await _restart(message, data, args[:64], pick=True)
 
 
 async def on_start_word(message: Message, **data: object) -> None:

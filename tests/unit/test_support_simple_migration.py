@@ -65,3 +65,70 @@ async def test_the_support_tables_stay_until_the_next_change(tmp_path: Path) -> 
     with closing(sqlite3.connect(path)) as db:
         assert _rows(db, "SELECT user_id FROM support_threads") == [(1,)]
         assert "support" in {row[0] for row in _rows(db, "SELECT key FROM screens")}
+
+
+def _support_rows(db: sqlite3.Connection) -> list[tuple]:
+    return _rows(
+        db,
+        "SELECT b.text, b.action FROM buttons b JOIN screens s ON s.id = b.screen_id "
+        "WHERE s.key = 'support' ORDER BY b.row, b.pos",
+    )
+
+
+NEW_BUTTONS = [
+    ("✉️ Написать менеджеру", "url:https://t.me/lbwssupport"),
+    ("⬅️ Назад", "screen:main"),
+]
+
+
+async def test_the_owners_edits_of_the_support_screen_are_replaced(tmp_path: Path) -> None:
+    path = tmp_path / "edited.db"
+    url = f"sqlite+aiosqlite:///{path}"
+    await _up(url, "t3retention")
+    with closing(sqlite3.connect(path)) as db, db:
+        (sid,) = _rows(db, "SELECT id FROM screens WHERE key = 'support'")[0]
+        db.execute(
+            "UPDATE screens SET title = 'Моя поддержка', text = 'Отправь вопрос, фото или видео', "
+            'texts = \'{"en": {"text": "Own text", "entities": [], "manual": true}}\' '
+            "WHERE id = ?",
+            (sid,),
+        )
+        db.execute(
+            "INSERT INTO buttons (screen_id, row, pos, text, action, visible, texts) "
+            "VALUES (?, 5, 0, 'Моя кнопка', 'screen:games', 1, '{\"en\": \"Mine\"}')",
+            (sid,),
+        )
+        db.execute(
+            "INSERT INTO screen_versions (screen_id, text, entities, lang) "
+            "VALUES (?, 'Старый текст', '[]', 'ru')",
+            (sid,),
+        )
+    await upgrade(url)
+    with closing(sqlite3.connect(path)) as db:
+        assert _rows(db, "SELECT id FROM screens WHERE key = 'support'") == [(sid,)]
+        screen = db.execute("SELECT title, text, texts FROM screens WHERE id = ?", (sid,))
+        assert screen.fetchall() == [
+            (
+                "Поддержка",
+                "💬 Поддержка\n\nЕсть вопрос или проблема? Напишите нашему менеджеру.",
+                "{}",
+            )
+        ]
+        assert _support_rows(db) == NEW_BUTTONS
+        versions = db.execute("SELECT id FROM screen_versions WHERE screen_id = ?", (sid,))
+        assert not versions.fetchall()
+
+
+async def test_a_missing_support_screen_is_created(tmp_path: Path) -> None:
+    path = tmp_path / "missing.db"
+    url = f"sqlite+aiosqlite:///{path}"
+    await _up(url, "t3retention")
+    with closing(sqlite3.connect(path)) as db, db:
+        (sid,) = _rows(db, "SELECT id FROM screens WHERE key = 'support'")[0]
+        db.execute("DELETE FROM buttons WHERE screen_id = ?", (sid,))
+        db.execute("DELETE FROM screen_versions WHERE screen_id = ?", (sid,))
+        db.execute("DELETE FROM screens WHERE id = ?", (sid,))
+    await upgrade(url)
+    with closing(sqlite3.connect(path)) as db:
+        assert _rows(db, "SELECT title FROM screens WHERE key = 'support'") == [("Поддержка",)]
+        assert _support_rows(db) == NEW_BUTTONS
