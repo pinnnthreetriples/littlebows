@@ -8,6 +8,10 @@ from pathlib import Path
 from aiohttp import web
 
 STATIC = Path(__file__).parent / "static"
+# Not public: the owner's editor (served to admins by owner_js.py) and the fake server of the local
+# preview (`?mock=1` from a plain static server), whose default settings must not ship.
+PRIVATE = ("js/editor.js", "js/sheet.js", "js/mock.js")
+NO_STORE = ("/api/", "/owner/")
 LONG_CACHE = ("/vendor/", "/fonts/", "/v/")
 # The page's own files (css/, js/, vendor/, fonts/) as index.html links them.
 ASSET = re.compile(r'((?:src|href)=")(?=(?:css|js|vendor|fonts)/)')
@@ -71,7 +75,7 @@ async def index(_request: web.Request) -> web.Response:
 async def add_headers(request: web.Request, response: web.StreamResponse) -> None:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.path.startswith("/api/"):
+    if request.path.startswith(NO_STORE):
         cache = "no-store"
     elif request.path.startswith(LONG_CACHE):
         cache = "public, max-age=31536000, immutable"
@@ -80,8 +84,18 @@ async def add_headers(request: web.Request, response: web.StreamResponse) -> Non
     response.headers["Cache-Control"] = cache
 
 
+async def asset(request: web.Request) -> web.FileResponse:
+    """A public file of the page: anything in static/ but index.html (index) and PRIVATE."""
+    root = STATIC.resolve()
+    path = (root / request.match_info["name"]).resolve()
+    hidden = {(root / name).resolve() for name in (*PRIVATE, "index.html")}
+    if not path.is_relative_to(root) or path in hidden or not path.is_file():
+        raise web.HTTPNotFound
+    return web.FileResponse(path)
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/", index)
     app.router.add_get("/index.html", index)
-    app.router.add_static(f"/{PREFIX}", STATIC, follow_symlinks=False)
-    app.router.add_static("/", STATIC, follow_symlinks=False)
+    app.router.add_get(f"/{PREFIX}{{name:.+}}", asset)
+    app.router.add_get("/{name:.+}", asset)

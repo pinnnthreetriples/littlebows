@@ -79,7 +79,16 @@ async def test_a_game_prize_says_the_game_the_try_and_the_prize(
         s.add(prize)
         await s.flush()
         free = await add_order(s, 1, "game", await add_links(s, 2), ago(minutes=2))
-        await add_play(s, 1, ago(minutes=2), game_id=1, videos=2, order=free, prize_id=prize.id)
+        await add_play(
+            s,
+            1,
+            ago(minutes=2),
+            game_id=1,
+            videos=2,
+            order=free,
+            prize_id=prize.id,
+            title="Джекпот",
+        )
         paid = await add_order(s, 1, "game", await add_links(s, 1), ago(minutes=1))
         await add_play(s, 1, ago(minutes=1), game_id=2, free=False, videos=1, order=paid)
         await s.commit()

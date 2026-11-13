@@ -7,10 +7,12 @@ statically reachable from app.js is what every player downloads: none of it may 
 import re
 from pathlib import Path
 
+from shop_bot.webapp import owner_js, static_files
+
 JS = Path(__file__).resolve().parents[2] / "src" / "shop_bot" / "webapp" / "static" / "js"
 STATIC_IMPORT = re.compile(r"""^\s*(?:import|export)\b[^;'"()]*?from\s*['"]([^'"]+)['"]""", re.M)
 BARE_IMPORT = re.compile(r"""^\s*import\s*['"]([^'"]+)['"]""", re.M)
-OWNER_ONLY = {"editor.js", "mock.js"}
+OWNER_ONLY = {"editor.js", "sheet.js", "mock.js"}  # sheet.js: only the editor imports it
 SECRETS = ("Скрытые лимиты", "week_video_cap", "day_bonus_cap", "week_video_budget")
 
 
@@ -43,6 +45,13 @@ def test_the_editor_and_the_mock_load_on_demand() -> None:
     assert "import('./mock.js')" in api
 
 
+def test_the_owner_files_are_not_served_publicly() -> None:
+    """The bot's server keeps them out of the public files: editor.js and sheet.js go to admins
+    only (webapp/owner_js.py), mock.js is for the local preview only."""
+    assert {name.removeprefix("js/") for name in static_files.PRIVATE} == OWNER_ONLY
+    assert set(owner_js.FILES) == OWNER_ONLY - {"mock.js"}
+
+
 def test_no_player_file_names_the_hidden_limits() -> None:
     found = [
         f"{path.name}: {word}"
@@ -54,7 +63,7 @@ def test_no_player_file_names_the_hidden_limits() -> None:
 
 
 def test_no_shipped_file_tells_that_players_do_not_see_the_limits() -> None:
-    """editor.js and mock.js are owner-only but still fetchable by URL: neutral words only."""
+    """Owner-only files are not public, yet an admin's browser holds them: neutral words only."""
     phrase = re.compile(r"игроки\s+их\s+не\s+видят|Скрытые лимиты", re.I)
     found = [p.name for p in JS.rglob("*.js") if phrase.search(p.read_text(encoding="utf-8"))]
     assert not found, found
