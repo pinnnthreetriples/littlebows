@@ -18,7 +18,8 @@ The body of `editor_state` (GET /api/admin/editor):
              chance (0..1: among the active prizes, as the players see it; 0 if not active),
              rarity (0..3)
     tries: price_stars, price_cents
-    reminder_enabled
+    reminder_enabled, reminder_hour (0..23, Moscow time: the reminders go out from it),
+    streak_enabled (the daily streak's bonus try, services/games/streak.py)
     limits: week_video_cap, day_bonus_cap, week_video_budget (the hidden limits of the free
             tries, services/games/policy.py; 0 is no limit)"""
 
@@ -28,10 +29,11 @@ from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import tries
 from shop_bot.services.games.economics import economics
-from shop_bot.services.games.editor import REMINDER, min_sectors
+from shop_bot.services.games.editor import REMINDER, STREAK, min_sectors
 from shop_bot.services.games.limits import caps
 from shop_bot.services.games.pool import Pool, within_stock
 from shop_bot.services.games.prize import label_of
+from shop_bot.services.games.reminder import reminder_hour
 from shop_bot.services.games.roll import gems
 from shop_bot.services.video_starter import capacity
 
@@ -85,6 +87,8 @@ async def settings_json(uow: Uow) -> dict[str, Any]:
     return {
         "tries": {"price_stars": stars, "price_cents": cents},
         "reminder_enabled": await uow.settings.get_bool(REMINDER),
+        "reminder_hour": await reminder_hour(uow),
+        "streak_enabled": await uow.settings.get_bool(STREAK),
         "limits": {
             "week_video_cap": limits.week_videos,
             "day_bonus_cap": limits.day_tries,

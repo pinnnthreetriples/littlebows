@@ -148,7 +148,7 @@ function card(game, i) {
     + `${line}</div></div></button>`;
 }
 
-const triesBar = () => '<div class="tb"><div class="tn">🎟 ' + TH('Куплено попыток: {n}', { n: '<b id="tn">' + S.tries.balance + '</b>' }) + '</div>'
+const triesBar = () => '<div class="tb"><div class="tn">🎟 ' + TH('Попыток: {n}', { n: '<b id="tn">' + S.tries.balance + '</b>' }) + '</div>'
   + `<button class="tbuy" id="tbuy">${esc(T('Купить'))}</button></div>`;
 
 function lobby(el, animate = true) {
@@ -350,9 +350,14 @@ async function press() {
   presentWin(res);
 }
 
+// The daily streak's bonus try (services/games/streak.py), told once the prize is closed.
+const streakNote = res => {
+  if (res.streak_bonus > 0) toast(T('🔥 Дней подряд: {n}. Подарок: +{k} 🎟', { n: res.streak_days, k: res.streak_bonus }));
+};
+
 function presentWin(res) {
   if (res.order_id) api.shown(res.order_id).catch(() => { /* the bot sends it a bit later anyway */ });
-  showWin({ res, onDone: () => { S.busy = false; load(); } });
+  showWin({ res, onDone: () => { S.busy = false; load(); streakNote(res); } });
 }
 
 async function recoverLast() {

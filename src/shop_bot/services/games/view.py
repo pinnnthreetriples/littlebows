@@ -23,6 +23,7 @@ from shop_bot.services.games.play import PlayResult, result_of
 from shop_bot.services.games.pool import Pool, pool_of
 from shop_bot.services.games.prize import label_of, prize_name, prize_value_cents
 from shop_bot.services.games.roll import gems
+from shop_bot.services.games.streak import days_of
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.video_starter import capacity
 
@@ -123,6 +124,8 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
         raise LookupError(f"play {result.play_id} is gone")
     name, rarity = await _prize_of(uow, play)
     user = await uow.users.get(play.user_id)
+    day = play.day if result.streak else None
+    streak_days = await days_of(uow, play.user_id, day) if day else 0
     return {
         "play_id": play.id,
         "prize_id": play.prize_id,
@@ -137,6 +140,8 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
         "tries": user.tries_balance if user else 0,
         "rarity": rarity,
         "params": dict(result.params),
+        "streak_bonus": result.streak,  # bonus tries the daily streak gave; 0: none
+        "streak_days": streak_days,  # the streak that gave them
     }
 
 

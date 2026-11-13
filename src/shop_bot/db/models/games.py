@@ -81,7 +81,8 @@ class GamePlay(Base):
     free play per game per day, any other play has no day. `source` is the try it spent:
     «free» (the day's), «bonus» (won or gifted) or «bought». `capped` lists the hidden limits that
     took prizes out of its draw (services/games/policy.py), comma-separated; only the owner sees
-    it."""
+    it. `streak_tries` are the bonus tries the daily streak gave with this free play
+    (services/games/streak.py); they are not a prize, so `tries_count` does not hold them."""
 
     __tablename__ = "game_plays"
     __table_args__ = (
@@ -97,6 +98,7 @@ class GamePlay(Base):
     prize_id: Mapped[int | None] = mapped_column(Integer)  # the prize drawn; may be deleted since
     videos_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     tries_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    streak_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
     free: Mapped[bool] = mapped_column(Boolean)
     source: Mapped[str] = mapped_column(String(8), default=_source_of, server_default="bonus")

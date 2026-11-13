@@ -1,11 +1,12 @@
 // The owner's editor (✏️ mode, admins only): every game's sectors with their chances, the price
-// of a try and the reminder. Every change goes to /api/admin/*, which answers with the game as it
+// of a try, the reminder (switch and hour) and the streak's bonus try. Every change goes to /api/admin/*, which answers with the game as it
 // is now; the page and the wheel are drawn from that answer. Texts are Russian: it is the owner's.
 import * as api from './api.js';
 import * as wheel from './games/wheel.js';
 import { $, esc, setHtml, rar } from './ui.js';
 import { openSheet } from './sheet.js';
 import { toast } from './modals.js';
+import { mountSelect } from './select.js';
 
 const ICONS = { wheel: '🎡', dice: '🎲', mines: '💣' };
 const pct = c => (c * 100).toFixed(1).replace(/\.0$/, '') + '%';
@@ -40,7 +41,13 @@ const settingsCard = E => '<section class="ec"><div class="eh"><h3>Попытк�
   + `<input id="ep-c" type="number" inputmode="decimal" min="0.01" step="0.01" value="${(E.tries.price_cents / 100).toFixed(2)}"></label></div>`
   + '<button class="btn btn-secondary" id="ep-save">Сохранить цену</button>'
   + '<button class="rm" id="ep-rem" role="switch" aria-checked="' + E.reminder_enabled + '"><span>Напоминание о бесплатной попытке</span>'
-  + `<i class="sw${E.reminder_enabled ? ' on' : ''}"></i></button></section>`;
+  + `<i class="sw${E.reminder_enabled ? ' on' : ''}"></i></button>`
+  + '<div class="fld"><span class="fl" id="ep-h-l">Напоминание приходит с (по Москве)</span><div class="sel" id="ep-h"></div></div>'
+  + '<button class="rm" id="ep-str" role="switch" aria-checked="' + E.streak_enabled + '"><span>🔥 Попытка за дни подряд (3-й, 7-й день…)</span>'
+  + `<i class="sw${E.streak_enabled ? ' on' : ''}"></i></button></section>`;
+
+// The hour the reminders start from: a dropdown of 0:00 … 23:00, saved on pick.
+const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: h, label: h + ':00' }));
 
 // The hidden limits of the free and won tries (services/games/policy.py): the players never see them.
 const LIMITS = [
@@ -95,6 +102,10 @@ export async function mount(el, onChange) {
     setHtml(el, '<h2 class="h1">Редактор</h2><p class="sub">Нажмите на сектор, чтобы изменить его. Игроки увидят правки сразу.</p>'
       + settingsCard(E) + limitsCard(E) + E.games.map(gameCard).join(''));
     mountWheels();
+    mountSelect($('#ep-h', el), {
+      options: HOURS, value: E.reminder_hour, label: 'ep-h-l',
+      onChange: h => save(() => api.admin.settings({ reminder_hour: h })).then(() => toast('Время сохранено')).catch(fail),
+    });
     el.scrollTop = top;
   }
 
@@ -108,6 +119,7 @@ export async function mount(el, onChange) {
     else if (e.target.closest('#el-save')) save(() => api.admin.settings(Object.fromEntries(
       LIMITS.map(([key]) => [key, Number($(`#el-${key}`, el).value)])))).then(() => toast('Лимиты сохранены')).catch(fail);
     else if (e.target.closest('#ep-rem')) save(() => api.admin.settings({ reminder_enabled: !E.reminder_enabled })).catch(fail);
+    else if (e.target.closest('#ep-str')) save(() => api.admin.settings({ streak_enabled: !E.streak_enabled })).catch(fail);
     else if (!game) return;
     else if (e.target.closest('[data-en]')) save(() => api.admin.setEnabled(game.id, !game.enabled)).catch(fail);
     else if (e.target.closest('[data-add]')) edit(game, null);

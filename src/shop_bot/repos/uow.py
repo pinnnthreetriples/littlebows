@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
+from shop_bot.repos.game_streak import GameStreakRepo
 from shop_bot.repos.games import GameRepo
 from shop_bot.repos.invoices import InvoiceRepo
 from shop_bot.repos.notices import NoticeRepo
@@ -46,6 +47,7 @@ class Uow:
         self.repeat = RepeatRepo(session)
         self.games = GameRepo(session)
         self.game_limits = GameLimitsRepo(session)
+        self.game_streak = GameStreakRepo(session)
         self.videos = VideoRepo(session)
         self.video_starter = VideoStarterRepo(session)
         self.video_channels = VideoChannelsRepo(session)
