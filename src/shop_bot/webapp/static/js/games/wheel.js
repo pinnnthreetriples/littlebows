@@ -4,7 +4,7 @@ import { SFX, haptic } from '../sfx.js';
 import { ICON } from '../art.js';
 import { rar, shade, setHtml } from '../ui.js';
 import { T } from '../i18n.js';
-import { wonSectors } from './sectors.js';
+import { drawnSectors } from './sectors.js';
 
 const g = window.gsap;
 const SZ = 310, C = SZ / 2, R = 128, CSS_MAX = 400;
@@ -147,7 +147,11 @@ export function mount(stage, ctx) {
   cv.width = cv.height = Math.round(CSS_MAX * DPR);
   const k = cv.width / SZ, x = cv.getContext('2d');
   const W = { r: 0, win: -1, mode: 0, last: 0 };
-  let segs = buildSegments(ctx.tier()), face = paintFace(segs, cv.width, k);
+  // drawn: the prizes the sectors on screen show (not the page's state, which a refresh changes).
+  const drawn = drawnSectors(ctx.tier().prizes);
+  let segs, face;
+  const paint = prizes => { if (prizes) { segs = buildSegments({ prizes }); face = paintFace(segs, cv.width, k); } };
+  paint(ctx.tier().prizes);
 
   function draw(t) {
     const A = 360 / segs.length;
@@ -187,16 +191,21 @@ export function mount(stage, ctx) {
     onTier() {
       g.to(cv, {
         scale: .88, rotation: '+=30', duration: .18, yoyo: true, repeat: 1, ease: 'power2.in',
-        onRepeat: () => { segs = buildSegments(ctx.tier()); face = paintFace(segs, cv.width, k); },
+        onRepeat: () => paint(drawn.tier(ctx.tier().prizes)),
       });
+    },
+    // The state was loaded again (the tab came back): the owner may have changed the sectors.
+    onState() {
+      if (W.mode === 1) return; // spinning: run() already holds the won prize
+      const prizes = drawn.state(ctx.tier().prizes);
+      if (!prizes) return;
+      W.mode = 0;
+      W.win = -1; // the highlighted sector of the last win may be another prize now
+      paint(prizes);
     },
     run(res) {
       return new Promise(done => {
-        const prizes = wonSectors(ctx.tier().prizes, res);
-        if (prizes) {
-          segs = buildSegments({ prizes });
-          face = paintFace(segs, cv.width, k);
-        }
+        paint(drawn.play(res));
         const { j, target } = pickTarget(W, segs, res);
         W.mode = 1;
         W.win = -1;

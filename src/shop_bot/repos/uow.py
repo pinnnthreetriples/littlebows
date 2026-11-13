@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
@@ -76,11 +76,6 @@ class Uow:
         actions, self._after_commit = self._after_commit, []
         for action in actions:
             action()
-
-    def savepoint(self) -> AsyncSessionTransaction:
-        """`async with uow.savepoint():` — an error inside undoes what the block wrote, and only
-        that; the rest of the unit of work stays."""
-        return self.session.begin_nested()
 
     async def rollback(self) -> None:
         await self.session.rollback()

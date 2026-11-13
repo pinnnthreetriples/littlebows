@@ -76,6 +76,7 @@ async function refresh() {
     else if (S.game) {
       S.game = S.games.find(x => x.id === S.game.id) || S.game;
       if (cta) renderCta();
+      if (mod && mod.onState) mod.onState(); // the wheel redraws sectors the owner changed
     }
   } catch (e) { /* offline: keep what we have */ }
 }

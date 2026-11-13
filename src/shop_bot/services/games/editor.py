@@ -59,14 +59,38 @@ async def prize_of(uow: Uow, prize_id: int) -> tuple[Game, GamePrize]:
     return await game_of(uow, tier.game_id), prize
 
 
-async def _still_playable(uow: Uow, game: Game) -> None:
-    """After a change, inside its savepoint: an enabled game still has something to win. The
-    Notice leaves the savepoint, so the refused change is undone before the handler answers."""
-    await uow.flush()
-    if game.enabled and not await uow.games.has_prized_tier(game.id):
+Kind = tuple[int, int]  # what a prize gives: (videos, tries)
+
+
+async def _check_after(uow: Uow, game: Game, prize: GamePrize, after: Kind | None) -> None:
+    """Before a change, nothing written yet: an enabled game still has something to win once
+    `prize` gives `after` (None: it is deleted). A refusal leaves the database as it was."""
+    if not game.enabled:
+        return
+    kinds: list[Kind] = []
+    for tier in await uow.games.tiers(game.id, only_enabled=True):
+        for p in await uow.games.prizes(tier.id):
+            kind = after if p.id == prize.id else (p.videos_count, p.tries_count)
+            if kind is not None:
+                kinds.append(kind)
+    if not any(videos > 0 for videos, _ in kinds):
         raise Notice(NEEDS_PRIZE)
-    if game.enabled and not await uow.games.has_empty_prize(game.id):
+    if not any(videos <= 0 and tries <= 0 for videos, tries in kinds):
         raise Notice(NEEDS_EMPTY)
+
+
+def _kind_after(prize: GamePrize, videos: int | None, tries: int | None) -> Kind:
+    """Setting videos or a try alone turns the prize into that kind: the other one goes to 0."""
+    new_videos, new_tries = prize.videos_count, prize.tries_count
+    if videos is not None:
+        new_videos = videos
+        if videos > 0 and tries is None:
+            new_tries = 0
+    if tries is not None:
+        new_tries = tries
+        if tries > 0 and videos is None:
+            new_videos = 0
+    return new_videos, new_tries
 
 
 async def add_prize(
@@ -118,29 +142,22 @@ async def edit_prize(
         prize.weight if weight is None else weight,
         prize.paid_weight if paid_weight is None else paid_weight,
     )
-    async with uow.savepoint():  # a refused change is not kept
-        if videos is not None:
-            prize.videos_count = videos
-            if videos > 0 and tries is None:
-                prize.tries_count = 0
-        if tries is not None:
-            prize.tries_count = tries
-            if tries > 0 and videos is None:
-                prize.videos_count = 0
-        if weight is not None:
-            prize.weight = weight
-        if paid_weight is not None:
-            prize.paid_weight = paid_weight
-        await _still_playable(uow, game)
+    kind = _kind_after(prize, videos, tries)
+    await _check_after(uow, game, prize, kind)  # refused before anything is written
+    prize.videos_count, prize.tries_count = kind
+    if weight is not None:
+        prize.weight = weight
+    if paid_weight is not None:
+        prize.paid_weight = paid_weight
+    await uow.flush()
 
 
 async def delete_prize(uow: Uow, game: Game, prize: GamePrize) -> None:
     tier = await uow.games.main_tier(game.id)
     if len(await uow.games.prizes(tier.id)) <= min_sectors(game):
         raise Notice(f"Нельзя: в игре должно остаться не меньше {min_sectors(game)} призов.")
-    async with uow.savepoint():  # a refused delete is not kept
-        await uow.games.delete_prize(prize.id)
-        await _still_playable(uow, game)
+    await _check_after(uow, game, prize, None)
+    await uow.games.delete_prize(prize.id)
 
 
 async def move_prize(uow: Uow, prize: GamePrize, step: int) -> None:
