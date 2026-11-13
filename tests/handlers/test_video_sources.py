@@ -14,6 +14,13 @@ async def open_sources(admin):
     await admin.press("📺 Каналы")
 
 
+async def change_channel(admin, role):
+    """Opens the main or beginners' channel screen and starts the plain «set this channel»."""
+    await admin.press("✏️ Основной" if role == "main" else "✏️ Новичков")
+    labels = ("➕ Сменить, прежние оставить", "➕ Подключить канал", "🔁 Сменить канал")
+    await admin.press(next(label for label in labels if label in admin.buttons()))
+
+
 async def test_settings_expose_both_replaceable_channels_and_explicit_role_swap(
     admin, bot, monkeypatch, sessionmaker
 ):
@@ -36,10 +43,10 @@ async def test_settings_expose_both_replaceable_channels_and_explicit_role_swap(
         assert await uow.settings.get(CHANNEL_KEY) == START
         assert await uow.settings.get(CHANNEL) == MAIN
         assert not await uow.settings.get_bool(ENABLED)
-    await admin.press("✏️ Основной")
+    await change_channel(admin, "main")
     await admin.say("-1007777777777")
     assert "«Channel» · -1007777777777" in admin.text()
-    await admin.press("✏️ Новичков")
+    await change_channel(admin, "starter")
     await admin.say("-1008888888888")
     assert "«Channel» · -1008888888888" in admin.text()
 
@@ -52,9 +59,9 @@ async def test_missing_source_and_identical_channel_are_refused(admin, bot, monk
     await open_sources(admin)
     await admin.press("🔁 Поменять местами")
     assert "подключите оба канала" in admin.alerts()[-1]
-    await admin.press("✏️ Основной")
+    await change_channel(admin, "main")
     await admin.say(MAIN)
-    await admin.press("✏️ Новичков")
+    await change_channel(admin, "starter")
     await admin.say(MAIN)
     assert "отличный от основного" in admin.text()
 

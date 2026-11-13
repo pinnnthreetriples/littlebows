@@ -5,6 +5,7 @@ from aiogram.types import Chat, ChatMemberAdministrator, Message, MessageOriginC
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
 from shop_bot.services.channel_posts import ChannelVideo
+from tests.handlers.test_video_sources import change_channel
 from tests.unit.starter_fakes import CHANNEL_ID, setup
 
 CHAT = Chat(id=CHANNEL_ID, type="channel", title="Новички")
@@ -137,7 +138,7 @@ async def test_channel_is_connected_by_forwarding_a_post(admin, bot, monkeypatch
     await admin.say("/admin")
     await admin.press("🎬 Видео")
     await admin.press("📺 Каналы")
-    await admin.press("✏️ Новичков")
+    await change_channel(admin, "starter")
     origin = MessageOriginChannel(
         date=datetime.now(), chat=CHAT, message_id=12, author_signature=None
     )

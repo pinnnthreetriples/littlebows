@@ -9,6 +9,16 @@ from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, s
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.video_channel_info import channel_info, channel_input
 from shop_bot.handlers.admin.video_channels import channel_reference, inspect_channel, set_channel
+from shop_bot.handlers.admin.video_sources_view import (
+    clean_confirm,
+    main_numbers,
+    main_screen,
+    overview,
+    replace_confirm,
+    route,
+    starter_screen,
+    videos_word,
+)
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
@@ -28,31 +38,7 @@ def fingerprint(values: tuple[str, str]) -> str:
 
 
 async def card(ctx: Ctx, note: str = "") -> Rendered:
-    main, starter = await sources(ctx)
-    main_info, starter_info = await channel_info(ctx, main), await channel_info(ctx, starter)
-    lines = [
-        f"{note}🎬 Видео › Каналы",
-        "",
-        "1️⃣ Основной · обычная продажа",
-        f"📺 {main_info.name}",
-        *filter(None, [main_info.access]),
-        "",
-        "2️⃣ Новичков · первые покупки",
-        f"📺 {starter_info.name}",
-        *filter(None, [starter_info.access]),
-        "",
-        "Каналы меняются только здесь. Прежние видео канала новичков остаются у начатых "
-        "подборок; «Поменять местами» назначает его основным за один шаг.",
-    ]
-    rows = [
-        [
-            cb("✏️ Основной", adm("video_sources", "main")),
-            cb("✏️ Новичков", adm("video_sources", "starter")),
-        ],
-        [cb("🔁 Поменять местами", adm("video_sources", "swap"))],
-        [cb("⬅️ Видео", adm("videos"))],
-    ]
-    return panel("\n".join(lines), rows)
+    return await overview(ctx, note)
 
 
 async def swap_panel(ctx: Ctx) -> Rendered:
@@ -75,40 +61,154 @@ async def swap_panel(ctx: Ctx) -> Rendered:
     )
 
 
+PROMPTS = {
+    "main_keep": (CHANNEL_KEY, "основного канала", "keep"),
+    "main_replace": (CHANNEL_KEY, "нового основного канала", "replace"),
+    "starter_change": (CHANNEL, "канала новичков", "keep"),
+}
+
+
+def channel_prompt(title: str, mode: str) -> str:
+    text = (
+        f"Перешлите сюда любой пост из {title} или пришлите его ID: -100… либо @username. "
+        "Бот должен быть администратором канала."
+    )
+    if mode == "replace":
+        return text + " Прежние видео уберутся только после вашего подтверждения."
+    return (
+        text
+        + " 0 — отключить канал. При смене канала новичков подборка выключится; уже начатые сохранятся."
+    )
+
+
+async def replace_confirmation(ctx: Ctx, raw: str) -> Rendered:
+    """Resolves the new main channel and shows what replacing it will do; nothing is saved yet."""
+    chat = await inspect_channel(ctx, raw)
+    if chat is None:
+        raise Notice("Пришлите ID вида -100… или @username нового канала.")
+    old, starter = await sources(ctx)
+    new = str(chat.id)
+    if new.removeprefix("-100") == old.removeprefix("-100"):
+        raise Notice("Этот канал уже основной.")
+    if new.removeprefix("-100") == starter.removeprefix("-100"):
+        raise Notice("Для основного нужен канал, отличный от канала новичков.")
+    own, other = await main_numbers(ctx, new)
+    return replace_confirm(await channel_info(ctx, old), await channel_info(ctx, new), own, other)
+
+
+async def clean_check(ctx: Ctx, value: str = "") -> tuple[str, int, int]:
+    """The main channel and its (own, other) archive counts; refuses to leave nothing to sell."""
+    main = await ctx.uow.settings.get(CHANNEL_KEY, fresh=True)
+    if not main or (value and value != main):
+        raise Notice("Основной канал изменился. Откройте «Каналы» заново.")
+    own, other = await main_numbers(ctx, main)
+    if not other:
+        raise Notice("Видео других каналов в архиве нет.")
+    if not own:
+        raise Notice(
+            "В основном канале бот пока не знает ни одного видео: если убрать остальные, "
+            "выдавать будет нечего. Сначала добавьте видео в этот канал."
+        )
+    return main, own, other
+
+
+async def clean_screen(ctx: Ctx) -> Rendered:
+    main, own, other = await clean_check(ctx)
+    return clean_confirm(await channel_info(ctx, main), own, other)
+
+
+async def clean_apply(ctx: Ctx, value: str) -> Rendered:
+    main, _, _ = await clean_check(ctx, value)
+    removed = await ctx.uow.video_channels.retire_others(main)
+    await ctx.uow.flush()
+    return await main_screen(ctx, f"✅ Из выдачи убрано: {videos_word(removed)}.\n\n")
+
+
+async def replace_apply(ctx: Ctx, value: str) -> Rendered:
+    await set_channel(ctx, value, CHANNEL_KEY)
+    removed = await ctx.uow.video_channels.retire_others(value)
+    await ctx.uow.flush()
+    note = f"✅ Канал заменён. Из выдачи убрано: {videos_word(removed)}.\n\n"
+    return await main_screen(ctx, note)
+
+
+async def swap_apply(ctx: Ctx, value: str) -> Rendered:
+    current = await sources(ctx)
+    if value != fingerprint(current):
+        raise Notice("Каналы изменились. Откройте обмен заново и проверьте настройки.")
+    chats = (await inspect_channel(ctx, current[0]), await inspect_channel(ctx, current[1]))
+    first, second = (
+        channel_reference(current[0], chats[0]),
+        channel_reference(current[1], chats[1]),
+    )
+    if not await ctx.uow.video_channels.swap(
+        current, (first[0], second[0]), usernames=(first[1], second[1])
+    ):
+        raise Notice("Каналы изменились или совпадают. Откройте обмен заново.")
+    await ctx.uow.flush()
+    return await card(ctx, "✅ Каналы поменялись местами.\n\n")
+
+
+async def show_main(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return await main_screen(ctx)
+
+
+async def show_starter(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return await starter_screen(ctx)
+
+
+async def show_clean(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return await clean_screen(ctx)
+
+
+async def show_swap(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return await swap_panel(ctx)
+
+
+async def do_clean(ctx: Ctx, data: AdmCb) -> Rendered:
+    return await clean_apply(ctx, data.value)
+
+
+async def do_replace(ctx: Ctx, data: AdmCb) -> Rendered:
+    return await replace_apply(ctx, data.value)
+
+
+async def do_swap(ctx: Ctx, data: AdmCb) -> Rendered:
+    return await swap_apply(ctx, data.value)
+
+
+SCREENS = {
+    "main": show_main,
+    "starter": show_starter,
+    "main_clean": show_clean,
+    "clean_apply": do_clean,
+    "replace_apply": do_replace,
+    "swap": show_swap,
+    "apply": do_swap,
+}
+
+
 @section("video_sources")
 async def sources_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    if data.action in ("main", "starter"):
-        key = CHANNEL_KEY if data.action == "main" else CHANNEL
-        title = "основного канала" if data.action == "main" else "канала новичков"
-        prompt = (
-            f"Перешлите сюда любой пост из {title} или пришлите его ID: -100… либо @username. "
-            "Бот должен быть администратором канала. 0 — отключить канал. "
-            "При смене канала новичков подборка выключится; уже начатые сохранятся."
-        )
-        return await ask(ctx, "video_source", prompt, adm("video_sources"), key=key)
-    if data.action == "swap":
-        return await swap_panel(ctx)
-    if data.action == "apply":
-        current = await sources(ctx)
-        if data.value != fingerprint(current):
-            raise Notice("Каналы изменились. Откройте обмен заново и проверьте настройки.")
-        chats = (await inspect_channel(ctx, current[0]), await inspect_channel(ctx, current[1]))
-        first, second = (
-            channel_reference(current[0], chats[0]),
-            channel_reference(current[1], chats[1]),
-        )
-        if not await ctx.uow.video_channels.swap(
-            current, (first[0], second[0]), usernames=(first[1], second[1])
-        ):
-            raise Notice("Каналы изменились или совпадают. Откройте обмен заново.")
-        await ctx.uow.flush()
-        return await card(ctx, "✅ Каналы поменялись местами.\n\n")
+    if data.action in PROMPTS:
+        key, title, mode = PROMPTS[data.action]
+        back = "main" if key == CHANNEL_KEY else "starter"
+        prompt = channel_prompt(title, mode)
+        return await ask(ctx, "video_source", prompt, route(back), key=key, mode=mode)
+    if data.action in SCREENS:
+        return await SCREENS[data.action](ctx, data)
     return await card(ctx)
 
 
 @on_input("video_source")
 async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    await set_channel(ctx, channel_input(message), str(payload["key"]))
+    raw = channel_input(message)
+    if payload.get("mode") == "replace":
+        screen = await replace_confirmation(ctx, raw)
+        await finish_input(ctx)
+        await show(message, screen, ctx.bot)
+        return
+    await set_channel(ctx, raw, str(payload["key"]))
     await finish_input(ctx)
     await ctx.uow.flush()
     await show(message, await card(ctx, "✅ Сохранено.\n\n"), ctx.bot)

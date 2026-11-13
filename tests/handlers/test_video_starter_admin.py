@@ -6,6 +6,7 @@ from pydantic import SecretStr
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
 from shop_bot.services.channel_posts import ChannelVideo
+from tests.handlers.test_video_sources import change_channel
 from tests.unit.starter_fakes import STARTER, buy, setup
 
 
@@ -27,7 +28,7 @@ async def test_owner_sets_channel_import_order_count_and_activation(
     await admin.press("▶️ Включить")
     assert "Сначала подключите канал новичков" in admin.alerts()[-1]
     await admin.press("📺 Каналы")
-    await admin.press("✏️ Новичков")
+    await change_channel(admin, "starter")
     await admin.say("-1005555555555")
     assert "✅ Сохранено" in admin.text()
     await admin.press("⬅️ Видео")
@@ -141,7 +142,7 @@ async def test_channel_change_preserves_started_plan_and_rejects_main_channel(
     await admin.say("/admin")
     await admin.press("🎬 Видео")
     await admin.press("📺 Каналы")
-    await admin.press("✏️ Новичков")
+    await change_channel(admin, "starter")
     await admin.say("-1001111111111")
     assert "отличный от основного" in admin.text()
     await admin.say("-1007777777777")
