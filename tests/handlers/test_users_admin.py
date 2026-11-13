@@ -74,7 +74,7 @@ async def test_the_card_shows_language_purchases_videos_tries_and_reminder(
     async with sessionmaker() as session:
         user = await session.get(User, USER_ID)
         assert user is not None
-        user.game_tries = 3
+        user.game_tries, user.bonus_tries = 3, 2
         user.luck_reminder = False
         await session.commit()
     await admin.say("/admin")
@@ -83,7 +83,8 @@ async def test_the_card_shows_language_purchases_videos_tries_and_reminder(
     text = admin.text()
     assert "ID: 1001" in text and "Язык: 🇷🇺 Русский" in text and "С нами с " in text
     assert "🛒 Покупок: 1 · ⭐ 80 · $0" in text
-    assert "🎬 Видео в архиве: 1" in text and "🍀 Попыток на счёте: 3" in text
+    assert "🎬 Видео в архиве: 1" in text and "🍀 Попыток на счёте: 5" in text
+    assert "(выиграно и подарено: 2, куплено: 3)" in text
     assert "🔔 Напоминание об играх: выкл" in text and "✅ может пользоваться ботом" in text
     assert {"🎬 Выдать видео", "🍀 Выдать попытки", "💬 Написать", "📂 Архив"} <= set(
         admin.buttons()
@@ -126,7 +127,7 @@ async def test_give_tries_adds_them_and_tells_the_user(
     assert "🍀 Попыток на счёте: 5" in admin.text()
     async with sessionmaker() as session:
         user = await session.get(User, USER_ID)
-        assert user is not None and user.game_tries == 5
+        assert user is not None and (user.bonus_tries, user.game_tries) == (5, 0)  # a gift: won
     assert "🍀 Попыток в подарок: 5" in await _sent_to(admin, USER_ID)
 
 

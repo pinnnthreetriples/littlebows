@@ -56,7 +56,7 @@ async def _tries(uow: Uow) -> int:
     user = await uow.users.get(USER)
     assert user is not None
     await uow.refresh(user)
-    return user.game_tries
+    return user.tries_balance  # what the player sees: won and bought
 
 
 @pytest.fixture(autouse=True)
@@ -217,12 +217,13 @@ async def test_a_disabled_game_is_refused(uow: Uow) -> None:
     assert await _counts(uow) == (0, 0)
 
 
-async def test_stats_count_plays_paid_plays_and_videos_given(uow: Uow) -> None:
+async def test_stats_count_plays_and_videos_by_the_try_spent(uow: Uow) -> None:
     game_id, _ = await _setup(uow, tries=1)
     await play(uow, USER, game_id, None, "r1", NOW, _rng())
     await play(uow, USER, game_id, None, "r2", NOW, _rng())
     stats = (await uow.games.stats())[game_id]
-    assert (stats.plays, stats.paid_plays, stats.videos) == (2, 1, 4)
+    assert (stats.plays, stats.free_plays, stats.bonus_plays, stats.bought_plays) == (2, 1, 0, 1)
+    assert (stats.videos, stats.free_videos, stats.bought_videos) == (4, 2, 2)
     last = await uow.games.last_play(USER)
     assert last is not None and last.request_id == "r2"
     assert await uow.games.recent_wins(5) == [("", 2), ("", 2)]

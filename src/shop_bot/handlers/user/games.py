@@ -10,9 +10,13 @@ TRIES_BUTTON = "sys:tries"
 
 
 async def tries_line(ctx: Ctx) -> str:
-    """«Попыток на счёте: N» when the user has bought tries left, else nothing."""
+    """«Попыток на счёте: N» when the user has tries left (won or bought), else nothing."""
     user = await ctx.uow.users.get(ctx.user_id)
-    return t("Попыток на счёте: {count}", count=user.game_tries) if user and user.game_tries else ""
+    return (
+        t("Попыток на счёте: {count}", count=user.tries_balance)
+        if user and user.tries_balance
+        else ""
+    )
 
 
 @view("games")

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 
 TIER_FIELDS = ("title", "enabled", "level")
@@ -12,9 +12,22 @@ PRIZE_FIELDS = ("videos_count", "tries_count", "weight", "title", "titles")
 
 @dataclass(frozen=True)
 class GameStats:
-    plays: int
-    paid_plays: int  # played with a bought try
-    videos: int  # videos given as prizes
+    """Plays of a game and the videos they gave, by the try spent (GamePlay.source)."""
+
+    free_plays: int = 0
+    bonus_plays: int = 0  # with a won or gifted try
+    bought_plays: int = 0
+    free_videos: int = 0
+    bonus_videos: int = 0
+    bought_videos: int = 0
+
+    @property
+    def plays(self) -> int:
+        return self.free_plays + self.bonus_plays + self.bought_plays
+
+    @property
+    def videos(self) -> int:
+        return self.free_videos + self.bonus_videos + self.bought_videos
 
 
 class GameRepo:
@@ -152,12 +165,16 @@ class GameRepo:
         return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
 
     async def stats(self) -> dict[int, GameStats]:
-        """Per game id: plays, plays with a bought try and videos given."""
+        """Per game id: plays and videos given, by the try spent."""
         stmt = select(
             GamePlay.game_id,
+            GamePlay.source,
             func.count(),
-            func.count().filter(GamePlay.free.is_(False)),
             func.coalesce(func.sum(GamePlay.videos_count), 0),
-        ).group_by(GamePlay.game_id)
-        rows = (await self.session.execute(stmt)).all()
-        return {int(g): GameStats(int(n), int(paid), int(v)) for g, n, paid, v in rows}
+        ).group_by(GamePlay.game_id, GamePlay.source)
+        found: dict[int, dict[str, int]] = {}
+        for game_id, source, plays, videos in (await self.session.execute(stmt)).all():
+            if source in PLAY_SOURCES:
+                row = found.setdefault(int(game_id), {})
+                row[f"{source}_plays"], row[f"{source}_videos"] = int(plays), int(videos)
+        return {game_id: GameStats(**row) for game_id, row in found.items()}

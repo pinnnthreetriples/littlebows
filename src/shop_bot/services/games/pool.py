@@ -38,16 +38,32 @@ async def drawable_prizes(
     return within_stock(prizes, await capacity(uow, user_id))
 
 
+def pool_of(prizes: list[GamePrize], stock: int) -> Pool:
+    """The pool of `prizes` for an archive of `stock` videos (see video_starter.capacity)."""
+    return Pool(prizes, within_stock(prizes, stock))
+
+
 async def load_pool(uow: Uow, tier_id: int, user_id: int | None = None) -> Pool:
     prizes = await uow.games.prizes(tier_id)
     return Pool(prizes, await drawable_prizes(uow, prizes, user_id))
 
 
+async def enabled_prizes(uow: Uow) -> list[list[GamePrize]]:
+    """The prizes of every enabled tier of every enabled game: what the players may draw from."""
+    return [
+        await uow.games.prizes(tier.id)
+        for game in await uow.games.games(only_enabled=True)
+        for tier in await uow.games.tiers(game.id, only_enabled=True)
+    ]
+
+
+def any_worth_playing(tiers: list[list[GamePrize]], stock: int) -> bool:
+    """A tier of `enabled_prizes` worth opening with an archive of `stock` videos."""
+    return any(pool_of(prizes, stock).worth_playing() for prizes in tiers)
+
+
 async def any_playable(uow: Uow, user_id: int | None = None) -> bool:
     """An enabled game with something the archive can pay out: without one there is nothing to
     open (the Mini App offers such a game's tiers only when they are worth playing)."""
-    for game in await uow.games.games(only_enabled=True):
-        for tier in await uow.games.tiers(game.id, only_enabled=True):
-            if (await load_pool(uow, tier.id, user_id)).worth_playing():
-                return True
-    return False
+    tiers = await enabled_prizes(uow)
+    return bool(tiers) and any_worth_playing(tiers, await capacity(uow, user_id))

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -58,13 +59,25 @@ class GamePrize(Base):
     titles: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
+PLAY_SOURCES = ("free", "bonus", "bought")
+
+
+def _source_of(context: Any) -> str:
+    """A play recorded without its source: the day's free try, else a won one."""
+    return "free" if context.get_current_parameters().get("free") else "bonus"
+
+
 class GamePlay(Base):
     """One play. `request_id` makes a retried request return the same play. A free play carries
     `day` (the shop-time date whose free try it used); the unique index lets a user have one
-    free play per game per day, a paid play has no day."""
+    free play per game per day, any other play has no day. `source` is the try it spent:
+    «free» (the day's), «bonus» (won or gifted) or «bought»."""
 
     __tablename__ = "game_plays"
-    __table_args__ = (Index("uq_game_plays_free_day", "user_id", "game_id", "day", unique=True),)
+    __table_args__ = (
+        Index("uq_game_plays_free_day", "user_id", "game_id", "day", unique=True),
+        Index("ix_game_plays_user_created", "user_id", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
@@ -75,6 +88,7 @@ class GamePlay(Base):
     tries_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
     free: Mapped[bool] = mapped_column(Boolean)
+    source: Mapped[str] = mapped_column(String(8), default=_source_of, server_default="bonus")
     day: Mapped[str | None] = mapped_column(String(10))
     request_id: Mapped[str] = mapped_column(String(64), unique=True)
     result: Mapped[dict] = mapped_column(JSON, default=dict)  # animation parameters

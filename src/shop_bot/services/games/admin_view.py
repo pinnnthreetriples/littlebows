@@ -3,7 +3,10 @@ its pool in the order of the wheel, the price of a try and the reminder switch.
 
 The body of `editor_state` (GET /api/admin/editor):
 
-    games[]: id, kind, title, enabled, min_sectors, average (videos a try gives on average),
+    games[]: id, kind, title, enabled, min_sectors, average (videos one play gives on average),
+             tries_per_play (won tries one play gives on average),
+             per_free_try (videos one free try gives with the won tries it chains into; null
+             when the won tries never run out), endless (that chain never ends),
              stock (videos in the archive),
              playable (false: nothing the archive can pay out is worth opening, so the players
              do not see the game),
@@ -20,6 +23,7 @@ from typing import Any
 from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import tries
+from shop_bot.services.games.economics import economics
 from shop_bot.services.games.editor import REMINDER, min_sectors
 from shop_bot.services.games.pool import Pool, within_stock
 from shop_bot.services.games.prize import label_of
@@ -49,8 +53,7 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
     stock = await capacity(uow)
     pool = Pool(prizes, within_stock(prizes, stock))
     total = sum(max(p.weight, 0) for p in pool.drawable)
-    everything = sum(max(p.weight, 0) for p in prizes)
-    videos = sum(max(p.weight, 0) * p.videos_count for p in prizes)
+    averages = economics(prizes)
     ranks = pool.ranks()
     live = {p.id for p in pool.drawable}
     return {
@@ -59,7 +62,10 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
         "title": game.title,
         "enabled": game.enabled,
         "min_sectors": min_sectors(game),
-        "average": videos / everything if everything else 0.0,
+        "average": averages.videos_per_play,
+        "tries_per_play": averages.tries_per_play,
+        "per_free_try": averages.videos_per_free_try,
+        "endless": averages.endless,
         "stock": stock,
         "playable": pool.worth_playing(),
         "prizes": [_prize_json(p, total, ranks, p.id in live) for p in prizes],

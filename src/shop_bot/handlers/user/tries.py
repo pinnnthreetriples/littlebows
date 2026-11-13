@@ -33,7 +33,7 @@ async def tries_view(ctx: Ctx) -> Rendered:
         for pack in current["packs"]
     ]
     user = await ctx.uow.users.get(ctx.user_id)
-    tail = t("Попыток на счёте: {count}", count=user.game_tries) if user else ""
+    tail = t("Попыток на счёте: {count}", count=user.tries_balance) if user else ""
     return await compose(
         ctx.uow, "tries", slots={"tries_packs": rows}, tail=tail, admin=ctx.edit_mode
     )

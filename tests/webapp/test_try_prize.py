@@ -53,7 +53,7 @@ async def test_a_won_try_is_in_the_answer_and_the_balance_and_sends_nothing(
     async with sessionmaker() as session:
         assert await session.scalar(select(func.count()).select_from(Order)) == 0
         user = await session.get(User, PLAYER)
-        assert user is not None and user.game_tries == 1
+        assert user is not None and (user.bonus_tries, user.game_tries) == (1, 0)
     again = await web.post(
         "/api/play",
         headers=auth(),

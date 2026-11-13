@@ -1,4 +1,4 @@
-"""A game prize that is a try: it goes to the bought tries in the play's own transaction, sends
+"""A game prize that is a try: it goes to the won tries (`bonus_tries`) in the play's own transaction, sends
 nothing, never counts as something to open the game for, and the editor keeps it apart from videos."""
 
 import asyncio
@@ -31,11 +31,13 @@ async def _only_try_wins(uow: Uow, tries: int = 0, links: int = 10) -> tuple[int
     return game_id, tier_id
 
 
-async def test_a_won_try_is_added_to_the_bought_tries_without_an_order(uow: Uow) -> None:
+async def test_a_won_try_is_added_to_the_won_tries_without_an_order(uow: Uow) -> None:
     game_id, _ = await _only_try_wins(uow)
     res = await play(uow, USER, game_id, None, "t1", NOW, _rng())
     assert (res.videos, res.tries, res.order_id, res.price_cents, res.free) == (0, 1, None, 0, True)
     assert await _tries(uow) == 1
+    user = await uow.users.get(USER)
+    assert user is not None and (user.bonus_tries, user.game_tries) == (1, 0)
     assert await _counts(uow) == (0, 1)  # no order, one play
     row = await uow.games.play_by_id(res.play_id)
     assert row is not None and (row.tries_count, row.videos_count) == (1, 0)

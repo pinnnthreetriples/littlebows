@@ -87,6 +87,8 @@ async def test_the_editor_lists_every_game_with_its_sectors_and_chances(
     assert first["chance"] == 0.5 and first["rarity"] == 0 and first["active"] is True
     assert wheel["stock"] == len(LINKS)
     assert round(wheel["average"], 2) == 0.83  # the same figure the bot's card shows
+    assert (wheel["tries_per_play"], wheel["endless"]) == (0.0, False)
+    assert wheel["per_free_try"] == wheel["average"]  # no try prizes: no chain
     assert body["tries"] == {"price_stars": 25, "price_cents": 50}
     assert body["reminder_enabled"] is True
 
