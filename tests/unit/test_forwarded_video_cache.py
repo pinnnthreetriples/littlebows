@@ -6,7 +6,7 @@ from aiogram.types import Chat, Document, Message, MessageOriginChannel
 from sqlalchemy import select
 
 from shop_bot.db.models.videos import VideoLink
-from shop_bot.handlers.admin.videos import _cache_forwarded, _links
+from shop_bot.handlers.admin.video_archive import _cache_forwarded, _links
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 

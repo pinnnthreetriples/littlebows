@@ -24,6 +24,11 @@ class ChannelInfo:
         return f"«{self.title}» · {self.ref}" if self.title else self.ref
 
     @property
+    def healthy(self) -> bool:
+        """The channel is set, the bot sees it and is its administrator."""
+        return bool(self.ref) and self.reachable and self.bot_admin
+
+    @property
     def access(self) -> str:
         if not self.ref:
             return ""

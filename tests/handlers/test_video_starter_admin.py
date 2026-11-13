@@ -12,7 +12,7 @@ from tests.unit.starter_fakes import STARTER, buy, setup
 async def open_panel(admin):
     await admin.say("/admin")
     await admin.press("🎬 Видео")
-    await admin.press("🌱 Первые видео")
+    await admin.press("🌱 Новичкам")
 
 
 async def test_owner_sets_channel_import_order_count_and_activation(
@@ -25,14 +25,20 @@ async def test_owner_sets_channel_import_order_count_and_activation(
     await open_panel(admin)
     assert "⏸ выключено" in admin.text()
     await admin.press("▶️ Включить")
-    assert "Сначала подключите второй канал" in admin.alerts()[-1]
-    await admin.press("➕ Подключить канал")
+    assert "Сначала подключите канал новичков" in admin.alerts()[-1]
+    await admin.press("📺 Каналы")
+    await admin.press("✏️ Новичков")
     await admin.say("-1005555555555")
     assert "✅ Сохранено" in admin.text()
+    await admin.press("⬅️ Видео")
+    await admin.press("🌱 Новичкам")
+    await admin.press("🎞 Видео канала")
     await admin.press("➕ Добавить видео")
     await admin.say("https://t.me/c/5555555555/ 1-6")
     assert "Добавлено: 6" in admin.text()
     await admin.press("✅ Готово")
+    assert "🎬 Видео › Новичкам › Видео канала" in admin.text()
+    await admin.press("⬅️ Новичкам")
     await admin.press("📋 Порядок")
     await admin.press("↕️ Ввести вручную")
     await admin.say("3, 1, 5, 2, 6, 4")
@@ -50,17 +56,17 @@ async def test_owner_sets_channel_import_order_count_and_activation(
     assert "· ✅ включено" in admin.text()
     await admin.press("🔢 Количество: 5")
     await admin.press("Все 6")
-    assert "🔢 Первых видео: 6" in admin.text()
+    assert "Выдаём: 6 первых видео" in admin.text()
     await admin.press("🔢 Количество: 6")
     await admin.press("2")
-    assert "🔢 Первых видео: 2" in admin.text()
+    assert "Выдаём: 2 первых видео" in admin.text()
     await admin.press("🔢 Количество: 2")
     await admin.press("✏️ Своё число")
     for invalid in ("0", "-1", "1001", "2.5", "много"):
         await admin.say(invalid)
         assert "Нужно целое число" in admin.text()
     await admin.say("5")
-    assert "🔢 Первых видео: 5" in admin.text()
+    assert "Выдаём: 5 первых видео" in admin.text()
     async with sessionmaker() as session:
         uow = Uow(session)
         assert await uow.videos.count() == 0
@@ -78,14 +84,15 @@ async def test_bad_imports_and_duplicate_or_incomplete_order_are_refused(admin, 
         ("3,3,5,2,6", "нельзя указать дважды"),
         ("999", "Сначала добавьте"),
         ("3,1", "не менее 5"),
-        ("https://t.me/c/1111111111/3", "из выбранного второго канала"),
+        ("https://t.me/c/1111111111/3", "из канала новичков"),
     ):
         await admin.say(invalid)
         assert reason in admin.text()
     await open_panel(admin)
+    await admin.press("🎞 Видео канала")
     await admin.press("➕ Добавить видео")
     await admin.say("https://mega.nz/file/bad#key")
-    assert "из выбранного второго канала" in admin.text()
+    assert "из канала новичков" in admin.text()
     async with sessionmaker() as session:
         uow = Uow(session)
         assert [v.url for v in await uow.video_starter.sequence()] == STARTER
@@ -131,11 +138,16 @@ async def test_channel_change_preserves_started_plan_and_rejects_main_channel(
         uow = Uow(session)
         await uow.settings.set("video_channel_id", "-1001111111111")
         await uow.commit()
-    await open_panel(admin)
-    await admin.press("✏️ Изменить канал")
+    await admin.say("/admin")
+    await admin.press("🎬 Видео")
+    await admin.press("📺 Каналы")
+    await admin.press("✏️ Новичков")
     await admin.say("-1001111111111")
     assert "отличный от основного" in admin.text()
     await admin.say("-1007777777777")
+    assert "✅ Сохранено" in admin.text()
+    await admin.press("⬅️ Видео")
+    await admin.press("🌱 Новичкам")
     assert "⏸ выключено" in admin.text()
     async with sessionmaker() as session:
         uow = Uow(session)

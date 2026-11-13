@@ -26,7 +26,7 @@ def patch_chat(bot, monkeypatch, *, admin: bool = True) -> None:
 async def open_panel(admin):
     await admin.say("/admin")
     await admin.press("🎬 Видео")
-    await admin.press("🌱 Первые видео")
+    await admin.press("🌱 Новичкам")
 
 
 async def test_overview_shows_channel_name_access_and_scan_numbers(
@@ -40,13 +40,21 @@ async def test_overview_shows_channel_name_access_and_scan_numbers(
         await uow.commit()
     await open_panel(admin)
     text = admin.text()
+    assert "🎬 Видео › Новичкам" in text
+    assert "Канал «Новички» · готово 6 из 8" in text
+    assert "Бот не администратор" not in text and "📺 Каналы" not in admin.buttons()
+    assert "Выдаём: 5 первых видео" in text
+    await admin.press("🎞 Видео канала")
+    text = admin.text()
+    assert "🎬 Видео › Новичкам › Видео канала" in text
     assert "«Новички» · -1005555555555" in text
-    assert "Бот — администратор" in text
     assert "Найдено: 8 · готовы к выдаче: 6" in text
     assert "Без файла: №7, №9" in text
-    assert "Первых видео: 5 из 6 готовых" in text
     await admin.press("🔄 Сканировать")
     assert "найдено видео — 8, готовы к выдаче — 6" in admin.text()
+    assert "🎬 Видео › Новичкам › Видео канала" in admin.text()
+    await admin.press("⬅️ Новичкам")
+    assert "Выдаём: 5 первых видео" in admin.text()
 
 
 async def test_overview_warns_when_bot_is_not_channel_admin(admin, bot, monkeypatch, sessionmaker):
@@ -54,14 +62,17 @@ async def test_overview_warns_when_bot_is_not_channel_admin(admin, bot, monkeypa
     await setup(sessionmaker)
     await open_panel(admin)
     assert "Бот не администратор канала" in admin.text()
+    assert "📺 Каналы" in admin.buttons()
 
 
-async def test_empty_overview_explains_how_to_connect_a_channel(admin):
+async def test_empty_overview_sends_the_admin_to_the_channels_screen(admin):
     await open_panel(admin)
-    text = admin.text()
-    assert "не подключён" in text
-    assert "Подключите канал" in text
-    assert "➕ Подключить канал" in str(admin.buttons())
+    assert "Канал не подключён" in admin.text()
+    assert "Сначала подключите канал новичков" in admin.text()
+    assert "📺 Каналы" in admin.buttons()
+    assert "✏️ Изменить канал" not in str(admin.buttons())
+    await admin.press("📺 Каналы")
+    assert "🎬 Видео › Каналы" in admin.text()
 
 
 async def test_autofill_orders_every_ready_video_by_post_number_and_extends(
@@ -116,15 +127,17 @@ async def test_count_screen_offers_all_videos_of_the_channel(admin, bot, monkeyp
     await admin.press("🔢 Количество: 5")
     assert "В канале готово к выдаче: 6" in admin.text()
     await admin.press("Все 6")
-    assert "Первых видео: 6 из 6 готовых" in admin.text()
+    assert "Выдаём: 6 первых видео" in admin.text()
     async with sessionmaker() as session:
         assert await Uow(session).settings.get_int(COUNT) == 6
 
 
 async def test_channel_is_connected_by_forwarding_a_post(admin, bot, monkeypatch, sessionmaker):
     patch_chat(bot, monkeypatch)
-    await open_panel(admin)
-    await admin.press("➕ Подключить канал")
+    await admin.say("/admin")
+    await admin.press("🎬 Видео")
+    await admin.press("📺 Каналы")
+    await admin.press("✏️ Новичков")
     origin = MessageOriginChannel(
         date=datetime.now(), chat=CHAT, message_id=12, author_signature=None
     )

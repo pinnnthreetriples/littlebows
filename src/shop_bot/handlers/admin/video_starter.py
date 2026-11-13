@@ -1,14 +1,11 @@
-"""The owner's editor of the shared beginners' offer: channel, count and order of the videos."""
+"""«🎬 Видео › Новичкам»: the shared beginners' offer, its count, order and channel videos."""
 
-from functools import partial
 from typing import Any
 
 from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import finish_input, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
-from shop_bot.handlers.admin.video_channel_info import channel_input
-from shop_bot.handlers.admin.video_channels import set_channel
 from shop_bot.handlers.admin.video_starter_inputs import (
     editing,
     import_videos,
@@ -18,6 +15,7 @@ from shop_bot.handlers.admin.video_starter_inputs import (
     validate,
 )
 from shop_bot.handlers.admin.video_starter_view import (
+    channel_videos,
     counts,
     load,
     orders,
@@ -28,25 +26,23 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
+from shop_bot.repos.video_starter import COUNT, ENABLED
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.video_starter_scan import ready_videos
 
 COUNT_MAX = 1000
 PROMPTS = {
-    "channel": "Перешлите сюда любой пост из канала новичков или пришлите его ID: -100… либо "
-    "@username. Бот должен быть администратором канала. При смене канала подборка выключится, "
-    "порядок очистится; уже начатые подборки покупателей сохранятся. 0 — отключить канал.",
     "count": "Сколько первых полученных видео выдавать по подборке? Целое число от 1 до "
     f"{COUNT_MAX}. Изменение действует только для тех, кто ещё не получал видео.",
     "order": "Пришлите номера постов канала новичков в нужном порядке через пробел или запятую, "
     "например: 12, 7, 25, 9, 18. Можно ссылки на посты, по одной на строку. "
-    "Сначала добавьте видео через «Добавить видео». Для длинного списка можно .txt-файл. "
+    "Сначала добавьте видео: «🎞 Видео канала → ➕ Добавить видео». Для длинного списка можно .txt-файл. "
     "0 — очистить порядок.",
     "import": "Перешлите видео из канала новичков или пришлите ссылки на его посты. "
     "Можно диапазон: https://t.me/c/12345/ 1-20. Пересылка сохраняет файл для надёжной доставки. "
-    "После импорта нажмите «📋 Порядок → Добавить новые»: сами новые посты в порядок не попадают.",
+    "После импорта откройте «Новичкам › 📋 Порядок → Добавить новые в конец»: "
+    "сами новые посты в порядок не попадают.",
 }
 
 
@@ -77,8 +73,6 @@ async def inventory_panel(ctx: Ctx, page: int) -> Rendered:
 
 async def prompt(ctx: Ctx, action: str) -> Rendered:
     text = PROMPTS[action]
-    if action == "channel":
-        text += f"\nСейчас: {await ctx.uow.settings.get(CHANNEL) or 'не подключён'}"
     if action == "order":
         links = await ctx.uow.video_starter.sequence()
         numbers = await ctx.uow.video_starter.post_numbers(links[:100])
@@ -86,7 +80,8 @@ async def prompt(ctx: Ctx, action: str) -> Rendered:
         text += "\nСейчас: " + (", ".join(order) or "пусто")
         if len(links) > 100:
             text += f" … всего {len(links)} позиций."
-    return await ask(ctx, "video_starter", text, route(), action=action)
+    cancel = route("channel_videos") if action == "import" else route()
+    return await ask(ctx, "video_starter", text, cancel, action=action)
 
 
 @section("video_starter")
@@ -118,11 +113,15 @@ async def inventory_screen(ctx: Ctx, data: AdmCb) -> Rendered:
     return await inventory_panel(ctx, data.page)
 
 
+async def channel_videos_screen(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return channel_videos(await load(ctx))
+
+
 async def scan_screen(ctx: Ctx, _data: AdmCb) -> Rendered:
     offer = await load(ctx)
     found = offer.scan
     note = f"🔄 Проверено: найдено видео — {found.total}, готовы к выдаче — {found.ready}."
-    return overview(offer, note)
+    return channel_videos(offer, note)
 
 
 async def append_screen(ctx: Ctx, data: AdmCb) -> Rendered:
@@ -135,6 +134,7 @@ SCREENS = {
     "counts": counts_screen,
     "orders": orders_screen,
     "inventory": inventory_screen,
+    "channel_videos": channel_videos_screen,
     "scan": scan_screen,
     "append": append_screen,
 }
@@ -236,7 +236,6 @@ async def save_order(ctx: Ctx, raw: str) -> None:
 
 
 INPUT_HANDLERS = {
-    "channel": partial(set_channel, key=CHANNEL),
     "count": save_count,
     "order": save_order,
 }
@@ -245,7 +244,7 @@ INPUT_HANDLERS = {
 async def read_input(ctx: Ctx, message: Message, action: str) -> str:
     if action == "order":
         return await sequence_text(ctx, message)
-    return channel_input(message) if action == "channel" else (message.text or "").strip()
+    return (message.text or "").strip()
 
 
 @on_input("video_starter")
@@ -258,14 +257,14 @@ async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
             message,
             panel(
                 f"Добавлено: {added}. Пришлите ещё или нажмите «Готово».",
-                [[cb("✅ Готово", route())]],
+                [[cb("✅ Готово", route("channel_videos"))]],
             ),
             ctx.bot,
         )
         return
     handler = INPUT_HANDLERS.get(action)
     if handler is None:
-        raise Notice("Откройте настройки первых видео заново.")
+        raise Notice("Откройте «Видео › Новичкам» заново.")
     await handler(ctx, await read_input(ctx, message, action))
     await ctx.uow.commit()
     await finish_input(ctx)

@@ -42,6 +42,7 @@ def _report(admin: Chatter) -> str:
 async def _open(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("🎬 Видео")
+    await admin.press("📦 Архив")
 
 
 @respx.mock
@@ -59,8 +60,8 @@ async def test_the_folder_is_imported_and_can_be_refreshed(
     await asyncio.gather(*video_cloud._tasks)
     assert "Новых видео: 2" in _report(admin)
     assert sorted(fake.published) == ["/Видео/a.mp4", "/Видео/b.mp4"]
-    await admin.press("⬅️ К видео")
-    assert "📦 В архиве: 2" in admin.text()
+    await admin.press("⬅️ Архив")
+    assert "📦 В архиве: 2" in admin.text() and "☁️ Папка Облака: /Видео" in admin.text()
     fake.tree["/Видео"].append(file("/Видео", "c.mp4"))
     await admin.press("🔄 Обновить: /Видео")
     await asyncio.gather(*video_cloud._tasks)
@@ -89,7 +90,7 @@ async def test_a_second_import_waits_for_the_first(
     await _open(admin)
     await admin.press(IMPORT)
     await admin.say("V")
-    await admin.press("⬅️ К видео")
+    await admin.press("⬅️ Архив")
     await admin.press("🔄 Обновить: /V")
     assert "Импорт уже идёт" in admin.alerts()[-1]
     await asyncio.gather(*video_cloud._tasks)

@@ -22,7 +22,7 @@ async def test_owner_is_told_to_configure_main_before_reclassifying_archive(
 
     monkeypatch.setattr(bot, "get_chat", get_chat)
     await open_sources(admin)
-    await admin.press("➕ Подключить новичков")
+    await admin.press("✏️ Новичков")
     await admin.say(ARCHIVE)
     assert "Сначала сохраните основной канал" in admin.text()
     assert "Архив не изменён" in admin.text()
@@ -46,7 +46,7 @@ async def test_owner_cannot_select_numeric_main_hidden_behind_legacy_username(
 
     monkeypatch.setattr(bot, "get_chat", get_chat)
     await open_sources(admin)
-    await admin.press("➕ Подключить новичков")
+    await admin.press("✏️ Новичков")
     await admin.say(ARCHIVE)
     assert "отличный от основного" in admin.text()
     async with sessionmaker() as session:

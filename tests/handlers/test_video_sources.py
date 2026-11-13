@@ -10,8 +10,8 @@ from tests.unit.starter_channel_fakes import MAIN, START, channels
 
 async def open_sources(admin):
     await admin.say("/admin")
-    await admin.press("⚙️ Настройки")
-    await admin.press("📺 Каналы видео")
+    await admin.press("🎬 Видео")
+    await admin.press("📺 Каналы")
 
 
 async def test_settings_expose_both_replaceable_channels_and_explicit_role_swap(
@@ -36,10 +36,10 @@ async def test_settings_expose_both_replaceable_channels_and_explicit_role_swap(
         assert await uow.settings.get(CHANNEL_KEY) == START
         assert await uow.settings.get(CHANNEL) == MAIN
         assert not await uow.settings.get_bool(ENABLED)
-    await admin.press("✏️ Изменить основной")
+    await admin.press("✏️ Основной")
     await admin.say("-1007777777777")
     assert "«Channel» · -1007777777777" in admin.text()
-    await admin.press("✏️ Изменить новичков")
+    await admin.press("✏️ Новичков")
     await admin.say("-1008888888888")
     assert "«Channel» · -1008888888888" in admin.text()
 
@@ -52,9 +52,9 @@ async def test_missing_source_and_identical_channel_are_refused(admin, bot, monk
     await open_sources(admin)
     await admin.press("🔁 Поменять местами")
     assert "подключите оба канала" in admin.alerts()[-1]
-    await admin.press("➕ Подключить основной")
+    await admin.press("✏️ Основной")
     await admin.say(MAIN)
-    await admin.press("➕ Подключить новичков")
+    await admin.press("✏️ Новичков")
     await admin.say(MAIN)
     assert "отличный от основного" in admin.text()
 
