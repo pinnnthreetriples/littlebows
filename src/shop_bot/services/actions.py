@@ -18,15 +18,6 @@ SYS_LABELS: dict[str, str] = {
     "video_custom": "Видео: своё количество",
     "full_access": "Полный доступ",
     "archive": "Мой архив",
-    "support": "Поддержка (переписка)",
-    "support_write": "Поддержка: задать вопрос",
-    "support_confirm": "Поддержка: подтвердить переход к вводу",
-    "support_stay": "Поддержка: остаться в текущем вводе",
-    "support_history": "Поддержка: история",
-    "support_older": "Поддержка: предыдущие сообщения",
-    "support_entry": "Поддержка: сообщение",
-    "support_text": "Поддержка: полный текст сообщения",
-    "support_file": "Поддержка: вложение",
 }
 
 SLOT_LABELS: dict[str, str] = {
@@ -36,9 +27,6 @@ SLOT_LABELS: dict[str, str] = {
     "tariffs": "кнопки тарифов",
     "archive_pages": "листание архива",
     "langs": "кнопки языков",
-    "support_entries": "сообщения поддержки",
-    "support_pages": "листание истории поддержки",
-    "support_content": "текст и вложения сообщения поддержки",
 }
 
 STYLE_LABELS: dict[str, str] = {

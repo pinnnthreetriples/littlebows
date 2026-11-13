@@ -58,7 +58,7 @@ PRESETS: dict[str, Preset] = {
             SysCb(name="full_access").pack(),
             style="primary",
         ),
-        Preset("support", "💬 Поддержка", "клиент пишет вопрос вам", SysCb(name="support").pack()),
+        Preset("support", "💬 Поддержка", "открывает поддержку", NavCb(key="support").pack()),
         Preset("main", "🏠 В главное меню", "открывает главное меню", NavCb(key="main").pack()),
     )
 }
