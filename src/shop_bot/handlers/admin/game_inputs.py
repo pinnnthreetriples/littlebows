@@ -8,6 +8,8 @@ from shop_bot.handlers.admin.common import finish_input, on_input
 from shop_bot.handlers.admin.game_ask import (
     ask,
     game_cb,
+    parse_cap,
+    parse_paid_weight,
     parse_price,
     parse_prize,
     parse_prize_title,
@@ -21,6 +23,7 @@ from shop_bot.handlers.admin.games import card_panel, get_game, list_panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.services.games import editor
+from shop_bot.services.games.limits import set_cap
 
 
 @on_input("game_title")
@@ -42,6 +45,13 @@ async def on_try_price_stars(message: Message, ctx: Ctx, _payload: dict[str, Any
 @on_input("try_price_usd")
 async def on_try_price_usd(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
     await editor.set_try_price(ctx.uow, cents=parse_price(message.text or ""))
+    await finish_input(ctx)
+    await show(message, await list_panel(ctx), ctx.bot)
+
+
+@on_input("game_cap")
+async def on_game_cap(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    await set_cap(ctx.uow, str(payload["field"]), parse_cap(message.text or ""))
     await finish_input(ctx)
     await show(message, await list_panel(ctx), ctx.bot)
 
@@ -91,6 +101,15 @@ async def on_prize_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -
 async def on_prize_weight(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     game, prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
     await editor.edit_prize(ctx.uow, game, prize, weight=parse_weight(message.text or ""))
+    await finish_input(ctx)
+    await show(message, await prize_panel(ctx, prize), ctx.bot)
+
+
+@on_input("prize_paid_weight")
+async def on_prize_paid_weight(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
+    game, prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
+    weight = parse_paid_weight(message.text or "")
+    await editor.edit_prize(ctx.uow, game, prize, paid_weight=weight)
     await finish_input(ctx)
     await show(message, await prize_panel(ctx, prize), ctx.bot)
 

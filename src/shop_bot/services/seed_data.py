@@ -164,7 +164,9 @@ SCREENS: dict[str, dict] = {
 
 # The games and their prize pool (one tier): (kind, title). A prize is (videos, weight): 0 videos
 # is «Пусто», the chance of a prize is weight / sum of weights. The wheel has 8 sectors; with these
-# weights a try gives 0.83 videos on average (wheel), 0.89 (dice) and 0.85 (mines).
+# weights a try gives 0.83 videos on average (wheel), 0.89 (dice) and 0.85 (mines). A bought try
+# draws with the same weights at first (`paid_weight`); every pool keeps an empty prize, the one a
+# play falls back to when the hidden limits take the others out (services/games/policy.py).
 GAMES = (("wheel", "Колесо фортуны"), ("dice", "Кости"), ("mines", "Сапёр"))
 TIER_TITLE = "Призы"
 PRIZES: dict[str, tuple[tuple[int, int], ...]] = {

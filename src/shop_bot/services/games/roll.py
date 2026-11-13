@@ -12,14 +12,22 @@ KINDS = ("wheel", "dice", "mines")
 GEM_BUCKETS = 4
 
 
-def pick_prize(prizes: Sequence[GamePrize], rng: random.Random) -> GamePrize:
-    """One prize, chosen with probability weight / sum of weights. Weights below 1 never win."""
-    total = sum(max(p.weight, 0) for p in prizes)
+def pick_prize(
+    prizes: Sequence[GamePrize], rng: random.Random, weights: Sequence[int] | None = None
+) -> GamePrize:
+    """One prize, chosen with probability weight / sum of weights. The weights are the prizes'
+    own, or `weights` (one per prize, see policy.py). Weights below 1 never win. When none is
+    above 0 the empty prize (no videos, no tries) comes out; without one there is nothing to draw."""
+    drawn = [max(w, 0) for w in (weights if weights is not None else [p.weight for p in prizes])]
+    total = sum(drawn)
     if total <= 0:
+        for prize in prizes:
+            if not prize.videos_count and not prize.tries_count:
+                return prize
         raise ValueError("no prize can be drawn")
     point = rng.randrange(total)
-    for prize in prizes:
-        point -= max(prize.weight, 0)
+    for prize, weight in zip(prizes, drawn, strict=True):
+        point -= weight
         if point < 0:
             return prize
     raise AssertionError("unreachable: the point is below the total weight")

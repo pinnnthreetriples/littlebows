@@ -9,7 +9,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games.editor import WEIGHT_MAX, WEIGHT_MIN
+from shop_bot.services.games.editor import CAP_MAX, PAID_WEIGHT_MIN, WEIGHT_MAX, WEIGHT_MIN
 from shop_bot.services.games.pool import drawable_prizes
 from shop_bot.services.render import Rendered
 
@@ -60,6 +60,22 @@ def parse_weight(raw: str) -> int:
     text = raw.strip()
     if not text.isdigit() or not WEIGHT_MIN <= int(text) <= WEIGHT_MAX:
         raise Notice(f"Вес — целое число от {WEIGHT_MIN} до {WEIGHT_MAX}.")
+    return int(text)
+
+
+def parse_paid_weight(raw: str) -> int:
+    """The weight for bought tries: 0 is allowed (never with a bought try)."""
+    text = raw.strip()
+    if not text.isdigit() or not PAID_WEIGHT_MIN <= int(text) <= WEIGHT_MAX:
+        raise Notice(f"Вес — целое число от {PAID_WEIGHT_MIN} до {WEIGHT_MAX}.")
+    return int(text)
+
+
+def parse_cap(raw: str) -> int:
+    """A hidden limit; 0 is no limit."""
+    text = raw.strip()
+    if not text.isdigit() or int(text) > CAP_MAX:
+        raise Notice(f"Нужно целое число от 0 до {CAP_MAX}; 0 — без лимита.")
     return int(text)
 
 

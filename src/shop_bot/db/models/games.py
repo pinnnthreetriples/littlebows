@@ -42,9 +42,16 @@ class GameTier(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+def _weight_of(context: Any) -> int:
+    """A prize made without a weight for bought tries draws with its usual weight."""
+    return int(context.get_current_parameters().get("weight") or 0)
+
+
 class GamePrize(Base):
     """A prize (a wheel sector): a number of videos, or a number of tries (never both), or neither
     (empty).
+    `weight` draws it for the day's free try and won tries (and is the chance the players see),
+    `paid_weight` for a bought try (0: never with a bought try); see services/games/policy.py.
     `title` is the owner's own Russian name (None: «Пусто» / «N видео» / «🎟 Попытка»), `titles`
     its translations by language code."""
 
@@ -55,6 +62,7 @@ class GamePrize(Base):
     videos_count: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # 0: none
     tries_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # 0: none
     weight: Mapped[int] = mapped_column(Integer, default=1)
+    paid_weight: Mapped[int] = mapped_column(Integer, default=_weight_of, server_default="0")
     title: Mapped[str | None] = mapped_column(String(64), default=None)
     titles: Mapped[dict] = mapped_column(JSON, default=dict)
 
@@ -71,12 +79,15 @@ class GamePlay(Base):
     """One play. `request_id` makes a retried request return the same play. A free play carries
     `day` (the shop-time date whose free try it used); the unique index lets a user have one
     free play per game per day, any other play has no day. `source` is the try it spent:
-    «free» (the day's), «bonus» (won or gifted) or «bought»."""
+    «free» (the day's), «bonus» (won or gifted) or «bought». `capped` lists the hidden limits that
+    took prizes out of its draw (services/games/policy.py), comma-separated; only the owner sees
+    it."""
 
     __tablename__ = "game_plays"
     __table_args__ = (
         Index("uq_game_plays_free_day", "user_id", "game_id", "day", unique=True),
         Index("ix_game_plays_user_created", "user_id", "created_at"),
+        Index("ix_game_plays_created", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -92,4 +103,5 @@ class GamePlay(Base):
     day: Mapped[str | None] = mapped_column(String(10))
     request_id: Mapped[str] = mapped_column(String(64), unique=True)
     result: Mapped[dict] = mapped_column(JSON, default=dict)  # animation parameters
+    capped: Mapped[str] = mapped_column(String(64), default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
