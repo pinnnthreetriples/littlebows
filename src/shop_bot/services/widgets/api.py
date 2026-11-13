@@ -32,7 +32,8 @@ class WidgetQuery(TelegramObject):
     inline_message_id: str | None = None
     chat_instance: str
     chat_type: str | None = None
-    type: WidgetQueryType
+    # The docs' own example of a plain tap has no `type`; such a query is a «data» one.
+    type: WidgetQueryType = Field(default_factory=lambda: WidgetQueryType(type="data"))
     data: str
     widget_id: str | None = None
     _answered: bool = PrivateAttr(default=False)
