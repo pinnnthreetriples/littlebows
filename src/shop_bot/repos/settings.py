@@ -17,6 +17,10 @@ DEFAULTS: dict[str, str] = {
     "game_try_price_cents": "50",
     "game_try_price_stars": "25",
     "luck_reminder_enabled": "1",
+    # Hidden limits of the free game (services/games/policy.py); 0 is no limit.
+    "game_week_video_cap": "1",
+    "game_day_bonus_cap": "3",
+    "game_week_video_budget": "20",
 }
 
 

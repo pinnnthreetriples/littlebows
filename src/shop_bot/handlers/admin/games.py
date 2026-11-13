@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import ask, chance_base, game_cb, prize_cb, prize_line
+from shop_bot.handlers.admin.game_limits import ask_cap, limits_block
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -39,6 +40,8 @@ async def list_panel(ctx: Ctx) -> Rendered:
         [cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))],
         [cb(f"🔔 Напоминание о бесплатной попытке: {'вкл' if on else 'выкл'}", game_cb("remind"))],
     ]
+    limit_lines, limit_rows = await limits_block(ctx)
+    rows += limit_rows
     text = (
         "🍀 Зона удачи. В каждой игре у игрока одна бесплатная попытка в день — она "
         "обновляется в 00:00 по Москве; дальше он покупает попытки, цена одна на все игры. "
@@ -47,15 +50,18 @@ async def list_panel(ctx: Ctx) -> Rendered:
         "Напоминание «🍀 Бесплатная попытка снова доступна» приходит один раз в день тем, кто "
         "уже играл; каждый может отключить его у себя. Текст напоминания — в «🎨 Тексты и кнопки»."
     )
-    return panel(text, rows)
+    return panel(text + "\n\n" + "\n".join(limit_lines), rows)
 
 
 def _average_lines(prizes: list[GamePrize], video_cents: int) -> list[str]:
-    """What a play and a free try give on average (services/games/economics.py)."""
-    e = economics(prizes)
+    """What a play and a free try give on average (services/games/economics.py), before the
+    hidden limits, and what a bought try gives by the weights for bought tries."""
+    e, paid = economics(prizes), economics(prizes, paid=True).videos_per_play
     lines = [
         f"В среднем за попытку: {e.videos_per_play:.2f} видео (по цене «🎬 Купить видео» — "
-        f"{usd(round(e.videos_per_play * video_cents))})."
+        f"{usd(round(e.videos_per_play * video_cents))}), без скрытых лимитов.",
+        f"За купленную попытку (по весам для купленных): {paid:.2f} видео "
+        f"({usd(round(paid * video_cents))}).",
     ]
     if e.tries_per_play:
         lines.append(f"Выигранных попыток за попытку: {e.tries_per_play:.2f}.")
@@ -162,7 +168,7 @@ async def _settings_action(ctx: Ctx, action: str) -> Rendered | None:
     if action == "remind":
         await editor.set_reminder(ctx.uow, not await ctx.uow.settings.get_bool(editor.REMINDER))
         return await list_panel(ctx)
-    return None
+    return await ask_cap(ctx, action)
 
 
 @section("games")

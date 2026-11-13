@@ -13,12 +13,21 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor
 from shop_bot.services.games.admin_view import editor_state, game_json, settings_json
+from shop_bot.services.games.limits import set_cap
 from shop_bot.webapp.api import body_of
 from shop_bot.webapp.keys import CONFIG, MAKER, UOW
 
 VIDEOS = (0, 100)
 TRIES = (0, 100)  # tries a prize gives: 0 is none
 WEIGHT = (editor.WEIGHT_MIN, editor.WEIGHT_MAX)
+PAID_WEIGHT = (editor.PAID_WEIGHT_MIN, editor.WEIGHT_MAX)  # 0: never with a bought try
+CAP = (0, editor.CAP_MAX)  # a hidden limit; 0 is no limit
+# The hidden limits as the API names them -> limits.KEYS.
+LIMITS = {
+    "week_video_cap": ("week_videos", "Видео в неделю на игрока"),
+    "day_bonus_cap": ("day_tries", "Выигранных попыток в день"),
+    "week_video_budget": ("week_budget", "Бюджет видео в неделю"),
+}
 TITLE_MAX = 40
 STARS = (1, 100_000)
 CENTS = (1, 10_000_000)
@@ -41,6 +50,17 @@ def _title(value: object) -> str | None:
     if not isinstance(value, str) or len(value.strip()) > TITLE_MAX:
         raise Notice(f"Название — не длиннее {TITLE_MAX} символов.")
     return value.strip() or None
+
+
+PRIZE_KEYS = ("videos", "tries", "weight", "paid_weight", "title")
+
+
+def _paid_weight(body: dict[str, Any]) -> int | None:
+    return (
+        _int(body, "paid_weight", PAID_WEIGHT, "Вес для купленных попыток")
+        if "paid_weight" in body
+        else None
+    )
 
 
 def _known(body: dict[str, Any], *keys: str) -> None:
@@ -70,7 +90,7 @@ async def get_editor(request: web.Request) -> web.Response:
 async def add_prize(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
     game = await _game(uow, request)
-    _known(body, "videos", "tries", "weight", "title")
+    _known(body, *PRIZE_KEYS)
     if not {"videos", "weight"} <= set(body):
         raise Notice(BAD)
     title = _title(body.get("title"))
@@ -80,6 +100,7 @@ async def add_prize(request: web.Request) -> web.Response:
         _int(body, "videos", VIDEOS, "Видео"),
         _int(body, "weight", WEIGHT, "Вес"),
         tries=_int(body, "tries", TRIES, "Попытка") if "tries" in body else 0,
+        paid_weight=_paid_weight(body),
     )
     if title:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
@@ -99,12 +120,12 @@ async def patch_game(request: web.Request) -> web.Response:
 async def patch_prize(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
     game, prize = await editor.prize_of(uow, _id(request, "prize_id"))
-    _known(body, "videos", "tries", "weight", "title")
+    _known(body, *PRIZE_KEYS)
     videos = _int(body, "videos", VIDEOS, "Видео") if "videos" in body else None
     weight = _int(body, "weight", WEIGHT, "Вес") if "weight" in body else None
     tries = _int(body, "tries", TRIES, "Попытка") if "tries" in body else None
     title = _title(body["title"]) if "title" in body else prize.title
-    await editor.edit_prize(uow, game, prize, videos, weight, tries)
+    await editor.edit_prize(uow, game, prize, videos, weight, tries, _paid_weight(body))
     if "title" in body:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
     return _game_answer(await game_json(uow, game))
@@ -129,10 +150,13 @@ async def move_prize(request: web.Request) -> web.Response:
 
 async def patch_settings(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
-    _known(body, "price_stars", "price_cents", "reminder_enabled")
+    _known(body, "price_stars", "price_cents", "reminder_enabled", *LIMITS)
     stars = _int(body, "price_stars", STARS, "Цена в Stars") if "price_stars" in body else None
     cents = _int(body, "price_cents", CENTS, "Цена в центах") if "price_cents" in body else None
+    caps = {LIMITS[k][0]: _int(body, k, CAP, LIMITS[k][1]) for k in LIMITS if k in body}
     await editor.set_try_price(uow, stars, cents)
+    for field, value in caps.items():
+        await set_cap(uow, field, value)
     if "reminder_enabled" in body:
         if not isinstance(body["reminder_enabled"], bool):
             raise Notice(BAD)

@@ -7,16 +7,20 @@ The body of `editor_state` (GET /api/admin/editor):
              tries_per_play (won tries one play gives on average),
              per_free_try (videos one free try gives with the won tries it chains into; null
              when the won tries never run out), endless (that chain never ends),
+             paid_average (videos one play of a bought try gives on average, by paid weights),
              stock (videos in the archive),
              playable (false: nothing the archive can pay out is worth opening, so the players
              do not see the game),
              prizes[]: id, videos, tries (how many tries the prize adds, then videos is 0), weight,
+             paid_weight (the weight for a bought try; 0: never with one),
              title (the owner's Russian name or null), name (as the player sees it),
              active (the archive can pay it out: false means the players' wheel hides it),
              chance (0..1: among the active prizes, as the players see it; 0 if not active),
              rarity (0..3)
     tries: price_stars, price_cents
-    reminder_enabled"""
+    reminder_enabled
+    limits: week_video_cap, day_bonus_cap, week_video_budget (the hidden limits of the free
+            tries, services/games/policy.py; 0 is no limit)"""
 
 from typing import Any
 
@@ -25,6 +29,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import tries
 from shop_bot.services.games.economics import economics
 from shop_bot.services.games.editor import REMINDER, min_sectors
+from shop_bot.services.games.limits import caps
 from shop_bot.services.games.pool import Pool, within_stock
 from shop_bot.services.games.prize import label_of
 from shop_bot.services.games.roll import gems
@@ -39,6 +44,7 @@ def _prize_json(
         "videos": prize.videos_count,
         "tries": prize.tries_count,
         "weight": prize.weight,
+        "paid_weight": prize.paid_weight,
         "title": prize.title,
         "name": label_of(prize),
         "active": active,
@@ -66,6 +72,7 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
         "tries_per_play": averages.tries_per_play,
         "per_free_try": averages.videos_per_free_try,
         "endless": averages.endless,
+        "paid_average": economics(prizes, paid=True).videos_per_play,
         "stock": stock,
         "playable": pool.worth_playing(),
         "prizes": [_prize_json(p, total, ranks, p.id in live) for p in prizes],
@@ -74,9 +81,15 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
 
 async def settings_json(uow: Uow) -> dict[str, Any]:
     cents, stars = await tries.price(uow)
+    limits = await caps(uow)
     return {
         "tries": {"price_stars": stars, "price_cents": cents},
         "reminder_enabled": await uow.settings.get_bool(REMINDER),
+        "limits": {
+            "week_video_cap": limits.week_videos,
+            "day_bonus_cap": limits.day_tries,
+            "week_video_budget": limits.week_budget,
+        },
     }
 
 

@@ -117,7 +117,9 @@ async def post_play(request: web.Request) -> web.Response:
         cooldown("web_play", user_id)
     now = local_now(request.app[CONFIG])
     try:
-        result = await play(uow, user_id, game_id, tier_id, request_id, now)
+        result = await play(
+            uow, user_id, game_id, tier_id, request_id, now, tz=request.app[CONFIG].tz
+        )
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
     if not result.replayed and result.order_id is not None:

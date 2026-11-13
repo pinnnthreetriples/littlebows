@@ -12,6 +12,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.daily import day_of, resets_in
+from shop_bot.services.games.limits import KEYS
 from shop_bot.services.games.play import NoTries, PlayResult, play
 from tests.unit.test_games_roll import seeded
 
@@ -27,10 +28,15 @@ async def _setup(
     links: int = 10,
     prizes: tuple[tuple[int, int], ...] = ((2, 1),),
     tries: int = 0,
+    limits: bool = False,
 ) -> tuple[int, int]:
     """A game whose pool is exactly these (videos, weight) prizes, a user with `tries` bought
-    tries and `links` videos in the archive (a video is $1). Returns (game id, tier id)."""
+    tries and `links` videos in the archive (a video is $1). Returns (game id, tier id). The
+    hidden limits of the free game are off unless `limits` (tests/unit/test_game_limits*.py)."""
     uow.add(User(id=USER, game_tries=tries))
+    if not limits:
+        for key in KEYS.values():
+            await uow.settings.set(key, "0")
     await uow.videos.add_links(LINKS[:links])
     game = await uow.games.game_by_kind(kind)
     assert game is not None

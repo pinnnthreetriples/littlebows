@@ -12,7 +12,7 @@ const pct = c => (c * 100).toFixed(1).replace(/\.0$/, '') + '%';
 
 const row = (p, i, last) => `<div class="er" data-p="${p.id}" role="button" tabindex="0">`
   + `<i style="background:${rar(p.rarity).c}"></i><div class="en"><b>${esc(p.name)}</b>`
-  + `<small>${p.videos ? p.videos + ' видео' : p.tries > 1 ? '🎟 попыток: ' + p.tries : p.tries ? '🎟 попытка' : 'пусто'} · вес ${p.weight}${p.active ? '' : ' · не выпадает: мало видео в архиве'}</small></div><em>${p.active ? pct(p.chance) : '—'}</em>`
+  + `<small>${p.videos ? p.videos + ' видео' : p.tries > 1 ? '🎟 попыток: ' + p.tries : p.tries ? '🎟 попытка' : 'пусто'} · вес ${p.weight}${p.paid_weight === p.weight ? '' : ' · за купленные ' + p.paid_weight}${p.active ? '' : ' · не выпадает: мало видео в архиве'}</small></div><em>${p.active ? pct(p.chance) : '—'}</em>`
   + `<button class="mv" data-mv="up" aria-label="Выше"${i ? '' : ' disabled'}>↑</button>`
   + `<button class="mv" data-mv="down" aria-label="Ниже"${last ? ' disabled' : ''}>↓</button></div>`;
 
@@ -26,6 +26,7 @@ const chain = game => game.endless
 const gameCard = game => `<section class="ec" data-g="${game.id}"><div class="eh"><h3>${ICONS[game.kind] || ''} ${esc(game.title)}</h3>`
   + `<button class="sw-row" data-en role="switch" aria-checked="${game.enabled}" aria-label="Игра включена"><i class="sw${game.enabled ? ' on' : ''}"></i></button></div>`
   + `<p class="em">В среднем за попытку: <b>${game.average.toFixed(2)}</b> видео · секторов: ${game.prizes.length}</p>`
+  + `<p class="em">За купленную попытку: <b>${game.paid_average.toFixed(2)}</b> видео</p>`
   + chain(game)
   + (game.enabled && !game.playable ? '<p class="hint nx">Игроки сейчас игру не видят: в архиве мало видео.</p>' : '')
   + (game.kind === 'wheel' ? '<div class="ed-wheel"></div>' : '')
@@ -40,6 +41,18 @@ const settingsCard = E => '<section class="ec"><div class="eh"><h3>Попытк�
   + '<button class="btn btn-secondary" id="ep-save">Сохранить цену</button>'
   + '<button class="rm" id="ep-rem" role="switch" aria-checked="' + E.reminder_enabled + '"><span>Напоминание о бесплатной попытке</span>'
   + `<i class="sw${E.reminder_enabled ? ' on' : ''}"></i></button></section>`;
+
+// The hidden limits of the free and won tries (services/games/policy.py): the players never see them.
+const LIMITS = [
+  ['week_video_cap', 'Видео в неделю на игрока'],
+  ['day_bonus_cap', 'Выигранных попыток в день'],
+  ['week_video_budget', 'Бюджет видео в неделю на всех'],
+];
+const limitsCard = E => '<section class="ec"><div class="eh"><h3>Скрытые лимиты</h3></div>'
+  + '<p class="hint nx">Для бесплатных и выигранных попыток. Игроки их не видят: колесо и шансы те же, приз сверх лимита просто не выпадает. Купленные попытки — без лимитов. 0 — без лимита.</p>'
+  + LIMITS.map(([key, label]) => `<label class="fld">${label}`
+    + `<input id="el-${key}" type="number" inputmode="numeric" min="0" max="10000" value="${E.limits[key]}"></label>`).join('')
+  + '<button class="btn btn-secondary" id="el-save">Сохранить лимиты</button></section>';
 
 // Mounts the editor in `el`; onChange runs after every saved change (the page reloads its state).
 export async function mount(el, onChange) {
@@ -80,7 +93,7 @@ export async function mount(el, onChange) {
     const top = el.scrollTop;
     killWheels();
     setHtml(el, '<h2 class="h1">Редактор</h2><p class="sub">Нажмите на сектор, чтобы изменить его. Игроки увидят правки сразу.</p>'
-      + settingsCard(E) + E.games.map(gameCard).join(''));
+      + settingsCard(E) + limitsCard(E) + E.games.map(gameCard).join(''));
     mountWheels();
     el.scrollTop = top;
   }
@@ -92,6 +105,8 @@ export async function mount(el, onChange) {
     if (e.target.closest('#ep-save')) save(() => api.admin.settings({
       price_stars: Number($('#ep-s', el).value), price_cents: Math.round(Number($('#ep-c', el).value) * 100),
     })).then(() => toast('Цена сохранена')).catch(fail);
+    else if (e.target.closest('#el-save')) save(() => api.admin.settings(Object.fromEntries(
+      LIMITS.map(([key]) => [key, Number($(`#el-${key}`, el).value)])))).then(() => toast('Лимиты сохранены')).catch(fail);
     else if (e.target.closest('#ep-rem')) save(() => api.admin.settings({ reminder_enabled: !E.reminder_enabled })).catch(fail);
     else if (!game) return;
     else if (e.target.closest('[data-en]')) save(() => api.admin.setEnabled(game.id, !game.enabled)).catch(fail);
