@@ -35,7 +35,10 @@ export function openSheet({ game, prize, onSave, onDelete }) {
     + ` value="${prize && prize.tries ? prize.tries : 1}"></label></div>`
     + '<div class="two">'
     + '<label class="fld">Вес<input id="sf-w" type="number" inputmode="numeric" min="1" max="100"'
-    + ` value="${prize ? prize.weight : 10}"></label></div>`
+    + ` value="${prize ? prize.weight : 10}"></label>`
+    + '<label class="fld">Вес для купленных попыток<input id="sf-p" type="number" inputmode="numeric" min="0" max="100"'
+    + ` placeholder="как вес" value="${prize ? prize.paid_weight : ''}"></label></div>`
+    + '<p class="hint nx">Купленная попытка выбирает приз по второму весу, игроки видят шанс по первому. 0 — с купленной попыткой не выпадает.</p>'
     + '<div class="chance" id="sf-c"></div><div class="hint nx" id="sf-h"></div><div class="err" id="sf-e" role="alert"></div>'
     + `<div class="acts"><button class="btn btn-primary" id="ss">Сохранить</button>${del}`
     + '<button class="btn btn-tertiary" id="sx">Закрыть</button></div></div>');
@@ -108,12 +111,20 @@ function body(ov, prize, kind) {
     videos: kind === 'videos' ? num($('#sf-v', ov), NaN) : 0,
     tries: kind === 'try' ? num($('#sf-n', ov), NaN) : 0,
     weight: num($('#sf-w', ov), NaN),
+    paid_weight: num($('#sf-p', ov), null), // empty on a new sector: the same as the weight
   };
-  if (!prize) return { videos: next.videos, tries: next.tries, weight: next.weight, ...(next.title ? { title: next.title } : {}) };
+  if (!prize) {
+    return {
+      videos: next.videos, tries: next.tries, weight: next.weight,
+      ...(next.paid_weight === null ? {} : { paid_weight: next.paid_weight }),
+      ...(next.title ? { title: next.title } : {}),
+    };
+  }
   const diff = {};
   if (next.videos !== prize.videos) diff.videos = next.videos;
   if (next.tries !== prize.tries) diff.tries = next.tries;
   if (next.weight !== prize.weight) diff.weight = next.weight;
+  if (next.paid_weight !== null && next.paid_weight !== prize.paid_weight) diff.paid_weight = next.paid_weight;
   if (next.title !== (prize.title || '')) diff.title = next.title || null;
   return diff;
 }

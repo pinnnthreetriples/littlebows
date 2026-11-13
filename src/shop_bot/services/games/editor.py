@@ -1,7 +1,8 @@
 """Editing the games: what the bot's «🎮 Игры» and the Mini App's editor both do.
 
 The rules live here, so the two cannot disagree: a wheel keeps at least two sectors, an enabled
-game keeps a prize with videos, the name of a prize is translated by itself once it is saved, a prize gives videos or a
+game keeps a prize with videos and an empty prize (a play whose hidden limits take every other
+prize out falls back to it, services/games/policy.py), the name of a prize is translated by itself once it is saved, a prize gives videos or a
 try, never both.
 Ranges of typed values belong to the screen that takes them."""
 
@@ -15,9 +16,14 @@ from shop_bot.services.errors import Notice
 
 MIN_SECTORS = {"wheel": 2}
 WEIGHT_MIN, WEIGHT_MAX = 1, 100  # a weight reads as a percent: all the weights are about 100
+PAID_WEIGHT_MIN = 0  # the weight for bought tries: 0 never comes out with a bought try
+CAP_MAX = 10_000  # the hidden limits (limits.KEYS); 0 is no limit
 REMINDER = "luck_reminder_enabled"
 ONE_KIND = "Приз даёт или видео, или попытку — не оба сразу."
 NEEDS_PRIZE = "Нельзя: в включённой игре должен остаться приз с видео."
+# What a sector holds: moving a prize swaps these with its neighbour.
+SECTOR_FIELDS = ("videos_count", "tries_count", "weight", "paid_weight", "title", "titles")
+NEEDS_EMPTY = "Нельзя: в включённой игре должен остаться пустой приз («Пусто»)."
 
 
 def min_sectors(game: Game) -> int:
@@ -44,15 +50,24 @@ async def _still_playable(uow: Uow, game: Game) -> None:
     await uow.flush()
     if game.enabled and not await uow.games.has_prized_tier(game.id):
         raise Notice(NEEDS_PRIZE)
+    if game.enabled and not await uow.games.has_empty_prize(game.id):
+        raise Notice(NEEDS_EMPTY)
 
 
 async def add_prize(
-    uow: Uow, game: Game, videos: int, weight: int, title: str | None = None, tries: int = 0
+    uow: Uow,
+    game: Game,
+    videos: int,
+    weight: int,
+    title: str | None = None,
+    tries: int = 0,
+    paid_weight: int | None = None,
 ) -> GamePrize:
+    """A new prize; without `paid_weight` a bought try draws it with `weight`."""
     if videos > 0 and tries > 0:
         raise Notice(ONE_KIND)
     tier = await uow.games.main_tier(game.id)
-    return await uow.games.add_prize(tier.id, videos, weight, title, tries)
+    return await uow.games.add_prize(tier.id, videos, weight, title, tries, paid_weight)
 
 
 async def set_title(
@@ -77,6 +92,7 @@ async def edit_prize(
     videos: int | None = None,
     weight: int | None = None,
     tries: int | None = None,
+    paid_weight: int | None = None,
 ) -> None:
     """A prize gives videos or a try, never both. Asking for both is refused; setting one of them
     alone turns the prize into that kind (videos or a try), the other one goes to 0."""
@@ -92,6 +108,8 @@ async def edit_prize(
             prize.videos_count = 0
     if weight is not None:
         prize.weight = weight
+    if paid_weight is not None:
+        prize.paid_weight = paid_weight
     await _still_playable(uow, game)
 
 
@@ -111,22 +129,19 @@ async def move_prize(uow: Uow, prize: GamePrize, step: int) -> None:
     if not 0 <= at + step < len(prizes):
         return
     other = prizes[at + step]
-    mine = (
-        prize.videos_count,
-        prize.tries_count,
-        prize.weight,
-        prize.title,
-        dict(prize.titles or {}),
-    )
-    prize.videos_count, prize.tries_count = other.videos_count, other.tries_count
-    prize.weight, prize.title, prize.titles = other.weight, other.title, dict(other.titles or {})
-    other.videos_count, other.tries_count, other.weight, other.title, other.titles = mine
+    mine = {f: getattr(prize, f) for f in SECTOR_FIELDS}
+    for f in SECTOR_FIELDS:
+        setattr(prize, f, getattr(other, f))
+    for f, value in mine.items():
+        setattr(other, f, value)
     await uow.flush()
 
 
 async def set_enabled(uow: Uow, game: Game, enabled: bool) -> None:
     if enabled and not await uow.games.has_prized_tier(game.id):
         raise Notice("Нельзя включить: добавьте хотя бы один приз с видео.")
+    if enabled and not await uow.games.has_empty_prize(game.id):
+        raise Notice("Нельзя включить: добавьте пустой приз («Пусто»).")
     game.enabled = enabled
 
 

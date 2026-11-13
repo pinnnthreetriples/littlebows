@@ -94,11 +94,13 @@ class UserRepo:
         if user is not None:
             user.banned = banned
 
-    async def take_try(self, user_id: int) -> str | None:
-        """Spends one try, a won one before a bought one: «bonus», «bought», or None when there
-        was none. Conditional statements, so of two parallel plays on the last try only one gets
-        it."""
-        for source, column in (("bonus", User.bonus_tries), ("bought", User.game_tries)):
+    async def take_try(self, user_id: int, source: str | None = None) -> str | None:
+        """Spends one try, a won one before a bought one (or only the kind `source` names):
+        «bonus», «bought», or None when there was none. Conditional statements, so of two parallel
+        plays on the last try only one gets it."""
+        for kind, column in (("bonus", User.bonus_tries), ("bought", User.game_tries)):
+            if source not in (None, kind):
+                continue
             result = await self.session.execute(
                 update(User)
                 .where(User.id == user_id, column > 0)
@@ -107,7 +109,7 @@ class UserRepo:
             )
             if getattr(result, "rowcount", 0) == 1:
                 await self._reload(user_id)
-                return source
+                return kind
         await self._reload(user_id)
         return None
 

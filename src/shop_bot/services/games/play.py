@@ -5,12 +5,16 @@ that spent it takes a won try (`users.bonus_tries`, any game), then a bought one
 (`users.game_tries`). With none it raises NoTries and nothing happens. The play records which it
 spent (`source`). A free play is told apart by its `day`: the unique index lets a user have one
 per game per day, so a double tap or a second tab cannot take two. A prize that is a try is added
-to `users.bonus_tries` in the same transaction: no order, no message in the chat."""
+to `users.bonus_tries` in the same transaction: no order, no message in the chat.
+
+The try a play will spend is known before the draw: the draw depends on it (the hidden limits of
+policy.py hold for the free and won tries, a bought one draws by its own weights). The play then
+spends exactly that try; the prize list and the wheel's sectors stay the same either way."""
 
 import random
 import secrets
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, datetime, tzinfo
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
@@ -18,6 +22,7 @@ from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.daily import day_of
+from shop_bot.services.games.limits import Moment, play_odds
 from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
 from shop_bot.services.games.reveal import deadline
@@ -68,6 +73,8 @@ class _Spent:
 
     source: str
     free_day: str | None
+    capped: str  # the hidden limits that changed the draw
+    at: datetime  # UTC, as created_at is stored
 
 
 @dataclass(frozen=True)
@@ -77,6 +84,7 @@ class _Request:
     tier_id: int | None
     request_id: str
     now: datetime
+    tz: tzinfo
 
 
 def _unavailable() -> Notice:
@@ -116,12 +124,30 @@ async def _tier(uow: Uow, game: Game, tier_id: int | None, user_id: int) -> tupl
     raise _sold_out() if tiers else _unavailable()
 
 
-def _draw(game: Game, tier: GameTier, pool: Pool, rng: random.Random) -> _Draw:
-    prize = pick_prize(pool.drawable, rng)
+def _draw(
+    game: Game, tier: GameTier, pool: Pool, weights: tuple[int, ...], rng: random.Random
+) -> _Draw:
+    """The prize by `weights` (one per drawable prize, policy.py). The list itself never changes,
+    so the sector index is the same as the players' wheel shows."""
+    try:
+        prize = pick_prize(pool.drawable, rng, weights)
+    except ValueError:  # every weight 0 and no empty prize: the editor does not allow it
+        raise _sold_out() from None
     ranks = pool.ranks()
     index = pool.drawable.index(prize)  # the wheel stops on this sector
     params = animation(game.kind, ranks[prize.id], len(ranks), rng, index)
     return _Draw(game, tier, prize, params)
+
+
+def _source(user: User, free: bool) -> str:
+    """The try this play will spend: the day's free one, a won one, else a bought one."""
+    if free:
+        return "free"
+    if (user.bonus_tries or 0) > 0:
+        return "bonus"
+    if (user.game_tries or 0) > 0:
+        return "bought"
+    raise NoTries(t(NO_TRIES))
 
 
 async def play(
@@ -132,15 +158,16 @@ async def play(
     request_id: str,
     now: datetime,
     rng: random.Random | None = None,
+    tz: tzinfo = UTC,
 ) -> PlayResult:
-    """One play: the free try of the game for `now`'s day, else a bought try. A repeated
-    `request_id` returns the play it already made. The try is spent and the prize given in one
-    transaction; when anything fails neither happens."""
+    """One play: the free try of the game for `now`'s day (shop time in `tz`), else a won try,
+    else a bought one. A repeated `request_id` returns the play it already made. The try is spent
+    and the prize given in one transaction; when anything fails neither happens."""
     try:
         await uow.video_starter.lock(user_id)
         async with buy_lock:
             result = await _play_locked(
-                uow, _Request(user_id, game_id, tier_id, request_id, now), rng or _RNG
+                uow, _Request(user_id, game_id, tier_id, request_id, now, tz), rng or _RNG
             )
             if result.replayed:
                 await uow.commit()
@@ -164,13 +191,14 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     tier, pool = await _tier(uow, game, request.tier_id, request.user_id)
     day = day_of(request.now)
     free = not await uow.games.has_free_play(user.id, game.id, day)
-    if not free and user.tries_balance <= 0:
+    source = _source(user, free)
+    moment = Moment.of(request.now, request.tz)
+    odds = await play_odds(uow, pool.drawable, user.id, source, moment)
+    draw = _draw(game, tier, pool, odds.weights, rng)
+    if not free and await uow.users.take_try(user.id, source) != source:
         raise NoTries(t(NO_TRIES))
-    draw = _draw(game, tier, pool, rng)
-    source = "free" if free else await uow.users.take_try(user.id)
-    if source is None:
-        raise NoTries(t(NO_TRIES))
-    return await _settle(uow, user, draw, request.request_id, _Spent(source, day if free else None))
+    spent = _Spent(source, day if free else None, ",".join(odds.capped), moment.utc)
+    return await _settle(uow, user, draw, request.request_id, spent)
 
 
 async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
@@ -215,6 +243,8 @@ async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Sp
         day=spent.free_day,
         request_id=request_id,
         result=draw.params,
+        capped=spent.capped,
+        created_at=spent.at,
     )
     uow.add(row)
     await uow.flush()
