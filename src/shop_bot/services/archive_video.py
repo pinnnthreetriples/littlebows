@@ -39,7 +39,13 @@ async def send(uow: Uow, bot: Bot, user_id: int, issue_id: int) -> None:
 async def _send(bot: Bot, user_id: int, source: ArchiveVideo) -> None:
     if source.file_id:
         method = bot.send_document if source.media_kind == "document" else bot.send_video
-        await method(user_id, source.file_id, protect_content=True, request_timeout=30)
+        await method(
+            user_id,
+            source.file_id,
+            caption=t("🎬 Ваше видео"),
+            protect_content=True,
+            request_timeout=30,
+        )
         return
     parsed = parse_post(source.url)
     if parsed is None:

@@ -49,10 +49,12 @@ async def _cached(bot: Bot, uow: Uow, row: VideoDelivery, user_id: int) -> int |
         row.slot_message_id = message.message_id
         await uow.commit()
         return None
+    # The same caption as a copied post gets, so every delivered video looks alike.
+    caption = t("🎬 Ваше видео")
     media = (
-        InputMediaDocument(media=file_id)
+        InputMediaDocument(media=file_id, caption=caption)
         if row.media_kind == "document"
-        else InputMediaVideo(media=file_id)
+        else InputMediaVideo(media=file_id, caption=caption)
     )
     await bot.edit_message_media(
         media=media, chat_id=user_id, message_id=row.slot_message_id, request_timeout=30
