@@ -158,12 +158,12 @@ SCREENS: dict[str, dict] = {
             [BACK_MAIN],
         ],
     },
-    # The manager's account is the link of the first button (the owner sets it in «🎨 Тексты и
-    # кнопки»); a button with an empty link stays hidden until then.
+    # The manager's account is the link of the first button (the owner changes it in «🎨 Тексты и
+    # кнопки»); a button with an empty link stays hidden.
     "support": {
         "title": "Поддержка",
         "text": "💬 Поддержка\n\nЕсть вопрос или проблема? Напишите нашему менеджеру.",
-        "rows": [[b("✉️ Написать менеджеру", "url:")], [BACK_MAIN]],
+        "rows": [[b("✉️ Написать менеджеру", "url:https://t.me/lbwssupport")], [BACK_MAIN]],
     },
 }
 

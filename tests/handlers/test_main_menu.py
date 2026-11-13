@@ -1,14 +1,12 @@
 """The main menu under the chat: every key, the archive (empty state, pages), the support screen."""
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.db.models.content import Button, Screen
 from shop_bot.handlers.user.archive import PER_PAGE
 from tests.handlers.harness import USER_ID, Chatter
 from tests.handlers.video_helpers import give_links
 
-MANAGER = "https://t.me/manager"
+MANAGER = "https://t.me/lbwssupport"
 EMPTY = "У тебя пока нет личного архива. Купи первое видео — и он создастся автоматически."
 
 
@@ -97,22 +95,7 @@ async def test_a_long_archive_is_paged_and_refresh_keeps_the_page(
     assert len(client.text()) < 4096
 
 
-async def _set_manager(maker: async_sessionmaker, url: str) -> None:
-    async with maker() as session:
-        button = await session.scalar(
-            select(Button)
-            .join(Screen)
-            .where(Screen.key == "support", Button.action.startswith("url:"))
-        )
-        assert button is not None
-        button.action = f"url:{url}"
-        await session.commit()
-
-
-async def test_support_is_a_link_to_the_manager_with_a_way_back(
-    client: Chatter, sessionmaker: async_sessionmaker
-) -> None:
-    await _set_manager(sessionmaker, MANAGER)
+async def test_support_is_a_link_to_the_manager_with_a_way_back(client: Chatter) -> None:
     await client.say("/start")
     await client.tap("💬 Поддержка")
     assert client.text() == "💬 Поддержка\n\nЕсть вопрос или проблема? Напишите нашему менеджеру."
@@ -120,14 +103,6 @@ async def test_support_is_a_link_to_the_manager_with_a_way_back(
     assert client.markup().inline_keyboard[0][0].url == MANAGER
     await client.press("Назад")
     assert client.menu()[0] == ["🎬 Купить видео", "🍀 Зона удачи"]
-
-
-async def test_support_hides_the_link_button_until_the_owner_sets_the_manager(
-    client: Chatter,
-) -> None:
-    await client.say("/start")
-    await client.tap("💬 Поддержка")
-    assert client.buttons() == ["Назад"]
 
 
 async def test_a_message_sent_to_support_is_not_taken_for_a_question(client: Chatter) -> None:

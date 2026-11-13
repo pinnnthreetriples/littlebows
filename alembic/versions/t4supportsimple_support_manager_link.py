@@ -19,8 +19,8 @@ down_revision = "t3retention"
 branch_labels = None
 depends_on = None
 
-# The owner changes the link in «🎨 Тексты и кнопки»; an empty link keeps the button hidden.
-MANAGER_URL = ""
+# The owner changes the link in «🎨 Тексты и кнопки».
+MANAGER_URL = "https://t.me/lbwssupport"
 TITLE = "Поддержка"
 TEXT = "💬 Поддержка\n\nЕсть вопрос или проблема? Напишите нашему менеджеру."
 BACK_ICON = "5249324237650414347"
