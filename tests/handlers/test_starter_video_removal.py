@@ -6,6 +6,7 @@ from tests.unit.starter_fakes import BUYER, ORDINARY, STARTER, buy, setup
 async def delete(admin, links):
     await admin.say("/admin")
     await admin.press("🎬 Видео")
+    await admin.press("📦 Архив")
     await admin.press("➖ Удалить")
     await admin.say("\n".join(links))
 
@@ -15,7 +16,7 @@ async def test_delete_warns_about_enabled_offer_and_preserves_the_entire_batch(a
     await delete(admin, [STARTER[0], ORDINARY[0]])
     assert "Удаление отменено целиком" in admin.text()
     assert "Во включённой подборке: 1" in admin.text()
-    assert "«Первые видео»" in admin.text()
+    assert "«Видео › Новичкам»" in admin.text()
     async with sessionmaker() as session:
         uow = Uow(session)
         assert all(v.active for v in await uow.video_starter.resolve([STARTER[0], ORDINARY[0]]))

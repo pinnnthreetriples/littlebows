@@ -1,4 +1,4 @@
-"""Screens of the beginners' offer: the overview, the count and the order of the first videos."""
+"""Screens of the beginners' offer: the overview, its channel videos, the count and the order."""
 
 from dataclasses import dataclass
 
@@ -59,47 +59,27 @@ def posts(numbers: list[int]) -> str:
     return shown + (f" и ещё {len(numbers) - LISTED}" if len(numbers) > LISTED else "")
 
 
-def channel_lines(offer: Offer) -> list[str]:
-    lines = ["1️⃣ Канал новичков", f"📺 {offer.info.name}"]
-    if offer.info.access:
-        lines.append(offer.info.access)
-    return lines
-
-
-def video_lines(offer: Offer) -> list[str]:
-    found = offer.scan
-    lines = ["2️⃣ Видео в канале"]
-    if not offer.info.ref:
-        return [*lines, "Подключите канал, и бот посчитает видео в нём."]
-    lines.append(f"📦 Найдено: {found.total} · готовы к выдаче: {found.ready}")
-    if found.first_post is not None:
-        lines.append(f"Посты №{found.first_post}–№{found.last_post}")
-    if found.without_file:
-        lines.append(
-            f"📎 Без файла: {posts(found.without_file)} — перешлите эти посты боту "
-            "через «➕ Добавить видео»."
-        )
-    if found.disabled:
-        lines.append(f"🚫 Отключены: {found.disabled}")
-    if not found.total:
-        lines.append("Пока пусто: опубликуйте видео в канале или нажмите «➕ Добавить видео».")
-    lines.append(
-        "ℹ️ Telegram не даёт боту читать историю канала: бот знает видео, опубликованные при "
-        "нём или добавленные пересылкой и ссылкой."
-    )
+def channel_block(offer: Offer) -> list[str]:
+    """One line about the channel; the bot's access only when something is wrong with it."""
+    info = offer.info
+    if not info.ref:
+        return ["📺 Канал не подключён"]
+    name = f"«{info.title}»" if info.title else info.ref
+    lines = [f"📺 Канал {name} · готово {offer.scan.ready} из {offer.scan.total}"]
+    if not info.healthy:
+        lines.append(info.access)
     return lines
 
 
 def order_lines(offer: Offer) -> list[str]:
-    found = offer.scan
-    lines = ["3️⃣ Выдача новичку", f"🔢 Первых видео: {offer.count} из {found.ready} готовых"]
+    lines = [f"🔢 Выдаём: {offer.count} первых видео"]
     if offer.order:
         first = [post_number(v, offer.numbers) for v in offer.order[:5]]
         lines.append(f"📋 Порядок: {len(offer.order)} поз. · начало: {posts(first)}")
     else:
         lines.append("📋 Порядок не задан")
-    if found.loose:
-        lines.append(f"🆕 Не в порядке: {len(found.loose)} — «📋 Порядок → Добавить новые».")
+    if offer.scan.loose:
+        lines.append(f"🆕 Не в порядке: {len(offer.scan.loose)} — «📋 Порядок → Добавить новые».")
     return lines
 
 
@@ -110,9 +90,8 @@ def overview_text(offer: Offer, note: str = "") -> str:
     else:
         verdict = "✅ Всё готово" + ("" if offer.enabled else ": можно включать.")
     blocks = [
-        [note, f"🌱 Первые видео для новичков · {status}"],
-        channel_lines(offer),
-        video_lines(offer),
+        [note, f"🎬 Видео › Новичкам · {status}"],
+        channel_block(offer),
         order_lines(offer),
         [
             verdict,
@@ -127,16 +106,45 @@ def overview_text(offer: Offer, note: str = "") -> str:
 
 
 def overview(offer: Offer, note: str = "") -> Rendered:
-    channel = "✏️ Изменить канал" if offer.info.ref else "➕ Подключить канал"
     rows: Rows = [
         [cb("⏸ Выключить" if offer.enabled else "▶️ Включить", route("toggle"))],
-        [cb(channel, route("channel")), cb("🔄 Сканировать", route("scan"))],
         [cb(f"🔢 Количество: {offer.count}", route("counts")), cb("📋 Порядок", route("orders"))],
-        [cb("➕ Добавить видео", route("import"), "success")],
-        [cb("📺 Оба канала", adm("video_sources"))],
-        [cb("⬅️ К видео", adm("videos"))],
+        [cb("🎞 Видео канала", route("channel_videos"))],
     ]
+    if not offer.info.healthy:
+        rows.append([cb("📺 Каналы", adm("video_sources"))])
+    rows.append([cb("⬅️ Видео", adm("videos"))])
     return panel(overview_text(offer, note), rows)
+
+
+def channel_videos(offer: Offer, note: str = "") -> Rendered:
+    """The videos the bot knows in the beginners' channel, where they are added and counted."""
+    found = offer.scan
+    lines = [note, "🎬 Видео › Новичкам › Видео канала", "", f"📺 {offer.info.name}"]
+    if not offer.info.ref:
+        lines.append("Подключите канал в «Видео › Каналы», и бот посчитает видео в нём.")
+    else:
+        lines.append(f"📦 Найдено: {found.total} · готовы к выдаче: {found.ready}")
+        if found.first_post is not None:
+            lines.append(f"Посты №{found.first_post}–№{found.last_post}")
+        if found.without_file:
+            lines.append(
+                f"📎 Без файла: {posts(found.without_file)} — перешлите эти посты боту "
+                "через «➕ Добавить видео»."
+            )
+        if found.disabled:
+            lines.append(f"🚫 Отключены: {found.disabled}")
+        if not found.total:
+            lines.append("Пока пусто: опубликуйте видео в канале или нажмите «➕ Добавить видео».")
+    lines.append(
+        "ℹ️ Telegram не даёт боту читать историю канала: бот знает видео, опубликованные при "
+        "нём или добавленные пересылкой и ссылкой."
+    )
+    rows: Rows = [
+        [cb("➕ Добавить видео", route("import"), "success"), cb("🔄 Сканировать", route("scan"))],
+        [cb("⬅️ Новичкам", route())],
+    ]
+    return panel("\n".join(lines).strip(), rows)
 
 
 def counts(offer: Offer) -> Rendered:
