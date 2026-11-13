@@ -4,6 +4,7 @@ import { SFX, haptic } from '../sfx.js';
 import { ICON } from '../art.js';
 import { rar, shade, setHtml } from '../ui.js';
 import { T } from '../i18n.js';
+import { wonSectors } from './sectors.js';
 
 const g = window.gsap;
 const SZ = 310, C = SZ / 2, R = 128, CSS_MAX = 400;
@@ -191,9 +192,9 @@ export function mount(stage, ctx) {
     },
     run(res) {
       return new Promise(done => {
-        if (res.prize_id != null && !segs.some(s => s.id === res.prize_id)) {
-          const won = { id: res.prize_id, name: res.product_name, price_cents: res.price_cents, rarity: res.rarity };
-          segs = buildSegments({ prizes: [...ctx.tier().prizes, won] });
+        const prizes = wonSectors(ctx.tier().prizes, res);
+        if (prizes) {
+          segs = buildSegments({ prizes });
           face = paintFace(segs, cv.width, k);
         }
         const { j, target } = pickTarget(W, segs, res);

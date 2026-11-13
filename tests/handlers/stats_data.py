@@ -123,12 +123,14 @@ async def add_play(
     tries: int = 0,
     order: Order | None = None,
     prize_id: int | None = None,
+    title: str | None = None,  # the prize's own name as the play recorded it
 ) -> GamePlay:
     n = next(_ids)
     play = GamePlay(
         user_id=uid,
         game_id=game_id,
         prize_id=prize_id,
+        prize_title=title,
         videos_count=videos,
         tries_count=tries,
         order_id=order.id if order else None,

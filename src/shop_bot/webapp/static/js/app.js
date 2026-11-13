@@ -120,9 +120,19 @@ function show(view, game) {
 const openGame = game => show(game.kind, game);
 
 // The editor is the owner's: its code is loaded only when an admin opens it, never for a player.
+// The server gives it only to an admin, from a signed address (the local preview: the file itself).
+let editorCode = null;
+function loadEditor() {
+  if (!editorCode) {
+    const code = api.isMock ? import('./editor.js') : api.admin.module().then(r => import(r.url));
+    editorCode = code.catch(e => { editorCode = null; throw e; });
+  }
+  return editorCode;
+}
 async function openEditor(el, my) {
   if (!S.admin) return;
-  const editor = await import('./editor.js');
+  let editor;
+  try { editor = await loadEditor(); } catch (e) { toast(T('Что-то пошло не так. Попробуйте ещё раз')); return; }
   if (my !== token) return;
   const m = await editor.mount(el, () => api.getState().then(applyState).catch(() => {}));
   if (my !== token) m.destroy(); else mod = m;

@@ -245,6 +245,8 @@ async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Sp
         prize_id=draw.prize.id,
         videos_count=draw.prize.videos_count,
         tries_count=draw.prize.tries_count,
+        prize_title=draw.prize.title,  # the name as won: a later edit of the prize keeps it
+        prize_titles=dict(draw.prize.titles or {}),
         streak_tries=streak,
         order_id=order.id if order else None,
         free=spent.free_day is not None,

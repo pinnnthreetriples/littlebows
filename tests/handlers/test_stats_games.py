@@ -39,7 +39,16 @@ async def seed_plays(maker: async_sessionmaker) -> dict[str, int]:
         await add_play(s, 2, ago(minutes=4), game_id=dice, videos=2, order=won)
         await add_play(s, 1, ago(minutes=3), game_id=wheel, free=False, tries=1)
         await add_play(s, 3, ago(minutes=2), game_id=mines, free=False, videos=1, prize_id=999)
-        await add_play(s, 1, ago(minutes=1), game_id=wheel, free=False, videos=3, prize_id=prize.id)
+        await add_play(
+            s,
+            1,
+            ago(minutes=1),
+            game_id=wheel,
+            free=False,
+            videos=3,
+            prize_id=prize.id,
+            title="Джекпот",
+        )
         await add_play(s, 2, ago(days=3), game_id=wheel)
         await s.commit()
     return games
@@ -80,7 +89,7 @@ async def test_a_line_says_who_when_which_game_and_the_prize(
     assert "Игрок два (2) · " in text and "🆓 Кости · приз: 2 видео" in text
     assert "🎟 Колесо фортуны · приз: 🎟 попытка" in text
     assert "— (3) · " in text and "🎟 Сапёр · приз: 1 видео" in text  # the prize is gone
-    assert "приз: 3 видео («Джекпот»)" in text  # its own title, when it is found
+    assert "приз: 3 видео («Джекпот»)" in text  # its own title, as the play recorded it
 
 
 async def test_the_game_filter_narrows_the_tabs_and_the_list(

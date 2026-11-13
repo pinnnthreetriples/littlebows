@@ -7,7 +7,7 @@ from datetime import datetime
 from sqlalchemy import Select, and_, distinct, func, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.games import Game, GamePlay, GamePrize
+from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import PromoCode, PromoUse, User
 from shop_bot.repos.list_rows import (
@@ -74,7 +74,7 @@ class StatsListRepo:
                 GamePlay.free,
                 GamePlay.videos_count,
                 GamePlay.tries_count,
-                GamePrize.title,
+                GamePlay.prize_title,  # the name as won, not as the prize is named now
             ),
             since,
             free,
@@ -83,7 +83,6 @@ class StatsListRepo:
         stmt = (
             stmt.outerjoin(User, User.id == GamePlay.user_id)
             .outerjoin(Game, Game.id == GamePlay.game_id)
-            .outerjoin(GamePrize, GamePrize.id == GamePlay.prize_id)
             .order_by(GamePlay.created_at.desc(), GamePlay.id.desc())
             .limit(limit)
             .offset(offset)

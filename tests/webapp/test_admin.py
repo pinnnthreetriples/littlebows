@@ -52,7 +52,7 @@ def _routes(web: TestClient) -> list[tuple[str, str]]:
 
 async def test_every_admin_endpoint_refuses_a_player_and_a_forged_login(web: TestClient) -> None:
     routes = _routes(web)
-    assert len(routes) == 7
+    assert len(routes) == 8  # the 7 editor endpoints and the address of its code (owner_js)
     for method, path in routes:
         player = await web.request(method, path, json={}, headers=auth(PLAYER))
         assert player.status == 403 and (await player.json())["error"] == "forbidden"

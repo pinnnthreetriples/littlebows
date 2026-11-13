@@ -21,7 +21,7 @@ from shop_bot.services.games import tries
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.play import PlayResult, result_of
 from shop_bot.services.games.pool import Pool, pool_of
-from shop_bot.services.games.prize import label_of, prize_name, prize_value_cents
+from shop_bot.services.games.prize import label_of, prize_label, prize_name, prize_value_cents
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.streak import days_of
 from shop_bot.services.i18n import mark, t
@@ -107,14 +107,18 @@ async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
 
 
 async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
-    """(name, rarity) of what the play won: by its prize, or by its videos once it is deleted."""
+    """(name, rarity) of what the play won. The name is the one recorded with the play, never
+    the prize's name now (the owner may have edited it since); the rarity is the prize's place
+    among the pool while it still gives the same, else 0."""
+    name = prize_label(play.videos_count, play.prize_title, play.prize_titles, play.tries_count)
     if play.tier_id is not None:
         prizes = await uow.games.prizes(play.tier_id)
         ranks = Pool(prizes, []).ranks()  # by value among all the prizes: no stock needed
         for prize in prizes:
-            if prize.id == play.prize_id:
-                return label_of(prize), gems(ranks[prize.id], len(ranks))
-    return prize_name(play.videos_count, play.tries_count), 0
+            same = (prize.videos_count, prize.tries_count) == (play.videos_count, play.tries_count)
+            if prize.id == play.prize_id and same:
+                return name, gems(ranks[prize.id], len(ranks))
+    return name, 0
 
 
 async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:

@@ -8,7 +8,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
-from tests.handlers.test_games_admin import _archive, _open_games, _open_wheel
+from tests.handlers.test_games_admin import _archive, _open_games, _open_wheel, _prizes
 
 __all__ = ["_archive"]  # the archive fixture of the games' admin tests, used here too
 
@@ -109,9 +109,34 @@ async def test_a_prize_gets_its_own_weight_for_bought_tries(admin: Chatter) -> N
     assert "Вес для купленных попыток: 0 (с купленной попыткой не выпадает)" in admin.text()
 
 
-async def test_the_empty_prize_stays_in_an_enabled_game(admin: Chatter) -> None:
+def _empty(prizes: list) -> list[tuple[int, int, int]]:
+    return [(p.id, p.weight, p.paid_weight) for p in prizes if not p.videos_count + p.tries_count]
+
+
+async def test_the_empty_prize_stays_in_an_enabled_game(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    before = await _prizes(sessionmaker)
     await _open_wheel(admin)
     await admin.press("Пусто · вес 50 · 50.0%")
     await admin.press("🗑 Удалить приз")
     await admin.press("Да, удалить")
     assert "пустой приз" in admin.alerts()[-1]
+    after = await _prizes(sessionmaker)  # refused: the prize is still there
+    assert [p.id for p in after] == [p.id for p in before] and _empty(after)
+
+
+async def test_the_last_empty_prize_does_not_turn_into_videos(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    empty = _empty(await _prizes(sessionmaker))
+    assert len(empty) == 1
+    await _open_wheel(admin)
+    await admin.press("Пусто · вес 50 · 50.0%")
+    await admin.press("✏️ Приз")
+    await admin.say("3")
+    assert "пустой приз" in admin.text()
+    assert _empty(await _prizes(sessionmaker)) == empty  # refused: still empty
+    await admin.say("попытка")
+    assert "пустой приз" in admin.text()
+    assert _empty(await _prizes(sessionmaker)) == empty

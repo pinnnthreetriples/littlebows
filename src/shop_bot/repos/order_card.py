@@ -5,7 +5,7 @@ this data are `ON DELETE SET NULL`."""
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.games import Game, GamePlay, GamePrize
+from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
@@ -63,9 +63,8 @@ class OrderCardRepo:
 
     async def _play(self, order_id: int) -> PlayInfo | None:
         stmt = (
-            select(GamePlay, Game.title, GamePrize.title)
+            select(GamePlay, Game.title, GamePlay.prize_title)
             .outerjoin(Game, Game.id == GamePlay.game_id)
-            .outerjoin(GamePrize, GamePrize.id == GamePlay.prize_id)
             .where(GamePlay.order_id == order_id)
             .limit(1)
         )

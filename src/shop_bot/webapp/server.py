@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.services.stars_bot import StarsBot
-from shop_bot.webapp import admin_api, api, static_files
+from shop_bot.webapp import admin_api, api, owner_js, static_files
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER, REVEALS, STARS, TASKS
 from shop_bot.webapp.middleware import api_guard
 
@@ -31,6 +31,7 @@ def build_app(
     app[STARS] = stars or StarsBot()
     api.add_routes(app)
     admin_api.add_routes(app)
+    owner_js.add_routes(app)
     static_files.add_routes(app)
     app.on_response_prepare.append(static_files.add_headers)
     app.on_cleanup.append(_finish_deliveries)

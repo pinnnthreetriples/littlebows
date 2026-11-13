@@ -60,7 +60,8 @@ async def prize_of(uow: Uow, prize_id: int) -> tuple[Game, GamePrize]:
 
 
 async def _still_playable(uow: Uow, game: Game) -> None:
-    """After a change: an enabled game still has something to win."""
+    """After a change, inside its savepoint: an enabled game still has something to win. The
+    Notice leaves the savepoint, so the refused change is undone before the handler answers."""
     await uow.flush()
     if game.enabled and not await uow.games.has_prized_tier(game.id):
         raise Notice(NEEDS_PRIZE)
@@ -117,27 +118,29 @@ async def edit_prize(
         prize.weight if weight is None else weight,
         prize.paid_weight if paid_weight is None else paid_weight,
     )
-    if videos is not None:
-        prize.videos_count = videos
-        if videos > 0 and tries is None:
-            prize.tries_count = 0
-    if tries is not None:
-        prize.tries_count = tries
-        if tries > 0 and videos is None:
-            prize.videos_count = 0
-    if weight is not None:
-        prize.weight = weight
-    if paid_weight is not None:
-        prize.paid_weight = paid_weight
-    await _still_playable(uow, game)
+    async with uow.savepoint():  # a refused change is not kept
+        if videos is not None:
+            prize.videos_count = videos
+            if videos > 0 and tries is None:
+                prize.tries_count = 0
+        if tries is not None:
+            prize.tries_count = tries
+            if tries > 0 and videos is None:
+                prize.videos_count = 0
+        if weight is not None:
+            prize.weight = weight
+        if paid_weight is not None:
+            prize.paid_weight = paid_weight
+        await _still_playable(uow, game)
 
 
 async def delete_prize(uow: Uow, game: Game, prize: GamePrize) -> None:
     tier = await uow.games.main_tier(game.id)
     if len(await uow.games.prizes(tier.id)) <= min_sectors(game):
         raise Notice(f"Нельзя: в игре должно остаться не меньше {min_sectors(game)} призов.")
-    await uow.games.delete_prize(prize.id)
-    await _still_playable(uow, game)
+    async with uow.savepoint():  # a refused delete is not kept
+        await uow.games.delete_prize(prize.id)
+        await _still_playable(uow, game)
 
 
 async def move_prize(uow: Uow, prize: GamePrize, step: int) -> None:
