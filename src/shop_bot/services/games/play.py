@@ -5,7 +5,8 @@ that spent it takes a won try (`users.bonus_tries`, any game), then a bought one
 (`users.game_tries`). With none it raises NoTries and nothing happens. The play records which it
 spent (`source`). A free play is told apart by its `day`: the unique index lets a user have one
 per game per day, so a double tap or a second tab cannot take two. A prize that is a try is added
-to `users.bonus_tries` in the same transaction: no order, no message in the chat.
+to `users.bonus_tries` in the same transaction: no order, no message in the chat. The day's first
+free play may also give the daily streak's bonus try (streak.py), in the same transaction too.
 
 The try a play will spend is known before the draw: the draw depends on it (the hidden limits of
 policy.py hold for the free and won tries, a bought one draws by its own weights). The play then
@@ -27,6 +28,7 @@ from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
 from shop_bot.services.games.reveal import deadline
 from shop_bot.services.games.roll import animation, pick_prize
+from shop_bot.services.games.streak import award
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.locks import buy_lock
 from shop_bot.services.video_starter import pick
@@ -52,6 +54,7 @@ class PlayResult:
     free: bool
     params: dict[str, Any]
     prize_id: int | None
+    streak: int = 0  # bonus tries the daily streak gave with this play
     replayed: bool = field(
         default=False, compare=False
     )  # the request had been played already: nothing new happened
@@ -105,6 +108,7 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
         play.free,
         dict(play.result),
         play.prize_id,
+        play.streak_tries,
     )
 
 
@@ -228,6 +232,7 @@ async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
 async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Spent) -> PlayResult:
     """Gives the prize and records the play with the try it spent."""
     order = await _give_videos(uow, user, draw.prize.videos_count)
+    streak = await award(uow, user.id, spent.free_day) if spent.free_day else 0
     if draw.prize.tries_count > 0:
         await uow.users.add_tries(user.id, draw.prize.tries_count, bonus=True)
     row = GamePlay(
@@ -237,6 +242,7 @@ async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Sp
         prize_id=draw.prize.id,
         videos_count=draw.prize.videos_count,
         tries_count=draw.prize.tries_count,
+        streak_tries=streak,
         order_id=order.id if order else None,
         free=spent.free_day is not None,
         source=spent.source,

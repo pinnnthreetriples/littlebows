@@ -49,6 +49,14 @@ async def on_try_price_usd(message: Message, ctx: Ctx, _payload: dict[str, Any])
     await show(message, await list_panel(ctx), ctx.bot)
 
 
+@on_input("reminder_hour")
+async def on_reminder_hour(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
+    text = (message.text or "").strip()
+    await editor.set_reminder_hour(ctx.uow, int(text) if text.isdigit() else -1)
+    await finish_input(ctx)
+    await show(message, await list_panel(ctx), ctx.bot)
+
+
 @on_input("game_cap")
 async def on_game_cap(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     await set_cap(ctx.uow, str(payload["field"]), parse_cap(message.text or ""))

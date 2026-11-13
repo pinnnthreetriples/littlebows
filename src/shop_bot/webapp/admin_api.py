@@ -32,6 +32,9 @@ TITLE_MAX = 40
 STARS = (1, 100_000)
 CENTS = (1, 10_000_000)
 MOVES = {"up": -1, "down": 1}
+HOUR = (0, 23)  # the reminder's hour, Moscow time
+# The owner's switches as the API names them.
+SWITCHES = {"reminder_enabled": editor.set_reminder, "streak_enabled": editor.set_streak}
 BAD = "Некорректный запрос."
 
 
@@ -150,17 +153,20 @@ async def move_prize(request: web.Request) -> web.Response:
 
 async def patch_settings(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
-    _known(body, "price_stars", "price_cents", "reminder_enabled", *LIMITS)
+    _known(body, "price_stars", "price_cents", *SWITCHES, "reminder_hour", *LIMITS)
     stars = _int(body, "price_stars", STARS, "Цена в Stars") if "price_stars" in body else None
     cents = _int(body, "price_cents", CENTS, "Цена в центах") if "price_cents" in body else None
     caps = {LIMITS[k][0]: _int(body, k, CAP, LIMITS[k][1]) for k in LIMITS if k in body}
     await editor.set_try_price(uow, stars, cents)
     for field, value in caps.items():
         await set_cap(uow, field, value)
-    if "reminder_enabled" in body:
-        if not isinstance(body["reminder_enabled"], bool):
-            raise Notice(BAD)
-        await editor.set_reminder(uow, body["reminder_enabled"])
+    if "reminder_hour" in body:
+        await editor.set_reminder_hour(uow, _int(body, "reminder_hour", HOUR, "Час напоминания"))
+    for key, setter in SWITCHES.items():
+        if key in body:
+            if not isinstance(body[key], bool):
+                raise Notice(BAD)
+            await setter(uow, body[key])
     return web.json_response(await settings_json(uow))
 
 

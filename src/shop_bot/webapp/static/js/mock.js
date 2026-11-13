@@ -21,7 +21,7 @@ const M = {
     id: i + 1, kind, title, enabled: true, free: true,
     prizes: POOLS[kind].map(([videos, weight, tries = 0]) => ({ id: pid++, videos, tries, weight, paid_weight: weight, title: null })),
   })),
-  seen: new Map(), tries: 2, reminder: true, stars: 25, cents: 50,
+  seen: new Map(), tries: 2, reminder: true, hour: 11, streak: true, stars: 25, cents: 50,
   limits: { week_video_cap: 1, day_bonus_cap: 3, week_video_budget: 20 },
 };
 const WHO = ['Аня', 'Макс', 'Ира', 'Дима', 'Лера', 'Олег', 'Катя', 'Саша'];
@@ -78,6 +78,7 @@ function mockPlay(b) {
     play_id: ++mockPlayId, game_id: game.id, tier_id: game.id, order_id: prize.videos ? 100 + mockPlayId : null,
     videos: prize.videos, won_tries: prize.tries, product_name: prize.name, price_cents: prize.price_cents, free,
     tries: M.tries, rarity: prize.rarity, params: mockParams(game.kind, idx, prize.rarity),
+    streak_bonus: 0, streak_days: 0,
   };
   M.seen.set(b.request_id, res);
   return res;
@@ -98,7 +99,7 @@ const gameJson = g => ({
   prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; j.active = true; j.paid_weight = p.paid_weight; return j; }),
 });
 const editorJson = () => ({
-  games: M.games.map(gameJson), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder,
+  games: M.games.map(gameJson), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder, reminder_hour: M.hour, streak_enabled: M.streak,
   limits: { ...M.limits },
 });
 const playable = g => g.prizes.some(p => p.videos > 0) && g.prizes.some(p => !p.videos && !p.tries);
@@ -163,8 +164,10 @@ function editorCall(method, path, b) {
     if ('price_stars' in b) M.stars = range(b.price_stars, 1, 100000, 'Цена в Stars');
     if ('price_cents' in b) M.cents = range(b.price_cents, 1, 10000000, 'Цена в центах');
     if ('reminder_enabled' in b) M.reminder = b.reminder_enabled;
+    if ('reminder_hour' in b) M.hour = b.reminder_hour;
+    if ('streak_enabled' in b) M.streak = b.streak_enabled;
     for (const key of Object.keys(M.limits)) if (key in b) M.limits[key] = range(b[key], 0, 10000, key);
-    return { tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder, limits: { ...M.limits } };
+    return { tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder, reminder_hour: M.hour, streak_enabled: M.streak, limits: { ...M.limits } };
   }
   return null;
 }

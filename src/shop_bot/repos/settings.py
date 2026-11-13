@@ -17,6 +17,8 @@ DEFAULTS: dict[str, str] = {
     "game_try_price_cents": "50",
     "game_try_price_stars": "25",
     "luck_reminder_enabled": "1",
+    "luck_reminder_hour": "11",  # shop time: the reminder goes out from this hour of the day
+    "game_streak_bonus_enabled": "1",  # services/games/streak.py
     # Hidden limits of the free game (services/games/policy.py); 0 is no limit.
     "game_week_video_cap": "1",
     "game_day_bonus_cap": "3",

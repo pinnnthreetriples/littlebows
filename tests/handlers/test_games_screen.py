@@ -155,6 +155,7 @@ async def test_the_reminder_has_only_play_and_legacy_callbacks_still_work(
             user_id=USER_ID, game_id=wheel.id, free=True, day="2000-01-01", request_id="old-play"
         )
         session.add(old)
+        await uow.settings.set("luck_reminder_hour", "0")  # due at any time of the real day
         await session.commit()
         assert await send_reminders(uow, bot, config) == 1
     sent = [c for c in client.session.calls if type(c).__name__ == "SendMessage"][-1]

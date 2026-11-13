@@ -19,6 +19,9 @@ WEIGHT_MIN, WEIGHT_MAX = 1, 100  # a weight reads as a percent: all the weights 
 PAID_WEIGHT_MIN = 0  # the weight for bought tries: 0 never comes out with a bought try
 CAP_MAX = 10_000  # the hidden limits (limits.KEYS); 0 is no limit
 REMINDER = "luck_reminder_enabled"
+REMINDER_HOUR = "luck_reminder_hour"  # shop time, services/games/reminder.py
+HOURS = range(24)
+STREAK = "game_streak_bonus_enabled"  # services/games/streak.py
 ONE_KIND = "Приз даёт или видео, или попытку — не оба сразу."
 NEEDS_PRIZE = "Нельзя: в включённой игре должен остаться приз с видео."
 # What a sector holds: moving a prize swaps these with its neighbour.
@@ -154,3 +157,14 @@ async def set_try_price(uow: Uow, stars: int | None = None, cents: int | None = 
 
 async def set_reminder(uow: Uow, enabled: bool) -> None:
     await uow.settings.set(REMINDER, "1" if enabled else "0")
+
+
+async def set_reminder_hour(uow: Uow, hour: int) -> None:
+    """The hour of the shop day (Moscow time) the reminders start from."""
+    if hour not in HOURS:
+        raise Notice("Час напоминания — целое число от 0 до 23.")
+    await uow.settings.set(REMINDER_HOUR, str(hour))
+
+
+async def set_streak(uow: Uow, enabled: bool) -> None:
+    await uow.settings.set(STREAK, "1" if enabled else "0")
