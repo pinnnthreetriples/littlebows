@@ -45,6 +45,8 @@ async def mark_paid(uow: Uow, invoice_id: int, charge_id: str | None = None) -> 
         return False
     invoice = await uow.invoices.get(invoice_id)
     if invoice is not None:
+        if invoice.kind == "video":
+            await uow.video_starter.freeze(invoice.user_id)
         await consume(uow, invoice, utc_now())  # the promo code is used by a paid purchase only
     return True
 

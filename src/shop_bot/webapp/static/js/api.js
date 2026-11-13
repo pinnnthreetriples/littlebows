@@ -1,16 +1,18 @@
 // Server client. Mock mode (?mock=1 or no Telegram initData) runs an in-memory fake server
-// (mock.js) that implements the same contract, so the page works from a static server.
+// (mock.js) that implements the same contract, so the page works from a static server. mock.js is
+// loaded only in mock mode: the players' page never downloads it.
 import { NetError, ApiError } from './errors.js';
-import { mockCall } from './mock.js';
 
 export { NetError, ApiError };
 const tg = window.Telegram && window.Telegram.WebApp;
 export const isMock = /[?&]mock=1/.test(location.search) || !(tg && tg.initData);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+let mock = null;
+const mockServer = () => (mock = mock || import('./mock.js'));
 
 async function call(method, path, body) {
-  if (isMock) return mockCall(method, path, body);
+  if (isMock) return (await mockServer()).mockCall(method, path, body);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 10000);
   try {

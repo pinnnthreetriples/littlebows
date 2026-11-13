@@ -27,7 +27,6 @@ from shop_bot.services.notices.ticker import run_ticker
 from shop_bot.services.seed import seed
 from shop_bot.services.stars_bot import PREVIOUS, StarsBot, resume_previous
 from shop_bot.services.stars_bot import SETTING as STARS_TOKEN_SETTING
-from shop_bot.services.support_dispatch import forever as dispatch_support
 from shop_bot.services.video_dispatch import forever as dispatch_videos
 from shop_bot.services.widgets.intake import WidgetDispatcher, allowed_updates
 from shop_bot.webapp.server import start_webapp
@@ -44,7 +43,7 @@ def build_dispatcher(
     storage: BaseStorage | None = None,
 ) -> Dispatcher:
     dp = WidgetDispatcher(storage=storage, config=config, stars=stars or StarsBot())
-    SLOTS.bind(dp.storage, extract_bot_id(config.bot_token.get_secret_value()), sessionmaker)
+    SLOTS.bind(dp.storage, extract_bot_id(config.bot_token.get_secret_value()))
     middleware = ContextMiddleware(sessionmaker, config)
     dp.message.outer_middleware(middleware)
     dp.widget_query.outer_middleware(middleware)
@@ -128,9 +127,16 @@ async def run() -> None:
     stop_delivery = asyncio.Event()
     deliveries = asyncio.create_task(dispatch_videos(bot, sessionmaker, config, stop_delivery))
     timers = asyncio.create_task(run_ticker(bot, sessionmaker))
-    stop_support = asyncio.Event()
-    support_jobs = asyncio.create_task(dispatch_support(bot, sessionmaker, config, stop_support))
-    await _attach_stars(stars, config, sessionmaker)
+    token = await stars_token(config, sessionmaker)
+    if token:
+        try:
+            await stars.attach(Bot(token, default=DefaultBotProperties()))
+        except TokenValidationError as error:
+            logger.error(
+                "The Stars bot token is malformed, the shop starts without Stars: %s", error
+            )
+    async with sessionmaker() as session:
+        resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
     webapp = await start_webapp(config, sessionmaker, bot, stars)
     try:
         await dp.start_polling(
@@ -145,23 +151,9 @@ async def run() -> None:
         jobs.cancel()
         timers.cancel()
         stop_delivery.set()
-        await _stop_support(support_jobs, stop_support)
         await _stop_tasks(deliveries, jobs, timers, bot)
         await stars.close()
         await engine.dispose()
-
-
-async def _attach_stars(stars: StarsBot, config: Settings, sessionmaker) -> None:
-    token = await stars_token(config, sessionmaker)
-    if token:
-        try:
-            await stars.attach(Bot(token, default=DefaultBotProperties()))
-        except TokenValidationError as error:
-            logger.error(
-                "The Stars bot token is malformed, the shop starts without Stars: %s", error
-            )
-    async with sessionmaker() as session:
-        resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
 
 
 async def _stop_tasks(deliveries, jobs, timers, bot: Bot) -> None:
@@ -173,15 +165,6 @@ async def _stop_tasks(deliveries, jobs, timers, bot: Bot) -> None:
         )
     await asyncio.gather(jobs, timers, return_exceptions=True)
     await bot.session.close()
-
-
-async def _stop_support(task: asyncio.Task, stop: asyncio.Event) -> None:
-    stop.set()
-    try:
-        await asyncio.wait_for(task, timeout=35)
-    except TimeoutError:
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
 
 
 def main() -> None:

@@ -1,4 +1,5 @@
-"""«🍀 Бесплатная попытка снова доступна»: who gets it, once a day, and the switches."""
+"""«🍀 Бесплатная попытка снова доступна»: who gets it, once a day, from the owner's hour, with the
+balance of tries, and the switches."""
 
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -13,12 +14,13 @@ from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import reminder
+from shop_bot.services.errors import Notice
+from shop_bot.services.games import editor, reminder
 from shop_bot.services.games.reminder import send_reminders
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
-DAY_ONE = datetime(2026, 11, 6, 0, 5)
-DAY_TWO = datetime(2026, 11, 7, 0, 5)
+DAY_ONE = datetime(2026, 11, 6, 11, 5)  # the default hour is 11:00 shop time
+DAY_TWO = datetime(2026, 11, 7, 11, 5)
 TEXT = "🍀 Бесплатная попытка снова доступна"
 
 
@@ -190,3 +192,58 @@ async def test_the_reminder_speaks_the_users_language(
     await send_reminders(uow, bot, config)
     (message,) = _sent_to(bot)
     assert message.text == "🍀 Dein kostenloser Versuch ist wieder verfügbar"
+
+
+async def test_nobody_is_due_before_the_hour_of_the_shop_day(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    await _player(uow, 1)
+    _at(monkeypatch, datetime(2026, 11, 6, 0, 5))  # the shop day has started, 00:05
+    assert await send_reminders(uow, bot, config) == 0
+    _at(monkeypatch, datetime(2026, 11, 6, 10, 59))
+    assert await send_reminders(uow, bot, config) == 0
+    _at(monkeypatch, datetime(2026, 11, 6, 11, 0))
+    assert await send_reminders(uow, bot, config) == 1
+    _at(monkeypatch, datetime(2026, 11, 6, 23, 0))
+    assert await send_reminders(uow, bot, config) == 0  # once a day still
+    assert len(_sent_to(bot)) == 1
+
+
+async def test_the_owner_chooses_the_hour(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    await _player(uow, 1)
+    await editor.set_reminder_hour(uow, 0)
+    _at(monkeypatch, datetime(2026, 11, 6, 0, 5))
+    assert await send_reminders(uow, bot, config) == 1
+    await editor.set_reminder_hour(uow, 18)
+    _at(monkeypatch, datetime(2026, 11, 7, 17, 0))
+    assert await send_reminders(uow, bot, config) == 0
+    _at(monkeypatch, datetime(2026, 11, 7, 18, 0))
+    assert await send_reminders(uow, bot, config) == 1
+
+
+@pytest.mark.parametrize("hour", [-1, 24, 100])
+async def test_the_hour_is_0_to_23(uow: Uow, hour: int) -> None:
+    with pytest.raises(Notice):
+        await editor.set_reminder_hour(uow, hour)
+    assert await reminder.reminder_hour(uow) == 11
+
+
+async def test_a_broken_stored_hour_reads_as_the_default(uow: Uow) -> None:
+    await uow.settings.set("luck_reminder_hour", "99")
+    assert await reminder.reminder_hour(uow) == 11
+
+
+async def test_the_reminder_shows_the_tries_on_the_balance(
+    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _links(uow)
+    await _player(uow, 1, bonus_tries=2, game_tries=1)  # won and bought: one balance
+    await _player(uow, 2)  # no tries: the text alone
+    _at(monkeypatch, DAY_ONE)
+    assert await send_reminders(uow, bot, config) == 2
+    texts = {m.chat_id: m.text for m in _sent_to(bot)}
+    assert texts == {1: f"{TEXT}\n\nПопыток на счёте: 3", 2: TEXT}

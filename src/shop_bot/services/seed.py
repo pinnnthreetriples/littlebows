@@ -51,7 +51,7 @@ async def _seed_games(session: AsyncSession) -> None:
         session.add(tier)
         await session.flush()
         session.add_all(
-            GamePrize(tier_id=tier.id, videos_count=videos, weight=weight)
+            GamePrize(tier_id=tier.id, videos_count=videos, weight=weight, paid_weight=weight)
             for videos, weight in data.PRIZES[kind]
         )
     await session.flush()

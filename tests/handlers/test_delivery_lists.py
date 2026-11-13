@@ -117,7 +117,7 @@ async def test_back_from_an_order_returns_to_the_same_list_and_page(
     await admin.press("⬅️ Назад")
     assert "2 / 2" in admin.buttons() and "9. " in admin.text() and "Отправлены" in admin.text()
     await admin.press("⬅️ Назад")
-    assert "🚚 Доставка видео" in admin.text() and "Отправлены · 9" in admin.buttons()
+    assert "🎬 Видео › Доставка" in admin.text() and "Отправлены · 9" in admin.buttons()
 
 
 async def test_a_removed_video_shows_as_deleted_in_the_list(

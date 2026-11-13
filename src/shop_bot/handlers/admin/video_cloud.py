@@ -1,4 +1,4 @@
-"""«☁️ Импорт из Облака» in the videos admin: a link for every video of a Mail.ru Cloud folder."""
+"""«☁️ Импорт из Облака» in «🎬 Видео › Архив»: a link for every video of a Mail.ru Cloud folder."""
 
 import asyncio
 import logging
@@ -32,7 +32,7 @@ ASK = (
 
 
 def _back() -> Rows:
-    return [[cb("⬅️ К видео", adm("videos"))]]
+    return [[cb("⬅️ Архив", adm("video_archive"))]]
 
 
 async def _credentials(ctx: Ctx) -> tuple[str, str]:
@@ -74,7 +74,7 @@ async def cloud_section(ctx: Ctx, data: AdmCb) -> Rendered:
             raise Notice("Папка ещё не выбрана: сначала запустите импорт.")
         return _start(ctx, saved, credentials)
     note = f"Сейчас: {saved}\n\n" if saved else ""
-    return await ask(ctx, "video_cloud", note + ASK, adm("videos"))
+    return await ask(ctx, "video_cloud", note + ASK, adm("video_archive"))
 
 
 @on_input("video_cloud")

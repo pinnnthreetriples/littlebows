@@ -1,21 +1,27 @@
-"""«🍀 Зона удачи»: the games, the price of a try (the same for every game), the reminder switch, and a
-game's card with its prizes (a wheel sector is a prize: its videos, weight and chance)."""
+"""«🍀 Зона удачи»: the games, the price of a try (the same for every game), the reminder (switch and
+hour), the daily streak's bonus try, and a game's card with its prizes (a wheel sector is a prize: its videos, weight and chance)."""
 
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 
-from shop_bot.db.models.games import Game
+from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import ask, chance_base, game_cb, prize_cb, prize_line
+from shop_bot.handlers.admin.game_limits import ask_cap, limits_block
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.games import GameStats
-from shop_bot.services.games import editor
+from shop_bot.services.games import editor, streak
+from shop_bot.services.games.daily import day_of, local_now
+from shop_bot.services.games.economics import economics
+from shop_bot.services.games.limits import Moment
+from shop_bot.services.games.reminder import reminder_hour
 from shop_bot.services.games.tries import price
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 
-NO_STATS = GameStats(0, 0, 0)
+NO_STATS = GameStats()
 
 
 async def list_panel(ctx: Ctx) -> Rendered:
@@ -33,24 +39,86 @@ async def list_panel(ctx: Ctx) -> Rendered:
             ]
         )
     on = await ctx.uow.settings.get_bool(editor.REMINDER)
+    hour = await reminder_hour(ctx.uow)
+    bonus = await ctx.uow.settings.get_bool(editor.STREAK)
     rows += [
         [cb(f"⭐ Цена попытки: {stars}", game_cb("price_stars"))],
         [cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))],
         [cb(f"🔔 Напоминание о бесплатной попытке: {'вкл' if on else 'выкл'}", game_cb("remind"))],
+        [cb(f"🕚 Время напоминания: с {hour}:00", game_cb("remind_hour"))],
+        [cb(f"🔥 Попытка за дни подряд: {'вкл' if bonus else 'выкл'}", game_cb("streak"))],
     ]
+    limit_lines, limit_rows = await limits_block(ctx)
+    rows += limit_rows
     text = (
         "🍀 Зона удачи. В каждой игре у игрока одна бесплатная попытка в день — она "
         "обновляется в 00:00 по Москве; дальше он покупает попытки, цена одна на все игры. "
         "Приз — число видео из архива или 🎟 дополнительная попытка.\n\n"
         f"Попытка: ⭐ {stars} · {usd(cents)}. Покупают пакетами по 1, 5 и 10.\n"
-        "Напоминание «🍀 Бесплатная попытка снова доступна» приходит один раз в день тем, кто "
-        "уже играл; каждый может отключить его у себя. Текст напоминания — в «🎨 Тексты и кнопки»."
+        f"Напоминание «🍀 Бесплатная попытка снова доступна» приходит один раз в день, с {hour}:00 "
+        "по Москве, тем, кто уже играл и сегодня ещё не играл бесплатно; каждый может отключить "
+        "его у себя. Текст напоминания — в «🎨 Тексты и кнопки».\n"
     )
-    return panel(text, rows)
+    return panel(text + await _streak_line(ctx) + "\n\n" + "\n".join(limit_lines), rows)
 
 
-def _average(videos: int, total: int) -> str:
-    return f"{videos / total:.2f}" if total else "0"
+async def _streak_line(ctx: Ctx) -> str:
+    """The daily streak: what it gives, and its numbers (services/games/streak.py)."""
+    week_ago = Moment.at(datetime.now(UTC), ctx.config.tz).week_ago
+    s = await streak.stats(ctx.uow, day_of(local_now(ctx.config)), week_ago)
+    return (
+        "🔥 Кто играет бесплатно несколько дней подряд, получает +1 попытку на 3-й и 7-й день "
+        "серии, дальше так же каждые 7 дней (10-й, 14-й …). "
+        f"Серия от {streak.ACTIVE} дней сейчас у игроков: {s.active}; попыток за серии за 7 дней: "
+        f"{s.tries}."
+    )
+
+
+def _average_lines(prizes: list[GamePrize], video_cents: int) -> list[str]:
+    """What a play and a free try give on average (services/games/economics.py), before the
+    hidden limits, and what a bought try gives by the weights for bought tries."""
+    e, paid = economics(prizes), economics(prizes, paid=True).videos_per_play
+    lines = [
+        f"В среднем за попытку: {e.videos_per_play:.2f} видео (по цене «🎬 Купить видео» — "
+        f"{usd(round(e.videos_per_play * video_cents))}), без учёта скрытых лимитов.",
+        f"За купленную попытку (по весам для купленных): {paid:.2f} видео "
+        f"({usd(round(paid * video_cents))}).",
+    ]
+    if e.tries_per_play:
+        lines.append(f"Выигранных попыток за попытку: {e.tries_per_play:.2f}.")
+    if e.videos_per_free_try is None:
+        lines.append(
+            "⚠️ Попытка в среднем выигрывает не меньше одной попытки: цепочка выигранных "
+            "попыток не кончается. Уменьшите вес призов-попыток."
+        )
+    elif e.tries_per_play:
+        lines.append(
+            f"С выигранными попытками одна бесплатная попытка даёт в среднем "
+            f"{e.videos_per_free_try:.2f} видео ({usd(round(e.videos_per_free_try * video_cents))}), "
+            "без учёта скрытых лимитов."
+        )
+    return lines
+
+
+async def _actual_line(ctx: Ctx, game: Game) -> str:
+    """What free and won plays of the game really gave in the last 7 days, the limits included."""
+    week_ago = Moment.at(datetime.now(UTC), ctx.config.tz).week_ago
+    plays, videos = await ctx.uow.game_limits.watched_plays(week_ago, game.id)
+    if not plays:
+        return "За 7 дней бесплатных и выигранных игр не было."
+    return (
+        f"На деле за 7 дней, со скрытыми лимитами: {videos / plays:.2f} видео за бесплатную или "
+        f"выигранную игру ({videos} видео за {plays} игр)."
+    )
+
+
+def _plays_lines(s: GameStats) -> list[str]:
+    return [
+        f"Игр: {s.plays} — бесплатных: {s.free_plays}, за выигранные и подаренные попытки: "
+        f"{s.bonus_plays}, за купленные: {s.bought_plays}.",
+        f"Выдано видео: {s.videos} — за бесплатные: {s.free_videos}, за выигранные: "
+        f"{s.bonus_videos}, за купленные: {s.bought_videos}.",
+    ]
 
 
 async def card_panel(ctx: Ctx, game: Game) -> Rendered:
@@ -59,17 +127,16 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
     prizes = await ctx.uow.games.prizes(tier.id)
     total, live = await chance_base(ctx.uow, prizes)
     video_cents = await ctx.uow.settings.get_int("video_price_cents")
-    mean = _average(sum(p.weight * p.videos_count for p in prizes), sum(p.weight for p in prizes))
     state = "✅ включена" if game.enabled else "⛔ выключена"
     text = "\n".join(
         [
             f"🎮 {game.title} — {state}",
-            f"Игр: {s.plays}, из них за купленные попытки: {s.paid_plays}. Выдано видео: {s.videos}.",
+            *_plays_lines(s),
             "",
             "🎁 Призы: шанс = вес / сумма весов призов, на которые хватает видео в архиве "
             "(остальных игроки не видят). Нажмите на приз, чтобы изменить его.",
-            f"В среднем за попытку: {mean} видео (по цене «🎬 Купить видео» — "
-            f"{usd(round(float(mean) * video_cents))}).",
+            *_average_lines(prizes, video_cents),
+            await _actual_line(ctx, game),
         ]
     )
     rows: Rows = [
@@ -123,20 +190,43 @@ async def get_game(ctx: Ctx, game_id: int) -> Game:
     return await editor.game_of(ctx.uow, game_id)
 
 
-async def _settings_action(ctx: Ctx, action: str) -> Rendered | None:
-    """The actions that belong to no game: the price of a try and the reminder."""
+# The owner's switches on the «🍀 Зона удачи» screen: action -> the setting it turns on and off.
+SWITCHES = {"remind": editor.REMINDER, "streak": editor.STREAK}
+
+
+async def _questions(ctx: Ctx) -> dict[str, tuple[str, str]]:
+    """The typed settings: action -> (the input that takes the answer, the question)."""
     cents, stars = await price(ctx.uow)
-    cancel = game_cb("list")
-    if action == "price_stars":
-        text = f"Цена одной попытки в Stars. Сейчас: ⭐ {stars}\n\nПришлите целое число."
-        return await ask(ctx, "try_price_stars", text, cancel)
-    if action == "price_usd":
-        text = f"Цена одной попытки в долларах. Сейчас: {usd(cents)}\n\nПришлите сумму: 0,5 или $1."
-        return await ask(ctx, "try_price_usd", text, cancel)
-    if action == "remind":
-        await editor.set_reminder(ctx.uow, not await ctx.uow.settings.get_bool(editor.REMINDER))
+    hour = await reminder_hour(ctx.uow)
+    return {
+        "price_stars": (
+            "try_price_stars",
+            f"Цена одной попытки в Stars. Сейчас: ⭐ {stars}\n\nПришлите целое число.",
+        ),
+        "price_usd": (
+            "try_price_usd",
+            f"Цена одной попытки в долларах. Сейчас: {usd(cents)}\n\nПришлите сумму: 0,5 или $1.",
+        ),
+        "remind_hour": (
+            "reminder_hour",
+            f"С какого часа по Москве слать напоминание. Сейчас: с {hour}:00\n\n"
+            "Пришлите число от 0 до 23.",
+        ),
+    }
+
+
+async def _settings_action(ctx: Ctx, action: str) -> Rendered | None:
+    """The actions that belong to no game: the price of a try, the reminder, the streak, the
+    hidden limits."""
+    if action in SWITCHES:
+        key = SWITCHES[action]
+        await ctx.uow.settings.set(key, "0" if await ctx.uow.settings.get_bool(key) else "1")
         return await list_panel(ctx)
-    return None
+    questions = await _questions(ctx)
+    if action in questions:
+        name, text = questions[action]
+        return await ask(ctx, name, text, game_cb("list"))
+    return await ask_cap(ctx, action)
 
 
 @section("games")

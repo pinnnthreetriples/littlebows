@@ -28,7 +28,10 @@ class User(Base):
     # An admin blocked the user: no bot, no games (middlewares/context.py, webapp/middleware.py).
     banned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     lang: Mapped[str | None] = mapped_column(String(8))  # None until the user picks one
-    # Bought game tries not played yet; usable in any game after the day's free try.
+    # Game tries not played yet, usable in any game after the day's free try: `bonus_tries` were
+    # won as a prize or gifted by an admin and are spent first, `game_tries` were bought. The
+    # player sees one balance (`tries_balance`).
+    bonus_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     game_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # «🍀 Бесплатная попытка снова доступна»: wanted by the user, and the shop-time date of the
     # last one sent (at most one a day).
@@ -36,12 +39,17 @@ class User(Base):
     luck_reminded_on: Mapped[str | None] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
+    @property
+    def tries_balance(self) -> int:
+        """The tries the player sees: won or gifted plus bought."""
+        return (self.bonus_tries or 0) + (self.game_tries or 0)
+
 
 class Order(Base):
     __tablename__ = "orders"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     # What the order is called: «🎬 Видео ×3»; `content` holds the links it handed out.
     product_name: Mapped[str] = mapped_column(String(64))
     price_cents: Mapped[int] = mapped_column(Integer)

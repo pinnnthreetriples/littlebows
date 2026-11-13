@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import re
+from datetime import UTC, datetime
 from typing import Any
 
 from aiohttp import web
@@ -68,7 +69,8 @@ async def get_state(request: web.Request) -> web.Response:
 
 
 async def get_last_play(request: web.Request) -> web.Response:
-    return web.json_response(await last_play_json(request[UOW], request[USER_ID]))
+    now = datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
+    return web.json_response(await last_play_json(request[UOW], request[USER_ID], now))
 
 
 def _report(task: asyncio.Task[None]) -> None:
@@ -115,7 +117,9 @@ async def post_play(request: web.Request) -> web.Response:
         cooldown("web_play", user_id)
     now = local_now(request.app[CONFIG])
     try:
-        result = await play(uow, user_id, game_id, tier_id, request_id, now)
+        result = await play(
+            uow, user_id, game_id, request_id, now, tz=request.app[CONFIG].tz, tier_id=tier_id
+        )
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
     if not result.replayed and result.order_id is not None:

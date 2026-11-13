@@ -151,6 +151,7 @@ async def groups_panel(ctx: Ctx) -> Rendered:
     rows: Rows = [
         [cb(title, adm("settings", value=key)) for key, (title, _) in GROUPS.items()],
         [cb(f"🔔 Напоминание об играх: {reminder} — в «🍀 Зона удачи»", adm("games"))],
+        [cb("🎬 Видео", adm("videos"))],
         [cb("💾 Резервная копия", adm("backup"))],
     ]
     if admins.is_main(ctx.config, ctx.user_id):

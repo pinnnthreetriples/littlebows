@@ -1,5 +1,5 @@
 """What a game prize is called and is worth: a number of videos from the shop's video archive, or
-tries (they go to the player's bought tries).
+tries (they go to the player's won tries, `users.bonus_tries`).
 
 A prize has the owner's own name (`title`, Russian) translated into every language (`titles`,
 by services/auto_translate.py), or none: then it is «Пусто» / «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»."""

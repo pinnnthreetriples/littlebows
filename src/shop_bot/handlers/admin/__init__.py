@@ -29,17 +29,18 @@ from shop_bot.handlers.admin import (  # noqa: F401
     stats_money,
     stats_people,
     stats_videos,
-    support,
-    support_albums,
-    support_inputs,
     tariff_inputs,
     tariffs,
     team,
     translations,
     user_inputs,
     users,
+    video_archive,
     video_cloud,
     video_delivery,
+    video_prices,
+    video_sources,
+    video_starter,
     videos,
     widget_test,
 )
@@ -54,7 +55,6 @@ def register(root: Router) -> None:
     widget_test.register(router)
     router.message.register(menu.on_admin, Command("admin"))
     router.message.register(menu.on_admin, F.text == ADMIN_BUTTON)
-    support_albums.register(router)
     router.message.register(common.handle_input, common.AdminInput.value, ~F.text.startswith("/"))
     screen_edit.register(router)
     buttons.register(router)

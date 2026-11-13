@@ -77,12 +77,14 @@ class UserRepo:
         if user is not None:
             await self.session.refresh(user)  # the row changed behind the loaded object's back
 
-    async def add_tries(self, user_id: int, count: int) -> None:
-        """Adds bought game tries. One statement, so parallel additions never lose one."""
+    async def add_tries(self, user_id: int, count: int, *, bonus: bool) -> None:
+        """Adds game tries: won or gifted ones (`bonus`) or bought ones. One statement, so
+        parallel additions never lose one."""
+        column = User.bonus_tries if bonus else User.game_tries
         await self.session.execute(
             update(User)
             .where(User.id == user_id)
-            .values(game_tries=User.game_tries + count)
+            .values({column: column + count})
             .execution_options(synchronize_session=False)
         )
         await self._reload(user_id)
@@ -92,17 +94,24 @@ class UserRepo:
         if user is not None:
             user.banned = banned
 
-    async def take_try(self, user_id: int) -> bool:
-        """Spends one bought try: True when there was one. One conditional statement, so of two
-        parallel plays on the last try only one gets it."""
-        result = await self.session.execute(
-            update(User)
-            .where(User.id == user_id, User.game_tries > 0)
-            .values(game_tries=User.game_tries - 1)
-            .execution_options(synchronize_session=False)
-        )
+    async def take_try(self, user_id: int, source: str | None = None) -> str | None:
+        """Spends one try, a won one before a bought one (or only the kind `source` names):
+        «bonus», «bought», or None when there was none. Conditional statements, so of two parallel
+        plays on the last try only one gets it."""
+        for kind, column in (("bonus", User.bonus_tries), ("bought", User.game_tries)):
+            if source not in (None, kind):
+                continue
+            result = await self.session.execute(
+                update(User)
+                .where(User.id == user_id, column > 0)
+                .values({column: column - 1})
+                .execution_options(synchronize_session=False)
+            )
+            if getattr(result, "rowcount", 0) == 1:
+                await self._reload(user_id)
+                return kind
         await self._reload(user_id)
-        return getattr(result, "rowcount", 0) == 1
+        return None
 
     async def luck_reminder_due(self, day: str, limit: int) -> list[tuple[int, str | None]]:
         """Who gets «🍀 Бесплатная попытка снова доступна» on `day`: players (at least one play)

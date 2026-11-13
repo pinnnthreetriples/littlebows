@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.shop import PromoUse
@@ -154,3 +155,19 @@ async def test_a_switched_off_code_stops_giving_its_discount(
     await client.press("Назад")
     await client.press("1 видео")
     assert client.text().startswith("Видео: 1\n⭐ 80 · 💲 $1\n\n")
+
+
+async def test_a_menu_key_in_the_middle_of_entering_a_code_leaves_the_step(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await archive(sessionmaker)
+    await make_code(sessionmaker, "SALE")
+    await open_payment(client)
+    await client.press(ENTER)  # the next message would be a promo code
+    await client.tap("💎 Полный доступ")
+    assert client.text().startswith("💎 Полный доступ")
+    await client.say("SALE")
+    # the text was not taken for the code: the bot only points at the buttons
+    assert notes(client)[-1] == "Пользуйтесь кнопками под сообщениями или нажмите /start."
+    async with sessionmaker() as session:
+        assert await session.scalar(select(func.count()).select_from(PromoUse)) == 0

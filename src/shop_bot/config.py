@@ -30,12 +30,6 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///data/bot.db"
     timezone: str = "Europe/Moscow"
 
-    support_enabled: bool = True
-    support_delivery_enabled: bool = True
-    support_minute_limit: int = Field(default=20, ge=1)
-    support_day_limit: int = Field(default=200, ge=1)
-    support_lease_seconds: int = Field(default=600, ge=1)
-
     cryptobot_token: SecretStr | None = None
     cryptobot_api_base: str = ""
 

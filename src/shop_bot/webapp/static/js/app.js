@@ -7,7 +7,6 @@ import { $, esc, setHtml, tierBg, HINT, wait, uuid, until } from './ui.js';
 import { prizeBlock } from './prizes.js';
 import { showWin, showBuy, toast } from './modals.js';
 import { T, TH, setUi } from './i18n.js';
-import * as editor from './editor.js';
 import * as wheel from './games/wheel.js';
 import * as dice from './games/dice.js';
 import * as mines from './games/mines.js';
@@ -120,13 +119,17 @@ function show(view, game) {
 }
 const openGame = game => show(game.kind, game);
 
+// The editor is the owner's: its code is loaded only when an admin opens it, never for a player.
 async function openEditor(el, my) {
+  if (!S.admin) return;
+  const editor = await import('./editor.js');
+  if (my !== token) return;
   const m = await editor.mount(el, () => api.getState().then(applyState).catch(() => {}));
   if (my !== token) m.destroy(); else mod = m;
 }
 
 function toggleEdit() {
-  if (S.busy) return;
+  if (S.busy || !S.admin) return;
   S.edit = !S.edit;
   const b = $('#edt');
   b.setAttribute('aria-pressed', String(S.edit));
@@ -148,7 +151,7 @@ function card(game, i) {
     + `${line}</div></div></button>`;
 }
 
-const triesBar = () => '<div class="tb"><div class="tn">🎟 ' + TH('Куплено попыток: {n}', { n: '<b id="tn">' + S.tries.balance + '</b>' }) + '</div>'
+const triesBar = () => '<div class="tb"><div class="tn">🎟 ' + TH('Попыток: {n}', { n: '<b id="tn">' + S.tries.balance + '</b>' }) + '</div>'
   + `<button class="tbuy" id="tbuy">${esc(T('Купить'))}</button></div>`;
 
 function lobby(el, animate = true) {
@@ -350,9 +353,14 @@ async function press() {
   presentWin(res);
 }
 
+// The daily streak's bonus try (services/games/streak.py), told once the prize is closed.
+const streakNote = res => {
+  if (res.streak_bonus > 0) toast(T('🔥 Дней подряд: {n}. Подарок: +{k} 🎟', { n: res.streak_days, k: res.streak_bonus }));
+};
+
 function presentWin(res) {
   if (res.order_id) api.shown(res.order_id).catch(() => { /* the bot sends it a bit later anyway */ });
-  showWin({ res, onDone: () => { S.busy = false; show('lobby'); } });
+  showWin({ res, onDone: () => { S.busy = false; load(); streakNote(res); } });
 }
 
 async function recoverLast() {

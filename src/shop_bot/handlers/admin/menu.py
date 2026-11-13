@@ -28,7 +28,7 @@ MENU: tuple[tuple[tuple[str, str], ...], ...] = (
     (("💎 Полный доступ", "tariffs"), ("🍀 Зона удачи", "games")),
     (("🏷 Промокоды", "promo"), ("🎨 Тексты и кнопки", "screens")),
     (("📣 Рассылка", "broadcast"), ("👥 Пользователи", "users")),
-    (("💬 Поддержка", "support"), ("⚙️ Настройки", "settings")),
+    (("⚙️ Настройки", "settings"),),
 )
 
 
@@ -49,11 +49,6 @@ async def summary(ctx: Ctx) -> str:
 @section("menu")
 async def main_menu(ctx: Ctx, data: AdmCb) -> Rendered:
     rows: Rows = [[cb(label, adm(sec)) for label, sec in row] for row in MENU]
-    waiting = await ctx.uow.support.count_waiting()
-    for row in rows:
-        for index, button in enumerate(row):
-            if button.callback == adm("support"):
-                row[index] = cb(f"💬 Поддержка · {waiting}", adm("support"))
     rows.append([cb("🏠 Открыть магазин", NavCb(key="main").pack(), "primary")])
     return panel(await summary(ctx), rows, top=True)
 
@@ -68,10 +63,6 @@ async def on_admin(message: Message, **data: Any) -> None:
 
 async def on_section(query: CallbackQuery, callback_data: AdmCb, **data: Any) -> None:
     ctx = make_ctx(query, data)
-    if callback_data.section == "support" and isinstance(query.message, Message):
-        if query.message.chat.type != "private":
-            await query.answer("Откройте поддержку в личном чате бота.", show_alert=True)
-            return
     await finish_input(ctx)
     handler = SECTIONS.get(callback_data.section)
     if handler is None:
@@ -84,13 +75,6 @@ async def on_section(query: CallbackQuery, callback_data: AdmCb, **data: Any) ->
         return
     await show(query, screen, ctx.bot)
     await attach_copy(ctx)
-    if callback_data.section == "support":
-        from shop_bot.handlers.admin.support import after_show
-
-        try:
-            await after_show(ctx)
-        except Notice as notice:
-            await ctx.bot.send_message(ctx.user_id, str(notice))
 
 
 def register(router: Router) -> None:

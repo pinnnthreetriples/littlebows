@@ -44,6 +44,8 @@ async def prize_panel(ctx: Ctx, prize: GamePrize) -> Rendered:
                 prize.tries_count,
                 prize.id in live,
             ),
+            f"Вес для купленных попыток: {prize.paid_weight}"
+            + (" (с купленной попыткой не выпадает)" if prize.paid_weight <= 0 else ""),
             f"Своё название: {own}",
             f"Переводов названия: {translated}" if prize.title else "",
         ]
@@ -53,6 +55,7 @@ async def prize_panel(ctx: Ctx, prize: GamePrize) -> Rendered:
             cb("✏️ Приз", prize_cb("videos", prize.id)),
             cb("✏️ Вес", prize_cb("weight", prize.id)),
         ],
+        [cb("✏️ Вес для купленных", prize_cb("paid", prize.id))],
         [cb("✏️ Название", prize_cb("title", prize.id))],
         [cb("🗑 Удалить приз", prize_cb("del", prize.id), "danger")],
         [cb("⬅️ К игре", game_cb("item", await game_id_of(ctx, prize)))],
@@ -79,6 +82,17 @@ async def _weight(ctx: Ctx, prize: GamePrize) -> Rendered:
         f"Пришлите целое число от 1 до {editor.WEIGHT_MAX}."
     )
     return await ask(ctx, "prize_weight", text, prize_cb("item", prize.id), item_id=prize.id)
+
+
+async def _paid(ctx: Ctx, prize: GamePrize) -> Rendered:
+    text = (
+        f"Вес приза для купленных попыток. Сейчас: {prize.paid_weight}\n\n"
+        "Купленная попытка выбирает приз по этим весам, без скрытых лимитов; игроки видят "
+        "обычные шансы. 0 — с купленной попыткой приз не выпадает. У приза с весом 0 и этот вес "
+        "только 0. "
+        f"Пришлите целое число от {editor.PAID_WEIGHT_MIN} до {editor.WEIGHT_MAX}."
+    )
+    return await ask(ctx, "prize_paid_weight", text, prize_cb("item", prize.id), item_id=prize.id)
 
 
 async def _title(ctx: Ctx, prize: GamePrize) -> Rendered:
@@ -110,6 +124,7 @@ Action = Callable[[Ctx, GamePrize], Awaitable[Rendered]]
 ACTIONS: dict[str, Action] = {
     "videos": _videos,
     "weight": _weight,
+    "paid": _paid,
     "title": _title,
     "del": _delete_ask,
     "delok": _delete,

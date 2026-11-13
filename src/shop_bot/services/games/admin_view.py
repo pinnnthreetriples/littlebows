@@ -3,27 +3,44 @@ its pool in the order of the wheel, the price of a try and the reminder switch.
 
 The body of `editor_state` (GET /api/admin/editor):
 
-    games[]: id, kind, title, enabled, min_sectors, average (videos a try gives on average),
+    games[]: id, kind, title, enabled, min_sectors, average (videos one play gives on average),
+             tries_per_play (won tries one play gives on average),
+             per_free_try (videos one free try gives with the won tries it chains into; null
+             when the won tries never run out), endless (that chain never ends),
+             (average, tries_per_play and per_free_try are by the weights, before the hidden
+             limits of the free tries),
+             paid_average (videos one play of a bought try gives on average, by paid weights),
+             week_plays, week_videos (the game's free and won plays of the last 7 days and the
+             videos they really gave, the hidden limits included),
              stock (videos in the archive),
              playable (false: nothing the archive can pay out is worth opening, so the players
              do not see the game),
              prizes[]: id, videos, tries (how many tries the prize adds, then videos is 0), weight,
+             paid_weight (the weight for a bought try; 0: never with one),
              title (the owner's Russian name or null), name (as the player sees it),
              active (the archive can pay it out: false means the players' wheel hides it),
              chance (0..1: among the active prizes, as the players see it; 0 if not active),
              rarity (0..3)
     tries: price_stars, price_cents
-    reminder_enabled"""
+    reminder_enabled, reminder_hour (0..23, Moscow time: the reminders go out from it),
+    streak_enabled (the daily streak's bonus try, services/games/streak.py)
+    limits: week_video_cap, day_bonus_cap, week_video_budget (the hidden limits of the free
+            tries, services/games/policy.py; 0 is no limit)"""
 
+from datetime import UTC, datetime
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import tries
-from shop_bot.services.games.editor import REMINDER, min_sectors
+from shop_bot.services.games.economics import economics
+from shop_bot.services.games.editor import REMINDER, STREAK, min_sectors
+from shop_bot.services.games.limits import WEEK, caps
 from shop_bot.services.games.pool import Pool, within_stock
 from shop_bot.services.games.prize import label_of
+from shop_bot.services.games.reminder import reminder_hour
 from shop_bot.services.games.roll import gems
+from shop_bot.services.video_starter import capacity
 
 
 def _prize_json(
@@ -34,6 +51,7 @@ def _prize_json(
         "videos": prize.videos_count,
         "tries": prize.tries_count,
         "weight": prize.weight,
+        "paid_weight": prize.paid_weight,
         "title": prize.title,
         "name": label_of(prize),
         "active": active,
@@ -45,20 +63,27 @@ def _prize_json(
 async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
     tier = await uow.games.main_tier(game.id)
     prizes = await uow.games.prizes(tier.id)
-    stock = await uow.videos.count()
+    stock = await capacity(uow)
     pool = Pool(prizes, within_stock(prizes, stock))
     total = sum(max(p.weight, 0) for p in pool.drawable)
-    everything = sum(max(p.weight, 0) for p in prizes)
-    videos = sum(max(p.weight, 0) * p.videos_count for p in prizes)
+    averages = economics(prizes)
     ranks = pool.ranks()
     live = {p.id for p in pool.drawable}
+    week_ago = datetime.now(UTC).replace(tzinfo=None) - WEEK  # created_at is naive UTC
+    plays, videos = await uow.game_limits.watched_plays(week_ago, game.id)
     return {
         "id": game.id,
         "kind": game.kind,
         "title": game.title,
         "enabled": game.enabled,
         "min_sectors": min_sectors(game),
-        "average": videos / everything if everything else 0.0,
+        "average": averages.videos_per_play,
+        "tries_per_play": averages.tries_per_play,
+        "per_free_try": averages.videos_per_free_try,
+        "endless": averages.endless,
+        "paid_average": economics(prizes, paid=True).videos_per_play,
+        "week_plays": plays,
+        "week_videos": videos,
         "stock": stock,
         "playable": pool.worth_playing(),
         "prizes": [_prize_json(p, total, ranks, p.id in live) for p in prizes],
@@ -67,9 +92,17 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
 
 async def settings_json(uow: Uow) -> dict[str, Any]:
     cents, stars = await tries.price(uow)
+    limits = await caps(uow)
     return {
         "tries": {"price_stars": stars, "price_cents": cents},
         "reminder_enabled": await uow.settings.get_bool(REMINDER),
+        "reminder_hour": await reminder_hour(uow),
+        "streak_enabled": await uow.settings.get_bool(STREAK),
+        "limits": {
+            "week_video_cap": limits.week_videos,
+            "day_bonus_cap": limits.day_tries,
+            "week_video_budget": limits.week_budget,
+        },
     }
 
 

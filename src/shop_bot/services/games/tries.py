@@ -2,7 +2,8 @@
 
 One price for every game, in Stars and in dollars, set in the settings
 (`game_try_price_stars`, `game_try_price_cents`); a pack costs count × price. The tries are a
-counter on the user (`users.game_tries`) that any game spends after the day's free try. The
+counter on the user (`users.game_tries`) that any game spends after the day's free try and the
+won tries (`users.bonus_tries`); the player sees both as one balance. The
 invoice's delivery (`deliver`) adds them exactly once, like any payable (services/payables.py)."""
 
 from typing import Any
@@ -56,12 +57,12 @@ async def quote(uow: Uow, count: int) -> Payable:
 
 async def deliver(uow: Uow, invoice: Invoice) -> None:
     """Adds the bought tries; no order is made."""
-    await uow.users.add_tries(invoice.user_id, invoice.item)
+    await uow.users.add_tries(invoice.user_id, invoice.item, bonus=False)
 
 
 async def bought_screen(uow: Uow, _bot: Bot, invoice: Invoice, admin: bool = False) -> Rendered:
     user = await uow.users.get(invoice.user_id)
-    tail = t("Попыток на счёте: {count}", count=user.game_tries if user else invoice.item)
+    tail = t("Попыток на счёте: {count}", count=user.tries_balance if user else invoice.item)
     return await compose(uow, "tries_bought", tail=tail, admin=admin)
 
 

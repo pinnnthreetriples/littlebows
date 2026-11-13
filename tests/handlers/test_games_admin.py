@@ -244,3 +244,31 @@ async def test_a_wheel_keeps_two_sectors_and_an_enabled_game_a_prize_with_videos
     await admin.press("✏️ Приз")
     await admin.say("0")
     assert "должен остаться приз с видео" in admin.text()
+
+
+async def _add_try_prize(maker: async_sessionmaker, weight: int, tries: int = 1) -> None:
+    async with maker() as session:
+        games = Uow(session).games
+        game = await games.game_by_kind("wheel")
+        assert game is not None
+        await games.add_prize((await games.main_tier(game.id)).id, 0, weight, tries_count=tries)
+        await session.commit()
+
+
+async def test_the_card_counts_the_chain_of_won_tries(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _add_try_prize(sessionmaker, 100)  # half the weight: a try wins 0.5 tries
+    await _open_wheel(admin)
+    text = admin.text()
+    assert "Игр: 0 — бесплатных: 0, за выигранные и подаренные попытки: 0, за купленные: 0." in text
+    assert "Выигранных попыток за попытку: 0.50." in text
+    assert "бесплатная попытка даёт в среднем 0.83 видео ($0.83)" in text
+
+
+async def test_the_card_warns_when_won_tries_never_run_out(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _add_try_prize(sessionmaker, 100, tries=2)  # a try wins 1 try on average
+    await _open_wheel(admin)
+    assert "цепочка выигранных попыток не кончается" in admin.text()

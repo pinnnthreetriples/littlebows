@@ -22,9 +22,10 @@ async def _send(
 
 
 async def _shrink(web: TestClient, kind: str, keep: int) -> dict:
-    """Deletes the first sectors until the `keep` last ones are left (they hold the most videos)."""
+    """Deletes sectors until `keep` are left: the first one (the empty prize, which an enabled game
+    keeps) and the last ones (they hold the most videos)."""
     game = (await _games(web))[kind]
-    for prize in game["prizes"][:-keep]:
+    for prize in game["prizes"][1 : len(game["prizes"]) - keep + 1]:
         game = (await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None))["game"]
     assert len(game["prizes"]) == keep
     return game
@@ -40,6 +41,8 @@ async def test_a_wheel_keeps_two_sectors(web: TestClient) -> None:
 
 async def test_dice_and_mines_keep_one_prize(web: TestClient) -> None:
     for kind in ("dice", "mines"):
+        off = (await _games(web))[kind]
+        await _send(web, "PATCH", f"/api/admin/games/{off['id']}", {"enabled": False})
         game = await _shrink(web, kind, 1)
         error = await _send(
             web, "DELETE", f"/api/admin/prizes/{game['prizes'][0]['id']}", None, 400
@@ -47,15 +50,17 @@ async def test_dice_and_mines_keep_one_prize(web: TestClient) -> None:
         assert "не меньше 1 призов" in error["message"]
 
 
-async def test_an_enabled_game_keeps_a_prize_with_videos(web: TestClient) -> None:
-    first, second = (await _shrink(web, "dice", 2))["prizes"]
-    await _send(web, "PATCH", f"/api/admin/prizes/{first['id']}", {"videos": 0})
-    for method, path, body in (
-        ("PATCH", f"/api/admin/prizes/{second['id']}", {"videos": 0}),
-        ("DELETE", f"/api/admin/prizes/{second['id']}", None),
+async def test_an_enabled_game_keeps_a_prize_with_videos_and_an_empty_one(web: TestClient) -> None:
+    first, second = (await _shrink(web, "dice", 2))["prizes"]  # «Пусто» and 10 videos
+    for method, path, body, message in (
+        ("PATCH", f"/api/admin/prizes/{second['id']}", {"videos": 0}, "приз с видео"),
+        ("DELETE", f"/api/admin/prizes/{second['id']}", None, "приз с видео"),
+        ("PATCH", f"/api/admin/prizes/{first['id']}", {"videos": 1}, "пустой приз"),
+        ("PATCH", f"/api/admin/prizes/{first['id']}", {"tries": 1}, "пустой приз"),
+        ("DELETE", f"/api/admin/prizes/{first['id']}", None, "пустой приз"),
     ):
         error = await _send(web, method, path, body, 400)
-        assert "должен остаться приз с видео" in error["message"]
+        assert f"должен остаться {message}" in error["message"]
     kept = (await _games(web))["dice"]["prizes"]
     assert [(p["id"], p["videos"]) for p in kept] == [
         (first["id"], 0),
@@ -76,6 +81,9 @@ async def test_a_game_goes_off_and_on_but_only_with_a_prize_to_win(web: TestClie
     assert "добавьте хотя бы один приз с видео" in error["message"]
     assert (await _games(web))["mines"]["enabled"] is False
     await _send(web, "PATCH", f"/api/admin/prizes/{game['prizes'][0]['id']}", {"videos": 3})
+    error = await _send(web, "PATCH", path, {"enabled": True}, 400)
+    assert "добавьте пустой приз" in error["message"]  # the one prize gives videos now
+    await _send(web, "POST", f"{path}/prizes", {"videos": 0, "weight": 50})
     assert (await _send(web, "PATCH", path, {"enabled": True}))["game"]["enabled"] is True
     assert "Некорректный" in (await _send(web, "PATCH", path, {"enabled": "yes"}, 400))["message"]
 
@@ -84,7 +92,13 @@ async def test_the_price_of_a_try_and_the_reminder_are_set(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     body = await _send(web, "PATCH", "/api/admin/settings", {"price_stars": 40, "price_cents": 150})
-    assert body == {"tries": {"price_stars": 40, "price_cents": 150}, "reminder_enabled": True}
+    assert body == {
+        "tries": {"price_stars": 40, "price_cents": 150},
+        "reminder_enabled": True,
+        "reminder_hour": 11,
+        "streak_enabled": True,
+        "limits": {"week_video_cap": 1, "day_bonus_cap": 3, "week_video_budget": 20},
+    }
     body = await _send(web, "PATCH", "/api/admin/settings", {"reminder_enabled": False})
     assert body["reminder_enabled"] is False and body["tries"]["price_stars"] == 40
     async with sessionmaker() as session:

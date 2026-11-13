@@ -11,7 +11,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.payables import pay_arg, price_of
 from shop_bot.services.price_text import price_head
-from shop_bot.services.purchases import KINDS
+from shop_bot.services.purchases import KINDS, quote_for
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
@@ -33,7 +33,7 @@ async def payment_screen(
     """What `item` is, both prices (struck out and new ones under a promo code) and the ways to
     pay; a free item gets «🎁 Получить бесплатно» instead. A Notice when it cannot be bought."""
     kind = KINDS[kind_key]
-    payable = await kind.quote(uow, item)
+    payable = await quote_for(uow, user_id, kind_key, item)
     price = await price_of(uow, user_id, payable)
     stars_on = await method_is_on(uow, config, "stars", stars_bot)
     crypto_on = await method_is_on(uow, config, "cryptobot", stars_bot)

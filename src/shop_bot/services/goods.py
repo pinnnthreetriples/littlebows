@@ -17,7 +17,8 @@ IN_CHAT = mark("Видео уже в чате с ботом")
 
 
 async def send_order_posts(uow: Uow, bot: Bot, order: Order) -> None:
-    await uow.deliveries.enqueue(order)
+    if not await uow.deliveries.enqueue(order):
+        return
     await uow.commit()
     await run(uow, bot, order.id)
     if not await uow.deliveries.complete(order.id):
@@ -36,7 +37,7 @@ async def goods_screen(
     has_posts = any(p is not None for p in posts)
     external_links = [line for line, p in zip(lines, posts, strict=True) if p is None]
 
-    if not admin and has_posts:
+    if not admin:
         await send_order_posts(uow, bot, order)
 
     if has_posts and not external_links:

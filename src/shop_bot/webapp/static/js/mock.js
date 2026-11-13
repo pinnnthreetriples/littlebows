@@ -19,9 +19,10 @@ let pid = 1;
 const M = {
   games: KINDS.map(([kind, title], i) => ({
     id: i + 1, kind, title, enabled: true, free: true,
-    prizes: POOLS[kind].map(([videos, weight, tries = 0]) => ({ id: pid++, videos, tries, weight, title: null })),
+    prizes: POOLS[kind].map(([videos, weight, tries = 0]) => ({ id: pid++, videos, tries, weight, paid_weight: weight, title: null })),
   })),
-  seen: new Map(), tries: 2, reminder: true, stars: 25, cents: 50,
+  seen: new Map(), tries: 2, reminder: true, hour: 11, streak: true, stars: 25, cents: 50,
+  limits: { week_video_cap: 1, day_bonus_cap: 3, week_video_budget: 20 },
 };
 const WHO = ['Аня', 'Макс', 'Ира', 'Дима', 'Лера', 'Олег', 'Катя', 'Саша'];
 const WINS = [...Array(10)].map((_, i) => ({ who: WHO[i % WHO.length] + '***', product_name: nameOf([1, 2, 1, 3, 1, 5, 2, 1, 10, 1][i]) }));
@@ -77,21 +78,31 @@ function mockPlay(b) {
     play_id: ++mockPlayId, game_id: game.id, tier_id: game.id, order_id: prize.videos ? 100 + mockPlayId : null,
     videos: prize.videos, won_tries: prize.tries, product_name: prize.name, price_cents: prize.price_cents, free,
     tries: M.tries, rarity: prize.rarity, params: mockParams(game.kind, idx, prize.rarity),
+    streak_bonus: 0, streak_days: 0,
   };
   M.seen.set(b.request_id, res);
   return res;
 }
 
 // The editor below follows the rules of services/games/editor.py.
+// The averages as services/games/economics.py counts them.
+const averages = g => {
+  const q = g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g);
+  const m = g.prizes.reduce((s, p) => s + p.weight * (p.tries || 0), 0) / total(g);
+  const paid = g.prizes.reduce((s, p) => s + p.paid_weight, 0);
+  const pq = paid ? g.prizes.reduce((s, p) => s + p.paid_weight * p.videos, 0) / paid : 0;
+  return { average: q, tries_per_play: m, per_free_try: m < 1 ? q / (1 - m) : null, endless: m >= 1, paid_average: pq };
+};
 const gameJson = g => ({
   id: g.id, kind: g.kind, title: g.title, enabled: g.enabled, min_sectors: g.kind === 'wheel' ? 2 : 1,
-  average: g.prizes.reduce((s, p) => s + p.weight * p.videos, 0) / total(g), stock: 1000, playable: true,
-  prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; j.active = true; return j; }),
+  ...averages(g), stock: 1000, playable: true, week_plays: 0, week_videos: 0,
+  prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; j.active = true; j.paid_weight = p.paid_weight; return j; }),
 });
 const editorJson = () => ({
-  games: M.games.map(gameJson), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder,
+  games: M.games.map(gameJson), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder, reminder_hour: M.hour, streak_enabled: M.streak,
+  limits: { ...M.limits },
 });
-const playable = g => g.prizes.some(p => p.videos > 0);
+const playable = g => g.prizes.some(p => p.videos > 0) && g.prizes.some(p => !p.videos && !p.tries);
 const range = (v, lo, hi, label) => {
   if (!Number.isInteger(v) || v < lo || v > hi) throw bad(`${label}: целое число от ${lo} до ${hi}.`);
   return v;
@@ -115,8 +126,9 @@ function editPrize(g, p, b) {
     throw bad('Приз даёт или видео, или попытку — не оба сразу.');
   }
   if ('weight' in b) p.weight = range(b.weight, 1, 100, 'Вес');
+  if ('paid_weight' in b) p.paid_weight = range(b.paid_weight, 0, 100, 'Вес для купленных попыток');
   if ('title' in b) p.title = cleanTitle(b.title);
-  if (g.enabled && !playable(g)) { Object.assign(p, keep); throw bad('Нельзя: в включённой игре должен остаться приз с видео.'); }
+  if (g.enabled && !playable(g)) { Object.assign(p, keep); throw bad('Нельзя: в включённой игре должен остаться приз с видео и пустой приз.'); }
 }
 
 function editorCall(method, path, b) {
@@ -124,6 +136,7 @@ function editorCall(method, path, b) {
   if (m) {
     const g = M.games.find(x => x.id === +m[1]);
     const prize = { id: pid++, videos: range(b.videos, 0, 100, 'Видео'), tries: range(b.tries || 0, 0, 100, 'Попытка'), weight: range(b.weight, 1, 100, 'Вес'), title: cleanTitle(b.title) };
+    prize.paid_weight = 'paid_weight' in b ? range(b.paid_weight, 0, 100, 'Вес для купленных попыток') : prize.weight;
     if (prize.videos && prize.tries) throw bad('Приз даёт или видео, или попытку — не оба сразу.');
     g.prizes.push(prize);
     return { game: gameJson(g) };
@@ -143,7 +156,7 @@ function editorCall(method, path, b) {
       const least = g.kind === 'wheel' ? 2 : 1;
       if (g.prizes.length <= least) throw bad(`Нельзя: в игре должно остаться не меньше ${least} призов.`);
       g.prizes.splice(g.prizes.indexOf(p), 1);
-      if (g.enabled && !playable(g)) { g.prizes.push(p); throw bad('Нельзя: в включённой игре должен остаться приз с видео.'); }
+      if (g.enabled && !playable(g)) { g.prizes.push(p); throw bad('Нельзя: в включённой игре должен остаться приз с видео и пустой приз.'); }
     } else editPrize(g, p, b);
     return { game: gameJson(g) };
   }
@@ -151,7 +164,10 @@ function editorCall(method, path, b) {
     if ('price_stars' in b) M.stars = range(b.price_stars, 1, 100000, 'Цена в Stars');
     if ('price_cents' in b) M.cents = range(b.price_cents, 1, 10000000, 'Цена в центах');
     if ('reminder_enabled' in b) M.reminder = b.reminder_enabled;
-    return { tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder };
+    if ('reminder_hour' in b) M.hour = b.reminder_hour;
+    if ('streak_enabled' in b) M.streak = b.streak_enabled;
+    for (const key of Object.keys(M.limits)) if (key in b) M.limits[key] = range(b[key], 0, 10000, key);
+    return { tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder, reminder_hour: M.hour, streak_enabled: M.streak, limits: { ...M.limits } };
   }
   return null;
 }

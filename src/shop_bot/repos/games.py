@@ -3,18 +3,31 @@ from dataclasses import dataclass
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 
 TIER_FIELDS = ("title", "enabled", "level")
-PRIZE_FIELDS = ("videos_count", "tries_count", "weight", "title", "titles")
+PRIZE_FIELDS = ("videos_count", "tries_count", "weight", "paid_weight", "title", "titles")
 
 
 @dataclass(frozen=True)
 class GameStats:
-    plays: int
-    paid_plays: int  # played with a bought try
-    videos: int  # videos given as prizes
+    """Plays of a game and the videos they gave, by the try spent (GamePlay.source)."""
+
+    free_plays: int = 0
+    bonus_plays: int = 0  # with a won or gifted try
+    bought_plays: int = 0
+    free_videos: int = 0
+    bonus_videos: int = 0
+    bought_videos: int = 0
+
+    @property
+    def plays(self) -> int:
+        return self.free_plays + self.bonus_plays + self.bought_plays
+
+    @property
+    def videos(self) -> int:
+        return self.free_videos + self.bonus_videos + self.bought_videos
 
 
 class GameRepo:
@@ -60,6 +73,22 @@ class GameRepo:
         )
         return found is not None
 
+    async def has_empty_prize(self, game_id: int) -> bool:
+        """An enabled tier with an empty prize (no videos, no tries): what a draw falls back to
+        when the hidden limits take every other prize out (services/games/policy.py)."""
+        found = await self.session.scalar(
+            select(GameTier.id)
+            .join(GamePrize, GamePrize.tier_id == GameTier.id)
+            .where(
+                GameTier.game_id == game_id,
+                GameTier.enabled,
+                GamePrize.videos_count <= 0,
+                GamePrize.tries_count <= 0,
+            )
+            .limit(1)
+        )
+        return found is not None
+
     async def add_tier(self, game_id: int, title: str) -> GameTier:
         top = await self.session.scalar(
             select(func.max(GameTier.level)).where(GameTier.game_id == game_id)
@@ -88,12 +117,15 @@ class GameRepo:
         weight: int = 1,
         title: str | None = None,
         tries_count: int = 0,
+        paid_weight: int | None = None,
     ) -> GamePrize:
+        """A prize; without `paid_weight` a bought try draws it with its usual weight."""
         prize = GamePrize(
             tier_id=tier_id,
             videos_count=videos_count,
             tries_count=tries_count,
             weight=weight,
+            paid_weight=weight if paid_weight is None else paid_weight,
             title=title,
             titles={},
         )
@@ -152,12 +184,16 @@ class GameRepo:
         return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
 
     async def stats(self) -> dict[int, GameStats]:
-        """Per game id: plays, plays with a bought try and videos given."""
+        """Per game id: plays and videos given, by the try spent."""
         stmt = select(
             GamePlay.game_id,
+            GamePlay.source,
             func.count(),
-            func.count().filter(GamePlay.free.is_(False)),
             func.coalesce(func.sum(GamePlay.videos_count), 0),
-        ).group_by(GamePlay.game_id)
-        rows = (await self.session.execute(stmt)).all()
-        return {int(g): GameStats(int(n), int(paid), int(v)) for g, n, paid, v in rows}
+        ).group_by(GamePlay.game_id, GamePlay.source)
+        found: dict[int, dict[str, int]] = {}
+        for game_id, source, plays, videos in (await self.session.execute(stmt)).all():
+            if source in PLAY_SOURCES:
+                row = found.setdefault(int(game_id), {})
+                row[f"{source}_plays"], row[f"{source}_videos"] = int(plays), int(videos)
+        return {game_id: GameStats(**row) for game_id, row in found.items()}
