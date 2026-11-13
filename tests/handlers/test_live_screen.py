@@ -1,7 +1,7 @@
 from aiogram import Bot
 
 from shop_bot.handlers.ui import put_screen
-from shop_bot.services.live_screen import SLOTS, hint, notify
+from shop_bot.services.live_screen import PINNED_MAX, SLOTS, drop, hint, notify
 from shop_bot.services.render import Rendered
 from tests.handlers.harness import USER_ID, RecordingSession
 
@@ -37,3 +37,20 @@ async def test_notification_takes_the_screen_place_with_a_menu_button() -> None:
     assert sent.reply_markup.inline_keyboard[-1][0].text == "🏠 В меню"  # type: ignore[attr-defined]
     assert _deleted(session) == [screen]
     assert await SLOTS.ids(USER_ID) != [screen]
+
+
+async def test_cleanup_leaves_pinned_messages_in_the_chat() -> None:
+    bot, session = _bot()
+    await SLOTS.pin(USER_ID, 500)
+    await drop(bot, USER_ID, [500, 501])
+    assert _deleted(session) == [501]
+
+
+async def test_the_oldest_pin_turns_back_into_an_ordinary_message_past_the_limit() -> None:
+    await SLOTS.pin(USER_ID, 500)
+    for number in range(PINNED_MAX):
+        await SLOTS.pin(USER_ID, 1000 + number)
+    assert not await SLOTS.pinned(USER_ID, 500)
+    assert await SLOTS.pinned(USER_ID, 1000) and await SLOTS.pinned(USER_ID, 999 + PINNED_MAX)
+    await SLOTS.pin(USER_ID, 1000, on=False)
+    assert not await SLOTS.pinned(USER_ID, 1000)

@@ -1,4 +1,4 @@
-"""The admin panel: ten sections, each a sub-menu with a way back to its parent and «🏠 Админка»."""
+"""The admin panel: nine sections, each a sub-menu with a way back to its parent and «🏠 Админка»."""
 
 import pytest
 from aiogram.types import InlineKeyboardMarkup
@@ -14,7 +14,6 @@ SECTIONS = [
     "🎨 Тексты и кнопки",
     "📣 Рассылка",
     "👥 Пользователи",
-    "💬 Поддержка",
     "⚙️ Настройки",
 ]
 HOME = "🏠 Админка"
@@ -27,7 +26,9 @@ def _rows(chatter: Chatter) -> list[list[str]]:
     return [[b.text for b in row] for row in markup.inline_keyboard]
 
 
-async def test_the_main_menu_is_the_ten_sections_in_two_columns(admin: Chatter) -> None:
+async def test_the_main_menu_lists_the_nine_sections_and_the_way_to_the_shop(
+    admin: Chatter,
+) -> None:
     await admin.say("/admin")
     assert admin.text().startswith(PANEL) and "вы — главный админ" in admin.text()
     assert _rows(admin) == [
@@ -35,7 +36,7 @@ async def test_the_main_menu_is_the_ten_sections_in_two_columns(admin: Chatter) 
         ["💎 Полный доступ", "🍀 Зона удачи"],
         ["🏷 Промокоды", "🎨 Тексты и кнопки"],
         ["📣 Рассылка", "👥 Пользователи"],
-        ["💬 Поддержка · 0", "⚙️ Настройки"],
+        ["⚙️ Настройки"],
         ["🏠 Открыть магазин"],
     ]
 

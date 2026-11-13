@@ -1,4 +1,4 @@
-"""Typed values of the user's card: the search, videos and tries to give, a message to send."""
+"""Typed values of the user's card: the search, videos and tries to give."""
 
 from typing import Any
 
@@ -50,17 +50,3 @@ async def on_tries(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     await finish_input(ctx)
     note = f"🍀 Выдано попыток: {raw}. Теперь на счёте: {total}."
     await show(message, await card_panel(ctx, user, note), ctx.bot)
-
-
-@on_input("user_msg")
-async def on_message(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    """An unfinished old direct-message step now produces a support draft."""
-    from shop_bot.handlers.admin.support_inputs import begin_reply, on_reply
-
-    user = await get_user(ctx, int(payload["user_id"]))
-    thread = await ctx.uow.support.thread_for_user(user.id, create=True)
-    if thread is None:
-        raise Notice("Не удалось открыть переписку.")
-    await begin_reply(ctx, thread.id)
-    token = str(await ctx.get("support_lease_token", ""))
-    await on_reply(message, ctx, {"thread_id": thread.id, "token": token})

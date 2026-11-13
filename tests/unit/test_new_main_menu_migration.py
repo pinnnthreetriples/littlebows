@@ -70,7 +70,8 @@ def test_the_migration_holds_the_seeded_menu() -> None:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     seeded = [
-        (r, p, b["text"], b["action"], b["style"])
+        # t4supportsimple (later) turned the support key into screen:support
+        (r, p, b["text"], b["action"].replace("screen:support", "sys:support"), b["style"])
         for r, row in enumerate(SCREENS["main"]["rows"])
         for p, b in enumerate(row)
     ]

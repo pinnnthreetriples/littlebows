@@ -64,7 +64,7 @@ async def test_a_button_label_is_translated_after_the_save(
     await admin.press("✏️ Текст")
     await admin.say("❓ Справка")
     await translate.drain()
-    button = next(b for b in (await _main(sessionmaker)).buttons if b.action == "sys:support")
+    button = next(b for b in (await _main(sessionmaker)).buttons if b.action == "screen:support")
     assert button.text == "❓ Справка"
     assert button.texts["de"] == "❓ de: Справка"
 

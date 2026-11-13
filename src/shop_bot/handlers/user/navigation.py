@@ -5,10 +5,11 @@ from aiogram import Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
-from shop_bot.handlers.context import make_ctx, run
+from shop_bot.handlers.context import Ctx, make_ctx, open_view, run, view
 from shop_bot.handlers.ui import reply_hint
 from shop_bot.keyboards.callbacks import NavCb, NoopCb, SysCb
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.render import Rendered
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +18,24 @@ ADMIN_HINT = (
     "нужную кнопку (например «😀 Иконка» или «✏️ Текст»), а потом присылайте. Админка: кнопка «⚙️ Админка» внизу или /admin"
 )
 CLIENT_HINT = mark("Пользуйтесь кнопками под сообщениями или нажмите /start.")
+
+
+# Buttons under old support messages: the conversation is gone, the manager's link is not.
+RETIRED_SUPPORT = (
+    "support_write",
+    "support_confirm",
+    "support_stay",
+    "support_history",
+    "support_older",
+    "support_entry",
+    "support_text",
+    "support_file",
+)
+
+
+@view(*RETIRED_SUPPORT)
+async def retired_support(ctx: Ctx) -> Rendered:
+    return await open_view(ctx, "support")
 
 
 async def on_nav(query: CallbackQuery, callback_data: NavCb, **data: object) -> None:

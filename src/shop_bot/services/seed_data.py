@@ -1,5 +1,4 @@
 from shop_bot.services.seed_buttons import b, back
-from shop_bot.services.seed_support import SUPPORT_SCREENS
 
 BACK_MAIN = back("⬅️ Назад", "screen:main")
 
@@ -131,7 +130,7 @@ SCREENS: dict[str, dict] = {
                 b("📂МОЙ АРХИВ📂", "sys:archive"),
                 b("💎 Полный доступ", "sys:full_access", "primary"),
             ],
-            [b("🌐 EN / RU", "sys:language"), b("💬 Поддержка", "sys:support")],
+            [b("🌐 EN / RU", "sys:language"), b("💬 Поддержка", "screen:support")],
         ],
     },
     "games": {
@@ -159,7 +158,13 @@ SCREENS: dict[str, dict] = {
             [BACK_MAIN],
         ],
     },
-    **SUPPORT_SCREENS,
+    # The manager's account is the link of the first button (the owner changes it in «🎨 Тексты и
+    # кнопки»); a button with an empty link stays hidden.
+    "support": {
+        "title": "Поддержка",
+        "text": "💬 Поддержка\n\nЕсть вопрос или проблема? Напишите нашему менеджеру.",
+        "rows": [[b("✉️ Написать менеджеру", "url:https://t.me/lbwssupport")], [BACK_MAIN]],
+    },
 }
 
 # The games and their prize pool (one tier): (kind, title). A prize is (videos, weight): 0 videos

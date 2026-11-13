@@ -18,7 +18,6 @@ from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
 from shop_bot.repos.stats_lists import StatsListRepo
-from shop_bot.repos.support import SupportRepo
 from shop_bot.repos.tariffs import TariffRepo
 from shop_bot.repos.users import UserRepo
 from shop_bot.repos.video_channels import VideoChannelsRepo
@@ -42,7 +41,6 @@ class Uow:
         self.stat_lists = StatsListRepo(session)
         self.order_lists = OrderListRepo(session)
         self.order_cards = OrderCardRepo(session)
-        self.support = SupportRepo(session)
         self.notices = NoticeRepo(session)
         self.repeat = RepeatRepo(session)
         self.games = GameRepo(session)

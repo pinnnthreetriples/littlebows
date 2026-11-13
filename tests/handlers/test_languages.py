@@ -85,7 +85,7 @@ async def test_admin_renames_a_button_in_one_language(
     await admin.press("✏️ Текст")
     await admin.say("💬 Help")
     help_button = next(
-        b for b in (await _screen(sessionmaker, "main")).buttons if b.action == "sys:support"
+        b for b in (await _screen(sessionmaker, "main")).buttons if b.action == "screen:support"
     )
     assert help_button.texts["en"]["text"] == "💬 Help"
     assert help_button.text == "💬 Поддержка"
