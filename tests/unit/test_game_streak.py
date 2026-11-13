@@ -45,7 +45,7 @@ async def _bonus(uow: Uow) -> int:
 
 
 async def _free_play(uow: Uow, game_id: int, request_id: str = "today") -> PlayResult:
-    result = await play(uow, USER, game_id, None, request_id, NOW, _rng())
+    result = await play(uow, USER, game_id, request_id, NOW, _rng(), tz=UTC)
     assert result.free
     return result
 
@@ -85,7 +85,7 @@ async def test_a_replayed_request_does_not_give_it_twice(uow: Uow) -> None:
     game_id, _tier = await _setup(uow, prizes=EMPTY_MOSTLY)
     await _played_before(uow, game_id, 1, 2)
     first = await _free_play(uow, game_id)
-    again = await play(uow, USER, game_id, None, "today", NOW, _rng())
+    again = await play(uow, USER, game_id, "today", NOW, _rng(), tz=UTC)
     assert again.replayed and (first.streak, again.streak) == (1, 1)
     assert await _bonus(uow) == 1
 
@@ -133,7 +133,7 @@ async def test_the_play_json_tells_the_streak(uow: Uow) -> None:
     assert body["tries"] == 1
     await uow.users.add_tries(USER, 1, bonus=True)
     await uow.commit()
-    other = await play(uow, USER, game_id, None, "bonus", NOW, _rng())
+    other = await play(uow, USER, game_id, "bonus", NOW, _rng(), tz=UTC)
     body = await play_json(uow, other)
     assert (body["streak_bonus"], body["streak_days"]) == (0, 0)
 

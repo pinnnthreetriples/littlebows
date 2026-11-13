@@ -10,11 +10,18 @@ A play that spends the day's free try or a won one («free», «bonus») draws b
 - `bonus_day`: a prize of tries that would take the tries won from such plays today over
   `Caps.day_tries` gets weight 0;
 - `budget`: a prize of videos that would take the videos all the players got from such plays this
-  calendar week over `Caps.week_budget` gets weight 0, for everyone.
+  week (from Monday 00:00 shop time) over today's allowance gets weight 0, for everyone. The
+  allowance grows through the week: on day d (Monday 0 … Sunday 6) it is
+  ceil(`Caps.week_budget` × (d + 1) / 7), so the budget is not gone on Monday and what a day
+  did not use carries over to the next ones; on Sunday it is the whole budget.
 
-A play that spends a bought try draws by `paid_weight` and has no limits. A cap of 0 is no limit.
-What is left is drawn by its weights; the empty prize takes the rest. When nothing is left at all
-the play falls back to the empty prize (roll.pick_prize). Pure: no database here."""
+The weight a limit takes from a prize goes to the tier's empty prize (no videos, no tries): the
+other prizes keep exactly the chance they had, so a capped player does not win tries more often.
+With no empty prize the rest share it by their weights.
+
+A play that spends a bought try draws by `paid_weight` and has no limits; a prize of weight 0 (0%
+on the players' wheel) never comes out with it either. A cap of 0 is no limit. When nothing is
+left at all the play falls back to the empty prize (roll.pick_prize). Pure: no database here."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -42,7 +49,8 @@ class Standing:
     source: str  # «free», «bonus» or «bought»
     videos_week: int = 0  # videos this player won in the last 7 days
     tries_today: int = 0  # tries this player won on the shop day
-    budget_used: int = 0  # videos all the players won this calendar week
+    budget_used: int = 0  # videos all the players won this week, from Monday
+    week_day: int = 6  # Monday 0 … Sunday 6 in shop time: how much of the budget is open
 
 
 @dataclass(frozen=True)
@@ -56,6 +64,24 @@ def _left(cap: int, used: int) -> int | None:
     return max(cap - used, 0) if cap > 0 else None
 
 
+def allowance(budget: int, week_day: int) -> int:
+    """The part of the weekly budget open on `week_day` (Monday 0 … Sunday 6), counted from
+    Monday: ceil(budget × (d + 1) / 7). 0 stays 0 (no limit)."""
+    return -(-budget * (min(max(week_day, 0), 6) + 1) // 7)
+
+
+def paid_weight(prize: GamePrize) -> int:
+    """The weight a bought try draws the prize with: never above 0 when the players see it at 0%."""
+    return max(prize.paid_weight or 0, 0) if (prize.weight or 0) > 0 else 0
+
+
+def _empty(prizes: Sequence[GamePrize]) -> int | None:
+    """The index of the tier's empty prize (one the players see with a chance, if any)."""
+    empty = [i for i, p in enumerate(prizes) if not p.videos_count and not p.tries_count]
+    shown = [i for i in empty if (prizes[i].weight or 0) > 0]
+    return (shown or empty or [None])[0]
+
+
 def _amount(prize: GamePrize, of_videos: bool) -> int:
     """The videos (or the tries) the prize gives."""
     return (prize.videos_count if of_videos else prize.tries_count) or 0
@@ -64,14 +90,16 @@ def _amount(prize: GamePrize, of_videos: bool) -> int:
 def odds(prizes: Sequence[GamePrize], standing: Standing, caps: Caps) -> Odds:
     """The weight each prize is drawn with in this play, and which limits took prizes out."""
     if standing.source == BOUGHT:
-        return Odds(tuple(max(p.paid_weight or 0, 0) for p in prizes))
+        return Odds(tuple(paid_weight(p) for p in prizes))
+    budget = allowance(caps.week_budget, standing.week_day)
     limits = (
         (VIDEO_WEEK, _left(caps.week_videos, standing.videos_week), True),
-        (BUDGET, _left(caps.week_budget, standing.budget_used), True),
+        (BUDGET, _left(budget, standing.budget_used), True),
         (BONUS_DAY, _left(caps.day_tries, standing.tries_today), False),
     )
     weights: list[int] = []
     fired: list[str] = []
+    taken = 0
     for prize in prizes:
         weight = max(prize.weight or 0, 0)
         over = [
@@ -80,7 +108,11 @@ def odds(prizes: Sequence[GamePrize], standing: Standing, caps: Caps) -> Odds:
             if left is not None and _amount(prize, of_videos) > left
         ]
         if weight and over:
+            taken += weight
             weight = 0
             fired += [name for name in over if name not in fired]
         weights.append(weight)
+    empty = _empty(prizes)
+    if taken and empty is not None:
+        weights[empty] += taken
     return Odds(tuple(weights), tuple(fired))

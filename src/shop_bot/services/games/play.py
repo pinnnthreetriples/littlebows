@@ -15,7 +15,7 @@ spends exactly that try; the prize list and the wheel's sectors stay the same ei
 import random
 import secrets
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, tzinfo
+from datetime import datetime, tzinfo
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
@@ -158,15 +158,18 @@ async def play(
     uow: Uow,
     user_id: int,
     game_id: int,
-    tier_id: int | None,
     request_id: str,
     now: datetime,
     rng: random.Random | None = None,
-    tz: tzinfo = UTC,
+    *,
+    tz: tzinfo,
+    tier_id: int | None = None,
 ) -> PlayResult:
-    """One play: the free try of the game for `now`'s day (shop time in `tz`), else a won try,
-    else a bought one. A repeated `request_id` returns the play it already made. The try is spent
-    and the prize given in one transaction; when anything fails neither happens."""
+    """One play: the free try of the game for `now`'s day (shop time in `tz`, the shop's own
+    zone: it has no default, so no caller can count the limits' days in UTC), else a won try,
+    else a bought one. `tier_id` None: the game's first pool with something to win. A repeated
+    `request_id` returns the play it already made. The try is spent and the prize given in one
+    transaction; when anything fails neither happens."""
     try:
         await uow.video_starter.lock(user_id)
         async with buy_lock:

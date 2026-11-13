@@ -54,6 +54,17 @@ class GameLimitsRepo:
         )
         return int(await self.session.scalar(stmt) or 0)
 
+    async def watched_plays(self, since: datetime, game_id: int) -> tuple[int, int]:
+        """(plays, videos) of the game's free and won plays since `since`: what such a play
+        really gave, the hidden limits included."""
+        stmt = select(func.count(), func.coalesce(func.sum(GamePlay.videos_count), 0)).where(
+            GamePlay.game_id == game_id,
+            GamePlay.created_at >= since,
+            GamePlay.source.in_(WATCHED),
+        )
+        plays, videos = (await self.session.execute(stmt)).one()
+        return int(plays), int(videos)
+
     async def videos_by_source(self, since: datetime) -> dict[str, int]:
         """Videos the games gave since `since`, by the try spent (free, bonus, bought)."""
         stmt = (

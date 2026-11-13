@@ -2,6 +2,7 @@
 nothing, never counts as something to open the game for, and the editor keeps it apart from videos."""
 
 import asyncio
+from datetime import UTC
 
 import pytest
 
@@ -33,7 +34,7 @@ async def _only_try_wins(uow: Uow, tries: int = 0, links: int = 10) -> tuple[int
 
 async def test_a_won_try_is_added_to_the_won_tries_without_an_order(uow: Uow) -> None:
     game_id, _ = await _only_try_wins(uow)
-    res = await play(uow, USER, game_id, None, "t1", NOW, _rng())
+    res = await play(uow, USER, game_id, "t1", NOW, _rng(), tz=UTC)
     assert (res.videos, res.tries, res.order_id, res.price_cents, res.free) == (0, 1, None, 0, True)
     assert await _tries(uow) == 1
     user = await uow.users.get(USER)
@@ -48,10 +49,10 @@ async def test_a_prize_of_three_tries_adds_three(uow: Uow) -> None:
     game_id, tier_id = await _setup(uow, prizes=((2, 1),), links=10)
     await uow.games.add_prize(tier_id, 0, 1_000_000, tries_count=3)
     await uow.commit()
-    res = await play(uow, USER, game_id, None, "t3", NOW, _rng())
+    res = await play(uow, USER, game_id, "t3", NOW, _rng(), tz=UTC)
     assert (res.videos, res.tries, res.free) == (0, 3, True)
     assert await _tries(uow) == 3
-    again = await play(uow, USER, game_id, None, "t3", NOW, _rng())
+    again = await play(uow, USER, game_id, "t3", NOW, _rng(), tz=UTC)
     assert again.replayed and await _tries(uow) == 3
 
 
@@ -59,23 +60,23 @@ async def test_the_won_try_can_be_played_in_another_game_on_the_same_day(uow: Uo
     game_id, _ = await _only_try_wins(uow)
     mines = await uow.games.game_by_kind("mines")
     assert mines is not None
-    await play(uow, USER, game_id, None, "t1", NOW, _rng())
-    await play(uow, USER, mines.id, None, "m1", NOW, _rng())  # mines' own free try
-    paid = await play(uow, USER, mines.id, None, "m2", NOW, _rng())  # the won try
+    await play(uow, USER, game_id, "t1", NOW, _rng(), tz=UTC)
+    await play(uow, USER, mines.id, "m1", NOW, _rng(), tz=UTC)  # mines' own free try
+    paid = await play(uow, USER, mines.id, "m2", NOW, _rng(), tz=UTC)  # the won try
     assert (paid.free, await _tries(uow)) == (False, 0)
 
 
 async def test_a_paid_play_that_wins_a_try_gets_it_back(uow: Uow) -> None:
     game_id, _ = await _only_try_wins(uow, tries=1)
-    await play(uow, USER, game_id, None, "a", NOW, _rng())  # the free try: +1
-    paid = await play(uow, USER, game_id, None, "b", NOW, _rng())  # spends 1, wins 1
+    await play(uow, USER, game_id, "a", NOW, _rng(), tz=UTC)  # the free try: +1
+    paid = await play(uow, USER, game_id, "b", NOW, _rng(), tz=UTC)  # spends 1, wins 1
     assert (paid.free, paid.tries, await _tries(uow)) == (False, 1, 2)
 
 
 async def test_a_replayed_request_credits_the_try_once(uow: Uow) -> None:
     game_id, _ = await _only_try_wins(uow)
-    first = await play(uow, USER, game_id, None, "same", NOW, _rng())
-    again = await play(uow, USER, game_id, None, "same", NOW, _rng())
+    first = await play(uow, USER, game_id, "same", NOW, _rng(), tz=UTC)
+    again = await play(uow, USER, game_id, "same", NOW, _rng(), tz=UTC)
     assert again.replayed and again.tries == first.tries == 1
     assert await _tries(uow) == 1
 

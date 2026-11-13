@@ -3,7 +3,8 @@
 The rules live here, so the two cannot disagree: a wheel keeps at least two sectors, an enabled
 game keeps a prize with videos and an empty prize (a play whose hidden limits take every other
 prize out falls back to it, services/games/policy.py), the name of a prize is translated by itself once it is saved, a prize gives videos or a
-try, never both.
+try, never both, and a prize of weight 0 (0% on the players' wheel) has weight 0 for bought tries
+too (a sector shown at 0% never comes out).
 Ranges of typed values belong to the screen that takes them."""
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -27,6 +28,16 @@ NEEDS_PRIZE = "Нельзя: в включённой игре должен ос�
 # What a sector holds: moving a prize swaps these with its neighbour.
 SECTOR_FIELDS = ("videos_count", "tries_count", "weight", "paid_weight", "title", "titles")
 NEEDS_EMPTY = "Нельзя: в включённой игре должен остаться пустой приз («Пусто»)."
+ZERO_SHOWN = (
+    "Нельзя: у приза вес 0 — игроки видят шанс 0%, поэтому и вес для купленных попыток должен "
+    "быть 0."
+)
+
+
+def _shown_weight_rule(weight: int, paid_weight: int) -> None:
+    """A prize the players see at 0% never comes out with a bought try either."""
+    if weight <= 0 < paid_weight:
+        raise Notice(ZERO_SHOWN)
 
 
 def min_sectors(game: Game) -> int:
@@ -69,6 +80,7 @@ async def add_prize(
     """A new prize; without `paid_weight` a bought try draws it with `weight`."""
     if videos > 0 and tries > 0:
         raise Notice(ONE_KIND)
+    _shown_weight_rule(weight, weight if paid_weight is None else paid_weight)
     tier = await uow.games.main_tier(game.id)
     return await uow.games.add_prize(tier.id, videos, weight, title, tries, paid_weight)
 
@@ -101,6 +113,10 @@ async def edit_prize(
     alone turns the prize into that kind (videos or a try), the other one goes to 0."""
     if videos and tries:
         raise Notice(ONE_KIND)
+    _shown_weight_rule(
+        prize.weight if weight is None else weight,
+        prize.paid_weight if paid_weight is None else paid_weight,
+    )
     if videos is not None:
         prize.videos_count = videos
         if videos > 0 and tries is None:

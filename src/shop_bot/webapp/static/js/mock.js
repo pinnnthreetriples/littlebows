@@ -95,7 +95,7 @@ const averages = g => {
 };
 const gameJson = g => ({
   id: g.id, kind: g.kind, title: g.title, enabled: g.enabled, min_sectors: g.kind === 'wheel' ? 2 : 1,
-  ...averages(g), stock: 1000, playable: true,
+  ...averages(g), stock: 1000, playable: true, week_plays: 0, week_videos: 0,
   prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; j.active = true; j.paid_weight = p.paid_weight; return j; }),
 });
 const editorJson = () => ({

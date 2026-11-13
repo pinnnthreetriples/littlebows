@@ -6,13 +6,14 @@ again and may win another, so one free try gives q + q·m + q·m² + … = q / (
 end. When m ≥ 1 a try wins back at least one try on average: the chain never ends.
 
 With `paid` the same is counted by the weights for bought tries (`paid_weight`): what one play of
-a bought try gives. The hidden limits of the free tries (policy.py) are not counted here: they
+a bought try gives (a prize of weight 0 counts as 0 there too). The hidden limits of the free tries (policy.py) are not counted here: they
 depend on what each player won lately."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
 
 from shop_bot.db.models.games import GamePrize
+from shop_bot.services.games.policy import paid_weight
 
 
 @dataclass(frozen=True)
@@ -28,7 +29,7 @@ class Economics:
 
 def economics(prizes: Iterable[GamePrize], *, paid: bool = False) -> Economics:
     """The averages over all the pool's prizes by their weights (a negative weight counts as 0)."""
-    weighted = [(max(p.paid_weight if paid else p.weight, 0), p) for p in prizes]
+    weighted = [(paid_weight(p) if paid else max(p.weight, 0), p) for p in prizes]
     total = sum(w for w, _ in weighted)
     if not total:
         return Economics(0.0, 0.0, 0.0)

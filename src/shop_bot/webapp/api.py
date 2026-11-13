@@ -118,7 +118,7 @@ async def post_play(request: web.Request) -> web.Response:
     now = local_now(request.app[CONFIG])
     try:
         result = await play(
-            uow, user_id, game_id, tier_id, request_id, now, tz=request.app[CONFIG].tz
+            uow, user_id, game_id, request_id, now, tz=request.app[CONFIG].tz, tier_id=tier_id
         )
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
