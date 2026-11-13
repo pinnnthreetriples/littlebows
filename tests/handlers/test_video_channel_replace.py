@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
-from shop_bot.services.channel_posts import CHANNEL_KEY
+from shop_bot.services.channel_posts import CHANNEL_KEY, ChannelVideo
 from tests.handlers.test_video_sources import open_sources
 from tests.unit.starter_channel_fakes import MAIN, MAIN_URLS, START, channels
 
@@ -114,3 +114,15 @@ async def test_beginners_screen_shows_the_connected_channel_before_any_change(
     await connect(admin, bot, monkeypatch, sessionmaker)
     await admin.press("✏️ Новичков")
     assert START in admin.text() and "🔁 Сменить канал" in admin.buttons()
+
+
+async def test_admin_menu_counts_the_beginners_videos_apart_from_the_archive(admin, sessionmaker):
+    await channels(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        before = len([v for v in await uow.video_starter.inventory() if v.active])
+        await uow.videos.capture(ChannelVideo(int(START), 99, None, "s99", "s-unique99", "video"))
+        await uow.commit()
+    await admin.say("/admin")
+    assert "🎬 Видео в архиве: 8" in admin.text()
+    assert f"🎞 Видео для новичков: {before + 1}" in admin.text()

@@ -132,30 +132,6 @@ async def replace_apply(ctx: Ctx, value: str) -> Rendered:
     return await main_screen(ctx, note)
 
 
-@section("video_sources")
-async def sources_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    if data.action in PROMPTS:
-        key, title, mode = PROMPTS[data.action]
-        back = "main" if key == CHANNEL_KEY else "starter"
-        prompt = channel_prompt(title, mode)
-        return await ask(ctx, "video_source", prompt, route(back), key=key, mode=mode)
-    if data.action == "main":
-        return await main_screen(ctx)
-    if data.action == "starter":
-        return await starter_screen(ctx)
-    if data.action == "main_clean":
-        return await clean_screen(ctx)
-    if data.action == "clean_apply":
-        return await clean_apply(ctx, data.value)
-    if data.action == "replace_apply":
-        return await replace_apply(ctx, data.value)
-    if data.action == "swap":
-        return await swap_panel(ctx)
-    if data.action == "apply":
-        return await swap_apply(ctx, data.value)
-    return await card(ctx)
-
-
 async def swap_apply(ctx: Ctx, value: str) -> Rendered:
     current = await sources(ctx)
     if value != fingerprint(current):
@@ -171,6 +147,57 @@ async def swap_apply(ctx: Ctx, value: str) -> Rendered:
         raise Notice("Каналы изменились или совпадают. Откройте обмен заново.")
     await ctx.uow.flush()
     return await card(ctx, "✅ Каналы поменялись местами.\n\n")
+
+
+async def show_main(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return await main_screen(ctx)
+
+
+async def show_starter(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return await starter_screen(ctx)
+
+
+async def show_clean(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return await clean_screen(ctx)
+
+
+async def show_swap(ctx: Ctx, _data: AdmCb) -> Rendered:
+    return await swap_panel(ctx)
+
+
+async def do_clean(ctx: Ctx, data: AdmCb) -> Rendered:
+    return await clean_apply(ctx, data.value)
+
+
+async def do_replace(ctx: Ctx, data: AdmCb) -> Rendered:
+    return await replace_apply(ctx, data.value)
+
+
+async def do_swap(ctx: Ctx, data: AdmCb) -> Rendered:
+    return await swap_apply(ctx, data.value)
+
+
+SCREENS = {
+    "main": show_main,
+    "starter": show_starter,
+    "main_clean": show_clean,
+    "clean_apply": do_clean,
+    "replace_apply": do_replace,
+    "swap": show_swap,
+    "apply": do_swap,
+}
+
+
+@section("video_sources")
+async def sources_section(ctx: Ctx, data: AdmCb) -> Rendered:
+    if data.action in PROMPTS:
+        key, title, mode = PROMPTS[data.action]
+        back = "main" if key == CHANNEL_KEY else "starter"
+        prompt = channel_prompt(title, mode)
+        return await ask(ctx, "video_source", prompt, route(back), key=key, mode=mode)
+    if data.action in SCREENS:
+        return await SCREENS[data.action](ctx, data)
+    return await card(ctx)
 
 
 @on_input("video_source")
