@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "t4prizesnapshot"
-down_revision = "t3retention"
+down_revision = "t4supportsimple"
 branch_labels = None
 depends_on = None
 

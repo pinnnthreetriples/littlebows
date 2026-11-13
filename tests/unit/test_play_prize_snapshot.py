@@ -16,7 +16,7 @@ from shop_bot.services.games.view import play_json
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 from tests.unit.test_migrations import _migrate
 
-BEFORE, AFTER = "t3retention", "t4prizesnapshot"
+BEFORE, AFTER = "t4supportsimple", "t4prizesnapshot"
 
 
 @pytest.fixture(autouse=True)
