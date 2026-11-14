@@ -88,11 +88,11 @@ async def test_the_screen_shows_people_revenue_and_the_sections(
     text = admin.text()
     assert "👥 Пользователей 4" in text
     # One line a period: the new people and the money, signs for the words.
-    assert "📅 Сегодня 🆕 1 💰 ⭐ 80 💵 $0" in text
-    assert "📅 7 дней 🆕 2 💰 ⭐ 80 💵 $1" in text
-    assert "📅 30 дней 🆕 3 💰 ⭐ 580 💵 $1" in text
-    assert "📅 Всего 💰 ⭐ 580 💵 $3.50" in text
-    assert "🆕 новые 💰 выручка" in text
+    assert "📅 Сегодня 🆕 1 ⭐ 80 💵 $0" in text
+    assert "📅 7 дней 🆕 2 ⭐ 80 💵 $1" in text
+    assert "📅 30 дней 🆕 3 ⭐ 580 💵 $1" in text
+    assert "📅 Всего ⭐ 580 💵 $3.50" in text
+    assert "🆕 новые" in text
     assert "👇 Подробности 📅 Сегодня" in text
     assert "🔗 Откуда пришли vk ×2" in text and "🔗 Метка в ссылке t.me/" in text
     assert "·" not in text and "Пользователей:" not in text
@@ -121,7 +121,7 @@ async def test_the_period_buttons_change_the_numbers_and_stay_when_a_section_ope
     assert "💰 Выручка ⭐ 580 💵 $3.50" in buttons and "🎬 Видео 2" in buttons
     assert "🎮 Игры 3" in buttons and "🔥 Активные 2" in buttons  # users 1 and 3
     # The people and revenue blocks above do not move with the period.
-    assert "📅 Всего 💰 ⭐ 580 💵 $3.50" in admin.text() and "📅 Сегодня 🆕 1" in admin.text()
+    assert "📅 Всего ⭐ 580 💵 $3.50" in admin.text() and "📅 Сегодня 🆕 1" in admin.text()
     await admin.press("🎬 Видео")
     assert "Выдано видео 📅 Всего" in admin.text() and "📅 Период: Всего" in admin.buttons()
     await admin.press("⬅️ Назад")
@@ -131,7 +131,7 @@ async def test_the_period_buttons_change_the_numbers_and_stay_when_a_section_ope
 async def test_an_empty_database_shows_zeros(admin: Chatter) -> None:
     await admin.say("/admin")
     await admin.press("📊 Статистика")
-    assert "👥 Пользователей 0" in admin.text() and "📅 Всего 💰 ⭐ 0 💵 $0" in admin.text()
+    assert "👥 Пользователей 0" in admin.text() and "📅 Всего ⭐ 0 💵 $0" in admin.text()
     for label in (
         "🎬 Видео 0",
         "🎮 Игры 0",
@@ -165,6 +165,6 @@ async def test_refunded_stars_are_listed_apart_and_left_out_of_the_revenue(
         await session.commit()
     await admin.say("/admin")
     await admin.press("📊 Статистика")
-    assert "📅 Сегодня 🆕 1 💰 ⭐ 80 💵 $0" in admin.text()
+    assert "📅 Сегодня 🆕 1 ⭐ 80 💵 $0" in admin.text()
     await admin.press("💰 Выручка")
     assert "↩️ Возвращено Stars (не в выручке) ⭐ 160" in admin.text()

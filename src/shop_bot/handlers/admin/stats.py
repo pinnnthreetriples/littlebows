@@ -16,7 +16,7 @@ from shop_bot.services.render import Rendered, Rows
 PERIODS = {"today": "Сегодня", "d7": "7 дней", "d30": "30 дней", "all": "Всего"}
 GOODS = (("video", "🎬 Видео"), ("full_access", "💎 Полный доступ"), ("game_tries", "🍀 Попытки"))
 SOURCES_SHOWN = 5
-LEGEND = "🆕 новые 💰 выручка"
+LEGEND = "🆕 новые"
 
 
 def since_of(period: str, now: datetime, tz) -> datetime | None:
@@ -38,10 +38,11 @@ def money(amount: Money) -> str:
 
 
 def period_line(period: str, new: int | None, amount: Money) -> str:
-    """«📅 7 дней 🆕 12 💰 ⭐ 80 💵 $1»: one period of the screen; `new` is None for «Всего»
-    (the users of all time are already in the line above)."""
+    """«📅 7 дней 🆕 12 ⭐ 80 💵 $1»: one period of the screen; `new` is None for «Всего»
+    (the users of all time are already in the line above). The money needs no mark of its own:
+    the Stars and the dollars say what it is."""
     joined = "" if new is None else f" 🆕 {new}"
-    return f"📅 {PERIODS[period]}{joined} 💰 {money(amount)}"
+    return f"📅 {PERIODS[period]}{joined} {money(amount)}"
 
 
 async def _period_lines(ctx: Ctx, now: datetime) -> list[str]:
