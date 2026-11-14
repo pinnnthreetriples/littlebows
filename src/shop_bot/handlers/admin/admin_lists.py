@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from aiogram import Bot
 from aiogram.types import MessageEntity
 
 from shop_bot.handlers.admin.common import adm, panel
@@ -14,6 +15,7 @@ from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import PERIODS
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.repos.list_rows import OrderRow, PayInfo, Who
+from shop_bot.services.commands import bot_username
 from shop_bot.services.entities import join_lines, utf16_len
 from shop_bot.services.pagination import page_count
 from shop_bot.services.pricing import usd
@@ -22,13 +24,13 @@ from shop_bot.services.render import BtnSpec, Rendered, Rows
 from shop_bot.services.video_peek import payload_of
 
 PER_PAGE = 8
-EMPTY = "Пока никого."
+EMPTY = "👤 Пока никого за этот период"
+EMPTY_QUEUE = "👤 Пока никого"
 VIDEOS_SHOWN = 5
 # The screens an order can be opened from and the action that shows them again: its «Назад» goes
 # back to the same screen (the statistics open an order from «Подробно», the queue from its list).
 PARENTS = {"st_vid": "detail", "delivery_list": "list"}
 METHODS = {"stars": "Stars", "cryptobot": "CryptoBot", "promo": "промокод"}
-REASONS = {"video": "🛒 покупка", "gift": "🎁 подарок", "shop": "ручной заказ"}
 # The sign of why an order was made; a manual order and an unknown reason have their own.
 SOURCE_ICONS = {"video": "💵", "game": "🎮", "gift": "🎁", "shop": "🧾"}
 UNKNOWN_ICON = "❔"
@@ -62,12 +64,6 @@ def source_icon(source: str | None) -> str:
     return SOURCE_ICONS.get(source or "", UNKNOWN_ICON)
 
 
-def reason_of(source: str | None, game: str | None = None) -> str:
-    if source == "game":
-        return f"🎮 {game}" if game else "🎮 приз"
-    return REASONS.get(source or "", "причина неизвестна")
-
-
 def prize_text(videos: int, tries: int, title: str | None) -> str:
     """«2 видео», «🎟 попытка», «пусто»; the prize's own title when it is still known."""
     if videos:
@@ -81,6 +77,12 @@ def prize_text(videos: int, tries: int, title: str | None) -> str:
     else:
         prize = "пусто"
     return f"{prize} («{title}»)" if title else prize
+
+
+def prize_icons(videos: int, tries: int) -> str:
+    """The prize of a play in signs: «🎬 2», «🍀 1», «❌» for an empty one."""
+    parts = [f"🎬 {videos}"] * bool(videos) + [f"🍀 {tries}"] * bool(tries)
+    return " ".join(parts) or "❌"
 
 
 def pay_text(pay: PayInfo) -> str:
@@ -98,13 +100,6 @@ def pay_text(pay: PayInfo) -> str:
     if pay.refunded:
         parts.append("↩️ возвращено")
     return " ".join(parts)
-
-
-def video_nums(link_ids: tuple[int, ...]) -> str:
-    """«видео №12, №57»; a video that left the archive is «удалено»; long ones are cut."""
-    shown = ", ".join(f"№{link}" if link else "удалено" for link in link_ids[:VIDEOS_SHOWN])
-    rest = len(link_ids) - VIDEOS_SHOWN
-    return f"видео {shown}" + (f" …ещё {rest}" if rest > 0 else "")
 
 
 def video_refs(link_ids: tuple[int, ...], base: str) -> tuple[str, list[MessageEntity]]:
@@ -126,11 +121,6 @@ def video_refs(link_ids: tuple[int, ...], base: str) -> tuple[str, list[MessageE
         text += f" {label}"
     rest = len(link_ids) - VIDEOS_SHOWN
     return text + (f" …ещё {rest}" if rest > 0 else ""), entities
-
-
-def recipient_line(row: OrderRow, tz: ZoneInfo) -> str:
-    parts = [name_of(row.who), stamp(row.at, tz), reason_of(row.source, row.game)]
-    return " · ".join([*parts, video_nums(row.link_ids)])
 
 
 @dataclass(frozen=True)
@@ -188,11 +178,10 @@ class Nav:
     period_cb: Callable[[str], str]
 
 
-def stats_list(head: str, body: str, tools: Rows, nav: Nav, note: str = "") -> Rendered:
-    """A list of the statistics: head, numbered lines, a note; the buttons are the screen's own
-    `tools`, the pager, the period row and «⬅️ Назад» to the statistics of the same period."""
+def stats_list(head: str, body: str, nav: Nav, note: str = "") -> Rendered:
+    """A list of the statistics: head, numbered lines, a note; the buttons are the pager, the
+    period row (one row of four, no choice screen) and «⬅️ Назад» to the statistics."""
     rows = [
-        *tools,
         *pager(nav.page_cb, nav.where),
         period_row(nav.period_cb, nav.period),
         [cb("⬅️ Назад", adm("stats", value=nav.period))],
@@ -207,7 +196,7 @@ def numbered(lines: list[str], offset: int) -> str:
 Linked = tuple[str, list[MessageEntity]]  # a text and the links in it
 
 
-def numbered_links(lines: list[Linked], offset: int) -> Linked:
+def numbered_links(lines: list[Linked], offset: int, empty: str = EMPTY) -> Linked:
     """Like `numbered`, for lines that carry entities: the offsets follow the numbers."""
     prefixed: list[Linked] = []
     for n, (line, entities) in enumerate(lines, start=1):
@@ -215,7 +204,7 @@ def numbered_links(lines: list[Linked], offset: int) -> Linked:
         shift = utf16_len(prefix)
         moved = [e.model_copy(update={"offset": e.offset + shift}) for e in entities]
         prefixed.append((prefix + line, moved))
-    return join_lines(prefixed) if prefixed else (EMPTY, [])
+    return join_lines(prefixed) if prefixed else (empty, [])
 
 
 def screen_text(head: str, body: Linked, note: str = "") -> Linked:
@@ -224,6 +213,42 @@ def screen_text(head: str, body: Linked, note: str = "") -> Linked:
     shift = utf16_len(prefix)
     entities = [e.model_copy(update={"offset": e.offset + shift}) for e in body[1]]
     return prefix + body[0] + (f"\n\n{note}" if note else ""), entities
+
+
+def video_line(row: OrderRow, tz: ZoneInfo, base: str) -> Linked:
+    """«💵 🎬 №589 👤 @ник 🕐 14.11 12:44», with the links of the numbers."""
+    refs, entities = video_refs(row.link_ids, base)
+    sign = f"{source_icon(row.source)} "
+    shift = utf16_len(sign)
+    moved = [e.model_copy(update={"offset": e.offset + shift}) for e in entities]
+    return f"{sign}{refs} 👤 {person(row.who)} {when(row.at, tz)}", moved
+
+
+async def links_base(bot: Bot) -> str:
+    """The start of a link that brings a video to the admin."""
+    return f"https://t.me/{await bot_username(bot)}?start="
+
+
+def linked_panel(text: Linked, rows: Rows) -> Rendered:
+    """A screen whose text carries links: no preview card under the list."""
+    screen = panel(text[0], rows)
+    screen.entities = text[1]
+    screen.no_preview = True  # the numbers are links to the bot
+    return screen
+
+
+def pick_screen(
+    head: str, options: dict[str, str], current: str, make: Callable[[str], str], back_cb: str
+) -> Rendered:
+    """The choice a filter button opens: one button per option, the current one ticked."""
+    pick = choice_row(make, options, current)
+    rows: Rows = [*([button] for button in pick), [cb("⬅️ Назад", back_cb)]]
+    return panel(head, rows)
+
+
+def pairs(buttons: list[BtnSpec]) -> Rows:
+    """The filter buttons, two to a row."""
+    return [buttons[n : n + 2] for n in range(0, len(buttons), 2)]
 
 
 def order_cb(order_id: int, page: int, section: str, value: str) -> str:

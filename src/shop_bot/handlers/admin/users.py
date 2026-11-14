@@ -66,7 +66,7 @@ async def card_panel(ctx: Ctx, user: User, note: str = "") -> Rendered:
         f"Язык: {lang}",
         f"С нами с {localize(user.created_at, ctx.config.tz):%d.%m.%Y}"
         + (f", пришёл: {user.source}" if user.source else ""),
-        f"🛒 Покупок: {count} · {money(paid)}",
+        f"🛒 Покупок: {count} {money(paid)}",
         f"🎬 Видео в архиве: {await ctx.uow.videos.issued_count(user.id)}",
         f"🍀 Попыток на счёте: {user.tries_balance} "
         f"(выиграно и подарено: {user.bonus_tries}, куплено: {user.game_tries})",

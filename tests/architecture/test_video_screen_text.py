@@ -5,8 +5,9 @@ from datetime import datetime
 from itertools import product
 from zoneinfo import ZoneInfo
 
+from shop_bot.handlers.admin.admin_lists import video_line
 from shop_bot.handlers.admin.order_card import STATES, card_text
-from shop_bot.handlers.admin.stats_videos import GIFT_NOTE, head_of, video_line
+from shop_bot.handlers.admin.stats_videos import GIFT_NOTE, head_of
 from shop_bot.repos.list_rows import (
     OrderCard,
     OrderRow,

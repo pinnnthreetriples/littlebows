@@ -9,13 +9,13 @@ from zoneinfo import ZoneInfo
 from shop_bot.handlers.admin.admin_lists import (
     PER_PAGE,
     Nav,
-    name_of,
     numbered,
     parse,
     period_in,
+    person,
     slice_of,
-    stamp,
     stats_list,
+    when,
 )
 from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
@@ -26,32 +26,36 @@ from shop_bot.repos.list_rows import ActiveRow, NewUserRow, PromoUseRow
 from shop_bot.services.render import Rendered
 
 NEW, PROMO, ACTIVE = "st_new", "st_promo", "st_act"
-DOING = {(True, False): "играл", (False, True): "платил", (True, True): "играл и платил"}
+ACTIVE_LEGEND = "🎮 играл 💵 платил"
+DOING = {(True, False): "🎮", (False, True): "💵", (True, True): "🎮 💵"}
 
 
 def new_line(row: NewUserRow, tz: ZoneInfo) -> str:
-    parts = [name_of(row.who), stamp(row.at, tz)]
-    return " · ".join([*parts, f"источник: {row.source}"] if row.source else parts)
+    """«👤 @ник 🕐 14.11 12:44 🔗 vk_october»; the source only where it is known."""
+    line = f"👤 {person(row.who)} {when(row.at, tz)}"
+    return f"{line} 🔗 {row.source}" if row.source else line
 
 
 def promo_line(row: PromoUseRow, tz: ZoneInfo) -> str:
-    return " · ".join([name_of(row.who), stamp(row.at, tz), row.code or "код удалён"])
+    """«🏷 SALE10 👤 @ник 🕐 14.11 12:44»."""
+    return f"🏷 {row.code or 'код удалён'} 👤 {person(row.who)} {when(row.at, tz)}"
 
 
 def active_line(row: ActiveRow, tz: ZoneInfo) -> str:
-    return " · ".join(
-        [name_of(row.who), stamp(row.at, tz), DOING.get((row.played, row.paid), "активен")]
-    )
+    """«🎮 💵 👤 @ник 🕐 14.11 12:44»: 🎮 played, 💵 paid; 🔥 for neither."""
+    doing = DOING.get((row.played, row.paid), "🔥")
+    return f"{doing} 👤 {person(row.who)} {when(row.at, tz)}"
 
 
 @dataclass(frozen=True)
 class Spec:
-    """One of the three lists: its section, title, the words for the count (1, 2, 5), the
-    counter of the statistics screen and the function that writes the lines of a page."""
+    """One of the three lists: its section, title, the words for the count (1, 2, 5), the legend
+    of the signs under the lines (may be empty), the counter of the statistics screen and the function that writes the lines of a page."""
 
     target: str
     title: str
     noun: tuple[str, str, str]
+    legend: str
     count: Callable[[datetime | None], Awaitable[int]]
     page_lines: Callable[[datetime | None, int, ZoneInfo], Awaitable[list[str]]]
 
@@ -68,8 +72,8 @@ async def _screen(ctx: Ctx, data: AdmCb, spec: Spec) -> Rendered:
         lambda n: adm(spec.target, "list", 0, n, period),
         lambda p: adm(spec.target, "list", 0, 1, p),
     )
-    head = f"{spec.title} · {PERIODS[period]}\n{total} {plural(total, *spec.noun)}"
-    return stats_list(head, numbered(lines, where.offset), [], nav)
+    head = f"{spec.title} 📅 {PERIODS[period]}\n{total} {plural(total, *spec.noun)}"
+    return stats_list(head, numbered(lines, where.offset), nav, spec.legend if lines else "")
 
 
 @section(NEW)
@@ -79,7 +83,7 @@ async def new_section(ctx: Ctx, data: AdmCb) -> Rendered:
         return [new_line(r, tz) for r in rows]
 
     noun = ("человек", "человека", "человек")
-    spec = Spec(NEW, "👥 Новые", noun, ctx.uow.stats.users_since, page)
+    spec = Spec(NEW, "👥 Новые", noun, "", ctx.uow.stats.users_since, page)
     return await _screen(ctx, data, spec)
 
 
@@ -93,6 +97,7 @@ async def promo_section(ctx: Ctx, data: AdmCb) -> Rendered:
         PROMO,
         "🏷 Промокоды",
         ("использование", "использования", "использований"),
+        "",
         ctx.uow.stats.promo_uses,
         page,
     )
@@ -106,5 +111,5 @@ async def active_section(ctx: Ctx, data: AdmCb) -> Rendered:
         return [active_line(r, tz) for r in rows]
 
     noun = ("человек", "человека", "человек")
-    spec = Spec(ACTIVE, "🔥 Активные", noun, ctx.uow.stats.active_users, page)
+    spec = Spec(ACTIVE, "🔥 Активные", noun, ACTIVE_LEGEND, ctx.uow.stats.active_users, page)
     return await _screen(ctx, data, spec)

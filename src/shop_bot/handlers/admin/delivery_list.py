@@ -1,15 +1,20 @@
 """«🚚 Доставка видео» by person: who waits for (or got) videos in one state of the queue. One
-line is one order; a line opens the order. Gifts of the admin are not here: they have no queue."""
+line is one order, written as in the statistics of the videos («💵 🎬 №589 👤 @ник 🕐 14.11 12:44»);
+a line opens the order. Gifts of the admin are not here: they have no queue."""
 
 from shop_bot.handlers.admin.admin_lists import (
+    EMPTY_QUEUE,
     PER_PAGE,
-    numbered,
+    linked_panel,
+    links_base,
+    numbered_links,
     order_buttons,
     pager,
-    recipient_line,
+    screen_text,
     slice_of,
+    video_line,
 )
-from shop_bot.handlers.admin.common import adm, panel, section
+from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
@@ -26,12 +31,12 @@ STATES = {
     "uncertain": ("Требуют проверки", "Требуют проверки"),
 }
 NOTE = "Подарки админа отправляются сразу и здесь не бывают."
-SENT_NOTE = "Время — начало отправки: в базе нет момента «отправлено»."
+SENT_NOTE = "🕐 начало отправки: в базе нет момента «отправлено»."
 
 
 def head_of(status: str, totals: Totals) -> str:
     people = f"{totals.people} {plural(totals.people, 'получатель', 'получателя', 'получателей')}"
-    return f"🚚 {STATES[status][1]}\n{totals.items} видео · {people}"
+    return f"🚚 {STATES[status][1]}\n{totals.items} видео 👥 {people}"
 
 
 @section(SECTION)
@@ -41,11 +46,13 @@ async def delivery_list(ctx: Ctx, data: AdmCb) -> Rendered:
     totals = await lists.delivery_totals(status)
     where = slice_of(totals.rows, data.page)
     rows = await lists.deliveries(status, PER_PAGE, where.offset)
-    body = numbered([recipient_line(row, ctx.config.tz) for row in rows], where.offset)
+    base = await links_base(ctx.bot)
+    lines = [video_line(row, ctx.config.tz, base) for row in rows]
+    body = numbered_links(lines, where.offset, EMPTY_QUEUE)
     notes = [NOTE, *([SENT_NOTE] if status == "sent" else [])]
     buttons = [
         *order_buttons(rows, where, SECTION, status),
         *pager(lambda n: adm(SECTION, "list", 0, n, status), where),
         [cb("⬅️ Назад", adm("video_delivery"))],
     ]
-    return panel("\n\n".join([head_of(status, totals), body, "\n".join(notes)]), buttons)
+    return linked_panel(screen_text(head_of(status, totals), body, "\n".join(notes)), buttons)

@@ -4,33 +4,29 @@ the admin (handlers/admin/video_link.py). The filters are two buttons that open 
 (the source, the period), «🔍 Подробно» opens the numbered lines that open an order."""
 
 from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 from shop_bot.handlers.admin.admin_lists import (
     PER_PAGE,
-    Linked,
-    choice_row,
+    linked_panel,
+    links_base,
     numbered_links,
     order_buttons,
     pager,
     parse,
     period_in,
-    person,
+    pick_screen,
     screen_text,
     slice_of,
     source_icon,
-    video_refs,
-    when,
+    video_line,
 )
-from shop_bot.handlers.admin.common import adm, panel, section
+from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import PERIODS, since_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.list_rows import OrderRow, Totals
-from shop_bot.services.commands import bot_username
-from shop_bot.services.entities import utf16_len
+from shop_bot.repos.list_rows import Totals
 from shop_bot.services.render import Rendered, Rows
 
 SECTION = "st_vid"
@@ -55,22 +51,6 @@ def head_of(period: str, totals: Totals) -> str:
     return f"🎬 Выдано видео 📅 {PERIODS[period]}\n{totals.items} видео 👥 {people}"
 
 
-def video_line(row: OrderRow, tz: ZoneInfo, base: str) -> Linked:
-    """«💵 🎬 №589 👤 @ник 🕐 14.11 12:44», with the links of the numbers."""
-    refs, entities = video_refs(row.link_ids, base)
-    sign = f"{source_icon(row.source)} "
-    shift = utf16_len(sign)
-    moved = [e.model_copy(update={"offset": e.offset + shift}) for e in entities]
-    return f"{sign}{refs} 👤 {person(row.who)} {when(row.at, tz)}", moved
-
-
-def _screen(text: Linked, rows: Rows) -> Rendered:
-    screen = panel(text[0], rows)
-    screen.entities = text[1]
-    screen.no_preview = True  # the numbers are links to the bot: no preview card under the list
-    return screen
-
-
 class Listing:
     """What a page of the list shows, loaded once for the list and for «Подробно»."""
 
@@ -86,7 +66,7 @@ class Listing:
         self.where = slice_of(self.totals.rows, self.page)
         self.page = self.where.page  # a stale page is held inside the list
         self.rows = await lists.issued(since, source, PER_PAGE, self.where.offset)
-        base = f"https://t.me/{await bot_username(ctx.bot)}?start="
+        base = await links_base(ctx.bot)
         lines = [video_line(row, ctx.config.tz, base) for row in self.rows]
         self.body = numbered_links(lines, self.where.offset)
 
@@ -106,7 +86,7 @@ def _list(found: Listing) -> Rendered:
         [cb("⬅️ Назад", adm("stats", value=found.period))],
     ]
     note = GIFT_NOTE if found.kind in ("a", "g") else ""
-    return _screen(screen_text(head_of(found.period, found.totals), found.body, note), rows)
+    return linked_panel(screen_text(head_of(found.period, found.totals), found.body, note), rows)
 
 
 def _detail(found: Listing) -> Rendered:
@@ -114,24 +94,28 @@ def _detail(found: Listing) -> Rendered:
         *order_buttons(found.rows, found.where, SECTION, found.value),
         [cb("⬅️ К списку", found.call("list"))],
     ]
-    return _screen(screen_text(DETAIL_HEAD, found.body), rows)
+    return linked_panel(screen_text(DETAIL_HEAD, found.body), rows)
 
 
 def _source_choice(found: Listing) -> Rendered:
     options = {key: filter_label(key) for key in FILTERS}
-    pick = choice_row(
-        lambda key: adm(SECTION, "list", 0, 1, value_of(found.period, key)), options, found.kind
+    return pick_screen(
+        "🎛 Источник\nЧьи выдачи показать.",
+        options,
+        found.kind,
+        lambda key: adm(SECTION, "list", 0, 1, value_of(found.period, key)),
+        found.call("list"),
     )
-    rows: Rows = [*([button] for button in pick), [cb("⬅️ Назад", found.call("list"))]]
-    return panel("🎛 Источник\nЧьи выдачи показать.", rows)
 
 
 def _period_choice(found: Listing) -> Rendered:
-    pick = choice_row(
-        lambda key: adm(SECTION, "list", 0, 1, value_of(key, found.kind)), PERIODS, found.period
+    return pick_screen(
+        "📅 Период\nЗа какое время показать выдачи.",
+        PERIODS,
+        found.period,
+        lambda key: adm(SECTION, "list", 0, 1, value_of(key, found.kind)),
+        found.call("list"),
     )
-    rows: Rows = [*([button] for button in pick), [cb("⬅️ Назад", found.call("list"))]]
-    return panel("📅 Период\nЗа какое время показать выдачи.", rows)
 
 
 CHOICES = {"src": _source_choice, "per": _period_choice}
