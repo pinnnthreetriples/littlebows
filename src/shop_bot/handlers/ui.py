@@ -6,7 +6,7 @@ from aiogram.types import CallbackQuery, InputMediaPhoto, Message
 
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.services.live_screen import SLOTS, hint, take_over
-from shop_bot.services.messages import edit_by_id, send
+from shop_bot.services.messages import edit_by_id, preview_of, send
 from shop_bot.services.render import Rendered
 
 __all__ = ["MENU_NOTE", "edit_by_id", "send", "show"]
@@ -28,7 +28,11 @@ async def _edit(message: Message, screen: Rendered) -> bool:
         return True
     if not screen.photo and not message.photo:
         await message.edit_text(
-            screen.text, entities=screen.entities, reply_markup=markup, parse_mode=None
+            screen.text,
+            entities=screen.entities,
+            reply_markup=markup,
+            parse_mode=None,
+            link_preview_options=preview_of(screen),
         )
         return True
     return False

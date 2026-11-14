@@ -61,11 +61,11 @@ async def test_the_list_holds_the_payments_and_the_sums_leave_refunds_out(
     assert "🎬 Видео: ⭐ 80 · $0" in text and "🍀 Попытки: ⭐ 40 · $0" in text
     assert "↩️ Возвращено Stars (не в выручке): ⭐ 160" in text
     assert "5 оплат · 2 плательщика" in text and line_count(admin) == 5
-    assert "@payer (1) · " in text and "🎬 Видео ×1 · ⭐ 80 · Stars" in text
-    assert "Второй (2) · " in text and "💎 Полный доступ · $2.50 · CryptoBot" in text
-    assert "🍀 Попытки ×1 · ⭐ 40 · Stars · код SALE" in text
-    assert "бесплатно · промокод" in text  # a free payment, told apart
-    assert "⭐ 160 · Stars · ↩️ возвращено" in text  # listed and marked
+    assert "@payer (1) · " in text and "🎬 Видео ×1 · ⭐ 80 Stars" in text
+    assert "Второй (2) · " in text and "💎 Полный доступ · $2.50 CryptoBot" in text
+    assert "🍀 Попытки ×1 · ⭐ 40 Stars 🏷 SALE" in text
+    assert "бесплатно промокод" in text  # a free payment, told apart
+    assert "⭐ 160 Stars ↩️ возвращено" in text  # listed and marked
     assert "999" not in text  # a pending invoice is not a payment
     assert_short(admin)
 

@@ -37,28 +37,49 @@ async def send(uow: Uow, bot: Bot, user_id: int, issue_id: int) -> None:
 
 
 async def _send(bot: Bot, user_id: int, source: ArchiveVideo) -> None:
-    if source.file_id:
-        method = bot.send_document if source.media_kind == "document" else bot.send_video
+    await send_source(
+        bot,
+        user_id,
+        file_id=source.file_id,
+        media_kind=source.media_kind,
+        url=source.url,
+        caption=t("🎬 Ваше видео"),
+    )
+
+
+async def send_source(
+    bot: Bot,
+    chat_id: int,
+    *,
+    file_id: str | None,
+    media_kind: str | None,
+    url: str,
+    caption: str,
+    protect_content: bool = True,
+) -> None:
+    """Sends a video as media: the saved Telegram file when there is one, else a copy of the
+    channel post (its own caption and buttons are dropped, they can hold invitation links)."""
+    if file_id:
+        method = bot.send_document if media_kind == "document" else bot.send_video
         await method(
-            user_id,
-            source.file_id,
-            caption=t("🎬 Ваше видео"),
-            protect_content=True,
+            chat_id,
+            file_id,
+            caption=caption,
+            protect_content=protect_content,
             request_timeout=30,
         )
         return
-    parsed = parse_post(source.url)
+    parsed = parse_post(url)
     if parsed is None:
         raise Notice(t("Этот товар больше недоступен."))
-    # Channel captions and keyboards can contain archive/invitation links: copy media only.
     await bot.copy_message(
-        user_id,
+        chat_id,
         parsed[0],
         parsed[1],
-        caption=t("🎬 Ваше видео"),
+        caption=caption,
         caption_entities=[],
         parse_mode=None,
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[]),
-        protect_content=True,
+        protect_content=protect_content,
         request_timeout=30,
     )

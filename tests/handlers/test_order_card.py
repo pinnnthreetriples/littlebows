@@ -37,12 +37,13 @@ async def test_a_purchase_shows_who_how_much_and_every_video_with_its_link(
         await add_invoice(s, 1, ago(minutes=5), stars=160, order=order, promo_code="SALE")
         await s.commit()
     text = await card(admin, order.id)
-    assert f"📦 Заказ №{order.id}" in text and "@buyer (1) · " in text
-    assert "🛒 Покупка" in text and "⭐ 160 · Stars · код SALE" in text
-    assert f"№{links[0].id} · отправлено " in text and links[0].url in text
-    assert f"№{links[1].id} · ожидает" in text and links[1].url in text
-    assert "Время отправки приблизительное" in text and "Видео: 2" in text
-    assert admin.buttons()[0] == "⬅️ Назад"
+    assert f"📦 Заказ №{order.id}\n👤 @buyer 🕐 " in text and "(1)" not in text
+    assert "\n💵 ⭐ 160 Stars 🏷 SALE\n" in text and "🎬 Видео: 2" in text
+    assert f"№{links[0].id} ✅ 🕐 " in text and f"🔗 {links[0].url}" in text
+    assert f"№{links[1].id} ⏳\n🔗 {links[1].url}" in text
+    assert "Время отправки приблизительное" in text
+    assert "✅ отправлено ⏳ ожидает\n" in text  # one line says what the signs mean
+    assert " · " not in text and admin.buttons()[0] == "⬅️ Назад"
 
 
 async def test_the_way_of_paying_is_told_for_cryptobot_a_free_promo_and_a_refund(
@@ -65,9 +66,9 @@ async def test_the_way_of_paying_is_told_for_cryptobot_a_free_promo_and_a_refund
             )
         )
         await s.commit()
-    assert "$2.50 · CryptoBot" in await card(admin, made[0].id)
-    assert "бесплатно · промокод" in await card(admin, made[1].id)
-    assert "⭐ 80 · Stars · ↩️ возвращено" in await card(admin, made[2].id)
+    assert "\n💵 $2.50 CryptoBot\n" in await card(admin, made[0].id)
+    assert "\n💵 бесплатно промокод\n" in await card(admin, made[1].id)
+    assert "\n💵 ⭐ 80 Stars ↩️ возвращено\n" in await card(admin, made[2].id)
 
 
 async def test_a_game_prize_says_the_game_the_try_and_the_prize(
@@ -92,12 +93,9 @@ async def test_a_game_prize_says_the_game_the_try_and_the_prize(
         paid = await add_order(s, 1, "game", await add_links(s, 1), ago(minutes=1))
         await add_play(s, 1, ago(minutes=1), game_id=2, free=False, videos=1, order=paid)
         await s.commit()
-    text = await card(admin, free.id)
-    assert "🎮 Приз игры «Колесо фортуны»" in text and "🆓 бесплатная попытка" in text
-    assert "Приз: 2 видео («Джекпот»)" in text
+    assert "\n🎮 Колесо фортуны 🆓 2 видео («Джекпот»)\n" in await card(admin, free.id)
     text = await card(admin, paid.id)
-    assert "🎮 Приз игры «Кости»" in text and "🎟 попытка (не бесплатная)" in text
-    assert "Приз: 1 видео" in text and "(«" not in text.split("Приз:")[1]  # no title: none shown
+    assert "\n🎮 Кости 🎟 1 видео\n" in text and "(«" not in text  # no title: none shown
 
 
 async def test_a_gift_a_manual_order_and_an_unknown_reason_are_named(
@@ -112,10 +110,10 @@ async def test_a_gift_a_manual_order_and_an_unknown_reason_are_named(
         await s.commit()
     text = await card(admin, gift.id)
     # A gift has no delivery rows: the videos come from the issues, with no state.
-    assert "🎁 Подарок админа" in text and f"№{links[0].id}\n{links[0].url}" in text
-    assert "Время отправки" not in text
-    assert "Ручной заказ" in await card(admin, shop.id)
-    assert "Причина неизвестна" in await card(admin, odd.id)
+    assert "\n🎁\n" in text and f"№{links[0].id}\n🔗 {links[0].url}" in text
+    assert "Время отправки" not in text and "отправлено" not in text  # no state, no legend
+    assert "\n🧾 ручной заказ\n" in await card(admin, shop.id)
+    assert "\n❔ причина неизвестна\n" in await card(admin, odd.id)
 
 
 async def test_what_is_gone_is_said_so_instead_of_failing(
@@ -135,9 +133,31 @@ async def test_what_is_gone_is_said_so_instead_of_failing(
         await s.commit()
     text = await card(admin, bought.id)
     assert "оплата не найдена" in text  # the purchase has no invoice any more
-    assert "видео удалено из архива · отправлено" in text and links[0].url in text
-    assert f"№{links[1].id} · отправлено" in text
+    assert "🗑 удалено ✅" in text and f"🔗 {links[0].url}" in text
+    assert f"№{links[1].id} ✅" in text
     assert "запись об игре не найдена" in await card(admin, won.id)
+
+
+async def test_signs_of_the_states_and_the_tries_and_the_error_of_a_video(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as s:
+        add_user(s, 1, "who")
+        links = await add_links(s, 5)
+        states = ["sent", "pending", "sending", "uncertain", "cancelled"]
+        order = await add_order(s, 1, "video", links, ago(minutes=1), delivery=states)
+        await s.execute(
+            update(VideoDelivery)
+            .where(VideoDelivery.link_id == links[3].id)
+            .values(attempts=3, last_error="response lost")
+        )
+        await s.commit()
+    text = await card(admin, order.id)
+    for link, sign in zip(links, ("✅", "⏳", "📤", "⚠️", "🚫"), strict=True):
+        assert f"№{link.id} {sign}" in text
+    assert f"№{links[3].id} ⚠️ 🔁 3\n🔗 {links[3].url}\n❗ response lost" in text
+    legend = "✅ отправлено ⏳ ожидает 📤 отправляется ⚠️ нужна проверка 🚫 отменено"
+    assert legend in text
 
 
 async def test_an_order_with_no_rows_shows_the_links_it_holds(
@@ -156,7 +176,9 @@ async def test_an_order_with_no_rows_shows_the_links_it_holds(
         s.add(order)
         await s.commit()
     text = await card(admin, order.id)
-    assert "Видео: 2" in text and "https://mega.nz/old1" in text and "https://mega.nz/old2" in text
+    assert (
+        "🎬 Видео: 2" in text and "https://mega.nz/old1" in text and "https://mega.nz/old2" in text
+    )
 
 
 async def test_an_order_that_does_not_exist_is_an_alert(admin: Chatter) -> None:
@@ -181,6 +203,6 @@ async def test_a_huge_order_still_fits_a_message_and_shows_the_problems_first(
         await s.execute(update(VideoDelivery).values(last_error="e" * 512))
         await s.commit()
     text = await card(admin, order.id)
-    assert len(text) <= 4096 and "…ещё" in text and "Видео: 60" in text
-    assert text.index("нужна проверка") < text.index("ожидает") < text.index("отправлено")
-    assert "e" * 180 in text and "e" * 181 not in text  # the error is cut as before
+    assert len(text) <= 4096 and "…ещё" in text and "🎬 Видео: 60" in text
+    assert text.index("⚠️") < text.index("⏳") < text.index("✅")  # the problems first
+    assert "❗ " + "e" * 180 in text and "e" * 181 not in text  # the error is cut as before

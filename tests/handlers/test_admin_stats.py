@@ -120,7 +120,7 @@ async def test_the_period_buttons_change_the_numbers_and_stay_when_a_section_ope
     # The people and revenue blocks above do not move with the period.
     assert "Всего: ⭐ 580 · $3.50" in admin.text() and "Новых: сегодня 1" in admin.text()
     await admin.press("🎬 Видео")
-    assert "Выдано видео · Всего" in admin.text() and "✅ Всего" in admin.buttons()
+    assert "Выдано видео 📅 Всего" in admin.text() and "📅 Период: Всего" in admin.buttons()
     await admin.press("⬅️ Назад")
     assert "✅ Всего" in admin.buttons() and "🎬 Видео · 2" in admin.buttons()
 

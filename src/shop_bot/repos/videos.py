@@ -22,6 +22,9 @@ class VideoRepo:
     async def capture(self, post: ChannelVideo) -> bool:
         return await capture(self.session, post)
 
+    async def get(self, link_id: int) -> VideoLink | None:
+        return await self.session.get(VideoLink, link_id)
+
     async def count(self, user_id: int | None = None) -> int:
         stmt = (
             select(func.count())
