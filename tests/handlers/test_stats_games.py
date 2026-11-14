@@ -62,7 +62,13 @@ async def open_games(admin: Chatter, period: str = "Сегодня") -> None:
     await admin.press("🎮 Игры")
 
 
-async def test_the_tabs_carry_the_counts_and_the_lists_match_them(
+async def pick(admin: Chatter, button: str, option: str) -> None:
+    """Opens the choice a filter button leads to and takes one option of it."""
+    await admin.press(button)
+    await admin.press(option)
+
+
+async def test_the_kinds_carry_the_counts_and_the_lists_match_them(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await seed_plays(sessionmaker)
@@ -70,53 +76,76 @@ async def test_the_tabs_carry_the_counts_and_the_lists_match_them(
     await admin.press("📊 Статистика")
     assert count_on(admin, "🎮 Игры") == 5
     await admin.press("🎮 Игры")
-    assert "5 игр · 3 игрока" in admin.text() and line_count(admin) == 5
-    for tab, expected in (("🆓 Бесплатные", 2), ("🎟 За попытки", 3), ("Все", 5)):
-        await admin.press(tab)
-        assert count_on(admin, tab) == expected and line_count(admin) == expected
-        assert ticked(admin, tab)
-    assert "платн" not in admin.text().lower()  # «за попытки» is not «за деньги»
+    assert "🎮 Игры 📅 Сегодня\n5 игр 👥 3 игрока" in admin.text() and line_count(admin) == 5
+    assert "🎛 Тип: Все" in admin.buttons()
+    for kind, expected in (("🆓 Бесплатные", 2), ("🎟 За попытки", 3), ("Все", 5)):
+        await admin.press("🎛 Тип")
+        assert count_on(admin, kind) == expected  # the choice carries the count
+        await admin.press(kind)
+        assert line_count(admin) == expected and f"🎛 Тип: {kind}" in admin.buttons()
+    assert "платные" not in admin.text().lower()  # «за попытки» is not «за деньги»
     assert_short(admin)
 
 
-async def test_a_line_says_who_when_which_game_and_the_prize(
+async def test_a_line_is_the_kind_the_game_the_prize_the_name_and_the_time(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await seed_plays(sessionmaker)
     await open_games(admin)
     text = admin.text()
-    assert "@p1 (1) · " in text and "🆓 Колесо фортуны · приз: пусто" in text
-    assert "Игрок два (2) · " in text and "🆓 Кости · приз: 2 видео" in text
-    assert "🎟 Колесо фортуны · приз: 🎟 попытка" in text
-    assert "— (3) · " in text and "🎟 Сапёр · приз: 1 видео" in text  # the prize is gone
-    assert "приз: 3 видео («Джекпот»)" in text  # its own title, as the play recorded it
+    assert "🆓 Колесо фортуны ❌ 👤 @p1 🕐 " in text
+    assert "🆓 Кости 🎬 2 👤 Игрок два 🕐 " in text
+    assert "🎟 Колесо фортуны 🍀 1 👤 @p1 🕐 " in text
+    assert "🎟 Сапёр 🎬 1 👤 — 🕐 " in text  # the prize and the user's row are gone
+    assert "🎟 Колесо фортуны 🎬 3 👤 @p1 🕐 " in text
+    assert "Джекпот" not in text and "приз" not in text  # no prize title, no word
+    assert "🏆" not in text and " · " not in text and "(1)" not in text
+    assert text.endswith("🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка ❌ пусто")
 
 
-async def test_the_game_filter_narrows_the_tabs_and_the_list(
+async def test_the_filters_are_buttons_that_open_a_choice_with_the_current_one_ticked(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await seed_plays(sessionmaker)
     await open_games(admin)
+    assert admin.buttons() == [
+        "🎛 Тип: Все",
+        "🎮 Игра: Все",
+        "📅 Период: Сегодня",
+        "⬅️ Назад",
+        "🏠 Админка",
+    ]
+    await admin.press("🎮 Игра")
+    assert "✅ Все" in admin.buttons() and "Колесо фортуны" in admin.buttons()
     await admin.press("Колесо фортуны")
-    assert ticked(admin, "Колесо фортуны") and ticked(admin, "Все · 3")
-    assert "🆓 Бесплатные · 1" in admin.buttons() and "🎟 За попытки · 2" in admin.buttons()
-    assert "3 игры · 1 игрок" in admin.text() and line_count(admin) == 3
-    await admin.press("🎟 За попытки")  # the game stays chosen
-    assert ticked(admin, "Колесо фортуны") and line_count(admin) == 2
-    await admin.press("Все игры")
-    assert line_count(admin) == 3 and ticked(admin, "Все игры")
+    assert "🎮 Игра: Колесо фортуны" in admin.buttons() and "🎛 Тип: Все" in admin.buttons()
+    assert "3 игры 👥 1 игрок" in admin.text() and line_count(admin) == 3
+    await pick(admin, "🎛 Тип", "🎟 За попытки")  # the game stays chosen
+    assert "🎮 Игра: Колесо фортуны" in admin.buttons() and line_count(admin) == 2
+    await admin.press("🎛 Тип")
+    assert count_on(admin, "🆓 Бесплатные") == 1 and count_on(admin, "🎟 За попытки") == 2
+    assert ticked(admin, "🎟 За попытки")
+    await admin.press("⬅️ Назад")  # out of the choice: the list as it was
+    assert line_count(admin) == 2
+    await pick(admin, "🎮 Игра", "Все")
+    assert "🎮 Игра: Все" in admin.buttons() and line_count(admin) == 3  # still «За попытки»
 
 
-async def test_the_period_stays_while_tabs_change_and_widens_the_list(
+async def test_the_period_choice_widens_the_list_and_the_filters_stay(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await seed_plays(sessionmaker)
     await open_games(admin, "7 дней")
-    assert count_on(admin, "Все") == 6 and "✅ 7 дней" in admin.buttons()
-    await admin.press("🆓 Бесплатные")
-    assert "✅ 7 дней" in admin.buttons() and line_count(admin) == 3
+    assert "📅 Период: 7 дней" in admin.buttons() and line_count(admin) == 6
+    await pick(admin, "🎛 Тип", "🆓 Бесплатные")
+    assert "📅 Период: 7 дней" in admin.buttons() and line_count(admin) == 3
+    await pick(admin, "📅 Период", "Сегодня")
+    assert "🎛 Тип: 🆓 Бесплатные" in admin.buttons() and line_count(admin) == 2
+    await admin.press("📅 Период")
+    assert ticked(admin, "Сегодня")
     await admin.press("⬅️ Назад")
-    assert "✅ 7 дней" in admin.buttons() and "🎮 Игры · 6" in admin.buttons()
+    await admin.press("⬅️ Назад")  # to the statistics, the period of the list
+    assert "✅ Сегодня" in admin.buttons() and "🎮 Игры 5" in admin.buttons()
 
 
 async def test_plays_come_eight_to_a_page(admin: Chatter, sessionmaker: async_sessionmaker) -> None:
@@ -129,11 +158,13 @@ async def test_plays_come_eight_to_a_page(admin: Chatter, sessionmaker: async_se
     assert line_count(admin) == 8 and "1 / 2" in admin.buttons()
     await admin.press("▶️")
     assert line_count(admin) == 1 and "9. " in admin.text()
-    assert ticked(admin, "Все · 9")
+    await pick(admin, "🎛 Тип", "✅ Все")  # a filter starts again from the first page
+    assert line_count(admin) == 8
     assert_short(admin)
 
 
 async def test_no_plays_is_one_phrase(admin: Chatter) -> None:
     await open_games(admin)
-    assert "0 игр · 0 игроков" in admin.text() and "Пока никого." in admin.text()
-    assert ticked(admin, "Все · 0")
+    assert "0 игр 👥 0 игроков" in admin.text() and "👤 Пока никого за этот период" in admin.text()
+    assert "🆓 бесплатная" not in admin.text()  # no legend under nothing
+    assert "🎛 Тип: Все" in admin.buttons() and "📅 Период: Сегодня" in admin.buttons()

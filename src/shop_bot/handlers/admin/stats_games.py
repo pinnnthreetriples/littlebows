@@ -1,90 +1,147 @@
-"""«🎮 Игры» of the statistics: every play of the period, one line each. «🎟 За попытки» are the
-plays that spent a try that was not the day's free one; the data cannot tell whether that try was
-bought, won or given by an admin, so the screen does not say «платные». Money is in «Выручка»."""
+"""«🎮 Игры» of the statistics: every play of the period, one line each:
+«1. 🆓 Колесо фортуны 🎬 2 👤 @ник 🕐 14.11 12:44». «🎟 за попытки» are the plays that spent a try
+that was not the day's free one; the data cannot tell whether that try was bought, won or given
+by an admin, so the screen does not say «платные». Money is in «Выручка». The filters are buttons
+that open a choice (the kind of play, the game, the period)."""
 
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from shop_bot.handlers.admin.admin_lists import (
     PER_PAGE,
-    Nav,
-    choice_row,
-    name_of,
     numbered,
+    pager,
+    pairs,
     parse,
     period_in,
-    prize_text,
+    person,
+    pick_screen,
+    prize_icons,
     slice_of,
-    stamp,
-    stats_list,
+    when,
 )
-from shop_bot.handlers.admin.common import adm, section
+from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import PERIODS, since_of
 from shop_bot.handlers.context import Ctx
+from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.list_rows import PlayRow
-from shop_bot.services.render import BtnSpec, Rendered
+from shop_bot.repos.list_rows import PlayRow, Totals
+from shop_bot.services.render import Rendered, Rows
 
 SECTION = "st_game"
 KINDS = {"f": True, "t": False, "a": None}  # free plays, plays on tries, all
+KIND_NAMES = {"f": "🆓 Бесплатные", "t": "🎟 За попытки", "a": "Все"}
+LEGEND = "🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка ❌ пусто"
+ALL_GAMES = "Все"
 
 
 def value_of(period: str, kind: str, game_id: int) -> str:
     return f"{period}.{kind}.{game_id}"
 
 
-def play_line(row: PlayRow, tz) -> str:
+def play_line(row: PlayRow, tz: ZoneInfo) -> str:
+    """«🆓 Колесо фортуны 🎬 2 👤 @ник 🕐 14.11 12:44»."""
     mark = "🆓" if row.free else "🎟"
-    game = f"{mark} {row.game or '—'}"
-    prize = prize_text(row.videos, row.tries, row.prize)
-    return " · ".join([name_of(row.who), stamp(row.at, tz), game, f"приз: {prize}"])
+    prize = prize_icons(row.videos, row.tries)
+    return f"{mark} {row.game or '—'} {prize} 👤 {person(row.who)} {when(row.at, tz)}"
 
 
-def _tabs(period: str, game_id: int, counts: tuple[int, int], kind: str) -> list[BtnSpec]:
-    free, tries = counts
-    labels = {
-        "f": f"🆓 Бесплатные · {free}",
-        "t": f"🎟 За попытки · {tries}",
-        "a": f"Все · {free + tries}",
-    }
-    return choice_row(
-        lambda k: adm(SECTION, "list", 0, 1, value_of(period, k, game_id)), labels, kind
+def head_of(period: str, totals: Totals) -> str:
+    word = plural(totals.rows, "игра", "игры", "игр")
+    people = f"{totals.people} {plural(totals.people, 'игрок', 'игрока', 'игроков')}"
+    return f"🎮 Игры 📅 {PERIODS[period]}\n{totals.rows} {word} 👥 {people}"
+
+
+class Listing:
+    """The filters of the list (a stale game is dropped) and the buttons that change them."""
+
+    def __init__(self, ctx: Ctx, data: AdmCb, games: dict[int, str]) -> None:
+        code, kind, raw = parse(data.value, "today", "a", "0")
+        self.ctx, self.page, self.games = ctx, data.page, games
+        self.period, self.kind = period_in(code), kind if kind in KINDS else "a"
+        self.game_id = int(raw) if raw.isdigit() and int(raw) in games else 0
+        self.since = since_of(self.period, datetime.now(UTC), ctx.config.tz)
+
+    def call(self, action: str, page: int | None = None) -> str:
+        return adm(SECTION, action, 0, page or self.page, self.value())
+
+    def value(self) -> str:
+        return value_of(self.period, self.kind, self.game_id)
+
+    def with_filter(
+        self, period: str | None = None, kind: str | None = None, game: int | None = None
+    ) -> str:
+        """The list again from its first page, with one filter changed."""
+        picked = value_of(
+            period or self.period,
+            kind or self.kind,
+            self.game_id if game is None else game,
+        )
+        return adm(SECTION, "list", 0, 1, picked)
+
+
+async def _list(found: Listing) -> Rendered:
+    ctx, game = found.ctx, found.game_id or None
+    lists = ctx.uow.stat_lists
+    totals = await lists.plays_totals(found.since, KINDS[found.kind], game)
+    where = slice_of(totals.rows, found.page)
+    rows = await lists.plays(found.since, KINDS[found.kind], game, PER_PAGE, where.offset)
+    lines = [play_line(row, ctx.config.tz) for row in rows]
+    body = numbered(lines, where.offset)
+    text = "\n\n".join([head_of(found.period, totals), body, *([LEGEND] if lines else [])])
+    filters = [cb(f"🎛 Тип: {KIND_NAMES[found.kind]}", found.call("kind"))]
+    if len(found.games) > 1:
+        shown = found.games.get(found.game_id, ALL_GAMES)
+        filters.append(cb(f"🎮 Игра: {shown}", found.call("game")))
+    filters.append(cb(f"📅 Период: {PERIODS[found.period]}", found.call("per")))
+    buttons: Rows = [
+        *pager(lambda n: found.call("list", n), where),
+        *pairs(filters),
+        [cb("⬅️ Назад", adm("stats", value=found.period))],
+    ]
+    return panel(text, buttons)
+
+
+async def _kind_choice(found: Listing) -> Rendered:
+    free, tries = await found.ctx.uow.stats.plays(found.since, found.game_id or None)
+    counts = {"f": free, "t": tries, "a": free + tries}
+    options = {key: f"{KIND_NAMES[key]} {counts[key]}" for key in KINDS}
+    return pick_screen(
+        "🎛 Тип\nКакие игры показать.",
+        options,
+        found.kind,
+        lambda key: found.with_filter(kind=key),
+        found.call("list"),
     )
+
+
+async def _game_choice(found: Listing) -> Rendered:
+    options = {"0": ALL_GAMES, **{str(key): title for key, title in found.games.items()}}
+    return pick_screen(
+        "🎮 Игра\nЧьи игры показать.",
+        options,
+        str(found.game_id),
+        lambda key: found.with_filter(game=int(key)),
+        found.call("list"),
+    )
+
+
+async def _period_choice(found: Listing) -> Rendered:
+    return pick_screen(
+        "📅 Период\nЗа какое время показать игры.",
+        PERIODS,
+        found.period,
+        lambda key: found.with_filter(period=key),
+        found.call("list"),
+    )
+
+
+CHOICES = {"kind": _kind_choice, "game": _game_choice, "per": _period_choice}
 
 
 @section(SECTION)
 async def games_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    code, kind, raw = parse(data.value, "today", "a", "0")
-    period, kind = period_in(code), kind if kind in KINDS else "a"
-    games = await ctx.uow.games.games()
-    game_id = int(raw) if raw.isdigit() and int(raw) in {g.id for g in games} else 0
-    since = since_of(period, datetime.now(UTC), ctx.config.tz)
-    stats, lists = ctx.uow.stats, ctx.uow.stat_lists
-    counts = await stats.plays(since, game_id or None)
-    totals = await lists.plays_totals(since, KINDS[kind], game_id or None)
-    where = slice_of(totals.rows, data.page)
-    rows = await lists.plays(since, KINDS[kind], game_id or None, PER_PAGE, where.offset)
-    word = plural(totals.rows, "игра", "игры", "игр")
-    people = f"{totals.people} {plural(totals.people, 'игрок', 'игрока', 'игроков')}"
-    head = f"🎮 Игры · {PERIODS[period]}\n{totals.rows} {word} · {people}"
-    tools = [_tabs(period, game_id, counts, kind)]
-    if len(games) > 1:
-        options = {"0": "Все игры", **{str(g.id): g.title for g in games}}
-        tools.append(
-            choice_row(
-                lambda k: adm(SECTION, "list", 0, 1, value_of(period, kind, int(k))),
-                options,
-                str(game_id),
-            )
-        )
-    return stats_list(
-        head,
-        numbered([play_line(r, ctx.config.tz) for r in rows], where.offset),
-        tools,
-        Nav(
-            where,
-            period,
-            lambda n: adm(SECTION, "list", 0, n, value_of(period, kind, game_id)),
-            lambda p: adm(SECTION, "list", 0, 1, value_of(p, kind, game_id)),
-        ),
-    )
+    games = {game.id: game.title for game in await ctx.uow.games.games()}
+    found = Listing(ctx, data, games)
+    return await CHOICES.get(data.action, _list)(found)

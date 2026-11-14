@@ -164,9 +164,9 @@ def assert_short(chat: Chatter) -> None:
 
 
 def count_on(chat: Chatter, label: str) -> int:
-    """The number a button carries: «🎬 Видео · 12» gives 12."""
+    """The number a button carries: «🎬 Видео 12» gives 12."""
     text = next(b for b in chat.buttons() if label in b)
-    return int(text.rsplit("·", 1)[1].split()[0])
+    return int(text.rsplit(" ", 1)[1])
 
 
 def line_count(chat: Chatter) -> int:

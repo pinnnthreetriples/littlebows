@@ -140,7 +140,8 @@ async def test_pages_hold_eight_lines_and_the_pager_walks_them(
 
 async def test_an_empty_period_says_so_and_has_no_pager_or_details(admin: Chatter) -> None:
     await open_videos(admin)
-    assert "0 видео 👥 0 получателей" in admin.text() and "Пока никого." in admin.text()
+    assert "0 видео 👥 0 получателей" in admin.text()
+    assert "👤 Пока никого за этот период" in admin.text()
     assert not any("/" in b and b[0].isdigit() for b in admin.buttons())
     assert "🔍 Подробно" not in admin.buttons()
     assert "🎛 Источник: Все" in admin.buttons() and "📅 Период: Сегодня" in admin.buttons()
