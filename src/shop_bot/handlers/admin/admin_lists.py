@@ -27,8 +27,9 @@ PER_PAGE = 8
 EMPTY = "👤 Пока никого за этот период"
 EMPTY_QUEUE = "👤 Пока никого"
 VIDEOS_SHOWN = 5
-# The screens an order can be opened from; its «Назад» goes back to the same one.
-PARENTS = ("st_vid", "delivery_list")
+# The screens an order can be opened from and the action that shows them again: its «Назад» goes
+# back to the same screen (the statistics open an order from «Подробно», the queue from its list).
+PARENTS = {"st_vid": "detail", "delivery_list": "list"}
 METHODS = {"stars": "Stars", "cryptobot": "CryptoBot", "promo": "промокод"}
 # The sign of why an order was made; a manual order and an unknown reason have their own.
 SOURCE_ICONS = {"video": "💵", "game": "🎮", "gift": "🎁", "shop": "🧾"}
@@ -259,7 +260,7 @@ def parent_cb(token: str, page: int) -> str:
     section, _, value = token.partition("|")
     if section not in PARENTS:
         return adm("stats")
-    return adm(section, "list", 0, page, value)
+    return adm(section, PARENTS[section], 0, page, value)
 
 
 def order_buttons(rows: list[OrderRow], where: Slice, section: str, value: str) -> Rows:

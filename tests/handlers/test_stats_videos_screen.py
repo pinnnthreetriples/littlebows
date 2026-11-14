@@ -92,6 +92,7 @@ async def test_the_period_choice_keeps_the_source(
     await open_videos(admin)
     await admin.press("🎛 Источник")
     await admin.press("💵 Покупки")
+    assert "2 видео 👥 1 получатель" in admin.text() and line_count(admin) == 1
     await admin.press("📅 Период")
     assert admin.buttons() == [
         "✅ Сегодня",
@@ -129,9 +130,12 @@ async def test_details_and_an_order_return_to_the_same_list_page_and_filters(
     await admin.press("🔍 Подробно")
     await admin.press("10")
     assert "📦 Заказ №" in admin.text()
-    await admin.press("⬅️ Назад")
-    assert "2 / 2" in admin.buttons() and "10. " in admin.text()
-    assert "🎛 Источник: Призы" in admin.buttons() and "📅 Период: 7 дней" in admin.buttons()
+    await admin.press("⬅️ Назад")  # the order was opened from «Подробно»: back to it
+    assert admin.buttons() == ["9", "10", "⬅️ К списку", "🏠 Админка"] and "10. " in admin.text()
+    assert "Номер строки открывает заказ" in admin.text()
+    await admin.press("⬅️ К списку")
+    assert "2 / 2" in admin.buttons() and "🎛 Источник: Призы" in admin.buttons()
+    assert "📅 Период: 7 дней" in admin.buttons()
 
 
 async def test_every_shown_number_is_a_link_to_the_bot_and_the_rest_is_plain_text(
