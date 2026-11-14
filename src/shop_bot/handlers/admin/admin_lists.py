@@ -7,15 +7,19 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from aiogram.types import MessageEntity
+
 from shop_bot.handlers.admin.common import adm, panel
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import PERIODS
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.repos.list_rows import OrderRow, PayInfo, Who
+from shop_bot.services.entities import join_lines, utf16_len
 from shop_bot.services.pagination import page_count
 from shop_bot.services.pricing import usd
 from shop_bot.services.promo import localize
 from shop_bot.services.render import BtnSpec, Rendered, Rows
+from shop_bot.services.video_peek import payload_of
 
 PER_PAGE = 8
 EMPTY = "Пока никого."
@@ -24,6 +28,10 @@ VIDEOS_SHOWN = 5
 PARENTS = ("st_vid", "delivery_list")
 METHODS = {"stars": "Stars", "cryptobot": "CryptoBot", "promo": "промокод"}
 REASONS = {"video": "🛒 покупка", "gift": "🎁 подарок", "shop": "ручной заказ"}
+# The sign of why an order was made; a manual order and an unknown reason have their own.
+SOURCE_ICONS = {"video": "💵", "game": "🎮", "gift": "🎁", "shop": "🧾"}
+UNKNOWN_ICON = "❔"
+GONE = "🗑 удалено"
 
 
 def name_of(who: Who) -> str:
@@ -32,9 +40,25 @@ def name_of(who: Who) -> str:
     return f"{label} ({who.user_id})"
 
 
+def person(who: Who) -> str:
+    """«@ник», else the profile name, else «—»; never the id. The screens are plain text with
+    entities, so a name needs no escaping; its spaces and line breaks are folded into one line."""
+    label = f"@{who.username}" if who.username else " ".join((who.first_name or "").split())
+    return label or "—"
+
+
 def stamp(at: datetime, tz: ZoneInfo) -> str:
     """A UTC moment of the database as shop time: «10.11 14:32»."""
     return f"{localize(at, tz):%d.%m %H:%M}"
+
+
+def when(at: datetime, tz: ZoneInfo) -> str:
+    """«🕐 10.11 14:32»."""
+    return f"🕐 {stamp(at, tz)}"
+
+
+def source_icon(source: str | None) -> str:
+    return SOURCE_ICONS.get(source or "", UNKNOWN_ICON)
 
 
 def reason_of(source: str | None, game: str | None = None) -> str:
@@ -59,7 +83,8 @@ def prize_text(videos: int, tries: int, title: str | None) -> str:
 
 
 def pay_text(pay: PayInfo) -> str:
-    """What was paid: «⭐ 80 · Stars», «$2.50 · CryptoBot», «бесплатно · промокод»."""
+    """What was paid, with spaces only: «⭐ 80 Stars», «$2.50 CryptoBot 🏷 SALE»,
+    «бесплатно промокод», «⭐ 80 Stars ↩️ возвращено»."""
     if pay.method == "stars":
         amount = f"⭐ {pay.stars}"
     elif pay.method == "cryptobot":
@@ -68,10 +93,10 @@ def pay_text(pay: PayInfo) -> str:
         amount = "бесплатно"
     parts = [amount, METHODS.get(pay.method, pay.method)]
     if pay.promo_code:
-        parts.append(f"код {pay.promo_code}")
+        parts.append(f"🏷 {pay.promo_code}")
     if pay.refunded:
         parts.append("↩️ возвращено")
-    return " · ".join(parts)
+    return " ".join(parts)
 
 
 def video_nums(link_ids: tuple[int, ...]) -> str:
@@ -79,6 +104,27 @@ def video_nums(link_ids: tuple[int, ...]) -> str:
     shown = ", ".join(f"№{link}" if link else "удалено" for link in link_ids[:VIDEOS_SHOWN])
     rest = len(link_ids) - VIDEOS_SHOWN
     return f"видео {shown}" + (f" …ещё {rest}" if rest > 0 else "")
+
+
+def video_refs(link_ids: tuple[int, ...], base: str) -> tuple[str, list[MessageEntity]]:
+    """«🎬 №62 №379 …ещё 13»: every shown number is a link (`base` + the video's payload) that
+    brings the video to the admin; a video that left the archive is «🗑 удалено», no link."""
+    text, entities = "🎬", []
+    for link in link_ids[:VIDEOS_SHOWN]:
+        if not link:
+            text += f" {GONE}"
+            continue
+        label = f"№{link}"
+        entity = MessageEntity(
+            type="text_link",
+            offset=utf16_len(text) + 1,
+            length=utf16_len(label),
+            url=f"{base}{payload_of(link)}",
+        )
+        entities.append(entity)
+        text += f" {label}"
+    rest = len(link_ids) - VIDEOS_SHOWN
+    return text + (f" …ещё {rest}" if rest > 0 else ""), entities
 
 
 def recipient_line(row: OrderRow, tz: ZoneInfo) -> str:
@@ -155,6 +201,28 @@ def stats_list(head: str, body: str, tools: Rows, nav: Nav, note: str = "") -> R
 
 def numbered(lines: list[str], offset: int) -> str:
     return "\n".join(f"{offset + n}. {line}" for n, line in enumerate(lines, start=1)) or EMPTY
+
+
+Linked = tuple[str, list[MessageEntity]]  # a text and the links in it
+
+
+def numbered_links(lines: list[Linked], offset: int) -> Linked:
+    """Like `numbered`, for lines that carry entities: the offsets follow the numbers."""
+    prefixed: list[Linked] = []
+    for n, (line, entities) in enumerate(lines, start=1):
+        prefix = f"{offset + n}. "
+        shift = utf16_len(prefix)
+        moved = [e.model_copy(update={"offset": e.offset + shift}) for e in entities]
+        prefixed.append((prefix + line, moved))
+    return join_lines(prefixed) if prefixed else (EMPTY, [])
+
+
+def screen_text(head: str, body: Linked, note: str = "") -> Linked:
+    """A screen of a head, a body with links and a note: the links keep their places."""
+    prefix = f"{head}\n\n"
+    shift = utf16_len(prefix)
+    entities = [e.model_copy(update={"offset": e.offset + shift}) for e in body[1]]
+    return prefix + body[0] + (f"\n\n{note}" if note else ""), entities
 
 
 def order_cb(order_id: int, page: int, section: str, value: str) -> str:

@@ -35,6 +35,7 @@ class Rendered:
     photo: str | None = None
     rows: Rows = field(default_factory=list)
     fresh: bool = False
+    no_preview: bool = False  # the links in the text do not open a preview card
     toast: str | None = None  # shown over the button press that opened this screen
     live: str | None = None  # names a screen the bot keeps editing while it is the current one
     # The menu under the chat. It rides on the screen's own message when that has no buttons;
