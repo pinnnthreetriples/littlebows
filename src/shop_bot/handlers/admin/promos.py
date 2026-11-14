@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from shop_bot.db.models.shop import PromoCode, User
-from shop_bot.handlers.admin.admin_lists import name_of
+from shop_bot.handlers.admin.admin_lists import person, when
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.promo_text import Terms, terms_lines
 from shop_bot.handlers.context import Ctx
@@ -15,7 +15,7 @@ from shop_bot.repos.list_rows import Who
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.pagination import paginate
-from shop_bot.services.promo import localize, status
+from shop_bot.services.promo import status
 from shop_bot.services.render import Rendered, Rows
 
 PER_PAGE = 8
@@ -107,8 +107,8 @@ async def card_panel(ctx: Ctx, promo: PromoCode) -> Rendered:
     return panel("\n".join([*head, *lines]), rows)
 
 
-def _name(user: User) -> str:
-    return name_of(Who(user.id, user.username, user.first_name))
+def _person(user: User) -> str:
+    return f"👤 {person(Who(user.id, user.username, user.first_name))}"
 
 
 async def who_panel(ctx: Ctx, promo: PromoCode, page_no: int) -> Rendered:
@@ -117,7 +117,7 @@ async def who_panel(ctx: Ctx, promo: PromoCode, page_no: int) -> Rendered:
     offset = (page.number - 1) * WHO_PER_PAGE
     used = await ctx.uow.promos.users_of(promo.id, WHO_PER_PAGE, offset)
     lines = [
-        f"{offset + n}. {_name(user)} · {localize(at, ctx.config.tz):%d.%m.%Y %H:%M}"
+        f"{offset + n}. {_person(user)} {when(at, ctx.config.tz)}"
         for n, (user, at) in enumerate(used, start=1)
     ]
     rows: Rows = []
@@ -126,8 +126,8 @@ async def who_panel(ctx: Ctx, promo: PromoCode, page_no: int) -> Rendered:
         next_cb = promo_cb("who", promo.id, min(page.total, page.number + 1))
         rows.append(nav_row(page.number, page.total, prev_cb, next_cb))
     rows.append([cb("⬅️ Назад", promo_cb("item", promo.id))])
-    head = f"📊 Кто использовал {promo.code}: {total}"
-    return panel("\n\n".join([head, "\n".join(lines) or "Пока никто."]), rows)
+    head = f"📊 Кто использовал {promo.code} 👥 {total}"
+    return panel("\n\n".join([head, "\n".join(lines) or "👤 Пока никого."]), rows)
 
 
 async def _get(ctx: Ctx, item_id: int) -> PromoCode:

@@ -37,12 +37,6 @@ UNKNOWN_ICON = "❔"
 GONE = "🗑 удалено"
 
 
-def name_of(who: Who) -> str:
-    """«@ник (id)», else «Имя (id)», else «— (id)»."""
-    label = f"@{who.username}" if who.username else (who.first_name or "—")
-    return f"{label} ({who.user_id})"
-
-
 def person(who: Who) -> str:
     """«@ник», else the profile name, else «—»; never the id. The screens are plain text with
     entities, so a name needs no escaping; its spaces and line breaks are folded into one line."""
