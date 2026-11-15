@@ -111,6 +111,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 
 /* ---------- buttons ---------- */
 #cta{min-height:56px}
+/* Game screen before a press: the main button is centred over the game, the game behind is dimmed. */
+.gw{position:relative;flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+.gw::before{content:'';position:absolute;inset:0 -16px;z-index:4;background:rgba(6,4,20,.45);opacity:0;pointer-events:none;transition:opacity .3s}
+.gw.idle::before{opacity:1;pointer-events:auto}
+.gw.idle #cta{position:absolute;z-index:5;left:50%;top:50%;width:auto;min-width:min(260px,80%);padding:0 32px;transform:translate(-50%,-50%)}
+.gw.idle #cta:active{transform:translate(-50%,calc(-50% + 3px))}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;width:100%;border-radius:var(--r-m);position:relative;overflow:hidden;text-align:center;white-space:nowrap;transition:box-shadow .12s,filter .2s}
 .btn-primary{height:56px;font:800 16px/20px var(--font);color:var(--goldink);background:linear-gradient(180deg,var(--goldhi),var(--gold) 55%,var(--goldlo));box-shadow:0 4px 0 #9a5a00,0 12px 24px -12px rgba(255,178,31,.7)}
 .btn-success{height:56px;font:800 16px/20px var(--font);color:var(--mintink);background:linear-gradient(180deg,#a5ffe0,var(--mint) 55%,#0aa877);box-shadow:0 4px 0 #06704f,0 12px 24px -12px rgba(32,227,162,.7)}

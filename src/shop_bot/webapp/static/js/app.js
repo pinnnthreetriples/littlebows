@@ -280,6 +280,8 @@ function renderCta() {
     cta.className = 'btn btn-secondary';
     cta.textContent = T('Купить попытки');
   }
+  // Waiting for a press: the button sits in the middle over a dimmed game (.gw.idle).
+  $('#gw')?.classList.toggle('idle', !S.busy);
   const nx = $('#nx');
   if (nx) setHtml(nx, free ? '' : TH('Следующая бесплатная попытка — через {time}', { time: `<span class="cd">${esc(until(left()))}</span>` }));
 }
@@ -291,8 +293,8 @@ async function gameView(el, game, my) {
       `<button data-i="${i}"><span>${esc(t.title)}</span></button>`).join('')}</div></div>`
     : '';
   setHtml(el, seg
-    + `<div class="strip" id="strip"></div><div class="stage" id="stage"></div><div class="hint" id="hint">${HINT[game.kind]}</div>`
-    + '<div class="hint nx" id="nx"></div><button class="btn" id="cta"></button>');
+    + `<div class="gw idle" id="gw"><div class="strip" id="strip"></div><div class="stage" id="stage"></div><div class="hint" id="hint">${HINT[game.kind]}</div>`
+    + '<div class="hint nx" id="nx"></div><button class="btn" id="cta"></button></div>');
   cta = $('#cta');
   hintEl = $('#hint');
   cta.disabled = true;
@@ -340,6 +342,7 @@ async function press() {
   if (!free && S.tries.balance <= 0) { buy(); return; }
   S.busy = true;
   cta.disabled = true;
+  $('#gw')?.classList.remove('idle');
   unlock();
   let res;
   try {
