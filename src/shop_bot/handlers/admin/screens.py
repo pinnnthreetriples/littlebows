@@ -4,8 +4,7 @@ from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
-from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import LANGS, current, using
+from shop_bot.services.i18n import LANGS, current, edit_lang_key, using
 from shop_bot.services.notices.rules import SCREEN_PREFIX
 from shop_bot.services.render import Rendered
 
@@ -40,12 +39,10 @@ async def screens_list(ctx: Ctx, data: AdmCb) -> Rendered:
 
 @section("editlang")
 async def edit_language(ctx: Ctx, data: AdmCb) -> Rendered:
-    """The admin edits the language they view the shop in: switching here switches both."""
+    """The admin edits the language they view the shop in: switching here switches both. The
+    admin's own language (users.lang, the one notices and broadcasts come in) stays as it is."""
     if data.action == "set" and data.value in LANGS:
-        user = await ctx.uow.users.get(ctx.user_id)
-        if user is None:
-            raise Notice("Сначала нажмите /start.")
-        user.lang = data.value
+        await ctx.uow.settings.set(edit_lang_key(ctx.user_id), data.value)
         with using(data.value):
             return await screens_list(ctx, AdmCb(section="screens"))
     flags = [
