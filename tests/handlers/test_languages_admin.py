@@ -1,7 +1,9 @@
 import asyncio
 
 from aiogram import Bot
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.repos.uow import Uow
 from shop_bot.services.broadcast import message_for
 from tests.handlers.harness import Chatter, RecordingSession
 
@@ -62,3 +64,31 @@ async def test_the_edit_language_is_switched_inside_the_admin_panel(admin: Chatt
     assert "🇫🇷 Français" in admin.text()
     await admin.press("Главное меню")
     assert "Bienvenue" in admin.text()  # the screen's French text, as the admin will edit it
+
+
+async def _own_lang(maker: async_sessionmaker, user_id: int) -> str | None:
+    async with maker() as session:
+        user = await Uow(session).users.get(user_id)
+        return user.lang if user else None
+
+
+async def test_the_edit_language_leaves_the_admins_own_language_alone(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    """Notices and broadcasts come in users.lang: editing French texts must not make them French."""
+    await admin.say("/start")
+    own = await _own_lang(sessionmaker, admin.user_id)
+    await admin.say("/admin")
+    await admin.press("🎨 Тексты и кнопки")
+    admin.auto_lang = None
+    await admin.press("🌐 Язык правки")
+    await admin.press("🇫🇷 Français")
+    assert "🌐 Язык правки: 🇫🇷 Français" in admin.buttons()
+    assert await _own_lang(sessionmaker, admin.user_id) == own
+    await admin.say("/start")
+    await admin.tap(next(k for row in admin.menu() for k in row if k.startswith("🌐")))
+    await admin.press("🇷🇺 Русский")  # the shop's own picker ends the edit language too
+    await admin.say("/admin")
+    await admin.press("🎨 Тексты и кнопки")
+    assert "🌐 Язык правки: 🇷🇺 Русский" in admin.buttons()
+    assert await _own_lang(sessionmaker, admin.user_id) == "ru"

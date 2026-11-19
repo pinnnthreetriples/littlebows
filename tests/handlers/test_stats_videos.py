@@ -130,9 +130,13 @@ async def test_pages_hold_eight_lines_and_the_pager_walks_them(
             await add_order(s, 1, "video", await add_links(s, 1), ago(minutes=n + 1))
         await s.commit()
     await open_videos(admin)
-    assert line_count(admin) == 8 and "1 / 2" in admin.buttons() and "9." not in admin.text()
+
+    def numbers() -> list[str]:  # a line's own number, not a date such as «19.11»
+        return [line.partition(". ")[0] for line in admin.text().splitlines()]
+
+    assert line_count(admin) == 8 and "1 / 2" in admin.buttons() and "9" not in numbers()
     await admin.press("▶️")
-    assert line_count(admin) == 3 and "9. " in admin.text() and "2 / 2" in admin.buttons()
+    assert line_count(admin) == 3 and "9" in numbers() and "2 / 2" in admin.buttons()
     assert_short(admin)
     await admin.press("◀️")
     assert line_count(admin) == 8
