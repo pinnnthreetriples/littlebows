@@ -254,11 +254,12 @@ async def test_who_used_a_code_is_listed_with_dates_and_paged(
     await admin.press("WHO")
     await admin.press("📊 Кто использовал")
     text = admin.text()
-    assert text.startswith("📊 Кто использовал WHO: 17")
-    assert "1. @user16 (516) · 01.11.2026 12:16" in text  # the latest first, Moscow time
-    assert "15. @user2 (502)" in text and "16." not in text
+    assert text.startswith("📊 Кто использовал WHO 👥 17")
+    assert "1. 👤 @user16 🕐 01.11 12:16" in text  # the latest first, Moscow time
+    assert "15. 👤 @user2 " in text and "16." not in text
+    assert " · " not in text and "(516)" not in text  # no separators, no ids
     await admin.press("▶️")
-    assert "16. @user1 (501)" in admin.text() and "17. Имя0 (500)" in admin.text()
+    assert "16. 👤 @user1 " in admin.text() and "17. 👤 Имя0 " in admin.text()
     await admin.press("⬅️ Назад")
     assert admin.text().startswith("🏷 Промокод WHO")
 
@@ -269,7 +270,7 @@ async def test_nobody_has_used_a_new_code(admin: Chatter, sessionmaker: async_se
     await admin.press("🟢 Активные")
     await admin.press("NEW")
     await admin.press("📊 Кто использовал")
-    assert "Пока никто." in admin.text()
+    assert "👤 Пока никого." in admin.text()
 
 
 async def test_a_code_is_deleted_after_a_confirmation(

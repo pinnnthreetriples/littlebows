@@ -4,7 +4,7 @@ from aiogram.types import CallbackQuery
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import LangCb
-from shop_bot.services.i18n import LANGS, current, using
+from shop_bot.services.i18n import LANGS, current, edit_lang_key, using
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
@@ -27,6 +27,8 @@ async def on_lang(query: CallbackQuery, callback_data: LangCb, **data: object) -
     user = await ctx.uow.users.get(ctx.user_id)
     if user is not None:
         user.lang = callback_data.code
+    if ctx.is_admin:  # the shop's own language picker also ends «🌐 Язык правки»
+        await ctx.uow.settings.set(edit_lang_key(ctx.user_id), "")
     with using(callback_data.code):
         await run(query, ctx, "main")
 

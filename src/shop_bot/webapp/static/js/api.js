@@ -1,6 +1,7 @@
 // Server client. Mock mode (?mock=1 or no Telegram initData) runs an in-memory fake server
 // (mock.js) that implements the same contract, so the page works from a static server. mock.js is
-// loaded only in mock mode: the players' page never downloads it.
+// loaded only in mock mode: the players' page never downloads it, and the bot's server does not
+// serve it at all (static_files.PRIVATE): mock mode is the local preview from a static server.
 import { NetError, ApiError } from './errors.js';
 
 export { NetError, ApiError };
@@ -43,6 +44,7 @@ export const buyTries = (count, method) => call('POST', '/api/tries/buy', { coun
 // {game} with the game as it is now; the settings answer {tries, reminder_enabled}.
 export const admin = {
   editor: () => call('GET', '/api/admin/editor'),
+  module: () => call('GET', '/api/admin/module'), // {url}: where the editor's code is imported from
   addPrize: (gameId, body) => call('POST', `/api/admin/games/${gameId}/prizes`, body),
   setEnabled: (gameId, enabled) => call('PATCH', `/api/admin/games/${gameId}`, { enabled }),
   editPrize: (id, body) => call('PATCH', `/api/admin/prizes/${id}`, body),

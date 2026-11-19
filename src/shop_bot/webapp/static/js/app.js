@@ -76,6 +76,7 @@ async function refresh() {
     else if (S.game) {
       S.game = S.games.find(x => x.id === S.game.id) || S.game;
       if (cta) renderCta();
+      if (mod && mod.onState) mod.onState(); // the wheel redraws sectors the owner changed
     }
   } catch (e) { /* offline: keep what we have */ }
 }
@@ -120,9 +121,19 @@ function show(view, game) {
 const openGame = game => show(game.kind, game);
 
 // The editor is the owner's: its code is loaded only when an admin opens it, never for a player.
+// The server gives it only to an admin, from a signed address (the local preview: the file itself).
+let editorCode = null;
+function loadEditor() {
+  if (!editorCode) {
+    const code = api.isMock ? import('./editor.js') : api.admin.module().then(r => import(r.url));
+    editorCode = code.catch(e => { editorCode = null; throw e; });
+  }
+  return editorCode;
+}
 async function openEditor(el, my) {
   if (!S.admin) return;
-  const editor = await import('./editor.js');
+  let editor;
+  try { editor = await loadEditor(); } catch (e) { toast(T('Что-то пошло не так. Попробуйте ещё раз')); return; }
   if (my !== token) return;
   const m = await editor.mount(el, () => api.getState().then(applyState).catch(() => {}));
   if (my !== token) m.destroy(); else mod = m;
@@ -269,6 +280,8 @@ function renderCta() {
     cta.className = 'btn btn-secondary';
     cta.textContent = T('Купить попытки');
   }
+  // Waiting for a press: the button sits in the middle over a dimmed game (.gw.idle).
+  $('#gw')?.classList.toggle('idle', !S.busy);
   const nx = $('#nx');
   if (nx) setHtml(nx, free ? '' : TH('Следующая бесплатная попытка — через {time}', { time: `<span class="cd">${esc(until(left()))}</span>` }));
 }
@@ -280,8 +293,8 @@ async function gameView(el, game, my) {
       `<button data-i="${i}"><span>${esc(t.title)}</span></button>`).join('')}</div></div>`
     : '';
   setHtml(el, seg
-    + `<div class="strip" id="strip"></div><div class="stage" id="stage"></div><div class="hint" id="hint">${HINT[game.kind]}</div>`
-    + '<div class="hint nx" id="nx"></div><button class="btn" id="cta"></button>');
+    + `<div class="gw idle" id="gw"><div class="strip" id="strip"></div><div class="stage" id="stage"></div><div class="hint" id="hint">${HINT[game.kind]}</div>`
+    + '<div class="hint nx" id="nx"></div><button class="btn" id="cta"></button></div>');
   cta = $('#cta');
   hintEl = $('#hint');
   cta.disabled = true;
@@ -329,6 +342,7 @@ async function press() {
   if (!free && S.tries.balance <= 0) { buy(); return; }
   S.busy = true;
   cta.disabled = true;
+  $('#gw')?.classList.remove('idle');
   unlock();
   let res;
   try {

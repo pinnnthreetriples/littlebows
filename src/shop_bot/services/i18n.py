@@ -47,6 +47,12 @@ def using(lang: str) -> Generator[None]:
         _LANG.reset(token)
 
 
+def edit_lang_key(user_id: int) -> str:
+    """The setting with the language an admin edits texts in (and sees the shop in). It is kept
+    apart from users.lang, which notices and broadcasts are sent in."""
+    return f"edit_lang:{user_id}"
+
+
 def guess(telegram_code: str | None) -> str:
     """The language of the user's Telegram app, when the bot speaks it."""
     code = (telegram_code or "")[:2].lower()

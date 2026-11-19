@@ -79,7 +79,7 @@ async def test_the_card_shows_language_purchases_videos_tries_and_reminder(
     await admin.press("Тест · @tester")
     text = admin.text()
     assert "ID: 1001" in text and "Язык: 🇷🇺 Русский" in text and "С нами с " in text
-    assert "🛒 Покупок: 1 · ⭐ 80 · $0" in text
+    assert "🛒 Покупок: 1 ⭐ 80 💵 $0" in text
     assert "🎬 Видео в архиве: 1" in text and "🍀 Попыток на счёте: 5" in text
     assert "(выиграно и подарено: 2, куплено: 3)" in text
     assert "🔔 Напоминание об играх: выкл" in text and "✅ может пользоваться ботом" in text

@@ -38,6 +38,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     video_archive,
     video_cloud,
     video_delivery,
+    video_link,
     video_prices,
     video_sources,
     video_starter,
@@ -59,4 +60,5 @@ def register(root: Router) -> None:
     screen_edit.register(router)
     buttons.register(router)
     menu.register(router)
+    video_link.register(router)
     root.include_router(router)

@@ -123,12 +123,14 @@ async def add_play(
     tries: int = 0,
     order: Order | None = None,
     prize_id: int | None = None,
+    title: str | None = None,  # the prize's own name as the play recorded it
 ) -> GamePlay:
     n = next(_ids)
     play = GamePlay(
         user_id=uid,
         game_id=game_id,
         prize_id=prize_id,
+        prize_title=title,
         videos_count=videos,
         tries_count=tries,
         order_id=order.id if order else None,
@@ -162,9 +164,9 @@ def assert_short(chat: Chatter) -> None:
 
 
 def count_on(chat: Chatter, label: str) -> int:
-    """The number a button carries: «🎬 Видео · 12» gives 12."""
+    """The number a button carries: «🎬 Видео 12» gives 12."""
     text = next(b for b in chat.buttons() if label in b)
-    return int(text.rsplit("·", 1)[1].split()[0])
+    return int(text.rsplit(" ", 1)[1])
 
 
 def line_count(chat: Chatter) -> int:

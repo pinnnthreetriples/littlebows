@@ -16,6 +16,7 @@ from shop_bot.services.render import Rendered, Rows
 PERIODS = {"today": "Сегодня", "d7": "7 дней", "d30": "30 дней", "all": "Всего"}
 GOODS = (("video", "🎬 Видео"), ("full_access", "💎 Полный доступ"), ("game_tries", "🍀 Попытки"))
 SOURCES_SHOWN = 5
+LEGEND = "🆕 новые"
 
 
 def since_of(period: str, now: datetime, tz) -> datetime | None:
@@ -32,15 +33,26 @@ def since_of(period: str, now: datetime, tz) -> datetime | None:
 
 
 def money(amount: Money) -> str:
-    return f"⭐ {amount.stars} · {usd(amount.cents)}"
+    """«⭐ 80 💵 $2.50»: Stars and dollars, told apart by their signs."""
+    return f"⭐ {amount.stars} 💵 {usd(amount.cents)}"
 
 
-async def _revenue_lines(ctx: Ctx, now: datetime) -> list[str]:
-    lines = ["💰 Выручка"]
-    for key, label in PERIODS.items():
-        found = await ctx.uow.stats.revenue(since_of(key, now, ctx.config.tz))
-        lines.append(f"{label}: {money(sum(found.values(), Money()))}")
-    return lines
+def period_line(period: str, new: int | None, amount: Money) -> str:
+    """«📅 7 дней 🆕 12 ⭐ 80 💵 $1»: one period of the screen; `new` is None for «Всего»
+    (the users of all time are already in the line above). The money needs no mark of its own:
+    the Stars and the dollars say what it is."""
+    joined = "" if new is None else f" 🆕 {new}"
+    return f"📅 {PERIODS[period]}{joined} {money(amount)}"
+
+
+async def _period_lines(ctx: Ctx, now: datetime) -> list[str]:
+    lines = []
+    for key in PERIODS:
+        since = since_of(key, now, ctx.config.tz)
+        new = None if key == "all" else await ctx.uow.stats.users_since(since)
+        found = await ctx.uow.stats.revenue(since)
+        lines.append(period_line(key, new, sum(found.values(), Money())))
+    return [*lines, LEGEND]
 
 
 def drill(target: str, period: str) -> str:
@@ -62,37 +74,30 @@ async def _drill_rows(ctx: Ctx, period: str, now: datetime) -> Rows:
         "active": await stats.active_users(since),
     }
     return [
-        [cb(f"💰 Выручка · {money(revenue)}", drill("st_cash", period))],
+        [cb(f"💰 Выручка {money(revenue)}", drill("st_cash", period))],
         [
-            cb(f"🎬 Видео · {counts['videos']}", drill("st_vid", period)),
-            cb(f"🎮 Игры · {counts['games']}", drill("st_game", period)),
+            cb(f"🎬 Видео {counts['videos']}", drill("st_vid", period)),
+            cb(f"🎮 Игры {counts['games']}", drill("st_game", period)),
         ],
         [
-            cb(f"👥 Новые · {counts['new']}", drill("st_new", period)),
-            cb(f"🔥 Активные · {counts['active']}", drill("st_act", period)),
+            cb(f"👥 Новые {counts['new']}", drill("st_new", period)),
+            cb(f"🔥 Активные {counts['active']}", drill("st_act", period)),
         ],
-        [cb(f"🏷 Промокоды · {counts['promo']}", drill("st_promo", period))],
+        [cb(f"🏷 Промокоды {counts['promo']}", drill("st_promo", period))],
     ]
 
 
-async def _people_lines(ctx: Ctx, now: datetime) -> list[str]:
-    stats = ctx.uow.stats
-    new = {
-        key: await stats.users_since(since_of(key, now, ctx.config.tz))
-        for key in ("today", "d7", "d30")
-    }
-    return [
-        f"👥 Пользователей: {await stats.users_since(None)}",
-        f"Новых: сегодня {new['today']} · 7 дней {new['d7']} · 30 дней {new['d30']}",
-    ]
+def sources_line(sources: list[tuple[str, int]]) -> str:
+    """«🔗 Откуда пришли vk ×2 tg ×1»."""
+    return "🔗 Откуда пришли " + " ".join(f"{name} ×{count}" for name, count in sources)
 
 
 async def _sources_lines(ctx: Ctx) -> list[str]:
     name = await bot_username(ctx.bot)
-    lines = [f"🔗 Метка в ссылке: t.me/{name}?start=vk_october"]
+    lines = [f"🔗 Метка в ссылке t.me/{name}?start=vk_october"]
     sources = await ctx.uow.stats.sources(SOURCES_SHOWN)
     if sources:
-        lines.append("Откуда пришли: " + ", ".join(f"{s} — {n}" for s, n in sources))
+        lines.append(sources_line(sources))
     return lines
 
 
@@ -101,11 +106,10 @@ async def stats_section(ctx: Ctx, data: AdmCb) -> Rendered:
     period = data.value if data.value in PERIODS else "today"
     now = datetime.now(UTC)
     blocks = [
-        ["📊 Статистика"],
-        await _people_lines(ctx, now),
-        await _revenue_lines(ctx, now),
+        ["📊 Статистика", f"👥 Пользователей {await ctx.uow.stats.users_since(None)}"],
+        await _period_lines(ctx, now),
         await _sources_lines(ctx),
-        [f"Подробности за период «{PERIODS[period]}»:"],
+        [f"👇 Подробности 📅 {PERIODS[period]}"],
     ]
     periods = [
         cb(f"✅ {label}" if key == period else label, adm("stats", value=key))

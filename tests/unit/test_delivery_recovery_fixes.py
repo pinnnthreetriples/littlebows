@@ -39,6 +39,14 @@ async def issue_count(maker):
         return await db.scalar(select(func.count()).select_from(VideoIssue))
 
 
+async def test_stored_file_is_delivered_with_the_same_caption_as_a_copied_post(filedb, clock):
+    _, order_id, session = await cached(filedb, clock)
+    async with filedb() as db:
+        await video_delivery.run(Uow(db), bot_with(session), order_id)
+    assert [m.media.caption for m in session.attempted] == ["🎬 Ваше видео"]
+    assert [m.media.media for m in session.attempted] == ["cached"]
+
+
 async def test_deleted_slot_is_replaced_and_paid_order_finishes(filedb, clock):
     invoice_id, order_id, session = await cached(filedb, clock)
     slot = (await deliveries(filedb))[0].slot_message_id

@@ -67,12 +67,13 @@ async def test_new_users_are_listed_with_their_source_newest_first(
 ) -> None:
     await seed_people(sessionmaker)
     assert await open_list(admin, "👥 Новые") == 1 and "1 человек" in admin.text()
-    assert "@new1 (1) · " in admin.text() and "источник: vk" in admin.text()
+    assert "1. 👤 @new1 🕐 " in admin.text() and " 🔗 vk" in admin.text()
     assert await open_list(admin, "👥 Новые", "Всего") == 5 and line_count(admin) == 5
     text = admin.text()
-    assert text.index("@new1 (1)") < text.index("Три дня (2)") < text.index("@old (3)")
-    assert "— (4)" in text and "источник: tg" in text
-    assert "Три дня (2) · " in text and text.count("источник") == 2  # only where it is known
+    assert text.index("@new1") < text.index("Три дня") < text.index("@old")
+    assert "👤 — 🕐 " in text and " 🔗 tg" in text  # a user with no name; the source
+    assert text.count("🔗") == 2  # only where it is known
+    assert "источник" not in text and "·" not in text and "(1)" not in text
     assert_short(admin)
 
 
@@ -81,9 +82,9 @@ async def test_promo_uses_name_the_person_and_the_code(
 ) -> None:
     await seed_people(sessionmaker)
     assert await open_list(admin, "🏷 Промокоды") == 1 and "1 использование" in admin.text()
-    assert "@new1 (1) · " in admin.text() and "· SALE" in admin.text()
+    assert "1. 🏷 SALE 👤 @new1 🕐 " in admin.text() and "·" not in admin.text()
     assert await open_list(admin, "🏷 Промокоды", "Всего") == 3 and line_count(admin) == 3
-    assert "· SALE" in admin.text() and "· OTHER" in admin.text()
+    assert "🏷 SALE 👤" in admin.text() and "🏷 OTHER 👤" in admin.text()
     assert await open_list(admin, "🏷 Промокоды", "7 дней") == 2 and line_count(admin) == 2
 
 
@@ -94,22 +95,24 @@ async def test_active_people_are_told_by_what_they_did(
     shown = await open_list(admin, "🔥 Активные")
     assert shown == 3 and "3 человека" in admin.text() and line_count(admin) == 3
     text = admin.text()
-    assert "@new1 (1) · " in text and "играл и платил" in text
-    assert "Три дня (2)" in text and "платил" in text
-    assert "@old (3)" in text and "играл" in text
-    assert "(5)" not in text  # a refunded payment is not activity
+    assert "🎮 💵 👤 @new1 🕐 " in text  # played and paid
+    assert "💵 👤 Три дня 🕐 " in text and "🎮 👤 @old 🕐 " in text
+    assert "(5)" not in text and "refunded" not in text  # a refunded payment is not activity
+    assert text.endswith("🎮 играл 💵 платил") and "·" not in text
 
 
-async def test_the_period_stays_through_the_list_and_back(
+async def test_the_period_is_one_row_of_four_and_stays_through_the_list_and_back(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await seed_people(sessionmaker)
     await open_list(admin, "👥 Новые", "7 дней")
-    assert "Новые · 7 дней" in admin.text() and "✅ 7 дней" in admin.buttons()
+    assert "👥 Новые 📅 7 дней" in admin.text()
+    periods = ["Сегодня", "✅ 7 дней", "30 дней", "Всего"]
+    assert admin.buttons() == [*periods, "⬅️ Назад", "🏠 Админка"]  # no pager: one page
     await admin.press("30 дней")
-    assert "Новые · 30 дней" in admin.text() and "✅ 30 дней" in admin.buttons()
+    assert "👥 Новые 📅 30 дней" in admin.text() and "✅ 30 дней" in admin.buttons()
     await admin.press("⬅️ Назад")
-    assert "✅ 30 дней" in admin.buttons() and "👥 Новые · 2" in admin.buttons()
+    assert "✅ 30 дней" in admin.buttons() and "👥 Новые 2" in admin.buttons()
 
 
 async def test_people_come_eight_to_a_page(
@@ -120,11 +123,13 @@ async def test_people_come_eight_to_a_page(
             add_user(s, n, f"u{n}", created_at=ago(minutes=n))
         await s.commit()
     assert await open_list(admin, "👥 Новые") == 10
-    assert line_count(admin) == 8 and "1 / 2" in admin.buttons() and "@u9 (9)" not in admin.text()
+    assert line_count(admin) == 8 and "1 / 2" in admin.buttons() and "@u9 " not in admin.text()
+    # The pager is above the period row.
+    assert admin.buttons().index("1 / 2") < admin.buttons().index("✅ Сегодня")
     await admin.press("▶️")
-    assert line_count(admin) == 2 and "9. @u9" in admin.text() and "10. @u10" in admin.text()
+    assert line_count(admin) == 2 and "9. 👤 @u9" in admin.text() and "10. 👤 @u10" in admin.text()
     await admin.press("◀️")
-    assert line_count(admin) == 8 and "1. @u1 (1)" in admin.text()
+    assert line_count(admin) == 8 and "1. 👤 @u1 " in admin.text()
 
 
 async def test_nobody_is_one_phrase_in_every_list(admin: Chatter) -> None:
@@ -134,4 +139,5 @@ async def test_nobody_is_one_phrase_in_every_list(admin: Chatter) -> None:
         ("🔥 Активные", "0 человек"),
     ):
         assert await open_list(admin, button) == 0
-        assert head in admin.text() and "Пока никого." in admin.text()
+        assert head in admin.text() and "👤 Пока никого за этот период" in admin.text()
+        assert "🎮 играл" not in admin.text()  # no legend under nothing

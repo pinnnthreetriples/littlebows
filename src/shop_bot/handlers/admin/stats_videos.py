@@ -1,62 +1,131 @@
-"""«🎬 Видео» of the statistics: who got videos in the period, by person (an order is a line),
-with the reason and the numbers of the videos. A line opens the order."""
+"""«🎬 Видео» of the statistics: who got videos in the period, by person (an order is a line).
+A line is «💵 🎬 №589 👤 @ник 🕐 14.11 12:44»; a video number is a link that brings the video to
+the admin (handlers/admin/video_link.py). The filters are two buttons that open a choice
+(the source, the period), «🔍 Подробно» opens the numbered lines that open an order."""
 
 from datetime import UTC, datetime
 
 from shop_bot.handlers.admin.admin_lists import (
     PER_PAGE,
-    Nav,
-    choice_row,
-    numbered,
+    linked_panel,
+    links_base,
+    numbered_links,
     order_buttons,
+    pager,
     parse,
     period_in,
-    recipient_line,
+    pick_screen,
+    screen_text,
     slice_of,
-    stats_list,
+    source_icon,
+    video_line,
 )
 from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import PERIODS, since_of
 from shop_bot.handlers.context import Ctx
+from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services.render import Rendered
+from shop_bot.repos.list_rows import Totals
+from shop_bot.services.render import Rendered, Rows
 
 SECTION = "st_vid"
-FILTERS = {"a": "Все", "b": "🛒 Покупки", "p": "🎮 Призы", "g": "🎁 Подарки"}
+# The source filter: its name and the order source it picks (None: all).
+FILTERS = {"a": "Все", "b": "Покупки", "p": "Призы", "g": "Подарки"}
 SOURCES = {"a": None, "b": "video", "p": "game", "g": "gift"}
 GIFT_NOTE = "Подарки админа отправляются сразу и в очереди доставки не бывают."
+DETAIL_HEAD = "🔍 Подробно\nНомер строки открывает заказ."
 
 
 def value_of(period: str, kind: str) -> str:
     return f"{period}.{kind}"
 
 
+def filter_label(kind: str) -> str:
+    """«Все», «💵 Покупки»: the name of a source filter, with its sign."""
+    return FILTERS[kind] if kind == "a" else f"{source_icon(SOURCES[kind])} {FILTERS[kind]}"
+
+
+def head_of(period: str, totals: Totals) -> str:
+    people = f"{totals.people} {plural(totals.people, 'получатель', 'получателя', 'получателей')}"
+    return f"🎬 Выдано видео 📅 {PERIODS[period]}\n{totals.items} видео 👥 {people}"
+
+
+class Listing:
+    """What a page of the list shows, loaded once for the list and for «Подробно»."""
+
+    def __init__(self, ctx: Ctx, period: str, kind: str, page: int) -> None:
+        self.ctx, self.period, self.kind, self.page = ctx, period, kind, page
+        self.value = value_of(period, kind)
+
+    async def load(self) -> None:
+        ctx, source = self.ctx, SOURCES[self.kind]
+        since = since_of(self.period, datetime.now(UTC), ctx.config.tz)
+        lists = ctx.uow.order_lists
+        self.totals = await lists.issued_totals(since, source)
+        self.where = slice_of(self.totals.rows, self.page)
+        self.page = self.where.page  # a stale page is held inside the list
+        self.rows = await lists.issued(since, source, PER_PAGE, self.where.offset)
+        base = await links_base(ctx.bot)
+        lines = [video_line(row, ctx.config.tz, base) for row in self.rows]
+        self.body = numbered_links(lines, self.where.offset)
+
+    def call(self, action: str, page: int | None = None, value: str | None = None) -> str:
+        return adm(SECTION, action, 0, page or self.page, value or self.value)
+
+
+def _list(found: Listing) -> Rendered:
+    orders = order_buttons(found.rows, found.where, SECTION, found.value)
+    rows: Rows = [
+        *pager(lambda n: found.call("list", n), found.where),
+        *([[cb("🔍 Подробно", found.call("detail"))]] if orders else []),
+        [
+            cb(f"🎛 Источник: {FILTERS[found.kind]}", found.call("src")),
+            cb(f"📅 Период: {PERIODS[found.period]}", found.call("per")),
+        ],
+        [cb("⬅️ Назад", adm("stats", value=found.period))],
+    ]
+    note = GIFT_NOTE if found.kind in ("a", "g") else ""
+    return linked_panel(screen_text(head_of(found.period, found.totals), found.body, note), rows)
+
+
+def _detail(found: Listing) -> Rendered:
+    rows: Rows = [
+        *order_buttons(found.rows, found.where, SECTION, found.value),
+        [cb("⬅️ К списку", found.call("list"))],
+    ]
+    return linked_panel(screen_text(DETAIL_HEAD, found.body), rows)
+
+
+def _source_choice(found: Listing) -> Rendered:
+    options = {key: filter_label(key) for key in FILTERS}
+    return pick_screen(
+        "🎛 Источник\nЧьи выдачи показать.",
+        options,
+        found.kind,
+        lambda key: adm(SECTION, "list", 0, 1, value_of(found.period, key)),
+        found.call("list"),
+    )
+
+
+def _period_choice(found: Listing) -> Rendered:
+    return pick_screen(
+        "📅 Период\nЗа какое время показать выдачи.",
+        PERIODS,
+        found.period,
+        lambda key: adm(SECTION, "list", 0, 1, value_of(key, found.kind)),
+        found.call("list"),
+    )
+
+
+CHOICES = {"src": _source_choice, "per": _period_choice}
+
+
 @section(SECTION)
 async def videos_section(ctx: Ctx, data: AdmCb) -> Rendered:
     code, kind = parse(data.value, "today", "a")
-    period, kind = period_in(code), kind if kind in FILTERS else "a"
-    since = since_of(period, datetime.now(UTC), ctx.config.tz)
-    lists = ctx.uow.order_lists
-    totals = await lists.issued_totals(since, SOURCES[kind])
-    where = slice_of(totals.rows, data.page)
-    rows = await lists.issued(since, SOURCES[kind], PER_PAGE, where.offset)
-    people = f"{totals.people} {plural(totals.people, 'получатель', 'получателя', 'получателей')}"
-    head = f"🎬 Выдано видео · {PERIODS[period]}\n{totals.items} видео · {people}"
-    body = numbered([recipient_line(row, ctx.config.tz) for row in rows], where.offset)
-    tools = [
-        choice_row(lambda k: adm(SECTION, "list", 0, 1, value_of(period, k)), FILTERS, kind),
-        *order_buttons(rows, where, SECTION, value_of(period, kind)),
-    ]
-    return stats_list(
-        head,
-        body,
-        tools,
-        Nav(
-            where,
-            period,
-            lambda n: adm(SECTION, "list", 0, n, value_of(period, kind)),
-            lambda p: adm(SECTION, "list", 0, 1, value_of(p, kind)),
-        ),
-        note=GIFT_NOTE if kind in ("a", "g") else "",
-    )
+    found = Listing(ctx, period_in(code), kind if kind in FILTERS else "a", data.page)
+    if data.action in CHOICES:  # a choice needs no rows
+        return CHOICES[data.action](found)
+    await found.load()
+    return (_detail if data.action == "detail" else _list)(found)

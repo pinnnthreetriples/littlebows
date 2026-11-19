@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
-from shop_bot.services.i18n import guess, t, using
+from shop_bot.services.i18n import edit_lang_key, guess, t, using
 from shop_bot.services.widgets.api import WidgetQuery, code_answer
 
 Handler = Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]]
@@ -53,6 +53,8 @@ class ContextMiddleware(BaseMiddleware):
             data["edit_mode"] = editing
             record = await uow.users.get(user_id) if user is not None else None
             lang = record.lang if record is not None else None
+            if is_admin:  # «🌐 Язык правки» wins for the admin's own screens, not for notices
+                lang = await uow.settings.get(edit_lang_key(user_id)) or lang
             with using(lang or guess(user.language_code if user is not None else None)):
                 if record is not None and record.banned and not is_admin:
                     if not _settles_payment(event):

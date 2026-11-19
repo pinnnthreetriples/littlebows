@@ -58,10 +58,10 @@ async def open_videos(admin: Chatter, period: str = "Сегодня") -> None:
 
 
 def nums(ids: list[int]) -> str:
-    return "видео " + ", ".join(f"№{n}" for n in ids)
+    return "🎬 " + " ".join(f"№{n}" for n in ids)
 
 
-async def test_the_list_names_every_recipient_with_the_reason_and_the_videos(
+async def test_a_line_is_the_sign_the_videos_the_name_and_the_time_with_no_dots_or_ids(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     ids = await seed_orders(sessionmaker)
@@ -70,33 +70,31 @@ async def test_the_list_names_every_recipient_with_the_reason_and_the_videos(
     shown = count_on(admin, "🎬 Видео")
     await admin.press("🎬 Видео")
     text = admin.text()
-    assert shown == 8 and "8 видео · 4 получателя" in text and line_count(admin) == 5
-    assert "@buyer (1) · " in text and f"🛒 покупка · {nums(ids['buy'])}" in text
-    assert "Игрок (2)" in text and f"🎮 Кости · {nums(ids['prize'])}" in text
-    assert "@gifted (4)" in text and f"🎁 подарок · {nums(ids['gift'])}" in text
-    assert "— (3)" in text and "ручной заказ" in text
-    assert f"причина неизвестна · {nums(ids['gone'])}" in text  # the order is gone
+    assert shown == 8 and "🎬 Выдано видео 📅 Сегодня\n8 видео 👥 4 получателя" in text
+    assert line_count(admin) == 5
+    # The sign of the source, the videos, 👤 the name, 🕐 the time: spaces only.
+    assert f"💵 {nums(ids['buy'])} 👤 @buyer 🕐 " in text
+    assert f"🎮 {nums(ids['prize'])} 👤 Игрок 🕐 " in text and "Кости" not in text
+    assert f"🎁 {nums(ids['gift'])} 👤 @gifted 🕐 " in text
+    assert "🧾 " in text and " 👤 — 🕐 " in text  # a manual order; a user with no name
+    assert f"❔ {nums(ids['gone'])} 👤 @buyer 🕐 " in text  # the order is gone: no reason known
+    assert " · " not in text and "(1)" not in text and "(2)" not in text
+    assert "покупка" not in text and "подарок" not in text
     assert "Подарки админа отправляются сразу" in text  # why this differs from «Доставка»
-    # Four lines have an order to open; the lone issue (its order is gone) has not.
-    assert sum(c.startswith("a:order:card") for c in callbacks(admin)) == 4
     assert_short(admin)
 
 
-async def test_the_filters_split_purchases_prizes_and_gifts(
+async def test_only_the_lines_with_an_order_can_be_opened(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await seed_orders(sessionmaker)
     await open_videos(admin)
-    expected = {"🛒 Покупки": (2, 1), "🎮 Призы": (1, 1), "🎁 Подарки": (3, 1)}
-    for label, (videos, people) in expected.items():
-        await admin.press(label)
-        word = "получатель" if people == 1 else "получателя"
-        assert (
-            f"{videos} видео · {people} {word}" in admin.text() and f"✅ {label}" in admin.buttons()
-        )
-        assert line_count(admin) == 1
-    await admin.press("Все")
-    assert "8 видео" in admin.text()
+    assert "🔍 Подробно" in admin.buttons()
+    await admin.press("🔍 Подробно")
+    # Four lines have an order to open; the lone issue (its order is gone) has not.
+    assert sum(c.startswith("a:order:card") for c in callbacks(admin)) == 4
+    assert admin.buttons()[:4] == ["2", "3", "4", "5"] and "⬅️ К списку" in admin.buttons()
+    assert "1" not in admin.buttons() and "Номер строки" in admin.text()
 
 
 async def test_the_period_decides_what_is_listed_and_the_counter_agrees(
@@ -132,18 +130,25 @@ async def test_pages_hold_eight_lines_and_the_pager_walks_them(
             await add_order(s, 1, "video", await add_links(s, 1), ago(minutes=n + 1))
         await s.commit()
     await open_videos(admin)
-    assert line_count(admin) == 8 and "1 / 2" in admin.buttons() and "9." not in admin.text()
+
+    def numbers() -> list[str]:  # a line's own number, not a date such as «19.11»
+        return [line.partition(". ")[0] for line in admin.text().splitlines()]
+
+    assert line_count(admin) == 8 and "1 / 2" in admin.buttons() and "9" not in numbers()
     await admin.press("▶️")
-    assert line_count(admin) == 3 and "9. " in admin.text() and "2 / 2" in admin.buttons()
+    assert line_count(admin) == 3 and "9" in numbers() and "2 / 2" in admin.buttons()
     assert_short(admin)
     await admin.press("◀️")
     assert line_count(admin) == 8
 
 
-async def test_an_empty_period_says_so_and_has_no_pager(admin: Chatter) -> None:
+async def test_an_empty_period_says_so_and_has_no_pager_or_details(admin: Chatter) -> None:
     await open_videos(admin)
-    assert "0 видео · 0 получателей" in admin.text() and "Пока никого." in admin.text()
+    assert "0 видео 👥 0 получателей" in admin.text()
+    assert "👤 Пока никого за этот период" in admin.text()
     assert not any("/" in b and b[0].isdigit() for b in admin.buttons())
+    assert "🔍 Подробно" not in admin.buttons()
+    assert "🎛 Источник: Все" in admin.buttons() and "📅 Период: Сегодня" in admin.buttons()
 
 
 async def test_a_video_removed_from_the_archive_leaves_the_list_and_the_counter_together(
@@ -157,4 +162,4 @@ async def test_a_video_removed_from_the_archive_leaves_the_list_and_the_counter_
     await admin.press("📊 Статистика")
     assert count_on(admin, "🎬 Видео") == 7
     await admin.press("🎬 Видео")
-    assert "7 видео" in admin.text() and f"🎁 подарок · {nums(ids['gift'][1:])}" in admin.text()
+    assert "7 видео" in admin.text() and f"🎁 {nums(ids['gift'][1:])} 👤" in admin.text()

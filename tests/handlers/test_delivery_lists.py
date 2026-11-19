@@ -72,12 +72,13 @@ async def test_the_sent_list_names_people_with_the_reason_and_the_videos(
     await open_delivery(admin)
     await admin.press("Отправлены")
     text = admin.text()
-    assert "3 видео · 2 получателя" in text and line_count(admin) == 2
-    assert "@buyer (1) · " in text and f"🛒 покупка · видео №{ids['a'][0]}, №{ids['a'][1]}" in text
-    assert "Игрок (2) · " in text and f"🎮 Кости · видео №{ids['b'][0]}" in text
+    assert "3 видео 👥 2 получателя" in text and line_count(admin) == 2
+    assert f"💵 🎬 №{ids['a'][0]} №{ids['a'][1]} 👤 @buyer 🕐 " in text
+    assert f"🎮 🎬 №{ids['b'][0]} 👤 Игрок 🕐 " in text
     buyer = next(line for line in text.splitlines() if "@buyer" in line)
     assert f"№{ids['a'][2]}" not in buyer and "Подарки админа" in text  # pending is not "sent"
     assert "начало отправки" in text  # «sent» has no time of its own
+    assert "·" not in text and "(1)" not in text and "(2)" not in text  # no dots, no ids
     assert_short(admin)
 
 
@@ -87,13 +88,13 @@ async def test_a_mixed_order_is_in_every_list_with_the_videos_of_that_state(
     ids = await seed_queue(sessionmaker)
     await open_delivery(admin)
     await admin.press("Ожидают")
-    assert "1 видео · 1 получатель" in admin.text() and f"видео №{ids['a'][2]}" in admin.text()
+    assert "1 видео 👥 1 получатель" in admin.text() and f"🎬 №{ids['a'][2]} 👤" in admin.text()
     await admin.press("⬅️ Назад")
     await admin.press("Отправляются")
-    assert "1 видео · 1 получатель" in admin.text() and "@buyer (1)" in admin.text()
+    assert "1 видео 👥 1 получатель" in admin.text() and "👤 @buyer" in admin.text()
     await admin.press("⬅️ Назад")
     await admin.press("Требуют проверки")
-    assert "2 видео · 1 получатель" in admin.text() and "— (3)" in admin.text()
+    assert "2 видео 👥 1 получатель" in admin.text() and "👤 — 🕐 " in admin.text()
     assert admin.buttons()[0] == "1"  # the line opens its order
 
 
@@ -134,13 +135,14 @@ async def test_a_removed_video_shows_as_deleted_in_the_list(
         await s.commit()
     await open_delivery(admin)
     await admin.press("Отправлены")
-    assert f"видео №{links[1].id}, удалено" in admin.text()
+    assert f"🎬 №{links[1].id} 🗑 удалено 👤 @buyer" in admin.text()
 
 
 async def test_an_empty_state_says_so(admin: Chatter) -> None:
     await open_delivery(admin)
     await admin.press("Ожидают")
-    assert "0 видео · 0 получателей" in admin.text() and "Пока никого." in admin.text()
+    assert "0 видео 👥 0 получателей" in admin.text() and "👤 Пока никого" in admin.text()
+    assert "за этот период" not in admin.text()  # the queue has no period
     assert not any("/" in b and b[0].isdigit() for b in admin.buttons())
     assert adm("video_delivery") in callbacks(admin)  # «Назад» goes to the delivery screen
 

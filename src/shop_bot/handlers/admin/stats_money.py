@@ -1,75 +1,122 @@
-"""«💰 Выручка» of the statistics: the money by kind of goods and the payments behind it. Refunded
-Stars stay in the list with «↩️» but not in the sums; a free «промокод» payment is listed as such."""
+"""«💰 Выручка» of the statistics: the money by kind of goods and the payments behind it. A line is
+«1. 💵 ⭐ 80 Stars 🎬 ×3 👤 @ник 🕐 14.11 12:44». Refunded Stars stay in the list with «↩️» but
+not in the sums; a free «промокод» payment is listed as such. The filters are buttons that open a
+choice (the kind of goods, the period)."""
 
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from shop_bot.handlers.admin.admin_lists import (
     PER_PAGE,
-    Nav,
-    choice_row,
-    name_of,
     numbered,
+    pager,
+    pairs,
     parse,
     pay_text,
     period_in,
+    person,
+    pick_screen,
     slice_of,
-    stamp,
-    stats_list,
+    when,
 )
-from shop_bot.handlers.admin.common import adm, section
+from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import GOODS, PERIODS, money, since_of
 from shop_bot.handlers.context import Ctx
+from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.list_rows import PayRow
+from shop_bot.repos.list_rows import PayRow, Totals
 from shop_bot.repos.stats import Money
-from shop_bot.services.render import Rendered
+from shop_bot.services.render import Rendered, Rows
 
 SECTION = "st_cash"
-LABELS = dict(GOODS)
+SIGNS = {"video": "🎬", "full_access": "💎", "game_tries": "🍀"}
 KINDS = {"a": None, "v": "video", "f": "full_access", "t": "game_tries"}
 TABS = {"a": "Все", "v": "🎬 Видео", "f": "💎 Доступ", "t": "🍀 Попытки"}
 
 
-def pay_line(row: PayRow, tz) -> str:
+def pay_line(row: PayRow, tz: ZoneInfo) -> str:
+    """«💵 ⭐ 80 Stars 🎬 ×3 👤 @ник 🕐 14.11 12:44»."""
     pay = row.pay
-    what = LABELS.get(pay.kind, pay.kind)
+    what = SIGNS.get(pay.kind, pay.kind)
     if pay.kind != "full_access" and pay.item:
         what += f" ×{pay.item}"
-    return " · ".join([name_of(row.who), stamp(row.at, tz), what, pay_text(pay)])
+    return f"💵 {pay_text(pay)} {what} 👤 {person(row.who)} {when(row.at, tz)}"
 
 
-async def _head(ctx: Ctx, period: str, since: datetime | None) -> list[str]:
-    stats = ctx.uow.stats
-    found = await stats.revenue(since)
-    lines = [f"💰 Выручка · {PERIODS[period]}", f"Всего: {money(sum(found.values(), Money()))}"]
-    lines += [f"{label}: {money(found.get(kind, Money()))}" for kind, label in GOODS]
-    refunded = await stats.refunded_stars(since)
+def head_lines(period: str, found: dict[str, Money], refunded: int, totals: Totals) -> list[str]:
+    """The sums of the period by kind of goods, the refunds apart and the number of payments."""
+    lines = [f"💰 Выручка 📅 {PERIODS[period]}", f"Всего {money(sum(found.values(), Money()))}"]
+    lines += [f"{label} {money(found.get(kind, Money()))}" for kind, label in GOODS]
     if refunded:
-        lines.append(f"↩️ Возвращено Stars (не в выручке): ⭐ {refunded}")
-    return lines
+        lines.append(f"↩️ Возвращено Stars (не в выручке) ⭐ {refunded}")
+    count = f"{totals.rows} {plural(totals.rows, 'оплата', 'оплаты', 'оплат')}"
+    people = f"{totals.people} {plural(totals.people, 'плательщик', 'плательщика', 'плательщиков')}"
+    return [*lines, f"{count} 👥 {people}"]
+
+
+class Listing:
+    """The filters of the list and the buttons that change them."""
+
+    def __init__(self, ctx: Ctx, data: AdmCb) -> None:
+        code, tab = parse(data.value, "today", "a")
+        self.ctx, self.page = ctx, data.page
+        self.period, self.tab = period_in(code), tab if tab in KINDS else "a"
+
+    def call(self, action: str, page: int | None = None) -> str:
+        return adm(SECTION, action, 0, page or self.page, f"{self.period}.{self.tab}")
+
+    def with_filter(self, period: str | None = None, tab: str | None = None) -> str:
+        """The list again from its first page, with one filter changed."""
+        return adm(SECTION, "list", 0, 1, f"{period or self.period}.{tab or self.tab}")
+
+
+async def _list(found: Listing) -> Rendered:
+    ctx = found.ctx
+    since = since_of(found.period, datetime.now(UTC), ctx.config.tz)
+    lists, stats = ctx.uow.stat_lists, ctx.uow.stats
+    totals = await lists.payments_totals(since, KINDS[found.tab])
+    where = slice_of(totals.rows, found.page)
+    rows = await lists.payments(since, KINDS[found.tab], PER_PAGE, where.offset)
+    head = head_lines(
+        found.period, await stats.revenue(since), await stats.refunded_stars(since), totals
+    )
+    body = numbered([pay_line(row, ctx.config.tz) for row in rows], where.offset)
+    filters = [
+        cb(f"🎛 Тип: {TABS[found.tab]}", found.call("kind")),
+        cb(f"📅 Период: {PERIODS[found.period]}", found.call("per")),
+    ]
+    buttons: Rows = [
+        *pager(lambda n: found.call("list", n), where),
+        *pairs(filters),
+        [cb("⬅️ Назад", adm("stats", value=found.period))],
+    ]
+    return panel("\n".join(head) + "\n\n" + body, buttons)
+
+
+async def _kind_choice(found: Listing) -> Rendered:
+    return pick_screen(
+        "🎛 Тип\nЧто куплено.",
+        TABS,
+        found.tab,
+        lambda key: found.with_filter(tab=key),
+        found.call("list"),
+    )
+
+
+async def _period_choice(found: Listing) -> Rendered:
+    return pick_screen(
+        "📅 Период\nЗа какое время показать оплаты.",
+        PERIODS,
+        found.period,
+        lambda key: found.with_filter(period=key),
+        found.call("list"),
+    )
+
+
+CHOICES = {"kind": _kind_choice, "per": _period_choice}
 
 
 @section(SECTION)
 async def money_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    code, tab = parse(data.value, "today", "a")
-    period, tab = period_in(code), tab if tab in KINDS else "a"
-    since = since_of(period, datetime.now(UTC), ctx.config.tz)
-    totals = await ctx.uow.stat_lists.payments_totals(since, KINDS[tab])
-    where = slice_of(totals.rows, data.page)
-    rows = await ctx.uow.stat_lists.payments(since, KINDS[tab], PER_PAGE, where.offset)
-    head = "\n".join(await _head(ctx, period, since))
-    count = f"{totals.rows} {plural(totals.rows, 'оплата', 'оплаты', 'оплат')}"
-    people = f"{totals.people} {plural(totals.people, 'плательщик', 'плательщика', 'плательщиков')}"
-    return stats_list(
-        head,
-        f"{count} · {people}\n\n"
-        + numbered([pay_line(r, ctx.config.tz) for r in rows], where.offset),
-        [choice_row(lambda k: adm(SECTION, "list", 0, 1, f"{period}.{k}"), TABS, tab)],
-        Nav(
-            where,
-            period,
-            lambda n: adm(SECTION, "list", 0, n, f"{period}.{tab}"),
-            lambda p: adm(SECTION, "list", 0, 1, f"{p}.{tab}"),
-        ),
-    )
+    return await CHOICES.get(data.action, _list)(Listing(ctx, data))

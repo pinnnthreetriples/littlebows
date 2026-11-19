@@ -10,6 +10,7 @@ from shop_bot.handlers.admin.video_starter_view import route
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_starter import CHANNEL
 from tests.handlers.harness import Chatter
+from tests.handlers.test_video_sources import change_channel
 from tests.unit.starter_channel_fakes import MAIN, START, channels
 
 HOME_TEXT = "🎬 Видео\n"
@@ -93,7 +94,7 @@ async def test_the_channels_screen_has_no_video_counters_and_changes_both_channe
     assert "Видео в архиве" not in text and "готовы к выдаче" not in text
     assert "подборка" not in text.split("Каналы меняются")[0]
     assert admin.buttons()[:3] == ["✏️ Основной", "✏️ Новичков", "🔁 Поменять местами"]
-    await admin.press("✏️ Новичков")
+    await change_channel(admin, "starter")
     await admin.say("-1008888888888")
     assert admin.text().startswith("✅ Сохранено.\n\n🎬 Видео › Каналы")
     async with sessionmaker() as session:

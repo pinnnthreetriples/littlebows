@@ -32,7 +32,10 @@ def worst_case() -> list[str]:
         found += [
             order_cb(HUGE, HUGE, "st_vid", stats_videos.value_of(period, "g")),
             drill("st_promo", period),
-            adm("st_vid", "list", 0, HUGE, stats_videos.value_of(period, "g")),
+            *(
+                adm("st_vid", action, 0, HUGE, stats_videos.value_of(period, "g"))
+                for action in ("list", "detail", "src", "per")
+            ),
             adm("st_game", "list", 0, HUGE, stats_games.value_of(period, "t", HUGE)),
             adm("st_cash", "list", 0, HUGE, f"{period}.t"),
             adm("st_new", "list", 0, HUGE, period),

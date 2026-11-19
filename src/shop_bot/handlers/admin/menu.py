@@ -18,6 +18,7 @@ from shop_bot.handlers.context import Ctx, make_ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb
+from shop_bot.repos.video_starter import CHANNEL
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
@@ -32,6 +33,14 @@ MENU: tuple[tuple[tuple[str, str], ...], ...] = (
 )
 
 
+async def starter_line(ctx: Ctx) -> list[str]:
+    """The beginners' videos are counted apart from the archive, once a channel is connected."""
+    if not await ctx.uow.settings.get(CHANNEL):
+        return []
+    ready = [v for v in await ctx.uow.video_starter.inventory() if v.active]
+    return [f"🎞 Видео для новичков: {len(ready)}"]
+
+
 async def summary(ctx: Ctx) -> str:
     role = "главный админ" if admins.is_main(ctx.config, ctx.user_id) else "админ"
     return "\n".join(
@@ -40,6 +49,7 @@ async def summary(ctx: Ctx) -> str:
             "",
             f"👥 Пользователей: {await ctx.uow.stats.users_since(None)}",
             f"🎬 Видео в архиве: {await ctx.uow.videos.count()}",
+            *await starter_line(ctx),
             "",
             "Выберите раздел.",
         ]

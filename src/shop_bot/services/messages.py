@@ -5,13 +5,17 @@ from dataclasses import replace
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import InputMediaPhoto, Message
+from aiogram.types import InputMediaPhoto, LinkPreviewOptions, Message
 
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.services.render import BLANK, Rendered
 
 logger = logging.getLogger(__name__)
 FALLBACK_TEXT = "·"
+
+
+def preview_of(screen: Rendered) -> LinkPreviewOptions | None:
+    return LinkPreviewOptions(is_disabled=True) if screen.no_preview else None
 
 
 def _without_icons(screen: Rendered) -> Rendered | None:
@@ -55,7 +59,12 @@ async def _send(bot: Bot, chat_id: int, screen: Rendered) -> Message:
             parse_mode=None,
         )
     return await bot.send_message(
-        chat_id, screen.text, entities=screen.entities, reply_markup=markup, parse_mode=None
+        chat_id,
+        screen.text,
+        entities=screen.entities,
+        reply_markup=markup,
+        parse_mode=None,
+        link_preview_options=preview_of(screen),
     )
 
 
@@ -81,6 +90,7 @@ async def edit_by_id(bot: Bot, chat_id: int, message_id: int, screen: Rendered) 
                 entities=screen.entities,
                 reply_markup=markup,
                 parse_mode=None,
+                link_preview_options=preview_of(screen),
             )
     except TelegramBadRequest as error:
         return "not modified" in str(error)

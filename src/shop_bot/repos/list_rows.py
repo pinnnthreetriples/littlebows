@@ -38,7 +38,7 @@ class OrderRow:
 
 @dataclass(frozen=True)
 class PlayRow:
-    """One play of a game. `prize` is the prize's own title, None when it is gone or unnamed."""
+    """One play of a game. `prize` is the prize's own title as it was won, None when unnamed."""
 
     who: Who
     at: datetime
