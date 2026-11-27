@@ -182,6 +182,10 @@
     "Готовим ваше видео…": "Przygotowujemy Twój film…",
     "🎬 Видео №{number}": "🎬 Film nr {number}",
     "Видео временно недоступно. Обратитесь в поддержку.": "Film jest chwilowo niedostępny. Skontaktuj się z pomocą techniczną.",
-    "🎬 Ваше видео": "🎬 Twój film"
+    "🎬 Ваше видео": "🎬 Twój film",
+    "Кнопка устарела, откройте меню заново: /start": "Przycisk wygasł, otwórz menu ponownie: /start",
+    "Что-то пошло не так, попробуйте ещё раз.": "Coś poszło nie tak, spróbuj ponownie.",
+    "Этот раздел скоро появится в Discord.": "Ta sekcja wkrótce pojawi się na Discordzie.",
+    "Этот раздел недоступен.": "Ta sekcja jest niedostępna."
   }
 }

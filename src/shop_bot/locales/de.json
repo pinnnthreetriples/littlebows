@@ -182,6 +182,10 @@
     "Готовим ваше видео…": "Dein Video wird vorbereitet…",
     "🎬 Видео №{number}": "🎬 Video Nr. {number}",
     "Видео временно недоступно. Обратитесь в поддержку.": "Das Video ist vorübergehend nicht verfügbar. Bitte kontaktiere den Support.",
-    "🎬 Ваше видео": "🎬 Dein Video"
+    "🎬 Ваше видео": "🎬 Dein Video",
+    "Кнопка устарела, откройте меню заново: /start": "Schaltfläche abgelaufen, öffne das Menü erneut: /start",
+    "Что-то пошло не так, попробуйте ещё раз.": "Etwas ist schiefgelaufen, bitte versuche es erneut.",
+    "Этот раздел скоро появится в Discord.": "Dieser Bereich kommt bald auf Discord.",
+    "Этот раздел недоступен.": "Dieser Bereich ist nicht verfügbar."
   }
 }

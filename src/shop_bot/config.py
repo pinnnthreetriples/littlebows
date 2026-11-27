@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     bot_token: SecretStr
+    # The Discord bot's token; empty means the Discord bot is off.
+    discord_bot_token: SecretStr | None = None
     # The owner's Telegram IDs, in the order written: the FIRST one is the main admin, the only
     # one who adds and removes the other admins in the bot (services/admins.py).
     admin_ids: Annotated[tuple[int, ...], NoDecode] = Field(default=())

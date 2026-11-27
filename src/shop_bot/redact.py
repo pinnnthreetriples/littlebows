@@ -4,7 +4,10 @@ into their text, and any library may log such an error."""
 import logging
 import re
 
-TOKEN = re.compile(r"bot\d+:[\w-]+|\d{6,}:[A-Za-z0-9_-]{30,}")
+TOKEN = re.compile(
+    r"bot\d+:[\w-]+|\d{6,}:[A-Za-z0-9_-]{30,}"
+    r"|[A-Za-z0-9_-]{24,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{27,}"  # a Discord bot token
+)
 MASK = "<token hidden>"
 
 

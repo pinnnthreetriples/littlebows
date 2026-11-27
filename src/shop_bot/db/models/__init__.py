@@ -2,6 +2,7 @@ from shop_bot.db.base import Base
 from shop_bot.db.models import (
     admins,
     content,
+    discord,
     games,
     invoices,
     notices,
@@ -17,6 +18,7 @@ from shop_bot.db.models import (
 MODEL_MODULES = (
     admins,
     content,
+    discord,
     games,
     invoices,
     notices,
