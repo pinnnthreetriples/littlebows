@@ -21,7 +21,7 @@ from shop_bot.db.base import Base
 from shop_bot.db.models.content import Screen
 from shop_bot.db.session import make_sessionmaker
 from shop_bot.payments.cryptobot.client import CryptoBot
-from shop_bot.redact import RedactTokens
+from shop_bot.redact import RedactTokens, mask
 from shop_bot.repos.uow import Uow
 from shop_bot.services import jobs
 from shop_bot.services.backup import build_archive
@@ -131,6 +131,19 @@ def test_log_filter_masks_tokens_in_message_args_and_traceback() -> None:
     text = logging.Formatter().format(record)
     assert SECRET not in text and "A" * 35 not in text
     assert text.count("<token hidden>") == 3
+
+
+def test_log_filter_masks_discord_bot_tokens() -> None:
+    discord_token = "MTIzNDU2Nzg5MDEyMzQ1Njc4.GabcDE." + "x" * 27  # fake, token-shaped
+    record = logging.LogRecord(
+        "t", logging.ERROR, __file__, 1, "login failed with %s", (discord_token,), None
+    )
+    assert RedactTokens().filter(record)
+    text = logging.Formatter().format(record)
+    assert text == "login failed with <token hidden>"
+    assert mask("see docs.python.org/3.12/library/asyncio.html") == (
+        "see docs.python.org/3.12/library/asyncio.html"
+    )
 
 
 def test_api_keys_stay_out_of_reprs() -> None:

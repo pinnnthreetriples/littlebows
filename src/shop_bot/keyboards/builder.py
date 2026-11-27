@@ -13,13 +13,13 @@ from shop_bot.keyboards.callbacks import NoopCb
 from shop_bot.services.render import BtnSpec, Rows
 
 # One emoji: a pictograph or a flag, with skin tones, variation selectors, keycaps and ZWJ joins.
-_EMOJI = (
+EMOJI = (
     r"(?:[\U0001F1E6-\U0001F1FF]{2}"
     r"|[#*0-9]️?⃣"
     r"|[←-⯿〰〽㊗㊙\U0001F000-\U0001FAFF]"
     r"[️\U0001F3FB-\U0001F3FF]*)"
 )
-LEADING_EMOJI = re.compile(rf"^(?:{_EMOJI}(?:‍{_EMOJI})*\s*)+")
+LEADING_EMOJI = re.compile(rf"^(?:{EMOJI}(?:‍{EMOJI})*\s*)+")
 # Telegram's default look, chosen on purpose: admin_colored leaves such a button uncoloured.
 PLAIN = "plain"
 

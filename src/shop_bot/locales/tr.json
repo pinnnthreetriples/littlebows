@@ -182,6 +182,10 @@
     "Готовим ваше видео…": "Videonuz hazırlanıyor…",
     "🎬 Видео №{number}": "🎬 Video No. {number}",
     "Видео временно недоступно. Обратитесь в поддержку.": "Video geçici olarak kullanılamıyor. Lütfen destekle iletişime geçin.",
-    "🎬 Ваше видео": "🎬 Videonuz"
+    "🎬 Ваше видео": "🎬 Videonuz",
+    "Кнопка устарела, откройте меню заново: /start": "Düğmenin süresi doldu, menüyü yeniden aç: /start",
+    "Что-то пошло не так, попробуйте ещё раз.": "Bir şeyler ters gitti, lütfen tekrar dene.",
+    "Этот раздел скоро появится в Discord.": "Bu bölüm yakında Discord'da olacak.",
+    "Этот раздел недоступен.": "Bu bölüm kullanılamıyor."
   }
 }
