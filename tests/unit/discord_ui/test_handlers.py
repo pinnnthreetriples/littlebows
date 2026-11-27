@@ -11,7 +11,13 @@ from shop_bot.keyboards.callbacks import LangCb, NavCb, SysCb
 from shop_bot.repos.uow import Uow
 
 
-def fake(custom_id: str | None = None, *, guild: int | None = None, done: bool = False):
+def fake(
+    custom_id: str | None = None,
+    *,
+    guild: int | None = None,
+    done: bool = False,
+    message: object = None,
+):
     response = SimpleNamespace(
         send_message=AsyncMock(),
         edit_message=AsyncMock(),
@@ -25,6 +31,19 @@ def fake(custom_id: str | None = None, *, guild: int | None = None, done: bool =
         data={"custom_id": custom_id} if custom_id is not None else None,
         response=response,
         followup=SimpleNamespace(send=AsyncMock()),
+        message=message,
+    )
+
+
+def posted(*, ephemeral: bool) -> SimpleNamespace:
+    return SimpleNamespace(flags=SimpleNamespace(ephemeral=ephemeral))
+
+
+def dm(author_id: int = 42, *, bot: bool = False, guild: object = None) -> SimpleNamespace:
+    return SimpleNamespace(
+        author=SimpleNamespace(id=author_id, name="ann", global_name=None, bot=bot),
+        guild=guild,
+        channel=SimpleNamespace(send=AsyncMock()),
     )
 
 
@@ -154,4 +173,78 @@ async def test_build_client_registers_start_everywhere(sessionmaker) -> None:
     client.tree.sync = AsyncMock()
     await client.setup_hook()
     client.tree.sync.assert_awaited_once()
+    await client.close()
+
+
+async def test_click_on_public_panel_opens_a_private_menu(sessionmaker) -> None:
+    i = fake(NavCb(key="language").pack(), guild=9, message=posted(ephemeral=False))
+    await handlers.handle_component(i, sessionmaker)
+    i.response.edit_message.assert_not_called()
+    kwargs = i.response.send_message.call_args.kwargs
+    assert kwargs["ephemeral"] is True and kwargs["view"].children
+
+
+async def test_click_on_own_private_menu_in_guild_edits_it(sessionmaker) -> None:
+    i = fake(NavCb(key="language").pack(), guild=9, message=posted(ephemeral=True))
+    await handlers.handle_component(i, sessionmaker)
+    i.response.edit_message.assert_awaited_once()
+
+
+async def test_panel_posts_main_menu_publicly(sessionmaker) -> None:
+    i = fake(guild=9)
+    await handlers.handle_panel(i, sessionmaker)
+    args, kwargs = i.response.send_message.call_args
+    assert args[0] and kwargs["view"].children and "ephemeral" not in kwargs
+
+
+async def test_dm_text_opens_the_menu(sessionmaker) -> None:
+    message = dm()
+    await handlers.handle_dm(message, sessionmaker)
+    args, kwargs = message.channel.send.call_args
+    assert LangCb(code="en").pack() in ids(kwargs["view"])
+    async with sessionmaker() as session:
+        user = await Uow(session).discord_users.get(42)
+    assert user is not None and user.display_name == "ann" and user.locale is None
+
+
+async def test_dm_keeps_known_locale_and_refuses_banned(sessionmaker) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        user, _ = await uow.discord_users.touch(42, "ann", "Ann", "de")
+        user.banned = True
+        await uow.commit()
+    message = dm()
+    await handlers.handle_dm(message, sessionmaker)
+    args, kwargs = message.channel.send.call_args
+    assert args[0] and "view" not in kwargs
+    async with sessionmaker() as session:
+        user = await Uow(session).discord_users.get(42)
+    assert user is not None and user.locale == "de"
+
+
+async def test_client_answers_only_human_direct_messages(sessionmaker, caplog) -> None:
+    client = ShopClient(sessionmaker)
+    for message in (dm(bot=True), dm(guild=object())):
+        await client.on_message(message)
+        message.channel.send.assert_not_called()
+    human = dm()
+    await client.on_message(human)
+    human.channel.send.assert_awaited_once()
+    broken = dm()
+    broken.channel.send.side_effect = RuntimeError("down")
+    with caplog.at_level(logging.ERROR):
+        await client.on_message(broken)
+    assert "direct message failed" in caplog.text
+    await client.close()
+
+
+async def test_panel_command_is_for_server_admins(sessionmaker) -> None:
+    client = build_client(MagicMock(), sessionmaker)
+    command = client.tree.get_command("panel")
+    assert command is not None
+    assert command.guild_only
+    assert command.default_permissions is not None and command.default_permissions.administrator
+    i = fake(guild=9)
+    await command.callback(i)
+    i.response.send_message.assert_awaited_once()
     await client.close()

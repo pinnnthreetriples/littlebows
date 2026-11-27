@@ -1,11 +1,21 @@
 """The Discord client: the /start command and the routing of every button click."""
 
+import logging
+
 import discord
 from discord import app_commands
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.discord_ui.handlers import guarded, handle_component, handle_start
+from shop_bot.discord_ui.handlers import (
+    guarded,
+    handle_component,
+    handle_dm,
+    handle_panel,
+    handle_start,
+)
+
+log = logging.getLogger(__name__)
 
 
 class ShopClient(discord.Client):
@@ -26,6 +36,14 @@ class ShopClient(discord.Client):
         if interaction.type is discord.InteractionType.component:
             await guarded(interaction, handle_component(interaction, self.sessionmaker))
 
+    async def on_message(self, message: discord.Message) -> None:
+        if message.guild is not None or message.author.bot:
+            return
+        try:
+            await handle_dm(message, self.sessionmaker)
+        except Exception as error:
+            log.exception("discord: answering a direct message failed: %s", error)
+
 
 def build_client(config: Settings, sessionmaker: async_sessionmaker) -> ShopClient:
     """`config` is kept for the next steps (payments); the prototype needs only the database."""
@@ -36,5 +54,13 @@ def build_client(config: Settings, sessionmaker: async_sessionmaker) -> ShopClie
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def start(interaction: discord.Interaction) -> None:
         await guarded(interaction, handle_start(interaction, sessionmaker))
+
+    @client.tree.command(
+        name="panel", description="Поставить меню магазина с кнопками в этот канал"
+    )
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
+    async def panel(interaction: discord.Interaction) -> None:
+        await guarded(interaction, handle_panel(interaction, sessionmaker))
 
     return client
