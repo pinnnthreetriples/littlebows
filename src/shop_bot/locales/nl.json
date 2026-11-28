@@ -194,6 +194,9 @@
     "Введите промокод": "Voer de promocode in",
     "✅ Оплата принята. Заказ придёт вам в личные сообщения в течение минуты. Если его нет, откройте личные сообщения от участников сервера.": "✅ Betaling ontvangen. Je bestelling komt binnen een minuut in je privéberichten. Komt hij niet aan, sta dan privéberichten van serverleden toe.",
     "{title}\n💲 {price}": "{title}\n💲 {price}",
-    "🎬 Видео отправлено вам в личные сообщения.": "🎬 De video is naar je privéberichten gestuurd."
+    "🎬 Видео отправлено вам в личные сообщения.": "🎬 De video is naar je privéberichten gestuurd.",
+    "Игры пока не настроены.": "De spellen zijn nog niet ingesteld.",
+    "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "De link is verlopen of al gebruikt. Open de spellen opnieuw in Discord.",
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Pogingen koop je in de Discord-bot: onderdeel «🎟 Pogingen kopen»."
   }
 }

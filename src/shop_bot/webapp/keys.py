@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.stars_bot import StarsBot
+from shop_bot.webapp.discord_login import UsedLinks
 
 CONFIG = web.AppKey("config", Settings)
 MAKER = web.AppKey("sessionmaker", async_sessionmaker)
@@ -17,6 +18,7 @@ STARS = web.AppKey("stars", StarsBot)
 TASKS = web.AppKey("tasks", set[asyncio.Task])
 # A prize waits for its page to show it: (user, order) → set when the page says so.
 REVEALS = web.AppKey("reveals", dict[tuple[int, int], asyncio.Event])
+USED_LINKS = web.AppKey("used_links", UsedLinks)
 UOW = web.RequestKey("uow", Uow)
 USER_ID = web.RequestKey("user_id", int)
 IS_ADMIN = web.RequestKey("is_admin", bool)

@@ -18,6 +18,7 @@ from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
+from shop_bot.services.identity import is_discord
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.keys import (
     BOT,
@@ -36,6 +37,7 @@ logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 PAY_METHODS = ("stars", "cryptobot")  # in the order the page offers them
 BAD_REQUEST = mark("Некорректный запрос.")
+BUY_IN_DISCORD = mark("Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».")
 
 
 async def body_of(request: web.Request) -> dict[str, Any]:
@@ -145,6 +147,8 @@ async def post_buy_tries(request: web.Request) -> web.Response:
     count, method = _int(body.get("count")), body.get("method")
     if count is None or not isinstance(method, str):
         raise Notice(t(BAD_REQUEST))
+    if is_discord(user_id):  # Stars and CryptoBot are Telegram's; Discord pays in the bot
+        raise Notice(t(BUY_IN_DISCORD))
     cooldown("web_buy", user_id)
     app = request.app
     invoice = await open_invoice(uow, app[CONFIG], user_id, KEY, count, method, app[STARS].bot)

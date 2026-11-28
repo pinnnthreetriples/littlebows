@@ -10,6 +10,7 @@ from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import t, using
 from shop_bot.services.render import Rendered
+from shop_bot.webapp import discord_login as login
 from tests.handlers.harness import TEST_TOKEN
 
 USER = 7
@@ -165,11 +166,37 @@ async def test_tries_pack_opens_the_payment_screen(uow: Uow) -> None:
     assert isinstance(bad, Notice) and bad.text != t(SOON)
 
 
-async def test_games_and_play_are_soon(uow: Uow) -> None:
+async def test_games_without_the_web_app_say_they_are_not_set_up(uow: Uow) -> None:
     user = await make_user(uow)
-    with using("ru"):
-        assert await screen_for(uow, ("nav", "games", 0), user) == Notice(t(SOON))
-        assert await screen_for(uow, ("sys", "play", 0), user) == Notice(t(SOON))
+    for config in (None, Settings(bot_token=TEST_TOKEN, webapp_url="")):
+        reply = await screen_for(uow, ("nav", "games", 0), user, config)
+        assert isinstance(reply, Rendered)
+        assert "Игры пока не настроены." in reply.text
+        assert not [b for b in buttons(reply) if b.web_app or b.url or b.callback == "s:tries:0"]
+
+
+async def test_games_wait_for_a_playable_game(uow: Uow) -> None:
+    user = await make_user(uow)
+    reply = await screen_for(uow, ("sys", "play", 0), user, CONFIG)
+    assert isinstance(reply, Rendered) and "Игры скоро появятся" in reply.text
+    assert not [b for b in buttons(reply) if b.url]
+
+
+async def test_games_open_the_web_app_with_a_one_time_login_link(uow: Uow) -> None:
+    user = await make_user(uow)
+    await sell_videos(uow)
+    game = await uow.games.game_by_kind("wheel")
+    assert game is not None
+    game.enabled = True
+    games_config = Settings(bot_token=TEST_TOKEN, webapp_url="https://games.test")
+    reply = await screen_for(uow, ("nav", "games", 0), user, games_config)
+    assert isinstance(reply, Rendered)
+    (play,) = [b for b in buttons(reply) if b.url]
+    assert play.url is not None and play.url.startswith("https://games.test/auth/discord?t=")
+    token = play.url.split("?t=")[1]
+    assert login.verify(TEST_TOKEN, login.LINK, token).user_id == USER
+    assert "s:tries:0" in callbacks(reply) and "Попыток на счёте: 0" in reply.text
+    fits_discord(reply)
 
 
 async def test_luck_reminder_switches(uow: Uow) -> None:

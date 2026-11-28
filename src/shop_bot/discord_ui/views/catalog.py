@@ -5,20 +5,23 @@ Every button that leads into payment opens the payment screen (views/pay.py). Th
 dollars: Stars are Telegram's."""
 
 from shop_bot.discord_ui.ctx import Ctx
-from shop_bot.discord_ui.reply import SOON, ModalInput, ModalSpec, Notice, Reply
+from shop_bot.discord_ui.reply import ModalInput, ModalSpec, Notice, Reply
 from shop_bot.discord_ui.views.pay import open_payment
 from shop_bot.discord_ui.views.registry import dmodal, dview
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services import tariffs, videos
+from shop_bot.services.games.buttons import PLAY
+from shop_bot.services.games.pool import any_playable
 from shop_bot.services.games.reminder import REMINDER_OFF, REMINDER_ON
 from shop_bot.services.games.tries import KEY as TRIES_KEY
 from shop_bot.services.games.tries import terms as tries_terms
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.pricing import usd
-from shop_bot.services.render import Rows
+from shop_bot.services.render import BtnSpec, Rows
 from shop_bot.services.screens import compose
 from shop_bot.services.tariff_texts import name_of
+from shop_bot.webapp.discord_login import login_url
 
 CONFIRM = "video_confirm"
 CUSTOM = "video_count"  # the modal of «✍️ Своё количество»
@@ -27,6 +30,9 @@ BUY_TRIES = "tries_buy"
 COUNT_LABEL = mark("Количество видео")
 NOT_A_NUMBER = mark("Отправьте количество числом, например 4.")
 NOT_SET_UP = mark("Этот раздел пока не настроен.")
+GAMES_NOT_SET_UP = mark("Игры пока не настроены.")
+GAMES_SOON = mark("Игры скоро появятся")
+TRIES_BUTTON = "sys:tries"
 MAX_DIGITS = 6
 
 
@@ -121,10 +127,26 @@ async def buy_tries_view(ctx: Ctx) -> Reply:
     return await at_payment(ctx, TRIES_KEY, ctx.arg)
 
 
+async def _tries_line(ctx: Ctx) -> str:
+    user = await ctx.uow.users.get(ctx.user.id)
+    return t("Попыток на счёте: {count}", count=user.tries_balance) if user else ""
+
+
 @dview("games", "play")
 async def games_view(ctx: Ctx) -> Reply:
-    """The games are a Telegram Mini App: Discord opens them in a later package."""
-    return Notice(t(SOON))
+    """The «Играть» button is a one-time login link to the web app (webapp/discord_login.py);
+    without the app's address or a playable game there is no button and nothing to buy tries for."""
+    config = ctx.config
+    if config is None or not config.webapp_url:
+        tail = t(GAMES_NOT_SET_UP)
+    elif not await any_playable(ctx.uow, ctx.user.id):
+        tail = t(GAMES_SOON)
+    else:
+        token = config.bot_token.get_secret_value()
+        link = login_url(config.webapp_url, token, ctx.user.id)
+        slots = {"play": [[BtnSpec(t(PLAY), url=link, style="success")]]}
+        return await compose(ctx.uow, "games", slots=slots, tail=await _tries_line(ctx))
+    return await compose(ctx.uow, "games", tail=tail, hide=frozenset({TRIES_BUTTON}))
 
 
 async def _switch(ctx: Ctx, wanted: bool) -> Reply:
