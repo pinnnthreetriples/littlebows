@@ -16,7 +16,7 @@ from aiogram.exceptions import TelegramAPIError
 from shop_bot.discord_ui.admin.fit import finalize
 from shop_bot.discord_ui.admin.gate import check, refusal
 from shop_bot.discord_ui.admin.lists import admins_list
-from shop_bot.discord_ui.admin.runtime import edit_lang, has_bot, tg_ctx
+from shop_bot.discord_ui.admin.runtime import NEEDS_TELEGRAM, NoTelegram, edit_lang, has_bot, tg_ctx
 from shop_bot.discord_ui.ctx import Ctx
 from shop_bot.discord_ui.reply import ModalInput, ModalSpec, Notice, Reply
 from shop_bot.discord_ui.views.registry import dmodal
@@ -54,6 +54,8 @@ class Form:
     placeholder: str
     paragraph: bool = False  # a multi-line box
     length: int = 64
+    required: bool = True
+    arg_key: str = ""  # the pending value the modal carries as its arg
 
 
 FORMS = {
@@ -61,10 +63,16 @@ FORMS = {
     "user_videos": Form("Выдать видео", "Сколько видео выдать", "число, например 3"),
     "user_tries": Form("Выдать попытки", "Сколько попыток выдать", "число, например 5"),
     "admin_add": Form("Новый админ", "ID или @тег", "он должен хотя бы раз открыть магазин"),
-    "promo_field.code": Form("Промокод", "Код", "3–32 знака: буквы, цифры, - и _"),
-    "promo_field.percent": Form("Скидка", "Процент скидки", "целое число от 1 до 100"),
-    "promo_field.uses": Form("Использований", "Сколько раз всего", "число от 1"),
-    "promo_field.expiry": Form("Срок действия", "Дата окончания", "например 31.12.2026"),
+    "promo_field.code": Form(
+        "Промокод", "Код", "3–32 знака: буквы, цифры, - и _", arg_key="item_id"
+    ),
+    "promo_field.percent": Form(
+        "Скидка", "Процент скидки", "целое число от 1 до 100", arg_key="item_id"
+    ),
+    "promo_field.uses": Form("Использований", "Сколько раз всего", "число от 1", arg_key="item_id"),
+    "promo_field.expiry": Form(
+        "Срок действия", "Дата окончания", "например 31.12.2026", arg_key="item_id"
+    ),
     "screen_text": Form(
         "Текст экрана",
         "Новый текст",
@@ -75,7 +83,7 @@ FORMS = {
     "button_text": Form("Текст кнопки", "Надпись, до 64 знаков", "«-» — только иконка"),
     "button_url": Form("Ссылка кнопки", "Ссылка", "https://…, t.me/… или @username", length=200),
     "look_text": Form("Текст кнопки", "Надпись, до 64 знаков", "«-» — вернуть стандартную"),
-    "setting": Form("Настройка", "Новое значение", "", paragraph=True, length=512),
+    "setting": Form("Настройка", "Новое значение", "", paragraph=True, length=512, required=False),
     "cloud_login": Form(
         "Облако Mail.ru", "Логин", "полный адрес, например shop@mail.ru", length=100
     ),
@@ -83,10 +91,16 @@ FORMS = {
 }
 
 
+# A kind that is several forms by one of its values: the wizard's step, a price setting.
+SPLIT = {"promo_field": "field"}
+
+
 def _arg(kind: str, pending: dict[str, Any]) -> int:
     """The one number a modal carries: what its submit is about."""
     if "arg" in pending:
         return int(pending["arg"])
+    if kind in FORMS and FORMS[kind].arg_key:
+        return int(pending[FORMS[kind].arg_key])
     if kind in ("user_videos", "user_tries"):
         return int(pending["user_id"])
     if kind == "look_text":  # the screen it was opened from and the look's place in LOOKS
@@ -99,9 +113,8 @@ def _arg(kind: str, pending: dict[str, Any]) -> int:
 def spec_for(pending: dict[str, Any]) -> ModalSpec | None:
     """The modal that asks what the panel waits for; None for an input Discord has no form for."""
     kind = str(pending.get("kind"))
-    if kind == "promo_field":
-        kind = f"promo_field.{pending.get('field')}"  # the wizard's step: code, percent, uses…
-        pending = {**pending, "arg": int(pending.get("item_id", 0))}
+    if kind in SPLIT:
+        kind = f"{kind}.{pending.get(SPLIT[kind])}"
     form = FORMS.get(kind)
     if form is None:
         return None
@@ -112,7 +125,7 @@ def spec_for(pending: dict[str, Any]) -> ModalSpec | None:
         form.placeholder or None,
         max_length=form.length,
         paragraph=form.paragraph,
-        required=kind != "setting",  # an empty description is a value
+        required=form.required,
         default=str(shown) if shown else None,
     )
     title = str(pending.get("title") or form.title)
@@ -143,6 +156,8 @@ def form(kind: str) -> Callable[[Work], Callable[[Ctx, dict[str, str]], Awaitabl
                 return Notice(f"{notice}\n{RETRY}")
             except ValueError:
                 return Notice(f"Не получилось разобрать значение. {RETRY}")
+            except NoTelegram:
+                return Notice(NEEDS_TELEGRAM)
 
         dmodal(PREFIX + kind)(handler)
         return handler

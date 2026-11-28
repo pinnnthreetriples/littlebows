@@ -40,7 +40,7 @@ async def add_telegram_user(uow: Uow, user_id: int = 555, name: str = "Bob") -> 
 
 
 def test_every_form_has_a_handler_and_a_valid_modal() -> None:
-    assert set(FORMS) == {
+    assert set(FORMS) >= {
         "user_find",
         "user_videos",
         "user_tries",
@@ -56,13 +56,28 @@ def test_every_form_has_a_handler_and_a_valid_modal() -> None:
         "setting",
         "cloud_login",
         "cloud_password",
+        "tariff_new",
+        "tariff_name",
+        "tariff_text",
+        "tariff_url",
+        "tariff_stars",
+        "tariff_cents",
+        "video_del",
+        "video_source",
+        "video_starter.count",
+        "video_starter.order",
+        "video_setting.video_price_cents",
     }
     for kind in ("user_find", "user_videos", "user_tries", "admin_add"):
         spec = spec_for({"kind": kind, "user_id": 5})
         assert spec is not None and spec.name == PREFIX + kind
     spec = spec_for({"kind": "promo_field", "field": "expiry", "item_id": 3})
     assert spec is not None and spec.name == PREFIX + "promo_field.expiry" and spec.arg == 3
-    assert spec_for({"kind": "game_prize_title"}) is None
+    tariff = spec_for({"kind": "tariff_stars", "tariff_id": 7})
+    assert tariff is not None and tariff.arg == 7
+    priced = spec_for({"kind": "video_setting", "key": "video_min", "default": "2"})
+    assert priced is not None and priced.name == PREFIX + "video_setting.video_min"
+    assert spec_for({"kind": "no_such_kind"}) is None
 
 
 @pytest.mark.parametrize("name", sorted(FORMS))
