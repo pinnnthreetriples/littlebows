@@ -78,8 +78,8 @@ async def test_start_in_guild_is_ephemeral_and_shows_main_after_language(session
 async def test_banned_user_is_refused_on_start_and_click(sessionmaker) -> None:
     async with sessionmaker() as session:
         uow = Uow(session)
-        user, _ = await uow.discord_users.touch(42, "ann", "Ann", "en-US")
-        user.banned = True
+        await uow.discord_users.touch(42, "ann", "Ann", "en-US")
+        await uow.users.set_banned(42, True)
         await uow.commit()
     i = fake()
     await handlers.handle_start(i, sessionmaker)
@@ -210,8 +210,8 @@ async def test_dm_text_opens_the_menu(sessionmaker) -> None:
 async def test_dm_keeps_known_locale_and_refuses_banned(sessionmaker) -> None:
     async with sessionmaker() as session:
         uow = Uow(session)
-        user, _ = await uow.discord_users.touch(42, "ann", "Ann", "de")
-        user.banned = True
+        await uow.discord_users.touch(42, "ann", "Ann", "de")
+        await uow.users.set_banned(42, True)
         await uow.commit()
     message = dm()
     await handlers.handle_dm(message, sessionmaker)
