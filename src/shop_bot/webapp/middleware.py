@@ -8,7 +8,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, guess, mark, t, using
-from shop_bot.webapp.auth import InitDataError, validate_init_data
+from shop_bot.webapp import discord_login
+from shop_bot.webapp.auth import InitDataError, WebUser, validate_init_data
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
@@ -24,9 +25,15 @@ def _notice(message: str, status: int = 400) -> web.Response:
     return web.json_response({"error": "notice", "message": message}, status=status)
 
 
-def _init_data(request: web.Request) -> str:
+def _web_user(request: web.Request, bot_token: str) -> WebUser:
+    """Who is asking: a Telegram initData (`tma `) or a session of the Discord login (`dcs `)."""
     header = request.headers.get("Authorization", "")
-    return header[len(SCHEME) :] if header.startswith(SCHEME) else ""
+    if header.startswith(discord_login.SCHEME):
+        session = header[len(discord_login.SCHEME) :]
+        claims = discord_login.verify(bot_token, discord_login.SESSION, session)
+        return WebUser(claims.user_id, "", None, None)
+    init_data = header[len(SCHEME) :] if header.startswith(SCHEME) else ""
+    return validate_init_data(init_data, bot_token)
 
 
 @web.middleware
@@ -36,7 +43,7 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
     app = request.app
     token = app[CONFIG].bot_token.get_secret_value()
     try:
-        web_user = validate_init_data(_init_data(request), token)
+        web_user = _web_user(request, token)
     except InitDataError:
         with using(BASE):
             return web.json_response(

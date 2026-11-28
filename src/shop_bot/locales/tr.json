@@ -194,6 +194,9 @@
     "Введите промокод": "Promosyon kodunu girin",
     "✅ Оплата принята. Заказ придёт вам в личные сообщения в течение минуты. Если его нет, откройте личные сообщения от участников сервера.": "✅ Ödeme alındı. Siparişiniz bir dakika içinde özel mesajlarınıza gelecek. Gelmezse sunucu üyelerinden gelen özel mesajlara izin verin.",
     "{title}\n💲 {price}": "{title}\n💲 {price}",
-    "🎬 Видео отправлено вам в личные сообщения.": "🎬 Video özel mesajlarınıza gönderildi."
+    "🎬 Видео отправлено вам в личные сообщения.": "🎬 Video özel mesajlarınıza gönderildi.",
+    "Игры пока не настроены.": "Oyunlar henüz ayarlanmadı.",
+    "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "Bağlantının süresi doldu veya zaten kullanıldı. Oyunları Discord'dan yeniden açın.",
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Denemeler Discord botunda satın alınır: «🎟 Deneme satın al» bölümü."
   }
 }

@@ -194,6 +194,9 @@
     "Введите промокод": "Inserisci il codice promo",
     "✅ Оплата принята. Заказ придёт вам в личные сообщения в течение минуты. Если его нет, откройте личные сообщения от участников сервера.": "✅ Pagamento ricevuto. Il tuo ordine arriverà nei messaggi privati entro un minuto. Se non arriva, consenti i messaggi privati dai membri del server.",
     "{title}\n💲 {price}": "{title}\n💲 {price}",
-    "🎬 Видео отправлено вам в личные сообщения.": "🎬 Il video è stato inviato ai tuoi messaggi privati."
+    "🎬 Видео отправлено вам в личные сообщения.": "🎬 Il video è stato inviato ai tuoi messaggi privati.",
+    "Игры пока не настроены.": "I giochi non sono ancora configurati.",
+    "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "Il link è scaduto o è già stato usato. Apri di nuovo i giochi su Discord.",
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "I tentativi si acquistano nel bot di Discord: sezione «🎟 Acquista tentativi»."
   }
 }
