@@ -48,7 +48,7 @@ async def known_user(sessionmaker, lang: str | None = "en", banned: bool = False
         uow = Uow(session)
         user, _ = await uow.discord_users.touch(42, "ann", "Ann", "en-US")
         user.lang = lang
-        user.banned = banned
+        await uow.users.set_banned(42, banned)
         await uow.commit()
 
 
