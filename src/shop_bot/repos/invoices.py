@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.video_delivery import VideoDelivery
 
 # Money that really arrives is honoured even on an invoice that expired or was cancelled.
@@ -48,18 +48,18 @@ class InvoiceRepo:
 
     async def live_with_promo(self, user_id: int, code: str) -> list[Invoice]:
         """The user's invoices with `code` that can still be paid at a discount: unpaid ones, and
-        cancelled CryptoBot ones (cancelled means "not deleted at the provider yet", so a payment
+        cancelled crypto ones (cancelled means "not deleted at the provider yet", so a payment
         may still arrive; a cancelled Stars invoice is refused at pre-checkout)."""
         live = or_(
             Invoice.status == "pending",
-            and_(Invoice.status == "cancelled", Invoice.method == "cryptobot"),
+            and_(Invoice.status == "cancelled", Invoice.method.in_(CRYPTO_METHODS)),
         )
         stmt = select(Invoice).where(Invoice.user_id == user_id, Invoice.promo_code == code, live)
         return list((await self.session.scalars(stmt.order_by(Invoice.id))).all())
 
     async def pending_crypto(self) -> list[Invoice]:
         stmt = select(Invoice).where(
-            Invoice.method == "cryptobot",
+            Invoice.method.in_(CRYPTO_METHODS),
             Invoice.status.in_(POLLED),
             Invoice.external_id.is_not(None),
         )

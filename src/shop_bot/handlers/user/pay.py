@@ -6,34 +6,26 @@ opens its payment screen with `pay_screen` (see services/payables.py)."""
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.handlers.context import Ctx, open_view, view
-from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.payments.errors import PaymentError
 from shop_bot.services import throttle
 from shop_bot.services.checkout import open_free, open_invoice, provider
 from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import check_crypto, deliver
-from shop_bot.services.i18n import mark, t
-from shop_bot.services.lifetime import minutes_left, utc_now
-from shop_bot.services.pay_screen import CHECK_BUTTON, payment_screen
-from shop_bot.services.payables import pay_arg, unpack_arg
-from shop_bot.services.pricing import usd
+from shop_bot.services.i18n import t
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.pay_screen import (
+    CLOSED,
+    NOT_FOUND,
+    NOT_YET,
+    OUTSIDE,
+    PAY_GO,
+    SILENT,
+    payment_screen,
+)
+from shop_bot.services.pay_screen import invoice_screen as build_invoice_screen
+from shop_bot.services.payables import unpack_arg
 from shop_bot.services.purchases import KINDS, kind_by_code
 from shop_bot.services.render import Rendered
-from shop_bot.services.screens import compose, rebind
-
-INVOICE = "pay_invoice"
-PAY_GO = "pay_go"
-NOT_YET = mark("Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.")
-CLOSED = mark("Срок счёта истёк. Выберите способ оплаты ещё раз.")
-SILENT = mark("Платёжная система не отвечает. Проверьте чуть позже.")
-NOT_FOUND = mark("Счёт не найден. Создайте новый.")
-OUTSIDE = mark("Эта кнопка работает только на экране счёта. Откройте оплату заново.")
-
-
-def _minutes_word(n: int) -> str:
-    if n % 100 in range(11, 15) or n % 10 in (0, 5, 6, 7, 8, 9):
-        return "минут"
-    return "минуту" if n % 10 == 1 else "минуты"
 
 
 async def pay_screen(ctx: Ctx, kind_key: str, item: int) -> Rendered:
@@ -44,30 +36,8 @@ async def pay_screen(ctx: Ctx, kind_key: str, item: int) -> Rendered:
     )
 
 
-def _price_text(invoice: Invoice) -> str:
-    return f"⭐ {invoice.stars}" if invoice.method == "stars" else usd(invoice.cents)
-
-
 async def invoice_screen(ctx: Ctx, invoice: Invoice) -> Rendered:
-    """The price and the lifetime are the bot's; the instruction under them is the admin's text."""
-    left = minutes_left(invoice, await ctx.uow.settings.get_int("invoice_minutes"))
-    head = t(
-        "Счёт: {price}.\nСчёт действует {left} {word}.",
-        price=_price_text(invoice),
-        left=left,
-        word=_minutes_word(left),  # Russian plurals; other languages write «min»
-    )
-    arg = pay_arg(KINDS[invoice.kind], invoice.item)
-    hide = frozenset() if invoice.method == "cryptobot" else frozenset({CHECK_BUTTON})
-    rendered = await compose(
-        ctx.uow, INVOICE, arg=arg, head=f"{head}\n\n", hide=hide, admin=ctx.edit_mode
-    )
-    rows = rebind(
-        rendered.rows, SysCb(name=PAY_GO, arg=arg).pack(), callback=None, url=invoice.pay_url
-    )
-    check = SysCb(name="pay_check", arg=arg).pack()
-    rendered.rows = rebind(rows, check, callback=SysCb(name="pay_check", arg=invoice.id).pack())
-    return rendered
+    return await build_invoice_screen(ctx.uow, invoice, ctx.edit_mode)
 
 
 @view("pay_methods")

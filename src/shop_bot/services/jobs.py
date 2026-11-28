@@ -21,6 +21,10 @@ from shop_bot.services.video_delivery import run as send_videos
 
 logger = logging.getLogger(__name__)
 TICK_SECONDS = 30
+PROVIDER_NAMES = {
+    "cryptobot": ("CryptoBot", "в @CryptoBot"),
+    "heleket": ("Heleket", "в кабинете Heleket"),
+}
 _unknown_alerted: set[int] = set()  # invoices the admins were told the provider does not know
 
 
@@ -33,13 +37,14 @@ async def _unknown_at_last_chance(uow: Uow, bot: Bot, config: Settings, invoice:
         await uow.commit()
     elif invoice.id not in _unknown_alerted:
         _unknown_alerted.add(invoice.id)
+        name, where = PROVIDER_NAMES.get(invoice.method, ("Провайдер", "у провайдера"))
         await to_admins(
             uow,
             bot,
             config,
-            f"⚠️ CryptoBot не знает счёт №{invoice.id} ({invoice.kind}, {invoice.item}) от "
+            f"⚠️ {name} не знает счёт №{invoice.id} ({invoice.kind}, {invoice.item}) от "
             f"{await who(uow, invoice.user_id)}, хотя срок его жизни давно прошёл. Бот не закрывает "
-            "его и продолжает спрашивать: проверьте счёт в @CryptoBot вручную.",
+            f"его и продолжает спрашивать: проверьте счёт {where} вручную.",
         )
 
 
@@ -79,7 +84,7 @@ async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
             await uow.commit()
         elif done == "unknown" and last_chance:
             await _unknown_at_last_chance(uow, bot, config, invoice)
-        elif done is None and cancelled:
+        elif done is None and cancelled and client.can_cancel:
             # Still unpaid and still open at the provider: its deletion failed when the buyer
             # left it, so it is tried again (it stays cancelled, and honoured, until it works).
             await close_at_provider(uow, client, invoice)
