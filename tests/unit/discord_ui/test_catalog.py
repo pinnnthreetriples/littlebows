@@ -245,7 +245,9 @@ async def test_archive_lists_links_with_a_url_mark_and_tariffs(uow: Uow) -> None
     assert marks == {"https://example.com/a_b_c", "https://mega.nz/f#k"}
 
 
-async def test_archive_video_button_is_soon(uow: Uow) -> None:
+async def test_archive_video_button_refuses_a_video_that_is_not_yours(uow: Uow) -> None:
     user = await make_user(uow)
     with using("ru"):
-        assert await screen_for(uow, ("sys", "archive_video", 3), user) == Notice(t(SOON))
+        assert await screen_for(uow, ("sys", "archive_video", 3), user) == Notice(
+            t("Этот товар больше недоступен.")
+        )

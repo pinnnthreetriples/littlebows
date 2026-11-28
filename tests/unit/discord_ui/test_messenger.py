@@ -13,12 +13,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.shop import Order
 from shop_bot.discord_ui import messenger as dm
 from shop_bot.repos.uow import Uow
-from shop_bot.services import fulfil, messenger
+from shop_bot.services import discord_video, fulfil, messenger
 from shop_bot.services.games import deliver
 from shop_bot.services.messenger import RetryLater, SendFailed, Unreachable
 from shop_bot.services.notify import to_client
 from shop_bot.services.render import Rendered
-from tests.unit.stars_fakes import CONFIG, archive, invoice, recording_bot, row, sent
+from tests.unit.discord_ui.archive_fakes import Recorder, discord_stock
+from tests.unit.stars_fakes import CONFIG, invoice, recording_bot, row, sent
 
 DC = 1076926540429926470
 TG = 77
@@ -150,9 +151,10 @@ async def test_to_client_reaches_a_discord_user(sessionmaker: async_sessionmaker
 async def test_a_purchase_is_announced_to_a_discord_buyer(
     sessionmaker: async_sessionmaker,
 ) -> None:
-    await archive(sessionmaker)
+    await discord_stock(sessionmaker)
     client = _install(sessionmaker)
-    invoice_id = await invoice(sessionmaker, user_id=DC, status="paid")
+    discord_video.set_sender(Recorder())  # install() put the real one: the archive is not here
+    invoice_id = await invoice(sessionmaker, user_id=DC, status="paid", count=1)
     bot = recording_bot()
     async with sessionmaker() as session:
         assert await fulfil.complete(Uow(session), bot, CONFIG, invoice_id)
@@ -163,9 +165,10 @@ async def test_a_purchase_is_announced_to_a_discord_buyer(
 async def test_a_discord_buyer_with_closed_dms_is_not_retried(
     sessionmaker: async_sessionmaker,
 ) -> None:
-    await archive(sessionmaker)
+    await discord_stock(sessionmaker)
     _install(sessionmaker, [_error(discord.Forbidden, 403)])
-    invoice_id = await invoice(sessionmaker, user_id=DC, status="paid")
+    discord_video.set_sender(Recorder())
+    invoice_id = await invoice(sessionmaker, user_id=DC, status="paid", count=1)
     async with sessionmaker() as session:
         assert await fulfil.complete(Uow(session), recording_bot(), CONFIG, invoice_id)
     assert (await row(sessionmaker, invoice_id)).notified_at is not None

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.discord_ui.admin import runtime
 from shop_bot.discord_ui.admin.command import handle_admin
+from shop_bot.discord_ui.archive_ingest import ArchiveIngest, handle_archive_here
 from shop_bot.discord_ui.ctx import Env, PhotoSource
 from shop_bot.discord_ui.handlers import (
     guarded,
@@ -38,6 +39,7 @@ class ShopClient(discord.Client):
         self.sessionmaker = sessionmaker
         self.env = Env(sessionmaker, config, photos)
         self.tree = app_commands.CommandTree(self)
+        self.archive = ArchiveIngest(sessionmaker)
 
     async def setup_hook(self) -> None:
         await self.tree.sync()
@@ -52,12 +54,21 @@ class ShopClient(discord.Client):
             await guarded(interaction, handle_modal(interaction, self.env))
 
     async def on_message(self, message: discord.Message) -> None:
-        if message.guild is not None or message.author.bot:
+        if message.guild is not None:
+            await self.archive.on_message(message)  # the video archive channel
+            return
+        if message.author.bot:
             return
         try:
             await handle_dm(message, self.env)
         except Exception as error:
             log.exception("discord: answering a direct message failed: %s", error)
+
+    async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
+        await self.archive.on_deleted(payload.channel_id, [payload.message_id])
+
+    async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
+        await self.archive.on_deleted(payload.channel_id, list(payload.message_ids))
 
 
 def build_client(
@@ -82,6 +93,14 @@ def build_client(
     @app_commands.default_permissions(administrator=True)
     async def panel(interaction: discord.Interaction) -> None:
         await guarded(interaction, handle_panel(interaction, env))
+
+    @client.tree.command(
+        name="archive_here", description="Сделать этот закрытый канал архивом видео для продажи"
+    )
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
+    async def archive_here(interaction: discord.Interaction) -> None:
+        await guarded(interaction, handle_archive_here(interaction, env, client.archive))
 
     @client.tree.command(name="admin", description="Админка магазина")
     @app_commands.allowed_installs(guilds=True, users=True)

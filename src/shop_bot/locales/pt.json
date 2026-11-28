@@ -193,6 +193,7 @@
     "Промокод": "Código promocional",
     "Введите промокод": "Digite o código promocional",
     "✅ Оплата принята. Заказ придёт вам в личные сообщения в течение минуты. Если его нет, откройте личные сообщения от участников сервера.": "✅ Pagamento recebido. Seu pedido chegará nas suas mensagens diretas em até um minuto. Se não chegar, permita mensagens diretas de membros do servidor.",
-    "{title}\n💲 {price}": "{title}\n💲 {price}"
+    "{title}\n💲 {price}": "{title}\n💲 {price}",
+    "🎬 Видео отправлено вам в личные сообщения.": "🎬 O vídeo foi enviado para as suas mensagens diretas."
   }
 }

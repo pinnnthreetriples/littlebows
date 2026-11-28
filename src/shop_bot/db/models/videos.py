@@ -48,3 +48,19 @@ class VideoIssue(Base):
     link_id: Mapped[int] = mapped_column(ForeignKey("video_links.id", ondelete="CASCADE"))
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class VideoDiscordSource(Base):
+    """Where a video of the archive lies on Discord: the message in the private archive channel
+    that the buyer's copy is forwarded from. A link without a row here is for Telegram buyers."""
+
+    __tablename__ = "video_discord_sources"
+
+    link_id: Mapped[int] = mapped_column(
+        ForeignKey("video_links.id", ondelete="CASCADE"), primary_key=True
+    )
+    guild_id: Mapped[int] = mapped_column(BigInteger)
+    channel_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    message_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    attachment_filename: Mapped[str] = mapped_column(String(256), default="")
+    size: Mapped[int] = mapped_column(BigInteger, default=0)

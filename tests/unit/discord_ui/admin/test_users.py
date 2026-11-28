@@ -1,6 +1,7 @@
 """Users: the list, the card, the search and what an admin gives."""
 
 from shop_bot.db.models.shop import User
+from shop_bot.db.models.videos import VideoDiscordSource, VideoLink
 from shop_bot.discord_ui.admin.forms import PREFIX
 from shop_bot.discord_ui.layout import MAX_ROWS, ROW_WIDTH, parse_custom_id
 from shop_bot.discord_ui.reply import ModalSpec, Notice
@@ -103,13 +104,20 @@ async def test_give_tries_to_a_discord_user_needs_no_telegram(uow: Uow) -> None:
     assert "Выдано попыток: 3" in text_of(done)
 
 
-async def test_give_videos_to_a_discord_user_waits_for_discord_delivery(uow: Uow) -> None:
+async def test_give_videos_to_a_discord_user_takes_them_from_the_archive_channel(
+    uow: Uow,
+) -> None:
     cfg, owner = config(), await person(uow, OWNER)
     await person(uow, GUEST, "Cleo")
+    link = VideoLink(url="https://discord.com/channels/1/2/3")
+    uow.add(link)
+    await uow.flush()
+    uow.add(VideoDiscordSource(link_id=link.id, guild_id=1, channel_id=2, message_id=3))
+    await uow.commit()
     spec = await modal(uow, owner, cfg, adm("users", "videos", GUEST))
     assert spec.name == PREFIX + "user_videos"
     reply = await submit(uow, owner, cfg, spec, "2")
-    assert isinstance(reply, Notice) and "Discord" in reply.text
+    assert "Выдано видео: 1" in text_of(reply)
 
 
 async def test_give_videos_asks_for_a_number_and_needs_videos(uow: Uow) -> None:

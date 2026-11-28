@@ -119,8 +119,6 @@ async def on_find(tg: TgCtx, _arg: int, text: str) -> Reply:
 @form("user_videos")
 async def on_videos(tg: TgCtx, arg: int, text: str) -> Reply:
     user = await get_user(tg, arg)
-    if is_discord(user.id):
-        return Notice("Выдача видео в Discord подключится вместе с доставкой видео туда.")
     count = parse_videos(text, minimum=1)
     order = await give_videos(tg.uow, user.id, count)
     await tg.uow.commit()  # the videos are the user's before they are sent

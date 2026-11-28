@@ -7,6 +7,8 @@ import discord
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.discord_ui.layout import to_discord
+from shop_bot.discord_ui.ratelimit import retry_after
+from shop_bot.discord_ui.video_sender import install_sender
 from shop_bot.discord_ui.view import to_view
 from shop_bot.repos.uow import Uow
 from shop_bot.services import messenger
@@ -15,13 +17,6 @@ from shop_bot.services.render import Rendered
 
 log = logging.getLogger(__name__)
 MAX_RETRY_WAIT = 30.0
-
-
-def _retry_after(error: discord.HTTPException) -> float:
-    try:
-        return float(error.response.headers.get("Retry-After") or 1.0)
-    except (AttributeError, TypeError, ValueError):
-        return 1.0
 
 
 class DiscordMessenger:
@@ -38,6 +33,14 @@ class DiscordMessenger:
             self._dms[user_id] = channel
             await self._remember(user_id, channel.id)
         return channel
+
+    async def dm(self, user_id: int) -> discord.DMChannel:
+        """The private chat with the user (opened and remembered on first use)."""
+        return await self._channel(user_id)
+
+    def forget(self, user_id: int) -> None:
+        """Drops the cached chat: the next message opens it again."""
+        self._dms.pop(user_id, None)
 
     async def _remember(self, user_id: int, channel_id: int) -> None:
         try:
@@ -59,7 +62,7 @@ class DiscordMessenger:
             except discord.HTTPException as error:
                 if error.status != 429:
                     raise
-                await asyncio.sleep(min(_retry_after(error), MAX_RETRY_WAIT))
+                await asyncio.sleep(min(retry_after(error), MAX_RETRY_WAIT))
                 await self._post(user_id, screen)
         except (discord.Forbidden, discord.NotFound) as error:  # DMs closed (50007) or no account
             self._dms.pop(user_id, None)
@@ -75,4 +78,5 @@ def install(client: discord.Client, sessionmaker: async_sessionmaker) -> Discord
     """Makes the services' messages reach Discord users through `client`."""
     sender = DiscordMessenger(client, sessionmaker)
     messenger.set_discord(sender)
+    install_sender(client, sender)
     return sender

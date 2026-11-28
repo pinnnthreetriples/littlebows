@@ -9,10 +9,14 @@ from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.video_aliases import normalize, remember, targets
 from shop_bot.repos.video_capture import capture
+from shop_bot.repos.video_discord import capture as capture_discord
+from shop_bot.repos.video_discord import deliverable, retire
 from shop_bot.repos.video_history import received
 from shop_bot.repos.video_removal import protect_starter_items
 from shop_bot.repos.video_starter import classify_sources
 from shop_bot.services.channel_posts import ChannelVideo
+from shop_bot.services.discord_archive import DiscordVideo
+from shop_bot.services.identity import Platform, platform_of
 
 
 class VideoRepo:
@@ -22,14 +26,27 @@ class VideoRepo:
     async def capture(self, post: ChannelVideo) -> bool:
         return await capture(self.session, post)
 
+    async def capture_discord(self, video: DiscordVideo) -> bool:
+        return await capture_discord(self.session, video)
+
+    async def retire_discord(self, channel_id: int, message_ids: list[int]) -> int:
+        return await retire(self.session, channel_id, message_ids)
+
     async def get(self, link_id: int) -> VideoLink | None:
         return await self.session.get(VideoLink, link_id)
 
-    async def count(self, user_id: int | None = None) -> int:
+    async def count(self, user_id: int | None = None, platform: Platform | None = None) -> int:
+        """Videos on sale for `platform`: by default the messenger of `user_id`, Telegram for
+        nobody in particular."""
+        platform = platform or (platform_of(user_id) if user_id is not None else "tg")
         stmt = (
             select(func.count())
             .select_from(VideoLink)
-            .where(VideoLink.active.is_(True), VideoLink.starter_only.is_(False))
+            .where(
+                VideoLink.active.is_(True),
+                VideoLink.starter_only.is_(False),
+                deliverable(platform),
+            )
         )
         if user_id is not None:
             stmt = stmt.where(VideoLink.id.not_in(_pending_starter_ids(user_id)))
@@ -109,9 +126,12 @@ class VideoRepo:
         )
         return int(getattr(result, "rowcount", 0) or 0)
 
-    async def pick(self, user_id: int, count: int) -> list[VideoLink]:
+    async def pick(
+        self, user_id: int, count: int, platform: Platform | None = None
+    ) -> list[VideoLink]:
         """`count` videos for the buyer: random ones they never got; when the archive runs
-        short, the ones they got longest ago."""
+        short, the ones they got longest ago. Only videos their messenger can deliver."""
+        platform = platform or platform_of(user_id)
         # Take SQLite's writer lock before reading history, including across bot processes.
         await self.session.execute(update(User).where(User.id == user_id).values(id=User.id))
         had = select(VideoIssue.link_id).where(VideoIssue.user_id == user_id)
@@ -120,6 +140,7 @@ class VideoRepo:
             .where(
                 VideoLink.active.is_(True),
                 VideoLink.starter_only.is_(False),
+                deliverable(platform),
                 VideoLink.id.not_in(had),
                 VideoLink.id.not_in(_pending_starter_ids(user_id)),
             )
@@ -140,6 +161,7 @@ class VideoRepo:
                 .where(
                     VideoLink.active.is_(True),
                     VideoLink.starter_only.is_(False),
+                    deliverable(platform),
                     VideoLink.id.not_in(_pending_starter_ids(user_id)),
                 )
                 .order_by(seen.c.last)

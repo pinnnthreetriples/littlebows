@@ -42,7 +42,7 @@ def _pairs(buttons: list, size: int = 2) -> Rows:
 @dview("videos")
 async def videos_view(ctx: Ctx) -> Reply:
     starter, _ = await ctx.uow.video_starter.candidate(ctx.user.id)
-    if not await ctx.uow.videos.count() and not starter:  # nothing to sell yet
+    if not await ctx.uow.videos.count(ctx.user.id) and not starter:  # nothing to sell yet
         return await compose(ctx.uow, "videos_soon")
     options = (await videos.terms(ctx.uow)).options
     buttons = [

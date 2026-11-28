@@ -67,13 +67,14 @@ async def test_a_purchase_from_payment_to_the_message_in_the_dms(
     provider.status = "paid"
     paid = await press(sessionmaker, check)
     assert isinstance(paid, Notice) and "личные сообщения" in paid.text
-    assert (await row(sessionmaker, 1)).status == "delivered"
+    assert (await row(sessionmaker, 1)).status == "delivering"  # the video is forwarded next
     again = await press(sessionmaker, check)  # a second tap gives nothing twice
     assert isinstance(again, Notice) and "личные сообщения" in again.text
 
     await tick(recording_bot(), sessionmaker, CONFIG)
     assert [user for user, _ in sender.sent] == [BUYER]
-    assert "https://example.com/v" in sender.sent[0][1].text
+    assert (await row(sessionmaker, 1)).status == "delivered"
+    assert "discord.com" not in sender.sent[0][1].text  # the video itself went to the DMs
     assert (await row(sessionmaker, 1)).notified_at is not None
     await tick(recording_bot(), sessionmaker, CONFIG)
     assert len(sender.sent) == 1
@@ -199,7 +200,7 @@ async def test_a_free_purchase_is_given_once_and_sent_to_the_dms(
     done = await press(sessionmaker, action)
     assert isinstance(done, Notice) and "личные сообщения" in done.text
     stored = await row(sessionmaker, 1)
-    assert (stored.method, stored.status, stored.cents) == ("promo", "delivered", 0)
+    assert (stored.method, stored.status, stored.cents) == ("promo", "delivering", 0)
     second = await press(sessionmaker, action)  # the code is taken: nothing more is given
     assert isinstance(second, Notice) and second != done
     assert provider.created == []

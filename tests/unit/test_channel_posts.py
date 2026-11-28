@@ -46,7 +46,9 @@ async def test_goods_screen_copies_channel_posts_with_protection(
     sessionmaker: async_sessionmaker,
     monkeypatch,
 ) -> None:
-    ticks, start = count(), utc_now()
+    # The queued row is due at CURRENT_TIMESTAMP (whole seconds, taken after this line): start
+    # ahead of it, or a second boundary crossed on a slow machine leaves the row not yet due.
+    ticks, start = count(), utc_now() + timedelta(minutes=1)
     monkeypatch.setattr(
         video_delivery, "utc_now", lambda: start + timedelta(seconds=next(ticks) * 2)
     )

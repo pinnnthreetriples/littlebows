@@ -1,11 +1,17 @@
-"""Fixtures of the Discord payment tests (see pay_fakes.py)."""
+"""Fixtures of the Discord tests: the payment fakes (see pay_fakes.py), no leaked video sender."""
 
 from collections.abc import Iterator
 
 import pytest
 
-from shop_bot.services import checkout, messenger
+from shop_bot.services import checkout, discord_video, messenger
 from tests.unit.discord_ui.pay_fakes import FakeProvider, FakeSender
+
+
+@pytest.fixture(autouse=True)
+def no_sender() -> Iterator[None]:
+    yield
+    discord_video.set_sender(None)
 
 
 @pytest.fixture

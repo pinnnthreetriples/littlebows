@@ -193,6 +193,7 @@
     "Промокод": "Promocode",
     "Введите промокод": "Voer de promocode in",
     "✅ Оплата принята. Заказ придёт вам в личные сообщения в течение минуты. Если его нет, откройте личные сообщения от участников сервера.": "✅ Betaling ontvangen. Je bestelling komt binnen een minuut in je privéberichten. Komt hij niet aan, sta dan privéberichten van serverleden toe.",
-    "{title}\n💲 {price}": "{title}\n💲 {price}"
+    "{title}\n💲 {price}": "{title}\n💲 {price}",
+    "🎬 Видео отправлено вам в личные сообщения.": "🎬 De video is naar je privéberichten gestuurd."
   }
 }

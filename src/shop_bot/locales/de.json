@@ -193,6 +193,7 @@
     "Промокод": "Gutscheincode",
     "Введите промокод": "Gutscheincode eingeben",
     "✅ Оплата принята. Заказ придёт вам в личные сообщения в течение минуты. Если его нет, откройте личные сообщения от участников сервера.": "✅ Zahlung eingegangen. Deine Bestellung kommt innerhalb einer Minute in deinen Direktnachrichten an. Falls nicht, erlaube Direktnachrichten von Servermitgliedern.",
-    "{title}\n💲 {price}": "{title}\n💲 {price}"
+    "{title}\n💲 {price}": "{title}\n💲 {price}",
+    "🎬 Видео отправлено вам в личные сообщения.": "🎬 Das Video wurde dir per Direktnachricht geschickt."
   }
 }

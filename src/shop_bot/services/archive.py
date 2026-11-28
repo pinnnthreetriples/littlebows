@@ -12,6 +12,7 @@ from datetime import datetime
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_archive import items
 from shop_bot.services.channel_posts import is_telegram_url
+from shop_bot.services.discord_archive import parse_jump
 from shop_bot.services.i18n import mark
 from shop_bot.services.tariffs import purchase_name
 
@@ -40,7 +41,7 @@ Source = Callable[[Uow, int], Awaitable[list[Entry]]]
 async def _videos(uow: Uow, user_id: int) -> list[Entry]:
     return [
         Entry("", video.at, issue_id=video.issue_id)
-        if video.file_id or is_telegram_url(video.url)
+        if video.file_id or is_telegram_url(video.url) or parse_jump(video.url)
         else Entry(video.url, video.at)
         for video in await items(uow.session, user_id)
     ]
