@@ -44,7 +44,7 @@ def dm(author_id: int = 42, *, bot: bool = False, guild: object = None) -> Simpl
     return SimpleNamespace(
         author=SimpleNamespace(id=author_id, name="ann", global_name=None, bot=bot),
         guild=guild,
-        channel=SimpleNamespace(send=AsyncMock()),
+        channel=SimpleNamespace(id=1, send=AsyncMock()),
     )
 
 

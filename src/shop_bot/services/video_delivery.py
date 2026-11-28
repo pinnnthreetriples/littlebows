@@ -1,6 +1,7 @@
 """Persistent per-video delivery. Ambiguous network outcomes require reconciliation."""
 
 import logging
+import math
 from datetime import timedelta
 from uuid import uuid4
 
@@ -18,11 +19,14 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.redact import mask
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_delivery import UNKNOWN_OUTCOME
+from shop_bot.services.discord_video import AmbiguousSend
+from shop_bot.services.discord_video import send as send_discord
 from shop_bot.services.errors import Notice
 from shop_bot.services.external_video import send as send_external
 from shop_bot.services.external_video import uses_slot as external_slot
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.messenger import RetryLater, SendFailed, Unreachable
 from shop_bot.services.notify import to_admins
 from shop_bot.services.video_media import send as send_video
 
@@ -36,10 +40,13 @@ class DeliveryPending(Notice):
 
 async def _attempt(uow: Uow, bot: Bot, row: VideoDelivery, user_id: int, token: str) -> None:
     try:
-        sender = send_external if row.media_kind == "external" else send_video
-        message_id = await sender(bot, uow, row, user_id)
-    except TelegramRetryAfter as error:
-        await _failed(uow, row, token, str(error), max(1, error.retry_after))
+        message_id = await _sender(row)(bot, uow, row, user_id)
+    except (TelegramRetryAfter, RetryLater) as error:
+        await _failed(uow, row, token, str(error), max(1, math.ceil(error.retry_after)))
+    except AmbiguousSend as error:  # Discord: the request may have gone through
+        await _failed(uow, row, token, str(error), 30, uncertain=True)
+    except (Unreachable, SendFailed) as error:  # Discord: DMs closed, or a passing failure
+        await _failed(uow, row, token, str(error), min(3600, 30 * 2 ** min(row.attempts, 7)))
     except (TelegramNetworkError, TelegramServerError, TimeoutError, OSError) as error:
         await _failed(
             uow,
@@ -58,6 +65,12 @@ async def _attempt(uow: Uow, bot: Bot, row: VideoDelivery, user_id: int, token: 
         await _succeeded(uow, row, token, message_id)
     await uow.deliveries.complete(row.order_id)
     await uow.commit()
+
+
+def _sender(row: VideoDelivery):
+    if row.media_kind == "external":
+        return send_external
+    return send_discord if row.media_kind == "discord" else send_video
 
 
 async def _succeeded(uow: Uow, row: VideoDelivery, token: str, message_id: int | None) -> None:

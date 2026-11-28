@@ -4,9 +4,12 @@ from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import t
+from shop_bot.services.identity import is_discord
 
 
 async def selection(uow: Uow, user_id: int, count: int) -> tuple[list[VideoLink], int]:
+    if is_discord(user_id):  # the starter videos are Telegram files: Discord has none
+        return [], 0
     links, position = await uow.video_starter.candidate(user_id)
     chosen = links[:count]
     if position < 0 or any(not link.active for link in chosen):
@@ -58,6 +61,8 @@ async def capacity(uow: Uow, user_id: int | None = None) -> int:
             len(offer) if position >= 0 and verified(offer) and all(v.active for v in offer) else 0
         )
         return ordinary + max(configured, await uow.video_starter.pending_capacity())
+    if is_discord(user_id):
+        return await uow.videos.count(user_id)
     links, position = await uow.video_starter.candidate(user_id)
     if position < 0 or not verified(links):
         return 0
