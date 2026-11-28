@@ -2,31 +2,35 @@
 
 No Discord types here, so everything is testable with a plain Uow."""
 
-from dataclasses import dataclass
-
+from shop_bot.config import Settings
 from shop_bot.db.models.discord import DiscordUser
-from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import LangCb
+from shop_bot.discord_ui.ctx import Ctx
+from shop_bot.discord_ui.reply import GONE, SOON, ModalInput, ModalSpec, Notice, Reply
+from shop_bot.discord_ui.views import DMODALS, DVIEWS
+from shop_bot.discord_ui.views.core import LANGUAGE, MAIN, language_screen
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
-from shop_bot.services.i18n import LANGS, current, guess, mark, t, using
+from shop_bot.services.i18n import LANGS, guess, t, using
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
-MAIN = "main"
-LANGUAGE = "language"
-SOON = mark("Этот раздел скоро появится в Discord.")
-GONE = mark("Этот раздел недоступен.")
+__all__ = [
+    "GONE",
+    "LANGUAGE",
+    "MAIN",
+    "SOON",
+    "ModalInput",
+    "ModalSpec",
+    "Notice",
+    "Reply",
+    "lang_of",
+    "modal_for",
+    "refusal",
+    "screen_for",
+    "start_screen",
+]
 
-
-@dataclass(frozen=True)
-class Notice:
-    """A short private answer instead of a screen."""
-
-    text: str
-
-
-Reply = Rendered | Notice
+Action = tuple[str, str, int]
 
 
 def lang_of(user: DiscordUser) -> str:
@@ -34,47 +38,75 @@ def lang_of(user: DiscordUser) -> str:
     return user.lang or guess(user.locale)
 
 
-async def _language(uow: Uow) -> Rendered:
-    flags = [
-        cb(name, LangCb(code=code).pack(), "success" if code == current() else None)
-        for code, name in LANGS.items()
-    ]
-    rows = [flags[i : i + 2] for i in range(0, len(flags), 2)]
-    return await compose(uow, LANGUAGE, slots={"langs": rows})
+def _ctx(uow: Uow, user: DiscordUser, arg: int, config: Settings | None) -> Ctx:
+    return Ctx(uow, user, arg, lang_of(user), user.locale, config)
 
 
-async def _nav(uow: Uow, key: str) -> Reply:
-    if key == LANGUAGE:
-        return await _language(uow)
-    if key == MAIN or await uow.screens.get(key) is not None:
-        return await compose(uow, key)  # nothing is hidden: Discord has no reply keyboard
-    return Notice(t(GONE))
+async def _open(uow: Uow, action: Action, user: DiscordUser, config: Settings | None) -> Reply:
+    """A nav key or a sys name: the registered view, else (for nav) the DB screen."""
+    kind, name, arg = action
+    ctx = _ctx(uow, user, arg, config)
+    with using(ctx.lang):
+        handler = DVIEWS.get(name)
+        if handler is not None:
+            return await handler(ctx)
+        if kind != "nav":
+            return Notice(t(SOON))
+        if await uow.screens.get(name) is None:
+            return Notice(t(GONE))
+        return await compose(uow, name)  # nothing is hidden: Discord has no reply keyboard
 
 
-async def _pick_lang(uow: Uow, user: DiscordUser, code: str) -> Reply:
+async def _pick_lang(
+    uow: Uow, user: DiscordUser, name: str, arg: int, config: Settings | None
+) -> Reply:
+    """`name` is a language code, or "code|kind|name" when a screen waits for the choice."""
+    code, _, then = name.partition("|")
     if code not in LANGS:
         with using(lang_of(user)):
             return Notice(t(GONE))
     await uow.discord_users.set_lang(user.id, code)
     user.lang = code
-    with using(code):
-        return await compose(uow, MAIN)
+    kind, _, target = then.partition("|")
+    if kind in ("nav", "sys") and target:
+        return await _open(uow, (kind, target, arg), user, config)
+    return await _open(uow, ("nav", MAIN, 0), user, config)
 
 
-async def screen_for(uow: Uow, action: tuple[str, str, int], user: DiscordUser) -> Reply:
+async def screen_for(
+    uow: Uow, action: Action, user: DiscordUser, config: Settings | None = None
+) -> Reply:
     """The answer to a pressed button: `action` is what `parse_custom_id` returned.
-    compose() already applies the owner's button looks."""
-    kind, name, _arg = action
+    compose() already applies the owner's button looks. A user who has not chosen a language
+    picks one first, and the screen he asked for opens after the pick."""
+    kind, name, arg = action
     if kind == "lang":
-        return await _pick_lang(uow, user, name)
-    with using(lang_of(user)):
-        return await _nav(uow, name) if kind == "nav" else Notice(t(SOON))
+        return await _pick_lang(uow, user, name, arg, config)
+    if user.lang is None and name != LANGUAGE:
+        with using(lang_of(user)):
+            return await language_screen(uow, action)
+    return await _open(uow, action, user, config)
+
+
+async def modal_for(
+    uow: Uow,
+    user: DiscordUser,
+    name: str,
+    arg: int,
+    values: dict[str, str],
+    config: Settings | None = None,
+) -> Reply:
+    """The answer to a submitted modal."""
+    ctx = _ctx(uow, user, arg, config)
+    with using(ctx.lang):
+        handler = DMODALS.get(name)
+        return await handler(ctx, values) if handler else Notice(t(GONE))
 
 
 async def start_screen(uow: Uow, user: DiscordUser) -> Rendered:
     """/start: a user who has not chosen a language yet picks one first."""
     with using(lang_of(user)):
-        return await (_language(uow) if user.lang is None else compose(uow, MAIN))
+        return await (language_screen(uow) if user.lang is None else compose(uow, MAIN))
 
 
 def refusal(user: DiscordUser) -> str:

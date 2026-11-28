@@ -5,22 +5,26 @@ from collections.abc import Awaitable, Mapping
 from typing import cast
 
 import discord
-from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.discord import DiscordUser
+from shop_bot.discord_ui.ctx import Env
 from shop_bot.discord_ui.layout import parse_custom_id, to_discord
+from shop_bot.discord_ui.modals import parse_modal_id, submitted_values, to_modal
+from shop_bot.discord_ui.payload import build
 from shop_bot.discord_ui.screens import (
     MAIN,
+    ModalSpec,
     Notice,
     Reply,
     lang_of,
+    modal_for,
     refusal,
     screen_for,
     start_screen,
 )
-from shop_bot.discord_ui.view import to_view
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import mark, t, using
+from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 log = logging.getLogger(__name__)
@@ -46,36 +50,47 @@ def _on_panel(interaction: discord.Interaction) -> bool:
     return interaction.guild_id is not None and message is not None and not message.flags.ephemeral
 
 
-async def _deliver(interaction: discord.Interaction, reply: Reply, *, edit: bool) -> None:
-    if isinstance(reply, Notice):
-        await interaction.response.send_message(reply.text, ephemeral=True)
-        return
-    screen = to_discord(reply)
-    view = to_view(screen)
-    if edit:
-        await interaction.response.edit_message(content=screen.content, view=view)
-        return
-    # In a server the menu is the user's own: nobody else sees or presses it.
-    await interaction.response.send_message(
-        screen.content, view=view, ephemeral=interaction.guild_id is not None
+def _edits(interaction: discord.Interaction, reply: Reply) -> bool:
+    """A screen replaces the message the click was on, except on the public panel."""
+    return (
+        isinstance(reply, Rendered)
+        and interaction.message is not None
+        and not _on_panel(interaction)
     )
 
 
-async def handle_start(interaction: discord.Interaction, sessionmaker: async_sessionmaker) -> None:
-    async with sessionmaker() as session:
+async def _deliver(interaction: discord.Interaction, reply: Reply, env: Env) -> None:
+    if isinstance(reply, Notice):
+        await interaction.response.send_message(reply.text, ephemeral=True)
+        return
+    if isinstance(reply, ModalSpec):
+        if interaction.type is discord.InteractionType.modal_submit:
+            raise TypeError("Discord cannot answer a modal submit with another modal")
+        await interaction.response.send_modal(to_modal(reply))
+        return
+    payload = await build(to_discord(reply), env.photos)
+    if _edits(interaction, reply):
+        await interaction.response.edit_message(**payload.edit_kwargs())
+        return
+    # In a server the menu is the user's own: nobody else sees or presses it.
+    await interaction.response.send_message(
+        **payload.send_kwargs(), ephemeral=interaction.guild_id is not None
+    )
+
+
+async def handle_start(interaction: discord.Interaction, env: Env) -> None:
+    async with env.sessionmaker() as session:
         uow = Uow(session)
         user = await _identify(uow, interaction)
         reply: Reply = Notice(refusal(user)) if user.banned else await start_screen(uow, user)
         await uow.commit()
-    await _deliver(interaction, reply, edit=False)
+    await _deliver(interaction, reply, env)
 
 
-async def handle_component(
-    interaction: discord.Interaction, sessionmaker: async_sessionmaker
-) -> None:
+async def handle_component(interaction: discord.Interaction, env: Env) -> None:
     data = cast("Mapping[str, object]", interaction.data or {})
     action = parse_custom_id(str(data.get("custom_id", "")))
-    async with sessionmaker() as session:
+    async with env.sessionmaker() as session:
         uow = Uow(session)
         user = await _identify(uow, interaction)
         if user.banned:
@@ -84,27 +99,46 @@ async def handle_component(
             with using(lang_of(user)):
                 reply = Notice(t(STALE))
         else:
-            reply = await screen_for(uow, action, user)
+            reply = await screen_for(uow, action, user, env.config)
         await uow.commit()
-    edit = not isinstance(reply, Notice) and not _on_panel(interaction)
-    await _deliver(interaction, reply, edit=edit)
+    await _deliver(interaction, reply, env)
 
 
-async def handle_panel(interaction: discord.Interaction, sessionmaker: async_sessionmaker) -> None:
+async def handle_modal(interaction: discord.Interaction, env: Env) -> None:
+    """A submitted modal: its handler answers by editing the message the button was on."""
+    data = cast("Mapping[str, object]", interaction.data or {})
+    target = parse_modal_id(str(data.get("custom_id", "")))
+    async with env.sessionmaker() as session:
+        uow = Uow(session)
+        user = await _identify(uow, interaction)
+        if user.banned:
+            reply: Reply = Notice(refusal(user))
+        elif target is None:
+            with using(lang_of(user)):
+                reply = Notice(t(STALE))
+        else:
+            name, arg = target
+            reply = await modal_for(uow, user, name, arg, submitted_values(data), env.config)
+        await uow.commit()
+    await _deliver(interaction, reply, env)
+
+
+async def handle_panel(interaction: discord.Interaction, env: Env) -> None:
     """/panel (server admins): the main menu as a public message with buttons, like the
     Telegram menu; each click on it opens a private copy for the user (`_on_panel`)."""
-    async with sessionmaker() as session:
+    async with env.sessionmaker() as session:
         uow = Uow(session)
         user = await _identify(uow, interaction)
         with using(lang_of(user)):
             screen = to_discord(await compose(uow, MAIN))
         await uow.commit()
-    await interaction.response.send_message(screen.content, view=to_view(screen))
+    payload = await build(screen, env.photos)
+    await interaction.response.send_message(**payload.send_kwargs())
 
 
-async def handle_dm(message: discord.Message, sessionmaker: async_sessionmaker) -> None:
+async def handle_dm(message: discord.Message, env: Env) -> None:
     """Any text in a direct message opens the menu, as in Telegram: no command to type."""
-    async with sessionmaker() as session:
+    async with env.sessionmaker() as session:
         uow = Uow(session)
         known = await uow.discord_users.get(message.author.id)
         user = await _touch(uow, message.author, known.locale if known else None)
@@ -113,8 +147,9 @@ async def handle_dm(message: discord.Message, sessionmaker: async_sessionmaker) 
     if isinstance(reply, Notice):
         await message.channel.send(reply.text)
         return
-    screen = to_discord(reply)
-    await message.channel.send(screen.content, view=to_view(screen))
+    if isinstance(reply, Rendered):
+        payload = await build(to_discord(reply), env.photos)
+        await message.channel.send(**payload.send_kwargs())
 
 
 async def apologise(interaction: discord.Interaction) -> None:

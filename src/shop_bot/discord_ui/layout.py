@@ -13,6 +13,8 @@ log = logging.getLogger(__name__)
 
 MAX_CUSTOM_ID = 100
 MAX_LABEL = 80
+MAX_CONTENT = 2000
+MAX_DESCRIPTION = 4096
 ROW_WIDTH = 5
 MAX_ROWS = 5
 _STYLES = {"primary": "primary", "success": "success", "danger": "danger"}
@@ -32,6 +34,9 @@ class DButton:
 class DScreen:
     content: str
     rows: list[list[DButton]]
+    # A long or photo screen is an embed: its text rides here and `content` stays empty.
+    description: str | None = None
+    photo: str | None = None  # a Telegram file_id, see photos.py
 
 
 def _label(text: str) -> tuple[str, str | None]:
@@ -70,12 +75,29 @@ def _rows(rendered: Rendered) -> list[list[DButton]]:
 
 def to_discord(rendered: Rendered) -> DScreen:
     markdown = to_markdown(rendered.text, rendered.entities)
-    content = fit(markdown.replace(EMPTY_TEXT, "").replace(BLANK, "").strip())
-    return DScreen(content or "​", _rows(rendered))
+    text = markdown.replace(EMPTY_TEXT, "").replace(BLANK, "").strip()
+    if rendered.photo or len(text) > MAX_CONTENT:
+        return DScreen("", _rows(rendered), fit(text, MAX_DESCRIPTION) or "​", rendered.photo)
+    return DScreen(text or "​", _rows(rendered))
+
+
+def _pending_lang(custom_id: str) -> tuple[str, str, int] | None:
+    """lp:<code>:<kind>:<name>:<arg> is a language pick that opens <kind> <name> afterwards."""
+    parts = custom_id.split(":", 3)
+    if len(parts) != 4 or parts[0] != "lp" or parts[2] not in ("nav", "sys"):
+        return None
+    name, _, arg = parts[3].rpartition(":")
+    if not name or not arg.lstrip("-").isdigit():
+        return None
+    return ("lang", f"{parts[1]}|{parts[2]}|{name}", int(arg))
 
 
 def parse_custom_id(custom_id: str) -> tuple[str, str, int] | None:
-    """("nav", key, 0), ("sys", name, arg) or ("lang", code, 0); None for anything else."""
+    """("nav", key, 0), ("sys", name, arg) or ("lang", code, 0); None for anything else.
+    A language pick that remembers a screen is ("lang", "code|kind|name", arg)."""
+    pending = _pending_lang(custom_id)
+    if pending is not None:
+        return pending
     try:
         return ("nav", NavCb.unpack(custom_id).key, 0)
     except (TypeError, ValueError):

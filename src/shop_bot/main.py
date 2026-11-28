@@ -137,7 +137,7 @@ async def run() -> None:
     async with sessionmaker() as session:
         resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
     webapp = await start_webapp(config, sessionmaker, bot, stars)
-    discord_bot = start_discord(config, sessionmaker)
+    discord_bot = start_discord(config, sessionmaker, bot)
     try:
         await dp.start_polling(bot, tasks_concurrency_limit=64, close_bot_session=False)
     finally:
