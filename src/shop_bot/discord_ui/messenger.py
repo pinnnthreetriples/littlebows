@@ -6,10 +6,11 @@ import logging
 import discord
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.discord_ui.ctx import PhotoSource
 from shop_bot.discord_ui.layout import to_discord
+from shop_bot.discord_ui.payload import build
 from shop_bot.discord_ui.ratelimit import retry_after
 from shop_bot.discord_ui.video_sender import install_sender
-from shop_bot.discord_ui.view import to_view
 from shop_bot.repos.uow import Uow
 from shop_bot.services import messenger
 from shop_bot.services.messenger import RetryLater, SendFailed, Unreachable
@@ -20,9 +21,15 @@ MAX_RETRY_WAIT = 30.0
 
 
 class DiscordMessenger:
-    def __init__(self, client: discord.Client, sessionmaker: async_sessionmaker) -> None:
+    def __init__(
+        self,
+        client: discord.Client,
+        sessionmaker: async_sessionmaker,
+        photos: PhotoSource | None = None,
+    ) -> None:
         self.client = client
         self.sessionmaker = sessionmaker
+        self.photos = photos
         self._dms: dict[int, discord.DMChannel] = {}
 
     async def _channel(self, user_id: int) -> discord.DMChannel:
@@ -52,8 +59,8 @@ class DiscordMessenger:
 
     async def _post(self, user_id: int, screen: Rendered) -> None:
         channel = await self._channel(user_id)
-        shown = to_discord(screen)
-        await channel.send(shown.content, view=to_view(shown))
+        payload = await build(to_discord(screen), self.photos)
+        await channel.send(**payload.send_kwargs())
 
     async def send_screen(self, user_id: int, screen: Rendered) -> None:
         try:
@@ -74,9 +81,12 @@ class DiscordMessenger:
             raise SendFailed(str(error)) from error
 
 
-def install(client: discord.Client, sessionmaker: async_sessionmaker) -> DiscordMessenger:
-    """Makes the services' messages reach Discord users through `client`."""
-    sender = DiscordMessenger(client, sessionmaker)
+def install(
+    client: discord.Client, sessionmaker: async_sessionmaker, photos: PhotoSource | None = None
+) -> DiscordMessenger:
+    """Makes the services' messages reach Discord users through `client`. `photos` turns the
+    Telegram file_id of a screen into a picture (without it a screen goes without its photo)."""
+    sender = DiscordMessenger(client, sessionmaker, photos)
     messenger.set_discord(sender)
     install_sender(client, sender)
     return sender

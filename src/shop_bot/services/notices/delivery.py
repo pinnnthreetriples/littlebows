@@ -12,9 +12,11 @@ from shop_bot.db.models.notices import AutoNotice, NoticeSend
 from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
+from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.messages import edit_by_id, send
+from shop_bot.services.messenger import MessengerError, Unreachable, send_screen
 from shop_bot.services.notices.view import render, state, ticking
 from shop_bot.services.promo import SCOPES
 from shop_bot.services.render import Rendered
@@ -85,28 +87,37 @@ async def deliver(
         promo = await issue_promo(uow, config, notice, user_id, ends)
         entry.promo_id = promo.id
     shown = state(notice, entry, promo, sent_at)
+    screen = await render(uow, notice, promo, shown, user_id)
+    message_id: int | None = None
     try:
-        message = await send(bot, user_id, await render(uow, notice, promo, shown, user_id))
-    except TelegramAPIError as error:
+        if is_discord(user_id):
+            await send_screen(bot, user_id, screen)  # a Discord message is not edited later
+        else:
+            message_id = (await send(bot, user_id, screen)).message_id
+    except (TelegramAPIError, MessengerError) as error:
         await _failed(uow, entry, promo, user_id, error)
         return False
-    entry.message_id, entry.shown = message.message_id, shown
-    entry.status = "done" if shown in FINAL or test else "live"
+    entry.message_id, entry.shown = message_id, shown
+    entry.status = "done" if shown in FINAL or test or message_id is None else "live"
     entry.touched_at = sent_at
     await uow.commit()
-    if entry.status == "live":
-        await SLOTS.pin(user_id, message.message_id)
+    if entry.status == "live" and message_id is not None:
+        await SLOTS.pin(user_id, message_id)
     return True
 
 
 async def _failed(
-    uow: Uow, entry: NoticeSend, promo: PromoCode | None, user_id: int, error: TelegramAPIError
+    uow: Uow,
+    entry: NoticeSend,
+    promo: PromoCode | None,
+    user_id: int,
+    error: TelegramAPIError | MessengerError,
 ) -> None:
     logger.info("Notification %s not delivered to %s: %s", entry.notice_id, user_id, error)
     entry.status = "failed"
     if promo is not None:
         promo.active = False
-    if isinstance(error, TelegramForbiddenError):
+    if isinstance(error, TelegramForbiddenError | Unreachable):
         await uow.users.mark_blocked([user_id])
     await uow.commit()
 

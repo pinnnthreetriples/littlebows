@@ -24,7 +24,6 @@ from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.editor import HOURS, REMINDER_HOUR
 from shop_bot.services.games.pool import any_worth_playing, enabled_prizes
 from shop_bot.services.i18n import BASE, mark, t, using
-from shop_bot.services.identity import is_discord
 from shop_bot.services.messenger import MessengerError, RetryLater, Unreachable, send_screen
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -77,11 +76,15 @@ async def _deliver(uow: Uow, bot: Bot, tick: _Tick, user_id: int, lang: str | No
         await asyncio.sleep(min(error.retry_after, 30))
         return False
     except Unreachable:
-        if not is_discord(user_id):
-            await uow.users.mark_blocked([user_id])  # the user left: no more reminders
+        await uow.users.mark_blocked([user_id])  # the user left: no more reminders
     except MessengerError as error:
         logger.info("Luck reminder to %s not sent: %s", user_id, error)
     return True
+
+
+async def _stock(uow: Uow) -> int:
+    """Videos on sale in either messenger: enough for the reminder to be worth sending to someone."""
+    return max(await capacity(uow), await uow.videos.count(platform="dc"))
 
 
 async def send_reminders(uow: Uow, bot: Bot, config: Settings) -> int:
@@ -92,7 +95,7 @@ async def send_reminders(uow: Uow, bot: Bot, config: Settings) -> int:
     if now.hour < await reminder_hour(uow):
         return 0
     tiers = await enabled_prizes(uow)
-    if not tiers or not any_worth_playing(tiers, await capacity(uow)):
+    if not tiers or not any_worth_playing(tiers, await _stock(uow)):
         return 0
     tick = _Tick(config, tiers)
     day = day_of(now)

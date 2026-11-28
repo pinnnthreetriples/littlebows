@@ -1,12 +1,18 @@
 import asyncio
-from collections.abc import Callable
 from contextlib import suppress
 from typing import Any
 
-from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import InlineKeyboardMarkup, Message
+from aiogram.types import Message
 
+from shop_bot.handlers.admin.broadcast_send import (
+    content_of,
+    forget,
+    run,
+    screens,
+    translated,
+    with_variant,
+)
 from shop_bot.handlers.admin.common import (
     AdminInput,
     adm,
@@ -17,15 +23,15 @@ from shop_bot.handlers.admin.common import (
 )
 from shop_bot.handlers.admin.link_picker import OWN_PROMPT, parse_own, picker
 from shop_bot.handlers.context import Ctx
-from shop_bot.handlers.ui import put_screen, show
+from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.uow import Uow
 from shop_bot.services import link_buttons
-from shop_bot.services.broadcast import message_for, send_all
+from shop_bot.services.broadcast import message_for
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, LANGS
+from shop_bot.services.identity import is_discord
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.translate import TranslateError, translate_all
 
@@ -46,7 +52,9 @@ async def _draft(ctx: Ctx) -> dict[str, Any]:
     draft = await ctx.get("broadcast")
     if not draft:
         raise Notice("Сначала пришлите сообщение для рассылки.")
-    return {"variants": {}} | dict(draft)  # a draft kept from before languages has none
+    return {"variants": {}, "variant_content": {}} | dict(
+        draft
+    )  # a draft kept from before languages has none
 
 
 async def _ask(ctx: Ctx, kind: str, prompt: str, **extra: str) -> Rendered:
@@ -94,7 +102,7 @@ async def _send(ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
 
 async def _cancel(ctx: Ctx, draft: dict[str, Any], data: AdmCb) -> Rendered:
     await ctx.put(broadcast=None)
-    await _forget(ctx.bot, draft)
+    await forget(ctx.bot, draft)
     return await menu_panel(ctx, AdmCb(section="broadcast"))
 
 
@@ -124,18 +132,17 @@ async def _auto(ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
     except TranslateError as error:
         raise Notice("Переводчик сейчас недоступен, попробуйте позже.") from error
     variants = dict(draft["variants"])
-    for code, translated in found.items():
-        entities = load_entities(translated["entities"])
+    for code, item in found.items():
+        entities = load_entities(item["entities"])
         if draft.get("media"):
             args = (draft["chat_id"], draft["chat_id"], draft["message_id"])
             sent = await ctx.bot.copy_message(
-                *args, caption=translated["text"], caption_entities=entities
+                *args, caption=item["text"], caption_entities=entities
             )
         else:
-            sent = await ctx.bot.send_message(
-                draft["chat_id"], translated["text"], entities=entities
-            )
+            sent = await ctx.bot.send_message(draft["chat_id"], item["text"], entities=entities)
         variants[code] = sent.message_id
+        with_variant(draft, code, translated(draft, item["text"], item["entities"]))
     draft["variants"] = variants
     await ctx.put(broadcast=draft)
     return await draft_panel(ctx, draft)
@@ -213,44 +220,23 @@ async def broadcast_section(ctx: Ctx, data: AdmCb) -> Rendered:
     return await handler(ctx, draft, data) if handler else await draft_panel(ctx, draft)
 
 
-async def _forget(bot: Bot, draft: dict[str, Any]) -> None:
-    """The draft is the admin's own messages: they go once the broadcast is sent or cancelled."""
-    for message_id in [draft["message_id"], *draft["variants"].values()]:
-        with suppress(TelegramAPIError):
-            await bot.delete_message(draft["chat_id"], message_id)
-
-
 async def _launch(ctx: Ctx, draft: dict[str, Any]) -> None:
     variants = draft["variants"]
     people = await ctx.uow.users.audience_langs()
     targets = [
         (user_id, message_for(lang, draft["message_id"], variants)) for user_id, lang in people
     ]
+    telegram = [t for t in targets if not is_discord(t[0])]
     # The labels of ready buttons come in each person's language.
     by_language = link_buttons.per_language(draft.get("buttons", []), ctx.config.webapp_url)
     langs = dict(people)
+    found = screens(draft, people, ctx.config.webapp_url)
     await ctx.put(broadcast=None)
-    task = asyncio.create_task(_run(ctx, draft, targets, lambda uid: by_language(langs.get(uid))))
+    task = asyncio.create_task(
+        run(ctx, draft, telegram, lambda uid: by_language(langs.get(uid)), found)
+    )
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
-
-
-async def _run(
-    ctx: Ctx,
-    draft: dict[str, Any],
-    targets: list[tuple[int, int]],
-    markup: Callable[[int], InlineKeyboardMarkup | None],
-) -> None:
-    report = await send_all(ctx.bot, targets, draft["chat_id"], markup)
-    if ctx.maker is not None:
-        async with ctx.maker() as session:
-            uow = Uow(session)
-            await uow.users.mark_blocked(report.blocked)
-            await uow.commit()
-    await put_screen(
-        ctx.bot, ctx.user_id, panel(report.text(), [[cb("⬅️ К рассылке", adm("broadcast"))]])
-    )
-    await _forget(ctx.bot, draft)
 
 
 @on_input("broadcast_msg")
@@ -263,6 +249,8 @@ async def on_message(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
         "text": message.text or message.caption or "",
         "entities": dump_entities(message.entities or message.caption_entities),
         "media": message.text is None,
+        "content": content_of(message),
+        "variant_content": {},
     }
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
@@ -275,6 +263,7 @@ async def on_variant(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
     lang = str(payload["lang"])
     old = draft["variants"].get(lang)
     draft["variants"] = {**draft["variants"], lang: message.message_id}
+    with_variant(draft, lang, content_of(message))
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
     if old is not None:  # a replaced variant is the admin's message too

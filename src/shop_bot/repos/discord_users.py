@@ -27,6 +27,7 @@ class DiscordUserRepo:
         else:
             row.username = username
             row.first_name = name
+            row.blocked = False  # writing to the bot proves the DMs are open again
         return row
 
     async def touch(

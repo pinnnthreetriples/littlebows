@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
@@ -6,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.fsm_storage import DbStorage
+from shop_bot.handlers.admin import broadcast
 from shop_bot.main import build_dispatcher
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, RecordingSession
@@ -32,6 +34,9 @@ async def dp(config: Settings, sessionmaker: async_sessionmaker, tmp_path):
     # The real storage, so every test also checks that steps survive in the database.
     storage = DbStorage(f"sqlite+aiosqlite:///{tmp_path / 'fsm.db'}")
     yield build_dispatcher(config, sessionmaker, storage=storage)
+    # A broadcast still saves its screen to the storage when the test is over: let it finish,
+    # or the storage closes under it and leaves a connection open.
+    await asyncio.gather(*broadcast._tasks, return_exceptions=True)
     await storage.close()
 
 

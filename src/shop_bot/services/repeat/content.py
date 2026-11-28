@@ -14,6 +14,7 @@ from shop_bot.services.broadcast import message_for
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, LANGS
+from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.translate import TranslateError, translate_all
 
 Content = dict[str, Any]  # {"kind": "text"|"photo"|"video", "file_id", "text", "entities"}
@@ -100,6 +101,22 @@ async def send(
     return await bot.send_message(
         chat_id, text, entities=entities, reply_markup=reply, parse_mode=None
     )
+
+
+def screen(content: Content, rows: Rows) -> Rendered | None:
+    """The content as a message for Discord. A photo goes through the photo bridge; a video is a
+    Telegram file that Discord cannot show, so only its caption is sent (None: it has none)."""
+    text = content["text"]
+    if content["kind"] == "photo":
+        return Rendered(
+            text=text,
+            entities=load_entities(content["entities"]),
+            photo=content["file_id"],
+            rows=rows,
+        )
+    if not text.strip():
+        return None
+    return Rendered(text=text, entities=load_entities(content["entities"]), rows=rows)
 
 
 async def translate_variants(message: RepeatMessage, config: Settings) -> None:
