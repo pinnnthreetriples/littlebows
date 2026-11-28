@@ -41,6 +41,7 @@ from tests.unit.discord_ui.archive_fakes import (
     message,
     sources,
 )
+from tests.unit.discord_ui.pay_fakes import CONFIG
 from tests.unit.stars_fakes import archive
 from tests.unit.test_migrations import _migrate
 
@@ -154,7 +155,7 @@ async def test_a_discord_buyer_is_never_sold_a_telegram_video(
         uow = Uow(session)
         user = await uow.discord_users.get(DC)
         assert user is not None
-        refused = await screen_for(uow, ("sys", "video_confirm", 1), user)
+        refused = await screen_for(uow, ("sys", "video_confirm", 1), user, CONFIG)
         assert isinstance(refused, Notice) and refused.text == t(
             "Видео пока нет в наличии. Загляните позже."
         )

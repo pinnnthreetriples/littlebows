@@ -11,7 +11,7 @@ from shop_bot.services.render import Rendered
 from tests.handlers.harness import TEST_TOKEN
 from tests.unit.discord_ui.pay_fakes import BUYER, CONFIG, FakeProvider, press, stock
 from tests.unit.discord_ui.test_pay import CONFIRM, open_invoice_screen
-from tests.unit.stars_fakes import OWNER, orders, recording_bot, row
+from tests.unit.stars_fakes import OWNER, archive, orders, recording_bot, row
 
 BOTH = Settings(
     bot_token=TEST_TOKEN,
@@ -31,6 +31,7 @@ async def test_telegram_shows_stars_and_cryptobot_but_never_heleket(
     sessionmaker: async_sessionmaker,
 ) -> None:
     await stock(sessionmaker)
+    await archive(sessionmaker, ["https://mega.nz/file/a#k"])  # what a Telegram buyer is sold
     async with sessionmaker() as session:
         uow = Uow(session)
         screen = await payment_screen(uow, BOTH, recording_bot(), OWNER, "video", 1, False)

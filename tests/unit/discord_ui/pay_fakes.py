@@ -6,13 +6,15 @@ from datetime import timedelta
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.db.models.videos import VideoLink
+from shop_bot.db.models.videos import VideoDiscordSource, VideoLink
 from shop_bot.discord_ui.layout import parse_custom_id
 from shop_bot.discord_ui.screens import Reply, modal_for, screen_for
 from shop_bot.payments.provider import ProviderInvoice, Status
 from shop_bot.repos.uow import Uow
+from shop_bot.services import discord_video
 from shop_bot.services.render import Rendered
 from tests.handlers.harness import TEST_TOKEN
+from tests.unit.discord_ui.archive_fakes import Recorder
 
 BUYER = 1076926540429926470  # a Discord snowflake: shop messages go to Discord DMs
 CONFIG = Settings(bot_token=TEST_TOKEN, heleket_merchant_id="merchant", heleket_api_key="key")
@@ -51,11 +53,17 @@ class FakeSender:
 
 
 async def stock(maker: async_sessionmaker, videos: int = 3) -> None:
-    """Videos on sale and a buyer who chose the language."""
+    """Videos of the Discord archive channel on sale and a buyer who chose the language."""
     async with maker() as session:
         uow = Uow(session)
         for n in range(videos):
-            uow.session.add(VideoLink(url=f"https://example.com/v{n}", media_kind="video"))
+            link = VideoLink(url=f"https://discord.com/channels/1/2/{n + 1}")
+            uow.session.add(link)
+            await uow.flush()
+            uow.session.add(
+                VideoDiscordSource(link_id=link.id, guild_id=1, channel_id=2, message_id=n + 1)
+            )
+        discord_video.set_sender(Recorder())  # the archive channel is not here
         user, _ = await uow.discord_users.touch(BUYER, "ann", "Ann", "en-US")
         user.lang = "ru"
         await uow.commit()
