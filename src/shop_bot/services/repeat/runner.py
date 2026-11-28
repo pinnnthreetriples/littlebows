@@ -23,9 +23,11 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import broadcast as pacing
 from shop_bot.services import link_buttons
 from shop_bot.services.errors import Notice
+from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notify import to_admins
+from shop_bot.services.render import Rendered
 from shop_bot.services.repeat import content as texts
 from shop_bot.services.repeat import manage, schedule
 
@@ -181,6 +183,10 @@ async def _send_all(
         blocked_before = len(report.blocked)
         for user_id, lang in people[start : start + CHUNK]:
             content = texts.content_for(message, lang)
+            if is_discord(user_id):
+                rows = link_buttons.rows(message.buttons, webapp_url, lang)
+                await _discord(bot, user_id, texts.screen(content, rows), report)
+                continue
             new_id = await _one(bot, user_id, content, keyboard(lang), last.get(user_id), report)
             if new_id is not None:
                 sent[user_id] = new_id
@@ -188,6 +194,14 @@ async def _send_all(
         await uow.users.mark_blocked(report.blocked[blocked_before:])
         await uow.commit()
     return report
+
+
+async def _discord(bot: Bot, user_id: int, screen: Rendered | None, report: pacing.Report) -> None:
+    """One Discord person. Their previous message stays: a Discord message has no id to delete."""
+    if screen is None:
+        report.failed += 1
+        return
+    await pacing.send_one(bot, user_id, screen, report)
 
 
 async def _one(

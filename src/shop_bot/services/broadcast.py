@@ -9,11 +9,14 @@ from aiogram.types import InlineKeyboardMarkup
 
 from shop_bot.services.actions import valid_url
 from shop_bot.services.i18n import BASE, chain
+from shop_bot.services.identity import is_discord
 from shop_bot.services.live_screen import take_over
-from shop_bot.services.render import BtnSpec, Rows
+from shop_bot.services.messenger import MessengerError, RetryLater, Unreachable, send_screen
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 logger = logging.getLogger(__name__)
 SEND_DELAY = 0.05
+MAX_WAIT = 30.0
 
 
 @dataclass
@@ -93,3 +96,49 @@ async def send_all(
             report.failed += 1
         await asyncio.sleep(SEND_DELAY)
     return report
+
+
+async def send_screens(bot: Bot, items: list[tuple[int, Rendered]]) -> Report:
+    """A message of its own for each person of either messenger, paced like `send_all`. Whoever
+    cannot be messaged (blocked the bot, DMs closed) is counted as blocked."""
+    report = Report()
+    for user_id, screen in items:
+        await send_one(bot, user_id, screen, report)
+    return report
+
+
+async def send_one(bot: Bot, user_id: int, screen: Rendered, report: Report) -> bool:
+    """One person; what happened goes into `report`, nothing is raised. True when it arrived."""
+    try:
+        try:
+            await send_screen(bot, user_id, screen)
+        except RetryLater as error:
+            await asyncio.sleep(min(error.retry_after, MAX_WAIT))
+            await send_screen(bot, user_id, screen)
+    except Unreachable:
+        report.blocked.append(user_id)
+    except MessengerError as error:
+        logger.warning("Broadcast to %s failed: %s", user_id, error)
+        report.failed += 1
+    else:
+        report.delivered += 1
+        await asyncio.sleep(SEND_DELAY)
+        return True
+    await asyncio.sleep(SEND_DELAY)
+    return False
+
+
+def split_by_platform[T](
+    targets: list[tuple[int, T]],
+) -> tuple[list[tuple[int, T]], list[tuple[int, T]]]:
+    """(Telegram people, Discord people) of `targets`, each keeping its order."""
+    telegram = [t for t in targets if not is_discord(t[0])]
+    return telegram, [t for t in targets if is_discord(t[0])]
+
+
+def merge(first: Report, second: Report) -> Report:
+    return Report(
+        first.delivered + second.delivered,
+        [*first.blocked, *second.blocked],
+        first.failed + second.failed,
+    )

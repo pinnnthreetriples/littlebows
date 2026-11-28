@@ -81,20 +81,20 @@ async def test_a_discord_user_can_own_orders_and_invoices(uow: Uow) -> None:
     assert row is not None and row.id == DC
 
 
-async def test_telegram_jobs_skip_discord_users(uow: Uow) -> None:
+async def test_broadcast_audiences_include_discord_users(uow: Uow) -> None:
     await uow.users.touch(TG, None, "Tg", None)
     await uow.discord_users.touch(DC, None, "Dc", None)
     await uow.users.add_tries(DC, 0, bonus=True)
     await uow.commit()
-    assert await uow.users.audience() == [TG]
-    assert [uid for uid, _ in await uow.users.audience_langs()] == [TG]
+    assert await uow.users.audience() == [TG, DC]
+    assert [uid for uid, _ in await uow.users.audience_langs()] == [TG, DC]
 
     notice = AutoNotice(delay_minutes=0, audience="all", stop_on=[])
     now = utc_now() + timedelta(minutes=1)
-    assert await uow.notices.due_users(notice, now, [], 10) == [TG]
+    assert await uow.notices.due_users(notice, now, [], 10) == [TG, DC]
 
 
-async def test_luck_reminder_skips_discord_users(sessionmaker: async_sessionmaker) -> None:
+async def test_luck_reminder_reaches_discord_users(sessionmaker: async_sessionmaker) -> None:
     from shop_bot.db.models.games import GamePlay
 
     async with sessionmaker() as session:
@@ -110,7 +110,7 @@ async def test_luck_reminder_skips_discord_users(sessionmaker: async_sessionmake
                 )
             )
         await uow.commit()
-        assert [u for u, _ in await uow.users.luck_reminder_due("2026-11-06", 10)] == [TG]
+        assert [u for u, _ in await uow.users.luck_reminder_due("2026-11-06", 10)] == [TG, DC]
 
 
 async def test_admins(sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch) -> None:
