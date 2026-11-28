@@ -39,11 +39,8 @@ for _name in SHARED:
 
 @asection("menu")
 async def menu(tg: TgCtx, _data: AdmCb) -> Reply:
-    """The panel's menu with the Telegram texts. Settings are not here yet, so the admins are
-    one button of the menu (in Telegram they are inside the settings)."""
+    """The panel's menu with the Telegram texts."""
     rows = [[cb(label, adm(name)) for label, name in row] for row in MENU]
-    if admins.is_main(tg.config, tg.user_id):
-        rows[-1].append(cb("👮 Админы", adm("admins")))
     rows[-1].append(cb("🏠 Открыть магазин", NavCb(key="main").pack(), "primary"))
     return panel(await summary(tg), rows, top=True)
 

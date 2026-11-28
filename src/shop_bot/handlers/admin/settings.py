@@ -41,6 +41,7 @@ class Option:
 
 OPTIONS = (
     Option("cryptobot_enabled", "Оплата через CryptoBot", "bool"),
+    Option("heleket_enabled", "Оплата криптой через Heleket", "bool"),
     Option("stars_enabled", "Оплата звёздами (Telegram Stars)", "bool"),
     Option(
         "invoice_minutes",
@@ -76,7 +77,7 @@ def _show(option: Option, value: str) -> str:
 GROUPS = {
     "pay": (
         "💳 Оплата",
-        ("cryptobot_enabled", "stars_enabled", "invoice_minutes"),
+        ("cryptobot_enabled", "heleket_enabled", "stars_enabled", "invoice_minutes"),
     ),
     "bot": ("🤖 Описание бота", ("bot_description", "bot_short_description")),
 }
@@ -104,8 +105,11 @@ def _pay_info(ctx: Ctx, username: str | None) -> str:
         stars = f"@{username}"
     else:
         stars = "подключён (Telegram не ответил, имя неизвестно)"
+    keys = config.heleket_merchant_id and config.heleket_api_key
+    heleket = "заданы" if keys else "не заданы (HELEKET_* в .env), оплата не работает"
     return (
         f"\nCryptoBot: токен {token}, сеть — {network}.\n"
+        f"Heleket: ключи {heleket}.\n"
         f"Бот для оплаты звёздами: {stars}.\n"
         "Токены хранятся только на сервере и здесь не показываются."
     )

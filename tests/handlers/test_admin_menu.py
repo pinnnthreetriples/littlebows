@@ -104,3 +104,15 @@ async def test_the_settings_gather_payment_time_zone_reminder_and_admins(admin: 
     assert "токен не задан" in admin.text() and "сеть — основная" in admin.text()
     await admin.press("Оплата через CryptoBot")
     assert "Оплата через CryptoBot: выкл" in " ".join(admin.buttons())
+
+
+async def test_heleket_is_switched_in_the_payment_settings(admin: Chatter) -> None:
+    await admin.say("/admin")
+    await admin.press("⚙️ Настройки")
+    await admin.press("💳 Оплата")
+    assert "Оплата криптой через Heleket: вкл" in " ".join(admin.buttons())
+    assert "Heleket: ключи не заданы" in admin.text()
+    await admin.press("Оплата криптой через Heleket")
+    assert "Оплата криптой через Heleket: выкл" in " ".join(admin.buttons())
+    await admin.press("Оплата криптой через Heleket")
+    assert "Оплата криптой через Heleket: вкл" in " ".join(admin.buttons())

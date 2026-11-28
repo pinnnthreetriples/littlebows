@@ -1,5 +1,6 @@
 """What a view answers with. No Discord types here, so views are testable with a plain Uow."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from shop_bot.services.i18n import mark
@@ -51,4 +52,20 @@ class ModalSpec:
         return f"m:{self.name}:{self.arg}"
 
 
-Reply = Rendered | Notice | ModalSpec
+@dataclass(frozen=True)
+class Attachment:
+    name: str
+    data: bytes
+    caption: str = ""
+
+
+@dataclass(frozen=True)
+class Download:
+    """A file the view sends after its answer was acknowledged: building it may take longer
+    than the three seconds Discord gives, so `make` runs once the click is deferred. It returns
+    the file, or the text to tell instead when there is nothing to send."""
+
+    make: Callable[[], Awaitable[Attachment | str]]
+
+
+Reply = Rendered | Notice | ModalSpec | Download

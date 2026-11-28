@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.handlers.context import Ctx as TgCtx
 from shop_bot.repos.uow import Uow
+from shop_bot.services.i18n import edit_lang_key
 
 # The wizards keep a draft between two clicks (the promo code being made). It lives in memory,
 # as the Telegram one did before a restart; a lost draft asks to start again.
@@ -20,11 +21,18 @@ _bot: list[Bot] = []
 _maker: list[async_sessionmaker] = []
 
 
+NEEDS_TELEGRAM = "Это делается через Telegram-бота, а он сейчас не запущен."
+
+
+class NoTelegram(RuntimeError):
+    """A Telegram section was opened in a process that has no Telegram bot."""
+
+
 class NoBot:
     """The panel without the Telegram bot: what needs one fails like an unreachable Telegram."""
 
     def __getattr__(self, name: str) -> object:
-        raise RuntimeError(f"the Telegram bot is not available here (.{name})")
+        raise NoTelegram(f"the Telegram bot is not available here (.{name})")
 
 
 def install(bot: Bot | None, maker: async_sessionmaker | None = None) -> None:
@@ -42,6 +50,10 @@ def has_bot() -> bool:
     return bool(_bot)
 
 
+def telegram_bot() -> Bot | None:
+    return _bot[0] if _bot else None
+
+
 def tg_ctx(uow: Uow, config: Settings, user_id: int) -> TgCtx:
     """The context the Telegram section handlers take, for the Discord admin `user_id`."""
     key = StorageKey(bot_id=0, chat_id=user_id, user_id=user_id)
@@ -55,3 +67,9 @@ def tg_ctx(uow: Uow, config: Settings, user_id: int) -> TgCtx:
         is_admin=True,
         maker=_maker[0] if _maker else None,
     )
+
+
+async def edit_lang(uow: Uow, user_id: int, default: str) -> str:
+    """The language an admin views the shop in («🌐 Язык правки»): the panel's screens and the
+    texts it edits are in it, as in Telegram."""
+    return await uow.settings.get(edit_lang_key(user_id)) or default
