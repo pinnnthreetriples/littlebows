@@ -5,6 +5,7 @@ import logging
 from collections.abc import Callable
 
 import discord
+from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
@@ -38,13 +39,14 @@ async def _serve(client: discord.Client, token: str) -> None:
 def start_discord(
     config: Settings,
     sessionmaker: async_sessionmaker,
-    factory: Callable[[Settings, async_sessionmaker], discord.Client] = build_client,
+    bot: Bot | None = None,
+    factory: Callable[[Settings, async_sessionmaker, Bot | None], discord.Client] = build_client,
 ) -> DiscordHandle | None:
     """None when DISCORD_BOT_TOKEN is not set."""
     if config.discord_bot_token is None:
         return None
     try:
-        client = factory(config, sessionmaker)
+        client = factory(config, sessionmaker, bot)
     except Exception as error:
         log.exception(
             "discord: could not build the client, the Telegram bot keeps working: %s", error

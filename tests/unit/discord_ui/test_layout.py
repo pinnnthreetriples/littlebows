@@ -25,8 +25,24 @@ def test_empty_placeholders_become_zero_width_space() -> None:
     assert to_discord(Rendered(f"a{BLANK}")).content == "a"
 
 
-def test_content_is_fitted() -> None:
-    assert len(to_discord(Rendered("a" * 5000)).content) == 2000
+def test_long_text_becomes_an_embed_fitted_to_4096() -> None:
+    screen = to_discord(Rendered("a" * 5000))
+    assert screen.content == "" and screen.description is not None
+    assert len(screen.description) == 4096 and screen.photo is None
+    assert to_discord(Rendered("a" * 2000)).description is None
+
+
+def test_photo_screen_is_an_embed_even_when_short() -> None:
+    screen = to_discord(Rendered("hi", photo="AgAC"))
+    assert (screen.content, screen.description, screen.photo) == ("", "hi", "AgAC")
+    assert to_discord(Rendered(EMPTY_TEXT, photo="AgAC")).description == "​"
+
+
+def test_pending_language_pick_round_trip() -> None:
+    assert parse_custom_id("lp:de:sys:buy:3") == ("lang", "de|sys|buy", 3)
+    assert parse_custom_id("lp:de:nav:a:b:0") == ("lang", "de|nav|a:b", 0)
+    for bad in ("lp:de:x:buy:3", "lp:de:sys:buy:x", "lp:de:sys", "lp:de:sys::1"):
+        assert parse_custom_id(bad) is None
 
 
 def test_callback_button_and_styles() -> None:

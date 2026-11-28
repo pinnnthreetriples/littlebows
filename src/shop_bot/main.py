@@ -138,7 +138,7 @@ async def run() -> None:
     async with sessionmaker() as session:
         resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
     webapp = await start_webapp(config, sessionmaker, bot, stars)
-    discord_bot = start_discord(config, sessionmaker)
+    discord_bot = start_discord(config, sessionmaker, bot)
     if discord_bot is not None:
         install_discord_messenger(discord_bot.client, sessionmaker)
     try:
