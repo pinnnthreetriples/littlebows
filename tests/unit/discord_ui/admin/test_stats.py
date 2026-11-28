@@ -73,3 +73,30 @@ async def test_an_unknown_order_is_told_not_crashed(uow: Uow) -> None:
     owner = await person(uow, OWNER)
     reply = await press(uow, owner, config(), adm("order", "card", 99))
     assert isinstance(reply, Notice) and "не найден" in reply.text
+
+
+async def test_a_heleket_payment_is_in_the_money_screens(uow: Uow) -> None:
+    from shop_bot.db.models.invoices import Invoice
+    from shop_bot.services.lifetime import utc_now
+
+    cfg, owner = config(), await person(uow, OWNER)
+    guest = await person(uow, OWNER + 1, "Cleo")
+    now = utc_now()
+    uow.add(
+        Invoice(
+            user_id=guest.id,
+            kind="video",
+            item=1,
+            method="heleket",
+            status="paid",
+            stars=0,
+            cents=250,
+            created_at=now,
+            paid_at=now,
+        )
+    )
+    await uow.flush()
+    cash = await press(uow, owner, cfg, adm("st_cash", "list", 0, 1, "all.a"))
+    assert "$2.50 Heleket" in text_of(cash) and "@cleo" in text_of(cash)
+    main = await press(uow, owner, cfg, adm("stats"))
+    assert "$2.5" in text_of(main)
