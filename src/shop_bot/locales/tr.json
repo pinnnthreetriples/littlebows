@@ -40,7 +40,8 @@
     "🔄 Обновить": "🔄 Yenile",
     "🎟 Купить попытки": "🎟 Hak satın al",
     "🍀 К играм": "🍀 Oyunlara",
-    "✉️ Написать менеджеру": "✉️ Yöneticiye yaz"
+    "✉️ Написать менеджеру": "✉️ Yöneticiye yaz",
+    "💲 Оплатить криптой": "💲 Kripto ile öde"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Bu promosyon kodunu zaten kullandınız.",
@@ -188,6 +189,11 @@
     "Этот раздел скоро появится в Discord.": "Bu bölüm yakında Discord'da olacak.",
     "Этот раздел недоступен.": "Bu bölüm kullanılamıyor.",
     "Количество видео": "Video sayısı",
+    "Оплата криптой пока не настроена.": "Kripto ile ödeme henüz ayarlanmadı.",
+    "Промокод": "Promosyon kodu",
+    "Введите промокод": "Promosyon kodunu girin",
+    "✅ Оплата принята. Заказ придёт вам в личные сообщения в течение минуты. Если его нет, откройте личные сообщения от участников сервера.": "✅ Ödeme alındı. Siparişiniz bir dakika içinde özel mesajlarınıza gelecek. Gelmezse sunucu üyelerinden gelen özel mesajlara izin verin.",
+    "{title}\n💲 {price}": "{title}\n💲 {price}",
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 Video özel mesajlarınıza gönderildi."
   }
 }

@@ -40,7 +40,8 @@
     "🔄 Обновить": "🔄 Actualiser",
     "🎟 Купить попытки": "🎟 Acheter des essais",
     "🍀 К играм": "🍀 Vers les jeux",
-    "✉️ Написать менеджеру": "✉️ Écrire au responsable"
+    "✉️ Написать менеджеру": "✉️ Écrire au responsable",
+    "💲 Оплатить криптой": "💲 Payer en crypto"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Vous avez déjà utilisé ce code promo.",
@@ -188,6 +189,11 @@
     "Этот раздел скоро появится в Discord.": "Cette section arrive bientôt sur Discord.",
     "Этот раздел недоступен.": "Cette section est indisponible.",
     "Количество видео": "Nombre de vidéos",
+    "Оплата криптой пока не настроена.": "Le paiement en crypto n'est pas encore configuré.",
+    "Промокод": "Code promo",
+    "Введите промокод": "Saisissez le code promo",
+    "✅ Оплата принята. Заказ придёт вам в личные сообщения в течение минуты. Если его нет, откройте личные сообщения от участников сервера.": "✅ Paiement reçu. Votre commande arrivera dans vos messages privés d'ici une minute. Sinon, autorisez les messages privés des membres du serveur.",
+    "{title}\n💲 {price}": "{title}\n💲 {price}",
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 La vidéo vous a été envoyée en message privé."
   }
 }

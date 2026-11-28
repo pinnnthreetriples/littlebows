@@ -4,7 +4,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "t7discordvideos"
-down_revision = "t6discordidentity"
+down_revision = "t7discordpay"
 branch_labels = None
 depends_on = None
 

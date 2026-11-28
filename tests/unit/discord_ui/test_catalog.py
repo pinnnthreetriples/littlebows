@@ -1,5 +1,6 @@
 """The catalog views: the same screens and data as the Telegram bot, in Discord."""
 
+from shop_bot.config import Settings
 from shop_bot.db.models.tariffs import TariffPurchase
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.discord_ui.layout import MAX_ROWS, ROW_WIDTH, to_discord
@@ -9,8 +10,12 @@ from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import t, using
 from shop_bot.services.render import Rendered
+from tests.handlers.harness import TEST_TOKEN
 
 USER = 7
+CONFIG = Settings(
+    bot_token=TEST_TOKEN, heleket_merchant_id="merchant", heleket_api_key="key"
+)  # Heleket is set up: payment screens open
 
 
 async def make_user(uow: Uow, lang: str = "ru"):
@@ -90,17 +95,18 @@ async def test_custom_count_submit_checks_the_number(uow: Uow) -> None:
     out_of_range = await modal_for(uow, user, "video_count", 0, {"count": "99999"})
     assert isinstance(out_of_range, Notice) and "99999" not in out_of_range.text
     assert out_of_range.text != t(SOON)
-    ok = await modal_for(uow, user, "video_count", 0, {"count": " 1 "})
-    with using("ru"):
-        assert ok == Notice(t(SOON))  # the payment screen comes with the pay package
+    ok = await modal_for(uow, user, "video_count", 0, {"count": " 1 "}, CONFIG)
+    assert isinstance(ok, Rendered) and "pay_heleket" in "".join(callbacks(ok))
 
 
-async def test_confirm_stops_at_the_payment_boundary(uow: Uow) -> None:
+async def test_confirm_opens_the_payment_screen(uow: Uow) -> None:
     await sell_videos(uow)
     user = await make_user(uow)
-    with using("ru"):
-        assert await screen_for(uow, ("sys", "video_confirm", 1), user) == Notice(t(SOON))
-    refused = await screen_for(uow, ("sys", "video_confirm", 999999), user)
+    reply = await screen_for(uow, ("sys", "video_confirm", 1), user, CONFIG)
+    assert isinstance(reply, Rendered) and "pay_heleket" in "".join(callbacks(reply))
+    unset = await screen_for(uow, ("sys", "video_confirm", 1), user)  # no Heleket keys
+    assert isinstance(unset, Notice) and unset.text != t(SOON)
+    refused = await screen_for(uow, ("sys", "video_confirm", 999999), user, CONFIG)
     assert isinstance(refused, Notice) and refused.text != t(SOON)
 
 
@@ -116,12 +122,12 @@ async def test_full_access_lists_tariffs_on_sale(uow: Uow) -> None:
     fits_discord(reply)
 
 
-async def test_tariff_goes_to_payment_boundary_or_shows_the_owned_link(uow: Uow) -> None:
+async def test_tariff_opens_the_payment_screen_or_shows_the_owned_link(uow: Uow) -> None:
     await sell_tariff(uow)
     user = await make_user(uow)
-    with using("ru"):
-        assert await screen_for(uow, ("sys", "full_access_tariff", 1), user) == Notice(t(SOON))
-    gone = await screen_for(uow, ("sys", "full_access_tariff", 5), user)
+    reply = await screen_for(uow, ("sys", "full_access_tariff", 1), user, CONFIG)
+    assert isinstance(reply, Rendered) and "pay_heleket" in "".join(callbacks(reply))
+    gone = await screen_for(uow, ("sys", "full_access_tariff", 5), user, CONFIG)
     assert isinstance(gone, Notice) and gone.text != t(SOON)
     uow.session.add(
         TariffPurchase(
@@ -151,11 +157,11 @@ async def test_tries_shows_dollar_prices_and_the_balance(uow: Uow) -> None:
     fits_discord(reply)
 
 
-async def test_tries_pack_stops_at_the_payment_boundary(uow: Uow) -> None:
+async def test_tries_pack_opens_the_payment_screen(uow: Uow) -> None:
     user = await make_user(uow)
-    with using("ru"):
-        assert await screen_for(uow, ("sys", "tries_buy", 5), user) == Notice(t(SOON))
-    bad = await screen_for(uow, ("sys", "tries_buy", 7), user)
+    reply = await screen_for(uow, ("sys", "tries_buy", 5), user, CONFIG)
+    assert isinstance(reply, Rendered) and "pay_heleket" in "".join(callbacks(reply))
+    bad = await screen_for(uow, ("sys", "tries_buy", 7), user, CONFIG)
     assert isinstance(bad, Notice) and bad.text != t(SOON)
 
 

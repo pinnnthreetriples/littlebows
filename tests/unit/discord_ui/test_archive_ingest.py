@@ -205,7 +205,7 @@ async def test_archive_here_is_for_admins_and_scans_the_channel(
 async def test_the_migration_only_adds_the_sources_table_and_goes_back(tmp_path: Path) -> None:
     db = tmp_path / "prod.db"
     url = f"sqlite+aiosqlite:///{db}"
-    await asyncio.to_thread(_migrate, url, "t6discordidentity")
+    await asyncio.to_thread(_migrate, url, "t7discordpay")
     with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute(
             "INSERT INTO video_links (id, url, active, starter_only) VALUES (1, 'u', 1, 0)"
@@ -224,7 +224,7 @@ async def test_the_migration_only_adds_the_sources_table_and_goes_back(tmp_path:
         assert conn.execute("SELECT count(*) FROM video_links").fetchone() == (1,)
     config = Config(str(ALEMBIC_INI))
     config.set_main_option("sqlalchemy.url", url)
-    await asyncio.to_thread(command.downgrade, config, "t6discordidentity")
+    await asyncio.to_thread(command.downgrade, config, "t7discordpay")
     with closing(sqlite3.connect(db)) as conn:
         assert not list(conn.execute("PRAGMA table_info('video_discord_sources')"))
     await upgrade(url)

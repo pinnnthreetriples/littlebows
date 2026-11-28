@@ -40,7 +40,8 @@
     "🔄 Обновить": "🔄 Vernieuwen",
     "🎟 Купить попытки": "🎟 Pogingen kopen",
     "🍀 К играм": "🍀 Naar de spellen",
-    "✉️ Написать менеджеру": "✉️ Neem contact op met de manager"
+    "✉️ Написать менеджеру": "✉️ Neem contact op met de manager",
+    "💲 Оплатить криптой": "💲 Betalen met crypto"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
@@ -188,6 +189,11 @@
     "Этот раздел скоро появится в Discord.": "Dit onderdeel komt binnenkort naar Discord.",
     "Этот раздел недоступен.": "Dit onderdeel is niet beschikbaar.",
     "Количество видео": "Aantal video's",
+    "Оплата криптой пока не настроена.": "Betalen met crypto is nog niet ingesteld.",
+    "Промокод": "Promocode",
+    "Введите промокод": "Voer de promocode in",
+    "✅ Оплата принята. Заказ придёт вам в личные сообщения в течение минуты. Если его нет, откройте личные сообщения от участников сервера.": "✅ Betaling ontvangen. Je bestelling komt binnen een minuut in je privéberichten. Komt hij niet aan, sta dan privéberichten van serverleden toe.",
+    "{title}\n💲 {price}": "{title}\n💲 {price}",
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 De video is naar je privéberichten gestuurd."
   }
 }

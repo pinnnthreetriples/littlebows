@@ -15,9 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.payments.cryptobot.client import CryptoBot
-from shop_bot.payments.cryptobot.client import is_expired as cryptobot_expired
-from shop_bot.payments.cryptobot.client import is_paid as cryptobot_paid
+from shop_bot.payments.provider import CryptoProvider
 from shop_bot.repos.invoices import PAYABLE
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -156,26 +154,26 @@ async def deliver_paid(uow: Uow, bot: Bot, config: Settings) -> None:
         await announce(uow, bot, invoice_id)
 
 
-async def check_crypto(uow: Uow, client: CryptoBot, invoice: Invoice) -> str | None:
-    """Asks CryptoBot about an unpaid invoice. "paid" when this call took the payment, "expired"
-    when the provider says the invoice is dead, "unknown" when the provider has no such invoice
-    (an empty answer: deleted, or a glitch), None while it is active and unpaid; PaymentError
-    when it fails."""
+async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> str | None:
+    """Asks the provider about an unpaid invoice. "paid" when this call took the payment,
+    "expired" when the provider says the invoice is dead, "unknown" when the provider has no such
+    invoice (an empty answer: deleted, or a glitch), None while it is active and unpaid;
+    PaymentError when it fails."""
     invoice_id = invoice.id
-    data = await client.get_invoice((invoice.external_id or "").removeprefix("cb:"))
-    if cryptobot_paid(data):
-        # The invoice is priced in USD, so CryptoBot only marks it paid for the full amount.
+    status = await client.get_status(invoice.external_id or "")
+    if status == "paid":
+        # The invoice is priced in USD, so the provider only marks it paid for the full amount.
         claimed = await mark_paid(uow, invoice_id)
         await uow.commit()
         return "paid" if claimed else None
-    if not data:
+    if status == "unknown":
         # A cancelled invoice is one the buyer left for a newer one: checkout deletes it at the
         # provider, so its silence is expected, not news. (When that deletion failed it is still
         # known to the provider, still polled, and honoured if paid; the poller deletes it again.)
         level = logging.DEBUG if invoice.status == "cancelled" else logging.WARNING
-        logger.log(level, "CryptoBot does not know the invoice %s", invoice_id)
+        logger.log(level, "%s does not know the invoice %s", invoice.method, invoice_id)
         return "unknown"
-    if cryptobot_expired(data):
+    if status in ("expired", "failed"):
         await uow.invoices.expire(invoice_id)
         await uow.commit()
         return "expired"
