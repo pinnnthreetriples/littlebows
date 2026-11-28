@@ -14,6 +14,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
+from shop_bot.services import messenger
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor, reminder
 from shop_bot.services.games.reminder import send_reminders
@@ -142,7 +143,7 @@ async def test_a_user_who_blocked_the_bot_is_marked_and_reminded_no_more(
     async def refuse(*_args: object, **_kwargs: object) -> None:
         raise TelegramForbiddenError(method=SendMessage(chat_id=1, text="x"), message="blocked")
 
-    monkeypatch.setattr(reminder, "send", refuse)
+    monkeypatch.setattr(messenger, "send", refuse)
     _at(monkeypatch, DAY_ONE)
     assert await send_reminders(uow, bot, config) == 1
     user = await uow.users.get(1)
@@ -161,7 +162,7 @@ async def test_a_telegram_slowdown_stops_the_tick_and_keeps_the_rest_for_later(
         calls.append(chat_id)
         raise TelegramRetryAfter(method=SendMessage(chat_id=1, text="x"), message="", retry_after=0)
 
-    monkeypatch.setattr(reminder, "send", slow)
+    monkeypatch.setattr(messenger, "send", slow)
     _at(monkeypatch, DAY_ONE)
     assert await send_reminders(uow, bot, config) == 0 and calls == [1]
     assert [u for u, _ in await uow.users.luck_reminder_due("2026-11-06", 10)] == [1, 2]
