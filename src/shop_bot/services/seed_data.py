@@ -24,6 +24,7 @@ VIDEO_SCREENS: dict[str, dict] = {
         "rows": [
             [b("⭐ Оплатить звёздами", "sys:pay_stars", "success")],
             [b("💲 Оплатить CryptoBot", "sys:pay_crypto", "primary")],
+            [b("💲 Оплатить криптой", "sys:pay_heleket", "primary")],  # Discord only
             [b("🎁 Получить бесплатно", "sys:pay_free", "success")],  # only at a 100% promo code
             [b("🏷 Ввести промокод", "sys:promo_enter")],
             [b("✖️ Убрать промокод", "sys:promo_clear")],  # only while a promo code is applied

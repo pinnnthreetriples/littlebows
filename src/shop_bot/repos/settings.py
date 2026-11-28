@@ -6,6 +6,7 @@ from shop_bot.db.models.content import Setting
 DEFAULTS: dict[str, str] = {
     "cryptobot_enabled": "1",
     "stars_enabled": "1",
+    "heleket_enabled": "1",  # takes effect once the Heleket keys are set (config.py)
     "video_starter_count": "5",
     "video_starter_enabled": "0",
     "video_price_cents": "100",

@@ -5,7 +5,7 @@ from sqlalchemy import ColumnElement, Select, exists, func, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
-from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.shop import PromoUse, StarsPayment, User
 from shop_bot.db.models.videos import VideoIssue
 
@@ -66,7 +66,7 @@ class StatsRepo:
             func.coalesce(func.sum(Invoice.stars), 0),
             func.coalesce(func.sum(Invoice.cents), 0),
             Invoice.method,
-        ).where(*kept(), Invoice.method.in_(("stars", "cryptobot")))
+        ).where(*kept(), Invoice.method.in_(("stars", *CRYPTO_METHODS)))
         if since is not None:
             stmt = stmt.where(paid_at >= since)
         found: dict[str, Money] = {}
@@ -116,12 +116,12 @@ class StatsRepo:
         stmt = select(Invoice.stars, Invoice.cents, Invoice.method).where(
             Invoice.user_id == user_id,
             *kept(),
-            Invoice.method.in_(("stars", "cryptobot")),
+            Invoice.method.in_(("stars", *CRYPTO_METHODS)),
         )
         rows = (await self.session.execute(stmt)).all()
         total = Money(
             stars=sum(r.stars for r in rows if r.method == "stars"),
-            cents=sum(r.cents for r in rows if r.method == "cryptobot"),
+            cents=sum(r.cents for r in rows if r.method in CRYPTO_METHODS),
         )
         return len(rows), total
 
