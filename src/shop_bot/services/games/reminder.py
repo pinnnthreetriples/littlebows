@@ -35,6 +35,8 @@ REMINDERS_PER_TICK = 120
 SEND_DELAY = 0.05
 OFF_BUTTON, ON_BUTTON = "sys:luck_remind_off", "sys:luck_remind_on"
 BALANCE = mark("Попыток на счёте: {count}")
+REMINDER_ON = mark("Напоминания включены.")
+REMINDER_OFF = mark("Напоминания выключены.")
 
 
 async def reminder_hour(uow: Uow) -> int:
