@@ -125,6 +125,7 @@ async def test_the_broadcast_goes_to_everyone_in_their_language_and_a_report_com
     assert "Рассылка запущена" in text_of(started)
     await asyncio.gather(*list(panel._tasks))  # noqa: SLF001
     assert (1, "Скидка до воскресенья!") in sent and (2, "Sale!") in sent
-    report = [text for user_id, text in sent if user_id == OWNER][0]
-    assert "Доставлено: 2" in report and "заблокировали бота: 1" in report
+    owner_got = [text for user_id, text in sent if user_id == OWNER]
+    assert owner_got[0] == "Скидка до воскресенья!"
+    assert "Доставлено: 3" in owner_got[-1] and "заблокировали бота: 1" in owner_got[-1]
     assert isinstance(await press(uow, owner, cfg, adm("broadcast", "send")), Notice)
