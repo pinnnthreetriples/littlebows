@@ -56,6 +56,7 @@ class Form:
     length: int = 64
     required: bool = True
     arg_key: str = ""  # the pending value the modal carries as its arg
+    also: tuple[tuple[str, str, str], ...] = ()  # more one-line fields: (key, label, placeholder)
 
 
 FORMS = {
@@ -89,6 +90,11 @@ FORMS = {
     ),
     "cloud_password": Form("Облако Mail.ru", "Пароль для внешних приложений", "", length=200),
 }
+
+
+def long_form(title: str, label: str, placeholder: str = "", *, arg_key: str = "") -> Form:
+    """A form with one multi-line box, as long as a modal allows."""
+    return Form(title, label, placeholder, paragraph=True, length=4000, arg_key=arg_key)
 
 
 # A kind that is several forms by one of its values: the wizard's step, a price setting.
@@ -128,8 +134,9 @@ def spec_for(pending: dict[str, Any]) -> ModalSpec | None:
         required=form.required,
         default=str(shown) if shown else None,
     )
+    more = tuple(ModalInput(key, label, hint, max_length=64) for key, label, hint in form.also)
     title = str(pending.get("title") or form.title)
-    return ModalSpec(title, PREFIX + kind, (field_input,), _arg(kind, pending))
+    return ModalSpec(title, PREFIX + kind, (field_input, *more), _arg(kind, pending))
 
 
 def _found(text: str) -> str:
@@ -138,20 +145,24 @@ def _found(text: str) -> str:
 
 
 Work = Callable[[TgCtx, int, str], Awaitable[Reply]]
+Handler = Callable[[Ctx, dict[str, str]], Awaitable[Reply]]
+ManyWork = Callable[[TgCtx, int, dict[str, str]], Awaitable[Reply]]
 
 
-def form(kind: str) -> Callable[[Work], Callable[[Ctx, dict[str, str]], Awaitable[Reply]]]:
-    """Registers `work(tg, arg, typed text)` as the handler of the modal, behind the gate."""
+def form_many(kind: str) -> Callable[[ManyWork], Handler]:
+    """Registers `work(tg, arg, {field: typed text})` as the handler of a modal of several
+    fields, behind the gate. The main field is «value»."""
 
-    def register(work: Work) -> Callable[[Ctx, dict[str, str]], Awaitable[Reply]]:
+    def register(work: ManyWork) -> Handler:
         async def handler(ctx: Ctx, values: dict[str, str]) -> Reply:
             config = await check(ctx)
             if config is None:
                 return refusal()
             tg = tg_ctx(ctx.uow, config, ctx.user.id)
+            typed = {key: text.strip() for key, text in values.items()}
             try:
                 with using(await edit_lang(ctx.uow, ctx.user.id, ctx.lang)):
-                    return await work(tg, ctx.arg, values.get("value", "").strip())
+                    return await work(tg, ctx.arg, typed)
             except ServiceNotice as notice:
                 return Notice(f"{notice}\n{RETRY}")
             except ValueError:
@@ -161,6 +172,18 @@ def form(kind: str) -> Callable[[Work], Callable[[Ctx, dict[str, str]], Awaitabl
 
         dmodal(PREFIX + kind)(handler)
         return handler
+
+    return register
+
+
+def form(kind: str) -> Callable[[Work], Handler]:
+    """Registers `work(tg, arg, typed text)` as the handler of the modal, behind the gate."""
+
+    def register(work: Work) -> Handler:
+        async def many(tg: TgCtx, arg: int, values: dict[str, str]) -> Reply:
+            return await work(tg, arg, values.get("value", ""))
+
+        return form_many(kind)(many)
 
     return register
 

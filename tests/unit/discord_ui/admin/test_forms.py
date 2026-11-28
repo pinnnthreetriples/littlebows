@@ -91,3 +91,15 @@ def _one():
     from shop_bot.discord_ui.reply import ModalInput
 
     return (ModalInput("value", "v"),)
+
+
+def test_a_form_of_several_fields_and_a_kind_split_by_a_value() -> None:
+    prize = spec_for({"kind": "prize_new_videos", "game_id": 4})
+    assert prize is not None and [i.key for i in prize.inputs] == ["value", "weight"]
+    assert prize.arg == 4 and prize.name == PREFIX + "prize_new_videos"
+    notice = spec_for({"kind": "notice_field", "field": "delay", "item_id": 2, "default": "30м"})
+    assert notice is not None and notice.name == PREFIX + "notice_field.delay"
+    assert notice.inputs[0].default == "30м" and notice.arg == 2
+    repeat = spec_for({"kind": "repeat_msg", "mode": "variant.de", "message_id": 9})
+    assert repeat is not None and repeat.arg == 9 and repeat.inputs[0].paragraph
+    assert spec_for({"kind": "repeat_msg", "mode": "variant.xx", "message_id": 9}) is None
