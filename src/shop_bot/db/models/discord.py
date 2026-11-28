@@ -15,6 +15,7 @@ class DiscordUser(Base):
     display_name: Mapped[str] = mapped_column(String(128), default="")
     lang: Mapped[str | None] = mapped_column(String(8))  # None until the user picks one
     locale: Mapped[str | None] = mapped_column(String(16))  # the Discord client locale seen last
+    dm_channel_id: Mapped[int | None] = mapped_column(BigInteger)  # the private chat, once opened
     banned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)

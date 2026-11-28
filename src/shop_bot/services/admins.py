@@ -13,6 +13,7 @@ from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark
+from shop_bot.services.identity import is_discord
 
 BLOCKED = mark("Доступ закрыт.")  # told to a user an admin blocked, in the bot and the games
 MAIN_ONLY = "Админов добавляет и удаляет только главный админ."
@@ -36,12 +37,19 @@ def forget(config: Settings) -> None:
 
 
 async def is_admin(uow: Uow, config: Settings, user_id: int) -> bool:
-    return user_id in config.admin_ids or user_id in await db_ids(uow, config)
+    return (
+        user_id in config.admin_ids
+        or user_id in config.discord_admin_ids
+        or user_id in await db_ids(uow, config)
+    )
 
 
 async def all_ids(uow: Uow, config: Settings) -> list[int]:
-    """Every admin, the ones from ADMIN_IDS first (in their order)."""
-    extra = sorted(await db_ids(uow, config) - set(config.admin_ids))
+    """Every Telegram admin, the ones from ADMIN_IDS first (in their order). Discord admins are
+    left out: these ids are for messages sent through Telegram."""
+    extra = sorted(
+        i for i in await db_ids(uow, config) - set(config.admin_ids) if not is_discord(i)
+    )
     return [*config.admin_ids, *extra]
 
 

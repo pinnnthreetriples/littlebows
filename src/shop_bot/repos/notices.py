@@ -36,6 +36,7 @@ class NoticeRepo:
     ) -> list[int]:
         """Users the rule should reach now, those who joined first going first."""
         stmt = select(User.id).where(
+            User.platform == "tg",
             User.blocked.is_(False),
             User.banned.is_(False),
             User.created_at <= now - timedelta(minutes=notice.delay_minutes),

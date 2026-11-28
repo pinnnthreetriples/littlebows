@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Annotated
@@ -28,6 +29,8 @@ class Settings(BaseSettings):
     # The owner's Telegram IDs, in the order written: the FIRST one is the main admin, the only
     # one who adds and removes the other admins in the bot (services/admins.py).
     admin_ids: Annotated[tuple[int, ...], NoDecode] = Field(default=())
+    # The admins' Discord ids (snowflakes): a JSON list or a comma list in DISCORD_ADMIN_IDS.
+    discord_admin_ids: Annotated[tuple[int, ...], NoDecode] = Field(default=())
     admin_chat_id: int | None = None
     database_url: str = "sqlite+aiosqlite:///data/bot.db"
     timezone: str = "Europe/Moscow"
@@ -52,10 +55,12 @@ class Settings(BaseSettings):
     mymemory_email: str | None = None
     mymemory_api_base: str = MYMEMORY_PUBLIC
 
-    @field_validator("admin_ids", mode="before")
+    @field_validator("admin_ids", "discord_admin_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:
-        if isinstance(value, str):
+        if isinstance(value, str) and value.strip().startswith("["):
+            value = json.loads(value)
+        elif isinstance(value, str):
             value = [int(part) for part in value.replace(" ", "").split(",") if part]
         if isinstance(value, set | frozenset):
             value = sorted(value)
