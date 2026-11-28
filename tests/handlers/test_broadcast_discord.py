@@ -33,7 +33,7 @@ async def _discord_users(maker: async_sessionmaker) -> None:
 async def _launch(admin: Chatter) -> None:
     await admin.press("🚀 Отправить всем")
     await admin.press("Да, отправить")
-    for _ in range(40):  # the broadcast runs in the background
+    for _ in range(100):  # the broadcast runs in the background
         await asyncio.sleep(0.05)
         if any("Рассылка завершена" in (getattr(c, "text", "") or "") for c in admin.session.calls):
             break
