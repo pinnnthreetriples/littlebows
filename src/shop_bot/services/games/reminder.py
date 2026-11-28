@@ -14,7 +14,6 @@ import logging
 from dataclasses import dataclass
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramRetryAfter
 
 from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePrize
@@ -25,7 +24,8 @@ from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.editor import HOURS, REMINDER_HOUR
 from shop_bot.services.games.pool import any_worth_playing, enabled_prizes
 from shop_bot.services.i18n import BASE, mark, t, using
-from shop_bot.services.messages import send
+from shop_bot.services.identity import is_discord
+from shop_bot.services.messenger import MessengerError, RetryLater, Unreachable, send_screen
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 from shop_bot.services.video_starter import capacity
@@ -70,13 +70,14 @@ async def _deliver(uow: Uow, bot: Bot, tick: _Tick, user_id: int, lang: str | No
     with using(lang or BASE):
         screen = await reminder_screen(uow, config.webapp_url, balance=balance)
     try:
-        await send(bot, user_id, screen)
-    except TelegramRetryAfter as error:
+        await send_screen(bot, user_id, screen)
+    except RetryLater as error:
         await asyncio.sleep(min(error.retry_after, 30))
         return False
-    except TelegramForbiddenError:
-        await uow.users.mark_blocked([user_id])  # the user left: no more reminders
-    except TelegramAPIError as error:
+    except Unreachable:
+        if not is_discord(user_id):
+            await uow.users.mark_blocked([user_id])  # the user left: no more reminders
+    except MessengerError as error:
         logger.info("Luck reminder to %s not sent: %s", user_id, error)
     return True
 

@@ -11,7 +11,6 @@ import logging
 from datetime import timedelta
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
 from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot.config import Settings
@@ -24,7 +23,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, using
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.messages import send
+from shop_bot.services.messenger import SendFailed, Unreachable, send_screen
 from shop_bot.services.notify import to_admins, to_client, who
 from shop_bot.services.promo import consume
 from shop_bot.services.purchases import KINDS
@@ -88,12 +87,12 @@ async def announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     try:
         with using(lang):
             screen = await KINDS[invoice.kind].screen(uow, bot, invoice, False)
-            await send(bot, invoice.user_id, screen)
+            await send_screen(bot, invoice.user_id, screen)
     except DeliveryPending:
         return
-    except TelegramForbiddenError as error:  # the buyer blocked the bot: no point in retrying
+    except Unreachable as error:  # the buyer blocked the bot or closed DMs: no point in retrying
         logger.info("Invoice %s: the buyer cannot be reached: %s", invoice_id, error)
-    except TelegramAPIError as error:
+    except SendFailed as error:
         logger.warning("Invoice %s: the goods message was not sent: %s", invoice_id, error)
         return
     except Exception:  # a screen that cannot be built is this invoice's problem, not the others'

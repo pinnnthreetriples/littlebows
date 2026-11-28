@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import BASE, using
-from shop_bot.services.messages import send
+from shop_bot.services.messenger import MessengerError, send_screen
 from shop_bot.services.video_delivery import DeliveryPending
 from shop_bot.services.videos import order_screen
 
@@ -16,12 +16,12 @@ logger = logging.getLogger(__name__)
 
 
 async def send_prize(bot: Bot, maker: async_sessionmaker, order_id: int) -> None:
-    """Sends the videos. A Telegram failure is logged, not raised: the play
+    """Sends the videos. A send failure is logged, not raised: the play
     is already settled and the order stays in the player's history."""
     try:
         async with maker() as session:
             await _send(bot, Uow(session), order_id)
-    except (TelegramAPIError, OSError, DeliveryPending) as error:
+    except (TelegramAPIError, MessengerError, OSError, DeliveryPending) as error:
         logger.warning("Could not send the prize of order %s: %s", order_id, error)
 
 
@@ -31,4 +31,4 @@ async def _send(bot: Bot, uow: Uow, order_id: int) -> None:
         return
     user = await uow.users.get(order.user_id)
     with using(user.lang if user is not None and user.lang else BASE):
-        await send(bot, order.user_id, await order_screen(uow, bot, order))
+        await send_screen(bot, order.user_id, await order_screen(uow, bot, order))
