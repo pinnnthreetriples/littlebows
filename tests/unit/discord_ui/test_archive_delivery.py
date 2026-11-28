@@ -111,10 +111,10 @@ async def test_archive_send_view_answers_with_a_notice(
         uow = Uow(session)
         user = await uow.discord_users.get(DC)
         assert user is not None
-        sent = await screen_for(uow, ("sys", "archive_send", issue_id), user)
+        sent = await screen_for(uow, ("sys", "archive_video", issue_id), user)
         assert sent == Notice(t(discord_video.SENT))
         discord_video.set_sender(Recorder(Unreachable("closed")))
-        failed = await screen_for(uow, ("sys", "archive_send", issue_id), user)
+        failed = await screen_for(uow, ("sys", "archive_video", issue_id), user)
         assert isinstance(failed, Notice) and failed != sent
 
 

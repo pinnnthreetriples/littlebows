@@ -18,7 +18,6 @@ from shop_bot.discord_ui.handlers import (
     handle_panel,
     handle_start,
 )
-from shop_bot.discord_ui.messenger import install
 from shop_bot.discord_ui.photos import Photos
 
 log = logging.getLogger(__name__)
@@ -77,7 +76,6 @@ def build_client(
     shown without pictures)."""
     client = ShopClient(sessionmaker, config, Photos(bot) if bot is not None else None)
     env = client.env
-    install(client, sessionmaker)  # the shop's messages and videos reach DMs
 
     @client.tree.command(name="start", description="Открыть меню магазина")
     @app_commands.allowed_installs(guilds=True, users=True)

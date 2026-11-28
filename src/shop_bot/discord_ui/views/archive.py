@@ -1,15 +1,17 @@
 """«📂МОЙ АРХИВ📂»: the buyer's links and videos, paged. A Telegram video is a button here
-(`sys:archive_video:<issue_id>`), where Telegram has a deep link; sending it is a later package."""
+(`sys:archive_video:<issue_id>`), where Telegram has a deep link; a press sends it to the DMs."""
 
 from aiogram.types import MessageEntity
 
 from shop_bot.discord_ui.ctx import Ctx
-from shop_bot.discord_ui.reply import SOON, Notice, Reply
+from shop_bot.discord_ui.reply import Notice, Reply
 from shop_bot.discord_ui.views.registry import dview
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.archive import COUNT, EMPTY, VIDEO, Entry, entries, line
+from shop_bot.services.discord_video import deliver_issue_to_discord
 from shop_bot.services.entities import join_lines, utf16_len
+from shop_bot.services.errors import Notice as Refusal
 from shop_bot.services.i18n import t
 from shop_bot.services.pagination import paginate
 from shop_bot.services.render import Rows
@@ -77,5 +79,8 @@ async def archive_view(ctx: Ctx) -> Reply:
 
 @dview("archive_video")
 async def archive_video_view(ctx: Ctx) -> Reply:
-    """`ctx.arg` is the issue id. Sending the video to the buyer is a later package."""
-    return Notice(t(SOON))
+    """`ctx.arg` is the issue id; only the buyer's own videos are sent, to their DMs."""
+    try:
+        return Notice(await deliver_issue_to_discord(ctx.uow, ctx.user.id, ctx.arg))
+    except Refusal as error:
+        return Notice(str(error))
