@@ -137,9 +137,7 @@ async def on_tries(tg: TgCtx, arg: int, text: str) -> Reply:
         raise ServiceNotice(f"Нужно целое число попыток от 1 до {TRIES_MAX}.")
     total = await give_tries(tg.uow, user.id, int(text))
     note = f"🍀 Выдано попыток: {text}. Теперь на счёте: {total}."
-    if is_discord(user.id):
-        note += " Сообщение в Discord пока не отправляется."
-    elif has_bot():
+    if is_discord(user.id) or has_bot():  # a Discord message does not need the Telegram bot
         await to_client(tg.bot, tg.uow, user.id, "🍀 Попыток в подарок: {count}", count=int(text))
     return finalize(await card_panel(tg, user, note))
 
