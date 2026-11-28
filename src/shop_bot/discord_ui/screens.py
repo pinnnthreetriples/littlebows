@@ -5,7 +5,7 @@ No Discord types here, so everything is testable with a plain Uow."""
 from shop_bot.config import Settings
 from shop_bot.db.models.discord import DiscordUser
 from shop_bot.discord_ui.ctx import Ctx
-from shop_bot.discord_ui.reply import GONE, SOON, ModalInput, ModalSpec, Notice, Reply
+from shop_bot.discord_ui.reply import GONE, SOON, Download, ModalInput, ModalSpec, Notice, Reply
 from shop_bot.discord_ui.views import DMODALS, DVIEWS
 from shop_bot.discord_ui.views.core import LANGUAGE, MAIN, language_screen
 from shop_bot.repos.uow import Uow
@@ -19,6 +19,7 @@ __all__ = [
     "LANGUAGE",
     "MAIN",
     "SOON",
+    "Download",
     "ModalInput",
     "ModalSpec",
     "Notice",

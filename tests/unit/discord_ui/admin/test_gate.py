@@ -3,6 +3,7 @@
 import pytest
 
 from shop_bot.db.models.shop import User
+from shop_bot.discord_ui.admin import photo
 from shop_bot.discord_ui.admin.forms import FORMS, PREFIX
 from shop_bot.discord_ui.admin.gate import refusal
 from shop_bot.discord_ui.admin.registry import ASECTIONS
@@ -17,6 +18,7 @@ from tests.unit.discord_ui.admin.helpers import (
     OWNER,
     adm,
     config,
+    edit,
     person,
     press,
 )
@@ -27,6 +29,9 @@ SECTIONS = sorted(ASECTIONS)
 
 def test_registries_are_not_empty() -> None:
     assert {"menu", "stats", "users", "promo", "promow", "admins"} <= set(SECTIONS)
+    assert {"screens", "editlang", "looks", "translate", "settings", "cloud", "backup"} <= set(
+        SECTIONS
+    )
     assert len(ADMIN_MODALS) == len(FORMS)
     assert "adm" in DVIEWS
 
@@ -88,3 +93,46 @@ async def test_an_admin_added_in_the_bot_passes(uow: Uow) -> None:
     await uow.admins.add(GUEST, OWNER)
     cfg = config()
     assert await press(uow, helper, cfg, adm("menu")) != refused()
+
+
+EDITOR_ACTIONS = [
+    "hub",
+    "text",
+    "photo",
+    "save",
+    "undo",
+    "nophoto",
+    "buttons",
+    "add",
+    "btn",
+    "bcolor",
+    "baction",
+    "del",
+    "delok",
+    "btext",
+    "burl",
+    "bicon",
+    "open",
+    "setact",
+    "hide",
+]
+
+
+@pytest.mark.parametrize("action", EDITOR_ACTIONS)
+async def test_a_non_admin_is_refused_by_every_button_of_the_editor(uow: Uow, action: str) -> None:
+    guest = await person(uow, GUEST)
+    reply = await screen_for(uow, ("adm", edit(action, 1, 1), 0), guest, config())
+    assert reply == refused()
+    assert photo.waiting(GUEST) is None
+
+
+async def test_a_forged_editor_press_changes_nothing(uow: Uow) -> None:
+    main = await uow.screens.get("main")
+    assert main is not None
+    buttons = len(main.buttons)
+    guest = await person(uow, GUEST)
+    first = main.buttons[0].id
+    await screen_for(uow, ("adm", edit("delok", main.id, first), 0), guest, config())
+    await screen_for(uow, ("adm", edit("add", main.id), 0), guest, config())
+    await screen_for(uow, ("adm", edit("hide", main.id, first), 0), guest, config())
+    assert len(main.buttons) == buttons and main.buttons[0].visible

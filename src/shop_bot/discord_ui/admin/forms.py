@@ -16,7 +16,7 @@ from aiogram.exceptions import TelegramAPIError
 from shop_bot.discord_ui.admin.fit import finalize
 from shop_bot.discord_ui.admin.gate import check, refusal
 from shop_bot.discord_ui.admin.lists import admins_list
-from shop_bot.discord_ui.admin.runtime import has_bot, tg_ctx
+from shop_bot.discord_ui.admin.runtime import edit_lang, has_bot, tg_ctx
 from shop_bot.discord_ui.ctx import Ctx
 from shop_bot.discord_ui.reply import ModalInput, ModalSpec, Notice, Reply
 from shop_bot.discord_ui.views.registry import dmodal
@@ -24,6 +24,7 @@ from shop_bot.handlers.admin.game_ask import parse_videos
 from shop_bot.handlers.admin.promo_steps import typed
 from shop_bot.handlers.admin.promo_wizard import _after as after_field
 from shop_bot.handlers.admin.promo_wizard import _store as store_field
+from shop_bot.handlers.admin.settings import BY_KEY
 from shop_bot.handlers.admin.team import _name as admin_name
 from shop_bot.handlers.admin.user_inputs import TRIES_MAX
 from shop_bot.handlers.admin.users import card_panel, get_user
@@ -32,7 +33,9 @@ from shop_bot.services import admins
 from shop_bot.services.commands import give_admin_commands
 from shop_bot.services.errors import Notice as ServiceNotice
 from shop_bot.services.games.deliver import send_prize
+from shop_bot.services.i18n import using
 from shop_bot.services.identity import is_discord
+from shop_bot.services.looks import LOOKS
 from shop_bot.services.notify import to_client
 from shop_bot.services.user_admin import give_tries, give_videos
 
@@ -41,6 +44,7 @@ log = logging.getLogger(__name__)
 PREFIX = "adm."
 RETRY = "Попробуйте ещё раз."
 MENTION = re.compile(r"^<@!?(\d+)>$")
+LOOK_SLOTS = 100  # a look's arg is screen id * LOOK_SLOTS + its place in LOOKS
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,8 @@ class Form:
     title: str
     label: str
     placeholder: str
+    paragraph: bool = False  # a multi-line box
+    length: int = 64
 
 
 FORMS = {
@@ -59,23 +65,58 @@ FORMS = {
     "promo_field.percent": Form("Скидка", "Процент скидки", "целое число от 1 до 100"),
     "promo_field.uses": Form("Использований", "Сколько раз всего", "число от 1"),
     "promo_field.expiry": Form("Срок действия", "Дата окончания", "например 31.12.2026"),
+    "screen_text": Form(
+        "Текст экрана",
+        "Новый текст",
+        "«-» — без текста. Форматирование Telegram при правке сбрасывается",
+        paragraph=True,
+        length=4000,
+    ),
+    "button_text": Form("Текст кнопки", "Надпись, до 64 знаков", "«-» — только иконка"),
+    "button_url": Form("Ссылка кнопки", "Ссылка", "https://…, t.me/… или @username", length=200),
+    "look_text": Form("Текст кнопки", "Надпись, до 64 знаков", "«-» — вернуть стандартную"),
+    "setting": Form("Настройка", "Новое значение", "", paragraph=True, length=512),
+    "cloud_login": Form(
+        "Облако Mail.ru", "Логин", "полный адрес, например shop@mail.ru", length=100
+    ),
+    "cloud_password": Form("Облако Mail.ru", "Пароль для внешних приложений", "", length=200),
 }
+
+
+def _arg(kind: str, pending: dict[str, Any]) -> int:
+    """The one number a modal carries: what its submit is about."""
+    if "arg" in pending:
+        return int(pending["arg"])
+    if kind in ("user_videos", "user_tries"):
+        return int(pending["user_id"])
+    if kind == "look_text":  # the screen it was opened from and the look's place in LOOKS
+        return int(pending.get("screen_id") or 0) * LOOK_SLOTS + list(LOOKS).index(pending["key"])
+    if kind == "setting":
+        return list(BY_KEY).index(pending["key"])
+    return 0
 
 
 def spec_for(pending: dict[str, Any]) -> ModalSpec | None:
     """The modal that asks what the panel waits for; None for an input Discord has no form for."""
     kind = str(pending.get("kind"))
-    arg = 0
     if kind == "promo_field":
         kind = f"promo_field.{pending.get('field')}"  # the wizard's step: code, percent, uses…
-        arg = int(pending.get("item_id", 0))
-    elif kind in ("user_videos", "user_tries"):
-        arg = int(pending["user_id"])
+        pending = {**pending, "arg": int(pending.get("item_id", 0))}
     form = FORMS.get(kind)
     if form is None:
         return None
-    field_input = ModalInput("value", form.label, form.placeholder, max_length=64)
-    return ModalSpec(form.title, PREFIX + kind, (field_input,), arg)
+    shown = pending.get("default")
+    field_input = ModalInput(
+        "value",
+        form.label,
+        form.placeholder or None,
+        max_length=form.length,
+        paragraph=form.paragraph,
+        required=kind != "setting",  # an empty description is a value
+        default=str(shown) if shown else None,
+    )
+    title = str(pending.get("title") or form.title)
+    return ModalSpec(title, PREFIX + kind, (field_input,), _arg(kind, pending))
 
 
 def _found(text: str) -> str:
@@ -96,7 +137,8 @@ def form(kind: str) -> Callable[[Work], Callable[[Ctx, dict[str, str]], Awaitabl
                 return refusal()
             tg = tg_ctx(ctx.uow, config, ctx.user.id)
             try:
-                return await work(tg, ctx.arg, values.get("value", "").strip())
+                with using(await edit_lang(ctx.uow, ctx.user.id, ctx.lang)):
+                    return await work(tg, ctx.arg, values.get("value", "").strip())
             except ServiceNotice as notice:
                 return Notice(f"{notice}\n{RETRY}")
             except ValueError:

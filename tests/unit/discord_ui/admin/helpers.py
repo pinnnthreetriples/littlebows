@@ -3,9 +3,10 @@ that" as the Discord client would route them."""
 
 from shop_bot.config import Settings
 from shop_bot.db.models.discord import DiscordUser
+from shop_bot.discord_ui.layout import MAX_ROWS, ROW_WIDTH, parse_custom_id
 from shop_bot.discord_ui.reply import ModalSpec, Reply
 from shop_bot.discord_ui.screens import modal_for, screen_for
-from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.keyboards.callbacks import AdmCb, EditCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.render import Rendered
 
@@ -34,6 +35,20 @@ def adm(
     section: str, action: str = "list", item_id: int = 0, page: int = 1, value: str = ""
 ) -> str:
     return AdmCb(section=section, action=action, item_id=item_id, page=page, value=value).pack()
+
+
+def edit(action: str, screen_id: int = 0, button_id: int = 0, value: str = "") -> str:
+    """The id of a button of the screen editor."""
+    return EditCb(action=action, screen_id=screen_id, button_id=button_id, value=value).pack()
+
+
+def fits_discord(screen: Rendered) -> None:
+    """Five rows of five at most, no id twice, every id one the client routes."""
+    assert len(screen.rows) <= MAX_ROWS
+    assert all(0 < len(row) <= ROW_WIDTH for row in screen.rows)
+    ids = [b.callback for row in screen.rows for b in row if b.callback]
+    assert len(ids) == len(set(ids))
+    assert all(parse_custom_id(i) is not None for i in ids)
 
 
 async def press(uow: Uow, user: DiscordUser, cfg: Settings, packed: str) -> Reply:

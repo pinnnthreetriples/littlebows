@@ -13,6 +13,7 @@ from tests.unit.discord_ui.admin.helpers import (
     adm,
     calls,
     config,
+    edit,
     labels,
     person,
     press,
@@ -56,10 +57,10 @@ async def test_the_menu_has_the_telegram_sections_and_soon_for_the_rest(uow: Uow
         "👥 Пользователи",
         "⚙️ Настройки",
     } <= set(labels(menu))
-    assert "👮 Админы" in labels(menu) and "🏠 Открыть магазин" in labels(menu)
+    assert "🏠 Открыть магазин" in labels(menu)
     assert isinstance(menu, Rendered)
     fits_discord(menu)
-    for section in ("videos", "tariffs", "games", "screens", "broadcast", "settings"):
+    for section in ("videos", "tariffs", "games", "broadcast"):
         reply = await press(uow, owner, config(), adm(section))
         assert isinstance(reply, Notice) and "скоро" in reply.text
 
@@ -67,7 +68,7 @@ async def test_the_menu_has_the_telegram_sections_and_soon_for_the_rest(uow: Uow
 async def test_a_second_admin_is_not_main(uow: Uow) -> None:
     other = await person(uow, ADMIN)
     menu = await press(uow, other, config(), adm("menu"))
-    assert "вы — админ" in text_of(menu) and "👮 Админы" not in labels(menu)
+    assert "вы — админ" in text_of(menu)
     assert isinstance(await press(uow, other, config(), adm("admins")), Notice)
 
 
@@ -87,5 +88,9 @@ def test_the_panel_ids_are_routed_and_the_repeat_suffix_is_cut() -> None:
     packed = adm("users", "card", 7, 2, "x")
     assert parse_custom_id(packed) == ("adm", packed, 0)
     assert parse_custom_id(packed + "#2") == ("adm", packed, 0)
+    editor = edit("setact", 3, 4, "screen~main")
+    assert parse_custom_id(editor) == ("adm", editor, 0)
+    assert parse_custom_id(editor + "#2") == ("adm", editor, 0)
+    assert parse_custom_id("e:garbage") is None
     assert parse_custom_id("a:garbage") is None
     assert len(packed) < 100
