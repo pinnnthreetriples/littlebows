@@ -6,11 +6,15 @@ from typing import Any
 
 import discord
 import pytest
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import SendDocument
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.shop import Order
 from shop_bot.discord_ui import messenger as dm
 from shop_bot.repos.uow import Uow
 from shop_bot.services import fulfil, messenger
+from shop_bot.services.games import deliver
 from shop_bot.services.messenger import RetryLater, SendFailed, Unreachable
 from shop_bot.services.notify import to_client
 from shop_bot.services.render import Rendered
@@ -165,3 +169,28 @@ async def test_a_discord_buyer_with_closed_dms_is_not_retried(
     async with sessionmaker() as session:
         assert await fulfil.complete(Uow(session), recording_bot(), CONFIG, invoice_id)
     assert (await row(sessionmaker, invoice_id)).notified_at is not None
+
+
+async def test_a_telegram_error_while_building_the_prize_screen_is_only_logged(
+    sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*_args: object, **_kwargs: object) -> Rendered:
+        raise TelegramBadRequest(method=SendDocument(chat_id=1, document="x"), message="bad")
+
+    monkeypatch.setattr(deliver, "order_screen", broken)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.users.touch(TG, None, "Buyer", None)
+        order = Order(
+            user_id=TG,
+            product_name="Video",
+            price_cents=100,
+            total_cents=100,
+            status="delivered",
+            content="x",
+            source="video",
+        )
+        uow.add(order)
+        await uow.commit()
+        order_id = order.id
+    await deliver.send_prize(recording_bot(), sessionmaker, order_id)  # must not raise
