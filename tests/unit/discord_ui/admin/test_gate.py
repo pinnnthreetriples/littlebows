@@ -32,6 +32,10 @@ def test_registries_are_not_empty() -> None:
     assert {"screens", "editlang", "looks", "translate", "settings", "cloud", "backup"} <= set(
         SECTIONS
     )
+    assert {"videos", "video_archive", "video_sources", "video_prices", "video_starter"} <= set(
+        SECTIONS
+    )
+    assert {"tariffs", "games", "gprize", "notices", "repeat", "broadcast"} <= set(SECTIONS)
     assert len(ADMIN_MODALS) == len(FORMS)
     assert "adm" in DVIEWS
 

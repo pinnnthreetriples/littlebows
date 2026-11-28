@@ -58,3 +58,10 @@ async def test_the_users_list_is_numbered_and_pages(uow: Uow) -> None:
     assert labels(second)[1:4] == ["11", "12", "13"]
     card = await press(uow, owner, cfg, calls(second)[1])
     assert isinstance(card, Rendered) and card.text.startswith("👤")
+
+
+def test_rows_that_cannot_be_joined_are_laid_out_five_to_a_row_in_order() -> None:
+    rows = [[cb(str(n), f"a:x:{3 * n + m}") for m in range(3)] for n in range(7)]
+    fitted = compact(rows)
+    assert len(fitted) <= 5 and all(len(row) <= 5 for row in fitted)
+    assert [b.callback for row in fitted for b in row] == [f"a:x:{n}" for n in range(21)]

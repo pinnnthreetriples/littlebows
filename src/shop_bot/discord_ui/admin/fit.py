@@ -70,11 +70,15 @@ def _merge_once(rows: Rows) -> bool:
 
 
 def compact(rows: Rows) -> Rows:
-    """At most five rows: neighbours are joined while they fit. What still does not fit is the
-    work of a screen that was not made for Discord (see lists.py), so it is cut, not hidden."""
+    """At most five rows: neighbours are joined while they fit, and when they do not, the
+    buttons are laid out five to a row in their order. Beyond twenty-five buttons the rest is
+    the work of a screen that was not made for Discord (see lists.py), so it is cut."""
     rows = [row for row in rows if row]
     while len(rows) > MAX_ROWS and _merge_once(rows):
         pass
+    if len(rows) > MAX_ROWS:
+        flat = [button for row in rows for button in row]
+        rows = [flat[at : at + ROW_WIDTH] for at in range(0, len(flat), ROW_WIDTH)]
     return rows
 
 

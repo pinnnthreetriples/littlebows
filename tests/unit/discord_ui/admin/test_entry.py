@@ -42,7 +42,7 @@ async def add_telegram_user(uow: Uow, user_id: int = 555, name: str = "Bob") -> 
     return user
 
 
-async def test_the_menu_has_the_telegram_sections_and_soon_for_the_rest(uow: Uow) -> None:
+async def test_every_section_of_the_menu_opens_and_an_unknown_one_is_soon(uow: Uow) -> None:
     owner = await person(uow, OWNER)
     menu = await press(uow, owner, config(), adm("menu"))
     assert text_of(menu).startswith("⚙️ Админка магазина · вы — главный админ")
@@ -60,9 +60,10 @@ async def test_the_menu_has_the_telegram_sections_and_soon_for_the_rest(uow: Uow
     assert "🏠 Открыть магазин" in labels(menu)
     assert isinstance(menu, Rendered)
     fits_discord(menu)
-    for section in ("games", "broadcast"):
-        reply = await press(uow, owner, config(), adm(section))
-        assert isinstance(reply, Notice) and "скоро" in reply.text
+    for section in ("videos", "tariffs", "games", "broadcast"):
+        assert isinstance(await press(uow, owner, config(), adm(section)), Rendered)
+    soon = await press(uow, owner, config(), adm("no_such_section"))
+    assert isinstance(soon, Notice) and "скоро" in soon.text
 
 
 async def test_a_second_admin_is_not_main(uow: Uow) -> None:
