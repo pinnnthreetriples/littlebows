@@ -28,6 +28,9 @@ class User(Base):
     # An admin blocked the user: no bot, no games (middlewares/context.py, webapp/middleware.py).
     banned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     lang: Mapped[str | None] = mapped_column(String(8))  # None until the user picks one
+    # Where the user lives: «tg» or «dc» (Discord, the id is a snowflake: services/identity.py).
+    # Telegram jobs (broadcasts, notices, reminders) skip «dc».
+    platform: Mapped[str] = mapped_column(String(2), default="tg", server_default="tg")
     # Game tries not played yet, usable in any game after the day's free try: `bonus_tries` were
     # won as a prize or gifted by an admin and are spent first, `game_tries` were bought. The
     # player sees one balance (`tries_balance`).

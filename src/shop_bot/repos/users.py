@@ -42,12 +42,16 @@ class UserRepo:
         return list((await self.session.scalars(stmt.limit(limit).offset(offset))).all())
 
     async def audience(self) -> list[int]:
-        stmt = select(User.id).where(User.blocked.is_(False), User.banned.is_(False))
+        stmt = select(User.id).where(
+            User.platform == "tg", User.blocked.is_(False), User.banned.is_(False)
+        )
         return list((await self.session.scalars(stmt)).all())
 
     async def audience_langs(self) -> list[tuple[int, str | None]]:
         """Who a broadcast reaches, with the language each one chose (None: not chosen)."""
-        stmt = select(User.id, User.lang).where(User.blocked.is_(False), User.banned.is_(False))
+        stmt = select(User.id, User.lang).where(
+            User.platform == "tg", User.blocked.is_(False), User.banned.is_(False)
+        )
         return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
 
     async def mark_blocked(self, user_ids: list[int]) -> None:
@@ -122,6 +126,7 @@ class UserRepo:
         stmt = (
             select(User.id, User.lang)
             .where(
+                User.platform == "tg",
                 User.blocked.is_(False),
                 User.banned.is_(False),
                 User.luck_reminder.is_(True),
