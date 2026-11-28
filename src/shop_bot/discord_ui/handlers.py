@@ -1,5 +1,6 @@
 """Discord interactions to screens: the thin glue between discord.py and `screens.py`."""
 
+import io
 import logging
 from collections.abc import Awaitable, Mapping
 from typing import cast
@@ -7,12 +8,16 @@ from typing import cast
 import discord
 
 from shop_bot.db.models.discord import DiscordUser
+from shop_bot.discord_ui.admin.photo import take as take_photo
+from shop_bot.discord_ui.admin.photo import waiting
+from shop_bot.discord_ui.admin.runtime import telegram_bot
 from shop_bot.discord_ui.ctx import Env
 from shop_bot.discord_ui.layout import parse_custom_id, to_discord
 from shop_bot.discord_ui.modals import parse_modal_id, submitted_values, to_modal
 from shop_bot.discord_ui.payload import build
 from shop_bot.discord_ui.screens import (
     MAIN,
+    Download,
     ModalSpec,
     Notice,
     Reply,
@@ -59,7 +64,20 @@ def _edits(interaction: discord.Interaction, reply: Reply) -> bool:
     )
 
 
+async def _send_download(interaction: discord.Interaction, reply: Download) -> None:
+    await interaction.response.defer(ephemeral=True)
+    result = await reply.make()
+    if isinstance(result, str):
+        await interaction.followup.send(result, ephemeral=True)
+        return
+    file = discord.File(io.BytesIO(result.data), filename=result.name)
+    await interaction.followup.send(result.caption, file=file, ephemeral=True)
+
+
 async def _deliver(interaction: discord.Interaction, reply: Reply, env: Env) -> None:
+    if isinstance(reply, Download):
+        await _send_download(interaction, reply)
+        return
     if isinstance(reply, Notice):
         await interaction.response.send_message(reply.text, ephemeral=True)
         return
@@ -144,9 +162,18 @@ async def handle_dm(message: discord.Message, env: Env) -> None:
         uow = Uow(session)
         known = await uow.discord_users.get(message.author.id)
         user = await _touch(uow, message.author, known.locale if known else None)
-        reply: Reply = (
-            Notice(refusal(user)) if user.banned else await start_screen(uow, user, env.config)
-        )
+        reply: Reply | None = None
+        if (
+            not user.banned and waiting(user.id) is not None
+        ):  # the picture of a screen (admin/photo.py)
+            images = list(message.attachments)
+            reply = await take_photo(
+                uow, env.config, telegram_bot(), user.id, images, lang_of(user)
+            )
+        if reply is None:
+            reply = (
+                Notice(refusal(user)) if user.banned else await start_screen(uow, user, env.config)
+            )
         await uow.commit()
     if isinstance(reply, Notice):
         await message.channel.send(reply.text)

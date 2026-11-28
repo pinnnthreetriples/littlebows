@@ -49,6 +49,13 @@ def test_every_form_has_a_handler_and_a_valid_modal() -> None:
         "promo_field.percent",
         "promo_field.uses",
         "promo_field.expiry",
+        "screen_text",
+        "button_text",
+        "button_url",
+        "look_text",
+        "setting",
+        "cloud_login",
+        "cloud_password",
     }
     for kind in ("user_find", "user_videos", "user_tries", "admin_add"):
         spec = spec_for({"kind": kind, "user_id": 5})

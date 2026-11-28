@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from shop_bot.discord_ui.markdown import fit, to_markdown
 from shop_bot.keyboards.builder import EMOJI  # the one emoji pattern the bot already trusts
-from shop_bot.keyboards.callbacks import AdmCb, LangCb, NavCb, SysCb
+from shop_bot.keyboards.callbacks import AdmCb, EditCb, LangCb, NavCb, SysCb
 from shop_bot.services.render import BLANK, EMPTY_TEXT, BtnSpec, Rendered
 
 log = logging.getLogger(__name__)
@@ -93,14 +93,17 @@ def _pending_lang(custom_id: str) -> tuple[str, str, int] | None:
 
 
 def _admin_id(custom_id: str) -> str | None:
-    """An admin panel button (`a:section:action:id:page:value`, the Telegram callback): the
-    panel makes ids unique inside a message with a `#n` tail, which is cut off here."""
+    """An admin panel button (`a:section:action:id:page:value`, or `e:…` of the screen editor:
+    the Telegram callbacks): the panel makes ids unique inside a message with a `#n` tail,
+    which is cut off here."""
     packed = custom_id.partition("#")[0]
-    try:
-        AdmCb.unpack(packed)
-    except (TypeError, ValueError):
-        return None
-    return packed
+    for kind in (AdmCb, EditCb):
+        try:
+            kind.unpack(packed)
+        except (TypeError, ValueError):
+            continue
+        return packed
+    return None
 
 
 def parse_custom_id(custom_id: str) -> tuple[str, str, int] | None:
