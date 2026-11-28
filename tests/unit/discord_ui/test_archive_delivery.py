@@ -13,10 +13,12 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import discord_video
 from shop_bot.services.discord_archive import jump_url
 from shop_bot.services.errors import Notice as Refusal
+from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.goods import goods_screen
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import RetryLater, SendFailed, Unreachable
+from shop_bot.services.user_admin import give_videos
 from tests.unit.discord_ui.archive_fakes import (
     CHANNEL,
     DC,
@@ -25,9 +27,11 @@ from tests.unit.discord_ui.archive_fakes import (
     Recorder,
     buyer,
     delivery,
+    discord_stock,
     paid_order,
     run_delivery,
 )
+from tests.unit.discord_ui.pay_fakes import FakeSender
 from tests.unit.stars_fakes import recording_bot
 
 
@@ -129,3 +133,20 @@ async def test_the_buyers_screen_does_not_show_the_private_message_link(
         assert order is not None
         screen = await goods_screen(uow, recording_bot(), order, "video_bought", "Заказ", False)
     assert "discord.com" not in screen.text and "в чате" in screen.text
+
+
+async def test_an_admin_gift_of_videos_reaches_a_discord_user(
+    sessionmaker: async_sessionmaker, sender: FakeSender
+) -> None:
+    await discord_stock(sessionmaker)
+    await buyer(sessionmaker)
+    fake = Recorder()
+    discord_video.set_sender(fake)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        order = await give_videos(uow, DC, 1)
+        await uow.commit()
+        order_id = order.id
+    await send_prize(recording_bot(), sessionmaker, order_id)
+    assert fake.calls == [(DC, CHANNEL, 1)]
+    assert (await delivery(sessionmaker)).status == "sent"

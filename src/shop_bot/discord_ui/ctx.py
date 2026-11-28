@@ -28,6 +28,8 @@ class Ctx:
     lang: str
     locale: str | None  # the Discord client's language, e.g. "en-US"
     config: Settings | None = None
+    # What a button carries besides a number (the admin panel's `a:users:card:5:1:`).
+    payload: str = ""
 
 
 @dataclass(frozen=True)

@@ -1,5 +1,6 @@
 """The views that only navigate: the main menu, the language picker, retired buttons."""
 
+from shop_bot.discord_ui.admin.button import with_admin_button
 from shop_bot.discord_ui.ctx import Ctx
 from shop_bot.discord_ui.reply import GONE, Notice, Reply
 from shop_bot.discord_ui.views.registry import dview
@@ -42,7 +43,7 @@ async def language_screen(uow: Uow, pending: tuple[str, str, int] | None = None)
 
 @dview(MAIN)
 async def main_view(ctx: Ctx) -> Reply:
-    return await compose(ctx.uow, MAIN)
+    return await with_admin_button(ctx, await compose(ctx.uow, MAIN))
 
 
 @dview(LANGUAGE)
