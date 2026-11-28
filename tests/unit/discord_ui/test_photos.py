@@ -83,7 +83,6 @@ async def test_photo_screen_attaches_the_file_to_the_embed(tmp_path: Path) -> No
     assert built.embed.image.url == "attachment://pic.jpg"
     assert built.send_kwargs()["file"] is built.file
     assert built.edit_kwargs()["attachments"] == [built.file]
-    built.file.close()
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,7 @@
 """A `DScreen` as what discord.py sends: content or embed, the photo file and the button view."""
 
 import asyncio
+import io
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,7 +69,7 @@ async def build(screen: DScreen, photos: PhotoSource | None) -> Payload:
     path = await _fetch(photos, screen.photo) if screen.photo else None
     if path:
         try:
-            file = discord.File(path, filename=Path(path).name)
+            file = discord.File(io.BytesIO(Path(path).read_bytes()), filename=Path(path).name)
         except OSError as error:
             log.warning("discord: cached photo %s is unreadable: %s", path, error)
     if file is not None:

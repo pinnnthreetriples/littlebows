@@ -21,7 +21,7 @@ async def test_modal_has_fields_with_limits_and_is_a_finished_carrier() -> None:
     assert data["custom_id"] == "m:ask:3" and len(data["title"]) == 45
     fields = [c for c in modal.children if isinstance(c, discord.ui.TextInput)]
     assert [f.custom_id for f in fields] == ["a", "b", "c"]
-    assert len(fields[0].label) == 45
+    assert "A" * 45 in str(data) and "A" * 46 not in str(data)
     assert (fields[0].min_length, fields[0].max_length, fields[0].placeholder) == (2, 10, "hint")
     assert fields[1].style is discord.TextStyle.paragraph and not fields[1].required
     assert fields[1].default == "d"
