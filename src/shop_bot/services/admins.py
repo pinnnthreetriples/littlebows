@@ -1,7 +1,8 @@
 """Who is an admin.
 
 An admin is anyone in ADMIN_IDS (.env) or in the table `admins` (added in the bot). The FIRST id of
-ADMIN_IDS is the main admin (`Settings.main_admin_id`): only they add and remove the others, and
+ADMIN_IDS is the main admin (`Settings.main_admin_id`), and the first of DISCORD_ADMIN_IDS is
+the main one in Discord: only they add and remove the others, and
 only they see «👮 Админы». Everybody else has all the other rights.
 
 `is_admin` is the ONE check: the bot's context middleware, the menu's admin key, the notification
@@ -53,8 +54,13 @@ async def all_ids(uow: Uow, config: Settings) -> list[int]:
     return [*config.admin_ids, *extra]
 
 
+def discord_main(config: Settings) -> int | None:
+    """The Discord counterpart of the main admin: the first id of DISCORD_ADMIN_IDS."""
+    return config.discord_admin_ids[0] if config.discord_admin_ids else None
+
+
 def is_main(config: Settings, user_id: int) -> bool:
-    return user_id == config.main_admin_id
+    return user_id == config.main_admin_id or user_id == discord_main(config)
 
 
 def require_main(config: Settings, user_id: int) -> None:
@@ -65,7 +71,9 @@ def require_main(config: Settings, user_id: int) -> None:
 async def add(uow: Uow, config: Settings, actor: int, user_id: int) -> None:
     """Makes `user_id` an admin. They must have started the bot (the table has their name)."""
     require_main(config, actor)
-    if user_id in config.admin_ids or await uow.admins.has(user_id):  # the table, not the cache
+    if user_id in config.admin_ids or user_id in config.discord_admin_ids:
+        raise Notice("Этот человек уже админ.")
+    if await uow.admins.has(user_id):  # the table, not the cache
         raise Notice("Этот человек уже админ.")
     if await uow.users.get(user_id) is None:
         raise Notice("Этот человек ещё не запускал бота: пусть нажмёт /start, потом добавьте его.")

@@ -8,6 +8,8 @@ from discord import app_commands
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.discord_ui.admin import runtime
+from shop_bot.discord_ui.admin.command import handle_admin
 from shop_bot.discord_ui.ctx import Env, PhotoSource
 from shop_bot.discord_ui.handlers import (
     guarded,
@@ -65,6 +67,7 @@ def build_client(
     shown without pictures)."""
     client = ShopClient(sessionmaker, config, Photos(bot) if bot is not None else None)
     env = client.env
+    runtime.install(bot, sessionmaker)
 
     @client.tree.command(name="start", description="Открыть меню магазина")
     @app_commands.allowed_installs(guilds=True, users=True)
@@ -79,5 +82,11 @@ def build_client(
     @app_commands.default_permissions(administrator=True)
     async def panel(interaction: discord.Interaction) -> None:
         await guarded(interaction, handle_panel(interaction, env))
+
+    @client.tree.command(name="admin", description="Админка магазина")
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def admin(interaction: discord.Interaction) -> None:
+        await guarded(interaction, handle_admin(interaction, env))
 
     return client
