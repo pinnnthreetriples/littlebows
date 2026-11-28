@@ -6,7 +6,7 @@ Heleket docs before the owner sets HELEKET_MERCHANT_ID / HELEKET_API_KEY: until 
 the shop never builds this client (services/checkout.provider), so nothing here runs in
 production. The assumptions, in one place so they can be checked one by one:
 
-- base URL `https://api.heleket.com`, JSON over HTTPS, every call is a POST;
+- base URL from `Settings.heleket_api_base`, JSON over HTTPS, every call is a POST;
 - headers `merchant: <merchant uuid>` and `sign: md5(base64(<json body>) + <api key>)` (hex),
   computed over the exact bytes sent (the compact JSON written by `_body`);
 - create: `POST /v1/payment` with `amount` (a string, "12.50"), `currency` ("USD"), `order_id`,
@@ -35,7 +35,6 @@ from shop_bot.payments.provider import ProviderInvoice, Status
 logger = logging.getLogger(__name__)
 
 PREFIX = "hk:"
-API_BASE = "https://api.heleket.com"
 CENTS = 100
 MIN_LIFETIME, MAX_LIFETIME = 300, 43200  # seconds: the range the API is assumed to accept
 # payment_status -> ours. `wrong_amount` stays "pending": money may have arrived but not the
@@ -65,7 +64,7 @@ def sign(body: bytes, api_key: str) -> str:
 class Heleket:
     merchant_id: str
     api_key: str = field(repr=False)
-    api_base: str = API_BASE
+    api_base: str
     timeout: float = 20.0
     can_cancel: bool = False
 
