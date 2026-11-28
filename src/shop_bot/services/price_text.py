@@ -9,9 +9,12 @@ from shop_bot.services.payables import Payable, Price
 from shop_bot.services.pricing import usd
 
 
-def price_head(payable: Payable, price: Price) -> tuple[str, list[MessageEntity]]:
-    """The item, its prices and its own text, when it has one."""
-    text, entities = _prices(payable, price)
+def price_head(
+    payable: Payable, price: Price, dollars_only: bool = False
+) -> tuple[str, list[MessageEntity]]:
+    """The item, its prices and its own text, when it has one. `dollars_only`: no Stars line,
+    where Stars cannot be paid (Discord)."""
+    text, entities = _prices(payable, price, dollars_only)
     if not payable.details:
         return text, entities
     shift = utf16_len(text) + 2  # the blank line between the prices and the text
@@ -19,8 +22,10 @@ def price_head(payable: Payable, price: Price) -> tuple[str, list[MessageEntity]
     return f"{text}\n\n{payable.details}", [*entities, *moved]
 
 
-def _prices(payable: Payable, price: Price) -> tuple[str, list[MessageEntity]]:
+def _prices(payable: Payable, price: Price, dollars_only: bool) -> tuple[str, list[MessageEntity]]:
     """The item and its prices; ~~old~~ new for both Stars and dollars under a promo code."""
+    if price.discount.code is None and dollars_only:
+        return t("{title}\n💲 {price}", title=payable.title, price=usd(price.cents)), []
     if price.discount.code is None:
         text = t(
             "{title}\n⭐ {stars} · 💲 {price}",
@@ -32,10 +37,10 @@ def _prices(payable: Payable, price: Price) -> tuple[str, list[MessageEntity]]:
     promo = t(
         "🏷 Промокод {code}: −{percent}%", code=price.discount.code, percent=price.discount.percent
     )
+    stars = [] if dollars_only else [(str(payable.stars), True), (f" {price.stars} · 💲 ", False)]
     pieces = [
-        (f"{payable.title}\n⭐ ", False),
-        (str(payable.stars), True),
-        (f" {price.stars} · 💲 ", False),
+        (f"{payable.title}\n" + ("💲 " if dollars_only else "⭐ "), False),
+        *stars,
         (usd(payable.cents), True),
         (f" {usd(price.cents)}\n{promo}", False),
     ]

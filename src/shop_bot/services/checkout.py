@@ -8,15 +8,17 @@ from datetime import timedelta
 from aiogram import Bot
 
 from shop_bot.config import Settings
-from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.payments.cryptobot.client import CryptoBot
+from shop_bot.payments.cryptobot.provider import CryptoBotProvider
 from shop_bot.payments.errors import PaymentError
+from shop_bot.payments.heleket.client import Heleket
+from shop_bot.payments.provider import CryptoProvider
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import expiry, time_left, utc_now
 from shop_bot.services.payables import Payable, Price, price_of
-from shop_bot.services.pricing import CENTS
 from shop_bot.services.promo import USED_UP, consume, refusal
 from shop_bot.services.purchases import quote_for
 from shop_bot.services.stars import open_stars_invoice
@@ -32,6 +34,7 @@ logger = logging.getLogger(__name__)
 METHODS = {
     "cryptobot": ("cryptobot_enabled", mark("Оплата через CryptoBot временно недоступна.")),
     "stars": ("stars_enabled", mark("Оплата звёздами временно недоступна.")),
+    "heleket": ("heleket_enabled", mark("Оплата криптой пока не настроена.")),
 }
 
 
@@ -41,9 +44,23 @@ def cryptobot(config: Settings) -> CryptoBot | None:
     return CryptoBot(config.cryptobot_api_base, config.cryptobot_token.get_secret_value())
 
 
-def provider(config: Settings, method: str) -> CryptoBot | None:
-    """The provider to poll; stars have none, the stars bot reports their payments itself."""
-    return cryptobot(config) if method == "cryptobot" else None
+def heleket(config: Settings) -> Heleket | None:
+    if config.heleket_merchant_id is None or config.heleket_api_key is None:
+        return None
+    return Heleket(
+        config.heleket_merchant_id,
+        config.heleket_api_key.get_secret_value(),
+        config.heleket_api_base,
+    )
+
+
+def provider(config: Settings, method: str) -> CryptoProvider | None:
+    """The provider of a crypto method, None when it is not configured. Stars have none: the
+    stars bot reports their payments itself."""
+    if method == "cryptobot":
+        client = cryptobot(config)
+        return CryptoBotProvider(client) if client is not None else None
+    return heleket(config) if method == "heleket" else None
 
 
 async def method_is_on(uow: Uow, config: Settings, method: str, stars_bot: Bot | None) -> bool:
@@ -53,7 +70,7 @@ async def method_is_on(uow: Uow, config: Settings, method: str, stars_bot: Bot |
 
 async def ensure_available(
     uow: Uow, config: Settings, method: str, stars_bot: Bot | None = None
-) -> CryptoBot | Bot:
+) -> CryptoProvider | Bot:
     client = stars_bot if method == "stars" else provider(config, method)
     if (
         method not in METHODS
@@ -90,16 +107,16 @@ async def _release_oldest(uow: Uow, user_id: int) -> list[Invoice]:
     return released
 
 
-async def close_at_provider(uow: Uow, client: CryptoBot, invoice: Invoice) -> bool:
-    """Deletes a cancelled, unpaid CryptoBot invoice at the provider, so it cannot be paid any
+async def close_at_provider(uow: Uow, client: CryptoProvider, invoice: Invoice) -> bool:
+    """Deletes a cancelled, unpaid crypto invoice at the provider, so it cannot be paid any
     more, and marks it "expired". Best effort: when the provider refuses (it may have been paid
     this very moment) it stays "cancelled", still polled and honoured, and False is returned.
     Call it with no write open: it commits."""
     invoice_id = invoice.id
     try:
-        await client.delete_invoice((invoice.external_id or "").removeprefix("cb:"))
+        await client.cancel(invoice.external_id or "")
     except PaymentError as error:
-        logger.warning("CryptoBot invoice %s was not deleted: %s", invoice_id, error)
+        logger.warning("%s invoice %s was not deleted: %s", invoice.method, invoice_id, error)
         return False
     await uow.invoices.expire(invoice_id)
     await uow.commit()
@@ -107,12 +124,18 @@ async def close_at_provider(uow: Uow, client: CryptoBot, invoice: Invoice) -> bo
 
 
 async def _delete_at_provider(uow: Uow, config: Settings, released: list[Invoice]) -> list[Invoice]:
-    """Closes the released CryptoBot invoices at the provider; the ones it could not close."""
-    client = cryptobot(config)
-    if client is None:
-        return []  # no provider configured: nothing can be paid there or polled any more
-    crypto = [i for i in released if i.method == "cryptobot" and i.external_id]
-    return [i for i in crypto if not await close_at_provider(uow, client, i)]
+    """Closes the released crypto invoices at their providers; the ones it could not close
+    (a provider that cannot close invoices leaves them open until they end)."""
+    failed = []
+    for invoice in released:
+        if invoice.method not in CRYPTO_METHODS or not invoice.external_id:
+            continue
+        client = provider(config, invoice.method)
+        if client is None:
+            continue  # no provider configured: nothing can be paid there or polled any more
+        if not client.can_cancel or not await close_at_provider(uow, client, invoice):
+            failed.append(invoice)
+    return failed
 
 
 async def _close_promo_rivals(
@@ -134,15 +157,15 @@ async def _close_promo_rivals(
 
 
 async def _open_at_provider(
-    client: CryptoBot | Bot, invoice: Invoice, payable: Payable, minutes: int
+    client: CryptoProvider | Bot, invoice: Invoice, payable: Payable, minutes: int
 ) -> tuple[str, str]:
     """Returns the provider's invoice id (with a prefix) and the payment link."""
     if isinstance(client, Bot):
         return f"stars:{invoice.id}", await open_stars_invoice(client, invoice, payable)
-    data = await client.create_invoice(
-        invoice.cents / CENTS, f"inv-{invoice.id}", payable.title, minutes
+    opened = await client.create_invoice(
+        f"inv-{invoice.id}", invoice.cents, payable.title, timedelta(minutes=minutes)
     )
-    return f"cb:{data['invoice_id']}", data["bot_invoice_url"]
+    return opened.external_id, opened.pay_url
 
 
 async def open_invoice(
@@ -159,7 +182,7 @@ async def open_invoice(
     payable = await quote_for(uow, user_id, kind, item)
     client = await ensure_available(uow, config, method, stars_bot)
     price = await price_of(uow, user_id, payable)
-    if price.cents <= 0 or price.stars <= 0:
+    if price.cents <= 0 or (price.stars <= 0 and method != "heleket"):  # Stars: Telegram only
         raise Notice(t("Для этого товара цена не задана. Напишите менеджеру."))
     twin = await _twin(uow, kind, user_id, item, method, price)
     if price.discount.code is not None:

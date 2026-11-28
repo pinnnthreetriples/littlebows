@@ -1,22 +1,21 @@
 """The catalog: «🎬 Купить видео», «💎 Полный доступ», «🎟 Купить попытки», the games and the
 luck reminder. Same DB screens and services as handlers/user, without the Telegram objects.
 
-Payment is a later package: every button that leads into it checks the goods (`at_payment`) and
-stops at the boundary with the «soon» notice. The prices are dollars: Stars are Telegram's."""
+Every button that leads into payment opens the payment screen (views/pay.py). The prices are
+dollars: Stars are Telegram's."""
 
 from shop_bot.discord_ui.ctx import Ctx
 from shop_bot.discord_ui.reply import SOON, ModalInput, ModalSpec, Notice, Reply
+from shop_bot.discord_ui.views.pay import open_payment
 from shop_bot.discord_ui.views.registry import dmodal, dview
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services import tariffs, videos
-from shop_bot.services.errors import Notice as Refusal
 from shop_bot.services.games.reminder import REMINDER_OFF, REMINDER_ON
 from shop_bot.services.games.tries import KEY as TRIES_KEY
 from shop_bot.services.games.tries import terms as tries_terms
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.pricing import usd
-from shop_bot.services.purchases import quote_for
 from shop_bot.services.render import Rows
 from shop_bot.services.screens import compose
 from shop_bot.services.tariff_texts import name_of
@@ -32,12 +31,8 @@ MAX_DIGITS = 6
 
 
 async def at_payment(ctx: Ctx, kind_key: str, item: int) -> Reply:
-    """The payment screen is not in Discord yet: say so, but only for goods that can be bought."""
-    try:
-        await quote_for(ctx.uow, ctx.user.id, kind_key, item)
-    except Refusal as error:
-        return Notice(str(error))
-    return Notice(t(SOON))
+    """The payment screen of the goods (a Notice when they cannot be bought)."""
+    return await open_payment(ctx, kind_key, item)
 
 
 def _pairs(buttons: list, size: int = 2) -> Rows:

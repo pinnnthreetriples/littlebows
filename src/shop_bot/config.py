@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     cryptobot_token: SecretStr | None = None
     cryptobot_api_base: str = ""
 
+    # Heleket (crypto payments in Discord). Both set: the method is available; either empty: the
+    # Discord payment screen says crypto payment is not configured yet.
+    heleket_merchant_id: str | None = None
+    heleket_api_key: SecretStr | None = None
+    heleket_api_base: str = "https://api.heleket.com"
+
     stars_bot_token: SecretStr | None = None
 
     # Games Mini App: the public https address of the page (empty: the games are off) and where
@@ -71,6 +77,8 @@ class Settings(BaseSettings):
     @field_validator(
         "admin_chat_id",
         "cryptobot_token",
+        "heleket_merchant_id",
+        "heleket_api_key",
         "stars_bot_token",
         mode="before",
     )

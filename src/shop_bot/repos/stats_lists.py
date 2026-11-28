@@ -8,7 +8,7 @@ from sqlalchemy import Select, and_, distinct, func, literal, or_, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import Game, GamePlay
-from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.shop import PromoCode, PromoUse, User
 from shop_bot.repos.list_rows import (
     ActiveRow,
@@ -26,7 +26,7 @@ PAID_AT = func.coalesce(Invoice.paid_at, Invoice.created_at)
 # What the money list holds: revenue (Stars and dollars), refunded Stars (shown, not summed)
 # and free "promo" invoices.
 IN_LIST = or_(
-    and_(*kept(), Invoice.method.in_(("stars", "cryptobot", "promo"))),
+    and_(*kept(), Invoice.method.in_(("stars", *CRYPTO_METHODS, "promo"))),
     and_(refunded(), Invoice.method == "stars"),
 )
 

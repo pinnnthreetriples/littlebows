@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from aiogram import Bot
 from aiogram.types import MessageEntity
 
+from shop_bot.db.models.invoices import CRYPTO_METHODS
 from shop_bot.handlers.admin.common import adm, panel
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import PERIODS
@@ -30,7 +31,7 @@ VIDEOS_SHOWN = 5
 # The screens an order can be opened from and the action that shows them again: its «Назад» goes
 # back to the same screen (the statistics open an order from «Подробно», the queue from its list).
 PARENTS = {"st_vid": "detail", "delivery_list": "list"}
-METHODS = {"stars": "Stars", "cryptobot": "CryptoBot", "promo": "промокод"}
+METHODS = {"stars": "Stars", "cryptobot": "CryptoBot", "heleket": "Heleket", "promo": "промокод"}
 # The sign of why an order was made; a manual order and an unknown reason have their own.
 SOURCE_ICONS = {"video": "💵", "game": "🎮", "gift": "🎁", "shop": "🧾"}
 UNKNOWN_ICON = "❔"
@@ -84,7 +85,7 @@ def pay_text(pay: PayInfo) -> str:
     «бесплатно промокод», «⭐ 80 Stars ↩️ возвращено»."""
     if pay.method == "stars":
         amount = f"⭐ {pay.stars}"
-    elif pay.method == "cryptobot":
+    elif pay.method in CRYPTO_METHODS:
         amount = usd(pay.cents)
     else:
         amount = "бесплатно"
