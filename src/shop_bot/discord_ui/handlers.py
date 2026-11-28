@@ -82,7 +82,9 @@ async def handle_start(interaction: discord.Interaction, env: Env) -> None:
     async with env.sessionmaker() as session:
         uow = Uow(session)
         user = await _identify(uow, interaction)
-        reply: Reply = Notice(refusal(user)) if user.banned else await start_screen(uow, user)
+        reply: Reply = (
+            Notice(refusal(user)) if user.banned else await start_screen(uow, user, env.config)
+        )
         await uow.commit()
     await _deliver(interaction, reply, env)
 
@@ -142,7 +144,9 @@ async def handle_dm(message: discord.Message, env: Env) -> None:
         uow = Uow(session)
         known = await uow.discord_users.get(message.author.id)
         user = await _touch(uow, message.author, known.locale if known else None)
-        reply: Reply = Notice(refusal(user)) if user.banned else await start_screen(uow, user)
+        reply: Reply = (
+            Notice(refusal(user)) if user.banned else await start_screen(uow, user, env.config)
+        )
         await uow.commit()
     if isinstance(reply, Notice):
         await message.channel.send(reply.text)

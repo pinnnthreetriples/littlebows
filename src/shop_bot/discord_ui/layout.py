@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from shop_bot.discord_ui.markdown import fit, to_markdown
 from shop_bot.keyboards.builder import EMOJI  # the one emoji pattern the bot already trusts
-from shop_bot.keyboards.callbacks import LangCb, NavCb, SysCb
+from shop_bot.keyboards.callbacks import AdmCb, LangCb, NavCb, SysCb
 from shop_bot.services.render import BLANK, EMPTY_TEXT, BtnSpec, Rendered
 
 log = logging.getLogger(__name__)
@@ -92,12 +92,27 @@ def _pending_lang(custom_id: str) -> tuple[str, str, int] | None:
     return ("lang", f"{parts[1]}|{parts[2]}|{name}", int(arg))
 
 
+def _admin_id(custom_id: str) -> str | None:
+    """An admin panel button (`a:section:action:id:page:value`, the Telegram callback): the
+    panel makes ids unique inside a message with a `#n` tail, which is cut off here."""
+    packed = custom_id.partition("#")[0]
+    try:
+        AdmCb.unpack(packed)
+    except (TypeError, ValueError):
+        return None
+    return packed
+
+
 def parse_custom_id(custom_id: str) -> tuple[str, str, int] | None:
-    """("nav", key, 0), ("sys", name, arg) or ("lang", code, 0); None for anything else.
+    """("nav", key, 0), ("sys", name, arg), ("adm", packed AdmCb, 0) or ("lang", code, 0); None
+    for anything else.
     A language pick that remembers a screen is ("lang", "code|kind|name", arg)."""
     pending = _pending_lang(custom_id)
     if pending is not None:
         return pending
+    admin = _admin_id(custom_id)
+    if admin is not None:
+        return ("adm", admin, 0)
     try:
         return ("nav", NavCb.unpack(custom_id).key, 0)
     except (TypeError, ValueError):

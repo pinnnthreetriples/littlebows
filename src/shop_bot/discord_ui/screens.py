@@ -31,6 +31,8 @@ __all__ = [
 ]
 
 Action = tuple[str, str, int]
+ADMIN_KIND = "adm"  # `parse_custom_id` kind of an admin panel button
+ADMIN_VIEW = "adm"  # the `@dview` that answers all of them (discord_ui/admin)
 
 
 def lang_of(user: DiscordUser) -> str:
@@ -46,6 +48,8 @@ async def _open(uow: Uow, action: Action, user: DiscordUser, config: Settings | 
     """A nav key or a sys name: the registered view, else (for nav) the DB screen."""
     kind, name, arg = action
     ctx = _ctx(uow, user, arg, config)
+    if kind == ADMIN_KIND:  # the panel's own buttons: the view is told the whole id
+        ctx.payload, name = name, ADMIN_VIEW
     with using(ctx.lang):
         handler = DVIEWS.get(name)
         if handler is not None:
@@ -82,7 +86,7 @@ async def screen_for(
     kind, name, arg = action
     if kind == "lang":
         return await _pick_lang(uow, user, name, arg, config)
-    if user.lang is None and name != LANGUAGE:
+    if user.lang is None and name != LANGUAGE and kind != ADMIN_KIND:
         with using(lang_of(user)):
             return await language_screen(uow, action)
     return await _open(uow, action, user, config)
@@ -103,10 +107,14 @@ async def modal_for(
         return await handler(ctx, values) if handler else Notice(t(GONE))
 
 
-async def start_screen(uow: Uow, user: DiscordUser) -> Rendered:
-    """/start: a user who has not chosen a language yet picks one first."""
+async def start_screen(uow: Uow, user: DiscordUser, config: Settings | None = None) -> Rendered:
+    """/start: a user who has not chosen a language yet picks one first. The main menu is the
+    registered view (an admin gets the panel's button on it)."""
     with using(lang_of(user)):
-        return await (language_screen(uow) if user.lang is None else compose(uow, MAIN))
+        if user.lang is None:
+            return await language_screen(uow)
+        menu = await DVIEWS[MAIN](_ctx(uow, user, 0, config))
+        return menu if isinstance(menu, Rendered) else await compose(uow, MAIN)
 
 
 def refusal(user: DiscordUser) -> str:
