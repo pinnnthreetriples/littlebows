@@ -12,6 +12,7 @@ from datetime import datetime
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_archive import items
 from shop_bot.services.channel_posts import is_telegram_url
+from shop_bot.services.i18n import mark
 from shop_bot.services.tariffs import purchase_name
 
 
@@ -21,6 +22,16 @@ class Entry:
     at: datetime  # when the user got it
     title: str = ""  # what it is, when the link alone does not say (a tariff's name)
     issue_id: int | None = None  # Telegram media is opened through an owner-checked bot link
+
+
+COUNT = mark("Видео получено: {count}")
+EMPTY = mark("У тебя пока нет личного архива. Купи первое видео — и он создастся автоматически.")
+VIDEO = mark("🎬 Видео №{number}")
+
+
+def line(entry: Entry) -> str:
+    """A link of the archive as text: «💎 title: url», or the bare url."""
+    return f"💎 {entry.title}: {entry.url}" if entry.title else entry.url
 
 
 Source = Callable[[Uow, int], Awaitable[list[Entry]]]

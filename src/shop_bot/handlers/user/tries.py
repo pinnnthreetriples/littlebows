@@ -6,16 +6,14 @@ from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.errors import Notice
-from shop_bot.services.games.reminder import reminder_screen
+from shop_bot.services.games.reminder import REMINDER_OFF, REMINDER_ON, reminder_screen
 from shop_bot.services.games.tries import KEY, terms
-from shop_bot.services.i18n import mark, t
+from shop_bot.services.i18n import t
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import compose
 
 BUY = "tries_buy"
-REMINDER_ON = mark("Напоминания включены.")
-REMINDER_OFF = mark("Напоминания выключены.")
 
 
 @view("tries")

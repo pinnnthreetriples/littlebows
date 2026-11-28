@@ -6,23 +6,16 @@ from aiogram.utils.deep_linking import create_start_link
 from shop_bot.handlers.context import Ctx, view
 from shop_bot.keyboards.builder import nav_row
 from shop_bot.keyboards.callbacks import SysCb
-from shop_bot.services.archive import Entry, entries
+from shop_bot.services.archive import COUNT, EMPTY, VIDEO, Entry, entries, line
 from shop_bot.services.archive_video import send
 from shop_bot.services.entities import join_lines, utf16_len
-from shop_bot.services.i18n import mark, t
+from shop_bot.services.i18n import t
 from shop_bot.services.pagination import paginate
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import compose
 
 # Telegram caps a message at 4096 characters: 15 links of up to ~200 characters fit with room.
 PER_PAGE = 15
-COUNT = mark("Видео получено: {count}")
-EMPTY = mark("У тебя пока нет личного архива. Купи первое видео — и он создастся автоматически.")
-VIDEO = mark("🎬 Видео №{number}")
-
-
-def _line(entry: Entry) -> str:
-    return f"💎 {entry.title}: {entry.url}" if entry.title else entry.url
 
 
 async def _body(
@@ -33,7 +26,7 @@ async def _body(
         number = newest - i
         prefix = f"{number}. "
         if entry.issue_id is None:
-            lines.append((prefix + _line(entry), []))
+            lines.append((prefix + line(entry), []))
             continue
         label = t(VIDEO, number=number)
         url = await create_start_link(ctx.bot, f"archive_{entry.issue_id}")
