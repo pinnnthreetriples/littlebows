@@ -9,7 +9,7 @@ from shop_bot.discord_ui.admin.fit import finalize
 from shop_bot.discord_ui.admin.forms import spec_for
 from shop_bot.discord_ui.admin.gate import check, refusal
 from shop_bot.discord_ui.admin.registry import ASECTIONS
-from shop_bot.discord_ui.admin.runtime import edit_lang, tg_ctx
+from shop_bot.discord_ui.admin.runtime import NEEDS_TELEGRAM, NoTelegram, edit_lang, tg_ctx
 from shop_bot.discord_ui.ctx import Ctx
 from shop_bot.discord_ui.reply import GONE, SOON, Notice, Reply
 from shop_bot.discord_ui.views.registry import dview
@@ -43,6 +43,8 @@ async def open_section(tg: TgCtx, data: AdmCb | EditCb) -> Reply:
             reply = await handler(tg, data)
     except ServiceNotice as notice:
         return Notice(str(notice))
+    except NoTelegram:
+        return Notice(NEEDS_TELEGRAM)
     pending = await _waiting(tg)
     if pending is not None:
         return spec_for(pending) or Notice(t(SOON))

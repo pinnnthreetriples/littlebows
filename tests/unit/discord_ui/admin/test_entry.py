@@ -60,7 +60,7 @@ async def test_the_menu_has_the_telegram_sections_and_soon_for_the_rest(uow: Uow
     assert "🏠 Открыть магазин" in labels(menu)
     assert isinstance(menu, Rendered)
     fits_discord(menu)
-    for section in ("videos", "tariffs", "games", "broadcast"):
+    for section in ("games", "broadcast"):
         reply = await press(uow, owner, config(), adm(section))
         assert isinstance(reply, Notice) and "скоро" in reply.text
 

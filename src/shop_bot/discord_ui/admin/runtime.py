@@ -21,11 +21,18 @@ _bot: list[Bot] = []
 _maker: list[async_sessionmaker] = []
 
 
+NEEDS_TELEGRAM = "Это делается через Telegram-бота, а он сейчас не запущен."
+
+
+class NoTelegram(RuntimeError):
+    """A Telegram section was opened in a process that has no Telegram bot."""
+
+
 class NoBot:
     """The panel without the Telegram bot: what needs one fails like an unreachable Telegram."""
 
     def __getattr__(self, name: str) -> object:
-        raise RuntimeError(f"the Telegram bot is not available here (.{name})")
+        raise NoTelegram(f"the Telegram bot is not available here (.{name})")
 
 
 def install(bot: Bot | None, maker: async_sessionmaker | None = None) -> None:

@@ -7,7 +7,10 @@ from shop_bot.discord_ui.admin import (
     forms,
     sections,
     settings,
+    tariffs,
     translate,
+    video_forms,
+    videos,
     view,
 )
 from shop_bot.discord_ui.views import archive, catalog, core, pay
@@ -28,6 +31,9 @@ __all__ = [
     "pay",
     "sections",
     "settings",
+    "tariffs",
     "translate",
+    "video_forms",
+    "videos",
     "view",
 ]
