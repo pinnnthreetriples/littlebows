@@ -5,12 +5,15 @@ from aiogram.exceptions import TelegramAPIError
 from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot.config import Settings
-from shop_bot.keyboards.builder import to_markup
+from shop_bot.keyboards.builder import cb, to_markup
+from shop_bot.keyboards.callbacks import NavCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.i18n import BASE, t, using
-from shop_bot.services.live_screen import notify
-from shop_bot.services.render import Rows
+from shop_bot.services.identity import is_discord
+from shop_bot.services.live_screen import MENU_BUTTON, notify
+from shop_bot.services.messenger import MessengerError, send_screen
+from shop_bot.services.render import Rendered, Rows
 
 logger = logging.getLogger(__name__)
 
@@ -50,4 +53,16 @@ async def to_client(bot: Bot, uow: Uow, user_id: int, text: str, /, **values: ob
     """`text` (Russian, with {values}) in the client's language, whoever caused the message."""
     user = await uow.users.get(user_id)
     with using(user.lang if user is not None and user.lang else BASE):
+        if is_discord(user_id):
+            return await _to_discord_client(bot, user_id, t(text, **values))
         return await notify(bot, user_id, t(text, **values))
+
+
+async def _to_discord_client(bot: Bot, user_id: int, text: str) -> bool:
+    menu = [[cb(t(MENU_BUTTON), NavCb(key="main").pack())]]
+    try:
+        await send_screen(bot, user_id, Rendered(text=text, rows=menu))
+    except MessengerError as error:
+        logger.info("Discord user %s unreachable: %s", user_id, error)
+        return False
+    return True

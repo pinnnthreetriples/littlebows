@@ -15,6 +15,7 @@ from shop_bot.config import Settings
 from shop_bot.db.fsm_storage import DbStorage
 from shop_bot.db.migrate import upgrade
 from shop_bot.db.session import make_engine, make_sessionmaker
+from shop_bot.discord_ui.messenger import install as install_discord_messenger
 from shop_bot.discord_ui.runner import start_discord
 from shop_bot.handlers import build_router
 from shop_bot.handlers.stars import build_stars_router
@@ -138,6 +139,8 @@ async def run() -> None:
         resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
     webapp = await start_webapp(config, sessionmaker, bot, stars)
     discord_bot = start_discord(config, sessionmaker)
+    if discord_bot is not None:
+        install_discord_messenger(discord_bot.client, sessionmaker)
     try:
         await dp.start_polling(bot, tasks_concurrency_limit=64, close_bot_session=False)
     finally:

@@ -1,0 +1,78 @@
+"""Sends the shop's own messages (a purchase, a prize, a reminder) to a Discord user's DMs."""
+
+import asyncio
+import logging
+
+import discord
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.discord_ui.layout import to_discord
+from shop_bot.discord_ui.view import to_view
+from shop_bot.repos.uow import Uow
+from shop_bot.services import messenger
+from shop_bot.services.messenger import RetryLater, SendFailed, Unreachable
+from shop_bot.services.render import Rendered
+
+log = logging.getLogger(__name__)
+MAX_RETRY_WAIT = 30.0
+
+
+def _retry_after(error: discord.HTTPException) -> float:
+    try:
+        return float(error.response.headers.get("Retry-After") or 1.0)
+    except (AttributeError, TypeError, ValueError):
+        return 1.0
+
+
+class DiscordMessenger:
+    def __init__(self, client: discord.Client, sessionmaker: async_sessionmaker) -> None:
+        self.client = client
+        self.sessionmaker = sessionmaker
+        self._dms: dict[int, discord.DMChannel] = {}
+
+    async def _channel(self, user_id: int) -> discord.DMChannel:
+        channel = self._dms.get(user_id)
+        if channel is None:
+            user = await self.client.fetch_user(user_id)
+            channel = await user.create_dm()
+            self._dms[user_id] = channel
+            await self._remember(user_id, channel.id)
+        return channel
+
+    async def _remember(self, user_id: int, channel_id: int) -> None:
+        try:
+            async with self.sessionmaker() as session:
+                await Uow(session).discord_users.set_dm_channel(user_id, channel_id)
+                await session.commit()
+        except Exception as error:  # only a cache: the send must not fail because of it
+            log.warning("discord: could not remember the DM channel of %s: %s", user_id, error)
+
+    async def _post(self, user_id: int, screen: Rendered) -> None:
+        channel = await self._channel(user_id)
+        shown = to_discord(screen)
+        await channel.send(shown.content, view=to_view(shown))
+
+    async def send_screen(self, user_id: int, screen: Rendered) -> None:
+        try:
+            try:
+                await self._post(user_id, screen)
+            except discord.HTTPException as error:
+                if error.status != 429:
+                    raise
+                await asyncio.sleep(min(_retry_after(error), MAX_RETRY_WAIT))
+                await self._post(user_id, screen)
+        except (discord.Forbidden, discord.NotFound) as error:  # DMs closed (50007) or no account
+            self._dms.pop(user_id, None)
+            raise Unreachable(str(error)) from error
+        except discord.HTTPException as error:
+            self._dms.pop(user_id, None)
+            if error.status == 429:
+                raise RetryLater(1.0) from error
+            raise SendFailed(str(error)) from error
+
+
+def install(client: discord.Client, sessionmaker: async_sessionmaker) -> DiscordMessenger:
+    """Makes the services' messages reach Discord users through `client`."""
+    sender = DiscordMessenger(client, sessionmaker)
+    messenger.set_discord(sender)
+    return sender
