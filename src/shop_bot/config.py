@@ -8,6 +8,7 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 MYMEMORY_PUBLIC = "https://api.mymemory.translated.net/"
+OWNER_DISCORD_ID = 1076926540429926470  # the shop owner's Discord account
 
 
 @dataclass
@@ -29,8 +30,9 @@ class Settings(BaseSettings):
     # The owner's Telegram IDs, in the order written: the FIRST one is the main admin, the only
     # one who adds and removes the other admins in the bot (services/admins.py).
     admin_ids: Annotated[tuple[int, ...], NoDecode] = Field(default=())
-    # The admins' Discord ids (snowflakes): a JSON list or a comma list in DISCORD_ADMIN_IDS.
-    discord_admin_ids: Annotated[tuple[int, ...], NoDecode] = Field(default=())
+    # The admins' Discord ids (snowflakes): a JSON list or a comma list in DISCORD_ADMIN_IDS. The
+    # first is the main admin in Discord; without the setting it is the owner's own account.
+    discord_admin_ids: Annotated[tuple[int, ...], NoDecode] = Field(default=(OWNER_DISCORD_ID,))
     admin_chat_id: int | None = None
     database_url: str = "sqlite+aiosqlite:///data/bot.db"
     timezone: str = "Europe/Moscow"

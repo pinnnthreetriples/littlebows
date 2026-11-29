@@ -12,7 +12,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.config import Settings
+from shop_bot.config import OWNER_DISCORD_ID, Settings
 from shop_bot.db.migrate import ALEMBIC_INI, upgrade
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.notices import AutoNotice
@@ -130,7 +130,7 @@ def test_discord_admin_ids_parse(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DISCORD_ADMIN_IDS", f"{DC}, {DC + 1}")
     assert Settings().discord_admin_ids == (DC, DC + 1)  # type: ignore[call-arg]
     monkeypatch.delenv("DISCORD_ADMIN_IDS")
-    assert Settings().discord_admin_ids == ()  # type: ignore[call-arg]
+    assert Settings().discord_admin_ids == (OWNER_DISCORD_ID,)  # type: ignore[call-arg]
 
 
 BEFORE = "t5discordusers"
