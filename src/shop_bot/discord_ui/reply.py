@@ -68,4 +68,17 @@ class Download:
     make: Callable[[], Awaitable[Attachment | str]]
 
 
-Reply = Rendered | Notice | ModalSpec | Download
+@dataclass(frozen=True)
+class Spin:
+    """An animation: the message shows each of `frames` (an embed's text) `pause` seconds apart,
+    then `final`. `order_id` is the prize whose videos go to the player's DMs once the last
+    frame is shown (None: nothing to send)."""
+
+    frames: tuple[str, ...]
+    final: Rendered
+    pause: float
+    user_id: int
+    order_id: int | None = None
+
+
+Reply = Rendered | Notice | ModalSpec | Download | Spin

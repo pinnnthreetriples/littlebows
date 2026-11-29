@@ -17,7 +17,8 @@
     "support": "💬 Assistenza\n\nHai una domanda o un problema? Scrivi al nostro responsabile.",
     "tries": "🎟 Tentativi di gioco\n\nOgni giorno ogni gioco ha un tentativo gratuito; si rinnova alle 00:00 ora di Mosca. I tentativi acquistati valgono per qualsiasi gioco e non scadono.\n\nQuanti tentativi vuoi acquistare?",
     "tries_bought": "✅ Tentativi accreditati!",
-    "luck_reminder": "🍀 Il tuo tentativo gratuito è di nuovo disponibile"
+    "luck_reminder": "🍀 Il tuo tentativo gratuito è di nuovo disponibile",
+    "wheel_spin": "🎡 Ruota della fortuna"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Indietro",
@@ -41,7 +42,9 @@
     "🎟 Купить попытки": "🎟 Acquista tentativi",
     "🍀 К играм": "🍀 Ai giochi",
     "✉️ Написать менеджеру": "✉️ Scrivi al responsabile",
-    "💲 Оплатить криптой": "💲 Paga con cripto"
+    "💲 Оплатить криптой": "💲 Paga con cripto",
+    "🎡 Колесо фортуны": "🎡 Ruota della fortuna",
+    "🔄 Крутить ещё": "🔄 Gira ancora"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Hai già usato questo codice promozionale.",
@@ -197,6 +200,11 @@
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 Il video è stato inviato ai tuoi messaggi privati.",
     "Игры пока не настроены.": "I giochi non sono ancora configurati.",
     "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "Il link è scaduto o è già stato usato. Apri di nuovo i giochi su Discord.",
-    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "I tentativi si acquistano nel bot di Discord: sezione «🎟 Acquista tentativi»."
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "I tentativi si acquistano nel bot di Discord: sezione «🎟 Acquista tentativi».",
+    "🎡 Колесо крутится…": "🎡 La ruota sta girando…",
+    "🎉 Выпало: {name}": "🎉 Hai vinto: {name}",
+    "😔 Пусто. В следующий раз повезёт!": "😔 Vuoto. Andrà meglio la prossima volta!",
+    "📩 Видео придут вам в личные сообщения.": "📩 I video arriveranno nei tuoi messaggi privati.",
+    "🔥 Бонус за серию дней: +{count}": "🔥 Bonus serie: +{count}"
   }
 }

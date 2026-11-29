@@ -17,7 +17,8 @@
     "support": "💬 Support\n\nHave a question or a problem? Write to our manager.",
     "tries": "🎟 Game tries\n\nEvery day each game has one free try; it renews at 00:00 Moscow time. Bought tries work in any game and never expire.\n\nHow many tries do you want to buy?",
     "tries_bought": "✅ Tries added!",
-    "luck_reminder": "🍀 Your free try is available again"
+    "luck_reminder": "🍀 Your free try is available again",
+    "wheel_spin": "🎡 Wheel of Fortune"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -41,7 +42,9 @@
     "🎟 Купить попытки": "🎟 Buy tries",
     "🍀 К играм": "🍀 To the games",
     "✉️ Написать менеджеру": "✉️ Write to the manager",
-    "💲 Оплатить криптой": "💲 Pay with crypto"
+    "💲 Оплатить криптой": "💲 Pay with crypto",
+    "🎡 Колесо фортуны": "🎡 Wheel of Fortune",
+    "🔄 Крутить ещё": "🔄 Spin again"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "You have already used this promo code.",
@@ -197,6 +200,11 @@
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 The video has been sent to your direct messages.",
     "Игры пока не настроены.": "Games are not set up yet.",
     "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "The link has expired or was already used. Open the games in Discord again.",
-    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Tries are bought in the Discord bot: the «🎟 Buy tries» section."
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Tries are bought in the Discord bot: the «🎟 Buy tries» section.",
+    "🎡 Колесо крутится…": "🎡 The wheel is spinning…",
+    "🎉 Выпало: {name}": "🎉 You won: {name}",
+    "😔 Пусто. В следующий раз повезёт!": "😔 Empty. Better luck next time!",
+    "📩 Видео придут вам в личные сообщения.": "📩 The videos will arrive in your direct messages.",
+    "🔥 Бонус за серию дней: +{count}": "🔥 Streak bonus: +{count}"
   }
 }

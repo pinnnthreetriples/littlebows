@@ -27,7 +27,8 @@ def _seeded(key: str) -> list[tuple]:
 
 def _games_then() -> list[tuple]:
     """The games screen as this migration made it: «🎟 Купить попытки» came with a later one."""
-    rows = [row for row in SCREENS["games"]["rows"] if row[0]["action"] != "sys:tries"]
+    later = ("sys:tries", "sys:wheel")
+    rows = [row for row in SCREENS["games"]["rows"] if row[0]["action"] not in later]
     return [
         (r, p, b["text"], b["action"], b["style"], b.get("icon"))
         for r, row in enumerate(rows)

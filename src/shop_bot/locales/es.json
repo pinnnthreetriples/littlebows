@@ -17,7 +17,8 @@
     "support": "💬 Soporte\n\n¿Tienes una pregunta o un problema? Escribe a nuestro gerente.",
     "tries": "🎟 Intentos de juego\n\nCada día, cada juego tiene un intento gratis; se renueva a las 00:00 hora de Moscú. Los intentos comprados sirven para cualquier juego y no caducan.\n\n¿Cuántos intentos quieres comprar?",
     "tries_bought": "✅ ¡Intentos añadidos!",
-    "luck_reminder": "🍀 Tu intento gratis vuelve a estar disponible"
+    "luck_reminder": "🍀 Tu intento gratis vuelve a estar disponible",
+    "wheel_spin": "🎡 Rueda de la fortuna"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Atrás",
@@ -41,7 +42,9 @@
     "🎟 Купить попытки": "🎟 Comprar intentos",
     "🍀 К играм": "🍀 A los juegos",
     "✉️ Написать менеджеру": "✉️ Escribir al gerente",
-    "💲 Оплатить криптой": "💲 Pagar con cripto"
+    "💲 Оплатить криптой": "💲 Pagar con cripto",
+    "🎡 Колесо фортуны": "🎡 Rueda de la fortuna",
+    "🔄 Крутить ещё": "🔄 Girar otra vez"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Ya has usado este código promocional.",
@@ -197,6 +200,11 @@
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 El vídeo se ha enviado a tus mensajes directos.",
     "Игры пока не настроены.": "Los juegos aún no están configurados.",
     "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "El enlace ha caducado o ya se usó. Abre los juegos en Discord de nuevo.",
-    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Los intentos se compran en el bot de Discord: sección «🎟 Comprar intentos»."
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Los intentos se compran en el bot de Discord: sección «🎟 Comprar intentos».",
+    "🎡 Колесо крутится…": "🎡 La rueda está girando…",
+    "🎉 Выпало: {name}": "🎉 Has ganado: {name}",
+    "😔 Пусто. В следующий раз повезёт!": "😔 Vacío. ¡La próxima vez habrá suerte!",
+    "📩 Видео придут вам в личные сообщения.": "📩 Los vídeos llegarán a tus mensajes directos.",
+    "🔥 Бонус за серию дней: +{count}": "🔥 Bonus de racha: +{count}"
   }
 }

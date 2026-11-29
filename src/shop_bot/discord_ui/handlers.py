@@ -1,20 +1,23 @@
 """Discord interactions to screens: the thin glue between discord.py and `screens.py`."""
 
+import asyncio
 import io
 import logging
 from collections.abc import Awaitable, Mapping
 from typing import cast
 
 import discord
+from aiogram import Bot
 
 from shop_bot.db.models.discord import DiscordUser
 from shop_bot.discord_ui.admin.photo import take as take_photo
 from shop_bot.discord_ui.admin.photo import waiting
-from shop_bot.discord_ui.admin.runtime import telegram_bot
+from shop_bot.discord_ui.admin.runtime import NoBot, telegram_bot
 from shop_bot.discord_ui.ctx import Env
-from shop_bot.discord_ui.layout import parse_custom_id, to_discord
+from shop_bot.discord_ui.layout import DScreen, parse_custom_id, to_discord
 from shop_bot.discord_ui.modals import parse_modal_id, submitted_values, to_modal
 from shop_bot.discord_ui.payload import build
+from shop_bot.discord_ui.reply import Spin
 from shop_bot.discord_ui.screens import (
     MAIN,
     Download,
@@ -28,6 +31,8 @@ from shop_bot.discord_ui.screens import (
     start_screen,
 )
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.deliver import send_prize
+from shop_bot.services.games.reveal import release
 from shop_bot.services.i18n import mark, t, using
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -74,10 +79,57 @@ async def _send_download(interaction: discord.Interaction, reply: Download) -> N
     await interaction.followup.send(result.caption, file=file, ephemeral=True)
 
 
+async def _show_frame(interaction: discord.Interaction, text: str, first: bool) -> None:
+    payload = await build(DScreen("", [], text), None)
+    if not first:
+        await interaction.edit_original_response(**payload.edit_kwargs())
+    elif _edits(interaction, Rendered(text=text)):
+        await interaction.response.edit_message(**payload.edit_kwargs())
+    else:
+        await interaction.response.send_message(
+            **payload.send_kwargs(), ephemeral=interaction.guild_id is not None
+        )
+
+
+async def _hand_over(env: Env, spin: Spin) -> None:
+    """The wheel has stopped: the videos it won go to the player's DMs, as the web app does."""
+    if spin.order_id is None:
+        return
+    async with env.sessionmaker() as session:
+        await release(Uow(session), spin.user_id, spin.order_id)
+    await send_prize(telegram_bot() or cast("Bot", NoBot()), env.sessionmaker, spin.order_id)
+
+
+async def _spin(interaction: discord.Interaction, spin: Spin, env: Env) -> None:
+    """Edits the message frame by frame, then shows the result. A frame Discord refuses ends
+    the show, not the play: the prize is already given and still goes out."""
+    try:
+        for number, text in enumerate(spin.frames):
+            if number:
+                await asyncio.sleep(spin.pause)
+            await _show_frame(interaction, text, first=not number)
+        await asyncio.sleep(spin.pause)
+        payload = await build(to_discord(spin.final), env.photos)
+        await interaction.edit_original_response(**payload.edit_kwargs())
+    except discord.HTTPException as error:
+        log.warning("discord: the wheel animation stopped: %s", error)
+    finally:
+        await _hand_over(env, spin)
+
+
 async def _deliver(interaction: discord.Interaction, reply: Reply, env: Env) -> None:
+    if isinstance(reply, Spin):
+        await _spin(interaction, reply, env)
+        return
     if isinstance(reply, Download):
         await _send_download(interaction, reply)
         return
+    await _answer(interaction, reply, env)
+
+
+async def _answer(
+    interaction: discord.Interaction, reply: Rendered | Notice | ModalSpec, env: Env
+) -> None:
     if isinstance(reply, Notice):
         await interaction.response.send_message(reply.text, ephemeral=True)
         return

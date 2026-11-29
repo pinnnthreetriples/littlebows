@@ -1,5 +1,5 @@
 from shop_bot.handlers.context import Ctx, view
-from shop_bot.services.games.buttons import play_slot
+from shop_bot.services.games.buttons import WHEEL_BUTTON, play_slot
 from shop_bot.services.games.pool import any_playable
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.render import Rendered
@@ -26,12 +26,17 @@ async def games(ctx: Ctx) -> Rendered:
     url = ctx.config.webapp_url
     if not url or not await any_playable(ctx.uow, ctx.user_id):
         return await compose(
-            ctx.uow, "games", tail=t(SOON), hide=frozenset({TRIES_BUTTON}), admin=ctx.edit_mode
+            ctx.uow,
+            "games",
+            tail=t(SOON),
+            hide=frozenset({TRIES_BUTTON, WHEEL_BUTTON}),
+            admin=ctx.edit_mode,
         )
     return await compose(
         ctx.uow,
         "games",
         slots={"play": play_slot(url)},
         tail=await tries_line(ctx),
+        hide=frozenset({WHEEL_BUTTON}),
         admin=ctx.edit_mode,
     )
