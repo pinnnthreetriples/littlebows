@@ -17,7 +17,8 @@
     "support": "💬 Wsparcie\n\nMasz pytanie lub problem? Napisz do naszego menedżera.",
     "tries": "🎟 Próby w grach\n\nCodziennie w każdej grze jest jedna darmowa próba; odnawia się o 00:00 czasu moskiewskiego. Kupione próby działają w każdej grze i nie wygasają.\n\nIle prób chcesz kupić?",
     "tries_bought": "✅ Próby dodane!",
-    "luck_reminder": "🍀 Twoja darmowa próba jest znowu dostępna"
+    "luck_reminder": "🍀 Twoja darmowa próba jest znowu dostępna",
+    "wheel_spin": "🎡 Koło fortuny"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -41,7 +42,9 @@
     "🎟 Купить попытки": "🎟 Kup próby",
     "🍀 К играм": "🍀 Do gier",
     "✉️ Написать менеджеру": "✉️ Napisz do menedżera",
-    "💲 Оплатить криптой": "💲 Zapłać kryptowalutą"
+    "💲 Оплатить криптой": "💲 Zapłać kryptowalutą",
+    "🎡 Колесо фортуны": "🎡 Koło fortuny",
+    "🔄 Крутить ещё": "🔄 Zakręć jeszcze raz"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Ten kod promocyjny został już przez Ciebie użyty.",
@@ -197,6 +200,11 @@
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 Wideo zostało wysłane w wiadomości prywatnej.",
     "Игры пока не настроены.": "Gry nie są jeszcze skonfigurowane.",
     "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "Link wygasł lub został już użyty. Otwórz gry w Discordzie ponownie.",
-    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Próby kupuje się w bocie na Discordzie: sekcja «🎟 Kup próby»."
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Próby kupuje się w bocie na Discordzie: sekcja «🎟 Kup próby».",
+    "🎡 Колесо крутится…": "🎡 Koło się kręci…",
+    "🎉 Выпало: {name}": "🎉 Wygrana: {name}",
+    "😔 Пусто. В следующий раз повезёт!": "😔 Pusto. Następnym razem się uda!",
+    "📩 Видео придут вам в личные сообщения.": "📩 Filmy trafią do Twoich wiadomości prywatnych.",
+    "🔥 Бонус за серию дней: +{count}": "🔥 Bonus za serię: +{count}"
   }
 }

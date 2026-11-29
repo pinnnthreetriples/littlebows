@@ -17,7 +17,8 @@
     "support": "💬 Support\n\nEen vraag of een probleem? Schrijf onze manager.",
     "tries": "🎟 Pogingen in spellen\n\nElke dag heeft elk spel één gratis poging; die wordt om 00:00 Moskouse tijd vernieuwd. Gekochte pogingen gelden voor elk spel en vervallen niet.\n\nHoeveel pogingen wil je kopen?",
     "tries_bought": "✅ Pogingen bijgeschreven!",
-    "luck_reminder": "🍀 Je gratis poging is weer beschikbaar"
+    "luck_reminder": "🍀 Je gratis poging is weer beschikbaar",
+    "wheel_spin": "🎡 Rad van fortuin"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -41,7 +42,9 @@
     "🎟 Купить попытки": "🎟 Pogingen kopen",
     "🍀 К играм": "🍀 Naar de spellen",
     "✉️ Написать менеджеру": "✉️ Neem contact op met de manager",
-    "💲 Оплатить криптой": "💲 Betalen met crypto"
+    "💲 Оплатить криптой": "💲 Betalen met crypto",
+    "🎡 Колесо фортуны": "🎡 Rad van fortuin",
+    "🔄 Крутить ещё": "🔄 Nog een keer draaien"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
@@ -197,6 +200,11 @@
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 De video is naar je privéberichten gestuurd.",
     "Игры пока не настроены.": "De spellen zijn nog niet ingesteld.",
     "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "De link is verlopen of al gebruikt. Open de spellen opnieuw in Discord.",
-    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Pogingen koop je in de Discord-bot: onderdeel «🎟 Pogingen kopen»."
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Pogingen koop je in de Discord-bot: onderdeel «🎟 Pogingen kopen».",
+    "🎡 Колесо крутится…": "🎡 Het rad draait…",
+    "🎉 Выпало: {name}": "🎉 Je hebt gewonnen: {name}",
+    "😔 Пусто. В следующий раз повезёт!": "😔 Leeg. Volgende keer meer geluk!",
+    "📩 Видео придут вам в личные сообщения.": "📩 De video's komen in je privéberichten.",
+    "🔥 Бонус за серию дней: +{count}": "🔥 Seriebonus: +{count}"
   }
 }

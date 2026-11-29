@@ -17,7 +17,8 @@
     "support": "💬 Assistance\n\nUne question ou un problème ? Écrivez à notre responsable.",
     "tries": "🎟 Essais de jeu\n\nChaque jour, chaque jeu offre un essai gratuit ; il se renouvelle à 00:00 heure de Moscou. Les essais achetés valent pour tous les jeux et n'expirent pas.\n\nCombien d'essais voulez-vous acheter ?",
     "tries_bought": "✅ Essais crédités !",
-    "luck_reminder": "🍀 Votre essai gratuit est de nouveau disponible"
+    "luck_reminder": "🍀 Votre essai gratuit est de nouveau disponible",
+    "wheel_spin": "🎡 Roue de la fortune"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Retour",
@@ -41,7 +42,9 @@
     "🎟 Купить попытки": "🎟 Acheter des essais",
     "🍀 К играм": "🍀 Vers les jeux",
     "✉️ Написать менеджеру": "✉️ Écrire au responsable",
-    "💲 Оплатить криптой": "💲 Payer en crypto"
+    "💲 Оплатить криптой": "💲 Payer en crypto",
+    "🎡 Колесо фортуны": "🎡 Roue de la fortune",
+    "🔄 Крутить ещё": "🔄 Tourner encore"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Vous avez déjà utilisé ce code promo.",
@@ -197,6 +200,11 @@
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 La vidéo vous a été envoyée en message privé.",
     "Игры пока не настроены.": "Les jeux ne sont pas encore configurés.",
     "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "Le lien a expiré ou a déjà été utilisé. Rouvrez les jeux dans Discord.",
-    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Les essais s'achètent dans le bot Discord : section « 🎟 Acheter des essais »."
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Les essais s'achètent dans le bot Discord : section « 🎟 Acheter des essais ».",
+    "🎡 Колесо крутится…": "🎡 La roue tourne…",
+    "🎉 Выпало: {name}": "🎉 Vous avez gagné : {name}",
+    "😔 Пусто. В следующий раз повезёт!": "😔 Vide. Ce sera pour la prochaine fois !",
+    "📩 Видео придут вам в личные сообщения.": "📩 Les vidéos arriveront dans vos messages privés.",
+    "🔥 Бонус за серию дней: +{count}": "🔥 Bonus de série : +{count}"
   }
 }

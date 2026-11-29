@@ -20,7 +20,7 @@ from shop_bot.discord_ui.admin import (
     videos,
     view,
 )
-from shop_bot.discord_ui.views import archive, catalog, core, pay
+from shop_bot.discord_ui.views import archive, catalog, core, pay, wheel
 from shop_bot.discord_ui.views.registry import DMODALS, DVIEWS, dmodal, dview
 
 __all__ = [
@@ -50,4 +50,5 @@ __all__ = [
     "video_forms",
     "videos",
     "view",
+    "wheel",
 ]

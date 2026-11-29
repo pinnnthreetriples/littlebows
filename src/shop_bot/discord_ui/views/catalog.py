@@ -8,10 +8,11 @@ from shop_bot.discord_ui.ctx import Ctx
 from shop_bot.discord_ui.reply import ModalInput, ModalSpec, Notice, Reply
 from shop_bot.discord_ui.views.pay import open_payment
 from shop_bot.discord_ui.views.registry import dmodal, dview
+from shop_bot.discord_ui.views.wheel import wheel_pool
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services import tariffs, videos
-from shop_bot.services.games.buttons import PLAY
+from shop_bot.services.games.buttons import PLAY, WHEEL_BUTTON
 from shop_bot.services.games.pool import any_playable
 from shop_bot.services.games.reminder import REMINDER_OFF, REMINDER_ON
 from shop_bot.services.games.tries import KEY as TRIES_KEY
@@ -134,19 +135,30 @@ async def _tries_line(ctx: Ctx) -> str:
 
 @dview("games", "play")
 async def games_view(ctx: Ctx) -> Reply:
-    """The «Играть» button is a one-time login link to the web app (webapp/discord_login.py);
-    without the app's address or a playable game there is no button and nothing to buy tries for."""
+    """«🎡 Колесо фортуны» plays in Discord (views/wheel.py); «Играть» is a one-time login link to
+    the web app (webapp/discord_login.py). Without a playable game there is neither button and
+    nothing to buy tries for; without the app's address the wheel still plays."""
     config = ctx.config
-    if config is None or not config.webapp_url:
-        tail = t(GAMES_NOT_SET_UP)
-    elif not await any_playable(ctx.uow, ctx.user.id):
-        tail = t(GAMES_SOON)
-    else:
+    link_ready = config is not None and bool(config.webapp_url)
+    wheel = config is not None and await wheel_pool(ctx.uow, ctx.user.id) is not None
+    link = link_ready and await any_playable(ctx.uow, ctx.user.id)
+    if not (wheel or link):
+        tail = t(GAMES_SOON if link_ready else GAMES_NOT_SET_UP)
+        return await compose(
+            ctx.uow, "games", tail=tail, hide=frozenset({TRIES_BUTTON, WHEEL_BUTTON})
+        )
+    slots = {}
+    if config is not None and link:
         token = config.bot_token.get_secret_value()
-        link = login_url(config.webapp_url, token, ctx.user.id)
-        slots = {"play": [[BtnSpec(t(PLAY), url=link, style="success")]]}
-        return await compose(ctx.uow, "games", slots=slots, tail=await _tries_line(ctx))
-    return await compose(ctx.uow, "games", tail=tail, hide=frozenset({TRIES_BUTTON}))
+        slots["play"] = [
+            [
+                BtnSpec(
+                    t(PLAY), url=login_url(config.webapp_url, token, ctx.user.id), style="success"
+                )
+            ]
+        ]
+    hide = frozenset() if wheel else frozenset({WHEEL_BUTTON})
+    return await compose(ctx.uow, "games", slots=slots, tail=await _tries_line(ctx), hide=hide)
 
 
 async def _switch(ctx: Ctx, wanted: bool) -> Reply:

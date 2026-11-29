@@ -17,7 +17,8 @@
     "support": "💬 Support\n\nHaben Sie eine Frage oder ein Problem? Schreiben Sie unserem Manager.",
     "tries": "🎟 Spielversuche\n\nJeden Tag gibt es in jedem Spiel einen kostenlosen Versuch; er erneuert sich um 00:00 Uhr Moskauer Zeit. Gekaufte Versuche gelten für jedes Spiel und verfallen nicht.\n\nWie viele Versuche möchten Sie kaufen?",
     "tries_bought": "✅ Versuche gutgeschrieben!",
-    "luck_reminder": "🍀 Dein kostenloser Versuch ist wieder verfügbar"
+    "luck_reminder": "🍀 Dein kostenloser Versuch ist wieder verfügbar",
+    "wheel_spin": "🎡 Glücksrad"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Zurück",
@@ -41,7 +42,9 @@
     "🎟 Купить попытки": "🎟 Versuche kaufen",
     "🍀 К играм": "🍀 Zu den Spielen",
     "✉️ Написать менеджеру": "✉️ Dem Manager schreiben",
-    "💲 Оплатить криптой": "💲 Mit Krypto bezahlen"
+    "💲 Оплатить криптой": "💲 Mit Krypto bezahlen",
+    "🎡 Колесо фортуны": "🎡 Glücksrad",
+    "🔄 Крутить ещё": "🔄 Nochmal drehen"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Sie haben diesen Gutscheincode bereits verwendet.",
@@ -197,6 +200,11 @@
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 Das Video wurde dir per Direktnachricht geschickt.",
     "Игры пока не настроены.": "Die Spiele sind noch nicht eingerichtet.",
     "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "Der Link ist abgelaufen oder wurde schon benutzt. Öffne die Spiele in Discord erneut.",
-    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Versuche kauft man im Discord-Bot: Bereich «🎟 Versuche kaufen»."
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Versuche kauft man im Discord-Bot: Bereich «🎟 Versuche kaufen».",
+    "🎡 Колесо крутится…": "🎡 Das Rad dreht sich…",
+    "🎉 Выпало: {name}": "🎉 Gewonnen: {name}",
+    "😔 Пусто. В следующий раз повезёт!": "😔 Leer. Beim nächsten Mal klappt es!",
+    "📩 Видео придут вам в личные сообщения.": "📩 Die Videos kommen in deine Direktnachrichten.",
+    "🔥 Бонус за серию дней: +{count}": "🔥 Serienbonus: +{count}"
   }
 }

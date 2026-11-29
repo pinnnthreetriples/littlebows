@@ -17,7 +17,8 @@
     "support": "💬 Suporte\n\nTem uma dúvida ou um problema? Escreva ao nosso gerente.",
     "tries": "🎟 Tentativas nos jogos\n\nTodos os dias, cada jogo tem uma tentativa grátis; ela renova às 00:00, horário de Moscou. As tentativas compradas valem para qualquer jogo e não expiram.\n\nQuantas tentativas você quer comprar?",
     "tries_bought": "✅ Tentativas creditadas!",
-    "luck_reminder": "🍀 Sua tentativa grátis está disponível de novo"
+    "luck_reminder": "🍀 Sua tentativa grátis está disponível de novo",
+    "wheel_spin": "🎡 Roda da fortuna"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Voltar",
@@ -41,7 +42,9 @@
     "🎟 Купить попытки": "🎟 Comprar tentativas",
     "🍀 К играм": "🍀 Para os jogos",
     "✉️ Написать менеджеру": "✉️ Escrever ao gerente",
-    "💲 Оплатить криптой": "💲 Pagar com cripto"
+    "💲 Оплатить криптой": "💲 Pagar com cripto",
+    "🎡 Колесо фортуны": "🎡 Roda da fortuna",
+    "🔄 Крутить ещё": "🔄 Girar de novo"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Você já usou este código promocional.",
@@ -197,6 +200,11 @@
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 O vídeo foi enviado para as suas mensagens diretas.",
     "Игры пока не настроены.": "Os jogos ainda não estão configurados.",
     "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "O link expirou ou já foi usado. Abra os jogos no Discord novamente.",
-    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "As tentativas são compradas no bot do Discord: seção «🎟 Comprar tentativas»."
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "As tentativas são compradas no bot do Discord: seção «🎟 Comprar tentativas».",
+    "🎡 Колесо крутится…": "🎡 A roda está a girar…",
+    "🎉 Выпало: {name}": "🎉 Você ganhou: {name}",
+    "😔 Пусто. В следующий раз повезёт!": "😔 Vazio. Na próxima vez dá sorte!",
+    "📩 Видео придут вам в личные сообщения.": "📩 Os vídeos chegarão nas suas mensagens diretas.",
+    "🔥 Бонус за серию дней: +{count}": "🔥 Bônus de sequência: +{count}"
   }
 }

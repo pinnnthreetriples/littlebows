@@ -143,8 +143,18 @@ SCREENS: dict[str, dict] = {
         ),
         "rows": [
             [b("Играть", "slot:play")],
+            [b("🎡 Колесо фортуны", "sys:wheel", "success")],  # Discord only
             [b("🎟 Купить попытки", "sys:tries")],
             [BACK_MAIN],
+        ],
+    },
+    "wheel_spin": {
+        "title": "Колесо фортуны",
+        "text": "🎡 Колесо фортуны",
+        "rows": [
+            [b("🔄 Крутить ещё", "sys:wheel", "success")],  # only while a try is left
+            [b("🎟 Купить попытки", "sys:tries")],
+            [BACK_GAMES],
         ],
     },
     **LUCK_SCREENS,

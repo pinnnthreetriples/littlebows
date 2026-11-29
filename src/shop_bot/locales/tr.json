@@ -17,7 +17,8 @@
     "support": "💬 Destek\n\nBir sorunuz veya sorununuz mu var? Yöneticimize yazın.",
     "tries": "🎟 Oyun hakları\n\nHer gün her oyunda bir ücretsiz hak vardır; Moskova saatiyle 00:00'da yenilenir. Satın alınan haklar her oyunda geçerlidir ve süresi dolmaz.\n\nKaç hak satın almak istiyorsunuz?",
     "tries_bought": "✅ Haklar hesabınıza eklendi!",
-    "luck_reminder": "🍀 Ücretsiz hakkınız yeniden kullanılabilir"
+    "luck_reminder": "🍀 Ücretsiz hakkınız yeniden kullanılabilir",
+    "wheel_spin": "🎡 Çarkıfelek"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -41,7 +42,9 @@
     "🎟 Купить попытки": "🎟 Hak satın al",
     "🍀 К играм": "🍀 Oyunlara",
     "✉️ Написать менеджеру": "✉️ Yöneticiye yaz",
-    "💲 Оплатить криптой": "💲 Kripto ile öde"
+    "💲 Оплатить криптой": "💲 Kripto ile öde",
+    "🎡 Колесо фортуны": "🎡 Çarkıfelek",
+    "🔄 Крутить ещё": "🔄 Tekrar çevir"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Bu promosyon kodunu zaten kullandınız.",
@@ -197,6 +200,11 @@
     "🎬 Видео отправлено вам в личные сообщения.": "🎬 Video özel mesajlarınıza gönderildi.",
     "Игры пока не настроены.": "Oyunlar henüz ayarlanmadı.",
     "Ссылка устарела или уже использована. Откройте игры в Discord заново.": "Bağlantının süresi doldu veya zaten kullanıldı. Oyunları Discord'dan yeniden açın.",
-    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Denemeler Discord botunda satın alınır: «🎟 Deneme satın al» bölümü."
+    "Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».": "Denemeler Discord botunda satın alınır: «🎟 Deneme satın al» bölümü.",
+    "🎡 Колесо крутится…": "🎡 Çark dönüyor…",
+    "🎉 Выпало: {name}": "🎉 Kazandınız: {name}",
+    "😔 Пусто. В следующий раз повезёт!": "😔 Boş. Bir dahaki sefere şansınız yaver gider!",
+    "📩 Видео придут вам в личные сообщения.": "📩 Videolar özel mesajlarınıza gelecek.",
+    "🔥 Бонус за серию дней: +{count}": "🔥 Seri bonusu: +{count}"
   }
 }
