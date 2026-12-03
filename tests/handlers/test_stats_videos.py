@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoLink
-from shop_bot.handlers.admin.stats import since_of
+from shop_bot.handlers.admin.stats import span_of
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import (
     add_links,
@@ -100,7 +100,7 @@ async def test_only_the_lines_with_an_order_can_be_opened(
 async def test_the_period_decides_what_is_listed_and_the_counter_agrees(
     admin: Chatter, sessionmaker: async_sessionmaker, config: Settings
 ) -> None:
-    midnight = since_of("today", datetime.now(UTC), config.tz)  # 00:00 shop time, as UTC
+    midnight = span_of("today", datetime.now(UTC), config.tz).since  # 00:00 shop time, as UTC
     assert midnight is not None
     async with sessionmaker() as s:
         add_user(s, 1, "buyer")
@@ -110,7 +110,8 @@ async def test_the_period_decides_what_is_listed_and_the_counter_agrees(
         await add_order(s, 1, "video", await add_links(s, 1), ago(days=40))
         await s.commit()
     # A minute before shop midnight is yesterday, a minute after is today.
-    for period, expected in (("Сегодня", 1), ("7 дней", 3), ("30 дней", 3), ("Всего", 4)):
+    periods = (("Сегодня", 1), ("Вчера", 1), ("7 дней", 3), ("30 дней", 3), ("Всего", 4))
+    for period, expected in periods:
         await admin.say("/admin")
         await admin.press("📊 Статистика")
         if period != "Сегодня":

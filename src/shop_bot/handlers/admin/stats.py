@@ -1,35 +1,56 @@
 """«📊 Статистика»: one compact screen. People and revenue are always shown; under them are the
 sections (revenue, videos, games, new people, promo codes, active people) as buttons with their
-numbers for the period the period buttons pick. A section opens its list (stats_*.py)."""
+numbers for the period the period buttons pick. A section opens its list (stats_*.py).
+A period is whole days of shop time: «Сегодня» from 00:00, «Вчера» the day before it, «7 дней»
+today and the six days before, «30 дней» today and the twenty-nine before."""
 
-from datetime import UTC, datetime, timedelta
+from collections.abc import Callable
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.repos.span import ALL_TIME, Span
 from shop_bot.repos.stats import Money
 from shop_bot.services.commands import bot_username
 from shop_bot.services.pricing import usd
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
-PERIODS = {"today": "Сегодня", "d7": "7 дней", "d30": "30 дней", "all": "Всего"}
+PERIODS = {"today": "Сегодня", "yday": "Вчера", "d7": "7 дней", "d30": "30 дней", "all": "Всего"}
+# The first day of a period, counted back from today; «Всего» has none.
+DAYS_BACK = {"today": 0, "yday": 1, "d7": 6, "d30": 29}
+# Five buttons in one row are too narrow on a phone: the days, then the longer periods.
+PERIOD_ROWS = (("today", "yday"), ("d7", "d30", "all"))
 GOODS = (("video", "🎬 Видео"), ("full_access", "💎 Полный доступ"), ("game_tries", "🍀 Попытки"))
 SOURCES_SHOWN = 5
 LEGEND = "🆕 новые"
 
 
-def since_of(period: str, now: datetime, tz) -> datetime | None:
-    """The start of the period as UTC (what the database stores); None for «Всего». «Сегодня»
-    starts at 00:00 shop time, the other periods count back from now."""
-    if period == "today":
-        midnight = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
-        return midnight.astimezone(UTC).replace(tzinfo=None)
-    if period in {"d7", "d30"}:
-        return now.astimezone(UTC).replace(tzinfo=None) - timedelta(
-            days=7 if period == "d7" else 30
-        )
-    return None
+def midnight(day: date, tz: tzinfo) -> datetime:
+    """00:00 of a shop day as the database keeps it (naive UTC). Taken from the calendar, so
+    a day of a clock change is 23 or 25 hours long, as it really is."""
+    return datetime.combine(day, time(), tzinfo=tz).astimezone(UTC).replace(tzinfo=None)
+
+
+def span_of(period: str, now: datetime, tz: tzinfo) -> Span:
+    """The period as a span of time: from 00:00 of its first day; «Вчера» ends at 00:00 today,
+    the others have no end; «Всего» has no bounds."""
+    if period not in DAYS_BACK:
+        return ALL_TIME
+    today = now.astimezone(tz).date()
+    until = midnight(today, tz) if period == "yday" else None
+    return Span(midnight(today - timedelta(days=DAYS_BACK[period]), tz), until)
+
+
+def period_rows(make: Callable[[str], str], period: str) -> Rows:
+    """«Сегодня Вчера» over «7 дней 30 дней Всего», the current period ticked."""
+    return [[_period_button(make, key, period) for key in row] for row in PERIOD_ROWS]
+
+
+def _period_button(make: Callable[[str], str], key: str, period: str) -> BtnSpec:
+    label = PERIODS[key]
+    return cb(f"✅ {label}" if key == period else label, make(key))
 
 
 def money(amount: Money) -> str:
@@ -48,9 +69,9 @@ def period_line(period: str, new: int | None, amount: Money) -> str:
 async def _period_lines(ctx: Ctx, now: datetime) -> list[str]:
     lines = []
     for key in PERIODS:
-        since = since_of(key, now, ctx.config.tz)
-        new = None if key == "all" else await ctx.uow.stats.users_since(since)
-        found = await ctx.uow.stats.revenue(since)
+        span = span_of(key, now, ctx.config.tz)
+        new = None if key == "all" else await ctx.uow.stats.users_in(span)
+        found = await ctx.uow.stats.revenue(span)
         lines.append(period_line(key, new, sum(found.values(), Money())))
     return [*lines, LEGEND]
 
@@ -63,15 +84,15 @@ def drill(target: str, period: str) -> str:
 async def _drill_rows(ctx: Ctx, period: str, now: datetime) -> Rows:
     """The sections with their numbers for the period. Each number comes from the same
     function the section's list is checked against (repos/stats.py)."""
-    stats, since = ctx.uow.stats, since_of(period, now, ctx.config.tz)
-    revenue = sum((await stats.revenue(since)).values(), Money())
-    free, paid = await stats.plays(since)
+    stats, span = ctx.uow.stats, span_of(period, now, ctx.config.tz)
+    revenue = sum((await stats.revenue(span)).values(), Money())
+    free, paid = await stats.plays(span)
     counts = {
-        "videos": await stats.videos_issued(since),
+        "videos": await stats.videos_issued(span),
         "games": free + paid,
-        "new": await stats.users_since(since),
-        "promo": await stats.promo_uses(since),
-        "active": await stats.active_users(since),
+        "new": await stats.users_in(span),
+        "promo": await stats.promo_uses(span),
+        "active": await stats.active_users(span),
     }
     return [
         [cb(f"💰 Выручка {money(revenue)}", drill("st_cash", period))],
@@ -106,15 +127,12 @@ async def stats_section(ctx: Ctx, data: AdmCb) -> Rendered:
     period = data.value if data.value in PERIODS else "today"
     now = datetime.now(UTC)
     blocks = [
-        ["📊 Статистика", f"👥 Пользователей {await ctx.uow.stats.users_since(None)}"],
+        ["📊 Статистика", f"👥 Пользователей {await ctx.uow.stats.users_in(ALL_TIME)}"],
         await _period_lines(ctx, now),
         await _sources_lines(ctx),
         [f"👇 Подробности 📅 {PERIODS[period]}"],
     ]
-    periods = [
-        cb(f"✅ {label}" if key == period else label, adm("stats", value=key))
-        for key, label in PERIODS.items()
-    ]
+    periods = period_rows(lambda key: adm("stats", value=key), period)
     refresh = [cb("🔄 Обновить", adm("stats", value=period))]
-    rows = [*await _drill_rows(ctx, period, now), periods, refresh]
+    rows = [*await _drill_rows(ctx, period, now), *periods, refresh]
     return panel("\n\n".join("\n".join(block) for block in blocks), rows)

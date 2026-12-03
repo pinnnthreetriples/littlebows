@@ -2,8 +2,6 @@
 active users. Each list is filtered exactly like its counter in repos/stats.py, so the counter
 and the length of the list always agree."""
 
-from datetime import datetime
-
 from sqlalchemy import Select, and_, distinct, func, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,9 +18,9 @@ from shop_bot.repos.list_rows import (
     Totals,
     Who,
 )
-from shop_bot.repos.stats import kept, refunded
+from shop_bot.repos.span import Span
+from shop_bot.repos.stats import PAID_AT, kept, refunded
 
-PAID_AT = func.coalesce(Invoice.paid_at, Invoice.created_at)
 # What the money list holds: revenue (Stars and dollars), refunded Stars (shown, not summed)
 # and free "promo" invoices.
 IN_LIST = or_(
@@ -35,30 +33,24 @@ class StatsListRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    def _plays(
-        self, stmt: Select, since: datetime | None, free: bool | None, game_id: int | None
-    ) -> Select:
-        stmt = stmt.select_from(GamePlay)
-        if since is not None:
-            stmt = stmt.where(GamePlay.created_at >= since)
+    def _plays(self, stmt: Select, span: Span, free: bool | None, game_id: int | None) -> Select:
+        stmt = stmt.select_from(GamePlay).where(*span.bounds(GamePlay.created_at))
         if free is not None:
             stmt = stmt.where(GamePlay.free.is_(free))
         if game_id is not None:
             stmt = stmt.where(GamePlay.game_id == game_id)
         return stmt
 
-    async def plays_totals(
-        self, since: datetime | None, free: bool | None, game_id: int | None
-    ) -> Totals:
+    async def plays_totals(self, span: Span, free: bool | None, game_id: int | None) -> Totals:
         stmt = self._plays(
-            select(func.count(), func.count(distinct(GamePlay.user_id))), since, free, game_id
+            select(func.count(), func.count(distinct(GamePlay.user_id))), span, free, game_id
         )
         plays, people = (await self.session.execute(stmt)).one()
         return Totals(rows=int(plays), people=int(people))
 
     async def plays(
         self,
-        since: datetime | None,
+        span: Span,
         free: bool | None,
         game_id: int | None,
         limit: int,
@@ -76,7 +68,7 @@ class StatsListRepo:
                 GamePlay.tries_count,
                 GamePlay.prize_title,  # the name as won, not as the prize is named now
             ),
-            since,
+            span,
             free,
             game_id,
         )
@@ -94,24 +86,20 @@ class StatsListRepo:
             )
         ]
 
-    def _payments(self, stmt: Select, since: datetime | None, kind: str | None) -> Select:
-        stmt = stmt.select_from(Invoice).where(IN_LIST)
-        if since is not None:
-            stmt = stmt.where(PAID_AT >= since)
+    def _payments(self, stmt: Select, span: Span, kind: str | None) -> Select:
+        stmt = stmt.select_from(Invoice).where(IN_LIST, *span.bounds(PAID_AT))
         if kind is not None:
             stmt = stmt.where(Invoice.kind == kind)
         return stmt
 
-    async def payments_totals(self, since: datetime | None, kind: str | None) -> Totals:
+    async def payments_totals(self, span: Span, kind: str | None) -> Totals:
         stmt = self._payments(
-            select(func.count(), func.count(distinct(Invoice.user_id))), since, kind
+            select(func.count(), func.count(distinct(Invoice.user_id))), span, kind
         )
         payments, people = (await self.session.execute(stmt)).one()
         return Totals(rows=int(payments), people=int(people))
 
-    async def payments(
-        self, since: datetime | None, kind: str | None, limit: int, offset: int
-    ) -> list[PayRow]:
+    async def payments(self, span: Span, kind: str | None, limit: int, offset: int) -> list[PayRow]:
         stmt = self._payments(
             select(
                 Invoice.user_id,
@@ -121,7 +109,7 @@ class StatsListRepo:
                 Invoice,
                 refunded().label("refunded"),
             ),
-            since,
+            span,
             kind,
         )
         stmt = (
@@ -141,28 +129,25 @@ class StatsListRepo:
             for uid, name, first, at, inv, gone in await self.session.execute(stmt)
         ]
 
-    async def new_users(self, since: datetime | None, limit: int, offset: int) -> list[NewUserRow]:
-        stmt = select(User.id, User.username, User.first_name, User.created_at, User.source)
-        if since is not None:
-            stmt = stmt.where(User.created_at >= since)
+    async def new_users(self, span: Span, limit: int, offset: int) -> list[NewUserRow]:
+        stmt = select(User.id, User.username, User.first_name, User.created_at, User.source).where(
+            *span.bounds(User.created_at)
+        )
         stmt = stmt.order_by(User.created_at.desc(), User.id.desc()).limit(limit).offset(offset)
         return [
             NewUserRow(Who(int(uid), name, first), at, source)
             for uid, name, first, at, source in await self.session.execute(stmt)
         ]
 
-    async def promo_uses(
-        self, since: datetime | None, limit: int, offset: int
-    ) -> list[PromoUseRow]:
+    async def promo_uses(self, span: Span, limit: int, offset: int) -> list[PromoUseRow]:
         stmt = (
             select(
                 PromoUse.user_id, User.username, User.first_name, PromoUse.used_at, PromoCode.code
             )
             .outerjoin(User, User.id == PromoUse.user_id)
             .outerjoin(PromoCode, PromoCode.id == PromoUse.promo_id)
+            .where(*span.bounds(PromoUse.used_at))
         )
-        if since is not None:
-            stmt = stmt.where(PromoUse.used_at >= since)
         stmt = (
             stmt.order_by(PromoUse.used_at.desc(), PromoUse.id.desc()).limit(limit).offset(offset)
         )
@@ -171,18 +156,17 @@ class StatsListRepo:
             for uid, name, first, at, code in await self.session.execute(stmt)
         ]
 
-    async def active(self, since: datetime | None, limit: int, offset: int) -> list[ActiveRow]:
+    async def active(self, span: Span, limit: int, offset: int) -> list[ActiveRow]:
         """People who played or paid, the latest first: the same set `active_users` counts."""
         played = select(
             GamePlay.user_id.label("uid"),
             GamePlay.created_at.label("at"),
             literal(1).label("played"),
             literal(0).label("paid"),
+        ).where(*span.bounds(GamePlay.created_at))
+        paid = select(Invoice.user_id, PAID_AT, literal(0), literal(1)).where(
+            *kept(), *span.bounds(PAID_AT)
         )
-        paid = select(Invoice.user_id, PAID_AT, literal(0), literal(1)).where(*kept())
-        if since is not None:
-            played = played.where(GamePlay.created_at >= since)
-            paid = paid.where(PAID_AT >= since)
         both = union_all(played, paid).subquery()
         newest = func.max(both.c.at)
         stmt = (

@@ -18,6 +18,7 @@ from shop_bot.handlers.context import Ctx, make_ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb
+from shop_bot.repos.span import ALL_TIME
 from shop_bot.repos.video_starter import CHANNEL
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
@@ -47,7 +48,7 @@ async def summary(ctx: Ctx) -> str:
         [
             f"⚙️ Админка магазина · вы — {role}",
             "",
-            f"👥 Пользователей: {await ctx.uow.stats.users_since(None)}",
+            f"👥 Пользователей: {await ctx.uow.stats.users_in(ALL_TIME)}",
             f"🎬 Видео в архиве: {await ctx.uow.videos.count()}",
             *await starter_line(ctx),
             "",

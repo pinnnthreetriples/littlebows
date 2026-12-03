@@ -22,7 +22,7 @@ from shop_bot.handlers.admin.admin_lists import (
 )
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import PERIODS, since_of
+from shop_bot.handlers.admin.stats import PERIODS, span_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -61,7 +61,7 @@ class Listing:
         self.ctx, self.page, self.games = ctx, data.page, games
         self.period, self.kind = period_in(code), kind if kind in KINDS else "a"
         self.game_id = int(raw) if raw.isdigit() and int(raw) in games else 0
-        self.since = since_of(self.period, datetime.now(UTC), ctx.config.tz)
+        self.span = span_of(self.period, datetime.now(UTC), ctx.config.tz)
 
     def call(self, action: str, page: int | None = None) -> str:
         return adm(SECTION, action, 0, page or self.page, self.value())
@@ -84,9 +84,9 @@ class Listing:
 async def _list(found: Listing) -> Rendered:
     ctx, game = found.ctx, found.game_id or None
     lists = ctx.uow.stat_lists
-    totals = await lists.plays_totals(found.since, KINDS[found.kind], game)
+    totals = await lists.plays_totals(found.span, KINDS[found.kind], game)
     where = slice_of(totals.rows, found.page)
-    rows = await lists.plays(found.since, KINDS[found.kind], game, PER_PAGE, where.offset)
+    rows = await lists.plays(found.span, KINDS[found.kind], game, PER_PAGE, where.offset)
     lines = [play_line(row, ctx.config.tz) for row in rows]
     body = numbered(lines, where.offset)
     text = "\n\n".join([head_of(found.period, totals), body, *([LEGEND] if lines else [])])
@@ -104,7 +104,7 @@ async def _list(found: Listing) -> Rendered:
 
 
 async def _kind_choice(found: Listing) -> Rendered:
-    free, tries = await found.ctx.uow.stats.plays(found.since, found.game_id or None)
+    free, tries = await found.ctx.uow.stats.plays(found.span, found.game_id or None)
     counts = {"f": free, "t": tries, "a": free + tries}
     options = {key: f"{KIND_NAMES[key]} {counts[key]}" for key in KINDS}
     return pick_screen(

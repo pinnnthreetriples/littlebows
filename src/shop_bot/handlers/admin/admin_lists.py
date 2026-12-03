@@ -1,5 +1,5 @@
 """The look every admin list shares: how a person, a moment and a reason are written, the page
-of a list, the period row and the buttons that open an order. Lists are plain text, numbered;
+of a list, the period rows and the buttons that open an order. Lists are plain text, numbered;
 the numbers under the text are the buttons."""
 
 from collections.abc import Callable
@@ -13,7 +13,7 @@ from aiogram.types import MessageEntity
 from shop_bot.db.models.invoices import CRYPTO_METHODS
 from shop_bot.handlers.admin.common import adm, panel
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import PERIODS
+from shop_bot.handlers.admin.stats import PERIODS, period_rows
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.repos.list_rows import OrderRow, PayInfo, Who
 from shop_bot.services.commands import bot_username
@@ -140,12 +140,6 @@ def pager(make: Callable[[int], str], where: Slice) -> Rows:
     return [nav_row(where.page, where.pages, make(prev_page), make(next_page))]
 
 
-def period_row(make: Callable[[str], str], period: str) -> list[BtnSpec]:
-    return [
-        cb(f"✅ {label}" if key == period else label, make(key)) for key, label in PERIODS.items()
-    ]
-
-
 def choice_row(make: Callable[[str], str], options: dict[str, str], current: str) -> list[BtnSpec]:
     """A row of filter buttons; the current one is ticked."""
     return [
@@ -175,10 +169,10 @@ class Nav:
 
 def stats_list(head: str, body: str, nav: Nav, note: str = "") -> Rendered:
     """A list of the statistics: head, numbered lines, a note; the buttons are the pager, the
-    period row (one row of four, no choice screen) and «⬅️ Назад» to the statistics."""
+    period buttons (two rows, no choice screen) and «⬅️ Назад» to the statistics."""
     rows = [
         *pager(nav.page_cb, nav.where),
-        period_row(nav.period_cb, nav.period),
+        *period_rows(nav.period_cb, nav.period),
         [cb("⬅️ Назад", adm("stats", value=nav.period))],
     ]
     return panel("\n\n".join(part for part in (head, body, note) if part), rows)

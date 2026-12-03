@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from datetime import datetime
 
 from sqlalchemy import ColumnElement, Select, exists, func, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,9 +7,12 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.shop import PromoUse, StarsPayment, User
 from shop_bot.db.models.videos import VideoIssue
+from shop_bot.repos.span import Span
 
 # Invoices whose money is in (refunded ones are out). "promo" invoices cost nothing.
 PAID = ("paid", "delivering", "delivered")
+# When an invoice's money came in: the moment it was paid, else when it was made.
+PAID_AT = func.coalesce(Invoice.paid_at, Invoice.created_at)
 
 
 def refunded() -> ColumnElement[bool]:
@@ -42,33 +44,26 @@ class StatsRepo:
     async def _count(self, stmt: Select) -> int:
         return int(await self.session.scalar(stmt) or 0)
 
-    async def users_since(self, since: datetime | None) -> int:
-        stmt = select(func.count()).select_from(User)
-        if since is not None:
-            stmt = stmt.where(User.created_at >= since)
+    async def users_in(self, span: Span) -> int:
+        """People who joined in the span; `ALL_TIME` counts every user."""
+        stmt = select(func.count()).select_from(User).where(*span.bounds(User.created_at))
         return await self._count(stmt)
 
-    async def active_users(self, since: datetime | None) -> int:
+    async def active_users(self, span: Span) -> int:
         """People who played or paid in the period: the bot keeps no other trace of activity."""
-        played = select(GamePlay.user_id)
-        paid = select(Invoice.user_id).where(*kept())
-        if since is not None:
-            played = played.where(GamePlay.created_at >= since)
-            paid = paid.where(func.coalesce(Invoice.paid_at, Invoice.created_at) >= since)
+        played = select(GamePlay.user_id).where(*span.bounds(GamePlay.created_at))
+        paid = select(Invoice.user_id).where(*kept(), *span.bounds(PAID_AT))
         both = union(played, paid).subquery()
         return await self._count(select(func.count()).select_from(both))
 
-    async def revenue(self, since: datetime | None) -> dict[str, Money]:
+    async def revenue(self, span: Span) -> dict[str, Money]:
         """What was paid, by kind of goods: Stars through Telegram, dollars through CryptoBot."""
-        paid_at = func.coalesce(Invoice.paid_at, Invoice.created_at)
         stmt = select(
             Invoice.kind,
             func.coalesce(func.sum(Invoice.stars), 0),
             func.coalesce(func.sum(Invoice.cents), 0),
             Invoice.method,
-        ).where(*kept(), Invoice.method.in_(("stars", *CRYPTO_METHODS)))
-        if since is not None:
-            stmt = stmt.where(paid_at >= since)
+        ).where(*kept(), Invoice.method.in_(("stars", *CRYPTO_METHODS)), *span.bounds(PAID_AT))
         found: dict[str, Money] = {}
         for kind, stars, cents, method in (
             await self.session.execute(stmt.group_by(Invoice.kind, Invoice.method))
@@ -77,39 +72,35 @@ class StatsRepo:
             found[kind] = found.get(kind, Money()) + part
         return found
 
-    async def refunded_stars(self, since: datetime | None, kind: str | None = None) -> int:
+    async def refunded_stars(self, span: Span, kind: str | None = None) -> int:
         """Stars Telegram took back (before or after the goods were given), by payment date;
         `kind` narrows it to one kind of goods."""
         stmt = select(func.coalesce(func.sum(Invoice.stars), 0)).where(
-            refunded(), Invoice.method == "stars"
+            refunded(), Invoice.method == "stars", *span.bounds(PAID_AT)
         )
         if kind is not None:
             stmt = stmt.where(Invoice.kind == kind)
-        if since is not None:
-            stmt = stmt.where(func.coalesce(Invoice.paid_at, Invoice.created_at) >= since)
         return await self._count(stmt)
 
-    async def videos_issued(self, since: datetime | None) -> int:
+    async def videos_issued(self, span: Span) -> int:
         stmt = select(func.count()).select_from(VideoIssue)
-        if since is not None:
-            stmt = stmt.where(VideoIssue.created_at >= since)
-        return await self._count(stmt)
+        return await self._count(stmt.where(*span.bounds(VideoIssue.created_at)))
 
-    async def plays(self, since: datetime | None, game_id: int | None = None) -> tuple[int, int]:
+    async def plays(self, span: Span, game_id: int | None = None) -> tuple[int, int]:
         """(free plays, paid plays) of the games, or of one game."""
-        stmt = select(GamePlay.free, func.count()).group_by(GamePlay.free)
-        if since is not None:
-            stmt = stmt.where(GamePlay.created_at >= since)
+        stmt = (
+            select(GamePlay.free, func.count())
+            .where(*span.bounds(GamePlay.created_at))
+            .group_by(GamePlay.free)
+        )
         if game_id is not None:
             stmt = stmt.where(GamePlay.game_id == game_id)
         found = {bool(free): int(n) for free, n in (await self.session.execute(stmt)).all()}
         return found.get(True, 0), found.get(False, 0)
 
-    async def promo_uses(self, since: datetime | None) -> int:
+    async def promo_uses(self, span: Span) -> int:
         stmt = select(func.count()).select_from(PromoUse)
-        if since is not None:
-            stmt = stmt.where(PromoUse.used_at >= since)
-        return await self._count(stmt)
+        return await self._count(stmt.where(*span.bounds(PromoUse.used_at)))
 
     async def purchases_of(self, user_id: int) -> tuple[int, Money]:
         """(paid purchases, what the user paid) of one user."""

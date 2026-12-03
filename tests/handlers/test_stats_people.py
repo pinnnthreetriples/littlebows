@@ -101,13 +101,13 @@ async def test_active_people_are_told_by_what_they_did(
     assert text.endswith("🎮 играл 💵 платил") and "·" not in text
 
 
-async def test_the_period_is_one_row_of_four_and_stays_through_the_list_and_back(
+async def test_the_period_is_two_rows_of_buttons_and_stays_through_the_list_and_back(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await seed_people(sessionmaker)
     await open_list(admin, "👥 Новые", "7 дней")
     assert "👥 Новые 📅 7 дней" in admin.text()
-    periods = ["Сегодня", "✅ 7 дней", "30 дней", "Всего"]
+    periods = ["Сегодня", "Вчера", "✅ 7 дней", "30 дней", "Всего"]
     assert admin.buttons() == [*periods, "⬅️ Назад", "🏠 Админка"]  # no pager: one page
     await admin.press("30 дней")
     assert "👥 Новые 📅 30 дней" in admin.text() and "✅ 30 дней" in admin.buttons()
@@ -124,7 +124,7 @@ async def test_people_come_eight_to_a_page(
         await s.commit()
     assert await open_list(admin, "👥 Новые") == 10
     assert line_count(admin) == 8 and "1 / 2" in admin.buttons() and "@u9 " not in admin.text()
-    # The pager is above the period row.
+    # The pager is above the period rows.
     assert admin.buttons().index("1 / 2") < admin.buttons().index("✅ Сегодня")
     await admin.press("▶️")
     assert line_count(admin) == 2 and "9. 👤 @u9" in admin.text() and "10. 👤 @u10" in admin.text()
