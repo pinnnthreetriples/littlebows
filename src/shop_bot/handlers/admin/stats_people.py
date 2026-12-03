@@ -19,10 +19,11 @@ from shop_bot.handlers.admin.admin_lists import (
 )
 from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import PERIODS, since_of
+from shop_bot.handlers.admin.stats import PERIODS, span_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import ActiveRow, NewUserRow, PromoUseRow
+from shop_bot.repos.span import Span
 from shop_bot.services.render import Rendered
 
 NEW, PROMO, ACTIVE = "st_new", "st_promo", "st_act"
@@ -56,16 +57,16 @@ class Spec:
     title: str
     noun: tuple[str, str, str]
     legend: str
-    count: Callable[[datetime | None], Awaitable[int]]
-    page_lines: Callable[[datetime | None, int, ZoneInfo], Awaitable[list[str]]]
+    count: Callable[[Span], Awaitable[int]]
+    page_lines: Callable[[Span, int, ZoneInfo], Awaitable[list[str]]]
 
 
 async def _screen(ctx: Ctx, data: AdmCb, spec: Spec) -> Rendered:
     period = period_in(parse(data.value, "today")[0])
-    since = since_of(period, datetime.now(UTC), ctx.config.tz)
-    total = await spec.count(since)
+    span = span_of(period, datetime.now(UTC), ctx.config.tz)
+    total = await spec.count(span)
     where = slice_of(total, data.page)
-    lines = await spec.page_lines(since, where.offset, ctx.config.tz)
+    lines = await spec.page_lines(span, where.offset, ctx.config.tz)
     nav = Nav(
         where,
         period,
@@ -78,19 +79,19 @@ async def _screen(ctx: Ctx, data: AdmCb, spec: Spec) -> Rendered:
 
 @section(NEW)
 async def new_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    async def page(since: datetime | None, offset: int, tz: ZoneInfo) -> list[str]:
-        rows = await ctx.uow.stat_lists.new_users(since, PER_PAGE, offset)
+    async def page(span: Span, offset: int, tz: ZoneInfo) -> list[str]:
+        rows = await ctx.uow.stat_lists.new_users(span, PER_PAGE, offset)
         return [new_line(r, tz) for r in rows]
 
     noun = ("человек", "человека", "человек")
-    spec = Spec(NEW, "👥 Новые", noun, "", ctx.uow.stats.users_since, page)
+    spec = Spec(NEW, "👥 Новые", noun, "", ctx.uow.stats.users_in, page)
     return await _screen(ctx, data, spec)
 
 
 @section(PROMO)
 async def promo_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    async def page(since: datetime | None, offset: int, tz: ZoneInfo) -> list[str]:
-        rows = await ctx.uow.stat_lists.promo_uses(since, PER_PAGE, offset)
+    async def page(span: Span, offset: int, tz: ZoneInfo) -> list[str]:
+        rows = await ctx.uow.stat_lists.promo_uses(span, PER_PAGE, offset)
         return [promo_line(r, tz) for r in rows]
 
     spec = Spec(
@@ -106,8 +107,8 @@ async def promo_section(ctx: Ctx, data: AdmCb) -> Rendered:
 
 @section(ACTIVE)
 async def active_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    async def page(since: datetime | None, offset: int, tz: ZoneInfo) -> list[str]:
-        rows = await ctx.uow.stat_lists.active(since, PER_PAGE, offset)
+    async def page(span: Span, offset: int, tz: ZoneInfo) -> list[str]:
+        rows = await ctx.uow.stat_lists.active(span, PER_PAGE, offset)
         return [active_line(r, tz) for r in rows]
 
     noun = ("человек", "человека", "человек")

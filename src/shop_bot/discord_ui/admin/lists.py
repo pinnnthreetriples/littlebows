@@ -19,6 +19,7 @@ from shop_bot.handlers.admin.users import users_cb
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.repos.list_rows import Who
+from shop_bot.repos.span import ALL_TIME
 from shop_bot.services import admins
 from shop_bot.services.identity import platform_of
 from shop_bot.services.lifetime import utc_now
@@ -54,7 +55,7 @@ def _line(user: User) -> str:
 
 
 async def users_list(ctx: Ctx, page_no: int = 1) -> Rendered:
-    total = await ctx.uow.stats.users_since(None)
+    total = await ctx.uow.stats.users_in(ALL_TIME)
     pages = page_count(total, USERS_PER_PAGE)
     page = min(max(page_no, 1), pages)
     users = await ctx.uow.users.newest(USERS_PER_PAGE, (page - 1) * USERS_PER_PAGE)

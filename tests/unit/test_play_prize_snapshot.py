@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from shop_bot.repos.span import ALL_TIME
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.play import play
@@ -49,7 +50,7 @@ async def test_a_win_keeps_its_name_after_the_prize_is_edited(uow: Uow) -> None:
     prize.videos_count, prize.tries_count, prize.title = 0, 3, "Супер"
     await uow.commit()
     assert await _name(uow, play_id) == "1 видео"  # not «Супер» nor «🎟 Попытки ×3»
-    rows = await uow.stat_lists.plays(None, None, None, 10, 0)
+    rows = await uow.stat_lists.plays(ALL_TIME, None, None, 10, 0)
     assert [(r.videos, r.tries, r.prize) for r in rows] == [(1, 0, None)]
 
 

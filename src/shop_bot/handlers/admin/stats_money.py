@@ -21,7 +21,7 @@ from shop_bot.handlers.admin.admin_lists import (
 )
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import GOODS, PERIODS, money, since_of
+from shop_bot.handlers.admin.stats import GOODS, PERIODS, money, span_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -73,13 +73,13 @@ class Listing:
 
 async def _list(found: Listing) -> Rendered:
     ctx = found.ctx
-    since = since_of(found.period, datetime.now(UTC), ctx.config.tz)
+    span = span_of(found.period, datetime.now(UTC), ctx.config.tz)
     lists, stats = ctx.uow.stat_lists, ctx.uow.stats
-    totals = await lists.payments_totals(since, KINDS[found.tab])
+    totals = await lists.payments_totals(span, KINDS[found.tab])
     where = slice_of(totals.rows, found.page)
-    rows = await lists.payments(since, KINDS[found.tab], PER_PAGE, where.offset)
+    rows = await lists.payments(span, KINDS[found.tab], PER_PAGE, where.offset)
     head = head_lines(
-        found.period, await stats.revenue(since), await stats.refunded_stars(since), totals
+        found.period, await stats.revenue(span), await stats.refunded_stars(span), totals
     )
     body = numbered([pay_line(row, ctx.config.tz) for row in rows], where.offset)
     filters = [

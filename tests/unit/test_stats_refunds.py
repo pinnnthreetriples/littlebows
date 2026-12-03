@@ -3,6 +3,7 @@ goods were already given (the invoice stays «delivered»; only its Stars paymen
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.repos.span import ALL_TIME
 from shop_bot.repos.stats import Money
 from shop_bot.repos.uow import Uow
 from shop_bot.services.stars_paid import stars_paid
@@ -28,7 +29,7 @@ async def test_a_refund_after_delivery_leaves_the_figures(
     assert (await row(sessionmaker, refunded)).status == "delivered"
     async with sessionmaker() as session:
         stats = Uow(session).stats
-        assert await stats.revenue(None) == {"video": Money(stars=320)}
+        assert await stats.revenue(ALL_TIME) == {"video": Money(stars=320)}
         assert await stats.purchases_of(OWNER) == (1, Money(stars=160))
 
     await _refunded(sessionmaker, f"inv-{refunded}", "ch-gone")
@@ -36,8 +37,8 @@ async def test_a_refund_after_delivery_leaves_the_figures(
     assert (await row(sessionmaker, refunded)).status == "delivered"  # given goods stay given
     async with sessionmaker() as session:
         stats = Uow(session).stats
-        assert await stats.revenue(None) == {"video": Money(stars=160)}
+        assert await stats.revenue(ALL_TIME) == {"video": Money(stars=160)}
         assert await stats.purchases_of(OWNER) == (0, Money())
         assert await stats.purchases_of(OWNER + 1) == (1, Money(stars=160))
-        assert await stats.active_users(None) == 1  # the refunded buyer neither played nor paid
-        assert await stats.refunded_stars(None) == 160
+        assert await stats.active_users(ALL_TIME) == 1  # the refunded buyer neither played nor paid
+        assert await stats.refunded_stars(ALL_TIME) == 160

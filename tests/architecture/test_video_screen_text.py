@@ -57,7 +57,9 @@ def cards() -> list[str]:
 
 
 def screens() -> list[str]:
-    heads = [head_of(period, Totals(87, 87, 17)) for period in ("today", "d7", "d30", "all")]
+    heads = [
+        head_of(period, Totals(87, 87, 17)) for period in ("today", "yday", "d7", "d30", "all")
+    ]
     return [*heads, GIFT_NOTE, *lines(), *cards()]
 
 

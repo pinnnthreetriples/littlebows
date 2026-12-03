@@ -6,8 +6,6 @@ order, never one line per file). Two sources, kept apart on purpose:
   has none (it goes out at once).
 """
 
-from datetime import datetime
-
 from sqlalchemy import Select, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +14,7 @@ from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue
 from shop_bot.repos.list_rows import OrderRow, Totals, Who
+from shop_bot.repos.span import Span
 
 # The key of a line: the order, or the lone issue whose order is gone (a negative number).
 ISSUE_KEY = func.coalesce(VideoIssue.order_id, -VideoIssue.id)
@@ -44,15 +43,17 @@ class OrderListRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    def _issues(self, stmt: Select, since: datetime | None, source: str | None) -> Select:
-        stmt = stmt.select_from(VideoIssue).outerjoin(Order, Order.id == VideoIssue.order_id)
-        if since is not None:
-            stmt = stmt.where(VideoIssue.created_at >= since)
+    def _issues(self, stmt: Select, span: Span, source: str | None) -> Select:
+        stmt = (
+            stmt.select_from(VideoIssue)
+            .outerjoin(Order, Order.id == VideoIssue.order_id)
+            .where(*span.bounds(VideoIssue.created_at))
+        )
         if source is not None:
             stmt = stmt.where(Order.source == source)
         return stmt
 
-    async def issued_totals(self, since: datetime | None, source: str | None = None) -> Totals:
+    async def issued_totals(self, span: Span, source: str | None = None) -> Totals:
         """Videos handed out in the period (what «Выдано видео» counts), their recipients."""
         stmt = self._issues(
             select(
@@ -60,14 +61,14 @@ class OrderListRepo:
                 func.count(),
                 func.count(distinct(VideoIssue.user_id)),
             ),
-            since,
+            span,
             source,
         )
         lines, videos, people = (await self.session.execute(stmt)).one()
         return Totals(rows=int(lines), items=int(videos), people=int(people))
 
     async def issued(
-        self, since: datetime | None, source: str | None, limit: int, offset: int
+        self, span: Span, source: str | None, limit: int, offset: int
     ) -> list[OrderRow]:
         """The page of recipients, newest first."""
         newest = func.max(VideoIssue.created_at)
@@ -81,7 +82,7 @@ class OrderListRepo:
                 newest,
                 func.group_concat(VideoIssue.link_id),
             ),
-            since,
+            span,
             source,
         )
         stmt = (

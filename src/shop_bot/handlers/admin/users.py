@@ -10,6 +10,7 @@ from shop_bot.handlers.admin.stats import money
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.repos.span import ALL_TIME
 from shop_bot.services import admins, archive
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import LANGS
@@ -34,7 +35,7 @@ def _list_label(user: User) -> str:
 
 
 async def list_panel(ctx: Ctx, page_no: int = 1) -> Rendered:
-    total = await ctx.uow.stats.users_since(None)
+    total = await ctx.uow.stats.users_in(ALL_TIME)
     pages = page_count(total, PER_PAGE)
     page = min(max(page_no, 1), pages)
     users = await ctx.uow.users.newest(PER_PAGE, (page - 1) * PER_PAGE)

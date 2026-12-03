@@ -22,7 +22,7 @@ from shop_bot.handlers.admin.admin_lists import (
 )
 from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import PERIODS, since_of
+from shop_bot.handlers.admin.stats import PERIODS, span_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -60,12 +60,12 @@ class Listing:
 
     async def load(self) -> None:
         ctx, source = self.ctx, SOURCES[self.kind]
-        since = since_of(self.period, datetime.now(UTC), ctx.config.tz)
+        span = span_of(self.period, datetime.now(UTC), ctx.config.tz)
         lists = ctx.uow.order_lists
-        self.totals = await lists.issued_totals(since, source)
+        self.totals = await lists.issued_totals(span, source)
         self.where = slice_of(self.totals.rows, self.page)
         self.page = self.where.page  # a stale page is held inside the list
-        self.rows = await lists.issued(since, source, PER_PAGE, self.where.offset)
+        self.rows = await lists.issued(span, source, PER_PAGE, self.where.offset)
         base = await links_base(ctx.bot)
         lines = [video_line(row, ctx.config.tz, base) for row in self.rows]
         self.body = numbered_links(lines, self.where.offset)

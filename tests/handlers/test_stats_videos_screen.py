@@ -96,6 +96,7 @@ async def test_the_period_choice_keeps_the_source(
     await admin.press("📅 Период")
     assert admin.buttons() == [
         "✅ Сегодня",
+        "Вчера",
         "7 дней",
         "30 дней",
         "Всего",
