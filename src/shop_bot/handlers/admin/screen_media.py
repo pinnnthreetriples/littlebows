@@ -31,7 +31,8 @@ def media_label(screen: Screen) -> str:
 
 def long_captions(screen: Screen) -> list[str]:
     """The languages whose text would be cut under a media: Telegram allows 1024 there."""
-    texts = {"ru": screen.text} | {c: (v or {}).get("text") or "" for c, v in screen.texts.items()}
+    translated = {c: (v or {}).get("text") or "" for c, v in (screen.texts or {}).items()}
+    texts = {"ru": screen.text} | translated
     sizes = {code: utf16_len(text) for code, text in texts.items()}
     return [f"{LANGS.get(c, c)} ({n})" for c, n in sizes.items() if n > CAPTION_LIMIT]
 
