@@ -22,7 +22,13 @@
     "luck_reminder": "🍀 Ücretsiz hakkınız yeniden kullanılabilir",
     "wheel_spin": "🎡 Çarkıfelek",
     "premium_bought": "✅ Satın aldığınız için teşekkürler! Premium video zaten sohbette.",
-    "premium_oversold": "Kopyalar tükendi. Lütfen destekle iletişime geçin."
+    "premium_oversold": "Kopyalar tükendi. Lütfen destekle iletişime geçin.",
+    "premium_list": "💎 Premium videolar\n\nBir sürüm seçin:",
+    "premium_card": "Sınırlı sayıda üretilen özel bir video.",
+    "premium_sold_out": "🔥 Tükendi. Bu sürümün tüm kopyaları satın alındı.",
+    "premium_owned": "✅ Bu videoya zaten sahipsiniz: «Arşivim» bölümünde.",
+    "premium_undelivered": "Ödeme alındı, ancak video gönderilemedi. Destek ekibine yazın: videoyu teslim edeceğiz ya da ödemeyi iade edeceğiz.",
+    "premium_duplicate": "Bu videoya zaten sahipsiniz: «Arşivim» bölümünde. Tekrarlanan ödeme iade edilecek, lütfen destek ekibine yazın."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -50,7 +56,8 @@
     "✉️ Написать менеджеру": "✉️ Yöneticiye yaz",
     "💲 Оплатить криптой": "💲 Kripto ile öde",
     "🎡 Колесо фортуны": "🎡 Çarkıfelek",
-    "🔄 Крутить ещё": "🔄 Tekrar çevir"
+    "🔄 Крутить ещё": "🔄 Tekrar çevir",
+    "💎 Купить": "💎 Satın al"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Bu promosyon kodunu zaten kullandınız.",
@@ -217,6 +224,12 @@
     "Это видео уже у вас: оно в разделе «Мой архив».": "Bu videoya zaten sahipsiniz: «Arşivim» bölümünde.",
     "Премиум-видео продаются только в Telegram.": "Premium videolar yalnızca Telegram'da satılır.",
     "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Bir günde çok fazla ödenmemiş rezervasyon var. Lütfen daha sonra tekrar deneyin.",
-    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Sizin için zaten bir kopya ayrıldı. Önceki faturayı ödeyin veya rezervasyonun bitmesini bekleyin."
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Sizin için zaten bir kopya ayrıldı. Önceki faturayı ödeyin veya rezervasyonun bitmesini bekleyin.",
+    "Копия зарезервирована за вами: оплатите счёт, пока резерв не закончился.": "Sizin için bir kopya ayrıldı: rezervasyon bitmeden faturayı ödeyin.",
+    "Все оставшиеся копии сейчас оплачивают. Загляните позже: если оплата не пройдёт, копия вернётся в продажу.": "Kalan tüm kopyalar şu anda ödeniyor. Daha sonra tekrar bakın: ödeme başarısız olursa kopya yeniden satışa çıkar.",
+    "Осталось {left} из {total}": "{total} kopyadan {left} tanesi kaldı",
+    "{name} · распродано": "{name} · tükendi",
+    "{name} · копии оплачиваются": "{name} · kopyalar için ödeme yapılıyor",
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · {left} kaldı"
   }
 }

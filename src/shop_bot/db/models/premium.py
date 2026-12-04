@@ -46,6 +46,8 @@ class PremiumOffer(Base):
     # The teaser of the card, one for every language (the same slot as a screen's media).
     media_kind: Mapped[str] = mapped_column(String(12), default="photo", server_default="photo")
     media_file_id: Mapped[str | None] = mapped_column(String(512))
+    media_spoiler: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    media_caption_above: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     price_stars: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     price_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     stock_total: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

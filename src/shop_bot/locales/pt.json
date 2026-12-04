@@ -22,7 +22,13 @@
     "luck_reminder": "🍀 Sua tentativa grátis está disponível de novo",
     "wheel_spin": "🎡 Roda da fortuna",
     "premium_bought": "✅ Obrigado pela compra! O vídeo premium já está no chat.",
-    "premium_oversold": "As cópias esgotaram. Entre em contato com o suporte."
+    "premium_oversold": "As cópias esgotaram. Entre em contato com o suporte.",
+    "premium_list": "💎 Vídeos premium\n\nEscolha uma edição:",
+    "premium_card": "Um vídeo exclusivo em edição limitada.",
+    "premium_sold_out": "🔥 Esgotado. Todas as cópias desta edição já foram compradas.",
+    "premium_owned": "✅ Você já tem este vídeo: ele está em «Meu arquivo».",
+    "premium_undelivered": "O pagamento foi recebido, mas não foi possível enviar o vídeo. Fale com o suporte: entregaremos o vídeo ou devolveremos o dinheiro.",
+    "premium_duplicate": "Você já tem este vídeo: ele está em «Meu arquivo». O pagamento repetido será reembolsado, fale com o suporte."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Voltar",
@@ -50,7 +56,8 @@
     "✉️ Написать менеджеру": "✉️ Escrever ao gerente",
     "💲 Оплатить криптой": "💲 Pagar com cripto",
     "🎡 Колесо фортуны": "🎡 Roda da fortuna",
-    "🔄 Крутить ещё": "🔄 Girar de novo"
+    "🔄 Крутить ещё": "🔄 Girar de novo",
+    "💎 Купить": "💎 Comprar"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Você já usou este código promocional.",
@@ -217,6 +224,12 @@
     "Это видео уже у вас: оно в разделе «Мой архив».": "Você já tem este vídeo: ele está em «Meu arquivo».",
     "Премиум-видео продаются только в Telegram.": "Os vídeos premium são vendidos apenas no Telegram.",
     "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Muitas reservas não pagas em um dia. Tente novamente mais tarde.",
-    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Já há uma cópia reservada para você. Pague a fatura anterior ou aguarde o fim da reserva."
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Já há uma cópia reservada para você. Pague a fatura anterior ou aguarde o fim da reserva.",
+    "Копия зарезервирована за вами: оплатите счёт, пока резерв не закончился.": "Uma cópia está reservada para você: pague a fatura antes que a reserva termine.",
+    "Все оставшиеся копии сейчас оплачивают. Загляните позже: если оплата не пройдёт, копия вернётся в продажу.": "Todas as cópias restantes estão sendo pagas agora. Volte mais tarde: se um pagamento falhar, a cópia volta a ficar à venda.",
+    "Осталось {left} из {total}": "Restam {left} de {total}",
+    "{name} · распродано": "{name} · esgotado",
+    "{name} · копии оплачиваются": "{name} · cópias em pagamento",
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · restam {left}"
   }
 }
