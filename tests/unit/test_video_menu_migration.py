@@ -124,6 +124,10 @@ def _owner_edits(conn: sqlite3.Connection) -> None:
         "INSERT INTO buttons (screen_id, row, pos, text, action, visible)"
         " VALUES (2, 3, 0, 'Акции', 'screen:support', 1)"
     )
+    conn.execute(  # the owner's own button home: it is not the back button, it stays
+        "INSERT INTO buttons (screen_id, row, pos, text, action, visible)"
+        " VALUES (2, 4, 0, '🏠 Домой', 'screen:main', 1)"
+    )
 
 
 def _rows(db: Path, sql: str, *args: object) -> list[tuple]:
@@ -197,6 +201,7 @@ async def test_the_owners_edits_move_with_the_screen(tmp_path: Path) -> None:
         ("✍️ Своё количество", "sys:video_custom", "success", None),
         ("⬅️ Назад", "sys:videos", "danger", ICON),
         ("Акции", "screen:support", None, None),
+        ("🏠 Домой", "screen:main", None, None),
     ]
     chooser = _screen(db, "videos")
     assert chooser is not None and chooser[0] != 2 and chooser[4] == "{}"

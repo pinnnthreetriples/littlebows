@@ -3,7 +3,7 @@
 REWRITES DATA. The screen `videos` is renamed to `videos_regular` by id, so its text, entities,
 translations, photo, versions and buttons (the owner's edits) move with it; a new screen `videos`
 (the chooser) and `premium_empty` are inserted. Three back buttons are pointed at the new places,
-only where they still hold the factory action. Buttons of other screens that open `sys:videos` are
+only where they still hold the factory label and action. Buttons of other screens that open `sys:videos` are
 left alone: they now open the chooser.
 
 The downgrade drops the chooser and `premium_empty`, renames `videos_regular` back to `videos` and
@@ -22,8 +22,9 @@ BACK_ICON = "5249324237650414347"
 OLD_TITLE, REGULAR_TITLE = "Купить видео", "Видео: обычное"
 # New screens as seeded (services/seed_data.py), frozen here: (title, text, buttons), a button is
 # (text, action, style, icon).
-BACK_HOME = ("⬅️ Назад", "screen:main", "danger", BACK_ICON)
-BACK_CHOOSER = ("⬅️ Назад", "sys:videos", "danger", BACK_ICON)
+BACK = "⬅️ Назад"
+BACK_HOME = (BACK, "screen:main", "danger", BACK_ICON)
+BACK_CHOOSER = (BACK, "sys:videos", "danger", BACK_ICON)
 CHOOSER = (
     OLD_TITLE,
     "Выберите, какое видео вы хотите.",
@@ -38,7 +39,7 @@ PREMIUM_EMPTY = (
     "Премиум-видео раскуплены. Ожидайте пополнения эксклюзива.",
     (BACK_CHOOSER,),
 )
-# Back buttons that follow the rename: (screen key, the action before, the action after).
+# «⬅️ Назад» buttons that follow the rename: (screen key, the action before, the action after).
 RETARGETS = (
     ("videos_regular", "screen:main", "sys:videos"),
     ("videos_soon", "screen:main", "sys:videos"),
@@ -73,10 +74,10 @@ def _insert(bind, key: str, spec: tuple) -> None:
 def _retarget(bind, key: str, before: str, after: str) -> None:
     bind.execute(
         sa.text(
-            "UPDATE buttons SET action = :after WHERE action = :before "
+            "UPDATE buttons SET action = :after WHERE action = :before AND text = :back "
             'AND screen_id IN (SELECT id FROM screens WHERE "key" = :k)'
         ),
-        {"k": key, "before": before, "after": after},
+        {"k": key, "before": before, "after": after, "back": BACK},
     )
 
 
