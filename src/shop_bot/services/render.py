@@ -28,6 +28,16 @@ class BtnSpec:
 Rows = list[list[BtnSpec]]
 
 
+@dataclass(frozen=True)
+class Media:
+    """The one picture, GIF (a Telegram animation) or video above a screen's text."""
+
+    file_id: str
+    kind: str = "photo"
+    spoiler: bool = False
+    caption_above: bool = False
+
+
 @dataclass
 class Rendered:
     text: str
@@ -41,6 +51,14 @@ class Rendered:
     # The menu under the chat. It rides on the screen's own message when that has no buttons;
     # otherwise a short note carries it (handlers/ui.py).
     reply_keyboard: ReplyKeyboardMarkup | None = None
+    # `photo` is the file id of a photo only (what Discord shows); a GIF or a video lives in
+    # `media` alone. Either one given makes the other agree.
+    media: Media | None = None
+
+    def __post_init__(self) -> None:
+        if self.media is None and self.photo:
+            self.media = Media(self.photo)
+        self.photo = self.media.file_id if self.media and self.media.kind == "photo" else None
 
 
 class ButtonLike(Protocol):

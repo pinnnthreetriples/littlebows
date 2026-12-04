@@ -5,7 +5,7 @@ from aiogram.types import CallbackQuery
 
 from shop_bot.db.models.content import Button, Screen
 from shop_bot.handlers.admin.common import adm, expect, finish_input, panel
-from shop_bot.handlers.admin.screen_edit import screen_or_fail
+from shop_bot.handlers.admin.screen_pending import screen_or_fail
 from shop_bot.handlers.context import Ctx, make_ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import LEADING_EMOJI, PLAIN, cb

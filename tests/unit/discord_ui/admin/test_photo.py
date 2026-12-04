@@ -84,7 +84,7 @@ async def test_the_bot_waits_for_the_image_and_shows_a_preview(uow: Uow) -> None
     again = await press(uow, owner, config(), edit("photo", sid))
     assert "Убрать картинку" in labels(again)
     removed = await press(uow, owner, config(), edit("nophoto", sid))
-    assert text_of(removed).startswith("Картинка убрана")
+    assert text_of(removed).startswith("Медиа убрано")
     assert (await uow.screens.by_id(sid)).photo_file_id is None  # type: ignore[union-attr]
 
 

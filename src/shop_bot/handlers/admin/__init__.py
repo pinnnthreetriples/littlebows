@@ -22,6 +22,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     repeat,
     repeat_inputs,
     screen_edit,
+    screen_media,
     screens,
     settings,
     stats,
@@ -56,6 +57,7 @@ def register(root: Router) -> None:
     router.message.register(menu.on_admin, F.text == ADMIN_BUTTON)
     router.message.register(common.handle_input, common.AdminInput.value, ~F.text.startswith("/"))
     screen_edit.register(router)
+    screen_media.register(router)
     buttons.register(router)
     menu.register(router)
     video_link.register(router)

@@ -2,11 +2,11 @@ import asyncio
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import CallbackQuery, InputMediaPhoto, Message
+from aiogram.types import CallbackQuery, Message
 
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.services.live_screen import SLOTS, hint, take_over
-from shop_bot.services.messages import edit_by_id, preview_of, send
+from shop_bot.services.messages import edit_by_id, has_media, input_media, preview_of, send
 from shop_bot.services.render import Rendered
 
 __all__ = ["MENU_NOTE", "edit_by_id", "send", "show"]
@@ -16,17 +16,13 @@ MENU_NOTE = "⌨️ Меню — кнопками внизу."
 
 
 async def _edit(message: Message, screen: Rendered) -> bool:
+    """Edits the message in place; False when it needs another kind of message: text and media
+    never swap in place, a photo, a GIF and a video do."""
     markup = to_markup(screen.rows)
-    if screen.photo and message.photo:
-        media = InputMediaPhoto(
-            media=screen.photo,
-            caption=screen.text,
-            caption_entities=screen.entities,
-            parse_mode=None,
-        )
-        await message.edit_media(media=media, reply_markup=markup)
+    if screen.media and has_media(message):
+        await message.edit_media(media=input_media(screen), reply_markup=markup)
         return True
-    if not screen.photo and not message.photo:
+    if not screen.media and not has_media(message):
         await message.edit_text(
             screen.text,
             entities=screen.entities,

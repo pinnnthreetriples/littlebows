@@ -28,6 +28,9 @@ class ScreenRepo:
                 screen_id=screen.id,
                 lang=lang,
                 photo_file_id=screen.photo_file_id,
+                media_kind=screen.media_kind,
+                media_spoiler=screen.media_spoiler,
+                media_caption_above=screen.media_caption_above,
                 text=text,
                 entities=list(entities),
             )

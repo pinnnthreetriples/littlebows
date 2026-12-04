@@ -7,7 +7,7 @@ from shop_bot.discord_ui.admin.forms import LOOK_SLOTS, form
 from shop_bot.discord_ui.reply import Reply
 from shop_bot.handlers.admin.buttons import card
 from shop_bot.handlers.admin.looks import item_panel
-from shop_bot.handlers.admin.screen_edit import _pending_from, _preview, screen_or_fail
+from shop_bot.handlers.admin.screen_pending import pending_from, preview, screen_or_fail
 from shop_bot.handlers.context import Ctx as TgCtx
 from shop_bot.services.actions import normalize_url, valid_url
 from shop_bot.services.errors import Notice as ServiceNotice
@@ -32,9 +32,9 @@ async def on_screen_text(tg: TgCtx, arg: int, text: str) -> Reply:
     problem = text_problem(text, with_photo=bool(screen.photo_file_id))
     if problem:
         raise ServiceNotice(problem)
-    pending = _pending_from(screen) | {"text": text, "entities": entities}
+    pending = pending_from(screen) | {"text": text, "entities": entities}
     await tg.put(pending=pending)
-    return finalize(await _preview(tg, screen, pending))
+    return finalize(await preview(tg, screen, pending))
 
 
 async def _target(tg: TgCtx, button_id: int):
