@@ -72,7 +72,7 @@ async def videos_view(ctx: Ctx) -> Reply:
     return _home(rendered)
 
 
-@dview("videos_premium", "premium_empty")
+@dview("videos_premium", "premium_empty", "premium_list", "premium_card", "premium_buy")
 async def premium_view(_ctx: Ctx) -> Reply:
     """Premium video is for Telegram only: a button that leads here (an owner's own) is refused."""
     return Notice(t(GONE))

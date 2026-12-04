@@ -23,7 +23,7 @@ from shop_bot.handlers.admin.screen_pending import screen_or_fail
 from shop_bot.handlers.context import Ctx as TgCtx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
-from shop_bot.services.actions import SYS_LABELS, is_slot
+from shop_bot.services.actions import PREMIUM_ACTIONS, SYS_LABELS, is_slot
 from shop_bot.services.errors import Notice as ServiceNotice
 from shop_bot.services.i18n import LANGS, button_label, current, edit_lang_key, screen_body, using
 from shop_bot.services.limits import text_problem
@@ -165,7 +165,7 @@ async def action_page(tg: TgCtx, screen: Screen, button_id: int, value: str) -> 
             [cb("➕ Новый экран", e("newscr", sid, button_id), "success")],
         )
     else:
-        choices = dict(SYS_LABELS)
+        choices = {k: v for k, v in SYS_LABELS.items() if k not in PREMIUM_ACTIONS}
         title, tail = "Какое действие выполняет кнопка?", []
     page = paginate(list(choices.items()), int(number) if number.isdigit() else 1, ACTIONS_PER_PAGE)
     offset = (page.number - 1) * ACTIONS_PER_PAGE

@@ -9,6 +9,7 @@ from shop_bot.handlers.user import (  # noqa: F401
     menu,
     navigation,
     pay,
+    premium,
     promo,
     start,
     tries,
