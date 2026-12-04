@@ -6,8 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.premium import PremiumOffer, PremiumPurchase
+from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue
+from shop_bot.repos import premium_alerts as alerts
 from shop_bot.repos import premium_stock as stock
+from shop_bot.repos.premium_alerts import Alert
+from shop_bot.repos.premium_stock import Claim
 
 OPEN_INVOICES = ("pending",)
 
@@ -43,30 +47,14 @@ class PremiumRepo:
     async def left(self, offer: PremiumOffer, now: datetime) -> int:
         return await stock.left(self.session, offer, now)
 
-    async def claim(
-        self,
-        offer_id: int,
-        user_id: int,
-        invoice_id: int,
-        *,
-        status: str,
-        expires_at: datetime | None,
-        now: datetime,
-        on_sale: bool,
-    ) -> bool:
-        return await stock.claim(
-            self.session,
-            offer_id,
-            user_id,
-            invoice_id,
-            status=status,
-            expires_at=expires_at,
-            now=now,
-            on_sale=on_sale,
-        )
+    async def claim(self, wanted: Claim) -> bool:
+        return await stock.claim(self.session, wanted)
 
     async def release_expired(self, now: datetime) -> int:
         return await stock.release_expired(self.session, now)
+
+    async def expired_holds(self, user_id: int, now: datetime) -> int:
+        return await stock.expired_holds(self.session, user_id, now)
 
     async def give_back(self, invoice_id: int) -> str | None:
         return await stock.give_back(self.session, invoice_id)
@@ -75,6 +63,26 @@ class PremiumRepo:
         self, offer_id: int, user_id: int, invoice_id: int
     ) -> PremiumPurchase:
         return await stock.mark_refund_due(self.session, offer_id, user_id, invoice_id)
+
+    async def alerts_due(self, now: datetime) -> list[Alert]:
+        return await alerts.due(self.session, now)
+
+    async def strikers(self, now: datetime, strikes: int) -> list[alerts.Striker]:
+        return await alerts.strikers(self.session, now, strikes)
+
+    async def mark_alerted(self, purchase_ids: list[int], now: datetime) -> None:
+        await alerts.mark_alerted(self.session, purchase_ids, now)
+
+    async def mark_handled(self, purchase_id: int) -> bool:
+        return await alerts.mark_handled(self.session, purchase_id)
+
+    async def sold(self) -> tuple[int, int]:
+        """(copies sold, their revenue in cents): the paid orders of premium videos."""
+        stmt = select(func.count(), func.coalesce(func.sum(Order.total_cents), 0)).where(
+            Order.source == "premium", Order.status != "cancelled"
+        )
+        copies, revenue = (await self.session.execute(stmt)).one()
+        return int(copies), int(revenue)
 
     async def purchase_of(self, invoice_id: int) -> PremiumPurchase | None:
         stmt = select(PremiumPurchase).where(PremiumPurchase.invoice_id == invoice_id)

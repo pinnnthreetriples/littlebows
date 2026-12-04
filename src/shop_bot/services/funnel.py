@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from shop_bot.db.models.invoices import CRYPTO_METHODS
 
 MONEY_METHODS = ("stars", *CRYPTO_METHODS)
-KINDS = ("video", "full_access", "game_tries")
+KINDS = ("video", "full_access", "game_tries", "premium")
 # The stable keys of the steps, in the order of the screen: a list of the people behind a step
 # is opened by its key.
 PLAY_STEPS = {"free": "free", "bonus": "bonus", "bought": "bought"}  # key: GamePlay.source

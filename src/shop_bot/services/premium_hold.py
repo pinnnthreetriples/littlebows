@@ -7,11 +7,12 @@ life cannot be refused). The hold is one statement (repos/premium_stock.py), so 
 to exactly one buyer. A hold that ends unpaid is released by `release_expired`."""
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
 
 from shop_bot.db.models.invoices import Invoice
+from shop_bot.repos.premium_stock import Claim
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import mark
 from shop_bot.services.lifetime import utc_now
@@ -20,12 +21,20 @@ logger = logging.getLogger(__name__)
 STARS_HOLD = timedelta(minutes=10)
 GONE = mark("Это премиум-видео сейчас недоступно.")
 SOLD_OUT = mark("Последнюю копию только что купили или оплачивают. Загляните позже.")
+PAUSED = mark("Слишком много неоплаченных резервов подряд. Попробуйте завтра.")
 OWNED = mark("Это видео уже у вас: оно в разделе «Мой архив».")
 
 
 async def lifetime(uow: Uow) -> int:
     """Minutes a CryptoBot invoice of a premium video lives, and so its hold."""
     return max(1, await uow.settings.get_int("premium_hold_minutes"))
+
+
+async def _paused(uow: Uow, user_id: int, now: datetime) -> bool:
+    """A buyer whose holds keep ending unpaid waits a day: a CryptoBot hold costs no money, so it
+    could be used to keep copies from buyers who pay."""
+    strikes = await uow.settings.get_int("premium_hold_strikes")
+    return strikes > 0 and await uow.premium.expired_holds(user_id, now) >= strikes
 
 
 async def reserve(uow: Uow, invoice: Invoice) -> str | None:
@@ -36,10 +45,12 @@ async def reserve(uow: Uow, invoice: Invoice) -> str | None:
     expires = now + STARS_HOLD if invoice.method == "stars" else invoice.expires_at
     if not await uow.settings.get_bool("premium_sales", fresh=True):
         return GONE
+    if await _paused(uow, user_id, now):
+        return PAUSED
     await uow.rollback()  # a fresh transaction whose first statement takes the write lock
     try:
         held = await uow.premium.claim(
-            offer_id, user_id, invoice_id, status="held", expires_at=expires, now=now, on_sale=True
+            Claim(offer_id, user_id, invoice_id, "held", expires, now, on_sale=True)
         )
     except IntegrityError:
         logger.warning("Premium hold of invoice %s hit a constraint", invoice_id, exc_info=True)

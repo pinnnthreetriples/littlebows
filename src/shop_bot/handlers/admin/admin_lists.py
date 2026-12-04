@@ -33,7 +33,7 @@ VIDEOS_SHOWN = 5
 PARENTS = {"st_vid": "detail", "delivery_list": "list"}
 METHODS = {"stars": "Stars", "cryptobot": "CryptoBot", "heleket": "Heleket", "promo": "промокод"}
 # The sign of why an order was made; a manual order and an unknown reason have their own.
-SOURCE_ICONS = {"video": "💵", "game": "🎮", "gift": "🎁", "shop": "🧾"}
+SOURCE_ICONS = {"video": "💵", "game": "🎮", "gift": "🎁", "shop": "🧾", "premium": "💎"}
 UNKNOWN_ICON = "❔"
 GONE = "🗑 удалено"
 

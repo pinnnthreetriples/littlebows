@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.repos.premium_stock import Claim
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 from tests.unit.premium_shop import (
@@ -26,13 +27,7 @@ async def _claim(maker, offer_id, user_id, invoice_id, *, status="held", on_sale
     async with maker() as session:
         uow = Uow(session)
         got = await uow.premium.claim(
-            offer_id,
-            user_id,
-            invoice_id,
-            status=status,
-            expires_at=expires,
-            now=now,
-            on_sale=on_sale,
+            Claim(offer_id, user_id, invoice_id, status, expires, now, on_sale)
         )
         await uow.commit()
         return got

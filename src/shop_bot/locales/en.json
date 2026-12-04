@@ -215,6 +215,7 @@
     "Это премиум-видео сейчас недоступно.": "This premium video is not available right now.",
     "Последнюю копию только что купили или оплачивают. Загляните позже.": "The last copy has just been bought or is being paid for. Check back later.",
     "Это видео уже у вас: оно в разделе «Мой архив».": "You already have this video: it is in «My archive».",
-    "Премиум-видео продаются только в Telegram.": "Premium videos are sold in Telegram only."
+    "Премиум-видео продаются только в Telegram.": "Premium videos are sold in Telegram only.",
+    "Слишком много неоплаченных резервов подряд. Попробуйте завтра.": "Too many unpaid reservations in a row. Please try again tomorrow."
   }
 }

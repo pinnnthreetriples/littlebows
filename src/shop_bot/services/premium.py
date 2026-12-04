@@ -12,6 +12,7 @@ from aiogram import Bot
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.premium import PremiumOffer
 from shop_bot.db.models.shop import Order
+from shop_bot.repos.premium_stock import Claim
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import load_entities
 from shop_bot.services.errors import Notice
@@ -86,15 +87,8 @@ async def deliver(uow: Uow, invoice: Invoice) -> int | None:
     link = await uow.videos.get(offer.link_id) if offer is not None else None
     if offer is None or link is None:
         raise Notice(t(GONE))
-    got = await uow.premium.claim(
-        offer.id,
-        invoice.user_id,
-        invoice.id,
-        status="sold",
-        expires_at=None,
-        now=utc_now(),
-        on_sale=False,
-    )
+    sold = Claim(offer.id, invoice.user_id, invoice.id, "sold", None, utc_now(), on_sale=False)
+    got = await uow.premium.claim(sold)
     if not got:
         await uow.premium.mark_refund_due(offer.id, invoice.user_id, invoice.id)
         logger.warning("Premium offer %s: invoice %s paid, no copy to give", offer.id, invoice.id)

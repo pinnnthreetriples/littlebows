@@ -6,7 +6,8 @@ that have not expired; a hold that has expired but was not released yet is alrea
 holds one live copy of an offer (the partial unique index): a second claim of theirs takes over
 their own hold instead of taking another copy, so the count leaves their own hold out."""
 
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from sqlalchemy import DateTime, and_, exists, func, literal, null, or_, select, update
 from sqlalchemy.dialects.sqlite import insert
@@ -36,22 +37,27 @@ async def left(session: AsyncSession, offer: PremiumOffer, now: datetime) -> int
     return max(0, offer.stock_total - int(await session.scalar(select(taken(offer.id, now))) or 0))
 
 
-async def claim(
-    session: AsyncSession,
-    offer_id: int,
-    user_id: int,
-    invoice_id: int,
-    *,
-    status: str,
-    expires_at: datetime | None,
-    now: datetime,
-    on_sale: bool,
-) -> bool:
-    """One copy of the offer for the buyer, as "held" (until `expires_at`) or "sold", for the
-    invoice. False when none is left, the buyer already has a sold copy, or `on_sale` is asked
-    for and the offer is not on sale. The buyer's own hold (of any invoice) is taken over.
+@dataclass(frozen=True)
+class Claim:
+    """One copy of an offer for a buyer and an invoice, as "held" (until `expires_at`) or "sold".
+    `on_sale`: the offer must be on sale (a hold: yes, a payment that already came: no)."""
+
+    offer_id: int
+    user_id: int
+    invoice_id: int
+    status: str
+    expires_at: datetime | None
+    now: datetime
+    on_sale: bool
+
+
+async def claim(session: AsyncSession, wanted: Claim) -> bool:
+    """False when no copy is left, the buyer already has a sold copy, or the offer is not on sale
+    though `on_sale` is asked for. The buyer's own hold (of any invoice) is taken over.
 
     The caller runs it as the first statement of a fresh transaction: it takes the write lock."""
+    offer_id, user_id, invoice_id = wanted.offer_id, wanted.user_id, wanted.invoice_id
+    status, expires_at, now, on_sale = wanted.status, wanted.expires_at, wanted.now, wanted.on_sale
     stock = PremiumOffer.stock_total > taken(offer_id, now, except_user=user_id)
     offer = select(PremiumOffer.id).where(PremiumOffer.id == offer_id, stock)
     if on_sale:
@@ -79,6 +85,23 @@ async def claim(
         )
     )
     return bool(getattr(result, "rowcount", 0) == 1)
+
+
+async def expired_holds(session: AsyncSession, user_id: int, now: datetime) -> int:
+    """How many of the buyer's holds ended unpaid in the last day."""
+    return int(
+        await session.scalar(
+            select(func.count())
+            .select_from(PremiumPurchase)
+            .where(
+                PremiumPurchase.user_id == user_id,
+                PremiumPurchase.status == "released",
+                PremiumPurchase.expires_at <= now,
+                PremiumPurchase.expires_at > now - timedelta(days=1),
+            )
+        )
+        or 0
+    )
 
 
 async def release_expired(session: AsyncSession, now: datetime) -> int:

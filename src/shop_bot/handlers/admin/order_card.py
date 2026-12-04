@@ -55,6 +55,7 @@ REASONS: dict[str, Callable[[OrderCard], str]] = {
     "game": _prize,
     "gift": lambda _card: source_icon("gift"),
     "shop": lambda _card: f"{source_icon('shop')} ручной заказ",
+    "premium": lambda _card: f"{source_icon('premium')} премиум-выпуск",
 }
 
 

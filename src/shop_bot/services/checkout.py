@@ -169,10 +169,10 @@ async def _open_at_provider(
     return opened.external_id, opened.pay_url
 
 
-async def _issue(
-    uow: Uow, user_id: int, kind: str, item: int, method: str, price: Price, minutes: int
+def _new_invoice(
+    user_id: int, kind: str, item: int, method: str, price: Price, minutes: int
 ) -> Invoice:
-    invoice = Invoice(
+    return Invoice(
         user_id=user_id,
         kind=kind,
         item=item,
@@ -183,6 +183,9 @@ async def _issue(
         promo_code=price.discount.code,
         expires_at=expiry(minutes),
     )
+
+
+async def _issue(uow: Uow, invoice: Invoice) -> Invoice:
     await uow.invoices.add(invoice)
     # Commit before the provider call: an open write would hold SQLite's lock until it answers.
     await uow.commit()
@@ -214,7 +217,7 @@ async def open_invoice(
         return twin
     released = await _release_oldest(uow, user_id)
     minutes = await lifetime(uow, kind, method)
-    invoice = await _issue(uow, user_id, kind, item, method, price, minutes)
+    invoice = await _issue(uow, _new_invoice(user_id, kind, item, method, price, minutes))
     await hold(uow, invoice)
     try:
         invoice.external_id, invoice.pay_url = await _open_at_provider(
