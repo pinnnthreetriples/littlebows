@@ -8,7 +8,7 @@ from alembic.config import Config
 
 from shop_bot.db.migrate import ALEMBIC_INI
 
-BEFORE, AFTER = "t9ownerdiscord", "u3videoroles"
+BEFORE, AFTER = "u1screenmedia", "u3videoroles"
 
 
 def _run(action: str, url: str, revision: str) -> None:

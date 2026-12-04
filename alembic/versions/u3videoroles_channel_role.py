@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "u3videoroles"
-down_revision = "t9ownerdiscord"
+down_revision = "u1screenmedia"
 branch_labels = None
 depends_on = None
 
