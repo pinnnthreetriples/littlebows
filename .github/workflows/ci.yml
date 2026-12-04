@@ -28,7 +28,7 @@ jobs:
       - run: uv run ty check --error-on-warning
       - run: uv run deptry .
       # Coverage only goes up: raise the floor when it grows, never lower it.
-      - run: uv run pytest --cov=shop_bot --cov-report=term --cov-fail-under=79
+      - run: uv run pytest -n auto --cov=shop_bot --cov-report=term --cov-fail-under=79
 
   aislop:
     runs-on: ubuntu-latest
