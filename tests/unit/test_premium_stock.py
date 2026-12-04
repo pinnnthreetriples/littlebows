@@ -61,17 +61,33 @@ async def test_a_hold_that_ended_frees_its_copy_even_before_the_job_releases_it(
     assert await purchases(sessionmaker, offer_id) == [(A, "held"), (B, "held")]
 
 
-async def test_a_buyer_never_holds_two_copies_and_their_second_claim_takes_over_the_first(
+async def _expires(maker, offer_id: int, user_id: int):
+    async with maker() as session:
+        copy = await Uow(session).premium.copy_of(offer_id, user_id)
+        assert copy is not None
+        return copy.invoice_id, copy.expires_at
+
+
+async def test_a_live_hold_is_never_taken_over_or_extended_by_a_second_claim(
     sessionmaker: async_sessionmaker,
 ):
+    offer_id = await offer(sessionmaker, stock=3)
+    stars, crypto = await invoices_for(sessionmaker, offer_id, A, A)
+    assert await _claim(sessionmaker, offer_id, A, stars)
+    first = await _expires(sessionmaker, offer_id, A)
+    assert not await _claim(sessionmaker, offer_id, A, crypto, ago=5)  # another invoice
+    assert not await _claim(sessionmaker, offer_id, A, stars, ago=5)  # the same one again
+    assert await _expires(sessionmaker, offer_id, A) == first
+    assert await purchases(sessionmaker, offer_id) == [(A, "held")]
+
+
+async def test_an_expired_hold_is_taken_over_by_the_next_claim(sessionmaker: async_sessionmaker):
     offer_id = await offer(sessionmaker, stock=1)
     stars, crypto = await invoices_for(sessionmaker, offer_id, A, A)
     assert await _claim(sessionmaker, offer_id, A, stars)
-    assert await _claim(sessionmaker, offer_id, A, crypto)  # their own hold is not "taken"
+    assert await _claim(sessionmaker, offer_id, A, crypto, ago=11)
     assert await purchases(sessionmaker, offer_id) == [(A, "held")]
-    async with sessionmaker() as session:
-        copy = await Uow(session).premium.copy_of(offer_id, A)
-        assert copy is not None and copy.invoice_id == crypto
+    assert (await _expires(sessionmaker, offer_id, A))[0] == crypto
 
 
 async def test_a_sold_copy_is_never_taken_over_or_sold_again(sessionmaker: async_sessionmaker):
@@ -117,7 +133,7 @@ async def test_the_job_releases_ended_holds_and_the_invoice_is_forgotten(
         assert await uow.premium.release_expired(utc_now() + timedelta(minutes=11)) == 1
         await uow.commit()
         assert await uow.premium.purchase_of(number) is None
-    assert await purchases(sessionmaker, offer_id) == [(A, "released")]
+    assert await purchases(sessionmaker, offer_id) == [(A, "expired")]
     assert await _left(sessionmaker, offer_id) == 2
 
 
@@ -130,7 +146,7 @@ async def test_a_released_buyer_can_hold_again(sessionmaker: async_sessionmaker)
         await uow.premium.release_expired(utc_now() + timedelta(minutes=11))
         await uow.commit()
     assert await hold(sessionmaker, number) is None
-    assert await purchases(sessionmaker, offer_id) == [(A, "released"), (A, "held")]
+    assert await purchases(sessionmaker, offer_id) == [(A, "expired"), (A, "held")]
 
 
 async def test_a_copy_goes_back_when_its_invoice_is_given_back(sessionmaker: async_sessionmaker):

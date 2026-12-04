@@ -216,6 +216,7 @@
     "Последнюю копию только что купили или оплачивают. Загляните позже.": "Son kopya az önce satın alındı veya ödeniyor. Daha sonra tekrar bakın.",
     "Это видео уже у вас: оно в разделе «Мой архив».": "Bu videoya zaten sahipsiniz: «Arşivim» bölümünde.",
     "Премиум-видео продаются только в Telegram.": "Premium videolar yalnızca Telegram'da satılır.",
-    "Слишком много неоплаченных резервов подряд. Попробуйте завтра.": "Art arda çok fazla ödenmemiş rezervasyon var. Lütfen yarın tekrar deneyin."
+    "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Bir günde çok fazla ödenmemiş rezervasyon var. Lütfen daha sonra tekrar deneyin.",
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Sizin için zaten bir kopya ayrıldı. Önceki faturayı ödeyin veya rezervasyonun bitmesini bekleyin."
   }
 }

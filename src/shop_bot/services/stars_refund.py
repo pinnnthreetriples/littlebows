@@ -69,6 +69,11 @@ async def _close_invoice(uow: Uow, refund: RefundedPayment, payment: StarsPaymen
             await release(uow, invoice)  # a limited copy goes back to its edition
         outcome = "оставшаяся выдача остановлена" if invoice.order_id else "товар не выдан"
         return f"↩️ {_head(refund)}. Счёт №{invoice.id} закрыт, покупатель {buyer}: {outcome}."
+    if invoice.kind == "premium" and await uow.premium.settle_owed(invoice.id):
+        return (
+            f"↩️ {_head(refund)}. Счёт №{invoice.id}, покупатель {buyer}: копия не выдавалась, "
+            "возврат закрыт, напоминания остановлены."
+        )
     return (
         f"⚠️ {_head(refund)}. Счёт №{invoice.id} уже выдан покупателю {buyer} "
         f"({invoice.status}): товар забрать нельзя."

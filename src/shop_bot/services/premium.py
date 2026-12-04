@@ -108,7 +108,12 @@ async def deliver(uow: Uow, invoice: Invoice) -> int | None:
     if purchase is not None:
         purchase.order_id = order.id
     await uow.videos.issue(invoice.user_id, order.id, [link])
-    await uow.deliveries.enqueue(order)
+    if not await uow.deliveries.enqueue(order):
+        await uow.premium.undeliver(invoice.id, order)
+        logger.error(
+            "Premium offer %s: no delivery for invoice %s, owed back", offer.id, invoice.id
+        )
+        return None
     logger.info("Premium offer %s: copy sold to %s, order %s", offer.id, invoice.user_id, order.id)
     return order.id
 

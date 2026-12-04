@@ -216,6 +216,7 @@
     "Последнюю копию только что купили или оплачивают. Загляните позже.": "Das letzte Exemplar wurde gerade gekauft oder wird gerade bezahlt. Schauen Sie später wieder vorbei.",
     "Это видео уже у вас: оно в разделе «Мой архив».": "Sie haben dieses Video bereits: Es befindet sich in «Mein Archiv».",
     "Премиум-видео продаются только в Telegram.": "Premium-Videos werden nur in Telegram verkauft.",
-    "Слишком много неоплаченных резервов подряд. Попробуйте завтра.": "Zu viele unbezahlte Reservierungen hintereinander. Bitte versuchen Sie es morgen erneut."
+    "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Zu viele unbezahlte Reservierungen an einem Tag. Bitte versuchen Sie es später erneut.",
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Ein Exemplar ist bereits für Sie reserviert. Bezahlen Sie die frühere Rechnung oder warten Sie, bis die Reservierung endet."
   }
 }

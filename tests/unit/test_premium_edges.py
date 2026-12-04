@@ -49,9 +49,9 @@ async def test_a_payment_after_the_hold_ended_takes_a_free_copy(sessionmaker: as
     await expire_holds(sessionmaker)
     async with sessionmaker() as session:
         await release_expired(Uow(session))
-    assert await purchases(sessionmaker, offer_id) == [(A, "released")]
+    assert await purchases(sessionmaker, offer_id) == [(A, "expired")]
     assert await pay(sessionmaker, number) is not None  # CryptoBot paid inside its grace
-    assert await purchases(sessionmaker, offer_id) == [(A, "released"), (A, "sold")]
+    assert await purchases(sessionmaker, offer_id) == [(A, "expired"), (A, "sold")]
     assert len(await orders(sessionmaker, A)) == 1
 
 
@@ -113,9 +113,9 @@ async def test_a_restart_keeps_a_live_hold_and_the_job_frees_only_the_ended_ones
         copy.expires_at = copy.created_at.replace(year=2000)
         await session.commit()
     await tick(recording_bot(), sessionmaker, CONFIG)  # the first tick after the restart
-    assert await purchases(sessionmaker, offer_id) == [(A, "held"), (B, "released")]
+    assert await purchases(sessionmaker, offer_id) == [(A, "held"), (B, "expired")]
     assert await pay(sessionmaker, live) is not None
-    assert await purchases(sessionmaker, offer_id) == [(A, "sold"), (B, "released")]
+    assert await purchases(sessionmaker, offer_id) == [(A, "sold"), (B, "expired")]
 
 
 async def test_a_buyer_who_owns_the_video_or_uses_discord_or_finds_it_gone_is_told_so(

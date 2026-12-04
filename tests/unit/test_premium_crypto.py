@@ -6,9 +6,11 @@ import httpx
 import pytest
 import respx
 from aiogram import Bot
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.db.models.premium import PremiumPurchase
 from shop_bot.repos.uow import Uow
 from shop_bot.services import jobs
 from shop_bot.services.checkout import open_invoice
@@ -119,7 +121,7 @@ async def test_the_tick_frees_a_hold_whose_invoice_ended_unpaid(
     await _open(sessionmaker, bot, BUYER, offer_id)
     await expire_holds(sessionmaker)
     await jobs.tick(bot, sessionmaker, CONFIG)
-    assert await purchases(sessionmaker, offer_id) == [(BUYER, "released")]
+    assert await purchases(sessionmaker, offer_id) == [(BUYER, "expired")]
 
 
 @respx.mock
@@ -137,3 +139,23 @@ async def test_the_hold_minutes_are_the_owners_setting(
     made = await row(sessionmaker, number)
     assert made.expires_at is not None
     assert before + timedelta(minutes=29) < made.expires_at < before + timedelta(minutes=31)
+
+
+@respx.mock
+async def test_provider_refusals_are_not_strikes_against_the_buyer(
+    sessionmaker: async_sessionmaker, bot: Bot
+) -> None:
+    respx.post(f"{CB_API}/createInvoice").mock(return_value=httpx.Response(500))
+    offer_id = await offer(sessionmaker, stock=5)
+    for _ in range(4):
+        with pytest.raises(Notice):
+            await _open(sessionmaker, bot, BUYER, offer_id)
+    async with sessionmaker() as session:  # their time has passed since
+        await session.execute(
+            update(PremiumPurchase).values(expires_at=utc_now() - timedelta(minutes=1))
+        )
+        await session.commit()
+    answer = {"ok": True, "result": {"invoice_id": 9, "bot_invoice_url": "https://x.test/9"}}
+    respx.post(f"{CB_API}/createInvoice").mock(return_value=httpx.Response(200, json=answer))
+    number = await _open(sessionmaker, bot, BUYER, offer_id)  # not paused
+    assert (await row(sessionmaker, number)).status == "pending"

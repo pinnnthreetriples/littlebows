@@ -52,7 +52,7 @@ async def test_only_the_main_admin_may_switch(sessionmaker: async_sessionmaker) 
     async with sessionmaker() as session:
         ctx = SimpleNamespace(config=CONFIG, user_id=ADMIN_ID + 1, uow=Uow(session))
         with pytest.raises(Notice):
-            await switch_premium_sales(ctx)
+            await switch_premium_sales(ctx, False)
     assert await _on(sessionmaker)
 
 
@@ -61,3 +61,15 @@ def test_a_premium_payment_is_listed_without_a_count() -> None:
     info = PayInfo("premium", 7, "stars", 160, 200, None, False)
     line = pay_line(PayRow(who, datetime(2026, 1, 1), info), ZoneInfo("UTC"))
     assert SIGNS["premium"] in line and "×" not in line
+
+
+async def test_a_double_tap_cannot_turn_sales_back_on(sessionmaker: async_sessionmaker) -> None:
+    async with sessionmaker() as session:
+        ctx = SimpleNamespace(config=CONFIG, user_id=ADMIN_ID, uow=Uow(session))
+        await switch_premium_sales(ctx, False)
+        await switch_premium_sales(ctx, False)
+    assert not await _on(sessionmaker)
+    async with sessionmaker() as session:
+        ctx = SimpleNamespace(config=CONFIG, user_id=ADMIN_ID, uow=Uow(session))
+        await switch_premium_sales(ctx, True)
+    assert await _on(sessionmaker)

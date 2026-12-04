@@ -30,11 +30,22 @@ def paid(alert: Alert) -> str:
     return f"{amount} {METHOD_NAMES.get(alert.method, alert.method)}".strip()
 
 
-def owed_text(alert: Alert) -> str:
+async def _why(uow: Uow, alert: Alert) -> str:
+    """Why the payment gave nothing: a second payment, no copy left, or no way to queue the video."""
+    mine = await uow.premium.copy_of(alert.offer_id, alert.user_id)
+    if mine is not None and mine.status == "sold":
+        return "уже получил эту копию (повторная оплата)"
+    offer = await uow.premium.get(alert.offer_id)
+    if offer is not None and await uow.premium.left(offer, utc_now()) <= 0:
+        return "копий не осталось"
+    return "видео не удалось поставить в выдачу"
+
+
+async def owed_text(uow: Uow, alert: Alert) -> str:
     reminder = "" if alert.first else " (напоминание)"
     return (
         f"⚠️ Нужен возврат{reminder}: {buyer(alert)} оплатил выпуск «{alert.offer_name}» "
-        f"({paid(alert)}), но копий не осталось. Верните деньги вручную и отметьте "
+        f"({paid(alert)}), но {await _why(uow, alert)}. Верните деньги вручную и отметьте "
         "покупку обработанной в «Видео › Премиум»."
     )
 
@@ -53,7 +64,9 @@ async def _sold_out(uow: Uow, offer_ids: set[int]) -> list[str]:
     texts = []
     for offer_id in sorted(offer_ids):
         offer = await uow.premium.get(offer_id)
-        if offer is not None and offer.stock_total and not await uow.premium.left(offer, utc_now()):
+        if offer is None or not offer.stock_total:
+            continue
+        if await uow.premium.sold_count(offer_id) >= offer.stock_total:
             texts.append(
                 f"🔥 Выпуск «{offer.name}» распродан: все {offer.stock_total} копий проданы."
             )
@@ -64,7 +77,7 @@ def striker_text(found: Striker) -> str:
     name = f"@{found.username}" if found.username else " ".join((found.first_name or "").split())
     return (
         f"⚠️ {name or '—'}: {found.expired} неоплаченных резервов премиума за сутки. "
-        "Новые резервы у этого покупателя на паузе до конца суток."
+        "Новые резервы у этого покупателя приостановлены на сутки."
     )
 
 
@@ -79,7 +92,7 @@ async def announce(uow: Uow, bot: Bot, config: Settings) -> int:
         if sale and not sales:
             told.append(alert.purchase_id)  # switched off: remembered, so it is not announced later
             continue
-        text = await _sale_text(uow, alert) if sale else owed_text(alert)
+        text = await _sale_text(uow, alert) if sale else await owed_text(uow, alert)
         if await to_admins(uow, bot, config, text):
             told.append(alert.purchase_id)
             if sale:

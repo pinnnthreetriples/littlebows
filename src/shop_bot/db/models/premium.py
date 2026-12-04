@@ -20,7 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from shop_bot.db.base import Base
 
 OFFER_STATUSES = ("draft", "on_sale", "hidden", "sold_out_manual")
-PURCHASE_STATUSES = ("held", "sold", "released", "refund_due", "refunded")
+PURCHASE_STATUSES = ("held", "sold", "released", "expired", "refund_due", "refunded")
 LIVE = "status IN ('held','sold')"
 
 
@@ -61,7 +61,9 @@ class PremiumPurchase(Base):
     """A copy of an offer held for a buyer, sold to them, or owed back to them.
 
     status: "held" (reserved until `expires_at`), "sold" (paid and counted), "released" (the hold
-    ended unpaid: the copy is free again, `invoice_id` is dropped), "refund_due" (paid but no copy
+    was given up: the provider refused a link; the copy is free again, `invoice_id` is dropped),
+    "expired" (the hold ended unpaid: the same, and it counts as a strike against the buyer),
+    "refund_due" (paid but no copy
     was left: the admins return the money by hand), "refunded" (the money was returned, or
     Telegram took the stars back before the video was given). A buyer holds at most one live copy
     of an offer: the partial unique index counts "held" and "sold" only."""

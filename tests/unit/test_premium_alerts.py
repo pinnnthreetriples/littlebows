@@ -138,3 +138,16 @@ async def test_the_tick_tells_the_admins_about_a_sale(sessionmaker: async_sessio
     bot = recording_bot()
     await jobs.tick(bot, sessionmaker, CONFIG)
     assert any("Продан выпуск" in text for text in sent(bot, ADMIN_ID))
+
+
+async def test_a_second_payment_is_told_as_such_not_as_a_sold_out_edition(
+    sessionmaker: async_sessionmaker,
+) -> None:
+    offer_id = await offer(sessionmaker, stock=5)
+    await _buy(sessionmaker, A, offer_id)
+    twice = await invoice(sessionmaker, A, offer_id, method="cryptobot", minutes=15)
+    assert await pay(sessionmaker, twice) is not None
+    bot = recording_bot()
+    await _announce(sessionmaker, bot)
+    owed = [text for text in sent(bot, ADMIN_ID) if "Нужен возврат" in text]
+    assert len(owed) == 1 and "повторная оплата" in owed[0] and "копий не осталось" not in owed[0]

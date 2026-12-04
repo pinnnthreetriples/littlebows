@@ -52,23 +52,27 @@ async def card_panel(ctx: Ctx) -> Rendered:
         [cb("🚚 Доставка", adm("video_delivery"))],
     ]
     if not is_discord(ctx.user_id) and admins.is_main(ctx.config, ctx.user_id):
-        label = "⏸ Выключить продажи премиума" if on else "▶️ Включить продажи премиума"
-        rows.append([cb(label, adm("videos", "premium_sales"))])
+        label, action = (
+            ("⏸ Выключить продажи премиума", "premium_off")
+            if on
+            else ("▶️ Включить продажи премиума", "premium_on")
+        )
+        rows.append([cb(label, adm("videos", action))])
     return panel(text, rows)
 
 
 @section("videos")
 async def videos_section(ctx: Ctx, data: AdmCb) -> Rendered:
     """Every action of an older version of this screen opens the summary too."""
-    if data.action == "premium_sales":
-        await switch_premium_sales(ctx)
+    if data.action in ("premium_on", "premium_off"):
+        await switch_premium_sales(ctx, data.action == "premium_on")
     return await card_panel(ctx)
 
 
-async def switch_premium_sales(ctx: Ctx) -> None:
-    """The emergency switch: off stops new holds, copies already held or paid are still given."""
+async def switch_premium_sales(ctx: Ctx, on: bool) -> None:
+    """The emergency switch to the state asked for (a double tap in an emergency cannot turn
+    sales back on): off stops new holds, copies already held or paid are still given."""
     if not admins.is_main(ctx.config, ctx.user_id):
         raise Notice("Продажи премиума переключает только главный админ.")
-    on = await ctx.uow.settings.get_bool("premium_sales", fresh=True)
-    await ctx.uow.settings.set("premium_sales", "0" if on else "1")
+    await ctx.uow.settings.set("premium_sales", "1" if on else "0")
     await ctx.uow.commit()

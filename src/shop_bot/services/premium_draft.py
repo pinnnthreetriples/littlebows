@@ -2,10 +2,13 @@
 
 import logging
 
+from aiogram import Bot
 from sqlalchemy.exc import SQLAlchemyError
 
+from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
-from shop_bot.services.channel_posts import ChannelVideo
+from shop_bot.services.channel_posts import ChannelVideo, parse_post
+from shop_bot.services.notify import to_admins
 
 logger = logging.getLogger(__name__)
 NAME_MAX = 64
@@ -38,3 +41,24 @@ async def ensure_draft(uow: Uow, video: ChannelVideo, link_id: int) -> bool:
     except SQLAlchemyError:
         logger.exception("The draft offer of video %s was not made", link_id)
         return False
+
+
+async def backfill(uow: Uow, bot: Bot, config: Settings) -> int:
+    """A draft offer for every premium video that has none: a safety net for videos that became
+    premium without passing through a premium post (the number made; the admins are told)."""
+    made = 0
+    for link in await uow.premium.links_without_offer():
+        post = parse_post(link.url)
+        number = post[1] if post else link.id
+        stub = ChannelVideo(0, number, None, link.file_id or "", link.file_unique_id or "", "video")
+        made += await ensure_draft(uow, stub, link.id)
+    if made:
+        await uow.commit()
+        await to_admins(
+            uow,
+            bot,
+            config,
+            f"💎 Созданы черновики выпусков для премиум-видео: {made}. "
+            "Задайте цену и тираж в «Видео › Премиум».",
+        )
+    return made

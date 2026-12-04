@@ -21,7 +21,10 @@ logger = logging.getLogger(__name__)
 STARS_HOLD = timedelta(minutes=10)
 GONE = mark("Это премиум-видео сейчас недоступно.")
 SOLD_OUT = mark("Последнюю копию только что купили или оплачивают. Загляните позже.")
-PAUSED = mark("Слишком много неоплаченных резервов подряд. Попробуйте завтра.")
+PAUSED = mark("Слишком много неоплаченных резервов за сутки. Попробуйте позже.")
+HELD_BY_YOU = mark(
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва."
+)
 OWNED = mark("Это видео уже у вас: оно в разделе «Мой архив».")
 
 
@@ -35,6 +38,20 @@ async def _paused(uow: Uow, user_id: int, now: datetime) -> bool:
     could be used to keep copies from buyers who pay."""
     strikes = await uow.settings.get_int("premium_hold_strikes")
     return strikes > 0 and await uow.premium.expired_holds(user_id, now) >= strikes
+
+
+async def _refusal(
+    uow: Uow, user_id: int, offer_id: int, invoice_id: int, now: datetime
+) -> str | None:
+    """Why the hold was not taken; None when the buyer already holds a live copy for this very
+    invoice (a second pre-checkout of it). A live hold is never moved or extended."""
+    offer = await uow.premium.get(offer_id)
+    if offer is None or offer.status != "on_sale":
+        return GONE  # hidden, drafted or marked sold out by the owner
+    mine = await uow.premium.copy_of(offer_id, user_id)
+    if mine is not None and mine.status == "held" and (mine.expires_at or now) > now:
+        return None if mine.invoice_id == invoice_id else HELD_BY_YOU
+    return OWNED if await uow.premium.owns(offer, user_id) else SOLD_OUT
 
 
 async def reserve(uow: Uow, invoice: Invoice) -> str | None:
@@ -57,10 +74,10 @@ async def reserve(uow: Uow, invoice: Invoice) -> str | None:
         held = False
     if not held:
         await uow.rollback()
-        offer = await uow.premium.get(offer_id)
-        if offer is None or offer.status != "on_sale":
-            return GONE  # hidden, drafted or marked sold out by the owner
-        return OWNED if await uow.premium.owns(offer, user_id) else SOLD_OUT
+        refusal = await _refusal(uow, user_id, offer_id, invoice_id, now)
+        if refusal is None:
+            await uow.refresh(invoice)  # the same invoice paid again: its live hold stands as it is
+        return refusal
     await uow.premium.close_rivals(user_id, offer_id, invoice_id)
     logger.info("Premium offer %s: copy held for %s by invoice %s", offer_id, user_id, invoice_id)
     await uow.commit()

@@ -52,31 +52,51 @@ async def on_channel_post(message: Message, uow: Uow, bot: Bot, config: Settings
         await _archive_post(uow, bot, config, chat, message.message_id)
 
 
+async def _first_conflict(uow: Uow, result: CaptureResult) -> bool:
+    """True once for a video whose copy was not merged: edits and reposts do not repeat it."""
+    if not result.conflict:
+        return False
+    key = f"premium_conflict_{result.link_id}"
+    if await uow.settings.get(key):
+        return False
+    await uow.settings.set(key, "1")
+    return True
+
+
 async def _premium_post(
     uow: Uow, bot: Bot, config: Settings, chat: Chat, video: ChannelVideo, result: CaptureResult
 ) -> None:
     """A premium video never reaches the ordinary archive or its counters. Its draft offer is made
     here; edits of a known post and reposts of a file that already has an offer stay silent."""
     drafted = result.link_id is not None and await ensure_draft(uow, video, result.link_id)
+    clash = await _first_conflict(uow, result)
     await uow.commit()
-    if not (result.created or result.promoted or drafted or result.conflict):
-        return
-    message_id = video.message_id
-    logger.info("Premium video from channel %s: message %s", chat.id, message_id)
-    text = (
-        f"💎 Новое премиум-видео из «{chat.title or chat.id}» (пост №{message_id}) добавлено, "
-        "в обычную продажу оно не попадает."
-    )
-    if drafted:
-        text += " Черновик выпуска создан: задайте цену и тираж в «Видео › Премиум»."
-    if result.conflict:
-        text += "\n⚠️ У копии этого файла уже есть свой выпуск: копии не слиты, проверьте выпуски."
+    lines = []
+    if drafted or result.created:
+        logger.info("Premium video from channel %s: message %s", chat.id, video.message_id)
+        head = (
+            f"💎 Новое премиум-видео из «{chat.title or chat.id}» (пост №{video.message_id}) "
+            "добавлено, в обычную продажу оно не попадает."
+        )
+        lines.append(
+            head
+            + (
+                " Черновик выпуска создан: задайте цену и тираж в «Видео › Премиум»."
+                if drafted
+                else ""
+            )
+        )
+    if clash:
+        lines.append(
+            "⚠️ У копии этого файла уже есть свой выпуск: копии не слиты, проверьте выпуски."
+        )
     if result.promoted:
-        text += (
-            "\n⚠️ Этот файл уже был в обычном архиве: он стал премиум и ушёл из обычной продажи. "
+        lines.append(
+            "⚠️ Этот файл уже был в обычном архиве: он стал премиум и ушёл из обычной продажи. "
             "Уже выданные покупателям копии сохранены."
         )
-    await to_admins(uow, bot, config, text)
+    if lines:
+        await to_admins(uow, bot, config, "\n".join(lines))
 
 
 def _held_back(title: str, message_id: int) -> str:

@@ -216,6 +216,7 @@
     "Последнюю копию только что купили или оплачивают. Загляните позже.": "Het laatste exemplaar is net gekocht of wordt betaald. Kom later terug.",
     "Это видео уже у вас: оно в разделе «Мой архив».": "U heeft deze video al: hij staat in «Mijn archief».",
     "Премиум-видео продаются только в Telegram.": "Premium video's worden alleen via Telegram verkocht.",
-    "Слишком много неоплаченных резервов подряд. Попробуйте завтра.": "Te veel onbetaalde reserveringen achter elkaar. Probeer het morgen opnieuw."
+    "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Te veel onbetaalde reserveringen op één dag. Probeer het later opnieuw.",
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Er is al een exemplaar voor u gereserveerd. Betaal de eerdere factuur of wacht tot de reservering afloopt."
   }
 }

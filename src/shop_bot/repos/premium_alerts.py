@@ -25,6 +25,7 @@ class Alert:
     offer_name: str
     status: str
     first: bool
+    user_id: int
     username: str | None
     first_name: str
     method: str
@@ -58,6 +59,7 @@ async def due(session: AsyncSession, now: datetime) -> list[Alert]:
             name,
             purchase.status,
             purchase.alerted_at is None,
+            user.id,
             user.username,
             user.first_name,
             invoice.method if invoice else "",
@@ -87,7 +89,7 @@ async def strikers(session: AsyncSession, now: datetime, strikes: int) -> list[S
         select(PremiumPurchase.id, User)
         .join(User, User.id == PremiumPurchase.user_id)
         .where(
-            PremiumPurchase.status == "released",
+            PremiumPurchase.status == stock.EXPIRED,
             PremiumPurchase.alerted_at.is_(None),
             PremiumPurchase.expires_at <= now,
             PremiumPurchase.expires_at > now - REMIND_EVERY,

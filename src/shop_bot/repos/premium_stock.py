@@ -3,8 +3,9 @@
 SQLite lets one writer at a time in, so a single INSERT ... SELECT whose condition counts the taken
 copies cannot sell a copy twice, whichever process runs it. The count is "sold" rows plus the holds
 that have not expired; a hold that has expired but was not released yet is already free. A buyer
-holds one live copy of an offer (the partial unique index): a second claim of theirs takes over
-their own hold instead of taking another copy, so the count leaves their own hold out."""
+holds one live copy of an offer (the partial unique index): a claim of theirs takes over their own
+hold only when it has expired (or when the money came), so a live hold is never extended and one
+account cannot keep a copy for ever without paying; the count leaves their own hold out."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.premium import PremiumOffer, PremiumPurchase
 
-HELD, SOLD = "held", "sold"
+HELD, SOLD, EXPIRED = "held", "sold", "expired"
 
 
 def taken(offer_id: int, now: datetime, *, except_user: int | None = None):
@@ -30,6 +31,13 @@ def taken(offer_id: int, now: datetime, *, except_user: int | None = None):
         .where(PremiumPurchase.offer_id == offer_id, or_(PremiumPurchase.status == SOLD, hold))
         .scalar_subquery()
     )
+
+
+async def sold_count(session: AsyncSession, offer_id: int) -> int:
+    """The copies of the offer that were paid for and given (holds do not count)."""
+    stmt = select(func.count()).select_from(PremiumPurchase)
+    stmt = stmt.where(PremiumPurchase.offer_id == offer_id, PremiumPurchase.status == SOLD)
+    return int(await session.scalar(stmt) or 0)
 
 
 async def left(session: AsyncSession, offer: PremiumOffer, now: datetime) -> int:
@@ -52,8 +60,9 @@ class Claim:
 
 
 async def claim(session: AsyncSession, wanted: Claim) -> bool:
-    """False when no copy is left, the buyer already has a sold copy, or the offer is not on sale
-    though `on_sale` is asked for. The buyer's own hold (of any invoice) is taken over.
+    """False when no copy is left, the buyer already has a sold copy or a live hold, or the offer
+    is not on sale though `on_sale` is asked for. The buyer's own expired hold is taken over, and
+    their live one by the payment ("sold").
 
     The caller runs it as the first statement of a fresh transaction: it takes the write lock."""
     offer_id, user_id, invoice_id = wanted.offer_id, wanted.user_id, wanted.invoice_id
@@ -81,7 +90,14 @@ async def claim(session: AsyncSession, wanted: Claim) -> bool:
                 "status": insertion.excluded.status,
                 "expires_at": insertion.excluded.expires_at,
             },
-            where=PremiumPurchase.status == HELD,
+            where=and_(
+                PremiumPurchase.status == HELD,
+                or_(
+                    PremiumPurchase.expires_at.is_(None),
+                    PremiumPurchase.expires_at <= now,
+                    insertion.excluded.status == SOLD,
+                ),
+            ),
         )
     )
     return bool(getattr(result, "rowcount", 0) == 1)
@@ -95,7 +111,7 @@ async def expired_holds(session: AsyncSession, user_id: int, now: datetime) -> i
             .select_from(PremiumPurchase)
             .where(
                 PremiumPurchase.user_id == user_id,
-                PremiumPurchase.status == "released",
+                PremiumPurchase.status == EXPIRED,
                 PremiumPurchase.expires_at <= now,
                 PremiumPurchase.expires_at > now - timedelta(days=1),
             )
@@ -105,11 +121,11 @@ async def expired_holds(session: AsyncSession, user_id: int, now: datetime) -> i
 
 
 async def release_expired(session: AsyncSession, now: datetime) -> int:
-    """The holds that ended unpaid become free copies; they forget their invoice."""
+    """The holds that ended unpaid become free copies (and strikes); they forget their invoice."""
     result = await session.execute(
         update(PremiumPurchase)
         .where(PremiumPurchase.status == HELD, PremiumPurchase.expires_at <= now)
-        .values(status="released", invoice_id=None)
+        .values(status=EXPIRED, invoice_id=None)
     )
     return int(getattr(result, "rowcount", 0) or 0)
 

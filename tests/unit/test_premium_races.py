@@ -11,7 +11,7 @@ from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue
 from shop_bot.repos.uow import Uow
 from shop_bot.services.fulfil import deliver, mark_paid
-from shop_bot.services.premium_hold import OWNED, SOLD_OUT
+from shop_bot.services.premium_hold import HELD_BY_YOU, OWNED, SOLD_OUT
 from shop_bot.services.stars import checkout_verdict
 from tests.unit.premium_shop import expire_holds, hold, invoices_for, known, offer, purchases
 
@@ -125,7 +125,7 @@ async def test_a_second_buyer_of_a_sold_out_edition_is_told_it_is_gone_or_owned(
     offer_id = await offer(filedb, stock=1)
     first, again, other = await invoices_for(filedb, offer_id, 641, 641, 642)
     assert await hold(filedb, first) is None
-    assert await hold(filedb, again) is None  # their own hold, taken over
+    assert await hold(filedb, again) == HELD_BY_YOU  # a live hold is not taken over
     assert await hold(filedb, other) == SOLD_OUT
     async with filedb() as session:
         uow = Uow(session)
