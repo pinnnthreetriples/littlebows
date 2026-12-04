@@ -164,3 +164,30 @@ async def mark_refund_due(
     row.status, row.expires_at = "refund_due", None
     await session.flush()
     return row
+
+
+async def committed(session: AsyncSession, offer_id: int, now: datetime) -> int:
+    """The copies of the offer that are sold or held right now."""
+    return int(await session.scalar(select(taken(offer_id, now))) or 0)
+
+
+async def restock(session: AsyncSession, offer_id: int, total: int, now: datetime) -> bool:
+    """Sets the edition to `total` copies, never below what is sold or held; one statement, so a
+    copy bought a moment ago cannot slip under the new number."""
+    result = await session.execute(
+        update(PremiumOffer)
+        .where(PremiumOffer.id == offer_id, taken(offer_id, now) <= total)
+        .values(stock_total=total)
+    )
+    return bool(getattr(result, "rowcount", 0) == 1)
+
+
+async def add_copies(session: AsyncSession, offer_id: int, more: int, limit: int) -> bool:
+    """Adds `more` copies to the edition (atomically: a copy sold meanwhile is not lost), up to
+    `limit` in all."""
+    result = await session.execute(
+        update(PremiumOffer)
+        .where(PremiumOffer.id == offer_id, PremiumOffer.stock_total + more <= limit)
+        .values(stock_total=PremiumOffer.stock_total + more)
+    )
+    return bool(getattr(result, "rowcount", 0) == 1)

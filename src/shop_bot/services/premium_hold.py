@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 
 from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.premium import PremiumPurchase
 from shop_bot.repos.premium_stock import Claim
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import mark
@@ -40,6 +41,15 @@ async def _paused(uow: Uow, user_id: int, now: datetime) -> bool:
     return strikes > 0 and await uow.premium.expired_holds(user_id, now) >= strikes
 
 
+async def _live_hold(
+    uow: Uow, user_id: int, offer_id: int, now: datetime
+) -> PremiumPurchase | None:
+    """The buyer's copy of the offer that is held and has not expired yet."""
+    mine = await uow.premium.copy_of(offer_id, user_id)
+    live = mine is not None and mine.status == "held" and (mine.expires_at or now) > now
+    return mine if live else None
+
+
 async def _refusal(
     uow: Uow, user_id: int, offer_id: int, invoice_id: int, now: datetime
 ) -> str | None:
@@ -48,17 +58,23 @@ async def _refusal(
     offer = await uow.premium.get(offer_id)
     if offer is None or offer.status != "on_sale":
         return GONE  # hidden, drafted or marked sold out by the owner
-    mine = await uow.premium.copy_of(offer_id, user_id)
-    if mine is not None and mine.status == "held" and (mine.expires_at or now) > now:
+    mine = await _live_hold(uow, user_id, offer_id, now)
+    if mine is not None:
         return None if mine.invoice_id == invoice_id else HELD_BY_YOU
     return OWNED if await uow.premium.owns(offer, user_id) else SOLD_OUT
 
 
 async def reserve(uow: Uow, invoice: Invoice) -> str | None:
     """Holds a copy for the invoice's buyer and commits; None when it is held, otherwise the
-    reason it was not (a message to translate). The invoice is reloaded for the caller."""
+    reason it was not (a message to translate). The invoice is reloaded for the caller.
+
+    A copy that is already held for this very invoice stays held whatever the switch or the offer's
+    state became meanwhile: switching sales off or hiding the offer never cancels a reservation."""
     user_id, offer_id, invoice_id = invoice.user_id, invoice.item, invoice.id
     now = utc_now()
+    mine = await _live_hold(uow, user_id, offer_id, now)
+    if mine is not None and mine.invoice_id == invoice_id:
+        return None
     expires = now + STARS_HOLD if invoice.method == "stars" else invoice.expires_at
     if not await uow.settings.get_bool("premium_sales", fresh=True):
         return GONE
