@@ -5,12 +5,13 @@ Every button that leads into payment opens the payment screen (views/pay.py). Th
 dollars: Stars are Telegram's."""
 
 from shop_bot.discord_ui.ctx import Ctx
-from shop_bot.discord_ui.reply import ModalInput, ModalSpec, Notice, Reply
+from shop_bot.discord_ui.reply import GONE, ModalInput, ModalSpec, Notice, Reply
+from shop_bot.discord_ui.views.core import MAIN
 from shop_bot.discord_ui.views.pay import open_payment
 from shop_bot.discord_ui.views.registry import dmodal, dview
 from shop_bot.discord_ui.views.wheel import wheel_pool
 from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import SysCb
+from shop_bot.keyboards.callbacks import NavCb, SysCb
 from shop_bot.services import tariffs, videos
 from shop_bot.services.games.buttons import PLAY, WHEEL_BUTTON
 from shop_bot.services.games.pool import any_playable
@@ -19,8 +20,8 @@ from shop_bot.services.games.tries import KEY as TRIES_KEY
 from shop_bot.services.games.tries import terms as tries_terms
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.pricing import usd
-from shop_bot.services.render import BtnSpec, Rows
-from shop_bot.services.screens import compose
+from shop_bot.services.render import BtnSpec, Rendered, Rows
+from shop_bot.services.screens import compose, rebind
 from shop_bot.services.tariff_texts import name_of
 from shop_bot.webapp.discord_login import login_url
 
@@ -46,11 +47,18 @@ def _pairs(buttons: list, size: int = 2) -> Rows:
     return [buttons[i : i + size] for i in range(0, len(buttons), size)]
 
 
-@dview("videos")
+def _home(rendered: Rendered) -> Rendered:
+    """Discord has no regular/premium chooser: the «Назад» of the catalog goes to the menu."""
+    back = SysCb(name="videos").pack()
+    rendered.rows = rebind(rendered.rows, back, callback=NavCb(key=MAIN).pack())
+    return rendered
+
+
+@dview("videos", "videos_regular")
 async def videos_view(ctx: Ctx) -> Reply:
     starter, _ = await ctx.uow.video_starter.candidate(ctx.user.id)
     if not await ctx.uow.videos.count(ctx.user.id) and not starter:  # nothing to sell yet
-        return await compose(ctx.uow, "videos_soon")
+        return _home(await compose(ctx.uow, "videos_soon"))
     options = (await videos.terms(ctx.uow)).options
     buttons = [
         cb(
@@ -60,7 +68,14 @@ async def videos_view(ctx: Ctx) -> Reply:
         )
         for n in options
     ]
-    return await compose(ctx.uow, "videos", slots={"video_options": _pairs(buttons)})
+    rendered = await compose(ctx.uow, "videos_regular", slots={"video_options": _pairs(buttons)})
+    return _home(rendered)
+
+
+@dview("videos_premium", "premium_empty")
+async def premium_view(_ctx: Ctx) -> Reply:
+    """Premium video is for Telegram only: a button that leads here (an owner's own) is refused."""
+    return Notice(t(GONE))
 
 
 @dview("video_custom")

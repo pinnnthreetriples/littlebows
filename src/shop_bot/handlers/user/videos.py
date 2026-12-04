@@ -1,5 +1,5 @@
-"""«🎬 Купить видео»: the count (a button or a typed number), then the common payment screen
-(handlers/user/pay.py)."""
+"""«🎬 Купить видео»: the choice of regular or premium video, then for the regular one the count
+(a button or a typed number) and the common payment screen (handlers/user/pay.py)."""
 
 from aiogram import F, Router
 from aiogram.fsm.state import State, StatesGroup
@@ -28,6 +28,20 @@ def _option(count: int) -> str:
 
 @view("videos")
 async def videos_view(ctx: Ctx) -> Rendered:
+    """The chooser: «Обычное видео» or «Премиум видео»."""
+    await ctx.state.set_state(None)
+    return await compose(ctx.uow, "videos", admin=ctx.edit_mode)
+
+
+@view("videos_premium", "premium_empty")
+async def premium_view(ctx: Ctx) -> Rendered:
+    """No premium video is on sale yet: the screen says the stock is sold out."""
+    await ctx.state.set_state(None)
+    return await compose(ctx.uow, "premium_empty", admin=ctx.edit_mode)
+
+
+@view("videos_regular")
+async def regular_view(ctx: Ctx) -> Rendered:
     await ctx.state.set_state(None)
     starter, _ = await ctx.uow.video_starter.candidate(ctx.user_id)
     if not await ctx.uow.videos.count() and not starter:  # nothing to sell yet
@@ -37,7 +51,7 @@ async def videos_view(ctx: Ctx) -> Rendered:
     rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
     return await compose(
         ctx.uow,
-        "videos",
+        "videos_regular",
         slots={"video_options": rows},
         admin=ctx.edit_mode,
         admin_rows=await _admin_rows(ctx) if ctx.edit_mode else None,
@@ -45,7 +59,7 @@ async def videos_view(ctx: Ctx) -> Rendered:
 
 
 async def _admin_rows(ctx: Ctx) -> Rows:
-    screen = await ctx.uow.screens.get("videos")
+    screen = await ctx.uow.screens.get("videos_regular")
     settings = AdmCb(section="videos").pack()
     return [admin_row(screen.id if screen else 0), [cb("⚙️ Видео: цены и архив", settings)]]
 
