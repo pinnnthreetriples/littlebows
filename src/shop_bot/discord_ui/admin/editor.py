@@ -18,12 +18,8 @@ from shop_bot.discord_ui.reply import Reply
 from shop_bot.discord_ui.views.registry import DVIEWS
 from shop_bot.handlers.admin.buttons import ACTION_SEP, _button, _route, e, titles
 from shop_bot.handlers.admin.common import SECTIONS, AdminInput, adm, finish_input, panel
-from shop_bot.handlers.admin.screen_edit import (
-    SCREEN_ACTIONS,
-    _apply_action,
-    hub_panel,
-    screen_or_fail,
-)
+from shop_bot.handlers.admin.screen_edit import SCREEN_ACTIONS, _apply_action, hub_panel
+from shop_bot.handlers.admin.screen_pending import screen_or_fail
 from shop_bot.handlers.context import Ctx as TgCtx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb

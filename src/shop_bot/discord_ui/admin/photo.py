@@ -21,7 +21,8 @@ from shop_bot.discord_ui.admin.fit import finalize
 from shop_bot.discord_ui.admin.gate import allowed
 from shop_bot.discord_ui.admin.runtime import edit_lang, tg_ctx
 from shop_bot.discord_ui.reply import Notice, Reply
-from shop_bot.handlers.admin.screen_edit import _pending_from, _preview, screen_or_fail
+from shop_bot.handlers.admin.screen_pending import pending_from, screen_or_fail
+from shop_bot.handlers.admin.screen_pending import preview as preview_screen
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice as ServiceNotice
 from shop_bot.services.i18n import using
@@ -91,9 +92,9 @@ async def preview(
     tg = tg_ctx(uow, config, user_id)
     screen = await screen_or_fail(tg, screen_id)
     file_id = await to_file_id(bot, config.main_admin_id, await image.read())
-    pending = _pending_from(screen) | {"photo": file_id}
+    pending = pending_from(screen) | {"photo": file_id, "kind": "photo"}
     await tg.put(pending=pending)
-    return finalize(await _preview(tg, screen, pending))
+    return finalize(await preview_screen(tg, screen, pending))
 
 
 async def take(

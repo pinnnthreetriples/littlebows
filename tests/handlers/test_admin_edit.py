@@ -119,7 +119,7 @@ async def test_too_long_caption_is_rejected(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _open_main(admin)
-    await admin.press("🖼 Фото")
+    await admin.press("🖼 Медиа")
     await admin.send_photo("photo-1")
     await admin.press("✅ Сохранить")
     await admin.press("✏️ Текст")
@@ -189,7 +189,7 @@ async def test_screen_hub_groups_text_photo_and_buttons(admin: Chatter) -> None:
     await admin.press("🎨 Тексты и кнопки")
     await admin.press("Мой архив")
     assert admin.text().startswith("Экран «Мой архив»")
-    assert {"✏️ Текст", "🖼 Картинка", "🔘 Кнопки экрана"} <= set(admin.buttons())
+    assert {"✏️ Текст", "🖼 Медиа", "🔘 Кнопки экрана"} <= set(admin.buttons())
     await admin.press("🔘 Кнопки экрана")
     assert "⚙️ Стрелка вправо" in admin.buttons()  # a button the bot builds itself
     await admin.press("⚙️ Стрелка вправо")
