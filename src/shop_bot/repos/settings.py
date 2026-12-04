@@ -15,6 +15,18 @@ DEFAULTS: dict[str, str] = {
     "video_min": "1",
     "video_max": "50",
     "invoice_minutes": "60",
+    # Premium videos (services/premium.py). 0 stops every new hold: clients see «раскуплено», the
+    # copies already held or paid are still given. A CryptoBot invoice of a premium video lives
+    # `premium_hold_minutes`; the defaults of a new draft offer are 0 until the owner sets them.
+    # A buyer with `premium_hold_strikes` holds ended unpaid in a day waits (0: no pause); the sale
+    # notices to the admins are `premium_notify_sales`.
+    "premium_sales": "1",
+    "premium_hold_minutes": "15",
+    "premium_notify_sales": "1",
+    "premium_hold_strikes": "3",
+    "premium_default_price_stars": "0",
+    "premium_default_price_cents": "0",
+    "premium_default_stock": "0",
     "game_try_price_cents": "50",
     "game_try_price_stars": "25",
     "luck_reminder_enabled": "1",

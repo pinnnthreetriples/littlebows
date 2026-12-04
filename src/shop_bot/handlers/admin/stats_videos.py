@@ -31,8 +31,8 @@ from shop_bot.services.render import Rendered, Rows
 
 SECTION = "st_vid"
 # The source filter: its name and the order source it picks (None: all).
-FILTERS = {"a": "Все", "b": "Покупки", "p": "Призы", "g": "Подарки"}
-SOURCES = {"a": None, "b": "video", "p": "game", "g": "gift"}
+FILTERS = {"a": "Все", "b": "Покупки", "p": "Призы", "g": "Подарки", "m": "Премиум"}
+SOURCES = {"a": None, "b": "video", "p": "game", "g": "gift", "m": "premium"}
 GIFT_NOTE = "Подарки админа отправляются сразу и в очереди доставки не бывают."
 DETAIL_HEAD = "🔍 Подробно\nНомер строки открывает заказ."
 

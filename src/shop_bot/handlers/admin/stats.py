@@ -22,7 +22,12 @@ PERIODS = {"today": "Сегодня", "yday": "Вчера", "d7": "7 дней", 
 DAYS_BACK = {"today": 0, "yday": 1, "d7": 6, "d30": 29}
 # Five buttons in one row are too narrow on a phone: the days, then the longer periods.
 PERIOD_ROWS = (("today", "yday"), ("d7", "d30", "all"))
-GOODS = (("video", "🎬 Видео"), ("full_access", "💎 Полный доступ"), ("game_tries", "🍀 Попытки"))
+GOODS = (
+    ("video", "🎬 Видео"),
+    ("full_access", "💎 Полный доступ"),
+    ("game_tries", "🍀 Попытки"),
+    ("premium", "💎 Премиум"),
+)
 SOURCES_SHOWN = 5
 LEGEND = "🆕 новые"
 

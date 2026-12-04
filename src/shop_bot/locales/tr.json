@@ -20,7 +20,9 @@
     "tries": "🎟 Oyun hakları\n\nHer gün her oyunda bir ücretsiz hak vardır; Moskova saatiyle 00:00'da yenilenir. Satın alınan haklar her oyunda geçerlidir ve süresi dolmaz.\n\nKaç hak satın almak istiyorsunuz?",
     "tries_bought": "✅ Haklar hesabınıza eklendi!",
     "luck_reminder": "🍀 Ücretsiz hakkınız yeniden kullanılabilir",
-    "wheel_spin": "🎡 Çarkıfelek"
+    "wheel_spin": "🎡 Çarkıfelek",
+    "premium_bought": "✅ Satın aldığınız için teşekkürler! Premium video zaten sohbette.",
+    "premium_oversold": "Kopyalar tükendi. Lütfen destekle iletişime geçin."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -209,6 +211,12 @@
     "🎉 Выпало: {name}": "🎉 Kazandınız: {name}",
     "😔 Пусто. В следующий раз повезёт!": "😔 Boş. Bir dahaki sefere şansınız yaver gider!",
     "📩 Видео придут вам в личные сообщения.": "📩 Videolar özel mesajlarınıza gelecek.",
-    "🔥 Бонус за серию дней: +{count}": "🔥 Seri bonusu: +{count}"
+    "🔥 Бонус за серию дней: +{count}": "🔥 Seri bonusu: +{count}",
+    "Это премиум-видео сейчас недоступно.": "Bu premium video şu anda mevcut değil.",
+    "Последнюю копию только что купили или оплачивают. Загляните позже.": "Son kopya az önce satın alındı veya ödeniyor. Daha sonra tekrar bakın.",
+    "Это видео уже у вас: оно в разделе «Мой архив».": "Bu videoya zaten sahipsiniz: «Arşivim» bölümünde.",
+    "Премиум-видео продаются только в Telegram.": "Premium videolar yalnızca Telegram'da satılır.",
+    "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Bir günde çok fazla ödenmemiş rezervasyon var. Lütfen daha sonra tekrar deneyin.",
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Sizin için zaten bir kopya ayrıldı. Önceki faturayı ödeyin veya rezervasyonun bitmesini bekleyin."
   }
 }

@@ -83,7 +83,13 @@ class VideoStarterRepo:
         plan = await self.session.get(VideoStarterPlan, user_id, populate_existing=True)
         if plan is not None:
             return await self._planned(plan)
-        allocated = select(VideoIssue.id).where(VideoIssue.user_id == user_id).exists()
+        # A premium copy is not "a video the buyer already got": it does not end the beginners' offer.
+        allocated = (
+            select(VideoIssue.id)
+            .join(VideoLink, VideoLink.id == VideoIssue.link_id)
+            .where(VideoIssue.user_id == user_id, ~premium())
+            .exists()
+        )
         ordered = (
             select(Order.id)
             .where(Order.user_id == user_id, Order.source.in_(("video", "game", "gift")))

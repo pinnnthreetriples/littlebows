@@ -20,7 +20,9 @@
     "tries": "🎟 Tentativi di gioco\n\nOgni giorno ogni gioco ha un tentativo gratuito; si rinnova alle 00:00 ora di Mosca. I tentativi acquistati valgono per qualsiasi gioco e non scadono.\n\nQuanti tentativi vuoi acquistare?",
     "tries_bought": "✅ Tentativi accreditati!",
     "luck_reminder": "🍀 Il tuo tentativo gratuito è di nuovo disponibile",
-    "wheel_spin": "🎡 Ruota della fortuna"
+    "wheel_spin": "🎡 Ruota della fortuna",
+    "premium_bought": "✅ Grazie per l'acquisto! Il video premium è già nella chat.",
+    "premium_oversold": "Le copie sono esaurite. Contatta il supporto."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Indietro",
@@ -209,6 +211,12 @@
     "🎉 Выпало: {name}": "🎉 Hai vinto: {name}",
     "😔 Пусто. В следующий раз повезёт!": "😔 Vuoto. Andrà meglio la prossima volta!",
     "📩 Видео придут вам в личные сообщения.": "📩 I video arriveranno nei tuoi messaggi privati.",
-    "🔥 Бонус за серию дней: +{count}": "🔥 Bonus serie: +{count}"
+    "🔥 Бонус за серию дней: +{count}": "🔥 Bonus serie: +{count}",
+    "Это премиум-видео сейчас недоступно.": "Questo video premium non è disponibile al momento.",
+    "Последнюю копию только что купили или оплачивают. Загляните позже.": "L'ultima copia è appena stata acquistata o è in fase di pagamento. Riprova più tardi.",
+    "Это видео уже у вас: оно в разделе «Мой архив».": "Hai già questo video: si trova in «Il mio archivio».",
+    "Премиум-видео продаются только в Telegram.": "I video premium sono in vendita solo su Telegram.",
+    "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Troppe prenotazioni non pagate in un giorno. Riprova più tardi.",
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Una copia è già riservata per te. Paga la fattura precedente o attendi la fine della prenotazione."
   }
 }

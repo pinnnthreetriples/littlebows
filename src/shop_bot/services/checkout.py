@@ -17,6 +17,7 @@ from shop_bot.payments.provider import CryptoProvider
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.invoice_hold import fail, hold, lifetime
 from shop_bot.services.lifetime import expiry, time_left, utc_now
 from shop_bot.services.payables import Payable, Price, price_of
 from shop_bot.services.promo import USED_UP, consume, refusal
@@ -168,6 +169,29 @@ async def _open_at_provider(
     return opened.external_id, opened.pay_url
 
 
+def _new_invoice(
+    user_id: int, kind: str, item: int, method: str, price: Price, minutes: int
+) -> Invoice:
+    return Invoice(
+        user_id=user_id,
+        kind=kind,
+        item=item,
+        method=method,
+        cents=price.cents,
+        stars=price.stars,
+        discount_pct=price.discount.percent,
+        promo_code=price.discount.code,
+        expires_at=expiry(minutes),
+    )
+
+
+async def _issue(uow: Uow, invoice: Invoice) -> Invoice:
+    await uow.invoices.add(invoice)
+    # Commit before the provider call: an open write would hold SQLite's lock until it answers.
+    await uow.commit()
+    return invoice
+
+
 async def open_invoice(
     uow: Uow,
     config: Settings,
@@ -192,28 +216,15 @@ async def open_invoice(
     if twin is not None:
         return twin
     released = await _release_oldest(uow, user_id)
-    minutes = await uow.settings.get_int("invoice_minutes")
-    invoice = Invoice(
-        user_id=user_id,
-        kind=kind,
-        item=item,
-        method=method,
-        cents=price.cents,
-        stars=price.stars,
-        discount_pct=price.discount.percent,
-        promo_code=price.discount.code,
-        expires_at=expiry(minutes),
-    )
-    await uow.invoices.add(invoice)
-    # Commit before the provider call: an open write would hold SQLite's lock until it answers.
-    await uow.commit()
+    minutes = await lifetime(uow, kind, method)
+    invoice = await _issue(uow, _new_invoice(user_id, kind, item, method, price, minutes))
+    await hold(uow, invoice)
     try:
         invoice.external_id, invoice.pay_url = await _open_at_provider(
             client, invoice, payable, minutes
         )
     except PaymentError as error:
-        invoice.status = "failed"
-        await uow.commit()
+        await fail(uow, invoice)
         raise Notice(t("Не удалось создать счёт. Попробуйте через минуту.")) from error
     await uow.commit()
     await _delete_at_provider(uow, config, released)  # best effort: a failure keeps them polled

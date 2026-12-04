@@ -28,7 +28,12 @@ TITLES = {
 # The steps grouped as the screen shows them; the payers' kinds follow «Оплатили».
 ACTIONS = ("free", "bonus", "bought", "bill", "paid")
 LATER = ("day1", "week", "block")
-KINDS = {"video": "🎬 видео", "full_access": "💎 доступ", "game_tries": "🍀 попытки"}
+KINDS = {
+    "video": "🎬 видео",
+    "full_access": "💎 доступ",
+    "game_tries": "🍀 попытки",
+    "premium": "💎 премиум",
+}
 NO_ARROW = ("block",)  # a state as of now, not a thing done: nothing to compare
 COMPARED = {"today": "к вчера", "yday": "к позавчера", "d7": "к прошлым 7 дням"}
 COMPARED["d30"] = "к прошлым 30 дням"

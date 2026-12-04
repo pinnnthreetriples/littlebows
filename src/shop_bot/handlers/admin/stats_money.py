@@ -30,16 +30,16 @@ from shop_bot.repos.stats import Money
 from shop_bot.services.render import Rendered, Rows
 
 SECTION = "st_cash"
-SIGNS = {"video": "🎬", "full_access": "💎", "game_tries": "🍀"}
-KINDS = {"a": None, "v": "video", "f": "full_access", "t": "game_tries"}
-TABS = {"a": "Все", "v": "🎬 Видео", "f": "💎 Доступ", "t": "🍀 Попытки"}
+SIGNS = {"video": "🎬", "full_access": "💎", "game_tries": "🍀", "premium": "💎"}
+KINDS = {"a": None, "v": "video", "f": "full_access", "t": "game_tries", "p": "premium"}
+TABS = {"a": "Все", "v": "🎬 Видео", "f": "💎 Доступ", "t": "🍀 Попытки", "p": "💎 Премиум"}
 
 
 def pay_line(row: PayRow, tz: ZoneInfo) -> str:
     """«💵 ⭐ 80 Stars 🎬 ×3 👤 @ник 🕐 14.11 12:44»."""
     pay = row.pay
     what = SIGNS.get(pay.kind, pay.kind)
-    if pay.kind != "full_access" and pay.item:
+    if pay.kind not in ("full_access", "premium") and pay.item:
         what += f" ×{pay.item}"
     return f"💵 {pay_text(pay)} {what} 👤 {person(row.who)} {when(row.at, tz)}"
 

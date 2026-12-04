@@ -15,6 +15,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.uow import Uow
 from shop_bot.services.notify import to_admins, who
+from shop_bot.services.purchases import KINDS
 
 logger = logging.getLogger(__name__)
 ATTEMPTS = 3  # the payment may be settled between our read and our UPDATE: read again
@@ -63,8 +64,16 @@ async def _close_invoice(uow: Uow, refund: RefundedPayment, payment: StarsPaymen
         if invoice.order_id:
             await uow.deliveries.cancel(invoice.order_id)
         await uow.promos.release(invoice.id)  # a refunded purchase does not use up a promo code
+        release = KINDS[invoice.kind].release
+        if release is not None:
+            await release(uow, invoice)  # a limited copy goes back to its edition
         outcome = "оставшаяся выдача остановлена" if invoice.order_id else "товар не выдан"
         return f"↩️ {_head(refund)}. Счёт №{invoice.id} закрыт, покупатель {buyer}: {outcome}."
+    if invoice.kind == "premium" and await uow.premium.settle_owed(invoice.id):
+        return (
+            f"↩️ {_head(refund)}. Счёт №{invoice.id}, покупатель {buyer}: копия не выдавалась, "
+            "возврат закрыт, напоминания остановлены."
+        )
     return (
         f"⚠️ {_head(refund)}. Счёт №{invoice.id} уже выдан покупателю {buyer} "
         f"({invoice.status}): товар забрать нельзя."

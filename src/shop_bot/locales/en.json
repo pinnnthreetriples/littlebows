@@ -20,7 +20,9 @@
     "tries": "🎟 Game tries\n\nEvery day each game has one free try; it renews at 00:00 Moscow time. Bought tries work in any game and never expire.\n\nHow many tries do you want to buy?",
     "tries_bought": "✅ Tries added!",
     "luck_reminder": "🍀 Your free try is available again",
-    "wheel_spin": "🎡 Wheel of Fortune"
+    "wheel_spin": "🎡 Wheel of Fortune",
+    "premium_bought": "✅ Thank you for your purchase! The premium video is already in the chat.",
+    "premium_oversold": "The copies are sold out. Please contact support."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -209,6 +211,12 @@
     "🎉 Выпало: {name}": "🎉 You won: {name}",
     "😔 Пусто. В следующий раз повезёт!": "😔 Empty. Better luck next time!",
     "📩 Видео придут вам в личные сообщения.": "📩 The videos will arrive in your direct messages.",
-    "🔥 Бонус за серию дней: +{count}": "🔥 Streak bonus: +{count}"
+    "🔥 Бонус за серию дней: +{count}": "🔥 Streak bonus: +{count}",
+    "Это премиум-видео сейчас недоступно.": "This premium video is not available right now.",
+    "Последнюю копию только что купили или оплачивают. Загляните позже.": "The last copy has just been bought or is being paid for. Check back later.",
+    "Это видео уже у вас: оно в разделе «Мой архив».": "You already have this video: it is in «My archive».",
+    "Премиум-видео продаются только в Telegram.": "Premium videos are sold in Telegram only.",
+    "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Too many unpaid reservations in a day. Please try again later.",
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "A copy is already reserved for you. Pay the earlier invoice or wait until the reservation ends."
   }
 }

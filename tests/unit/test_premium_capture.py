@@ -41,7 +41,8 @@ async def test_a_new_premium_post_is_premium_and_told_without_the_archive_counte
     texts = await deliver(sessionmaker, message(PREMIUM, 7, "p7"))
     assert texts and all(
         text == "💎 Новое премиум-видео из «Премиум» (пост №7) добавлено, "
-        "в обычную продажу оно не попадает."
+        "в обычную продажу оно не попадает. "
+        "Черновик выпуска создан: задайте цену и тираж в «Видео › Премиум»."
         for text in texts
     )
     assert await roles(sessionmaker) == {url(PREMIUM, 7): ("premium", True)}
