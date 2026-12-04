@@ -9,6 +9,7 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterSlot
 from shop_bot.db.models.videos import VideoAlias, VideoIssue, VideoLink
 from shop_bot.repos.video_aliases import matching, remember
+from shop_bot.repos.video_roles import absorb
 from shop_bot.repos.video_source_index import PostOwnership, SourceIndex
 from shop_bot.services.channel_posts import make_channel_post_url
 
@@ -102,6 +103,6 @@ async def _merge(session: AsyncSession, survivor: VideoLink, duplicate: VideoLin
         if getattr(survivor, attribute) is None:
             setattr(survivor, attribute, getattr(duplicate, attribute))
     survivor.active = survivor.active or duplicate.active
-    survivor.starter_only = survivor.starter_only or duplicate.starter_only
+    await absorb(session, survivor, duplicate)
     duplicate.active = False
     duplicate.url = f"retired:{duplicate.id}:{duplicate.url}"[:512]

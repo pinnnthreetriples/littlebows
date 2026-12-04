@@ -8,12 +8,13 @@ from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.video_aliases import normalize, remember, targets
-from shop_bot.repos.video_capture import capture
+from shop_bot.repos.video_capture import CaptureResult, capture, capture_post
+from shop_bot.repos.video_channel_sources import classify_sources
 from shop_bot.repos.video_discord import capture as capture_discord
-from shop_bot.repos.video_discord import deliverable, retire
+from shop_bot.repos.video_discord import retire
 from shop_bot.repos.video_history import received
 from shop_bot.repos.video_removal import protect_starter_items
-from shop_bot.repos.video_starter import classify_sources
+from shop_bot.repos.video_roles import PremiumRemovalBlocked, ordinary, premium
 from shop_bot.services.channel_posts import ChannelVideo
 from shop_bot.services.discord_archive import DiscordVideo
 from shop_bot.services.identity import Platform, platform_of
@@ -25,6 +26,9 @@ class VideoRepo:
 
     async def capture(self, post: ChannelVideo) -> bool:
         return await capture(self.session, post)
+
+    async def capture_post(self, post: ChannelVideo) -> CaptureResult:
+        return await capture_post(self.session, post)
 
     async def capture_discord(self, video: DiscordVideo) -> bool:
         return await capture_discord(self.session, video)
@@ -42,14 +46,17 @@ class VideoRepo:
         stmt = (
             select(func.count())
             .select_from(VideoLink)
-            .where(
-                VideoLink.active.is_(True),
-                VideoLink.starter_only.is_(False),
-                deliverable(platform),
-            )
+            .where(VideoLink.active.is_(True), ordinary(platform))
         )
         if user_id is not None:
             stmt = stmt.where(VideoLink.id.not_in(_pending_starter_ids(user_id)))
+        return int(await self.session.scalar(stmt) or 0)
+
+    async def premium_count(self) -> int:
+        """Active premium videos: counted apart from every ordinary pool."""
+        stmt = (
+            select(func.count()).select_from(VideoLink).where(VideoLink.active.is_(True), premium())
+        )
         return int(await self.session.scalar(stmt) or 0)
 
     async def uncached_posts(self) -> int:
@@ -115,6 +122,10 @@ class VideoRepo:
         await self.session.execute(update(User).where(User.id == 0).values(id=User.id))
         known = await targets(self.session, urls)
         link_ids = {link.id for link in known.values()}
+        held = select(func.count()).select_from(VideoLink)
+        held = held.where(VideoLink.id.in_(link_ids), VideoLink.active.is_(True), premium())
+        if count := int(await self.session.scalar(held) or 0):
+            raise PremiumRemovalBlocked(count)
         await protect_starter_items(self.session, link_ids)
         result = await self.session.execute(
             update(VideoLink)
@@ -139,8 +150,7 @@ class VideoRepo:
             select(VideoLink)
             .where(
                 VideoLink.active.is_(True),
-                VideoLink.starter_only.is_(False),
-                deliverable(platform),
+                ordinary(platform),
                 VideoLink.id.not_in(had),
                 VideoLink.id.not_in(_pending_starter_ids(user_id)),
             )
@@ -160,8 +170,7 @@ class VideoRepo:
                 .join(seen, seen.c.link_id == VideoLink.id)
                 .where(
                     VideoLink.active.is_(True),
-                    VideoLink.starter_only.is_(False),
-                    deliverable(platform),
+                    ordinary(platform),
                     VideoLink.id.not_in(_pending_starter_ids(user_id)),
                 )
                 .order_by(seen.c.last)

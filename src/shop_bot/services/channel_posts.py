@@ -8,9 +8,11 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
 
+from shop_bot.services.entities import dump_entities
 from shop_bot.services.errors import Notice
 
 CHANNEL_KEY = "video_channel_id"
+PREMIUM_CHANNEL = "video_premium_channel"
 
 
 @dataclass(frozen=True)
@@ -21,6 +23,8 @@ class ChannelVideo:
     file_id: str
     unique_id: str
     kind: str
+    caption: str = ""
+    caption_entities: tuple[dict, ...] = ()
 
 
 TG_PRIVATE_POST = re.compile(r"^https?://t\.me/c/(\d+)/(\d+)/?$", re.IGNORECASE)
@@ -120,6 +124,25 @@ def is_channel_video(message: Message) -> bool:
             return True
         return any(name.endswith(ext) for ext in VIDEO_SUFFIXES)
     return False
+
+
+def channel_video(
+    message: Message, chat_id: int, message_id: int, username: str | None
+) -> ChannelVideo | None:
+    """The video of a channel post, or of a forward of one, with the caption it was posted with."""
+    media = message.video or message.document
+    if media is None or not is_channel_video(message):
+        return None
+    return ChannelVideo(
+        chat_id,
+        message_id,
+        username,
+        media.file_id,
+        media.file_unique_id,
+        "video" if message.video else "document",
+        getattr(message, "caption", None) or "",
+        tuple(dump_entities(getattr(message, "caption_entities", None))),
+    )
 
 
 async def resolve_channel_urls(

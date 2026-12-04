@@ -31,7 +31,7 @@ async def test_distinct_public_asset_with_only_source_provenance_is_editable(fil
             url=NUMERIC, file_id="numeric-file", file_unique_id="numeric-unique", media_kind="video"
         )
         unrelated = VideoLink(
-            url="https://t.me/unrelated/17", starter_only=True, file_unique_id="unrelated"
+            url="https://t.me/unrelated/17", channel_role="starter", file_unique_id="unrelated"
         )
         for link in (public, numeric, unrelated):
             uow.add(link)

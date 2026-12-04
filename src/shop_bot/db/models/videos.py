@@ -1,9 +1,11 @@
 from datetime import datetime
 
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from shop_bot.db.base import Base
+
+ROLES = ("regular", "starter", "premium")
 
 
 class VideoLink(Base):
@@ -17,11 +19,22 @@ class VideoLink(Base):
     # Облака»: the next import skips what it already has.
     cloud_path: Mapped[str | None] = mapped_column(String(1024), unique=True, index=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    # Which pool the video belongs to; written only through repos/video_roles.py.
+    channel_role: Mapped[str] = mapped_column(
+        String(8), default="regular", server_default="regular"
+    )
+    # Fail-closed mirror of `channel_role != 'regular'`: code from before roles never sees a
+    # premium or a starter video as an ordinary one.
     starter_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     file_id: Mapped[str | None] = mapped_column(String(512))
     file_unique_id: Mapped[str | None] = mapped_column(String(128), index=True)
     media_kind: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    @validates("channel_role")
+    def _mirror_role(self, _key: str, value: str) -> str:
+        self.starter_only = value != ROLES[0]
+        return value
 
 
 class VideoAlias(Base):

@@ -3,11 +3,13 @@
 import logging
 
 from aiogram import Bot, F, Router
-from aiogram.types import Message
+from aiogram.types import Chat, Message
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
-from shop_bot.services.channel_posts import ChannelVideo, is_channel_video
+from shop_bot.repos.video_capture import CaptureResult
+from shop_bot.repos.video_roles import PREMIUM
+from shop_bot.services.channel_posts import channel_video, is_channel_video
 from shop_bot.services.notify import to_admins
 
 logger = logging.getLogger(__name__)
@@ -21,43 +23,69 @@ def register(root: Router) -> None:
 
 
 async def on_channel_post(message: Message, uow: Uow, bot: Bot, config: Settings) -> None:
-    """When a video is posted to a connected channel, saves its link into the archive."""
+    """When a video is posted to a connected channel, saves it under that channel's role."""
     chat = message.chat
     if not chat or not is_channel_video(message):
         return
     await uow.commit()
-    if not await uow.video_channels.accepts(chat.id, chat.username):
+    if await uow.video_channels.route(chat.id, chat.username) is None:
         await uow.commit()
         return
-
-    media = message.video or message.document
-    if media is None:
+    video = channel_video(message, chat.id, message.message_id, chat.username)
+    if video is None:
         return
-    added = await uow.videos.capture(
-        ChannelVideo(
-            chat.id,
-            message.message_id,
-            chat.username,
-            media.file_id,
-            media.file_unique_id,
-            "video" if message.video else "document",
-        )
-    )
+    result = await uow.videos.capture_post(video)
     await uow.commit()
-    if added:
-        await uow.commit()
-        count = await uow.videos.count()
-        title = chat.title or str(chat.id)
-        logger.info(
-            "Captured video from channel %s: message %s (archive: %s)",
-            chat.id,
-            message.message_id,
-            count,
+    if result.skipped:
+        return
+    title = chat.title or str(chat.id)
+    if result.blocked:
+        await to_admins(uow, bot, config, _held_back(title, message.message_id))
+    elif result.role == PREMIUM:
+        await _premium_post(uow, bot, config, chat, message.message_id, result)
+    elif result.created:
+        await _archive_post(uow, bot, config, chat, message.message_id)
+
+
+async def _premium_post(
+    uow: Uow, bot: Bot, config: Settings, chat: Chat, message_id: int, result: CaptureResult
+) -> None:
+    """A premium video never reaches the ordinary archive or its counters.
+
+    Creating the draft release of this video belongs here; edits of a known post and reposts of a
+    file that is already premium change nothing, so they stay silent."""
+    if not (result.created or result.promoted):
+        return
+    logger.info("Premium video from channel %s: message %s", chat.id, message_id)
+    text = (
+        f"💎 Новое премиум-видео из «{chat.title or chat.id}» (пост №{message_id}) добавлено, "
+        "в обычную продажу оно не попадает."
+    )
+    if result.promoted:
+        text += (
+            "\n⚠️ Этот файл уже был в обычном архиве: он стал премиум и ушёл из обычной продажи. "
+            "Уже выданные покупателям копии сохранены."
         )
-        await to_admins(
-            uow,
-            bot,
-            config,
-            f"🎬 Новое видео из канала «{title}» добавлено в архив (пост №{message.message_id}). "
-            f"Обычный архив: {count}. Первые видео настраиваются отдельно в админке.",
-        )
+    await to_admins(uow, bot, config, text)
+
+
+def _held_back(title: str, message_id: int) -> str:
+    return (
+        f"⚠️ Видео из премиум-канала «{title}» (пост №{message_id}) стоит в подборке новичков: "
+        "роль не изменена, выпуск не создан. Уберите его из подборки и повторите."
+    )
+
+
+async def _archive_post(uow: Uow, bot: Bot, config: Settings, chat: Chat, message_id: int) -> None:
+    count = await uow.videos.count()
+    title = chat.title or str(chat.id)
+    logger.info(
+        "Captured video from channel %s: message %s (archive: %s)", chat.id, message_id, count
+    )
+    await to_admins(
+        uow,
+        bot,
+        config,
+        f"🎬 Новое видео из канала «{title}» добавлено в архив (пост №{message_id}). "
+        f"Обычный архив: {count}. Первые видео настраиваются отдельно в админке.",
+    )
