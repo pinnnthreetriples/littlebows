@@ -4,10 +4,12 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.premium import PremiumOffer
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterSlot
 from shop_bot.db.models.videos import VideoAlias, VideoIssue, VideoLink
+from shop_bot.repos.premium_merge import conflict
 from shop_bot.repos.video_aliases import matching, remember
 from shop_bot.repos.video_roles import absorb
 from shop_bot.repos.video_source_index import PostOwnership, SourceIndex
@@ -49,8 +51,8 @@ async def _bind(
         )
         for duplicate in links[1:]:
             old_url = duplicate.url
-            await _merge(session, survivor, duplicate)
-            index.merge(survivor, duplicate, old_url)
+            if await _merge(session, survivor, duplicate):
+                index.merge(survivor, duplicate, old_url)
         for url in urls:
             index.remember(url, survivor.id, channel)
         # Keep the original URL and all reserved delivery snapshots intact.
@@ -93,9 +95,19 @@ async def belongs_elsewhere(session: AsyncSession, channel: str, url: str) -> bo
     return owners is not None and owners != {channel}
 
 
-async def _merge(session: AsyncSession, survivor: VideoLink, duplicate: VideoLink) -> None:
+async def _merge(session: AsyncSession, survivor: VideoLink, duplicate: VideoLink) -> bool:
+    """Merges the duplicate into the survivor; False when two premium offers forbid it."""
+    if await conflict(session, survivor.id, duplicate.id):
+        return False
     await remember(session, {duplicate.url: survivor.id})
-    for model in (VideoIssue, VideoDelivery, VideoAlias, VideoStarterItem, VideoStarterSlot):
+    for model in (
+        VideoIssue,
+        VideoDelivery,
+        VideoAlias,
+        VideoStarterItem,
+        VideoStarterSlot,
+        PremiumOffer,
+    ):
         await session.execute(
             update(model).where(model.link_id == duplicate.id).values(link_id=survivor.id)
         )
@@ -106,3 +118,4 @@ async def _merge(session: AsyncSession, survivor: VideoLink, duplicate: VideoLin
     await absorb(session, survivor, duplicate)
     duplicate.active = False
     duplicate.url = f"retired:{duplicate.id}:{duplicate.url}"[:512]
+    return True

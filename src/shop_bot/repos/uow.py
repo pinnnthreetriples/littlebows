@@ -13,6 +13,7 @@ from shop_bot.repos.notices import NoticeRepo
 from shop_bot.repos.order_card import OrderCardRepo
 from shop_bot.repos.order_lists import OrderListRepo
 from shop_bot.repos.orders import OrderRepo
+from shop_bot.repos.premium import PremiumRepo
 from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.repeat import RepeatRepo
 from shop_bot.repos.screens import ScreenRepo
@@ -55,6 +56,7 @@ class Uow:
         self.video_channels = VideoChannelsRepo(session)
         self.deliveries = VideoDeliveryRepo(session)
         self.tariffs = TariffRepo(session)
+        self.premium = PremiumRepo(session)
         self._after_commit: list[Callable[[], None]] = []
 
     def after_commit(self, action: Callable[[], None]) -> None:

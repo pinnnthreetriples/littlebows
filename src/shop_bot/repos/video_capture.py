@@ -4,10 +4,12 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.premium import PremiumOffer
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterSlot
 from shop_bot.db.models.videos import VideoAlias, VideoIssue, VideoLink
+from shop_bot.repos.premium_merge import conflict
 from shop_bot.repos.video_aliases import matching, normalize, remember
 from shop_bot.repos.video_channel_sources import classify_sources
 from shop_bot.repos.video_roles import PREMIUM, absorb, role_of, strongest
@@ -23,7 +25,8 @@ class CaptureResult:
 
     `created`: a new video. `skipped`: the post replaced the media of a known post and was
     ignored. `promoted`: a file that was in the ordinary archive became premium. `blocked`: the
-    channel asked for premium but a beginners' plan holds the file, so its role did not change."""
+    channel asked for premium but a beginners' plan holds the file, so its role did not change.
+    `conflict`: a copy of the file that has its own premium offer was not merged into this one."""
 
     link_id: int | None
     created: bool
@@ -31,6 +34,7 @@ class CaptureResult:
     skipped: bool = False
     promoted: bool = False
     blocked: bool = False
+    conflict: bool = False
 
 
 async def capture(session: AsyncSession, post: ChannelVideo) -> bool:
@@ -63,8 +67,7 @@ async def capture_post(session: AsyncSession, post: ChannelVideo) -> CaptureResu
         await session.flush()
     await remember(session, {row.url: link.id for row in matches})
     await remember(session, {source: link.id for source in aliases}, channel_id=str(post.chat_id))
-    for duplicate in matches[1:]:
-        await _retire(session, duplicate, link.id)
+    kept_apart = [d for d in matches[1:] if not await _retire(session, d, link.id)]
     await session.flush()
     if normalize(link.url) in {normalize(alias) for alias in aliases}:
         link.url = url
@@ -79,6 +82,7 @@ async def capture_post(session: AsyncSession, post: ChannelVideo) -> CaptureResu
         role_of(link),
         promoted=bool(matches) and before != PREMIUM and role_of(link) == PREMIUM,
         blocked=link.id in outcome.blocked,
+        conflict=bool(kept_apart),
     )
 
 
@@ -102,9 +106,22 @@ async def _known(
     return matches, replaced
 
 
-async def _retire(session: AsyncSession, duplicate: VideoLink, survivor_id: int) -> None:
+async def _retire(session: AsyncSession, duplicate: VideoLink, survivor_id: int) -> bool:
+    """Merges the duplicate into the survivor; False when two offers forbid it."""
+    if await conflict(session, survivor_id, duplicate.id):
+        logger.warning(
+            "Videos %s and %s both have a premium offer: not merged", survivor_id, duplicate.id
+        )
+        return False
     survivor = await session.get(VideoLink, survivor_id)
-    for model in (VideoIssue, VideoDelivery, VideoAlias, VideoStarterItem, VideoStarterSlot):
+    for model in (
+        VideoIssue,
+        VideoDelivery,
+        VideoAlias,
+        VideoStarterItem,
+        VideoStarterSlot,
+        PremiumOffer,
+    ):
         await session.execute(
             update(model).where(model.link_id == duplicate.id).values(link_id=survivor_id)
         )
@@ -112,3 +129,4 @@ async def _retire(session: AsyncSession, duplicate: VideoLink, survivor_id: int)
         await absorb(session, survivor, duplicate)
     duplicate.active = False
     duplicate.url = f"retired:{duplicate.id}:{duplicate.url}"[:512]
+    return True
