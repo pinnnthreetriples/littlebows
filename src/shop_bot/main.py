@@ -31,6 +31,7 @@ from shop_bot.services.seed import seed
 from shop_bot.services.stars_bot import PREVIOUS, StarsBot, resume_previous
 from shop_bot.services.stars_bot import SETTING as STARS_TOKEN_SETTING
 from shop_bot.services.video_dispatch import forever as dispatch_videos
+from shop_bot.services.widgets.intake import AnswerMiddleware
 from shop_bot.webapp.server import start_webapp
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -48,6 +49,9 @@ def build_dispatcher(
     SLOTS.bind(dp.storage, extract_bot_id(config.bot_token.get_secret_value()))
     middleware = ContextMiddleware(sessionmaker, config)
     dp.message.outer_middleware(middleware)
+    # AnswerMiddleware first: it wraps ContextMiddleware and answers every widget query once.
+    dp.widget_query.outer_middleware(AnswerMiddleware())
+    dp.widget_query.outer_middleware(middleware)
     dp.callback_query.outer_middleware(middleware)
     dp.channel_post.outer_middleware(middleware)
     dp.edited_channel_post.outer_middleware(middleware)
