@@ -81,7 +81,7 @@ async def open_card(
     if not fits(html):
         logger.error("The video widget is too big to send (%s bytes)", len(html.encode()))
         return False
-    count = (await frame(uow)).default()
+    count = (await frame(uow, user_id)).default()
     card = await uow.widgets.create(user_id, chat_id, current(), VERSION, count)
     await (
         uow.commit()

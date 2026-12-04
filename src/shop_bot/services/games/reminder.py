@@ -39,6 +39,8 @@ async def reminder_screen(uow: Uow, url: str, admin: bool = False) -> Rendered:
 
 async def _deliver(uow: Uow, bot: Bot, config: Settings, user_id: int, lang: str | None) -> bool:
     """Sends one reminder. False when Telegram asked to slow down: stop for this tick."""
+    if not await any_playable(uow, user_id):
+        return True
     with using(lang or BASE):
         screen = await reminder_screen(uow, config.webapp_url)
     try:

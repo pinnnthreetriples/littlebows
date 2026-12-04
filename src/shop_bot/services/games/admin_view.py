@@ -24,6 +24,7 @@ from shop_bot.services.games.editor import REMINDER, min_sectors
 from shop_bot.services.games.pool import Pool, within_stock
 from shop_bot.services.games.prize import label_of
 from shop_bot.services.games.roll import gems
+from shop_bot.services.video_starter import capacity
 
 
 def _prize_json(
@@ -45,7 +46,7 @@ def _prize_json(
 async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
     tier = await uow.games.main_tier(game.id)
     prizes = await uow.games.prizes(tier.id)
-    stock = await uow.videos.count()
+    stock = await capacity(uow)
     pool = Pool(prizes, within_stock(prizes, stock))
     total = sum(max(p.weight, 0) for p in pool.drawable)
     everything = sum(max(p.weight, 0) for p in prizes)

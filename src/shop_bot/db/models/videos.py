@@ -17,6 +17,7 @@ class VideoLink(Base):
     # Облака»: the next import skips what it already has.
     cloud_path: Mapped[str | None] = mapped_column(String(1024), unique=True, index=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    starter_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     file_id: Mapped[str | None] = mapped_column(String(512))
     file_unique_id: Mapped[str | None] = mapped_column(String(128), index=True)
     media_kind: Mapped[str | None] = mapped_column(String(16))
@@ -32,6 +33,8 @@ class VideoAlias(Base):
     link_id: Mapped[int] = mapped_column(
         ForeignKey("video_links.id", ondelete="CASCADE"), index=True
     )
+    # The channel verified for this exact post address, independent of its asset identity.
+    channel_id: Mapped[str | None] = mapped_column(String(24), index=True)
 
 
 class VideoIssue(Base):

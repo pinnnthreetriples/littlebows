@@ -5,7 +5,7 @@ import pytest
 from aiogram import Bot
 from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.games import GamePlay
@@ -197,6 +197,16 @@ async def test_last_play_is_the_latest_one(
     played = await (await _post(web, _body(game_id, None))).json()
     last = await (await web.get("/api/plays/last", headers=auth())).json()
     assert last == played and last["product_name"] == "2 видео"
+
+
+async def test_an_old_play_is_not_offered_again_on_entry(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    game_id, _ = await open_game(sessionmaker, prizes=((2, 1),))
+    await _post(web, _body(game_id, None))
+    async with sessionmaker() as session, session.begin():
+        await session.execute(update(GamePlay).values(created_at=datetime(2026, 1, 1)))
+    assert await (await web.get("/api/plays/last", headers=auth())).json() is None
 
 
 async def test_static_index_and_headers(web: TestClient) -> None:

@@ -1,0 +1,67 @@
+"""One starter cursor for purchases, game prizes and admin gifts."""
+
+from shop_bot.db.models.videos import VideoLink
+from shop_bot.repos.uow import Uow
+from shop_bot.services.errors import Notice
+from shop_bot.services.i18n import t
+
+
+async def selection(uow: Uow, user_id: int, count: int) -> tuple[list[VideoLink], int]:
+    links, position = await uow.video_starter.candidate(user_id)
+    chosen = links[:count]
+    if position < 0 or any(not link.active for link in chosen):
+        raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+    if not verified(links):
+        raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+    return links, min(count, len(chosen))
+
+
+async def available(uow: Uow, user_id: int, count: int) -> None:
+    _, starter_count = await selection(uow, user_id, count)
+    stock = await uow.videos.count(user_id)
+    if stock + starter_count < count:
+        if not stock + starter_count:
+            raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+        raise Notice(
+            t(
+                "В архиве доступно {count} видео. Выберите меньшее количество.",
+                count=stock + starter_count,
+            )
+        )
+
+
+async def pick(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
+    # Serialize the snapshot and cursor even when called outside the invoice claim path.
+    await uow.video_starter.lock(user_id)
+    await available(uow, user_id, count)
+    links, starter_count = await selection(uow, user_id, count)
+    ordinary = await uow.videos.pick(user_id, count - starter_count)
+    if len(ordinary) + starter_count != count:
+        raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+    await uow.video_starter.reserve(user_id, links, starter_count)
+    return links[:starter_count] + ordinary
+
+
+def verified(links: list[VideoLink]) -> bool:
+    return (
+        all(v.file_id and v.file_unique_id and v.media_kind in ("video", "document") for v in links)
+        and len({v.id for v in links}) == len(links)
+        and len({v.file_unique_id for v in links}) == len(links)
+    )
+
+
+async def capacity(uow: Uow, user_id: int | None = None) -> int:
+    if user_id is None:
+        ordinary = await uow.videos.count()
+        offer, position = await uow.video_starter.candidate(0)
+        configured = (
+            len(offer) if position >= 0 and verified(offer) and all(v.active for v in offer) else 0
+        )
+        return ordinary + max(configured, await uow.video_starter.pending_capacity())
+    links, position = await uow.video_starter.candidate(user_id)
+    if position < 0 or not verified(links):
+        return 0
+    for n, link in enumerate(links):
+        if not link.active:
+            return n
+    return len(links) + await uow.videos.count(user_id)
