@@ -1,0 +1,44 @@
+<style>
+body{margin:0;padding:14px;font:15px/1.4 system-ui,sans-serif;color:#f1f1f5;background:linear-gradient(#1c1c2e,#26263d)}
+h1{margin:0 0 4px;font-size:20px}
+p{margin:4px 0;font-size:13px;color:#b9b9cc;word-break:break-word}
+.n{margin:10px 0;font-size:28px;font-weight:700;color:#f5c542}
+button{display:block;width:100%;min-height:44px;margin:6px 0;border:0;border-radius:12px;font:600 14px system-ui,sans-serif;color:#1b1b1b;background:#f5c542}
+button.s{color:#f1f1f5;background:#3a3a5c}
+</style>
+<h1>Привет! 👋</h1>
+<p>Тестовый виджет LittleBows. Покупателям не показывается.</p>
+<div class="n"><span id="n">0</span> нажатий</div>
+<button id="b1">Нажать: request</button>
+<button id="b2" class="s">Правка от бота: chat_data</button>
+<button id="b3" class="s">openLink: https</button>
+<button id="b4" class="s">openLink: t.me/$ (счёт)</button>
+<button id="b5" class="s">openTelegramLink: t.me</button>
+<p id="out">Ответа ещё нет</p>
+<p id="cd"></p>
+<script>
+var W = window.TelegramWidget, n = 0;
+function $(id) { return document.getElementById(id); }
+function say(text) { $('out').textContent = text; }
+function bad(e) { say('Ошибка ' + (e && (e.code || e.name)) + ': ' + (e && e.message)); }
+function link() { try { return JSON.parse(W.chatData || '{}').u; } catch (e) { return undefined; } }
+function ask(prefix) {
+  n += 1;
+  $('n').textContent = n;
+  W.request(prefix + n).then(function (r) { say('Ответ бота: ' + r.result); }).catch(bad);
+}
+function changed() { $('cd').textContent = 'chat_data: ' + (W.chatData === null ? 'нет' : W.chatData); }
+$('b1').onclick = function () { ask('hi:'); };
+$('b2').onclick = function () { ask('ed:'); };
+$('b3').onclick = function () {
+  try { W.openLink('https://core.telegram.org/bots/widgets'); } catch (e) { bad(e); }
+};
+$('b4').onclick = function () {
+  try { W.openLink(link() || 'https://t.me/$'); } catch (e) { bad(e); }
+};
+$('b5').onclick = function () {
+  try { W.openTelegramLink(link() || 'https://t.me/telegram'); } catch (e) { bad(e); }
+};
+W.onEvent('chatDataChanged', changed);
+changed();
+</script>

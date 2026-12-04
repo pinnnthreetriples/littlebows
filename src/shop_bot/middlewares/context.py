@@ -2,13 +2,21 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import BaseMiddleware
-from aiogram.types import CallbackQuery, Message, PreCheckoutQuery, TelegramObject, User
+from aiogram.types import (
+    CallbackQuery,
+    Message,
+    PreCheckoutQuery,
+    TelegramObject,
+    User,
+    WidgetQuery,
+)
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.i18n import edit_lang_key, guess, t, using
+from shop_bot.services.widgets.answers import FORBIDDEN, code_answer
 
 Handler = Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]]
 
@@ -55,7 +63,7 @@ class ContextMiddleware(BaseMiddleware):
                 if record is not None and record.banned and not is_admin:
                     if not _settles_payment(event):
                         await _refuse(event)
-                        return None
+                        return code_answer(FORBIDDEN) if isinstance(event, WidgetQuery) else None
                 result = await handler(event, data)
             await uow.commit()
             return result
