@@ -47,11 +47,14 @@ async def test_statistics_screens_are_the_telegram_ones(uow: Uow) -> None:
     assert "t.me/shop_test_bot?start=vk_october" in text_of(main)
     assert isinstance(main, Rendered)
     fits_discord(main)  # the period that is on and «Обновить» used one id twice
-    for section in ("st_cash", "st_vid", "st_game", "st_new", "st_act", "st_promo"):
+    assert "📈 Воронка" in labels(main)
+    for section in ("st_cash", "st_vid", "st_game", "st_new", "st_act", "st_promo", "st_fun"):
         page = await press(uow, owner, cfg, adm(section, "list", 0, 1, "all"))
         assert isinstance(page, Rendered), section
         fits_discord(page)
         assert any("Всего" in label for label in labels(page))
+    funnel = await press(uow, owner, cfg, adm("st_fun", "list", 0, 1, "all"))
+    assert "👥 Пришли 1" in text_of(funnel)  # Bob; the owner is a Discord user
     new = await press(uow, owner, cfg, adm("st_new", "list", 0, 1, "all"))
     assert "@bob" in text_of(new)
     kind = await press(uow, owner, cfg, adm("st_cash", "kind", 0, 1, "all.a"))

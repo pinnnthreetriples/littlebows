@@ -31,6 +31,7 @@ SHARED = (
     "st_new",
     "st_act",
     "st_promo",
+    "st_fun",
     "order",
 )
 for _name in SHARED:

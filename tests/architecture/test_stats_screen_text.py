@@ -6,7 +6,13 @@ from datetime import datetime
 from itertools import product
 from zoneinfo import ZoneInfo
 
-from shop_bot.handlers.admin import delivery_list, stats_games, stats_money, stats_people
+from shop_bot.handlers.admin import (
+    delivery_list,
+    stats_funnel,
+    stats_games,
+    stats_money,
+    stats_people,
+)
 from shop_bot.handlers.admin.admin_lists import PER_PAGE
 from shop_bot.handlers.admin.stats import (
     LEGEND,
@@ -26,6 +32,7 @@ from shop_bot.repos.list_rows import (
     Who,
 )
 from shop_bot.repos.stats import Money
+from shop_bot.services.funnel import Bill, Cohort, Joined, Play, funnel
 from tests.architecture.test_video_screen_text import CLIENT_ID, PAYS, TZ, WHOS
 
 AT = datetime(2026, 11, 14, 9, 44)
@@ -92,6 +99,21 @@ def notes() -> list[str]:
         delivery_list.SENT_NOTE,
         money(Money(80, 250)),
         sources_line([("vk_october", 12), ("tg", 3)]),
+        *funnel_texts(),
+    ]
+
+
+def funnel_texts() -> list[str]:
+    """«📈 Воронка» with payers, empty, and with and without the period before."""
+    joined = Joined(1, AT, True)
+    bills = (Bill(1, "video", "stars", True, AT), Bill(1, "full_access", "heleket", True, AT))
+    full = funnel(Cohort((joined,), (Play(1, AT, "free"),), bills), TZ, AT.date())
+    empty = funnel(Cohort(), TZ, AT.date())
+    return [
+        stats_funnel.funnel_text(period, found, before)
+        for period in PERIODS
+        for found in (full, empty)
+        for before in (full, empty, None)
     ]
 
 
