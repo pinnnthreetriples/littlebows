@@ -176,3 +176,17 @@ async def test_a_forwarded_premium_post_of_a_known_file_warns_about_the_promotio
         uow = Uow(session)
         assert await uow.videos.count() == 0
         assert await uow.videos.premium_count() == 2
+
+
+async def test_replacing_the_main_channel_checks_the_premium_channel_at_once(
+    admin, bot, monkeypatch, sessionmaker
+):
+    patch_chat(bot, monkeypatch)
+    await three_channels(sessionmaker)
+    await open_sources(admin)
+    await admin.press("✏️ Основной")
+    await admin.press("🔁 Заменить канал")
+    await admin.say(PREMIUM)
+    assert "отличный от премиум-канала" in admin.text()
+    async with sessionmaker() as session:
+        assert await Uow(session).settings.get(CHANNEL_KEY) == MAIN

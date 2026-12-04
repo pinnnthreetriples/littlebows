@@ -132,3 +132,40 @@ async def test_a_file_a_buyer_still_needs_from_the_plan_is_not_promoted(sessionm
         result = await uow.videos.capture_post(post(PREMIUM, 2, f"unique-{START}-2"))
         await uow.commit()
         assert result.blocked and result.role == "starter"
+
+
+async def test_a_premium_copy_merged_into_a_file_in_the_starter_slots_makes_it_premium(
+    sessionmaker,
+):
+    await three_channels(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        held = (await uow.video_starter.resolve([url(START, 1)]))[0]
+        copy = VideoLink(url=url(PREMIUM, 7), channel_role="premium", starter_only=True)
+        session.add(copy)
+        await session.flush()
+        await _merge(session, held, copy)
+        assert (held.channel_role, held.starter_only) == ("premium", True)
+        assert await uow.video_starter.inventory() == []
+
+
+async def test_capture_retiring_a_premium_copy_promotes_the_survivor_in_the_slots(sessionmaker):
+    await three_channels(sessionmaker)
+    unique = f"unique-{START}-1"
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        session.add(
+            VideoLink(
+                url=url(PREMIUM, 7),
+                channel_role="premium",
+                starter_only=True,
+                file_unique_id=unique,
+                file_id="copy",
+            )
+        )
+        await uow.commit()
+        result = await uow.videos.capture_post(post(MAIN, 9, unique))
+        await uow.commit()
+        assert result.role == "premium"
+        assert await uow.videos.count() == 1  # only the main channel's own video
+        assert await uow.video_starter.inventory() == []

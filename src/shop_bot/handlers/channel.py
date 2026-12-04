@@ -40,8 +40,11 @@ async def on_channel_post(message: Message, uow: Uow, bot: Bot, config: Settings
     if result.skipped:
         return
     title = chat.title or str(chat.id)
-    if result.blocked and source == PREMIUM:
-        await to_admins(uow, bot, config, _held_back(title, message.message_id))
+    if source == PREMIUM:
+        if result.blocked:
+            await to_admins(uow, bot, config, _held_back(title, message.message_id))
+        else:
+            await _premium_post(uow, bot, config, chat, message.message_id, result)
     elif result.role == PREMIUM:
         await _premium_post(uow, bot, config, chat, message.message_id, result)
     elif result.created:

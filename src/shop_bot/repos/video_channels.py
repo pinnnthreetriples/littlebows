@@ -53,6 +53,10 @@ class VideoChannelsRepo:
         """The role of the channel a post came from, or None for a channel nobody connected."""
         return await route(self.session, chat_id, username)
 
+    async def has_premium(self, channel: str) -> bool:
+        """Whether a channel already holds premium videos, so it cannot be a main or beginners' one."""
+        return bool(channel) and bool(await premium_in(self.session, channel))
+
     async def premium_holding(self) -> PremiumHolding:
         channel = await SettingsRepo(self.session).get(PREMIUM_CHANNEL, fresh=True)
         return await premium_holding(self.session, channel)

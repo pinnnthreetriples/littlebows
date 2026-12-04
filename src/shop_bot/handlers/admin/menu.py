@@ -22,6 +22,7 @@ from shop_bot.repos.span import ALL_TIME
 from shop_bot.repos.video_starter import CHANNEL
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
+from shop_bot.services.identity import is_discord
 from shop_bot.services.render import Rendered, Rows
 
 # (label, section) of the buttons, two to a row.
@@ -44,7 +45,7 @@ async def starter_line(ctx: Ctx) -> list[str]:
 
 async def premium_line(ctx: Ctx) -> list[str]:
     """Premium videos are counted apart from the archive, once there is one."""
-    count = await ctx.uow.videos.premium_count()
+    count = 0 if is_discord(ctx.user_id) else await ctx.uow.videos.premium_count()
     return [f"💎 Премиум-видео: {count}"] if count else []
 
 

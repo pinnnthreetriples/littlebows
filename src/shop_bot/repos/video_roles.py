@@ -100,9 +100,12 @@ async def promote(session: AsyncSession, link: VideoLink, role: str) -> bool:
     return True
 
 
-async def absorb(session: AsyncSession, survivor: VideoLink, duplicate: VideoLink) -> bool:
-    """The survivor of a merge of two copies of one file takes the stronger role of the two."""
-    return await promote(session, survivor, duplicate.channel_role)
+async def absorb(session: AsyncSession, survivor: VideoLink, duplicate: VideoLink) -> None:
+    """The survivor of a merge of two copies of one file takes the stronger role of the two,
+    even when a beginners' plan holds it: a copy that is already premium must not be sold."""
+    if stronger(survivor.channel_role, duplicate.channel_role) != survivor.channel_role:
+        survivor.channel_role = duplicate.channel_role
+        await session.flush()
 
 
 async def _write(session: AsyncSession, role: str, *where: ColumnElement[bool]) -> None:

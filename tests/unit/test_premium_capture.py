@@ -132,3 +132,10 @@ async def test_a_main_channel_post_of_a_held_back_file_does_not_blame_the_premiu
     await three_channels(sessionmaker)
     await deliver(sessionmaker, message(PREMIUM, 9, f"unique-{START}-1"))
     assert await deliver(sessionmaker, message(MAIN, 9, f"unique-{START}-1")) == []
+
+
+async def test_a_premium_channel_post_never_reaches_the_ordinary_archive_notice(sessionmaker):
+    await three_channels(sessionmaker)
+    texts = await deliver(sessionmaker, message(PREMIUM, 21, "unique-brand-new"))
+    assert texts and all("Новое видео" not in text for text in texts)
+    assert any("премиум" in text for text in texts)
