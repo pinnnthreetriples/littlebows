@@ -1,5 +1,5 @@
 """«📊 Статистика»: one compact screen. People and revenue are always shown; under them are the
-sections (revenue, videos, games, new people, promo codes, active people) as buttons with their
+sections (revenue, videos, games, new people, promo codes, active people, the funnel) as buttons with their
 numbers for the period the period buttons pick. A section opens its list (stats_*.py).
 A period is whole days of shop time: «Сегодня» from 00:00, «Вчера» the day before it, «7 дней»
 today and the six days before, «30 дней» today and the twenty-nine before."""
@@ -41,6 +41,16 @@ def span_of(period: str, now: datetime, tz: tzinfo) -> Span:
     today = now.astimezone(tz).date()
     until = midnight(today, tz) if period == "yday" else None
     return Span(midnight(today - timedelta(days=DAYS_BACK[period]), tz), until)
+
+
+def previous_span(period: str, now: datetime, tz: tzinfo) -> Span | None:
+    """The period of the same length just before this one: «Сегодня» → yesterday, «Вчера» →
+    the day before, «7 дней» → the seven days before them; «Всего» has none."""
+    if period not in DAYS_BACK:
+        return None
+    first = now.astimezone(tz).date() - timedelta(days=DAYS_BACK[period])
+    length = 1 if period == "yday" else DAYS_BACK[period] + 1
+    return Span(midnight(first - timedelta(days=length), tz), midnight(first, tz))
 
 
 def period_rows(make: Callable[[str], str], period: str) -> Rows:
@@ -105,6 +115,7 @@ async def _drill_rows(ctx: Ctx, period: str, now: datetime) -> Rows:
             cb(f"🔥 Активные {counts['active']}", drill("st_act", period)),
         ],
         [cb(f"🏷 Промокоды {counts['promo']}", drill("st_promo", period))],
+        [cb("📈 Воронка", drill("st_fun", period))],
     ]
 
 

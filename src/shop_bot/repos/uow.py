@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.discord_users import DiscordUserRepo
+from shop_bot.repos.funnel import FunnelRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
 from shop_bot.repos.game_streak import GameStreakRepo
 from shop_bot.repos.games import GameRepo
@@ -41,6 +42,7 @@ class Uow:
         self.settings = SettingsRepo(session)
         self.stats = StatsRepo(session)
         self.stat_lists = StatsListRepo(session)
+        self.funnel = FunnelRepo(session)
         self.order_lists = OrderListRepo(session)
         self.order_cards = OrderCardRepo(session)
         self.notices = NoticeRepo(session)
