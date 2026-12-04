@@ -7,7 +7,7 @@ from typing import Any
 
 from shop_bot.db.models.premium import PremiumOffer
 from shop_bot.repos.uow import Uow
-from shop_bot.services.i18n import chain, current, is_manual, source_hash
+from shop_bot.services.i18n import BASE, chain, current, is_manual, source_hash
 
 Source = tuple[str, list[dict]]
 Result = dict[str, dict[str, Any]]
@@ -28,6 +28,27 @@ def description_of(offer: PremiumOffer, lang: str | None = None) -> Source:
         if code in texts:
             return texts[code]["text"], list(texts[code]["entities"])
     return offer.description, list(offer.entities)
+
+
+def set_name(offer: PremiumOffer, text: str) -> None:
+    """Saves the name in the language the admin edits: Russian is the offer's own name, another
+    language is the owner's own translation of it."""
+    lang = current()
+    if lang == BASE:
+        offer.name = text
+        return
+    entry = {"text": text, "manual": True, "src": source_hash(offer.name)}
+    offer.names = {**(offer.names or {}), lang: entry}
+
+
+def set_description(offer: PremiumOffer, text: str, entities: list[dict]) -> None:
+    lang = current()
+    if lang == BASE:
+        offer.description, offer.entities = text, entities
+        return
+    src = source_hash(offer.description, offer.entities)
+    entry = {"text": text, "entities": entities, "manual": True, "src": src}
+    offer.texts = {**(offer.texts or {}), lang: entry}
 
 
 async def read_name(uow: Uow, ref: tuple) -> Source | None:

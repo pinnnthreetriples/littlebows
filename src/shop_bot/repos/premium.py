@@ -9,6 +9,7 @@ from shop_bot.db.models.premium import PremiumOffer, PremiumPurchase
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos import premium_alerts as alerts
+from shop_bot.repos import premium_lists as lists
 from shop_bot.repos import premium_stock as stock
 from shop_bot.repos.premium_alerts import Alert
 from shop_bot.repos.premium_stock import Claim
@@ -62,6 +63,26 @@ class PremiumRepo:
     async def left(self, offer: PremiumOffer, now: datetime) -> int:
         return await stock.left(self.session, offer, now)
 
+    async def committed(self, offer_id: int, now: datetime) -> int:
+        return await stock.committed(self.session, offer_id, now)
+
+    async def restock(self, offer_id: int, total: int, now: datetime) -> bool:
+        return await stock.restock(self.session, offer_id, total, now)
+
+    async def add_copies(self, offer_id: int, more: int, limit: int) -> bool:
+        return await stock.add_copies(self.session, offer_id, more, limit)
+
+    async def listed(self) -> list[PremiumOffer]:
+        return await lists.listed(self.session)
+
+    async def counts(self, offer_id: int | None = None) -> dict[str, int]:
+        return await lists.counts(self.session, offer_id)
+
+    async def entries(
+        self, statuses: tuple[str, ...], offer_id: int | None = None, limit: int = 20
+    ) -> list[lists.Entry]:
+        return await lists.entries(self.session, statuses, offer_id, limit)
+
     async def claim(self, wanted: Claim) -> bool:
         return await stock.claim(self.session, wanted)
 
@@ -100,13 +121,14 @@ class PremiumRepo:
         return int(copies), int(revenue)
 
     async def undeliver(self, invoice_id: int, order: Order) -> None:
-        """The video could not be queued: the order is void and the copy is owed back."""
+        """The video could not be queued: the order is void and the copy is owed back. The row
+        keeps the void order: that is how "could not be given" differs from "no copy left"."""
         await self.session.execute(delete(VideoIssue).where(VideoIssue.order_id == order.id))
         order.status = "cancelled"
         await self.session.execute(
             update(PremiumPurchase)
             .where(PremiumPurchase.invoice_id == invoice_id)
-            .values(status="refund_due", order_id=None, expires_at=None)
+            .values(status="refund_due", expires_at=None)
         )
 
     async def settle_owed(self, invoice_id: int) -> bool:

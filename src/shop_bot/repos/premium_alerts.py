@@ -31,6 +31,8 @@ class Alert:
     method: str
     stars: int
     cents: int
+    # A copy owed back because the video could not be queued (not because no copy was left).
+    undelivered: bool = False
 
 
 async def due(session: AsyncSession, now: datetime) -> list[Alert]:
@@ -65,6 +67,7 @@ async def due(session: AsyncSession, now: datetime) -> list[Alert]:
             invoice.method if invoice else "",
             invoice.stars if invoice else 0,
             invoice.cents if invoice else 0,
+            purchase.order_id is not None and purchase.status == "refund_due",
         )
         for purchase, name, user, invoice in rows
     ]

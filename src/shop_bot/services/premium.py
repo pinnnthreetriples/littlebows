@@ -10,7 +10,7 @@ import logging
 from aiogram import Bot
 
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.premium import PremiumOffer
+from shop_bot.db.models.premium import PremiumOffer, PremiumPurchase
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.premium_stock import Claim
 from shop_bot.repos.uow import Uow
@@ -82,7 +82,7 @@ async def deliver(uow: Uow, invoice: Invoice) -> int | None:
     does not try again. A second call for the same invoice changes nothing."""
     known = await uow.premium.purchase_of(invoice.id)
     if known is not None and known.status in ("sold", "refund_due"):
-        return known.order_id
+        return known.order_id if known.status == "sold" else None
     offer = await uow.premium.get(invoice.item)
     link = await uow.videos.get(offer.link_id) if offer is not None else None
     if offer is None or link is None:
@@ -118,11 +118,20 @@ async def deliver(uow: Uow, invoice: Invoice) -> int | None:
     return order.id
 
 
+async def _owed_screen(uow: Uow, purchase: PremiumPurchase) -> str:
+    """The screen of a payment that gave no video, by what went wrong: the video could not be
+    queued, the buyer already has the copy (a second payment), or no copy was left."""
+    if purchase.order_id is not None:
+        return "premium_undelivered"
+    mine = await uow.premium.copy_of(purchase.offer_id, purchase.user_id)
+    return "premium_duplicate" if mine is not None and mine.status == "sold" else "premium_oversold"
+
+
 async def bought_screen(uow: Uow, bot: Bot, invoice: Invoice, admin: bool = False) -> Rendered:
     """What the buyer sees once the invoice is handled: the video, or the way to support."""
     purchase = await uow.premium.purchase_of(invoice.id)
     if purchase is not None and purchase.status == "refund_due":
-        return await compose(uow, "premium_oversold", admin=admin)
+        return await compose(uow, await _owed_screen(uow, purchase), admin=admin)
     order = await uow.orders.get(invoice.order_id) if invoice.order_id else None
     if order is None:
         return await compose(uow, "premium_bought", admin=admin)

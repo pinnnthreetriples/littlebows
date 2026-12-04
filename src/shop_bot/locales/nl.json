@@ -22,7 +22,13 @@
     "luck_reminder": "🍀 Je gratis poging is weer beschikbaar",
     "wheel_spin": "🎡 Rad van fortuin",
     "premium_bought": "✅ Bedankt voor uw aankoop! De premium video staat al in de chat.",
-    "premium_oversold": "De exemplaren zijn uitverkocht. Neem contact op met de support."
+    "premium_oversold": "De exemplaren zijn uitverkocht. Neem contact op met de support.",
+    "premium_list": "💎 Premium video's\n\nKies een uitgave:",
+    "premium_card": "Een exclusieve video in beperkte oplage.",
+    "premium_sold_out": "🔥 Uitverkocht. Alle exemplaren van deze uitgave zijn gekocht.",
+    "premium_owned": "✅ U heeft deze video al: hij staat in «Mijn archief».",
+    "premium_undelivered": "De betaling is ontvangen, maar de video kon niet worden verstuurd. Neem contact op met de support: wij leveren de video alsnog of betalen het geld terug.",
+    "premium_duplicate": "U heeft deze video al: hij staat in «Mijn archief». De dubbele betaling wordt terugbetaald, neem contact op met de support."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -50,7 +56,8 @@
     "✉️ Написать менеджеру": "✉️ Neem contact op met de manager",
     "💲 Оплатить криптой": "💲 Betalen met crypto",
     "🎡 Колесо фортуны": "🎡 Rad van fortuin",
-    "🔄 Крутить ещё": "🔄 Nog een keer draaien"
+    "🔄 Крутить ещё": "🔄 Nog een keer draaien",
+    "💎 Купить": "💎 Kopen"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
@@ -217,6 +224,12 @@
     "Это видео уже у вас: оно в разделе «Мой архив».": "U heeft deze video al: hij staat in «Mijn archief».",
     "Премиум-видео продаются только в Telegram.": "Premium video's worden alleen via Telegram verkocht.",
     "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Te veel onbetaalde reserveringen op één dag. Probeer het later opnieuw.",
-    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Er is al een exemplaar voor u gereserveerd. Betaal de eerdere factuur of wacht tot de reservering afloopt."
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "Er is al een exemplaar voor u gereserveerd. Betaal de eerdere factuur of wacht tot de reservering afloopt.",
+    "Копия зарезервирована за вами: оплатите счёт, пока резерв не закончился.": "Er is een exemplaar voor u gereserveerd: betaal de rekening voordat de reservering afloopt.",
+    "Все оставшиеся копии сейчас оплачивают. Загляните позже: если оплата не пройдёт, копия вернётся в продажу.": "Alle resterende exemplaren worden op dit moment betaald. Kom later terug: mislukt een betaling, dan komt het exemplaar weer in de verkoop.",
+    "Осталось {left} из {total}": "Nog {left} van {total} over",
+    "{name} · распродано": "{name} · uitverkocht",
+    "{name} · копии оплачиваются": "{name} · exemplaren worden betaald",
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · nog {left} over"
   }
 }

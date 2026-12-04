@@ -33,13 +33,6 @@ async def videos_view(ctx: Ctx) -> Rendered:
     return await compose(ctx.uow, "videos", admin=ctx.edit_mode)
 
 
-@view("videos_premium", "premium_empty")
-async def premium_view(ctx: Ctx) -> Rendered:
-    """No premium video is on sale yet: the screen says the stock is sold out."""
-    await ctx.state.set_state(None)
-    return await compose(ctx.uow, "premium_empty", admin=ctx.edit_mode)
-
-
 @view("videos_regular")
 async def regular_view(ctx: Ctx) -> Rendered:
     await ctx.state.set_state(None)

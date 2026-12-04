@@ -31,14 +31,14 @@ def paid(alert: Alert) -> str:
 
 
 async def _why(uow: Uow, alert: Alert) -> str:
-    """Why the payment gave nothing: a second payment, no copy left, or no way to queue the video."""
+    """Why the payment gave nothing: no way to queue the video, a second payment of a buyer who
+    has the copy, or no copy left when the money came (the hold ended and the others took it)."""
+    if alert.undelivered:
+        return "видео не удалось поставить в выдачу"
     mine = await uow.premium.copy_of(alert.offer_id, alert.user_id)
     if mine is not None and mine.status == "sold":
         return "уже получил эту копию (повторная оплата)"
-    offer = await uow.premium.get(alert.offer_id)
-    if offer is not None and await uow.premium.left(offer, utc_now()) <= 0:
-        return "копий не осталось"
-    return "видео не удалось поставить в выдачу"
+    return "к моменту оплаты копий не осталось (резерв истёк)"
 
 
 async def owed_text(uow: Uow, alert: Alert) -> str:

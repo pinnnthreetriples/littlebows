@@ -51,6 +51,8 @@ async def card_panel(ctx: Ctx) -> Rendered:
         [cb("🌱 Новичкам", adm("video_starter")), cb("💲 Цены", adm("video_prices"))],
         [cb("🚚 Доставка", adm("video_delivery"))],
     ]
+    if not is_discord(ctx.user_id):
+        rows.append([cb("💎 Премиум", adm("premium"))])
     if not is_discord(ctx.user_id) and admins.is_main(ctx.config, ctx.user_id):
         label, action = (
             ("⏸ Выключить продажи премиума", "premium_off")

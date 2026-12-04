@@ -22,7 +22,13 @@
     "luck_reminder": "🍀 Your free try is available again",
     "wheel_spin": "🎡 Wheel of Fortune",
     "premium_bought": "✅ Thank you for your purchase! The premium video is already in the chat.",
-    "premium_oversold": "The copies are sold out. Please contact support."
+    "premium_oversold": "The copies are sold out. Please contact support.",
+    "premium_list": "💎 Premium videos\n\nChoose an edition:",
+    "premium_card": "An exclusive video in a limited edition.",
+    "premium_sold_out": "🔥 Sold out. All copies of this edition have been bought.",
+    "premium_owned": "✅ You already have this video: it is in «My archive».",
+    "premium_undelivered": "Payment received, but the video could not be sent. Contact support: we will deliver the video or refund you.",
+    "premium_duplicate": "You already have this video: it is in «My archive». The repeat payment will be refunded — contact support."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -50,7 +56,8 @@
     "✉️ Написать менеджеру": "✉️ Write to the manager",
     "💲 Оплатить криптой": "💲 Pay with crypto",
     "🎡 Колесо фортуны": "🎡 Wheel of Fortune",
-    "🔄 Крутить ещё": "🔄 Spin again"
+    "🔄 Крутить ещё": "🔄 Spin again",
+    "💎 Купить": "💎 Buy"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "You have already used this promo code.",
@@ -217,6 +224,12 @@
     "Это видео уже у вас: оно в разделе «Мой архив».": "You already have this video: it is in «My archive».",
     "Премиум-видео продаются только в Telegram.": "Premium videos are sold in Telegram only.",
     "Слишком много неоплаченных резервов за сутки. Попробуйте позже.": "Too many unpaid reservations in a day. Please try again later.",
-    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "A copy is already reserved for you. Pay the earlier invoice or wait until the reservation ends."
+    "Копия уже зарезервирована за вами. Оплатите прежний счёт или дождитесь конца резерва.": "A copy is already reserved for you. Pay the earlier invoice or wait until the reservation ends.",
+    "Копия зарезервирована за вами: оплатите счёт, пока резерв не закончился.": "A copy is reserved for you: pay the invoice before the reservation ends.",
+    "Все оставшиеся копии сейчас оплачивают. Загляните позже: если оплата не пройдёт, копия вернётся в продажу.": "All remaining copies are being paid for right now. Check back later: if a payment fails, the copy goes back on sale.",
+    "Осталось {left} из {total}": "{left} of {total} left",
+    "{name} · распродано": "{name} · sold out",
+    "{name} · копии оплачиваются": "{name} · copies being paid for",
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · {left} left"
   }
 }

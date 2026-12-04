@@ -20,14 +20,21 @@ SYS_LABELS: dict[str, str] = {
     "videos_regular": "Видео: обычное",
     "videos_premium": "Видео: премиум (Telegram)",
     "video_custom": "Видео: своё количество",
+    "premium_list": "Премиум: список выпусков (Telegram)",
+    "premium_card": "Премиум: карточка выпуска (только в списке выпусков)",
+    "premium_buy": "Премиум: купить выпуск (только на карточке выпуска)",
     "full_access": "Полный доступ",
     "archive": "Мой архив",
 }
+
+# Actions of the premium videos (Telegram only): the Discord editor does not offer them.
+PREMIUM_ACTIONS = frozenset({"videos_premium", "premium_list", "premium_card", "premium_buy"})
 
 SLOT_LABELS: dict[str, str] = {
     "play": "кнопка «Играть» (открывает игры)",
     "tries_packs": "пакеты попыток (1, 5, 10) с ценами",
     "video_options": "кнопки количества видео",
+    "premium_offers": "кнопки премиум-выпусков",
     "tariffs": "кнопки тарифов",
     "archive_pages": "листание архива",
     "langs": "кнопки языков",
