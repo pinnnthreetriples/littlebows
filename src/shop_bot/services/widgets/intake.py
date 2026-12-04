@@ -57,8 +57,9 @@ async def _run(handler: Handler, event: WidgetQuery, data: dict[str, Any]) -> st
     if not isinstance(result, str):
         logger.warning("A widget handler returned %s, not a string", type(result).__name__)
         return code_answer(FAILED)
-    if len(result.encode()) > ANSWER_LIMIT_BYTES:
-        logger.warning("A widget answer of %d bytes is over the limit", len(result.encode()))
+    size = len(result.encode())
+    if size > ANSWER_LIMIT_BYTES:
+        logger.warning("A widget answer of %d bytes is over the limit", size)
         return code_answer(FAILED)
     return result
 

@@ -2,7 +2,7 @@
 exactly one answer, whatever happens."""
 
 import asyncio
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from aiogram import Bot
@@ -11,6 +11,7 @@ from aiogram.methods import TelegramMethod
 from aiogram.types import User, WidgetQuery
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.main import build_dispatcher
 from shop_bot.repos.uow import Uow
 from shop_bot.services.widgets import intake
 from tests.handlers.harness import USER_ID, RecordingSession
@@ -48,6 +49,18 @@ async def test_a_banned_user_is_refused_and_the_handler_does_not_run(
     await feed(dp, bot, raw_query())
     assert ran == []
     assert answers(bot) == ['{"v":1,"code":"forbidden"}']
+
+
+async def test_a_failure_in_the_context_itself_is_answered_once(config, bot: Bot) -> None:
+    """The database is down: ContextMiddleware raises before any handler. The answer still
+    goes, once, which holds only while AnswerMiddleware wraps ContextMiddleware."""
+
+    def broken() -> Any:
+        raise RuntimeError("database is down")
+
+    dp = build_dispatcher(config, cast(async_sessionmaker, broken))
+    await feed(dp, bot, raw_query())
+    assert answers(bot) == [FAILED]
 
 
 async def test_a_query_nobody_handles_is_unavailable(dp, bot: Bot) -> None:

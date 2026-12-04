@@ -87,6 +87,11 @@ async def test_an_admin_query_is_answered_and_a_client_query_is_not_handled(dp, 
     assert answers(bot) == ["привет, получил hi:1", '{"v":1,"code":"unavailable"}']
 
 
+async def test_an_admin_query_of_another_widget_is_not_the_test_widgets(dp, bot: Bot) -> None:
+    await feed(dp, bot, raw_query(user_id=ADMIN_ID, data="p:d7"))
+    assert answers(bot) == ['{"v":1,"code":"unavailable"}']
+
+
 async def test_an_ed_query_also_has_the_bot_change_the_widget_data(dp, bot: Bot) -> None:
     await feed(dp, bot, raw_query(user_id=ADMIN_ID, data="ed:3"))
     assert answers(bot) == ["привет, получил ed:3"]
@@ -98,5 +103,6 @@ async def test_an_ed_query_also_has_the_bot_change_the_widget_data(dp, bot: Bot)
 def test_the_chat_data_fits_its_limit() -> None:
     assert len(hello.chat_data(999999, "https://t.me/$" + "x" * 200).encode()) <= 1024
     assert hello.counter_of("ed:12") == 12
+    assert hello.counter_of("ed:" + "9" * 20) == 0
     assert hello.counter_of("ed:abc") == 0
     assert hello.counter_of("ed:²") == 0  # a «digit» int() does not take

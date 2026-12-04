@@ -2,7 +2,7 @@
 
 import logging
 
-from aiogram import Bot, Router
+from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject
 from aiogram.types import LabeledPrice, Message, WidgetQuery
@@ -67,4 +67,7 @@ async def on_widget_query(query: WidgetQuery, bot: Bot) -> str:
 
 def register(router: Router) -> None:
     router.message.register(on_widgettest, Command("widgettest"))
-    router.widget_query.register(on_widget_query)
+    # Only the test widget's own queries: real widgets must not get its answers.
+    router.widget_query.register(
+        on_widget_query, F.data.startswith((hello.ASK_PREFIX, hello.EDIT_PREFIX))
+    )
