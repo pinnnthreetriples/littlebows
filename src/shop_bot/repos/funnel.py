@@ -1,5 +1,8 @@
 """The rows of «📈 Воронка»: the new Telegram users of a span (the cohort) and what they did
-from joining until now. Three queries a span; each narrows to the cohort with a subquery."""
+from joining until now. Three queries a span; each narrows to the cohort with a subquery.
+The names of a page of a list behind a step take one more query over its ids."""
+
+from collections.abc import Collection
 
 from sqlalchemy import Select, and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import User
+from shop_bot.repos.list_rows import Who
 from shop_bot.repos.span import Span
 from shop_bot.repos.stats import PAID_AT, kept
 from shop_bot.services.funnel import Bill, Cohort, Joined, Play
@@ -36,3 +40,11 @@ class FunnelRepo:
             plays=tuple(Play(r[0], r[1], r[2]) for r in await run(plays)),
             bills=tuple(Bill(r[0], r[1], r[2], bool(r[3]), r[4]) for r in await run(bills)),
         )
+
+    async def names(self, ids: Collection[int]) -> dict[int, Who]:
+        """The people of a page of a list (a few ids); a person whose row is gone is left out."""
+        stmt = select(User.id, User.username, User.first_name).where(User.id.in_(ids))
+        return {
+            int(uid): Who(int(uid), name, first)
+            for uid, name, first in await self.session.execute(stmt)
+        }

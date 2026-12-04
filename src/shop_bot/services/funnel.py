@@ -78,6 +78,14 @@ class Step:
 
 
 @dataclass(frozen=True)
+class Doers:
+    """The people of a step: `did` it, of the `base` it is measured on (`did` is in `base`)."""
+
+    did: frozenset[int]
+    base: frozenset[int]
+
+
+@dataclass(frozen=True)
 class Funnel:
     came: int
     steps: dict[str, Step]
@@ -100,8 +108,8 @@ def _paid(bill: Bill) -> bool:
     return bill.kept and bill.method in MONEY_METHODS
 
 
-def _who(items: Iterable[Play | Bill]) -> set[int]:
-    return {item.user_id for item in items}
+def _who(items: Iterable[Play | Bill]) -> frozenset[int]:
+    return frozenset(item.user_id for item in items)
 
 
 def _active_days(cohort: Cohort, tz: ZoneInfo) -> dict[int, set[date]]:
@@ -113,34 +121,45 @@ def _active_days(cohort: Cohort, tz: ZoneInfo) -> dict[int, set[date]]:
     return found
 
 
-def _returned(cohort: Cohort, tz: ZoneInfo, today: date, last: int, key: str) -> Step:
+def _returned(cohort: Cohort, tz: ZoneInfo, today: date, last: int) -> Doers:
     """The people active on any of days 1..`last`, of those whose day `last` has ended."""
     active = _active_days(cohort, tz)
-    count = base = 0
+    did: set[int] = set()
+    base: set[int] = set()
     for person in cohort.people:
         start = local_day(person.at, tz)
         if start + timedelta(days=last) >= today:
             continue
-        base += 1
+        base.add(person.user_id)
         days = active.get(person.user_id, set())
-        count += any(start + timedelta(days=n) in days for n in range(1, last + 1))
-    return Step(key, count, base)
+        if any(start + timedelta(days=n) in days for n in range(1, last + 1)):
+            did.add(person.user_id)
+    return Doers(frozenset(did), frozenset(base))
+
+
+def step_people(cohort: Cohort, tz: ZoneInfo, today: date) -> dict[str, Doers]:
+    """Per step key, in the order of `STEPS`: who of the cohort did it and of whom it is
+    measured. Both the counts of the screen and the lists behind them come from here."""
+    everyone = frozenset(person.user_id for person in cohort.people)
+    did = {
+        key: _who(play for play in cohort.plays if play.source == source)
+        for key, source in PLAY_STEPS.items()
+    }
+    did["bill"] = _who(bill for bill in cohort.bills if bill.method != "promo")
+    did["paid"] = _who(bill for bill in cohort.bills if _paid(bill))
+    did["block"] = frozenset(person.user_id for person in cohort.people if person.blocked)
+    found = {key: Doers(people & everyone, everyone) for key, people in did.items()}
+    found["day1"] = _returned(cohort, tz, today, 1)
+    found["week"] = _returned(cohort, tz, today, WEEK)
+    return {key: found[key] for key in STEPS}
 
 
 def funnel(cohort: Cohort, tz: ZoneInfo, today: date) -> Funnel:
     """The numbers of the screen; `today` is the shop's local date now."""
-    came = len(cohort.people)
-    paid = [bill for bill in cohort.bills if _paid(bill)]
-    sets = {
-        key: _who(play for play in cohort.plays if play.source == source)
-        for key, source in PLAY_STEPS.items()
+    steps = {
+        key: Step(key, len(doers.did), len(doers.base))
+        for key, doers in step_people(cohort, tz, today).items()
     }
-    sets["bill"] = _who(bill for bill in cohort.bills if bill.method != "promo")
-    sets["paid"] = _who(paid)
-    sets["block"] = {person.user_id for person in cohort.people if person.blocked}
-    steps = {key: Step(key, len(found), came) for key, found in sets.items()}
-    steps["day1"] = _returned(cohort, tz, today, 1, "day1")
-    steps["week"] = _returned(cohort, tz, today, WEEK, "week")
+    paid = [bill for bill in cohort.bills if _paid(bill)]
     kinds = {kind: len(_who(bill for bill in paid if bill.kind == kind)) for kind in KINDS}
-    ordered = {key: steps[key] for key in STEPS}
-    return Funnel(came, ordered, {kind: n for kind, n in kinds.items() if n})
+    return Funnel(len(cohort.people), steps, {kind: n for kind, n in kinds.items() if n})

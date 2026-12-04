@@ -26,6 +26,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     settings,
     stats,
     stats_funnel,
+    stats_funnel_people,
     stats_games,
     stats_money,
     stats_people,

@@ -1,6 +1,7 @@
 """«📈 Воронка» of the statistics: the new Telegram users of the period (they pressed /start in
 it) and what they did from then until now, each step as people and a share of those who came,
-with the change against the period before it (services/funnel.py counts it)."""
+with the change against the period before it (services/funnel.py counts it). A button per
+step under the text opens the people behind it (stats_funnel_people.py)."""
 
 from datetime import UTC, datetime
 
@@ -12,9 +13,10 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.span import Span
 from shop_bot.services.funnel import Funnel, Step, delta, funnel
-from shop_bot.services.render import Rendered
+from shop_bot.services.render import Rendered, Rows
 
 FUNNEL = "st_fun"
+PEOPLE = "st_fwho"  # the list of the people behind a step
 TITLES = {
     "free": "🎮 Бесплатная попытка",
     "bonus": "🎁 Играли бонусными",
@@ -25,6 +27,9 @@ TITLES = {
     "week": "📅 Вернулись за неделю",
     "block": "🚫 Заблокировали бота",
 }
+SIGNS = {key: title.split()[0] for key, title in TITLES.items()}
+# The buttons of the steps, as the screen groups them.
+STEP_ROWS = (("free", "bonus", "bought"), ("bill", "paid"), ("day1", "week", "block"))
 # The steps grouped as the screen shows them; the payers' kinds follow «Оплатили».
 ACTIONS = ("free", "bonus", "bought", "bill", "paid")
 LATER = ("day1", "week", "block")
@@ -92,6 +97,19 @@ def funnel_text(period: str, found: Funnel, before: Funnel | None) -> str:
     return "\n\n".join("\n".join(block) for block in blocks)
 
 
+def people_cb(period: str, step: str, code: str = "d", page: int = 1) -> str:
+    """The list of the people behind a step: «yday.bill.n» is period, step, filter."""
+    return adm(PEOPLE, "list", 0, page, f"{period}.{step}.{code}")
+
+
+def step_rows(period: str, found: Funnel) -> Rows:
+    """«🎮 84 🎁 30 🎟 3» and so on: each opens the people who did the step."""
+    return [
+        [cb(f"{SIGNS[key]} {found.steps[key].count}", people_cb(period, key)) for key in row]
+        for row in STEP_ROWS
+    ]
+
+
 async def _count(ctx: Ctx, span: Span, now: datetime) -> Funnel:
     today = now.astimezone(ctx.config.tz).date()
     return funnel(await ctx.uow.funnel.cohort(span), ctx.config.tz, today)
@@ -105,6 +123,7 @@ async def funnel_section(ctx: Ctx, data: AdmCb) -> Rendered:
     previous = previous_span(period, now, ctx.config.tz)
     before = None if previous is None else await _count(ctx, previous, now)
     rows = [
+        *step_rows(period, found),
         *period_rows(lambda key: adm(FUNNEL, value=key), period),
         [cb("🔄 Обновить", adm(FUNNEL, value=period))],
         [cb("⬅️ Назад", adm("stats", value=period))],
