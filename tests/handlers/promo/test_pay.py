@@ -59,7 +59,7 @@ async def test_a_stars_invoice_carries_the_discount_and_the_use_counts_only_when
     assert order is not None and order.promo_code == "SALE" and order.total_cents == 75
     assert user is not None and user.promo_code is None  # a code is for ONE purchase
     await client.say("/start")
-    await client.tap("🎬 Купить видео")
+    await client.open_videos()
     await client.press("1 видео")
     assert client.text().startswith("Видео: 1\n⭐ 80 · 💲 $1\n\n")  # full price again
     await apply_code(client, "SALE")

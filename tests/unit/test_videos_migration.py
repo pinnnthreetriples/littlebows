@@ -13,6 +13,7 @@ from tests.unit.test_migrations import _migrate
 
 BEFORE = "d3b9f7a1c254"
 MIGRATION = ALEMBIC_INI.parent / "alembic" / "versions" / "a7c4e9b2d813_videos.py"
+MOVED = ("videos", "video_count")
 BUTTONS = "SELECT row, pos, text, action, style, icon_emoji_id FROM buttons WHERE screen_id = ?"
 
 
@@ -45,6 +46,8 @@ def test_migration_holds_the_seeded_screens_and_buttons() -> None:
     module = _module()
     for key, (title, text, buttons) in module.SCREENS.items():
         if key not in SCREENS:  # the two old payment screens: a later migration replaced them
+            continue
+        if key in MOVED:  # u2videomenu made `videos` the chooser and re-pointed the count's back
             continue
         assert (title, text) == (SCREENS[key]["title"], SCREENS[key]["text"]), key
         if key != "video_bought":  # its «Мои видео» button became «МОЙ АРХИВ» later

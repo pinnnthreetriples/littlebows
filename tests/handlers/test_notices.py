@@ -170,7 +170,7 @@ async def test_buttons_under_the_notification_keep_it(sessionmaker, bot, config,
     client.last = client.session._message_for(notification)
     before = len(_edits(bot))
     await client.tap("🎬 Купить видео")
-    assert client.text().startswith("🎬 Купить видео")
+    assert client.text() == "Выберите, какое видео вы хотите."
     edited = [e.message_id for e in _edits(bot)[before:]]
     assert client.session.sent_ids[id(notification)] not in edited
 

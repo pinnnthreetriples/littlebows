@@ -17,6 +17,8 @@ SYS_LABELS: dict[str, str] = {
     "luck_remind_off": "Не напоминать о бесплатной попытке (только в напоминании)",
     "luck_remind_on": "Напоминать о бесплатной попытке (только в напоминании)",
     "videos": "Купить видео",
+    "videos_regular": "Видео: обычное",
+    "videos_premium": "Видео: премиум (Telegram)",
     "video_custom": "Видео: своё количество",
     "full_access": "Полный доступ",
     "archive": "Мой архив",

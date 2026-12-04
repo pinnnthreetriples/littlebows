@@ -83,7 +83,7 @@ async def _set(maker: async_sessionmaker, **values: str) -> None:
 
 async def _open(client: Chatter) -> None:
     await client.say("/start")
-    await client.tap("🎬 Купить видео")
+    await client.open_videos()
 
 
 def _replies(client: Chatter) -> list[str]:
@@ -107,7 +107,7 @@ async def test_an_empty_archive_shows_coming_soon(client: Chatter) -> None:
     assert "Скоро будет" in client.text()
     assert client.buttons() == ["Назад"]
     await client.press("Назад")
-    assert client.menu()[0][0] == "🎬 Купить видео"
+    assert client.buttons() == ["Обычное видео", "Премиум видео", "Назад"]
 
 
 async def test_a_video_bought_by_a_stale_button_is_refused_when_the_archive_is_empty(
@@ -129,7 +129,7 @@ async def test_the_payment_screen_shows_both_prices_and_both_ways_to_pay(
     styles = [button.style for rw in client.markup().inline_keyboard for button in rw]
     assert styles == ["success", "primary", None, "danger"]
     await client.press("Назад")
-    assert client.text().startswith("🎬 Купить видео")
+    assert client.text().startswith("🎬 Купить видео\n\nВ нашем архиве")
     await client.press("✍️ Своё количество")
     assert "От 1 до 50." in client.text()
     await client.say("3")

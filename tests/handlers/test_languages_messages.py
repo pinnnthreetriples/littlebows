@@ -53,6 +53,8 @@ def _sent(client: Chatter, chat_id: int) -> list[str]:
 async def test_coming_soon_is_shown_in_the_language(client: Chatter) -> None:
     await _german(client)
     await client.tap("🎬 Videos kaufen")  # nothing in the archive yet
+    assert client.text() == "Wählen Sie, welches Video Sie möchten."
+    await client.press("Normales Video")
     assert "Bald verfügbar" in client.text()
     await client.press_data("s:video_confirm:1")
     assert any("Noch keine Videos verfügbar" in alert for alert in client.alerts())
@@ -66,6 +68,7 @@ async def test_the_payment_screen_speaks_the_language(
         await Uow(session).videos.add_links([LINK])
         await session.commit()
     await client.tap("🎬 Videos kaufen")
+    await client.press("Normales Video")
     await client.press("1 Videos")
     assert "Videos: 1" in client.text() and "⭐ 80 · 💲 $1" in client.text()
     assert "💲 Mit CryptoBot bezahlen" in client.buttons()

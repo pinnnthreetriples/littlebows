@@ -38,7 +38,7 @@ async def _buy_one_video(client: Chatter, maker: async_sessionmaker) -> None:
         await uow.users.touch(client.user_id, "tester", "Тест", None)
         await uow.commit()
     await client.say("/start")
-    await client.tap("🎬 Купить видео")
+    await client.open_videos()
     await client.press("1 видео")
     await client.press(CRYPTO)
 

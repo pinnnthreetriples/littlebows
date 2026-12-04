@@ -264,6 +264,11 @@ class Chatter:
         assert label in [key for row in self.menu() for key in row], f"{label!r} not in the menu"
         await self.say(label)
 
+    async def open_videos(self) -> None:
+        """«🎬 Купить видео», then «Обычное видео»: the screen with the counts."""
+        await self.tap("🎬 Купить видео")
+        await self.press("Обычное видео")
+
     def buttons(self) -> list[str]:
         markup = self.last.reply_markup if self.last else None
         if not isinstance(markup, InlineKeyboardMarkup):

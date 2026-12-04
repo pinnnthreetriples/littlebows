@@ -3,20 +3,35 @@ from shop_bot.services.seed_buttons import b, back
 BACK_MAIN = back("⬅️ Назад", "screen:main")
 
 BACK_VIDEOS = back("⬅️ Назад", "sys:videos")
+BACK_VIDEOS_REGULAR = back("⬅️ Назад", "sys:videos_regular")
 VIDEO_SCREENS: dict[str, dict] = {
     "videos": {
         "title": "Купить видео",
+        "text": "Выберите, какое видео вы хотите.",
+        "rows": [
+            [b("Обычное видео", "sys:videos_regular")],
+            [b("Премиум видео", "sys:videos_premium", "success")],
+            [BACK_MAIN],
+        ],
+    },
+    "videos_regular": {
+        "title": "Видео: обычное",
         "text": "🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.\n\nВыберите количество:",
         "rows": [
             [b("Количество", "slot:video_options")],
             [b("✍️ Своё количество", "sys:video_custom", "success")],
-            [BACK_MAIN],
+            [BACK_VIDEOS],
         ],
+    },
+    "premium_empty": {
+        "title": "Видео: премиум раскуплен",
+        "text": "Премиум-видео раскуплены. Ожидайте пополнения эксклюзива.",
+        "rows": [[BACK_VIDEOS]],
     },
     "video_count": {
         "title": "Видео: своё количество",
         "text": "✍️ Отправьте количество видео сообщением.",
-        "rows": [[BACK_VIDEOS]],
+        "rows": [[BACK_VIDEOS_REGULAR]],
     },
     "pay": {
         "title": "Оплата",
@@ -53,7 +68,7 @@ VIDEO_SCREENS: dict[str, dict] = {
     "videos_soon": {
         "title": "Видео: скоро будет",
         "text": "🎬 Купить видео\n\nСкоро будет! Видео пока готовятся — загляните позже.",
-        "rows": [[BACK_MAIN]],
+        "rows": [[BACK_VIDEOS]],
     },
 }
 

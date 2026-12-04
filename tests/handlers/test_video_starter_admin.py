@@ -164,7 +164,7 @@ async def test_buyer_payment_works_with_only_starter_stock_without_disclosing_se
     config.cryptobot_api_base = "https://pay.example/api"
     await setup(sessionmaker, ordinary=0)
     await client.say("/start")
-    await client.tap("🎬 Купить видео")
+    await client.open_videos()
     await client.press("5 видео")
     assert "Видео: 5" in client.text(), client.alerts()
     assert all(
