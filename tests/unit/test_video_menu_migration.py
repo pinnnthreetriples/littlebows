@@ -17,7 +17,7 @@ from shop_bot.services import seed_data
 from shop_bot.services.screens import compose
 from tests.unit.test_migrations import _migrate
 
-BEFORE, REVISION = "t9ownerdiscord", "u2videomenu"
+BEFORE, REVISION = "u1screenmedia", "u2videomenu"
 MIGRATION = ALEMBIC_INI.parent / "alembic" / "versions" / "u2videomenu_video_menu.py"
 ICON = "5249324237650414347"
 OLD_TEXT = "🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.\n\nВыберите количество:"
