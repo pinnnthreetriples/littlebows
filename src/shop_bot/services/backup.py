@@ -1,4 +1,5 @@
-"""Full backup: SQLite snapshot plus every image as a file, so a new bot token can reuse them."""
+"""Full backup: SQLite snapshot plus every picture, GIF and video as a file, so that a new bot
+token can reuse them."""
 
 import asyncio
 import json
@@ -41,9 +42,12 @@ def _snapshot(source: Path) -> bytes:
         return bytes(target.serialize())
 
 
-async def collect_file_ids(uow: Uow) -> set[str]:
-    ids = {s.photo_file_id for s in await uow.screens.all() if s.photo_file_id}
-    return ids
+EXTENSIONS = {"photo": ".jpg", "animation": ".mp4", "video": ".mp4"}
+
+
+async def collect_file_ids(uow: Uow) -> dict[str, str]:
+    """The media of the screens: file id -> kind (photo, animation, video)."""
+    return {s.photo_file_id: s.media_kind for s in await uow.screens.all() if s.photo_file_id}
 
 
 # Errors of the file download itself: their text holds the download URL with the bot token.
@@ -62,7 +66,8 @@ async def _download(bot: Bot, file_id: str) -> bytes | None:
 
 async def build_archive(bot: Bot, uow: Uow, database_url: str) -> tuple[bytes, int, int]:
     db_bytes = await asyncio.to_thread(_snapshot, sqlite_path(database_url))
-    file_ids = sorted(await collect_file_ids(uow))
+    kinds = await collect_file_ids(uow)
+    file_ids = sorted(kinds)
     manifest: dict[str, str] = {}
     out = BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -71,13 +76,17 @@ async def build_archive(bot: Bot, uow: Uow, database_url: str) -> tuple[bytes, i
             content = await _download(bot, file_id)
             if content is None:
                 continue
-            name = f"media/{index:04d}.jpg"
+            name = f"media/{index:04d}{EXTENSIONS.get(kinds[file_id], '.jpg')}"
             archive.writestr(name, content)
             manifest[file_id] = name
         archive.writestr(
             MANIFEST,
             json.dumps(
-                {"created": datetime.now().isoformat(timespec="seconds"), "files": manifest},
+                {
+                    "created": datetime.now().isoformat(timespec="seconds"),
+                    "files": manifest,
+                    "kinds": {file_id: kinds[file_id] for file_id in manifest},
+                },
                 ensure_ascii=False,
                 indent=1,
             ),
