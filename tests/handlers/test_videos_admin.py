@@ -88,7 +88,7 @@ async def test_the_shop_screen_follows_the_settings(
         await uow.videos.add_links(["https://mega.nz/file/a#k"])
         await uow.commit()
     await client.say("/start")
-    await client.tap("🎬 Купить видео")
+    await client.open_videos()
     assert client.buttons()[:3] == ["2 видео", "4 видео", "6 видео"]
     assert [len(row) for row in client.markup().inline_keyboard[:2]] == [2, 1]
 
@@ -98,6 +98,8 @@ async def test_the_video_screens_are_editable(admin: Chatter) -> None:
     await admin.press("🎨 Тексты и кнопки")
     for title in (
         "Купить видео",
+        "Видео: обычное",
+        "Видео: премиум раскуплен",
         "Видео: скоро будет",
         "Оплата",
         "Счёт на оплату",

@@ -158,7 +158,7 @@ async def test_a_press_under_the_broadcast_opens_the_screen_as_usual(
     videos, support, menu = (r[0].callback_data for r in copy.reply_markup.inline_keyboard)
     assert videos and support and menu
     await client.press_data(videos)
-    assert "Купить видео" in client.text()
+    assert client.text() == "Выберите, какое видео вы хотите."
     await client.press_data(support)
     assert "Напишите нашему менеджеру" in client.text()
     assert "Назад" in client.buttons()
