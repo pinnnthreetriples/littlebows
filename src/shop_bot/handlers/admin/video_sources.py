@@ -9,6 +9,7 @@ from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, s
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.video_channel_info import channel_info, channel_input
 from shop_bot.handlers.admin.video_channels import channel_reference, inspect_channel, set_channel
+from shop_bot.handlers.admin.video_premium import apply_channel, ask_channel, show_premium
 from shop_bot.handlers.admin.video_sources_view import (
     clean_confirm,
     main_numbers,
@@ -178,6 +179,9 @@ async def do_swap(ctx: Ctx, data: AdmCb) -> Rendered:
 
 
 SCREENS = {
+    "premium_channel": show_premium,
+    "premium_change": ask_channel,
+    "premium_apply": apply_channel,
     "main": show_main,
     "starter": show_starter,
     "main_clean": show_clean,

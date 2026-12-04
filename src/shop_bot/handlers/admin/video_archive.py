@@ -13,9 +13,11 @@ from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
+from shop_bot.repos.video_capture import CaptureResult
 from shop_bot.repos.video_removal import VideoRemovalBlocked
+from shop_bot.repos.video_roles import PremiumRemovalBlocked
 from shop_bot.services.channel_posts import (
-    ChannelVideo,
+    channel_video,
     extract_ranges,
     is_channel_video,
     parse_post,
@@ -27,6 +29,10 @@ from shop_bot.services.render import Rendered, Rows
 
 LINK = re.compile(r"https?://\S+")
 FILE_MAX = 5 * 1024 * 1024  # a .txt of links; 5 MB is about 70 000 Mega links
+PREMIUM_REMOVAL = (
+    "Удаление отменено целиком: {count} из этих видео — премиум. Премиум-видео убираются не из "
+    "обычного архива, а в разделе премиума; остальные видео не тронуты."
+)
 
 
 def archive_cb(action: str = "list") -> str:
@@ -124,34 +130,33 @@ async def _links(message: Message, ctx: Ctx, *, allow_unsupported: bool = False)
 async def on_add(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
     links = await _links(message, ctx)
     added = await ctx.uow.videos.add_links(links)
-    await _cache_forwarded(message, ctx.uow)
+    captured = await _cache_forwarded(message, ctx.uow)
     await ctx.uow.commit()
     note = f"Добавлено новых: {added} из {len(links)}, в архиве {await ctx.uow.videos.count()}."
-    await _more(message, ctx, note)
+    await _more(message, ctx, note + _role_note(captured))
 
 
-async def _cache_forwarded(message: Message, uow: Uow) -> None:
+def _role_note(result: CaptureResult | None) -> str:
+    if result is None:
+        return ""
+    if result.blocked:
+        return (
+            "\n⚠️ Видео из премиум-канала стоит в подборке новичков: роль не изменена. "
+            "Уберите его из подборки и перешлите пост снова."
+        )
+    if result.promoted:
+        return "\n⚠️ Файл уже был в обычном архиве: он стал премиум и ушёл из обычной продажи."
+    return ""
+
+
+async def _cache_forwarded(message: Message, uow: Uow) -> CaptureResult | None:
     source = parse_post(_forwarded_post(message) or "")
-    media = message.video or message.document
-    if (
-        source is None
-        or not isinstance(source[0], int)
-        or media is None
-        or not is_channel_video(message)
-    ):
-        return
+    if source is None or not isinstance(source[0], int):
+        return None
     origin = message.forward_origin
     username = origin.chat.username if origin and origin.type == "channel" else None
-    await uow.videos.capture(
-        ChannelVideo(
-            source[0],
-            source[1],
-            username,
-            media.file_id,
-            media.file_unique_id,
-            "video" if message.video else "document",
-        )
-    )
+    video = channel_video(message, source[0], source[1], username)
+    return await uow.videos.capture_post(video) if video else None
 
 
 @on_input("video_del")
@@ -159,6 +164,9 @@ async def on_delete(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> Non
     links = await _links(message, ctx, allow_unsupported=True)
     try:
         removed = await ctx.uow.videos.remove_links(links)
+    except PremiumRemovalBlocked as error:
+        await ctx.uow.rollback()
+        raise Notice(PREMIUM_REMOVAL.format(count=error.count)) from error
     except VideoRemovalBlocked as error:
         await ctx.uow.rollback()
         text = (
