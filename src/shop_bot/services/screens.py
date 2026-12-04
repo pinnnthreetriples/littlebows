@@ -3,6 +3,7 @@ from typing import Any
 
 from aiogram.types import MessageEntity
 
+from shop_bot.db.models.content import MediaSlot
 from shop_bot.keyboards.builder import admin_colored
 from shop_bot.keyboards.callbacks import EditCb
 from shop_bot.repos.uow import Uow
@@ -10,16 +11,30 @@ from shop_bot.services.entities import append_plain, load_entities, utf16_len
 from shop_bot.services.i18n import screen_body
 from shop_bot.services.limits import fit_caption
 from shop_bot.services.looks import apply_looks
-from shop_bot.services.render import EMPTY_TEXT, BtnSpec, Rendered, Rows, build_rows
+from shop_bot.services.render import EMPTY_TEXT, BtnSpec, Media, Rendered, Rows, build_rows
 
 
 def admin_row(screen_id: int) -> list[BtnSpec]:
     return [
         BtnSpec("✏️ Текст", EditCb(action="text", screen_id=screen_id).pack()),
-        BtnSpec("🖼 Фото", EditCb(action="photo", screen_id=screen_id).pack()),
+        BtnSpec("🖼 Медиа", EditCb(action="photo", screen_id=screen_id).pack()),
         BtnSpec("🔘 Кнопки", EditCb(action="buttons", screen_id=screen_id).pack()),
         BtnSpec("⚙️ Ещё", EditCb(action="hub", screen_id=screen_id).pack()),
     ]
+
+
+def screen_media(slot: MediaSlot) -> Media | None:
+    """The media the owner put on a screen (or kept in one of its versions); None for none."""
+    if not slot.photo_file_id:
+        return None
+    return Media(slot.photo_file_id, slot.media_kind, slot.media_spoiler, slot.media_caption_above)
+
+
+def set_screen_media(slot: MediaSlot, media: Media | None) -> None:
+    slot.photo_file_id = media.file_id if media else None
+    slot.media_kind = media.kind if media else "photo"
+    slot.media_spoiler = media.spoiler if media else False
+    slot.media_caption_above = media.caption_above if media else False
 
 
 async def compose(
@@ -33,10 +48,10 @@ async def compose(
     head: str = "",
     head_entities: list[MessageEntity] | None = None,
     body: tuple[str, list[MessageEntity]] | None = None,
-    photo: str | None = None,
+    media: Media | None = None,
+    no_media: bool = False,
     admin: bool = False,
     hide: frozenset[str] = frozenset(),
-    own_photo: bool = False,
     admin_rows: Rows | None = None,
 ) -> Rendered:
     screen = await uow.screens.get(key)
@@ -56,15 +71,15 @@ async def compose(
         lead = utf16_len(head)
         moved = [e.model_copy(update={"offset": e.offset + lead}) for e in entities]
         text, entities = head + text, [*(head_entities or []), *moved]
-    final_photo = photo if own_photo else photo or screen.photo_file_id
+    final_media = None if no_media else media or screen_media(screen)
     buttons = [b for b in screen.buttons if b.action not in hide]
     rows = build_rows(buttons, arg, slots or {})
     if admin:
         rows.extend(admin_colored(admin_rows if admin_rows is not None else [admin_row(screen.id)]))
-    fitted = fit_caption(text or ("" if final_photo else EMPTY_TEXT), final_photo is not None)
+    fitted = fit_caption(text or ("" if final_media else EMPTY_TEXT), final_media is not None)
     size = utf16_len(fitted)
     kept = [e for e in entities if e.offset + e.length <= size] if text else []
-    rendered = Rendered(text=fitted, entities=kept, photo=final_photo, rows=rows)
+    rendered = Rendered(text=fitted, entities=kept, media=final_media, rows=rows)
     return await apply_looks(uow, rendered)
 
 
