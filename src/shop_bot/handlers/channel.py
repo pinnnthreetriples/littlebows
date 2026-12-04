@@ -28,7 +28,8 @@ async def on_channel_post(message: Message, uow: Uow, bot: Bot, config: Settings
     if not chat or not is_channel_video(message):
         return
     await uow.commit()
-    if await uow.video_channels.route(chat.id, chat.username) is None:
+    source = await uow.video_channels.route(chat.id, chat.username)
+    if source is None:
         await uow.commit()
         return
     video = channel_video(message, chat.id, message.message_id, chat.username)
@@ -39,7 +40,7 @@ async def on_channel_post(message: Message, uow: Uow, bot: Bot, config: Settings
     if result.skipped:
         return
     title = chat.title or str(chat.id)
-    if result.blocked:
+    if result.blocked and source == PREMIUM:
         await to_admins(uow, bot, config, _held_back(title, message.message_id))
     elif result.role == PREMIUM:
         await _premium_post(uow, bot, config, chat, message.message_id, result)

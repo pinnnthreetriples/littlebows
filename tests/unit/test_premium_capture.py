@@ -124,3 +124,11 @@ def test_the_caption_and_its_entities_travel_with_the_post():
     assert video.caption_entities == ({"type": "bold", "offset": 0, "length": 3},)
     bare = channel_video(message(PREMIUM, 8, "p8"), int(PREMIUM), 8, None)
     assert bare is not None and (bare.caption, bare.caption_entities) == ("", ())
+
+
+async def test_a_main_channel_post_of_a_held_back_file_does_not_blame_the_premium_channel(
+    sessionmaker,
+):
+    await three_channels(sessionmaker)
+    await deliver(sessionmaker, message(PREMIUM, 9, f"unique-{START}-1"))
+    assert await deliver(sessionmaker, message(MAIN, 9, f"unique-{START}-1")) == []
