@@ -7,9 +7,11 @@ from aiogram import Bot
 from aiogram.client.session.base import BaseSession
 from aiogram.methods import SendMediaGroup, TelegramMethod
 from aiogram.types import (
+    Animation,
     CallbackQuery,
     Chat,
     Document,
+    File,
     InlineKeyboardMarkup,
     Message,
     MessageEntity,
@@ -21,16 +23,19 @@ from aiogram.types import (
     SuccessfulPayment,
     Update,
     User,
+    Video,
     WebhookInfo,
 )
 
 from shop_bot.handlers.ui import MENU_NOTE
+from tests.handlers.harness_media import caption_of, is_screen_media, media_fields
 
 USER_ID = 1001
 TEST_TOKEN = "1:test"  # noqa: S105
 ADMIN_ID = 42
 MESSAGE_METHODS = {"SendMessage", "SendPhoto", "EditMessageText", "EditMessageMedia"}
 SIDE_MESSAGES = {
+    "SendAnimation",
     "SendVideo",
     "SendDocument",
     "SendVoice",
@@ -39,6 +44,10 @@ SIDE_MESSAGES = {
     "SendVideoNote",
 }  # media under the screen, never the screen itself
 INVOICE_LINK = "https://t.me/$stars-invoice"
+
+
+def _is_screen_call(method: TelegramMethod[Any]) -> bool:
+    return type(method).__name__ in MESSAGE_METHODS or is_screen_media(method)
 
 
 def _is_menu_note(method: TelegramMethod[Any]) -> bool:
@@ -52,6 +61,7 @@ class RecordingSession(BaseSession):
         super().__init__()
         self.calls: list[TelegramMethod[Any]] = []
         self.sent_ids: dict[int, int] = {}  # id(call) -> id of the message it created
+        self.file_bytes = b"file"  # what downloading any file gives
         self._ids = count(100)
 
     async def make_request(self, bot: Bot, method: TelegramMethod[Any], timeout: int | None = None):
@@ -69,7 +79,7 @@ class RecordingSession(BaseSession):
             ]
         if name == "GetMe":
             return User(id=1, is_bot=True, first_name="Бот", username="shop_test_bot")
-        if name in MESSAGE_METHODS:
+        if _is_screen_call(method):
             message = self._message_for(method)
             if name.startswith("Send"):
                 self.sent_ids[id(method)] = message.message_id
@@ -78,6 +88,8 @@ class RecordingSession(BaseSession):
             message = self._message_for(method)
             self.sent_ids[id(method)] = message.message_id
             return message
+        if name == "GetFile":
+            return File(file_id=method.file_id, file_unique_id="u", file_size=4, file_path="f")
         if name == "CopyMessage":
             return MessageId(message_id=next(self._ids))
         if name == "CreateInvoiceLink":
@@ -90,25 +102,23 @@ class RecordingSession(BaseSession):
         fields = method.model_dump()
         markup = fields.get("reply_markup")
         inline = markup if isinstance(markup, dict) and "inline_keyboard" in markup else None
-        has_photo = "photo" in fields or (fields.get("media") or {}).get("type") == "photo"
+        media = media_fields(method)
         return Message(
             # An edit keeps the message's id, as in Telegram.
             message_id=fields.get("message_id") or next(self._ids),
             date=datetime.now(),
             chat=Chat(id=fields.get("chat_id") or USER_ID, type="private"),
-            text=None if has_photo else fields.get("text"),
-            caption=fields.get("caption"),
-            photo=[PhotoSize(file_id="p", file_unique_id="p", width=1, height=1)]
-            if has_photo
-            else None,
+            text=None if media else fields.get("text"),
+            caption=caption_of(method),
             reply_markup=inline,
+            **media,
         )
 
     async def close(self) -> None:
         return None
 
     async def stream_content(self, *args: Any, **kwargs: Any) -> AsyncGenerator[bytes, None]:
-        yield b""
+        yield self.file_bytes
 
 
 class Chatter:
@@ -134,7 +144,7 @@ class Chatter:
         update = Update(update_id=next(self._updates), **payload)
         await self.dp.feed_update(self.bot, update)
         for method in self.session.calls[before:]:
-            if type(method).__name__ in MESSAGE_METHODS and not _is_menu_note(method):
+            if _is_screen_call(method) and not _is_menu_note(method):
                 self.last = self.session._message_for(method)
         if self.auto_lang and self.auto_lang in self.buttons():
             await self.press(self.auto_lang)
@@ -152,25 +162,41 @@ class Chatter:
         )
         await self._feed(message=message)
 
-    async def send_photo(self, file_id: str) -> None:
+    async def _incoming(self, **content: Any) -> None:
         message = Message(
             message_id=1,
             date=datetime.now(),
             chat=Chat(id=self.user_id, type="private"),
             from_user=self._user(),
-            photo=[PhotoSize(file_id=file_id, file_unique_id=file_id, width=9, height=9)],
+            **content,
         )
         await self._feed(message=message)
 
-    async def send_document(self, file_name: str) -> None:
-        message = Message(
-            message_id=1,
-            date=datetime.now(),
-            chat=Chat(id=self.user_id, type="private"),
-            from_user=self._user(),
-            document=Document(file_id=file_name, file_unique_id=file_name, file_name=file_name),
+    async def send_photo(self, file_id: str) -> None:
+        photo = PhotoSize(file_id=file_id, file_unique_id=file_id, width=9, height=9)
+        await self._incoming(photo=[photo])
+
+    async def send_animation(self, file_id: str, size: int | None = None) -> None:
+        """A GIF sent from Telegram: an animation that also arrives as a document."""
+        ids = {"file_id": file_id, "file_unique_id": file_id, "file_size": size}
+        animation = Animation(**ids, width=9, height=9, duration=1)
+        await self._incoming(animation=animation, document=Document(**ids, file_name="a.mp4"))
+
+    async def send_video(self, file_id: str, size: int | None = None) -> None:
+        ids = {"file_id": file_id, "file_unique_id": file_id, "file_size": size}
+        await self._incoming(video=Video(**ids, width=9, height=9, duration=1))
+
+    async def send_document(
+        self, file_name: str, mime_type: str | None = None, size: int | None = None
+    ) -> None:
+        document = Document(
+            file_id=file_name,
+            file_unique_id=file_name,
+            file_name=file_name,
+            mime_type=mime_type,
+            file_size=size,
         )
-        await self._feed(message=message)
+        await self._incoming(document=document)
 
     async def pre_checkout(self, payload: str, total: int, currency: str = "XTR") -> None:
         query = PreCheckoutQuery(
