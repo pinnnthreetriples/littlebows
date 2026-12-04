@@ -68,6 +68,7 @@ async def test_the_source_choice_keeps_the_period_and_returns_to_page_one(
         "💵 Покупки",
         "🎮 Призы",
         "🎁 Подарки",
+        "💎 Премиум",
         "⬅️ Назад",
         "🏠 Админка",
     ]
