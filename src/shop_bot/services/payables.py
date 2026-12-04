@@ -71,6 +71,14 @@ class Kind:
     screen: Callable[[Uow, Bot, Invoice, bool], Awaitable[Rendered]]
     back: str  # the view «⬅️ Назад» opens; it gets the item as its argument
     check: Callable[[Uow, int, int], Awaitable[None]] | None = None
+    # Goods that run out (services/premium_hold.py) hold a copy for the buyer before the money
+    # comes: Stars call `reserve` at pre-checkout, crypto when the invoice is opened. It returns
+    # why the copy cannot be held (a message to translate), None once it is held; it commits.
+    reserve: Callable[[Uow, Invoice], Awaitable[str | None]] | None = None
+    # Gives the held copy back: the invoice failed at the provider, or was refunded unsold.
+    release: Callable[[Uow, Invoice], Awaitable[None]] | None = None
+    # Minutes a crypto invoice of this kind lives, instead of the setting `invoice_minutes`.
+    lifetime: Callable[[Uow], Awaitable[int]] | None = None
 
 
 def pay_arg(kind: Kind, item: int) -> int:

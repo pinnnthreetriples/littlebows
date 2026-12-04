@@ -5,10 +5,11 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.tries import KIND as GAME_TRIES
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.payables import Kind, Payable
+from shop_bot.services.premium import KIND as PREMIUM
 from shop_bot.services.tariffs import KIND as TARIFFS
 from shop_bot.services.videos import KIND as VIDEOS
 
-KINDS: dict[str, Kind] = {kind.key: kind for kind in (VIDEOS, TARIFFS, GAME_TRIES)}
+KINDS: dict[str, Kind] = {kind.key: kind for kind in (VIDEOS, TARIFFS, GAME_TRIES, PREMIUM)}
 BY_CODE: dict[int, Kind] = {kind.code: kind for kind in KINDS.values()}
 GONE = mark("Этот товар больше недоступен.")
 

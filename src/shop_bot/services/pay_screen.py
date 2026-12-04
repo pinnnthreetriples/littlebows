@@ -16,6 +16,7 @@ from shop_bot.services.lifetime import minutes_left
 from shop_bot.services.payables import pay_arg, price_of
 from shop_bot.services.price_text import price_head
 from shop_bot.services.pricing import usd
+from shop_bot.services.promo import SCOPES
 from shop_bot.services.purchases import KINDS, quote_for
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose, rebind
@@ -62,7 +63,7 @@ async def payment_screen(
         CRYPTO_BUTTON: crypto_on and not price.free,
         HELEKET_BUTTON: heleket_on and not price.free,
         FREE_BUTTON: price.free,
-        PROMO_BUTTON: not applied,
+        PROMO_BUTTON: not applied and kind.key in SCOPES,  # no promo codes on a limited edition
         CLEAR_BUTTON: applied,
     }
     head, entities = price_head(payable, price, dollars_only=discord)

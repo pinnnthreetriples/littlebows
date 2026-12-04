@@ -1,4 +1,5 @@
 from shop_bot.services.seed_buttons import b, back
+from shop_bot.services.seed_premium import PREMIUM_SCREENS
 
 BACK_MAIN = back("⬅️ Назад", "screen:main")
 
@@ -174,6 +175,7 @@ SCREENS: dict[str, dict] = {
     },
     **LUCK_SCREENS,
     **VIDEO_SCREENS,
+    **PREMIUM_SCREENS,
     **FULL_ACCESS_SCREENS,
     "archive": {
         "title": "Мой архив",

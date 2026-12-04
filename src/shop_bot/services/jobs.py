@@ -14,6 +14,7 @@ from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.lifetime import deadline, utc_now
 from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import to_admins, who
+from shop_bot.services.premium_hold import release_expired
 from shop_bot.services.repeat import start_due as start_repeats
 from shop_bot.services.stars_paid import settle_stars
 from shop_bot.services.video_delivery import alert as alert_deliveries
@@ -98,6 +99,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await uow.commit()
         await poll_crypto(uow, bot, config)
         await deliver_paid(uow, bot, config)
+        await release_expired(uow)  # after the paid ones: a payment in flight takes its hold first
         await send_videos(uow, bot)
         await alert_deliveries(uow, bot, config)
         await run_notices(uow, bot, config)

@@ -20,7 +20,9 @@
     "tries": "🎟 Pogingen in spellen\n\nElke dag heeft elk spel één gratis poging; die wordt om 00:00 Moskouse tijd vernieuwd. Gekochte pogingen gelden voor elk spel en vervallen niet.\n\nHoeveel pogingen wil je kopen?",
     "tries_bought": "✅ Pogingen bijgeschreven!",
     "luck_reminder": "🍀 Je gratis poging is weer beschikbaar",
-    "wheel_spin": "🎡 Rad van fortuin"
+    "wheel_spin": "🎡 Rad van fortuin",
+    "premium_bought": "✅ Bedankt voor uw aankoop! De premium video staat al in de chat.",
+    "premium_oversold": "De exemplaren zijn uitverkocht. Neem contact op met de support."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -209,6 +211,10 @@
     "🎉 Выпало: {name}": "🎉 Je hebt gewonnen: {name}",
     "😔 Пусто. В следующий раз повезёт!": "😔 Leeg. Volgende keer meer geluk!",
     "📩 Видео придут вам в личные сообщения.": "📩 De video's komen in je privéberichten.",
-    "🔥 Бонус за серию дней: +{count}": "🔥 Seriebonus: +{count}"
+    "🔥 Бонус за серию дней: +{count}": "🔥 Seriebonus: +{count}",
+    "Это премиум-видео сейчас недоступно.": "Deze premium video is momenteel niet beschikbaar.",
+    "Последнюю копию только что купили или оплачивают. Загляните позже.": "Het laatste exemplaar is net gekocht of wordt betaald. Kom later terug.",
+    "Это видео уже у вас: оно в разделе «Мой архив».": "U heeft deze video al: hij staat in «Mijn archief».",
+    "Премиум-видео продаются только в Telegram.": "Premium video's worden alleen via Telegram verkocht."
   }
 }

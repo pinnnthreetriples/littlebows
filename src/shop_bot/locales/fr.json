@@ -20,7 +20,9 @@
     "tries": "🎟 Essais de jeu\n\nChaque jour, chaque jeu offre un essai gratuit ; il se renouvelle à 00:00 heure de Moscou. Les essais achetés valent pour tous les jeux et n'expirent pas.\n\nCombien d'essais voulez-vous acheter ?",
     "tries_bought": "✅ Essais crédités !",
     "luck_reminder": "🍀 Votre essai gratuit est de nouveau disponible",
-    "wheel_spin": "🎡 Roue de la fortune"
+    "wheel_spin": "🎡 Roue de la fortune",
+    "premium_bought": "✅ Merci pour votre achat ! La vidéo premium est déjà dans le chat.",
+    "premium_oversold": "Les exemplaires sont épuisés. Veuillez contacter le support."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Retour",
@@ -209,6 +211,10 @@
     "🎉 Выпало: {name}": "🎉 Vous avez gagné : {name}",
     "😔 Пусто. В следующий раз повезёт!": "😔 Vide. Ce sera pour la prochaine fois !",
     "📩 Видео придут вам в личные сообщения.": "📩 Les vidéos arriveront dans vos messages privés.",
-    "🔥 Бонус за серию дней: +{count}": "🔥 Bonus de série : +{count}"
+    "🔥 Бонус за серию дней: +{count}": "🔥 Bonus de série : +{count}",
+    "Это премиум-видео сейчас недоступно.": "Cette vidéo premium n'est pas disponible pour le moment.",
+    "Последнюю копию только что купили или оплачивают. Загляните позже.": "La dernière copie vient d'être achetée ou est en cours de paiement. Revenez plus tard.",
+    "Это видео уже у вас: оно в разделе «Мой архив».": "Vous avez déjà cette vidéo : elle se trouve dans «Mes archives».",
+    "Премиум-видео продаются только в Telegram.": "Les vidéos premium ne sont vendues que sur Telegram."
   }
 }

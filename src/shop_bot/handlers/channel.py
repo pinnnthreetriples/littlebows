@@ -9,8 +9,9 @@ from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_capture import CaptureResult
 from shop_bot.repos.video_roles import PREMIUM
-from shop_bot.services.channel_posts import channel_video, is_channel_video
+from shop_bot.services.channel_posts import ChannelVideo, channel_video, is_channel_video
 from shop_bot.services.notify import to_admins
+from shop_bot.services.premium_draft import ensure_draft
 
 logger = logging.getLogger(__name__)
 
@@ -44,27 +45,32 @@ async def on_channel_post(message: Message, uow: Uow, bot: Bot, config: Settings
         if result.blocked:
             await to_admins(uow, bot, config, _held_back(title, message.message_id))
         else:
-            await _premium_post(uow, bot, config, chat, message.message_id, result)
+            await _premium_post(uow, bot, config, chat, video, result)
     elif result.role == PREMIUM:
-        await _premium_post(uow, bot, config, chat, message.message_id, result)
+        await _premium_post(uow, bot, config, chat, video, result)
     elif result.created:
         await _archive_post(uow, bot, config, chat, message.message_id)
 
 
 async def _premium_post(
-    uow: Uow, bot: Bot, config: Settings, chat: Chat, message_id: int, result: CaptureResult
+    uow: Uow, bot: Bot, config: Settings, chat: Chat, video: ChannelVideo, result: CaptureResult
 ) -> None:
-    """A premium video never reaches the ordinary archive or its counters.
-
-    Creating the draft release of this video belongs here; edits of a known post and reposts of a
-    file that is already premium change nothing, so they stay silent."""
-    if not (result.created or result.promoted):
+    """A premium video never reaches the ordinary archive or its counters. Its draft offer is made
+    here; edits of a known post and reposts of a file that already has an offer stay silent."""
+    drafted = result.link_id is not None and await ensure_draft(uow, video, result.link_id)
+    await uow.commit()
+    if not (result.created or result.promoted or drafted or result.conflict):
         return
+    message_id = video.message_id
     logger.info("Premium video from channel %s: message %s", chat.id, message_id)
     text = (
         f"💎 Новое премиум-видео из «{chat.title or chat.id}» (пост №{message_id}) добавлено, "
         "в обычную продажу оно не попадает."
     )
+    if drafted:
+        text += " Черновик выпуска создан: задайте цену и тираж в «Видео › Премиум»."
+    if result.conflict:
+        text += "\n⚠️ У копии этого файла уже есть свой выпуск: копии не слиты, проверьте выпуски."
     if result.promoted:
         text += (
             "\n⚠️ Этот файл уже был в обычном архиве: он стал премиум и ушёл из обычной продажи. "
