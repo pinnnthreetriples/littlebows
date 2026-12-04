@@ -11,6 +11,7 @@ from shop_bot.discord_ui.admin.registry import asection
 from shop_bot.discord_ui.admin.videos import TELEGRAM_ONLY, archive_panel
 from shop_bot.discord_ui.reply import Reply
 from shop_bot.handlers.admin.common import SECTIONS
+from shop_bot.handlers.admin.video_archive import PREMIUM_REMOVAL
 from shop_bot.handlers.admin.video_channels import set_channel
 from shop_bot.handlers.admin.video_prices import ASKS, _parse, prices_panel
 from shop_bot.handlers.admin.video_sources import (
@@ -30,6 +31,7 @@ from shop_bot.handlers.context import Ctx as TgCtx
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_removal import VideoRemovalBlocked
+from shop_bot.repos.video_roles import PremiumRemovalBlocked
 from shop_bot.repos.video_starter import COUNT
 from shop_bot.services.channel_posts import extract_ranges, resolve_channel_urls
 from shop_bot.services.errors import Notice as ServiceNotice
@@ -89,6 +91,9 @@ async def on_delete(tg: TgCtx, _arg: int, text: str) -> Reply:
     links = await resolve_channel_urls(tg.bot, links_in(text), allow_unsupported=True)
     try:
         removed = await tg.uow.videos.remove_links(links)
+    except PremiumRemovalBlocked as error:
+        await tg.uow.rollback()
+        raise ServiceNotice(PREMIUM_REMOVAL.format(count=error.count)) from error
     except VideoRemovalBlocked as error:
         await tg.uow.rollback()
         raise ServiceNotice(

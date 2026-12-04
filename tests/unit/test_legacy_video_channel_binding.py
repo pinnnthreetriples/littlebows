@@ -184,7 +184,7 @@ async def test_swap_resolves_both_sources_before_binding(legacy_maker, monkeypat
         monkeypatch.setattr(bot, "get_chat", inspect)
         monkeypatch.setattr(uow.video_channels, "bind", remember)
         data = AdmCb(section="video_sources", action="apply", value=fingerprint((OLD, OTHER)))
-        await sources_section(SimpleNamespace(uow=uow, bot=bot), data)
+        await sources_section(SimpleNamespace(uow=uow, bot=bot, user_id=1), data)
         await uow.commit()
         # The result screen then looks both channels up again for their names.
         assert events[:4] == [

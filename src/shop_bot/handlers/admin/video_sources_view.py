@@ -5,7 +5,8 @@ from shop_bot.handlers.admin.video_channel_info import ChannelInfo, channel_info
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.repos.video_starter import CHANNEL
-from shop_bot.services.channel_posts import CHANNEL_KEY
+from shop_bot.services.channel_posts import CHANNEL_KEY, PREMIUM_CHANNEL
+from shop_bot.services.identity import is_discord
 from shop_bot.services.render import Rendered
 from shop_bot.services.video_starter_scan import has_file
 
@@ -47,15 +48,21 @@ async def overview(ctx: Ctx, note: str = "") -> Rendered:
         "",
         "2️⃣ Новичков · первые покупки",
         *channel_lines(starter),
-        "",
-        "Каналы меняются только здесь. Прежние видео канала новичков остаются у начатых "
-        "подборок; «Поменять местами» назначает его основным за один шаг.",
     ]
     rows = [
         [cb("✏️ Основной", route("main")), cb("✏️ Новичков", route("starter"))],
         [cb("🔁 Поменять местами", route("swap"))],
-        [cb("⬅️ Видео", adm("videos"))],
     ]
+    if not is_discord(ctx.user_id):
+        premium = await channel_info(ctx, await ctx.uow.settings.get(PREMIUM_CHANNEL))
+        lines += ["", "3️⃣ Премиум · ограниченные выпуски", *channel_lines(premium)]
+        rows.append([cb("💎 Премиум-канал", route("premium_channel"))])
+    lines += [
+        "",
+        "Каналы меняются только здесь. Прежние видео канала новичков остаются у начатых "
+        "подборок; «Поменять местами» назначает его основным за один шаг.",
+    ]
+    rows.append([cb("⬅️ Видео", adm("videos"))])
     return panel("\n".join(lines), rows)
 
 

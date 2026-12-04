@@ -2,23 +2,10 @@
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.sql.elements import ColumnElement
 
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.videos import VideoDiscordSource, VideoLink
 from shop_bot.services.discord_archive import DiscordVideo, jump_url
-from shop_bot.services.identity import Platform
-
-
-def deliverable(platform: Platform) -> ColumnElement[bool]:
-    """Links a buyer of this messenger can be sold: Discord buyers get the ones with a Discord
-    source, Telegram buyers every other."""
-    has = (
-        select(VideoDiscordSource.link_id)
-        .where(VideoDiscordSource.link_id == VideoLink.id)
-        .exists()
-    )
-    return has if platform == "dc" else ~has
 
 
 async def capture(session: AsyncSession, video: DiscordVideo) -> bool:

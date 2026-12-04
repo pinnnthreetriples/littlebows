@@ -9,34 +9,12 @@ from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan,
 from shop_bot.db.models.videos import VideoAlias, VideoIssue, VideoLink
 from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.video_aliases import from_channel, targets
-from shop_bot.services.channel_posts import CHANNEL_KEY, parse_post
+from shop_bot.repos.video_roles import premium, starter
+from shop_bot.services.channel_posts import parse_post
 
 CHANNEL = "video_starter_channel"
 ENABLED = "video_starter_enabled"
 COUNT = "video_starter_count"
-
-
-async def classify_sources(session: AsyncSession, urls: list[str]) -> None:
-    values = dict(
-        (
-            await session.execute(
-                select(Setting.key, Setting.value).where(Setting.key.in_((CHANNEL_KEY, CHANNEL)))
-            )
-        ).all()
-    )
-    main, starter = values.get(CHANNEL_KEY, ""), values.get(CHANNEL, "")
-    known = await targets(session, urls)
-    for channel, only in ((main, False), (starter, True)):
-        if not channel:
-            continue
-        if not known:
-            continue
-        statement = update(VideoLink).where(
-            VideoLink.id.in_({v.id for v in known.values()}), from_channel(channel)
-        )
-        if not only and starter:
-            statement = statement.where(~from_channel(starter))
-        await session.execute(statement.values(starter_only=only))
 
 
 class VideoStarterRepo:
@@ -57,7 +35,12 @@ class VideoStarterRepo:
         list(rows)
 
     async def sequence(self) -> list[VideoLink]:
-        stmt = select(VideoLink).join(VideoStarterSlot).order_by(VideoStarterSlot.position)
+        stmt = (
+            select(VideoLink)
+            .join(VideoStarterSlot)
+            .where(starter())
+            .order_by(VideoStarterSlot.position)
+        )
         return list(await self.session.scalars(stmt.execution_options(populate_existing=True)))
 
     async def set_sequence(self, links: list[VideoLink]) -> None:
@@ -71,11 +54,7 @@ class VideoStarterRepo:
         channel = await SettingsRepo(self.session).get(CHANNEL)
         if not channel:
             return []
-        stmt = (
-            select(VideoLink)
-            .where(VideoLink.starter_only.is_(True), from_channel(channel))
-            .order_by(VideoLink.id)
-        )
+        stmt = select(VideoLink).where(starter(), from_channel(channel)).order_by(VideoLink.id)
         return list(await self.session.scalars(stmt.execution_options(populate_existing=True)))
 
     async def post_numbers(self, links: list[VideoLink]) -> dict[int, int]:
@@ -144,6 +123,8 @@ class VideoStarterRepo:
             .where(
                 VideoStarterItem.user_id == plan.user_id,
                 VideoStarterItem.position >= plan.next_position,
+                # A started plan outlives a role swap of its channel, but never serves premium.
+                ~premium(),
             )
             .order_by(VideoStarterItem.position)
         )

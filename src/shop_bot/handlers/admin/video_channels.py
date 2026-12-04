@@ -1,11 +1,15 @@
-"""Resolve channel settings consistently for both isolated video sources."""
+"""Resolve channel settings consistently for the three isolated video sources."""
 
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Chat, ChatFullInfo
 
 from shop_bot.handlers.context import Ctx
-from shop_bot.repos.video_channels import ArchiveSourceRequired
-from shop_bot.repos.video_starter import CHANNEL
+from shop_bot.repos.video_channel_sources import KEYS
+from shop_bot.repos.video_channels import (
+    ArchiveSourceRequired,
+    PremiumVideosInChannel,
+    PromotionRequired,
+)
 from shop_bot.services.channel_posts import CHANNEL_KEY
 from shop_bot.services.errors import Notice
 
@@ -35,18 +39,26 @@ def channel_reference(raw: str, chat: Chat | ChatFullInfo | None) -> tuple[str, 
     return str(chat.id), usernames
 
 
-async def set_channel(ctx: Ctx, raw: str, key: str = CHANNEL_KEY) -> None:
-    other = CHANNEL if key == CHANNEL_KEY else CHANNEL_KEY
-    saved = await ctx.uow.settings.get(other, fresh=True)
+async def _others(ctx: Ctx, key: str, channel: str) -> dict[str, tuple[str, str]]:
+    """Each other role's channel as saved and as resolved to an ID, so a saved `@username` can
+    be told apart from the new channel."""
+    others: dict[str, tuple[str, str]] = {}
+    for other in (value for value in KEYS if value != key):
+        saved = await ctx.uow.settings.get(other, fresh=True)
+        resolved = saved
+        if channel and saved.startswith("@"):
+            resolved, _ = channel_reference(saved, await inspect_channel(ctx, saved))
+        others[other] = (saved, resolved)
+    return others
+
+
+async def set_channel(ctx: Ctx, raw: str, key: str = CHANNEL_KEY, *, confirm: bool = False) -> None:
     chat = await inspect_channel(ctx, raw)
     channel, usernames = channel_reference(raw, chat)
-    resolved = saved
-    if channel and saved.startswith("@"):
-        opposite = await inspect_channel(ctx, saved)
-        resolved, _ = channel_reference(saved, opposite)
+    others = await _others(ctx, key, channel)
     try:
         changed = await ctx.uow.video_channels.configure(
-            key, channel, usernames=usernames, expected_other=(saved, resolved)
+            key, channel, usernames=usernames, expected_others=others, confirm=confirm
         )
     except ArchiveSourceRequired as error:
         await ctx.uow.rollback()
@@ -55,10 +67,19 @@ async def set_channel(ctx: Ctx, raw: str, key: str = CHANNEL_KEY) -> None:
             "Сначала сохраните основной канал в «Видео › Каналы», "
             "затем выберите отдельный канал новичков. Архив не изменён."
         ) from error
+    except PremiumVideosInChannel as error:
+        await ctx.uow.rollback()
+        raise Notice(
+            "В этом канале уже есть премиум-видео: он не может быть основным или каналом "
+            "новичков. Премиум-видео остаются премиум; выберите другой канал."
+        ) from error
+    except PromotionRequired:
+        await ctx.uow.rollback()
+        raise
     if not changed:
         await ctx.uow.rollback()
         raise Notice(
-            "Для первых видео нужен отдельный канал, отличный от основного. "
+            "Нужен отдельный канал, отличный от основного, канала новичков и премиум-канала. "
             "Если настройки изменились, откройте их заново. "
             "Для обмена ролями откройте «Видео › Каналы → Поменять местами»."
         )

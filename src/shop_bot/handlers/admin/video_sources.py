@@ -9,6 +9,7 @@ from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, s
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.video_channel_info import channel_info, channel_input
 from shop_bot.handlers.admin.video_channels import channel_reference, inspect_channel, set_channel
+from shop_bot.handlers.admin.video_premium import apply_channel, ask_channel, show_premium
 from shop_bot.handlers.admin.video_sources_view import (
     clean_confirm,
     main_numbers,
@@ -24,7 +25,7 @@ from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.video_starter import CHANNEL
-from shop_bot.services.channel_posts import CHANNEL_KEY
+from shop_bot.services.channel_posts import CHANNEL_KEY, PREMIUM_CHANNEL
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered
 
@@ -92,6 +93,14 @@ async def replace_confirmation(ctx: Ctx, raw: str) -> Rendered:
         raise Notice("Этот канал уже основной.")
     if new.removeprefix("-100") == starter.removeprefix("-100"):
         raise Notice("Для основного нужен канал, отличный от канала новичков.")
+    premium = await ctx.uow.settings.get(PREMIUM_CHANNEL)
+    if premium and new.removeprefix("-100") == premium.removeprefix("-100"):
+        raise Notice("Для основного нужен канал, отличный от премиум-канала.")
+    if await ctx.uow.video_channels.has_premium(new):
+        raise Notice(
+            "В этом канале уже есть премиум-видео: он не может быть основным. "
+            "Премиум-видео остаются премиум; выберите другой канал."
+        )
     own, other = await main_numbers(ctx, new)
     return replace_confirm(await channel_info(ctx, old), await channel_info(ctx, new), own, other)
 
@@ -178,6 +187,9 @@ async def do_swap(ctx: Ctx, data: AdmCb) -> Rendered:
 
 
 SCREENS = {
+    "premium_channel": show_premium,
+    "premium_change": ask_channel,
+    "premium_apply": apply_channel,
     "main": show_main,
     "starter": show_starter,
     "main_clean": show_clean,

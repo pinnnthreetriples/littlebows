@@ -1,4 +1,5 @@
 import logging
+from dataclasses import dataclass
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,14 +9,36 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterSlot
 from shop_bot.db.models.videos import VideoAlias, VideoIssue, VideoLink
 from shop_bot.repos.video_aliases import matching, normalize, remember
+from shop_bot.repos.video_channel_sources import classify_sources
+from shop_bot.repos.video_roles import PREMIUM, absorb, role_of, strongest
 from shop_bot.repos.video_source_bindings import belongs_elsewhere
-from shop_bot.repos.video_starter import classify_sources
 from shop_bot.services.channel_posts import ChannelVideo, make_channel_post_url
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class CaptureResult:
+    """What a channel post did to the archive.
+
+    `created`: a new video. `skipped`: the post replaced the media of a known post and was
+    ignored. `promoted`: a file that was in the ordinary archive became premium. `blocked`: the
+    channel asked for premium but a beginners' plan holds the file, so its role did not change."""
+
+    link_id: int | None
+    created: bool
+    role: str
+    skipped: bool = False
+    promoted: bool = False
+    blocked: bool = False
+
+
 async def capture(session: AsyncSession, post: ChannelVideo) -> bool:
+    """True when the post added a new video; see `capture_post`."""
+    return (await capture_post(session, post)).created
+
+
+async def capture_post(session: AsyncSession, post: ChannelVideo) -> CaptureResult:
     """Merge identical files while retaining source addresses and every user's history."""
     url = make_channel_post_url(str(post.chat_id).removeprefix("-100"), post.message_id)
     aliases = [url]
@@ -24,24 +47,16 @@ async def capture(session: AsyncSession, post: ChannelVideo) -> bool:
         public = f"https://t.me/{post.username.lower()}/{post.message_id}"
         if not await belongs_elsewhere(session, str(post.chat_id), public):
             aliases.append(public)
-    addressed = {link.id for link in await matching(session, aliases)}
-    matches = list(
-        await session.scalars(
-            select(VideoLink)
-            .where(or_(VideoLink.id.in_(addressed), VideoLink.file_unique_id == post.unique_id))
-            .order_by(VideoLink.id)
-        )
-    )
-    if any(
-        link.id in addressed and link.file_unique_id not in (None, post.unique_id)
-        for link in matches
-    ):
+    matches, replaced = await _known(session, post, aliases)
+    if replaced:
         logger.warning(
             "Channel post %s/%s replaced its media; keeping the original archive asset",
             post.chat_id,
             post.message_id,
         )
-        return False
+        return CaptureResult(matches[0].id, False, role_of(matches[0]), skipped=True)
+    holders = [link for link in matches if link.file_unique_id == post.unique_id]
+    before = strongest(holders or matches)
     link = matches[0] if matches else VideoLink(url=url)
     if not matches:
         session.add(link)
@@ -56,17 +71,44 @@ async def capture(session: AsyncSession, post: ChannelVideo) -> bool:
     link.active, link.file_id = True, post.file_id
     link.file_unique_id, link.media_kind = post.unique_id, post.kind
     await session.flush()
-    await classify_sources(session, aliases)
-    return not matches
+    outcome = await classify_sources(session, aliases)
+    await session.refresh(link)
+    return CaptureResult(
+        link.id,
+        not matches,
+        role_of(link),
+        promoted=bool(matches) and before != PREMIUM and role_of(link) == PREMIUM,
+        blocked=link.id in outcome.blocked,
+    )
+
+
+async def _known(
+    session: AsyncSession, post: ChannelVideo, aliases: list[str]
+) -> tuple[list[VideoLink], bool]:
+    """The videos that already hold this post or this file, and whether the post replaced the
+    media of a post the archive knows."""
+    addressed = {link.id for link in await matching(session, aliases)}
+    matches = list(
+        await session.scalars(
+            select(VideoLink)
+            .where(or_(VideoLink.id.in_(addressed), VideoLink.file_unique_id == post.unique_id))
+            .order_by(VideoLink.id)
+        )
+    )
+    replaced = any(
+        link.id in addressed and link.file_unique_id not in (None, post.unique_id)
+        for link in matches
+    )
+    return matches, replaced
 
 
 async def _retire(session: AsyncSession, duplicate: VideoLink, survivor_id: int) -> None:
     survivor = await session.get(VideoLink, survivor_id)
-    if survivor is not None and duplicate.starter_only:
-        survivor.starter_only = True
     for model in (VideoIssue, VideoDelivery, VideoAlias, VideoStarterItem, VideoStarterSlot):
         await session.execute(
             update(model).where(model.link_id == duplicate.id).values(link_id=survivor_id)
         )
+    if survivor is not None:
+        await absorb(session, survivor, duplicate)
     duplicate.active = False
     duplicate.url = f"retired:{duplicate.id}:{duplicate.url}"[:512]

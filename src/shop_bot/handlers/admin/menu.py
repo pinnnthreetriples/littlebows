@@ -22,6 +22,7 @@ from shop_bot.repos.span import ALL_TIME
 from shop_bot.repos.video_starter import CHANNEL
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
+from shop_bot.services.identity import is_discord
 from shop_bot.services.render import Rendered, Rows
 
 # (label, section) of the buttons, two to a row.
@@ -42,6 +43,12 @@ async def starter_line(ctx: Ctx) -> list[str]:
     return [f"🎞 Видео для новичков: {len(ready)}"]
 
 
+async def premium_line(ctx: Ctx) -> list[str]:
+    """Premium videos are counted apart from the archive, once there is one."""
+    count = 0 if is_discord(ctx.user_id) else await ctx.uow.videos.premium_count()
+    return [f"💎 Премиум-видео: {count}"] if count else []
+
+
 async def summary(ctx: Ctx) -> str:
     role = "главный админ" if admins.is_main(ctx.config, ctx.user_id) else "админ"
     return "\n".join(
@@ -51,6 +58,7 @@ async def summary(ctx: Ctx) -> str:
             f"👥 Пользователей: {await ctx.uow.stats.users_in(ALL_TIME)}",
             f"🎬 Видео в архиве: {await ctx.uow.videos.count()}",
             *await starter_line(ctx),
+            *await premium_line(ctx),
             "",
             "Выберите раздел.",
         ]

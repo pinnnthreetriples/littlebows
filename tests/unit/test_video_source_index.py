@@ -52,7 +52,8 @@ async def test_configuring_a_thousand_posts_reads_each_archive_table_once(sessio
             await uow.commit()
         finally:
             event.remove(engine, "before_cursor_execute", record)
-        assert len(reads) == 2
+        # The index load reads links and aliases once each; the third read is the premium guard.
+        assert len(reads) == 3
         assert len(await uow.video_starter.inventory()) == (1 if shared else 1000)
         urls = [prefix + str(n) for n in (1, 500, 1000) for prefix in (PUBLIC, NUMERIC)]
         resolved = await targets(session, urls)

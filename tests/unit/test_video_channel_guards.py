@@ -77,7 +77,7 @@ async def test_rejected_public_source_rolls_back_bindings_and_merges(
         uow = Uow(session)
         await uow.videos.add_links([URLS[0], "https://t.me/archive/1"])
         numeric = (await uow.video_starter.resolve([URLS[0]]))[0]
-        numeric.starter_only = numeric_is_starter
+        numeric.channel_role = "starter" if numeric_is_starter else "regular"
         await uow.commit()
         aliases = int(await session.scalar(select(func.count()).select_from(VideoAlias)))
         with pytest.raises(ArchiveSourceRequired):
