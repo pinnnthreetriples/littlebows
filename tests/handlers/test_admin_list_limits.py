@@ -10,6 +10,7 @@ from shop_bot.handlers.admin import stats_games, stats_videos
 from shop_bot.handlers.admin.admin_lists import order_cb
 from shop_bot.handlers.admin.common import adm
 from shop_bot.handlers.admin.stats import PERIODS, drill
+from shop_bot.handlers.admin.stats_funnel import people_cb
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import (
     add_invoice,
@@ -40,6 +41,7 @@ def worst_case() -> list[str]:
             adm("st_cash", "list", 0, HUGE, f"{period}.t"),
             adm("st_new", "list", 0, HUGE, period),
             adm("st_act", "list", 0, HUGE, period),
+            people_cb(period, "bought", "u", HUGE),
         ]
     found += [adm("delivery_list", "list", 0, HUGE, s) for s in ("uncertain", "sending")]
     return found

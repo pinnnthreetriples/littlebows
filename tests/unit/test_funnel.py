@@ -8,8 +8,19 @@ import pytest
 
 from shop_bot.handlers.admin.stats import previous_span, span_of
 from shop_bot.handlers.admin.stats_funnel import funnel_text
+from shop_bot.handlers.admin.stats_funnel_people import chosen, newest_first, signs_of
 from shop_bot.repos.span import Span
-from shop_bot.services.funnel import Bill, Cohort, Joined, Play, Step, delta, funnel
+from shop_bot.services.funnel import (
+    STEPS,
+    Bill,
+    Cohort,
+    Joined,
+    Play,
+    Step,
+    delta,
+    funnel,
+    step_people,
+)
 
 MOSCOW, BERLIN = ZoneInfo("Europe/Moscow"), ZoneInfo("Europe/Berlin")
 TODAY = date(2026, 12, 4)
@@ -192,3 +203,60 @@ def midnight_after(now: datetime) -> datetime:
     tomorrow = now.astimezone(BERLIN).date() + timedelta(days=1)
     local = datetime(tomorrow.year, tomorrow.month, tomorrow.day, tzinfo=BERLIN)
     return local.astimezone(UTC).replace(tzinfo=None)
+
+
+def mixed() -> Cohort:
+    """Four came three days ago (their next day has ended), one today (it has not)."""
+    old, new = at(back(3)), at(back(0))
+    people = (*(Joined(uid, old, uid == 4) for uid in (1, 2, 3, 4)), Joined(5, new, False))
+    plays = (
+        Play(1, old, "free"),
+        Play(1, at(back(2)), "bonus"),  # came back the next day
+        Play(2, old, "bought"),
+        Play(5, new, "free"),
+        Play(99, old, "free"),  # not of the cohort
+    )
+    bills = (
+        Bill(2, "video", "stars", True, old),
+        Bill(3, "video", "cryptobot", False, old),  # opened, never paid
+        Bill(4, "video", "promo", True, old),  # free: neither
+    )
+    return Cohort(people, plays, bills)
+
+
+def test_the_people_of_each_step_are_the_ones_counted() -> None:
+    sets = step_people(mixed(), MOSCOW, TODAY)
+    everyone = frozenset({1, 2, 3, 4, 5})
+    assert list(sets) == list(STEPS)
+    assert {key: set(doers.did) for key, doers in sets.items()} == {
+        "free": {1, 5},
+        "bonus": {1},
+        "bought": {2},
+        "bill": {2, 3},
+        "paid": {2},
+        "day1": {1},
+        "week": set(),
+        "block": {4},
+    }
+    assert sets["day1"].base == {1, 2, 3, 4} and sets["week"].base == frozenset()
+    assert all(sets[key].base == everyone for key in STEPS if key not in ("day1", "week"))
+    found = funnel(mixed(), MOSCOW, TODAY)
+    for key, doers in sets.items():
+        assert (found.steps[key].count, found.steps[key].base) == (len(doers.did), len(doers.base))
+
+
+def test_the_filters_split_the_base_and_unpaid_is_billed_minus_paid() -> None:
+    sets = step_people(mixed(), MOSCOW, TODAY)
+    for key in STEPS:
+        did, rest = chosen(sets, key, "d"), chosen(sets, key, "n")
+        assert did | rest == sets[key].base and not did & rest
+    assert chosen(sets, "bill", "u") == {3} == sets["bill"].did - sets["paid"].did
+    assert chosen(sets, "day1", "n") == {2, 3, 4}  # 5 came today: not measurable yet
+
+
+def test_a_line_has_the_signs_of_the_steps_done_and_the_newest_come_first() -> None:
+    sets = step_people(mixed(), MOSCOW, TODAY)
+    assert signs_of(1, sets) == "🎮 🎁 🔁" and signs_of(2, sets) == "🎟 🧾 💵"
+    assert signs_of(4, sets) == "🚫" and signs_of(99, sets) == ""
+    order = [joined.user_id for joined in newest_first(mixed().people, frozenset({1, 3, 4, 5}))]
+    assert order == [5, 4, 3, 1]

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from shop_bot.handlers.admin import (
     delivery_list,
     stats_funnel,
+    stats_funnel_people,
     stats_games,
     stats_money,
     stats_people,
@@ -63,7 +64,12 @@ def people_lines(tz: ZoneInfo = TZ) -> list[str]:
         stats_people.active_line(ActiveRow(who, AT, played, paid), tz)
         for who, played, paid in product(WHOS, [True, False], [True, False])
     ]
-    return [*news, *promos, *active]
+    funnel = [
+        stats_funnel_people.people_line(who, AT, signs, tz)
+        for who in WHOS
+        for signs in ("🎮 🧾 🔁", "")
+    ]
+    return [*news, *promos, *active, *funnel]
 
 
 def pay_lines(tz: ZoneInfo = TZ) -> list[str]:

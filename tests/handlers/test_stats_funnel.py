@@ -92,6 +92,9 @@ async def test_yesterday_funnel_against_the_day_before(
     await open_funnel(admin, "Вчера")
     assert admin.text() == YESTERDAY_TEXT
     assert rows(admin) == [
+        ["🎮 1", "🎁 1", "🎟 1"],
+        ["🧾 3", "💵 1"],
+        ["🔁 0", "📅 0", "🚫 1"],
         ["Сегодня", "✅ Вчера"],
         ["7 дней", "30 дней", "Всего"],
         ["🔄 Обновить"],

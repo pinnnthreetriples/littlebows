@@ -55,6 +55,13 @@ async def test_statistics_screens_are_the_telegram_ones(uow: Uow) -> None:
         assert any("Всего" in label for label in labels(page))
     funnel = await press(uow, owner, cfg, adm("st_fun", "list", 0, 1, "all"))
     assert "👥 Пришли 1" in text_of(funnel)  # Bob; the owner is a Discord user
+    assert isinstance(funnel, Rendered)
+    fits_discord(funnel)  # the step buttons are joined into the five rows
+    assert "🎮 0" in labels(funnel)
+    people = await press(uow, owner, cfg, adm("st_fwho", "list", 0, 1, "all.free.n"))
+    assert isinstance(people, Rendered)
+    fits_discord(people)
+    assert "❌ Не сделали 1 человек" in text_of(people) and "👤 @bob" in text_of(people)
     new = await press(uow, owner, cfg, adm("st_new", "list", 0, 1, "all"))
     assert "@bob" in text_of(new)
     kind = await press(uow, owner, cfg, adm("st_cash", "kind", 0, 1, "all.a"))
