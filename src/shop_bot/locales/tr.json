@@ -1,6 +1,7 @@
 {
   "screens": {
-    "main": "Hoş geldiniz! Aşağıdaki menüden bir bölüm seçin.",
+    "main": "Aşağıdaki menüden bir bölüm seçin.",
+    "welcome": "Burası özel videoların kapalı arşivi. Rulette bir videoyu ücretsiz kazanabilirsin: ilk hakkın şimdiden senin.",
     "games": "🎰 Şansını dene\n\nŞans çarkı, zar ve mayın tarlası. Her oyunda ücretsiz bir deneme var, ödüller ise arşivden videolar.",
     "videos": "Hangi videoyu istediğinizi seçin.",
     "videos_regular": "🎬 Video satın al\n\nArşivimizde 5000'den fazla benzersiz video var.\n\nAdet seçin:",
@@ -57,7 +58,9 @@
     "💲 Оплатить криптой": "💲 Kripto ile öde",
     "🎡 Колесо фортуны": "🎡 Çarkıfelek",
     "🔄 Крутить ещё": "🔄 Tekrar çevir",
-    "💎 Купить": "💎 Satın al"
+    "💎 Купить": "💎 Satın al",
+    "🎁 Крутить бесплатно": "🎁 Ücretsiz çevir",
+    "В меню": "Menüye"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Bu promosyon kodunu zaten kullandınız.",
@@ -230,6 +233,8 @@
     "Осталось {left} из {total}": "{total} kopyadan {left} tanesi kaldı",
     "{name} · распродано": "{name} · tükendi",
     "{name} · копии оплачиваются": "{name} · kopyalar için ödeme yapılıyor",
-    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · {left} kaldı"
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · {left} kaldı",
+    "👋 Привет, {name}!": "👋 Merhaba, {name}!",
+    "👋 Привет!": "👋 Merhaba!"
   }
 }

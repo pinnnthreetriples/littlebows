@@ -25,12 +25,16 @@ async def on_lang(query: CallbackQuery, callback_data: LangCb, **data: object) -
         return
     ctx = make_ctx(query, data)
     user = await ctx.uow.users.get(ctx.user_id)
+    key = "main"
     if user is not None:
         user.lang = callback_data.code
+        if not user.welcomed:  # a new account: the welcome comes once, in place of the menu
+            user.welcomed = True
+            key = "welcome"
     if ctx.is_admin:  # the shop's own language picker also ends «🌐 Язык правки»
         await ctx.uow.settings.set(edit_lang_key(ctx.user_id), "")
     with using(callback_data.code):
-        await run(query, ctx, "main")
+        await run(query, ctx, key)
 
 
 def register(router: Router) -> None:

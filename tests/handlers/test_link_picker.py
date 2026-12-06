@@ -163,7 +163,7 @@ async def test_a_press_under_the_broadcast_opens_the_screen_as_usual(
     assert "Напишите нашему менеджеру" in client.text()
     assert "Назад" in client.buttons()
     await client.press_data(menu)
-    assert "Добро пожаловать" in client.text()
+    assert "Выберите раздел" in client.text()
 
 
 async def _message_card(admin: Chatter, sessionmaker: async_sessionmaker, **fields) -> None:

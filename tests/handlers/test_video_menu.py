@@ -28,7 +28,7 @@ async def test_the_chooser_offers_regular_and_premium_and_a_way_home(client: Cha
     styles = [button.style for row in client.markup().inline_keyboard for button in row]
     assert styles == [None, "success", "danger"]
     await client.press("Назад")
-    assert client.text().startswith("Добро пожаловать!")
+    assert client.text().startswith("Выберите раздел в меню внизу.")
 
 
 async def test_the_chooser_is_there_even_with_an_empty_archive(client: Chatter) -> None:

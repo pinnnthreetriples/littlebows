@@ -4,7 +4,7 @@ A key sends its own label as a message, so the label is matched back to the butt
 language: a keyboard stays on screen in the language it was shown in) and its action is run."""
 
 from aiogram import F, Router
-from aiogram.types import Message
+from aiogram.types import Message, ReplyKeyboardMarkup
 
 from shop_bot.handlers.admin.common import finish_input
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
@@ -30,6 +30,14 @@ def _labels(button: object) -> set[str]:
     return found | {LEADING_EMOJI.sub("", label) for label in found}
 
 
+async def menu_keyboard(ctx: Ctx) -> ReplyKeyboardMarkup:
+    """The keys under the chat: one for every button of «main» that opens a screen."""
+    screen = await ctx.uow.screens.get(MAIN)
+    buttons = screen.buttons if screen is not None else []
+    keys = build_rows([b for b in buttons if _opens_screen(b)], 0, {})
+    return main_keyboard(keys, ADMIN_BUTTON if ctx.is_admin else None)
+
+
 @view(MAIN)
 async def main_view(ctx: Ctx) -> Rendered:
     await ctx.state.set_state(None)  # the menu leaves whatever the user was in the middle of
@@ -39,9 +47,7 @@ async def main_view(ctx: Ctx) -> Rendered:
     rendered = await compose(
         ctx.uow, MAIN, admin=ctx.edit_mode, hide=frozenset(b.action for b in buttons)
     )
-    admin = ADMIN_BUTTON if ctx.is_admin else None
-    keys = build_rows([b for b in buttons if _opens_screen(b)], 0, {})
-    rendered.reply_keyboard = main_keyboard(keys, admin)
+    rendered.reply_keyboard = await menu_keyboard(ctx)
     return rendered
 
 

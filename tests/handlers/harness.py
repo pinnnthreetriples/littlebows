@@ -148,6 +148,8 @@ class Chatter:
                 self.last = self.session._message_for(method)
         if self.auto_lang and self.auto_lang in self.buttons():
             await self.press(self.auto_lang)
+            if self.text().startswith("👋"):  # the welcome of a new user: go on to the menu
+                await self.press_data("n:main")  # its «В меню»
 
     async def say(
         self, text: str, entities: list[MessageEntity] | None = None, message_id: int = 1

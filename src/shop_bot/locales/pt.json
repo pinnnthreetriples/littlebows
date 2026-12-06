@@ -1,6 +1,7 @@
 {
   "screens": {
-    "main": "Bem-vindo! Escolha uma seção no menu abaixo.",
+    "main": "Escolha uma seção no menu abaixo.",
+    "welcome": "Aqui está um arquivo fechado de vídeos privados. Na roleta você pode ganhar um vídeo de graça: a sua primeira tentativa já é sua.",
     "games": "🎰 Teste a sua sorte\n\nRoda da fortuna, dados e campo minado. Cada jogo tem uma tentativa grátis, e os prêmios são vídeos do arquivo.",
     "videos": "Escolha qual vídeo você quer.",
     "videos_regular": "🎬 Comprar vídeos\n\nNosso arquivo tem mais de 5000 vídeos únicos.\n\nEscolha a quantidade:",
@@ -57,7 +58,9 @@
     "💲 Оплатить криптой": "💲 Pagar com cripto",
     "🎡 Колесо фортуны": "🎡 Roda da fortuna",
     "🔄 Крутить ещё": "🔄 Girar de novo",
-    "💎 Купить": "💎 Comprar"
+    "💎 Купить": "💎 Comprar",
+    "🎁 Крутить бесплатно": "🎁 Girar de graça",
+    "В меню": "Ir ao menu"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Você já usou este código promocional.",
@@ -230,6 +233,8 @@
     "Осталось {left} из {total}": "Restam {left} de {total}",
     "{name} · распродано": "{name} · esgotado",
     "{name} · копии оплачиваются": "{name} · cópias em pagamento",
-    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · restam {left}"
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · restam {left}",
+    "👋 Привет, {name}!": "👋 Oi, {name}!",
+    "👋 Привет!": "👋 Oi!"
   }
 }

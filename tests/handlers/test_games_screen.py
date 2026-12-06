@@ -63,7 +63,7 @@ async def test_games_screen_opens_the_mini_app_and_offers_tries(
     assert _web_apps(client) == [("🎮 Играть", URL)]
     assert client.buttons() == ["🎮 Играть", BUY, "Назад"]
     await client.press("Назад")
-    assert client.text().startswith("Добро пожаловать")
+    assert client.text().startswith("Выберите раздел")
 
 
 async def test_the_games_screen_shows_the_bought_tries(

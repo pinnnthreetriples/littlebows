@@ -25,8 +25,10 @@ async def test_first_start_asks_the_language_then_speaks_it(
     await client.say("/start")
     assert set(LANGS.values()) <= set(client.buttons())
     await client.press("🇩🇪 Deutsch")
-    assert client.text().startswith("Willkommen!")
+    assert client.text().startswith("👋 Hallo, ")  # a new user is welcomed in the chosen language
     assert "🍀 Glückszone" in client.menu()[0]
+    await client.press("Zum Menü")
+    assert client.text().startswith("Wähle unten")
     assert await _lang_of(sessionmaker, client.user_id) == "de"
 
     await client.say("Start")  # the choice is kept: the menu comes in German
@@ -42,7 +44,7 @@ async def test_every_start_asks_the_language_again(client: Chatter) -> None:
     await client.say("/start")
     assert set(LANGS.values()) <= set(client.buttons())
     await client.press("🇬🇧 English")
-    assert client.text().startswith("Welcome!")
+    assert client.text().startswith("Choose a section")
 
 
 async def test_language_is_changed_from_the_menu(client: Chatter) -> None:
@@ -50,7 +52,7 @@ async def test_language_is_changed_from_the_menu(client: Chatter) -> None:
     client.auto_lang = None
     await client.tap("🌐 EN / RU")
     await client.press("🇸🇦 العربية")
-    assert client.text().startswith("مرحبًا!")
+    assert client.text().startswith("اختر قسمًا")
     assert "🍀 منطقة الحظ" in client.menu()[0]
 
 
@@ -71,7 +73,7 @@ async def test_admin_edits_the_german_text_without_touching_russian(
     await admin.press("⚙️ Ещё")  # the German undo brings back the German default only
     await admin.press("↩️ Вернуть прошлую версию")
     screen = await _screen(sessionmaker, "main")
-    assert screen.texts["de"]["text"].startswith("Willkommen")
+    assert screen.texts["de"]["text"].startswith("Wähle unten")
     assert screen.text == russian
 
 
@@ -101,5 +103,5 @@ async def test_a_language_without_its_own_text_falls_back_to_english(
         await session.commit()
     client.auto_lang = "🇵🇱 Polski"
     await client.say("/start")
-    assert client.text().startswith("Welcome!")
+    assert client.text().startswith("Choose a section")
     assert "🍀 Strefa szczęścia" in client.menu()[0]  # the Polish button label is still there

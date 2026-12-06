@@ -1,6 +1,7 @@
 {
   "screens": {
-    "main": "Witaj! Wybierz dział w menu poniżej.",
+    "main": "Wybierz dział w menu poniżej.",
+    "welcome": "To zamknięte archiwum prywatnych wideo. W ruletce możesz wygrać wideo za darmo: pierwsza próba jest już Twoja.",
     "games": "🎰 Spróbuj szczęścia\n\nKoło fortuny, kości i saper. W każdej grze jest darmowa próba, a nagrody to filmy z archiwum.",
     "videos": "Wybierz, jakie wideo chcesz.",
     "videos_regular": "🎬 Kup wideo\n\nW naszym archiwum jest ponad 5000 unikalnych filmów.\n\nWybierz liczbę:",
@@ -57,7 +58,9 @@
     "💲 Оплатить криптой": "💲 Zapłać kryptowalutą",
     "🎡 Колесо фортуны": "🎡 Koło fortuny",
     "🔄 Крутить ещё": "🔄 Zakręć jeszcze raz",
-    "💎 Купить": "💎 Kup"
+    "💎 Купить": "💎 Kup",
+    "🎁 Крутить бесплатно": "🎁 Zakręć za darmo",
+    "В меню": "Do menu"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Ten kod promocyjny został już przez Ciebie użyty.",
@@ -230,6 +233,8 @@
     "Осталось {left} из {total}": "Zostało {left} z {total}",
     "{name} · распродано": "{name} · wyprzedane",
     "{name} · копии оплачиваются": "{name} · egzemplarze są opłacane",
-    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · zostało {left}"
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · zostało {left}",
+    "👋 Привет, {name}!": "👋 Cześć, {name}!",
+    "👋 Привет!": "👋 Cześć!"
   }
 }
