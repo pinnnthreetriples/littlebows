@@ -35,3 +35,15 @@ animation (see the end of `components.css`).
 2. New component: CSS in `components.css`, behaviour in its own `js/<name>.js` if it needs any,
    one row in the table above.
 3. Texts the owner sees are Russian; texts the player sees go through `T()` / `UI_TEXTS`.
+
+## Motion
+
+Nothing on screen means nothing drawn. An infinite decorative animation animates only `transform`
+and `opacity` (no `left`, no animated `box-shadow`) and its element carries no `filter`: put the
+shadow on a static wrapper or a still copy (`.rbs`, `.ash`). While an overlay is open `setCovered()`
+(`js/fx.js`) puts `.ovl` on `<html>` and `.ovl #app *` pauses every animation under it. Reduced
+motion switches all animations off with one blanket rule on `#app *` and `#layer *`: a new animated
+component needs nothing extra there. Canvases draw on demand: the starfield is one still frame,
+particles run a loop only while they exist, the wheel redraws per frame only while spinning (a
+timer when a bulb changes otherwise), dice render per frame only during a throw.
+`tests/architecture/test_miniapp_motion.py` checks this.

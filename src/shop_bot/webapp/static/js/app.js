@@ -152,13 +152,13 @@ function card(game, i) {
   const next = TH('Следующая бесплатная — через {time}', { time: `<span class="cd">${esc(until(left()))}</span>` });
   // A ribbon with the number of tries: the free one (green, 1) first, else the bought ones (violet).
   const free = game.free_available, bought = S.tries.balance;
-  const ribbon = free ? `<div class="rb"><div class="rbi">${TICKET}<b>1</b><span class="sr-only">${esc(T('Бесплатно'))}</span></div></div>`
-    : bought > 0 ? `<div class="rb buy"><div class="rbi">${TICKET}<b>${bought}</b></div></div>` : '';
+  const ribbon = free ? `<div class="rb"><div class="rbs"><div class="rbi">${TICKET}<b>1</b><span class="sr-only">${esc(T('Бесплатно'))}</span></div></div></div>`
+    : bought > 0 ? `<div class="rb buy"><div class="rbs"><div class="rbi">${TICKET}<b>${bought}</b></div></div></div>` : '';
   const line = free ? `<div class="fr on">${esc(T('Есть бесплатная попытка'))}</div>`
     : bought > 0 ? `<div class="fr on buy">${esc(T('Играть · попыток: {n}', { n: bought }))}</div>`
       : `<div class="fr">${ICON.clock}<span>${next}</span></div>`;
   return `<button class="gc k-${game.kind}${i === 0 ? ' hero' : ''}" data-id="${game.id}" style="--d:${(i * .9).toFixed(1)}s">`
-    + ribbon + `<div class="art">${ART[game.kind]}</div><div class="meta"><div class="tx"><div class="nm">${esc(game.title)}</div>`
+    + ribbon + `<div class="art"><div class="ash" aria-hidden="true">${ART[game.kind]}</div>${ART[game.kind]}</div><div class="meta"><div class="tx"><div class="nm">${esc(game.title)}</div>`
     + `${line}</div></div></button>`;
 }
 
@@ -412,5 +412,5 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden || !S.games.length) return;
   if (payWait !== null) paidOutside(); else refresh();
 });
-setInterval(tickClock, 1000);
+setInterval(() => { if (!document.hidden) tickClock(); }, 1000);
 load();
