@@ -252,6 +252,25 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .err{min-height:20px;margin:0 0 8px;text-align:center;font:700 13px/20px var(--font);color:var(--danger)}
 .dng{color:var(--danger)}
 
+/* ---------- newbies' scenarios (scenarios.js): a card per scenario, its steps as chips ---------- */
+.sc{margin:0 0 12px;padding:12px;border-radius:var(--r-m);background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.sc .eh h3{font:700 15px/20px var(--font)}
+.sc .err{text-align:left}
+.sc-lock{margin:0;align-self:center}
+.stps{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin:4px 0 8px}
+.stp{min-width:0;border-radius:var(--r-s);background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.stp .sel{margin:0}
+.stp .sel-btn{height:44px;padding:0 10px;border:0;background:none;font:800 15px/20px var(--font)}
+.stp.v{border-color:var(--gold)}
+.stp.bad{border-color:var(--danger)}
+.stp-c{display:flex;border-top:1px solid var(--line)}
+.stp-c button{flex:1;height:44px;font:800 15px/20px var(--font);color:var(--t2)}
+.stp-c button:active{background:rgba(255,255,255,.12)}
+.stp-c button[disabled]{opacity:.25;pointer-events:none}
+.stp-add{display:grid;place-items:center;min-height:89px;border-radius:var(--r-s);border:1px dashed var(--line);font:800 14px/20px var(--font);color:var(--t3)}
+.stp-add:hover{color:var(--t1)}
+.stp-add[disabled]{opacity:.35;pointer-events:none}
+
 /* an overlay covers the page: nothing behind it animates (#app beats the rules like .pz.vid.r3) */
 .ovl #app *,.ovl #app *::before,.ovl #app *::after{animation-play-state:paused}
 

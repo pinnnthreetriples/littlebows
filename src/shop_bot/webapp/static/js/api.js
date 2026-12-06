@@ -69,6 +69,10 @@ export const admin = {
   deletePrize: id => call('DELETE', `/api/admin/prizes/${id}`),
   movePrize: (id, direction) => call('POST', `/api/admin/prizes/${id}/move`, { direction }),
   settings: body => call('PATCH', '/api/admin/settings', body),
+  addScenario: body => call('POST', '/api/admin/scenarios', body),
+  editScenario: (id, body) => call('PATCH', `/api/admin/scenarios/${id}`, body),
+  copyScenario: id => call('POST', `/api/admin/scenarios/${id}/copy`),
+  deleteScenario: id => call('DELETE', `/api/admin/scenarios/${id}`),
 };
 
 // Same request_id is reused on every retry, so the server never plays twice.

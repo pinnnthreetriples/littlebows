@@ -1,6 +1,6 @@
 """The owner's editor code, served only to admins.
 
-editor.js and sheet.js describe the game settings players must not see, so they are not public
+editor.js, sheet.js and scenarios.js describe the game settings players must not see, so they are not public
 files (static_files.PRIVATE). A module import cannot carry the initData header, so an admin first
 asks /api/admin/module (api_guard checks the admin) for a short-lived signed address, and app.js
 imports the editor from there. The address names its admin and is checked again when the file is
@@ -19,11 +19,11 @@ from shop_bot.webapp.keys import CONFIG, MAKER, USER_ID
 from shop_bot.webapp.static_files import PREFIX, STATIC
 
 PATH = "/owner/"
-FILES = ("editor.js", "sheet.js")  # what only the editor imports
+FILES = ("editor.js", "sheet.js", "scenarios.js")  # what only the editor imports
 TTL = 600  # seconds the address stays valid: enough to import the editor once
 # A relative import of a public module points at its versioned public file, so the editor shares
 # the page's own module instances (i18n texts, the api client); the owner files stay here.
-LOCAL = re.compile(r"""(\bfrom\s*['"])\./(?!(?:editor|sheet)\.js['"])""")
+LOCAL = re.compile(r"""(\bfrom\s*['"])\./(?!(?:editor|sheet|scenarios)\.js['"])""")
 
 
 def _signature(token: str, user_id: int, until: int) -> str:

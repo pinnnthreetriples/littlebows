@@ -10,7 +10,7 @@ from aiohttp import web
 STATIC = Path(__file__).parent / "static"
 # Not public: the owner's editor (served to admins by owner_js.py) and the fake server of the local
 # preview (`?mock=1` from a plain static server), whose default settings must not ship.
-PRIVATE = ("js/editor.js", "js/sheet.js", "js/mock.js")
+PRIVATE = ("js/editor.js", "js/sheet.js", "js/scenarios.js", "js/mock.js")
 NO_STORE = ("/api/", "/owner/", "/auth/")
 LONG_CACHE = ("/vendor/", "/fonts/", "/v/")
 # The page's own files (css/, js/, vendor/, fonts/) as index.html links them.
