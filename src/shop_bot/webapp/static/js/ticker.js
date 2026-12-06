@@ -7,7 +7,7 @@ import { $, esc, setHtml } from './ui.js';
 import { TH } from './i18n.js';
 
 const TICK_MS = 4000;
-let timer = 0;
+let timer = 0, shown = '';
 
 const line = w => TH('{who} выиграл(а) {prize}', { who: esc(w.who), prize: `<b>${esc(w.product_name)}</b>` });
 
@@ -24,7 +24,9 @@ function oneByOne(tk, wins) {
 }
 
 export function renderTicker(wins) {
-  const box = $('#tkw'), tk = $('#tk');
+  const box = $('#tkw'), tk = $('#tk'), key = JSON.stringify(wins || []);
+  if (key === shown) return; // a refresh with the same wins keeps the line where it is
+  shown = key;
   clearInterval(timer);
   if (!wins || !wins.length) { box.hidden = true; return; }
   box.hidden = false;
