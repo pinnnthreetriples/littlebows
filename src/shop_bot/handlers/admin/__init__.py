@@ -23,6 +23,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     promos,
     repeat,
     repeat_inputs,
+    scenario_card,
     screen_edit,
     screen_media,
     screens,

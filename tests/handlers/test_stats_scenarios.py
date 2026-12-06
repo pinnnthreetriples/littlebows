@@ -59,10 +59,11 @@ async def test_the_screen_shows_each_scenario_and_switches_it(
     assert A_BLOCK in text
     assert "🅱 Сценарий Б · включён\n+3 → пусто → пусто → 🎬\nНачали 0" in text
     assert "🔹 Сценарий В · выключен" in text
-    assert rows(admin)[:3] == [
-        ["⏸ Выключить Сценарий А"],
-        ["⏸ Выключить Сценарий Б"],
-        ["▶️ Включить Сценарий В"],
+    assert rows(admin)[:4] == [
+        ["⏸ Выключить Сценарий А", "⚙️"],
+        ["⏸ Выключить Сценарий Б", "⚙️"],
+        ["▶️ Включить Сценарий В", "⚙️"],
+        ["➕ Новый сценарий"],
     ]
     assert_short(admin)
     await admin.press("▶️ Включить Сценарий В")
