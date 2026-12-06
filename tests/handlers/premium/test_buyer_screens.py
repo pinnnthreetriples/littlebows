@@ -34,10 +34,10 @@ async def test_nothing_on_sale_says_sold_out_for_drafts_hidden_offers_and_a_swit
     await open_premium(client)
     assert client.text() == EMPTY and client.buttons() == ["Назад"]
     await offer(sessionmaker, number=3)
+    await client.press("Назад")
+    premium = client.callback_for("Премиум видео")  # a chooser sent before the switch
     await _sales(sessionmaker, False)
-    await client.say("/start")
-    await client.tap("🎬 Купить видео")
-    await client.press("Премиум видео")
+    await client.press_data(premium)
     assert client.text() == EMPTY  # the emergency switch hides even an offer that is on sale
     await _sales(sessionmaker, True)
     await client.press("Назад")

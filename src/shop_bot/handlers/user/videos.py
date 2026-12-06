@@ -1,5 +1,6 @@
 """«🎬 Купить видео»: the choice of regular or premium video, then for the regular one the count
-(a button or a typed number) and the common payment screen (handlers/user/pay.py)."""
+(a button or a typed number) and the common payment screen (handlers/user/pay.py). While premium
+sales are off there is nothing to choose: the regular catalog opens at once."""
 
 from aiogram import F, Router
 from aiogram.fsm.state import State, StatesGroup
@@ -9,13 +10,15 @@ from shop_bot.handlers.context import Ctx, make_ctx, run, view
 from shop_bot.handlers.ui import reply_hint
 from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import AdmCb, SysCb
+from shop_bot.keyboards.callbacks import AdmCb, NavCb, SysCb
 from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows
-from shop_bot.services.screens import admin_row, compose
+from shop_bot.services.screens import admin_row, compose, rebind
 from shop_bot.services.videos import SOURCE, terms
 
 CONFIRM = "video_confirm"
+CHOOSER = SysCb(name="videos").pack()
+MAIN = NavCb(key="main").pack()
 
 
 class VideoState(StatesGroup):
@@ -26,17 +29,31 @@ def _option(count: int) -> str:
     return SysCb(name=CONFIRM, arg=count).pack()
 
 
+async def _chooser(ctx: Ctx) -> bool:
+    """The chooser is shown while premium sales are on; the owner editing screens always sees it."""
+    return ctx.edit_mode or await ctx.uow.settings.get_bool("premium_sales", fresh=True)
+
+
 @view("videos")
 async def videos_view(ctx: Ctx) -> Rendered:
-    """The chooser: «Обычное видео» or «Премиум видео»."""
+    """The chooser: «Обычное видео» or «Премиум видео»; the regular catalog without premium."""
     await ctx.state.set_state(None)
     await ctx.uow.visits.mark(ctx.user_id, "videos")
+    if not await _chooser(ctx):
+        return await regular_view(ctx)
     return await compose(ctx.uow, "videos", admin=ctx.edit_mode)
 
 
 @view("videos_regular")
 async def regular_view(ctx: Ctx) -> Rendered:
     await ctx.state.set_state(None)
+    rendered = await _regular(ctx)
+    if not await _chooser(ctx):  # «Назад» to the skipped chooser would open this screen again
+        rendered.rows = rebind(rendered.rows, CHOOSER, callback=MAIN)
+    return rendered
+
+
+async def _regular(ctx: Ctx) -> Rendered:
     starter, _ = await ctx.uow.video_starter.candidate(ctx.user_id)
     if not await ctx.uow.videos.count() and not starter:  # nothing to sell yet
         return await compose(ctx.uow, "videos_soon", admin=ctx.edit_mode)
