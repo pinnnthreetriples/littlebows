@@ -4,7 +4,7 @@
     "welcome": "Voici une archive fermée de vidéos privées. À la roulette, tu peux gagner une vidéo gratuitement : ton premier essai est déjà à toi.",
     "games": "🎰 Tentez votre chance\n\nRoue de la fortune, dés et démineur. Chaque jeu offre un essai gratuit, et les lots sont des vidéos de l'archive.",
     "videos": "Choisissez la vidéo que vous souhaitez.",
-    "videos_regular": "🎬 Acheter des vidéos\n\nNotre archive compte plus de 5000 vidéos uniques.\n\nChoisissez la quantité :",
+    "videos_regular": "🎬 Acheter des vidéos\n\nNotre archive compte plus de 5000 vidéos uniques.\n\nAchetées ce mois-ci : {bought}\nEn stock : {stock}\nLivraison : dès que le paiement est validé\n\nChoisissez la quantité :",
     "premium_empty": "Les vidéos premium sont épuisées. Patientez jusqu'à l'arrivée de nouveaux contenus exclusifs.",
     "video_count": "✍️ Envoyez le nombre de vidéos dans un message.",
     "video_bought": "✅ Merci pour votre achat !",

@@ -4,7 +4,7 @@
     "welcome": "Aquí hay un archivo cerrado de vídeos privados. En la ruleta puedes ganar un vídeo gratis: tu primer intento ya es tuyo.",
     "games": "🎰 Prueba tu suerte\n\nRuleta de la fortuna, dados y buscaminas. Cada juego tiene un intento gratis, y los premios son vídeos del archivo.",
     "videos": "Elige qué vídeo quieres.",
-    "videos_regular": "🎬 Comprar vídeos\n\nNuestro archivo tiene más de 5000 vídeos únicos.\n\nElige la cantidad:",
+    "videos_regular": "🎬 Comprar vídeos\n\nNuestro archivo tiene más de 5000 vídeos únicos.\n\nComprados este mes: {bought}\nDisponibles: {stock}\nEntrega: justo después de un pago correcto\n\nElige la cantidad:",
     "premium_empty": "Los vídeos premium están agotados. Espera a que se añada nuevo contenido exclusivo.",
     "video_count": "✍️ Envía la cantidad de vídeos en un mensaje.",
     "video_bought": "✅ ¡Gracias por tu compra!",

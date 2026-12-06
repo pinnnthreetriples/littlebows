@@ -4,7 +4,7 @@
     "welcome": "To zamknięte archiwum prywatnych wideo. W ruletce możesz wygrać wideo za darmo: pierwsza próba jest już Twoja.",
     "games": "🎰 Spróbuj szczęścia\n\nKoło fortuny, kości i saper. W każdej grze jest darmowa próba, a nagrody to filmy z archiwum.",
     "videos": "Wybierz, jakie wideo chcesz.",
-    "videos_regular": "🎬 Kup wideo\n\nW naszym archiwum jest ponad 5000 unikalnych filmów.\n\nWybierz liczbę:",
+    "videos_regular": "🎬 Kup wideo\n\nW naszym archiwum jest ponad 5000 unikalnych filmów.\n\nKupiono w tym miesiącu: {bought}\nDostępne: {stock}\nWydanie: od razu po udanej płatności\n\nWybierz liczbę:",
     "premium_empty": "Filmy premium zostały wyprzedane. Poczekaj na nową ekskluzywną zawartość.",
     "video_count": "✍️ Wyślij liczbę filmów w wiadomości.",
     "video_bought": "✅ Dziękujemy za zakup!",

@@ -7,7 +7,10 @@ from tests.handlers.harness import Chatter
 
 CHOOSER = "Выберите, какое видео вы хотите."
 EMPTY = "Премиум-видео раскуплены. Ожидайте пополнения эксклюзива."
-CATALOG = "🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.\n\nВыберите количество:"
+CATALOG = (
+    "🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.\n\n"
+    "Выдача: сразу после успешной оплаты\n\nВыберите количество:"
+)  # «Купили за месяц» and «В наличии» stay out until the owner sets them
 
 
 async def _stock(maker: async_sessionmaker) -> None:

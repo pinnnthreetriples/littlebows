@@ -4,7 +4,7 @@
     "welcome": "This is a closed archive of private videos. Spin the roulette to win a video for free – your first try is on us.",
     "games": "🎰 Try your luck\n\nWheel of fortune, dice and minesweeper. Every game has a free attempt, and the prizes are videos from the archive.",
     "videos": "Choose which video you want.",
-    "videos_regular": "🎬 Buy videos\n\nOur archive holds 5000+ unique videos.\n\nChoose how many:",
+    "videos_regular": "🎬 Buy videos\n\nOur archive holds 5000+ unique videos.\n\nBought this month: {bought}\nIn stock: {stock}\nDelivery: right after a successful payment\n\nChoose how many:",
     "premium_empty": "Premium videos are sold out. Please wait for new exclusive content.",
     "video_count": "✍️ Send the number of videos as a message.",
     "video_bought": "✅ Thank you for your purchase!",

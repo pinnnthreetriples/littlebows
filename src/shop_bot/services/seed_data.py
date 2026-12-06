@@ -17,7 +17,13 @@ VIDEO_SCREENS: dict[str, dict] = {
     },
     "videos_regular": {
         "title": "Видео: обычное",
-        "text": "🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.\n\nВыберите количество:",
+        # {bought} and {stock} are the owner's numbers (services/video_counts.py): a line whose
+        # number is not set is not shown.
+        "text": (
+            "🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.\n\n"
+            "Купили за месяц: {bought}\nВ наличии: {stock}\nВыдача: сразу после успешной оплаты"
+            "\n\nВыберите количество:"
+        ),
         "rows": [
             [b("Количество", "slot:video_options")],
             [b("✍️ Своё количество", "sys:video_custom", "success")],

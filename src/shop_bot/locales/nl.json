@@ -4,7 +4,7 @@
     "welcome": "Hier is een gesloten archief met privévideo's. In de roulette kun je gratis een video winnen: je eerste poging is al van jou.",
     "games": "🎰 Beproef je geluk\n\nRad van fortuin, dobbelstenen en mijnenveger. Elk spel heeft een gratis poging en de prijzen zijn video's uit het archief.",
     "videos": "Kies welke video je wilt.",
-    "videos_regular": "🎬 Video's kopen\n\nOns archief bevat meer dan 5000 unieke video's.\n\nKies het aantal:",
+    "videos_regular": "🎬 Video's kopen\n\nOns archief bevat meer dan 5000 unieke video's.\n\nDeze maand gekocht: {bought}\nOp voorraad: {stock}\nLevering: direct na een geslaagde betaling\n\nKies het aantal:",
     "premium_empty": "De premium video's zijn uitverkocht. Wacht op nieuwe exclusieve content.",
     "video_count": "✍️ Stuur het aantal video's als bericht.",
     "video_bought": "✅ Bedankt voor je aankoop!",

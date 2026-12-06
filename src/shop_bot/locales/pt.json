@@ -4,7 +4,7 @@
     "welcome": "Aqui está um arquivo fechado de vídeos privados. Na roleta você pode ganhar um vídeo de graça: a sua primeira tentativa já é sua.",
     "games": "🎰 Teste a sua sorte\n\nRoda da fortuna, dados e campo minado. Cada jogo tem uma tentativa grátis, e os prêmios são vídeos do arquivo.",
     "videos": "Escolha qual vídeo você quer.",
-    "videos_regular": "🎬 Comprar vídeos\n\nNosso arquivo tem mais de 5000 vídeos únicos.\n\nEscolha a quantidade:",
+    "videos_regular": "🎬 Comprar vídeos\n\nNosso arquivo tem mais de 5000 vídeos únicos.\n\nComprados este mês: {bought}\nEm estoque: {stock}\nEntrega: logo após o pagamento aprovado\n\nEscolha a quantidade:",
     "premium_empty": "Os vídeos premium esgotaram. Aguarde a chegada de novos conteúdos exclusivos.",
     "video_count": "✍️ Envie a quantidade de vídeos em uma mensagem.",
     "video_bought": "✅ Obrigado pela compra!",
