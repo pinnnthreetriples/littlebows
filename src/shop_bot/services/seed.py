@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +15,7 @@ async def seed(session: AsyncSession) -> None:
     await _seed_translations(session)
     await _seed_games(session)
     await _seed_tariffs(session)
+    await _seed_visits_since(session)
     await session.commit()
 
 
@@ -67,6 +70,14 @@ async def _seed_tariffs(session: AsyncSession) -> None:
     )
     session.add(Setting(key=data.TARIFFS_SEEDED, value="1"))
     await session.flush()
+
+
+async def _seed_visits_since(session: AsyncSession) -> None:
+    """When the visits to the sections began to be recorded: set on the first start only."""
+    if await session.get(Setting, data.VISITS_SINCE) is None:
+        now = datetime.now(UTC).replace(tzinfo=None)
+        session.add(Setting(key=data.VISITS_SINCE, value=now.isoformat()))
+        await session.flush()
 
 
 async def _seed_translations(session: AsyncSession) -> None:

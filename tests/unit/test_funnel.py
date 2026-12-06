@@ -68,6 +68,10 @@ def test_each_step_counts_distinct_people_of_the_cohort() -> None:
         "day1": (0, None),  # day 1 is today: not over yet
         "week": (0, None),
         "block": (1, 17),
+        "videos": (0, 0),
+        "games": (0, 0),
+        "full_access": (0, 0),
+        "nowhere": (6, 100),  # nobody opened a section
     }
     assert found.paid_kinds == {"video": 1, "game_tries": 1}
 
@@ -237,6 +241,10 @@ def test_the_people_of_each_step_are_the_ones_counted() -> None:
         "day1": {1},
         "week": set(),
         "block": {4},
+        "videos": set(),
+        "games": set(),
+        "full_access": set(),
+        "nowhere": set(everyone),
     }
     assert sets["day1"].base == {1, 2, 3, 4} and sets["week"].base == frozenset()
     assert all(sets[key].base == everyone for key in STEPS if key not in ("day1", "week"))

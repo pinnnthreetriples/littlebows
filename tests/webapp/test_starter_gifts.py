@@ -34,6 +34,7 @@ async def test_miniapp_can_award_starter_only_stock_and_does_not_expose_channel_
     state = await (await web.get("/api/state", headers=auth())).json()
     tier = next(g for g in state["games"] if g["id"] == game_id)["tiers"][0]
     assert [p["videos"] for p in tier["prizes"]] == [2]
+    await asyncio.gather(*web.app[TASKS])  # the prize goes out before the purchase below
     assert await buy(sessionmaker, user_id=PLAYER, count=3) == STARTER[2:5]
     state = await (await web.get("/api/state", headers=auth())).json()
     assert next(g for g in state["games"] if g["id"] == game_id)["tiers"] == []

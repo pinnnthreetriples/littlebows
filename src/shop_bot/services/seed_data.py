@@ -101,6 +101,8 @@ FULL_ACCESS_SCREENS: dict[str, dict] = {
 TARIFFS = tuple(f"Тариф {n}" for n in range(1, 6))
 TARIFF_DESCRIPTION = "Описание тарифа. Измените его в админке."
 TARIFFS_SEEDED = "tariffs_seeded"
+# The setting with the moment (ISO, naive UTC) the visits to the sections began to be recorded.
+VISITS_SINCE = "visits_since"
 BACK_GAMES = back("⬅️ Назад", "sys:games")
 LUCK_SCREENS: dict[str, dict] = {
     "tries": {

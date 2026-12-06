@@ -6,10 +6,15 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.db.models.content import Setting
 from shop_bot.db.models.shop import StarsPayment
+from shop_bot.db.models.visits import SectionVisit
 from shop_bot.handlers.admin.common import adm
 from shop_bot.handlers.admin.stats import midnight
+from shop_bot.repos.uow import Uow
+from shop_bot.services.funnel import local_day
 from shop_bot.services.identity import DISCORD_MIN
+from shop_bot.services.seed_data import VISITS_SINCE
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import add_invoice, add_play, add_user, assert_short
 
@@ -17,6 +22,14 @@ YESTERDAY_TEXT = """📈 Воронка Telegram 📅 Вчера
 Пришли — нажали /start в этот период
 
 👥 Пришли 6
+
+Куда зашли
+🎬 Купить видео 3 (50%)
+🍀 Зона удачи 2 (33%)
+💎 Полный доступ 1 (17%)
+💤 Никуда 2 (33%)
+Заходы считаются с {since}
+
 🎮 Бесплатная попытка 1 (17%) ▼33
 🎁 Играли бонусными 1 (17%) ▼33
 🎟 Играли купленными 1 (17%) ▲17
@@ -38,6 +51,18 @@ def day(config: Settings, back: int, hour: int = 10) -> datetime:
     return midnight(today - timedelta(days=back), config.tz) + timedelta(hours=hour)
 
 
+# 3 opened the videos, 2 the games, 1 the full access; 105 and 106 went nowhere.
+VISITS_YESTERDAY = (
+    (101, "videos"),
+    (102, "videos"),
+    (102, "games"),
+    (103, "games"),
+    (103, "full_access"),
+    (104, "videos"),
+    (DISCORD_MIN + 1, "videos"),  # not of the cohort
+)
+
+
 async def seed_yesterday(s: AsyncSession, at: datetime) -> None:
     """Six Telegram people came yesterday, and one Discord user who does not count."""
     add_user(s, 101, "free", blocked=True, created_at=at)
@@ -57,6 +82,8 @@ async def seed_yesterday(s: AsyncSession, at: datetime) -> None:
     add_user(s, 105, "promo", created_at=at)
     await add_invoice(s, 105, at, method="promo")  # free: neither opened nor paid
     add_user(s, 106, "idle", created_at=at)
+    for uid, section in VISITS_YESTERDAY:
+        s.add(SectionVisit(user_id=uid, section=section))
     add_user(s, DISCORD_MIN + 1, "dc", platform="dc", created_at=at)
     await add_play(s, DISCORD_MIN + 1, at)
 
@@ -70,7 +97,17 @@ async def seed(maker: async_sessionmaker, config: Settings) -> None:
         await add_play(s, 201, before)
         await add_play(s, 201, day(config, 1, 12), free=False)
         add_user(s, 202, "quiet", created_at=before)
+        s.add(SectionVisit(user_id=201, section="videos"))
         await s.commit()
+
+
+async def track(maker: async_sessionmaker, config: Settings, since: datetime) -> str:
+    """The tracking began at `since`; returns its date as the screen writes it, «06.12»."""
+    async with maker() as s:
+        uow = Uow(s)
+        await uow.settings.set(VISITS_SINCE, since.isoformat())
+        await uow.commit()
+    return local_day(since, config.tz).strftime("%d.%m")
 
 
 def rows(admin: Chatter) -> list[list[str]]:
@@ -89,9 +126,12 @@ async def test_yesterday_funnel_against_the_day_before(
     admin: Chatter, sessionmaker: async_sessionmaker, config: Settings
 ) -> None:
     await seed(sessionmaker, config)
+    since = await track(sessionmaker, config, day(config, 1, 12))
     await open_funnel(admin, "Вчера")
-    assert admin.text() == YESTERDAY_TEXT
+    # the day before began before the tracking did: its zeros are not real, so no arrows there
+    assert admin.text() == YESTERDAY_TEXT.format(since=since)
     assert rows(admin) == [
+        ["🎬 3", "🍀 2", "💎 1", "💤 2"],
         ["🎮 1", "🎁 1", "🎟 1"],
         ["🧾 3", "💵 1"],
         ["🔁 0", "📅 0", "🚫 1"],
@@ -129,3 +169,39 @@ async def test_all_time_has_no_comparison_and_an_empty_period_has_no_shares(
     assert "👥 Пришли" in admin.text() and "✅ 30 дней" in admin.buttons()
     await admin.press_data(adm("st_fun", value="??"))  # a stale value falls back to today
     assert "📅 Сегодня" in admin.text()
+
+
+async def test_visit_arrows_and_no_note_once_both_periods_are_tracked(
+    admin: Chatter, sessionmaker: async_sessionmaker, config: Settings
+) -> None:
+    await seed(sessionmaker, config)
+    await track(sessionmaker, config, day(config, 10))
+    await open_funnel(admin, "Вчера")
+    block = admin.text().split("\n\n")[2]
+    assert block == (
+        "Куда зашли\n🎬 Купить видео 3 (50%) =\n🍀 Зона удачи 2 (33%) ▲33\n"
+        "💎 Полный доступ 1 (17%) ▲17\n💤 Никуда 2 (33%) ▼17"
+    )
+    assert_short(admin)
+
+
+async def test_all_time_always_notes_when_tracking_began_and_no_setting_no_note(
+    admin: Chatter, sessionmaker: async_sessionmaker, config: Settings
+) -> None:
+    await seed(sessionmaker, config)
+    since = await track(sessionmaker, config, day(config, 10))
+    await open_funnel(admin, "Всего")
+    assert f"💤 Никуда 3 (38%)\nЗаходы считаются с {since}\n" in admin.text()
+    async with sessionmaker() as s:
+        row = await s.get(Setting, VISITS_SINCE)
+        assert row is not None
+        await s.delete(row)
+        await s.commit()
+    await admin.press("🔄 Обновить")
+    assert "Заходы считаются" not in admin.text() and "💤 Никуда 3 (38%)" in admin.text()
+
+
+async def test_an_empty_period_shows_dashes_in_the_visits_block(admin: Chatter) -> None:
+    await open_funnel(admin, "Вчера")
+    block = "Куда зашли\n🎬 Купить видео —\n🍀 Зона удачи —\n💎 Полный доступ —\n💤 Никуда —"
+    assert block in admin.text()

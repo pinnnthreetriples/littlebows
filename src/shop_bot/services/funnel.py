@@ -20,7 +20,11 @@ KINDS = ("video", "full_access", "game_tries", "premium")
 # The stable keys of the steps, in the order of the screen: a list of the people behind a step
 # is opened by its key.
 PLAY_STEPS = {"free": "free", "bonus": "bonus", "bought": "bought"}  # key: GamePlay.source
-STEPS = ("free", "bonus", "bought", "bill", "paid", "day1", "week", "block")
+DOING = ("free", "bonus", "bought", "bill", "paid", "day1", "week", "block")
+# «Куда зашли»: the sections a person first opened, and «nowhere» for none of them.
+SECTIONS = ("videos", "games", "full_access")
+VISITS = (*SECTIONS, "nowhere")
+STEPS = (*DOING, *VISITS)
 WEEK = 6  # the days after day 0 that make up the first week
 
 
@@ -54,10 +58,19 @@ class Bill:
 
 
 @dataclass(frozen=True)
+class Visit:
+    """The first visit of a person to a section: one of `SECTIONS`."""
+
+    user_id: int
+    section: str
+
+
+@dataclass(frozen=True)
 class Cohort:
     people: tuple[Joined, ...] = ()
     plays: tuple[Play, ...] = ()
     bills: tuple[Bill, ...] = ()
+    visits: tuple[Visit, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -108,7 +121,7 @@ def _paid(bill: Bill) -> bool:
     return bill.kept and bill.method in MONEY_METHODS
 
 
-def _who(items: Iterable[Play | Bill]) -> frozenset[int]:
+def _who(items: Iterable[Play | Bill | Visit]) -> frozenset[int]:
     return frozenset(item.user_id for item in items)
 
 
@@ -148,6 +161,9 @@ def step_people(cohort: Cohort, tz: ZoneInfo, today: date) -> dict[str, Doers]:
     did["bill"] = _who(bill for bill in cohort.bills if bill.method != "promo")
     did["paid"] = _who(bill for bill in cohort.bills if _paid(bill))
     did["block"] = frozenset(person.user_id for person in cohort.people if person.blocked)
+    for section in SECTIONS:
+        did[section] = _who(visit for visit in cohort.visits if visit.section == section)
+    did["nowhere"] = everyone - _who(v for v in cohort.visits if v.section in SECTIONS)
     found = {key: Doers(people & everyone, everyone) for key, people in did.items()}
     found["day1"] = _returned(cohort, tz, today, 1)
     found["week"] = _returned(cohort, tz, today, WEEK)

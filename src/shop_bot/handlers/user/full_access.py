@@ -18,6 +18,7 @@ OPEN = "full_access_tariff"
 @view("full_access")
 async def list_view(ctx: Ctx) -> Rendered:
     await ctx.state.set_state(None)
+    await ctx.uow.visits.mark(ctx.user_id, "full_access")
     tariffs = await on_sale(ctx.uow)
     if not tariffs:
         return await compose(ctx.uow, "full_access_soon", admin=ctx.edit_mode)
