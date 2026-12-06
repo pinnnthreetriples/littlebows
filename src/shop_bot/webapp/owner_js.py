@@ -6,15 +6,13 @@ asks /api/admin/module (api_guard checks the admin) for a short-lived signed add
 imports the editor from there. The address names its admin and is checked again when the file is
 fetched; an expired, forged or no longer admin address answers 404."""
 
-import hashlib
-import hmac
 import re
-import time
 
 from aiohttp import web
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
+from shop_bot.webapp import signed
 from shop_bot.webapp.keys import CONFIG, MAKER, USER_ID
 from shop_bot.webapp.static_files import PREFIX, STATIC
 
@@ -26,25 +24,16 @@ TTL = 600  # seconds the address stays valid: enough to import the editor once
 LOCAL = re.compile(r"""(\bfrom\s*['"])\./(?!(?:editor|sheet|scenarios)\.js['"])""")
 
 
-def _signature(token: str, user_id: int, until: int) -> str:
-    key = hashlib.sha256(b"owner-js:" + token.encode()).digest()
-    return hmac.new(key, f"{user_id}.{until}".encode(), hashlib.sha256).hexdigest()
+PURPOSE = b"owner-js:"
 
 
 def sign(token: str, user_id: int, now: float | None = None) -> str:
-    until = int(time.time() if now is None else now) + TTL
-    return f"{user_id}.{until}.{_signature(token, user_id, until)}"
+    return signed.sign(PURPOSE, token, user_id, TTL, now)
 
 
-def _user(token: str, signed: str) -> int | None:
+def _user(token: str, address: str) -> int | None:
     """The admin the address was signed for, if it is genuine and still valid."""
-    parts = signed.split(".")
-    if len(parts) != 3 or not parts[0].isdigit() or not parts[1].isdigit():
-        return None
-    user_id, until = int(parts[0]), int(parts[1])
-    if until < time.time() or not hmac.compare_digest(parts[2], _signature(token, user_id, until)):
-        return None
-    return user_id
+    return signed.verify(PURPOSE, token, address)
 
 
 async def module_url(request: web.Request) -> web.Response:
