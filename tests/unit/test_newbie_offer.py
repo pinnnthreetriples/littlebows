@@ -6,12 +6,14 @@ from datetime import timedelta
 
 from aiogram import Bot
 from aiogram.methods import SendMessage
+from sqlalchemy import select
 
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.play import PlayResult
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import offer_screen, send_offer
+from shop_bot.services.notices import delivery
 from shop_bot.services.notices.delivery import deliver
 from shop_bot.services.notices.rules import create, switch
 from shop_bot.services.personal_discount import SCENARIO, grant
@@ -85,6 +87,34 @@ async def test_a_notification_already_picked_gives_no_code_to_a_fresh_discount(u
     assert not await deliver(uow, bot, CONFIG, notice, 1)
     assert not any((await uow.notices.counts(notice.id)).values())  # no send row
     assert isinstance(bot.session, RecordingSession) and bot.session.calls == []
+
+
+async def test_a_discount_given_while_the_code_is_made_voids_the_code(filedb, monkeypatch) -> None:
+    """The race: the scenario's discount lands between the notification's check and its code."""
+    async with filedb() as session:
+        uow = Uow(session)
+        notice = await _rule(uow)
+        uow.add(User(id=1, first_name="u"))
+        await uow.commit()
+        real = delivery.issue_promo
+
+        async def racing(*args, **kwargs):
+            async with filedb() as other:
+                assert await grant(Uow(other), 1, utc_now(), SCENARIO)
+                await other.commit()
+            return await real(*args, **kwargs)
+
+        monkeypatch.setattr(delivery, "issue_promo", racing)
+        bot = Bot(CONFIG.bot_token.get_secret_value(), session=RecordingSession())
+        assert not await deliver(uow, bot, CONFIG, notice, 1)
+        assert isinstance(bot.session, RecordingSession) and bot.session.calls == []
+        mine = await uow.discounts.of(1)
+        codes = await session.scalars(select(PromoCode).where(PromoCode.owner_id == 1))
+        assert mine is not None
+        assert sorted((c.id == mine.promo_id, c.active) for c in codes) == [
+            (False, False),
+            (True, True),
+        ]
 
 
 async def test_the_chat_offer_names_the_player_and_the_end(uow: Uow) -> None:

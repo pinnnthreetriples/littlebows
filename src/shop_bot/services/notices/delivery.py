@@ -90,6 +90,12 @@ async def deliver(
         ends = entry.expires_at = sent_at + timedelta(hours=notice.promo_hours)
         promo = await issue_promo(uow, config, notice, user_id, ends)
         entry.promo_id = promo.id
+        if not test and await uow.discounts.of(user_id) is not None:
+            # Given while this row was committed: the code's write holds the base, so one of the
+            # two writers saw the other (grant checks the codes the same way). The code is void.
+            promo.active, entry.status = False, "failed"
+            await uow.commit()
+            return False
     shown = state(notice, entry, promo, sent_at)
     screen = await render(uow, notice, promo, shown, user_id)
     message_id: int | None = None
