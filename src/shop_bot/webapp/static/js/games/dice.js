@@ -1,5 +1,5 @@
 // Two 3D dice (Three.js) thrown onto a felt table; the server decides the faces.
-import { onFrame, DPR, RM } from '../fx.js';
+import { onFrame, DPR } from '../fx.js';
 import { SFX, haptic } from '../sfx.js';
 import { PIP } from '../art.js';
 import { rar, setHtml } from '../ui.js';
@@ -36,7 +36,6 @@ function addLights(THREE, sc) {
   const pl2 = new THREE.PointLight(0x5ee7ff, 6, 12);
   pl2.position.set(3, 2.5, -1);
   sc.add(pl2);
-  return pl;
 }
 
 function addFelt(THREE, sc) {
@@ -159,21 +158,17 @@ export async function mount(stage, ctx) {
     cam.lookAt(0, 0, .4);
     cam.updateProjectionMatrix();
   }
+  // Drawn on demand: one still frame at start and on resize, every frame only during a throw.
+  // (The idle bobbing of the dice and the sway of the pink light are gone with the idle loop.)
+  const render = () => rn.render(sc, cam);
   fit();
-  ro = new ResizeObserver(fit);
+  ro = new ResizeObserver(() => { fit(); if (sc.children.length) render(); });
   ro.observe(cv);
 
-  const pl = addLights(THREE, sc);
+  addLights(THREE, sc);
   addFelt(THREE, sc);
   const { dice, geo } = addDice(THREE, RoundedBoxGeometry, sc);
-  let idle = true;
-  const clock = new THREE.Clock();
-  off = onFrame(() => {
-    const t = clock.getElapsedTime();
-    if (idle && !RM) dice.forEach((d, i) => { d.position.y = .62 + .1 * Math.sin(t * 2.2 + i * 1.7); d.rotation.y += .005; });
-    pl.position.x = -3 + Math.sin(t) * .8;
-    rn.render(sc, cam);
-  });
+  render();
 
   const onImpact = j => {
     SFX.thud();
@@ -183,12 +178,13 @@ export async function mount(stage, ctx) {
   return {
     run(res) {
       return new Promise(done => {
-        idle = false;
+        off();
+        off = onFrame(render);
         const vals = res.params.dice;
         SFX.whoosh();
         ctx.hint(T('Кости летят…'));
         g.to('.sum', { opacity: 0, duration: .2 });
-        throwDice(dice, vals, onImpact, done).call(() => {
+        throwDice(dice, vals, onImpact, () => { off(); off = () => {}; render(); done(); }).call(() => {
           showSum(stage, vals, res);
           ctx.hint(T('Сумма {n}', { n: vals[0] + vals[1] }));
         }, null, '+=0.15');

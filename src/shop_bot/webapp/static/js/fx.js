@@ -1,4 +1,5 @@
-// Frame loop (paused when the page is hidden), starfield, particles, confetti, gift artwork.
+// Frame loop (paused when the page is hidden), still starfield, particles (a loop only while they
+// exist), confetti, gift artwork.
 import { shade, rar } from './ui.js';
 import { SFX } from './sfx.js';
 
@@ -26,36 +27,48 @@ let bg, bx, fxc, fc, parts = [];
 const stars = [...Array(60)].map(() => ({ x: Math.random(), y: Math.random(), s: Math.random() * 1.4 + .3, p: Math.random() * 6 }));
 const fit = c => { c.width = Math.round(c.clientWidth * DPR); c.height = Math.round(c.clientHeight * DPR); };
 
+// The starfield is one still frame: drawn at start and on resize, never per frame.
+function drawStars() {
+  bx.clearRect(0, 0, bg.width, bg.height);
+  for (const s of stars) {
+    const a = RM ? .5 : .2 + .8 * Math.abs(Math.sin(s.p));
+    bx.fillStyle = `rgba(210,190,255,${a * .5})`;
+    bx.beginPath();
+    bx.arc(s.x * bg.width, s.y * bg.height, s.s * DPR, 0, 7);
+    bx.fill();
+  }
+}
+
+// The particle loop runs only while particles exist; the last one clears the canvas and stops it.
+let offParts = null;
+function stepParts() {
+  fc.clearRect(0, 0, fxc.width, fxc.height);
+  parts = parts.filter(p => p.l > 0);
+  if (!parts.length) {
+    if (offParts) offParts();
+    offParts = null;
+    return;
+  }
+  for (const p of parts) {
+    p.x += p.vx; p.y += p.vy; p.vy += .22 * DPR; p.vx *= .98; p.l -= .017;
+    fc.globalAlpha = Math.max(p.l, 0);
+    fc.fillStyle = p.c;
+    fc.beginPath();
+    fc.arc(p.x, p.y, p.s, 0, 7);
+    fc.fill();
+  }
+  fc.globalAlpha = 1;
+}
+
 export function initFx() {
   bg = document.getElementById('bg');
   fxc = document.getElementById('fx');
   bx = bg.getContext('2d');
   fc = fxc.getContext('2d');
-  const resize = () => { fit(bg); fit(fxc); };
+  const resize = () => { fit(bg); fit(fxc); drawStars(); };
   resize();
   window.addEventListener('resize', resize);
   if (g && g.config && RM) g.globalTimeline.timeScale(2);
-  onFrame(t => {
-    bx.clearRect(0, 0, bg.width, bg.height);
-    for (const s of stars) {
-      const a = RM ? .5 : .2 + .8 * Math.abs(Math.sin(t / 1100 + s.p));
-      bx.fillStyle = `rgba(210,190,255,${a * .5})`;
-      bx.beginPath();
-      bx.arc(s.x * bg.width, s.y * bg.height, s.s * DPR, 0, 7);
-      bx.fill();
-    }
-    fc.clearRect(0, 0, fxc.width, fxc.height);
-    parts = parts.filter(p => p.l > 0);
-    for (const p of parts) {
-      p.x += p.vx; p.y += p.vy; p.vy += .22 * DPR; p.vx *= .98; p.l -= .017;
-      fc.globalAlpha = Math.max(p.l, 0);
-      fc.fillStyle = p.c;
-      fc.beginPath();
-      fc.arc(p.x, p.y, p.s, 0, 7);
-      fc.fill();
-    }
-    fc.globalAlpha = 1;
-  });
 }
 
 export function burst(x, y, cols, n = 40, sp = 6) {
@@ -64,6 +77,7 @@ export function burst(x, y, cols, n = 40, sp = 6) {
     const a = Math.random() * 6.283, v = Math.random() * sp + 1;
     parts.push({ x: x * DPR, y: y * DPR, vx: Math.cos(a) * v * DPR, vy: Math.sin(a) * v * DPR - 2 * DPR, l: 1, c: cols[i % cols.length], s: (Math.random() * 3 + 1.2) * DPR });
   }
+  if (!offParts) offParts = onFrame(stepParts);
 }
 
 export function flash(o = .7, d = .6) {
@@ -71,25 +85,39 @@ export function flash(o = .7, d = .6) {
   g.fromTo('#flash', { opacity: o }, { opacity: 0, duration: d });
 }
 
-let cf;
+let cf, cfTimers = [], cfIv = 0;
 export function celebrate(r) {
   if (RM || !window.confetti) return;
   cf = cf || window.confetti.create(document.getElementById('cf'), { resize: true, useWorker: false, disableForReducedMotion: true });
   const c = rar(r).c;
   cf({ particleCount: 60 + r * 45, spread: 75 + r * 15, startVelocity: 36 + r * 4, origin: { y: .55 }, colors: [c, '#ffffff', '#ffd76a'], scalar: .9 + r * .1 });
   if (r >= 2) {
-    setTimeout(() => cf({ particleCount: 50, angle: 60, spread: 55, origin: { x: 0, y: .75 }, colors: [c, '#fff'] }), 220);
-    setTimeout(() => cf({ particleCount: 50, angle: 120, spread: 55, origin: { x: 1, y: .75 }, colors: [c, '#fff'] }), 320);
+    cfTimers.push(setTimeout(() => cf({ particleCount: 50, angle: 60, spread: 55, origin: { x: 0, y: .75 }, colors: [c, '#fff'] }), 220));
+    cfTimers.push(setTimeout(() => cf({ particleCount: 50, angle: 120, spread: 55, origin: { x: 1, y: .75 }, colors: [c, '#fff'] }), 320));
   }
   if (r === 3) {
     let n = 0;
-    const iv = setInterval(() => {
+    clearInterval(cfIv);
+    cfIv = setInterval(() => {
       cf({ particleCount: 5, angle: 270, spread: 30, startVelocity: 6, gravity: 1.3, origin: { x: Math.random(), y: -.05 }, colors: ['#ffd76a', '#ffb21f', '#fff3b0'], shapes: ['circle'], scalar: 1.4 });
       SFX.coin();
-      if (++n > 22) clearInterval(iv);
+      if (++n > 22) clearInterval(cfIv);
     }, 90);
   }
 }
+
+// The win modal was closed: no more confetti is launched and the flying pieces vanish.
+export function stopCelebrate() {
+  cfTimers.forEach(clearTimeout);
+  cfTimers = [];
+  clearInterval(cfIv);
+  cfIv = 0;
+  if (cf) cf.reset();
+}
+
+// An overlay covers the page: its animations pause (css `.ovl`) and canvases skip drawing.
+export function setCovered(on) { document.documentElement.classList.toggle('ovl', !!on); }
+export const isCovered = () => document.documentElement.classList.contains('ovl');
 
 export function giftSVG(r) {
   const c = rar(r).c, rb = r === 3 ? ['#ff6b8b', '#c8123d', '#8e0a2a'] : ['#fff1b8', '#e0a52a', '#9a6a0c'];
