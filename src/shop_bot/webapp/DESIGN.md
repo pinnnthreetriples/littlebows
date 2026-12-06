@@ -24,6 +24,7 @@ Use the variables, never a literal value: `--bg0..2`, `--sf2/3` (surfaces), `--l
 | Cards and rows | `.ec` card, `.er` row, `.chip`, `.note` | the owner's editor |
 | **Step chips** | `.stps` row of `.stp` chips (a `.sel` dropdown and `.stp-c` buttons ← × →; `.v` marks the video, `.bad` the step the rules stop at) and a `.stp-add` button, inside a `.sc` scenario card | the newbies' scenarios, `js/scenarios.js` |
 | Start skeleton | `.sk` with `.sk-b` blocks in `index.html`'s `#view` | the lobby's shape until `/api/state` answers; `app.js` keeps its markup to show it again on a reload; opacity-only pulse |
+| Arc wheel (player) | `<div class="wb arc"><canvas></canvas><div class="ptr">…</div></div>` from `js/games/wheel-arc.js` | the wheel is wider than the screen: only the top arc with about three sectors shows, the pointer stays at the top centre, the bottom fades out (`mask-image`). Full bleed up to 460px, centred, its sides fade in a wider window. The owner's editor keeps the full circle (`.wb` without `.arc`, `js/games/wheel.js`) |
 | Messages | `.err` (red, in a form), `.chance` / `.hint` (gold / grey line), `toast()` | |
 | Newbie's offer | `.ov` > `.pc.offer`: `.of-tag`, `.pn`, `.sub`, the gold deal card `.of-deal` (`.of-pct`, `.of-what`, `.of-cond`, timer `.of-tm`), the pack row `.of-pack` (`.of-pt`, `.of-pr`), `.acts`; the lobby's badge `.ofb` | `js/offer.js`. One shine sweep and one pop when it opens, no loop; the timer ticks once a second only while the screen is open, the badge once a minute through the lobby's clock |
 
@@ -47,6 +48,7 @@ shadow on a static wrapper or a still copy (`.rbs`, `.ash`). While an overlay is
 (`js/fx.js`) puts `.ovl` on `<html>` and `.ovl #app *` pauses every animation under it. Reduced
 motion switches all animations off with one blanket rule on `#app *` and `#layer *`: a new animated
 component needs nothing extra there. Canvases draw on demand: the starfield is one still frame,
-particles run a loop only while they exist, the wheel redraws per frame only while spinning (a
-timer when a bulb changes otherwise), dice render per frame only during a throw.
+particles run a loop only while they exist, the wheel (the arc and the editor's circle alike)
+redraws per frame only while spinning (a timer when a bulb changes otherwise) and the arc blits
+baked sprites, never a shadow per frame; dice render per frame only during a throw.
 `tests/architecture/test_miniapp_motion.py` checks this.

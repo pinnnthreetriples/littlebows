@@ -9,7 +9,7 @@ import { renderTicker } from './ticker.js';
 import { showWin, showBuy, toast } from './modals.js';
 import { badge, setOffer, showOffer, tickBadge } from './offer.js';
 import { T, TH, setUi } from './i18n.js';
-import * as wheel from './games/wheel.js';
+import * as wheel from './games/wheel-arc.js';
 import * as dice from './games/dice.js';
 import * as mines from './games/mines.js';
 
