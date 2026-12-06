@@ -1,4 +1,5 @@
-"""«📊 Статистика»: one compact screen. People and revenue are always shown; under them are the
+"""«📊 Статистика»: one compact screen, with a picture of its numbers over it (stats_card.py,
+which also registers the section; «📄 Текстом» leaves the picture out). People and revenue are always shown; under them are the
 sections (revenue, videos, games, new people, promo codes, active people, the funnel) as buttons with their
 numbers for the period the period buttons pick. A section opens its list (stats_*.py).
 A period is whole days of shop time: «Сегодня» from 00:00, «Вчера» the day before it, «7 дней»
@@ -7,10 +8,9 @@ today and the six days before, «30 дней» today and the twenty-nine before.
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
-from shop_bot.handlers.admin.common import adm, panel, section
+from shop_bot.handlers.admin.common import adm, panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.span import ALL_TIME, Span
 from shop_bot.repos.stats import Money
 from shop_bot.services.commands import bot_username
@@ -138,9 +138,18 @@ async def _sources_lines(ctx: Ctx) -> list[str]:
     return lines
 
 
-@section("stats")
-async def stats_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    period = data.value if data.value in PERIODS else "today"
+TEXT_MODE = ".t"  # the end of the period in the callback: the screen without its picture
+
+
+def parse_mode(value: str) -> tuple[str, bool]:
+    """(period, with the picture) of the screen's callback value: «d7» or «d7.t»."""
+    period, text_only = value.removesuffix(TEXT_MODE), value.endswith(TEXT_MODE)
+    return (period if period in PERIODS else "today"), not text_only
+
+
+async def stats_text(ctx: Ctx, period: str, picture: bool) -> Rendered:
+    """The screen's text and buttons; the picture over it is added by stats_card.py. The period
+    buttons keep the chosen look: with the picture or text only."""
     now = datetime.now(UTC)
     blocks = [
         ["📊 Статистика", f"👥 Пользователей {await ctx.uow.stats.users_in(ALL_TIME)}"],
@@ -148,7 +157,12 @@ async def stats_section(ctx: Ctx, data: AdmCb) -> Rendered:
         await _sources_lines(ctx),
         [f"👇 Подробности 📅 {PERIODS[period]}"],
     ]
-    periods = period_rows(lambda key: adm("stats", value=key), period)
-    refresh = [cb("🔄 Обновить", adm("stats", value=period))]
-    rows = [*await _drill_rows(ctx, period, now), *periods, refresh]
+    mode = "" if picture else TEXT_MODE
+    periods = period_rows(lambda key: adm("stats", value=key + mode), period)
+    look = ("📄 Текстом", TEXT_MODE) if picture else ("🖼 Картинкой", "")
+    bottom = [
+        cb("🔄 Обновить", adm("stats", value=period + mode)),
+        cb(look[0], adm("stats", value=period + look[1])),
+    ]
+    rows = [*await _drill_rows(ctx, period, now), *periods, bottom]
     return panel("\n\n".join("\n".join(block) for block in blocks), rows)
