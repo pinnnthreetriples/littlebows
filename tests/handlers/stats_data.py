@@ -3,17 +3,22 @@ make the data the way the bot does (an order with its video issues, an invoice, 
 
 from datetime import UTC, datetime, timedelta
 from itertools import count
+from zoneinfo import ZoneInfo
 
 from aiogram.types import InlineKeyboardMarkup
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue, VideoLink
+from shop_bot.handlers.admin.stats import midnight
 from tests.handlers.harness import Chatter
+
+SHOP_TZ = ZoneInfo(Settings.model_fields["timezone"].default)
 
 _ids = count(1)
 
@@ -21,6 +26,14 @@ _ids = count(1)
 def ago(**delta: float) -> datetime:
     """A moment as the database keeps it: naive UTC."""
     return datetime.now(UTC).replace(tzinfo=None) - timedelta(**delta)
+
+
+def earlier_today(hours: float = 1) -> datetime:
+    """`hours` ago, but not before the shop's midnight: a moment «Сегодня» counts at any hour of
+    the day, the first hour after midnight in Moscow too."""
+    now = datetime.now(UTC)
+    today = now.astimezone(SHOP_TZ).date()
+    return max(now.replace(tzinfo=None) - timedelta(hours=hours), midnight(today, SHOP_TZ))
 
 
 def add_user(

@@ -12,6 +12,7 @@ from shop_bot.db.models.scenarios import NewbieRun
 from shop_bot.db.models.shop import PromoCode, PromoUse, User
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
+from tests.handlers.stats_data import earlier_today
 
 A_OFFERS = """🎁 Оффер показан 4
 💳 Купили 2 (50%) · ⭐ 80 💵 $2.50
@@ -28,11 +29,10 @@ def _invoice(user_id: int, method: str, at: datetime, stars: int = 0, cents: int
 async def seed_offers(maker: async_sessionmaker) -> None:
     """Scenario А, five newbies an hour ago: 601 bought with the discount (Stars), 602 paid
     dollars without it, 603 bought 8 days after (too late), 604 bought nothing, 605 had no offer."""
-    now = datetime.now(UTC).replace(tzinfo=None)
     async with maker() as session:
         uow = Uow(session)
         scenario = (await uow.scenarios.scenarios())[0]
-        start = now - timedelta(hours=1)
+        start = earlier_today()
         for uid in range(601, 606):
             uow.add(User(id=uid, first_name="n"))
             offered = None if uid == 605 else start
