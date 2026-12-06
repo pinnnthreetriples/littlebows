@@ -260,6 +260,14 @@
     "Купить видео −{p}%": "Comprar vídeos −{p} %",
     "Позже": "Más tarde",
     "Личная скидка": "Descuento personal",
-    "{name},": "{name},"
+    "{name},": "{name},",
+    "ВИДЕО": "VÍDEOS",
+    "Купить видео": "Comprar vídeos",
+    "{stars} Stars за видео · без повторов": "{stars} Stars por vídeo · sin repeticiones",
+    "Выдача сразу после оплаты": "Entrega justo después del pago",
+    "Купили сегодня": "Comprados hoy",
+    "видео": "vídeos",
+    "В наличии": "Disponibles",
+    "Купили за месяц": "Comprados este mes"
   }
 }

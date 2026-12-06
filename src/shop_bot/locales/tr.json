@@ -260,6 +260,14 @@
     "Купить видео −{p}%": "Video satın al −%{p}",
     "Позже": "Sonra",
     "Личная скидка": "Kişisel indirim",
-    "{name},": "{name},"
+    "{name},": "{name},",
+    "ВИДЕО": "VİDEO",
+    "Купить видео": "Video satın al",
+    "{stars} Stars за видео · без повторов": "Video başına {stars} Stars · tekrar yok",
+    "Выдача сразу после оплаты": "Ödemeden hemen sonra teslim",
+    "Купили сегодня": "Bugün satın alınan",
+    "видео": "video",
+    "В наличии": "Stokta",
+    "Купили за месяц": "Bu ay satın alınan"
   }
 }

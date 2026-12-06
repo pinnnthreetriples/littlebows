@@ -14,6 +14,7 @@ from shop_bot.keyboards.callbacks import AdmCb, NavCb, SysCb
 from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import admin_row, compose, rebind
+from shop_bot.services.video_card import with_card
 from shop_bot.services.video_counts import regular_body
 from shop_bot.services.videos import SOURCE, terms
 
@@ -61,7 +62,7 @@ async def _regular(ctx: Ctx) -> Rendered:
     options = (await terms(ctx.uow)).options
     buttons = [cb(t("{count} видео", count=n), _option(n), look="video_options") for n in options]
     rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
-    return await compose(
+    screen = await compose(
         ctx.uow,
         "videos_regular",
         body=await regular_body(ctx.uow),
@@ -69,6 +70,7 @@ async def _regular(ctx: Ctx) -> Rendered:
         admin=ctx.edit_mode,
         admin_rows=await _admin_rows(ctx) if ctx.edit_mode else None,
     )
+    return await with_card(ctx.uow, screen)
 
 
 async def _admin_rows(ctx: Ctx) -> Rows:

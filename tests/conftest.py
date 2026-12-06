@@ -10,7 +10,7 @@ from shop_bot.config import Settings
 from shop_bot.db.base import Base
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos.uow import Uow
-from shop_bot.services import throttle, translate
+from shop_bot.services import throttle, translate, uploads, video_card
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.seed import seed
 
@@ -43,6 +43,15 @@ async def translations_finish() -> AsyncIterator[None]:
     translate.clear_cache()
     yield
     await translate.drain()
+
+
+@pytest.fixture(autouse=True)
+def drawn_cards(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The videos screen's card is "drawn" as b"png" at once and nothing is remembered from an
+    earlier test; the drawing itself is tested in tests/unit/test_video_card_draw.py."""
+    uploads.forget_all()
+    video_card.forget_failed()
+    monkeypatch.setattr(video_card, "render", lambda _card: b"png")
 
 
 @pytest.fixture(autouse=True)

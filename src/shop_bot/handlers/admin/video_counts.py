@@ -1,5 +1,6 @@
-"""«🎬 Видео»: «Купили за месяц» and «В наличии», the numbers the owner types in for the regular
-videos screen (services/video_counts.py). «-» takes a number away, and its line with it."""
+"""«🎬 Видео»: «Купили сегодня», «Купили за месяц» and «В наличии», the numbers the owner types
+in for the regular videos screen and its picture (services/video_counts.py). «-» takes a number
+away, and its line with it."""
 
 from typing import Any
 
