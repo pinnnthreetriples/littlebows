@@ -57,7 +57,8 @@ async def payment_screen(
     heleket_on = discord and await method_is_on(uow, config, "heleket", None)
     if not (stars_on or crypto_on or heleket_on or price.free):
         raise Notice(t(METHODS["heleket"][1] if discord else NO_METHODS))
-    applied = price.discount.code is not None
+    # A typed code can be removed; the personal discount cannot, but a bigger code can be typed.
+    applied = price.discount.code is not None and not price.discount.personal
     shown = {
         STARS_BUTTON: stars_on and not price.free,
         CRYPTO_BUTTON: crypto_on and not price.free,

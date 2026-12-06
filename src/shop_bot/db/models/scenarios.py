@@ -42,3 +42,5 @@ class NewbieRun(Base):
     video_link_id: Mapped[int | None] = mapped_column(
         ForeignKey("video_links.id", ondelete="SET NULL"), default=None
     )
+    # When the newbie's offer was made (the personal discount given): None when it was not.
+    offer_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)

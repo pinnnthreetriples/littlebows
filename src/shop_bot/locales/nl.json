@@ -29,7 +29,8 @@
     "premium_sold_out": "🔥 Uitverkocht. Alle exemplaren van deze uitgave zijn gekocht.",
     "premium_owned": "✅ U heeft deze video al: hij staat in «Mijn archief».",
     "premium_undelivered": "De betaling is ontvangen, maar de video kon niet worden verstuurd. Neem contact op met de support: wij leveren de video alsnog of betalen het geld terug.",
-    "premium_duplicate": "U heeft deze video al: hij staat in «Mijn archief». De dubbele betaling wordt terugbetaald, neem contact op met de support."
+    "premium_duplicate": "U heeft deze video al: hij staat in «Mijn archief». De dubbele betaling wordt terugbetaald, neem contact op met de support.",
+    "newbie_offer": "24 uur lang krijg je 50% korting op je eerste aankoop van video's."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -60,7 +61,9 @@
     "🔄 Крутить ещё": "🔄 Nog een keer draaien",
     "💎 Купить": "💎 Kopen",
     "🎁 Крутить бесплатно": "🎁 Gratis draaien",
-    "В меню": "Naar het menu"
+    "В меню": "Naar het menu",
+    "🎬 Купить видео −50%": "🎬 Video's kopen −50%",
+    "🎟 5 попыток": "🎟 5 pogingen"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
@@ -235,6 +238,10 @@
     "{name} · копии оплачиваются": "{name} · exemplaren worden betaald",
     "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · nog {left} over",
     "👋 Привет, {name}!": "👋 Hoi, {name}!",
-    "👋 Привет!": "👋 Hoi!"
+    "👋 Привет!": "👋 Hoi!",
+    "🎉 {name}, видео твоё!": "🎉 {name}, de video is van jou!",
+    "🎉 Видео твоё!": "🎉 De video is van jou!",
+    "⏳ Скидка действует до {time} по Москве": "⏳ De korting geldt tot {time} Moskouse tijd",
+    "🏷 Личная скидка −{percent}% · осталось {left}": "🏷 Persoonlijke korting −{percent}% · nog {left}"
   }
 }

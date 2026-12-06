@@ -75,7 +75,11 @@ async def deliver(
     uow: Uow, bot: Bot, config: Settings, notice: AutoNotice, user_id: int, test: bool = False
 ) -> bool:
     """Sends `notice` to `user_id`. The row is committed before the message goes out, so a user
-    never gets the same rule twice. A test send (to an admin) leaves no row and no timer."""
+    never gets the same rule twice. A test send (to an admin) leaves no row and no timer.
+    A rule with a code skips a user who got their personal discount since `due_users` picked them
+    (services/personal_discount.py): nobody has two."""
+    if not test and (notice.promo_value or 0) > 0 and await uow.discounts.of(user_id) is not None:
+        return False
     row = None if test else await uow.notices.add_send(notice.id, user_id)
     await uow.commit()
     sent_at = utc_now()

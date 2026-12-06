@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.discounts import PersonalDiscount
 from shop_bot.db.models.notices import AutoNotice, NoticeSend
 from shop_bot.db.models.shop import Order, PromoCode, User
 from shop_bot.repos.orders import PAID_STATUSES
@@ -45,6 +46,10 @@ class NoticeRepo:
         )
         if notice.audience == "new" and notice.since is not None:
             stmt = stmt.where(User.created_at >= notice.since)
+        if (
+            notice.promo_value or 0
+        ) > 0:  # one discount per person: who has had theirs gets no code
+            stmt = stmt.where(~exists().where(PersonalDiscount.user_id == User.id))
         stmt = stmt.order_by(User.created_at, User.id).limit(limit)
         return list((await self.session.scalars(stmt)).all())
 

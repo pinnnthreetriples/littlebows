@@ -63,6 +63,8 @@ class PlayResult:
     replayed: bool = field(
         default=False, compare=False
     )  # the request had been played already: nothing new happened
+    # The play ended the newbie's scenario with the offer: it goes to the chat after the video.
+    offer: bool = field(default=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -273,8 +275,7 @@ async def _settle(
     )
     uow.add(row)
     await uow.flush()
-    if step is not None:
-        await played(uow, step, row, first_video)
+    offer = step is not None and await played(uow, step, row, first_video)
     await uow.commit()
     await uow.refresh(user)
-    return await result_of(uow, row)
+    return replace(await result_of(uow, row), offer=offer)

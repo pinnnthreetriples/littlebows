@@ -19,6 +19,7 @@ from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.identity import is_discord
+from shop_bot.services.newbie_offer import send_offer
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.keys import (
     BOT,
@@ -82,9 +83,10 @@ def _report(task: asyncio.Task[None]) -> None:
         logger.error("Prize delivery failed", exc_info=task.exception())
 
 
-def _deliver_later(request: web.Request, user_id: int, order_id: int) -> None:
+def _deliver_later(request: web.Request, user_id: int, order_id: int, offer: bool) -> None:
     """The videos go to the chat once the page has shown the prize (the wheel has stopped), not
-    while it still spins; a page that never says so (closed, offline) gets them after REVEAL_WAIT."""
+    while it still spins; a page that never says so (closed, offline) gets them after REVEAL_WAIT.
+    The newbie's `offer` follows them (services/newbie_offer.py)."""
     app = request.app
     key = (user_id, order_id)
     shown = app[REVEALS][key] = asyncio.Event()
@@ -98,6 +100,8 @@ def _deliver_later(request: web.Request, user_id: int, order_id: int) -> None:
             async with app[MAKER]() as session:
                 await release(Uow(session), user_id, order_id)
         await send_prize(app[BOT], app[MAKER], order_id)
+        if offer:
+            await send_offer(app[BOT], app[MAKER], user_id, app[CONFIG].tz)
 
     task = asyncio.create_task(deliver())
     app[TASKS].add(task)
@@ -126,7 +130,7 @@ async def post_play(request: web.Request) -> web.Response:
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
     if not result.replayed and result.order_id is not None:
-        _deliver_later(request, user_id, result.order_id)
+        _deliver_later(request, user_id, result.order_id, result.offer)
     return web.json_response(await play_json(uow, result))
 
 

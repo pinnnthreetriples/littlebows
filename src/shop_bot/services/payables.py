@@ -8,12 +8,15 @@ To sell something new through the common payment flow (the screen with «⭐ О�
 3. open its payment screen with `handlers.user.pay.pay_screen(ctx, kind, item)`.
 
 A promo-code discount goes through `discount_for`, the one place that both the payment screen and
-the invoice ask: it returns the percent that is taken off BOTH prices. A promo code works for a kind
+the invoice ask: it returns the percent that is taken off BOTH prices. The buyer's personal
+discount (services/personal_discount.py) is applied there too, without a code typed; it and a
+typed code never add up: the bigger one is taken. A promo code works for a kind
 when the kind's `key` is one of the scopes in services/promo.py `SCOPES`: that is all a new kind
 declares to take promo codes (the 100% case is handled by services/checkout.py `open_free`)."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 from aiogram import Bot
 from aiogram.types import MessageEntity
@@ -21,6 +24,7 @@ from aiogram.types import MessageEntity
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.personal_discount import active
 from shop_bot.services.promo import discount_of
 from shop_bot.services.render import Rendered
 
@@ -44,6 +48,11 @@ class Payable:
 class Discount:
     percent: int = 0
     code: str | None = None
+    ends_at: datetime | None = None  # UTC: set for the personal discount, which is never typed
+
+    @property
+    def personal(self) -> bool:
+        return self.ends_at is not None
 
 
 @dataclass(frozen=True)
@@ -95,8 +104,13 @@ def take_off(amount: int, percent: int) -> int:
 
 
 async def discount_for(uow: Uow, user_id: int, payable: Payable) -> Discount:
-    """THE place for a promo code: the buyer's discount for this item."""
-    percent, code = await discount_of(uow, user_id, payable.kind, utc_now())
+    """THE place for a promo code: the buyer's discount for this item, the bigger of the typed code
+    and the personal discount (on a tie the personal one, which ends soon: the code stays)."""
+    now = utc_now()
+    percent, code = await discount_of(uow, user_id, payable.kind, now)
+    mine = await active(uow, user_id, now, payable.kind)
+    if mine is not None and mine.percent >= percent:
+        return Discount(mine.percent, mine.code, mine.ends_at)
     return Discount(percent, code)
 
 

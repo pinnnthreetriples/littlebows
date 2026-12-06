@@ -9,6 +9,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.reminder import REMINDER_OFF, REMINDER_ON, reminder_screen
 from shop_bot.services.games.tries import KEY, terms
 from shop_bot.services.i18n import t
+from shop_bot.services.newbie_offer import PACK, offer_screen
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import compose
@@ -41,6 +42,18 @@ async def tries_view(ctx: Ctx) -> Rendered:
 async def buy_view(ctx: Ctx) -> Rendered:
     """`ctx.arg` is the number of tries: the common payment screen for that pack."""
     return await pay_screen(ctx, KEY, ctx.arg)
+
+
+@view("newbie_offer")
+async def offer_view(ctx: Ctx) -> Rendered:
+    """The newbie's offer as the chat shows it (it is sent by services/newbie_offer.py)."""
+    return await offer_screen(ctx.uow, ctx.user_id, ctx.config.tz, ctx.edit_mode)
+
+
+@view("offer_tries")
+async def offer_tries_view(ctx: Ctx) -> Rendered:
+    """«🎟 5 попыток» of the newbie's offer: the payment screen of that pack, at its usual price."""
+    return await pay_screen(ctx, KEY, PACK)
 
 
 async def _switch(ctx: Ctx, wanted: bool) -> Rendered:

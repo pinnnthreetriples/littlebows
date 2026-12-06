@@ -25,6 +25,7 @@ from shop_bot.db.models.scenarios import NewbieRun, NewbieScenario
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.identity import is_discord
+from shop_bot.services.personal_discount import SCENARIO, grant
 
 TRY1, TRY3, EMPTY, VIDEO = "try1", "try3", "empty", "video"
 # What a step gives: (videos, tries); a step of videos takes the game's smallest prize of videos.
@@ -106,24 +107,31 @@ async def _start(
     return Scripted(run, scenario.steps[0], prize)
 
 
-async def played(uow: Uow, step: Scripted, play: GamePlay, video_link_id: int | None) -> None:
-    """The play `play` was the run's step: the run moves on, and ends after its last step."""
+async def played(uow: Uow, step: Scripted, play: GamePlay, video_link_id: int | None) -> bool:
+    """The play `play` was the run's step: the run moves on, and ends after its last step.
+    True when it ended with the newbie's offer."""
     run = step.run
     play.scenario_run_id = run.id
     run.step += 1
     run.last_play_at = play.created_at
     scenario = await uow.scenarios.scenario(run.scenario_id)
+    offered = False
     if scenario is not None and run.step >= len(scenario.steps):
-        await finished(uow, run, play.created_at, video_link_id)
+        offered = await finished(uow, run, play.created_at, video_link_id)
     await uow.flush()
+    return offered
 
 
-async def finished(uow: Uow, run: NewbieRun, at: datetime, video_link_id: int | None) -> None:
-    """The run is over: its last step (the video) was played. The one place a run ends, for
-    whatever comes after the scenario (the newbie's offer) to start from."""
+async def finished(uow: Uow, run: NewbieRun, at: datetime, video_link_id: int | None) -> bool:
+    """The run is over: its last step (the video) was played. The one place a run ends, and the
+    newbie's offer starts from it (services/newbie_offer.py): the personal discount is given
+    here, in the play's transaction, once. True when it was (`run.offer_at` is set)."""
     run.finished_at = at
     run.video_link_id = video_link_id
+    if await grant(uow, run.user_id, at, SCENARIO) is not None:
+        run.offer_at = at
     await uow.flush()
+    return run.offer_at is not None
 
 
 async def set_enabled(uow: Uow, scenario_id: int, enabled: bool) -> NewbieScenario | None:
