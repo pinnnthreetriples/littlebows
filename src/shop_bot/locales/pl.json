@@ -30,7 +30,12 @@
     "premium_owned": "✅ Masz już ten film: jest w «Moim archiwum».",
     "premium_undelivered": "Płatność została przyjęta, ale nie udało się wysłać filmu. Napisz do wsparcia: dostarczymy film lub zwrócimy pieniądze.",
     "premium_duplicate": "Masz już ten film: jest w «Moim archiwum». Ponowna płatność zostanie zwrócona, napisz do wsparcia.",
-    "newbie_offer": "Przez 24 godziny masz 50% zniżki na pierwszy zakup filmów."
+    "newbie_offer": "Przez 24 godziny masz 50% zniżki na pierwszy zakup filmów.",
+    "ping_no_luck": "daję ci osobistą zniżkę 50% na pierwszy zakup filmów. Działa przez dobę.",
+    "ping_free_try": "czeka na ciebie darmowa próba 🎁",
+    "ping_luck_discount": "daję ci osobistą zniżkę 50% na pierwszy zakup filmów. Działa przez dobę.",
+    "ping_left_try": "została ci jeszcze próba 🎯",
+    "ping_burns": "zniżka 50% przepadnie za 3 godziny ⏳"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -254,6 +259,7 @@
     "По обычной цене": "W zwykłej cenie",
     "Купить видео −{p}%": "Kup filmy −{p}%",
     "Позже": "Później",
-    "Личная скидка": "Zniżka osobista"
+    "Личная скидка": "Zniżka osobista",
+    "{name},": "{name},"
   }
 }

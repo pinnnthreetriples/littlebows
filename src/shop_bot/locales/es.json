@@ -30,7 +30,12 @@
     "premium_owned": "✅ Ya tienes este vídeo: está en «Mi archivo».",
     "premium_undelivered": "Hemos recibido el pago, pero no se pudo enviar el vídeo. Escribe a soporte: te lo entregaremos o te devolveremos el dinero.",
     "premium_duplicate": "Ya tienes este vídeo: está en «Mi archivo». El pago repetido se te devolverá; escribe a soporte.",
-    "newbie_offer": "Durante 24 horas tienes un 50 % de descuento en tu primera compra de vídeos."
+    "newbie_offer": "Durante 24 horas tienes un 50 % de descuento en tu primera compra de vídeos.",
+    "ping_no_luck": "te regalo un descuento personal del 50 % en tu primera compra de vídeos. Dura 24 horas.",
+    "ping_free_try": "te espera un intento gratis 🎁",
+    "ping_luck_discount": "te regalo un descuento personal del 50 % en tu primera compra de vídeos. Dura 24 horas.",
+    "ping_left_try": "aún te queda un intento 🎯",
+    "ping_burns": "el descuento del 50 % se acaba en 3 horas ⏳"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Atrás",
@@ -254,6 +259,7 @@
     "По обычной цене": "Al precio normal",
     "Купить видео −{p}%": "Comprar vídeos −{p} %",
     "Позже": "Más tarde",
-    "Личная скидка": "Descuento personal"
+    "Личная скидка": "Descuento personal",
+    "{name},": "{name},"
   }
 }

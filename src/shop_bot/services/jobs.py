@@ -12,6 +12,7 @@ from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.lifetime import deadline, utc_now
+from shop_bot.services.newbie_pings import run_pings
 from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import to_admins, who
 from shop_bot.services.premium_alerts import announce as announce_premium
@@ -107,6 +108,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await send_videos(uow, bot)
         await alert_deliveries(uow, bot, config)
         await run_notices(uow, bot, config)
+        await run_pings(uow, bot, config)
         await send_reminders(uow, bot, config)
         await start_repeats(uow, bot, maker, config)
 

@@ -30,7 +30,12 @@
     "premium_owned": "✅ Bu videoya zaten sahipsiniz: «Arşivim» bölümünde.",
     "premium_undelivered": "Ödeme alındı, ancak video gönderilemedi. Destek ekibine yazın: videoyu teslim edeceğiz ya da ödemeyi iade edeceğiz.",
     "premium_duplicate": "Bu videoya zaten sahipsiniz: «Arşivim» bölümünde. Tekrarlanan ödeme iade edilecek, lütfen destek ekibine yazın.",
-    "newbie_offer": "24 saat boyunca ilk video alışverişinde %50 indirim seni bekliyor."
+    "newbie_offer": "24 saat boyunca ilk video alışverişinde %50 indirim seni bekliyor.",
+    "ping_no_luck": "ilk video alışverişine özel %50 indirim hediyem. 24 saat geçerli.",
+    "ping_free_try": "seni ücretsiz bir deneme bekliyor 🎁",
+    "ping_luck_discount": "ilk video alışverişine özel %50 indirim hediyem. 24 saat geçerli.",
+    "ping_left_try": "hâlâ bir deneme hakkın var 🎯",
+    "ping_burns": "%50 indirimin 3 saat sonra bitiyor ⏳"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -254,6 +259,7 @@
     "По обычной цене": "Normal fiyatına",
     "Купить видео −{p}%": "Video satın al −%{p}",
     "Позже": "Sonra",
-    "Личная скидка": "Kişisel indirim"
+    "Личная скидка": "Kişisel indirim",
+    "{name},": "{name},"
   }
 }

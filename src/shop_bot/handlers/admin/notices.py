@@ -8,6 +8,7 @@ from aiogram.types import Message
 from shop_bot.db.models.notices import AutoNotice
 from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.notice_inputs import FIELDS, ask_field
+from shop_bot.handlers.admin.notice_pings import pings_block, switch_ping
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
@@ -40,8 +41,10 @@ async def list_panel(ctx: Ctx) -> Rendered:
         [cb(f"{'✅' if n.enabled else '⏸'} {n.title}", _go("item", n.id))] for n in notices
     ]
     rows.append([cb("➕ Новое уведомление", _go("new"), "success")])
+    pings, ping_rows = await pings_block(ctx)
+    rows += ping_rows
     rows.append([cb("⬅️ К рассылке", adm("broadcast"))])
-    return panel(f"{INTRO}\n\nУведомлений: {len(notices)}.", rows)
+    return panel(f"{INTRO}\n\nУведомлений: {len(notices)}.\n\n{pings}", rows)
 
 
 async def _stats(ctx: Ctx, notice: AutoNotice) -> str:
@@ -226,8 +229,11 @@ async def _test(ctx: Ctx, notice: AutoNotice) -> Rendered:
 
 @section("notices")
 async def notices_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    if data.action == "list":
-        return await list_panel(ctx)
+    if data.action in ("list", "ping"):
+        toast = await switch_ping(ctx, data.value) if data.action == "ping" else None
+        screen = await list_panel(ctx)
+        screen.toast = toast
+        return screen
     notice = await rules.create(ctx.uow) if data.action == "new" else await _get(ctx, data.item_id)
     if data.action in PANELS:
         return await PANELS[data.action](ctx, notice, data)
