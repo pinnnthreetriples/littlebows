@@ -410,7 +410,10 @@ async function recoverLast() {
 
 async function load() {
   const el = $('#view');
-  if (booted) setHtml(el, SKELETON); // the first time index.html's skeleton is already there
+  if (booted) { // the first time index.html's skeleton is already there
+    setHtml(el, SKELETON);
+    el.firstElementChild.setAttribute('aria-label', T('Загрузка'));
+  }
   booted = true;
   try {
     applyState(await api.getState());
