@@ -8,28 +8,32 @@ from datetime import date
 @dataclass(frozen=True)
 class Tile:
     """One number of the card: «Новые 46 ▲ 12%». `change` is the percent against the previous
-    period of the same length; None when there is nothing to compare with."""
+    period of the same length; None when there is nothing to compare with. The first tile is
+    the big one."""
 
     label: str
     value: str
     change: float | None = None
-    accent: bool = False
 
 
 @dataclass(frozen=True)
 class Series:
-    """A number per day, drawn as bars: «Новые по дням»."""
+    """A number per day, drawn as bars: «Новые по дням». `tone` is «gold» or «mint»."""
 
     label: str
     days: tuple[date, ...]
     values: tuple[int, ...]
     total: str = ""
-    color: str = "#3DDC97"
+    tone: str = "gold"
 
 
 @dataclass(frozen=True)
 class Card:
-    title: str
+    """`badge` sits in the gold pill after «LittleBows», `heading` is the big title (the
+    period), `subtitle` the line under it (its days)."""
+
+    badge: str
+    heading: str
     subtitle: str
     tiles: tuple[Tile, ...]
     charts: tuple[Series, ...] = field(default=())

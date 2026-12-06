@@ -30,12 +30,11 @@ from shop_bot.services.render import Media, Rendered
 
 log = logging.getLogger(__name__)
 
-TITLE = "СТАТИСТИКА"
+BADGE = "СТАТИСТИКА"
 ALL_DAYS = 30  # «Всего» draws its last 30 days
 # What Telegram takes under a photo, in UTF-16 units (an emoji is two); a longer text goes
 # without the picture rather than being refused with it.
 CAPTION_LIMIT = 1024
-NEW_COLOR = "#5B9BFF"
 
 
 def money_value(amount: Money) -> str:
@@ -64,14 +63,15 @@ def chart_days(period: str, today: date) -> tuple[date, ...]:
 
 
 def subtitle(period: str, today: date) -> str:
+    """The days under the period's name: «30.11 – 06.12», «06.12»."""
     if period == "yday":
-        return f"Вчера · {today - timedelta(days=1):%d.%m}"
+        return f"{today - timedelta(days=1):%d.%m}"
     if period == "all":
-        return f"Всего · по дням за {ALL_DAYS} дней"
+        return f"по дням — последние {ALL_DAYS} дней"
     first = today - timedelta(days=DAYS_BACK[period])
     if first == today:
-        return f"{PERIODS[period]} · {today:%d.%m}"
-    return f"{PERIODS[period]} · {first:%d.%m} – {today:%d.%m}"
+        return f"{today:%d.%m}"
+    return f"{first:%d.%m} – {today:%d.%m}"
 
 
 def same_time_before(period: str, now: datetime, tz: tzinfo) -> Span | None:
@@ -103,10 +103,10 @@ async def _tiles(ctx: Ctx, period: str, now: datetime) -> tuple[Tile, ...]:
         counts.append((await count(span), old))
     (new, old_new), (active, old_active), (videos, old_videos) = counts
     return (
-        Tile("Выручка", money_value(revenue), money_change(revenue, old_revenue), accent=True),
+        Tile("Выручка", money_value(revenue), money_change(revenue, old_revenue)),
         Tile("Новые", str(new), change(new, old_new)),
         Tile("Активные", str(active), change(active, old_active)),
-        Tile("Выдано видео", str(videos), change(videos, old_videos)),
+        Tile("Видео", str(videos), change(videos, old_videos)),
     )
 
 
@@ -121,7 +121,7 @@ async def _charts(ctx: Ctx, days: tuple[date, ...]) -> tuple[Series, ...]:
         new.append(await stats.users_in(span))
     return (
         Series("Выручка по дням, Stars", days, tuple(stars), f"{sum(stars)} Stars"),
-        Series("Новые по дням", days, tuple(new), str(sum(new)), NEW_COLOR),
+        Series("Новые по дням", days, tuple(new), str(sum(new)), "mint"),
     )
 
 
@@ -129,7 +129,7 @@ async def stats_card(ctx: Ctx, period: str, now: datetime) -> Card:
     today = now.astimezone(ctx.config.tz).date()
     tiles = await _tiles(ctx, period, now)
     charts = await _charts(ctx, chart_days(period, today))
-    return Card(TITLE, subtitle(period, today), tiles, charts)
+    return Card(BADGE, PERIODS[period], subtitle(period, today), tiles, charts)
 
 
 async def card_media(card: Card) -> Media:

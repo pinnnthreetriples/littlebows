@@ -83,7 +83,7 @@ async def test_text_mode_stays_on_across_periods_and_switches_back(
     assert "✅ 7 дней" in admin.buttons() and "🖼 Картинкой" in admin.buttons()
     await admin.press("🖼 Картинкой")
     assert type(_last_screen(admin)).__name__ == "SendPhoto"
-    assert drawn[-1].subtitle.startswith("7 дней")
+    assert drawn[-1].heading == "7 дней"
 
 
 async def test_a_picture_that_cannot_be_drawn_leaves_the_text(

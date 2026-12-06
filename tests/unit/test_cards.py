@@ -21,10 +21,10 @@ from shop_bot.services.cards.model import Card, Series, Tile, change
 
 TODAY = date(2026, 12, 6)
 TILES = (
-    Tile("Выручка", "812 Stars · $14.50", 23.0, accent=True),
+    Tile("Выручка", "812 Stars · $14.50", 23.0),
     Tile("Новые", "46", 12.0),
     Tile("Активные", "31", -4.2),
-    Tile("Выдано видео", "128"),
+    Tile("Видео", "128"),
 )
 
 
@@ -39,9 +39,9 @@ def _size(png: bytes) -> tuple[int, int]:
 
 
 def test_a_card_without_bars_is_shorter_than_one_with_them() -> None:
-    bare = _size(render(Card("СТАТИСТИКА", "Сегодня · 06.12", TILES)))
+    bare = _size(render(Card("СТАТИСТИКА", "Сегодня", "06.12", TILES)))
     series = Series("Новые по дням", _days(7), (5, 8, 3, 12, 6, 7, 5), "46")
-    full = _size(render(Card("СТАТИСТИКА", "7 дней", TILES, (series, series))))
+    full = _size(render(Card("СТАТИСТИКА", "7 дней", "30.11 – 06.12", TILES, (series, series))))
     assert bare[0] == full[0] == WIDTH
     assert bare[1] < full[1]
 
@@ -57,14 +57,14 @@ def test_a_card_without_bars_is_shorter_than_one_with_them() -> None:
 )
 def test_any_numbers_are_drawn(values: tuple[int, ...]) -> None:
     series = Series("Выручка по дням, Stars", _days(len(values)), values, "x")
-    huge = Tile("Выручка", "999999999 Stars · $9999999.99", 123456.0, accent=True)
-    assert _size(render(Card("СТАТИСТИКА", "30 дней", (huge,), (series,))))[0] == WIDTH
+    huge = Tile("Выручка", "999999999 Stars · $9999999.99", 123456.0)
+    assert _size(render(Card("СТАТИСТИКА", "30 дней", "", (huge,), (series,))))[0] == WIDTH
 
 
 def test_the_same_numbers_give_the_same_key() -> None:
-    card = Card("СТАТИСТИКА", "Сегодня", TILES)
-    assert card.key("stats") == Card("СТАТИСТИКА", "Сегодня", TILES).key("stats")
-    assert card.key("stats") != Card("СТАТИСТИКА", "Вчера", TILES).key("stats")
+    card = Card("СТАТИСТИКА", "Сегодня", "06.12", TILES)
+    assert card.key("stats") == Card("СТАТИСТИКА", "Сегодня", "06.12", TILES).key("stats")
+    assert card.key("stats") != Card("СТАТИСТИКА", "Вчера", "05.12", TILES).key("stats")
     assert card.key("stats").startswith("stats:")
 
 
@@ -96,10 +96,10 @@ def test_bars_cover_whole_days_ending_today() -> None:
 
 
 def test_the_subtitle_names_the_period_and_its_days() -> None:
-    assert subtitle("today", TODAY) == "Сегодня · 06.12"
-    assert subtitle("yday", TODAY) == "Вчера · 05.12"
-    assert subtitle("d7", TODAY) == "7 дней · 30.11 – 06.12"
-    assert subtitle("all", TODAY) == "Всего · по дням за 30 дней"
+    assert subtitle("today", TODAY) == "06.12"
+    assert subtitle("yday", TODAY) == "05.12"
+    assert subtitle("d7", TODAY) == "30.11 – 06.12"
+    assert subtitle("all", TODAY) == "по дням — последние 30 дней"
 
 
 def test_today_is_compared_with_yesterday_until_the_same_hour() -> None:
@@ -112,3 +112,19 @@ def test_today_is_compared_with_yesterday_until_the_same_hour() -> None:
     whole = same_time_before("yday", now, tz)
     assert whole == Span(datetime(2026, 12, 3, 21, 0), datetime(2026, 12, 4, 21, 0))
     assert same_time_before("all", now, tz) is None
+
+
+def test_a_card_with_only_the_big_number_and_a_mint_series() -> None:
+    series = Series("Новые по дням", _days(3), (1, 0, 2), "3", tone="mint")
+    one = _size(render(Card("СТАТИСТИКА", "Вчера", "05.12", TILES[:1], (series,))))
+    assert one[0] == WIDTH
+
+
+def test_three_digit_changes_still_fit_the_small_tiles() -> None:
+    wide = (
+        Tile("Выручка", "1 Stars", 9999.0),
+        Tile("Новые", "1", 950.0),
+        Tile("Активные", "1", -100.0),
+        Tile("Видео", "1", 120.0),
+    )
+    assert _size(render(Card("СТАТИСТИКА", "Сегодня", "06.12", wide)))[0] == WIDTH
