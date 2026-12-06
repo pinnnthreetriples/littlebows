@@ -8,11 +8,12 @@ from datetime import UTC, datetime, timedelta
 from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.handlers.admin.admin_lists import period_in
 from shop_bot.handlers.admin.common import adm, panel, section
-from shop_bot.handlers.admin.stats import PERIODS, period_rows, span_of
+from shop_bot.handlers.admin.stats import PERIODS, money, period_rows, span_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.scenarios import RunRow
+from shop_bot.repos.scenarios import OfferRow, RunRow
+from shop_bot.repos.stats import Money
 from shop_bot.services.games import scenario_rules
 from shop_bot.services.games.scenarios import LABELS
 from shop_bot.services.render import BtnSpec, Rendered, Rows
@@ -46,6 +47,20 @@ def progress(runs: list[RunRow], steps: int, now: datetime) -> Progress:
 
 def share(count: int, started: int) -> str:
     return f"{count} ({round(100 * count / started)}%)"
+
+
+def offer_lines(offers: list[OfferRow]) -> list[str]:
+    """«🎁 Оффер показан 52», «💳 Купили 9 (17%) · ⭐ 4310 💵 $12», «🏷 Скидку использовали 6»."""
+    lines = [f"🎁 Оффер показан {len(offers)}"]
+    if not offers:
+        return lines
+    bought = [o for o in offers if o.bought]
+    paid = sum((o.money for o in bought), Money())
+    return [
+        *lines,
+        f"💳 Купили {share(len(bought), len(offers))} · {money(paid)}",
+        f"🏷 Скидку использовали {sum(1 for o in offers if o.used)}",
+    ]
 
 
 def block(n: int, scenario: NewbieScenario, found: Progress) -> list[str]:
@@ -84,13 +99,17 @@ async def scenarios_section(ctx: Ctx, data: AdmCb) -> Rendered:
         await scenario_rules.switch(ctx.uow, data.item_id, data.action == "on")
         await ctx.uow.commit()
     now = datetime.now(UTC)
-    runs = await ctx.uow.scenarios.runs(span_of(period, now, ctx.config.tz))
+    span = span_of(period, now, ctx.config.tz)
+    runs, offers = await ctx.uow.scenarios.runs(span), await ctx.uow.scenarios.offers(span)
     scenarios = await ctx.uow.scenarios.scenarios()
     naive = now.replace(tzinfo=None)
     blocks = [[f"🎬 Сценарии новичков 📅 {PERIODS[period]}"]]
     for n, scenario in enumerate(scenarios):
         mine = [r for r in runs if r.scenario_id == scenario.id]
-        blocks.append(block(n, scenario, progress(mine, len(scenario.steps), naive)))
+        lines = block(n, scenario, progress(mine, len(scenario.steps), naive))
+        if mine:
+            lines += offer_lines([o for o in offers if o.scenario_id == scenario.id])
+        blocks.append(lines)
     rows: Rows = [switch_row(s, period) for s in scenarios]
     rows += [
         [cb("➕ Новый сценарий", adm("scn", "new"))],

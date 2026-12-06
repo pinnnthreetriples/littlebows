@@ -4,15 +4,20 @@ the usual price. It is made once, when the scenario ends and the discount is giv
 had a discount (or a code of the automatic notifications) gets no offer.
 
 In the chat it is the DB screen «newbie_offer»: the owner's text, the player's name above it and
-the end of the discount under it."""
+the end of the discount under it. In the Mini App it is a screen of its own after the video's
+win (`made_by`), and a badge in the lobby while the discount lasts (`offer_json`); its «buy
+videos» opens the bot by the link /start START (handlers/user/start.py)."""
 
 import logging
+from datetime import datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.tries import price
 from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import MessengerError, send_screen
@@ -23,6 +28,7 @@ from shop_bot.services.screens import compose
 
 SCREEN = "newbie_offer"
 PACK = 5  # the pack of tries offered, at its usual price
+START = "videos"  # t.me/<bot>?start=videos opens the regular videos
 HELLO = mark("🎉 {name}, видео твоё!")
 HELLO_ANON = mark("🎉 Видео твоё!")
 UNTIL = mark("⏳ Скидка действует до {time} по Москве")
@@ -53,3 +59,27 @@ async def send_offer(bot: Bot, maker: async_sessionmaker, user_id: int, tz: Zone
                 await send_screen(bot, user_id, await offer_screen(uow, user_id, tz))
     except (MessengerError, OSError) as error:
         logger.warning("The newbie's offer did not reach %s: %s", user_id, error)
+
+
+async def offer_json(uow: Uow, user_id: int, now: datetime, bot_name: str) -> dict[str, Any] | None:
+    """The offer as the Mini App shows it, while the discount can be used; None otherwise.
+    `left` is in seconds from `now` (UTC): the page counts down from when it got it."""
+    mine = await active(uow, user_id, now)
+    if mine is None:
+        return None
+    cents, stars = await price(uow)
+    return {
+        "percent": mine.percent,
+        "left": max(0, int((mine.ends_at - now).total_seconds())),
+        "pack": {"count": PACK, "stars": PACK * stars, "cents": PACK * cents},
+        "videos_url": f"https://t.me/{bot_name}?start={START}" if bot_name else "",
+    }
+
+
+async def made_by(uow: Uow, play_id: int, user_id: int) -> bool:
+    """The play `play_id` ended the player's scenario with the offer."""
+    run = await uow.scenarios.run_of(user_id)
+    play = await uow.games.play_by_id(play_id)
+    if run is None or play is None or run.offer_at is None:
+        return False
+    return play.scenario_run_id == run.id and play.created_at == run.offer_at

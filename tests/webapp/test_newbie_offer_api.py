@@ -51,3 +51,24 @@ async def test_the_offer_follows_the_scenarios_video_once(
     replay = {"game_id": game_id, "tier_id": None, "request_id": "req-00002"}
     assert (await web.post("/api/play", headers=auth(), json=replay)).status == 200
     assert len(await _texts(web, bot)) == 2  # a replay sends nothing again
+
+
+async def test_the_page_gets_the_offer_after_that_win_and_in_the_lobby(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),))
+    await _only_scenario_c(sessionmaker, tier_id)
+    assert (await (await web.get("/api/state", headers=auth())).json())["offer"] is None
+    bodies = []
+    for n in range(3):
+        body = {"game_id": game_id, "tier_id": None, "request_id": f"req-0000{n}"}
+        bodies.append(await (await web.post("/api/play", headers=auth(), json=body)).json())
+    assert [b["offer"] is None for b in bodies] == [True, True, False]
+    offer = bodies[-1]["offer"]
+    assert offer["percent"] == 50 and 86000 < offer["left"] <= 86400
+    assert offer["pack"]["count"] == 5 and offer["pack"]["stars"] > 0
+    assert offer["videos_url"] == "https://t.me/shop_test_bot?start=videos"
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
+    assert last["play_id"] == bodies[-1]["play_id"] and last["offer"]["percent"] == 50
+    state = await (await web.get("/api/state", headers=auth())).json()
+    assert state["offer"]["percent"] == 50  # the lobby's badge

@@ -242,6 +242,18 @@
     "🎉 {name}, видео твоё!": "🎉 {name}, ¡el vídeo es tuyo!",
     "🎉 Видео твоё!": "🎉 ¡El vídeo es tuyo!",
     "⏳ Скидка действует до {time} по Москве": "⏳ El descuento es válido hasta las {time}, hora de Moscú",
-    "🏷 Личная скидка −{percent}% · осталось {left}": "🏷 Descuento personal −{percent} % · quedan {left}"
+    "🏷 Личная скидка −{percent}% · осталось {left}": "🏷 Descuento personal −{percent} % · quedan {left}",
+    "на видео · осталось {time}": "en vídeos · quedan {time}",
+    "Подарок новичку": "Regalo de bienvenida",
+    "Видео твоё!": "¡El vídeo es tuyo!",
+    "А ещё — личная скидка на сутки": "Y además, un descuento personal durante 24 horas",
+    "на обычные видео": "en vídeos normales",
+    "Первая покупка, любое количество": "Primera compra, cualquier cantidad",
+    "Осталось": "Quedan",
+    "{n} попыток": "{n} intentos",
+    "По обычной цене": "Al precio normal",
+    "Купить видео −{p}%": "Comprar vídeos −{p} %",
+    "Позже": "Más tarde",
+    "Личная скидка": "Descuento personal"
   }
 }

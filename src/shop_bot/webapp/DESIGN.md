@@ -25,6 +25,7 @@ Use the variables, never a literal value: `--bg0..2`, `--sf2/3` (surfaces), `--l
 | **Step chips** | `.stps` row of `.stp` chips (a `.sel` dropdown and `.stp-c` buttons ← × →; `.v` marks the video, `.bad` the step the rules stop at) and a `.stp-add` button, inside a `.sc` scenario card | the newbies' scenarios, `js/scenarios.js` |
 | Start skeleton | `.sk` with `.sk-b` blocks in `index.html`'s `#view` | the lobby's shape until `/api/state` answers; `app.js` keeps its markup to show it again on a reload; opacity-only pulse |
 | Messages | `.err` (red, in a form), `.chance` / `.hint` (gold / grey line), `toast()` | |
+| Newbie's offer | `.ov` > `.pc.offer`: `.of-tag`, `.pn`, `.sub`, the gold deal card `.of-deal` (`.of-pct`, `.of-what`, `.of-cond`, timer `.of-tm`), the pack row `.of-pack` (`.of-pt`, `.of-pr`), `.acts`; the lobby's badge `.ofb` | `js/offer.js`. One shine sweep and one pop when it opens, no loop; the timer ticks once a second only while the screen is open, the badge once a minute through the lobby's clock |
 
 Every component needs focus (`:focus-visible` is global), hover/active states, `aria-*` for
 anything that is not a plain button or input, and a `prefers-reduced-motion` fallback for its

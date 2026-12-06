@@ -85,8 +85,8 @@ const money = cents => '$' + (cents / 100).toFixed(2).replace(/\.00$/, '');
 
 // The packs of tries to buy, then the way to pay for the picked pack. opts.tries: the balance,
 // the packs and the payment methods that are on; opts.onPay(count, method) resolves true once the
-// payment has been started, and the sheet closes.
-export function showBuy({ tries, onPay }) {
+// payment has been started, and the sheet closes. opts.count: a pack already picked (the offer's).
+export function showBuy({ tries, onPay, count }) {
   const ov = document.createElement('div');
   ov.className = 'ov';
   ov.setAttribute('role', 'dialog');
@@ -120,7 +120,8 @@ export function showBuy({ tries, onPay }) {
     $('#bx', ov).onclick = close;
     ov.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => methodsStep(tries.packs.find(p => p.count === +b.dataset.n)); });
   };
-  packsStep();
+  const picked = tries.packs.find(p => p.count === count);
+  if (picked) methodsStep(picked); else packsStep();
   layer().appendChild(ov);
   setCovered(true);
   g.from(ov, { opacity: 0, duration: .2 });

@@ -6,6 +6,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from aiogram.exceptions import TelegramAPIError
 from aiohttp import web
 
 from shop_bot.repos.uow import Uow
@@ -19,7 +20,8 @@ from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.identity import is_discord
-from shop_bot.services.newbie_offer import send_offer
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.newbie_offer import made_by, offer_json, send_offer
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.keys import (
     BOT,
@@ -68,13 +70,30 @@ async def get_state(request: web.Request) -> web.Response:
     body["tries"]["methods"] = [
         m for m in PAY_METHODS if await method_is_on(uow, config, m, stars_bot)
     ]
+    body["offer"] = await _offer(request)
     admin = request[IS_ADMIN]  # the editor's switch; the endpoints check too
     return web.json_response({**body, "admin": admin, "lang": current(), "ui": ui_texts()})
 
 
+async def _offer(request: web.Request, play_id: int | None = None) -> dict[str, Any] | None:
+    """The newbie's offer while it lasts (services/newbie_offer.py); with `play_id`, only if that
+    play made it: the page shows it after that win."""
+    uow, user_id = request[UOW], request[USER_ID]
+    if play_id is not None and not await made_by(uow, play_id, user_id):
+        return None
+    try:
+        name = (await request.app[BOT].me()).username or ""
+    except (TelegramAPIError, OSError):
+        name = ""  # the page then offers the bot's chat without the link
+    return await offer_json(uow, user_id, utc_now(), name)
+
+
 async def get_last_play(request: web.Request) -> web.Response:
     now = datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
-    return web.json_response(await last_play_json(request[UOW], request[USER_ID], now))
+    body = await last_play_json(request[UOW], request[USER_ID], now)
+    if body is not None:
+        body["offer"] = await _offer(request, body["play_id"])
+    return web.json_response(body)
 
 
 def _report(task: asyncio.Task[None]) -> None:
@@ -131,7 +150,9 @@ async def post_play(request: web.Request) -> web.Response:
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
     if not result.replayed and result.order_id is not None:
         _deliver_later(request, user_id, result.order_id, result.offer)
-    return web.json_response(await play_json(uow, result))
+    body = await play_json(uow, result)
+    body["offer"] = await _offer(request, result.play_id) if result.videos else None
+    return web.json_response(body)
 
 
 async def post_shown(request: web.Request) -> web.Response:

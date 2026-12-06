@@ -7,6 +7,7 @@ import { $, esc, setHtml, tierBg, HINT, wait, uuid, until } from './ui.js';
 import { prizeBlock } from './prizes.js';
 import { renderTicker } from './ticker.js';
 import { showWin, showBuy, toast } from './modals.js';
+import { badge, setOffer, showOffer, tickBadge } from './offer.js';
 import { T, TH, setUi } from './i18n.js';
 import * as wheel from './games/wheel.js';
 import * as dice from './games/dice.js';
@@ -18,6 +19,7 @@ const tg = window.Telegram && window.Telegram.WebApp;
 const MODS = { wheel, dice, mines };
 const ORDER = ['wheel', 'dice', 'mines'];
 const LAST_KEY = 'lb_last_play';
+const OFFER_KEY = 'lb_offer_play'; // the play whose offer was shown: it is shown once
 
 // tries: the player's bought tries and the price terms; resetAt: when the free tries come back;
 // admin: the player is an admin and may switch edit mode (edit) on
@@ -57,6 +59,7 @@ function applyState(st) {
   S.games = (st.games || []).filter(x => MODS[x.kind] && x.tiers && x.tiers.length)
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   S.tries = st.tries || S.tries;
+  setOffer(st.offer);
   S.resetAt = Date.now() + 1000 * Math.min(...S.games.map(x => x.free_resets_in || 86400), 86400);
   renderTicker(st.recent_wins);
 }
@@ -84,6 +87,7 @@ let zero = false;
 function tickClock() {
   const text = until(left());
   document.querySelectorAll('.cd').forEach(el => { el.textContent = text; });
+  tickBadge();
   if (left() > 0) { zero = false; return; }
   if (!zero && S.games.length && !anyFree()) { zero = true; refresh(); }
 }
@@ -161,7 +165,7 @@ const triesBar = () => '<div class="tb"><div class="tn">🎟 ' + TH('Попыт�
   + `<button class="tbuy" id="tbuy">${esc(T('Купить'))}</button></div>`;
 
 function lobby(el, animate = true) {
-  setHtml(el, `<h2 class="h1">${esc(T('Испытай удачу'))}</h2><p class="sub">${esc(T('Призы — видео из архива'))}</p>`
+  setHtml(el, `<h2 class="h1">${esc(T('Испытай удачу'))}</h2><p class="sub">${esc(T('Призы — видео из архива'))}</p>${badge()}`
     + `<div class="note">${ICON.gift}<div>${esc(T('В каждой игре — одна бесплатная попытка в день, она обновляется в 00:00 по Москве.'))}</div></div>`
     + triesBar() + `<div class="grid">${S.games.map(card).join('')}</div>`);
   el.querySelectorAll('.gc').forEach(c => {
@@ -174,7 +178,9 @@ function lobby(el, animate = true) {
       setTimeout(() => openGame(game), 140);
     };
   });
-  $('#tbuy').onclick = buy;
+  $('#tbuy').onclick = () => buy();
+  const ofb = $('#ofb');
+  if (ofb) ofb.onclick = () => { if (!S.busy) openOffer(); };
   if (animate && !RM) g.from(el.querySelectorAll('.gc'), { y: 40, opacity: 0, scale: .9, stagger: .07, duration: .6, ease: 'back.out(1.6)' });
 }
 
@@ -228,12 +234,13 @@ async function paidOutside() {
   if (await watchBalance(before)) toast(T('Оплачено! Попытки начислены'));
 }
 
-function buy() {
+function buy(count) {
   if (S.busy) return;
   unlock();
   haptic.impact('light');
   showBuy({
     tries: S.tries,
+    count,
     onPay: async (count, method) => {
       try {
         startPayment(await api.buyTries(count, method));
@@ -368,9 +375,19 @@ const streakNote = res => {
   if (res.streak_bonus > 0) toast(T('🔥 Дней подряд: {n}. Подарок: +{k} 🎟', { n: res.streak_days, k: res.streak_bonus }));
 };
 
+const openOffer = () => showOffer({ onPack: buy });
+
+// The newbie's offer of the play that made it, once (services/newbie_offer.py).
+function offerAfter(res) {
+  if (!res.offer || lsGet(OFFER_KEY) >= res.play_id) return;
+  lsSet(OFFER_KEY, res.play_id);
+  setOffer(res.offer);
+  openOffer();
+}
+
 function presentWin(res) {
   if (res.order_id) api.shown(res.order_id).catch(() => { /* the bot sends it a bit later anyway */ });
-  showWin({ res, onDone: () => { S.busy = false; load(); streakNote(res); } });
+  showWin({ res, onDone: () => { S.busy = false; load(); streakNote(res); offerAfter(res); } });
 }
 
 async function recoverLast() {
@@ -380,7 +397,7 @@ async function recoverLast() {
     lsSet(LAST_KEY, lp.play_id);
     S.busy = true;
     await loadConfetti();
-    showWin({ res: lp, onDone: () => { S.busy = false; } });
+    showWin({ res: lp, onDone: () => { S.busy = false; offerAfter(lp); } });
   } catch (e) { /* nothing to recover */ }
 }
 

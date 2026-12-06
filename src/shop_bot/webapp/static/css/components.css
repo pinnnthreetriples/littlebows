@@ -270,6 +270,34 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .stp-add{display:grid;place-items:center;min-height:89px;border-radius:var(--r-s);border:1px dashed var(--line);font:800 14px/20px var(--font);color:var(--t3)}
 .stp-add:hover{color:var(--t1)}
 .stp-add[disabled]{opacity:.35;pointer-events:none}
+/* ---------- newbie's offer (offer.js): its screen after the scenario's video, the lobby's badge ---------- */
+.pc.offer{padding:24px 16px 12px;box-shadow:0 0 0 1px rgba(255,201,60,.35) inset,var(--shadow-card)}
+.of-tag{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;background:rgba(255,201,60,.14);border:1px solid rgba(255,201,60,.35);color:var(--goldhi);font:800 11px/12px var(--font);letter-spacing:.6px;text-transform:uppercase}
+.pc.offer .pn{margin:12px 0 4px}
+.pc.offer .sub{margin:0 0 16px}
+.of-deal{position:relative;overflow:hidden;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 16px;margin:0 0 12px;padding:16px;border-radius:var(--r-l);text-align:left;color:var(--goldink);background:linear-gradient(135deg,var(--goldhi),var(--gold) 50%,var(--goldlo));box-shadow:0 12px 32px -12px rgba(255,178,31,.6)}
+.of-deal::after{content:'';position:absolute;top:0;left:-50%;width:35%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(0) skewX(-20deg);animation:of-sh 1.2s ease-out .7s 1 both;pointer-events:none}
+@keyframes of-sh{to{transform:translateX(480%) skewX(-20deg)}}
+.of-pct{grid-row:span 2;font:800 44px/48px var(--font-d);letter-spacing:-1px}
+.of-what{align-self:end;font:800 16px/20px var(--font)}
+.of-cond{align-self:start;font:600 12px/16px var(--font);opacity:.8}
+.of-tm{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:8px 12px;border-radius:var(--r-s);background:rgba(42,23,0,.12);font:700 13px/20px var(--font)}
+.of-tm b{font:800 18px/24px var(--font-d);font-variant-numeric:tabular-nums}
+.of-pack{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0 0 16px;padding:8px 8px 8px 12px;border-radius:var(--r-m);background:rgba(86,54,230,.18);border:1px solid rgba(111,82,251,.5);text-align:left;transition:background .2s}
+.of-pack:hover{background:rgba(86,54,230,.28)}
+.of-pack:active{transform:translateY(2px)}
+.of-pack svg{flex:none;color:var(--viohi)}
+.of-pt{flex:1;min-width:0}
+.of-pt b{display:block;font:800 15px/20px var(--font)}
+.of-pt small{display:block;font:600 12px/16px var(--font);color:var(--t3)}
+.of-pr{flex:none;height:36px;padding:0 12px;display:grid;place-items:center;border-radius:var(--r-s);background:linear-gradient(180deg,var(--viohi),var(--vio));box-shadow:0 2px 0 #3b23a8;font:800 14px/16px var(--font);color:#fff;white-space:nowrap}
+.ofb{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:0 0 12px;padding:8px 12px 8px 8px;border-radius:var(--r-m);background:linear-gradient(90deg,rgba(255,201,60,.22),rgba(255,201,60,.06));border:1px solid rgba(255,201,60,.45);font:700 13px/20px var(--font);color:var(--t1);text-align:left;transition:background .2s}
+.ofb:hover{background:linear-gradient(90deg,rgba(255,201,60,.3),rgba(255,201,60,.1))}
+.ofb:active{transform:translateY(2px)}
+.ofb i{flex:none;height:32px;padding:0 8px;display:grid;place-items:center;border-radius:var(--r-s);background:var(--gold);color:var(--goldink);font:800 13px/16px var(--font-d);font-style:normal}
+.ofb span{flex:1;min-width:0}
+.ofb b{font-variant-numeric:tabular-nums;color:var(--goldhi)}
+.ofb::after{content:'';flex:none;width:8px;height:8px;margin-right:4px;border:solid var(--t2);border-width:2px 2px 0 0;transform:rotate(45deg)}
 
 /* an overlay covers the page: nothing behind it animates (#app beats the rules like .pz.vid.r3) */
 .ovl #app *,.ovl #app *::before,.ovl #app *::after{animation-play-state:paused}

@@ -8,6 +8,7 @@ from shop_bot.handlers.ui import reply_hint
 from shop_bot.handlers.user.navigation import CLIENT_HINT
 from shop_bot.services.commands import START_WORDS
 from shop_bot.services.i18n import t
+from shop_bot.services.newbie_offer import START as OFFER_START
 
 ADMIN_BUTTON = "⚙️ Админка"
 
@@ -35,8 +36,20 @@ async def _restart(message: Message, data: dict[str, object], args: str, *, pick
     await run(message, ctx, "main", fresh=True)
 
 
+async def _open_videos(message: Message, data: dict[str, object]) -> None:
+    """/start videos: «Купить видео −50%» of the Mini App's offer opens the regular videos, where
+    the discount applies (services/newbie_offer.py)."""
+    ctx = make_ctx(message, data)
+    record = await _register(ctx, message, "")
+    await ctx.state.clear()
+    await run(message, ctx, "videos_regular" if record.lang else "language", fresh=True)
+
+
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:
     args = command.args or ""
+    if args == OFFER_START and message.chat.type == "private":
+        await _open_videos(message, data)
+        return
     if args.startswith("support_"):  # the retired link of a support dialogue: a plain /start
         args = ""
     if args.startswith("archive_"):
