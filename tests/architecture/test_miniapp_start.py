@@ -36,7 +36,9 @@ def test_the_start_skeleton_is_in_the_page() -> None:
 def test_the_confetti_loads_when_a_game_opens_not_with_the_page() -> None:
     assert "confetti" not in INDEX
     app = (JS / "app.js").read_text(encoding="utf-8")
-    assert "vendor/confetti.browser.min.js" in app and "loadConfetti();" in app
+    fx = (JS / "fx.js").read_text(encoding="utf-8")
+    assert "loadConfetti();" in app
+    assert "new URL('../vendor/confetti.browser.min.js', import.meta.url)" in fx
 
 
 def test_three_is_imported_only_dynamically() -> None:

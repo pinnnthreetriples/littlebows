@@ -85,6 +85,21 @@ export function flash(o = .7, d = .6) {
   g.fromTo('#flash', { opacity: o }, { opacity: 0, duration: d });
 }
 
+// The confetti is for a prize: it loads once in the background when the first game opens (or before
+// a recovered win is shown), not with the page; celebrate() in fx.js does nothing until
+// window.confetti exists. Resolves when it is there or failed (the next call tries again).
+let confetti = null;
+export function loadConfetti() {
+  confetti = confetti || new Promise(done => {
+    const s = document.createElement('script');
+    s.src = new URL('../vendor/confetti.browser.min.js', import.meta.url).href;
+    s.onload = done;
+    s.onerror = () => { confetti = null; s.remove(); done(); };
+    document.head.append(s);
+  });
+  return confetti;
+}
+
 let cf, cfTimers = [], cfIv = 0;
 export function celebrate(r) {
   if (RM || !window.confetti) return;

@@ -1,6 +1,6 @@
 // Boot, state, router, lobby, tries and the play flow.
 import * as api from './api.js';
-import { initFx, RM } from './fx.js';
+import { initFx, RM, loadConfetti } from './fx.js';
 import { SFX, haptic, unlock } from './sfx.js';
 import { ART, ICON, ticketSvg } from './art.js';
 import { $, esc, setHtml, tierBg, HINT, wait, uuid, until } from './ui.js';
@@ -288,21 +288,6 @@ function renderCta() {
   $('#gw')?.classList.toggle('idle', !S.busy);
   const nx = $('#nx');
   if (nx) setHtml(nx, free ? '' : TH('Следующая бесплатная попытка — через {time}', { time: `<span class="cd">${esc(until(left()))}</span>` }));
-}
-
-// The confetti is for a prize: it loads once in the background when the first game opens (or before
-// a recovered win is shown), not with the page; celebrate() in fx.js does nothing until
-// window.confetti exists. Resolves when it is there or failed (the next call tries again).
-let confetti = null;
-function loadConfetti() {
-  confetti = confetti || new Promise(done => {
-    const s = document.createElement('script');
-    s.src = new URL('../vendor/confetti.browser.min.js', import.meta.url).href;
-    s.onload = done;
-    s.onerror = () => { confetti = null; s.remove(); done(); };
-    document.head.append(s);
-  });
-  return confetti;
 }
 
 async function gameView(el, game, my) {
