@@ -10,8 +10,8 @@ translations). Nothing that exists is changed. The downgrade drops what this add
 from alembic import op
 import sqlalchemy as sa
 
-revision = "u8newbieoffer"
-down_revision = "u7scenarios"
+revision = "u9newbieoffer"
+down_revision = "u8videocounts"
 branch_labels = None
 depends_on = None
 

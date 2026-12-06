@@ -1,4 +1,4 @@
-"""u8newbieoffer adds only: `personal_discounts`, `newbie_runs.offer_at` and the «newbie_offer»
+"""u9newbieoffer adds only: `personal_discounts`, `newbie_runs.offer_at` and the «newbie_offer»
 screen of a seeded base; it runs on an empty base and twice over the head, and goes back."""
 
 import asyncio
@@ -13,7 +13,7 @@ from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.services import seed_data
 from tests.unit.test_migrations import _migrate
 
-BEFORE, THIS = "u7scenarios", "u8newbieoffer"
+BEFORE, THIS = "u8videocounts", "u9newbieoffer"
 
 
 def _url(db: Path) -> str:
