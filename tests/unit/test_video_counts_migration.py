@@ -96,8 +96,16 @@ async def test_a_text_the_owner_formatted_stays(tmp_path: Path) -> None:
 async def test_a_downgrade_puts_the_old_text_back(tmp_path: Path) -> None:
     db = await _old_db(tmp_path)
     await asyncio.to_thread(_migrate, _url(db), REVISION)
+    seeded = {"en": {"text": catalog("en")["screens"]["videos_regular"], "entities": []}}
+    with closing(sqlite3.connect(db)) as conn, conn:  # what the start-up seed fills in
+        conn.execute(
+            "UPDATE screens SET texts = ? WHERE \"key\" = 'videos_regular'", (json.dumps(seeded),)
+        )
     await asyncio.to_thread(command.downgrade, _config(db), BEFORE)
-    assert _screen(db)[0] == MODULE.OLD
+    assert _screen(db) == (MODULE.OLD, {})  # no translation with {bought} is left behind
+    assert MODULE.NEW_TRANSLATIONS == {
+        lang: catalog(lang)["screens"]["videos_regular"] for lang in MODULE.NEW_TRANSLATIONS
+    }
 
 
 async def test_a_fresh_database_leaves_the_screen_to_the_seed(tmp_path: Path) -> None:
