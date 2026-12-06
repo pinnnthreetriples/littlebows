@@ -5,6 +5,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
 
 from shop_bot.keyboards.builder import to_markup
+from shop_bot.services import uploads
 from shop_bot.services.live_screen import SLOTS, hint, take_over
 from shop_bot.services.messages import edit_by_id, has_media, input_media, preview_of, send
 from shop_bot.services.render import Rendered
@@ -20,7 +21,8 @@ async def _edit(message: Message, screen: Rendered) -> bool:
     never swap in place, a photo, a GIF and a video do."""
     markup = to_markup(screen.rows)
     if screen.media and has_media(message):
-        await message.edit_media(media=input_media(screen), reply_markup=markup)
+        edited = await message.edit_media(media=input_media(screen), reply_markup=markup)
+        uploads.note(screen.media, edited)
         return True
     if not screen.media and not has_media(message):
         await message.edit_text(

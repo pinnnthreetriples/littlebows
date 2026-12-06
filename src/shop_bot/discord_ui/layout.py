@@ -2,7 +2,7 @@
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shop_bot.discord_ui.markdown import fit, to_markdown
 from shop_bot.keyboards.builder import EMOJI  # the one emoji pattern the bot already trusts
@@ -37,6 +37,7 @@ class DScreen:
     # A long or photo screen is an embed: its text rides here and `content` stays empty.
     description: str | None = None
     photo: str | None = None  # a Telegram file_id, see photos.py
+    upload: bytes | None = field(default=None, repr=False)  # a picture the bot drew itself
 
 
 def _label(text: str) -> tuple[str, str | None]:
@@ -76,8 +77,11 @@ def _rows(rendered: Rendered) -> list[list[DButton]]:
 def to_discord(rendered: Rendered) -> DScreen:
     markdown = to_markdown(rendered.text, rendered.entities)
     text = markdown.replace(EMPTY_TEXT, "").replace(BLANK, "").strip()
-    if rendered.photo or len(text) > MAX_CONTENT:
-        return DScreen("", _rows(rendered), fit(text, MAX_DESCRIPTION) or "​", rendered.photo)
+    media = rendered.media
+    upload = media.upload if media and media.kind == "photo" else None
+    if rendered.photo or upload or len(text) > MAX_CONTENT:
+        description = fit(text, MAX_DESCRIPTION) or "​"
+        return DScreen("", _rows(rendered), description, rendered.photo, upload)
     return DScreen(text or "​", _rows(rendered))
 
 

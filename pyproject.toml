@@ -10,6 +10,7 @@ dependencies = [
     "alembic>=1.13",
     "discord-py>=2.5",
     "httpx>=0.27,<1",
+    "pillow>=11",
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
     "python-dotenv>=1.0",

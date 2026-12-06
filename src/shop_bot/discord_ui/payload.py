@@ -66,6 +66,8 @@ async def build(screen: DScreen, photos: PhotoSource | None) -> Payload:
         return Payload(screen.content, None, None, view)
     embed = discord.Embed(description=screen.description)
     file = None
+    if screen.upload is not None:
+        file = discord.File(io.BytesIO(screen.upload), filename="card.png")
     path = await _fetch(photos, screen.photo) if screen.photo else None
     if path:
         try:

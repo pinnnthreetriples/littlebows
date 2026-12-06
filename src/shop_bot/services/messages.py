@@ -15,6 +15,7 @@ from aiogram.types import (
 )
 
 from shop_bot.keyboards.builder import to_markup
+from shop_bot.services import uploads
 from shop_bot.services.render import BLANK, EMPTY_TEXT, Media, Rendered
 
 logger = logging.getLogger(__name__)
@@ -102,7 +103,9 @@ async def send_media(bot: Bot, chat_id: int, screen: Rendered) -> Message:
         "reply_markup": to_markup(screen.rows) or screen.reply_keyboard,
         "parse_mode": None,
     }
-    return await sender(chat_id, media.file_id, **options)
+    sent = await sender(chat_id, uploads.source(media), **options)
+    uploads.note(media, sent)
+    return sent
 
 
 def input_media(screen: Rendered) -> InputMediaPhoto | InputMediaAnimation | InputMediaVideo:
@@ -118,7 +121,7 @@ def input_media(screen: Rendered) -> InputMediaPhoto | InputMediaAnimation | Inp
         "caption_entities": screen.entities,
         "parse_mode": None,
     }
-    return kind(media=media.file_id, **options)
+    return kind(media=uploads.source(media), **options)
 
 
 async def edit_by_id(bot: Bot, chat_id: int, message_id: int, screen: Rendered) -> bool:
@@ -126,12 +129,13 @@ async def edit_by_id(bot: Bot, chat_id: int, message_id: int, screen: Rendered) 
     markup = to_markup(screen.rows)
     try:
         if screen.media:
-            await bot.edit_message_media(
+            edited = await bot.edit_message_media(
                 media=input_media(screen),
                 chat_id=chat_id,
                 message_id=message_id,
                 reply_markup=markup,
             )
+            uploads.note(screen.media, edited)
         else:
             await bot.edit_message_text(
                 screen.text,
