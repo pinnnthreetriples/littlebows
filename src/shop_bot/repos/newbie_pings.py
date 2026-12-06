@@ -17,13 +17,13 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.newbie_pings import NewbiePing
 from shop_bot.db.models.scenarios import NewbieRun
-from shop_bot.db.models.shop import Order, PromoCode, User
+from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.db.models.visits import SectionVisit
-from shop_bot.repos.orders import PAID_STATUSES
 from shop_bot.repos.stats import PAID
 
 WAIT = timedelta(minutes=10)
 BURNS_IN = timedelta(hours=3)
+BOUGHT = (*PAID, "refunded")
 NO_LUCK, FREE_TRY, LUCK_DISCOUNT, LEFT_TRY, BURNS = (
     "no_luck",
     "free_try",
@@ -41,9 +41,12 @@ def _no_discount() -> ColumnElement[bool]:
     return ~exists().where(PersonalDiscount.user_id == User.id)
 
 
-def _when(kind: str, now: datetime) -> list[ColumnElement[bool]]:
-    """What `kind` needs besides what all the messages need."""
+def _when(kind: str, now: datetime, again: bool) -> list[ColumnElement[bool]]:
+    """What `kind` needs besides what all the messages need. `again`: a message tried again,
+    whose discount was given on the first try."""
     ago = now - WAIT
+    if again and kind in (NO_LUCK, LUCK_DISCOUNT):
+        return [~_played()]
     if kind == NO_LUCK:  # never opened «Зона удачи», 10 minutes after the first /start
         opened = exists().where(SectionVisit.user_id == User.id, SectionVisit.section == "games")
         return [User.created_at <= ago, ~opened, ~_played(), _no_discount()]
@@ -95,11 +98,12 @@ class NewbiePingRepo:
         skip: Collection[int] = (),
         limit: int = 50,
         user_id: int | None = None,
+        again: bool = False,
     ) -> list[int]:
         """Who should get `kind` now, those who joined first going first; with `user_id`, whether
-        that one person should (the check again right before the message)."""
-        bought = exists().where(Invoice.user_id == User.id, Invoice.status.in_(PAID))
-        ordered = exists().where(Order.user_id == User.id, Order.status.in_(PAID_STATUSES))
+        that one person should (the check again right before the message). A purchase is any
+        invoice that was paid, refunded or not: the free order of a game prize is none."""
+        bought = exists().where(Invoice.user_id == User.id, Invoice.status.in_(BOUGHT))
         had = exists().where(NewbiePing.user_id == User.id, NewbiePing.kind == kind)
         stmt = select(User.id).where(
             User.platform == "tg",
@@ -108,10 +112,10 @@ class NewbiePingRepo:
             User.created_at >= since,
             User.id.not_in(list(skip)),
             ~bought,
-            ~ordered,
-            ~had,
-            and_(*_when(kind, now)),
+            and_(*_when(kind, now, again)),
         )
+        if not again:
+            stmt = stmt.where(~had)
         if user_id is not None:
             stmt = stmt.where(User.id == user_id)
         stmt = stmt.order_by(User.created_at, User.id).limit(limit)
@@ -125,6 +129,11 @@ class NewbiePingRepo:
             return None
         found = select(NewbiePing).where(NewbiePing.user_id == user_id, NewbiePing.kind == kind)
         return await self.session.scalar(found)
+
+    async def retries(self, limit: int) -> list[NewbiePing]:
+        """Messages Telegram asked to wait with, the oldest first."""
+        stmt = select(NewbiePing).where(NewbiePing.status == "retry").order_by(NewbiePing.id)
+        return list((await self.session.scalars(stmt.limit(limit))).all())
 
     async def counts(self) -> dict[str, dict[str, int]]:
         """kind -> status -> how many."""

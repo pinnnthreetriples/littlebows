@@ -22,13 +22,14 @@ from datetime import datetime
 from aiogram import Bot
 
 from shop_bot.config import Settings
+from shop_bot.db.models.newbie_pings import NewbiePing
 from shop_bot.repos.newbie_pings import BURNS, FREE_TRY, LEFT_TRY, LUCK_DISCOUNT, NO_LUCK
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.games.buttons import play_slot
 from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.messenger import MessengerError, Unreachable, send_screen
+from shop_bot.services.messenger import MessengerError, RetryLater, Unreachable, send_screen
 from shop_bot.services.personal_discount import active, grant
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -37,6 +38,7 @@ from shop_bot.services.seed_data import NEWBIE_PINGS_SINCE
 logger = logging.getLogger(__name__)
 REASON = "timer"  # personal_discounts.reason of a discount these messages gave
 PER_TICK = 20  # messages per background tick, all kinds together
+SENT, NOT, SLOW = "sent", "not", "slow"
 HELLO = mark("{name},")
 
 
@@ -55,6 +57,8 @@ KINDS = (
     Kind(LEFT_TRY, "Осталась попытка", mini_app=True),
     Kind(BURNS, "Скидка сгорит через 3 часа"),
 )
+
+KIND = {kind.key: kind for kind in KINDS}
 
 
 def screen_key(kind: str) -> str:
@@ -81,52 +85,96 @@ async def ping_screen(uow: Uow, kind: Kind, user_id: int, config: Settings) -> R
     return await compose(uow, screen_key(kind.key), head=head, slots=slots)
 
 
+@dataclass(frozen=True)
+class Tick:
+    """What every message of one background tick shares."""
+
+    uow: Uow
+    bot: Bot
+    config: Settings
+    now: datetime  # naive UTC
+    start: datetime  # NEWBIE_PINGS_SINCE
+
+
 async def run_pings(uow: Uow, bot: Bot, config: Settings) -> None:
     start = await since(uow)
     if start is None:
         return  # not started yet: nobody is new
-    now = utc_now()
-    skip = await admins.all_ids(uow, config)  # admins are not the audience
+    tick = Tick(uow, bot, config, utc_now(), start)
     budget = PER_TICK
-    for kind in KINDS:
+    for row in await uow.newbie_pings.retries(budget):  # Telegram asked to wait: theirs first
+        budget -= 1
+        if await deliver(tick, KIND[row.kind], row.user_id, row) == SLOW:
+            return
+    skip = await admins.all_ids(uow, config)  # admins are not the audience
+    for kind in await _switched_on(tick):
         if budget <= 0:
-            break
-        if not await uow.settings.get_bool(switch_key(kind.key)):
-            continue
-        if kind.mini_app and not config.webapp_url:
-            continue
-        for user_id in await uow.newbie_pings.due(kind.key, now, start, skip, budget):
+            return
+        for user_id in await uow.newbie_pings.due(kind.key, tick.now, start, skip, budget):
             budget -= 1
-            await deliver(uow, bot, config, kind, user_id, now, start)
+            if await deliver(tick, kind, user_id) == SLOW:
+                return
 
 
-async def deliver(
-    uow: Uow, bot: Bot, config: Settings, kind: Kind, user_id: int, now: datetime, start: datetime
-) -> bool:
-    """Sends `kind` to `user_id` if they are still due; True when it went out."""
-    if not await uow.newbie_pings.due(kind.key, now, start, user_id=user_id):
-        return False  # played, paid or got it meanwhile
-    row = await uow.newbie_pings.claim(user_id, kind.key, now)
-    if row is None:
-        return False
-    if kind.discount and await grant(uow, user_id, now, REASON) is None:
-        row.status = "skipped"  # had their discount already: the message would promise nothing
-    if kind.key == BURNS and await active(uow, user_id, now) is None:
-        row.status = "skipped"
+async def _switched_on(tick: Tick) -> list[Kind]:
+    return [
+        kind
+        for kind in KINDS
+        if await tick.uow.settings.get_bool(switch_key(kind.key))
+        and (tick.config.webapp_url or not kind.mini_app)
+    ]
+
+
+async def deliver(tick: Tick, kind: Kind, user_id: int, row: NewbiePing | None = None) -> str:
+    """Sends `kind` to `user_id` if they are still due: SENT, NOT (not due, or failed) or SLOW
+    (Telegram asked to wait: the row waits as "retry"). `row`: a message tried again."""
+    uow = tick.uow
+    row = await _claim(tick, kind, user_id) if row is None else await _again(tick, kind, row)
     await uow.commit()
-    if row.status == "skipped":
-        return False
-    user = await uow.users.get(user_id)
+    if row is None or row.status == "skipped":
+        return NOT
     try:
+        user = await uow.users.get(user_id)
         with using(user.lang if user is not None and user.lang else BASE):
-            await send_screen(bot, user_id, await ping_screen(uow, kind, user_id, config))
-    except MessengerError as error:
-        logger.info("Newbie message %s not sent to %s: %s", kind.key, user_id, error)
+            await send_screen(tick.bot, user_id, await ping_screen(uow, kind, user_id, tick.config))
+    except RetryLater:
+        row.status = "retry"
+        await uow.commit()
+        return SLOW
+    except Exception as error:  # one message not sent never stops the others or the tick
+        level = logging.INFO if isinstance(error, MessengerError) else logging.ERROR
+        logger.log(level, "Newbie message %s not sent to %s: %s", kind.key, user_id, error)
         row.status = "failed"
         if isinstance(error, Unreachable):
             await uow.users.mark_blocked([user_id])
         await uow.commit()
-        return False
+        return NOT
     row.status = "done"
     await uow.commit()
-    return True
+    return SENT
+
+
+async def _claim(tick: Tick, kind: Kind, user_id: int) -> NewbiePing | None:
+    """The row of a first try, with the discount given if the message gives one."""
+    uow, now = tick.uow, tick.now
+    if not await uow.newbie_pings.due(kind.key, now, tick.start, user_id=user_id):
+        return None  # played, paid or got it meanwhile
+    row = await uow.newbie_pings.claim(user_id, kind.key, now)
+    if row is None:
+        return None
+    if kind.discount and await grant(uow, user_id, now, REASON) is None:
+        row.status = "skipped"  # had their discount already: the message would promise nothing
+    if kind.key == BURNS and await active(uow, user_id, now) is None:
+        row.status = "skipped"
+    return row
+
+
+async def _again(tick: Tick, kind: Kind, row: NewbiePing) -> NewbiePing:
+    """A message Telegram made wait: still sent if its condition holds and the discount it is
+    about (given on the first try) can still be used."""
+    uow, now = tick.uow, tick.now
+    due = await uow.newbie_pings.due(kind.key, now, tick.start, user_id=row.user_id, again=True)
+    about_discount = kind.discount or kind.key == BURNS
+    if not due or (about_discount and await active(uow, row.user_id, now) is None):
+        row.status = "skipped"
+    return row

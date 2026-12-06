@@ -13,7 +13,7 @@ from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import messenger, newbie_pings
 from shop_bot.services.identity import DISCORD_MIN
-from shop_bot.services.newbie_pings import KINDS, deliver, switch_key
+from shop_bot.services.newbie_pings import KINDS, NOT, Tick, deliver, switch_key
 from shop_bot.services.seed import seed
 from shop_bot.services.seed_data import NEWBIE_PINGS_SINCE
 from tests.unit.pings_fakes import NEWBIE, SINCE, T0, Clock, newbie, play, sent, texts, tick
@@ -59,7 +59,7 @@ async def test_a_play_just_before_the_send_stops_it(
     assert start is not None
     assert await uow.newbie_pings.due("no_luck", now, start) == [NEWBIE]
     await play(uow, now)
-    assert not await deliver(uow, bot, config, KINDS[0], NEWBIE, now, start)
+    assert await deliver(Tick(uow, bot, config, now, start), KINDS[0], NEWBIE) == NOT
     assert sent(bot) == [] and await uow.discounts.of(NEWBIE) is None
 
 
