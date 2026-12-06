@@ -4,7 +4,7 @@
     "welcome": "Burası özel videoların kapalı arşivi. Rulette bir videoyu ücretsiz kazanabilirsin: ilk hakkın şimdiden senin.",
     "games": "🎰 Şansını dene\n\nŞans çarkı, zar ve mayın tarlası. Her oyunda ücretsiz bir deneme var, ödüller ise arşivden videolar.",
     "videos": "Hangi videoyu istediğinizi seçin.",
-    "videos_regular": "🎬 Video satın al\n\nArşivimizde 5000'den fazla benzersiz video var.\n\nAdet seçin:",
+    "videos_regular": "🎬 Video satın al\n\nArşivimizde 5000'den fazla benzersiz video var.\n\nBu ay satın alınan: {bought}\nStokta: {stock}\nTeslimat: başarılı ödemeden hemen sonra\n\nAdet seçin:",
     "premium_empty": "Premium videolar tükendi. Yeni özel içeriklerin eklenmesini bekleyin.",
     "video_count": "✍️ Video adedini mesaj olarak gönderin.",
     "video_bought": "✅ Satın aldığınız için teşekkürler!",

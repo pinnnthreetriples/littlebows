@@ -4,7 +4,7 @@
     "welcome": "Hier ist ein geschlossenes Archiv privater Videos. Im Roulette kannst du ein Video gratis gewinnen – dein erster Versuch gehört schon dir.",
     "games": "🎰 Probiere dein Glück\n\nGlücksrad, Würfel und Minesweeper. In jedem Spiel gibt es einen kostenlosen Versuch, die Preise sind Videos aus dem Archiv.",
     "videos": "Wählen Sie, welches Video Sie möchten.",
-    "videos_regular": "🎬 Videos kaufen\n\nIn unserem Archiv sind über 5000 einzigartige Videos.\n\nWählen Sie die Anzahl:",
+    "videos_regular": "🎬 Videos kaufen\n\nIn unserem Archiv sind über 5000 einzigartige Videos.\n\nDiesen Monat gekauft: {bought}\nVerfügbar: {stock}\nLieferung: sofort nach erfolgreicher Zahlung\n\nWählen Sie die Anzahl:",
     "premium_empty": "Die Premium-Videos sind ausverkauft. Bitte warten Sie auf neue Exklusivinhalte.",
     "video_count": "✍️ Senden Sie die Anzahl der Videos als Nachricht.",
     "video_bought": "✅ Vielen Dank für Ihren Kauf!",

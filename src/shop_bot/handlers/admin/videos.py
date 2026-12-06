@@ -11,7 +11,11 @@ from shop_bot.services.channel_posts import CHANNEL_KEY, PREMIUM_CHANNEL
 from shop_bot.services.errors import Notice
 from shop_bot.services.identity import is_discord
 from shop_bot.services.pricing import usd
-from shop_bot.services.render import Rendered
+from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.video_counts import values
+
+# The owner's numbers on the regular videos screen (services/video_counts.py), one row each.
+COUNT_LABELS = {"bought": "🛒 Купили за месяц", "stock": "🗃 В наличии"}
 
 
 def _state(channel: str) -> str:
@@ -52,6 +56,7 @@ async def card_panel(ctx: Ctx) -> Rendered:
         [cb("🚚 Доставка", adm("video_delivery"))],
     ]
     if not is_discord(ctx.user_id):
+        rows += await count_rows(ctx)
         rows.append([cb("💎 Премиум", adm("premium"))])
     if not is_discord(ctx.user_id) and admins.is_main(ctx.config, ctx.user_id):
         label, action = (
@@ -61,6 +66,14 @@ async def card_panel(ctx: Ctx) -> Rendered:
         )
         rows.append([cb(label, adm("videos", action))])
     return panel(text, rows)
+
+
+async def count_rows(ctx: Ctx) -> Rows:
+    shown = await values(ctx.uow)
+    return [
+        [cb(f"{label}: {shown[name] or 'не задано'}", adm("video_counts", "set", value=name))]
+        for name, label in COUNT_LABELS.items()
+    ]
 
 
 @section("videos")

@@ -4,7 +4,7 @@
     "welcome": "Qui c'è un archivio chiuso di video privati. Alla roulette puoi vincere un video gratis: il tuo primo tentativo è già tuo.",
     "games": "🎰 Prova la fortuna\n\nRuota della fortuna, dadi e campo minato. Ogni gioco ha un tentativo gratuito e i premi sono video dell'archivio.",
     "videos": "Scegli quale video vuoi.",
-    "videos_regular": "🎬 Acquista video\n\nNel nostro archivio ci sono oltre 5000 video unici.\n\nScegli la quantità:",
+    "videos_regular": "🎬 Acquista video\n\nNel nostro archivio ci sono oltre 5000 video unici.\n\nAcquistati questo mese: {bought}\nDisponibili: {stock}\nConsegna: subito dopo il pagamento riuscito\n\nScegli la quantità:",
     "premium_empty": "I video premium sono esauriti. Attendi l'arrivo di nuovi contenuti esclusivi.",
     "video_count": "✍️ Invia il numero di video in un messaggio.",
     "video_bought": "✅ Grazie per l'acquisto!",

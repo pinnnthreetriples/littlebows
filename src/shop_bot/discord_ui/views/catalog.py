@@ -23,6 +23,7 @@ from shop_bot.services.pricing import usd
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 from shop_bot.services.screens import compose, rebind
 from shop_bot.services.tariff_texts import name_of
+from shop_bot.services.video_counts import regular_body
 from shop_bot.webapp.discord_login import login_url
 
 CONFIRM = "video_confirm"
@@ -68,7 +69,12 @@ async def videos_view(ctx: Ctx) -> Reply:
         )
         for n in options
     ]
-    rendered = await compose(ctx.uow, "videos_regular", slots={"video_options": _pairs(buttons)})
+    rendered = await compose(
+        ctx.uow,
+        "videos_regular",
+        body=await regular_body(ctx.uow),
+        slots={"video_options": _pairs(buttons)},
+    )
     return _home(rendered)
 
 

@@ -181,7 +181,7 @@ def test_the_migration_holds_the_seeded_values() -> None:
 
 async def test_a_factory_database_ends_up_as_a_fresh_one(tmp_path: Path, uow: Uow) -> None:
     db = await _factory_db(tmp_path)
-    await asyncio.to_thread(_migrate, _url(db), REVISION)
+    await asyncio.to_thread(_migrate, _url(db), "head")  # u8videocounts renews a text too
     for key in KEYS:
         screen = await uow.screens.get(key)
         assert screen is not None, key

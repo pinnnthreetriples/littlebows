@@ -14,6 +14,7 @@ from shop_bot.keyboards.callbacks import AdmCb, NavCb, SysCb
 from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import admin_row, compose, rebind
+from shop_bot.services.video_counts import regular_body
 from shop_bot.services.videos import SOURCE, terms
 
 CONFIRM = "video_confirm"
@@ -63,6 +64,7 @@ async def _regular(ctx: Ctx) -> Rendered:
     return await compose(
         ctx.uow,
         "videos_regular",
+        body=await regular_body(ctx.uow),
         slots={"video_options": rows},
         admin=ctx.edit_mode,
         admin_rows=await _admin_rows(ctx) if ctx.edit_mode else None,
