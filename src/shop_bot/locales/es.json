@@ -261,6 +261,11 @@
     "Купить видео −{p}%": "Comprar vídeos −{p} %",
     "Позже": "Más tarde",
     "Личная скидка": "Descuento personal",
-    "{name},": "{name},"
+    "{name},": "{name},",
+    "Пробники": "Avances",
+    "Нажми на видео, чтобы посмотреть.": "Toca un vídeo para verlo.",
+    "Пробники скоро появятся": "Los avances llegarán pronto",
+    "Видео приходит в чат сразу после оплаты": "El vídeo llega al chat justo después del pago",
+    "Купить видео": "Comprar vídeos"
   }
 }

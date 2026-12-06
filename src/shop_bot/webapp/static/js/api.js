@@ -57,6 +57,8 @@ export const lastPlay = () => call('GET', '/api/plays/last');
 export const shown = orderId => call('POST', '/api/play/shown', { order_id: orderId });
 // The payment link of `count` tries (1, 5 or 10) for `method` ("stars" or "cryptobot"): {url, method}.
 export const buyTries = (count, method) => call('POST', '/api/tries/buy', { count, method });
+// «Пробники»: {samples: [{id, title, description, video, cover}], buy_url}.
+export const samples = () => call('GET', '/api/samples');
 
 // The owner's editor (admins only: the server answers 403 to anyone else). A change answers
 // {game} with the game as it is now; the settings answer {tries, reminder_enabled}.
@@ -73,6 +75,11 @@ export const admin = {
   editScenario: (id, body) => call('PATCH', `/api/admin/scenarios/${id}`, body),
   copyScenario: id => call('POST', `/api/admin/scenarios/${id}/copy`),
   deleteScenario: id => call('DELETE', `/api/admin/scenarios/${id}`),
+  // «Пробники»: a change answers with the whole list; the wait makes the bot ask for a file.
+  sampleWait: (kind, id) => call('POST', '/api/admin/samples/wait', kind === 'new' ? { kind } : { kind, id }),
+  editSample: (id, body) => call('PATCH', `/api/admin/samples/${id}`, body),
+  moveSample: (id, direction) => call('POST', `/api/admin/samples/${id}/move`, { direction }),
+  deleteSample: id => call('DELETE', `/api/admin/samples/${id}`),
 };
 
 // Same request_id is reused on every retry, so the server never plays twice.

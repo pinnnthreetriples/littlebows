@@ -304,6 +304,38 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .ofb b{font-variant-numeric:tabular-nums;color:var(--goldhi)}
 .ofb::after{content:'';flex:none;width:8px;height:8px;margin-right:4px;border:solid var(--t2);border-width:2px 2px 0 0;transform:rotate(45deg)}
 
+/* ---------- samples (samples.js, samples-edit.js): a column of preview tiles, the player card, the owner's tools ---------- */
+.smp-list{display:flex;flex-direction:column;gap:12px}
+.smp{position:relative}
+.smp-t{position:relative;isolation:isolate;display:block;width:100%;height:clamp(136px,40vw,200px);overflow:hidden;border-radius:var(--r-l);background:radial-gradient(80% 90% at 85% 20%,rgba(111,82,251,.45),transparent 70%),linear-gradient(155deg,var(--sf2),var(--sf3));box-shadow:inset 0 0 0 1px var(--line),0 16px 30px -22px rgba(0,0,0,.9);transition:transform .15s}
+.smp-t::after{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(8,6,26,0) 40%,rgba(8,6,26,.88));pointer-events:none}
+.smp-cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.smp-pl{position:absolute;left:50%;top:50%;z-index:2;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;display:grid;place-items:center;color:var(--goldink);background:linear-gradient(180deg,var(--goldhi),var(--gold) 55%,var(--goldlo));box-shadow:0 0 0 6px rgba(255,201,60,.18),0 10px 22px -6px rgba(0,0,0,.75);transition:transform .15s}
+.smp-pl svg{margin-left:3px}
+.smp-nm{position:absolute;left:16px;right:16px;bottom:12px;z-index:2;font:700 15px/20px var(--font-d);color:var(--t1);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.smp-t:hover .smp-pl{transform:scale(1.06)}
+.smp-t:active{transform:scale(.98)}
+.smp.off .smp-t{opacity:.45}
+.smp-hd{position:absolute;left:12px;top:12px;z-index:3;height:24px;padding:0 10px;display:grid;place-items:center;border-radius:var(--r-s);background:rgba(8,6,26,.8);border:1px solid var(--line);font:800 11px/12px var(--font);color:var(--t2);pointer-events:none}
+.smp-tl{position:absolute;right:8px;top:8px;z-index:3;display:flex;gap:8px}
+/* the tools are 36px; ::before widens the touch area to 44px */
+.smp-tb{position:relative;width:36px;height:36px;border-radius:var(--r-s);display:grid;place-items:center;font:800 15px/20px var(--font);color:var(--t1);background:rgba(8,6,26,.75);border:1px solid var(--line);transition:background .15s}
+.smp-tb::before{content:'';position:absolute;inset:-4px}
+.smp-tb:hover{background:var(--sf2)}
+.smp-tb:active{transform:translateY(1px)}
+.smp-tb[disabled]{opacity:.3;pointer-events:none}
+.smp-add{display:grid;place-items:center;width:100%;min-height:56px;margin:0 0 12px;border-radius:var(--r-l);border:1px dashed rgba(255,255,255,.28);font:800 14px/20px var(--font);color:var(--t2);transition:color .15s,border-color .15s}
+.smp-add:hover{color:var(--t1);border-color:var(--goldhi)}
+.smp-add:active{transform:translateY(1px)}
+.sk-smp{height:clamp(136px,40vw,200px);border-radius:var(--r-l)}
+.smp-none{margin:24px 0}
+.pc.sheet.smp-pv{padding-top:12px}
+.smp-vd{margin:0 0 12px;border-radius:var(--r-m);overflow:hidden;background:#000}
+.smp-vd video{display:block;width:100%;max-height:min(56vh,440px);background:#000}
+.pc.smp-pv .sub{margin:0 0 12px;overflow-wrap:anywhere}
+.pc.smp-pv .note{text-align:left}
+.fld textarea{display:block;width:100%;min-height:96px;margin-top:4px;padding:12px;border-radius:var(--r-s);border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--t1);font:700 16px/22px var(--font);resize:vertical;-webkit-user-select:text;user-select:text}
+
 /* an overlay covers the page: nothing behind it animates (#app beats the rules like .pz.vid.r3) */
 .ovl #app *,.ovl #app *::before,.ovl #app *::after{animation-play-state:paused}
 
@@ -311,7 +343,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
   #app *,#app *::before,#app *::after,#layer *,#layer *::before,#layer *::after{animation:none}
   /* the line of wins runs for everyone (the owner's call); longhands, so .ovl still pauses it */
   #app .tk{animation-name:mq;animation-duration:44s;animation-timing-function:linear;animation-iteration-count:infinite}
-  .pill,.lad div,.seg button,.sel-btn,.sel-cv{transition:none}
+  .pill,.lad div,.seg button,.sel-btn,.sel-cv,.smp-t,.smp-pl{transition:none}
 }
 
 /* ---------- start skeleton: the lobby's shape in index.html until the state arrives ---------- */

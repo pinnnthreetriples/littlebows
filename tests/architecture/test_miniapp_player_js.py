@@ -12,7 +12,8 @@ from shop_bot.webapp import owner_js, static_files
 JS = Path(__file__).resolve().parents[2] / "src" / "shop_bot" / "webapp" / "static" / "js"
 STATIC_IMPORT = re.compile(r"""^\s*(?:import|export)\b[^;'"()]*?from\s*['"]([^'"]+)['"]""", re.M)
 BARE_IMPORT = re.compile(r"""^\s*import\s*['"]([^'"]+)['"]""", re.M)
-OWNER_ONLY = {"editor.js", "sheet.js", "scenarios.js", "mock.js"}  # only the editor imports them
+# only the editor (or the owner's ✏️ of «Пробники») imports them
+OWNER_ONLY = {"editor.js", "sheet.js", "scenarios.js", "samples-edit.js", "mock.js"}
 SECRETS = ("Скрытые лимиты", "week_video_cap", "day_bonus_cap", "week_video_budget")
 
 
