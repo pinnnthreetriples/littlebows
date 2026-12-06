@@ -33,7 +33,11 @@ async def price(uow: Uow) -> tuple[int, int]:
 
 async def terms(uow: Uow) -> dict[str, Any]:
     """The price of a try and the packs, as the Mini App and the bot's menu show them."""
-    cents, stars = await price(uow)
+    return terms_of(*await price(uow))
+
+
+def terms_of(cents: int, stars: int) -> dict[str, Any]:
+    """`terms` for prices already read."""
     return {
         "price_cents": cents,
         "price_stars": stars,

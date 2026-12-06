@@ -25,6 +25,10 @@ const S = {
   resetAt: 0, admin: false, edit: false,
 };
 let mod = null, token = 0, cta = null, hintEl = null;
+// What index.html shows in #view until the state arrives (the lobby's shape): kept to show it again
+// while the state is loaded after an error or a win.
+const SKELETON = $('#view').innerHTML;
+let booted = false;
 
 function setupTelegram() {
   if (!tg) return;
@@ -286,7 +290,19 @@ function renderCta() {
   if (nx) setHtml(nx, free ? '' : TH('Следующая бесплатная попытка — через {time}', { time: `<span class="cd">${esc(until(left()))}</span>` }));
 }
 
+// The confetti is for a prize: it loads once in the background when the first game opens, not
+// with the page (celebrate() in fx.js does nothing until window.confetti exists).
+let confettiLoaded = false;
+function loadConfetti() {
+  if (confettiLoaded) return;
+  confettiLoaded = true;
+  const s = document.createElement('script');
+  s.src = new URL('../vendor/confetti.browser.min.js', import.meta.url).href;
+  document.head.append(s);
+}
+
 async function gameView(el, game, my) {
+  loadConfetti();
   S.tierIdx = Math.min(S.tierIdx, game.tiers.length - 1);
   const seg = game.tiers.length > 1
     ? `<div class="top"><div class="seg" id="seg"><div class="pill" id="pill"></div>${game.tiers.map((t, i) =>
@@ -389,7 +405,8 @@ async function recoverLast() {
 
 async function load() {
   const el = $('#view');
-  setHtml(el, `<div class="spin" style="margin:auto" role="status" aria-label="${esc(T('Загрузка'))}"></div>`);
+  if (booted) setHtml(el, SKELETON); // the first time index.html's skeleton is already there
+  booted = true;
   try {
     applyState(await api.getState());
   } catch (e) {
