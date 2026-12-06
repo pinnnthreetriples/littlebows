@@ -143,6 +143,37 @@ LUCK_SCREENS: dict[str, dict] = {
         "rows": [[b("Играть", "slot:play")]],
     },
 }
+# The newbie's timed messages (services/newbie_pings.py): the name goes before the text.
+NEWBIE_PINGS_SINCE = "newbie_pings_since"  # when they began: older accounts get none
+BUY_HALF = b("🎬 Купить видео −50%", "sys:videos_regular", "success")
+PING_DISCOUNT = "дарю тебе личную скидку 50% на первую покупку видео. Она действует сутки."
+PING_SCREENS: dict[str, dict] = {
+    "ping_no_luck": {
+        "title": "Новичку: скидка (Зону удачи не открывал)",
+        "text": PING_DISCOUNT,
+        "rows": [[BUY_HALF]],
+    },
+    "ping_free_try": {
+        "title": "Новичку: бесплатная попытка ждёт",
+        "text": "тебя ждёт бесплатная попытка 🎁",
+        "rows": [[b("Играть", "slot:play")]],
+    },
+    "ping_luck_discount": {
+        "title": "Новичку: скидка (не крутил)",
+        "text": PING_DISCOUNT,
+        "rows": [[BUY_HALF]],
+    },
+    "ping_left_try": {
+        "title": "Новичку: осталась попытка",
+        "text": "у тебя осталась попытка 🎯",
+        "rows": [[b("Играть", "slot:play")]],
+    },
+    "ping_burns": {
+        "title": "Новичку: скидка сгорит",
+        "text": "скидка 50% сгорит через 3 часа ⏳",
+        "rows": [[BUY_HALF]],
+    },
+}
 
 SCREENS: dict[str, dict] = {
     "language": {
@@ -201,6 +232,7 @@ SCREENS: dict[str, dict] = {
         ],
     },
     **LUCK_SCREENS,
+    **PING_SCREENS,
     **VIDEO_SCREENS,
     **PREMIUM_SCREENS,
     **FULL_ACCESS_SCREENS,

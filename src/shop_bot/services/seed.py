@@ -19,6 +19,7 @@ async def seed(session: AsyncSession) -> None:
     await _seed_scenarios(session)
     await _seed_tariffs(session)
     await _seed_visits_since(session)
+    await _seed_since(session, data.NEWBIE_PINGS_SINCE)
     await session.commit()
 
 
@@ -95,6 +96,14 @@ async def _seed_visits_since(session: AsyncSession) -> None:
     if await session.get(Setting, data.VISITS_SINCE) is None:
         now = datetime.now(UTC).replace(tzinfo=None)
         session.add(Setting(key=data.VISITS_SINCE, value=now.isoformat()))
+        await session.flush()
+
+
+async def _seed_since(session: AsyncSession, key: str) -> None:
+    """The moment a feature first started (ISO, naive UTC): set on the first start only."""
+    if await session.get(Setting, key) is None:
+        now = datetime.now(UTC).replace(tzinfo=None)
+        session.add(Setting(key=key, value=now.isoformat()))
         await session.flush()
 
 

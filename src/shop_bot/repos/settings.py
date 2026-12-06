@@ -32,6 +32,12 @@ DEFAULTS: dict[str, str] = {
     "game_try_price_cents": "50",
     "game_try_price_stars": "25",
     "luck_reminder_enabled": "1",
+    # The newbie's timed messages (services/newbie_pings.py), each switched on its own.
+    "newbie_ping_no_luck": "1",
+    "newbie_ping_free_try": "1",
+    "newbie_ping_luck_discount": "1",
+    "newbie_ping_left_try": "1",
+    "newbie_ping_burns": "1",
     "luck_reminder_hour": "11",  # shop time: the reminder goes out from this hour of the day
     "game_streak_bonus_enabled": "1",  # services/games/streak.py
     # Hidden limits of the free game (services/games/policy.py); 0 is no limit.

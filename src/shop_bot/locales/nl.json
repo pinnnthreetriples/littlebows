@@ -30,7 +30,12 @@
     "premium_owned": "✅ U heeft deze video al: hij staat in «Mijn archief».",
     "premium_undelivered": "De betaling is ontvangen, maar de video kon niet worden verstuurd. Neem contact op met de support: wij leveren de video alsnog of betalen het geld terug.",
     "premium_duplicate": "U heeft deze video al: hij staat in «Mijn archief». De dubbele betaling wordt terugbetaald, neem contact op met de support.",
-    "newbie_offer": "24 uur lang krijg je 50% korting op je eerste aankoop van video's."
+    "newbie_offer": "24 uur lang krijg je 50% korting op je eerste aankoop van video's.",
+    "ping_no_luck": "je krijgt van mij 50% persoonlijke korting op je eerste videoaankoop. Die geldt 24 uur.",
+    "ping_free_try": "er wacht een gratis poging op je 🎁",
+    "ping_luck_discount": "je krijgt van mij 50% persoonlijke korting op je eerste videoaankoop. Die geldt 24 uur.",
+    "ping_left_try": "je hebt nog een poging over 🎯",
+    "ping_burns": "je korting van 50% vervalt over 3 uur ⏳"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -254,6 +259,7 @@
     "По обычной цене": "Voor de gewone prijs",
     "Купить видео −{p}%": "Video's kopen −{p}%",
     "Позже": "Later",
-    "Личная скидка": "Persoonlijke korting"
+    "Личная скидка": "Persoonlijke korting",
+    "{name},": "{name},"
   }
 }

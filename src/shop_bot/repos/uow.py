@@ -10,6 +10,7 @@ from shop_bot.repos.game_limits import GameLimitsRepo
 from shop_bot.repos.game_streak import GameStreakRepo
 from shop_bot.repos.games import GameRepo
 from shop_bot.repos.invoices import InvoiceRepo
+from shop_bot.repos.newbie_pings import NewbiePingRepo
 from shop_bot.repos.notices import NoticeRepo
 from shop_bot.repos.order_card import OrderCardRepo
 from shop_bot.repos.order_lists import OrderListRepo
@@ -51,6 +52,7 @@ class Uow:
         self.order_lists = OrderListRepo(session)
         self.order_cards = OrderCardRepo(session)
         self.notices = NoticeRepo(session)
+        self.newbie_pings = NewbiePingRepo(session)
         self.repeat = RepeatRepo(session)
         self.games = GameRepo(session)
         self.game_limits = GameLimitsRepo(session)
