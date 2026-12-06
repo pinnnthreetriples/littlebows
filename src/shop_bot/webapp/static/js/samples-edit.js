@@ -29,6 +29,7 @@ export const extra = (s, i, n) => (s.visible === false ? '<span class="smp-hd">�
 
 export function bind(el, shown, redraw) {
   $('#smp-add', el).onclick = () => ask('new', 0);
+  el.querySelectorAll('.smp.off .smp-t').forEach(b => { b.setAttribute('aria-label', b.getAttribute('aria-label') + ', скрыт'); });
   el.querySelectorAll('.smp-tb').forEach(b => {
     b.onclick = async () => {
       const s = shown.find(x => x.id === +b.closest('.smp').dataset.id);
