@@ -1,10 +1,9 @@
-"""The line of the latest wins works with reduced motion too.
+"""The line of the latest wins scrolls with reduced motion too.
 
 Telegram Desktop on a PC with the system's animations off reports `prefers-reduced-motion: reduce`,
 and the reduced-motion rule stops every CSS animation: the scrolling line stood still on its first
-words. With reduced motion js/ticker.js shows the wins one at a time instead, each fading in (an opacity
-transition, no movement), and the next one comes by a timer that waits while the page is hidden or
-covered."""
+words. The owner wants the line to run for everyone, so the reduced-motion block gives `.tk` its
+animation back — in longhands, so the rule that pauses everything under an overlay still holds."""
 
 import re
 from pathlib import Path
@@ -14,20 +13,23 @@ TICKER = (STATIC / "js" / "ticker.js").read_text(encoding="utf-8")
 CSS = (STATIC / "css" / "components.css").read_text(encoding="utf-8")
 
 
-def _rule(selector: str) -> str:
-    found = re.search(re.escape(selector) + r"\{([^}]*)\}", CSS)
-    assert found, selector
+def _reduced() -> str:
+    found = re.search(r"@media \(prefers-reduced-motion:reduce\)\{(.*?)\n\}", CSS, re.S)
+    assert found
     return found.group(1)
 
 
-def test_reduced_motion_shows_the_wins_one_by_one() -> None:
-    assert "if (RM) { oneByOne(" in TICKER and "classList.add('one')" in TICKER
-    assert "setInterval(" in TICKER and "document.hidden" in TICKER and "isCovered()" in TICKER
-    assert "clearInterval(timer)" in TICKER  # a new state does not leave an old timer
+def test_the_line_scrolls_with_reduced_motion() -> None:
+    block = _reduced()
+    blanket = block.index("#app *,")
+    rule = re.search(r"#app \.tk\{([^}]*)\}", block)
+    assert rule and rule.start() > blanket  # after the rule that stops every animation
+    body = rule.group(1)
+    assert "animation-name:mq" in body and "animation-iteration-count:infinite" in body
+    # the shorthand would reset animation-play-state and run the line under an overlay
+    assert "animation:" not in body and "play-state" not in body
 
 
-def test_one_by_one_fades_without_moving() -> None:
-    one = _rule(".tk.one")
-    assert "animation:none" in one and "transition:opacity" in one
-    assert "transform" not in one
-    assert "opacity:1" in _rule(".tk.one.in")
+def test_the_line_is_one_and_the_same_for_everyone() -> None:
+    assert "RM" not in TICKER and "setInterval(" not in TICKER
+    assert "@keyframes mq{to{transform:translateX(-50%)}}" in CSS
