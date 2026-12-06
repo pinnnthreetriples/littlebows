@@ -261,6 +261,11 @@
     "Купить видео −{p}%": "Buy videos −{p}%",
     "Позже": "Later",
     "Личная скидка": "Personal discount",
-    "{name},": "{name},"
+    "{name},": "{name},",
+    "Пробники": "Previews",
+    "Нажми на видео, чтобы посмотреть.": "Tap a video to watch it.",
+    "Пробники скоро появятся": "Previews are coming soon",
+    "Видео приходит в чат сразу после оплаты": "The video arrives in the chat right after payment",
+    "Купить видео": "Buy videos"
   }
 }

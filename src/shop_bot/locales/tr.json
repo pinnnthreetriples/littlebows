@@ -261,6 +261,11 @@
     "Купить видео −{p}%": "Video satın al −%{p}",
     "Позже": "Sonra",
     "Личная скидка": "Kişisel indirim",
-    "{name},": "{name},"
+    "{name},": "{name},",
+    "Пробники": "Ön izlemeler",
+    "Нажми на видео, чтобы посмотреть.": "İzlemek için bir videoya dokun.",
+    "Пробники скоро появятся": "Ön izlemeler yakında geliyor",
+    "Видео приходит в чат сразу после оплаты": "Video, ödemeden hemen sonra sohbete gelir",
+    "Купить видео": "Video satın al"
   }
 }
