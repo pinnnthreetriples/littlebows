@@ -1,6 +1,7 @@
 {
   "screens": {
-    "main": "Benvenuto! Scegli una sezione nel menu qui sotto.",
+    "main": "Scegli una sezione nel menu qui sotto.",
+    "welcome": "Qui c'è un archivio chiuso di video privati. Alla roulette puoi vincere un video gratis: il tuo primo tentativo è già tuo.",
     "games": "🎰 Prova la fortuna\n\nRuota della fortuna, dadi e campo minato. Ogni gioco ha un tentativo gratuito e i premi sono video dell'archivio.",
     "videos": "Scegli quale video vuoi.",
     "videos_regular": "🎬 Acquista video\n\nNel nostro archivio ci sono oltre 5000 video unici.\n\nScegli la quantità:",
@@ -57,7 +58,9 @@
     "💲 Оплатить криптой": "💲 Paga con cripto",
     "🎡 Колесо фортуны": "🎡 Ruota della fortuna",
     "🔄 Крутить ещё": "🔄 Gira ancora",
-    "💎 Купить": "💎 Acquista"
+    "💎 Купить": "💎 Acquista",
+    "🎁 Крутить бесплатно": "🎁 Gira gratis",
+    "В меню": "Al menu"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Hai già usato questo codice promozionale.",
@@ -230,6 +233,8 @@
     "Осталось {left} из {total}": "Ne restano {left} su {total}",
     "{name} · распродано": "{name} · esaurito",
     "{name} · копии оплачиваются": "{name} · copie in fase di pagamento",
-    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · ne restano {left}"
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · ne restano {left}",
+    "👋 Привет, {name}!": "👋 Ciao, {name}!",
+    "👋 Привет!": "👋 Ciao!"
   }
 }

@@ -63,7 +63,7 @@ async def test_the_edit_language_is_switched_inside_the_admin_panel(admin: Chatt
     assert "🌐 Язык правки: 🇫🇷 Français" in admin.buttons()
     assert "🇫🇷 Français" in admin.text()
     await admin.press("Главное меню")
-    assert "Bienvenue" in admin.text()  # the screen's French text, as the admin will edit it
+    assert "Choisissez" in admin.text()  # the screen's French text, as the admin will edit it
 
 
 async def _own_lang(maker: async_sessionmaker, user_id: int) -> str | None:

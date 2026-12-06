@@ -14,6 +14,7 @@ from shop_bot.handlers.user import (  # noqa: F401
     start,
     tries,
     videos,
+    welcome,
 )
 
 

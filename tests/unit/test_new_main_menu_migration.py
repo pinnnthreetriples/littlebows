@@ -14,6 +14,8 @@ BEFORE = "b6e2c9a4d718"
 REVISION = "c3d8f1a5e692"
 MIGRATION = ALEMBIC_INI.parent / "alembic" / "versions" / "c3d8f1a5e692_new_main_menu.py"
 OLD_TEXT = "Добро пожаловать в магазин! Измените этот текст в режиме правки."
+# What this migration writes; the text of the seed has moved on (u6welcome).
+MAIN_TEXT = "Добро пожаловать! Выберите раздел в меню внизу."
 GONE = ("profile", "orders", "order", "help", "my_videos")
 
 
@@ -77,7 +79,7 @@ def test_the_migration_holds_the_seeded_menu() -> None:
     ]
     # The keys are the seeded ones; a later migration (main_menu_order) puts them in today's order.
     assert sorted(b[2:] for b in module.MAIN) == sorted(b[2:] for b in seeded)
-    assert module.NEW_MAIN_TEXT == SCREENS["main"]["text"]
+    assert module.NEW_MAIN_TEXT == MAIN_TEXT
 
 
 async def test_the_menu_is_replaced_and_the_old_screens_go(tmp_path: Path) -> None:
@@ -113,7 +115,7 @@ async def test_the_welcome_text_is_reworded_only_when_the_owner_did_not_change_i
     (tmp_path / "mine").mkdir()
     default = await _upgraded(tmp_path / "default")
     changed = _rows(default, "SELECT text, texts FROM screens WHERE key = 'main'")
-    assert changed[0][0] == SCREENS["main"]["text"] and changed[0][1] == "{}"
+    assert changed[0][0] == MAIN_TEXT and changed[0][1] == "{}"
     mine = await _upgraded(tmp_path / "mine", "мой текст")
     kept = _rows(mine, "SELECT text, texts FROM screens WHERE key = 'main'")
     assert kept[0][0] == "мой текст" and "alt" in kept[0][1]

@@ -1,6 +1,7 @@
 {
   "screens": {
-    "main": "Bienvenue ! Choisissez une section dans le menu ci-dessous.",
+    "main": "Choisissez une section dans le menu ci-dessous.",
+    "welcome": "Voici une archive fermée de vidéos privées. À la roulette, tu peux gagner une vidéo gratuitement : ton premier essai est déjà à toi.",
     "games": "🎰 Tentez votre chance\n\nRoue de la fortune, dés et démineur. Chaque jeu offre un essai gratuit, et les lots sont des vidéos de l'archive.",
     "videos": "Choisissez la vidéo que vous souhaitez.",
     "videos_regular": "🎬 Acheter des vidéos\n\nNotre archive compte plus de 5000 vidéos uniques.\n\nChoisissez la quantité :",
@@ -57,7 +58,9 @@
     "💲 Оплатить криптой": "💲 Payer en crypto",
     "🎡 Колесо фортуны": "🎡 Roue de la fortune",
     "🔄 Крутить ещё": "🔄 Tourner encore",
-    "💎 Купить": "💎 Acheter"
+    "💎 Купить": "💎 Acheter",
+    "🎁 Крутить бесплатно": "🎁 Tourner gratuitement",
+    "В меню": "Au menu"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Vous avez déjà utilisé ce code promo.",
@@ -230,6 +233,8 @@
     "Осталось {left} из {total}": "Il en reste {left} sur {total}",
     "{name} · распродано": "{name} · épuisé",
     "{name} · копии оплачиваются": "{name} · copies en cours de paiement",
-    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · {left} restantes"
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · {left} restantes",
+    "👋 Привет, {name}!": "👋 Salut, {name} !",
+    "👋 Привет!": "👋 Salut !"
   }
 }

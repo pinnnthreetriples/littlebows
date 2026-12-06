@@ -181,7 +181,7 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
     await admin.press("🏠 Админка")
     assert admin.text().startswith("⚙️ Админка магазина")
     await admin.press("🏠 Открыть магазин")
-    assert admin.text().startswith("Добро пожаловать") and "✏️ Текст" in admin.buttons()
+    assert admin.text().startswith("Выберите раздел") and "✏️ Текст" in admin.buttons()
 
 
 async def test_screen_hub_groups_text_photo_and_buttons(admin: Chatter) -> None:

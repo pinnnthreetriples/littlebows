@@ -1,6 +1,7 @@
 {
   "screens": {
-    "main": "Welcome! Choose a section in the menu below.",
+    "main": "Choose a section in the menu below.",
+    "welcome": "This is a closed archive of private videos. Spin the roulette to win a video for free – your first try is on us.",
     "games": "🎰 Try your luck\n\nWheel of fortune, dice and minesweeper. Every game has a free attempt, and the prizes are videos from the archive.",
     "videos": "Choose which video you want.",
     "videos_regular": "🎬 Buy videos\n\nOur archive holds 5000+ unique videos.\n\nChoose how many:",
@@ -57,7 +58,9 @@
     "💲 Оплатить криптой": "💲 Pay with crypto",
     "🎡 Колесо фортуны": "🎡 Wheel of Fortune",
     "🔄 Крутить ещё": "🔄 Spin again",
-    "💎 Купить": "💎 Buy"
+    "💎 Купить": "💎 Buy",
+    "🎁 Крутить бесплатно": "🎁 Spin for free",
+    "В меню": "Menu"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "You have already used this promo code.",
@@ -230,6 +233,8 @@
     "Осталось {left} из {total}": "{left} of {total} left",
     "{name} · распродано": "{name} · sold out",
     "{name} · копии оплачиваются": "{name} · copies being paid for",
-    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · {left} left"
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · {left} left",
+    "👋 Привет, {name}!": "👋 Hi, {name}!",
+    "👋 Привет!": "👋 Hi!"
   }
 }

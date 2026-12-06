@@ -1,6 +1,7 @@
 {
   "screens": {
-    "main": "Welkom! Kies hieronder in het menu een onderdeel.",
+    "main": "Kies hieronder in het menu een onderdeel.",
+    "welcome": "Hier is een gesloten archief met privévideo's. In de roulette kun je gratis een video winnen: je eerste poging is al van jou.",
     "games": "🎰 Beproef je geluk\n\nRad van fortuin, dobbelstenen en mijnenveger. Elk spel heeft een gratis poging en de prijzen zijn video's uit het archief.",
     "videos": "Kies welke video je wilt.",
     "videos_regular": "🎬 Video's kopen\n\nOns archief bevat meer dan 5000 unieke video's.\n\nKies het aantal:",
@@ -57,7 +58,9 @@
     "💲 Оплатить криптой": "💲 Betalen met crypto",
     "🎡 Колесо фортуны": "🎡 Rad van fortuin",
     "🔄 Крутить ещё": "🔄 Nog een keer draaien",
-    "💎 Купить": "💎 Kopen"
+    "💎 Купить": "💎 Kopen",
+    "🎁 Крутить бесплатно": "🎁 Gratis draaien",
+    "В меню": "Naar het menu"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
@@ -230,6 +233,8 @@
     "Осталось {left} из {total}": "Nog {left} van {total} over",
     "{name} · распродано": "{name} · uitverkocht",
     "{name} · копии оплачиваются": "{name} · exemplaren worden betaald",
-    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · nog {left} over"
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · nog {left} over",
+    "👋 Привет, {name}!": "👋 Hoi, {name}!",
+    "👋 Привет!": "👋 Hoi!"
   }
 }

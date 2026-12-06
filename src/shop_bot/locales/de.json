@@ -1,6 +1,7 @@
 {
   "screens": {
-    "main": "Willkommen! Wähle unten im Menü einen Bereich.",
+    "main": "Wähle unten im Menü einen Bereich.",
+    "welcome": "Hier ist ein geschlossenes Archiv privater Videos. Im Roulette kannst du ein Video gratis gewinnen – dein erster Versuch gehört schon dir.",
     "games": "🎰 Probiere dein Glück\n\nGlücksrad, Würfel und Minesweeper. In jedem Spiel gibt es einen kostenlosen Versuch, die Preise sind Videos aus dem Archiv.",
     "videos": "Wählen Sie, welches Video Sie möchten.",
     "videos_regular": "🎬 Videos kaufen\n\nIn unserem Archiv sind über 5000 einzigartige Videos.\n\nWählen Sie die Anzahl:",
@@ -57,7 +58,9 @@
     "💲 Оплатить криптой": "💲 Mit Krypto bezahlen",
     "🎡 Колесо фортуны": "🎡 Glücksrad",
     "🔄 Крутить ещё": "🔄 Nochmal drehen",
-    "💎 Купить": "💎 Kaufen"
+    "💎 Купить": "💎 Kaufen",
+    "🎁 Крутить бесплатно": "🎁 Gratis drehen",
+    "В меню": "Zum Menü"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Sie haben diesen Gutscheincode bereits verwendet.",
@@ -230,6 +233,8 @@
     "Осталось {left} из {total}": "Noch {left} von {total} übrig",
     "{name} · распродано": "{name} · ausverkauft",
     "{name} · копии оплачиваются": "{name} · Exemplare werden bezahlt",
-    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · noch {left} übrig"
+    "{name} · ⭐ {stars} · осталось {left}": "{name} · ⭐ {stars} · noch {left} übrig",
+    "👋 Привет, {name}!": "👋 Hallo, {name}!",
+    "👋 Привет!": "👋 Hallo!"
   }
 }

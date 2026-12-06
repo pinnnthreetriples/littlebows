@@ -134,9 +134,20 @@ SCREENS: dict[str, dict] = {
         "text": "🌐 Choose your language · Выберите язык",
         "rows": [[b("Языки", "slot:langs")]],
     },
+    "welcome": {
+        "title": "Приветствие",
+        "text": (
+            "Здесь закрытый архив приватных видео. В рулетке можно выиграть видео бесплатно — "
+            "первая попытка уже твоя."
+        ),
+        "rows": [
+            [b("🎁 Крутить бесплатно", "sys:welcome_play", "success")],
+            [b("В меню", "screen:main")],
+        ],
+    },
     "main": {
         "title": "Главное меню",
-        "text": "Добро пожаловать! Выберите раздел в меню внизу.",
+        "text": "Выберите раздел в меню внизу.",
         # The rows are the reply keyboard under the chat (handlers/user/menu.py).
         "rows": [
             [
