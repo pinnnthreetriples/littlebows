@@ -13,8 +13,8 @@ screens and leaves that notification off: switching it on again is the owner's c
 from alembic import op
 import sqlalchemy as sa
 
-revision = "v1newbiepings"
-down_revision = "u9newbieoffer"
+revision = "v2newbiepings"
+down_revision = "v1countstail"
 branch_labels = None
 depends_on = None
 

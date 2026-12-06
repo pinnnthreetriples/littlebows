@@ -1,4 +1,4 @@
-"""v1newbiepings: the table `newbie_pings` and the five «ping_*» screens of a seeded base; the
+"""v2newbiepings: the table `newbie_pings` and the five «ping_*» screens of a seeded base; the
 notification «Скидка новичкам» is switched off and keeps its rule and statistics; it runs on an
 empty base and twice over the head, and goes back."""
 
@@ -14,7 +14,7 @@ from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.services import seed_data
 from tests.unit.test_migrations import _migrate
 
-BEFORE, THIS = "u9newbieoffer", "v1newbiepings"
+BEFORE, THIS = "v1countstail", "v2newbiepings"
 KEYS = tuple(seed_data.PING_SCREENS)
 NOTICE = (
     "INSERT INTO auto_notices (title, enabled, screen_key, delay_minutes, audience, stop_on, "
