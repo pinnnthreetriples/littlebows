@@ -28,8 +28,8 @@ export function problem(title, steps) {
   if (steps.filter(s => s === 'video').length !== 1 || steps[steps.length - 1] !== 'video') return 'Видео — ровно один шаг, последний.';
   const at = noTriesAt(steps);
   if (at) return `На шаге ${at} у игрока не останется попыток.`;
-  const name = title.trim();
-  return name && name.length <= TITLE_MAX ? '' : `Название — от 1 до ${TITLE_MAX} символов.`;
+  const name = title.trim();  // counted by characters, as Python's len()
+  return name && [...name].length <= TITLE_MAX ? '' : `Название — от 1 до ${TITLE_MAX} символов.`;
 }
 
 const line = steps => steps.map(s => LABELS[s] || s).join(' → ');
@@ -47,7 +47,7 @@ const changed = (s, d) => d.title.trim() !== s.title || d.steps.join() !== s.ste
 // A scenario nobody played: its name and steps as the draft `d` has them.
 const editable = (s, d, asked) => {
   const error = problem(d.title, d.steps), bad = noTriesAt(d.steps) - 1;
-  return `<label class="fld">Название<input data-title maxlength="${TITLE_MAX}" value="${esc(d.title)}"></label>`
+  return `<label class="fld">Название<input data-title value="${esc(d.title)}"></label>`
     + `<span class="fl" id="stp-l${s.id}">Шаги по порядку</span>`
     + `<div class="stps" role="group" aria-labelledby="stp-l${s.id}">${d.steps.map((st, i) => chip(s.id, st, i, d.steps.length, i === bad)).join('')}`
     + `<button class="stp-add" data-add aria-label="Добавить шаг"${d.steps.length < MAX ? '' : ' disabled'}>+ шаг</button></div>`

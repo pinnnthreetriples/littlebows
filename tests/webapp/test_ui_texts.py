@@ -15,7 +15,12 @@ from shop_bot.webapp.ui_texts import UI_TEXTS
 from tests.webapp.conftest import PLAYER, auth
 
 JS = static_files.STATIC / "js"
-OWNERS = {"editor.js", "sheet.js", "mock.js"}  # the owner's editor and the mock are Russian
+OWNERS = {
+    "editor.js",
+    "sheet.js",
+    "scenarios.js",
+    "mock.js",
+}  # the owner's editor and the mock are Russian
 ASKED = re.compile(r"""\bTH?\(\s*'((?:[^'\\]|\\.)*)'""")
 TRANSLATED = [code for code in LANGS if code != BASE]
 

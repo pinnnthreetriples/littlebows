@@ -58,6 +58,9 @@ async def test_bad_requests_are_refused(web: TestClient) -> None:
     assert resp.status == 400
     resp = await web.patch(f"{URL}/1", json={"enabled": True, "title": "x"}, headers=auth(ADMIN))
     assert resp.status == 400
+    for bad in ("99999999999999999999999", "²"):
+        resp = await web.delete(f"{URL}/{bad}", headers=auth(ADMIN))
+        assert resp.status == 400
     resp = await web.delete(f"{URL}/999", headers=auth(ADMIN))
     assert resp.status == 400 and (await resp.json())["message"] == "Сценарий не найден."
 
