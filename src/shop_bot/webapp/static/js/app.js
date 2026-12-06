@@ -5,6 +5,7 @@ import { SFX, haptic, unlock } from './sfx.js';
 import { ART, ICON, ticketSvg } from './art.js';
 import { $, esc, setHtml, tierBg, HINT, wait, uuid, until } from './ui.js';
 import { prizeBlock } from './prizes.js';
+import { renderTicker } from './ticker.js';
 import { showWin, showBuy, toast } from './modals.js';
 import { T, TH, setUi } from './i18n.js';
 import * as wheel from './games/wheel.js';
@@ -43,16 +44,6 @@ function setupTelegram() {
 }
 const lsGet = k => { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { /* private mode */ } };
-
-function renderTicker(wins) {
-  const box = $('#tkw');
-  if (!wins || !wins.length) { box.hidden = true; return; }
-  let list = [];
-  while (list.length < 12) list = list.concat(wins);
-  const html = list.map(w => TH('{who} выиграл(а) {prize}', { who: esc(w.who), prize: `<b>${esc(w.product_name)}</b>` })).join('&nbsp;&nbsp;·&nbsp;&nbsp;');
-  setHtml($('#tk'), html + '&nbsp;&nbsp;·&nbsp;&nbsp;' + html);
-  box.hidden = false;
-}
 
 function setAdmin(on) {
   S.admin = on;
