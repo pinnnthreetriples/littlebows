@@ -47,7 +47,8 @@ and `opacity` (no `left`, no animated `box-shadow`) and its element carries no `
 shadow on a static wrapper or a still copy (`.rbs`, `.ash`). While an overlay is open `setCovered()`
 (`js/fx.js`) puts `.ovl` on `<html>` and `.ovl #app *` pauses every animation under it. Reduced
 motion switches all animations off with one blanket rule on `#app *` and `#layer *`: a new animated
-component needs nothing extra there. Canvases draw on demand: the starfield is one still frame,
+component needs nothing extra there. The one exception is the line of wins (`.tk`): it scrolls
+with reduced motion too. Canvases draw on demand: the starfield is one still frame,
 particles run a loop only while they exist, the wheel (the arc and the editor's circle alike)
 redraws per frame only while spinning (a timer when a bulb changes otherwise) and the arc blits
 baked sprites, never a shadow per frame; dice render per frame only during a throw.
