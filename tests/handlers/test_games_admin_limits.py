@@ -99,7 +99,7 @@ async def test_a_limit_is_set_and_0_turns_it_off(
 
 async def test_a_prize_gets_its_own_weight_for_bought_tries(admin: Chatter) -> None:
     await _open_wheel(admin)
-    assert "За купленную попытку (по весам для купленных): 0.83 видео ($0.83)." in admin.text()
+    assert "За купленную попытку (по весам для купленных): 0.81 видео ($0.81)." in admin.text()
     await admin.press("10 видео · вес 1 · 1.0%")
     assert "Вес для купленных попыток: 1" in admin.text()
     await admin.press("✏️ Вес для купленных")
@@ -118,7 +118,7 @@ async def test_the_empty_prize_stays_in_an_enabled_game(
 ) -> None:
     before = await _prizes(sessionmaker)
     await _open_wheel(admin)
-    await admin.press("Пусто · вес 50 · 50.0%")
+    await admin.press("Пусто · вес 50 · 49.0%")
     await admin.press("🗑 Удалить приз")
     await admin.press("Да, удалить")
     assert "пустой приз" in admin.alerts()[-1]
@@ -132,7 +132,7 @@ async def test_the_last_empty_prize_does_not_turn_into_videos(
     empty = _empty(await _prizes(sessionmaker))
     assert len(empty) == 1
     await _open_wheel(admin)
-    await admin.press("Пусто · вес 50 · 50.0%")
+    await admin.press("Пусто · вес 50 · 49.0%")
     await admin.press("✏️ Приз")
     await admin.say("3")
     assert "пустой приз" in admin.text()

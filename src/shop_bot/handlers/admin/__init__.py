@@ -33,6 +33,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     stats_games,
     stats_money,
     stats_people,
+    stats_scenarios,
     stats_videos,
     tariff_inputs,
     tariffs,
@@ -47,6 +48,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     video_prices,
     video_sources,
     video_starter,
+    video_starter_gifts,
     videos,
     widget_test,
 )

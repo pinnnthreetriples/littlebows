@@ -14,6 +14,7 @@ from shop_bot.services.games.limits import KEYS
 from shop_bot.services.games.play import NoTries, PlayResult, play
 from shop_bot.services.games.pool import load_pool
 from shop_bot.services.games.view import play_json, state
+from tests.limits_off import scenarios_off
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 
 OTHER = 92
@@ -71,6 +72,7 @@ async def test_the_daily_cap_stops_won_tries_until_the_next_day(uow: Uow) -> Non
     # 5 videos never come out of a free or won try (over the cap of 1 a week)
     game_id, tier_id = await _setup(uow, prizes=((0, 1), (5, 1)), limits=True)
     await uow.games.add_prize(tier_id, 0, 1000, tries_count=1)
+    await scenarios_off(uow)  # a newbie's scenario would give a try of its own
     await uow.commit()
     won = []
     while True:  # the won tries pay for the next plays: the chain ends at the cap

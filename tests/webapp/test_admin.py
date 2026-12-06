@@ -9,7 +9,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import translate
 from tests.webapp.conftest import ADMIN, LINKS, PLAYER, auth, init_data
 
-WHEEL = (0, 1, 1, 2, 2, 3, 5, 10)
+WHEEL = (0, 1, 1, 2, 2, 3, 5, 10, 0, 0)  # the last two give 1 and 3 tries (TRY_PRIZES)
 
 
 async def _editor(web: TestClient) -> dict:
@@ -84,11 +84,12 @@ async def test_the_editor_lists_every_game_with_its_sectors_and_chances(
         None,
         "Пусто",
     )
-    assert first["chance"] == 0.5 and first["rarity"] == 0 and first["active"] is True
+    assert first["chance"] == 50 / 102 and first["rarity"] == 0 and first["active"] is True
     assert wheel["stock"] == len(LINKS)
-    assert round(wheel["average"], 2) == 0.83  # the same figure the bot's card shows
-    assert (wheel["tries_per_play"], wheel["endless"]) == (0.0, False)
-    assert wheel["per_free_try"] == wheel["average"]  # no try prizes: no chain
+    assert round(wheel["average"], 2) == 0.81  # 83 videos over the weight of 102
+    assert (wheel["tries_per_play"], wheel["endless"]) == (4 / 102, False)
+    # the two try prizes chain: the same figure the bot's card shows
+    assert round(wheel["per_free_try"], 2) == 0.85
     assert body["tries"] == {"price_stars": 25, "price_cents": 50}
     assert body["reminder_enabled"] is True
 
@@ -105,7 +106,7 @@ async def test_a_sector_is_added_edited_moved_and_deleted(
     )["game"]
     new = added["prizes"][-1]
     assert (new["videos"], new["weight"], new["name"]) == (4, 10, "4 видео")
-    assert round(new["chance"], 3) == round(10 / 110, 3)
+    assert round(new["chance"], 3) == round(10 / 112, 3)
     edited = (
         await _send(web, "PATCH", f"/api/admin/prizes/{new['id']}", {"videos": 7, "weight": 90})
     )["game"]
@@ -113,10 +114,10 @@ async def test_a_sector_is_added_edited_moved_and_deleted(
     moved = (await _send(web, "POST", f"/api/admin/prizes/{new['id']}/move", {"direction": "up"}))[
         "game"
     ]
-    assert [p["videos"] for p in moved["prizes"]][-2:] == [
-        7,
-        10,
-    ]  # swapped with the 10-video sector
+    assert [(p["videos"], p["tries"]) for p in moved["prizes"]][-2:] == [
+        (7, 0),
+        (0, 3),
+    ]  # swapped with the 3-tries sector
     assert (
         moved["prizes"][-2]["id"] != new["id"]
     )  # a sector is a place: its neighbours swap contents
@@ -173,10 +174,11 @@ async def test_the_players_wheel_follows_an_edit(
 async def test_a_new_name_is_translated_by_itself_and_can_be_taken_back(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    prize = (await _wheel(web))["prizes"][-1]
+    at = WHEEL.index(10)
+    prize = (await _wheel(web))["prizes"][at]
     path = f"/api/admin/prizes/{prize['id']}"
     answer = (await _send(web, "PATCH", path, {"title": "  Джекпот "}))["game"]
-    assert answer["prizes"][-1]["title"] == "Джекпот"
+    assert answer["prizes"][at]["title"] == "Джекпот"
     await translate.drain()
     async with sessionmaker() as session:
         saved = await Uow(session).games.prize(prize["id"])
@@ -187,7 +189,7 @@ async def test_a_new_name_is_translated_by_itself_and_can_be_taken_back(
         saved = await Uow(session).games.prize(prize["id"])
     assert saved is not None and saved.titles["de"] == "de: Джекпот"
     answer = (await _send(web, "PATCH", path, {"title": ""}))["game"]
-    assert answer["prizes"][-1]["title"] is None and answer["prizes"][-1]["name"] == "10 видео"
+    assert answer["prizes"][at]["title"] is None and answer["prizes"][at]["name"] == "10 видео"
     async with sessionmaker() as session:
         saved = await Uow(session).games.prize(prize["id"])
     assert saved is not None and saved.titles == {}
@@ -251,4 +253,4 @@ async def test_a_bad_new_sector_and_unknown_things_are_refused(web: TestClient) 
     )
     resp = await web.post(path, data="not json", headers=auth(ADMIN))
     assert resp.status == 400
-    assert len((await _wheel(web))["prizes"]) == 8
+    assert len((await _wheel(web))["prizes"]) == len(WHEEL)

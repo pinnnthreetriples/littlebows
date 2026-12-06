@@ -120,7 +120,7 @@ async def _drill_rows(ctx: Ctx, period: str, now: datetime) -> Rows:
             cb(f"🔥 Активные {counts['active']}", drill("st_act", period)),
         ],
         [cb(f"🏷 Промокоды {counts['promo']}", drill("st_promo", period))],
-        [cb("📈 Воронка", drill("st_fun", period))],
+        [cb("📈 Воронка", drill("st_fun", period)), cb("🎬 Сценарии", drill("st_scn", period))],
     ]
 
 

@@ -118,7 +118,7 @@ async def open_funnel(admin: Chatter, period: str) -> None:
     await admin.say("/admin")
     await admin.press("📊 Статистика")
     await admin.press(period)
-    assert ["📈 Воронка"] in rows(admin)
+    assert ["📈 Воронка", "🎬 Сценарии"] in rows(admin)
     await admin.press("📈 Воронка")
 
 

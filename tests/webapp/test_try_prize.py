@@ -75,7 +75,7 @@ async def test_the_owner_sets_a_try_prize_in_the_editor(
     added = (await _send(web, "POST", path, {"videos": 0, "tries": 1, "weight": 10}))["game"]
     new = added["prizes"][-1]
     assert (new["videos"], new["tries"], new["name"]) == (0, 1, "🎟 Попытка")
-    assert new["rarity"] >= 0 and round(new["chance"], 3) == round(10 / 110, 3)
+    assert new["rarity"] >= 0 and round(new["chance"], 3) == round(10 / 112, 3)
     to_videos = (await _send(web, "PATCH", f"/api/admin/prizes/{new['id']}", {"videos": 3}))["game"]
     assert (to_videos["prizes"][-1]["videos"], to_videos["prizes"][-1]["tries"]) == (3, 0)
     to_try = (

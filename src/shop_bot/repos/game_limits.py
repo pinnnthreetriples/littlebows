@@ -28,7 +28,8 @@ class GameLimitsRepo:
         self, user_id: int, week_from: datetime, day_from: datetime
     ) -> tuple[int, int]:
         """(videos won since `week_from`, tries won since `day_from`) by the user's free and won
-        plays. One query over the (user_id, created_at) index."""
+        plays; a newbie's scenario play is outside the limits and does not count. One query over
+        the (user_id, created_at) index."""
         start = min(week_from, day_from)
         stmt = select(
             func.coalesce(
@@ -43,6 +44,7 @@ class GameLimitsRepo:
             GamePlay.user_id == user_id,
             GamePlay.created_at >= start,
             GamePlay.source.in_(WATCHED),
+            GamePlay.scenario_run_id.is_(None),
         )
         videos, tries = (await self.session.execute(stmt)).one()
         return int(videos), int(tries)

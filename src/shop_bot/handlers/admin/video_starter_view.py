@@ -205,6 +205,7 @@ def orders(offer: Offer, note: str = "") -> Rendered:
         rows.append([cb("➕ Добавить новые в конец", route("extend"))])
     rows += [
         [cb("↕️ Ввести вручную", route("order")), cb("📋 Выбрать по одному", route("inventory"))],
+        [cb("🎁 Видео за сценарий новичка", adm("vs_gift"))],
         [cb("🗑 Очистить порядок", route("clear"))],
         [cb("⬅️ Назад", route())],
     ]
