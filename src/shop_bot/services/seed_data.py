@@ -5,6 +5,7 @@ BACK_MAIN = back("⬅️ Назад", "screen:main")
 
 BACK_VIDEOS = back("⬅️ Назад", "sys:videos")
 BACK_VIDEOS_REGULAR = back("⬅️ Назад", "sys:videos_regular")
+SAMPLES = b("🎞 Пробники", "sys:samples")  # the bot hides it while no sample is shown
 VIDEO_SCREENS: dict[str, dict] = {
     "videos": {
         "title": "Купить видео",
@@ -12,6 +13,7 @@ VIDEO_SCREENS: dict[str, dict] = {
         "rows": [
             [b("Обычное видео", "sys:videos_regular")],
             [b("Премиум видео", "sys:videos_premium", "success")],
+            [SAMPLES],
             [BACK_MAIN],
         ],
     },
@@ -27,6 +29,7 @@ VIDEO_SCREENS: dict[str, dict] = {
         "rows": [
             [b("Количество", "slot:video_options")],
             [b("✍️ Своё количество", "sys:video_custom", "success")],
+            [SAMPLES],
             [BACK_VIDEOS],
         ],
     },

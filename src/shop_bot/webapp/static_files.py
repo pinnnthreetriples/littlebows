@@ -13,6 +13,7 @@ STATIC = Path(__file__).parent / "static"
 PRIVATE = ("js/editor.js", "js/sheet.js", "js/scenarios.js", "js/mock.js")
 NO_STORE = ("/api/", "/owner/", "/auth/")
 LONG_CACHE = ("/vendor/", "/fonts/", "/v/")
+MEDIA = "/media/"
 # The page's own files (css/, js/, vendor/, fonts/) as index.html links them.
 ASSET = re.compile(r'((?:src|href)=")(?=(?:css|js|vendor|fonts)/)')
 INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.DOTALL)
@@ -77,6 +78,8 @@ async def add_headers(request: web.Request, response: web.StreamResponse) -> Non
     response.headers["Referrer-Policy"] = "no-referrer"
     if request.path.startswith(NO_STORE):
         cache = "no-store"
+    elif request.path.startswith(MEDIA):  # a sample's file: its address is signed and expires
+        cache = "private, max-age=3600"
     elif request.path.startswith(LONG_CACHE):
         cache = "public, max-age=31536000, immutable"
     else:
