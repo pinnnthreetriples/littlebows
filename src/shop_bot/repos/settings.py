@@ -1,3 +1,5 @@
+from collections.abc import Iterable
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +41,11 @@ DEFAULTS: dict[str, str] = {
 }
 
 
+def int_of(key: str, value: str) -> int:
+    """A setting's text as a whole number; a broken one reads as the key's default."""
+    return int(value) if value.lstrip("-").isdigit() else int(DEFAULTS.get(key, "0") or 0)
+
+
 class SettingsRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -48,8 +55,7 @@ class SettingsRepo:
         return row.value if row else DEFAULTS.get(key, "")
 
     async def get_int(self, key: str, *, fresh: bool = False) -> int:
-        value = await self.get(key, fresh=fresh)
-        return int(value) if value.lstrip("-").isdigit() else int(DEFAULTS.get(key, "0") or 0)
+        return int_of(key, await self.get(key, fresh=fresh))
 
     async def get_bool(self, key: str, *, fresh: bool = False) -> bool:
         return (await self.get(key, fresh=fresh)) == "1"
@@ -60,6 +66,12 @@ class SettingsRepo:
             self.session.add(Setting(key=key, value=value))
         else:
             row.value = value
+
+    async def many(self, keys: Iterable[str]) -> dict[str, str]:
+        """These settings in one query; a key with no row has its default."""
+        wanted = set(keys)
+        rows = (await self.session.scalars(select(Setting).where(Setting.key.in_(wanted)))).all()
+        return {key: DEFAULTS.get(key, "") for key in wanted} | {r.key: r.value for r in rows}
 
     async def all(self) -> dict[str, str]:
         rows = (await self.session.scalars(select(Setting))).all()

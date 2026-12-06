@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import delete, func, select, update
@@ -52,6 +53,20 @@ class GameRepo:
             stmt = stmt.where(GameTier.enabled.is_(True))
         return list((await self.session.scalars(stmt.order_by(GameTier.level, GameTier.id))).all())
 
+    async def tiers_of(
+        self, game_ids: Sequence[int], only_enabled: bool = False
+    ) -> dict[int, list[GameTier]]:
+        """`tiers` of many games in one query: game id -> its tiers (every id has a list)."""
+        found: dict[int, list[GameTier]] = {game_id: [] for game_id in game_ids}
+        if not found:
+            return found
+        stmt = select(GameTier).where(GameTier.game_id.in_(found))
+        if only_enabled:
+            stmt = stmt.where(GameTier.enabled.is_(True))
+        for tier in await self.session.scalars(stmt.order_by(GameTier.level, GameTier.id)):
+            found[tier.game_id].append(tier)
+        return found
+
     async def tier(self, tier_id: int) -> GameTier | None:
         return await self.session.get(GameTier, tier_id)
 
@@ -62,6 +77,16 @@ class GameRepo:
         """The tier's prizes in a stable order: a wheel segment is the index in this list."""
         stmt = select(GamePrize).where(GamePrize.tier_id == tier_id).order_by(GamePrize.id)
         return list((await self.session.scalars(stmt)).all())
+
+    async def prizes_of(self, tier_ids: Sequence[int]) -> dict[int, list[GamePrize]]:
+        """`prizes` of many tiers in one query: tier id -> its prizes (every id has a list)."""
+        found: dict[int, list[GamePrize]] = {tier_id: [] for tier_id in tier_ids}
+        if not found:
+            return found
+        stmt = select(GamePrize).where(GamePrize.tier_id.in_(found)).order_by(GamePrize.id)
+        for prize in await self.session.scalars(stmt):
+            found[prize.tier_id].append(prize)
+        return found
 
     async def has_prized_tier(self, game_id: int) -> bool:
         """An enabled tier with a prize of videos: without one there is nothing to play for."""

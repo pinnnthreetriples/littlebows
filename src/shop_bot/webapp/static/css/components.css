@@ -256,3 +256,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
   #app *,#app *::before,#app *::after,#layer *,#layer *::before,#layer *::after{animation:none}
   .pill,.lad div,.seg button,.sel-btn,.sel-cv{transition:none}
 }
+
+/* ---------- start skeleton: the lobby's shape in index.html until the state arrives ---------- */
+.sk-b{background:rgba(255,255,255,.07);border-radius:var(--r-m);animation:skp 1.6s ease-in-out infinite}
+.sk-h1{width:62%;height:32px;margin:0 0 8px;border-radius:var(--r-s)}
+.sk-sub{width:78%;height:20px;margin:0 0 16px;border-radius:var(--r-s)}
+.sk-note{height:66px;margin:0 0 12px}
+.sk-tb{height:54px;margin:0 0 16px}
+.sk-gc{height:176px;border-radius:var(--r-l)}
+.sk-gc.hero{grid-column:1/-1;height:188px}
+@keyframes skp{50%{opacity:.5}}  /* reduced motion: the #app * rule above stops it */

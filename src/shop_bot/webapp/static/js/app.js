@@ -1,6 +1,6 @@
 // Boot, state, router, lobby, tries and the play flow.
 import * as api from './api.js';
-import { initFx, RM } from './fx.js';
+import { initFx, RM, loadConfetti } from './fx.js';
 import { SFX, haptic, unlock } from './sfx.js';
 import { ART, ICON, ticketSvg } from './art.js';
 import { $, esc, setHtml, tierBg, HINT, wait, uuid, until } from './ui.js';
@@ -25,6 +25,10 @@ const S = {
   resetAt: 0, admin: false, edit: false,
 };
 let mod = null, token = 0, cta = null, hintEl = null;
+// What index.html shows in #view until the state arrives (the lobby's shape): kept to show it again
+// while the state is loaded after an error or a win.
+const SKELETON = $('#view').innerHTML;
+let booted = false;
 
 function setupTelegram() {
   if (!tg) return;
@@ -287,6 +291,7 @@ function renderCta() {
 }
 
 async function gameView(el, game, my) {
+  loadConfetti();
   S.tierIdx = Math.min(S.tierIdx, game.tiers.length - 1);
   const seg = game.tiers.length > 1
     ? `<div class="top"><div class="seg" id="seg"><div class="pill" id="pill"></div>${game.tiers.map((t, i) =>
@@ -383,13 +388,18 @@ async function recoverLast() {
     if (!lp || !(lp.play_id > lsGet(LAST_KEY)) || S.busy) return;
     lsSet(LAST_KEY, lp.play_id);
     S.busy = true;
+    await loadConfetti();
     showWin({ res: lp, onDone: () => { S.busy = false; } });
   } catch (e) { /* nothing to recover */ }
 }
 
 async function load() {
   const el = $('#view');
-  setHtml(el, `<div class="spin" style="margin:auto" role="status" aria-label="${esc(T('Загрузка'))}"></div>`);
+  if (booted) { // the first time index.html's skeleton is already there
+    setHtml(el, SKELETON);
+    el.firstElementChild.setAttribute('aria-label', T('Загрузка'));
+  }
+  booted = true;
   try {
     applyState(await api.getState());
   } catch (e) {

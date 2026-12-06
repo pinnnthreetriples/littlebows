@@ -15,15 +15,16 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from shop_bot.db.models.games import Game, GamePlay, GameTier
+from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import tries
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.play import PlayResult, result_of
 from shop_bot.services.games.pool import Pool, pool_of
-from shop_bot.services.games.prize import label_of, prize_label, prize_name, prize_value_cents
+from shop_bot.services.games.prize import label_of, prize_label, prize_name
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.streak import days_of
+from shop_bot.services.games.tries import terms_of
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.video_starter import capacity
 
@@ -34,6 +35,14 @@ REPLAY_WINDOW = timedelta(minutes=10)
 # The shipped names of the games and of their pool: shown in the player's language; a name the
 # owner has changed is shown as he wrote it.
 DEFAULT_NAMES = (mark("Колесо фортуны"), mark("Кости"), mark("Сапёр"), mark("Призы"))
+
+
+SETTINGS = (
+    "video_price_cents",
+    "game_try_price_cents",
+    "game_try_price_stars",
+    "luck_reminder_enabled",
+)
 
 
 @dataclass(frozen=True)
@@ -65,10 +74,15 @@ def _tier_json(tier: GameTier, pool: Pool, video_cents: int) -> dict[str, Any]:
     return {"id": tier.id, "level": tier.level, "title": t(tier.title), "prizes": prizes}
 
 
-async def _game_json(uow: Uow, game: Game, day: _Day) -> dict[str, Any]:
+def _game_json(
+    game: Game,
+    tiers_of: dict[int, list[GameTier]],
+    prizes_of: dict[int, list[GamePrize]],
+    day: _Day,
+) -> dict[str, Any]:
     tiers = []
-    for tier in await uow.games.tiers(game.id, only_enabled=True):
-        pool = pool_of(await uow.games.prizes(tier.id), day.stock)
+    for tier in tiers_of[game.id]:
+        pool = pool_of(prizes_of[tier.id], day.stock)
         if pool.worth_playing():  # a tier with nothing to win is not offered
             tiers.append(_tier_json(tier, pool, day.video_cents))
     return {
@@ -86,21 +100,30 @@ def mask(first_name: str) -> str:
 
 
 async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
+    cfg = await uow.settings.many(SETTINGS)  # read once, not by every prize and price
     day = _Day(
         await uow.games.free_games(user_id, day_of(now)),
         resets_in(now),
         await capacity(uow, user_id),
-        await prize_value_cents(uow, 1),
+        int_of("video_price_cents", cfg["video_price_cents"]),  # as prize_value_cents(uow, 1)
     )
-    games = [await _game_json(uow, g, day) for g in await uow.games.games(only_enabled=True)]
+    # The games, their tiers and prizes: three queries however many there are.
+    listed = await uow.games.games(only_enabled=True)
+    tiers_of = await uow.games.tiers_of([g.id for g in listed], only_enabled=True)
+    prizes_of = await uow.games.prizes_of([t.id for ts in tiers_of.values() for t in ts])
+    games = [_game_json(g, tiers_of, prizes_of, day) for g in listed]
     wins = await uow.games.recent_wins(RECENT_WINS)
     user = await uow.users.get(user_id)
+    prices = (
+        int_of("game_try_price_cents", cfg["game_try_price_cents"]),
+        int_of("game_try_price_stars", cfg["game_try_price_stars"]),
+    )
     return {
         "games": games,
-        "tries": {"balance": user.tries_balance if user else 0, **await tries.terms(uow)},
+        "tries": {"balance": user.tries_balance if user else 0, **terms_of(*prices)},
         "reminder": {
             "on": bool(user and user.luck_reminder),
-            "enabled": await uow.settings.get_bool("luck_reminder_enabled"),
+            "enabled": cfg["luck_reminder_enabled"] == "1",
         },
         "recent_wins": [{"who": mask(who), "product_name": prize_name(n)} for who, n in wins],
     }
