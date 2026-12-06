@@ -1,5 +1,6 @@
 """«🎬 Сценарии» of the statistics: how the newbies of the period (their run started in it) went
-through each scenario (services/games/scenarios.py), and the owner's switch of each one."""
+through each scenario (services/games/scenarios.py), the owner's switch of each one and its card
+(scenario_card.py)."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -12,7 +13,8 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.scenarios import RunRow
-from shop_bot.services.games.scenarios import LABELS, set_enabled
+from shop_bot.services.games import scenario_rules
+from shop_bot.services.games.scenarios import LABELS
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 SCENARIOS = "st_scn"
@@ -69,14 +71,17 @@ def block(n: int, scenario: NewbieScenario, found: Progress) -> list[str]:
 def switch_row(scenario: NewbieScenario, period: str) -> list[BtnSpec]:
     action = "off" if scenario.enabled else "on"
     label = f"{'⏸ Выключить' if scenario.enabled else '▶️ Включить'} {scenario.title}"
-    return [cb(label, adm(SCENARIOS, action, scenario.id, value=period))]
+    return [
+        cb(label, adm(SCENARIOS, action, scenario.id, value=period)),
+        cb("⚙️", adm("scn", "card", scenario.id)),
+    ]
 
 
 @section(SCENARIOS)
 async def scenarios_section(ctx: Ctx, data: AdmCb) -> Rendered:
     period = period_in(data.value)
     if data.action in ("on", "off"):
-        await set_enabled(ctx.uow, data.item_id, data.action == "on")
+        await scenario_rules.switch(ctx.uow, data.item_id, data.action == "on")
         await ctx.uow.commit()
     now = datetime.now(UTC)
     runs = await ctx.uow.scenarios.runs(span_of(period, now, ctx.config.tz))
@@ -88,6 +93,7 @@ async def scenarios_section(ctx: Ctx, data: AdmCb) -> Rendered:
         blocks.append(block(n, scenario, progress(mine, len(scenario.steps), naive)))
     rows: Rows = [switch_row(s, period) for s in scenarios]
     rows += [
+        [cb("➕ Новый сценарий", adm("scn", "new"))],
         *period_rows(lambda key: adm(SCENARIOS, value=key), period),
         [cb("🔄 Обновить", adm(SCENARIOS, value=period))],
         [cb("⬅️ Назад", adm("stats", value=period))],

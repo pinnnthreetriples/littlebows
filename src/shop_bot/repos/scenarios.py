@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
@@ -39,6 +39,20 @@ class ScenarioRepo:
         self.session.add(scenario)
         await self.session.flush()
         return scenario
+
+    async def delete_scenario(self, scenario_id: int) -> None:
+        await self.session.execute(delete(NewbieScenario).where(NewbieScenario.id == scenario_id))
+
+    async def has_runs(self, scenario_id: int) -> bool:
+        stmt = select(NewbieRun.id).where(NewbieRun.scenario_id == scenario_id).limit(1)
+        return await self.session.scalar(stmt) is not None
+
+    async def totals(self) -> dict[int, tuple[int, int]]:
+        """Each scenario's runs of all time: scenario id -> (started, finished with the video)."""
+        stmt = select(
+            NewbieRun.scenario_id, func.count(), func.count(NewbieRun.finished_at)
+        ).group_by(NewbieRun.scenario_id)
+        return {s: (started, done) for s, started, done in await self.session.execute(stmt)}
 
     async def run_of(self, user_id: int) -> NewbieRun | None:
         stmt = select(NewbieRun).where(NewbieRun.user_id == user_id)
