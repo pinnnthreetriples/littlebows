@@ -61,6 +61,7 @@ def _int(value: object, *, nullable: bool = False) -> int | None:
 async def get_state(request: web.Request) -> web.Response:
     config = request.app[CONFIG]
     uow = request[UOW]
+    await uow.visits.mark(request[USER_ID], "games")
     body = await state(uow, request[USER_ID], local_now(config))
     stars_bot = request.app[STARS].bot
     body["tries"]["methods"] = [

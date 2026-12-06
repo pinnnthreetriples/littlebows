@@ -25,7 +25,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import Who
-from shop_bot.services.funnel import STEPS, Doers, Joined, step_people
+from shop_bot.services.funnel import DOING, STEPS, Doers, Joined, step_people
 from shop_bot.services.render import BtnSpec, Rendered
 
 Sets = dict[str, Doers]
@@ -73,8 +73,9 @@ def chosen(sets: Sets, step: str, code: str) -> frozenset[int]:
 
 
 def signs_of(user_id: int, sets: Sets) -> str:
-    """«🎮 🎁 🧾»: the steps the person did, in the order of the screen."""
-    return " ".join(SIGNS[key] for key in STEPS if user_id in sets[key].did)
+    """«🎮 🎁 🧾»: the steps the person did, in the order of the screen (not the visits: a
+    list of them is opened from its own row)."""
+    return " ".join(SIGNS[key] for key in DOING if user_id in sets[key].did)
 
 
 def people_line(who: Who, at: datetime, signs: str, tz: ZoneInfo) -> str:

@@ -3,7 +3,8 @@ it) and what they did from then until now, each step as people and a share of th
 with the change against the period before it (services/funnel.py counts it). A button per
 step under the text opens the people behind it (stats_funnel_people.py)."""
 
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
 
 from shop_bot.handlers.admin.admin_lists import period_in
 from shop_bot.handlers.admin.common import adm, panel, section
@@ -12,8 +13,9 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.span import Span
-from shop_bot.services.funnel import Funnel, Step, delta, funnel
+from shop_bot.services.funnel import Funnel, Step, delta, funnel, local_day
 from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.seed_data import VISITS_SINCE
 
 FUNNEL = "st_fun"
 PEOPLE = "st_fwho"  # the list of the people behind a step
@@ -26,13 +28,23 @@ TITLES = {
     "day1": "🔁 Вернулись на след. день",
     "week": "📅 Вернулись за неделю",
     "block": "🚫 Заблокировали бота",
+    "videos": "🎬 Купить видео",
+    "games": "🍀 Зона удачи",
+    "full_access": "💎 Полный доступ",
+    "nowhere": "💤 Никуда",
 }
 SIGNS = {key: title.split()[0] for key, title in TITLES.items()}
 # The buttons of the steps, as the screen groups them.
-STEP_ROWS = (("free", "bonus", "bought"), ("bill", "paid"), ("day1", "week", "block"))
+STEP_ROWS = (
+    ("videos", "games", "full_access", "nowhere"),
+    ("free", "bonus", "bought"),
+    ("bill", "paid"),
+    ("day1", "week", "block"),
+)
 # The steps grouped as the screen shows them; the payers' kinds follow «Оплатили».
 ACTIONS = ("free", "bonus", "bought", "bill", "paid")
 LATER = ("day1", "week", "block")
+WHERE = ("videos", "games", "full_access", "nowhere")  # «Куда зашли»
 KINDS = {
     "video": "🎬 видео",
     "full_access": "💎 доступ",
@@ -45,7 +57,19 @@ COMPARED["d30"] = "к прошлым 30 дням"
 EMPTY = "—"
 EARLY = "ещё рано"
 HEAD_NOTE = "Пришли — нажали /start в этот период"
+WHERE_HEAD = "Куда зашли"
 BLOCK_NOTE = "🚫 — бот не смог им написать в последний раз"
+
+
+@dataclass(frozen=True)
+class Tracking:
+    """When the visits began to be recorded (a shop date): `note` — the period began before it,
+    so its visits are partial; `arrows` — the period before it began after it, so the visit
+    lines can be compared with it."""
+
+    since: date
+    note: bool
+    arrows: bool
 
 
 def arrow(change: int | None) -> str:
@@ -88,14 +112,26 @@ def legend(period: str, before: Funnel | None) -> list[str]:
     return [*lines, BLOCK_NOTE]
 
 
-def funnel_text(period: str, found: Funnel, before: Funnel | None) -> str:
+def where_lines(found: Funnel, before: Funnel | None, tracking: Tracking | None) -> list[str]:
+    """«Куда зашли» with the section lines, and when the visits are partial since when."""
+    compare = before if tracking is None or tracking.arrows else None
+    lines = [step_line(found.steps[key], found.came, compare) for key in WHERE]
+    note = tracking is not None and tracking.note
+    return [WHERE_HEAD, *lines, *([f"Заходы считаются с {tracking.since:%d.%m}"] if note else [])]
+
+
+def funnel_text(
+    period: str, found: Funnel, before: Funnel | None, tracking: Tracking | None = None
+) -> str:
     """The screen's text; `before` is the period before it (None for «Всего»)."""
     actions = [step_line(found.steps[key], found.came, before) for key in ACTIONS]
     if found.paid_kinds:
         actions.append(kinds_line(found))
     blocks = [
         [f"📈 Воронка Telegram 📅 {PERIODS[period]}", HEAD_NOTE],
-        [f"👥 Пришли {found.came}", *actions],
+        [f"👥 Пришли {found.came}"],
+        where_lines(found, before, tracking),
+        actions,
         [step_line(found.steps[key], found.came, before) for key in LATER],
         legend(period, before),
     ]
@@ -115,6 +151,18 @@ def step_rows(period: str, found: Funnel) -> Rows:
     ]
 
 
+async def _tracking(ctx: Ctx, span: Span, previous: Span | None) -> Tracking | None:
+    """None while the setting is missing: then no note, and the arrows as for other steps."""
+    raw = await ctx.uow.settings.get(VISITS_SINCE)
+    if not raw:
+        return None
+    since = datetime.fromisoformat(raw)
+    began = previous is not None and previous.since is not None and previous.since >= since
+    return Tracking(
+        local_day(since, ctx.config.tz), span.since is None or span.since < since, began
+    )
+
+
 async def _count(ctx: Ctx, span: Span, now: datetime) -> Funnel:
     today = now.astimezone(ctx.config.tz).date()
     return funnel(await ctx.uow.funnel.cohort(span), ctx.config.tz, today)
@@ -124,7 +172,8 @@ async def _count(ctx: Ctx, span: Span, now: datetime) -> Funnel:
 async def funnel_section(ctx: Ctx, data: AdmCb) -> Rendered:
     period = period_in(data.value)
     now = datetime.now(UTC)
-    found = await _count(ctx, span_of(period, now, ctx.config.tz), now)
+    span = span_of(period, now, ctx.config.tz)
+    found = await _count(ctx, span, now)
     previous = previous_span(period, now, ctx.config.tz)
     before = None if previous is None else await _count(ctx, previous, now)
     rows = [
@@ -133,4 +182,4 @@ async def funnel_section(ctx: Ctx, data: AdmCb) -> Rendered:
         [cb("🔄 Обновить", adm(FUNNEL, value=period))],
         [cb("⬅️ Назад", adm("stats", value=period))],
     ]
-    return panel(funnel_text(period, found, before), rows)
+    return panel(funnel_text(period, found, before, await _tracking(ctx, span, previous)), rows)

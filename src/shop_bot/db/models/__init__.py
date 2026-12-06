@@ -14,6 +14,7 @@ from shop_bot.db.models import (
     video_delivery,
     video_starter,
     videos,
+    visits,
 )
 
 MODEL_MODULES = (
@@ -31,5 +32,6 @@ MODEL_MODULES = (
     video_delivery,
     video_starter,
     videos,
+    visits,
 )
 metadata = Base.metadata

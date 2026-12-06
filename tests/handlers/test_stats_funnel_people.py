@@ -95,4 +95,38 @@ async def test_a_long_list_has_pages_and_a_stale_value_falls_back(
     await admin.press_data(adm("st_fwho"))
     assert ticked(admin, "Сделали") and ticked(admin, "Сегодня")
     await admin.press("⬅️ Назад")
-    assert rows(admin)[0] == ["🎮 0", "🎁 0", "🎟 0"] and "📈 Воронка" in admin.text()
+    assert rows(admin)[1] == ["🎮 0", "🎁 0", "🎟 0"] and "📈 Воронка" in admin.text()
+
+
+async def test_the_people_behind_a_visit_row_open_with_the_usual_filters(
+    admin: Chatter, sessionmaker: async_sessionmaker, config: Settings
+) -> None:
+    await seed(sessionmaker, config)
+    await open_funnel(admin, "Вчера")
+    await admin.press("🎬 3")
+    assert admin.text().startswith("🎬 Купить видео 📅 Вчера\n✅ Сделали 3 человека")
+    assert rows(admin)[0] == ["✅ Сделали 3", "❌ Не сделали 3"]
+    assert line_count(admin) == 3 and "@free" in admin.text() and "@idle" not in admin.text()
+    await admin.press("❌ Не сделали")
+    assert "❌ Не сделали 3 человека" in admin.text() and "@idle" in admin.text()
+    assert_short(admin)
+    await admin.press("⬅️ Назад")
+    await admin.press("💤 2")
+    assert admin.text().startswith("💤 Никуда 📅 Вчера\n✅ Сделали 2 человека")
+    assert "@idle" in admin.text() and "@promo" in admin.text() and line_count(admin) == 2
+    assert_short(admin)
+
+
+async def test_the_games_and_full_access_lists_open_too(
+    admin: Chatter, sessionmaker: async_sessionmaker, config: Settings
+) -> None:
+    await seed(sessionmaker, config)
+    await open_funnel(admin, "Вчера")
+    await admin.press("🍀 2")
+    assert admin.text().startswith("🍀 Зона удачи 📅 Вчера\n✅ Сделали 2 человека")
+    assert "@bonus" in admin.text() and "@buyer" in admin.text() and line_count(admin) == 2
+    await admin.press("⬅️ Назад")
+    await admin.press("💎 1")
+    assert admin.text().startswith("💎 Полный доступ 📅 Вчера\n✅ Сделали 1 человек")
+    assert "@buyer" in admin.text() and line_count(admin) == 1
+    assert_short(admin)

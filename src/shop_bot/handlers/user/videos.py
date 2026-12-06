@@ -30,6 +30,7 @@ def _option(count: int) -> str:
 async def videos_view(ctx: Ctx) -> Rendered:
     """The chooser: «Обычное видео» or «Премиум видео»."""
     await ctx.state.set_state(None)
+    await ctx.uow.visits.mark(ctx.user_id, "videos")
     return await compose(ctx.uow, "videos", admin=ctx.edit_mode)
 
 
