@@ -5,8 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.content import Button, Screen, Setting
 from shop_bot.db.models.games import Game, GamePrize, GameTier
+from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.db.models.tariffs import FullAccessTariff
 from shop_bot.services import seed_data as data
+from shop_bot.services.games.scenarios import SEEDED
 from shop_bot.services.i18n import BASE, LANGS, catalog
 
 
@@ -14,6 +16,7 @@ async def seed(session: AsyncSession) -> None:
     await _seed_screens(session)
     await _seed_translations(session)
     await _seed_games(session)
+    await _seed_scenarios(session)
     await _seed_tariffs(session)
     await _seed_visits_since(session)
     await session.commit()
@@ -57,6 +60,21 @@ async def _seed_games(session: AsyncSession) -> None:
             GamePrize(tier_id=tier.id, videos_count=videos, weight=weight, paid_weight=weight)
             for videos, weight in data.PRIZES[kind]
         )
+        session.add_all(
+            GamePrize(tier_id=tier.id, videos_count=0, tries_count=tries, weight=w, paid_weight=w)
+            for tries, w in data.TRY_PRIZES.get(kind, ())
+        )
+    await session.flush()
+
+
+async def _seed_scenarios(session: AsyncSession) -> None:
+    """The newbies' scenarios, when there are none (the migration made them for older bases)."""
+    if await session.scalar(select(NewbieScenario.id).limit(1)) is not None:
+        return
+    session.add_all(
+        NewbieScenario(title=title, steps=list(steps), enabled=enabled)
+        for title, steps, enabled in SEEDED
+    )
     await session.flush()
 
 

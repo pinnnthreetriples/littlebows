@@ -10,7 +10,10 @@ free play may also give the daily streak's bonus try (streak.py), in the same tr
 
 The try a play will spend is known before the draw: the draw depends on it (the hidden limits of
 policy.py hold for the free and won tries, a bought one draws by its own weights). The play then
-spends exactly that try; the prize list and the wheel's sectors stay the same either way."""
+spends exactly that try; the prize list and the wheel's sectors stay the same either way.
+
+A newbie's free and won plays go by their scenario instead (scenarios.py): the step's prize, no
+hidden limits; the run starts and moves in the play's transaction."""
 
 import random
 import secrets
@@ -24,14 +27,16 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.limits import Moment, play_odds
+from shop_bot.services.games.policy import Odds
 from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
 from shop_bot.services.games.reveal import deadline
 from shop_bot.services.games.roll import animation, pick_prize
+from shop_bot.services.games.scenarios import Scripted, played, scripted
 from shop_bot.services.games.streak import award
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.locks import buy_lock
-from shop_bot.services.video_starter import pick
+from shop_bot.services.video_starter import pick, pick_gift
 from shop_bot.services.videos import order_name
 
 _RNG = secrets.SystemRandom()
@@ -200,19 +205,26 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     free = not await uow.games.has_free_play(user.id, game.id, day)
     source = _source(user, free)
     moment = Moment.of(request.now, request.tz)
-    odds = await play_odds(uow, pool.drawable, user.id, source, moment)
+    step = await scripted(uow, user.id, source, pool.drawable, moment.utc, rng)
+    if step is not None:  # a newbie's scenario: exactly its prize, no hidden limits
+        odds = Odds(tuple(int(p is step.prize) for p in pool.drawable))
+    else:
+        odds = await play_odds(uow, pool.drawable, user.id, source, moment)
     draw = _draw(game, tier, pool, odds.weights, rng)
     if not free and await uow.users.take_try(user.id, source) != source:
         raise NoTries(t(NO_TRIES))
     spent = _Spent(source, day if free else None, ",".join(odds.capped), moment.utc)
-    return await _settle(uow, user, draw, request.request_id, spent)
+    return await _settle(uow, user, draw, request.request_id, spent, step)
 
 
-async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
-    """The order with the videos the player gets, or None for an empty prize."""
+async def _give_videos(
+    uow: Uow, user: User, videos: int, gift: bool = False
+) -> tuple[Order | None, int | None]:
+    """The order with the videos the player gets (None for an empty prize) and its first video. A
+    `gift` (the scenario's video) starts with a 🎁 video of the beginners' archive (pick_gift)."""
     if videos <= 0:
-        return None
-    links = await pick(uow, user.id, videos)
+        return None, None
+    links = await (pick_gift(uow, user.id, videos) if gift else pick(uow, user.id, videos))
     if len(links) < videos:
         raise _sold_out()
     order = await uow.orders.add(
@@ -229,12 +241,14 @@ async def _give_videos(uow: Uow, user: User, videos: int) -> Order | None:
     )
     await uow.videos.issue(user.id, order.id, links)
     await uow.deliveries.enqueue(order, not_before=deadline())
-    return order
+    return order, links[0].id
 
 
-async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Spent) -> PlayResult:
-    """Gives the prize and records the play with the try it spent."""
-    order = await _give_videos(uow, user, draw.prize.videos_count)
+async def _settle(
+    uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Spent, step: Scripted | None
+) -> PlayResult:
+    """Gives the prize and records the play with the try it spent (and the scenario's step)."""
+    order, first_video = await _give_videos(uow, user, draw.prize.videos_count, step is not None)
     streak = await award(uow, user.id, spent.free_day) if spent.free_day else 0
     if draw.prize.tries_count > 0:
         await uow.users.add_tries(user.id, draw.prize.tries_count, bonus=True)
@@ -259,6 +273,8 @@ async def _settle(uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Sp
     )
     uow.add(row)
     await uow.flush()
+    if step is not None:
+        await played(uow, step, row, first_video)
     await uow.commit()
     await uow.refresh(user)
     return await result_of(uow, row)

@@ -5,6 +5,7 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
+from tests.limits_off import scenarios_off
 from tests.webapp.conftest import ADMIN, auth
 
 
@@ -21,37 +22,52 @@ async def _send(
     return await resp.json()
 
 
-async def _shrink(web: TestClient, kind: str, keep: int) -> dict:
+async def _no_scenarios(maker: async_sessionmaker) -> None:
+    async with maker() as session:
+        uow = Uow(session)
+        await scenarios_off(uow)
+        await uow.commit()
+
+
+async def _shrink(web: TestClient, maker: async_sessionmaker, kind: str, keep: int) -> dict:
     """Deletes sectors until `keep` are left: the first one (the empty prize, which an enabled game
-    keeps) and the last ones (they hold the most videos)."""
+    keeps) and the last ones (they hold the most videos). The try prizes the newbies' scenarios
+    play go first, with the scenarios off."""
+    await _no_scenarios(maker)
     game = (await _games(web))[kind]
+    for prize in [p for p in game["prizes"] if p["tries"]]:
+        game = (await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None))["game"]
     for prize in game["prizes"][1 : len(game["prizes"]) - keep + 1]:
         game = (await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None))["game"]
     assert len(game["prizes"]) == keep
     return game
 
 
-async def test_a_wheel_keeps_two_sectors(web: TestClient) -> None:
-    game = await _shrink(web, "wheel", 2)
+async def test_a_wheel_keeps_two_sectors(web: TestClient, sessionmaker: async_sessionmaker) -> None:
+    game = await _shrink(web, sessionmaker, "wheel", 2)
     for prize in game["prizes"]:
         error = await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None, 400)
         assert "не меньше 2 призов" in error["message"]
     assert len((await _games(web))["wheel"]["prizes"]) == 2
 
 
-async def test_dice_and_mines_keep_one_prize(web: TestClient) -> None:
+async def test_dice_and_mines_keep_one_prize(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
     for kind in ("dice", "mines"):
         off = (await _games(web))[kind]
         await _send(web, "PATCH", f"/api/admin/games/{off['id']}", {"enabled": False})
-        game = await _shrink(web, kind, 1)
+        game = await _shrink(web, sessionmaker, kind, 1)
         error = await _send(
             web, "DELETE", f"/api/admin/prizes/{game['prizes'][0]['id']}", None, 400
         )
         assert "не меньше 1 призов" in error["message"]
 
 
-async def test_an_enabled_game_keeps_a_prize_with_videos_and_an_empty_one(web: TestClient) -> None:
-    first, second = (await _shrink(web, "dice", 2))["prizes"]  # «Пусто» and 10 videos
+async def test_an_enabled_game_keeps_a_prize_with_videos_and_an_empty_one(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    first, second = (await _shrink(web, sessionmaker, "dice", 2))["prizes"]  # «Пусто» and 10 videos
     for method, path, body, message in (
         ("PATCH", f"/api/admin/prizes/{second['id']}", {"videos": 0}, "приз с видео"),
         ("DELETE", f"/api/admin/prizes/{second['id']}", None, "приз с видео"),
@@ -68,7 +84,10 @@ async def test_an_enabled_game_keeps_a_prize_with_videos_and_an_empty_one(web: T
     ]
 
 
-async def test_a_game_goes_off_and_on_but_only_with_a_prize_to_win(web: TestClient) -> None:
+async def test_a_game_goes_off_and_on_but_only_with_a_prize_to_win(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await _no_scenarios(sessionmaker)  # they would keep the try prizes deleted below
     game = (await _games(web))["mines"]
     path = f"/api/admin/games/{game['id']}"
     assert (await _send(web, "PATCH", path, {"enabled": False}))["game"]["enabled"] is False

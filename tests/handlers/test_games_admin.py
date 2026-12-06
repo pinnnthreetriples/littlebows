@@ -86,16 +86,19 @@ async def test_the_card_shows_the_default_wheel_with_chances(admin: Chatter) -> 
     await _open_wheel(admin)
     assert admin.text().startswith("🎮 Колесо фортуны — ✅ включена")
     assert [b for b in admin.buttons() if "вес" in b] == [
-        "Пусто · вес 50 · 50.0%",
-        "1 видео · вес 22 · 22.0%",
-        "1 видео · вес 12 · 12.0%",
-        "2 видео · вес 6 · 6.0%",
-        "2 видео · вес 4 · 4.0%",
-        "3 видео · вес 3 · 3.0%",
+        "Пусто · вес 50 · 49.0%",
+        "1 видео · вес 22 · 21.6%",
+        "1 видео · вес 12 · 11.8%",
+        "2 видео · вес 6 · 5.9%",
+        "2 видео · вес 4 · 3.9%",
+        "3 видео · вес 3 · 2.9%",
         "5 видео · вес 2 · 2.0%",
         "10 видео · вес 1 · 1.0%",
+        "🎟 Попытка · вес 1 · 1.0%",  # the try prizes the newbies' scenarios play
+        "🎟 Попыток: 3 · вес 1 · 1.0%",
     ]
-    assert "В среднем за попытку: 0.83 видео (по цене «🎬 Купить видео» — $0.83)" in admin.text()
+    assert "В среднем за попытку: 0.81 видео (по цене «🎬 Купить видео» — $0.81)" in admin.text()
+    assert "Выигранных попыток за попытку: 0.04." in admin.text()
 
 
 async def test_a_game_without_prizes_cannot_be_enabled(
@@ -141,7 +144,7 @@ async def test_a_new_prize_shows_its_chance(
 ) -> None:
     await _open_wheel(admin)
     await _add_prize(admin, "4", "10")
-    assert "4 видео · вес 10 · 9.1%" in admin.buttons()  # 10 of 110
+    assert "4 видео · вес 10 · 8.9%" in admin.buttons()  # 10 of 112
     assert [(p.videos_count, p.weight) for p in await _prizes(sessionmaker)][-1] == (4, 10)
 
 
@@ -150,9 +153,9 @@ async def test_a_prize_can_be_a_try_and_switched_between_kinds(
 ) -> None:
     await _open_wheel(admin)
     await _add_prize(admin, "попытка", "10")
-    assert "🎟 Попытка · вес 10 · 9.1%" in admin.buttons()
+    assert "🎟 Попытка · вес 10 · 8.9%" in admin.buttons()
     assert [(p.videos_count, p.tries_count) for p in await _prizes(sessionmaker)][-1] == (0, 1)
-    await admin.press("🎟 Попытка · вес 10 · 9.1%")
+    await admin.press("🎟 Попытка · вес 10 · 8.9%")
     assert admin.text().startswith("🎁 🎟 Попытка · вес 10")
     await admin.press("✏️ Приз")
     await admin.say("3")  # videos instead of the try
@@ -175,7 +178,7 @@ async def test_invalid_numbers_are_refused(admin: Chatter) -> None:
     await admin.say("0")
     assert "целое число" in admin.text()
     await admin.say("7")
-    assert "1 видео · вес 7 · 6.5%" in admin.buttons()
+    assert "1 видео · вес 7 · 6.4%" in admin.buttons()
 
 
 async def test_edit_videos_weight_and_delete_a_prize(
@@ -185,16 +188,20 @@ async def test_edit_videos_weight_and_delete_a_prize(
     await admin.press("2 видео · вес 6")
     await admin.press("✏️ Вес")
     await admin.say("94")
-    assert admin.text().startswith("🎁 2 видео · вес 94 · 50.0%")  # 94 of 188
+    assert admin.text().startswith("🎁 2 видео · вес 94 · 49.5%")  # 94 of 190
     await admin.press("✏️ Приз")
     await admin.say("0")
-    assert admin.text().startswith("🎁 Пусто · вес 94 · 50.0%")
+    assert admin.text().startswith("🎁 Пусто · вес 94 · 49.5%")
     await admin.press("🗑 Удалить приз")
     assert admin.text() == "Удалить приз?"
     await admin.press("Да, удалить")
-    assert len(await _prizes(sessionmaker)) == 7
+    assert len(await _prizes(sessionmaker)) == 9
     assert "Пусто · вес 94" not in " ".join(admin.buttons())
-    assert "Пусто · вес 50 · 50.0%" not in admin.buttons()  # the chances moved
+    assert "Пусто · вес 50 · 49.0%" not in admin.buttons()  # the chances moved
+
+
+async def _ten(maker: async_sessionmaker):
+    return next(p for p in await _prizes(maker) if p.videos_count == 10)
 
 
 async def test_a_prize_name_is_translated_by_itself_and_can_be_taken_back(
@@ -207,13 +214,13 @@ async def test_a_prize_name_is_translated_by_itself_and_can_be_taken_back(
     assert "Своё название: Джекпот" in admin.text()
     assert admin.text().startswith("🎁 Джекпот (10 видео) · вес 1")
     await translate.drain()
-    ten = (await _prizes(sessionmaker))[-1]
+    ten = await _ten(sessionmaker)
     assert ten.title == "Джекпот" and ten.titles["de"] == "de: Джекпот"
     assert set(ten.titles) == {"en", "de", "fr", "es", "it", "pt", "pl", "nl", "uk", "tr", "ar"}
     await admin.press("✏️ Название")
     await admin.say("-")
     await translate.drain()
-    ten = (await _prizes(sessionmaker))[-1]
+    ten = await _ten(sessionmaker)
     assert (ten.title, ten.titles) == (None, {})
     await admin.press("✏️ Название")
     await admin.say("x" * 65)
@@ -227,8 +234,9 @@ async def test_a_wheel_keeps_two_sectors_and_an_enabled_game_a_prize_with_videos
         uow = Uow(session)
         wheel = await uow.games.game_by_kind("wheel")
         assert wheel is not None
-        for prize in (await _prizes(sessionmaker))[:-2]:
-            await uow.games.delete_prize(prize.id)
+        for prize in await _prizes(sessionmaker):
+            if prize.videos_count not in (5, 10):
+                await uow.games.delete_prize(prize.id)
         await uow.commit()
     await _open_wheel(admin)
     await admin.press("5 видео · вес 2")
@@ -258,6 +266,12 @@ async def _add_try_prize(maker: async_sessionmaker, weight: int, tries: int = 1)
 async def test_the_card_counts_the_chain_of_won_tries(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
+    async with sessionmaker() as session:  # without the default try prizes of the scenarios
+        uow = Uow(session)
+        for prize in await _prizes(sessionmaker):
+            if prize.tries_count:
+                await uow.games.delete_prize(prize.id)
+        await uow.commit()
     await _add_try_prize(sessionmaker, 100)  # half the weight: a try wins 0.5 tries
     await _open_wheel(admin)
     text = admin.text()

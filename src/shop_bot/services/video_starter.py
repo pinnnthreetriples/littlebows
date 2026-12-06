@@ -1,5 +1,7 @@
 """One starter cursor for purchases, game prizes and admin gifts."""
 
+import secrets
+
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -43,6 +45,25 @@ async def pick(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
         raise Notice(t("Видео пока нет в наличии. Загляните позже."))
     await uow.video_starter.reserve(user_id, links, starter_count)
     return links[:starter_count] + ordinary
+
+
+async def pick_gift(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
+    """The videos of a newbie's scenario prize: first a random 🎁 video of the beginners' archive
+    the player has not got (nor has waiting in their plan), then the rest as `pick` gives them.
+    A player still on the beginners' offer gets their plan with the 🎁 video first, so the offer
+    goes on after it. Nothing marked, or every marked video theirs already: just `pick`."""
+    await uow.video_starter.lock(user_id)
+    taken = await uow.video_starter.taken_ids(user_id)
+    gifts = [g for g in await uow.video_starter.gifts() if g.id not in taken and verified([g])]
+    if is_discord(user_id) or not gifts:
+        return await pick(uow, user_id, count)
+    gift = secrets.choice(gifts)
+    links, position = await uow.video_starter.candidate(user_id)
+    if position == 0 and links and not await uow.video_starter.has_plan(user_id):
+        queue = [gift, *(link for link in links if link.id != gift.id)][: len(links)]
+        await uow.video_starter.reserve(user_id, queue, 1)
+    rest = await pick(uow, user_id, count - 1) if count > 1 else []
+    return [gift, *rest]
 
 
 def verified(links: list[VideoLink]) -> bool:

@@ -54,18 +54,19 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
     assert body["reminder"] == {"on": True, "enabled": True}
 
 
-async def test_the_default_wheel_has_eight_sectors_with_rare_ten_videos(
+async def test_the_default_wheel_has_rare_ten_videos_and_rare_tries(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker, kind="dice", links=12)  # the wheel and mines keep their defaults
     body = await _state(web)
     wheel = next(g for g in body["games"] if g["kind"] == "wheel")
     prizes = wheel["tiers"][0]["prizes"]
-    assert [p["videos"] for p in prizes] == [0, 1, 1, 2, 2, 3, 5, 10]
+    assert [p["videos"] for p in prizes] == [0, 1, 1, 2, 2, 3, 5, 10, 0, 0]
+    assert [p["tries"] for p in prizes][-3:] == [0, 1, 3]  # the newbies' scenarios play them
     assert [p["name"] for p in prizes][:2] == ["Пусто", "1 видео"]
-    assert [round(p["chance"] * 100) for p in prizes] == [50, 22, 12, 6, 4, 3, 2, 1]
+    assert [round(p["chance"] * 100) for p in prizes] == [49, 22, 12, 6, 4, 3, 2, 1, 1, 1]
     mines = next(g for g in body["games"] if g["kind"] == "mines")
-    assert [p["videos"] for p in mines["tiers"][0]["prizes"]] == [0, 1, 3, 10]
+    assert [p["videos"] for p in mines["tiers"][0]["prizes"]] == [0, 1, 3, 10, 0, 0]
 
 
 async def test_the_next_free_try_is_counted_to_midnight(

@@ -4,7 +4,8 @@ The rules live here, so the two cannot disagree: a wheel keeps at least two sect
 game keeps a prize with videos and an empty prize (a play whose hidden limits take every other
 prize out falls back to it, services/games/policy.py), the name of a prize is translated by itself once it is saved, a prize gives videos or a
 try, never both, and a prize of weight 0 (0% on the players' wheel) has weight 0 for bought tries
-too (a sector shown at 0% never comes out).
+too (a sector shown at 0% never comes out). While a newbies' scenario is on, a game keeps its prizes
+of the tries the scenarios give (+1, +3: services/games/scenarios.py).
 Ranges of typed values belong to the screen that takes them."""
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -14,6 +15,8 @@ from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import scenarios
+from shop_bot.services.games.prize import prize_name
 
 MIN_SECTORS = {"wheel": 2}
 WEIGHT_MIN, WEIGHT_MAX = 1, 100  # a weight reads as a percent: all the weights are about 100
@@ -28,6 +31,10 @@ NEEDS_PRIZE = "Нельзя: в включённой игре должен ос�
 # What a sector holds: moving a prize swaps these with its neighbour.
 SECTOR_FIELDS = ("videos_count", "tries_count", "weight", "paid_weight", "title", "titles")
 NEEDS_EMPTY = "Нельзя: в включённой игре должен остаться пустой приз («Пусто»)."
+NEEDS_SCENARIO = (
+    "Нельзя: приз «{name}» нужен сценариям новичков. Сначала выключите их: "
+    "«📊 Статистика → 🎬 Сценарии»."
+)
 ZERO_SHOWN = (
     "Нельзя: у приза вес 0 — игроки видят шанс 0%, поэтому и вес для купленных попыток должен "
     "быть 0."
@@ -77,6 +84,22 @@ async def _check_after(uow: Uow, game: Game, prize: GamePrize, after: Kind | Non
         raise Notice(NEEDS_PRIZE)
     if not any(videos <= 0 and tries <= 0 for videos, tries in kinds):
         raise Notice(NEEDS_EMPTY)
+
+
+async def _keep_scenario_tries(uow: Uow, prize: GamePrize, after: Kind | None) -> None:
+    """Refuses to take away a game's last prize of tries an enabled scenario gives."""
+    tries = prize.tries_count
+    if prize.videos_count or not tries or after == (0, tries):
+        return
+    if tries not in scenarios.tries_of(await uow.scenarios.scenarios(only_enabled=True)):
+        return
+    same = [
+        p
+        for p in await uow.games.prizes(prize.tier_id)
+        if p.id != prize.id and (p.videos_count, p.tries_count) == (0, tries)
+    ]
+    if not same:
+        raise Notice(NEEDS_SCENARIO.format(name=prize_name(0, tries)))
 
 
 def _kind_after(prize: GamePrize, videos: int | None, tries: int | None) -> Kind:
@@ -143,6 +166,7 @@ async def edit_prize(
         prize.paid_weight if paid_weight is None else paid_weight,
     )
     kind = _kind_after(prize, videos, tries)
+    await _keep_scenario_tries(uow, prize, kind)
     await _check_after(uow, game, prize, kind)  # refused before anything is written
     prize.videos_count, prize.tries_count = kind
     if weight is not None:
@@ -156,6 +180,7 @@ async def delete_prize(uow: Uow, game: Game, prize: GamePrize) -> None:
     tier = await uow.games.main_tier(game.id)
     if len(await uow.games.prizes(tier.id)) <= min_sectors(game):
         raise Notice(f"Нельзя: в игре должно остаться не меньше {min_sectors(game)} призов.")
+    await _keep_scenario_tries(uow, prize, None)
     await _check_after(uow, game, prize, None)
     await uow.games.delete_prize(prize.id)
 

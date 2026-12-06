@@ -44,11 +44,49 @@ class VideoStarterRepo:
         return list(await self.session.scalars(stmt.execution_options(populate_existing=True)))
 
     async def set_sequence(self, links: list[VideoLink]) -> None:
+        """The new order; a video marked 🎁 stays marked."""
+        gifted = await self.gift_ids()
         await self.session.execute(delete(VideoStarterSlot))
         self.session.add_all(
-            VideoStarterSlot(position=n, link_id=link.id) for n, link in enumerate(links)
+            VideoStarterSlot(position=n, link_id=link.id, gift=link.id in gifted)
+            for n, link in enumerate(links)
         )
         await self.session.flush()
+
+    async def gift_ids(self) -> set[int]:
+        """The videos of the order marked 🎁 (a newbie's scenario ends with one of them)."""
+        stmt = select(VideoStarterSlot.link_id).where(VideoStarterSlot.gift.is_(True))
+        return set(await self.session.scalars(stmt))
+
+    async def gifts(self) -> list[VideoLink]:
+        """The active beginners' videos marked 🎁, in the order's order."""
+        stmt = (
+            select(VideoLink)
+            .join(VideoStarterSlot)
+            .where(starter(), VideoLink.active.is_(True), VideoStarterSlot.gift.is_(True))
+            .order_by(VideoStarterSlot.position)
+        )
+        return list(await self.session.scalars(stmt.execution_options(populate_existing=True)))
+
+    async def toggle_gift(self, link_id: int) -> bool | None:
+        """Marks or unmarks the video 🎁; its new mark, None when it is not in the order."""
+        slot = await self.session.scalar(
+            select(VideoStarterSlot).where(VideoStarterSlot.link_id == link_id)
+        )
+        if slot is None:
+            return None
+        slot.gift = not slot.gift
+        await self.session.flush()
+        return slot.gift
+
+    async def has_plan(self, user_id: int) -> bool:
+        return await self.session.get(VideoStarterPlan, user_id) is not None
+
+    async def taken_ids(self, user_id: int) -> set[int]:
+        """The videos the user got, and the ones their plan holds."""
+        got = select(VideoIssue.link_id).where(VideoIssue.user_id == user_id)
+        planned = select(VideoStarterItem.link_id).where(VideoStarterItem.user_id == user_id)
+        return set(await self.session.scalars(got.union(planned)))
 
     async def inventory(self) -> list[VideoLink]:
         channel = await SettingsRepo(self.session).get(CHANNEL)

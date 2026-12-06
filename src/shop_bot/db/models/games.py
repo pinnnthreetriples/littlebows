@@ -110,4 +110,9 @@ class GamePlay(Base):
     request_id: Mapped[str] = mapped_column(String(64), unique=True)
     result: Mapped[dict] = mapped_column(JSON, default=dict)  # animation parameters
     capped: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    # The newbie's scenario run this play was a step of (services/games/scenarios.py); None: an
+    # ordinary play. Such a play is outside the player's hidden limits.
+    scenario_run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("newbie_runs.id", ondelete="SET NULL"), default=None
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

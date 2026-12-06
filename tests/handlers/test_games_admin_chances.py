@@ -41,8 +41,11 @@ async def test_the_card_shows_the_players_chances_and_marks_the_hidden_prizes(
     await admin.press("🍀 Зона удачи")
     await admin.press("✅ Колесо фортуны")
     chances, buttons = await _players_chances(sessionmaker), admin.buttons()
-    for prize in await _prizes(sessionmaker):
-        line = next(b for b in buttons if f" · вес {prize.weight} · " in b)
+    lines = [b for b in buttons if " · вес " in b]  # one per prize, in their order
+    prizes = await _prizes(sessionmaker)
+    assert len(lines) == len(prizes)
+    for prize, line in zip(prizes, lines, strict=True):
+        assert f" · вес {prize.weight} · " in line
         if prize.videos_count > STOCK:
             assert line.endswith("не выпадает: мало видео") and prize.id not in chances
         else:

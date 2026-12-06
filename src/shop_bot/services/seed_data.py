@@ -220,3 +220,9 @@ PRIZES: dict[str, tuple[tuple[int, int], ...]] = {
     "dice": ((0, 50), (1, 30), (2, 12), (3, 5), (5, 2), (10, 1)),
     "mines": ((0, 55), (1, 32), (3, 11), (10, 2)),
 }
+# The prizes of tries the newbies' scenarios play (services/games/scenarios.py): (tries, weight),
+# the smallest weight, so other players win them rarely.
+TRY_PRIZES: dict[str, tuple[tuple[int, int], ...]] = {
+    "wheel": ((1, 1), (3, 1)),
+    "mines": ((1, 1), (3, 1)),
+}
