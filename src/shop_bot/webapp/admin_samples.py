@@ -16,7 +16,7 @@ from shop_bot.services import sample_files, sample_intake
 from shop_bot.services.errors import Notice
 from shop_bot.services.identity import is_discord
 from shop_bot.services.samples import clean_text, clean_title, move, sample_of, set_texts
-from shop_bot.webapp.admin_api import BAD, MOVES, _id, _known
+from shop_bot.webapp.admin_api import BAD, ID_DIGITS, MOVES, _id, _known
 from shop_bot.webapp.api import body_of
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER, UOW, USER_ID
 from shop_bot.webapp.samples_api import list_json
@@ -56,7 +56,7 @@ async def wait_file(request: web.Request) -> web.Response:
 
 
 def _int_id(value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value < 10**ID_DIGITS:
         raise Notice(BAD)
     return value
 

@@ -115,6 +115,7 @@ async def test_the_wait_is_set_and_the_bot_asks_for_the_file(
         {"kind": "video"},
         {"kind": "zip"},
         {"kind": "cover", "id": True},
+        {"kind": "video", "id": 10**30},  # too big for SQLite: no row of ours, not a 500
     ):
         assert (await _call(web, "POST", "/wait", body)).status == 400, body
     assert (await _call(web, "POST", "/wait", {"kind": "video", "id": 999})).status == 400
