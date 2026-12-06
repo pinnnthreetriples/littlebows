@@ -8,10 +8,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from tests.webapp.conftest import auth, open_game
 
-MAX_SELECTS = 11  # measured: 14 for one game, 24 for three games with three tiers before
+# Before: one query for the tiers of every game and one for the prizes of every tier (24 SELECTs for
+# three games with three tiers, 14 for one game); now one each, however many there are.
 
 
-async def _selects(web: TestClient, maker: async_sessionmaker) -> int:
+async def _selects(web: TestClient, maker: async_sessionmaker) -> list[str]:
     """SELECTs one authenticated /api/state call runs (a first call registers the user, so the
     measured call is the second)."""
     assert (await web.get("/api/state", headers=auth())).status == 200
@@ -27,7 +28,7 @@ async def _selects(web: TestClient, maker: async_sessionmaker) -> int:
         assert (await web.get("/api/state", headers=auth())).status == 200
     finally:
         event.remove(engine, "before_cursor_execute", record)
-    return len(seen)
+    return seen
 
 
 async def _grow(maker: async_sessionmaker) -> None:
@@ -58,6 +59,16 @@ async def test_state_runs_a_fixed_number_of_selects(
     small = await _selects(web, sessionmaker)
     await _grow(sessionmaker)
     big = await _selects(web, sessionmaker)
-    print(f"selects: small={small} big={big}")
-    assert small == big, "the number of queries must not grow with games, tiers and prizes"
-    assert big <= MAX_SELECTS
+    assert len(small) == len(big), "the number of queries must not grow with games and tiers"
+    for table in ("game_tiers", "game_prizes"):
+        assert sum(f"FROM {table}" in sql for sql in big) == 1, table
+
+
+async def test_state_reads_its_settings_in_one_query(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The prices, the video price and the reminder switch: one query, not one per key."""
+    await open_game(sessionmaker)
+    settings = [sql for sql in await _selects(web, sessionmaker) if "FROM settings" in sql]
+    assert sum(" IN " in sql for sql in settings) == 1
+    assert len(settings) <= 2  # and the archive size check of video_starter.capacity

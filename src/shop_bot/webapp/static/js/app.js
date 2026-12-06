@@ -290,15 +290,19 @@ function renderCta() {
   if (nx) setHtml(nx, free ? '' : TH('Следующая бесплатная попытка — через {time}', { time: `<span class="cd">${esc(until(left()))}</span>` }));
 }
 
-// The confetti is for a prize: it loads once in the background when the first game opens, not
-// with the page (celebrate() in fx.js does nothing until window.confetti exists).
-let confettiLoaded = false;
+// The confetti is for a prize: it loads once in the background when the first game opens (or before
+// a recovered win is shown), not with the page; celebrate() in fx.js does nothing until
+// window.confetti exists. Resolves when it is there or failed (the next call tries again).
+let confetti = null;
 function loadConfetti() {
-  if (confettiLoaded) return;
-  confettiLoaded = true;
-  const s = document.createElement('script');
-  s.src = new URL('../vendor/confetti.browser.min.js', import.meta.url).href;
-  document.head.append(s);
+  confetti = confetti || new Promise(done => {
+    const s = document.createElement('script');
+    s.src = new URL('../vendor/confetti.browser.min.js', import.meta.url).href;
+    s.onload = done;
+    s.onerror = () => { confetti = null; s.remove(); done(); };
+    document.head.append(s);
+  });
+  return confetti;
 }
 
 async function gameView(el, game, my) {
@@ -399,6 +403,7 @@ async function recoverLast() {
     if (!lp || !(lp.play_id > lsGet(LAST_KEY)) || S.busy) return;
     lsSet(LAST_KEY, lp.play_id);
     S.busy = true;
+    await loadConfetti();
     showWin({ res: lp, onDone: () => { S.busy = false; } });
   } catch (e) { /* nothing to recover */ }
 }
