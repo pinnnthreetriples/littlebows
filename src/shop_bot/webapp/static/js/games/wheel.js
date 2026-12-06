@@ -9,9 +9,10 @@ import { drawnSectors } from './sectors.js';
 const g = window.gsap;
 const SZ = 310, C = SZ / 2, R = 128, CSS_MAX = 400;
 
-function buildSegments(tier) {
+// min: the fewest sectors; a short prize list is repeated to reach it (the arc wheel wants more).
+export function buildSegments(tier, min = 6) {
   const L = tier.prizes, n = L.length;
-  const reps = n < 6 ? Math.ceil(6 / n) : 1;
+  const reps = n < min ? Math.ceil(min / n) : 1;
   return [...Array(n * reps)].map((_, i) => {
     const p = L[i % n];
     return { id: p.id, idx: i % n, name: p.name, price_cents: p.price_cents, rarity: p.rarity };
@@ -26,11 +27,17 @@ function fitText(c, text, maxW) {
   return text + '…';
 }
 
+// The inner and outer colour of sector i's gradient (neighbours differ a little).
+export function sectorStops(s, i) {
+  const col = rar(s.rarity).c;
+  return [shade(col, -.62), i % 2 ? shade(col, -.12) : shade(col, -.34)];
+}
+
 function paintSegment(c, s, i, m) {
-  const A = Math.PI * 2 / m, a0 = i * A - Math.PI / 2, a1 = a0 + A, col = rar(s.rarity).c;
-  const gr = c.createRadialGradient(0, 0, 18, 0, 0, R);
-  gr.addColorStop(0, shade(col, -.62));
-  gr.addColorStop(1, i % 2 ? shade(col, -.12) : shade(col, -.34));
+  const A = Math.PI * 2 / m, a0 = i * A - Math.PI / 2, a1 = a0 + A;
+  const gr = c.createRadialGradient(0, 0, 18, 0, 0, R), [c0, c1] = sectorStops(s, i);
+  gr.addColorStop(0, c0);
+  gr.addColorStop(1, c1);
   c.beginPath();
   c.moveTo(0, 0);
   c.arc(0, 0, R, a0, a1);
@@ -139,15 +146,19 @@ function bakeBulbs(k) {
   });
 }
 
-// Blit the baked rim and the bulbs that are lit now (the pattern per mode is unchanged).
+// Is bulb i lit at time t? The pattern per mode: 0 idle, 1 spinning, 2 landed (all blink together).
+export function bulbLit(mode, i, t) {
+  const q = Math.floor(t / (mode === 1 ? 55 : mode === 2 ? 130 : 420));
+  return mode === 2 ? q % 2 === 0 : (i + q) % (mode === 1 ? 3 : 2) === 0;
+}
+
+// Blit the baked rim and the bulbs that are lit now.
 function drawRim(x, W, t, rims, bulbs) {
   x.save();
   x.setTransform(1, 0, 0, 1, 0, 0);
   x.drawImage(rims[W.mode === 2 ? 1 : 0], 0, 0);
-  const q = Math.floor(t / (W.mode === 1 ? 55 : W.mode === 2 ? 130 : 420));
   bulbs.forEach((b, i) => {
-    const on = W.mode === 2 ? q % 2 === 0 : (i + q) % (W.mode === 1 ? 3 : 2) === 0;
-    x.drawImage(on ? b.on : b.off, b.ox, b.oy);
+    x.drawImage(bulbLit(W.mode, i, t) ? b.on : b.off, b.ox, b.oy);
   });
   x.restore();
 }
@@ -166,7 +177,7 @@ function drawHighlight(x, W, A, t) {
   x.stroke();
 }
 
-function pickTarget(W, segs, res) {
+export function pickTarget(W, segs, res) {
   const m = segs.length, A = 360 / m;
   const want = res.params.segment;
   const cand = segs.map((s, i) => ((res.prize_id == null ? s.idx === want : s.id === res.prize_id) ? i : -1)).filter(i => i >= 0);
@@ -177,7 +188,7 @@ function pickTarget(W, segs, res) {
   return { j, target: base + 360 * 7 + (360 - (j * A + off)) };
 }
 
-function animateSpin(W, target, stop) {
+export function animateSpin(W, target, stop) {
   if (RM) { g.to(W, { r: target, duration: 1.4, ease: 'power2.out', onComplete: stop }); return; }
   g.timeline()
     .to(W, { r: W.r - 16, duration: .45, ease: 'power2.inOut' })
@@ -188,7 +199,7 @@ function animateSpin(W, target, stop) {
 // Draw on demand. Spinning: every frame. Idle and landed: only when a bulb or the highlight
 // changes (a timer). While the page is hidden or an overlay covers the wheel nothing runs; it
 // starts again when the wheel shows.
-function scheduler(W, draw) {
+export function scheduler(W, draw) {
   let offFrame = null, timer = 0;
   const now = () => performance.now();
   const shown = () => !document.hidden && !isCovered();
