@@ -5,7 +5,7 @@ from aiogram.types import MessageEntity
 
 from shop_bot.discord_ui.layout import DButton, parse_custom_id, to_discord
 from shop_bot.keyboards.callbacks import LangCb, NavCb, NoopCb, SysCb
-from shop_bot.services.render import BLANK, EMPTY_TEXT, BtnSpec, Rendered
+from shop_bot.services.render import BLANK, EMPTY_TEXT, BtnSpec, Media, Rendered
 
 
 def one(spec: BtnSpec) -> DButton:
@@ -116,3 +116,10 @@ def test_parse_custom_id_rejects_others() -> None:
     assert parse_custom_id("garbage") is None
     assert parse_custom_id("s:name:notanumber") is None
     assert parse_custom_id("") is None
+
+
+def test_a_drawn_picture_rides_as_an_upload() -> None:
+    screen = to_discord(Rendered("hi", media=Media("card:1", upload=b"png")))
+    assert (screen.content, screen.description, screen.photo) == ("", "hi", None)
+    assert screen.upload == b"png"
+    assert to_discord(Rendered("hi", media=Media("AgAC"))).upload is None

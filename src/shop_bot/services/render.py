@@ -30,12 +30,17 @@ Rows = list[list[BtnSpec]]
 
 @dataclass(frozen=True)
 class Media:
-    """The one picture, GIF (a Telegram animation) or video above a screen's text."""
+    """The one picture, GIF (a Telegram animation) or video above a screen's text.
+
+    A picture the bot draws itself (a card of numbers) has no Telegram file yet: it comes as
+    `upload`, the image's bytes, and `file_id` is then the key it is remembered by
+    (services/uploads.py), so the same picture is uploaded once."""
 
     file_id: str
     kind: str = "photo"
     spoiler: bool = False
     caption_above: bool = False
+    upload: bytes | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -52,13 +57,16 @@ class Rendered:
     # otherwise a short note carries it (handlers/ui.py).
     reply_keyboard: ReplyKeyboardMarkup | None = None
     # `photo` is the file id of a photo only (what Discord shows); a GIF or a video lives in
-    # `media` alone. Either one given makes the other agree.
+    # `media` alone. Either one given makes the other agree. A drawn picture (`Media.upload`)
+    # has no file id yet, so `photo` stays empty for it.
     media: Media | None = None
 
     def __post_init__(self) -> None:
         if self.media is None and self.photo:
             self.media = Media(self.photo)
-        self.photo = self.media.file_id if self.media and self.media.kind == "photo" else None
+        media = self.media
+        own_file = media is not None and media.kind == "photo" and media.upload is None
+        self.photo = media.file_id if media and own_file else None
 
 
 class ButtonLike(Protocol):

@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.discord_ui import messenger as dm
-from shop_bot.services.render import Rendered
+from shop_bot.services.render import Media, Rendered
 from tests.unit.discord_ui.test_messenger import DC, FakeClient
 
 
@@ -53,3 +53,16 @@ async def test_a_photo_that_cannot_be_had_is_sent_without_it(
 ) -> None:
     kwargs = await _send(sessionmaker, Photos(None))
     assert kwargs["embed"].description == "Скидка" and "file" not in kwargs
+
+
+async def test_a_drawn_picture_is_attached_without_the_photo_cache(
+    sessionmaker: async_sessionmaker,
+) -> None:
+    client = FakeClient()
+    channel = Channel()
+    client.channel = channel  # type: ignore[assignment]  # a recording channel
+    sender = dm.DiscordMessenger(client, sessionmaker, Photos(None))  # type: ignore[arg-type]
+    await sender.send_screen(DC, Rendered(text="Цифры", media=Media("card:1", upload=b"png")))
+    (kwargs,) = channel.sent
+    assert kwargs["file"].filename == "card.png"
+    assert kwargs["embed"].image.url == "attachment://card.png"
