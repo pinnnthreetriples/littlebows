@@ -22,6 +22,7 @@ Use the variables, never a literal value: `--bg0..2`, `--sf2/3` (surfaces), `--l
 | Switch | `<button role="switch"><i class="sw on"></i></button>` | `.sw-row` for a switch next to a title |
 | Sheet (bottom card on a dim overlay) | `.ov` > `.pc.sheet`, title `.pn`, buttons in `.acts` | see `js/sheet.js` |
 | Cards and rows | `.ec` card, `.er` row, `.chip`, `.note` | the owner's editor |
+| **Step chips** | `.stps` row of `.stp` chips (a `.sel` dropdown and `.stp-c` buttons ← × →; `.v` marks the video, `.bad` the step the rules stop at) and a `.stp-add` button, inside a `.sc` scenario card | the newbies' scenarios, `js/scenarios.js` |
 | Start skeleton | `.sk` with `.sk-b` blocks in `index.html`'s `#view` | the lobby's shape until `/api/state` answers; `app.js` keeps its markup to show it again on a reload; opacity-only pulse |
 | Messages | `.err` (red, in a form), `.chance` / `.hint` (gold / grey line), `toast()` | |
 

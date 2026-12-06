@@ -36,6 +36,7 @@ HOUR = (0, 23)  # the reminder's hour, Moscow time
 # The owner's switches as the API names them.
 SWITCHES = {"reminder_enabled": editor.set_reminder, "streak_enabled": editor.set_streak}
 BAD = "Некорректный запрос."
+ID_DIGITS = 18  # a longer id does not fit SQLite's integer: it is no row of ours
 
 
 def _int(body: dict[str, Any], key: str, low_high: tuple[int, int], label: str) -> int:
@@ -73,7 +74,7 @@ def _known(body: dict[str, Any], *keys: str) -> None:
 
 def _id(request: web.Request, name: str) -> int:
     raw = request.match_info[name]
-    if not raw.isdigit():
+    if not (raw.isascii() and raw.isdigit()) or len(raw) > ID_DIGITS:
         raise Notice(BAD)
     return int(raw)
 

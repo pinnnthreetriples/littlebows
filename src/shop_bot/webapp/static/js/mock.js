@@ -3,6 +3,7 @@
 // 1; the third number of a POOLS row marks it); the editor's
 // endpoints work on the same pools, so an edit changes the wheel at once.
 import { ApiError } from './errors.js';
+import { problem } from './scenarios.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const POOLS = {
@@ -23,7 +24,13 @@ const M = {
   })),
   seen: new Map(), tries: 2, reminder: true, hour: 11, streak: true, stars: 25, cents: 50,
   limits: { week_video_cap: 1, day_bonus_cap: 3, week_video_budget: 20 },
+  scenarios: [
+    { id: 1, title: 'Сценарий А', steps: ['try1', 'try3', 'empty', 'empty', 'video'], enabled: true, started: 120, finished: 52 },
+    { id: 2, title: 'Сценарий Б', steps: ['try3', 'empty', 'empty', 'video'], enabled: true, started: 0, finished: 0 },
+    { id: 3, title: 'Сценарий В', steps: ['try1', 'try1', 'video'], enabled: false, started: 0, finished: 0 },
+  ],
 };
+let sid = 4;
 const WHO = ['Аня', 'Макс', 'Ира', 'Дима', 'Лера', 'Олег', 'Катя', 'Саша'];
 const WINS = [...Array(10)].map((_, i) => ({ who: WHO[i % WHO.length] + '***', product_name: nameOf([1, 2, 1, 3, 1, 5, 2, 1, 10, 1][i]) }));
 let mockPlayId = 0;
@@ -100,7 +107,7 @@ const gameJson = g => ({
 });
 const editorJson = () => ({
   games: M.games.map(gameJson), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder, reminder_hour: M.hour, streak_enabled: M.streak,
-  limits: { ...M.limits },
+  limits: { ...M.limits }, scenarios: scenariosJson(),
 });
 const playable = g => g.prizes.some(p => p.videos > 0) && g.prizes.some(p => !p.videos && !p.tries);
 const range = (v, lo, hi, label) => {
@@ -131,7 +138,40 @@ function editPrize(g, p, b) {
   if (g.enabled && !playable(g)) { Object.assign(p, keep); throw bad('Нельзя: в включённой игре должен остаться приз с видео и пустой приз.'); }
 }
 
+// The newbies' scenarios as services/games/scenario_rules.py edits them.
+const scenariosJson = () => M.scenarios.map(s => ({ ...s, steps: [...s.steps], locked: s.started > 0 }));
+const checked = (title, steps) => {
+  const found = Array.isArray(steps) && typeof title === 'string' ? problem(title, steps) : 'Некорректный запрос.';
+  if (found) throw bad(found);
+};
+const missing = steps => M.games.filter(g => g.enabled && g.kind !== 'dice').map(g => [1, 3]
+  .filter(n => steps.includes(n === 1 ? 'try1' : 'try3') && !g.prizes.some(p => p.tries === n && !p.videos && p.weight > 0))
+  .map(n => `Нельзя включить: в игре «${g.title}» нет приза «${nameOf(0, n)}».`)[0]).find(Boolean);
+function scenarioCall(method, path, b) {
+  if (path === '/api/admin/scenarios') {
+    checked(b.title, b.steps);
+    M.scenarios.push({ id: sid++, title: b.title.trim(), steps: [...b.steps], enabled: false, started: 0, finished: 0 });
+    return { scenarios: scenariosJson() };
+  }
+  const m = path.match(/^\/api\/admin\/scenarios\/(\d+)(\/copy)?$/);
+  const s = m && M.scenarios.find(x => x.id === +m[1]);
+  if (!s) throw bad('Сценарий не найден.');
+  if (m[2]) M.scenarios.push({ ...s, id: sid++, title: s.title.slice(0, 56) + ' (копия)', enabled: false, started: 0, finished: 0 });
+  else if ('enabled' in b) {
+    if (b.enabled && missing(s.steps)) throw bad(missing(s.steps));
+    s.enabled = b.enabled;
+  } else if (s.started) throw bad('У сценария есть статистика: его можно только копировать.');
+  else if (method === 'DELETE') M.scenarios.splice(M.scenarios.indexOf(s), 1);
+  else {
+    checked(b.title ?? s.title, b.steps ?? s.steps);
+    if (s.enabled && missing(b.steps ?? s.steps)) throw bad(missing(b.steps ?? s.steps));
+    Object.assign(s, { title: (b.title ?? s.title).trim(), steps: [...(b.steps ?? s.steps)] });
+  }
+  return { scenarios: scenariosJson() };
+}
+
 function editorCall(method, path, b) {
+  if (path.startsWith('/api/admin/scenarios')) return scenarioCall(method, path, b);
   let m = path.match(/^\/api\/admin\/games\/(\d+)\/prizes$/);
   if (m) {
     const g = M.games.find(x => x.id === +m[1]);

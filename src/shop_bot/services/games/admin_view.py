@@ -25,7 +25,8 @@ The body of `editor_state` (GET /api/admin/editor):
     reminder_enabled, reminder_hour (0..23, Moscow time: the reminders go out from it),
     streak_enabled (the daily streak's bonus try, services/games/streak.py)
     limits: week_video_cap, day_bonus_cap, week_video_budget (the hidden limits of the free
-            tries, services/games/policy.py; 0 is no limit)"""
+            tries, services/games/policy.py; 0 is no limit)
+    scenarios[]: the newbies' scenarios (scenario_rules.scenarios_json)"""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -40,6 +41,7 @@ from shop_bot.services.games.pool import Pool, within_stock
 from shop_bot.services.games.prize import label_of
 from shop_bot.services.games.reminder import reminder_hour
 from shop_bot.services.games.roll import gems
+from shop_bot.services.games.scenario_rules import scenarios_json
 from shop_bot.services.video_starter import capacity
 
 
@@ -108,4 +110,4 @@ async def settings_json(uow: Uow) -> dict[str, Any]:
 
 async def editor_state(uow: Uow) -> dict[str, Any]:
     games = [await game_json(uow, g) for g in await uow.games.games()]
-    return {"games": games, **await settings_json(uow)}
+    return {"games": games, "scenarios": await scenarios_json(uow), **await settings_json(uow)}
