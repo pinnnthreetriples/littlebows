@@ -68,7 +68,8 @@
     "🎁 Крутить бесплатно": "🎁 Gratis draaien",
     "В меню": "Naar het menu",
     "🎬 Купить видео −50%": "🎬 Video's kopen −50%",
-    "🎟 5 попыток": "🎟 5 pogingen"
+    "🎟 5 попыток": "🎟 5 pogingen",
+    "🎞 Пробники": "🎞 Voorproefjes"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "U heeft deze promocode al gebruikt.",
@@ -261,8 +262,12 @@
     "Позже": "Later",
     "Личная скидка": "Persoonlijke korting",
     "{name},": "{name},",
-    "ВИДЕО": "VIDEO'S",
+    "Пробники": "Voorproefjes",
+    "Нажми на видео, чтобы посмотреть.": "Tik op een video om hem te bekijken.",
+    "Пробники скоро появятся": "Voorproefjes komen binnenkort",
+    "Видео приходит в чат сразу после оплаты": "De video komt direct na betaling in de chat",
     "Купить видео": "Video's kopen",
+    "ВИДЕО": "VIDEO'S",
     "{stars} Stars за видео · без повторов": "{stars} Stars per video · geen herhalingen",
     "Выдача сразу после оплаты": "Levering direct na betaling",
     "Купили сегодня": "Vandaag gekocht",

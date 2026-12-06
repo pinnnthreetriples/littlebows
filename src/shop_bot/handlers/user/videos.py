@@ -13,6 +13,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb, SysCb
 from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.samples import page_url
 from shop_bot.services.screens import admin_row, compose, rebind
 from shop_bot.services.video_card import with_card
 from shop_bot.services.video_counts import regular_body
@@ -21,6 +22,7 @@ from shop_bot.services.videos import SOURCE, terms
 CONFIRM = "video_confirm"
 CHOOSER = SysCb(name="videos").pack()
 MAIN = NavCb(key="main").pack()
+SAMPLES = "sys:samples"
 
 
 class VideoState(StatesGroup):
@@ -36,6 +38,23 @@ async def _chooser(ctx: Ctx) -> bool:
     return ctx.edit_mode or await ctx.uow.settings.get_bool("premium_sales", fresh=True)
 
 
+async def _no_samples(ctx: Ctx) -> frozenset[str]:
+    """«🎞 Пробники» is hidden from a player while there is no Mini App or nothing to watch; an
+    admin always sees it."""
+    if ctx.is_admin or (ctx.config.webapp_url and await ctx.uow.samples.any_visible()):
+        return frozenset()
+    return frozenset({SAMPLES})
+
+
+def _open_samples(ctx: Ctx, rendered: Rendered) -> Rendered:
+    """The button opens the Mini App right on the samples' page."""
+    if ctx.config.webapp_url:
+        pressed = SysCb(name=SAMPLES.partition(":")[2]).pack()
+        url = page_url(ctx.config.webapp_url)
+        rendered.rows = rebind(rendered.rows, pressed, callback=None, web_app=url)
+    return rendered
+
+
 @view("videos")
 async def videos_view(ctx: Ctx) -> Rendered:
     """The chooser: «Обычное видео» or «Премиум видео»; the regular catalog without premium."""
@@ -43,7 +62,14 @@ async def videos_view(ctx: Ctx) -> Rendered:
     await ctx.uow.visits.mark(ctx.user_id, "videos")
     if not await _chooser(ctx):
         return await regular_view(ctx)
-    return await compose(ctx.uow, "videos", admin=ctx.edit_mode)
+    hide = await _no_samples(ctx)
+    return _open_samples(ctx, await compose(ctx.uow, "videos", admin=ctx.edit_mode, hide=hide))
+
+
+@view("samples")
+async def samples_view(ctx: Ctx) -> Rendered:
+    """Only without a Mini App address (an admin's button is a plain one then): the catalog."""
+    return await regular_view(ctx)
 
 
 @view("videos_regular")
@@ -62,15 +88,16 @@ async def _regular(ctx: Ctx) -> Rendered:
     options = (await terms(ctx.uow)).options
     buttons = [cb(t("{count} видео", count=n), _option(n), look="video_options") for n in options]
     rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
-    screen = await compose(
+    rendered = await compose(
         ctx.uow,
         "videos_regular",
         body=await regular_body(ctx.uow),
         slots={"video_options": rows},
         admin=ctx.edit_mode,
+        hide=await _no_samples(ctx),
         admin_rows=await _admin_rows(ctx) if ctx.edit_mode else None,
     )
-    return await with_card(ctx.uow, screen)
+    return await with_card(ctx.uow, _open_samples(ctx, rendered))
 
 
 async def _admin_rows(ctx: Ctx) -> Rows:

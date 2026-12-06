@@ -68,7 +68,8 @@
     "🎁 Крутить бесплатно": "🎁 Tourner gratuitement",
     "В меню": "Au menu",
     "🎬 Купить видео −50%": "🎬 Acheter des vidéos −50 %",
-    "🎟 5 попыток": "🎟 5 essais"
+    "🎟 5 попыток": "🎟 5 essais",
+    "🎞 Пробники": "🎞 Aperçus"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Vous avez déjà utilisé ce code promo.",
@@ -261,8 +262,12 @@
     "Позже": "Plus tard",
     "Личная скидка": "Réduction personnelle",
     "{name},": "{name},",
-    "ВИДЕО": "VIDÉOS",
+    "Пробники": "Aperçus",
+    "Нажми на видео, чтобы посмотреть.": "Touche une vidéo pour la regarder.",
+    "Пробники скоро появятся": "Les aperçus arrivent bientôt",
+    "Видео приходит в чат сразу после оплаты": "La vidéo arrive dans le chat juste après le paiement",
     "Купить видео": "Acheter des vidéos",
+    "ВИДЕО": "VIDÉOS",
     "{stars} Stars за видео · без повторов": "{stars} Stars par vidéo · sans doublons",
     "Выдача сразу после оплаты": "Livraison dès le paiement",
     "Купили сегодня": "Achetées aujourd'hui",

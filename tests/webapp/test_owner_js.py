@@ -17,7 +17,7 @@ async def _no_secret(answer) -> None:
     assert not any(word in body for word in LIMIT_WORDS), body[:200]
 
 
-@pytest.mark.parametrize("name", ["editor.js", "sheet.js", "mock.js"])
+@pytest.mark.parametrize("name", ["editor.js", "sheet.js", "samples-edit.js", "mock.js"])
 async def test_the_owner_files_are_not_public(web: TestClient, name: str) -> None:
     for url in (f"/js/{name}", f"/{static_files.PREFIX}js/{name}", f"/js/games/../{name}"):
         answer = await web.get(url)
@@ -44,6 +44,8 @@ async def test_an_admin_imports_the_editor_from_a_signed_address(web: TestClient
     assert "from './sheet.js'" in code  # the owner's sheet, from the same signed address
     sheet = await web.get(url.replace("/editor.js", "/sheet.js"))
     assert sheet.status == 200 and "paid_weight" in await sheet.text()
+    samples = await web.get(url.replace("/editor.js", "/samples-edit.js"))
+    assert samples.status == 200 and "export function open" in await samples.text()
     assert (await web.get(url.replace("/editor.js", "/mock.js"))).status == 404
 
 

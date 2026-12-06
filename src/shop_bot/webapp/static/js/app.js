@@ -12,6 +12,7 @@ import { T, TH, setUi } from './i18n.js';
 import * as wheel from './games/wheel-arc.js';
 import * as dice from './games/dice.js';
 import * as mines from './games/mines.js';
+import * as samples from './samples.js';
 
 const g = window.gsap;
 const TICKET = ticketSvg('#fff', 'currentColor', 30);
@@ -25,13 +26,15 @@ const OFFER_KEY = 'lb_offer_play'; // the play whose offer was shown: it is show
 // admin: the player is an admin and may switch edit mode (edit) on
 const S = {
   games: [], view: 'lobby', game: null, tierIdx: 0, busy: false, tries: { balance: 0, packs: [] },
-  resetAt: 0, admin: false, edit: false,
+  resetAt: 0, admin: false, edit: false, sedit: false,
 };
 let mod = null, token = 0, cta = null, hintEl = null;
 // What index.html shows in #view until the state arrives (the lobby's shape): kept to show it again
 // while the state is loaded after an error or a win.
 const SKELETON = $('#view').innerHTML;
 let booted = false;
+// The sample whose editor opens with the page (?p=samples&edit=<id>: the bot's «Открыть в редакторе»).
+let openSample = 0;
 
 function setupTelegram() {
   if (!tg) return;
@@ -98,6 +101,10 @@ function show(view, game) {
   if (mod) { mod.destroy(); mod = null; }
   S.view = view;
   if (view !== 'lobby') S.edit = false;
+  if (view !== 'samples') S.sedit = false;
+  const on = view === 'samples' ? S.sedit : S.edit;
+  $('#edt').setAttribute('aria-pressed', String(on));
+  $('#edt').classList.toggle('on', on);
   S.game = game || null;
   try { view === 'lobby' ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) { /* no BackButton */ }
   $('#bk').hidden = view === 'lobby';
@@ -112,6 +119,7 @@ function show(view, game) {
       el.scrollTop = 0;
       if (view === 'lobby' && S.edit) openEditor(el, my);
       else if (view === 'lobby') lobby(el);
+      else if (view === 'samples') samplesView(el, my);
       else gameView(el, game, my);
       g.fromTo(el, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: RM ? 0 : .3, ease: 'power2.out' });
     },
@@ -138,13 +146,46 @@ async function openEditor(el, my) {
   if (my !== token) m.destroy(); else mod = m;
 }
 
+// «Пробники» (samples.js): the page of preview videos; its ✏️ mode loads the owner's samples-edit.js
+// the way the games' editor is loaded.
+let samplesEditor = null;
+function loadSamplesEditor() {
+  if (!samplesEditor) {
+    const code = api.isMock ? import('./samples-edit.js')
+      : api.admin.module().then(r => import(r.url.replace(/editor\.js$/, 'samples-edit.js')));
+    samplesEditor = code.catch(e => { samplesEditor = null; throw e; });
+  }
+  return samplesEditor;
+}
+async function samplesView(el, my) {
+  let owner = null;
+  if (S.sedit && S.admin) {
+    try { owner = await loadSamplesEditor(); } catch (e) { toast(T('Что-то пошло не так. Попробуйте ещё раз')); }
+    if (my !== token) return;
+  }
+  const openId = openSample;
+  openSample = 0;
+  await samples.mount(el, { owner, openId, alive: () => my === token });
+}
+
 function toggleEdit() {
   if (S.busy || !S.admin) return;
+  if (S.view === 'samples') {
+    S.sedit = !S.sedit;
+    show('samples');
+    return;
+  }
   S.edit = !S.edit;
-  const b = $('#edt');
-  b.setAttribute('aria-pressed', String(S.edit));
-  b.classList.toggle('on', S.edit);
   show('lobby');
+}
+
+// The page the Mini App opens on: the bot's «🎞 Пробники» asks for ?p=samples.
+function startView() {
+  const asked = new URLSearchParams(location.search);
+  if (asked.get('p') !== 'samples') return 'lobby';
+  openSample = S.admin ? +asked.get('edit') || 0 : 0;
+  S.sedit = !!openSample;
+  return 'samples';
 }
 
 function card(game, i) {
@@ -407,7 +448,7 @@ async function load() {
     setHtml(el, SKELETON);
     el.firstElementChild.setAttribute('aria-label', T('Загрузка'));
   }
-  booted = true;
+  if (!booted) booted = 1; // the first load: the page asked for may be another one
   try {
     applyState(await api.getState());
   } catch (e) {
@@ -416,7 +457,8 @@ async function load() {
     $('#rt').onclick = load;
     return;
   }
-  show('lobby');
+  show(booted === 1 ? startView() : 'lobby');
+  booted = 2;
   recoverLast();
 }
 

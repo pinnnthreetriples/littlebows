@@ -75,6 +75,7 @@ async def videos_view(ctx: Ctx) -> Reply:
         "videos_regular",
         body=await regular_body(ctx.uow),
         slots={"video_options": _pairs(buttons)},
+        hide=frozenset({"sys:samples"}),  # the samples are watched in the Telegram Mini App
     )
     return _home(await with_card(ctx.uow, rendered))
 

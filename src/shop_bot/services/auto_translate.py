@@ -9,6 +9,7 @@ save is committed, the other languages appear without anyone waiting. Kinds of t
     "prize"   (prize_id,)          GamePrize.titles[lang] = "name" (a wheel sector, a game prize)
     "tariff_name" / "tariff_text"  (tariff_id,)   see services/tariff_texts.py
     "premium_name" / "premium_text"  (offer_id,)  see services/premium_texts.py
+    "sample_title" / "sample_text"  (sample_id,)  see services/sample_texts.py
 
 The owner's own translation (a text saved while editing in another language) carries
 {"manual": True, "src": hash of the Russian text it was written for}. It is kept while the Russian
@@ -29,7 +30,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.content import Button, Screen
 from shop_bot.db.models.notices import AutoNotice
 from shop_bot.repos.uow import Uow
-from shop_bot.services import premium_texts
+from shop_bot.services import premium_texts, sample_texts
 from shop_bot.services.i18n import is_manual, source_hash
 from shop_bot.services.tariff_texts import (
     read_description,
@@ -124,6 +125,8 @@ KINDS = {
     "premium_name": Kind(premium_texts.read_name, premium_texts.write_name),
     "premium_text": Kind(premium_texts.read_description, premium_texts.write_description),
     "prize": Kind(_read_prize, _write_prize),
+    "sample_title": Kind(sample_texts.read_title, sample_texts.write_title),
+    "sample_text": Kind(sample_texts.read_text, sample_texts.write_text),
 }
 
 
@@ -190,12 +193,14 @@ async def every_text(maker: async_sessionmaker) -> list[tuple[str, tuple]]:
         prizes = await uow.games.titled_prizes()
         tariffs = await uow.tariffs.all()
         offers = await uow.premium.all()
+        samples = await uow.samples.all()
     found: list[tuple[str, tuple]] = [("screen", (s.id,)) for s in screens]
     found += [("button", (b.id,)) for b in buttons]
     found += [("line", (n.id, name)) for n in notices for name in LINES]
     found += [("prize", (p.id,)) for p in prizes]
     found += [(kind, (x.id,)) for x in tariffs for kind in ("tariff_name", "tariff_text")]
     found += [(kind, (x.id,)) for x in offers for kind in ("premium_name", "premium_text")]
+    found += [(kind, (x.id,)) for x in samples for kind in ("sample_title", "sample_text")]
     return found
 
 

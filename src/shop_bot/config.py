@@ -1,6 +1,7 @@
 import json
 from dataclasses import dataclass
 from functools import cached_property
+from pathlib import Path
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -54,6 +55,8 @@ class Settings(BaseSettings):
     webapp_url: str = "https://games.noxxshop.com"
     webapp_host: str = "127.0.0.1"
     webapp_port: int = 8081
+    # «🎞 Пробники»: where the bot keeps the preview videos it downloaded (services/sample_files.py).
+    samples_dir: Path = Path("data/samples")
     video_delivery_workers: int = Field(default=8, ge=1, le=32)
 
     # Every Russian text the owner saves is translated into the other languages in the background
