@@ -67,10 +67,13 @@ export function showWin({ res, onDone }) {
   if (res.rarity >= 2 && !empty) flash();
   if (!empty) celebrate(res.rarity);
 
+  let closing = false; // a second tap during the fade-out must not close it twice
   const close = then => {
+    if (closing) return;
+    closing = true;
     g.killTweensOf(gift);
     stopCelebrate();
-    g.to(ov, { opacity: 0, duration: .2, onComplete: () => { ov.remove(); setCovered(!!document.querySelector('#layer .ov')); then(); } });
+    g.to(ov, { opacity: 0, duration: .2, onComplete: () => { ov.remove(); setCovered(false); then(); } });
   };
   const bind = (id, fn) => { const b = $(id, ov); if (b) b.onclick = () => close(fn); };
   bind('#lb', onDone);
@@ -92,7 +95,12 @@ export function showBuy({ tries, onPay }) {
   const methods = tries.methods && tries.methods.length ? tries.methods : ['stars'];
   const sheet = (sub, buttons, last) => setHtml(ov, `<div class="pc sheet"><div class="pn">${esc(T('Купить попытки'))}</div>`
     + `<p class="sub">${esc(sub)}</p><div class="acts">${buttons}<button class="btn btn-tertiary" id="bx">${esc(last)}</button></div></div>`);
-  const close = () => g.to(ov, { opacity: 0, duration: .2, onComplete: () => { ov.remove(); setCovered(!!document.querySelector('#layer .ov')); } });
+  let closing = false;
+  const close = () => {
+    if (closing) return;
+    closing = true;
+    g.to(ov, { opacity: 0, duration: .2, onComplete: () => { ov.remove(); setCovered(false); } });
+  };
   const lock = busy => ov.querySelectorAll('.btn').forEach(x => { x.disabled = busy; });
 
   const label = (m, p) => (m === 'stars' ? `⭐ ${T('Звёзды')} · ${p.stars} ⭐` : `💲 CryptoBot · ${money(p.cents)}`);

@@ -115,8 +115,16 @@ export function stopCelebrate() {
   if (cf) cf.reset();
 }
 
-// An overlay covers the page: its animations pause (css `.ovl`) and canvases skip drawing.
-export function setCovered(on) { document.documentElement.classList.toggle('ovl', !!on); }
+// An overlay covers the page: its animations pause (css `.ovl`) and canvases stop drawing. Each
+// overlay calls setCovered(true) when it opens and setCovered(false) when it closes; the page is
+// covered while any is open. COVER_EVENT tells the canvases the page changed.
+export const COVER_EVENT = 'lb:cover';
+let covers = 0;
+export function setCovered(on) {
+  covers = Math.max(0, covers + (on ? 1 : -1));
+  document.documentElement.classList.toggle('ovl', covers > 0);
+  document.dispatchEvent(new Event(COVER_EVENT));
+}
 export const isCovered = () => document.documentElement.classList.contains('ovl');
 
 export function giftSVG(r) {

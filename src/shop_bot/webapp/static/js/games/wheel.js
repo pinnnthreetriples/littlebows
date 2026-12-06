@@ -1,5 +1,5 @@
 // Golden wheel of fortune: LED bulbs, bouncing pointer, server-decided landing segment.
-import { DPR, RM, onFrame, isCovered } from '../fx.js';
+import { DPR, RM, onFrame, isCovered, COVER_EVENT } from '../fx.js';
 import { SFX, haptic } from '../sfx.js';
 import { ICON } from '../art.js';
 import { rar, shade, setHtml } from '../ui.js';
@@ -185,6 +185,66 @@ function animateSpin(W, target, stop) {
     .to(W, { r: target, duration: .7, ease: 'power2.inOut', onComplete: stop });
 }
 
+// Draw on demand. Spinning: every frame. Idle and landed: only when a bulb or the highlight
+// changes (a timer). While the page is hidden or an overlay covers the wheel nothing runs; it
+// starts again when the wheel shows.
+function scheduler(W, draw) {
+  let offFrame = null, timer = 0;
+  const now = () => performance.now();
+  const shown = () => !document.hidden && !isCovered();
+  const nextDelay = t => (W.mode === 2 ? Math.min(130 - t % 130, 170 - t % 170) : 420 - t % 420) + 1;
+  function stop() {
+    clearTimeout(timer);
+    timer = 0;
+    if (offFrame) offFrame();
+    offFrame = null;
+  }
+  function schedule() {
+    stop();
+    if (W.mode === 1) { offFrame = onFrame(draw); return; }
+    if (shown()) timer = setTimeout(() => { draw(now()); schedule(); }, nextDelay(now()));
+  }
+  const wake = () => { if (shown()) { schedule(); draw(now()); } };
+  document.addEventListener('visibilitychange', wake);
+  document.addEventListener(COVER_EVENT, wake);
+  return {
+    setMode(m) { W.mode = m; schedule(); draw(now()); },
+    destroy() {
+      stop();
+      document.removeEventListener('visibilitychange', wake);
+      document.removeEventListener(COVER_EVENT, wake);
+    },
+  };
+}
+
+// One frame: the baked rim and bulbs, the face turned to W.r, the landed highlight. L holds the
+// baked layers (rims, bulbs) and the sectors on screen (segs, face).
+function drawFrame(x, k, W, t, L) {
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(0, 0, x.canvas.width, x.canvas.height);
+  drawRim(x, W, t, L.rims, L.bulbs);
+  x.setTransform(k, 0, 0, k, 0, 0);
+  x.save();
+  x.translate(C, C);
+  x.scale(.94, .94);
+  x.rotate(W.r * Math.PI / 180);
+  x.drawImage(L.face, -C, -C, SZ, SZ);
+  drawHighlight(x, W, 360 / L.segs.length, t);
+  x.restore();
+}
+
+// The editor passes ctx.onPick: a tap on a sector gives its prize's index.
+function bindPick(cv, W, L, onPick) {
+  cv.style.cursor = 'pointer';
+  cv.onclick = e => {
+    const a = cv.getBoundingClientRect(), u = a.width / SZ * .94;
+    const dx = (e.clientX - a.left - a.width / 2) / u, dy = (e.clientY - a.top - a.height / 2) / u;
+    if (Math.hypot(dx, dy) > R) return;
+    const A = 360 / L.segs.length, deg = (Math.atan2(dx, -dy) * 180 / Math.PI - W.r + 3600) % 360;
+    onPick(L.segs[Math.floor(deg / A)].idx);
+  };
+}
+
 export function mount(stage, ctx) {
   setHtml(stage, `<div class="wb"><canvas></canvas><div class="ptr">${ICON.ptr}</div><div class="hub">LB</div></div>`);
   const wb = stage.querySelector('.wb'), ptr = stage.querySelector('.ptr'), cv = wb.querySelector('canvas');
@@ -193,12 +253,11 @@ export function mount(stage, ctx) {
   const W = { r: 0, win: -1, mode: 0, last: 0 };
   // drawn: the prizes the sectors on screen show (not the page's state, which a refresh changes).
   const drawn = drawnSectors(ctx.tier().prizes);
-  const rims = [bakeRim(cv.width, k, 0), bakeRim(cv.width, k, 2)], bulbs = bakeBulbs(k);
-  let segs, face;
+  const L = { rims: [bakeRim(cv.width, k, 0), bakeRim(cv.width, k, 2)], bulbs: bakeBulbs(k), segs: null, face: null };
   const paint = prizes => {
     if (!prizes) return;
-    segs = buildSegments({ prizes });
-    face = paintFace(segs, cv.width, k);
+    L.segs = buildSegments({ prizes });
+    L.face = paintFace(L.segs, cv.width, k);
     if (drawing) draw(performance.now());
   };
   let drawing = false;
@@ -206,19 +265,8 @@ export function mount(stage, ctx) {
   drawing = true;
 
   function draw(t) {
-    const A = 360 / segs.length;
-    x.setTransform(1, 0, 0, 1, 0, 0);
-    x.clearRect(0, 0, cv.width, cv.height);
-    drawRim(x, W, t, rims, bulbs);
-    x.setTransform(k, 0, 0, k, 0, 0);
-    x.save();
-    x.translate(C, C);
-    x.scale(.94, .94);
-    x.rotate(W.r * Math.PI / 180);
-    x.drawImage(face, -C, -C, SZ, SZ);
-    drawHighlight(x, W, A, t);
-    x.restore();
-    const kk = Math.floor(W.r / A);
+    drawFrame(x, k, W, t, L);
+    const kk = Math.floor(W.r / (360 / L.segs.length));
     if (kk === W.last) return;
     W.last = kk;
     if (W.mode !== 1) return;
@@ -226,43 +274,10 @@ export function mount(stage, ctx) {
     haptic.impact('light');
     if (!RM) g.fromTo(ptr, { rotation: -28 }, { rotation: 0, duration: .45, ease: 'elastic.out(1,.3)' });
   }
-  // The editor passes ctx.onPick: a tap on a sector gives its prize's index.
-  if (ctx.onPick) {
-    cv.style.cursor = 'pointer';
-    cv.onclick = e => {
-      const a = cv.getBoundingClientRect(), u = a.width / SZ * .94;
-      const dx = (e.clientX - a.left - a.width / 2) / u, dy = (e.clientY - a.top - a.height / 2) / u;
-      if (Math.hypot(dx, dy) > R) return;
-      const A = 360 / segs.length, deg = (Math.atan2(dx, -dy) * 180 / Math.PI - W.r + 3600) % 360;
-      ctx.onPick(segs[Math.floor(deg / A)].idx);
-    };
-  }
+  if (ctx.onPick) bindPick(cv, W, L, ctx.onPick);
 
-  // Draw on demand. Spinning: every frame. Idle and landed: only when a bulb or the highlight
-  // changes (a timer), and not while the page is hidden or an overlay covers the wheel.
-  let offFrame = null, timer = 0;
-  const stopTimer = () => { clearTimeout(timer); timer = 0; };
-  const nextDelay = t => (W.mode === 2 ? Math.min(130 - t % 130, 170 - t % 170) : 420 - t % 420) + 1;
-  function schedule() {
-    stopTimer();
-    if (W.mode === 1) {
-      if (!offFrame) offFrame = onFrame(draw);
-      return;
-    }
-    if (offFrame) { offFrame(); offFrame = null; }
-    timer = setTimeout(() => {
-      if (!document.hidden && !isCovered()) draw(performance.now());
-      schedule();
-    }, nextDelay(performance.now()));
-  }
-  const setMode = m => {
-    W.mode = m;
-    schedule();
-    draw(performance.now());
-  };
-  const onVisible = () => { if (!document.hidden) draw(performance.now()); };
-  document.addEventListener('visibilitychange', onVisible);
-  if (document.fonts) document.fonts.ready.then(() => { face = paintFace(segs, cv.width, k); draw(performance.now()); });
+  const sched = scheduler(W, draw), setMode = m => sched.setMode(m);
+  if (document.fonts) document.fonts.ready.then(() => { L.face = paintFace(L.segs, cv.width, k); draw(performance.now()); });
   setMode(0);
 
   return {
@@ -284,7 +299,7 @@ export function mount(stage, ctx) {
     run(res) {
       return new Promise(done => {
         paint(drawn.play(res));
-        const { j, target } = pickTarget(W, segs, res);
+        const { j, target } = pickTarget(W, L.segs, res);
         W.win = -1;
         setMode(1);
         ctx.hint(T('Крутим…'));
@@ -298,10 +313,7 @@ export function mount(stage, ctx) {
       });
     },
     destroy() {
-      stopTimer();
-      if (offFrame) offFrame();
-      offFrame = null;
-      document.removeEventListener('visibilitychange', onVisible);
+      sched.destroy();
       g.killTweensOf([W, cv, wb, ptr]);
     },
   };

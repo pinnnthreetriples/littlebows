@@ -69,7 +69,7 @@ def test_reduced_motion_switches_every_animation_off() -> None:
 def test_animations_pause_under_an_overlay() -> None:
     assert re.search(r"\.ovl #app \*[^{]*\{animation-play-state:paused\}", CSS)
     modals = (STATIC / "js" / "modals.js").read_text(encoding="utf-8")
-    assert "setCovered(true)" in modals and "setCovered(!!" in modals
+    assert modals.count("setCovered(true)") == modals.count("setCovered(false)") == 2
 
 
 def test_the_starfield_is_not_drawn_per_frame() -> None:
