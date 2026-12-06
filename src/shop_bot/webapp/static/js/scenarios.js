@@ -42,50 +42,69 @@ const chip = (id, step, i, n, bad) => `<div class="stp${step === 'video' ? ' v' 
   + `<button data-rm aria-label="Убрать шаг ${i + 1}"${n > 1 ? '' : ' disabled'}>×</button>`
   + `<button data-mv="1" aria-label="Шаг ${i + 1} правее"${i < n - 1 ? '' : ' disabled'}>→</button></div></div>`;
 
+const changed = (s, d) => d.title.trim() !== s.title || d.steps.join() !== s.steps.join();
+
+// A scenario nobody played: its name and steps as the draft `d` has them.
+const editable = (s, d, asked) => {
+  const error = problem(d.title, d.steps), bad = noTriesAt(d.steps) - 1;
+  return `<label class="fld">Название<input data-title maxlength="${TITLE_MAX}" value="${esc(d.title)}"></label>`
+    + `<span class="fl" id="stp-l${s.id}">Шаги по порядку</span>`
+    + `<div class="stps" role="group" aria-labelledby="stp-l${s.id}">${d.steps.map((st, i) => chip(s.id, st, i, d.steps.length, i === bad)).join('')}`
+    + `<button class="stp-add" data-add aria-label="Добавить шаг"${d.steps.length < MAX ? '' : ' disabled'}>+ шаг</button></div>`
+    + `<p class="err" role="status">${esc(error)}</p>`
+    + `<button class="btn btn-secondary" data-save${error || !changed(s, d) ? ' disabled' : ''}>Сохранить</button>`
+    + '<div class="two"><button class="btn btn-tertiary" data-copy>Копировать</button>'
+    + `<button class="btn btn-tertiary dng" data-del>${asked ? 'Точно удалить?' : 'Удалить'}</button></div>`;
+};
+const locked = s => `<p class="em"><b>${esc(line(s.steps))}</b></p><p class="em">${stats(s)}</p>`
+  + '<div class="two"><button class="btn btn-tertiary" data-copy>Копировать</button>'
+  + '<p class="hint sc-lock">🔒 есть статистика</p></div>';
+const card = (s, d, asked) => `<div class="sc" data-s="${s.id}"><div class="eh"><h3>${esc(s.title)}</h3>`
+  + `<button class="sw-row" data-en role="switch" aria-checked="${s.enabled}" aria-label="Сценарий включён"><i class="sw${s.enabled ? ' on' : ''}"></i></button></div>`
+  + (s.locked ? locked(s) : `<p class="em">${stats(s)}</p>${editable(s, d, asked)}`) + '</div>';
+
+// The steps after a tap on «+ шаг» or a chip's ← × → (the chip at `i`); null: none of those.
+function stepsAfter(target, steps, i) {
+  const mv = target.closest('[data-mv]');
+  if (target.closest('[data-add]')) return steps.at(-1) === 'video' ? [...steps.slice(0, -1), 'try1', 'video'] : [...steps, 'try1'];
+  if (target.closest('[data-rm]')) return steps.filter((_, k) => k !== i);
+  if (!mv) return null;
+  const out = [...steps], j = i + +mv.dataset.mv;
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+
 // The section's controller: `save(job)` sends a change and redraws the editor from the answer.
 export function scenarios({ save, fail }) {
   const drafts = new Map(); // id -> { title, steps }: unsaved edits survive a redraw of the editor
   let list = [], box = null, asked = 0; // asked: the scenario whose «Удалить» waits for a second tap
-
   const draftOf = s => drafts.get(s.id) || { title: s.title, steps: [...s.steps] };
-  const changed = (s, d) => d.title.trim() !== s.title || d.steps.join() !== s.steps.join();
-
-  const editable = s => {
-    const d = draftOf(s), error = problem(d.title, d.steps);
-    return `<label class="fld">Название<input data-title maxlength="${TITLE_MAX}" value="${esc(d.title)}"></label>`
-      + `<span class="fl" id="stp-l${s.id}">Шаги по порядку</span>`
-      + `<div class="stps" role="group" aria-labelledby="stp-l${s.id}">${d.steps.map((st, i) => chip(s.id, st, i, d.steps.length, i === noTriesAt(d.steps) - 1)).join('')}`
-      + `<button class="stp-add" data-add aria-label="Добавить шаг"${d.steps.length < MAX ? '' : ' disabled'}>+ шаг</button></div>`
-      + `<p class="err" role="status">${esc(error)}</p>`
-      + `<button class="btn btn-secondary" data-save${error || !changed(s, d) ? ' disabled' : ''}>Сохранить</button>`
-      + '<div class="two"><button class="btn btn-tertiary" data-copy>Копировать</button>'
-      + `<button class="btn btn-tertiary dng" data-del>${asked === s.id ? 'Точно удалить?' : 'Удалить'}</button></div>`;
-  };
-  const locked = s => '<div class="two"><button class="btn btn-tertiary" data-copy>Копировать</button>'
-    + '<p class="hint sc-lock">🔒 есть статистика</p></div>';
-
-  const card = s => `<div class="sc" data-s="${s.id}"><div class="eh"><h3>${esc(s.title)}</h3>`
-    + `<button class="sw-row" data-en role="switch" aria-checked="${s.enabled}" aria-label="Сценарий включён"><i class="sw${s.enabled ? ' on' : ''}"></i></button></div>`
-    + (s.locked ? `<p class="em"><b>${esc(line(s.steps))}</b></p>` : '')
-    + `<p class="em">${stats(s)}</p>${s.locked ? locked(s) : editable(s)}</div>`;
+  const send = (job, done) => save(job).then(() => { if (done) toast(done); }).catch(fail);
 
   function paint() {
     if (!box || !box.isConnected) return;
     setHtml(box, '<div class="eh"><h3>Сценарии новичков</h3></div>'
-      + list.map(card).join('') + '<button class="btn btn-secondary" data-new>➕ Новый сценарий</button>');
+      + list.map(s => card(s, draftOf(s), asked === s.id)).join('')
+      + '<button class="btn btn-secondary" data-new>➕ Новый сценарий</button>');
     list.filter(s => !s.locked).forEach(s => {
       const d = draftOf(s), at = $(`[data-s="${s.id}"]`, box);
       d.steps.forEach((step, i) => mountSelect($(`#stp-${s.id}-${i}`, at), {
         options: OPTIONS, value: step, label: `stp-l${s.id}`,
-        onChange: v => { d.steps[i] = v; edit(s, d); },
+        onChange: v => { d.steps[i] = v; drafts.set(s.id, d); paint(); },
       }));
     });
   }
-  function edit(s, d) {
-    drafts.set(s.id, d);
-    paint();
+  // A tap that goes to the server: [job, the toast after it]; null when the tap is not one.
+  function request(target, s, d) {
+    if (target.closest('[data-en]')) return [() => api.admin.editScenario(s.id, { enabled: !s.enabled })];
+    if (target.closest('[data-copy]')) return [() => api.admin.copyScenario(s.id), 'Копия добавлена, она выключена'];
+    if (target.closest('[data-save]')) {
+      const body = { title: d.title.trim(), steps: d.steps };
+      return [() => api.admin.editScenario(s.id, body).then(a => { drafts.delete(s.id); return a; }), 'Сценарий сохранён'];
+    }
+    if (target.closest('[data-del]') && asked === s.id) return [() => api.admin.deleteScenario(s.id), 'Сценарий удалён'];
+    return null;
   }
-  const send = (job, done) => save(job).then(() => { if (done) toast(done); }).catch(fail);
 
   return {
     // Draws the section into `el` (an empty element of the editor) from the editor's state.
@@ -115,24 +134,12 @@ export function scenarios({ save, fail }) {
       }
       const at = e.target.closest('[data-s]'), s = at && list.find(x => x.id === +at.dataset.s);
       if (!s) return true;
-      const d = draftOf(s), i = +(e.target.closest('[data-i]') || at).dataset.i;
-      const mv = e.target.closest('[data-mv]');
-      if (!e.target.closest('[data-del]')) asked = 0;
-      if (e.target.closest('[data-en]')) send(() => api.admin.editScenario(s.id, { enabled: !s.enabled }));
-      else if (e.target.closest('[data-copy]')) send(() => api.admin.copyScenario(s.id), 'Копия добавлена, она выключена');
-      else if (e.target.closest('[data-save]')) {
-        send(() => api.admin.editScenario(s.id, { title: d.title.trim(), steps: d.steps })
-          .then(answer => { drafts.delete(s.id); return answer; }), 'Сценарий сохранён');
-      }
-      else if (e.target.closest('[data-del]')) {
-        if (asked !== s.id) { asked = s.id; paint(); } else send(() => api.admin.deleteScenario(s.id), 'Сценарий удалён');
-      } else if (e.target.closest('[data-add]')) edit(s, { ...d, steps: d.steps.at(-1) === 'video' ? [...d.steps.slice(0, -1), 'try1', 'video'] : [...d.steps, 'try1'] });
-      else if (e.target.closest('[data-rm]')) edit(s, { ...d, steps: d.steps.filter((_, k) => k !== i) });
-      else if (mv) {
-        const steps = [...d.steps], j = i + +mv.dataset.mv;
-        [steps[i], steps[j]] = [steps[j], steps[i]];
-        edit(s, { ...d, steps });
-      }
+      const d = draftOf(s), sent = request(e.target, s, d);
+      const steps = sent ? null : stepsAfter(e.target, d.steps, +(e.target.closest('[data-i]') || at).dataset.i);
+      const tapped = e.target.closest('[data-del]') ? s.id : 0;
+      if (sent) send(...sent);
+      else if (steps) drafts.set(s.id, { ...d, steps });
+      if (asked !== tapped || steps) { asked = tapped; paint(); }
       return true;
     },
   };

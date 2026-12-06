@@ -135,7 +135,7 @@ async def scenarios_json(uow: Uow) -> list[dict[str, object]]:
     """The scenarios as the Mini App's editor shows them: id, title, steps, enabled, started and
     finished (runs of all time), locked (somebody played it: only copied and switched)."""
     totals = await uow.scenarios.totals()
-    found = []
+    found: list[dict[str, object]] = []
     for scenario in await uow.scenarios.scenarios():
         started, finished = totals.get(scenario.id, (0, 0))
         found.append(
