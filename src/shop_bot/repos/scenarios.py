@@ -1,14 +1,20 @@
 """The newbies' scenarios and their runs (db/models/scenarios.py). Times are naive UTC."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.discounts import PersonalDiscount
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.scenarios import NewbieRun, NewbieScenario
+from shop_bot.db.models.shop import PromoUse
 from shop_bot.repos.span import Span
+from shop_bot.repos.stats import PAID_AT, Money, kept
+
+BOUGHT_WITHIN = timedelta(days=7)  # a purchase this soon after the offer counts as its result
 
 
 @dataclass(frozen=True)
@@ -19,6 +25,17 @@ class RunRow:
     step: int
     finished: bool
     last_play_at: datetime
+
+
+@dataclass(frozen=True)
+class OfferRow:
+    """One newbie's offer: whether they bought anything (videos, tries, access) within
+    BOUGHT_WITHIN of it, paid and not refunded, the money of it, and whether the discount was used."""
+
+    scenario_id: int
+    bought: bool
+    money: Money
+    used: bool
 
 
 class ScenarioRepo:
@@ -78,3 +95,46 @@ class ScenarioRepo:
         )
         rows = await self.session.execute(stmt.where(*span.bounds(NewbieRun.started_at)))
         return [RunRow(s, step, done is not None, last) for s, step, done, last in rows]
+
+    async def offers(self, span: Span) -> list[OfferRow]:
+        """The offers made to the runs started in `span`, with what came of each."""
+        stmt = select(NewbieRun.scenario_id, NewbieRun.user_id, NewbieRun.offer_at).where(
+            NewbieRun.offer_at.is_not(None), *span.bounds(NewbieRun.started_at)
+        )
+        runs = (await self.session.execute(stmt)).all()
+        users = [user_id for _, user_id, _ in runs]
+        if not users:
+            return []
+        paid = await self.session.execute(
+            select(Invoice.user_id, Invoice.method, Invoice.stars, Invoice.cents, PAID_AT).where(
+                Invoice.user_id.in_(users), *kept()
+            )
+        )
+        bought: dict[int, list[tuple[datetime, Money]]] = {}
+        for user_id, method, stars, cents, at in paid:
+            money = Money(stars=stars) if method == "stars" else Money()  # "promo": free
+            money = Money(cents=cents) if method in CRYPTO_METHODS else money
+            bought.setdefault(user_id, []).append((at, money))
+        used = set(
+            await self.session.scalars(
+                select(PersonalDiscount.user_id)
+                .join(PromoUse, PromoUse.promo_id == PersonalDiscount.promo_id)
+                .where(PersonalDiscount.user_id.in_(users))
+            )
+        )
+        return [
+            _offer_row(s, u, at, bought.get(u, []), u in used)
+            for s, u, at in runs
+            if at is not None
+        ]
+
+
+def _offer_row(
+    scenario_id: int,
+    user_id: int,
+    offer_at: datetime,
+    paid: list[tuple[datetime, Money]],
+    used: bool,
+) -> OfferRow:
+    after = [money for at, money in paid if offer_at <= at <= offer_at + BOUGHT_WITHIN]
+    return OfferRow(scenario_id, bool(after), sum(after, Money()), used)

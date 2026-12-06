@@ -242,6 +242,18 @@
     "🎉 {name}, видео твоё!": "🎉 {name}, video senin!",
     "🎉 Видео твоё!": "🎉 Video senin!",
     "⏳ Скидка действует до {time} по Москве": "⏳ İndirim Moskova saatiyle {time} tarihine kadar geçerli",
-    "🏷 Личная скидка −{percent}% · осталось {left}": "🏷 Kişisel indirim −%{percent} · kalan {left}"
+    "🏷 Личная скидка −{percent}% · осталось {left}": "🏷 Kişisel indirim −%{percent} · kalan {left}",
+    "на видео · осталось {time}": "videolarda · kalan {time}",
+    "Подарок новичку": "Yeni gelene hediye",
+    "Видео твоё!": "Video senin!",
+    "А ещё — личная скидка на сутки": "Üstelik 24 saatlik kişisel indirim",
+    "на обычные видео": "normal videolarda",
+    "Первая покупка, любое количество": "İlk alışveriş, istediğin kadar",
+    "Осталось": "Kalan",
+    "{n} попыток": "{n} deneme",
+    "По обычной цене": "Normal fiyatına",
+    "Купить видео −{p}%": "Video satın al −%{p}",
+    "Позже": "Sonra",
+    "Личная скидка": "Kişisel indirim"
   }
 }

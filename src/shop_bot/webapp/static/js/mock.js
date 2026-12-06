@@ -34,6 +34,14 @@ let sid = 4;
 const WHO = ['Аня', 'Макс', 'Ира', 'Дима', 'Лера', 'Олег', 'Катя', 'Саша'];
 const WINS = [...Array(10)].map((_, i) => ({ who: WHO[i % WHO.length] + '***', product_name: nameOf([1, 2, 1, 3, 1, 5, 2, 1, 10, 1][i]) }));
 let mockPlayId = 0;
+// The newbie's offer (services/newbie_offer.py): made by the first win of videos; ?offer=1 starts
+// with it running, for the lobby's badge.
+const OFFER_S = 24 * 3600;
+let offerAt = /[?&]offer=1/.test(location.search) ? Date.now() - 19 * 60 * 1000 : 0;
+const offerJson = () => (offerAt ? {
+  percent: 50, left: Math.max(0, OFFER_S - Math.round((Date.now() - offerAt) / 1000)),
+  pack: { count: 5, stars: 5 * M.stars, cents: 5 * M.cents }, videos_url: '',
+} : null);
 
 const total = g => g.prizes.reduce((s, p) => s + p.weight, 0);
 // rarity 0..3 by the place of the prize among the pool's by videos, as the server does it
@@ -59,7 +67,7 @@ const mockState = () => ({
     packs: [1, 5, 10].map(n => ({ count: n, cents: n * M.cents, stars: n * M.stars })),
     methods: ['stars', 'cryptobot'],
   },
-  recent_wins: WINS, admin: true, lang: 'ru', ui: null,
+  recent_wins: WINS, admin: true, lang: 'ru', ui: null, offer: offerJson(),
 });
 
 function mockParams(kind, idx, rarity) {
@@ -85,8 +93,12 @@ function mockPlay(b) {
     play_id: ++mockPlayId, game_id: game.id, tier_id: game.id, order_id: prize.videos ? 100 + mockPlayId : null,
     videos: prize.videos, won_tries: prize.tries, product_name: prize.name, price_cents: prize.price_cents, free,
     tries: M.tries, rarity: prize.rarity, params: mockParams(game.kind, idx, prize.rarity),
-    streak_bonus: 0, streak_days: 0,
+    streak_bonus: 0, streak_days: 0, offer: null,
   };
+  if (prize.videos && !offerAt) {
+    offerAt = Date.now();
+    res.offer = offerJson();
+  }
   M.seen.set(b.request_id, res);
   return res;
 }
