@@ -11,7 +11,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "u7scenarios"
-down_revision = "u5premiumscreens"
+down_revision = "u6sectionvisits"
 branch_labels = None
 depends_on = None
 
