@@ -5,12 +5,12 @@ one per day, and its bars add up to the counter over the same days."""
 
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.shop import User
+from shop_bot.db.models.shop import PromoUse, User
 from shop_bot.db.models.videos import VideoIssue
 from shop_bot.repos.order_lists import issues
 from shop_bot.repos.span import Span
@@ -47,3 +47,17 @@ class DailyRepo:
         """The plays of `StatsListRepo.plays_totals`: (when, free)."""
         stmt = plays_of(select(GamePlay.created_at, GamePlay.free), span, free, game_id)
         return [(at, bool(is_free)) for at, is_free in await self.session.execute(stmt)]
+
+    async def active(self, span: Span) -> list[tuple[int, datetime]]:
+        """The plays and payments of `StatsRepo.active_users`: (who, when)."""
+        played = select(GamePlay.user_id, GamePlay.created_at.label("at")).where(
+            *span.bounds(GamePlay.created_at)
+        )
+        paid = select(Invoice.user_id, PAID_AT).where(*kept(), *span.bounds(PAID_AT))
+        rows = await self.session.execute(union_all(played, paid))
+        return [(int(user_id), at) for user_id, at in rows]
+
+    async def promo_uses(self, span: Span) -> list[datetime]:
+        """When the promo codes of `StatsRepo.promo_uses` were used."""
+        stmt = select(PromoUse.used_at).where(*span.bounds(PromoUse.used_at))
+        return list((await self.session.scalars(stmt)).all())
