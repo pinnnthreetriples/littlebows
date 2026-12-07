@@ -1,5 +1,6 @@
-"""The pictures of «💰 Выручка», «🎬 Видео» and «🎮 Игры»: their numbers are those of the lists
-under them, they follow the filters, and their bars by day add up to the period."""
+"""The pictures over the lists of the statistics (revenue, videos, games, new and active people,
+promo codes): their numbers are those of the lists under them, they follow the filters, and
+their bars by day add up to the period."""
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -9,6 +10,7 @@ from tests.handlers.test_stats_games import open_games, seed_plays
 from tests.handlers.test_stats_games import pick as pick_game
 from tests.handlers.test_stats_money import open_money, seed_payments
 from tests.handlers.test_stats_money import pick as pick_money
+from tests.handlers.test_stats_people import open_list, seed_people
 from tests.handlers.test_stats_videos import open_videos, seed_orders
 
 
@@ -91,3 +93,37 @@ async def test_the_games_bars_split_free_plays_from_plays_on_tries(
     await pick_game(admin, "🎛 Тип", "🎟 За попытки")
     (only,) = drawn[-1].charts
     assert only.label == "За попытки по дням" and sum(only.values) == 3
+
+
+async def test_the_new_people_card_splits_the_tags(
+    admin: Chatter, drawn: list[Card], sessionmaker: async_sessionmaker
+) -> None:
+    await seed_people(sessionmaker)
+    await open_list(admin, "👥 Новые", "7 дней")
+    card = drawn[-1]
+    assert card.badge == "НОВЫЕ"
+    assert _tiles(card) == {"Новые": "2", "С меткой": "1", "Без метки": "1"}
+    assert _rank(card) == {"vk": "1", "без метки": "1"}
+    (chart,) = card.charts
+    assert sum(chart.values) == 2
+
+
+async def test_the_active_card_tells_who_played_paid_and_is_new(
+    admin: Chatter, drawn: list[Card], sessionmaker: async_sessionmaker
+) -> None:
+    await seed_people(sessionmaker)
+    await open_list(admin, "🔥 Активные")
+    tiles = _tiles(drawn[-1])
+    assert tiles == {"Активные": "3", "Играли": "2", "Платили": "2", "Новых": "1"}
+    assert f"\n{tiles['Активные']} человека" in admin.text()
+
+
+async def test_the_promo_card_ranks_the_codes(
+    admin: Chatter, drawn: list[Card], sessionmaker: async_sessionmaker
+) -> None:
+    await seed_people(sessionmaker)
+    await open_list(admin, "🏷 Промокоды", "Всего")
+    card = drawn[-1]
+    assert _tiles(card) == {"Использований": "3", "Людей": "3", "Кодов": "2"}
+    assert _rank(card) == {"SALE": "2", "OTHER": "1"}
+    assert sum(card.charts[0].values) == 2  # the use 50 days ago is before the last 30 days

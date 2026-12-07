@@ -167,12 +167,16 @@ class Nav:
     period_cb: Callable[[str], str]
 
 
-def stats_list(head: str, body: str, nav: Nav, note: str = "") -> Rendered:
+def stats_list(
+    head: str, body: str, nav: Nav, note: str = "", look: BtnSpec | None = None
+) -> Rendered:
     """A list of the statistics: head, numbered lines, a note; the buttons are the pager, the
-    period buttons (two rows, no choice screen) and «⬅️ Назад» to the statistics."""
+    period buttons (two rows, no choice screen), the picture switch `look` and «⬅️ Назад» to the
+    statistics."""
     rows = [
         *pager(nav.page_cb, nav.where),
         *period_rows(nav.period_cb, nav.period),
+        *([[look]] if look else []),
         [cb("⬅️ Назад", adm("stats", value=nav.period))],
     ]
     return panel("\n\n".join(part for part in (head, body, note) if part), rows)

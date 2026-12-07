@@ -20,10 +20,13 @@ from shop_bot.handlers.admin.admin_lists import (
 from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import PERIODS, span_of
+from shop_bot.handlers.admin.stats_people_card import active_card, new_card, promo_card
+from shop_bot.handlers.admin.stats_picture import Frame, dress, frame_of, look_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import ActiveRow, NewUserRow, PromoUseRow
 from shop_bot.repos.span import Span
+from shop_bot.services.cards.model import Card
 from shop_bot.services.render import Rendered
 
 NEW, PROMO, ACTIVE = "st_new", "st_promo", "st_act"
@@ -59,6 +62,7 @@ class Spec:
     legend: str
     count: Callable[[Span], Awaitable[int]]
     page_lines: Callable[[Span, int, ZoneInfo], Awaitable[list[str]]]
+    card: Callable[[Ctx, Frame], Awaitable[Card]]  # the picture over the list
 
 
 async def _screen(ctx: Ctx, data: AdmCb, spec: Spec) -> Rendered:
@@ -74,7 +78,11 @@ async def _screen(ctx: Ctx, data: AdmCb, spec: Spec) -> Rendered:
         lambda p: adm(spec.target, "list", 0, 1, p),
     )
     head = f"{spec.title} 📅 {PERIODS[period]}\n{total} {plural(total, *spec.noun)}"
-    return stats_list(head, numbered(lines, where.offset), nav, spec.legend if lines else "")
+    look = await look_of(ctx, data)
+    note = spec.legend if lines else ""
+    screen = stats_list(head, numbered(lines, where.offset), nav, note, look.button)
+    frame = frame_of(period, datetime.now(UTC), ctx.config.tz)
+    return await dress(look, screen, lambda: spec.card(ctx, frame))
 
 
 @section(NEW)
@@ -84,7 +92,7 @@ async def new_section(ctx: Ctx, data: AdmCb) -> Rendered:
         return [new_line(r, tz) for r in rows]
 
     noun = ("человек", "человека", "человек")
-    spec = Spec(NEW, "👥 Новые", noun, "", ctx.uow.stats.users_in, page)
+    spec = Spec(NEW, "👥 Новые", noun, "", ctx.uow.stats.users_in, page, new_card)
     return await _screen(ctx, data, spec)
 
 
@@ -101,6 +109,7 @@ async def promo_section(ctx: Ctx, data: AdmCb) -> Rendered:
         "",
         ctx.uow.stats.promo_uses,
         page,
+        promo_card,
     )
     return await _screen(ctx, data, spec)
 
@@ -112,5 +121,6 @@ async def active_section(ctx: Ctx, data: AdmCb) -> Rendered:
         return [active_line(r, tz) for r in rows]
 
     noun = ("человек", "человека", "человек")
-    spec = Spec(ACTIVE, "🔥 Активные", noun, ACTIVE_LEGEND, ctx.uow.stats.active_users, page)
+    stats = ctx.uow.stats
+    spec = Spec(ACTIVE, "🔥 Активные", noun, ACTIVE_LEGEND, stats.active_users, page, active_card)
     return await _screen(ctx, data, spec)

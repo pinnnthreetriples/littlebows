@@ -108,7 +108,7 @@ async def test_the_period_is_two_rows_of_buttons_and_stays_through_the_list_and_
     await open_list(admin, "👥 Новые", "7 дней")
     assert "👥 Новые 📅 7 дней" in admin.text()
     periods = ["Сегодня", "Вчера", "✅ 7 дней", "30 дней", "Всего"]
-    assert admin.buttons() == [*periods, "⬅️ Назад", "🏠 Админка"]  # no pager: one page
+    assert admin.buttons() == [*periods, "📄 Текстом", "⬅️ Назад", "🏠 Админка"]  # one page
     await admin.press("30 дней")
     assert "👥 Новые 📅 30 дней" in admin.text() and "✅ 30 дней" in admin.buttons()
     await admin.press("⬅️ Назад")
