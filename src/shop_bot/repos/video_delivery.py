@@ -10,6 +10,7 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue
 from shop_bot.repos.video_delivery_queue import rows_for
 from shop_bot.repos.video_history import UNKNOWN_OUTCOME, retained
+from shop_bot.repos.video_parking import parked
 from shop_bot.repos.video_rate import reserve
 from shop_bot.repos.video_sequence import blocked
 
@@ -46,7 +47,8 @@ class VideoDeliveryRepo:
         due = or_(
             (VideoDelivery.status == "pending")
             & (VideoDelivery.next_attempt_at <= now)
-            & ~blocked(),
+            & ~blocked()
+            & ~parked(),
             (VideoDelivery.status == "sending")
             & (VideoDelivery.started_at < now - timedelta(minutes=5)),
         )
@@ -67,6 +69,7 @@ class VideoDeliveryRepo:
                 VideoDelivery.status == "pending",
                 VideoDelivery.next_attempt_at <= now,
                 ~blocked(),
+                ~parked(),
                 select(Order.id)
                 .where(Order.id == VideoDelivery.order_id, Order.status != "cancelled")
                 .exists(),

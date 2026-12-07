@@ -51,7 +51,7 @@ async def test_a_paid_video_is_forwarded_and_marked_sent(sessionmaker: async_ses
     ("error", "status", "later"),
     [
         (RetryLater(120), "pending", True),
-        (Unreachable("DMs closed"), "pending", True),
+        (Unreachable("DMs closed"), "pending", False),  # parked until they write: no retries
         (SendFailed("boom"), "pending", True),
         (discord_video.AmbiguousSend("timeout"), "uncertain", False),
     ],

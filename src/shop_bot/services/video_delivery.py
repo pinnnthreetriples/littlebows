@@ -9,6 +9,7 @@ from aiogram import Bot
 from aiogram.exceptions import (
     TelegramAPIError,
     TelegramBadRequest,
+    TelegramForbiddenError,
     TelegramNetworkError,
     TelegramRetryAfter,
     TelegramServerError,
@@ -31,6 +32,8 @@ from shop_bot.services.notify import to_admins
 from shop_bot.services.video_media import send as send_video
 
 logger = logging.getLogger(__name__)
+# Telegram's refusals that are about the buyer, not about the source channel or the bot's rights.
+GONE = ("blocked by the user", "user is deactivated", "can't initiate conversation")
 
 
 class DeliveryPending(Notice):
@@ -45,7 +48,9 @@ async def _attempt(uow: Uow, bot: Bot, row: VideoDelivery, user_id: int, token: 
         await _failed(uow, row, token, str(error), max(1, math.ceil(error.retry_after)))
     except AmbiguousSend as error:  # Discord: the request may have gone through
         await _failed(uow, row, token, str(error), 30, uncertain=True)
-    except (Unreachable, SendFailed) as error:  # Discord: DMs closed, or a passing failure
+    except Unreachable as error:  # Discord: the DMs are closed
+        await _park(uow, row, token, user_id, str(error))
+    except SendFailed as error:  # Discord: a passing failure
         await _failed(uow, row, token, str(error), min(3600, 30 * 2 ** min(row.attempts, 7)))
     except (TelegramNetworkError, TelegramServerError, TimeoutError, OSError) as error:
         await _failed(
@@ -60,7 +65,10 @@ async def _attempt(uow: Uow, bot: Bot, row: VideoDelivery, user_id: int, token: 
     except TelegramBadRequest as error:
         await _bad_request(uow, row, token, error)
     except TelegramAPIError as error:
-        await _failed(uow, row, token, str(error), min(3600, 30 * 2 ** min(row.attempts, 7)))
+        if isinstance(error, TelegramForbiddenError) and any(w in str(error) for w in GONE):
+            await _park(uow, row, token, user_id, str(error))
+        else:
+            await _failed(uow, row, token, str(error), min(3600, 30 * 2 ** min(row.attempts, 7)))
     else:
         await _succeeded(uow, row, token, message_id)
     await uow.deliveries.complete(row.order_id)
@@ -71,6 +79,13 @@ def _sender(row: VideoDelivery):
     if row.media_kind == "external":
         return send_external
     return send_discord if row.media_kind == "discord" else send_video
+
+
+async def _park(uow: Uow, row: VideoDelivery, token: str, user_id: int, error: str) -> None:
+    """The buyer blocked the bot: nothing of theirs is tried again until they come back
+    (repos/video_parking.py), and then at once."""
+    await uow.users.mark_blocked([user_id])
+    await _failed(uow, row, token, error)
 
 
 async def _succeeded(uow: Uow, row: VideoDelivery, token: str, message_id: int | None) -> None:

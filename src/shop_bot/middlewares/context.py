@@ -40,9 +40,14 @@ def _settles_payment(event: TelegramObject) -> bool:
 
 
 class ContextMiddleware(BaseMiddleware):
-    def __init__(self, sessionmaker: async_sessionmaker, config: Settings) -> None:
+    def __init__(
+        self, sessionmaker: async_sessionmaker, config: Settings, *, reachable: bool = False
+    ) -> None:
+        """`reachable`: an update of this bot proves its sender has not blocked the shop bot
+        (true for the shop bot itself, not for the Stars bot)."""
         self.sessionmaker = sessionmaker
         self.config = config
+        self.reachable = reachable
 
     async def __call__(self, handler: Handler, event: TelegramObject, data: dict[str, Any]) -> Any:
         user: User | None = data.get("event_from_user")
@@ -56,6 +61,9 @@ class ContextMiddleware(BaseMiddleware):
             data["is_admin"] = is_admin
             data["edit_mode"] = editing
             record = await uow.users.get(user_id) if user is not None else None
+            if self.reachable and record is not None and record.blocked:
+                record.blocked = False  # they are back: their parked videos go out now
+                await uow.commit()
             lang = record.lang if record is not None else None
             if is_admin:  # «🌐 Язык правки» wins for the admin's own screens, not for notices
                 lang = await uow.settings.get(edit_lang_key(user_id)) or lang
