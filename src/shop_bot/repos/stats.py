@@ -72,6 +72,17 @@ class StatsRepo:
             found[kind] = found.get(kind, Money()) + part
         return found
 
+    async def tries_bought(self, span: Span) -> int:
+        """Game tries in the packs paid for in the span: the same payments as the tries line of
+        `revenue` (Stars or dollars, not refunded), each adding its pack size (`item`)."""
+        stmt = select(func.coalesce(func.sum(Invoice.item), 0)).where(
+            *kept(),
+            Invoice.kind == "game_tries",
+            Invoice.method.in_(("stars", *CRYPTO_METHODS)),
+            *span.bounds(PAID_AT),
+        )
+        return await self._count(stmt)
+
     async def refunded_stars(self, span: Span, kind: str | None = None) -> int:
         """Stars Telegram took back (before or after the goods were given), by payment date;
         `kind` narrows it to one kind of goods."""

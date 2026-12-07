@@ -79,6 +79,36 @@ async def test_the_list_holds_the_payments_and_the_sums_leave_refunds_out(
     assert_short(admin)
 
 
+async def test_the_tries_line_says_how_many_were_bought(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    """Packs of 1 and 10 count 11; a refunded pack, a free promo pack and a pending one do not."""
+    await seed_payments(sessionmaker)
+    async with sessionmaker() as s:
+        await add_invoice(s, 2, ago(minutes=3), kind="game_tries", item=10, method="cryptobot")
+        gone = await add_invoice(
+            s, 2, ago(minutes=2), kind="game_tries", item=5, stars=200, stars_charge_id="ch-t"
+        )
+        s.add(
+            StarsPayment(
+                charge_id="ch-t",
+                payload=f"inv-{gone.id}",
+                currency="XTR",
+                total_amount=200,
+                status="refunded",
+                invoice_id=gone.id,
+            )
+        )
+        await add_invoice(s, 2, ago(minutes=2), kind="game_tries", item=5, method="promo")
+        await add_invoice(s, 2, ago(minutes=1), kind="game_tries", item=5, status="pending")
+        await s.commit()
+    await open_money(admin)
+    assert "🍀 Попытки ⭐ 40 💵 $0, куплено 11" in admin.text()
+    await admin.press("📅 Период")
+    await admin.press("Вчера")
+    assert "🍀 Попытки ⭐ 0 💵 $0\n" in admin.text()  # nothing bought: no count
+
+
 async def test_the_kind_choice_filters_the_list(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:

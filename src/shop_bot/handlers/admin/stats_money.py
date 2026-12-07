@@ -46,10 +46,20 @@ def pay_line(row: PayRow, tz: ZoneInfo) -> str:
     return f"💵 {pay_text(pay)} {what} 👤 {person(row.who)} {when(row.at, tz)}"
 
 
-def head_lines(period: str, found: dict[str, Money], refunded: int, totals: Totals) -> list[str]:
-    """The sums of the period by kind of goods, the refunds apart and the number of payments."""
+def goods_line(kind: str, label: str, amount: Money, tries: int) -> str:
+    """«🎬 Видео ⭐ 80 💵 $0»; the tries also say how many were bought: «🍀 Попытки ⭐ 40 💵 $0,
+    куплено 25»."""
+    line = f"{label} {money(amount)}"
+    return f"{line}, куплено {tries}" if kind == "game_tries" and tries else line
+
+
+def head_lines(
+    period: str, found: dict[str, Money], refunded: int, totals: Totals, tries: int = 0
+) -> list[str]:
+    """The sums of the period by kind of goods (with the tries bought), the refunds apart and
+    the number of payments."""
     lines = [f"💰 Выручка 📅 {PERIODS[period]}", f"Всего {money(sum(found.values(), Money()))}"]
-    lines += [f"{label} {money(found.get(kind, Money()))}" for kind, label in GOODS]
+    lines += [goods_line(kind, label, found.get(kind, Money()), tries) for kind, label in GOODS]
     if refunded:
         lines.append(f"↩️ Возвращено Stars (не в выручке) ⭐ {refunded}")
     count = f"{totals.rows} {plural(totals.rows, 'оплата', 'оплаты', 'оплат')}"
@@ -80,9 +90,8 @@ async def _list(found: Listing, look: BtnSpec) -> Rendered:
     totals = await lists.payments_totals(span, KINDS[found.tab])
     where = slice_of(totals.rows, found.page)
     rows = await lists.payments(span, KINDS[found.tab], PER_PAGE, where.offset)
-    head = head_lines(
-        found.period, await stats.revenue(span), await stats.refunded_stars(span), totals
-    )
+    revenue, refunds = await stats.revenue(span), await stats.refunded_stars(span)
+    head = head_lines(found.period, revenue, refunds, totals, await stats.tries_bought(span))
     body = numbered([pay_line(row, ctx.config.tz) for row in rows], where.offset)
     filters = [
         cb(f"🎛 Тип: {TABS[found.tab]}", found.call("kind")),
