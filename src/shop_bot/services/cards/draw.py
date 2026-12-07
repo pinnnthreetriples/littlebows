@@ -20,6 +20,7 @@ HEAD = 116  # logo, title and subtitle
 HERO_H, TILE_H, GAP = 112, 76, 12
 TILE_IN = 12  # css px inside a small tile, on both sides
 PILL, PILL_GAP = 9.5, 6  # the change pill's type size and its distance from the label
+HEIGHTS: dict[type, int] = {Hero: HERO_H, Row: TILE_H, Series: bars.CHART_H}  # css px
 # Telegram refuses a photo whose width and height add up to more than 10000.
 MAX_HEIGHT = 10000 - WIDTH
 
@@ -27,13 +28,9 @@ Draw = ImageDraw.ImageDraw
 
 
 def _block_height(block: Block) -> int:
-    if isinstance(block, Hero):
-        return HERO_H
-    if isinstance(block, Row):
-        return TILE_H
-    if isinstance(block, Series):
-        return bars.CHART_H
-    return bars.rank_height(block)
+    if isinstance(block, Rank):
+        return bars.rank_height(block)
+    return HEIGHTS[type(block)]
 
 
 def height(card: Card) -> int:
@@ -62,14 +59,15 @@ def render(card: Card) -> bytes:
 
 
 def _block(image: Image.Image, block: Block, top: int) -> None:
-    if isinstance(block, Hero):
-        _hero(image, block.tile, top)
-    elif isinstance(block, Row):
-        _tiles(image, block.tiles, top)
-    elif isinstance(block, Series):
-        bars.chart(image, block, top)
-    elif isinstance(block, Rank):
-        bars.rank(image, block, top)
+    match block:
+        case Hero(tile=tile):
+            _hero(image, tile, top)
+        case Row(tiles=tiles):
+            _tiles(image, tiles, top)
+        case Series():
+            bars.chart(image, block, top)
+        case Rank():
+            bars.rank(image, block, top)
 
 
 def _head(draw: Draw, card: Card) -> None:
