@@ -14,13 +14,15 @@ from shop_bot.handlers.admin.admin_lists import (
     source_icon,
     when,
 )
-from shop_bot.handlers.admin.common import panel, section
+from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import OrderCard, VideoItem
+from shop_bot.repos.video_delivery_admin import hurry, uncertain_ids
 from shop_bot.services.errors import Notice
-from shop_bot.services.render import Rendered
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.render import Rendered, Rows
 
 # Telegram takes 4096 characters; what is left after the head is shared by the videos.
 TEXT_LIMIT = 3900
@@ -32,6 +34,11 @@ STATES = {
     "sending": ("📤", "отправляется"),
     "uncertain": ("⚠️", "нужна проверка"),
     "cancelled": ("🚫", "отменено"),
+}
+# The questions asked before the videos that wait for a check are settled, all at once.
+CONFIRMS = {
+    "sent": "Отметить видео «на проверке» как дошедшие? Покупателю они больше не отправятся.",
+    "retry": "Отправить видео «на проверке» ещё раз? Если они уже дошли, покупатель получит дубль.",
 }
 SENT_NOTE = "Время отправки приблизительное: так записано начало отправки."
 
@@ -119,8 +126,51 @@ def card_text(card: OrderCard, tz: ZoneInfo) -> str:
 
 @section("order")
 async def order_section(ctx: Ctx, data: AdmCb) -> Rendered:
+    if data.action in CONFIRMS:
+        return _confirm(data)
+    if data.action in ("sent_ok", "retry_ok", "now"):
+        await _act(ctx, data)
     card = await ctx.uow.order_cards.card(data.item_id)
     if card is None:
         raise Notice("Заказ не найден.")
-    rows = [[cb("⬅️ Назад", parent_cb(data.value, data.page))]]
+    rows = [*action_rows(card, data), [cb("⬅️ Назад", parent_cb(data.value, data.page))]]
     return panel(card_text(card, ctx.config.tz), rows)
+
+
+def action_rows(card: OrderCard, data: AdmCb) -> Rows:
+    """What an admin can do about the videos that did not go out; nothing when all is well."""
+
+    def act(action: str) -> str:
+        return adm("order", action, card.order_id, data.page, data.value)
+
+    rows: Rows = []
+    unsure = sum(1 for item in card.items if item.status == "uncertain")
+    if unsure:
+        rows.append(
+            [cb(f"✅ Дошло · {unsure}", act("sent")), cb(f"🔁 Повторить · {unsure}", act("retry"))]
+        )
+    if any(item.status == "pending" and item.error for item in card.items):
+        rows.append([cb("▶️ Отправить сейчас", act("now"))])
+    return rows
+
+
+def _confirm(data: AdmCb) -> Rendered:
+    def act(action: str) -> str:
+        return adm("order", action, data.item_id, data.page, data.value)
+
+    return panel(
+        CONFIRMS[data.action],
+        [[cb("Подтвердить", act(f"{data.action}_ok"))], [cb("Отмена", act("card"))]],
+    )
+
+
+async def _act(ctx: Ctx, data: AdmCb) -> None:
+    now, session = utc_now(), ctx.uow.session
+    if data.action == "now":
+        await hurry(session, data.item_id, now)
+    else:
+        status = "sent" if data.action == "sent_ok" else "pending"
+        for item_id in await uncertain_ids(session, data.item_id):
+            await ctx.uow.deliveries.resolve(item_id, status, now)
+        await ctx.uow.deliveries.complete(data.item_id)
+    await ctx.uow.commit()

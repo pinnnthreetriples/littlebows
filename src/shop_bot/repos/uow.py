@@ -25,6 +25,7 @@ from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
+from shop_bot.repos.stats_daily import DailyRepo
 from shop_bot.repos.stats_lists import StatsListRepo
 from shop_bot.repos.tariffs import TariffRepo
 from shop_bot.repos.users import UserRepo
@@ -50,6 +51,7 @@ class Uow:
         self.settings = SettingsRepo(session)
         self.stats = StatsRepo(session)
         self.stat_lists = StatsListRepo(session)
+        self.daily = DailyRepo(session)
         self.funnel = FunnelRepo(session)
         self.order_lists = OrderListRepo(session)
         self.order_cards = OrderCardRepo(session)

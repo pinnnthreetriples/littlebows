@@ -61,6 +61,12 @@ class UserRepo:
                 update(User).where(User.id.in_(user_ids)).values(blocked=True)
             )
 
+    async def unblock(self, user_id: int) -> None:
+        """The user can be written to again: their waiting videos go out at once."""
+        await self.session.execute(
+            update(User).where(User.id == user_id, User.blocked.is_(True)).values(blocked=False)
+        )
+
     async def clear_promo(self, user_id: int, code: str | None = None) -> bool:
         """Drops the promo code the user applied (only `code`, when given): True when one was
         dropped. One statement, so of two simultaneous callers only one gets True."""

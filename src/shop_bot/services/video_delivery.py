@@ -9,6 +9,7 @@ from aiogram import Bot
 from aiogram.exceptions import (
     TelegramAPIError,
     TelegramBadRequest,
+    TelegramForbiddenError,
     TelegramNetworkError,
     TelegramRetryAfter,
     TelegramServerError,
@@ -19,6 +20,8 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.redact import mask
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_delivery import UNKNOWN_OUTCOME
+from shop_bot.repos.video_delivery_admin import reminders
+from shop_bot.services.delivery_alert import describe
 from shop_bot.services.discord_video import AmbiguousSend
 from shop_bot.services.discord_video import send as send_discord
 from shop_bot.services.errors import Notice
@@ -31,6 +34,9 @@ from shop_bot.services.notify import to_admins
 from shop_bot.services.video_media import send as send_video
 
 logger = logging.getLogger(__name__)
+# Telegram's refusals that are about the buyer, not about the source channel or the bot's rights.
+STUCK_AFTER = 5  # tries of a request Telegram keeps rejecting before a person is asked
+GONE = ("blocked by the user", "user is deactivated", "can't initiate conversation")
 
 
 class DeliveryPending(Notice):
@@ -44,23 +50,20 @@ async def _attempt(uow: Uow, bot: Bot, row: VideoDelivery, user_id: int, token: 
     except (TelegramRetryAfter, RetryLater) as error:
         await _failed(uow, row, token, str(error), max(1, math.ceil(error.retry_after)))
     except AmbiguousSend as error:  # Discord: the request may have gone through
-        await _failed(uow, row, token, str(error), 30, uncertain=True)
-    except (Unreachable, SendFailed) as error:  # Discord: DMs closed, or a passing failure
+        await _lost(uow, row, token, str(error), idempotent=False)
+    except Unreachable as error:  # Discord: the DMs are closed
+        await _park(uow, row, token, user_id, str(error))
+    except SendFailed as error:  # Discord: a passing failure
         await _failed(uow, row, token, str(error), min(3600, 30 * 2 ** min(row.attempts, 7)))
     except (TelegramNetworkError, TelegramServerError, TimeoutError, OSError) as error:
-        await _failed(
-            uow,
-            row,
-            token,
-            str(error),
-            30,
-            uncertain=not bool(row.file_id or external_slot(row)),
-            ambiguous=bool((row.file_id or external_slot(row)) and row.slot_message_id),
-        )
+        await _lost(uow, row, token, str(error), bool(row.file_id or external_slot(row)))
     except TelegramBadRequest as error:
         await _bad_request(uow, row, token, error)
     except TelegramAPIError as error:
-        await _failed(uow, row, token, str(error), min(3600, 30 * 2 ** min(row.attempts, 7)))
+        if isinstance(error, TelegramForbiddenError) and any(w in str(error) for w in GONE):
+            await _park(uow, row, token, user_id, str(error))
+        else:
+            await _failed(uow, row, token, str(error), min(3600, 30 * 2 ** min(row.attempts, 7)))
     else:
         await _succeeded(uow, row, token, message_id)
     await uow.deliveries.complete(row.order_id)
@@ -71,6 +74,13 @@ def _sender(row: VideoDelivery):
     if row.media_kind == "external":
         return send_external
     return send_discord if row.media_kind == "discord" else send_video
+
+
+async def _park(uow: Uow, row: VideoDelivery, token: str, user_id: int, error: str) -> None:
+    """The buyer blocked the bot: nothing of theirs is tried again until they come back
+    (repos/video_parking.py), and then at once."""
+    await uow.users.mark_blocked([user_id])
+    await _failed(uow, row, token, error)
 
 
 async def _succeeded(uow: Uow, row: VideoDelivery, token: str, message_id: int | None) -> None:
@@ -112,8 +122,20 @@ async def _bad_request(uow: Uow, row: VideoDelivery, token: str, error: Telegram
             next_attempt_at=utc_now() + timedelta(seconds=1),
         )
         await uow.commit()
+    else:  # e.g. the source post is gone: a few tries, then a person decides
+        await _failed(uow, row, token, str(error), 300, stuck=row.attempts >= STUCK_AFTER)
+
+
+async def _lost(uow: Uow, row: VideoDelivery, token: str, error: str, idempotent: bool) -> None:
+    """The answer never came: the video may or may not be in the chat. A slot (a stored file,
+    an external link) is safe to repeat. A copied post is repeated once by itself, a minute later
+    (at worst the buyer gets that video twice); a second lost answer is left to a person."""
+    if idempotent:
+        await _failed(uow, row, token, error, 30, ambiguous=bool(row.slot_message_id))
+    elif row.last_error.startswith(UNKNOWN_OUTCOME):
+        await _failed(uow, row, token, error, uncertain=True)
     else:
-        await _failed(uow, row, token, str(error), 300)
+        await _failed(uow, row, token, error, 60, ambiguous=True)
 
 
 async def _failed(
@@ -124,14 +146,17 @@ async def _failed(
     delay: int = 0,
     uncertain: bool = False,
     ambiguous: bool = False,
+    stuck: bool = False,
 ) -> None:
+    """`uncertain`: the video may have arrived, a person checks. `stuck`: it did not arrive and
+    retries do not help, a person decides. Both stop the retries and let later videos go."""
     ambiguous = uncertain or ambiguous or row.last_error.startswith(UNKNOWN_OUTCOME)
     logger.warning("Video delivery %s: %s", row.id, error)
     await uow.deliveries.finish(
         row.id,
         token,
         proven_unsent=not uncertain and not ambiguous,
-        status="uncertain" if uncertain else "pending",
+        status="uncertain" if uncertain or stuck else "pending",
         last_error=(UNKNOWN_OUTCOME if ambiguous else "") + mask(error)[:450],
         next_attempt_at=utc_now() + timedelta(seconds=delay),
     )
@@ -146,6 +171,7 @@ async def run(uow: Uow, bot: Bot, order_id: int | None = None, item_id: int | No
             continue
         if row.status == "sending":
             if row.started_at is not None and row.started_at < utc_now() - timedelta(minutes=5):
+                # A crash after the request: it most likely went through, so never by itself.
                 await _failed(
                     uow,
                     row,
@@ -168,16 +194,16 @@ async def run(uow: Uow, bot: Bot, order_id: int | None = None, item_id: int | No
 
 
 async def alert(uow: Uow, bot: Bot, config: Settings) -> None:
+    """One message per order: new problems, and every half an hour the videos that still wait
+    for a person (repos/video_delivery_admin.py)."""
     now = utc_now()
-    for row in await uow.deliveries.problems(unalerted=True, now=now):
-        delivered = await to_admins(
-            uow,
-            bot,
-            config,
-            f"⚠️ Доставка видео №{row.id}, заказ №{row.order_id}: {row.status}. "
-            "Проверьте раздел «Видео → Доставка». "
-            "Для спорной отправки сначала проверьте чат покупателя.",
-        )
-        if delivered:
-            row.alerted_at = now
+    due = await uow.deliveries.problems(unalerted=True, now=now)
+    orders: dict[int, list[VideoDelivery]] = {}
+    for row in [*due, *await reminders(uow.session, now)]:
+        orders.setdefault(row.order_id, []).append(row)
+    for order_id, rows in orders.items():
+        text, buttons = await describe(uow, order_id, rows)
+        if await to_admins(uow, bot, config, text, buttons):
+            for row in rows:
+                row.alerted_at = now
         await uow.commit()
