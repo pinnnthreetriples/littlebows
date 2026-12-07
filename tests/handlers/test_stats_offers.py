@@ -12,6 +12,7 @@ from shop_bot.db.models.scenarios import NewbieRun
 from shop_bot.db.models.shop import PromoCode, PromoUse, User
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
+from tests.handlers.stats_data import ago
 
 A_OFFERS = """🎁 Оффер показан 4
 💳 Купили 2 (50%) · ⭐ 80 💵 $2.50
@@ -28,11 +29,10 @@ def _invoice(user_id: int, method: str, at: datetime, stars: int = 0, cents: int
 async def seed_offers(maker: async_sessionmaker) -> None:
     """Scenario А, five newbies an hour ago: 601 bought with the discount (Stars), 602 paid
     dollars without it, 603 bought 8 days after (too late), 604 bought nothing, 605 had no offer."""
-    now = datetime.now(UTC).replace(tzinfo=None)
     async with maker() as session:
         uow = Uow(session)
         scenario = (await uow.scenarios.scenarios())[0]
-        start = now - timedelta(hours=1)
+        start, soon = ago(hours=1), ago(minutes=55)
         for uid in range(601, 606):
             uow.add(User(id=uid, first_name="n"))
             offered = None if uid == 605 else start
@@ -49,11 +49,11 @@ async def seed_offers(maker: async_sessionmaker) -> None:
         uow.add(
             PersonalDiscount(user_id=601, promo_id=promo.id, reason="scenario", granted_at=start)
         )
-        paid = _invoice(601, "stars", start + timedelta(minutes=5), stars=80)
+        paid = _invoice(601, "stars", soon, stars=80)
         uow.add(paid)
         uow.add(_invoice(602, "cryptobot", start + timedelta(days=6), cents=250))
         uow.add(_invoice(603, "stars", start + timedelta(days=8), stars=500))
-        uow.add(_invoice(605, "stars", start + timedelta(minutes=5), stars=900))
+        uow.add(_invoice(605, "stars", soon, stars=900))
         await uow.flush()
         uow.add(PromoUse(promo_id=promo.id, user_id=601, invoice_id=paid.id))
         await uow.commit()

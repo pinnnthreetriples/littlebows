@@ -1,6 +1,6 @@
 """«📊 Статистика» on seeded data: users, revenue by goods and period, videos, plays, promo uses."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -9,11 +9,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import PromoCode, PromoUse, StarsPayment, User
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from tests.handlers.harness import Chatter
-from tests.handlers.stats_data import assert_short
-
-
-def _ago(**delta: float) -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None) - timedelta(**delta)
+from tests.handlers.stats_data import ago, assert_short
 
 
 def _invoice(kind: str, method: str, when: datetime, *, stars=0, cents=0, status="delivered"):
@@ -34,22 +30,22 @@ async def seed(maker: async_sessionmaker) -> None:
     async with maker() as session:
         session.add_all(
             [
-                User(id=1, first_name="Сегодня", created_at=_ago(minutes=1), source="vk"),
-                User(id=2, first_name="Три дня", created_at=_ago(days=3), source="vk"),
-                User(id=3, first_name="Двадцать", created_at=_ago(days=20)),
-                User(id=4, first_name="Давно", created_at=_ago(days=100)),
+                User(id=1, first_name="Сегодня", created_at=ago(minutes=1), source="vk"),
+                User(id=2, first_name="Три дня", created_at=ago(days=3), source="vk"),
+                User(id=3, first_name="Двадцать", created_at=ago(days=20)),
+                User(id=4, first_name="Давно", created_at=ago(days=100)),
             ]
         )
         await session.flush()
         session.add_all(
             [
-                _invoice("video", "stars", _ago(minutes=1), stars=80),
-                _invoice("video", "cryptobot", _ago(days=2), cents=100, status="paid"),
-                _invoice("full_access", "stars", _ago(days=10), stars=500),
-                _invoice("game_tries", "cryptobot", _ago(days=40), cents=250),
-                _invoice("video", "stars", _ago(minutes=2), stars=999, status="refunded"),
-                _invoice("video", "stars", _ago(minutes=3), stars=999, status="pending"),
-                _invoice("video", "promo", _ago(minutes=4), stars=0, cents=0),
+                _invoice("video", "stars", ago(minutes=1), stars=80),
+                _invoice("video", "cryptobot", ago(days=2), cents=100, status="paid"),
+                _invoice("full_access", "stars", ago(days=10), stars=500),
+                _invoice("game_tries", "cryptobot", ago(days=40), cents=250),
+                _invoice("video", "stars", ago(minutes=2), stars=999, status="refunded"),
+                _invoice("video", "stars", ago(minutes=3), stars=999, status="pending"),
+                _invoice("video", "promo", ago(minutes=4), stars=0, cents=0),
             ]
         )
         link = VideoLink(url="https://mega.nz/x")
@@ -58,13 +54,13 @@ async def seed(maker: async_sessionmaker) -> None:
         await session.flush()
         session.add_all(
             [
-                VideoIssue(user_id=1, link_id=link.id, created_at=_ago(minutes=1)),
-                VideoIssue(user_id=2, link_id=link.id, created_at=_ago(days=20)),
-                PromoUse(promo_id=promo.id, user_id=1, used_at=_ago(days=2)),
+                VideoIssue(user_id=1, link_id=link.id, created_at=ago(minutes=1)),
+                VideoIssue(user_id=2, link_id=link.id, created_at=ago(days=20)),
+                PromoUse(promo_id=promo.id, user_id=1, used_at=ago(days=2)),
             ]
         )
         for n, (free, when) in enumerate(
-            [(True, _ago(minutes=1)), (False, _ago(days=2)), (True, _ago(days=2))], start=1
+            [(True, ago(minutes=1)), (False, ago(days=2)), (True, ago(days=2))], start=1
         ):
             session.add(
                 GamePlay(
@@ -148,9 +144,9 @@ async def test_refunded_stars_are_listed_apart_and_left_out_of_the_revenue(
     async with sessionmaker() as session:
         session.add(User(id=1, first_name="Покупатель"))
         await session.flush()
-        gone = _invoice("video", "stars", _ago(minutes=1), stars=160)
+        gone = _invoice("video", "stars", ago(minutes=1), stars=160)
         gone.stars_charge_id = "ch-gone"
-        session.add_all([gone, _invoice("video", "stars", _ago(minutes=2), stars=80)])
+        session.add_all([gone, _invoice("video", "stars", ago(minutes=2), stars=80)])
         await session.flush()
         session.add(
             StarsPayment(
