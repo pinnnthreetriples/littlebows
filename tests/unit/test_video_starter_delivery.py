@@ -30,7 +30,8 @@ async def test_pending_predecessor_blocks_later_slots_even_after_new_purchase(se
             update(VideoDelivery).where(VideoDelivery.id == rows[0].id).values(status="uncertain")
         )
         await uow.commit()
-        assert await uow.deliveries.ids(now) == []
+        # A video that waits for a person holds nothing: the rest of the order goes on.
+        assert await uow.deliveries.ids(now) == [rows[1].id]
         await session.execute(
             update(VideoDelivery).where(VideoDelivery.id == rows[0].id).values(status="sent")
         )

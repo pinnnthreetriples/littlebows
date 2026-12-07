@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
-from shop_bot.repos.video_delivery import VideoDeliveryRepo
+from shop_bot.repos.video_delivery import UNKNOWN_OUTCOME, VideoDeliveryRepo
 from shop_bot.services import fulfil, video_delivery
 from shop_bot.services.lifetime import utc_now
 from tests.unit.stars_fakes import CONFIG, OWNER, row, sent
@@ -83,24 +83,60 @@ async def test_rate_limit_is_retried_only_after_telegram_deadline(sessionmaker):
     assert len(session.attempted) == 1
 
 
-async def test_network_ambiguity_requires_explicit_admin_resolution(sessionmaker):
+async def test_lost_answer_is_repeated_once_and_then_needs_admin_resolution(sessionmaker):
     _, order_id = await queued(sessionmaker, count=1)
     session = FlakySession(lambda m: TelegramNetworkError(m, "response lost"))
     async with sessionmaker() as db:
         uow = Uow(db)
         await video_delivery.run(uow, bot_with(session), order_id)
+        await video_delivery.run(uow, bot_with(session), order_id)  # not before a minute passes
+    first = (await deliveries(sessionmaker))[0]
+    assert first.status == "pending" and first.last_error.startswith(UNKNOWN_OUTCOME)
+    assert len(session.attempted) == 1
+    session.fail_at = 2
+    await make_due(sessionmaker)
+    async with sessionmaker() as db:
+        uow = Uow(db)
+        await video_delivery.run(uow, bot_with(session), order_id)
+        await make_due(sessionmaker)
         await video_delivery.run(uow, bot_with(session), order_id)
         await video_delivery.alert(uow, bot_with(session), CONFIG)
     items = await deliveries(sessionmaker)
     assert items[0].status == "uncertain" and items[0].alerted_at
-    assert len(session.attempted) == 1
+    assert len(session.attempted) == 2
     async with sessionmaker() as db:
         uow = Uow(db)
         assert await uow.deliveries.resolve(items[0].id, "sent", utc_now())
         await uow.deliveries.complete(order_id)
         await uow.commit()
         await video_delivery.run(uow, bot_with(session))
-    assert len(session.attempted) == 1
+    assert len(session.attempted) == 2
+
+
+async def test_one_lost_answer_does_not_stop_the_order(sessionmaker):
+    """Order 157: the connection dropped on one video and the rest never left."""
+    invoice_id, order_id = await queued(sessionmaker, count=3)
+    session = FlakySession(lambda m: TelegramNetworkError(m, "Connection reset by peer"), 2)
+    for _ in range(6):
+        await make_due(sessionmaker)
+        async with sessionmaker() as db:
+            await video_delivery.run(Uow(db), bot_with(session), order_id)
+    assert [i.status for i in await deliveries(sessionmaker)] == ["sent"] * 3
+    assert len(session.attempted) == 4  # the lost one was sent again, once
+    assert (await row(sessionmaker, invoice_id)).status == "delivered"
+
+
+async def test_request_telegram_keeps_rejecting_is_left_to_a_person(sessionmaker):
+    _, order_id = await queued(sessionmaker, count=1)
+    session = FlakySession(lambda m: TelegramBadRequest(m, "message to copy not found"))
+    for attempt in range(1, video_delivery.STUCK_AFTER + 3):
+        session.fail_at = attempt
+        await make_due(sessionmaker)
+        async with sessionmaker() as db:
+            await video_delivery.run(Uow(db), bot_with(session), order_id)
+    item = (await deliveries(sessionmaker))[0]
+    assert item.status == "uncertain" and not item.last_error.startswith(UNKNOWN_OUTCOME)
+    assert len(session.attempted) == video_delivery.STUCK_AFTER
 
 
 async def test_two_workers_send_each_video_once(filedb):

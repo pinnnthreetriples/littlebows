@@ -29,7 +29,8 @@ def blocked():
                 (earlier.order_id == VideoDelivery.order_id)
                 & (earlier.position < VideoDelivery.position),
             ),
-            earlier.status.not_in(("sent", "cancelled")),
+            # "uncertain" waits for a person: the rest of the order must not wait with it.
+            earlier.status.not_in(("sent", "cancelled", "uncertain")),
         )
         .correlate(VideoDelivery)
         .exists()

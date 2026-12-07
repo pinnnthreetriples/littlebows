@@ -112,8 +112,8 @@ async def test_refund_during_copy_releases_only_definitely_unsent_history(
     async with filedb() as db:
         await video_delivery.run(Uow(db), bot_with(FlakySession()), order_id)
     item = (await deliveries(filedb))[0]
-    assert item.status == ("uncertain" if ambiguous else "cancelled")
-    assert await issue_count(filedb) == int(ambiguous)
+    assert item.status == "cancelled"
+    assert await issue_count(filedb) == int(ambiguous)  # it may have arrived: history stays
     if not ambiguous:
         async with filedb() as db:
             assert len(await Uow(db).videos.pick(OWNER, 1)) == 1
