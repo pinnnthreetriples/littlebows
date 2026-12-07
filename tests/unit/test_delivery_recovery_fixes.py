@@ -190,18 +190,19 @@ async def test_uncertain_alert_bypasses_fifty_young_pending(filedb, clock, monke
     alerts = []
 
     async def notify(*args):
-        alerts.append(args[-1])
+        alerts.append(args[3])
         return True
 
     monkeypatch.setattr(video_delivery, "to_admins", notify)
     async with filedb() as db:
         await video_delivery.alert(Uow(db), bot_with(FlakySession()), CONFIG)
-    assert len(alerts) == 1 and "uncertain" in alerts[0]
+    assert len(alerts) == 1 and "нужно ваше решение" in alerts[0]
     assert (await deliveries(filedb))[-1].alerted_at == clock[0]
     clock[0] += timedelta(minutes=11)
     async with filedb() as db:
         await video_delivery.alert(Uow(db), bot_with(FlakySession()), CONFIG)
-    assert len(alerts) == 51
+    # One message for the order, not one per video.
+    assert len(alerts) == 2 and "…и ещё 45" in alerts[1]
 
 
 async def test_release_only_advances_unstarted_reveal_delay(filedb, clock):

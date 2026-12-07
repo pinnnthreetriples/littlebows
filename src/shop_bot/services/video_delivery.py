@@ -20,6 +20,8 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.redact import mask
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_delivery import UNKNOWN_OUTCOME
+from shop_bot.repos.video_delivery_admin import reminders
+from shop_bot.services.delivery_alert import describe
 from shop_bot.services.discord_video import AmbiguousSend
 from shop_bot.services.discord_video import send as send_discord
 from shop_bot.services.errors import Notice
@@ -192,16 +194,16 @@ async def run(uow: Uow, bot: Bot, order_id: int | None = None, item_id: int | No
 
 
 async def alert(uow: Uow, bot: Bot, config: Settings) -> None:
+    """One message per order: new problems, and every half an hour the videos that still wait
+    for a person (repos/video_delivery_admin.py)."""
     now = utc_now()
-    for row in await uow.deliveries.problems(unalerted=True, now=now):
-        delivered = await to_admins(
-            uow,
-            bot,
-            config,
-            f"⚠️ Доставка видео №{row.id}, заказ №{row.order_id}: {row.status}. "
-            "Проверьте раздел «Видео → Доставка». "
-            "Для спорной отправки сначала проверьте чат покупателя.",
-        )
-        if delivered:
-            row.alerted_at = now
+    due = await uow.deliveries.problems(unalerted=True, now=now)
+    orders: dict[int, list[VideoDelivery]] = {}
+    for row in [*due, *await reminders(uow.session, now)]:
+        orders.setdefault(row.order_id, []).append(row)
+    for order_id, rows in orders.items():
+        text, buttons = await describe(uow, order_id, rows)
+        if await to_admins(uow, bot, config, text, buttons):
+            for row in rows:
+                row.alerted_at = now
         await uow.commit()

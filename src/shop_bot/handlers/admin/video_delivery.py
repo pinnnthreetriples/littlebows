@@ -1,8 +1,10 @@
+from shop_bot.handlers.admin.admin_lists import PER_PAGE, order_cb, pager, slice_of
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.delivery_list import STATES
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.repos.video_delivery_admin import problem_count
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import BtnSpec, Rendered, Rows
@@ -25,8 +27,9 @@ async def delivery_panel(ctx: Ctx, data: AdmCb) -> Rendered:
         _state_buttons(counts, ("sent", "pending")),
         _state_buttons(counts, ("sending", "uncertain")),
     ]
-    page = max(1, data.page)
-    problems = await ctx.uow.deliveries.problems(offset=(page - 1) * 10, limit=10)
+    where = slice_of(await problem_count(ctx.uow.session), data.page)
+    problems = await ctx.uow.deliveries.problems(offset=where.offset, limit=PER_PAGE)
+    opened: set[int] = set()
     for row in problems:
         order = await ctx.uow.orders.get(row.order_id)
         buyer = order.user_id if order else "?"
@@ -41,13 +44,13 @@ async def delivery_panel(ctx: Ctx, data: AdmCb) -> Rendered:
                     cb("Повторить", adm("video_delivery", "retry", row.id)),
                 ]
             )
-    rows.append(
-        [
-            cb("←", adm("video_delivery", page=max(1, page - 1))),
-            cb("→", adm("video_delivery", page=page + 1)),
-        ]
-    )
-    rows.append([cb("Обновить", adm("video_delivery", page=page)), cb("Назад", adm("videos"))])
+        elif row.order_id not in opened:  # its actions are on the order's card
+            opened.add(row.order_id)
+            card = order_cb(row.order_id, 1, "delivery_list", "pending")
+            rows.append([cb(f"📦 Заказ №{row.order_id}", card)])
+    rows += pager(lambda n: adm("video_delivery", page=n), where)
+    refresh = cb("Обновить", adm("video_delivery", page=where.page))
+    rows.append([refresh, cb("Назад", adm("videos"))])
     return panel("\n".join(text), rows)
 
 
