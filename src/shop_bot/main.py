@@ -47,8 +47,9 @@ def build_dispatcher(
 ) -> Dispatcher:
     dp = Dispatcher(storage=storage, config=config, stars=stars or StarsBot())
     SLOTS.bind(dp.storage, extract_bot_id(config.bot_token.get_secret_value()))
-    middleware = ContextMiddleware(sessionmaker, config)
+    middleware = ContextMiddleware(sessionmaker, config, reachable=True)
     dp.message.outer_middleware(middleware)
+    dp.my_chat_member.outer_middleware(middleware)
     # AnswerMiddleware first: it wraps ContextMiddleware and answers every widget query once.
     dp.widget_query.outer_middleware(AnswerMiddleware())
     dp.widget_query.outer_middleware(middleware)
