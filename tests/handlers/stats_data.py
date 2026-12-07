@@ -8,19 +8,29 @@ from aiogram.types import InlineKeyboardMarkup
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue, VideoLink
-from tests.handlers.harness import Chatter
+from shop_bot.handlers.admin.stats import midnight
+from tests.handlers.harness import TEST_TOKEN, Chatter
 
 _ids = count(1)
+DAY = timedelta(days=1)
+TZ = Settings(bot_token=TEST_TOKEN).tz  # the shop time of the tests' config
 
 
 def ago(**delta: float) -> datetime:
-    """A moment as the database keeps it: naive UTC."""
-    return datetime.now(UTC).replace(tzinfo=None) - timedelta(**delta)
+    """A moment as the database keeps it: naive UTC. Less than a day back is «earlier today» in
+    the tests, so it is squeezed into the part of the shop's day that has passed: right after
+    midnight `ago(minutes=5)` is still today, and it stays before `ago(minutes=4)`."""
+    now = datetime.now(UTC)
+    back = timedelta(**delta)
+    if back < DAY:
+        back = (now.replace(tzinfo=None) - midnight(now.astimezone(TZ).date(), TZ)) * (back / DAY)
+    return now.replace(tzinfo=None) - back
 
 
 def add_user(
