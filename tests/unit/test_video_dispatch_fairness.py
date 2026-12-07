@@ -14,6 +14,9 @@ from tests.handlers.harness import RecordingSession
 from tests.unit.stars_fakes import CONFIG
 from tests.unit.video_delivery_fakes import bot_with
 
+# Only a guard against a hang: a loaded CI machine takes many seconds over what is instant here.
+PATIENCE = 60
+
 
 async def prepare(maker, buyers):
     async with maker() as db:
@@ -84,7 +87,7 @@ def start(maker, transport, workers=8):
 async def close(stop, task, transport):
     stop.set()
     transport.release.set()
-    await asyncio.wait_for(task, 5)
+    await asyncio.wait_for(task, PATIENCE)
 
 
 async def test_slow_recipient_does_not_hold_up_other_customers(filedb):
@@ -93,7 +96,7 @@ async def test_slow_recipient_does_not_hold_up_other_customers(filedb):
     stop, task = start(filedb, transport, workers=2)
     try:
         # Real time and the production loop: the first HTTP never completes here.
-        await asyncio.wait_for(transport.reached.wait(), 5)
+        await asyncio.wait_for(transport.reached.wait(), PATIENCE)
         assert transport.peak == 2
         stop.set()
         await asyncio.sleep(0)
@@ -114,7 +117,7 @@ async def test_pool_is_bounded_and_stop_does_not_take_more_work(filedb, workers)
     transport = ControlledTelegram(expected=workers, blocked=set(buyers))
     stop, task = start(filedb, transport, workers=workers)
     try:
-        await asyncio.wait_for(transport.reached.wait(), 5)
+        await asyncio.wait_for(transport.reached.wait(), PATIENCE)
         assert transport.peak == workers
         stop.set()
         await asyncio.sleep(0)
@@ -132,7 +135,7 @@ async def test_cancellation_closes_workers_and_keeps_durable_claims(filedb):
     transport = ControlledTelegram(expected=2, blocked={1, 2, 3})
     stop, task = start(filedb, transport, workers=2)
     try:
-        await asyncio.wait_for(transport.reached.wait(), 5)
+        await asyncio.wait_for(transport.reached.wait(), PATIENCE)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -154,7 +157,7 @@ async def test_live_scheduler_preserves_global_and_buyer_budgets(filedb):
     transport = ControlledTelegram(expected=len(buyers))
     stop, task = start(filedb, transport)
     try:
-        await asyncio.wait_for(transport.reached.wait(), 8)
+        await asyncio.wait_for(transport.reached.wait(), PATIENCE)
     finally:
         await close(stop, task, transport)
     times = [when for _, when in transport.requests]
@@ -180,7 +183,7 @@ async def test_retry_wait_and_failure_do_not_stop_other_sessions(filedb):
     transport = LimitedTelegram(expected=3)
     stop, task = start(filedb, transport)
     try:
-        await asyncio.wait_for(transport.reached.wait(), 5)
+        await asyncio.wait_for(transport.reached.wait(), PATIENCE)
     finally:
         await close(stop, task, transport)
     async with filedb() as db:
@@ -204,7 +207,7 @@ async def test_worker_exception_does_not_stop_scheduler(filedb, monkeypatch):
     transport = ControlledTelegram(expected=2)
     stop, task = start(filedb, transport)
     try:
-        await asyncio.wait_for(transport.reached.wait(), 5)
+        await asyncio.wait_for(transport.reached.wait(), PATIENCE)
     finally:
         await close(stop, task, transport)
     assert len(failed) == 1
@@ -226,7 +229,7 @@ async def test_scheduler_recovers_from_temporary_database_read_failure(filedb, m
     transport = ControlledTelegram(expected=1)
     stop, task = start(filedb, transport)
     try:
-        await asyncio.wait_for(transport.reached.wait(), 5)
+        await asyncio.wait_for(transport.reached.wait(), PATIENCE)
     finally:
         await close(stop, task, transport)
     assert failed == [True]
