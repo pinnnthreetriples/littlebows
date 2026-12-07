@@ -1,100 +1,38 @@
 """The picture over «📊 Статистика»: the period's revenue, new, active people and videos with
-their change against the period before (cut at the same time into it), and bars by day for «7 дней», «30 дней» and «Всего»
-(its last 30 days). Every number comes from the same repos/stats.py functions as the buttons
-under it, a day at a time for the bars, so the picture and the buttons cannot disagree."""
+their change against the period before (cut at the same time into it), and bars by day for
+«7 дней», «30 дней» and «Всего» (its last 30 days). Every number comes from the same
+repos/stats.py functions as the buttons under it, and the bars from the same rows
+(repos/stats_daily.py), so the picture and the buttons cannot disagree."""
 
-import asyncio
-import logging
-from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta, tzinfo
+from datetime import UTC, datetime
 
 from shop_bot.handlers.admin.common import section
-from shop_bot.handlers.admin.stats import (
-    DAYS_BACK,
-    PERIODS,
-    midnight,
-    parse_mode,
-    previous_span,
-    span_of,
-    stats_text,
+from shop_bot.handlers.admin.stats import period_of, stats_text
+from shop_bot.handlers.admin.stats_picture import (
+    Frame,
+    dress,
+    frame_of,
+    look_of,
+    money_change,
+    money_value,
 )
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.span import Span
 from shop_bot.repos.stats import Money, StatsRepo
-from shop_bot.services import uploads
-from shop_bot.services.cards.draw import render
-from shop_bot.services.cards.model import Card, Series, Tile, change
-from shop_bot.services.pricing import usd
-from shop_bot.services.render import Media, Rendered
-
-log = logging.getLogger(__name__)
+from shop_bot.services.cards.model import Card, Series, Tile, change, stack
+from shop_bot.services.render import Rendered
+from shop_bot.services.stats_days import count_by_day, sum_by_day
 
 BADGE = "СТАТИСТИКА"
-ALL_DAYS = 30  # «Всего» draws its last 30 days
-# What Telegram takes under a photo, in UTF-16 units (an emoji is two); a longer text goes
-# without the picture rather than being refused with it.
-CAPTION_LIMIT = 1024
-
-
-def money_value(amount: Money) -> str:
-    """«812 Stars · $14.50»; a currency with nothing in it is left out."""
-    parts = [f"{amount.stars} Stars"] if amount.stars else []
-    if amount.cents:
-        parts.append(usd(amount.cents))
-    return " · ".join(parts) or "0"
-
-
-def money_change(now: Money, before: Money | None) -> float | None:
-    """Against the period before, in Stars; in dollars when the shop took no Stars."""
-    if before is None:
-        return None
-    if now.stars or before.stars:
-        return change(now.stars, before.stars)
-    return change(now.cents, before.cents)
-
-
-def chart_days(period: str, today: date) -> tuple[date, ...]:
-    """The days the bars cover: none for «Сегодня» and «Вчера»."""
-    if period in ("today", "yday"):
-        return ()
-    back = DAYS_BACK.get(period, ALL_DAYS - 1)
-    return tuple(today - timedelta(days=n) for n in range(back, -1, -1))
-
-
-def subtitle(period: str, today: date) -> str:
-    """The days under the period's name: «30.11 – 06.12», «06.12»."""
-    if period == "yday":
-        return f"{today - timedelta(days=1):%d.%m}"
-    if period == "all":
-        return f"по дням — последние {ALL_DAYS} дней"
-    first = today - timedelta(days=DAYS_BACK[period])
-    if first == today:
-        return f"{today:%d.%m}"
-    return f"{first:%d.%m} – {today:%d.%m}"
-
-
-def same_time_before(period: str, now: datetime, tz: tzinfo) -> Span | None:
-    """The span the change is counted against: the period before, cut at the same time into it.
-    At 10:00 «Сегодня» is compared with yesterday until 10:00, not with all of yesterday, which
-    would show every morning as a fall. «Вчера» is a whole day and is compared with a whole day."""
-    before = previous_span(period, now, tz)
-    if before is None or before.since is None or period == "yday":
-        return before
-    since = span_of(period, now, tz).since
-    if since is None:
-        return before
-    elapsed = now.astimezone(UTC).replace(tzinfo=None) - since
-    return Span(before.since, before.since + elapsed)
 
 
 async def _revenue(stats: StatsRepo, span: Span) -> Money:
     return sum((await stats.revenue(span)).values(), Money())
 
 
-async def _tiles(ctx: Ctx, period: str, now: datetime) -> tuple[Tile, ...]:
-    stats, tz = ctx.uow.stats, ctx.config.tz
-    span, before = span_of(period, now, tz), same_time_before(period, now, tz)
+async def _tiles(ctx: Ctx, frame: Frame) -> tuple[Tile, ...]:
+    stats, span, before = ctx.uow.stats, frame.span, frame.before
     revenue = await _revenue(stats, span)
     old_revenue = await _revenue(stats, before) if before else None
     counts = []
@@ -110,48 +48,29 @@ async def _tiles(ctx: Ctx, period: str, now: datetime) -> tuple[Tile, ...]:
     )
 
 
-async def _charts(ctx: Ctx, days: tuple[date, ...]) -> tuple[Series, ...]:
+async def _charts(ctx: Ctx, frame: Frame) -> tuple[Series, ...]:
+    days = frame.days
     if not days:
         return ()
-    stats, tz = ctx.uow.stats, ctx.config.tz
-    stars, new = [], []
-    for day in days:
-        span = Span(midnight(day, tz), midnight(day + timedelta(days=1), tz))
-        stars.append((await _revenue(stats, span)).stars)
-        new.append(await stats.users_in(span))
+    daily, span, tz = ctx.uow.daily, frame.chart_span, frame.tz
+    stars = sum_by_day(await daily.paid_stars(span), days, tz)
+    new = count_by_day(await daily.joined(span), days, tz)
     return (
-        Series("Выручка по дням, Stars", days, tuple(stars), f"{sum(stars)} Stars"),
-        Series("Новые по дням", days, tuple(new), str(sum(new)), "mint"),
+        Series("Выручка по дням, Stars", days, stars, f"{sum(stars)} Stars"),
+        Series("Новые по дням", days, new, str(sum(new)), "mint"),
     )
 
 
-async def stats_card(ctx: Ctx, period: str, now: datetime) -> Card:
-    today = now.astimezone(ctx.config.tz).date()
-    tiles = await _tiles(ctx, period, now)
-    charts = await _charts(ctx, chart_days(period, today))
-    return Card(BADGE, PERIODS[period], subtitle(period, today), tiles, charts)
-
-
-async def card_media(card: Card) -> Media:
-    """The card as the screen's picture: drawn and uploaded once for the same numbers."""
-    key = card.key("stats")
-    file_id = uploads.known(key)
-    if file_id is not None:
-        return Media(file_id)
-    return Media(key, upload=await asyncio.to_thread(render, card))
+async def stats_card(ctx: Ctx, frame: Frame) -> Card:
+    tiles = await _tiles(ctx, frame)
+    return frame.card(BADGE, stack(tiles, *await _charts(ctx, frame)))
 
 
 @section("stats")
 async def stats_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    """«📊 Статистика»: the picture with the text and the buttons under it. A picture that
-    cannot be drawn leaves the screen as text, never broken."""
-    period, picture = parse_mode(data.value)
-    screen = await stats_text(ctx, period, picture)
-    if not picture or len(screen.text.encode("utf-16-le")) // 2 > CAPTION_LIMIT:
-        return screen
-    try:
-        media = await card_media(await stats_card(ctx, period, datetime.now(UTC)))
-    except (OSError, ValueError) as error:
-        log.warning("stats: the card was not drawn, the screen goes as text: %s", error)
-        return screen
-    return replace(screen, media=media)
+    """«📊 Статистика»: the picture with the text and the buttons under it."""
+    period = period_of(data.value)
+    look = await look_of(ctx, data)
+    screen = await stats_text(ctx, period, look.button)
+    frame = frame_of(period, datetime.now(UTC), ctx.config.tz)
+    return await dress(look, screen, lambda: stats_card(ctx, frame))

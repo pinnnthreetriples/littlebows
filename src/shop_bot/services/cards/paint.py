@@ -45,6 +45,16 @@ def fit(text: str, name: str, css_size: float, room: int) -> ImageFont.FreeTypeF
     return font(name, fitting(text, name, css_size, room))
 
 
+def clip(text: str, face: ImageFont.FreeTypeFont, room: int) -> str:
+    """`text` cut with «…» where it does not fit in `room` pixels even at the smallest size:
+    a long label never runs into what stands next to it."""
+    if face.getlength(text) <= room:
+        return text
+    while text and face.getlength(text.rstrip() + "…") > room:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
 RADIAL_EDGE = 180  # Image.radial_gradient is 180 at its circle's edge, 255 only in the corners
 
 

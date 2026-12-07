@@ -32,6 +32,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     stats,
     stats_card,
     stats_funnel,
+    stats_funnel_card,
     stats_funnel_people,
     stats_games,
     stats_money,

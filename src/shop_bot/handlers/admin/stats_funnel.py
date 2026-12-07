@@ -1,20 +1,19 @@
-"""«📈 Воронка» of the statistics: the new Telegram users of the period (they pressed /start in
-it) and what they did from then until now, each step as people and a share of those who came,
-with the change against the period before it (services/funnel.py counts it). A button per
-step under the text opens the people behind it (stats_funnel_people.py)."""
+"""The text and buttons of «📈 Воронка» of the statistics: the new Telegram users of the period
+(they pressed /start in it) and what they did from then until now, each step as people and a
+share of those who came, with the change against the period before it (services/funnel.py counts
+it). A button per step under the text opens the people behind it (stats_funnel_people.py); the
+picture over it and the section are in stats_funnel_card.py."""
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 
-from shop_bot.handlers.admin.admin_lists import period_in
-from shop_bot.handlers.admin.common import adm, panel, section
-from shop_bot.handlers.admin.stats import PERIODS, period_rows, previous_span, span_of
+from shop_bot.handlers.admin.common import adm
+from shop_bot.handlers.admin.stats import PERIODS, period_rows
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
-from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.span import Span
-from shop_bot.services.funnel import Funnel, Step, delta, funnel, local_day
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.funnel import Funnel, Step, delta, local_day
+from shop_bot.services.render import BtnSpec, Rows
 from shop_bot.services.seed_data import VISITS_SINCE
 
 FUNNEL = "st_fun"
@@ -151,7 +150,7 @@ def step_rows(period: str, found: Funnel) -> Rows:
     ]
 
 
-async def _tracking(ctx: Ctx, span: Span, previous: Span | None) -> Tracking | None:
+async def tracking_of(ctx: Ctx, span: Span, previous: Span | None) -> Tracking | None:
     """None while the setting is missing: then no note, and the arrows as for other steps."""
     raw = await ctx.uow.settings.get(VISITS_SINCE)
     if not raw:
@@ -163,23 +162,22 @@ async def _tracking(ctx: Ctx, span: Span, previous: Span | None) -> Tracking | N
     )
 
 
-async def _count(ctx: Ctx, span: Span, now: datetime) -> Funnel:
-    today = now.astimezone(ctx.config.tz).date()
-    return funnel(await ctx.uow.funnel.cohort(span), ctx.config.tz, today)
+def funnel_short(period: str, found: Funnel, before: Funnel | None) -> str:
+    """The screen's text when it is too long to go under the picture: the head and what the
+    arrows mean; the steps are on the picture and the buttons."""
+    blocks = [
+        [f"📈 Воронка Telegram 📅 {PERIODS[period]}", HEAD_NOTE],
+        [f"👥 Пришли {found.came}"],
+        legend(period, before),
+    ]
+    return "\n\n".join("\n".join(block) for block in blocks)
 
 
-@section(FUNNEL)
-async def funnel_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    period = period_in(data.value)
-    now = datetime.now(UTC)
-    span = span_of(period, now, ctx.config.tz)
-    found = await _count(ctx, span, now)
-    previous = previous_span(period, now, ctx.config.tz)
-    before = None if previous is None else await _count(ctx, previous, now)
-    rows = [
+def funnel_rows(period: str, found: Funnel, look: BtnSpec) -> Rows:
+    """The step buttons, the periods, «🔄 Обновить» with the picture switch, «⬅️ Назад»."""
+    return [
         *step_rows(period, found),
         *period_rows(lambda key: adm(FUNNEL, value=key), period),
-        [cb("🔄 Обновить", adm(FUNNEL, value=period))],
+        [cb("🔄 Обновить", adm(FUNNEL, value=period)), look],
         [cb("⬅️ Назад", adm("stats", value=period))],
     ]
-    return panel(funnel_text(period, found, before, await _tracking(ctx, span, previous)), rows)
