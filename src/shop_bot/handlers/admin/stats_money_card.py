@@ -34,7 +34,7 @@ def goods_rank(found: dict[str, Money]) -> Rank:
         for kind, _ in GOODS
         if found.get(kind, Money()) != Money()
     )
-    return Rank("По товарам", lines, note=money_value(whole))
+    return Rank("По товарам", lines)  # the whole is the big number above it
 
 
 async def money_card(ctx: Ctx, frame: Frame, kind: str | None) -> Card:

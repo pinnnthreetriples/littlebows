@@ -17,7 +17,7 @@ def games_rank(found: dict[str, int]) -> Rank:
     whole = sum(found.values())
     ordered = sorted(found.items(), key=lambda item: -item[1])
     lines = tuple(Line(title, str(n), share(n, whole)) for title, n in ordered if n)
-    return Rank("По играм", lines, note=str(whole))
+    return Rank("По играм", lines)  # the whole is the big number above it
 
 
 async def games_card(
