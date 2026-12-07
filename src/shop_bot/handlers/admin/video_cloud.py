@@ -42,8 +42,12 @@ async def _credentials(ctx: Ctx) -> tuple[str, str]:
     return found
 
 
-async def _run(bot: Bot, maker: Any, chat_id: int, credentials: tuple[str, str], folder: str):
+async def _settle() -> None:
     await asyncio.sleep(START_DELAY)
+
+
+async def _run(bot: Bot, maker: Any, chat_id: int, credentials: tuple[str, str], folder: str):
+    await _settle()
     try:
         async with MailruCloud(*credentials) as cloud:
             text = (await import_folder(maker, cloud, folder)).text()

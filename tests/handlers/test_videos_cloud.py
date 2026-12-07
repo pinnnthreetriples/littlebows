@@ -25,8 +25,19 @@ async def _account(maker: async_sessionmaker, *, password: str = PASSWORD) -> No
 
 
 @pytest.fixture(autouse=True)
-def quick_start(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(video_cloud, "START_DELAY", 0.2)
+def gate(monkeypatch: pytest.MonkeyPatch) -> asyncio.Event:
+    """The job starts when the test says so, not after a delay: however slow the machine is, the
+    «запущен» screen is on before the report."""
+    opened = asyncio.Event()
+    monkeypatch.setattr(video_cloud, "_settle", opened.wait)
+    return opened
+
+
+async def _finish(gate: asyncio.Event) -> None:
+    """Lets the import run and waits for its report."""
+    gate.set()
+    await asyncio.gather(*video_cloud._tasks)
+    gate.clear()
 
 
 def _report(admin: Chatter) -> str:
@@ -47,7 +58,7 @@ async def _open(admin: Chatter) -> None:
 
 @respx.mock
 async def test_the_folder_is_imported_and_can_be_refreshed(
-    admin: Chatter, sessionmaker: async_sessionmaker
+    admin: Chatter, sessionmaker: async_sessionmaker, gate: asyncio.Event
 ) -> None:
     await _account(sessionmaker)
     fake = FakeCloud({"/Видео": [file("/Видео", "a.mp4"), file("/Видео", "b.mp4")]})
@@ -57,33 +68,33 @@ async def test_the_folder_is_imported_and_can_be_refreshed(
     assert "Пришлите путь к папке" in admin.text()
     await admin.say("Видео/")
     assert "Импорт запущен: папка /Видео" in admin.text()
-    await asyncio.gather(*video_cloud._tasks)
+    await _finish(gate)
     assert "Новых видео: 2" in _report(admin)
     assert sorted(fake.published) == ["/Видео/a.mp4", "/Видео/b.mp4"]
     await admin.press("⬅️ Архив")
     assert "📦 В архиве: 2" in admin.text() and "☁️ Папка Облака: /Видео" in admin.text()
     fake.tree["/Видео"].append(file("/Видео", "c.mp4"))
     await admin.press("🔄 Обновить: /Видео")
-    await asyncio.gather(*video_cloud._tasks)
+    await _finish(gate)
     assert "Новых видео: 1" in _report(admin) and "Уже были: 2" in _report(admin)
 
 
 @respx.mock
 async def test_a_missing_folder_is_reported_to_the_admin(
-    admin: Chatter, sessionmaker: async_sessionmaker
+    admin: Chatter, sessionmaker: async_sessionmaker, gate: asyncio.Event
 ) -> None:
     await _account(sessionmaker)
     FakeCloud({})
     await _open(admin)
     await admin.press(IMPORT)
     await admin.say("Нет")
-    await asyncio.gather(*video_cloud._tasks)
+    await _finish(gate)
     assert "Импорт не удался" in _report(admin) and "нет такой папки" in _report(admin)
 
 
 @respx.mock
 async def test_a_second_import_waits_for_the_first(
-    admin: Chatter, sessionmaker: async_sessionmaker
+    admin: Chatter, sessionmaker: async_sessionmaker, gate: asyncio.Event
 ) -> None:
     await _account(sessionmaker)
     FakeCloud({"/V": [file("/V", "a.mp4")]})
@@ -93,7 +104,7 @@ async def test_a_second_import_waits_for_the_first(
     await admin.press("⬅️ Архив")
     await admin.press("🔄 Обновить: /V")
     assert "Импорт уже идёт" in admin.alerts()[-1]
-    await asyncio.gather(*video_cloud._tasks)
+    await _finish(gate)
 
 
 @pytest.mark.parametrize("password", ["", "  "])
