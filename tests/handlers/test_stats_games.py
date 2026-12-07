@@ -112,6 +112,7 @@ async def test_the_filters_are_buttons_that_open_a_choice_with_the_current_one_t
         "🎛 Тип: Все",
         "🎮 Игра: Все",
         "📅 Период: Сегодня",
+        "📄 Текстом",
         "⬅️ Назад",
         "🏠 Админка",
     ]

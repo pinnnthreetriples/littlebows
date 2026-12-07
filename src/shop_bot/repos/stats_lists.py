@@ -29,20 +29,22 @@ IN_LIST = or_(
 )
 
 
+def plays_of(stmt: Select, span: Span, free: bool | None, game_id: int | None) -> Select:
+    """The plays of the span: free ones, on tries or all, of one game or all."""
+    stmt = stmt.select_from(GamePlay).where(*span.bounds(GamePlay.created_at))
+    if free is not None:
+        stmt = stmt.where(GamePlay.free.is_(free))
+    if game_id is not None:
+        stmt = stmt.where(GamePlay.game_id == game_id)
+    return stmt
+
+
 class StatsListRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    def _plays(self, stmt: Select, span: Span, free: bool | None, game_id: int | None) -> Select:
-        stmt = stmt.select_from(GamePlay).where(*span.bounds(GamePlay.created_at))
-        if free is not None:
-            stmt = stmt.where(GamePlay.free.is_(free))
-        if game_id is not None:
-            stmt = stmt.where(GamePlay.game_id == game_id)
-        return stmt
-
     async def plays_totals(self, span: Span, free: bool | None, game_id: int | None) -> Totals:
-        stmt = self._plays(
+        stmt = plays_of(
             select(func.count(), func.count(distinct(GamePlay.user_id))), span, free, game_id
         )
         plays, people = (await self.session.execute(stmt)).one()
@@ -56,7 +58,7 @@ class StatsListRepo:
         limit: int,
         offset: int,
     ) -> list[PlayRow]:
-        stmt = self._plays(
+        stmt = plays_of(
             select(
                 GamePlay.user_id,
                 User.username,

@@ -22,12 +22,14 @@ from shop_bot.handlers.admin.admin_lists import (
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import GOODS, PERIODS, money, span_of
+from shop_bot.handlers.admin.stats_money_card import money_card
+from shop_bot.handlers.admin.stats_picture import dress, frame_of, look_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import PayRow, Totals
 from shop_bot.repos.stats import Money
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 SECTION = "st_cash"
 SIGNS = {"video": "🎬", "full_access": "💎", "game_tries": "🍀", "premium": "💎"}
@@ -71,7 +73,7 @@ class Listing:
         return adm(SECTION, "list", 0, 1, f"{period or self.period}.{tab or self.tab}")
 
 
-async def _list(found: Listing) -> Rendered:
+async def _list(found: Listing, look: BtnSpec) -> Rendered:
     ctx = found.ctx
     span = span_of(found.period, datetime.now(UTC), ctx.config.tz)
     lists, stats = ctx.uow.stat_lists, ctx.uow.stats
@@ -85,6 +87,7 @@ async def _list(found: Listing) -> Rendered:
     filters = [
         cb(f"🎛 Тип: {TABS[found.tab]}", found.call("kind")),
         cb(f"📅 Период: {PERIODS[found.period]}", found.call("per")),
+        look,
     ]
     buttons: Rows = [
         *pager(lambda n: found.call("list", n), where),
@@ -119,4 +122,11 @@ CHOICES = {"kind": _kind_choice, "per": _period_choice}
 
 @section(SECTION)
 async def money_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    return await CHOICES.get(data.action, _list)(Listing(ctx, data))
+    """A choice of a filter, or the list with its picture (stats_money_card.py)."""
+    found = Listing(ctx, data)
+    if data.action in CHOICES:
+        return await CHOICES[data.action](found)
+    look = await look_of(ctx, data)
+    screen = await _list(found, look.button)
+    frame = frame_of(found.period, datetime.now(UTC), ctx.config.tz)
+    return await dress(look, screen, lambda: money_card(ctx, frame, KINDS[found.tab]))
