@@ -101,3 +101,15 @@ async def test_the_bars_are_the_rows_of_the_counters(sessionmaker: async_session
             stars = sum(amount for _, amount in await uow.daily.paid_stars(span))
             assert stars == sum(m.stars for m in (await uow.stats.revenue(span)).values())
         assert [n for _, n in await uow.daily.paid_stars(week, "game_tries")] == [25]
+
+
+async def test_the_scenarios_go_with_their_picture(admin: Chatter, drawn: list[Card]) -> None:
+    await admin.say("/admin")
+    await admin.press("📊 Статистика")
+    await admin.press("🎬 Сценарии")
+    assert _last(admin) in PHOTO
+    assert drawn[-1].badge == "СЦЕНАРИИ"
+    assert _caption(admin).startswith("🎬 Сценарии новичков 📅 Сегодня")
+    assert ["🔄 Обновить", "📄 Текстом"] in [
+        [b.text for b in row] for row in admin.markup().inline_keyboard
+    ]
