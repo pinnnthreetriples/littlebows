@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from PIL import Image
 
-from shop_bot.handlers.admin.stats_card import (
+from shop_bot.handlers.admin.stats_picture import (
     chart_days,
     money_change,
     money_value,
@@ -17,7 +17,7 @@ from shop_bot.handlers.admin.stats_card import (
 from shop_bot.repos.span import Span
 from shop_bot.repos.stats import Money
 from shop_bot.services.cards.draw import WIDTH, render
-from shop_bot.services.cards.model import Card, Series, Tile, change
+from shop_bot.services.cards.model import Card, Series, Tile, change, stack
 
 TODAY = date(2026, 12, 6)
 TILES = (
@@ -39,9 +39,11 @@ def _size(png: bytes) -> tuple[int, int]:
 
 
 def test_a_card_without_bars_is_shorter_than_one_with_them() -> None:
-    bare = _size(render(Card("СТАТИСТИКА", "Сегодня", "06.12", TILES)))
+    bare = _size(render(Card("СТАТИСТИКА", "Сегодня", "06.12", stack(TILES))))
     series = Series("Новые по дням", _days(7), (5, 8, 3, 12, 6, 7, 5), "46")
-    full = _size(render(Card("СТАТИСТИКА", "7 дней", "30.11 – 06.12", TILES, (series, series))))
+    full = _size(
+        render(Card("СТАТИСТИКА", "7 дней", "30.11 – 06.12", stack(TILES, series, series)))
+    )
     assert bare[0] == full[0] == WIDTH
     assert bare[1] < full[1]
 
@@ -58,13 +60,13 @@ def test_a_card_without_bars_is_shorter_than_one_with_them() -> None:
 def test_any_numbers_are_drawn(values: tuple[int, ...]) -> None:
     series = Series("Выручка по дням, Stars", _days(len(values)), values, "x")
     huge = Tile("Выручка", "999999999 Stars · $9999999.99", 123456.0)
-    assert _size(render(Card("СТАТИСТИКА", "30 дней", "", (huge,), (series,))))[0] == WIDTH
+    assert _size(render(Card("СТАТИСТИКА", "30 дней", "", stack((huge,), series))))[0] == WIDTH
 
 
 def test_the_same_numbers_give_the_same_key() -> None:
-    card = Card("СТАТИСТИКА", "Сегодня", "06.12", TILES)
-    assert card.key("stats") == Card("СТАТИСТИКА", "Сегодня", "06.12", TILES).key("stats")
-    assert card.key("stats") != Card("СТАТИСТИКА", "Вчера", "05.12", TILES).key("stats")
+    card = Card("СТАТИСТИКА", "Сегодня", "06.12", stack(TILES))
+    assert card.key("stats") == Card("СТАТИСТИКА", "Сегодня", "06.12", stack(TILES)).key("stats")
+    assert card.key("stats") != Card("СТАТИСТИКА", "Вчера", "05.12", stack(TILES)).key("stats")
     assert card.key("stats").startswith("stats:")
 
 
@@ -116,7 +118,7 @@ def test_today_is_compared_with_yesterday_until_the_same_hour() -> None:
 
 def test_a_card_with_only_the_big_number_and_a_mint_series() -> None:
     series = Series("Новые по дням", _days(3), (1, 0, 2), "3", tone="mint")
-    one = _size(render(Card("СТАТИСТИКА", "Вчера", "05.12", TILES[:1], (series,))))
+    one = _size(render(Card("СТАТИСТИКА", "Вчера", "05.12", stack(TILES[:1], series))))
     assert one[0] == WIDTH
 
 
@@ -127,4 +129,4 @@ def test_three_digit_changes_still_fit_the_small_tiles() -> None:
         Tile("Активные", "1", -100.0),
         Tile("Видео", "1", 120.0),
     )
-    assert _size(render(Card("СТАТИСТИКА", "Сегодня", "06.12", wide)))[0] == WIDTH
+    assert _size(render(Card("СТАТИСТИКА", "Сегодня", "06.12", stack(wide))))[0] == WIDTH

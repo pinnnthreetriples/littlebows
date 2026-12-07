@@ -1,7 +1,6 @@
 """«📊 Статистика» with its picture: drawn from the same numbers as the buttons, uploaded once
 for the same numbers, switched to text and back, and text when the picture cannot be drawn."""
 
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -9,33 +8,12 @@ import pytest
 from aiogram.types import BufferedInputFile
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.handlers.admin import stats_card
-from shop_bot.services import uploads
+from shop_bot.handlers.admin import stats_picture
 from shop_bot.services.cards.model import Card
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import add_invoice, add_user
 
 SCREEN_CALLS = {"SendPhoto", "EditMessageMedia", "SendMessage", "EditMessageText"}
-
-
-@pytest.fixture(autouse=True)
-def _fresh_uploads() -> Iterator[None]:
-    uploads.forget_all()
-    yield
-    uploads.forget_all()
-
-
-@pytest.fixture
-def drawn(monkeypatch: pytest.MonkeyPatch) -> list[Card]:
-    """The cards the screen asked to draw; the drawing itself is tested in tests/unit."""
-    cards: list[Card] = []
-
-    def fake_render(card: Card) -> bytes:
-        cards.append(card)
-        return b"png"
-
-    monkeypatch.setattr(stats_card, "render", fake_render)
-    return cards
 
 
 def _last_screen(admin: Chatter) -> Any:
@@ -92,7 +70,7 @@ async def test_a_picture_that_cannot_be_drawn_leaves_the_text(
     def broken(_card: Card) -> bytes:
         raise OSError("no font")
 
-    monkeypatch.setattr(stats_card, "render", broken)
+    monkeypatch.setattr(stats_picture, "render", broken)
     await _open(admin)
     assert type(_last_screen(admin)).__name__ == "EditMessageText"  # the menu's text, edited
     assert admin.text().startswith("📊 Статистика")
@@ -125,16 +103,16 @@ async def test_bars_of_a_long_period_and_of_all_time(admin: Chatter, drawn: list
     assert len(drawn[-1].charts[0].days) == 30
     await admin.press("Всего")
     card = drawn[-1]
-    assert len(card.charts[0].days) == stats_card.ALL_DAYS
+    assert len(card.charts[0].days) == stats_picture.ALL_DAYS
     assert all(tile.change is None for tile in card.tiles)  # nothing before all time
     today = card.charts[0].days[-1]
-    assert card.charts[0].days[0] == today - timedelta(days=stats_card.ALL_DAYS - 1)
+    assert card.charts[0].days[0] == today - timedelta(days=stats_picture.ALL_DAYS - 1)
 
 
 async def test_a_text_too_long_for_a_caption_goes_without_the_picture(
     admin: Chatter, drawn: list[Card], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(stats_card, "CAPTION_LIMIT", 10)
+    monkeypatch.setattr(stats_picture, "CAPTION_LIMIT", 10)
     await _open(admin)
     assert type(_last_screen(admin)).__name__ == "EditMessageText"
     assert drawn == []

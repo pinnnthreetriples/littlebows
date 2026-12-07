@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 
 import pytest
 from aiogram import Bot
@@ -7,9 +7,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.fsm_storage import DbStorage
-from shop_bot.handlers.admin import broadcast
+from shop_bot.handlers.admin import broadcast, stats_picture
 from shop_bot.main import build_dispatcher
 from shop_bot.repos.uow import Uow
+from shop_bot.services import uploads
+from shop_bot.services.cards.model import Card
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, RecordingSession
 
 
@@ -55,3 +57,19 @@ async def admin(dp, bot: Bot, sessionmaker: async_sessionmaker) -> Chatter:
         await uow.commit()
     assert isinstance(bot.session, RecordingSession)
     return Chatter(dp, bot, bot.session, ADMIN_ID)
+
+
+@pytest.fixture(autouse=True)
+def drawn(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Card]]:
+    """The cards the statistics screens asked to draw. The drawing is tested in tests/unit; here
+    it is a stub, so a screen test stays quick. No picture is remembered from another test."""
+    cards: list[Card] = []
+
+    def fake_render(card: Card) -> bytes:
+        cards.append(card)
+        return b"png"
+
+    monkeypatch.setattr(stats_picture, "render", fake_render)
+    uploads.forget_all()
+    yield cards
+    uploads.forget_all()
