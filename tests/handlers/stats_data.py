@@ -3,7 +3,6 @@ make the data the way the bot does (an order with its video issues, an invoice, 
 
 from datetime import UTC, datetime, timedelta
 from itertools import count
-from zoneinfo import ZoneInfo
 
 from aiogram.types import InlineKeyboardMarkup
 from sqlalchemy import text
@@ -16,24 +15,22 @@ from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.handlers.admin.stats import midnight
-from tests.handlers.harness import Chatter
-
-SHOP_TZ = ZoneInfo(Settings.model_fields["timezone"].default)
+from tests.handlers.harness import TEST_TOKEN, Chatter
 
 _ids = count(1)
+DAY = timedelta(days=1)
+TZ = Settings(bot_token=TEST_TOKEN).tz  # the shop time of the tests' config
 
 
 def ago(**delta: float) -> datetime:
-    """A moment as the database keeps it: naive UTC."""
-    return datetime.now(UTC).replace(tzinfo=None) - timedelta(**delta)
-
-
-def earlier_today(hours: float = 1) -> datetime:
-    """`hours` ago, but not before the shop's midnight: a moment «Сегодня» counts at any hour of
-    the day, the first hour after midnight in Moscow too."""
+    """A moment as the database keeps it: naive UTC. Less than a day back is «earlier today» in
+    the tests, so it is squeezed into the part of the shop's day that has passed: right after
+    midnight `ago(minutes=5)` is still today, and it stays before `ago(minutes=4)`."""
     now = datetime.now(UTC)
-    today = now.astimezone(SHOP_TZ).date()
-    return max(now.replace(tzinfo=None) - timedelta(hours=hours), midnight(today, SHOP_TZ))
+    back = timedelta(**delta)
+    if back < DAY:
+        back = (now.replace(tzinfo=None) - midnight(now.astimezone(TZ).date(), TZ)) * (back / DAY)
+    return now.replace(tzinfo=None) - back
 
 
 def add_user(

@@ -9,7 +9,7 @@ from shop_bot.db.models.scenarios import NewbieRun
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
-from tests.handlers.stats_data import assert_short, earlier_today
+from tests.handlers.stats_data import ago, assert_short
 from tests.unit.starter_fakes import STARTER, setup
 
 A_BLOCK = """🅰 Сценарий А · включён
@@ -39,7 +39,7 @@ async def seed_runs(maker: async_sessionmaker) -> None:
                     user_id=uid,
                     scenario_id=scenario.id,
                     step=step,
-                    started_at=earlier_today(),
+                    started_at=ago(hours=1),
                     last_play_at=last,
                     finished_at=done,
                 )
