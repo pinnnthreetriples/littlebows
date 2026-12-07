@@ -87,6 +87,7 @@ async def test_the_kind_choice_filters_the_list(
     assert admin.buttons() == [
         "🎛 Тип: Все",
         "📅 Период: Сегодня",
+        "📄 Текстом",
         "⬅️ Назад",
         "🏠 Админка",
     ]

@@ -23,11 +23,13 @@ from shop_bot.handlers.admin.admin_lists import (
 from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import PERIODS, span_of
+from shop_bot.handlers.admin.stats_picture import dress, frame_of, look_of
+from shop_bot.handlers.admin.stats_videos_card import videos_card
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import Totals
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 SECTION = "st_vid"
 # The source filter: its name and the order source it picks (None: all).
@@ -74,11 +76,11 @@ class Listing:
         return adm(SECTION, action, 0, page or self.page, value or self.value)
 
 
-def _list(found: Listing) -> Rendered:
+def _list(found: Listing, look: BtnSpec) -> Rendered:
     orders = order_buttons(found.rows, found.where, SECTION, found.value)
     rows: Rows = [
         *pager(lambda n: found.call("list", n), found.where),
-        *([[cb("🔍 Подробно", found.call("detail"))]] if orders else []),
+        [*([cb("🔍 Подробно", found.call("detail"))] if orders else []), look],
         [
             cb(f"🎛 Источник: {FILTERS[found.kind]}", found.call("src")),
             cb(f"📅 Период: {PERIODS[found.period]}", found.call("per")),
@@ -128,4 +130,9 @@ async def videos_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action in CHOICES:  # a choice needs no rows
         return CHOICES[data.action](found)
     await found.load()
-    return (_detail if data.action == "detail" else _list)(found)
+    if data.action == "detail":
+        return _detail(found)
+    look = await look_of(ctx, data)
+    frame = frame_of(found.period, datetime.now(UTC), ctx.config.tz)
+    source = SOURCES[found.kind]
+    return await dress(look, _list(found, look.button), lambda: videos_card(ctx, frame, source))

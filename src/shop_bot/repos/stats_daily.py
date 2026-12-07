@@ -8,10 +8,14 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import User
+from shop_bot.db.models.videos import VideoIssue
+from shop_bot.repos.order_lists import issues
 from shop_bot.repos.span import Span
 from shop_bot.repos.stats import PAID_AT, kept
+from shop_bot.repos.stats_lists import plays_of
 
 
 class DailyRepo:
@@ -31,3 +35,15 @@ class DailyRepo:
         if kind is not None:
             stmt = stmt.where(Invoice.kind == kind)
         return [(at, int(stars or 0)) for at, stars in await self.session.execute(stmt)]
+
+    async def issued(self, span: Span, source: str | None = None) -> list[datetime]:
+        """When the videos of `OrderListRepo.issued_totals` were handed out."""
+        stmt = issues(select(VideoIssue.created_at), span, source)
+        return list((await self.session.scalars(stmt)).all())
+
+    async def plays(
+        self, span: Span, free: bool | None = None, game_id: int | None = None
+    ) -> list[tuple[datetime, bool]]:
+        """The plays of `StatsListRepo.plays_totals`: (when, free)."""
+        stmt = plays_of(select(GamePlay.created_at, GamePlay.free), span, free, game_id)
+        return [(at, bool(is_free)) for at, is_free in await self.session.execute(stmt)]
