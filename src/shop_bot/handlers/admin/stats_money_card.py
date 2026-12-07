@@ -1,6 +1,7 @@
 """The picture over «💰 Выручка»: the revenue of the period (of the chosen goods) with its change,
-the payments and the payers, the Stars refunded, the revenue by goods when all goods are shown,
-and the Stars by day. The numbers are those of the text (repos/stats.py, repos/stats_lists.py)."""
+the payments and the payers, the Stars refunded (the tries bought instead when only tries are
+shown: the refunds are in the text), the revenue by goods when all goods are shown, and the Stars
+by day. The numbers are those of the text (repos/stats.py, repos/stats_lists.py)."""
 
 from shop_bot.handlers.admin.stats import GOODS
 from shop_bot.handlers.admin.stats_picture import Frame, money_change, money_value
@@ -50,10 +51,20 @@ async def money_card(ctx: Ctx, frame: Frame, kind: str | None) -> Card:
         Tile("Выручка", money_value(revenue), money_change(revenue, _old(old, kind))),
         Tile("Оплат", str(totals.rows), change(totals.rows, was.rows if was else None)),
         Tile("Платили", str(totals.people), change(totals.people, was.people if was else None)),
-        Tile("Возврат", f"{await stats.refunded_stars(span, kind)} Stars"),
+        await _last_tile(ctx, frame, kind),
     )
     rest = (goods_rank(found),) if kind is None and revenue != Money() else ()
     return frame.card(BADGE, stack(tiles, *rest, *await _chart(ctx, frame, kind)))
+
+
+async def _last_tile(ctx: Ctx, frame: Frame, kind: str | None) -> Tile:
+    """The tries bought, with their change, when only tries are shown; else the Stars refunded."""
+    stats = ctx.uow.stats
+    if kind != "game_tries":
+        return Tile("Возврат", f"{await stats.refunded_stars(frame.span, kind)} Stars")
+    bought = await stats.tries_bought(frame.span)
+    was = await stats.tries_bought(frame.before) if frame.before else None
+    return Tile("Куплено попыток", str(bought), change(bought, was))
 
 
 def _old(found: dict[str, Money] | None, kind: str | None) -> Money | None:

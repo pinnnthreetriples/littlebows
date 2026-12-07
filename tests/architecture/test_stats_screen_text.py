@@ -85,9 +85,10 @@ def heads() -> list[str]:
     for period in PERIODS:
         totals = Totals(124, 87, 38)
         sums = {"video": Money(3000, 8000), "full_access": Money(1000, 3000)}
+        sums["game_tries"] = Money(500, 0)
         found += [
             stats_games.head_of(period, totals),
-            "\n".join(stats_money.head_lines(period, sums, 160, totals)),
+            "\n".join(stats_money.head_lines(period, sums, 160, totals, 25)),
             "\n".join(stats_money.head_lines(period, {}, 0, Totals())),
             *(delivery_list.head_of(status, totals) for status in delivery_list.STATES),
             period_line(period, 12, Money(4500, 12000)),
@@ -149,8 +150,8 @@ def test_a_full_page_of_the_longest_lines_fits_a_telegram_message() -> None:
         stats_people.new_line(NewUserRow(LONG, AT, "s" * 64), TZ),
         stats_people.promo_line(PromoUseRow(LONG, AT, "P" * 32), TZ),
     ]
-    sums = {"video": Money(99999, 99999), "full_access": Money(99999, 99999)}
-    head = "\n".join(stats_money.head_lines("d30", sums, 99999, Totals(999, 999, 999)))
+    sums = {kind: Money(99999, 99999) for kind in ("video", "full_access", "game_tries")}
+    head = "\n".join(stats_money.head_lines("d30", sums, 99999, Totals(999, 999, 999), 99999))
     for line in lines:
         page = "\n".join(f"{n}. {line}" for n in range(1, PER_PAGE + 1))
         assert len(f"{head}\n\n{page}\n\n{stats_games.LEGEND}") <= TELEGRAM_LIMIT, line

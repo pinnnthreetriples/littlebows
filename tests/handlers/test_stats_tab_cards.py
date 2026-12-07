@@ -40,7 +40,9 @@ async def test_the_revenue_card_is_the_list_s_numbers(
     }
     await pick_money(admin, "🎛 Тип", "🍀 Попытки")
     card = drawn[-1]
-    assert _tiles(card)["Выручка"] == "40 Stars" and card.ranks == ()
+    tiles = _tiles(card)
+    assert tiles["Выручка"] == "40 Stars" and card.ranks == ()
+    assert tiles["Куплено попыток"] == "1" and "Возврат" not in tiles
 
 
 async def test_the_revenue_bars_add_up_to_the_week(
