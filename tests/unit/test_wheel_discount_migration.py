@@ -72,8 +72,7 @@ async def test_a_seeded_base_keeps_every_prize_and_setting_and_gets_the_screen(
     db = await _seeded_before(tmp_path)
     prizes, settings = _rows(db, PRIZES), _rows(db, "SELECT * FROM settings ORDER BY 1")
     await asyncio.to_thread(_migrate, _url(db), THIS)
-    await asyncio.to_thread(_migrate, _url(db), "head")
-    await asyncio.to_thread(_migrate, _url(db), "head")  # a second run changes nothing
+    await asyncio.to_thread(_migrate, _url(db), THIS)  # a second run changes nothing
     assert _rows(db, PRIZES) == prizes  # the owner's wheel as it was: no sector added or reweighed
     assert _rows(db, "SELECT * FROM settings ORDER BY 1") == settings
     assert _rows(db, "SELECT DISTINCT discount_pct FROM game_prizes") == [(0,)]

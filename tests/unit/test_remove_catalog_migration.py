@@ -158,9 +158,10 @@ async def test_downgrade_brings_the_schema_back_with_empty_prizes(tmp_path: Path
 
 async def test_a_fresh_database_has_the_default_prizes(tmp_path: Path) -> None:
     """The luck zone migration gives the games their default prize pools (and drops the free
-    prize column), and the scenarios migration adds the try prizes of the wheel and mines; they
-    have tests of their own."""
+    prize column), the scenarios migration adds the try prizes of the wheel and mines, and the
+    wheel's two discount sectors come last (it has «5 видео» already); they have tests of their
+    own."""
     db = tmp_path / "fresh.db"
     await upgrade(f"sqlite+aiosqlite:///{db}")
     assert "free_videos" not in _columns(db, "games")
-    assert _rows(db, "SELECT COUNT(*) FROM game_prizes") == [(18 + 4,)]
+    assert _rows(db, "SELECT COUNT(*) FROM game_prizes") == [(18 + 4 + 2,)]
