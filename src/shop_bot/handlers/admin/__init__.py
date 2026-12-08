@@ -29,6 +29,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     screen_media,
     screens,
     settings,
+    stars_pool,
     stats,
     stats_card,
     stats_funnel,

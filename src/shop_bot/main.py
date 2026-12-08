@@ -60,9 +60,11 @@ def build_dispatcher(
     return dp
 
 
-def build_stars_dispatcher(config: Settings, sessionmaker, shop_bot: Bot) -> Dispatcher:
+def build_stars_dispatcher(
+    config: Settings, sessionmaker, shop_bot: Bot, stars: StarsBot | None = None
+) -> Dispatcher:
     """Its own dispatcher, so stars-bot updates never reach the shop screens."""
-    dp = Dispatcher(config=config, shop_bot=shop_bot)
+    dp = Dispatcher(config=config, shop_bot=shop_bot, stars=stars)
     middleware = ContextMiddleware(sessionmaker, config)
     dp.message.outer_middleware(middleware)
     dp.pre_checkout_query.outer_middleware(middleware)
@@ -82,9 +84,10 @@ def build_stars(config: Settings, sessionmaker, shop_bot: Bot) -> StarsBot:
     """The holder of the Stars bot; each bot it gets listens through a dispatcher of its own."""
 
     def poll(bot: Bot) -> Coroutine[Any, Any, None]:
-        return poll_stars(build_stars_dispatcher(config, sessionmaker, shop_bot), bot)
+        return poll_stars(build_stars_dispatcher(config, sessionmaker, shop_bot, stars), bot)
 
-    return StarsBot(poll)
+    stars = StarsBot(poll)
+    return stars
 
 
 async def stars_token(config: Settings, sessionmaker) -> str:

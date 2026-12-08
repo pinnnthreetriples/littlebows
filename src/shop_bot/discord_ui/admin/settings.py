@@ -28,7 +28,7 @@ from shop_bot.services.mailru_cloud import LOGIN_KEY, PASSWORD_KEY
 from shop_bot.services.render import Rendered
 
 log = logging.getLogger(__name__)
-STARS_BOT = adm("settings", "stars_bot")
+STARS_ONLY = (adm("settings", "stars_bot"), adm("starspool"))
 
 # `ask` of the Telegram section leaves a pending input: the modal asks for it.
 asection("cloud")(SECTIONS["cloud"])
@@ -45,7 +45,7 @@ async def settings(tg: TgCtx, data: AdmCb) -> Reply:
         shown = {"default": await tg.uow.settings.get(option.key), "title": option.label}
         await tg.put(admin_input={**pending, **shown})
     elif isinstance(reply, Rendered):  # the Stars bot is not a Discord matter
-        reply.rows = [[b for b in row if b.callback != STARS_BOT] for row in reply.rows]
+        reply.rows = [[b for b in row if b.callback not in STARS_ONLY] for row in reply.rows]
     return reply
 
 

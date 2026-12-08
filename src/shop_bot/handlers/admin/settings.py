@@ -120,6 +120,7 @@ def _stars_rows(ctx: Ctx, username: str | None) -> Rows:
     rows: Rows = []
     if admins.is_main(ctx.config, ctx.user_id):  # звёзды уходят на этого бота
         rows.append([cb(label, adm("settings", "stars_bot"))])
+        rows.append([cb("🔄 Обойма ботов для звёзд", adm("starspool"))])
     if username:
         link = normalize_url(f"@{username}")
         rows.append([BtnSpec(text=f"➡️ Перейти в @{username}", url=link)])
