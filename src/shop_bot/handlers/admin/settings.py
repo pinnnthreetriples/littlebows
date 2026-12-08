@@ -17,7 +17,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import admins
+from shop_bot.services import admins, stars_pool
 from shop_bot.services.actions import normalize_url, valid_url
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor
@@ -120,6 +120,7 @@ def _stars_rows(ctx: Ctx, username: str | None) -> Rows:
     rows: Rows = []
     if admins.is_main(ctx.config, ctx.user_id):  # звёзды уходят на этого бота
         rows.append([cb(label, adm("settings", "stars_bot"))])
+        rows.append([cb("🔄 Обойма ботов для звёзд", adm("starspool"))])
     if username:
         link = normalize_url(f"@{username}")
         rows.append([BtnSpec(text=f"➡️ Перейти в @{username}", url=link)])
@@ -277,6 +278,7 @@ async def on_stars_token(message: Message, ctx: Ctx, payload: dict[str, Any]) ->
         await switch(ctx.uow, ctx.stars, bot)
     except Notice as notice:
         raise Notice(f"{warning}{notice}") from notice
+    await stars_pool.remove(ctx.uow, bot.id)  # it takes payments now: no longer a spare
     await finish_input(ctx)
     note = f"✅ Бот для оплаты звёздами подключён.\n\n{warning}"
     await show(message, await group_panel(ctx, "pay", note), ctx.bot)
