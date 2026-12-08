@@ -9,6 +9,7 @@ from shop_bot.handlers.user.navigation import CLIENT_HINT
 from shop_bot.services.commands import START_WORDS
 from shop_bot.services.i18n import t
 from shop_bot.services.newbie_offer import START as OFFER_START
+from shop_bot.services.videos import CONFIRM
 
 ADMIN_BUTTON = "⚙️ Админка"
 
@@ -36,19 +37,33 @@ async def _restart(message: Message, data: dict[str, object], args: str, *, pick
     await run(message, ctx, "main", fresh=True)
 
 
-async def _open_videos(message: Message, data: dict[str, object]) -> None:
+def _videos_link(args: str) -> int | None:
+    """What a link of the Mini App's offer asks for: 0 for the regular videos (/start videos), a
+    count for its payment screen (/start videos_<count>), None for any other link."""
+    if args == OFFER_START:
+        return 0
+    head, _, count = args.partition("_")
+    if head == OFFER_START and count.isascii() and count.isdecimal() and len(count) <= 6:
+        return int(count)
+    return None
+
+
+async def _open_videos(message: Message, data: dict[str, object], count: int = 0) -> None:
     """/start videos: «Купить видео −50%» of the Mini App's offer opens the regular videos, where
-    the discount applies (services/newbie_offer.py)."""
-    ctx = make_ctx(message, data)
+    the discount applies (services/newbie_offer.py). With a `count` — a button of a discount won
+    in a game (services/game_discount_offer.py) — the payment screen of that many videos."""
+    ctx = make_ctx(message, data, count)
     record = await _register(ctx, message, "")
     await ctx.state.clear()
-    await run(message, ctx, "videos_regular" if record.lang else "language", fresh=True)
+    opened = CONFIRM if count else "videos_regular"
+    await run(message, ctx, opened if record.lang else "language", fresh=True)
 
 
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:
     args = command.args or ""
-    if args == OFFER_START and message.chat.type == "private":
-        await _open_videos(message, data)
+    count = _videos_link(args)
+    if count is not None and message.chat.type == "private":
+        await _open_videos(message, data, count)
         return
     if args.startswith("support_"):  # the retired link of a support dialogue: a plain /start
         args = ""

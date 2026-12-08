@@ -23,16 +23,19 @@ from shop_bot.handlers.admin.admin_lists import (
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import PERIODS, span_of
+from shop_bot.handlers.admin.stats_games_card import games_card
+from shop_bot.handlers.admin.stats_picture import dress, frame_of, look_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import PlayRow, Totals
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.cards.model import Card
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 SECTION = "st_game"
 KINDS = {"f": True, "t": False, "a": None}  # free plays, plays on tries, all
 KIND_NAMES = {"f": "🆓 Бесплатные", "t": "🎟 За попытки", "a": "Все"}
-LEGEND = "🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка ❌ пусто"
+LEGEND = "🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка 🏷 скидка ❌ пусто"
 ALL_GAMES = "Все"
 
 
@@ -43,7 +46,7 @@ def value_of(period: str, kind: str, game_id: int) -> str:
 def play_line(row: PlayRow, tz: ZoneInfo) -> str:
     """«🆓 Колесо фортуны 🎬 2 👤 @ник 🕐 14.11 12:44»."""
     mark = "🆓" if row.free else "🎟"
-    prize = prize_icons(row.videos, row.tries)
+    prize = prize_icons(row.videos, row.tries, row.discount)
     return f"{mark} {row.game or '—'} {prize} 👤 {person(row.who)} {when(row.at, tz)}"
 
 
@@ -81,7 +84,7 @@ class Listing:
         return adm(SECTION, "list", 0, 1, picked)
 
 
-async def _list(found: Listing) -> Rendered:
+async def _list(found: Listing, look: BtnSpec) -> Rendered:
     ctx, game = found.ctx, found.game_id or None
     lists = ctx.uow.stat_lists
     totals = await lists.plays_totals(found.span, KINDS[found.kind], game)
@@ -95,6 +98,7 @@ async def _list(found: Listing) -> Rendered:
         shown = found.games.get(found.game_id, ALL_GAMES)
         filters.append(cb(f"🎮 Игра: {shown}", found.call("game")))
     filters.append(cb(f"📅 Период: {PERIODS[found.period]}", found.call("per")))
+    filters.append(look)
     buttons: Rows = [
         *pager(lambda n: found.call("list", n), where),
         *pairs(filters),
@@ -142,6 +146,16 @@ CHOICES = {"kind": _kind_choice, "game": _game_choice, "per": _period_choice}
 
 @section(SECTION)
 async def games_section(ctx: Ctx, data: AdmCb) -> Rendered:
+    """A choice of a filter, or the list with its picture (stats_games_card.py)."""
     games = {game.id: game.title for game in await ctx.uow.games.games()}
     found = Listing(ctx, data, games)
-    return await CHOICES.get(data.action, _list)(found)
+    if data.action in CHOICES:
+        return await CHOICES[data.action](found)
+    look = await look_of(ctx, data)
+    frame = frame_of(found.period, datetime.now(UTC), ctx.config.tz)
+    free, game = KINDS[found.kind], found.game_id or None
+
+    async def card() -> Card:
+        return await games_card(ctx, frame, free, game, games)
+
+    return await dress(look, await _list(found, look.button), card)

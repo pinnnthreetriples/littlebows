@@ -140,6 +140,20 @@ LUCK_SCREENS: dict[str, dict] = {
             [b("🎟 5 попыток", "sys:offer_tries")],
         ],
     },
+    # A discount won in a game (services/game_discount_offer.py): {one} and {many} are what it
+    # saves on one video and on {count} of them; the line is left out when they cannot be given.
+    "game_discount": {
+        "title": "Скидка из рулетки",
+        "text": (
+            "Действует 24 часа на любое количество обычных видео.\n\n"
+            "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже "
+            "{many}. Бери от {count}!"
+        ),
+        "rows": [
+            [b("Количество со скидкой", "slot:discount_options")],
+            [b("✍️ Своё количество", "sys:video_custom")],
+        ],
+    },
     "luck_reminder": {
         "title": "Напоминание о бесплатной попытке",
         "text": "🍀 Бесплатная попытка снова доступна",

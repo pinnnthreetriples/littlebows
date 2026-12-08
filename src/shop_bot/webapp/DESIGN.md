@@ -31,7 +31,7 @@ Use the variables, never a literal value: `--bg0..2`, `--sf2/3` (surfaces), `--l
 | **Tile tools** | `.smp-tl` row of `button.smp-tb` (↑ ↓ ✏️, `aria-label` each) in the tile's top right corner | the owner's edit mode, `js/samples-edit.js`. 36px buttons, a 44px touch area through `::before` |
 | **Dashed add button** | `button.smp-add` | «＋ Добавить пробник» above the tiles in edit mode |
 | Multi-line field | `<label class="fld">Caption<textarea></textarea></label>` | the sample's description |
-| Newbie's offer | `.ov` > `.pc.offer`: `.of-tag`, `.pn`, `.sub`, the gold deal card `.of-deal` (`.of-pct`, `.of-what`, `.of-cond`, timer `.of-tm`), the pack row `.of-pack` (`.of-pt`, `.of-pr`), `.acts`; the lobby's badge `.ofb` | `js/offer.js`. One shine sweep and one pop when it opens, no loop; the timer ticks once a second only while the screen is open, the badge once a minute through the lobby's clock |
+| Player's discount (the newbie's offer, a discount won in a game) | `.ov` > `.pc.offer`: `.of-tag`, `.pn`, `.sub`, the gold deal card `.of-deal` (`.of-pct`, `.of-what`, `.of-cond`, timer `.of-tm`), the pack row `.of-pack` (`.of-pt`, `.of-pr`), `.acts`; a won discount has the line `.of-tip` and, in `.acts`, the recommended count as the `.btn-primary` and the other counts two in a row in `.of-opts`; the lobby's badge `.ofb` | `js/offer.js`. One shine sweep and one pop when it opens, no loop; the timer ticks once a second only while the screen is open, the badge once a minute through the lobby's clock |
 
 Every component needs focus (`:focus-visible` is global), hover/active states, `aria-*` for
 anything that is not a plain button or input, and a `prefers-reduced-motion` fallback for its

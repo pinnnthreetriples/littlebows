@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "v3drawnfiles"
-down_revision = "v3samples"
+down_revision = "w1wheeldiscount"
 branch_labels = None
 depends_on = None
 

@@ -142,8 +142,8 @@ export function setCovered(on) {
 }
 export const isCovered = () => document.documentElement.classList.contains('ovl');
 
-export function giftSVG(r) {
-  const c = rar(r).c, rb = r === 3 ? ['#ff6b8b', '#c8123d', '#8e0a2a'] : ['#fff1b8', '#e0a52a', '#9a6a0c'];
+export function giftSVG(r, col) {
+  const c = col || rar(r).c, rb = r === 3 ? ['#ff6b8b', '#c8123d', '#8e0a2a'] : ['#fff1b8', '#e0a52a', '#9a6a0c'];
   const L = (a, b, id) => `<linearGradient id="${id}" x1="0" y1="0" x2="${a}" y2="${b}">`;
   return `<svg viewBox="0 0 160 160" width="164" height="164" style="overflow:visible" aria-hidden="true"><defs><filter id="bl"><feGaussianBlur stdDeviation="4"/></filter>
 ${L(1, 1, 'gf')}<stop offset="0" stop-color="${shade(c, .05)}"/><stop offset="1" stop-color="${shade(c, -.38)}"/></linearGradient>

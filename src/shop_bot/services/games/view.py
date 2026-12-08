@@ -5,7 +5,7 @@ The body of `state` (the contract of GET /api/state):
 
     games[]: id, kind, title (in the player's language), free_available, free_resets_in (seconds to 00:00 shop time),
              tiers[]: id, level, title, prizes[]: id, videos, tries (how many tries the prize adds,
-             then videos is 0), name (owner's own name in the player's language, else «Пусто» /
+             then videos is 0), discount (the percent off regular videos it gives; 0: none), name (owner's own name in the player's language, else «Пусто» /
              «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»), price_cents (0 for a try), chance (0..1), rarity (0..3)
     tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars
     reminder: on (the player wants it), enabled (the owner has it on)
@@ -57,17 +57,17 @@ class _Day:
 
 
 def _tier_json(tier: GameTier, pool: Pool, video_cents: int) -> dict[str, Any]:
-    ranks = pool.ranks()
     total = sum(max(p.weight, 0) for p in pool.drawable)
     prizes = [
         {
             "id": p.id,
             "videos": p.videos_count,
             "tries": p.tries_count,
+            "discount": p.discount_pct,
             "name": label_of(p),
             "price_cents": p.videos_count * video_cents,  # as prize.prize_value_cents
             "chance": max(p.weight, 0) / total if total else 0.0,
-            "rarity": gems(ranks[p.id], len(ranks)),
+            "rarity": gems(*pool.place(p)),
         }
         for p in pool.drawable
     ]
@@ -133,14 +133,15 @@ async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
     """(name, rarity) of what the play won. The name is the one recorded with the play, never
     the prize's name now (the owner may have edited it since); the rarity is the prize's place
     among the pool while it still gives the same, else 0."""
-    name = prize_label(play.videos_count, play.prize_title, play.prize_titles, play.tries_count)
+    won = (play.videos_count, play.tries_count, play.discount_pct)
+    name = prize_label(won[0], play.prize_title, play.prize_titles, won[1], won[2])
     if play.tier_id is not None:
         prizes = await uow.games.prizes(play.tier_id)
-        ranks = Pool(prizes, []).ranks()  # by value among all the prizes: no stock needed
+        pool = Pool(prizes, [])  # by value among all the prizes: no stock needed
         for prize in prizes:
-            same = (prize.videos_count, prize.tries_count) == (play.videos_count, play.tries_count)
+            same = (prize.videos_count, prize.tries_count, prize.discount_pct) == won
             if prize.id == play.prize_id and same:
-                return name, gems(ranks[prize.id], len(ranks))
+                return name, gems(*pool.place(prize))
     return name, 0
 
 
@@ -161,6 +162,7 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
         "tier_id": play.tier_id,
         "videos": result.videos,
         "won_tries": result.tries,  # tries the prize added; `tries` is the balance now
+        "discount": result.discount,  # the percent off regular videos the prize gave; 0: none
         "product_name": name,
         "price_cents": result.price_cents,
         "free": result.free,

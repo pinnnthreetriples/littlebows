@@ -14,7 +14,9 @@ from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import t
 from shop_bot.services.stars import checkout_verdict
+from shop_bot.services.stars_bot import StarsBot
 from shop_bot.services.stars_paid import stars_paid
+from shop_bot.services.stars_pool import rotate
 from shop_bot.services.stars_refund import stars_refunded
 
 logger = logging.getLogger(__name__)
@@ -42,7 +44,9 @@ async def on_pre_checkout(query: PreCheckoutQuery, uow: Uow) -> None:
         logger.warning("Pre-checkout answer failed: %s", failure)
 
 
-async def on_paid(message: Message, uow: Uow, config: Settings, shop_bot: Bot) -> None:
+async def on_paid(
+    message: Message, uow: Uow, config: Settings, shop_bot: Bot, stars: StarsBot | None = None
+) -> None:
     payment = message.successful_payment
     if payment is None:
         return
@@ -51,6 +55,8 @@ async def on_paid(message: Message, uow: Uow, config: Settings, shop_bot: Bot) -
     # The buyer hears only from the shop bot (the goods arrive there); this bot stays silent.
     outcome = await stars_paid(uow, shop_bot, config, payment, payer_id)
     logger.info("Stars payment %s: %s", payment.telegram_payment_charge_id, outcome)
+    if stars is not None:  # a full bot hands over to the next one of the pool
+        await rotate(uow, stars, shop_bot, config)
 
 
 async def on_refunded(message: Message, uow: Uow, config: Settings, shop_bot: Bot) -> None:

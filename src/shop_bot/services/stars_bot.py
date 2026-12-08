@@ -30,7 +30,9 @@ logger = logging.getLogger(__name__)
 
 SETTING = "stars_bot_token"
 PREVIOUS = "stars_bot_previous"  # JSON: the replaced bots still listening, with their end time
-SECRET_KEYS = (SETTING, PREVIOUS)
+POOL = "stars_bot_pool"  # JSON: the spare bots that take over in turn (services/stars_pool.py)
+SINCE = "stars_bot_since"  # when the current bot began taking stars: its count starts there
+SECRET_KEYS = (SETTING, PREVIOUS, POOL)
 # Added to the last invoice's end: a payment started in its last minute still reaches the old bot.
 HANDOVER = timedelta(minutes=10)
 
@@ -182,6 +184,7 @@ async def switch(uow: Uow, stars: StarsBot, bot: Bot) -> None:
     try:
         await uow.settings.set(SETTING, bot.token)
         await uow.settings.set(PREVIOUS, _dump_previous(saved))
+        await uow.settings.set(SINCE, now.isoformat())
         await uow.commit()
     except SQLAlchemyError as error:
         await uow.rollback()

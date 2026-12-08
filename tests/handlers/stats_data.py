@@ -102,12 +102,13 @@ async def add_invoice(
     cents: int = 0,
     status: str = "delivered",
     order: Order | None = None,
+    item: int = 1,
     **fields: object,
 ) -> Invoice:
     invoice = Invoice(
         user_id=uid,
         kind=kind,
-        item=1,
+        item=item,
         method=method,
         status=status,
         stars=stars,

@@ -100,7 +100,7 @@ async def test_a_line_is_the_kind_the_game_the_prize_the_name_and_the_time(
     assert "🎟 Колесо фортуны 🎬 3 👤 @p1 🕐 " in text
     assert "Джекпот" not in text and "приз" not in text  # no prize title, no word
     assert "🏆" not in text and " · " not in text and "(1)" not in text
-    assert text.endswith("🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка ❌ пусто")
+    assert text.endswith("🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка 🏷 скидка ❌ пусто")
 
 
 async def test_the_filters_are_buttons_that_open_a_choice_with_the_current_one_ticked(
@@ -112,6 +112,7 @@ async def test_the_filters_are_buttons_that_open_a_choice_with_the_current_one_t
         "🎛 Тип: Все",
         "🎮 Игра: Все",
         "📅 Период: Сегодня",
+        "📄 Текстом",
         "⬅️ Назад",
         "🏠 Админка",
     ]

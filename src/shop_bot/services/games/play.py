@@ -1,4 +1,4 @@
-"""One play of a game: the server draws the prize and gives the videos (or a try).
+"""One play of a game: the server draws the prize and gives the videos (or a try, or a discount).
 
 A play uses the game's free try of the day first (one per game per shop day, see daily.py); with
 that spent it takes a won try (`users.bonus_tries`, any game), then a bought one
@@ -7,6 +7,7 @@ spent (`source`). A free play is told apart by its `day`: the unique index lets 
 per game per day, so a double tap or a second tab cannot take two. A prize that is a try is added
 to `users.bonus_tries` in the same transaction: no order, no message in the chat. The day's first
 free play may also give the daily streak's bonus try (streak.py), in the same transaction too.
+A prize that is a discount gives the player its personal code there as well (game_discount.py).
 
 The try a play will spend is known before the draw: the draw depends on it (the hidden limits of
 policy.py hold for the free and won tries, a bought one draws by its own weights). The play then
@@ -25,6 +26,7 @@ from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.game_discount import grant
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.limits import Moment, play_odds
 from shop_bot.services.games.policy import Odds
@@ -60,6 +62,7 @@ class PlayResult:
     params: dict[str, Any]
     prize_id: int | None
     streak: int = 0  # bonus tries the daily streak gave with this play
+    discount: int = 0  # the percent off regular videos the prize gave; 0: none
     replayed: bool = field(
         default=False, compare=False
     )  # the request had been played already: nothing new happened
@@ -116,6 +119,7 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
         dict(play.result),
         play.prize_id,
         play.streak_tries,
+        play.discount_pct,
     )
 
 
@@ -144,9 +148,8 @@ def _draw(
         prize = pick_prize(pool.drawable, rng, weights)
     except ValueError:  # every weight 0 and no empty prize: the editor does not allow it
         raise _sold_out() from None
-    ranks = pool.ranks()
     index = pool.drawable.index(prize)  # the wheel stops on this sector
-    params = animation(game.kind, ranks[prize.id], len(ranks), rng, index)
+    params = animation(game.kind, *pool.place(prize), rng, index)
     return _Draw(game, tier, prize, params)
 
 
@@ -261,6 +264,7 @@ async def _settle(
         prize_id=draw.prize.id,
         videos_count=draw.prize.videos_count,
         tries_count=draw.prize.tries_count,
+        discount_pct=draw.prize.discount_pct,
         prize_title=draw.prize.title,  # the name as won: a later edit of the prize keeps it
         prize_titles=dict(draw.prize.titles or {}),
         streak_tries=streak,
@@ -275,6 +279,8 @@ async def _settle(
     )
     uow.add(row)
     await uow.flush()
+    if row.discount_pct > 0:
+        await grant(uow, row, row.discount_pct, spent.at)
     offer = step is not None and await played(uow, step, row, first_video)
     await uow.commit()
     await uow.refresh(user)

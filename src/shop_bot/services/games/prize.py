@@ -1,8 +1,10 @@
-"""What a game prize is called and is worth: a number of videos from the shop's video archive, or
-tries (they go to the player's won tries, `users.bonus_tries`).
+"""What a game prize is called and is worth: a number of videos from the shop's video archive,
+tries (they go to the player's won tries, `users.bonus_tries`) or a discount on regular videos
+(services/game_discount.py).
 
 A prize has the owner's own name (`title`, Russian) translated into every language (`titles`,
-by services/auto_translate.py), or none: then it is «Пусто» / «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»."""
+by services/auto_translate.py), or none: then it is «Пусто» / «N видео» / «🎟 Попытка» /
+«🎟 Попытки ×N» / «Скидка N%»."""
 
 from collections.abc import Mapping
 
@@ -13,9 +15,12 @@ from shop_bot.services.i18n import chain, current, mark, t
 EMPTY = mark("Пусто")
 TRY = mark("🎟 Попытка")
 TRIES = mark("🎟 Попытки ×{count}")
+DISCOUNT = mark("Скидка {percent}%")
 
 
-def prize_name(videos: int, tries: int = 0) -> str:
+def prize_name(videos: int, tries: int = 0, discount: int = 0) -> str:
+    if discount > 0:
+        return t(DISCOUNT, percent=discount)
     if videos > 0:
         return t("{count} видео", count=videos)
     if tries > 1:
@@ -28,11 +33,12 @@ def prize_label(
     title: str | None = None,
     titles: Mapping[str, str] | None = None,
     tries: int = 0,
+    discount: int = 0,
 ) -> str:
     """The prize's name for the current language: the owner's own name when there is one (in
     this language, else English, else the Russian original), otherwise the default."""
     if not title:
-        return prize_name(videos, tries)
+        return prize_name(videos, tries, discount)
     for code in chain(current()):
         found = (titles or {}).get(code)
         if found:
@@ -41,7 +47,9 @@ def prize_label(
 
 
 def label_of(prize: GamePrize) -> str:
-    return prize_label(prize.videos_count, prize.title, prize.titles, prize.tries_count)
+    return prize_label(
+        prize.videos_count, prize.title, prize.titles, prize.tries_count, prize.discount_pct or 0
+    )
 
 
 async def prize_value_cents(uow: Uow, videos: int) -> int:

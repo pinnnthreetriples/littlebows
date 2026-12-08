@@ -9,8 +9,9 @@ To sell something new through the common payment flow (the screen with «⭐ О�
 
 A promo-code discount goes through `discount_for`, the one place that both the payment screen and
 the invoice ask: it returns the percent that is taken off BOTH prices. The buyer's personal
-discount (services/personal_discount.py) is applied there too, without a code typed; it and a
-typed code never add up: the bigger one is taken. A promo code works for a kind
+discounts (the newbie's, services/personal_discount.py, and the ones won in a game,
+services/game_discount.py) are applied there too, without a code typed; none of them adds up
+with another or with a typed code: the biggest one is taken. A promo code works for a kind
 when the kind's `key` is one of the scopes in services/promo.py `SCOPES`: that is all a new kind
 declares to take promo codes (the 100% case is handled by services/checkout.py `open_free`)."""
 
@@ -23,8 +24,8 @@ from aiogram.types import MessageEntity
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.uow import Uow
+from shop_bot.services.game_discount import own
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.personal_discount import active
 from shop_bot.services.promo import discount_of
 from shop_bot.services.render import Rendered
 
@@ -105,10 +106,10 @@ def take_off(amount: int, percent: int) -> int:
 
 async def discount_for(uow: Uow, user_id: int, payable: Payable) -> Discount:
     """THE place for a promo code: the buyer's discount for this item, the bigger of the typed code
-    and the personal discount (on a tie the personal one, which ends soon: the code stays)."""
+    and the buyer's own discount (on a tie his own, which ends soon: the code stays)."""
     now = utc_now()
     percent, code = await discount_of(uow, user_id, payable.kind, now)
-    mine = await active(uow, user_id, now, payable.kind)
+    mine = await own(uow, user_id, now, payable.kind)
     if mine is not None and mine.percent >= percent:
         return Discount(mine.percent, mine.code, mine.ends_at)
     return Discount(percent, code)

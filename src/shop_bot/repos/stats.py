@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, Select, exists, func, select, union
+from sqlalchemy import ColumnElement, Select, distinct, exists, func, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
-from shop_bot.db.models.shop import PromoUse, StarsPayment, User
+from shop_bot.db.models.shop import PromoCode, PromoUse, StarsPayment, User
 from shop_bot.db.models.videos import VideoIssue
 from shop_bot.repos.span import Span
 
@@ -72,6 +72,17 @@ class StatsRepo:
             found[kind] = found.get(kind, Money()) + part
         return found
 
+    async def tries_bought(self, span: Span) -> int:
+        """Game tries in the packs paid for in the span: the same payments as the tries line of
+        `revenue` (Stars or dollars, not refunded), each adding its pack size (`item`)."""
+        stmt = select(func.coalesce(func.sum(Invoice.item), 0)).where(
+            *kept(),
+            Invoice.kind == "game_tries",
+            Invoice.method.in_(("stars", *CRYPTO_METHODS)),
+            *span.bounds(PAID_AT),
+        )
+        return await self._count(stmt)
+
     async def refunded_stars(self, span: Span, kind: str | None = None) -> int:
         """Stars Telegram took back (before or after the goods were given), by payment date;
         `kind` narrows it to one kind of goods."""
@@ -125,3 +136,45 @@ class StatsRepo:
             .limit(limit)
         )
         return [(str(row[0]), int(row[1])) for row in await self.session.execute(stmt)]
+
+    async def sources_in(self, span: Span, limit: int | None = None) -> list[tuple[str, int]]:
+        """The ?start= tags of the people who joined in the span, the most common first."""
+        stmt = (
+            select(User.source, func.count())
+            .where(User.source.is_not(None), *span.bounds(User.created_at))
+            .group_by(User.source)
+            .order_by(func.count().desc(), User.source)
+            .limit(limit)
+        )
+        return [(str(row[0]), int(row[1])) for row in await self.session.execute(stmt)]
+
+    async def active_split(self, span: Span) -> tuple[int, int, int]:
+        """(played, paid, joined in the span) of the people `active_users` counts."""
+        played_at, paid_at = span.bounds(GamePlay.created_at), (*kept(), *span.bounds(PAID_AT))
+        played = select(GamePlay.user_id).where(*played_at)
+        paid = select(Invoice.user_id).where(*paid_at)
+        both = union(played, paid).subquery()
+        joined = select(func.count()).select_from(both).join(User, User.id == both.c.user_id)
+        return (
+            await self._count(select(func.count(distinct(GamePlay.user_id))).where(*played_at)),
+            await self._count(select(func.count(distinct(Invoice.user_id))).where(*paid_at)),
+            await self._count(joined.where(*span.bounds(User.created_at))),
+        )
+
+    async def promo_codes(self, span: Span) -> tuple[int, list[tuple[str | None, int]]]:
+        """(people, uses by code, the most used first) of the uses `promo_uses` counts; a deleted
+        code is None."""
+        where = span.bounds(PromoUse.used_at)
+        people = select(func.count(distinct(PromoUse.user_id))).where(*where)
+        by_code = (
+            select(PromoCode.code, func.count())
+            .select_from(PromoUse)
+            .outerjoin(PromoCode, PromoCode.id == PromoUse.promo_id)
+            .where(*where)
+            .group_by(PromoCode.code)
+            .order_by(func.count().desc(), PromoCode.code)
+        )
+        rows: list[tuple[str | None, int]] = [
+            (code, int(n)) for code, n in await self.session.execute(by_code)
+        ]
+        return await self._count(people), rows

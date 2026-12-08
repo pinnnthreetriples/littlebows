@@ -39,23 +39,25 @@ async def game_titles(session: AsyncSession, order_ids: list[int]) -> dict[int, 
     return {int(oid): str(title) for oid, title in await session.execute(stmt) if oid is not None}
 
 
+def issues(stmt: Select, span: Span, source: str | None) -> Select:
+    """The video issues of the span, of one order source or all: what «Выдано видео» counts."""
+    stmt = (
+        stmt.select_from(VideoIssue)
+        .outerjoin(Order, Order.id == VideoIssue.order_id)
+        .where(*span.bounds(VideoIssue.created_at))
+    )
+    if source is not None:
+        stmt = stmt.where(Order.source == source)
+    return stmt
+
+
 class OrderListRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    def _issues(self, stmt: Select, span: Span, source: str | None) -> Select:
-        stmt = (
-            stmt.select_from(VideoIssue)
-            .outerjoin(Order, Order.id == VideoIssue.order_id)
-            .where(*span.bounds(VideoIssue.created_at))
-        )
-        if source is not None:
-            stmt = stmt.where(Order.source == source)
-        return stmt
-
     async def issued_totals(self, span: Span, source: str | None = None) -> Totals:
         """Videos handed out in the period (what «Выдано видео» counts), their recipients."""
-        stmt = self._issues(
+        stmt = issues(
             select(
                 func.count(distinct(ISSUE_KEY)),
                 func.count(),
@@ -72,7 +74,7 @@ class OrderListRepo:
     ) -> list[OrderRow]:
         """The page of recipients, newest first."""
         newest = func.max(VideoIssue.created_at)
-        stmt = self._issues(
+        stmt = issues(
             select(
                 VideoIssue.order_id,
                 VideoIssue.user_id,

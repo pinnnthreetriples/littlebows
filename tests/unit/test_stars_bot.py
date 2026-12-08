@@ -20,6 +20,7 @@ from shop_bot.services import backup
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.stars_bot import (
+    POOL,
     PREVIOUS,
     SETTING,
     StarsBot,
@@ -267,7 +268,7 @@ def test_the_backup_has_no_bot_tokens_in_it(tmp_path: Path) -> None:
         conn.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
         conn.executemany(
             "INSERT INTO settings VALUES (?, ?)",
-            [(SETTING, FIRST), (PREVIOUS, "[]"), ("invoice_minutes", "60")],
+            [(SETTING, FIRST), (PREVIOUS, "[]"), (POOL, "[]"), ("invoice_minutes", "60")],
         )
         conn.commit()
     copy = backup._snapshot(path)  # noqa: SLF001 - what build_archive puts into the zip

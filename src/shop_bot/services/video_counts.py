@@ -24,11 +24,11 @@ def shown(value: str) -> str:
     return f"{int(value):,}".replace(",", " ") if value.isdigit() else ""
 
 
-def _edits(text: str, values: dict[str, str]) -> list[Edit]:
+def _edits(text: str, values: dict[str, str], pattern: re.Pattern[str]) -> list[Edit]:
     edits: list[Edit] = []
     start = 0
     for line in text.splitlines(keepends=True):
-        found = list(PLACEHOLDER.finditer(line))
+        found = list(pattern.finditer(line))
         if any(not values.get(m.group(1)) for m in found):
             ends_text = not line.endswith("\n") and start > 0
             edits.append((start - 1 if ends_text else start, start + len(line), ""))
@@ -49,9 +49,15 @@ def _moved(position: int, edits: list[tuple[int, int, int]]) -> int:
     return moved
 
 
-def fill(text: str, entities: list[MessageEntity], values: dict[str, str]) -> Body:
-    """The numbers put in, the lines without a number cut out; the formatting moves along."""
-    edits = _edits(text, values)
+def fill(
+    text: str,
+    entities: list[MessageEntity],
+    values: dict[str, str],
+    pattern: re.Pattern[str] = PLACEHOLDER,
+) -> Body:
+    """The numbers put in, the lines without a number cut out; the formatting moves along.
+    `pattern` finds a screen's own placeholders: its first group is the key in `values`."""
+    edits = _edits(text, values, pattern)
     out, last, units = "", 0, []
     for start, end, value in edits:
         out += text[last:start] + value

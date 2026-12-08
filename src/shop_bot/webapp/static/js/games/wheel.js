@@ -2,7 +2,7 @@
 import { DPR, RM, onFrame, isCovered, COVER_EVENT } from '../fx.js';
 import { SFX, haptic } from '../sfx.js';
 import { ICON } from '../art.js';
-import { rar, shade, setHtml } from '../ui.js';
+import { rar, shade, setHtml, DISC_C } from '../ui.js';
 import { T } from '../i18n.js';
 import { drawnSectors } from './sectors.js';
 
@@ -15,7 +15,7 @@ export function buildSegments(tier, min = 6) {
   const reps = n < min ? Math.ceil(min / n) : 1;
   return [...Array(n * reps)].map((_, i) => {
     const p = L[i % n];
-    return { id: p.id, idx: i % n, name: p.name, price_cents: p.price_cents, rarity: p.rarity };
+    return { id: p.id, idx: i % n, name: p.name, price_cents: p.price_cents, rarity: p.rarity, color: p.discount ? DISC_C : null };
   });
 }
 
@@ -29,7 +29,7 @@ function fitText(c, text, maxW) {
 
 // The inner and outer colour of sector i's gradient (neighbours differ a little).
 export function sectorStops(s, i) {
-  const col = rar(s.rarity).c;
+  const col = s.color || rar(s.rarity).c;
   return [shade(col, -.62), i % 2 ? shade(col, -.12) : shade(col, -.34)];
 }
 

@@ -17,15 +17,23 @@ SHOP = "https://t.me/shop_test_bot?start="
 
 def screen_call(admin: Chatter) -> Any:
     """The last message the bot sent or edited: its entities and link preview are there."""
-    names = ("SendMessage", "EditMessageText")
+    names = ("SendMessage", "EditMessageText", "SendPhoto", "EditMessageMedia")
     return [c for c in admin.session.calls if type(c).__name__ in names][-1]
+
+
+def text_of(call: Any) -> tuple[str, list[MessageEntity]]:
+    """The text of a screen and its entities: of the message, or under its picture."""
+    if type(call).__name__ == "EditMessageMedia":
+        return call.media.caption, call.media.caption_entities or []
+    if type(call).__name__ == "SendPhoto":
+        return call.caption, call.caption_entities or []
+    return call.text, call.entities or []
 
 
 def links_of(admin: Chatter) -> list[tuple[str, str]]:
     """(the text a link sits on, where it leads) for every link of the screen."""
-    call = screen_call(admin)
-    data = call.text.encode("utf-16-le")
-    entities: list[MessageEntity] = call.entities or []
+    text, entities = text_of(screen_call(admin))
+    data = text.encode("utf-16-le")
     return [
         (data[e.offset * 2 : (e.offset + e.length) * 2].decode("utf-16-le"), e.url or "")
         for e in entities
@@ -47,6 +55,7 @@ async def test_the_buttons_are_the_pager_details_the_two_choices_and_back(
         "1 / 2",
         "▶️",
         "🔍 Подробно",
+        "📄 Текстом",
         "🎛 Источник: Все",
         "📅 Период: Сегодня",
         "⬅️ Назад",
@@ -152,7 +161,9 @@ async def test_every_shown_number_is_a_link_to_the_bot_and_the_rest_is_plain_tex
     shown = [link.id for link in links[:VIDEOS_SHOWN]]
     assert links_of(admin) == [(f"№{n}", f"{SHOP}vid_{n}") for n in shown]
     assert "…ещё 3" in admin.text()  # the rest is counted, not linked
-    assert screen_call(admin).link_preview_options.is_disabled  # no preview card under the list
+    await admin.press("📄 Текстом")  # the links stay on the text alone, with no preview card
+    assert links_of(admin) == [(f"№{n}", f"{SHOP}vid_{n}") for n in shown]
+    assert screen_call(admin).link_preview_options.is_disabled
     await admin.press("🔍 Подробно")
     assert len(links_of(admin)) == VIDEOS_SHOWN and screen_call(admin).link_preview_options
 
@@ -170,7 +181,8 @@ async def test_names_with_markup_characters_stay_text_and_the_links_stay_in_plac
     text = admin.text()
     assert "👤 @a_b_c 🕐" in text and "👤 <b>Tom & 😀 Jerry</b> 🕐" in text
     call = screen_call(admin)
-    assert call.parse_mode is None  # nothing is parsed: the characters are shown as they are
+    sent = call.media if type(call).__name__ == "EditMessageMedia" else call
+    assert sent.parse_mode is None  # nothing is parsed: the characters are shown as they are
     assert len(links_of(admin)) == 4 and all(a.startswith("№") for a, _ in links_of(admin))
 
 

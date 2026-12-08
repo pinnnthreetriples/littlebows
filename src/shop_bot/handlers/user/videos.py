@@ -11,15 +11,15 @@ from shop_bot.handlers.ui import reply_hint
 from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb, SysCb
+from shop_bot.services.game_discount_offer import discount_screen
 from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.samples import page_url
 from shop_bot.services.screens import admin_row, compose, rebind
 from shop_bot.services.video_card import with_card
 from shop_bot.services.video_counts import regular_body
-from shop_bot.services.videos import SOURCE, terms
+from shop_bot.services.videos import CONFIRM, SOURCE, terms
 
-CONFIRM = "video_confirm"
 CHOOSER = SysCb(name="videos").pack()
 MAIN = NavCb(key="main").pack()
 SAMPLES = "sys:samples"
@@ -127,6 +127,13 @@ async def confirm_view(ctx: Ctx) -> Rendered:
     """`ctx.arg` is the count: the common payment screen for that many videos."""
     await ctx.state.set_state(None)
     return await pay_screen(ctx, SOURCE, ctx.arg)
+
+
+@view("game_discount")
+async def discount_view(ctx: Ctx) -> Rendered:
+    """The screen of a discount won in a game as the chat shows it (it is sent by
+    services/game_discount_offer.py)."""
+    return await discount_screen(ctx.uow, ctx.user_id, ctx.config.tz, admin=ctx.edit_mode)
 
 
 def register(router: Router) -> None:

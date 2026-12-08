@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.shop import StarsPayment
@@ -27,6 +27,15 @@ class StarsPaymentRepo:
         stmt = select(StarsPayment.id, StarsPayment.received_at).where(StarsPayment.status == "new")
         rows = (await self.session.execute(stmt.order_by(StarsPayment.id))).all()
         return [(row[0], row[1]) for row in rows]
+
+    async def taken_since(self, since: datetime) -> int:
+        """The stars received from `since` on and not taken back."""
+        stmt = select(func.coalesce(func.sum(StarsPayment.total_amount), 0)).where(
+            StarsPayment.received_at >= since,
+            StarsPayment.currency == "XTR",
+            StarsPayment.status != "refunded",
+        )
+        return int(await self.session.scalar(stmt) or 0)
 
     async def claim(self, payment_id: int) -> bool:
         """new -> credited in one statement: True for exactly one caller, in any process."""
