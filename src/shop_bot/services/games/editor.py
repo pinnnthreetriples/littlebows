@@ -2,8 +2,8 @@
 
 The rules live here, so the two cannot disagree: a wheel keeps at least two sectors, an enabled
 game keeps a prize with videos and an empty prize (a play whose hidden limits take every other
-prize out falls back to it, services/games/policy.py), the name of a prize is translated by itself once it is saved, a prize gives videos or a
-try, never both, and a prize of weight 0 (0% on the players' wheel) has weight 0 for bought tries
+prize out falls back to it, services/games/policy.py), the name of a prize is translated by itself once it is saved, a prize gives videos, a
+try or a discount on regular videos, never two of them, and a prize of weight 0 (0% on the players' wheel) has weight 0 for bought tries
 too (a sector shown at 0% never comes out). While a newbies' scenario is on, a game keeps its prizes
 of the tries the scenarios give (+1, +3: services/games/scenarios.py).
 Ranges of typed values belong to the screen that takes them."""
@@ -26,10 +26,20 @@ REMINDER = "luck_reminder_enabled"
 REMINDER_HOUR = "luck_reminder_hour"  # shop time, services/games/reminder.py
 HOURS = range(24)
 STREAK = "game_streak_bonus_enabled"  # services/games/streak.py
-ONE_KIND = "Приз даёт или видео, или попытку — не оба сразу."
+ONE_KIND = "Приз даёт или видео, или попытку, или скидку — что-то одно."
+DISCOUNT_MIN, DISCOUNT_MAX = 1, 90  # the percent of a discount prize
+DISCOUNT_RANGE = f"Скидка — целое число процентов от {DISCOUNT_MIN} до {DISCOUNT_MAX}."
 NEEDS_PRIZE = "Нельзя: в включённой игре должен остаться приз с видео."
 # What a sector holds: moving a prize swaps these with its neighbour.
-SECTOR_FIELDS = ("videos_count", "tries_count", "weight", "paid_weight", "title", "titles")
+SECTOR_FIELDS = (
+    "videos_count",
+    "tries_count",
+    "discount_pct",
+    "weight",
+    "paid_weight",
+    "title",
+    "titles",
+)
 NEEDS_EMPTY = "Нельзя: в включённой игре должен остаться пустой приз («Пусто»)."
 NEEDS_SCENARIO = (
     "Нельзя: приз «{name}» нужен сценариям новичков. Сначала выключите их: "
@@ -66,7 +76,18 @@ async def prize_of(uow: Uow, prize_id: int) -> tuple[Game, GamePrize]:
     return await game_of(uow, tier.game_id), prize
 
 
-Kind = tuple[int, int]  # what a prize gives: (videos, tries)
+Kind = tuple[int, int, int]  # what a prize gives: (videos, tries, discount percent)
+
+
+def _kind_of(prize: GamePrize) -> Kind:
+    return prize.videos_count, prize.tries_count, prize.discount_pct or 0
+
+
+def _one_kind(kind: Kind) -> None:
+    if sum(value > 0 for value in kind) > 1:
+        raise Notice(ONE_KIND)
+    if kind[2] and not DISCOUNT_MIN <= kind[2] <= DISCOUNT_MAX:
+        raise Notice(DISCOUNT_RANGE)
 
 
 async def _check_after(uow: Uow, game: Game, prize: GamePrize, after: Kind | None) -> None:
@@ -77,43 +98,43 @@ async def _check_after(uow: Uow, game: Game, prize: GamePrize, after: Kind | Non
     kinds: list[Kind] = []
     for tier in await uow.games.tiers(game.id, only_enabled=True):
         for p in await uow.games.prizes(tier.id):
-            kind = after if p.id == prize.id else (p.videos_count, p.tries_count)
+            kind = after if p.id == prize.id else _kind_of(p)
             if kind is not None:
                 kinds.append(kind)
-    if not any(videos > 0 for videos, _ in kinds):
+    if not any(kind[0] > 0 for kind in kinds):
         raise Notice(NEEDS_PRIZE)
-    if not any(videos <= 0 and tries <= 0 for videos, tries in kinds):
+    if not any(max(kind) <= 0 for kind in kinds):  # a discount is not an empty prize
         raise Notice(NEEDS_EMPTY)
 
 
 async def _keep_scenario_tries(uow: Uow, prize: GamePrize, after: Kind | None) -> None:
     """Refuses to take away a game's last prize of tries an enabled scenario gives."""
     tries = prize.tries_count
-    if prize.videos_count or not tries or after == (0, tries):
+    if prize.videos_count or prize.discount_pct or not tries or after == (0, tries, 0):
         return
     if tries not in scenarios.tries_of(await uow.scenarios.scenarios(only_enabled=True)):
         return
     same = [
         p
         for p in await uow.games.prizes(prize.tier_id)
-        if p.id != prize.id and (p.videos_count, p.tries_count) == (0, tries)
+        if p.id != prize.id and _kind_of(p) == (0, tries, 0)
     ]
     if not same:
         raise Notice(NEEDS_SCENARIO.format(name=prize_name(0, tries)))
 
 
-def _kind_after(prize: GamePrize, videos: int | None, tries: int | None) -> Kind:
-    """Setting videos or a try alone turns the prize into that kind: the other one goes to 0."""
-    new_videos, new_tries = prize.videos_count, prize.tries_count
-    if videos is not None:
-        new_videos = videos
-        if videos > 0 and tries is None:
-            new_tries = 0
-    if tries is not None:
-        new_tries = tries
-        if tries > 0 and videos is None:
-            new_videos = 0
-    return new_videos, new_tries
+def _kind_after(
+    prize: GamePrize, videos: int | None, tries: int | None, discount: int | None = None
+) -> Kind:
+    """Setting videos, a try or a discount alone turns the prize into that kind: what was not
+    asked for goes to 0."""
+    asked = (videos, tries, discount)
+    turns = any(asked)  # a positive value makes the prize of its kind
+    new = [
+        (0 if turns else now) if value is None else value
+        for value, now in zip(asked, _kind_of(prize), strict=True)
+    ]
+    return new[0], new[1], new[2]
 
 
 async def add_prize(
@@ -124,13 +145,13 @@ async def add_prize(
     title: str | None = None,
     tries: int = 0,
     paid_weight: int | None = None,
+    discount: int = 0,
 ) -> GamePrize:
     """A new prize; without `paid_weight` a bought try draws it with `weight`."""
-    if videos > 0 and tries > 0:
-        raise Notice(ONE_KIND)
+    _one_kind((videos, tries, discount))
     _shown_weight_rule(weight, weight if paid_weight is None else paid_weight)
     tier = await uow.games.main_tier(game.id)
-    return await uow.games.add_prize(tier.id, videos, weight, title, tries, paid_weight)
+    return await uow.games.add_prize(tier.id, videos, weight, title, tries, paid_weight, discount)
 
 
 async def set_title(
@@ -156,19 +177,19 @@ async def edit_prize(
     weight: int | None = None,
     tries: int | None = None,
     paid_weight: int | None = None,
+    discount: int | None = None,
 ) -> None:
-    """A prize gives videos or a try, never both. Asking for both is refused; setting one of them
-    alone turns the prize into that kind (videos or a try), the other one goes to 0."""
-    if videos and tries:
-        raise Notice(ONE_KIND)
+    """A prize gives videos, a try or a discount, never two of them. Asking for two is refused;
+    setting one of them alone turns the prize into that kind, the others go to 0."""
+    kind = _kind_after(prize, videos, tries, discount)
+    _one_kind(kind)
     _shown_weight_rule(
         prize.weight if weight is None else weight,
         prize.paid_weight if paid_weight is None else paid_weight,
     )
-    kind = _kind_after(prize, videos, tries)
     await _keep_scenario_tries(uow, prize, kind)
     await _check_after(uow, game, prize, kind)  # refused before anything is written
-    prize.videos_count, prize.tries_count = kind
+    prize.videos_count, prize.tries_count, prize.discount_pct = kind
     if weight is not None:
         prize.weight = weight
     if paid_weight is not None:

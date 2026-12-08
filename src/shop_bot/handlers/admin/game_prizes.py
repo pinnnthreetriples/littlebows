@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from shop_bot.db.models.games import GamePrize
 from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import (
-    VIDEOS_MAX,
+    PRIZE_HOW,
     ask,
     chance_base,
     game_cb,
@@ -31,7 +31,7 @@ async def game_id_of(ctx: Ctx, prize: GamePrize) -> int:
 
 async def prize_panel(ctx: Ctx, prize: GamePrize) -> Rendered:
     total, live = await chance_base(ctx.uow, await ctx.uow.games.prizes(prize.tier_id))
-    own = prize.title or "нет (покажется «Пусто», «N видео» или «🎟 Попытка»)"
+    own = prize.title or "нет (покажется «Пусто», «N видео», «🎟 Попытка» или «Скидка N%»)"
     translated = len(prize.titles or {})
     text = "\n".join(
         [
@@ -43,6 +43,7 @@ async def prize_panel(ctx: Ctx, prize: GamePrize) -> Rendered:
                 prize.title,
                 prize.tries_count,
                 prize.id in live,
+                prize.discount_pct,
             ),
             f"Вес для купленных попыток: {prize.paid_weight}"
             + (" (с купленной попыткой не выпадает)" if prize.paid_weight <= 0 else ""),
@@ -68,11 +69,8 @@ async def _item(ctx: Ctx, prize: GamePrize) -> Rendered:
 
 
 async def _videos(ctx: Ctx, prize: GamePrize) -> Rendered:
-    text = (
-        f"Что даёт приз. Сейчас: {videos_word(prize.videos_count, prize.tries_count)}\n\n"
-        f"Пришлите число видео от 0 до {VIDEOS_MAX} (0 — пустой приз) или «попытка» — "
-        "приз 🎟 одна дополнительная попытка."
-    )
+    now = videos_word(prize.videos_count, prize.tries_count, prize.discount_pct)
+    text = f"Что даёт приз. Сейчас: {now}\n\n{PRIZE_HOW}"
     return await ask(ctx, "prize_videos", text, prize_cb("item", prize.id), item_id=prize.id)
 
 
@@ -99,7 +97,7 @@ async def _title(ctx: Ctx, prize: GamePrize) -> Rendered:
     text = (
         "Название приза (сектора колеса): его видят игроки. Пишите по-русски — на остальные "
         "языки оно переведётся само. Пришлите название до 64 символов или «-», чтобы вернуть "
-        "стандартное («Пусто», «N видео» или «🎟 Попытка»)."
+        "стандартное («Пусто», «N видео», «🎟 Попытка» или «Скидка N%»)."
     )
     return await ask(ctx, "prize_title", text, prize_cb("item", prize.id), item_id=prize.id)
 

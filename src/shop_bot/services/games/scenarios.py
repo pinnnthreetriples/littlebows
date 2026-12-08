@@ -29,6 +29,7 @@ from shop_bot.services.personal_discount import SCENARIO, grant
 
 TRY1, TRY3, EMPTY, VIDEO = "try1", "try3", "empty", "video"
 # What a step gives: (videos, tries); a step of videos takes the game's smallest prize of videos.
+# A discount is never a step: an «empty» step takes a prize that gives nothing at all.
 KINDS = {TRY1: (0, 1), TRY3: (0, 3), EMPTY: (0, 0)}
 LABELS = {TRY1: "+1", TRY3: "+3", EMPTY: "пусто", VIDEO: "🎬"}
 # The scenarios as seeded (services/seed.py): (title, steps, enabled).
@@ -56,7 +57,8 @@ def prize_for(prizes: Sequence[GamePrize], step: str) -> GamePrize | None:
         videos = [p for p in prizes if p.videos_count > 0]
         return min(videos, key=lambda p: (p.videos_count, p.id)) if videos else None
     want = KINDS.get(step)
-    return next((p for p in prizes if (p.videos_count, p.tries_count) == want), None)
+    plain = (p for p in prizes if not p.discount_pct)
+    return next((p for p in plain if (p.videos_count, p.tries_count) == want), None)
 
 
 def tries_of(scenarios: Sequence[NewbieScenario]) -> set[int]:

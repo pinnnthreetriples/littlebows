@@ -185,7 +185,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .pn{font:700 22px/28px var(--font-d);margin:12px 0 4px;overflow-wrap:anywhere}
 .pv{color:var(--t2);font:600 14px/20px var(--font)}
 .pv b{color:#fff}
-.sent{display:flex;gap:8px;justify-content:center;align-items:center;color:#9ff3d6;font:600 13px/20px var(--font);margin:8px 0 16px}
+.sent{display:flex;gap:8px;justify-content:center;align-items:center;color:#9ff3d6;font:600 13px/20px var(--font);margin:8px 0 16px;text-wrap:balance}
 .acts{display:flex;flex-direction:column;gap:8px}
 
 /* ---------- toast ---------- */
@@ -275,7 +275,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .stp-add{display:grid;place-items:center;min-height:89px;border-radius:var(--r-s);border:1px dashed var(--line);font:800 14px/20px var(--font);color:var(--t3)}
 .stp-add:hover{color:var(--t1)}
 .stp-add[disabled]{opacity:.35;pointer-events:none}
-/* ---------- newbie's offer (offer.js): its screen after the scenario's video, the lobby's badge ---------- */
+/* ---------- the player's discount (offer.js): the newbie's offer after the scenario's video or a discount won in a game, the lobby's badge ---------- */
 .pc.offer{padding:24px 16px 12px;box-shadow:0 0 0 1px rgba(255,201,60,.35) inset,var(--shadow-card)}
 .of-tag{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;background:rgba(255,201,60,.14);border:1px solid rgba(255,201,60,.35);color:var(--goldhi);font:800 11px/12px var(--font);letter-spacing:.6px;text-transform:uppercase}
 .pc.offer .pn{margin:12px 0 4px}
@@ -288,6 +288,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .of-cond{align-self:start;font:600 12px/16px var(--font);opacity:.8}
 .of-tm{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:8px 12px;border-radius:var(--r-s);background:rgba(42,23,0,.12);font:700 13px/20px var(--font)}
 .of-tm b{font:800 18px/24px var(--font-d);font-variant-numeric:tabular-nums}
+.of-tip{margin:0 0 16px;color:var(--t2);font:600 13px/20px var(--font);text-wrap:balance}
+.of-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.of-opts .btn{padding:0 8px;font-size:14px}
+.of-opts .btn:last-child:nth-child(odd){grid-column:1/-1}
 .of-pack{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0 0 16px;padding:8px 8px 8px 12px;border-radius:var(--r-m);background:rgba(86,54,230,.18);border:1px solid rgba(111,82,251,.5);text-align:left;transition:background .2s}
 .of-pack:hover{background:rgba(86,54,230,.28)}
 .of-pack:active{transform:translateY(2px)}

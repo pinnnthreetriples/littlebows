@@ -108,9 +108,9 @@ for _field, _label, _about in CAPS.values():
 @form_many("prize_new_videos")
 async def on_prize_new(tg: TgCtx, arg: int, values: dict[str, str]) -> Reply:
     game = await get_game(tg, arg)
-    videos, tries = parse_prize(values["value"])
+    videos, tries, discount = parse_prize(values["value"])
     weight = parse_weight(values.get("weight", ""))
-    await editor.add_prize(tg.uow, game, videos, weight, tries=tries)
+    await editor.add_prize(tg.uow, game, videos, weight, tries=tries, discount=discount)
     return finalize(await game_page(tg, game))
 
 
@@ -121,8 +121,8 @@ async def _prize_screen(tg: TgCtx, prize_id: int) -> Reply:
 @form("prize_videos")
 async def on_prize_videos(tg: TgCtx, arg: int, text: str) -> Reply:
     game, prize = await editor.prize_of(tg.uow, arg)
-    videos, tries = parse_prize(text)
-    await editor.edit_prize(tg.uow, game, prize, videos=videos, tries=tries)
+    videos, tries, discount = parse_prize(text)
+    await editor.edit_prize(tg.uow, game, prize, videos=videos, tries=tries, discount=discount)
     return await _prize_screen(tg, arg)
 
 

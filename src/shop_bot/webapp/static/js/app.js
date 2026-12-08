@@ -7,7 +7,7 @@ import { $, esc, setHtml, tierBg, HINT, wait, uuid, until } from './ui.js';
 import { prizeBlock } from './prizes.js';
 import { renderTicker } from './ticker.js';
 import { showWin, showBuy, toast } from './modals.js';
-import { badge, setOffer, showOffer, tickBadge } from './offer.js';
+import { badge, openBot, setOffer, showOffer, tickBadge } from './offer.js';
 import { T, TH, setUi } from './i18n.js';
 import * as wheel from './games/wheel-arc.js';
 import * as dice from './games/dice.js';
@@ -418,17 +418,21 @@ const streakNote = res => {
 
 const openOffer = () => showOffer({ onPack: buy });
 
-// The newbie's offer of the play that made it, once (services/newbie_offer.py).
+// The offer of the play that made it, once: the newbie's one (services/newbie_offer.py) opens its
+// screen; a won discount was offered by the win window itself, so only the lobby's badge is set.
 function offerAfter(res) {
   if (!res.offer || lsGet(OFFER_KEY) >= res.play_id) return;
   lsSet(OFFER_KEY, res.play_id);
   setOffer(res.offer);
-  openOffer();
+  if (!res.discount) openOffer();
 }
 
+// The win window: a won discount buys from it (the bot opens the payment) or shows its counts.
+const win = (res, onDone) => showWin({ res, onDone, onBuy: openBot, onMore: openOffer });
+
 function presentWin(res) {
-  if (res.order_id) api.shown(res.order_id).catch(() => { /* the bot sends it a bit later anyway */ });
-  showWin({ res, onDone: () => { S.busy = false; load(); streakNote(res); offerAfter(res); } });
+  if (res.order_id || res.discount) api.shown(res.order_id, res.play_id).catch(() => { /* the bot sends it a bit later anyway */ });
+  win(res, () => { S.busy = false; load(); streakNote(res); offerAfter(res); });
 }
 
 async function recoverLast() {
@@ -438,7 +442,7 @@ async function recoverLast() {
     lsSet(LAST_KEY, lp.play_id);
     S.busy = true;
     await loadConfetti();
-    showWin({ res: lp, onDone: () => { S.busy = false; offerAfter(lp); } });
+    win(lp, () => { S.busy = false; offerAfter(lp); });
   } catch (e) { /* nothing to recover */ }
 }
 

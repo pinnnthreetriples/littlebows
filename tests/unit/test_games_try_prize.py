@@ -131,8 +131,8 @@ def test_the_names_of_a_try_prize() -> None:
 
 
 def test_the_bot_admin_reads_a_try_prize() -> None:
-    assert parse_prize("5") == (5, 0) and parse_prize("0") == (0, 0)
-    assert parse_prize(" Попытка ") == (0, 1) and parse_prize("🎟") == (0, 1)
+    assert parse_prize("5") == (5, 0, 0) and parse_prize("0") == (0, 0, 0)
+    assert parse_prize(" Попытка ") == (0, 1, 0) and parse_prize("🎟") == (0, 1, 0)
     with pytest.raises(Notice):
         parse_prize("много")
     assert videos_word(0, 1) == "🎟 попытка" and videos_word(2, 0) == "2 видео"

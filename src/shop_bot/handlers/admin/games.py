@@ -6,7 +6,14 @@ from datetime import UTC, datetime
 
 from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.handlers.admin.common import panel, section
-from shop_bot.handlers.admin.game_ask import ask, chance_base, game_cb, prize_cb, prize_line
+from shop_bot.handlers.admin.game_ask import (
+    PRIZE_HOW,
+    ask,
+    chance_base,
+    game_cb,
+    prize_cb,
+    prize_line,
+)
 from shop_bot.handlers.admin.game_limits import ask_cap, limits_block
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
@@ -128,10 +135,12 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
     total, live = await chance_base(ctx.uow, prizes)
     video_cents = await ctx.uow.settings.get_int("video_price_cents")
     state = "✅ включена" if game.enabled else "⛔ выключена"
+    won, used = (await ctx.uow.discounts.won_totals()).get(game.id, (0, 0))
     text = "\n".join(
         [
             f"🎮 {game.title} — {state}",
             *_plays_lines(s),
+            *([f"Скидок выиграно: {won}, использовано при покупке: {used}."] if won else []),
             "",
             "🎁 Призы: шанс = вес / сумма весов призов, на которые хватает видео в архиве "
             "(остальных игроки не видят). Нажмите на приз, чтобы изменить его.",
@@ -151,6 +160,7 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
             prize.title,
             prize.tries_count,
             prize.id in live,
+            prize.discount_pct,
         )
         rows.append([cb(line, prize_cb("item", prize.id))])
     rows.append([cb("➕ Приз", game_cb("padd", game.id), "success")])
@@ -171,10 +181,7 @@ async def _title(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
 
 
 async def _prize_add(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
-    text = (
-        "🎁 Новый приз. Сколько видео получит игрок? Пришлите число от 0 до 1000; "
-        "0 — пустой приз («Пусто»). Или пришлите «попытка» — приз 🎟 одна дополнительная попытка."
-    )
+    text = f"🎁 Новый приз. Что получит игрок?\n\n{PRIZE_HOW}"
     return await ask(ctx, "prize_new_videos", text, game_cb("item", game.id), game_id=game.id)
 
 

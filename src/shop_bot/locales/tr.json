@@ -35,7 +35,8 @@
     "ping_free_try": "seni ücretsiz bir deneme bekliyor 🎁",
     "ping_luck_discount": "ilk video alışverişine özel %50 indirim hediyem. 24 saat geçerli.",
     "ping_left_try": "hâlâ bir deneme hakkın var 🎯",
-    "ping_burns": "%50 indirimin 3 saat sonra bitiyor ⏳"
+    "ping_burns": "%50 indirimin 3 saat sonra bitiyor ⏳",
+    "game_discount": "24 saat boyunca istediğin kadar normal videoda geçerli.\n\n💡 İndirim tek bir alışverişin tamamında geçerli. 1 videoda {one}, {count} videoda ise {many} kazandırır. {count} ve üzeri al!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -266,6 +267,19 @@
     "Нажми на видео, чтобы посмотреть.": "İzlemek için bir videoya dokun.",
     "Пробники скоро появятся": "Ön izlemeler yakında geliyor",
     "Видео приходит в чат сразу после оплаты": "Video, ödemeden hemen sonra sohbete gelir",
-    "Купить видео": "Video satın al"
+    "Купить видео": "Video satın al",
+    "Действует 24 часа на любое количество обычных видео": "24 saat boyunca istediğin kadar normal videoda geçerli",
+    "🎉 {name}, тебе выпала скидка {percent}%!": "🎉 {name}, %{percent} indirim kazandın!",
+    "🎉 Тебе выпала скидка {percent}%!": "🎉 %{percent} indirim kazandın!",
+    "У тебя уже есть скидка {percent}% — она больше, цены ниже посчитаны с ней.": "Zaten %{percent} indirimin var — o daha yüksek, aşağıdaki fiyatlar onunla hesaplandı.",
+    "🔥 {count} видео — {price} вместо {was}": "🔥 {count} video — {was} yerine {price}",
+    "{count} видео — {price}": "{count} video — {price}",
+    "Скидка {percent}%": "%{percent} indirim",
+    "Твой выигрыш": "Ödülün",
+    "Применится сама при оплате": "Ödeme sırasında kendiliğinden uygulanır",
+    "Одна покупка, любое количество": "Tek alışveriş, istediğin kadar",
+    "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже {many}. Бери от {count}!": "💡 İndirim tek bir alışverişin tamamında geçerli. 1 videoda {one}, {count} videoda ise {many} kazandırır. {count} ve üzeri al!",
+    "Своё количество": "Özel adet",
+    "Другое количество": "Başka adet"
   }
 }
