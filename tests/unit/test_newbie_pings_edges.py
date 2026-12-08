@@ -68,10 +68,10 @@ async def test_a_restart_while_waiting_loses_nothing_and_repeats_nothing(
 ) -> None:
     async with sessionmaker() as session:
         await newbie(Uow(session))
-        clock.at(5)
+        clock.at(3)
         await tick(Uow(session), bot, config)
     assert sent(bot) == []
-    for minutes in (10, 11):  # each tick in a new session, as after a restart
+    for minutes in (5, 6):  # each tick in a new session, as after a restart
         clock.at(minutes)
         async with sessionmaker() as session:
             await tick(Uow(session), bot, config)

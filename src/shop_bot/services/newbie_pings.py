@@ -1,10 +1,10 @@
 """The newbie's timed messages, each once per person, each its own DB screen with the name above
 the owner's text (repos/newbie_pings.py says who is due which):
 
-- «no_luck»: 10 min after the first /start, never opened «Зона удачи» — the personal discount;
-- «free_try»: 10 min after first opening it, has not played — «a free try is waiting», Mini App;
-- «luck_discount»: still has not played 10 min after that — the personal discount;
-- «left_try»: a scenario left halfway 10 min ago, tries left — «a try is left», Mini App;
+- «no_luck»: 5 min after the first /start, never opened «Зона удачи» — the personal discount;
+- «free_try»: 5 min after first opening it, has not played — «a free try is waiting», Mini App;
+- «luck_discount»: still has not played 5 min after that — the personal discount;
+- «left_try»: a scenario left halfway 5 min ago, tries left — «a try is left», Mini App;
 - «burns»: the personal discount ends in 3 hours, unused — a reminder with the buy button.
 
 Nothing more for who has bought anything. Only for accounts made after the feature first started

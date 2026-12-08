@@ -21,7 +21,7 @@ from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.db.models.visits import SectionVisit
 from shop_bot.repos.stats import PAID
 
-WAIT = timedelta(minutes=10)
+WAIT = timedelta(minutes=5)
 BURNS_IN = timedelta(hours=3)
 BOUGHT = (*PAID, "refunded")
 NO_LUCK, FREE_TRY, LUCK_DISCOUNT, LEFT_TRY, BURNS = (
@@ -47,17 +47,17 @@ def _when(kind: str, now: datetime, again: bool) -> list[ColumnElement[bool]]:
     ago = now - WAIT
     if again and kind in (NO_LUCK, LUCK_DISCOUNT):
         return [~_played()]
-    if kind == NO_LUCK:  # never opened «Зона удачи», 10 minutes after the first /start
+    if kind == NO_LUCK:  # never opened «Зона удачи», 5 minutes after the first /start
         opened = exists().where(SectionVisit.user_id == User.id, SectionVisit.section == "games")
         return [User.created_at <= ago, ~opened, ~_played(), _no_discount()]
-    if kind == FREE_TRY:  # opened it 10 minutes ago and has not played
+    if kind == FREE_TRY:  # opened it 5 minutes ago and has not played
         opened = exists().where(
             SectionVisit.user_id == User.id,
             SectionVisit.section == "games",
             SectionVisit.first_at <= ago,
         )
         return [opened, ~_played()]
-    if kind == LUCK_DISCOUNT:  # still has not played 10 minutes after the free try's message
+    if kind == LUCK_DISCOUNT:  # still has not played 5 minutes after the free try's message
         reminded = exists().where(
             NewbiePing.user_id == User.id,
             NewbiePing.kind == FREE_TRY,
@@ -65,7 +65,7 @@ def _when(kind: str, now: datetime, again: bool) -> list[ColumnElement[bool]]:
             NewbiePing.sent_at <= ago,
         )
         return [reminded, ~_played(), _no_discount()]
-    if kind == LEFT_TRY:  # a scenario left halfway 10 minutes ago, tries on the balance
+    if kind == LEFT_TRY:  # a scenario left halfway 5 minutes ago, tries on the balance
         left = exists().where(
             NewbieRun.user_id == User.id,
             NewbieRun.finished_at.is_(None),
