@@ -43,8 +43,8 @@ async def test_upgrade_adds_scenarios_and_try_prizes_and_keeps_the_rest(tmp_path
         )
         prizes_before = db.execute("SELECT * FROM game_prizes ORDER BY id").fetchall()
     await asyncio.to_thread(_migrate, url, THIS)
-    await asyncio.to_thread(_migrate, url, "head")
-    await asyncio.to_thread(_migrate, url, "head")  # a second run changes nothing
+    # a second run changes nothing (not to the head: w2wheelsectors reweighs the wheel's «Пусто»)
+    await asyncio.to_thread(_migrate, url, THIS)
     with closing(sqlite3.connect(path)) as db:
         scenarios = db.execute("SELECT title, steps, enabled FROM newbie_scenarios").fetchall()
         assert [(t, e) for t, _, e in scenarios] == [
