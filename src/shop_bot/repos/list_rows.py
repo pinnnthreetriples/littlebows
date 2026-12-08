@@ -38,7 +38,8 @@ class OrderRow:
 
 @dataclass(frozen=True)
 class PlayRow:
-    """One play of a game. `prize` is the prize's own title as it was won, None when unnamed."""
+    """One play of a game. `prize` is the prize's own title as it was won, None when unnamed;
+    `discount` is the percent off the play won, 0 when none."""
 
     who: Who
     at: datetime
@@ -47,6 +48,7 @@ class PlayRow:
     videos: int
     tries: int
     prize: str | None
+    discount: int = 0
 
 
 @dataclass(frozen=True)

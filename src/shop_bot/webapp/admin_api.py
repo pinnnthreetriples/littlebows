@@ -19,6 +19,7 @@ from shop_bot.webapp.keys import CONFIG, MAKER, UOW
 
 VIDEOS = (0, 100)
 TRIES = (0, 100)  # tries a prize gives: 0 is none
+DISCOUNT = (0, editor.DISCOUNT_MAX)  # the percent off a prize gives: 0 is none
 WEIGHT = (editor.WEIGHT_MIN, editor.WEIGHT_MAX)
 PAID_WEIGHT = (editor.PAID_WEIGHT_MIN, editor.WEIGHT_MAX)  # 0: never with a bought try
 CAP = (0, editor.CAP_MAX)  # a hidden limit; 0 is no limit
@@ -56,7 +57,7 @@ def _title(value: object) -> str | None:
     return value.strip() or None
 
 
-PRIZE_KEYS = ("videos", "tries", "weight", "paid_weight", "title")
+PRIZE_KEYS = ("videos", "tries", "discount", "weight", "paid_weight", "title")
 
 
 def _paid_weight(body: dict[str, Any]) -> int | None:
@@ -105,6 +106,7 @@ async def add_prize(request: web.Request) -> web.Response:
         _int(body, "weight", WEIGHT, "Вес"),
         tries=_int(body, "tries", TRIES, "Попытка") if "tries" in body else 0,
         paid_weight=_paid_weight(body),
+        discount=_int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else 0,
     )
     if title:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
@@ -128,8 +130,9 @@ async def patch_prize(request: web.Request) -> web.Response:
     videos = _int(body, "videos", VIDEOS, "Видео") if "videos" in body else None
     weight = _int(body, "weight", WEIGHT, "Вес") if "weight" in body else None
     tries = _int(body, "tries", TRIES, "Попытка") if "tries" in body else None
+    discount = _int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else None
     title = _title(body["title"]) if "title" in body else prize.title
-    await editor.edit_prize(uow, game, prize, videos, weight, tries, _paid_weight(body))
+    await editor.edit_prize(uow, game, prize, videos, weight, tries, _paid_weight(body), discount)
     if "title" in body:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
     return _game_answer(await game_json(uow, game))

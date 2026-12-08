@@ -22,6 +22,8 @@ export const RAR = [
   { get n() { return T('Легендарный'); }, c: '#ffc93c' },
 ];
 export const rar = r => RAR[Math.max(0, Math.min(3, r | 0))];
+// A discount prize has its own colour: it is not a rarity of videos.
+export const DISC_C = '#ff5c8a';
 
 export const TIER_BG = [
   'linear-gradient(180deg,#ffd2a8,#c97a3a)',

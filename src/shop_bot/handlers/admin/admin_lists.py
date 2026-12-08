@@ -74,9 +74,10 @@ def prize_text(videos: int, tries: int, title: str | None) -> str:
     return f"{prize} («{title}»)" if title else prize
 
 
-def prize_icons(videos: int, tries: int) -> str:
-    """The prize of a play in signs: «🎬 2», «🍀 1», «❌» for an empty one."""
+def prize_icons(videos: int, tries: int, discount: int = 0) -> str:
+    """The prize of a play in signs: «🎬 2», «🍀 1», «🏷 25%», «❌» for an empty one."""
     parts = [f"🎬 {videos}"] * bool(videos) + [f"🍀 {tries}"] * bool(tries)
+    parts += [f"🏷 {discount}%"] * bool(discount)
     return " ".join(parts) or "❌"
 
 

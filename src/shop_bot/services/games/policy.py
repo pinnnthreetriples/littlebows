@@ -15,8 +15,9 @@ A play that spends the day's free try or a won one («free», «bonus») draws b
   ceil(`Caps.week_budget` × (d + 1) / 7), so the budget is not gone on Monday and what a day
   did not use carries over to the next ones; on Sunday it is the whole budget.
 
-The weight a limit takes from a prize goes to the tier's empty prize (no videos, no tries): the
-other prizes keep exactly the chance they had, so a capped player does not win tries more often.
+The weight a limit takes from a prize goes to the tier's empty prize (GamePrize.empty; a discount
+is not one): the other prizes keep exactly the chance they had, so a capped player wins neither
+tries nor discounts more often. A discount has no limit of its own.
 With no empty prize the rest share it by their weights.
 
 A play that spends a bought try draws by `paid_weight` and has no limits; a prize of weight 0 (0%
@@ -77,7 +78,7 @@ def paid_weight(prize: GamePrize) -> int:
 
 def _empty(prizes: Sequence[GamePrize]) -> int | None:
     """The index of the tier's empty prize (one the players see with a chance, if any)."""
-    empty = [i for i, p in enumerate(prizes) if not p.videos_count and not p.tries_count]
+    empty = [i for i, p in enumerate(prizes) if p.empty]
     shown = [i for i in empty if (prizes[i].weight or 0) > 0]
     return (shown or empty or [None])[0]
 

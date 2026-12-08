@@ -7,20 +7,20 @@ import { problem } from './scenarios.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const POOLS = {
-  wheel: [[0, 40], [0, 10, 1], [1, 22], [1, 12], [2, 6], [2, 4], [3, 3], [5, 2], [10, 1]],
+  wheel: [[0, 28], [1, 5], [0, 50, 1], [0, 5, 3], [0, 8, 0, 25], [0, 3, 0, 50], [5, 1]],
   dice: [[0, 45], [0, 5, 1], [1, 30], [2, 12], [3, 5], [5, 2], [10, 1]],
   mines: [[0, 50], [0, 5, 1], [1, 32], [3, 11], [10, 2]],
 };
 const KINDS = [['wheel', 'Колесо фортуны'], ['dice', 'Кости'], ['mines', 'Сапёр']];
 const SUM_RANGE = [[2, 6], [7, 8], [9, 10], [11, 12]];
-const nameOf = (v, tries = 0) => (v ? v + ' видео' : tries > 1 ? '🎟 Попытки ×' + tries : tries ? '🎟 Попытка' : 'Пусто');
+const nameOf = (v, tries = 0, discount = 0) => (discount ? 'Скидка ' + discount + '%' : v ? v + ' видео' : tries > 1 ? '🎟 Попытки ×' + tries : tries ? '🎟 Попытка' : 'Пусто');
 const bad = message => new ApiError(400, { error: 'notice', message });
 
 let pid = 1;
 const M = {
   games: KINDS.map(([kind, title], i) => ({
     id: i + 1, kind, title, enabled: true, free: true,
-    prizes: POOLS[kind].map(([videos, weight, tries = 0]) => ({ id: pid++, videos, tries, weight, paid_weight: weight, title: null })),
+    prizes: POOLS[kind].map(([videos, weight, tries = 0, discount = 0]) => ({ id: pid++, videos, tries, discount, weight, paid_weight: weight, title: null })),
   })),
   seen: new Map(), tries: 2, reminder: true, hour: 11, streak: true, stars: 25, cents: 50,
   limits: { week_video_cap: 1, day_bonus_cap: 3, week_video_budget: 20 },
@@ -38,21 +38,31 @@ let mockPlayId = 0;
 // with it running, for the lobby's badge.
 const OFFER_S = 24 * 3600;
 let offerAt = /[?&]offer=1/.test(location.search) ? Date.now() - 19 * 60 * 1000 : 0;
-const offerJson = () => (offerAt ? {
+// A discount won in a game (services/game_discount_offer.py): the counts and their prices.
+const VIDEO = 60, COUNTS = [5, 10, 15, 25], stars = v => Math.round(v) + '⭐';
+let wonPct = 0, wonAt = 0;
+const wonJson = () => ({
+  percent: wonPct, left: Math.max(0, OFFER_S - Math.round((Date.now() - wonAt) / 1000)), won: true,
+  options: COUNTS.map(n => ({ count: n, price: stars(n * VIDEO * (100 - wonPct) / 100), was: stars(n * VIDEO), hot: n === 5, url: '' })),
+  tip: { one: stars(VIDEO * wonPct / 100), many: stars(5 * VIDEO * wonPct / 100), count: '5' }, videos_url: 'mock',
+});
+const offerJson = () => (wonPct ? wonJson() : offerAt ? {
   percent: 50, left: Math.max(0, OFFER_S - Math.round((Date.now() - offerAt) / 1000)),
   pack: { count: 5, stars: 5 * M.stars, cents: 5 * M.cents }, videos_url: '',
 } : null);
 
 const total = g => g.prizes.reduce((s, p) => s + p.weight, 0);
 // rarity 0..3 by the place of the prize among the pool's by videos, as the server does it
+// A discount is outside that order (the other prizes keep their rarity): under 50% rare, else epic.
 function rarityOf(g, p) {
+  if (p.discount) return p.discount >= 50 ? 2 : 1;
   const value = q => q.videos * 2 + (q.tries ? 1 : 0);
-  const order = [...g.prizes].sort((a, b) => value(a) - value(b) || a.id - b.id);
+  const order = g.prizes.filter(q => !q.discount).sort((a, b) => value(a) - value(b) || a.id - b.id);
   const n = order.length, rank = order.indexOf(p);
   return Math.min(3, Math.floor((n > 1 ? rank / (n - 1) : .5) * 4));
 }
 const prizeJson = (g, p) => ({
-  id: p.id, videos: p.videos, tries: p.tries, weight: p.weight, title: p.title, name: p.title || nameOf(p.videos, p.tries),
+  id: p.id, videos: p.videos, tries: p.tries, discount: p.discount || 0, weight: p.weight, title: p.title, name: p.title || nameOf(p.videos, p.tries, p.discount),
   price_cents: p.videos * 100, chance: p.weight / total(g), rarity: rarityOf(g, p),
 });
 const publicGame = g => ({
@@ -87,16 +97,22 @@ function mockPlay(b) {
   if (free) game.free = false; else M.tries--;
   let r = Math.random() * total(game), idx = game.prizes.findIndex(p => (r -= p.weight) < 0);
   if (idx < 0) idx = 0;
+  // Preview: `window.lbMockPrize = i` makes the next play land on prize i.
+  if (window.lbMockPrize != null) { idx = window.lbMockPrize; delete window.lbMockPrize; }
   const prize = prizeJson(game, game.prizes[idx]);
   M.tries += prize.tries;
   const res = {
     play_id: ++mockPlayId, game_id: game.id, tier_id: game.id, order_id: prize.videos ? 100 + mockPlayId : null,
-    videos: prize.videos, won_tries: prize.tries, product_name: prize.name, price_cents: prize.price_cents, free,
+    videos: prize.videos, won_tries: prize.tries, discount: prize.discount, product_name: prize.name, price_cents: prize.price_cents, free,
     tries: M.tries, rarity: prize.rarity, params: mockParams(game.kind, idx, prize.rarity),
     streak_bonus: 0, streak_days: 0, offer: null,
   };
   if (prize.videos && !offerAt) {
     offerAt = Date.now();
+    res.offer = offerJson();
+  }
+  if (prize.discount) { // the bigger of the won ones stays in force
+    if (prize.discount >= wonPct) { wonPct = prize.discount; wonAt = Date.now(); }
     res.offer = offerJson();
   }
   M.seen.set(b.request_id, res);
@@ -121,7 +137,8 @@ const editorJson = () => ({
   games: M.games.map(gameJson), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder, reminder_hour: M.hour, streak_enabled: M.streak,
   limits: { ...M.limits }, scenarios: scenariosJson(),
 });
-const playable = g => g.prizes.some(p => p.videos > 0) && g.prizes.some(p => !p.videos && !p.tries);
+const playable = g => g.prizes.some(p => p.videos > 0) && g.prizes.some(p => !p.videos && !p.tries && !p.discount);
+const ONE_KIND = 'Приз даёт или видео, или попытку, или скидку — что-то одно.';
 const range = (v, lo, hi, label) => {
   if (!Number.isInteger(v) || v < lo || v > hi) throw bad(`${label}: целое число от ${lo} до ${hi}.`);
   return v;
@@ -140,9 +157,10 @@ function editPrize(g, p, b) {
   const keep = { ...p };
   if ('videos' in b) p.videos = range(b.videos, 0, 100, 'Видео');
   if ('tries' in b) p.tries = range(b.tries, 0, 100, 'Попытка');
-  if (p.videos && p.tries) {
+  if ('discount' in b) p.discount = range(b.discount, 0, 90, 'Скидка');
+  if (!!p.videos + !!p.tries + !!p.discount > 1) {
     Object.assign(p, keep);
-    throw bad('Приз даёт или видео, или попытку — не оба сразу.');
+    throw bad(ONE_KIND);
   }
   if ('weight' in b) p.weight = range(b.weight, 1, 100, 'Вес');
   if ('paid_weight' in b) p.paid_weight = range(b.paid_weight, 0, 100, 'Вес для купленных попыток');
@@ -187,9 +205,9 @@ function editorCall(method, path, b) {
   let m = path.match(/^\/api\/admin\/games\/(\d+)\/prizes$/);
   if (m) {
     const g = M.games.find(x => x.id === +m[1]);
-    const prize = { id: pid++, videos: range(b.videos, 0, 100, 'Видео'), tries: range(b.tries || 0, 0, 100, 'Попытка'), weight: range(b.weight, 1, 100, 'Вес'), title: cleanTitle(b.title) };
+    const prize = { id: pid++, videos: range(b.videos, 0, 100, 'Видео'), tries: range(b.tries || 0, 0, 100, 'Попытка'), discount: range(b.discount || 0, 0, 90, 'Скидка'), weight: range(b.weight, 1, 100, 'Вес'), title: cleanTitle(b.title) };
     prize.paid_weight = 'paid_weight' in b ? range(b.paid_weight, 0, 100, 'Вес для купленных попыток') : prize.weight;
-    if (prize.videos && prize.tries) throw bad('Приз даёт или видео, или попытку — не оба сразу.');
+    if (!!prize.videos + !!prize.tries + !!prize.discount > 1) throw bad(ONE_KIND);
     g.prizes.push(prize);
     return { game: gameJson(g) };
   }

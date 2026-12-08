@@ -1,7 +1,8 @@
-// The newbie's offer (services/newbie_offer.py) while the personal discount lasts: its screen right
-// after the scenario's video and from the lobby's badge. The time left counts down from the
-// seconds the server gave: the screen ticks once a second only while it is open, the badge shows
-// minutes and is updated by the lobby's clock.
+// The player's own discount while it lasts, on its screen and on the lobby's badge: the newbie's
+// offer (services/newbie_offer.py), shown right after the scenario's video, or a discount won in a
+// game (`won`, services/game_discount_offer.py) with a button per count to buy. The time left
+// counts down from the seconds the server gave: the screen ticks once a second only while it is
+// open, the badge shows minutes and is updated by the lobby's clock.
 import { SFX, haptic } from './sfx.js';
 import { RM, setCovered } from './fx.js';
 import { ticketSvg } from './art.js';
@@ -37,23 +38,53 @@ export function tickBadge() {
   if (el.textContent !== text) el.textContent = text;
 }
 
-// «Купить видео −50%»: the bot opens the regular videos (/start videos), where the discount is
-// applied; the Mini App closes so the chat is in front.
-function toVideos() {
+// A buy button: the bot opens on what the link says (/start videos: the regular videos,
+// videos_<count>: the payment of that count), where the discount is applied; the Mini App closes
+// so the chat is in front.
+export function openBot(url) {
   if (!tg || !tg.initData) return;
-  try { if (offer.videos_url) tg.openTelegramLink(offer.videos_url); } catch (e) { /* older client */ }
+  try { if (url) tg.openTelegramLink(url); } catch (e) { /* older client */ }
   setTimeout(() => { try { tg.close(); } catch (e) { /* not in Telegram */ } }, 300);
 }
 
-const markup = o => `<div class="pc offer"><div class="of-tag">${esc(T('Подарок новичку'))}</div>`
+// A count of a won discount: the recommended one says what is saved.
+export const optionText = o => (o.hot ? T('🔥 {count} видео — {price} вместо {was}', o) : T('{count} видео — {price}', o));
+// Why to take more than one video: the discount is spent by one purchase.
+export const tipText = tip => T('💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже {many}. Бери от {count}!', tip);
+// The count the screen pushes, and the other ones.
+export function counts(o) {
+  const all = (o && o.options) || [], main = all.find(x => x.hot) || all[0] || null;
+  return { main, rest: all.filter(x => x !== main) };
+}
+
+const deal = (o, cond) => `<div class="of-deal"><div class="of-pct">−${o.percent}%</div><div class="of-what">${esc(T('на обычные видео'))}</div>`
+  + `<div class="of-cond">${esc(cond)}</div>`
+  + `<div class="of-tm"><span>${esc(T('Осталось'))}</span><b id="oft" role="timer">${hms(offerLeft())}</b></div></div>`;
+const later = () => `<button class="btn btn-tertiary" id="ofl">${esc(T('Позже'))}</button>`;
+const link = (cls, url, text) => `<button class="btn ${cls}" data-u="${esc(url)}">${esc(text)}</button>`;
+
+const newbie = o => `<div class="pc offer"><div class="of-tag">${esc(T('Подарок новичку'))}</div>`
   + `<div class="pn">${esc(T('Видео твоё!'))}</div><p class="sub">${esc(T('А ещё — личная скидка на сутки'))}</p>`
-  + `<div class="of-deal"><div class="of-pct">−${o.percent}%</div><div class="of-what">${esc(T('на обычные видео'))}</div>`
-  + `<div class="of-cond">${esc(T('Первая покупка, любое количество'))}</div>`
-  + `<div class="of-tm"><span>${esc(T('Осталось'))}</span><b id="oft" role="timer">${hms(offerLeft())}</b></div></div>`
+  + deal(o, T('Первая покупка, любое количество'))
   + (o.pack ? `<button class="of-pack" id="ofp">${TICKET}<span class="of-pt"><b>${esc(T('{n} попыток', { n: o.pack.count }))}</b>`
     + `<small>${esc(T('По обычной цене'))}</small></span><span class="of-pr">⭐ ${o.pack.stars}</span></button>` : '')
-  + `<div class="acts"><button class="btn btn-primary" id="ofv">${esc(T('Купить видео −{p}%', { p: o.percent }))}</button>`
-  + `<button class="btn btn-tertiary" id="ofl">${esc(T('Позже'))}</button></div></div>`;
+  + `<div class="acts">${link('btn-primary', o.videos_url, T('Купить видео −{p}%', { p: o.percent }))}${later()}</div></div>`;
+
+// A won discount: the recommended count is the main button, the other counts stand two in a row.
+// Without counts (Discord has no bot to open) the screen only tells about the discount.
+function won(o) {
+  const { main, rest } = counts(o);
+  const buttons = main
+    ? link('btn-primary', main.url, optionText(main))
+      + (rest.length ? `<div class="of-opts">${rest.map(x => link('btn-secondary', x.url, optionText(x))).join('')}</div>` : '')
+      + (o.videos_url ? link('btn-tertiary', o.videos_url, T('Своё количество')) : '') + later()
+    : `<button class="btn btn-primary" id="ofl">${esc(T('Понятно'))}</button>`;
+  return `<div class="pc offer"><div class="of-tag">${esc(T('Твой выигрыш'))}</div>`
+    + `<div class="pn">${esc(T('Скидка {percent}%', o))}</div><p class="sub">${esc(T('Применится сама при оплате'))}</p>`
+    + deal(o, T('Одна покупка, любое количество'))
+    + (o.tip ? `<p class="of-tip">${esc(tipText(o.tip))}</p>` : '')
+    + `<div class="acts">${buttons}</div></div>`;
+}
 
 // opts.onPack(count): the pack's card was tapped (the page opens its payment).
 export function showOffer({ onPack }) {
@@ -63,7 +94,7 @@ export function showOffer({ onPack }) {
   ov.setAttribute('role', 'dialog');
   ov.setAttribute('aria-modal', 'true');
   ov.setAttribute('aria-label', T('Личная скидка'));
-  setHtml(ov, markup(o));
+  setHtml(ov, o.won ? won(o) : newbie(o));
   document.getElementById('layer').appendChild(ov);
   setCovered(true);
   SFX.coin();
@@ -82,12 +113,12 @@ export function showOffer({ onPack }) {
     $('#oft', ov).textContent = hms(s);
     if (!s) close();
   }, 1000);
-  $('#ofv', ov).onclick = () => close(toVideos);
+  ov.querySelectorAll('[data-u]').forEach(b => { b.onclick = () => close(() => openBot(b.dataset.u)); });
   $('#ofl', ov).onclick = () => close();
-  if (o.pack) $('#ofp', ov).onclick = () => close(() => onPack(o.pack.count));
+  if (!o.won && o.pack) $('#ofp', ov).onclick = () => close(() => onPack(o.pack.count));
 
   g.from(ov, { opacity: 0, duration: .24 });
   g.from($('.pc', ov), { scale: .92, y: 24, opacity: 0, duration: .42, ease: 'back.out(1.5)' });
   if (!RM) g.from($('.of-pct', ov), { scale: .5, opacity: 0, duration: .55, delay: .3, ease: 'back.out(2.2)' });
-  $('#ofv', ov).focus({ preventScroll: true });
+  $('.btn-primary', ov).focus({ preventScroll: true });
 }

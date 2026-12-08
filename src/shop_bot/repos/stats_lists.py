@@ -69,6 +69,7 @@ class StatsListRepo:
                 GamePlay.videos_count,
                 GamePlay.tries_count,
                 GamePlay.prize_title,  # the name as won, not as the prize is named now
+                GamePlay.discount_pct,
             ),
             span,
             free,
@@ -82,9 +83,18 @@ class StatsListRepo:
             .offset(offset)
         )
         return [
-            PlayRow(Who(int(uid), name, first), at, game, bool(free), int(vids), int(tries), prize)
-            for uid, name, first, at, game, free, vids, tries, prize in await self.session.execute(
-                stmt
+            PlayRow(
+                Who(int(uid), name, first),
+                at,
+                game,
+                bool(free),
+                int(vids),
+                int(tries),
+                prize,
+                int(off or 0),
+            )
+            for uid, name, first, at, game, free, vids, tries, prize, off in (
+                await self.session.execute(stmt)
             )
         ]
 

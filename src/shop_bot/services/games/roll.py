@@ -17,12 +17,12 @@ def pick_prize(
 ) -> GamePrize:
     """One prize, chosen with probability weight / sum of weights. The weights are the prizes'
     own, or `weights` (one per prize, see policy.py). Weights below 1 never win. When none is
-    above 0 the empty prize (no videos, no tries) comes out; without one there is nothing to draw."""
+    above 0 the empty prize (GamePrize.empty) comes out; without one there is nothing to draw."""
     drawn = [max(w, 0) for w in (weights if weights is not None else [p.weight for p in prizes])]
     total = sum(drawn)
     if total <= 0:
         for prize in prizes:
-            if not prize.videos_count and not prize.tries_count:
+            if prize.empty:
                 return prize
         raise ValueError("no prize can be drawn")
     point = rng.randrange(total)

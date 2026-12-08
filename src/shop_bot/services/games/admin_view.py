@@ -15,7 +15,8 @@ The body of `editor_state` (GET /api/admin/editor):
              stock (videos in the archive),
              playable (false: nothing the archive can pay out is worth opening, so the players
              do not see the game),
-             prizes[]: id, videos, tries (how many tries the prize adds, then videos is 0), weight,
+             prizes[]: id, videos, tries (how many tries the prize adds, then videos is 0),
+             discount (the percent off regular videos the prize gives; 0: none), weight,
              paid_weight (the weight for a bought try; 0: never with one),
              title (the owner's Russian name or null), name (as the player sees it),
              active (the archive can pay it out: false means the players' wheel hides it),
@@ -45,20 +46,19 @@ from shop_bot.services.games.scenario_rules import scenarios_json
 from shop_bot.services.video_starter import capacity
 
 
-def _prize_json(
-    prize: GamePrize, total: int, ranks: dict[int, int], active: bool
-) -> dict[str, Any]:
+def _prize_json(prize: GamePrize, total: int, pool: Pool, active: bool) -> dict[str, Any]:
     return {
         "id": prize.id,
         "videos": prize.videos_count,
         "tries": prize.tries_count,
+        "discount": prize.discount_pct,
         "weight": prize.weight,
         "paid_weight": prize.paid_weight,
         "title": prize.title,
         "name": label_of(prize),
         "active": active,
         "chance": max(prize.weight, 0) / total if active and total else 0.0,
-        "rarity": gems(ranks[prize.id], len(ranks)),
+        "rarity": gems(*pool.place(prize)),
     }
 
 
@@ -69,7 +69,6 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
     pool = Pool(prizes, within_stock(prizes, stock))
     total = sum(max(p.weight, 0) for p in pool.drawable)
     averages = economics(prizes)
-    ranks = pool.ranks()
     live = {p.id for p in pool.drawable}
     week_ago = datetime.now(UTC).replace(tzinfo=None) - WEEK  # created_at is naive UTC
     plays, videos = await uow.game_limits.watched_plays(week_ago, game.id)
@@ -88,7 +87,7 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
         "week_videos": videos,
         "stock": stock,
         "playable": pool.worth_playing(),
-        "prizes": [_prize_json(p, total, ranks, p.id in live) for p in prizes],
+        "prizes": [_prize_json(p, total, pool, p.id in live) for p in prizes],
     }
 
 

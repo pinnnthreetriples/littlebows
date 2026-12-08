@@ -21,6 +21,9 @@ from shop_bot.services.screens import compose
 from shop_bot.services.video_starter import available, pick
 
 SOURCE = "video"
+# The view that takes a count to the common payment screen (handlers/user/videos.py): a button
+# with a count is SysCb(name=CONFIRM, arg=count).
+CONFIRM = "video_confirm"
 
 
 @dataclass(frozen=True)

@@ -31,6 +31,7 @@ class Active:
     percent: int
     code: str
     ends_at: datetime  # UTC
+    won: bool = False  # a discount won in a game (services/game_discount.py), not the newbie's
 
 
 async def grant(uow: Uow, user_id: int, now: datetime, reason: str) -> PersonalDiscount | None:

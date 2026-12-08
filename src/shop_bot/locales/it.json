@@ -35,7 +35,8 @@
     "ping_free_try": "ti aspetta un tentativo gratis 🎁",
     "ping_luck_discount": "ti regalo uno sconto personale del 50% sul primo acquisto di video. Vale 24 ore.",
     "ping_left_try": "ti è rimasto un tentativo 🎯",
-    "ping_burns": "lo sconto del 50% scade tra 3 ore ⏳"
+    "ping_burns": "lo sconto del 50% scade tra 3 ore ⏳",
+    "game_discount": "Vale 24 ore su qualsiasi quantità di video normali.\n\n💡 Lo sconto vale per un intero acquisto. Su 1 video risparmi {one}, su {count} video già {many}. Prendine {count} o più!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Indietro",
@@ -266,6 +267,19 @@
     "Нажми на видео, чтобы посмотреть.": "Tocca un video per guardarlo.",
     "Пробники скоро появятся": "Le anteprime arriveranno presto",
     "Видео приходит в чат сразу после оплаты": "Il video arriva in chat subito dopo il pagamento",
-    "Купить видео": "Acquista video"
+    "Купить видео": "Acquista video",
+    "Действует 24 часа на любое количество обычных видео": "Vale 24 ore su qualsiasi quantità di video normali",
+    "🎉 {name}, тебе выпала скидка {percent}%!": "🎉 {name}, hai vinto uno sconto del {percent}%!",
+    "🎉 Тебе выпала скидка {percent}%!": "🎉 Hai vinto uno sconto del {percent}%!",
+    "У тебя уже есть скидка {percent}% — она больше, цены ниже посчитаны с ней.": "Hai già uno sconto del {percent}%: è più alto, i prezzi qui sotto sono calcolati con quello.",
+    "🔥 {count} видео — {price} вместо {was}": "🔥 {count} video — {price} invece di {was}",
+    "{count} видео — {price}": "{count} video — {price}",
+    "Скидка {percent}%": "Sconto {percent}%",
+    "Твой выигрыш": "La tua vincita",
+    "Применится сама при оплате": "Si applica da solo al pagamento",
+    "Одна покупка, любое количество": "Un acquisto, qualsiasi quantità",
+    "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже {many}. Бери от {count}!": "💡 Lo sconto vale per un intero acquisto. Su 1 video risparmi {one}, su {count} video già {many}. Prendine {count} o più!",
+    "Своё количество": "La tua quantità",
+    "Другое количество": "Altra quantità"
   }
 }

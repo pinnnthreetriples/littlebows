@@ -4,8 +4,10 @@ from dataclasses import dataclass
 
 from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games.roll import price_ranks
+from shop_bot.services.games.roll import GEM_BUCKETS, price_ranks
 from shop_bot.services.video_starter import capacity
+
+BIG_DISCOUNT = 50  # from this percent a discount looks «epic», below it «rare»
 
 
 @dataclass(frozen=True)
@@ -22,8 +24,18 @@ class Pool:
         return any(p.weight > 0 and p.videos_count > 0 for p in self.drawable)
 
     def ranks(self) -> dict[int, int]:
-        """The place of each prize by value: 0 the smallest. Empty, then a try, then videos."""
-        return price_ranks({p.id: p.videos_count * 2 + bool(p.tries_count) for p in self.prizes})
+        """The place of each prize by value: 0 the smallest. Empty, then a try, then videos. A
+        discount is not among them: adding one never moves another prize's place (its colour)."""
+        valued = [p for p in self.prizes if not p.discount_pct]
+        return price_ranks({p.id: p.videos_count * 2 + bool(p.tries_count) for p in valued})
+
+    def place(self, prize: GamePrize) -> tuple[int, int]:
+        """(rank, number of ranks) of `prize`: what its rarity and its animation are made from
+        (roll.gems, roll.animation). A discount has a place of its own, by its size."""
+        if prize.discount_pct:
+            return (2 if prize.discount_pct >= BIG_DISCOUNT else 1), GEM_BUCKETS
+        ranks = self.ranks()
+        return ranks[prize.id], len(ranks)
 
 
 def within_stock(prizes: list[GamePrize], stock: int) -> list[GamePrize]:

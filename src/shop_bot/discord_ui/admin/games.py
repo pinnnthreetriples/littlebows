@@ -70,10 +70,13 @@ async def current(tg: TgCtx, pending: dict) -> str:
 
 async def _prize_value(tg: TgCtx, pending: dict) -> str:
     prize = await get_prize(tg, int(pending["item_id"]))
+    gives = str(prize.videos_count)
+    if prize.discount_pct:
+        gives = f"скидка {prize.discount_pct}"
+    elif prize.tries_count and not prize.videos_count:
+        gives = "попытка"
     values = {
-        "prize_videos": str(prize.videos_count)
-        if prize.videos_count > 0 or not prize.tries_count
-        else "попытка",
+        "prize_videos": gives,
         "prize_weight": str(prize.weight),
         "prize_paid_weight": str(prize.paid_weight),
         "prize_title": prize.title or "",

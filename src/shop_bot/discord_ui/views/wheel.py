@@ -30,6 +30,7 @@ UNAVAILABLE = mark("Игра сейчас недоступна.")
 WON_LINE = mark("🎉 Выпало: {name}")
 EMPTY_LINE = mark("😔 Пусто. В следующий раз повезёт!")
 SENT_LINE = mark("📩 Видео придут вам в личные сообщения.")
+DISCOUNT_LINE = mark("Действует 24 часа на любое количество обычных видео")
 STREAK_LINE = mark("🔥 Бонус за серию дней: +{count}")
 BALANCE_LINE = mark("Попыток на счёте: {count}")
 
@@ -55,12 +56,14 @@ async def _screen(ctx: Ctx, tail: str, balance: int) -> Rendered:
 
 def _result_lines(body: dict, names: list[str], target: int) -> str:
     lines = [wheel_frames.sector_lines(names, target, wheel_frames.WON), ""]
-    if body["videos"] or body["won_tries"]:
+    if body["videos"] or body["won_tries"] or body["discount"]:
         lines.append(t(WON_LINE, name=body["product_name"]))
     else:
         lines.append(t(EMPTY_LINE))
     if body["videos"]:
         lines.append(t(SENT_LINE))
+    if body["discount"]:
+        lines.append(t(DISCOUNT_LINE))
     if body["streak_bonus"]:
         lines.append(t(STREAK_LINE, count=body["streak_bonus"]))
     lines.append(t(BALANCE_LINE, count=body["tries"]))

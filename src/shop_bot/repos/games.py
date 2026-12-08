@@ -8,7 +8,15 @@ from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, Ga
 from shop_bot.db.models.shop import User
 
 TIER_FIELDS = ("title", "enabled", "level")
-PRIZE_FIELDS = ("videos_count", "tries_count", "weight", "paid_weight", "title", "titles")
+PRIZE_FIELDS = (
+    "videos_count",
+    "tries_count",
+    "discount_pct",
+    "weight",
+    "paid_weight",
+    "title",
+    "titles",
+)
 
 
 @dataclass(frozen=True)
@@ -99,7 +107,7 @@ class GameRepo:
         return found is not None
 
     async def has_empty_prize(self, game_id: int) -> bool:
-        """An enabled tier with an empty prize (no videos, no tries): what a draw falls back to
+        """An enabled tier with an empty prize (GamePrize.empty): what a draw falls back to
         when the hidden limits take every other prize out (services/games/policy.py)."""
         found = await self.session.scalar(
             select(GameTier.id)
@@ -109,6 +117,7 @@ class GameRepo:
                 GameTier.enabled,
                 GamePrize.videos_count <= 0,
                 GamePrize.tries_count <= 0,
+                GamePrize.discount_pct <= 0,
             )
             .limit(1)
         )
@@ -143,12 +152,14 @@ class GameRepo:
         title: str | None = None,
         tries_count: int = 0,
         paid_weight: int | None = None,
+        discount_pct: int = 0,
     ) -> GamePrize:
         """A prize; without `paid_weight` a bought try draws it with its usual weight."""
         prize = GamePrize(
             tier_id=tier_id,
             videos_count=videos_count,
             tries_count=tries_count,
+            discount_pct=discount_pct,
             weight=weight,
             paid_weight=weight if paid_weight is None else paid_weight,
             title=title,

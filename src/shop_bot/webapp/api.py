@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -12,6 +13,7 @@ from aiohttp import web
 from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import method_is_on, open_invoice
 from shop_bot.services.errors import Notice
+from shop_bot.services.game_discount_offer import offer_json, send_discount
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.play import NoTries, play
@@ -21,7 +23,7 @@ from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.newbie_offer import made_by, offer_json, send_offer
+from shop_bot.services.newbie_offer import made_by, send_offer
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.keys import (
     BOT,
@@ -75,16 +77,21 @@ async def get_state(request: web.Request) -> web.Response:
     return web.json_response({**body, "admin": admin, "lang": current(), "ui": ui_texts()})
 
 
-async def _offer(request: web.Request, play_id: int | None = None) -> dict[str, Any] | None:
-    """The newbie's offer while it lasts (services/newbie_offer.py); with `play_id`, only if that
-    play made it: the page shows it after that win."""
+async def _offer(
+    request: web.Request, play_id: int | None = None, discount: int = 0
+) -> dict[str, Any] | None:
+    """The player's own discount while it lasts: the newbie's offer or a discount won in a game
+    (services/game_discount_offer.py). With `play_id`, only if that play made it — it ended the
+    newbie's scenario or won a `discount`: the page shows it with that win."""
     uow, user_id = request[UOW], request[USER_ID]
-    if play_id is not None and not await made_by(uow, play_id, user_id):
+    if play_id is not None and not discount and not await made_by(uow, play_id, user_id):
         return None
-    try:
-        name = (await request.app[BOT].me()).username or ""
-    except (TelegramAPIError, OSError):
-        name = ""  # the page then offers the bot's chat without the link
+    name = ""  # the page then offers no link: Discord has no Telegram bot to open
+    if not is_discord(user_id):
+        try:
+            name = (await request.app[BOT].me()).username or ""
+        except (TelegramAPIError, OSError):
+            pass
     return await offer_json(uow, user_id, utc_now(), name)
 
 
@@ -92,7 +99,7 @@ async def get_last_play(request: web.Request) -> web.Response:
     now = datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
     body = await last_play_json(request[UOW], request[USER_ID], now)
     if body is not None:
-        body["offer"] = await _offer(request, body["play_id"])
+        body["offer"] = await _offer(request, body["play_id"], body["discount"])
     return web.json_response(body)
 
 
@@ -102,30 +109,53 @@ def _report(task: asyncio.Task[None]) -> None:
         logger.error("Prize delivery failed", exc_info=task.exception())
 
 
-def _deliver_later(request: web.Request, user_id: int, order_id: int, offer: bool) -> None:
-    """The videos go to the chat once the page has shown the prize (the wheel has stopped), not
-    while it still spins; a page that never says so (closed, offline) gets them after REVEAL_WAIT.
-    The newbie's `offer` follows them (services/newbie_offer.py)."""
+def _after_reveal(
+    request: web.Request, key: tuple[int, int], send: Callable[[bool], Awaitable[None]]
+) -> None:
+    """Runs `send` once the page has shown the prize (the wheel has stopped), not while it still
+    spins; a page that never says so (closed, offline) gets it after REVEAL_WAIT. `send` is told
+    whether the page said so."""
     app = request.app
-    key = (user_id, order_id)
     shown = app[REVEALS][key] = asyncio.Event()
 
-    async def deliver() -> None:
+    async def later() -> None:
         waiting = asyncio.ensure_future(shown.wait())
         done, _ = await asyncio.wait({waiting}, timeout=REVEAL_WAIT)
         waiting.cancel()
         app[REVEALS].pop(key, None)
-        if not done:
+        await send(bool(done))
+
+    task = asyncio.create_task(later())
+    app[TASKS].add(task)
+    task.add_done_callback(app[TASKS].discard)
+    task.add_done_callback(_report)
+
+
+def _deliver_later(request: web.Request, user_id: int, order_id: int, offer: bool) -> None:
+    """The videos go to the chat once the prize is shown; the newbie's `offer` follows them
+    (services/newbie_offer.py)."""
+    app = request.app
+
+    async def deliver(seen: bool) -> None:
+        if not seen:
             async with app[MAKER]() as session:
                 await release(Uow(session), user_id, order_id)
         await send_prize(app[BOT], app[MAKER], order_id)
         if offer:
             await send_offer(app[BOT], app[MAKER], user_id, app[CONFIG].tz)
 
-    task = asyncio.create_task(deliver())
-    app[TASKS].add(task)
-    task.add_done_callback(app[TASKS].discard)
-    task.add_done_callback(_report)
+    _after_reveal(request, (user_id, order_id), deliver)
+
+
+def _announce_later(request: web.Request, user_id: int, play_id: int) -> None:
+    """A won discount's screen goes to the chat once the prize is shown. It has no order, so its
+    reveal is keyed by minus the play's id (order ids are positive)."""
+    app = request.app
+
+    async def announce(_seen: bool) -> None:
+        await send_discount(app[BOT], app[MAKER], user_id, play_id, app[CONFIG].tz)
+
+    _after_reveal(request, (user_id, -play_id), announce)
 
 
 async def _is_replay(uow: Uow, user_id: int, request_id: str) -> bool:
@@ -150,19 +180,26 @@ async def post_play(request: web.Request) -> web.Response:
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
     if not result.replayed and result.order_id is not None:
         _deliver_later(request, user_id, result.order_id, result.offer)
+    if not result.replayed and result.discount and not is_discord(user_id):
+        _announce_later(request, user_id, result.play_id)
     body = await play_json(uow, result)
-    body["offer"] = await _offer(request, result.play_id) if result.videos else None
+    won = result.videos or result.discount
+    body["offer"] = await _offer(request, result.play_id, result.discount) if won else None
     return web.json_response(body)
 
 
 async def post_shown(request: web.Request) -> web.Response:
-    """The page has shown the prize of `order_id`: its videos may go to the chat now."""
-    order_id = _int((await body_of(request)).get("order_id"))
+    """The page has shown the prize: the videos of `order_id` may go to the chat now, and so may
+    the screen of the discount the play `play_id` won."""
+    body = await body_of(request)
+    order_id = _int(body.get("order_id"), nullable=True)
+    play_id = _int(body.get("play_id"), nullable=True)
     if order_id is not None:
         await release(request[UOW], request[USER_ID], order_id)
-    shown = request.app[REVEALS].get((request[USER_ID], order_id or 0))
-    if shown is not None:
-        shown.set()
+    for key in (order_id or 0, -(play_id or 0)):
+        shown = request.app[REVEALS].get((request[USER_ID], key))
+        if shown is not None:
+            shown.set()
     return web.json_response({"ok": True})
 
 
