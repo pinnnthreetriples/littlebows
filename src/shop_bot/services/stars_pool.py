@@ -111,6 +111,8 @@ async def add(uow: Uow, stars: StarsBot, shop: Bot, token: str) -> Spare:
         name = await username(bot)
     finally:
         await bot.session.close()
+    if stars.bot is not None and bot.id == stars.bot.id:  # the same bot under a reissued token
+        raise Notice("Этот бот сейчас принимает оплату: в обойму добавляют других ботов.")
     pool = await spares(uow)
     known = next((s for s in pool if s.bot_id == bot.id), None)
     spare = replace(known, token=token, name=name) if known else Spare(token, name)
@@ -146,7 +148,7 @@ async def _rotate(uow: Uow, stars: StarsBot, shop: Bot, config: Settings) -> Non
         return
     now = utc_now()
     pool = await spares(uow)
-    old = await username(current)
+    old = await username(current) or str(current.id)
     chosen, bot = await _next_free(stars, shop, pool, now)
     if chosen is None or bot is None:
         await _warn_empty(uow, shop, config, old, got, limit)
@@ -157,9 +159,9 @@ async def _rotate(uow: Uow, stars: StarsBot, shop: Bot, config: Settings) -> Non
     await switch(uow, stars, bot)
     free = sum(1 for s in rest if s.ready(now))
     text = (
-        f"🔄 Бот для звёзд сменён: @{old or current.id} набрал {got} ⭐ (лимит {limit}).\n"
+        f"🔄 Бот для звёзд сменён: @{old} набрал {got} ⭐ (лимит {limit}).\n"
         f"Теперь оплату принимает @{chosen.name or chosen.bot_id}.\n"
-        f"Вывести звёзды с @{old or current.id} можно с {(now + HOLD):%d.%m.%Y}.\n"
+        f"Вывести звёзды с @{old} можно с {(now + HOLD):%d.%m.%Y}.\n"
         f"Свободных ботов в обойме: {free}."
     )
     await to_admins(uow, shop, config, text)

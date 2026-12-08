@@ -137,6 +137,22 @@ async def test_a_waiting_bot_shows_its_stars_and_is_removed_after_a_question(
     assert [s.name for s in await _pool(sessionmaker)] == ["rested_bot"]
 
 
+async def test_a_spare_connected_by_hand_leaves_the_pool(
+    admin: Chatter, sessionmaker: async_sessionmaker, stars: StarsBot
+) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set(POOL, dump([Spare(SPARE, "spare_bot"), Spare("4:other", "other")]))
+        await uow.commit()
+    await admin.say("/admin")
+    for step in PATH[:2]:
+        await admin.press(step)
+    await admin.press("🔑 Сменить бота для звёзд")
+    await admin.say(SPARE)
+    assert stars.bot is not None and stars.bot.token == SPARE
+    assert [s.name for s in await _pool(sessionmaker)] == ["other"]
+
+
 async def test_a_helper_admin_neither_sees_nor_opens_the_pool(dp, bot: Bot) -> None:
     assert isinstance(bot.session, RecordingSession)
     helper = Chatter(dp, bot, bot.session, HELPER)

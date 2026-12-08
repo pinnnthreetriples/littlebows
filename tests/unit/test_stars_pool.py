@@ -177,7 +177,7 @@ async def test_a_bot_is_added_once_and_a_reissued_token_keeps_its_place(
     assert [s.token for s in await stars_pool.spares(uow)] == ["3:reissued"]
 
 
-@pytest.mark.parametrize("token", [FIRST, TEST_TOKEN, REVOKED, "nonsense"])
+@pytest.mark.parametrize("token", [FIRST, "2:reissued", TEST_TOKEN, REVOKED, "nonsense"])
 async def test_a_bot_that_cannot_be_a_spare_is_refused(
     uow: Uow, stars: StarsBot, shop: Bot, token: str
 ) -> None:
