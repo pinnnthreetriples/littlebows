@@ -1,4 +1,4 @@
-"""The newbie's timed messages, row by row of the plan: who gets which, 10 minutes after what,
+"""The newbie's timed messages, row by row of the plan: who gets which, 5 minutes after what,
 the discount only through `grant`, and nothing after a purchase."""
 
 from datetime import timedelta
@@ -34,14 +34,14 @@ async def _opened(uow: Uow, minutes: float) -> None:
     await uow.commit()
 
 
-async def test_who_never_opened_the_luck_zone_gets_the_discount_10_minutes_after_start(
+async def test_who_never_opened_the_luck_zone_gets_the_discount_5_minutes_after_start(
     uow: Uow, bot: Bot, config: Settings, clock: Clock
 ) -> None:
     await newbie(uow)
-    clock.at(9.9)
+    clock.at(4.9)
     await tick(uow, bot, config)
     assert sent(bot) == []
-    clock.at(10)
+    clock.at(5)
     await tick(uow, bot, config)
     assert texts(bot) == [DISCOUNT]
     button = first_button(bot, 0)
@@ -60,19 +60,19 @@ async def test_who_opened_it_and_did_not_play_gets_the_free_try_then_the_discoun
 ) -> None:
     await newbie(uow)
     await _opened(uow, 3)
-    for minutes in (10, 12.9):
+    for minutes in (5, 7.9):
         clock.at(minutes)
         await tick(uow, bot, config)
-    assert sent(bot) == []  # not «no_luck»: the zone was opened; the try is 10 min after it
-    clock.at(13)
+    assert sent(bot) == []  # not «no_luck»: the zone was opened; the try is 5 min after it
+    clock.at(8)
     await tick(uow, bot, config)
     assert texts(bot) == ["Аня, тебя ждёт бесплатная попытка 🎁"]
     play_button = first_button(bot, 0)
     assert play_button.web_app is not None and play_button.web_app.url == config.webapp_url
-    clock.at(22.9)
+    clock.at(12.9)
     await tick(uow, bot, config)
     assert len(sent(bot)) == 1
-    clock.at(23)
+    clock.at(13)
     await tick(uow, bot, config)
     assert texts(bot)[1:] == [DISCOUNT]
     assert await _rows(uow) == [("free_try", "done"), ("luck_discount", "done")]
@@ -125,15 +125,15 @@ async def _left_halfway(uow: Uow, minutes: float, tries: int) -> None:
     await play(uow, at)
 
 
-async def test_a_scenario_left_with_tries_gets_one_reminder_10_minutes_after_the_last_spin(
+async def test_a_scenario_left_with_tries_gets_one_reminder_5_minutes_after_the_last_spin(
     uow: Uow, bot: Bot, config: Settings, clock: Clock
 ) -> None:
     await newbie(uow)
     await _left_halfway(uow, 5, tries=2)
-    clock.at(14.9)
+    clock.at(9.9)
     await tick(uow, bot, config)
     assert sent(bot) == []
-    clock.at(15)
+    clock.at(10)
     await tick(uow, bot, config)
     assert texts(bot) == ["Аня, у тебя осталась попытка 🎯"]
     clock.at(120)
