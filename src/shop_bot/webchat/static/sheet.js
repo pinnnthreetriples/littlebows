@@ -33,6 +33,8 @@ export function openSheet() {
   $("sheet-name").textContent = name;
   $("me-ava").textContent = [...name.replace(/[^\p{L}\p{N}]/gu, "")][0]?.toUpperCase() || "★";
   $("codebox").classList.add("hidden");
+  // A guest has no code and no way back in: no new code, no signing out until Telegram is linked.
+  for (const id of ["btn-code", "sign-out"]) $(id).classList.toggle("hidden", hooks.guest());
   $("btn-tg").href = hooks.telegram() || "https://t.me/";
   applyTheme(theme());
   $("ov-sheet").classList.remove("hidden");
@@ -70,9 +72,7 @@ export function initSheet(options) {
     localStorage.setItem(THEME, next);
     applyTheme(next);
   });
-  $("btn-out").addEventListener("click", () => {
-    if (!hooks.guest() || confirm(t("sure_out_guest"))) hooks.signOut();
-  });
+  $("btn-out").addEventListener("click", () => hooks.signOut());
   $("btn-out-all").addEventListener("click", outEverywhere);
   $("btn-tg").addEventListener("click", close);
 }

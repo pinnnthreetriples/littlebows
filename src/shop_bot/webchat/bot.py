@@ -45,7 +45,7 @@ from shop_bot.services.identity import is_web_guest
 from shop_bot.services.web_guests import adopt_link
 from shop_bot.services.web_scope import web_user
 from shop_bot.webchat import bodies
-from shop_bot.webchat.calls import waiting_call
+from shop_bot.webchat.calls import pay_call, pays_in_telegram, relinked, waiting_call
 from shop_bot.webchat.chat import WebChat
 from shop_bot.webchat.edits import EDITS
 from shop_bot.webchat.files import ref_of
@@ -127,6 +127,8 @@ class WebSession(BaseSession):
         if _chat_of(method) != user_id:
             return await self.real(bot, method, timeout)
         local = _resolved(bot, method)
+        if is_web_guest(user_id) and pays_in_telegram(local):
+            local = await self._pay_in_telegram(bot, user_id, local)
         if _elsewhere(local):
             return await self._to_telegram(bot, user_id, method, timeout)
         edit = EDITS.get(type(local))
@@ -164,11 +166,22 @@ class WebSession(BaseSession):
         call = waiting_call(_resolved(bot, method))
         if call is not None:
             await self.chat.store.wait(user_id, call)
-        me = await bot.me()
-        link = adopt_link(me.username or "", self.chat.token, user_id)
-        button = InlineKeyboardButton(text=t(OPEN_TELEGRAM), url=link)
+        button = InlineKeyboardButton(text=t(OPEN_TELEGRAM), url=await self._adopt(bot, user_id))
         markup = InlineKeyboardMarkup(inline_keyboard=[[button]])
         return await self.chat.send(user_id, bodies.text_body(t(IN_TELEGRAM), None, markup))
+
+    async def _pay_in_telegram(self, bot: Bot, user_id: int, method: Any) -> Any:
+        """A guest's invoice screen: its pay button opens the bot in Telegram, where the same
+        screen waits (the invoice moves to the Telegram account, guests.py)."""
+        call = pay_call(method)
+        if call is not None:
+            await self.chat.store.wait(user_id, call)
+        link = await self._adopt(bot, user_id)
+        return method.model_copy(update={"reply_markup": relinked(method.reply_markup, link)})
+
+    async def _adopt(self, bot: Bot, user_id: int) -> str:
+        me = await bot.me()
+        return adopt_link(me.username or "", self.chat.token, user_id)
 
     async def _own(self, user_id: int, method: TelegramMethod[Any]) -> Any:
         handlers: dict[type, Callable[[int, Any], Awaitable[Any]]] = {

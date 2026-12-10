@@ -138,7 +138,12 @@ class ChatStore:
             await session.commit()
 
     async def wait(self, user_id: int, call: dict[str, Any]) -> None:
+        """A newer invoice screen ("pay") replaces the older one: one invoice waits, not ten."""
         async with await self._session() as session:
+            if call.get("pay"):
+                for row in await session.scalars(select(Waiting).where(Waiting.user_id == user_id)):
+                    if row.call.get("pay"):
+                        await session.delete(row)
             session.add(Waiting(user_id=user_id, call=call))
             await session.flush()
             rows = await session.scalars(

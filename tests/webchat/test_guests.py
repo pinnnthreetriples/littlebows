@@ -6,7 +6,12 @@ from dataclasses import dataclass
 import pytest
 from aiogram import Bot
 from aiogram.methods import SendInvoice, SendMessage, SendVideo
-from aiogram.types import BufferedInputFile, LabeledPrice
+from aiogram.types import (
+    BufferedInputFile,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    LabeledPrice,
+)
 from sqlalchemy import select
 
 from shop_bot.db.models.shop import Order, User
@@ -138,3 +143,30 @@ async def test_an_invoice_waits_for_telegram_and_is_sent_there(rig: Rig) -> None
     assert await rig.chat.history(GUEST) == []
     assert (await rig.chat.history(TG))[-1]["body"] == note
     assert await rig.chat.store.take_waiting(GUEST) == []
+
+
+async def test_a_stars_invoice_is_paid_in_telegram(rig: Rig) -> None:
+    """Only the invoice's owner can pay a Stars link: the guest's button opens the bot instead,
+    and the newest invoice screen waits there, with the real link."""
+    pay = InlineKeyboardButton(text="⭐ Оплатить", url="https://t.me/$abc")
+    back = InlineKeyboardButton(text="Назад", callback_data="back")
+    markup = InlineKeyboardMarkup(inline_keyboard=[[pay], [back]])
+    await rig.bot.send_message(GUEST, "Счёт: ⭐ 40", reply_markup=markup)
+    await rig.bot.send_message(GUEST, "Счёт: ⭐ 50", reply_markup=markup)
+    shown = (await rig.chat.history(GUEST))[-1]["body"]
+    assert web_guests.guest_of(TEST_TOKEN, _start(shown["rows"][0][0]["url"])) == GUEST
+    assert shown["rows"][1][0]["text"] == "Назад"
+
+    await Adoption(rig.chat).adopted(rig.bot, GUEST, TG, "the-session")
+    sent = [c for c in rig.telegram.calls if isinstance(c, SendMessage)]
+    assert [(c.chat_id, c.text) for c in sent] == [(TG, "Счёт: ⭐ 50")]
+    assert isinstance(sent[0].reply_markup, InlineKeyboardMarkup)
+    assert sent[0].reply_markup.inline_keyboard[0][0].url == "https://t.me/$abc"
+
+
+async def test_a_telegram_user_keeps_the_real_pay_link(rig: Rig) -> None:
+    pay = InlineKeyboardButton(text="⭐ Оплатить", url="https://t.me/$abc")
+    await rig.bot.send_message(
+        TG, "Счёт", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[pay]])
+    )
+    assert await rig.chat.store.take_waiting(TG) == []
