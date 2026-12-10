@@ -8,7 +8,7 @@ import { initGate, showGate } from "./gate.js";
 import { initSheet, openSheet } from "./sheet.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { bot: "", name: "", telegram: "", guest: false, keyboard: null, keyboardOpen: true, connected: false };
+const state = { bot: "", name: "", lang: null, telegram: "", guest: false, keyboard: null, keyboardOpen: true, connected: false };
 
 const feed = new Feed($("feed"), {
   onUnread(count, atBottom) {
@@ -49,8 +49,8 @@ function status(text, lively = false) {
   $("state").classList.toggle("live", lively);
 }
 
-function apply(op) {
-  if (op.op === "msg") feed.put(op.id, op.body);
+function apply(op, swap = false) {
+  if (op.op === "msg") feed.put(op.id, op.body, swap);
   else if (op.op === "del") feed.remove(op.id);
   else if (op.op === "kb") setKeyboard(op.rows);
   else if (op.op === "toast") toast(op.text, op.alert);
@@ -69,7 +69,8 @@ function apply(op) {
 function applyAll(ops) {
   clearTimeout(typingTimer);
   status("");
-  for (const op of ops || []) apply(op);
+  const swap = (ops || []).some((op) => op.op === "del"); // one screen becomes another
+  for (const op of ops || []) apply(op, swap);
 }
 
 function empty() {
@@ -110,18 +111,20 @@ async function answer(request) {
   if (code === 409 || code === 403) return toast(data.message || t("offline"));
   if (code !== 200) return toast(t("offline"));
   applyAll(data.ops);
+  if (data.lang && data.lang !== state.lang) await refresh(); // a language picked in the bot
   return true;
 }
 
-export async function say(text) {
+// `typed`: the user wrote it (it shows at once); a key of the menu just opens its section.
+export async function say(text, typed = true) {
   const clean = text.trim();
   if (!clean) return;
-  const shown = feed.pending(clean);
+  const shown = typed ? feed.pending(clean) : null;
   $("empty").classList.add("hidden");
   const done = await answer(call("send", { text: clean }));
-  shown.remove();
+  shown?.remove();
   empty();
-  if (done !== true && !$("text").value) {
+  if (typed && done !== true && !$("text").value) {
     $("text").value = clean;
     $("text").dispatchEvent(new Event("input"));
   }
@@ -229,7 +232,7 @@ function initComposer() {
   });
   $("keyboard").addEventListener("click", (event) => {
     const key = event.target.closest(".key");
-    if (key) say(key.dataset.say);
+    if (key) say(key.dataset.say, false);
   });
   const cmds = $("cmds");
   const toggle = (open) => {
@@ -249,24 +252,19 @@ function initComposer() {
   grow();
 }
 
-function avatar(title) {
-  const letter = [...(title || "?").replace(/[^\p{L}\p{N}]/gu, "")][0] || "★";
-  for (const id of ["ava", "ava-big"]) $(id).textContent = letter.toUpperCase();
-}
-
 async function refresh() {
   const { status: code, data } = await call("me");
   if (code === 401 || code === 403) return signOut(code === 403 ? data.message : t("ended"));
   if (code !== 200) return null;
   state.bot = data.bot;
   state.name = data.name || t("guest");
+  state.lang = data.lang;
   state.telegram = data.telegram;
   state.guest = data.guest;
   setLang(data.lang);
   document.title = data.title;
   $("title").textContent = data.title;
   $("empty-title").textContent = data.title;
-  avatar(data.title);
   feed.reset(data.messages);
   setKeyboard(data.keyboard);
   empty();

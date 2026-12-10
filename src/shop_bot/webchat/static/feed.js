@@ -125,6 +125,10 @@ function bubble(id, body) {
     words.className = "text";
     words.dir = "auto";
     words.append(formatted(text, body.entities));
+    const gap = meta.cloneNode(true); // keeps the time's room at the end of the last line
+    gap.className = "meta-gap";
+    gap.setAttribute("aria-hidden", "true");
+    words.append(gap);
     box.append(words);
   }
   box.append(meta);
@@ -173,10 +177,12 @@ export class Feed {
     this.toBottom();
   }
 
-  // A new or changed message; changes keep their place, new ones go by their id.
-  put(id, body) {
+  // A new or changed message; changes keep their place, new ones go by their id. `swap`: it
+  // replaces a screen removed in the same answer, so it does not pop in.
+  put(id, body, swap = false) {
     const stick = this.atBottom();
     const fresh = bubble(id, body);
+    if (swap) fresh.classList.add("swap");
     const old = this.find(id);
     if (old) {
       old.replaceWith(fresh);

@@ -111,11 +111,17 @@ async def me(request: web.Request) -> web.Response:
     )
 
 
+async def _answered(request: web.Request, ops: list) -> web.Response:
+    """The bot's answer, with the user's language: a language picked in the bot is the page's."""
+    async with request.app[MAKER]() as session:
+        record = await Uow(session).users.get(request[WHO].id)
+    return web.json_response({"ops": ops, "lang": record.lang if record else None})
+
+
 @signed_in
 async def send(request: web.Request) -> web.Response:
     text = str((await _json(request)).get("text") or "")
-    ops = await request.app[DRIVER].say(request[WHO], text)
-    return web.json_response({"ops": ops})
+    return await _answered(request, await request.app[DRIVER].say(request[WHO], text))
 
 
 @signed_in
@@ -129,7 +135,7 @@ async def press(request: web.Request) -> web.Response:
     if ops is None:
         with using(request[WHO].language_code or guess(None)):
             return refusal(409, "stale", t(STALE))
-    return web.json_response({"ops": ops})
+    return await _answered(request, ops)
 
 
 @signed_in

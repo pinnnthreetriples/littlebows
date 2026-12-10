@@ -188,8 +188,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .msg.out .bubble::before { right: -8px; clip-path: path("M0 0v20h11C6.5 19 2.4 16 .6 10.6 0 8 0 4 0 0z"); }
 
 .text { white-space: pre-wrap; }
-.text::after { content: ""; display: inline-block; width: var(--meta-w, 46px); }
-.out .bubble { --meta-w: 64px; }
+/* The time's room at the end of the text: an invisible copy of it, so it is always as wide as the
+   time itself (as in Telegram); a long last line pushes the time onto a line of its own. */
+.meta-gap { display: inline-flex; gap: 3px; margin-left: 12px; font-size: 12px; line-height: 1; visibility: hidden; pointer-events: none; user-select: none; }
+.meta-gap svg { width: 16px; height: 12px; }
 .meta { position: absolute; right: 9px; bottom: 4px; display: flex; gap: 3px; align-items: center; font-size: 12px; color: var(--in-meta); white-space: nowrap; user-select: none; }
 .out .meta { color: var(--out-meta); }
 .meta svg { width: 16px; height: 16px; stroke-width: 2; }
@@ -237,6 +239,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 /* Empty chat */
 .empty { position: absolute; inset: 56px 0 72px; display: grid; place-items: center; padding: 20px; pointer-events: none; }
 .empty .card { pointer-events: auto; }
+.ava.bot { background: #2a1f30 url("avatar.webp") center / cover; } /* the shop's own picture, animated */
 .ava.big { width: 84px; height: 84px; margin: 0 auto; font-size: 34px; }
 .empty .btn { margin-top: 18px; }
 
@@ -246,8 +249,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .bar .input { flex: 1; display: flex; align-items: flex-end; min-height: 48px; padding: 0 6px 0 6px; border-radius: 24px; background: var(--surface); box-shadow: var(--shadow); }
 .bar > .icon { width: 48px; height: 48px; background: var(--surface); box-shadow: var(--shadow); color: var(--muted); }
 .bar > .icon[aria-expanded="true"], .kb-toggle.on { color: var(--accent); }
-textarea { flex: 1; resize: none; border: 0; background: transparent; padding: 13px 8px; max-height: 9.5em; line-height: 1.375; outline: none; overflow-y: hidden; scrollbar-width: thin; }
+textarea { flex: 1; resize: none; border: 0; background: transparent; padding: 13px 8px; max-height: 9.5em; line-height: 1.375; overflow-y: hidden; scrollbar-width: thin; }
 textarea.long { overflow-y: auto; }
+textarea:focus, textarea:focus-visible { outline: none; } /* the field is the rounded bar itself */
+.msg.swap { animation: none; } /* a screen that replaces another: it is just there, as in Telegram */
 textarea::placeholder { color: var(--muted); }
 .send { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--accent-text); flex: none; box-shadow: var(--shadow); transition: transform 0.15s, opacity 0.15s; }
 .send svg { fill: currentColor; stroke: none; width: 22px; height: 22px; margin-left: 2px; }

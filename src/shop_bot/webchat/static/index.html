@@ -22,7 +22,6 @@
   <form class="card" id="gate-form" autocomplete="off" novalidate>
     <img class="logo" src="{{v}}icon.svg" alt="" width="76" height="76">
     <h1 id="gate-title" data-t="gate_title">Веб-версия</h1>
-    <p class="sub" data-t="gate_sub">Тот же магазин прямо в браузере. Telegram не нужен.</p>
     <button class="btn primary start" id="gate-start" type="button" data-t="start">Начать</button>
     <label class="field hidden" id="by-code">
       <span class="sr" data-t="code">Код</span>
@@ -37,7 +36,7 @@
 
 <div id="app" class="app hidden">
   <header class="top">
-    <div class="ava" id="ava" aria-hidden="true"></div>
+    <div class="ava bot" id="ava" aria-hidden="true"></div>
     <div class="who">
       <div class="name" id="title"></div>
       <div class="state" id="state" data-t="bot">бот</div>
@@ -49,7 +48,7 @@
 
   <div class="empty hidden" id="empty">
     <div class="card">
-      <div class="ava big" id="ava-big" aria-hidden="true"></div>
+      <div class="ava big bot" id="ava-big" aria-hidden="true"></div>
       <h2 id="empty-title"></h2>
       <p class="sub" data-t="empty_sub">Магазин в браузере: те же кнопки, покупки и архив, что в Telegram.</p>
       <button class="btn primary" id="btn-start" type="button" data-t="start">Начать</button>

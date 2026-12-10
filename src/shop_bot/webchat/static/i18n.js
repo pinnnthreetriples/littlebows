@@ -3,7 +3,6 @@
 const WORDS = {
   ru: {
     gate_title: "Веб-версия",
-    gate_sub: "Тот же магазин прямо в браузере. Telegram не нужен.",
     code: "Код",
     enter: "Войти",
     have_code: "У меня есть код",
@@ -47,7 +46,6 @@ const WORDS = {
   },
   en: {
     gate_title: "Web version",
-    gate_sub: "The same shop right in your browser. No Telegram needed.",
     code: "Code",
     have_code: "I have a code",
     bot_link: "Open the bot in Telegram",
@@ -95,7 +93,7 @@ const WORDS = {
 let lang = pick(navigator.language);
 
 function pick(code) {
-  const base = String(code || "").slice(0, 2).toLowerCase();
+  const base = String(code || navigator.language || "").slice(0, 2).toLowerCase();
   return ["ru", "uk"].includes(base) ? "ru" : "en";
 }
 
