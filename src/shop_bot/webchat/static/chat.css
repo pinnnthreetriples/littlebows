@@ -1,8 +1,17 @@
 /* The web chat: a messenger look in the shop's own colours. Light and dark come from the system
    or from the profile sheet (html[data-theme]). */
 
+/* Flags (🇬🇧, 🇷🇺…): Windows draws them as two letters, so they come from this font, which has
+   nothing else (vendor/TwemojiCountryFlags.LICENSE.md: Twemoji art, CC-BY 4.0). */
+@font-face {
+  font-family: "Twemoji Country Flags";
+  src: url("vendor/TwemojiCountryFlags.woff2") format("woff2");
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
+  font-display: swap;
+}
+
 :root {
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Twemoji Country Flags", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --top: #ffffffeb;
   --surface: #ffffff;
