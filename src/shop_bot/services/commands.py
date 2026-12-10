@@ -11,8 +11,13 @@ from shop_bot.services.i18n import BASE, LANGS, mark, t, using
 logger = logging.getLogger(__name__)
 
 START_OVER = mark("🏠 Начать сначала")
-CLIENT_COMMANDS = [BotCommand(command="start", description=START_OVER)]
-ADMIN_COMMANDS = [*CLIENT_COMMANDS, BotCommand(command="admin", description="⚙️ Админка")]
+WEB_VERSION = mark("🌐 Веб-версия")
+CLIENT_COMMANDS = [
+    BotCommand(command="start", description=START_OVER),
+    BotCommand(command="web", description=WEB_VERSION),
+]
+ADMIN_COMMAND = BotCommand(command="admin", description="⚙️ Админка")
+ADMIN_COMMANDS = [*CLIENT_COMMANDS, ADMIN_COMMAND]
 START_WORDS = frozenset({"начать", "старт", "меню", "start", "/начать"})
 _bot_username: dict[str, str] = {}
 OTHER_LANGS = [lang for lang in LANGS if lang != BASE]
@@ -22,9 +27,7 @@ async def setup_commands(bot: Bot, config: Settings, added: Iterable[int] = ()) 
     """The menus of the bot's commands; `added` are the admins added in the bot (not in .env)."""
     await bot.set_my_commands(CLIENT_COMMANDS, scope=BotCommandScopeDefault())
     for lang in OTHER_LANGS:  # Telegram shows the menu in the language of the user's app
-        await bot.set_my_commands(
-            [_start(lang)], scope=BotCommandScopeDefault(), language_code=lang
-        )
+        await bot.set_my_commands(_client(lang), scope=BotCommandScopeDefault(), language_code=lang)
     for admin_id in [*config.admin_ids, *sorted(set(added) - set(config.admin_ids))]:
         try:
             await _admin_commands(bot, admin_id)
@@ -57,14 +60,15 @@ async def _admin_commands(bot: Bot, admin_id: int) -> None:
     scope = BotCommandScopeChat(chat_id=admin_id)
     await bot.set_my_commands(ADMIN_COMMANDS, scope=scope)
     for lang in OTHER_LANGS:
-        await bot.set_my_commands(
-            [_start(lang), ADMIN_COMMANDS[1]], scope=scope, language_code=lang
-        )
+        await bot.set_my_commands([*_client(lang), ADMIN_COMMAND], scope=scope, language_code=lang)
 
 
-def _start(lang: str) -> BotCommand:
+def _client(lang: str) -> list[BotCommand]:
     with using(lang):
-        return BotCommand(command="start", description=t(START_OVER))
+        return [
+            BotCommand(command=command.command, description=t(command.description))
+            for command in CLIENT_COMMANDS
+        ]
 
 
 async def bot_username(bot: Bot) -> str:

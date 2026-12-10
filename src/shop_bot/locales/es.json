@@ -36,7 +36,8 @@
     "ping_luck_discount": "te regalo un descuento personal del 50 % en tu primera compra de vídeos. Dura 24 horas.",
     "ping_left_try": "aún te queda un intento 🎯",
     "ping_burns": "el descuento del 50 % se acaba en 3 horas ⏳",
-    "game_discount": "Válido 24 horas para cualquier cantidad de vídeos normales.\n\n💡 El descuento vale para toda una compra. En 1 vídeo ahorras {one}, en {count} vídeos ya {many}. ¡Llévate {count} o más!"
+    "game_discount": "Válido 24 horas para cualquier cantidad de vídeos normales.\n\n💡 El descuento vale para toda una compra. En 1 vídeo ahorras {one}, en {count} vídeos ya {many}. ¡Llévate {count} o más!",
+    "web": "🌐 Versión web\n\nEste mismo bot en el navegador, en el móvil o en el ordenador. Las compras, el archivo y los juegos son los mismos que en Telegram.\n\nEl código de acceso sirve cuando Telegram no abre: guárdalo."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Atrás",
@@ -70,7 +71,8 @@
     "В меню": "Al menú",
     "🎬 Купить видео −50%": "🎬 Comprar vídeos −50 %",
     "🎟 5 попыток": "🎟 5 intentos",
-    "🎞 Пробники": "🎞 Avances"
+    "🎞 Пробники": "🎞 Avances",
+    "🔑 Код для входа": "🔑 Código de acceso"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Ya has usado este código promocional.",
@@ -281,6 +283,12 @@
     "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже {many}. Бери от {count}!": "💡 El descuento vale para toda una compra. En 1 vídeo ahorras {one}, en {count} vídeos ya {many}. ¡Llévate {count} o más!",
     "Своё количество": "Tu cantidad",
     "Другое количество": "Otra cantidad",
+    "🌐 Открыть веб-версию": "🌐 Abrir la versión web",
+    "🔑 Код для входа: {code}\n\nСохраните его. Прежний код больше не действует, а этот открывает веб-версию на любом устройстве.": "🔑 Código de acceso: {code}\n\nGuárdalo bien. El código anterior ya no funciona; este abre la versión web en cualquier dispositivo.",
+    "🌐 Веб-версия": "🌐 Versión web",
+    "📨 Отправлено вам в Telegram": "📨 Enviado a tu Telegram",
+    "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "Esto se abre en Telegram. Pulsa el botón de abajo: todo lo que hiciste en el sitio se trasladará allí.",
+    "📲 Открыть в Telegram": "📲 Abrir en Telegram",
     "ВИДЕО": "VÍDEOS",
     "{stars} Stars за видео · без повторов": "{stars} Stars por vídeo · sin repeticiones",
     "Выдача сразу после оплаты": "Entrega justo después del pago",

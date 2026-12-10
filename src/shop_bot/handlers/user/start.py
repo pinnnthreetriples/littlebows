@@ -10,6 +10,9 @@ from shop_bot.services.commands import START_WORDS
 from shop_bot.services.i18n import t
 from shop_bot.services.newbie_offer import START as OFFER_START
 from shop_bot.services.videos import CONFIRM
+from shop_bot.services.web_access import session_for
+from shop_bot.services.web_guests import PREFIX as GUEST_LINK
+from shop_bot.services.web_guests import adopted, guest_of, merge
 
 ADMIN_BUTTON = "⚙️ Админка"
 
@@ -59,8 +62,27 @@ async def _open_videos(message: Message, data: dict[str, object], count: int = 0
     await run(message, ctx, opened if record.lang else "language", fresh=True)
 
 
+async def _adopt(message: Message, data: dict[str, object], args: str) -> None:
+    """/start web_...: «📲 Открыть в Telegram» on the site of a guest. The guest's account moves
+    into this one, and what waited for Telegram (an invoice, a video) comes after the menu."""
+    ctx = make_ctx(message, data)
+    record = await _register(ctx, message, "")
+    token = ctx.config.bot_token.get_secret_value()
+    guest_id = guest_of(token, args) if message.chat.type == "private" else None
+    moved = guest_id is not None and await merge(ctx.uow, guest_id, ctx.user_id)
+    session = await session_for(ctx.uow, token, ctx.user_id) if moved else ""
+    await ctx.uow.commit()
+    await ctx.state.clear()
+    await run(message, ctx, "main" if record.lang else "language", fresh=True)
+    if guest_id is not None and moved:
+        await adopted(ctx.bot, guest_id, ctx.user_id, session)
+
+
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:
     args = command.args or ""
+    if args.startswith(GUEST_LINK):
+        await _adopt(message, data, args)
+        return
     count = _videos_link(args)
     if count is not None and message.chat.type == "private":
         await _open_videos(message, data, count)
