@@ -13,6 +13,7 @@ from shop_bot.services import video_delivery
 from shop_bot.services.lifetime import utc_now
 from tests.unit.stars_fakes import CONFIG, OWNER, row
 from tests.unit.video_delivery_fakes import FlakySession, bot_with, deliveries, queued
+from tests.unit.video_note_expect import MANAGER, NOTE, buttons
 
 
 @pytest.fixture
@@ -43,7 +44,8 @@ async def test_stored_file_is_delivered_with_the_same_caption_as_a_copied_post(f
     _, order_id, session = await cached(filedb, clock)
     async with filedb() as db:
         await video_delivery.run(Uow(db), bot_with(session), order_id)
-    assert [m.media.caption for m in session.attempted] == ["🎬 Ваше видео"]
+    assert [m.media.caption for m in session.attempted] == [NOTE]
+    assert [buttons(m.reply_markup) for m in session.attempted] == [[MANAGER]]
     assert [m.media.media for m in session.attempted] == ["cached"]
 
 

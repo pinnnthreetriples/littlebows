@@ -8,6 +8,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import video_delivery
 from tests.unit.stars_fakes import OWNER
 from tests.unit.video_delivery_fakes import FlakySession, bot_with, deliveries, queued
+from tests.unit.video_note_expect import MANAGER, NOTE, buttons
 
 
 async def test_uncached_video_copy_does_not_expose_source_caption_or_buttons(sessionmaker):
@@ -21,8 +22,8 @@ async def test_uncached_video_copy_does_not_expose_source_caption_or_buttons(ses
     assert isinstance(sent, CopyMessage)
     assert sent.chat_id == OWNER
     assert sent.from_chat_id == -1001234567890
-    assert sent.caption == "🎬 Ваше видео" and sent.caption_entities == []
-    assert sent.reply_markup is not None and sent.reply_markup.inline_keyboard == []
+    assert sent.caption == NOTE and sent.caption_entities == []
+    assert buttons(sent.reply_markup) == [MANAGER]  # the shop's own button, none of the post's
     assert sent.protect_content is True
     assert (await deliveries(sessionmaker))[0].status == "sent"
 
@@ -30,6 +31,7 @@ async def test_uncached_video_copy_does_not_expose_source_caption_or_buttons(ses
     # channel's original caption even when the Python method object appeared sanitized.
     form = AiohttpSession().build_form_data(bot_with(session), sent)
     fields = parse_qs(form().decode())
-    assert fields["caption"] == ["🎬 Ваше видео"]
+    assert fields["caption"] == [NOTE]
     assert json.loads(fields["caption_entities"][0]) == []
-    assert json.loads(fields["reply_markup"][0]) == {"inline_keyboard": []}
+    (row,) = json.loads(fields["reply_markup"][0])["inline_keyboard"]
+    assert [(b["text"], b["url"]) for b in row] == [MANAGER]
