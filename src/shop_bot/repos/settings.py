@@ -13,7 +13,7 @@ DEFAULTS: dict[str, str] = {
     "video_starter_enabled": "0",
     "video_price_cents": "100",
     "video_price_stars": "80",
-    "video_options": "1,5",
+    "video_options": "1,2,5",
     "video_min": "1",
     "video_max": "50",
     "invoice_minutes": "60",

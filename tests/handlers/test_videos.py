@@ -96,10 +96,10 @@ async def test_the_screen_offers_the_counts_and_a_custom_one(
     await _archive(sessionmaker, LINKS)
     await _open(client)
     assert client.text().startswith("🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.")
-    assert client.buttons() == ["1 видео", "5 видео", "✍️ Своё количество", "Назад"]
+    assert client.buttons() == ["1 видео", "2 видео", "5 видео", "✍️ Своё количество", "Назад"]
     rows = client.markup().inline_keyboard
-    assert [len(row) for row in rows[:2]] == [2, 1]
-    assert rows[1][0].style == "success"
+    assert [len(row) for row in rows[:3]] == [2, 1, 1]
+    assert rows[2][0].style == "success"
 
 
 async def test_an_empty_archive_shows_coming_soon(client: Chatter) -> None:

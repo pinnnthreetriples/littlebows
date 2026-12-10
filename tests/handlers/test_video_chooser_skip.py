@@ -33,7 +33,7 @@ async def test_without_premium_the_button_opens_the_catalog_and_back_goes_home(
     await _sales(sessionmaker, on=False)
     await _menu(client)
     assert client.text() == CATALOG
-    assert client.buttons() == ["1 видео", "5 видео", "✍️ Своё количество", "Назад"]
+    assert client.buttons() == ["1 видео", "2 видео", "5 видео", "✍️ Своё количество", "Назад"]
     assert await _visited(sessionmaker) == ["videos"]
     await client.press("Назад")
     assert client.text().startswith(HOME)

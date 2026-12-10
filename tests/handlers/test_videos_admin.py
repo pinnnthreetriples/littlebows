@@ -65,7 +65,7 @@ async def test_price_counts_and_limits_are_settings(
     await admin.say("0")
     await admin.say("45")
     assert "⭐ 45" in admin.buttons()
-    await admin.press("🔢 Кнопки: 1, 5")
+    await admin.press("🔢 Кнопки: 1, 2, 5")
     await admin.say("1, 3, 10")
     assert "🔢 Кнопки: 1, 3, 10" in admin.buttons()
     await admin.press("⬆️ Максимум: 50")

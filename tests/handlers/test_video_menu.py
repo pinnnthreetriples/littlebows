@@ -46,7 +46,7 @@ async def test_regular_opens_the_catalog_and_back_returns_to_the_chooser(
     await _menu(client)
     await client.press("Обычное видео")
     assert client.text() == CATALOG
-    assert client.buttons() == ["1 видео", "5 видео", "✍️ Своё количество", "Назад"]
+    assert client.buttons() == ["1 видео", "2 видео", "5 видео", "✍️ Своё количество", "Назад"]
     await client.press("Назад")
     assert client.text() == CHOOSER
 
