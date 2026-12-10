@@ -6,6 +6,7 @@ BACK_MAIN = back("⬅️ Назад", "screen:main")
 
 BACK_VIDEOS = back("⬅️ Назад", "sys:videos")
 BACK_VIDEOS_REGULAR = back("⬅️ Назад", "sys:videos_regular")
+ARCHIVE_HOME = [[b("📂МОЙ АРХИВ📂", "sys:archive")], [b("🏠 В главное меню", "screen:main")]]
 SAMPLES = b("🎞 Пробники", "sys:samples")  # the bot hides it while no sample is shown
 VIDEO_SCREENS: dict[str, dict] = {
     "videos": {
@@ -74,7 +75,8 @@ VIDEO_SCREENS: dict[str, dict] = {
     "video_bought": {
         "title": "Видео: выданы",
         "text": "✅ Спасибо за покупку!",
-        "rows": [[b("📂МОЙ АРХИВ📂", "sys:archive")], [b("🏠 В главное меню", "screen:main")]],
+        # «Ещё 2 видео — цена» stands only under bought videos (services/videos.py `more_rows`).
+        "rows": [[b("Ещё видео", "slot:video_more")], *ARCHIVE_HOME],
     },
     "videos_soon": {
         "title": "Видео: скоро будет",
@@ -103,7 +105,7 @@ FULL_ACCESS_SCREENS: dict[str, dict] = {
     "full_access_bought": {
         "title": "Полный доступ: выдан",
         "text": "✅ Спасибо за покупку! Ваша ссылка на архив:",
-        "rows": [[b("📂МОЙ АРХИВ📂", "sys:archive")], [b("🏠 В главное меню", "screen:main")]],
+        "rows": [*ARCHIVE_HOME],
     },
 }
 # The tariffs seeded once, with no link and no prices: the owner fills them in (buyers do not see

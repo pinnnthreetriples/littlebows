@@ -276,6 +276,7 @@
     "У тебя уже есть скидка {percent}% — она больше, цены ниже посчитаны с ней.": "Tu as déjà une réduction de {percent} % : elle est plus élevée, les prix ci-dessous en tiennent compte.",
     "🔥 {count} видео — {price} вместо {was}": "🔥 {count} vidéos — {price} au lieu de {was}",
     "{count} видео — {price}": "{count} vidéos — {price}",
+    "🎬 Ещё {count} видео — {price}": "🎬 {count} vidéos de plus — {price}",
     "Скидка {percent}%": "{percent} % de réduction",
     "Твой выигрыш": "Ton gain",
     "Применится сама при оплате": "S'applique automatiquement au paiement",

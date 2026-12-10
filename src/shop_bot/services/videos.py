@@ -9,14 +9,19 @@ from aiogram import Bot
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order
+from shop_bot.keyboards.builder import cb
+from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.game_discount import own
 from shop_bot.services.goods import goods_screen
-from shop_bot.services.i18n import t
+from shop_bot.services.i18n import mark, t
+from shop_bot.services.identity import is_discord
+from shop_bot.services.lifetime import utc_now
 from shop_bot.services.locks import buy_lock
-from shop_bot.services.payables import Kind, Payable
+from shop_bot.services.payables import Kind, Payable, take_off
 from shop_bot.services.pricing import parse_amounts
-from shop_bot.services.render import Rendered
+from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import compose
 from shop_bot.services.video_starter import available, pick
 
@@ -24,6 +29,10 @@ SOURCE = "video"
 # The view that takes a count to the common payment screen (handlers/user/videos.py): a button
 # with a count is SysCb(name=CONFIRM, arg=count).
 CONFIRM = "video_confirm"
+# «Ещё 2 видео — цена» under bought videos: the screen's slot and the count it sells.
+MORE_SLOT = "video_more"
+MORE = 2
+MORE_LABEL = mark("🎬 Ещё {count} видео — {price}")
 
 
 @dataclass(frozen=True)
@@ -109,17 +118,36 @@ async def deliver(uow: Uow, invoice: Invoice) -> int:
         return order.id
 
 
-async def order_screen(uow: Uow, bot: Bot, order: Order, admin: bool = False) -> Rendered:
-    """The links of an order of videos (bought or won), as the buyer sees them."""
+async def more_rows(uow: Uow, user_id: int) -> Rows:
+    """The green «Ещё 2 видео — 120⭐» of a buyer in Telegram: one tap opens the payment screen of
+    MORE videos (the view CONFIRM). The price is in Stars and with the buyer's own discount, as
+    that screen will count it. No row when MORE cannot be bought or Stars have no price."""
+    current = await terms(uow)
+    fits = MORE in current.options or current.minimum <= MORE <= current.maximum
+    if is_discord(user_id) or not fits or current.price_stars <= 0:
+        return []
+    mine = await own(uow, user_id, utc_now())
+    stars = take_off(current.total_stars(MORE), mine.percent if mine else 0)
+    label = t(MORE_LABEL, count=MORE, price=f"{stars}⭐")
+    return [[cb(label, SysCb(name=CONFIRM, arg=MORE).pack(), "success")]]
+
+
+async def order_screen(
+    uow: Uow, bot: Bot, order: Order, admin: bool = False, offer: bool = False
+) -> Rendered:
+    """The links of an order of videos (bought or won), as the buyer sees them; `offer` puts
+    «Ещё 2 видео» under them (bought videos only)."""
     head = t("Заказ №{id}. Ваши видео:", id=order.id)
-    return await goods_screen(uow, bot, order, "video_bought", head, admin)
+    slots = {MORE_SLOT: await more_rows(uow, order.user_id)} if offer else None
+    return await goods_screen(uow, bot, order, "video_bought", head, admin, slots)
 
 
 async def video_screen(uow: Uow, bot: Bot, invoice: Invoice, admin: bool = False) -> Rendered:
     order = await uow.orders.get(invoice.order_id) if invoice.order_id else None
     if order is None:
-        return await compose(uow, "video_bought", admin=admin)
-    return await order_screen(uow, bot, order, admin)
+        slots = {MORE_SLOT: await more_rows(uow, invoice.user_id)}
+        return await compose(uow, "video_bought", slots=slots, admin=admin)
+    return await order_screen(uow, bot, order, admin, offer=True)
 
 
 KIND = Kind(
