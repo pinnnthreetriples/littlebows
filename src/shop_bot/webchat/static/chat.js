@@ -117,7 +117,10 @@ export async function say(text) {
   const done = await answer(call("send", { text: clean }));
   shown.remove();
   empty();
-  if (done !== true) $("text").value ||= clean;
+  if (done !== true && !$("text").value) {
+    $("text").value = clean;
+    $("text").dispatchEvent(new Event("input"));
+  }
 }
 
 async function press(button) {
@@ -196,10 +199,11 @@ function zoom(src) {
 function initComposer() {
   const text = $("text");
   const grow = () => {
+    $("btn-send").disabled = !text.value.trim();
+    if (!text.offsetParent) return; // hidden (the sign-in page): nothing to measure yet
     text.style.height = "auto";
     text.style.height = `${Math.min(text.scrollHeight, 152)}px`;
     text.classList.toggle("long", text.scrollHeight > 152);
-    $("btn-send").disabled = !text.value.trim();
   };
   text.addEventListener("input", grow);
   text.addEventListener("keydown", (event) => {
@@ -249,7 +253,7 @@ function avatar(title) {
 async function refresh() {
   const { status: code, data } = await call("me");
   if (code === 401 || code === 403) return signOut(code === 403 ? data.message : t("ended"));
-  if (code !== 200) return toast(t("offline"));
+  if (code !== 200) return null;
   state.bot = data.bot;
   state.name = data.name;
   setLang(data.lang);
@@ -263,9 +267,17 @@ async function refresh() {
   return data;
 }
 
+let offlineSaid = false;
 export async function enter() {
   const data = await refresh();
-  if (!data) return;
+  if (!data) {
+    if (!session.get()) return; // signed out
+    if (!offlineSaid) toast(t("offline"));
+    offlineSaid = true;
+    setTimeout(enter, 3000); // the server did not answer: the page waits for it
+    return;
+  }
+  offlineSaid = false;
   $("gate").classList.add("hidden");
   $("app").classList.remove("hidden");
   $("boot").classList.add("hidden");
@@ -296,7 +308,8 @@ function init() {
   $("lightbox").addEventListener("click", () => $("lightbox").classList.add("hidden"));
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    for (const id of ["lightbox", "ov-alert", "ov-sheet"]) $(id).classList.add("hidden");
+    for (const id of ["lightbox", "ov-alert", "ov-sheet", "cmds"]) $(id).classList.add("hidden");
+    $("btn-cmd").setAttribute("aria-expanded", "false");
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) live.wake();

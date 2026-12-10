@@ -20,8 +20,8 @@
 
 <main id="gate" class="gate hidden">
   <form class="card" id="gate-form" autocomplete="off" novalidate>
-    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.6 11.3 20.1 4.5c.8-.3 1.6.4 1.3 1.3l-3 14.1c-.2.9-1.2 1.2-1.9.7l-4.6-3.4-2.3 2.2c-.3.3-.8.1-.8-.3v-3.4l8.2-7.4-10.2 6.4-4.2-1.3c-.9-.3-.9-1.6 0-2.1z"/></svg></div>
-    <h1 data-t="gate_title">Веб-версия</h1>
+    <img class="logo" src="{{v}}icon.svg" alt="" width="76" height="76">
+    <h1 id="gate-title" data-t="gate_title">Веб-версия</h1>
     <p class="sub" data-t="gate_sub">Введите код для входа. Его выдаёт бот по команде /web.</p>
     <label class="field">
       <span class="sr" data-t="code">Код</span>
@@ -61,10 +61,10 @@
       <button class="icon kb-toggle hidden" id="btn-kb" type="button" data-label="keyboard"><svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M7 10h1M11 10h2M16 10h1M8 14h8"/></svg></button>
       <label class="input"><span class="sr" data-t="message">Сообщение</span><textarea id="text" rows="1" data-ph="message" placeholder="Сообщение" enterkeyhint="send"></textarea></label>
       <button class="send" id="btn-send" type="submit" data-label="send"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.1 15 12 3.4 13.9z"/></svg></button>
+      <div class="cmds hidden" id="cmds" role="menu">
+        <button class="cmd" type="button" role="menuitem" data-cmd="/start"><b>/start</b><span data-t="cmd_start">Начать сначала</span></button>
+      </div>
     </form>
-    <div class="cmds hidden" id="cmds" role="menu">
-      <button class="cmd" type="button" role="menuitem" data-cmd="/start"><b>/start</b><span data-t="cmd_start">Начать сначала</span></button>
-    </div>
     <div class="keyboard hidden" id="keyboard" role="group"></div>
   </footer>
 </div>

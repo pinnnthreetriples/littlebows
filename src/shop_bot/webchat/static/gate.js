@@ -53,6 +53,10 @@ export function showGate(message = "") {
 async function hello() {
   const { status, data } = await call("hello");
   if (status !== 200 || !data.bot) return;
+  if (data.title) {
+    $("gate-title").removeAttribute("data-t"); // the bot's name, in every language
+    $("gate-title").textContent = data.title;
+  }
   const link = $("gate-bot");
   link.href = `https://t.me/${data.bot}`;
   link.hidden = false;
@@ -78,13 +82,14 @@ function linked() {
   return new URLSearchParams(location.hash.slice(1)).get("login");
 }
 
-// Signs in with the bot's one-time link, if the address has one; true when it did.
+// Signs in with the bot's one-time link, if the address has one; true when it was there.
+// A link used twice (the bot's button pressed again) keeps the session this browser has.
 async function fromLink() {
   const token = linked();
   if (!token) return false;
   history.replaceState(null, "", location.pathname);
-  session.drop();
   if (await signIn("link", { token }, { 401: "bad_link", 0: "offline" })) return true;
-  showGate($("gate-err").textContent);
+  if (session.get()) await enter();
+  else showGate($("gate-err").textContent);
   return true;
 }

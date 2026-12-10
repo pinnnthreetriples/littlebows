@@ -59,6 +59,7 @@ function media(found, alone) {
     }
   }
   element.src = found.url;
+  if (found.kind === "photo") box.style.setProperty("--photo", `url("${found.url}")`); // the blurred sides
   box.append(element);
   if (found.spoiler) {
     box.classList.add("hidden-media");
@@ -122,6 +123,7 @@ function bubble(id, body) {
   if (text || !body.media) {
     const words = document.createElement("div");
     words.className = "text";
+    words.dir = "auto";
     words.append(formatted(text, body.entities));
     box.append(words);
   }

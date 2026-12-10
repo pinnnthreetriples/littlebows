@@ -2,6 +2,7 @@
 // Offsets count UTF-16 units, which is what JavaScript strings index by.
 
 const SCHEMES = ["http:", "https:", "tg:", "mailto:"];
+const BLOCKS = new Set(["PRE", "BLOCKQUOTE"]);
 
 export function safeUrl(raw) {
   try {
@@ -105,6 +106,8 @@ function build(text, from, to, entities) {
       out.append(content);
     }
     at = end;
+    // A quote or a code block is a line of its own: the line break after it is not one more.
+    if (BLOCKS.has(element?.tagName) && text[at] === "\n" && at < to) at += 1;
   }
   if (at < to) out.append(text.slice(at, to));
   return out;
