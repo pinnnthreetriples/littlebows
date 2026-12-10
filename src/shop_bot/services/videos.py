@@ -12,6 +12,7 @@ from shop_bot.db.models.shop import Order
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
+from shop_bot.services.channel_posts import parse_post
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import own
 from shop_bot.services.goods import goods_screen
@@ -33,6 +34,11 @@ CONFIRM = "video_confirm"
 MORE_SLOT = "video_more"
 MORE = 2
 MORE_LABEL = mark("🎬 Ещё {count} видео — {price}")
+# A bought order of more videos than this is not sent to the chat, where it would bury everything
+# else: the buyer opens the videos in «Мой архив», one tap each.
+CHAT_MAX = 3
+ARCHIVE_HEAD = mark("Заказ №{id}. Ваши видео: {count}")
+IN_ARCHIVE = mark("Они в вашем архиве: нажмите на номер видео, и оно придёт в чат.")
 
 
 @dataclass(frozen=True)
@@ -92,6 +98,23 @@ async def quote(uow: Uow, count: int) -> Payable:
     )
 
 
+def _posts(order: Order) -> list[str]:
+    return [line.strip() for line in order.content.splitlines() if line.strip()]
+
+
+def in_archive(order: Order) -> bool:
+    """Whether the order's videos wait in the archive instead of coming to the chat: a bought
+    order of more than CHAT_MAX channel posts, in Telegram. Won and gifted videos, links that are
+    not channel posts and Discord are delivered as before."""
+    posts = _posts(order)
+    return (
+        order.source == SOURCE
+        and not is_discord(order.user_id)
+        and len(posts) > CHAT_MAX
+        and all(parse_post(line) is not None for line in posts)
+    )
+
+
 async def deliver(uow: Uow, invoice: Invoice) -> int:
     """Reserve the frozen starter sequence, then ordinary videos, in the paid transaction.
     A stock Notice rolls back the plan, order, history and delivery queue together."""
@@ -114,7 +137,8 @@ async def deliver(uow: Uow, invoice: Invoice) -> int:
             )
         )
         await uow.videos.issue(invoice.user_id, order.id, links)
-        await uow.deliveries.enqueue(order)
+        if not in_archive(order):
+            await uow.deliveries.enqueue(order)
         return order.id
 
 
@@ -137,8 +161,14 @@ async def order_screen(
 ) -> Rendered:
     """The links of an order of videos (bought or won), as the buyer sees them; `offer` puts
     «Ещё 2 видео» under them (bought videos only)."""
-    head = t("Заказ №{id}. Ваши видео:", id=order.id)
     slots = {MORE_SLOT: await more_rows(uow, order.user_id)} if offer else None
+    # An order already in the queue to the chat (made before big orders went to the archive) is
+    # shown as it was delivered.
+    if in_archive(order) and not await uow.deliveries.queued(order.id):
+        head = t(ARCHIVE_HEAD, id=order.id, count=len(_posts(order)))
+        tail = f"{head}\n\n📂 {t(IN_ARCHIVE)}"
+        return await compose(uow, "video_bought", tail=tail, slots=slots, admin=admin)
+    head = t("Заказ №{id}. Ваши видео:", id=order.id)
     return await goods_screen(uow, bot, order, "video_bought", head, admin, slots)
 
 

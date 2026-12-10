@@ -115,6 +115,8 @@
     "Видео: {count}": "Video: {count}",
     "{count} видео из архива магазина": "Mağaza arşivinden {count} video",
     "Заказ №{id}. Ваши видео:": "Sipariş No. {id}. Videolarınız:",
+    "Заказ №{id}. Ваши видео: {count}": "Sipariş No. {id}. Videolarınız: {count}",
+    "Они в вашем архиве: нажмите на номер видео, и оно придёт в чат.": "Videolar arşivinizde: bir videonun numarasına dokunun, sohbete gelsin.",
     "Можно купить от {min} до {max} видео.": "{min} ile {max} arasında video satın alabilirsiniz.",
     "Видео пока нет в наличии. Загляните позже.": "Henüz video yok. Daha sonra tekrar bakın.",
     "Пусто": "Boş",
