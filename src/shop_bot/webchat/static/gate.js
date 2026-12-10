@@ -52,10 +52,13 @@ async function start() {
   if (done) await begin();
 }
 
-// «У меня есть код»: the code field instead of «Начать».
+// «У меня есть код»: the code field instead of «Начать»; the same button leads back.
 function byCode(shown) {
   for (const id of ["by-code", "gate-go"]) $(id).classList.toggle("hidden", !shown);
-  for (const id of ["gate-start", "gate-has-code"]) $(id).classList.toggle("hidden", shown);
+  $("gate-start").classList.toggle("hidden", shown);
+  const other = $("gate-has-code");
+  other.dataset.t = shown ? "no_code" : "have_code";
+  other.textContent = t(other.dataset.t);
   if (shown) $("code").focus();
 }
 
@@ -83,7 +86,7 @@ export async function initGate(options) {
   enter = options.enter;
   begin = options.begin;
   $("gate-start").addEventListener("click", start);
-  $("gate-has-code").addEventListener("click", () => byCode(true));
+  $("gate-has-code").addEventListener("click", () => byCode($("by-code").classList.contains("hidden")));
   $("code").addEventListener("input", (event) => {
     const input = event.target;
     input.value = shape(input.value);
