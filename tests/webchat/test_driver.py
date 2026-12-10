@@ -1,5 +1,7 @@
 from typing import Any
 
+from shop_bot.services.identity import GUEST_MIN
+from shop_bot.webchat.updates import person
 from tests.handlers.harness import ADMIN_ID
 from tests.webchat.conftest import WEB_USER, Web
 
@@ -63,3 +65,15 @@ async def test_a_failing_handler_ends_in_a_toast(web: Web, monkeypatch) -> None:
         "alert": False,
     }
     assert await web.driver.say(web.user(), "   ") == []
+
+
+async def test_a_site_guest_is_called_anon_from_the_site(web: Web) -> None:
+    """A site guest has no name: texts call them «Анон с сайта», never «·»."""
+    guest = person(GUEST_MIN + 7, "", None, "ru")
+    assert guest.first_name == "Анон с сайта"
+    ops = await web.driver.say(guest, "/start")
+    message_id, data = _button(ops, "🇷🇺 Русский")
+    after = await web.driver.press(guest, message_id, data) or []
+    texts = [op["body"]["text"] for op in _messages(after)]
+    assert any(text.startswith("👋 Привет, Анон с сайта!") for text in texts), texts
+    assert not any("·" in text for text in texts), texts

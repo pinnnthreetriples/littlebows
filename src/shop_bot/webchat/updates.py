@@ -23,7 +23,10 @@ from aiogram.types import (
     WebAppInfo,
 )
 
+from shop_bot.services.identity import is_web_guest
+
 CALLBACK_PREFIX = "web"
+GUEST_NAME = "Анон с сайта"  # a site guest has no name; texts greet them and admins see them by it
 _ids = count(1)
 
 
@@ -31,7 +34,7 @@ def person(user_id: int, first_name: str, username: str | None, lang: str | None
     return User(
         id=user_id,
         is_bot=False,
-        first_name=first_name or "·",
+        first_name=GUEST_NAME if is_web_guest(user_id) or not first_name else first_name,
         username=username,
         language_code=lang,
     )
