@@ -22,3 +22,17 @@ class WebAccess(Base):
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class WebGuest(Base):
+    """A visitor who opened the web version without Telegram (services/web_guests.py).
+
+    The account lives in `users` under this id until the guest opens the bot in Telegram: then it
+    moves to the Telegram account, and `merged_into` sends the site's old session there. No foreign
+    key: the guest's user is gone by then."""
+
+    __tablename__ = "web_guests"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    merged_into: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

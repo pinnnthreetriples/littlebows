@@ -13,14 +13,14 @@ Body = dict[str, Any]
 
 class WebChat:
     def __init__(self, store: ChatStore, hub: Hub, bot_token: str) -> None:
-        self.store, self.hub, self._token = store, hub, bot_token
+        self.store, self.hub, self.token = store, hub, bot_token
 
     def for_page(self, body: Body) -> Body:
         """The body with a signed address for its file; the store keeps only the ref."""
         media = body.get("media")
         if not media:
             return body
-        token = files.token_for(self._token, media["ref"], media["kind"])
+        token = files.token_for(self.token, media["ref"], media["kind"])
         shown = {k: v for k, v in media.items() if k != "ref"} | {"url": FILE_PATH + token}
         return body | {"media": shown}
 

@@ -286,6 +286,8 @@
     "🌐 Открыть веб-версию": "🌐 Otwórz wersję webową",
     "🔑 Код для входа: {code}\n\nСохраните его. Прежний код больше не действует, а этот открывает веб-версию на любом устройстве.": "🔑 Kod logowania: {code}\n\nZachowaj go. Poprzedni kod już nie działa; ten otwiera wersję webową na każdym urządzeniu.",
     "🌐 Веб-версия": "🌐 Wersja webowa",
-    "📨 Отправлено вам в Telegram": "📨 Wysłano do Ciebie w Telegramie"
+    "📨 Отправлено вам в Telegram": "📨 Wysłano do Ciebie w Telegramie",
+    "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "To otworzy się w Telegramie. Naciśnij przycisk poniżej: wszystko, co zrobiłeś na stronie, zostanie tam przeniesione.",
+    "📲 Открыть в Telegram": "📲 Otwórz w Telegramie"
   }
 }

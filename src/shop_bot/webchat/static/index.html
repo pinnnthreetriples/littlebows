@@ -22,14 +22,16 @@
   <form class="card" id="gate-form" autocomplete="off" novalidate>
     <img class="logo" src="{{v}}icon.svg" alt="" width="76" height="76">
     <h1 id="gate-title" data-t="gate_title">Веб-версия</h1>
-    <p class="sub" data-t="gate_sub">Введите код для входа. Его выдаёт бот по команде /web.</p>
-    <label class="field">
+    <p class="sub" data-t="gate_sub">Тот же магазин прямо в браузере. Telegram не нужен.</p>
+    <button class="btn primary start" id="gate-start" type="button" data-t="start">Начать</button>
+    <label class="field hidden" id="by-code">
       <span class="sr" data-t="code">Код</span>
       <input id="code" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="XXXX-XXXX-XXXX" aria-describedby="gate-err">
     </label>
     <p class="err" id="gate-err" role="alert"></p>
-    <button class="btn primary" id="gate-go" type="submit" data-t="enter">Войти</button>
-    <a class="link" id="gate-bot" target="_blank" rel="noopener noreferrer" data-t="get_code" hidden>Получить код в Telegram</a>
+    <button class="btn primary hidden" id="gate-go" type="submit" data-t="enter">Войти</button>
+    <button class="btn flat" id="gate-has-code" type="button" data-t="have_code">У меня есть код</button>
+    <a class="link" id="gate-bot" target="_blank" rel="noopener noreferrer" data-t="bot_link" hidden>Открыть бота в Telegram</a>
   </form>
 </main>
 

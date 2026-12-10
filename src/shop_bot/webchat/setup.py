@@ -4,13 +4,15 @@ from aiogram import Bot, Dispatcher
 from aiohttp import web
 
 from shop_bot.config import Settings
+from shop_bot.services import web_guests
 from shop_bot.webchat import page, routes, sockets
-from shop_bot.webchat.auth import Attempts, UsedLinks
+from shop_bot.webchat.auth import GUESTS_OVERALL, GUESTS_PER_ADDRESS, Attempts, UsedLinks
 from shop_bot.webchat.bot import WebBot, WebSession
 from shop_bot.webchat.chat import WebChat
 from shop_bot.webchat.driver import Driver
+from shop_bot.webchat.guests import Adoption, GuestRoute
 from shop_bot.webchat.hub import Hub
-from shop_bot.webchat.keys import ATTEMPTS, CHAT, DRIVER, USED
+from shop_bot.webchat.keys import ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 from shop_bot.webchat.store import STORE_URL, ChatStore
 
 
@@ -19,14 +21,20 @@ def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) ->
     token = config.bot_token.get_secret_value()
     store = ChatStore(STORE_URL)
     chat = WebChat(store, Hub(), token)
-    web_bot = WebBot(token, session=WebSession(bot.session, chat), default=bot.default)
+    session = WebSession(bot.session, chat)
+    web_bot = WebBot(token, session=session, default=bot.default)
     app[DRIVER], app[CHAT] = Driver(dp, web_bot, chat), chat
     app[ATTEMPTS], app[USED] = Attempts(), UsedLinks()
+    app[GUESTS] = Attempts(GUESTS_PER_ADDRESS, GUESTS_OVERALL)
+    # What the bot sends a guest, from anywhere (a reminder, a broadcast), shows on the site.
+    bot.session.middleware(GuestRoute(session))
+    web_guests.set_web(Adoption(chat))
     routes.add_routes(app)
     sockets.add_routes(app)
     page.add_routes(app)
 
     async def close(_app: web.Application) -> None:
+        web_guests.set_web(None)
         await chat.hub.close_all()
         await store.close()
 

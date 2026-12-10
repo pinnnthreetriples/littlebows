@@ -1,4 +1,5 @@
-// Signing in: by the bot's one-time link (#login=...) or by a code typed here.
+// Signing in: «Начать» (a guest, no Telegram needed), the bot's one-time link (#login=...) or a
+// code typed here.
 
 import { call, session } from "./api.js";
 import { t } from "./i18n.js";
@@ -6,6 +7,7 @@ import { t } from "./i18n.js";
 const $ = (id) => document.getElementById(id);
 const ERRORS = { 401: "bad_code", 429: "slow", 0: "offline" };
 let enter = null; // set by initGate: opens the chat once signed in
+let begin = null; // and starts the bot for a new guest
 
 // XXXX-XXXX-XXXX as it is typed: letters and digits only, dashes put in.
 function shape(raw) {
@@ -42,12 +44,27 @@ async function submit(event) {
   go.disabled = false;
 }
 
+async function start() {
+  const go = $("gate-start");
+  go.disabled = true;
+  const done = await signIn("guest", {}, { 429: "slow", 0: "offline" });
+  go.disabled = false;
+  if (done) await begin();
+}
+
+// «У меня есть код»: the code field instead of «Начать».
+function byCode(shown) {
+  for (const id of ["by-code", "gate-go"]) $(id).classList.toggle("hidden", !shown);
+  for (const id of ["gate-start", "gate-has-code"]) $(id).classList.toggle("hidden", shown);
+  if (shown) $("code").focus();
+}
+
 export function showGate(message = "") {
   $("boot").classList.add("hidden");
   $("gate").classList.remove("hidden");
   $("gate-err").textContent = message;
   $("code").value = "";
-  if (matchMedia("(hover: hover)").matches) $("code").focus();
+  byCode(false);
 }
 
 async function hello() {
@@ -64,6 +81,9 @@ async function hello() {
 
 export async function initGate(options) {
   enter = options.enter;
+  begin = options.begin;
+  $("gate-start").addEventListener("click", start);
+  $("gate-has-code").addEventListener("click", () => byCode(true));
   $("code").addEventListener("input", (event) => {
     const input = event.target;
     input.value = shape(input.value);

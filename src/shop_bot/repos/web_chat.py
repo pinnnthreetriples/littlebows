@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.web_chat import WebAccess
+from shop_bot.db.models.web_chat import WebAccess, WebGuest
 
 
 class WebChatRepo:
@@ -25,6 +25,13 @@ class WebChatRepo:
 
     async def by_code(self, code_hash: str) -> WebAccess | None:
         return await self.session.scalar(select(WebAccess).where(WebAccess.code_hash == code_hash))
+
+    async def guest(self, guest_id: int) -> WebGuest | None:
+        return await self.session.get(WebGuest, guest_id)
+
+    async def add_guest(self, guest_id: int) -> None:
+        self.session.add(WebGuest(id=guest_id))
+        await self.session.flush()
 
     async def logged_in(self, access: WebAccess) -> None:
         access.last_login_at = datetime.now(UTC).replace(tzinfo=None)

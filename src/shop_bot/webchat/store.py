@@ -5,7 +5,7 @@ transaction is open, and SQLite allows one writer per file (as db/fsm_storage.py
 
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, Integer, delete, select
+from sqlalchemy import JSON, BigInteger, Integer, delete, select, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from shop_bot.db.session import make_engine, make_sessionmaker
@@ -13,6 +13,7 @@ from shop_bot.db.session import make_engine, make_sessionmaker
 STORE_URL = "sqlite+aiosqlite:///data/web_chat.db"
 KEEP = 200  # messages per user; older ones are dropped
 HISTORY = 100  # what a page that opens gets
+WAITING = 10  # calls a guest leaves for Telegram (guests.py); older ones are dropped
 
 
 class _Base(DeclarativeBase):
@@ -37,6 +38,17 @@ class Keyboard(_Base):
 
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     rows: Mapped[list[list[str]]] = mapped_column(JSON)
+
+
+class Waiting(_Base):
+    """A call of the bot a guest's site could not make (an invoice, a protected video): it is
+    made in Telegram once the guest opens the bot there (guests.py)."""
+
+    __tablename__ = "web_waiting"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    call: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
 class ChatStore:
@@ -123,6 +135,43 @@ class ChatStore:
                 session.add(Keyboard(user_id=user_id, rows=rows))
             else:
                 found.rows = rows
+            await session.commit()
+
+    async def wait(self, user_id: int, call: dict[str, Any]) -> None:
+        async with await self._session() as session:
+            session.add(Waiting(user_id=user_id, call=call))
+            await session.flush()
+            rows = await session.scalars(
+                select(Waiting.id).where(Waiting.user_id == user_id).order_by(Waiting.id.desc())
+            )
+            stale = list(rows)[WAITING:]
+            if stale:
+                await session.execute(delete(Waiting).where(Waiting.id.in_(stale)))
+            await session.commit()
+
+    async def take_waiting(self, user_id: int) -> list[dict[str, Any]]:
+        async with await self._session() as session:
+            rows = list(
+                await session.scalars(
+                    select(Waiting).where(Waiting.user_id == user_id).order_by(Waiting.id)
+                )
+            )
+            await session.execute(delete(Waiting).where(Waiting.user_id == user_id))
+            await session.commit()
+            return [dict(row.call) for row in rows]
+
+    async def move(self, old_id: int, new_id: int) -> None:
+        """The chat of `old_id` becomes `new_id`'s (a guest who went to Telegram); a keyboard the
+        account already has stays."""
+        async with await self._session() as session:
+            await session.execute(
+                update(Message).where(Message.user_id == old_id).values(user_id=new_id)
+            )
+            if await session.get(Keyboard, new_id) is None:
+                await session.execute(
+                    update(Keyboard).where(Keyboard.user_id == old_id).values(user_id=new_id)
+                )
+            await session.execute(delete(Keyboard).where(Keyboard.user_id == old_id))
             await session.commit()
 
     async def close(self) -> None:

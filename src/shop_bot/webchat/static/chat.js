@@ -8,7 +8,7 @@ import { initGate, showGate } from "./gate.js";
 import { initSheet, openSheet } from "./sheet.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { bot: "", name: "", keyboard: null, keyboardOpen: true, connected: false };
+const state = { bot: "", name: "", telegram: "", guest: false, keyboard: null, keyboardOpen: true, connected: false };
 
 const feed = new Feed($("feed"), {
   onUnread(count, atBottom) {
@@ -54,6 +54,10 @@ function apply(op) {
   else if (op.op === "del") feed.remove(op.id);
   else if (op.op === "kb") setKeyboard(op.rows);
   else if (op.op === "toast") toast(op.text, op.alert);
+  else if (op.op === "moved") {
+    session.set(op.session); // the guest opened the bot in Telegram: the account is that one now
+    location.reload();
+  }
   else if (op.op === "typing") {
     status(t("typing"), true);
     clearTimeout(typingTimer);
@@ -255,7 +259,9 @@ async function refresh() {
   if (code === 401 || code === 403) return signOut(code === 403 ? data.message : t("ended"));
   if (code !== 200) return null;
   state.bot = data.bot;
-  state.name = data.name;
+  state.name = data.name || t("guest");
+  state.telegram = data.telegram;
+  state.guest = data.guest;
   setLang(data.lang);
   document.title = data.title;
   $("title").textContent = data.title;
@@ -298,8 +304,8 @@ export function signOut(message = "") {
 function init() {
   setLang(navigator.language);
   initComposer();
-  initGate({ enter });
-  initSheet({ signOut, toast, bot: () => state.bot, name: () => state.name });
+  initGate({ enter, begin: () => say("/start") });
+  initSheet({ signOut, toast, telegram: () => state.telegram, guest: () => state.guest, name: () => state.name });
   $("feed").addEventListener("click", onFeedClick);
   $("jump").addEventListener("click", () => feed.toBottom(true));
   $("btn-start").addEventListener("click", () => say("/start"));

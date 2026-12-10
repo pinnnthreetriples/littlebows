@@ -13,7 +13,7 @@ from shop_bot.db.fsm_storage import DbStorage
 from shop_bot.db.models.shop import User
 from shop_bot.main import build_dispatcher
 from shop_bot.repos.uow import Uow
-from shop_bot.services import web_access
+from shop_bot.services import web_access, web_guests
 from shop_bot.webapp.server import build_app
 from shop_bot.webchat import auth, files, setup
 from shop_bot.webchat.keys import CHAT
@@ -185,3 +185,37 @@ async def test_the_socket_needs_a_session_and_then_gets_what_the_bot_sends(
     await site.app[CHAT].toast(BUYER, "Оплата получена", alert=True)
     assert await socket.receive_json() == {"op": "toast", "text": "Оплата получена", "alert": True}
     await socket.close()
+
+
+async def test_start_makes_a_guest_who_can_move_to_telegram(
+    site: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    resp = await site.post("/w/api/guest", json={})
+    assert resp.status == 200
+    guest = {"Authorization": f"wcs {(await resp.json())['session']}"}
+    me = await (await site.get("/w/api/me", headers=guest)).json()
+    assert me["guest"] is True and me["name"] == ""
+    assert me["telegram"].startswith("https://t.me/shop_test_bot?start=web_")
+    start = me["telegram"].split("?start=", 1)[1]
+    guest_id = web_guests.guest_of(TEST_TOKEN, start)
+    assert guest_id is not None
+
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        assert await web_guests.merge(uow, guest_id, BUYER)
+        await uow.commit()
+    moved = await site.get("/w/api/me", headers=guest)
+    assert moved.status == 401
+    body = await moved.json()
+    assert body["error"] == "moved"
+    buyer = {"Authorization": f"wcs {body['session']}"}
+    me = await (await site.get("/w/api/me", headers=buyer)).json()
+    assert me["guest"] is False and me["name"] == "Вера"
+    assert me["telegram"] == "https://t.me/shop_test_bot"
+
+
+async def test_new_guests_from_one_address_are_limited(site: TestClient) -> None:
+    headers = {"CF-Connecting-IP": "10.1.1.1"}
+    for _ in range(auth.GUESTS_PER_ADDRESS):
+        assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 200
+    assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 429

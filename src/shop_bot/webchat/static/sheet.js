@@ -33,8 +33,7 @@ export function openSheet() {
   $("sheet-name").textContent = name;
   $("me-ava").textContent = [...name.replace(/[^\p{L}\p{N}]/gu, "")][0]?.toUpperCase() || "★";
   $("codebox").classList.add("hidden");
-  const bot = hooks.bot();
-  $("btn-tg").href = bot ? `https://t.me/${bot}` : "https://t.me/";
+  $("btn-tg").href = hooks.telegram() || "https://t.me/";
   applyTheme(theme());
   $("ov-sheet").classList.remove("hidden");
 }
@@ -71,7 +70,9 @@ export function initSheet(options) {
     localStorage.setItem(THEME, next);
     applyTheme(next);
   });
-  $("btn-out").addEventListener("click", () => hooks.signOut());
+  $("btn-out").addEventListener("click", () => {
+    if (!hooks.guest() || confirm(t("sure_out_guest"))) hooks.signOut();
+  });
   $("btn-out-all").addEventListener("click", outEverywhere);
   $("btn-tg").addEventListener("click", close);
 }

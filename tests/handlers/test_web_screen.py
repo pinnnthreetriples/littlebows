@@ -1,9 +1,12 @@
 """«🌐 Веб-версия» (/web): a one-time link into the web version and a sign-in code."""
 
+import pytest
+from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
-from shop_bot.services import web_access
+from shop_bot.services import web_access, web_guests
 from tests.handlers.harness import TEST_TOKEN, USER_ID, Chatter
 
 
@@ -36,3 +39,34 @@ async def test_a_new_code_is_shown_once_and_signs_in(
     async with sessionmaker() as session:
         found = await web_access.user_of_code(Uow(session), code)
     assert found == USER_ID
+
+
+async def test_the_bot_in_telegram_takes_the_guests_account(
+    client: Chatter, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        guest_id = await web_guests.new_guest(uow)
+        guest = await uow.users.get(guest_id)
+        assert guest is not None
+        guest.game_tries = 4
+        await uow.commit()
+    seen: list[tuple[int, int, str]] = []
+
+    class Side:
+        async def adopted(self, _bot: Bot, guest: int, user: int, session: str) -> None:
+            seen.append((guest, user, session))
+
+    monkeypatch.setattr(web_guests, "_web", Side())
+    link = web_guests.adopt_link("shop_test_bot", TEST_TOKEN, guest_id)
+    await client.say(f"/start {link.split('?start=', 1)[1]}")
+
+    assert [(g, u) for g, u, _ in seen] == [(guest_id, USER_ID)]
+    async with sessionmaker() as session:
+        user = await session.get(User, USER_ID)
+        assert user is not None and user.game_tries == 4
+        assert await session.get(User, guest_id) is None
+    await client.say(
+        f"/start {link.split('?start=', 1)[1]}"
+    )  # the same link again: nothing more to move
+    assert len(seen) == 1

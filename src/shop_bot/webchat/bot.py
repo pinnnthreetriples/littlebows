@@ -3,8 +3,9 @@
 Its session (`WebSession`) answers the calls a handler makes for the web user's chat itself:
 a message, a picture, an edit, a deletion, a button's answer. Everything else is Telegram's and
 goes there unchanged: a protected video or a document (the page only says it went to Telegram),
-a message to an admin, a question about a chat. Outside the web chat (`web_scope`) every call
-is Telegram's.
+a message to an admin, a question about a chat. A guest has no Telegram chat: such a call waits
+for it (guests.py) and the page offers to open the bot there. Outside the web chat
+(`web_scope`) every call is Telegram's.
 
 The bot's id is the shop bot's, negated: aiogram keeps a chat's unfinished step under the bot's
 id, so a step begun on the page never answers a message typed in Telegram, or the other way."""
@@ -35,19 +36,26 @@ from aiogram.methods import (
     SendVideo,
     TelegramMethod,
 )
-from aiogram.types import Chat, Message, MessageId
+from aiogram.types import Chat, InlineKeyboardButton, InlineKeyboardMarkup, Message, MessageId
 from aiogram.utils.token import extract_bot_id
 from pydantic import BaseModel
 
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.identity import is_web_guest
+from shop_bot.services.web_guests import adopt_link
 from shop_bot.services.web_scope import web_user
 from shop_bot.webchat import bodies
+from shop_bot.webchat.calls import waiting_call
 from shop_bot.webchat.chat import WebChat
 from shop_bot.webchat.edits import EDITS
 from shop_bot.webchat.files import ref_of
 from shop_bot.webchat.updates import CALLBACK_PREFIX
 
 SENT_TO_TELEGRAM = mark("📨 Отправлено вам в Telegram")
+IN_TELEGRAM = mark(
+    "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда."
+)
+OPEN_TELEGRAM = mark("📲 Открыть в Telegram")
 MEDIA = {SendPhoto: ("photo", "photo"), SendVideo: ("video", "video")}
 MEDIA[SendAnimation] = ("animation", "animation")
 ELSEWHERE = (CopyMessage, CopyMessages, ForwardMessage, ForwardMessages, SendMediaGroup)
@@ -138,8 +146,11 @@ class WebSession(BaseSession):
     async def _to_telegram(
         self, bot: Bot, user_id: int, method: TelegramMethod[Any], timeout: int | None
     ) -> Any:
-        await self.real(bot, method, timeout)
-        note = await self.chat.send(user_id, bodies.service(t(SENT_TO_TELEGRAM)))
+        if is_web_guest(user_id):
+            note = await self._wait_for_telegram(bot, user_id, method)
+        else:
+            await self.real(bot, method, timeout)
+            note = await self.chat.send(user_id, bodies.service(t(SENT_TO_TELEGRAM)))
         if isinstance(method, CopyMessage):
             return MessageId(message_id=note)
         if isinstance(method, CopyMessages | ForwardMessages):
@@ -147,6 +158,17 @@ class WebSession(BaseSession):
         if isinstance(method, SendMediaGroup):
             return [_shown(user_id, note)]
         return _shown(user_id, note)
+
+    async def _wait_for_telegram(self, bot: Bot, user_id: int, method: TelegramMethod[Any]) -> int:
+        """A guest's call that only Telegram can make: it waits, and the page shows the way."""
+        call = waiting_call(_resolved(bot, method))
+        if call is not None:
+            await self.chat.store.wait(user_id, call)
+        me = await bot.me()
+        link = adopt_link(me.username or "", self.chat.token, user_id)
+        button = InlineKeyboardButton(text=t(OPEN_TELEGRAM), url=link)
+        markup = InlineKeyboardMarkup(inline_keyboard=[[button]])
+        return await self.chat.send(user_id, bodies.text_body(t(IN_TELEGRAM), None, markup))
 
     async def _own(self, user_id: int, method: TelegramMethod[Any]) -> Any:
         handlers: dict[type, Callable[[int, Any], Awaitable[Any]]] = {

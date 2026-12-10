@@ -1,6 +1,7 @@
-"""The web version of the bot: the table `web_access`.
+"""The web version of the bot: the tables `web_access` and `web_guests`.
 
-ADDS ONLY. One empty table: who may open the web version and with which code (its hash only).
+ADDS ONLY. Two empty tables: who may open the web version and with which code (its hash only),
+and the visitors who opened it without Telegram.
 The screen «web» comes from the start-up seed, as every screen a database lacks. The chat's
 messages live in data/web_chat.db, not here. The downgrade drops the table.
 """
@@ -29,8 +30,15 @@ def upgrade() -> None:
         sa.Column("last_login_at", sa.DateTime(), nullable=True),
     )
     op.create_index("ix_web_access_code_hash", "web_access", ["code_hash"], unique=True)
+    op.create_table(
+        "web_guests",
+        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=False),
+        sa.Column("merged_into", sa.BigInteger(), nullable=True),
+        sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
+    )
 
 
 def downgrade() -> None:
+    op.drop_table("web_guests")
     op.drop_index("ix_web_access_code_hash", "web_access")
     op.drop_table("web_access")
