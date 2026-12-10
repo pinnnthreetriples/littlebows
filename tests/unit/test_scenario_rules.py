@@ -86,31 +86,34 @@ async def test_a_new_scenario_is_off_and_checked(uow: Uow) -> None:
         await rules.create(uow, "Плохой", ["empty", "video"])
 
 
-async def _drop_tries3(uow: Uow, kind: str) -> str:
-    """The game loses its «+3» (the scenarios using it go off first, as the editor wants)."""
+async def _drop_tries3(uow: Uow) -> None:
+    """The prizes of every game lose their «+3» (the scenarios using it go off first, as the
+    editor wants)."""
     for scenario in await uow.scenarios.scenarios():
         await rules.switch(uow, scenario.id, False)
-    game = await uow.games.game_by_kind(kind)
-    assert game is not None
-    game.enabled = True
-    tier = await uow.games.main_tier(game.id)
+    tier = await uow.games.main_tier()
     three = next(p for p in await uow.games.prizes(tier.id) if p.tries_count == 3)
-    await editor.delete_prize(uow, game, three)
-    return game.title
+    await editor.delete_prize(uow, three)
 
 
-async def test_switching_on_needs_the_prizes_in_every_enabled_game(uow: Uow) -> None:
-    title = await _drop_tries3(uow, "mines")
+async def test_switching_on_needs_the_prizes_while_a_game_is_on(uow: Uow) -> None:
+    await _drop_tries3(uow)
+    for game in await uow.games.games():
+        game.enabled = game.kind == "dice"  # any game draws from the same prizes
     a, b, c = await uow.scenarios.scenarios()
-    with pytest.raises(Notice, match=f"в игре «{title}» нет приза"):
+    with pytest.raises(Notice, match="в призах игр нет приза «🎟 Попытки ×3»"):
         await rules.switch(uow, a.id, True)
     assert not a.enabled
-    await rules.switch(uow, c.id, True)  # +1 only: the mines still have it
+    await rules.switch(uow, c.id, True)  # +1 only: the prizes still have it
     assert c.enabled
     with pytest.raises(Notice, match="нет приза"):
         await rules.update(uow, c.id, steps=["try3", "video"])  # an enabled one stays playable
     assert c.steps == ["try1", "try1", "video"]
     await rules.update(uow, b.id, steps=["try1", "video"])  # an off one is the owner's draft
+    for game in await uow.games.games():
+        game.enabled = False
+    await rules.switch(uow, a.id, True)  # no game is on: nothing to play it in yet
+    assert a.enabled
 
 
 async def test_a_newbie_plays_the_scenario_as_it_was_edited(uow: Uow) -> None:

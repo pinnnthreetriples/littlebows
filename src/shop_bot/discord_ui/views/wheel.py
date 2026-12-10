@@ -41,7 +41,7 @@ async def wheel_pool(uow: Uow, user_id: int) -> tuple[Game, GameTier, Pool] | No
     game = await uow.games.game_by_kind(KIND)
     if game is None or not game.enabled:
         return None
-    for tier in await uow.games.tiers(game.id, only_enabled=True):
+    for tier in await uow.games.tiers(only_enabled=True):
         pool = await load_pool(uow, tier.id, user_id)
         if pool.worth_playing():
             return game, tier, pool

@@ -61,12 +61,10 @@ async def load_pool(uow: Uow, tier_id: int, user_id: int | None = None) -> Pool:
 
 
 async def enabled_prizes(uow: Uow) -> list[list[GamePrize]]:
-    """The prizes of every enabled tier of every enabled game: what the players may draw from."""
-    return [
-        await uow.games.prizes(tier.id)
-        for game in await uow.games.games(only_enabled=True)
-        for tier in await uow.games.tiers(game.id, only_enabled=True)
-    ]
+    """The prizes of the enabled pool while a game is on: what the players may draw from."""
+    if not await uow.games.games(only_enabled=True):
+        return []
+    return [await uow.games.prizes(tier.id) for tier in await uow.games.tiers(only_enabled=True)]
 
 
 def any_worth_playing(tiers: list[list[GamePrize]], stock: int) -> bool:

@@ -15,10 +15,10 @@ const DISCOUNT_MAX = 90; // the same as services/games/editor.py
 
 const num = (el, fallback) => (el.value.trim() === '' ? fallback : Number(el.value));
 
-// The fields of the sheet; a sector the game cannot lose has no delete button.
-function markup(game, prize) {
+// The fields of the sheet; a sector the pool cannot lose has no delete button.
+function markup(pool, prize) {
   const isNew = !prize;
-  const del = isNew || game.prizes.length <= game.min_sectors ? '' : '<button class="btn btn-tertiary dng" id="sd">🗑 Удалить</button>';
+  const del = isNew || pool.prizes.length <= pool.min_sectors ? '' : '<button class="btn btn-tertiary dng" id="sd">🗑 Удалить</button>';
   return `<div class="pc sheet"><div class="pn">${isNew ? '➕ Новый сектор' : '✏️ Сектор'}</div>`
     + '<label class="fld">Название<input id="sf-t" maxlength="' + TITLE_MAX + '" autocomplete="off" placeholder="Пусто / N видео / Скидка N%"'
     + ` value="${esc(prize ? prize.title || '' : '')}"></label>`
@@ -41,28 +41,28 @@ function markup(game, prize) {
     + '<button class="btn btn-tertiary" id="sx">Закрыть</button></div></div>';
 }
 
-// opts: game (its prizes give the live chance), prize (null: a new one), onSave(body) and
+// opts: pool (its prizes give the live chance), prize (null: a new one), onSave(body) and
 // onDelete(), both promises; an ApiError shows its message in the sheet and keeps it open.
-export function openSheet({ game, prize, onSave, onDelete }) {
+export function openSheet({ pool, prize, onSave, onDelete }) {
   const ov = document.createElement('div');
   let kind; // the prize dropdown: set once the sheet is in the page
   ov.className = 'ov';
   ov.setAttribute('role', 'dialog');
   ov.setAttribute('aria-label', prize ? 'Сектор' : 'Новый сектор');
   // Only the sectors the archive can pay out count: the players' wheel hides the rest.
-  const others = game.prizes.filter(p => p !== prize && p.active).reduce((s, p) => s + p.weight, 0);
-  setHtml(ov, markup(game, prize));
+  const others = pool.prizes.filter(p => p !== prize && p.active).reduce((s, p) => s + p.weight, 0);
+  setHtml(ov, markup(pool, prize));
   layer().appendChild(ov);
   g.from(ov, { opacity: 0, duration: .2 });
   g.from($('.pc', ov), { y: 24, opacity: 0, duration: .3, ease: 'power2.out' });
 
   // The sector is out of the players' wheel while the archive has fewer videos than it gives.
-  const inStock = () => kind.value !== 'videos' || num($('#sf-v', ov), 1) <= game.stock;
+  const inStock = () => kind.value !== 'videos' || num($('#sf-v', ov), 1) <= pool.stock;
   const showChance = () => {
     const w = Math.min(WEIGHT_MAX, Math.max(1, num($('#sf-w', ov), 1))), hint = $('#sf-h', ov);
     if (!inStock()) {
       $('#sf-c', ov).textContent = 'Сейчас не выпадает';
-      hint.textContent = `В архиве видео: ${game.stock}. Пока их меньше, игроки этот сектор не видят.`;
+      hint.textContent = `В архиве видео: ${pool.stock}. Пока их меньше, игроки этот сектор не видят.`;
       return;
     }
     const percent = (w / (others + w) * 100).toFixed(1), shown = Number(percent);

@@ -37,7 +37,7 @@ async def _make_playable(maker: async_sessionmaker) -> None:
             game.enabled = game.kind == "wheel"
         wheel = await uow.games.game_by_kind("wheel")
         assert wheel is not None
-        tier = await uow.games.main_tier(wheel.id)
+        tier = await uow.games.main_tier()
         for old in await uow.games.prizes(tier.id):
             await uow.games.delete_prize(old.id)
         await uow.games.add_prize(tier.id, 1)

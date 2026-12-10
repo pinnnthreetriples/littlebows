@@ -1,11 +1,14 @@
 """Editing the games: what the bot's «🎮 Игры» and the Mini App's editor both do.
 
-The rules live here, so the two cannot disagree: a wheel keeps at least two sectors, an enabled
-game keeps a prize with videos and an empty prize (a play whose hidden limits take every other
-prize out falls back to it, services/games/policy.py), the name of a prize is translated by itself once it is saved, a prize gives videos, a
+Every game has the same prizes: one pool (GameRepo.main_tier), so a prize edited here changes in
+all the games at once.
+
+The rules live here, so the two cannot disagree: the pool keeps at least two sectors (the wheel's
+least), while a game is enabled it keeps a prize with videos and an empty prize (a play whose
+hidden limits take every other prize out falls back to it, services/games/policy.py), the name of a prize is translated by itself once it is saved, a prize gives videos, a
 try or a discount on regular videos, never two of them, and a prize of weight 0 (0% on the players' wheel) has weight 0 for bought tries
-too (a sector shown at 0% never comes out). While a newbies' scenario is on, a game keeps its prizes
-of the tries the scenarios give (+1, +3: services/games/scenarios.py).
+too (a sector shown at 0% never comes out). While a newbies' scenario is on, the pool keeps its
+prizes of the tries the scenarios give (+1, +3: services/games/scenarios.py).
 Ranges of typed values belong to the screen that takes them."""
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -57,8 +60,9 @@ def _shown_weight_rule(weight: int, paid_weight: int) -> None:
         raise Notice(ZERO_SHOWN)
 
 
-def min_sectors(game: Game) -> int:
-    return MIN_SECTORS.get(game.kind, 1)
+async def min_sectors(uow: Uow) -> int:
+    """The fewest prizes the pool keeps: the most any game needs."""
+    return max((MIN_SECTORS.get(g.kind, 1) for g in await uow.games.games()), default=1)
 
 
 async def game_of(uow: Uow, game_id: int) -> Game:
@@ -68,12 +72,12 @@ async def game_of(uow: Uow, game_id: int) -> Game:
     return game
 
 
-async def prize_of(uow: Uow, prize_id: int) -> tuple[Game, GamePrize]:
+async def prize_of(uow: Uow, prize_id: int) -> GamePrize:
+    """A prize of the pool: the old prizes of the other games' own tiers are history only."""
     prize = await uow.games.prize(prize_id)
-    tier = await uow.games.tier(prize.tier_id) if prize else None
-    if prize is None or tier is None:
+    if prize is None or prize.tier_id != (await uow.games.main_tier()).id:
         raise Notice("Приз не найден.")
-    return await game_of(uow, tier.game_id), prize
+    return prize
 
 
 Kind = tuple[int, int, int]  # what a prize gives: (videos, tries, discount percent)
@@ -90,13 +94,14 @@ def _one_kind(kind: Kind) -> None:
         raise Notice(DISCOUNT_RANGE)
 
 
-async def _check_after(uow: Uow, game: Game, prize: GamePrize, after: Kind | None) -> None:
-    """Before a change, nothing written yet: an enabled game still has something to win once
-    `prize` gives `after` (None: it is deleted). A refusal leaves the database as it was."""
-    if not game.enabled:
+async def _check_after(uow: Uow, prize: GamePrize, after: Kind | None) -> None:
+    """Before a change, nothing written yet: while a game is enabled, the pool still has
+    something to win once `prize` gives `after` (None: it is deleted). A refusal leaves the
+    database as it was."""
+    if not await uow.games.games(only_enabled=True):
         return
     kinds: list[Kind] = []
-    for tier in await uow.games.tiers(game.id, only_enabled=True):
+    for tier in await uow.games.tiers(only_enabled=True):
         for p in await uow.games.prizes(tier.id):
             kind = after if p.id == prize.id else _kind_of(p)
             if kind is not None:
@@ -139,7 +144,6 @@ def _kind_after(
 
 async def add_prize(
     uow: Uow,
-    game: Game,
     videos: int,
     weight: int,
     title: str | None = None,
@@ -147,10 +151,10 @@ async def add_prize(
     paid_weight: int | None = None,
     discount: int = 0,
 ) -> GamePrize:
-    """A new prize; without `paid_weight` a bought try draws it with `weight`."""
+    """A new prize of every game; without `paid_weight` a bought try draws it with `weight`."""
     _one_kind((videos, tries, discount))
     _shown_weight_rule(weight, weight if paid_weight is None else paid_weight)
-    tier = await uow.games.main_tier(game.id)
+    tier = await uow.games.main_tier()
     return await uow.games.add_prize(tier.id, videos, weight, title, tries, paid_weight, discount)
 
 
@@ -171,7 +175,6 @@ async def set_title(
 
 async def edit_prize(
     uow: Uow,
-    game: Game,
     prize: GamePrize,
     videos: int | None = None,
     weight: int | None = None,
@@ -188,7 +191,7 @@ async def edit_prize(
         prize.paid_weight if paid_weight is None else paid_weight,
     )
     await _keep_scenario_tries(uow, prize, kind)
-    await _check_after(uow, game, prize, kind)  # refused before anything is written
+    await _check_after(uow, prize, kind)  # refused before anything is written
     prize.videos_count, prize.tries_count, prize.discount_pct = kind
     if weight is not None:
         prize.weight = weight
@@ -197,12 +200,12 @@ async def edit_prize(
     await uow.flush()
 
 
-async def delete_prize(uow: Uow, game: Game, prize: GamePrize) -> None:
-    tier = await uow.games.main_tier(game.id)
-    if len(await uow.games.prizes(tier.id)) <= min_sectors(game):
-        raise Notice(f"Нельзя: в игре должно остаться не меньше {min_sectors(game)} призов.")
+async def delete_prize(uow: Uow, prize: GamePrize) -> None:
+    least = await min_sectors(uow)
+    if len(await uow.games.prizes(prize.tier_id)) <= least:
+        raise Notice(f"Нельзя: в играх должно остаться не меньше {least} призов.")
     await _keep_scenario_tries(uow, prize, None)
-    await _check_after(uow, game, prize, None)
+    await _check_after(uow, prize, None)
     await uow.games.delete_prize(prize.id)
 
 
@@ -223,9 +226,9 @@ async def move_prize(uow: Uow, prize: GamePrize, step: int) -> None:
 
 
 async def set_enabled(uow: Uow, game: Game, enabled: bool) -> None:
-    if enabled and not await uow.games.has_prized_tier(game.id):
+    if enabled and not await uow.games.has_prized_tier():
         raise Notice("Нельзя включить: добавьте хотя бы один приз с видео.")
-    if enabled and not await uow.games.has_empty_prize(game.id):
+    if enabled and not await uow.games.has_empty_prize():
         raise Notice("Нельзя включить: добавьте пустой приз («Пусто»).")
     game.enabled = enabled
 

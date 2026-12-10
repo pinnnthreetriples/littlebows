@@ -15,15 +15,14 @@ PLAYERS, DAYS = 300, 7
 
 
 def _pools() -> list[list[GamePrize]]:
-    pools = []
-    for rows in seed_data.PRIZES.values():
-        prizes = [
-            GamePrize(id=n, videos_count=v, tries_count=0, weight=w, paid_weight=w)
-            for n, (v, w) in enumerate(rows)
-        ]
-        prizes.append(GamePrize(id=len(rows), videos_count=0, tries_count=1, weight=15))
-        pools.append(prizes)
-    return pools
+    """The one default pool, once per game: every game's free try draws from it."""
+    rows = seed_data.PRIZES
+    prizes = [
+        GamePrize(id=n, videos_count=v, tries_count=0, weight=w, paid_weight=w)
+        for n, (v, w) in enumerate(rows)
+    ]
+    prizes.append(GamePrize(id=len(rows), videos_count=0, tries_count=1, weight=15))
+    return [prizes] * len(seed_data.GAMES)
 
 
 def test_a_week_of_free_play_gives_at_most_one_video_a_player() -> None:

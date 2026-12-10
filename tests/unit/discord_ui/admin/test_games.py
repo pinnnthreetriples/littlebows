@@ -83,7 +83,7 @@ async def test_the_price_of_a_try_the_reminder_and_the_limits_are_modals(uow: Uo
 async def test_a_prize_is_added_with_one_form_and_edited_with_others(uow: Uow) -> None:
     owner, cfg = await person(uow, OWNER), config()
     game = (await uow.games.games())[0]
-    tier = await uow.games.main_tier(game.id)
+    tier = await uow.games.main_tier()
     before = len(await uow.games.prizes(tier.id))
     new = await modal(uow, owner, adm("games", "padd", game.id))
     assert new.name == PREFIX + "prize_new_videos" and [i.key for i in new.inputs] == [

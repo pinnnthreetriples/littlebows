@@ -1,20 +1,21 @@
-"""What the Mini App's editor shows the owner: every game (also an off one) with all the prizes of
-its pool in the order of the wheel, the price of a try and the reminder switch.
+"""What the Mini App's editor shows the owner: every game (also an off one), the one prize pool
+all of them share in the order of the wheel, the price of a try and the reminder switch.
 
 The body of `editor_state` (GET /api/admin/editor):
 
-    games[]: id, kind, title, enabled, min_sectors, average (videos one play gives on average),
+    games[]: id, kind, title, enabled,
+             week_plays, week_videos (the game's free and won plays of the last 7 days and the
+             videos they really gave, the hidden limits included)
+    pool: min_sectors, average (videos one play gives on average),
              tries_per_play (won tries one play gives on average),
              per_free_try (videos one free try gives with the won tries it chains into; null
              when the won tries never run out), endless (that chain never ends),
              (average, tries_per_play and per_free_try are by the weights, before the hidden
              limits of the free tries),
              paid_average (videos one play of a bought try gives on average, by paid weights),
-             week_plays, week_videos (the game's free and won plays of the last 7 days and the
-             videos they really gave, the hidden limits included),
              stock (videos in the archive),
              playable (false: nothing the archive can pay out is worth opening, so the players
-             do not see the game),
+             do not see the games),
              prizes[]: id, videos, tries (how many tries the prize adds, then videos is 0),
              discount (the percent off regular videos the prize gives; 0: none), weight,
              paid_weight (the weight for a bought try; 0: never with one),
@@ -63,13 +64,6 @@ def _prize_json(prize: GamePrize, total: int, pool: Pool, active: bool) -> dict[
 
 
 async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
-    tier = await uow.games.main_tier(game.id)
-    prizes = await uow.games.prizes(tier.id)
-    stock = await capacity(uow)
-    pool = Pool(prizes, within_stock(prizes, stock))
-    total = sum(max(p.weight, 0) for p in pool.drawable)
-    averages = economics(prizes)
-    live = {p.id for p in pool.drawable}
     week_ago = datetime.now(UTC).replace(tzinfo=None) - WEEK  # created_at is naive UTC
     plays, videos = await uow.game_limits.watched_plays(week_ago, game.id)
     return {
@@ -77,14 +71,26 @@ async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
         "kind": game.kind,
         "title": game.title,
         "enabled": game.enabled,
-        "min_sectors": min_sectors(game),
+        "week_plays": plays,
+        "week_videos": videos,
+    }
+
+
+async def pool_json(uow: Uow) -> dict[str, Any]:
+    """The prizes every game draws from, with their chances and averages."""
+    prizes = await uow.games.prizes((await uow.games.main_tier()).id)
+    stock = await capacity(uow)
+    pool = Pool(prizes, within_stock(prizes, stock))
+    total = sum(max(p.weight, 0) for p in pool.drawable)
+    averages = economics(prizes)
+    live = {p.id for p in pool.drawable}
+    return {
+        "min_sectors": await min_sectors(uow),
         "average": averages.videos_per_play,
         "tries_per_play": averages.tries_per_play,
         "per_free_try": averages.videos_per_free_try,
         "endless": averages.endless,
         "paid_average": economics(prizes, paid=True).videos_per_play,
-        "week_plays": plays,
-        "week_videos": videos,
         "stock": stock,
         "playable": pool.worth_playing(),
         "prizes": [_prize_json(p, total, pool, p.id in live) for p in prizes],
@@ -109,4 +115,9 @@ async def settings_json(uow: Uow) -> dict[str, Any]:
 
 async def editor_state(uow: Uow) -> dict[str, Any]:
     games = [await game_json(uow, g) for g in await uow.games.games()]
-    return {"games": games, "scenarios": await scenarios_json(uow), **await settings_json(uow)}
+    return {
+        "games": games,
+        "pool": await pool_json(uow),
+        "scenarios": await scenarios_json(uow),
+        **await settings_json(uow),
+    }

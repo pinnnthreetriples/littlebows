@@ -151,7 +151,7 @@ async def test_a_game_without_the_steps_prize_plays_ordinarily(uow: Uow) -> None
     await setup(uow)
     mines = await uow.games.game_by_kind("mines")
     assert mines is not None
-    tier = await uow.games.main_tier(mines.id)
+    tier = await uow.games.main_tier()
     for prize in await uow.games.prizes(tier.id):
         if prize.tries_count:
             await uow.games.delete_prize(prize.id)
@@ -201,7 +201,7 @@ async def test_a_prize_shown_at_zero_percent_is_never_forced(uow: Uow) -> None:
     await setup(uow)
     wheel = await uow.games.game_by_kind("wheel")
     assert wheel is not None
-    for prize in await uow.games.prizes((await uow.games.main_tier(wheel.id)).id):
+    for prize in await uow.games.prizes((await uow.games.main_tier()).id):
         if prize.tries_count == 1:
             prize.weight = prize.paid_weight = 0
     await uow.commit()

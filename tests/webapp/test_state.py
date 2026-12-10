@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.webapp import api
-from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.conftest import LINKS, PLAYER, auth, open_game
 
 
 async def _state(web: TestClient, user_id: int = PLAYER) -> dict:
@@ -63,19 +63,23 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
     assert body["reminder"] == {"on": True, "enabled": True}
 
 
-async def test_the_default_wheel_has_rare_ten_videos_and_rare_tries(
+async def test_every_game_shows_the_default_pool_with_rare_ten_videos_and_rare_tries(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    await open_game(sessionmaker, kind="dice", links=12)  # the wheel and mines keep their defaults
+    async with sessionmaker() as session:  # the seeded prizes, untouched
+        uow = Uow(session)
+        await uow.videos.add_links(LINKS)
+        await uow.commit()
     body = await _state(web)
-    wheel = next(g for g in body["games"] if g["kind"] == "wheel")
+    assert [g["kind"] for g in body["games"]] == ["wheel", "dice", "mines"]
+    wheel = body["games"][0]
     prizes = wheel["tiers"][0]["prizes"]
     assert [p["videos"] for p in prizes] == [0, 1, 1, 2, 2, 3, 5, 10, 0, 0]
     assert [p["tries"] for p in prizes][-3:] == [0, 1, 3]  # the newbies' scenarios play them
     assert [p["name"] for p in prizes][:2] == ["Пусто", "1 видео"]
     assert [round(p["chance"] * 100) for p in prizes] == [49, 22, 12, 6, 4, 3, 2, 1, 1, 1]
-    mines = next(g for g in body["games"] if g["kind"] == "mines")
-    assert [p["videos"] for p in mines["tiers"][0]["prizes"]] == [0, 1, 3, 10, 0, 0]
+    for game in body["games"][1:]:  # dice and mines: the same prizes with the same chances
+        assert game["tiers"] == wheel["tiers"], game["kind"]
 
 
 async def test_the_next_free_try_is_counted_to_midnight(
@@ -96,7 +100,7 @@ async def test_prize_names_come_in_the_players_language(
     await open_game(sessionmaker, prizes=((10, 1), (0, 1)))
     async with sessionmaker() as session:
         uow = Uow(session)
-        tier = await uow.games.main_tier(1)
+        tier = await uow.games.main_tier()
         ten, _empty = await uow.games.prizes(tier.id)
         await uow.games.update_prize(
             ten.id, title="Джекпот", titles={"en": "Jackpot", "de": "Hauptpreis"}
@@ -115,24 +119,29 @@ async def test_prize_names_come_in_the_players_language(
     assert (await _state(web))["games"][0]["tiers"][0]["prizes"][0]["name"] == "Jackpot"
 
 
-async def test_disabled_tiers_and_prizes_beyond_the_archive_are_hidden(
+async def test_only_the_pool_is_offered_and_prizes_beyond_the_archive_are_hidden(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
+    """Every game offers the one pool: a game's old tier of its own is not offered."""
     game_id, tier_id = await open_game(sessionmaker, prizes=((1, 3), (2, 1), (40, 2)))
     async with sessionmaker() as session:
         uow = Uow(session)
-        second = await uow.games.add_tier(game_id, "Второй")
-        await uow.games.add_prize(second.id, 2)
-        third = await uow.games.add_tier(game_id, "Третий")
-        await uow.games.add_prize(third.id, 2)
-        await uow.games.update_tier(third.id, enabled=False)
+        mines = await uow.games.game_by_kind("mines")
+        assert mines is not None
+        for game in (game_id, mines.id):
+            old = await uow.games.add_tier(game, "Старый")
+            await uow.games.add_prize(old.id, 2)
         await uow.commit()
-    game = next(g for g in (await _state(web))["games"] if g["id"] == game_id)
-    assert [t["level"] for t in game["tiers"]] == [1, 2]
-    prizes = game["tiers"][0]["prizes"]
+    games = (await _state(web))["games"]
+    for game in games:
+        assert [t["id"] for t in game["tiers"]] == [tier_id], game["kind"]
+    prizes = games[0]["tiers"][0]["prizes"]
     assert [p["videos"] for p in prizes] == [1, 2]  # 40 videos are more than the archive holds
     assert [round(p["chance"], 4) for p in prizes] == [0.75, 0.25]
-    assert tier_id == game["tiers"][0]["id"]
+    async with sessionmaker() as session:
+        await Uow(session).games.update_tier(tier_id, enabled=False)
+        await session.commit()
+    assert all(g["tiers"] == [] for g in (await _state(web))["games"])  # the pool is off
 
 
 async def test_a_tier_without_videos_to_win_is_not_offered(

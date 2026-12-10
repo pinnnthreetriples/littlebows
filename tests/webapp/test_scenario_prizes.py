@@ -12,9 +12,9 @@ from shop_bot.services.games.scenarios import set_enabled
 from tests.webapp.conftest import ADMIN, auth
 
 
-async def _wheel(web: TestClient) -> dict:
+async def _pool(web: TestClient) -> dict:
     resp = await web.get("/api/admin/editor", headers=auth(ADMIN))
-    return next(g for g in (await resp.json())["games"] if g["kind"] == "wheel")
+    return (await resp.json())["pool"]
 
 
 async def _switch(maker: async_sessionmaker, **enabled: bool) -> None:
@@ -31,7 +31,7 @@ async def _switch(maker: async_sessionmaker, **enabled: bool) -> None:
 async def test_the_mini_app_refuses_to_delete_a_scenarios_try_prize(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    tries = {p["tries"]: p["id"] for p in (await _wheel(web))["prizes"] if p["tries"]}
+    tries = {p["tries"]: p["id"] for p in (await _pool(web))["prizes"] if p["tries"]}
     assert set(tries) == {1, 3}
     resp = await web.delete(f"/api/admin/prizes/{tries[3]}", headers=auth(ADMIN))
     body = await resp.json()
@@ -57,10 +57,10 @@ async def test_the_bot_editor_keeps_one_prize_of_each_kind(
         assert game is not None
         one = next(
             p
-            for p in await uow.games.prizes((await uow.games.main_tier(game.id)).id)
+            for p in await uow.games.prizes((await uow.games.main_tier()).id)
             if p.tries_count == 1
         )
-        second = await editor.add_prize(uow, game, 0, 1, tries=1)
-        await editor.delete_prize(uow, game, one)  # another +1 is left
+        second = await editor.add_prize(uow, 0, 1, tries=1)
+        await editor.delete_prize(uow, one)  # another +1 is left
         with pytest.raises(Notice, match="🎟 Попытка"):
-            await editor.delete_prize(uow, game, second)
+            await editor.delete_prize(uow, second)

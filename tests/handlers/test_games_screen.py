@@ -35,7 +35,7 @@ async def _only_wheel(maker: async_sessionmaker, prize: bool = True, links: int 
             game.enabled = game.kind == "wheel"
         wheel = await uow.games.game_by_kind("wheel")
         assert wheel is not None
-        tier = await uow.games.main_tier(wheel.id)
+        tier = await uow.games.main_tier()
         for old in await uow.games.prizes(tier.id):
             await uow.games.delete_prize(old.id)
         if prize:

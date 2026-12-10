@@ -4,9 +4,8 @@ The rules live here, so the two cannot disagree. A scenario is 2 to 8 steps of �
 «пусто», ending with its one video; a newbie starts with 1 try, every step spends one and «+1» /
 «+3» give 1 / 3, so before each step at least one is left. A scenario somebody has played (it has
 runs) keeps its steps and its name for the statistics: it is only copied and switched. A scenario
-is switched on only when every enabled game of tries (the wheel, the mines: the dice give videos
-only) has a prize for each of its steps of tries (services/games/scenarios.py forces the game's
-own prize)."""
+is switched on, while a game is on, only when the prizes every game shares have a prize for each
+of its steps of tries (services/games/scenarios.py forces that prize)."""
 
 from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.repos.uow import Uow
@@ -20,7 +19,6 @@ COPY = " (копия)"
 STEPS = (TRY1, TRY3, EMPTY, VIDEO)
 LOCKED = "У сценария есть статистика: его можно только копировать."
 NOT_FOUND = "Сценарий не найден."
-WITH_TRIES = ("wheel", "mines")  # the games whose prizes include tries
 
 
 def no_tries_at(steps: list[str]) -> int | None:
@@ -75,19 +73,18 @@ async def editable(uow: Uow, scenario_id: int) -> NewbieScenario:
 
 
 async def missing_prize(uow: Uow, steps: list[str]) -> str | None:
-    """Why the steps cannot be played in some enabled game: it has no prize of one of them."""
-    for game in await uow.games.games(only_enabled=True):
-        if game.kind not in WITH_TRIES:
-            continue
-        prizes = [
-            p
-            for tier in await uow.games.tiers(game.id, only_enabled=True)
-            for p in await uow.games.prizes(tier.id)
-        ]
-        for step in (TRY1, TRY3):
-            if step in steps and prize_for(prizes, step) is None:
-                name = prize_name(0, KINDS[step][1])
-                return f"Нельзя включить: в игре «{game.title}» нет приза «{name}»."
+    """Why the steps cannot be played while a game is on: the prizes of every game have no prize
+    of one of them."""
+    if not await uow.games.games(only_enabled=True):
+        return None
+    prizes = [
+        p
+        for tier in await uow.games.tiers(only_enabled=True)
+        for p in await uow.games.prizes(tier.id)
+    ]
+    for step in (TRY1, TRY3):
+        if step in steps and prize_for(prizes, step) is None:
+            return f"Нельзя включить: в призах игр нет приза «{prize_name(0, KINDS[step][1])}»."
     return None
 
 
