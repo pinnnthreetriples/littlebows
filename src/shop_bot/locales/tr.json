@@ -276,6 +276,7 @@
     "У тебя уже есть скидка {percent}% — она больше, цены ниже посчитаны с ней.": "Zaten %{percent} indirimin var — o daha yüksek, aşağıdaki fiyatlar onunla hesaplandı.",
     "🔥 {count} видео — {price} вместо {was}": "🔥 {count} video — {was} yerine {price}",
     "{count} видео — {price}": "{count} video — {price}",
+    "🎬 Ещё {count} видео — {price}": "🎬 {count} video daha — {price}",
     "Скидка {percent}%": "%{percent} indirim",
     "Твой выигрыш": "Ödülün",
     "Применится сама при оплате": "Ödeme sırasında kendiliğinden uygulanır",
