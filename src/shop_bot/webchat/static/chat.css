@@ -236,6 +236,12 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .rows .row-b:last-child .ib:first-child { border-bottom-left-radius: 15px; }
 .rows .row-b:last-child .ib:last-child { border-bottom-right-radius: 15px; }
 
+/* Telegram Premium's custom emoji (emoji.js): in a text as big as a letter, on a button an icon */
+.ce.drawn { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.25em; }
+.bi { display: inline-block; width: 20px; height: 20px; margin-right: 6px; vertical-align: -5px; }
+.bi:not(.drawn) { display: none; } /* no plain emoji to show meanwhile: the label alone */
+.ce.drawn > *, .bi > * { display: block; width: 100%; height: 100%; object-fit: contain; }
+
 /* Empty chat */
 .empty { position: absolute; inset: 56px 0 72px; display: grid; place-items: center; padding: 20px; pointer-events: none; }
 .empty .card { pointer-events: auto; }

@@ -1,10 +1,12 @@
 """A message of the web chat as the page draws it (`body`), made from what the bot sent.
 
-    {"out": true, "text": "...", "entities": [{"type", "offset", "length", "url"?}],
+    {"out": true, "text": "...",
+     "entities": [{"type", "offset", "length", "url"?, "custom_emoji_id"?}],
      "media": {"kind": "photo" | "video" | "animation", "ref": "...", "spoiler": bool} | null,
-     "rows": [[{"text", "style"?, "data" | "url" | "app"}]], "at": 1700000000}
+     "rows": [[{"text", "style"?, "icon"?, "data" | "url" | "app"}]], "at": 1700000000}
 
-`ref` names the file for files.py. Offsets count UTF-16 units, as Telegram's and JavaScript's."""
+`ref` names the file for files.py; `icon` and `custom_emoji_id` are custom emoji ids (emoji.py).
+Offsets count UTF-16 units, as Telegram's and JavaScript's."""
 
 import time
 from typing import Any
@@ -46,6 +48,8 @@ def entities(found: list[MessageEntity] | None) -> list[dict[str, Any]]:
         item["length"] = entity.length
         if entity.url:
             item["url"] = entity.url
+        if entity.custom_emoji_id:
+            item["custom_emoji_id"] = entity.custom_emoji_id
         kept.append(item)
     return kept
 
@@ -54,6 +58,8 @@ def _button(button: Any) -> dict[str, Any] | None:
     item: dict[str, Any] = {"text": button.text}
     if getattr(button, "style", None):
         item["style"] = button.style
+    if button.icon_custom_emoji_id:
+        item["icon"] = button.icon_custom_emoji_id
     if button.callback_data:
         item["data"] = button.callback_data
     elif button.url:
@@ -76,12 +82,14 @@ def _key(button: Any) -> dict[str, str]:
     key = {"text": button.text}
     if button.style:
         key["style"] = button.style  # its colour, as in Telegram
+    if button.icon_custom_emoji_id:
+        key["icon"] = button.icon_custom_emoji_id
     return key
 
 
 def keyboard(markup: Any) -> list[list[dict[str, str]]] | None | bool:
-    """The reply keyboard as rows of keys ({text, style}); None when it is removed, False when
-    not touched."""
+    """The reply keyboard as rows of keys ({text, style?, icon?}); None when it is removed, False
+    when not touched."""
     if isinstance(markup, ReplyKeyboardRemove):
         return None
     if isinstance(markup, ReplyKeyboardMarkup):

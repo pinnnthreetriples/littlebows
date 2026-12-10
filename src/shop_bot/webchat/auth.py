@@ -22,6 +22,8 @@ PER_ADDRESS = 10  # tries of a code from one address per window
 OVERALL = 300  # tries from everyone per window: a guesser with many addresses is slowed too
 GUESTS_PER_ADDRESS = 20  # new guests from one address per window (a carrier's shared address)
 GUESTS_OVERALL = 600  # new guests from everyone per window
+EMOJI_PER_USER = 300  # custom emoji not yet kept, asked by one user per window
+EMOJI_OVERALL = 3000  # the same from everyone per window: each may be a call to Telegram
 WHO = web.RequestKey("web_person", User)
 
 

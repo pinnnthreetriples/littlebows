@@ -1,7 +1,7 @@
 // The web chat page: signing in, then the chat with the bot.
 
 import { Live, call, session } from "./api.js";
-import { Feed } from "./feed.js";
+import { Feed, labelled } from "./feed.js";
 import { setLang, t } from "./i18n.js";
 import { safeUrl } from "./text.js";
 import { initGate, showGate } from "./gate.js";
@@ -96,7 +96,7 @@ function drawKeyboard() {
       const key = document.createElement("button");
       key.type = "button";
       key.className = `key${spec.style ? ` ${spec.style}` : ""}`;
-      key.textContent = spec.text;
+      key.append(...labelled(spec));
       key.dataset.say = spec.text;
       line.append(key);
     }
