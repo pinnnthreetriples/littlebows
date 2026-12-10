@@ -45,9 +45,14 @@ from shop_bot.webchat.store import ChatStore
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
 ME, ADMIN = 5005, 9009
+ICON = "5249324237650414347"  # a premium emoji, as the back buttons have
 MARKUP = InlineKeyboardMarkup(
     inline_keyboard=[
-        [InlineKeyboardButton(text="Купить", callback_data="buy", style="success")],
+        [
+            InlineKeyboardButton(
+                text="Купить", callback_data="buy", style="success", icon_custom_emoji_id=ICON
+            )
+        ],
         [InlineKeyboardButton(text="Сайт", url="https://example.com")],
         [InlineKeyboardButton(text="Игры", web_app=WebAppInfo(url="https://games.test/"))],
         [InlineKeyboardButton(text="Поделиться", switch_inline_query="x")],
@@ -91,12 +96,16 @@ async def test_a_screen_stays_on_the_page_with_its_buttons(rig: Rig) -> None:
     bold = [
         MessageEntity(type="bold", offset=0, length=6),
         MessageEntity(type="phone_number", offset=0, length=1),
+        MessageEntity(type="custom_emoji", offset=7, length=2, custom_emoji_id="77"),
     ]
-    sent = await rig(SendMessage(chat_id=ME, text="Привет", entities=bold, reply_markup=MARKUP))
+    sent = await rig(SendMessage(chat_id=ME, text="Привет 🎀", entities=bold, reply_markup=MARKUP))
     body = await rig.chat.store.get(ME, sent.message_id)
-    assert body["entities"] == [{"type": "bold", "offset": 0, "length": 6}]
+    assert body["entities"] == [
+        {"type": "bold", "offset": 0, "length": 6},
+        {"type": "custom_emoji", "offset": 7, "length": 2, "custom_emoji_id": "77"},
+    ]
     assert body["rows"] == [
-        [{"text": "Купить", "style": "success", "data": "buy"}],
+        [{"text": "Купить", "style": "success", "icon": ICON, "data": "buy"}],
         [{"text": "Сайт", "url": "https://example.com"}],
         [{"text": "Игры", "app": "https://games.test/"}],
     ]
@@ -106,12 +115,15 @@ async def test_a_screen_stays_on_the_page_with_its_buttons(rig: Rig) -> None:
 async def test_the_menu_under_the_input_is_kept_and_removed(rig: Rig) -> None:
     keys = ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="🎬 Купить видео", style="success"), KeyboardButton(text="🌐")]
+            [
+                KeyboardButton(text="Купить видео", style="success", icon_custom_emoji_id=ICON),
+                KeyboardButton(text="🌐"),
+            ]
         ]
     )
     await rig(SendMessage(chat_id=ME, text="Меню", reply_markup=keys))
     assert await rig.chat.store.keyboard(ME) == [
-        [{"text": "🎬 Купить видео", "style": "success"}, {"text": "🌐"}]
+        [{"text": "Купить видео", "style": "success", "icon": ICON}, {"text": "🌐"}]
     ]
     await rig(SendMessage(chat_id=ME, text="—", reply_markup=ReplyKeyboardRemove()))
     assert await rig.chat.store.keyboard(ME) is None

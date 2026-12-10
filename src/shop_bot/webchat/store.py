@@ -32,7 +32,7 @@ class Message(_Base):
 
 
 class Keyboard(_Base):
-    """The keyboard under the input (a reply keyboard): rows of keys, {text, style}."""
+    """The keyboard under the input (a reply keyboard): rows of keys, {text, style?, icon?}."""
 
     __tablename__ = "web_keyboards"
 

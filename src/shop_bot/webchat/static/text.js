@@ -1,6 +1,8 @@
 // A message's text with its formatting (bold, links, quotes...), as Telegram's entities say.
 // Offsets count UTF-16 units, which is what JavaScript strings index by.
 
+import { customEmoji } from "./emoji.js";
+
 const SCHEMES = ["http:", "https:", "tg:", "mailto:"];
 const BLOCKS = new Set(["PRE", "BLOCKQUOTE"]);
 
@@ -44,7 +46,8 @@ function wrapper(entity, piece) {
     case "url":
     case "email":
     case "mention": return link(entity, piece);
-    default: return null; // custom emoji and the rest: their plain text is enough
+    case "custom_emoji": return customEmoji(entity.custom_emoji_id, "ce"); // its emoji meanwhile
+    default: return null; // the rest: their plain text is enough
   }
 }
 
