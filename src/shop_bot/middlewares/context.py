@@ -16,6 +16,7 @@ from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.i18n import edit_lang_key, guess, t, using
+from shop_bot.services.web_scope import in_web
 from shop_bot.services.widgets.answers import FORBIDDEN, code_answer
 
 Handler = Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]]
@@ -54,14 +55,16 @@ class ContextMiddleware(BaseMiddleware):
         user_id = user.id if user is not None else 0
         async with self.sessionmaker() as session:
             uow = Uow(session)
-            is_admin = await admins.is_admin(uow, self.config, user_id)
+            # The web chat is a shop window: an admin sees it as a buyer does (webchat/).
+            web = in_web()
+            is_admin = not web and await admins.is_admin(uow, self.config, user_id)
             editing = is_admin and await uow.settings.get_bool(f"edit_mode:{user_id}")
             data["uow"] = uow
             data["sessionmaker"] = self.sessionmaker
             data["is_admin"] = is_admin
             data["edit_mode"] = editing
             record = await uow.users.get(user_id) if user is not None else None
-            if self.reachable and record is not None and record.blocked:
+            if self.reachable and not web and record is not None and record.blocked:
                 record.blocked = False  # they are back: their parked videos go out now
                 await uow.commit()
             lang = record.lang if record is not None else None

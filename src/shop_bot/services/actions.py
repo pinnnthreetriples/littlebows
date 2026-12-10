@@ -28,10 +28,14 @@ SYS_LABELS: dict[str, str] = {
     "premium_buy": "Премиум: купить выпуск (только на карточке выпуска)",
     "full_access": "Полный доступ",
     "archive": "Мой архив",
+    "web": "Веб-версия бота (Telegram)",
+    "web_code": "Веб-версия: новый код для входа (только на экране веб-версии)",
 }
 
 # Actions of the premium videos (Telegram only): the Discord editor does not offer them.
 PREMIUM_ACTIONS = frozenset({"videos_premium", "premium_list", "premium_card", "premium_buy"})
+# Every action the Discord editor does not offer: the premium videos and the web version.
+NOT_IN_DISCORD = PREMIUM_ACTIONS | {"web", "web_code"}
 
 SLOT_LABELS: dict[str, str] = {
     "play": "кнопка «Играть» (открывает игры)",
@@ -42,6 +46,7 @@ SLOT_LABELS: dict[str, str] = {
     "tariffs": "кнопки тарифов",
     "archive_pages": "листание архива",
     "langs": "кнопки языков",
+    "web_open": "кнопка входа в веб-версию (одноразовая ссылка)",
 }
 
 STYLE_LABELS: dict[str, str] = {

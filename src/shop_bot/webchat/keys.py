@@ -1,0 +1,13 @@
+"""Typed keys of the web chat's shared state in the web server."""
+
+from aiohttp import web
+
+from shop_bot.webchat.auth import Attempts, UsedLinks
+from shop_bot.webchat.chat import WebChat
+from shop_bot.webchat.driver import Driver
+
+DRIVER = web.AppKey("web_driver", Driver)
+CHAT = web.AppKey("web_chat", WebChat)
+GUESTS = web.AppKey("web_chat_guests", Attempts)  # new guests: how often, from where
+ATTEMPTS = web.AppKey("web_attempts", Attempts)
+USED = web.AppKey("web_used_links", UsedLinks)

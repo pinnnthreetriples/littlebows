@@ -1,0 +1,62 @@
+"""Guests of the web version (services/web_guests.py) on the bot's side.
+
+A guest has no Telegram chat, so whatever the bot sends one — an answer, a reminder, a broadcast,
+a prize — is shown on the site: `GuestRoute` sits on the shop bot's session and hands such calls
+to the web chat's session, as if the guest were on the page. What only Telegram can do (an
+invoice, a protected video) waits there (bot.py) until the guest opens the bot in Telegram; then
+`Adoption` makes those calls in the Telegram chat and moves the site to the Telegram account."""
+
+import logging
+from typing import Any
+
+from aiogram import Bot
+from aiogram.client.session.base import BaseSession
+from aiogram.client.session.middlewares.base import (
+    BaseRequestMiddleware,
+    NextRequestMiddlewareType,
+)
+from aiogram.exceptions import TelegramAPIError
+from aiogram.methods import TelegramMethod
+
+from shop_bot.services.identity import is_web_guest
+from shop_bot.services.web_scope import web_user
+from shop_bot.webchat.calls import made_call
+from shop_bot.webchat.chat import WebChat
+from shop_bot.webchat.driver import scoped
+
+logger = logging.getLogger(__name__)
+
+
+class GuestRoute(BaseRequestMiddleware):
+    """On the shop bot's session: a call for a guest's chat goes to the web chat's `session`."""
+
+    def __init__(self, session: BaseSession) -> None:
+        self.session = session
+
+    async def __call__(
+        self, make_request: NextRequestMiddlewareType[Any], bot: Bot, method: TelegramMethod[Any]
+    ) -> Any:
+        chat_id = getattr(method, "chat_id", None)
+        if isinstance(chat_id, int) and is_web_guest(chat_id) and web_user() != chat_id:
+            with scoped(chat_id):
+                return await self.session.make_request(bot, method)
+        return await make_request(bot, method)
+
+
+class Adoption:
+    """services.web_guests.WebSide: the guest opened the bot in Telegram as `user_id`."""
+
+    def __init__(self, chat: WebChat) -> None:
+        self.chat = chat
+
+    async def adopted(self, bot: Bot, guest_id: int, user_id: int, session: str) -> None:
+        for call in await self.chat.store.take_waiting(guest_id):
+            method = made_call(call, user_id)
+            if method is None:
+                continue
+            try:
+                await bot(method)
+            except TelegramAPIError as error:  # the others still go; the guest can ask again
+                logger.warning("A call the guest %s left for Telegram failed: %s", guest_id, error)
+        await self.chat.store.move(guest_id, user_id)
+        await self.chat.hub.emit(guest_id, {"op": "moved", "session": session})

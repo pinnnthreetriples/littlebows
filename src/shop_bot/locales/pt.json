@@ -36,7 +36,8 @@
     "ping_luck_discount": "ofereço-te um desconto pessoal de 50% na primeira compra de vídeos. Dura 24 horas.",
     "ping_left_try": "ainda te resta uma tentativa 🎯",
     "ping_burns": "o desconto de 50% acaba em 3 horas ⏳",
-    "game_discount": "Vale 24 horas para qualquer quantidade de vídeos normais.\n\n💡 O desconto vale para uma compra inteira. Em 1 vídeo você economiza {one}, em {count} vídeos já {many}. Leve {count} ou mais!"
+    "game_discount": "Vale 24 horas para qualquer quantidade de vídeos normais.\n\n💡 O desconto vale para uma compra inteira. Em 1 vídeo você economiza {one}, em {count} vídeos já {many}. Leve {count} ou mais!",
+    "web": "🌐 Versão web\n\nEste mesmo bot no navegador, no telemóvel ou no computador. Compras, arquivo e jogos são os mesmos do Telegram.\n\nO código de acesso ajuda quando o Telegram não abre: guarde-o."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Voltar",
@@ -70,7 +71,8 @@
     "В меню": "Ir ao menu",
     "🎬 Купить видео −50%": "🎬 Comprar vídeos −50%",
     "🎟 5 попыток": "🎟 5 tentativas",
-    "🎞 Пробники": "🎞 Prévias"
+    "🎞 Пробники": "🎞 Prévias",
+    "🔑 Код для входа": "🔑 Código de acesso"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Você já usou este código promocional.",
@@ -280,6 +282,12 @@
     "Одна покупка, любое количество": "Uma compra, qualquer quantidade",
     "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже {many}. Бери от {count}!": "💡 O desconto vale para uma compra inteira. Em 1 vídeo você economiza {one}, em {count} vídeos já {many}. Leve {count} ou mais!",
     "Своё количество": "Sua quantidade",
-    "Другое количество": "Outra quantidade"
+    "Другое количество": "Outra quantidade",
+    "🌐 Открыть веб-версию": "🌐 Abrir a versão web",
+    "🔑 Код для входа: {code}\n\nСохраните его. Прежний код больше не действует, а этот открывает веб-версию на любом устройстве.": "🔑 Código de acesso: {code}\n\nGuarde-o bem. O código anterior deixou de funcionar; este abre a versão web em qualquer dispositivo.",
+    "🌐 Веб-версия": "🌐 Versão web",
+    "📨 Отправлено вам в Telegram": "📨 Enviado para o seu Telegram",
+    "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "Isso abre no Telegram. Toque no botão abaixo: tudo o que você fez no site será transferido para lá.",
+    "📲 Открыть в Telegram": "📲 Abrir no Telegram"
   }
 }

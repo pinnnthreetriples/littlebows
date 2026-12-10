@@ -17,10 +17,16 @@ from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import NavCb
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.render import Rows
+from shop_bot.services.web_scope import in_web
 
 logger = logging.getLogger(__name__)
 MENU_BUTTON = mark("🏠 В меню")
 PINNED_MAX = 20  # per chat; the oldest pinned message turns back into an ordinary one
+
+
+def _own(destiny: str) -> str:
+    """The web chat's screens are another chat's: its message ids are not Telegram's."""
+    return f"web_{destiny}" if in_web() else destiny
 
 
 class ScreenSlots:
@@ -34,7 +40,9 @@ class ScreenSlots:
         self.storage, self.bot_id = storage, bot_id
 
     def _key(self, chat_id: int) -> StorageKey:
-        return StorageKey(bot_id=self.bot_id, chat_id=chat_id, user_id=chat_id, destiny="screen")
+        return StorageKey(
+            bot_id=self.bot_id, chat_id=chat_id, user_id=chat_id, destiny=_own("screen")
+        )
 
     async def ids(self, chat_id: int) -> list[int]:
         return [int(i) for i in (await self.storage.get_data(self._key(chat_id))).get("ids", [])]
@@ -55,7 +63,9 @@ class ScreenSlots:
             await self.keep(chat_id, await self.ids(chat_id))
 
     def _pins(self, chat_id: int) -> StorageKey:
-        return StorageKey(bot_id=self.bot_id, chat_id=chat_id, user_id=chat_id, destiny="pinned")
+        return StorageKey(
+            bot_id=self.bot_id, chat_id=chat_id, user_id=chat_id, destiny=_own("pinned")
+        )
 
     async def pinned(self, chat_id: int, message_id: int) -> bool:
         """A message that is not a screen: it stays in the chat whatever shows next, and a

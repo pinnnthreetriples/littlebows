@@ -36,7 +36,8 @@
     "ping_luck_discount": "here is your personal 50% off your first video purchase. It lasts 24 hours.",
     "ping_left_try": "you still have a try left 🎯",
     "ping_burns": "your 50% discount burns in 3 hours ⏳",
-    "game_discount": "Valid for 24 hours on any number of regular videos.\n\n💡 The discount covers one whole purchase. On 1 video it saves {one}, on {count} videos — {many}. Take {count} or more!"
+    "game_discount": "Valid for 24 hours on any number of regular videos.\n\n💡 The discount covers one whole purchase. On 1 video it saves {one}, on {count} videos — {many}. Take {count} or more!",
+    "web": "🌐 Web version\n\nThis same bot in your browser, on your phone or computer. Purchases, archive and games are shared with Telegram.\n\nA sign-in code comes in handy when Telegram won't open: keep it safe."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -70,7 +71,8 @@
     "В меню": "Menu",
     "🎬 Купить видео −50%": "🎬 Buy videos −50%",
     "🎟 5 попыток": "🎟 5 tries",
-    "🎞 Пробники": "🎞 Previews"
+    "🎞 Пробники": "🎞 Previews",
+    "🔑 Код для входа": "🔑 Sign-in code"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "You have already used this promo code.",
@@ -280,6 +282,12 @@
     "Одна покупка, любое количество": "One purchase, any amount",
     "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже {many}. Бери от {count}!": "💡 The discount covers one whole purchase. On 1 video it saves {one}, on {count} videos — {many}. Take {count} or more!",
     "Своё количество": "Custom amount",
-    "Другое количество": "Another amount"
+    "Другое количество": "Another amount",
+    "🌐 Открыть веб-версию": "🌐 Open the web version",
+    "🔑 Код для входа: {code}\n\nСохраните его. Прежний код больше не действует, а этот открывает веб-версию на любом устройстве.": "🔑 Sign-in code: {code}\n\nKeep it safe. Your previous code no longer works; this one opens the web version on any device.",
+    "🌐 Веб-версия": "🌐 Web version",
+    "📨 Отправлено вам в Telegram": "📨 Sent to you in Telegram",
+    "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "This opens in Telegram. Tap the button below: everything you did on the site moves there.",
+    "📲 Открыть в Telegram": "📲 Open in Telegram"
   }
 }
