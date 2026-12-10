@@ -112,7 +112,7 @@ async def _delete_ask(_ctx: Ctx, prize: GamePrize) -> Rendered:
 
 async def _delete(ctx: Ctx, prize: GamePrize) -> Rendered:
     game = await get_game(ctx, await game_id_of(ctx, prize))
-    await editor.delete_prize(ctx.uow, game, prize)
+    await editor.delete_prize(ctx.uow, prize)
     screen = await card_panel(ctx, game)
     screen.toast = "Приз удалён"
     return screen

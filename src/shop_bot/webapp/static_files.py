@@ -19,6 +19,7 @@ PRIVATE = (
 )
 NO_STORE = ("/api/", "/owner/", "/auth/", "/w/api/")
 LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/")
+LASTING = "/w/api/emoji/"  # a custom emoji's file never changes; only its user's browser keeps it
 MEDIA = ("/media/", "/w/file/")  # signed addresses that expire: a sample, a web chat picture
 # The page's own files (css/, js/, vendor/, fonts/) as index.html links them.
 ASSET = re.compile(r'((?:src|href)=")(?=(?:css|js|vendor|fonts)/)')
@@ -82,7 +83,9 @@ async def index(_request: web.Request) -> web.Response:
 async def add_headers(request: web.Request, response: web.StreamResponse) -> None:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.path.startswith(NO_STORE):
+    if request.path.startswith(LASTING) and response.status == 200:
+        cache = "private, max-age=31536000, immutable"
+    elif request.path.startswith(NO_STORE):
         cache = "no-store"
     elif request.path.startswith(MEDIA):
         cache = "private, max-age=3600"

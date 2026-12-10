@@ -24,7 +24,7 @@ async def _prizes(maker: async_sessionmaker) -> list:
         games = Uow(session).games
         game = await games.game_by_kind("wheel")
         assert game is not None
-        return await games.prizes((await games.main_tier(game.id)).id)
+        return await games.prizes((await games.main_tier()).id)
 
 
 async def _stock(maker: async_sessionmaker) -> None:

@@ -61,9 +61,9 @@ async def test_the_won_try_can_be_played_in_another_game_on_the_same_day(uow: Uo
     mines = await uow.games.game_by_kind("mines")
     assert mines is not None
     await play(uow, USER, game_id, "t1", NOW, _rng(), tz=UTC)
-    await play(uow, USER, mines.id, "m1", NOW, _rng(), tz=UTC)  # mines' own free try
-    paid = await play(uow, USER, mines.id, "m2", NOW, _rng(), tz=UTC)  # the won try
-    assert (paid.free, await _tries(uow)) == (False, 0)
+    await play(uow, USER, mines.id, "m1", NOW, _rng(), tz=UTC)  # mines' own free try: +1 too
+    paid = await play(uow, USER, mines.id, "m2", NOW, _rng(), tz=UTC)  # a won try: -1, +1
+    assert (paid.free, await _tries(uow)) == (False, 2)  # the mines draw from the same pool
 
 
 async def test_a_paid_play_that_wins_a_try_gets_it_back(uow: Uow) -> None:
@@ -143,28 +143,26 @@ def test_the_bot_admin_reads_a_try_prize() -> None:
 
 async def test_the_editor_keeps_videos_and_a_try_apart(uow: Uow) -> None:
     game_id, tier_id = await _setup(uow, prizes=((2, 1), (1, 1), (0, 1)))  # and «Пусто»
-    game = await editor.game_of(uow, game_id)
     first, _second, _empty = await uow.games.prizes(tier_id)
-    await editor.edit_prize(uow, game, first, tries=1)  # a try alone: it was 2 videos
+    await editor.edit_prize(uow, first, tries=1)  # a try alone: it was 2 videos
     assert (first.videos_count, first.tries_count) == (0, 1)
-    await editor.edit_prize(uow, game, first, videos=3)  # videos alone: the try goes
+    await editor.edit_prize(uow, first, videos=3)  # videos alone: the try goes
     assert (first.videos_count, first.tries_count) == (3, 0)
     with pytest.raises(Notice, match="или видео, или попытку"):
-        await editor.edit_prize(uow, game, first, videos=3, tries=1)
+        await editor.edit_prize(uow, first, videos=3, tries=1)
     with pytest.raises(Notice, match="или видео, или попытку"):
-        await editor.add_prize(uow, game, 2, 1, tries=1)
-    added = await editor.add_prize(uow, game, 0, 7, tries=5)
+        await editor.add_prize(uow, 2, 1, tries=1)
+    added = await editor.add_prize(uow, 0, 7, tries=5)
     assert (added.videos_count, added.tries_count) == (0, 5)
-    await editor.edit_prize(uow, game, added, videos=0, tries=0)  # empty
+    await editor.edit_prize(uow, added, videos=0, tries=0)  # empty
     assert (added.videos_count, added.tries_count) == (0, 0)
 
 
 async def test_the_last_prize_of_videos_cannot_become_a_try(uow: Uow) -> None:
     game_id, tier_id = await _setup(uow, prizes=((2, 1),))
-    game = await editor.game_of(uow, game_id)
     (only,) = await uow.games.prizes(tier_id)
     with pytest.raises(Notice, match="приз с видео"):
-        await editor.edit_prize(uow, game, only, tries=1)
+        await editor.edit_prize(uow, only, tries=1)
 
 
 async def test_moving_a_prize_takes_its_try_along(uow: Uow) -> None:

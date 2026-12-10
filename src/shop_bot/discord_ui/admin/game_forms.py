@@ -110,7 +110,7 @@ async def on_prize_new(tg: TgCtx, arg: int, values: dict[str, str]) -> Reply:
     game = await get_game(tg, arg)
     videos, tries, discount = parse_prize(values["value"])
     weight = parse_weight(values.get("weight", ""))
-    await editor.add_prize(tg.uow, game, videos, weight, tries=tries, discount=discount)
+    await editor.add_prize(tg.uow, videos, weight, tries=tries, discount=discount)
     return finalize(await game_page(tg, game))
 
 
@@ -120,23 +120,23 @@ async def _prize_screen(tg: TgCtx, prize_id: int) -> Reply:
 
 @form("prize_videos")
 async def on_prize_videos(tg: TgCtx, arg: int, text: str) -> Reply:
-    game, prize = await editor.prize_of(tg.uow, arg)
+    prize = await editor.prize_of(tg.uow, arg)
     videos, tries, discount = parse_prize(text)
-    await editor.edit_prize(tg.uow, game, prize, videos=videos, tries=tries, discount=discount)
+    await editor.edit_prize(tg.uow, prize, videos=videos, tries=tries, discount=discount)
     return await _prize_screen(tg, arg)
 
 
 @form("prize_weight")
 async def on_prize_weight(tg: TgCtx, arg: int, text: str) -> Reply:
-    game, prize = await editor.prize_of(tg.uow, arg)
-    await editor.edit_prize(tg.uow, game, prize, weight=parse_weight(text))
+    prize = await editor.prize_of(tg.uow, arg)
+    await editor.edit_prize(tg.uow, prize, weight=parse_weight(text))
     return await _prize_screen(tg, arg)
 
 
 @form("prize_paid_weight")
 async def on_prize_paid_weight(tg: TgCtx, arg: int, text: str) -> Reply:
-    game, prize = await editor.prize_of(tg.uow, arg)
-    await editor.edit_prize(tg.uow, game, prize, paid_weight=parse_paid_weight(text))
+    prize = await editor.prize_of(tg.uow, arg)
+    await editor.edit_prize(tg.uow, prize, paid_weight=parse_paid_weight(text))
     return await _prize_screen(tg, arg)
 
 

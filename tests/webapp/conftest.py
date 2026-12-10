@@ -82,7 +82,7 @@ async def open_game(
     tries: int = 0,
     links: int = 10,
 ) -> tuple[int, int]:
-    """Enables the game with exactly these (videos, weight) prizes in its pool (its first tier),
+    """Enables the game with exactly these (videos, weight) prizes in the pool every game shares,
     gives the player `tries` bought tries and puts `links` videos in the archive. Returns
     (game id, tier id)."""
     async with maker() as session:
@@ -93,7 +93,7 @@ async def open_game(
         assert game is not None
         game.enabled = True
         await uow.videos.add_links(LINKS[:links])
-        tier = await uow.games.main_tier(game.id)
+        tier = await uow.games.main_tier()
         for old in await uow.games.prizes(tier.id):
             await uow.games.delete_prize(old.id)
         for videos, weight in prizes:

@@ -157,6 +157,6 @@ def test_the_migration_holds_the_seeded_default_prizes() -> None:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert {k: tuple(v) for k, v in module.PRIZES.items()} == seed_data.PRIZES
+    assert tuple(module.PRIZES["wheel"]) == seed_data.PRIZES  # the pool every game shares
     assert module.TIER_TITLE == seed_data.TIER_TITLE
     assert tuple(module.BUY_BUTTON) == ("🎟 Купить попытки", "sys:tries")

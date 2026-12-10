@@ -92,7 +92,6 @@ async def on_prize_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any
     weight = parse_weight(message.text or "")
     await editor.add_prize(
         ctx.uow,
-        game,
         int(payload["videos"]),
         weight,
         tries=int(payload["tries"]),
@@ -104,26 +103,26 @@ async def on_prize_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any
 
 @on_input("prize_videos")
 async def on_prize_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    game, prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
+    prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
     videos, tries, discount = parse_prize(message.text or "")
-    await editor.edit_prize(ctx.uow, game, prize, videos=videos, tries=tries, discount=discount)
+    await editor.edit_prize(ctx.uow, prize, videos=videos, tries=tries, discount=discount)
     await finish_input(ctx)
     await show(message, await prize_panel(ctx, prize), ctx.bot)
 
 
 @on_input("prize_weight")
 async def on_prize_weight(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    game, prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
-    await editor.edit_prize(ctx.uow, game, prize, weight=parse_weight(message.text or ""))
+    prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
+    await editor.edit_prize(ctx.uow, prize, weight=parse_weight(message.text or ""))
     await finish_input(ctx)
     await show(message, await prize_panel(ctx, prize), ctx.bot)
 
 
 @on_input("prize_paid_weight")
 async def on_prize_paid_weight(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    game, prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
+    prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
     weight = parse_paid_weight(message.text or "")
-    await editor.edit_prize(ctx.uow, game, prize, paid_weight=weight)
+    await editor.edit_prize(ctx.uow, prize, paid_weight=weight)
     await finish_input(ctx)
     await show(message, await prize_panel(ctx, prize), ctx.bot)
 

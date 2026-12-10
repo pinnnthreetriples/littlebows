@@ -1,4 +1,5 @@
-"""The rules of the editor that protect the games, and the try price and the reminder."""
+"""The rules of the editor that protect the games, and the try price and the reminder. Every game
+draws from one prize pool, so the rules count that pool whichever game is on."""
 
 import pytest
 from aiohttp.test_utils import TestClient
@@ -9,9 +10,13 @@ from tests.limits_off import scenarios_off
 from tests.webapp.conftest import ADMIN, auth
 
 
-async def _games(web: TestClient) -> dict[str, dict]:
+async def _editor(web: TestClient) -> dict:
     resp = await web.get("/api/admin/editor", headers=auth(ADMIN))
-    return {g["kind"]: g for g in (await resp.json())["games"]}
+    return await resp.json()
+
+
+async def _games(web: TestClient) -> dict[str, dict]:
+    return {g["kind"]: g for g in (await _editor(web))["games"]}
 
 
 async def _send(
@@ -29,47 +34,45 @@ async def _no_scenarios(maker: async_sessionmaker) -> None:
         await uow.commit()
 
 
-async def _shrink(web: TestClient, maker: async_sessionmaker, kind: str, keep: int) -> dict:
-    """Deletes sectors until `keep` are left: the first one (the empty prize, which an enabled game
-    keeps) and the last ones (they hold the most videos). The try prizes the newbies' scenarios
-    play go first, with the scenarios off."""
+async def _shrink(web: TestClient, maker: async_sessionmaker, keep: int) -> dict:
+    """Deletes sectors of the pool until `keep` are left: the first one (the empty prize, which an
+    enabled game keeps) and the last ones (they hold the most videos). The try prizes the newbies'
+    scenarios play go first, with the scenarios off."""
     await _no_scenarios(maker)
-    game = (await _games(web))[kind]
-    for prize in [p for p in game["prizes"] if p["tries"]]:
-        game = (await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None))["game"]
-    for prize in game["prizes"][1 : len(game["prizes"]) - keep + 1]:
-        game = (await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None))["game"]
-    assert len(game["prizes"]) == keep
-    return game
+    pool = (await _editor(web))["pool"]
+    for prize in [p for p in pool["prizes"] if p["tries"]]:
+        pool = (await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None))["pool"]
+    for prize in pool["prizes"][1 : len(pool["prizes"]) - keep + 1]:
+        pool = (await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None))["pool"]
+    assert len(pool["prizes"]) == keep
+    return pool
 
 
-async def test_a_wheel_keeps_two_sectors(web: TestClient, sessionmaker: async_sessionmaker) -> None:
-    game = await _shrink(web, sessionmaker, "wheel", 2)
-    for prize in game["prizes"]:
-        error = await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None, 400)
-        assert "не меньше 2 призов" in error["message"]
-    assert len((await _games(web))["wheel"]["prizes"]) == 2
-
-
-async def test_dice_and_mines_keep_one_prize(
+async def test_the_pool_keeps_two_sectors_even_with_the_wheel_off(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    for kind in ("dice", "mines"):
-        off = (await _games(web))[kind]
-        await _send(web, "PATCH", f"/api/admin/games/{off['id']}", {"enabled": False})
-        game = await _shrink(web, sessionmaker, kind, 1)
-        error = await _send(
-            web, "DELETE", f"/api/admin/prizes/{game['prizes'][0]['id']}", None, 400
-        )
-        assert "не меньше 1 призов" in error["message"]
+    pool = await _shrink(web, sessionmaker, 2)
+    wheel = (await _games(web))["wheel"]
+    await _send(web, "PATCH", f"/api/admin/games/{wheel['id']}", {"enabled": False})
+    for prize in pool["prizes"]:
+        error = await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None, 400)
+        assert "не меньше 2 призов" in error["message"]
+    assert len((await _editor(web))["pool"]["prizes"]) == 2
 
 
 async def test_an_enabled_game_keeps_a_prize_with_videos_and_an_empty_one(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    first, second = (await _shrink(web, sessionmaker, "dice", 2))["prizes"]  # «Пусто» and 10 videos
+    """Only the mines are on: the pool still keeps its video and its «Пусто»."""
+    games = await _games(web)
+    for kind in ("wheel", "dice"):
+        await _send(web, "PATCH", f"/api/admin/games/{games[kind]['id']}", {"enabled": False})
+    pool = await _shrink(web, sessionmaker, 3)  # «Пусто», 5 videos and 10 videos
+    first, middle, second = pool["prizes"]
+    await _send(web, "PATCH", f"/api/admin/prizes/{middle['id']}", {"discount": 25})
     for method, path, body, message in (
         ("PATCH", f"/api/admin/prizes/{second['id']}", {"videos": 0}, "приз с видео"),
+        ("PATCH", f"/api/admin/prizes/{second['id']}", {"discount": 25}, "приз с видео"),
         ("DELETE", f"/api/admin/prizes/{second['id']}", None, "приз с видео"),
         ("PATCH", f"/api/admin/prizes/{first['id']}", {"videos": 1}, "пустой приз"),
         ("PATCH", f"/api/admin/prizes/{first['id']}", {"tries": 1}, "пустой приз"),
@@ -77,10 +80,11 @@ async def test_an_enabled_game_keeps_a_prize_with_videos_and_an_empty_one(
     ):
         error = await _send(web, method, path, body, 400)
         assert f"должен остаться {message}" in error["message"]
-    kept = (await _games(web))["dice"]["prizes"]
-    assert [(p["id"], p["videos"]) for p in kept] == [
-        (first["id"], 0),
-        (second["id"], second["videos"]),
+    kept = (await _editor(web))["pool"]["prizes"]
+    assert [(p["id"], p["videos"], p["discount"]) for p in kept] == [
+        (first["id"], 0, 0),
+        (middle["id"], 0, 25),
+        (second["id"], second["videos"], 0),
     ]
 
 
@@ -88,21 +92,26 @@ async def test_a_game_goes_off_and_on_but_only_with_a_prize_to_win(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _no_scenarios(sessionmaker)  # they would keep the try prizes deleted below
-    game = (await _games(web))["mines"]
-    path = f"/api/admin/games/{game['id']}"
-    assert (await _send(web, "PATCH", path, {"enabled": False}))["game"]["enabled"] is False
+    games = await _games(web)
+    for game in games.values():
+        off = await _send(web, "PATCH", f"/api/admin/games/{game['id']}", {"enabled": False})
+        assert off["game"]["enabled"] is False
     state = await (await web.get("/api/state", headers=auth(ADMIN))).json()
-    assert "mines" not in [g["kind"] for g in state["games"]]  # the players do not see it
-    for prize in game["prizes"][1:]:
+    assert state["games"] == []  # the players do not see them
+    prizes = (await _editor(web))["pool"]["prizes"]
+    for prize in prizes[2:]:  # with every game off, nothing has to stay but two sectors
         await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None)
-    await _send(web, "PATCH", f"/api/admin/prizes/{game['prizes'][0]['id']}", {"videos": 0})
+    empty, video = prizes[:2]
+    await _send(web, "PATCH", f"/api/admin/prizes/{video['id']}", {"videos": 0})
+    path = f"/api/admin/games/{games['mines']['id']}"
     error = await _send(web, "PATCH", path, {"enabled": True}, 400)
     assert "добавьте хотя бы один приз с видео" in error["message"]
     assert (await _games(web))["mines"]["enabled"] is False
-    await _send(web, "PATCH", f"/api/admin/prizes/{game['prizes'][0]['id']}", {"videos": 3})
+    for prize in (empty, video):
+        await _send(web, "PATCH", f"/api/admin/prizes/{prize['id']}", {"videos": 3})
     error = await _send(web, "PATCH", path, {"enabled": True}, 400)
-    assert "добавьте пустой приз" in error["message"]  # the one prize gives videos now
-    await _send(web, "POST", f"{path}/prizes", {"videos": 0, "weight": 50})
+    assert "добавьте пустой приз" in error["message"]  # both prizes give videos now
+    await _send(web, "POST", "/api/admin/prizes", {"videos": 0, "weight": 50})
     assert (await _send(web, "PATCH", path, {"enabled": True}))["game"]["enabled"] is True
     assert "Некорректный" in (await _send(web, "PATCH", path, {"enabled": "yes"}, 400))["message"]
 

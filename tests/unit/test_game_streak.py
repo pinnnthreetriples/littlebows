@@ -95,7 +95,7 @@ async def test_only_the_first_free_play_of_the_day_counts(uow: Uow) -> None:
     dice = await uow.games.game_by_kind("dice")
     assert dice is not None
     dice.enabled = True
-    tier = await uow.games.main_tier(dice.id)
+    tier = await uow.games.main_tier()
     for old in await uow.games.prizes(tier.id):
         await uow.games.delete_prize(old.id)
     for videos, weight in EMPTY_MOSTLY:

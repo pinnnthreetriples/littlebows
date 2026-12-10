@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from tests.webapp.conftest import PLAYER, auth, open_game
-from tests.webapp.test_admin import _wheel
+from tests.webapp.test_admin import _pool
 
 
 async def _with_try(maker: async_sessionmaker, tier_id: int, weight: int) -> None:
@@ -31,7 +31,7 @@ async def test_an_empty_archive_leaves_chances_to_the_empty_and_try_sectors_only
 ) -> None:
     _, tier_id = await open_game(sessionmaker, prizes=((0, 50), (2, 30)), links=0)
     await _with_try(sessionmaker, tier_id, 20)
-    wheel = await _wheel(web)
+    wheel = await _pool(web)
     assert wheel["stock"] == 0
     by_kind = {(p["videos"], p["tries"]): p for p in wheel["prizes"]}
     assert by_kind[(2, 0)]["active"] is False and by_kind[(2, 0)]["chance"] == 0
@@ -45,7 +45,7 @@ async def test_a_sector_of_exactly_the_stock_still_drops(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker, prizes=((0, 10), (2, 10), (3, 30)), links=2)
-    wheel = await _wheel(web)
+    wheel = await _pool(web)
     chance = {p["videos"]: (p["active"], p["chance"]) for p in wheel["prizes"]}
     assert chance == {0: (True, 0.5), 2: (True, 0.5), 3: (False, 0)}
     assert wheel["playable"] is True
@@ -57,7 +57,7 @@ async def test_a_try_sector_stays_among_the_hidden_video_ones(
 ) -> None:
     _, tier_id = await open_game(sessionmaker, prizes=((1, 10), (5, 40), (8, 40)), links=1)
     await _with_try(sessionmaker, tier_id, 10)
-    wheel = await _wheel(web)
+    wheel = await _pool(web)
     shown = [p for p in wheel["prizes"] if p["active"]]
     assert [(p["videos"], p["tries"]) for p in shown] == [(1, 0), (0, 1)]
     assert [p["chance"] for p in shown] == [0.5, 0.5]
@@ -69,6 +69,6 @@ async def test_a_game_of_tries_and_empty_sectors_alone_is_not_playable(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker, prizes=((0, 10), (3, 10)), links=2)
-    wheel = await _wheel(web)
+    wheel = await _pool(web)
     assert wheel["playable"] is False and wheel["stock"] == 2
     assert await _players_wheel(web) == []

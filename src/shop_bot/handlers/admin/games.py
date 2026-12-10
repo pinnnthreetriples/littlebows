@@ -130,7 +130,7 @@ def _plays_lines(s: GameStats) -> list[str]:
 
 async def card_panel(ctx: Ctx, game: Game) -> Rendered:
     s = (await ctx.uow.games.stats()).get(game.id, NO_STATS)
-    tier = await ctx.uow.games.main_tier(game.id)
+    tier = await ctx.uow.games.main_tier()
     prizes = await ctx.uow.games.prizes(tier.id)
     total, live = await chance_base(ctx.uow, prizes)
     video_cents = await ctx.uow.settings.get_int("video_price_cents")
@@ -142,7 +142,8 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
             *_plays_lines(s),
             *([f"Скидок выиграно: {won}, использовано при покупке: {used}."] if won else []),
             "",
-            "🎁 Призы: шанс = вес / сумма весов призов, на которые хватает видео в архиве "
+            "🎁 Призы общие для всех игр: правка здесь меняет их в каждой игре. "
+            "Шанс = вес / сумма весов призов, на которые хватает видео в архиве "
             "(остальных игроки не видят). Нажмите на приз, чтобы изменить его.",
             *_average_lines(prizes, video_cents),
             await _actual_line(ctx, game),

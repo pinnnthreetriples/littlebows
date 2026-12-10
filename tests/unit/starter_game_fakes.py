@@ -23,7 +23,7 @@ async def game(maker, count=1, kind="wheel", user_id=BUYER, tries=20):
         await limits_off(uow)
         game = await uow.games.game_by_kind(kind)
         game.enabled = True
-        tier = await uow.games.main_tier(game.id)
+        tier = await uow.games.main_tier()
         for old in await uow.games.prizes(tier.id):
             await uow.games.delete_prize(old.id)
         prize = await uow.games.add_prize(tier.id, count, 1)

@@ -2,7 +2,8 @@
 
 Only admins get here: api_guard answers 403 to anyone else before a handler runs. Every
 change goes through services/games/editor.py, the same functions the bot's «🎮 Игры» uses. A
-change answers with the game as it is now, so the page redraws from the answer."""
+change answers with what it changed as it is now (the game, or the prize pool every game shares),
+so the page redraws from the answer."""
 
 from typing import Any
 
@@ -12,7 +13,12 @@ from shop_bot.db.models.games import Game
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor
-from shop_bot.services.games.admin_view import editor_state, game_json, settings_json
+from shop_bot.services.games.admin_view import (
+    editor_state,
+    game_json,
+    pool_json,
+    settings_json,
+)
 from shop_bot.services.games.limits import set_cap
 from shop_bot.webapp.api import body_of
 from shop_bot.webapp.keys import CONFIG, MAKER, UOW
@@ -84,8 +90,8 @@ async def _game(uow: Uow, request: web.Request) -> Game:
     return await editor.game_of(uow, _id(request, "game_id"))
 
 
-def _game_answer(body: dict[str, Any]) -> web.Response:
-    return web.json_response({"game": body})
+async def _pool_answer(uow: Uow) -> web.Response:
+    return web.json_response({"pool": await pool_json(uow)})
 
 
 async def get_editor(request: web.Request) -> web.Response:
@@ -94,14 +100,12 @@ async def get_editor(request: web.Request) -> web.Response:
 
 async def add_prize(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
-    game = await _game(uow, request)
     _known(body, *PRIZE_KEYS)
     if not {"videos", "weight"} <= set(body):
         raise Notice(BAD)
     title = _title(body.get("title"))
     prize = await editor.add_prize(
         uow,
-        game,
         _int(body, "videos", VIDEOS, "Видео"),
         _int(body, "weight", WEIGHT, "Вес"),
         tries=_int(body, "tries", TRIES, "Попытка") if "tries" in body else 0,
@@ -110,7 +114,7 @@ async def add_prize(request: web.Request) -> web.Response:
     )
     if title:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
-    return _game_answer(await game_json(uow, game))
+    return await _pool_answer(uow)
 
 
 async def patch_game(request: web.Request) -> web.Response:
@@ -120,39 +124,39 @@ async def patch_game(request: web.Request) -> web.Response:
     if not isinstance(body["enabled"], bool):
         raise Notice(BAD)
     await editor.set_enabled(uow, game, body["enabled"])
-    return _game_answer(await game_json(uow, game))
+    return web.json_response({"game": await game_json(uow, game)})
 
 
 async def patch_prize(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
-    game, prize = await editor.prize_of(uow, _id(request, "prize_id"))
+    prize = await editor.prize_of(uow, _id(request, "prize_id"))
     _known(body, *PRIZE_KEYS)
     videos = _int(body, "videos", VIDEOS, "Видео") if "videos" in body else None
     weight = _int(body, "weight", WEIGHT, "Вес") if "weight" in body else None
     tries = _int(body, "tries", TRIES, "Попытка") if "tries" in body else None
     discount = _int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else None
     title = _title(body["title"]) if "title" in body else prize.title
-    await editor.edit_prize(uow, game, prize, videos, weight, tries, _paid_weight(body), discount)
+    await editor.edit_prize(uow, prize, videos, weight, tries, _paid_weight(body), discount)
     if "title" in body:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
-    return _game_answer(await game_json(uow, game))
+    return await _pool_answer(uow)
 
 
 async def delete_prize(request: web.Request) -> web.Response:
     uow = request[UOW]
-    game, prize = await editor.prize_of(uow, _id(request, "prize_id"))
-    await editor.delete_prize(uow, game, prize)
-    return _game_answer(await game_json(uow, game))
+    prize = await editor.prize_of(uow, _id(request, "prize_id"))
+    await editor.delete_prize(uow, prize)
+    return await _pool_answer(uow)
 
 
 async def move_prize(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
-    game, prize = await editor.prize_of(uow, _id(request, "prize_id"))
+    prize = await editor.prize_of(uow, _id(request, "prize_id"))
     _known(body, "direction")
     if body["direction"] not in MOVES:
         raise Notice(BAD)
     await editor.move_prize(uow, prize, MOVES[body["direction"]])
-    return _game_answer(await game_json(uow, game))
+    return await _pool_answer(uow)
 
 
 async def patch_settings(request: web.Request) -> web.Response:
@@ -177,7 +181,7 @@ async def patch_settings(request: web.Request) -> web.Response:
 def add_routes(app: web.Application) -> None:
     router = app.router
     router.add_get("/api/admin/editor", get_editor)
-    router.add_post("/api/admin/games/{game_id}/prizes", add_prize)
+    router.add_post("/api/admin/prizes", add_prize)
     router.add_patch("/api/admin/games/{game_id}", patch_game)
     router.add_patch("/api/admin/prizes/{prize_id}", patch_prize)
     router.add_delete("/api/admin/prizes/{prize_id}", delete_prize)

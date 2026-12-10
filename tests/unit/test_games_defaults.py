@@ -3,52 +3,64 @@
 from collections import Counter
 
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.db.models.games import GamePrize
+from shop_bot.db.models.games import GamePrize, GameTier
 from shop_bot.repos.uow import Uow
 from shop_bot.services import auto_translate
 from shop_bot.services.games.prize import prize_label, prize_name
 from shop_bot.services.games.roll import pick_prize
 from shop_bot.services.i18n import LANGS, using
-from shop_bot.services.seed_data import PRIZES
+from shop_bot.services.seed_data import PRIZES, TRY_PRIZES
 from tests.handlers.harness import TEST_TOKEN
 from tests.unit.test_games_roll import seeded
 
 
-def _pool(kind: str) -> list[GamePrize]:
+def _pool() -> list[GamePrize]:
     return [
-        GamePrize(id=i, tier_id=1, videos_count=v, weight=w)
-        for i, (v, w) in enumerate(PRIZES[kind], 1)
+        GamePrize(id=i, tier_id=1, videos_count=v, weight=w) for i, (v, w) in enumerate(PRIZES, 1)
     ]
 
 
 def test_the_wheel_has_eight_sectors_empty_and_one_video_are_frequent_ten_is_rare() -> None:
-    wheel = PRIZES["wheel"]
-    assert [v for v, _ in wheel] == [0, 1, 1, 2, 2, 3, 5, 10]
-    total = sum(w for _, w in wheel)
-    common = sum(w for v, w in wheel if v <= 1)
+    assert [v for v, _ in PRIZES] == [0, 1, 1, 2, 2, 3, 5, 10]
+    total = sum(w for _, w in PRIZES)
+    common = sum(w for v, w in PRIZES if v <= 1)
     assert common / total >= 0.8
-    assert wheel[-1] == (10, 1) and min(w for _, w in wheel) == 1  # ten videos: the rarest
+    assert PRIZES[-1] == (10, 1) and min(w for _, w in PRIZES) == 1  # ten videos: the rarest
 
 
-@pytest.mark.parametrize(("kind", "average"), [("wheel", 0.83), ("dice", 0.89), ("mines", 0.85)])
-def test_a_try_gives_under_a_video_on_average(kind: str, average: float) -> None:
-    total = sum(w for _, w in PRIZES[kind])
+def test_a_try_gives_under_a_video_on_average() -> None:
+    total = sum(w for _, w in PRIZES)
     assert total == 100
-    assert sum(v * w for v, w in PRIZES[kind]) / total == pytest.approx(average)
+    assert sum(v * w for v, w in PRIZES) / total == pytest.approx(0.83)
 
 
-def test_every_pool_has_an_empty_prize_and_the_mines_one_per_gem() -> None:
-    for kind, prizes in PRIZES.items():
-        assert prizes[0][0] == 0, kind
-    assert len(PRIZES["mines"]) == 4  # a prize for each of 0, 1, 2 and 3 gems
+def test_the_pool_has_an_empty_prize() -> None:
+    assert PRIZES[0][0] == 0
+
+
+async def test_a_new_database_has_one_pool_for_every_game(uow: Uow) -> None:
+    """The seed makes the prizes once, on the wheel; dice and mines draw from the same tier."""
+    pool = await uow.games.main_tier()
+    wheel = await uow.games.game_by_kind("wheel")
+    assert wheel is not None and pool.game_id == wheel.id
+    prizes = await uow.games.prizes(pool.id)
+    assert [(p.videos_count, p.weight) for p in prizes[: len(PRIZES)]] == list(PRIZES)
+    assert [(p.tries_count, p.weight) for p in prizes[len(PRIZES) :]] == list(TRY_PRIZES)
+    games = await uow.games.games()
+    assert [g.kind for g in games] == ["wheel", "dice", "mines"]
+    tiers = await uow.games.tiers_of([g.id for g in games])
+    assert all([t.id for t in found] == [pool.id] for found in tiers.values())
+    count = select(func.count()).select_from(GameTier)
+    assert await uow.session.scalar(count) == 1  # no tier of its own for dice or mines
 
 
 def test_the_draw_follows_the_default_weights() -> None:
     rng = seeded(2026)
-    prizes = _pool("wheel")
+    prizes = _pool()
     drawn = Counter(pick_prize(prizes, rng).id for _ in range(20000))
     for prize in prizes:
         assert drawn[prize.id] / 20000 == pytest.approx(prize.weight / 100, abs=0.012)
@@ -71,7 +83,7 @@ def test_a_prize_is_named_by_its_videos_or_by_the_owner_in_every_language() -> N
 async def _prize(maker: async_sessionmaker, title: str | None) -> int:
     async with maker() as session:
         uow = Uow(session)
-        tier = await uow.games.main_tier(1)
+        tier = await uow.games.main_tier()
         prize = await uow.games.add_prize(tier.id, 10, 1, title)
         await uow.commit()
         return prize.id

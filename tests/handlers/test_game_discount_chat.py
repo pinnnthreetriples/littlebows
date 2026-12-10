@@ -126,7 +126,7 @@ async def test_the_owner_adds_a_discount_prize_and_reads_it(
         games = Uow(session).games
         wheel = await games.game_by_kind("wheel")
         assert wheel is not None
-        last = (await games.prizes((await games.main_tier(wheel.id)).id))[-1]
+        last = (await games.prizes((await games.main_tier()).id))[-1]
         assert (last.discount_pct, last.videos_count, last.weight) == (0, 0, 8)
 
 

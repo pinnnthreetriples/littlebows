@@ -16,9 +16,10 @@ from shop_bot.services.identity import is_web_guest
 from shop_bot.services.web_access import LINK, BadToken
 from shop_bot.webapp import discord_login
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
+from shop_bot.webchat import emoji as stickers
 from shop_bot.webchat import files
 from shop_bot.webchat.auth import WHO, address, refusal, signed_in
-from shop_bot.webchat.keys import ATTEMPTS, CHAT, DRIVER, GUESTS, USED
+from shop_bot.webchat.keys import ATTEMPTS, CHAT, DRIVER, EMOJI, EMOJI_ASKS, GUESTS, USED
 
 STALE = mark("Эта кнопка устарела. Нажмите /start.")
 MAX_DATA = 64  # Telegram's limit for a button's data
@@ -179,6 +180,24 @@ async def file(request: web.Request) -> web.StreamResponse:
     return web.FileResponse(path, headers={"Content-Type": files.TYPES.get(kind, "")})
 
 
+@signed_in
+async def emoji(request: web.Request) -> web.StreamResponse:
+    """A custom emoji's file, by its id; 404 when Telegram does not give it (the page keeps the
+    plain emoji)."""
+    emoji_id = request.match_info["id"]
+    if not stickers.valid(emoji_id):
+        raise web.HTTPNotFound
+    path = stickers.cached(emoji_id)
+    if path is None:
+        if not request.app[EMOJI_ASKS].allow(str(request[WHO].id)):
+            return refusal(429, "slow")
+        try:
+            path = await request.app[EMOJI].path(emoji_id)
+        except files.Missing as error:
+            raise web.HTTPNotFound from error
+    return web.FileResponse(path, headers={"Content-Type": stickers.TYPES[path.suffix]})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/w/api/hello", hello)
     app.router.add_post("/w/api/guest", guest)
@@ -190,4 +209,5 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/w/api/code", new_code)
     app.router.add_post("/w/api/logout", log_out_all)
     app.router.add_post("/w/api/play", play)
+    app.router.add_get("/w/api/emoji/{id}", emoji)
     app.router.add_get("/w/file/{token}", file)
