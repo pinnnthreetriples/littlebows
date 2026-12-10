@@ -14,6 +14,7 @@ from shop_bot.services import archive_video
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from tests.unit.video_delivery_fakes import FlakySession, bot_with
+from tests.unit.video_note_expect import MANAGER, NOTE, buttons
 
 USER = 1001
 OTHER = 1002
@@ -113,7 +114,7 @@ async def test_replay_sends_the_purchased_file_without_changing_delivery(uow, ki
     assert isinstance(call, method_type)
     assert call.chat_id == USER and call.protect_content is True
     assert getattr(call, kind) == "purchased-file"
-    assert call.caption == "🎬 Ваше видео"
+    assert call.caption == NOTE and buttons(call.reply_markup) == [MANAGER]
     await uow.refresh(delivery)
     assert {
         column.name: getattr(delivery, column.name) for column in delivery.__table__.columns
@@ -131,10 +132,8 @@ async def test_uncached_post_is_copied_without_channel_caption_or_buttons(uow):
     assert isinstance(copy, CopyMessage)
     assert (copy.chat_id, copy.from_chat_id, copy.message_id) == (USER, -1001234567890, 42)
     assert copy.protect_content is True
-    assert (
-        copy.caption == "🎬 Ваше видео" and copy.caption_entities == [] and copy.parse_mode is None
-    )
-    assert copy.reply_markup is not None and copy.reply_markup.inline_keyboard == []
+    assert copy.caption == NOTE and copy.caption_entities == [] and copy.parse_mode is None
+    assert buttons(copy.reply_markup) == [MANAGER]  # the shop's own button, none of the post's
 
 
 @pytest.mark.parametrize("issue_id", [0, -1, 99999, 2**63, 10**100])

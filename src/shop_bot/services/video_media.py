@@ -9,6 +9,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_aliases import normalize, targets
 from shop_bot.services.channel_posts import parse_post
 from shop_bot.services.i18n import t
+from shop_bot.services.video_note import is_bought, note
 
 
 async def send(bot: Bot, uow: Uow, row: VideoDelivery, user_id: int) -> int | None:
@@ -25,13 +26,16 @@ async def send(bot: Bot, uow: Uow, row: VideoDelivery, user_id: int) -> int | No
     parsed = parse_post(row.url)
     if parsed is None:
         raise ValueError("Delivery source is not a channel post")
+    under = await note(uow, user_id, is_bought(await uow.orders.get(row.order_id)))
+    await uow.commit()
     message = await bot.copy_message(
         user_id,
         parsed[0],
         parsed[1],
-        caption=t("🎬 Ваше видео"),
-        caption_entities=[],
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[]),
+        caption=under.caption,
+        caption_entities=under.entities,
+        # Without buttons of its own the copy still drops the post's: they can hold invitations.
+        reply_markup=under.markup or InlineKeyboardMarkup(inline_keyboard=[]),
         protect_content=True,
         request_timeout=30,
     )
@@ -49,14 +53,15 @@ async def _cached(bot: Bot, uow: Uow, row: VideoDelivery, user_id: int) -> int |
         row.slot_message_id = message.message_id
         await uow.commit()
         return None
-    # The same caption as a copied post gets, so every delivered video looks alike.
-    caption = t("🎬 Ваше видео")
-    media = (
-        InputMediaDocument(media=file_id, caption=caption)
-        if row.media_kind == "document"
-        else InputMediaVideo(media=file_id, caption=caption)
-    )
+    # The same caption and buttons as a copied post gets, so every delivered video looks alike.
+    under = await note(uow, user_id, is_bought(await uow.orders.get(row.order_id)))
+    await uow.commit()
+    kind = InputMediaDocument if row.media_kind == "document" else InputMediaVideo
     await bot.edit_message_media(
-        media=media, chat_id=user_id, message_id=row.slot_message_id, request_timeout=30
+        media=kind(media=file_id, caption=under.caption, caption_entities=under.entities),
+        chat_id=user_id,
+        message_id=row.slot_message_id,
+        reply_markup=under.markup,
+        request_timeout=30,
     )
     return row.slot_message_id
