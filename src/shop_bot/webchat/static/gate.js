@@ -1,0 +1,90 @@
+// Signing in: by the bot's one-time link (#login=...) or by a code typed here.
+
+import { call, session } from "./api.js";
+import { t } from "./i18n.js";
+
+const $ = (id) => document.getElementById(id);
+const ERRORS = { 401: "bad_code", 429: "slow", 0: "offline" };
+let enter = null; // set by initGate: opens the chat once signed in
+
+// XXXX-XXXX-XXXX as it is typed: letters and digits only, dashes put in.
+function shape(raw) {
+  const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+  return clean.match(/.{1,4}/g)?.join("-") ?? "";
+}
+
+function fail(key) {
+  $("gate-err").textContent = key ? t(key) : "";
+  if (!key) return;
+  $("gate").classList.remove("shake");
+  void $("gate").offsetWidth;
+  $("gate").classList.add("shake");
+}
+
+async function signIn(path, body, errors) {
+  const { status, data } = await call(path, body);
+  if (status === 200 && data.session) {
+    session.set(data.session);
+    await enter();
+    return true;
+  }
+  fail(errors[status] ?? "offline");
+  return false;
+}
+
+async function submit(event) {
+  event.preventDefault();
+  const code = $("code").value.replace(/-/g, "");
+  if (code.length !== 12) return fail("short_code");
+  const go = $("gate-go");
+  go.disabled = true;
+  await signIn("login", { code }, ERRORS);
+  go.disabled = false;
+}
+
+export function showGate(message = "") {
+  $("boot").classList.add("hidden");
+  $("gate").classList.remove("hidden");
+  $("gate-err").textContent = message;
+  $("code").value = "";
+  if (matchMedia("(hover: hover)").matches) $("code").focus();
+}
+
+async function hello() {
+  const { status, data } = await call("hello");
+  if (status !== 200 || !data.bot) return;
+  const link = $("gate-bot");
+  link.href = `https://t.me/${data.bot}`;
+  link.hidden = false;
+}
+
+export async function initGate(options) {
+  enter = options.enter;
+  $("code").addEventListener("input", (event) => {
+    const input = event.target;
+    input.value = shape(input.value);
+    fail("");
+  });
+  $("gate-form").addEventListener("submit", submit);
+  hello();
+  // A link from the bot opened in a tab that already shows this page: sign in with it too.
+  window.addEventListener("hashchange", () => linked() && location.reload());
+  if (await fromLink()) return;
+  if (session.get()) return enter();
+  showGate();
+}
+
+function linked() {
+  return new URLSearchParams(location.hash.slice(1)).get("login");
+}
+
+// Signs in with the bot's one-time link, if the address has one; true when it did.
+async function fromLink() {
+  const token = linked();
+  if (!token) return false;
+  history.replaceState(null, "", location.pathname);
+  session.drop();
+  if (await signIn("link", { token }, { 401: "bad_link", 0: "offline" })) return true;
+  showGate($("gate-err").textContent);
+  return true;
+}

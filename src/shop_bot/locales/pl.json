@@ -36,7 +36,8 @@
     "ping_luck_discount": "daję ci osobistą zniżkę 50% na pierwszy zakup filmów. Działa przez dobę.",
     "ping_left_try": "została ci jeszcze próba 🎯",
     "ping_burns": "zniżka 50% przepadnie za 3 godziny ⏳",
-    "game_discount": "Działa 24 godziny na dowolną liczbę zwykłych filmów.\n\n💡 Zniżka jest jedna na cały zakup. Na 1 wideo oszczędzisz {one}, na {count} wideo — już {many}. Bierz od {count}!"
+    "game_discount": "Działa 24 godziny na dowolną liczbę zwykłych filmów.\n\n💡 Zniżka jest jedna na cały zakup. Na 1 wideo oszczędzisz {one}, na {count} wideo — już {many}. Bierz od {count}!",
+    "web": "🌐 Wersja webowa\n\nTen sam bot w przeglądarce, na telefonie i komputerze. Zakupy, archiwum i gry są wspólne z Telegramem.\n\nKod logowania przyda się, gdy Telegram się nie otwiera: zachowaj go."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -70,7 +71,8 @@
     "В меню": "Do menu",
     "🎬 Купить видео −50%": "🎬 Kup filmy −50%",
     "🎟 5 попыток": "🎟 5 prób",
-    "🎞 Пробники": "🎞 Zapowiedzi"
+    "🎞 Пробники": "🎞 Zapowiedzi",
+    "🔑 Код для входа": "🔑 Kod logowania"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Ten kod promocyjny został już przez Ciebie użyty.",
@@ -280,6 +282,10 @@
     "Одна покупка, любое количество": "Jeden zakup, dowolna liczba",
     "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже {many}. Бери от {count}!": "💡 Zniżka jest jedna na cały zakup. Na 1 wideo oszczędzisz {one}, na {count} wideo — już {many}. Bierz od {count}!",
     "Своё количество": "Własna liczba",
-    "Другое количество": "Inna liczba"
+    "Другое количество": "Inna liczba",
+    "🌐 Открыть веб-версию": "🌐 Otwórz wersję webową",
+    "🔑 Код для входа: {code}\n\nСохраните его. Прежний код больше не действует, а этот открывает веб-версию на любом устройстве.": "🔑 Kod logowania: {code}\n\nZachowaj go. Poprzedni kod już nie działa; ten otwiera wersję webową na każdym urządzeniu.",
+    "🌐 Веб-версия": "🌐 Wersja webowa",
+    "📨 Отправлено вам в Telegram": "📨 Wysłano do Ciebie w Telegramie"
   }
 }

@@ -36,7 +36,8 @@
     "ping_luck_discount": "ilk video alışverişine özel %50 indirim hediyem. 24 saat geçerli.",
     "ping_left_try": "hâlâ bir deneme hakkın var 🎯",
     "ping_burns": "%50 indirimin 3 saat sonra bitiyor ⏳",
-    "game_discount": "24 saat boyunca istediğin kadar normal videoda geçerli.\n\n💡 İndirim tek bir alışverişin tamamında geçerli. 1 videoda {one}, {count} videoda ise {many} kazandırır. {count} ve üzeri al!"
+    "game_discount": "24 saat boyunca istediğin kadar normal videoda geçerli.\n\n💡 İndirim tek bir alışverişin tamamında geçerli. 1 videoda {one}, {count} videoda ise {many} kazandırır. {count} ve üzeri al!",
+    "web": "🌐 Web sürümü\n\nAynı bot tarayıcında, telefonda ve bilgisayarda. Satın alımlar, arşiv ve oyunlar Telegram ile ortak.\n\nGiriş kodu Telegram açılmadığında işe yarar: sakla."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -70,7 +71,8 @@
     "В меню": "Menüye",
     "🎬 Купить видео −50%": "🎬 Video satın al −%50",
     "🎟 5 попыток": "🎟 5 deneme",
-    "🎞 Пробники": "🎞 Ön izlemeler"
+    "🎞 Пробники": "🎞 Ön izlemeler",
+    "🔑 Код для входа": "🔑 Giriş kodu"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Bu promosyon kodunu zaten kullandınız.",
@@ -280,6 +282,10 @@
     "Одна покупка, любое количество": "Tek alışveriş, istediğin kadar",
     "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже {many}. Бери от {count}!": "💡 İndirim tek bir alışverişin tamamında geçerli. 1 videoda {one}, {count} videoda ise {many} kazandırır. {count} ve üzeri al!",
     "Своё количество": "Özel adet",
-    "Другое количество": "Başka adet"
+    "Другое количество": "Başka adet",
+    "🌐 Открыть веб-версию": "🌐 Web sürümünü aç",
+    "🔑 Код для входа: {code}\n\nСохраните его. Прежний код больше не действует, а этот открывает веб-версию на любом устройстве.": "🔑 Giriş kodu: {code}\n\nSakla. Önceki kodun artık geçerli değil; bu kod web sürümünü her cihazda açar.",
+    "🌐 Веб-версия": "🌐 Web sürümü",
+    "📨 Отправлено вам в Telegram": "📨 Telegram'da sana gönderildi"
   }
 }

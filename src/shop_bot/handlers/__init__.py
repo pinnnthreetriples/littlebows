@@ -15,6 +15,7 @@ from shop_bot.handlers.user import (  # noqa: F401
     start,
     tries,
     videos,
+    web,
     welcome,
 )
 
@@ -25,7 +26,7 @@ def build_router() -> Router:
     menu.register(root)  # a tap on the menu wins over whatever the user is in the middle of
     admin.register(root)
     user = Router(name="user")
-    for module in (start, chat_member, language, promo, videos, navigation):
+    for module in (start, chat_member, language, promo, videos, web, navigation):
         module.register(user)
     fallback = Router(name="fallback")
     navigation.register_fallback(fallback)

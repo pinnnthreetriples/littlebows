@@ -36,7 +36,8 @@
     "ping_luck_discount": "je t'offre une réduction personnelle de 50 % sur ton premier achat de vidéos. Elle dure 24 heures.",
     "ping_left_try": "il te reste un essai 🎯",
     "ping_burns": "ta réduction de 50 % expire dans 3 heures ⏳",
-    "game_discount": "Valable 24 heures sur n'importe quel nombre de vidéos classiques.\n\n💡 La réduction vaut pour un achat entier. Sur 1 vidéo tu économises {one}, sur {count} vidéos déjà {many}. Prends-en {count} ou plus !"
+    "game_discount": "Valable 24 heures sur n'importe quel nombre de vidéos classiques.\n\n💡 La réduction vaut pour un achat entier. Sur 1 vidéo tu économises {one}, sur {count} vidéos déjà {many}. Prends-en {count} ou plus !",
+    "web": "🌐 Version web\n\nLe même bot dans ton navigateur, sur téléphone ou ordinateur. Achats, archive et jeux sont partagés avec Telegram.\n\nUn code de connexion est utile quand Telegram ne s'ouvre pas : conserve-le."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Retour",
@@ -70,7 +71,8 @@
     "В меню": "Au menu",
     "🎬 Купить видео −50%": "🎬 Acheter des vidéos −50 %",
     "🎟 5 попыток": "🎟 5 essais",
-    "🎞 Пробники": "🎞 Aperçus"
+    "🎞 Пробники": "🎞 Aperçus",
+    "🔑 Код для входа": "🔑 Code de connexion"
   },
   "messages": {
     "Вы уже использовали этот промокод.": "Vous avez déjà utilisé ce code promo.",
@@ -280,6 +282,10 @@
     "Одна покупка, любое количество": "Un seul achat, quantité au choix",
     "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже {many}. Бери от {count}!": "💡 La réduction vaut pour un achat entier. Sur 1 vidéo tu économises {one}, sur {count} vidéos déjà {many}. Prends-en {count} ou plus !",
     "Своё количество": "Ma quantité",
-    "Другое количество": "Autre quantité"
+    "Другое количество": "Autre quantité",
+    "🌐 Открыть веб-версию": "🌐 Ouvrir la version web",
+    "🔑 Код для входа: {code}\n\nСохраните его. Прежний код больше не действует, а этот открывает веб-версию на любом устройстве.": "🔑 Code de connexion : {code}\n\nConserve-le bien. L'ancien code ne fonctionne plus ; celui-ci ouvre la version web sur n'importe quel appareil.",
+    "🌐 Веб-версия": "🌐 Version web",
+    "📨 Отправлено вам в Telegram": "📨 Envoyé dans Telegram"
   }
 }

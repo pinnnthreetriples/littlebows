@@ -3,7 +3,7 @@
 import asyncio
 import logging
 
-from aiogram import Bot
+from aiogram import Bot, Dispatcher
 from aiohttp import web
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -22,6 +22,7 @@ from shop_bot.webapp import (
 from shop_bot.webapp.discord_login import UsedLinks
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER, REVEALS, STARS, TASKS, USED_LINKS
 from shop_bot.webapp.middleware import api_guard
+from shop_bot.webchat import setup as web_chat
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +34,13 @@ async def _finish_deliveries(app: web.Application) -> None:
 
 
 def build_app(
-    config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars: StarsBot | None = None
+    config: Settings,
+    sessionmaker: async_sessionmaker,
+    bot: Bot,
+    stars: StarsBot | None = None,
+    dp: Dispatcher | None = None,
 ) -> web.Application:
+    """`dp` is the shop bot's dispatcher: with it the web version of the bot (/w/) is on."""
     app = web.Application(middlewares=[api_guard])
     app[CONFIG], app[MAKER], app[BOT], app[TASKS] = config, sessionmaker, bot, set()
     app[REVEALS] = {}
@@ -47,6 +53,8 @@ def build_app(
     admin_samples.add_routes(app)
     login_route.add_routes(app)
     owner_js.add_routes(app)
+    if dp is not None:  # before the static files: their route takes every other address
+        web_chat.install(app, config, dp, bot)
     static_files.add_routes(app)
     app.on_response_prepare.append(static_files.add_headers)
     app.on_cleanup.append(_finish_deliveries)
@@ -54,14 +62,18 @@ def build_app(
 
 
 async def start_webapp(
-    config: Settings, sessionmaker: async_sessionmaker, bot: Bot, stars: StarsBot | None = None
+    config: Settings,
+    sessionmaker: async_sessionmaker,
+    bot: Bot,
+    stars: StarsBot | None = None,
+    dp: Dispatcher | None = None,
 ) -> web.AppRunner | None:
     """The running server (stop it with `cleanup()`), or None when it is not configured or the
     port is taken."""
     if not config.webapp_url:
         logger.warning("WEBAPP_URL is not set: the games Mini App server is not started")
         return None
-    runner = web.AppRunner(build_app(config, sessionmaker, bot, stars), access_log=None)
+    runner = web.AppRunner(build_app(config, sessionmaker, bot, stars, dp), access_log=None)
     await runner.setup()
     where = f"{config.webapp_host}:{config.webapp_port}"
     try:

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17212b" media="(prefers-color-scheme: dark)">
+<title>Чат</title>
+<link rel="icon" href="{{v}}icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{v}}chat.css">
+<script type="module" src="{{v}}chat.js"></script>
+</head>
+<body>
+<div class="wall" aria-hidden="true"></div>
+
+<div id="boot" class="boot"><div class="spin" role="status" aria-label="…"></div></div>
+
+<main id="gate" class="gate hidden">
+  <form class="card" id="gate-form" autocomplete="off" novalidate>
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.6 11.3 20.1 4.5c.8-.3 1.6.4 1.3 1.3l-3 14.1c-.2.9-1.2 1.2-1.9.7l-4.6-3.4-2.3 2.2c-.3.3-.8.1-.8-.3v-3.4l8.2-7.4-10.2 6.4-4.2-1.3c-.9-.3-.9-1.6 0-2.1z"/></svg></div>
+    <h1 data-t="gate_title">Веб-версия</h1>
+    <p class="sub" data-t="gate_sub">Введите код для входа. Его выдаёт бот по команде /web.</p>
+    <label class="field">
+      <span class="sr" data-t="code">Код</span>
+      <input id="code" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="XXXX-XXXX-XXXX" aria-describedby="gate-err">
+    </label>
+    <p class="err" id="gate-err" role="alert"></p>
+    <button class="btn primary" id="gate-go" type="submit" data-t="enter">Войти</button>
+    <a class="link" id="gate-bot" target="_blank" rel="noopener noreferrer" data-t="get_code" hidden>Получить код в Telegram</a>
+  </form>
+</main>
+
+<div id="app" class="app hidden">
+  <header class="top">
+    <div class="ava" id="ava" aria-hidden="true"></div>
+    <div class="who">
+      <div class="name" id="title"></div>
+      <div class="state" id="state" data-t="bot">бот</div>
+    </div>
+    <button class="icon" id="btn-menu" type="button" data-label="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg></button>
+  </header>
+
+  <section class="feed" id="feed" aria-live="polite"></section>
+
+  <div class="empty hidden" id="empty">
+    <div class="card">
+      <div class="ava big" id="ava-big" aria-hidden="true"></div>
+      <h2 id="empty-title"></h2>
+      <p class="sub" data-t="empty_sub">Магазин в браузере: те же кнопки, покупки и архив, что в Telegram.</p>
+      <button class="btn primary" id="btn-start" type="button" data-t="start">Начать</button>
+    </div>
+  </div>
+
+  <footer class="composer">
+    <button class="jump hidden" id="jump" type="button" data-label="down"><svg viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></svg><span class="n hidden" id="jump-n"></span></button>
+    <form class="bar" id="form">
+      <button class="icon" id="btn-cmd" type="button" data-label="menu" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button>
+      <button class="icon kb-toggle hidden" id="btn-kb" type="button" data-label="keyboard"><svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M7 10h1M11 10h2M16 10h1M8 14h8"/></svg></button>
+      <label class="input"><span class="sr" data-t="message">Сообщение</span><textarea id="text" rows="1" data-ph="message" placeholder="Сообщение" enterkeyhint="send"></textarea></label>
+      <button class="send" id="btn-send" type="submit" data-label="send"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.1 15 12 3.4 13.9z"/></svg></button>
+    </form>
+    <div class="cmds hidden" id="cmds" role="menu">
+      <button class="cmd" type="button" role="menuitem" data-cmd="/start"><b>/start</b><span data-t="cmd_start">Начать сначала</span></button>
+    </div>
+    <div class="keyboard hidden" id="keyboard" role="group"></div>
+  </footer>
+</div>
+
+<div class="ov hidden" id="ov-sheet">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-name">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="me">
+      <div class="ava" id="me-ava" aria-hidden="true"></div>
+      <div><div class="name" id="sheet-name"></div><div class="sub" data-t="signed_in">Вы вошли в веб-версию</div></div>
+    </div>
+    <div class="group">
+      <button class="row" id="btn-code" type="button"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l2.5 2.5M18.5 4.5 21 7"/></svg><span data-t="new_code">Новый код для входа</span></button>
+      <div class="codebox hidden" id="codebox">
+        <code id="code-out"></code>
+        <button class="icon" id="btn-copy" type="button" data-label="copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>
+        <p class="sub" data-t="code_note">Сохраните код: по нему можно войти с любого устройства. Прежний код больше не действует.</p>
+      </div>
+      <a class="row" id="btn-tg" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span data-t="open_tg">Открыть в Telegram</span></a>
+      <button class="row" id="btn-theme" type="button"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span data-t="theme">Тема</span><span class="val" id="theme-val"></span></button>
+    </div>
+    <div class="group">
+      <button class="row" id="btn-out" type="button"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg><span data-t="log_out">Выйти</span></button>
+      <button class="row danger" id="btn-out-all" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><span data-t="log_out_all">Выйти на всех устройствах</span></button>
+    </div>
+  </section>
+</div>
+
+<div class="ov center hidden" id="ov-alert">
+  <section class="alert" role="alertdialog" aria-modal="true" aria-describedby="alert-text">
+    <p id="alert-text"></p>
+    <button class="btn flat" id="alert-ok" type="button">OK</button>
+  </section>
+</div>
+
+<div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true"><img id="lightbox-img" alt=""></div>
+<div class="toasts" id="toasts" aria-live="assertive"></div>
+</body>
+</html>

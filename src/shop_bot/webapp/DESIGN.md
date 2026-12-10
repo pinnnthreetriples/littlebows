@@ -5,6 +5,9 @@ else: `static/css/tokens.css` (colours, spacing, radii, type) and `static/css/co
 (every component). A screen is built from these components. If one is missing, add it there, in
 the same style, and list it here: do not style a one-off inside a script or invent a second look.
 
+The web version of the bot (`/w/`, `shop_bot/webchat/static/`) is not part of the Mini App: it is
+a messenger page with a look of its own, kept in its single `chat.css`.
+
 ## Tokens
 
 Use the variables, never a literal value: `--bg0..2`, `--sf2/3` (surfaces), `--line`, `--t1..3`
