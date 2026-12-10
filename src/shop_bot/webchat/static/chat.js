@@ -92,12 +92,12 @@ function drawKeyboard() {
   box.replaceChildren(...(rows || []).map((row) => {
     const line = document.createElement("div");
     line.className = "krow";
-    for (const label of row) {
+    for (const spec of row) {
       const key = document.createElement("button");
       key.type = "button";
-      key.className = "key";
-      key.textContent = label;
-      key.dataset.say = label;
+      key.className = `key${spec.style ? ` ${spec.style}` : ""}`;
+      key.textContent = spec.text;
+      key.dataset.say = spec.text;
       line.append(key);
     }
     return line;

@@ -264,6 +264,10 @@ textarea::placeholder { color: var(--muted); }
 .key { flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 12px; background: var(--surface); box-shadow: 0 1px 1px var(--line); font-size: 15px; font-weight: 500; transition: background 0.15s, transform 0.1s; }
 .key:hover { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .key:active { transform: scale(0.97); }
+.key.success { background: var(--success); color: #fff; }
+.key.primary { background: var(--primary); color: #fff; }
+.key.danger { background: var(--danger); color: #fff; }
+.key.success:hover, .key.primary:hover, .key.danger:hover { filter: brightness(1.08); }
 
 .cmds { position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 240px; padding: 6px; border-radius: 16px; background: var(--surface); box-shadow: 0 8px 30px #00000033; animation: rise 0.15s ease-out; z-index: 3; }
 .cmd { display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 10px 12px; border-radius: 10px; text-align: left; }

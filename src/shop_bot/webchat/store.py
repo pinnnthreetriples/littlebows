@@ -32,12 +32,12 @@ class Message(_Base):
 
 
 class Keyboard(_Base):
-    """The keyboard under the input (a reply keyboard): rows of labels."""
+    """The keyboard under the input (a reply keyboard): rows of keys, {text, style}."""
 
     __tablename__ = "web_keyboards"
 
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    rows: Mapped[list[list[str]]] = mapped_column(JSON)
+    rows: Mapped[list[list[dict[str, str]]]] = mapped_column(JSON)
 
 
 class Waiting(_Base):
@@ -120,12 +120,12 @@ class ChatStore:
             await session.execute(delete(Message).where(Message.user_id == user_id))
             await session.commit()
 
-    async def keyboard(self, user_id: int) -> list[list[str]] | None:
+    async def keyboard(self, user_id: int) -> list[list[dict[str, str]]] | None:
         async with await self._session() as session:
             found = await session.get(Keyboard, user_id)
             return list(found.rows) if found is not None else None
 
-    async def set_keyboard(self, user_id: int, rows: list[list[str]] | None) -> None:
+    async def set_keyboard(self, user_id: int, rows: list[list[dict[str, str]]] | None) -> None:
         async with await self._session() as session:
             found = await session.get(Keyboard, user_id)
             if rows is None:

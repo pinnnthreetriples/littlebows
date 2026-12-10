@@ -72,12 +72,20 @@ def rows(markup: Any) -> list[list[dict[str, Any]]]:
     return [row for row in found if row]
 
 
-def keyboard(markup: Any) -> list[list[str]] | None | bool:
-    """The reply keyboard as rows of labels; None when it is removed, False when not touched."""
+def _key(button: Any) -> dict[str, str]:
+    key = {"text": button.text}
+    if button.style:
+        key["style"] = button.style  # its colour, as in Telegram
+    return key
+
+
+def keyboard(markup: Any) -> list[list[dict[str, str]]] | None | bool:
+    """The reply keyboard as rows of keys ({text, style}); None when it is removed, False when
+    not touched."""
     if isinstance(markup, ReplyKeyboardRemove):
         return None
     if isinstance(markup, ReplyKeyboardMarkup):
-        return [[key.text for key in row] for row in markup.keyboard if row]
+        return [[_key(button) for button in row] for row in markup.keyboard if row]
     return False
 
 

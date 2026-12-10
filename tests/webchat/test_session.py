@@ -104,9 +104,15 @@ async def test_a_screen_stays_on_the_page_with_its_buttons(rig: Rig) -> None:
 
 
 async def test_the_menu_under_the_input_is_kept_and_removed(rig: Rig) -> None:
-    keys = ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="🎬 Купить видео")]])
+    keys = ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="🎬 Купить видео", style="success"), KeyboardButton(text="🌐")]
+        ]
+    )
     await rig(SendMessage(chat_id=ME, text="Меню", reply_markup=keys))
-    assert await rig.chat.store.keyboard(ME) == [["🎬 Купить видео"]]
+    assert await rig.chat.store.keyboard(ME) == [
+        [{"text": "🎬 Купить видео", "style": "success"}, {"text": "🌐"}]
+    ]
     await rig(SendMessage(chat_id=ME, text="—", reply_markup=ReplyKeyboardRemove()))
     assert await rig.chat.store.keyboard(ME) is None
 

@@ -58,7 +58,7 @@ class WebChat:
     async def typing(self, user_id: int) -> None:
         await self.hub.emit(user_id, {"op": "typing"})
 
-    async def keyboard(self, user_id: int, rows: list[list[str]] | None) -> None:
+    async def keyboard(self, user_id: int, rows: list[list[dict[str, str]]] | None) -> None:
         await self.store.set_keyboard(user_id, rows)
         await self.hub.emit(user_id, {"op": "kb", "rows": rows})
 
