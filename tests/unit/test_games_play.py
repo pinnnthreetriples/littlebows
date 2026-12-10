@@ -30,8 +30,8 @@ async def _setup(
     tries: int = 0,
     limits: bool = False,
 ) -> tuple[int, int]:
-    """A game whose pool is exactly these (videos, weight) prizes, a user with `tries` bought
-    tries and `links` videos in the archive (a video is $1). Returns (game id, tier id). The
+    """A game whose pool (every game's) is exactly these (videos, weight) prizes, a user with
+    `tries` bought tries and `links` videos in the archive (a video is $1). Returns (game id, tier id). The
     hidden limits of the free game are off unless `limits` (tests/unit/test_game_limits*.py)."""
     uow.add(User(id=USER, game_tries=tries))
     if not limits:
@@ -40,7 +40,7 @@ async def _setup(
     game = await uow.games.game_by_kind(kind)
     assert game is not None
     game.enabled = enabled
-    tier = await uow.games.main_tier(game.id)
+    tier = await uow.games.main_tier()
     for old in await uow.games.prizes(tier.id):
         await uow.games.delete_prize(old.id)
     for videos, weight in prizes:
@@ -162,7 +162,7 @@ async def test_the_next_game_gives_videos_the_player_has_not_had(uow: Uow) -> No
     game_id, _ = await _setup(uow, links=3)
     other = await uow.games.game_by_kind("dice")
     assert other is not None
-    tier = await uow.games.main_tier(other.id)
+    tier = await uow.games.main_tier()
     for old in await uow.games.prizes(tier.id):
         await uow.games.delete_prize(old.id)
     await uow.games.add_prize(tier.id, 2, 1)
@@ -195,12 +195,14 @@ async def test_a_pool_with_nothing_to_win_is_sold_out(uow: Uow) -> None:
     assert await _counts(uow) == (0, 0)
 
 
-async def test_a_tier_of_another_game_or_a_disabled_one_is_unavailable(uow: Uow) -> None:
+async def test_a_tier_other_than_the_pool_or_a_disabled_pool_is_unavailable(uow: Uow) -> None:
     game_id, tier_id = await _setup(uow)
     dice = await uow.games.game_by_kind("dice")
     assert dice is not None
+    own = await uow.games.add_tier(dice.id, "Старый")  # like the old tiers of dice and mines
+    await uow.games.add_prize(own.id, 2)
     with pytest.raises(Notice, match="недоступна"):
-        await play(uow, USER, dice.id, "r1", NOW, _rng(), tz=UTC, tier_id=tier_id)
+        await play(uow, USER, dice.id, "r1", NOW, _rng(), tz=UTC, tier_id=own.id)
     await uow.games.update_tier(tier_id, enabled=False)
     with pytest.raises(Notice, match="недоступна"):
         await play(uow, USER, game_id, "r2", NOW, _rng(), tz=UTC, tier_id=tier_id)

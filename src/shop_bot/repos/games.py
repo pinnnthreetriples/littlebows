@@ -1,12 +1,15 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import ColumnElement, Select, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 
+# Every game draws from one prize pool: this game's first tier (`GameRepo.tiers`). The other
+# games' own tiers stay in the database for the history of their old plays, unused.
+POOL_GAME = "wheel"
 TIER_FIELDS = ("title", "enabled", "level")
 PRIZE_FIELDS = (
     "videos_count",
@@ -55,25 +58,29 @@ class GameRepo:
     async def game_by_kind(self, kind: str) -> Game | None:
         return await self.session.scalar(select(Game).where(Game.kind == kind))
 
-    async def tiers(self, game_id: int, only_enabled: bool = False) -> list[GameTier]:
-        stmt = select(GameTier).where(GameTier.game_id == game_id)
-        if only_enabled:
-            stmt = stmt.where(GameTier.enabled.is_(True))
-        return list((await self.session.scalars(stmt.order_by(GameTier.level, GameTier.id))).all())
+    @staticmethod
+    def _pool() -> Select[GameTier]:
+        """The prize pool: the first tier of POOL_GAME."""
+        return (
+            select(GameTier)
+            .join(Game, Game.id == GameTier.game_id)
+            .where(Game.kind == POOL_GAME)
+            .order_by(GameTier.level, GameTier.id)
+            .limit(1)
+        )
+
+    async def tiers(self, only_enabled: bool = False) -> list[GameTier]:
+        """What every game draws, shows and pays from: the pool in a list, [] when there is none
+        (or it is off and `only_enabled`)."""
+        pool = await self.session.scalar(self._pool())
+        return [pool] if pool is not None and (pool.enabled or not only_enabled) else []
 
     async def tiers_of(
         self, game_ids: Sequence[int], only_enabled: bool = False
     ) -> dict[int, list[GameTier]]:
-        """`tiers` of many games in one query: game id -> its tiers (every id has a list)."""
-        found: dict[int, list[GameTier]] = {game_id: [] for game_id in game_ids}
-        if not found:
-            return found
-        stmt = select(GameTier).where(GameTier.game_id.in_(found))
-        if only_enabled:
-            stmt = stmt.where(GameTier.enabled.is_(True))
-        for tier in await self.session.scalars(stmt.order_by(GameTier.level, GameTier.id)):
-            found[tier.game_id].append(tier)
-        return found
+        """`tiers` of many games in one query: game id -> the pool (every id has a list)."""
+        tiers = await self.tiers(only_enabled) if game_ids else []
+        return {game_id: list(tiers) for game_id in game_ids}
 
     async def tier(self, tier_id: int) -> GameTier | None:
         return await self.session.get(GameTier, tier_id)
@@ -96,32 +103,24 @@ class GameRepo:
             found[prize.tier_id].append(prize)
         return found
 
-    async def has_prized_tier(self, game_id: int) -> bool:
-        """An enabled tier with a prize of videos: without one there is nothing to play for."""
-        found = await self.session.scalar(
-            select(GameTier.id)
-            .join(GamePrize, GamePrize.tier_id == GameTier.id)
-            .where(GameTier.game_id == game_id, GameTier.enabled, GamePrize.videos_count > 0)
-            .limit(1)
-        )
-        return found is not None
+    async def _pool_has(self, *where: ColumnElement[bool]) -> bool:
+        """The enabled pool has a prize matching `where`."""
+        tiers = await self.tiers(only_enabled=True)
+        if not tiers:
+            return False
+        stmt = select(GamePrize.id).where(GamePrize.tier_id == tiers[0].id, *where)
+        return await self.session.scalar(stmt.limit(1)) is not None
 
-    async def has_empty_prize(self, game_id: int) -> bool:
-        """An enabled tier with an empty prize (GamePrize.empty): what a draw falls back to
+    async def has_prized_tier(self) -> bool:
+        """The enabled pool has a prize of videos: without one there is nothing to play for."""
+        return await self._pool_has(GamePrize.videos_count > 0)
+
+    async def has_empty_prize(self) -> bool:
+        """The enabled pool has an empty prize (GamePrize.empty): what a draw falls back to
         when the hidden limits take every other prize out (services/games/policy.py)."""
-        found = await self.session.scalar(
-            select(GameTier.id)
-            .join(GamePrize, GamePrize.tier_id == GameTier.id)
-            .where(
-                GameTier.game_id == game_id,
-                GameTier.enabled,
-                GamePrize.videos_count <= 0,
-                GamePrize.tries_count <= 0,
-                GamePrize.discount_pct <= 0,
-            )
-            .limit(1)
+        return await self._pool_has(
+            GamePrize.videos_count <= 0, GamePrize.tries_count <= 0, GamePrize.discount_pct <= 0
         )
-        return found is not None
 
     async def add_tier(self, game_id: int, title: str) -> GameTier:
         top = await self.session.scalar(
@@ -132,10 +131,15 @@ class GameRepo:
         await self.session.flush()
         return tier
 
-    async def main_tier(self, game_id: int) -> GameTier:
-        """The prize pool the owner edits: the game's first tier (made when there is none)."""
-        tiers = await self.tiers(game_id)
-        return tiers[0] if tiers else await self.add_tier(game_id, "Призы")
+    async def main_tier(self) -> GameTier:
+        """The prize pool the owner edits, every game's (made on POOL_GAME when there is none)."""
+        tiers = await self.tiers()
+        if tiers:
+            return tiers[0]
+        game = await self.game_by_kind(POOL_GAME)
+        if game is None:
+            raise LookupError(f"no {POOL_GAME} game to keep the prizes")
+        return await self.add_tier(game.id, "Призы")
 
     async def update_tier(self, tier_id: int, **values: object) -> None:
         values = {k: v for k, v in values.items() if k in TIER_FIELDS}

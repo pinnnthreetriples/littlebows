@@ -11,10 +11,16 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from tests.webapp.conftest import PLAYER, auth
-from tests.webapp.test_admin import _error, _fill_archive, _send, _wheel
+from tests.webapp.test_admin import _error, _fill_archive, _pool, _send
 
 PLAYER_ID = 7002
 LIMITS = {"week_video_cap": 1, "day_bonus_cap": 3, "week_video_budget": 20}
+
+
+async def _wheel_game(web: TestClient) -> dict:
+    """The wheel's entry in the editor: its switch and what its plays really gave."""
+    games = (await _send(web, "GET", "/api/admin/editor"))["games"]
+    return next(g for g in games if g["kind"] == "wheel")
 
 
 async def test_the_limits_are_shown_and_saved(
@@ -38,16 +44,16 @@ async def test_a_sector_has_a_weight_for_bought_tries(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _fill_archive(sessionmaker)
-    game = await _wheel(web)
+    game = await _pool(web)
     assert all(p["paid_weight"] == p["weight"] for p in game["prizes"])
     assert game["paid_average"] == game["average"]
-    path = f"/api/admin/games/{game['id']}/prizes"
-    added = (await _send(web, "POST", path, {"videos": 4, "weight": 10}))["game"]["prizes"][-1]
+    path = "/api/admin/prizes"
+    added = (await _send(web, "POST", path, {"videos": 4, "weight": 10}))["pool"]["prizes"][-1]
     assert added["paid_weight"] == 10  # without one: the same as the weight
-    own = (await _send(web, "POST", path, {"videos": 0, "weight": 5, "paid_weight": 0}))["game"]
+    own = (await _send(web, "POST", path, {"videos": 0, "weight": 5, "paid_weight": 0}))["pool"]
     assert own["prizes"][-1]["paid_weight"] == 0
     edited = (await _send(web, "PATCH", f"/api/admin/prizes/{added['id']}", {"paid_weight": 60}))[
-        "game"
+        "pool"
     ]
     prize = next(p for p in edited["prizes"] if p["id"] == added["id"])
     assert (prize["weight"], prize["paid_weight"]) == (10, 60)
@@ -60,7 +66,7 @@ async def test_a_game_keeps_an_empty_sector(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _fill_archive(sessionmaker)
-    game = await _wheel(web)
+    game = await _pool(web)
     empty = next(p for p in game["prizes"] if not p["videos"] and not p["tries"])
     message = await _error(web, "PATCH", f"/api/admin/prizes/{empty['id']}", {"videos": 1})
     assert "Пусто" in message
@@ -80,7 +86,7 @@ async def test_a_sector_shown_at_0_gets_no_weight_for_bought_tries(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _fill_archive(sessionmaker)
-    game = await _wheel(web)
+    game = await _pool(web)
     prize = next(p for p in game["prizes"] if p["videos"])
     async with sessionmaker() as session:  # weight 0: an older sector the editor cannot set now
         row = await Uow(session).games.prize(prize["id"])
@@ -89,7 +95,7 @@ async def test_a_sector_shown_at_0_gets_no_weight_for_bought_tries(
         await session.commit()
     path = f"/api/admin/prizes/{prize['id']}"
     assert "вес 0" in await _error(web, "PATCH", path, {"paid_weight": 30})
-    shown = (await _send(web, "PATCH", path, {"weight": 5, "paid_weight": 30}))["game"]
+    shown = (await _send(web, "PATCH", path, {"weight": 5, "paid_weight": 30}))["pool"]
     edited = next(p for p in shown["prizes"] if p["id"] == prize["id"])
     assert (edited["weight"], edited["paid_weight"]) == (5, 30)
 
@@ -97,7 +103,7 @@ async def test_a_sector_shown_at_0_gets_no_weight_for_bought_tries(
 async def test_the_editor_shows_what_free_plays_really_gave(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game = await _wheel(web)
+    game = await _wheel_game(web)
     assert (game["week_plays"], game["week_videos"]) == (0, 0)
     async with sessionmaker() as session:
         session.add(User(id=PLAYER_ID))
@@ -115,5 +121,5 @@ async def test_the_editor_shows_what_free_plays_really_gave(
                 )
             )
         await session.commit()
-    game = await _wheel(web)
+    game = await _wheel_game(web)
     assert (game["week_plays"], game["week_videos"]) == (2, 2)  # the bought play is not counted

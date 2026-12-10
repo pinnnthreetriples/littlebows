@@ -35,7 +35,7 @@ async def _prizes(maker: async_sessionmaker, kind: str = "wheel") -> list:
         games = Uow(session).games
         game = await games.game_by_kind(kind)
         assert game is not None
-        return await games.prizes((await games.main_tier(game.id)).id)
+        return await games.prizes((await games.main_tier()).id)
 
 
 async def test_list_shows_every_game_the_price_and_the_reminder(admin: Chatter) -> None:
@@ -259,7 +259,7 @@ async def _add_try_prize(maker: async_sessionmaker, weight: int, tries: int = 1)
         games = Uow(session).games
         game = await games.game_by_kind("wheel")
         assert game is not None
-        await games.add_prize((await games.main_tier(game.id)).id, 0, weight, tries_count=tries)
+        await games.add_prize((await games.main_tier()).id, 0, weight, tries_count=tries)
         await session.commit()
 
 

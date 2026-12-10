@@ -25,8 +25,8 @@ async def _fill_archive(maker: async_sessionmaker, links: int = len(LINKS)) -> N
         await uow.commit()
 
 
-async def _wheel(web: TestClient) -> dict:
-    return next(g for g in (await _editor(web))["games"] if g["kind"] == "wheel")
+async def _pool(web: TestClient) -> dict:
+    return (await _editor(web))["pool"]  # the prizes of every game
 
 
 async def _send(
@@ -72,15 +72,16 @@ async def test_the_state_tells_only_admins_about_the_editor(web: TestClient) -> 
         assert (await resp.json())["admin"] is admin
 
 
-async def test_the_editor_lists_every_game_with_its_sectors_and_chances(
+async def test_the_editor_lists_every_game_and_the_one_pool_with_its_chances(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _fill_archive(sessionmaker)
     body = await _editor(web)
     assert [g["kind"] for g in body["games"]] == ["wheel", "dice", "mines"]
-    wheel = body["games"][0]
+    assert set(body["games"][0]) == {"id", "kind", "title", "enabled", "week_plays", "week_videos"}
+    wheel = body["pool"]  # every game's prizes
     assert [p["videos"] for p in wheel["prizes"]] == list(WHEEL)
-    assert wheel["min_sectors"] == 2 and body["games"][1]["min_sectors"] == 1
+    assert wheel["min_sectors"] == 2  # the wheel's least, for every game
     first = wheel["prizes"][0]
     assert (first["videos"], first["weight"], first["title"], first["name"]) == (
         0,
@@ -102,21 +103,16 @@ async def test_a_sector_is_added_edited_moved_and_deleted(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _fill_archive(sessionmaker)
-    game = await _wheel(web)
-    added = (
-        await _send(
-            web, "POST", f"/api/admin/games/{game['id']}/prizes", {"videos": 4, "weight": 10}
-        )
-    )["game"]
+    added = (await _send(web, "POST", "/api/admin/prizes", {"videos": 4, "weight": 10}))["pool"]
     new = added["prizes"][-1]
     assert (new["videos"], new["weight"], new["name"]) == (4, 10, "4 видео")
     assert round(new["chance"], 3) == round(10 / 112, 3)
     edited = (
         await _send(web, "PATCH", f"/api/admin/prizes/{new['id']}", {"videos": 7, "weight": 90})
-    )["game"]
+    )["pool"]
     assert [(p["videos"], p["weight"]) for p in edited["prizes"]][-1] == (7, 90)
     moved = (await _send(web, "POST", f"/api/admin/prizes/{new['id']}/move", {"direction": "up"}))[
-        "game"
+        "pool"
     ]
     assert [(p["videos"], p["tries"]) for p in moved["prizes"]][-2:] == [
         (7, 0),
@@ -125,9 +121,9 @@ async def test_a_sector_is_added_edited_moved_and_deleted(
     assert (
         moved["prizes"][-2]["id"] != new["id"]
     )  # a sector is a place: its neighbours swap contents
-    gone = (await _send(web, "DELETE", f"/api/admin/prizes/{moved['prizes'][-2]['id']}"))["game"]
+    gone = (await _send(web, "DELETE", f"/api/admin/prizes/{moved['prizes'][-2]['id']}"))["pool"]
     assert [p["videos"] for p in gone["prizes"]] == list(WHEEL)
-    assert (await _wheel(web))["prizes"] == gone["prizes"]  # kept, not only answered
+    assert (await _pool(web))["prizes"] == gone["prizes"]  # kept, not only answered
 
 
 async def test_chances_count_only_the_sectors_the_archive_can_pay_out(
@@ -136,7 +132,7 @@ async def test_chances_count_only_the_sectors_the_archive_can_pay_out(
     """The players' wheel hides a sector that gives more videos than the archive has, and its
     chances are drawn among the rest: the editor shows the same numbers."""
     await _fill_archive(sessionmaker, links=2)
-    wheel = await _wheel(web)
+    wheel = await _pool(web)
     assert wheel["stock"] == 2
     hidden = [p for p in wheel["prizes"] if not p["active"]]
     assert {p["videos"] for p in hidden} == {3, 5, 10}
@@ -151,12 +147,12 @@ async def test_chances_count_only_the_sectors_the_archive_can_pay_out(
 
 
 async def test_the_edge_sectors_do_not_move_out_of_the_list(web: TestClient) -> None:
-    game = await _wheel(web)
+    game = await _pool(web)
     top, bottom = game["prizes"][0], game["prizes"][-1]
     for prize, way in ((top, "up"), (bottom, "down")):
         after = (
             await _send(web, "POST", f"/api/admin/prizes/{prize['id']}/move", {"direction": way})
-        )["game"]
+        )["pool"]
         assert [p["videos"] for p in after["prizes"]] == list(WHEEL)
 
 
@@ -167,7 +163,7 @@ async def test_the_players_wheel_follows_an_edit(
         uow = Uow(session)
         await uow.videos.add_links(LINKS)
         await uow.commit()
-    game = await _wheel(web)
+    game = await _pool(web)
     big = game["prizes"][-1]
     await _send(web, "PATCH", f"/api/admin/prizes/{big['id']}", {"title": "Джекпот", "weight": 100})
     state = await (await web.get("/api/state", headers=auth(PLAYER))).json()
@@ -179,9 +175,9 @@ async def test_a_new_name_is_translated_by_itself_and_can_be_taken_back(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     at = WHEEL.index(10)
-    prize = (await _wheel(web))["prizes"][at]
+    prize = (await _pool(web))["prizes"][at]
     path = f"/api/admin/prizes/{prize['id']}"
-    answer = (await _send(web, "PATCH", path, {"title": "  Джекпот "}))["game"]
+    answer = (await _send(web, "PATCH", path, {"title": "  Джекпот "}))["pool"]
     assert answer["prizes"][at]["title"] == "Джекпот"
     await translate.drain()
     async with sessionmaker() as session:
@@ -192,7 +188,7 @@ async def test_a_new_name_is_translated_by_itself_and_can_be_taken_back(
     async with sessionmaker() as session:
         saved = await Uow(session).games.prize(prize["id"])
     assert saved is not None and saved.titles["de"] == "de: Джекпот"
-    answer = (await _send(web, "PATCH", path, {"title": ""}))["game"]
+    answer = (await _send(web, "PATCH", path, {"title": ""}))["pool"]
     assert answer["prizes"][at]["title"] is None and answer["prizes"][at]["name"] == "10 видео"
     async with sessionmaker() as session:
         saved = await Uow(session).games.prize(prize["id"])
@@ -202,15 +198,14 @@ async def test_a_new_name_is_translated_by_itself_and_can_be_taken_back(
 async def test_a_new_sector_with_a_name_is_translated(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game = await _wheel(web)
     made = (
         await _send(
             web,
             "POST",
-            f"/api/admin/games/{game['id']}/prizes",
+            "/api/admin/prizes",
             {"videos": 1, "weight": 5, "title": "Бонус"},
         )
-    )["game"]
+    )["pool"]
     await translate.drain()
     async with sessionmaker() as session:
         saved = await Uow(session).games.prize(made["prizes"][-1]["id"])
@@ -236,18 +231,18 @@ async def test_a_new_sector_with_a_name_is_translated(
 async def test_a_bad_edit_is_refused_with_a_clear_message(
     web: TestClient, body: dict, text: str
 ) -> None:
-    prize = (await _wheel(web))["prizes"][1]
+    prize = (await _pool(web))["prizes"][1]
     assert text in await _error(web, "PATCH", f"/api/admin/prizes/{prize['id']}", body)
-    assert (await _wheel(web))["prizes"][1] == prize
+    assert (await _pool(web))["prizes"][1] == prize
 
 
 async def test_a_bad_new_sector_and_unknown_things_are_refused(web: TestClient) -> None:
-    game = await _wheel(web)
-    path = f"/api/admin/games/{game['id']}/prizes"
+    game = await _pool(web)
+    path = "/api/admin/prizes"
     assert "Некорректный запрос" in await _error(web, "POST", path, {"videos": 1})
     assert "Вес" in await _error(web, "POST", path, {"videos": 1, "weight": 0})
     assert "Игра не найдена" in await _error(
-        web, "POST", "/api/admin/games/999/prizes", {"videos": 1, "weight": 1}
+        web, "PATCH", "/api/admin/games/999", {"enabled": True}
     )
     assert "Приз не найден" in await _error(web, "PATCH", "/api/admin/prizes/999", {"weight": 1})
     assert "Некорректный запрос" in await _error(web, "PATCH", "/api/admin/prizes/x", {"weight": 1})
@@ -257,4 +252,4 @@ async def test_a_bad_new_sector_and_unknown_things_are_refused(web: TestClient) 
     )
     resp = await web.post(path, data="not json", headers=auth(ADMIN))
     assert resp.status == 400
-    assert len((await _wheel(web))["prizes"]) == len(WHEEL)
+    assert len((await _pool(web))["prizes"]) == len(WHEEL)

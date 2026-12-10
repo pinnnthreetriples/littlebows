@@ -32,18 +32,19 @@ async def _selects(web: TestClient, maker: async_sessionmaker) -> list[str]:
 
 
 async def _grow(maker: async_sessionmaker) -> None:
-    """Every game gets three tiers with several prizes each."""
+    """Every game is on and has two old tiers of its own; the pool gets several prizes."""
     async with maker() as session:
         uow = Uow(session)
         for game in await uow.games.games():
             game.enabled = True
-            while len(await uow.games.tiers(game.id)) < 3:
-                await uow.games.add_tier(game.id, "Ещё")
-            for tier in await uow.games.tiers(game.id):
-                for old in await uow.games.prizes(tier.id):
-                    await uow.games.delete_prize(old.id)
-                for videos, weight in ((0, 2), (1, 3), (2, 2), (3, 1)):
-                    await uow.games.add_prize(tier.id, videos, weight)
+            for _ in range(2):
+                old = await uow.games.add_tier(game.id, "Ещё")
+                await uow.games.add_prize(old.id, 1)
+        pool = await uow.games.main_tier()
+        for old in await uow.games.prizes(pool.id):
+            await uow.games.delete_prize(old.id)
+        for videos, weight in ((0, 2), (1, 3), (2, 2), (3, 1)):
+            await uow.games.add_prize(pool.id, videos, weight)
         await uow.commit()
 
 

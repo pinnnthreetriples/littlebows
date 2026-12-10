@@ -14,7 +14,7 @@ from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import PLAYER, auth, open_game
-from tests.webapp.test_admin import _error, _fill_archive, _send, _wheel
+from tests.webapp.test_admin import _error, _fill_archive, _pool, _send
 
 
 async def _game_of_a_try(maker: async_sessionmaker) -> tuple[int, int]:
@@ -70,29 +70,28 @@ async def test_the_owner_sets_a_try_prize_in_the_editor(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _fill_archive(sessionmaker)
-    game = await _wheel(web)
-    path = f"/api/admin/games/{game['id']}/prizes"
-    added = (await _send(web, "POST", path, {"videos": 0, "tries": 1, "weight": 10}))["game"]
+    path = "/api/admin/prizes"
+    added = (await _send(web, "POST", path, {"videos": 0, "tries": 1, "weight": 10}))["pool"]
     new = added["prizes"][-1]
     assert (new["videos"], new["tries"], new["name"]) == (0, 1, "🎟 Попытка")
     assert new["rarity"] >= 0 and round(new["chance"], 3) == round(10 / 112, 3)
-    to_videos = (await _send(web, "PATCH", f"/api/admin/prizes/{new['id']}", {"videos": 3}))["game"]
+    to_videos = (await _send(web, "PATCH", f"/api/admin/prizes/{new['id']}", {"videos": 3}))["pool"]
     assert (to_videos["prizes"][-1]["videos"], to_videos["prizes"][-1]["tries"]) == (3, 0)
     to_try = (
         await _send(web, "PATCH", f"/api/admin/prizes/{new['id']}", {"videos": 0, "tries": 1})
-    )["game"]
+    )["pool"]
     assert (to_try["prizes"][-1]["videos"], to_try["prizes"][-1]["tries"]) == (0, 1)
     empty = (
         await _send(web, "PATCH", f"/api/admin/prizes/{new['id']}", {"videos": 0, "tries": 0})
-    )["game"]
+    )["pool"]
     assert empty["prizes"][-1]["name"] == "Пусто"
-    assert (await _wheel(web))["prizes"] == empty["prizes"]
+    assert (await _pool(web))["prizes"] == empty["prizes"]
 
 
 async def test_a_prize_never_gives_videos_and_a_try_at_once(web: TestClient) -> None:
-    game = await _wheel(web)
+    game = await _pool(web)
     both = {"videos": 2, "tries": 1, "weight": 5}
-    msg = await _error(web, "POST", f"/api/admin/games/{game['id']}/prizes", both)
+    msg = await _error(web, "POST", "/api/admin/prizes", both)
     assert "или видео, или попытку" in msg
     prize = game["prizes"][1]
     msg = await _error(web, "PATCH", f"/api/admin/prizes/{prize['id']}", {"videos": 2, "tries": 1})
@@ -100,16 +99,15 @@ async def test_a_prize_never_gives_videos_and_a_try_at_once(web: TestClient) -> 
     assert "Попытка" in await _error(
         web, "PATCH", f"/api/admin/prizes/{prize['id']}", {"tries": 101}
     )
-    assert (await _wheel(web))["prizes"] == game["prizes"]  # nothing changed
+    assert (await _pool(web))["prizes"] == game["prizes"]  # nothing changed
 
 
 async def test_the_owner_sets_how_many_tries_a_prize_gives(web: TestClient) -> None:
-    game = await _wheel(web)
-    path = f"/api/admin/games/{game['id']}/prizes"
-    added = (await _send(web, "POST", path, {"videos": 0, "tries": 3, "weight": 10}))["game"]
+    path = "/api/admin/prizes"
+    added = (await _send(web, "POST", path, {"videos": 0, "tries": 3, "weight": 10}))["pool"]
     three = added["prizes"][-1]
     assert (three["videos"], three["tries"], three["name"]) == (0, 3, "🎟 Попытки ×3")
-    more = (await _send(web, "PATCH", f"/api/admin/prizes/{three['id']}", {"tries": 100}))["game"]
+    more = (await _send(web, "PATCH", f"/api/admin/prizes/{three['id']}", {"tries": 100}))["pool"]
     assert more["prizes"][-1]["tries"] == 100
     msg = await _error(web, "PATCH", f"/api/admin/prizes/{three['id']}", {"tries": 101})
     assert "от 0 до 100" in msg

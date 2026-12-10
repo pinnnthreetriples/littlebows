@@ -7,6 +7,7 @@ from shop_bot.db.models.content import Button, Screen, Setting
 from shop_bot.db.models.games import Game, GamePrize, GameTier
 from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.db.models.tariffs import FullAccessTariff
+from shop_bot.repos.games import POOL_GAME
 from shop_bot.services import seed_data as data
 from shop_bot.services.games.scenarios import SEEDED
 from shop_bot.services.i18n import BASE, LANGS, catalog
@@ -46,7 +47,8 @@ async def _seed_screens(session: AsyncSession) -> None:
 
 
 async def _seed_games(session: AsyncSession) -> None:
-    """A game that does not exist yet comes on, with its default prizes (seed_data.PRIZES)."""
+    """A game that does not exist yet comes on; the wheel comes with the prize pool every game
+    draws from (seed_data.PRIZES), so it is made once."""
     existing = set((await session.scalars(select(Game.kind))).all())
     for sort, (kind, title) in enumerate(data.GAMES, start=1):
         if kind in existing:
@@ -54,18 +56,23 @@ async def _seed_games(session: AsyncSession) -> None:
         game = Game(kind=kind, title=title, enabled=True, sort=sort)
         session.add(game)
         await session.flush()
-        tier = GameTier(game_id=game.id, level=1, title=data.TIER_TITLE)
-        session.add(tier)
-        await session.flush()
-        session.add_all(
-            GamePrize(tier_id=tier.id, videos_count=videos, weight=weight, paid_weight=weight)
-            for videos, weight in data.PRIZES[kind]
-        )
-        session.add_all(
-            GamePrize(tier_id=tier.id, videos_count=0, tries_count=tries, weight=w, paid_weight=w)
-            for tries, w in data.TRY_PRIZES.get(kind, ())
-        )
+        if kind == POOL_GAME:
+            await _seed_pool(session, game)
     await session.flush()
+
+
+async def _seed_pool(session: AsyncSession, game: Game) -> None:
+    tier = GameTier(game_id=game.id, level=1, title=data.TIER_TITLE)
+    session.add(tier)
+    await session.flush()
+    session.add_all(
+        GamePrize(tier_id=tier.id, videos_count=videos, weight=weight, paid_weight=weight)
+        for videos, weight in data.PRIZES
+    )
+    session.add_all(
+        GamePrize(tier_id=tier.id, videos_count=0, tries_count=tries, weight=w, paid_weight=w)
+        for tries, w in data.TRY_PRIZES
+    )
 
 
 async def _seed_scenarios(session: AsyncSession) -> None:

@@ -45,7 +45,7 @@ async def open_wheel(
         game = await uow.games.game_by_kind("wheel")
         assert game is not None
         game.enabled = True
-        tier = await uow.games.main_tier(game.id)
+        tier = await uow.games.main_tier()
         for old in await uow.games.prizes(tier.id):
             await uow.games.delete_prize(old.id)
         for count, weight in prizes:

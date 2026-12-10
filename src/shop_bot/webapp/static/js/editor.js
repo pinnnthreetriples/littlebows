@@ -1,6 +1,8 @@
-// The owner's editor (✏️ mode, admins only): every game's sectors with their chances, the price
-// of a try, the reminder (switch and hour), the streak's bonus try and the newbies' scenarios (scenarios.js). Every change goes to /api/admin/*, which answers with the game as it
-// is now; the page and the wheel are drawn from that answer. Texts are Russian: it is the owner's.
+// The owner's editor (✏️ mode, admins only): the one prize pool every game draws from with its
+// chances, the games' switches, the price of a try, the reminder (switch and hour), the streak's
+// bonus try and the newbies' scenarios (scenarios.js). Every change goes to /api/admin/*, which
+// answers with what it changed (the game or the pool) as it is now; the page and the wheel are
+// drawn from that answer. Texts are Russian: it is the owner's.
 import * as api from './api.js';
 import * as wheel from './games/wheel.js';
 import { $, esc, setHtml, rar } from './ui.js';
@@ -19,24 +21,29 @@ const row = (p, i, last) => `<div class="er" data-p="${p.id}" role="button" tabi
   + `<button class="mv" data-mv="down" aria-label="Ниже"${last ? ' disabled' : ''}>↓</button></div>`;
 
 // What one free try gives with the won tries it chains into (services/games/economics.py).
-const chain = game => game.endless
+const chain = pool => pool.endless
   ? '<p class="hint nx">⚠️ Попытка в среднем выигрывает не меньше одной попытки: цепочка выигранных попыток не кончается. Уменьшите вес призов-попыток.</p>'
-  : game.tries_per_play > 0
-    ? `<p class="em">С выигранными попытками бесплатная попытка даёт: <b>${game.per_free_try.toFixed(2)}</b> видео, без учёта ограничений</p>`
+  : pool.tries_per_play > 0
+    ? `<p class="em">С выигранными попытками бесплатная попытка даёт: <b>${pool.per_free_try.toFixed(2)}</b> видео, без учёта ограничений</p>`
     : '';
+
+// The prizes of every game: one list, the wheel shows it as sectors.
+const poolCard = (pool, anyOn) => '<section class="ec" id="pool"><div class="eh"><h3>🎁 Призы игр</h3></div>'
+  + '<p class="hint nx">Общие для всех игр: колесо, сапёр и кости разыгрывают эти призы с этими шансами.</p>'
+  + `<p class="em">В среднем за попытку: <b>${pool.average.toFixed(2)}</b> видео, без учёта ограничений · секторов: ${pool.prizes.length}</p>`
+  + `<p class="em">За купленную попытку: <b>${pool.paid_average.toFixed(2)}</b> видео</p>`
+  + chain(pool)
+  + (anyOn && !pool.playable ? '<p class="hint nx">Игроки сейчас игры не видят: в архиве мало видео.</p>' : '')
+  + '<div class="ed-wheel"></div>'
+  + `<div class="el">${pool.prizes.map((p, i) => row(p, i, i === pool.prizes.length - 1)).join('')}</div>`
+  + '<button class="btn btn-secondary" data-add>➕ Сектор</button></section>';
 
 const gameCard = game => `<section class="ec" data-g="${game.id}"><div class="eh"><h3>${ICONS[game.kind] || ''} ${esc(game.title)}</h3>`
   + `<button class="sw-row" data-en role="switch" aria-checked="${game.enabled}" aria-label="Игра включена"><i class="sw${game.enabled ? ' on' : ''}"></i></button></div>`
-  + `<p class="em">В среднем за попытку: <b>${game.average.toFixed(2)}</b> видео, без учёта ограничений · секторов: ${game.prizes.length}</p>`
   + (game.week_plays
     ? `<p class="em">На деле за 7 дней: <b>${(game.week_videos / game.week_plays).toFixed(2)}</b> видео за бесплатную или выигранную игру (${game.week_videos} за ${game.week_plays})</p>`
     : '<p class="em">За 7 дней бесплатных и выигранных игр не было</p>')
-  + `<p class="em">За купленную попытку: <b>${game.paid_average.toFixed(2)}</b> видео</p>`
-  + chain(game)
-  + (game.enabled && !game.playable ? '<p class="hint nx">Игроки сейчас игру не видят: в архиве мало видео.</p>' : '')
-  + (game.kind === 'wheel' ? '<div class="ed-wheel"></div>' : '')
-  + `<div class="el">${game.prizes.map((p, i) => row(p, i, i === game.prizes.length - 1)).join('')}</div>`
-  + `<button class="btn btn-secondary" data-add>➕ ${game.kind === 'wheel' ? 'Сектор' : 'Приз'}</button></section>`;
+  + '</section>';
 
 const settingsCard = E => '<section class="ec"><div class="eh"><h3>Попытки</h3></div>'
   + '<div class="two"><label class="fld">Цена в ⭐ Stars'
@@ -81,31 +88,31 @@ export async function mount(el, onChange) {
   const save = job => job().then(apply);
   const scn = scenarios({ save, fail });
 
-  function edit(game, prize) {
+  function edit(prize) {
     openSheet({
-      game,
+      pool: E.pool,
       prize,
       onSave: body => {
         if (prize && !Object.keys(body).length) return Promise.resolve();
-        return save(() => (prize ? api.admin.editPrize(prize.id, body) : api.admin.addPrize(game.id, body)));
+        return save(() => (prize ? api.admin.editPrize(prize.id, body) : api.admin.addPrize(body)));
       },
       onDelete: () => save(() => api.admin.deletePrize(prize.id)),
     });
   }
 
   function mountWheels() {
-    E.games.filter(x => x.kind === 'wheel' && x.prizes.length).forEach(game => {
-      const box = $(`[data-g="${game.id}"] .ed-wheel`, el);
-      const ctx = { game, tier: () => game, hint() {}, onPick: i => edit(game, game.prizes[i]) };
-      Promise.resolve(wheel.mount(box, ctx)).then(m => { if (dead) m.destroy(); else wheels.push(m); });
-    });
+    const pool = E.pool;
+    if (!pool.prizes.length) return;
+    const ctx = { game: pool, tier: () => pool, hint() {}, onPick: i => edit(pool.prizes[i]) };
+    Promise.resolve(wheel.mount($('#pool .ed-wheel', el), ctx)).then(m => { if (dead) m.destroy(); else wheels.push(m); });
   }
 
   function draw() {
     const top = el.scrollTop;
     killWheels();
     setHtml(el, '<h2 class="h1">Редактор</h2><p class="sub">Нажмите на сектор, чтобы изменить его. Игроки увидят правки сразу.</p>'
-      + settingsCard(E) + limitsCard(E) + '<section class="ec" id="scn"></section>' + E.games.map(gameCard).join(''));
+      + settingsCard(E) + limitsCard(E) + '<section class="ec" id="scn"></section>'
+      + poolCard(E.pool, E.games.some(x => x.enabled)) + E.games.map(gameCard).join(''));
     scn.render($('#scn', el), E.scenarios);
     mountWheels();
     mountSelect($('#ep-h', el), {
@@ -118,7 +125,8 @@ export async function mount(el, onChange) {
   const onClick = e => {
     if (!E || scn.click(e)) return;
     const card = e.target.closest('[data-g]'), game = card && gameOf(+card.dataset.g);
-    const mv = e.target.closest('[data-mv]'), line = e.target.closest('[data-p]');
+    const inPool = e.target.closest('#pool');
+    const mv = inPool && e.target.closest('[data-mv]'), line = inPool && e.target.closest('[data-p]');
     if (e.target.closest('#ep-save')) save(() => api.admin.settings({
       price_stars: Number($('#ep-s', el).value), price_cents: Math.round(Number($('#ep-c', el).value) * 100),
     })).then(() => toast('Цена сохранена')).catch(fail);
@@ -126,11 +134,10 @@ export async function mount(el, onChange) {
       LIMITS.map(([key]) => [key, Number($(`#el-${key}`, el).value)])))).then(() => toast('Лимиты сохранены')).catch(fail);
     else if (e.target.closest('#ep-rem')) save(() => api.admin.settings({ reminder_enabled: !E.reminder_enabled })).catch(fail);
     else if (e.target.closest('#ep-str')) save(() => api.admin.settings({ streak_enabled: !E.streak_enabled })).catch(fail);
-    else if (!game) return;
-    else if (e.target.closest('[data-en]')) save(() => api.admin.setEnabled(game.id, !game.enabled)).catch(fail);
-    else if (e.target.closest('[data-add]')) edit(game, null);
+    else if (game && e.target.closest('[data-en]')) save(() => api.admin.setEnabled(game.id, !game.enabled)).catch(fail);
+    else if (inPool && e.target.closest('[data-add]')) edit(null);
     else if (mv) save(() => api.admin.movePrize(+line.dataset.p, mv.dataset.mv)).catch(fail);
-    else if (line) edit(game, game.prizes.find(p => p.id === +line.dataset.p));
+    else if (line) edit(E.pool.prizes.find(p => p.id === +line.dataset.p));
   };
   const onInput = e => scn.input(e);
   el.addEventListener('click', onClick);

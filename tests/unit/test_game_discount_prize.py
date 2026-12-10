@@ -120,18 +120,17 @@ def test_discord_tells_about_a_won_discount() -> None:
 
 async def test_the_editor_makes_a_prize_a_discount_and_back(uow: Uow) -> None:
     game_id, tier_id = await _setup(uow, prizes=((2, 1), (0, 5)))
-    game = await editor.game_of(uow, game_id)
-    prize = await editor.add_prize(uow, game, 0, 8, discount=25)
+    prize = await editor.add_prize(uow, 0, 8, discount=25)
     assert (prize.videos_count, prize.tries_count, prize.discount_pct) == (0, 0, 25)
     assert prize.paid_weight == 8
-    await editor.edit_prize(uow, game, prize, weight=3, paid_weight=1)
+    await editor.edit_prize(uow, prize, weight=3, paid_weight=1)
     assert (prize.discount_pct, prize.weight, prize.paid_weight) == (25, 3, 1)
-    await editor.edit_prize(uow, game, prize, discount=50)
+    await editor.edit_prize(uow, prize, discount=50)
     assert prize.discount_pct == 50
-    await editor.edit_prize(uow, game, prize, tries=1)  # another kind alone: the discount goes
+    await editor.edit_prize(uow, prize, tries=1)  # another kind alone: the discount goes
     assert (prize.tries_count, prize.discount_pct) == (1, 0)
-    await editor.edit_prize(uow, game, prize, discount=10)
-    await editor.edit_prize(uow, game, prize, videos=0, tries=0, discount=0)  # «0»: empty
+    await editor.edit_prize(uow, prize, discount=10)
+    await editor.edit_prize(uow, prize, videos=0, tries=0, discount=0)  # «0»: empty
     assert prize.empty
     moved = [p.id for p in await uow.games.prizes(tier_id)]
     assert prize.id in moved
@@ -150,21 +149,19 @@ async def test_the_editor_refuses_two_kinds_and_a_percent_out_of_range(
     uow: Uow, videos: int, tries: int, discount: int, said: str
 ) -> None:
     game_id, tier_id = await _setup(uow)
-    game = await editor.game_of(uow, game_id)
     with pytest.raises(Notice, match=said[:20]):
-        await editor.add_prize(uow, game, videos, 5, tries=tries, discount=discount)
+        await editor.add_prize(uow, videos, 5, tries=tries, discount=discount)
     [only] = await uow.games.prizes(tier_id)
     with pytest.raises(Notice, match=said[:20]):
-        await editor.edit_prize(uow, game, only, videos=videos, tries=tries, discount=discount)
+        await editor.edit_prize(uow, only, videos=videos, tries=tries, discount=discount)
     assert (only.videos_count, only.discount_pct) == (2, 0)
 
 
 async def test_an_enabled_game_keeps_its_empty_prize_and_its_videos(uow: Uow) -> None:
     game_id, tier_id = await _setup(uow, prizes=((2, 1), (0, 5)))
-    game = await editor.game_of(uow, game_id)
     video, empty = await uow.games.prizes(tier_id)
     with pytest.raises(Notice, match="пустой приз"):
-        await editor.edit_prize(uow, game, empty, discount=25)
+        await editor.edit_prize(uow, empty, discount=25)
     with pytest.raises(Notice, match="приз с видео"):
-        await editor.edit_prize(uow, game, video, discount=25)
+        await editor.edit_prize(uow, video, discount=25)
     assert (empty.discount_pct, video.discount_pct) == (0, 0)

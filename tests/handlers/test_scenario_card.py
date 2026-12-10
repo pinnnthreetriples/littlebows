@@ -104,7 +104,7 @@ async def test_a_new_scenario_and_the_switch_with_no_prize(
         for game in await uow.games.games():
             if game.kind == "wheel":
                 game.enabled = True
-                for p in await uow.games.prizes((await uow.games.main_tier(game.id)).id):
+                for p in await uow.games.prizes((await uow.games.main_tier()).id):
                     if p.tries_count == 1:
                         p.weight = 0  # shown at 0%: never forced
         await uow.commit()

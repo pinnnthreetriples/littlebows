@@ -62,11 +62,11 @@ export const buyTries = (count, method) => call('POST', '/api/tries/buy', { coun
 export const samples = () => call('GET', '/api/samples');
 
 // The owner's editor (admins only: the server answers 403 to anyone else). A change answers
-// {game} with the game as it is now; the settings answer {tries, reminder_enabled}.
+// {game} or {pool} (the prizes of every game) as it is now; the settings answer {tries, reminder_enabled}.
 export const admin = {
   editor: () => call('GET', '/api/admin/editor'),
   module: () => call('GET', '/api/admin/module'), // {url}: where the editor's code is imported from
-  addPrize: (gameId, body) => call('POST', `/api/admin/games/${gameId}/prizes`, body),
+  addPrize: body => call('POST', '/api/admin/prizes', body), // to the prize pool of every game
   setEnabled: (gameId, enabled) => call('PATCH', `/api/admin/games/${gameId}`, { enabled }),
   editPrize: (id, body) => call('PATCH', `/api/admin/prizes/${id}`, body),
   deletePrize: id => call('DELETE', `/api/admin/prizes/${id}`),

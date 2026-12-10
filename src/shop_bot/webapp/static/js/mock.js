@@ -1,27 +1,23 @@
 // The mock server (?mock=1 or no Telegram initData): the same contract as the bot's /api, kept in
-// memory, so the page runs from any static server. Prizes are numbers of videos or a try (`tries`:
-// 1; the third number of a POOLS row marks it); the editor's
-// endpoints work on the same pools, so an edit changes the wheel at once.
+// memory, so the page runs from any static server. Prizes are numbers of videos, tries (the third
+// number of a POOL row) or a discount (the fourth); every game shares the one pool, and the
+// editor's endpoints work on it, so an edit changes every game at once.
 import { ApiError } from './errors.js';
 import { problem } from './scenarios.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const POOLS = {
-  wheel: [[0, 28], [1, 5], [0, 50, 1], [0, 5, 3], [0, 8, 0, 25], [0, 3, 0, 50], [5, 1]],
-  dice: [[0, 45], [0, 5, 1], [1, 30], [2, 12], [3, 5], [5, 2], [10, 1]],
-  mines: [[0, 50], [0, 5, 1], [1, 32], [3, 11], [10, 2]],
-};
+const POOL = [[0, 28], [1, 5], [0, 50, 1], [0, 5, 3], [0, 8, 0, 25], [0, 3, 0, 50], [5, 1]];
 const KINDS = [['wheel', 'Колесо фортуны'], ['dice', 'Кости'], ['mines', 'Сапёр']];
 const SUM_RANGE = [[2, 6], [7, 8], [9, 10], [11, 12]];
 const nameOf = (v, tries = 0, discount = 0) => (discount ? 'Скидка ' + discount + '%' : v ? v + ' видео' : tries > 1 ? '🎟 Попытки ×' + tries : tries ? '🎟 Попытка' : 'Пусто');
 const bad = message => new ApiError(400, { error: 'notice', message });
 
 let pid = 1;
+const PRIZES = POOL.map(([videos, weight, tries = 0, discount = 0]) => ({ id: pid++, videos, tries, discount, weight, paid_weight: weight, title: null }));
 const M = {
-  games: KINDS.map(([kind, title], i) => ({
-    id: i + 1, kind, title, enabled: true, free: true,
-    prizes: POOLS[kind].map(([videos, weight, tries = 0, discount = 0]) => ({ id: pid++, videos, tries, discount, weight, paid_weight: weight, title: null })),
-  })),
+  // every game holds the same array: the pool
+  games: KINDS.map(([kind, title], i) => ({ id: i + 1, kind, title, enabled: true, free: true, prizes: PRIZES })),
+  pool: { prizes: PRIZES },
   seen: new Map(), tries: 2, reminder: true, hour: 11, streak: true, stars: 25, cents: 50,
   limits: { week_video_cap: 1, day_bonus_cap: 3, week_video_budget: 20 },
   scenarios: [
@@ -128,24 +124,26 @@ const averages = g => {
   const pq = paid ? g.prizes.reduce((s, p) => s + p.paid_weight * p.videos, 0) / paid : 0;
   return { average: q, tries_per_play: m, per_free_try: m < 1 ? q / (1 - m) : null, endless: m >= 1, paid_average: pq };
 };
-const gameJson = g => ({
-  id: g.id, kind: g.kind, title: g.title, enabled: g.enabled, min_sectors: g.kind === 'wheel' ? 2 : 1,
-  ...averages(g), stock: 1000, playable: true, week_plays: 0, week_videos: 0,
-  prizes: g.prizes.map(p => { const j = prizeJson(g, p); delete j.price_cents; j.active = true; j.paid_weight = p.paid_weight; return j; }),
+const gameJson = g => ({ id: g.id, kind: g.kind, title: g.title, enabled: g.enabled, week_plays: 0, week_videos: 0 });
+const poolJson = () => ({
+  min_sectors: 2, ...averages(M.pool), stock: 1000, playable: true,
+  prizes: M.pool.prizes.map(p => { const j = prizeJson(M.pool, p); delete j.price_cents; j.active = true; j.paid_weight = p.paid_weight; return j; }),
 });
 const editorJson = () => ({
-  games: M.games.map(gameJson), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder, reminder_hour: M.hour, streak_enabled: M.streak,
+  games: M.games.map(gameJson), pool: poolJson(), tries: { price_stars: M.stars, price_cents: M.cents }, reminder_enabled: M.reminder, reminder_hour: M.hour, streak_enabled: M.streak,
   limits: { ...M.limits }, scenarios: scenariosJson(),
 });
-const playable = g => g.prizes.some(p => p.videos > 0) && g.prizes.some(p => !p.videos && !p.tries && !p.discount);
+const playable = () => M.pool.prizes.some(p => p.videos > 0) && M.pool.prizes.some(p => !p.videos && !p.tries && !p.discount);
+const anyOn = () => M.games.some(g => g.enabled);
 const ONE_KIND = 'Приз даёт или видео, или попытку, или скидку — что-то одно.';
 const range = (v, lo, hi, label) => {
   if (!Number.isInteger(v) || v < lo || v > hi) throw bad(`${label}: целое число от ${lo} до ${hi}.`);
   return v;
 };
 const findPrize = id => {
-  for (const g of M.games) { const p = g.prizes.find(x => x.id === id); if (p) return [g, p]; }
-  throw bad('Приз не найден.');
+  const p = M.pool.prizes.find(x => x.id === id);
+  if (!p) throw bad('Приз не найден.');
+  return p;
 };
 const cleanTitle = t => {
   if (t == null) return null;
@@ -153,7 +151,7 @@ const cleanTitle = t => {
   return t.trim() || null;
 };
 
-function editPrize(g, p, b) {
+function editPrize(p, b) {
   const keep = { ...p };
   if ('videos' in b) p.videos = range(b.videos, 0, 100, 'Видео');
   if ('tries' in b) p.tries = range(b.tries, 0, 100, 'Попытка');
@@ -165,7 +163,7 @@ function editPrize(g, p, b) {
   if ('weight' in b) p.weight = range(b.weight, 1, 100, 'Вес');
   if ('paid_weight' in b) p.paid_weight = range(b.paid_weight, 0, 100, 'Вес для купленных попыток');
   if ('title' in b) p.title = cleanTitle(b.title);
-  if (g.enabled && !playable(g)) { Object.assign(p, keep); throw bad('Нельзя: в включённой игре должен остаться приз с видео и пустой приз.'); }
+  if (anyOn() && !playable()) { Object.assign(p, keep); throw bad('Нельзя: в включённой игре должен остаться приз с видео и пустой приз.'); }
 }
 
 // The newbies' scenarios as services/games/scenario_rules.py edits them.
@@ -174,9 +172,9 @@ const checked = (title, steps) => {
   const found = Array.isArray(steps) && typeof title === 'string' ? problem(title, steps) : 'Некорректный запрос.';
   if (found) throw bad(found);
 };
-const missing = steps => M.games.filter(g => g.enabled && g.kind !== 'dice').map(g => [1, 3]
-  .filter(n => steps.includes(n === 1 ? 'try1' : 'try3') && !g.prizes.some(p => p.tries === n && !p.videos && p.weight > 0))
-  .map(n => `Нельзя включить: в игре «${g.title}» нет приза «${nameOf(0, n)}».`)[0]).find(Boolean);
+const missing = steps => (anyOn() ? [1, 3] : [])
+  .filter(n => steps.includes(n === 1 ? 'try1' : 'try3') && !M.pool.prizes.some(p => p.tries === n && !p.videos && p.weight > 0))
+  .map(n => `Нельзя включить: в призах игр нет приза «${nameOf(0, n)}».`)[0];
 function scenarioCall(method, path, b) {
   if (path === '/api/admin/scenarios') {
     checked(b.title, b.steps);
@@ -202,33 +200,31 @@ function scenarioCall(method, path, b) {
 
 function editorCall(method, path, b) {
   if (path.startsWith('/api/admin/scenarios')) return scenarioCall(method, path, b);
-  let m = path.match(/^\/api\/admin\/games\/(\d+)\/prizes$/);
-  if (m) {
-    const g = M.games.find(x => x.id === +m[1]);
+  let m;
+  if (path === '/api/admin/prizes') {
     const prize = { id: pid++, videos: range(b.videos, 0, 100, 'Видео'), tries: range(b.tries || 0, 0, 100, 'Попытка'), discount: range(b.discount || 0, 0, 90, 'Скидка'), weight: range(b.weight, 1, 100, 'Вес'), title: cleanTitle(b.title) };
     prize.paid_weight = 'paid_weight' in b ? range(b.paid_weight, 0, 100, 'Вес для купленных попыток') : prize.weight;
     if (!!prize.videos + !!prize.tries + !!prize.discount > 1) throw bad(ONE_KIND);
-    g.prizes.push(prize);
-    return { game: gameJson(g) };
+    M.pool.prizes.push(prize);
+    return { pool: poolJson() };
   }
   if ((m = path.match(/^\/api\/admin\/games\/(\d+)$/))) {
     const g = M.games.find(x => x.id === +m[1]);
-    if (b.enabled && !playable(g)) throw bad('Нельзя включить: добавьте хотя бы один приз с видео.');
+    if (b.enabled && !playable()) throw bad('Нельзя включить: добавьте хотя бы один приз с видео.');
     g.enabled = b.enabled;
     return { game: gameJson(g) };
   }
   if ((m = path.match(/^\/api\/admin\/prizes\/(\d+)(\/move)?$/))) {
-    const [g, p] = findPrize(+m[1]);
+    const p = findPrize(+m[1]), L = M.pool.prizes;
     if (m[2]) {
-      const i = g.prizes.indexOf(p), j = i + (b.direction === 'up' ? -1 : 1);
-      if (g.prizes[j]) [g.prizes[i], g.prizes[j]] = [g.prizes[j], g.prizes[i]];
+      const i = L.indexOf(p), j = i + (b.direction === 'up' ? -1 : 1);
+      if (L[j]) [L[i], L[j]] = [L[j], L[i]];
     } else if (method === 'DELETE') {
-      const least = g.kind === 'wheel' ? 2 : 1;
-      if (g.prizes.length <= least) throw bad(`Нельзя: в игре должно остаться не меньше ${least} призов.`);
-      g.prizes.splice(g.prizes.indexOf(p), 1);
-      if (g.enabled && !playable(g)) { g.prizes.push(p); throw bad('Нельзя: в включённой игре должен остаться приз с видео и пустой приз.'); }
-    } else editPrize(g, p, b);
-    return { game: gameJson(g) };
+      if (L.length <= 2) throw bad('Нельзя: в играх должно остаться не меньше 2 призов.');
+      L.splice(L.indexOf(p), 1);
+      if (anyOn() && !playable()) { L.push(p); throw bad('Нельзя: в включённой игре должен остаться приз с видео и пустой приз.'); }
+    } else editPrize(p, b);
+    return { pool: poolJson() };
   }
   if (path === '/api/admin/settings') {
     if ('price_stars' in b) M.stars = range(b.price_stars, 1, 100000, 'Цена в Stars');

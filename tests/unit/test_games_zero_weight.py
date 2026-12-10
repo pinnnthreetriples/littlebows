@@ -21,25 +21,25 @@ async def _game(uow: Uow):
 async def test_a_new_prize_of_weight_0_cannot_have_a_weight_for_bought_tries(uow: Uow) -> None:
     game, _ = await _game(uow)
     with pytest.raises(Notice, match="вес 0"):
-        await editor.add_prize(uow, game, 1, 0, paid_weight=5)
-    added = await editor.add_prize(uow, game, 1, 0)  # without one: 0 like the weight
+        await editor.add_prize(uow, 1, 0, paid_weight=5)
+    added = await editor.add_prize(uow, 1, 0)  # without one: 0 like the weight
     assert added.paid_weight == 0
 
 
 async def test_a_prize_of_weight_0_keeps_0_for_bought_tries(uow: Uow) -> None:
     game, hidden = await _game(uow)
     with pytest.raises(Notice, match="вес 0"):
-        await editor.edit_prize(uow, game, hidden, paid_weight=5)
+        await editor.edit_prize(uow, hidden, paid_weight=5)
     assert hidden.paid_weight == 0
-    await editor.edit_prize(uow, game, hidden, weight=5, paid_weight=7)  # shown again: allowed
+    await editor.edit_prize(uow, hidden, weight=5, paid_weight=7)  # shown again: allowed
     assert (hidden.weight, hidden.paid_weight) == (5, 7)
     with pytest.raises(Notice, match="вес 0"):
-        await editor.edit_prize(uow, game, hidden, weight=0)
+        await editor.edit_prize(uow, hidden, weight=0)
     assert hidden.weight == 5
 
 
 async def test_a_shown_prize_may_have_0_for_bought_tries(uow: Uow) -> None:
     game, _ = await _game(uow)
-    prize = await editor.add_prize(uow, game, 4, 10, paid_weight=0)
-    await editor.edit_prize(uow, game, prize, paid_weight=0)
+    prize = await editor.add_prize(uow, 4, 10, paid_weight=0)
+    await editor.edit_prize(uow, prize, paid_weight=0)
     assert (prize.weight, prize.paid_weight) == (10, 0)

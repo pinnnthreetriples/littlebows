@@ -13,7 +13,7 @@ from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import PLAYER, auth, open_game
-from tests.webapp.test_admin import _error, _fill_archive, _send, _wheel
+from tests.webapp.test_admin import _error, _fill_archive, _send
 
 
 async def _game(maker: async_sessionmaker, percent: int = 25) -> int:
@@ -116,14 +116,13 @@ async def test_the_owner_makes_a_sector_a_discount_in_the_editor(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _fill_archive(sessionmaker)
-    wheel = await _wheel(web)
-    path = f"/api/admin/games/{wheel['id']}/prizes"
-    made = (await _send(web, "POST", path, {"videos": 0, "discount": 25, "weight": 8}))["game"]
+    path = "/api/admin/prizes"
+    made = (await _send(web, "POST", path, {"videos": 0, "discount": 25, "weight": 8}))["pool"]
     new = made["prizes"][-1]
     assert (new["discount"], new["videos"], new["tries"], new["name"]) == (25, 0, 0, "Скидка 25%")
     assert (new["weight"], new["paid_weight"]) == (8, 8)
     one = f"/api/admin/prizes/{new['id']}"
-    changed = (await _send(web, "PATCH", one, {"discount": 50, "paid_weight": 1}))["game"]
+    changed = (await _send(web, "PATCH", one, {"discount": 50, "paid_weight": 1}))["pool"]
     assert [
         (p["discount"], p["paid_weight"]) for p in changed["prizes"] if p["id"] == new["id"]
     ] == [(50, 1)]
@@ -132,5 +131,5 @@ async def test_the_owner_makes_a_sector_a_discount_in_the_editor(
     assert "что-то одно" in await _error(
         web, "POST", path, {"videos": 1, "discount": 5, "weight": 1}
     )
-    emptied = (await _send(web, "PATCH", one, {"discount": 0}))["game"]
+    emptied = (await _send(web, "PATCH", one, {"discount": 0}))["pool"]
     assert [p["name"] for p in emptied["prizes"] if p["id"] == new["id"]] == ["Пусто"]

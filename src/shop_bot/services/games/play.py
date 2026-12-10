@@ -123,15 +123,13 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
     )
 
 
-async def _tier(uow: Uow, game: Game, tier_id: int | None, user_id: int) -> tuple[GameTier, Pool]:
-    """The pool to draw from: the asked tier, else the game's first one with something to win."""
-    if tier_id is None:
-        tiers = await uow.games.tiers(game.id, only_enabled=True)
-    else:
-        tier = await uow.games.tier(tier_id)
-        if tier is None or tier.game_id != game.id or not tier.enabled:
+async def _tier(uow: Uow, tier_id: int | None, user_id: int) -> tuple[GameTier, Pool]:
+    """The pool to draw from: every game's (GameRepo.tiers); an asked tier must be it."""
+    tiers = await uow.games.tiers(only_enabled=True)
+    if tier_id is not None:
+        tiers = [tier for tier in tiers if tier.id == tier_id]
+        if not tiers:
             raise _unavailable()
-        tiers = [tier]
     for tier in tiers:
         pool = await load_pool(uow, tier.id, user_id)
         if pool.worth_playing():
@@ -205,7 +203,7 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     if game is None or not game.enabled or user is None:
         raise _unavailable()
     await uow.refresh(user)
-    tier, pool = await _tier(uow, game, request.tier_id, request.user_id)
+    tier, pool = await _tier(uow, request.tier_id, request.user_id)
     day = day_of(request.now)
     free = not await uow.games.has_free_play(user.id, game.id, day)
     source = _source(user, free)
