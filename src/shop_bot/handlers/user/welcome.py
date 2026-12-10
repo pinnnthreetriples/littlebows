@@ -8,7 +8,6 @@ from shop_bot.handlers.user.menu import menu_keyboard
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.games.pool import any_playable
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.identity import is_web_guest
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose, rebind
 
@@ -20,7 +19,7 @@ PLAY_BUTTON = "sys:welcome_play"
 @view("welcome")
 async def welcome_view(ctx: Ctx) -> Rendered:
     user = await ctx.uow.users.get(ctx.user_id)
-    name = user.first_name if user and not is_web_guest(ctx.user_id) else ""  # a guest: no name
+    name = user.first_name if user else ""
     head = t(GREETING, name=name) if name else t(GREETING_ANON)
     url = ctx.config.webapp_url
     playable = bool(url) and await any_playable(ctx.uow, ctx.user_id)
