@@ -12,7 +12,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import play as play_module
-from shop_bot.services.games.limits import Moment
+from shop_bot.services.games.limits import Moment, play_odds
 from shop_bot.services.games.play import NoTries, PlayResult, play
 from shop_bot.services.games.scenarios import set_enabled
 from tests.unit.test_games_roll import seeded
@@ -182,6 +182,24 @@ async def test_the_hidden_limits_neither_stop_the_scenario_nor_count_it(uow: Uow
     assert all(p.capped == "" for p in plays)
     moment = Moment.of(NOW, UTC)
     assert await uow.game_limits.player(USER, moment.week_ago, moment.day_start) == (0, 0)
+
+
+async def test_a_newbies_gift_leaves_the_weeks_budget_to_the_other_players(uow: Uow) -> None:
+    await setup(uow)
+    await uow.settings.set("game_week_video_budget", "1")
+    for n in range(5):
+        await spin(uow, "wheel", f"r{n}", seed=n)  # the scenario ends with the gift video
+    moment = Moment.of(NOW, UTC)
+    assert (await uow.game_limits.videos_by_source(moment.week_start))["bonus"] == 1
+    assert await uow.game_limits.watched_videos(moment.week_start) == 0  # the budget is whole
+    other = USER + 1
+    uow.add(User(id=other))
+    await uow.commit()
+    tier = await uow.games.main_tier()
+    prizes = await uow.games.prizes(tier.id)
+    odds = await play_odds(uow, prizes, other, "free", moment)
+    one_video = [w for p, w in zip(prizes, odds.weights, strict=True) if p.videos_count == 1]
+    assert one_video and all(one_video)  # another player can still win the week's one video
 
 
 async def test_after_the_video_the_player_plays_by_the_usual_rules(uow: Uow) -> None:

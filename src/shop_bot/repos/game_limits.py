@@ -50,9 +50,13 @@ class GameLimitsRepo:
         return int(videos), int(tries)
 
     async def watched_videos(self, since: datetime) -> int:
-        """Videos all the players won by free and won plays since `since`."""
+        """Videos all the players won by free and won plays since `since`: what the week's budget
+        counts. A newbie's scenario gift is outside it, as it is outside the player's own cap, or
+        the gifts alone would spend the budget and leave the other players no video to win."""
         stmt = select(func.coalesce(func.sum(GamePlay.videos_count), 0)).where(
-            GamePlay.created_at >= since, GamePlay.source.in_(WATCHED)
+            GamePlay.created_at >= since,
+            GamePlay.source.in_(WATCHED),
+            GamePlay.scenario_run_id.is_(None),
         )
         return int(await self.session.scalar(stmt) or 0)
 
