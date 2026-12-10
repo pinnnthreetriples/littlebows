@@ -27,6 +27,11 @@ class VideoDeliveryRepo:
                 order.status = "delivering"
         return bool(rows or existing)
 
+    async def queued(self, order_id: int) -> bool:
+        """Whether the order has (or had) videos in the queue to the chat."""
+        stmt = select(VideoDelivery.id).where(VideoDelivery.order_id == order_id).limit(1)
+        return await self.session.scalar(stmt) is not None
+
     async def release(self, order_id: int, now: datetime) -> None:
         await self.session.execute(
             update(VideoDelivery)

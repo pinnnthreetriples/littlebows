@@ -115,6 +115,8 @@
     "Видео: {count}": "Vídeos: {count}",
     "{count} видео из архива магазина": "{count} vídeos do arquivo da loja",
     "Заказ №{id}. Ваши видео:": "Pedido nº {id}. Seus vídeos:",
+    "Заказ №{id}. Ваши видео: {count}": "Pedido nº {id}. Seus vídeos: {count}",
+    "Они в вашем архиве: нажмите на номер видео, и оно придёт в чат.": "Eles estão no seu arquivo: toque no número de um vídeo e ele chega ao chat.",
     "Можно купить от {min} до {max} видео.": "Você pode comprar de {min} a {max} vídeos.",
     "Видео пока нет в наличии. Загляните позже.": "Ainda não há vídeos disponíveis. Volte mais tarde.",
     "Пусто": "Vazio",
