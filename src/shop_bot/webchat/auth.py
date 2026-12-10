@@ -24,6 +24,8 @@ GUESTS_PER_ADDRESS = 20  # new guests from one address per window (a carrier's s
 GUESTS_OVERALL = 600  # new guests from everyone per window
 EMOJI_PER_USER = 300  # custom emoji not yet kept, asked by one user per window
 EMOJI_OVERALL = 3000  # the same from everyone per window: each may be a call to Telegram
+ACTIONS_PER_USER = 300  # messages and button presses of one user per window
+ACTIONS_OVERALL = 30_000  # the same from everyone per window: each runs the bot's handlers
 WHO = web.RequestKey("web_person", User)
 
 
