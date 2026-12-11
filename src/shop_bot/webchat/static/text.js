@@ -1,7 +1,7 @@
 // A message's text with its formatting (bold, links, quotes...), as Telegram's entities say.
 // Offsets count UTF-16 units, which is what JavaScript strings index by.
 
-import { customEmoji } from "./emoji.js";
+import { customEmoji, emojified } from "./emoji.js";
 
 const SCHEMES = ["http:", "https:", "tg:", "mailto:"];
 const BLOCKS = new Set(["PRE", "BLOCKQUOTE"]);
@@ -98,10 +98,12 @@ function build(text, from, to, entities) {
     const entity = rest.shift();
     const inner = inside(entity, rest);
     const end = entity.offset + entity.length;
-    if (entity.offset > at) out.append(text.slice(at, entity.offset));
+    if (entity.offset > at) out.append(...emojified(text.slice(at, entity.offset)));
     const piece = text.slice(entity.offset, end);
     const element = wrapper(entity, piece);
-    const content = build(text, entity.offset, end, inner);
+    const content = entity.type === "custom_emoji" && element
+      ? piece // its own sticker is drawn: the plain emoji meanwhile is not animated
+      : build(text, entity.offset, end, inner);
     if (element) {
       (element.tagName === "PRE" ? element.firstChild : element).append(content);
       out.append(element);
@@ -112,7 +114,7 @@ function build(text, from, to, entities) {
     // A quote or a code block is a line of its own: the line break after it is not one more.
     if (BLOCKS.has(element?.tagName) && text[at] === "\n" && at < to) at += 1;
   }
-  if (at < to) out.append(text.slice(at, to));
+  if (at < to) out.append(...emojified(text.slice(at, to)));
   return out;
 }
 

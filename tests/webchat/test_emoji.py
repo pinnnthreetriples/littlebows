@@ -4,6 +4,7 @@ import asyncio
 import gzip
 import json
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
@@ -82,10 +83,11 @@ def telegram() -> EmojiTelegram:
     return EmojiTelegram()
 
 
-@pytest.fixture
-async def site(
+@asynccontextmanager
+async def served(
     sessionmaker: async_sessionmaker, tmp_path, monkeypatch: pytest.MonkeyPatch, telegram
 ) -> AsyncIterator[TestClient]:
+    """The site, its shop bot talking to `telegram`, a buyer in the database."""
     monkeypatch.setattr(setup, "STORE_URL", f"sqlite+aiosqlite:///{tmp_path / 'web.db'}")
     monkeypatch.setattr(emoji, "CACHE", tmp_path / "web_emoji")
     monkeypatch.setattr(emoji, "GATHER_SECONDS", 0.3)  # requests at once share a call
@@ -99,6 +101,14 @@ async def site(
     async with TestClient(TestServer(app)) as client:
         yield client
     await storage.close()
+
+
+@pytest.fixture
+async def site(
+    sessionmaker: async_sessionmaker, tmp_path, monkeypatch: pytest.MonkeyPatch, telegram
+) -> AsyncIterator[TestClient]:
+    async with served(sessionmaker, tmp_path, monkeypatch, telegram) as client:
+        yield client
 
 
 @pytest.fixture

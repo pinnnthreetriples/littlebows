@@ -1,6 +1,6 @@
 // The chat's messages on the page: bubbles, their pictures and buttons, day labels, scrolling.
 
-import { customEmoji } from "./emoji.js";
+import { customEmoji, emojified } from "./emoji.js";
 import { formatted } from "./text.js";
 import { locale, t } from "./i18n.js";
 
@@ -76,7 +76,8 @@ function media(found, alone) {
 // A button's or a key's label, after its premium icon (if any), as in Telegram.
 export function labelled(spec) {
   const icon = spec.icon ? customEmoji(spec.icon, "bi") : null;
-  return icon ? [icon, spec.text] : [spec.text];
+  const label = emojified(spec.text);
+  return icon ? [icon, ...label] : label;
 }
 
 function buttons(rows) {
@@ -109,7 +110,7 @@ function bubble(id, body) {
     item.className = "msg service";
     const chip = document.createElement("div");
     chip.className = "bubble";
-    chip.textContent = body.text;
+    chip.append(...emojified(body.text || ""));
     item.append(chip);
     return item;
   }

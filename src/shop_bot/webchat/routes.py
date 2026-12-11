@@ -17,10 +17,20 @@ from shop_bot.services.throttle import TOO_OFTEN
 from shop_bot.services.web_access import LINK, BadToken
 from shop_bot.webapp import discord_login
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
+from shop_bot.webchat import animated, files, human
 from shop_bot.webchat import emoji as stickers
-from shop_bot.webchat import files, human
 from shop_bot.webchat.auth import WHO, address, refusal, signed_in
-from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, EMOJI, EMOJI_ASKS, GUESTS, USED
+from shop_bot.webchat.keys import (
+    ACTIONS,
+    ANIMATED,
+    ATTEMPTS,
+    CHAT,
+    DRIVER,
+    EMOJI,
+    EMOJI_ASKS,
+    GUESTS,
+    USED,
+)
 
 STALE = mark("Эта кнопка устарела. Нажмите /start.")
 MAX_DATA = 64  # Telegram's limit for a button's data
@@ -222,6 +232,29 @@ async def emoji(request: web.Request) -> web.StreamResponse:
     return web.FileResponse(path, headers={"Content-Type": stickers.TYPES[path.suffix]})
 
 
+@signed_in
+async def animated_keys(request: web.Request) -> web.Response:
+    """The emoji that have Telegram's animation (animated.py); the page draws only these."""
+    return web.json_response({"keys": await request.app[ANIMATED].keys()})
+
+
+@signed_in
+async def animated_emoji(request: web.Request) -> web.StreamResponse:
+    """An ordinary emoji's animation, by its key; 404 when it has none (the plain emoji stays)."""
+    key = request.match_info["key"]
+    if not animated.valid(key):
+        raise web.HTTPNotFound
+    path = stickers.cached(animated.name_of(key))
+    if path is None:
+        if not request.app[EMOJI_ASKS].allow(str(request[WHO].id)):
+            return refusal(429, "slow")
+        try:
+            path = await request.app[ANIMATED].path(key)
+        except files.Missing as error:
+            raise web.HTTPNotFound from error
+    return web.FileResponse(path, headers={"Content-Type": stickers.TYPES[path.suffix]})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/w/api/hello", hello)
     app.router.add_post("/w/api/guest", guest)
@@ -234,4 +267,6 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/w/api/logout", log_out_all)
     app.router.add_post("/w/api/play", play)
     app.router.add_get("/w/api/emoji/{id}", emoji)
+    app.router.add_get("/w/api/anim", animated_keys)
+    app.router.add_get("/w/api/anim/{key}", animated_emoji)
     app.router.add_get("/w/file/{token}", file)
