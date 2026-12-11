@@ -19,8 +19,8 @@ PRIVATE = (
 )
 NO_STORE = ("/api/", "/owner/", "/auth/", "/w/api/")
 LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/")
-# An emoji's file (custom or animated) never changes; only its user's browser keeps it.
-LASTING = ("/w/api/emoji/", "/w/api/anim/")
+# An emoji's picture (custom or animated) never changes and is the same for everyone.
+LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.
 KEYS = "/w/api/anim"
 MEDIA = ("/media/", "/w/file/")  # signed addresses that expire: a sample, a web chat picture
@@ -86,8 +86,9 @@ async def index(_request: web.Request) -> web.Response:
 async def add_headers(request: web.Request, response: web.StreamResponse) -> None:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.path.startswith(LASTING) and response.status == 200:
-        cache = "private, max-age=31536000, immutable"
+    if request.path.startswith(LASTING):
+        lasting = response.status == 200
+        cache = "public, max-age=31536000, immutable" if lasting else "no-store"
     elif request.path == KEYS and response.status == 200:
         cache = "private, max-age=3600"
     elif request.path.startswith(NO_STORE):

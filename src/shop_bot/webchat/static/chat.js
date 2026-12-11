@@ -1,15 +1,18 @@
 // The web chat page: signing in, then the chat with the bot.
 
 import { Live, call, session } from "./api.js";
-import { emojified } from "./emoji.js";
-import { Feed, labelled } from "./feed.js";
+import { emojified, pictures } from "./emoji.js";
+import { Feed } from "./feed.js";
+import { keyboard, restoreKeyboard, rising, setKeyboard, toggleKeyboard } from "./keyboard.js";
+import * as snapshot from "./snapshot.js";
 import { setLang, t } from "./i18n.js";
 import { safeUrl } from "./text.js";
 import { initGate, showGate } from "./gate.js";
 import { initSheet, openSheet } from "./sheet.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { bot: "", name: "", lang: null, telegram: "", guest: false, keyboard: null, keyboardOpen: true, connected: false };
+const state = { me: null, bot: "", name: "", lang: null, telegram: "", guest: false, connected: false };
+const REVEAL_WAIT = 200; // ms the chat may wait for the emoji pictures in sight before it shows
 
 const feed = new Feed($("feed"), {
   onUnread(count, atBottom) {
@@ -17,6 +20,7 @@ const feed = new Feed($("feed"), {
     $("jump-n").classList.toggle("hidden", count === 0);
     $("jump-n").textContent = String(count);
   },
+  onChange: remember,
 });
 
 const live = new Live({
@@ -53,7 +57,10 @@ function status(text, lively = false) {
 function apply(op, swap = false) {
   if (op.op === "msg") feed.put(op.id, op.body, swap);
   else if (op.op === "del") feed.remove(op.id);
-  else if (op.op === "kb") setKeyboard(op.rows);
+  else if (op.op === "kb") {
+    setKeyboard(op.rows);
+    remember();
+  }
   else if (op.op === "toast") toast(op.text, op.alert);
   else if (op.op === "moved") {
     session.set(op.session); // the guest opened the bot in Telegram: the account is that one now
@@ -76,33 +83,6 @@ function applyAll(ops) {
 
 function empty() {
   $("empty").classList.toggle("hidden", feed.size > 0);
-}
-
-function setKeyboard(rows) {
-  state.keyboard = rows && rows.length ? rows : null;
-  state.keyboardOpen = Boolean(state.keyboard);
-  drawKeyboard();
-}
-
-function drawKeyboard() {
-  const box = $("keyboard");
-  const rows = state.keyboard;
-  $("btn-kb").classList.toggle("hidden", !rows);
-  $("btn-kb").classList.toggle("on", Boolean(rows) && state.keyboardOpen);
-  box.classList.toggle("hidden", !rows || !state.keyboardOpen);
-  box.replaceChildren(...(rows || []).map((row) => {
-    const line = document.createElement("div");
-    line.className = "krow";
-    for (const spec of row) {
-      const key = document.createElement("button");
-      key.type = "button";
-      key.className = `key${spec.style ? ` ${spec.style}` : ""}`;
-      key.append(...labelled(spec));
-      key.dataset.say = spec.text;
-      line.append(key);
-    }
-    return line;
-  }));
 }
 
 async function answer(request) {
@@ -238,8 +218,8 @@ function initComposer() {
     say(value);
   });
   $("btn-kb").addEventListener("click", () => {
-    state.keyboardOpen = !state.keyboardOpen;
-    drawKeyboard();
+    toggleKeyboard();
+    remember();
   });
   $("keyboard").addEventListener("click", (event) => {
     const key = event.target.closest(".key");
@@ -263,27 +243,79 @@ function initComposer() {
   grow();
 }
 
+// What the page shows of the user and the bot: from the server, or from the last visit.
+function applyMe(me) {
+  const title = state.me?.title;
+  state.me = me;
+  state.bot = me.bot;
+  state.name = me.name || t("guest");
+  state.lang = me.lang;
+  state.telegram = me.telegram;
+  state.guest = me.guest;
+  setLang(me.lang);
+  document.title = me.title;
+  if (me.title === title) return;
+  $("title").replaceChildren(...emojified(me.title));
+  $("empty-title").replaceChildren(...emojified(me.title));
+}
+
 async function refresh() {
   const { status: code, data } = await call("me");
   if (code === 401 || code === 403) return signOut(code === 403 ? data.message : t("ended"));
   if (code !== 200) return null;
-  state.bot = data.bot;
-  state.name = data.name || t("guest");
-  state.lang = data.lang;
-  state.telegram = data.telegram;
-  state.guest = data.guest;
-  setLang(data.lang);
-  document.title = data.title;
-  $("title").replaceChildren(...emojified(data.title));
-  $("empty-title").replaceChildren(...emojified(data.title));
-  feed.reset(data.messages);
-  setKeyboard(data.keyboard);
+  const { messages, keyboard: rows, ...me } = data;
+  applyMe(me);
+  feed.sync(messages);
+  setKeyboard(rows, false);
   empty();
   return data;
 }
 
+// The chat is kept for the next reload a moment after it changes, and as the page goes.
+let keeping = 0;
+function remember() {
+  clearTimeout(keeping);
+  keeping = setTimeout(keep, 300);
+}
+
+function keep() {
+  clearTimeout(keeping);
+  if (!state.me || !session.get() || $("app").classList.contains("hidden")) return;
+  const messages = feed.messages(snapshot.KEEP);
+  snapshot.save({ me: state.me, messages, keyboard: keyboard.rows, open: keyboard.open, from: feed.fromBottom() });
+}
+
+// The last visit's chat, drawn before anything is asked; the server's then corrects it.
+function paint(kept) {
+  applyMe(kept.me);
+  feed.reset(kept.messages, kept.from || 0);
+  restoreKeyboard(kept.keyboard, kept.open);
+  empty();
+}
+
+// The chat appears once, whole: laid out and scrolled while unseen, with the emoji pictures in
+// sight drawn (they come from the browser's cache in a moment), then one short fade.
+async function reveal() {
+  const app = $("app");
+  if (!app.classList.contains("hidden")) return;
+  $("gate").classList.add("hidden");
+  app.classList.add("veiled");
+  app.classList.remove("hidden");
+  feed.settle();
+  await pictures(app, REVEAL_WAIT);
+  feed.settle();
+  $("boot").classList.add("hidden");
+  app.classList.remove("veiled");
+  rising();
+}
+
 let offlineSaid = false;
 export async function enter() {
+  const kept = $("app").classList.contains("hidden") ? snapshot.load() : null;
+  if (kept) {
+    paint(kept);
+    reveal();
+  }
   const data = await refresh();
   if (!data) {
     if (!session.get()) return; // signed out
@@ -293,9 +325,7 @@ export async function enter() {
     return;
   }
   offlineSaid = false;
-  $("gate").classList.add("hidden");
-  $("app").classList.remove("hidden");
-  $("boot").classList.add("hidden");
+  reveal();
   live.start();
   if (matchMedia("(hover: hover)").matches) $("text").focus();
 }
@@ -303,6 +333,8 @@ export async function enter() {
 export function signOut(message = "") {
   live.stop();
   state.connected = false;
+  state.me = null;
+  snapshot.forget();
   session.drop();
   $("app").classList.add("hidden");
   $("ov-sheet").classList.add("hidden");
@@ -327,8 +359,10 @@ function init() {
     $("btn-cmd").setAttribute("aria-expanded", "false");
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) live.wake();
+    if (document.hidden) keep();
+    else live.wake();
   });
+  addEventListener("pagehide", keep);
 }
 
 init();

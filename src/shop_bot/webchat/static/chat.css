@@ -130,7 +130,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   mask: url("pattern.svg") 0 0 / 380px repeat; -webkit-mask: url("pattern.svg") 0 0 / 380px repeat; }
 
 .boot { position: fixed; inset: 0; display: grid; place-items: center; }
-.spin { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--accent); border-right-color: transparent; animation: spin 0.8s linear infinite; }
+/* The spinner shows only if the page is slow: a quick start goes from the wallpaper to the chat. */
+.spin { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--accent); border-right-color: transparent; animation: spin 0.8s linear infinite, fade 0.2s 0.4s both; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Sign-in */
@@ -171,7 +172,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 
 /* The chat */
-.app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.app { position: fixed; inset: 0; display: flex; flex-direction: column; transition: opacity 0.12s ease-out; }
+.app.veiled { opacity: 0; transition: none; } /* laid out and scrolled, not yet shown (chat.js reveal) */
 .top { flex: none; display: flex; align-items: center; gap: 12px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0 14px; background: var(--top); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); box-shadow: 0 1px 0 var(--line); z-index: 2; }
 .top .ava { width: 40px; height: 40px; font-size: 18px; }
 .who { flex: 1; min-width: 0; }
@@ -187,7 +189,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 
 .day { position: sticky; top: 6px; z-index: 1; align-self: center; margin: 10px 0 6px; padding: 3px 10px; border-radius: 12px; background: var(--chip); color: #fff; font-size: 14px; font-weight: 500; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
-.msg { display: flex; flex-direction: column; max-width: min(480px, 88%); margin-top: 6px; animation: pop 0.2s ease-out both; }
+.msg { display: flex; flex-direction: column; max-width: min(480px, 88%); margin-top: 6px; }
+.msg.pop { animation: pop 0.2s ease-out both; } /* a message that comes while the chat is open */
 .msg.in { align-self: flex-start; }
 .msg.out { align-self: flex-end; }
 .msg.in + .msg.in, .msg.out + .msg.out { margin-top: 2px; }
@@ -259,17 +262,15 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .rows .row-b:last-child .ib:last-child { border-bottom-right-radius: 15px; }
 
 /* Telegram Premium's custom emoji and the animated ordinary ones (emoji.js): in a text as big as
-   a letter, on a button an icon. An emoji that will be drawn has the sticker's box already, so the
-   line does not move when the sticker fades in over it. */
-.ce, .ae.sized, .ae.drawn { display: inline-block; width: 1.2em; height: 1.2em; line-height: 1.2em; text-align: center; vertical-align: -0.25em; overflow: hidden; }
-.bi { display: inline-block; width: 20px; height: 20px; margin-right: 6px; vertical-align: -5px; }
-.bi:not(.drawn) { display: none; } /* no plain emoji to show meanwhile: the label alone */
-.ce.drawn > *, .ae.drawn > *, .bi > * { display: block; width: 100%; height: 100%; object-fit: contain; }
-.drawn > * > svg { display: block; }
-.ce.drawn, .ae.drawn { position: relative; }
-.drawn > .fresh { animation: fade 0.2s ease-out; }
-.drawn > .was { position: absolute; inset: 0; animation: gone 0.2s ease-out forwards; }
-@keyframes gone { to { opacity: 0; } }
+   a letter, on a button an icon. The box has the picture's size from the start: the plain emoji
+   shows in it until the picture loads, then the picture fades in over it, and the line never
+   moves. An icon has no plain emoji: its box is kept empty until then. */
+.ce, .ae.sized { position: relative; display: inline-block; width: 1.2em; height: 1.2em; line-height: 1.2em; text-align: center; vertical-align: -0.25em; overflow: hidden; }
+.bi { position: relative; display: inline-block; width: 20px; height: 20px; margin-right: 6px; vertical-align: -5px; }
+.pic { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; opacity: 0; transition: opacity 0.12s ease-out; }
+.drawn > .pic { opacity: 1; }
+.g { transition: opacity 0.12s ease-out; }
+.drawn > .g { opacity: 0; }
 
 /* Empty chat */
 .empty { position: absolute; inset: 56px 0 72px; display: grid; place-items: center; padding: 20px; pointer-events: none; }
@@ -287,14 +288,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 textarea { flex: 1; resize: none; border: 0; background: transparent; padding: 13px 8px; max-height: 9.5em; line-height: 1.375; overflow-y: hidden; scrollbar-width: thin; }
 textarea.long { overflow-y: auto; }
 textarea:focus, textarea:focus-visible { outline: none; } /* the field is the rounded bar itself */
-.msg.swap { animation: none; } /* a screen that replaces another: it is just there, as in Telegram */
 textarea::placeholder { color: var(--muted); }
 .send { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--accent-text); flex: none; box-shadow: var(--shadow); transition: transform 0.15s, opacity 0.15s; }
 .send svg { fill: currentColor; stroke: none; width: 22px; height: 22px; margin-left: 2px; }
 .send:disabled { opacity: 0.55; cursor: default; }
 .send:not(:disabled):active { transform: scale(0.92); }
 
-.keyboard { display: grid; gap: 6px; margin-top: 8px; padding: 8px; border-radius: 18px; background: var(--top); box-shadow: var(--shadow); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); max-height: 42vh; overflow-y: auto; animation: rise 0.2s ease-out; }
+.keyboard { display: grid; gap: 6px; margin-top: 8px; padding: 8px; border-radius: 18px; background: var(--top); box-shadow: var(--shadow); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); max-height: 42vh; overflow-y: auto; }
+.keyboard.rise { animation: rise 0.2s ease-out; } /* not while the page opens: keyboard.js */
 .keyboard .krow { display: flex; gap: 6px; }
 .key { flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 12px; background: var(--surface); box-shadow: 0 1px 1px var(--line); font-size: 15px; font-weight: 500; transition: background 0.15s, transform 0.1s; }
 .key:hover { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }

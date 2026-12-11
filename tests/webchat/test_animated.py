@@ -1,10 +1,8 @@
 """Ordinary emoji animated on the site: Telegram's set AnimatedEmojies and, for the emoji it lacks,
-a custom emoji set drawn alike, read through the shop bot, their stickers kept on disk like the
-custom emoji."""
+a custom emoji set drawn alike, read through the shop bot, their stickers drawn and kept on disk
+like the custom emoji."""
 
 import asyncio
-import gzip
-import json
 import logging
 from collections.abc import AsyncIterator
 from typing import Any
@@ -19,12 +17,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.webchat import animated
 from shop_bot.webchat.keys import ANIMATED, EMOJI_ASKS
-from tests.webchat.test_emoji import EmojiTelegram, served
+from tests.webchat.lottie import pulse, tgs
+from tests.webchat.test_emoji import LASTING, EmojiTelegram, frames, served
 from tests.webchat.test_routes import _signed_in
 
 HEART, THUMB, GONE, SLOT, GIFT, BACK = "❤️", "👍", "🙈", "🎰", "🎁", "⬅️"
 FIRST, SECOND = "AnimatedEmojies", "RestrictedEmoji"
-LOTTIE = {"v": "5.5.2", "fr": 60, "w": 512, "h": 512, "layers": []}
 
 
 def _sticker(emoji: str, file_id: str, **kind: bool) -> Sticker:
@@ -64,8 +62,8 @@ class SetTelegram(EmojiTelegram):
 
     refuse: dict[str, Exception]
     files = EmojiTelegram.files | {
-        "heart": gzip.compress(json.dumps(LOTTIE).encode()),
-        "thumb": gzip.compress(json.dumps(LOTTIE | {"nm": "first"}).encode()),
+        "heart": tgs(pulse()),
+        "thumb": tgs(pulse(frames=30)),
         "slot": b"\x1aE\xdf\xa3 webm",
     }
 
@@ -87,8 +85,8 @@ class SetTelegram(EmojiTelegram):
     def sets(self) -> list[str]:
         return [c.name for c in self.calls if isinstance(c, GetStickerSet)]
 
-    def downloads(self) -> int:
-        return sum(isinstance(c, GetFile) for c in self.calls)
+    def downloads(self) -> list[str]:
+        return [c.file_id for c in self.calls if isinstance(c, GetFile)]
 
 
 @pytest.fixture
@@ -119,6 +117,10 @@ def key(emoji: str) -> str:
     return animated.key_of(emoji)
 
 
+def anim(emoji: str) -> str:
+    return f"/w/emoji/anim/{key(emoji)}"
+
+
 def test_a_key_is_the_code_points_without_the_emoji_selector() -> None:
     assert key("❤️") == key("❤") == "2764"
     assert key("👨‍💻") == "1f468-200d-1f4bb"
@@ -143,13 +145,13 @@ async def test_an_emoji_the_first_set_lacks_moves_as_the_next_set_draws_it(
     site, headers, telegram, caplog
 ) -> None:
     with caplog.at_level(logging.INFO, logger=animated.__name__):
-        slot = await site.get(f"/w/api/anim/{key(SLOT)}", headers=headers)
+        slot = await site.get(anim(SLOT))
     assert slot.status == 200 and slot.headers["Content-Type"] == "video/webm"
     assert await slot.read() == b"\x1aE\xdf\xa3 webm"
-    thumb = await site.get(f"/w/api/anim/{key(THUMB)}", headers=headers)
-    assert (await thumb.json())["nm"] == "first"  # AnimatedEmojies' own 👍
+    assert (await site.get(anim(THUMB))).status == 200
+    assert telegram.downloads() == ["slot", "thumb"]  # AnimatedEmojies' own 👍
     for flat in (GIFT, BACK):  # a picture; one repainted in the text's colour
-        assert (await site.get(f"/w/api/anim/{key(flat)}", headers=headers)).status == 404
+        assert (await site.get(anim(flat))).status == 404
     said = [r.getMessage() for r in caplog.records]
     assert f"Animated emoji set {FIRST}: 3 emoji" in said
     assert f"Animated emoji set {SECOND}: 1 emoji" in said
@@ -166,30 +168,29 @@ async def test_a_set_that_cannot_be_read_does_not_stop_the_others(
     assert [r.getMessage().split(":")[0] for r in warned] == [
         f"Animated emoji set {FIRST} not read"
     ]
-    custom = await site.get(f"/w/api/anim/{key(THUMB)}", headers=headers)
+    custom = await site.get(anim(THUMB))
     assert custom.status == 404  # the custom set's 👍 has no file here
 
 
-async def test_an_animation_is_served_unzipped_and_kept(site, headers, telegram) -> None:
-    first, again = await asyncio.gather(
-        *(site.get(f"/w/api/anim/{key(THUMB)}", headers=headers) for _ in range(2))
-    )
-    assert first.headers["Content-Type"] == "application/json"
-    assert first.headers["Cache-Control"] == "private, max-age=31536000, immutable"
-    assert await first.json() == await again.json() == LOTTIE | {"nm": "first"}  # the first 👍
-    heart = await site.get(f"/w/api/anim/{key(HEART)}", headers=headers)
-    assert await heart.json() == LOTTIE
-    assert (await site.get(f"/w/api/anim/{key(THUMB)}", headers=headers)).status == 200
-    assert telegram.downloads() == 2 and telegram.sets() == [FIRST, SECOND]
+async def test_an_animation_is_drawn_once_and_kept(site, telegram) -> None:
+    first, again = await asyncio.gather(*(site.get(anim(THUMB)) for _ in range(2)))
+    for answer in (first, again):
+        assert answer.headers["Content-Type"] == "image/webp"
+        assert answer.headers["Cache-Control"] == LASTING
+        assert frames(await answer.read()) == [40] * 26  # the first 👍: 1 s at 25 frames a second
+    heart = await site.get(anim(HEART))
+    assert len(frames(await heart.read())) == 51
+    assert (await site.get(anim(THUMB))).status == 200
+    assert telegram.downloads() == ["thumb", "heart"] and telegram.sets() == [FIRST, SECOND]
 
 
-async def test_an_emoji_without_animation_keeps_its_plain_look(site, headers, telegram) -> None:
+async def test_an_emoji_without_animation_keeps_its_plain_look(site, telegram) -> None:
     for emoji in ("🦄", GONE, GONE):  # not in the set; in it, but its file cannot be had
-        answer = await site.get(f"/w/api/anim/{key(emoji)}", headers=headers)
+        answer = await site.get(anim(emoji))
         assert answer.status == 404 and answer.headers["Cache-Control"] == "no-store"
-    assert telegram.downloads() == 1  # the failed file is not asked again at once
-    assert (await site.get("/w/api/anim/..%2Fsecret", headers=headers)).status == 404
-    assert (await site.get(f"/w/api/anim/{key(HEART)}")).status == 401
+    assert telegram.downloads() == ["gone"]  # the failed file is not asked again at once
+    assert (await site.get("/w/emoji/anim/..%2Fsecret")).status == 404
+    assert (await site.get("/w/api/anim")).status == 401  # which emoji move: for the chat only
 
 
 async def test_a_set_that_cannot_be_read_leaves_emoji_plain_for_a_while(
@@ -201,7 +202,7 @@ async def test_a_set_that_cannot_be_read_leaves_emoji_plain_for_a_while(
         answer = await site.get("/w/api/anim", headers=headers)
         assert answer.status == 503 and answer.headers["Cache-Control"] == "no-store"
         assert (await answer.json())["keys"] == []
-        assert (await site.get(f"/w/api/anim/{key(HEART)}", headers=headers)).status == 404
+        assert (await site.get(anim(HEART))).status == 404
     assert telegram.sets() == [FIRST, SECOND]
 
 
@@ -213,11 +214,12 @@ async def test_flood_control_is_waited_out(site, headers, telegram) -> None:
     assert telegram.sets() == [FIRST, SECOND, FIRST, SECOND]
 
 
-async def test_asking_for_new_animations_is_limited(site, headers, monkeypatch) -> None:
+async def test_asking_for_new_animations_is_limited_per_address(site, monkeypatch) -> None:
     monkeypatch.setattr(site.app[EMOJI_ASKS], "_per_address", 1)
-    assert (await site.get(f"/w/api/anim/{key(HEART)}", headers=headers)).status == 200
-    assert (await site.get(f"/w/api/anim/{key(THUMB)}", headers=headers)).status == 429
-    assert (await site.get(f"/w/api/anim/{key(HEART)}", headers=headers)).status == 200  # kept
+    assert (await site.get(anim(HEART))).status == 200
+    assert (await site.get(anim(THUMB))).status == 429
+    assert (await site.get(anim(HEART))).status == 200  # kept
+    assert (await site.get(anim(THUMB), headers={"CF-Connecting-IP": "198.51.100.7"})).status == 200
 
 
 async def test_a_set_that_fails_later_keeps_what_it_gave(site, headers, telegram) -> None:

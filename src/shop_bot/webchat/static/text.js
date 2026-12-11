@@ -46,7 +46,7 @@ function wrapper(entity, piece) {
     case "url":
     case "email":
     case "mention": return link(entity, piece);
-    case "custom_emoji": return customEmoji(entity.custom_emoji_id, "ce"); // its emoji meanwhile
+    case "custom_emoji": return customEmoji(entity.custom_emoji_id, "ce", piece); // its emoji meanwhile
     default: return null; // the rest: their plain text is enough
   }
 }
@@ -102,7 +102,7 @@ function build(text, from, to, entities) {
     const piece = text.slice(entity.offset, end);
     const element = wrapper(entity, piece);
     const content = entity.type === "custom_emoji" && element
-      ? piece // its own sticker is drawn: the plain emoji meanwhile is not animated
+      ? "" // its own sticker is drawn, over its plain emoji (customEmoji)
       : build(text, entity.offset, end, inner);
     if (element) {
       (element.tagName === "PRE" ? element.firstChild : element).append(content);

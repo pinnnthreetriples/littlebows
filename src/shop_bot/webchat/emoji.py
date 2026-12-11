@@ -2,8 +2,10 @@
 
 The page asks for an emoji by its id (routes.py); the shop bot finds its sticker
 (getCustomEmojiStickers: the ids asked within a moment share one call), downloads the file once
-and keeps it in data/web_emoji, named by the id and the kind: a WebP picture, a WEBM video or a
-TGS animation. A TGS is gzipped Lottie JSON: it is kept unzipped, for the page's player.
+and keeps it in data/web_emoji, named by the id and the kind: a WebP picture or a WEBM video. A
+TGS animation (gzipped Lottie JSON) is drawn once into an animated WebP (render.py), at most
+RENDERS at a time, in threads; a Lottie kept unzipped by an older version is drawn when it is
+first asked for.
 
 An id Telegram does not know, or a file that failed, is not asked again for a while; when
 Telegram says to wait (flood control), nothing is asked until then."""
@@ -19,13 +21,15 @@ from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRet
 from aiogram.types import Sticker
 from aiohttp import ClientError
 
+from shop_bot.webchat import render
 from shop_bot.webchat.files import Missing
 
 logger = logging.getLogger(__name__)
 
 CACHE = Path("data/web_emoji")
 CACHE_KEEP = 3000  # files; the least recently used go first
-TYPES = {".webp": "image/webp", ".webm": "video/webm", ".json": "application/json"}
+TYPES = {".webp": "image/webp", ".webm": "video/webm"}
+OLD = ".json"  # a Lottie as an older version kept it
 MAX_ID = 20  # digits: an id is a 64-bit number
 BATCH = 200  # ids per getCustomEmojiStickers, Telegram's limit
 GATHER_SECONDS = 0.05  # how long the first id waits for others to share its call
@@ -33,6 +37,7 @@ PARALLEL = 4  # downloads at once
 MAX_FILE = 1024 * 1024  # a custom emoji's file is a few dozen KB
 MAX_LOTTIE = 4 * 1024 * 1024  # unzipped: a TGS that grows past this is refused
 FAILED_SECONDS = 300
+RENDERS = 2  # Lottie drawn at once, each in a thread
 
 
 def valid(emoji_id: str) -> bool:
@@ -40,7 +45,7 @@ def valid(emoji_id: str) -> bool:
 
 
 def cached(emoji_id: str) -> Path | None:
-    for suffix in TYPES:
+    for suffix in (*TYPES, OLD):
         path = CACHE / f"{emoji_id}{suffix}"
         if path.is_file():
             return path
@@ -48,9 +53,7 @@ def cached(emoji_id: str) -> Path | None:
 
 
 def suffix_of(sticker: Sticker) -> str:
-    if sticker.is_animated:
-        return ".json"
-    return ".webm" if sticker.is_video else ".webp"
+    return ".webm" if sticker.is_video else ".webp"  # a TGS is drawn into a WebP
 
 
 def lottie(data: bytes) -> bytes:
@@ -89,12 +92,44 @@ class Emoji:
         self._quiet_until = 0.0
         self._tasks: set[asyncio.Task[None]] = set()
         self._parallel = asyncio.Semaphore(PARALLEL)
+        self._drawing = asyncio.Semaphore(RENDERS)
+        self._redrawn: dict[str, asyncio.Task[Path | None]] = {}
+
+    async def kept(self, name: str) -> Path | None:
+        """The file kept under `name`, ready to serve (an old Lottie is drawn first); None when
+        there is none or it cannot be drawn."""
+        found = cached(name)
+        if found is None or found.suffix != OLD:
+            if found is not None:
+                found.touch()
+            return found
+        task = self._redrawn.get(name)
+        if task is None:
+            task = asyncio.create_task(self._redraw(found))
+            self._redrawn[name] = task
+            task.add_done_callback(lambda _done: self._redrawn.pop(name, None))
+        return await asyncio.shield(task)
+
+    async def _redraw(self, old: Path) -> Path | None:
+        try:
+            data = await self.drawn(old.read_bytes())
+        except (Missing, OSError, ValueError) as error:
+            logger.info("Emoji %s not drawn: %s", old.stem, error)
+            old.unlink(missing_ok=True)  # Telegram's file is asked again, a while later
+            return None
+        path = _keep(old.stem, ".webp", data)
+        old.unlink(missing_ok=True)
+        return path
+
+    async def drawn(self, lottie: bytes) -> bytes:
+        """A Lottie drawn into an animated WebP, in a thread; Missing when it cannot be."""
+        async with self._drawing:
+            return await asyncio.to_thread(render.webp, lottie)
 
     async def path(self, emoji_id: str) -> Path:
         """The emoji's file on this server; Missing when Telegram does not give it."""
-        found = cached(emoji_id)
+        found = await self.kept(emoji_id)
         if found is not None:
-            found.touch()
             return found
         now = time.monotonic()
         if now < self._quiet_until or now < self._failed.get(emoji_id, 0.0):
@@ -163,9 +198,9 @@ class Emoji:
             async with self._parallel:
                 data = await self._download(sticker.file_id)
             if sticker.is_animated:
-                data = lottie(data)
+                data = await self.drawn(lottie(data))
             return _keep(emoji_id, suffix_of(sticker), data)
-        except (Missing, TelegramAPIError, ClientError, OSError) as error:
+        except (Missing, TelegramAPIError, ClientError, OSError, ValueError) as error:
             logger.info("Custom emoji %s not fetched: %s", emoji_id, error)
             return None
 
