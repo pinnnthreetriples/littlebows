@@ -108,9 +108,12 @@ async def test_at_most_per_second(sessionmaker, bot, config, monkeypatch) -> Non
     for user_id in (USER_ID, 2001, 2002):
         await _joined(sessionmaker, 31, user_id)
     await _tick(sessionmaker, bot, config)
-    await _second(sessionmaker, bot, utc_now() + timedelta(seconds=3))
+    # One moment for both calls: two clock reads could fall in different seconds, and then
+    # every timer has a new value to show.
+    at = utc_now() + timedelta(seconds=3)
+    await _second(sessionmaker, bot, at)
     assert len(_edits(bot)) == 2
-    await _second(sessionmaker, bot, utc_now() + timedelta(seconds=3))
+    await _second(sessionmaker, bot, at)
     assert len(_edits(bot)) == 3  # the one left out goes first next second
 
 
