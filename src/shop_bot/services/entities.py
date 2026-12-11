@@ -86,3 +86,12 @@ def join_lines(lines: list[tuple[str, list[MessageEntity]]]) -> tuple[str, list[
         entities += [e.model_copy(update={"offset": e.offset + shift}) for e in line_entities]
         text += line
     return text, entities
+
+
+def name_marks(text: str, name: str) -> list[MessageEntity]:
+    """Bold italic over the first `name` in `text`: a buyer's name in a greeting stands out."""
+    at = text.find(name) if name else -1
+    if at < 0:
+        return []
+    offset, length = utf16_len(text[:at]), utf16_len(name)
+    return [MessageEntity(type=kind, offset=offset, length=length) for kind in ("bold", "italic")]

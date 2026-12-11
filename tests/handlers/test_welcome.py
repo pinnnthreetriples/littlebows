@@ -8,6 +8,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.ui import MENU_NOTE
 from shop_bot.repos.uow import Uow
+from shop_bot.services.entities import utf16_len
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 URL = "https://games.test"
@@ -68,6 +69,19 @@ async def test_a_new_user_sees_the_welcome_with_their_name_after_the_language(
     assert client.buttons() == [PLAY, TO_MENU]
     assert _web_apps(client) == [(PLAY, URL)]
     assert _welcomes(client) == 1
+
+
+async def test_the_name_in_the_greeting_is_bold_italic(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _make_playable(sessionmaker)
+    await _start(client)
+    welcome = next(
+        c for c in client.session.calls if (getattr(c, "text", None) or "").startswith(GREETING)
+    )
+    marks = {(e.type, e.offset, e.length) for e in welcome.entities or []}
+    at = utf16_len("👋 Привет, ")
+    assert {("bold", at, 4), ("italic", at, 4)} <= marks  # «Тест»
 
 
 async def test_the_menu_keyboard_follows_the_welcome_without_a_second_welcome(

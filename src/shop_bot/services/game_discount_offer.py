@@ -30,7 +30,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services import newbie_offer
-from shop_bot.services.entities import load_entities
+from shop_bot.services.entities import load_entities, name_marks
 from shop_bot.services.game_discount import own
 from shop_bot.services.i18n import BASE, mark, screen_body, t, using
 from shop_bot.services.identity import is_discord
@@ -172,6 +172,7 @@ async def discount_screen(
         uow,
         SCREEN,
         head=f"{head}\n\n",
+        head_entities=name_marks(head, name),
         body=body,
         tail=tail,
         slots={SLOT: _rows(deal)},
