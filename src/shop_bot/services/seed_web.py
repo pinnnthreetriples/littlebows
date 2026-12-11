@@ -2,7 +2,19 @@ from shop_bot.services.seed_buttons import b, back
 
 # The web version of the bot (webchat/): the one-time link is the slot's button, a new code
 # comes under the text (handlers/user/web.py). The start-up seed adds it to every database.
+VIDEO_KEY = "web_video"  # in place of a video the site cannot play (services/web_video.py)
 WEB_SCREENS: dict[str, dict] = {
+    VIDEO_KEY: {
+        "title": "Веб-версия: видео ждёт в Telegram",
+        "text": (
+            "🎬 Видео готово!\n\nСмотреть его можно в Telegram: нажмите кнопку ниже, видео уже "
+            "ждёт вас в боте.\n\nБот не открывается? Напишите менеджеру — он пришлёт видео лично."
+        ),
+        "rows": [
+            [b("Открыть", "slot:web_video_open")],
+            [b("✉️ Написать менеджеру", "url:https://t.me/lbwssupport")],
+        ],
+    },
     "web": {
         "title": "Веб-версия",
         "text": (

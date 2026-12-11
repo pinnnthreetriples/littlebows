@@ -5,6 +5,7 @@ from aiohttp import web
 
 from shop_bot.config import Settings
 from shop_bot.services import web_guests
+from shop_bot.webapp.keys import MAKER
 from shop_bot.webchat import page, routes, sockets
 from shop_bot.webchat.auth import (
     EMOJI_OVERALL,
@@ -29,7 +30,7 @@ def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) ->
     token = config.bot_token.get_secret_value()
     store = ChatStore(STORE_URL)
     chat = WebChat(store, Hub(), token)
-    session = WebSession(bot.session, chat)
+    session = WebSession(bot.session, chat, app[MAKER])
     web_bot = WebBot(token, session=session, default=bot.default)
     app[DRIVER], app[CHAT] = Driver(dp, web_bot, chat), chat
     app[ATTEMPTS], app[USED] = Attempts(), UsedLinks()
