@@ -67,11 +67,12 @@ def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) ->
     ahead: list[asyncio.Task[None]] = []
 
     async def start(_app: web.Application) -> None:
-        ahead.append(asyncio.create_task(warm.warm(app[MAKER], app[ANIMATED])))
+        ahead.append(asyncio.create_task(warm.warm(app[MAKER], app[ANIMATED], store)))
 
     async def close(_app: web.Application) -> None:
         for task in ahead:
             task.cancel()
+        await asyncio.gather(*ahead, return_exceptions=True)  # done with the store before it closes
         web_guests.set_web(None)
         ping_legacy.set_site(None)
         await chat.hub.close_all()

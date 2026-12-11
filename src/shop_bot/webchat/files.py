@@ -16,6 +16,8 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile, FSInputFile, InputFile
 
+from shop_bot.webchat.missing import Missing
+
 logger = logging.getLogger(__name__)
 
 UPLOADS = Path("data/web_files")
@@ -27,10 +29,6 @@ URL_SECONDS = 24 * 3600
 URL_STEP = 3600
 UPLOAD_PREFIX = "up:"
 TYPES = {"photo": "image/jpeg", "video": "video/mp4", "animation": "video/mp4"}
-
-
-class Missing(Exception):
-    """The file cannot be shown: unknown, gone or too big for the Bot API."""
 
 
 def ref_of(source: str | InputFile | None) -> str | None:

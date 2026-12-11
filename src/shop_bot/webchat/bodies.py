@@ -134,3 +134,16 @@ def typed(text: str) -> dict[str, Any]:
 def buttons_of(body: dict[str, Any]) -> set[str]:
     """The callback data of the message's buttons: only these can be pressed on it."""
     return {b["data"] for row in body.get("rows") or [] for b in row if "data" in b}
+
+
+def icons_of(rows: list[list[dict[str, Any]]]) -> set[str]:
+    """The custom emoji of buttons' or keys' icons."""
+    return {str(item["icon"]) for row in rows for item in row if item.get("icon")}
+
+
+def emoji_of(body: dict[str, Any]) -> set[str]:
+    """The custom emoji the message shows: in its text and on its buttons."""
+    found = {
+        str(e["custom_emoji_id"]) for e in body.get("entities") or [] if e.get("custom_emoji_id")
+    }
+    return found | icons_of(body.get("rows") or [])

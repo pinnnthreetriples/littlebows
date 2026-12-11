@@ -5,8 +5,9 @@ They are plain addresses for an <img>, asked without a session: a picture never 
 browser keeps it for a year (static_files.py) and a reload draws it at once. The ".webp" lets
 Cloudflare keep them too (it keeps by the extension; a custom emoji that is a WEBM video is
 served as one all the same), and the drawing's version (render.VERSION) changes the address when
-the pictures change. Only a picture this server does not keep yet costs a call to Telegram: those
-are counted per visitor's address (EMOJI_ASKS). An emoji without a picture is 404, and the page
+the pictures change. A custom emoji the bot never showed on the site is 404 at once (store.py):
+nobody can make the server fetch and draw an emoji of their own. Only a picture this server does
+not keep yet costs a call to Telegram: those are counted per visitor's address (EMOJI_ASKS). An emoji without a picture is 404, and the page
 keeps the plain emoji. The old addresses, without version and extension, still answer for a page
 opened before a deploy."""
 
@@ -17,7 +18,7 @@ from aiohttp import web
 from shop_bot.webchat import animated, files, render
 from shop_bot.webchat import emoji as stickers
 from shop_bot.webchat.auth import address, refusal, signed_in
-from shop_bot.webchat.keys import ANIMATED, EMOJI, EMOJI_ASKS
+from shop_bot.webchat.keys import ANIMATED, CHAT, EMOJI, EMOJI_ASKS
 
 
 def _picture(path: Path) -> web.FileResponse:
@@ -25,9 +26,9 @@ def _picture(path: Path) -> web.FileResponse:
 
 
 async def custom_emoji(request: web.Request) -> web.StreamResponse:
-    """A custom emoji's picture or video, by its id."""
+    """A custom emoji's picture or video, by its id: only of an emoji the bot has shown."""
     emoji_id = request.match_info["id"]
-    if not stickers.valid(emoji_id):
+    if not stickers.valid(emoji_id) or not await request.app[CHAT].store.knows(emoji_id):
         raise web.HTTPNotFound
     path = stickers.kept(emoji_id)
     if path is None:

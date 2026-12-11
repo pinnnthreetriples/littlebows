@@ -26,7 +26,7 @@ from shop_bot.main import build_dispatcher
 from shop_bot.webapp.server import build_app
 from shop_bot.webchat import emoji, render, setup
 from shop_bot.webchat.files import Missing
-from shop_bot.webchat.keys import EMOJI_ASKS
+from shop_bot.webchat.keys import CHAT, EMOJI_ASKS
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 from tests.webchat.lottie import pulse, tgs
 from tests.webchat.test_routes import BUYER
@@ -93,9 +93,14 @@ def telegram() -> EmojiTelegram:
 
 @asynccontextmanager
 async def served(
-    sessionmaker: async_sessionmaker, tmp_path, monkeypatch: pytest.MonkeyPatch, telegram
+    sessionmaker: async_sessionmaker,
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    telegram,
+    known: bool = True,
 ) -> AsyncIterator[TestClient]:
-    """The site, its shop bot talking to `telegram`, a buyer in the database."""
+    """The site, its shop bot talking to `telegram`, a buyer in the database; `known`: the bot
+    has shown the test's custom emoji on the site (only such are fetched, store.py)."""
     monkeypatch.setattr(setup, "STORE_URL", f"sqlite+aiosqlite:///{tmp_path / 'web.db'}")
     monkeypatch.setattr(emoji, "CACHE", tmp_path / "web_emoji" / f"v{render.VERSION}")
     monkeypatch.setattr(emoji, "GATHER_SECONDS", 0.3)  # requests at once share a call
@@ -107,6 +112,8 @@ async def served(
     dp = build_dispatcher(config, sessionmaker, storage=storage)
     app = build_app(config, sessionmaker, Bot(TEST_TOKEN, session=telegram), None, dp)
     async with TestClient(TestServer(app)) as client:
+        if known:
+            await client.app[CHAT].store.note_emoji([*EmojiTelegram.stickers, "555", BAD])
         yield client
     await storage.close()
 
