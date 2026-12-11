@@ -2,7 +2,7 @@
 // code typed here.
 
 import { call, session } from "./api.js";
-import { proof, setKey } from "./check.js";
+import { proof, reason, setKey } from "./check.js";
 import { t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -42,20 +42,21 @@ async function submit(event) {
   if (code.length !== 12) return fail("short_code");
   const go = $("gate-go");
   go.disabled = true;
-  await signIn("login", { code, check: await check() }, ERRORS);
+  await signIn("login", { code, ...(await check()) }, ERRORS);
   go.disabled = false;
 }
 
 // The token of «я не робот» for one sign-in; the widget shows under the buttons if it must.
 async function check() {
   await greeted;
-  return proof($("gate-check"));
+  const token = await proof($("gate-check"));
+  return token ? { check: token } : { check: "", why: reason() };
 }
 
 async function start() {
   const go = $("gate-start");
   go.disabled = true;
-  const done = await signIn("guest", { check: await check() }, ERRORS);
+  const done = await signIn("guest", await check(), ERRORS);
   go.disabled = false;
   if (done) await begin();
 }

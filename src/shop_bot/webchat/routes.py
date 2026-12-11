@@ -57,8 +57,8 @@ async def _session_for(request: web.Request, user_id: int) -> web.Response:
 
 
 async def _human(request: web.Request, body: dict[str, Any]) -> bool:
-    token = str(body.get("check") or "")
-    return await human.passed(request.app[CONFIG], token, address(request))
+    token, why = str(body.get("check") or ""), str(body.get("why") or "")
+    return await human.passed(request.app[CONFIG], token, address(request), why)
 
 
 async def login(request: web.Request) -> web.Response:

@@ -223,7 +223,10 @@ async def test_new_guests_from_one_address_are_limited(site: TestClient) -> None
 
 
 async def test_signing_in_asks_for_the_robot_check_when_it_is_set(
-    site: TestClient, site_config: Settings, monkeypatch: pytest.MonkeyPatch
+    site: TestClient,
+    site_config: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     assert (await (await site.get("/w/api/hello")).json())["check"] == ""
     monkeypatch.setattr(site_config, "turnstile_site_key", "site-key")
@@ -232,18 +235,22 @@ async def test_signing_in_asks_for_the_robot_check_when_it_is_set(
 
     async def ask(secret: str, answer: str, address: str) -> dict:
         asked.append((secret, answer, address))
-        return {"success": answer == "good"}
+        return {"success": answer == "good", "error-codes": ["invalid-input-response"]}
 
     monkeypatch.setattr(human, "_ask", ask)
     assert (await (await site.get("/w/api/hello")).json())["check"] == "site-key"
     headers = {"CF-Connecting-IP": "10.2.2.2"}
-    assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 403
+    no_token = {"check": "", "why": "error 600010"}
+    assert (await site.post("/w/api/guest", json=no_token, headers=headers)).status == 403
     assert (await site.post("/w/api/guest", json={"check": "bad"}, headers=headers)).status == 403
     assert (await site.post("/w/api/guest", json={"check": "good"}, headers=headers)).status == 200
     assert (await site.post("/w/api/login", json={"code": "x"}, headers=headers)).status == 403
     wrong_code = {"code": "x", "check": "good"}
     assert (await site.post("/w/api/login", json=wrong_code, headers=headers)).status == 401
     assert asked[0] == ("secret", "bad", "10.2.2.2")
+    refusals = [r.getMessage() for r in caplog.records if "Turnstile" in r.getMessage()]
+    assert any("error 600010" in line for line in refusals)
+    assert any("invalid-input-response" in line for line in refusals)
 
 
 async def test_cloudflare_out_of_reach_does_not_close_the_shop(
