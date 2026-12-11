@@ -38,7 +38,8 @@
     "ping_left_try": "il te reste un essai 🎯",
     "ping_burns": "ta réduction de 50 % expire dans 3 heures ⏳",
     "game_discount": "Valable 24 heures sur n'importe quel nombre de vidéos classiques.\n\n💡 La réduction vaut pour un achat entier. Sur 1 vidéo tu économises {one}, sur {count} vidéos déjà {many}. Prends-en {count} ou plus !",
-    "web": "🌐 Version web\n\nLe même bot dans ton navigateur, sur téléphone ou ordinateur. Achats, archive et jeux sont partagés avec Telegram.\n\nUn code de connexion est utile quand Telegram ne s'ouvre pas : conserve-le."
+    "web": "🌐 Version web\n\nLe même bot dans ton navigateur, sur téléphone ou ordinateur. Achats, archive et jeux sont partagés avec Telegram.\n\nUn code de connexion est utile quand Telegram ne s'ouvre pas : conserve-le.",
+    "web_video": "🎬 Votre vidéo est prête !\n\nVous pouvez la regarder dans Telegram : appuyez sur le bouton ci-dessous, la vidéo vous attend déjà dans le bot.\n\nLe bot ne s'ouvre pas ? Écrivez au manager, il vous enverra la vidéo personnellement."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Retour",

@@ -38,7 +38,8 @@
     "ping_left_try": "hâlâ bir deneme hakkın var 🎯",
     "ping_burns": "%50 indirimin 3 saat sonra bitiyor ⏳",
     "game_discount": "24 saat boyunca istediğin kadar normal videoda geçerli.\n\n💡 İndirim tek bir alışverişin tamamında geçerli. 1 videoda {one}, {count} videoda ise {many} kazandırır. {count} ve üzeri al!",
-    "web": "🌐 Web sürümü\n\nAynı bot tarayıcında, telefonda ve bilgisayarda. Satın alımlar, arşiv ve oyunlar Telegram ile ortak.\n\nGiriş kodu Telegram açılmadığında işe yarar: sakla."
+    "web": "🌐 Web sürümü\n\nAynı bot tarayıcında, telefonda ve bilgisayarda. Satın alımlar, arşiv ve oyunlar Telegram ile ortak.\n\nGiriş kodu Telegram açılmadığında işe yarar: sakla.",
+    "web_video": "🎬 Videonuz hazır!\n\nTelegram'da izleyebilirsiniz: aşağıdaki düğmeye basın, video botta sizi bekliyor.\n\nBot açılmıyor mu? Yöneticiye yazın, videoyu size kişisel olarak gönderir."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
