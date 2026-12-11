@@ -18,7 +18,7 @@ import re
 import time
 from pathlib import Path
 
-from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramRetryAfter
 from aiogram.types import Sticker, StickerSet
 
 from shop_bot.webchat.emoji import FAILED_SECONDS, Emoji, kept
@@ -114,7 +114,9 @@ class Animated:
         if waits:
             self._fresh_until = time.monotonic() + max(waits)
             return
+        lost = False  # a set Telegram could not be reached for: asked again soon
         for name, found in zip(SETS, got, strict=True):
+            lost = lost or isinstance(found, TelegramNetworkError)
             if isinstance(found, StickerSet):
                 self._sets[name] = moving(found.stickers)
             elif isinstance(found, TelegramAPIError):
@@ -127,7 +129,7 @@ class Animated:
             for key, sticker in self._sets.get(name, {}).items():
                 self._stickers.setdefault(key, sticker)
             logger.info("Animated emoji set %s: %d emoji", name, len(self._stickers) - before)
-        wait = SET_SECONDS if self._sets else FAILED_SECONDS
+        wait = SET_SECONDS if self._sets and not lost else FAILED_SECONDS
         self._fresh_until = time.monotonic() + wait
 
 

@@ -4,18 +4,20 @@ like the custom emoji."""
 
 import asyncio
 import logging
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter
 from aiogram.methods import GetFile, GetStickerSet, TelegramMethod
 from aiogram.types import Sticker, StickerSet
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.webchat import animated, render
+from shop_bot.webchat.emoji import FAILED_SECONDS
 from shop_bot.webchat.keys import ANIMATED, EMOJI_ASKS
 from tests.webchat.lottie import pulse, tgs
 from tests.webchat.test_emoji import LASTING, EmojiTelegram, frames, served
@@ -230,3 +232,18 @@ async def test_a_set_that_fails_later_keeps_what_it_gave(site, headers, telegram
     telegram.refuse = {FIRST: TelegramBadRequest(GetStickerSet(name=FIRST), "STICKERSET_INVALID")}
     assert (await (await site.get("/w/api/anim", headers=headers)).json())["keys"] == every
     assert telegram.sets() == [FIRST, SECOND, FIRST, SECOND]
+
+
+async def test_a_set_lost_to_a_network_error_is_asked_again_soon(site, headers, telegram) -> None:
+    """A restart during a short outage must not leave a set without animations for a day."""
+    lost = TelegramNetworkError(GetStickerSet(name=FIRST), "Cannot connect to host")
+    telegram.refuse = {FIRST: lost}
+    assert (await site.get("/w/api/anim", headers=headers)).status == 200
+    left = site.app[ANIMATED]._fresh_until - time.monotonic()
+    assert 0 < left <= FAILED_SECONDS
+
+
+async def test_a_set_telegram_refuses_is_not_asked_again_soon(site, headers, telegram) -> None:
+    telegram.refuse = {FIRST: TelegramBadRequest(GetStickerSet(name=FIRST), "STICKERSET_INVALID")}
+    assert (await site.get("/w/api/anim", headers=headers)).status == 200
+    assert site.app[ANIMATED]._fresh_until - time.monotonic() > FAILED_SECONDS
