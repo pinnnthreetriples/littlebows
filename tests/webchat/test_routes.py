@@ -16,7 +16,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access, web_guests
 from shop_bot.webapp.server import build_app
 from shop_bot.webchat import auth, files, setup
-from shop_bot.webchat.keys import CHAT
+from shop_bot.webchat.keys import ACTIONS, CHAT
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
 BUYER = 6006
@@ -219,3 +219,16 @@ async def test_new_guests_from_one_address_are_limited(site: TestClient) -> None
     for _ in range(auth.GUESTS_PER_ADDRESS):
         assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 200
     assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 429
+
+
+async def test_a_user_who_floods_is_slowed_down(
+    site: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    headers = await _signed_in(site, sessionmaker)
+    assert (await site.post("/w/api/send", headers=headers, json={"text": "hi"})).status == 200
+    for _ in range(auth.ACTIONS_PER_USER - 1):
+        site.app[ACTIONS].allow(str(BUYER))
+    refused = await site.post("/w/api/send", headers=headers, json={"text": "hi"})
+    assert refused.status == 429 and (await refused.json())["message"]
+    pressed = await site.post("/w/api/press", headers=headers, json={"id": 1, "data": "x"})
+    assert pressed.status == 429
