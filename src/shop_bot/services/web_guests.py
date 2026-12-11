@@ -17,7 +17,7 @@ from shop_bot.db.base import Base
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.web_chat import WebGuest
 from shop_bot.repos.uow import Uow
-from shop_bot.services.identity import GUEST_MAX, GUEST_MIN
+from shop_bot.services.identity import GUEST_MAX, GUEST_MIN, is_web_guest
 from shop_bot.services.web_access import sign
 
 PREFIX = "web_"
@@ -106,7 +106,10 @@ def _user_columns() -> list[Column]:
 async def merge(uow: Uow, guest_id: int, user_id: int) -> bool:
     """Moves the guest's account into `user_id`'s: tries, purchases, prizes, history. Where both
     have a row of something one per user, the Telegram account's stays. False when there is no
-    such guest (or it is already merged)."""
+    such guest (or it is already merged), and into itself or another guest: that would only
+    delete the guest's account."""
+    if guest_id == user_id or is_web_guest(user_id):
+        return False
     guest = await uow.users.get(guest_id)
     record = await uow.web_chat.guest(guest_id)
     user = await uow.users.get(user_id)
