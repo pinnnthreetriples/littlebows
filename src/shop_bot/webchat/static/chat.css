@@ -250,7 +250,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .ib.danger { background: color-mix(in srgb, var(--danger) 74%, transparent); }
 .ib.primary { background: color-mix(in srgb, var(--primary) 78%, transparent); }
 .ib .go { position: absolute; top: 4px; right: 5px; width: 11px; height: 11px; stroke-width: 2.4; opacity: 0.85; }
-.ib.busy { pointer-events: none; }
+.ib.pressed { pointer-events: none; }
 .ib.busy::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffff40, transparent); animation: shimmer 0.9s linear infinite; }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 .rows .row-b:last-child .ib:first-child { border-bottom-left-radius: 15px; }
