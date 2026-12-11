@@ -4,7 +4,7 @@
 // counts down from the seconds the server gave: the screen ticks once a second only while it is
 // open, the badge shows minutes and is updated by the lobby's clock.
 import { SFX, haptic } from './sfx.js';
-import { RM, setCovered } from './fx.js';
+import { RM, setCovered, sheetOut } from './fx.js';
 import { ticketSvg } from './art.js';
 import { $, esc, setHtml } from './ui.js';
 import { T, TH } from './i18n.js';
@@ -105,7 +105,7 @@ export function showOffer({ onPack }) {
     if (closing) return;
     closing = true;
     clearInterval(timer);
-    g.to(ov, { opacity: 0, duration: .2, onComplete: () => { ov.remove(); setCovered(false); if (then) then(); } });
+    sheetOut(ov, () => { ov.remove(); setCovered(false); if (then) then(); });
   };
   const timer = setInterval(() => {
     if (document.hidden) return;

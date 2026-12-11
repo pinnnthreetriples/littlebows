@@ -27,4 +27,7 @@
   --sar:calc(max(env(safe-area-inset-right,0px),var(--tg-safe-area-inset-right,0px)) + var(--tg-content-safe-area-inset-right,0px));
   /* elevation */
   --shadow-card:0 24px 60px -20px rgba(0,0,0,.8);
+  /* motion: screen switches and sheets (fx.js DUR, LIFT); reduced motion only fades */
+  --dur-fast:120ms;--dur-base:180ms;--dur-slow:220ms;--lift:6px;
 }
+@media (prefers-reduced-motion:reduce){:root{--dur-base:120ms;--dur-slow:120ms;--lift:0px}}

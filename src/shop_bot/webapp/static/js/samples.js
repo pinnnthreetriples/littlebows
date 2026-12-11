@@ -3,14 +3,13 @@
 // the card closes) with «Купить видео», which opens the regular videos in the bot. The owner's
 // editing (✏️) is in samples-edit.js, served to admins only and passed in as `owner`.
 import * as api from './api.js';
-import { setCovered } from './fx.js';
+import { setCovered, sheetIn, sheetOut } from './fx.js';
 import { ICON } from './art.js';
 import { SFX, haptic } from './sfx.js';
 import { $, esc, setHtml } from './ui.js';
 import { T } from './i18n.js';
 import { toast } from './modals.js';
 
-const g = window.gsap;
 const tg = window.Telegram && window.Telegram.WebApp;
 const STALE = 3600 * 1000; // the files' signed addresses live 3 hours: an older list is asked again
 export const PLAY = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
@@ -107,13 +106,12 @@ function preview(s) {
     video.removeAttribute('src');
     video.load(); // drops what was downloaded
     document.removeEventListener('keydown', onKey);
-    g.to(ov, { opacity: 0, duration: .2, onComplete: () => { ov.remove(); setCovered(false); if (then) then(); } });
+    sheetOut(ov, () => { ov.remove(); setCovered(false); if (then) then(); });
   };
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
   ov.onclick = e => { if (e.target === ov) close(); };
   $('#smp-x', ov).onclick = () => close();
   $('#smp-b', ov).onclick = () => { SFX.coin(); close(buy); };
-  g.from(ov, { opacity: 0, duration: .2 });
-  g.from($('.pc', ov), { y: 24, opacity: 0, duration: .3, ease: 'power2.out' });
+  sheetIn(ov, $('.pc', ov));
 }

@@ -1,6 +1,7 @@
 // The chat's messages on the page: drawn, kept in step with the server, scrolled.
 
 import { bubble, dayLabel, dayOf } from "./bubble.js";
+import { enter, transition } from "./motion.js";
 
 const NEAR_BOTTOM = 120;
 
@@ -8,6 +9,14 @@ const NEAR_BOTTOM = 120;
 function same(a, b) {
   const plain = (body) => JSON.stringify({ ...body, media: body.media && { ...body.media, url: "" } });
   return plain(a) === plain(b);
+}
+
+// A view-transition-name, and classes for chat.css: the message's side (its snapshot keeps to
+// that side) and `swap` when it is drawn anew (its old look fades out faster than the new comes).
+function name(item, value, fresh = false) {
+  item.style.viewTransitionName = value;
+  item.style.viewTransitionClass = `${item.classList.contains("out") ? "out" : "in"}${fresh ? " swap" : ""}`;
+  return item;
 }
 
 // A kept message whose picture has a new address: the same picture, still shown while it loads.
@@ -27,6 +36,7 @@ export class Feed {
     this.unread = 0;
     this.bodies = new Map(); // id → body, of what is shown
     this.from = 0; // px from the bottom to keep while the feed cannot be measured
+    this.came = []; // what put() drew since the last change(): it fades in without a transition
     element.addEventListener("scroll", () => {
       if (this.atBottom()) this.setUnread(0);
     }, { passive: true });
@@ -110,21 +120,20 @@ export class Feed {
     this.onChange();
   }
 
-  // A new or changed message; changes keep their place, new ones go by their id and pop in,
-  // unless `swap`: it replaces a screen removed in the same answer, so it is just there.
-  put(id, body, swap = false) {
+  // A new or changed message: changes keep their place, new ones go by their id.
+  put(id, body) {
     const stick = this.atBottom();
     const fresh = bubble(id, body);
     const old = this.find(id);
     if (old) {
       old.replaceWith(fresh);
     } else {
-      if (!swap) fresh.classList.add("pop");
       const after = [...this.el.querySelectorAll(".msg")].find((m) => Number(m.dataset.id) > id);
       if (after) this.el.insertBefore(fresh, after);
       else this.el.append(fresh);
       if (!stick && body.out) this.setUnread(this.unread + 1);
     }
+    this.came.push(fresh);
     this.bodies.set(id, body);
     this.days();
     if (stick || !body.out) this.toBottom();
@@ -145,10 +154,52 @@ export class Feed {
     const id = `p${Date.now()}`;
     const body = { out: false, text, entities: [], rows: [], at: Date.now() / 1000, pending: true };
     const item = bubble(id, body);
-    item.classList.add("pending", "pop");
+    item.classList.add("pending");
     this.el.append(item);
     this.toBottom();
+    enter(item);
     return item;
+  }
+
+  // The ops of one answer drawn as one motion (motion.js): what stays glides to its new place,
+  // a screen that replaces another grows out of it, what goes fades, what comes rises in.
+  // `update` makes the change; `gone` is what it removes besides the ops (the pending message).
+  change(ops, update, gone = null) {
+    this.came = [];
+    return transition(this.el, update, {
+      old: () => this.nameOld(ops, gone),
+      new: () => this.near().map((m) => {
+        return name(m, m.style.viewTransitionName || `m${m.dataset.id}`, this.came.includes(m));
+      }),
+      came: () => this.came.filter((m) => m.isConnected && this.near().includes(m)),
+    });
+  }
+
+  // Names what is in sight before the change; a message that goes passes its place to the last
+  // one of its side that comes (a section's screen becomes the next section's).
+  nameOld(ops, gone) {
+    const removed = new Set(ops.filter((op) => op.op === "del").map((op) => String(op.id)));
+    const added = ops.filter((op) => op.op === "msg" && !removed.has(String(op.id)) && !this.find(op.id));
+    const near = this.near();
+    for (const item of near) name(item, `m${item.dataset.id}`);
+    for (const side of ["in", "out"]) {
+      const from = near.filter((m) => m.classList.contains(side) && (m === gone || removed.has(m.dataset.id)));
+      const to = added.filter((op) => (op.body.out ? "in" : "out") === side);
+      if (from.length && to.length) name(from.at(-1), `m${to.at(-1).id}`);
+    }
+    return near;
+  }
+
+  // The messages in sight and a screen's height around it: those a change can move into sight.
+  near() {
+    const box = this.el.getBoundingClientRect();
+    const found = [];
+    for (const item of [...this.el.querySelectorAll(".msg")].reverse()) {
+      const rect = item.getBoundingClientRect();
+      if (rect.bottom < box.top - box.height) break;
+      if (rect.top < box.bottom + box.height) found.push(item);
+    }
+    return found.reverse();
   }
 
   days() {

@@ -77,3 +77,22 @@ def test_the_starfield_is_not_drawn_per_frame() -> None:
     draw = fx.index("bx.arc(")
     assert "onFrame(" not in fx[fx.rindex("function ", 0, draw) : draw]
     assert not re.search(r"onFrame\(\s*(?:t\s*=>|\(t\)\s*=>)", fx)
+
+
+def test_screens_and_sheets_take_the_motion_tokens() -> None:
+    tokens = (STATIC / "css" / "tokens.css").read_text(encoding="utf-8")
+    for token in ("--dur-fast", "--dur-base", "--dur-slow", "--lift"):
+        assert f"{token}:" in tokens, token
+    assert re.search(r"prefers-reduced-motion:reduce\)\{:root\{[^}]*--lift:0px", tokens)
+    js = STATIC / "js"
+    show = (js / "app.js").read_text(encoding="utf-8")
+    show = show[show.index("function show(") : show.index("const openGame")]
+    assert "DUR.fast" in show and "DUR.base" in show
+    for name in ("sheet.js", "samples.js", "samples-edit.js", "modals.js"):
+        text = (js / name).read_text(encoding="utf-8")
+        assert "sheetIn(" in text and "sheetOut(" in text, f"{name}: sheets use sheetIn/sheetOut"
+
+
+def test_a_tap_never_waits_for_its_press_animation() -> None:
+    app = (STATIC / "js" / "app.js").read_text(encoding="utf-8")
+    assert not re.search(r"setTimeout\(\(\) => (openGame|show)\(", app)
