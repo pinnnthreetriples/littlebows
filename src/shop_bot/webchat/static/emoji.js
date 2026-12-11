@@ -18,7 +18,6 @@ const KEYS_SAVED = "wc-anim-keys"; // the last list: after a reload the emoji ar
 
 const found = new Map(); // address → Promise of {kind, url | data} or null: one request each
 const players = new Map(); // element → what moves it: {play(), pause(), stop(), visible}
-const still = matchMedia("(prefers-reduced-motion: reduce)");
 let lottiePlayer = null;
 
 const asked = () => ({ headers: { Authorization: `wcs ${session.get()}` } });
@@ -57,8 +56,10 @@ function loadLottie() {
   return lottiePlayer;
 }
 
+// Emoji move as in Telegram, even where the system asks for less motion (Windows with its
+// animation effects off): the shop wants them animated. Off screen they wait.
 function sync(player) {
-  if (player.visible && !still.matches) player.play();
+  if (player.visible) player.play();
   else player.pause();
 }
 
@@ -88,10 +89,6 @@ function moving(element, controls) {
   watcher.observe(element);
   sync(player);
 }
-
-still.addEventListener("change", () => {
-  for (const player of players.values()) sync(player);
-});
 
 // The sticker takes the plain emoji's place: it fades in while the emoji, if it was seen, fades
 // out on top of it, in the same box.
@@ -133,10 +130,7 @@ function drawVideo(box, url) {
     shown(box, video);
     moving(box, {
       play: () => video.play().catch(() => {}),
-      pause() {
-        video.pause();
-        if (still.matches) video.currentTime = 0;
-      },
+      pause: () => video.pause(),
       stop: () => video.removeAttribute("src"),
     });
   };
@@ -162,7 +156,7 @@ async function drawLottie(box, data) {
   shown(box, holder);
   moving(box, {
     play: () => animation.play(),
-    pause: () => (still.matches ? animation.goToAndStop(0, true) : animation.pause()),
+    pause: () => animation.pause(),
     stop: () => animation.destroy(),
   });
 }
