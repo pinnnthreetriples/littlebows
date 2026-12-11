@@ -234,8 +234,10 @@ async def emoji(request: web.Request) -> web.StreamResponse:
 
 @signed_in
 async def animated_keys(request: web.Request) -> web.Response:
-    """The emoji that have Telegram's animation (animated.py); the page draws only these."""
-    return web.json_response({"keys": await request.app[ANIMATED].keys()})
+    """The emoji that have Telegram's animation (animated.py); the page draws only these. While
+    Telegram gives none the answer is 503, which no browser keeps (static_files.py)."""
+    keys = await request.app[ANIMATED].keys()
+    return web.json_response({"keys": keys}, status=200 if keys else 503)
 
 
 @signed_in

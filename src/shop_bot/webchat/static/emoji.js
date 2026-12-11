@@ -14,6 +14,7 @@ const ID = /^\d{1,20}$/;
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
 const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const KEYS_RETRY = 60000; // ms before the list of animated emoji is asked again after it failed
+const KEYS_SAVED = "wc-anim-keys"; // the last list: after a reload the emoji are drawn at once
 
 const found = new Map(); // address → Promise of {kind, url | data} or null: one request each
 const players = new Map(); // element → what moves it: {play(), pause(), stop(), visible}
@@ -92,13 +93,24 @@ still.addEventListener("change", () => {
   for (const player of players.values()) sync(player);
 });
 
+// The sticker takes the plain emoji's place: it fades in while the emoji, if it was seen, fades
+// out on top of it, in the same box.
 function shown(box, element) {
   const plain = box.textContent;
+  const seen = plain && box.offsetWidth > 0;
   if (plain) {
     box.setAttribute("role", "img");
     box.setAttribute("aria-label", plain);
   }
+  element.classList.add("fresh");
   box.replaceChildren(element);
+  if (seen) {
+    const was = document.createElement("span");
+    was.className = "was";
+    was.textContent = plain;
+    was.onanimationend = () => was.remove();
+    box.append(was);
+  }
   box.classList.add("drawn");
 }
 
@@ -139,20 +151,15 @@ async function drawLottie(box, data) {
     return;
   }
   if (!box.isConnected) return;
-  const plain = box.textContent;
-  box.replaceChildren();
+  const holder = document.createElement("span");
   const animation = lottie.loadAnimation({
-    container: box,
+    container: holder,
     renderer: "svg",
     loop: true,
     autoplay: false,
     animationData: structuredClone(data), // the player changes what it is given
   });
-  if (plain) {
-    box.setAttribute("role", "img");
-    box.setAttribute("aria-label", plain);
-  }
-  box.classList.add("drawn");
+  shown(box, holder);
   moving(box, {
     play: () => animation.play(),
     pause: () => (still.matches ? animation.goToAndStop(0, true) : animation.pause()),
@@ -179,30 +186,41 @@ export function customEmoji(id, className) {
   return box;
 }
 
-// Ordinary emoji. The server says once which have an animation; each is asked when it first
-// comes into sight, so a long history costs nothing until it is scrolled.
-let keys = null; // Promise of the Set of keys
+// Ordinary emoji. The server says which have an animation; each is asked when it first comes
+// into sight, so a long history costs nothing until it is scrolled. The list this browser got
+// last is used at once and the server's is asked meanwhile, for the next emoji.
+let known = savedKeys(); // Set of keys, or null before the first list
+let asking = null; // Promise of the server's list
 let keysUntil = 0; // when a failed list is asked again
+
+function savedKeys() {
+  try {
+    const list = JSON.parse(localStorage.getItem(KEYS_SAVED) || "null");
+    return Array.isArray(list) ? new Set(list) : null;
+  } catch {
+    return null;
+  }
+}
 
 async function askKeys() {
   try {
     const response = await fetch("/w/api/anim", asked());
-    if (!response.ok) throw new Error(String(response.status));
-    const got = new Set((await response.json()).keys);
-    if (!got.size) keysUntil = Date.now() + KEYS_RETRY; // Telegram did not answer the server
-    return got;
+    if (!response.ok) throw new Error(String(response.status)); // 503: Telegram gave none
+    const list = (await response.json()).keys;
+    known = new Set(list);
+    localStorage.setItem(KEYS_SAVED, JSON.stringify(list));
   } catch {
     keysUntil = Date.now() + KEYS_RETRY;
-    return new Set();
   }
+  return known || new Set();
 }
 
 function animatedKeys() {
-  if (!keys || Date.now() > keysUntil) {
+  if (!asking || Date.now() > keysUntil) {
     keysUntil = Infinity;
-    keys = askKeys();
+    asking = askKeys();
   }
-  return keys;
+  return known ? Promise.resolve(known) : asking;
 }
 
 const keyOf = (emoji) => [...emoji].filter((c) => c !== "\uFE0F").map((c) => c.codePointAt(0).toString(16)).join("-");
@@ -250,7 +268,7 @@ export function emojified(text) {
     if (plain) out.push(plain);
     plain = "";
     const box = document.createElement("span");
-    box.className = "ae";
+    box.className = known?.has(keyOf(segment)) ? "ae sized" : "ae"; // its sticker's size already
     box.textContent = segment;
     unseen.add(box);
     sight.observe(box);
