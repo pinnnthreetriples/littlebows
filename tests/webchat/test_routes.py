@@ -6,6 +6,7 @@ import pytest
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
 from aiohttp.test_utils import TestClient, TestServer
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
@@ -15,7 +16,7 @@ from shop_bot.main import build_dispatcher
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access, web_guests
 from shop_bot.webapp.server import build_app
-from shop_bot.webchat import auth, files, setup
+from shop_bot.webchat import auth, files, human, setup
 from shop_bot.webchat.keys import ACTIONS, CHAT
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
@@ -219,6 +220,43 @@ async def test_new_guests_from_one_address_are_limited(site: TestClient) -> None
     for _ in range(auth.GUESTS_PER_ADDRESS):
         assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 200
     assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 429
+
+
+async def test_signing_in_asks_for_the_robot_check_when_it_is_set(
+    site: TestClient, site_config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert (await (await site.get("/w/api/hello")).json())["check"] == ""
+    monkeypatch.setattr(site_config, "turnstile_site_key", "site-key")
+    monkeypatch.setattr(site_config, "turnstile_secret", SecretStr("secret"))
+    asked: list[tuple[str, str, str]] = []
+
+    async def ask(secret: str, answer: str, address: str) -> dict:
+        asked.append((secret, answer, address))
+        return {"success": answer == "good"}
+
+    monkeypatch.setattr(human, "_ask", ask)
+    assert (await (await site.get("/w/api/hello")).json())["check"] == "site-key"
+    headers = {"CF-Connecting-IP": "10.2.2.2"}
+    assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 403
+    assert (await site.post("/w/api/guest", json={"check": "bad"}, headers=headers)).status == 403
+    assert (await site.post("/w/api/guest", json={"check": "good"}, headers=headers)).status == 200
+    assert (await site.post("/w/api/login", json={"code": "x"}, headers=headers)).status == 403
+    wrong_code = {"code": "x", "check": "good"}
+    assert (await site.post("/w/api/login", json=wrong_code, headers=headers)).status == 401
+    assert asked[0] == ("secret", "bad", "10.2.2.2")
+
+
+async def test_cloudflare_out_of_reach_does_not_close_the_shop(
+    site: TestClient, site_config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(site_config, "turnstile_site_key", "site-key")
+    monkeypatch.setattr(site_config, "turnstile_secret", SecretStr("secret"))
+
+    async def ask(secret: str, token: str, address: str) -> dict:
+        raise TimeoutError
+
+    monkeypatch.setattr(human, "_ask", ask)
+    assert (await site.post("/w/api/guest", json={"check": "any"})).status == 200
 
 
 async def test_a_user_who_floods_is_slowed_down(

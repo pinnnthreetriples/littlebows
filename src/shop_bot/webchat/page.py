@@ -11,7 +11,8 @@ STATIC = Path(__file__).parent / "static"
 CSP = "; ".join(
     [
         "default-src 'self'",
-        "script-src 'self'",
+        "script-src 'self' https://challenges.cloudflare.com",  # the sign-in's «я не робот»
+        "frame-src https://challenges.cloudflare.com",
         "style-src 'self'",
         "img-src 'self' data: blob:",
         "media-src 'self' blob:",

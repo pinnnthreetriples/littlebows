@@ -2,12 +2,14 @@
 // code typed here.
 
 import { call, session } from "./api.js";
+import { proof, setKey } from "./check.js";
 import { t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
-const ERRORS = { 401: "bad_code", 429: "slow", 0: "offline" };
+const ERRORS = { 401: "bad_code", 403: "check", 429: "slow", 0: "offline" };
 let enter = null; // set by initGate: opens the chat once signed in
 let begin = null; // and starts the bot for a new guest
+let greeted = null; // the server's hello: the bot's name and the key of «я не робот»
 
 // XXXX-XXXX-XXXX as it is typed: letters and digits only, dashes put in.
 function shape(raw) {
@@ -40,14 +42,20 @@ async function submit(event) {
   if (code.length !== 12) return fail("short_code");
   const go = $("gate-go");
   go.disabled = true;
-  await signIn("login", { code }, ERRORS);
+  await signIn("login", { code, check: await check() }, ERRORS);
   go.disabled = false;
+}
+
+// The token of «я не робот» for one sign-in; the widget shows under the buttons if it must.
+async function check() {
+  await greeted;
+  return proof($("gate-check"));
 }
 
 async function start() {
   const go = $("gate-start");
   go.disabled = true;
-  const done = await signIn("guest", {}, { 429: "slow", 0: "offline" });
+  const done = await signIn("guest", { check: await check() }, ERRORS);
   go.disabled = false;
   if (done) await begin();
 }
@@ -72,7 +80,9 @@ export function showGate(message = "") {
 
 async function hello() {
   const { status, data } = await call("hello");
-  if (status !== 200 || !data.bot) return;
+  if (status !== 200) return;
+  setKey(data.check);
+  if (!data.bot) return;
   if (data.title) {
     $("gate-title").removeAttribute("data-t"); // the bot's name, in every language
     $("gate-title").textContent = data.title;
@@ -93,7 +103,7 @@ export async function initGate(options) {
     fail("");
   });
   $("gate-form").addEventListener("submit", submit);
-  hello();
+  greeted = hello();
   // A link from the bot opened in a tab that already shows this page: sign in with it too.
   window.addEventListener("hashchange", () => linked() && location.reload());
   if (await fromLink()) return;
