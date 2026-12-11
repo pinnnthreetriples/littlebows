@@ -22,6 +22,9 @@ UPLOADS = Path("data/web_files")
 CACHE = Path("data/web_cache")
 CACHE_KEEP = 400  # files; the least recently used go first
 URL_SECONDS = 24 * 3600
+# An address lasts to the end of the hour after URL_SECONDS: the same file has the same address
+# for an hour, so a reload takes the picture from the browser's cache.
+URL_STEP = 3600
 UPLOAD_PREFIX = "up:"
 TYPES = {"photo": "image/jpeg", "video": "video/mp4", "animation": "video/mp4"}
 
@@ -61,7 +64,8 @@ def _decode(raw: str) -> str:
 
 
 def token_for(bot_token: str, ref: str, kind: str, now: float | None = None) -> str:
-    expires = int((time.time() if now is None else now) + URL_SECONDS)
+    until = (time.time() if now is None else now) + URL_SECONDS
+    expires = int(-(-until // URL_STEP) * URL_STEP)
     body = _encode(f"{ref}|{kind}|{expires}")
     signature = hmac.new(_key(bot_token), body.encode(), hashlib.sha256).hexdigest()[:32]
     return f"{body}.{signature}"

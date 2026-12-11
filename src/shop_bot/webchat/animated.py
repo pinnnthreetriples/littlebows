@@ -6,7 +6,7 @@ an emoji it lacks (🎰, 🎁, ⬅️…) is taken from the next set of SETS tha
 emoji set. The sets are read with getStickerSet through the shop bot once a day, or
 again a while after none could be read; a set that cannot be read keeps what it gave last time.
 A sticker is downloaded the first time a page asks for its emoji and kept with the custom emoji
-(emoji.py, the same limits), as `u<key>`.
+(emoji.py, the same limits and drawing), as `u<key>`.
 
 An emoji's key is its code points in hex, joined by "-", without U+FE0F (the set writes ❤️ and
 ❤ alike): "2764" for ❤️, "1f468-200d-1f4bb" for 👨‍💻. An emoji with a skin tone the set does not
@@ -21,7 +21,7 @@ from pathlib import Path
 from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.types import Sticker, StickerSet
 
-from shop_bot.webchat.emoji import FAILED_SECONDS, Emoji, cached
+from shop_bot.webchat.emoji import FAILED_SECONDS, Emoji
 from shop_bot.webchat.files import Missing
 
 logger = logging.getLogger(__name__)
@@ -80,9 +80,8 @@ class Animated:
 
     async def path(self, key: str) -> Path:
         """The animation's file on this server; Missing when there is none."""
-        found = cached(name_of(key))
+        found = await self.emoji.kept(name_of(key))
         if found is not None:
-            found.touch()
             return found
         sticker = (await self._known()).get(key)
         if sticker is None or time.monotonic() < self._failed.get(key, 0.0):
