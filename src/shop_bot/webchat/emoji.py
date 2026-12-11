@@ -125,7 +125,7 @@ class Emoji:
         paths: dict[str, Path | None] = {}
         try:
             stickers = {s.custom_emoji_id: s for s in await self._stickers(ids)}
-            got = await asyncio.gather(*(self._saved(i, stickers.get(i)) for i in ids))
+            got = await asyncio.gather(*(self.saved(i, stickers.get(i)) for i in ids))
             paths = dict(zip(ids, got, strict=True))
         finally:
             until = time.monotonic() + FAILED_SECONDS
@@ -155,7 +155,8 @@ class Emoji:
             logger.info("Custom emoji not asked: %s", error)
         return []
 
-    async def _saved(self, emoji_id: str, sticker: Sticker | None) -> Path | None:
+    async def saved(self, emoji_id: str, sticker: Sticker | None) -> Path | None:
+        """The sticker's file, kept under the name `emoji_id`; None when it could not be."""
         if sticker is None:
             return None
         try:

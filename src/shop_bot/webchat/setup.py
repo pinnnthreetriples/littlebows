@@ -6,6 +6,7 @@ from aiohttp import web
 from shop_bot.config import Settings
 from shop_bot.services import web_guests
 from shop_bot.webchat import page, routes, sockets
+from shop_bot.webchat.animated import Animated
 from shop_bot.webchat.auth import (
     EMOJI_OVERALL,
     EMOJI_PER_USER,
@@ -20,7 +21,16 @@ from shop_bot.webchat.driver import Driver
 from shop_bot.webchat.emoji import Emoji
 from shop_bot.webchat.guests import Adoption, GuestRoute
 from shop_bot.webchat.hub import Hub
-from shop_bot.webchat.keys import ATTEMPTS, CHAT, DRIVER, EMOJI, EMOJI_ASKS, GUESTS, USED
+from shop_bot.webchat.keys import (
+    ANIMATED,
+    ATTEMPTS,
+    CHAT,
+    DRIVER,
+    EMOJI,
+    EMOJI_ASKS,
+    GUESTS,
+    USED,
+)
 from shop_bot.webchat.store import STORE_URL, ChatStore
 
 
@@ -35,6 +45,7 @@ def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) ->
     app[ATTEMPTS], app[USED] = Attempts(), UsedLinks()
     app[GUESTS] = Attempts(GUESTS_PER_ADDRESS, GUESTS_OVERALL)
     app[EMOJI], app[EMOJI_ASKS] = Emoji(bot), Attempts(EMOJI_PER_USER, EMOJI_OVERALL)
+    app[ANIMATED] = Animated(app[EMOJI])
     # What the bot sends a guest, from anywhere (a reminder, a broadcast), shows on the site.
     bot.session.middleware(GuestRoute(session))
     web_guests.set_web(Adoption(chat))

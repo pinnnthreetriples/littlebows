@@ -1,6 +1,7 @@
 // The web chat page: signing in, then the chat with the bot.
 
 import { Live, call, session } from "./api.js";
+import { emojified } from "./emoji.js";
 import { Feed, labelled } from "./feed.js";
 import { setLang, t } from "./i18n.js";
 import { safeUrl } from "./text.js";
@@ -30,14 +31,14 @@ const live = new Live({
 
 export function toast(text, alert = false) {
   if (alert) {
-    $("alert-text").textContent = text;
+    $("alert-text").replaceChildren(...emojified(text));
     $("ov-alert").classList.remove("hidden");
     $("alert-ok").focus();
     return;
   }
   const item = document.createElement("div");
   item.className = "toast";
-  item.textContent = text;
+  item.append(...emojified(text));
   $("toasts").append(item);
   setTimeout(() => item.classList.add("out"), 2600);
   setTimeout(() => item.remove(), 3000);
@@ -263,8 +264,8 @@ async function refresh() {
   state.guest = data.guest;
   setLang(data.lang);
   document.title = data.title;
-  $("title").textContent = data.title;
-  $("empty-title").textContent = data.title;
+  $("title").replaceChildren(...emojified(data.title));
+  $("empty-title").replaceChildren(...emojified(data.title));
   feed.reset(data.messages);
   setKeyboard(data.keyboard);
   empty();

@@ -1,6 +1,7 @@
-// Telegram Premium's custom emoji: a button's icon, an emoji in a text. The server gives the
-// sticker (/w/api/emoji/<id>): a WebP picture, a WEBM video or a Lottie animation (a TGS,
-// unzipped). Until it is drawn, and if it cannot be, the plain emoji stays.
+// Emoji drawn by Telegram's stickers: Premium's custom emoji (a button's icon, an emoji in a
+// text: /w/api/emoji/<id>) and every ordinary emoji, animated as Telegram moves an emoji sent
+// alone (/w/api/anim/<key>, animated.py). A sticker is a WebP picture, a WEBM video or a Lottie
+// animation (a TGS, unzipped). Until it is drawn, and if it cannot be, the plain emoji stays.
 
 import { session } from "./api.js";
 
@@ -8,17 +9,22 @@ import { session } from "./api.js";
 // npm tarball, loaded only when an animated emoji is on the page.
 const LOTTIE = new URL("./vendor/lottie_light.min.js", import.meta.url).href;
 const ID = /^\d{1,20}$/;
+// A grapheme that may be an emoji (Telegram draws 🏵 as one even without U+FE0F); only those the
+// server knows an animation of are drawn, so © or ™ stay letters.
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const KEYS_RETRY = 60000; // ms before the list of animated emoji is asked again after it failed
 
-const found = new Map(); // id → Promise of {kind, url | data} or null: one request per id
+const found = new Map(); // address → Promise of {kind, url | data} or null: one request each
 const players = new Map(); // element → what moves it: {play(), pause(), stop(), visible}
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let lottiePlayer = null;
 
-async function fetchEmoji(id) {
+const asked = () => ({ headers: { Authorization: `wcs ${session.get()}` } });
+
+async function fetchSticker(address) {
   try {
-    const response = await fetch(`/w/api/emoji/${id}`, {
-      headers: { Authorization: `wcs ${session.get()}` },
-    });
+    const response = await fetch(address, asked());
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(String(response.status));
     const type = response.headers.get("Content-Type") || "";
@@ -26,14 +32,14 @@ async function fetchEmoji(id) {
     const url = URL.createObjectURL(await response.blob());
     return { kind: type.startsWith("video/") ? "video" : "image", url };
   } catch {
-    found.delete(id); // too often or offline: the next drawing asks again
+    found.delete(address); // too often or offline: the next drawing asks again
     return null;
   }
 }
 
-function sticker(id) {
-  if (!found.has(id)) found.set(id, fetchEmoji(id));
-  return found.get(id);
+function sticker(address) {
+  if (!found.has(address)) found.set(address, fetchSticker(address));
+  return found.get(address);
 }
 
 function loadLottie() {
@@ -154,17 +160,102 @@ async function drawLottie(box, data) {
   });
 }
 
+function draw(box, address) {
+  sticker(address).then((got) => {
+    if (!got) return;
+    if (got.kind === "image") drawImage(box, got.url);
+    else if (got.kind === "video") drawVideo(box, got.url);
+    else drawLottie(box, got.data);
+  });
+}
+
 // An element for the custom emoji `id`, of class `className`; what is put in it (the plain
 // emoji) shows until the sticker is drawn in its place. Null for an id that is no id.
 export function customEmoji(id, className) {
   if (!ID.test(String(id || ""))) return null;
   const box = document.createElement("span");
   box.className = className;
-  sticker(id).then((got) => {
-    if (!got) return;
-    if (got.kind === "image") drawImage(box, got.url);
-    else if (got.kind === "video") drawVideo(box, got.url);
-    else drawLottie(box, got.data);
-  });
+  draw(box, `/w/api/emoji/${id}`);
   return box;
+}
+
+// Ordinary emoji. The server says once which have an animation; each is asked when it first
+// comes into sight, so a long history costs nothing until it is scrolled.
+let keys = null; // Promise of the Set of keys
+let keysUntil = 0; // when a failed list is asked again
+
+async function askKeys() {
+  try {
+    const response = await fetch("/w/api/anim", asked());
+    if (!response.ok) throw new Error(String(response.status));
+    const got = new Set((await response.json()).keys);
+    if (!got.size) keysUntil = Date.now() + KEYS_RETRY; // Telegram did not answer the server
+    return got;
+  } catch {
+    keysUntil = Date.now() + KEYS_RETRY;
+    return new Set();
+  }
+}
+
+function animatedKeys() {
+  if (!keys || Date.now() > keysUntil) {
+    keysUntil = Infinity;
+    keys = askKeys();
+  }
+  return keys;
+}
+
+const keyOf = (emoji) => [...emoji].filter((c) => c !== "\uFE0F").map((c) => c.codePointAt(0).toString(16)).join("-");
+
+const unseen = new Set(); // emoji waiting to come into sight
+const sight = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    sight.unobserve(target);
+    unseen.delete(target);
+    const key = keyOf(target.textContent);
+    animatedKeys().then((known) => {
+      if (known.has(key) && target.isConnected) draw(target, `/w/api/anim/${key}`);
+    });
+  }
+});
+
+// Emoji of screens gone before they were seen are let go: a moment later, as a new screen's
+// boxes are put on the page only after all of its parts are made.
+let sweeping = false;
+function forgetGone() {
+  if (sweeping) return;
+  sweeping = true;
+  setTimeout(() => {
+    sweeping = false;
+    for (const box of unseen) {
+      if (box.isConnected) continue;
+      sight.unobserve(box);
+      unseen.delete(box);
+    }
+  }, 1000);
+}
+
+// `text` with each emoji in a box of its own, where its animation is drawn: nodes to append.
+export function emojified(text) {
+  if (!EMOJI.test(text)) return [text];
+  forgetGone();
+  const out = [];
+  let plain = "";
+  for (const { segment } of GRAPHEMES.segment(text)) {
+    if (!EMOJI.test(segment)) {
+      plain += segment;
+      continue;
+    }
+    if (plain) out.push(plain);
+    plain = "";
+    const box = document.createElement("span");
+    box.className = "ae";
+    box.textContent = segment;
+    unseen.add(box);
+    sight.observe(box);
+    out.push(box);
+  }
+  if (plain) out.push(plain);
+  return out;
 }
