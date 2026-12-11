@@ -131,11 +131,23 @@ export async function say(text, typed = true) {
   }
 }
 
+// A pressed button takes no second press until the answer; it shows it waits only when the
+// answer is slow, so a quick one does not flash.
+async function waiting(button, work) {
+  button.classList.add("pressed");
+  const slow = setTimeout(() => button.classList.add("busy"), 400);
+  try {
+    return await work;
+  } finally {
+    clearTimeout(slow);
+    button.classList.remove("pressed", "busy");
+  }
+}
+
 async function press(button) {
   const item = button.closest(".msg");
-  button.classList.add("busy");
-  await answer(call("press", { id: Number(item.dataset.id), data: button.dataset.data }));
-  button.classList.remove("busy");
+  const sent = call("press", { id: Number(item.dataset.id), data: button.dataset.data });
+  await waiting(button, answer(sent));
 }
 
 // A link to this very bot (t.me/<bot>?start=X) starts it here, as Telegram would.
@@ -154,9 +166,7 @@ function openUrl(url) {
 
 async function openApp(button) {
   const tab = window.open("", "_blank");
-  button.classList.add("busy");
-  const { status: code, data } = await call("play", { url: button.dataset.app });
-  button.classList.remove("busy");
+  const { status: code, data } = await waiting(button, call("play", { url: button.dataset.app }));
   if (code === 200 && data.url && tab) {
     tab.opener = null;
     tab.location.href = data.url;
