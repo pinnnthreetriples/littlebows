@@ -73,10 +73,14 @@ function media(found, alone) {
   return box;
 }
 
+// A leading emoji (a flag, an icon) is held to the first word by a no-break space: when the
+// label wraps, the emoji stays on the left of it, not alone on a line above.
+const LEADING = /^([^\p{L}\p{N}\s]+) (?=\S)/u;
+
 // A button's or a key's label, after its premium icon (if any), as in Telegram.
 export function labelled(spec) {
   const icon = spec.icon ? customEmoji(spec.icon, "bi") : null;
-  const label = emojified(spec.text);
+  const label = emojified(spec.text.replace(LEADING, "$1\u00a0"));
   return icon ? [icon, ...label] : label;
 }
 
