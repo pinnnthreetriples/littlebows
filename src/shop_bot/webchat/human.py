@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 VERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 SECONDS = 5
 MAX_TOKEN = 2048  # Turnstile's limit for a token
+MAX_WHY = 64
 
 
 def site_key(config: Settings) -> str:
@@ -31,16 +32,21 @@ async def _ask(secret: str, token: str, address: str) -> dict:
     return found if isinstance(found, dict) else {}
 
 
-async def passed(config: Settings, token: str, address: str) -> bool:
+async def passed(config: Settings, token: str, address: str, why: str = "") -> bool:
     """Whether the visitor passed the check. Cloudflare out of reach lets the visitor in: the
-    limits per address (auth.py) still hold, and the shop does not close with Cloudflare."""
+    limits per address (auth.py) still hold, and the shop does not close with Cloudflare.
+    `why`: what the page says went wrong when it has no token; a refusal is logged with it."""
     if not site_key(config) or config.turnstile_secret is None:
         return True
     if not token or len(token) > MAX_TOKEN:
+        logger.warning("Turnstile: no token from the page (%r)", why[:MAX_WHY])
         return False
     try:
         found = await _ask(config.turnstile_secret.get_secret_value(), token, address)
     except (aiohttp.ClientError, TimeoutError, ValueError) as error:
         logger.warning("Turnstile not reached: %s", type(error).__name__)
         return True
-    return found.get("success") is True
+    if found.get("success") is not True:
+        logger.warning("Turnstile refused a token: %s", found.get("error-codes"))
+        return False
+    return True

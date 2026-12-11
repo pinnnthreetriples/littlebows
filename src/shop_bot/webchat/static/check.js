@@ -4,6 +4,9 @@
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 let key = ""; // the widget's key from the server; empty: the check is off
 let loading = null;
+let why = ""; // what went wrong the last time no token came: the server logs it
+
+export const reason = () => why;
 
 export function setKey(found) {
   key = found || "";
@@ -28,14 +31,17 @@ function load() {
 // A fresh token for one request, shown in `box` if the visitor has to tick it. "" when the check
 // is off or did not work out: the server decides what that means.
 export async function proof(box) {
+  why = "";
   if (!key) return "";
   try {
     await load();
   } catch {
+    why = "script";
     return "";
   }
   return new Promise((resolve) => {
-    const done = (token) => {
+    const done = (token, reason = "") => {
+      why = reason;
       window.turnstile.remove(id);
       resolve(token);
     };
@@ -44,11 +50,12 @@ export async function proof(box) {
       appearance: "interaction-only",
       "response-field": false,
       retry: "never",
-      callback: done,
-      "error-callback": () => {
-        done("");
+      callback: (token) => done(token),
+      "error-callback": (code) => {
+        done("", `error ${code}`);
         return true;
       },
+      "unsupported-callback": () => done("", "unsupported"),
     });
   });
 }
