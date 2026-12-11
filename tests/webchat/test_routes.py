@@ -17,7 +17,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access, web_guests
 from shop_bot.webapp.server import build_app
 from shop_bot.webchat import auth, files, human, setup
-from shop_bot.webchat.keys import CHAT
+from shop_bot.webchat.keys import ACTIONS, CHAT
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
 BUYER = 6006
@@ -257,3 +257,16 @@ async def test_cloudflare_out_of_reach_does_not_close_the_shop(
 
     monkeypatch.setattr(human, "_ask", ask)
     assert (await site.post("/w/api/guest", json={"check": "any"})).status == 200
+
+
+async def test_a_user_who_floods_is_slowed_down(
+    site: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    headers = await _signed_in(site, sessionmaker)
+    assert (await site.post("/w/api/send", headers=headers, json={"text": "hi"})).status == 200
+    for _ in range(auth.ACTIONS_PER_USER - 1):
+        site.app[ACTIONS].allow(str(BUYER))
+    refused = await site.post("/w/api/send", headers=headers, json={"text": "hi"})
+    assert refused.status == 429 and (await refused.json())["message"]
+    pressed = await site.post("/w/api/press", headers=headers, json={"id": 1, "data": "x"})
+    assert pressed.status == 429
