@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.db.models.newbie_pings import NewbiePing
+from shop_bot.db.models.newbie_pings import GONE, NewbiePing
 from shop_bot.db.models.visits import SectionVisit
 from shop_bot.main import build_dispatcher
 from shop_bot.repos.newbie_pings import NewbiePingRepo
@@ -100,7 +100,7 @@ async def test_the_message_goes_on_the_next_message_of_the_person(
     assert await _kept(uow) == [("no_luck", ping)]
     await _write(dp, bot)
     assert _deleted(bot) == [(NEWBIE, ping)]
-    assert await _kept(uow) == [("no_luck", None)]  # the row stays: they had it
+    assert await _kept(uow) == [("no_luck", GONE)]  # the row stays: they had it
     await _write(dp, bot)
     assert _deleted(bot) == [(NEWBIE, ping)]  # once
 
@@ -117,7 +117,7 @@ async def test_the_next_message_deletes_the_one_before(
     await tick(uow, bot, config)
     first, second = _ids(bot)
     assert _deleted(bot) == [(NEWBIE, first)]
-    assert await _kept(uow) == [("free_try", None), ("luck_discount", second)]
+    assert await _kept(uow) == [("free_try", GONE), ("luck_discount", second)]
 
 
 async def test_a_message_that_cannot_be_deleted_is_forgotten_and_the_update_handled(
@@ -133,7 +133,7 @@ async def test_a_message_that_cannot_be_deleted_is_forgotten_and_the_update_hand
     assert _deleted(bot) == [(NEWBIE, ping)]
     assert "not deleted" in caplog.text
     assert len(sent(bot)) > 1  # the menu came all the same
-    assert await _kept(uow) == [("no_luck", None)]
+    assert await _kept(uow) == [("no_luck", GONE)]
 
 
 async def test_the_pressed_message_is_only_forgotten(
@@ -148,7 +148,7 @@ async def test_the_pressed_message_is_only_forgotten(
     assert data is not None
     await _press(dp, bot, ping, data)
     assert _deleted(bot) == []
-    assert await _kept(uow) == [("no_luck", None)]
+    assert await _kept(uow) == [("no_luck", GONE)]
 
 
 async def test_a_person_without_messages_costs_one_look(uow: Uow, bot: Bot) -> None:

@@ -14,6 +14,7 @@ import logging
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
+from shop_bot.db.models.newbie_pings import GONE, NewbiePing
 from shop_bot.repos.uow import Uow
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.web_scope import in_web
@@ -26,15 +27,18 @@ def on_site(user_id: int) -> bool:
     return in_web() or is_web_guest(user_id)
 
 
-async def clear(uow: Uow, bot: Bot, user_id: int, keep: int | None = None) -> bool:
-    """Deletes the user's messages that `bot` reaches now; False when there were none. `keep`:
-    the message the person pressed: it becomes the next screen, so it is only forgotten."""
+async def clear(uow: Uow, bot: Bot, user_id: int, keep: int | None = None) -> list[NewbiePing]:
+    """Deletes the user's messages that `bot` reaches now; the rows found, [] when there were
+    none. `keep`: the message the person pressed: it becomes the next screen, so it is only
+    forgotten. A row without an id (sent before the ids were kept) is left to ping_legacy.py."""
     rows = await uow.newbie_pings.shown(user_id, on_site(user_id))
     for row in rows:
-        if row.message_id is not None and row.message_id != keep:
+        if row.message_id is None:
+            continue
+        if row.message_id != keep:
             try:
                 await bot.delete_message(user_id, row.message_id)
             except TelegramAPIError as error:
                 logger.info("Newbie message %s of %s not deleted: %s", row.kind, user_id, error)
-        row.message_id = None
-    return bool(rows)
+        row.message_id = GONE
+    return rows

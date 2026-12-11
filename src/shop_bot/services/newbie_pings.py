@@ -80,8 +80,11 @@ async def since(uow: Uow) -> datetime | None:
         return None
 
 
-async def ping_screen(uow: Uow, kind: Kind, user_id: int, config: Settings) -> Rendered:
-    user = await uow.users.get(user_id)
+async def ping_screen(
+    uow: Uow, kind: Kind, user_id: int, config: Settings, named: bool = True
+) -> Rendered:
+    """`named`: with the person's name above the owner's text, as it is sent."""
+    user = await uow.users.get(user_id) if named else None
     name = user.first_name if user is not None else ""
     head = f"{t(HELLO, name=name)} " if name else ""
     slots = {"play": play_slot(config.webapp_url)} if config.webapp_url else {}
