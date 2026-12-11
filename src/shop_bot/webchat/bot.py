@@ -12,6 +12,7 @@ id, so a step begun on the page never answers a message typed in Telegram, or th
 
 import html
 import re
+import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
@@ -39,7 +40,10 @@ from aiogram.methods import (
 from aiogram.types import Chat, InlineKeyboardButton, InlineKeyboardMarkup, Message, MessageId
 from aiogram.utils.token import extract_bot_id
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.repos.uow import Uow
+from shop_bot.services import web_video
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.web_guests import adopt_link
@@ -55,7 +59,8 @@ SENT_TO_TELEGRAM = mark("📨 Отправлено вам в Telegram")
 IN_TELEGRAM = mark(
     "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда."
 )
-OPEN_TELEGRAM = mark("📲 Открыть в Telegram")
+OPEN_TELEGRAM = web_video.OPEN_TELEGRAM
+WAY_SECONDS = 60  # several videos sent at once: the way to them is shown once
 MEDIA = {SendPhoto: ("photo", "photo"), SendVideo: ("video", "video")}
 MEDIA[SendAnimation] = ("animation", "animation")
 ELSEWHERE = (CopyMessage, CopyMessages, ForwardMessage, ForwardMessages, SendMediaGroup)
@@ -112,9 +117,13 @@ def _elsewhere(method: TelegramMethod[Any]) -> bool:
 
 
 class WebSession(BaseSession):
-    def __init__(self, real: BaseSession, chat: WebChat) -> None:
+    def __init__(
+        self, real: BaseSession, chat: WebChat, maker: async_sessionmaker | None = None
+    ) -> None:
+        """`maker`: the shop's database, for the owner's screen in place of a protected video."""
         super().__init__()
-        self.real, self.chat = real, chat
+        self.real, self.chat, self.maker = real, chat, maker
+        self._way_shown: dict[int, float] = {}
 
     async def make_request(
         self, bot: Bot, method: TelegramMethod[Any], timeout: int | None = None
@@ -130,7 +139,8 @@ class WebSession(BaseSession):
         if is_web_guest(user_id) and pays_in_telegram(local):
             local = await self._pay_in_telegram(bot, user_id, local)
         if _elsewhere(local):
-            return await self._to_telegram(bot, user_id, method, timeout)
+            video = bool(getattr(local, "protect_content", None))
+            return await self._to_telegram(bot, user_id, method, timeout, video)
         edit = EDITS.get(type(local))
         if edit is not None:
             return await edit(self.chat, user_id, local)
@@ -146,13 +156,17 @@ class WebSession(BaseSession):
         return True
 
     async def _to_telegram(
-        self, bot: Bot, user_id: int, method: TelegramMethod[Any], timeout: int | None
+        self, bot: Bot, user_id: int, method: TelegramMethod[Any], timeout: int | None, video: bool
     ) -> Any:
+        """`video`: protected content, the kind the shop sells — the page shows the way to it."""
         if is_web_guest(user_id):
-            note = await self._wait_for_telegram(bot, user_id, method)
+            note = await self._wait_for_telegram(bot, user_id, method, video)
         else:
             await self.real(bot, method, timeout)
-            note = await self.chat.send(user_id, bodies.service(t(SENT_TO_TELEGRAM)))
+            shows = video and self.maker is not None
+            way = await self._way(user_id, await self._bot_link(bot)) if shows else None
+            body = bodies.text_body(*way) if way else bodies.service(t(SENT_TO_TELEGRAM))
+            note = await self.chat.send(user_id, body)
         if isinstance(method, CopyMessage):
             return MessageId(message_id=note)
         if isinstance(method, CopyMessages | ForwardMessages):
@@ -161,14 +175,37 @@ class WebSession(BaseSession):
             return [_shown(user_id, note)]
         return _shown(user_id, note)
 
-    async def _wait_for_telegram(self, bot: Bot, user_id: int, method: TelegramMethod[Any]) -> int:
+    async def _wait_for_telegram(
+        self, bot: Bot, user_id: int, method: TelegramMethod[Any], video: bool
+    ) -> int:
         """A guest's call that only Telegram can make: it waits, and the page shows the way."""
         call = waiting_call(_resolved(bot, method))
         if call is not None:
             await self.chat.store.wait(user_id, call)
-        button = InlineKeyboardButton(text=t(OPEN_TELEGRAM), url=await self._adopt(bot, user_id))
+        link = await self._adopt(bot, user_id)
+        way = await self._way(user_id, link) if video else None
+        if way:
+            return await self.chat.send(user_id, bodies.text_body(*way))
+        button = InlineKeyboardButton(text=t(OPEN_TELEGRAM), url=link)
         markup = InlineKeyboardMarkup(inline_keyboard=[[button]])
         return await self.chat.send(user_id, bodies.text_body(t(IN_TELEGRAM), None, markup))
+
+    async def _bot_link(self, bot: Bot) -> str:
+        me = await bot.me()
+        return f"https://t.me/{me.username or ''}"
+
+    async def _way(self, user_id: int, link: str) -> web_video.Way | None:
+        """The owner's screen in place of a video (services/web_video.py), once for the videos
+        sent together; None when the plain note is to be shown."""
+        now = time.monotonic()
+        if self.maker is None or now - self._way_shown.get(user_id, -WAY_SECONDS) < WAY_SECONDS:
+            return None
+        async with self.maker() as session:
+            way = await web_video.way(Uow(session), user_id, link)
+        if way is not None:
+            self._way_shown = {k: v for k, v in self._way_shown.items() if now - v < WAY_SECONDS}
+            self._way_shown[user_id] = now
+        return way
 
     async def _pay_in_telegram(self, bot: Bot, user_id: int, method: Any) -> Any:
         """A guest's invoice screen: its pay button opens the bot in Telegram, where the same
