@@ -49,9 +49,23 @@ def test_the_link_names_its_guest_and_cannot_be_forged() -> None:
     assert web_guests.guest_of("2:other", start) is None
     assert web_guests.guest_of(TEST_TOKEN, start[:-1] + ("0" if start[-1] != "0" else "1")) is None
     other = _start(web_guests.adopt_link("b", TEST_TOKEN, GUEST + 1))
-    assert web_guests.guest_of(TEST_TOKEN, start.split("_")[0] + "_1_" + other[-24:]) is None
-    for junk in ("web_", "web_ж_1", "promo", "web_zzzzzzzzzzzzzz_1", "web_1_" + start[-24:]):
+    head, stamp, _ = start.removeprefix("web_").split("_")
+    assert web_guests.guest_of(TEST_TOKEN, f"web_1_{stamp}_{other[-24:]}") is None
+    later = int(stamp, 36) + 1
+    assert web_guests.guest_of(TEST_TOKEN, f"web_{head}_{later:x}_{start[-24:]}") is None
+    for junk in ("web_", "web_ж_1", "promo", "web_zzzzzzzzzzzzzz_1_1", "web_1_" + start[-24:]):
         assert web_guests.guest_of(TEST_TOKEN, junk) is None
+    old_form = f"web_{head}_{start[-24:]}"  # a link made before links had a time
+    assert web_guests.guest_of(TEST_TOKEN, old_form) is None
+
+
+def test_the_link_lasts_a_day() -> None:
+    issued = 1_800_000_000.0
+    start = _start(web_guests.adopt_link("shop_test_bot", TEST_TOKEN, GUEST_MAX - 1, now=issued))
+    assert len(start) <= 64
+    day = web_guests.LINK_SECONDS
+    assert web_guests.guest_of(TEST_TOKEN, start, now=issued + day - 1) == GUEST_MAX - 1
+    assert web_guests.guest_of(TEST_TOKEN, start, now=issued + day + 1) is None
 
 
 async def test_a_guest_merges_into_the_telegram_account(uow: Uow) -> None:
@@ -158,10 +172,10 @@ async def test_an_invoice_waits_for_telegram_and_is_sent_there(rig: Rig) -> None
     assert web_guests.guest_of(TEST_TOKEN, _start(button["url"])) == GUEST
 
     with rig.chat.hub.collect(GUEST) as ops:
-        await Adoption(rig.chat).adopted(rig.bot, GUEST, TG, "the-session")
+        await Adoption(rig.chat).adopted(rig.bot, GUEST, TG)
     invoices = [c for c in rig.telegram.calls if isinstance(c, SendInvoice)]
     assert [(c.chat_id, c.payload) for c in invoices] == [(TG, "inv-7")]
-    assert ops == [{"op": "moved", "session": "the-session"}]
+    assert ops == [{"op": "moved"}]  # never a session of the Telegram account
     assert await rig.chat.history(GUEST) == []
     assert (await rig.chat.history(TG))[-1]["body"] == note
     assert await rig.chat.store.take_waiting(GUEST) == []
@@ -179,7 +193,7 @@ async def test_a_stars_invoice_is_paid_in_telegram(rig: Rig) -> None:
     assert web_guests.guest_of(TEST_TOKEN, _start(shown["rows"][0][0]["url"])) == GUEST
     assert shown["rows"][1][0]["text"] == "Назад"
 
-    await Adoption(rig.chat).adopted(rig.bot, GUEST, TG, "the-session")
+    await Adoption(rig.chat).adopted(rig.bot, GUEST, TG)
     sent = [c for c in rig.telegram.calls if isinstance(c, SendMessage)]
     assert [(c.chat_id, c.text) for c in sent] == [(TG, "Счёт: ⭐ 50")]
     assert isinstance(sent[0].reply_markup, InlineKeyboardMarkup)

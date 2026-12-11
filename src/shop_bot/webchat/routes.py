@@ -182,16 +182,22 @@ async def log_out_all(request: web.Request) -> web.Response:
 
 @signed_in
 async def play(request: web.Request) -> web.Response:
-    """A Mini App button: the games page, signed in as this user (as from Discord)."""
+    """A Mini App button: the games page, signed in as this user (as from Discord). Its session
+    ends with the site's sessions and never has an admin's rights (webapp/middleware.py)."""
     url = str((await _json(request)).get("url") or "")
     base = request.app[CONFIG].webapp_url.rstrip("/")
     if not base or not (url == base or url.startswith((base + "/", base + "?", base + "#"))):
         return refusal(400, "bad")
-    session = discord_login.issue(
-        _token(request), discord_login.SESSION, request[WHO].id, discord_login.SESSION_SECONDS
+    async with request.app[MAKER]() as session:
+        access = await Uow(session).web_chat.access(request[WHO].id)
+    if access is None:
+        return refusal(401, "session")
+    seconds = discord_login.SESSION_SECONDS
+    games = discord_login.issue(
+        _token(request), discord_login.WEB, request[WHO].id, seconds, version=access.version
     )
     page = url.split("#", 1)[0]
-    return web.json_response({"url": f"{page}#{discord_login.SESSION_FRAGMENT}={session}"})
+    return web.json_response({"url": f"{page}#{discord_login.SESSION_FRAGMENT}={games}"})
 
 
 async def file(request: web.Request) -> web.StreamResponse:

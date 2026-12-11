@@ -28,4 +28,14 @@ WEB_SCREENS: dict[str, dict] = {
             [back("⬅️ Назад", "screen:main")],
         ],
     },
+    # After a guest of the site opened the bot here: the site is opened again with the one-time
+    # link of the slot, the guest's old page only says where the account went.
+    "web_moved": {
+        "title": "Веб-версия: аккаунт с сайта перенесён",
+        "text": (
+            "✅ Аккаунт с сайта перенесён в Telegram: покупки, попытки и призы теперь здесь.\n\n"
+            "Чтобы продолжить в браузере, откройте веб-версию кнопкой ниже — ссылка одноразовая."
+        ),
+        "rows": [[b("Открыть", "slot:web_open")]],
+    },
 }

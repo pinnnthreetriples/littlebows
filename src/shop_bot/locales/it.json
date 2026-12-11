@@ -39,6 +39,7 @@
     "ping_burns": "lo sconto del 50% scade tra 3 ore ⏳",
     "game_discount": "Vale 24 ore su qualsiasi quantità di video normali.\n\n💡 Lo sconto vale per un intero acquisto. Su 1 video risparmi {one}, su {count} video già {many}. Prendine {count} o più!",
     "web": "🌐 Versione web\n\nLo stesso bot nel browser, su telefono e computer. Acquisti, archivio e giochi sono condivisi con Telegram.\n\nIl codice di accesso serve quando Telegram non si apre: conservalo.",
+    "web_moved": "✅ Il tuo account del sito è stato trasferito su Telegram: acquisti, tentativi e premi ora sono qui.\n\nPer continuare nel browser, apri la versione web con il pulsante qui sotto: il link funziona una sola volta.",
     "web_video": "🎬 Il tuo video è pronto!\n\nPuoi guardarlo su Telegram: premi il pulsante qui sotto, il video ti aspetta già nel bot.\n\nIl bot non si apre? Scrivi al manager e ti invierà il video personalmente."
   },
   "buttons": {

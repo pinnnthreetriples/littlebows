@@ -8,7 +8,7 @@ import { hide, motion, show, toggle } from "./motion.js";
 import * as snapshot from "./snapshot.js";
 import { setLang, t } from "./i18n.js";
 import { safeUrl } from "./text.js";
-import { initGate, showGate } from "./gate.js";
+import { initGate, showGate, showMoved } from "./gate.js";
 import { initSheet, openSheet } from "./sheet.js";
 
 const $ = (id) => document.getElementById(id);
@@ -63,10 +63,7 @@ function apply(op) {
     remember();
   }
   else if (op.op === "toast") toast(op.text, op.alert);
-  else if (op.op === "moved") {
-    session.set(op.session); // the guest opened the bot in Telegram: the account is that one now
-    location.reload();
-  }
+  else if (op.op === "moved") moved();
   else if (op.op === "typing") {
     status(t("typing"), true);
     clearTimeout(typingTimer);
@@ -98,7 +95,7 @@ function empty() {
 
 async function answer(request, pending = null) {
   const { status: code, data } = await request;
-  if (code === 401) return signOut(t("ended"));
+  if (code === 401) return ended(data);
   if (code === 0) return toast(t("offline"));
   if (code === 409 || code === 403 || code === 429) return toast(data.message || t("offline"));
   if (code !== 200) return toast(t("offline"));
@@ -153,7 +150,10 @@ function ownStart(url) {
 function openUrl(url) {
   const own = ownStart(url);
   if (own) return say(own);
-  const safe = safeUrl(url);
+  // A guest's «open in Telegram» link lasts a day (an old message keeps an old one): the page's
+  // own link is fresh.
+  const adopt = state.guest && state.telegram && /[?&]start=web_/.test(url);
+  const safe = safeUrl(adopt ? state.telegram : url);
   if (safe) window.open(safe, "_blank", "noopener,noreferrer");
 }
 
@@ -165,7 +165,7 @@ async function openApp(button) {
     tab.location.href = data.url;
   } else {
     tab?.close();
-    if (code === 401) signOut(t("ended"));
+    if (code === 401) ended(data);
     else toast(t("offline"));
   }
 }
@@ -274,7 +274,8 @@ function applyMe(me) {
 
 async function refresh() {
   const { status: code, data } = await call("me");
-  if (code === 401 || code === 403) return signOut(code === 403 ? data.message : t("ended"));
+  if (code === 401) return ended(data);
+  if (code === 403) return signOut(data.message);
   if (code !== 200) return null;
   const { messages, keyboard: rows, ...me } = data;
   applyMe(me);
@@ -341,6 +342,20 @@ export async function enter() {
   reveal();
   live.start();
   if (matchMedia("(hover: hover)").matches) $("text").focus();
+}
+
+// A session the server refused: a guest's account that went to Telegram says so, the rest sign in again.
+function ended(data) {
+  if (data.error === "moved") return moved();
+  return signOut(t("ended"));
+}
+
+// The guest's account was opened in Telegram (by its owner or by anyone the link reached): the
+// page gets no session for that account, it shows where the account went. The bot sends the
+// account's owner a link to sign in here.
+function moved() {
+  signOut();
+  showMoved();
 }
 
 export function signOut(message = "") {

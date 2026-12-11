@@ -12,7 +12,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.i18n import guess, t, using
 from shop_bot.services.identity import is_web_guest
-from shop_bot.services.web_access import SESSION, BadToken, Claims, current, session_for, verify
+from shop_bot.services.web_access import SESSION, BadToken, Claims, current, verify
 from shop_bot.webapp.keys import CONFIG, MAKER
 from shop_bot.webchat.updates import person
 
@@ -77,8 +77,8 @@ def refusal(status: int, error: str, message: str = "", **extra: str) -> web.Res
 
 
 async def _moved(uow: Uow, bot_token: str, token: str) -> web.Response | None:
-    """A guest's session after the guest went to Telegram: the answer carries the Telegram
-    account's session, which the page takes instead (api.js)."""
+    """A guest's session after the guest went to Telegram: the page says where the account went
+    (api.js). It never gets a session of that account: the link may have been opened by anyone."""
     try:
         claims = verify(bot_token, SESSION, token)
     except BadToken:
@@ -86,9 +86,7 @@ async def _moved(uow: Uow, bot_token: str, token: str) -> web.Response | None:
     guest = await uow.web_chat.guest(claims.user_id) if is_web_guest(claims.user_id) else None
     if guest is None or guest.merged_into is None:
         return None
-    session = await session_for(uow, bot_token, guest.merged_into)
-    await uow.commit()
-    return refusal(401, "moved", session=session)
+    return refusal(401, "moved")
 
 
 async def identify(maker: async_sessionmaker, bot_token: str, token: str) -> User | web.Response:

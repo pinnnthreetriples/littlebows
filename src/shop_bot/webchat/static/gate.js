@@ -4,12 +4,16 @@
 import { call, session } from "./api.js";
 import { proof, reason, setKey } from "./check.js";
 import { t } from "./i18n.js";
+import { hide, show } from "./motion.js";
+import * as snapshot from "./snapshot.js";
 
 const $ = (id) => document.getElementById(id);
 const ERRORS = { 401: "bad_code", 403: "check", 429: "slow", 0: "offline" };
 let enter = null; // set by initGate: opens the chat once signed in
 let begin = null; // and starts the bot for a new guest
 let greeted = null; // the server's hello: the bot's name and the key of «я не робот»
+let botUrl = "https://t.me/"; // the bot in Telegram, once the hello names it
+const GUESTS_FROM = 2 ** 52; // services/identity.py: the ids of the site's guests begin here
 
 // XXXX-XXXX-XXXX as it is typed: letters and digits only, dashes put in.
 function shape(raw) {
@@ -73,6 +77,7 @@ function byCode(shown) {
 
 export function showGate(message = "") {
   $("boot").classList.add("hidden");
+  $("moved").classList.add("hidden");
   $("gate").classList.remove("hidden");
   $("gate-err").textContent = message;
   $("code").value = "";
@@ -88,9 +93,18 @@ async function hello() {
     $("gate-title").removeAttribute("data-t"); // the bot's name, in every language
     $("gate-title").textContent = data.title;
   }
+  botUrl = `https://t.me/${data.bot}`;
   const link = $("gate-bot");
-  link.href = `https://t.me/${data.bot}`;
+  link.href = botUrl;
   link.hidden = false;
+}
+
+// The page of a guest whose account went to Telegram: the bot is there, and this site is signed
+// in again only with the bot's link or a code.
+export function showMoved() {
+  $("boot").classList.add("hidden");
+  $("gate").classList.add("hidden");
+  $("moved").classList.remove("hidden");
 }
 
 export async function initGate(options) {
@@ -104,6 +118,8 @@ export async function initGate(options) {
     fail("");
   });
   $("gate-form").addEventListener("submit", submit);
+  $("moved-bot").addEventListener("click", () => window.open(botUrl, "_blank", "noopener,noreferrer"));
+  $("moved-enter").addEventListener("click", () => showGate());
   greeted = hello();
   // A link from the bot opened in a tab that already shows this page: sign in with it too.
   window.addEventListener("hashchange", () => linked() && location.reload());
@@ -122,8 +138,46 @@ async function fromLink() {
   const token = linked();
   if (!token) return false;
   history.replaceState(null, "", location.pathname);
+  if (!(await switching(token))) {
+    await enter();
+    return true;
+  }
   if (await signIn("link", { token }, { 401: "bad_link", 0: "offline" })) return true;
   if (session.get()) await enter();
   else showGate($("gate-err").textContent);
   return true;
+}
+
+// The account a token is for: <kind>.<user id>.… (services/web_access.py).
+function owner(token) {
+  return token.split(".")[1] || "";
+}
+
+// May a link sign in here? A link of another account must not quietly replace the session this
+// browser keeps (someone's link could take a guest's account away for good): the user decides,
+// and staying is the default. A link of the same account, or a kept session already ended: yes.
+async function switching(token) {
+  const mine = session.get();
+  if (!mine || owner(mine) === owner(token)) return true;
+  if ((await call("me")).status === 401) return true;
+  $("switch-guest").classList.toggle("hidden", Number(owner(mine)) < GUESTS_FROM);
+  const yes = await ask($("ov-switch"));
+  if (yes) snapshot.forget(); // the other account's chat is not drawn first
+  return yes;
+}
+
+function ask(sheet) {
+  return new Promise((resolve) => {
+    const done = (yes) => {
+      sheet.onclick = null;
+      hide(sheet);
+      resolve(yes);
+    };
+    sheet.onclick = (event) => {
+      if (event.target === sheet || event.target.closest("#switch-keep")) done(false);
+      else if (event.target.closest("#switch-go")) done(true);
+    };
+    show(sheet);
+    $("switch-keep").focus();
+  });
 }
