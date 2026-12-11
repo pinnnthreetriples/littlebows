@@ -44,6 +44,13 @@ const WORDS = {
     menu: "Команды",
     cmd_start: "Начать сначала",
     spoiler: "Нажмите, чтобы показать",
+    moved_title: "Аккаунт перенесён в Telegram",
+    moved_text: "Откройте сайт по ссылке от бота: он уже прислал её в Telegram.",
+    switch_title: "Войти в другой аккаунт?",
+    switch_note: "Текущий сеанс будет закрыт.",
+    switch_guest: "Вы сейчас гость: аккаунт гостя со всеми покупками и попытками будет потерян.",
+    switch_keep: "Остаться в текущем",
+    switch_go: "Войти в другой",
   },
   en: {
     gate_title: "Web version",
@@ -89,6 +96,13 @@ const WORDS = {
     menu: "Commands",
     cmd_start: "Start over",
     spoiler: "Tap to reveal",
+    moved_title: "Your account has moved to Telegram",
+    moved_text: "Open the site with the link from the bot: it has already sent it to you in Telegram.",
+    switch_title: "Sign in to another account?",
+    switch_note: "The current session will be closed.",
+    switch_guest: "You are a guest now: the guest account with all its purchases and tries will be lost.",
+    switch_keep: "Stay in this one",
+    switch_go: "Sign in to the other",
   },
 };
 

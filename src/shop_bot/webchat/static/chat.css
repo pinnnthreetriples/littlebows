@@ -340,6 +340,11 @@ textarea::placeholder { color: var(--muted); }
 @media (min-width: 600px) { .ov:not(.center) { align-items: center; } .sheet { border-radius: 22px; padding-bottom: 16px; } }
 @keyframes up { from { transform: translateY(calc(var(--lift) * 2)); opacity: 0; } }
 .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
+/* A question in a sheet: the title, what it means, the safe answer first. */
+.sheet.ask { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; padding-right: 20px; text-align: center; }
+.sheet.ask h2 { margin: 4px 0 0; font-size: 19px; font-weight: 650; }
+.sheet.ask .err { min-height: 0; margin: 0; }
+.sheet.ask .btn.primary { margin-top: 8px; }
 .me { display: flex; gap: 12px; align-items: center; padding: 4px 6px 14px; }
 .me .ava { width: 52px; height: 52px; font-size: 22px; }
 .group { border-radius: 14px; background: color-mix(in srgb, var(--text) 4%, transparent); margin-bottom: 12px; overflow: hidden; }

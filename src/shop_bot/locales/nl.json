@@ -39,6 +39,7 @@
     "ping_burns": "je korting van 50% vervalt over 3 uur ⏳",
     "game_discount": "24 uur geldig op elk aantal gewone video's.\n\n💡 De korting geldt voor één hele aankoop. Op 1 video bespaar je {one}, op {count} video's al {many}. Neem er {count} of meer!",
     "web": "🌐 Webversie\n\nDezelfde bot in je browser, op telefoon en computer. Aankopen, archief en spellen zijn gedeeld met Telegram.\n\nEen inlogcode helpt als Telegram niet opent: bewaar hem.",
+    "web_moved": "✅ Je account van de website is overgezet naar Telegram: aankopen, pogingen en prijzen staan nu hier.\n\nOm verder te gaan in de browser, open je de webversie met de knop hieronder — de link werkt één keer.",
     "web_video": "🎬 Je video is klaar!\n\nJe kunt hem bekijken in Telegram: tik op de knop hieronder, de video wacht al op je in de bot.\n\nGaat de bot niet open? Schrijf de manager, die stuurt je de video persoonlijk."
   },
   "buttons": {

@@ -1,52 +1,19 @@
 """The web chat's site: signing in by code and by link, the chat through the API, the socket."""
 
-from collections.abc import AsyncIterator
-
 import pytest
-from aiogram import Bot
 from aiogram.types import BufferedInputFile
-from aiohttp.test_utils import TestClient, TestServer
+from aiohttp.test_utils import TestClient
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.db.fsm_storage import DbStorage
 from shop_bot.db.models.shop import User
-from shop_bot.main import build_dispatcher
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access, web_guests
-from shop_bot.webapp.server import build_app
-from shop_bot.webchat import auth, files, human, setup
+from shop_bot.webchat import auth, files, human
 from shop_bot.webchat.keys import ACTIONS, CHAT
-from tests.handlers.harness import TEST_TOKEN, RecordingSession
-
-BUYER = 6006
-SITE = "https://games.test"
-
-
-@pytest.fixture
-def site_config() -> Settings:
-    return Settings(bot_token=TEST_TOKEN, webapp_url=SITE, admin_ids=frozenset({1}))
-
-
-@pytest.fixture
-async def site(
-    site_config: Settings,
-    sessionmaker: async_sessionmaker,
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> AsyncIterator[TestClient]:
-    monkeypatch.setattr(setup, "STORE_URL", f"sqlite+aiosqlite:///{tmp_path / 'web.db'}")
-    async with sessionmaker() as session:
-        session.add(User(id=BUYER, first_name="Вера", username="vera", lang="ru"))
-        await session.commit()
-    storage = DbStorage(f"sqlite+aiosqlite:///{tmp_path / 'fsm.db'}")
-    dp = build_dispatcher(site_config, sessionmaker, storage=storage)
-    bot = Bot(TEST_TOKEN, session=RecordingSession())
-    app = build_app(site_config, sessionmaker, bot, None, dp)
-    async with TestClient(TestServer(app)) as client:
-        yield client
-    await storage.close()
+from tests.handlers.harness import TEST_TOKEN
+from tests.webchat.conftest import BUYER, SITE
 
 
 async def _code(maker: async_sessionmaker, user_id: int = BUYER) -> str:
@@ -207,9 +174,8 @@ async def test_start_makes_a_guest_who_can_move_to_telegram(
         await uow.commit()
     moved = await site.get("/w/api/me", headers=guest)
     assert moved.status == 401
-    body = await moved.json()
-    assert body["error"] == "moved"
-    buyer = {"Authorization": f"wcs {body['session']}"}
+    assert await moved.json() == {"error": "moved", "message": ""}  # and no session
+    buyer = await _signed_in(site, sessionmaker)  # the account's owner signs in by the bot's way
     me = await (await site.get("/w/api/me", headers=buyer)).json()
     assert me["guest"] is False and me["name"] == "Вера"
     assert me["telegram"] == "https://t.me/shop_test_bot"
