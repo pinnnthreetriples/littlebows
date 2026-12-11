@@ -1,6 +1,6 @@
 // Overlays: win modal (3D gift box), toast.
 import { SFX, haptic } from './sfx.js';
-import { burst, celebrate, flash, giftSVG, RM, setCovered, stopCelebrate } from './fx.js';
+import { burst, celebrate, DUR, flash, giftSVG, LIFT, RM, setCovered, sheetIn, sheetOut, stopCelebrate } from './fx.js';
 import { ICON } from './art.js';
 import { $, esc, setHtml, rar, center, DISC_C } from './ui.js';
 import { T, TH } from './i18n.js';
@@ -19,9 +19,9 @@ export function toast(msg) {
     document.body.appendChild(t);
   }
   t.textContent = msg;
-  g.fromTo(t, { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: .3, ease: 'power2.out' });
+  g.fromTo(t, { y: 2 * LIFT, opacity: 0 }, { y: 0, opacity: 1, duration: DUR.slow, ease: 'power3.out' });
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => g.to(t, { opacity: 0, duration: .3, onComplete: () => t.remove() }), 4000);
+  toastTimer = setTimeout(() => g.to(t, { opacity: 0, duration: DUR.base, onComplete: () => t.remove() }), 4000);
 }
 
 // The line under the prize: why a discount is worth more than one video, nothing won, a try on
@@ -96,7 +96,7 @@ export function showWin({ res, onDone, onBuy, onMore }) {
     closing = true;
     g.killTweensOf(gift);
     stopCelebrate();
-    g.to(ov, { opacity: 0, duration: .2, onComplete: () => { ov.remove(); setCovered(false); then(); } });
+    sheetOut(ov, () => { ov.remove(); setCovered(false); then(); });
   };
   const bind = (id, fn) => { const b = $(id, ov); if (b) b.onclick = () => close(fn); };
   bind('#lb', onDone);
@@ -125,7 +125,7 @@ export function showBuy({ tries, onPay, count }) {
   const close = () => {
     if (closing) return;
     closing = true;
-    g.to(ov, { opacity: 0, duration: .2, onComplete: () => { ov.remove(); setCovered(false); } });
+    sheetOut(ov, () => { ov.remove(); setCovered(false); });
   };
   const lock = busy => ov.querySelectorAll('.btn').forEach(x => { x.disabled = busy; });
 
@@ -150,6 +150,5 @@ export function showBuy({ tries, onPay, count }) {
   if (picked) methodsStep(picked); else packsStep();
   layer().appendChild(ov);
   setCovered(true);
-  g.from(ov, { opacity: 0, duration: .2 });
-  g.from($('.pc', ov), { y: 24, opacity: 0, duration: .3, ease: 'power2.out' });
+  sheetIn(ov, $('.pc', ov));
 }

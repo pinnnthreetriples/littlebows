@@ -3,7 +3,8 @@
 import { Live, call, session } from "./api.js";
 import { emojified, pictures } from "./emoji.js";
 import { Feed } from "./feed.js";
-import { keyboard, restoreKeyboard, rising, setKeyboard, toggleKeyboard } from "./keyboard.js";
+import { keyboard, restoreKeyboard, setKeyboard, toggleKeyboard } from "./keyboard.js";
+import { hide, motion, show, toggle } from "./motion.js";
 import * as snapshot from "./snapshot.js";
 import { setLang, t } from "./i18n.js";
 import { safeUrl } from "./text.js";
@@ -16,7 +17,7 @@ const REVEAL_WAIT = 200; // ms the chat may wait for the emoji pictures in sight
 
 const feed = new Feed($("feed"), {
   onUnread(count, atBottom) {
-    $("jump").classList.toggle("hidden", atBottom && count === 0);
+    toggle($("jump"), !atBottom || count > 0);
     $("jump-n").classList.toggle("hidden", count === 0);
     $("jump-n").textContent = String(count);
   },
@@ -24,7 +25,7 @@ const feed = new Feed($("feed"), {
 });
 
 const live = new Live({
-  onOp: apply,
+  onOp: (op) => applyAll([op], null, false),
   onState(on) {
     status(on ? "" : t("connecting"));
     if (on && state.connected) refresh(); // back after a drop: what came meanwhile
@@ -36,7 +37,7 @@ const live = new Live({
 export function toast(text, alert = false) {
   if (alert) {
     $("alert-text").replaceChildren(...emojified(text));
-    $("ov-alert").classList.remove("hidden");
+    show($("ov-alert"));
     $("alert-ok").focus();
     return;
   }
@@ -54,8 +55,8 @@ function status(text, lively = false) {
   $("state").classList.toggle("live", lively);
 }
 
-function apply(op, swap = false) {
-  if (op.op === "msg") feed.put(op.id, op.body, swap);
+function apply(op) {
+  if (op.op === "msg") feed.put(op.id, op.body);
   else if (op.op === "del") feed.remove(op.id);
   else if (op.op === "kb") {
     setKeyboard(op.rows);
@@ -74,24 +75,34 @@ function apply(op, swap = false) {
   if (op.op === "msg" || op.op === "del") empty();
 }
 
-function applyAll(ops) {
-  clearTimeout(typingTimer);
-  status("");
-  const swap = (ops || []).some((op) => op.op === "del"); // one screen becomes another
-  for (const op of ops || []) apply(op, swap);
+// The ops of an answer (`answered`) or one the bot sent on its own. What changes the messages is
+// one motion (feed.change); `gone` is the user's pending message the answer replaces. Resolves
+// once the page shows them.
+function applyAll(ops, gone = null, answered = true) {
+  if (answered) {
+    clearTimeout(typingTimer);
+    status("");
+  }
+  const list = ops || [];
+  const draw = () => {
+    gone?.remove();
+    for (const op of list) apply(op);
+  };
+  if (!list.some((op) => op.op === "msg" || op.op === "del")) return draw();
+  return feed.change(list, draw, gone);
 }
 
 function empty() {
-  $("empty").classList.toggle("hidden", feed.size > 0);
+  toggle($("empty"), feed.size === 0);
 }
 
-async function answer(request) {
+async function answer(request, pending = null) {
   const { status: code, data } = await request;
   if (code === 401) return signOut(t("ended"));
   if (code === 0) return toast(t("offline"));
   if (code === 409 || code === 403 || code === 429) return toast(data.message || t("offline"));
   if (code !== 200) return toast(t("offline"));
-  applyAll(data.ops);
+  await applyAll(data.ops, pending);
   if (data.lang && data.lang !== state.lang) await refresh(); // a language picked in the bot
   return true;
 }
@@ -101,8 +112,8 @@ export async function say(text, typed = true) {
   const clean = text.trim();
   if (!clean) return;
   const shown = typed ? feed.pending(clean) : null;
-  $("empty").classList.add("hidden");
-  const done = await answer(call("send", { text: clean }));
+  hide($("empty"));
+  const done = await answer(call("send", { text: clean }), shown);
   shown?.remove();
   empty();
   if (typed && done !== true && !$("text").value) {
@@ -191,7 +202,7 @@ function unveil(box) {
 
 function zoom(src) {
   $("lightbox-img").src = src;
-  $("lightbox").classList.remove("hidden");
+  show($("lightbox"));
 }
 
 function initComposer() {
@@ -223,23 +234,23 @@ function initComposer() {
   });
   $("keyboard").addEventListener("click", (event) => {
     const key = event.target.closest(".key");
-    if (key) say(key.dataset.say, false);
+    if (key) waiting(key, say(key.dataset.say, false));
   });
   const cmds = $("cmds");
-  const toggle = (open) => {
-    cmds.classList.toggle("hidden", !open);
+  const menu = (open) => {
+    toggle(cmds, open);
     $("btn-cmd").setAttribute("aria-expanded", String(open));
   };
   $("btn-cmd").addEventListener("click", (event) => {
     event.stopPropagation();
-    toggle(cmds.classList.contains("hidden"));
+    menu($("btn-cmd").getAttribute("aria-expanded") !== "true");
   });
   cmds.addEventListener("click", (event) => {
     const item = event.target.closest(".cmd");
-    toggle(false);
+    menu(false);
     if (item) say(item.dataset.cmd);
   });
-  document.addEventListener("click", () => toggle(false));
+  document.addEventListener("click", () => menu(false));
   grow();
 }
 
@@ -306,7 +317,7 @@ async function reveal() {
   feed.settle();
   $("boot").classList.add("hidden");
   app.classList.remove("veiled");
-  rising();
+  motion.on = true; // from now on what changes moves (motion.js)
 }
 
 let offlineSaid = false;
@@ -332,6 +343,7 @@ export async function enter() {
 
 export function signOut(message = "") {
   live.stop();
+  motion.on = false;
   state.connected = false;
   state.me = null;
   snapshot.forget();
@@ -351,11 +363,11 @@ function init() {
   $("jump").addEventListener("click", () => feed.toBottom(true));
   $("btn-start").addEventListener("click", () => say("/start"));
   $("btn-menu").addEventListener("click", openSheet);
-  $("alert-ok").addEventListener("click", () => $("ov-alert").classList.add("hidden"));
-  $("lightbox").addEventListener("click", () => $("lightbox").classList.add("hidden"));
+  $("alert-ok").addEventListener("click", () => hide($("ov-alert")));
+  $("lightbox").addEventListener("click", () => hide($("lightbox")));
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    for (const id of ["lightbox", "ov-alert", "ov-sheet", "cmds"]) $(id).classList.add("hidden");
+    for (const id of ["lightbox", "ov-alert", "ov-sheet", "cmds"]) hide($(id));
     $("btn-cmd").setAttribute("aria-expanded", "false");
   });
   document.addEventListener("visibilitychange", () => {

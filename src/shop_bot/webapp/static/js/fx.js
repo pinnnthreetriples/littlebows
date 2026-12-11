@@ -6,6 +6,17 @@ import { SFX } from './sfx.js';
 const g = window.gsap;
 export const DPR = Math.min(2, window.devicePixelRatio || 1);
 export const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The motion tokens of tokens.css, for gsap: durations in seconds, the rise in px.
+const tok = getComputedStyle(document.documentElement);
+const sec = (name, ms) => (parseFloat(tok.getPropertyValue(name)) || ms) / 1000;
+export const DUR = { fast: sec('--dur-fast', 120), base: sec('--dur-base', 180), slow: sec('--dur-slow', 220) };
+export const LIFT = parseFloat(tok.getPropertyValue('--lift')) || 0;
+// A sheet comes: the dim fades in, the card rises; it goes: all of it fades out, quickly.
+export function sheetIn(ov, card) {
+  g.from(ov, { opacity: 0, duration: DUR.base });
+  g.from(card, { y: 2 * LIFT, opacity: 0, duration: DUR.slow, ease: 'power3.out' });
+}
+export const sheetOut = (ov, done) => g.to(ov, { opacity: 0, duration: DUR.fast, ease: 'power2.in', onComplete: done });
 
 const subs = new Set();
 let raf = 0;

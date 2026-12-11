@@ -13,7 +13,8 @@ a messenger page with a look of its own, kept in its single `chat.css`.
 Use the variables, never a literal value: `--bg0..2`, `--sf2/3` (surfaces), `--line`, `--t1..3`
 (text), `--gold*` (primary), `--vio*` (secondary), `--mint` (success), `--danger`; spacing on the
 4/8 grid (`--s1..6`); radii `--r-s` 12, `--r-m` 16, `--r-l` 24; fonts `--font` (Manrope, body) and
-`--font-d` (Unbounded, headings). Touch targets are at least 44px high.
+`--font-d` (Unbounded, headings); motion `--dur-fast` 120ms, `--dur-base` 180ms, `--dur-slow` 220ms
+and `--lift` 6px (see Motion). Touch targets are at least 44px high.
 
 ## Components
 
@@ -60,4 +61,9 @@ with reduced motion too. Canvases draw on demand: the starfield is one still fra
 particles run a loop only while they exist, the wheel (the arc and the editor's circle alike)
 redraws per frame only while spinning (a timer when a bulb changes otherwise) and the arc blits
 baked sprites, never a shadow per frame; dice render per frame only during a throw.
+Screen switches and sheets are short and quiet, and take the motion tokens (`DUR`, `LIFT` in
+`js/fx.js`; with reduced motion they are 120ms and nothing travels, only fades): a screen fades
+out in `DUR.fast` and the next rises in by `LIFT` in `DUR.base` (`show()` in `js/app.js`); a sheet
+comes with `sheetIn()` and goes with `sheetOut()` (`js/fx.js`). A tap starts its change at once:
+nothing waits for a press animation. The prize and offer cards keep their own pop.
 `tests/architecture/test_miniapp_motion.py` checks this.

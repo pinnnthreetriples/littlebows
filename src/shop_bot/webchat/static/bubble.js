@@ -3,6 +3,7 @@
 import { customEmoji, emojified } from "./emoji.js";
 import { formatted } from "./text.js";
 import { locale, t } from "./i18n.js";
+import { motion } from "./motion.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const CHECK = "M4 12.5 8.5 17 20 6";
@@ -60,6 +61,13 @@ function media(found, alone) {
   }
   element.src = found.url;
   if (found.kind === "photo") box.style.setProperty("--photo", `url("${found.url}")`); // the blurred sides
+  if (found.kind === "photo" && motion.on && !element.complete) {
+    // a picture that loads while the chat is open fades in; one put back on a reload is just there
+    element.classList.add("loading");
+    const loaded = () => element.classList.remove("loading");
+    element.addEventListener("load", loaded, { once: true });
+    element.addEventListener("error", loaded, { once: true });
+  }
   box.append(element);
   if (found.spoiler) {
     box.classList.add("hidden-media");

@@ -1,11 +1,11 @@
 // The edit sheet of one prize (a wheel sector), for the owner's editor. Texts are Russian: the
 // editor is for the owner.
 import { ApiError } from './errors.js';
+import { sheetIn, sheetOut } from './fx.js';
 import { mountSelect } from './select.js';
 import { SFX, haptic } from './sfx.js';
 import { $, esc, setHtml } from './ui.js';
 
-const g = window.gsap;
 const layer = () => document.getElementById('layer');
 const TITLE_MAX = 40;
 const SKEW = 80; // percent: a sector with this share or more takes the wheel
@@ -53,8 +53,7 @@ export function openSheet({ pool, prize, onSave, onDelete }) {
   const others = pool.prizes.filter(p => p !== prize && p.active).reduce((s, p) => s + p.weight, 0);
   setHtml(ov, markup(pool, prize));
   layer().appendChild(ov);
-  g.from(ov, { opacity: 0, duration: .2 });
-  g.from($('.pc', ov), { y: 24, opacity: 0, duration: .3, ease: 'power2.out' });
+  sheetIn(ov, $('.pc', ov));
 
   // The sector is out of the players' wheel while the archive has fewer videos than it gives.
   const inStock = () => kind.value !== 'videos' || num($('#sf-v', ov), 1) <= pool.stock;
@@ -87,7 +86,7 @@ export function openSheet({ pool, prize, onSave, onDelete }) {
   });
   showKind(kind.value);
   showChance();
-  const close = () => g.to(ov, { opacity: 0, duration: .2, onComplete: () => ov.remove() });
+  const close = () => sheetOut(ov, () => ov.remove());
   const run = async job => {
     const all = ov.querySelectorAll('.btn');
     all.forEach(x => { x.disabled = true; });

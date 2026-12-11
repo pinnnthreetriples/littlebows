@@ -4,12 +4,11 @@
 // the whole list, and the page redraws from it. Texts are Russian: it is the owner's.
 import * as api from './api.js';
 import { ApiError } from './errors.js';
-import { setCovered } from './fx.js';
+import { setCovered, sheetIn, sheetOut } from './fx.js';
 import { SFX, haptic } from './sfx.js';
 import { toast } from './modals.js';
 import { $, esc, setHtml } from './ui.js';
 
-const g = window.gsap;
 const tg = window.Telegram && window.Telegram.WebApp;
 const TITLE_MAX = 64, TEXT_MAX = 300; // as db/models/samples.py
 const ASK = {
@@ -50,13 +49,12 @@ function card(label, markup) {
   setHtml(ov, `<div class="pc sheet">${markup}</div>`);
   document.getElementById('layer').appendChild(ov);
   setCovered(true);
-  g.from(ov, { opacity: 0, duration: .2 });
-  g.from($('.pc', ov), { y: 24, opacity: 0, duration: .3, ease: 'power2.out' });
+  sheetIn(ov, $('.pc', ov));
   let closing = false;
   const close = then => {
     if (closing) return;
     closing = true;
-    g.to(ov, { opacity: 0, duration: .2, onComplete: () => { ov.remove(); setCovered(false); if (then) then(); } });
+    sheetOut(ov, () => { ov.remove(); setCovered(false); if (then) then(); });
   };
   return { ov, close };
 }

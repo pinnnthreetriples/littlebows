@@ -1,6 +1,6 @@
 // Boot, state, router, lobby, tries and the play flow.
 import * as api from './api.js';
-import { initFx, RM, loadConfetti } from './fx.js';
+import { initFx, RM, loadConfetti, DUR, LIFT } from './fx.js';
 import { SFX, haptic, unlock } from './sfx.js';
 import { ART, ICON, ticketSvg } from './art.js';
 import { $, esc, setHtml, tierBg, HINT, wait, uuid, until } from './ui.js';
@@ -112,7 +112,7 @@ function show(view, game) {
   const el = $('#view');
   g.killTweensOf(el);
   g.to(el, {
-    opacity: 0, y: 8, duration: RM ? 0 : .16,
+    opacity: 0, y: LIFT, duration: DUR.fast, ease: 'power2.in',
     onComplete: () => {
       if (my !== token) return;
       el.replaceChildren();
@@ -121,7 +121,7 @@ function show(view, game) {
       else if (view === 'lobby') lobby(el);
       else if (view === 'samples') samplesView(el, my);
       else gameView(el, game, my);
-      g.fromTo(el, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: RM ? 0 : .3, ease: 'power2.out' });
+      g.fromTo(el, { opacity: 0, y: -LIFT }, { opacity: 1, y: 0, duration: DUR.base, ease: 'power3.out' });
     },
   });
 }
@@ -216,7 +216,7 @@ function lobby(el, animate = true) {
       SFX.coin();
       haptic.impact('light');
       g.to(c, { scale: .95, duration: .1, yoyo: true, repeat: 1 });
-      setTimeout(() => openGame(game), 140);
+      openGame(game); // the press and the screen's fade run together: the tap never waits
     };
   });
   $('#tbuy').onclick = () => buy();
