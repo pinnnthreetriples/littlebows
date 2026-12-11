@@ -109,7 +109,7 @@ async function answer(request) {
   const { status: code, data } = await request;
   if (code === 401) return signOut(t("ended"));
   if (code === 0) return toast(t("offline"));
-  if (code === 409 || code === 403) return toast(data.message || t("offline"));
+  if (code === 409 || code === 403 || code === 429) return toast(data.message || t("offline"));
   if (code !== 200) return toast(t("offline"));
   applyAll(data.ops);
   if (data.lang && data.lang !== state.lang) await refresh(); // a language picked in the bot

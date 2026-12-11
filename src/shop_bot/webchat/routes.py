@@ -13,6 +13,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access, web_guests
 from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
+from shop_bot.services.throttle import TOO_OFTEN
 from shop_bot.services.web_access import LINK, BadToken
 from shop_bot.webapp import discord_login
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
@@ -20,6 +21,7 @@ from shop_bot.webchat import animated, files
 from shop_bot.webchat import emoji as stickers
 from shop_bot.webchat.auth import WHO, address, refusal, signed_in
 from shop_bot.webchat.keys import (
+    ACTIONS,
     ANIMATED,
     ATTEMPTS,
     CHAT,
@@ -128,14 +130,26 @@ async def _answered(request: web.Request, ops: list) -> web.Response:
     return web.json_response({"ops": ops, "lang": record.lang if record else None})
 
 
+def _too_often(request: web.Request) -> web.Response | None:
+    """The refusal for a user who sends or presses more than a person would."""
+    if request.app[ACTIONS].allow(str(request[WHO].id)):
+        return None
+    with using(request[WHO].language_code or guess(None)):
+        return refusal(429, "slow", t(TOO_OFTEN))
+
+
 @signed_in
 async def send(request: web.Request) -> web.Response:
+    if refused := _too_often(request):
+        return refused
     text = str((await _json(request)).get("text") or "")
     return await _answered(request, await request.app[DRIVER].say(request[WHO], text))
 
 
 @signed_in
 async def press(request: web.Request) -> web.Response:
+    if refused := _too_often(request):
+        return refused
     body = await _json(request)
     data = str(body.get("data") or "")[:MAX_DATA]
     message_id = body.get("id")

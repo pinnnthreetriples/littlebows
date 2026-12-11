@@ -16,3 +16,4 @@ USED = web.AppKey("web_used_links", UsedLinks)
 EMOJI = web.AppKey("web_emoji", Emoji)
 ANIMATED = web.AppKey("web_animated_emoji", Animated)
 EMOJI_ASKS = web.AppKey("web_emoji_asks", Attempts)  # emoji not yet kept: how often, by whom
+ACTIONS = web.AppKey("web_actions", Attempts)  # what a user sends and presses: how often
