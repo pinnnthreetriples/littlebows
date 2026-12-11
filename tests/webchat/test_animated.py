@@ -15,7 +15,7 @@ from aiogram.types import Sticker, StickerSet
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.webchat import animated
+from shop_bot.webchat import animated, render
 from shop_bot.webchat.keys import ANIMATED, EMOJI_ASKS
 from tests.webchat.lottie import pulse, tgs
 from tests.webchat.test_emoji import LASTING, EmojiTelegram, frames, served
@@ -118,7 +118,7 @@ def key(emoji: str) -> str:
 
 
 def anim(emoji: str) -> str:
-    return f"/w/emoji/anim/{key(emoji)}"
+    return f"/w/emoji/v{render.VERSION}/anim/{key(emoji)}.webp"
 
 
 def test_a_key_is_the_code_points_without_the_emoji_selector() -> None:
@@ -177,9 +177,9 @@ async def test_an_animation_is_drawn_once_and_kept(site, telegram) -> None:
     for answer in (first, again):
         assert answer.headers["Content-Type"] == "image/webp"
         assert answer.headers["Cache-Control"] == LASTING
-        assert frames(await answer.read()) == [40] * 26  # the first 👍: 1 s at 25 frames a second
+        assert frames(await answer.read()) == [50] * 21  # the first 👍: 1 s at 20 frames a second
     heart = await site.get(anim(HEART))
-    assert len(frames(await heart.read())) == 51
+    assert len(frames(await heart.read())) == 41
     assert (await site.get(anim(THUMB))).status == 200
     assert telegram.downloads() == ["thumb", "heart"] and telegram.sets() == [FIRST, SECOND]
 
@@ -190,6 +190,7 @@ async def test_an_emoji_without_animation_keeps_its_plain_look(site, telegram) -
         assert answer.status == 404 and answer.headers["Cache-Control"] == "no-store"
     assert telegram.downloads() == ["gone"]  # the failed file is not asked again at once
     assert (await site.get("/w/emoji/anim/..%2Fsecret")).status == 404
+    assert (await site.get(f"/w/emoji/v{render.VERSION}/anim/..%2Fsecret.webp")).status == 404
     assert (await site.get("/w/api/anim")).status == 401  # which emoji move: for the chat only
 
 

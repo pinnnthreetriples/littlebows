@@ -52,3 +52,15 @@ You do not have to comply with the license for elements of the material in the p
 or where your use is permitted by an applicable exception or limitation. No warranties are given.
 The license may not give you all of the permissions necessary for your intended use.
 For example, other rights such as publicity, privacy, or moral rights may limit how you use the material.
+
+## Changes
+
+`TwemojiCountryFlags-languages.woff2` is a subset of `TwemojiCountryFlags.woff2`: only the regional
+indicator letters of the bot's language flags (🇬🇧 🇷🇺 🇩🇪 🇫🇷 🇪🇸 🇮🇹 🇵🇹 🇵🇱 🇳🇱 🇺🇦 🇹🇷 🇸🇦: A B D E F G I L N P R
+S T U) and every flag made of them, made with fontTools 4.69.1:
+
+```bash
+uvx --from "fonttools[woff]" pyftsubset TwemojiCountryFlags.woff2 \
+  --unicodes="U+1F1E6-1F1E7,U+1F1E9-1F1EC,U+1F1EE,U+1F1F1,U+1F1F3,U+1F1F5,U+1F1F7-1F1FA" \
+  --layout-features='*' --flavor=woff2 --output-file=TwemojiCountryFlags-languages.woff2
+```

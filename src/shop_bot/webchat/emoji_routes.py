@@ -1,16 +1,20 @@
-"""The web chat's emoji pictures: Premium's custom emoji (`/w/emoji/custom/<id>`) and the
-ordinary emoji's animations (`/w/emoji/anim/<key>`, animated.py).
+"""The web chat's emoji pictures: Premium's custom emoji (`/w/emoji/v2/custom/<id>.webp`) and the
+ordinary emoji's animations (`/w/emoji/v2/anim/<key>.webp`, animated.py).
 
 They are plain addresses for an <img>, asked without a session: a picture never changes, so the
-browser keeps it for a year (static_files.py) and a reload draws it at once. Only a picture this
-server does not keep yet costs a call to Telegram: those are counted per visitor's address
-(EMOJI_ASKS). An emoji without a picture is 404, and the page keeps the plain emoji."""
+browser keeps it for a year (static_files.py) and a reload draws it at once. The ".webp" lets
+Cloudflare keep them too (it keeps by the extension; a custom emoji that is a WEBM video is
+served as one all the same), and the drawing's version (render.VERSION) changes the address when
+the pictures change. Only a picture this server does not keep yet costs a call to Telegram: those
+are counted per visitor's address (EMOJI_ASKS). An emoji without a picture is 404, and the page
+keeps the plain emoji. The old addresses, without version and extension, still answer for a page
+opened before a deploy."""
 
 from pathlib import Path
 
 from aiohttp import web
 
-from shop_bot.webchat import animated, files
+from shop_bot.webchat import animated, files, render
 from shop_bot.webchat import emoji as stickers
 from shop_bot.webchat.auth import address, refusal, signed_in
 from shop_bot.webchat.keys import ANIMATED, EMOJI, EMOJI_ASKS
@@ -25,7 +29,7 @@ async def custom_emoji(request: web.Request) -> web.StreamResponse:
     emoji_id = request.match_info["id"]
     if not stickers.valid(emoji_id):
         raise web.HTTPNotFound
-    path = await request.app[EMOJI].kept(emoji_id)
+    path = stickers.kept(emoji_id)
     if path is None:
         if not request.app[EMOJI_ASKS].allow(address(request)):
             return refusal(429, "slow")
@@ -41,7 +45,7 @@ async def animated_emoji(request: web.Request) -> web.StreamResponse:
     key = request.match_info["key"]
     if not animated.valid(key):
         raise web.HTTPNotFound
-    path = await request.app[EMOJI].kept(animated.name_of(key))
+    path = stickers.kept(animated.name_of(key))
     if path is None:
         if not request.app[EMOJI_ASKS].allow(address(request)):
             return refusal(429, "slow")
@@ -61,6 +65,9 @@ async def animated_keys(request: web.Request) -> web.Response:
 
 
 def add_routes(app: web.Application) -> None:
+    drawn = f"/w/emoji/v{render.VERSION}"
+    app.router.add_get(drawn + "/custom/{id}.webp", custom_emoji)
+    app.router.add_get(drawn + "/anim/{key}.webp", animated_emoji)
     app.router.add_get("/w/emoji/custom/{id}", custom_emoji)
     app.router.add_get("/w/emoji/anim/{key}", animated_emoji)
     app.router.add_get("/w/api/anim", animated_keys)

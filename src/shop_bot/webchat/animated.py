@@ -21,7 +21,7 @@ from pathlib import Path
 from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.types import Sticker, StickerSet
 
-from shop_bot.webchat.emoji import FAILED_SECONDS, Emoji
+from shop_bot.webchat.emoji import FAILED_SECONDS, Emoji, kept
 from shop_bot.webchat.files import Missing
 
 logger = logging.getLogger(__name__)
@@ -80,7 +80,7 @@ class Animated:
 
     async def path(self, key: str) -> Path:
         """The animation's file on this server; Missing when there is none."""
-        found = await self.emoji.kept(name_of(key))
+        found = kept(name_of(key))
         if found is not None:
             return found
         sticker = (await self._known()).get(key)

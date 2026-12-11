@@ -10,6 +10,7 @@ import { setLang, t } from "./i18n.js";
 import { safeUrl } from "./text.js";
 import { initGate, showGate } from "./gate.js";
 import { initSheet, openSheet } from "./sheet.js";
+import { animateAvatar } from "./avatar.js";
 
 const $ = (id) => document.getElementById(id);
 const state = { me: null, bot: "", name: "", lang: null, telegram: "", guest: false, connected: false };
@@ -377,6 +378,7 @@ function init() {
     else live.wake();
   });
   addEventListener("pagehide", keep);
+  animateAvatar();
 }
 
 init();

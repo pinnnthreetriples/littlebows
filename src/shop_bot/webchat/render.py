@@ -5,10 +5,15 @@ serves every copy of the emoji and a reload takes it from the browser's cache. B
 drew each Lottie itself as an SVG of hundreds of nodes, all moving at once, and fetched up to
 800 KB of JSON for one emoji.
 
-SIZE is 1.2em of the chat's 16px text on a 3x phone screen (58 px), so the picture is sharp
-wherever an emoji is shown; at 25 frames a second a Telegram emoji (3 s) is 75 frames, a file of
-30-70 KB (a small one 1-10 KB, against 100-800 KB of JSON). The qualities were picked by eye at
-3x zoom, where they look the same as 100."""
+SIZE is a little under 1.2em of the chat's 16px text on a 3x phone screen (58 px), which looks
+the same there; at 20 frames a second a Telegram emoji (3 s) is 60 frames, a file of 20-45 KB (a
+small one 1-10 KB, against 100-800 KB of JSON). The qualities were picked by eye at 3x zoom, where
+they look the same as 100. Before (56 px, 25 frames, 50/30) the files were 40% bigger and took a
+third longer to draw.
+
+VERSION names the drawing: it is in the kept files' folder (emoji.py) and in the pictures'
+addresses (emoji_routes.py, static/emoji.js), so a change of the numbers below draws every emoji
+again and no browser or Cloudflare keeps the old picture."""
 
 import io
 
@@ -17,11 +22,12 @@ from rlottie_python import LottieAnimation
 
 from shop_bot.webchat.files import Missing
 
-SIZE = 56  # px, the longer side
-FPS = 25  # a frame every 40 ms: a whole number of milliseconds, so the loop keeps its pace
+VERSION = 2
+SIZE = 48  # px, the longer side
+FPS = 20  # a frame every 50 ms: a whole number of milliseconds, so the loop keeps its pace
 MAX_SECONDS = 10  # a longer animation is cut: Telegram's own are 3 s
-QUALITY = 50  # lossy colour
-ALPHA_QUALITY = 30  # the edges' transparency, the biggest part of each frame
+QUALITY = 40  # lossy colour
+ALPHA_QUALITY = 20  # the edges' transparency, the biggest part of each frame
 
 
 def webp(lottie: bytes) -> bytes:

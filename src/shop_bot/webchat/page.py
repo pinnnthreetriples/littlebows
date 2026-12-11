@@ -7,6 +7,8 @@ from pathlib import Path
 
 from aiohttp import web
 
+from shop_bot.webapp.static_files import file_response
+
 STATIC = Path(__file__).parent / "static"
 CSP = "; ".join(
     [
@@ -50,7 +52,7 @@ async def asset(request: web.Request) -> web.FileResponse:
     path = (root / request.match_info["name"]).resolve()
     if not path.is_relative_to(root) or path.name == "index.html" or not path.is_file():
         raise web.HTTPNotFound
-    return web.FileResponse(path)
+    return file_response(path)
 
 
 async def to_page(_request: web.Request) -> web.Response:

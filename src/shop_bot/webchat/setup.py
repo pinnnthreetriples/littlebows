@@ -1,12 +1,14 @@
 """Puts the web chat into the Mini App's web server, beside the games."""
 
+import asyncio
+
 from aiogram import Bot, Dispatcher
 from aiohttp import web
 
 from shop_bot.config import Settings
 from shop_bot.services import ping_legacy, web_guests
 from shop_bot.webapp.keys import MAKER
-from shop_bot.webchat import emoji_routes, page, routes, sockets
+from shop_bot.webchat import emoji_routes, page, routes, sockets, warm
 from shop_bot.webchat.animated import Animated
 from shop_bot.webchat.auth import (
     ACTIONS_OVERALL,
@@ -59,11 +61,18 @@ def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) ->
     emoji_routes.add_routes(app)
     sockets.add_routes(app)
     page.add_routes(app)
+    ahead: list[asyncio.Task[None]] = []
+
+    async def start(_app: web.Application) -> None:
+        ahead.append(asyncio.create_task(warm.warm(app[MAKER], app[ANIMATED])))
 
     async def close(_app: web.Application) -> None:
+        for task in ahead:
+            task.cancel()
         web_guests.set_web(None)
         ping_legacy.set_site(None)
         await chat.hub.close_all()
         await store.close()
 
+    app.on_startup.append(start)
     app.on_cleanup.append(close)

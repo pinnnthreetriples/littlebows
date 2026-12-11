@@ -12,7 +12,8 @@ const ID = /^\d{1,20}$/;
 // server knows an animation of are drawn, so © or ™ stay letters.
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u;
 const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const SIZE = 56; // px: the pictures' size (render.py)
+const SIZE = 48; // px: the pictures' size (render.py)
+const DRAWN = "/w/emoji/v2"; // render.py's VERSION: new pictures, new addresses
 const KEYS_RETRY = 60000; // ms before the list of animated emoji is asked again after it failed
 const KEYS_SAVED = "wc-anim-keys"; // the last list: after a reload the emoji are drawn at once
 const VIDEOS_SAVED = "wc-video-emoji"; // the addresses that turned out to be videos
@@ -93,7 +94,7 @@ export function customEmoji(id, className, plain = "") {
   const box = document.createElement("span");
   box.className = className;
   if (plain) box.append(glyph(plain));
-  draw(box, `/w/emoji/custom/${id}`);
+  draw(box, `${DRAWN}/custom/${id}.webp`);
   return box;
 }
 
@@ -107,7 +108,7 @@ const keyOf = (emoji) => [...emoji].filter((c) => c !== "️").map((c) => c.code
 
 function animate(box, key) {
   box.classList.add("sized");
-  draw(box, `/w/emoji/anim/${key}`);
+  draw(box, `${DRAWN}/anim/${key}.webp`);
 }
 
 async function askKeys() {

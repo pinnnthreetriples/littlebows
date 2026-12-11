@@ -24,7 +24,7 @@ from shop_bot.db.fsm_storage import DbStorage
 from shop_bot.db.models.shop import User
 from shop_bot.main import build_dispatcher
 from shop_bot.webapp.server import build_app
-from shop_bot.webchat import emoji, setup
+from shop_bot.webchat import emoji, render, setup
 from shop_bot.webchat.files import Missing
 from shop_bot.webchat.keys import EMOJI_ASKS
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
@@ -97,7 +97,7 @@ async def served(
 ) -> AsyncIterator[TestClient]:
     """The site, its shop bot talking to `telegram`, a buyer in the database."""
     monkeypatch.setattr(setup, "STORE_URL", f"sqlite+aiosqlite:///{tmp_path / 'web.db'}")
-    monkeypatch.setattr(emoji, "CACHE", tmp_path / "web_emoji")
+    monkeypatch.setattr(emoji, "CACHE", tmp_path / "web_emoji" / f"v{render.VERSION}")
     monkeypatch.setattr(emoji, "GATHER_SECONDS", 0.3)  # requests at once share a call
     config = Settings(bot_token=TEST_TOKEN, admin_ids=frozenset({1}))
     async with sessionmaker() as session:
@@ -122,7 +122,7 @@ async def site(
 def frames(data: bytes) -> list[int]:
     """An animated WebP's frame durations, in ms."""
     picture = Image.open(io.BytesIO(data))
-    assert picture.format == "WEBP" and picture.size == (56, 56)
+    assert picture.format == "WEBP" and picture.size == (render.SIZE, render.SIZE)
     durations = []
     for index in range(picture.n_frames):
         picture.seek(index)
@@ -132,7 +132,7 @@ def frames(data: bytes) -> list[int]:
 
 
 def custom(emoji_id: str) -> str:
-    return f"/w/emoji/custom/{emoji_id}"
+    return f"/w/emoji/v{render.VERSION}/custom/{emoji_id}.webp"
 
 
 async def test_each_kind_is_served_as_itself_and_kept(site, telegram) -> None:
@@ -144,7 +144,7 @@ async def test_each_kind_is_served_as_itself_and_kept(site, telegram) -> None:
     assert picture.headers["Cache-Control"] == LASTING  # no session: the same for everyone
     assert video.headers["Content-Type"] == "video/webm"
     assert animated.headers["Content-Type"] == "image/webp"
-    assert frames(await animated.read()) == [40] * 51  # the TGS drawn: 2 s at 25 frames a second
+    assert frames(await animated.read()) == [50] * 41  # the TGS drawn: 2 s at 20 frames a second
     assert [sorted(ids) for ids in telegram.asked()] == [[PICTURE, VIDEO, ANIMATED]]  # one call
     assert sorted(p.name for p in emoji.CACHE.iterdir()) == ["101.webp", "202.webm", "303.webp"]
     again = await site.get(custom(ANIMATED))
@@ -190,21 +190,6 @@ async def test_only_what_is_not_kept_counts_against_an_address(site, monkeypatch
     assert refused.status == 429 and refused.headers["Cache-Control"] == "no-store"
     other = {"CF-Connecting-IP": "203.0.113.9"}  # another visitor behind Cloudflare
     assert (await site.get(custom(VIDEO), headers=other)).status == 200
-
-
-async def test_a_lottie_kept_by_the_old_version_is_drawn_when_first_asked(site, telegram) -> None:
-    emoji.CACHE.mkdir(parents=True)
-    (emoji.CACHE / f"{ANIMATED}.json").write_text(json.dumps(LOTTIE))
-    (emoji.CACHE / f"{BROKEN}.json").write_text('{"v": "5.5.2", "layers": []}')
-    answers = await asyncio.gather(*(site.get(custom(ANIMATED)) for _ in range(2)))
-    for answer in answers:
-        assert answer.headers["Content-Type"] == "image/webp"
-        assert len(frames(await answer.read())) == 51
-    assert sorted(p.name for p in emoji.CACHE.iterdir()) == [f"{ANIMATED}.webp", f"{BROKEN}.json"]
-    assert telegram.asked() == []
-    assert (await site.get(custom(BROKEN))).status == 404  # not drawable: Telegram's file then
-    assert telegram.asked() == [[BROKEN]]
-    assert sorted(p.name for p in emoji.CACHE.iterdir()) == [f"{ANIMATED}.webp"]
 
 
 async def test_the_least_recently_used_files_go_first(site, monkeypatch) -> None:

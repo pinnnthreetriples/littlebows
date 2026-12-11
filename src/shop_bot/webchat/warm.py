@@ -1,0 +1,96 @@
+"""The emoji of the bot's screens and buttons drawn ahead, a while after the start: the first
+visitor finds them kept (emoji.py) instead of waiting for Telegram and the drawing.
+
+One emoji at a time, with a pause between them, in the background: the start never waits for it,
+and the drawing runs in a thread (render.py). An emoji Telegram has no animation of is skipped;
+what fails is only logged. The files an older drawing kept are removed first (forget_old)."""
+
+import asyncio
+import contextlib
+import logging
+import re
+from collections.abc import Awaitable, Callable
+from functools import partial
+from pathlib import Path
+
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.db.models.content import Screen
+from shop_bot.repos.uow import Uow
+from shop_bot.webchat import emoji
+from shop_bot.webchat.animated import SELECTOR, Animated, name_of
+from shop_bot.webchat.files import Missing
+
+logger = logging.getLogger(__name__)
+
+START_SECONDS = 30  # the bot starts first
+PAUSE_SECONDS = 1.0  # between two emoji: the visitors' own come first
+LONGEST = 10  # code points in an emoji's key (animated.KEY)
+# Where an emoji may be: a run of what is no letter, digit or common punctuation (all below
+# U+203C), the joiner of 👨‍💻 and a keycap (1️⃣) included.
+RUN = re.compile(r"(?:[#*0-9]\ufe0f?\u20e3|\u200d|[^\x00-\u203b])+")
+
+
+def texts(screen: Screen) -> list[str]:
+    """Every text the screen shows, in every language: its own and its buttons'."""
+    found = [screen.text, *(str(t.get("text") or "") for t in screen.texts.values())]
+    for button in screen.buttons:
+        found += [button.text, *button.texts.values()]
+    return found
+
+
+def custom_ids(screen: Screen) -> set[str]:
+    """The custom emoji of the screen's texts and its buttons' icons."""
+    entities = [*screen.entities]
+    for translated in screen.texts.values():
+        entities += translated.get("entities") or []
+    found = {str(e.get("custom_emoji_id")) for e in entities if e.get("type") == "custom_emoji"}
+    return found | {b.icon_emoji_id for b in screen.buttons if b.icon_emoji_id}
+
+
+def emoji_keys(text: str, known: set[str]) -> list[str]:
+    """The keys of `known` (animated.py) found in `text`, the longest first where they overlap."""
+    found = []
+    for run in RUN.findall(text):
+        points = [f"{ord(char):x}" for char in run if char != SELECTOR]
+        start = 0
+        while start < len(points):
+            for end in range(min(len(points), start + LONGEST), start, -1):
+                if "-".join(points[start:end]) in known:
+                    found.append("-".join(points[start:end]))
+                    start = end
+                    break
+            else:
+                start += 1
+    return found
+
+
+async def wanted(maker: async_sessionmaker, known: set[str]) -> tuple[list[str], list[str]]:
+    """(animated keys, custom emoji ids) of the bot's screens, each once, in screen order."""
+    async with maker() as session:
+        screens = await Uow(session).screens.all()
+    keys = [key for s in screens for text in texts(s) for key in emoji_keys(text, known)]
+    ids = [i for s in screens for i in sorted(custom_ids(s)) if emoji.valid(i)]
+    return list(dict.fromkeys(keys)), list(dict.fromkeys(ids))
+
+
+async def warm(maker: async_sessionmaker, animated: Animated) -> None:
+    await asyncio.sleep(START_SECONDS)
+    try:
+        await asyncio.to_thread(emoji.forget_old)
+        keys, ids = await wanted(maker, set(await animated.keys()))
+        asks: list[tuple[str, Callable[[], Awaitable[Path]]]] = [
+            *((name_of(k), partial(animated.path, k)) for k in keys),
+            *((i, partial(animated.emoji.path, i)) for i in ids),
+        ]
+        drawn = 0
+        for name, ask in asks:
+            if emoji.kept(name) is not None:
+                continue
+            with contextlib.suppress(Missing):
+                await ask()
+                drawn += 1
+            await asyncio.sleep(PAUSE_SECONDS)
+        logger.info("Web chat emoji drawn ahead: %d new of %d", drawn, len(asks))
+    except Exception:  # a background nicety: whatever fails, the bot goes on
+        logger.exception("Web chat emoji not drawn ahead")
