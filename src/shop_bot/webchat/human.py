@@ -4,6 +4,7 @@ The page gets a token from the widget (static/check.js) and sends it with «На
 the server asks Cloudflare whether it is genuine. With no key in the settings the check is off."""
 
 import logging
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -33,8 +34,9 @@ async def _ask(secret: str, token: str, address: str) -> dict:
 
 
 async def passed(config: Settings, token: str, address: str, why: str = "") -> bool:
-    """Whether the visitor passed the check. Cloudflare out of reach lets the visitor in: the
-    limits per address (auth.py) still hold, and the shop does not close with Cloudflare.
+    """Whether the visitor passed the check on this site (`webapp_url`'s host). Cloudflare out of
+    reach lets the visitor in, on purpose, with a warning in the log: the limits (auth.py) still
+    hold, and the shop does not close with Cloudflare.
     `why`: what the page says went wrong when it has no token; a refusal is logged with it."""
     if not site_key(config) or config.turnstile_secret is None:
         return True
@@ -44,9 +46,13 @@ async def passed(config: Settings, token: str, address: str, why: str = "") -> b
     try:
         found = await _ask(config.turnstile_secret.get_secret_value(), token, address)
     except (aiohttp.ClientError, TimeoutError, ValueError) as error:
-        logger.warning("Turnstile not reached: %s", type(error).__name__)
+        logger.warning("Turnstile not reached (%s): the visitor is let in", type(error).__name__)
         return True
     if found.get("success") is not True:
         logger.warning("Turnstile refused a token: %s", found.get("error-codes"))
+        return False
+    host = urlsplit(config.webapp_url).hostname or ""
+    if found.get("hostname") != host:  # solved on another site that shows the same widget
+        logger.warning("Turnstile token of another site: %r", str(found.get("hostname"))[:MAX_WHY])
         return False
     return True

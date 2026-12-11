@@ -16,6 +16,7 @@ from shop_bot.services.web_access import login_link, new_code
 
 SCREEN = "web"
 MOVED = "web_moved"  # after a guest of the site moved into this account (start.py)
+NOT_MOVED = "web_not_moved"  # a guest refused: the account took web_guests.MAX_GUESTS already
 OPEN = mark("🌐 Открыть веб-версию")
 CODE = mark(
     "🔑 Код для входа: {code}\n\nСохраните его. Прежний код больше не действует, а этот "

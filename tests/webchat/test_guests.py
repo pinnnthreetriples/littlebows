@@ -18,6 +18,7 @@ from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_guests
 from shop_bot.services.identity import GUEST_MAX, GUEST_MIN, is_web_guest
+from shop_bot.services.web_guests import Merged
 from shop_bot.webchat.bot import WebSession
 from shop_bot.webchat.calls import made_call, waiting_call
 from shop_bot.webchat.chat import WebChat
@@ -80,7 +81,7 @@ async def test_a_guest_merges_into_the_telegram_account(uow: Uow) -> None:
     await uow.web_chat.ensure(TG)
     await uow.flush()
 
-    assert await web_guests.merge(uow, guest_id, TG)
+    assert await web_guests.merge(uow, guest_id, TG) is Merged.MOVED
     await uow.commit()
 
     user = await uow.users.get(TG)
@@ -90,8 +91,8 @@ async def test_a_guest_merges_into_the_telegram_account(uow: Uow) -> None:
     assert list(orders) == [TG]
     record = await uow.web_chat.guest(guest_id)
     assert record is not None and record.merged_into == TG
-    assert not await web_guests.merge(uow, guest_id, TG)  # once
-    assert not await web_guests.merge(uow, TG + 1, TG)  # no such guest
+    assert await web_guests.merge(uow, guest_id, TG) is Merged.NOTHING  # once
+    assert await web_guests.merge(uow, TG + 1, TG) is Merged.NOTHING  # no such guest
 
 
 async def test_a_guest_is_never_merged_into_itself_or_another_guest(uow: Uow) -> None:
@@ -105,8 +106,8 @@ async def test_a_guest_is_never_merged_into_itself_or_another_guest(uow: Uow) ->
     await uow.web_chat.ensure(guest_id)
     await uow.flush()
 
-    assert not await web_guests.merge(uow, guest_id, guest_id)
-    assert not await web_guests.merge(uow, guest_id, other)
+    assert await web_guests.merge(uow, guest_id, guest_id) is Merged.NOTHING
+    assert await web_guests.merge(uow, guest_id, other) is Merged.NOTHING
     await uow.commit()
 
     kept = await uow.users.get(guest_id)

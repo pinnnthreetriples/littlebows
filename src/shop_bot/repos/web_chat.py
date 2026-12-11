@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.web_chat import WebAccess, WebGuest
@@ -28,6 +28,11 @@ class WebChatRepo:
 
     async def guest(self, guest_id: int) -> WebGuest | None:
         return await self.session.get(WebGuest, guest_id)
+
+    async def guests_merged_into(self, user_id: int) -> int:
+        """How many guests of the site moved into this Telegram account."""
+        stmt = select(func.count()).select_from(WebGuest).where(WebGuest.merged_into == user_id)
+        return await self.session.scalar(stmt) or 0
 
     async def add_guest(self, guest_id: int) -> None:
         self.session.add(WebGuest(id=guest_id))

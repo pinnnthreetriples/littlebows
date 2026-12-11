@@ -1,5 +1,7 @@
 """The web chat's site: signing in by code and by link, the chat through the API, the socket."""
 
+import logging
+
 import pytest
 from aiogram.types import BufferedInputFile
 from aiohttp.test_utils import TestClient
@@ -201,7 +203,8 @@ async def test_signing_in_asks_for_the_robot_check_when_it_is_set(
 
     async def ask(secret: str, answer: str, address: str) -> dict:
         asked.append((secret, answer, address))
-        return {"success": answer == "good", "error-codes": ["invalid-input-response"]}
+        found = {"success": answer == "good", "hostname": "games.test"}
+        return {**found, "error-codes": ["invalid-input-response"]}
 
     monkeypatch.setattr(human, "_ask", ask)
     assert (await (await site.get("/w/api/hello")).json())["check"] == "site-key"
@@ -220,7 +223,10 @@ async def test_signing_in_asks_for_the_robot_check_when_it_is_set(
 
 
 async def test_cloudflare_out_of_reach_does_not_close_the_shop(
-    site: TestClient, site_config: Settings, monkeypatch: pytest.MonkeyPatch
+    site: TestClient,
+    site_config: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     monkeypatch.setattr(site_config, "turnstile_site_key", "site-key")
     monkeypatch.setattr(site_config, "turnstile_secret", SecretStr("secret"))
@@ -229,7 +235,9 @@ async def test_cloudflare_out_of_reach_does_not_close_the_shop(
         raise TimeoutError
 
     monkeypatch.setattr(human, "_ask", ask)
-    assert (await site.post("/w/api/guest", json={"check": "any"})).status == 200
+    with caplog.at_level(logging.WARNING):
+        assert (await site.post("/w/api/guest", json={"check": "any"})).status == 200
+    assert any("Turnstile not reached" in r.getMessage() for r in caplog.records)
 
 
 async def test_a_user_who_floods_is_slowed_down(

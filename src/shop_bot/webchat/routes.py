@@ -18,7 +18,7 @@ from shop_bot.services.web_access import LINK, BadToken
 from shop_bot.webapp import discord_login
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
 from shop_bot.webchat import files, human
-from shop_bot.webchat.auth import WHO, address, refusal, signed_in
+from shop_bot.webchat.auth import WHO, Attempts, address, refusal, signed_in
 from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 
 STALE = mark("Эта кнопка устарела. Нажмите /start.")
@@ -50,13 +50,25 @@ async def _human(request: web.Request, body: dict[str, Any]) -> bool:
     return await human.passed(request.app[CONFIG], token, address(request), why)
 
 
-async def login(request: web.Request) -> web.Response:
-    """A code typed on the page."""
-    if not request.app[ATTEMPTS].allow(address(request)):
+async def _checked(
+    request: web.Request, attempts: Attempts, body: dict[str, Any]
+) -> web.Response | None:
+    """The refusal of a sign-in too often or by a robot. The robot check comes before the limits
+    of the network and of everyone: a try that fails it spends only its own address's tries."""
+    if not attempts.mine(address(request)):
         return refusal(429, "slow")
-    body = await _json(request)
     if not await _human(request, body):
         return refusal(403, "check")
+    if not attempts.shared(address(request)):
+        return refusal(429, "slow")
+    return None
+
+
+async def login(request: web.Request) -> web.Response:
+    """A code typed on the page."""
+    body = await _json(request)
+    if refused := await _checked(request, request.app[ATTEMPTS], body):
+        return refused
     code = str(body.get("code") or "")[:32]
     async with request.app[MAKER]() as session:
         user_id = await web_access.user_of_code(Uow(session), code)
@@ -67,10 +79,8 @@ async def login(request: web.Request) -> web.Response:
 
 async def guest(request: web.Request) -> web.Response:
     """«Начать»: a new guest, at home on the site until the bot is opened in Telegram."""
-    if not request.app[GUESTS].allow(address(request)):
-        return refusal(429, "slow")
-    if not await _human(request, await _json(request)):
-        return refusal(403, "check")
+    if refused := await _checked(request, request.app[GUESTS], await _json(request)):
+        return refused
     async with request.app[MAKER]() as session:
         uow = Uow(session)
         guest_id = await web_guests.new_guest(uow)

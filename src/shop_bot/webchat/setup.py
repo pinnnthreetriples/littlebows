@@ -15,6 +15,9 @@ from shop_bot.webchat.auth import (
     EMOJI_PER_ADDRESS,
     GUESTS_OVERALL,
     GUESTS_PER_ADDRESS,
+    OVERALL,
+    PER_ADDRESS,
+    PER_NETWORK,
     Attempts,
     UsedLinks,
 )
@@ -46,7 +49,7 @@ def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) ->
     session = WebSession(bot.session, chat, app[MAKER])
     web_bot = WebBot(token, session=session, default=bot.default)
     app[DRIVER], app[CHAT] = Driver(dp, web_bot, chat), chat
-    app[ATTEMPTS], app[USED] = Attempts(), UsedLinks()
+    app[ATTEMPTS], app[USED] = Attempts(PER_ADDRESS, OVERALL, PER_NETWORK), UsedLinks()
     app[GUESTS] = Attempts(GUESTS_PER_ADDRESS, GUESTS_OVERALL)
     app[EMOJI], app[EMOJI_ASKS] = Emoji(bot), Attempts(EMOJI_PER_ADDRESS, EMOJI_OVERALL)
     app[ANIMATED] = Animated(app[EMOJI])
