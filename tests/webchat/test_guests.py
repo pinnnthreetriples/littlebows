@@ -23,6 +23,7 @@ from shop_bot.webchat.calls import made_call, waiting_call
 from shop_bot.webchat.chat import WebChat
 from shop_bot.webchat.guests import Adoption, GuestRoute
 from shop_bot.webchat.hub import Hub
+from shop_bot.webchat.page import STATIC
 from shop_bot.webchat.store import ChatStore
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 
@@ -77,6 +78,27 @@ async def test_a_guest_merges_into_the_telegram_account(uow: Uow) -> None:
     assert record is not None and record.merged_into == TG
     assert not await web_guests.merge(uow, guest_id, TG)  # once
     assert not await web_guests.merge(uow, TG + 1, TG)  # no such guest
+
+
+async def test_a_guest_is_never_merged_into_itself_or_another_guest(uow: Uow) -> None:
+    """The site once sent a guest's own «open in Telegram» link back to the bot as the guest:
+    merging a guest into itself deletes its account."""
+    guest_id = await web_guests.new_guest(uow)
+    other = await web_guests.new_guest(uow)
+    guest = await uow.users.get(guest_id)
+    assert guest is not None
+    guest.bonus_tries = 2
+    await uow.web_chat.ensure(guest_id)
+    await uow.flush()
+
+    assert not await web_guests.merge(uow, guest_id, guest_id)
+    assert not await web_guests.merge(uow, guest_id, other)
+    await uow.commit()
+
+    kept = await uow.users.get(guest_id)
+    assert kept is not None and kept.bonus_tries == 2
+    record = await uow.web_chat.guest(guest_id)
+    assert record is not None and record.merged_into is None
 
 
 def test_a_call_waits_and_comes_back_for_another_chat() -> None:
@@ -170,3 +192,12 @@ async def test_a_telegram_user_keeps_the_real_pay_link(rig: Rig) -> None:
         TG, "Счёт", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[pay]])
     )
     assert await rig.chat.store.take_waiting(TG) == []
+
+
+def test_the_site_sends_a_guests_telegram_link_to_telegram() -> None:
+    """«Перейти к оплате» of a guest is t.me/<bot>?start=web_…: the site must open Telegram with
+    it, not send it to the bot on the site as the guest's own /start."""
+    script = (STATIC / "chat.js").read_text(encoding="utf-8")
+    own_start = script.split("function ownStart(url) {", 1)[1].split("\n}\n", 1)[0]
+    assert 'found[2]?.startsWith("web_")) return null' in own_start
+    assert web_guests.PREFIX == "web_"

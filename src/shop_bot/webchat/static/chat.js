@@ -141,10 +141,12 @@ async function press(button) {
   await waiting(button, answer(sent));
 }
 
-// A link to this very bot (t.me/<bot>?start=X) starts it here, as Telegram would.
+// A link to this very bot (t.me/<bot>?start=X) starts it here, as Telegram would. Not a guest's
+// «open in Telegram» link (start=web_…, services/web_guests.py): that one must reach Telegram.
 function ownStart(url) {
   const found = /^(?:https?:\/\/)?(?:t|telegram)\.me\/([\w]+)\/?(?:\?start=([\w-]+))?$/i.exec(url);
   if (!found || found[1].toLowerCase() !== state.bot.toLowerCase()) return null;
+  if (found[2]?.startsWith("web_")) return null;
   return found[2] ? `/start ${found[2]}` : "/start";
 }
 
