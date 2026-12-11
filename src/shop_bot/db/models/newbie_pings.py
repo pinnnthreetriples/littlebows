@@ -3,11 +3,15 @@ written before it goes out, so nobody gets the same message twice, even across a
 
 status: "sending" (row written, message on its way), "done" (sent), "failed" (the messenger
 refused: blocked bot), "retry" (Telegram asked to wait: sent on a later tick if still due),
-"skipped" (it would have given the discount, but the person had one; or no longer due)."""
+"skipped" (it would have given the discount, but the person had one; or no longer due).
+
+`message_id`: the message as sent, until it is deleted (services/ping_cleanup.py); `on_site`: it
+is on the web chat's page (a guest's), not in the Telegram chat. The row stays when the message
+goes: it is what says the person had it."""
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
@@ -22,3 +26,5 @@ class NewbiePing(Base):
     kind: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(8), default="sending")
     sent_at: Mapped[datetime] = mapped_column(DateTime)  # UTC
+    message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    on_site: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")

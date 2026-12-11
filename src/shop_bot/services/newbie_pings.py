@@ -13,7 +13,8 @@ switches each message in «🔔 Уведомления».
 
 The row is written before the message goes out (db/models/newbie_pings.py), the check is made
 again right before, and a message with the discount goes only if `grant` gives one: the discount
-is one per person (services/personal_discount.py)."""
+is one per person (services/personal_discount.py). A message goes once it has done its job
+(services/ping_cleanup.py)."""
 
 import logging
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import MessengerError, RetryLater, Unreachable, send_screen
 from shop_bot.services.personal_discount import active, grant
+from shop_bot.services.ping_cleanup import clear, on_site
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 from shop_bot.services.seed_data import NEWBIE_PINGS_SINCE
@@ -138,8 +140,11 @@ async def deliver(tick: Tick, kind: Kind, user_id: int, row: NewbiePing | None =
         return NOT
     try:
         user = await uow.users.get(user_id)
+        await clear(uow, tick.bot, user_id)  # the one before goes: at most one is seen
         with using(user.lang if user is not None and user.lang else BASE):
-            await send_screen(tick.bot, user_id, await ping_screen(uow, kind, user_id, tick.config))
+            screen = await ping_screen(uow, kind, user_id, tick.config)
+            row.message_id = await send_screen(tick.bot, user_id, screen)
+        row.on_site = on_site(user_id)
     except RetryLater:
         row.status = "retry"
         await uow.commit()

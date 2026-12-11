@@ -21,6 +21,7 @@ from shop_bot.discord_ui.runner import start_discord
 from shop_bot.handlers import build_router
 from shop_bot.handlers.stars import build_stars_router
 from shop_bot.middlewares.context import ContextMiddleware
+from shop_bot.middlewares.pings import PingCleanup
 from shop_bot.redact import RedactTokens
 from shop_bot.repos.uow import Uow
 from shop_bot.services.commands import setup_commands
@@ -56,6 +57,9 @@ def build_dispatcher(
     dp.callback_query.outer_middleware(middleware)
     dp.channel_post.outer_middleware(middleware)
     dp.edited_channel_post.outer_middleware(middleware)
+    # Inside ContextMiddleware (registered after it): it uses its uow.
+    dp.message.outer_middleware(PingCleanup())
+    dp.callback_query.outer_middleware(PingCleanup())
     dp.include_router(build_router())
     return dp
 

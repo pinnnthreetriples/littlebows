@@ -55,15 +55,16 @@ def set_discord(sender: DiscordSender | None) -> None:
     _discord = sender
 
 
-async def send_screen(bot: Bot, user_id: int, screen: Rendered) -> None:
-    """Sends `screen` to the user's private chat in their messenger."""
+async def send_screen(bot: Bot, user_id: int, screen: Rendered) -> int | None:
+    """Sends `screen` to the user's private chat in their messenger: the Telegram message's id
+    (None in Discord)."""
     if is_discord(user_id):
         if _discord is None:
             raise SendFailed("the Discord client is not running")
         await _discord.send_screen(user_id, screen)
-        return
+        return None
     try:
-        await send(bot, user_id, screen)
+        return (await send(bot, user_id, screen)).message_id
     except TelegramRetryAfter as error:
         raise RetryLater(error.retry_after) from error
     except TelegramForbiddenError as error:
