@@ -1,19 +1,33 @@
 """The web chat's messages and keyboards, in a SQLite file of their own.
 
 A separate file, not the shop database: the bot's handlers send messages while their own write
-transaction is open, and SQLite allows one writer per file (as db/fsm_storage.py)."""
+transaction is open, and SQLite allows one writer per file (as db/fsm_storage.py).
 
+It also keeps the custom emoji the bot has shown on the site (`EmojiId`): the site draws only
+these (emoji_routes.py), so a stranger cannot make the server fetch and draw emoji of their
+own. Every message and keyboard kept notes its emoji; the bot's screens note theirs a while
+after the start (warm.py); the first start after this table appeared notes those of the messages
+already kept."""
+
+import asyncio
+import time
+from collections.abc import Iterable
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, Integer, delete, select, update
+from sqlalchemy import JSON, BigInteger, Float, Integer, String, delete, func, select, update
+from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from shop_bot.db.session import make_engine, make_sessionmaker
+from shop_bot.webchat.bodies import emoji_of, icons_of
+from shop_bot.webchat.emoji import valid
 
 STORE_URL = "sqlite+aiosqlite:///data/web_chat.db"
 KEEP = 200  # messages per user; older ones are dropped
 HISTORY = 100  # what a page that opens gets
 WAITING = 10  # calls a guest leaves for Telegram (guests.py); older ones are dropped
+EMOJI_KEEP = 5000  # custom emoji ids; the first noted go first (a sent one is noted again)
 
 
 class _Base(DeclarativeBase):
@@ -51,23 +65,83 @@ class Waiting(_Base):
     call: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
+class EmojiId(_Base):
+    """A custom emoji the bot has shown on the site, and when it was first noted."""
+
+    __tablename__ = "web_emoji"
+
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    noted: Mapped[float] = mapped_column(Float, index=True)
+
+
+async def _shown_before(session: AsyncSession) -> set[str]:
+    """The custom emoji of the messages and keyboards kept: read once, streamed."""
+    found: set[str] = set()
+    async for body in await session.stream_scalars(
+        select(Message.body).execution_options(yield_per=500)
+    ):
+        found |= emoji_of(body)
+    for rows in await session.scalars(select(Keyboard.rows)):
+        found |= icons_of(rows)
+    return found
+
+
 class ChatStore:
     def __init__(self, url: str = STORE_URL) -> None:
         self._engine = make_engine(url)
         self._maker = make_sessionmaker(self._engine)
         self._ready = False
+        self._emoji: set[str] = set()
+        self._preparing = asyncio.Lock()
 
-    async def _session(self):
-        if not self._ready:
+    async def _prepare(self) -> None:
+        async with self._preparing:  # the first calls come at once
+            if self._ready:
+                return
             async with self._engine.begin() as conn:
                 await conn.run_sync(_Base.metadata.create_all)
+            async with self._maker() as session:
+                self._emoji = set(await session.scalars(select(EmojiId.id)))
+                if not self._emoji:
+                    await self._note(session, await _shown_before(session))
+                    await session.commit()
             self._ready = True
+
+    async def _session(self):
+        await self._prepare()
         return self._maker()
+
+    async def knows(self, emoji_id: str) -> bool:
+        """Whether the bot has shown this custom emoji on the site."""
+        await self._prepare()
+        return emoji_id in self._emoji
+
+    async def note_emoji(self, ids: Iterable[str]) -> None:
+        async with await self._session() as session:
+            await self._note(session, set(ids))
+            await session.commit()
+
+    async def _note(self, session: AsyncSession, ids: set[str]) -> None:
+        """Notes the ids not noted yet, in `session`; the first noted go past EMOJI_KEEP."""
+        new = {i for i in ids if valid(i)} - self._emoji
+        if not new:
+            return
+        now = time.time()
+        rows = [{"id": i, "noted": now} for i in new]
+        await session.execute(insert(EmojiId).values(rows).on_conflict_do_nothing())
+        self._emoji |= new
+        over = (await session.scalar(select(func.count()).select_from(EmojiId)) or 0) - EMOJI_KEEP
+        if over > 0:
+            first = select(EmojiId.id).order_by(EmojiId.noted, EmojiId.id).limit(over)
+            gone = set(await session.scalars(first))
+            await session.execute(delete(EmojiId).where(EmojiId.id.in_(gone)))
+            self._emoji -= gone
 
     async def add(self, user_id: int, body: dict[str, Any]) -> int:
         async with await self._session() as session:
             message = Message(user_id=user_id, body=body)
             session.add(message)
+            await self._note(session, emoji_of(body))
             await session.flush()
             kept = await session.scalar(
                 select(Message.id)
@@ -93,6 +167,7 @@ class ChatStore:
             if found is None or found.user_id != user_id:
                 return False
             found.body = body
+            await self._note(session, emoji_of(body))
             await session.commit()
             return True
 
@@ -128,6 +203,7 @@ class ChatStore:
     async def set_keyboard(self, user_id: int, rows: list[list[dict[str, str]]] | None) -> None:
         async with await self._session() as session:
             found = await session.get(Keyboard, user_id)
+            await self._note(session, icons_of(rows or []))
             if rows is None:
                 if found is not None:
                     await session.delete(found)

@@ -2,8 +2,9 @@
 visitor finds them kept (emoji.py) instead of waiting for Telegram and the drawing.
 
 One emoji at a time, with a pause between them, in the background: the start never waits for it,
-and the drawing runs in a thread (render.py). An emoji Telegram has no animation of is skipped;
-what fails is only logged. The files an older drawing kept are removed first (forget_old)."""
+and the drawing runs in a process of its own (render.py). An emoji Telegram has no animation of
+is skipped; what fails is only logged. The files an older drawing kept are removed first
+(forget_old)."""
 
 import asyncio
 import contextlib
@@ -20,6 +21,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.webchat import emoji
 from shop_bot.webchat.animated import SELECTOR, Animated, name_of
 from shop_bot.webchat.files import Missing
+from shop_bot.webchat.store import ChatStore
 
 logger = logging.getLogger(__name__)
 
@@ -65,32 +67,45 @@ def emoji_keys(text: str, known: set[str]) -> list[str]:
     return found
 
 
-async def wanted(maker: async_sessionmaker, known: set[str]) -> tuple[list[str], list[str]]:
-    """(animated keys, custom emoji ids) of the bot's screens, each once, in screen order."""
+async def _screens(maker: async_sessionmaker) -> list[Screen]:
     async with maker() as session:
-        screens = await Uow(session).screens.all()
+        return list(await Uow(session).screens.all())
+
+
+def wanted(screens: list[Screen], known: set[str]) -> tuple[list[str], list[str]]:
+    """(animated keys, custom emoji ids) of the bot's screens, each once, in screen order."""
     keys = [key for s in screens for text in texts(s) for key in emoji_keys(text, known)]
     ids = [i for s in screens for i in sorted(custom_ids(s)) if emoji.valid(i)]
     return list(dict.fromkeys(keys)), list(dict.fromkeys(ids))
 
 
-async def warm(maker: async_sessionmaker, animated: Animated) -> None:
+async def _draw(asks: list[tuple[str, Callable[[], Awaitable[Path]]]]) -> int:
+    """Draws what is not kept yet, one at a time; how many were drawn."""
+    drawn = 0
+    for name, ask in asks:
+        if emoji.kept(name) is not None:
+            continue
+        with contextlib.suppress(Missing):
+            await ask()
+            drawn += 1
+        await asyncio.sleep(PAUSE_SECONDS)
+    return drawn
+
+
+async def warm(maker: async_sessionmaker, animated: Animated, store: ChatStore) -> None:
+    """The screens' custom emoji are noted as the bot's own (store.py), so a page may ask for
+    them even before a screen shows them, then drawn with the screens' ordinary emoji."""
     await asyncio.sleep(START_SECONDS)
     try:
+        screens = await _screens(maker)
+        await store.note_emoji(wanted(screens, set())[1])
         await asyncio.to_thread(emoji.forget_old)
-        keys, ids = await wanted(maker, set(await animated.keys()))
+        keys, ids = wanted(screens, set(await animated.keys()))
         asks: list[tuple[str, Callable[[], Awaitable[Path]]]] = [
             *((name_of(k), partial(animated.path, k)) for k in keys),
             *((i, partial(animated.emoji.path, i)) for i in ids),
         ]
-        drawn = 0
-        for name, ask in asks:
-            if emoji.kept(name) is not None:
-                continue
-            with contextlib.suppress(Missing):
-                await ask()
-                drawn += 1
-            await asyncio.sleep(PAUSE_SECONDS)
+        drawn = await _draw(asks)
         logger.info("Web chat emoji drawn ahead: %d new of %d", drawn, len(asks))
     except Exception as error:  # a background nicety: whatever fails, the bot goes on
         logger.exception("Web chat emoji not drawn ahead: %s", error)

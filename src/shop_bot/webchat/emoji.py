@@ -4,8 +4,8 @@ The page asks for an emoji by its id (routes.py); the shop bot finds its sticker
 (getCustomEmojiStickers: the ids asked within a moment share one call), downloads the file once
 and keeps it in data/web_emoji/v<render.VERSION>, named by the id and the kind: a WebP picture or
 a WEBM video. A TGS animation (gzipped Lottie JSON) is drawn once into an animated WebP
-(render.py), at most RENDERS at a time, in threads. What an older drawing kept beside that folder
-is removed (forget_old).
+(render.py), one at a time, each in a process of its own stopped after render.SECONDS. What
+an older drawing kept beside that folder is removed (forget_old).
 
 A file's modification time is when it was made, so its ETag never changes; its access time says
 when it was last asked for (noted at most once in USED_SECONDS); the least recently used go first.
@@ -42,7 +42,7 @@ PARALLEL = 4  # downloads at once
 MAX_FILE = 1024 * 1024  # a custom emoji's file is a few dozen KB
 MAX_LOTTIE = 4 * 1024 * 1024  # unzipped: a TGS that grows past this is refused
 FAILED_SECONDS = 300
-RENDERS = 2  # Lottie drawn at once, each in a thread
+RENDERS = 1  # Lottie drawn at once: the server has one CPU
 
 
 def valid(emoji_id: str) -> bool:
@@ -119,9 +119,9 @@ class Emoji:
         self._drawing = asyncio.Semaphore(RENDERS)
 
     async def drawn(self, lottie: bytes) -> bytes:
-        """A Lottie drawn into an animated WebP, in a thread; Missing when it cannot be."""
+        """A Lottie drawn into an animated WebP, in a process; Missing when it cannot be."""
         async with self._drawing:
-            return await asyncio.to_thread(render.webp, lottie)
+            return await render.drawn(lottie)
 
     async def path(self, emoji_id: str) -> Path:
         """The emoji's file on this server; Missing when Telegram does not give it."""

@@ -10,8 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.content import Button, Screen
+from shop_bot.services.seed_buttons import BACK_ICON
 from shop_bot.webchat import animated, emoji, warm
-from shop_bot.webchat.keys import ANIMATED
+from shop_bot.webchat.keys import ANIMATED, CHAT
 from tests.webchat.test_animated import FIRST, HEART, SECOND, THUMB, SetTelegram
 from tests.webchat.test_emoji import PICTURE, served
 
@@ -54,14 +55,14 @@ async def test_the_screens_emoji_are_drawn_one_by_one_and_kept(site, sessionmake
     (emoji.CACHE.parent / "u2764.json").parent.mkdir(parents=True, exist_ok=True)
     (emoji.CACHE.parent / "u2764.json").write_text("{}")  # what the older drawing kept
     with caplog.at_level(logging.INFO, logger=warm.__name__):
-        await warm.warm(sessionmaker, client.app[ANIMATED])
+        await warm.warm(sessionmaker, client.app[ANIMATED], client.app[CHAT].store)
     kept = {p.name for p in emoji.CACHE.iterdir()}
     assert kept >= {f"{PICTURE}.webp", "u2764.webp", "u1f44d.webp"}  # and the seeded screens' 🎰
     assert [p.name for p in emoji.CACHE.parent.iterdir()] == [emoji.CACHE.name]
     downloads = telegram.downloads()
     assert downloads.index("heart") < downloads.index("thumb")  # in the screens' order
     assert f"Web chat emoji drawn ahead: {len(kept)} new of" in caplog.text
-    await warm.warm(sessionmaker, client.app[ANIMATED])
+    await warm.warm(sessionmaker, client.app[ANIMATED], client.app[CHAT].store)
     assert telegram.downloads() == downloads  # kept: nothing is asked again
 
 
@@ -73,7 +74,7 @@ async def test_a_failure_is_only_logged(site, sessionmaker, monkeypatch, caplog)
 
     monkeypatch.setattr(client.app[ANIMATED], "keys", broken)
     with caplog.at_level(logging.ERROR, logger=warm.__name__):
-        await warm.warm(sessionmaker, client.app[ANIMATED])
+        await warm.warm(sessionmaker, client.app[ANIMATED], client.app[CHAT].store)
     assert "Web chat emoji not drawn ahead" in caplog.text
 
 
@@ -84,3 +85,11 @@ async def test_the_start_does_not_wait_for_it(sessionmaker, tmp_path, monkeypatc
         assert (await client.get("/w/")).status == 200
         await asyncio.sleep(0)
         assert telegram.sets() == []  # still waiting START_SECONDS
+
+
+async def test_the_screens_custom_emoji_are_noted_as_the_bots(site, sessionmaker) -> None:
+    client, _telegram = site
+    store = client.app[CHAT].store
+    assert not await store.knows(BACK_ICON)
+    await warm.warm(sessionmaker, client.app[ANIMATED], store)
+    assert await store.knows(BACK_ICON)  # the back buttons' premium arrow: served before shown
