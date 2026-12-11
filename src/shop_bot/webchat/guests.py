@@ -4,7 +4,9 @@ A guest has no Telegram chat, so whatever the bot sends one — an answer, a rem
 a prize — is shown on the site: `GuestRoute` sits on the shop bot's session and hands such calls
 to the web chat's session, as if the guest were on the page. What only Telegram can do (an
 invoice, a protected video) waits there (bot.py) until the guest opens the bot in Telegram; then
-`Adoption` makes those calls in the Telegram chat and moves the site to the Telegram account."""
+`Adoption` makes those calls in the Telegram chat and tells the guest's page that the account
+moved. The page gets no session of the Telegram account: whoever opened the link may not be the
+one on the page. The account's owner signs in with the bot's link (handlers/user/start.py)."""
 
 import logging
 from typing import Any
@@ -49,7 +51,7 @@ class Adoption:
     def __init__(self, chat: WebChat) -> None:
         self.chat = chat
 
-    async def adopted(self, bot: Bot, guest_id: int, user_id: int, session: str) -> None:
+    async def adopted(self, bot: Bot, guest_id: int, user_id: int) -> None:
         for call in await self.chat.store.take_waiting(guest_id):
             method = made_call(call, user_id)
             if method is None:
@@ -59,4 +61,4 @@ class Adoption:
             except TelegramAPIError as error:  # the others still go; the guest can ask again
                 logger.warning("A call the guest %s left for Telegram failed: %s", guest_id, error)
         await self.chat.store.move(guest_id, user_id)
-        await self.chat.hub.emit(guest_id, {"op": "moved", "session": session})
+        await self.chat.hub.emit(guest_id, {"op": "moved"})

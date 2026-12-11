@@ -9,7 +9,8 @@ from shop_bot.db.base import Base
 class WebAccess(Base):
     """The web version of the bot for one Telegram user (services/web_access.py).
 
-    The code itself is never stored, only its hash. `version` is written into every session the
+    The code itself is never stored, only its hash and when it was given (`code_at`: a code
+    works for a day). `version` is written into every session the
     site hands out: «Выйти на всех устройствах» moves it on and every old session stops working.
     The chat's messages live in a file of their own (webchat/store.py)."""
 
@@ -19,6 +20,7 @@ class WebAccess(Base):
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     code_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    code_at: Mapped[datetime | None] = mapped_column(DateTime)
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -28,8 +30,8 @@ class WebGuest(Base):
     """A visitor who opened the web version without Telegram (services/web_guests.py).
 
     The account lives in `users` under this id until the guest opens the bot in Telegram: then it
-    moves to the Telegram account, and `merged_into` sends the site's old session there. No foreign
-    key: the guest's user is gone by then."""
+    moves to the Telegram account, and `merged_into` tells the site's old session where it went (it
+    is never let into that account). No foreign key: the guest's user is gone by then."""
 
     __tablename__ = "web_guests"
 

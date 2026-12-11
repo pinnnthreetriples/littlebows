@@ -50,6 +50,16 @@
   </form>
 </main>
 
+<main id="moved" class="gate hidden">
+  <div class="card">
+    <img class="logo" src="{{v}}avatar.webp" alt="" width="88" height="88">
+    <h1 data-t="moved_title">Аккаунт перенесён в Telegram</h1>
+    <p class="sub" data-t="moved_text">Откройте сайт по ссылке от бота: он уже прислал её в Telegram.</p>
+    <button class="btn primary" id="moved-bot" type="button" data-t="bot_link">Открыть бота в Telegram</button>
+    <button class="btn secondary" id="moved-enter" type="button" data-t="enter">Войти</button>
+  </div>
+</main>
+
 <div id="app" class="app hidden">
   <header class="top">
     <div class="ava bot" id="ava" aria-hidden="true"></div>
@@ -107,6 +117,17 @@
       <button class="row" id="btn-out" type="button"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg><span data-t="log_out">Выйти</span></button>
       <button class="row danger" id="btn-out-all" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><span data-t="log_out_all">Выйти на всех устройствах</span></button>
     </div>
+  </section>
+</div>
+
+<div class="ov hidden" id="ov-switch">
+  <section class="sheet ask" role="alertdialog" aria-modal="true" aria-labelledby="switch-title" aria-describedby="switch-note">
+    <div class="grip" aria-hidden="true"></div>
+    <h2 id="switch-title" data-t="switch_title">Войти в другой аккаунт?</h2>
+    <p class="sub" id="switch-note" data-t="switch_note">Текущий сеанс будет закрыт.</p>
+    <p class="err hidden" id="switch-guest" data-t="switch_guest">Вы сейчас гость: аккаунт гостя со всеми покупками и попытками будет потерян.</p>
+    <button class="btn primary" id="switch-keep" type="button" data-t="switch_keep">Остаться в текущем</button>
+    <button class="btn flat" id="switch-go" type="button" data-t="switch_go">Войти в другой</button>
   </section>
 </div>
 

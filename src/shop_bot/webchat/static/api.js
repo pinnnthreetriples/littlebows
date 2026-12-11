@@ -9,8 +9,8 @@ export const session = {
 };
 
 // Answers {status, data}; status 0 means the server could not be reached. A guest's session
-// after the guest went to Telegram is answered with the Telegram account's: it is taken.
-export async function call(path, body, again = true) {
+// after the guest went to Telegram is refused with "moved" (chat.js shows where it went).
+export async function call(path, body) {
   const headers = { "Content-Type": "application/json" };
   const token = session.get();
   if (token) headers.Authorization = `wcs ${token}`;
@@ -22,10 +22,6 @@ export async function call(path, body, again = true) {
       cache: "no-store",
     });
     const data = await response.json().catch(() => ({}));
-    if (response.status === 401 && data.error === "moved" && data.session && again) {
-      session.set(data.session);
-      return call(path, body, false);
-    }
     return { status: response.status, data };
   } catch {
     return { status: 0, data: {} };
