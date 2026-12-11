@@ -17,7 +17,7 @@ from shop_bot.services.web_access import LINK, BadToken
 from shop_bot.webapp import discord_login
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
 from shop_bot.webchat import emoji as stickers
-from shop_bot.webchat import files
+from shop_bot.webchat import files, human
 from shop_bot.webchat.auth import WHO, address, refusal, signed_in
 from shop_bot.webchat.keys import ATTEMPTS, CHAT, DRIVER, EMOJI, EMOJI_ASKS, GUESTS, USED
 
@@ -45,11 +45,19 @@ async def _session_for(request: web.Request, user_id: int) -> web.Response:
     return web.json_response({"session": token})
 
 
+async def _human(request: web.Request, body: dict[str, Any]) -> bool:
+    token = str(body.get("check") or "")
+    return await human.passed(request.app[CONFIG], token, address(request))
+
+
 async def login(request: web.Request) -> web.Response:
     """A code typed on the page."""
     if not request.app[ATTEMPTS].allow(address(request)):
         return refusal(429, "slow")
-    code = str((await _json(request)).get("code") or "")[:32]
+    body = await _json(request)
+    if not await _human(request, body):
+        return refusal(403, "check")
+    code = str(body.get("code") or "")[:32]
     async with request.app[MAKER]() as session:
         user_id = await web_access.user_of_code(Uow(session), code)
     if user_id is None:
@@ -61,6 +69,8 @@ async def guest(request: web.Request) -> web.Response:
     """«Начать»: a new guest, at home on the site until the bot is opened in Telegram."""
     if not request.app[GUESTS].allow(address(request)):
         return refusal(429, "slow")
+    if not await _human(request, await _json(request)):
+        return refusal(403, "check")
     async with request.app[MAKER]() as session:
         uow = Uow(session)
         guest_id = await web_guests.new_guest(uow)
@@ -85,7 +95,8 @@ async def link(request: web.Request) -> web.Response:
 async def hello(request: web.Request) -> web.Response:
     """The bot's name for the sign-in page: where to get a code."""
     bot = await request.app[BOT].me()
-    return web.json_response({"bot": bot.username or "", "title": bot.first_name})
+    check = human.site_key(request.app[CONFIG])
+    return web.json_response({"bot": bot.username or "", "title": bot.first_name, "check": check})
 
 
 @signed_in
