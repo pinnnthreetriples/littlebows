@@ -1,10 +1,12 @@
 """Ordinary emoji drawn as Telegram draws them alone in a message: animated. On the site every
 emoji the bot shows moves (static/emoji.js).
 
-The animations are the stickers of Telegram's public set AnimatedEmojies, one per emoji (TGS),
-read with getStickerSet through the shop bot. The set is asked once a day, or again a while
-after it failed; a sticker is downloaded the first time a page asks for its emoji and kept with
-the custom emoji (emoji.py, the same limits), as `u<key>`.
+The animations are the stickers of Telegram's public set AnimatedEmojies, one per emoji (TGS);
+an emoji it lacks (🎰, 🎁, ⬅️…) is taken from the next set of SETS that has it, a public custom
+emoji set. The sets are read with getStickerSet through the shop bot once a day, or
+again a while after none could be read; a set that cannot be read keeps what it gave last time.
+A sticker is downloaded the first time a page asks for its emoji and kept with the custom emoji
+(emoji.py, the same limits), as `u<key>`.
 
 An emoji's key is its code points in hex, joined by "-", without U+FE0F (the set writes ❤️ and
 ❤ alike): "2764" for ❤️, "1f468-200d-1f4bb" for 👨‍💻. An emoji with a skin tone the set does not
@@ -17,14 +19,29 @@ import time
 from pathlib import Path
 
 from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
-from aiogram.types import Sticker
+from aiogram.types import Sticker, StickerSet
 
 from shop_bot.webchat.emoji import FAILED_SECONDS, Emoji, cached
 from shop_bot.webchat.files import Missing
 
 logger = logging.getLogger(__name__)
 
-SET_NAME = "AnimatedEmojies"
+# The first set that has an emoji gives its animation: Telegram's own (AnimatedEmojies, and
+# RestrictedEmoji, its custom emoji in the same Apple-like look), then Twemoji's animated emoji
+# by @HiEmoji (CC-BY 4.0, like the flags of chat.css) for the objects and symbols Telegram never
+# animated: 🎰, 🌐, ⬅️, 💳… Only moving stickers in their own colours count: a static one or one
+# repainted in the text's colour is no animation of the emoji.
+SETS = (
+    "AnimatedEmojies",
+    "RestrictedEmoji",
+    "TwemojiActivities",
+    "TwemojiObjects1",
+    "TwemojiObjects2",
+    "TwemojiSymbols1",
+    "TwemojiSymbols2",
+    "TwemojiTravel",
+    "TwemojiTimeWeather",
+)
 SET_SECONDS = 86400  # how long the set read is trusted
 KEY = re.compile(r"[0-9a-f]{2,6}(?:-[0-9a-f]{2,6}){0,9}")
 SELECTOR = "️"  # "show as emoji": the same emoji with or without it
@@ -48,6 +65,7 @@ class Animated:
     def __init__(self, emoji: Emoji) -> None:
         self.emoji = emoji
         self._stickers: dict[str, Sticker] = {}
+        self._sets: dict[str, dict[str, Sticker]] = {}  # each set's stickers, as last read
         self._fresh_until = 0.0  # the set is asked again after this
         self._reading: asyncio.Task[None] | None = None
         self._waiting: dict[str, asyncio.Task[Path | None]] = {}
@@ -89,18 +107,36 @@ class Animated:
         return self._stickers
 
     async def _read(self) -> None:
-        try:
-            found = await self.emoji.bot.get_sticker_set(name=SET_NAME)
-        except TelegramRetryAfter as error:
-            self._fresh_until = time.monotonic() + error.retry_after
+        bot = self.emoji.bot
+        got = await asyncio.gather(
+            *(bot.get_sticker_set(name=name) for name in SETS), return_exceptions=True
+        )
+        waits = [e.retry_after for e in got if isinstance(e, TelegramRetryAfter)]
+        if waits:
+            self._fresh_until = time.monotonic() + max(waits)
             return
-        except TelegramAPIError as error:
-            logger.info("Animated emoji not read: %s", error)
-            self._fresh_until = time.monotonic() + FAILED_SECONDS
-            return
-        stickers: dict[str, Sticker] = {}
-        for sticker in found.stickers:
-            if sticker.emoji:
-                stickers.setdefault(key_of(sticker.emoji), sticker)
-        self._stickers = stickers
-        self._fresh_until = time.monotonic() + SET_SECONDS
+        for name, found in zip(SETS, got, strict=True):
+            if isinstance(found, StickerSet):
+                self._sets[name] = moving(found.stickers)
+            elif isinstance(found, TelegramAPIError):
+                logger.warning("Animated emoji set %s not read: %s", name, found)
+            elif isinstance(found, BaseException):
+                raise found
+        self._stickers = {}
+        for name in SETS:
+            before = len(self._stickers)
+            for key, sticker in self._sets.get(name, {}).items():
+                self._stickers.setdefault(key, sticker)
+            logger.info("Animated emoji set %s: %d emoji", name, len(self._stickers) - before)
+        wait = SET_SECONDS if self._sets else FAILED_SECONDS
+        self._fresh_until = time.monotonic() + wait
+
+
+def moving(stickers: list[Sticker]) -> dict[str, Sticker]:
+    """A set's animated stickers by their emoji's key, the first of each."""
+    found: dict[str, Sticker] = {}
+    for sticker in stickers:
+        if sticker.emoji and (sticker.is_animated or sticker.is_video):
+            if not sticker.needs_repainting:
+                found.setdefault(key_of(sticker.emoji), sticker)
+    return found
