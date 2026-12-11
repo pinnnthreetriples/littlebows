@@ -30,8 +30,9 @@ def _rule(selector: str) -> str:
 def test_the_page_paints_the_still_avatar_and_animates_it_after_the_load() -> None:
     assert (STATIC / "avatar-still.webp").stat().st_size < 5_000
     assert (STATIC / "avatar.webp").stat().st_size < 100_000
-    assert '<div class="logo ava bot" aria-hidden="true"></div>' in HTML
-    assert "avatar" not in HTML.replace("avatar.js", "")
+    assert '<div class="logo ava bot" aria-hidden="true"></div>' in HTML  # sign-in, moved
+    assert '<link rel="preload" href="{{v}}avatar-still.webp" as="image"' in HTML
+    assert "avatar.webp" not in HTML
     assert 'url("avatar-still.webp")' in _rule(".ava.bot")
     assert "opacity: 0; transition: opacity var(--dur-fast)" in _rule(".ava.bot::after")
     assert 'url("avatar.webp")' in _rule(".ava-moving .ava.bot::after")  # fades in over the still

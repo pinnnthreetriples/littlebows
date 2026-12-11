@@ -92,5 +92,5 @@ async def warm(maker: async_sessionmaker, animated: Animated) -> None:
                 drawn += 1
             await asyncio.sleep(PAUSE_SECONDS)
         logger.info("Web chat emoji drawn ahead: %d new of %d", drawn, len(asks))
-    except Exception:  # a background nicety: whatever fails, the bot goes on
-        logger.exception("Web chat emoji not drawn ahead")
+    except Exception as error:  # a background nicety: whatever fails, the bot goes on
+        logger.exception("Web chat emoji not drawn ahead: %s", error)
