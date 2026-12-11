@@ -13,12 +13,16 @@ the site with the bot's own one-time link (handlers/user/start.py)."""
 
 import secrets
 import time
+from enum import Enum
 from typing import Protocol
 
 from aiogram import Bot
-from sqlalchemy import Column, delete, update
+from sqlalchemy import Column, delete, insert, literal, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.base import Base
+from shop_bot.db.models.newbie_pings import NewbiePing
+from shop_bot.db.models.scenarios import NewbieRun
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.web_chat import WebAccess, WebGuest
 from shop_bot.repos.uow import Uow
@@ -30,6 +34,7 @@ SOURCE = "web"  # how the admin tells a guest in the lists: no name, this source
 SIGNATURE = 24  # hex characters of the link's signature: a /start parameter holds 64 in all
 LINK_SECONDS = 24 * 3600  # how long the link moves the guest; the site gives a fresh one each time
 DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+MAX_GUESTS = 2  # guests one Telegram account takes: a phone and a computer, not a farm of newbies
 
 
 class WebSide(Protocol):
@@ -100,6 +105,12 @@ def guest_of(bot_token: str, start: str, now: float | None = None) -> int | None
     return guest_id if 0 <= age <= LINK_SECONDS else None
 
 
+class Merged(Enum):
+    MOVED = "moved"
+    FULL = "full"  # the Telegram account took MAX_GUESTS guests already: this one stays a guest
+    NOTHING = "nothing"  # no such guest, already moved, or not a Telegram account to move into
+
+
 def _user_columns() -> list[Column]:
     """Every column that holds a user's id, but the users' own and the web version's access: the
     guest's code and sessions never come to the Telegram account (`merge` drops them)."""
@@ -116,29 +127,84 @@ def _user_columns() -> list[Column]:
     return found
 
 
-async def merge(uow: Uow, guest_id: int, user_id: int) -> bool:
-    """Moves the guest's account into `user_id`'s: tries, purchases, prizes, history. Where both
-    have a row of something one per user, the Telegram account's stays. False when there is no
-    such guest (or it is already merged), and into itself or another guest: that would only
-    delete the guest's account."""
+def _parent(column: Column) -> Column | None:
+    """The user column of another table a row hangs on (a starter plan's videos on the plan)."""
+    return next(
+        (key.column for key in column.foreign_keys if key.column.table.name != User.__tablename__),
+        None,
+    )
+
+
+async def _move(session: AsyncSession, column: Column, guest_id: int, user_id: int) -> None:
+    """The guest's rows go to the user, but where the user has such a row: then the user's stays."""
+    moved = update(column.table).where(column == guest_id).values({column.name: user_id})
+    await session.execute(moved.prefix_with("OR IGNORE"))
+    await session.execute(delete(column.table).where(column == guest_id))
+
+
+async def _move_with_rows(
+    session: AsyncSession, column: Column, rows: list[Column], guest_id: int, user_id: int
+) -> None:
+    """A row other rows hang on (a starter plan and its videos) comes with them, and only when the
+    user has none: the user's own plan is never mixed with the guest's. Its key cannot change
+    while rows hang on it, so it is copied to the user, they move, and the guest's is deleted."""
+    table = column.table
+    if await session.scalar(select(column).where(column == user_id).limit(1)) is None:
+        values = [literal(user_id).label(c.name) if c is column else c for c in table.columns]
+        copied = select(*values).where(column == guest_id)
+        await session.execute(insert(table).from_select([c.name for c in table.columns], copied))
+        for row in rows:
+            await _move(session, row, guest_id, user_id)
+    for row in rows:
+        await session.execute(delete(row.table).where(row == guest_id))
+    await session.execute(delete(table).where(column == guest_id))
+
+
+async def _move_all(session: AsyncSession, guest_id: int, user_id: int) -> None:
+    columns = _user_columns()
+    for column in columns:
+        if _parent(column) is not None:
+            continue  # moved with the row it hangs on
+        rows = [found for found in columns if _parent(found) is column]
+        if rows:
+            await _move_with_rows(session, column, rows, guest_id, user_id)
+        else:
+            await _move(session, column, guest_id, user_id)
+
+
+async def _settle_tries(uow: Uow, guest: User, user: User) -> None:
+    """The guest's bought tries come along. Won tries and the newbie's scenario only to an account
+    that never played: each guest is a newbie of the games, and guests are easy to make."""
+    user.game_tries = (user.game_tries or 0) + (guest.game_tries or 0)
+    if await uow.scenarios.has_played(user.id):
+        for table in (NewbieRun, NewbiePing):
+            await uow.session.execute(delete(table).where(table.user_id == guest.id))
+        return
+    user.bonus_tries = (user.bonus_tries or 0) + (guest.bonus_tries or 0)
+
+
+async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
+    """Moves the guest's account into `user_id`'s: purchases, prizes, history, and the tries as
+    `_settle_tries` says. Where both have a row of something one per user, the Telegram account's
+    stays. NOTHING when there is no such guest (or it is already merged), and into itself or
+    another guest: that would only delete the guest's account. FULL when the account took
+    MAX_GUESTS guests already."""
     if guest_id == user_id or is_web_guest(user_id):
-        return False
+        return Merged.NOTHING
     guest = await uow.users.get(guest_id)
     record = await uow.web_chat.guest(guest_id)
     user = await uow.users.get(user_id)
     if guest is None or record is None or record.merged_into is not None or user is None:
-        return False
-    user.bonus_tries = (user.bonus_tries or 0) + (guest.bonus_tries or 0)
-    user.game_tries = (user.game_tries or 0) + (guest.game_tries or 0)
+        return Merged.NOTHING
+    if await uow.web_chat.guests_merged_into(user_id) >= MAX_GUESTS:
+        return Merged.FULL
+    await _settle_tries(uow, guest, user)
     user.lang = user.lang or guest.lang
     user.welcomed = user.welcomed or guest.welcomed
     record.merged_into = user_id
     await uow.flush()
     uow.session.expunge(guest)
     await uow.session.execute(delete(WebAccess).where(WebAccess.user_id == guest_id))
-    for column in _user_columns():
-        moved = update(column.table).where(column == guest_id).values({column.name: user_id})
-        await uow.session.execute(moved.prefix_with("OR IGNORE"))
-        await uow.session.execute(delete(column.table).where(column == guest_id))
+    await _move_all(uow.session, guest_id, user_id)
     await uow.session.execute(delete(User).where(User.id == guest_id))
-    return True
+    return Merged.MOVED

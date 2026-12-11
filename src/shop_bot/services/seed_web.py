@@ -38,4 +38,14 @@ WEB_SCREENS: dict[str, dict] = {
         ),
         "rows": [[b("Открыть", "slot:web_open")]],
     },
+    # A guest's link opened in an account that took two guests already (web_guests.MAX_GUESTS):
+    # the guest is not moved and stays on the site.
+    "web_not_moved": {
+        "title": "Веб-версия: аккаунт с сайта не перенесён",
+        "text": (
+            "Этот аккаунт с сайта нельзя перенести: в ваш Telegram уже перенесены два аккаунта "
+            "с сайта.\n\nПродолжайте здесь, в Telegram: покупки, игры и архив работают так же."
+        ),
+        "rows": [[b("🏠 В главное меню", "screen:main")]],
+    },
 }

@@ -1,5 +1,6 @@
 """Who is asking the web chat's API, and how often a code may be tried."""
 
+import ipaddress
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable
@@ -19,7 +20,8 @@ from shop_bot.webchat.updates import person
 SCHEME = "wcs "
 WINDOW = 600  # seconds
 PER_ADDRESS = 10  # tries of a code from one address per window
-OVERALL = 300  # tries from everyone per window: a guesser with many addresses is slowed too
+PER_NETWORK = 30  # tries from one /24 (IPv4) or /64 (IPv6) per window
+OVERALL = 300  # tries from everyone per window: the last resort against a guesser of many networks
 GUESTS_PER_ADDRESS = 20  # new guests from one address per window (a carrier's shared address)
 GUESTS_OVERALL = 600  # new guests from everyone per window
 EMOJI_PER_ADDRESS = 300  # emoji pictures not yet kept, asked from one address per window
@@ -30,26 +32,63 @@ WHO = web.RequestKey("web_person", User)
 
 
 class Attempts:
-    """Tries of a code, per address and in all, over the last WINDOW seconds."""
+    """Tries over the last WINDOW seconds: per address, per network and from everyone.
 
-    def __init__(self, per_address: int = PER_ADDRESS, overall: int = OVERALL) -> None:
+    A sign-in counts a try for its address before the robot check (`mine`) and for its network
+    and everyone only once the check passed (`shared`): whoever fails the check uses up nothing
+    but their own address's tries, so many addresses without a solved check lock nobody out."""
+
+    def __init__(
+        self, per_address: int = PER_ADDRESS, overall: int = OVERALL, per_network: int = 0
+    ) -> None:
         self._seen: dict[str, deque[float]] = {}
         self._all: deque[float] = deque()
-        self._per_address, self._overall = per_address, overall
+        self._per_address, self._overall, self._per_network = per_address, overall, per_network
 
-    def allow(self, address: str, now: float | None = None) -> bool:
+    def _recent(self, key: str | None, moment: float) -> deque[float]:
+        found = self._all if key is None else self._seen.setdefault(key, deque())
+        while found and found[0] < moment - WINDOW:
+            found.popleft()
+        return found
+
+    def _take(self, limits: list[tuple[str | None, int]], now: float | None) -> bool:
+        """One more try under every limit, or none at all when one of them is reached."""
         moment = time.monotonic() if now is None else now
-        mine = self._seen.setdefault(address, deque())
-        for found in (mine, self._all):
-            while found and found[0] < moment - WINDOW:
-                found.popleft()
-        if len(mine) >= self._per_address or len(self._all) >= self._overall:
+        found = [(self._recent(key, moment), limit) for key, limit in limits]
+        if any(len(tries) >= limit for tries, limit in found):
             return False
-        mine.append(moment)
-        self._all.append(moment)
+        for tries, _ in found:
+            tries.append(moment)
         if len(self._seen) > 10_000:  # forget the quiet addresses
             self._seen = {k: v for k, v in self._seen.items() if v}
         return True
+
+    def allow(self, address: str, now: float | None = None) -> bool:
+        """A try of `address` (or of a user) that counts for everyone too."""
+        return self._take([(address, self._per_address), (None, self._overall)], now)
+
+    def mine(self, address: str, now: float | None = None) -> bool:
+        """Any try, before the robot check: it counts for its own address only."""
+        return self._take([(address, self._per_address)], now)
+
+    def shared(self, address: str, now: float | None = None) -> bool:
+        """A try that passed the robot check: it counts for its network and for everyone."""
+        limits: list[tuple[str | None, int]] = [(None, self._overall)]
+        if self._per_network:
+            limits.append((f"net {network(address)}", self._per_network))
+        return self._take(limits, now)
+
+
+def network(address: str) -> str:
+    """The /24 of an IPv4 address, the /64 of an IPv6 one: what one guesser easily has all of."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    prefix = 24 if ip.version == 4 else 64
+    return str(ipaddress.ip_network(f"{ip}/{prefix}", strict=False))
 
 
 class UsedLinks:
@@ -68,8 +107,15 @@ class UsedLinks:
 
 
 def address(request: web.Request) -> str:
-    """The visitor's address: Cloudflare's tunnel tells it, the socket is the tunnel's."""
-    return request.headers.get("CF-Connecting-IP") or request.remote or "?"
+    """The visitor's address. Cloudflare's tunnel (cloudflared, on this machine) tells it in a
+    header, the socket being the tunnel's; from anywhere else the header is the visitor's own
+    word, and the socket's address is the visitor's."""
+    peer = request.remote or "?"
+    try:
+        local = ipaddress.ip_address(peer).is_loopback
+    except ValueError:
+        local = False
+    return (request.headers.get("CF-Connecting-IP") or peer) if local else peer
 
 
 def refusal(status: int, error: str, message: str = "", **extra: str) -> web.Response:

@@ -40,6 +40,7 @@
     "game_discount": "Vale 24 horas para qualquer quantidade de vídeos normais.\n\n💡 O desconto vale para uma compra inteira. Em 1 vídeo você economiza {one}, em {count} vídeos já {many}. Leve {count} ou mais!",
     "web": "🌐 Versão web\n\nEste mesmo bot no navegador, no telemóvel ou no computador. Compras, arquivo e jogos são os mesmos do Telegram.\n\nO código de acesso ajuda quando o Telegram não abre: guarde-o.",
     "web_moved": "✅ A sua conta do site foi transferida para o Telegram: compras, tentativas e prémios estão agora aqui.\n\nPara continuar no navegador, abra a versão web com o botão abaixo — o link só funciona uma vez.",
+    "web_not_moved": "Esta conta do site não pode ser transferida: já foram transferidas duas contas do site para o seu Telegram.\n\nContinue aqui no Telegram: compras, jogos e arquivo funcionam da mesma forma.",
     "web_video": "🎬 O seu vídeo está pronto!\n\nPode vê-lo no Telegram: toque no botão abaixo, o vídeo já está à sua espera no bot.\n\nO bot não abre? Escreva ao gestor e ele enviará o vídeo pessoalmente."
   },
   "buttons": {

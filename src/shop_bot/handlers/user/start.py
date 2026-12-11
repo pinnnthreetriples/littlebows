@@ -6,13 +6,13 @@ from shop_bot.db.models.shop import User
 from shop_bot.handlers.context import Ctx, make_ctx, run
 from shop_bot.handlers.ui import reply_hint
 from shop_bot.handlers.user.navigation import CLIENT_HINT
-from shop_bot.handlers.user.web import send_sign_in
+from shop_bot.handlers.user.web import NOT_MOVED, send_sign_in
 from shop_bot.services.commands import START_WORDS
 from shop_bot.services.i18n import t
 from shop_bot.services.newbie_offer import START as OFFER_START
 from shop_bot.services.videos import CONFIRM
 from shop_bot.services.web_guests import PREFIX as GUEST_LINK
-from shop_bot.services.web_guests import adopted, guest_of, merge
+from shop_bot.services.web_guests import Merged, adopted, guest_of, merge
 
 ADMIN_BUTTON = "⚙️ Админка"
 
@@ -65,16 +65,20 @@ async def _open_videos(message: Message, data: dict[str, object], count: int = 0
 async def _adopt(message: Message, data: dict[str, object], args: str) -> None:
     """/start web_...: «📲 Открыть в Telegram» on the site of a guest. The guest's account moves
     into this one, and what waited for Telegram (an invoice, a video) comes after the menu. The
-    site gets nothing of this account: its owner signs in there with the one-time link below."""
+    site gets nothing of this account: its owner signs in there with the one-time link below.
+    An account that took web_guests.MAX_GUESTS guests already takes no more: the bot says so."""
     ctx = make_ctx(message, data)
     record = await _register(ctx, message, "")
     token = ctx.config.bot_token.get_secret_value()
     guest_id = guest_of(token, args) if message.chat.type == "private" else None
-    moved = guest_id is not None and await merge(ctx.uow, guest_id, ctx.user_id)
+    merged = Merged.NOTHING if guest_id is None else await merge(ctx.uow, guest_id, ctx.user_id)
     await ctx.uow.commit()
     await ctx.state.clear()
+    if merged is Merged.FULL:  # the guest stays on the site; this account goes on in Telegram
+        await run(message, ctx, NOT_MOVED, fresh=True)
+        return
     await run(message, ctx, "main" if record.lang else "language", fresh=True)
-    if guest_id is not None and moved:
+    if guest_id is not None and merged is Merged.MOVED:
         await adopted(ctx.bot, guest_id, ctx.user_id)
         await send_sign_in(ctx)
 
