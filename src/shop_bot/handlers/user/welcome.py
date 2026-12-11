@@ -6,6 +6,7 @@
 from shop_bot.handlers.context import Ctx, view
 from shop_bot.handlers.user.menu import menu_keyboard
 from shop_bot.keyboards.callbacks import SysCb
+from shop_bot.services.entities import name_marks
 from shop_bot.services.games.pool import any_playable
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.render import Rendered
@@ -27,6 +28,7 @@ async def welcome_view(ctx: Ctx) -> Rendered:
         ctx.uow,
         "welcome",
         head=f"{head}\n\n",
+        head_entities=name_marks(head, name),
         hide=frozenset() if playable else frozenset({PLAY_BUTTON}),
         admin=ctx.edit_mode,
     )

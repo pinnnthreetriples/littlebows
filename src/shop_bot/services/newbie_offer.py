@@ -17,6 +17,7 @@ from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services.entities import name_marks
 from shop_bot.services.games.tries import price
 from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.lifetime import utc_now
@@ -45,7 +46,9 @@ async def offer_screen(uow: Uow, user_id: int, tz: ZoneInfo, admin: bool = False
     tail = ""
     if mine is not None:
         tail = t(UNTIL, time=localize(mine.ends_at, tz).strftime("%d.%m %H:%M"))
-    return await compose(uow, SCREEN, head=f"{head} ", tail=tail, admin=admin)
+    return await compose(
+        uow, SCREEN, head=f"{head} ", head_entities=name_marks(head, name), tail=tail, admin=admin
+    )
 
 
 async def send_offer(bot: Bot, maker: async_sessionmaker, user_id: int, tz: ZoneInfo) -> None:
