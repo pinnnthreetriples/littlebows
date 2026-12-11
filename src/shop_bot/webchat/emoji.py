@@ -2,16 +2,21 @@
 
 The page asks for an emoji by its id (routes.py); the shop bot finds its sticker
 (getCustomEmojiStickers: the ids asked within a moment share one call), downloads the file once
-and keeps it in data/web_emoji, named by the id and the kind: a WebP picture or a WEBM video. A
-TGS animation (gzipped Lottie JSON) is drawn once into an animated WebP (render.py), at most
-RENDERS at a time, in threads; a Lottie kept unzipped by an older version is drawn when it is
-first asked for.
+and keeps it in data/web_emoji/v<render.VERSION>, named by the id and the kind: a WebP picture or
+a WEBM video. A TGS animation (gzipped Lottie JSON) is drawn once into an animated WebP
+(render.py), at most RENDERS at a time, in threads. What an older drawing kept beside that folder
+is removed (forget_old).
+
+A file's modification time is when it was made, so its ETag never changes; its access time says
+when it was last asked for (noted at most once in USED_SECONDS); the least recently used go first.
 
 An id Telegram does not know, or a file that failed, is not asked again for a while; when
 Telegram says to wait (flood control), nothing is asked until then."""
 
 import asyncio
 import logging
+import os
+import shutil
 import time
 import zlib
 from pathlib import Path
@@ -26,10 +31,10 @@ from shop_bot.webchat.files import Missing
 
 logger = logging.getLogger(__name__)
 
-CACHE = Path("data/web_emoji")
+CACHE = Path("data/web_emoji") / f"v{render.VERSION}"
 CACHE_KEEP = 3000  # files; the least recently used go first
+USED_SECONDS = 86400  # how stale a file's last use may get before it is noted again
 TYPES = {".webp": "image/webp", ".webm": "video/webm"}
-OLD = ".json"  # a Lottie as an older version kept it
 MAX_ID = 20  # digits: an id is a 64-bit number
 BATCH = 200  # ids per getCustomEmojiStickers, Telegram's limit
 GATHER_SECONDS = 0.05  # how long the first id waits for others to share its call
@@ -45,11 +50,30 @@ def valid(emoji_id: str) -> bool:
 
 
 def cached(emoji_id: str) -> Path | None:
-    for suffix in (*TYPES, OLD):
+    for suffix in TYPES:
         path = CACHE / f"{emoji_id}{suffix}"
         if path.is_file():
             return path
     return None
+
+
+def kept(name: str) -> Path | None:
+    """The file kept under `name`, its use noted; None when there is none."""
+    found = cached(name)
+    if found is not None:
+        info = found.stat()
+        if info.st_atime < time.time() - USED_SECONDS:
+            os.utime(found, ns=(time.time_ns(), info.st_mtime_ns))  # the ETag stays
+    return found
+
+
+def forget_old() -> None:
+    """Removes what older drawings kept: everything beside this version's folder."""
+    for path in CACHE.parent.glob("*"):
+        if path.is_dir() and path != CACHE:
+            shutil.rmtree(path, ignore_errors=True)
+        elif path.is_file():
+            path.unlink(missing_ok=True)
 
 
 def suffix_of(sticker: Sticker) -> str:
@@ -74,7 +98,7 @@ def _keep(emoji_id: str, suffix: str, data: bytes) -> Path:
     part = path.with_name(f"{path.name}.part")
     part.write_bytes(data)
     part.replace(path)
-    files = sorted(CACHE.iterdir(), key=lambda p: p.stat().st_mtime)
+    files = sorted(CACHE.iterdir(), key=lambda p: p.stat().st_atime)
     for old in files[: max(0, len(files) - CACHE_KEEP)]:
         old.unlink(missing_ok=True)
     return path
@@ -93,33 +117,6 @@ class Emoji:
         self._tasks: set[asyncio.Task[None]] = set()
         self._parallel = asyncio.Semaphore(PARALLEL)
         self._drawing = asyncio.Semaphore(RENDERS)
-        self._redrawn: dict[str, asyncio.Task[Path | None]] = {}
-
-    async def kept(self, name: str) -> Path | None:
-        """The file kept under `name`, ready to serve (an old Lottie is drawn first); None when
-        there is none or it cannot be drawn."""
-        found = cached(name)
-        if found is None or found.suffix != OLD:
-            if found is not None:
-                found.touch()
-            return found
-        task = self._redrawn.get(name)
-        if task is None:
-            task = asyncio.create_task(self._redraw(found))
-            self._redrawn[name] = task
-            task.add_done_callback(lambda _done: self._redrawn.pop(name, None))
-        return await asyncio.shield(task)
-
-    async def _redraw(self, old: Path) -> Path | None:
-        try:
-            data = await self.drawn(old.read_bytes())
-        except (Missing, OSError, ValueError) as error:
-            logger.info("Emoji %s not drawn: %s", old.stem, error)
-            old.unlink(missing_ok=True)  # Telegram's file is asked again, a while later
-            return None
-        path = _keep(old.stem, ".webp", data)
-        old.unlink(missing_ok=True)
-        return path
 
     async def drawn(self, lottie: bytes) -> bytes:
         """A Lottie drawn into an animated WebP, in a thread; Missing when it cannot be."""
@@ -128,7 +125,7 @@ class Emoji:
 
     async def path(self, emoji_id: str) -> Path:
         """The emoji's file on this server; Missing when Telegram does not give it."""
-        found = await self.kept(emoji_id)
+        found = kept(emoji_id)
         if found is not None:
             return found
         now = time.monotonic()

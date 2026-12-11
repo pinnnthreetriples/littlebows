@@ -219,6 +219,7 @@ async def test_static_index_and_headers(web: TestClient) -> None:
     assert index.headers["Referrer-Policy"] == "no-referrer"
     font = await web.get("/fonts/manrope-latin.woff2")
     assert font.status == 200 and "immutable" in font.headers["Cache-Control"]
+    assert font.headers["Content-Type"] == "font/woff2"  # not application/octet-stream
     script = await web.get("/js/api.js")
     assert script.status == 200 and script.headers["Cache-Control"] == "no-cache"
     assert (await web.get("/nope.txt")).status == 404

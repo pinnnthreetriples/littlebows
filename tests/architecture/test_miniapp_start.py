@@ -47,3 +47,17 @@ def test_three_is_imported_only_dynamically() -> None:
         assert not static.search(path.read_text(encoding="utf-8")), path.name
     assert "await import('three')" in (JS / "games" / "dice.js").read_text(encoding="utf-8")
     assert "three" not in "".join(PRELOAD.findall(INDEX))
+
+
+def test_telegrams_script_is_loaded_only_inside_telegram() -> None:
+    # Outside Telegram (the site's games, Discord) the start never waits for telegram.org: its
+    # script is written into the page only with Telegram's launch data (or what it kept for a
+    # reload, its app's bridge, its web client's frame), and then still runs before the app.
+    tags = re.findall(r"<script\b[^>]*\bsrc=\"https://telegram\.org[^>]*>", INDEX)
+    inline = re.findall(r"<script>(.*?)</script>", INDEX, re.S)
+    assert len(inline) == 1 and len(tags) == 1 and tags[0] in inline[0]  # no tag of its own
+    guard = inline[0][: inline[0].index("document.write(")]
+    for sign in ("/tgWebApp/", "__telegram__initParams", "TelegramWebviewProxy", "parent"):
+        assert sign in guard, sign
+    assert "<script defer src=" in inline[0]  # deferred: the page paints without it
+    assert INDEX.index("telegram-web-app.js") < INDEX.index('<script type="module"')

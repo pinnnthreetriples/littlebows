@@ -31,7 +31,16 @@
 <link rel="modulepreload" href="js/games/sectors.js">
 <link rel="modulepreload" href="js/games/wheel-arc.js">
 <link rel="modulepreload" href="js/games/wheel.js">
-<script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+<!-- Telegram's script only inside Telegram (its launch data in the address, or kept from it for a
+reload; its app's bridge; its web client's frame): on the site and from Discord the games do not
+wait for telegram.org. Written into the page, it stays a deferred script that runs before the app. -->
+<script>(function () {
+  var s = '';
+  try { s = sessionStorage.getItem('__telegram__initParams') || ''; } catch (e) {}
+  if (/tgWebApp/.test(location.hash + location.search) || s || window.TelegramWebviewProxy || window.parent !== window) {
+    document.write('<script defer src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+  }
+})();</script>
 <script defer src="vendor/gsap.min.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>

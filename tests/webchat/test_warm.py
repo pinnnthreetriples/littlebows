@@ -1,0 +1,86 @@
+"""The emoji of the bot's screens drawn ahead in the background (warm.py)."""
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+
+import pytest
+from aiohttp.test_utils import TestClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.db.models.content import Button, Screen
+from shop_bot.webchat import animated, emoji, warm
+from shop_bot.webchat.keys import ANIMATED
+from tests.webchat.test_animated import FIRST, HEART, SECOND, THUMB, SetTelegram
+from tests.webchat.test_emoji import PICTURE, served
+
+KNOWN = {"1f1ec-1f1e7", "1f468-200d-1f4bb", "1f468", "31-20e3", "2764", "1f44d"}
+
+
+def test_the_emoji_of_a_text_are_found_the_longest_first() -> None:
+    text = "🇬🇧 English · 👨‍💻 1️⃣ ❤️❤ ok © «x» — 🦄 👍🏽"
+    found = warm.emoji_keys(text, KNOWN)
+    assert found == ["1f1ec-1f1e7", "1f468-200d-1f4bb", "31-20e3", "2764", "2764", "1f44d"]
+    assert warm.emoji_keys("Привет, мир! 123 #1", KNOWN) == []
+
+
+@pytest.fixture
+async def site(
+    sessionmaker: async_sessionmaker, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[tuple[TestClient, SetTelegram]]:
+    monkeypatch.setattr(animated, "SETS", (FIRST, SECOND))
+    telegram = SetTelegram()
+    async with served(sessionmaker, tmp_path, monkeypatch, telegram) as client:
+        # Called by the test itself: the one the start runs waits START_SECONDS, longer than this.
+        monkeypatch.setattr(warm, "START_SECONDS", 0)
+        monkeypatch.setattr(warm, "PAUSE_SECONDS", 0)
+        yield client, telegram
+
+
+async def _screen_with(sessionmaker: async_sessionmaker) -> None:
+    async with sessionmaker() as session:
+        screen = await session.scalar(select(Screen).where(Screen.key == "main"))
+        assert screen is not None
+        screen.text = f"Привет {HEART}"
+        screen.texts = {"en": {"text": f"Hi {THUMB}", "entities": []}}
+        session.add(Button(screen_id=screen.id, text="x", action="noop", icon_emoji_id=PICTURE))
+        await session.commit()
+
+
+async def test_the_screens_emoji_are_drawn_one_by_one_and_kept(site, sessionmaker, caplog) -> None:
+    client, telegram = site
+    await _screen_with(sessionmaker)
+    (emoji.CACHE.parent / "u2764.json").parent.mkdir(parents=True, exist_ok=True)
+    (emoji.CACHE.parent / "u2764.json").write_text("{}")  # what the older drawing kept
+    with caplog.at_level(logging.INFO, logger=warm.__name__):
+        await warm.warm(sessionmaker, client.app[ANIMATED])
+    kept = {p.name for p in emoji.CACHE.iterdir()}
+    assert kept >= {f"{PICTURE}.webp", "u2764.webp", "u1f44d.webp"}  # and the seeded screens' 🎰
+    assert [p.name for p in emoji.CACHE.parent.iterdir()] == [emoji.CACHE.name]
+    downloads = telegram.downloads()
+    assert downloads.index("heart") < downloads.index("thumb")  # in the screens' order
+    assert f"Web chat emoji drawn ahead: {len(kept)} new of" in caplog.text
+    await warm.warm(sessionmaker, client.app[ANIMATED])
+    assert telegram.downloads() == downloads  # kept: nothing is asked again
+
+
+async def test_a_failure_is_only_logged(site, sessionmaker, monkeypatch, caplog) -> None:
+    client, _telegram = site
+
+    async def broken() -> list[str]:
+        raise RuntimeError("no sets")
+
+    monkeypatch.setattr(client.app[ANIMATED], "keys", broken)
+    with caplog.at_level(logging.ERROR, logger=warm.__name__):
+        await warm.warm(sessionmaker, client.app[ANIMATED])
+    assert "Web chat emoji not drawn ahead" in caplog.text
+
+
+async def test_the_start_does_not_wait_for_it(sessionmaker, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(animated, "SETS", (FIRST, SECOND))
+    telegram = SetTelegram()
+    async with served(sessionmaker, tmp_path, monkeypatch, telegram) as client:
+        assert (await client.get("/w/")).status == 200
+        await asyncio.sleep(0)
+        assert telegram.sets() == []  # still waiting START_SECONDS

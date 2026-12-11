@@ -1,5 +1,6 @@
 // «Я не робот»: Cloudflare Turnstile. The widget shows itself only when it needs the visitor;
-// its script is loaded the first time a token is asked for.
+// its script starts loading as soon as the sign-in shows (its key comes with the server's hello),
+// so «Начать» does not wait for it, and otherwise the first time a token is asked for.
 
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 let key = ""; // the widget's key from the server; empty: the check is off
@@ -10,6 +11,8 @@ export const reason = () => why;
 
 export function setKey(found) {
   key = found || "";
+  const signingIn = !document.getElementById("gate")?.classList.contains("hidden");
+  if (key && signingIn) load().catch(() => {}); // a failure is tried again by proof()
 }
 
 function load() {

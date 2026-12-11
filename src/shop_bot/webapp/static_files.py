@@ -28,10 +28,13 @@ MEDIA = ("/media/", "/w/file/")  # signed addresses that expire: a sample, a web
 ASSET = re.compile(r'((?:src|href)=")(?=(?:css|js|vendor|fonts)/)')
 INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.DOTALL)
 TELEGRAM_FRAMES = "https://web.telegram.org https://webk.telegram.org https://webz.telegram.org"
+# aiohttp types a file by Python's own table, which has no fonts: they went as octet-stream.
+FONTS = {".woff2": "font/woff2", ".woff": "font/woff"}
 
 
 def _csp(html: str) -> str:
-    """Inline scripts (the import map) are allowed by their hash, so any edit of them is followed."""
+    """Inline scripts (the import map, Telegram's loader) are allowed by their hash: any edit of
+    them is followed."""
     hashes = " ".join(
         "'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'"
         for body in INLINE_SCRIPT.findall(html)
@@ -109,7 +112,13 @@ async def asset(request: web.Request) -> web.FileResponse:
     hidden = {(root / name).resolve() for name in (*PRIVATE, "index.html")}
     if not path.is_relative_to(root) or path in hidden or not path.is_file():
         raise web.HTTPNotFound
-    return web.FileResponse(path)
+    return file_response(path)
+
+
+def file_response(path: Path) -> web.FileResponse:
+    """A static file of either page (the games, the web chat), a font with its own type."""
+    font = FONTS.get(path.suffix)
+    return web.FileResponse(path, headers={"Content-Type": font} if font else None)
 
 
 def add_routes(app: web.Application) -> None:
