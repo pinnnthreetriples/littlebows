@@ -38,15 +38,33 @@ export function enter(element, duration = tokens().base) {
 
 let generation = 0;
 const named = new Set(); // what the transitions gave a name: cleared when the last one ends
-let updating = null; // while a view transition's DOM change runs: "scoped" or "document"
+let updating = false; // while a view transition's DOM change runs
 let waiting = null; // a transition whose DOM change has not run yet: {updates, done}
+let playing = null; // the view transition on screen
+let cut = false; // a tap ended it: its click goes to what is under the finger
+
+// A tap never waits for a motion. While the feed moves it takes no pointer (the browser shows its
+// snapshots), so a tap ends the motion at once and its click is given to what it was aimed at.
+addEventListener("pointerdown", () => {
+  cut = Boolean(playing);
+  playing?.skipTransition();
+}, true);
+addEventListener("click", (event) => {
+  if (!cut) return;
+  cut = false;
+  const aimed = document.elementFromPoint(event.clientX, event.clientY);
+  if (!aimed || aimed === event.target || !event.target.contains(aimed)) return;
+  event.stopPropagation();
+  aimed.click();
+}, true);
 
 // The DOM change `update` as one view transition of `scope` (the feed). `plan.old()` and
 // `plan.new()` give view-transition-names to what is in sight before and after, and return what
 // they named; the browser moves each named thing from its old place to its new. The transition is
 // scoped to the feed where the browser can (Chrome 147+): the rest of the page stays live and it
-// is clipped to the feed. Elsewhere it is the document's, with the header and the composer named
-// too so nothing slides over them (html.vt-doc, chat.css). Without view transitions, or with
+// is clipped to the feed. Elsewhere it is the document's, its layer clipped to the feed (html.vt-doc
+// and --vt-clip, chat.css): the header and the composer stay live and nothing slides over them.
+// Without view transitions, or with
 // reduced motion, the change is made at once and what came (`plan.came()`) fades in. A change
 // that comes before the last one is drawn joins it, so changes are always drawn in order.
 // Resolves once the DOM is changed.
@@ -74,13 +92,14 @@ function start(scope, scoped, update, plan) {
   for (const element of plan.old()) named.add(element);
   const run = () => {
     if (waiting === batch) waiting = null;
-    updating = scoped ? "scoped" : "document";
+    updating = true;
     try {
       for (const change of batch.updates) change();
     } finally {
-      updating = null;
+      updating = false;
     }
     for (const element of plan.new()) named.add(element);
+    if (!scoped) clip(scope);
   };
   if (!scoped) root.classList.add("vt-doc");
   let shift;
@@ -93,8 +112,10 @@ function start(scope, scoped, update, plan) {
     return Promise.resolve();
   }
   waiting = batch;
+  playing = shift;
   shift.ready.catch(() => {}); // cut short by the next change: nothing to report
   shift.finished.catch(() => {}).finally(() => {
+    if (playing === shift) playing = null;
     if (mine !== generation) return; // a newer transition owns the names now
     for (const element of named) {
       element.style.viewTransitionName = "";
@@ -102,9 +123,16 @@ function start(scope, scoped, update, plan) {
     }
     named.clear();
     root.classList.remove("vt-doc");
+    root.style.removeProperty("--vt-clip");
   });
   batch.done = shift.updateCallbackDone.catch((error) => reportError(error));
   return batch.done;
+}
+
+// A document-wide transition draws above the whole page: its layer is cut to the feed's box.
+function clip(scope) {
+  const box = scope.getBoundingClientRect();
+  root.style.setProperty("--vt-clip", `inset(${box.top}px 0 ${innerHeight - box.bottom}px 0)`);
 }
 
 let sliding = null; // the composer's slide that plays: {animations, ghost}
@@ -131,12 +159,11 @@ function still(keyboard) {
 // The composer changes height (the bot's keyboard opens or closes): the chat keeps its distance
 // from the composer, as in Telegram, and the composer and the chat slide from where they were to
 // where they are, by transform only. A keyboard that closes is hidden at once and a still copy
-// of it goes down with the composer. Inside a view transition the feed is the transition's: only the composer slides (in a
-// document-wide one the composer is named and the browser moves it). Reduced motion: a keyboard
-// that opens fades in, nothing slides.
+// of it goes down with the composer. Inside a view transition the feed is the transition's: only
+// the composer slides. Reduced motion: a keyboard that opens fades in, nothing slides.
 export function resize(composer, feed, keyboard, change) {
   endSlide();
-  if (!moving() || updating === "document") return change();
+  if (!moving()) return change();
   const was = !keyboard.classList.contains("hidden");
   const mark = feed.lastElementChild; // the bottom of the chat: where the messages are
   const bar = composer.getBoundingClientRect().top;

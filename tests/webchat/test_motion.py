@@ -49,3 +49,16 @@ def test_every_module_is_preloaded() -> None:
     for script in STATIC.glob("*.js"):
         for module in IMPORT.findall(script.read_text(encoding="utf-8")):
             assert f'href="{{{{v}}}}{module}"' in html, f"index.html: modulepreload {module}"
+
+
+def test_the_header_and_the_composer_stay_live_during_a_transition() -> None:
+    # A named element takes no pointer while a view transition plays: the composer and the
+    # header are never named, the document-wide transition is clipped to the feed instead.
+    named = re.findall(r"([^{}]*)\{[^{}]*view-transition-name:\s*(?!none)[^;}]+", CSS)
+    assert not [s for s in named if ".composer" in s or ".top" in s], named
+    assert "html.vt-doc::view-transition { clip-path: var(--vt-clip" in CSS
+
+
+def test_a_tap_ends_the_playing_transition() -> None:
+    motion = (STATIC / "motion.js").read_text(encoding="utf-8")
+    assert re.search(r'addEventListener\("pointerdown",[^}]*skipTransition\(\)', motion, re.S)

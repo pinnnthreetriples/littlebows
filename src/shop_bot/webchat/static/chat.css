@@ -379,9 +379,8 @@ textarea::placeholder { color: var(--muted); }
 ::view-transition-new(*):only-child { animation-name: rise; }
 ::view-transition-old(.swap) { animation-duration: var(--dur-fast); }
 ::view-transition-old(*):only-child { animation-name: leave; animation-duration: var(--dur-fast); animation-timing-function: var(--ease-in); }
-/* No transition scoped to the feed (Safari, Firefox): the document's, but only the messages, the
-   header and the composer take part; the header and the composer stay above what moves. */
+/* No transition scoped to the feed (Safari, Firefox): the document's, where only the messages
+   take part and its layer is cut to the feed's box (motion.js), so nothing slides over the header
+   or the composer. Those are never named: a named element takes no tap while it moves. */
 html.vt-doc { view-transition-name: none; }
-html.vt-doc .top { view-transition-name: wc-top; }
-html.vt-doc .composer { view-transition-name: wc-bar; }
-::view-transition-group(wc-top), ::view-transition-group(wc-bar) { z-index: 1; }
+html.vt-doc::view-transition { clip-path: var(--vt-clip, none); }
