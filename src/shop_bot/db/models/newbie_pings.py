@@ -5,9 +5,10 @@ status: "sending" (row written, message on its way), "done" (sent), "failed" (th
 refused: blocked bot), "retry" (Telegram asked to wait: sent on a later tick if still due),
 "skipped" (it would have given the discount, but the person had one; or no longer due).
 
-`message_id`: the message as sent, until it is deleted (services/ping_cleanup.py); `on_site`: it
-is on the web chat's page (a guest's), not in the Telegram chat. The row stays when the message
-goes: it is what says the person had it."""
+`message_id`: the message as sent, until it is deleted (services/ping_cleanup.py): then `GONE`;
+NULL on a row of a message never sent, or sent before the ids were kept (services/ping_legacy.py).
+`on_site`: it is on the web chat's page (a guest's), not in the Telegram chat. The row stays when
+the message goes: it is what says the person had it."""
 
 from datetime import datetime
 
@@ -15,6 +16,8 @@ from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Unique
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
+
+GONE = 0  # `message_id` of a message deleted or let go: no message has this id
 
 
 class NewbiePing(Base):

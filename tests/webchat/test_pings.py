@@ -7,7 +7,7 @@ from aiogram.methods import DeleteMessage, SendMessage
 from sqlalchemy import select
 
 from shop_bot.config import Settings
-from shop_bot.db.models.newbie_pings import NewbiePing
+from shop_bot.db.models.newbie_pings import GONE, NewbiePing
 from shop_bot.repos.uow import Uow
 from shop_bot.services.identity import GUEST_MIN
 from shop_bot.webchat.bot import WebSession
@@ -49,7 +49,7 @@ async def test_a_guests_message_leaves_the_page_on_the_next_message(
     ops = await web.driver.say(web.user(GUEST), "привет")
     assert {"op": "del", "id": ping} in ops
     assert ping not in [m for m, _ in await _texts(web, GUEST)]
-    assert await _message_ids(uow) == [(None, True)]
+    assert await _message_ids(uow) == [(GONE, True)]
     assert not [c for c in web.telegram.calls if isinstance(c, DeleteMessage)]
 
 

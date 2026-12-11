@@ -4,7 +4,7 @@ from aiogram import Bot, Dispatcher
 from aiohttp import web
 
 from shop_bot.config import Settings
-from shop_bot.services import web_guests
+from shop_bot.services import ping_legacy, web_guests
 from shop_bot.webapp.keys import MAKER
 from shop_bot.webchat import emoji_routes, page, routes, sockets
 from shop_bot.webchat.animated import Animated
@@ -54,6 +54,7 @@ def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) ->
     # What the bot sends a guest, from anywhere (a reminder, a broadcast), shows on the site.
     bot.session.middleware(GuestRoute(session))
     web_guests.set_web(Adoption(chat))
+    ping_legacy.set_site(chat)  # the newbie's old messages on the site go from there
     routes.add_routes(app)
     emoji_routes.add_routes(app)
     sockets.add_routes(app)
@@ -61,6 +62,7 @@ def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) ->
 
     async def close(_app: web.Application) -> None:
         web_guests.set_web(None)
+        ping_legacy.set_site(None)
         await chat.hub.close_all()
         await store.close()
 

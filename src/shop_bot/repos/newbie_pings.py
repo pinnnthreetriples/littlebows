@@ -8,14 +8,14 @@ paid meanwhile is simply no longer due, and a restart loses nothing."""
 from collections.abc import Collection
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, and_, exists, func, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.discounts import PersonalDiscount
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.newbie_pings import NewbiePing
+from shop_bot.db.models.newbie_pings import GONE, NewbiePing
 from shop_bot.db.models.scenarios import NewbieRun
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.db.models.visits import SectionVisit
@@ -131,12 +131,15 @@ class NewbiePingRepo:
         return await self.session.scalar(found)
 
     async def shown(self, user_id: int, on_site: bool) -> list[NewbiePing]:
-        """The user's messages still in the chat (Telegram's or, `on_site`, the web page's)."""
-        stmt = select(NewbiePing).where(
-            NewbiePing.user_id == user_id,
-            NewbiePing.message_id.is_not(None),
-            NewbiePing.on_site.is_(on_site),
+        """The user's messages still in the chat (Telegram's or, `on_site`, the web page's), and
+        those sent before their ids were kept, not looked for yet (services/ping_legacy.py)."""
+        here = and_(NewbiePing.message_id != GONE, NewbiePing.on_site.is_(on_site))
+        legacy = and_(
+            NewbiePing.message_id.is_(None),
+            NewbiePing.status == "done",
+            NewbiePing.on_site.is_(False),
         )
+        stmt = select(NewbiePing).where(NewbiePing.user_id == user_id, or_(here, legacy))
         return list((await self.session.scalars(stmt)).all())
 
     async def retries(self, limit: int) -> list[NewbiePing]:
