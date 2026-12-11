@@ -130,6 +130,15 @@ class NewbiePingRepo:
         found = select(NewbiePing).where(NewbiePing.user_id == user_id, NewbiePing.kind == kind)
         return await self.session.scalar(found)
 
+    async def shown(self, user_id: int, on_site: bool) -> list[NewbiePing]:
+        """The user's messages still in the chat (Telegram's or, `on_site`, the web page's)."""
+        stmt = select(NewbiePing).where(
+            NewbiePing.user_id == user_id,
+            NewbiePing.message_id.is_not(None),
+            NewbiePing.on_site.is_(on_site),
+        )
+        return list((await self.session.scalars(stmt)).all())
+
     async def retries(self, limit: int) -> list[NewbiePing]:
         """Messages Telegram asked to wait with, the oldest first."""
         stmt = select(NewbiePing).where(NewbiePing.status == "retry").order_by(NewbiePing.id)
