@@ -79,3 +79,16 @@ html.ready body > .hud.off * {
   filter: drop-shadow(0 2px 1px rgb(var(--green-11) / 0.7));
   animation: hud-star-wobble var(--t-loop5) var(--e-inout) infinite;
 }
+/* signed in: the word КРУТИТЬ over the price */
+.go .cost.stack {
+  flex-direction: column;
+  gap: 0;
+}
+.go .cost.stack > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.go .cost.stack img {
+  width: 19px;
+}

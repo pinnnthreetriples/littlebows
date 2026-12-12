@@ -1,12 +1,14 @@
 // Two sheets of the funnel: "almost enough" (three offers with what is left to pay) and "why do I need tries".
-import { $, $$, put, rig, rigHTML, sheet, bar, small, TX, live } from "./kit.js";
-import { STATE, ON } from "../net/live.js";
+import { $, $$, put, rig, rigHTML, sheet, closeSheet, bar, small, TX, live } from "./kit.js";
+import { STATE, ON, buyTries, refreshState } from "../net/live.js";
+import { openPay } from "../net/frame.js";
+import { topup } from "../shell/profile/wallet.js";
 const A = "../art/",
   star = (c = "") => `<img class="${c}" src="${A}fx_star.png" alt="">`;
 // the demo's own numbers, shown only when nobody is signed in (a browser, a filming script)
 const DEMO = {
-  try1: { rig: "tk", name: "ПОПЫТКА", price: 20 },
-  try5: { rig: "tk3", name: "5 ПОПЫТОК", price: 90, hot: true },
+  try1: { rig: "tk", name: "ПОПЫТКА", price: 20, count: 1 },
+  try5: { rig: "tk3", name: "5 ПОПЫТОК", price: 90, hot: true, count: 5 },
   video: { rig: "vid", name: "ВИДЕО", price: 60 },
 };
 // signed in: every price is the server's (STATE.tries: the price of one try and the packs). The server states no star price of a
@@ -28,9 +30,43 @@ export function almost({ have = ON ? (STATE.stars ?? 0) : 15, order = "video" } 
     stz = `<span class="stz"><span class="w"><img src="${A}rb_star.png" alt=""></span><i class="gt"></i></span>`;
   const el = sheet({
     title: short ? "ПОЧТИ ХВАТАЕТ" : "ХВАТАЕТ",
-    html: `<div class="have" data-in><span class="cap2">у тебя</span>${stz}<span class="n"></span>${short ? '<span class="cap2">— осталось чуть-чуть</span>' : ""}</div><div class="offs"></div>`,
+    html:
+      `<div class="have" data-in><span class="cap2">у тебя</span>${stz}<span class="n"></span>${short ? '<span class="cap2">— осталось чуть-чуть</span>' : ""}</div>` +
+      '<div class="offs"></div><p class="err" role="alert" hidden></p>',
   });
   put($(".have .n", el), have, "gold", 20);
+  let busy = false;
+  const err = $(".err", el),
+    // signed in, a row does its thing: a try the stars cover is spent by a spin (the page under the sheet starts it); a Stars pack of
+    // several tries is an invoice; a short row opens the invoice of the smallest top-up pack that covers what is missing. After a
+    // payment the page under the sheet gets the new numbers.
+    act = async (id, o) => {
+      busy = true;
+      err.hidden = true;
+      el.classList.add("busy");
+      try {
+        if (ok(id) && o.count === 1) {
+          parent.postMessage("almost-spin", location.origin);
+          return closeSheet();
+        }
+        let paid;
+        if (ok(id)) paid = await openPay((await buyTries(o.count, "stars")).url, true);
+        else {
+          const packs = [...(STATE.topup?.packs ?? [])].sort((a, b) => a - b),
+            need = o.price - have;
+          paid = await topup(packs.find((n) => n >= need) ?? packs[packs.length - 1]);
+        }
+        if (!paid) return;
+        parent.postMessage({ type: "almost-paid", ...(await refreshState()) }, location.origin);
+        closeSheet();
+      } catch (e) {
+        err.textContent = e.status ? e.message : "Нет связи. Попробуйте ещё раз";
+        err.hidden = false;
+      } finally {
+        busy = false;
+        el.classList.remove("busy");
+      }
+    };
   for (const id of ids) {
     const o = OFFERS[id],
       b = document.createElement("button");
@@ -55,6 +91,7 @@ export function almost({ have = ON ? (STATE.stars ?? 0) : 15, order = "video" } 
       : small(String(o.price - have), { kind: o.hot ? "jel" : "cap", size: 15, style: o.hot ? "btnGreen" : "gold" });
     if (!fine) $(".in", pay).insertAdjacentHTML("beforeend", star());
     $(".pay", b).appendChild(pay);
+    if (ON) b.addEventListener("click", () => !busy && act(id, o));
     $(".offs", el).appendChild(b);
   }
   return el;

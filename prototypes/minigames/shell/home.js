@@ -5,6 +5,7 @@ import { layerBtn, pressable } from "../ds/fx.js";
 import { SECRET, setupDoor } from "./door.js";
 import { reopenDeck, STATE, ON, free as freeTry } from "../net/live.js";
 import { UP } from "../net/frame.js";
+import { setupBuy } from "./buy.js";
 import { pic } from "../ds/webp.js";
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
@@ -43,7 +44,11 @@ const S = {
   wait: 5 * 3600 + 12 * 60 + 44,
 };
 // signed in through Telegram: the real numbers of the player
-if (ON) Object.assign(S, { balance: STATE.tries.balance, free: !!freeTry, stars: STATE.stars ?? 0 });
+if (ON) {
+  Object.assign(S, { balance: STATE.tries.balance, free: !!freeTry, stars: STATE.stars ?? 0 });
+  const real = STATE.tries.packs?.map((p) => ({ n: p.count, stars: p.stars, usd: p.cents / 100 }));
+  if (real?.length) Object.assign(S, { packs: real, pick: Math.min(1, real.length - 1) });
+}
 const hms = (s) => [s / 3600, (s / 60) % 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, "0")).join(":");
 const usd = (v) => `$${v.toFixed(2).replace(/\.00$/, "")}`;
 
@@ -381,6 +386,7 @@ function shop(pop) {
   $$(".pack").forEach((b) =>
     b.addEventListener("click", () => {
       S.pick = +b.dataset.i;
+      $("#shopErr").hidden = true;
       shop(true);
     }),
   );
@@ -392,19 +398,10 @@ function shop(pop) {
   put($("#payStarsTxt"), `${p.stars} ЗВЁЗД`, "btnGreen", { fit: b.offsetWidth * 0.6, tone: { size: 24, sw: 4, depth: 3 } });
   put($("#payCryptoTxt"), `CRYPTOBOT · ${usd(p.usd)}`, "btnViolet", { fit: 210, tone: { size: 13, sw: 3, depth: 2 } });
 }
-const paid = () => {
-  const p = S.packs[S.pick];
-  S.balance += p.n;
-  S.free = S.free;
-  state();
-  closeSheet();
-  toast(`Готово! Попыток: ${S.balance}`);
-  if (MOVE) gsap.fromTo("#bal", { scale: 1.2 }, { scale: 1, duration: D.xlong1, ease: E.spring });
-};
 pressable($("#payStars"));
-$("#payStars").addEventListener("click", paid);
-$("#payCrypto").addEventListener("click", paid);
+setupBuy({ S, state, closeSheet, toast, bump: () => MOVE && gsap.fromTo("#bal", { scale: 1.2 }, { scale: 1, duration: D.xlong1, ease: E.spring }) });
 $("#bal").addEventListener("click", () => {
+  $("#shopErr").hidden = true;
   openSheet("#shop");
   shop();
 });
@@ -427,7 +424,13 @@ $("#bal").addEventListener("click", () => {
     document.body.appendChild(f);
   });
   addEventListener("message", (e) => {
-    if (e.origin === location.origin && e.data === "almost-closed") $("#almost")?.remove();
+    if (e.origin !== location.origin) return;
+    if (e.data === "almost-closed") $("#almost")?.remove();
+    if (e.data === "almost-spin") location.href = "../index.html";
+    if (e.data?.type === "almost-paid") {
+      Object.assign(S, { balance: e.data.tries - (freeTry ? 1 : 0), stars: e.data.stars });
+      state();
+    }
   });
 }
 pressable($("#offBuy"));

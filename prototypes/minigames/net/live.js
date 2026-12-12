@@ -75,9 +75,10 @@ let won = null;
 /** The answer of the last play: what the player won, as the server counted it (null before the first spin). */
 export const lastWon = () => won;
 /** One spin: the server draws the prize. Resolves to its answer plus `index`, the sector to stop on. A prize of videos comes
- * held (`held`, `cards`): the videos wait for the player's choice (choose) and the bot sends nothing until then. */
-export async function play() {
-  const res = await once("/api/play", { game_id: game.id, tier_id: tier.id, request_id: uid(), deck: true });
+ * held (`held`, `cards`): the videos wait for the player's choice (choose) and the bot sends nothing until then. `pay` "stars": with no
+ * try left the play costs `spin_price` game stars (the answer's `stars_balance` is what is left); errors "no_tries" / "no_stars". */
+export async function play(pay) {
+  const res = await once("/api/play", { game_id: game.id, tier_id: tier.id, request_id: uid(), deck: true, ...(pay ? { pay } : {}) });
   if (res.free) free = false;
   won = res;
   // sectors: the play's own `sector`; a play without one stops on the sector that holds its prize
@@ -85,6 +86,14 @@ export async function play() {
     ? SECTORS.findIndex((s) => ((res.sector ?? null) === null ? s.prize_ids.includes(res.prize_id) : s.index === res.sector))
     : PRIZES.findIndex((p) => p.id === res.prize_id);
   return { ...res, index: at >= 0 ? at : res.params.segment };
+}
+/** A link to pay for `count` tries by `method` ("stars", "cryptobot"): resolves to { url, method }; the tries come after the payment. */
+export const buyTries = (count, method) => call("/api/tries/buy", { count, method });
+/** The numbers after a payment, from the server: { stars, tries } (tries = bought and won ones plus today's free one). */
+export async function refreshState() {
+  const s = await call("/api/state");
+  free = !!s.games?.find((g) => g.kind === "wheel")?.free_available;
+  return { stars: s.stars ?? 0, tries: tries(s.tries?.balance ?? 0) };
 }
 /** The win has been shown: the bot may now send the prize to the chat. */
 export const shown = (res) => call("/api/play/shown", { order_id: res.order_id ?? null, play_id: res.play_id ?? null }).catch(() => {});

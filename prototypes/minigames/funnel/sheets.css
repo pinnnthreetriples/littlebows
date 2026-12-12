@@ -248,3 +248,8 @@
   padding: 3px 0 1px;
   opacity: 0.85;
 }
+/* a row waits for the server or the invoice: it is not pressed twice */
+.sheet.busy .ofr {
+  opacity: 0.6;
+  pointer-events: none;
+}

@@ -3,11 +3,11 @@
 import { D, E } from "../ds/tokens.js";
 import { gsap, REDUCED } from "../ds/env.js";
 import { sfx, hap } from "../ds/fx.js";
-import { CX, STEP, DECAY, DECAY_T, BASE, ZOOM_AT, prizeAt } from "./config.js";
+import { CX, STEP, DECAY, DECAY_T, BASE, ZOOM_AT, prizeAt, randomPrize } from "./config.js";
 import { S, BULBS, btn, go, hintEl } from "./state.js";
 import { setBtn } from "./bar.js";
 import { STAGE } from "./turbo.js";
-import { pay, refuse } from "./wallet.js";
+import { pay, refuse, payStars } from "./wallet.js";
 import { land } from "./land.js";
 import { REAL, ROOM_REAL } from "./config.js";
 import { play, roomSpin } from "../net/live.js";
@@ -36,7 +36,7 @@ export function spin(prize, flick = 0) {
   if (!(REAL || ROOM_REAL) || S.spinning) return start(prize, flick);
   if (asking) return;
   asking = true;
-  (ROOM_REAL ? roomSpin() : play())
+  (ROOM_REAL ? roomSpin() : play(payStars() ? "stars" : undefined))
     .then((res) => {
       S.won = res;
       start(res.index, flick);
@@ -44,6 +44,10 @@ export function spin(prize, flick = 0) {
     .catch((e) => refuse(e))
     .finally(() => (asking = false));
 }
+// the sheet «хватает» over the wheel: its row for one try asks for a spin paid with stars
+addEventListener("message", (e) => {
+  if (e.origin === location.origin && e.data === "almost-spin" && !S.spinning) spin(randomPrize());
+});
 // flick = the speed of the throw when the spin starts from a swipe
 function start(prize, flick = 0) {
   if (S.spinning) {

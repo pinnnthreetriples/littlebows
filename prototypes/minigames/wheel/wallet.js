@@ -16,7 +16,9 @@ export const WAL = {
     tries: REAL ? tries() : NIGHT ? room.keys : +(Q.get("tr") ?? 2),
     stars: REAL || ROOM_REAL ? (STATE.stars ?? 0) : +(Q.get("bal") ?? 15),
   },
-  PAID = () => !REAL && SET !== "star" && WAL.tries <= 0;
+  // signed in: the next spin is paid with stars when no try is left and the stars cover the price
+  PAID = () => (REAL ? payStars() : !REAL && SET !== "star" && WAL.tries <= 0),
+  payStars = () => REAL && WAL.tries <= 0 && WAL.stars >= COST;
 export const hudEl = document.createElement("div");
 hudEl.className = "hud";
 const ticket = NIGHT ? "nt_key" : SET === "star" ? "tks_body" : "tk_body";
@@ -47,9 +49,10 @@ let goShine = null,
   goOffT = 0;
 function goLabel() {
   const sp = go.querySelector("span"),
-    paid = PAID();
-  if (sp.dataset.paid === String(paid)) return;
-  sp.dataset.paid = String(paid);
+    paid = PAID(),
+    key = `${paid}${REAL}`;
+  if (sp.dataset.paid === key) return;
+  sp.dataset.paid = key;
   if (!paid) {
     const r = TX.row("КРУТИТЬ", "btnGreen", { fit: 66, tone: { size: 12.5, sw: 2.6, depth: 1.6 } });
     sp.replaceChildren(r.el);
@@ -61,13 +64,18 @@ function goLabel() {
     goShine.kill();
     goShine = null;
   }
-  const box = document.createElement("span");
-  box.className = "cost";
-  box.append(TX.row(String(COST), "btnGreen", { tone: { size: 19, sw: 3, depth: 2 } }).el);
+  const box = document.createElement("span"),
+    price = REAL ? document.createElement("span") : box;
+  box.className = REAL ? "cost stack" : "cost";
+  // signed in: the word stays over the price, so the player sees that a spin is still a spin and what it takes
+  if (REAL) {
+    box.append(TX.row("КРУТИТЬ", "btnGreen", { fit: 58, tone: { size: 10.5, sw: 2.2, depth: 1.4 } }).el, price);
+  }
+  price.append(TX.row(String(COST), "btnGreen", { tone: { size: REAL ? 16 : 19, sw: 3, depth: 2 } }).el);
   const im = new Image();
   im.src = "art/rb_star.png";
   im.alt = "";
-  box.append(im);
+  price.append(im);
   sp.replaceChildren(box);
   if (!REDUCED) gsap.fromTo(box, { scale: 0.4 }, { scale: 1, duration: D.long3, ease: E.popStrong });
 }
@@ -88,12 +96,19 @@ function almostOpen() {
   f.src = `funnel/almost.html?have=${WAL.stars}`;
   document.body.appendChild(f);
 }
+// the sheet's answer after a top-up (paid): the new numbers (a row for one try asks for a spin: spin.js)
 addEventListener("message", (e) => {
-  if (e.origin === location.origin && e.data === "almost-closed") document.getElementById("almost")?.remove();
+  if (e.origin !== location.origin) return;
+  if (e.data === "almost-closed") document.getElementById("almost")?.remove();
+  if (e.data?.type === "almost-paid") {
+    WAL.stars = e.data.stars;
+    WAL.tries = e.data.tries;
+    hud();
+  }
 });
 // the server would not play: without tries the way to get more opens; anything else is said as it is
 export function refuse(e) {
-  if (e.code === "no_tries") return almostOpen();
+  if (e.code === "no_tries" || e.code === "no_stars") return almostOpen();
   if (e.code === "no_keys") return noKeys();
   say(e);
 }
@@ -102,6 +117,7 @@ export function pay() {
   // the real server has already taken the try and said how many are left
   if (REAL) {
     WAL.tries = tries(S.won.tries - S.won.won_tries);
+    if (S.won.stars_balance != null) WAL.stars = S.won.stars_balance; // a play paid with stars: the price is already taken
     hud();
     return true;
   }
