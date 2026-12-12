@@ -63,8 +63,8 @@ async def refresh_menus(bot: Bot, config: Settings, sessionmaker) -> None:
                 await Uow(session).settings.set(SENT, digest)
                 await session.commit()
         logger.info("Startup: command menus sent in %.1f s", time.perf_counter() - started)
-    except Exception:  # Telegram unreachable or refusing: the bot works with the old menus
-        logger.exception("The command menus were not updated")
+    except Exception as exc:  # Telegram unreachable or refusing: the bot works with the old menus
+        logger.exception("The command menus were not updated: %s", exc)
 
 
 def _admins(config: Settings, added: Iterable[int]) -> list[int]:
