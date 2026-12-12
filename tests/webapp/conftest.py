@@ -75,6 +75,16 @@ async def web(
         yield client
 
 
+async def make_room(maker: async_sessionmaker) -> None:
+    """Deletes the default pool's «5 видео»: the pool has the wheel's 8 kinds of prizes, and a test
+    that adds a new kind needs a sector free (pool.WHEEL_SECTORS)."""
+    async with maker() as session:
+        uow = Uow(session)
+        prizes = await uow.games.prizes((await uow.games.main_tier()).id)
+        await uow.games.delete_prize(next(p.id for p in prizes if p.videos_count == 5))
+        await uow.commit()
+
+
 async def open_game(
     maker: async_sessionmaker,
     kind: str = "wheel",

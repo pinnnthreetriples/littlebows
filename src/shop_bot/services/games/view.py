@@ -7,6 +7,12 @@ The body of `state` (the contract of GET /api/state):
              tiers[]: id, level, title, prizes[]: id, videos, tries (how many tries the prize adds,
              then videos is 0), discount (the percent off regular videos it gives; 0: none), name (owner's own name in the player's language, else «Пусто» /
              «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»), price_cents (0 for a try), chance (0..1), rarity (0..3)
+             (the drawable prizes; params.segment of a play is an index in this list),
+             sectors[]: index, videos, tries, discount, name, price_cents, chance, rarity,
+             prize_ids (the new wheel of pool.WHEEL_SECTORS sectors: the prizes that give the
+             same are one sector, its chance their sum; every prize of the tier is in one, an
+             undrawable one with chance 0; name and rarity are the first prize's; a play's
+             `sector` is an index in this list)
     tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name"""
@@ -20,7 +26,7 @@ from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.play import PlayResult, result_of
-from shop_bot.services.games.pool import Pool, pool_of
+from shop_bot.services.games.pool import Pool, kind_of, pool_of, sector_groups
 from shop_bot.services.games.prize import label_of, prize_label, prize_name
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.streak import days_of
@@ -56,22 +62,39 @@ class _Day:
     video_cents: int
 
 
+def _prize_json(prize: GamePrize, pool: Pool, video_cents: int, chance: float) -> dict[str, Any]:
+    return {
+        "videos": prize.videos_count,
+        "tries": prize.tries_count,
+        "discount": prize.discount_pct,
+        "name": label_of(prize),
+        "price_cents": prize.videos_count * video_cents,  # as prize.prize_value_cents
+        "chance": chance,
+        "rarity": gems(*pool.place(prize)),
+    }
+
+
 def _tier_json(tier: GameTier, pool: Pool, video_cents: int) -> dict[str, Any]:
     total = sum(max(p.weight, 0) for p in pool.drawable)
+    chances = {p.id: max(p.weight, 0) / total if total else 0.0 for p in pool.drawable}
     prizes = [
-        {
-            "id": p.id,
-            "videos": p.videos_count,
-            "tries": p.tries_count,
-            "discount": p.discount_pct,
-            "name": label_of(p),
-            "price_cents": p.videos_count * video_cents,  # as prize.prize_value_cents
-            "chance": max(p.weight, 0) / total if total else 0.0,
-            "rarity": gems(*pool.place(p)),
-        }
-        for p in pool.drawable
+        {"id": p.id, **_prize_json(p, pool, video_cents, chances[p.id])} for p in pool.drawable
     ]
-    return {"id": tier.id, "level": tier.level, "title": t(tier.title), "prizes": prizes}
+    sectors = [
+        {
+            "index": index,
+            **_prize_json(group[0], pool, video_cents, sum(chances.get(p.id, 0.0) for p in group)),
+            "prize_ids": [p.id for p in group],
+        }
+        for index, group in enumerate(pool.sectors())
+    ]
+    return {
+        "id": tier.id,
+        "level": tier.level,
+        "title": t(tier.title),
+        "prizes": prizes,
+        "sectors": sectors,
+    }
 
 
 def _game_json(
@@ -145,6 +168,18 @@ async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
     return name, 0
 
 
+async def _sector_of(uow: Uow, play: GamePlay) -> int | None:
+    """The new wheel's sector (state's sectors[].index) of what a wheel play won: the sector of
+    the prizes that give the same as the play did. None for the other games, and when the owner
+    has since edited that prize away."""
+    game = await uow.games.game(play.game_id)
+    if game is None or game.kind != "wheel" or play.tier_id is None:
+        return None
+    won = (play.videos_count, play.tries_count, play.discount_pct or 0)
+    groups = sector_groups(await uow.games.prizes(play.tier_id))
+    return next((i for i, group in enumerate(groups) if kind_of(group[0]) == won), None)
+
+
 async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
     """The API body of a play; the same for the play itself and for every replay of it."""
     play = await uow.games.play_by_id(result.play_id)
@@ -169,6 +204,7 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
         "tries": user.tries_balance if user else 0,
         "rarity": rarity,
         "params": dict(result.params),
+        "sector": await _sector_of(uow, play),  # the new wheel stops here; null: not a wheel
         "streak_bonus": result.streak,  # bonus tries the daily streak gave; 0: none
         "streak_days": streak_days,  # the streak that gave them
     }

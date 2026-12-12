@@ -8,6 +8,29 @@ from shop_bot.services.games.roll import GEM_BUCKETS, price_ranks
 from shop_bot.services.video_starter import capacity
 
 BIG_DISCOUNT = 50  # from this percent a discount looks «epic», below it «rare»
+# The new Mini App's wheel is drawn with exactly this many sectors: the pool keeps at most this
+# many different prizes (editor.py), duplicates of one prize share its sector.
+WHEEL_SECTORS = 8
+
+Kind = tuple[int, int, int]  # what a prize gives the player: (videos, tries, discount percent)
+
+
+def kind_of(prize: GamePrize) -> Kind:
+    return prize.videos_count, prize.tries_count, prize.discount_pct or 0
+
+
+def sector_groups(prizes: list[GamePrize]) -> list[list[GamePrize]]:
+    """The wheel's sectors: prizes that give the player the same (kind_of) are one sector, in
+    the order the first of them appears in `prizes`."""
+    groups: dict[Kind, list[GamePrize]] = {}
+    for prize in prizes:
+        groups.setdefault(kind_of(prize), []).append(prize)
+    return list(groups.values())
+
+
+def sectors_over(kinds: list[Kind]) -> int:
+    """How many different prizes among `kinds` the wheel has no sector for."""
+    return max(len(set(kinds)) - WHEEL_SECTORS, 0)
 
 
 @dataclass(frozen=True)
@@ -36,6 +59,12 @@ class Pool:
             return (2 if prize.discount_pct >= BIG_DISCOUNT else 1), GEM_BUCKETS
         ranks = self.ranks()
         return ranks[prize.id], len(ranks)
+
+    def sectors(self) -> list[list[GamePrize]]:
+        """The sectors of the new wheel, made from every prize of the pool (not only the drawable
+        ones): their places stay put while the archive runs low, a prize it cannot pay out has
+        chance 0 there."""
+        return sector_groups(self.prizes)
 
 
 def within_stock(prizes: list[GamePrize], stock: int) -> list[GamePrize]:

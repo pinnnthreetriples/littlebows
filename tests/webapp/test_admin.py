@@ -103,19 +103,20 @@ async def test_a_sector_is_added_edited_moved_and_deleted(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _fill_archive(sessionmaker)
-    added = (await _send(web, "POST", "/api/admin/prizes", {"videos": 4, "weight": 10}))["pool"]
+    # The pool already has the wheel's 8 kinds: a new prize repeats one (its sector is shared).
+    added = (await _send(web, "POST", "/api/admin/prizes", {"videos": 2, "weight": 10}))["pool"]
     new = added["prizes"][-1]
-    assert (new["videos"], new["weight"], new["name"]) == (4, 10, "4 видео")
+    assert (new["videos"], new["weight"], new["name"]) == (2, 10, "2 видео")
     assert round(new["chance"], 3) == round(10 / 112, 3)
     edited = (
-        await _send(web, "PATCH", f"/api/admin/prizes/{new['id']}", {"videos": 7, "weight": 90})
+        await _send(web, "PATCH", f"/api/admin/prizes/{new['id']}", {"videos": 3, "weight": 90})
     )["pool"]
-    assert [(p["videos"], p["weight"]) for p in edited["prizes"]][-1] == (7, 90)
+    assert [(p["videos"], p["weight"]) for p in edited["prizes"]][-1] == (3, 90)
     moved = (await _send(web, "POST", f"/api/admin/prizes/{new['id']}/move", {"direction": "up"}))[
         "pool"
     ]
     assert [(p["videos"], p["tries"]) for p in moved["prizes"]][-2:] == [
-        (7, 0),
+        (3, 0),
         (0, 3),
     ]  # swapped with the 3-tries sector
     assert (
