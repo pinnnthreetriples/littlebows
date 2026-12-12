@@ -162,7 +162,8 @@
   align-items: center;
 }
 .dtip .l2 {
-  font: 700 10.5px/1.15 Unbounded;
+  font: 700 9.5px/1.15 Unbounded;
+  white-space: nowrap;
   letter-spacing: 0.02em;
   color: rgb(var(--text) / 0.9);
 }

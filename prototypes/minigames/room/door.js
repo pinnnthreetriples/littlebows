@@ -2,10 +2,11 @@
 // the star keyhole with its glow, the night seen through the doorway. And the key: its body, its gem, a glint.
 // One door for every place it stands in: full size in the scene after the deck, small on the home screen.
 import { D, E } from "../ds/tokens.js";
+import { pic } from "../ds/webp.js";
 
 /** The key's parts. a = the path to the art folder; xl = "_xl" for the large picture (the scene where the key fills the screen). */
 export const keyHTML = (a, xl = "") =>
-  `<span class="fl"><img src="${a}nt_key${xl}.png" alt=""><img class="g" src="${a}nt_key_gem${xl}.png" alt=""><i class="gt"></i></span>`;
+  `<span class="fl"><img src="${pic(a, `nt_key${xl}`)}" alt=""><img class="g" src="${pic(a, `nt_key_gem${xl}`)}" alt=""><i class="gt"></i></span>`;
 
 /** Build the door (300 x 374 in its own box, the keyhole's centre at 150, 198). */
 export function makeDoor(a) {
@@ -15,10 +16,10 @@ export function makeDoor(a) {
   door.className = "door";
   door.setAttribute("aria-hidden", "true");
   door.innerHTML =
-    `<span class="leaves"><span class="dsky">${stars}<b></b></span><span class="leaf l"><img src="${a}dr_leaf.png" alt=""></span>` +
-    `<span class="leaf r"><img src="${a}dr_leaf.png" alt=""></span></span>` +
-    `<i class="seam"></i><img class="dframe" src="${a}dr_frame.png" alt="">` +
-    `<span class="dhole"><i></i><img src="${a}dr_hole.png" alt=""></span>` +
+    `<span class="leaves"><span class="dsky">${stars}<b></b></span><span class="leaf l"><img src="${pic(a, "dr_leaf")}" alt=""></span>` +
+    `<span class="leaf r"><img src="${pic(a, "dr_leaf")}" alt=""></span></span>` +
+    `<i class="seam"></i><img class="dframe" src="${pic(a, "dr_frame")}" alt="">` +
+    `<span class="dhole"><i></i><img src="${pic(a, "dr_hole")}" alt=""></span>` +
     '<i class="gt g1"></i><i class="gt g2"></i><i class="gt g3"></i>';
   return door;
 }

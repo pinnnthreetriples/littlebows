@@ -5,6 +5,7 @@ import { layerBtn, pressable } from "../ds/fx.js";
 import { SECRET, setupDoor } from "./door.js";
 import { reopenDeck, STATE, ON, free as freeTry } from "../net/live.js";
 import { UP } from "../net/frame.js";
+import { pic } from "../ds/webp.js";
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
@@ -145,7 +146,7 @@ const WINS = [
   ["Ира", "10 видео", "ic_vchest"],
   ["Олег", "1 видео", "ic_video"],
 ];
-$("#run").innerHTML = [...WINS, ...WINS].map(([n, p, ic]) => `<span><img src="../art/${ic}.png" alt="">${n} — <b>${p}</b></span>`).join("");
+$("#run").innerHTML = [...WINS, ...WINS].map(([n, p, ic]) => `<span><img src="${pic("../art/", ic)}" alt="">${n} — <b>${p}</b></span>`).join("");
 
 // glints drift up over the scene, each on its own path
 if (MOVE)
@@ -463,22 +464,33 @@ if (MOVE && !STILL) {
 }
 window.lbTest = { S, state, openSheet, closeSheet, shop };
 
-// show the screen only when the wheel inside has drawn itself too (or after 6 s, so a lost file never leaves it blank)
+// show the screen only when the wheel inside has drawn itself too and every picture the screen is framed with has come: the plates and
+// borders of the first screen (they are CSS pictures, so the page does not wait for them by itself) and the page's own images. Without
+// that the offer would show first with no frame and the frame would pop in. The wait is cut at 6 s for the wheel and 25 s for the pictures,
+// so a lost file never leaves the screen blank. The pictures below the first screen are asked for after it is shown.
 {
   const t0 = performance.now(),
-    wait = () => {
-      let ok = false;
-      try {
-        ok = frame.contentDocument.documentElement.classList.contains("ready");
-      } catch (e) {
-        ok = true;
-      }
-      if (ok || performance.now() - t0 > 6000) {
-        document.body.classList.add("ready");
-        document.documentElement.classList.add("ready");
-        for (const el of $$(".app > :not(.bg):not(.rays):not(.dust)"))
-          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.long1 * 1000, easing: "ease-out" });
-      } else setTimeout(wait, 60);
-    };
+    got = (i) => new Promise((ok) => (i.complete ? ok() : (i.addEventListener("load", ok), i.addEventListener("error", ok)))),
+    FRAMES = ["button2", "bt_glass", "panel", "cx_base", "rd_green", "tk_cross", "bt_on"].map((n) =>
+      Object.assign(new Image(), { src: `../art/${n}.png` }),
+    );
+  let picsOk = false;
+  Promise.all([...FRAMES, ...$$("img[src]")].map(got)).then(() => (picsOk = true));
+  const wait = () => {
+    let ok = false;
+    try {
+      ok = frame.contentDocument.documentElement.classList.contains("ready");
+    } catch (e) {
+      ok = true;
+    }
+    const age = performance.now() - t0;
+    if ((ok || age > 6000) && (picsOk || age > 25000)) {
+      document.body.classList.add("ready");
+      document.documentElement.classList.add("ready");
+      for (const el of $$(".app > :not(.bg):not(.rays):not(.dust)"))
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.long1 * 1000, easing: "ease-out" });
+      setTimeout(() => $$("img[data-src]").forEach((i) => (i.src = i.dataset.src)), 800);
+    } else setTimeout(wait, 60);
+  };
   wait();
 }

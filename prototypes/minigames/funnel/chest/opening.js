@@ -2,6 +2,7 @@
 // cards that hang in a fan over it; then the fan is dealt into the spread (spread.js).
 import { D, E } from "../../ds/tokens.js";
 import { LIVE } from "../../ds/env.js";
+import { pic } from "../../ds/webp.js";
 import "../../ds/motion.js";
 import { burst } from "../../ds/dom-burst.js";
 import { gsap, $, $$, put, rig, rigHTML, sfx } from "../kit.js";
@@ -53,13 +54,13 @@ export function opening() {
   for (const i of $$("img", d)) i.decode().catch(() => {});
   for (const n of ["fx_star", "fx_coin", "fx_glint", "ic_video"]) {
     const i = new Image();
-    i.src = `${A}${n}.png`;
+    i.src = pic(A, n);
     i.decode().catch(() => {});
   }
   // pieces thrown up out of a point; the videos are larger than the sparks
   const pieces = (n, what, power, x, y) =>
     burst(fx, {
-      image: `${A}${what}.png`,
+      image: pic(A, what),
       count: n,
       power,
       origin: { x, y },
@@ -74,7 +75,7 @@ export function opening() {
       const i = document.createElement("img"),
         an = Math.random() * 6.283,
         R = 200 + Math.random() * 170;
-      i.src = `${A}fx_glint.png`;
+      i.src = pic(A, "fx_glint");
       i.style.width = `${14 + Math.random() * 16}px`;
       fx.appendChild(i);
       gsap.fromTo(

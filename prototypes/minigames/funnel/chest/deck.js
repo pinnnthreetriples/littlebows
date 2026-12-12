@@ -284,7 +284,7 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
   return function deal() {
     if (ui.isConnected) return; // once only, even if the timeline's clock stumbles over this point twice
     tell("chest-in");
-    if (!found) preload(A); // the scene of the first key may follow: its pictures come while the player sorts the cards
+    if (!found) setTimeout(() => preload(A), 3500); // the scene of the first key may follow: its pictures come while the player sorts the cards, after the deck's own
     document.body.appendChild(ui);
     $(".dact", ui).appendChild(acts);
     acts.replaceChildren();

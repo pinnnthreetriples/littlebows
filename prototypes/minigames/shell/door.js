@@ -6,6 +6,7 @@ import { D, E } from "../ds/tokens.js";
 import { room, SECRET } from "../room/keys.js";
 import { makeDoor, keyHTML, swing } from "../room/door.js";
 import { makePortal } from "../room/portal.js";
+import { prepare as prepareNoKeys, prepareLater as prepareNoKeysLater, show as showNoKeys } from "../room/nokeys.js";
 
 const gsap = window.gsap,
   A = "../art/",
@@ -51,13 +52,9 @@ function enter() {
 // no key: the door is tried, it shakes, and the sheet says where keys come from
 function knock() {
   if (!RM) gsap.fromTo(small, { x: -6 }, { x: 0, duration: D.long3, ease: E.springMax });
-  if ($("#nokeys")) return;
-  const f = el("iframe", "");
-  f.id = "nokeys";
-  f.title = "Нужен ключ";
-  f.src = "../funnel/nokeys.html?home=1";
-  document.body.appendChild(f);
+  showNoKeys(NOKEYS);
 }
+const NOKEYS = "../funnel/nokeys.html?home=1";
 
 /** home: what the home screen lends — put(), its sprite-text writer. Returns the door's own taps, or null while the room is not found. */
 export function setupDoor({ put }) {
@@ -71,7 +68,10 @@ export function setupDoor({ put }) {
         ease: E.in,
         onComplete: () => (location.href = `${location.pathname}?secret=1`),
       });
-    if (/^nokeys-/.test(e.data)) $("#nokeys")?.remove();
+    if (/^nokeys-/.test(e.data)) {
+      $("#nokeys")?.remove();
+      if (room.keys <= 0) setTimeout(() => prepareNoKeys(NOKEYS), 1500); // the next time it is needed it is ready again
+    }
   });
   if (!room.found) return null;
   small = el(
@@ -82,6 +82,8 @@ export function setupDoor({ put }) {
   small.querySelector(".dbox").append(makeDoor(A));
   $("#comp").append(small);
   put(small.querySelector(".kn"), String(room.keys), "gold", { tone: { size: 15, sw: 3, depth: 2 } });
+  // without a key the sheet is made ahead, once the home screen has loaded, so the tap on the door finds it ready
+  if (room.keys <= 0) prepareNoKeysLater(NOKEYS);
   if (!RM) gsap.from(small, { scale: 0, duration: D.long3, delay: 1.1, ease: E.popStrong });
   return {
     // is this tap of the hero on the small door?

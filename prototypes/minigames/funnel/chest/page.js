@@ -63,7 +63,9 @@ export const acts = mk("acts3");
 /** The layer for sparks and the flying ticket: over the page and not scaled with it. */
 export const fxl = mk("fxl");
 document.body.appendChild(fxl);
-export const whySheet = why();
+// the "why tries" sheet is made when the player asks for it (it holds a dozen prize pictures that no other screen of this page needs)
+let why1 = null;
+export const whySheet = { show: () => (why1 ??= why()).show() };
 
 /** A motion the player asked not to see (reduced motion, ?still) stands at its end at once, without its sounds. */
 export const settle = (t) => (LIVE ? t : t.progress(1, true));

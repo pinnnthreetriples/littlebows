@@ -19,6 +19,10 @@
   inset: 0;
   display: block;
 }
+/* the title's shine (the glowing copy of a letter) lies exactly over the letter: it takes the same place as the letter's own picture, which the rule above moved up */
+.rib .gl canvas.hot {
+  top: -14px;
+}
 .rib .tt {
   top: 9px;
   bottom: -9px;

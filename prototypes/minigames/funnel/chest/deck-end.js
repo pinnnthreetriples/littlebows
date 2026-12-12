@@ -27,8 +27,14 @@ const HOLD = 1.6; // seconds the summary stands alone before the first key's but
 // its layer of words ui, the cards cds, what was done with them done = { s: [...], g: [...] }, and whether the room is known
 export function summary(c) {
   const { x, DY, FOC, PILE, ui, cds, done } = c,
-    Y = FOC.y - 24,
-    SS = Math.min(1.45, Math.max(1, innerHeight / 340)), // a card in the summary (smaller on a short screen, so the numbers stay clear of the buttons)
+    // the room the summary has: from the top (the count of keys comes down over it when a video was sold and the room is known) to where the
+    // buttons begin (nothing sold: the plate stands over the button and needs more). The title, the cards and the counters share it.
+    BZ = parseFloat($(".dact", ui).style.zoom) || 1,
+    sold = done.s.length > 0,
+    L = innerHeight - (sold ? 106 : 168) * BZ - 8,
+    m = sold && c.found ? c.top + 62 : 28,
+    SS = Math.max(0.8, Math.min(1.45, Math.max(1, innerHeight / 340), (L - m - 154) / 96)), // a card in the summary, smaller where the room is short
+    Y = Math.max(m + 48 * SS + 70, Math.min(FOC.y - 24, L - 84 - 48 * SS)),
     GX = Math.min(86, innerWidth * 0.22),
     T = { s: { x: x - GX, y: Y }, g: { x: x + GX, y: Y } },
     title = mk("dsum"),

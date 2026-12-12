@@ -98,3 +98,8 @@ html.ingame .sdoor {
   border: 0;
   background: none;
 }
+/* a sheet made ahead waits unseen and lets the taps through until it is shown (room/nokeys.js) */
+#nokeys.hold {
+  visibility: hidden;
+  pointer-events: none;
+}

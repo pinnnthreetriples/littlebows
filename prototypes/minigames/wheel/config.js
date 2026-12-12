@@ -2,6 +2,7 @@
 // and the timing of a spin. Nothing here changes while the page runs.
 import { Q, mod } from "../ds/env.js";
 import * as live from "../net/live.js";
+import { lastWon } from "../net/live.js";
 
 export const W = 390,
   H = 700,
@@ -43,7 +44,7 @@ const TK1 = { kind: "ticket", num: "×1", r: 5 },
 const star = (p) => (p.stars ? st(p.stars, p.stars >= 100 ? 12 : p.stars >= 50 ? 11 : p.stars >= 10 ? 10 : 9) : MISS);
 export const PRIZES = (
   REAL
-    ? live.PRIZES.map(sector)
+    ? live.WHEEL.map(sector)
     : ROOM_REAL
       ? live.ROOM.map(star)
       : SET === "reg"
@@ -98,7 +99,20 @@ export const CONTACT = 0.14,
 
 // what a sector gives, as the win window wants it
 const VNAME = ["Обычное видео", "Редкий набор", "Эпический набор", "Легендарный набор"];
-export const resOf = (p) => ({ ...resOf0(p), pi: p.r, ...(p.live ? liveRes(p.live) : {}) });
+// a sector of the server's wheel shows what the play won (its own answer), not what the sector says: both are the same content
+export const resOf = (p) => {
+  const w = p.live?.prize_ids && lastWon(),
+    q = w ? sector(playPrize(w)) : p;
+  return { ...resOf0(q), pi: q.r, ...(q.live ? liveRes(q.live) : {}) };
+};
+const playPrize = (w) => ({
+  videos: w.videos,
+  tries: w.won_tries,
+  discount: w.discount,
+  rarity: w.rarity,
+  name: w.product_name,
+  price_cents: w.price_cents,
+});
 // the server's own word on a prize: its rarity, and for videos their name and price
 const liveRes = (p) => ({ rarity: p.rarity, ...(p.videos ? { name: p.name, price: p.price_cents / 100 } : {}) });
 function resOf0(p) {

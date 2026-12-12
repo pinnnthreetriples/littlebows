@@ -9,7 +9,8 @@ import { NIGHT } from "./config.js";
 import { stageEl } from "./state.js";
 import { leavePortal } from "../room/portal.js";
 import { OURS } from "../net/frame.js";
-import { SECRET } from "../room/keys.js";
+import { SECRET, room } from "../room/keys.js";
+import { prepare as prepareNoKeys, prepareLater as prepareNoKeysLater, show as showNoKeys } from "../room/nokeys.js";
 
 const el = (tag, cls, html = "") => {
   const e = document.createElement(tag);
@@ -93,19 +94,16 @@ const leave = () => {
   else location.href = Q.get("from") === "home" ? HOME : NIGHT ? "index.html?secret=1" : HOME;
 };
 /** No key for a spin: a sheet says where keys come from and leads back to the wheel. */
-export function noKeys() {
-  if (document.getElementById("nokeys")) return;
-  const f = document.createElement("iframe");
-  f.id = "nokeys";
-  f.title = "Нужен ключ";
-  f.src = "funnel/nokeys.html";
-  document.body.appendChild(f);
-}
+export const noKeys = () => showNoKeys(NOKEYS);
 addEventListener("message", (e) => {
   if (e.origin !== location.origin || !/^nokeys-/.test(e.data)) return;
   document.getElementById("nokeys")?.remove();
   if (e.data === "nokeys-exit") leave();
+  else if (room.keys <= 1) setTimeout(() => prepareNoKeys(NOKEYS), 1500); // the next time it is needed it is ready again
 });
+// the sheet is made ahead when the last key is near, once the page has loaded
+const NOKEYS = "funnel/nokeys.html";
+if (NIGHT && room.keys <= 1) prepareNoKeysLater(NOKEYS);
 function back() {
   const b = el("button", "ntback");
   b.setAttribute("aria-label", "Назад");

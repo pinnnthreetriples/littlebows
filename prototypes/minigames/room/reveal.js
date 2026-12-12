@@ -11,15 +11,16 @@ import { gsap, LIVE } from "../ds/env.js";
 import "../ds/motion.js";
 import { burst } from "../ds/dom-burst.js";
 import { sfx } from "../ds/fx.js";
+import { pic } from "../ds/webp.js";
 import { makeDoor, keyHTML, swing } from "./door.js";
 import { makePortal } from "./portal.js";
 
 const kept = [];
 /** Fetch and decode the scene's pictures ahead (a = the path to the art folder), so the key and the door appear whole. */
 export function preload(a) {
-  for (const n of ["nt_key_xl.png", "nt_key_gem_xl.png", "dr_frame.png", "dr_leaf.png", "dr_hole.png", "nt_sky.jpg", "nt_cloud.png"]) {
+  for (const n of ["nt_key_xl", "nt_key_gem_xl", "dr_frame", "dr_leaf", "dr_hole", "nt_cloud"].map((n) => pic(a, n)).concat(`${a}nt_sky.jpg`)) {
     const i = new Image();
-    i.src = a + n;
+    i.src = n;
     i.decode().catch(() => {});
     kept.push(i);
   }
@@ -50,11 +51,11 @@ export function reveal({ a, from, put, onDone }) {
     tilt = (78 * Math.PI) / 180,
     hero = { x: mid.x - 0.2 * KW * Math.cos(tilt), y: mid.y - 0.2 * KW * Math.sin(tilt) };
   const rv = document.createElement("div"),
-    ghosts = [0, 1, 2].map(() => `<img class="gh" src="${a}nt_key_xl.png" alt="">`).join(""),
+    ghosts = [0, 1, 2].map(() => `<img class="gh" src="${pic(a, "nt_key_xl")}" alt="">`).join(""),
     sparks = Array.from({ length: 9 }, (_, i) => `<i class="gt" style="--a:${i * 40}deg;animation-delay:${(-i * 0.37).toFixed(2)}s"></i>`).join("");
   rv.className = "rv";
   rv.innerHTML =
-    `<i class="sky"></i><div class="st"><img class="mist m1" src="${a}nt_cloud.png" alt=""><img class="mist m2" src="${a}nt_cloud.png" alt="">` +
+    `<i class="sky"></i><div class="st"><img class="mist m1" src="${pic(a, "nt_cloud")}" alt=""><img class="mist m2" src="${pic(a, "nt_cloud")}" alt="">` +
     '<i class="sh"></i><i class="sh s2"></i><i class="beams"></i><i class="beams b2"></i><i class="rune"></i><i class="halo"></i>' +
     `<i class="ring"></i><i class="ring r2"></i>${ghosts}<span class="dkey">${keyHTML(a, "_xl")}</span>` +
     `<div class="orbit"><div class="turn">${sparks}</div></div><div class="cap1"></div><div class="fx"></div></div><i class="rvl"></i>`;
@@ -104,7 +105,7 @@ export function reveal({ a, from, put, onDone }) {
   }
   const stars = (n, p, power, image = "fx_star") =>
     burst(fx, {
-      image: `${a}${image}.png`,
+      image: pic(a, image),
       count: n,
       power,
       origin: p,
@@ -116,7 +117,7 @@ export function reveal({ a, from, put, onDone }) {
     });
   const glint = () => {
     const g = document.createElement("img");
-    g.src = `${a}fx_glint.png`;
+    g.src = pic(a, "fx_glint");
     g.style.width = `${14 + Math.random() * 16}px`;
     fx.appendChild(g);
     return g;

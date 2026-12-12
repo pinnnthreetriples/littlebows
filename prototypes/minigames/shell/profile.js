@@ -2,7 +2,7 @@
 // short «how it works». Real numbers come from the server through net/live.js; outside Telegram the demo numbers stay.
 import { D, E } from "../ds/tokens.js";
 import { REDUCED } from "../ds/env.js";
-import { STATE, ON, tries, say } from "../net/live.js";
+import { STATE, ON, tries } from "../net/live.js";
 import { room } from "../room/keys.js";
 import { gsap, $, $$, Q, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast } from "../funnel/kit.js";
 import { loadHistory, topup, refresh, tg } from "./profile/wallet.js";
@@ -71,11 +71,13 @@ put($(".in", add), "ПОПОЛНИТЬ", "btnGreen", 12);
 
 // numbers: shown in our letters, counted up when they change
 const shown = {};
+// a long number shrinks to its plate (fit), so it never reaches the neighbours' titles
+const SIZE = { stars: 40, tries: 20, keys: 20, won: 20 },
+  FIT = { stars: 170, tries: 66, keys: 66, won: 66 };
 function show(id, v, size) {
   shown[id] = v;
-  put($(`#${id}`), String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, " "), "gold", size);
+  put($(`#${id}`), String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, " "), "gold", size, { fit: FIT[id] });
 }
-const SIZE = { stars: 40, tries: 20, keys: 20, won: 20 };
 function count(id, to) {
   const o = { v: shown[id] ?? 0 };
   gsap.killTweensOf(o);
@@ -92,13 +94,21 @@ const sh = sheet({
   tn: "epic",
   cta: "ОПЛАТИТЬ",
   html: `<p class="sub" data-in>Звёзды придут на счёт сразу после оплаты в Telegram.</p><div class="packs" data-in></div>
-<p class="sum" data-in><span class="l">Выбрано</span><b id="sum"></b>${star("mini")}</p>`,
+<p class="sum" data-in><span class="l">Выбрано</span><b id="sum"></b>${star("mini")}</p>
+<p class="err" role="alert" hidden></p>`,
 });
-const packs = $(".packs", sh);
+const packs = $(".packs", sh),
+  err = $(".err", sh);
+// the server's refusal stands in the sheet, between the sum and the button: nothing is covered, the button stays pressable
+const refuse = (e) => {
+  err.textContent = e.status ? e.message : "Нет связи. Попробуйте ещё раз";
+  err.hidden = false;
+};
 let pick = PACKS[Math.min(1, PACKS.length - 1)],
   paying = false;
 const choose = (n) => {
   pick = n;
+  err.hidden = true;
   put($("#sum", sh), n, "gold", 20);
   $$(".pack", sh).forEach((b) => {
     b.classList.toggle("on", +b.dataset.n === n);
@@ -117,6 +127,7 @@ for (const n of PACKS) {
 async function pay() {
   if (paying) return;
   paying = true;
+  err.hidden = true;
   sh.classList.add("busy");
   const n = pick;
   try {
@@ -134,7 +145,7 @@ async function pay() {
       toast(`+${n} звёзд`);
     }
   } catch (e) {
-    say(e);
+    refuse(e);
   } finally {
     paying = false;
     sh.classList.remove("busy");

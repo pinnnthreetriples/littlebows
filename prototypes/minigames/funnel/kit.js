@@ -5,6 +5,7 @@ import { makeText } from "../ds/text.js";
 import { ready } from "../ds/ready.js";
 import { makeRibbon } from "../ds/ribbon.js";
 import { layerBtn, pressable, sfx } from "../ds/fx.js";
+import { pic } from "../ds/webp.js";
 export { sfx, pressable };
 export const gsap = window.gsap,
   $ = (s, r = document) => r.querySelector(s),
@@ -61,7 +62,7 @@ setInterval(() => {
 
 // ---- rigs ------------------------------------------------------------------------------------------------------------
 const A = "../art/",
-  im = (n, c) => `<img class="${c}" src="${A}${n}.png" alt="">`;
+  im = (n, c) => `<img class="${c}" src="${pic(A, n)}" alt="">`;
 const RIG = {
   tk: () => im("tk_body", "tkb sh") + im("tk_arrow", "tka") + im("tk_star", "tks"),
   tk3: () => im("tk_body", "tkf l sh") + im("tk_body", "tkf r sh") + im("tk_body", "tkb sh") + im("tk_arrow", "tka") + im("tk_star", "tks"),

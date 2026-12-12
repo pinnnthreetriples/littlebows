@@ -283,6 +283,9 @@ body:not(.ready) .more {
   width: 362px;
   height: 168px;
 }
+.rib .gl canvas.hot {
+  top: -14px;
+}
 .rib > .tt,
 .rib .sw > .tt {
   top: 9px;

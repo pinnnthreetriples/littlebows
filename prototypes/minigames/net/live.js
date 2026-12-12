@@ -47,10 +47,15 @@ const game = STATE?.games.find((g) => g.kind === "wheel"),
   tier = game?.tiers[0];
 /** The wheel's prizes in the order of its sectors, as the server draws them. */
 export const PRIZES = tier?.prizes ?? [];
+/** The wheel's 8 sectors in the order of their `index` ({ index, videos, tries, discount, name, price_cents, chance, rarity,
+ * prize_ids }): prizes with the same content share one. Empty when the server does not send them (older server). */
+export const SECTORS = tier?.sectors?.length === 8 ? [...tier.sectors].sort((a, b) => a.index - b.index) : [];
+/** What the wheel is drawn from: the sectors when the server sends them, else its prizes (at most 8). */
+export const WHEEL = SECTORS.length ? SECTORS : PRIZES;
 /** The star wheel of the secret room: its sectors in order, { id, stars } (stars 0 = an empty sector). */
 export const ROOM = STATE?.room?.prizes ?? [];
 /** The page plays for real: signed in, and the wheel has prizes its eight sectors can show. */
-export const ON = PRIZES.length > 0 && PRIZES.length <= 8;
+export const ON = WHEEL.length > 0 && WHEEL.length <= 8;
 export let free = !!game?.free_available;
 /** Spins the player has now: the tries they hold plus today's free one. */
 export const tries = (balance = STATE?.tries.balance ?? 0) => balance + (free ? 1 : 0);
@@ -66,12 +71,19 @@ async function once(path, body) {
     }
   }
 }
+let won = null;
+/** The answer of the last play: what the player won, as the server counted it (null before the first spin). */
+export const lastWon = () => won;
 /** One spin: the server draws the prize. Resolves to its answer plus `index`, the sector to stop on. A prize of videos comes
  * held (`held`, `cards`): the videos wait for the player's choice (choose) and the bot sends nothing until then. */
 export async function play() {
   const res = await once("/api/play", { game_id: game.id, tier_id: tier.id, request_id: uid(), deck: true });
   if (res.free) free = false;
-  const at = PRIZES.findIndex((p) => p.id === res.prize_id);
+  won = res;
+  // sectors: the play's own `sector`; a play without one stops on the sector that holds its prize
+  const at = SECTORS.length
+    ? SECTORS.findIndex((s) => ((res.sector ?? null) === null ? s.prize_ids.includes(res.prize_id) : s.index === res.sector))
+    : PRIZES.findIndex((p) => p.id === res.prize_id);
   return { ...res, index: at >= 0 ? at : res.params.segment };
 }
 /** The win has been shown: the bot may now send the prize to the chat. */

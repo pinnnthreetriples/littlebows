@@ -2,6 +2,7 @@
 // their own, the banner in thin strips riding a travelling wave with light and shade on its slopes, a light band
 // crossing it, and two separate gold stars that rock and flash. The title's letters ride the same wave.
 import { color, rgb } from "./tokens.js";
+import { pic } from "./webp.js";
 const RW = 362,
   RPAD = 14,
   BX = 16,
@@ -18,7 +19,11 @@ export function makeRibbon(cv, { DPR = 2, tone = "", base = "../art/", still = f
   const x = cv.getContext("2d"),
     ld = (n) => {
       const im = new Image();
-      im.src = `${base}${n}.png`;
+      im.src = pic(base, n);
+      im.onerror = () => {
+        im.onerror = null;
+        im.src = `${base}${n}.png`;
+      };
       return im;
     },
     sfx = tone ? `_${tone}` : "";
@@ -26,7 +31,8 @@ export function makeRibbon(cv, { DPR = 2, tone = "", base = "../art/", still = f
   let ok = false,
     t = phase,
     slots = [];
-  Promise.all(Object.values(R).map((im) => im.decode().catch(() => 0))).then(() => {
+  // a second try at decoding: after a failed WebP the PNG is on its way
+  Promise.all(Object.values(R).map((im) => im.decode().catch(() => im.decode().catch(() => 0)))).then(() => {
     ok = R.band.naturalWidth > 0;
     draw(0);
   });
