@@ -10,7 +10,7 @@ from typing import Any
 from aiohttp import web
 
 from shop_bot.repos.uow import Uow
-from shop_bot.services import web_access, web_guests
+from shop_bot.services import site_visits, web_access, web_guests
 from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.throttle import TOO_OFTEN
@@ -104,7 +104,10 @@ async def link(request: web.Request) -> web.Response:
 
 
 async def hello(request: web.Request) -> web.Response:
-    """The bot's name for the sign-in page: where to get a code."""
+    """The bot's name for the sign-in page: where to get a code. The page asks it whenever it
+    loads, so it is also where the site's openings are counted (services/site_visits.py)."""
+    agent = request.headers.get("User-Agent", "")
+    await site_visits.opened(request.app[MAKER], address(request), agent, request.app[CONFIG].tz)
     bot = await request.app[BOT].me()
     check = human.site_key(request.app[CONFIG])
     return web.json_response({"bot": bot.username or "", "title": bot.first_name, "check": check})

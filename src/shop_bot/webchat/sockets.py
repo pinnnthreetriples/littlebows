@@ -11,6 +11,7 @@ from aiohttp import WSMsgType, web
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services import site_visits
 from shop_bot.services.web_access import SESSION, BadToken, verify
 from shop_bot.webapp.keys import CONFIG, MAKER
 from shop_bot.webchat.auth import identify
@@ -57,6 +58,7 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
     if not await hub.join(user_id, ws, its_version):
         await ws.close(code=BUSY, message=b"busy")
         return ws
+    site_visits.ONLINE.opened(user_id)
     await ws.send_json({"op": "ready"})
     try:
         async for message in ws:  # the page sends nothing else; reading keeps the socket alive
@@ -64,6 +66,7 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
                 break
     finally:
         hub.leave(user_id, ws)
+        site_visits.ONLINE.closed(user_id)
     return ws
 
 

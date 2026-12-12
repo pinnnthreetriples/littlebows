@@ -4,6 +4,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.web_chat import WebAccess, WebGuest
+from shop_bot.services.lifetime import utc_now
 
 
 class WebChatRepo:
@@ -40,7 +41,7 @@ class WebChatRepo:
         stmt = (
             update(WebGuest)
             .where(WebGuest.id == guest_id, WebGuest.merged_into.is_(None))
-            .values(merged_into=user_id)
+            .values(merged_into=user_id, merged_at=utc_now())
             .execution_options(synchronize_session=False)
         )
         return getattr(await self.session.execute(stmt), "rowcount", 0) == 1

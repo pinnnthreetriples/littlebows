@@ -53,6 +53,9 @@ async def test_statistics_screens_are_the_telegram_ones(uow: Uow) -> None:
         assert isinstance(page, Rendered), section
         fits_discord(page)
         assert any("Всего" in label for label in labels(page))
+    site = await press(uow, owner, cfg, adm("st_site", "list", 0, 1, "d7"))
+    assert isinstance(site, Rendered) and text_of(site).startswith("🌐 Сайт 📅 7 дней")
+    fits_discord(site)
     funnel = await press(uow, owner, cfg, adm("st_fun", "list", 0, 1, "all"))
     assert "👥 Пришли 1" in text_of(funnel)  # Bob; the owner is a Discord user
     assert isinstance(funnel, Rendered)

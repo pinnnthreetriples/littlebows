@@ -10,7 +10,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.webapp import discord_login
 from shop_bot.webapp.auth import InitDataError, WebUser, validate_init_data
-from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, UOW, USER_ID
+from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, ON_SITE, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +81,7 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
                 message = t(admins.BLOCKED)
                 return web.json_response({"error": "blocked", "message": message}, status=403)
             request[UOW], request[USER_ID], request[IS_ADMIN] = uow, web_user.id, is_admin
+            request[ON_SITE] = version is not None
             return await _answer(request, handler, uow)
 
 
