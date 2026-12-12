@@ -414,7 +414,7 @@
 .rg.open.born .chl {
   animation:
     chest-lid-throw-in var(--t-long3) var(--e-pop) backwards,
-    chest-lid-open-sway var(--t-loop4) 0.5s var(--e-inout) infinite;
+    chest-lid-open-sway var(--t-loop4) var(--t-long3) var(--e-inout) infinite;
 }
 @keyframes chest-lid-throw-in {
   from {
@@ -424,7 +424,7 @@
 .rg.open.born .chy {
   animation:
     chest-ray-grow-in var(--t-long1) var(--e-pop) backwards,
-    chest-ray-breathe var(--t-loop1) 0.4s var(--e-inout) infinite;
+    chest-ray-breathe var(--t-loop1) var(--t-long1) var(--e-inout) infinite;
 }
 @keyframes chest-ray-grow-in {
   from {
@@ -444,8 +444,8 @@
 }
 .rg.open.born .chh {
   animation:
-    chest-heap-rise-in var(--t-long3) 0.04s var(--e-pop) backwards,
-    chest-heap-bounce var(--t-loop3) 0.54s var(--e-inout) infinite;
+    chest-heap-rise-in var(--t-long3) var(--t-short1) var(--e-pop) backwards,
+    chest-heap-bounce var(--t-loop3) var(--t-long4) var(--e-inout) infinite;
 }
 @keyframes chest-heap-rise-in {
   from {
@@ -465,7 +465,7 @@
 .rg.open.born .chc {
   animation:
     chest-crown-toss-in var(--t-xlong3) var(--e-pop) backwards,
-    chest-crown-float var(--t-loop4) 0.75s var(--e-inout) infinite;
+    chest-crown-float var(--t-loop4) var(--t-xlong3) var(--e-inout) infinite;
 }
 @keyframes chest-crown-toss-in {
   0% {

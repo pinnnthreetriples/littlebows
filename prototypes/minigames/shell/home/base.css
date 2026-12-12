@@ -1,0 +1,97 @@
+/* Shell v3 = the structure of v2 (grid of 4, one group per cell, nothing overlaps another element) built from the
+   drawn parts of the wheel, every part moving on its own.
+   MATERIALS  capsule = button2.png (gold frame, violet glass) as a 3-slice; badge = bt_glass.png (green jelly) as a
+              3-slice; card and sheet = panel.png as a 9-slice; titles = sprite letters (text.js); lamp button = layerBtn.
+   LOUDNESS   lamp button only where money is paid. Home: the wheel is the loudest thing. */
+:root {
+  --m: 16px;
+  --g: 12px;
+  --ink2: rgb(var(--violet-1));
+  --gold: rgb(var(--gold-6));
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: rgb(var(--ink-5));
+  overflow: hidden auto;
+}
+body {
+  font:
+    700 13px/1.3 Manrope,
+    system-ui,
+    sans-serif;
+  color: rgb(var(--white));
+  user-select: none;
+}
+/* nothing half-built is ever shown: only the backdrop until letters, pictures and the wheel are ready */
+body:not(.ready) .app > :not(.bg):not(.rays):not(.dust) {
+  visibility: hidden;
+}
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+p {
+  margin: 0;
+}
+img {
+  display: block;
+}
+/* on a window lower than a phone the page scrolls instead of squeezing the wheel */
+.app {
+  position: relative;
+  height: calc(100dvh - 34px);
+  min-height: 620px;
+  max-width: 430px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--g);
+  overflow: hidden;
+  isolation: isolate;
+  padding: calc(12px + env(safe-area-inset-top)) var(--m) calc(14px + env(safe-area-inset-bottom));
+}
+.bg {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  background: url(../../art/bg2.jpg) center 30% / cover;
+}
+.rays {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 200vmax;
+  height: 200vmax;
+  margin: -100vmax 0 0 -100vmax;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0.55;
+  background: repeating-conic-gradient(from 0deg, rgb(var(--gold-3) / 0.15) 0 6deg, rgb(var(--gold-3) / 0) 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, rgb(var(--black)) 0, transparent 58%);
+  mask: radial-gradient(circle, rgb(var(--black)) 0, transparent 58%);
+  animation: spin 80s linear infinite;
+}
+.dust {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.dust i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: url(../../art/fx_glint.png) center / contain no-repeat;
+  opacity: 0;
+}

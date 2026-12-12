@@ -206,13 +206,3 @@
   transform-origin: 50% 86%;
   animation: spin var(--t-xlong4) steps(8) infinite;
 }
-@keyframes key-press {
-  0%,
-  12% {
-    transform: translateY(1.5px);
-  }
-  13%,
-  100% {
-    transform: none;
-  }
-}

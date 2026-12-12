@@ -1,0 +1,1 @@
+[{"ms":5000,"name":"s"},{"do":"document.querySelector(\"#bal\").click();1","ms":1500,"name":"shop"},{"do":"document.querySelector(\"#dim\").click();1","ms":800,"name":"x"},{"do":"document.querySelector(\"#offer\").click();1","ms":1500,"name":"off"}]

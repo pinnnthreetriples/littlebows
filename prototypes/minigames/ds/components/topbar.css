@@ -134,15 +134,6 @@
   rotate: 45deg;
   animation: plus-turn-to-cross var(--t-loop11) var(--e-windup) infinite;
 }
-@keyframes plus-turn-to-cross {
-  0%,
-  70% {
-    rotate: 45deg;
-  }
-  100% {
-    rotate: 135deg;
-  }
-}
 /* burn tag: a small pink jelly tag on two gold links, a flame licking its side, the time running */
 .burn {
   position: absolute;

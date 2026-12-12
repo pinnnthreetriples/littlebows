@@ -303,7 +303,7 @@
   width: 34%;
   background: linear-gradient(100deg, rgb(var(--white) / 0) 0, rgb(var(--white) / 0.55) 50%, rgb(var(--white) / 0) 100%);
   transform: translateX(-140%) skewX(-18deg);
-  animation: face-glint-sweep var(--t-loop8) var(--e-inout) 1.6s infinite;
+  animation: face-glint-sweep var(--t-loop8) var(--e-inout) var(--t-loop2) infinite;
 }
 @keyframes face-glint-sweep {
   0% {

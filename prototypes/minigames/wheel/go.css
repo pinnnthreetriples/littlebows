@@ -71,7 +71,7 @@
     transparent 86%
   );
   transform: translateX(-140%) skewX(-14deg);
-  animation: go-shine-sweep var(--t-loop9) var(--e-inout) infinite 1s;
+  animation: go-shine-sweep var(--t-loop9) var(--e-inout) infinite var(--t-xlong4);
 }
 .go > span {
   position: absolute;

@@ -1,0 +1,241 @@
+/* 1: the free try is a ticket, the same one as in the balance */
+.fb.v1 {
+  left: 110px;
+  top: 424px;
+  width: 170px;
+  height: 103px;
+  animation: tilt var(--t-loop8) var(--e-inout) infinite;
+  filter: drop-shadow(0 6px 5px rgb(var(--ink-5) / 0.5));
+}
+.fb.v1 img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.fb.v1 .sh {
+  position: absolute;
+  inset: 14px 16px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.fb.v1 .sh::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 34%;
+  mix-blend-mode: screen;
+  background: linear-gradient(100deg, transparent 10%, rgb(var(--white) / 0.7) 48%, transparent 86%);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: sheen-pass var(--t-loop9) var(--e-inout) infinite;
+}
+/* 2: a second, smaller cloth ribbon under the wheel */
+.fb.v2 {
+  left: 14px;
+  top: 414px;
+  width: 362px;
+  height: 140px;
+  transform: scale(0.56);
+  transform-origin: 50% 0;
+}
+.fb.v2 canvas {
+  position: absolute;
+  left: 0;
+  top: -14px;
+  width: 362px;
+  height: 168px;
+}
+.fb.v2 .tt,
+.fb.v2 .tt .gl {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.fb.v2 .tt {
+  top: 9px;
+  bottom: -9px;
+}
+/* 3: a round seal with lamps on the wheel's rim */
+.fb.v3 {
+  left: 276px;
+  top: 362px;
+  width: 112px;
+  height: 112px;
+  background: url(../../art/hb_ring.png) center / contain no-repeat;
+  animation: home-seal var(--t-loop6) var(--e-inout) infinite;
+  filter: drop-shadow(0 5px 5px rgb(var(--ink-5) / 0.55));
+}
+.fb.v3 .st {
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  width: 24px;
+  margin-left: -12px;
+  animation: sparkle-pulse var(--t-loop7) var(--e-inout) infinite;
+}
+.fb.v3 .t {
+  top: 12px;
+}
+/* 4: no plate at all: a line of our gold letters under the wheel, with a small ticket */
+.fb.v4 {
+  left: 0;
+  top: 452px;
+  width: 390px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.fb.v4 .tkt {
+  width: 52px;
+  height: 32px;
+}
+.fb.v4 .tkt .s {
+  left: 18px;
+  top: 6px;
+  width: 17px;
+}
+.fb.v4 .w {
+  height: 40px;
+  display: flex;
+  align-items: center;
+}
+/* 5: the free try as a small ticket stuck on the wheel's rim: the ticket, a band of light kept inside its outline, our
+   letters (baked at double sharpness, as the ticket is tilted) and a gold star on its corner; a soft shadow lies under it */
+.fb.v5 {
+  --r: -9deg;
+  left: 250px;
+  top: 404px;
+  width: 136px;
+  height: 83px;
+  transform-origin: 30% 60%;
+  animation: home-stick var(--t-loop9) var(--e-inout) infinite;
+}
+.fb.v5::before {
+  content: "";
+  position: absolute;
+  inset: 14% 4% -10%;
+  border-radius: 40%;
+  background: radial-gradient(closest-side, rgb(var(--ink-5) / 0.55), rgb(var(--ink-5) / 0));
+}
+.fb.v5 img.b {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.fb.v5 .sh {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask: url(../../art/tk_body.png) center / 100% 100% no-repeat;
+  mask: url(../../art/tk_body.png) center / 100% 100% no-repeat;
+}
+.fb.v5 .sh::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 32%;
+  mix-blend-mode: screen;
+  background: linear-gradient(100deg, transparent 10%, rgb(var(--white) / 0.8) 48%, transparent 86%);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: sheen-pass var(--t-loop9) var(--e-inout) infinite;
+}
+.fb.v5 .st {
+  position: absolute;
+  left: -11px;
+  top: -15px;
+  width: 34px;
+  animation: home-pin var(--t-loop9) var(--e-inout) infinite;
+}
+.fb.v5 .t {
+  inset: 0 4px 1px;
+}
+.fb.v5.p2 {
+  --r: 9deg;
+  left: 4px;
+  top: 404px;
+  transform-origin: 70% 60%;
+}
+.fb.v5.p3 {
+  --r: -4deg;
+  left: 127px;
+  top: 404px;
+  transform-origin: 50% 60%;
+}
+.fb.v5.p4 {
+  --r: 10deg;
+  left: 262px;
+  top: 70px;
+}
+@keyframes home-stick {
+  0%,
+  60%,
+  100% {
+    rotate: var(--r);
+    translate: 0 0;
+    scale: 1;
+  }
+  30% {
+    rotate: calc(var(--r) + 2deg);
+  }
+  66% {
+    translate: 0 2px;
+    scale: 1.05 0.93;
+  }
+  75% {
+    translate: 0 -8px;
+    rotate: calc(var(--r) + 3deg);
+    scale: 0.98 1.04;
+  }
+  85% {
+    translate: 0 0;
+    scale: 1.03 0.97;
+  }
+  92% {
+    scale: 1;
+  }
+}
+@keyframes home-pin {
+  0%,
+  60%,
+  100% {
+    rotate: -8deg;
+    scale: 1;
+  }
+  30% {
+    rotate: 6deg;
+    scale: 1.08;
+  }
+  75% {
+    rotate: 36deg;
+    scale: 1.25;
+  }
+  86% {
+    rotate: -12deg;
+    scale: 0.96;
+  }
+}
+@keyframes home-seal {
+  0%,
+  100% {
+    rotate: 9deg;
+    scale: 1;
+  }
+  50% {
+    rotate: 14deg;
+    scale: 1.07;
+  }
+}
+.comp .rib {
+  position: absolute;
+  left: 14px;
+  top: -10px;
+  z-index: 0;
+  margin: 0;
+  transform: scale(0.74);
+  transform-origin: 50% 0;
+}

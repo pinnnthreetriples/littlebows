@@ -1,8 +1,8 @@
 # Shared by the codemods and the checker: which files are product code, the token scales, a small JS string lexer.
 import re, glob, io, json, os
 R = "proto-arc"
-CSS = ["wheel.css", "funnel/*.css", "shell/lb.css", "ds/components/*.css", "ds/motion.css", "*.css", "wheel/*.css", "chest/*.css", "pages/*.css"]
-JS = ["wheel.js", "win.js", "rigs.js", "text.js", "fx.js", "funnel/*.js", "shell/ribbon.js", "snd-demo/premium.js", "ds/*.js", "ds/components/*.js", "*.js", "wheel/*.js", "chest/*.js", "pages/*.js"]
+CSS = ["wheel.css", "funnel/*.css", "shell/*.css", "ds/components/*.css", "ds/motion.css", "*.css", "wheel/*.css", "chest/*.css", "pages/*.css"]
+JS = ["wheel.js", "win.js", "rigs.js", "text.js", "fx.js", "funnel/*.js", "shell/*.js", "snd-demo/premium.js", "ds/*.js", "ds/components/*.js", "*.js", "wheel/*.js", "chest/*.js", "pages/*.js"]
 SKIP = ("gsap.min.js", "ds/tokens.css", "ds/tokens.js")
 def ls(pats):
     out = []

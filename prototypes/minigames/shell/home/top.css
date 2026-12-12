@@ -1,0 +1,182 @@
+/* materials */
+.cap {
+  border-style: solid;
+  border-color: transparent;
+  border-image: url(../../art/button2.png) 204 fill / 1 stretch;
+}
+.jel {
+  border-style: solid;
+  border-color: transparent;
+  border-image: url(../../art/bt_glass.png) 109 fill / 1 stretch;
+}
+.pnl {
+  border: 20px solid transparent;
+  border-image: url(../../art/panel.png) 150 fill / 20px stretch;
+}
+.shadow {
+  filter: drop-shadow(0 5px 5px rgb(var(--ink-5) / 0.45));
+}
+/* glass of a capsule: its own slow band of light, under the content */
+.cap > i.sheen {
+  position: absolute;
+  inset: calc(var(--h) / -2 + 5px) calc(var(--h) / -2 + 8px);
+  border-radius: 99px;
+  pointer-events: none;
+}
+.cap > .in,
+.cap > .clip {
+  z-index: 1;
+}
+.cap > .in {
+  position: relative;
+}
+/* a band of light that crosses glass every few seconds */
+.sheen {
+  position: relative;
+  overflow: hidden;
+}
+.sheen::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 34%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(100deg, transparent 10%, rgb(var(--white) / 0.75) 48%, transparent 86%);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: sheen-pass var(--sd, var(--t-loop11)) var(--e-inout) var(--sl, 1s) infinite;
+}
+
+/* top bar */
+.top {
+  flex: none;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.top .ttl {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  margin-right: auto;
+}
+.top {
+  gap: 6px;
+}
+/* star balance: the big star breathes and turns a little; under the capsule hangs the tag with the time left before the welcome stars burn */
+.stb .in {
+  gap: 4px;
+  margin: -24px -10px;
+}
+.stb .st {
+  width: 34px;
+  margin: -4px 0 -2px -4px;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-4) / 0.55));
+  animation: home-stbr var(--t-loop6) var(--e-inout) infinite;
+}
+@keyframes home-stbr {
+  0%,
+  100% {
+    transform: rotate(-7deg) scale(1);
+  }
+  50% {
+    transform: rotate(7deg) scale(1.1);
+  }
+}
+.stb .burn {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  translate: -50% 12px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px 2px 5px;
+  border-radius: 99px;
+  background: linear-gradient(rgb(var(--red-6)), rgb(var(--red-8)));
+  box-shadow:
+    0 0 0 1.5px rgb(var(--gold-6)),
+    0 0 0 3px rgb(var(--orange-8) / 0.7),
+    0 3px 5px rgb(var(--ink-5) / 0.5);
+  font: 800 9.5px/1 Unbounded;
+  color: rgb(var(--gold-3));
+  white-space: nowrap;
+  z-index: 3;
+  animation: home-burnsw var(--t-loop8) var(--e-inout) infinite;
+  transform-origin: 50% 0;
+}
+.stb .burn img {
+  width: 11px;
+  animation: flame-flicker var(--t-long3) var(--e-inout) infinite alternate;
+  transform-origin: 50% 100%;
+}
+@keyframes home-burnsw {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+.bal {
+  position: relative;
+  height: 48px;
+  border-width: 24px;
+  display: flex;
+  align-items: center;
+  --h: 48px;
+  --sd: 6.4s;
+  --sl: 2.2s;
+}
+.bal .in {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -24px -12px;
+  height: 48px;
+}
+.tkt {
+  position: relative;
+  width: 44px;
+  height: 27px;
+  animation: bob var(--t-loop7) var(--e-inout) infinite;
+}
+.tkt img {
+  position: absolute;
+}
+.tkt .b {
+  inset: 0;
+  width: 100%;
+}
+.tkt .s {
+  left: 15px;
+  top: 5px;
+  width: 15px;
+  animation: sparkle-pulse var(--t-loop7) var(--e-inout) infinite;
+}
+.bal .num {
+  min-width: 20px;
+  display: flex;
+  justify-content: center;
+}
+.plus {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  margin: 0 -2px;
+  background: url(../../art/rd_green.png) center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
+  animation: pulse var(--t-loop4) var(--e-inout) infinite;
+}
+.plus::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  background: url(../../art/tk_cross.png) center / contain no-repeat;
+  rotate: 45deg;
+  animation: plus-turn-to-cross var(--t-loop11) var(--e-windup) infinite;
+}

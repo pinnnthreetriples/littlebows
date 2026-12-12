@@ -123,15 +123,6 @@
   left: -78px;
   width: 16px;
 }
-@keyframes star-beat {
-  0%,
-  100% {
-    transform: scale(0.94) rotate(-8deg);
-  }
-  50% {
-    transform: scale(1.12) rotate(8deg);
-  }
-}
 /* empty gift box: the lid hovers, a moth circles above */
 .rg .ebb {
   width: 112px;
@@ -467,15 +458,6 @@
 }
 .rg.lock .gt {
   margin: -40px 0 0 22px;
-}
-@keyframes padlock-swing {
-  0%,
-  100% {
-    transform: rotate(-6deg);
-  }
-  50% {
-    transform: rotate(6deg);
-  }
 }
 .qb > span {
   position: absolute;

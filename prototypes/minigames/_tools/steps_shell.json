@@ -1,0 +1,1 @@
+[{"ms":5000,"name":"s"},{"do":"document.querySelector(\"#heroTap\").click();1","ms":1200,"name":"e1"},{"ms":1500,"name":"e2"},{"ms":3000,"name":"e3"}]

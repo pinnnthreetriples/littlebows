@@ -29,12 +29,3 @@
   animation: sway var(--t-loop10) var(--e-inout) infinite;
   transform-origin: 50% 100%;
 }
-@keyframes sway {
-  0%,
-  100% {
-    transform: rotate(-1.4deg);
-  }
-  50% {
-    transform: rotate(1.4deg) translateY(-2px);
-  }
-}

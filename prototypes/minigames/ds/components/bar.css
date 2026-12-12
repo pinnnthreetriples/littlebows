@@ -29,11 +29,6 @@
   background: repeating-linear-gradient(110deg, rgb(var(--white) / 0) 0 12px, rgb(var(--white) / 0.34) 16px, rgb(var(--white) / 0) 20px 28px);
   animation: bar-fill-flow var(--t-loop1) linear infinite;
 }
-@keyframes bar-fill-flow {
-  to {
-    transform: translateX(29.8px);
-  }
-}
 .bar .mk {
   position: absolute;
   top: 50%;

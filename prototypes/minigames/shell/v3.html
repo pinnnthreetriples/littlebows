@@ -1,544 +1,178 @@
 <!doctype html>
 <html lang="ru">
-<meta charset="utf-8">
-<script>if (location.protocol === "file:") location.replace("http://127.0.0.1:8745/shell/v3.html");</script>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>LittleBows — каркас 3</title>
-<link rel="stylesheet" href="../ds/tokens.css">
-<link rel="stylesheet" href="../ds/motion.css">
-<link rel="stylesheet" href="../ds/components.css">
-<style>
-/* Shell v3 = the structure of v2 (grid of 4, one group per cell, nothing overlaps another element) built from the
-   drawn parts of the wheel, every part moving on its own.
-   MATERIALS  capsule = button2.png (gold frame, violet glass) as a 3-slice; badge = bt_glass.png (green jelly) as a
-              3-slice; card and sheet = panel.png as a 9-slice; titles = sprite letters (text.js); lamp button = layerBtn.
-   LOUDNESS   lamp button only where money is paid. Home: the wheel is the loudest thing. */
-:root { --m: 16px; --g: 12px; --ink2: #eadcff; --gold: #ffd66b; }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #2a0b4a; overflow: hidden auto; }
-body { font: 700 13px/1.3 Manrope, system-ui, sans-serif; color: #fff; user-select: none; }
-/* nothing half-built is ever shown: only the backdrop until letters, pictures and the wheel are ready */
-body:not(.ready) .app > :not(.bg):not(.rays):not(.dust) { visibility: hidden; }
-button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
-p { margin: 0; }
-img { display: block; }
-/* on a window lower than a phone the page scrolls instead of squeezing the wheel */
-.app { position: relative; height: calc(100dvh - 34px); min-height: 620px; max-width: 430px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--g); overflow: hidden; isolation: isolate;
-  padding: calc(12px + env(safe-area-inset-top)) var(--m) calc(14px + env(safe-area-inset-bottom)); }
-.bg { position: absolute; inset: 0; z-index: -3; background: url(../art/bg2.jpg) center 30% / cover; }
-.rays { position: absolute; left: 50%; top: 40%; width: 200vmax; height: 200vmax; margin: -100vmax 0 0 -100vmax; z-index: -2; pointer-events: none; opacity: .55;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 240, 190, .15) 0 6deg, rgba(255, 240, 190, 0) 6deg 18deg); -webkit-mask: radial-gradient(circle, #000 0, transparent 58%); mask: radial-gradient(circle, #000 0, transparent 58%); animation: turn 80s linear infinite; }
-.dust { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.dust i { position: absolute; width: 14px; height: 14px; background: url(../art/fx_glint.png) center / contain no-repeat; opacity: 0; }
-@keyframes turn { to { transform: rotate(360deg); } }
+  <meta charset="utf-8" />
+  <script>
+    if (location.protocol === "file:") location.replace("http://127.0.0.1:8745/shell/v3.html");
+  </script>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>LittleBows — каркас 3</title>
+  <link rel="stylesheet" href="../ds/tokens.css" />
+  <link rel="stylesheet" href="../ds/motion.css" />
+  <link rel="stylesheet" href="../ds/components.css" />
+  <link rel="stylesheet" href="home.css" />
 
-/* materials */
-.cap { border-style: solid; border-color: transparent; border-image: url(../art/button2.png) 204 fill / 1 stretch; }
-.jel { border-style: solid; border-color: transparent; border-image: url(../art/bt_glass.png) 109 fill / 1 stretch; }
-.pnl { border: 20px solid transparent; border-image: url(../art/panel.png) 150 fill / 20px stretch; }
-.shadow { filter: drop-shadow(0 5px 5px rgba(40, 0, 70, .45)); }
-/* glass of a capsule: its own slow band of light, under the content */
-.cap > i.sheen { position: absolute; inset: calc(var(--h) / -2 + 5px) calc(var(--h) / -2 + 8px); border-radius: 99px; pointer-events: none; }
-.cap > .in, .cap > .clip { z-index: 1; }
-.cap > .in { position: relative; }
-/* a band of light that crosses glass every few seconds */
-.sheen { position: relative; overflow: hidden; }
-.sheen::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; pointer-events: none; mix-blend-mode: screen; background: linear-gradient(100deg, transparent 10%, rgba(255, 255, 255, .75) 48%, transparent 86%); transform: translateX(-160%) skewX(-18deg); animation: pass var(--sd, 4.6s) ease-in-out var(--sl, 1s) infinite; }
-@keyframes pass { 0%, 62% { transform: translateX(-160%) skewX(-18deg); } 90%, 100% { transform: translateX(460%) skewX(-18deg); } }
+  <div class="app">
+    <div class="bg"></div>
+    <div class="rays"></div>
+    <div class="dust" id="dust"></div>
 
-/* top bar */
-.top { flex: none; height: 48px; display: flex; align-items: center; justify-content: space-between; }
-.top .ttl { height: 34px; display: flex; align-items: center; margin-right: auto; }
-.top { gap: 6px; }
-/* star balance: the big star breathes and turns a little; under the capsule hangs the tag with the time left before the welcome stars burn */
-.stb .in { gap: 4px; margin: -24px -10px; }
-.stb .st { width: 34px; margin: -4px 0 -2px -4px; filter: drop-shadow(0 2px 2px rgba(60, 0, 40, .55)); animation: stbr 2.6s ease-in-out infinite; }
-@keyframes stbr { 0%, 100% { transform: rotate(-7deg) scale(1); } 50% { transform: rotate(7deg) scale(1.1); } }
-.stb .burn { position: absolute; left: 50%; top: 100%; translate: -50% 12px; display: flex; align-items: center; gap: 3px; padding: 2px 8px 2px 5px; border-radius: 99px; background: linear-gradient(#ff4b6b, #b3123f); box-shadow: 0 0 0 1.5px #ffd66b, 0 0 0 3px rgba(110, 30, 0, .7), 0 3px 5px rgba(40, 0, 60, .5); font: 800 9.5px/1 Unbounded; color: #fff3c4; white-space: nowrap; z-index: 3; animation: burnsw 3s ease-in-out infinite; transform-origin: 50% 0; }
-.stb .burn img { width: 11px; animation: flick .5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-@keyframes burnsw { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
-@keyframes flick { from { transform: scale(1, .9); } to { transform: scale(.92, 1.12); } }
-.bal { position: relative; height: 48px; border-width: 24px; display: flex; align-items: center; --h: 48px; --sd: 6.4s; --sl: 2.2s; }
-.bal .in { display: flex; align-items: center; gap: 6px; margin: -24px -12px; height: 48px; }
-.tkt { position: relative; width: 44px; height: 27px; animation: bob 2.8s ease-in-out infinite; }
-.tkt img { position: absolute; }
-.tkt .b { inset: 0; width: 100%; }
-.tkt .s { left: 15px; top: 5px; width: 15px; animation: twk 2.8s ease-in-out infinite; }
-.bal .num { min-width: 20px; display: flex; justify-content: center; }
-.plus { position: relative; width: 38px; height: 38px; margin: 0 -2px; background: url(../art/rd_green.png) center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(30, 0, 50, .5)); animation: pulse 2.2s ease-in-out infinite; }
-.plus::before { content: ""; position: absolute; inset: 9px; background: url(../art/tk_cross.png) center / contain no-repeat; rotate: 45deg; animation: plusturn 5s cubic-bezier(.6, -.3, .3, 1.3) infinite; }
-@keyframes plusturn { 0%, 70% { rotate: 45deg; } 100% { rotate: 135deg; } }
-@keyframes bob { 50% { transform: translateY(-2px) rotate(-6deg); } }
-@keyframes twk { 0%, 100% { transform: scale(.8) rotate(-10deg); } 50% { transform: scale(1.15) rotate(10deg); } }
-@keyframes pulse { 50% { transform: scale(1.08); } }
+    <header class="top">
+      <div class="ttl" id="ttl"></div>
+      <button class="bal stb cap shadow" id="stars" aria-label="Баланс звёзд">
+        <i class="sheen"></i><span class="in"><img class="st" src="../art/rb_star.png" alt="" /><span class="num" id="starnum"></span></span
+        ><span class="burn" id="burn"><img src="../art/sw_flame.png" alt="" /><b id="burnt">71:59:53</b></span>
+      </button>
+      <button class="bal cap shadow" id="bal" aria-label="Купить попытки">
+        <i class="sheen"></i
+        ><span class="in"
+          ><span class="tkt"><img class="b" src="../art/tk_body.png" alt="" /><img class="s" src="../art/fx_star.png" alt="" /></span
+          ><span class="num" id="balnum"></span><span class="plus"></span
+        ></span>
+      </button>
+    </header>
 
-/* winners' line: the same capsule as the balance, a lamp at each end, drawn prize icons */
-.tick { position: relative; flex: none; height: 36px; border-width: 18px; --h: 36px; --sd: 7.8s; --sl: .4s; }
-.tick .clip { position: absolute; inset: -11px 14px; overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
-.tick .run { position: absolute; left: 0; top: 0; height: 100%; display: flex; width: max-content; align-items: center; animation: run 34s linear infinite; }
-.tick .run span { display: inline-flex; align-items: center; gap: 6px; padding-right: 26px; font: 800 12.5px/1 Manrope; color: var(--ink2); white-space: nowrap; text-shadow: 0 1px 0 #2a0858; }
-.tick .run img { height: 20px; }
-.tick .run b { color: var(--gold); }
-.tick > i:not(.sheen) { position: absolute; top: 50%; z-index: 2; width: 18px; height: 18px; margin-top: -9px; background: url(../art/bulb_off.png) center / contain no-repeat; }
-.tick > i:not(.sheen)::after { content: ""; position: absolute; inset: 0; background: url(../art/bulb_on.png) center / contain no-repeat; animation: lamp 1.4s ease-in-out infinite; }
-.tick > i:last-of-type::after { animation-delay: -.7s; }
-.tick > i:nth-of-type(2) { left: -6px; } .tick > i:last-of-type { right: -6px; animation-delay: -.7s; }
-@keyframes run { to { transform: translateX(-50%); } }
-@keyframes lamp { 0%, 100% { opacity: 1; transform: scale(1.1); } 50% { opacity: 0; transform: scale(.9); } }
-
-/* hero: ribbon with the name, the living wheel, the state badge. The whole cell is the button. */
-.hero { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; transition: scale .12s; }
-.hero:active { scale: .985; }
-/* in the game: the wheel page covers the window; the home parts fly out above it and are then switched off */
-html.ingame, html.ingame body { overflow: hidden; }
-html.ingame .more { display: none; }
-/* BELOW THE GAMES: the two scales. The first screen is a little shorter than the window, so the top of the first card peeks out and says "scroll" */
-.more { position: relative; max-width: 430px; margin: 0 auto; padding: 4px var(--m) calc(26px + env(safe-area-inset-bottom)); display: grid; gap: 14px; box-sizing: border-box; isolation: isolate; }
-.more::before { content: ""; position: absolute; inset: -26px 0 0; z-index: -1; pointer-events: none; background: radial-gradient(120% 90px at 50% 0, #ee6a5a 0, rgba(238, 106, 90, 0) 100%), linear-gradient(#c93482 0, #8b2596 50%, #4a1580 100%); -webkit-mask: linear-gradient(transparent 0, #000 30px); mask: linear-gradient(transparent 0, #000 30px); }
-body:not(.ready) .more { visibility: hidden; }
-.mcard { position: relative; display: grid; gap: 8px; border-width: 16px; border-image-width: 16px; }
-.mcard .hd { display: flex; align-items: center; gap: 8px; height: 38px; }
-.mcard .mt { flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; }
-.mcard .mv { display: flex; align-items: center; gap: 3px; height: 30px; }
-.mcard .mv img { width: 20px; animation: twk 2.4s ease-in-out infinite; }
-.mcard .ft { display: flex; align-items: center; justify-content: space-between; height: 18px; }
-.mcard .ft span { display: flex; align-items: center; gap: 4px; }
-.cap2 { font: 700 9.5px/1 Unbounded; letter-spacing: .04em; text-transform: uppercase; color: #ffe9a8; text-shadow: 0 1px 0 #3a0a66; white-space: nowrap; }
-.mic { position: relative; flex: none; width: 46px; height: 44px; margin: 0 0 -4px -2px; }
-.mic img { position: absolute; filter: drop-shadow(0 2px 2px rgba(36, 0, 58, .5)); }
-.mic.sup .h { left: 1px; bottom: 0; width: 44px; transform-origin: 50% 100%; animation: mheap 2.2s ease-in-out infinite; }
-.mic.sup .c { left: 18px; top: 8px; width: 10px; animation: mcoin 2.2s ease-in infinite; }
-.mic.sup .s { left: 9px; top: 1px; width: 26px; animation: stbeat 2s ease-in-out infinite; }
-.mic.sup .k { left: 26px; top: -7px; width: 17px; animation: mcrown 2.1s ease-in-out infinite; }
-.mic.lck { animation: mlock 2.8s ease-in-out infinite; transform-origin: 50% 12%; }
-.mic.lck .sh { left: 12px; top: -3px; width: 22px; }
-.mic.lck .b { left: 6px; top: 12px; width: 34px; }
-.mic.lck .o { left: 16px; top: 22px; width: 14px; animation: pulse 2s ease-in-out infinite; }
-.mic .gt { width: 16px; height: 16px; }
-@keyframes mheap { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05, .95); } }
-@keyframes mcoin { 0% { transform: translateY(0) scaleX(1); opacity: 0; } 15% { opacity: 1; } 60% { transform: translateY(-16px) scaleX(-1); opacity: 1; } 100% { transform: translateY(2px) scaleX(1); opacity: 0; } }
-@keyframes mcrown { 0%, 100% { transform: rotate(14deg) translateY(0); } 50% { transform: rotate(22deg) translateY(-3px); } }
-@keyframes mlock { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
-@keyframes stbeat { 0%, 100% { transform: scale(.94) rotate(-8deg); } 50% { transform: scale(1.12) rotate(8deg); } }
-.jel.gold { border-image-source: url(../art/gl_gold.png); }
-.bar { position: relative; height: 30px; border-width: 15px; --h: 30px; }
-.bar .fill { position: absolute; left: -11px; top: -11px; bottom: -11px; width: calc((100% + 22px) * var(--p, .1)); min-width: 22px; border-width: 11px; overflow: visible; }
-.bar .fill .fw { position: absolute; inset: -9px; border-radius: 99px; overflow: hidden; }
-.bar .fill .fw::before { content: ""; position: absolute; inset: 0 -40px; background: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0) 0 12px, rgba(255, 255, 255, .34) 16px, rgba(255, 255, 255, 0) 20px 28px); animation: flow 1.1s linear infinite; }
-@keyframes flow { to { transform: translateX(29.8px); } }
-.bar .mk { position: absolute; top: 50%; left: calc(-11px + (100% + 22px) * var(--p, .1)); width: 0; height: 0; z-index: 2; }
-.bar .mk .mkst { position: absolute; left: -15px; top: -16px; width: 30px; animation: stbeat 1.4s ease-in-out infinite; filter: drop-shadow(0 2px 2px rgba(60, 0, 40, .6)); }
-.bar .ticks { position: absolute; inset: -4px 6px; display: flex; justify-content: space-evenly; pointer-events: none; }
-.bar .ticks i { width: 2px; border-radius: 2px; background: rgba(255, 236, 170, .35); box-shadow: 0 0 0 .5px rgba(40, 0, 80, .5); }
-.app.ingame, .app.ingame .comp .win { overflow: visible; }
-.app.ingame .hero { scale: none; transition: none; }
-.app.ingame .hero .tap { display: none; }
-.app.ingame .comp::before { opacity: 0; transition: opacity .4s; }
-.app.ingame .comp .rib { z-index: 2; }
-.app.ingame > .top, .app.ingame > .tick, .app.ingame > .offer, .app.ingame > .games { position: relative; z-index: 3; pointer-events: none; }
-.app.gone > :not(.hero), .app.gone .comp .rib, .app.gone .comp .fb { visibility: hidden; }
-.rib { position: relative; flex: none; width: 362px; height: 140px; margin: -26px 0 -76px; transform: scale(.62); transform-origin: 50% 30%; z-index: 2; pointer-events: none; }
-.rib img { position: absolute; left: 0; top: 0; width: 362px; }
-.rib canvas { position: absolute; left: 0; top: -14px; width: 362px; height: 168px; }
-.rib > .tt, .rib .sw > .tt { top: 9px; bottom: -9px; }
-.rib .tt, .rib .tt .gl { position: absolute; inset: 0; display: block; }
-.rib .sw { position: absolute; inset: 0; animation: sway 4.2s ease-in-out infinite; transform-origin: 50% 100%; }
-.gt { position: absolute; width: 26px; height: 26px; background: url(../art/fx_glint.png) center / contain no-repeat; animation: glint 2.6s ease-in-out infinite; pointer-events: none; }
-@keyframes glint { 0%, 55%, 100% { transform: scale(0) rotate(0); opacity: 0; } 70% { transform: scale(1) rotate(45deg); opacity: 1; } 85% { transform: scale(.3) rotate(90deg); opacity: .4; } }
-@keyframes sway { 0%, 100% { transform: rotate(-1.4deg); } 50% { transform: rotate(1.4deg) translateY(-2px); } }
-.comp { position: absolute; left: 50%; top: 50%; width: 390px; height: 468px; margin: -234px 0 0 -195px; transform-origin: 50% 50%; }
-.comp .win { position: absolute; left: 0; top: 20px; width: 390px; height: 440px; overflow: hidden; z-index: 1; }
-.comp::before { content: ""; position: absolute; left: 50%; top: 44%; width: 130%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 246, 190, .75) 0, rgba(255, 214, 120, .38) 30%, rgba(255, 150, 120, 0) 62%); animation: halo 3.6s ease-in-out infinite; }
-@keyframes halo { 50% { opacity: .72; transform: translate(-50%, -50%) scale(1.05); } }
-.hero iframe { position: absolute; left: 0; top: 0; width: 390px; height: 700px; border: 0; pointer-events: none; }
-.hero .tap { position: absolute; inset: 0; z-index: 3; }
-.badge { position: relative; flex: none; height: 28px; border-width: 14px; display: inline-flex; align-items: center; }
-.badge > i.sheen { position: absolute; inset: -14px; border-radius: 14px; }
-.badge .in { position: relative; }
-.badge .in { display: flex; align-items: center; gap: 4px; height: 28px; margin: -14px -2px; }
-.badge.jel { animation: breathe 2.4s ease-in-out infinite; }
-.badge img { height: 20px; margin-left: -6px; }
-.badge .tm { font: 800 12px/1 Manrope; color: #fff3c4; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #2a0858; }
-@keyframes breathe { 50% { transform: scale(1.06); } }
-.fb { position: absolute; z-index: 2; pointer-events: none; }
-.fb .t { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-/* 1: the free try is a ticket, the same one as in the balance */
-.fb.v1 { left: 110px; top: 424px; width: 170px; height: 103px; animation: tilt 3.2s ease-in-out infinite; filter: drop-shadow(0 6px 5px rgba(50, 0, 60, .5)); }
-.fb.v1 img { position: absolute; inset: 0; width: 100%; }
-.fb.v1 .sh { position: absolute; inset: 14px 16px; border-radius: 8px; overflow: hidden; }
-.fb.v1 .sh::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; mix-blend-mode: screen; background: linear-gradient(100deg, transparent 10%, rgba(255, 255, 255, .7) 48%, transparent 86%); transform: translateX(-160%) skewX(-18deg); animation: pass 3.6s ease-in-out infinite; }
-/* 2: a second, smaller cloth ribbon under the wheel */
-.fb.v2 { left: 14px; top: 414px; width: 362px; height: 140px; transform: scale(.56); transform-origin: 50% 0; }
-.fb.v2 canvas { position: absolute; left: 0; top: -14px; width: 362px; height: 168px; }
-.fb.v2 .tt, .fb.v2 .tt .gl { position: absolute; inset: 0; display: block; } .fb.v2 .tt { top: 9px; bottom: -9px; }
-/* 3: a round seal with lamps on the wheel's rim */
-.fb.v3 { left: 276px; top: 362px; width: 112px; height: 112px; background: url(../art/hb_ring.png) center / contain no-repeat; animation: seal 2.6s ease-in-out infinite; filter: drop-shadow(0 5px 5px rgba(50, 0, 60, .55)); }
-.fb.v3 .st { position: absolute; left: 50%; top: 20px; width: 24px; margin-left: -12px; animation: twk 2.8s ease-in-out infinite; }
-.fb.v3 .t { top: 12px; }
-/* 4: no plate at all: a line of our gold letters under the wheel, with a small ticket */
-.fb.v4 { left: 0; top: 452px; width: 390px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.fb.v4 .tkt { width: 52px; height: 32px; } .fb.v4 .tkt .s { left: 18px; top: 6px; width: 17px; }
-.fb.v4 .w { height: 40px; display: flex; align-items: center; }
-/* 5: the free try as a small ticket stuck on the wheel's rim: the ticket, a band of light kept inside its outline, our
-   letters (baked at double sharpness, as the ticket is tilted) and a gold star on its corner; a soft shadow lies under it */
-.fb.v5 { --r: -9deg; left: 250px; top: 404px; width: 136px; height: 83px; transform-origin: 30% 60%; animation: stick 3.6s ease-in-out infinite; }
-.fb.v5::before { content: ""; position: absolute; inset: 14% 4% -10%; border-radius: 40%; background: radial-gradient(closest-side, rgba(50, 0, 60, .55), rgba(50, 0, 60, 0)); }
-.fb.v5 img.b { position: absolute; inset: 0; width: 100%; }
-.fb.v5 .sh { position: absolute; inset: 0; overflow: hidden; -webkit-mask: url(../art/tk_body.png) center / 100% 100% no-repeat; mask: url(../art/tk_body.png) center / 100% 100% no-repeat; }
-.fb.v5 .sh::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 32%; mix-blend-mode: screen; background: linear-gradient(100deg, transparent 10%, rgba(255, 255, 255, .8) 48%, transparent 86%); transform: translateX(-160%) skewX(-18deg); animation: pass 3.6s ease-in-out infinite; }
-.fb.v5 .st { position: absolute; left: -11px; top: -15px; width: 34px; animation: pin 3.6s ease-in-out infinite; }
-.fb.v5 .t { inset: 0 4px 1px; }
-.fb.v5.p2 { --r: 9deg; left: 4px; top: 404px; transform-origin: 70% 60%; }
-.fb.v5.p3 { --r: -4deg; left: 127px; top: 404px; transform-origin: 50% 60%; }
-.fb.v5.p4 { --r: 10deg; left: 262px; top: 70px; }
-@keyframes stick { 0%, 60%, 100% { rotate: var(--r); translate: 0 0; scale: 1; } 30% { rotate: calc(var(--r) + 2deg); } 66% { translate: 0 2px; scale: 1.05 .93; } 75% { translate: 0 -8px; rotate: calc(var(--r) + 3deg); scale: .98 1.04; } 85% { translate: 0 0; scale: 1.03 .97; } 92% { scale: 1; } }
-@keyframes pin { 0%, 60%, 100% { rotate: -8deg; scale: 1; } 30% { rotate: 6deg; scale: 1.08; } 75% { rotate: 36deg; scale: 1.25; } 86% { rotate: -12deg; scale: .96; } }
-@keyframes seal { 0%, 100% { rotate: 9deg; scale: 1; } 50% { rotate: 14deg; scale: 1.07; } }
-.comp .rib { position: absolute; left: 14px; top: -10px; z-index: 0; margin: 0; transform: scale(.74); transform-origin: 50% 0; }
-
-/* offer: capsule; the tag hangs on its ring, the stopwatch runs */
-.offer { position: relative; flex: none; height: 60px; border-width: 30px; display: block; width: 100%; --h: 60px; --sd: 3.8s; --sl: 1.4s; transition: scale .1s; }
-.offer:active { scale: .98; }
-.offer .in { display: flex; align-items: center; gap: 8px; height: 60px; margin: -30px -14px; }
-.tag { position: relative; flex: none; width: 34px; height: 48px; transform-origin: 50% 8%; animation: swing 2.6s ease-in-out infinite; filter: drop-shadow(0 3px 2px rgba(30, 0, 50, .5)); }
-.offer .tag { zoom: 1.22; margin: -12px 0 0 2px; }
-.tag img { position: absolute; }
-.tag .t { left: 0; top: 0; width: 34px; }
-.tag .r { left: 9px; top: -7px; width: 16px; }
-.tag .p { left: 8px; top: 20px; width: 18px; animation: pulse 1.3s ease-in-out infinite; }
-@keyframes swing { 0%, 100% { transform: rotate(7deg); } 50% { transform: rotate(-7deg); } }
-.offer .txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.offer .txt .l1 { height: 22px; display: flex; align-items: center; width: 100%; }
-.offer .txt .l2 { font: 700 9.5px/1 Unbounded; letter-spacing: .03em; text-transform: uppercase; color: #ffe9a8; text-shadow: 0 1px 0 #3a0a66; white-space: nowrap; }
-@media (max-width: 375px) { .offer .chev { display: none; } .offer .in { gap: 6px; } }
-.watch { position: relative; flex: none; width: 30px; height: 34px; }
-.watch img { position: absolute; }
-.watch .k { left: 9px; top: -3px; width: 12px; animation: press 1s steps(1) infinite; }
-.watch .c { left: 0; bottom: 0; width: 30px; }
-.watch .h { left: 13px; bottom: 12px; width: 4px; transform-origin: 50% 86%; animation: turn 1s steps(8) infinite; }
-@keyframes press { 0%, 12% { transform: translateY(1.5px); } 13%, 100% { transform: none; } }
-.offer .time { flex: none; height: 24px; display: flex; align-items: center; }
-.chev { position: relative; flex: none; width: 30px; height: 30px; background: url(../art/bt_on.png) center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(30, 0, 50, .5)); animation: nudge 1.4s ease-in-out infinite; }
-.chev::after { content: ""; position: absolute; left: 9px; top: 10.5px; width: 7px; height: 7px; border: solid #7a3a00; border-width: 3px 3px 0 0; border-radius: 1px; transform: rotate(45deg); filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .7)); }
-@keyframes nudge { 50% { transform: translateX(3px); } }
-
-/* the other games (not being worked on yet): same frame, picture, name, badge */
-.games { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--g); }
-.game { position: relative; display: block; width: 100%; height: clamp(96px, 14.5dvh, 132px); transition: scale .1s; animation: float 4.4s ease-in-out infinite; }
-.game:last-child { animation-delay: -2.2s; }
-.game:active { scale: .97; }
-@keyframes float { 50% { translate: 0 -3px; } }
-.game .badge.jel { animation: tilt 3s ease-in-out infinite; }
-.game .badge.cap img { animation: ring 2s ease-in-out infinite; transform-origin: 50% 60%; }
-@keyframes tilt { 0%, 100% { rotate: -2deg; } 50% { rotate: 2deg; } }
-@keyframes ring { 0%, 70%, 100% { rotate: 0deg; } 76% { rotate: -14deg; } 84% { rotate: 12deg; } 92% { rotate: -6deg; } }
-.game .art { position: absolute; inset: -8px; overflow: hidden; border-radius: 12px; background: center 30% / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
-.game .art::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: linear-gradient(transparent, rgba(44, 6, 88, .93) 58%); }
-.game .row { position: absolute; left: -6px; right: -6px; bottom: -6px; height: 28px; display: flex; align-items: center; justify-content: center; }
-.game .art::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 30%; mix-blend-mode: screen; background: linear-gradient(100deg, transparent 10%, rgba(255, 255, 255, .55) 48%, transparent 86%); transform: translateX(-160%) skewX(-18deg); animation: pass 5.2s ease-in-out infinite; }
-.game:last-child .art::after { animation-delay: -2.6s; }
-.game .gt { width: 18px; height: 18px; z-index: 2; }
-.game .nm { height: 26px; display: flex; align-items: center; }
-.game .badge { position: absolute; right: -6px; top: -6px; z-index: 2; scale: .82; transform-origin: 100% 0; }
-
-/* sheets: the drawn panel, the ribbon with the title, the drawn close button, one lamp button */
-#almost { position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; border: 0; background: none; color-scheme: normal; }
-.dim { position: fixed; inset: 0; z-index: 10; background: rgba(18, 0, 40, .72); opacity: 0; pointer-events: none; transition: opacity .25s; }
-.dim.on { opacity: 1; pointer-events: auto; }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; max-width: 430px; margin: 0 auto; visibility: hidden; padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
-.sheet .box { position: relative; border-width: 28px; border-image-width: 28px; display: grid; gap: var(--g); padding-top: 30px; }
-.sheet .rib { position: absolute; left: 50%; top: -74px; margin: 0 0 0 -181px; transform: scale(.74); transform-origin: 50% 30%; }
-.sheet .x { position: absolute; right: -26px; top: -42px; width: 44px; height: 44px; background: url(../art/cx_base.png) center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(30, 0, 50, .5)); }
-.sheet .x::after { content: ""; position: absolute; inset: 11px; background: url(../art/cx_x.png) center / contain no-repeat; transition: transform .2s; }
-.sheet .x:active::after { transform: rotate(90deg) scale(.85); }
-.sheet .note { text-align: center; font: 700 13px/1.35 Manrope; color: var(--ink2); }
-.packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.pack { position: relative; display: grid; justify-items: center; gap: 2px; border: 14px solid transparent; border-image: url(../art/panel.png) 150 fill / 1 stretch; transition: translate .15s, filter .15s; }
-.pack::before { content: ""; position: absolute; inset: -7px; border-radius: 9px; background: radial-gradient(120% 70% at 50% 0, #b9ffd2 0, #35d97a 42%, #0b9a47 78%, #06742f 100%); box-shadow: inset 0 6px 6px -3px rgba(255, 255, 255, .7), inset 0 -8px 8px -4px rgba(0, 70, 30, .6); opacity: 0; transition: opacity .2s; }
-.pack.on::before { opacity: 1; }
-.pack > * { position: relative; }
-.pack > span { margin-inline: -10px; }
-.pack > .stack { margin-top: -2px; }
-.pack > .pr { margin-bottom: -3px; }
-.pack.on { translate: 0 -5px; filter: drop-shadow(0 0 7px rgba(255, 226, 130, .85)); }
-.pack .ok { position: absolute; right: -20px; top: -22px; width: 26px; opacity: 0; transform: scale(0); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), opacity .15s; }
-.pack.on .ok { opacity: 1; transform: none; }
-.pack .stack { position: relative; width: 70px; height: 46px; }
-.pack .stack img { position: absolute; left: 50%; top: 50%; width: 56px; margin: -17px 0 0 -28px; filter: drop-shadow(0 2px 2px rgba(20, 0, 40, .5)); }
-.pack .n { height: 34px; display: flex; align-items: center; }
-.pack .pr { height: 22px; padding: 0 10px; border-radius: 11px; background: rgba(34, 4, 72, .8); display: flex; align-items: center; gap: 4px; font: 800 12.5px/1 Manrope; color: #fff1b8; }
-.pack .pr img { height: 14px; }
-.cta { position: relative; display: block; width: min(100%, 300px); aspect-ratio: 700 / 261; margin: -2px auto -6px; }
-.pay2 { height: 48px; border-width: 24px; display: block; width: min(100%, 280px); margin: 0 auto; }
-.pay2 .in { height: 48px; margin: -24px -8px; display: flex; align-items: center; justify-content: center; }
-.pay2:active { transform: scale(.97); }
-.off { position: relative; height: 150px; display: flex; justify-content: center; align-items: flex-end; }
-.off .halo { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; background: url(../art/winrays.jpg) center / contain no-repeat; mix-blend-mode: screen; opacity: .85; animation: turn 40s linear infinite; -webkit-mask: radial-gradient(circle, #000 30%, transparent 68%); mask: radial-gradient(circle, #000 30%, transparent 68%); pointer-events: none; }
-.bt { position: relative; width: 96px; height: 134px; transform-origin: 50% 2%; animation: swing 2.8s ease-in-out infinite; filter: drop-shadow(0 6px 5px rgba(30, 0, 50, .5)); }
-.bt img { position: absolute; }
-.bt .t { left: 0; top: 0; width: 96px; }
-.bt .r { left: 27px; top: -22px; width: 44px; }
-.bt .pc { position: absolute; left: 0; right: 0; top: 56px; display: flex; justify-content: center; animation: pulse 1.6s ease-in-out infinite; }
-.off .gt { width: 30px; height: 30px; }
-.tcap { height: 46px; border-width: 23px; width: max-content; margin: 0 auto; }
-.tcap .in { display: flex; align-items: center; gap: 8px; height: 46px; margin: -23px -6px; }
-.tcap .time { height: 30px; display: flex; align-items: center; min-width: 118px; justify-content: center; }
-.tcap .fl { height: 26px; transform-origin: 50% 90%; animation: flick .5s ease-in-out infinite alternate; }
-@keyframes flick { from { transform: scale(.92, 1.06) rotate(-3deg); } to { transform: scale(1.06, .94) rotate(3deg); } }
-.pack.on .stack { animation: fan 2.4s ease-in-out infinite; }
-@keyframes fan { 50% { transform: translateY(-3px) rotate(-4deg); } }
-.pack .pr span { display: flex; align-items: center; height: 22px; }
-.toast { position: fixed; left: 50%; bottom: 24px; z-index: 20; transform: translate(-50%, 90px); padding: 12px 16px; border-radius: 16px; background: #2a0858; box-shadow: inset 0 0 0 1.5px var(--gold), 0 8px 18px rgba(10, 0, 30, .6); font: 700 13px/1.3 Manrope; text-align: center; width: max-content; max-width: 86%; }
-.flash { position: fixed; inset: 0; z-index: 30; background: radial-gradient(circle at 50% 42%, #fffbe0, #ffd86a 40%, #ff9a3d); opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
-</style>
-
-<div class="app">
-  <div class="bg"></div><div class="rays"></div><div class="dust" id="dust"></div>
-
-  <header class="top">
-    <div class="ttl" id="ttl"></div>
-    <button class="bal stb cap shadow" id="stars" aria-label="Баланс звёзд"><i class="sheen"></i><span class="in"><img class="st" src="../art/rb_star.png" alt=""><span class="num" id="starnum"></span></span><span class="burn" id="burn"><img src="../art/sw_flame.png" alt=""><b id="burnt">71:59:53</b></span></button>
-    <button class="bal cap shadow" id="bal" aria-label="Купить попытки"><i class="sheen"></i><span class="in"><span class="tkt"><img class="b" src="../art/tk_body.png" alt=""><img class="s" src="../art/fx_star.png" alt=""></span><span class="num" id="balnum"></span><span class="plus"></span></span></button>
-  </header>
-
-  <div class="tick cap shadow" aria-label="Последние выигрыши"><i class="sheen"></i><i></i><div class="clip"><div class="run" id="run"></div></div><i></i></div>
-
-  <section class="hero">
-    <div class="comp" id="comp">
-      <div class="win" id="heroWin"><iframe src="../index.html?home=1" title="Колесо" tabindex="-1" aria-hidden="true"></iframe></div>
-      <div class="rib"><div class="sw"><canvas data-rib></canvas><div class="tt" id="heroTtl"></div></div></div>
-      <div class="fb" id="heroBadge"></div>
+    <div class="tick cap shadow" aria-label="Последние выигрыши">
+      <i class="sheen"></i><i></i>
+      <div class="clip"><div class="run" id="run"></div></div>
+      <i></i>
     </div>
-    <button class="tap" id="heroTap" aria-label="Играть в колесо удачи"></button>
+
+    <section class="hero">
+      <div class="comp" id="comp">
+        <div class="win" id="heroWin"><iframe src="../index.html?home=1" title="Колесо" tabindex="-1" aria-hidden="true"></iframe></div>
+        <div class="rib">
+          <div class="sw">
+            <canvas data-rib></canvas>
+            <div class="tt" id="heroTtl"></div>
+          </div>
+        </div>
+        <div class="fb" id="heroBadge"></div>
+      </div>
+      <button class="tap" id="heroTap" aria-label="Играть в колесо удачи"></button>
+    </section>
+
+    <button class="offer cap shadow" id="offer" aria-label="Личная скидка 50%">
+      <i class="sheen"></i
+      ><span class="in">
+        <span class="tag"
+          ><img class="t" src="../art/pt_tag.png" alt="" /><img class="r" src="../art/pt_ring.png" alt="" /><img
+            class="p"
+            src="../art/pt_pct.png"
+            alt=""
+        /></span>
+        <span class="txt"><span class="l1" id="offTtl"></span><span class="l2">на любое видео</span></span>
+        <span class="watch"
+          ><img class="k" src="../art/sw_btn.png" alt="" /><img class="c" src="../art/sw_case.png" alt="" /><img
+            class="h"
+            src="../art/sw_hand.png"
+            alt=""
+        /></span>
+        <span class="time" id="offtm">23:59:41</span><i class="chev"></i>
+      </span>
+    </button>
+
+    <div class="games">
+      <button class="game pnl shadow" data-game="Кости">
+        <i class="gt" style="left: -19px; top: -19px"></i><i class="gt" style="right: -19px; top: -19px; animation-delay: -0.9s"></i
+        ><i class="gt" style="right: -19px; bottom: -19px; animation-delay: -1.7s"></i
+        ><span class="art" style="background-image: url(../plan/dice_sq.jpg)"></span
+        ><span class="badge jel"><span class="in" data-b="БЕСПЛАТНО"></span></span><span class="row"><span class="nm" data-t="КОСТИ"></span></span>
+      </button>
+      <button class="game pnl shadow" data-game="Сапёр">
+        <i class="gt" style="left: -19px; top: -19px"></i><i class="gt" style="right: -19px; top: -19px; animation-delay: -0.9s"></i
+        ><i class="gt" style="right: -19px; bottom: -19px; animation-delay: -1.7s"></i
+        ><span class="art" style="background-image: url(../plan/mines_sq.jpg)"></span
+        ><span class="badge cap"
+          ><span class="in"><img src="../art/ui_time.png" alt="" /><span class="tm" id="wait">05:12:44</span></span></span
+        ><span class="row"><span class="nm" data-t="САПЁР"></span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- below the games (the home scrolls): the super prize scale and the credit towards full access -->
+  <section class="more" id="more">
+    <div class="mcard pnl shadow" id="mSuper">
+      <div class="hd">
+        <span class="mic sup"
+          ><img class="h" src="../art/st_heap2.png" alt="" /><img class="c" src="../art/st_coin.png" alt="" /><img
+            class="s"
+            src="../art/rb_star.png"
+            alt="" /><img class="k" src="../art/ch_crown.png" alt="" /><i class="gt" style="left: -8px; top: -4px"></i></span
+        ><span class="mt" id="mSuperT"></span><span class="mv"><span id="mSuperV"></span><img src="../art/fx_star.png" alt="" /></span>
+      </div>
+      <div class="bar cap" style="--p: 0.1">
+        <div class="fill jel gold"><span class="fw"></span></div>
+        <div class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="mk"><img class="mkst" src="../art/rb_star.png" alt="" /></div>
+      </div>
+      <div class="ft"><span class="cap2">оплачено 20 из 200</span><span class="cap2">до розыгрыша 180</span></div>
+    </div>
+    <div class="mcard pnl shadow" id="mFull">
+      <div class="hd">
+        <span class="mic lck"
+          ><img class="sh" src="../art/lk_shackle.png" alt="" /><img class="b" src="../art/lk_body.png" alt="" /><img
+            class="o"
+            src="../art/lk_hole.png"
+            alt="" /><i class="gt" style="right: -6px; top: 0; animation-delay: -1.2s"></i></span
+        ><span class="mt" id="mFullT"></span><span class="mv"><span id="mFullV"></span><img src="../art/fx_star.png" alt="" /></span>
+      </div>
+      <div class="bar cap" style="--p: 0.267">
+        <div class="fill jel"><span class="fw"></span></div>
+        <div class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="mk"><img class="mkst" src="../art/ui_check.png" alt="" /></div>
+      </div>
+      <div class="ft">
+        <span class="cap2">оплачено <span class="n" id="mFullA"></span></span><span class="cap2">осталось <span class="n" id="mFullB"></span></span>
+      </div>
+    </div>
   </section>
 
-  <button class="offer cap shadow" id="offer" aria-label="Личная скидка 50%"><i class="sheen"></i><span class="in">
-    <span class="tag"><img class="t" src="../art/pt_tag.png" alt=""><img class="r" src="../art/pt_ring.png" alt=""><img class="p" src="../art/pt_pct.png" alt=""></span>
-    <span class="txt"><span class="l1" id="offTtl"></span><span class="l2">на любое видео</span></span>
-    <span class="watch"><img class="k" src="../art/sw_btn.png" alt=""><img class="c" src="../art/sw_case.png" alt=""><img class="h" src="../art/sw_hand.png" alt=""></span>
-    <span class="time" id="offtm">23:59:41</span><i class="chev"></i>
-  </span></button>
-
-  <div class="games">
-    <button class="game pnl shadow" data-game="Кости"><i class="gt" style="left:-19px;top:-19px"></i><i class="gt" style="right:-19px;top:-19px;animation-delay:-.9s"></i><i class="gt" style="right:-19px;bottom:-19px;animation-delay:-1.7s"></i><span class="art" style="background-image:url(../plan/dice_sq.jpg)"></span><span class="badge jel"><span class="in" data-b="БЕСПЛАТНО"></span></span><span class="row"><span class="nm" data-t="КОСТИ"></span></span></button>
-    <button class="game pnl shadow" data-game="Сапёр"><i class="gt" style="left:-19px;top:-19px"></i><i class="gt" style="right:-19px;top:-19px;animation-delay:-.9s"></i><i class="gt" style="right:-19px;bottom:-19px;animation-delay:-1.7s"></i><span class="art" style="background-image:url(../plan/mines_sq.jpg)"></span><span class="badge cap"><span class="in"><img src="../art/ui_time.png" alt=""><span class="tm" id="wait">05:12:44</span></span></span><span class="row"><span class="nm" data-t="САПЁР"></span></span></button>
+  <div class="dim" id="dim"></div>
+  <div class="sheet" id="shop" role="dialog" aria-label="Купить попытки">
+    <div class="box pnl">
+      <div class="rib">
+        <canvas data-rib></canvas>
+        <div class="tt" id="shopTtl"></div>
+      </div>
+      <button class="x" data-close aria-label="Закрыть"></button>
+      <p class="note">Подходят для любой игры</p>
+      <div class="packs" id="packs"></div>
+      <button class="cta" id="payStars"><span id="payStarsTxt"></span></button>
+      <button class="pay2 cap" id="payCrypto"><span class="in" id="payCryptoTxt"></span></button>
+    </div>
   </div>
-</div>
-
-<!-- below the games (the home scrolls): the super prize scale and the credit towards full access -->
-<section class="more" id="more">
-  <div class="mcard pnl shadow" id="mSuper"><div class="hd"><span class="mic sup"><img class="h" src="../art/st_heap2.png" alt=""><img class="c" src="../art/st_coin.png" alt=""><img class="s" src="../art/rb_star.png" alt=""><img class="k" src="../art/ch_crown.png" alt=""><i class="gt" style="left:-8px;top:-4px"></i></span><span class="mt" id="mSuperT"></span><span class="mv"><span id="mSuperV"></span><img src="../art/fx_star.png" alt=""></span></div>
-    <div class="bar cap" style="--p:.1"><div class="fill jel gold"><span class="fw"></span></div><div class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="mk"><img class="mkst" src="../art/rb_star.png" alt=""></div></div>
-    <div class="ft"><span class="cap2">оплачено 20 из 200</span><span class="cap2">до розыгрыша 180</span></div></div>
-  <div class="mcard pnl shadow" id="mFull"><div class="hd"><span class="mic lck"><img class="sh" src="../art/lk_shackle.png" alt=""><img class="b" src="../art/lk_body.png" alt=""><img class="o" src="../art/lk_hole.png" alt=""><i class="gt" style="right:-6px;top:0;animation-delay:-1.2s"></i></span><span class="mt" id="mFullT"></span><span class="mv"><span id="mFullV"></span><img src="../art/fx_star.png" alt=""></span></div>
-    <div class="bar cap" style="--p:.267"><div class="fill jel"><span class="fw"></span></div><div class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="mk"><img class="mkst" src="../art/ui_check.png" alt=""></div></div>
-    <div class="ft"><span class="cap2">оплачено <span class="n" id="mFullA"></span></span><span class="cap2">осталось <span class="n" id="mFullB"></span></span></div></div>
-</section>
-
-<div class="dim" id="dim"></div>
-<div class="sheet" id="shop" role="dialog" aria-label="Купить попытки"><div class="box pnl">
-  <div class="rib"><canvas data-rib></canvas><div class="tt" id="shopTtl"></div></div><button class="x" data-close aria-label="Закрыть"></button>
-  <p class="note">Подходят для любой игры</p>
-  <div class="packs" id="packs"></div>
-  <button class="cta" id="payStars"><span id="payStarsTxt"></span></button>
-  <button class="pay2 cap" id="payCrypto"><span class="in" id="payCryptoTxt"></span></button>
-</div></div>
-<div class="sheet" id="offerSheet" role="dialog" aria-label="Личная скидка"><div class="box pnl">
-  <div class="rib"><canvas data-rib></canvas><div class="tt" id="offSheetTtl"></div></div><button class="x" data-close aria-label="Закрыть"></button>
-  <div class="off"><div class="halo"></div>
-    <div class="bt"><img class="t" src="../art/pt_tag.png" alt=""><img class="r" src="../art/pt_ring.png" alt=""><span class="pc" id="offBig"></span></div>
-    <i class="gt" style="left:22%;top:18%"></i><i class="gt" style="right:20%;top:46%;animation-delay:-1.1s"></i><i class="gt" style="left:30%;bottom:4%;animation-delay:-1.9s"></i>
+  <div class="sheet" id="offerSheet" role="dialog" aria-label="Личная скидка">
+    <div class="box pnl">
+      <div class="rib">
+        <canvas data-rib></canvas>
+        <div class="tt" id="offSheetTtl"></div>
+      </div>
+      <button class="x" data-close aria-label="Закрыть"></button>
+      <div class="off">
+        <div class="halo"></div>
+        <div class="bt">
+          <img class="t" src="../art/pt_tag.png" alt="" /><img class="r" src="../art/pt_ring.png" alt="" /><span class="pc" id="offBig"></span>
+        </div>
+        <i class="gt" style="left: 22%; top: 18%"></i><i class="gt" style="right: 20%; top: 46%; animation-delay: -1.1s"></i
+        ><i class="gt" style="left: 30%; bottom: 4%; animation-delay: -1.9s"></i>
+      </div>
+      <div class="tcap cap shadow">
+        <span class="in"
+          ><span class="watch"
+            ><img class="k" src="../art/sw_btn.png" alt="" /><img class="c" src="../art/sw_case.png" alt="" /><img
+              class="h"
+              src="../art/sw_hand.png"
+              alt="" /></span
+          ><span class="time" id="offBigTm"></span><img class="fl" src="../art/sw_flame.png" alt=""
+        /></span>
+      </div>
+      <p class="note">На любое видео в магазине. Сгорит, когда выйдет время.</p>
+      <button class="cta" id="offBuy"><span id="offBuyTxt"></span></button>
+    </div>
   </div>
-  <div class="tcap cap shadow"><span class="in"><span class="watch"><img class="k" src="../art/sw_btn.png" alt=""><img class="c" src="../art/sw_case.png" alt=""><img class="h" src="../art/sw_hand.png" alt=""></span><span class="time" id="offBigTm"></span><img class="fl" src="../art/sw_flame.png" alt=""></span></div>
-  <p class="note">На любое видео в магазине. Сгорит, когда выйдет время.</p>
-  <button class="cta" id="offBuy"><span id="offBuyTxt"></span></button>
-</div></div>
-<div class="toast" id="toast"></div><div class="flash" id="flash"></div>
+  <div class="toast" id="toast"></div>
+  <div class="flash" id="flash"></div>
 
-<script src="../gsap.min.js"></script>
-<script type="module">
-import { makeText } from "../ds/text.js";
-import { makeRibbon } from "../ds/ribbon.js";
-import { layerBtn, pressable } from "../ds/fx.js";
-const gsap = window.gsap, $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)], STILL = location.search.includes("still");
-const DPR = Math.min(window.devicePixelRatio || 1, 3), RM = matchMedia("(prefers-reduced-motion: reduce)").matches, MOVE = !RM;
-// a font that fails to arrive is asked for again; the page never stays empty because of it
-const font = (f, n = 0) => document.fonts.load(f, "ЖыAb1").catch(() => n < 3 ? new Promise((r) => setTimeout(r, 300)).then(() => font(f, n + 1)) : null);
-await Promise.all(["900 40px Unbounded", "800 14px Unbounded", "800 13px Manrope"].map((f) => font(f)));
-const TX = makeText(DPR), TX2 = makeText(Math.min(4, DPR * 2)), TP = +(new URLSearchParams(location.search).get("tp") || 1), BV = +(new URLSearchParams(location.search).get("b") || 5);
-if (STILL) { gsap.ticker.lagSmoothing(0); setInterval(() => gsap.ticker.tick(), 40); } // checking in a hidden tab, where frames do not run
-const put = (el, text, style, opts) => { const r = TX.row(text, style, opts); el.replaceChildren(r.el); return r; };
-const SM = { sw: 3, depth: 2 };
-const S = { balance: 2, free: true, packs: [{ n: 1, stars: 25, usd: .5 }, { n: 5, stars: 125, usd: 2.5 }, { n: 10, stars: 250, usd: 5 }], pick: 1, offer: 23 * 3600 + 59 * 60 + 41, wait: 5 * 3600 + 12 * 60 + 44 };
-const hms = (s) => [s / 3600, s / 60 % 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, "0")).join(":");
-const usd = (v) => `$${v.toFixed(2).replace(/\.00$/, "")}`;
-
-// titles: our own letters
-const tTtl = put($("#ttl"), "ИГРЫ", "gold", { tone: { size: 24, sw: 4, depth: 3 } });
-// every ribbon is cloth in layers; its title rides the cloth's wave
-const ribs = $$("canvas[data-rib]").map((c, k) => makeRibbon(c, { DPR, still: !MOVE || STILL, phase: k * 1.3 }));
-let inGame = false, gone = false, open = null; // declared before the first frame can ask for them
-// only ribbons that are on screen are redrawn: the two in the closed sheets cost nothing until their sheet opens
-const ribCv = $$("canvas[data-rib]"), ribSheet = ribCv.map((c) => c.closest(".sheet"));
-gsap.ticker.add((time, delta) => { if (gone || document.hidden) return; for (let k = 0; k < ribs.length; k++) if (!ribSheet[k] || ribSheet[k] === open) ribs[k].draw(delta / 1000); });
-const tHero = put($("#heroTtl"), "КОЛЕСО УДАЧИ", "title", { arc: true }); ribs[0].ride(tHero);
-$$("[data-b]").forEach((e) => put(e, e.dataset.b, "btnGreen", { tone: { size: 10.5, sw: 2.5, depth: 1.5 } }));
-// names take the room that is left beside their neighbours, on any phone
-put($("#offtm"), hms(S.offer), "gold", { tone: { size: 13, sw: 2.5, depth: 2 } });
-const tOff = put($("#offTtl"), "СКИДКА -50%", "gold", { fit: $("#offTtl").clientWidth - 6, tone: { size: 15, ...SM } });
-const tNames = $$(".game .nm").map((e) => put(e, e.dataset.t, "name", { fit: e.parentNode.clientWidth - 8, tone: { size: 15, ...SM } }));
-if (MOVE && !STILL) { TX.shine(tOff, { delay: 1.6, rest: 4.2, lift: 2 }); tNames.forEach((r, k) => TX.shine(r, { delay: 3 + k * 2.3, rest: 6, each: .08, lift: 2 })); }
-ribs[1].ride(put($("#shopTtl"), "ПОПЫТКИ", "title", { arc: true }));
-ribs[2].ride(put($("#offSheetTtl"), "ЛИЧНАЯ СКИДКА", "title", { arc: true }));
-put($("#offBig"), "-50%", "gold", { fit: 74, tone: { size: 27, sw: 4, depth: 3 } });
-if (MOVE && !STILL) { TX.shine(tTtl, { delay: 2, rest: 5 }); TX.shine(tHero, { delay: .8, rest: 3.4, lift: 3 }); }
-
-// the badge under the wheel says what a tap costs
-function state() {
-  put($("#balnum"), String(S.balance), "gold", { tone: { size: 19, sw: 3.5, depth: 3 } });
-  put($("#starnum"), String(S.stars ?? 15), "gold", { tone: { size: 19, sw: 3.5, depth: 3 } });
-  if (!$("#mSuperT").firstChild) { const tn = (size) => ({ tone: { size, sw: Math.max(2.2, size * .1 + 1.4), depth: Math.max(1.5, Math.round(size * .1)) } });
-    put($("#mSuperT"), "СУПЕР-ПРИЗ", "gold", tn(16)); put($("#mSuperV"), "20/200", "gold", tn(15)); put($("#mFullT"), "ПОЛНЫЙ ДОСТУП", "gold", tn(14)); put($("#mFullV"), "900", "gold", tn(15)); put($("#mFullA"), "240", "btnGreen", tn(13)); put($("#mFullB"), "660", "gold", tn(13)); }
-  const b = $("#heroBadge"), free = S.free, text = free ? "БЕСПЛАТНО" : S.balance ? `ПОПЫТОК: ${S.balance}` : "НЕТ ПОПЫТОК";
-  const on = free || S.balance > 0;
-  b.className = `fb v${BV} p${TP}`;
-  if (BV === 1) { b.innerHTML = '<img src="../art/tk_body.png" alt=""><i class="sh"></i><span class="t"></span><i class="gt" style="left:-6px;top:-8px"></i><i class="gt" style="right:-4px;bottom:-4px;animation-delay:-1.3s"></i>'; put(b.querySelector(".t"), text, "gold", { fit: 118, tone: { size: 15, sw: 3, depth: 2 } }); b.style.filter = on ? "" : "grayscale(.7) drop-shadow(0 6px 5px rgba(50, 0, 60, .5))"; }
-  if (BV === 2) { if (!b.rib) { b.innerHTML = '<canvas></canvas><div class="tt"></div>'; b.rib = makeRibbon(b.querySelector("canvas"), { DPR, tone: "rare", still: !MOVE || STILL, phase: 2 }); ribs.push(b.rib); } b.rib.ride(put(b.querySelector(".tt"), text, "title", { arc: true })); }
-  if (BV === 4) { b.innerHTML = '<span class="tkt"><img class="b" src="../art/tk_body.png" alt=""><img class="s" src="../art/fx_star.png" alt=""></span><span class="w"></span>'; const r = put(b.querySelector(".w"), free ? "КРУТИ БЕСПЛАТНО" : text, "gold", { fit: 290, tone: { size: 19, sw: 3.5, depth: 3 } }); if (MOVE && !STILL) TX.shine(r, { delay: 1, rest: 2.6, lift: 3 }); }
-  if (BV === 5) { b.innerHTML = '<img class="b" src="../art/tk_body.png" alt=""><i class="sh"></i><span class="t"></span><img class="st" src="../art/tk_star.png" alt="">'; const r = TX2.row(free ? "БЕСПЛАТНО" : S.balance ? `×${S.balance}` : "НЕТ ПОПЫТОК", "gold", { fit: 84, tone: { size: free || !S.balance ? 13 : 24, sw: 3, depth: 2 } }); b.querySelector(".t").replaceChildren(r.el); b.style.filter = on ? "" : "grayscale(.75)"; }
-  if (BV === 3) { b.innerHTML = '<img class="st" src="../art/rb_star.png" alt=""><span class="t"></span>'; put(b.querySelector(".t"), text, "gold", { fit: 78, tone: { size: 12, sw: 2.5, depth: 2 } }); }
-}
-state();
-
-// winners
-const WINS = [["Дима", "3 видео", "ic_vstack"], ["Лера", "скидку 50%", "ic_discount"], ["Макс", "2 видео", "ic_video"], ["Аня", "3 попытки", "ic_ticket"], ["Ира", "10 видео", "ic_vchest"], ["Олег", "1 видео", "ic_video"]];
-$("#run").innerHTML = [...WINS, ...WINS].map(([n, p, ic]) => `<span><img src="../art/${ic}.png" alt="">${n} — <b>${p}</b></span>`).join("");
-
-// glints drift up over the scene, each on its own path
-if (MOVE) for (let k = 0; k < 9; k++) {
-  const i = document.createElement("i"); $("#dust").appendChild(i);
-  const go = () => { const sz = 8 + Math.random() * 12; gsap.set(i, { left: `${Math.random() * 100}%`, top: `${20 + Math.random() * 75}%`, width: sz, height: sz, y: 0, scale: .3, rotation: 0, opacity: 0 });
-    gsap.timeline({ onComplete: go, delay: Math.random() * 3 }).to(i, { opacity: .9, scale: 1, duration: .6, ease: "sine.out" }).to(i, { y: -40 - Math.random() * 40, rotation: 90, duration: 2.6, ease: "sine.inOut" }, 0).to(i, { opacity: 0, scale: .2, duration: .8, ease: "sine.in" }, 1.8); };
-  go();
-}
-
-// the wheel itself, alive, fitted to the room it has
-const comp = $("#comp"), heroWin = $("#heroWin"), frame = heroWin.querySelector("iframe"), CROP = { y: 88, h: 440 };
-function fit() { const h = $(".hero"), k = Math.min(h.clientWidth / 386, h.clientHeight / 468); comp.style.transform = `scale(${k})`; if (inGame) place(); }
-frame.style.transform = `translateY(${-CROP.y}px)`; fit(); new ResizeObserver(fit).observe($(".hero"));
-// in the game the same wheel page fills the whole window, whatever the layout around it does
-function place() {
-  const wr = heroWin.getBoundingClientRect(), kk = wr.width / 390;
-  frame.style.width = `${document.documentElement.clientWidth / kk}px`; frame.style.height = `${innerHeight / kk}px`;
-  frame.style.transform = `translate(${-wr.left / kk}px, ${-wr.top / kk}px)`;
-}
-// ENTERING THE GAME. Nothing reloads: the wheel on the home screen IS the game's wheel. It dips under the finger, then flies to
-// its place in the game with one free whirl while everything else leaves in its own way and the game's stage builds up around it.
-function openWheel() {
-  document.body.scrollTop = 0;
-  if (inGame) return;
-  const d = frame.contentDocument, w = frame.contentWindow, wrap = d && d.getElementById("wrap"), WT = w && w.lbTest, WS = WT && WT.S;
-  if (RM || !wrap || !WS) { location.href = "../index.html"; return; }
-  inGame = true; history.pushState({ game: 1 }, ""); scrollTo(0, 0);
-  const root = d.documentElement, app = $(".app"), wr0 = heroWin.getBoundingClientRect(), k0 = wr0.width / 390, CYW = WT.CY0, KW0 = WT.V.K0, old = { x: wr0.left + 195 * k0, y: wr0.top + (CYW - CROP.y) * k0 };
-  document.documentElement.classList.add("ingame"); app.classList.add("ingame");
-  place(); root.classList.add("enter"); root.classList.remove("home"); void root.clientWidth; w.dispatchEvent(new Event("resize"));
-  // where the wheel stood a moment ago, in the units of the game's own stage: it starts there and is let go
-  const sr = d.getElementById("stage").getBoundingClientRect(), s1 = sr.width / 390, kk = heroWin.getBoundingClientRect().width / 390;
-  const P = { x: (old.x / kk - (sr.left + 195 * s1)) / s1, y: (old.y / kk - (sr.top + CYW * s1)) / s1, q: k0 / (s1 * kk) * KW0 / WT.V.K0, dip: 1, turn: 0 }; // the wheel may be drawn larger in a wide window: it starts at the size it had on the home screen
-  const put = () => { const q = P.q * P.dip; wrap.style.translate = `${P.x.toFixed(2)}px ${(P.y + (CYW - 300) * (1 - q)).toFixed(2)}px`; wrap.style.scale = q.toFixed(4); };
-  put();
-  const th0 = WS.theta, q = (sel) => d.querySelector(sel), A = [], fade = (el, kf, o) => el && A.push(el.animate(kf, { fill: "backwards", ...o }));
-  const tl = gsap.timeline({ onComplete: () => {
-    wrap.style.translate = wrap.style.scale = ""; root.classList.remove("enter"); app.classList.add("gone"); gone = true;
-    frame.removeAttribute("aria-hidden"); frame.removeAttribute("tabindex"); frame.style.pointerEvents = "auto"; w.focus();
-  } });
-  window.shellEnter = { tl, A }; // for frame-by-frame checks
-  // the wheel: a dip under the finger, the flight with a soft landing, one whirl that dies out as it settles
-  tl.to(P, { dip: .93, duration: .11, ease: "power2.out", onUpdate: put }, 0)
-    .to(P, { dip: 1, duration: .62, ease: "back.out(2.6)", onUpdate: put }, .11)
-    .to(P, { x: 0, y: 0, duration: .78, ease: "expo.out", onUpdate: put }, .11)
-    .to(P, { q: 1, duration: .78, ease: "power3.out" }, .11)
-    .to(P, { turn: 1, duration: 1.25, ease: "power3.out", onUpdate: () => { WS.theta = th0 + P.turn * Math.PI * 2; } }, .08)
-    .to(WS, { ped: 1, duration: .55, ease: "back.out(1.5)" }, .5)
-    // landing: a flash of light behind the hub and sparks struck off the rim all round
-    .call(() => { WS.fx = 195; WS.fy = CYW; for (let k = 0; k < 10; k++) { const an = k * .628 + .3; WT.sparks(195 + 437 * WT.V.K0 * Math.cos(an), CYW + 437 * WT.V.K0 * Math.sin(an), 2, .45); } }, null, .56)
-    .fromTo(WS, { flash: .6 }, { flash: 0, duration: .5, ease: "power2.out" }, .56);
-  // the home screen leaves, every part in its own way
-  tl.to(".comp .fb", { x: 190, y: 90, rotation: 70, scale: .5, opacity: 0, duration: .42, ease: "back.in(1.5)" }, 0)
-    .to(".comp .rib", { y: -210, opacity: 0, duration: .4, ease: "back.in(1.7)" }, .02)
-    .to(".top", { y: -110, opacity: 0, duration: .3, ease: "power2.in" }, 0)
-    .to(".tick", { y: -150, opacity: 0, duration: .32, ease: "power2.in" }, .07)
-    .to(".offer", { y: 320, opacity: 0, duration: .42, ease: "back.in(1.3)" }, .04)
-    .to(".game", { y: 340, rotation: (i) => (i ? 7 : -7), opacity: 0, duration: .42, ease: "back.in(1.2)", stagger: .07 }, .08);
-  // the game's own stage builds up inside: light behind the wheel opens, the button springs up from below
-  fade(q(".burst"), [{ opacity: 0, scale: .45 }, { opacity: 1, scale: 1 }], { duration: 750, delay: 220, easing: "cubic-bezier(.2, .9, .3, 1)" });
-  // the start button in the middle of the wheel comes last, softly, when everything else has settled
-  fade(q(".go"), [{ opacity: 0, scale: ".5" }, { opacity: 1, scale: "1.1", offset: .65 }, { opacity: 1, scale: "1" }], { duration: 650, delay: 950, easing: "cubic-bezier(.3, .7, .3, 1)" });
-  for (const el of d.querySelectorAll("body > div:not(.screen)")) fade(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 900 });
-}
-addEventListener("resize", () => inGame && fit()); // fit() re-reads the layout and puts the game back over the whole window
-
-addEventListener("popstate", () => inGame && location.reload());
-$("#heroTap").addEventListener("click", () => (S.free || S.balance ? openWheel() : (openSheet("#shop"), shop())));
-
-let toastT = null;
-function toast(text) { const t = $("#toast"); t.textContent = text; clearTimeout(toastT); gsap.to(t, { y: -90, duration: .35, ease: "back.out(1.6)" }); toastT = setTimeout(() => gsap.to(t, { y: 0, duration: .25, ease: "power2.in" }), 2200); }
-$$(".game").forEach((b) => b.addEventListener("click", () => toast(`«${b.dataset.game}» — экран появится здесь`)));
-
-function openSheet(sel) {
-  if (open) closeSheet(); open = $(sel); $("#dim").classList.add("on");
-  gsap.fromTo(open, { yPercent: 105, autoAlpha: 1 }, { yPercent: 0, duration: RM ? .01 : .45, ease: "back.out(1.15)", overwrite: true });
-  if (MOVE) { gsap.fromTo(open.querySelector(".rib"), { scale: .3, y: 30 }, { scale: .74, y: 0, duration: .5, delay: .16, ease: "back.out(2.2)" }); gsap.fromTo(open.querySelector(".x"), { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: .4, delay: .3, ease: "back.out(2)" }); }
-}
-function closeSheet() { if (!open) return; const o = open; open = null; $("#dim").classList.remove("on"); gsap.to(o, { yPercent: 105, duration: RM ? .01 : .26, ease: "power2.in", overwrite: true, onComplete: () => gsap.set(o, { autoAlpha: 0 }) }); }
-$("#dim").addEventListener("click", closeSheet);
-$$("[data-close]").forEach((b) => b.addEventListener("click", closeSheet));
-
-function shop(pop) {
-  $("#packs").innerHTML = S.packs.map((p, i) => {
-    const k = p.n === 1 ? 1 : p.n <= 5 ? 3 : 5;
-    const stack = [...Array(k)].map((_, j) => `<img src="../art/tk_body.png" alt="" style="transform:translate(${(j - (k - 1) / 2) * 6}px,${-j * 1.2}px) rotate(${(j - (k - 1) / 2) * 9}deg)">`).join("");
-    return `<button class="pack${i === S.pick ? " on" : ""}" data-i="${i}" aria-label="${p.n}"><img class="ok" src="../art/ui_check.png" alt=""><span class="stack">${stack}</span><span class="n" data-n="×${p.n}"></span><span class="pr"><img src="../art/fx_star.png" alt=""><span data-pr="${p.stars}"></span></span></button>`;
-  }).join("");
-  $$(".pack .n").forEach((e) => put(e, e.dataset.n, "gold", { tone: { size: 20, sw: 3.5, depth: 3 } }));
-  $$(".pack [data-pr]").forEach((e) => put(e, e.dataset.pr, "price", { tone: { size: 13, sw: 2.5, depth: 2 } }));
-  $$(".pack").forEach((b) => b.addEventListener("click", () => { S.pick = +b.dataset.i; shop(true); }));
-  if (pop && MOVE) gsap.fromTo(`.pack[data-i="${S.pick}"] .stack`, { scale: 1.3, rotation: -8 }, { scale: 1, rotation: 0, duration: .55, ease: "elastic.out(1,.45)" });
-  const p = S.packs[S.pick], b = $("#payStars");
-  layerBtn(b, { bulbs: 22 });
-  put($("#payStarsTxt"), `${p.stars} ЗВЁЗД`, "btnGreen", { fit: b.offsetWidth * .6, tone: { size: 24, sw: 4, depth: 3 } });
-  put($("#payCryptoTxt"), `CRYPTOBOT · ${usd(p.usd)}`, "btnViolet", { fit: 210, tone: { size: 13, sw: 3, depth: 2 } });
-}
-const paid = () => { const p = S.packs[S.pick]; S.balance += p.n; S.free = S.free; state(); closeSheet(); toast(`Готово! Попыток: ${S.balance}`); if (MOVE) gsap.fromTo("#bal", { scale: 1.2 }, { scale: 1, duration: .6, ease: "elastic.out(1,.4)" }); };
-pressable($("#payStars")); $("#payStars").addEventListener("click", paid); $("#payCrypto").addEventListener("click", paid);
-$("#bal").addEventListener("click", () => { openSheet("#shop"); shop(); });
-// star balance: the tag counts down; a tap opens "almost enough" (for now still the funnel's own page)
-{ let left = 72 * 3600 - 7; const f = (n) => String(n).padStart(2, "0"), tick = () => { left = Math.max(0, left - 1); $("#burnt").textContent = `${f(left / 3600 | 0)}:${f(left / 60 % 60 | 0)}:${f(left % 60)}`; }; tick(); setInterval(tick, 1000);
-  $("#stars").addEventListener("click", () => { if ($("#almost")) return; const f = document.createElement("iframe"); f.id = "almost"; f.title = "Почти хватает"; f.src = `../funnel/almost.html?have=${S.stars ?? 15}`; document.body.appendChild(f); });
-  addEventListener("message", (e) => { if (e.origin === location.origin && e.data === "almost-closed") $("#almost")?.remove(); }); }
-pressable($("#offBuy"));
-$("#offer").addEventListener("click", () => { openSheet("#offerSheet"); const b = $("#offBuy"); layerBtn(b, { bulbs: 22 }); put($("#offBuyTxt"), "КУПИТЬ ВИДЕО", "btnGreen", { fit: b.offsetWidth * .62, tone: { size: 22, sw: 4, depth: 3 } }); });
-$("#offBuy").addEventListener("click", () => { closeSheet(); toast("Здесь откроется бот с покупкой видео"); });
-
-setInterval(() => { S.offer = Math.max(0, S.offer - 1); S.wait = Math.max(0, S.wait - 1); put($("#offtm"), hms(S.offer), "gold", { tone: { size: 13, sw: 2.5, depth: 2 } }); put($("#offBigTm"), hms(S.offer), "gold", { tone: { size: 19, sw: 3.5, depth: 3 } }); $("#wait").textContent = hms(S.wait); }, 1000);
-
-// the first second: the scene assembles itself from top to bottom, every part with its own entrance
-if (MOVE && !STILL) {
-  gsap.from("#ttl", { x: -30, opacity: 0, duration: .45, ease: "back.out(1.8)" });
-  gsap.from("#bal", { x: 30, opacity: 0, duration: .45, ease: "back.out(1.8)" });
-  gsap.from(".tick", { scaleX: .3, opacity: 0, duration: .45, delay: .1, ease: "back.out(1.5)" });
-  gsap.from(heroWin, { scale: .55, opacity: 0, duration: .7, delay: .15, ease: "back.out(1.5)" });
-  gsap.from(".hero .rib", { y: -40, opacity: 0, duration: .5, delay: .45, ease: "back.out(2)" });
-  gsap.from("#heroBadge", { scale: 0, duration: .45, delay: .7, ease: "back.out(2.4)" });
-  gsap.from("#offer", { y: 30, opacity: 0, duration: .45, delay: .5, ease: "back.out(1.6)" });
-  gsap.from(".game", { y: 40, opacity: 0, duration: .45, delay: .6, stagger: .08, ease: "back.out(1.6)" });
-}
-window.shell = { S, state, openSheet, closeSheet, shop };
-
-// show the screen only when the wheel inside has drawn itself too (or after 6 s, so a lost file never leaves it blank)
-{ const t0 = performance.now(), wait = () => { let ok = false; try { ok = frame.contentDocument.documentElement.classList.contains("ready"); } catch (e) { ok = true; }
-    if (ok || performance.now() - t0 > 6000) { document.body.classList.add("ready"); for (const el of $$(".app > :not(.bg):not(.rays):not(.dust)")) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: "ease-out" }); } else setTimeout(wait, 60); }; wait(); }
-</script>
+  <script src="../gsap.min.js"></script>
+  <script type="module" src="home.js"></script>
 </html>

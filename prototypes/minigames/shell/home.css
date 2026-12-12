@@ -1,0 +1,8 @@
+/* The home screen «Игры»: its styles in parts, in this order. */
+@import "home/base.css";
+@import "home/top.css";
+@import "home/hero.css";
+@import "home/scales.css";
+@import "home/badge.css";
+@import "home/offer-games.css";
+@import "home/sheets.css";
