@@ -60,36 +60,86 @@
 .rv .door .dframe {
   filter: drop-shadow(0 10px 10px rgb(var(--ink-6) / 0.6));
 }
-/* the large key: it only bobs here, the scene turns it; a band of light runs down it once */
+/* the second fan of beams turns the other way, violet */
+.rv .beams.b2 {
+  background: repeating-conic-gradient(from 8deg, rgb(var(--night-1) / 0.8) 0 5deg, rgb(var(--night-1) / 0) 5deg 30deg);
+}
+/* the ring of signs: three thin rings of light that turn behind the key and then behind the door */
+.rv .rune {
+  width: 300px;
+  height: 300px;
+  margin: -150px;
+  border-radius: 50%;
+  border: 2px dashed rgb(var(--cyan-1) / 0.9);
+  box-shadow:
+    0 0 18px 2px rgb(var(--cyan-2) / 0.6),
+    inset 0 0 18px 2px rgb(var(--cyan-2) / 0.6);
+  will-change: transform, opacity;
+}
+.rv .rune::before,
+.rv .rune::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(var(--cyan-1) / 0.6);
+}
+.rv .rune::after {
+  inset: 30px;
+  border: 3px dotted rgb(var(--night-1));
+}
+/* the large key: it only bobs here, the scene turns it; its trail is the same picture, fading */
 .rv .dkey .fl {
   animation: bob var(--t-loop7) var(--e-inout) infinite;
 }
-.rv .dkey .shn {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  -webkit-mask: url(../art/nt_key_xl.png) center / 100% 100% no-repeat;
-  mask: url(../art/nt_key_xl.png) center / 100% 100% no-repeat;
+.rv .gh {
+  will-change: transform, opacity;
 }
-.rv .dkey .shn i {
+/* sparks circle the key on a tilted ring */
+.rv .orbit {
+  width: 0;
+  height: 0;
+  will-change: transform, opacity;
+}
+.rv .orbit .turn {
   position: absolute;
-  top: -20%;
-  bottom: -20%;
   left: 0;
-  width: 20%;
-  background: linear-gradient(100deg, transparent, rgb(var(--white) / 0.75) 50%, transparent);
-  transform: translateX(-160%) skewX(-18deg);
+  top: 0;
+  width: 0;
+  height: 0;
 }
-.rv .cap1,
-.rv .cap2 {
+.rv .orbit .gt {
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  transform-origin: 50% 50%;
+  translate: calc(cos(var(--a)) * var(--r)) calc(sin(var(--a)) * var(--r));
+}
+/* mist along the bottom, two clouds drifting against each other */
+.rv .mist {
+  width: 520px;
+  left: -160px;
+  will-change: transform, opacity;
+}
+.rv .mist.m2 {
+  left: 60px;
+  width: 460px;
+}
+/* a falling star: a thin streak of light */
+.rv .sh {
+  width: 130px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(var(--white)), rgb(var(--cyan-1) / 0.7) 30%, rgb(var(--cyan-1) / 0));
+  transform-origin: 0 50%;
+}
+.rv .cap1 {
   width: 390px;
   height: 56px;
   display: flex;
   justify-content: center;
   align-items: center;
-}
-.rv .cap2 {
-  height: 20px;
 }
 .rv .fx img {
   position: absolute;

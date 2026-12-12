@@ -12,6 +12,7 @@ import { bowOut } from "./bow.js";
 import { room } from "../../room/keys.js";
 import { keyHTML } from "../../room/door.js";
 import { summary } from "./deck-end.js";
+import { preload } from "../../room/reveal.js";
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
 
@@ -217,6 +218,7 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
   return function deal() {
     if (ui.isConnected) return; // once only, even if the timeline's clock stumbles over this point twice
     tell("chest-in");
+    if (!found) preload(A); // the scene of the first key may follow: its pictures come while the player sorts the cards
     document.body.appendChild(ui);
     $(".dact", ui).appendChild(acts);
     acts.replaceChildren();
