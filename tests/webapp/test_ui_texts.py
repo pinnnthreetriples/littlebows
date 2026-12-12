@@ -20,6 +20,7 @@ OWNERS = {
     "sheet.js",
     "scenarios.js",
     "samples-edit.js",
+    "room-editor.js",
     "mock.js",
 }  # the owner's editor and the mock are Russian
 ASKED = re.compile(r"""\bTH?\(\s*'((?:[^'\\]|\\.)*)'""")
