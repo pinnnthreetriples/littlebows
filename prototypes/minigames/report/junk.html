@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Что предлагаю убрать</title>
+<style>
+:root { --bg: #150a2e; --card: #24134a; --line: #3d2670; --t2: #cbbdf0; --gold: #ffd66b; --mint: #5fe3a1; --red: #ff6b7a; }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: #fff; font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 20px 18px 90px; }
+.pg { display: none; } .pg.on { display: block; }
+.step { color: var(--gold); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+h1 { font-size: 25px; margin: 4px 0 6px; } .sub { color: var(--t2); margin: 0 0 14px; }
+img { display: block; max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+.cap { display: grid; gap: 4px; color: var(--t2); font-size: 14px; text-align: center; margin: 6px 0 14px; }
+.c5 { grid-template-columns: repeat(5, 1fr); } .c2 { grid-template-columns: repeat(2, 1fr); max-width: 526px; } .c3 { grid-template-columns: repeat(3, 1fr); max-width: 792px; }
+.keep { color: var(--mint); font-weight: 700; } .del { color: var(--red); font-weight: 700; }
+.verdict { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+.verdict b { color: var(--gold); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; } td, th { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); } th { color: var(--t2); font-weight: 600; }
+.nav { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(21, 10, 46, .94); border-top: 1px solid var(--line); padding: 10px; display: flex; justify-content: center; align-items: center; gap: 14px; }
+.nav button { font: inherit; font-weight: 700; color: #2a0e52; background: var(--gold); border: 0; border-radius: 10px; padding: 9px 18px; cursor: pointer; } .nav button:disabled { opacity: .3; } .nav span { color: var(--t2); min-width: 60px; text-align: center; }
+</style></head><body><div class="wrap">
+
+<section class="pg on">
+<div class="step">1 из 6 · плашка «Бесплатно» на главной</div>
+<h1>Пять вариантов, работает только пятый</h1>
+<p class="sub">Первые четыре — пробы, из которых ты выбрал билетик на ободе. Их код и стили до сих пор лежат в главной.</p>
+<img src="junk/badges.jpg" alt="">
+<div class="cap c5"><span class="del">1 · большой билет</span><span class="del">2 · синяя лента</span><span class="del">3 · печать</span><span class="del">4 · строка букв</span><span class="keep">5 · билетик — остаётся</span></div>
+<div class="verdict"><b>Предлагаю:</b> убрать варианты 1–4. На экране ничего не изменится.</div>
+</section>
+
+<section class="pg">
+<div class="step">2 из 6 · старый экран сундука</div>
+<h1>Сундук на подиуме с кинолентой</h1>
+<p class="sub">Ты заменил его на раскладку карточек. Старый экран открывается только со старых черновых страниц. Около 1100 строк.</p>
+<img src="junk/oldchest.jpg" alt="">
+<div class="cap c2"><span class="del">сцена «сундук выпал»</span><span class="del">подиум, кинолента, две плитки</span></div>
+<div class="verdict"><b>Предлагаю:</b> убрать оба. Если сцена «сундук выпал» слева тебе нужна — скажи, оставлю её и подключу к новым карточкам.</div>
+</section>
+
+<section class="pg">
+<div class="step">3 из 6 · черновые страницы воронки</div>
+<h1>Три служебные страницы</h1>
+<p class="sub">Игрок их не видит. Это мои рабочие страницы времён сборки воронки новичка.</p>
+<img src="junk/drafts.jpg" alt="">
+<div class="cap c3"><span class="del">оглавление со ссылками на состояния</span><span class="del">колесо-заглушка для воронки</span><span class="del">лист деталей (теперь есть витрина)</span></div>
+<div class="verdict"><b>Предлагаю:</b> убрать все три. Лист деталей заменила витрина дизайн-системы, оглавление ведёт на старые экраны.</div>
+</section>
+
+<section class="pg">
+<div class="step">4 из 6 · старые скриншоты</div>
+<h1>35 картинок прошлых показов</h1>
+<p class="sub">Сравнения «было / стало», раскадровки, варианты, которые я тебе показывал. В работе игры не участвуют. 13 МБ.</p>
+<img src="junk/shots.jpg" alt="">
+<div class="verdict"><b>Предлагаю:</b> убрать из прототипа в архив. Это история решений, а не часть игры.</div>
+</section>
+
+<section class="pg">
+<div class="step">5 из 6 · картинки из архива</div>
+<h1>40 картинок, которые игра не загружает</h1>
+<p class="sub">Уже лежат в архиве. Большинство — исходные листы, из которых я вырезал детали.</p>
+<img src="junk/art.jpg" alt="">
+<div class="verdict"><b>Предлагаю: не удалять.</b> Это исходники: если понадобится перерезать деталь, без них придётся рисовать заново. Весят всего 5 МБ. Пусть лежат в архиве.</div>
+</section>
+
+<section class="pg">
+<div class="step">6 из 6 · итог</div>
+<h1>Что удалить, что оставить</h1>
+<table>
+<tr><th>Что</th><th>Размер</th><th>Моё предложение</th></tr>
+<tr><td>Варианты плашки 1–4</td><td>код</td><td class="del">убрать</td></tr>
+<tr><td>Старый экран сундука</td><td>~1100 строк</td><td class="del">убрать</td></tr>
+<tr><td>Три черновые страницы</td><td>код</td><td class="del">убрать</td></tr>
+<tr><td>35 старых скриншотов</td><td>13 МБ</td><td class="del">в архив</td></tr>
+<tr><td>Рабочие копии помощников</td><td>~350 МБ</td><td class="del">удалить насовсем</td></tr>
+<tr><td>Четыре полные копии «до перестройки»</td><td>~240 МБ</td><td class="del">удалить насовсем — всё есть в ветке</td></tr>
+<tr><td>57 резервных копий файлов, старые черновики главной</td><td>~9 МБ</td><td class="del">удалить насовсем</td></tr>
+<tr><td>40 исходных картинок</td><td>5 МБ</td><td class="keep">оставить</td></tr>
+</table>
+<p class="sub" style="margin-top:14px">Удаление насовсем — только после твоего «да». Всё рабочее сохранено в ветке на GitHub.</p>
+</section>
+
+</div>
+<div class="nav"><button id="p">← Назад</button><span id="c"></span><button id="n">Дальше →</button></div>
+<script>
+const pg = [...document.querySelectorAll(".pg")]; let i = Math.max(0, Math.min(pg.length - 1, (+location.hash.slice(1) || 1) - 1));
+const show = () => { pg.forEach((s, k) => s.classList.toggle("on", k === i)); c.textContent = `${i + 1} / ${pg.length}`; p.disabled = i === 0; n.disabled = i === pg.length - 1; history.replaceState(null, "", `#${i + 1}`); scrollTo(0, 0); };
+p.onclick = () => { i--; show(); }; n.onclick = () => { i++; show(); }; show();
+</script></body></html>

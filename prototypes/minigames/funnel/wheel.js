@@ -71,7 +71,7 @@ const toChest = () => {
     delay: 0.2,
     ease: E.in,
     onComplete: () => {
-      location.href = "chest.html?st=drop";
+      location.href = "chest.html";
     },
   });
 };

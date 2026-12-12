@@ -9,9 +9,8 @@ import { why } from "../sheets.js";
 export const A = "../art/";
 /** The page lies inside the wheel's iframe. */
 export const FRAMED = window.parent !== window;
-/** The chest opens as a scene and unfolds into the spread of cards: inside the wheel when it asks (?st=open), on its own when no
- * other state is asked for. ?st=drop (the closed chest falls in) and ?sheet=why show the older stage screen instead. */
-export const OPEN = FRAMED ? Q.get("st") === "open" : !Q.get("st") && !Q.get("sheet");
+/** The chest opens as a scene and unfolds into the spread of cards. */
+export const OPEN = true;
 // opening in the win window: the page under the scene stays invisible until the cards are dealt, so it is not painted and its dust does not fly
 if (OPEN) document.documentElement.classList.add("cine");
 /** The welcome chest (one video only may be taken), or an ordinary one (?kind=normal). */

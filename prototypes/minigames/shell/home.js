@@ -15,8 +15,7 @@ const font = (f, n = 0) =>
 await Promise.all(["900 40px Unbounded", "800 14px Unbounded", "800 13px Manrope"].map((f) => font(f)));
 const TX = makeText(DPR),
   TX2 = makeText(Math.min(4, DPR * 2)),
-  TP = +(new URLSearchParams(location.search).get("tp") || 1),
-  BV = +(new URLSearchParams(location.search).get("b") || 5);
+  TP = +(new URLSearchParams(location.search).get("tp") || 1);
 if (STILL) {
   gsap.ticker.lagSmoothing(0);
   setInterval(() => gsap.ticker.tick(), 40);
@@ -92,42 +91,15 @@ function state() {
     free = S.free,
     text = free ? "БЕСПЛАТНО" : S.balance ? `ПОПЫТОК: ${S.balance}` : "НЕТ ПОПЫТОК";
   const on = free || S.balance > 0;
-  b.className = `fb v${BV} p${TP}`;
-  if (BV === 1) {
-    b.innerHTML =
-      '<img src="../art/tk_body.png" alt=""><i class="sh"></i><span class="t"></span><i class="gt" style="left:-6px;top:-8px"></i>' +
-      '<i class="gt" style="right:-4px;bottom:-4px;animation-delay:-1.3s"></i>';
-    put(b.querySelector(".t"), text, "gold", { fit: 118, tone: { size: 15, sw: 3, depth: 2 } });
-    b.style.filter = on ? "" : `grayscale(.7) drop-shadow(0 6px 5px ${color("ink-5", 0.5)})`;
-  }
-  if (BV === 2) {
-    if (!b.rib) {
-      b.innerHTML = '<canvas></canvas><div class="tt"></div>';
-      b.rib = makeRibbon(b.querySelector("canvas"), { DPR, tone: "rare", still: !MOVE || STILL, phase: 2 });
-      ribs.push(b.rib);
-    }
-    b.rib.ride(put(b.querySelector(".tt"), text, "title", { arc: true }));
-  }
-  if (BV === 4) {
-    b.innerHTML =
-      '<span class="tkt"><img class="b" src="../art/tk_body.png" alt=""><img class="s" src="../art/fx_star.png" alt=""></span><span class="w"></span>';
-    const r = put(b.querySelector(".w"), free ? "КРУТИ БЕСПЛАТНО" : text, "gold", { fit: 290, tone: { size: 19, sw: 3.5, depth: 3 } });
-    if (MOVE && !STILL) TX.shine(r, { delay: 1, rest: 2.6, lift: 3 });
-  }
-  if (BV === 5) {
-    b.innerHTML =
-      '<img class="b" src="../art/tk_body.png" alt=""><i class="sh"></i><span class="t"></span><img class="st" src="../art/tk_star.png" alt="">';
-    const r = TX2.row(free ? "БЕСПЛАТНО" : S.balance ? `×${S.balance}` : "НЕТ ПОПЫТОК", "gold", {
-      fit: 84,
-      tone: { size: free || !S.balance ? 13 : 24, sw: 3, depth: 2 },
-    });
-    b.querySelector(".t").replaceChildren(r.el);
-    b.style.filter = on ? "" : "grayscale(.75)";
-  }
-  if (BV === 3) {
-    b.innerHTML = '<img class="st" src="../art/rb_star.png" alt=""><span class="t"></span>';
-    put(b.querySelector(".t"), text, "gold", { fit: 78, tone: { size: 12, sw: 2.5, depth: 2 } });
-  }
+  b.className = `fb v5 p${TP}`;
+  b.innerHTML =
+    '<img class="b" src="../art/tk_body.png" alt=""><i class="sh"></i><span class="t"></span><img class="st" src="../art/tk_star.png" alt="">';
+  const r = TX2.row(free ? "БЕСПЛАТНО" : S.balance ? `×${S.balance}` : "НЕТ ПОПЫТОК", "gold", {
+    fit: 84,
+    tone: { size: free || !S.balance ? 13 : 24, sw: 3, depth: 2 },
+  });
+  b.querySelector(".t").replaceChildren(r.el);
+  b.style.filter = on ? "" : "grayscale(.75)";
 }
 state();
 

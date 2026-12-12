@@ -239,7 +239,7 @@ export function toast(text) {
 
 // ---- top bar: back, tries, star balance with its burn tag --------------------------------------------------------------
 // topbar(app, { stars, tries, burn (seconds or 0), back }) -> { el, setStars(n), addStars(n, fromEl), setTries(n), starEl }
-export function topbar(app, { stars = 0, tries = null, burn = 0, back = "index.html", stt = false } = {}) {
+export function topbar(app, { stars = 0, tries = null, burn = 0, back = "../shell/v3.html", stt = false } = {}) {
   const el = document.createElement("header");
   el.className = `top${burn ? " hasburn" : ""}`;
   const tryCap =
