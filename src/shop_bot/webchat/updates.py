@@ -23,10 +23,9 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-from shop_bot.services.identity import is_web_guest
+from shop_bot.services.identity import GUEST_NAME, is_web_guest
 
 CALLBACK_PREFIX = "web"
-GUEST_NAME = "Анон с сайта"  # a site guest has no name; texts greet them and admins see them by it
 _ids = count(1)
 
 

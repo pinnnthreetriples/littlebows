@@ -33,7 +33,7 @@ from shop_bot.services import newbie_offer
 from shop_bot.services.entities import load_entities, name_marks
 from shop_bot.services.game_discount import own
 from shop_bot.services.i18n import BASE, mark, screen_body, t, using
-from shop_bot.services.identity import is_discord
+from shop_bot.services.identity import is_discord, shown_name
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import MessengerError, send_screen
 from shop_bot.services.payables import take_off
@@ -156,7 +156,7 @@ async def discount_screen(
     percent = won.percent if won else SAMPLE
     deal = await deal_of(uow, user_id, max(percent, mine.percent if mine else 0))
     user = await uow.users.get(user_id)
-    name = user.first_name if user else ""
+    name = shown_name(user.first_name) if user else ""
     head = t(HELLO, name=name, percent=percent) if name else t(HELLO_ANON, percent=percent)
     if deal.percent > percent:
         head += "\n" + t(BIGGER, percent=deal.percent)

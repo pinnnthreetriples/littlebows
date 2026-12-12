@@ -172,6 +172,10 @@ async def test_a_custom_count_outside_the_limits_is_refused(
     assert "числом" in _replies(client)[-1]
     await client.say("51")
     assert "от 1 до 50 видео" in _replies(client)[-1]
+    await client.say("0")
+    assert "от 1 до 50 видео" in _replies(client)[-1]
+    await client.say("3")  # the input stays open after a refused number
+    assert client.text().startswith("Видео: 3\n⭐ 240 · 💲 $3")
 
 
 async def test_stars_payment_delivers_the_videos_by_itself(

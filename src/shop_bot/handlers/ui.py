@@ -6,6 +6,7 @@ from aiogram.types import CallbackQuery, Message
 
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.services import uploads
+from shop_bot.services.i18n import mark, t
 from shop_bot.services.live_screen import SLOTS, hint, take_over
 from shop_bot.services.messages import edit_by_id, has_media, input_media, preview_of, send
 from shop_bot.services.render import Rendered
@@ -13,7 +14,7 @@ from shop_bot.services.render import Rendered
 __all__ = ["MENU_NOTE", "edit_by_id", "send", "show"]
 
 # Carries the menu under the chat when the screen itself has inline buttons (an admin's edit rows).
-MENU_NOTE = "⌨️ Меню — кнопками внизу."
+MENU_NOTE = mark("⌨️ Меню — кнопками внизу.")
 
 
 async def _edit(message: Message, screen: Rendered) -> bool:
@@ -117,7 +118,7 @@ async def show(
 
 async def _menu_note(bot: Bot, chat_id: int, screen: Rendered) -> None:
     if screen.reply_keyboard is not None and screen.rows:
-        await hint(bot, chat_id, MENU_NOTE, reply_markup=screen.reply_keyboard)
+        await hint(bot, chat_id, t(MENU_NOTE), reply_markup=screen.reply_keyboard)
 
 
 async def reply_hint(message: Message, text: str, parse_mode: str | None = None) -> None:
