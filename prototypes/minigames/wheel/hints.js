@@ -11,9 +11,12 @@ import { S, V, ROOT, hand, hintEl, stageEl, TX } from "./state.js";
 // and the real hand is shifted (CSS `translate`, which sits outside its rotation and animation) so that tip lands on the ring.
 let hintTip = null,
   hintAimed = false;
-{
+// the hands are fetched after the first picture: their <img> tags wait with data-src until then
+export function loadHands() {
+  for (const i of document.querySelectorAll("img[data-src]")) i.src = i.dataset.src;
+
   const im = new Image();
-  im.src = "art/hd_hand.png";
+  im.src = "art/hd_hand.webp";
   im.decode()
     .then(() => {
       const c = document.createElement("canvas");
@@ -45,7 +48,7 @@ export function aimHint() {
   const hd = hintEl.querySelector(".hd"),
     hn = hd && hd.querySelector(".hn"),
     ring = hintEl.querySelector("u");
-  if (!hn || !ring) return;
+  if (!hn || !ring || !hn.complete || !hn.naturalWidth) return;
   hintAimed = true;
   const k = W / stageEl.getBoundingClientRect().width,
     cl = hd.cloneNode(true);

@@ -9,7 +9,8 @@ import { S, go, stageEl, TX } from "./state.js";
 import { room } from "../room/keys.js";
 import { noKeys } from "./night.js";
 
-const COST = 20;
+// the price of a spin in stars: the server's when signed in, the demo's 20 otherwise
+const COST = STATE?.tries?.price_stars ?? STATE?.spin_price ?? 20;
 // in the secret room the tries are the keys the player holds
 export const WAL = {
     tries: REAL ? tries() : NIGHT ? room.keys : +(Q.get("tr") ?? 2),

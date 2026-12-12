@@ -4,13 +4,15 @@ import { DPR } from "../ds/env.js";
 import { makeRigs } from "../ds/rigs.js";
 import { COLORS } from "./config.js";
 
-// a file that fails to arrive (busy device, dropped connection) is asked for again instead of leaving the screen empty
+// a file that fails to arrive (busy device, dropped connection) is asked for again instead of leaving the screen empty.
+// A picture is asked for as lossless WebP (the same pixels in about two thirds of the bytes); the PNG beside it is the second try.
 const img = (src, n = 0) =>
   new Promise((ok, bad) => {
-    const i = new Image();
+    const i = new Image(),
+      file = n && src.endsWith(".webp") ? src.replace(/\.webp$/, ".png") : src;
     i.onload = () => ok(i);
-    i.onerror = () => (n < 4 ? setTimeout(() => img(src, n + 1).then(ok, bad), 300 * (n + 1)) : bad(new Error(`art/${src}`)));
-    i.src = `art/${src}${n ? `?r=${n}` : ""}`;
+    i.onerror = () => (n < 4 ? setTimeout(() => img(src, n + 1).then(ok, bad), 300 * (n + 1)) : bad(new Error(`art/${file}`)));
+    i.src = `art/${file}${n ? `?r=${n}` : ""}`;
   });
 const font = (f, n = 0) =>
   document.fonts.load(f, "ЖыAb1").catch(() => (n < 3 ? new Promise((r) => setTimeout(r, 300)).then(() => font(f, n + 1)) : null));
@@ -36,7 +38,6 @@ const PARTS = [
   "pt_coin",
   "ch_box",
   "ch_lid",
-  "ch_heap",
   "ch_crown",
   "lk_body",
   "lk_shackle",
@@ -44,7 +45,6 @@ const PARTS = [
   "tk_body",
   "tk_arrow",
   "tk_star",
-  "tk_cross",
   "pp_frame",
   "pp_ruby",
   "pp_mount",
@@ -64,27 +64,33 @@ const PARTS = [
   "tks_body",
   "rb_star",
 ];
-const extra = [
-  ...PARTS.map((n) => `${n}.png`),
-  "ic_vstack.png",
-  "ic_vchest.png",
-  "ic_emptybox.png",
-  "winrays.jpg",
-  "rays_common.jpg",
-  "rays_rare.jpg",
-  "rays_epic.jpg",
-  "c0.png",
-  "c1.png",
-  "c2.png",
-  "c3.png",
-  "c4.png",
-  "c5.png",
-];
-export const [art] = await Promise.all([
-  Promise.all(names.map((n) => img(`${n}.png`))).then((l) => Object.fromEntries(l.map((i, k) => [names[k], i]))),
+// what the first picture needs besides the sprites above: the parts the prize rigs and the wheel are made of and the confetti
+const extra = [...PARTS.map((n) => `${n}.webp`), "c0.webp", "c1.webp", "c2.webp", "c3.webp", "c4.webp", "c5.webp"];
+// what only the win window needs: the rays behind the prize and the big prize pictures. Fetched after the wheel is on the screen.
+const LATE = ["winrays.jpg", "rays_common.jpg", "rays_rare.jpg", "rays_epic.jpg", "ic_vstack.webp", "ic_vchest.webp", "ic_emptybox.webp"];
+export const art = {};
+// a missing extra file is null; the sprites in `names` must all arrive or the page does not start
+const put = (list, must) =>
+  Promise.all(
+    list.map((e) =>
+      img(e).then(
+        (i) => (art[e.split(".")[0]] = i),
+        (er) => (must ? Promise.reject(er) : (art[e.split(".")[0]] = null)),
+      ),
+    ),
+  );
+// everything the first picture needs is asked for at once, not one file after another
+await Promise.all([
+  put(
+    names.map((n) => `${n}.webp`),
+    true,
+  ),
+  put(extra, false),
   font("900 40px Unbounded"),
 ]);
-for (const e of extra) art[e.split(".")[0]] = await img(e).catch(() => null);
+let later = null;
+/** Starts fetching the win window's pictures (once) and says when they are all here. Call it after the first frame; the win window waits for it. */
+export const late = () => (later ??= put(LATE, false));
 
 export const rigs = makeRigs(art, DPR);
 art.rigs = rigs;

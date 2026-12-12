@@ -2,6 +2,7 @@
 // This file only wires the parts in wheel/ together: buttons, the frame loop, the demo buttons and the URL states.
 import { gsap, Q } from "./ds/env.js";
 import { ready } from "./ds/ready.js";
+import { late } from "./wheel/art.js";
 import { sfx, pressable } from "./ds/fx.js";
 import { CX, CY0, PRIZES, REAL, randomPrize } from "./wheel/config.js";
 import { S, V, btn, go, sparks, win } from "./wheel/state.js";
@@ -11,7 +12,7 @@ import { spin } from "./wheel/spin.js";
 import { hud, prizeRes } from "./wheel/wallet.js";
 import { reopenDeck } from "./net/live.js";
 import { chestDrop, opener, lead } from "./wheel/chest.js";
-import { setupTapHint, setupSwipe } from "./wheel/hints.js";
+import { setupTapHint, setupSwipe, loadHands } from "./wheel/hints.js";
 import { setupInput } from "./wheel/input.js";
 import { tick } from "./wheel/tick.js";
 import "./wheel/night.js";
@@ -32,21 +33,27 @@ go.addEventListener("click", () => {
   spin(randomPrize());
 });
 gsap.ticker.add(tick);
-ready();
+// the first picture is up: now the win window's pictures and the hand of the hints come
+ready().then(() => {
+  late();
+  loadHands();
+});
 // a deck of videos the player left in the middle (the page was closed) opens again
 if (REAL && !Q.has("home")) reopenDeck("funnel/chest.html?kind=normal&from=shop&secret=1&st=open");
 
 // the win window of sector i on its own, without a spin (demo buttons under the stage, ?show=)
 const demo = (i) => {
   sfx.unlock();
-  win.show(
-    prizeRes(PRIZES[i]),
-    { x: CX, y: 330, s: 0.72 },
-    (act) => {
-      chestDrop();
-      if (!lead(PRIZES[i]) && act) spin(randomPrize());
-    },
-    opener(PRIZES[i]),
+  late().then(() =>
+    win.show(
+      prizeRes(PRIZES[i]),
+      { x: CX, y: 330, s: 0.72 },
+      (act) => {
+        chestDrop();
+        if (!lead(PRIZES[i]) && act) spin(randomPrize());
+      },
+      opener(PRIZES[i]),
+    ),
   );
 };
 document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", () => demo(+b.dataset.demo)));

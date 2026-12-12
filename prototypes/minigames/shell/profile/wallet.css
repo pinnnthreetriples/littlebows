@@ -23,6 +23,7 @@
   height: 58px;
 }
 .pf-rib {
+  pointer-events: none; /* the cloth is wide and lies over the back button: taps pass through it */
   position: absolute;
   left: 50%;
   top: -30px;

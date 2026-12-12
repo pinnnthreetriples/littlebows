@@ -50,14 +50,14 @@ export function discount(w, s) {
     wold.querySelector(".op").replaceChildren(o.el);
     wnew.replaceChildren(r.el);
     const aside = () => {
-      wold.style.marginLeft = `${-o.width * 0.22}px`;
+      wold.style.marginLeft = `${-o.width * 0.16}px`;
     };
     gsap.set(wold, { scale: 1, opacity: 1, x: 0 });
     wold.style.marginLeft = "0px";
-    gsap.set(bar, { scaleX: 0, rotation: -4 });
+    gsap.set(bar, { scaleX: 0, rotation: -2 });
     if (mode === 2) {
       aside();
-      gsap.set(wold, { scale: 0.78, opacity: 1 });
+      gsap.set(wold, { scale: 0.84, opacity: 1 });
       gsap.set(bar, { scaleX: 1 });
       wnew.style.display = "block";
       return;
@@ -80,7 +80,7 @@ export function discount(w, s) {
           aside();
           wnew.style.display = "block";
           const b = wold.getBoundingClientRect().left;
-          gsap.fromTo(wold, { x: (a - b) / k }, { x: 0, scale: 0.78, opacity: 1, duration: D.long1, ease: E.outStrong });
+          gsap.fromTo(wold, { x: (a - b) / k }, { x: 0, scale: 0.84, opacity: 1, duration: D.long1, ease: E.outStrong });
           TX.slam(r);
           sfx.slam();
           hap("medium");

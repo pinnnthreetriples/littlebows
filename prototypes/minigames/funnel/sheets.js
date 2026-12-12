@@ -1,16 +1,27 @@
 // Two sheets of the funnel: "almost enough" (three offers with what is left to pay) and "why do I need tries".
 import { $, $$, put, rig, rigHTML, sheet, bar, small, TX, live } from "./kit.js";
+import { STATE, ON } from "../net/live.js";
 const A = "../art/",
   star = (c = "") => `<img class="${c}" src="${A}fx_star.png" alt="">`;
-const OFFERS = {
+// the demo's own numbers, shown only when nobody is signed in (a browser, a filming script)
+const DEMO = {
   try1: { rig: "tk", name: "ПОПЫТКА", price: 20 },
   try5: { rig: "tk3", name: "5 ПОПЫТОК", price: 90, hot: true },
   video: { rig: "vid", name: "ВИДЕО", price: 60 },
 };
+// signed in: every price is the server's (STATE.tries: the price of one try and the packs). The server states no star price of a
+// video, so that offer is not shown rather than shown with an invented number.
+const real = () => {
+  const t = STATE.tries,
+    one = t.price_stars ?? STATE.spin_price,
+    five = t.packs?.find((k) => k.count === 5)?.stars ?? 5 * one;
+  return { try1: { ...DEMO.try1, price: one }, try5: { ...DEMO.try5, price: five } };
+};
 
 // order: "video" = video first, "try" = one try first; the highlighted pack of five always sits in the middle
-export function almost({ have = 15, order = "video" } = {}) {
-  const ids = order === "video" ? ["video", "try5", "try1"] : ["try1", "try5", "video"];
+export function almost({ have = ON ? (STATE.stars ?? 0) : 15, order = "video" } = {}) {
+  const OFFERS = ON ? real() : DEMO,
+    ids = (order === "video" ? ["video", "try5", "try1"] : ["try1", "try5", "video"]).filter((id) => OFFERS[id]);
   const stz = `<span class="stz"><span class="w"><img src="${A}rb_star.png" alt=""></span><i class="gt"></i></span>`;
   const el = sheet({
     title: "ПОЧТИ ХВАТАЕТ",
@@ -22,15 +33,15 @@ export function almost({ have = 15, order = "video" } = {}) {
       b = document.createElement("button");
     b.className = `ofr${o.hot ? " hot" : ""}`;
     b.setAttribute("data-in", "");
-    b.setAttribute("aria-label", `${o.name}: ${o.price} звёзд, доплатить ${o.price - have}`);
+    b.setAttribute("aria-label", `${o.name}: ${o.price} звёзд, доплатить ${Math.max(0, o.price - have)}`);
     const tag = o.hot ? '<i class="glw"></i><span class="tagb jel gold"><span class="in"></span></span>' : "",
       mid = `<span class="mid"><span class="r1"><span class="nm"></span><span class="pr"><span class="p"></span>${star()}</span></span></span>`;
     b.innerHTML = `${tag}<span class="ic">${rigHTML(o.rig, 54)}</span>${mid}<span class="pay"><span class="cap2">доплатить</span></span>`;
     put($(".nm", b), o.name, o.hot ? "gold" : "name", 12.5, { fit: Math.min(innerWidth, 430) - 272 });
     put($(".p", b), o.price, "price", 13);
     if (o.hot) put($(".tagb .in", b), "ВЫГОДНО", "btnGreen", 9.5);
-    $(".mid", b).appendChild(bar({ p: have / o.price, tn: "gold" }));
-    const pay = small(String(o.price - have), { kind: o.hot ? "jel" : "cap", size: 15, style: o.hot ? "btnGreen" : "gold" });
+    $(".mid", b).appendChild(bar({ p: Math.min(1, have / o.price), tn: "gold" }));
+    const pay = small(String(Math.max(0, o.price - have)), { kind: o.hot ? "jel" : "cap", size: 15, style: o.hot ? "btnGreen" : "gold" });
     $(".in", pay).insertAdjacentHTML("beforeend", star());
     $(".pay", b).appendChild(pay);
     $(".offs", el).appendChild(b);

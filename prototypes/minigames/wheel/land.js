@@ -7,6 +7,7 @@ import { sfx, hap } from "../ds/fx.js";
 import { CX, CY, RS, LY, STEP, SLOTS, NUM_POP, PRIZES, prizeAt, randomPrize } from "./config.js";
 import { S, LIT, wrap, btn, go, rips, sparks, win } from "./state.js";
 import { icons } from "./labels.js";
+import { late } from "./art.js";
 import { setBtn } from "./bar.js";
 import { prizeRes } from "./wallet.js";
 import { chestDrop, opener, lead } from "./chest.js";
@@ -56,7 +57,8 @@ export function land(I) {
   });
   gsap.delayedCall(won ? 0.75 : 0.7, () => {
     S.taken = won; // the prize leaves its sector for the window: the sector must not keep a copy
-    win.show(prizeRes(p), { x: px, y: py, s: 0.72 * (1 + S.pop), rot: a }, (act) => back(p, act), opener(p));
+    // the window's own pictures are fetched after the first frame; a spin lasts long enough for them, but the window never opens without them
+    late().then(() => win.show(prizeRes(p), { x: px, y: py, s: 0.72 * (1 + S.pop), rot: a }, (act) => back(p, act), opener(p)));
   });
 }
 
@@ -71,11 +73,10 @@ function back(p, act) {
   S.mode = "idle";
   S.phase = "return";
   gsap.to(wrap, { opacity: 1, duration: D.long2, ease: E.out, overwrite: "auto" });
-  // the button is ready at once: it says КРУТИТЬ and comes back while the wheel is still moving out; a press during the return is kept
+  // the bar is ready at once: it says КРУТИТЬ; a press during the return is kept
   setBtn("КРУТИТЬ", "idle");
   gsap.killTweensOf(btn, "opacity");
   gsap.set(btn, { clearProps: "opacity" });
-  gsap.delayedCall(0.45, () => go.classList.remove("out"));
   gsap.to(S, { dim: 0, glow: 0, pop: 0, duration: D.medium4, ease: E.in });
   // the wheel comes back to rest with the nearest sector upright, and the idle sway starts from there
   gsap.to(S, { theta: Math.round(S.theta / STEP) * STEP, duration: D.xlong3, ease: E.inOut });
@@ -83,7 +84,13 @@ function back(p, act) {
     z: 0,
     duration: REDUCED ? 0.35 : 0.8,
     ease: REDUCED ? E.wave : E.inOut,
+    // the start dome sits in the middle of the wheel at rest: it comes back only once the camera is out (while the wheel is still
+    // zoomed the dome would stand on the prize under the pointer), and never after a new spin has begun
+    onUpdate: function () {
+      if (S.phase === "return" && S.z < 0.1) go.classList.remove("out");
+    },
     onComplete: () => {
+      if (S.phase === "return") go.classList.remove("out");
       S.win = null;
       S.spinning = false;
       S.phase = "";
