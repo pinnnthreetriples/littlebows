@@ -6,7 +6,7 @@ import { gsap, Q, REDUCED } from "../ds/env.js";
 import { pressable } from "../ds/fx.js";
 import { NIGHT } from "./config.js";
 import { stageEl } from "./state.js";
-import { makePortal } from "../room/portal.js";
+import { leavePortal } from "../room/portal.js";
 
 const el = (tag, cls, html = "") => {
   const e = document.createElement(tag);
@@ -107,22 +107,18 @@ function back() {
   b.addEventListener("click", leave);
   document.body.appendChild(b);
 }
-// the player has come through the door (?arrive): the passage of light that ended the door's scene is here from the first
-// frame; once the room is ready the light sinks into the heart of the wheel and the room shows around it.
-// The stage itself is never moved here: its place and size on a phone are its own transform
+// the player has come through the door (?arrive): the passage of light that ended the door's scene is in the page's own
+// markup, so it runs from the first frame; once the room is ready its light sinks into the heart of the wheel and the room
+// shows around it. The stage itself is never moved here: its place and size on a phone are its own transform
 function arrive() {
-  const root = document.documentElement,
-    portal = makePortal("art/"),
-    sink = portal.leave();
-  document.body.appendChild(portal.el);
-  root.classList.add("through");
+  const root = document.documentElement;
   const land = () => {
     const r = document.getElementById("wrap").getBoundingClientRect();
-    sink(r.left + r.width / 2, r.top + r.height / 2);
-    gsap.from(".hud, .ntback", { opacity: 0, duration: D.long1, delay: 0.9, stagger: 0.08, clearProps: "opacity" });
+    leavePortal(r.left + r.width / 2, r.top + r.height / 2);
+    if (!REDUCED) gsap.from(".hud, .ntback", { opacity: 0, duration: D.long1, delay: 0.9, stagger: 0.08, clearProps: "opacity" });
   };
   // the room draws its first frames under the light; only then does the light let go, so the two never fight for the phone
-  const soon = () => gsap.delayedCall(0.25, land);
+  const soon = () => gsap.delayedCall(0.3, land);
   if (root.classList.contains("ready")) return soon();
   const seen = new MutationObserver(() => {
     if (!root.classList.contains("ready")) return;
@@ -134,5 +130,5 @@ function arrive() {
 if (NIGHT) {
   sky();
   back();
-  if (Q.has("arrive") && !REDUCED) arrive();
+  if (Q.has("arrive")) arrive();
 }

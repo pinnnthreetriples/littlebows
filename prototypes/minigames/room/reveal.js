@@ -278,9 +278,9 @@ export function reveal({ a, from, put, onDone }) {
     .to(halo, { opacity: 0, duration: D.medium3, ease: E.in }, "open+=0.5")
     .add(() => sfx.win(2), "open+=0.6");
   // 7. the light of the room grows out of the doorway into a passage of hoops and stars; the room's page begins with the same picture
-  const portal = makePortal(a);
+  const portal = makePortal();
   document.body.appendChild(portal.el);
-  portal.enter(tl, "open+=0.3", (left + hole.x) * k, hole.y * k);
+  portal.enter(tl, "open+=0.3");
   // once the passage covers the scene, the scene under it is put away so the phone draws the passage alone
   tl.add(() => {
     gsap.killTweensOf([beams, beams2, rune, q(".turn"), q(".m1"), q(".m2")]);

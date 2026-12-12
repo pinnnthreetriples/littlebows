@@ -198,26 +198,9 @@ html.night .haze {
     transform: translateX(12px);
   }
 }
-/* the player has come through the door (?arrive): until the page's own script puts the passage up (room/portal.js), the
-   loading screen is the light the passage is made of; then the passage itself covers the page */
-html.arrive::before {
-  background: radial-gradient(
-    circle farthest-corner at 50% 46%,
-    rgb(var(--white)),
-    rgb(var(--cyan-1)) 16%,
-    rgb(var(--cyan-2)) 36%,
-    rgb(var(--night-1)) 62%,
-    rgb(var(--night-2)) 92%
-  );
-  transition:
-    opacity var(--t-xlong3) var(--e-out),
-    visibility 0s var(--t-xlong3);
-}
-html.arrive.through::before {
-  opacity: 0;
-  visibility: hidden;
-  transition: none;
-}
+/* the player has come through the door (?arrive): no loading screen — the page's own passage of light (room/portal.css)
+   covers it until the room is ready */
+html.arrive::before,
 html.arrive::after {
   content: none;
 }

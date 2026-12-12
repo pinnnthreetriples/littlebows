@@ -31,7 +31,7 @@ function enter() {
   const r = small.querySelector(".door").getBoundingClientRect(),
     k = Math.min(1.25, innerWidth / 390, innerHeight / 700) * 1.08,
     go = el("div", "sgo", '<i class="sky"></i>'),
-    portal = makePortal(A),
+    portal = makePortal(),
     door = makeDoor(A),
     // the door is moved by the middle of its doorway (150, 232 in its own box), so it grows and rushes past around that point
     at = (x, y) => ({ x: x - 150, y: y - 232 });
@@ -45,7 +45,7 @@ function enter() {
     .to(door, { ...at(innerWidth / 2, innerHeight * 0.5 + 30 * k), scale: k, duration: D.long3, ease: E.pop }, 0)
     .fromTo(door.querySelector(".dhole i"), { scale: 1 }, { scale: 2.6, opacity: 1, duration: D.medium3, ease: E.out }, 0.3);
   swing(tl, door, 0.45).to(door, { scale: k * 4.4, opacity: 0, duration: D.xlong1, ease: E.in }, "open+=0.4");
-  portal.enter(tl, "open+=0.25", innerWidth / 2, innerHeight * 0.5 + 30 * k);
+  portal.enter(tl, "open+=0.25");
   tl.add(() => (go.style.display = "none"), "open+=1.45");
 }
 // no key: the door is tried, it shakes, and the sheet says where keys come from

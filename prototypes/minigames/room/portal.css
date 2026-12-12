@@ -1,6 +1,7 @@
-/* THE PASSAGE INTO THE SECRET ROOM (room/portal.js): the light of the room, hoops of violet light that rush past the player
-   and gold stars that streak by. The same picture ends the scene at the door and begins the room, so the two pages meet
-   without a seam. */
+/* THE PASSAGE INTO THE SECRET ROOM (room/portal.js): the light of the room with its rays, hoops of light that rush past
+   the player and gold stars that streak by. Nothing here is larger than the screen, so a phone draws it without effort. The same picture ends the scene at the door and begins the room.
+   Everything here moves by transform and opacity in CSS alone, so the browser keeps it running smoothly while the room's
+   page is being fetched and its scripts start: scripts only switch the classes .on .full .out. */
 .ptl {
   position: fixed;
   inset: 0;
@@ -8,64 +9,137 @@
   overflow: hidden;
   pointer-events: none;
   opacity: 0;
+  transition: opacity var(--t-medium1) var(--e-out);
 }
-.ptl > * {
+.ptl.on {
+  opacity: 1;
+}
+/* the copy the room's page carries: there only for a player who came through the door, and whole from the first frame */
+.ptl.here {
+  display: none;
+  opacity: 1;
+}
+html.arrive .ptl.here {
+  display: block;
+}
+/* the light of the room and its rays: one still picture the size of the screen, it only fades in and out */
+.ptl .bg {
   position: absolute;
-  left: 0;
-  top: 0;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, rgb(var(--night-2) / 0) 0, rgb(var(--night-2) / 0) 22%, rgb(var(--night-2)) 78%),
+    repeating-conic-gradient(from 0deg at 50% 48%, rgb(var(--white) / 0.3) 0 4deg, rgb(var(--white) / 0) 4deg 20deg),
+    radial-gradient(circle at 50% 48%, rgb(var(--white)) 0, rgb(var(--cyan-1)) 9%, rgb(var(--cyan-2)) 24%, rgb(var(--night-1)) 52%);
+  opacity: 0;
+  transition: opacity var(--t-long1) var(--e-in);
 }
-/* the light: a disc far larger than the screen; grown, it is everything, shrunk into a point it lets the room show */
-.ptl .core {
-  width: var(--s);
-  height: var(--s);
-  margin: calc(var(--s) / -2);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgb(var(--white)) 0,
-    rgb(var(--cyan-1)) 5%,
-    rgb(var(--cyan-2)) 11%,
-    rgb(var(--night-1)) 19%,
-    rgb(var(--night-2)) 28%,
-    rgb(var(--night-2)) 33%,
-    rgb(var(--night-2) / 0) 36%
-  );
-  will-change: transform;
+.ptl.full .bg,
+.ptl.here .bg {
+  opacity: 1;
 }
-/* the walls of the passage: rays of light that turn around the far point */
-.ptl .swirl {
-  width: var(--w);
-  height: var(--w);
-  margin: calc(var(--w) / -2);
-  border-radius: 50%;
-  background: repeating-conic-gradient(rgb(var(--white) / 0.34) 0 4deg, rgb(var(--white) / 0) 4deg 20deg);
-  will-change: transform, opacity;
-}
-.ptl .hoops,
-.ptl .streaks {
+/* everything else hangs on one point: the far end of the passage; on leaving, it moves onto the heart of the wheel */
+.ptl .far {
+  position: absolute;
+  left: 50%;
+  top: 48%;
   width: 0;
   height: 0;
+  transform: translate(var(--tx, 0), var(--ty, 0));
+  transition: transform var(--t-xlong2) var(--e-inout);
 }
-.ptl .hoops i {
+.ptl .far > *,
+.ptl .far > * > * {
   position: absolute;
-  left: -100px;
-  top: -100px;
-  width: 200px;
-  height: 200px;
+}
+/* the glow at the far end: it swells as the player goes in and sinks into the wheel on arrival */
+.ptl .core {
+  width: 70vmin;
+  height: 70vmin;
+  margin: -35vmin;
   border-radius: 50%;
-  border: 7px solid rgb(var(--cyan-1));
-  opacity: 0;
+  background: radial-gradient(circle, rgb(var(--white)) 0, rgb(var(--white) / 0.7) 22%, rgb(var(--cyan-1) / 0) 68%);
+  transform: scale(0.1);
+  transition:
+    transform var(--t-xlong1) var(--e-in),
+    opacity var(--t-long1) var(--e-in) var(--t-long1);
   will-change: transform, opacity;
 }
-.ptl .hoops i:nth-child(2n) {
+.ptl.full .core,
+.ptl.here .core {
+  transform: scale(1);
+}
+/* hoops come one after another out of the far point and rush past */
+.ptl .hoop {
+  width: 112vmin;
+  height: 112vmin;
+  margin: -56vmin;
+  border-radius: 50%;
+  border: 2.4vmin solid rgb(var(--cyan-1));
+  opacity: 0;
+  animation: portal-hoop var(--t-loop1) var(--e-in) infinite;
+  animation-delay: calc(var(--t-loop1) * var(--i) / -3);
+  will-change: transform, opacity;
+}
+.ptl .hoop:nth-child(2n) {
   border-color: rgb(var(--gold-3));
-  border-width: 4px;
+  border-width: 1.4vmin;
 }
-.ptl .streaks img {
-  position: absolute;
-  left: -15px;
-  top: -15px;
+/* stars streak outwards from the far point and grow: each along its own direction --a */
+.ptl .star {
   width: 30px;
+  height: 30px;
+  margin: -15px;
+  background: url(../art/fx_star.png) center / contain no-repeat;
   opacity: 0;
+  animation: portal-star var(--t-xlong4) var(--e-in) infinite;
+  animation-delay: calc(var(--t-xlong4) * var(--i) / -12);
   will-change: transform, opacity;
+}
+/* leaving: the picture of light melts, the glow sinks into the point, hoops and stars fade */
+.ptl.out .bg {
+  opacity: 0;
+  transition: opacity var(--t-xlong1) var(--e-inout);
+}
+.ptl.out .core {
+  transform: scale(0.1);
+  opacity: 0;
+  transition:
+    transform var(--t-xlong2) var(--e-inout),
+    opacity var(--t-medium3) var(--e-in) var(--t-long3);
+}
+.ptl.out .hoops,
+.ptl.out .stars {
+  opacity: 0;
+  transition: opacity var(--t-long1) var(--e-in);
+}
+@keyframes portal-hoop {
+  0% {
+    transform: scale(0.03);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@keyframes portal-star {
+  0% {
+    transform: rotate(var(--a)) translateX(0) scale(0.15);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateX(62vmax) scale(2.2);
+    opacity: 0;
+  }
 }
