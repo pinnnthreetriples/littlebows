@@ -23,6 +23,7 @@ from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 
 STALE = mark("Эта кнопка устарела. Нажмите /start.")
 MAX_DATA = 64  # Telegram's limit for a button's data
+MAX_ID = 2**63  # a message's number is a signed 64-bit integer in the store
 
 
 async def _json(request: web.Request) -> dict[str, Any]:
@@ -142,7 +143,8 @@ async def _answered(request: web.Request, ops: list) -> web.Response:
 
 def _too_often(request: web.Request) -> web.Response | None:
     """The refusal for a user who sends or presses more than a person would."""
-    if request.app[ACTIONS].allow(str(request[WHO].id)):
+    who = request[WHO]
+    if request.app[ACTIONS].act(who.id, address(request), guest=is_web_guest(who.id)):
         return None
     with using(request[WHO].language_code or guess(None)):
         return refusal(429, "slow", t(TOO_OFTEN))
@@ -163,7 +165,9 @@ async def press(request: web.Request) -> web.Response:
     body = await _json(request)
     data = str(body.get("data") or "")[:MAX_DATA]
     message_id = body.get("id")
-    if not isinstance(message_id, int):
+    if isinstance(message_id, bool) or not isinstance(message_id, int):
+        return refusal(400, "bad")
+    if not 0 < message_id < MAX_ID:
         return refusal(400, "bad")
     ops = await request.app[DRIVER].press(request[WHO], message_id, data)
     if ops is None:
@@ -187,6 +191,7 @@ async def log_out_all(request: web.Request) -> web.Response:
         uow = Uow(session)
         await web_access.log_out_all(uow, request[WHO].id)
         await uow.commit()
+    await request.app[CHAT].hub.drop(request[WHO].id)  # the open pages end with their sessions
     return web.json_response({})
 
 
