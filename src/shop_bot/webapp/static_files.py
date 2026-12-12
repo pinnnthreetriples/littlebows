@@ -18,7 +18,8 @@ PRIVATE = (
     "js/mock.js",
 )
 NO_STORE = ("/api/", "/owner/", "/auth/", "/w/api/")
-LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/")
+# "/proto/" is the test stand's new Mini App: every deploy puts it into a folder named by its commit.
+LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/", "/proto/")
 # An emoji's picture (custom or animated) never changes and is the same for everyone.
 LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.
