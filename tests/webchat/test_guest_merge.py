@@ -194,3 +194,60 @@ async def test_a_third_guest_is_not_moved_and_the_bot_says_so(
     said = [getattr(call, "text", "") or "" for call in calls[seen:]]
     refusal = WEB_SCREENS["web_not_moved"]["text"]
     assert any(refusal in line for line in said), said
+
+
+async def _merge_alone(maker: async_sessionmaker, guest_id: int, user_id: int) -> Merged:
+    """One `/start web_…` as the bot runs it: its own session, committed at the end."""
+    async with maker() as session:
+        uow = Uow(session)
+        merged = await web_guests.merge(uow, guest_id, user_id)
+        await uow.commit()
+        return merged
+
+
+async def test_links_opened_at_once_still_move_only_two_guests(
+    migrated: async_sessionmaker,
+) -> None:
+    async with migrated() as session:
+        uow = Uow(session)
+        guests = [await web_guests.new_guest(uow) for _ in range(5)]
+        uow.add(User(id=TG, first_name="Таня"))
+        await uow.commit()
+
+    merged = await asyncio.wait_for(
+        asyncio.gather(*(_merge_alone(migrated, guest, TG) for guest in guests)), 30
+    )
+
+    assert merged.count(Merged.MOVED) == web_guests.MAX_GUESTS
+    assert merged.count(Merged.FULL) == len(guests) - web_guests.MAX_GUESTS
+    async with migrated() as session:
+        assert await Uow(session).web_chat.guests_merged_into(TG) == web_guests.MAX_GUESTS
+
+
+async def test_a_guest_opened_by_two_accounts_at_once_gives_its_tries_once(
+    migrated: async_sessionmaker,
+) -> None:
+    other = TG + 1
+    async with migrated() as session:
+        uow = Uow(session)
+        guest_id = await web_guests.new_guest(uow)
+        guest = await uow.users.get(guest_id)
+        assert guest is not None
+        guest.bonus_tries, guest.game_tries = 3, 2
+        uow.add(User(id=TG, first_name="Таня"))
+        uow.add(User(id=other, first_name="Оля"))
+        await uow.commit()
+
+    merged = await asyncio.wait_for(
+        asyncio.gather(
+            _merge_alone(migrated, guest_id, TG), _merge_alone(migrated, guest_id, other)
+        ),
+        30,
+    )
+
+    assert sorted(found.value for found in merged) == ["moved", "nothing"]
+    async with migrated() as session:
+        users = [await session.get(User, user_id) for user_id in (TG, other)]
+        assert sum(user.bonus_tries or 0 for user in users if user) == 3
+        assert sum(user.game_tries or 0 for user in users if user) == 2
+        assert await session.get(User, guest_id) is None

@@ -80,6 +80,9 @@ async def friendly_404(request: web.Request, handler) -> web.StreamResponse:
 async def asset(request: web.Request) -> web.FileResponse:
     root = STATIC.resolve()
     path = (root / request.match_info["name"]).resolve()
+    # Only this version's: after a rollback an older page's address must not keep newer files.
+    if request.match_info["version"] != VERSION:
+        raise web.HTTPNotFound
     if not path.is_relative_to(root) or path.suffix == ".html" or not path.is_file():
         raise web.HTTPNotFound
     return file_response(path)
