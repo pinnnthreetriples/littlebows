@@ -124,7 +124,6 @@ async def on_count_text(message: Message, **data: object) -> None:
 @view(CONFIRM)
 async def confirm_view(ctx: Ctx) -> Rendered:
     """`ctx.arg` is the count: the common payment screen for that many videos."""
-    await ctx.state.set_state(None)
     return await pay_screen(ctx, SOURCE, ctx.arg)
 
 

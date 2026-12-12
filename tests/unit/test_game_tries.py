@@ -43,7 +43,7 @@ async def _tries(uow: Uow) -> int:
 
 
 def test_tries_are_a_payable_kind_with_the_promo_scope() -> None:
-    assert KINDS[KEY].key == "game_tries" and KINDS[KEY].back == "games"
+    assert KINDS[KEY].key == "game_tries" and KINDS[KEY].back == "tries"
     assert PACKS == (1, 5, 10)
 
 

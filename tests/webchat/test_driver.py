@@ -77,3 +77,14 @@ async def test_a_site_guest_is_called_anon_from_the_site(web: Web) -> None:
     texts = [op["body"]["text"] for op in _messages(after)]
     assert any(text.startswith("👋 Привет, Анон с сайта!") for text in texts), texts
     assert not any("·" in text for text in texts), texts
+
+
+async def test_a_site_guest_reads_their_name_and_the_menu_note_in_their_language(web: Web) -> None:
+    guest = person(GUEST_MIN + 8, "", None, "en")
+    ops = await web.driver.say(guest, "/start")
+    message_id, data = _button(ops, "🇬🇧 English")
+    after = await web.driver.press(guest, message_id, data) or []
+    texts = [op["body"]["text"] for op in _messages(after)]
+    assert any(text.startswith("👋 Hi, Anon from the site!") for text in texts), texts
+    assert "⌨️ Menu — use the buttons below." in texts, texts
+    assert not any("Анон" in text or "Меню" in text for text in texts), texts

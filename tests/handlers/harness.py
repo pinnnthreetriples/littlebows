@@ -51,9 +51,9 @@ def _is_screen_call(method: TelegramMethod[Any]) -> bool:
 
 
 def _is_menu_note(method: TelegramMethod[Any]) -> bool:
-    """The note that carries the menu under an admin's edit rows is not the screen tests look at."""
-    markup = getattr(method, "reply_markup", None)
-    return isinstance(markup, ReplyKeyboardMarkup) and getattr(method, "text", None) == MENU_NOTE
+    """The menu's note under an admin's edit rows («⌨️ …» in any language) is not the screen."""
+    markup, text = getattr(method, "reply_markup", None), str(getattr(method, "text", None))
+    return isinstance(markup, ReplyKeyboardMarkup) and text.startswith(MENU_NOTE[:2])
 
 
 class RecordingSession(BaseSession):
