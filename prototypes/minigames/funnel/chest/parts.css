@@ -1,0 +1,138 @@
+/* Parts the chest page keeps under the spread of cards: the page frame, the chest at the top, the action row. */
+/* ?st=drop: the closed chest has just dropped: dark room, rays, the chest, one button. */
+/* the chest has just dropped: dark room, rays, the closed chest, one button */
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-screen);
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+.drop .dark {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 90% 60% at 50% 42%, rgb(var(--red-10)) 0, rgb(var(--ink-6)) 100%);
+}
+.drop .ry {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 900px;
+  height: 900px;
+  translate: -50% -50%;
+  mix-blend-mode: screen;
+  background: url(../../art/winrays.jpg) center / contain no-repeat;
+  -webkit-mask: radial-gradient(circle, rgb(var(--black)) 30%, transparent 68%);
+  mask: radial-gradient(circle, rgb(var(--black)) 30%, transparent 68%);
+  animation: spin 50s linear infinite;
+}
+.drop .shd {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220px;
+  height: 40px;
+  margin: 92px 0 0 -110px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--ink-6) / 0.7), rgb(var(--ink-6) / 0));
+}
+.drop .cw {
+  position: relative;
+  will-change: transform;
+}
+.drop .fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.drop .fx img {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* The stage screen: the spark layer, the stage with its beam, motes and pedestal, and the large card on it. */
+/* ==== the chest screen as a stage (v2) ============================================================================== */
+.app.v2 {
+  gap: 6px;
+  margin: 0 auto;
+}
+.app.v2 > .rib {
+  zoom: 0.66;
+  margin: -62px 0 -118px;
+  z-index: 4;
+}
+.app.v2 .chd.sm {
+  margin-top: 62px;
+  z-index: 3;
+}
+.fxl {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+  overflow: hidden;
+}
+.fxl img {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.fxl .tkf {
+  width: 100px;
+  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.6)) drop-shadow(0 0 12px rgb(var(--gold-6) / 0.9));
+}
+/* the beam from the chest: two cones that breathe out of step, motes rise in it */
+/* the pedestal: its top glows, rings of light run off it when a card lands */
+/* the card */
+
+/* The stage screen's strip of film: one frame for every video of the chest. */
+/* the strip of film */
+
+/* The row of buttons under the cards: the stage's two tiles, its plate and next button. */
+/* the choice */
+.acts3.wait {
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity var(--t-medium1);
+}
+.acts3 {
+  flex: none;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding-bottom: 4px;
+  z-index: 2;
+}
+.duo {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+.acts3 .main {
+  width: min(100%, 270px);
+  margin: -8px 0 -10px;
+}
+
+/* The large card of the stage, drawn anew, and the light behind a card in focus. */
+/* the card, drawn anew: a bright picture in a gold frame, the clapper stands out of it, the name rides a ribbon under it */
+/* the light behind the card in focus */
+.kray {
+  position: absolute;
+  left: -330px;
+  top: -330px;
+  width: 660px;
+  height: 660px;
+  background: url(../../art/winrays.jpg) center / contain no-repeat;
+  mix-blend-mode: screen;
+  -webkit-mask: radial-gradient(circle, rgb(var(--black)) 25%, transparent 68%);
+  mask: radial-gradient(circle, rgb(var(--black)) 25%, transparent 68%);
+  pointer-events: none;
+  opacity: 0;
+}

@@ -115,17 +115,6 @@
     scale: 0.96;
   }
 }
-@keyframes home-seal {
-  0%,
-  100% {
-    rotate: 9deg;
-    scale: 1;
-  }
-  50% {
-    rotate: 14deg;
-    scale: 1.07;
-  }
-}
 .comp .rib {
   position: absolute;
   left: 14px;
