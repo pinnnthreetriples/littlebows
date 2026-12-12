@@ -1,21 +1,48 @@
 # Remove CSS rules that never matched an element in any recorded run (cov/*.cov.json, made by cov.mjs).
-# usage: python dstool/prune.py <list-run> <glob of css files, relative to proto-arc> [--go]
+# usage: python dstool/prune.py <glob of css files, relative to proto-arc> [--all] [--show] [--go]
 import sys, json, glob, io, re, os
 
 R = "proto-arc/"
 BASE = "http://127.0.0.1:8745/"
 GO = "--go" in sys.argv
-listrun, pat = sys.argv[1], sys.argv[2]
+pat = sys.argv[1]
+ALL = "--all" in sys.argv  # also remove rules whose classes are mentioned in the code but never matched
+SHOW = "--show" in sys.argv
 
-used = set()
-for f in glob.glob("cov/*.cov.json"):
+used, om = set(), {}
+for f in glob.glob("cov/*.cov.json") + glob.glob("cov2/*.cov.json"):
     try:
-        used |= set(json.load(open(f, encoding="utf-8")).get("used", []))
+        d = json.load(open(f, encoding="utf-8"))
     except Exception as e:
         print("skip", f, e)
-om = {}
-for href, sel in json.load(open(f"cov/{listrun}.cov.json", encoding="utf-8"))["all"]:
-    om.setdefault(href, []).append(sel)
+        continue
+    used |= set(d.get("used", []))
+    one = {}
+    for href, sel in d.get("all", []):
+        one.setdefault(href, []).append(sel)
+    for h, v in one.items():
+        om.setdefault(h, v)
+
+# every word the scripts and pages mention: a class that is not among them can never be put on an element
+code = ""
+for f in glob.glob(R + "**/*.js", recursive=True) + glob.glob(R + "**/*.html", recursive=True):
+    if "gsap.min" in f or "report" in f or "redesign" in f or "plan" in f:
+        continue
+    code += io.open(f, encoding="utf-8").read() + "\n"
+words = set(re.findall(r"[A-Za-z_][\w-]*", code))
+for w in list(words):
+    words.update(w.split("-"))
+
+
+def mentioned(part):
+    for c in re.findall(r"[.#]([A-Za-z_][\w-]*)", part):
+        if c in words:
+            continue
+        m = re.match(r"^(.*?)(\d+)$", c)
+        if m and (m.group(1) + "${") in code:
+            continue
+        return False
+    return True
 
 
 def split(t):
@@ -96,10 +123,15 @@ for path in sorted(glob.glob(R + pat)):
                     kept += 1
                 continue
             cs = split(sels[k])
+            assert k < len(sels), path
             src = split(pre)
             assert len(cs) == len(src), (path, pre, sels[k])
             k += 1
-            keep = [p for p, c in zip(src, cs) if c in used]
+            keep = [p for p, c in zip(src, cs) if c in used or (not ALL and mentioned(c))]
+            if SHOW:
+                for p, c in zip(src, cs):
+                    if c not in used:
+                        print("   ", "DEAD " if not mentioned(c) else "quiet", c)
             if len(keep) == len(src):
                 kept += 1
             elif keep:
@@ -110,7 +142,8 @@ for path in sorted(glob.glob(R + pat)):
         return kept
 
     walk(0, len(s))
-    assert k == len(sels), (path, k, len(sels))
+    assert len(sels) % max(k, 1) == 0 or k == len(sels), (path, k, len(sels))
+    sels = sels[:k]
     n_dead = sum(1 for e in edits if e[2] == "")
     total += len(sels)
     dead += n_dead

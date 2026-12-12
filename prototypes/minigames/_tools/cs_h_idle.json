@@ -1,0 +1,1 @@
+[{"ms": 6000}, {"do": "scrollTo(0,400);document.querySelector('.app')&&(document.querySelector('.app').scrollTop=600);1", "ms": 3000}, {"do": "(()=>{const b=document.querySelector('.game'); if(b) b.click(); return !!b})()", "ms": 2500}, {"do": "document.querySelectorAll('.game')[1].click()", "ms": 3500, "name": "e"}]

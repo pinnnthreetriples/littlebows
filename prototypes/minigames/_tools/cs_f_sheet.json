@@ -1,0 +1,1 @@
+[{"ms": 6000}, {"do": "(()=>{const b=[...document.querySelectorAll('.sheet button, .sheet .lb, .sheet .row, .sheet .x')];b.forEach((x,i)=>setTimeout(()=>x.click(),i*600));return b.length})()", "ms": 5000, "name": "e"}]

@@ -133,14 +133,6 @@
   width: min(100%, 290px);
   margin-top: 6px;
 }
-.res .lnk {
-  margin-top: 2px;
-  padding: 8px 18px;
-  font: 700 13.5px/1 Manrope;
-  color: rgb(var(--white) / 0.85);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 .res .cf {
   position: absolute;
   inset: 0;

@@ -1,0 +1,1 @@
+[{"ms": 3500}, {"do": "(()=>{const b=document.querySelector('#go')||document.querySelector('.go');b.click();return b.className})()", "ms": 9000}, {"do": "[...document.querySelectorAll('.sheet button, .sheet .x, iframe')].length", "ms": 3000, "name": "e"}]

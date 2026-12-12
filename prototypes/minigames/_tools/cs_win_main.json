@@ -1,0 +1,1 @@
+[{"when": "document.querySelector('.win')", "ms": 5000}, {"do": "document.querySelector('.wb').click()", "ms": 7000, "name": "e"}]

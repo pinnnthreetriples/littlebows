@@ -1,0 +1,1 @@
+[{"ms": 5000}, {"do": "(()=>{const b=document.querySelector('#heroTap'); if(b) b.click(); return !!b})()", "ms": 9000}, {"do": "history.back()", "ms": 4000, "name": "e"}]

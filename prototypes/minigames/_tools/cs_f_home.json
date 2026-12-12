@@ -1,0 +1,1 @@
+[{"ms": 6000}, {"do": "(()=>{const c=document.querySelector('.cap');c&&c.click();return 1})()", "ms": 4000}, {"do": "(()=>{const b=[...document.querySelectorAll('.sheet button, .sheet .lb, .sheet .x')];b.forEach((x,i)=>setTimeout(()=>x.click(),i*600));return b.length})()", "ms": 4000, "name": "e"}]

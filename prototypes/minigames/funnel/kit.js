@@ -40,7 +40,6 @@ export function put(el, text, style = "gold", size = 20, opts = {}) {
   return r;
 }
 export const hms = (s) => [s / 3600, (s / 60) % 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, "0")).join(":");
-export const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
 // a clock that runs: el shows hh:mm:ss in our letters and counts down every second
 const clocks = [];
 export function clock(el, secs, size = 13, style = "gold") {
