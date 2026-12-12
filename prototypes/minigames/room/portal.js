@@ -4,6 +4,9 @@
 import { D, E } from "../ds/tokens.js";
 import { gsap } from "../ds/env.js";
 
+const CS = 8, // how many times the light is grown from its drawn size
+  SW = 4; // and the rays
+
 /** a = the path to the art folder. Returns the passage: its element, enter() for the door's side, leave() for the room's. */
 export function makePortal(a) {
   const el = document.createElement("div"),
@@ -14,8 +17,9 @@ export function makePortal(a) {
   let stars = "";
   for (let i = 0; i < 22; i++) stars += `<img src="${a}fx_star.png" alt="">`;
   el.className = "ptl";
-  el.style.setProperty("--s", `${Math.ceil(diag * 3.6)}px`);
-  el.style.setProperty("--w", `${Math.ceil(diag * 2.2)}px`);
+  // the light and the rays are drawn small and grown by scale: drawn at full size they would be layers larger than a phone can hold
+  el.style.setProperty("--s", `${Math.ceil((diag * 3.6) / CS)}px`);
+  el.style.setProperty("--w", `${Math.ceil((diag * 2.2) / SW)}px`);
   el.innerHTML = `<i class="core"></i><i class="swirl"></i><div class="hoops"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="streaks">${stars}</div>`;
   const core = el.firstChild,
     swirl = el.children[1],
@@ -61,27 +65,29 @@ export function makePortal(a) {
     /** The door's side: on timeline tl at `at`, the light grows out of the point (x, y) of the screen until it is everything. */
     enter(tl, at, x, y) {
       gsap.set([core, swirl, hoops, streaks], { x, y });
-      gsap.set(core, { scale: 0.01 });
-      gsap.set(swirl, { scale: 0.05, opacity: 0 });
+      gsap.set(core, { scale: CS * 0.01 });
+      gsap.set(swirl, { scale: SW * 0.05, opacity: 0 });
       return tl
         .add(run, at)
         .to(el, { opacity: 1, duration: D.medium1, ease: E.out }, at)
         .to([core, swirl, hoops, streaks], { x: mid.x, y: mid.y, duration: D.xlong3, ease: E.inOut }, at)
-        .to(swirl, { scale: 1, opacity: 1, duration: D.xlong3, ease: E.in }, at)
-        .to(core, { scale: 1, duration: D.xlong3, ease: E.in }, at)
+        .to(swirl, { scale: SW, opacity: 1, duration: D.xlong3, ease: E.in }, at)
+        .to(core, { scale: CS, duration: D.xlong3, ease: E.in }, at)
         .to({}, { duration: D.long2 }); // a breath inside the passage before the room's page is asked for
     },
     /** The room's side: the light is everything from the first frame. Returns go(x, y): the light sinks into that point of the screen. */
     leave() {
       gsap.set([core, swirl, hoops, streaks], { x: mid.x, y: mid.y });
+      gsap.set(core, { scale: CS });
+      gsap.set(swirl, { scale: SW });
       gsap.set(el, { opacity: 1 });
       run();
       return (x, y) =>
         gsap
           .timeline({ onComplete: stop })
           .to([core, swirl, hoops, streaks], { x, y, duration: D.xlong4, ease: E.inOut }, 0)
-          .to(swirl, { scale: 0.05, opacity: 0, duration: D.xlong3, ease: E.inOut }, 0)
-          .to(core, { scale: 0.012, duration: D.xlong4, ease: E.inOut }, 0)
+          .to(swirl, { scale: SW * 0.05, opacity: 0, duration: D.xlong3, ease: E.inOut }, 0)
+          .to(core, { scale: CS * 0.012, duration: D.xlong4, ease: E.inOut }, 0)
           .to([hoops, streaks], { opacity: 0, duration: D.long3, ease: E.in }, 0.45)
           .to(core, { opacity: 0, duration: D.medium3, ease: E.in }, 0.85);
     },
