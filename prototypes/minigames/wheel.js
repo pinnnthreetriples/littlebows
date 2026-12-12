@@ -3,7 +3,7 @@
 import { gsap, Q } from "./ds/env.js";
 import { sfx, pressable } from "./ds/fx.js";
 import { CX, CY0, PRIZES, randomPrize } from "./wheel/config.js";
-import { S, btn, go, sparks, win } from "./wheel/state.js";
+import { S, V, btn, go, sparks, win } from "./wheel/state.js";
 import { setBtn, setupBar } from "./wheel/bar.js";
 import { tap } from "./wheel/turbo.js";
 import { spin } from "./wheel/spin.js";
@@ -48,5 +48,6 @@ document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("clic
 // direct states for the contents page: ?show=<sector> opens its win screen, ?to=<sector> spins to it
 if (Q.has("show")) setTimeout(() => demo(+Q.get("show")), 900);
 if (Q.has("to")) setTimeout(() => spin(+Q.get("to")), 1200);
-// the one handle for tests and the sound demo: the state, and the ways to start a spin, a tap and a win window
-window.lbTest = { S, spin, tap, demo };
+// the one handle for tests, the sound demo and the home page that embeds the wheel and drives its entrance: the state,
+// the view, the home position, sparks, and the ways to start a spin, a tap and a win window
+window.lbTest = { S, V, CY0, sparks, spin, tap, demo };
