@@ -44,12 +44,14 @@ if git rev-parse -q --verify "$PROTO:prototypes/minigames" >/dev/null; then
   # Only what a player's phone loads: reports, old design drafts, sound demos and the design
   # system's own tools stay in git.
   m=prototypes/minigames
+  # Its files are cached for hours, so every version lives at its own address.
+  ver=$(git rev-parse --short "$PROTO")
   skip=(report redesign snd-demo/snd snd-demo/samples.js 'snd-demo/*.html' 'snd-demo/premium/*.md'
     'ds/styleguide*' ds/check.py ds/README.md plan/index.html plan/dice.jpg plan/dice_compare.jpg
     plan/dice_now.jpg plan/mines.jpg plan/wheel.jpg plan/wheel_sq.jpg)
   git -c core.autocrlf=false archive --format=tar.gz "$PROTO" "$m" "${skip[@]/#/:(exclude,glob)$m/}" \
-    | ssh_ "rm -rf $static && mkdir -p $static/proto && tar xzf - --strip-components=2 -C $static/proto"
-  home='location.replace("proto/shell/v3.html?secret=1" + location.hash);'
+    | ssh_ "rm -rf $static && mkdir -p $static/proto/$ver && tar xzf - --strip-components=2 -C $static/proto/$ver"
+  home="location.replace(\"proto/$ver/shell/v3.html?secret=1\" + location.hash);"
   printf '<!doctype html>\n<meta charset="utf-8">\n<title>LittleBows</title>\n<script>%s</script>\n' "$home" \
     | ssh_ "cat > $static/index.html"
   echo "New Mini App: $(git rev-parse --short "$PROTO") at $URL/"
