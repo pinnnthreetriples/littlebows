@@ -12,7 +12,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
-from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.conftest import PLAYER, auth, make_room, open_game
 from tests.webapp.test_admin import _error, _fill_archive, _send
 
 
@@ -116,6 +116,7 @@ async def test_the_owner_makes_a_sector_a_discount_in_the_editor(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _fill_archive(sessionmaker)
+    await make_room(sessionmaker)
     path = "/api/admin/prizes"
     made = (await _send(web, "POST", path, {"videos": 0, "discount": 25, "weight": 8}))["pool"]
     new = made["prizes"][-1]

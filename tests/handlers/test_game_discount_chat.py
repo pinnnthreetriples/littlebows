@@ -19,6 +19,7 @@ from shop_bot.services.game_discount import grant
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
+from tests.webapp.conftest import make_room
 
 
 @pytest.fixture
@@ -103,6 +104,7 @@ async def test_the_chat_screen_of_the_discount_buys_a_count_in_one_tap(
 async def test_the_owner_adds_a_discount_prize_and_reads_it(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
+    await make_room(sessionmaker)  # a discount is a new kind of prize: it needs a sector
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
     await admin.press("✅ Колесо фортуны")

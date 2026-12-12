@@ -143,9 +143,9 @@ async def test_a_new_prize_shows_its_chance(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _open_wheel(admin)
-    await _add_prize(admin, "4", "10")
-    assert "4 видео · вес 10 · 8.9%" in admin.buttons()  # 10 of 112
-    assert [(p.videos_count, p.weight) for p in await _prizes(sessionmaker)][-1] == (4, 10)
+    await _add_prize(admin, "3", "10")  # a second «3 видео»: the wheel has its 8 kinds already
+    assert "3 видео · вес 10 · 8.9%" in admin.buttons()  # 10 of 112
+    assert [(p.videos_count, p.weight) for p in await _prizes(sessionmaker)][-1] == (3, 10)
 
 
 async def test_a_prize_can_be_a_try_and_switched_between_kinds(
