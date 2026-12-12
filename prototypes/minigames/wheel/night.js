@@ -7,6 +7,7 @@ import { pressable } from "../ds/fx.js";
 import { NIGHT } from "./config.js";
 import { stageEl } from "./state.js";
 import { leavePortal } from "../room/portal.js";
+import { OURS } from "../net/frame.js";
 
 const el = (tag, cls, html = "") => {
   const e = document.createElement(tag);
@@ -83,7 +84,7 @@ function shoot(s, box) {
 }
 // the way out of the room: the home page that holds it closes it; a room opened on its own goes back where it came from
 const leave = () => {
-  if (parent !== window) parent.postMessage({ type: "room-exit" }, location.origin);
+  if (OURS) parent.postMessage({ type: "room-exit" }, location.origin);
   else location.href = Q.get("from") === "home" ? "shell/v3.html?secret=1" : "index.html?secret=1";
 };
 /** No key for a spin: a sheet says where keys come from and leads back to the wheel. */

@@ -19,7 +19,7 @@ import { SECRET } from "../../room/keys.js";
 export function opening() {
   if (FRAMED) document.documentElement.classList.add("over");
   gsap.set(app, { opacity: 0 });
-  $(".bk", top.el).target = "_parent";
+  $(".bk", top.el).target = FRAMED ? "_parent" : "_self";
   chd.style.visibility = "hidden";
   const parts =
     ["dark", "ry"].map((c) => `<div class="${c}"></div>`).join("") +

@@ -9,7 +9,7 @@ import { lastPlay } from "../../net/live.js";
 /** The pictures, as the page (funnel/chest.html) sees them. */
 export const A = "../art/";
 /** The page lies inside the wheel's iframe. */
-export const FRAMED = window.parent !== window;
+export { OURS as FRAMED } from "../../net/frame.js";
 /** The chest opens as a scene and unfolds into the spread of cards. */
 export const OPEN = true;
 // opening in the win window: the page under the scene stays invisible until the cards are dealt, so it is not painted and its dust does not fly

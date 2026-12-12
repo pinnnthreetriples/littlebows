@@ -12,12 +12,13 @@ import { room } from "../../room/keys.js";
 import { keyHTML } from "../../room/door.js";
 import { reveal } from "../../room/reveal.js";
 import { say } from "../../net/live.js";
+import { UP } from "../../net/frame.js";
 
 const IN_ROOM = Q.has("room"), // the deck was won on the star wheel: the player is in the room already
   ROOM = "../index.html?set=star&night=1",
   WHEEL = "../index.html?secret=1";
 const go = (url) => {
-  window.parent.location.href = new URL(url, location.href).href;
+  UP.location.href = new URL(url, location.href).href;
 };
 
 let decided = false;
