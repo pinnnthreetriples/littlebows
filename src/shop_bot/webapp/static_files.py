@@ -99,7 +99,9 @@ async def add_headers(request: web.Request, response: web.StreamResponse) -> Non
     elif request.path.startswith(MEDIA):
         cache = "private, max-age=3600"
     elif request.path.startswith(LONG_CACHE):
-        cache = "public, max-age=31536000, immutable"
+        # Only a file kept for a year: a 404 so marked would stay in Cloudflare after a deploy.
+        found = response.status in (200, 304)
+        cache = "public, max-age=31536000, immutable" if found else "no-store"
     else:
         cache = "no-cache"
     response.headers["Cache-Control"] = cache

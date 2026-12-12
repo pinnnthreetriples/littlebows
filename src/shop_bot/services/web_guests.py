@@ -13,7 +13,6 @@ the site with the bot's own one-time link (handlers/user/start.py)."""
 
 import secrets
 import time
-from datetime import UTC, datetime
 from enum import Enum
 from typing import Protocol
 
@@ -189,20 +188,28 @@ async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
     `_settle_tries` says. Where both have a row of something one per user, the Telegram account's
     stays. NOTHING when there is no such guest (or it is already merged), and into itself or
     another guest: that would only delete the guest's account. FULL when the account took
-    MAX_GUESTS guests already."""
+    MAX_GUESTS guests already.
+
+    The bot runs updates at once, so links opened together (several guests into one account, one
+    guest into two accounts) race: the account's lock is taken first, everything is read after
+    it, and the guest is claimed in one statement that only one of them wins."""
     if guest_id == user_id or is_web_guest(user_id):
         return Merged.NOTHING
-    guest = await uow.users.get(guest_id)
-    record = await uow.web_chat.guest(guest_id)
-    user = await uow.users.get(user_id)
+    for account in (user_id, guest_id):  # what plays or buys for either account waits
+        await uow.video_starter.lock(account)
+    # Read under the lock, as the database has it now: not as this session read it before.
+    record = await uow.session.get(WebGuest, guest_id, populate_existing=True)
+    guest = await uow.session.get(User, guest_id, populate_existing=True)
+    user = await uow.session.get(User, user_id, populate_existing=True)
     if guest is None or record is None or record.merged_into is not None or user is None:
         return Merged.NOTHING
     if await uow.web_chat.guests_merged_into(user_id) >= MAX_GUESTS:
         return Merged.FULL
+    if not await uow.web_chat.claim(guest_id, user_id):
+        return Merged.NOTHING
     await _settle_tries(uow, guest, user)
     user.lang = user.lang or guest.lang
     user.welcomed = user.welcomed or guest.welcomed
-    record.merged_into, record.merged_at = user_id, datetime.now(UTC).replace(tzinfo=None)
     await uow.flush()
     uow.session.expunge(guest)
     await uow.session.execute(delete(WebAccess).where(WebAccess.user_id == guest_id))

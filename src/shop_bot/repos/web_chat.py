@@ -1,9 +1,10 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.web_chat import WebAccess, WebGuest
+from shop_bot.services.lifetime import utc_now
 
 
 class WebChatRepo:
@@ -33,6 +34,17 @@ class WebChatRepo:
         """How many guests of the site moved into this Telegram account."""
         stmt = select(func.count()).select_from(WebGuest).where(WebGuest.merged_into == user_id)
         return await self.session.scalar(stmt) or 0
+
+    async def claim(self, guest_id: int, user_id: int) -> bool:
+        """Marks the guest moved into `user_id` unless it moved already, in one statement: of two
+        accounts opening one guest's link at once only one gets it."""
+        stmt = (
+            update(WebGuest)
+            .where(WebGuest.id == guest_id, WebGuest.merged_into.is_(None))
+            .values(merged_into=user_id, merged_at=utc_now())
+            .execution_options(synchronize_session=False)
+        )
+        return getattr(await self.session.execute(stmt), "rowcount", 0) == 1
 
     async def add_guest(self, guest_id: int) -> None:
         self.session.add(WebGuest(id=guest_id))
