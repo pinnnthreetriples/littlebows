@@ -113,8 +113,9 @@ const playPrize = (w) => ({
   name: w.product_name,
   price_cents: w.price_cents,
 });
-// the server's own word on a prize: its rarity, and for videos their name and price
-const liveRes = (p) => ({ rarity: p.rarity, ...(p.videos ? { name: p.name, price: p.price_cents / 100 } : {}) });
+// the server's own word on a prize: its rarity (its rank among all the wheel's prizes), and for videos their name and price; the
+// rarity of videos is not the server's: it comes from their number, as in resOf0, so one video is «обычное» whatever the wheel holds
+const liveRes = (p) => (p.videos ? { name: p.name, price: p.price_cents / 100 } : { rarity: p.rarity });
 function resOf0(p) {
   const n = parseInt(p.num.replace("×", ""), 10) || 1;
   if (p.kind === "video") {

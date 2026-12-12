@@ -5,7 +5,7 @@ import { gsap } from "../ds/env.js";
 import { sfx } from "../ds/fx.js";
 
 /** remove(): takes the window off the stage and stops its frame. */
-export function wireClose(w, s, onClose, opener, remove) {
+export function wireClose(w, s, onClose, opener, remove, onLeave) {
   const { el, h, A, REDUCED } = w,
     { tl, q, all } = s;
   // impatient? a tap on the window plays the rest of the show fast
@@ -27,7 +27,10 @@ export function wireClose(w, s, onClose, opener, remove) {
       if (closing) return;
       closing = true;
       const open = opener && b.dataset.a === "ОТКРЫТЬ" && !REDUCED;
-      if (!open) el.classList.add("out");
+      if (!open) {
+        el.classList.add("out");
+        onLeave?.(b.dataset.a);
+      }
       tl.kill();
       w.loops.forEach((l) => l.kill());
       w.loops = [];

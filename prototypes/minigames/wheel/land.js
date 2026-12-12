@@ -10,7 +10,7 @@ import { icons } from "./labels.js";
 import { late } from "./art.js";
 import { setBtn } from "./bar.js";
 import { prizeRes } from "./wallet.js";
-import { chestDrop, opener, lead } from "./chest.js";
+import { chestDrop, opener, lead, leads } from "./chest.js";
 import { spin } from "./spin.js";
 
 export function land(I) {
@@ -58,7 +58,15 @@ export function land(I) {
   gsap.delayedCall(won ? 0.75 : 0.7, () => {
     S.taken = won; // the prize leaves its sector for the window: the sector must not keep a copy
     // the window's own pictures are fetched after the first frame; a spin lasts long enough for them, but the window never opens without them
-    late().then(() => win.show(prizeRes(p), { x: px, y: py, s: 0.72 * (1 + S.pop), rot: a }, (act) => back(p, act), opener(p)));
+    late().then(() =>
+      win.show(
+        prizeRes(p),
+        { x: px, y: py, s: 0.72 * (1 + S.pop), rot: a },
+        (act) => back(p, act),
+        opener(p),
+        (act) => leave(p, act),
+      ),
+    );
   });
 }
 
@@ -68,11 +76,18 @@ function back(p, act) {
   S.taken = false;
   // the chest and the star try lead on: to the opened chest, to the star wheel
   if (lead(p)) return;
+  leave(p, act);
+  gsap.to(wrap, { opacity: 1, duration: D.long2, ease: E.out, overwrite: "auto" });
+}
+
+// the camera and the button start coming back the moment the window begins to close (every window: the camera must not wait
+// for its words and its prize to leave); the window's end calls it again and it does nothing then
+function leave(p, act) {
+  if (leads(p) || S.phase === "return") return;
   if (act) S.queued = randomPrize(); // the second button of the tries window: the next spin starts as soon as the wheel is back
   gsap.killTweensOf(S, "glow");
   S.mode = "idle";
   S.phase = "return";
-  gsap.to(wrap, { opacity: 1, duration: D.long2, ease: E.out, overwrite: "auto" });
   // the bar is ready at once: it says КРУТИТЬ; a press during the return is kept
   setBtn("КРУТИТЬ", "idle");
   gsap.killTweensOf(btn, "opacity");

@@ -100,7 +100,7 @@ function settle(c, r, at) {
       ["g", r.kept],
     ])
       put($(`.pile.${v} .pbig`, c.ui), String(m), "gold", 34);
-  if (!n) return none(c);
+  if (!n) return none(c, (r ? r.keys : room.keys) > 0);
   const before = room.keys,
     found = c.found;
   // the keys are the player's from this moment, whatever happens to the scene
@@ -151,8 +151,9 @@ function another(c, at, before, n) {
   intro(tl);
 }
 
-// nothing was sold: a plate says what selling gives — the key if the room is known, a surprise if it is not
-function none(c) {
+// nothing was sold: a plate says what selling gives — the key if the room is known, a surprise if it is not; a player who
+// already holds a key (`key`) gets the way to the room beside the way back to the wheel
+function none(c, key) {
   const icon = c.found ? `<span class="dkey flat">${keyHTML(A)}</span>` : `<img class="sp" src="${A}fx_star.png" alt="">`,
     tip = mk(
       "dtip cap shadow",
@@ -160,7 +161,7 @@ function none(c) {
     );
   put($(".l1", tip), "ПРОДАЙ  ВИДЕО", "gold", 13);
   $(".l2", tip).textContent = c.found ? "получишь ключ за каждое видео" : "получишь кое-что особенное";
-  exits(false, tip);
+  exits(key, tip);
 }
 
 // the way on: to the room when there is a key for it, back to the wheel otherwise. first = where the first key is born: then the room button plays its scene
@@ -183,7 +184,7 @@ function exits(key, tip, first) {
     const duo = mk("duo", '<div class="col"></div><div class="col"></div>');
     duo.children[0].append(btn("К  КОЛЕСУ", { violet: true, size: 15 }, WHEEL));
     duo.children[1].append(btn("В  КОМНАТУ", { idle: true, size: 15 }, `${ROOM}&arrive=1`));
-    acts.replaceChildren(duo);
+    acts.replaceChildren(...(tip ? [tip] : []), duo);
   }
   acts.classList.remove("wait");
   intro(motion.riseIn(acts.querySelectorAll(".main, .dtip"), { y: 30, duration: D.long2 }));

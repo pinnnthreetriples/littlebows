@@ -72,8 +72,11 @@ addEventListener("message", (e) => {
   }
 });
 // the chest and the star try lead on to their own page; false when the prize stays on the wheel
+const target = (p) =>
+  p.kind === "chest" ? `${CHEST}st=open${FLAG}` : p.kind === "video" ? videosUrl(p) : p.kind === "startry" ? "index.html?set=star" : "";
+export const leads = (p) => !!target(p);
 export function lead(p) {
-  const to = p.kind === "chest" ? `${CHEST}st=open${FLAG}` : p.kind === "video" ? videosUrl(p) : p.kind === "startry" ? "index.html?set=star" : "";
+  const to = target(p);
   if (!to) return false;
   motion.fadeOut(document.body, {
     duration: REDUCED ? 0 : 0.28,

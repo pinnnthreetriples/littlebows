@@ -22,10 +22,13 @@ const real = () => {
 export function almost({ have = ON ? (STATE.stars ?? 0) : 15, order = "video" } = {}) {
   const OFFERS = ON ? real() : DEMO,
     ids = (order === "video" ? ["video", "try5", "try1"] : ["try1", "try5", "video"]).filter((id) => OFFERS[id]);
-  const stz = `<span class="stz"><span class="w"><img src="${A}rb_star.png" alt=""></span><i class="gt"></i></span>`;
+  // a row the player can already pay for is not "almost": it says so, and when every row is such the sheet says it too
+  const ok = (id) => have >= OFFERS[id].price,
+    short = ids.some((id) => !ok(id)),
+    stz = `<span class="stz"><span class="w"><img src="${A}rb_star.png" alt=""></span><i class="gt"></i></span>`;
   const el = sheet({
-    title: "ПОЧТИ ХВАТАЕТ",
-    html: `<div class="have" data-in><span class="cap2">у тебя</span>${stz}<span class="n"></span><span class="cap2">— осталось чуть-чуть</span></div><div class="offs"></div>`,
+    title: short ? "ПОЧТИ ХВАТАЕТ" : "ХВАТАЕТ",
+    html: `<div class="have" data-in><span class="cap2">у тебя</span>${stz}<span class="n"></span>${short ? '<span class="cap2">— осталось чуть-чуть</span>' : ""}</div><div class="offs"></div>`,
   });
   put($(".have .n", el), have, "gold", 20);
   for (const id of ids) {
@@ -33,16 +36,24 @@ export function almost({ have = ON ? (STATE.stars ?? 0) : 15, order = "video" } 
       b = document.createElement("button");
     b.className = `ofr${o.hot ? " hot" : ""}`;
     b.setAttribute("data-in", "");
-    b.setAttribute("aria-label", `${o.name}: ${o.price} звёзд, доплатить ${Math.max(0, o.price - have)}`);
+    const fine = ok(id);
+    b.setAttribute("aria-label", `${o.name}: ${o.price} звёзд, ${fine ? "хватает" : `доплатить ${o.price - have}`}`);
     const tag = o.hot ? '<i class="glw"></i><span class="tagb jel gold"><span class="in"></span></span>' : "",
       mid = `<span class="mid"><span class="r1"><span class="nm"></span><span class="pr"><span class="p"></span>${star()}</span></span></span>`;
-    b.innerHTML = `${tag}<span class="ic">${rigHTML(o.rig, 54)}</span>${mid}<span class="pay"><span class="cap2">доплатить</span></span>`;
-    put($(".nm", b), o.name, o.hot ? "gold" : "name", 12.5, { fit: Math.min(innerWidth, 430) - 272 });
+    b.innerHTML = `${tag}<span class="ic">${rigHTML(o.rig, 54)}</span>${mid}<span class="pay">${fine ? "" : '<span class="cap2">доплатить</span>'}</span>`;
+    put($(".nm", b), o.name, o.hot ? "gold" : "name", 12.5, { fit: Math.min(innerWidth, 430) - (fine ? 300 : 272) });
     put($(".p", b), o.price, "price", 13);
     if (o.hot) put($(".tagb .in", b), "ВЫГОДНО", "btnGreen", 9.5);
     $(".mid", b).appendChild(bar({ p: Math.min(1, have / o.price), tn: "gold" }));
-    const pay = small(String(Math.max(0, o.price - have)), { kind: o.hot ? "jel" : "cap", size: 15, style: o.hot ? "btnGreen" : "gold" });
-    $(".in", pay).insertAdjacentHTML("beforeend", star());
+    const pay = fine
+      ? small("ХВАТАЕТ", {
+          kind: o.hot ? "jel" : "cap",
+          size: 11,
+          style: o.hot ? "btnGreen" : "gold",
+          icon: `<img class="ck" src="${A}ui_check.png" alt="">`,
+        })
+      : small(String(o.price - have), { kind: o.hot ? "jel" : "cap", size: 15, style: o.hot ? "btnGreen" : "gold" });
+    if (!fine) $(".in", pay).insertAdjacentHTML("beforeend", star());
     $(".pay", b).appendChild(pay);
     $(".offs", el).appendChild(b);
   }

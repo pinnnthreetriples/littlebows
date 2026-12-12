@@ -37,7 +37,7 @@ export function makeWin(stage, art, DPR, REDUCED, TDPR = DPR) {
     w.el = null;
   };
 
-  function show(res, from, onClose, opener) {
+  function show(res, from, onClose, opener, onLeave) {
     const c = content(res);
     if (res.again && c.acts[0][1] === "КРУТИТЬ ЕЩЁ") {
       c.acts = [["b1", `ЕЩЁ ЗА ${res.again.cost}`]];
@@ -67,7 +67,7 @@ export function makeWin(stage, art, DPR, REDUCED, TDPR = DPR) {
     if (s.q("#wtm")) timer(w, s);
     reveal(w, s, light.burst);
     if (!REDUCED) entrance(w, s, ribbon.RB);
-    wireClose(w, s, onClose, opener, remove);
+    wireClose(w, s, onClose, opener, remove, onLeave);
   }
   // does the window's dark cover the whole stage right now (fully faded in, the window itself not fading)?
   const covers = () =>
