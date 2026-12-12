@@ -41,7 +41,8 @@
     "web": "🌐 Versión web\n\nEste mismo bot en el navegador, en el móvil o en el ordenador. Las compras, el archivo y los juegos son los mismos que en Telegram.\n\nEl código de acceso sirve cuando Telegram no abre: guárdalo.",
     "web_moved": "✅ Tu cuenta del sitio web se ha trasladado a Telegram: compras, intentos y premios están ahora aquí.\n\nPara continuar en el navegador, abre la versión web con el botón de abajo: el enlace es de un solo uso.",
     "web_not_moved": "Esta cuenta del sitio web no se puede trasladar: ya se han trasladado dos cuentas del sitio a tu Telegram.\n\nContinúa aquí, en Telegram: las compras, los juegos y el archivo funcionan igual.",
-    "web_video": "🎬 ¡Tu vídeo está listo!\n\nPuedes verlo en Telegram: pulsa el botón de abajo, el vídeo ya te espera en el bot.\n\n¿El bot no se abre? Escribe al mánager y te enviará el vídeo personalmente."
+    "web_video": "🎬 ¡Tu vídeo está listo!\n\nPuedes verlo en Telegram: pulsa el botón de abajo, el vídeo ya te espera en el bot.\n\n¿El bot no se abre? Escribe al mánager y te enviará el vídeo personalmente.",
+    "stars_bought": "✅ ¡Las estrellas se han abonado a tu saldo de juegos!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Atrás",
@@ -297,6 +298,18 @@
     "🌐 Веб-версия": "🌐 Versión web",
     "📨 Отправлено вам в Telegram": "📨 Enviado a tu Telegram",
     "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "Esto se abre en Telegram. Pulsa el botón de abajo: todo lo que hiciste en el sitio se trasladará allí.",
-    "📲 Открыть в Telegram": "📲 Abrir en Telegram"
+    "📲 Открыть в Telegram": "📲 Abrir en Telegram",
+    "Не хватает звёзд на попытку. Пополните счёт.": "No hay estrellas suficientes para un intento. Recarga tu saldo.",
+    "Нет ключей. Продайте выигранное видео — каждое даёт ключ.": "No tienes llaves. Vende un vídeo ganado: cada uno da una llave.",
+    "Этот запрос уже использован.": "Esta solicitud ya se ha utilizado.",
+    "Этот выбор недоступен.": "Esta opción no está disponible.",
+    "Время выбора вышло: видео уже отправлены в чат.": "Se acabó el tiempo para elegir: los vídeos ya se han enviado al chat.",
+    "Такой карточки в этом выигрыше нет.": "Ese premio no tiene tal tarjeta.",
+    "Видео №{n}": "Vídeo n.º {n}",
+    "Выберите пакет звёзд из списка.": "Elige un paquete de estrellas de la lista.",
+    "Звёзды для игр: {count}": "Estrellas para juegos: {count}",
+    "Звёзд на игровом счёте: {count}": "Estrellas en el saldo de juegos: {count}",
+    "Звёзд на счёте: {count}": "Estrellas en el saldo: {count}",
+    "Пополнить звёзды можно только в Telegram.": "Las estrellas solo se pueden recargar en Telegram."
   }
 }

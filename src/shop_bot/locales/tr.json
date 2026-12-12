@@ -41,7 +41,8 @@
     "web": "🌐 Web sürümü\n\nAynı bot tarayıcında, telefonda ve bilgisayarda. Satın alımlar, arşiv ve oyunlar Telegram ile ortak.\n\nGiriş kodu Telegram açılmadığında işe yarar: sakla.",
     "web_moved": "✅ Siteden hesabınız Telegram'a taşındı: satın alımlar, denemeler ve ödüller artık burada.\n\nTarayıcıda devam etmek için aşağıdaki düğmeyle web sürümünü açın — bağlantı tek kullanımlıktır.",
     "web_not_moved": "Bu site hesabı taşınamaz: Telegram hesabınıza zaten iki site hesabı taşındı.\n\nBurada, Telegram'da devam edin: satın alımlar, oyunlar ve arşiv aynı şekilde çalışır.",
-    "web_video": "🎬 Videonuz hazır!\n\nTelegram'da izleyebilirsiniz: aşağıdaki düğmeye basın, video botta sizi bekliyor.\n\nBot açılmıyor mu? Yöneticiye yazın, videoyu size kişisel olarak gönderir."
+    "web_video": "🎬 Videonuz hazır!\n\nTelegram'da izleyebilirsiniz: aşağıdaki düğmeye basın, video botta sizi bekliyor.\n\nBot açılmıyor mu? Yöneticiye yazın, videoyu size kişisel olarak gönderir.",
+    "stars_bought": "✅ Yıldızlar oyun bakiyene eklendi!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -297,6 +298,18 @@
     "🌐 Веб-версия": "🌐 Web sürümü",
     "📨 Отправлено вам в Telegram": "📨 Telegram'da sana gönderildi",
     "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "Bu Telegram'da açılır. Aşağıdaki düğmeye dokun: sitede yaptığın her şey oraya taşınır.",
-    "📲 Открыть в Telegram": "📲 Telegram'da aç"
+    "📲 Открыть в Telegram": "📲 Telegram'da aç",
+    "Не хватает звёзд на попытку. Пополните счёт.": "Bir deneme için yeterli yıldız yok. Bakiyeni yükle.",
+    "Нет ключей. Продайте выигранное видео — каждое даёт ключ.": "Anahtar yok. Kazandığın bir videoyu sat: her biri bir anahtar verir.",
+    "Этот запрос уже использован.": "Bu istek zaten kullanıldı.",
+    "Этот выбор недоступен.": "Bu seçim kullanılamıyor.",
+    "Время выбора вышло: видео уже отправлены в чат.": "Seçim süresi doldu: videolar zaten sohbete gönderildi.",
+    "Такой карточки в этом выигрыше нет.": "Bu ödülde böyle bir kart yok.",
+    "Видео №{n}": "Video no. {n}",
+    "Выберите пакет звёзд из списка.": "Listeden bir yıldız paketi seç.",
+    "Звёзды для игр: {count}": "Oyunlar için yıldızlar: {count}",
+    "Звёзд на игровом счёте: {count}": "Oyun bakiyesindeki yıldızlar: {count}",
+    "Звёзд на счёте: {count}": "Bakiyedeki yıldızlar: {count}",
+    "Пополнить звёзды можно только в Telegram.": "Yıldızlar yalnızca Telegram'da yüklenebilir."
   }
 }
