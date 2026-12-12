@@ -19,7 +19,7 @@ const ticket = NIGHT ? "nt_key" : SET === "star" ? "tks_body" : "tk_body";
 hudEl.innerHTML =
   `<span class="hc"><img class="tk" src="art/${ticket}.png" alt=""><b id="hTr"></b></span>` +
   `<span class="hc"><img class="st" src="art/rb_star.png" alt=""><b id="hSt"></b></span>`;
-if (REAL) hudEl.lastElementChild.hidden = true; // the real server keeps tries only: there are no stars to show yet
+if (REAL) hudEl.lastElementChild.style.display = "none"; // the real server keeps tries only: there are no stars to show yet
 document.body.appendChild(hudEl);
 const hudShown = { tries: null, stars: null };
 // the wallet steps back while a win window is up: its cross lives in the same corner
