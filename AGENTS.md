@@ -77,8 +77,9 @@ A second copy of the bot on the same server for trying a branch before it is mer
 `/opt/littlebows-test`, its own `data/bot.db`, systemd unit `littlebows-test`, its own test bot,
 web server on port 8082 (`https://games-test.noxxshop.com`, a second public hostname of the same
 Cloudflare tunnel). The script puts any commit there (default `HEAD`), needs no CI and never
-writes inside `/opt/littlebows`. It also serves the games prototype of
-`origin/feature/minigames-prototype` at `/proto/` and points the test bot's menu button at it.
+writes inside `/opt/littlebows`. The stand carries only the new Mini App (`prototypes/minigames`
+of `origin/feature/minigames-prototype`): the old page's files are not put there, and both the
+Mini App's address and the test bot's menu button open the new home screen.
 The test bot's token lives only in the stand's `.env`; the first run reads it from
 `~/.littlebows-test-token`. Rule 5 holds for the stand too: it changes only through this script.
 

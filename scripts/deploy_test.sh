@@ -7,7 +7,8 @@
 # The first run also creates the stand. It needs the test bot's token in a file outside the
 # repository (LB_TEST_TOKEN_FILE, default ~/.littlebows-test-token); the token goes straight into
 # the stand's .env on the server and is asked for only while that file does not exist.
-# The games prototype (prototypes/minigames of LB_TEST_PROTO) is served by the stand at /proto/.
+# The stand serves the NEW Mini App only (prototypes/minigames of LB_TEST_PROTO); the old page's
+# files are not put there.
 set -euo pipefail
 
 HOST="${SHOPBOT_HOST:-root@144.31.102.56}"
@@ -36,11 +37,16 @@ fi
 echo "Test stand: $sha"
 git -c core.autocrlf=false archive --format=tar "$sha" \
   | ssh_ "rm -rf $ROOT/releases/$sha && mkdir -p $ROOT/releases/$sha && tar xf - -C $ROOT/releases/$sha"
+# The stand carries only the NEW Mini App: the old page's files are dropped and the address of
+# the Mini App opens the new home screen (query and Telegram's #tgWebAppData are passed on).
 if git rev-parse -q --verify "$PROTO:prototypes/minigames" >/dev/null; then
-  static=$ROOT/releases/$sha/src/shop_bot/webapp/static/proto
+  static=$ROOT/releases/$sha/src/shop_bot/webapp/static
   git -c core.autocrlf=false archive --format=tar "$PROTO" prototypes/minigames \
-    | ssh_ "mkdir -p $static && tar xf - --strip-components=2 -C $static"
-  echo "Prototype: $(git rev-parse --short "$PROTO") at $URL/proto/"
+    | ssh_ "rm -rf $static && mkdir -p $static/proto && tar xf - --strip-components=2 -C $static/proto"
+  home='location.replace("proto/shell/v3.html?secret=1" + location.hash);'
+  printf '<!doctype html>\n<meta charset="utf-8">\n<title>LittleBows</title>\n<script>%s</script>\n' "$home" \
+    | ssh_ "cat > $static/index.html"
+  echo "New Mini App: $(git rev-parse --short "$PROTO") at $URL/"
 fi
 
 ssh_ bash -s -- "$sha" "$ROOT" "$URL" <<'REMOTE'
@@ -72,9 +78,9 @@ fi
 echo "$sha" > "$app/DEPLOYED"
 ls -1dt "$root"/releases/*/ | tail -n +4 | xargs -r rm -rf
 
-# The test bot's menu button opens the games prototype, when the stand carries one.
+# The test bot's menu button opens the new Mini App, when the stand carries it.
 if [ -d "$app/src/shop_bot/webapp/static/proto" ]; then
-  "$app/.venv/bin/python" - "$app/.env" "$url/proto/shell/v3.html?secret=1" <<'PY'
+  "$app/.venv/bin/python" - "$app/.env" "$url/" <<'PY'
 import json, sys, urllib.request
 env = dict(line.strip().split("=", 1) for line in open(sys.argv[1]) if "=" in line)
 button = {"type": "web_app", "text": "Игры", "web_app": {"url": sys.argv[2]}}
