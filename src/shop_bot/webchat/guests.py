@@ -61,4 +61,4 @@ class Adoption:
             except TelegramAPIError as error:  # the others still go; the guest can ask again
                 logger.warning("A call the guest %s left for Telegram failed: %s", guest_id, error)
         await self.chat.store.move(guest_id, user_id)
-        await self.chat.hub.emit(guest_id, {"op": "moved"})
+        await self.chat.hub.farewell(guest_id, {"op": "moved"})
