@@ -47,6 +47,7 @@ from shop_bot.webchat.store import STORE_URL, ChatStore
 
 def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) -> None:
     """`bot` is the shop bot: what the web chat does not keep goes to Telegram through it."""
+    app.middlewares.append(page.friendly_404)
     token = config.bot_token.get_secret_value()
     store = ChatStore(STORE_URL)
     chat = WebChat(store, Hub(partial(sockets.version, app[MAKER])), token)
