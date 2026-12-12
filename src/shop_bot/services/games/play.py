@@ -23,32 +23,40 @@ from datetime import datetime, tzinfo
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
-from shop_bot.db.models.shop import Order, User
+from shop_bot.db.models.room import StarMove
+from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
+from shop_bot.services.games.award import give_videos, sold_out
 from shop_bot.services.games.daily import day_of
+from shop_bot.services.games.hold import HOLD_TIMEOUT
 from shop_bot.services.games.limits import Moment, play_odds
 from shop_bot.services.games.policy import Odds
 from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
-from shop_bot.services.games.reveal import deadline
 from shop_bot.services.games.roll import animation, pick_prize
 from shop_bot.services.games.scenarios import Scripted, played, scripted
 from shop_bot.services.games.streak import award
+from shop_bot.services.games.tries import price as try_price
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.locks import buy_lock
-from shop_bot.services.video_starter import pick, pick_gift
-from shop_bot.services.videos import order_name
 
 _RNG = secrets.SystemRandom()
-SOURCE = "game"
 NO_TRIES = mark("Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.")
 
 
 class NoTries(Notice):
     """The free try of this game is spent today and no bought try is left: the Mini App offers
     to buy some (it gets error "no_tries")."""
+
+
+NO_STARS = mark("Не хватает звёзд на попытку. Пополните счёт.")
+
+
+class NoStars(Notice):
+    """The player chose to pay for the play with the game stars and has too few: the Mini App
+    offers to top up (it gets error "no_stars")."""
 
 
 @dataclass(frozen=True)
@@ -68,6 +76,8 @@ class PlayResult:
     )  # the request had been played already: nothing new happened
     # The play ended the newbie's scenario with the offer: it goes to the chat after the video.
     offer: bool = field(default=False, compare=False)
+    # The videos wait for the player's choice to sell or keep them (deck.py).
+    held: bool = field(default=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -88,6 +98,8 @@ class _Spent:
     free_day: str | None
     capped: str  # the hidden limits that changed the draw
     at: datetime  # UTC, as created_at is stored
+    paid: StarMove | None = None  # the game stars the play cost: its ledger row, ref set at settle
+    deck: bool = False  # the videos are held for the player's choice
 
 
 @dataclass(frozen=True)
@@ -98,14 +110,12 @@ class _Request:
     request_id: str
     now: datetime
     tz: tzinfo
+    deck: bool = False
+    pay: str | None = None
 
 
 def _unavailable() -> Notice:
     return Notice(t("Игра сейчас недоступна."))
-
-
-def _sold_out() -> Notice:
-    return Notice(t("Призы закончились. Загляните позже."))
 
 
 async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
@@ -134,7 +144,7 @@ async def _tier(uow: Uow, tier_id: int | None, user_id: int) -> tuple[GameTier, 
         pool = await load_pool(uow, tier.id, user_id)
         if pool.worth_playing():
             return tier, pool
-    raise _sold_out() if tiers else _unavailable()
+    raise sold_out() if tiers else _unavailable()
 
 
 def _draw(
@@ -145,21 +155,27 @@ def _draw(
     try:
         prize = pick_prize(pool.drawable, rng, weights)
     except ValueError:  # every weight 0 and no empty prize: the editor does not allow it
-        raise _sold_out() from None
+        raise sold_out() from None
     index = pool.drawable.index(prize)  # the wheel stops on this sector
     params = animation(game.kind, *pool.place(prize), rng, index)
     return _Draw(game, tier, prize, params)
 
 
-def _source(user: User, free: bool) -> str:
-    """The try this play will spend: the day's free one, a won one, else a bought one."""
+async def _source(uow: Uow, user: User, free: bool, pay: str | None) -> tuple[str, int]:
+    """The try this play will spend: the day's free one, a won one, else a bought one; with none
+    left and `pay` "stars", a bought one paid with game stars: (source, the stars it costs)."""
     if free:
-        return "free"
+        return "free", 0
     if (user.bonus_tries or 0) > 0:
-        return "bonus"
+        return "bonus", 0
     if (user.game_tries or 0) > 0:
-        return "bought"
-    raise NoTries(t(NO_TRIES))
+        return "bought", 0
+    stars = (await try_price(uow))[1] if pay == "stars" else 0
+    if stars <= 0:
+        raise NoTries(t(NO_TRIES))
+    if (user.game_stars or 0) < stars:
+        raise NoStars(t(NO_STARS))
+    return "bought", stars
 
 
 async def play(
@@ -172,17 +188,22 @@ async def play(
     *,
     tz: tzinfo,
     tier_id: int | None = None,
+    deck: bool = False,
+    pay: str | None = None,
 ) -> PlayResult:
     """One play: the free try of the game for `now`'s day (shop time in `tz`, the shop's own
     zone: it has no default, so no caller can count the limits' days in UTC), else a won try,
     else a bought one. `tier_id` None: the game's first pool with something to win. A repeated
     `request_id` returns the play it already made. The try is spent and the prize given in one
-    transaction; when anything fails neither happens."""
+    transaction; when anything fails neither happens. `deck`: a prize of videos is held for the
+    player's choice (deck.py). `pay` "stars": with no try left the play costs game stars."""
     try:
         await uow.video_starter.lock(user_id)
         async with buy_lock:
             result = await _play_locked(
-                uow, _Request(user_id, game_id, tier_id, request_id, now, tz), rng or _RNG
+                uow,
+                _Request(user_id, game_id, tier_id, request_id, now, tz, deck, pay),
+                rng or _RNG,
             )
             if result.replayed:
                 await uow.commit()
@@ -206,7 +227,7 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     tier, pool = await _tier(uow, request.tier_id, request.user_id)
     day = day_of(request.now)
     free = not await uow.games.has_free_play(user.id, game.id, day)
-    source = _source(user, free)
+    source, stars = await _source(uow, user, free, request.pay)
     moment = Moment.of(request.now, request.tz)
     step = await scripted(uow, user.id, source, pool.drawable, moment.utc, rng)
     if step is not None:  # a newbie's scenario: exactly its prize, no hidden limits
@@ -214,44 +235,26 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     else:
         odds = await play_odds(uow, pool.drawable, user.id, source, moment)
     draw = _draw(game, tier, pool, odds.weights, rng)
-    if not free and await uow.users.take_try(user.id, source) != source:
+    paid = None
+    if stars:
+        paid = await uow.wallet.change(user.id, -stars, "spin")
+        if paid is None:
+            raise NoStars(t(NO_STARS))
+    elif not free and await uow.users.take_try(user.id, source) != source:
         raise NoTries(t(NO_TRIES))
-    spent = _Spent(source, day if free else None, ",".join(odds.capped), moment.utc)
+    spent = _Spent(source, day if free else None, ",".join(odds.capped), moment.utc, paid)
+    spent = replace(spent, deck=request.deck)
     return await _settle(uow, user, draw, request.request_id, spent, step)
-
-
-async def _give_videos(
-    uow: Uow, user: User, videos: int, gift: bool = False
-) -> tuple[Order | None, int | None]:
-    """The order with the videos the player gets (None for an empty prize) and its first video. A
-    `gift` (the scenario's video) starts with a 🎁 video of the beginners' archive (pick_gift)."""
-    if videos <= 0:
-        return None, None
-    links = await (pick_gift(uow, user.id, videos) if gift else pick(uow, user.id, videos))
-    if len(links) < videos:
-        raise _sold_out()
-    order = await uow.orders.add(
-        Order(
-            user_id=user.id,
-            product_name=order_name(videos),
-            price_cents=0,
-            discount_cents=0,
-            total_cents=0,
-            status="delivered",
-            content="\n".join(link.url for link in links),
-            source=SOURCE,
-        )
-    )
-    await uow.videos.issue(user.id, order.id, links)
-    await uow.deliveries.enqueue(order, not_before=deadline())
-    return order, links[0].id
 
 
 async def _settle(
     uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Spent, step: Scripted | None
 ) -> PlayResult:
     """Gives the prize and records the play with the try it spent (and the scenario's step)."""
-    order, first_video = await _give_videos(uow, user, draw.prize.videos_count, step is not None)
+    hold = spent.at + HOLD_TIMEOUT if spent.deck and draw.prize.videos_count > 0 else None
+    order, first_video = await give_videos(
+        uow, user, draw.prize.videos_count, step is not None, hold
+    )
     streak = await award(uow, user.id, spent.free_day) if spent.free_day else 0
     if draw.prize.tries_count > 0:
         await uow.users.add_tries(user.id, draw.prize.tries_count, bonus=True)
@@ -274,12 +277,15 @@ async def _settle(
         result=draw.params,
         capped=spent.capped,
         created_at=spent.at,
+        held_at=spent.at if hold is not None else None,
     )
     uow.add(row)
     await uow.flush()
+    if spent.paid is not None:
+        spent.paid.ref = row.id
     if row.discount_pct > 0:
         await grant(uow, row, row.discount_pct, spent.at)
     offer = step is not None and await played(uow, step, row, first_video)
     await uow.commit()
     await uow.refresh(user)
-    return replace(await result_of(uow, row), offer=offer)
+    return replace(await result_of(uow, row), offer=offer, held=hold is not None)

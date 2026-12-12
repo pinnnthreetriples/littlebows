@@ -1,0 +1,141 @@
+"""The secret room: the star wheel a key pays for, and what the state tells about it."""
+
+import pytest
+from aiohttp.test_utils import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.db.models.room import RoomSpin
+from shop_bot.services import throttle
+from shop_bot.services.games import room
+from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.deck_helpers import give, moves, user_row
+
+
+class Fixed:
+    """A wheel that always stops on the sector at `index`."""
+
+    def __init__(self, index: int) -> None:
+        self.index = index
+
+    def choices(self, population: tuple, weights: list[int]) -> list[tuple[int, int, int]]:
+        assert weights == [1, 30, 25, 10, 30, 6, 15, 3]
+        return [population[self.index]]
+
+
+async def _spin(web: TestClient, request_id: str = "spin-req-0001", user_id: int = PLAYER):
+    return await web.post("/api/room/spin", headers=auth(user_id), json={"request_id": request_id})
+
+
+def test_the_wheel_is_the_agreed_table() -> None:
+    assert [(i, s, w) for i, s, w in room.PRIZES] == [
+        (1, 100, 1),
+        (2, 0, 30),
+        (3, 5, 25),
+        (4, 20, 10),
+        (5, 2, 30),
+        (6, 30, 6),
+        (7, 10, 15),
+        (8, 50, 3),
+    ]
+
+
+async def test_the_state_tells_the_keys_the_stars_and_the_wheel(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=2, stars=70)
+    body = await (await web.get("/api/state", headers=auth())).json()
+    assert (body["keys"], body["stars"], body["won_total"]) == (2, 70, 0)
+    assert body["room"] == {
+        "prizes": [
+            {"id": i, "stars": s}
+            for i, s in zip(range(1, 9), (100, 0, 5, 20, 2, 30, 10, 50), strict=False)
+        ]
+    }
+    assert body["spin_price"] == body["tries"]["price_stars"] == 25
+    assert body["topup"] == {"packs": [50, 100, 250, 500]}
+
+
+async def test_a_spin_without_a_key_is_a_no_keys_answer(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    resp = await _spin(web)
+    body = await resp.json()
+    assert resp.status == 400 and body["error"] == "no_keys" and body["message"]
+    async with sessionmaker() as session:
+        assert await session.scalar(select(func.count()).select_from(RoomSpin)) == 0
+
+
+async def test_a_spin_costs_a_key_and_pays_the_stars_into_the_wallet(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=2, stars=10)
+    monkeypatch.setattr(room, "_RNG", Fixed(7))
+    resp = await _spin(web)
+    body = await resp.json()
+    assert resp.status == 200
+    assert (body["prize_id"], body["index"], body["stars"]) == (8, 7, 50)
+    assert (body["keys"], body["stars_balance"]) == (1, 60)
+    assert await moves(sessionmaker) == [("win", 50, body["spin_id"])]
+    state = await (await web.get("/api/state", headers=auth())).json()
+    assert (state["keys"], state["stars"], state["won_total"]) == (1, 60, 50)
+
+
+async def test_a_sector_of_no_stars_writes_no_ledger_row(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1)
+    monkeypatch.setattr(room, "_RNG", Fixed(1))
+    body = await (await _spin(web)).json()
+    assert (body["index"], body["stars"], body["keys"], body["stars_balance"]) == (1, 0, 0, 0)
+    assert await moves(sessionmaker) == []
+
+
+async def test_a_repeated_request_is_the_same_spin_and_costs_nothing(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=2)
+    monkeypatch.setattr(room, "_RNG", Fixed(7))
+    first = await (await _spin(web)).json()
+    monkeypatch.setattr(room, "_RNG", Fixed(0))  # a replay never draws again
+    again = await (await _spin(web)).json()
+    assert again == first
+    user = await user_row(sessionmaker)
+    assert (user.game_keys, user.game_stars) == (1, 50)
+    assert len(await moves(sessionmaker)) == 1
+
+
+async def test_a_request_id_of_another_player_is_refused(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1)
+    assert (await _spin(web)).status == 200
+    resp = await _spin(web, user_id=PLAYER + 1)
+    assert resp.status == 400 and (await resp.json())["error"] == "notice"
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"request_id": 5}, {"request_id": "short"}, {"request_id": "x" * 65}]
+)
+async def test_a_malformed_spin_is_a_notice(web: TestClient, body: dict) -> None:
+    resp = await web.post("/api/room/spin", headers=auth(), json=body)
+    assert resp.status == 400 and (await resp.json())["error"] == "notice"
+
+
+async def test_spins_are_throttled_but_a_replay_is_not(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=3)
+    monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 60.0)
+    assert (await _spin(web, "spin-req-0001")).status == 200
+    assert (await _spin(web, "spin-req-0001")).status == 200  # a replay
+    resp = await _spin(web, "spin-req-0002")
+    assert resp.status == 400 and (await resp.json())["error"] == "notice"
+    assert (await user_row(sessionmaker)).game_keys == 2

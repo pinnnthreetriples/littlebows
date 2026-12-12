@@ -9,7 +9,11 @@ The body of `state` (the contract of GET /api/state):
              «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»), price_cents (0 for a try), chance (0..1), rarity (0..3)
     tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars
     reminder: on (the player wants it), enabled (the owner has it on)
-    recent_wins[]: who, product_name"""
+    recent_wins[]: who, product_name
+    keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
+    room: prizes[]: id, stars (the star wheel's sectors in order, room.py)
+    spin_price: what a play costs in game stars (the try's price in Telegram Stars)
+    topup: packs[] (the stars that can be bought, wallet.py)"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -19,13 +23,18 @@ from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.daily import day_of, resets_in
+from shop_bot.services.games.deck import cards_json
+from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.play import PlayResult, result_of
 from shop_bot.services.games.pool import Pool, pool_of
 from shop_bot.services.games.prize import label_of, prize_label, prize_name
 from shop_bot.services.games.roll import gems
+from shop_bot.services.games.room import room_json
 from shop_bot.services.games.streak import days_of
 from shop_bot.services.games.tries import terms_of
+from shop_bot.services.games.wallet import PACKS
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_starter import capacity
 
 RECENT_WINS = 20
@@ -121,6 +130,12 @@ async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
     return {
         "games": games,
         "tries": {"balance": user.tries_balance if user else 0, **terms_of(*prices)},
+        "keys": user.game_keys if user else 0,
+        "stars": user.game_stars if user else 0,
+        "won_total": await uow.wallet.won_total(user_id),
+        "room": room_json(),
+        "spin_price": prices[1],
+        "topup": {"packs": list(PACKS)},
         "reminder": {
             "on": bool(user and user.luck_reminder),
             "enabled": cfg["luck_reminder_enabled"] == "1",
@@ -145,8 +160,9 @@ async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
     return name, 0
 
 
-async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
-    """The API body of a play; the same for the play itself and for every replay of it."""
+async def play_json(uow: Uow, result: PlayResult, now: datetime | None = None) -> dict[str, Any]:
+    """The API body of a play; the same for the play itself and for every replay of it. A deck
+    still waiting for the player's choice (`now` is UTC) adds `held` and its `cards`."""
     play = await uow.games.play_by_id(result.play_id)
     if play is None:
         raise LookupError(f"play {result.play_id} is gone")
@@ -154,7 +170,7 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
     user = await uow.users.get(play.user_id)
     day = play.day if result.streak else None
     streak_days = await days_of(uow, play.user_id, day) if day else 0
-    return {
+    body: dict[str, Any] = {
         "play_id": play.id,
         "prize_id": play.prize_id,
         "order_id": result.order_id,
@@ -171,12 +187,18 @@ async def play_json(uow: Uow, result: PlayResult) -> dict[str, Any]:
         "params": dict(result.params),
         "streak_bonus": result.streak,  # bonus tries the daily streak gave; 0: none
         "streak_days": streak_days,  # the streak that gave them
+        "stars_balance": user.game_stars if user else 0,
     }
+    if waiting(play, now or utc_now()):
+        body["held"], body["cards"] = True, await cards_json(uow, play)
+    return body
 
 
 async def last_play_json(uow: Uow, user_id: int, now: datetime) -> dict[str, Any] | None:
-    """The player's latest play if it is fresh (`now` and `created_at` are UTC), else None."""
-    play = await uow.games.last_play(user_id)
-    if play is None or now - play.created_at > REPLAY_WINDOW:
+    """The player's latest play if it is fresh (`now` and `created_at` are UTC), else None. A deck
+    still waiting for the choice is returned however old (it lasts HOLD_TIMEOUT)."""
+    play = await uow.games.waiting_play(user_id, now - HOLD_TIMEOUT)
+    play = play or await uow.games.last_play(user_id)
+    if play is None or (not waiting(play, now) and now - play.created_at > REPLAY_WINDOW):
         return None
-    return await play_json(uow, await result_of(uow, play))
+    return await play_json(uow, await result_of(uow, play), now)

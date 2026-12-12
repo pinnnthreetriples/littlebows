@@ -16,7 +16,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount_offer import offer_json, send_discount
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
-from shop_bot.services.games.play import NoTries, play
+from shop_bot.services.games.play import NoStars, NoTries, play
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
@@ -168,20 +168,33 @@ async def post_play(request: web.Request) -> web.Response:
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     game_id, tier_id = _int(body.get("game_id")), _int(body.get("tier_id"), nullable=True)
     request_id = body.get("request_id")
+    deck, pay = body.get("deck", False), body.get("pay")
     if game_id is None or not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
+        raise Notice(t(BAD_REQUEST))
+    if not isinstance(deck, bool) or pay not in (None, "stars"):
         raise Notice(t(BAD_REQUEST))
     if not await _is_replay(uow, user_id, request_id):  # a replay is answered, never throttled
         cooldown("web_play", user_id)
     now = local_now(request.app[CONFIG])
     try:
         result = await play(
-            uow, user_id, game_id, request_id, now, tz=request.app[CONFIG].tz, tier_id=tier_id
+            uow,
+            user_id,
+            game_id,
+            request_id,
+            now,
+            tz=request.app[CONFIG].tz,
+            tier_id=tier_id,
+            deck=deck,
+            pay=pay,
         )
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
+    except NoStars as notice:  # the page offers to top up the stars
+        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
     if not result.replayed and request[ON_SITE]:
         await uow.site.mark_played(result.play_id)
-    if not result.replayed and result.order_id is not None:
+    if not result.replayed and result.order_id is not None and not result.held:
         _deliver_later(request, user_id, result.order_id, result.offer)
     if not result.replayed and result.discount and not is_discord(user_id):
         _announce_later(request, user_id, result.play_id)

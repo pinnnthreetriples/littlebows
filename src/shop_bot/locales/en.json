@@ -41,7 +41,8 @@
     "web": "🌐 Web version\n\nThis same bot in your browser, on your phone or computer. Purchases, archive and games are shared with Telegram.\n\nA sign-in code comes in handy when Telegram won't open: keep it safe.",
     "web_moved": "✅ Your account from the website has moved to Telegram: purchases, tries and prizes are here now.\n\nTo continue in the browser, open the web version with the button below — the link works once.",
     "web_not_moved": "This website account can't be moved: two website accounts have already been moved to your Telegram.\n\nContinue here in Telegram: purchases, games and the archive work the same way.",
-    "web_video": "🎬 Your video is ready!\n\nYou can watch it in Telegram: tap the button below, the video is already waiting for you in the bot.\n\nThe bot won't open? Write to the manager and they will send the video personally."
+    "web_video": "🎬 Your video is ready!\n\nYou can watch it in Telegram: tap the button below, the video is already waiting for you in the bot.\n\nThe bot won't open? Write to the manager and they will send the video personally.",
+    "stars_bought": "✅ Stars have been added to your game balance!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -297,6 +298,18 @@
     "🌐 Веб-версия": "🌐 Web version",
     "📨 Отправлено вам в Telegram": "📨 Sent to you in Telegram",
     "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "This opens in Telegram. Tap the button below: everything you did on the site moves there.",
-    "📲 Открыть в Telegram": "📲 Open in Telegram"
+    "📲 Открыть в Telegram": "📲 Open in Telegram",
+    "Не хватает звёзд на попытку. Пополните счёт.": "Not enough stars for a try. Top up your balance.",
+    "Нет ключей. Продайте выигранное видео — каждое даёт ключ.": "No keys. Sell a video you won: each one gives a key.",
+    "Этот запрос уже использован.": "This request has already been used.",
+    "Этот выбор недоступен.": "This choice is not available.",
+    "Время выбора вышло: видео уже отправлены в чат.": "Time to choose is up: the videos have been sent to the chat.",
+    "Такой карточки в этом выигрыше нет.": "There is no such card in this prize.",
+    "Видео №{n}": "Video #{n}",
+    "Выберите пакет звёзд из списка.": "Choose one of the star packs.",
+    "Звёзды для игр: {count}": "Stars for games: {count}",
+    "Звёзд на игровом счёте: {count}": "Stars on the game balance: {count}",
+    "Звёзд на счёте: {count}": "Stars on the balance: {count}",
+    "Пополнить звёзды можно только в Telegram.": "Stars can be topped up in Telegram only."
   }
 }
