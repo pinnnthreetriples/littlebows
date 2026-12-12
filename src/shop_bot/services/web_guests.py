@@ -13,6 +13,7 @@ the site with the bot's own one-time link (handlers/user/start.py)."""
 
 import secrets
 import time
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Protocol
 
@@ -201,7 +202,7 @@ async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
     await _settle_tries(uow, guest, user)
     user.lang = user.lang or guest.lang
     user.welcomed = user.welcomed or guest.welcomed
-    record.merged_into = user_id
+    record.merged_into, record.merged_at = user_id, datetime.now(UTC).replace(tzinfo=None)
     await uow.flush()
     uow.session.expunge(guest)
     await uow.session.execute(delete(WebAccess).where(WebAccess.user_id == guest_id))

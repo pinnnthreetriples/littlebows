@@ -8,6 +8,7 @@ import contextlib
 
 from aiohttp import WSMsgType, web
 
+from shop_bot.services import site_visits
 from shop_bot.webapp.keys import CONFIG, MAKER
 from shop_bot.webchat.auth import identify
 from shop_bot.webchat.keys import CHAT
@@ -36,6 +37,7 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
         return ws
     hub = request.app[CHAT].hub
     hub.join(user_id, ws)
+    site_visits.ONLINE.opened(user_id)
     await ws.send_json({"op": "ready"})
     try:
         async for message in ws:  # the page sends nothing else; reading keeps the socket alive
@@ -43,6 +45,7 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
                 break
     finally:
         hub.leave(user_id, ws)
+        site_visits.ONLINE.closed(user_id)
     return ws
 
 

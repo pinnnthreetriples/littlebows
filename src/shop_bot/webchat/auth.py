@@ -10,7 +10,7 @@ from aiohttp import web
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
-from shop_bot.services import admins
+from shop_bot.services import admins, site_visits
 from shop_bot.services.i18n import guess, t, using
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.web_access import SESSION, BadToken, Claims, current, verify
@@ -166,6 +166,7 @@ def signed_in(handler: Handler) -> Handler:
         if isinstance(who, web.Response):
             return who
         request[WHO] = who
+        site_visits.ONLINE.seen(who.id)
         return await handler(request)
 
     return guarded

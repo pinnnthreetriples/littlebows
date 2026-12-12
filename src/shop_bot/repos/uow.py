@@ -22,6 +22,7 @@ from shop_bot.repos.samples import SampleRepo
 from shop_bot.repos.scenarios import ScenarioRepo
 from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
+from shop_bot.repos.site_funnel import SiteFunnelRepo
 from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
 from shop_bot.repos.stats_daily import DailyRepo
@@ -71,6 +72,7 @@ class Uow:
         self.premium = PremiumRepo(session)
         self.visits = VisitsRepo(session)
         self.web_chat = WebChatRepo(session)
+        self.site = SiteFunnelRepo(session)
         self._after_commit: list[Callable[[], None]] = []
 
     def after_commit(self, action: Callable[[], None]) -> None:

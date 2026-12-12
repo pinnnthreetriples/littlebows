@@ -30,6 +30,7 @@ from shop_bot.webapp.keys import (
     CONFIG,
     IS_ADMIN,
     MAKER,
+    ON_SITE,
     REVEALS,
     STARS,
     TASKS,
@@ -178,6 +179,8 @@ async def post_play(request: web.Request) -> web.Response:
         )
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
+    if not result.replayed and request[ON_SITE]:
+        await uow.site.mark_played(result.play_id)
     if not result.replayed and result.order_id is not None:
         _deliver_later(request, user_id, result.order_id, result.offer)
     if not result.replayed and result.discount and not is_discord(user_id):
