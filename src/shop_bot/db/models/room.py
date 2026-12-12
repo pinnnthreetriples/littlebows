@@ -10,7 +10,8 @@ MOVE_KINDS = ("topup", "spin", "win")
 
 class RoomSpin(Base):
     """One spin of the secret room's star wheel (services/games/room.py). `request_id` makes a
-    retried request return the same spin; `prize_id` is the sector of the room's fixed table."""
+    retried request return the same spin; `prize_id` is the sector (`room_sectors.id`) it stopped
+    on and `stars` what it paid then: an edit of the wheel later does not change a spin made."""
 
     __tablename__ = "room_spins"
 
@@ -20,6 +21,18 @@ class RoomSpin(Base):
     prize_id: Mapped[int] = mapped_column(Integer)
     stars: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class RoomSector(Base):
+    """A sector of the secret room's star wheel. The wheel always has 8 of them; `id` is the
+    sector's place on the wheel (1..8, never changes). The owner edits only `stars` (0: «пусто»)
+    and `weight` (the chance is weight / sum of weights)."""
+
+    __tablename__ = "room_sectors"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    stars: Mapped[int] = mapped_column(Integer)
+    weight: Mapped[int] = mapped_column(Integer)
 
 
 class StarMove(Base):

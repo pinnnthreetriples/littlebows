@@ -1,0 +1,40 @@
+"""The owner's editor of the secret room's star wheel: /api/admin/room.
+
+Only admins get here: api_guard answers 403 to anyone else before a handler runs (every
+/api/admin/* path). The rules and the body are in services/games/room_editor.py.
+
+    GET /api/admin/room  -> room_wheel_json
+    PUT /api/admin/room  {sectors: [{stars, weight}] × 8 in order (an `id` may come along and
+                          must be the sector's place 1..8), spin_price, packs: [...]}
+                         -> room_wheel_json as saved; a refusal is {"message"} with 400 and
+                            writes nothing"""
+
+from aiohttp import web
+
+from shop_bot.services.errors import Notice
+from shop_bot.services.games import room_editor
+from shop_bot.services.i18n import t
+from shop_bot.webapp.api import BAD_REQUEST, body_of
+from shop_bot.webapp.keys import UOW
+
+FIELDS = {"sectors", "spin_price", "packs"}
+
+
+async def get_room(request: web.Request) -> web.Response:
+    return web.json_response(await room_editor.room_wheel_json(request[UOW]))
+
+
+async def put_room(request: web.Request) -> web.Response:
+    uow, body = request[UOW], await body_of(request)
+    if set(body) != FIELDS:
+        raise Notice(t(BAD_REQUEST))
+    sectors = room_editor.check_sectors(body["sectors"])
+    price = room_editor.check_price(body["spin_price"])
+    packs = room_editor.check_packs(body["packs"])
+    await room_editor.save_room_wheel(uow, sectors, price, packs)
+    return web.json_response(await room_editor.room_wheel_json(uow))
+
+
+def add_routes(app: web.Application) -> None:
+    app.router.add_get("/api/admin/room", get_room)
+    app.router.add_put("/api/admin/room", put_room)

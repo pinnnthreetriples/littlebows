@@ -30,7 +30,8 @@ DEFAULTS: dict[str, str] = {
     "premium_default_price_cents": "0",
     "premium_default_stock": "0",
     "game_try_price_cents": "50",
-    "game_try_price_stars": "25",
+    "game_try_price_stars": "25",  # also what a play costs in game stars (the room's spin_price)
+    "game_star_packs": "50,100,250,500",  # the game stars a player can buy (games/wallet.py)
     "luck_reminder_enabled": "1",
     # The newbie's timed messages (services/newbie_pings.py), each switched on its own.
     "newbie_ping_no_luck": "1",

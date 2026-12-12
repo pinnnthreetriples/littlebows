@@ -1,6 +1,6 @@
 // The owner's editor (✏️ mode, admins only): the one prize pool every game draws from with its
 // chances, the games' switches, the price of a try, the reminder (switch and hour), the streak's
-// bonus try and the newbies' scenarios (scenarios.js). Every change goes to /api/admin/*, which
+// bonus try, the newbies' scenarios (scenarios.js) and the secret room's star wheel (room-editor.js). Every change goes to /api/admin/*, which
 // answers with what it changed (the game or the pool) as it is now; the page and the wheel are
 // drawn from that answer. Texts are Russian: it is the owner's.
 import * as api from './api.js';
@@ -10,6 +10,7 @@ import { openSheet } from './sheet.js';
 import { toast } from './modals.js';
 import { mountSelect } from './select.js';
 import { scenarios } from './scenarios.js';
+import { roomWheel } from './room-editor.js';
 
 const ICONS = { wheel: '🎡', dice: '🎲', mines: '💣' };
 const pct = c => (c * 100).toFixed(1).replace(/\.0$/, '') + '%';
@@ -87,6 +88,8 @@ export async function mount(el, onChange) {
   };
   const save = job => job().then(apply);
   const scn = scenarios({ save, fail });
+  // The room's spin price is the try's price in Stars: a save of either card shows in both.
+  const room = roomWheel({ fail, onChange: answer => { E.tries.price_stars = answer.spin_price; draw(); onChange(); } });
 
   function edit(prize) {
     openSheet({
@@ -112,8 +115,10 @@ export async function mount(el, onChange) {
     killWheels();
     setHtml(el, '<h2 class="h1">Редактор</h2><p class="sub">Нажмите на сектор, чтобы изменить его. Игроки увидят правки сразу.</p>'
       + settingsCard(E) + limitsCard(E) + '<section class="ec" id="scn"></section>'
-      + poolCard(E.pool, E.games.some(x => x.enabled)) + E.games.map(gameCard).join(''));
+      + poolCard(E.pool, E.games.some(x => x.enabled)) + '<section class="ec" id="room"></section>'
+      + E.games.map(gameCard).join(''));
     scn.render($('#scn', el), E.scenarios);
+    room.render($('#room', el), E.tries.price_stars);
     mountWheels();
     mountSelect($('#ep-h', el), {
       options: HOURS, value: E.reminder_hour, label: 'ep-h-l',
@@ -123,7 +128,7 @@ export async function mount(el, onChange) {
   }
 
   const onClick = e => {
-    if (!E || scn.click(e)) return;
+    if (!E || scn.click(e) || room.click(e)) return;
     const card = e.target.closest('[data-g]'), game = card && gameOf(+card.dataset.g);
     const inPool = e.target.closest('#pool');
     const mv = inPool && e.target.closest('[data-mv]'), line = inPool && e.target.closest('[data-p]');
@@ -139,7 +144,7 @@ export async function mount(el, onChange) {
     else if (mv) save(() => api.admin.movePrize(+line.dataset.p, mv.dataset.mv)).catch(fail);
     else if (line) edit(E.pool.prizes.find(p => p.id === +line.dataset.p));
   };
-  const onInput = e => scn.input(e);
+  const onInput = e => room.input(e) || scn.input(e);
   el.addEventListener('click', onClick);
   el.addEventListener('input', onInput);
   E = await api.admin.editor().catch(e => { fail(e); return null; });

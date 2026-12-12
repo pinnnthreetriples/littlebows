@@ -10,14 +10,16 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
+from shop_bot.repos.settings import DEFAULTS
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games.wallet import KEY, PACKS, quote
+from shop_bot.services.games.wallet import KEY, PACKS_KEY, packs_of, quote
 from shop_bot.services.purchases import KINDS
 from shop_bot.services.stars_paid import PAID_REPLY, stars_paid
 from tests.unit.stars_fakes import CONFIG, OWNER, payment, recording_bot, row, sent
 
 OTHER = 91
+PACKS = (50, 100, 250, 500)  # as shipped; the owner edits them (tests/webapp/test_room_editor.py)
 
 
 async def _invoice(maker: async_sessionmaker, stars: int) -> int:
@@ -51,7 +53,7 @@ async def _pay(maker: async_sessionmaker, invoice_id: int, charge: str, total: i
 
 
 def test_the_stars_are_a_payable_kind_with_the_next_free_code() -> None:
-    assert KINDS[KEY].key == "game_stars" and PACKS == (50, 100, 250, 500)
+    assert KINDS[KEY].key == "game_stars" and tuple(packs_of(DEFAULTS[PACKS_KEY])) == PACKS
     assert len({kind.code for kind in KINDS.values()}) == len(KINDS)
 
 

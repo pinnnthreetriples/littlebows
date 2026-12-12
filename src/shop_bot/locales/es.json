@@ -310,6 +310,12 @@
     "Звёзды для игр: {count}": "Estrellas para juegos: {count}",
     "Звёзд на игровом счёте: {count}": "Estrellas en el saldo de juegos: {count}",
     "Звёзд на счёте: {count}": "Estrellas en el saldo: {count}",
-    "Пополнить звёзды можно только в Telegram.": "Las estrellas solo se pueden recargar en Telegram."
+    "Пополнить звёзды можно только в Telegram.": "Las estrellas solo se pueden recargar en Telegram.",
+    "У колеса комнаты ровно {count} секторов.": "La rueda de la sala tiene exactamente {count} sectores.",
+    "Звёзды сектора — целое число от 0 до {max}.": "Estrellas de un sector: un número entero de 0 a {max}.",
+    "Вес сектора — целое число от 0 до {max}.": "Peso de un sector: un número entero de 0 a {max}.",
+    "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "La suma de los pesos debe ser mayor que 0; si no, no saldrá nada.",
+    "Цена прокрута — целое число звёзд от 1 до {max}.": "Precio del giro: un número entero de estrellas de 1 a {max}.",
+    "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Paquetes de estrellas: de 1 a {count} números enteros de 1 a {max}, en orden ascendente."
   }
 }

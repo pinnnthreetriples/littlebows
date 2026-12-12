@@ -1,6 +1,7 @@
 """The secret room's star wheel: one key (given for a sold video, deck.py) pays for one spin.
 
-The wheel is a fixed table in code, in the order of its sectors: (id, stars, weight). A spin is
+The wheel is the table `room_sectors`: always 8 sectors in order (id 1..8 is the place on the
+wheel), each with its stars and weight, which the owner edits (room_editor.py). A spin is
 idempotent by `request_id` (`room_spins`); the stars go to the player's wallet with a `win` row
 of the ledger (`star_moves`), in the same transaction as the key taken."""
 
@@ -14,16 +15,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 
 _RNG = secrets.SystemRandom()
-PRIZES: tuple[tuple[int, int, int], ...] = (
-    (1, 100, 1),
-    (2, 0, 30),
-    (3, 5, 25),
-    (4, 20, 10),
-    (5, 2, 30),
-    (6, 30, 6),
-    (7, 10, 15),
-    (8, 50, 3),
-)
+Sector = tuple[int, int, int]  # (id, stars, weight)
 NO_KEYS = mark("Нет ключей. Продайте выигранное видео — каждое даёт ключ.")
 SPIN_TAKEN = mark("Этот запрос уже использован.")
 
@@ -32,16 +24,25 @@ class NoKeys(Notice):
     """The player has no key: the page tells to sell a video (it gets error "no_keys")."""
 
 
-def room_json() -> dict[str, Any]:
-    return {"prizes": [{"id": prize_id, "stars": stars} for prize_id, stars, _ in PRIZES]}
+async def wheel(uow: Uow) -> list[Sector]:
+    """The sectors in their order on the wheel: (id, stars, weight)."""
+    return [(s.id, s.stars, s.weight) for s in await uow.wallet.sectors()]
+
+
+async def room_json(uow: Uow) -> dict[str, Any]:
+    return {
+        "prizes": [{"id": sector_id, "stars": stars} for sector_id, stars, _ in await wheel(uow)]
+    }
 
 
 async def _body(uow: Uow, spin: RoomSpin) -> dict[str, int]:
+    """`index` is the sector's place on the wheel; `stars` what the spin paid when it was made."""
     user = await uow.users.get(spin.user_id)
+    ids = [sector_id for sector_id, _, _ in await wheel(uow)]
     return {
         "spin_id": spin.id,
         "prize_id": spin.prize_id,
-        "index": [prize_id for prize_id, _, _ in PRIZES].index(spin.prize_id),
+        "index": ids.index(spin.prize_id) if spin.prize_id in ids else spin.prize_id - 1,
         "stars": spin.stars,
         "keys": user.game_keys if user else 0,
         "stars_balance": user.game_stars if user else 0,
@@ -62,7 +63,8 @@ async def spin(
             return await _body(uow, known)
         if not await uow.wallet.take_key(user_id):
             raise NoKeys(t(NO_KEYS))
-        prize_id, stars, _ = (rng or _RNG).choices(PRIZES, weights=[w for *_, w in PRIZES])[0]
+        sectors = await wheel(uow)
+        prize_id, stars, _ = (rng or _RNG).choices(sectors, weights=[w for *_, w in sectors])[0]
         made = await uow.wallet.add_spin(
             RoomSpin(user_id=user_id, request_id=request_id, prize_id=prize_id, stars=stars)
         )

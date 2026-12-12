@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.room import RoomSpin, StarMove
+from shop_bot.db.models.room import RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
 
 HISTORY_PAGE = 30
@@ -70,6 +70,10 @@ class WalletRepo:
         self.session.add(spin)
         await self.session.flush()
         return spin
+
+    async def sectors(self) -> list[RoomSector]:
+        """The room's star wheel, in the order of its sectors."""
+        return list(await self.session.scalars(select(RoomSector).order_by(RoomSector.id)))
 
     async def history(self, user_id: int, before: int | None) -> tuple[list[StarMove], int | None]:
         """A page of the player's moves, newest first, and the cursor of the next page."""
