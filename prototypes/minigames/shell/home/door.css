@@ -12,6 +12,10 @@
   pointer-events: none;
   animation: float var(--t-loop9) var(--e-inout) infinite;
 }
+/* inside the game the small door is not shown at all: it belongs to the home screen only */
+html.ingame .sdoor {
+  display: none;
+}
 .sdoor > * {
   position: absolute;
 }
