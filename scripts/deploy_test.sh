@@ -41,8 +41,14 @@ git -c core.autocrlf=false archive --format=tar "$sha" \
 # the Mini App opens the new home screen (query and Telegram's #tgWebAppData are passed on).
 if git rev-parse -q --verify "$PROTO:prototypes/minigames" >/dev/null; then
   static=$ROOT/releases/$sha/src/shop_bot/webapp/static
-  git -c core.autocrlf=false archive --format=tar "$PROTO" prototypes/minigames \
-    | ssh_ "rm -rf $static && mkdir -p $static/proto && tar xf - --strip-components=2 -C $static/proto"
+  # Only what a player's phone loads: reports, old design drafts, sound demos and the design
+  # system's own tools stay in git.
+  m=prototypes/minigames
+  skip=(report redesign snd-demo/snd snd-demo/samples.js 'snd-demo/*.html' 'snd-demo/premium/*.md'
+    'ds/styleguide*' ds/check.py ds/README.md plan/index.html plan/dice.jpg plan/dice_compare.jpg
+    plan/dice_now.jpg plan/mines.jpg plan/wheel.jpg plan/wheel_sq.jpg)
+  git -c core.autocrlf=false archive --format=tar.gz "$PROTO" "$m" "${skip[@]/#/:(exclude,glob)$m/}" \
+    | ssh_ "rm -rf $static && mkdir -p $static/proto && tar xzf - --strip-components=2 -C $static/proto"
   home='location.replace("proto/shell/v3.html?secret=1" + location.hash);'
   printf '<!doctype html>\n<meta charset="utf-8">\n<title>LittleBows</title>\n<script>%s</script>\n' "$home" \
     | ssh_ "cat > $static/index.html"
