@@ -6,7 +6,7 @@ from aiohttp import web
 
 from shop_bot.webapp.sites import Site, file_response
 
-__all__ = ["LEGACY", "add_headers", "file_response", "mount"]
+__all__ = ["LEGACY", "add_headers", "default_sites", "file_response", "mount"]
 
 # Not public: the owner's editor (served to admins by owner_js.py) and the fake server of the local
 # preview (`?mock=1` from a plain static server), whose default settings must not ship.
@@ -19,6 +19,7 @@ PRIVATE = (
 )
 # The first Mini App: served at `/` as it always was, and at `/legacy/`.
 LEGACY = Site(Path(__file__).parent / "legacy", "", PRIVATE)
+NEW_ROOT = Path(__file__).parent / "miniapp"
 NO_STORE = ("/api/", "/owner/", "/auth/", "/w/api/")
 LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/")
 # An emoji's picture (custom or animated) never changes and is the same for everyone.
@@ -29,10 +30,18 @@ MEDIA = ("/media/", "/w/file/")  # signed addresses that expire: a sample, a web
 CACHED = web.AppKey("cached_prefixes", tuple)
 
 
+def default_sites() -> tuple[Site, ...]:
+    """The legacy site at `/` and `/legacy/`; once the new multipage tree (`miniapp/`) is in the
+    repository it takes `/` and the legacy site stays at `/legacy/` only."""
+    if NEW_ROOT.is_dir():
+        return (Site(NEW_ROOT, "", multipage=True), LEGACY.at("legacy/"))
+    return (LEGACY, LEGACY.at("legacy/"))
+
+
 def mount(app: web.Application, *sites: Site) -> None:
-    """The sites' routes (the legacy ones when none is given), the longest prefix first: the site
-    at `/` takes every address the others do not."""
-    ordered = sorted(sites or (LEGACY, LEGACY.at("legacy/")), key=lambda site: -len(site.prefix))
+    """The sites' routes, the longest prefix first: the site at `/` takes every address the
+    others do not."""
+    ordered = sorted(sites or default_sites(), key=lambda site: -len(site.prefix))
     for site in ordered:
         site.add_routes(app)
     app[CACHED] = tuple(site.cached for site in ordered)
