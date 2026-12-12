@@ -122,4 +122,6 @@ class GamePlay(Base):
     scenario_run_id: Mapped[int | None] = mapped_column(
         ForeignKey("newbie_runs.id", ondelete="SET NULL"), default=None
     )
+    # Played on the site (the web version's games session), not in Telegram or Discord.
+    site: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

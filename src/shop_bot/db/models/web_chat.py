@@ -31,10 +31,22 @@ class WebGuest(Base):
 
     The account lives in `users` under this id until the guest opens the bot in Telegram: then it
     moves to the Telegram account, and `merged_into` tells the site's old session where it went (it
-    is never let into that account). No foreign key: the guest's user is gone by then."""
+    is never let into that account). No foreign key: the guest's user is gone by then.
+    `merged_at`: when it moved (None for the guests moved before it was recorded)."""
 
     __tablename__ = "web_guests"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
     merged_into: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    merged_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class SiteOpens(Base):
+    """How many browsers opened the site on a shop day (services/site_visits.py): a number and
+    nothing else, no address and no trace of who they were."""
+
+    __tablename__ = "site_opens"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)  # 2026-12-12, shop time
+    visitors: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

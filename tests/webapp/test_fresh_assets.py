@@ -49,3 +49,19 @@ def test_the_version_follows_the_files(monkeypatch, tmp_path) -> None:
     assert static_files._version() == first  # the page itself is never cached
     (tmp_path / "js" / "app.js").write_text("b", encoding="utf-8")
     assert static_files._version() != first
+
+
+async def test_a_missing_versioned_file_is_never_cached(web: TestClient) -> None:
+    """Cloudflare keeps what is marked immutable: a 404 so marked would stay for a year, even
+    after a deploy brings the file."""
+    prefix = static_files.PREFIX
+    old = ("/v/000000000000/js/x.js", "/v/000000000000/js/ui.js", "/w/v/000000000000/x.js")
+    for path in (*old, f"/{prefix}js/missing.js"):
+        answer = await web.get(path)
+        assert answer.status == 404, path
+        assert answer.headers["Cache-Control"] == "no-store", path
+    found = await web.get(f"/{prefix}js/ui.js")
+    again = await web.get(
+        f"/{prefix}js/ui.js", headers={"If-Modified-Since": found.headers["Last-Modified"]}
+    )
+    assert again.status == 304 and "immutable" in again.headers["Cache-Control"]

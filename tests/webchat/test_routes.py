@@ -42,6 +42,9 @@ async def test_the_page_comes_with_its_own_strict_policy(site: TestClient) -> No
     assert (await site.get(asset)).status == 200
     assert (await site.get(asset.replace("chat.js", "../setup.py"))).status == 404
     assert (await site.get("/w", allow_redirects=False)).headers["Location"] == "/w/"
+    for missing in ("/w/v/000000000000/nope.js", "/w/v/000000000000/chat.js"):
+        found = await site.get(missing)  # another version's: a rollback must not keep new files
+        assert found.status == 404 and found.headers["Cache-Control"] == "no-store", missing
 
 
 async def test_a_code_signs_in_and_a_wrong_one_does_not(
@@ -246,7 +249,7 @@ async def test_a_user_who_floods_is_slowed_down(
     headers = await _signed_in(site, sessionmaker)
     assert (await site.post("/w/api/send", headers=headers, json={"text": "hi"})).status == 200
     for _ in range(auth.ACTIONS_PER_USER - 1):
-        site.app[ACTIONS].allow(str(BUYER))
+        site.app[ACTIONS].act(BUYER, "127.0.0.1", guest=False)
     refused = await site.post("/w/api/send", headers=headers, json={"text": "hi"})
     assert refused.status == 429 and (await refused.json())["message"]
     pressed = await site.post("/w/api/press", headers=headers, json={"id": 1, "data": "x"})

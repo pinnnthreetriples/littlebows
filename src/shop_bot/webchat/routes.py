@@ -10,7 +10,7 @@ from typing import Any
 from aiohttp import web
 
 from shop_bot.repos.uow import Uow
-from shop_bot.services import web_access, web_guests
+from shop_bot.services import site_visits, web_access, web_guests
 from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.throttle import TOO_OFTEN
@@ -23,6 +23,7 @@ from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 
 STALE = mark("Эта кнопка устарела. Нажмите /start.")
 MAX_DATA = 64  # Telegram's limit for a button's data
+MAX_ID = 2**63  # a message's number is a signed 64-bit integer in the store
 
 
 async def _json(request: web.Request) -> dict[str, Any]:
@@ -103,7 +104,10 @@ async def link(request: web.Request) -> web.Response:
 
 
 async def hello(request: web.Request) -> web.Response:
-    """The bot's name for the sign-in page: where to get a code."""
+    """The bot's name for the sign-in page: where to get a code. The page asks it whenever it
+    loads, so it is also where the site's openings are counted (services/site_visits.py)."""
+    agent = request.headers.get("User-Agent", "")
+    await site_visits.opened(request.app[MAKER], address(request), agent, request.app[CONFIG].tz)
     bot = await request.app[BOT].me()
     check = human.site_key(request.app[CONFIG])
     return web.json_response({"bot": bot.username or "", "title": bot.first_name, "check": check})
@@ -142,7 +146,8 @@ async def _answered(request: web.Request, ops: list) -> web.Response:
 
 def _too_often(request: web.Request) -> web.Response | None:
     """The refusal for a user who sends or presses more than a person would."""
-    if request.app[ACTIONS].allow(str(request[WHO].id)):
+    who = request[WHO]
+    if request.app[ACTIONS].act(who.id, address(request), guest=is_web_guest(who.id)):
         return None
     with using(request[WHO].language_code or guess(None)):
         return refusal(429, "slow", t(TOO_OFTEN))
@@ -163,7 +168,9 @@ async def press(request: web.Request) -> web.Response:
     body = await _json(request)
     data = str(body.get("data") or "")[:MAX_DATA]
     message_id = body.get("id")
-    if not isinstance(message_id, int):
+    if isinstance(message_id, bool) or not isinstance(message_id, int):
+        return refusal(400, "bad")
+    if not 0 < message_id < MAX_ID:
         return refusal(400, "bad")
     ops = await request.app[DRIVER].press(request[WHO], message_id, data)
     if ops is None:
@@ -187,6 +194,7 @@ async def log_out_all(request: web.Request) -> web.Response:
         uow = Uow(session)
         await web_access.log_out_all(uow, request[WHO].id)
         await uow.commit()
+    await request.app[CHAT].hub.drop(request[WHO].id)  # the open pages end with their sessions
     return web.json_response({})
 
 

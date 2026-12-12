@@ -1,6 +1,6 @@
 """«📊 Статистика»: one compact screen, with a picture of its numbers over it (stats_card.py,
 which also registers the section; «📄 Текстом» leaves the picture out, stats_picture.py). People and revenue are always shown; under them are the
-sections (revenue, videos, games, new people, promo codes, active people, the funnel) as buttons with their
+sections (revenue, videos, games, new people, promo codes, active people, the funnel, the site) as buttons with their
 numbers for the period the period buttons pick. A section opens its list (stats_*.py).
 A period is whole days of shop time: «Сегодня» from 00:00, «Вчера» the day before it, «7 дней»
 today and the six days before, «30 дней» today and the twenty-nine before."""
@@ -119,7 +119,10 @@ async def _drill_rows(ctx: Ctx, period: str, now: datetime) -> Rows:
             cb(f"👥 Новые {counts['new']}", drill("st_new", period)),
             cb(f"🔥 Активные {counts['active']}", drill("st_act", period)),
         ],
-        [cb(f"🏷 Промокоды {counts['promo']}", drill("st_promo", period))],
+        [
+            cb(f"🏷 Промокоды {counts['promo']}", drill("st_promo", period)),
+            cb("🌐 Сайт", drill("st_site", period)),
+        ],
         [cb("📈 Воронка", drill("st_fun", period)), cb("🎬 Сценарии", drill("st_scn", period))],
     ]
 

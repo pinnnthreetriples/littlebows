@@ -29,11 +29,13 @@ from shop_bot.services.render import Rendered
 
 
 async def pay_screen(ctx: Ctx, kind_key: str, item: int) -> Rendered:
-    """The payment screen of `item` (services/pay_screen.py)."""
-    await ctx.state.set_state(None)
-    return await payment_screen(
+    """The payment screen of `item` (services/pay_screen.py). An open input (a typed count or
+    promo code) is closed only once the screen is built: after a refusal it takes a new answer."""
+    screen = await payment_screen(
         ctx.uow, ctx.config, ctx.stars_bot, ctx.user_id, kind_key, item, ctx.edit_mode
     )
+    await ctx.state.set_state(None)
+    return screen
 
 
 async def invoice_screen(ctx: Ctx, invoice: Invoice) -> Rendered:

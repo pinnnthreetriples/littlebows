@@ -124,7 +124,10 @@ async def test_buying_tries_in_the_bot_goes_through_the_common_payment_screen(
     await client.press("🎟 ×5")
     assert client.text().startswith("Попытки в играх: 5\n⭐ 125 · 💲 $2.50\n\nВыберите способ")
     assert "💲 Оплатить CryptoBot" in client.buttons() and "🏷 Ввести промокод" in client.buttons()
-    await client.press("Назад")  # back from the payment screen to the games screen
+    await client.press("Назад")  # back from the payment screen to the packs, as with videos
+    assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")
+    assert client.buttons()[0] == "🎟 ×1 · ⭐ 25 · $0.50"
+    await client.press("Назад")
     assert client.text().startswith("🎰 Испытай удачу")
 
 

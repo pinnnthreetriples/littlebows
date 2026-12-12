@@ -90,7 +90,7 @@ async def test_a_guest_merges_into_the_telegram_account(uow: Uow) -> None:
     orders = (await uow.session.scalars(select(Order.user_id))).all()
     assert list(orders) == [TG]
     record = await uow.web_chat.guest(guest_id)
-    assert record is not None and record.merged_into == TG
+    assert record is not None and record.merged_into == TG and record.merged_at is not None
     assert await web_guests.merge(uow, guest_id, TG) is Merged.NOTHING  # once
     assert await web_guests.merge(uow, TG + 1, TG) is Merged.NOTHING  # no such guest
 

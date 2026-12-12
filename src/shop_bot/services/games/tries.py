@@ -71,4 +71,4 @@ async def bought_screen(uow: Uow, _bot: Bot, invoice: Invoice, admin: bool = Fal
 
 
 # Code 3: 2 is kept for «💎 Полный доступ». The code never changes once buttons carry it.
-KIND = Kind(code=3, key=KEY, quote=quote, deliver=deliver, screen=bought_screen, back="games")
+KIND = Kind(code=3, key=KEY, quote=quote, deliver=deliver, screen=bought_screen, back="tries")

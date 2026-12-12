@@ -67,11 +67,14 @@ export class Live {
     socket.onclose = (event) => {
       if (this.socket !== socket) return;
       this.onState(false);
+      // Signed out here already: the server closing the page's socket too is no news.
+      if (this.stopped) return;
       if (event.code === 4401) {
         this.onRejected();
         return;
       }
-      if (this.stopped) return;
+      // A newer page of this account took its place (5 at most): it opens again when woken.
+      if (event.code === 4409) return;
       this.timer = setTimeout(() => this.open(), this.delay);
       this.delay = Math.min(this.delay * 2, 15000);
     };

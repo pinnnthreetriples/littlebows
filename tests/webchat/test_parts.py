@@ -106,14 +106,14 @@ class _Socket:
             raise ConnectionResetError
         self.sent.append(op)
 
-    async def close(self) -> None:
+    async def close(self, code: int = 1000) -> None:
         self.closed = True
 
 
 async def test_the_hub_answers_the_request_then_the_sockets() -> None:
     hub, good, broken = Hub(), _Socket(), _Socket(broken=True)
-    hub.join(1, good)  # ty: ignore[invalid-argument-type] - a stand-in for a websocket
-    hub.join(1, broken)  # ty: ignore[invalid-argument-type] - a stand-in for a websocket
+    await hub.join(1, good, 1)  # ty: ignore[invalid-argument-type] - a stand-in for a websocket
+    await hub.join(1, broken, 1)  # ty: ignore[invalid-argument-type] - a stand-in for a websocket
     with hub.collect(1) as ops:
         await hub.emit(1, {"op": "typing"})
         await hub.emit(2, {"op": "typing"})  # another user's: not this request's

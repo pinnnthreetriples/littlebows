@@ -184,6 +184,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .btn { display: block; width: 100%; height: 50px; border-radius: 14px; font-weight: 600; transition: filter var(--dur-fast), transform var(--dur-fast) var(--ease-out); }
 .btn:active { transform: scale(0.98); }
 .btn.primary { background: var(--accent); color: var(--accent-text); }
+a.btn { display: grid; place-items: center; text-decoration: none; }
 .btn.primary:hover { filter: brightness(1.06); }
 .btn[disabled] { opacity: 0.6; pointer-events: none; }
 .btn.flat { color: var(--accent); height: 42px; }

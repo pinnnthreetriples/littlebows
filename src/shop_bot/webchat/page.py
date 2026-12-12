@@ -41,16 +41,49 @@ VERSION = _version()
 PREFIX = f"/w/v/{VERSION}/"
 
 
-async def index(_request: web.Request) -> web.Response:
-    html = (STATIC / "index.html").read_text(encoding="utf-8").replace("{{v}}", PREFIX)
-    headers = {"Content-Security-Policy": CSP, "X-Frame-Options": "DENY"}
-    return web.Response(text=html, content_type="text/html", headers=headers)
+HEADERS = {"Content-Security-Policy": CSP, "X-Frame-Options": "DENY"}
+# Addresses that answer machines (the API, files): their 404 stays plain, not a page.
+NOT_PAGES = ("/api/", "/w/api/", "/w/v/", "/w/emoji/", "/w/file/", "/w/ws")
+
+
+def _origin(request: web.Request) -> str:
+    """https://<host> behind Cloudflare (cloudflared speaks plain HTTP to the app)."""
+    scheme = request.headers.get("X-Forwarded-Proto", request.scheme)
+    return f"{scheme}://{request.host}"
+
+
+async def index(request: web.Request) -> web.Response:
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    html = html.replace("{{v}}", PREFIX).replace("{{origin}}", _origin(request))
+    return web.Response(text=html, content_type="text/html", headers=HEADERS)
+
+
+def not_found_page() -> web.Response:
+    html = (STATIC / "404.html").read_text(encoding="utf-8").replace("{{v}}", PREFIX)
+    return web.Response(status=404, text=html, content_type="text/html", headers=HEADERS)
+
+
+@web.middleware
+async def friendly_404(request: web.Request, handler) -> web.StreamResponse:
+    """A person who opens a wrong address sees a page with a way back, not «404: Not Found»."""
+    try:
+        return await handler(request)
+    except web.HTTPNotFound:
+        wants_page = request.method in {"GET", "HEAD"} and "text/html" in request.headers.get(
+            "Accept", ""
+        )
+        if not wants_page or request.path.startswith(NOT_PAGES):
+            raise
+        return not_found_page()
 
 
 async def asset(request: web.Request) -> web.FileResponse:
     root = STATIC.resolve()
     path = (root / request.match_info["name"]).resolve()
-    if not path.is_relative_to(root) or path.name == "index.html" or not path.is_file():
+    # Only this version's: after a rollback an older page's address must not keep newer files.
+    if request.match_info["version"] != VERSION:
+        raise web.HTTPNotFound
+    if not path.is_relative_to(root) or path.suffix == ".html" or not path.is_file():
         raise web.HTTPNotFound
     return file_response(path)
 

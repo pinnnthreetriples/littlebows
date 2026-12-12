@@ -30,6 +30,7 @@ from shop_bot.services import admins
 from shop_bot.services.entities import name_marks
 from shop_bot.services.games.buttons import play_slot
 from shop_bot.services.i18n import BASE, mark, t, using
+from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import MessengerError, RetryLater, Unreachable, send_screen
 from shop_bot.services.personal_discount import active, grant
@@ -85,7 +86,7 @@ async def ping_screen(
 ) -> Rendered:
     """`named`: with the person's name above the owner's text, as it is sent."""
     user = await uow.users.get(user_id) if named else None
-    name = user.first_name if user is not None else ""
+    name = shown_name(user.first_name) if user is not None else ""
     head = f"{t(HELLO, name=name)} " if name else ""
     slots = {"play": play_slot(config.webapp_url)} if config.webapp_url else {}
     return await compose(

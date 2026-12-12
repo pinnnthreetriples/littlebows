@@ -20,6 +20,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import name_marks
 from shop_bot.services.games.tries import price
 from shop_bot.services.i18n import BASE, mark, t, using
+from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import MessengerError, send_screen
 from shop_bot.services.personal_discount import active
@@ -40,7 +41,7 @@ async def offer_screen(uow: Uow, user_id: int, tz: ZoneInfo, admin: bool = False
     """The chat's offer for `user_id`; without an active discount, the screen as the owner sees
     it in the editor (no end under it)."""
     user = await uow.users.get(user_id)
-    name = user.first_name if user else ""
+    name = shown_name(user.first_name) if user else ""
     head = t(HELLO, name=name) if name else t(HELLO_ANON)
     mine = await active(uow, user_id, utc_now())
     tail = ""
