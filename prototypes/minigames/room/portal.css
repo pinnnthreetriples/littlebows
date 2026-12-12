@@ -1,0 +1,75 @@
+/* THE PASSAGE INTO THE SECRET ROOM (room/portal.js): the light of the room, hoops of violet light that rush past the player
+   and gold stars that streak by. The same picture ends the scene at the door and begins the room, so the two pages meet
+   without a seam. */
+.ptl {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-flash);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+.ptl > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* the light: a disc far larger than the screen; grown, it is everything, shrunk into a point it lets the room show */
+.ptl .core {
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(var(--white)) 0,
+    rgb(var(--cyan-1)) 5%,
+    rgb(var(--cyan-2)) 11%,
+    rgb(var(--night-1)) 19%,
+    rgb(var(--night-2)) 28%,
+    rgb(var(--night-2)) 33%,
+    rgb(var(--night-2) / 0) 36%
+  );
+  will-change: transform;
+}
+/* the walls of the passage: rays of light that turn around the far point */
+.ptl .swirl {
+  width: var(--w);
+  height: var(--w);
+  margin: calc(var(--w) / -2);
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(var(--white) / 0.34) 0 4deg, rgb(var(--white) / 0) 4deg 20deg);
+  mask-image: radial-gradient(circle, rgb(var(--black) / 0) 6%, rgb(var(--black)) 30%, rgb(var(--black)) 70%);
+  will-change: transform, opacity;
+}
+.ptl .hoops,
+.ptl .streaks {
+  width: 0;
+  height: 0;
+}
+.ptl .hoops i {
+  position: absolute;
+  left: -100px;
+  top: -100px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  border: 7px solid rgb(var(--cyan-1));
+  box-shadow:
+    0 0 14px 3px rgb(var(--night-2) / 0.7),
+    inset 0 0 14px 3px rgb(var(--night-2) / 0.7);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.ptl .hoops i:nth-child(2n) {
+  border-color: rgb(var(--gold-3));
+  border-width: 4px;
+}
+.ptl .streaks img {
+  position: absolute;
+  left: -15px;
+  top: -15px;
+  width: 30px;
+  opacity: 0;
+  will-change: transform, opacity;
+}

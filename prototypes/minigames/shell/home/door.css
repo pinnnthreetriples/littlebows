@@ -2,6 +2,7 @@
    (the door grown to full size over the night) and the frame of the "a key is needed" sheet. The door and the key
    themselves are in room/door.css. */
 @import "../../room/door.css";
+@import "../../room/portal.css";
 .sdoor {
   position: absolute;
   left: 0;
@@ -76,17 +77,13 @@ html.ingame .sdoor {
   z-index: var(--z-overlay);
   overflow: hidden;
 }
-.sgo .sky,
-.sgo .lt {
+.sgo .sky {
   position: absolute;
   inset: 0;
   opacity: 0;
 }
 .sgo .sky {
   background: rgb(var(--night-5)) url(../../art/nt_sky.jpg) center 30% / cover;
-}
-.sgo .lt {
-  background: radial-gradient(circle at 50% 46%, rgb(var(--white)), rgb(var(--cyan-1)) 45%, rgb(var(--cyan-2)));
 }
 .sgo .door {
   left: 0;

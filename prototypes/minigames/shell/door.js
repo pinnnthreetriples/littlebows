@@ -5,6 +5,7 @@
 import { D, E } from "../ds/tokens.js";
 import { room, SECRET } from "../room/keys.js";
 import { makeDoor, keyHTML, swing } from "../room/door.js";
+import { makePortal } from "../room/portal.js";
 
 const gsap = window.gsap,
   A = "../art/",
@@ -22,19 +23,20 @@ let small = null,
   busy = false;
 
 // THE WAY IN: the small door flies to the middle and grows to full size over the rising night, the leaves swing into the
-// room, the frame rushes past and the light of the room takes the screen
+// room, the frame rushes past and the passage of light (room/portal.js) takes the player there
 function enter() {
   if (busy) return;
   busy = true;
   if (RM) return void (location.href = ROOM);
   const r = small.querySelector(".door").getBoundingClientRect(),
     k = Math.min(1.25, innerWidth / 390, innerHeight / 700) * 1.08,
-    go = el("div", "sgo", '<i class="sky"></i><i class="lt"></i>'),
+    go = el("div", "sgo", '<i class="sky"></i>'),
+    portal = makePortal(A),
     door = makeDoor(A),
     // the door is moved by the middle of its doorway (150, 232 in its own box), so it grows and rushes past around that point
     at = (x, y) => ({ x: x - 150, y: y - 232 });
-  go.insertBefore(door, go.lastChild);
-  document.body.appendChild(go);
+  go.appendChild(door);
+  document.body.append(go, portal.el);
   small.style.visibility = "hidden";
   gsap.set(door, { ...at(r.left + r.width / 2, r.top + r.height * 0.62), scale: r.width / 300 });
   const tl = gsap
@@ -42,9 +44,8 @@ function enter() {
     .to(go.querySelector(".sky"), { opacity: 1, duration: D.medium4, ease: E.out }, 0)
     .to(door, { ...at(innerWidth / 2, innerHeight * 0.5 + 30 * k), scale: k, duration: D.long3, ease: E.pop }, 0)
     .fromTo(door.querySelector(".dhole i"), { scale: 1 }, { scale: 2.6, opacity: 1, duration: D.medium3, ease: E.out }, 0.3);
-  swing(tl, door, 0.45)
-    .to(door, { scale: k * 4.4, opacity: 0, duration: D.xlong1, ease: E.in }, "open+=0.4")
-    .to(go.querySelector(".lt"), { opacity: 1, duration: D.long3, ease: E.in }, "open+=0.5");
+  swing(tl, door, 0.45).to(door, { scale: k * 4.4, opacity: 0, duration: D.xlong1, ease: E.in }, "open+=0.4");
+  portal.enter(tl, "open+=0.25", innerWidth / 2, innerHeight * 0.5 + 30 * k);
 }
 // no key: the door is tried, it shakes, and the sheet says where keys come from
 function knock() {

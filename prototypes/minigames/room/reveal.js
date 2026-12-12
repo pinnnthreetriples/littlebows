@@ -4,13 +4,15 @@
 // waves of stars), sparks circle it, mist rises, stars fall across the sky -> «Секретная комната» slams in -> the key grows
 // small and steps aside, the name rides up, the door rises out of the dark and lands -> light is sucked into the keyhole,
 // the key swings back, flies in and turns -> the leaves swing into the room, stars pour out of the doorway, the frame
-// rushes past. A tap plays the rest fast. The whole scene is laid out for a screen 390 wide and zoomed to the phone.
+// rushes past and the player flies down a passage of light (room/portal.js) that the room itself begins with. A tap
+// plays the rest fast. The whole scene is laid out for a screen 390 wide and zoomed to the phone.
 import { D, E } from "../ds/tokens.js";
 import { gsap, LIVE } from "../ds/env.js";
 import "../ds/motion.js";
 import { burst } from "../ds/dom-burst.js";
 import { sfx } from "../ds/fx.js";
 import { makeDoor, keyHTML, swing } from "./door.js";
+import { makePortal } from "./portal.js";
 
 const kept = [];
 /** Fetch and decode the scene's pictures ahead (a = the path to the art folder), so the key and the door appear whole. */
@@ -274,6 +276,9 @@ export function reveal({ a, from, put, onDone }) {
     .to(cap, { y: "-=40", opacity: 0, duration: D.medium3, ease: E.in }, "open+=0.3")
     .to(door, { scale: KD * 4.4, opacity: 0, duration: D.xlong1, ease: E.in }, "open+=0.5")
     .to(halo, { opacity: 0, duration: D.medium3, ease: E.in }, "open+=0.5")
-    .add(() => sfx.win(2), "open+=0.6")
-    .to(wh, { opacity: 1, duration: D.long3, ease: E.in }, "open+=0.62");
+    .add(() => sfx.win(2), "open+=0.6");
+  // 7. the light of the room grows out of the doorway into a passage of hoops and stars; the room's page begins with the same picture
+  const portal = makePortal(a);
+  document.body.appendChild(portal.el);
+  portal.enter(tl, "open+=0.3", (left + hole.x) * k, hole.y * k);
 }

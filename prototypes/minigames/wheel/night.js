@@ -6,6 +6,7 @@ import { gsap, Q, REDUCED } from "../ds/env.js";
 import { pressable } from "../ds/fx.js";
 import { NIGHT } from "./config.js";
 import { stageEl } from "./state.js";
+import { makePortal } from "../room/portal.js";
 
 const el = (tag, cls, html = "") => {
   const e = document.createElement(tag);
@@ -106,7 +107,30 @@ function back() {
   b.addEventListener("click", leave);
   document.body.appendChild(b);
 }
+// the player has come through the door (?arrive): the passage of light that ended the door's scene is here from the first
+// frame; once the room is ready the light sinks into the heart of the wheel and the room lands around it
+function arrive() {
+  const root = document.documentElement,
+    portal = makePortal("art/"),
+    sink = portal.leave();
+  document.body.appendChild(portal.el);
+  root.classList.add("through");
+  const land = () => {
+    const r = document.getElementById("wrap").getBoundingClientRect();
+    sink(r.left + r.width / 2, r.top + r.height / 2);
+    gsap.from(stageEl, { scale: 1.22, duration: D.xlong4, ease: E.out, clearProps: "transform" });
+    gsap.from(".hud, .ntback", { opacity: 0, duration: D.long1, delay: 0.9, stagger: 0.08, clearProps: "opacity" });
+  };
+  if (root.classList.contains("ready")) return land();
+  const seen = new MutationObserver(() => {
+    if (!root.classList.contains("ready")) return;
+    seen.disconnect();
+    land();
+  });
+  seen.observe(root, { attributes: true, attributeFilter: ["class"] });
+}
 if (NIGHT) {
   sky();
   back();
+  if (Q.has("arrive") && !REDUCED) arrive();
 }

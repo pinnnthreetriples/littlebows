@@ -1,3 +1,4 @@
+@import "../room/portal.css";
 /* The secret room: the star wheel under a night sky. Only what the night changes around the wheel lives here: the backdrop,
    the colour of the light behind the wheel, and the sky's own things (moon, clouds, constellations, stars, the way back). */
 html.night,
@@ -197,12 +198,25 @@ html.night .haze {
     transform: translateX(12px);
   }
 }
-/* the player has come through the door (?arrive): instead of the loading screen the light of the doorway fills the page and melts */
+/* the player has come through the door (?arrive): until the page's own script puts the passage up (room/portal.js), the
+   loading screen is the light the passage is made of; then the passage itself covers the page */
 html.arrive::before {
-  background: radial-gradient(circle at 50% 46%, rgb(var(--white)), rgb(var(--cyan-1)) 45%, rgb(var(--cyan-2)));
+  background: radial-gradient(
+    circle farthest-corner at 50% 46%,
+    rgb(var(--white)),
+    rgb(var(--cyan-1)) 16%,
+    rgb(var(--cyan-2)) 36%,
+    rgb(var(--night-1)) 62%,
+    rgb(var(--night-2)) 92%
+  );
   transition:
     opacity var(--t-xlong3) var(--e-out),
     visibility 0s var(--t-xlong3);
+}
+html.arrive.through::before {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
 }
 html.arrive::after {
   content: none;
