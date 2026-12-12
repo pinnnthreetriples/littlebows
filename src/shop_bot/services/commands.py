@@ -1,4 +1,7 @@
+import hashlib
+import json
 import logging
+import time
 from collections.abc import Iterable
 
 from aiogram import Bot
@@ -6,6 +9,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BotCommand, BotCommandScopeChat, BotCommandScopeDefault
 
 from shop_bot.config import Settings
+from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import BASE, LANGS, mark, t, using
 
 logger = logging.getLogger(__name__)
@@ -21,18 +25,62 @@ ADMIN_COMMANDS = [*CLIENT_COMMANDS, ADMIN_COMMAND]
 START_WORDS = frozenset({"начать", "старт", "меню", "start", "/начать"})
 _bot_username: dict[str, str] = {}
 OTHER_LANGS = [lang for lang in LANGS if lang != BASE]
+# What the menus Telegram has were made of: a start sends them again only when it changes.
+SENT = "bot_commands_digest"
 
 
-async def setup_commands(bot: Bot, config: Settings, added: Iterable[int] = ()) -> None:
-    """The menus of the bot's commands; `added` are the admins added in the bot (not in .env)."""
+async def setup_commands(bot: Bot, config: Settings, added: Iterable[int] = ()) -> bool:
+    """The menus of the bot's commands; `added` are the admins added in the bot (not in .env).
+    False when an admin's menu was refused."""
     await bot.set_my_commands(CLIENT_COMMANDS, scope=BotCommandScopeDefault())
     for lang in OTHER_LANGS:  # Telegram shows the menu in the language of the user's app
         await bot.set_my_commands(_client(lang), scope=BotCommandScopeDefault(), language_code=lang)
-    for admin_id in [*config.admin_ids, *sorted(set(added) - set(config.admin_ids))]:
+    complete = True
+    for admin_id in _admins(config, added):
         try:
             await _admin_commands(bot, admin_id)
         except TelegramAPIError as error:
             logger.warning("Admin commands for %s not set: %s", admin_id, error)
+            complete = False
+    return complete
+
+
+async def refresh_menus(bot: Bot, config: Settings, sessionmaker) -> None:
+    """The menus at the start, sent only when they differ from the ones sent last time (a new
+    text, admin or bot). It runs beside the bot: Telegram's slowness never holds the start, and
+    its refusal is only logged (the menus stay as they were)."""
+    started = time.perf_counter()
+    try:
+        async with sessionmaker() as session:
+            uow = Uow(session)
+            added = await uow.admins.ids()
+            digest = _digest(bot.id, _admins(config, added))
+            if await uow.settings.get(SENT) == digest:
+                logger.info("Startup: command menus unchanged, not sent")
+                return
+        if await setup_commands(bot, config, added):
+            async with sessionmaker() as session:
+                await Uow(session).settings.set(SENT, digest)
+                await session.commit()
+        logger.info("Startup: command menus sent in %.1f s", time.perf_counter() - started)
+    except Exception:  # Telegram unreachable or refusing: the bot works with the old menus
+        logger.exception("The command menus were not updated")
+
+
+def _admins(config: Settings, added: Iterable[int]) -> list[int]:
+    return [*config.admin_ids, *sorted(set(added) - set(config.admin_ids))]
+
+
+def _digest(bot_id: int, admins: list[int]) -> str:
+    menus = {lang: [c.model_dump() for c in _client(lang)] for lang in OTHER_LANGS}
+    payload = {
+        "bot": bot_id,
+        "admins": admins,
+        "client": [c.model_dump() for c in CLIENT_COMMANDS],
+        "admin": ADMIN_COMMAND.model_dump(),
+        "menus": menus,
+    }
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest()
 
 
 async def give_admin_commands(bot: Bot, admin_id: int) -> None:

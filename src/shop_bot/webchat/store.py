@@ -25,6 +25,7 @@ from shop_bot.webchat.emoji import valid
 
 STORE_URL = "sqlite+aiosqlite:///data/web_chat.db"
 KEEP = 200  # messages per user; older ones are dropped
+TRIM_EVERY = 20  # a user's adds between two drops: at most this many over KEEP meanwhile
 HISTORY = 100  # what a page that opens gets
 WAITING = 10  # calls a guest leaves for Telegram (guests.py); older ones are dropped
 EMOJI_KEEP = 5000  # custom emoji ids; the first noted go first (a sent one is noted again)
@@ -93,6 +94,7 @@ class ChatStore:
         self._ready = False
         self._emoji: set[str] = set()
         self._preparing = asyncio.Lock()
+        self._adds: dict[int, int] = {}  # user → adds since the last drop of old messages
 
     async def _prepare(self) -> None:
         async with self._preparing:  # the first calls come at once
@@ -143,18 +145,26 @@ class ChatStore:
             session.add(message)
             await self._note(session, emoji_of(body))
             await session.flush()
-            kept = await session.scalar(
-                select(Message.id)
-                .where(Message.user_id == user_id)
-                .order_by(Message.id.desc())
-                .offset(KEEP - 1)
-                .limit(1)
-            )
-            if kept is not None:
+            if self._trim_due(user_id):
+                kept = (
+                    select(Message.id)
+                    .where(Message.user_id == user_id)
+                    .order_by(Message.id.desc())
+                    .offset(KEEP - 1)
+                    .limit(1)
+                    .scalar_subquery()
+                )
                 stale = (Message.user_id == user_id) & (Message.id < kept)
                 await session.execute(delete(Message).where(stale))
             await session.commit()
             return message.id
+
+    def _trim_due(self, user_id: int) -> bool:
+        """The old messages are dropped on a user's first add after a start, then every
+        TRIM_EVERY adds: one statement less per message."""
+        adds = self._adds.get(user_id, 0)
+        self._adds[user_id] = (adds + 1) % TRIM_EVERY
+        return adds == 0
 
     async def get(self, user_id: int, message_id: int) -> dict[str, Any] | None:
         async with await self._session() as session:
@@ -163,22 +173,20 @@ class ChatStore:
 
     async def put(self, user_id: int, message_id: int, body: dict[str, Any]) -> bool:
         async with await self._session() as session:
-            found = await session.get(Message, message_id)
-            if found is None or found.user_id != user_id:
+            mine = (Message.id == message_id) & (Message.user_id == user_id)
+            result = await session.execute(update(Message).where(mine).values(body=body))
+            if not getattr(result, "rowcount", 0):
                 return False
-            found.body = body
             await self._note(session, emoji_of(body))
             await session.commit()
             return True
 
     async def remove(self, user_id: int, message_id: int) -> bool:
         async with await self._session() as session:
-            found = await session.get(Message, message_id)
-            if found is None or found.user_id != user_id:
-                return False
-            await session.delete(found)
+            mine = (Message.id == message_id) & (Message.user_id == user_id)
+            result = await session.execute(delete(Message).where(mine))
             await session.commit()
-            return True
+            return bool(getattr(result, "rowcount", 0))
 
     async def history(self, user_id: int) -> list[tuple[int, dict[str, Any]]]:
         async with await self._session() as session:

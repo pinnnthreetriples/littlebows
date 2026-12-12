@@ -53,8 +53,16 @@ install() {
   local since
   since=$(date "+%Y-%m-%d %H:%M:%S")
   systemctl restart littlebows || return 1
-  sleep 20
-  # Up for 20 seconds without systemd seeing the process die (Restart=always hides a crash loop).
+  # Up once the bot's own web server answers with the games page (it listens after the
+  # migrations, the seed and the dispatcher; the page asks Telegram nothing), waited for at most
+  # 90 seconds; then 5 more seconds without systemd seeing the process die (Restart=always hides
+  # a crash loop).
+  local deadline=$((SECONDS + 90))
+  until curl -fs -o /dev/null --max-time 3 http://127.0.0.1:8081/; do
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep 1
+  done
+  sleep 5
   systemctl is-active -q littlebows \
     && ! journalctl -u littlebows --since "$since" --no-pager | grep -q "Main process exited"
 }

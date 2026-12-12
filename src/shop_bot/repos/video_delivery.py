@@ -13,6 +13,7 @@ from shop_bot.repos.video_history import UNKNOWN_OUTCOME, retained
 from shop_bot.repos.video_parking import parked
 from shop_bot.repos.video_rate import reserve
 from shop_bot.repos.video_sequence import blocked
+from shop_bot.repos.video_wake import mark
 
 
 class VideoDeliveryRepo:
@@ -23,6 +24,7 @@ class VideoDeliveryRepo:
         rows, existing = await rows_for(self.session, order, not_before)
         if rows:
             await self.session.execute(insert(VideoDelivery).on_conflict_do_nothing(), rows)
+            mark(self.session)
             if order.status != "cancelled":
                 order.status = "delivering"
         return bool(rows or existing)
@@ -33,6 +35,7 @@ class VideoDeliveryRepo:
         return await self.session.scalar(stmt) is not None
 
     async def release(self, order_id: int, now: datetime) -> None:
+        mark(self.session)
         await self.session.execute(
             update(VideoDelivery)
             .where(
@@ -206,6 +209,13 @@ class VideoDeliveryRepo:
         )
         return {status: count for status, count in rows}
 
+    async def next_due(self, now: datetime) -> datetime | None:
+        """When the first delivery that waits for its time is due (None: none waits)."""
+        stmt = select(func.min(VideoDelivery.next_attempt_at)).where(
+            VideoDelivery.status == "pending", VideoDelivery.next_attempt_at > now
+        )
+        return await self.session.scalar(stmt)
+
     async def ready_orders(self) -> list[int]:
         owns = select(VideoDelivery.id).where(VideoDelivery.order_id == Order.id)
         pending = owns.where(VideoDelivery.status != "sent")
@@ -238,6 +248,7 @@ class VideoDeliveryRepo:
                 .exists()
             )
         result = await self.session.execute(stmt)
+        mark(self.session)
         return getattr(result, "rowcount", 0) == 1
 
     async def cancel(self, order_id: int) -> None:

@@ -8,6 +8,8 @@ let loading = null;
 let why = ""; // what went wrong the last time no token came: the server logs it
 
 export const reason = () => why;
+// Settles once the widget's script is in (or failed); at once when none is loading.
+export const settled = () => (loading ?? Promise.resolve()).then(() => {}, () => {});
 
 export function setKey(found) {
   key = found || "";
