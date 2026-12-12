@@ -1,7 +1,9 @@
 // THE END OF THE DECK. The two piles come down side by side as the summary: how many videos were sold, how many kept.
 // Then one of three things happens. A video was sold for the first time ever: the scene of the first key (room/reveal.js)
-// takes the player to the secret room. A video was sold and the room is known: a key jumps out of the sold pile into the
-// count of keys, and two buttons lead to the room or back to the wheel. Nothing was sold: a plate says what selling gives.
+// takes the player to the secret room. A video was sold and the room is known: a key for every video sold jumps out of the
+// sold pile into the count of keys, and two buttons lead to the room or back to the wheel. Nothing was sold: a plate says
+// what selling gives. On the real server the choice is sent first (c.commit): its answer says what was sold and kept and how
+// many keys the player holds; when it cannot be sent the piles stay, a word says so and a button sends it again.
 import { D, E } from "../../ds/tokens.js";
 import { motion, intro } from "../../ds/motion.js";
 import { gsap, $, Q, put, lamp, sfx } from "../kit.js";
@@ -9,6 +11,7 @@ import { A, mk, acts, fxl, spray } from "./page.js";
 import { room } from "../../room/keys.js";
 import { keyHTML } from "../../room/door.js";
 import { reveal } from "../../room/reveal.js";
+import { say } from "../../net/live.js";
 
 const IN_ROOM = Q.has("room"), // the deck was won on the star wheel: the player is in the room already
   ROOM = "../index.html?set=star&night=1",
@@ -17,6 +20,7 @@ const go = (url) => {
   window.parent.location.href = new URL(url, location.href).href;
 };
 
+let decided = false;
 // c: what the deck hands over — its point x, the camera drop DY, the place of the facing card FOC, the piles' places PILE,
 // its layer of words ui, the cards cds, what was done with them done = { s: [...], g: [...] }, and whether the room is known
 export function summary(c) {
@@ -53,53 +57,89 @@ export function summary(c) {
       .bump(big, { from: 1.2, duration: D.long1, immediateRender: false }, at + 0.3);
   }
   tl.riseIn(title, { y: 20, duration: D.long1, stagger: 0 }, 0.5).add(() => {
-    if (!done.s.length) return none(c);
-    if (c.found) return another(c, T.s);
-    // the key is the player's from this moment, whatever happens to the scene
-    room.add(1);
-    room.find();
-    reveal({ a: A, from: T.s, put, onDone: () => go(`${ROOM}&arrive=1`) });
+    if (decided) return; // the choice is sent once, even if the timeline's clock stumbles over this point twice
+    decided = true;
+    (c.commit ? send(c) : Promise.resolve(null)).then((r) => settle(c, r, T.s));
   }, 2.15);
   intro(tl);
 }
 
-// one more key: it jumps out of the sold pile, shows itself and flies into the count of keys at the top
-function another(c, at) {
+// the choice goes to the server; until it is accepted the player can only send it again
+function send(c) {
+  return c.commit().catch((e) => {
+    say(e);
+    return new Promise((again) => {
+      const b = document.createElement("button");
+      b.className = "main";
+      lamp(b, "ПОВТОРИТЬ", { idle: true, size: 17 });
+      b.onclick = () => {
+        acts.classList.add("wait");
+        again(send(c));
+      };
+      acts.replaceChildren(b);
+      acts.classList.remove("wait");
+      intro(motion.riseIn(b, { y: 30, duration: D.long2 }));
+    });
+  });
+}
+
+// the choice is final: r = the server's answer { keys, sold, kept }, or null in the demo; what comes of it
+function settle(c, r, at) {
+  const n = r ? r.sold : c.done.s.length;
+  if (r)
+    for (const [v, m] of [
+      ["s", r.sold],
+      ["g", r.kept],
+    ])
+      put($(`.pile.${v} .pbig`, c.ui), String(m), "gold", 34);
+  if (!n) return none(c);
+  const before = room.keys,
+    found = c.found;
+  // the keys are the player's from this moment, whatever happens to the scene
+  room.earn(n, r?.keys);
+  room.find();
+  if (found) return another(c, at, before, n);
+  reveal({ a: A, from: at, put, onDone: () => go(`${ROOM}&arrive=1`) });
+}
+
+// n more keys, one for every video sold: each jumps out of the sold pile, shows itself and flies into the count of keys at
+// the top, which counts up from `before` as they land
+function another(c, at, before, n) {
   const chip = mk("kchip cap shadow", `<span class="in"><span class="dkey flat">${keyHTML(A)}</span><span class="t"></span></span>`),
-    k = document.createElement("span"),
     cp = { x: innerWidth / 2, y: c.top + 34 },
-    num = () => {
-      $(".t", chip).replaceChildren();
-      put($(".t", chip), String(room.keys), "gold", 17);
-    };
+    gap = Math.min(0.22, 1.2 / n),
+    tl = gsap.timeline();
+  let shown = before;
+  const num = () => put($(".t", chip), String(shown), "gold", 17);
   chip.style.top = `${c.top + 12}px`;
   c.ui.appendChild(chip);
   num();
-  k.className = "dkey kfly";
-  k.innerHTML = keyHTML(A);
-  fxl.appendChild(k);
-  gsap.set(k, { x: at.x - 62, y: at.y - 32, scale: 0 });
-  intro(
-    gsap
-      .timeline()
-      .popIn(chip, { duration: D.long1 }, 0)
-      .to(k, { scale: 1.8, rotation: 360, duration: D.long3, ease: E.popStrong }, 0.1)
+  tl.popIn(chip, { duration: D.long1 }, 0);
+  for (let i = 0; i < n; i++) {
+    const k = document.createElement("span"),
+      t = i * gap;
+    k.className = "dkey kfly";
+    k.innerHTML = keyHTML(A);
+    fxl.appendChild(k);
+    gsap.set(k, { x: at.x - 62, y: at.y - 32, scale: 0 });
+    tl.to(k, { scale: 1.8, rotation: 360, duration: D.long3, ease: E.popStrong }, t + 0.1)
       .add(() => {
         sfx.win(1);
         spray(14, "fx_star", at, 1);
-      }, 0.25)
-      .to(k, { y: "-=14", duration: D.medium4, ease: E.wave, yoyo: true, repeat: 1 }, 0.6)
-      .to(k, { x: cp.x - 76, y: cp.y - 32, scale: 0.36, rotation: 720, duration: D.long4, ease: E.in }, 1.3)
+      }, t + 0.25)
+      .to(k, { y: "-=14", duration: D.medium4, ease: E.wave, yoyo: true, repeat: 1 }, t + 0.6)
+      .to(k, { x: cp.x - 76, y: cp.y - 32, scale: 0.36, rotation: 720, duration: D.long4, ease: E.in }, t + 1.3)
       .add(() => {
         k.remove();
-        room.add(1);
+        shown++;
         num();
         sfx.chip();
         spray(8, "fx_glint", cp, 0.5);
         motion.bump(chip, { from: 1.35, duration: D.long3 });
-        exits(true);
-      }),
-  );
+        if (i === n - 1) exits(true);
+      });
+  }
+  intro(tl);
 }
 
 // nothing was sold: a plate says what selling gives — the key if the room is known, a surprise if it is not
@@ -110,7 +150,7 @@ function none(c) {
       `<i class="sheen"></i><span class="in">${icon}<span class="txt"><span class="l1"></span><span class="l2"></span></span></span>`,
     );
   put($(".l1", tip), "ПРОДАЙ  ВИДЕО", "gold", 13);
-  $(".l2", tip).textContent = c.found ? "получишь ключ от комнаты" : "получишь кое-что особенное";
+  $(".l2", tip).textContent = c.found ? "получишь ключ за каждое видео" : "получишь кое-что особенное";
   exits(false, tip);
 }
 

@@ -6,15 +6,17 @@ import { D, E } from "../../ds/tokens.js";
 import { LIVE } from "../../ds/env.js";
 import { motion, intro } from "../../ds/motion.js";
 import { gsap, $, $$, put, rigHTML, lamp, sfx } from "../kit.js";
-import { A, WEL, st, N, Z, mk, acts, spray, settle } from "./page.js";
+import { A, WEL, HELD, st, N, Z, mk, acts, spray, settle } from "./page.js";
 import { tell } from "./embed.js";
 import { bowOut } from "./bow.js";
 import { room } from "../../room/keys.js";
+import { choose } from "../../net/live.js";
 import { keyHTML } from "../../room/door.js";
 import { summary } from "./deck-end.js";
 import { preload } from "../../room/reveal.js";
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
+const keys = (n) => (n % 10 === 1 && n % 100 !== 11 ? "КЛЮЧ" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "КЛЮЧА" : "КЛЮЧЕЙ");
 
 // scene: the opening's point (x, y), its camera drop DY, its layers, and pieces() to throw sparks. Returns deal(): call it once.
 export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, ringo, ring2, dustr, pieces }) {
@@ -148,7 +150,7 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
           c.dataset.st = "s";
           sfx.slam();
           spray(12, "fx_star", FOC, 0.9);
-          if (done.s.length === 1) earned();
+          if (found || done.s.length === 1) earned();
         }, 0.3)
         .fromTo(c, { scale: SF * 0.93 }, { scale: SF, duration: D.medium4, ease: E.pop, immediateRender: false }, 0.3)
         .addLabel("fly", 0.68);
@@ -189,9 +191,10 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
       });
     intro(tl);
   }
-  // the first sale of the deck earns its prize: the line under «Продать» says so
+  // a sale earns its prize: the line under «Продать» says so (a key for every video sold; the first ever sale a surprise)
   function earned() {
-    put($(".t", capS), found ? "КЛЮЧ  ТВОЙ" : "СЮРПРИЗ  ТВОЙ", "btnGreen", 11);
+    const n = done.s.length;
+    put($(".t", capS), found ? `ТВОЁ:  ${n}  ${keys(n)}` : "СЮРПРИЗ  ТВОЙ", "btnGreen", 11);
     intro(motion.bump(capS, { from: 1.35, duration: D.long3 }));
   }
   function buttons() {
@@ -213,7 +216,15 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
     if (!canKeep()) lock();
     intro(motion.riseIn($$(".col", duo), { y: 26, duration: D.long1 }));
   }
-  const end = () => summary({ x, DY, FOC, PILE, ui, fan, cds, done, veil, kray, pieces, found, inPile, SP, top: a0 });
+  // on the real server the choice is made once, when every card is decided: the ids of the sold cards, the rest go to the chat
+  const commit =
+    HELD &&
+    (() =>
+      choose(
+        HELD.play_id ?? HELD.id,
+        done.s.map((i) => HELD.cards[i].id),
+      ));
+  const end = () => summary({ x, DY, FOC, PILE, ui, fan, cds, done, veil, kray, pieces, found, inPile, SP, top: a0, commit });
 
   return function deal() {
     if (ui.isConnected) return; // once only, even if the timeline's clock stumbles over this point twice
@@ -249,6 +260,7 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
       c.insertAdjacentHTML("beforeend", `<i class="ffl"></i><img class="fok" src="${A}ui_check.png" alt=""><span class="fst"></span>`);
       put($(".fst", c), "ПРОДАНО", "btnViolet", 8);
       c.dataset.st = st[i];
+      if (HELD) c.title = HELD.cards[i].name;
       c.style.zIndex = 6 + order.length - k;
       c.addEventListener("pointerdown", grab);
       gsap.killTweensOf(c);

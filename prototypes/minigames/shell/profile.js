@@ -1,0 +1,172 @@
+// THE PROFILE: the player's wallet. Stars (large, with «Пополнить»), tries, keys, the total won, the history of moves and a
+// short «how it works». Real numbers come from the server through net/live.js; outside Telegram the demo numbers stay.
+import { D, E } from "../ds/tokens.js";
+import { REDUCED } from "../ds/env.js";
+import { STATE, ON, tries } from "../net/live.js";
+import { room } from "../room/keys.js";
+import { gsap, $, $$, Q, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast } from "../funnel/kit.js";
+import { loadHistory, topup, refresh, tg } from "./profile/wallet.js";
+
+const A = "../art/",
+  img = (n, c = "") => `<img class="${c}" src="${A}${n}.png" alt="">`,
+  star = (c = "") => img("rb_star", c),
+  app = $("#app"),
+  BACK = `v3.html${location.search || "?secret=1"}`;
+backdrop(app);
+
+// the live numbers; every one has its demo value
+const W = {
+  stars: STATE?.stars ?? 15,
+  keys: STATE?.keys ?? room.keys,
+  tries: ON ? tries() : 2,
+  won: STATE?.won_total ?? 340,
+  price: STATE?.spin_price ?? 25,
+};
+const PACKS = STATE?.topup?.packs ?? [50, 100, 250, 500];
+const user = tg()?.initDataUnsafe?.user,
+  name = user?.first_name || "Игрок";
+
+app.insertAdjacentHTML(
+  "beforeend",
+  `<header class="top pf-top"><a class="bk" href="${BACK}" aria-label="Назад"></a><div class="pf-rib"></div></header>
+<section class="card pnl pf-me"><span class="pf-av"><i class="rng"></i><span class="ph"></span><i class="gt g1"></i><i class="gt g2"></i></span>
+<span class="who"><span class="pnm"></span><span class="cap2">твой кошелёк</span></span><span class="deco">${star()}${star()}${star()}</span></section>
+<section class="card pnl pf-main"><span class="coin"><span class="glow"></span>${star("big")}<i class="gt g1"></i><i class="gt g2"></i><i class="gt g3"></i></span>
+<span class="bl"><span class="cap2">звёзды на счету</span><span class="pn" id="stars"></span></span>
+<button class="add" id="topup"></button>
+<p class="price">1 вращение = <b id="price"></b>${star("mini")}</p></section>
+<div class="pf-row">
+
+<section class="card pnl pf-mini"><span class="ico tk">
+<span class="tkt">${img("tk_body", "bd")}${img("fx_star", "sr")}</span></span><span class="pn" id="tries"></span><span class="cap2">попытки</span></section>
+<section class="card pnl pf-mini"><span class="ico ky">${img("nt_key", "ke")}<i class="gt"></i></span><span class="pn" id="keys"></span><span class="cap2">ключи</span></section>
+<section class="card pnl pf-mini"><span class="ico wn">${img("st_coin", "cn")}${star("sr")}<i class="gt"></i></span><span class="pn" id="won"></span><span class="cap2">выиграно</span></section>
+</div>
+<section class="card pnl pf-hist"><div class="hd"><span class="ttl"></span></div><div class="list" id="list"></div><div class="more" id="more"></div></section>
+<section class="card pnl pf-how"><div class="hd"><span class="ttl"></span></div>
+<div class="steps"><span class="sp"><span class="pc"><span class="mw"><i class="disc"></i>${img("hub", "mh")}</span></span><span class="t">Крути колесо</span></span><i class="chv"></i>
+<span class="sp"><span class="pc">${rigHTML("vid", 62)}</span><span class="t">Выиграй видео</span></span><i class="chv"></i>
+<span class="sp"><span class="pc ky">${img("nt_key", "ke")}<i class="gt"></i></span><span class="t">Продай видео — получи ключ</span></span></div>
+<p class="foot">1 видео = 1 ключ. Ключ открывает секретную комнату.</p></section>`,
+);
+
+$(".pf-rib", app).replaceChildren(ribbon("ПРОФИЛЬ", "", 0.74));
+const photo = user?.photo_url;
+if (photo) $(".pf-av .ph", app).style.backgroundImage = `url("${photo}")`;
+else {
+  $(".pf-av .ph", app).classList.add("none");
+  put($(".pf-av .ph", app), [...name][0].toUpperCase(), "gold", 34);
+}
+put($(".who .pnm", app), name, "name", 22, { fit: 190 });
+put($(".pf-hist .ttl"), "ИСТОРИЯ", "gold", 16);
+put($(".pf-how .ttl"), "КАК ЭТО РАБОТАЕТ", "gold", 13, { fit: 300 });
+put($("#price"), W.price, "gold", 13);
+const add = $("#topup");
+add.innerHTML = '<span class="in"></span>';
+add.className = "sb jel gold add";
+add.insertAdjacentHTML("afterbegin", '<i class="sheen"></i>');
+put($(".in", add), "ПОПОЛНИТЬ", "btnGreen", 12);
+
+// numbers: shown in our letters, counted up when they change
+const shown = {};
+function show(id, v, size) {
+  shown[id] = v;
+  put($(`#${id}`), String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, " "), "gold", size);
+}
+const SIZE = { stars: 40, tries: 20, keys: 20, won: 20 };
+function count(id, to) {
+  const o = { v: shown[id] ?? 0 };
+  gsap.killTweensOf(o);
+  if (REDUCED || to === o.v) return show(id, to, SIZE[id]);
+  gsap.to(o, { v: to, duration: D.xlong2, ease: E.out, onUpdate: () => show(id, o.v, SIZE[id]), onComplete: () => show(id, to, SIZE[id]) });
+  gsap.fromTo($(`#${id}`), { scale: 1.18 }, { scale: 1, duration: D.long3, ease: E.springStrong, overwrite: "auto" });
+}
+const sync = () => Object.keys(SIZE).forEach((k) => count(k, W[k]));
+Object.keys(SIZE).forEach((k) => show(k, W[k], SIZE[k]));
+
+// the top-up sheet
+const sh = sheet({
+  title: "ПОПОЛНИТЬ",
+  tn: "epic",
+  html: `<p class="sub" data-in>Звёзды придут на счёт сразу после оплаты в Telegram.</p><div class="packs" data-in></div>`,
+});
+const packs = $(".packs", sh);
+for (const n of PACKS) {
+  const b = small(String(n), { kind: "jel gold", size: 17, icon: star("pk") });
+  b.classList.add("pack");
+  b.setAttribute("aria-label", `${n} звёзд`);
+  b.addEventListener("click", async () => {
+    if (!ON) {
+      W.stars += n;
+      count("stars", W.stars);
+      closeSheet();
+      return toast(`+${n} звёзд`);
+    }
+    try {
+      const paid = await topup(n);
+      closeSheet();
+      if (paid) {
+        Object.assign(W, await refresh(W));
+        sync();
+        history(true);
+      }
+    } catch (e) {
+      toast(e.message || "Не получилось. Попробуй ещё раз");
+    }
+  });
+  packs.appendChild(b);
+}
+add.addEventListener("click", () => sh.show());
+
+// the history: newest first, the next page when the end comes into view
+const list = $("#list"),
+  KIND = {
+    topup: { ic: () => star("i"), label: "Пополнение" },
+    spin: { ic: () => img("tk_body", "i"), label: "Вращение колеса" },
+    win: { ic: () => img("st_coin", "i"), label: "Выигрыш в комнате" },
+  };
+const when = (at) => {
+  const d = new Date(typeof at === "number" ? (at < 1e12 ? at * 1000 : at) : at);
+  return Number.isNaN(+d) ? "" : d.toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+};
+function row(it, k) {
+  const m = KIND[it.kind] ?? KIND.win,
+    r = document.createElement("div");
+  r.className = "hr";
+  r.style.setProperty("--k", k);
+  r.innerHTML = `<span class="ico">${m.ic()}</span><span class="tx2"><b>${m.label}</b><span>${when(it.at)}</span></span>`;
+  const s = document.createElement("span");
+  s.className = `amt ${it.amount < 0 ? "neg" : "pos"}`;
+  s.innerHTML = `${it.amount < 0 ? "−" : "+"}${Math.abs(it.amount)}${star("mini")}`;
+  r.appendChild(s);
+  return r;
+}
+function empty() {
+  list.innerHTML = `<div class="empty">
+<span class="art">${rigHTML("emp", 96)}</span><b>Пока пусто</b>
+<span>Пополни счёт или покрути колесо — здесь появятся все движения звёзд.</span></div>`;
+}
+let next = null,
+  busy = false;
+async function history(fresh) {
+  if (busy) return;
+  busy = true;
+  const r = await loadHistory(fresh ? null : next, ON, Q.has("empty"));
+  busy = false;
+  next = r.next;
+  if (fresh) list.replaceChildren();
+  if (!r.items.length && !list.children.length) return empty();
+  const base = list.children.length;
+  const rows = r.items.map((it, k) => row(it, base + k));
+  list.append(...rows);
+  intro(gsap.from(rows, { y: 22, opacity: 0, duration: D.long1, stagger: 0.05, ease: E.pop }));
+}
+new IntersectionObserver((e) => e[0].isIntersecting && next && history(false), { rootMargin: "120px" }).observe($("#more"));
+history(true);
+
+intro(
+  gsap
+    .timeline()
+    .from($$(".pf-top > *"), { y: -30, opacity: 0, duration: D.long1, stagger: 0.06, ease: E.pop })
+    .from($$(".card", app), { y: 36, opacity: 0, duration: D.long2, stagger: 0.08, ease: E.pop }, 0.12),
+);

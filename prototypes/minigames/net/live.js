@@ -42,6 +42,8 @@ const game = STATE?.games.find((g) => g.kind === "wheel"),
   tier = game?.tiers[0];
 /** The wheel's prizes in the order of its sectors, as the server draws them. */
 export const PRIZES = tier?.prizes ?? [];
+/** The star wheel of the secret room: its sectors in order, { id, stars } (stars 0 = an empty sector). */
+export const ROOM = STATE?.room?.prizes ?? [];
 /** The page plays for real: signed in, and the wheel has prizes its eight sectors can show. */
 export const ON = PRIZES.length > 0 && PRIZES.length <= 8;
 let free = !!game?.free_available;
@@ -49,22 +51,39 @@ let free = !!game?.free_available;
 export const tries = (balance = STATE?.tries.balance ?? 0) => balance + (free ? 1 : 0);
 
 const uid = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-/** One spin: the server draws the prize. Resolves to its answer plus `index`, the sector to stop on. */
-export async function play() {
-  const body = { game_id: game.id, tier_id: tier.id, request_id: uid() };
-  let res;
-  // a lost connection is retried with the same id, so a spin is never played or paid twice
+// a lost connection is retried with the same id, so a spin is never played or paid twice
+async function once(path, body) {
   for (let n = 0; ; n++) {
     try {
-      res = await call("/api/play", body);
-      break;
+      return await call(path, body);
     } catch (e) {
       if (e.status || n >= 2) throw e;
     }
   }
+}
+/** One spin: the server draws the prize. Resolves to its answer plus `index`, the sector to stop on. A prize of videos comes
+ * held (`held`, `cards`): the videos wait for the player's choice (choose) and the bot sends nothing until then. */
+export async function play() {
+  const res = await once("/api/play", { game_id: game.id, tier_id: tier.id, request_id: uid(), deck: true });
   if (res.free) free = false;
   const at = PRIZES.findIndex((p) => p.id === res.prize_id);
   return { ...res, index: at >= 0 ? at : res.params.segment };
 }
 /** The win has been shown: the bot may now send the prize to the chat. */
 export const shown = (res) => call("/api/play/shown", { order_id: res.order_id ?? null, play_id: res.play_id ?? null }).catch(() => {});
+/** The last play, or null; a play whose videos still wait for the player's choice has `held: true` and `cards: [{ id, name }]`. */
+export const lastPlay = () => (tma ? call("/api/plays/last").catch(() => null) : Promise.resolve(null));
+/** The player has decided every card of a held play: `sell` = the ids sold (one key each); the rest go to the chat. Resolves to { keys, sold, kept }. */
+export const choose = (playId, sell) => call("/api/play/choose", { play_id: playId, sell });
+/** One spin of the star wheel, for a key. Resolves to { spin_id, prize_id, index, stars, keys, stars_balance }; no key: rejects with code "no_keys". */
+export const roomSpin = () => once("/api/room/spin", { request_id: uid() });
+/** A play that was left held (the page was closed in the middle of a deck) opens its deck again at `url`. */
+export const reopenDeck = (url) => ON && lastPlay().then((p) => p?.held && (location.href = url));
+/** A word on the screen when the server would not answer: its own message, or that there is no connection. */
+export function say(e) {
+  const n = document.createElement("div");
+  n.className = "netmsg";
+  n.textContent = e.status ? e.message : "Нет связи. Попробуйте ещё раз";
+  document.body.appendChild(n);
+  setTimeout(() => n.remove(), 3200);
+}

@@ -10,7 +10,7 @@ const HOME = Q.has("home"),
     violet: HOME,
     html:
       `<div class="nokey" data-in><i class="halo"></i><span class="dkey">${keyHTML("../art/")}</span><i class="gt g1"></i><i class="gt g2"></i></div>` +
-      '<p class="sub" data-in>Ключ открывает секретную комнату.<br><b>Продай видео</b> из колоды — получишь <b>ключ</b>.</p>',
+      '<p class="sub" data-in>Ключ открывает секретную комнату.<br><b>Продай видео</b> из колоды — за каждое получишь <b>ключ</b>.</p>',
   }).show();
 let exit = false;
 if (!HOME)

@@ -4,6 +4,7 @@ import { D, E } from "../../ds/tokens.js";
 import { LIVE } from "../../ds/env.js";
 import { gsap, $, Q, backdrop, topbar, ribbon, rig } from "../kit.js";
 import { why } from "../sheets.js";
+import { lastPlay } from "../../net/live.js";
 
 /** The pictures, as the page (funnel/chest.html) sees them. */
 export const A = "../art/";
@@ -16,8 +17,10 @@ if (OPEN) document.documentElement.classList.add("cine");
 /** The welcome chest (one video only may be taken), or an ordinary one (?kind=normal). */
 export const WEL = Q.get("kind") !== "normal";
 export const HOMEW = Q.get("from") === "shop" ? "../index.html" : "../index.html?set=reg";
-/** What became of each video: l locked (undecided), g taken, s sold. ?v=lll */
-export const st = (Q.get("v") || (WEL ? "ll" : "lll")).split("");
+/** On the real server the videos are the held play's cards (their ids and names), as the server keeps them; else null. */
+export const HELD = await lastPlay().then((p) => (p?.held && p.cards?.length ? p : null));
+/** What became of each video: l locked (undecided), g taken, s sold. ?v=lll (on the real server: one per card of the held play) */
+export const st = HELD ? HELD.cards.map(() => "l") : (Q.get("v") || (WEL ? "ll" : "lll")).split("");
 export const N = st.length;
 
 export const app = $("#app");

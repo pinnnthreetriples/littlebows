@@ -3,6 +3,7 @@ import { makeText } from "../ds/text.js";
 import { makeRibbon } from "../ds/ribbon.js";
 import { layerBtn, pressable } from "../ds/fx.js";
 import { SECRET, setupDoor } from "./door.js";
+import { reopenDeck } from "../net/live.js";
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
@@ -293,6 +294,8 @@ addEventListener("resize", () => inGame && fit()); // fit() re-reads the layout 
 addEventListener("popstate", () => inGame && location.reload());
 // once the secret room is found a small door stands by the wheel: a tap on it belongs to the door
 const door = SECRET ? setupDoor({ put }) : null;
+// a deck of videos the player left in the middle (the app was closed) opens again
+reopenDeck("../funnel/chest.html?kind=normal&from=shop&secret=1&st=open");
 $("#heroTap").addEventListener("click", (e) => (door && door.hit(e) ? door.tap() : S.free || S.balance ? openWheel() : (openSheet("#shop"), shop())));
 
 let toastT = null;

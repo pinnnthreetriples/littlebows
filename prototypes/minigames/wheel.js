@@ -3,12 +3,13 @@
 import { gsap, Q } from "./ds/env.js";
 import { ready } from "./ds/ready.js";
 import { sfx, pressable } from "./ds/fx.js";
-import { CX, CY0, PRIZES, randomPrize } from "./wheel/config.js";
+import { CX, CY0, PRIZES, REAL, randomPrize } from "./wheel/config.js";
 import { S, V, btn, go, sparks, win } from "./wheel/state.js";
 import { setBtn, setupBar } from "./wheel/bar.js";
 import { tap } from "./wheel/turbo.js";
 import { spin } from "./wheel/spin.js";
 import { hud, prizeRes } from "./wheel/wallet.js";
+import { reopenDeck } from "./net/live.js";
 import { chestDrop, opener, lead } from "./wheel/chest.js";
 import { setupTapHint, setupSwipe } from "./wheel/hints.js";
 import { setupInput } from "./wheel/input.js";
@@ -32,6 +33,8 @@ go.addEventListener("click", () => {
 });
 gsap.ticker.add(tick);
 ready();
+// a deck of videos the player left in the middle (the page was closed) opens again
+if (REAL && !Q.has("home")) reopenDeck("funnel/chest.html?kind=normal&from=shop&secret=1&st=open");
 
 // the win window of sector i on its own, without a spin (demo buttons under the stage, ?show=)
 const demo = (i) => {

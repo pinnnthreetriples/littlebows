@@ -1,7 +1,11 @@
-// THE KEYS TO THE SECRET ROOM. A key is given once for a deck of videos in which at least one was sold; one key is one spin
+// THE KEYS TO THE SECRET ROOM. Every video sold from a deck gives one key; one key is one spin
 // of the star wheel. "found" = the player has been through the door once: from then on the home screen shows the small door.
-// The prototype keeps both in the browser (the app will keep them on the server). For checks: ?keys=2, ?found=1, ?fresh=1.
-const K = "lbRoom",
+// The demo keeps both in the browser (?keys=2, ?found=1, ?fresh=1); on the real server (signed
+// in through Telegram) the key count is the server's: the state at load, then every answer that changes it, and the page never
+// takes a key off on its own. There the room is found when the browser has the flag or the player holds a key.
+import * as live from "../net/live.js";
+const REAL = !!live.STATE,
+  K = "lbRoom",
   Q = new URLSearchParams(location.search);
 const read = () => {
   try {
@@ -16,17 +20,25 @@ if (Q.has("keys")) write({ ...read(), keys: +Q.get("keys") });
 if (Q.has("found")) write({ ...read(), found: Q.get("found") !== "0" });
 
 /** The new path (the deck, the key, the door) is on: ?secret, and always inside the room itself (?night). */
-export const SECRET = Q.has("secret") || Q.has("night");
+export const SECRET = Q.has("secret") || Q.has("night") || REAL;
+let held = live.STATE?.keys ?? 0;
 export const room = {
   get keys() {
-    return read().keys || 0;
+    return REAL ? held : read().keys || 0;
   },
   get found() {
-    return !!read().found;
+    return !!read().found || (REAL && held > 0);
   },
-  add(n = 1) {
-    write({ ...read(), keys: this.keys + n });
+  /** The player earned n keys: the demo counts them, the real server says how many there are now (total). */
+  earn(n, total) {
+    if (REAL) held = total;
+    else write({ ...read(), keys: this.keys + n });
   },
+  /** The server's count after a spin (real mode only). */
+  set(total) {
+    held = total;
+  },
+  /** The demo's spin takes a key. */
   spend() {
     write({ ...read(), keys: Math.max(0, this.keys - 1) });
   },

@@ -24,6 +24,8 @@ export const SET = Q.get("set") || "";
 export const NIGHT = Q.has("night");
 /** The shop wheel plays on the real server (net/live.js): its sectors are the server's prizes. */
 export const REAL = live.ON && !SET;
+/** The star wheel of the secret room plays on the real server too: its sectors are the server's (stars n, 0 = empty). */
+export const ROOM_REAL = SET === "star" && live.ROOM.length > 0 && live.ROOM.length <= 8;
 // a server prize as a sector: its kind, its number and the rig that draws it (the rigs of the shop wheel, by size)
 const sector = (p) =>
   p.videos
@@ -37,23 +39,27 @@ const TK1 = { kind: "ticket", num: "×1", r: 5 },
   MISS = { kind: "empty", num: "", r: 3 },
   CHEST = { kind: "chest", num: "", r: 7 },
   st = (n, r) => ({ kind: "stars", num: String(n), r });
+// a server star prize as a sector: the rig by size, as the demo's star wheel does
+const star = (p) => (p.stars ? st(p.stars, p.stars >= 100 ? 12 : p.stars >= 50 ? 11 : p.stars >= 10 ? 10 : 9) : MISS);
 export const PRIZES = (
   REAL
     ? live.PRIZES.map(sector)
-    : SET === "reg"
-      ? [TK1, MISS, { kind: "ticket", num: "×3", r: 1 }, { kind: "startry", num: "", r: 8 }, TK1, MISS, CHEST, TK1]
-      : SET === "star"
-        ? [st(100, 12), MISS, st(5, 9), st(20, 10), st(2, 9), CHEST, st(10, 10), st(50, 11)]
-        : [
-            { kind: "video", num: "×1" },
-            { kind: "ticket", num: "×3" },
-            { kind: "discount", num: "20%" },
-            { kind: "empty", num: "" },
-            { kind: "video", num: "×5" },
-            { kind: "ticket", num: "×1" },
-            { kind: "discount", num: "50%" },
-            { kind: "video", num: "×10" },
-          ]
+    : ROOM_REAL
+      ? live.ROOM.map(star)
+      : SET === "reg"
+        ? [TK1, MISS, { kind: "ticket", num: "×3", r: 1 }, { kind: "startry", num: "", r: 8 }, TK1, MISS, CHEST, TK1]
+        : SET === "star"
+          ? [st(100, 12), MISS, st(5, 9), st(20, 10), st(2, 9), CHEST, st(10, 10), st(50, 11)]
+          : [
+              { kind: "video", num: "×1" },
+              { kind: "ticket", num: "×3" },
+              { kind: "discount", num: "20%" },
+              { kind: "empty", num: "" },
+              { kind: "video", num: "×5" },
+              { kind: "ticket", num: "×1" },
+              { kind: "discount", num: "50%" },
+              { kind: "video", num: "×10" },
+            ]
 ).map((p, i) => ({ ...p, r: p.r ?? i }));
 export const SLOTS = 8,
   CY0 = 330,

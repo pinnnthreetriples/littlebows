@@ -9,8 +9,8 @@ import { setBtn } from "./bar.js";
 import { STAGE } from "./turbo.js";
 import { pay, refuse } from "./wallet.js";
 import { land } from "./land.js";
-import { REAL } from "./config.js";
-import { play } from "../net/live.js";
+import { REAL, ROOM_REAL } from "./config.js";
+import { play, roomSpin } from "../net/live.js";
 
 // the decay curve: exponential, with a soft stop at the very end; tabulated once
 const EASE = (() => {
@@ -30,13 +30,13 @@ const EASE = (() => {
 })();
 const SLOPE = EASE(0.001) / 0.001; // start speed of the decay, per unit of progress
 
-// on the real server the prize is not ours to choose: the server draws it, and only then does the wheel start
+// on the real server the prize is not ours to choose: the server draws it (the key too is its to take), and only then does the wheel start
 let asking = false;
 export function spin(prize, flick = 0) {
-  if (!REAL || S.spinning) return start(prize, flick);
+  if (!(REAL || ROOM_REAL) || S.spinning) return start(prize, flick);
   if (asking) return;
   asking = true;
-  play()
+  (ROOM_REAL ? roomSpin() : play())
     .then((res) => {
       S.won = res;
       start(res.index, flick);
