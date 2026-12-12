@@ -1,7 +1,7 @@
 # Card fonts
 
 Static TTFs for the pictures `services/cards/draw.py` makes. They are cut from the Mini App's own
-web fonts (`webapp/static/fonts/*.woff2`): the latin and cyrillic subsets merged, the variable
+web fonts (`webapp/legacy/fonts/*.woff2`): the latin and cyrillic subsets merged, the variable
 weight fixed.
 
 | File | From | Weight |
@@ -22,7 +22,7 @@ from fontTools.merge import Merger
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-SRC = "src/shop_bot/webapp/static/fonts"
+SRC = "src/shop_bot/webapp/legacy/fonts"
 OUT = "src/shop_bot/services/cards/fonts"
 for family, weight, name in [
     ("manrope", 600, "manrope-semibold"),

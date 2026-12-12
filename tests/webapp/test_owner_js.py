@@ -19,7 +19,11 @@ async def _no_secret(answer) -> None:
 
 @pytest.mark.parametrize("name", ["editor.js", "sheet.js", "samples-edit.js", "mock.js"])
 async def test_the_owner_files_are_not_public(web: TestClient, name: str) -> None:
-    for url in (f"/js/{name}", f"/{static_files.PREFIX}js/{name}", f"/js/games/../{name}"):
+    for url in (
+        f"/js/{name}",
+        f"/{static_files.LEGACY.versioned}js/{name}",
+        f"/js/games/../{name}",
+    ):
         answer = await web.get(url)
         assert answer.status == 404, url
         await _no_secret(answer)
@@ -40,7 +44,7 @@ async def test_an_admin_imports_the_editor_from_a_signed_address(web: TestClient
     assert editor.status == 200 and "no-store" in editor.headers["Cache-Control"]
     code = await editor.text()
     assert "week_video_cap" in code and "export async function mount" in code
-    assert f"from '/{static_files.PREFIX}js/api.js'" in code  # the page's own api client
+    assert f"from '/{static_files.LEGACY.versioned}js/api.js'" in code  # the page's own api client
     assert "from './sheet.js'" in code  # the owner's sheet, from the same signed address
     sheet = await web.get(url.replace("/editor.js", "/sheet.js"))
     assert sheet.status == 200 and "paid_weight" in await sheet.text()

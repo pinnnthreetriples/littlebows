@@ -37,8 +37,8 @@ enforces this for `handlers/user`; its allowlist of older hardcoded screens only
 ## Mini App look
 
 The Mini App is built from the components in `src/shop_bot/webapp/DESIGN.md` (styles in
-`static/css/components.css`). Use them; do not restyle a control in place. A list to pick from is
-`mountSelect()` (`static/js/select.js`), never a native `<select>`. A new component is added to
+`legacy/css/components.css`). Use them; do not restyle a control in place. A list to pick from is
+`mountSelect()` (`legacy/js/select.js`), never a native `<select>`. A new component is added to
 the CSS and to that file. `tests/architecture/test_miniapp_design.py` checks it.
 
 ## Before you push

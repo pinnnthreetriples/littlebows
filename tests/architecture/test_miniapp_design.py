@@ -11,7 +11,7 @@ NATIVE_SELECT = re.compile(r"<select\b|createElement\(\s*['\"]select['\"]")
 
 
 def _sources() -> list[Path]:
-    static = WEBAPP / "static"
+    static = WEBAPP / "legacy"
     return [
         path
         for path in [*(static / "js").rglob("*.js"), static / "index.html"]
@@ -30,6 +30,6 @@ def test_no_native_select_in_the_mini_app() -> None:
 
 def test_the_dropdown_component_is_documented_and_styled() -> None:
     design = (WEBAPP / "DESIGN.md").read_text(encoding="utf-8")
-    css = (WEBAPP / "static" / "css" / "components.css").read_text(encoding="utf-8")
+    css = (WEBAPP / "legacy" / "css" / "components.css").read_text(encoding="utf-8")
     assert "mountSelect" in design and "js/select.js" in design
     assert all(f".{name}" in css for name in ("sel", "sel-btn", "sel-list", "sel-o"))

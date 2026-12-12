@@ -1,4 +1,4 @@
-"""The Mini App's look in Pillow: its tokens (webapp/static/css/tokens.css) and the few effects
+"""The Mini App's look in Pillow: its tokens (webapp/legacy/css/tokens.css) and the few effects
 the cards are made of — the violet glow of the page, the still starfield, glass panels, lit
 game-card backgrounds with their dot grid. Sizes are the Mini App's CSS pixels times `S`."""
 

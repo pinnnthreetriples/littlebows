@@ -1,7 +1,7 @@
 # Mini App design system
 
-The page is plain HTML, CSS and ES modules in `static/`. Its look lives in two files and nowhere
-else: `static/css/tokens.css` (colours, spacing, radii, type) and `static/css/components.css`
+The page is plain HTML, CSS and ES modules in `legacy/`. Its look lives in two files and nowhere
+else: `legacy/css/tokens.css` (colours, spacing, radii, type) and `legacy/css/components.css`
 (every component). A screen is built from these components. If one is missing, add it there, in
 the same style, and list it here: do not style a one-off inside a script or invent a second look.
 

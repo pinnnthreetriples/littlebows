@@ -6,7 +6,7 @@ overlay, and are switched off for reduced motion; canvases draw on demand."""
 import re
 from pathlib import Path
 
-STATIC = Path(__file__).resolve().parents[2] / "src" / "shop_bot" / "webapp" / "static"
+STATIC = Path(__file__).resolve().parents[2] / "src" / "shop_bot" / "webapp" / "legacy"
 CSS = (STATIC / "css" / "components.css").read_text(encoding="utf-8")
 COMPOSITOR = {"transform", "opacity"}
 RULE = re.compile(r"([^{}@]+)\{([^{}]*)\}")

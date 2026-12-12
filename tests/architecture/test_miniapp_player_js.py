@@ -9,7 +9,7 @@ from pathlib import Path
 
 from shop_bot.webapp import owner_js, static_files
 
-JS = Path(__file__).resolve().parents[2] / "src" / "shop_bot" / "webapp" / "static" / "js"
+JS = Path(__file__).resolve().parents[2] / "src" / "shop_bot" / "webapp" / "legacy" / "js"
 STATIC_IMPORT = re.compile(r"""^\s*(?:import|export)\b[^;'"()]*?from\s*['"]([^'"]+)['"]""", re.M)
 BARE_IMPORT = re.compile(r"""^\s*import\s*['"]([^'"]+)['"]""", re.M)
 # only the editor (or the owner's ✏️ of «Пробники») imports them

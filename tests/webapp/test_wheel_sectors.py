@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-SECTORS = Path(__file__).resolve().parents[2] / "src/shop_bot/webapp/static/js/games/sectors.js"
+SECTORS = Path(__file__).resolve().parents[2] / "src/shop_bot/webapp/legacy/js/games/sectors.js"
 NODE = shutil.which("node")
 HELD = [{"id": 1, "name": "1 видео", "rarity": 1}, {"id": 2, "name": "Пусто", "rarity": 0}]
 EDITED = [{"id": 1, "name": "🎟 Попытки ×3", "rarity": 1}, HELD[1]]

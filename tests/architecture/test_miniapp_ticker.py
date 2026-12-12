@@ -8,7 +8,7 @@ animation back — in longhands, so the rule that pauses everything under an ove
 import re
 from pathlib import Path
 
-STATIC = Path(__file__).resolve().parents[2] / "src" / "shop_bot" / "webapp" / "static"
+STATIC = Path(__file__).resolve().parents[2] / "src" / "shop_bot" / "webapp" / "legacy"
 TICKER = (STATIC / "js" / "ticker.js").read_text(encoding="utf-8")
 CSS = (STATIC / "css" / "components.css").read_text(encoding="utf-8")
 

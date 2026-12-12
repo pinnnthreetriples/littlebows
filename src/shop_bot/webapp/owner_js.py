@@ -14,7 +14,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.webapp import signed
 from shop_bot.webapp.keys import CONFIG, MAKER, USER_ID
-from shop_bot.webapp.static_files import PREFIX, STATIC
+from shop_bot.webapp.static_files import LEGACY
 
 PATH = "/owner/"
 FILES = ("editor.js", "sheet.js", "scenarios.js", "samples-edit.js")  # the owner's code
@@ -50,8 +50,8 @@ async def owner_file(request: web.Request) -> web.Response:
     async with app[MAKER]() as session:
         if not await admins.is_admin(Uow(session), app[CONFIG], user_id):
             raise web.HTTPNotFound
-    code = (STATIC / "js" / name).read_text(encoding="utf-8")
-    code = LOCAL.sub(rf"\g<1>/{PREFIX}js/", code)
+    code = (LEGACY.root / "js" / name).read_text(encoding="utf-8")
+    code = LOCAL.sub(rf"\g<1>/{LEGACY.versioned}js/", code)
     return web.Response(text=code, content_type="text/javascript")
 
 

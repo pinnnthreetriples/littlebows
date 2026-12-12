@@ -14,7 +14,7 @@ from shop_bot.webapp import static_files
 from shop_bot.webapp.ui_texts import UI_TEXTS
 from tests.webapp.conftest import PLAYER, auth
 
-JS = static_files.STATIC / "js"
+JS = static_files.LEGACY.root / "js"
 OWNERS = {
     "editor.js",
     "sheet.js",
