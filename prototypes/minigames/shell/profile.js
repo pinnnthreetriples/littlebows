@@ -2,7 +2,7 @@
 // short «how it works». Real numbers come from the server through net/live.js; outside Telegram the demo numbers stay.
 import { D, E } from "../ds/tokens.js";
 import { REDUCED } from "../ds/env.js";
-import { STATE, ON, tries } from "../net/live.js";
+import { STATE, ON, tries, say } from "../net/live.js";
 import { room } from "../room/keys.js";
 import { gsap, $, $$, Q, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast } from "../funnel/kit.js";
 import { loadHistory, topup, refresh, tg } from "./profile/wallet.js";
@@ -11,18 +11,20 @@ const A = "../art/",
   img = (n, c = "") => `<img class="${c}" src="${A}${n}.png" alt="">`,
   star = (c = "") => img("rb_star", c),
   app = $("#app"),
-  BACK = `v3.html${location.search || "?secret=1"}`;
+  BACK = `v3.html${location.search}`;
 backdrop(app);
 
 // the live numbers; every one has its demo value
-const W = {
-  stars: STATE?.stars ?? 15,
-  keys: STATE?.keys ?? room.keys,
-  tries: ON ? tries() : 2,
-  won: STATE?.won_total ?? 340,
-  price: STATE?.spin_price ?? 25,
-};
-const PACKS = STATE?.topup?.packs ?? [50, 100, 250, 500];
+const W = ON
+  ? {
+      stars: STATE.stars ?? 0,
+      keys: STATE.keys ?? 0,
+      tries: tries(),
+      won: STATE.won_total ?? 0,
+      price: STATE.spin_price ?? STATE.tries?.price_stars ?? 25,
+    }
+  : { stars: 15, keys: room.keys, tries: 2, won: 340, price: 25 };
+const PACKS = (ON && STATE.topup?.packs?.length ? STATE.topup.packs : [50, 100, 250, 500]).slice(0, 6);
 const user = tg()?.initDataUnsafe?.user,
   name = user?.first_name || "Игрок";
 
@@ -84,39 +86,65 @@ function count(id, to) {
 const sync = () => Object.keys(SIZE).forEach((k) => count(k, W[k]));
 Object.keys(SIZE).forEach((k) => show(k, W[k], SIZE[k]));
 
-// the top-up sheet
+// the top-up sheet: pick a pack, then press the pay button (once: it waits for the server and the invoice)
 const sh = sheet({
   title: "ПОПОЛНИТЬ",
   tn: "epic",
-  html: `<p class="sub" data-in>Звёзды придут на счёт сразу после оплаты в Telegram.</p><div class="packs" data-in></div>`,
+  cta: "ОПЛАТИТЬ",
+  html: `<p class="sub" data-in>Звёзды придут на счёт сразу после оплаты в Telegram.</p><div class="packs" data-in></div>
+<p class="sum" data-in><span class="l">Выбрано</span><b id="sum"></b>${star("mini")}</p>`,
 });
 const packs = $(".packs", sh);
+let pick = PACKS[Math.min(1, PACKS.length - 1)],
+  paying = false;
+const choose = (n) => {
+  pick = n;
+  put($("#sum", sh), n, "gold", 20);
+  $$(".pack", sh).forEach((b) => {
+    b.classList.toggle("on", +b.dataset.n === n);
+    b.setAttribute("aria-pressed", String(+b.dataset.n === n));
+  });
+};
 for (const n of PACKS) {
   const b = small(String(n), { kind: "jel gold", size: 17, icon: star("pk") });
   b.classList.add("pack");
+  b.dataset.n = n;
   b.setAttribute("aria-label", `${n} звёзд`);
-  b.addEventListener("click", async () => {
+  b.insertAdjacentHTML("beforeend", '<i class="tick"></i>');
+  b.addEventListener("click", () => !paying && choose(n));
+  packs.appendChild(b);
+}
+async function pay() {
+  if (paying) return;
+  paying = true;
+  sh.classList.add("busy");
+  const n = pick;
+  try {
     if (!ON) {
       W.stars += n;
       count("stars", W.stars);
       closeSheet();
       return toast(`+${n} звёзд`);
     }
-    try {
-      const paid = await topup(n);
+    if (await topup(n)) {
       closeSheet();
-      if (paid) {
-        Object.assign(W, await refresh(W));
-        sync();
-        history(true);
-      }
-    } catch (e) {
-      toast(e.message || "Не получилось. Попробуй ещё раз");
+      Object.assign(W, await refresh(W));
+      sync();
+      history(true);
+      toast(`+${n} звёзд`);
     }
-  });
-  packs.appendChild(b);
+  } catch (e) {
+    say(e);
+  } finally {
+    paying = false;
+    sh.classList.remove("busy");
+  }
 }
-add.addEventListener("click", () => sh.show());
+add.addEventListener("click", () => {
+  sh.show();
+  choose(pick);
+  $(".cta", sh).onclick = pay;
+});
 
 // the history: newest first, the next page when the end comes into view
 const list = $("#list"),
@@ -160,8 +188,13 @@ async function history(fresh) {
   const rows = r.items.map((it, k) => row(it, base + k));
   list.append(...rows);
   intro(gsap.from(rows, { y: 22, opacity: 0, duration: D.long1, stagger: 0.05, ease: E.pop }));
+  // the end may still be in view after a page: look again, so the next page comes without a scroll
+  more.unobserve(end);
+  more.observe(end);
 }
-new IntersectionObserver((e) => e[0].isIntersecting && next && history(false), { rootMargin: "120px" }).observe($("#more"));
+const end = $("#more"),
+  more = new IntersectionObserver((e) => e[0].isIntersecting && next && history(false), { rootMargin: "120px" });
+more.observe(end);
 history(true);
 
 intro(

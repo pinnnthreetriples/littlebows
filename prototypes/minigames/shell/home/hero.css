@@ -12,8 +12,24 @@
   position: absolute;
   inset: -11px 14px;
   overflow: hidden;
-  -webkit-mask: linear-gradient(90deg, transparent, rgb(var(--black)) 9%, rgb(var(--black)) 91%, transparent);
-  mask: linear-gradient(90deg, transparent, rgb(var(--black)) 9%, rgb(var(--black)) 91%, transparent);
+  -webkit-mask: linear-gradient(
+    90deg,
+    transparent 1%,
+    rgb(var(--black) / 0.35) 6%,
+    rgb(var(--black)) 15%,
+    rgb(var(--black)) 85%,
+    rgb(var(--black) / 0.35) 94%,
+    transparent 99%
+  );
+  mask: linear-gradient(
+    90deg,
+    transparent 1%,
+    rgb(var(--black) / 0.35) 6%,
+    rgb(var(--black)) 15%,
+    rgb(var(--black)) 85%,
+    rgb(var(--black) / 0.35) 94%,
+    transparent 99%
+  );
 }
 .tick .run {
   position: absolute;

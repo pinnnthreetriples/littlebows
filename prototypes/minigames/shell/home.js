@@ -4,6 +4,7 @@ import { makeRibbon } from "../ds/ribbon.js";
 import { layerBtn, pressable } from "../ds/fx.js";
 import { SECRET, setupDoor } from "./door.js";
 import { reopenDeck, STATE, ON, free as freeTry } from "../net/live.js";
+import { UP } from "../net/frame.js";
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
@@ -46,7 +47,35 @@ const hms = (s) => [s / 3600, (s / 60) % 60, s % 60].map((v) => String(Math.floo
 const usd = (v) => `$${v.toFixed(2).replace(/\.00$/, "")}`;
 
 // titles: our own letters
-const tTtl = put($("#ttl"), "ИГРЫ", "gold", { tone: { size: 24, sw: 4, depth: 3 } });
+// the title takes what the profile button and the two chips leave it, so nothing overlaps on a narrow phone
+const titleRoom = () => {
+  const t = $(".top"),
+    w = (id) => $(id).offsetWidth;
+  return Math.max(48, t.clientWidth - w("#me") - w("#stars") - w("#bal") - 3 * 6 - 4);
+};
+let tFit = 0,
+  tTtl;
+const title = () => {
+  const f = Math.floor(titleRoom());
+  if (f === tFit) return;
+  tFit = f;
+  tTtl = put($("#ttl"), "ИГРЫ", "gold", { fit: f, tone: { size: 24, sw: 4, depth: 3 } });
+};
+title();
+new ResizeObserver(title).observe($("#bal"));
+new ResizeObserver(title).observe($("#stars"));
+// the profile button: the player's photo (or the first letter of the name) in a turning gold ring; the sign-in stays in sessionStorage
+{
+  const u = (UP.Telegram?.WebApp ?? window.Telegram?.WebApp)?.initDataUnsafe?.user,
+    ph = $("#me .ph");
+  if (u?.photo_url) ph.style.backgroundImage = `url("${u.photo_url}")`;
+  else {
+    ph.classList.add("none");
+    put(ph, [...(u?.first_name || "Игрок")][0].toUpperCase(), "gold", { tone: { size: 20, sw: 3, depth: 2 } });
+  }
+  pressable($("#me"));
+  $("#me").addEventListener("click", () => (location.href = SECRET ? "profile.html?secret=1" : "profile.html"));
+}
 // every ribbon is cloth in layers; its title rides the cloth's wave
 const ribs = $$("canvas[data-rib]").map((c, k) => makeRibbon(c, { DPR, still: !MOVE || STILL, phase: k * 1.3 }));
 let inGame = false,
@@ -422,6 +451,7 @@ setInterval(() => {
 
 // the first second: the scene assembles itself from top to bottom, every part with its own entrance
 if (MOVE && !STILL) {
+  gsap.from("#me", { scale: 0, rotation: -90, duration: D.long2, delay: 0.1, ease: E.popStrong });
   gsap.from("#ttl", { x: -30, opacity: 0, duration: D.long2, ease: E.pop });
   gsap.from("#bal", { x: 30, opacity: 0, duration: D.long2, ease: E.pop });
   gsap.from(".tick", { scaleX: 0.3, opacity: 0, duration: D.long2, delay: 0.1, ease: E.pop });
