@@ -40,7 +40,7 @@ echo "Test stand: $sha"
 ssh_ "test -d $ROOT/repo.git || git init -q --bare $ROOT/repo.git"
 send() { # send <local ref> <tree-ish>: the tree arrives on the server under the same ref
   local c
-  c=$(git commit-tree -m stand "$(git rev-parse "$2^{tree}")")
+  c=$(git commit-tree -m stand "$(git rev-parse "$(git rev-parse "$2")^{tree}")")
   git update-ref "$1" "$c" # kept here too, so the next push knows what the server already has
   GIT_SSH_COMMAND="ssh -o BatchMode=yes ${KEY:+-i $KEY}" git push -q --force "ssh://$HOST$ROOT/repo.git" "$1:$1"
 }
@@ -60,7 +60,7 @@ if git rev-parse -q --verify "$PROTO:prototypes/minigames" >/dev/null; then
     plan/dice_now.jpg plan/mines.jpg plan/wheel.jpg plan/wheel_sq.jpg"
   send refs/stand/proto "$PROTO:prototypes/minigames"
   ssh_ "set -f; rm -rf $static && mkdir -p $static/proto/$ver \
-    && git --git-dir=$ROOT/repo.git archive refs/stand/proto . \$(printf ' :(exclude,glob)%s' $skip) \
+    && git --git-dir=$ROOT/repo.git archive refs/stand/proto . \$(printf ' :(exclude,glob)%s' $(echo $skip)) \
     | tar xf - -C $static/proto/$ver"
   home="location.replace(\"proto/$ver/shell/v3.html?secret=1\" + location.hash);"
   printf '<!doctype html>\n<meta charset="utf-8">\n<title>LittleBows</title>\n<script>%s</script>\n' "$home" \
