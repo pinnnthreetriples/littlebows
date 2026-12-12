@@ -34,12 +34,16 @@ export function wireClose(w, s, onClose, opener, remove) {
       // "Открыть": the window does not close. Its words leave, the prize stays where it is, and the chest scene takes over from that very spot
       if (open) {
         sfx.whoosh();
+        // the prize glides to the middle of the screen while its words leave, and the chest falls onto it there: the scene
+        // opens where it will stay, with room for the cards above it, and the picture never has to slide down afterwards
         const r = w.stage.getBoundingClientRect(),
-          k = r.width / 390;
+          k = r.width / 390,
+          y = Math.max(r.top + h.y * k, innerHeight * 0.5);
         wordsOut();
+        gsap.to(h, { y: (y - r.top) / k, duration: D.medium3, ease: E.inOut });
         opener({
           x: r.left + h.x * k,
-          y: r.top + h.y * k,
+          y,
           swallow: (at) => {
             gsap.to(h, { s: h.s * 0.3, sy: 0.45, a: 0, float: 0, duration: D.short3, delay: at, ease: E.in });
             gsap.to(A, { rays: 0, duration: D.medium4, delay: at });

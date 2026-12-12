@@ -67,6 +67,7 @@ function popTurbo() {
   hap("heavy");
   if (REDUCED) {
     btn.className = "spin gone";
+    S.hubIn = 1;
     gsap.to(S, { heat: 1, duration: D.medium3, overwrite: "auto" });
     return;
   }
@@ -89,6 +90,8 @@ function popTurbo() {
       rips.push({ x: bx, y: by, a: 0, k: 2.6, v: 1.7 }, { x: bx, y: by, a: -0.22, k: 3.6, v: 1.45 }, { x: bx, y: by, a: -0.45, k: 4.8, v: 1.25 });
       // its lamps, shards of light and stars; confetti cannons from both lower corners
       barBurst(bx, by);
+      // the bar hid the heart of the wheel: with the bar gone once the word ТУРБО! has left, the hub shows in the hole
+      gsap.fromTo(S, { hubIn: 0 }, { hubIn: 1, duration: D.long2, ease: E.out, delay: 1.5 });
       // SUPER SPEED
       gsap.fromTo(S, { punch: 0.1 }, { punch: 0, duration: D.xlong3, ease: E.spring, overwrite: "auto" });
       gsap.fromTo(S, { shake: 1.35 }, { shake: 0.2, duration: D.xlong1, ease: E.out });

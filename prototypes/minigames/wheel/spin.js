@@ -45,6 +45,8 @@ export function spin(prize, flick = 0) {
   S.energy = 0;
   S.turbo = false;
   S.popped = false;
+  gsap.killTweensOf(S, "hubIn");
+  S.hubIn = 0;
   S.stage = 0;
   S.warp = 0;
   S.taps = 0;

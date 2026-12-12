@@ -8,7 +8,7 @@ export const tell = (type) => {
   if (FRAMED) window.parent.postMessage({ type }, "*");
 };
 
-/** Start the scene: inside the wheel on its "chest-go", on its own at once (the chest falls a little above the middle). */
+/** Start the scene: inside the wheel on its "chest-go", on its own at once (the chest falls onto the middle). */
 export function whenGo(scene, go) {
   // the page waited hidden, its clock stood still: let two frames pass so the scene starts from a fresh clock and does not jump ahead
   addEventListener("message", (e) => {
@@ -31,6 +31,6 @@ export function whenGo(scene, go) {
     tell("chest-ready");
   } else {
     scene.style.visibility = "visible";
-    requestAnimationFrame(() => requestAnimationFrame(() => go({ x: innerWidth / 2, y: innerHeight * 0.42 })));
+    requestAnimationFrame(() => requestAnimationFrame(() => go({ x: innerWidth / 2, y: innerHeight * 0.5 })));
   }
 }

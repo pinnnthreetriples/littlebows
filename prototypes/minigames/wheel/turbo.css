@@ -1,6 +1,6 @@
 /* The turbo meter's states on the bar (warm, red-hot, crit, gone) and the ТУРБО! word that lands across the screen. */
 /* TURBO METER STATES: s1 warm - the word beats faster; s2 red-hot - the bar trembles and its frame glows; crit - white for a blink
-   before it bursts; gone - burst, hidden until the next spin; .tword - the word that lands across the screen at the burst */
+   before it bursts; gone - burst, hidden until the next spin (the hub of the wheel shows in its place); .tword - the word that lands across the screen at the burst */
 .spin.s1 span {
   animation-duration: var(--t-medium4);
 }

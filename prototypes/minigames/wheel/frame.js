@@ -80,7 +80,7 @@ export function drawFrame(step) {
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
   }
-  if (far) drawHub();
+  if (far) drawHub(1 - smooth(0.55, 0.95, S.z));
   if (zc > 0.005) {
     ctx.setTransform(DPR, 0, 0, DPR, PX * DPR, 0);
     ctx.globalCompositeOperation = "destination-out";
@@ -89,6 +89,8 @@ export function drawFrame(step) {
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
   }
+  // TURBO: the bar under the wheel has burst and the hub stands in the hole it left, over the faded bottom of the wheel
+  if (S.hubIn > 0.01) drawHub(S.hubIn * smooth(0.55, 0.95, S.z), 0.72);
   drawRim(far, farA);
   // tension beam: under the pointer (it used to be added on top and washed the ruby out to pink)
   if (S.tense > 0.03) {
@@ -102,9 +104,10 @@ export function drawFrame(step) {
   }
   drawPointer(far, farA);
   ctx.setTransform(DPR, 0, 0, DPR, PX * DPR, 0);
-  if (S.z !== S.zPrev) {
-    S.zPrev = S.z;
-    hazeEl.style.opacity = smooth(0.15, 1, zc);
+  const zk = S.z + S.hubIn * 9;
+  if (zk !== S.zPrev) {
+    S.zPrev = zk;
+    hazeEl.style.opacity = smooth(0.15, 1, zc) * (1 - 0.7 * S.hubIn);
     burstEl.style.transform = `translateY(${(1 - zc) * 52}px)`;
   }
   // TURBO shake: a short decaying jolt of the whole wheel on top of the punch scale
@@ -120,8 +123,8 @@ export function drawFrame(step) {
   }
 }
 
-function drawHub() {
-  const hubA = 1 - smooth(0.55, 0.95, S.z);
+// k: the hub in the place of the burst bar is smaller, so all of it stands above the bottom edge of the stage
+function drawHub(hubA, k = 1) {
   cam();
   ctx.globalCompositeOperation = "lighter";
   ctx.rotate(S.t * 0.52);
@@ -130,7 +133,7 @@ function drawHub() {
   // HUB in layers: sunburst collar turns against the wheel, the bulb ring and the claws ride with it, the ruby floats and beats on every tick
   // as the camera comes in, the hub sinks back (shrinks a touch) and fades out before the bottom fade takes it
   cam();
-  ctx.scale((1 - 0.12 * (1 - hubA)) * HUBK, (1 - 0.12 * (1 - hubA)) * HUBK);
+  ctx.scale((1 - 0.12 * (1 - hubA)) * HUBK * k, (1 - 0.12 * (1 - hubA)) * HUBK * k);
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = hubA;
   const mv = REDUCED ? 0 : 1,

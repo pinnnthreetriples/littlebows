@@ -74,6 +74,7 @@ export const S = {
   glow: 0,
   z: 0,
   zPrev: -1,
+  hubIn: 0, // turbo: how far the hub has come out in the place of the burst bar
   tense: 0,
   punch: 0,
   flash: 0,
