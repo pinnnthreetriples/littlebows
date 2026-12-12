@@ -1,6 +1,7 @@
 // The fixed numbers of the wheel page: stage and wheel geometry, the prizes on the sectors and what each one gives,
 // and the timing of a spin. Nothing here changes while the page runs.
 import { Q, mod } from "../ds/env.js";
+import * as live from "../net/live.js";
 
 export const W = 390,
   H = 700,
@@ -21,25 +22,38 @@ export const COL = [0, 1, 2, 3, 4, 5, 0, 2];
 export const SET = Q.get("set") || "";
 // ?night: the star wheel stands in the secret room (night sky, the pass key instead of the ticket, the way back to the home)
 export const NIGHT = Q.has("night");
+/** The shop wheel plays on the real server (net/live.js): its sectors are the server's prizes. */
+export const REAL = live.ON && !SET;
+// a server prize as a sector: its kind, its number and the rig that draws it (the rigs of the shop wheel, by size)
+const sector = (p) =>
+  p.videos
+    ? { kind: "video", num: `×${p.videos}`, r: p.videos >= 10 ? 7 : p.videos >= 5 ? 4 : 0, live: p }
+    : p.tries
+      ? { kind: "ticket", num: `×${p.tries}`, r: p.tries >= 3 ? 1 : 5, live: p }
+      : p.discount
+        ? { kind: "discount", num: `${p.discount}%`, r: p.discount >= 50 ? 6 : 2, live: p }
+        : { kind: "empty", num: "", r: 3, live: p };
 const TK1 = { kind: "ticket", num: "×1", r: 5 },
   MISS = { kind: "empty", num: "", r: 3 },
   CHEST = { kind: "chest", num: "", r: 7 },
   st = (n, r) => ({ kind: "stars", num: String(n), r });
 export const PRIZES = (
-  SET === "reg"
-    ? [TK1, MISS, { kind: "ticket", num: "×3", r: 1 }, { kind: "startry", num: "", r: 8 }, TK1, MISS, CHEST, TK1]
-    : SET === "star"
-      ? [st(100, 12), MISS, st(5, 9), st(20, 10), st(2, 9), CHEST, st(10, 10), st(50, 11)]
-      : [
-          { kind: "video", num: "×1" },
-          { kind: "ticket", num: "×3" },
-          { kind: "discount", num: "20%" },
-          { kind: "empty", num: "" },
-          { kind: "video", num: "×5" },
-          { kind: "ticket", num: "×1" },
-          { kind: "discount", num: "50%" },
-          { kind: "video", num: "×10" },
-        ]
+  REAL
+    ? live.PRIZES.map(sector)
+    : SET === "reg"
+      ? [TK1, MISS, { kind: "ticket", num: "×3", r: 1 }, { kind: "startry", num: "", r: 8 }, TK1, MISS, CHEST, TK1]
+      : SET === "star"
+        ? [st(100, 12), MISS, st(5, 9), st(20, 10), st(2, 9), CHEST, st(10, 10), st(50, 11)]
+        : [
+            { kind: "video", num: "×1" },
+            { kind: "ticket", num: "×3" },
+            { kind: "discount", num: "20%" },
+            { kind: "empty", num: "" },
+            { kind: "video", num: "×5" },
+            { kind: "ticket", num: "×1" },
+            { kind: "discount", num: "50%" },
+            { kind: "video", num: "×10" },
+          ]
 ).map((p, i) => ({ ...p, r: p.r ?? i }));
 export const SLOTS = 8,
   CY0 = 330,
@@ -78,7 +92,9 @@ export const CONTACT = 0.14,
 
 // what a sector gives, as the win window wants it
 const VNAME = ["Обычное видео", "Редкий набор", "Эпический набор", "Легендарный набор"];
-export const resOf = (p) => ({ ...resOf0(p), pi: p.r });
+export const resOf = (p) => ({ ...resOf0(p), pi: p.r, ...(p.live ? liveRes(p.live) : {}) });
+// the server's own word on a prize: its rarity, and for videos their name and price
+const liveRes = (p) => ({ rarity: p.rarity, ...(p.videos ? { name: p.name, price: p.price_cents / 100 } : {}) });
 function resOf0(p) {
   const n = parseInt(p.num.replace("×", ""), 10) || 1;
   if (p.kind === "video") {

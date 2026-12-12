@@ -5,6 +5,12 @@
     if (location.protocol === "file:") location.replace("http://127.0.0.1:8745/shell/v3.html");
     if (new URLSearchParams(location.search).has("secret")) document.documentElement.classList.add("secret");
   </script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    // inside Telegram: say the page is up and take the whole height, so the home screen is not a half-sheet
+    window.Telegram?.WebApp?.ready();
+    window.Telegram?.WebApp?.expand();
+  </script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
   <title>LittleBows — каркас 3</title>
   <link rel="stylesheet" href="../ds/tokens.css" />

@@ -7,8 +7,10 @@ import { CX, STEP, DECAY, DECAY_T, BASE, ZOOM_AT, prizeAt } from "./config.js";
 import { S, BULBS, btn, go, hintEl } from "./state.js";
 import { setBtn } from "./bar.js";
 import { STAGE } from "./turbo.js";
-import { pay } from "./wallet.js";
+import { pay, refuse } from "./wallet.js";
 import { land } from "./land.js";
+import { REAL } from "./config.js";
+import { play } from "../net/live.js";
 
 // the decay curve: exponential, with a soft stop at the very end; tabulated once
 const EASE = (() => {
@@ -28,8 +30,22 @@ const EASE = (() => {
 })();
 const SLOPE = EASE(0.001) / 0.001; // start speed of the decay, per unit of progress
 
-// flick = the speed of the throw when the spin starts from a swipe
+// on the real server the prize is not ours to choose: the server draws it, and only then does the wheel start
+let asking = false;
 export function spin(prize, flick = 0) {
+  if (!REAL || S.spinning) return start(prize, flick);
+  if (asking) return;
+  asking = true;
+  play()
+    .then((res) => {
+      S.won = res;
+      start(res.index, flick);
+    })
+    .catch((e) => refuse(e))
+    .finally(() => (asking = false));
+}
+// flick = the speed of the throw when the spin starts from a swipe
+function start(prize, flick = 0) {
   if (S.spinning) {
     if (S.phase === "return") S.queued = prize;
     return;

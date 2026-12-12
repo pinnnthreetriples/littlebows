@@ -3,21 +3,23 @@
 import { D, E } from "../ds/tokens.js";
 import { gsap, Q, REDUCED } from "../ds/env.js";
 import { motion } from "../ds/motion.js";
-import { SET, NIGHT, resOf } from "./config.js";
+import { SET, NIGHT, REAL, resOf } from "./config.js";
+import { tries, shown } from "../net/live.js";
 import { S, go, stageEl, TX } from "./state.js";
 import { room } from "../room/keys.js";
 import { noKeys } from "./night.js";
 
 const COST = 20;
 // in the secret room the tries are the keys the player holds
-export const WAL = { tries: NIGHT ? room.keys : +(Q.get("tr") ?? 2), stars: +(Q.get("bal") ?? 15) },
-  PAID = () => SET !== "star" && WAL.tries <= 0;
+export const WAL = { tries: REAL ? tries() : NIGHT ? room.keys : +(Q.get("tr") ?? 2), stars: +(Q.get("bal") ?? 15) },
+  PAID = () => !REAL && SET !== "star" && WAL.tries <= 0;
 export const hudEl = document.createElement("div");
 hudEl.className = "hud";
 const ticket = NIGHT ? "nt_key" : SET === "star" ? "tks_body" : "tk_body";
 hudEl.innerHTML =
   `<span class="hc"><img class="tk" src="art/${ticket}.png" alt=""><b id="hTr"></b></span>` +
   `<span class="hc"><img class="st" src="art/rb_star.png" alt=""><b id="hSt"></b></span>`;
+if (REAL) hudEl.lastElementChild.hidden = true; // the real server keeps tries only: there are no stars to show yet
 document.body.appendChild(hudEl);
 const hudShown = { tries: null, stars: null };
 // the wallet steps back while a win window is up: its cross lives in the same corner
@@ -86,8 +88,23 @@ function almostOpen() {
 addEventListener("message", (e) => {
   if (e.origin === location.origin && e.data === "almost-closed") document.getElementById("almost")?.remove();
 });
+// the server would not play: without tries the way to get more opens; anything else is said as it is
+export function refuse(e) {
+  if (e.code === "no_tries") return almostOpen();
+  const n = document.createElement("div");
+  n.className = "netmsg";
+  n.textContent = e.status ? e.message : "Нет связи. Попробуйте ещё раз";
+  document.body.appendChild(n);
+  setTimeout(() => n.remove(), 3200);
+}
 // takes the price of a spin; false when the player cannot pay
 export function pay() {
+  // the real server has already taken the try and said how many are left
+  if (REAL) {
+    WAL.tries = tries(S.won.tries - S.won.won_tries);
+    hud();
+    return true;
+  }
   // the secret room: a spin takes a key; without one a sheet says where keys come from
   if (NIGHT) {
     if (room.keys <= 0) {
@@ -120,6 +137,14 @@ export function pay() {
 // what a prize does to the wallet, and what the window's button will say after it
 export function prizeRes(p) {
   const r = resOf(p);
+  if (REAL) {
+    // the server has counted everything: show its numbers, and let the bot send the prize now that the win is seen
+    WAL.tries = tries(S.won.tries);
+    if (r.kind === "ticket") r.tries = WAL.tries;
+    shown(S.won);
+    hud();
+    return r;
+  }
   if (r.kind === "ticket") {
     WAL.tries += r.n;
     r.tries = WAL.tries;
