@@ -3,16 +3,21 @@
 // (a browser, a filming script) there is no Telegram sign-in, ON is false and the page keeps its demo numbers.
 const Q = new URLSearchParams(location.search);
 
-// Telegram's signed sign-in string: from Telegram's own script on the top page, or from the address it opened us with
+// Telegram's signed sign-in string: from Telegram's own script or the address Telegram opened us with, looked for on
+// this page and every page of ours above it. In Telegram Web the page above ours is Telegram's own and closed to us.
 function initData() {
   if (Q.has("demo")) return "";
-  try {
-    const tg = top.Telegram?.WebApp?.initData;
-    if (tg) return tg;
-    const hash = new URLSearchParams(top.location.hash.slice(1)).get("tgWebAppData");
-    if (hash) sessionStorage.setItem("lbTma", hash);
-  } catch {
-    /* a foreign frame above us: only our own storage is left */
+  for (let w = window; ; w = w.parent) {
+    try {
+      const tg = w.Telegram?.WebApp?.initData || new URLSearchParams(w.location.hash.slice(1)).get("tgWebAppData");
+      if (tg) {
+        sessionStorage.setItem("lbTma", tg);
+        return tg;
+      }
+    } catch {
+      break; // a foreign page above us
+    }
+    if (w === w.parent) break;
   }
   return sessionStorage.getItem("lbTma") || "";
 }
@@ -46,7 +51,7 @@ export const PRIZES = tier?.prizes ?? [];
 export const ROOM = STATE?.room?.prizes ?? [];
 /** The page plays for real: signed in, and the wheel has prizes its eight sectors can show. */
 export const ON = PRIZES.length > 0 && PRIZES.length <= 8;
-let free = !!game?.free_available;
+export let free = !!game?.free_available;
 /** Spins the player has now: the tries they hold plus today's free one. */
 export const tries = (balance = STATE?.tries.balance ?? 0) => balance + (free ? 1 : 0);
 

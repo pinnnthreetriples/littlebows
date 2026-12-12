@@ -3,7 +3,7 @@ import { makeText } from "../ds/text.js";
 import { makeRibbon } from "../ds/ribbon.js";
 import { layerBtn, pressable } from "../ds/fx.js";
 import { SECRET, setupDoor } from "./door.js";
-import { reopenDeck } from "../net/live.js";
+import { reopenDeck, STATE, ON, free as freeTry } from "../net/live.js";
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
@@ -40,6 +40,8 @@ const S = {
   offer: 23 * 3600 + 59 * 60 + 41,
   wait: 5 * 3600 + 12 * 60 + 44,
 };
+// signed in through Telegram: the real numbers of the player
+if (ON) Object.assign(S, { balance: STATE.tries.balance, free: !!freeTry, stars: STATE.stars ?? 0 });
 const hms = (s) => [s / 3600, (s / 60) % 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, "0")).join(":");
 const usd = (v) => `$${v.toFixed(2).replace(/\.00$/, "")}`;
 
