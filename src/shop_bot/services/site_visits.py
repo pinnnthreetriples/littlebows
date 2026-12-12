@@ -94,5 +94,5 @@ async def opened(maker: async_sessionmaker, address: str, agent: str, tz: tzinfo
             uow = Uow(session)
             await uow.site.add_open(day.isoformat())
             await uow.commit()
-    except SQLAlchemyError:
-        logger.warning("Could not count an opening of the site", exc_info=True)
+    except SQLAlchemyError as error:
+        logger.warning("Could not count an opening of the site: %s", error)
