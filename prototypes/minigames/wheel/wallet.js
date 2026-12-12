@@ -5,9 +5,12 @@ import { gsap, Q, REDUCED } from "../ds/env.js";
 import { motion } from "../ds/motion.js";
 import { SET, NIGHT, resOf } from "./config.js";
 import { S, go, stageEl, TX } from "./state.js";
+import { room } from "../room/keys.js";
+import { noKeys } from "./night.js";
 
 const COST = 20;
-export const WAL = { tries: +(Q.get("tr") ?? 2), stars: +(Q.get("bal") ?? 15) },
+// in the secret room the tries are the keys the player holds
+export const WAL = { tries: NIGHT ? room.keys : +(Q.get("tr") ?? 2), stars: +(Q.get("bal") ?? 15) },
   PAID = () => SET !== "star" && WAL.tries <= 0;
 export const hudEl = document.createElement("div");
 hudEl.className = "hud";
@@ -85,6 +88,17 @@ addEventListener("message", (e) => {
 });
 // takes the price of a spin; false when the player cannot pay
 export function pay() {
+  // the secret room: a spin takes a key; without one a sheet says where keys come from
+  if (NIGHT) {
+    if (room.keys <= 0) {
+      noKeys();
+      return false;
+    }
+    room.spend();
+    WAL.tries = room.keys;
+    hud();
+    return true;
+  }
   if (SET === "star") {
     WAL.tries = Math.max(0, WAL.tries - 1);
     hud();
@@ -115,6 +129,7 @@ export function prizeRes(p) {
     r.have = WAL.stars;
   }
   if (PAID()) r.again = { cost: COST, ok: WAL.stars >= COST };
+  if (NIGHT && room.keys <= 0) r.last = true; // that was the last key: the window's button does not promise another spin
   hud();
   return r;
 }

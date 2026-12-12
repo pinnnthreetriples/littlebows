@@ -4,9 +4,15 @@ import { REDUCED } from "../ds/env.js";
 import { motion } from "../ds/motion.js";
 import { ROOT, COVER, win } from "./state.js";
 import { WAL, hudEl } from "./wallet.js";
+import { NIGHT } from "./config.js";
+import { SECRET } from "../room/keys.js";
+
+// the new path: the videos come as a deck; a chest won inside the secret room is an ordinary one and leads back to the room
+const FLAG = SECRET ? `&secret=1${NIGHT ? "&room=1" : ""}` : "",
+  CHEST = `funnel/chest.html?${NIGHT ? "kind=normal&v=ll&" : ""}`;
 
 // won videos come in a chest too, with as many videos as the sector gave
-const videosUrl = (p) => `funnel/chest.html?kind=normal&from=shop&bal=${WAL.stars}&v=${"l".repeat(parseInt(p.num.replace("×", ""), 10) || 1)}`;
+const videosUrl = (p) => `funnel/chest.html?kind=normal&from=shop&bal=${WAL.stars}&v=${"l".repeat(parseInt(p.num.replace("×", ""), 10) || 1)}${FLAG}`;
 
 // the chest and the star try lead on: the screen dims out and the opened chest / the star wheel comes
 // THE CHEST OPENS RIGHT IN THE WIN WINDOW. The chest page is loaded ahead, see-through, on top of the window; on "Открыть" it drops
@@ -15,7 +21,7 @@ let chestFr = null,
   chestReady = false,
   chestGo = null,
   chestEnd = null;
-const chestUrl = (p) => (p.kind === "chest" ? "funnel/chest.html?st=open" : p.kind === "video" ? `${videosUrl(p)}&st=open` : "");
+const chestUrl = (p) => (p.kind === "chest" ? `${CHEST}st=open${FLAG}` : p.kind === "video" ? `${videosUrl(p)}&st=open` : "");
 export function chestDrop() {
   if (chestFr && !chestFr.classList.contains("on")) {
     chestFr.remove();
@@ -67,7 +73,7 @@ addEventListener("message", (e) => {
 });
 // the chest and the star try lead on to their own page; false when the prize stays on the wheel
 export function lead(p) {
-  const to = p.kind === "chest" ? "funnel/chest.html" : p.kind === "video" ? videosUrl(p) : p.kind === "startry" ? "index.html?set=star" : "";
+  const to = p.kind === "chest" ? `${CHEST}st=open${FLAG}` : p.kind === "video" ? videosUrl(p) : p.kind === "startry" ? "index.html?set=star" : "";
   if (!to) return false;
   motion.fadeOut(document.body, {
     duration: REDUCED ? 0 : 0.28,

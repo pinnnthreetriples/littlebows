@@ -6,6 +6,7 @@ import { motion, intro } from "../../ds/motion.js";
 import { gsap, $, $$, put, rigHTML, lamp, qmark, sfx } from "../kit.js";
 import { A, WEL, HOMEW, st, N, Z, top, mk, acts, fxl, whySheet, spray, settle } from "./page.js";
 import { tell } from "./embed.js";
+import { bowOut } from "./bow.js";
 
 // 6. THE OPENING DOES NOT END - IT UNFOLDS. The cards that hang over the chest turn around once and fly apart into a spread that
 // fills the screen; the chest bows out. From here the player works with the cards themselves: a tap brings one forward,
@@ -264,28 +265,7 @@ export function spread({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, r
     veil.addEventListener("click", () => {
       if (!busy && foc >= 0) blur();
     });
-    // the chest has given everything: it settles, bows and sinks away under the cards
-    intro(gsap.to(cnt, { y: "+=26", scale: 0.6, opacity: 0, duration: D.medium3, ease: E.in, overwrite: true }));
-    intro(
-      gsap
-        .timeline()
-        .to(cw, { scaleX: 1.08, scaleY: 0.9, duration: D.medium1, ease: E.out }, 0.1)
-        .to(cw, { y: innerHeight - DY + 30, scaleX: 0.7, scaleY: 0.7, rotation: 7, duration: D.xlong1, ease: E.windup }, 0.28)
-        .set(cw, { visibility: "hidden" })
-        .add(() => cw.classList.add("gone")),
-    );
-    // the burst's own layers are spent: once they are out of sight they give their GPU layers back (they never come back)
-    intro(
-      gsap.to([shd, beams, pillar], {
-        opacity: 0,
-        duration: D.long1,
-        onComplete: () => {
-          for (const n of [shd, beams, pillar, ringo, ring2, dustr, $("#flash")]) n.style.willChange = "auto";
-        },
-      }),
-    );
-    intro(gsap.to(ry, { opacity: 0.5, duration: D.xlong1 }));
-    intro(gsap.to(lite, { y: FOC.y - DY - y, scale: 1.5, opacity: 0.3, duration: D.xlong3, ease: E.inOut }));
+    bowOut({ cw, cnt, shd, beams, pillar, ringo, ring2, dustr, ry, lite }, FOC.y - DY - y, innerHeight - DY + 30);
     tally();
     const start = () => {
       busy = false;

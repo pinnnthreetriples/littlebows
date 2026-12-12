@@ -43,6 +43,7 @@ export function makeWin(stage, art, DPR, REDUCED, TDPR = DPR) {
       c.acts = [["b1", `ЕЩЁ ЗА ${res.again.cost}`]];
       c.star = true;
     }
+    if (res.last && c.acts[0][1] === "КРУТИТЬ ЕЩЁ") c.acts = [["b1", "ДАЛЬШЕ"]];
     const won = res.kind !== "empty",
       tier = won ? res.rarity : -1;
     // the scene: what this one window is made of; the parts add to it as they build it

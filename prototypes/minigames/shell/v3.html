@@ -44,7 +44,7 @@
           <div class="win" id="heroWin"><iframe src="../index.html?home=1" title="Колесо" tabindex="-1" aria-hidden="true"></iframe></div>
           <script>
             if (document.documentElement.classList.contains("secret"))
-              document.querySelector("#heroWin iframe").src = "../index.html?home=1&set=star&night=1";
+              document.querySelector("#heroWin iframe").src = "../index.html?home=1&secret=1";
           </script>
           <div class="rib">
             <div class="sw">
@@ -175,22 +175,6 @@
       </div>
       <p class="note">На любое видео в магазине. Сгорит, когда выйдет время.</p>
       <button class="cta" id="offBuy"><span id="offBuyTxt"></span></button>
-    </div>
-  </div>
-  <div class="sheet" id="passSheet" role="dialog" aria-label="Пропуск в секретную комнату">
-    <div class="box pnl">
-      <div class="rib">
-        <canvas data-rib></canvas>
-        <div class="tt" id="passTtl"></div>
-      </div>
-      <button class="x" data-close aria-label="Закрыть"></button>
-      <div class="passbox">
-        <div class="halo"></div>
-        <span class="dkey" id="passKey"></span>
-        <i class="gt" style="left: 20%; top: 14%"></i><i class="gt" style="right: 18%; top: 50%; animation-delay: -1.1s"></i>
-      </div>
-      <p class="note">Этот ключ открывает секретную комнату. Там крутят звёздное колесо и выигрывают звёзды.</p>
-      <button class="pay2 cap" id="passGet"><span class="in" id="passGetTxt"></span></button>
     </div>
   </div>
   <div class="toast" id="toast"></div>

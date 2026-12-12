@@ -3,3 +3,6 @@
 @import "chest/parts.css";
 @import "chest/spread.css";
 @import "chest/opening.css";
+@import "chest/deck.css";
+@import "../room/door.css";
+@import "../room/reveal.css";

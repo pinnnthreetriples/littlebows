@@ -1,0 +1,168 @@
+/* The deck (deck.js) and its end (deck-end.js): the two piles with their names and numbers, the count of cards, the
+   summary, the count of keys, the plate that says what selling gives. The cards themselves are the opening's cards. */
+.fan.deck .fcard {
+  touch-action: none;
+  cursor: grab;
+}
+/* a pile: a point on the screen; its empty place, its name under it and its number hang around that point */
+.deckui .pile {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.pile > * {
+  position: absolute;
+}
+.pile .pslot {
+  left: -26px;
+  top: -27px;
+  width: 52px;
+  height: 54px;
+  border-radius: 8px;
+  border: 2px dashed rgb(var(--gold-4) / 0.55);
+  background: rgb(var(--violet-16) / 0.35);
+}
+/* the empty place is alive: a soft light breathes in it */
+.pile .pslot::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--gold-3) / 0.55) 0, rgb(var(--gold-3) / 0) 70%);
+  animation: breathe var(--t-loop7) var(--e-inout) infinite;
+}
+.pile.has .pslot {
+  opacity: 0;
+}
+.pile.g .pslot::after {
+  animation-delay: -1.4s;
+}
+.pile .pnm {
+  left: -60px;
+  top: 34px;
+  width: 120px;
+  height: 14px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.pile .pn {
+  left: 12px;
+  top: -40px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 13px;
+  background: rgb(var(--violet-16) / 0.94);
+  box-shadow:
+    0 0 0 1.5px rgb(var(--gold-6)),
+    0 2px 4px rgb(var(--ink-6) / 0.5);
+  opacity: 0;
+}
+.pile .pn.on {
+  opacity: 1;
+}
+.pile .pbig {
+  left: -60px;
+  width: 120px;
+  height: 40px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  opacity: 0;
+}
+.deckui .dcount,
+.deckui .dsum {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 24px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.deckui .dsum {
+  height: 34px;
+}
+/* the line under «Продать»: the key, small, or a star that turns while the prize is a surprise */
+.duo .dcap .dkey {
+  width: 46px;
+  height: 24px;
+}
+.duo .dcap .dkey img {
+  width: 100%;
+}
+.duo .dcap img.sp,
+.dtip img.sp {
+  width: 22px;
+  animation: sparkle-pulse var(--t-loop5) var(--e-inout) infinite;
+}
+/* the count of keys: a capsule at the top of the screen */
+.kchip {
+  position: absolute;
+  left: 50%;
+  width: 112px;
+  height: 44px;
+  margin-left: -56px;
+  box-sizing: border-box;
+  border-width: 22px;
+}
+.kchip .in {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  margin: -22px -12px;
+}
+.kchip .dkey,
+.dtip .dkey {
+  width: 54px;
+  height: 28px;
+}
+.kchip .t {
+  height: 22px;
+  display: flex;
+  align-items: center;
+}
+.kfly {
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+/* the plate over the last button: what selling a video gives */
+.dtip {
+  position: relative;
+  width: min(100%, 320px);
+  height: 52px;
+  box-sizing: border-box;
+  border-width: 26px;
+  --h: 52px;
+  margin-bottom: 8px;
+}
+.dtip .in {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  margin: -26px -12px;
+}
+.dtip .txt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.dtip .l1 {
+  height: 18px;
+  display: flex;
+  align-items: center;
+}
+.dtip .l2 {
+  font: 700 10.5px/1.15 Unbounded;
+  letter-spacing: 0.02em;
+  color: rgb(var(--text) / 0.9);
+}

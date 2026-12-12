@@ -2,7 +2,7 @@ import { color, D, E } from "../ds/tokens.js";
 import { makeText } from "../ds/text.js";
 import { makeRibbon } from "../ds/ribbon.js";
 import { layerBtn, pressable } from "../ds/fx.js";
-import { SECRET, ROOM, setupDoor } from "./door.js";
+import { SECRET, setupDoor } from "./door.js";
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
@@ -56,7 +56,7 @@ gsap.ticker.add((time, delta) => {
   if (gone || document.hidden) return;
   for (let k = 0; k < ribs.length; k++) if (!ribSheet[k] || ribSheet[k] === open) ribs[k].draw(delta / 1000);
 });
-const tHero = put($("#heroTtl"), SECRET ? "СЕКРЕТНАЯ КОМНАТА" : "КОЛЕСО УДАЧИ", "title", { arc: true, ...(SECRET ? { fit: 236 } : {}) });
+const tHero = put($("#heroTtl"), "КОЛЕСО УДАЧИ", "title", { arc: true });
 ribs[0].ride(tHero);
 $$("[data-b]").forEach((e) => put(e, e.dataset.b, "btnGreen", { tone: { size: 10.5, sw: 2.5, depth: 1.5 } }));
 // names take the room that is left beside their neighbours, on any phone
@@ -69,7 +69,6 @@ if (MOVE && !STILL) {
 }
 ribs[1].ride(put($("#shopTtl"), "ПОПЫТКИ", "title", { arc: true }));
 ribs[2].ride(put($("#offSheetTtl"), "ЛИЧНАЯ СКИДКА", "title", { arc: true }));
-ribs[3].ride(put($("#passTtl"), "ПРОПУСК", "title", { arc: true }));
 put($("#offBig"), "-50%", "gold", { fit: 74, tone: { size: 27, sw: 4, depth: 3 } });
 if (MOVE && !STILL) {
   TX.shine(tTtl, { delay: 2, rest: 5 });
@@ -89,7 +88,6 @@ function state() {
     put($("#mFullA"), "240", "btnGreen", tn(13));
     put($("#mFullB"), "660", "gold", tn(13));
   }
-  if (SECRET) return; // behind the door the tag is the door's own
   const b = $("#heroBadge"),
     free = S.free,
     text = free ? "БЕСПЛАТНО" : S.balance ? `ПОПЫТОК: ${S.balance}` : "НЕТ ПОПЫТОК";
@@ -176,7 +174,7 @@ function openWheel() {
     WT = w && w.lbTest,
     WS = WT && WT.S;
   if (RM || !wrap || !WS) {
-    location.href = SECRET ? ROOM : "../index.html";
+    location.href = SECRET ? "../index.html?secret=1" : "../index.html";
     return;
   }
   inGame = true;
@@ -293,9 +291,9 @@ function openWheel() {
 addEventListener("resize", () => inGame && fit()); // fit() re-reads the layout and puts the game back over the whole window
 
 addEventListener("popstate", () => inGame && location.reload());
-// behind the secret door the tap belongs to the door: it lets the player in or says what the pass is
-const door = SECRET ? setupDoor({ put, openSheet, closeSheet, openWheel }) : null;
-$("#heroTap").addEventListener("click", () => (door ? door.tap() : S.free || S.balance ? openWheel() : (openSheet("#shop"), shop())));
+// once the secret room is found a small door stands by the wheel: a tap on it belongs to the door
+const door = SECRET ? setupDoor({ put }) : null;
+$("#heroTap").addEventListener("click", (e) => (door && door.hit(e) ? door.tap() : S.free || S.balance ? openWheel() : (openSheet("#shop"), shop())));
 
 let toastT = null;
 function toast(text) {
@@ -381,7 +379,7 @@ $("#bal").addEventListener("click", () => {
   const f = (n) => String(n).padStart(2, "0"),
     tick = () => {
       left = Math.max(0, left - 1);
-      $("#burnt").textContent = `${f((left / 3600) | 0)}:${f(((left / 60) % 60) | 0)}:${f(left % 60)}`;
+      $("#burnt").textContent = `${f((left / 3600) | 0)}:${f((left / 60) % 60 | 0)}:${f(left % 60)}`;
     };
   tick();
   setInterval(tick, 1000);

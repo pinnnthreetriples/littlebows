@@ -8,6 +8,8 @@ import { gsap, $, $$, put, rig, rigHTML, sfx } from "../kit.js";
 import { A, FRAMED, N, app, top, chd, mk } from "./page.js";
 import { tell, whenGo } from "./embed.js";
 import { spread } from "./spread.js";
+import { deck } from "./deck.js";
+import { SECRET } from "../../room/keys.js";
 
 // OPENING IN THE WIN WINDOW. The wheel page shows this page see-through over its win window and says where the prize hangs.
 // The scene, beat by beat: the closed chest falls onto the prize -> it lands, dust and coins fly -> light gathers into it, it hops
@@ -106,7 +108,8 @@ export function opening() {
     gsap.set(cnt, { y: y + size * 0.5 + 6 });
     gsap.set(cw, { x: x - size / 2, y: -size * 1.4, rotation: -16, scaleX: 0.9, scaleY: 1.2, transformOrigin: "50% 100%" });
     gsap.set(d, { transformOrigin: `${x}px ${y}px` });
-    const deal = spread({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, ringo, ring2, dustr, pieces });
+    // the cards end up as a spread to pick from, or (the new path) as a deck that shows them one at a time
+    const deal = (SECRET ? deck : spread)({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, ringo, ring2, dustr, pieces });
     const hop = (t, hgt) =>
       tl
         .to(cw, { y: gy - hgt, scaleX: 0.94, scaleY: 1.08, duration: D.short3, ease: E.out }, t)

@@ -197,6 +197,16 @@ html.night .haze {
     transform: translateX(12px);
   }
 }
+/* the player has come through the door (?arrive): instead of the loading screen the light of the doorway fills the page and melts */
+html.arrive::before {
+  background: radial-gradient(circle at 50% 46%, rgb(var(--white)), rgb(var(--cyan-1)) 45%, rgb(var(--cyan-2)));
+  transition:
+    opacity var(--t-xlong3) var(--e-out),
+    visibility 0s var(--t-xlong3);
+}
+html.arrive::after {
+  content: none;
+}
 /* the way back to the day: a round gold button in the corner */
 .ntback {
   position: fixed;

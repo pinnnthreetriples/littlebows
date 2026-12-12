@@ -39,7 +39,8 @@ html.chest body > .hud * {
   visibility: visible;
   pointer-events: auto;
 }
-#almost {
+#almost,
+#nokeys {
   position: fixed;
   inset: 0;
   z-index: var(--z-overlay);
