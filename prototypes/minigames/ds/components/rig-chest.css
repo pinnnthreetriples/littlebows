@@ -1,0 +1,485 @@
+/* ---- the chest, part by part (see RIG.chest) ---------------------------------------------------------------------- */
+.rg.chest .cv,
+.rg.chest .cc,
+.rg.chest .cs,
+.rg.chest .cp,
+.rg.chest .chy,
+.rg.chest .chry {
+  display: none;
+}
+.rg.chest.open .cv,
+.rg.chest.open .cc,
+.rg.chest.open .cs,
+.rg.chest.open .cp,
+.rg.chest.open .chy,
+.rg.chest.open .chry {
+  display: block;
+}
+/* seam light: leaks out between lid and box each time the lid jumps; once open it lies in the mouth of the chest */
+.rg .chs {
+  width: 104px;
+  height: 16px;
+  margin: -27px 0 0 -52px;
+  z-index: 3;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--gold-1)) 0, rgb(var(--gold-6) / 0.9) 45%, rgb(var(--orange-3) / 0) 100%);
+  mix-blend-mode: screen;
+  animation: seam-light-flare var(--t-loop6) var(--e-inout) infinite;
+}
+@keyframes seam-light-flare {
+  0%,
+  62%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.7, 0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.15, 1.9);
+  }
+  86% {
+    opacity: 0.8;
+    transform: scale(1, 1.2);
+  }
+}
+.rg.open .chs {
+  height: 34px;
+  margin-top: -24px;
+  z-index: 2;
+  animation: seam-light-open-pulse var(--t-loop2) var(--e-inout) infinite;
+}
+@keyframes seam-light-open-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(0.93, 0.86);
+  }
+}
+/* padlock on the seam: swings when the lid jumps, flies off when the chest opens */
+.rg .chk {
+  width: 0;
+  height: 0;
+  margin: -3px 0 0 0;
+  z-index: 7;
+  transform-origin: 0 -10px;
+  animation: padlock-lid-shake var(--t-loop6) var(--e-inout) infinite;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.6));
+}
+.rg .chk img {
+  position: absolute;
+}
+.rg .chk .k1 {
+  width: 15px;
+  left: -7.5px;
+  top: -15px;
+}
+.rg .chk .k2 {
+  width: 22px;
+  left: -11px;
+  top: -8px;
+}
+.rg .chk .k3 {
+  width: 9px;
+  left: -4.5px;
+  top: -1px;
+}
+@keyframes padlock-lid-shake {
+  0%,
+  62%,
+  100% {
+    transform: none;
+  }
+  70% {
+    transform: rotate(-18deg) translateY(-5px);
+  }
+  78% {
+    transform: rotate(13deg);
+  }
+  86% {
+    transform: rotate(-8deg);
+  }
+  94% {
+    transform: rotate(4deg);
+  }
+}
+.rg.open .chk {
+  display: none;
+}
+.rg.open.born .chk {
+  display: block;
+  animation: padlock-fly-off var(--t-xlong3) var(--e-out) forwards;
+}
+@keyframes padlock-fly-off {
+  35% {
+    transform: translate(34px, -52px) rotate(190deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(78px, 84px) rotate(560deg) scale(0.6);
+    opacity: 0;
+  }
+}
+/* the ruby on the box breathes with a pink light */
+.rg .chr {
+  width: 40px;
+  height: 40px;
+  margin: -4px 0 0 -20px;
+  z-index: 5;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--red-1) / 0.95) 0, rgb(var(--red-5) / 0.6) 40%, rgb(var(--red-6) / 0) 100%);
+  mix-blend-mode: screen;
+  animation: chest-ruby-glow var(--t-loop3) var(--e-inout) infinite;
+}
+@keyframes chest-ruby-glow {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.1);
+  }
+}
+/* dust at the feet when the closed chest hops */
+.rg .chd {
+  width: 30px;
+  height: 11px;
+  margin: 60px 0 0 -72px;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--orange-1) / 0.7), rgb(var(--orange-1) / 0));
+  opacity: 0;
+  animation: chest-dust-puff var(--t-loop6) var(--e-out) infinite;
+}
+.rg .chd2 {
+  margin-left: 42px;
+  --dx: 16px;
+}
+.rg .chd1 {
+  --dx: -16px;
+}
+@keyframes chest-dust-puff {
+  0%,
+  76% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  80% {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), -5px) scale(1.7);
+  }
+}
+.rg.open .chd {
+  display: none;
+}
+/* open: turning rays and a column of light out of the mouth */
+.rg .chry {
+  width: 250px;
+  height: 250px;
+  margin: -190px 0 0 -125px;
+  z-index: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgb(var(--gold-4) / 0.5) 0 8deg, rgb(var(--gold-4) / 0) 8deg 24deg);
+  -webkit-mask: radial-gradient(circle, rgb(var(--black)) 14%, transparent 66%);
+  mask: radial-gradient(circle, rgb(var(--black)) 14%, transparent 66%);
+  mix-blend-mode: screen;
+  animation: spin 18s linear infinite;
+}
+.rg .chy {
+  width: 124px;
+  height: 150px;
+  margin: -160px 0 0 -62px;
+  z-index: 3;
+  background: linear-gradient(to top, rgb(var(--gold-3) / 0.9), rgb(var(--gold-6) / 0.34) 46%, rgb(var(--gold-6) / 0));
+  clip-path: polygon(16% 100%, 84% 100%, 100% 0, 0 0);
+  mix-blend-mode: screen;
+  transform-origin: 50% 100%;
+  animation: chest-ray-breathe var(--t-loop1) var(--e-inout) infinite;
+}
+@keyframes chest-ray-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scaleX(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.05);
+  }
+}
+.rg.open .chh {
+  margin-top: -34px;
+  width: 100px;
+  margin-left: -50px;
+  z-index: 3;
+}
+/* the front wall of the box is a part of its own: what lies in the chest stands behind it */
+.rg .chf {
+  width: 132px;
+  margin: -22px 0 0 -66px;
+  z-index: 4;
+  animation: chest-body-squash var(--t-loop6) var(--e-inout) infinite;
+  transform-origin: 50% 100%;
+}
+.rg.open .chf {
+  animation: none;
+}
+.rg .chl {
+  z-index: 5;
+}
+.rg.open .chl {
+  z-index: 0;
+}
+.rg .chc {
+  z-index: 6;
+}
+/* three clappers stand out of the heap; each bobs at its own pace, claps its stick and pulses its play sign */
+.rg .cv {
+  width: 0;
+  height: 0;
+  z-index: 3;
+  animation: clapper-bob var(--d, var(--t-loop4)) var(--e-inout) infinite;
+}
+/* the shadow is cast by each still part on its own, not by the group around the clapping stick: a filter over a moving part is redrawn every frame */
+.rg .cv .p0 {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--r, 0deg)) scale(var(--s, 0.36));
+}
+.rg .cv img {
+  position: absolute;
+  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.55));
+}
+.rg .cv .cb {
+  width: 124px;
+  left: -62px;
+  top: -34px;
+}
+.rg .cv .cst {
+  width: 124px;
+  left: -62px;
+  top: -62px;
+  transform-origin: 11% 50%;
+  animation: clapper-stick-clap var(--c, var(--t-loop5)) var(--e-inout) infinite;
+}
+.rg .cv .cpl {
+  width: 34px;
+  left: -14px;
+  top: -8px;
+  animation: pulse var(--t-loop1) var(--e-inout) infinite;
+}
+.rg .cv1 {
+  margin: -44px 0 0 -30px;
+  --r: -17deg;
+  --s: 0.35;
+  --d: 2.3s;
+  --c: 2.9s;
+  --i: 0.1s;
+}
+.rg .cv2 {
+  margin: -48px 0 0 31px;
+  --r: 15deg;
+  --s: 0.33;
+  --d: 2.7s;
+  --c: 3.4s;
+  --i: 0.18s;
+}
+.rg .cv3 {
+  margin: -66px 0 0 1px;
+  --r: -4deg;
+  --s: 0.43;
+  --d: 2s;
+  --c: 2.2s;
+  --i: 0.26s;
+}
+@keyframes clapper-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(2deg);
+  }
+}
+/* coins hop out of the heap in turn and drop back */
+.rg .cc {
+  width: 17px;
+  z-index: 3;
+  animation: coin-hop-out var(--t-loop8) var(--e-inout) infinite;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
+}
+.rg .cc1 {
+  margin: -24px 0 0 -52px;
+}
+.rg .cc2 {
+  margin: -26px 0 0 37px;
+  animation-delay: -1.1s;
+}
+.rg .cc3 {
+  margin: -18px 0 0 -22px;
+  animation-delay: -2.1s;
+  width: 14px;
+}
+.rg .cc4 {
+  margin: -20px 0 0 12px;
+  animation-delay: -0.5s;
+  width: 15px;
+}
+@keyframes coin-hop-out {
+  0%,
+  58%,
+  100% {
+    transform: none;
+  }
+  72% {
+    transform: translateY(-40px) rotate(200deg) scaleX(0.25);
+  }
+  84% {
+    transform: translateY(-8px) rotate(340deg);
+  }
+  92% {
+    transform: translateY(-3px) rotate(360deg) scale(1.1, 0.9);
+  }
+}
+.rg .cs {
+  width: 15px;
+  animation: sparkle-pulse var(--t-loop3) var(--e-inout) infinite;
+}
+.rg .cs1 {
+  margin: -90px 0 0 -66px;
+}
+.rg .cs2 {
+  margin: -100px 0 0 56px;
+  width: 12px;
+  animation-delay: -0.9s;
+}
+/* sparks rise in the column of light */
+.rg .cp {
+  width: 12px;
+  height: 12px;
+  margin: -30px 0 0 -6px;
+  z-index: 3;
+  background: url(../../art/fx_glint.png) center / contain no-repeat;
+  opacity: 0;
+  animation: spark-rise var(--t, var(--t-loop5)) var(--e-out) infinite;
+  animation-delay: var(--w, 0s);
+}
+.rg .cp1 {
+  --dx: -34px;
+}
+.rg .cp2 {
+  --dx: 26px;
+  --t: 2.9s;
+  --w: -0.6s;
+}
+.rg .cp3 {
+  --dx: -8px;
+  --t: 2.1s;
+  --w: -1.2s;
+}
+.rg .cp4 {
+  --dx: 44px;
+  --t: 3.3s;
+  --w: -1.9s;
+}
+.rg .cp5 {
+  --dx: -50px;
+  --t: 2.7s;
+  --w: -2.4s;
+}
+@keyframes spark-rise {
+  0% {
+    transform: translate(0, 0) scale(0.3);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx, 0), -116px) scale(1.1) rotate(160deg);
+    opacity: 0;
+  }
+}
+/* being opened: the lid flips back, light shoots up, the heap and the clappers come up one after another, the crown is tossed */
+.rg.open.born .chl {
+  animation:
+    chest-lid-throw-in var(--t-long3) var(--e-pop) backwards,
+    chest-lid-open-sway var(--t-loop4) 0.5s var(--e-inout) infinite;
+}
+@keyframes chest-lid-throw-in {
+  from {
+    transform: translateY(54px) rotate(0);
+  }
+}
+.rg.open.born .chy {
+  animation:
+    chest-ray-grow-in var(--t-long1) var(--e-pop) backwards,
+    chest-ray-breathe var(--t-loop1) 0.4s var(--e-inout) infinite;
+}
+@keyframes chest-ray-grow-in {
+  from {
+    transform: scale(0.5, 0);
+    opacity: 0;
+  }
+}
+.rg.open.born .chry {
+  animation:
+    fade-in var(--t-xlong2) backwards,
+    spin 18s linear infinite;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.rg.open.born .chh {
+  animation:
+    chest-heap-rise-in var(--t-long3) 0.04s var(--e-pop) backwards,
+    chest-heap-bounce var(--t-loop3) 0.54s var(--e-inout) infinite;
+}
+@keyframes chest-heap-rise-in {
+  from {
+    transform: translateY(46px) scale(0.5);
+  }
+}
+.rg.open.born .cv {
+  animation:
+    clapper-rise-in var(--t-long3) var(--i) var(--e-pop) backwards,
+    clapper-bob var(--d) calc(var(--i) + var(--t-long3)) var(--e-inout) infinite;
+}
+@keyframes clapper-rise-in {
+  from {
+    transform: translateY(64px) scale(0.1) rotate(-40deg);
+  }
+}
+.rg.open.born .chc {
+  animation:
+    chest-crown-toss-in var(--t-xlong3) var(--e-pop) backwards,
+    chest-crown-float var(--t-loop4) 0.75s var(--e-inout) infinite;
+}
+@keyframes chest-crown-toss-in {
+  0% {
+    transform: translateY(46px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-46px) rotate(200deg) scale(1.2);
+  }
+  100% {
+    transform: translateY(0) rotate(355deg);
+  }
+}
+.rg.open.born .cc,
+.rg.open.born .cs,
+.rg.open.born .cp {
+  animation-delay: 0.6s;
+}

@@ -1,0 +1,245 @@
+/* ---- sheets: "almost enough" offers and "why tries" ---- */
+.have {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+}
+.have .stz {
+  width: 30px;
+  height: 30px;
+}
+.have .n {
+  height: 30px;
+}
+.offs {
+  display: grid;
+  gap: 8px;
+}
+.ofr {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 12px solid transparent;
+  border-image: url(../art/panel.png) 150 fill / 1 stretch;
+  transition: scale var(--t-short3);
+}
+.ofr:active {
+  scale: 0.98;
+}
+.ofr > * {
+  position: relative;
+}
+.ofr::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 9px;
+  background: radial-gradient(120% 90% at 50% 0, rgb(var(--green-2)) 0, rgb(var(--green-6)) 42%, rgb(var(--green-8)) 78%, rgb(var(--green-9)) 100%);
+  box-shadow:
+    inset 0 6px 6px -3px rgb(var(--white) / 0.7),
+    inset 0 -8px 8px -4px rgb(var(--green-11) / 0.6);
+  opacity: 0;
+}
+.ofr.hot::before {
+  opacity: 1;
+}
+.ofr.hot {
+  margin: 4px 0;
+  scale: 1.03;
+}
+.ofr.hot .glw {
+  position: absolute;
+  inset: -14px;
+  border-radius: 16px;
+  box-shadow: 0 0 14px 3px rgb(var(--gold-4) / 0.9);
+  animation: hot-offer-glow-fade var(--t-loop2) var(--e-inout) infinite;
+  pointer-events: none;
+}
+@keyframes hot-offer-glow-fade {
+  50% {
+    opacity: 0.35;
+  }
+}
+.ofr .ic {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  margin: -4px -2px -4px -6px;
+}
+.ofr .mid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.ofr .mid .r1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+}
+.ofr .mid .pr {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+}
+.ofr .mid .pr img {
+  width: 15px;
+}
+.ofr .bar {
+  height: 20px;
+  border-width: 10px;
+  --h: 20px;
+}
+.ofr .bar .fill {
+  left: -7px;
+  top: -7px;
+  bottom: -7px;
+  border-width: 7px;
+  width: calc((100% + 14px) * var(--p));
+  min-width: 14px;
+}
+.ofr .bar .fill .fw {
+  inset: -6px;
+}
+.ofr .pay {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  margin-right: -2px;
+}
+.ofr .pay .cap2 {
+  font-size: 8px;
+}
+.ofr .pay .sb {
+  height: 34px;
+  border-width: 17px;
+  min-width: 62px;
+}
+.ofr .pay .sb .in {
+  height: 34px;
+  margin: -17px -9px;
+  gap: 3px;
+}
+.ofr .pay .sb img {
+  width: 17px;
+  animation: sparkle-pulse var(--t-loop5) var(--e-inout) infinite;
+}
+.ofr .tagb {
+  position: absolute;
+  left: -18px;
+  top: -24px;
+  height: 22px;
+  border-width: 11px;
+  display: flex;
+  align-items: center;
+  rotate: -6deg;
+  animation: tilt var(--t-loop6) var(--e-inout) infinite;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
+  z-index: 2;
+}
+.ofr .tagb .in {
+  height: 22px;
+  margin: -11px -2px;
+}
+.flow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+.flow .st {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 84px;
+}
+.flow .st .pic {
+  position: relative;
+  width: 70px;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.flow .st .pic .lk {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+}
+.flow .st .tt {
+  height: 18px;
+}
+.chev {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-top: 20px;
+  background: url(../art/bt_on.png) center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
+  animation: nudge var(--t-loop2) var(--e-inout) infinite;
+}
+.chev::after {
+  content: "";
+  position: absolute;
+  left: 7.5px;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  border: solid rgb(var(--orange-8));
+  border-width: 3px 3px 0 0;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.odds {
+  display: grid;
+  gap: 6px;
+}
+.odds .hd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.odds .hd b {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(var(--gold-6) / 0), rgb(var(--gold-6)));
+}
+.odds .hd b:last-child {
+  background: linear-gradient(90deg, rgb(var(--gold-6)), rgb(var(--gold-6) / 0));
+}
+.odds .gr {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.oc {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  border: 9px solid transparent;
+  border-image: url(../art/panel.png) 150 fill / 1 stretch;
+  animation: float var(--t-loop9) var(--e-inout) infinite;
+  animation-delay: var(--d);
+}
+.oc > * {
+  margin: -3px 0;
+}
+.oc .n {
+  height: 22px;
+}
+.oc .pc {
+  font: 800 11px/1 Manrope;
+  color: rgb(var(--gold-3));
+  padding: 3px 0 1px;
+  opacity: 0.85;
+}

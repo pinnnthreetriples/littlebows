@@ -1,0 +1,171 @@
+/* The row of buttons under the cards: the stage's two tiles, its plate and next button. */
+/* the choice */
+.acts3.wait {
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity var(--t-medium1);
+}
+.acts3 {
+  flex: none;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding-bottom: 4px;
+  z-index: 2;
+}
+.duo {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+.ct {
+  position: relative;
+  flex: 1 1 0;
+  height: 100px;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  transition: scale var(--t-short3);
+  filter: drop-shadow(0 5px 5px rgb(var(--ink-5) / 0.5));
+}
+.ct:active {
+  scale: 0.95;
+}
+.ct .bgx {
+  position: absolute;
+  inset: 0;
+  border: 30px solid transparent;
+  border-image: url(../../art/bt_glass.png) 94 109 fill / 1 stretch;
+}
+.ct.sell .bgx {
+  border-image: url(../../art/button2.png) 176 204 fill / 1 stretch;
+}
+.ct .swp {
+  position: absolute;
+  inset: 7px;
+  border-radius: 26px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ct .swp::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(100deg, rgb(var(--white) / 0), rgb(var(--white) / 0.38), rgb(var(--white) / 0));
+  animation: button-shine-pass var(--t-loop9) var(--e-inout) infinite;
+}
+.ct.sell .swp::after {
+  animation-delay: -1.7s;
+}
+@keyframes button-shine-pass {
+  0%,
+  60% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(380%);
+  }
+}
+.ct .col {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.ct .ico {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -2px;
+}
+.ct .ico img {
+  width: 38px;
+  animation: choice-icon-bob var(--t-loop3) var(--e-inout) infinite;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-6) / 0.5));
+}
+.ct .ico .rgw {
+  margin: -4px 0;
+}
+@keyframes choice-icon-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-5deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(5deg);
+  }
+}
+.ct .tt {
+  height: 22px;
+}
+.ct .sb2 {
+  font:
+    800 9.5px/1 Manrope,
+    sans-serif;
+  letter-spacing: 0.02em;
+  color: rgb(var(--green-1));
+  text-shadow: 0 1px 1px rgb(var(--green-11) / 0.8);
+  margin-top: 1px;
+}
+.ct.sell .sb2 {
+  color: rgb(var(--violet-1));
+  text-shadow: 0 1px 1px rgb(var(--ink-5) / 0.8);
+}
+.ct.get {
+  animation: choice-glow-pulse var(--t-loop3) var(--e-inout) infinite;
+}
+@keyframes choice-glow-pulse {
+  50% {
+    filter: drop-shadow(0 5px 5px rgb(var(--ink-5) / 0.5)) drop-shadow(0 0 10px rgb(var(--green-4) / 0.85));
+  }
+}
+.ct.dis {
+  filter: grayscale(0.9) brightness(0.72);
+  animation: none;
+  pointer-events: none;
+}
+.duo .qq {
+  position: absolute;
+  right: -6px;
+  top: -10px;
+  z-index: 2;
+}
+.acts3 .plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 23px;
+  background: rgb(var(--violet-16) / 0.78);
+  box-shadow:
+    0 0 0 1.5px rgb(var(--gold-6) / 0.85),
+    0 3px 4px rgb(var(--ink-5) / 0.4);
+}
+.acts3 .plate .ok2 {
+  width: 28px;
+}
+.acts3 .plate .sub {
+  font-size: 13.5px;
+}
+.acts3 .main {
+  width: min(100%, 270px);
+  margin: -8px 0 -10px;
+}
+.acts3 .sb.nx {
+  min-width: 220px;
+  height: 42px;
+}

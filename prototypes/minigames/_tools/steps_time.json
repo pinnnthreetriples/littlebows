@@ -1,0 +1,1 @@
+[{"when":"document.querySelector(\".stage.on, .stage.ready, #stage[style*=opacity]\")||getComputedStyle(document.getElementById(\"stage\")).opacity>0.99","do":"Math.round(performance.now())","print":true,"ms":100,"name":"t"}]

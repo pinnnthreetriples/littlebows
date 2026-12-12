@@ -1,0 +1,50 @@
+/* What covers the stage: under the win window or the chest scene nothing below is painted; the chest and almost iframes. */
+/* what is covered is not painted: under the win window's dark the stage below it stops (wheel.js stops drawing it too); under the chest scene the whole page does */
+html.under .stage > :not(.win),
+html.under .screen::before {
+  visibility: hidden;
+}
+html.chest #screen {
+  opacity: 0;
+} /* not visibility: the music button reads the win window's visibility to stay out of the way */
+html.chest body > .hud,
+html.chest .demo {
+  visibility: hidden;
+}
+html.chest,
+html.chest body {
+  background: rgb(var(--ink-5));
+}
+html.under .stage > :not(.win) *,
+html.under .stage > :not(.win) *::before,
+html.under .stage > :not(.win) *::after,
+html.chest #screen *,
+html.chest #screen *::before,
+html.chest #screen *::after,
+html.chest body > .hud * {
+  animation-play-state: paused !important;
+}
+#chestfr {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  z-index: var(--z-flight);
+  visibility: hidden;
+  pointer-events: none;
+  background: transparent;
+}
+#chestfr.on {
+  visibility: visible;
+  pointer-events: auto;
+}
+#almost {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+}

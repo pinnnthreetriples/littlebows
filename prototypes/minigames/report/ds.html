@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дизайн-система: ресёрч, план, доклад</title>
+<style>
+:root { --bg: #150a2e; --card: #24134a; --line: #3d2670; --t1: #fff; --t2: #cbbdf0; --gold: #ffd66b; --mint: #5fe3a1; --red: #ff6b7a; --vio: #a877ff; }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--t1); font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 20px 18px 90px; }
+.pg { display: none; } .pg.on { display: block; animation: in .35s cubic-bezier(.05, .7, .1, 1); } @keyframes in { from { opacity: 0; transform: translateY(14px); } }
+h1 { font-size: 26px; margin: 4px 0 4px; } .sub { color: var(--t2); margin: 0 0 18px; } .step { color: var(--gold); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.big { font-size: 34px; font-weight: 800; color: var(--red); line-height: 1; } .big.ok { color: var(--mint); } .big.g { color: var(--gold); } .card p { margin: 6px 0 0; color: var(--t2); font-size: 14px; }
+.arrow { color: var(--mint); font-weight: 700; }
+h2 { font-size: 17px; margin: 22px 0 8px; color: var(--gold); }
+.shelf { display: flex; align-items: stretch; gap: 10px; margin-bottom: 8px; } .shelf .n { flex: none; width: 34px; border-radius: 10px; background: var(--vio); display: grid; place-items: center; font-weight: 800; }
+.shelf .b { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; } .shelf b { display: block; } .shelf span { color: var(--t2); font-size: 14px; }
+.shelf:nth-child(1) .b { margin-left: 0; } .shelf:nth-child(2) .b { margin-right: 6%; } .shelf:nth-child(3) .b { margin-right: 12%; } .shelf:nth-child(4) .b { margin-right: 18%; } .shelf:nth-child(5) .b { margin-right: 24%; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; } th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; } th { color: var(--t2); font-weight: 600; }
+.track { position: relative; height: 18px; width: 100%; min-width: 150px; background: #1b0d3a; border-radius: 9px; } .dot { position: absolute; left: 0; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--gold); animation: run var(--d) var(--e) infinite alternate; }
+@keyframes run { from { left: 6px; } to { left: calc(100% - 96px); } }
+.bar { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--vio), var(--gold)); }
+ul { margin: 6px 0 0; padding-left: 20px; } li { margin: 4px 0; } .mut { color: var(--t2); }
+.plan { counter-reset: s; } .plan .card { position: relative; padding-left: 58px; margin-bottom: 8px; } .plan .card::before { counter-increment: s; content: counter(s); position: absolute; left: 14px; top: 14px; width: 30px; height: 30px; border-radius: 50%; background: var(--gold); color: #2a0e52; font-weight: 800; display: grid; place-items: center; }
+.plan b { font-size: 16px; } .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 9px; background: #1b0d3a; border: 1px solid var(--line); color: var(--mint); margin-left: 6px; }
+.nav { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(21, 10, 46, .94); border-top: 1px solid var(--line); padding: 10px; display: flex; justify-content: center; align-items: center; gap: 14px; }
+.nav button { font: inherit; font-weight: 700; color: #2a0e52; background: var(--gold); border: 0; border-radius: 10px; padding: 9px 18px; cursor: pointer; } .nav button:disabled { opacity: .3; } .nav span { color: var(--t2); min-width: 60px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .dot, .pg.on { animation: none; } }
+</style></head><body><div class="wrap">
+
+<section class="pg on">
+<div class="step">Страница 1 · где мы сейчас</div>
+<h1>Системы пока нет — есть много разрозненных значений</h1>
+<p class="sub">Аудит прототипа мини-игр. Числа посчитаны по коду.</p>
+<div class="grid">
+<div class="card"><div class="big">346</div><p>разных цветов записано прямо в коде. Общей палитры нет.</p></div>
+<div class="card"><div class="big">128</div><p>разных длительностей анимаций (52 в скриптах + 76 в стилях).</p></div>
+<div class="card"><div class="big">71</div><p>разная кривая движения. Одних «пружин» — 42 вида.</p></div>
+<div class="card"><div class="big">126</div><p>анимаций в стилях с именами вроде <i>chl, tka, wxx</i>; часть — точные копии друг друга.</p></div>
+<div class="card"><div class="big">5</div><p>отдельных систем частиц (монеты, конфетти, искры) с одной и той же логикой.</p></div>
+<div class="card"><div class="big">57</div><p>файлов-бэкапов, 2 полные копии проекта, ~43 неиспользуемых картинки.</p></div>
+</div>
+<h2>Что это значит на деле</h2>
+<ul><li>Поменять «золото» = править сотни мест в 13 файлах. Отсюда и визуальные баги.</li>
+<li>В самом приложении полка есть (35 значений: цвета, отступы, скругления), но <b>для анимаций там нет ничего</b>, и правило «без сырых значений» никто не проверяет.</li>
+<li class="mut">Хорошее уже есть: таблица градаций выигрыша, таблица состояний турбо, 7 стилей текста, сборщики кнопок. Это и есть зачатки системы.</li></ul>
+</section>
+
+<section class="pg">
+<div class="step">Страница 2 · ресёрч</div>
+<h1>Как это делают профессионалы</h1>
+<p class="sub">Смотрел Material 3 (Google), Carbon (IBM), Atlassian, документацию GSAP, web.dev.</p>
+<div class="grid">
+<div class="card"><div class="big g">3 уровня</div><p><b>Значения названы один раз.</b> Сырьё («золото-500») → смысл («цвет награды») → деталь («цвет стрелки колеса»). Экран никогда не пишет цвет сам.</p></div>
+<div class="card"><div class="big g">Шкала</div><p><b>Время — как линейка.</b> У Google 16 ступеней от 50 до 1000 мс, у IBM — 6 (70…700 мс). Произвольных чисел нет.</p></div>
+<div class="card"><div class="big g">2 режима</div><p><b>Деловое и выразительное.</b> Кнопки и меню — коротко и незаметно. Большие моменты (выигрыш) — длинно и ярко.</p></div>
+<div class="card"><div class="big g">Правила</div><p>Появление — с замедлением. Уход — с ускорением и быстрее появления. Частое действие — короче 150 мс.</p></div>
+<div class="card"><div class="big g">Эффекты по именам</div><p>GSAP советует: не писать движение на месте, а вызывать готовый эффект по имени. Поменял в одном месте — поменялось везде.</p></div>
+<div class="card"><div class="big g">Сторож</div><p>Автопроверка не пропускает сырой цвет, сырое время и неизвестный класс. Иначе система расползается за месяц.</p></div>
+</div>
+<h2>Чего ресёрч не нашёл</h2>
+<p class="mut">Открытых стандартов, как казино-игры градуируют выигрыши (пороги, секунды, сила тряски), нет — студии их не публикуют. Нашу таблицу градаций задаём сами и храним как часть системы. Страницы Apple и Shopify не открылись, на них не опираюсь.</p>
+</section>
+
+<section class="pg">
+<div class="step">Страница 3 · наша система</div>
+<h1>Пять полок. Каждая берёт только с полки ниже</h1>
+<p class="sub">Экран не знает ни одного цвета и ни одной секунды — он собирается из готового.</p>
+<div>
+<div class="shelf"><div class="n">1</div><div class="b"><b>Значения</b><span>Один файл: ~40 цветов, размеры, 7 длительностей, 6 кривых, слои. Читается и стилями, и скриптами.</span></div></div>
+<div class="shelf"><div class="n">2</div><div class="b"><b>Эффекты</b><span>Движения по именам: «появиться», «шлёпнуться», «взорваться», «тряхнуть», «улететь». Одна система частиц вместо пяти.</span></div></div>
+<div class="shelf"><div class="n">3</div><div class="b"><b>Детали</b><span>Текст с обводкой, звук, вибро, призы по частям (одна таблица вместо двух).</span></div></div>
+<div class="shelf"><div class="n">4</div><div class="b"><b>Компоненты</b><span>Кнопка-лампа, карточка видео, лента, шкала турбо, окно выигрыша. У каждого — список состояний.</span></div></div>
+<div class="shelf"><div class="n">5</div><div class="b"><b>Экраны</b><span>Колесо, выигрыш, сундук. Только раскладка и порядок действий.</span></div></div>
+</div>
+<h2>Что это даёт</h2>
+<div class="grid">
+<div class="card"><p><b style="color:#fff">Поменять золото</b><br>сейчас: сотни мест <span class="arrow">→</span> будет: 1 строка</p></div>
+<div class="card"><p><b style="color:#fff">Сделать все появления мягче</b><br>сейчас: ~300 вызовов <span class="arrow">→</span> будет: 1 эффект</p></div>
+<div class="card"><p><b style="color:#fff">Новая игра</b><br>сейчас: с нуля <span class="arrow">→</span> будет: собрать из полок 1–4</p></div>
+</div>
+<h2>Витрина</h2>
+<p class="mut">Одна живая страница, где видны все компоненты, все их состояния и все эффекты. Ты открываешь её и смотришь всё сразу, а не охотишься за багом по экранам.</p>
+</section>
+
+<section class="pg">
+<div class="step">Страница 4 · стандарты анимаций</div>
+<h1>Семь длительностей и шесть кривых — на всё</h1>
+<p class="sub">Шарики движутся вживую. Это предложение: цифры подберём по тому, что уже хорошо смотрится.</p>
+<h2>Длительности (вместо 128)</h2>
+<table>
+<tr><th>Имя</th><th>Время</th><th>Для чего</th><th style="width:34%"></th></tr>
+<tr><td>миг</td><td>80 мс</td><td>отклик на нажатие</td><td><div class="bar" style="width:4%"></div></td></tr>
+<tr><td>быстро</td><td>150 мс</td><td>уход, мелкие частые вещи</td><td><div class="bar" style="width:8%"></div></td></tr>
+<tr><td>обычно</td><td>250 мс</td><td>появление кнопок, строк</td><td><div class="bar" style="width:13%"></div></td></tr>
+<tr><td>плавно</td><td>400 мс</td><td>карточки, окна, перелёты</td><td><div class="bar" style="width:21%"></div></td></tr>
+<tr><td>весомо</td><td>600 мс</td><td>приземление приза, пружины</td><td><div class="bar" style="width:32%"></div></td></tr>
+<tr><td>шоу</td><td>1000 мс</td><td>заряд, лента, салюты</td><td><div class="bar" style="width:53%"></div></td></tr>
+<tr><td>фон</td><td>2–4 с</td><td>дыхание, покачивание</td><td><div class="bar" style="width:100%"></div></td></tr>
+</table>
+<h2>Кривые (вместо 71)</h2>
+<table>
+<tr><th>Имя</th><th>Для чего</th><th style="width:45%">Как движется</th></tr>
+<tr><td>вход</td><td>всё, что появляется</td><td><div class="track"><i class="dot" style="--d:.9s;--e:cubic-bezier(.05,.7,.1,1)"></i></div></td></tr>
+<tr><td>выход</td><td>всё, что уходит</td><td><div class="track"><i class="dot" style="--d:.9s;--e:cubic-bezier(.3,0,.8,.15)"></i></div></td></tr>
+<tr><td>туда-сюда</td><td>перелёты, фон</td><td><div class="track"><i class="dot" style="--d:.9s;--e:cubic-bezier(.4,0,.2,1)"></i></div></td></tr>
+<tr><td>пружина мягкая</td><td>кнопки, карточки</td><td><div class="track"><i class="dot" style="--d:.9s;--e:cubic-bezier(.3,1.4,.5,1)"></i></div></td></tr>
+<tr><td>пружина сильная</td><td>приз, сундук</td><td><div class="track"><i class="dot" style="--d:.9s;--e:cubic-bezier(.3,2,.5,1)"></i></div></td></tr>
+<tr><td>удар</td><td>число, штамп «продано»</td><td><div class="track"><i class="dot" style="--d:.9s;--e:cubic-bezier(.9,0,1,.4)"></i></div></td></tr>
+</table>
+<h2>Правила</h2>
+<ul>
+<li><b>Появление замедляется, уход ускоряется</b> и идёт на четверть быстрее появления.</li>
+<li><b>Сначала замах, потом удар, потом отдача</b> — у каждого большого события три фазы.</li>
+<li><b>Сила шоу — только из таблицы градаций</b> (обычный · редкий · эпический · легендарный). В неё же переезжает турбо.</li>
+<li><b>Любое шоу можно промотать тапом.</b></li>
+<li><b>Бюджет для телефона:</b> двигаем только положение и прозрачность; потолок частиц на каждую градацию; всё невидимое стоит.</li>
+<li><b>Режим «меньше движения»</b> — один выключатель на всю систему, а не в каждом файле.</li>
+</ul>
+</section>
+
+<section class="pg">
+<div class="step">Страница 5 · план</div>
+<h1>Шесть шагов. После каждого картинка должна совпасть с прежней</h1>
+<p class="sub">Это уборка и перестройка внутри: на экране ничего не должно измениться. Проверка каждого шага — съёмка «до/после» по кадрам.</p>
+<div class="plan">
+<div class="card"><b>Уборка</b><span class="tag">ничего не ломает</span><p>57 бэкапов, копии проекта и лишние картинки — в архивную папку. Убрать отладочные хвосты и мёртвые ветки. Остаётся один актуальный файл на каждую вещь.</p></div>
+<div class="card"><b>Значения</b><p>Один файл палитры, времени, кривых и слоёв. 346 цветов → ~40, 128 длительностей → 7, 71 кривая → 6.</p></div>
+<div class="card"><b>Общие детали</b><p>Одна система частиц вместо пяти, одна таблица призов вместо двух, один текстовый движок на всех.</p></div>
+<div class="card"><b>Эффекты по именам</b><p>Все ~300 движений переводятся на десяток-полтора именованных эффектов. Градации выигрыша и турбо — в одной таблице.</p></div>
+<div class="card"><b>Компоненты и витрина</b><p>Разобрать большие файлы (колесо — 847 строк, окно выигрыша — одна функция на 362 строки) на компоненты с состояниями. Собрать страницу-витрину.</p></div>
+<div class="card"><b>Сторож и перенос</b><p>Автопроверки: сырой цвет, сырое время, неизвестный класс, компонент без описания — не проходят. Затем перенос в приложение обычным путём: ветка → проверки → твоё «да».</p></div>
+</div>
+<h2>Чего не берём</h2>
+<p class="mut">Сборщики и конвейеры значений, Storybook, связку с Figma, сотни ступеней на каждый компонент. Для одного владельца и кода без сборки это лишний вес.</p>
+<h2>Честно о рисках</h2>
+<ul><li>Шаги 2 и 4 самые большие: при сведении 128 длительностей к 7 часть анимаций сдвинется на десятки миллисекунд. Глазом это обычно не видно, но проверять буду съёмкой.</li>
+<li>Пока идёт перестройка, новые фичи в тех же файлах лучше не делать — иначе работа столкнётся.</li>
+<li>Мусор я не удаляю, а переношу в архив; удалить насовсем — твоё решение.</li></ul>
+</section>
+
+</div>
+<div class="nav"><button id="p">← Назад</button><span id="c"></span><button id="n">Дальше →</button></div>
+<script>
+const pg = [...document.querySelectorAll(".pg")]; let i = Math.max(0, Math.min(pg.length - 1, (+location.hash.slice(1) || 1) - 1));
+const show = () => { pg.forEach((p, k) => p.classList.toggle("on", k === i)); c.textContent = `${i + 1} / ${pg.length}`; p.disabled = i === 0; n.disabled = i === pg.length - 1; history.replaceState(null, "", `#${i + 1}`); scrollTo(0, 0); };
+p.onclick = () => { i--; show(); }; n.onclick = () => { i++; show(); }; addEventListener("keydown", (e) => { if (e.key === "ArrowRight" && i < pg.length - 1) { i++; show(); } if (e.key === "ArrowLeft" && i > 0) { i--; show(); } }); show();
+</script></body></html>

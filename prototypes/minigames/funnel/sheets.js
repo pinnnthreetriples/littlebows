@@ -1,0 +1,74 @@
+// Two sheets of the funnel: "almost enough" (three offers with what is left to pay) and "why do I need tries".
+import { $, $$, put, rig, rigHTML, sheet, bar, small, TX, live } from "./kit.js";
+const A = "../art/",
+  star = (c = "") => `<img class="${c}" src="${A}fx_star.png" alt="">`;
+const OFFERS = {
+  try1: { rig: "tk", name: "ПОПЫТКА", price: 20 },
+  try5: { rig: "tk3", name: "5 ПОПЫТОК", price: 90, hot: true },
+  video: { rig: "vid", name: "ВИДЕО", price: 60 },
+};
+
+// order: "video" = video first, "try" = one try first; the highlighted pack of five always sits in the middle
+export function almost({ have = 15, order = "video" } = {}) {
+  const ids = order === "video" ? ["video", "try5", "try1"] : ["try1", "try5", "video"];
+  const stz = `<span class="stz"><span class="w"><img src="${A}rb_star.png" alt=""></span><i class="gt"></i></span>`;
+  const el = sheet({
+    title: "ПОЧТИ ХВАТАЕТ",
+    html: `<div class="have" data-in><span class="cap2">у тебя</span>${stz}<span class="n"></span><span class="cap2">— осталось чуть-чуть</span></div><div class="offs"></div>`,
+  });
+  put($(".have .n", el), have, "gold", 20);
+  for (const id of ids) {
+    const o = OFFERS[id],
+      b = document.createElement("button");
+    b.className = `ofr${o.hot ? " hot" : ""}`;
+    b.setAttribute("data-in", "");
+    b.setAttribute("aria-label", `${o.name}: ${o.price} звёзд, доплатить ${o.price - have}`);
+    const tag = o.hot ? '<i class="glw"></i><span class="tagb jel gold"><span class="in"></span></span>' : "",
+      mid = `<span class="mid"><span class="r1"><span class="nm"></span><span class="pr"><span class="p"></span>${star()}</span></span></span>`;
+    b.innerHTML = `${tag}<span class="ic">${rigHTML(o.rig, 54)}</span>${mid}<span class="pay"><span class="cap2">доплатить</span></span>`;
+    put($(".nm", b), o.name, o.hot ? "gold" : "name", 12.5, { fit: Math.min(innerWidth, 430) - 272 });
+    put($(".p", b), o.price, "price", 13);
+    if (o.hot) put($(".tagb .in", b), "ВЫГОДНО", "btnGreen", 9.5);
+    $(".mid", b).appendChild(bar({ p: have / o.price, tn: "gold" }));
+    const pay = small(String(o.price - have), { kind: o.hot ? "jel" : "cap", size: 15, style: o.hot ? "btnGreen" : "gold" });
+    $(".in", pay).insertAdjacentHTML("beforeend", star());
+    $(".pay", b).appendChild(pay);
+    $(".offs", el).appendChild(b);
+  }
+  return el;
+}
+
+const ODDS = [
+  ["emp", ""],
+  ["s2", "2"],
+  ["s2", "5"],
+  ["s10", "10"],
+  ["s10", "20"],
+  ["s50", "50"],
+  ["s100", "100"],
+  ["chest", ""],
+];
+export function why() {
+  const odds = ODDS.map(
+    ([k, n], i) =>
+      `<div class="oc" style="--d:${(-i * 0.45).toFixed(2)}s">${rigHTML(k, 36)}<span class="n" data-n="${n}" data-e="${k === "emp" ? "ПУСТО" : "СУНДУК"}"></span></div>`,
+  ).join("");
+  const el = sheet({
+    title: "ЗАЧЕМ ПОПЫТКИ?",
+    tn: "epic",
+    cta: "ПОНЯТНО",
+    violet: true,
+    html: `<div class="flow" data-in style="padding-top:14px">
+<div class="st"><span class="pic">${rigHTML("vid", 62)}<span class="lk">${rigHTML("lock", 34)}</span></span><span class="tt" data-t="ПРОДАЛ"></span></div><i class="chev"></i>
+<div class="st"><span class="pic">${rigHTML("stk", 70)}</span><span class="tt" data-t="ПОПЫТКА"></span></div><i class="chev" style="animation-delay:-.7s"></i>
+<div class="st"><span class="pic">${rigHTML("s100", 66)}</span><span class="tt" data-t="ДО 100"></span></div></div>
+<p class="sub" data-in><b>Продал видео</b> — получил <b>звёздную попытку</b>.<br>На звёздном колесе призы <b>до 100 звёзд</b>.</p>
+<div class="odds" data-in><div class="hd"><b></b><span class="cap2">призы звёздного колеса</span><b></b></div><div class="gr">${odds}</div></div>`,
+  });
+  $$("[data-t]", el).forEach((e) => put(e, e.dataset.t, "name", 11));
+  $$("[data-n]", el).forEach((e) => {
+    if (e.dataset.n) put(e, e.dataset.n, "gold", 13);
+    else put(e, e.dataset.e, "name", 8.5);
+  });
+  return el;
+}

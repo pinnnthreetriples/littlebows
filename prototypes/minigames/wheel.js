@@ -1,0 +1,52 @@
+// Arc wheel prototype: every visible thing is rendered art, the code only moves and lights it.
+// This file only wires the parts in wheel/ together: buttons, the frame loop, the demo buttons and the URL states.
+import { gsap, Q } from "./ds/env.js";
+import { sfx, pressable } from "./ds/fx.js";
+import { CX, CY0, PRIZES, randomPrize } from "./wheel/config.js";
+import { S, btn, go, sparks, win } from "./wheel/state.js";
+import { setBtn, setupBar } from "./wheel/bar.js";
+import { tap } from "./wheel/turbo.js";
+import { spin } from "./wheel/spin.js";
+import { hud, prizeRes } from "./wheel/wallet.js";
+import { chestDrop, opener, lead } from "./wheel/chest.js";
+import { setupTapHint, setupSwipe } from "./wheel/hints.js";
+import { setupInput } from "./wheel/input.js";
+import { tick } from "./wheel/tick.js";
+
+setupInput();
+setBtn("КРУТИТЬ", "idle");
+setupTapHint();
+setupBar();
+btn.addEventListener("click", () => spin(randomPrize()));
+// THE START BUTTON lives in the middle of the wheel: a green glass dome with its own word, light sweep and breathing.
+// The long bar below is no longer the start: it comes up only for the spin, as the tap-to-boost meter.
+hud();
+pressable(go, { weight: "medium" });
+setupSwipe();
+go.addEventListener("click", () => {
+  if (go.classList.contains("out")) return;
+  sparks(CX, CY0, 10, 0.7);
+  spin(randomPrize());
+});
+gsap.ticker.add(tick);
+requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add("ready")));
+
+// the win window of sector i on its own, without a spin (demo buttons under the stage, ?show=)
+const demo = (i) => {
+  sfx.unlock();
+  win.show(
+    prizeRes(PRIZES[i]),
+    { x: CX, y: 330, s: 0.72 },
+    (act) => {
+      chestDrop();
+      if (!lead(PRIZES[i]) && act) spin(randomPrize());
+    },
+    opener(PRIZES[i]),
+  );
+};
+document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", () => demo(+b.dataset.demo)));
+// direct states for the contents page: ?show=<sector> opens its win screen, ?to=<sector> spins to it
+if (Q.has("show")) setTimeout(() => demo(+Q.get("show")), 900);
+if (Q.has("to")) setTimeout(() => spin(+Q.get("to")), 1200);
+// the one handle for tests and the sound demo: the state, and the ways to start a spin, a tap and a win window
+window.lbTest = { S, spin, tap, demo };

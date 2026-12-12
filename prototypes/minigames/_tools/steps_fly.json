@@ -1,0 +1,1 @@
+[{"when":"window.lbTest && window.lbTest.S.phase===\"landed\"","ms":300,"name":"a"},{"when":"document.querySelector(\".win\")","ms":0,"name":"b"},{"ms":70,"name":"c"},{"ms":120,"name":"d"},{"ms":250,"name":"e"},{"ms":3000,"name":"z"}]

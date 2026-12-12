@@ -1,0 +1,1 @@
+[{"ms":3000},{"do":"document.getElementById(\"particles\").scrollIntoView();document.querySelectorAll(\".sg-btns button\").forEach(b=>b.click());document.documentElement.scrollHeight","print":true,"ms":500,"name":"low"}]

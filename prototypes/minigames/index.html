@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Рулетка — прототип</title>
+<link rel="stylesheet" href="ds/tokens.css">
+<link rel="stylesheet" href="ds/motion.css">
+<link rel="stylesheet" href="ds/components.css">
+<link rel="stylesheet" href="wheel.css">
+<script>if (new URLSearchParams(location.search).has("home")) document.documentElement.classList.add("home", "emb");</script>
+<script>if (new URLSearchParams(location.search).get("set") === "star") document.documentElement.classList.add("star");</script>
+</head>
+<body>
+<div class="screen" id="screen">
+<div class="stage" id="stage">
+  <div class="burst"><i class="glow"></i><i class="rays"></i><i class="rays b"></i></div>
+  <div class="wrap" id="wrap"><canvas id="wheel"></canvas><button class="go" id="go" aria-label="Крутить"><i class="gs"></i><i class="gl"></i><i class="gw"></i><i class="sh"></i><span></span></button></div>
+  <div class="haze"></div>
+  <div class="vig"></div>
+  <canvas id="fx"></canvas>
+  <div class="swipe" aria-hidden="true"><svg viewBox="0 0 390 700"><path pathLength="100" fill="none"/><path pathLength="100" fill="none"/><path pathLength="100" fill="none"/><path pathLength="100" fill="none"/><path pathLength="100" fill="none"/><path pathLength="100" fill="none"/></svg><u></u><span class="hd"><img class="hn" src="art/hd_hand.png" alt=""><img class="cf" src="art/hd_cuff.png" alt=""></span></div>
+  <div class="hint"><u></u><u></u><b>ТАПАЙ — РАЗГОНЯЙ!</b><span class="hd"><img class="hn" src="art/hd_hand.png" alt=""><img class="cf" src="art/hd_cuff.png" alt=""></span></div>
+  <button class="spin idle" id="spin"><i class="fr"></i><i class="gl"></i><i class="fill"></i><i class="sh"></i><b class="veil"></b><div class="bl"></div><span>КРУТИТЬ</span></button>
+</div>
+</div>
+<div class="demo">Экран выигрыша: <button data-demo="0">1 видео</button><button data-demo="4">5 видео</button><button data-demo="7">10 видео</button><button data-demo="1">попытки</button><button data-demo="2">скидка</button><button data-demo="3">пусто</button></div>
+<script src="stage-fit.js"></script>
+<script src="gsap.min.js"></script>
+<script type="module" src="snd-demo/premium.js"></script>
+<script type="module" src="wheel.js"></script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+/* ---- the wheel, built from parts in the page (wheelkit.js). Native size: radius 446, box 940 x 1010 (1190 with the pedestal) ---- */
+.whost {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.wh {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 940px;
+  height: 1010px;
+  margin: -505px 0 0 -470px;
+  pointer-events: none;
+}
+.wh.ped {
+  height: 1190px;
+  margin-top: -595px;
+}
+.wh .zm {
+  position: absolute;
+  inset: 0;
+  transform-origin: 470px 150px;
+  will-change: transform;
+}
+.wh .c {
+  position: absolute;
+  left: 470px;
+  top: 550px;
+  width: 0;
+  height: 0;
+}
+.wh .c > *,
+.wh .sec > *,
+.wh .hub > * {
+  position: absolute;
+}
+.wh .rot {
+  will-change: transform;
+}
+.wh .disc {
+  left: -407px;
+  top: -407px;
+  width: 814px;
+  height: 814px;
+  border-radius: 50%;
+  background: rgb(var(--red-9));
+}
+.wh .sec {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.wh .sec > .w {
+  left: -166.25px;
+  top: -410px;
+  width: 332.5px;
+  height: 410px;
+}
+.wh .sec > .lit {
+  mix-blend-mode: plus-lighter;
+  opacity: 0;
+}
+.wh .sec > .shade {
+  background: rgb(var(--ink-6));
+  opacity: 0;
+  -webkit-mask: var(--m) center / 100% 100% no-repeat;
+  mask: var(--m) center / 100% 100% no-repeat;
+  transition: opacity var(--t-long3);
+}
+.wh .sec > .rgp {
+  left: 0;
+  top: -296px;
+  width: 0;
+  height: 0;
+}
+.wh .sec > .rgp > .rgw {
+  position: absolute;
+  left: -88px;
+  top: -88px;
+}
+.wh .sec > .nm {
+  left: 0;
+  top: -176px;
+  width: 0;
+  height: 0;
+}
+.wh .sec > .nm > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  animation: name-pop var(--t-loop12) var(--e-inout) infinite;
+  animation-delay: var(--d);
+}
+@keyframes name-pop {
+  0%,
+  84%,
+  100% {
+    transform: none;
+  }
+  90% {
+    transform: scale(1.16) rotate(-5deg);
+  }
+  95% {
+    transform: scale(0.97) rotate(3deg);
+  }
+}
+.wh .beams {
+  left: -406px;
+  top: -406px;
+  width: 812px;
+  height: 812px;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: conic-gradient(
+    rgb(var(--gold-1) / 0) 0deg,
+    rgb(var(--white) / 0.34) 14deg,
+    rgb(var(--gold-1) / 0) 28deg,
+    rgb(var(--gold-1) / 0) 180deg,
+    rgb(var(--white) / 0.22) 194deg,
+    rgb(var(--gold-1) / 0) 208deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 24%, rgb(var(--black)) 34%, rgb(var(--black)) 92%, transparent 100%);
+  mask: radial-gradient(circle, transparent 24%, rgb(var(--black)) 34%, rgb(var(--black)) 92%, transparent 100%);
+  animation: spin 15s linear infinite;
+}
+.wh .streak {
+  left: -406px;
+  top: -406px;
+  width: 812px;
+  height: 812px;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  opacity: 0;
+  background: repeating-conic-gradient(rgb(var(--gold-3) / 0) 0deg, rgb(var(--gold-1) / 0.5) 5deg, rgb(var(--gold-3) / 0) 13deg 30deg);
+  -webkit-mask: radial-gradient(circle, transparent 28%, rgb(var(--black)) 50%, rgb(var(--black)) 94%, transparent 100%);
+  mask: radial-gradient(circle, transparent 28%, rgb(var(--black)) 50%, rgb(var(--black)) 94%, transparent 100%);
+  animation: spin var(--t-long3) linear infinite;
+}
+.wh .rsh {
+  left: -410px;
+  top: -410px;
+  width: 820px;
+  height: 820px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--ink-5) / 0) 62%, rgb(var(--ink-5) / 0.55) 70.5%);
+}
+.wh .rim img {
+  position: absolute;
+  left: -250px;
+  top: -446px;
+  width: 500px;
+  transform-origin: 250px 446px;
+}
+.wh .rim {
+  filter: drop-shadow(0 6px 10px rgb(var(--ink-5) / 0.45));
+}
+.wh .bulb {
+  width: 46px;
+  height: 46px;
+  margin: -23px;
+  background: url(../art/bulb_off.png) center / contain no-repeat;
+}
+.wh .bulb b {
+  position: absolute;
+  inset: -17px;
+  background: url(../art/bulb_on.png) center / contain no-repeat;
+  opacity: 0.1;
+  animation: wheel-bulb-dim-out var(--t-loop2) linear infinite;
+  animation-delay: var(--d);
+}
+@keyframes wheel-bulb-dim-out {
+  0% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  14% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  46%,
+  100% {
+    opacity: 0.1;
+    transform: scale(0.94);
+  }
+}
+.wh.won .bulb b {
+  animation: lamp-blink var(--t-long2) var(--e-inout) infinite;
+  animation-delay: var(--w);
+}
+.wh .stud {
+  width: 30px;
+  margin: -15px;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
+}
+.wh .studg {
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  background: url(../art/fx_glint.png) center / contain no-repeat;
+  animation: star-glint var(--t-loop10) var(--e-inout) infinite;
+  animation-delay: var(--d);
+}
+.wh .hub {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  filter: drop-shadow(0 6px 8px rgb(var(--ink-5) / 0.5));
+}
+.wh .hub .sun {
+  width: 252px;
+  margin: -125px 0 0 -126px;
+  animation: spin 26s linear infinite reverse;
+}
+.wh .hub .ring {
+  width: 196px;
+  margin: -98px;
+}
+.wh .hub .ruby {
+  width: 136px;
+  margin: -69px 0 0 -68px;
+  animation: hub-ruby-beat var(--t-loop7) var(--e-inout) infinite;
+}
+.wh .hub .hstar {
+  width: 132px;
+  margin: -64px 0 0 -66px;
+  animation: star-beat var(--t-loop5) var(--e-inout) infinite;
+  filter: drop-shadow(0 4px 3px rgb(var(--ink-1) / 0.6));
+}
+.wh .hub .prong {
+  width: 156px;
+  margin: -77px 0 0 -78px;
+}
+.wh .hub .gt {
+  width: 60px;
+  height: 60px;
+  margin: -58px 0 0 -58px;
+}
+@keyframes hub-ruby-beat {
+  0%,
+  100% {
+    transform: scale(0.98) rotate(-5deg);
+  }
+  50% {
+    transform: scale(1.05) rotate(5deg);
+  }
+}
+.wh .ptr {
+  position: absolute;
+  left: 470px;
+  top: 66px;
+  width: 0;
+  height: 0;
+  animation: pointer-bob var(--t-loop6) var(--e-inout) infinite;
+  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.5));
+}
+.wh .ptr > *,
+.wh .psw > * {
+  position: absolute;
+}
+.wh .psw {
+  left: 0;
+  top: -18px;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.wh .pfr {
+  width: 104px;
+  left: -52px;
+  top: 0;
+}
+.wh .prb {
+  width: 68px;
+  left: -34px;
+  top: -1px;
+  transform-origin: 50% 22%;
+  animation: pointer-ribbon-sway var(--t-loop4) var(--e-inout) infinite;
+}
+.wh .pmt {
+  width: 98px;
+  left: -49px;
+  top: -36px;
+}
+.wh .pcr {
+  width: 44px;
+  left: -22px;
+  top: -74px;
+  transform-origin: 50% 90%;
+  animation: pointer-crown-rock var(--t-loop3) var(--e-inout) infinite;
+}
+.wh .ptr .gt {
+  width: 50px;
+  height: 50px;
+  left: -40px;
+  top: -10px;
+}
+@keyframes pointer-bob {
+  50% {
+    transform: translateY(4px);
+  }
+}
+@keyframes pointer-ribbon-sway {
+  0%,
+  100% {
+    transform: rotate(-4deg) scale(0.98);
+  }
+  50% {
+    transform: rotate(4deg) scale(1.04);
+  }
+}
+@keyframes pointer-crown-rock {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg) translateY(-2px);
+  }
+}
+.wh .ped > * {
+  position: absolute;
+}
+.wh .ped .base {
+  width: 560px;
+  left: -280px;
+  top: 408px;
+}
+.wh .ped .h1 {
+  width: 250px;
+  left: -443px;
+  top: 455px;
+  transform-origin: 50% 100%;
+  animation: coin-heap-squash var(--t-loop5) var(--e-inout) infinite;
+}
+.wh .ped .h2 {
+  width: 210px;
+  left: 217px;
+  top: 467px;
+  transform-origin: 50% 100%;
+  animation: coin-heap-squash var(--t-loop5) var(--e-inout) -1.1s infinite;
+}
+.wh .ped .pc {
+  width: 54px;
+  left: -330px;
+  top: 430px;
+  animation: pedestal-coin-flip-toss var(--t-loop8) var(--e-in) infinite;
+}
+.wh .ped .pc.b {
+  left: 300px;
+  animation-delay: -1.6s;
+}
+.wh .ped .pl {
+  width: 34px;
+  height: 34px;
+  margin: -17px;
+  background: url(../art/bulb_off.png) center / contain no-repeat;
+}
+.wh .ped .pl::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  background: url(../art/bulb_on.png) center / contain no-repeat;
+  animation: lamp-blink var(--t-loop4) var(--e-inout) infinite;
+  animation-delay: var(--d);
+}
+.wh .ped .gt {
+  width: 60px;
+  height: 60px;
+}
+@keyframes pedestal-coin-flip-toss {
+  0%,
+  60% {
+    transform: translate(0, 0) scaleY(1);
+    opacity: 0;
+  }
+  64% {
+    opacity: 1;
+  }
+  80% {
+    transform: translate(40px, -150px) scaleY(0.1) rotate(160deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(84px, 40px) scaleY(1) rotate(330deg);
+    opacity: 0;
+  }
+}
+.vig {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 34%, rgb(var(--ink-6) / 0) 30%, rgb(var(--ink-6) / 0.9) 100%);
+}
+.wh .rot {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.wh .rot > * {
+  position: absolute;
+}

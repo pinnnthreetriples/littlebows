@@ -1,0 +1,120 @@
+// THE WALLET: a spin takes one try; when the tries are over it is paid with stars from the balance; when the stars do not cover
+// it, "almost enough" opens. Shows tries and stars in the corner (?tr=, ?bal=) and the price on the centre button.
+import { D, E } from "../ds/tokens.js";
+import { gsap, Q, REDUCED } from "../ds/env.js";
+import { motion } from "../ds/motion.js";
+import { SET, resOf } from "./config.js";
+import { S, go, stageEl, TX } from "./state.js";
+
+const COST = 20;
+export const WAL = { tries: +(Q.get("tr") ?? 2), stars: +(Q.get("bal") ?? 15) },
+  PAID = () => SET !== "star" && WAL.tries <= 0;
+export const hudEl = document.createElement("div");
+hudEl.className = "hud";
+const ticket = SET === "star" ? "tks_body" : "tk_body";
+hudEl.innerHTML =
+  `<span class="hc"><img class="tk" src="art/${ticket}.png" alt=""><b id="hTr"></b></span>` +
+  `<span class="hc"><img class="st" src="art/rb_star.png" alt=""><b id="hSt"></b></span>`;
+document.body.appendChild(hudEl);
+const hudShown = { tries: null, stars: null };
+// the wallet steps back while a win window is up: its cross lives in the same corner
+new MutationObserver(() => hudEl.classList.toggle("off", !!stageEl.querySelector(".win"))).observe(stageEl, { childList: true });
+export function hud() {
+  for (const [k, id] of [
+    ["tries", "#hTr"],
+    ["stars", "#hSt"],
+  ]) {
+    if (hudShown[k] === WAL[k]) continue;
+    const first = hudShown[k] === null;
+    hudShown[k] = WAL[k];
+    const b = hudEl.querySelector(id);
+    b.replaceChildren(TX.row(String(WAL[k]), "gold", { tone: { size: 15, sw: 3, depth: 2 } }).el);
+    if (!first && !REDUCED) motion.bump(b.parentNode, { from: 1.28, duration: D.long3, ease: E.spring });
+  }
+  goLabel();
+}
+
+// the centre button says what the next spin costs: the word while there are tries, the price in stars when they are over
+let goShine = null,
+  goOffT = 0;
+function goLabel() {
+  const sp = go.querySelector("span"),
+    paid = PAID();
+  if (sp.dataset.paid === String(paid)) return;
+  sp.dataset.paid = String(paid);
+  if (!paid) {
+    const r = TX.row("КРУТИТЬ", "btnGreen", { fit: 66, tone: { size: 12.5, sw: 2.6, depth: 1.6 } });
+    sp.replaceChildren(r.el);
+    if (goShine) goShine.kill();
+    goShine = REDUCED ? null : TX.shine(r, { delay: 1.2, rest: 2.4, lift: 2 });
+    return;
+  }
+  if (goShine) {
+    goShine.kill();
+    goShine = null;
+  }
+  const box = document.createElement("span");
+  box.className = "cost";
+  box.append(TX.row(String(COST), "btnGreen", { tone: { size: 19, sw: 3, depth: 2 } }).el);
+  const im = new Image();
+  im.src = "art/rb_star.png";
+  im.alt = "";
+  box.append(im);
+  sp.replaceChildren(box);
+  if (!REDUCED) gsap.fromTo(box, { scale: 0.4 }, { scale: 1, duration: D.long3, ease: E.popStrong });
+}
+// the КРУТИТЬ shine on the centre button stands still while the button is away (after its .2 s fade)
+export function goLoop() {
+  if (!goShine) return;
+  const out = go.classList.contains("out");
+  if (!out) goOffT = S.t;
+  if (!out && goShine.paused()) goShine.paused(false);
+  else if (out && !goShine.paused() && S.t - goOffT > 0.3) goShine.paused(true);
+}
+
+function almostOpen() {
+  if (document.getElementById("almost")) return;
+  const f = document.createElement("iframe");
+  f.id = "almost";
+  f.title = "Почти хватает";
+  f.src = `funnel/almost.html?have=${WAL.stars}`;
+  document.body.appendChild(f);
+}
+addEventListener("message", (e) => {
+  if (e.origin === location.origin && e.data === "almost-closed") document.getElementById("almost")?.remove();
+});
+// takes the price of a spin; false when the player cannot pay
+export function pay() {
+  if (SET === "star") {
+    WAL.tries = Math.max(0, WAL.tries - 1);
+    hud();
+    return true;
+  }
+  if (WAL.tries > 0) {
+    WAL.tries--;
+    hud();
+    return true;
+  }
+  if (WAL.stars >= COST) {
+    WAL.stars -= COST;
+    hud();
+    return true;
+  }
+  almostOpen();
+  return false;
+}
+// what a prize does to the wallet, and what the window's button will say after it
+export function prizeRes(p) {
+  const r = resOf(p);
+  if (r.kind === "ticket") {
+    WAL.tries += r.n;
+    r.tries = WAL.tries;
+  }
+  if (r.kind === "stars") {
+    WAL.stars += r.n;
+    r.have = WAL.stars;
+  }
+  if (PAID()) r.again = { cost: COST, ok: WAL.stars >= COST };
+  hud();
+  return r;
+}

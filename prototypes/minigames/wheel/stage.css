@@ -1,0 +1,148 @@
+/* The page and the stage: backdrop, the home-screen and star variants, the burst of rays, the wheel canvas, haze and vignette. */
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: rgb(var(--ink-6));
+  overflow: hidden;
+}
+/* nothing half-built is ever shown: the stage appears only when the wheel has drawn its first frame */
+.stage,
+body > div:not(.screen) {
+  opacity: 0;
+  transition: opacity var(--t-medium4) var(--e-out);
+}
+html.ready .stage,
+html.ready body > div:not(.screen) {
+  opacity: 1;
+}
+/* inside the home screen the page is only the wheel itself: known before the first paint, so nothing flashes */
+html.home,
+html.home body,
+html.emb,
+html.emb body {
+  background: none !important;
+} /* emb: the page lives inside the home screen, which has its own backdrop */
+html.home body > div:not(.screen),
+html.home #fx,
+html.home .spin,
+html.home .demo,
+html.home .haze,
+html.home .vig,
+html.home .burst,
+html.home .hint,
+html.home .go,
+html.home .swipe {
+  visibility: hidden !important;
+}
+html.star .screen::before {
+  filter: hue-rotate(-34deg) saturate(1.2) brightness(0.66);
+}
+html.home .screen::before {
+  opacity: 0;
+}
+/* entering the game from the home screen: the backdrop comes up under the flying wheel */
+html.enter .screen::before {
+  transition: opacity var(--t-xlong1) var(--e-inout-strong);
+}
+.screen {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--violet-10)) url(../art/bg2.jpg) no-repeat;
+  background-size: var(--bs);
+  background-position: var(--bp);
+}
+.stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 700px;
+  margin: 0;
+  overflow: visible;
+  transform-origin: 0 0;
+  font-family: Unbounded, sans-serif;
+  user-select: none;
+}
+.burst {
+  position: absolute;
+  left: 195px;
+  top: 278px;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.burst i {
+  position: absolute;
+  left: -520px;
+  top: -520px;
+  width: 1040px;
+  height: 1040px;
+  border-radius: 50%;
+}
+.burst .glow {
+  background: radial-gradient(
+    circle,
+    rgb(var(--gold-3) / 0.95) 0,
+    rgb(var(--gold-6) / 0.55) 18%,
+    rgb(var(--orange-4) / 0.18) 38%,
+    rgb(var(--red-4) / 0) 56%
+  );
+}
+.burst .rays {
+  background: repeating-conic-gradient(rgb(var(--gold-3) / 0.5) 0 6deg, rgb(var(--gold-3) / 0) 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, rgb(var(--black)) 10%, transparent 58%);
+  mask-image: radial-gradient(circle, rgb(var(--black)) 10%, transparent 58%);
+  animation: spin 40s linear infinite;
+  opacity: 0.55;
+}
+.burst .rays.b {
+  animation-duration: 64s;
+  animation-direction: reverse;
+  opacity: 0.3;
+  transform: rotate(9deg);
+}
+.wrap {
+  position: absolute;
+  inset: 0;
+  transform-origin: 195px 300px;
+  will-change: transform;
+}
+canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 700px;
+  display: block;
+}
+.haze {
+  position: absolute;
+  left: -60px;
+  right: -60px;
+  top: 400px;
+  height: 230px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 58%, rgb(var(--gold-3) / 0.95) 0, rgb(var(--orange-2) / 0.55) 34%, rgb(var(--red-4) / 0) 68%);
+}
+#fx {
+  pointer-events: none;
+}
+.vig {
+  position: absolute;
+  inset: 0 calc(var(--px, 0px) * -1);
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 40%, rgb(var(--ink-6) / 0) 34%, rgb(var(--ink-6) / 0.9) 100%);
+}

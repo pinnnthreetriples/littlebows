@@ -1,0 +1,26 @@
+/* Late additions to the win window: the lamp buttons' word, the plain text button, the empty prize's dark. */
+.wb.lb > span {
+  position: absolute;
+  display: flex;
+}
+.wb.b3 {
+  width: auto;
+  aspect-ratio: auto;
+  margin: 4px 0 0;
+  padding: 6px 18px;
+  background: none;
+}
+.wb.b3 > span {
+  margin: 0;
+  font:
+    600 14px/1 Manrope,
+    system-ui,
+    sans-serif;
+  color: rgb(var(--white) / 0.8);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.k-empty .dark {
+  background: radial-gradient(ellipse 300px 500px at 595px 624px, rgb(var(--violet-16)) 0, rgb(var(--ink-6)) 100%);
+  box-shadow: 0 0 0 3000px rgb(var(--ink-6));
+}

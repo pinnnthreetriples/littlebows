@@ -1,0 +1,21 @@
+/* The demo buttons under the stage that open each win window. */
+.demo {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 10px;
+  font:
+    600 12px system-ui,
+    sans-serif;
+  color: rgb(var(--violet-3));
+}
+.demo button {
+  border: 1px solid rgb(var(--violet-8));
+  background: rgb(var(--ink-5));
+  color: rgb(var(--white));
+  border-radius: 8px;
+  padding: 5px 9px;
+  font: inherit;
+  cursor: pointer;
+}

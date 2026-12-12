@@ -1,0 +1,1 @@
+[{"ms":3000,"name":"top"},{"do":"document.querySelectorAll(\".sg-fx\").forEach(c=>c.click());document.querySelectorAll(\".sg-btns button\").forEach(b=>b.click());document.querySelectorAll(\".sg-curve\").forEach(c=>c.click());1","ms":450,"name":"x"}]

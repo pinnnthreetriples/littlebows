@@ -1,0 +1,99 @@
+// The wheel has stopped on sector I: the winner glows and pops, the win window opens over the stepped-back wheel, and when
+// the window is closed the wheel comes back to rest (or the page leads on to the chest / the star wheel).
+import { D, E } from "../ds/tokens.js";
+import { gsap, REDUCED, mod } from "../ds/env.js";
+import { motion } from "../ds/motion.js";
+import { sfx, hap } from "../ds/fx.js";
+import { CX, CY, RS, LY, STEP, SLOTS, NUM_POP, PRIZES, prizeAt, randomPrize } from "./config.js";
+import { S, LIT, wrap, btn, go, rips, sparks, win } from "./state.js";
+import { icons } from "./labels.js";
+import { setBtn } from "./bar.js";
+import { prizeRes } from "./wallet.js";
+import { chestDrop, opener, lead } from "./chest.js";
+import { spin } from "./spin.js";
+
+export function land(I) {
+  const p = PRIZES[prizeAt(I)],
+    won = p.kind !== "empty";
+  S.win = I;
+  S.mode = won ? "win" : "idle";
+  S.winT = S.t;
+  S.spinning = true;
+  S.phase = "landed";
+  S.tl = null;
+  sfx.stop();
+  hap("heavy");
+  // the winner takes over the pointer light it already had and swells to a calm glow that breathes slowly; the others dim softly
+  const ws = mod(I, SLOTS);
+  S.glow = LIT[ws];
+  LIT[ws] = 0;
+  gsap.to(S, { dim: 0.45, duration: D.xlong1, ease: E.wave });
+  if (REDUCED) S.glow = 0.45;
+  else
+    gsap
+      .timeline()
+      .to(S, { glow: 0.55, duration: D.long3, ease: E.out })
+      .to(S, { glow: 0.34, duration: D.loop2, ease: E.wave, repeat: -1, yoyo: true });
+  // where the winning prize stands on the screen: the sectors are drawn turned by (theta - i * STEP)
+  const a = S.theta - I * STEP,
+    r = RS - LY - icons[prizeAt(I)].cy,
+    px = CX + r * Math.sin(a),
+    py = CY - r * Math.cos(a);
+  if (won && !REDUCED) {
+    // the prize on the sector answers first: it pops, a ring and sparks fly from it, one warm flash from that very point
+    S.fx = px;
+    S.fy = py;
+    rips.push({ x: px, y: py, a: 0 });
+    sparks(px, py, 14, 1.5);
+    gsap.fromTo(S, { pop: 0 }, { pop: NUM_POP, duration: D.medium1, ease: E.popMax });
+    gsap.fromTo(S, { punch: 0.07 }, { punch: 0, duration: D.long4, ease: E.spring });
+    gsap.fromTo(S, { flash: 0.75 }, { flash: 0, duration: D.long1, ease: E.out });
+  }
+  // while the win screen is up the wheel and the big button step back, so nothing of them shows through its darkening
+  gsap.delayedCall(won ? 0.95 : 0.9, () => {
+    gsap.to(wrap, { opacity: 0.3, duration: D.long3, ease: E.wave });
+    motion.fadeOut(btn, { duration: D.medium4 });
+  });
+  gsap.delayedCall(won ? 0.75 : 0.7, () => {
+    S.taken = won; // the prize leaves its sector for the window: the sector must not keep a copy
+    win.show(prizeRes(p), { x: px, y: py, s: 0.72 * (1 + S.pop), rot: a }, (act) => back(p, act), opener(p));
+  });
+}
+
+// the win window is closed; act = its second button was pressed
+function back(p, act) {
+  chestDrop();
+  S.taken = false;
+  // the chest and the star try lead on: to the opened chest, to the star wheel
+  if (lead(p)) return;
+  if (act) S.queued = randomPrize(); // the second button of the tries window: the next spin starts as soon as the wheel is back
+  gsap.killTweensOf(S, "glow");
+  S.mode = "idle";
+  S.phase = "return";
+  gsap.to(wrap, { opacity: 1, duration: D.long2, ease: E.out, overwrite: "auto" });
+  // the button is ready at once: it says КРУТИТЬ and comes back while the wheel is still moving out; a press during the return is kept
+  setBtn("КРУТИТЬ", "idle");
+  gsap.killTweensOf(btn, "opacity");
+  gsap.set(btn, { clearProps: "opacity" });
+  gsap.delayedCall(0.45, () => go.classList.remove("out"));
+  gsap.to(S, { dim: 0, glow: 0, pop: 0, duration: D.medium4, ease: E.in });
+  // the wheel comes back to rest with the nearest sector upright, and the idle sway starts from there
+  gsap.to(S, { theta: Math.round(S.theta / STEP) * STEP, duration: D.xlong3, ease: E.inOut });
+  gsap.to(S, {
+    z: 0,
+    duration: REDUCED ? 0.35 : 0.8,
+    ease: REDUCED ? E.wave : E.inOut,
+    onComplete: () => {
+      S.win = null;
+      S.spinning = false;
+      S.phase = "";
+      S.base = S.theta;
+      S.idleT = 0;
+      if (S.queued !== null) {
+        const q = S.queued;
+        S.queued = null;
+        spin(q);
+      }
+    },
+  });
+}

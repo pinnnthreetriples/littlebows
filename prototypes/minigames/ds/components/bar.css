@@ -1,0 +1,60 @@
+/* progress bar: dark glass capsule, a jelly fill with light running inside, a marker riding its end */
+.bar {
+  position: relative;
+  height: 30px;
+  border-width: 15px;
+  --h: 30px;
+}
+.bar .fill {
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  bottom: -11px;
+  width: calc((100% + 22px) * var(--p, 0.1));
+  min-width: 22px;
+  border-width: 11px;
+  overflow: visible;
+  transition: width var(--t-xlong3) var(--e-out-strong);
+}
+.bar .fill .fw {
+  position: absolute;
+  inset: -9px;
+  border-radius: 99px;
+  overflow: hidden;
+}
+.bar .fill .fw::before {
+  content: "";
+  position: absolute;
+  inset: 0 -40px;
+  background: repeating-linear-gradient(110deg, rgb(var(--white) / 0) 0 12px, rgb(var(--white) / 0.34) 16px, rgb(var(--white) / 0) 20px 28px);
+  animation: bar-fill-flow var(--t-loop1) linear infinite;
+}
+@keyframes bar-fill-flow {
+  to {
+    transform: translateX(29.8px);
+  }
+}
+.bar .mk {
+  position: absolute;
+  top: 50%;
+  left: calc(-11px + (100% + 22px) * var(--p, 0.1));
+  width: 0;
+  height: 0;
+  z-index: 2;
+}
+.bar .mk > * {
+  position: absolute;
+}
+.bar .ticks {
+  position: absolute;
+  inset: -4px 6px;
+  display: flex;
+  justify-content: space-evenly;
+  pointer-events: none;
+}
+.bar .ticks i {
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--gold-3) / 0.35);
+  box-shadow: 0 0 0 0.5px rgb(var(--ink-5) / 0.5);
+}

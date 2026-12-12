@@ -1,0 +1,208 @@
+/* The spread of cards the opening unfolds into: the cards' marks, the veil, the tally, the hint and the two lamp buttons. */
+/* the opening unfolds into a spread of cards the player works with */
+.fan.live .fcard {
+  will-change: transform;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fan.live .fcard[data-st="g"],
+.fan.live .fcard[data-st="s"] {
+  cursor: default;
+}
+.fan.live .fcard .v {
+  animation: fan-card-bob var(--t-loop8) var(--e-inout) infinite;
+}
+.fan.live .fcard:nth-child(2n) .v {
+  animation-delay: -1.1s;
+}
+.fan.live .fcard:nth-child(3n) .v {
+  animation-delay: -2.1s;
+}
+@keyframes fan-card-bob {
+  0%,
+  100% {
+    transform: translateY(1.5px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(2deg);
+  }
+}
+.fcard .ffl {
+  position: absolute;
+  inset: -7px;
+  border-radius: 9px;
+  background: rgb(var(--gold-1));
+  opacity: 0;
+  pointer-events: none;
+}
+.fcard .fok {
+  position: absolute;
+  right: -15px;
+  top: -16px;
+  width: 36px;
+  opacity: 0;
+  pointer-events: none;
+}
+.fcard .fst {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  rotate: -12deg;
+  height: 15px;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+  background: rgb(var(--violet-16) / 0.94);
+  box-shadow:
+    0 0 0 1.3px rgb(var(--gold-6)),
+    0 0 0 2.3px rgb(var(--orange-8) / 0.7);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.drop .fan .fcard[data-st="g"]::before {
+  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.6)) drop-shadow(0 0 9px rgb(var(--green-3) / 0.95));
+}
+.drop .fan .fcard[data-st="s"]::before {
+  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.6)) saturate(0.45) brightness(0.8);
+}
+.fcard[data-st="s"] .v {
+  filter: grayscale(1) brightness(0.55);
+  animation: none;
+}
+.fcard[data-st="s"] .gt {
+  display: none;
+}
+.dveil {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -400px;
+  bottom: -400px;
+  background: rgb(var(--ink-6) / 0.9);
+  pointer-events: none;
+  z-index: 4;
+  will-change: opacity;
+}
+.fan .kray {
+  z-index: 5;
+  will-change: transform, opacity;
+}
+.dui .dtal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.dtal .chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px 0 10px;
+  border-radius: 18px;
+  background: rgb(var(--violet-16) / 0.85);
+  box-shadow:
+    0 0 0 1.5px rgb(var(--gold-6) / 0.9),
+    0 3px 5px rgb(var(--ink-6) / 0.5);
+}
+.dtal .chip img {
+  width: 24px;
+}
+.dtal .chip img.tk {
+  width: 34px;
+}
+.dtal .chip .t {
+  height: 22px;
+  min-width: 12px;
+  display: flex;
+  align-items: center;
+}
+.dhint {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  animation: breathe var(--t-loop3) var(--e-inout) infinite;
+}
+.dhint .t {
+  height: 24px;
+}
+.acts3 .main.dis {
+  filter: grayscale(0.9) brightness(0.72);
+  pointer-events: none;
+}
+.acts3 .duo {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+}
+.duo .col {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 184px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.acts3 .duo .main {
+  width: 100%;
+  margin: 0;
+}
+.duo .dcap {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.duo .dcap img {
+  width: 28px;
+}
+.duo .dcap img.ck {
+  width: 19px;
+}
+.duo .dcap .t {
+  height: 15px;
+  white-space: pre;
+}
+.duo .dcap.dis {
+  opacity: 0.5;
+}
+.duo .dcap .qb {
+  margin-left: 2px;
+}
+.duo .dcap .qb > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fan .fcard[data-st="s"] .v * {
+  animation: none !important;
+}
+/* the choice inside the opening scene */
+.dui {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-screen-ui);
+  pointer-events: none;
+}
+.dui .dact {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: 0 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  pointer-events: auto;
+}

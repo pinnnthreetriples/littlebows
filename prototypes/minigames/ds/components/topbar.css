@@ -1,0 +1,237 @@
+/* top bar: back, tries capsule, stars capsule (with its burn tag hanging under it) */
+.top {
+  position: relative;
+  z-index: 4;
+  flex: none;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.top .sp {
+  flex: 1;
+}
+.bk {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  background: url(../../art/cx_base.png) center / contain no-repeat;
+  filter: drop-shadow(0 3px 3px rgb(var(--ink-5) / 0.5));
+}
+.bk::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 15px;
+  width: 9px;
+  height: 9px;
+  border: solid rgb(var(--white));
+  border-width: 0 0 3.5px 3.5px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  filter: drop-shadow(0 1.5px 0 rgb(var(--violet-16) / 0.9));
+  animation: back-arrow-nudge var(--t-loop3) var(--e-inout) infinite;
+}
+@keyframes back-arrow-nudge {
+  50% {
+    transform: translateX(-2.5px) rotate(45deg);
+  }
+}
+.bal {
+  position: relative;
+  flex: none;
+  height: 48px;
+  border-width: 24px;
+  display: flex;
+  align-items: center;
+  --h: 48px;
+  --sd: 6.4s;
+  --sl: 2.2s;
+}
+.bal .in {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: -24px -12px;
+  height: 48px;
+}
+.bal .num {
+  min-width: 18px;
+  height: 30px;
+}
+.bal.tr {
+  --sl: 0.6s;
+}
+.tkt {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 27px;
+  animation: bob var(--t-loop7) var(--e-inout) infinite;
+}
+.tkt img {
+  position: absolute;
+}
+.tkt .b {
+  inset: 0;
+  width: 100%;
+}
+.tkt .s {
+  left: 15px;
+  top: 5px;
+  width: 15px;
+  animation: sparkle-pulse var(--t-loop7) var(--e-inout) infinite;
+}
+.stz {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+.stz img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-4) / 0.55));
+}
+.stz .w {
+  position: absolute;
+  inset: 0;
+  animation: star-wobble var(--t-loop9) var(--e-inout) infinite;
+}
+.stz .gt {
+  left: -3px;
+  top: -4px;
+  width: 20px;
+  height: 20px;
+  animation-duration: var(--t-loop9);
+}
+@keyframes star-wobble {
+  0%,
+  100% {
+    transform: rotate(-9deg) scale(0.96);
+  }
+  50% {
+    transform: rotate(9deg) scale(1.08);
+  }
+}
+.plus {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: 0 -3px 0 0;
+  background: url(../../art/rd_green.png) center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
+  animation: pulse var(--t-loop4) var(--e-inout) infinite;
+}
+.plus::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  background: url(../../art/tk_cross.png) center / contain no-repeat;
+  rotate: 45deg;
+  animation: plus-turn-to-cross var(--t-loop11) var(--e-windup) infinite;
+}
+@keyframes plus-turn-to-cross {
+  0%,
+  70% {
+    rotate: 45deg;
+  }
+  100% {
+    rotate: 135deg;
+  }
+}
+/* burn tag: a small pink jelly tag on two gold links, a flame licking its side, the time running */
+.burn {
+  position: absolute;
+  right: 6px;
+  top: 43px;
+  z-index: 3;
+  display: none;
+  transform-origin: 50% -6px;
+  animation: burn-tag-sway var(--t-loop8) var(--e-inout) infinite;
+}
+.top.hasburn .burn {
+  display: block;
+}
+.top.hasburn {
+  margin-bottom: 16px;
+}
+.burn::before,
+.burn::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  width: 7px;
+  height: 12px;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--gold-8)),
+    inset 0 0 0 3px rgb(var(--orange-7));
+  z-index: -1;
+}
+.burn::before {
+  left: 22px;
+}
+.burn::after {
+  right: 22px;
+}
+.burn .tg {
+  position: relative;
+  height: 24px;
+  border-width: 12px;
+  display: flex;
+  align-items: center;
+  filter: drop-shadow(0 3px 3px rgb(var(--ink-5) / 0.5));
+}
+.burn .tg .in {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  margin: -12px -3px;
+}
+.burn .fl {
+  width: 15px;
+  margin: -6px 0 0 -3px;
+  transform-origin: 50% 90%;
+  animation: flame-flicker var(--t-long3) var(--e-inout) infinite alternate;
+}
+.burn .tm {
+  height: 22px;
+  min-width: 62px;
+}
+@keyframes burn-tag-sway {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+.fly {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-flight);
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  pointer-events: none;
+  will-change: transform;
+}
+.fly.g {
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+}
+.pop {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-popup);
+  pointer-events: none;
+}

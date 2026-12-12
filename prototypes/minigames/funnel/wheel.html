@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>LittleBows — колесо</title>
+<link rel="stylesheet" href="../ds/tokens.css">
+<link rel="stylesheet" href="../ds/motion.css">
+<link rel="stylesheet" href="../ds/components.css">
+<link rel="stylesheet" href="funnel.css">
+<link rel="stylesheet" href="wheel.css">
+<div class="app" id="app"></div><div class="flash" id="flash"></div>
+<script src="../gsap.min.js"></script>
+<script>
+// The wheel of the funnel IS the main wheel (../index.html): its sectors, its win screens. This page only keeps the two things
+// the main wheel does not have yet (the paid-tries strip and the welcome stars window); everything else goes to the main wheel.
+(() => { const q = new URLSearchParams(location.search), star = q.get("w") === "star", res = q.get("res") || q.get("land"), to = q.get("to");
+  if (q.has("paid") || res === "welcome") return;
+  const at = (star ? { s100: 0, empty: 1, s5: 2, s20: 3, s2: 4, chest: 5, s10: 6, s50: 7 } : { try1: 0, empty: 1, try3: 2, startry: 3, chest: 6 });
+  location.replace(`../index.html?set=${star ? "star" : "reg"}${res in at ? `&show=${at[res]}` : ""}${to in at ? `&to=${at[to]}` : ""}`); })();
+</script>
+<script type="module" src="wheel.js"></script>
+</html>

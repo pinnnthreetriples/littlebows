@@ -1,0 +1,66 @@
+/* The turbo meter's states on the bar (warm, red-hot, crit, gone) and the ТУРБО! word that lands across the screen. */
+/* TURBO METER STATES: s1 warm - the word beats faster; s2 red-hot - the bar trembles and its frame glows; crit - white for a blink
+   before it bursts; gone - burst, hidden until the next spin; .tword - the word that lands across the screen at the burst */
+.spin.s1 span {
+  animation-duration: var(--t-medium4);
+}
+.spin.s2 span {
+  animation-duration: var(--t-medium1);
+}
+.spin.s2 {
+  animation: spin-button-tremble var(--t-short3) linear infinite;
+}
+.spin.s2 > i.fr {
+  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.55)) drop-shadow(0 0 12px rgb(var(--orange-6) / 0.95));
+}
+.spin.s2 > span {
+  filter: drop-shadow(0 0 3px rgb(var(--yellow-3) / 0.9)) drop-shadow(0 0 12px rgb(var(--orange-5) / 0.95));
+}
+.spin.crit {
+  animation: spin-button-tremble var(--t-short1) linear infinite;
+}
+.spin.crit > i {
+  filter: brightness(2.4) saturate(0.5) !important;
+  transition: filter var(--t-short3);
+}
+.spin.gone {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
+}
+@keyframes spin-button-tremble {
+  0% {
+    translate: -1.6px 0.8px;
+  }
+  25% {
+    translate: 1.4px -1px;
+  }
+  50% {
+    translate: -1px -1.2px;
+  }
+  75% {
+    translate: 1.6px 1px;
+  }
+  100% {
+    translate: -1.6px 0.8px;
+  }
+}
+.tword {
+  position: absolute;
+  left: 0;
+  top: 588px;
+  width: 390px;
+  text-align: center;
+  line-height: 0;
+  pointer-events: none;
+  z-index: 4;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 0 14px rgb(var(--orange-5) / 0.9));
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin.s2,
+  .spin.crit {
+    animation: none;
+  }
+}

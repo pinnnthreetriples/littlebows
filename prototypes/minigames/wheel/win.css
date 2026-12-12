@@ -1,0 +1,203 @@
+/* The win window (win.js): its dark, rays, prize, value, and the time-limited offer line with its stopwatch. */
+.win {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  font-family: Unbounded, sans-serif;
+  color: rgb(var(--white));
+}
+.win .dark {
+  position: absolute;
+  inset: -400px;
+  background: radial-gradient(ellipse 300px 500px at 595px 624px, rgb(var(--violet-16)) 0, rgb(var(--ink-6)) 100%);
+  box-shadow: 0 0 0 3000px rgb(var(--ink-6));
+}
+.win > canvas {
+  left: -60px;
+  top: -170px;
+  width: 510px;
+  height: 1040px;
+}
+.win .rb {
+  position: absolute;
+  left: 14px;
+  top: 6px;
+  width: 362px;
+  will-change: transform;
+}
+.win .rb {
+  height: 140px;
+}
+.win .rb canvas.rc {
+  left: 0;
+  top: -14px;
+  width: 362px;
+  height: 168px;
+}
+.win .tt {
+  position: absolute;
+  inset: 0;
+}
+.win .tt .gl {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.win .body {
+  z-index: 6;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 318px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+}
+.win .body::before,
+.win .body::after {
+  content: "";
+  flex: 1 1 0;
+  min-height: 0;
+}
+.win .body::before {
+  flex-grow: 0.7;
+}
+.win .body::after {
+  order: 1;
+}
+.win .body > .acts {
+  order: 2;
+}
+.win .val {
+  flex: none;
+  height: 78px;
+  margin-top: -16px;
+  margin-bottom: 4px;
+  line-height: 0;
+  text-align: center;
+}
+.win .val span {
+  display: block;
+  will-change: transform;
+}
+.win .pn {
+  width: 330px;
+  padding: 2px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+.win .orn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 250px;
+  margin-bottom: 3px;
+}
+.win .orn b {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(var(--gold-6) / 0), rgb(var(--gold-6)));
+  transform-origin: 100% 50%;
+}
+.win .orn b:last-child {
+  background: linear-gradient(90deg, rgb(var(--gold-6)), rgb(var(--gold-6) / 0));
+  transform-origin: 0 50%;
+}
+.win .orn img {
+  width: 18px;
+}
+.win .tm {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font:
+    600 16px/1.2 Manrope,
+    system-ui,
+    sans-serif;
+  color: rgb(var(--white));
+}
+.win .tm .sw {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 44px;
+  margin: -8px 0 -4px;
+  filter: drop-shadow(0 2px 3px rgb(var(--ink-6) / 0.7));
+  animation: stopwatch-shake var(--t-loop10) var(--e-inout) infinite;
+  transform-origin: 50% 70%;
+}
+.win .tm .sw img {
+  position: absolute;
+  display: block;
+}
+.win .tm .sw .cs {
+  left: 0;
+  bottom: 0;
+  width: 34px;
+}
+.win .tm .sw .bt {
+  left: 10px;
+  top: 0;
+  width: 14px;
+  animation: stopwatch-button-press var(--t-loop10) var(--e-inout) infinite;
+}
+.win .tm .sw .hd {
+  left: 14.4px;
+  bottom: 13.2px;
+  width: 5.2px;
+  transform-origin: 50% 82%;
+  animation: spin var(--t-loop12) steps(12) infinite;
+}
+.win .tm .sw .fl {
+  left: 21px;
+  top: 15px;
+  width: 17px;
+  transform-origin: 50% 90%;
+  animation: stopwatch-flame-flicker var(--t-long3) var(--e-inout) infinite alternate;
+  z-index: 1;
+}
+@keyframes stopwatch-button-press {
+  0%,
+  88%,
+  100% {
+    transform: none;
+  }
+  93% {
+    transform: translateY(3px);
+  }
+}
+@keyframes stopwatch-shake {
+  0%,
+  90%,
+  100% {
+    transform: none;
+  }
+  92% {
+    transform: rotate(-9deg) scale(1.08);
+  }
+  94% {
+    transform: rotate(8deg) scale(1.08);
+  }
+  96% {
+    transform: rotate(-5deg);
+  }
+  98% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes stopwatch-flame-flicker {
+  0% {
+    transform: scale(0.9, 1) rotate(-4deg);
+  }
+  100% {
+    transform: scale(1.08, 1.18) rotate(5deg);
+  }
+}

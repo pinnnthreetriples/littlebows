@@ -1,0 +1,31 @@
+/* Motion shared by every screen: the generic keyframes. A keyframe that belongs to one component lives beside that component.
+   Names say what moves and how: <thing>-<motion>, or a single word for a motion many things share. */
+@keyframes close-x-flip {
+  0%,
+  80%,
+  100% {
+    transform: none;
+  }
+  86% {
+    transform: rotate(90deg) scale(1.15);
+  }
+  93% {
+    transform: rotate(84deg);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Reduced motion — the one switch for styles (scripts use REDUCED from ds/env.js). Every CSS animation stops and the thing
+   stands in its resting look; transitions are instant. No component needs a rule of its own for this. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

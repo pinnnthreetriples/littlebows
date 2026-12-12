@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Премиум-набор звуков</title>
+<style>body{font:16px system-ui;background:#1a0f2e;color:#fff;margin:0;padding:20px;max-width:520px}h1{font-size:20px}a{color:#ffcf5a}
+button{display:block;width:100%;margin:6px 0;padding:14px;border:0;border-radius:12px;background:linear-gradient(#3b2466,#2a1850);color:#fff;font-size:16px;text-align:left}button.on{background:linear-gradient(#ffcf5a,#e09a1a);color:#2a1850}</style>
+<h1>Премиум-набор звуков</h1><p>Нажми — прозвучит. <a href="premium.html">Открыть колесо с этими звуками</a></p>
+<button data-f="tick">▶ Щелчок стрелки</button>
+<button data-f="press">▶ Нажатие кнопки</button>
+<button data-f="launch">▶ Старт колеса</button>
+<button data-f="tap">▶ Тап-ускорение</button>
+<button data-f="turbo">▶ Турбо</button>
+<button data-f="drum">▶ Удар напряжения</button>
+<button data-f="charge">▶ Заряд перед джекпотом</button>
+<button data-f="near">▶ Почти попал</button>
+<button data-f="stop">▶ Остановка</button>
+<button data-f="whoosh">▶ Переход экрана</button>
+<button data-f="count">▶ Счётчик цифр</button>
+<button data-f="slam">▶ Число встаёт на место</button>
+<button data-f="coin1">▶ Монета 1</button>
+<button data-f="coin2">▶ Монета 2</button>
+<button data-f="coin3">▶ Монета 3</button>
+<button data-f="chip">▶ Выбор варианта</button>
+<button data-f="lose">▶ Не повезло</button>
+<button data-f="win0">▶ Выигрыш: маленький</button>
+<button data-f="win1">▶ Выигрыш: средний</button>
+<button data-f="win2">▶ Выигрыш: большой</button>
+<button data-f="win3">▶ Выигрыш: легендарный</button>
+<button data-f="music">▶ Фоновая музыка</button>
+<script>let a=null,b=null;document.querySelectorAll("button").forEach(x=>x.onclick=()=>{if(a)a.pause();if(b)b.classList.remove("on");a=new Audio("premium/"+x.dataset.f+(new Audio().canPlayType('audio/webm; codecs="opus"')?".webm":".m4a"));b=x;x.classList.add("on");a.onended=()=>x.classList.remove("on");a.play();});</script>

@@ -1,0 +1,3 @@
+/* What every screen needs: fonts, the lamp button, sprite text. */
+@import "fonts.css";
+@import "components/lamp-button.css";

@@ -1,0 +1,218 @@
+/* ---- result overlay (result.js): dark room, turning rays, ribbon, the prize in layers, the value, one button ---- */
+.res {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-screen);
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+.res .dark {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 90% 60% at 50% 38%, rgb(var(--violet-13)) 0, rgb(var(--ink-6)) 100%);
+}
+.res.t-empty .dark {
+  background: radial-gradient(ellipse 90% 60% at 50% 38%, rgb(var(--violet-16)) 0, rgb(var(--ink-6)) 100%);
+}
+.res .ry {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: 150vmax;
+  height: 150vmax;
+  max-width: 900px;
+  max-height: 900px;
+  translate: -50% -50%;
+  mix-blend-mode: screen;
+  background: center / contain no-repeat;
+  -webkit-mask: radial-gradient(circle, rgb(var(--black)) 30%, transparent 68%);
+  mask: radial-gradient(circle, rgb(var(--black)) 30%, transparent 68%);
+  animation: spin 50s linear infinite;
+}
+.res .ry.b {
+  animation-duration: 80s;
+  animation-direction: reverse;
+  opacity: 0.5;
+}
+.res .col {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+.res .rib {
+  margin: -8px 0 -26px;
+  z-index: 2;
+}
+.res .hero {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 150px;
+  max-height: 300px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.res .hero .hw {
+  position: relative;
+  will-change: transform;
+}
+.res .hero .halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 320px;
+  height: 320px;
+  margin: -160px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--gold-3) / 0.8) 0, rgb(var(--gold-6) / 0.4) 30%, rgb(var(--red-2) / 0) 64%);
+  animation: halo-pulse var(--t-loop8) var(--e-inout) infinite;
+}
+.res.t-empty .hero .halo {
+  opacity: 0.25;
+}
+@keyframes halo-pulse {
+  50% {
+    opacity: 0.7;
+    transform: scale(1.08);
+  }
+}
+.res .val {
+  flex: none;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.res .val .stz {
+  width: 54px;
+  height: 54px;
+}
+.res .nm {
+  flex: none;
+  height: 34px;
+}
+.res .orn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 250px;
+  margin: 6px 0 8px;
+}
+.res .orn b {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(var(--gold-6) / 0), rgb(var(--gold-6)));
+}
+.res .orn b:last-child {
+  background: linear-gradient(90deg, rgb(var(--gold-6)), rgb(var(--gold-6) / 0));
+}
+.res .orn img {
+  width: 18px;
+  animation: sparkle-pulse var(--t-loop5) var(--e-inout) infinite;
+}
+.res .sub {
+  font-size: 14.5px;
+  max-width: 320px;
+  min-height: 40px;
+}
+.res .sp2 {
+  flex: 0.6 1 0;
+}
+.res .cta {
+  width: min(100%, 290px);
+  margin-top: 6px;
+}
+.res .lnk {
+  margin-top: 2px;
+  padding: 8px 18px;
+  font: 700 13.5px/1 Manrope;
+  color: rgb(var(--white) / 0.85);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.res .cf {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.res .cf img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+/* burn capsule on the welcome prize: stopwatch running, the time in our letters, a flame at its end */
+.bcap {
+  position: relative;
+  flex: none;
+  height: 46px;
+  border-width: 23px;
+  margin: 4px 0 8px;
+  --h: 46px;
+  animation: breathe var(--t-loop4) var(--e-inout) infinite;
+}
+.bcap .in {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 46px;
+  margin: -23px -8px;
+}
+.bcap .fl {
+  height: 28px;
+  transform-origin: 50% 90%;
+  animation: flame-flicker var(--t-long3) var(--e-inout) infinite alternate;
+}
+.bcap .tm {
+  height: 30px;
+  min-width: 112px;
+}
+.watch {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 34px;
+}
+.watch img {
+  position: absolute;
+}
+.watch .k {
+  left: 9px;
+  top: -3px;
+  width: 12px;
+  animation: key-press var(--t-xlong4) steps(1) infinite;
+}
+.watch .c {
+  left: 0;
+  bottom: 0;
+  width: 30px;
+}
+.watch .h {
+  left: 13px;
+  bottom: 12px;
+  width: 4px;
+  transform-origin: 50% 86%;
+  animation: spin var(--t-xlong4) steps(8) infinite;
+}
+@keyframes key-press {
+  0%,
+  12% {
+    transform: translateY(1.5px);
+  }
+  13%,
+  100% {
+    transform: none;
+  }
+}

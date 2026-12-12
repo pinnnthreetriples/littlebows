@@ -1,0 +1,104 @@
+/* ?st=drop: the closed chest has just dropped: dark room, rays, the chest, one button. */
+/* the chest has just dropped: dark room, rays, the closed chest, one button */
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-screen);
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+.drop .dark {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 90% 60% at 50% 42%, rgb(var(--red-10)) 0, rgb(var(--ink-6)) 100%);
+}
+.drop .ry {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 900px;
+  height: 900px;
+  translate: -50% -50%;
+  mix-blend-mode: screen;
+  background: url(../../art/winrays.jpg) center / contain no-repeat;
+  -webkit-mask: radial-gradient(circle, rgb(var(--black)) 30%, transparent 68%);
+  mask: radial-gradient(circle, rgb(var(--black)) 30%, transparent 68%);
+  animation: spin 50s linear infinite;
+}
+.drop .col {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 16px 18px;
+}
+.drop .rib {
+  margin: -8px 0 -20px;
+  z-index: 2;
+}
+.drop .stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 200px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.drop .shd {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220px;
+  height: 40px;
+  margin: 92px 0 0 -110px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--ink-6) / 0.7), rgb(var(--ink-6) / 0));
+}
+.drop .cw {
+  position: relative;
+  will-change: transform;
+}
+.drop .cw.shake {
+  animation: chest-shake var(--t-loop6) var(--e-inout) infinite;
+}
+@keyframes chest-shake {
+  0%,
+  62%,
+  100% {
+    transform: none;
+  }
+  68% {
+    transform: rotate(-5deg) translateY(-6px);
+  }
+  76% {
+    transform: rotate(5deg);
+  }
+  84% {
+    transform: rotate(-3deg);
+  }
+  92% {
+    transform: rotate(2deg);
+  }
+}
+.drop .cnt2 {
+  height: 44px;
+}
+.drop .cta {
+  width: min(100%, 290px);
+  margin-top: 10px;
+}
+.drop .fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.drop .fx img {
+  position: absolute;
+  left: 0;
+  top: 0;
+}

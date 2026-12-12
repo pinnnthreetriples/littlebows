@@ -1,0 +1,35 @@
+/* The page under every scene: the column, its ribbon and the open chest at the top. */
+.app {
+  gap: 8px;
+}
+.app > .rib {
+  align-self: center;
+  margin: -36px 0 -64px;
+  z-index: 2;
+  transform-origin: 50% 30%;
+}
+.chd {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 90px;
+  max-height: 300px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.chd.sm {
+  flex: none;
+  min-height: 0;
+  margin-top: 26px;
+}
+.chd .halo {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: 260px;
+  height: 260px;
+  margin: -130px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--gold-3) / 0.8) 0, rgb(var(--gold-6) / 0.4) 30%, rgb(var(--red-2) / 0) 64%);
+  animation: breathe var(--t-loop8) var(--e-inout) infinite;
+}

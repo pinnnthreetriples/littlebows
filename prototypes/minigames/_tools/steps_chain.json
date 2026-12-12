@@ -1,0 +1,11 @@
+[
+  { "when": "document.querySelector('.dhint')", "ms": 900, "name": "1hint" },
+  { "do": "document.querySelectorAll('.fcard')[1].click()", "ms": 1400, "name": "2focus" },
+  { "do": "document.querySelectorAll('.duo .main')[1].click()", "ms": 700, "name": "3take" },
+  { "when": "document.querySelector('.dhint')", "ms": 900, "name": "4after" },
+  { "do": "document.querySelectorAll('.fcard')[0].click()", "ms": 1400, "name": "5focus" },
+  { "do": "document.querySelectorAll('.duo .main')[0].click()", "ms": 700, "name": "6sell" },
+  { "when": "document.querySelector('.dhint') || document.querySelectorAll('.fcard[data-st=l]').length===0", "ms": 1200, "name": "7after" },
+  { "do": "(()=>{const c=[...document.querySelectorAll('.fcard')].find(c=>c.dataset.st==='l'); if(c) c.click(); return !!c})()", "ms": 1400, "name": "8last" },
+  { "do": "(()=>{const b=document.querySelectorAll('.duo .main')[1]; if(b) b.click(); return !!b})()", "ms": 3200, "name": "9fin" }
+]

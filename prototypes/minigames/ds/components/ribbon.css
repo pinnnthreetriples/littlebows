@@ -1,0 +1,40 @@
+/* ribbon holder (shell/ribbon.js draws the cloth) */
+.rib {
+  position: relative;
+  flex: none;
+  width: 362px;
+  height: 140px;
+  pointer-events: none;
+}
+.rib canvas {
+  position: absolute;
+  left: 0;
+  top: -14px;
+  width: 362px;
+  height: 168px;
+}
+.rib .tt,
+.rib .tt .gl {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.rib .tt {
+  top: 9px;
+  bottom: -9px;
+}
+.rib .sw {
+  position: absolute;
+  inset: 0;
+  animation: sway var(--t-loop10) var(--e-inout) infinite;
+  transform-origin: 50% 100%;
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-1.4deg);
+  }
+  50% {
+    transform: rotate(1.4deg) translateY(-2px);
+  }
+}

@@ -1,0 +1,81 @@
+/* The wallet in the corner (tries and stars), what stops while it steps back, and the price on the start button. */
+/* the wallet on the game screen: tries and stars */
+.hud {
+  position: fixed;
+  right: 10px;
+  top: calc(10px + env(safe-area-inset-top));
+  z-index: 4;
+  display: flex;
+  gap: 6px;
+  transition: opacity var(--t-medium3);
+}
+.hud .hc {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 0;
+  padding: 0 2px;
+  border: 18px solid transparent;
+  border-image: url(../art/button2.png) 204 fill / 1 stretch;
+  filter: drop-shadow(0 4px 4px rgb(var(--ink-5) / 0.45));
+}
+.hud .hc img {
+  margin: -14px 0 -14px -6px;
+}
+.hud .hc .tk {
+  width: 36px;
+  animation: hud-ticket-wobble var(--t-loop7) var(--e-inout) infinite;
+}
+.hud .hc .st {
+  width: 28px;
+  animation: hud-star-wobble var(--t-loop5) var(--e-inout) infinite;
+}
+.hud .hc b {
+  display: flex;
+  align-items: center;
+  min-width: 14px;
+  justify-content: center;
+  line-height: 0;
+  margin: -14px -4px -14px 0;
+}
+@keyframes hud-ticket-wobble {
+  0%,
+  100% {
+    transform: rotate(-5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(4deg) translateY(-2px);
+  }
+}
+@keyframes hud-star-wobble {
+  0%,
+  100% {
+    transform: rotate(-8deg) scale(1);
+  }
+  50% {
+    transform: rotate(8deg) scale(1.12);
+  }
+}
+html.ready body > .hud.off {
+  opacity: 0;
+  pointer-events: none;
+}
+/* what cannot be seen does not move: the long bar is see-through while it waits (.idle: it comes up only for the spin), the wallet while it is stepped back */
+.spin.idle *,
+.spin.idle *::before,
+.spin.idle *::after,
+html.ready body > .hud.off * {
+  animation-play-state: paused !important;
+}
+.go .cost {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.go .cost img {
+  width: 22px;
+  margin-top: -2px;
+  filter: drop-shadow(0 2px 1px rgb(var(--green-11) / 0.7));
+  animation: hud-star-wobble var(--t-loop5) var(--e-inout) infinite;
+}

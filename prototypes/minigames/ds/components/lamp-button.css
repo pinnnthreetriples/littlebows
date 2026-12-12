@@ -1,0 +1,229 @@
+/* The lamp button (.lb; the wheel's long .spin bar is built on it) and sprite text (.gl). Built by layerBtn() in ds/fx.js. */
+.spin > i.fr,
+.lb > i.fr {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background-image: url(../../art/bt_frame.png);
+  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.55));
+}
+.spin.dn > i.fr,
+.lb.dn > i.fr {
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.65));
+}
+.spin > .bl,
+.lb > .bl {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.spin > span,
+.lb > span {
+  z-index: 3;
+}
+.spin > i.sh,
+.lb > i.sh {
+  border-radius: 999px;
+  box-shadow:
+    inset 0 5px 6px -2px rgb(var(--ink-5) / 0.55),
+    inset 0 -3px 5px -2px rgb(var(--white) / 0.35);
+  transition:
+    transform var(--t-short2) var(--e-out),
+    box-shadow var(--t-short2);
+}
+.spin.dn > i.sh,
+.lb.dn > i.sh {
+  box-shadow:
+    inset 0 8px 9px -2px rgb(var(--ink-5) / 0.7),
+    inset 0 -2px 4px -2px rgb(var(--white) / 0.25);
+}
+.spin > i.sh::before,
+.lb > i.sh::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 38%;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    100deg,
+    transparent 0 14%,
+    rgb(var(--white) / 0.22) 32%,
+    rgb(var(--white) / 0.92) 47%,
+    rgb(var(--white)) 50%,
+    rgb(var(--white) / 0.3) 58%,
+    rgb(var(--white) / 0.1) 72%,
+    transparent 86%
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  animation: shine-sweep var(--t-loop8) var(--e-inout-strong) infinite;
+}
+.spin > i.sh::after,
+.lb > i.sh::after {
+  content: "";
+  position: absolute;
+  right: 9%;
+  top: 6%;
+  height: 40%;
+  aspect-ratio: 1;
+  background: url(../../art/bt_star.png) center / contain no-repeat;
+  transform: scale(0);
+  animation: shine-star-twinkle var(--t-loop8) var(--e-out) infinite;
+}
+@keyframes shine-star-twinkle {
+  0%,
+  80% {
+    transform: scale(0) rotate(0);
+    opacity: 0;
+  }
+  86% {
+    transform: scale(1) rotate(40deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0) rotate(110deg);
+    opacity: 0;
+  }
+}
+@keyframes shine-sweep {
+  0%,
+  55% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  85%,
+  100% {
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+.bl u {
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  margin: -9.5px 0 0 -9.5px;
+  background: url(../../art/bt_off.png) center / contain no-repeat;
+}
+.bl u b {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: url(../../art/bt_on.png) center / contain no-repeat;
+  box-shadow:
+    0 0 calc(var(--bs, 19px) * 0.4) calc(var(--bs, 19px) * 0.1) rgb(var(--gold-6) / 0.9),
+    0 0 calc(var(--bs, 19px) * 0.9) rgb(var(--orange-3) / 0.45);
+  opacity: 0.12;
+  animation: bulb-dim-out var(--t-loop3) linear infinite;
+  animation-delay: var(--d);
+}
+@keyframes bulb-dim-out {
+  0% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+  10% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  42% {
+    opacity: 0.12;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 0.12;
+    transform: scale(0.94);
+  }
+}
+@keyframes bulb-ember-glow {
+  0%,
+  100% {
+    opacity: 0.08;
+  }
+  30% {
+    opacity: 0.5;
+  }
+  60% {
+    opacity: 0.08;
+  }
+}
+.lb > i {
+  position: absolute;
+  left: 6%;
+  top: 14.56%;
+  width: 87.86%;
+  height: 69.73%;
+  background: center / 100% 100% no-repeat;
+  transition:
+    transform var(--t-short2) var(--e-out),
+    filter var(--t-medium2);
+  pointer-events: none;
+}
+.lb > i.gl {
+  background-image: url(../../art/bt_glass.png);
+}
+.lb.v > i.gl {
+  filter: hue-rotate(150deg) saturate(1.15) brightness(0.95);
+}
+.lb > i.sh {
+  overflow: hidden;
+  -webkit-mask: url(../../art/bt_glass.png) center / 100% 100% no-repeat;
+  mask: url(../../art/bt_glass.png) center / 100% 100% no-repeat;
+}
+.lb > i.sh::before,
+.lb > i.sh::after {
+  animation-duration: var(--t-loop9);
+  animation-delay: 1.2s;
+}
+.lb.dn > i.gl,
+.lb.dn > i.sh {
+  transform: translateY(2px);
+}
+.lb.dn > span {
+  transform: translateY(2px) scale(0.97);
+}
+.lb > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  transition: transform var(--t-short2) var(--e-out);
+}
+.lb .bl u {
+  width: var(--bs);
+  height: var(--bs);
+  margin: calc(var(--bs) / -2) 0 0 calc(var(--bs) / -2);
+}
+.lb.v .bl u b {
+  animation-duration: var(--t-loop6);
+  animation-delay: calc(var(--d) * 1.53);
+}
+.gl {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+}
+.gl i {
+  position: absolute;
+  display: block;
+  font-style: normal;
+}
+.gl em {
+  position: relative;
+  display: block;
+  will-change: transform;
+}
+.gl canvas {
+  position: static;
+  display: block;
+}
+.gl canvas.hot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  will-change: opacity;
+}

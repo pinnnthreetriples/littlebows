@@ -1,0 +1,9 @@
+/* The chest page, by component. Order matters: later files override earlier ones. */
+@import "chest/page.css";
+@import "chest/drop.css";
+@import "chest/stage.css";
+@import "chest/film.css";
+@import "chest/choice.css";
+@import "chest/card.css";
+@import "chest/spread.css";
+@import "chest/opening.css";

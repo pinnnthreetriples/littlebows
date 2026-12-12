@@ -1,0 +1,70 @@
+/* Design tokens — the single source of every colour, time, curve and layer in the games.
+   Nothing else in the project may hold a raw colour, a raw duration or a raw curve: `python ds/check.py` enforces it.
+   Colours are stored as channels so any of them takes an alpha: rgb(var(--gold-5)) or rgb(var(--gold-5) / .5).
+   Scripts read this file through ds/tokens.js: color("gold-5", .5), D.medium2, E.pop. */
+:root {
+  --ds: 1;
+
+  /* ---- palette: 1 is the lightest step of a family ---- */
+  --white: 255 255 255;
+  --black: 0 0 0;
+  /* gold: rewards, frames, lamps */
+  --gold-1: 255 251 224; --gold-2: 255 250 205; --gold-3: 255 243 184; --gold-4: 255 236 150;
+  --gold-5: 255 225 77; --gold-6: 255 214 107; --gold-7: 255 190 80; --gold-8: 244 185 58;
+  --gold-9: 255 184 28; --gold-10: 227 154 23; --gold-11: 138 86 0;
+  /* pale highlights */
+  --yellow-1: 255 255 240; --yellow-2: 255 253 224; --yellow-3: 255 255 210; --yellow-4: 244 255 176;
+  /* hot glow, fire, turbo */
+  --orange-1: 255 236 214; --orange-2: 255 196 120; --orange-3: 255 170 60; --orange-4: 255 140 80;
+  --orange-5: 255 140 20; --orange-6: 255 110 20; --orange-7: 160 78 0; --orange-8: 110 50 0;
+  --orange-9: 58 26 0;
+  /* ribbons, rubies, danger */
+  --red-1: 255 240 240; --red-2: 255 150 120; --red-3: 255 138 160; --red-4: 255 120 120;
+  --red-5: 255 90 140; --red-6: 255 60 120; --red-7: 255 45 85; --red-8: 212 0 47;
+  --red-9: 122 42 16; --red-10: 110 30 60; --red-11: 138 10 34;
+  /* magenta sectors and sparks */
+  --pink-1: 255 140 220; --pink-2: 255 95 184; --pink-3: 122 24 72;
+  /* the night-carnival base: panels, buttons, text shadows */
+  --violet-1: 234 220 255; --violet-2: 217 196 255; --violet-3: 191 168 238; --violet-4: 165 156 200;
+  --violet-5: 138 69 238; --violet-6: 106 97 144; --violet-7: 138 44 245; --violet-8: 107 74 156;
+  --violet-9: 106 53 216; --violet-10: 122 31 176; --violet-11: 92 30 150; --violet-12: 54 41 95;
+  --violet-13: 84 16 122; --violet-14: 58 16 138; --violet-15: 42 36 70; --violet-16: 50 10 110;
+  /* the darkest tones: outlines and drop shadows */
+  --ink-1: 80 20 0; --ink-2: 90 0 24; --ink-3: 29 20 56; --ink-4: 60 0 40;
+  --ink-5: 40 0 70; --ink-6: 20 0 40;
+  /* blue sectors and video cards */
+  --blue-1: 90 82 132; --blue-2: 11 61 140; --blue-3: 6 34 79; --blue-4: 28 24 54;
+  /* go, success, the main button */
+  --green-1: 243 255 233; --green-2: 185 255 210; --green-3: 120 255 170; --green-4: 120 255 140;
+  --green-5: 80 230 140; --green-6: 53 217 122; --green-7: 24 184 102; --green-8: 11 154 71;
+  --green-9: 6 116 47; --green-10: 6 81 42; --green-11: 0 60 20;
+
+  /* ---- roles: what a colour is for. New code uses a role when one fits ---- */
+  --text: var(--white);
+  --reward: var(--gold-6);      /* the gold of every prize number and coin glow */
+  --shade: var(--ink-5);       /* drop shadows and outlines on the violet base */
+  --shade-deep: var(--ink-5);  /* pressed and inset shadows */
+
+  /* ---- time: an action takes one of sixteen steps ----
+     short: answers to a finger · medium: buttons, rows, small moves · long: cards, windows, flights · xlong: landings and shows */
+  --t-short1: 50ms; --t-short2: 80ms; --t-short3: 120ms; --t-short4: 160ms;
+  --t-medium1: 200ms; --t-medium2: 250ms; --t-medium3: 300ms; --t-medium4: 350ms;
+  --t-long1: 400ms; --t-long2: 450ms; --t-long3: 500ms; --t-long4: 550ms;
+  --t-xlong1: 600ms; --t-xlong2: 700ms; --t-xlong3: 800ms; --t-xlong4: 1000ms;
+  /* ambient loops (breathing, swaying, lamps): neighbouring steps are deliberately out of step with each other */
+  --t-loop1: 1.2s; --t-loop2: 1.6s; --t-loop3: 1.8s; --t-loop4: 2.2s; --t-loop5: 2.4s; --t-loop6: 2.6s;
+  --t-loop7: 2.8s; --t-loop8: 3.2s; --t-loop9: 3.6s; --t-loop10: 4s; --t-loop11: 5s; --t-loop12: 6s;
+
+  /* ---- curves. Enter with `out`, leave with `in`, loop with `inout`; `pop` overshoots, `windup` pulls back first.
+     The same names exist for GSAP in ds/tokens.js (E.out, E.pop …) ---- */
+  --e-out: cubic-bezier(0, 0, .58, 1);
+  --e-in: cubic-bezier(.42, 0, 1, 1);
+  --e-inout: cubic-bezier(.42, 0, .58, 1);
+  --e-out-strong: cubic-bezier(.2, .8, .2, 1);
+  --e-inout-strong: cubic-bezier(.55, 0, .35, 1);
+  --e-pop: cubic-bezier(.3, 1.5, .5, 1);
+  --e-windup: cubic-bezier(.6, -.25, .3, 1.25);
+
+  /* ---- layers: anything that must sit above its own screen takes one of these. Inside a component plain 1…9 is fine ---- */
+  --z-dim: 10; --z-sheet: 11; --z-screen: 20; --z-screen-ui: 22; --z-overlay: 30; --z-flight: 40; --z-popup: 41; --z-toast: 50; --z-flash: 60;
+}

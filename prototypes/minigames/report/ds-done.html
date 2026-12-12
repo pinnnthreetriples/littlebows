@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дизайн-система: что сделано</title>
+<style>
+:root { --bg: #150a2e; --card: #24134a; --line: #3d2670; --t1: #fff; --t2: #cbbdf0; --gold: #ffd66b; --mint: #5fe3a1; --red: #ff6b7a; --vio: #a877ff; }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--t1); font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 20px 18px 90px; }
+.pg { display: none; } .pg.on { display: block; }
+h1 { font-size: 26px; margin: 4px 0 4px; } .sub { color: var(--t2); margin: 0 0 18px; } .step { color: var(--gold); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.was { color: var(--red); font-weight: 800; font-size: 20px; text-decoration: line-through; opacity: .8; } .now { color: var(--mint); font-weight: 800; font-size: 34px; line-height: 1.1; }
+.card p { margin: 6px 0 0; color: var(--t2); font-size: 14px; }
+h2 { font-size: 17px; margin: 22px 0 8px; color: var(--gold); }
+.shelf { display: flex; align-items: stretch; gap: 10px; margin-bottom: 8px; } .shelf .n { flex: none; width: 34px; border-radius: 10px; background: var(--vio); display: grid; place-items: center; font-weight: 800; }
+.shelf .b { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; } .shelf b { display: block; } .shelf span { color: var(--t2); font-size: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; } th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; } th { color: var(--t2); font-weight: 600; }
+ul { margin: 6px 0 0; padding-left: 20px; } li { margin: 5px 0; } .mut { color: var(--t2); }
+a.big { display: inline-block; margin: 6px 0; padding: 12px 20px; border-radius: 12px; background: var(--gold); color: #2a0e52; font-weight: 800; text-decoration: none; }
+.ok { color: var(--mint); font-weight: 700; } .no { color: var(--red); font-weight: 700; }
+.nav { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(21, 10, 46, .94); border-top: 1px solid var(--line); padding: 10px; display: flex; justify-content: center; align-items: center; gap: 14px; }
+.nav button { font: inherit; font-weight: 700; color: #2a0e52; background: var(--gold); border: 0; border-radius: 10px; padding: 9px 18px; cursor: pointer; } .nav button:disabled { opacity: .3; } .nav span { color: var(--t2); min-width: 60px; text-align: center; }
+</style></head><body><div class="wrap">
+
+<section class="pg on">
+<div class="step">Страница 1 · итог</div>
+<h1>Все шесть шагов сделаны. На экране ничего не изменилось</h1>
+<p class="sub">Перестройка внутри прототипа мини-игр. После каждого шага — съёмка всех экранов и сверка с эталоном.</p>
+<div class="grid">
+<div class="card"><span class="was">230</span><div class="now">77</div><p>цветов. Все в одном файле, у каждого имя.</p></div>
+<div class="card"><span class="was">128</span><div class="now">28</div><p>длительностей: 16 шагов для действий, 12 для фона.</p></div>
+<div class="card"><span class="was">71</span><div class="now">22</div><p>кривые движения, в 6 семьях.</p></div>
+<div class="card"><span class="was">3 файла-гиганта</span><div class="now">37</div><p>небольших частей: колесо 19, окно выигрыша 11, сундук 7.</p></div>
+<div class="card"><span class="was">3 копии</span><div class="now">1</div><p>движок частиц и один «выброс» для страниц.</p></div>
+<div class="card"><span class="was">без проверки</span><div class="now">8</div><p>правил сторожа, одна команда. Сейчас замечаний: 0.</p></div>
+</div>
+<h2>Убрано</h2>
+<ul><li>116 файлов мусора и старые черновики — в архивной папке (ничего не удалено).</li>
+<li>Мёртвый код: 142 неиспользуемых правила стилей в сундуке, неиспользуемые анимации, отладочные хвосты, две картинки, которые грузились зря.</li>
+<li>Дубли: стили кнопки жили в двух местах, 15 анимаций повторялись.</li></ul>
+<p class="mut">Цифр вышло больше, чем в плане (там было 40 цветов, 7 длительностей, 6 кривых). Я взял более подробные линейки, чтобы ни одна анимация заметно не сдвинулась.</p>
+</section>
+
+<section class="pg">
+<div class="step">Страница 2 · что где лежит</div>
+<h1>Пять полок — теперь это реальные папки</h1>
+<p class="sub">Полка берёт только с полок ниже. Экран не знает ни одного цвета и ни одной секунды.</p>
+<div>
+<div class="shelf"><div class="n">5</div><div class="b"><b>Экраны</b><span>Колесо, окно выигрыша, сундук. Только раскладка и порядок событий.</span></div></div>
+<div class="shelf"><div class="n">4</div><div class="b"><b>Компоненты</b><span>Кнопка-лампа, малые кнопки, шкала, шторка, верхняя панель, лента, призы по частям, наш текст.</span></div></div>
+<div class="shelf"><div class="n">3</div><div class="b"><b>Детали</b><span>Частицы (7 готовых залпов), звук, вибро, нажатие.</span></div></div>
+<div class="shelf"><div class="n">2</div><div class="b"><b>Движение</b><span>10 эффектов по именам, общие анимации, таблица силы шоу (градации выигрыша и турбо).</span></div></div>
+<div class="shelf"><div class="n">1</div><div class="b"><b>Значения</b><span>Один файл: цвета, время, кривые, слои.</span></div></div>
+</div>
+<h2>Витрина</h2>
+<p>Одна живая страница: вся палитра, шкала времени, кривые, эффекты, частицы, сила шоу, компоненты. Всё можно нажать.</p>
+<a class="big" href="../ds/styleguide.html">Открыть витрину →</a>
+<h2>Сторож</h2>
+<p class="mut">Одна команда проверяет 8 правил: сырой цвет, сырое время, дубль анимации, несуществующее имя, слой не из списка, стиль внутри страницы, мусор, слишком длинный файл. Любой, кто пишет код — я или помощник, — не пройдёт мимо.</p>
+</section>
+
+<section class="pg">
+<div class="step">Страница 3 · стандарты анимаций</div>
+<h1>Шесть правил, по которым теперь движется всё</h1>
+<p class="sub">Записаны в документе системы и видны на витрине.</p>
+<table>
+<tr><td><b>1</b></td><td><b>Появление замедляется, уход ускоряется</b> — и уходит вещь быстрее, чем пришла.</td></tr>
+<tr><td><b>2</b></td><td><b>Ответ на палец — короче 160 мс.</b></td></tr>
+<tr><td><b>3</b></td><td><b>У большого события три фазы:</b> замах, удар, отдача.</td></tr>
+<tr><td><b>4</b></td><td><b>Сила шоу — только из таблицы.</b> Обычный · редкий · эпический · легендарный, плюс турбо. Любое шоу проматывается тапом.</td></tr>
+<tr><td><b>5</b></td><td><b>Бюджет телефона:</b> двигаем положение, размер и прозрачность; невидимое стоит; не чаще 60 кадров.</td></tr>
+<tr><td><b>6</b></td><td><b>«Меньше движения» — один выключатель.</b> Игрок видит те же экраны, только без полётов.</td></tr>
+</table>
+<h2>Найдено и исправлено по пути</h2>
+<ul><li>У игрока с включённым на телефоне «Уменьшением движения» сундук показывал <b>старый интерфейс</b>, который ты давно заменил. Теперь там текущий экран с карточками.</li>
+<li>Кнопка звука перестала бы прятаться во время вращения после чистки — поймано на сверке и починено.</li></ul>
+</section>
+
+<section class="pg">
+<div class="step">Страница 4 · что это даёт тебе</div>
+<h1>Такие правки теперь — одна строка</h1>
+<p class="sub">Проси прямо так, числами и словами.</p>
+<table>
+<tr><th>Ты говоришь</th><th>Где меняется</th></tr>
+<tr><td>«Золото теплее»</td><td>1 строка в файле значений — меняется во всех играх</td></tr>
+<tr><td>«Турбо за 12 тапов, а не 18»</td><td>1 число в таблице шоу</td></tr>
+<tr><td>«Легендарный выигрыш на секунду длиннее, монет вдвое больше»</td><td>1 строка в таблице шоу</td></tr>
+<tr><td>«Все появления кнопок мягче»</td><td>1 эффект</td></tr>
+<tr><td>«Конфетти падает медленнее»</td><td>1 рецепт частиц</td></tr>
+<tr><td>«Всё чуть быстрее»</td><td>шкала времени</td></tr>
+</table>
+<h2>Новые игры</h2>
+<p class="mut">Кости и мины собираются из готового: значения, эффекты, частицы, кнопки, призы, окно выигрыша. Своим у новой игры будет только поле и порядок событий.</p>
+</section>
+
+<section class="pg">
+<div class="step">Страница 5 · честно: что не сделано</div>
+<h1>Что осталось и что решать тебе</h1>
+<table>
+<tr><td class="no">Не проверено</td><td>На настоящем айфоне после перестройки ничего не смотрели. Съёмка шла в браузере компьютера, на четырёх размерах экрана.</td></tr>
+<tr><td class="no">Не перенесено</td><td>Это всё ещё прототип. В приложение система попадёт обычным путём: ветка → проверки → твоё «да». Там есть своя маленькая полка значений (35 штук) — их надо будет объединить.</td></tr>
+<tr><td class="no">Частично</td><td>Именованные эффекты покрывают повторяющиеся движения. Большие сцены (шоу выигрыша, открытие сундука) остались своими сценариями — но время и кривые берут с общей полки.</td></tr>
+<tr><td class="no">Частично</td><td>Палитра названа по семьям («золото-5»). Ролей («цвет награды», «цвет тени») пока четыре — остальные добавляются по мере правок.</td></tr>
+</table>
+<h2>Решения за тобой</h2>
+<ul>
+<li><b>Старый экран сундука.</b> Он ещё жив: на него ведут старые черновые страницы воронки. Это около 1100 строк. Убрать вместе с этими страницами?</li>
+<li><b>Архив мусора</b> и рабочие копии помощников (около 550 МБ во временной папке). Удалить насовсем?</li>
+<li><b>Перенос в приложение.</b> Начинать, или сначала правки дизайна на прототипе?</li>
+</ul>
+</section>
+
+</div>
+<div class="nav"><button id="p">← Назад</button><span id="c"></span><button id="n">Дальше →</button></div>
+<script>
+const pg = [...document.querySelectorAll(".pg")]; let i = Math.max(0, Math.min(pg.length - 1, (+location.hash.slice(1) || 1) - 1));
+const show = () => { pg.forEach((p, k) => p.classList.toggle("on", k === i)); c.textContent = `${i + 1} / ${pg.length}`; p.disabled = i === 0; n.disabled = i === pg.length - 1; history.replaceState(null, "", `#${i + 1}`); scrollTo(0, 0); };
+p.onclick = () => { i--; show(); }; n.onclick = () => { i++; show(); }; show();
+</script></body></html>

@@ -1,0 +1,33 @@
+/* The waiting bar's slow breath, and everything that stops when the player asks for less motion. */
+.spin.idle > i.gl,
+.spin.idle > i.sh,
+.spin.idle > span {
+  animation: spin-button-breathe var(--t-loop2) var(--e-inout) infinite;
+}
+@keyframes spin-button-breathe {
+  50% {
+    transform: scale(1.045);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .burst .rays,
+  .spin.idle > i.gl,
+  .spin.idle > i.sh,
+  .spin.idle > span,
+  .spin > i.sh::before,
+  .lb > i.sh::before,
+  .spin > i.sh::after,
+  .lb > i.sh::after,
+  .bl u b,
+  .win .tm .sw,
+  .win .tm .sw img,
+  .spin.meter span,
+  .wb .face em,
+  .hint.on .hd,
+  .hint.on .hd img,
+  .wx i,
+  .hint.on u,
+  .hint.on b {
+    animation: none;
+  }
+}

@@ -1,0 +1,129 @@
+/* The start button in the middle of the wheel: the breathing green dome, its shine and its word. */
+/* the start button in the middle of the wheel */
+.go {
+  position: absolute;
+  left: 195px;
+  top: 330px;
+  width: calc(88px * var(--gk, 1));
+  height: calc(90px * var(--gk, 1));
+  margin: calc(-45px * var(--gk, 1)) 0 0 calc(-44px * var(--gk, 1));
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    opacity var(--t-medium3) var(--e-out),
+    scale var(--t-medium4) var(--e-pop);
+}
+.go.out {
+  opacity: 0;
+  scale: 0.55;
+  pointer-events: none;
+  transition:
+    opacity var(--t-medium1) var(--e-in),
+    scale var(--t-medium1) var(--e-in);
+}
+/* the dome breathes: it swells and its dark shadow turns into a green glow. Animating the filter itself repaints the dome every
+   frame, so the two shadows are two still layers that cross-fade (opacity) under the plain dome, and the brighter dome fades in on top:
+   gs = dark shadow (fades out), gl = the dome, gw = bright dome + green glow (fades in). All three swell with the same keyframes. */
+.go > i.gs,
+.go > i.gl,
+.go > i.gw {
+  position: absolute;
+  inset: 0;
+  background: url(../art/rd_green.png) center / 100% 100% no-repeat;
+  animation: go-button-breathe var(--t-loop5) var(--e-inout) infinite;
+}
+.go > i.gs {
+  filter: drop-shadow(0 4px 5px rgb(var(--ink-5) / 0.55));
+  animation-name: go-glow-fade-out;
+}
+.go > i.gw {
+  filter: drop-shadow(0 4px 9px rgb(var(--green-4) / 0.6)) brightness(1.12);
+  animation-name: go-glow-fade-in;
+}
+.go > i.sh {
+  position: absolute;
+  left: 13%;
+  top: 13%;
+  width: 74%;
+  height: 74%;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.go > i.sh::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 46%;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    100deg,
+    transparent 0 14%,
+    rgb(var(--white) / 0.25) 34%,
+    rgb(var(--white) / 0.9) 50%,
+    rgb(var(--white) / 0.25) 62%,
+    transparent 86%
+  );
+  transform: translateX(-140%) skewX(-14deg);
+  animation: go-shine-sweep var(--t-loop9) var(--e-inout) infinite 1s;
+}
+.go > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+  scale: var(--gk, 1);
+  transition: transform var(--t-short2) var(--e-out);
+}
+.go:active > span {
+  transform: translateY(2px) scale(0.96);
+}
+/* (a press never changed the dome: the running animation always overrode a :active filter here) */
+@keyframes go-button-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+@keyframes go-glow-fade-out {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0;
+  }
+}
+@keyframes go-glow-fade-in {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+@keyframes go-shine-sweep {
+  0%,
+  55% {
+    transform: translateX(-140%) skewX(-14deg);
+  }
+  85%,
+  100% {
+    transform: translateX(330%) skewX(-14deg);
+  }
+}

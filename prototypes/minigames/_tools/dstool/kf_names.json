@@ -1,0 +1,986 @@
+[
+ {
+  "file": "wheel.css",
+  "old": "turn",
+  "new": "spin",
+  "merge": true,
+  "used_by": ".burst .rays",
+  "what": "endless full turn"
+ },
+ {
+  "file": "wheel.css",
+  "old": "gobreath",
+  "new": "go-button-breathe",
+  "merge": false,
+  "used_by": ".go > i.gs, i.gl, i.gw",
+  "what": "GO button layers swell 5% and settle"
+ },
+ {
+  "file": "wheel.css",
+  "old": "gobreaths",
+  "new": "go-glow-fade-out",
+  "merge": false,
+  "used_by": ".go > i.gs",
+  "what": "swell while the layer fades out (pairs with go-glow-fade-in)"
+ },
+ {
+  "file": "wheel.css",
+  "old": "gobreathw",
+  "new": "go-glow-fade-in",
+  "merge": false,
+  "used_by": ".go > i.gw",
+  "what": "swell while the layer fades in"
+ },
+ {
+  "file": "wheel.css",
+  "old": "gosweep",
+  "new": "go-shine-sweep",
+  "merge": false,
+  "used_by": ".go > i.sh::before",
+  "what": "a shine band slides across the GO button, then rests"
+ },
+ {
+  "file": "wheel.css",
+  "old": "twinkle",
+  "new": "shine-star-twinkle",
+  "merge": true,
+  "used_by": ".spin > i.sh::after, .lb > i.sh::after",
+  "what": "a small star pops in, turns and vanishes"
+ },
+ {
+  "file": "wheel.css",
+  "old": "sweep",
+  "new": "shine-sweep",
+  "merge": true,
+  "used_by": ".spin > i.sh::before, .lb > i.sh::before",
+  "what": "a slanted shine band crosses the button"
+ },
+ {
+  "file": "wheel.css",
+  "old": "bulb",
+  "new": "bulb-dim-out",
+  "merge": true,
+  "used_by": ".bl u b",
+  "what": "a lamp starts bright then dims and stays dim"
+ },
+ {
+  "file": "wheel.css",
+  "old": "ember",
+  "new": "bulb-ember-glow",
+  "merge": true,
+  "used_by": ".spin.off .bl u b, .qc:not(.on) .bl u b",
+  "what": "dim lamps faintly glow up and down"
+ },
+ {
+  "file": "wheel.css",
+  "old": "bulball",
+  "new": "bulb-all-blink",
+  "merge": false,
+  "used_by": "(only snd-demo/premium.html .spin.full .bl u b)",
+  "what": "lamp hard-blinks on/off"
+ },
+ {
+  "file": "wheel.css",
+  "old": "tlamp",
+  "new": "bulb-full-pulse",
+  "merge": false,
+  "used_by": ".spin.full .bl u b",
+  "what": "lamps pulse big/small and bright/dim when meter is full"
+ },
+ {
+  "file": "wheel.css",
+  "old": "flow",
+  "new": "meter-stripes-flow",
+  "merge": false,
+  "used_by": ".spin.meter > i.fill::before",
+  "what": "fill stripes slide sideways"
+ },
+ {
+  "file": "wheel.css",
+  "old": "nose",
+  "new": "meter-tip-fade",
+  "merge": false,
+  "used_by": ".spin.meter > i.fill::after",
+  "what": "fill tip fades to 55%"
+ },
+ {
+  "file": "wheel.css",
+  "old": "tthrob",
+  "new": "meter-glass-throb",
+  "merge": false,
+  "used_by": ".spin.full > i.fill",
+  "what": "full glass throbs between 90% and 100%"
+ },
+ {
+  "file": "wheel.css",
+  "old": "tburst",
+  "new": "meter-full-burst",
+  "merge": false,
+  "used_by": ".spin.full > i.fill::after",
+  "what": "burst: starts stretched and bright, settles"
+ },
+ {
+  "file": "wheel.css",
+  "old": "tglow",
+  "new": "meter-full-glow",
+  "merge": false,
+  "used_by": ".spin.full > i.fill::after",
+  "what": "glow fades down"
+ },
+ {
+  "file": "wheel.css",
+  "old": "jab",
+  "new": "meter-label-jab",
+  "merge": false,
+  "used_by": ".spin.meter span",
+  "what": "label jabs up 14% at mid-cycle"
+ },
+ {
+  "file": "wheel.css",
+  "old": "tshk",
+  "new": "spin-button-tremble",
+  "merge": false,
+  "used_by": ".spin.s2, .spin.crit",
+  "what": "tiny jittery shake"
+ },
+ {
+  "file": "wheel.css",
+  "old": "pokeh",
+  "new": "hint-hand-squash",
+  "merge": false,
+  "used_by": ".hint.on .hd .hn",
+  "what": "hand squashes and stretches when tapping"
+ },
+ {
+  "file": "wheel.css",
+  "old": "pokec",
+  "new": "hint-cuff-wave",
+  "merge": false,
+  "used_by": ".hint.on .hd .cf",
+  "what": "cuff rocks and lifts"
+ },
+ {
+  "file": "wheel.css",
+  "old": "poke",
+  "new": "hint-hand-tap",
+  "merge": false,
+  "used_by": ".hint.on .hd",
+  "what": "tutorial hand moves in and taps"
+ },
+ {
+  "file": "wheel.css",
+  "old": "ring",
+  "new": "hint-ring-ripple",
+  "merge": false,
+  "used_by": ".hint.on u",
+  "what": "ring grows and fades like a tap ripple"
+ },
+ {
+  "file": "wheel.css",
+  "old": "breathe",
+  "new": "spin-button-breathe",
+  "merge": false,
+  "used_by": ".spin.idle > i.gl, i.sh, span",
+  "what": "idle spin button swells 4.5%"
+ },
+ {
+  "file": "wheel.css",
+  "old": "swhand",
+  "new": "spin",
+  "merge": true,
+  "used_by": ".win .tm .sw .hd",
+  "what": "stopwatch hand full turn (same body as turn)"
+ },
+ {
+  "file": "wheel.css",
+  "old": "swbtn",
+  "new": "stopwatch-button-press",
+  "merge": false,
+  "used_by": ".win .tm .sw .bt",
+  "what": "stopwatch top button dips"
+ },
+ {
+  "file": "wheel.css",
+  "old": "swshake",
+  "new": "stopwatch-shake",
+  "merge": false,
+  "used_by": ".win .tm .sw",
+  "what": "stopwatch wiggles now and then"
+ },
+ {
+  "file": "wheel.css",
+  "old": "swflame",
+  "new": "stopwatch-flame-flicker",
+  "merge": false,
+  "used_by": ".win .tm .sw .fl",
+  "what": "flame squashes/stretches and tilts"
+ },
+ {
+  "file": "wheel.css",
+  "old": "wxx",
+  "new": "close-x-flip",
+  "merge": true,
+  "used_by": ".win .wx i.x",
+  "what": "close X turns a quarter and wobbles now and then"
+ },
+ {
+  "file": "wheel.css",
+  "old": "glint",
+  "new": "face-glint-sweep",
+  "merge": false,
+  "used_by": ".wb .face em",
+  "what": "glint band crosses the face once per cycle"
+ },
+ {
+  "file": "wheel.css",
+  "old": "hudtk",
+  "new": "hud-ticket-wobble",
+  "merge": false,
+  "used_by": ".hud .hc .tk",
+  "what": "ticket icon rocks and hops 2px"
+ },
+ {
+  "file": "wheel.css",
+  "old": "hudst",
+  "new": "hud-star-wobble",
+  "merge": false,
+  "used_by": ".wb > span.cst img, .hud .hc .st, .go .cost img",
+  "what": "star rocks and swells"
+ },
+ {
+  "file": "shell/lb.css",
+  "old": "twinkle",
+  "new": "shine-star-twinkle",
+  "merge": true,
+  "used_by": ".spin > i.sh::after, .lb > i.sh::after",
+  "what": "same as wheel.css twinkle"
+ },
+ {
+  "file": "shell/lb.css",
+  "old": "sweep",
+  "new": "shine-sweep",
+  "merge": true,
+  "used_by": ".spin > i.sh::before, .lb > i.sh::before",
+  "what": "same as wheel.css sweep"
+ },
+ {
+  "file": "shell/lb.css",
+  "old": "bulb",
+  "new": "bulb-dim-out",
+  "merge": true,
+  "used_by": ".bl u b",
+  "what": "same as wheel.css bulb"
+ },
+ {
+  "file": "shell/lb.css",
+  "old": "ember",
+  "new": "bulb-ember-glow",
+  "merge": true,
+  "used_by": ".bl u b",
+  "what": "same as wheel.css ember"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "turn",
+  "new": "spin",
+  "merge": true,
+  "used_by": ".rays, .rg .sto, .wh .beams, .wh .streak, .wh .hub .sun, .res .ry, .watch .h, .rg .chry",
+  "what": "endless full turn"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "pulse",
+  "new": "pulse",
+  "merge": false,
+  "used_by": ".plus, .rg .vp, .rg .lkh, .rg .cv .cpl (+chest/home/index uses)",
+  "what": "swell 8% and back"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "breathe",
+  "new": "breathe",
+  "merge": false,
+  "used_by": ".cta.idle parts, .bcap, chest .chd .halo, .hintc, .fc .glw, .trk::after",
+  "what": "swell 6% and back"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "bob",
+  "new": "bob",
+  "merge": false,
+  "used_by": ".tkt",
+  "what": "small hop up with a tilt"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "twk",
+  "new": "sparkle-pulse",
+  "merge": false,
+  "used_by": ".tkt .s, .rg .tks, .res .orn img, .ofr .pay .sb img, .rg .cs, chest .hin .gem, home .card .hd .val img, wheel .gua img",
+  "what": "small star/gem swells and rocks"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "tilt",
+  "new": "tilt",
+  "merge": false,
+  "used_by": ".ofr .tagb, chest .vc .th .stamp, .fc .art .stamp",
+  "what": "slow +-2deg rotate"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "float",
+  "new": "float",
+  "merge": false,
+  "used_by": ".oc",
+  "what": "slow 3px float"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "swing",
+  "new": "swing",
+  "merge": false,
+  "used_by": "(unused in css; not found in any js)",
+  "what": "+-7deg swing"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "nudge",
+  "new": "nudge",
+  "merge": false,
+  "used_by": ".chev",
+  "what": "chevron nudges 3px right"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "glint",
+  "new": "star-glint",
+  "merge": false,
+  "used_by": ".gt, .wh .studg",
+  "what": "a four-point glint pops in, turns and vanishes"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "flick",
+  "new": "flame-flicker",
+  "merge": false,
+  "used_by": ".burn .fl, .bcap .fl",
+  "what": "flame squashes and stretches"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "lamp",
+  "new": "lamp-blink",
+  "merge": false,
+  "used_by": ".wh.won .bulb b, .wh .ped .pl::after, home .livec .dot::after",
+  "what": "lamp fades out/in"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "pass",
+  "new": "sheen-pass",
+  "merge": false,
+  "used_by": ".sheen::after",
+  "what": "shine band passes across once per cycle"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "nudgeb",
+  "new": "back-arrow-nudge",
+  "merge": false,
+  "used_by": ".bk::after",
+  "what": "back arrow nudges left"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "starw",
+  "new": "star-wobble",
+  "merge": false,
+  "used_by": ".stz .w",
+  "what": "star rocks and swells"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "plusturn",
+  "new": "plus-turn-to-cross",
+  "merge": false,
+  "used_by": ".plus::before",
+  "what": "plus rotates 45 to 135deg"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "tagsw",
+  "new": "burn-tag-sway",
+  "merge": false,
+  "used_by": ".burn",
+  "what": "tag swings +-2.5deg"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "sway",
+  "new": "sway",
+  "merge": false,
+  "used_by": ".rib .sw",
+  "what": "ribbon sways +-1.4deg"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "qwob",
+  "new": "question-wobble",
+  "merge": false,
+  "used_by": ".qb span",
+  "what": "question mark wobbles now and then"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "flow",
+  "new": "bar-fill-flow",
+  "merge": false,
+  "used_by": ".bar .fill .fw::before",
+  "what": "progress bar light slides sideways"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "wxx",
+  "new": "close-x-flip",
+  "merge": true,
+  "used_by": ".sheet .x::after",
+  "what": "close X turns a quarter and wobbles now and then"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "tkb",
+  "new": "ticket-body-breathe",
+  "merge": false,
+  "used_by": ".rg .tkb, .rg .stb",
+  "what": "ticket body breathes"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "tka",
+  "new": "ticket-arrow-spin",
+  "merge": false,
+  "used_by": ".rg .tka",
+  "what": "replay arrow spins then rests"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "fanl",
+  "new": "ticket-fan-left-sway",
+  "merge": false,
+  "used_by": ".rg .tkf.l",
+  "what": "left ticket of the fan sways"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "fanr",
+  "new": "ticket-fan-right-sway",
+  "merge": false,
+  "used_by": ".rg .tkf.r",
+  "what": "right ticket of the fan sways"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "stbeat",
+  "new": "star-beat",
+  "merge": false,
+  "used_by": ".rg .sts, .rg .s1/.s2/.s3, .wh .hub .hstar, home .card .mkst",
+  "what": "star beats: swells and rocks"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "ebl",
+  "new": "gift-lid-hover",
+  "merge": false,
+  "used_by": ".rg .ebl",
+  "what": "empty gift box lid hovers up"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "mothx",
+  "new": "moth-circle",
+  "merge": false,
+  "used_by": ".rg .ebo",
+  "what": "moth flies a loop above the box"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "flap",
+  "new": "moth-wing-flap",
+  "merge": false,
+  "used_by": ".rg .ebm",
+  "what": "moth wing squeezes sideways"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chl",
+  "new": "chest-lid-jump",
+  "merge": false,
+  "used_by": ".rg .chl",
+  "what": "closed chest lid hops and settles"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chb",
+  "new": "chest-body-squash",
+  "merge": false,
+  "used_by": ".rg .chb, .rg .chf",
+  "what": "body squashes when lid jumps"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chc",
+  "new": "chest-crown-toss",
+  "merge": false,
+  "used_by": ".rg .chc",
+  "what": "crown on the lid is tossed and lands"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chg",
+  "new": "chest-glow-flash",
+  "merge": false,
+  "used_by": ".rg .chg",
+  "what": "light flashes when the lid jumps"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chlo",
+  "new": "chest-lid-open-sway",
+  "merge": false,
+  "used_by": ".rg.open .chl",
+  "what": "open lid rocks slightly"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chh",
+  "new": "chest-heap-bounce",
+  "merge": false,
+  "used_by": ".rg.open .chh",
+  "what": "heap bounces up"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chco",
+  "new": "chest-crown-float",
+  "merge": false,
+  "used_by": ".rg.open .chc",
+  "what": "crown floats and rocks"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chgo",
+  "new": "chest-glow-turn",
+  "merge": false,
+  "used_by": ".rg.open .chg",
+  "what": "light turns behind the open chest"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "heap",
+  "new": "coin-heap-squash",
+  "merge": false,
+  "used_by": ".rg .sh1, .rg .sh2, .wh .ped .h1, .h2",
+  "what": "heap squashes slightly"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "cflip",
+  "new": "coin-flip-toss",
+  "merge": false,
+  "used_by": ".rg .sc1",
+  "what": "coin flips up and out"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "clap",
+  "new": "clapper-stick-clap",
+  "merge": false,
+  "used_by": ".rg .vs, .rg .cv .cst",
+  "what": "clapper stick lifts and claps"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "lockw",
+  "new": "padlock-swing",
+  "merge": false,
+  "used_by": ".rg.lock",
+  "what": "padlock swings on its shackle"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "nmpop",
+  "new": "name-pop",
+  "merge": false,
+  "used_by": ".wh .sec > .nm > span",
+  "what": "name letter pops now and then"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "wbulb",
+  "new": "wheel-bulb-dim-out",
+  "merge": false,
+  "used_by": ".wh .bulb b",
+  "what": "wheel bulb starts bright then dims"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "rubyb",
+  "new": "hub-ruby-beat",
+  "merge": false,
+  "used_by": ".wh .hub .ruby",
+  "what": "ruby swells and rocks"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "ptrbob",
+  "new": "pointer-bob",
+  "merge": false,
+  "used_by": ".wh .ptr",
+  "what": "pointer bobs 4px down"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "prb",
+  "new": "pointer-ribbon-sway",
+  "merge": false,
+  "used_by": ".wh .prb",
+  "what": "pointer ribbon rocks and swells"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "pcr",
+  "new": "pointer-crown-rock",
+  "merge": false,
+  "used_by": ".wh .pcr",
+  "what": "pointer crown rocks and hops"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "cflip2",
+  "new": "pedestal-coin-flip-toss",
+  "merge": false,
+  "used_by": ".wh .ped .pc",
+  "what": "coin flips up from pedestal, delayed, bigger arc"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "halo",
+  "new": "halo-pulse",
+  "merge": false,
+  "used_by": ".res .hero .halo",
+  "what": "halo swells and brightens"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "press",
+  "new": "key-press",
+  "merge": false,
+  "used_by": ".watch .k",
+  "what": "a key presses down briefly"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "hotg",
+  "new": "hot-offer-glow-fade",
+  "merge": false,
+  "used_by": ".ofr.hot .glw",
+  "what": "glow dims to 35%"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chs",
+  "new": "seam-light-flare",
+  "merge": false,
+  "used_by": ".rg .chs",
+  "what": "seam light flares when the lid jumps"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chso",
+  "new": "seam-light-open-pulse",
+  "merge": false,
+  "used_by": ".rg.open .chs",
+  "what": "open mouth light pulses"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chk",
+  "new": "padlock-lid-shake",
+  "merge": false,
+  "used_by": ".rg .chk",
+  "what": "padlock shakes when lid jumps"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chkfly",
+  "new": "padlock-fly-off",
+  "merge": false,
+  "used_by": ".rg.open.born .chk, chest .rg.unlk .chk",
+  "what": "padlock flies off when opened"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chr",
+  "new": "chest-ruby-glow",
+  "merge": false,
+  "used_by": ".rg .chr",
+  "what": "ruby light breathes"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chdu",
+  "new": "chest-dust-puff",
+  "merge": false,
+  "used_by": ".rg .chd",
+  "what": "dust puffs at the chest feet"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chyf",
+  "new": "chest-ray-breathe",
+  "merge": false,
+  "used_by": ".rg .chy, .rg.open.born .chy",
+  "what": "light column widens and narrows"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "cvbob",
+  "new": "clapper-bob",
+  "merge": false,
+  "used_by": ".rg .cv",
+  "what": "clapper bobs and rocks"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "ccj",
+  "new": "coin-hop-out",
+  "merge": false,
+  "used_by": ".rg .cc",
+  "what": "coin hops out of heap, spins and lands"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "cpr",
+  "new": "spark-rise",
+  "merge": false,
+  "used_by": ".rg .cp",
+  "what": "spark rises in the light column"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chlin",
+  "new": "chest-lid-throw-in",
+  "merge": false,
+  "used_by": ".rg.open.born .chl",
+  "what": "lid comes up into its place on opening"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chyin",
+  "new": "chest-ray-grow-in",
+  "merge": false,
+  "used_by": ".rg.open.born .chy",
+  "what": "light column grows up from nothing"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "fadein",
+  "new": "fade-in",
+  "merge": false,
+  "used_by": ".rg.open.born .chry",
+  "what": "plain fade in"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chhin",
+  "new": "chest-heap-rise-in",
+  "merge": false,
+  "used_by": ".rg.open.born .chh",
+  "what": "heap rises into the open chest"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "cvin",
+  "new": "clapper-rise-in",
+  "merge": false,
+  "used_by": ".rg.open.born .cv",
+  "what": "clappers pop up from the heap"
+ },
+ {
+  "file": "funnel/funnel.css",
+  "old": "chcin",
+  "new": "chest-crown-toss-in",
+  "merge": false,
+  "used_by": ".rg.open.born .chc",
+  "what": "crown tossed up with a spin and lands"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "cshake",
+  "new": "chest-shake",
+  "merge": false,
+  "used_by": ".drop .cw.shake",
+  "what": "dropped chest shakes before opening"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "fcfloat",
+  "new": "card-art-float",
+  "merge": false,
+  "used_by": ".fc.on .art",
+  "what": "card art floats up and tilts"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "arw",
+  "new": "arrow-nudge-right",
+  "merge": true,
+  "used_by": ".acts2 .for .arw, .nv.r",
+  "what": "arrow nudges 4px right"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "nvl",
+  "new": "arrow-nudge-left",
+  "merge": false,
+  "used_by": ".nv.l",
+  "what": "carousel arrow nudges 4px left"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "nvr",
+  "new": "arrow-nudge-right",
+  "merge": true,
+  "used_by": ".nv.r",
+  "what": "carousel arrow nudges 4px right"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "fcshn",
+  "new": "card-shine-pass",
+  "merge": false,
+  "used_by": ".fc.on .shn, .scr .shn, .k2 .shn",
+  "what": "shine band crosses the card"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "beamf",
+  "new": "beam-sway-front",
+  "merge": false,
+  "used_by": ".beam",
+  "what": "front light cone sways and breathes"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "beamg",
+  "new": "beam-sway-back",
+  "merge": false,
+  "used_by": ".beam.b2",
+  "what": "back light cone sways out of step"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "mtr",
+  "new": "mote-rise",
+  "merge": false,
+  "used_by": ".mt",
+  "what": "mote rises in the beam"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "hsw",
+  "new": "hero-card-sway",
+  "merge": false,
+  "used_by": ".hin",
+  "what": "card turns and floats in 3D"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "chw",
+  "new": "chain-sway",
+  "merge": false,
+  "used_by": ".chn.c1, .chn.c2",
+  "what": "chain bobs 1.5px"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "perf",
+  "new": "film-perforation-scroll",
+  "merge": false,
+  "used_by": ".film::before, .film::after",
+  "what": "film holes scroll"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "frp",
+  "new": "frame-pointer-bob",
+  "merge": false,
+  "used_by": ".fin .fr.on::after",
+  "what": "pointer over the frame bobs down"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "ctsw",
+  "new": "button-shine-pass",
+  "merge": false,
+  "used_by": ".ct .swp::after",
+  "what": "shine crosses the choice button"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "icb",
+  "new": "choice-icon-bob",
+  "merge": false,
+  "used_by": ".ct .ico img",
+  "what": "icon hops and rocks"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "ctp",
+  "new": "choice-glow-pulse",
+  "merge": false,
+  "used_by": ".ct.get",
+  "what": "green glow pulses on the chosen button"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "kfl",
+  "new": "key-spark-rise",
+  "merge": false,
+  "used_by": ".k2 .kfl",
+  "what": "spark rises in the key scene"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "kvb",
+  "new": "key-clapper-bob",
+  "merge": false,
+  "used_by": ".k2 .kv",
+  "what": "clapper in key scene bobs in 3D"
+ },
+ {
+  "file": "funnel/chest.css",
+  "old": "fbob",
+  "new": "fan-card-bob",
+  "merge": false,
+  "used_by": ".fan.live .fcard .v",
+  "what": "clapper in fan card bobs"
+ },
+ {
+  "file": "funnel/home.css",
+  "old": "zz",
+  "new": "sleep-z-rise",
+  "merge": false,
+  "used_by": ".daily .zz",
+  "what": "Z floats up and fades"
+ },
+ {
+  "file": "funnel/wheel.css",
+  "old": "pipon",
+  "new": "pip-pulse",
+  "merge": false,
+  "used_by": ".cnt .pip.on::after",
+  "what": "active pip pulses"
+ }
+]

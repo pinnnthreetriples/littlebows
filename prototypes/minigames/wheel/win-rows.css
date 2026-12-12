@@ -1,0 +1,335 @@
+/* The win window's rows: the quantity chips, the price lines, the close cross, the note and the buttons. */
+.k-discount .pn {
+  padding-bottom: 0;
+}
+.k-discount .orn {
+  margin-bottom: 6px;
+}
+.win .qt {
+  margin-top: 12px;
+  font:
+    700 12px/1 Unbounded,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(var(--violet-2));
+}
+.win .qty {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  margin: 15px 0 6px;
+}
+.win .tot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 40px;
+  margin-top: 6px;
+}
+.win .tot {
+  height: 44px;
+  gap: 4px;
+}
+.win .tot #wold {
+  position: relative;
+  display: block;
+  height: 62px;
+  margin: -9px 6px -9px 0;
+  line-height: 0;
+  transform-origin: 100% 87%;
+  will-change: transform;
+}
+.win .tot #wold .op {
+  display: block;
+}
+.win .tot #wold u {
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: 50%;
+  height: 3px;
+  margin-top: 2px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgb(var(--red-3)), rgb(var(--red-7)) 40%, rgb(var(--red-8)));
+  box-shadow:
+    0 0 0 1.5px rgb(var(--ink-2)),
+    0 0 10px rgb(var(--red-7) / 0.9);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.win .tot #wnew {
+  display: block;
+  height: 58px;
+  margin: -9px 0;
+  line-height: 0;
+}
+.win .tm #wtm {
+  display: inline-flex;
+  height: 50px;
+  margin: -15px 0 -15px 1px;
+  line-height: 0;
+  text-shadow: none;
+}
+.win .tm .tc {
+  position: relative;
+  display: block;
+  height: 50px;
+}
+.win .qc {
+  position: relative;
+  width: 80px;
+  height: 29.83px;
+  margin: 0 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+.win .qc.on {
+  filter: drop-shadow(0 0 8px rgb(var(--gold-5) / 0.85));
+  z-index: 1;
+}
+.win .qc::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: -10px;
+  bottom: -10px;
+}
+.win .wx::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.win .qc > span {
+  line-height: 0;
+}
+.win .qc .lg,
+.win .qc.on .lv {
+  display: none;
+}
+.win .qc.on .lg {
+  display: block;
+}
+.win .wx {
+  position: absolute;
+  right: 10px;
+  top: -306px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  filter: drop-shadow(0 4px 6px rgb(var(--ink-6) / 0.6));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.win .wx i {
+  position: absolute;
+  inset: 0;
+  background: url(../art/cx_base.png) center / contain no-repeat;
+}
+.win .wx i.x {
+  inset: 27%;
+  background-image: url(../art/cx_x.png);
+  filter: drop-shadow(0 2px 1px rgb(var(--ink-5) / 0.6));
+  animation: close-x-flip var(--t-loop11) var(--e-inout) infinite;
+  transition: scale var(--t-short2);
+}
+.win .wx.dn i.x {
+  scale: 0.8;
+}
+.win .nm {
+  height: 54px;
+  margin: -14px 0 -15px;
+  line-height: 0;
+}
+.win .rb .gs {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin: -17px;
+  pointer-events: none;
+}
+.win .rb .g1 {
+  left: 54px;
+  top: 80px;
+}
+.win .rb .g2 {
+  left: 296px;
+  top: 80px;
+}
+.win .pr {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+}
+.win .pr img {
+  width: 28px;
+  filter: drop-shadow(0 2px 3px rgb(var(--ink-6) / 0.7));
+}
+.win .pr em {
+  font:
+    700 11.5px/1 Unbounded,
+    sans-serif;
+  font-style: normal;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgb(var(--violet-2));
+}
+.win .pr #wprice {
+  display: block;
+  height: 58px;
+  margin: -19px 0 -15px -4px;
+  line-height: 0;
+  min-width: 92px;
+  text-align: left;
+}
+.win .ck {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: -6px 0 -6px -4px;
+}
+.win .ck img {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.win .ck u {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgb(var(--green-3));
+  opacity: 0;
+}
+.win .st {
+  display: block;
+}
+.win .ln {
+  font:
+    400 14px/1.45 Manrope,
+    system-ui,
+    sans-serif;
+  color: rgb(var(--violet-1));
+  text-shadow: 0 1px 4px rgb(var(--ink-6) / 0.9);
+}
+.k-empty .ln {
+  font:
+    700 17px/1.4 Unbounded,
+    sans-serif;
+  color: rgb(var(--gold-4));
+}
+.win .pn > .orn + .ln {
+  font-size: 15.5px;
+}
+.win .ln b {
+  font:
+    900 1.2em/1 Unbounded,
+    sans-serif;
+  color: rgb(var(--gold-5));
+  text-shadow: 0 2px 0 rgb(var(--orange-8) / 0.8);
+}
+.win .sn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  background: rgb(var(--green-10) / 0.45);
+  box-shadow: inset 0 0 0 1px rgb(var(--green-3) / 0.35);
+  font:
+    700 12.5px/1.3 Manrope,
+    system-ui,
+    sans-serif;
+  color: rgb(var(--green-2));
+}
+.win .sn {
+  font:
+    700 13px/1.3 Unbounded,
+    sans-serif;
+  letter-spacing: -0.01em;
+  color: rgb(var(--green-2));
+  margin-top: 8px;
+  padding: 7px 14px 7px 8px;
+  transform-origin: 50% 50%;
+}
+.win .acts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.win .acts .wb {
+  margin: 0;
+}
+.wb {
+  position: relative;
+  border: 0;
+  padding: 0;
+  margin: 3px 0;
+  width: 198px;
+  aspect-ratio: 700 / 261;
+  background: center / contain no-repeat;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+.wb .face {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 24%;
+  bottom: 26%;
+  border-radius: 999px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wb .face em {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(100deg, rgb(var(--white) / 0) 0, rgb(var(--white) / 0.55) 50%, rgb(var(--white) / 0) 100%);
+  transform: translateX(-140%) skewX(-18deg);
+  animation: face-glint-sweep var(--t-loop8) var(--e-inout) 1.6s infinite;
+}
+@keyframes face-glint-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  28%,
+  100% {
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+.wb > span {
+  position: relative;
+  display: block;
+  margin-top: 0;
+  line-height: 0;
+  text-align: center;
+}
+.wb > span.cst {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.wb > span.cst img {
+  width: 24px;
+  margin-top: -3px;
+  filter: drop-shadow(0 2px 1px rgb(var(--green-11) / 0.7));
+  animation: hud-star-wobble var(--t-loop5) var(--e-inout) infinite;
+}

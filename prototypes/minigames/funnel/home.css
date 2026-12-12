@@ -1,0 +1,217 @@
+.card {
+  position: relative;
+  flex: none;
+  display: grid;
+  gap: 8px;
+  border-width: 16px;
+  border-image-width: 16px;
+  filter: drop-shadow(0 5px 5px rgb(var(--ink-5) / 0.45));
+}
+.card .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+}
+.card .hd .ic {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0 0 -6px -2px;
+}
+.card .hd .ttl {
+  flex: 1;
+  justify-content: flex-start;
+  height: 30px;
+  min-width: 0;
+}
+.card .hd .val {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+}
+.card .hd .val img {
+  width: 20px;
+  animation: sparkle-pulse var(--t-loop5) var(--e-inout) infinite;
+}
+.card .ft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 16px;
+}
+.card .ft span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.card .ft .n {
+  height: 20px;
+}
+.card .mkst {
+  left: -15px;
+  top: -16px;
+  width: 30px;
+  animation: star-beat var(--t-loop2) var(--e-inout) infinite;
+  filter: drop-shadow(0 2px 2px rgb(var(--ink-4) / 0.6));
+}
+.livec {
+  position: relative;
+  height: 26px;
+  border-width: 13px;
+  display: flex;
+  align-items: center;
+  animation: breathe var(--t-loop1) var(--e-inout) infinite;
+}
+.livec .in {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  margin: -13px -4px;
+}
+.livec .dot {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  margin-left: -6px;
+  background: url(../art/bulb_off.png) center / contain no-repeat;
+}
+.livec .dot::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  background: url(../art/bulb_on.png) center / contain no-repeat;
+  animation: lamp-blink var(--t-xlong3) var(--e-inout) infinite;
+}
+.card.live .bar .fill .fw::before {
+  animation-duration: var(--t-long2);
+}
+.card.live .hd .ic {
+  animation: pulse var(--t-xlong4) var(--e-inout) infinite;
+}
+/* daily spin: the real wheel (the main prototype's page) lives in the card */
+.daily {
+  flex: 1 1 0;
+  min-height: 190px;
+  max-height: 330px;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.daily .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  height: 100%;
+}
+.daily .wbox {
+  position: relative;
+  flex: none;
+  height: 100%;
+  max-width: 42%;
+  aspect-ratio: 1;
+}
+.daily .wbox .halo {
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--gold-3) / 0.75) 0, rgb(var(--gold-6) / 0.38) 34%, rgb(var(--red-2) / 0) 66%);
+  animation: breathe var(--t-loop8) var(--e-inout) infinite;
+}
+.daily .wwin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 390px;
+  height: 420px;
+  margin: -212px 0 0 -195px;
+  overflow: hidden;
+  transition: filter var(--t-long1);
+}
+.daily iframe {
+  position: absolute;
+  left: 0;
+  top: -34px;
+  width: 390px;
+  height: 700px;
+  border: 0;
+  pointer-events: none;
+}
+.daily.wait .wwin {
+  filter: grayscale(0.75) brightness(0.62);
+}
+.daily.wait .wbox .halo {
+  opacity: 0.2;
+  animation: none;
+}
+.daily .zz {
+  position: absolute;
+  right: 2%;
+  top: 0;
+  display: none;
+  animation: sleep-z-rise var(--t-loop6) var(--e-inout) infinite;
+}
+.daily.wait .zz {
+  display: block;
+}
+@keyframes sleep-z-rise {
+  0% {
+    transform: translate(-8px, 10px) scale(0.6);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(8px, -14px) scale(1.1);
+    opacity: 0;
+  }
+}
+.daily .txt {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: clamp(2px, 1dvh, 8px);
+}
+.daily .txt .t1,
+.daily .txt .t2 {
+  height: 26px;
+}
+.daily .badge {
+  position: relative;
+  height: 30px;
+  border-width: 15px;
+  display: flex;
+  align-items: center;
+  animation: breathe var(--t-loop4) var(--e-inout) infinite;
+}
+.daily .badge .in {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  margin: -15px -4px;
+}
+.daily .tcap {
+  position: relative;
+  height: 40px;
+  border-width: 20px;
+  --h: 40px;
+}
+.daily .tcap .in {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  margin: -20px -8px;
+}
+.daily .tcap .tm {
+  height: 26px;
+  min-width: 84px;
+}
+.daily .cta {
+  width: min(100%, 250px);
+  margin: 2px auto -10px;
+}
