@@ -1,4 +1,5 @@
 import { color, D, E } from "../ds/tokens.js";
+import { scales } from "./scales.js";
 import { makeText } from "../ds/text.js";
 import { makeRibbon } from "../ds/ribbon.js";
 import { layerBtn, pressable } from "../ds/fx.js";
@@ -117,15 +118,7 @@ if (MOVE && !STILL) {
 function state() {
   put($("#balnum"), String(S.balance), "gold", { tone: { size: 19, sw: 3.5, depth: 3 } });
   put($("#starnum"), String(S.stars ?? 15), "gold", { tone: { size: 19, sw: 3.5, depth: 3 } });
-  if (!$("#mSuperT").firstChild) {
-    const tn = (size) => ({ tone: { size, sw: Math.max(2.2, size * 0.1 + 1.4), depth: Math.max(1.5, Math.round(size * 0.1)) } });
-    put($("#mSuperT"), "СУПЕР-ПРИЗ", "gold", tn(16));
-    put($("#mSuperV"), "20/200", "gold", tn(15));
-    put($("#mFullT"), "ПОЛНЫЙ ДОСТУП", "gold", tn(14));
-    put($("#mFullV"), "900", "gold", tn(15));
-    put($("#mFullA"), "240", "btnGreen", tn(13));
-    put($("#mFullB"), "660", "gold", tn(13));
-  }
+  scales(put, ON ? S.stars : null);
   const b = $("#heroBadge"),
     free = S.free;
   // no try left but the wallet covers a spin: the wheel is still open, the spin costs stars
