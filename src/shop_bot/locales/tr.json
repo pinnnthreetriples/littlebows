@@ -295,6 +295,13 @@
     "🌐 Веб-версия": "🌐 Web sürümü",
     "📨 Отправлено вам в Telegram": "📨 Telegram'da sana gönderildi",
     "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "Bu Telegram'da açılır. Aşağıdaki düğmeye dokun: sitede yaptığın her şey oraya taşınır.",
-    "📲 Открыть в Telegram": "📲 Telegram'da aç"
+    "📲 Открыть в Telegram": "📲 Telegram'da aç",
+    "ВИДЕО": "VİDEO",
+    "{stars} Stars за видео · без повторов": "Video başına {stars} Stars · tekrar yok",
+    "Выдача сразу после оплаты": "Ödemeden hemen sonra teslim",
+    "Купили сегодня": "Bugün satın alınan",
+    "видео": "video",
+    "В наличии": "Stokta",
+    "Купили за месяц": "Bu ay satın alınan"
   }
 }

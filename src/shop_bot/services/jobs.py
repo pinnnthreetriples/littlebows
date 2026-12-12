@@ -20,6 +20,7 @@ from shop_bot.services.premium_draft import backfill as backfill_drafts
 from shop_bot.services.premium_hold import release_expired
 from shop_bot.services.repeat import start_due as start_repeats
 from shop_bot.services.stars_paid import settle_stars
+from shop_bot.services.video_card import warm as warm_video_card
 from shop_bot.services.video_delivery import alert as alert_deliveries
 from shop_bot.services.video_delivery import run as send_videos
 
@@ -111,6 +112,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await run_pings(uow, bot, config)
         await send_reminders(uow, bot, config)
         await start_repeats(uow, bot, maker, config)
+        await warm_video_card(uow, bot, config)
 
 
 async def run_forever(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:

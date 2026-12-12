@@ -1,5 +1,5 @@
-"""«🎬 Видео»: «Купили за месяц» and «В наличии» are typed in by the owner and shown to buyers on
-the regular videos screen; a number not set shows no line."""
+"""«🎬 Видео»: «Купили сегодня», «Купили за месяц» and «В наличии» are typed in by the owner and
+shown to buyers on the regular videos screen; a number not set shows no line."""
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -67,3 +67,15 @@ async def test_cancel_leaves_the_number_as_it_was(
     await admin.press("Отмена")
     assert admin.text().startswith("🎬 Видео\n")
     assert await _setting(sessionmaker, "video_bought_month") == ""
+
+
+async def test_the_owner_types_the_videos_bought_today(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await admin.say("/admin")
+    await admin.press("🎬 Видео")
+    assert "🔥 Купили сегодня: не задано" in admin.buttons()
+    await admin.press("🔥 Купили сегодня")
+    await admin.say("14")
+    assert "🔥 Купили сегодня: 14" in admin.buttons()
+    assert await _setting(sessionmaker, "video_bought_today") == "14"

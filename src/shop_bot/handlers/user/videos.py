@@ -16,6 +16,7 @@ from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.samples import page_url
 from shop_bot.services.screens import admin_row, compose, rebind
+from shop_bot.services.video_card import with_card
 from shop_bot.services.video_counts import regular_body
 from shop_bot.services.videos import CONFIRM, SOURCE, terms
 
@@ -96,7 +97,7 @@ async def _regular(ctx: Ctx) -> Rendered:
         hide=await _no_samples(ctx),
         admin_rows=await _admin_rows(ctx) if ctx.edit_mode else None,
     )
-    return _open_samples(ctx, rendered)
+    return await with_card(ctx.uow, _open_samples(ctx, rendered))
 
 
 async def _admin_rows(ctx: Ctx) -> Rows:

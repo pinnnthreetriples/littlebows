@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.discord_users import DiscordUserRepo
 from shop_bot.repos.discounts import DiscountRepo
+from shop_bot.repos.drawn import DrawnFileRepo
 from shop_bot.repos.funnel import FunnelRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
 from shop_bot.repos.game_streak import GameStreakRepo
@@ -70,6 +71,7 @@ class Uow:
         self.tariffs = TariffRepo(session)
         self.premium = PremiumRepo(session)
         self.visits = VisitsRepo(session)
+        self.drawn = DrawnFileRepo(session)
         self.web_chat = WebChatRepo(session)
         self._after_commit: list[Callable[[], None]] = []
 

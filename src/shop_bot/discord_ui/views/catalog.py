@@ -23,6 +23,7 @@ from shop_bot.services.pricing import usd
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 from shop_bot.services.screens import compose, rebind
 from shop_bot.services.tariff_texts import name_of
+from shop_bot.services.video_card import with_card
 from shop_bot.services.video_counts import regular_body
 from shop_bot.webapp.discord_login import login_url
 
@@ -76,7 +77,7 @@ async def videos_view(ctx: Ctx) -> Reply:
         slots={"video_options": _pairs(buttons)},
         hide=frozenset({"sys:samples"}),  # the samples are watched in the Telegram Mini App
     )
-    return _home(rendered)
+    return _home(await with_card(ctx.uow, rendered))
 
 
 @dview("videos_premium", "premium_empty", "premium_list", "premium_card", "premium_buy")

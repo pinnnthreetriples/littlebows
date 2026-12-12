@@ -46,14 +46,18 @@ def render(card: Card) -> bytes:
     if tall > MAX_HEIGHT:
         raise ValueError(f"the card is {tall} px tall, Telegram takes {MAX_HEIGHT}")
     image = p.page(WIDTH, tall)
-    _head(ImageDraw.Draw(image), card)
+    head(ImageDraw.Draw(image), card.badge, card.heading, card.subtitle)
     top = PAD + HEAD
     for block in card.blocks:
         _block(image, block, top)
         top += _block_height(block) + GAP
+    return encode(image)
+
+
+def encode(image: Image.Image) -> bytes:
+    """The picture as PNG bytes. Fast zlib: smooth gradients compress poorly, and the default
+    level is 4x slower for a file Telegram recompresses anyway."""
     out = io.BytesIO()
-    # Fast zlib: smooth gradients compress poorly, and the default level is 4x slower for a
-    # file Telegram recompresses anyway.
     image.convert("RGB").save(out, "PNG", compress_level=1)
     return out.getvalue()
 
@@ -70,23 +74,22 @@ def _block(image: Image.Image, block: Block, top: int) -> None:
             bars.rank(image, block, top)
 
 
-def _head(draw: Draw, card: Card) -> None:
-    """`.logo` with its gold `i` pill, then `.h1` and `.sub`."""
+def head(draw: Draw, badge: str, heading: str, subtitle: str) -> None:
+    """`.logo` with its gold `i` pill holding `badge`, then `.h1` and `.sub`: the top `HEAD` css
+    px of every card."""
     x, y = p.px(PAD), p.px(PAD)
     logo = p.font("unbounded-bold", 15)
     draw.text((x, y), "LittleBows", font=logo, fill=p.T1)
     pill_x = x + int(logo.getlength("LittleBows")) + p.px(8)
-    badge = p.font("manrope-extrabold", 11)
-    width = int(badge.getlength(card.badge)) + p.px(16)
+    small = p.font("manrope-extrabold", 11)
+    width = int(small.getlength(badge)) + p.px(16)
     draw.rounded_rectangle((pill_x, y, pill_x + width, y + p.px(20)), p.px(10), fill=p.GOLD)
-    draw.text(
-        (pill_x + width // 2, y + p.px(10)), card.badge, font=badge, fill=p.GOLD_INK, anchor="mm"
-    )
+    draw.text((pill_x + width // 2, y + p.px(10)), badge, font=small, fill=p.GOLD_INK, anchor="mm")
     room = WIDTH - 2 * x
-    heading = p.fit(card.heading, "unbounded-bold", 26, room)
-    draw.text((x, p.px(PAD + 40)), card.heading, font=heading, fill=p.T1)
-    subtitle = p.fit(card.subtitle, "manrope-semibold", 14, room)
-    draw.text((x, p.px(PAD + 80)), card.subtitle, font=subtitle, fill=p.T3)
+    big = p.fit(heading, "unbounded-bold", 26, room)
+    draw.text((x, p.px(PAD + 40)), heading, font=big, fill=p.T1)
+    sub = p.fit(subtitle, "manrope-semibold", 14, room)
+    draw.text((x, p.px(PAD + 80)), subtitle, font=sub, fill=p.T3)
 
 
 def _hero(image: Image.Image, tile: Tile, top: int) -> None:

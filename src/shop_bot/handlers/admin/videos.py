@@ -15,7 +15,11 @@ from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.video_counts import values
 
 # The owner's numbers on the regular videos screen (services/video_counts.py), one row each.
-COUNT_LABELS = {"bought": "🛒 Купили за месяц", "stock": "🗃 В наличии"}
+COUNT_LABELS = {
+    "today": "🔥 Купили сегодня",
+    "bought": "🛒 Купили за месяц",
+    "stock": "🗃 В наличии",
+}
 
 
 def _state(channel: str) -> str:

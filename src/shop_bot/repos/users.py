@@ -45,6 +45,11 @@ class UserRepo:
         stmt = select(User.id).where(User.blocked.is_(False), User.banned.is_(False))
         return list((await self.session.scalars(stmt)).all())
 
+    async def languages(self) -> set[str]:
+        """The languages the users chose."""
+        stmt = select(User.lang).where(User.lang.is_not(None)).distinct()
+        return {lang for lang in (await self.session.scalars(stmt)).all() if lang}
+
     async def audience_langs(self) -> list[tuple[int, str | None]]:
         """Who a broadcast reaches, with the language each one chose (None: not chosen)."""
         stmt = select(User.id, User.lang).where(User.blocked.is_(False), User.banned.is_(False))

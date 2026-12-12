@@ -1,6 +1,7 @@
-"""«Купили за месяц» and «В наличии» on the regular videos screen: numbers the owner types in the
-admin (nothing counts them). The screen's own text holds {bought} and {stock}; a line whose number
-is not set is left out whole, so the buyer never sees a zero or an empty value."""
+"""«Купили сегодня», «Купили за месяц» and «В наличии» on the regular videos screen: numbers the
+owner types in the admin (nothing counts them). The screen's own text may hold {today}, {bought}
+and {stock}; a line whose number is not set is left out whole, so the buyer never sees a zero or
+an empty value. The same numbers are on the screen's picture (services/video_card.py)."""
 
 import re
 
@@ -12,8 +13,8 @@ from shop_bot.services.i18n import screen_body
 
 SCREEN = "videos_regular"
 # Placeholder in the screen text -> the setting with its number ("" while not set).
-KEYS = {"bought": "video_bought_month", "stock": "video_in_stock"}
-PLACEHOLDER = re.compile(r"\{(bought|stock)\}")
+KEYS = {"today": "video_bought_today", "bought": "video_bought_month", "stock": "video_in_stock"}
+PLACEHOLDER = re.compile(r"\{(today|bought|stock)\}")
 Body = tuple[str, list[MessageEntity]]
 Edit = tuple[int, int, str]  # (start, end, replacement) in the text, in characters
 

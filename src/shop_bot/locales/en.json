@@ -295,6 +295,13 @@
     "🌐 Веб-версия": "🌐 Web version",
     "📨 Отправлено вам в Telegram": "📨 Sent to you in Telegram",
     "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "This opens in Telegram. Tap the button below: everything you did on the site moves there.",
-    "📲 Открыть в Telegram": "📲 Open in Telegram"
+    "📲 Открыть в Telegram": "📲 Open in Telegram",
+    "ВИДЕО": "VIDEOS",
+    "{stars} Stars за видео · без повторов": "{stars} Stars per video · no repeats",
+    "Выдача сразу после оплаты": "Delivered right after payment",
+    "Купили сегодня": "Bought today",
+    "видео": "videos",
+    "В наличии": "In stock",
+    "Купили за месяц": "Bought this month"
   }
 }
