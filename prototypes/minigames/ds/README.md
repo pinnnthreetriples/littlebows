@@ -78,6 +78,10 @@ their component.
 6. an inline `<style>` or inline module in a page;
 7. junk: backups, copies, debug hooks on `window` (tests may use the single handle `window.lbTest`);
 8. a script line over 200 characters or a file over 500 lines.
+9. anything unused: an animation nobody plays, an export nobody imports, a script or style file nobody loads.
+
+Dead style rules are found by running the screens, not by reading: `_tools/covrun.sh` records which rules ever match in every
+state of every screen, `python dstool/prune.py "<files>" --show` lists the ones that never did. Run it after removing a feature.
 
 Formatting is Prettier's (`.prettierrc.json`): `npx prettier@3.3.3 --write .`
 

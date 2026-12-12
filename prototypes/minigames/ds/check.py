@@ -103,6 +103,27 @@ for f in css_files + js_files + pages:
     for i, l in enumerate(ls_, 1):
         if len(l) > 200 and f.endswith(".js"): err(8, f, i, f"line of {len(l)} characters")
 
+# rule 9: nothing unused — an animation nobody plays, an export nobody imports, a script or style file nobody loads
+_skip = ("report/", "plan/", "redesign/", "snd-demo/", "_tools/", "gsap.min.js")
+_css = {f: io.open(f, encoding="utf-8").read() for f in glob.glob("**/*.css", recursive=True)}
+_js = {f.replace("\\", "/"): io.open(f, encoding="utf-8").read() for f in glob.glob("**/*.js", recursive=True) if not any(x in f.replace("\\", "/") for x in _skip)}
+_html = "".join(io.open(f, encoding="utf-8").read() for f in glob.glob("**/*.html", recursive=True))
+_allcss, _alljs = "".join(_css.values()), "".join(_js.values())
+for f, t in _css.items():
+    for m in re.finditer(r"@keyframes ([\w-]+)", t):
+        n = m.group(1)
+        if len(re.findall(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", _allcss)) < 2 and n not in _alljs:
+            err(9, f.replace("\\", "/"), t[: m.start()].count("\n") + 1, f"@keyframes {n} is never played")
+for f, t in _js.items():
+    for m in re.finditer(r"^export (?:const|let|function|class) ([\w$]+)", t, re.M):
+        n = m.group(1)
+        if len(re.findall(r"(?<![\w$.])" + re.escape(n) + r"(?![\w$])", _alljs + _html)) < 2:
+            err(9, f, t[: m.start()].count("\n") + 1, f"export {n} is never used")
+for f in list(_css) + list(_js):
+    f = f.replace("\\", "/")
+    if any(x in f for x in _skip) or "styleguide" in f: continue
+    if os.path.basename(f) not in _allcss + _alljs + _html: err(9, f, 1, "nobody loads this file")
+
 by = {}
 for r, f, l, m in errors: by.setdefault(r, []).append((f, l, m))
 quiet = "--summary" in sys.argv
