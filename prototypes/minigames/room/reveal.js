@@ -281,4 +281,9 @@ export function reveal({ a, from, put, onDone }) {
   const portal = makePortal(a);
   document.body.appendChild(portal.el);
   portal.enter(tl, "open+=0.3", (left + hole.x) * k, hole.y * k);
+  // once the passage covers the scene, the scene under it is put away so the phone draws the passage alone
+  tl.add(() => {
+    gsap.killTweensOf([beams, beams2, rune, q(".turn"), q(".m1"), q(".m2")]);
+    st.style.display = "none";
+  }, "open+=1.5");
 }

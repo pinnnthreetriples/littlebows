@@ -5,7 +5,8 @@ import { D, E } from "../ds/tokens.js";
 import { gsap } from "../ds/env.js";
 
 const CS = 8, // how many times the light is grown from its drawn size
-  SW = 4; // and the rays
+  SW = 4, // and the rays
+  N = 12; // stars in flight at once: few, so a phone keeps its pace
 
 /** a = the path to the art folder. Returns the passage: its element, enter() for the door's side, leave() for the room's. */
 export function makePortal(a) {
@@ -15,12 +16,12 @@ export function makePortal(a) {
     diag = Math.hypot(W, H),
     mid = { x: W / 2, y: H * 0.46 };
   let stars = "";
-  for (let i = 0; i < 22; i++) stars += `<img src="${a}fx_star.png" alt="">`;
+  for (let i = 0; i < N; i++) stars += `<img src="${a}fx_star.png" alt="">`;
   el.className = "ptl";
   // the light and the rays are drawn small and grown by scale: drawn at full size they would be layers larger than a phone can hold
   el.style.setProperty("--s", `${Math.ceil((diag * 3.6) / CS)}px`);
   el.style.setProperty("--w", `${Math.ceil((diag * 2.2) / SW)}px`);
-  el.innerHTML = `<i class="core"></i><i class="swirl"></i><div class="hoops"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="streaks">${stars}</div>`;
+  el.innerHTML = `<i class="core"></i><i class="swirl"></i><div class="hoops"><i></i><i></i><i></i><i></i></div><div class="streaks">${stars}</div>`;
   const core = el.firstChild,
     swirl = el.children[1],
     hoops = el.children[2],
@@ -33,14 +34,14 @@ export function makePortal(a) {
     [...hoops.children].forEach((h, i) =>
       loops.push(
         gsap
-          .timeline({ repeat: -1, delay: i * 0.17 })
+          .timeline({ repeat: -1, delay: i * 0.3 })
           .fromTo(h, { scale: 0.05 }, { scale: (diag / 200) * 1.25, duration: D.loop1, ease: E.linear }, 0)
           .fromTo(h, { opacity: 0 }, { opacity: 1, duration: D.medium3, ease: E.out }, 0)
           .to(h, { opacity: 0, duration: D.medium2, ease: E.in }, D.loop1 - D.medium2),
       ),
     );
     [...streaks.children].forEach((s, i) => {
-      const an = (i / 22) * 6.283 + Math.random() * 0.2,
+      const an = (i / N) * 6.283 + Math.random() * 0.2,
         R = diag * (0.45 + Math.random() * 0.2);
       loops.push(
         gsap

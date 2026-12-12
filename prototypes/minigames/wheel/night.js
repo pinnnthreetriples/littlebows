@@ -108,7 +108,8 @@ function back() {
   document.body.appendChild(b);
 }
 // the player has come through the door (?arrive): the passage of light that ended the door's scene is here from the first
-// frame; once the room is ready the light sinks into the heart of the wheel and the room lands around it
+// frame; once the room is ready the light sinks into the heart of the wheel and the room shows around it.
+// The stage itself is never moved here: its place and size on a phone are its own transform
 function arrive() {
   const root = document.documentElement,
     portal = makePortal("art/"),
@@ -118,14 +119,15 @@ function arrive() {
   const land = () => {
     const r = document.getElementById("wrap").getBoundingClientRect();
     sink(r.left + r.width / 2, r.top + r.height / 2);
-    gsap.from(stageEl, { scale: 1.22, duration: D.xlong4, ease: E.out, clearProps: "transform" });
     gsap.from(".hud, .ntback", { opacity: 0, duration: D.long1, delay: 0.9, stagger: 0.08, clearProps: "opacity" });
   };
-  if (root.classList.contains("ready")) return land();
+  // the room draws its first frames under the light; only then does the light let go, so the two never fight for the phone
+  const soon = () => gsap.delayedCall(0.25, land);
+  if (root.classList.contains("ready")) return soon();
   const seen = new MutationObserver(() => {
     if (!root.classList.contains("ready")) return;
     seen.disconnect();
-    land();
+    soon();
   });
   seen.observe(root, { attributes: true, attributeFilter: ["class"] });
 }

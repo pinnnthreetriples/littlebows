@@ -46,6 +46,7 @@ function enter() {
     .fromTo(door.querySelector(".dhole i"), { scale: 1 }, { scale: 2.6, opacity: 1, duration: D.medium3, ease: E.out }, 0.3);
   swing(tl, door, 0.45).to(door, { scale: k * 4.4, opacity: 0, duration: D.xlong1, ease: E.in }, "open+=0.4");
   portal.enter(tl, "open+=0.25", innerWidth / 2, innerHeight * 0.5 + 30 * k);
+  tl.add(() => (go.style.display = "none"), "open+=1.45");
 }
 // no key: the door is tried, it shakes, and the sheet says where keys come from
 function knock() {
