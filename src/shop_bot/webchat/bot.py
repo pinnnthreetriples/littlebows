@@ -27,6 +27,7 @@ from aiogram.methods import (
     CopyMessages,
     DeleteMessage,
     DeleteMessages,
+    EditMessageMedia,
     ForwardMessage,
     ForwardMessages,
     SendAnimation,
@@ -53,6 +54,7 @@ from shop_bot.webchat.calls import pay_call, pays_in_telegram, relinked, waiting
 from shop_bot.webchat.chat import WebChat
 from shop_bot.webchat.edits import EDITS
 from shop_bot.webchat.files import ref_of
+from shop_bot.webchat.slot import as_send
 from shop_bot.webchat.updates import CALLBACK_PREFIX
 
 SENT_TO_TELEGRAM = mark("📨 Отправлено вам в Telegram")
@@ -141,10 +143,26 @@ class WebSession(BaseSession):
         if _elsewhere(local):
             video = bool(getattr(local, "protect_content", None))
             return await self._to_telegram(bot, user_id, method, timeout, video)
+        if isinstance(local, EditMessageMedia):
+            moved = await self._video_into_text(bot, user_id, local, timeout)
+            if moved is not None:
+                return moved
         edit = EDITS.get(type(local))
         if edit is not None:
             return await edit(self.chat, user_id, local)
         return await self._own(user_id, local)
+
+    async def _video_into_text(
+        self, bot: Bot, user_id: int, method: EditMessageMedia, timeout: int | None
+    ) -> Any:
+        """A video put into a text message on the page goes to Telegram (slot.py)."""
+        body = await self.chat.store.get(user_id, method.message_id or 0)
+        send = as_send(method)
+        if body is None or body.get("media") or send is None:
+            return None
+        shown = await self._to_telegram(bot, user_id, send, timeout, video=True)
+        await self.chat.delete(user_id, method.message_id or 0)
+        return shown
 
     async def _answer(
         self, bot: Bot, user_id: int, method: AnswerCallbackQuery, timeout: int | None
