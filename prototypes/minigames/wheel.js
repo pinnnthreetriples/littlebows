@@ -13,6 +13,7 @@ import { chestDrop, opener, lead } from "./wheel/chest.js";
 import { setupTapHint, setupSwipe } from "./wheel/hints.js";
 import { setupInput } from "./wheel/input.js";
 import { tick } from "./wheel/tick.js";
+import "./wheel/night.js";
 
 setupInput();
 setBtn("КРУТИТЬ", "idle");

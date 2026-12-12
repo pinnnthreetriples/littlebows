@@ -1,5 +1,6 @@
 /* The wheel page's styles, one file per component in wheel/. The order is the cascade: keep it. */
 @import "wheel/stage.css";
+@import "wheel/night.css";
 @import "wheel/swipe.css";
 @import "wheel/go.css";
 @import "wheel/bar.css";

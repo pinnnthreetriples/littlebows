@@ -34,6 +34,10 @@
   --ink-5: 40 0 70; --ink-6: 20 0 40;
   /* blue sectors and video cards */
   --blue-1: 90 82 132; --blue-2: 11 61 140; --blue-3: 6 34 79; --blue-4: 28 24 54;
+  /* the secret room: the night sky from its glow (1) down to the dark above (5), and the cold magic light */
+  --night-1: 183 138 255; --night-2: 120 39 188; --night-3: 53 21 120; --night-4: 25 16 82;
+  --night-5: 9 7 43;
+  --cyan-1: 200 247 255; --cyan-2: 99 233 255;
   /* go, success, the main button */
   --green-1: 243 255 233; --green-2: 185 255 210; --green-3: 120 255 170; --green-4: 120 255 140;
   --green-5: 80 230 140; --green-6: 53 217 122; --green-7: 24 184 102; --green-8: 11 154 71;

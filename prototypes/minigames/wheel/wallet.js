@@ -3,7 +3,7 @@
 import { D, E } from "../ds/tokens.js";
 import { gsap, Q, REDUCED } from "../ds/env.js";
 import { motion } from "../ds/motion.js";
-import { SET, resOf } from "./config.js";
+import { SET, NIGHT, resOf } from "./config.js";
 import { S, go, stageEl, TX } from "./state.js";
 
 const COST = 20;
@@ -11,7 +11,7 @@ export const WAL = { tries: +(Q.get("tr") ?? 2), stars: +(Q.get("bal") ?? 15) },
   PAID = () => SET !== "star" && WAL.tries <= 0;
 export const hudEl = document.createElement("div");
 hudEl.className = "hud";
-const ticket = SET === "star" ? "tks_body" : "tk_body";
+const ticket = NIGHT ? "nt_key" : SET === "star" ? "tks_body" : "tk_body";
 hudEl.innerHTML =
   `<span class="hc"><img class="tk" src="art/${ticket}.png" alt=""><b id="hTr"></b></span>` +
   `<span class="hc"><img class="st" src="art/rb_star.png" alt=""><b id="hSt"></b></span>`;

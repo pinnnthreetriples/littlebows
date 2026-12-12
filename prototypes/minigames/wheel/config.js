@@ -19,6 +19,8 @@ export const COL = [0, 1, 2, 3, 4, 5, 0, 2];
 // THE SET OF SECTORS: default = the shop wheel; ?set=reg = the newcomer's wheel (tries, a star try, the chest); ?set=star = the star wheel.
 // r = which rig draws the prize (rigs.js). Sectors carry only a rig and a number, never a word.
 export const SET = Q.get("set") || "";
+// ?night: the star wheel stands in the secret room (night sky, the pass key instead of the ticket, the way back to the home)
+export const NIGHT = Q.has("night");
 const TK1 = { kind: "ticket", num: "×1", r: 5 },
   MISS = { kind: "empty", num: "", r: 3 },
   CHEST = { kind: "chest", num: "", r: 7 },

@@ -19,7 +19,9 @@ const TRACKS = [
   { f: "m16", name: "Закатный хаус", len: 80.001 },
   { f: "music", name: "Фанк (прошлый)", len: 93.376 },
 ];
-let cur = Math.max(0, Math.min(TRACKS.length - 1, +(localStorage.getItem("sndTrack") ?? 0) || 0));
+// the secret room has its own music: the fairy-tale orchestra
+const NIGHT = new URLSearchParams(location.search).has("night");
+let cur = NIGHT ? 3 : Math.max(0, Math.min(TRACKS.length - 1, +(localStorage.getItem("sndTrack") ?? 0) || 0));
 let trackGain = null, paused = localStorage.getItem("sndMusicOff") === "1", startedAt = 0, resumeAt = 0;
 const MUSIC_GAIN = .8;
 // how long each win holds the music down (s)
@@ -163,7 +165,7 @@ function label() {
 // Hidden entirely while a win screen is open or the wheel is spinning/zoomed, so it never covers the game.
 function picker() {
   const wrap = document.createElement("div");
-  wrap.style.cssText = "position:fixed;left:10px;top:10px;z-index:9999;display:flex;flex-direction:column;align-items:flex-start;gap:6px;transition:opacity .2s";
+  wrap.style.cssText = `position:fixed;left:10px;top:${NIGHT ? 58 : 10}px;z-index:9999;display:flex;flex-direction:column;align-items:flex-start;gap:6px;transition:opacity .2s`;
   const round = `border:0;border-radius:50%;background:linear-gradient(${color("gold-6")},${color("gold-10")});color:${color("orange-9")};font:800 15px system-ui;box-shadow:0 3px 10px ${color("black", .35)}`;
   const fab = document.createElement("button"); fab.textContent = "♪"; fab.title = "Выбор музыки"; fab.style.cssText = `width:36px;height:36px;${round};opacity:.85`;
   const panel = document.createElement("div");

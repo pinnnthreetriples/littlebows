@@ -1,0 +1,241 @@
+/* The secret room: the star wheel under a night sky. Only what the night changes around the wheel lives here: the backdrop,
+   the colour of the light behind the wheel, and the sky's own things (moon, clouds, constellations, stars, the way back). */
+html.night,
+html.night body {
+  background: rgb(var(--night-5));
+}
+html.night .screen::before {
+  background-color: rgb(var(--night-5));
+  background-image: url(../art/nt_sky.jpg);
+  filter: none;
+}
+/* the light behind the wheel turns from sun to galaxy */
+html.night .burst .glow {
+  background: radial-gradient(
+    circle,
+    rgb(var(--cyan-1) / 0.85) 0,
+    rgb(var(--night-1) / 0.5) 16%,
+    rgb(var(--night-2) / 0.22) 36%,
+    rgb(var(--night-2) / 0) 56%
+  );
+}
+html.night .burst .rays {
+  background: repeating-conic-gradient(rgb(var(--night-1) / 0.42) 0 6deg, rgb(var(--night-1) / 0) 6deg 18deg);
+}
+html.night .haze {
+  background: radial-gradient(ellipse at 50% 58%, rgb(var(--cyan-1) / 0.9) 0, rgb(var(--night-1) / 0.5) 34%, rgb(var(--night-2) / 0) 68%);
+}
+
+/* the sky's layer: as wide and as tall as the screen, behind the wheel */
+.nt {
+  position: absolute;
+  left: calc(var(--px, 0px) * -1);
+  right: calc(var(--px, 0px) * -1);
+  top: calc(var(--py, 0px) * -1);
+  bottom: calc(var(--py, 0px) * -1);
+  pointer-events: none;
+  overflow: hidden;
+}
+.nt.front {
+  overflow: visible;
+}
+.nt > * {
+  position: absolute;
+}
+/* stars: each a glint with its own size, place and beat */
+.nt .tw {
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2);
+  background: url(../art/fx_glint.png) center / contain no-repeat;
+  animation: night-twinkle var(--d) var(--e-inout) infinite;
+  animation-delay: var(--dl);
+}
+.nt .tw {
+  --d: var(--t-loop3);
+}
+.nt .tw:nth-child(3n) {
+  --d: var(--t-loop6);
+}
+.nt .tw:nth-child(4n + 1) {
+  --d: var(--t-loop8);
+}
+.nt .tw:nth-child(5n + 2) {
+  --d: var(--t-loop1);
+}
+@keyframes night-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(40deg);
+  }
+}
+/* the moon: a halo that breathes, the crescent that floats and slowly rocks */
+.nt .moon {
+  left: calc(50% - 168px);
+  top: calc(var(--py, 0px) + 62px);
+  width: 62px;
+  height: 62px;
+}
+.nt .moon i {
+  position: absolute;
+  inset: -34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--gold-2) / 0.55) 0, rgb(var(--night-1) / 0.25) 40%, rgb(var(--night-1) / 0) 68%);
+  animation: breathe var(--t-loop10) var(--e-inout) infinite;
+}
+.nt .moon img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  animation: night-moon-rock var(--t-loop12) var(--e-inout) infinite;
+}
+@keyframes night-moon-rock {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-7deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(5deg);
+  }
+}
+/* constellations draw themselves line by line, hold, and fade; their stars beat on */
+.nt svg {
+  overflow: visible;
+}
+.nt svg path {
+  fill: none;
+  stroke: rgb(var(--gold-3));
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  animation: night-line-draw var(--t-loop12) var(--e-inout) infinite;
+  animation-delay: var(--dl, 0s);
+}
+.nt svg circle {
+  fill: rgb(var(--gold-2));
+  animation: pulse var(--t-loop3) var(--e-inout) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.nt svg circle:nth-of-type(2n) {
+  animation-duration: var(--t-loop5);
+}
+@keyframes night-line-draw {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  45%,
+  82% {
+    stroke-dashoffset: 0;
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+.nt .cs1 {
+  left: calc(50% + 64px);
+  top: calc(var(--py, 0px) + 54px);
+  width: 62px;
+  height: 50px;
+}
+.nt .cs2 {
+  left: calc(50% - 60px);
+  top: calc(var(--py, 0px) + 34px);
+  width: 70px;
+  height: 44px;
+}
+/* a shooting star: a bright head with a tail, thrown across the sky by night.js */
+.nt .shoot {
+  left: 0;
+  top: 0;
+  width: 90px;
+  height: 3px;
+  border-radius: 3px;
+  opacity: 0;
+  transform-origin: 100% 50%;
+  background: linear-gradient(90deg, rgb(var(--cyan-1) / 0), rgb(var(--cyan-1) / 0.9) 80%, rgb(var(--white)));
+}
+/* clouds along the bottom drift past each other */
+.nt .cl {
+  bottom: calc(var(--py, 0px) - 34px);
+  width: 300px;
+  animation: night-cloud-drift var(--t-loop12) var(--e-inout) infinite alternate;
+}
+.nt .cl.a {
+  left: calc(50% - 330px);
+}
+.nt .cl.b {
+  left: calc(50% + 10px);
+  width: 340px;
+  bottom: calc(var(--py, 0px) - 58px);
+  animation-duration: var(--t-loop11);
+  animation-direction: alternate-reverse;
+}
+.nt .cl.c {
+  left: calc(50% - 130px);
+  width: 260px;
+  bottom: calc(var(--py, 0px) - 74px);
+  opacity: 0.85;
+  animation-duration: var(--t-loop10);
+}
+@keyframes night-cloud-drift {
+  from {
+    transform: translateX(-12px);
+  }
+  to {
+    transform: translateX(12px);
+  }
+}
+/* the way back to the day: a round gold button in the corner */
+.ntback {
+  position: fixed;
+  left: 10px;
+  top: calc(10px + env(safe-area-inset-top));
+  z-index: 4;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  background: url(../art/bt_on.png) center / contain no-repeat;
+  filter: drop-shadow(0 3px 3px rgb(var(--ink-5) / 0.5));
+  transition: scale var(--t-short3) var(--e-out);
+}
+.ntback:active {
+  scale: 0.9;
+}
+.ntback::after {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 14px;
+  width: 9px;
+  height: 9px;
+  border: solid rgb(var(--orange-8));
+  border-width: 0 0 3.5px 3.5px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+html.home .ntback {
+  visibility: hidden;
+}
+/* the key in the wallet lies on its side: it gets a little more room than the ticket */
+html.night .hud .hc .tk {
+  width: 40px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nt .shoot {
+    display: none;
+  }
+}

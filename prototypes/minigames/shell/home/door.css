@@ -1,0 +1,302 @@
+/* THE SECRET ROOM ON THE HOME SCREEN (?secret): the wheel stands behind an arched door. The door in parts (frame, two
+   leaves, the star keyhole, the seam of light), the key that is the pass, the padlock when there is none, the tag under
+   the door, the hint plate and the night that comes up when the door opens. */
+html.secret .comp::before {
+  background: radial-gradient(circle, rgb(var(--cyan-1) / 0.7) 0, rgb(var(--night-1) / 0.42) 30%, rgb(var(--night-2) / 0) 62%);
+}
+/* the wheel is seen only through the doorway until the player is through it */
+html.secret .comp .win {
+  clip-path: inset(var(--dt) var(--dx) var(--db) var(--dx) round var(--dr) var(--dr) 0 0);
+}
+html.secret .comp {
+  --dx: 93px;
+  --dt: 80px;
+  --db: 64px;
+  --dr: 102px;
+}
+/* the night inside the doorway, behind the wheel */
+.dsky {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--night-5)) url(../../art/nt_sky.jpg) center 30% / cover;
+}
+.dsky i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: url(../../art/fx_glint.png) center / contain no-repeat;
+  animation: star-glint var(--t-loop4) var(--e-inout) infinite;
+}
+/* the night over the whole screen: comes up as the player goes through the door */
+.nveil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: rgb(var(--night-5)) url(../../art/nt_sky.jpg) center 30% / cover;
+}
+.door {
+  position: absolute;
+  left: 45px;
+  top: 52px;
+  width: 300px;
+  height: 374px;
+  z-index: 1;
+  transform-origin: 50% 62%;
+}
+.door > * {
+  position: absolute;
+}
+.door .dframe {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 8px rgb(var(--ink-5) / 0.5));
+}
+/* the doorway: the frame's opening. The leaves hang on its sides and swing into the room, so they never leave it */
+.door .leaves {
+  left: 15.4%;
+  right: 16%;
+  top: 12.7%;
+  bottom: 7.8%;
+  border-radius: 103px 103px 0 0;
+  overflow: hidden;
+  perspective: 700px;
+}
+.door .leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  overflow: hidden;
+}
+.door .leaf.l {
+  left: 0;
+  transform-origin: 0 50%;
+}
+.door .leaf.r {
+  right: 0;
+  transform-origin: 100% 50%;
+}
+.door .leaf.r img {
+  transform: scaleX(-1);
+}
+.door .leaf img {
+  width: 100%;
+  height: 100%;
+}
+/* a band of light walks across both leaves now and then */
+.door .leaf::after {
+  content: "";
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 46%;
+  mix-blend-mode: screen;
+  background: linear-gradient(100deg, transparent 10%, rgb(var(--cyan-1) / 0.5) 48%, transparent 86%);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: sheen-pass var(--t-loop12) var(--e-inout) var(--t-xlong2) infinite;
+}
+/* the seam between the leaves: the light of the room leaks through and breathes */
+.door .seam {
+  left: 50%;
+  top: 22%;
+  bottom: 9%;
+  width: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(var(--cyan-1)) 0, rgb(var(--cyan-2) / 0.55) 30%, rgb(var(--cyan-2) / 0) 100%);
+  animation: door-seam-breathe var(--t-loop6) var(--e-inout) infinite;
+}
+@keyframes door-seam-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scaleX(0.5);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scaleX(1);
+  }
+}
+/* the keyhole: a gold star plate; its light beats behind it */
+.door .dhole {
+  left: 50%;
+  top: 53%;
+  width: 74px;
+  height: 74px;
+  margin: -37px 0 0 -37px;
+}
+.door .dhole img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  animation: tilt var(--t-loop9) var(--e-inout) infinite;
+}
+.door .dhole i {
+  position: absolute;
+  inset: -30px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--cyan-1) / 0.9) 0, rgb(var(--cyan-2) / 0.4) 36%, rgb(var(--cyan-2) / 0) 68%);
+  animation: breathe var(--t-loop5) var(--e-inout) infinite;
+}
+/* no pass: the padlock (the same parts as on the full-access card) hangs over the keyhole */
+.door .dlock {
+  left: 50%;
+  top: 53%;
+  margin: -12px 0 0 -23px;
+  zoom: 1.5;
+}
+.door .gt {
+  width: 22px;
+  height: 22px;
+}
+/* THE KEY: body, its amethyst with its own pulse, a glint; it floats beside the door and flies into the keyhole */
+.dkey {
+  position: absolute;
+  left: 252px;
+  top: 300px;
+  width: 124px;
+  height: 65px;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 4px rgb(var(--ink-5) / 0.55));
+}
+.dkey .fl {
+  position: absolute;
+  inset: 0;
+  transform-origin: 30% 50%;
+  animation: door-key-float var(--t-loop8) var(--e-inout) infinite;
+}
+.dkey.fly .fl {
+  animation: none;
+  transform: rotate(-20deg);
+}
+.dkey img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.dkey .g {
+  animation: door-gem-pulse var(--t-loop3) var(--e-inout) infinite;
+  mix-blend-mode: screen;
+}
+.dkey .gt {
+  left: 12px;
+  top: 2px;
+  width: 20px;
+  height: 20px;
+}
+@keyframes door-key-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-24deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(-15deg);
+  }
+}
+@keyframes door-gem-pulse {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+/* the tag under the door says what a tap does */
+.fb.dtag {
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin: 0 auto;
+  top: 414px;
+  z-index: 3;
+  height: 34px;
+  border-width: 17px;
+  animation: breathe var(--t-loop6) var(--e-inout) infinite;
+}
+.fb.dtag .in {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  margin: -17px -3px;
+  white-space: nowrap;
+}
+.fb.dtag .in img {
+  width: 22px;
+  animation: sparkle-pulse var(--t-loop5) var(--e-inout) infinite;
+}
+
+/* THE HINT PLATE: the offer's capsule, dropped over the winners' line. A key or a padlock, two lines, a cross. */
+.hintp {
+  position: absolute;
+  left: var(--m);
+  right: var(--m);
+  top: calc(64px + env(safe-area-inset-top));
+  z-index: 4;
+  width: auto;
+  visibility: hidden;
+}
+.hintp .mk {
+  position: relative;
+  flex: none;
+  width: 50px;
+  height: 44px;
+}
+.hintp .mk .dkey {
+  left: -4px;
+  top: 8px;
+  width: 58px;
+  height: 30px;
+}
+.hintp .mk .mic {
+  margin: 0 0 0 2px;
+}
+.hintp .hx {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  background: url(../../art/cx_base.png) center / contain no-repeat;
+}
+.hintp .hx::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  background: url(../../art/cx_x.png) center / contain no-repeat;
+}
+
+/* the pass sheet: the key large, in its own light */
+.passbox {
+  position: relative;
+  height: 132px;
+}
+.passbox .halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260px;
+  height: 260px;
+  margin: -130px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--cyan-1) / 0.75) 0, rgb(var(--night-1) / 0.4) 34%, rgb(var(--night-1) / 0) 66%);
+  animation: breathe var(--t-loop7) var(--e-inout) infinite;
+}
+.passbox .dkey {
+  left: 50%;
+  top: 50%;
+  width: 190px;
+  height: 100px;
+  margin: -50px 0 0 -95px;
+}
+.passbox .gt {
+  width: 24px;
+  height: 24px;
+}
