@@ -36,13 +36,22 @@ fi
 
 echo "Test stand: $sha"
 # Only what changed travels: the server keeps a git copy of what the stand runs ($ROOT/repo.git) and
-# gets the difference. Each tree is pushed as a commit without history, so history never travels.
+# gets the difference. Each tree is pushed as a commit on top of the one the server already has, so
+# git sends only the new files; the project's own history never travels.
 ssh_ "test -d $ROOT/repo.git || git init -q --bare $ROOT/repo.git"
-send() { # send <local ref> <tree-ish>: the tree arrives on the server under the same ref
-  local c
-  c=$(git commit-tree -m stand "$(git rev-parse "$(git rev-parse "$2")^{tree}")")
-  git update-ref "$1" "$c" # kept here too, so the next push knows what the server already has
-  GIT_SSH_COMMAND="ssh -o BatchMode=yes ${KEY:+-i $KEY}" git push -q --force "ssh://$HOST$ROOT/repo.git" "$1:$1"
+send() { # send <ref> <tree-ish>: the tree arrives on the server under that ref
+  local tree old c
+  tree=$(git rev-parse "$(git rev-parse "$2")^{tree}")
+  old=$(ssh_ "git --git-dir=$ROOT/repo.git rev-parse -q --verify $1 || true")
+  # what the server has is known here too (kept under the same ref): build on it, or skip if equal
+  if [ -n "$old" ] && git cat-file -e "$old^{commit}" 2>/dev/null; then
+    [ "$(git rev-parse "$old^{tree}")" = "$tree" ] && return 0
+    c=$(git commit-tree -p "$old" -m stand "$tree")
+  else
+    c=$(git commit-tree -m stand "$tree")
+  fi
+  GIT_SSH_COMMAND="ssh -o BatchMode=yes ${KEY:+-i $KEY}" git push -q --force "ssh://$HOST$ROOT/repo.git" "$c:$1"
+  git update-ref "$1" "$c"
 }
 send refs/stand/app "$sha"
 ssh_ "rm -rf $ROOT/releases/$sha && mkdir -p $ROOT/releases/$sha \
