@@ -67,5 +67,21 @@ request with a note, and the next merged pull request runs CI on `main` again.
 Migrations run when the service starts, and a rollback does not undo them. A migration that
 drops or rewrites data needs its own pull request that says so.
 
+## Test stand
+
+```bash
+bash scripts/deploy_test.sh [ref]
+```
+
+A second copy of the bot on the same server for trying a branch before it is merged: folder
+`/opt/littlebows-test`, its own `data/bot.db`, systemd unit `littlebows-test`, its own test bot,
+web server on port 8082 (`https://games-test.noxxshop.com`, a second public hostname of the same
+Cloudflare tunnel). The script puts any commit there (default `HEAD`), needs no CI and never
+writes inside `/opt/littlebows`. The stand carries only the new Mini App (`prototypes/minigames`
+of `origin/feature/minigames-prototype`): the old page's files are not put there, and both the
+Mini App's address and the test bot's menu button open the new home screen.
+The test bot's token lives only in the stand's `.env`; the first run reads it from
+`~/.littlebows-test-token`. Rule 5 holds for the stand too: it changes only through this script.
+
 The server: `root@144.31.102.56`, code in `/opt/littlebows/app`, systemd unit `littlebows`, logs
 in `journalctl -u littlebows`, backups in `/opt/littlebows/backups`.
