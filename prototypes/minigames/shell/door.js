@@ -178,6 +178,7 @@ function hidePlate() {
 
 export function setupDoor(home) {
   h = home;
+  $("#heroTap").setAttribute("aria-label", "Секретная комната");
   build();
   show();
   buildPlate();
@@ -194,7 +195,7 @@ export function setupDoor(home) {
   // the room's own "back" button: the night fades and the home screen comes back with the door shut
   addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.data?.type !== "room-exit") return;
-    gsap.to("#heroWin iframe", { opacity: 0, duration: D.medium2, ease: E.in, onComplete: () => history.back() });
+    gsap.to("#heroWin iframe", { opacity: 0, duration: D.medium2, ease: E.in, onComplete: () => location.reload() });
   });
   return { tap: () => (st.pass ? enter() : knock()) };
 }
