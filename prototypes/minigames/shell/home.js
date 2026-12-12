@@ -127,15 +127,16 @@ function state() {
     put($("#mFullB"), "660", "gold", tn(13));
   }
   const b = $("#heroBadge"),
-    free = S.free,
-    text = free ? "БЕСПЛАТНО" : S.balance ? `ПОПЫТОК: ${S.balance}` : "НЕТ ПОПЫТОК";
-  const on = free || S.balance > 0;
+    free = S.free;
+  // no try left but the wallet covers a spin: the wheel is still open, the spin costs stars
+  const paid = (S.paid = !free && !S.balance && ON && STATE.spin_price > 0 && S.stars >= STATE.spin_price);
+  const on = free || S.balance > 0 || paid;
   b.className = `fb v5 p${TP}`;
   b.innerHTML =
     '<img class="b" src="../art/tk_body.png" alt=""><i class="sh"></i><span class="t"></span><img class="st" src="../art/tk_star.png" alt="">';
-  const r = TX2.row(free ? "БЕСПЛАТНО" : S.balance ? `×${S.balance}` : "НЕТ ПОПЫТОК", "gold", {
+  const r = TX2.row(free ? "БЕСПЛАТНО" : S.balance ? `×${S.balance}` : paid ? `ЗА ${STATE.spin_price}` : "×0", "gold", {
     fit: 84,
-    tone: { size: free || !S.balance ? 13 : 24, sw: 3, depth: 2 },
+    tone: { size: free ? 13 : paid ? 18 : 24, sw: 3, depth: 2 },
   });
   b.querySelector(".t").replaceChildren(r.el);
   b.style.filter = on ? "" : "grayscale(.75)";
@@ -333,7 +334,9 @@ addEventListener("popstate", () => inGame && location.reload());
 const door = SECRET ? setupDoor({ put }) : null;
 // a deck of videos the player left in the middle (the app was closed) opens again
 reopenDeck("../funnel/chest.html?kind=normal&from=shop&secret=1&st=open");
-$("#heroTap").addEventListener("click", (e) => (door && door.hit(e) ? door.tap() : S.free || S.balance ? openWheel() : (openSheet("#shop"), shop())));
+$("#heroTap").addEventListener("click", (e) =>
+  door && door.hit(e) ? door.tap() : S.free || S.balance || S.paid ? openWheel() : (openSheet("#shop"), shop()),
+);
 
 let toastT = null;
 function toast(text) {
@@ -467,10 +470,7 @@ if (MOVE && !STILL) {
 }
 window.lbTest = { S, state, openSheet, closeSheet, shop };
 
-// show the screen only when the wheel inside has drawn itself too and every picture the screen is framed with has come: the plates and
-// borders of the first screen (they are CSS pictures, so the page does not wait for them by itself) and the page's own images. Without
-// that the offer would show first with no frame and the frame would pop in. The wait is cut at 6 s for the wheel and 25 s for the pictures,
-// so a lost file never leaves the screen blank. The pictures below the first screen are asked for after it is shown.
+// shown only when the wheel and the first screen's frame pictures have come; the wait is capped; the rest loads after
 {
   const t0 = performance.now(),
     got = (i) => new Promise((ok) => (i.complete ? ok() : (i.addEventListener("load", ok), i.addEventListener("error", ok)))),
