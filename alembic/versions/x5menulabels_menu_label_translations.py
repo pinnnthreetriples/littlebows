@@ -18,7 +18,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "x5menulabels"
-down_revision = "x4codetime"
+down_revision = "x5sitefunnel"
 branch_labels = None
 depends_on = None
 

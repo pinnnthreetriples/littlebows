@@ -14,7 +14,7 @@ from alembic.config import Config
 from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.services.i18n import LANGS, source_hash
 
-BEFORE, REVISION = "x4codetime", "x5menulabels"
+BEFORE, REVISION = "x5sitefunnel", "x5menulabels"
 FILE = ALEMBIC_INI.parent / "alembic" / "versions" / "x5menulabels_menu_label_translations.py"
 GAMES = {"en": "Play area", "de": "🎰 Spielbereich", "es": "La zona de Juegos"}
 FOLDER = {"en": "Directory", "tr": "dizin", "ar": "‮أضف مسارا…"}
