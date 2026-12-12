@@ -5,8 +5,14 @@
 html,
 body {
   margin: 0;
-  background: rgb(var(--ink-6));
+  background: rgb(var(--violet-10));
   overflow: hidden;
+}
+/* the game is one screen: a finger on it never drags the page */
+html:not(.home) body {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
 }
 /* nothing half-built is ever shown: the stage appears only when the wheel has drawn its first frame */
 .stage,
@@ -72,7 +78,6 @@ html.enter .screen::before {
   overflow: visible;
   transform-origin: 0 0;
   font-family: Unbounded, sans-serif;
-  user-select: none;
 }
 .burst {
   position: absolute;
@@ -128,8 +133,8 @@ canvas {
 }
 .haze {
   position: absolute;
-  left: -60px;
-  right: -60px;
+  left: calc(-60px - var(--px, 0px));
+  right: calc(-60px - var(--px, 0px));
   top: 400px;
   height: 230px;
   pointer-events: none;
@@ -141,7 +146,7 @@ canvas {
 }
 .vig {
   position: absolute;
-  inset: 0 calc(var(--px, 0px) * -1);
+  inset: calc(var(--py, 0px) * -1) calc(var(--px, 0px) * -1);
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(ellipse at 50% 40%, rgb(var(--ink-6) / 0) 34%, rgb(var(--ink-6) / 0.9) 100%);

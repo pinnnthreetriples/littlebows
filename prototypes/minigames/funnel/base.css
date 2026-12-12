@@ -9,7 +9,6 @@
 }
 * {
   box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
 }
 html,
 body {
@@ -24,7 +23,6 @@ body {
     system-ui,
     sans-serif;
   color: rgb(var(--white));
-  user-select: none;
 }
 button,
 a {

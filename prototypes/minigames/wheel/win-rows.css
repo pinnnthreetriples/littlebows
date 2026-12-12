@@ -86,7 +86,6 @@
   border: 0;
   background: none;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   will-change: transform;
 }
 .win .qc.on {
@@ -127,7 +126,6 @@
   background: none;
   filter: drop-shadow(0 4px 6px rgb(var(--ink-6) / 0.6));
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 .win .wx i {
   position: absolute;
@@ -282,7 +280,6 @@
   aspect-ratio: 700 / 261;
   background: center / contain no-repeat;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   will-change: transform;
 }
 .wb > span {

@@ -167,7 +167,6 @@
     transform: scale(1.06, 0.94) rotate(3deg);
   }
 }
-
 /* Reduced motion — the one switch for styles (scripts use REDUCED from ds/env.js). Every CSS animation stops and the thing
    stands in its resting look; transitions are instant. No component needs a rule of its own for this. */
 @media (prefers-reduced-motion: reduce) {

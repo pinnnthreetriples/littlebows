@@ -1,4 +1,10 @@
 /* The page under every scene: the column, its ribbon and the open chest at the top. */
+/* the chest is one screen: a finger on it never drags the page */
+body {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+}
 .app {
   gap: 8px;
 }

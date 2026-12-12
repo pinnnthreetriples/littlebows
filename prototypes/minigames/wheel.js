@@ -1,6 +1,7 @@
 // Arc wheel prototype: every visible thing is rendered art, the code only moves and lights it.
 // This file only wires the parts in wheel/ together: buttons, the frame loop, the demo buttons and the URL states.
 import { gsap, Q } from "./ds/env.js";
+import { ready } from "./ds/ready.js";
 import { sfx, pressable } from "./ds/fx.js";
 import { CX, CY0, PRIZES, randomPrize } from "./wheel/config.js";
 import { S, V, btn, go, sparks, win } from "./wheel/state.js";
@@ -29,7 +30,7 @@ go.addEventListener("click", () => {
   spin(randomPrize());
 });
 gsap.ticker.add(tick);
-requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add("ready")));
+ready();
 
 // the win window of sector i on its own, without a spin (demo buttons under the stage, ?show=)
 const demo = (i) => {

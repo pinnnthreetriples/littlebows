@@ -4,7 +4,6 @@
   will-change: transform;
   pointer-events: auto;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 .fan.live .fcard[data-st="g"],
 .fan.live .fcard[data-st="s"] {

@@ -63,16 +63,6 @@ function bakeSeg() {
   x.moveTo(ox, oy);
   x.arc(ox, oy, RO + 30, -Math.PI / 2 - Math.PI / 6 - 0.002, -Math.PI / 2 + Math.PI / 6 + 0.002);
   x.clip();
-  const g = x.createRadialGradient(ox, oy, RO - 52 - 30, ox, oy, RO - 50);
-  g.addColorStop(0, color("ink-5", 0));
-  g.addColorStop(1, color("ink-5", 0.6));
-  x.fillStyle = g;
-  x.beginPath();
-  x.arc(ox, oy, RO - 40, 0, 7);
-  x.fill();
-  x.shadowColor = color("ink-5", 0.5);
-  x.shadowBlur = 14 * DPR;
-  x.shadowOffsetY = 0;
   x.drawImage(art.rim, ox - art.rim.width / 6, SEGY, art.rim.width / 3, art.rim.height / 3);
   return c;
 }

@@ -35,6 +35,10 @@
     sc.style.setProperty("--bp", `${L + (cx + (x0 - cx) * f) * s}px ${T + (cy + (y0 - cy) * f) * s}px`);
   };
   fit();
+  // the window can change without a resize event (a browser bar sliding away, the page coming back from the background):
+  // the screen itself is watched, so the backdrop always covers it
+  new ResizeObserver(fit).observe(sc);
   addEventListener("resize", fit);
+  addEventListener("pageshow", fit);
   if (window.visualViewport) visualViewport.addEventListener("resize", fit);
 })();

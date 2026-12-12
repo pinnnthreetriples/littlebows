@@ -1,0 +1,153 @@
+/* THE PAGE under every screen. It behaves like an app, not like a web page: nothing can be selected or copied, a long
+   press calls no menu, the page does not stretch past its ends, a picture cannot be dragged out, and the browser's own
+   colour around the page matches the page, so no dark band ever shows. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: rgb(var(--violet-13));
+}
+html,
+body {
+  overscroll-behavior: none;
+}
+*,
+*::before,
+*::after {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+img,
+canvas,
+svg {
+  -webkit-user-drag: none;
+}
+
+/* LOADING. Shown from the first paint until the screen says it is ready (ds/ready.js puts .ready on <html>), then it
+   melts away. It needs no markup and no pictures, so it is there before anything has come: the backdrop, and on it a
+   ring of ten lamps with a light running round them (the ring turns one lamp at a time, the light is its mask). */
+html::before,
+html::after {
+  content: "";
+  position: fixed;
+  z-index: var(--z-flash);
+  pointer-events: none;
+  transition:
+    opacity var(--t-medium4) var(--e-out),
+    visibility 0s var(--t-medium4);
+}
+html::before {
+  inset: 0;
+  background: radial-gradient(120% 80% at 50% 42%, rgb(var(--pink-2)) 0, rgb(var(--violet-10)) 58%, rgb(var(--violet-13)) 100%);
+}
+html::after {
+  left: 50%;
+  top: 42%;
+  width: 124px;
+  height: 124px;
+  margin: -62px;
+  background: radial-gradient(
+      circle at 50% 14%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    ),
+    radial-gradient(
+      circle at 71.2% 20.9%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    ),
+    radial-gradient(
+      circle at 84.2% 38.9%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    ),
+    radial-gradient(
+      circle at 84.2% 61.1%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    ),
+    radial-gradient(
+      circle at 71.2% 79.1%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    ),
+    radial-gradient(
+      circle at 50% 86%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    ),
+    radial-gradient(
+      circle at 28.8% 79.1%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    ),
+    radial-gradient(
+      circle at 15.8% 61.1%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    ),
+    radial-gradient(
+      circle at 15.8% 38.9%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    ),
+    radial-gradient(
+      circle at 28.8% 20.9%,
+      rgb(var(--white)) 0 2px,
+      rgb(var(--gold-3)) 3.5px,
+      rgb(var(--gold-9)) 6px,
+      rgb(var(--gold-11)) 6.5px 7.5px,
+      rgb(var(--gold-6) / 0.55) 8px,
+      rgb(var(--gold-6) / 0) 15px
+    );
+  -webkit-mask: conic-gradient(from -18deg, rgb(var(--black)) 0 10%, rgb(var(--black) / 0.36) 55% 100%);
+  mask: conic-gradient(from -18deg, rgb(var(--black)) 0 10%, rgb(var(--black) / 0.36) 55% 100%);
+  animation: spin var(--t-loop1) steps(10) infinite reverse;
+}
+html.ready::before,
+html.ready::after {
+  opacity: 0;
+  visibility: hidden;
+}
+/* a page inside another page (the wheel on the home screen, the chest in the win window) has no loading screen of its own */
+html.emb::before,
+html.emb::after {
+  content: none;
+}

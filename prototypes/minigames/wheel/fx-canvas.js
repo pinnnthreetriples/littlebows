@@ -5,21 +5,24 @@ import { DPR } from "../ds/env.js";
 import { art } from "./art.js";
 import { halo, ringS } from "./bake.js";
 import { W, H, CX } from "./config.js";
-import { S, fxc, rips, ps } from "./state.js";
+import { S, V, fxc, rips, ps } from "./state.js";
 
+// the canvas is larger than the stage by V.PX to the sides and V.PY up and down; its zero stays the stage's corner
+const wipe = () => {
+  fxc.setTransform(DPR, 0, 0, DPR, V.PX * DPR, V.PY * DPR);
+  fxc.clearRect(-V.PX, -V.PY, W + 2 * V.PX, H + 2 * V.PY);
+};
 let fxEmpty = false; // the fx layer is already blank: nothing to clear, nothing to send to the screen again
 export function drawFx(dt) {
   if (!rips.length && !(S.flash > 0.005) && !ps.size && !(S.warp > 0.005)) {
     if (!fxEmpty) {
-      fxc.setTransform(DPR, 0, 0, DPR, 0, 0);
-      fxc.clearRect(0, 0, W, H);
+      wipe();
       fxEmpty = true;
     }
     return;
   }
   fxEmpty = false;
-  fxc.setTransform(DPR, 0, 0, DPR, 0, 0);
-  fxc.clearRect(0, 0, W, H);
+  wipe();
   if (rips.length) {
     fxc.globalCompositeOperation = "lighter";
     for (let n = rips.length - 1; n >= 0; n--) {
@@ -68,7 +71,7 @@ export function drawFx(dt) {
     fxc.globalCompositeOperation = "source-over";
   }
   ps.step(dt);
-  ps.draw(fxc, { dpr: DPR });
+  ps.draw(fxc, { dpr: DPR, ox: V.PX, oy: V.PY });
 }
 
 // FIREWORK in the sky corners: a rocket climbs with a sparkling trail, then bursts into a ring of stars, each trailed by
@@ -151,7 +154,7 @@ export function barBurst(bx, by) {
           im = CONF[i % CONF.length];
         ps.add({
           fade: 3,
-          x: side < 0 ? -10 : W + 10,
+          x: side < 0 ? -10 - V.PX : W + 10 + V.PX,
           y: 640 + Math.random() * 50,
           vx: Math.cos(a) * v,
           vy: Math.sin(a) * v,

@@ -12,7 +12,6 @@
   background: none;
   border-radius: 50%;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   transition:
     opacity var(--t-medium3) var(--e-out),
     scale var(--t-medium4) var(--e-pop);

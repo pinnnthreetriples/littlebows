@@ -2,6 +2,7 @@
 // bars, sheets, flying stars. Visual prototype only: every number is a placeholder.
 import { color, D, E } from "../ds/tokens.js";
 import { makeText } from "../ds/text.js";
+import { ready } from "../ds/ready.js";
 import { makeRibbon } from "../ds/ribbon.js";
 import { layerBtn, pressable, sfx } from "../ds/fx.js";
 export { sfx, pressable };
@@ -19,6 +20,8 @@ await Promise.all([
   document.fonts.load("800 14px Unbounded", "ЖыAb1"),
   document.fonts.load("800 13px Manrope", "ЖыAb1"),
 ]);
+// the page that imports this file builds itself at once; when its pictures have come the loading screen leaves
+queueMicrotask(ready);
 export const TX = makeText(DPR),
   TX2 = makeText(Math.min(4, DPR * 2));
 // ?still=1: for checking in a hidden tab, where frames do not run: the ticker is driven by a timer and every entrance jumps to its end

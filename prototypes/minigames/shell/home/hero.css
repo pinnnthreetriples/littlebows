@@ -87,8 +87,7 @@
   scale: 0.985;
 }
 /* in the game: the wheel page covers the window; the home parts fly out above it and are then switched off */
-html.ingame,
-html.ingame body {
+html.ingame .scroll {
   overflow: hidden;
 }
 html.ingame .more {

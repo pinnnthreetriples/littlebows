@@ -20,20 +20,31 @@ export const wheelCv = document.getElementById("wheel"),
   vigEl = document.querySelector(".vig"),
   hazeEl = document.querySelector(".haze"),
   burstEl = document.querySelector(".burst");
-for (const c of [wheelCv, fxCv]) {
-  c.width = W * DPR;
-  c.height = H * DPR;
-}
+wheelCv.width = W * DPR;
+wheelCv.height = H * DPR;
 
 // The view: K0 = idle size of the wheel; camK, camY = the camera this frame (drawFrame).
 // On a window wider than the stage the zoomed wheel must not be cut at the stage's sides: the wheel canvas grows by PX
-// on each side to cover the whole window (PX is 0 on a phone, so nothing changes there).
-export const V = { PX: 0, K0: K_PHONE, camK: 1, camY: CY };
+// on each side to cover the whole window. The fx canvas covers the whole window too, PX to the sides and PY up and down,
+// so a flash, a streak or a flying coin is never cut at the edge of the stage.
+export const V = { PX: 0, PY: 0, K0: K_PHONE, camK: 1, camY: CY };
+const sizeFx = (px, py) => {
+  if (px === V.PX && py === V.PY && fxCv.width === (W + 2 * px) * DPR) return;
+  V.PY = py;
+  fxCv.width = (W + 2 * px) * DPR;
+  fxCv.height = (H + 2 * py) * DPR;
+  fxCv.style.cssText = `left:${-px}px;top:${-py}px;width:${W + 2 * px}px;height:${H + 2 * py}px`;
+  stageEl.style.setProperty("--py", `${py}px`);
+};
 const sizeWheel = () => {
-  const s = Math.min(innerWidth / W, innerHeight / H) || 1,
-    px = Math.min(520, Math.max(0, Math.ceil((innerWidth / s - W) / 2)));
+  // where stage-fit.js has put the stage: what is left of the window beside it, in the stage's own pixels
+  const r = stageEl.getBoundingClientRect(),
+    s = r.width / W || 1,
+    px = Math.min(520, Math.max(0, Math.ceil(r.left / s))),
+    py = Math.min(520, Math.max(0, Math.ceil(Math.max(r.top, innerHeight - r.bottom) / s)));
   V.K0 = Math.min(0.56, K_PHONE * (1 + (2 * px) / W));
   stageEl.style.setProperty("--gk", (V.K0 / K_PHONE).toFixed(4));
+  sizeFx(px, py);
   if (px === V.PX && wheelCv.width === (W + 2 * V.PX) * DPR) return;
   V.PX = px;
   wheelCv.width = (W + 2 * V.PX) * DPR;

@@ -165,7 +165,7 @@ function place() {
 // ENTERING THE GAME. Nothing reloads: the wheel on the home screen IS the game's wheel. It dips under the finger, then flies to
 // its place in the game with one free whirl while everything else leaves in its own way and the game's stage builds up around it.
 function openWheel() {
-  document.body.scrollTop = 0;
+  $("#scroll").scrollTop = 0;
   if (inGame) return;
   const d = frame.contentDocument,
     w = frame.contentWindow,
@@ -178,7 +178,6 @@ function openWheel() {
   }
   inGame = true;
   history.pushState({ game: 1 }, "");
-  scrollTo(0, 0);
   const root = d.documentElement,
     app = $(".app"),
     wr0 = heroWin.getBoundingClientRect(),
@@ -438,6 +437,7 @@ window.lbTest = { S, state, openSheet, closeSheet, shop };
       }
       if (ok || performance.now() - t0 > 6000) {
         document.body.classList.add("ready");
+        document.documentElement.classList.add("ready");
         for (const el of $$(".app > :not(.bg):not(.rays):not(.dust)"))
           el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.long1 * 1000, easing: "ease-out" });
       } else setTimeout(wait, 60);

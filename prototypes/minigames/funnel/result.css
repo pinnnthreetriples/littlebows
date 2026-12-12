@@ -19,11 +19,10 @@
   position: absolute;
   left: 50%;
   top: 36%;
-  width: 150vmax;
-  height: 150vmax;
-  max-width: 900px;
-  max-height: 900px;
-  translate: -50% -50%;
+  --d: min(150vmax, 900px);
+  width: var(--d);
+  height: var(--d);
+  margin: calc(var(--d) / -2);
   mix-blend-mode: screen;
   background: center / contain no-repeat;
   -webkit-mask: radial-gradient(circle, rgb(var(--black)) 30%, transparent 68%);

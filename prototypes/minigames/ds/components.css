@@ -1,3 +1,4 @@
-/* What every screen needs: fonts, the lamp button, sprite text. */
+/* What every screen needs: fonts, the page itself (no selection, no stretching, the loading screen), the lamp button. */
 @import "fonts.css";
+@import "components/page.css";
 @import "components/lamp-button.css";

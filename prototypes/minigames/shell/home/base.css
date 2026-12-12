@@ -11,14 +11,26 @@
 }
 * {
   box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
 }
+/* The window itself never scrolls and never stretches: the page scrolls inside .scroll, which stops dead at both ends.
+   Its colour is the colour the page ends with, so there is nothing dark beyond the last card. */
 html,
 body {
   margin: 0;
   height: 100%;
-  background: rgb(var(--ink-5));
+  overflow: hidden;
+  background: rgb(var(--violet-13));
+}
+.scroll {
+  position: fixed;
+  inset: 0;
   overflow: hidden auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  background: rgb(var(--violet-13));
+}
+.scroll::-webkit-scrollbar {
+  display: none;
 }
 body {
   font:
@@ -26,7 +38,6 @@ body {
     system-ui,
     sans-serif;
   color: rgb(var(--white));
-  user-select: none;
 }
 /* nothing half-built is ever shown: only the backdrop until letters, pictures and the wheel are ready */
 body:not(.ready) .app > :not(.bg):not(.rays):not(.dust) {
@@ -50,7 +61,7 @@ img {
 /* on a window lower than a phone the page scrolls instead of squeezing the wheel */
 .app {
   position: relative;
-  height: calc(100dvh - 34px);
+  height: calc(100% - 34px);
   min-height: 620px;
   max-width: 430px;
   margin: 0 auto;
