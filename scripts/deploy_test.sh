@@ -35,22 +35,33 @@ if ! ssh_ "test -f $ROOT/app/.env"; then
 fi
 
 echo "Test stand: $sha"
-git -c core.autocrlf=false archive --format=tar "$sha" \
-  | ssh_ "rm -rf $ROOT/releases/$sha && mkdir -p $ROOT/releases/$sha && tar xf - -C $ROOT/releases/$sha"
+# Only what changed travels: the server keeps a git copy of what the stand runs ($ROOT/repo.git) and
+# gets the difference. Each tree is pushed as a commit without history, so history never travels.
+ssh_ "test -d $ROOT/repo.git || git init -q --bare $ROOT/repo.git"
+send() { # send <local ref> <tree-ish>: the tree arrives on the server under the same ref
+  local c
+  c=$(git commit-tree -m stand "$(git rev-parse "$2^{tree}")")
+  git update-ref "$1" "$c" # kept here too, so the next push knows what the server already has
+  GIT_SSH_COMMAND="ssh -o BatchMode=yes ${KEY:+-i $KEY}" git push -q --force "ssh://$HOST$ROOT/repo.git" "$1:$1"
+}
+send refs/stand/app "$sha"
+ssh_ "rm -rf $ROOT/releases/$sha && mkdir -p $ROOT/releases/$sha \
+  && git --git-dir=$ROOT/repo.git archive refs/stand/app | tar xf - -C $ROOT/releases/$sha"
 # The stand carries only the NEW Mini App: the old page's files are dropped and the address of
 # the Mini App opens the new home screen (query and Telegram's #tgWebAppData are passed on).
 if git rev-parse -q --verify "$PROTO:prototypes/minigames" >/dev/null; then
   static=$ROOT/releases/$sha/src/shop_bot/webapp/static
   # Only what a player's phone loads: reports, old design drafts, sound demos and the design
   # system's own tools stay in git.
-  m=prototypes/minigames
   # Its files are cached for hours, so every version lives at its own address.
   ver=$(git rev-parse --short "$PROTO")
-  skip=(report redesign snd-demo/snd snd-demo/samples.js 'snd-demo/*.html' 'snd-demo/premium/*.md'
-    'ds/styleguide*' ds/check.py ds/README.md plan/index.html plan/dice.jpg plan/dice_compare.jpg
-    plan/dice_now.jpg plan/mines.jpg plan/wheel.jpg plan/wheel_sq.jpg)
-  git -c core.autocrlf=false archive --format=tar.gz "$PROTO" "$m" "${skip[@]/#/:(exclude,glob)$m/}" \
-    | ssh_ "rm -rf $static && mkdir -p $static/proto/$ver && tar xzf - --strip-components=2 -C $static/proto/$ver"
+  skip="report redesign _tools .prettierignore .prettierrc.json snd-demo/snd snd-demo/samples.js snd-demo/*.html snd-demo/premium/*.md
+    ds/styleguide* ds/check.py ds/README.md plan/index.html plan/dice.jpg plan/dice_compare.jpg
+    plan/dice_now.jpg plan/mines.jpg plan/wheel.jpg plan/wheel_sq.jpg"
+  send refs/stand/proto "$PROTO:prototypes/minigames"
+  ssh_ "set -f; rm -rf $static && mkdir -p $static/proto/$ver \
+    && git --git-dir=$ROOT/repo.git archive refs/stand/proto . \$(printf ' :(exclude,glob)%s' $skip) \
+    | tar xf - -C $static/proto/$ver"
   home="location.replace(\"proto/$ver/shell/v3.html?secret=1\" + location.hash);"
   printf '<!doctype html>\n<meta charset="utf-8">\n<title>LittleBows</title>\n<script>%s</script>\n' "$home" \
     | ssh_ "cat > $static/index.html"
