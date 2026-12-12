@@ -8,7 +8,7 @@ import { hide, motion, show, toggle } from "./motion.js";
 import * as snapshot from "./snapshot.js";
 import { setLang, t } from "./i18n.js";
 import { safeUrl } from "./text.js";
-import { initGate, showGate, showMoved } from "./gate.js";
+import { greeting, initGate, showGate, showMoved } from "./gate.js";
 import { initSheet, openSheet } from "./sheet.js";
 import { animateAvatar } from "./avatar.js";
 
@@ -308,14 +308,24 @@ function paint(kept) {
   empty();
 }
 
-// The chat appears once, whole: laid out and scrolled while unseen, with the emoji pictures in
-// sight drawn (they come from the browser's cache in a moment), then one short fade.
-async function reveal() {
+// The chat laid out while unseen (opacity, not display: its header, composer and fonts are laid
+// out while the server is asked); it takes no taps until it shows.
+function veil() {
   const app = $("app");
   if (!app.classList.contains("hidden")) return;
-  $("gate").classList.add("hidden");
   app.classList.add("veiled");
   app.classList.remove("hidden");
+}
+
+// The chat appears once, whole: laid out and scrolled while unseen, with the emoji pictures in
+// sight drawn (they come from the browser's cache in a moment), then one short fade.
+let revealed = false; // reveal() has begun: once a sign-in
+async function reveal() {
+  if (revealed) return;
+  revealed = true;
+  const app = $("app");
+  $("gate").classList.add("hidden");
+  veil();
   feed.settle();
   await pictures(app, REVEAL_WAIT);
   feed.settle();
@@ -326,10 +336,12 @@ async function reveal() {
 
 let offlineSaid = false;
 export async function enter() {
-  const kept = $("app").classList.contains("hidden") ? snapshot.load() : null;
+  const kept = revealed ? null : snapshot.load();
   if (kept) {
     paint(kept);
     reveal();
+  } else {
+    veil();
   }
   const data = await refresh();
   if (!data) {
@@ -362,11 +374,13 @@ function moved() {
 export function signOut(message = "") {
   live.stop();
   motion.on = false;
+  revealed = false;
   state.connected = false;
   state.me = null;
   snapshot.forget();
   session.drop();
   $("app").classList.add("hidden");
+  $("app").classList.remove("veiled");
   $("ov-sheet").classList.add("hidden");
   feed.reset([]);
   showGate(message);
@@ -393,7 +407,7 @@ function init() {
     else live.wake();
   });
   addEventListener("pagehide", keep);
-  animateAvatar();
+  animateAvatar(greeting());
 }
 
 init();

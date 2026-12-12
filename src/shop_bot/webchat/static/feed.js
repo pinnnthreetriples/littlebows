@@ -4,6 +4,14 @@ import { bubble, dayLabel, dayOf } from "./bubble.js";
 import { enter, transition } from "./motion.js";
 
 const NEAR_BOTTOM = 120;
+const FIRST = 20; // messages a chat that opens draws at once; the older ones come when it is idle
+const CHUNK = 4; // older messages drawn per idle moment
+// A chat longer than this names for its motion only what is in sight and a quarter screen around
+// it, not a screen each way: each named message costs the browser a snapshot and its styles.
+const LONG = 40;
+const idle = window.requestIdleCallback
+  ? (work) => requestIdleCallback(work, { timeout: 500 })
+  : (work) => setTimeout(work, 50); // Safari before 18.4
 
 // Two bodies of one message show the same: its picture's signed address is renewed every hour.
 function same(a, b) {
@@ -37,6 +45,8 @@ export class Feed {
     this.bodies = new Map(); // id → body, of what is shown
     this.from = 0; // px from the bottom to keep while the feed cannot be measured
     this.came = []; // what put() drew since the last change(): it fades in without a transition
+    this.older = []; // [{id, body}] above the first drawn message, oldest first: drawn when idle
+    this.fills = 0; // which drawing of the older ones is the current one
     element.addEventListener("scroll", () => {
       if (this.atBottom()) this.setUnread(0);
     }, { passive: true });
@@ -73,7 +83,7 @@ export class Feed {
   }
 
   get size() {
-    return this.el.querySelectorAll(".msg").length;
+    return this.el.querySelectorAll(".msg").length + this.older.length;
   }
 
   // The last `count` messages shown, oldest first.
@@ -89,22 +99,29 @@ export class Feed {
   // Draws everything anew, nothing popping in: the chat kept from the last visit, or none.
   reset(messages, from = 0) {
     this.bodies = new Map(messages.map((m) => [m.id, m.body]));
-    this.el.replaceChildren(...messages.map((m) => bubble(m.id, m.body)));
+    const drawn = this.later(messages, from ? 0 : Math.max(0, messages.length - FIRST));
+    this.el.replaceChildren(...drawn.map((m) => bubble(m.id, m.body)));
     this.days();
     this.settle(from);
   }
 
   // The server's history over what is shown: only what changed is redrawn, in place, and the
-  // view keeps its place (the bottom stays the bottom).
+  // view keeps its place (the bottom stays the bottom). What is drawn stays drawn; of the rest
+  // only the last FIRST are drawn at once (all of them when the view is not at the bottom).
   sync(messages) {
     const from = this.fromBottom();
     for (const chip of this.el.querySelectorAll(".day")) chip.remove();
-    const wanted = new Set(messages.map((m) => String(m.id)));
+    let cut = from ? 0 : Math.max(0, messages.length - FIRST);
+    const first = Number(this.el.querySelector(".msg")?.dataset.id);
+    const drawn = messages.findIndex((m) => m.id >= first);
+    if (drawn !== -1) cut = Math.min(cut, drawn);
+    const shown = this.later(messages, cut);
+    const wanted = new Set(shown.map((m) => String(m.id)));
     for (const item of this.el.querySelectorAll(".msg")) {
       if (!wanted.has(item.dataset.id)) item.remove();
     }
     let before = null; // the message the next one goes after
-    for (const { id, body } of messages) {
+    for (const { id, body } of shown) {
       let item = this.find(id);
       const kept = this.bodies.get(id);
       if (item && kept && same(kept, body)) renewed(item, body);
@@ -120,8 +137,32 @@ export class Feed {
     this.onChange();
   }
 
+  // Keeps the first `cut` messages to be drawn when the page is idle; the rest are drawn now.
+  later(messages, cut) {
+    this.older = messages.slice(0, cut);
+    const mine = ++this.fills;
+    const step = () => {
+      if (mine !== this.fills || !this.older.length) return;
+      const el = this.el;
+      const below = el.scrollHeight - el.scrollTop; // the view keeps its distance from the bottom
+      el.prepend(...this.older.splice(-CHUNK).map((m) => bubble(m.id, m.body)));
+      this.days();
+      el.scrollTop = el.scrollHeight - below;
+      if (this.older.length) idle(step);
+    };
+    if (cut) idle(step);
+    return messages.slice(cut);
+  }
+
   // A new or changed message: changes keep their place, new ones go by their id.
   put(id, body) {
+    const waiting = this.older.find((m) => m.id === id);
+    if (waiting) {
+      waiting.body = body; // drawn with the older ones
+      this.bodies.set(id, body);
+      this.onChange();
+      return;
+    }
     const stick = this.atBottom();
     const fresh = bubble(id, body);
     const old = this.find(id);
@@ -142,6 +183,7 @@ export class Feed {
 
   remove(id) {
     this.bodies.delete(id);
+    this.older = this.older.filter((m) => m.id !== id);
     const old = this.find(id);
     if (!old) return;
     old.remove();
@@ -190,14 +232,17 @@ export class Feed {
     return near;
   }
 
-  // The messages in sight and a screen's height around it: those a change can move into sight.
+  // The messages in sight and a screen's height around it (a quarter of it in a long chat):
+  // those a change can move into sight.
   near() {
     const box = this.el.getBoundingClientRect();
+    const items = [...this.el.querySelectorAll(".msg")].reverse();
+    const reach = box.height * (items.length > LONG ? 0.25 : 1);
     const found = [];
-    for (const item of [...this.el.querySelectorAll(".msg")].reverse()) {
+    for (const item of items) {
       const rect = item.getBoundingClientRect();
-      if (rect.bottom < box.top - box.height) break;
-      if (rect.top < box.bottom + box.height) found.push(item);
+      if (rect.bottom < box.top - reach) break;
+      if (rect.top < box.bottom + reach) found.push(item);
     }
     return found.reverse();
   }

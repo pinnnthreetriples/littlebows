@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from collections.abc import Coroutine
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -24,7 +25,7 @@ from shop_bot.middlewares.context import ContextMiddleware
 from shop_bot.middlewares.pings import PingCleanup
 from shop_bot.redact import RedactTokens
 from shop_bot.repos.uow import Uow
-from shop_bot.services.commands import setup_commands
+from shop_bot.services.commands import refresh_menus
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notices.ticker import run_ticker
@@ -117,29 +118,32 @@ def setup_logging() -> None:
     logging.getLogger("aiogram.event").setLevel(logging.WARNING)
 
 
-async def run() -> None:
-    setup_logging()
-    config = Settings()  # type: ignore[call-arg]
-    if not config.admin_ids:
-        raise SystemExit(NO_ADMINS)
+class Clock:
+    """One INFO line per phase of the start: the deploy's log shows where the time goes."""
+
+    def __init__(self) -> None:
+        self.start = self.last = time.perf_counter()
+
+    def lap(self, phase: str) -> None:
+        now = time.perf_counter()
+        logger.info("Startup: %s in %.1f s", phase, now - self.last)
+        self.last = now
+
+
+async def open_database(config: Settings, clock: Clock):
     if config.database_url.startswith("sqlite"):
         Path("data").mkdir(exist_ok=True)
     await upgrade(config.database_url)
+    clock.lap("migrations")
     engine = make_engine(config.database_url)
     sessionmaker = make_sessionmaker(engine)
     async with sessionmaker() as session:
         await seed(session)
-    bot = Bot(config.bot_token.get_secret_value(), default=DefaultBotProperties())
-    stars = build_stars(config, sessionmaker, bot)
-    storage = DbStorage()
-    dp = build_dispatcher(config, sessionmaker, stars, storage)
-    async with sessionmaker() as session:
-        added = await Uow(session).admins.ids()
-    await setup_commands(bot, config, added)
-    jobs = asyncio.create_task(run_forever(bot, sessionmaker, config))
-    stop_delivery = asyncio.Event()
-    deliveries = asyncio.create_task(dispatch_videos(bot, sessionmaker, config, stop_delivery))
-    timers = asyncio.create_task(run_ticker(bot, sessionmaker))
+    clock.lap("seed")
+    return engine, sessionmaker
+
+
+async def attach_stars(config: Settings, sessionmaker, stars: StarsBot) -> None:
     token = await stars_token(config, sessionmaker)
     if token:
         try:
@@ -150,10 +154,32 @@ async def run() -> None:
             )
     async with sessionmaker() as session:
         resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
+
+
+async def run() -> None:
+    setup_logging()
+    config = Settings()  # type: ignore[call-arg]
+    if not config.admin_ids:
+        raise SystemExit(NO_ADMINS)
+    clock = Clock()
+    engine, sessionmaker = await open_database(config, clock)
+    bot = Bot(config.bot_token.get_secret_value(), default=DefaultBotProperties())
+    stars = build_stars(config, sessionmaker, bot)
+    dp = build_dispatcher(config, sessionmaker, stars, DbStorage())
+    await attach_stars(config, sessionmaker, stars)
+    clock.lap("dispatcher and Stars bot")
+    # The site first: the command menus (a dozen calls to Telegram) are sent beside the bot.
     webapp = await start_webapp(config, sessionmaker, bot, stars, dp)
+    clock.lap("web server")
+    menus = asyncio.create_task(refresh_menus(bot, config, sessionmaker))
+    jobs = asyncio.create_task(run_forever(bot, sessionmaker, config))
+    stop_delivery = asyncio.Event()
+    deliveries = asyncio.create_task(dispatch_videos(bot, sessionmaker, config, stop_delivery))
+    timers = asyncio.create_task(run_ticker(bot, sessionmaker))
     discord_bot = start_discord(config, sessionmaker, bot)
     if discord_bot is not None:
         install_discord_messenger(discord_bot.client, sessionmaker, Photos(bot))
+    logger.info("Startup: polling after %.1f s", time.perf_counter() - clock.start)
     try:
         await dp.start_polling(bot, tasks_concurrency_limit=64, close_bot_session=False)
     finally:
@@ -161,22 +187,22 @@ async def run() -> None:
             await discord_bot.stop()
         if webapp is not None:
             await webapp.cleanup()
-        jobs.cancel()
-        timers.cancel()
+        for task in (menus, jobs, timers):
+            task.cancel()
         stop_delivery.set()
-        await _stop_tasks(deliveries, jobs, timers, bot)
+        await _stop_tasks(deliveries, [menus, jobs, timers], bot)
         await stars.close()
         await engine.dispose()
 
 
-async def _stop_tasks(deliveries, jobs, timers, bot: Bot) -> None:
+async def _stop_tasks(deliveries, tasks: list[asyncio.Task], bot: Bot) -> None:
     try:
         await asyncio.wait_for(deliveries, timeout=35)
     except TimeoutError as error:
         logger.warning(
             "Delivery shutdown timed out; in-flight sends retained for reconciliation: %s", error
         )
-    await asyncio.gather(jobs, timers, return_exceptions=True)
+    await asyncio.gather(*tasks, return_exceptions=True)
     await bot.session.close()
 
 
