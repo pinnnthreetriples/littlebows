@@ -6,7 +6,7 @@ import { D, E } from "../../ds/tokens.js";
 import { LIVE } from "../../ds/env.js";
 import { motion, intro } from "../../ds/motion.js";
 import { gsap, $, $$, put, rigHTML, lamp, sfx } from "../kit.js";
-import { A, WEL, HELD, st, N, Z, mk, acts, spray, settle } from "./page.js";
+import { A, WEL, HELD, FRAMED, st, N, mk, acts, spray, settle } from "./page.js";
 import { tell } from "./embed.js";
 import { bowOut } from "./bow.js";
 import { room } from "../../room/keys.js";
@@ -20,15 +20,36 @@ const keys = (n) => (n % 10 === 1 && n % 100 !== 11 ? "КЛЮЧ" : n % 10 >= 2 &
 
 // scene: the opening's point (x, y), its camera drop DY, its layers, and pieces() to throw sparks. Returns deal(): call it once.
 export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, ringo, ring2, dustr, pieces }) {
-  const a0 = 60,
-    AH = innerHeight - 140 * Z - a0 - 6,
-    SF = Math.min(innerWidth - 120, 280, AH - 180) / 92, // the card that faces the player
-    SP = 0.56, // a card in a pile
-    FOC = { x, y: a0 + 120 + (AH - 120) / 2 },
-    PILE = { s: { x: x - Math.min(118, innerWidth * 0.3), y: a0 + 36 }, g: { x: x + Math.min(118, innerWidth * 0.3), y: a0 + 36 } },
+  const SP = 0.56, // a card in a pile
+    FOC = { x, y: 0 },
+    PILE = { s: { x, y: 0 }, g: { x, y: 0 } },
     order = st.map((_, i) => i).filter((i) => st[i] === "l"), // the cards still in the stack, the top one first
     done = { s: [], g: [] },
     found = room.found;
+  let a0 = 60, // the top of the piles
+    SF = 1, // the card that faces the player
+    STEP = 30, // how far each card behind it peeks out
+    BZ = 1; // the zoom of the buttons: never so small that a finger misses them
+  // THE LAYOUT, from the window as it is now (a tall phone, or the short panel of Telegram on a computer): the piles on top, the buttons
+  // at the bottom, and the card as large as the space between them lets it be. Called again when the window changes size.
+  const fit = () => {
+    const cx = FRAMED ? x : innerWidth / 2,
+      q = Math.max(0, Math.min(N - 1, 3));
+    BZ = Math.max(0.85, Math.min(1.2, innerWidth / 390, innerHeight / 748));
+    a0 = Math.round(Math.max(28, Math.min(60, innerHeight * 0.085)));
+    const top = a0 + 96,
+      H = Math.max(120, innerHeight - (126 * BZ + 16) - top);
+    STEP = Math.max(14, Math.min(30, H * 0.08));
+    const S = Math.max(90, Math.min(innerWidth - 120, 280, (H - q * STEP) / (1.04 - 0.036 * q))),
+      over = q * (STEP - 0.036 * S);
+    SF = S / 92;
+    FOC.x = cx;
+    FOC.y = top + over + (H - over) / 2;
+    const dx = Math.min(118, innerWidth * 0.3);
+    PILE.s = { x: cx - dx, y: a0 + 36 };
+    PILE.g = { x: cx + dx, y: a0 + 36 };
+  };
+  fit();
   const ui = mk(
       "dui deckui",
       '<div class="pile s"><i class="pslot"></i><span class="pnm"></span><span class="pn"></span></div>' +
@@ -45,7 +66,7 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
   // where a card stands: k places behind the one that faces the player (three show, the rest wait hidden behind them)
   const lvl = (k) => {
     const q = Math.min(k, 3);
-    return { x: FOC.x + (q % 2 ? 14 : -14) * q * 0.6, y: FOC.y - q * 30, sc: SF * (1 - q * 0.07), rot: q ? (q % 2 ? 5 : -5) : 0, o: k > 3 ? 0 : 1 };
+    return { x: FOC.x + (q % 2 ? 14 : -14) * q * 0.6, y: FOC.y - q * STEP, sc: SF * (1 - q * 0.07), rot: q ? (q % 2 ? 5 : -5) : 0, o: k > 3 ? 0 : 1 };
   };
   const inPile = (v, j) => ({ x: PILE[v].x + j * 2.5, y: PILE[v].y - j * 2, rot: (j % 2 ? 6 : -6) + (v === "s" ? -3 : 3) });
   const canKeep = () => !(WEL && st.includes("g"));
@@ -224,7 +245,41 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
         HELD.play_id ?? HELD.id,
         done.s.map((i) => HELD.cards[i].id),
       ));
-  const end = () => summary({ x, DY, FOC, PILE, ui, fan, cds, done, veil, kray, pieces, found, inPile, SP, top: a0, commit });
+  let ended = false;
+  const end = () => ((ended = true), summary({ x, DY, FOC, PILE, ui, fan, cds, done, veil, kray, pieces, found, inPile, SP, top: a0, commit }));
+
+  // the piles, the count and the buttons stand where the layout says
+  function place() {
+    $(".dact", ui).style.zoom = BZ;
+    $(".dact", ui).style.width = `${Math.min(430, innerWidth / BZ)}px`;
+    for (const v of ["s", "g"]) {
+      const p = $(`.pile.${v}`, ui);
+      p.style.left = `${PILE[v].x}px`;
+      p.style.top = `${PILE[v].y}px`;
+    }
+    $(".dcount", ui).style.top = `${PILE.s.y - 12}px`;
+  }
+  // the window changed size: lay it out again and put every card where it belongs now (not in the middle of a throw, and not once the summary has begun)
+  let again = 0;
+  addEventListener("resize", () => {
+    clearTimeout(again);
+    const refit = () => {
+      if (ended || !ui.isConnected) return;
+      if (busy) return void (again = setTimeout(refit, 300));
+      fit();
+      place();
+      if (idle) idle.kill();
+      cds.forEach((c, i) => {
+        const k = order.indexOf(i),
+          j = done.s.includes(i) ? ["s", done.s.indexOf(i)] : done.g.includes(i) ? ["g", done.g.indexOf(i)] : null,
+          p = j ? inPile(...j) : lvl(Math.max(0, k));
+        gsap.set(c, { x: p.x - 46, y: p.y - DY - 48, scale: j ? SP : p.sc, rotation: p.rot });
+      });
+      gsap.set(kray, { x: FOC.x, y: FOC.y - DY });
+      rest();
+    };
+    again = setTimeout(refit, 150);
+  });
 
   return function deal() {
     if (ui.isConnected) return; // once only, even if the timeline's clock stumbles over this point twice
@@ -234,15 +289,8 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
     $(".dact", ui).appendChild(acts);
     acts.replaceChildren();
     acts.classList.add("wait");
-    $(".dact", ui).style.zoom = Z;
-    $(".dact", ui).style.width = `${Math.min(430, innerWidth / Z)}px`;
-    for (const v of ["s", "g"]) {
-      const p = $(`.pile.${v}`, ui);
-      p.style.left = `${PILE[v].x}px`;
-      p.style.top = `${PILE[v].y}px`;
-      put($(".pnm", p), v === "s" ? "ПРОДАНО" : "ОСТАВЛЕНО", "name", 9);
-    }
-    $(".dcount", ui).style.top = `${PILE.s.y - 12}px`;
+    place();
+    for (const v of ["s", "g"]) put($(".pnm", $(`.pile.${v}`, ui)), v === "s" ? "ПРОДАНО" : "ОСТАВЛЕНО", "name", 9);
     fan.append(veil, kray);
     gsap.set(kray, { x: FOC.x, y: FOC.y - DY, opacity: 0 });
     gsap.set(veil, { opacity: 0 });

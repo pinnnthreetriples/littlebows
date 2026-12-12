@@ -1,6 +1,6 @@
 // THE END OF THE DECK. The two piles come down side by side as the summary: how many videos were sold, how many kept.
-// Then one of three things happens. A video was sold for the first time ever: the scene of the first key (room/reveal.js)
-// takes the player to the secret room. A video was sold and the room is known: a key for every video sold jumps out of the
+// Then one of three things happens. A video was sold for the first time ever: the summary stands for a moment, then the two
+// buttons come and the one to the room plays the scene of the first key (room/reveal.js). A video was sold and the room is known: a key for every video sold jumps out of the
 // sold pile into the count of keys, and two buttons lead to the room or back to the wheel. Nothing was sold: a plate says
 // what selling gives. On the real server the choice is sent first (c.commit): its answer says what was sold and kept and how
 // many keys the player holds; when it cannot be sent the piles stay, a word says so and a button sends it again.
@@ -22,12 +22,13 @@ const go = (url) => {
 };
 
 let decided = false;
+const HOLD = 1.6; // seconds the summary stands alone before the first key's buttons come (the numbers slam in about a second after it opens)
 // c: what the deck hands over — its point x, the camera drop DY, the place of the facing card FOC, the piles' places PILE,
 // its layer of words ui, the cards cds, what was done with them done = { s: [...], g: [...] }, and whether the room is known
 export function summary(c) {
   const { x, DY, FOC, PILE, ui, cds, done } = c,
     Y = FOC.y - 24,
-    SS = 1.45, // a card in the summary
+    SS = Math.min(1.45, Math.max(1, innerHeight / 340)), // a card in the summary (smaller on a short screen, so the numbers stay clear of the buttons)
     GX = Math.min(86, innerWidth * 0.22),
     T = { s: { x: x - GX, y: Y }, g: { x: x + GX, y: Y } },
     title = mk("dsum"),
@@ -100,7 +101,8 @@ function settle(c, r, at) {
   room.earn(n, r?.keys);
   room.find();
   if (found) return another(c, at, before, n);
-  reveal({ a: A, from: at, put, onDone: () => go(`${ROOM}&arrive=1`) });
+  // the scene of the first key does not cut in on the summary: the player reads it, and enters the room with the button
+  gsap.delayedCall(HOLD, () => exits(true, null, at));
 }
 
 // n more keys, one for every video sold: each jumps out of the sold pile, shows itself and flies into the count of keys at
@@ -155,13 +157,18 @@ function none(c) {
   exits(false, tip);
 }
 
-// the way on: to the room when there is a key for it, back to the wheel otherwise
-function exits(key, tip) {
+// the way on: to the room when there is a key for it, back to the wheel otherwise. first = where the first key is born: then the room button plays its scene
+function exits(key, tip, first) {
   const btn = (text, o, url) => {
     const b = document.createElement("button");
     b.className = "main";
     lamp(b, text, o);
-    b.onclick = () => go(url);
+    b.onclick = () => {
+      if (!first || url !== `${ROOM}&arrive=1`) return go(url);
+      // the first key: the door scene begins here and carries the player into the room
+      acts.classList.add("wait");
+      reveal({ a: A, from: first, put, onDone: () => go(url) });
+    };
     return b;
   };
   if (IN_ROOM) acts.replaceChildren(btn("КРУТИТЬ  ДАЛЬШЕ", { idle: true, size: 17 }, ROOM));

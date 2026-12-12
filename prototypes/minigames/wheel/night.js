@@ -1,6 +1,7 @@
 // The secret room: what the night adds around the star wheel. The wheel, its stand and its show are the same parts as by
 // day; this file only hangs the sky behind them (stars, the moon, two constellations, a shooting star now and then), lays
-// the clouds along the bottom and puts the way back in the corner. Does nothing unless the page is opened with ?night.
+// the clouds along the bottom and puts the way back in the corner. Only the way back (and the room for the music button under it)
+// is also made by day: the wheel's own screen leads home.
 import { D, E } from "../ds/tokens.js";
 import { gsap, Q, REDUCED } from "../ds/env.js";
 import { pressable } from "../ds/fx.js";
@@ -8,6 +9,7 @@ import { NIGHT } from "./config.js";
 import { stageEl } from "./state.js";
 import { leavePortal } from "../room/portal.js";
 import { OURS } from "../net/frame.js";
+import { SECRET } from "../room/keys.js";
 
 const el = (tag, cls, html = "") => {
   const e = document.createElement(tag);
@@ -83,9 +85,12 @@ function shoot(s, box) {
   go();
 }
 // the way out of the room: the home page that holds it closes it; a room opened on its own goes back where it came from
+// the day wheel's way back is the home screen: inside the home page the game is one history step on top of it (shell/home.js), a wheel
+// opened on its own goes to the home page
+const HOME = `shell/v3.html${SECRET ? "?secret=1" : ""}`;
 const leave = () => {
-  if (OURS) parent.postMessage({ type: "room-exit" }, location.origin);
-  else location.href = Q.get("from") === "home" ? "shell/v3.html?secret=1" : "index.html?secret=1";
+  if (OURS) NIGHT ? parent.postMessage({ type: "room-exit" }, location.origin) : parent.history.back();
+  else location.href = Q.get("from") === "home" ? HOME : NIGHT ? "index.html?secret=1" : HOME;
 };
 /** No key for a spin: a sheet says where keys come from and leads back to the wheel. */
 export function noKeys() {
@@ -132,4 +137,9 @@ if (NIGHT) {
   sky();
   back();
   if (Q.has("arrive")) arrive();
+} else {
+  // the day wheel has the same round button (the small wheel on the home screen hides it: html.home). The music button sits under it
+  back();
+  const fab = [...document.querySelectorAll("button")].find((b) => b.title === "Выбор музыки");
+  if (fab) fab.parentElement.style.top = "58px";
 }

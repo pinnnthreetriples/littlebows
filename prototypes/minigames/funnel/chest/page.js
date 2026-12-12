@@ -32,10 +32,15 @@ chd.className = "chd";
 chd.innerHTML = '<i class="halo"></i>';
 app.appendChild(chd);
 // THE WHOLE SCREEN IS DRAWN FOR 390 WIDE and scaled to the phone
-export const Z = Math.min(1.2, innerWidth / 390, innerHeight / 748);
-app.style.zoom = Z.toFixed(3);
-app.style.height = `${innerHeight / Z}px`;
-app.style.width = `${Math.min(430, innerWidth / Z)}px`;
+export let Z = 1;
+const fitPage = () => {
+  Z = Math.min(1.2, innerWidth / 390, innerHeight / 748);
+  app.style.zoom = Z.toFixed(3);
+  app.style.height = `${innerHeight / Z}px`;
+  app.style.width = `${Math.min(430, innerWidth / Z)}px`;
+};
+fitPage();
+addEventListener("resize", fitPage); // the window of Telegram on a computer can be dragged to any size
 app.style.maxWidth = "none";
 app.classList.add("v2");
 chd.classList.add("sm");
