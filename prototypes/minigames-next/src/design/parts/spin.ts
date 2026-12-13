@@ -1,0 +1,85 @@
+// The spin's motion and mechanics: launch, cruise, taps and turbo, the decay onto the decided sector, near misses,
+// landing (design system; every value of its look lives here).
+import { ease, time } from "../tokens";
+
+export const spinLook = {
+  /** cruise speed (rad/s), cruise seconds, decay seconds, when the camera starts coming in (s) */
+  base: 10.5,
+  cruise: 4.4,
+  decaySeconds: 9,
+  zoomAt: 0.8,
+  /** old ds/shows.js TURBO and turbo.js: mechanic tuning */
+  turbo: { taps: 18, seconds: 2.6, stages: [0.34, 0.67], boost: 2.8, boostMax: 9, drainAfter: 0.45, drain: 0.1 },
+  /** the decay ease: cumulative of exp(-rate t) * min(1, (1-t)/tail)^power, normalised */
+  decayCurve: { samples: 200, rate: 5.4, tail: 0.1, power: 0.6 },
+  tap: {
+    /** extra boost per tap: share of turbo.boost */
+    boostShare: 0.6,
+    /** the boost ceiling grows by this factor in turbo */
+    turboMax: 1.9,
+    /** a tap keeps cruise going: up to this second of the spin, at least this many seconds left */
+    keepUntil: 9.5,
+    keepLeft: 1.3,
+    /** screen shake on a new stage: base * stage */
+    shake: 0.35,
+    shakeOut: { duration: time.medium4, ease: ease.out },
+    punch: { base: 0.014, perStage: 0.006 },
+    punchOut: { duration: time.medium1, ease: ease.out },
+  },
+  fire: {
+    punch: { from: 0.1, duration: 0.8, ease: "elastic.out(1,.4)" },
+    shake: { from: 1.35, to: 0.2, duration: 0.6, ease: ease.out },
+    heat: { duration: 0.25 },
+    warp: { duration: 0.3 },
+  },
+  frame: {
+    /** heat follows energy above the first stage: gain, speed */
+    heatGain: 0.7,
+    heatSpeed: 6,
+    /** motion blur follows the step: speed */
+    blurSpeed: 10,
+    /** tension: the wheel is slow and close to its stop */
+    tenseSlow: 1.1,
+    tenseUp: 1.6,
+    tenseDown: 7,
+  },
+  launch: {
+    /** wind back (rad) */
+    windBack: 0.18,
+    windBackTime: { duration: 0.38, ease: ease.out },
+    zoomIn: { z: -0.035, duration: time.medium1, ease: ease.wave },
+    zoomHold: { z: 1.014, duration: time.xlong3, ease: ease.inOut },
+    zoomOut: { z: 1, duration: time.long1, ease: ease.wave },
+  },
+  cruiseStart: { from: 2.5, duration: time.xlong2, ease: ease.in },
+  settle: {
+    heat: { duration: 1.1, ease: ease.out },
+    warp: { duration: time.xlong3, ease: ease.out },
+    shake: { duration: time.xlong2, ease: ease.out },
+  },
+  decay: {
+    /** whole turns back from the distance the wheel wants to roll */
+    turnsBack: 5,
+    /** the decay is driven by the table, so the tween itself is linear */
+    ease: ease.linear,
+    /** near-miss odds: back below `back`, over below `over`, else plain */
+    odds: { back: 0.25, over: 0.45 },
+    /** the stop inside the sector, in sectors: back, over, plain (offset + random * span) */
+    back: 0.52,
+    over: -0.53,
+    plain: { offset: -0.2, span: 0.5 },
+    landDelay: 0.55,
+    nearHold: 0.45,
+    tremble: { back: 0.08, over: 0.02 },
+    /** where the near miss ends, in sectors */
+    end: { back: 0.36, over: -0.3 },
+    endMove: { back: { duration: 0.55, ease: ease.out }, over: { duration: 0.6, ease: ease.pop } },
+    landAfterNear: 0.4,
+  },
+  land: { tense: { duration: time.long1 } },
+  /** after the win window: the wheel squares up and the camera goes back out */
+  settleBack: {
+    dim: { duration: time.medium4, ease: ease.in },
+    turn: { z: 0, duration: time.xlong3, ease: ease.inOut },
+  },
+} as const;

@@ -13,6 +13,7 @@ import type { Layout } from "../core/layout";
 import { haptic } from "../core/telegram";
 import { acquire, release, tex } from "../core/assets";
 import { ease, palette, rgba } from "../design/tokens";
+import { roomLook } from "../design/parts/room";
 import { haloNight, ring as ringTex, glow as glowTex, rays as raysTex } from "../fx/textures";
 import { smooth } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
@@ -394,81 +395,85 @@ export class HomeDoor extends Container {
   constructor(onTap: () => void) {
     super({ label: "door" });
     // a 300×374 door: the night through the doorway (baked with its arched top), two leaves, the frame, the keyhole
-    const inner = atlasPiece(207, 296, (c) => {
+    const D = roomLook.door;
+    const L = D.layout;
+    const inner = atlasPiece(L.inner.w, L.inner.h, (c) => {
       c.beginPath();
-      c.moveTo(0, 296);
-      c.lineTo(0, 103);
-      c.arcTo(0, 0, 103, 0, 103);
-      c.arcTo(207, 0, 207, 103, 103);
-      c.lineTo(207, 296);
+      c.moveTo(0, L.inner.h);
+      c.lineTo(0, L.inner.arc);
+      c.arcTo(0, 0, L.inner.arc, 0, L.inner.arc);
+      c.arcTo(L.inner.w, 0, L.inner.w, L.inner.arc, L.inner.arc);
+      c.lineTo(L.inner.w, L.inner.h);
       c.closePath();
       c.clip();
       const sky = tex("nt_sky").source.resource as CanvasImageSource & { width: number; height: number };
-      const k = Math.max(207 / sky.width, 296 / sky.height);
+      const k = Math.max(L.inner.w / sky.width, L.inner.h / sky.height);
       const sw = sky.width * k, sh = sky.height * k;
-      c.drawImage(sky, (207 - sw) / 2, (296 - sh) * 0.3, sw, sh);
+      c.drawImage(sky, (L.inner.w - sw) / 2, (L.inner.h - sh) * L.inner.skyShiftY, sw, sh);
     });
     const sky = new Sprite(inner);
-    sky.position.set(46, 47.5);
+    sky.position.set(L.inner.x, L.inner.y);
     this.box.addChild(sky);
     for (const side of [0, 1]) {
       const lf = new Sprite(tex("dr_leaf"));
-      lf.width = 207 / 2;
-      lf.height = 296;
+      lf.width = L.inner.w / 2;
+      lf.height = L.inner.h;
       lf.anchor.set(side ? 1 : 0, 0);
       if (side) lf.scale.x *= -1;
       lf.anchor.set(0, 0);
-      lf.position.set(side ? 46 + 207 : 46, 47.5);
+      lf.position.set(side ? L.inner.x + L.inner.w : L.inner.x, L.inner.y);
       this.leaves.push(lf);
       this.box.addChild(lf);
     }
     this.seam.anchor.set(0.5);
     this.seam.tint = palette.cyan1;
     this.seam.blendMode = "add";
-    this.seam.position.set(150, 200);
-    this.seam.width = 16;
-    this.seam.height = 260;
+    this.seam.position.set(L.seam.x, L.seam.y);
+    this.seam.width = L.seam.w;
+    this.seam.height = L.seam.h;
     const frame = new Sprite(tex("dr_frame"));
-    frame.width = 300;
-    frame.height = 374;
+    frame.width = L.frame.w;
+    frame.height = L.frame.h;
     this.holeHalo.anchor.set(0.5);
-    this.holeHalo.width = this.holeHalo.height = 134;
+    this.holeHalo.width = this.holeHalo.height = L.hole.halo;
     this.holeHalo.blendMode = "add";
-    const hp = pic("dr_hole", 74);
+    const hp = pic("dr_hole", L.hole.pic);
     this.hole.addChild(this.holeHalo, hp);
-    this.hole.position.set(150, 198);
+    this.hole.position.set(L.hole.x, L.hole.y);
     this.box.addChild(this.seam, frame, this.hole);
-    this.box.pivot.set(150, 187);
-    this.box.scale.set(0.29);
+    this.box.pivot.set(L.pivot.x, L.pivot.y);
+    this.box.scale.set(L.restScale);
     this.glow.anchor.set(0.5);
-    this.glow.width = this.glow.height = 150;
+    this.glow.width = this.glow.height = L.glowSize;
     this.glow.blendMode = "add";
     // key count plate
-    const cp = capsule(70, 26);
-    const key = pic("nt_key", 34);
-    key.position.set(20, 13);
-    this.count = new Sticker({ text: "0", style: "gold", tone: { size: 15, sw: 3, depth: 2 } });
-    this.count.position.set(50, 13);
+    const cp = capsule(L.plate.w, L.plate.h);
+    const key = pic("nt_key", L.plate.keyPic);
+    key.position.set(L.plate.keyX, L.plate.keyY);
+    this.count = new Sticker({ text: "0", style: "gold", tone: { ...L.countTone } });
+    this.count.position.set(L.plate.countX, L.plate.countY);
     this.plate.addChild(cp, key, this.count);
-    this.plate.position.set(-8, 36);
+    this.plate.position.set(L.plate.x, L.plate.y);
     this.addChild(this.glow, this.box, this.plate);
-    pressable(this, onTap, { scale: 0.95, hit: { x: -52, y: -62, w: 104, h: 124 } });
+    pressable(this, onTap, { scale: L.press.scale, hit: { ...L.press.hit } });
   }
   set keys(n: number) {
     this.count.text = num(n);
   }
   update(t: number): void {
-    this.y = this.baseY - 3 * (0.5 - 0.5 * Math.cos((t / 3.6) * Math.PI * 2));
-    this.glow.scale.set((150 / this.glow.texture.width) * (1 + 0.06 * (0.5 - 0.5 * Math.cos((t / 2.4) * Math.PI * 2))));
-    this.seam.alpha = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(t * 2.6));
-    this.seam.scale.x = (16 / this.seam.texture.width) * (0.5 + 0.5 * (0.5 + 0.5 * Math.sin(t * 2.6)));
-    this.hole.rotation = 0.08 * Math.sin(t * 1.1);
-    this.holeHalo.alpha = 0.6 + 0.4 * Math.sin(t * 2.2);
+    const I = roomLook.door.idle;
+    this.y = this.baseY - I.bobAmp * (0.5 - 0.5 * Math.cos((t / I.bobPeriod) * Math.PI * 2));
+    this.glow.scale.set((roomLook.door.layout.glowSize / this.glow.texture.width) * (1 + I.glowSwell * (0.5 - 0.5 * Math.cos((t / I.glowPeriod) * Math.PI * 2))));
+    this.seam.alpha = I.seamAlphaBase + I.seamAlphaAmp * (0.5 + 0.5 * Math.sin(t * I.seamSpeed));
+    this.seam.scale.x = (roomLook.door.layout.seam.w / this.seam.texture.width) * (I.seamWidthBase + I.seamWidthAmp * (0.5 + 0.5 * Math.sin(t * I.seamSpeed)));
+    this.hole.rotation = I.holeTurn * Math.sin(t * I.holeTurnSpeed);
+    this.holeHalo.alpha = I.haloAlphaBase + I.haloAlphaAmp * Math.sin(t * I.haloSpeed);
   }
   baseY = 0;
   /** no key: the door shakes */
   knock(): void {
-    gsap.fromTo(this.box, { x: -6 }, { x: 0, duration: 0.5, ease: "elastic.out(1,.3)" });
+    const K = roomLook.door.knock;
+    gsap.fromTo(this.box, { x: K.fromX }, { x: 0, duration: K.duration, ease: K.ease });
   }
   /**
    * The flight: a full-size copy of this door comes to the screen centre on the flight layer, the keyhole flares,
@@ -476,6 +481,7 @@ export class HomeDoor extends Container {
    * the screen (the room then starts under it).
    */
   flight(W: number, H: number): Promise<void> {
+    const F = roomLook.door.flight;
     const g = this.box.getGlobalPosition();
     const k0 = this.box.worldTransform.a;
     const fl = new Container({ label: "flight" });
@@ -486,8 +492,8 @@ export class HomeDoor extends Container {
     bg.alpha = 0;
     const light = new Sprite(haloNight());
     light.anchor.set(0.5);
-    light.position.set(W / 2, H * 0.48);
-    light.width = light.height = Math.hypot(W, H) * 1.3;
+    light.position.set(W / 2, H * F.lightY);
+    light.width = light.height = Math.hypot(W, H) * F.lightSize;
     light.alpha = 0;
     fl.addChild(bg, light);
     layers.flight.addChild(fl);
@@ -498,40 +504,40 @@ export class HomeDoor extends Container {
     box.position.set(g.x, g.y);
     box.scale.set(k0);
     this.visible = false;
-    const k = Math.min(1.25, W / 390, H / 700) * 1.08;
+    const k = Math.min(F.maxK, W / F.refW, H / F.refH) * F.margin;
     return new Promise((resolve) => {
       const tl = gsap.timeline({ onComplete: () => {
         {
           parent.addChild(box);
           box.position.set(0, 0);
-          box.scale.set(0.29);
+          box.scale.set(F.restScale);
           box.alpha = 1;
           this.leaves.forEach((l, i) => (l.scale.x = Math.abs(l.scale.x) * (i ? -1 : 1)));
           this.hole.alpha = 1;
-          this.hole.scale.set(1);
+          this.hole.scale.set(F.holeRestScale);
           this.visible = true;
           fl.destroy({ children: false });
           layers.flight.removeChildren();
         }
       } });
-      tl.to(bg, { alpha: 1, duration: 0.35, ease: ease.out }, 0);
-      tl.to(box, { x: W / 2, y: H * 0.5 + 30 * k, duration: 0.5, ease: ease.pop }, 0);
-      tl.to(box.scale, { x: k, y: k, duration: 0.5, ease: ease.pop }, 0);
-      tl.to(this.holeHalo.scale, { x: this.holeHalo.scale.x * 2.6, y: this.holeHalo.scale.y * 2.6, duration: 0.3, ease: ease.out }, 0.3);
-      tl.add("open", 0.7);
-      tl.to(this.hole.scale, { x: 0.2, y: 0.2, duration: 0.25, ease: ease.in }, 0.45);
-      tl.to(this.hole, { alpha: 0, duration: 0.25, ease: ease.in }, 0.45);
-      tl.to(this.seam.scale, { x: this.seam.scale.x * 6, duration: 0.35, ease: ease.in }, 0.45);
+      tl.to(bg, { alpha: 1, duration: F.bgIn.duration, ease: F.bgIn.ease }, F.bgIn.at);
+      tl.to(box, { x: W / 2, y: H * F.landY + F.landDrop * k, duration: F.landPos.duration, ease: F.landPos.ease }, F.landPos.at);
+      tl.to(box.scale, { x: k, y: k, duration: F.landScale.duration, ease: F.landScale.ease }, F.landScale.at);
+      tl.to(this.holeHalo.scale, { x: this.holeHalo.scale.x * F.haloFlare.scale, y: this.holeHalo.scale.y * F.haloFlare.scale, duration: F.haloFlare.duration, ease: F.haloFlare.ease }, F.haloFlare.at);
+      tl.add("open", F.openAt);
+      tl.to(this.hole.scale, { x: F.holeShrink.to, y: F.holeShrink.to, duration: F.holeShrink.duration, ease: F.holeShrink.ease }, F.holeShrink.at);
+      tl.to(this.hole, { alpha: 0, duration: F.holeFade.duration, ease: F.holeFade.ease }, F.holeFade.at);
+      tl.to(this.seam.scale, { x: this.seam.scale.x * F.seamWiden.scale, duration: F.seamWiden.duration, ease: F.seamWiden.ease }, F.seamWiden.at);
       // a leaf turning on its hinge, seen from the front, is its width shrinking to the hinge
-      tl.to(this.leaves[0].scale, { x: 0.02, duration: 0.7, ease: "power2.inOut" }, "open");
-      tl.to(this.leaves[1].scale, { x: -0.02, duration: 0.7, ease: "power2.inOut" }, "open");
-      tl.to(light, { alpha: 1, duration: 0.7, ease: ease.out }, "open");
-      tl.to(box.scale, { x: k * 4.4, y: k * 4.4, duration: 0.6, ease: ease.in }, "open+=0.4");
-      tl.to(box, { alpha: 0, duration: 0.6, ease: ease.in }, "open+=0.4");
-      tl.call(() => haptic("big"), [], "open+=0.4");
+      tl.to(this.leaves[0].scale, { x: F.leafTurn.to, duration: F.leafTurn.duration, ease: F.leafTurn.ease }, "open");
+      tl.to(this.leaves[1].scale, { x: -F.leafTurn.to, duration: F.leafTurn.duration, ease: F.leafTurn.ease }, "open");
+      tl.to(light, { alpha: 1, duration: F.lightIn.duration, ease: F.lightIn.ease }, "open");
+      tl.to(box.scale, { x: k * F.rush.scale, y: k * F.rush.scale, duration: F.rush.duration, ease: F.rush.ease }, `open+=${F.rush.gap}`);
+      tl.to(box, { alpha: 0, duration: F.rush.duration, ease: F.rush.ease }, `open+=${F.rush.gap}`);
+      tl.call(() => haptic("big"), [], `open+=${F.hapticGap}`);
       // the light covers the screen: the room is swapped in under it, then the light lets go
-      tl.call(resolve, [], "open+=0.9");
-      tl.to(fl, { alpha: 0, duration: 0.5, ease: ease.out }, "open+=1.6");
+      tl.call(resolve, [], `open+=${F.coverGap}`);
+      tl.to(fl, { alpha: 0, duration: F.lightOut.duration, ease: F.lightOut.ease }, `open+=${F.lightOut.gap}`);
     });
   }
 }

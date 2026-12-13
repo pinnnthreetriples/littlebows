@@ -4,7 +4,8 @@
 import { Container, Graphics } from "pixi.js";
 import { installCss, loadFonts } from "../design/css";
 import { ease, grid, palette, quality as QT, space, time, touch, type, type ColorName, type Quality, type TypeRole } from "../design/tokens";
-import { sticker as STICKERS, ribbonTone, type RibbonTone, type StickerName } from "../design/catalog";
+import { sticker as STICKERS, ribbonTone, sectorArt, iconOf, prizeOf, type RibbonTone, type StickerName } from "../design/catalog";
+import { toggleCatalogue } from "./catalogue";
 import { initViewport, setRtl, layout, onLayout } from "../core/viewport";
 import { initialQuality, setQuality, current as currentQuality } from "../core/quality";
 import { app, createApp, layers } from "../core/app";
@@ -42,6 +43,7 @@ function bar(): void {
   for (const q of Object.keys(QT) as Quality[]) btn(q, currentQuality() === q, () => { setQuality(q); bar.refresh(); });
   for (const w of [320, 360, 390, 430]) btn(`${w}`, W === w, () => go("w", String(w)));
   btn("tokens", false, () => tokens.toggle());
+  btn("всё + движение", false, () => toggleCatalogue());
   ui.appendChild(b);
   bar.refresh = () => { ui.removeChild(b); bar(); };
 }
@@ -169,6 +171,10 @@ async function main(): Promise<void> {
     return p;
   });
   y = row(board, y, "Картинки (жми — конфетти)", pics, 12, 80);
+  // every prize look the catalogue gives (list icon per prize), and the sector glasses
+  const prizes = [{ videos: 1 }, { videos: 5 }, { videos: 10 }, { tries: 1 }, { tries: 3 }, { discount: 20 }, { discount: 50 }, { stars: 5 }, { stars: 100 }, {}].map(prizeOf);
+  y = row(board, y, "Призы: " + prizes.map((p) => `${p.kind} ${p.n}`).join(" · "), prizes.map((p) => pic(iconOf(p), 44)), 10, 60);
+  y = row(board, y, "Стёкла секторов", sectorArt.map((n) => pic(n, 64)), 10, 80);
 
   // particles
   const back = new Emitter(true);

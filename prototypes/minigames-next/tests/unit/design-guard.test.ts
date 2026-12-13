@@ -1,24 +1,57 @@
-// The design system is the single source (SPEC §3): colours, font names and timings live in src/design/ only.
-// Any other file that writes a colour or a font family by hand fails here.
+// The design system is the single source (SPEC §3): every look value lives in src/design/ only. Any other file that
+// writes one by hand fails here, and `npm run build` runs this test first, so a violation cannot ship.
+// The rules (tools/look-rules.py prints the same list with line numbers):
+//   colour   0xRRGGBB, "#rgb", rgba(…)
+//   font     a font family name
+//   time     duration | delay | stagger | repeatDelay | each | amount: <non-zero number>
+//   ease     ease: "<string>"                       (curves are named in design/)
+//   delayed  gsap.delayedCall(<non-zero number>
+//   pos_str  a timeline position string: "+=0.3", "<0.2", "open+=0.9"
+//   pos_num  a number as a timeline position: }, 0.4)  or  ], 0.4)
+//   xy       x | y | width | height | w | h: <non-zero number>
+//   set      .position.set(<number> / .scale.set(<number>
+//   assign   .x | .y | .width | .height | .rotation = <non-zero number>
+//   alpha    alpha: 0.x / alpha = 0.x
+// Comments are ignored. A line that ends with `// not-look: <reason>` is skipped (a value that is not part of the look,
+// e.g. a 1-px texture); keep those rare. src/lab/ (the design lab itself) is outside the rules.
 import { describe, expect, it } from "vitest";
 
 const src = import.meta.glob("../../src/**/*.ts", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
-const outside = Object.entries(src).filter(([p]) => !p.includes("/src/design/"));
-const strip = (s: string) => s.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+const outside = Object.entries(src).filter(([p]) => !p.includes("/src/design/") && !p.includes("/src/lab/"));
+const NZ = String.raw`(?!0(?![.\d]))\d*\.?\d+`;
+const RULES: Record<string, RegExp> = {
+  colour: /0x[0-9a-fA-F]{6}\b|["'`]#[0-9a-fA-F]{3,8}["'`]|rgba?\(\s*\d/g,
+  font: /Unbounded|Manrope|Cairo/g,
+  time: new RegExp(String.raw`\b(duration|delay|stagger|repeatDelay|each|amount)\s*:\s*${NZ}`, "g"),
+  ease: /\bease\s*:\s*["'`]/g,
+  delayed: new RegExp(String.raw`delayedCall\(\s*${NZ}`, "g"),
+  pos_str: /["'`]\w*(?:[<>]|[+-]=)\d*\.?\d*["'`]/g,
+  pos_num: new RegExp(String.raw`[}\]]\s*,\s*${NZ}\s*\)`, "g"),
+  xy: new RegExp(String.raw`\b(x|y|width|height|w|h)\s*:\s*-?${NZ}`, "g"),
+  set: /\.(position|scale)\.set\(\s*-?(?!0(?![.\d]))\d/g,
+  assign: new RegExp(String.raw`\.(x|y|width|height|rotation)\s*=\s*-?${NZ}`, "g"),
+  alpha: /\balpha\s*[:=]\s*0?\.\d/g,
+};
+
+/** Every violation as "file:line [rule] text". */
+function violations(): string[] {
+  const out: string[] = [];
+  for (const [p, s] of outside) {
+    const text = s.replace(/\/\*[\s\S]*?\*\//g, (m) => "\n".repeat(m.split("\n").length - 1));
+    text.split("\n").forEach((line, i) => {
+      if (line.includes("not-look:")) return;
+      const code = line.replace(/\/\/.*$/, "");
+      for (const [rule, re] of Object.entries(RULES)) for (const m of code.matchAll(re)) out.push(`${p.replace("../../", "")}:${i + 1} [${rule}] ${m[0]}`);
+    });
+  }
+  return out;
+}
 
 describe("design system guard", () => {
   it("found the sources", () => expect(outside.length).toBeGreaterThan(20));
-  it("no colour literals outside design/", () => {
-    const bad: string[] = [];
-    for (const [p, s] of outside) {
-      const code = strip(s);
-      for (const m of code.matchAll(/0x[0-9a-fA-F]{6}\b|["'`]#[0-9a-fA-F]{3,8}["'`]|rgba?\(\s*\d/g)) bad.push(`${p}: ${m[0]}`);
-    }
-    expect(bad).toEqual([]);
-  });
-  it("no font names outside design/", () => {
-    const bad: string[] = [];
-    for (const [p, s] of outside) for (const m of strip(s).matchAll(/Unbounded|Manrope|Cairo/g)) bad.push(`${p}: ${m[0]}`);
+  it("no look values outside design/", () => expect(violations()).toEqual([]));
+  it("every not-look exception gives a reason", () => {
+    const bad = outside.flatMap(([p, s]) => s.split("\n").filter((l) => /not-look:\s*$/.test(l)).map((l) => `${p}: ${l.trim()}`));
     expect(bad).toEqual([]);
   });
 });

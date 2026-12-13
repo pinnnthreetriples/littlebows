@@ -5,6 +5,7 @@ import { tex } from "../../core/assets";
 import { rays } from "../../fx/textures";
 import { clamp01, inCubic, outQuad } from "../../fx/curves";
 import { time } from "../../design/tokens";
+import { uiLook } from "../../design/parts/ui";
 
 const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -24,7 +25,7 @@ export class Backdrop extends Container {
     this.bg.anchor.set(0.5, 0.3);
     this.rays.texture = rays("day", "gold3", 0.15);
     this.rays.anchor.set(0.5);
-    this.rays.alpha = 0.55;
+    this.rays.alpha = uiLook.backdrop.raysAlpha;
     this.rays.blendMode = "add";
     for (let i = 0; i < dustCount; i++) {
       const d = new Sprite(tex("fx_glint"));

@@ -1,5 +1,6 @@
 // Styles of the DOM screens (profile, sheets). Only variables from design/css.ts; logical properties, so dir="rtl"
 // mirrors everything; numbers carry direction:ltr. Injected once.
+import { shellLook } from "../../design/parts/shell";
 const css = `
 .dm-screen{position:fixed;inset:0;z-index:var(--z-hud);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;color:var(--c-white);
   background:radial-gradient(120% 60% at 50% 0,var(--c-violet9),transparent 70%),linear-gradient(var(--c-violet13),var(--c-night4));
@@ -35,12 +36,12 @@ const css = `
   background:linear-gradient(var(--c-violet5),var(--c-violet14));color:var(--c-white);
   box-shadow:inset 0 0 0 2px var(--c-violet3),0 3px 6px rgb(var(--rgb-ink6) / .5)}
 .dm-icon.gold{background:linear-gradient(var(--c-gold4),var(--c-gold9));color:var(--c-orange9);box-shadow:inset 0 0 0 2px var(--c-gold3),0 3px 6px rgb(var(--rgb-ink6) / .5)}
-.dm-icon svg{inline-size:24px;block-size:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.dm-icon svg{inline-size:24px;block-size:24px;fill:none;stroke:currentColor;stroke-width:${shellLook.styles.iconStroke};stroke-linecap:round;stroke-linejoin:round}
 .dm-icon.back svg{transform:scaleX(var(--dm-flip,1))}
 [dir=rtl] .dm-icon.back svg{--dm-flip:-1}
 .dm-btn:focus-visible,.dm-pack:focus-visible,.dm-sheet:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .dm-star{inline-size:1.1em;block-size:1.1em;flex:none;vertical-align:-.15em}
-.dm-star path{fill:var(--c-gold5);stroke:var(--c-gold10);stroke-width:1.5;stroke-linejoin:round}
+.dm-star path{fill:var(--c-gold5);stroke:var(--c-gold10);stroke-width:${shellLook.styles.starStroke};stroke-linejoin:round}
 /* profile */
 .dm-me{grid-template-columns:auto 1fr;align-items:center;gap:var(--sp-4)}
 .dm-av{inline-size:64px;block-size:64px;border-radius:50%;overflow:hidden;display:grid;place-items:center;
@@ -114,7 +115,7 @@ const css = `
 .dm-hero{display:grid;justify-items:center;gap:var(--sp-2);padding:var(--sp-2) 0}
 .dm-hero svg{inline-size:96px;block-size:96px}
 .dm-tag{font:var(--fw-win-huge) var(--fs-ribbon)/var(--lh-ribbon) var(--ff-display);color:var(--c-gold5);text-shadow:0 3px 0 var(--c-violet13)}
-@media (prefers-reduced-motion:reduce){.dm-sheet,.dm-sheet.on,.dm-dim,.dm-btn,.dm-pack{transition-duration:1ms}.dm-bump{animation:none}}
+@media (prefers-reduced-motion:reduce){.dm-sheet,.dm-sheet.on,.dm-dim,.dm-btn,.dm-pack{transition-duration:${shellLook.styles.reducedMs}ms}.dm-bump{animation:none}}
 `;
 
 let done = false;

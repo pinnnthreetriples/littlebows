@@ -1,0 +1,35 @@
+# Lists look values written by hand outside src/design/ (the same rules as tests/unit/design-guard.test.ts).
+# A line that ends with `// not-look: <reason>` is skipped. Usage: python tools/look-rules.py [-v]
+import re, glob, sys, collections
+R = {
+    "time": r"\b(duration|delay|stagger|repeatDelay|each|amount)\s*:\s*(?!0(?![.\d]))\d*\.?\d+",
+    "ease": r"\bease\s*:\s*[\"'`]",
+    "delayed": r"delayedCall\(\s*(?!0(?![.\d]))\d*\.?\d+",
+    "pos_str": r"[\"'`]\w*(?:[<>]|[+-]=)\d*\.?\d*[\"'`]",
+    "pos_num": r"[}\]]\s*,\s*(?!0(?![.\d]))\d*\.?\d+\s*\)",
+    "xy": r"\b(x|y|width|height|w|h)\s*:\s*-?(?!0(?![.\d]))\d*\.?\d+",
+    "set": r"\.(position|scale)\.set\(\s*-?(?!0(?![.\d]))\d",
+    "assign": r"\.(x|y|width|height|rotation)\s*=\s*-?(?!0(?![.\d]))\d",
+    "alpha": r"\balpha\s*[:=]\s*0?\.\d",
+}
+verbose = "-v" in sys.argv
+total = collections.Counter()
+for f in sorted(glob.glob("src/**/*.ts", recursive=True)):
+    f = f.replace("\\", "/")
+    if f.startswith("src/design/") or f.startswith("src/lab/"):
+        continue
+    text = re.sub(r"/\*[\s\S]*?\*/", lambda m: "\n" * m.group(0).count("\n"), open(f, encoding="utf8").read())
+    hits = collections.Counter()
+    for n, line in enumerate(text.split("\n"), 1):
+        if "not-look:" in line:
+            continue
+        code = re.sub(r"//.*$", "", line)
+        for k, r in R.items():
+            for m in re.finditer(r, code):
+                hits[k] += 1
+                if verbose:
+                    print(f"{f}:{n}: [{k}] {m.group(0)}")
+    if hits:
+        total.update(hits)
+        print(sum(hits.values()), f, dict(hits))
+print("total", sum(total.values()), dict(total))

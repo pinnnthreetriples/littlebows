@@ -1,6 +1,7 @@
 // ViewportService: the size of the game, its safe areas, Telegram's stable height and the keyboard. Keeps the last
 // valid geometry (a 0×0 or a keyboard-squashed size never reaches the layout) and tells listeners after the change.
 import { computeLayout, type Insets, type Layout } from "./layout";
+import { shellLook } from "../design/parts/shell";
 import { insets as tgInsets, on as tgOn, tg } from "./telegram";
 
 type Listener = (l: Layout) => void;
@@ -61,8 +62,8 @@ export function initViewport(): Layout {
   probe = document.createElement("div");
   probe.style.cssText = "position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
   document.body.appendChild(probe);
-  current = measure() ?? computeLayout({ width: 390, height: 844, safe: { top: 0, right: 0, bottom: 0, left: 0 } });
-  apply({ ...current, width: -1 } as Layout);
+  current = measure() ?? computeLayout({ ...shellLook.viewport.fallback, safe: { top: 0, right: 0, bottom: 0, left: 0 } });
+  apply({ ...current, width: shellLook.viewport.forceWidth } as Layout);
   apply(measure() ?? current);
   let raf = 0;
   const later = () => {

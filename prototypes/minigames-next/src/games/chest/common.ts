@@ -2,6 +2,7 @@
 import type gsap from "gsap";
 import type { Container } from "pixi.js";
 import { t as tr, type Key } from "../../services/i18n";
+import { chestLook } from "../../design/parts/chest";
 import type { ArtName } from "../../design/art";
 import type { Emitter } from "../../fx/particles";
 
@@ -37,8 +38,8 @@ export interface Env {
 /** A few pictures thrown from a point (old spray). */
 export function spray(env: Env, n: number, art: ArtName, x: number, y: number, power = 1): void {
   for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, v = rnd(70, 220) * power * 3;
-    env.fx.add({ art, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 120, drag: 3.2, size: rnd(14, 30), life: rnd(0.7, 1.2), fade: 3, delay: Math.random() * 0.06 });
+    const F = chestLook.fx.spray, a = Math.random() * Math.PI * 2, v = rnd(F.vMin, F.vMax) * power * F.vK;
+    env.fx.add({ art, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: F.g, drag: F.drag, size: rnd(F.sizeMin, F.sizeMax), life: rnd(F.lifeMin, F.lifeMax), fade: F.fade, delay: Math.random() * F.delayMax });
   }
 }
 

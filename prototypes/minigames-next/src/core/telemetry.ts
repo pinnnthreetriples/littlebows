@@ -2,6 +2,7 @@
 // five taps in the top-left corner. Playwright reads window.__tele.snapshot() to check the budgets.
 import { Container, type Application, type Renderer, type WebGLRenderer } from "pixi.js";
 import { setProbe } from "./loop";
+import { shellLook } from "../design/parts/shell";
 import { hex, rgba, z } from "../design/tokens";
 
 const N = 1200; // ~20 s of frames
@@ -169,7 +170,7 @@ export function installTelemetry(app: Application): void {
     scanFullscreen(app);
     measureTextures(app.renderer);
     paintPanel();
-  }, 500);
+  }, shellLook.telemetry.panelEveryMs);
   if (new URLSearchParams(location.search).has("tele")) showPanel();
   // five taps in the top-left corner (48×48) within two seconds
   let taps: number[] = [];

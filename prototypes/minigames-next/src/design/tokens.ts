@@ -1,7 +1,7 @@
 // THE single source of the look. Every colour, size, gap, radius, time, curve and layer of the game lives here
 // (pictures: design/art.ts, things built from them: design/catalog.ts, fonts: design/fonts.ts).
 // DOM gets these as CSS variables (design/css.ts), Pixi as text styles and numbers (design/pixi.ts), GSAP as seconds
-// and ease names. A raw colour or duration anywhere else fails tests/unit/design.test.ts.
+// and ease names. A look value written anywhere else fails tests/unit/design-guard.test.ts (run by npm run build).
 
 /** Palette, 1 = lightest step of a family. Values are 0xRRGGBB. Names follow the old game's ds/tokens.css. */
 export const palette = {

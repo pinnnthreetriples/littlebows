@@ -1,0 +1,166 @@
+// The win window: its motion, layout and effects (design system; every value of its look lives here).
+import { ease, time } from "../tokens";
+
+export const winLook = {
+  /** the resting scale */
+  rest: { x: 1, y: 1 },
+  layout: {
+    /** the stage is 390 wide */
+    stageW: 390,
+    /** the prize's place on the 390 x 700 stage */
+    cx: 195,
+    hy: 226,
+    /** the dark room covers this much (px, from -extent/2... as the old rect) and its alpha */
+    darkFrom: -2000,
+    darkSize: 4000,
+    darkAlpha: 0.88,
+    flashSize: 1500,
+    ribbon: { x: 14, y: 6, rise: 90 },
+    /** body column: top, gap between rows, row heights */
+    bodyTop: 330,
+    rowGap: 4,
+    valueH: 78,
+    nameH: 54,
+    priceH: 30,
+    priceGap: 10,
+    pillH: 36,
+    lineH: 28,
+    missH: 64,
+    afterLines: 12,
+    valueFit: 320,
+    nameFit: 330,
+    missWrap: 330,
+    button: { w: 198, fit: 142 },
+    costDy: 12,
+    close: { inset: 10, half: 24, top: 12, base: 48, cross: 22, hit: 48 },
+    pill: { pad: 24, check: 24, checkExtra: 30, h: 32, r: 16, checkInset: 20, textGap: 18, fillAlpha: 0.45, strokeAlpha: 0.35, strokeW: 1.5 },
+    /** the hero's drop-in start and floor for a miss */
+    missStart: { y: -120, s: 1.25, bounceY: 70 },
+    fountainDy: 20,
+    confettiY: 330,
+    puffDy: 70,
+  },
+  motion: {
+    dark: { alpha: 1, duration: time.medium4, ease: ease.out },
+    miss: {
+      drop: { duration: time.xlong3, ease: "bounce.out", at: 0.15 },
+      tilt: { from: 0.5, duration: 1.2, ease: ease.spring, at: 0.15 },
+      squash: { sx: 1.2, sy: 0.82, duration: time.xlong1, ease: "elastic.out(1.3,0.35)", at: 0.42 },
+      puffAt: 0.42,
+      float: { value: 0.6, duration: time.xlong3, at: 1.2 },
+      rays: { duration: 0.65, ease: ease.pop, at: 0.3 },
+    },
+    charge: {
+      /** hero grows to base + step * (tier 3 ? 4 : 1) */
+      grow: { base: 1.14, step: 0.09, jackpotK: 4 },
+      shake: { rot: 0.11, duration: 0.05, period: 0.09 },
+    },
+    /** after charging (d0): seconds until the hero lands (L = d0 + land) */
+    land: 0.56,
+    hit: {
+      squeeze: { s: 0.84, duration: time.short3, ease: ease.in },
+      toX: { duration: time.long3, ease: ease.inOut, at: 0.13 },
+      toY: { duration: time.long3, ease: ease.pop, at: 0.13 },
+      grow: { base: 1.16, perTier: 0.07, duration: time.long1, ease: ease.out, at: 0.13 },
+      tilt: { from: -0.4, duration: 1, ease: ease.spring, at: 0.13 },
+      settle: { duration: time.xlong3, ease: ease.spring, at: 0.52 },
+      squash: { sx: 1.16, sy: 0.86, duration: time.xlong2, ease: "elastic.out(1.3,0.35)" },
+      rays: { at: 0.46, jackpotS: 1.75, jackpotDuration: time.long1, jackpotEase: ease.outStrong, duration: 0.65, ease: ease.pop },
+      charge: { jackpot: 0.42, duration: time.medium4 },
+      flash: { base: 0.45, perTier: 0.1, ease: ease.out },
+      rings: { duration: 0.7, step: 0.14, ease: ease.out },
+      /** coins fountain power: with a tier, without */
+      coinsK: { tier: 1, plain: 0.75 },
+      confettiAt: 0.14,
+      salvo: {
+        at: 0.8,
+        step: { jackpot: 0.6, plain: 0.78 },
+        fountain: 22,
+        confetti: 18,
+        firework: { x: 70, xSpan: 250, y: 70, ySpan: 110 },
+        flash: 0.11,
+        flashOut: { duration: time.long1 },
+      },
+      float: { value: 1, duration: time.xlong3, at: 1.3 },
+      shake: { duration: time.long2, ease: "elastic.out(1.3,0.35)" },
+    },
+    ribbon: {
+      at: { miss: 0.35, hit: 0.62 },
+      fade: { duration: time.long2, ease: ease.outStrong },
+      scaleFrom: { x: 0.3, y: 0.7 },
+      drop: { duration: time.xlong1, ease: ease.pop },
+      tail: { duration: time.long4, ease: ease.popStrong, at: 0.22 },
+      star: { duration: time.long2, ease: "back.out(3)", at: 0.5 },
+      stampAt: 0.3,
+      shine: { delay: 1.3, rest: 1.5, each: 0.05, lift: 3.5, at: 0.3 },
+    },
+    value: {
+      fade: { duration: time.medium1, at: 0.3 },
+      slamAt: 0.3,
+      pop: { from: 0.3, duration: time.long1, ease: ease.pop, at: 0.3 },
+      count: { at: 0.36, single: 0.22, ease: ease.out },
+      step: { from: 1.2, duration: time.short4 },
+      done: { flash: 0.1, flashOut: time.long1 },
+      /** the lines wait for the count: at + count + tail - drop */
+      wait: { tail: 0.12, drop: 0.5 },
+      shine: { delay: 0.9, rest: 1.3, each: 0.06, lift: 6, at: 0.6 },
+    },
+    lines: {
+      at: 0.62,
+      step: 0.09,
+      fade: { duration: time.long1, ease: ease.outStrong },
+      rise: 14,
+    },
+    buttons: {
+      at: 0.78,
+      step: 0.09,
+      fade: { duration: time.medium3 },
+      pop: { from: 0.6, duration: time.long3, ease: ease.pop },
+    },
+    cost: { at: 0.95, duration: time.medium3 },
+    close: {
+      at: 1,
+      from: { rotation: -1.57, scale: 0.4 },
+      duration: time.long2,
+      ease: ease.popStrong,
+      /** the cross flips: half a second, every this many seconds */
+      flip: { duration: time.medium2, repeatDelay: 4.75, ease: ease.inOut },
+    },
+    /** jackpot fireworks: the first one after d0 + this, then every gap + random * span */
+    fireworks: { first: 2.4, gap: 1.2, span: 1.1, x: 50, xSpan: 290, y: 70, ySpan: 120 },
+    out: {
+      body: { y: 24, duration: time.medium2, ease: ease.in },
+      ribbon: { y: -110, duration: time.medium4, ease: ease.windup, at: 0.04 },
+      hero: { k: 0.25, duration: time.medium4, ease: ease.windup, at: 0.06 },
+      rays: { s: 0.4, duration: time.medium4, ease: ease.in, at: 0.06 },
+      root: { duration: time.medium1, at: 0.3 },
+      dark: { duration: time.medium3, ease: ease.inOut, at: 0.26 },
+    },
+  },
+  fx: {
+    /** the entrance can be skipped by a tap: the timeline speeds up this much */
+    skipSpeed: 4,
+    rayAlphaA: 0.72,
+    rayAlphaB: 0.42,
+    rayRotA: 0.13,
+    rayRotB: -0.09,
+    rayBK: 1.2,
+    raySize: 540,
+    raySway: { amp: 0.03, speed: 2.2 },
+    ringBase: 120,
+    ringGrow: 620,
+    ringAlpha: 0.9,
+    core: { base: 130, gain: 210, alpha: 0.85, pulse: 0.15, speed: 34 },
+    flashK: 1.7,
+    /** the prize's float: height (px), speed, tilt */
+    float: { y: 6, speed: 1.7, tilt: 0.025 },
+    /** per rig: scale, y offset */
+    chest: { k: 1.26, yo: 20 },
+    stack: { k: 1.04, yo: 22 },
+    clapper: { yo: 14 },
+    plain: { k: 1.16, yo: 6 },
+    yoK: 0.4,
+    /** the prize is drawn again every period seconds */
+    period: { miss: 4.2, hit: 3.4 },
+  },
+} as const;

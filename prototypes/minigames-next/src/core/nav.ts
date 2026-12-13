@@ -3,6 +3,7 @@
 import gsap from "gsap";
 import type { Container } from "pixi.js";
 import { ease, time, type BudgetKind } from "../design/tokens";
+import { shellLook } from "../design/parts/shell";
 import { layers } from "./app";
 import { setScene } from "./telemetry";
 import { backButton, haptic } from "./telegram";
@@ -73,10 +74,11 @@ async function swap(to: Scene, params?: unknown): Promise<void> {
   to.enter(params);
   active = to;
   setScene(to.id);
+  const S = shellLook.nav;
   const tl = gsap.timeline();
   if (from?.root) tl.to(from.root, { alpha: 0, duration: time.sceneOut, ease: ease.in }, 0);
   if (from?.dom) tl.to(from.dom, { opacity: 0, duration: time.sceneOut, ease: ease.in }, 0);
-  if (to.root) tl.fromTo(to.root.scale, { x: 1.03, y: 1.03 }, { x: 1, y: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * 0.4);
+  if (to.root) tl.fromTo(to.root.scale, { x: S.sceneInScale, y: S.sceneInScale }, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out }, time.sceneOut * 0.4);
   if (to.root) tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * 0.4);
   if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * 0.4);
   await tl;

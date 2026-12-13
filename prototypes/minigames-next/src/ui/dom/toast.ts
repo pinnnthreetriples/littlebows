@@ -1,5 +1,6 @@
 // A short message at the bottom (DOM: real text, any script, read by screen readers). One at a time.
 import gsap from "gsap";
+import { shellLook } from "../../design/parts/shell";
 import { ease, time } from "../../design/tokens";
 
 let el: HTMLDivElement | null = null;
@@ -17,6 +18,6 @@ export function toast(text: string): void {
   el.textContent = text;
   gsap.killTweensOf(el);
   gsap.timeline()
-    .fromTo(el, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: time.medium2, ease: ease.out })
-    .to(el, { opacity: 0, y: 8, duration: time.medium2, ease: ease.in }, `+=${time.toast}`);
+    .fromTo(el, { opacity: 0, y: shellLook.toast.enterY }, { opacity: 1, y: 0, duration: time.medium2, ease: ease.out })
+    .to(el, { opacity: 0, y: shellLook.toast.leaveY, duration: time.medium2, ease: ease.in }, `+=${time.toast}`);
 }

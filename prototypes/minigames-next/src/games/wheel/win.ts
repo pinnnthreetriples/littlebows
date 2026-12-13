@@ -18,9 +18,10 @@ import { label, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig } from "./rigs";
+import { winLook as W } from "../../design/parts/win";
 
 export type WinAction = "again" | "open" | "buy" | "close";
-const CX = 195, HY = 226;
+const CX: number = W.layout.cx, HY: number = W.layout.hy;
 
 /** againCost: what the main button's next spin costs (stars with the balance, or a key with the keys left) */
 export interface WinInfo { prize: Prize; total?: number; againPrice?: number; againCost?: { stars: number; balance: number } | { keys: number } }
@@ -63,12 +64,12 @@ export class WinWindow {
     const G = grade[this.tier];
     const tone = toneOf(p);
     // dark room
-    this.dark.rect(-2000, -2000, 4000, 4000).fill({ color: palette.ink6, alpha: 0.88 });
+    this.dark.rect(W.layout.darkFrom, W.layout.darkFrom, W.layout.darkSize, W.layout.darkSize).fill({ color: palette.ink6, alpha: W.layout.darkAlpha });
     this.dark.alpha = 0;
     this.dark.eventMode = "static";
-    this.dark.on("pointertap", () => this.tl.progress() < 1 && this.tl.timeScale(4));
+    this.dark.on("pointertap", () => this.tl.progress() < 1 && this.tl.timeScale(W.fx.skipSpeed));
     // rays
-    for (const [s, art, a] of [[this.raysA, raysArt[tone], 0.72], [this.raysB, "winrays", 0.42]] as const) {
+    for (const [s, art, a] of [[this.raysA, raysArt[tone], W.fx.rayAlphaA], [this.raysB, "winrays", W.fx.rayAlphaB]] as const) {
       s.texture = roundRays(art);
       s.anchor.set(0.5);
       s.blendMode = "add";
@@ -93,13 +94,13 @@ export class WinWindow {
     this.flashS.anchor.set(0.5);
     this.flashS.blendMode = "add";
     this.flashS.position.set(CX, HY);
-    this.flashS.width = this.flashS.height = 1500;
+    this.flashS.width = this.flashS.height = W.layout.flashSize;
     this.flashS.alpha = 0;
     this.front.additive = false;
     // ribbon
     const title = this.miss ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : tr(`rarity.${p.rarity}` as "rarity.0");
     this.ribbon = new Ribbon(title, tone);
-    this.ribbon.position.set(14, 6);
+    this.ribbon.position.set(W.layout.ribbon.x, W.layout.ribbon.y);
     this.ribbon.alpha = 0;
     // body: value, name, lines, buttons
     this.buildBody();
@@ -113,19 +114,19 @@ export class WinWindow {
 
   private buildBody(): void {
     const p = this.info.prize;
-    let y = 330;
+    let y: number = W.layout.bodyTop;
     const add = <T extends Container>(c: T, h: number): T => {
       c.y = y + h / 2;
       c.x = CX;
       this.body.addChild(c);
-      y += h + 4;
+      y += h + W.layout.rowGap;
       return c;
     };
     // value
     if (!this.miss) {
       const text = this.valueText(p.kind === "discount" ? p.n : 0);
-      const vo = { style: "gold", fit: 320, letters: true, hot: true } as const;
-      this.value = add(new Sticker({ text, ...vo }), 78);
+      const vo = { style: "gold", fit: W.layout.valueFit, letters: true, hot: true } as const;
+      this.value = add(new Sticker({ text, ...vo }), W.layout.valueH);
       this.value.alpha = 0;
       // the count-up's numbers are drawn ahead, one per frame, while the window charges
       if (p.kind !== "discount") {
@@ -135,35 +136,35 @@ export class WinWindow {
     }
     const lines: Container[] = [];
     if (p.kind === "video") {
-      lines.push(add(new Sticker({ text: p.name ?? tr(`set.${p.rarity}` as "set.0"), style: "name", fit: 330, letters: true, hot: true }), 54));
+      lines.push(add(new Sticker({ text: p.name ?? tr(`set.${p.rarity}` as "set.0"), style: "name", fit: W.layout.nameFit, letters: true, hot: true }), W.layout.nameH));
       if (p.priceCents) {
         const row = new Container();
         const a = label(tr("win.shopPrice"), "small", "violet2", { upper: true, track: 1 });
         const b = new Sticker({ text: `$${(p.priceCents / 100).toFixed(2)}`, style: "price" });
-        const total = a.width + 10 + b.textWidth;
+        const total = a.width + W.layout.priceGap + b.textWidth;
         a.x = -total / 2;
-        b.x = a.x + a.width + 10 + b.textWidth / 2;
+        b.x = a.x + a.width + W.layout.priceGap + b.textWidth / 2;
         row.addChild(a, b);
-        lines.push(add(row, 30));
+        lines.push(add(row, W.layout.priceH));
       }
-      lines.push(add(this.pill(tr("win.videosWait")), 36));
+      lines.push(add(this.pill(tr("win.videosWait")), W.layout.pillH));
     } else if (p.kind === "ticket") {
-      lines.push(add(label(tr("win.triesTotal", { n: num(this.info.total ?? p.n) }), "body", "violet1", { align: "center" }), 28));
-      lines.push(add(this.pill(tr("win.triesThere")), 36));
+      lines.push(add(label(tr("win.triesTotal", { n: num(this.info.total ?? p.n) }), "body", "violet1", { align: "center" }), W.layout.lineH));
+      lines.push(add(this.pill(tr("win.triesThere")), W.layout.pillH));
     } else if (p.kind === "stars") {
-      lines.push(add(label(tr("win.starsTotal", { n: num(this.info.total ?? p.n) }), "body", "violet1", { align: "center" }), 28));
-      lines.push(add(this.pill(tr("win.starsThere")), 36));
+      lines.push(add(label(tr("win.starsTotal", { n: num(this.info.total ?? p.n) }), "body", "violet1", { align: "center" }), W.layout.lineH));
+      lines.push(add(this.pill(tr("win.starsThere")), W.layout.pillH));
     } else if (p.kind === "discount") {
-      lines.push(add(label(tr("win.discountSent"), "body", "violet1", { align: "center" }), 28));
+      lines.push(add(label(tr("win.discountSent"), "body", "violet1", { align: "center" }), W.layout.lineH));
     } else {
-      lines.push(add(label(tr("win.missLine"), "sheetTitle", "gold4", { align: "center", wrap: 330 }), 64));
+      lines.push(add(label(tr("win.missLine"), "sheetTitle", "gold4", { align: "center", wrap: W.layout.missWrap }), W.layout.missH));
     }
     lines.forEach((l) => (l.alpha = 0));
-    y += 12;
+    y += W.layout.afterLines;
     // buttons
     const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : tr("win.again");
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
-    const b = new LampButton(main, 198, { onTap: () => this.close(act), fit: 142 });
+    const b = new LampButton(main, W.layout.button.w, { onTap: () => this.close(act), fit: W.layout.button.fit });
     b.position.set(CX, y + b.h / 2);
     b.alpha = 0;
     this.buttons.push(b);
@@ -173,7 +174,7 @@ export class WinWindow {
     if (act === "again" && c) {
       const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
       const cost = label(text, "caption", "gold3", { align: "center", shadow: "ink6" });
-      cost.position.set(CX, y + b.h + 12);
+      cost.position.set(CX, y + b.h + W.layout.costDy);
       cost.label = "cost";
       cost.alpha = 0;
       this.body.addChild(cost);
@@ -181,14 +182,14 @@ export class WinWindow {
     // close cross (top right of the stage)
     if (p.kind !== "video") {
       const x = new Container({ label: "close" });
-      const base = pic("cx_base", 48);
-      const cross = pic("cx_x", 22);
+      const base = pic("cx_base", W.layout.close.base);
+      const cross = pic("cx_x", W.layout.close.cross);
       x.addChild(base, cross);
-      x.position.set(390 - 10 - 24, 12 + 24);
+      x.position.set(W.layout.stageW - W.layout.close.inset - W.layout.close.half, W.layout.close.top + W.layout.close.half);
       x.alpha = 0;
-      pressable(x, () => this.close("close"), { hit: { x: -24, y: -24, w: 48, h: 48 } });
+      pressable(x, () => this.close("close"), { hit: { x: -W.layout.close.half, y: -W.layout.close.half, w: W.layout.close.hit, h: W.layout.close.hit } });
       this.body.addChild(x);
-      this.loops.push(gsap.to(cross.scale, { x: -cross.scale.x, duration: 0.25, repeat: -1, yoyo: true, repeatDelay: 4.75, ease: ease.inOut }));
+      this.loops.push(gsap.to(cross.scale, { x: -cross.scale.x, ...W.motion.close.flip, repeat: -1, yoyo: true }));
     }
     (this.body as Container & { lines?: Container[] }).lines = lines;
   }
@@ -196,11 +197,11 @@ export class WinWindow {
   private pill(text: string): Container {
     const c = new Container({ label: "pill" });
     const l = label(text, "caption", "green2");
-    const ck = pic("ui_check", 24);
-    const w = l.width + 24 + 30;
-    const g = new Graphics().roundRect(-w / 2, -16, w, 32, 16).fill({ color: palette.green10, alpha: 0.45 }).stroke({ color: palette.green3, alpha: 0.35, width: 1.5 });
-    ck.x = -w / 2 + 20;
-    l.x = ck.x + 18;
+    const ck = pic("ui_check", W.layout.pill.check);
+    const w = l.width + W.layout.pill.pad + W.layout.pill.checkExtra;
+    const g = new Graphics().roundRect(-w / 2, -W.layout.pill.r, w, W.layout.pill.h, W.layout.pill.r).fill({ color: palette.green10, alpha: W.layout.pill.fillAlpha }).stroke({ color: palette.green3, alpha: W.layout.pill.strokeAlpha, width: W.layout.pill.strokeW });
+    ck.x = -w / 2 + W.layout.pill.checkInset;
+    l.x = ck.x + W.layout.pill.textGap;
     c.addChild(g, ck, l);
     return c;
   }
@@ -223,124 +224,133 @@ export class WinWindow {
     const d0 = this.miss ? 0 : G.charge;
     const tl = this.tl;
     const H = this.H, A = this.A;
-    tl.to(this.dark, { alpha: 1, duration: 0.35, ease: ease.out }, 0);
+    const M = W.motion, Lay = W.layout;
+    tl.to(this.dark, { ...M.dark }, 0);
     if (this.miss) {
+      const K = M.miss;
       H.x = CX;
-      H.y = -120;
-      H.s = 1.25;
-      tl.to(H, { y: HY, duration: 0.8, ease: "bounce.out" }, 0.15);
-      tl.fromTo(H, { rot: 0.5 }, { rot: 0, duration: 1.2, ease: ease.spring }, 0.15);
-      tl.fromTo(H, { sx: 1.2, sy: 0.82 }, { sx: 1, sy: 1, duration: 0.6, ease: "elastic.out(1.3,0.35)" }, 0.42);
+      H.y = Lay.missStart.y;
+      H.s = Lay.missStart.s;
+      tl.to(H, { y: HY, duration: K.drop.duration, ease: K.drop.ease }, K.drop.at);
+      tl.fromTo(H, { rot: K.tilt.from }, { rot: 0, duration: K.tilt.duration, ease: K.tilt.ease }, K.tilt.at);
+      tl.fromTo(H, { sx: K.squash.sx, sy: K.squash.sy }, { sx: 1, sy: 1, duration: K.squash.duration, ease: K.squash.ease }, K.squash.at);
       tl.call(() => {
-        puff(this.front, CX, HY + 70);
+        puff(this.front, CX, HY + Lay.puffDy);
         haptic("error");
-      }, [], 0.42);
-      tl.to(H, { float: 0.6, duration: 0.8 }, 1.2);
-      tl.to(A, { rays: G.rays, raysS: G.raysS, duration: 0.65, ease: ease.pop }, 0.3);
+      }, [], K.puffAt);
+      tl.to(H, { float: K.float.value, duration: K.float.duration }, K.float.at);
+      tl.to(A, { rays: G.rays, raysS: G.raysS, duration: K.rays.duration, ease: K.rays.ease }, K.rays.at);
     } else {
+      const K = M.hit, C = M.charge;
       if (d0 > 0) {
-        tl.to(H, { s: H.s * (1.14 + 0.09 * (tier === 3 ? 4 : 1)), duration: d0, ease: ease.in }, 0);
+        tl.to(H, { s: H.s * (C.grow.base + C.grow.step * (tier === 3 ? C.grow.jackpotK : 1)), duration: d0, ease: ease.in }, 0);
         tl.to(A, { charge: 1, duration: d0, ease: ease.in }, 0);
-        tl.to(H, { rot: 0.11, duration: 0.05, yoyo: true, repeat: 2 * Math.round(d0 / 0.09) - 1, ease: ease.wave }, 0);
+        tl.to(H, { rot: C.shake.rot, duration: C.shake.duration, yoyo: true, repeat: 2 * Math.round(d0 / C.shake.period) - 1, ease: ease.wave }, 0);
       }
-      const L = d0 + 0.56;
-      tl.to(H, { s: H.s * 0.84, duration: 0.12, ease: ease.in }, d0);
-      tl.to(H, { x: CX, duration: 0.5, ease: ease.inOut }, d0 + 0.13);
-      tl.to(H, { y: HY, duration: 0.5, ease: ease.pop }, d0 + 0.13);
-      tl.to(H, { s: 1.16 + 0.07 * tier, duration: 0.4, ease: ease.out }, d0 + 0.13);
-      tl.fromTo(H, { rot: -0.4 }, { rot: 0, duration: 1, ease: ease.spring }, d0 + 0.13);
-      tl.to(H, { s: 1, duration: 0.8, ease: ease.spring }, d0 + 0.52);
-      tl.fromTo(H, { sx: 1.16, sy: 0.86 }, { sx: 1, sy: 1, duration: 0.7, ease: "elastic.out(1.3,0.35)" }, L);
-      tl.to(A, { rays: G.rays, raysS: tier === 3 ? 1.75 : G.raysS, duration: tier === 3 ? 0.4 : 0.65, ease: tier === 3 ? "power3.out" : ease.pop }, d0 + 0.46);
-      tl.to(A, { charge: tier === 3 ? 0.42 : 0, duration: 0.35 }, L);
-      tl.fromTo(A, { flash: G.flash }, { flash: 0, duration: 0.45 + tier * 0.1, ease: ease.out }, L);
+      const L = d0 + M.land;
+      tl.to(H, { s: H.s * K.squeeze.s, duration: K.squeeze.duration, ease: K.squeeze.ease }, d0);
+      tl.to(H, { x: CX, duration: K.toX.duration, ease: K.toX.ease }, d0 + K.toX.at);
+      tl.to(H, { y: HY, duration: K.toY.duration, ease: K.toY.ease }, d0 + K.toY.at);
+      tl.to(H, { s: K.grow.base + K.grow.perTier * tier, duration: K.grow.duration, ease: K.grow.ease }, d0 + K.grow.at);
+      tl.fromTo(H, { rot: K.tilt.from }, { rot: 0, duration: K.tilt.duration, ease: K.tilt.ease }, d0 + K.tilt.at);
+      tl.to(H, { s: 1, duration: K.settle.duration, ease: K.settle.ease }, d0 + K.settle.at);
+      tl.fromTo(H, { sx: K.squash.sx, sy: K.squash.sy }, { sx: 1, sy: 1, duration: K.squash.duration, ease: K.squash.ease }, L);
+      tl.to(A, { rays: G.rays, raysS: tier === 3 ? K.rays.jackpotS : G.raysS, duration: tier === 3 ? K.rays.jackpotDuration : K.rays.duration, ease: tier === 3 ? K.rays.jackpotEase : K.rays.ease }, d0 + K.rays.at);
+      tl.to(A, { charge: tier === 3 ? K.charge.jackpot : 0, duration: K.charge.duration }, L);
+      tl.fromTo(A, { flash: G.flash }, { flash: 0, duration: K.flash.base + tier * K.flash.perTier, ease: K.flash.ease }, L);
       tl.call(() => {
         haptic("win");
         this.callT = this.t0;
         this.rings.forEach((r, k) => {
           r.s.visible = true;
-          gsap.fromTo(r, { p: 0 }, { p: 1, duration: 0.7 + k * 0.14, delay: k * 0.14, ease: ease.out, onComplete: () => void (r.s.visible = false) });
+          gsap.fromTo(r, { p: 0 }, { p: 1, duration: K.rings.duration + k * K.rings.step, delay: k * K.rings.step, ease: K.rings.ease, onComplete: () => void (r.s.visible = false) });
         });
-        fountain(this.back, CX, HY + 20, G.coins, tier ? 1 : 0.75);
+        fountain(this.back, CX, HY + Lay.fountainDy, G.coins, tier ? K.coinsK.tier : K.coinsK.plain);
       }, [], L);
-      if (G.confetti) tl.call(() => confetti(this.front, 390, 330, G.confetti), [], L + 0.14);
+      if (G.confetti) tl.call(() => confetti(this.front, Lay.stageW, Lay.confettiY, G.confetti), [], L + K.confettiAt);
+      const S = K.salvo;
       for (let k = 0; k < G.salvo; k++)
         tl.call(() => {
-          fountain(this.back, CX, HY + 20, 22);
-          confetti(this.front, 390, 330, 18);
-          firework(this.front, 70 + Math.random() * 250, 70 + Math.random() * 110);
-          A.flash = 0.11;
-          gsap.to(A, { flash: 0, duration: 0.4 });
-        }, [], L + 0.8 + k * (tier === 3 ? 0.6 : 0.78));
-      tl.to(H, { float: 1, duration: 0.8 }, 1.3 + d0);
-      if (G.shake) tl.fromTo(this.root, { x: -G.shake }, { x: 0, duration: 0.45, ease: "elastic.out(1.3,0.35)" }, L);
+          fountain(this.back, CX, HY + Lay.fountainDy, S.fountain);
+          confetti(this.front, Lay.stageW, Lay.confettiY, S.confetti);
+          firework(this.front, S.firework.x + Math.random() * S.firework.xSpan, S.firework.y + Math.random() * S.firework.ySpan);
+          A.flash = S.flash;
+          gsap.to(A, { flash: 0, ...S.flashOut });
+        }, [], L + S.at + k * (tier === 3 ? S.step.jackpot : S.step.plain));
+      tl.to(H, { float: K.float.value, duration: K.float.duration }, K.float.at + d0);
+      if (G.shake) tl.fromTo(this.root, { x: -G.shake }, { x: 0, ...K.shake }, L);
     }
     // words
-    const t0 = (this.miss ? 0.35 : 0.62) + d0;
+    const RB = M.ribbon;
+    const t0 = (this.miss ? RB.at.miss : RB.at.hit) + d0;
     const R = this.ribbon;
-    tl.fromTo(R, { alpha: 0 }, { alpha: 1, duration: 0.45, ease: "power3.out" }, t0);
-    tl.fromTo(R.scale, { x: 0.3, y: 0.7 }, { x: 1, y: 1, duration: 0.45, ease: "power3.out" }, t0);
-    tl.fromTo(R, { y: 6 - 90 }, { y: 6, duration: 0.6, ease: ease.pop }, t0);
-    tl.fromTo(R, { tailK: 0 }, { tailK: 1, duration: 0.55, ease: ease.popStrong }, t0 + 0.22);
-    tl.fromTo(R, { starK: 0 }, { starK: 1, duration: 0.45, ease: "back.out(3)" }, t0 + 0.5);
-    tl.add(stamp(R.title), t0 + 0.3);
-    tl.call(() => void this.loops.push(shine(R.title, { delay: 1.3, rest: 1.5, each: 0.05, lift: 3.5 })), [], t0 + 0.3);
+    tl.fromTo(R, { alpha: 0 }, { alpha: 1, ...RB.fade }, t0);
+    tl.fromTo(R.scale, { ...RB.scaleFrom }, { ...W.rest, ...RB.fade }, t0);
+    tl.fromTo(R, { y: Lay.ribbon.y - Lay.ribbon.rise }, { y: Lay.ribbon.y, ...RB.drop }, t0);
+    tl.fromTo(R, { tailK: 0 }, { tailK: 1, duration: RB.tail.duration, ease: RB.tail.ease }, t0 + RB.tail.at);
+    tl.fromTo(R, { starK: 0 }, { starK: 1, duration: RB.star.duration, ease: RB.star.ease }, t0 + RB.star.at);
+    tl.add(stamp(R.title), t0 + RB.stampAt);
+    tl.call(() => void this.loops.push(shine(R.title, { delay: RB.shine.delay, rest: RB.shine.rest, each: RB.shine.each, lift: RB.shine.lift })), [], t0 + RB.shine.at);
     let tD = t0;
     if (this.value) {
       const v = this.value;
-      tl.to(v, { alpha: 1, duration: 0.2 }, t0 + 0.3);
-      if (p.kind === "discount") tl.add(slam(v), t0 + 0.3);
+      const V = M.value;
+      tl.to(v, { alpha: 1, duration: V.fade.duration }, t0 + V.fade.at);
+      if (p.kind === "discount") tl.add(slam(v), t0 + V.slamAt);
       else {
-        tl.fromTo(v.scale, { x: 0.3, y: 0.3 }, { x: 1, y: 1, duration: 0.4, ease: ease.pop }, t0 + 0.3);
+        tl.fromTo(v.scale, { x: V.pop.from, y: V.pop.from }, { ...W.rest, duration: V.pop.duration, ease: V.pop.ease }, t0 + V.pop.at);
         const c = { n: 0 };
         let last = -1;
         const n = p.n;
         tl.to(c, {
-          n, duration: n > 1 ? G.count : 0.22, ease: ease.out,
+          n, duration: n > 1 ? G.count : V.count.single, ease: V.count.ease,
           onUpdate: () => {
             const k = stepOf(p.n, c.n);
             if (k !== last) {
               last = k;
               v.text = this.valueText(k);
-              gsap.fromTo(v.scale, { x: 1.2, y: 1.2 }, { x: 1, y: 1, duration: 0.16 });
+              gsap.fromTo(v.scale, { x: V.step.from, y: V.step.from }, { ...W.rest, duration: V.step.duration });
             }
           },
           onComplete: () => {
             v.text = this.valueText(n);
             slam(v);
             haptic("press");
-            A.flash = Math.max(A.flash, 0.1);
-            gsap.to(A, { flash: 0, duration: 0.4 });
+            A.flash = Math.max(A.flash, V.done.flash);
+            gsap.to(A, { flash: 0, duration: V.done.flashOut });
           },
-        }, t0 + 0.36);
-        tD = t0 + Math.max(0, 0.36 + (n > 1 ? G.count : 0.22) + 0.12 - 0.5);
+        }, t0 + V.count.at);
+        tD = t0 + Math.max(0, V.count.at + (n > 1 ? G.count : V.count.single) + V.wait.tail - V.wait.drop);
       }
-      tl.call(() => void this.loops.push(shine(v, { delay: 0.9, rest: 1.3, each: 0.06, lift: 6 })), [], tD + 0.6);
+      tl.call(() => void this.loops.push(shine(v, { delay: V.shine.delay, rest: V.shine.rest, each: V.shine.each, lift: V.shine.lift })), [], tD + V.shine.at);
     } else tD = t0 + G.hold;
     const lines = (this.body as Container & { lines?: Container[] }).lines ?? [];
+    const LN = M.lines;
     lines.forEach((l, i) => {
-      tl.fromTo(l, { alpha: 0 }, { alpha: 1, duration: 0.4, ease: "power3.out" }, tD + 0.62 + i * 0.09);
-      tl.fromTo(l, { y: l.y + 14 }, { y: l.y, duration: 0.4, ease: "power3.out" }, tD + 0.62 + i * 0.09);
+      tl.fromTo(l, { alpha: 0 }, { alpha: 1, ...LN.fade }, tD + LN.at + i * LN.step);
+      tl.fromTo(l, { y: l.y + LN.rise }, { y: l.y, ...LN.fade }, tD + LN.at + i * LN.step);
     });
+    const BT = M.buttons;
     this.buttons.forEach((b, i) => {
-      tl.fromTo(b, { alpha: 0 }, { alpha: 1, duration: 0.3 }, tD + 0.78 + i * 0.09);
-      tl.fromTo(b.scale, { x: 0.6, y: 0.6 }, { x: 1, y: 1, duration: 0.5, ease: ease.pop }, tD + 0.78 + i * 0.09);
+      tl.fromTo(b, { alpha: 0 }, { alpha: 1, ...BT.fade }, tD + BT.at + i * BT.step);
+      tl.fromTo(b.scale, { x: BT.pop.from, y: BT.pop.from }, { ...W.rest, duration: BT.pop.duration, ease: BT.pop.ease }, tD + BT.at + i * BT.step);
     });
     const cost = this.body.children.find((c) => c.label === "cost");
-    if (cost) tl.fromTo(cost, { alpha: 0 }, { alpha: 1, duration: 0.3 }, tD + 0.95);
+    if (cost) tl.fromTo(cost, { alpha: 0 }, { alpha: 1, duration: M.cost.duration }, tD + M.cost.at);
     const x = this.body.children.find((c) => c.label === "close");
     if (x) {
-      tl.fromTo(x, { alpha: 0, rotation: -1.57 }, { alpha: 1, rotation: 0, duration: 0.45, ease: ease.popStrong }, tD + 1);
-      tl.fromTo(x.scale, { x: 0.4, y: 0.4 }, { x: 1, y: 1, duration: 0.45, ease: ease.popStrong }, tD + 1);
+      const X = M.close;
+      tl.fromTo(x, { alpha: 0, rotation: X.from.rotation }, { alpha: 1, rotation: 0, duration: X.duration, ease: X.ease }, tD + X.at);
+      tl.fromTo(x.scale, { x: X.from.scale, y: X.from.scale }, { ...W.rest, duration: X.duration, ease: X.ease }, tD + X.at);
     }
-    if (tier === 3)
-{
+    if (tier === 3) {
+      const F = M.fireworks;
       const fire = () => {
         if (this.done) return;
-        firework(this.front, 50 + Math.random() * 290, 70 + Math.random() * 120);
-        this.loops.push(gsap.delayedCall(1.2 + Math.random() * 1.1, fire));
+        firework(this.front, F.x + Math.random() * F.xSpan, F.y + Math.random() * F.ySpan);
+        this.loops.push(gsap.delayedCall(F.gap + Math.random() * F.span, fire));
       };
-      this.loops.push(gsap.delayedCall(L3(d0), fire));
+      this.loops.push(gsap.delayedCall(d0 + F.first, fire));
     }
   }
 
@@ -353,36 +363,37 @@ export class WinWindow {
     this.t0 = t / 1000;
     const tt = this.t0;
     const A = this.A, H = this.H;
-    const size = 540 * A.raysS * (1 + 0.03 * Math.sin(tt * 2.2));
-    this.raysA.rotation = 0.13 * tt;
-    this.raysB.rotation = -0.09 * tt;
+    const F = W.fx;
+    const size = F.raySize * A.raysS * (1 + F.raySway.amp * Math.sin(tt * F.raySway.speed));
+    this.raysA.rotation = F.rayRotA * tt;
+    this.raysB.rotation = F.rayRotB * tt;
     this.raysA.width = this.raysA.height = size;
-    this.raysB.width = this.raysB.height = size * 1.2;
-    this.raysA.alpha = 0.72 * A.rays;
-    this.raysB.alpha = 0.42 * A.rays;
+    this.raysB.width = this.raysB.height = size * F.rayBK;
+    this.raysA.alpha = F.rayAlphaA * A.rays;
+    this.raysB.alpha = F.rayAlphaB * A.rays;
     for (const r of this.rings) {
-      const sz = 120 + r.p * 620;
+      const sz = F.ringBase + r.p * F.ringGrow;
       r.s.width = r.s.height = sz;
-      r.s.alpha = (1 - r.p) * 0.9;
+      r.s.alpha = (1 - r.p) * F.ringAlpha;
     }
     this.core.visible = A.charge > 0.01;
-    this.core.width = this.core.height = 130 + 210 * A.charge;
-    this.core.alpha = A.charge * (0.85 + 0.15 * Math.sin(tt * 34));
-    this.flashS.alpha = Math.min(1, A.flash * 1.7);
+    this.core.width = this.core.height = F.core.base + F.core.gain * A.charge;
+    this.core.alpha = A.charge * (F.core.alpha + F.core.pulse * Math.sin(tt * F.core.speed));
+    this.flashS.alpha = Math.min(1, A.flash * F.flashK);
     this.flashS.visible = this.flashS.alpha > 0.01;
     // the prize, alive: called again every 3.4 s
     const P = this.hero;
     P.begin();
     P.alpha = H.a;
     P.save();
-    P.translate(H.x, H.y + H.float * Math.sin(tt * 1.7) * 6);
-    P.rotate(H.rot + H.float * Math.sin(tt * 1.7) * 0.025);
+    P.translate(H.x, H.y + H.float * Math.sin(tt * F.float.speed) * F.float.y);
+    P.rotate(H.rot + H.float * Math.sin(tt * F.float.speed) * F.float.tilt);
     const rig = rigOf(this.info.prize);
-    const hk = rig === "chest" ? 1.26 : rig === "stack" ? 1.04 : 1.16;
-    const yo = rig === "chest" ? 20 : rig === "stack" ? 22 : rig === "clapper" ? 14 : 6;
+    const hk = rig === "chest" ? F.chest.k : rig === "stack" ? F.stack.k : F.plain.k;
+    const yo = rig === "chest" ? F.chest.yo : rig === "stack" ? F.stack.yo : rig === "clapper" ? F.clapper.yo : F.plain.yo;
     P.scale(H.s * H.sx * hk, H.s * H.sy * hk);
-    P.translate(0, yo * 0.4);
-    const period = this.miss ? 4.2 : 3.4;
+    P.translate(0, yo * F.yoK);
+    const period = this.miss ? F.period.miss : F.period.hit;
     const tau = this.callT ? (tt - this.callT) % period : this.miss ? (tt % period) : 99;
     drawRig(P, rig, tau, 1, tt);
     P.restore();
@@ -399,12 +410,13 @@ export class WinWindow {
     this.tl.kill();
     this.loops.forEach((l) => l.kill());
     const out = gsap.timeline({ onComplete: () => this.resolve(a) });
-    out.to(this.body, { alpha: 0, y: 24, duration: 0.25, ease: ease.in }, 0);
-    out.to(this.ribbon, { y: -110, alpha: 0, duration: 0.35, ease: ease.windup }, 0.04);
-    out.to(this.H, { s: this.H.s * 0.25, a: 0, duration: 0.35, ease: ease.windup }, 0.06);
-    out.to(this.A, { rays: 0, raysS: 0.4, duration: 0.35, ease: ease.in }, 0.06);
-    out.to(this.root, { alpha: 0, duration: 0.2 }, 0.3);
-    out.to(this.dark, { alpha: 0, duration: 0.3, ease: ease.inOut }, 0.26);
+    const O = W.motion.out;
+    out.to(this.body, { alpha: 0, y: O.body.y, duration: O.body.duration, ease: O.body.ease }, 0);
+    out.to(this.ribbon, { y: O.ribbon.y, alpha: 0, duration: O.ribbon.duration, ease: O.ribbon.ease }, O.ribbon.at);
+    out.to(this.H, { s: this.H.s * O.hero.k, a: 0, duration: O.hero.duration, ease: O.hero.ease }, O.hero.at);
+    out.to(this.A, { rays: 0, raysS: O.rays.s, duration: O.rays.duration, ease: O.rays.ease }, O.rays.at);
+    out.to(this.root, { alpha: 0, duration: O.root.duration }, O.root.at);
+    out.to(this.dark, { alpha: 0, duration: O.dark.duration, ease: O.dark.ease }, O.dark.at);
   }
 
   dispose(): void {
@@ -418,7 +430,6 @@ export class WinWindow {
     return { w: this.screenW, h: this.screenH };
   }
 }
-const L3 = (d0: number) => d0 + 2.4;
 
 /** The numbers a count-up to n shows: every one up to 12, then 12 even steps (so a big prize counts as fast). */
 const countSteps = (n: number): number[] => (n <= 12 ? Array.from({ length: n + 1 }, (_, i) => i) : Array.from({ length: 13 }, (_, i) => Math.round((n * i) / 12)));

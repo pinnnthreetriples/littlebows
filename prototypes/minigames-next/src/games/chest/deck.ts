@@ -4,6 +4,7 @@
 import gsap from "gsap";
 import { Container, Graphics, Rectangle, Sprite, type FederatedPointerEvent } from "pixi.js";
 import { ease, palette, time } from "../../design/tokens";
+import { deckLook } from "../../design/parts/deck";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import { haptic } from "../../core/telegram";
@@ -20,17 +21,18 @@ export interface Geo {
   foc: { x: number; y: number };
   piles: { s: { x: number; y: number }; g: { x: number; y: number } };
 }
+const G = deckLook.geo, L = deckLook.layout, M = deckLook.motion, U = M.unit;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export function fit(n: number, w: number, h: number): Geo {
-  const cx = w / 2, a0 = Math.round(clamp(h * 0.085, 28, 60)), top = a0 + 96;
-  const H = Math.max(120, h - 142 - top), q = Math.min(n - 1, 3), STEP = clamp(H * 0.08, 14, 30);
-  const S = Math.max(90, Math.min(w - 120, 280, (H - q * STEP) / (1.04 - 0.036 * q)));
-  const over = q * (STEP - 0.036 * S), dx = Math.min(118, w * 0.3);
+  const cx = w / 2, a0 = Math.round(clamp(h * G.aTop.k, G.aTop.min, G.aTop.max)), top = a0 + G.topGap;
+  const H = Math.max(G.minH, h - G.bottom - top), q = Math.min(n - 1, G.maxStack), STEP = clamp(H * G.step.k, G.step.min, G.step.max);
+  const S = Math.max(G.face.minS, Math.min(w - G.face.sideMargin, G.face.maxS, (H - q * STEP) / (G.face.a - G.face.b * q)));
+  const over = q * (STEP - G.face.b * S), dx = Math.min(G.dxMax, w * G.dxK);
   return {
-    cx, a0, top, H, STEP, face: S / CARD_W, pile: (0.56 * 92) / CARD_W,
+    cx, a0, top, H, STEP, face: S / CARD_W, pile: (G.pileK * G.pileW) / CARD_W,
     foc: { x: cx, y: top + over + (H - over) / 2 },
-    piles: { s: { x: cx - dx, y: a0 + 36 }, g: { x: cx + dx, y: a0 + 36 } },
+    piles: { s: { x: cx - dx, y: a0 + G.pilesDy }, g: { x: cx + dx, y: a0 + G.pilesDy } },
   };
 }
 
@@ -80,8 +82,8 @@ export class Deck {
       this.fan.addChild(c);
     });
     this.piles = { s: this.mkPile("s", tk("deck.sold")), g: this.mkPile("g", tk("chest.kept")) };
-    this.count = new Sticker({ text: " ", style: "gold", tone: { size: 15, sw: 3, depth: 2 }, letters: false });
-    this.count.position.set(this.geo.cx, this.geo.piles.s.y - 12);
+    this.count = new Sticker({ text: " ", style: "gold", tone: { size: L.count.size, sw: L.count.sw, depth: L.count.depth }, letters: false });
+    this.count.position.set(this.geo.cx, this.geo.piles.s.y + L.count.dy);
     this.count.alpha = 0;
     this.pui.addChild(this.piles.s.root, this.piles.g.root, this.count);
   }
@@ -90,18 +92,18 @@ export class Deck {
     const p = this.geo.piles[kind], root = new Container({ label: "pile" + kind });
     root.position.set(p.x, p.y);
     const slot = new Graphics()
-      .roundRect(-26, -27, 52, 54, 8).fill({ color: palette.violet16, alpha: 0.35 }).stroke({ color: palette.gold4, width: 2, alpha: 0.55 });
+      .roundRect(-L.slot.w / 2, -L.slot.h / 2, L.slot.w, L.slot.h, L.slot.r).fill({ color: palette.violet16, alpha: L.slot.fill }).stroke({ color: palette.gold4, width: L.slot.line, alpha: L.slot.lineAlpha });
     const halo = new Sprite(glow());
     halo.anchor.set(0.5);
     halo.blendMode = "add";
     halo.tint = palette.gold3;
-    halo.width = halo.height = 40;
-    const name = new Sticker({ text, style: "name", tone: { size: 12, sw: 3, depth: 2 }, fit: 110, letters: false });
-    name.y = 34;
+    halo.width = halo.height = L.halo;
+    const name = new Sticker({ text, style: "name", tone: { size: L.name.size, sw: L.name.sw, depth: L.name.depth }, fit: L.name.fit, letters: false });
+    name.y = L.name.y;
     const badge = new Container();
-    badge.position.set(25, -27);
-    const badgeNum = new Sticker({ text: "0", style: "gold", tone: { size: 14, sw: 3, depth: 2 }, letters: false });
-    badge.addChild(new Graphics().roundRect(-14, -13, 28, 26, 13).fill({ color: palette.violet16, alpha: 0.94 }).stroke({ color: palette.gold6, width: 1.5 }), badgeNum);
+    badge.position.set(L.badge.x, L.badge.y);
+    const badgeNum = new Sticker({ text: "0", style: "gold", tone: { size: L.badge.size, sw: L.name.sw, depth: L.name.depth }, letters: false });
+    badge.addChild(new Graphics().roundRect(-L.badge.w / 2, -L.badge.h / 2, L.badge.w, L.badge.h, L.badge.r).fill({ color: palette.violet16, alpha: L.badge.alpha }).stroke({ color: palette.gold6, width: L.badge.line }), badgeNum);
     badge.alpha = 0;
     root.addChild(slot, halo, name, badge);
     root.alpha = 0;
@@ -110,25 +112,25 @@ export class Deck {
 
   /** stack slot of the card at depth k (0 = facing) */
   slot(k: number): { x: number; y: number; s: number; r: number; a: number } {
-    const g = this.geo, q = Math.min(k, 3);
-    return { x: g.foc.x + (q % 2 ? 14 : -14) * q * 0.6, y: g.foc.y - q * g.STEP, s: g.face * (1 - q * 0.07), r: q ? (q % 2 ? 5 : -5) * D2R : 0, a: k > 3 ? 0 : 1 };
+    const g = this.geo, S = G.slot, q = Math.min(k, S.max);
+    return { x: g.foc.x + (q % 2 ? S.dx : -S.dx) * q * S.k, y: g.foc.y - q * g.STEP, s: g.face * (1 - q * S.scale), r: q ? (q % 2 ? S.rot : -S.rot) * D2R : 0, a: k > S.max ? 0 : 1 };
   }
 
   /** the first cards leave the open chest as a fan (old: from (x, y-12), angle -90 + o*27 degrees) */
   fanOut(tl: gsap.core.Timeline, at: number, x: number, y: number, size: number): void {
-    const n = this.cards.length, K = Math.min(n, 5), RX = Math.min(size / 2 + 100, (this.env.w / 2 - 54) / 0.81), RY = Math.min(size / 2 + 96, y - size * 0.08 - 64);
-    const fs = (0.92 * 92) / CARD_W;
+    const F = M.fan, n = this.cards.length, K = Math.min(n, F.max), RX = Math.min(size / 2 + F.rx, (this.env.w / 2 - F.rxMargin) / F.rxDiv), RY = Math.min(size / 2 + F.ry, y - size * F.ryK - F.ryMargin);
+    const fs = (F.scale * F.scaleW) / CARD_W;
     for (let k = 0; k < K; k++) {
-      const c = this.cards[k], o = k - (K - 1) / 2, a = (-90 + o * 27) * D2R;
+      const c = this.cards[k], o = k - (K - 1) / 2, a = (-90 + o * F.spread) * D2R;
       c.visible = true;
-      c.position.set(x, y - 12);
-      c.scale.set(0.03);
-      c.rotation = (o * 40 - 180) * D2R;
+      c.position.set(x, y - F.startY);
+      c.scale.set(F.startScale);
+      c.rotation = (o * F.rotSpread + F.rotBase) * D2R;
       c.zIndex = k;
-      const t = at + k * 0.08;
-      tl.to(c, { x: x + Math.cos(a) * RX, y: y - 12 + Math.sin(a) * RY, rotation: o * 13 * D2R, duration: 0.55, ease: ease.pop }, t);
-      tl.to(c.scale, { x: fs, y: fs, duration: 0.55, ease: ease.pop }, t);
-      tl.to(c, { y: `-=7`, duration: 0.5 + k * 0.05, ease: ease.wave, yoyo: true, repeat: 1 }, t + 0.56);
+      const t = at + k * F.gap;
+      tl.to(c, { x: x + Math.cos(a) * RX, y: y - F.startY + Math.sin(a) * RY, rotation: o * F.rotEnd * D2R, duration: F.duration, ease: ease.pop }, t);
+      tl.to(c.scale, { x: fs, y: fs, duration: F.duration, ease: ease.pop }, t);
+      tl.to(c, { y: `-=${F.bob}`, duration: F.bobBase + k * F.bobGap, ease: ease.wave, yoyo: true, repeat: 1 }, t + F.bobStart);
     }
   }
 
@@ -140,19 +142,19 @@ export class Deck {
       const c = this.cards[idx], s = this.slot(k);
       if (!c.visible) {
         c.visible = true;
-        c.position.set(g.cx, this.env.h / 2 - 12);
-        c.scale.set(0.03);
-        c.rotation = -90 * D2R;
+        c.position.set(g.cx, this.env.h / 2 - M.fan.startY);
+        c.scale.set(M.fan.startScale);
+        c.rotation = M.deal.rot * D2R;
       }
       c.alpha = 1;
-      c.zIndex = 6 + n - k;
-      const d = (n - 1 - k) * 0.08;
-      gsap.to(c, { x: s.x, y: s.y, rotation: s.r, alpha: s.a, duration: 0.7, delay: d, ease: ease.inOut });
-      gsap.to(c.scale, { x: s.s, y: s.s, duration: 0.7, delay: d, ease: ease.inOut });
+      c.zIndex = M.deal.zBase + n - k;
+      const d = (n - 1 - k) * M.deal.gap;
+      gsap.to(c, { x: s.x, y: s.y, rotation: s.r, alpha: s.a, duration: M.deal.duration, delay: d, ease: ease.inOut });
+      gsap.to(c.scale, { x: s.s, y: s.s, duration: M.deal.duration, delay: d, ease: ease.inOut });
       const f = { p: 0 };
-      gsap.to(f, { p: 1, duration: 0.7, delay: d, ease: ease.inOut, onUpdate: () => (c.body.scale.x = Math.max(0.02, Math.abs(Math.cos(f.p * Math.PI)))) });
+      gsap.to(f, { p: 1, duration: M.deal.duration, delay: d, ease: ease.inOut, onUpdate: () => (c.body.scale.x = Math.max(M.deal.minScale, Math.abs(Math.cos(f.p * Math.PI)))) });
     });
-    gsap.delayedCall(0.8 + n * 0.08, () => this.env.run(() => this.ready()));
+    gsap.delayedCall(M.deal.readyBase + n * M.deal.gap, () => this.env.run(() => this.ready()));
   }
 
   private ready(): void {
@@ -160,35 +162,35 @@ export class Deck {
     this.setCount(true);
     this.busy = false;
     for (const i of this.order) this.cards[i].eventMode = "static";
-    for (const k of ["s", "g"] as const) gsap.fromTo(this.piles[k].root, { y: this.piles[k].y - 16, alpha: 0 }, { y: this.piles[k].y, alpha: 1, duration: time.long1, ease: ease.pop, delay: k === "g" ? 0.08 : 0 });
+    for (const k of ["s", "g"] as const) gsap.fromTo(this.piles[k].root, { y: this.piles[k].y - M.ready.dy, alpha: 0 }, { y: this.piles[k].y, alpha: 1, duration: time.long1, ease: ease.pop, delay: k === "g" ? M.ready.gap : 0 });
     this.rest();
   }
 
   private buildButtons(): void {
-    const { cx } = this.geo, w = 180;
+    const { cx } = this.geo, w = L.buttonW;
     this.sell = new LampButton(tk("deck.sell"), w, { violet: true, onTap: () => this.env.run(() => this.decide("s")) });
     this.keep = new LampButton(tk("deck.keep"), w, { onTap: () => this.env.run(() => this.decide("g")) });
     const row = (icon: Sprite, text: string): Container => {
-      const c = new Container(), s = new Sticker({ text, style: "gold", tone: { size: 12, sw: 3, depth: 2 }, fit: 130, letters: false });
-      icon.x = -(s.textWidth + 6) / 2 - icon.width / 2 + 0;
-      s.x = (icon.width + 6) / 2;
+      const c = new Container(), s = new Sticker({ text, style: "gold", tone: { size: L.caption.size, sw: L.caption.sw, depth: L.caption.depth }, fit: L.caption.fit, letters: false });
+      icon.x = -(s.textWidth + L.caption.gap) / 2 - icon.width / 2 + 0;
+      s.x = (icon.width + L.caption.gap) / 2;
       c.addChild(icon, s);
       return c;
     };
-    this.capL = row(pic("nt_key", 46), tk("deck.plusKey"));
-    const capR = row(pic("ui_check", 19), tk("deck.toChat"));
-    const cols: [LampButton, Container, number][] = [[this.sell, this.capL, cx - 93], [this.keep, capR, cx + 93]];
+    this.capL = row(pic("nt_key", L.caption.keyIcon), tk("deck.plusKey"));
+    const capR = row(pic("ui_check", L.caption.checkIcon), tk("deck.toChat"));
+    const cols: [LampButton, Container, number][] = [[this.sell, this.capL, cx - L.buttonsDx], [this.keep, capR, cx + L.buttonsDx]];
     cols.forEach(([b, cap, x], i) => {
-      b.position.set(x, this.env.h - 82);
-      cap.position.set(x, this.env.h - 32);
+      b.position.set(x, this.env.h - L.buttonsY);
+      cap.position.set(x, this.env.h - L.captionY);
       this.buttons.addChild(b, cap);
-      for (const o of [b, cap]) gsap.fromTo(o, { y: o.y + 26, alpha: 0 }, { y: o.y, alpha: 1, duration: time.long1, ease: ease.pop, delay: i * 0.07 });
+      for (const o of [b, cap]) gsap.fromTo(o, { y: o.y + M.buttons.dy, alpha: 0 }, { y: o.y, alpha: 1, duration: time.long1, ease: ease.pop, delay: i * M.buttons.gap });
     });
   }
 
   private setBusy(b: boolean): void {
     this.busy = b;
-    this.buttons.alpha = b ? 0.45 : 1;
+    this.buttons.alpha = b ? M.busyAlpha : 1;
     this.buttons.eventMode = b ? "none" : "auto";
   }
 
@@ -204,7 +206,7 @@ export class Deck {
     this.lastCount = text;
     this.count.text = text;
     this.count.alpha = 1;
-    if (bump) gsap.fromTo(this.count.scale, { x: 1.3, y: 1.3 }, { x: 1, y: 1, duration: time.long1, ease: ease.spring });
+    if (bump) gsap.fromTo(this.count.scale, { x: M.countBump, y: M.countBump }, { ...U, duration: time.long1, ease: ease.spring });
   }
 
   /** the facing card breathes while it waits */
@@ -212,11 +214,11 @@ export class Deck {
     const c = this.cards[this.order[0]];
     if (!c || this.ended) return;
     gsap.killTweensOf(c.body);
-    gsap.fromTo(c.body, { y: 0, rotation: 0 }, { y: -7, rotation: 1.4 * D2R, duration: 1.8, ease: ease.wave, yoyo: true, repeat: -1 });
+    gsap.fromTo(c.body, { y: 0, rotation: 0 }, { y: M.rest.y, rotation: M.rest.rot * D2R, duration: M.rest.duration, ease: ease.wave, yoyo: true, repeat: -1 });
   }
   private calm(c: VideoCard): void {
     gsap.killTweensOf(c.body);
-    gsap.to(c.body, { y: 0, rotation: 0, duration: 0.15 });
+    gsap.to(c.body, { y: 0, rotation: 0, duration: M.calm });
   }
 
   // ---- swipe ----
@@ -233,16 +235,16 @@ export class Deck {
     const p = this.fan.toLocal(e.global);
     d.dx = p.x - d.x0;
     d.card.x = d.home.x + d.dx;
-    d.card.y = d.home.y + (p.y - d.y0) * 0.25;
-    d.card.rotation = d.dx * 0.05 * D2R;
-    d.card.stamp.alpha = d.dx < 0 ? Math.min(1, -d.dx / 110) : 0;
-    d.card.tick.alpha = d.dx > 0 ? Math.min(1, d.dx / 110) : 0;
+    d.card.y = d.home.y + (p.y - d.y0) * M.drag.dyK;
+    d.card.rotation = d.dx * M.drag.rotK * D2R;
+    d.card.stamp.alpha = d.dx < 0 ? Math.min(1, -d.dx / M.drag.stampRange) : 0;
+    d.card.tick.alpha = d.dx > 0 ? Math.min(1, d.dx / M.drag.stampRange) : 0;
   }
   private up(i: number): void {
     const d = this.drag;
     if (!d || this.cards[i] !== d.card) return;
     this.drag = null;
-    if (Math.abs(d.dx) > 84) return this.decide(d.dx < 0 ? "s" : "g");
+    if (Math.abs(d.dx) > M.drag.threshold) return this.decide(d.dx < 0 ? "s" : "g");
     const c = d.card;
     gsap.to(c, { x: d.home.x, y: d.home.y, rotation: 0, duration: time.long3, ease: ease.spring });
     gsap.to([c.stamp, c.tick], { alpha: 0, duration: time.medium1 });
@@ -260,32 +262,33 @@ export class Deck {
     const tl = gsap.timeline();
     tl.to(c, { x: f.x, y: f.y, rotation: 0, duration: time.short4, ease: ease.out }, 0);
     haptic("press");
+    const D = M.decide;
     if (kind === "s") {
-      tl.set(c.stamp.scale, { x: 3.4, y: 3.4 }, 0).to(c.stamp.scale, { x: 1, y: 1, duration: time.medium3, ease: ease.inStrong }, 0);
+      tl.set(c.stamp.scale, { x: D.stampFrom, y: D.stampFrom }, 0).to(c.stamp.scale, { ...U, duration: time.medium3, ease: ease.inStrong }, 0);
       tl.to(c.stamp, { alpha: 1, duration: time.medium1 }, 0);
-      tl.to(c.tick, { alpha: 0, duration: 0.1 }, 0);
+      tl.to(c.tick, { alpha: 0, duration: D.cancelTick }, 0);
       tl.call(() => env.run(() => {
         c.setState("s");
-        spray(env, 12, "fx_star", f.x, f.y, 0.9);
+        spray(env, D.soldBurst.n, "fx_star", f.x, f.y, D.soldBurst.k);
         haptic("land");
         if (++this.sells) this.keysCaption();
-        gsap.fromTo(c.body.scale, { x: 0.93, y: 0.93 }, { x: 1, y: 1, duration: 0.35, ease: ease.pop });
-      }), [], 0.3);
-      tl.call(() => env.run(() => this.fly(idx, "s")), [], 0.68);
+        gsap.fromTo(c.body.scale, { x: D.soldPop.from, y: D.soldPop.from }, { ...U, duration: D.soldPop.duration, ease: ease.pop });
+      }), [], D.soldAt);
+      tl.call(() => env.run(() => this.fly(idx, "s")), [], D.soldFly);
     } else {
-      tl.to(c.stamp, { alpha: 0, duration: 0.1 }, 0);
-      tl.to(c.body.scale, { x: 1.08, y: 1.08, duration: time.medium1, ease: ease.out }, 0);
-      tl.to(c.body.scale, { x: 0.02, duration: time.short4, ease: ease.in }, 0.2);
+      tl.to(c.stamp, { alpha: 0, duration: D.cancelStamp }, 0);
+      tl.to(c.body.scale, { x: D.keepGrow, y: D.keepGrow, duration: time.medium1, ease: ease.out }, 0);
+      tl.to(c.body.scale, { x: D.keepFlipScale, duration: time.short4, ease: ease.in }, D.keepFlip);
       tl.call(() => env.run(() => {
         c.setState("g");
-        spray(env, 16, "fx_star", f.x, f.y, 1.1);
+        spray(env, D.keepBurst.n, "fx_star", f.x, f.y, D.keepBurst.k);
         haptic("win");
-        gsap.fromTo(c.flash, { alpha: 0.9 }, { alpha: 0, duration: time.xlong1, ease: ease.out });
-        gsap.fromTo(c.body.scale, { x: 0.02, y: 1.08 }, { x: 1, y: 1, duration: 0.35, ease: ease.pop });
-      }), [], 0.36);
-      tl.fromTo(c.tick.scale, { x: 3.2, y: 3.2 }, { x: 1, y: 1, duration: time.long1, ease: ease.popStrong, immediateRender: false }, 0.46);
-      tl.fromTo(c.tick, { rotation: -40 * D2R }, { rotation: 0, alpha: 1, duration: time.long1, ease: ease.popStrong, immediateRender: false }, 0.46);
-      tl.call(() => env.run(() => this.fly(idx, "g")), [], 0.92);
+        gsap.fromTo(c.flash, { alpha: D.keepFlash }, { alpha: 0, duration: time.xlong1, ease: ease.out });
+        gsap.fromTo(c.body.scale, { x: D.keepFlipScale, y: D.keepGrow }, { ...U, duration: D.keepPop.duration, ease: ease.pop });
+      }), [], D.keepAt);
+      tl.fromTo(c.tick.scale, { x: D.tick.from, y: D.tick.from }, { ...U, duration: time.long1, ease: ease.popStrong, immediateRender: false }, D.tick.at);
+      tl.fromTo(c.tick, { rotation: D.tick.rot * D2R }, { rotation: 0, alpha: 1, duration: time.long1, ease: ease.popStrong, immediateRender: false }, D.tick.at);
+      tl.call(() => env.run(() => this.fly(idx, "g")), [], D.keepFly);
     }
     this.onDecide?.();
   }
@@ -293,9 +296,9 @@ export class Deck {
   private keysCaption(): void {
     const c = this.capL;
     c.removeChildren().forEach((k) => k.destroy());
-    const s = new Sticker({ text: tk("deck.keysGot", { n: this.sells }), style: "btnGreen", tone: { size: 12, sw: 3, depth: 2 }, fit: 160, letters: false });
+    const s = new Sticker({ text: tk("deck.keysGot", { n: this.sells }), style: "btnGreen", tone: { size: L.caption.size, sw: L.caption.sw, depth: L.caption.depth }, fit: L.caption.fitKeys, letters: false });
     c.addChild(s);
-    gsap.fromTo(c.scale, { x: 1.35, y: 1.35 }, { x: 1, y: 1, duration: time.long3, ease: ease.spring });
+    gsap.fromTo(c.scale, { x: M.keysBump, y: M.keysBump }, { ...U, duration: time.long3, ease: ease.spring });
   }
 
   /** the card is thrown to its pile; the stack closes up */
@@ -306,12 +309,12 @@ export class Deck {
     this.order.shift();
     pile.cards.push(idx);
     this.moving.add(idx);
-    const x = pile.x + j * 2.5, y = pile.y - j * 2, r = ((j % 2 ? 6 : -6) + (kind === "s" ? -3 : 3)) * D2R;
-    gsap.to(c, { x, duration: 0.5, ease: ease.out });
-    gsap.to(c, { y, duration: 0.5, ease: ease.in });
-    gsap.to(c, { rotation: r, duration: 0.5, ease: ease.inOut });
+    const x = pile.x + j * L.pileStep.x, y = pile.y - j * L.pileStep.y, r = ((j % 2 ? L.pileTilt[0] : -L.pileTilt[0]) + (kind === "s" ? -L.pileTilt[1] : L.pileTilt[1])) * D2R;
+    gsap.to(c, { x, duration: M.fly.duration, ease: ease.out });
+    gsap.to(c, { y, duration: M.fly.duration, ease: ease.in });
+    gsap.to(c, { rotation: r, duration: M.fly.duration, ease: ease.inOut });
     gsap.to(c.scale, {
-      x: this.geo.pile, y: this.geo.pile, duration: 0.5, ease: ease.inOut,
+      x: this.geo.pile, y: this.geo.pile, duration: M.fly.duration, ease: ease.inOut,
       onComplete: () => this.env.run(() => this.landed(idx, pile)),
     });
     this.advance();
@@ -321,14 +324,14 @@ export class Deck {
     const c = this.cards[idx];
     this.moving.delete(idx);
     this.parked.add(idx);
-    c.zIndex = Math.min(pile.cards.length, 4);
+    c.zIndex = Math.min(pile.cards.length, M.landed.maxZ);
     haptic("press");
     pile.badgeNum.text = String(pile.cards.length);
     pile.badge.alpha = 1;
     pile.slot.alpha = 0;
     pile.halo.alpha = 0;
-    gsap.fromTo(pile.badge.scale, { x: 1.7, y: 1.7 }, { x: 1, y: 1, duration: 0.5, ease: ease.spring });
-    spray(this.env, 6, "fx_glint", pile.x, pile.y, 0.4);
+    gsap.fromTo(pile.badge.scale, { x: M.landed.badgeFrom, y: M.landed.badgeFrom }, { ...U, duration: M.landed.duration, ease: ease.spring });
+    spray(this.env, M.landed.burst.n, "fx_glint", pile.x, pile.y, M.landed.burst.k);
     if (!this.order.length && this.piles.s.cards.length + this.piles.g.cards.length >= this.cards.length && !this.moving.size) {
       this.ended = true;
       this.end();
@@ -339,12 +342,12 @@ export class Deck {
     const n = this.order.length;
     this.order.forEach((idx, k) => {
       const c = this.cards[idx], s = this.slot(k);
-      c.zIndex = 6 + n - k;
-      gsap.to(c, { x: s.x, y: s.y, rotation: s.r, alpha: s.a, duration: 0.45, delay: k * 0.04, ease: ease.pop, overwrite: "auto" });
-      gsap.to(c.scale, { x: s.s, y: s.s, duration: 0.45, delay: k * 0.04, ease: ease.pop, overwrite: "auto" });
+      c.zIndex = M.deal.zBase + n - k;
+      gsap.to(c, { x: s.x, y: s.y, rotation: s.r, alpha: s.a, duration: M.advance.duration, delay: k * M.advance.gap, ease: ease.pop, overwrite: "auto" });
+      gsap.to(c.scale, { x: s.s, y: s.s, duration: M.advance.duration, delay: k * M.advance.gap, ease: ease.pop, overwrite: "auto" });
     });
     this.setCount(true);
-    gsap.delayedCall(0.34, () => {
+    gsap.delayedCall(M.advance.release, () => {
       if (this.ended) return;
       for (const i of this.order) this.cards[i].eventMode = "static";
       if (this.order.length) this.setBusy(false);
@@ -363,7 +366,7 @@ export class Deck {
     this.sell?.update(t);
     this.keep?.update(t);
     for (const p of [this.piles.s, this.piles.g]) {
-      if (p.slot.alpha > 0) p.halo.alpha = 0.55 * (0.5 - 0.5 * Math.cos(((t + (p.kind === "g" ? 1.4 : 0)) / time.loop7) * Math.PI * 2));
+      if (p.slot.alpha > 0) p.halo.alpha = L.haloPulse * (0.5 - 0.5 * Math.cos(((t + (p.kind === "g" ? L.haloPhase : 0)) / time.loop7) * Math.PI * 2));
     }
   }
 

@@ -5,6 +5,7 @@ import { Container, MeshPlane, Sprite } from "pixi.js";
 import { ribbonTone, type RibbonTone } from "../../design/catalog";
 import { tex } from "../../core/assets";
 import { Sticker } from "./sticker";
+import { uiLook } from "../../design/parts/ui";
 
 const BX = 16, BW = 330, BH = (330 * 262) / 700, RPAD = 14, TW = 86;
 const FACE = { a: 0.00148, b: -0.527, c: 83, cx: 181, max: 192 };
@@ -123,17 +124,17 @@ export class Ribbon extends Container {
       s.position.set(x, y + this.wave(x, t));
       s.width = d;
       s.height = (d * s.texture.height) / s.texture.width;
-      s.rotation = 0.16 * Math.sin(1.6 * t + p) + (1 - Math.min(1, this.starK)) * 3;
+      s.rotation = uiLook.ribbon.starSway * Math.sin(uiLook.ribbon.starSwaySpeed * t + p) + (1 - Math.min(1, this.starK)) * uiLook.ribbon.starSpinIn;
       const g = this.starGlow[j];
       g.visible = pulse > 0.02 && s.visible;
       g.position.copyFrom(s.position);
       g.scale.copyFrom(s.scale);
       g.rotation = s.rotation;
-      g.alpha = pulse * 0.7;
+      g.alpha = pulse * uiLook.ribbon.glowAlpha;
       const gl = this.glints[j];
       gl.visible = g.visible;
       gl.position.set(s.x - 0.2 * d, s.y - 0.22 * s.height);
-      gl.width = gl.height = 46 * pulse;
+      gl.width = gl.height = uiLook.ribbon.glintSize * pulse;
       gl.alpha = pulse;
     });
     // title letters ride the arc and the wave (rest offsets kept by letter motions on top)

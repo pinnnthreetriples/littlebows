@@ -2,12 +2,16 @@
 // fit, scene switching without taps, a frozen clock for keyframe snapshots, memory numbers. Cheap and inert until
 // called; nothing here runs per frame.
 import type { Container } from "pixi.js";
+import gsap from "gsap";
 import { app } from "./app";
 import { back, go, depth } from "./nav";
 import { freezeAt } from "./loop";
 import { atlasStats } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { Label } from "../ui/pixi/kit";
+
+// A check that records every animation (tests/e2e/same-look.spec.ts) defines this hook before the page loads.
+(globalThis as { __gsapHook?: (g: typeof gsap) => void }).__gsapHook?.(gsap);
 
 interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean }
 
@@ -47,6 +51,7 @@ export function installProbe(): void {
       const sys = (app.renderer as unknown as { texture?: { managedTextures?: { pixelWidth: number; pixelHeight: number; autoGenerateMipmaps?: boolean; label?: string; resource?: { src?: string; currentSrc?: string } }[] } }).texture;
       return (sys?.managedTextures ?? []).filter(Boolean).map((t) => ({ w: t.pixelWidth, h: t.pixelHeight, mib: +((t.pixelWidth * t.pixelHeight * 4 * (t.autoGenerateMipmaps ? 4 / 3 : 1)) / 1048576).toFixed(2), label: t.label ?? t.resource?.currentSrc ?? t.resource?.src ?? "" })).sort((a, b) => b.mib - a.mib);
     },
+    stage: () => app.stage,
     mem: () => ({ heapMiB: +(heap() / 1048576).toFixed(1), atlas: atlasStats(), sprites: count(app.stage) }),
   };
 }

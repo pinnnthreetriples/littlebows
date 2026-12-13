@@ -3,10 +3,13 @@
 // Drawn by a Painter in rig units (a 160 box) scaled by K = size / 160. Time based: update(dtMs, nowMs) each frame.
 import { Container, Sprite } from "pixi.js";
 import { palette, time } from "../../design/tokens";
+import { chestLook } from "../../design/parts/chest";
 import { bakeParts, Painter, type Part } from "../../ui/pixi/painter";
 import { beam, glow, rays } from "../../fx/textures";
 import { D2R, outBack, TAU } from "../../fx/curves";
 import { drawRig } from "../wheel/rigs";
+
+const R = chestLook.rig;
 
 /** piecewise-linear keyframes [u, value] */
 function kf(u: number, pts: number[][]): number {
@@ -80,32 +83,32 @@ export class ChestRig extends Container {
 
   constructor(size: number) {
     super({ label: "chestRig" });
-    this.k = size / 160;
-    this.base = 68 * this.k;
+    this.k = size / R.box;
+    this.base = R.base * this.k;
     this.p = parts(this.k);
     this.paint = new Painter(this.norm, this.add);
     const k = this.k;
     this.rays = new Sprite(rays("chest-open", "gold4", 0.5, 8, 24, 256));
     this.rays.anchor.set(0.5);
     this.rays.blendMode = "add";
-    this.rays.width = this.rays.height = 250 * k;
-    this.rays.y = -65 * k;
+    this.rays.width = this.rays.height = R.rays.size * k;
+    this.rays.y = R.rays.y * k;
     this.rays.alpha = 0;
     this.column = new Sprite(beam());
     this.column.anchor.set(0.5, 1);
     this.column.blendMode = "add";
     this.column.tint = palette.gold3;
-    this.column.y = -10 * k;
+    this.column.y = R.column.y * k;
     this.column.visible = false;
     this.seam = new Sprite(glow());
     this.seam.anchor.set(0.5);
     this.seam.blendMode = "add";
-    this.seam.y = -19 * k;
+    this.seam.y = R.seam.y * k;
     this.ruby = new Sprite(glow());
     this.ruby.anchor.set(0.5);
     this.ruby.blendMode = "add";
     this.ruby.tint = palette.red5;
-    this.ruby.position.set(0, 16 * k);
+    this.ruby.position.set(0, R.ruby.y * k);
     this.addChild(this.rays, this.column, this.norm, this.add, this.seam, this.ruby);
   }
 
@@ -151,24 +154,24 @@ export class ChestRig extends Container {
     // seam light and the ruby's glow
     const sa = kf(u, SEAM_A);
     this.seam.alpha = sa;
-    this.seam.width = 104 * K * kf(u, SEAM_X);
-    this.seam.height = 16 * K * kf(u, SEAM_Y);
+    this.seam.width = R.closed.seam.w * K * kf(u, SEAM_X);
+    this.seam.height = R.closed.seam.h * K * kf(u, SEAM_Y);
     this.ruby.visible = true;
-    const rb = 0.5 - 0.5 * Math.cos((t / time.loop3) * TAU);
-    this.ruby.alpha = 0.15 + 0.7 * rb;
-    this.ruby.width = this.ruby.height = 40 * K * (0.6 + 0.5 * rb);
+    const rb = 0.5 - 0.5 * Math.cos((t / time.loop3) * TAU), RC = R.closed.ruby;
+    this.ruby.alpha = RC.alpha + RC.amp * rb;
+    this.ruby.width = this.ruby.height = RC.size * K * (RC.min + RC.range * rb);
   }
 
   private opened(c: Painter, P: PutFn, t: number): void {
     const s = this.s, p = this.p, b = s.born, K = this.k;
-    this.rays.alpha = Math.min(1, b / 0.7) * 0.9;
+    this.rays.alpha = Math.min(1, b / R.open.raysFade) * R.open.raysAlpha;
     this.rays.rotation = (t / time.turn1 / 0.53) * TAU;
     this.column.visible = true;
     const gk = outBack(b / 0.4, 1.7), pulse = 0.5 - 0.5 * Math.cos((b / time.loop1) * TAU);
     const gl = b < 0.4 ? 1 : 0.75 + 0.25 * pulse;
-    this.column.width = 124 * K * (0.5 + 0.5 * gk) * (b < 0.4 ? 1 : 0.94 + 0.11 * pulse);
-    this.column.height = 150 * K * gk * (b < 0.4 ? 1 : 0.94 + 0.11 * pulse);
-    this.column.alpha = gl * 0.9;
+    this.column.width = R.open.column.w * K * (0.5 + 0.5 * gk) * (b < 0.4 ? 1 : 0.94 + 0.11 * pulse);
+    this.column.height = R.open.column.h * K * gk * (b < 0.4 ? 1 : 0.94 + 0.11 * pulse);
+    this.column.alpha = gl * R.open.column.alpha;
     // lid thrown behind the box, swaying
     const lp = Math.min(1, b / 0.5), sw = 0.5 - 0.5 * Math.cos((t / time.loop4) * TAU);
     P(p.lid, 0, -45 + 54 * (1 - outBack(lp)), (-5 + 3 * sw) * D2R, 1, 0.9 + 0.04 * sw, 0.5, 1);
@@ -217,11 +220,12 @@ export class ChestRig extends Container {
       const q = 0.5 - 0.5 * Math.cos(((b - 0.8) / time.loop4) * TAU);
       P(p.crown, 0, -92 - 7 * q, (-5 + 11 * q) * D2R);
     }
-    this.seam.alpha = 0.7 + 0.3 * pulse;
-    this.seam.width = 104 * K;
-    this.seam.height = 34 * K;
+    const OS = R.open.seam, OR = R.open.ruby;
+    this.seam.alpha = OS.alpha + OS.amp * pulse;
+    this.seam.width = OS.w * K;
+    this.seam.height = OS.h * K;
     this.ruby.visible = true;
-    this.ruby.alpha = 0.3 + 0.4 * pulse;
-    this.ruby.width = this.ruby.height = 40 * K * (0.7 + 0.3 * pulse);
+    this.ruby.alpha = OR.alpha + OR.amp * pulse;
+    this.ruby.width = this.ruby.height = OR.size * K * (OR.min + OR.range * pulse);
   }
 }

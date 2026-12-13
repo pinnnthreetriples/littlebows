@@ -1,6 +1,7 @@
 // The game's bottom sheets: tries shop, stars top-up, "almost enough", "need a key", discount offer. Each paid one
 // shows WHAT is bought, the PRICE and the current BALANCE next to its button. Each returns a Promise that resolves
 // when the sheet is closed.
+import { shellLook } from "../design/parts/shell";
 import { openInvoice, tg } from "../core/telegram";
 import { ApiError } from "../services/api";
 import { buyTries, getWallet, methods, onWallet, packs, refresh, topup, topupPacks } from "../services/game";
@@ -297,7 +298,7 @@ export function openOffer(opts: { pct?: number; seconds?: number } = {}): Promis
   const iv = setInterval(() => {
     left = Math.max(0, left - 1);
     tick();
-  }, 1000);
+  }, shellLook.sheets.tickMs);
   void sheet.done.then(() => clearInterval(iv));
   return sheet.done;
 }

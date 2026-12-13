@@ -16,6 +16,7 @@ import { bakeDrawn, bakeParts, blit, Painter, type Part } from "../../ui/pixi/pa
 import { drawRig, rigParts } from "./rigs";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import type { ArtName } from "../../design/art";
+import { wheelLook } from "../../design/parts/wheel";
 
 // A sector's light is a soft glow of its glass: a small copy in the shared atlas is enough, and then the big sector
 // art never has to live on the GPU (it is only drawn into the disc once).
@@ -187,7 +188,7 @@ export class WheelView {
     this.halo.texture = haloTex();
     this.halo.anchor.set(0.5);
     this.halo.blendMode = "add";
-    this.halo.width = this.halo.height = 340;
+    this.halo.width = this.halo.height = wheelLook.view.haloSize;
     // ---- rim: shade ring + six segments + 30 unlit lamps, one texture
     const rh = RO + 34;
     // the rim is mostly gold rings and bulbs: a little less sharp than the glass is invisible and saves 3 MiB
@@ -223,7 +224,7 @@ export class WheelView {
       const a = (k + 0.5) * BSTEP;
       const b = new Sprite(tex("bulb_on"));
       b.anchor.set(0.5);
-      b.width = b.height = 78;
+      b.width = b.height = wheelLook.view.bulbSize;
       b.position.set(RB * Math.sin(a), -RB * Math.cos(a));
       b.blendMode = "add";
       this.bulbs.push(b);
@@ -237,9 +238,9 @@ export class WheelView {
     }
     this.tbeam.texture = tensionBeam();
     this.tbeam.blendMode = "add";
-    this.tbeam.position.set(-110, -504);
-    this.tbeam.width = 220;
-    this.tbeam.height = 430;
+    this.tbeam.position.set(wheelLook.view.beam.x, wheelLook.view.beam.y);
+    this.tbeam.width = wheelLook.view.beam.w;
+    this.tbeam.height = wheelLook.view.beam.h;
     this.tbeam.alpha = 0;
     this.dimG.alpha = 0;
 
@@ -338,8 +339,8 @@ export class WheelView {
         sh.alpha = Math.sin(Math.PI * u) * 0.42;
         sh.position.set(r * Math.sin(-i * g.step), -r * Math.cos(-i * g.step));
         sh.rotation = -i * g.step;
-        sh.width = 0.62 * r * g.wide;
-        sh.height = 96;
+        sh.width = wheelLook.view.shineW * r * g.wide;
+        sh.height = wheelLook.view.shineH;
       } else sh.visible = false;
       this.callTau[i] = idle ? tau : S.win === i ? t - S.winT : 99;
     }
@@ -381,8 +382,8 @@ export class WheelView {
     const H = (this.opts.night ? HPN : HP)!, C = this.parts;
     C.begin();
     this.halo.visible = far && hubA > 0.01;
-    this.halo.rotation = t * 0.52;
-    this.halo.alpha = 0.42 * hubA;
+    this.halo.rotation = t * wheelLook.view.haloSpin;
+    this.halo.alpha = wheelLook.view.haloAlpha * hubA;
     if (far && hubA > 0.01) {
       C.save();
       const k = (1 - 0.12 * (1 - hubA)) * HUBK;
@@ -467,7 +468,7 @@ export class WheelView {
     for (; gi < this.glints.length; gi++) this.glints[gi].visible = false;
     // ---- tension beam under the pointer
     this.tbeam.visible = S.tense > 0.03;
-    this.tbeam.alpha = 0.7 * S.tense * (0.86 + 0.14 * Math.sin(t * 9));
+    this.tbeam.alpha = wheelLook.view.beamAlpha * S.tense * (wheelLook.view.beamPulse[0] + wheelLook.view.beamPulse[1] * Math.sin(t * wheelLook.view.beamPulse[2]));
   }
 
   private callTau = new Float32Array(64);
@@ -507,7 +508,7 @@ export class WheelView {
       const a0 = -Math.PI / 2 - i * g.step - g.step / 2;
       d.moveTo(0, 0).arc(0, 0, RS, a0, a0 + g.step).lineTo(0, 0);
     }
-    d.fill({ color: palette.ink6, alpha: 0.45 / 0.45 });
+    d.fill({ color: palette.ink6, alpha: wheelLook.view.dimAlpha });
   }
 
   /** The prize centre of sector i in wheel units (for effects that fly from it). */

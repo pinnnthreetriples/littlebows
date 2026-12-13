@@ -4,6 +4,7 @@ import { Container, NineSliceSprite, Sprite } from "pixi.js";
 import { art, type ArtName } from "../../design/art";
 import { tex } from "../../core/assets";
 import { band } from "../../fx/textures";
+import { uiLook } from "../../design/parts/ui";
 
 /** A 9-slice of an art piece. `border` = the on-screen width of the slice edge in CSS px. */
 export class Frame extends Container {
@@ -44,14 +45,14 @@ export const jelly = (w: number, h: number, tone: "green" | "gold" | "pink" = "g
 export class Sheen extends Container {
   private sp: Sprite;
   private w: number;
-  constructor(w: number, h: number, public period = 5, public delay = 1, alpha = 0.75) {
+  constructor(w: number, h: number, public period: number = uiLook.sheen.period, public delay: number = uiLook.sheen.delay, alpha: number = uiLook.sheen.alpha) {
     super({ label: "sheen" });
     this.w = w;
     this.sp = new Sprite(band());
     this.sp.anchor.set(0.5);
     this.sp.blendMode = "add";
     this.sp.alpha = alpha;
-    this.sp.skew.x = -0.31;
+    this.sp.skew.x = uiLook.sheen.skewX;
     this.addChild(this.sp);
     this.resize(w, h);
   }

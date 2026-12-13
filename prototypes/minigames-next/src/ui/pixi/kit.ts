@@ -7,6 +7,7 @@ import { ease, palette, time, touch, type as T, type ColorName, type TypeRole } 
 import { pixiFamilies, type FontSlot } from "../../design/fonts";
 import { tex } from "../../core/assets";
 import { haptic } from "../../core/telegram";
+import { uiLook } from "../../design/parts/ui";
 
 /** A picture `w` CSS px wide (height keeps the art's proportions), anchored at (ax, ay). */
 export function pic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
@@ -77,7 +78,7 @@ export class Label extends Container {
       return t;
     };
     this.under = o.shadow ? mk(palette[o.shadow]) : null;
-    if (this.under) this.under.y = 1;
+    if (this.under) this.under.y = uiLook.kit.shadowDy;
     this.main = mk(palette[this.color]);
     if (this.under) this.addChild(this.under);
     this.addChild(this.main);
