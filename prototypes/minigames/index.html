@@ -13,7 +13,7 @@
             return addEventListener("pagereveal", function (e) {
               if (e.viewTransition) e.viewTransition.skipTransition();
             });
-          if (parent !== window || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          if (parent !== window || /[?&]calm=1/.test(location.search)) return;
           var t = +sessionStorage.getItem("lbHop"),
             r = document.referrer;
           if ((t && Date.now() - t < 15000) || (r && new URL(r).origin === location.origin)) document.documentElement.classList.add("warm");

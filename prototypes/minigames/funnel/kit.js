@@ -17,7 +17,7 @@ export const gsap = window.gsap,
 export const Q = new URLSearchParams(location.search),
   STILL = dev("still");
 const DPR = Math.min(window.devicePixelRatio || 1, 3),
-  RM = matchMedia("(prefers-reduced-motion: reduce)").matches,
+  RM = /[?&]calm=1/.test(location.search),
   MOVE = !RM;
 if (location.protocol === "file:") location.replace(`http://127.0.0.1:8745/funnel/${location.pathname.split("/").pop()}${location.search}`);
 await Promise.all([

@@ -4,7 +4,7 @@ export const gsap = window.gsap;
 export const Q = new URLSearchParams(location.search);
 
 /** The player asked the system for less motion. The one switch: nothing else in the project asks matchMedia. */
-export const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const REDUCED = /[?&]calm=1/.test(location.search);
 /** ?still=1 (only with ?demo, see net/mode.js) — a page opened to be photographed: every entrance jumps to its end. */
 export const STILL = dev("still");
 /** Ambient and decorative motion may run. */

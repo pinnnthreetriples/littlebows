@@ -202,7 +202,9 @@ html[data-held] *::after {
 /* Reduced motion — the one switch for styles (scripts use REDUCED from ds/env.js). Every CSS animation stops and the thing
    stands in its resting look; transitions are instant. No component needs a rule of its own for this: this is the only
    prefers-reduced-motion block in the project (ds/check.py rule 12). What is not an animation is listed here too. */
-@media (prefers-reduced-motion: reduce) {
+/* The owner wants the full motion on every device (2026-12-13), so the system setting is not read: the calm look is asked for
+   by the address (?calm=1) only, and this block is kept for a print-like medium that never animates. */
+@media (update: none) {
   *,
   *::before,
   *::after {

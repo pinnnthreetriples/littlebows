@@ -20,7 +20,7 @@ const gsap = window.gsap,
   $$ = (s) => [...document.querySelectorAll(s)],
   STILL = dev("still");
 const DPR = Math.min(window.devicePixelRatio || 1, 3),
-  RM = matchMedia("(prefers-reduced-motion: reduce)").matches,
+  RM = /[?&]calm=1/.test(location.search),
   MOVE = !RM;
 // a font that fails to arrive is asked for again; the page never stays empty because of it
 const font = (f, n = 0) =>

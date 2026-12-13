@@ -11,7 +11,7 @@ import { prepare as prepareNoKeys, prepareLater as prepareNoKeysLater, show as s
 const gsap = window.gsap,
   A = "../art/",
   $ = (s) => document.querySelector(s),
-  RM = matchMedia("(prefers-reduced-motion: reduce)").matches,
+  RM = /[?&]calm=1/.test(location.search),
   ROOM = "../index.html?set=star&night=1&arrive=1&from=home";
 export { SECRET };
 const el = (tag, cls, html = "") => {
