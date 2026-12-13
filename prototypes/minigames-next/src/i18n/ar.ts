@@ -175,5 +175,7 @@ const ar: Messages = {
   "chest.tipTitle": "بع فيديو",
   "chest.tipBody": "تحصل على مفتاح مقابل كل فيديو",
   "chest.netError": "لا يوجد اتصال. حاول مرة أخرى",
+  "win.costStars": "دورة مقابل {price} ★ · رصيدك {balance} ★",
+  "win.costKey": "دورة مقابل مفتاح واحد · المفاتيح: {n}",
 };
 export default ar;

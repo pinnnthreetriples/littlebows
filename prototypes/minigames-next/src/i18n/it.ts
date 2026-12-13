@@ -175,5 +175,7 @@ const it: Messages = {
   "chest.tipTitle": "VENDI UN VIDEO",
   "chest.tipBody": "una chiave per ogni video",
   "chest.netError": "Nessuna connessione. Riprova",
+  "win.costStars": "Giro per {price} ★ · saldo {balance} ★",
+  "win.costKey": "Giro per 1 chiave · chiavi: {n}",
 };
 export default it;

@@ -175,5 +175,7 @@ const pl: Messages = {
   "chest.tipTitle": "SPRZEDAJ FILM",
   "chest.tipBody": "klucz za każdy film",
   "chest.netError": "Brak połączenia. Spróbuj ponownie",
+  "win.costStars": "Obrót za {price} ★ · saldo {balance} ★",
+  "win.costKey": "Obrót za 1 klucz · klucze: {n}",
 };
 export default pl;

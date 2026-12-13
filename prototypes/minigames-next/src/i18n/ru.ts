@@ -175,6 +175,8 @@ export const ru = {
   "chest.tipTitle": "ПРОДАЙ ВИДЕО",
   "chest.tipBody": "получишь ключ за каждое видео",
   "chest.netError": "Нет связи. Попробуй ещё раз",
+  "win.costStars": "Вращение за {price} ★ · на счёте {balance} ★",
+  "win.costKey": "Вращение за 1 ключ · ключей: {n}",
 } as const;
 
 export type Messages = { [K in keyof typeof ru]: string };

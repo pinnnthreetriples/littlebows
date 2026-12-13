@@ -340,7 +340,7 @@ class Room implements Scene {
       const sx = root.x + p.x * root.scale.x, sy = root.y + p.y * root.scale.y;
       const st = this.st;
       S.taken = true;
-      const win = new WinWindow({ prize: r.prize, total: getWallet().stars }, this.L.width, this.L.height, { x: (sx - st.x) / st.s, y: (sy - st.y) / st.s, s: (root.scale.x * this.wheel.g.iconK) / st.s });
+      const win = new WinWindow({ prize: r.prize, total: getWallet().stars, againCost: { keys: getWallet().keys } }, this.L.width, this.L.height, { x: (sx - st.x) / st.s, y: (sy - st.y) / st.s, s: (root.scale.x * this.wheel.g.iconK) / st.s });
       this.win = win;
       this.winLayer.addChild(win.dark, win.root);
       gsap.to(this.wheel.root, { alpha: 0.3, duration: 0.5, delay: 0.2 });

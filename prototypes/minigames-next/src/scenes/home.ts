@@ -939,7 +939,7 @@ class Home implements Scene {
     const w = getWallet();
     await acquire("win", "wheelGame");
     this.wheel.S.taken = true;
-    const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r?.play ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined }, this.L.width, this.L.height, from);
+    const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r?.play ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined, againCost: nextSpin() === "stars" ? { stars: w.price, balance: w.stars } : undefined }, this.L.width, this.L.height, from);
     this.win = win;
     this.winLayer.addChild(win.dark, win.root);
     gsap.to(this.wheel.root, { alpha: 0.3, duration: 0.5, ease: ease.wave, delay: 0.2 });

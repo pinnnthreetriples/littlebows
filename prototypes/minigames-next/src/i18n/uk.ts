@@ -175,5 +175,7 @@ const uk: Messages = {
   "chest.tipTitle": "ПРОДАЙ ВІДЕО",
   "chest.tipBody": "отримаєш ключ за кожне відео",
   "chest.netError": "Немає зв'язку. Спробуй ще раз",
+  "win.costStars": "Оберт за {price} ★ · на рахунку {balance} ★",
+  "win.costKey": "Оберт за 1 ключ · ключів: {n}",
 };
 export default uk;

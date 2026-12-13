@@ -175,5 +175,7 @@ const nl: Messages = {
   "chest.tipTitle": "VERKOOP EEN VIDEO",
   "chest.tipBody": "een sleutel voor elke video",
   "chest.netError": "Geen verbinding. Probeer opnieuw",
+  "win.costStars": "Draai voor {price} ★ · saldo {balance} ★",
+  "win.costKey": "Draai voor 1 sleutel · sleutels: {n}",
 };
 export default nl;

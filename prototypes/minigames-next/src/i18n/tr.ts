@@ -175,5 +175,7 @@ const tr: Messages = {
   "chest.tipTitle": "VİDEO SAT",
   "chest.tipBody": "her video için bir anahtar",
   "chest.netError": "Bağlantı yok. Tekrar dene",
+  "win.costStars": "{price} ★ ile çevir · bakiye {balance} ★",
+  "win.costKey": "1 anahtarla çevir · anahtar: {n}",
 };
 export default tr;

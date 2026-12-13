@@ -175,5 +175,7 @@ const en: Messages = {
   "chest.tipTitle": "SELL A VIDEO",
   "chest.tipBody": "get a key for every video",
   "chest.netError": "No connection. Try again",
+  "win.costStars": "Spin for {price} ★ · balance {balance} ★",
+  "win.costKey": "Spin for 1 key · keys: {n}",
 };
 export default en;

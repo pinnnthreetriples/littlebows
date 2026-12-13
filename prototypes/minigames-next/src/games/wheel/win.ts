@@ -22,7 +22,8 @@ import { drawRig } from "./rigs";
 export type WinAction = "again" | "open" | "buy" | "close";
 const CX = 195, HY = 226;
 
-export interface WinInfo { prize: Prize; total?: number; againPrice?: number }
+/** againCost: what the main button's next spin costs (stars with the balance, or a key with the keys left) */
+export interface WinInfo { prize: Prize; total?: number; againPrice?: number; againCost?: { stars: number; balance: number } | { keys: number } }
 
 export class WinWindow {
   readonly dark = new Graphics();
@@ -167,6 +168,16 @@ export class WinWindow {
     b.alpha = 0;
     this.buttons.push(b);
     this.body.addChild(b);
+    // a paid spin says what it costs and what is left, right under its button
+    const c = this.info.againCost;
+    if (act === "again" && c) {
+      const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
+      const cost = label(text, "caption", "gold3", { align: "center", shadow: "ink6" });
+      cost.position.set(CX, y + b.h + 12);
+      cost.label = "cost";
+      cost.alpha = 0;
+      this.body.addChild(cost);
+    }
     // close cross (top right of the stage)
     if (p.kind !== "video") {
       const x = new Container({ label: "close" });
@@ -315,6 +326,8 @@ export class WinWindow {
       tl.fromTo(b, { alpha: 0 }, { alpha: 1, duration: 0.3 }, tD + 0.78 + i * 0.09);
       tl.fromTo(b.scale, { x: 0.6, y: 0.6 }, { x: 1, y: 1, duration: 0.5, ease: ease.pop }, tD + 0.78 + i * 0.09);
     });
+    const cost = this.body.children.find((c) => c.label === "cost");
+    if (cost) tl.fromTo(cost, { alpha: 0 }, { alpha: 1, duration: 0.3 }, tD + 0.95);
     const x = this.body.children.find((c) => c.label === "close");
     if (x) {
       tl.fromTo(x, { alpha: 0, rotation: -1.57 }, { alpha: 1, rotation: 0, duration: 0.45, ease: ease.popStrong }, tD + 1);
