@@ -12,6 +12,8 @@
 //   set      .position.set(<number> / .scale.set(<number>
 //   assign   .x | .y | .width | .height | .rotation = <non-zero number>
 //   alpha    alpha: 0.x / alpha = 0.x
+//   num      any other number, on a line no rule above caught. Allowed: 0-4 (indices, halves, quarters), 0.5 and unit
+//            numbers (10, 16, 60, 100, 180, 255, 360, 1000, 1024, 1048576). Logic-only files (NUM_EXEMPT) skip this rule.
 // Comments are ignored. A line that ends with `// not-look: <reason>` is skipped (a value that is not part of the look,
 // e.g. a 1-px texture); keep those rare. src/lab/ (the design lab itself) is outside the rules.
 import { describe, expect, it } from "vitest";
@@ -33,6 +35,12 @@ const RULES: Record<string, RegExp> = {
   alpha: /\balpha\s*[:=]\s*0?\.\d/g,
 };
 
+const NUM = /(?<![\w.$#])(\d+\.\d+|\.\d+|\d+)(?![\w.])/g;
+const NUM_OK = new Set([0, 1, 2, 3, 4, 0.5, 10, 16, 60, 100, 180, 255, 360, 1000, 1024, 1048576]);
+const NUM_EXEMPT = ["src/services/", "src/core/telemetry.ts", "src/core/probe.ts", "src/core/quality.ts", "src/core/loop.ts",
+  "src/core/telegram.ts", "src/core/assets.ts", "src/core/app.ts", "src/ui/pixi/atlas.ts"];
+const STRINGS = /(['"])(?:\\.|(?!\1).)*\1/g;
+
 /** Every violation as "file:line [rule] text". */
 function violations(): string[] {
   const out: string[] = [];
@@ -41,7 +49,11 @@ function violations(): string[] {
     text.split("\n").forEach((line, i) => {
       if (line.includes("not-look:")) return;
       const code = line.replace(/\/\/.*$/, "");
-      for (const [rule, re] of Object.entries(RULES)) for (const m of code.matchAll(re)) out.push(`${p.replace("../../", "")}:${i + 1} [${rule}] ${m[0]}`);
+      const file = p.replace("../../", "");
+      const before = out.length;
+      for (const [rule, re] of Object.entries(RULES)) for (const m of code.matchAll(re)) out.push(`${file}:${i + 1} [${rule}] ${m[0]}`);
+      if (out.length > before || NUM_EXEMPT.some((x) => file.startsWith(x))) return;
+      for (const m of code.replace(STRINGS, '""').matchAll(NUM)) if (!NUM_OK.has(Number(m[1]))) out.push(`${file}:${i + 1} [num] ${m[1]}`);
     });
   }
   return out;

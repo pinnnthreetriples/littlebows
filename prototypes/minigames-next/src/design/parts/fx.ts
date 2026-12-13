@@ -1,0 +1,59 @@
+// Generated light pictures and particle recipes (design system; every value of their look lives here).
+// Colour stops are [position 0..1, colour, alpha].
+
+export const fxLook = {
+  tex: {
+    /** Low/Lite draw the pictures at fewer pixels with the same size on screen */
+    quality: { lite: 0.5, low: 0.75 },
+    /** soft round glow (hot core of a win, halos) */
+    glow: { size: 256, stops: [[0, "gold1", 1], [0.25, "gold4", 0.75], [0.6, "gold7", 0.22], [1, "orange3", 0]] },
+    /** home halo behind the wheel */
+    halo: { size: 256, stops: [[0, "gold3", 0.75], [0.3, "gold6", 0.38], [0.62, "red2", 0], [1, "red2", 0]] },
+    haloNight: { size: 256, stops: [[0, "cyan1", 0.85], [0.16, "night1", 0.5], [0.36, "night2", 0.22], [0.56, "night2", 0], [1, "night2", 0]] },
+    /** shock / tap ring */
+    ring: { size: 256, stops: [[0, "gold3", 0], [0.55, "gold3", 0], [0.62, "gold3", 0.95], [0.8, "gold6", 0.45], [1, "orange3", 0]] },
+    /** soft white spot for sector sheens */
+    sheen: { size: 128, stops: [[0, "white", 0.95], [0.45, "white", 0.35], [1, "white", 0]] },
+    /** dark vignette for tension */
+    vignette: { size: 256, stops: [[0, "ink6", 0], [0.48, "ink6", 0], [1, "ink6", 0.9]] },
+    /** ray fan: defaults for `on` degrees every `period` degrees; the wedges reach this far past the radius; the fan starts at this angle */
+    rays: {
+      on: 6, period: 18, size: 512, reach: 1.5, start: -90,
+      /** the fade towards the edge: [position, alpha] */
+      fade: [[0, 1], [0.1, 1], [1, 0]],
+    },
+    /** light band swept over buttons */
+    band: {
+      w: 96, h: 128,
+      across: [[0, 0], [0.48, 0.8], [1, 0]],
+      along: [[0, 0], [0.2, 1], [0.8, 1], [1, 0]],
+    },
+    /** rotating beams of the idle wheel */
+    beam: {
+      w: 128, h: 256,
+      stops: [[0, "white", 0], [0.42, "gold1", 0.5], [0.5, "white", 1], [0.58, "gold1", 0.5], [1, "white", 0]],
+      along: [[0, 0], [0.18, 1], [0.86, 1], [1, 0]],
+    },
+    /** tension beam under the pointer */
+    tensionBeam: {
+      w: 110, h: 215, topL: 30, topR: 80,
+      stops: [[0, "gold1", 1], [0.45, "gold4", 0.5], [1, "gold6", 0]],
+    },
+  },
+  particles: {
+    /** defaults of one particle */
+    base: { g: 900, fade: 4, turn: 6.28, spinMin: -6, spinMax: 6, swayHz: 3 },
+    sparks: { vMin: 120, vMax: 340, lift: -120, sizeMin: 12, sizeMax: 30, lifeMin: 0.45, lifeMax: 0.75, fade: 3, g: 600 },
+    fountain: {
+      n: 22, spread: 1.25, vMin: 260, vMax: 740, g: 900,
+      coinSizeMin: 26, coinSizeMax: 42, starSizeMin: 18, starSizeMax: 36, lifeMin: 1.5, lifeMax: 2.5,
+      flipMin: 6, flipMax: 12, delayMax: 0.12,
+    },
+    confetti: {
+      n: 30, aMin: -1.3, aMax: -0.6, vMin: 500, vMax: 900, margin: 10, yJitter: 80, g: 260, drag: 1.6,
+      sizeMin: 40, sizeMax: 62, life: 4.5, fade: 2, flipMin: 8, flipMax: 14, swayMin: 30, swayMax: 70, delayMax: 0.2,
+    },
+    firework: { n: 18, jitter: 0.3, vMin: 130, vMax: 340, g: 170, drag: 2.3, sizeMin: 14, sizeMax: 26, life: 1.15, fade: 2.5 },
+    puff: { vMin: 40, vMax: 160, g: -30, drag: 2.5, sizeMin: 10, sizeMax: 22, life: 0.9, fade: 2 },
+  },
+} as const;

@@ -7,9 +7,10 @@ import { ATLAS_RES, atlasPiece } from "./atlas";
 import type { ArtName } from "../../design/art";
 import { rgba } from "../../design/tokens";
 import { tex } from "../../core/assets";
+import { uiLook } from "../../design/parts/ui";
 
 export interface Part { tex: Texture; w: number; h: number; ax: number; ay: number }
-const M = 9;
+const M = uiLook.painter.margin;
 
 /** Bakes parts (art name, drawn width in CSS px), each with its soft shadow, into the shared atlas. */
 export function bakeParts<K extends string>(list: Record<K, [ArtName, number]>): Record<K, Part> {
@@ -20,8 +21,8 @@ export function bakeParts<K extends string>(list: Record<K, [ArtName, number]>):
     const piece = atlasPiece(w + M * 2, h + M * 2, (c) => {
       // shadows are not scaled by the transform: give them in device pixels
       c.shadowColor = rgba("ink5", 0.5);
-      c.shadowBlur = 5 * ATLAS_RES;
-      c.shadowOffsetY = 3.5 * ATLAS_RES;
+      c.shadowBlur = uiLook.painter.shadowBlur * ATLAS_RES;
+      c.shadowOffsetY = uiLook.painter.shadowDy * ATLAS_RES;
       blit(c, name, M, M, w, h);
     });
     out[k] = { tex: piece, w, h, ax: 0, ay: 0 };
@@ -60,7 +61,7 @@ export class Painter {
   translate(x: number, y: number): void {
     const m = this.m;
     m[4] += m[0] * x + m[2] * y;
-    m[5] += m[1] * x + m[3] * y;
+    m[5] += m[1] * x + m[3] * y; // not-look: matrix cell index
   }
   rotate(r: number): void {
     if (!r) return;
@@ -88,7 +89,7 @@ export class Painter {
   put(p: Part, x: number, y: number, rot = 0, sx = 1, sy = sx, px = 0.5, py = 0.5, alpha = 1): void {
     const glow = this.glowAlpha > 0;
     const a = alpha * this.alpha * (glow ? this.glowAlpha : 1);
-    if (a <= 0.004 || sx === 0 || sy === 0) return;
+    if (a <= uiLook.painter.minAlpha || sx === 0 || sy === 0) return;
     const parent = glow ? this.glow : this.normal;
     const i = glow ? this.g++ : this.n++;
     let s = parent.children[i] as Sprite | undefined;
@@ -103,7 +104,7 @@ export class Painter {
     s.alpha = a;
     // local matrix = current * T(x,y) * R(rot) * S(sx,sy)
     const m = this.m;
-    const tx = m[4] + m[0] * x + m[2] * y, ty = m[5] + m[1] * x + m[3] * y;
+    const tx = m[4] + m[0] * x + m[2] * y, ty = m[5] + m[1] * x + m[3] * y; // not-look: matrix cell index
     const cs = Math.cos(rot), sn = Math.sin(rot);
     const A = (m[0] * cs + m[2] * sn) * sx, B = (m[1] * cs + m[3] * sn) * sx;
     const C = (-m[0] * sn + m[2] * cs) * sy, D = (-m[1] * sn + m[3] * cs) * sy;

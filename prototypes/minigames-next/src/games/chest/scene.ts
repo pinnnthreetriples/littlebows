@@ -68,7 +68,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const FOC = deck.geo.foc;
 
   // ---- layers ----
-  const dark = new Graphics().rect(-2000, -2000, 4000, 4000).fill({ color: palette.ink6, alpha: L.darkAlpha });
+  const dark = new Graphics().rect(-L.cover, -L.cover, L.cover * 2, L.cover * 2).fill({ color: palette.ink6, alpha: L.darkAlpha });
   dark.eventMode = "static";
   dark.alpha = 0;
   const red = add(new Sprite(glow()), L.red.w, L.red.h);
@@ -110,7 +110,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   cw.position.set(X, cwY(chestSize * L.fallStartK));
   cw.rotation = L.fallRot * D2R;
   cw.scale.set(L.fallScale.x, L.fallScale.y);
-  const veil = new Graphics().rect(-2000, -2000, 4000, 4000).fill({ color: palette.ink6, alpha: L.veilAlpha });
+  const veil = new Graphics().rect(-L.cover, -L.cover, L.cover * 2, L.cover * 2).fill({ color: palette.ink6, alpha: L.veilAlpha });
   veil.alpha = 0;
   const kray = add(new Sprite(rayTex), L.kray * deck.geo.face);
   kray.position.set(FOC.x, FOC.y);

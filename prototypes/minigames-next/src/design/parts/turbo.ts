@@ -90,4 +90,10 @@ export const turboLook = {
     widthStep: 1.7,
     alpha: 0.8,
   },
+  draw: {
+    update: {
+      k1: 0.01, // if (S.heat > 0.01) {
+      k2: 0.01, // if (S.warp > 0.01) {
+    },
+  },
 } as const;

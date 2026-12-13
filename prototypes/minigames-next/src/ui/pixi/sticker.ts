@@ -7,6 +7,9 @@ import { sticker as STYLES, type StickerName, type StickerStyle } from "../../de
 import { hex, rgba, type ColorName } from "../../design/tokens";
 import { fonts } from "../../design/fonts";
 import { atlasFits, atlasPiece } from "./atlas";
+import { uiLook } from "../../design/parts/ui";
+
+const S = uiLook.sticker;
 
 // labels that keep their text live in the shared atlas (one batch with the art); a label whose text keeps changing
 // (timers, count-ups) gets its own small canvas after a few changes, so the atlas does not fill with old values
@@ -15,7 +18,7 @@ const LIVE_AFTER = 2;
 
 const RTL_RE = /[֐-ࣿיִ-ﻼ]/;
 export const isRtlText = (s: string): boolean => RTL_RE.test(s);
-const DPR = () => Math.min(2, Math.max(1, devicePixelRatio || 1)) * 1.25;
+const DPR = () => Math.min(2, Math.max(1, devicePixelRatio || 1)) * S.dprBoost;
 const FAMILY = `${fonts.display}, ${fonts.arabic}, sans-serif`;
 
 export interface StickerOpts {
@@ -40,7 +43,7 @@ function ctx2d(): CanvasRenderingContext2D {
   if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d")!;
   return measureCtx;
 }
-const font = (size: number) => `900 ${size}px ${FAMILY}`;
+const font = (size: number) => `${S.weight} ${size}px ${FAMILY}`;
 export function measure(text: string, size: number, track: number): number {
   const c = ctx2d();
   c.font = font(size);
@@ -48,7 +51,7 @@ export function measure(text: string, size: number, track: number): number {
 }
 export function fitSize(text: string, s: StickerStyle, fit: number): number {
   let size = s.size;
-  while (size > 8 && measure(text, size, s.track) > fit) size = Math.floor((size - 0.5) * 10) / 10;
+  while (size > S.minSize && measure(text, size, s.track) > fit) size = Math.floor((size - 0.5) * 10) / 10;
   return size;
 }
 
@@ -61,9 +64,9 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   if ("letterSpacing" in c) (c as unknown as { letterSpacing: string }).letterSpacing = `${s.track}px`;
   c.save();
   if (hot) {
-    c.shadowColor = rgba("gold3", 0.95);
-    c.shadowBlur = 9;
-    c.lineWidth = s.sw * 0.6;
+    c.shadowColor = rgba("gold3", S.hot.glowAlpha);
+    c.shadowBlur = S.hot.blur;
+    c.lineWidth = s.sw * S.hot.stroke;
     c.strokeStyle = hex("gold3");
     c.strokeText(text, x, by);
     c.shadowBlur = 0;
@@ -75,8 +78,8 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   c.lineWidth = s.sw;
   c.strokeStyle = hex(s.under);
   c.fillStyle = hex(s.under);
-  c.shadowColor = rgba("ink6", 0.6);
-  c.shadowBlur = 5;
+  c.shadowColor = rgba("ink6", S.shadow.alpha);
+  c.shadowBlur = S.shadow.blur;
   c.shadowOffsetY = 3;
   c.strokeText(text, x, by + s.depth);
   c.shadowColor = "transparent";
@@ -86,7 +89,7 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   }
   c.strokeStyle = hex(s.stroke);
   c.strokeText(text, x, by);
-  const g = c.createLinearGradient(0, by - s.size * 0.78, 0, by + s.size * 0.04);
+  const g = c.createLinearGradient(0, by - s.size * S.fillTop, 0, by + s.size * S.fillBottom);
   s.fill.forEach((f: ColorName, i: number) => g.addColorStop(s.fill.length === 1 ? 0 : i / (s.fill.length - 1), hex(f)));
   c.fillStyle = g;
   c.fillText(text, x, by);
@@ -143,9 +146,9 @@ export class Sticker extends Container {
     const rtl = isRtlText(text);
     const split = !!this.opts.letters && !rtl && [...text].length > 1;
     const cells = split ? [...text] : [text];
-    const pad = Math.ceil(s.sw + s.depth + 7);
-    const h = Math.ceil(s.size * 1.32 + pad * 2);
-    const by = pad + s.size * 1.02;
+    const pad = Math.ceil(s.sw + s.depth + S.padExtra);
+    const h = Math.ceil(s.size * S.heightK + pad * 2);
+    const by = pad + s.size * S.baselineK;
     const widths = cells.map((ch) => Math.ceil(measure(ch, s.size, split ? 0 : s.track)) + pad * 2);
     const W = widths.reduce((a, b) => a + b, 0);
     const rows = this.opts.hot ? 2 : 1;
@@ -186,7 +189,7 @@ export class Sticker extends Container {
     }
     let cx = 0;
     const total = measure(text, s.size, s.track);
-    const yMid = h / 2 - (by - s.size * 0.38);
+    const yMid = h / 2 - (by - s.size * S.midK);
     const hots: Sprite[] = [];
     for (let i = 0; i < cells.length; i++) {
       const w = widths[i];
@@ -228,7 +231,7 @@ export class Sticker extends Container {
     const hs = this.hots[i];
     if (!hs) return;
     hs.alpha = a;
-    hs.visible = a > 0.01;
+    hs.visible = a > S.minHot;
     const p = this.parts[i];
     if (p) {
       hs.position.copyFrom(p.position);

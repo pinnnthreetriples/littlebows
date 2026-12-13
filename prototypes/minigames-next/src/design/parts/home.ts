@@ -113,4 +113,129 @@ export const homeLook = {
     hit: { x: -48, y: -48, w: 96, h: 96 },
     cap: { icon: { x: 24, y: 18 }, num: { x: 62, y: 18 }, trisX: -100 },
   },
+  // ---- numbers that were inside expressions of the scene (second pass) ----
+  /** the game card picture baked once per size: corner radius, the focus of the cover crop, the dark band under the name */
+  card: {
+    radius: 12, focusY: 0.3, shiftY: 8, bandH: 52, bandMidAt: 0.35, bandMidAlpha: 0.6, bandEndAlpha: 0.75,
+  },
+  /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 468 hero box, the 390 x 700 game stage */
+  comp: {
+    homeK: 0.39, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
+    bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 34, chipGap: 6, titleSlack: 8, titleMin: 56, gap: 12,
+    lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
+    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 14, badgeOut: 6, badgeUp: 6,
+    offerTitleSlack: 200, chevMinW: 346, chevInset: 26, offerMidY: 30, offerNarrowW: 320, timeFitNarrow: 74,
+    timeFit: 96, timeEdgeChev: 46, timeEdge: 14, timeW: 92, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
+    refMidX: 195, wheelX: 195, wheelY: 262, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.74, minPx: 9,
+    ribbonW: 362, ribbonDrop: 14, doorX: 43.5, doorY: 396, doorSize: 15, badgeX: 250, badgeDx: 68, badgeY: 404,
+    badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
+    hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,
+  },
+  /** the winners ticker: size, the demo winners, the fade at both ends, the lamps */
+  tickerBar: {
+    bandFallback: 300, w: 358, h: 36, demoDiscount: 50, iconPic: 26, nameGap: 6, prizeGap: 5, itemGap: 26,
+    lampSize: 18, fadeInsetL: 20, fadeInsetR: 20, fadeFrom: 8, fadeTo: 18, visibleAlpha: 0.01, lampPeriod: 1.6,
+    lampPhase: 0.7,
+  },
+  /** the discount bar: size, its pictures, the little animations */
+  offerBar: {
+    leftStart: 86381, w: 358, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30, pct: 50,
+    titleSize: 15, subTrack: 0.4, caseSize: 30, btnSize: 12, handAnchorY: 0.86, timeSize: 13, timeSw: 2.5,
+    chevSize: 30, arrowH: 6, tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
+    hopFrac: 0.12, arrowPeriod: 1.6, pressScale: 0.98,
+  },
+  /** the burn timer under the stars chip: the start time, the flame, the sway */
+  burn: {
+    hours: 71, hourSecs: 3600, minutes: 59, seconds: 53, fontSize: 12, padW: 30, h: 20, flameSize: 11,
+    flameInset: 11, flameY: 6, textInset: 20, swayS: 3.2, flameBase: 0.99, flameAmp: 0.07, flameSquash: 0.06,
+  },
+  /** the wheel's tick haptic fires above this speed */
+  wheelFx: {
+    tickSpeed: 0.15,
+  },
+  /** idle life: rays, the halo breath, the ribbon sway, the vignette, the dome fade */
+  life2: {
+    ray1Alpha: 0.55, ray2Alpha: 0.3, haloDip: 0.28, haloPeriod: 3.6, doorVisible: 0.99, ribbonDeg: 1.4,
+    minAlpha: 0.01, rays1S: 40, rays2S: 64, vigTense: 0.85, domeFade: 0.3, domeHideAt: 0.3,
+  },
+  /** the avatar's turning gold ring */
+  ring: {
+    segs: 24, r: 20, overlap: 0.02, turnS: 6,
+  },
+  /** the avatar photo place baked once: a silhouette (head and body) */
+  photo: {
+    size: 34, mid: 17, headY: 14, headR: 6.5, bodyY: 28, bodyRx: 11, bodyRy: 7,
+  },
+  /** the little star badge on the avatar */
+  avatarStar: {
+    size: 18, swingS: 3.6, swingDeg: 9, scaleBase: 1.02, scaleAmp: 0.06,
+  },
+  /** the home title's text size */
+  titleTone: {
+    size: 24,
+  },
+  /** the stars chip: size, the star and its swing */
+  starsChip: {
+    w: 96, h: 48, starSize: 34, starS: 2.6, starDeg: 7, scaleBase: 1.05, scaleAmp: 0.05,
+  },
+  /** the numbers on the two chips */
+  chipNum: {
+    size: 19, sw: 3.5,
+  },
+  /** the tries chip: size, the ticket, the plus button and the cross that turns now and then */
+  triesChip: {
+    w: 124, ticketSize: 44, starSize: 15, plusSize: 38, crossSize: 20, period: 2.8, starBase: 0.95, starAmp: 0.175,
+    starSwing: 0.17, plusBase: 1.04, plusAmp: 0.04, plusPeriod: 2.2, crossPeriod: 5, crossRest: 0.7, crossTurn: 0.3,
+  },
+  /** the sheen bands on the chips, the ticker and the offer bar: period, first delay, alpha */
+  sheens: {
+    chipPeriod: 6.4, chipDelay: 2.2, chipAlpha: 0.35, tickerPeriod: 7.8, tickerDelay: 0.4, tickerAlpha: 0.3,
+    offerPeriod: 3.8, offerDelay: 1.4, offerAlpha: 0.3,
+  },
+  /** the free-try ticket on the wheel rim: sizes and its hop cycle */
+  badge: {
+    bodyW: 136, textSize: 13, textFit: 84, starSize: 34, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 90,
+    bandLen: 0.28, pivotX: 0.3, bodyH: 83, pivotY: 0.6, dimAlpha: 0.7,
+  },
+  /** keyframes of the ticket hop (k is the 0..1 place in the cycle): times t1.., segment lengths, rotation / squash / jump values */
+  hop: {
+    rotA: 9, t1: 0.3, rotB: 7, len1: 0.3, t2: 0.6, len2: 0.3, t3: 0.66, sqX: 1.05, len3: 0.06, sqY: 0.93, t4: 0.75,
+    stX: 0.98, len4: 0.09, stY: 1.04, jumpY: 8, rotC: 6, t5: 0.85, bounceX: 1.03, len5: 0.1, bounceY: 0.97, t6: 0.92,
+    len6: 0.07,
+  },
+  /** the star on the ticket during the hop: its rotation keyframes (peak at the jump) */
+  hopStar: {
+    rotA: 8, rotB: 6, peak: 36, len3: 0.15, t5: 0.86, rotD: 12, len4: 0.11, len5: 0.14,
+  },
+  /** a game card: size, the name, the badge (free / clock), the bob and sway */
+  gameCard: {
+    w: 173, h: 122, r: 20, nameSize: 15, freeW: 96, badgeH: 28, freeSize: 10.5, freeSw: 2.5, freeDepth: 1.5,
+    clockW: 98, clockSize: 20, pressScale: 0.97, bobPhase: 2.2, swayS: 3.2,
+  },
+  /** the green dome in the wheel's centre: sizes, the word, the pulse and the passing shine */
+  domeAnim: {
+    size: 88, wordSize: 12.5, wordSw: 2.6, wordDepth: 1.6, wordFit: 66, pulseS: 2.4, pulseAmp: 0.05,
+    shinePeriod: 3.6, shineFrom: 0.55, shineTo: 0.85, shineX: 50, shineLen: 0.3,
+  },
+  /** the two wallet capsules (tries, stars) in the game: sizes and their swing */
+  walletCap: {
+    w: 92, h: 36, numSize: 15, ticketIcon: 36, starIcon: 28, period: 2.8, swingDeg: 4.5, starBase: 1.06,
+    starAmp: 0.06, starPeriod: 2.4,
+  },
+  /** the wheel's camera: the game-mode height range and the tension grow */
+  camera: {
+    y0: 330, y1: 596, tense: 0.055,
+  },
+  /** the screen shake of the wheel: amplitude and frequency per axis */
+  shake: {
+    ampX: 7, freqX: 83, ampY: 5, freqY: 67, phaseY: 1.3,
+  },
+  /** sparks during the spin: the rim second tick, the turbo stage, positions */
+  spinFx: {
+    secondLift: 480, secondCount: 8, stageInset: 20, stageCount: 8, stageSpeed: 1.2,
+  },
+  /** sparks when the prize lands */
+  prizeFx: {
+    sparkCount: 14, sparkSpeed: 1.5,
+  },
 } as const;

@@ -19,6 +19,7 @@ import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig } from "./rigs";
 import { winLook as W } from "../../design/parts/win";
+const LK = W.draw;
 
 export type WinAction = "again" | "open" | "buy" | "close";
 const CX: number = W.layout.cx, HY: number = W.layout.hy;
@@ -46,7 +47,7 @@ export class WinWindow {
   private tl = gsap.timeline();
   private loops: gsap.core.Animation[] = [];
   private stops: (() => void)[] = [];
-  private A = { rays: 0, raysS: 0.6, flash: 0, charge: 0, dark: 0 };
+  private A = { rays: 0, raysS: LK.WinWindow.k1, flash: 0, charge: 0, dark: 0 };
   private H = { x: CX, y: HY, s: 1, sx: 1, sy: 1, rot: 0, float: 0, a: 1 };
   private t0 = 0;
   private callT = 0;
@@ -376,11 +377,11 @@ export class WinWindow {
       r.s.width = r.s.height = sz;
       r.s.alpha = (1 - r.p) * F.ringAlpha;
     }
-    this.core.visible = A.charge > 0.01;
+    this.core.visible = A.charge > LK.update.k1;
     this.core.width = this.core.height = F.core.base + F.core.gain * A.charge;
     this.core.alpha = A.charge * (F.core.alpha + F.core.pulse * Math.sin(tt * F.core.speed));
     this.flashS.alpha = Math.min(1, A.flash * F.flashK);
-    this.flashS.visible = this.flashS.alpha > 0.01;
+    this.flashS.visible = this.flashS.alpha > LK.update.k2;
     // the prize, alive: called again every 3.4 s
     const P = this.hero;
     P.begin();
@@ -394,7 +395,7 @@ export class WinWindow {
     P.scale(H.s * H.sx * hk, H.s * H.sy * hk);
     P.translate(0, yo * F.yoK);
     const period = this.miss ? F.period.miss : F.period.hit;
-    const tau = this.callT ? (tt - this.callT) % period : this.miss ? (tt % period) : 99;
+    const tau = this.callT ? (tt - this.callT) % period : this.miss ? (tt % period) : LK.update.k3;
     drawRig(P, rig, tau, 1, tt);
     P.restore();
     P.end();
@@ -432,7 +433,7 @@ export class WinWindow {
 }
 
 /** The numbers a count-up to n shows: every one up to 12, then 12 even steps (so a big prize counts as fast). */
-const countSteps = (n: number): number[] => (n <= 12 ? Array.from({ length: n + 1 }, (_, i) => i) : Array.from({ length: 13 }, (_, i) => Math.round((n * i) / 12)));
+const countSteps = (n: number): number[] => (n <= LK.countSteps.k3 ? Array.from({ length: n + 1 }, (_, i) => i) : Array.from({ length: LK.countSteps.k2 }, (_, i) => Math.round((n * i) / LK.countSteps.k1)));
 const stepOf = (n: number, x: number): number => {
   const st = countSteps(n);
   let k = st[0];
@@ -445,7 +446,7 @@ const rayCache = new Map<string, Texture>();
 function roundRays(name: ArtName): Texture {
   let t = rayCache.get(name);
   if (t) return t;
-  const S = 512;
+  const S = LK.if.k1;
   const cv = document.createElement("canvas");
   cv.width = cv.height = S;
   const c = cv.getContext("2d")!;
@@ -453,8 +454,8 @@ function roundRays(name: ArtName): Texture {
   c.globalCompositeOperation = "destination-in";
   const g = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
   g.addColorStop(0, rgba("black", 1));
-  g.addColorStop(0.55, rgba("black", 1));
-  g.addColorStop(0.97, rgba("black", 0));
+  g.addColorStop(LK.blit.k1, rgba("black", 1));
+  g.addColorStop(LK.blit.k2, rgba("black", 0));
   c.fillStyle = g;
   c.fillRect(0, 0, S, S);
   t = new Texture({ source: new CanvasSource({ resource: cv }) });

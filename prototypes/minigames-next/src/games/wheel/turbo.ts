@@ -14,6 +14,7 @@ import { slam, surge } from "../../ui/pixi/letters";
 import { ring as ringTex } from "../../fx/textures";
 import { confetti, sparks, type Emitter } from "../../fx/particles";
 import type { WheelState } from "./view";
+const LK = turboLook.draw;
 
 const T = turboLook;
 const W: number = T.meter.w;
@@ -135,7 +136,7 @@ export class TurboFx {
     // heat: 28 arcs of hot light racing over the glass (wheel units)
     const g = this.streaks;
     g.clear();
-    if (S.heat > 0.01) {
+    if (S.heat > LK.update.k1) {
       const K = T.streaks;
       for (let k = 0; k < K.count; k++) {
         const r = K.r0 + ((k * K.rPrime) % K.rSpan);
@@ -147,7 +148,7 @@ export class TurboFx {
     // warp: 52 speed lines out of the screen centre
     const L = this.lines;
     L.clear();
-    if (S.warp > 0.01) {
+    if (S.warp > LK.update.k2) {
       const K = T.warp;
       for (let k = 0; k < K.count; k++) {
         const ph = (t * K.speed + k * K.phase) % 1;

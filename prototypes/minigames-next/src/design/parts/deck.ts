@@ -2,6 +2,8 @@
 
 export const deckLook = {
   card: {
+    /** the card box (px), seconds of random breathing phase */
+    size: { w: 270, h: 282 }, phaseSpan: 6,
     frameRadius: 29, titleWrap: 64, titleY: 40,
     halo: { k: 1.3, alpha: 0.3, keptAlpha: 0.45 },
     soldTitleAlpha: 0.5,
@@ -36,7 +38,7 @@ export const deckLook = {
   motion: {
     /** scale back to normal */
     unit: { x: 1, y: 1 },
-    fan: { max: 5, rx: 100, ry: 96, rxDiv: 0.81, rxMargin: 54, ryMargin: 64, ryK: 0.08, scale: 0.92, scaleW: 92, startY: 12, startScale: 0.03, spread: 27, rotSpread: 40, rotBase: -180, rotEnd: 13, gap: 0.08, duration: 0.55, bob: 7, bobStart: 0.56, bobBase: 0.5, bobGap: 0.05 },
+    fan: { arcStart: -90, max: 5, rx: 100, ry: 96, rxDiv: 0.81, rxMargin: 54, ryMargin: 64, ryK: 0.08, scale: 0.92, scaleW: 92, startY: 12, startScale: 0.03, spread: 27, rotSpread: 40, rotBase: -180, rotEnd: 13, gap: 0.08, duration: 0.55, bob: 7, bobStart: 0.56, bobBase: 0.5, bobGap: 0.05 },
     deal: { duration: 0.7, gap: 0.08, rot: -90, zBase: 6, readyBase: 0.8, minScale: 0.02 },
     ready: { dy: 16, gap: 0.08 },
     buttons: { dy: 26, gap: 0.07 },
@@ -52,7 +54,7 @@ export const deckLook = {
       tick: { from: 3.2, rot: -40, at: 0.46 }, keepFly: 0.92,
     },
     keysBump: 1.35,
-    fly: { duration: 0.5 },
+    fly: { duration: 0.5, z: 5 },
     landed: { badgeFrom: 1.7, duration: 0.5, burst: { n: 6, k: 0.4 }, maxZ: 4 },
     advance: { duration: 0.45, gap: 0.04, release: 0.34 },
   },

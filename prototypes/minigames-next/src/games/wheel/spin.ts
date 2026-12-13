@@ -9,6 +9,7 @@ import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { clamp01, mod } from "../../fx/curves";
 import { spinLook } from "../../design/parts/spin";
+const LK = spinLook.draw;
 
 const P = spinLook;
 const BASE: number = P.base, CRUISE: number = P.cruise, DECAY_T: number = P.decaySeconds, ZOOM_AT: number = P.zoomAt;
@@ -64,7 +65,7 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
     let cruiseLeft = CRUISE;
     let lastSec = 0;
     let prevTheta = S.theta;
-    let turbo = false, sinceTap = 9, spinT = 0;
+    let turbo = false, sinceTap: number = LK.runSpin.k1, spinT = 0;
     S.boost = S.energy = S.stage = S.heat = S.warp = S.shake = S.punch = 0;
     tapFn = () => {
       if (phase !== "cruise") return false;

@@ -1,5 +1,5 @@
-// Small building blocks every Pixi screen uses: a picture at a width, press feedback (SPEC §5: .96 in 80 ms, back in
-// 140 ms, a light haptic), plain text in a type role.
+// Small building blocks every Pixi screen uses: a picture at a width, press feedback (SPEC press feedback: a quick press, a slower
+// release, a light haptic), plain text in a type role.
 import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Sprite, Text, type ContainerChild } from "pixi.js";
 import type { ArtName } from "../../design/art";
@@ -23,7 +23,7 @@ type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; upper?: b
 // any colour batch together with the art. Arabic needs joined letters: it stays canvas text.
 // letters are drawn once at 100 px and scaled down, so one device pixel per glyph pixel is plenty
 BitmapFontManager.defaultOptions.resolution = 1;
-BitmapFontManager.defaultOptions.padding = 6;
+BitmapFontManager.defaultOptions.padding = uiLook.kit.fontPadding;
 const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
 
 /** Plain text in a type role (DOM-like text: names, lines, captions). Origin: vertical middle, `align` horizontally. */
@@ -72,7 +72,7 @@ export class Label extends Container {
       wordWrapWidth: o.wrap ?? 0,
     } as const;
     const mk = (fill: number): BitmapText | Text => {
-      const t = rtl ? new Text({ text: "", style: { ...style, fill }, resolution: Math.min(2, devicePixelRatio || 1) * 1.25 }) : new BitmapText({ text: "", style });
+      const t = rtl ? new Text({ text: "", style: { ...style, fill }, resolution: Math.min(2, devicePixelRatio || 1) * uiLook.sticker.dprBoost }) : new BitmapText({ text: "", style });
       if (!rtl) t.tint = fill;
       t.anchor.set(o.align === "center" ? 0.5 : o.align === "right" ? 1 : 0, 0.5);
       return t;

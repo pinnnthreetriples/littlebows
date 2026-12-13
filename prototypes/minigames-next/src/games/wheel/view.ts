@@ -17,6 +17,7 @@ import { drawRig, rigParts } from "./rigs";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import type { ArtName } from "../../design/art";
 import { wheelLook } from "../../design/parts/wheel";
+const LK = wheelLook.draw;
 
 // A sector's light is a soft glow of its glass: a small copy in the shared atlas is enough, and then the big sector
 // art never has to live on the GPU (it is only drawn into the disc once).
@@ -24,7 +25,7 @@ const lights = new Map<ArtName, Texture>();
 function lightOf(name: ArtName): Texture {
   let t = lights.get(name);
   if (!t) {
-    t = atlasPiece(96, 200, (c) => blit(c, name, 0, 0, 96, 200));
+    t = atlasPiece(LK.if.k4, LK.if.k3, (c) => blit(c, name, 0, 0, LK.if.k2, LK.if.k1));
     lights.set(name, t);
   }
   return t;
@@ -41,15 +42,12 @@ export interface WheelState {
   boost: number; energy: number; stage: number; warp: number; shake: number; punch: number;
 }
 export const freshState = (): WheelState => ({
-  theta: 0, omega: 0, z: 0, ptr: 0, ptrV: 0, tremble: 0, tense: 0, blur: 0, tickT: -9, mode: "idle", spinning: false, win: -1,
+  theta: 0, omega: 0, z: 0, ptr: 0, ptrV: 0, tremble: 0, tense: 0, blur: 0, tickT: -LK.freshState.k1, mode: "idle", spinning: false, win: -1,
   glow: 0, dim: 0, pop: 0, taken: false, lamps: "idle", chase: 0, winT: 0, flashAll: 0, heat: 0, contactSlow: false,
   boost: 0, energy: 0, stage: 0, warp: 0, shake: 0, punch: 0,
 });
 
-const HUB_PARTS = {
-  sun: ["hb_sun", 252], ring: ["hb_ring", 196], ruby: ["hb_ruby", 136], prong: ["hb_prong", 156],
-  crown: ["pp_crown", 44], frame: ["pp_frame", 104], pruby: ["pp_ruby", 68], mount: ["pp_mount", 98], stud: ["hb_ruby", 30],
-} as const;
+const HUB_PARTS = wheelLook.view.hubParts;
 type HubK = keyof typeof HUB_PARTS;
 let HP: Record<HubK, Part> | null = null;
 /** the night star wheel: a gold star in the hub instead of the ruby */
@@ -100,11 +98,11 @@ export class WheelView {
   private build(): void {
     rigParts();
     type PartList = Record<HubK, [import("../../design/art").ArtName, number]>;
-    if (this.opts.night) HPN ??= bakeParts({ ...HUB_PARTS, ruby: ["rb_star", 150] } as unknown as PartList);
+    if (this.opts.night) HPN ??= bakeParts({ ...HUB_PARTS, ruby: ["rb_star", LK.build.k1] } as unknown as PartList);
     else HP ??= bakeParts(HUB_PARTS as unknown as PartList);
     const g = this.g;
     // the disc is drawn at 888 px and shown at ~370 CSS px: 1.3 covers a 3× screen (iPhone), 1 a 2× one
-    const res = Q[quality()].artRes === 2 ? 1.3 : quality() === "lite" ? 0.8 : 1;
+    const res = Q[quality()].artRes === 2 ? LK.build.k3 : quality() === "lite" ? LK.build.k2 : 1;
     // ---- the disc: red ground + all sectors at rest angles + a breath of constant light
     const half = g.flat ? Math.ceil(Math.hypot(RS, g.sw / 2)) + 1 : RS + 2;
     const discTex = bakeCanvas(half * 2, res, (c) => {
@@ -117,7 +115,7 @@ export class WheelView {
       for (const pass of [0, 1]) {
         if (pass) {
           c.globalCompositeOperation = "lighter";
-          c.globalAlpha = 0.04;
+          c.globalAlpha = LK.build.k4;
         }
         for (let i = 0; i < g.n; i++) {
           c.save();
@@ -125,7 +123,7 @@ export class WheelView {
           if (!g.flat) {
             c.beginPath();
             c.moveTo(0, 0);
-            c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - 0.012, -Math.PI / 2 + g.step / 2 + 0.012);
+            c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - LK.build.k6, -Math.PI / 2 + g.step / 2 + LK.build.k5);
             c.closePath();
             c.clip();
           }
@@ -161,7 +159,7 @@ export class WheelView {
       this.sheens.push(sh);
     }
     this.lights.addChild(...this.sectorLight, ...this.sheens);
-    for (const a of [0.3, 0.2]) {
+    for (const a of [LK.build.k8, LK.build.k7]) {
       const b = new Sprite(beamTex());
       b.anchor.set(0.5, 1);
       b.blendMode = "add";
@@ -190,32 +188,32 @@ export class WheelView {
     this.halo.blendMode = "add";
     this.halo.width = this.halo.height = wheelLook.view.haloSize;
     // ---- rim: shade ring + six segments + 30 unlit lamps, one texture
-    const rh = RO + 34;
+    const rh = RO + LK.build.k9;
     // the rim is mostly gold rings and bulbs: a little less sharp than the glass is invisible and saves 3 MiB
-    this.rim.texture = bakeCanvas(rh * 2, res * 0.875, (c) => {
+    this.rim.texture = bakeCanvas(rh * 2, res * LK.build.k10, (c) => {
       c.translate(rh, rh);
-      const shade = c.createRadialGradient(0, 0, RO - 84, 0, 0, RO + 16);
-      for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [RO - 2, 0.72], [RO + 2, 0.4], [RO + 16, 0]])
-        shade.addColorStop((r - RO + 84) / 100, rgba("ink5", al));
+      const shade = c.createRadialGradient(0, 0, RO - LK.build.k11, 0, 0, RO + 16);
+      for (const [r, al] of [[RO - LK.build.k18, 0], [RO - LK.build.k17, LK.build.k16], [RO - LK.build.k15, LK.build.k14], [RO - 2, LK.build.k13], [RO + 2, LK.build.k12], [RO + 16, 0]])
+        shade.addColorStop((r - RO + LK.build.k19) / 100, rgba("ink5", al));
       c.fillStyle = shade;
       c.beginPath();
       c.arc(0, 0, RO + 16, 0, Math.PI * 2);
-      c.arc(0, 0, RO - 84, 0, Math.PI * 2, true);
+      c.arc(0, 0, RO - LK.build.k20, 0, Math.PI * 2, true);
       c.fill();
-      for (let m = 0; m < 6; m++) {
+      for (let m = 0; m < LK.build.k21; m++) {
         c.save();
         c.rotate((m * Math.PI) / 3);
         if (m % 2) c.scale(-1, 1);
         c.beginPath();
         c.moveTo(0, 0);
-        c.arc(0, 0, RO + 30, -Math.PI / 2 - Math.PI / 6 - 0.002, -Math.PI / 2 + Math.PI / 6 + 0.002);
+        c.arc(0, 0, RO + LK.build.k26, -Math.PI / 2 - Math.PI / LK.build.k25 - LK.build.k24, -Math.PI / 2 + Math.PI / LK.build.k23 + LK.build.k22);
         c.clip();
-        blit(c, "rim", -250, -RO, 500, 500 * (362 / 1500));
+        blit(c, "rim", -LK.build.k31, -RO, LK.build.k30, LK.build.k29 * (LK.build.k28 / LK.build.k27));
         c.restore();
       }
       for (let k = 0; k < LAMPS; k++) {
         const a = (k + 0.5) * BSTEP;
-        blit(c, "bulb_off", RB * Math.sin(a) - 39, -RB * Math.cos(a) - 39, 78, 78);
+        blit(c, "bulb_off", RB * Math.sin(a) - LK.build.k35, -RB * Math.cos(a) - LK.build.k34, LK.build.k33, LK.build.k32);
       }
     });
     this.rim.anchor.set(0.5);
@@ -266,52 +264,52 @@ export class WheelView {
   update(dt: number, t: number): void {
     const S = this.S, g = this.g;
     const dts = dt / 1000;
-    const far = S.z < 0.98;
-    const hubA = 1 - smooth(0.55, 0.95, S.z);
-    const beat = Math.exp(-Math.max(0, t - S.tickT) * 9);
+    const far = S.z < LK.update.k1;
+    const hubA = 1 - smooth(LK.update.k3, LK.update.k2, S.z);
+    const beat = Math.exp(-Math.max(0, t - S.tickT) * LK.update.k4);
 
     // ---- ticks and pointer physics
     const idx = Math.floor(S.theta / g.step - 0.5);
     if (idx !== this.lastIdx) {
-      const fast = Math.abs(S.omega) > 2.4;
-      if (fast) S.ptr = -Math.min(0.5, 0.2 + Math.abs(S.omega) * 0.03) * Math.sign(idx - this.lastIdx);
+      const fast = Math.abs(S.omega) > LK.update.k5;
+      if (fast) S.ptr = -Math.min(0.5, LK.update.k7 + Math.abs(S.omega) * LK.update.k6) * Math.sign(idx - this.lastIdx);
       if (S.spinning) {
         S.tickT = t;
-        this.opts.onTick?.(Math.min(1, Math.abs(S.omega) / 14));
+        this.opts.onTick?.(Math.min(1, Math.abs(S.omega) / LK.update.k8));
       }
       this.lastIdx = idx;
     }
-    if (S.tremble > 0) S.ptr = S.tremble + 0.035 * Math.sin(t * 75);
+    if (S.tremble > 0) S.ptr = S.tremble + LK.update.k10 * Math.sin(t * LK.update.k9);
     else {
       const u = mod(S.theta / g.step - 0.5, 1);
-      if (S.spinning && Math.abs(S.omega) < 2.4 && u < 0.14) S.ptr += ((u / 0.14) * 0.46 - S.ptr) * Math.min(1, dts * 40);
+      if (S.spinning && Math.abs(S.omega) < LK.update.k15 && u < LK.update.k14) S.ptr += ((u / LK.update.k13) * LK.update.k12 - S.ptr) * Math.min(1, dts * LK.update.k11);
       else {
-        const soft = Math.abs(S.omega) > 2.4 ? 17 : 8;
-        S.ptrV += (-300 * S.ptr - soft * S.ptrV) * dts;
+        const soft = Math.abs(S.omega) > LK.update.k18 ? LK.update.k17 : LK.update.k16;
+        S.ptrV += (-LK.update.k19 * S.ptr - soft * S.ptrV) * dts;
         S.ptr += S.ptrV * dts;
       }
       if (S.mode === "idle" && t > this.twitchAt) {
-        S.ptrV = -5;
-        this.twitchAt = t + 5 + Math.random() * 2;
+        S.ptrV = -LK.update.k20;
+        this.twitchAt = t + LK.update.k21 + Math.random() * 2;
       }
     }
 
     // ---- disc and its ghosts
     this.disc.rotation = S.theta;
-    const gf = S.blur / 0.012, n = Math.min(this.ghosts.length, Math.ceil(gf));
-    const gsp = 0.0084 * 2.2 * (Math.sign(S.omega) || 1);
+    const gf = S.blur / LK.update.k22, n = Math.min(this.ghosts.length, Math.ceil(gf));
+    const gsp = LK.update.k24 * LK.update.k23 * (Math.sign(S.omega) || 1);
     this.ghosts.forEach((s, i) => {
       s.visible = i < n;
       if (s.visible) {
         s.rotation = S.theta - gsp * (i + 1);
-        s.alpha = Math.min(1, gf - i) * (0.45 / (i + 1));
+        s.alpha = Math.min(1, gf - i) * (LK.update.k25 / (i + 1));
       }
     });
     this.lights.rotation = S.theta;
     this.rigN.rotation = this.rigG.rotation = S.theta;
 
     // ---- per-sector light: idle beam calls, winner glow, tension under the pointer
-    const beamA = [t * 0.42, t * 0.42 + Math.PI];
+    const beamA = [t * LK.update.k27, t * LK.update.k26 + Math.PI];
     const idle = far && !S.spinning;
     this.beams.forEach((b, i) => {
       b.visible = idle;
@@ -320,32 +318,32 @@ export class WheelView {
     const under = this.indexAt();
     for (let i = 0; i < g.n; i++) {
       const ang = S.theta - i * g.step;
-      let tau = 99;
-      if (idle) for (const b of beamA) tau = Math.min(tau, mod(b - ang, Math.PI * 2) / 0.42);
-      let l = idle ? 0.3 * Math.exp(-tau * 2.2) * Math.min(1, 12 * tau) : 0;
-      if (S.win === i) l += S.glow * 0.45;
-      if (S.tense > 0.01 && i === under) {
+      let tau: number = LK.update.k28;
+      if (idle) for (const b of beamA) tau = Math.min(tau, mod(b - ang, Math.PI * 2) / LK.update.k29);
+      let l = idle ? LK.update.k32 * Math.exp(-tau * LK.update.k31) * Math.min(1, LK.update.k30 * tau) : 0;
+      if (S.win === i) l += S.glow * LK.update.k33;
+      if (S.tense > LK.update.k34 && i === under) {
         const d = Math.abs(mod(S.theta / g.step - i + 0.5, g.n) - 0.5);
-        l += 0.3 * S.tense * smooth(1, 0, d);
+        l += LK.update.k35 * S.tense * smooth(1, 0, d);
       }
       this.sectorLight[i].alpha = l;
-      this.sectorLight[i].visible = l > 0.005;
+      this.sectorLight[i].visible = l > LK.update.k36;
       // sheen running outward
       const sh = this.sheens[i];
-      const u = mod(t * (0.3 + i * 0.011) + i * 0.283, 1.6);
+      const u = mod(t * (LK.update.k40 + i * LK.update.k39) + i * LK.update.k38, LK.update.k37);
       if (u < 1 && !S.spinning) {
-        const r = 110 + u * 262;
+        const r = LK.update.k42 + u * LK.update.k41;
         sh.visible = true;
-        sh.alpha = Math.sin(Math.PI * u) * 0.42;
+        sh.alpha = Math.sin(Math.PI * u) * LK.update.k43;
         sh.position.set(r * Math.sin(-i * g.step), -r * Math.cos(-i * g.step));
         sh.rotation = -i * g.step;
         sh.width = wheelLook.view.shineW * r * g.wide;
         sh.height = wheelLook.view.shineH;
       } else sh.visible = false;
-      this.callTau[i] = idle ? tau : S.win === i ? t - S.winT : 99;
+      this.callTau[i] = idle ? tau : S.win === i ? t - S.winT : LK.update.k44;
     }
     // dimming of the losers after a landing
-    if (S.dim > 0.005) {
+    if (S.dim > LK.update.k45) {
       if (this.dimFor !== S.win) this.drawDim();
       this.dimG.visible = true;
       this.dimG.alpha = S.dim;
@@ -363,16 +361,16 @@ export class WheelView {
       const num = this.nums[i];
       const won = S.win === i ? S.pop : 0;
       if (num) {
-        const tn = tau - 0.16;
-        const nn = tn < 0 ? 0 : tn < 0.22 ? outBack(tn / 0.22) : Math.exp(-5 * (tn - 0.22));
-        const pop = (tau < 9 ? nn : 0) * NUM_POP + won;
-        P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? 0.12 : -0.12) * nn, 1 + pop, 1 + pop);
+        const tn = tau - LK.update.k46;
+        const nn = tn < 0 ? 0 : tn < LK.update.k50 ? outBack(tn / LK.update.k49) : Math.exp(-LK.update.k48 * (tn - LK.update.k47));
+        const pop = (tau < LK.update.k51 ? nn : 0) * NUM_POP + won;
+        P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? LK.update.k53 : -LK.update.k52) * nn, 1 + pop, 1 + pop);
       }
       const p = this.prizes[i];
       P.save();
-      P.translate(0, -g.iconR + (p.kind === "empty" ? 20 : 0));
+      P.translate(0, -g.iconR + (p.kind === "empty" ? LK.update.k54 : 0));
       P.scale(g.iconK * (1 + won));
-      drawRig(P, rigOf(p), tau, 1, t + i * 0.7);
+      drawRig(P, rigOf(p), tau, 1, t + i * LK.update.k55);
       P.restore();
       P.restore();
     }
@@ -381,21 +379,21 @@ export class WheelView {
     // ---- hub, studs, pointer
     const H = (this.opts.night ? HPN : HP)!, C = this.parts;
     C.begin();
-    this.halo.visible = far && hubA > 0.01;
+    this.halo.visible = far && hubA > LK.update.k56;
     this.halo.rotation = t * wheelLook.view.haloSpin;
     this.halo.alpha = wheelLook.view.haloAlpha * hubA;
-    if (far && hubA > 0.01) {
+    if (far && hubA > LK.update.k57) {
       C.save();
-      const k = (1 - 0.12 * (1 - hubA)) * HUBK;
+      const k = (1 - LK.update.k58 * (1 - hubA)) * HUBK;
       C.scale(k);
       C.alpha = hubA;
-      const br = Math.sin(t * 2.2);
-      C.put(H.sun, 0, 0, -S.theta * 0.5 + t * 0.22, 1 + 0.025 * br + 0.05 * beat);
+      const br = Math.sin(t * LK.update.k59);
+      C.put(H.sun, 0, 0, -S.theta * 0.5 + t * LK.update.k62, 1 + LK.update.k61 * br + LK.update.k60 * beat);
       C.put(H.ring, 0, 0, S.theta, 1);
-      const rr = S.theta * 0.2 + 0.1 * Math.sin(t * 0.9), rs = 1 + 0.03 * Math.sin(t * 2.2 + 1) + 0.08 * beat;
+      const rr = S.theta * LK.update.k68 + LK.update.k67 * Math.sin(t * LK.update.k66), rs = 1 + LK.update.k65 * Math.sin(t * LK.update.k64 + 1) + LK.update.k63 * beat;
       C.put(H.ruby, 0, 0, rr, rs);
-      C.put(H.prong, 0, 0, S.theta + Math.PI / 4, 1 + 0.02 * br - 0.03 * beat);
-      C.glowOn(0.1 + 0.1 * Math.sin(t * 3.5) + 0.45 * beat);
+      C.put(H.prong, 0, 0, S.theta + Math.PI / 4, 1 + LK.update.k70 * br - LK.update.k69 * beat);
+      C.glowOn(LK.update.k74 + LK.update.k73 * Math.sin(t * LK.update.k72) + LK.update.k71 * beat);
       C.put(H.ruby, 0, 0, rr, rs);
       C.glowOff();
       C.alpha = 1;
@@ -404,29 +402,29 @@ export class WheelView {
     // studs between the lamps, a slow wave of flashes against them
     for (let k = 0; k < LAMPS; k++) {
       const an = k * BSTEP, sx = RB * Math.sin(an), sy = -RB * Math.cos(an);
-      const lv = Math.pow(Math.max(0, Math.sin(t * 1.5 + an * 2)), 10);
-      C.put(H.stud, sx, sy, an, 1 + 0.3 * lv);
-      if (lv > 0.03) {
+      const lv = Math.pow(Math.max(0, Math.sin(t * LK.update.k75 + an * 2)), 10);
+      C.put(H.stud, sx, sy, an, 1 + LK.update.k76 * lv);
+      if (lv > LK.update.k77) {
         C.glowOn(lv);
-        C.put(H.stud, sx, sy, an, 1 + 0.3 * lv);
+        C.put(H.stud, sx, sy, an, 1 + LK.update.k78 * lv);
         C.glowOff();
       }
     }
     // pointer
     C.save();
-    C.translate(0, POINTER_Y + (S.mode === "idle" ? 2.2 * Math.sin(t * 2.4) : 0));
+    C.translate(0, POINTER_Y + (S.mode === "idle" ? LK.update.k80 * Math.sin(t * LK.update.k79) : 0));
     const pb = Math.exp(-Math.max(0, t - S.tickT) * 10);
-    C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * pb, 0.07 * Math.sin(t * 1.7) - S.ptr * 0.5, 1 + 0.12 * pb, 1 + 0.12 * pb, 0.5, 0.9);
+    C.put(H.crown, 0, -LK.update.k89 - LK.update.k88 * (0.5 + 0.5 * Math.sin(t * LK.update.k87 + 1)) - LK.update.k86 * pb, LK.update.k85 * Math.sin(t * LK.update.k84) - S.ptr * 0.5, 1 + LK.update.k83 * pb, 1 + LK.update.k82 * pb, 0.5, LK.update.k81);
     C.save();
     C.rotate(S.ptr);
-    C.put(H.frame, 0, -18, 0, 1, 1, 0.5, 0);
-    const lag = S.ptr * 0.45 + 0.05 * Math.sin(t * 2.1), ps = 1 + 0.03 * Math.sin(t * 3) + 0.1 * pb;
-    C.put(H.pruby, 0, 2, lag, ps, ps, 0.5, 0.22);
-    C.glowOn(0.08 + 0.5 * pb);
-    C.put(H.pruby, 0, 2, lag, ps, ps, 0.5, 0.22);
+    C.put(H.frame, 0, -LK.update.k90, 0, 1, 1, 0.5, 0);
+    const lag = S.ptr * LK.update.k95 + LK.update.k94 * Math.sin(t * LK.update.k93), ps = 1 + LK.update.k92 * Math.sin(t * 3) + LK.update.k91 * pb;
+    C.put(H.pruby, 0, 2, lag, ps, ps, 0.5, LK.update.k96);
+    C.glowOn(LK.update.k97 + 0.5 * pb);
+    C.put(H.pruby, 0, 2, lag, ps, ps, 0.5, LK.update.k98);
     C.glowOff();
     C.restore();
-    C.put(H.mount, 0, -18, -S.ptr * 0.12, 1);
+    C.put(H.mount, 0, -LK.update.k100, -S.ptr * LK.update.k99, 1);
     C.restore();
     C.end();
 
@@ -435,7 +433,7 @@ export class WheelView {
     const lampsVisible = far || true;
     for (let k = 0; k < LAMPS; k++) {
       const b = this.bulbs[k];
-      b.visible = lampsVisible && this.lv[k] > 0.01;
+      b.visible = lampsVisible && this.lv[k] > LK.update.k101;
       b.alpha = Math.min(1, this.lv[k]);
     }
     // ---- glints: hub, pointer, three wandering on the rim, one per flashing stud
@@ -448,30 +446,30 @@ export class WheelView {
       s.width = s.height = size;
       s.alpha = a;
     };
-    if (far && hubA > 0.01) glint(-28 * HUBK, -30 * HUBK, 60 * Math.pow(Math.max(0, Math.sin(t * 1.3)), 12), hubA);
+    if (far && hubA > LK.update.k106) glint(-LK.update.k105 * HUBK, -LK.update.k104 * HUBK, 60 * Math.pow(Math.max(0, Math.sin(t * LK.update.k103)), LK.update.k102), hubA);
     const py = POINTER_Y;
-    glint(-14, py + 14, 54 * Math.pow(Math.max(0, Math.sin(t * 1.9)), 10));
-    glint(16, py + 44, 30 * Math.pow(Math.max(0, Math.sin(t * 1.9 + 2)), 10));
+    glint(-LK.update.k110, py + LK.update.k109, LK.update.k108 * Math.pow(Math.max(0, Math.sin(t * LK.update.k107)), 10));
+    glint(16, py + LK.update.k113, LK.update.k112 * Math.pow(Math.max(0, Math.sin(t * LK.update.k111 + 2)), 10));
     if (far) {
-      const farA = 1 - smooth(0.8, 0.975, S.z);
-      glint(-24, py - 28, 90 * Math.pow(Math.max(0, Math.sin(t * 1.4 + 1)), 10), farA);
-      for (const [sp, off, sz] of [[0.55, 0, 74], [-0.38, 2.4, 56], [0.31, 4.4, 44]]) {
+      const farA = 1 - smooth(LK.update.k115, LK.update.k114, S.z);
+      glint(-LK.update.k119, py - LK.update.k118, LK.update.k117 * Math.pow(Math.max(0, Math.sin(t * LK.update.k116 + 1)), 10), farA);
+      for (const [sp, off, sz] of wheelLook.view.glints) {
         const an = t * sp + off;
-        glint(437 * Math.sin(an), -437 * Math.cos(an), sz * (0.55 + 0.45 * Math.sin(t * 3.1 + off)), farA);
+        glint(LK.update.k124 * Math.sin(an), -LK.update.k123 * Math.cos(an), sz * (LK.update.k122 + LK.update.k121 * Math.sin(t * LK.update.k120 + off)), farA);
       }
     }
     for (let k = 0; k < LAMPS; k++) {
       const an = k * BSTEP;
-      const lv = Math.pow(Math.max(0, Math.sin(t * 1.5 + an * 2)), 10);
-      if (lv > 0.03) glint(RB * Math.sin(an), -RB * Math.cos(an), 70 * lv);
+      const lv = Math.pow(Math.max(0, Math.sin(t * LK.update.k125 + an * 2)), 10);
+      if (lv > LK.update.k127) glint(RB * Math.sin(an), -RB * Math.cos(an), LK.update.k126 * lv);
     }
     for (; gi < this.glints.length; gi++) this.glints[gi].visible = false;
     // ---- tension beam under the pointer
-    this.tbeam.visible = S.tense > 0.03;
+    this.tbeam.visible = S.tense > LK.update.k128;
     this.tbeam.alpha = wheelLook.view.beamAlpha * S.tense * (wheelLook.view.beamPulse[0] + wheelLook.view.beamPulse[1] * Math.sin(t * wheelLook.view.beamPulse[2]));
   }
 
-  private callTau = new Float32Array(64);
+  private callTau = new Float32Array(LK.update.k129);
 
   private lampLevels(dts: number, t: number): void {
     const S = this.S;
@@ -479,23 +477,23 @@ export class WheelView {
       this.lv.fill(1);
       S.flashAll = 0;
     }
-    S.chase += Math.max(2.5, Math.abs(S.omega) * 2.2) * dts;
+    S.chase += Math.max(LK.lampLevels.k2, Math.abs(S.omega) * LK.lampLevels.k1) * dts;
     for (let k = 0; k < LAMPS; k++) {
       let to: number;
       if (S.lamps === "spin") {
-        const near = Math.min(k, 29 - k) <= 1 ? 0.3 + 0.7 * Math.exp(-(t - S.tickT) * 4.5) : 0.03;
-        to = (0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.cos(k * 2.0944 + S.chase), 3)) * (1 - S.tense) + S.tense * near;
+        const near = Math.min(k, LK.lampLevels.k7 - k) <= 1 ? LK.lampLevels.k6 + LK.lampLevels.k5 * Math.exp(-(t - S.tickT) * LK.lampLevels.k4) : LK.lampLevels.k3;
+        to = (LK.lampLevels.k10 + LK.lampLevels.k9 * Math.pow(0.5 + 0.5 * Math.cos(k * LK.lampLevels.k8 + S.chase), 3)) * (1 - S.tense) + S.tense * near;
       } else if (S.lamps === "win") {
         const w = t - S.winT;
-        to = w < 1.3 ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(12 * w - 0.42 * k), 3) : 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(3.2 * t + (k * Math.PI) / 2), 2);
+        to = w < LK.lampLevels.k18 ? LK.lampLevels.k17 + LK.lampLevels.k16 * Math.pow(0.5 + 0.5 * Math.cos(LK.lampLevels.k15 * w - LK.lampLevels.k14 * k), 3) : LK.lampLevels.k13 + LK.lampLevels.k12 * Math.pow(0.5 + 0.5 * Math.cos(LK.lampLevels.k11 * t + (k * Math.PI) / 2), 2);
       } else if (S.lamps === "turbo") {
-        to = 0.12 + 0.88 * Math.pow(0.5 + 0.5 * Math.cos(21 * t - 0.628 * k), 6);
+        to = LK.lampLevels.k23 + LK.lampLevels.k22 * Math.pow(0.5 + 0.5 * Math.cos(LK.lampLevels.k21 * t - LK.lampLevels.k20 * k), LK.lampLevels.k19);
       } else {
-        const head = t * 8.5;
-        const d1 = mod(head - k, 30), d2 = mod(head + 15 - k, 30);
-        to = Math.min(1, 0.2 + 0.1 * Math.sin(1.3 * t + 0.42 * k) + Math.exp(-d1 / 3.2) + 0.8 * Math.exp(-d2 / 3.2));
+        const head = t * LK.lampLevels.k24;
+        const d1 = mod(head - k, LK.lampLevels.k27), d2 = mod(head + LK.lampLevels.k26 - k, LK.lampLevels.k25);
+        to = Math.min(1, LK.lampLevels.k34 + LK.lampLevels.k33 * Math.sin(LK.lampLevels.k32 * t + LK.lampLevels.k31 * k) + Math.exp(-d1 / LK.lampLevels.k30) + LK.lampLevels.k29 * Math.exp(-d2 / LK.lampLevels.k28));
       }
-      this.lv[k] = approach(this.lv[k], to, 22, dts);
+      this.lv[k] = approach(this.lv[k], to, LK.lampLevels.k35, dts);
     }
   }
 
@@ -538,26 +536,26 @@ function bakeCanvas(size: number, res: number, paint: (c: CanvasRenderingContext
 
 /** The gold number of a sector (old wheel/labels.js recipe): unit small, digits big, fitted to the sector's width. */
 function numberPiece(l: { main: string; unit: string; unitFirst: boolean }, g: Geo) {
-  const font = (f: number) => `900 ${f}px ${fonts.display}, ${fonts.arabic}, sans-serif`;
+  const font = (f: number) => `${LK.numberPiece.k1} ${f}px ${fonts.display}, ${fonts.arabic}, sans-serif`;
   const cv = document.createElement("canvas").getContext("2d")!;
-  const unitK = l.unit === "%" ? 0.62 : 0.64;
+  const unitK = l.unit === "%" ? LK.numberPiece.k3 : LK.numberPiece.k2;
   const widthAt = (f: number) => {
     cv.font = font(f);
     const a = cv.measureText(l.main).width;
     cv.font = font(f * unitK);
-    return a + (l.unit ? cv.measureText(l.unit).width + f * 0.04 : 0);
+    return a + (l.unit ? cv.measureText(l.unit).width + f * LK.numberPiece.k4 : 0);
   };
-  const room = (f: number) => (2 * ((g.numR - f * 0.52 - NUM_POP * f * 0.52) * Math.tan(g.step / 2) - g.numGap)) / (1 + NUM_POP);
-  let F = 54 * Math.max(1, Math.min(1.2, g.wide));
-  for (let i = 0; i < 12 && widthAt(F) * 0.86 > room(F); i++) F *= 0.97;
+  const room = (f: number) => (2 * ((g.numR - f * LK.numberPiece.k6 - NUM_POP * f * LK.numberPiece.k5) * Math.tan(g.step / 2) - g.numGap)) / (1 + NUM_POP);
+  let F = LK.numberPiece.k8 * Math.max(1, Math.min(LK.numberPiece.k7, g.wide));
+  for (let i = 0; i < LK.for.k3 && widthAt(F) * LK.for.k2 > room(F); i++) F *= LK.for.k1;
   const wOf = widthAt(F);
-  const sx = clamp01(Math.max(0.86, Math.min(1, room(F) / wOf)));
-  const pad = F * 0.3;
-  const w = wOf * sx + pad * 2, h = F * 1.25 + pad;
+  const sx = clamp01(Math.max(LK.for.k4, Math.min(1, room(F) / wOf)));
+  const pad = F * LK.for.k5;
+  const w = wOf * sx + pad * 2, h = F * LK.for.k6 + pad;
   return {
     w, h,
     draw(c: CanvasRenderingContext2D) {
-      const cap = 0.76 * F;
+      const cap = LK.for.k7 * F;
       const base = h / 2 + cap / 2;
       c.translate(pad, 0);
       c.scale(sx, 1);
@@ -567,29 +565,29 @@ function numberPiece(l: { main: string; unit: string; unitFirst: boolean }, g: G
         for (const [txt, f] of runs) {
           c.font = font(f);
           fn(txt, x, f);
-          x += c.measureText(txt).width + F * 0.04;
+          x += c.measureText(txt).width + F * LK.for.k8;
         }
       };
       c.lineJoin = "round";
       c.save();
-      c.shadowColor = rgba("ink5", 0.7);
-      c.shadowBlur = 8;
-      c.shadowOffsetY = 5;
+      c.shadowColor = rgba("ink5", LK.for.k9);
+      c.shadowBlur = LK.for.k10;
+      c.shadowOffsetY = LK.for.k11;
       c.strokeStyle = hex("violet16");
-      c.lineWidth = (12 * F) / 54;
+      c.lineWidth = (LK.for.k13 * F) / LK.for.k12;
       layer((s, x) => c.strokeText(s, x, base));
       c.restore();
       c.strokeStyle = hex("orange7");
-      c.lineWidth = (5 * F) / 54;
-      layer((s, x) => c.strokeText(s, x, base + 1.5));
+      c.lineWidth = (LK.for.k15 * F) / LK.for.k14;
+      layer((s, x) => c.strokeText(s, x, base + LK.for.k16));
       const gr = c.createLinearGradient(0, base - cap, 0, base);
       gr.addColorStop(0, hex("yellow2"));
       gr.addColorStop(0.5, hex("gold5"));
       gr.addColorStop(1, hex("gold9"));
       c.fillStyle = gr;
       layer((s, x) => c.fillText(s, x, base));
-      const hl = c.createLinearGradient(0, base - cap, 0, base - cap * 0.45);
-      hl.addColorStop(0, rgba("white", 0.7));
+      const hl = c.createLinearGradient(0, base - cap, 0, base - cap * LK.for.k17);
+      hl.addColorStop(0, rgba("white", LK.for.k18));
       hl.addColorStop(1, rgba("white", 0));
       c.save();
       c.globalCompositeOperation = "source-atop";

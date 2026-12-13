@@ -1,4 +1,6 @@
 // Motion curves shared by every rig, loop and effect. Pure functions of time: a slow frame moves further, never slower.
+import { wheelLook } from "../design/parts/wheel";
+const LK = wheelLook.curves;
 export const TAU = Math.PI * 2;
 export const D2R = Math.PI / 180;
 export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -11,7 +13,7 @@ export const smooth = (a: number, b: number, v: number): number => {
 export const outCubic = (u: number): number => 1 - Math.pow(1 - clamp01(u), 3);
 export const inCubic = (u: number): number => Math.pow(clamp01(u), 3);
 export const outQuad = (u: number): number => 1 - (1 - clamp01(u)) ** 2;
-export const outBack = (u: number, c = 1.9): number => {
+export const outBack = (u: number, c: number = LK.outBack.k1): number => {
   const x = clamp01(u) - 1;
   return 1 + (c + 1) * x * x * x + c * x * x;
 };

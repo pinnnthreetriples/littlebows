@@ -272,11 +272,11 @@ export function openNoKey(): Promise<void> {
 
 // ---- discount offer ------------------------------------------------------------------------------------------
 export function openOffer(opts: { pct?: number; seconds?: number } = {}): Promise<void> {
-  let left = opts.seconds ?? 24 * 3600 - 19;
+  let left = opts.seconds ?? shellLook.offer.defaultSeconds;
   const body = el("div", "dm-col");
   body.style.setProperty("--dm-col", "none");
   const hero = el("div", "dm-hero");
-  hero.appendChild(el("p", "dm-tag dm-num", `-${opts.pct ?? 50}%`));
+  hero.appendChild(el("p", "dm-tag dm-num", `-${opts.pct ?? shellLook.offer.defaultPct}%`));
   const clock = el("p", "dm-note dm-num");
   const tick = (): void => {
     clock.textContent = tk("offer.left", { time: time(left) });

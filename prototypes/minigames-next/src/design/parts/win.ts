@@ -163,4 +163,26 @@ export const winLook = {
     /** the prize is drawn again every period seconds */
     period: { miss: 4.2, hit: 3.4 },
   },
+  draw: {
+    WinWindow: {
+      k1: 0.6, // private A = { rays: 0, raysS: 0.6, flash: 0, charge: 0, dark: 0 };
+    },
+    update: {
+      k1: 0.01, // this.core.visible = A.charge > 0.01;
+      k2: 0.01, // this.flashS.visible = this.flashS.alpha > 0.01;
+      k3: 99, // const tau = this.callT ? (tt - this.callT) % period : this.miss ? (tt % 
+    },
+    countSteps: {
+      k1: 12, // const countSteps = (n: number): number[] => (n <= 12 ? Array.from({ leng
+      k2: 13, // const countSteps = (n: number): number[] => (n <= 12 ? Array.from({ leng
+      k3: 12, // const countSteps = (n: number): number[] => (n <= 12 ? Array.from({ leng
+    },
+    if: {
+      k1: 512, // const S = 512;
+    },
+    blit: {
+      k1: 0.55, // g.addColorStop(0.55, rgba("black", 1));
+      k2: 0.97, // g.addColorStop(0.97, rgba("black", 0));
+    },
+  },
 } as const;

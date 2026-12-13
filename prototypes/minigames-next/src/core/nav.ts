@@ -78,9 +78,9 @@ async function swap(to: Scene, params?: unknown): Promise<void> {
   const tl = gsap.timeline();
   if (from?.root) tl.to(from.root, { alpha: 0, duration: time.sceneOut, ease: ease.in }, 0);
   if (from?.dom) tl.to(from.dom, { opacity: 0, duration: time.sceneOut, ease: ease.in }, 0);
-  if (to.root) tl.fromTo(to.root.scale, { x: S.sceneInScale, y: S.sceneInScale }, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out }, time.sceneOut * 0.4);
-  if (to.root) tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * 0.4);
-  if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * 0.4);
+  if (to.root) tl.fromTo(to.root.scale, { x: S.sceneInScale, y: S.sceneInScale }, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
+  if (to.root) tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
+  if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
   await tl;
   if (from && from !== to) {
     from.leave();

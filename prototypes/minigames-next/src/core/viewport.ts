@@ -23,9 +23,9 @@ function measure(): Layout | null {
   // Telegram's stable height ignores the moment of an expanding sheet; the keyboard shrinks only the visual viewport
   const stable = tg?.viewportStableHeight;
   let height = Math.round(innerHeight);
-  if (stable && stable > 100 && Math.abs(stable - height) < 200) height = Math.round(stable);
-  keyboard = !!vv && vv.height < height * 0.75;
-  if (width < 200 || height < 200) return null;
+  if (stable && stable > 100 && Math.abs(stable - height) < shellLook.viewport.stableDrift) height = Math.round(stable);
+  keyboard = !!vv && vv.height < height * shellLook.viewport.keyboardRatio;
+  if (width < shellLook.viewport.minSize || height < shellLook.viewport.minSize) return null;
   const css = cssSafe();
   const t = tgInsets();
   const safe: Insets = {

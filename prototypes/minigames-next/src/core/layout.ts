@@ -2,6 +2,7 @@
 // Pure functions (tests/unit/layout.test.ts). The scene is never scaled as a whole: each zone has its own rule
 // (background cover, wheel contain in the play zone, balances to the top safe edge, main button to the bottom).
 import { grid } from "../design/tokens";
+import { shellLook } from "../design/parts/shell";
 
 export type Mode = "compact" | "regular" | "tall" | "tablet" | "landscape";
 export interface Insets { top: number; right: number; bottom: number; left: number }
@@ -31,7 +32,7 @@ export interface Layout {
 const snap = (v: number) => Math.round(v / grid.step) * grid.step;
 
 export function classify(w: number, h: number): Mode {
-  if (w > h && h < 500) return "landscape";
+  if (w > h && h < shellLook.layout.landscapeMaxH) return "landscape";
   if (w >= grid.tabletFrom && h >= grid.tabletFrom) return "tablet";
   if (h < grid.compactBelow) return "compact";
   if (h >= grid.tallFrom) return "tall";
@@ -51,15 +52,15 @@ export function computeLayout(v: ViewportInput): Layout {
   let side: Rect = { x: 0, y: 0, w: 0, h: 0 };
   if (mode === "landscape") {
     // two zones: the game on the left half, the column of controls on the right
-    colW = Math.min(grid.tabletColumn, Math.floor(usable * 0.45));
+    colW = Math.min(grid.tabletColumn, Math.floor(usable * shellLook.layout.landscapeColShare));
     colX = width - safe.right - colW;
     side = { x: safe.left, y: safe.top, w: usable - colW, h: height - safe.top - safe.bottom };
   }
   const column: Rect = { x: colX + margin, y: safe.top, w: colW - margin * 2, h: height - safe.top - safe.bottom };
   const colWidth = (column.w - gutter * (grid.columns - 1)) / grid.columns;
-  const barH = mode === "compact" || mode === "landscape" ? 56 : 64;
+  const barH = mode === "compact" || mode === "landscape" ? shellLook.layout.barH.small : shellLook.layout.barH.regular;
   const topBar: Rect = { x: column.x, y: safe.top + grid.rhythm, w: column.w, h: barH };
-  const bottomH = mode === "compact" || mode === "landscape" ? 72 : 96;
+  const bottomH = mode === "compact" || mode === "landscape" ? shellLook.layout.bottomH.small : shellLook.layout.bottomH.regular;
   const bottom: Rect = { x: column.x, y: height - safe.bottom - bottomH, w: column.w, h: bottomH };
   const playTop = topBar.y + topBar.h + grid.rhythm;
   const play: Rect = mode === "landscape"

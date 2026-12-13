@@ -1,5 +1,6 @@
 // A generic bottom sheet: slides up (transform only), dim backdrop; closes by the cross, a backdrop tap, a drag
 // down, Escape or Telegram's Back (registered in the navigation history). One sheet at a time.
+import { shellLook } from "../../design/parts/shell";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { haptic } from "../../core/telegram";
 import { t as tr, type Key } from "../../services/i18n";
@@ -97,7 +98,7 @@ export function openSheet(o: SheetOptions): SheetHandle {
       finish();
     };
     sheet.addEventListener("transitionend", end, { once: true });
-    setTimeout(end, 400);
+    setTimeout(end, shellLook.sheet.closeFallbackMs);
   };
   const handle: SheetHandle = {
     close,
@@ -154,8 +155,8 @@ export function openSheet(o: SheetOptions): SheetHandle {
     if (!dragging) return;
     dragging = false;
     sheet.classList.remove("drag");
-    const fast = dy / Math.max(1, e.timeStamp - t0) > 0.6;
-    if (dy > 100 || (fast && dy > 24)) close();
+    const fast = dy / Math.max(1, e.timeStamp - t0) > shellLook.sheet.flingSpeed;
+    if (dy > 100 || (fast && dy > shellLook.sheet.flingMin)) close();
     else sheet.style.transform = "";
   };
   head.addEventListener("pointerup", release);

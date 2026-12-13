@@ -36,7 +36,7 @@ export class Frame extends Container {
 /** The gold-framed violet glass pill (old `.cap`). */
 export const capsule = (w: number, h: number): Frame => new Frame("button2", w, h, h / 2);
 /** The gold-framed panel (old `.pnl`), border width defaults to 20. */
-export const panel = (w: number, h: number, border = 20): Frame => new Frame("panel", w, h, border);
+export const panel = (w: number, h: number, border: number = uiLook.frames.panelBorder): Frame => new Frame("panel", w, h, border);
 /** Jelly fill: green (bt_glass), gold or pink. */
 export const jelly = (w: number, h: number, tone: "green" | "gold" | "pink" = "green"): Frame =>
   new Frame(tone === "green" ? "bt_glass" : tone === "gold" ? "gl_gold" : "gl_pink", w, h, h / 2);
@@ -58,15 +58,16 @@ export class Sheen extends Container {
   }
   resize(w: number, h: number): void {
     this.w = w;
-    this.sp.height = h * 1.4;
-    this.sp.width = w * 0.34;
+    this.sp.height = h * uiLook.sheen.heightK;
+    this.sp.width = w * uiLook.sheen.widthK;
     this.sp.y = h / 2;
   }
   /** Position by the clock: crosses between 62 % and 90 % of the period (old keyframes). */
   tick(now: number): void {
+    const SH = uiLook.sheen;
     const u = (((now / 1000 - this.delay) % this.period) + this.period) % this.period / this.period;
-    const p = u < 0.62 ? 0 : u > 0.9 ? 1 : (u - 0.62) / 0.28;
-    const x = -this.w * 0.6 + p * this.w * 2.2;
+    const p = u < SH.from ? 0 : u > SH.to ? 1 : (u - SH.from) / SH.span;
+    const x = -this.w * SH.startK + p * this.w * SH.travelK;
     this.sp.x = x;
     this.sp.visible = p > 0 && p < 1;
   }

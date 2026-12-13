@@ -4,16 +4,11 @@
 import type { Rig } from "../../design/catalog";
 import { rigScale } from "../../design/catalog";
 import { bakeParts, type Painter, type Part } from "../../ui/pixi/painter";
+import { rigsLook } from "../../design/parts/rigs";
 import { bell, clamp01, D2R, inCubic, outBack, outCubic, ring, TAU } from "../../fx/curves";
+const LK = rigsLook;
 
-const LIST = {
-  body: ["pc_body", 124], stick: ["pc_stick", 124], play: ["pc_play", 34], spark: ["pc_spark", 44],
-  tag: ["pt_tag", 84], ringp: ["pt_ring", 46], pct: ["pt_pct", 46], coin: ["pt_coin", 26],
-  box: ["ch_box", 126], lid: ["ch_lid", 126], crown: ["ch_crown", 40], lkb: ["lk_body", 22], lks: ["lk_shackle", 15], lkh: ["lk_hole", 9],
-  ticket: ["tk_body", 136], arrow: ["tk_arrow", 54], star: ["tk_star", 28], sticket: ["tks_body", 136], bstar: ["rb_star", 92],
-  sheap: ["st_heap", 150], sheap2: ["st_heap2", 150], scoin: ["st_coin", 34],
-  ebox: ["eb_box", 120], elid: ["eb_lid", 112], puff: ["eb_puff", 70], moth: ["eb_moth", 64],
-} as const;
+const LIST = rigsLook.parts;
 type K = keyof typeof LIST;
 let P: Record<K, Part> | null = null;
 /** Bakes the parts once (needs the core bundle). */
@@ -24,14 +19,14 @@ export function rigParts(): Record<K, Part> {
 
 type Fn = (c: Painter, tau: number, a: number, t: number) => void;
 
-function twinkles(c: Painter, a: number, t: number, pts: number[][]): void {
+function twinkles(c: Painter, a: number, t: number, pts: readonly (readonly number[])[]): void {
   const p = P!;
   if (a)
     for (const [sx, sy, ph] of pts) {
-      const tw = Math.pow(Math.max(0, Math.sin(t * 1.5 + ph)), 14);
-      if (tw > 0.03) {
+      const tw = Math.pow(Math.max(0, Math.sin(t * LK.if.k2 + ph)), LK.if.k1);
+      if (tw > LK.if.k3) {
         c.glowOn(tw);
-        c.put(p.spark, sx, sy, t, 0.55 * tw);
+        c.put(p.spark, sx, sy, t, LK.if.k4 * tw);
         c.glowOff();
       }
     }
@@ -39,35 +34,35 @@ function twinkles(c: Painter, a: number, t: number, pts: number[][]): void {
 
 function clapper(c: Painter, tau: number, a: number, t: number, ph = 0): void {
   const p = P!;
-  const HIT = 0.25, x0 = -p.body.w / 2, by = 16, top = by - p.body.h / 2;
-  let ang = -20;
+  const HIT = LK.clapper.k1, x0 = -p.body.w / 2, by = 16, top = by - p.body.h / 2;
+  let ang = -LK.clapper.k2;
   if (a && tau < 3)
-    ang = tau < 0.17 ? -20 - 24 * outCubic(tau / 0.17) : tau < HIT ? -44 + 44 * inCubic((tau - 0.17) / (HIT - 0.17)) : -20 + 20 * ring(tau - HIT, 13, 4.6);
-  else if (a) ang += 2.2 * Math.sin(t * 1.9 + ph);
-  const hit = a && tau >= HIT ? ring(tau - HIT, 21, 6.5) : 0;
+    ang = tau < LK.if.k16 ? -LK.if.k15 - LK.if.k14 * outCubic(tau / LK.if.k13) : tau < HIT ? -LK.if.k12 + LK.if.k11 * inCubic((tau - LK.if.k10) / (HIT - LK.if.k9)) : -LK.if.k8 + LK.if.k7 * ring(tau - HIT, LK.if.k6, LK.if.k5);
+  else if (a) ang += LK.if.k18 * Math.sin(t * LK.if.k17 + ph);
+  const hit = a && tau >= HIT ? ring(tau - HIT, LK.if.k20, LK.if.k19) : 0;
   c.save();
   c.translate(0, 4 * hit * a);
-  c.put(p.body, 0, by + p.body.h / 2, 0, 1 + 0.07 * hit * a, 1 - 0.08 * hit * a, 0.5, 1);
-  const pop = a && tau >= HIT ? Math.exp(-(tau - HIT) * 4.5) * Math.abs(Math.cos((tau - HIT) * 9)) : 0;
-  const idle = a ? 0.05 * Math.sin(t * 3.1 + ph) : 0;
-  c.put(p.play, 3, by + p.body.h * 0.12, 0.1 * ring(tau - HIT, 16, 5) * a, 1 + idle + 0.42 * pop * a);
-  if (pop > 0.04) {
-    c.glowOn(pop * 0.8 * a);
-    c.put(p.play, 3, by + p.body.h * 0.12, 0, 1 + 0.42 * pop);
+  c.put(p.body, 0, by + p.body.h / 2, 0, 1 + LK.if.k22 * hit * a, 1 - LK.if.k21 * hit * a, 0.5, 1);
+  const pop = a && tau >= HIT ? Math.exp(-(tau - HIT) * LK.if.k24) * Math.abs(Math.cos((tau - HIT) * LK.if.k23)) : 0;
+  const idle = a ? LK.if.k26 * Math.sin(t * LK.if.k25 + ph) : 0;
+  c.put(p.play, 3, by + p.body.h * LK.if.k30, LK.if.k29 * ring(tau - HIT, 16, LK.if.k28) * a, 1 + idle + LK.if.k27 * pop * a);
+  if (pop > LK.if.k31) {
+    c.glowOn(pop * LK.if.k32 * a);
+    c.put(p.play, 3, by + p.body.h * LK.if.k34, 0, 1 + LK.if.k33 * pop);
     c.glowOff();
   }
-  c.put(p.stick, x0 + p.body.w * 0.11, top - 5, ang * D2R, 1, 1, 0.11, 0.5);
+  c.put(p.stick, x0 + p.body.w * LK.if.k37, top - LK.if.k36, ang * D2R, 1, 1, LK.if.k35, 0.5);
   c.restore();
-  if (a && tau >= HIT - 0.02 && tau < HIT + 0.4) {
-    const u = (tau - HIT + 0.02) / 0.42;
+  if (a && tau >= HIT - LK.if.k39 && tau < HIT + LK.if.k38) {
+    const u = (tau - HIT + LK.if.k41) / LK.if.k40;
     c.glowOn(bell(u));
-    c.put(p.spark, x0 + p.body.w * 0.92, top - 14 - 14 * u, u * 2.4, 1.5 * bell(u));
+    c.put(p.spark, x0 + p.body.w * LK.if.k46, top - LK.if.k45 - LK.if.k44 * u, u * LK.if.k43, LK.if.k42 * bell(u));
     c.glowOff();
   } else if (a) {
-    const tw = Math.pow(Math.max(0, Math.sin(t * 1.25 + ph * 3)), 18);
-    if (tw > 0.03) {
+    const tw = Math.pow(Math.max(0, Math.sin(t * LK.if.k48 + ph * 3)), LK.if.k47);
+    if (tw > LK.if.k49) {
       c.glowOn(tw);
-      c.put(p.spark, x0 + p.body.w * 0.8, by + 4, t, 0.55 * tw);
+      c.put(p.spark, x0 + p.body.w * LK.if.k51, by + 4, t, LK.if.k50 * tw);
       c.glowOff();
     }
   }
@@ -75,37 +70,37 @@ function clapper(c: Painter, tau: number, a: number, t: number, ph = 0): void {
 
 function tag(c: Painter, tau: number, a: number, t: number, big: boolean): void {
   const p = P!;
-  const px = 4, py = -36, live = a && tau < 6;
-  const sw = live ? (big ? 0.66 : 0.5) * Math.sin(tau * (big ? 7 : 6.3) + (big ? 0.5 : 0)) * Math.exp(-tau * (big ? 1.3 : 1.2)) * clamp01(tau * 9) : 0;
-  const ang = 8 * D2R + sw * a + (a ? 0.045 * Math.sin(t * 1.6 + (big ? 2 : 0)) : 0);
-  const hop = big && live ? 12 * bell(tau / 0.36) * a : 0;
+  const px = 4, py = -LK.tag.k2, live = a && tau < LK.tag.k1;
+  const sw = live ? (big ? LK.tag.k8 : 0.5) * Math.sin(tau * (big ? LK.tag.k7 : LK.tag.k6) + (big ? 0.5 : 0)) * Math.exp(-tau * (big ? LK.tag.k5 : LK.tag.k4)) * clamp01(tau * LK.tag.k3) : 0;
+  const ang = LK.tag.k11 * D2R + sw * a + (a ? LK.tag.k10 * Math.sin(t * LK.tag.k9 + (big ? 2 : 0)) : 0);
+  const hop = big && live ? LK.tag.k13 * bell(tau / LK.tag.k12) * a : 0;
   c.save();
   c.translate(0, -hop);
-  c.put(p.ringp, px + 8, py - 16, -sw * 0.35 * a);
+  c.put(p.ringp, px + LK.tag.k15, py - 16, -sw * LK.tag.k14 * a);
   c.save();
   c.translate(px, py);
   c.rotate(ang);
-  c.put(p.tag, 0, 0, 0, 1, 1, 0.5, 0.19);
-  const pop = live ? ring(tau - 0.12, 15, 4.2) * clamp01((tau - 0.12) * 20) : 0;
-  c.put(p.pct, 0, p.tag.h * 0.43, -0.12 + 0.3 * pop * a, 1 + (big ? 0.34 : 0.24) * Math.abs(pop) * a);
-  if (a && Math.abs(pop) > 0.08) {
-    c.glowOn(Math.abs(pop) * 0.6 * a);
-    c.put(p.pct, 0, p.tag.h * 0.43, -0.12 + 0.3 * pop, 1 + 0.3 * Math.abs(pop));
+  c.put(p.tag, 0, 0, 0, 1, 1, 0.5, LK.tag.k16);
+  const pop = live ? ring(tau - LK.tag.k21, LK.tag.k20, LK.tag.k19) * clamp01((tau - LK.tag.k18) * LK.tag.k17) : 0;
+  c.put(p.pct, 0, p.tag.h * LK.tag.k26, -LK.tag.k25 + LK.tag.k24 * pop * a, 1 + (big ? LK.tag.k23 : LK.tag.k22) * Math.abs(pop) * a);
+  if (a && Math.abs(pop) > LK.if.k52) {
+    c.glowOn(Math.abs(pop) * LK.if.k53 * a);
+    c.put(p.pct, 0, p.tag.h * LK.if.k57, -LK.if.k56 + LK.if.k55 * pop, 1 + LK.if.k54 * Math.abs(pop));
     c.glowOff();
   }
   c.restore();
-  if (big && live && tau < 0.95)
+  if (big && live && tau < LK.if.k58)
     for (let n = 0; n < 3; n++) {
-      const u = clamp01((tau - n * 0.07) / 0.8), dir = n - 1;
+      const u = clamp01((tau - n * LK.if.k60) / LK.if.k59), dir = n - 1;
       if (u <= 0 || u >= 1) continue;
-      c.put(p.coin, px + dir * 58 * u, py + 40 - 92 * u + 120 * u * u, u * 9 * (dir || 1), (0.5 + 0.5 * bell(u)) * Math.abs(Math.cos(u * 9 + n)) * 0.9 + 0.1, 0.9, 0.5, 0.5, 1 - inCubic(u));
+      c.put(p.coin, px + dir * LK.if.k69 * u, py + LK.if.k68 - LK.if.k67 * u + LK.if.k66 * u * u, u * LK.if.k65 * (dir || 1), (0.5 + 0.5 * bell(u)) * Math.abs(Math.cos(u * LK.if.k64 + n)) * LK.if.k63 + LK.if.k62, LK.if.k61, 0.5, 0.5, 1 - inCubic(u));
     }
   c.restore();
   if (a) {
-    const tw = Math.pow(Math.max(0, Math.sin(t * 1.1 + (big ? 1 : 4))), 20);
-    if (tw > 0.03) {
+    const tw = Math.pow(Math.max(0, Math.sin(t * LK.if.k71 + (big ? 1 : 4))), LK.if.k70);
+    if (tw > LK.if.k72) {
       c.glowOn(tw);
-      c.put(p.spark, px - 24, py + 30, t * 0.8, 0.5 * tw);
+      c.put(p.spark, px - LK.if.k75, py + LK.if.k74, t * LK.if.k73, 0.5 * tw);
       c.glowOff();
     }
   }
@@ -113,154 +108,154 @@ function tag(c: Painter, tau: number, a: number, t: number, big: boolean): void 
 
 function ticket(c: Painter, tau: number, a: number, t: number, three: boolean): void {
   const p = P!;
-  const live = a && tau < 5, snap = live ? ring(tau, 12, 4) * clamp01(tau * 10) : 0, base = -9 * D2R;
+  const live = a && tau < LK.ticket.k3, snap = live ? ring(tau, LK.ticket.k2, 4) * clamp01(tau * 10) : 0, base = -LK.ticket.k1 * D2R;
   if (three) {
-    const fan = 0.55 + (live ? 0.75 * Math.exp(-tau * 2.1) * Math.abs(Math.sin(tau * 6.5)) * a : 0) + (a ? 0.05 * Math.sin(t * 1.4) : 0);
-    for (const dir of [-1, 1]) c.put(p.ticket, dir * 10, -2, base + dir * 26 * fan * D2R, 0.86, 0.86, 0.5, 1.1);
+    const fan = LK.if.k81 + (live ? LK.if.k80 * Math.exp(-tau * LK.if.k79) * Math.abs(Math.sin(tau * LK.if.k78)) * a : 0) + (a ? LK.if.k77 * Math.sin(t * LK.if.k76) : 0);
+    for (const dir of [-1, 1]) c.put(p.ticket, dir * 10, -2, base + dir * LK.if.k85 * fan * D2R, LK.if.k84, LK.if.k83, 0.5, LK.if.k82);
   }
   c.save();
   c.translate(0, three ? 10 : 2);
-  c.rotate(base + 0.09 * snap * a);
-  c.scale(1 + 0.1 * snap * a);
+  c.rotate(base + LK.if.k86 * snap * a);
+  c.scale(1 + LK.if.k87 * snap * a);
   c.put(p.ticket, 0, 0);
-  const spin = (a ? t * 0.9 : 0) + (live ? TAU * outBack(tau / 0.75, 1.3) * a : 0);
-  c.put(p.arrow, 0, -1, spin, 1 + 0.16 * Math.abs(snap) * a);
-  if (live && tau < 0.8) {
-    c.glowOn(bell(tau / 0.8) * 0.55 * a);
-    c.put(p.arrow, 0, -1, spin, 1.08);
+  const spin = (a ? t * LK.if.k90 : 0) + (live ? TAU * outBack(tau / LK.if.k89, LK.if.k88) * a : 0);
+  c.put(p.arrow, 0, -1, spin, 1 + LK.if.k91 * Math.abs(snap) * a);
+  if (live && tau < LK.if.k92) {
+    c.glowOn(bell(tau / LK.if.k94) * LK.if.k93 * a);
+    c.put(p.arrow, 0, -1, spin, LK.if.k95);
     c.glowOff();
   }
-  const sp = live ? outBack((tau - 0.2) / 0.3, 3) * Math.exp(-Math.max(0, tau - 0.5) * 1.6) : 0;
-  const tw = a ? 0.25 + 0.2 * Math.sin(t * 2.6) : 0.3;
-  c.put(p.star, p.ticket.w * 0.36, -p.ticket.h * 0.4, (a ? 0.2 * Math.sin(t * 1.8) : 0) + sp * 1.2, tw + 0.9 * sp * a + (a ? 0 : 0.45));
+  const sp = live ? outBack((tau - LK.if.k98) / LK.if.k97, 3) * Math.exp(-Math.max(0, tau - 0.5) * LK.if.k96) : 0;
+  const tw = a ? LK.if.k102 + LK.if.k101 * Math.sin(t * LK.if.k100) : LK.if.k99;
+  c.put(p.star, p.ticket.w * LK.if.k109, -p.ticket.h * LK.if.k108, (a ? LK.if.k107 * Math.sin(t * LK.if.k106) : 0) + sp * LK.if.k105, tw + LK.if.k104 * sp * a + (a ? 0 : LK.if.k103));
   c.restore();
 }
 
 function stack(c: Painter, tau: number, a: number, t: number): void {
-  const lift = a && tau < 3 ? 5 * bell(tau / 0.5) * a : 0;
-  for (const [x, y, rot, sc, d, ph] of [[-33, -20, -13, 0.68, 0.13, 1.7], [33, -20, 13, 0.68, 0.26, 3.1], [0, 14, 0, 0.84, 0, 0]]) {
+  const lift = a && tau < 3 ? LK.stack.k1 * bell(tau / 0.5) * a : 0;
+  for (const [x, y, rot, sc, d, ph] of rigsLook.tables.stack.items) {
     c.save();
-    c.translate(x * (1 + lift * 0.03), y - lift * (sc < 0.8 ? 1.4 : 0.4));
-    c.rotate((rot + (a ? 1.5 * Math.sin(t * 1.3 + ph) : 0)) * D2R);
+    c.translate(x * (1 + lift * LK.for.k4), y - lift * (sc < LK.for.k3 ? LK.for.k2 : LK.for.k1));
+    c.rotate((rot + (a ? LK.for.k6 * Math.sin(t * LK.for.k5 + ph) : 0)) * D2R);
     c.scale(sc);
-    clapper(c, a ? (tau - d < 0 ? 99 : tau - d) : 99, a, t, ph);
+    clapper(c, a ? (tau - d < 0 ? LK.for.k8 : tau - d) : LK.for.k7, a, t, ph);
     c.restore();
   }
 }
 
 function chest(c: Painter, tau: number, a: number, t: number): void {
   const p = P!;
-  const live = a && tau < 5, land = live ? ring(tau, 11, 3.2) * clamp01(tau * 9) : 0;
-  const jump = live ? Math.abs(Math.sin(tau * 7.2)) * Math.exp(-tau * 2) * clamp01(tau * 9) : 0;
-  const k = a ? (t % 2.3) / 2.3 : 1;
-  const kn = a && k < 0.3 ? Math.sin((k / 0.3) * Math.PI * 5) * (1 - k / 0.3) : 0;
-  const gap = a ? Math.max(0, kn) * 5 + 4 * Math.abs(land) : 0;
-  const br = a ? Math.sin(t * 1.7) : 0;
-  const bot = 60, top = bot - p.box.h, sq = 0.05 * land * a + 0.012 * br;
+  const live = a && tau < LK.chest.k4, land = live ? ring(tau, LK.chest.k3, LK.chest.k2) * clamp01(tau * LK.chest.k1) : 0;
+  const jump = live ? Math.abs(Math.sin(tau * LK.chest.k6)) * Math.exp(-tau * 2) * clamp01(tau * LK.chest.k5) : 0;
+  const k = a ? (t % LK.chest.k8) / LK.chest.k7 : 1;
+  const kn = a && k < LK.chest.k12 ? Math.sin((k / LK.chest.k11) * Math.PI * LK.chest.k10) * (1 - k / LK.chest.k9) : 0;
+  const gap = a ? Math.max(0, kn) * LK.chest.k13 + 4 * Math.abs(land) : 0;
+  const br = a ? Math.sin(t * LK.chest.k14) : 0;
+  const bot = 60, top = bot - p.box.h, sq = LK.chest.k16 * land * a + LK.chest.k15 * br;
   c.save();
-  c.translate(1.6 * kn, -6 * jump * a);
-  c.rotate(0.022 * kn);
+  c.translate(LK.chest.k18 * kn, -LK.chest.k17 * jump * a);
+  c.rotate(LK.chest.k19 * kn);
   c.put(p.box, 0, bot, 0, 1 + sq, 1 - sq, 0.5, 1);
-  if (gap > 0.3) {
+  if (gap > LK.if.k110) {
     c.glowOn(Math.min(1, gap / 4));
-    c.put(p.spark, 0, top + 24, 0, 3.4, 0.5 + gap * 0.05);
-    c.put(p.spark, 0, top + 22, t * 0.7, 1.1 + gap * 0.1);
+    c.put(p.spark, 0, top + LK.if.k113, 0, LK.if.k112, 0.5 + gap * LK.if.k111);
+    c.put(p.spark, 0, top + LK.if.k117, t * LK.if.k116, LK.if.k115 + gap * LK.if.k114);
     c.glowOff();
   }
-  const ly = top + 30 - gap - 3 * sq * p.box.h * 0.1, la = (-0.9 * Math.max(0, kn) - 2 * land * a) * D2R * 3;
-  c.put(p.lid, -p.lid.w * 0.42, ly, la, 1 + sq * 0.6, 1, 0.08, 1);
-  const k2 = a ? ((t - 0.08) % 2.3) / 2.3 : 1;
-  const ch = a && k2 > 0 && k2 < 0.3 ? Math.abs(Math.sin((k2 / 0.3) * Math.PI * 3)) * (1 - k2 / 0.3) : 0;
-  const cj = live ? bell(tau / 0.62) : 0;
-  c.put(p.crown, 1, top - 9 - gap - 7 * ch - 30 * cj * a - (a ? 0.8 * br : 0), (live ? TAU * outCubic(tau / 0.62) : 0) * a + 0.1 * kn, 1 + 0.2 * cj * a, 1 + 0.2 * cj * a, 0.5, 1);
-  const sw = a ? 0.5 * kn + 0.06 * Math.sin(t * 2.3) + 0.5 * land : 0;
+  const ly = top + LK.if.k120 - gap - 3 * sq * p.box.h * LK.if.k119, la = (-LK.if.k118 * Math.max(0, kn) - 2 * land * a) * D2R * 3;
+  c.put(p.lid, -p.lid.w * LK.if.k123, ly, la, 1 + sq * LK.if.k122, 1, LK.if.k121, 1);
+  const k2 = a ? ((t - LK.if.k126) % LK.if.k125) / LK.if.k124 : 1;
+  const ch = a && k2 > 0 && k2 < LK.if.k129 ? Math.abs(Math.sin((k2 / LK.if.k128) * Math.PI * 3)) * (1 - k2 / LK.if.k127) : 0;
+  const cj = live ? bell(tau / LK.if.k130) : 0;
+  c.put(p.crown, 1, top - LK.if.k138 - gap - LK.if.k137 * ch - LK.if.k136 * cj * a - (a ? LK.if.k135 * br : 0), (live ? TAU * outCubic(tau / LK.if.k134) : 0) * a + LK.if.k133 * kn, 1 + LK.if.k132 * cj * a, 1 + LK.if.k131 * cj * a, 0.5, 1);
+  const sw = a ? 0.5 * kn + LK.if.k140 * Math.sin(t * LK.if.k139) + 0.5 * land : 0;
   c.save();
-  c.translate(0, top + 24 - gap * 0.5);
+  c.translate(0, top + LK.if.k141 - gap * 0.5);
   c.rotate(sw);
   c.put(p.lks, 0, 0, 0, 1, 1, 0.5, 0);
-  c.put(p.lkb, 0, 7, 0, 1, 1, 0.5, 0);
-  c.put(p.lkh, 0, 14, 0, 1, 1, 0.5, 0);
+  c.put(p.lkb, 0, LK.if.k142, 0, 1, 1, 0.5, 0);
+  c.put(p.lkh, 0, LK.if.k143, 0, 1, 1, 0.5, 0);
   c.restore();
   c.restore();
-  twinkles(c, a, t, [[-46, -30, 0], [48, -6, 2.2], [-30, 52, 4.1], [34, -52, 1.2]]);
+  twinkles(c, a, t, rigsLook.tables.chest.twinkles);
 }
 
 function emptybox(c: Painter, tau: number, a: number, t: number): void {
   const p = P!;
-  const live = a && tau < 3.2, hop = live ? ring(tau, 10, 3.4) * clamp01(tau * 9) : 0, by = 62;
-  const lift = live ? bell(tau / 1.5) : 0;
-  const lidY = by - p.ebox.h * 0.86 - 6 - 46 * lift * a - (a ? 3 * Math.sin(t * 1.8) : 0);
-  if (live && tau > 0.1 && tau < 1.5) {
-    const u = (tau - 0.1) / 1.4;
-    c.put(p.puff, -6 + 16 * u, by - p.ebox.h * 0.7 - 54 * outCubic(u), -0.2 * u, 0.45 + 0.8 * outCubic(u), 0.45 + 0.8 * outCubic(u), 0.5, 0.5, 0.9 * (1 - inCubic(u)));
+  const live = a && tau < LK.emptybox.k4, hop = live ? ring(tau, 10, LK.emptybox.k3) * clamp01(tau * LK.emptybox.k2) : 0, by = LK.emptybox.k1;
+  const lift = live ? bell(tau / LK.emptybox.k5) : 0;
+  const lidY = by - p.ebox.h * LK.emptybox.k9 - LK.emptybox.k8 - LK.emptybox.k7 * lift * a - (a ? 3 * Math.sin(t * LK.emptybox.k6) : 0);
+  if (live && tau > LK.if.k145 && tau < LK.if.k144) {
+    const u = (tau - LK.if.k147) / LK.if.k146;
+    c.put(p.puff, -LK.if.k156 + 16 * u, by - p.ebox.h * LK.if.k155 - LK.if.k154 * outCubic(u), -LK.if.k153 * u, LK.if.k152 + LK.if.k151 * outCubic(u), LK.if.k150 + LK.if.k149 * outCubic(u), 0.5, 0.5, LK.if.k148 * (1 - inCubic(u)));
   }
-  c.put(p.ebox, 0, by, 0, 1 + 0.06 * hop * a, 1 - 0.07 * hop * a, 0.5, 1);
+  c.put(p.ebox, 0, by, 0, 1 + LK.if.k158 * hop * a, 1 - LK.if.k157 * hop * a, 0.5, 1);
   if (a) {
-    const m = live ? clamp01((tau - 0.25) / 2.4) : 1, out = live ? outCubic(m * 1.6) : 1, an = t * 2.3;
-    const flap = 0.35 + 0.65 * Math.abs(Math.sin(t * 17));
-    const mx = 46 * Math.sin(an) * out, my = by - p.ebox.h * 0.8 - 62 * out + 14 * Math.sin(an * 2) * out;
-    if (!live || tau > 0.25) c.put(p.moth, mx, my, 0.35 * Math.cos(an), flap * (0.4 + 0.6 * out), 0.4 + 0.6 * out);
+    const m = live ? clamp01((tau - LK.if.k162) / LK.if.k161) : 1, out = live ? outCubic(m * LK.if.k160) : 1, an = t * LK.if.k159;
+    const flap = LK.if.k165 + LK.if.k164 * Math.abs(Math.sin(t * LK.if.k163));
+    const mx = LK.if.k169 * Math.sin(an) * out, my = by - p.ebox.h * LK.if.k168 - LK.if.k167 * out + LK.if.k166 * Math.sin(an * 2) * out;
+    if (!live || tau > LK.if.k175) c.put(p.moth, mx, my, LK.if.k174 * Math.cos(an), flap * (LK.if.k173 + LK.if.k172 * out), LK.if.k171 + LK.if.k170 * out);
   }
-  c.put(p.elid, 20 * lift * a, lidY, -0.12 - 0.5 * lift * a + (a ? 0.04 * Math.sin(t * 1.3) : 0), 1, 1, 0.5, 0.8);
+  c.put(p.elid, LK.if.k180 * lift * a, lidY, -LK.if.k179 - 0.5 * lift * a + (a ? LK.if.k178 * Math.sin(t * LK.if.k177) : 0), 1, 1, 0.5, LK.if.k176);
 }
 
 function bigstar(c: Painter, x: number, y: number, tau: number, a: number, t: number, sc = 1, ph = 0): void {
   const p = P!;
-  const live = a && tau < 4, j = live ? bell(tau / 0.6) : 0, k = live ? ring(tau - 0.6, 14, 4) * clamp01((tau - 0.6) * 20) : 0;
-  const rot = (a ? 0.1 * Math.sin(t * 1.5 + ph) : 0) + (live ? TAU * outCubic(tau / 0.6) * a : 0);
-  const s = sc * (1 + (a ? 0.05 * Math.sin(t * 2.3 + ph) : 0) + 0.22 * j * a + 0.1 * k * a);
-  c.put(p.bstar, x, y - 22 * j * a, rot, s);
+  const live = a && tau < 4, j = live ? bell(tau / LK.bigstar.k5) : 0, k = live ? ring(tau - LK.bigstar.k4, LK.bigstar.k3, 4) * clamp01((tau - LK.bigstar.k2) * LK.bigstar.k1) : 0;
+  const rot = (a ? LK.bigstar.k8 * Math.sin(t * LK.bigstar.k7 + ph) : 0) + (live ? TAU * outCubic(tau / LK.bigstar.k6) * a : 0);
+  const s = sc * (1 + (a ? LK.bigstar.k12 * Math.sin(t * LK.bigstar.k11 + ph) : 0) + LK.bigstar.k10 * j * a + LK.bigstar.k9 * k * a);
+  c.put(p.bstar, x, y - LK.bigstar.k13 * j * a, rot, s);
   if (a) {
-    c.glowOn(0.12 + 0.1 * Math.sin(t * 2.3 + ph) + 0.5 * j);
-    c.put(p.bstar, x, y - 22 * j * a, rot, s);
+    c.glowOn(LK.if.k183 + LK.if.k182 * Math.sin(t * LK.if.k181 + ph) + 0.5 * j);
+    c.put(p.bstar, x, y - LK.if.k184 * j * a, rot, s);
     c.glowOff();
   }
 }
 function starticket(c: Painter, tau: number, a: number, t: number): void {
   const p = P!;
-  const live = a && tau < 5, snap = live ? ring(tau, 12, 4) * clamp01(tau * 10) : 0;
+  const live = a && tau < LK.starticket.k2, snap = live ? ring(tau, LK.starticket.k1, 4) * clamp01(tau * 10) : 0;
   c.save();
   c.translate(0, 4);
-  c.rotate(-9 * D2R + 0.09 * snap * a);
-  c.scale(1 + 0.1 * snap * a);
+  c.rotate(-LK.starticket.k4 * D2R + LK.starticket.k3 * snap * a);
+  c.scale(1 + LK.starticket.k5 * snap * a);
   c.put(p.sticket, 0, 0);
-  bigstar(c, 0, -2, tau, a, t, 0.62);
-  const sp = live ? outBack((tau - 0.2) / 0.3, 3) * Math.exp(-Math.max(0, tau - 0.5) * 1.6) : 0;
-  c.put(p.star, p.sticket.w * 0.38, -p.sticket.h * 0.42, (a ? 0.2 * Math.sin(t * 1.8) : 0) + sp * 1.2, 0.3 + (a ? 0.2 * Math.sin(t * 2.6) : 0.4) + 0.9 * sp * a);
+  bigstar(c, 0, -2, tau, a, t, LK.bigstar.k14);
+  const sp = live ? outBack((tau - LK.bigstar.k17) / LK.bigstar.k16, 3) * Math.exp(-Math.max(0, tau - 0.5) * LK.bigstar.k15) : 0;
+  c.put(p.star, p.sticket.w * LK.bigstar.k27, -p.sticket.h * LK.bigstar.k26, (a ? LK.bigstar.k25 * Math.sin(t * LK.bigstar.k24) : 0) + sp * LK.bigstar.k23, LK.bigstar.k22 + (a ? LK.bigstar.k21 * Math.sin(t * LK.bigstar.k20) : LK.bigstar.k19) + LK.bigstar.k18 * sp * a);
   c.restore();
-  twinkles(c, a, t, [[-52, -34, 0], [54, 30, 2.3]]);
+  twinkles(c, a, t, rigsLook.tables.starTicket.twinkles);
 }
 function star1(c: Painter, tau: number, a: number, t: number): void {
-  bigstar(c, 0, 6, tau, a, t, 1.05);
-  twinkles(c, a, t, [[-40, -30, 0], [42, 24, 2.3]]);
+  bigstar(c, 0, LK.bigstar.k29, tau, a, t, LK.bigstar.k28);
+  twinkles(c, a, t, rigsLook.tables.star.twinkles);
 }
 function star3(c: Painter, tau: number, a: number, t: number): void {
-  for (const [x, y, sc, d, ph] of [[-34, -14, 0.66, 0.12, 1.7], [34, -14, 0.66, 0.24, 3.1]]) bigstar(c, x, y, a && tau - d >= 0 ? tau - d : 99, a, t, sc, ph);
-  bigstar(c, 0, 16, tau, a, t, 0.92);
-  twinkles(c, a, t, [[-58, 10, 0], [58, -34, 2.3], [0, -50, 4.2]]);
+  for (const [x, y, sc, d, ph] of rigsLook.tables.stars3.items) bigstar(c, x, y, a && tau - d >= 0 ? tau - d : LK.for.k9, a, t, sc, ph);
+  bigstar(c, 0, 16, tau, a, t, LK.bigstar.k30);
+  twinkles(c, a, t, rigsLook.tables.stars3.twinkles);
 }
 function heap(c: Painter, tau: number, a: number, t: number, jack: boolean): void {
   const p = P!;
-  const live = a && tau < 5, jump = live ? Math.abs(Math.sin(tau * 7.2)) * Math.exp(-tau * 2) * clamp01(tau * 9) : 0;
-  const hp = jack ? p.sheap2 : p.sheap, by = 62;
+  const live = a && tau < LK.heap.k3, jump = live ? Math.abs(Math.sin(tau * LK.heap.k2)) * Math.exp(-tau * 2) * clamp01(tau * LK.heap.k1) : 0;
+  const hp = jack ? p.sheap2 : p.sheap, by = LK.heap.k4;
   if (a) {
-    c.glowOn(0.3 + 0.2 * Math.sin(t * 2.4) + 0.4 * jump);
+    c.glowOn(LK.if.k188 + LK.if.k187 * Math.sin(t * LK.if.k186) + LK.if.k185 * jump);
     c.put(p.spark, 0, 0, t * 0.5, 2 + 0.5 * jump);
     c.glowOff();
   }
-  c.put(hp, 0, by - 8 * jump * a, 0, 1 + 0.06 * jump * a, 1 + 0.1 * jump * a, 0.5, 1);
-  bigstar(c, 0, by - hp.h * 0.82, tau, a, t, jack ? 0.7 : 0.62);
+  c.put(hp, 0, by - LK.if.k191 * jump * a, 0, 1 + LK.if.k190 * jump * a, 1 + LK.if.k189 * jump * a, 0.5, 1);
+  bigstar(c, 0, by - hp.h * LK.bigstar.k33, tau, a, t, jack ? LK.bigstar.k32 : LK.bigstar.k31);
   if (jack) {
-    const cj = live ? bell(tau / 0.62) : 0;
-    c.put(p.crown, 34, by - hp.h * 0.9 - 30 * cj * a - (a ? 2 * Math.sin(t * 2.1) : 0), 0.25 + (live ? TAU * outCubic(tau / 0.62) : 0) * a, 1 + 0.25 * cj * a);
+    const cj = live ? bell(tau / LK.if.k192) : 0;
+    c.put(p.crown, LK.if.k199, by - hp.h * LK.if.k198 - LK.if.k197 * cj * a - (a ? 2 * Math.sin(t * LK.if.k196) : 0), LK.if.k195 + (live ? TAU * outCubic(tau / LK.if.k194) : 0) * a, 1 + LK.if.k193 * cj * a);
   }
-  if (live && tau < 1.1)
-    for (let n = 0; n < (jack ? 7 : 4); n++) {
-      const u = clamp01((tau - n * 0.05) / 0.9), dir = (n - (jack ? 3 : 1.5)) / 2;
+  if (live && tau < LK.if.k200)
+    for (let n = 0; n < (jack ? LK.if.k201 : 4); n++) {
+      const u = clamp01((tau - n * LK.if.k204) / LK.if.k203), dir = (n - (jack ? 3 : LK.if.k202)) / 2;
       if (u <= 0 || u >= 1) continue;
-      c.put(p.scoin, dir * 60 * u, by - 40 - 120 * u + 150 * u * u, u * 8 + n, 0.95, 0.95 * Math.abs(Math.cos(u * 10 + n)) + 0.05, 0.5, 0.5, 1 - inCubic(u));
+      c.put(p.scoin, dir * 60 * u, by - LK.if.k211 - LK.if.k210 * u + LK.if.k209 * u * u, u * LK.if.k208 + n, LK.if.k207, LK.if.k206 * Math.abs(Math.cos(u * 10 + n)) + LK.if.k205, 0.5, 0.5, 1 - inCubic(u));
     }
-  twinkles(c, a, t, [[-50, 20, 0], [52, 6, 2.2], [0, 66, 4.1]]);
+  twinkles(c, a, t, rigsLook.tables.heap.twinkles);
 }
 
 const RIGS: Record<Rig, Fn> = {
@@ -283,8 +278,8 @@ const RIGS: Record<Rig, Fn> = {
 export function drawRig(c: Painter, rig: Rig, tau: number, a: number, t: number): void {
   rigParts();
   c.save();
-  if (rig === "chest") c.translate(0, -6);
-  if (rig === "emptyBox") c.translate(0, -8);
+  if (rig === "chest") c.translate(0, -LK.if.k212);
+  if (rig === "emptyBox") c.translate(0, -LK.if.k213);
   c.scale(rigScale[rig]);
   RIGS[rig](c, tau, a, t);
   c.restore();

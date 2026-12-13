@@ -1,5 +1,5 @@
 // The ribbon (old ds/ribbon.js): a cloth band that waves (a mesh, its columns follow wave(x)), two tails that flutter,
-// two gold stars that pulse, and the title laid on the band's arc, riding the same wave. 362 × 140 box, origin top-left.
+// two gold stars that pulse, and the title laid on the band's arc, riding the same wave. a fixed box, origin top-left.
 // The title is centred on the band and never skewed (owner's rule): letters only follow the arc and the wave.
 import { Container, MeshPlane, Sprite } from "pixi.js";
 import { ribbonTone, type RibbonTone } from "../../design/catalog";
@@ -7,9 +7,10 @@ import { tex } from "../../core/assets";
 import { Sticker } from "./sticker";
 import { uiLook } from "../../design/parts/ui";
 
-const BX = 16, BW = 330, BH = (330 * 262) / 700, RPAD = 14, TW = 86;
-const FACE = { a: 0.00148, b: -0.527, c: 83, cx: 181, max: 192 };
-const COLS = 28;
+const RB = uiLook.ribbon;
+const BX = RB.band.x, BW = RB.band.w, BH = (BW * RB.band.texH) / RB.band.texW, RPAD = RB.band.pad, TW = RB.tailW;
+const FACE = RB.face;
+const COLS = RB.cols;
 
 export class Ribbon extends Container {
   private band: MeshPlane;
@@ -29,7 +30,7 @@ export class Ribbon extends Container {
     const T = ribbonTone[tone];
     for (const [name, dir] of [[T.tailL, -1], [T.tailR, 1]] as const) {
       const s = new Sprite(tex(name));
-      s.anchor.set(dir < 0 ? 1 : 0, 0.3);
+      s.anchor.set(dir < 0 ? 1 : 0, RB.tail.anchorY);
       this.tails.push(s);
     }
     this.band = new MeshPlane({ texture: tex(T.band), verticesX: COLS, verticesY: 2 });
@@ -71,7 +72,7 @@ export class Ribbon extends Container {
     const sl = (x: number) => slope(x + FACE.cx);
     this.slots = [];
     if (parts.length <= 1) {
-      this.slots.push({ x: FACE.cx, y: RPAD + BH * 0.47, r: 0 });
+      this.slots.push({ x: FACE.cx, y: RPAD + BH * RB.titleY, r: 0 });
     } else {
       // positions along x from the sticker's own layout (already centred around 0), mapped to arc length
       for (const p of parts) {
@@ -82,7 +83,7 @@ export class Ribbon extends Container {
           s += Math.hypot(dx, yy(x + dx) - yy(x)) * dir;
           x += dx;
         }
-        this.slots.push({ x: FACE.cx + x, y: RPAD + BH * 0.47 + yy(x) * 0.18, r: Math.atan(sl(x)) * 0.18 });
+        this.slots.push({ x: FACE.cx + x, y: RPAD + BH * RB.titleY + yy(x) * RB.arcY, r: Math.atan(sl(x)) * RB.arcRot });
       }
     }
     this.title.position.set(0, 0);
@@ -90,8 +91,9 @@ export class Ribbon extends Container {
 
   /** wave(px): the cloth's vertical offset at x (amplitude grows toward the ends). */
   private wave(px: number, t: number): number {
-    const d = (px - 181) / 181;
-    return d * d * (6.5 * Math.sin(2.7 * t - Math.abs(d) * 4.4) + 2.6 * Math.sin(4.6 * t + 3.1 * d));
+    const W = RB.wave;
+    const d = (px - W.mid) / W.half;
+    return d * d * (W.a * Math.sin(W.aHz * t - Math.abs(d) * W.aLag) + W.b * Math.sin(W.bHz * t + W.bLag * d));
   }
 
   update(t: number): void {
@@ -107,34 +109,36 @@ export class Ribbon extends Container {
     // tails
     const k = this.tailK;
     this.tails.forEach((s, j) => {
-      const dir = j ? 1 : -1, ph = j ? 1.9 : 0, ax = j ? BX + BW - 72 : BX + 72;
-      s.visible = k > 0.01;
-      s.position.set(ax, RPAD + BH * 0.76 + this.wave(ax, t));
-      s.rotation = dir * (0.2 + 0.07 * Math.sin(1.9 * t + ph) + 0.03 * Math.sin(4.3 * t + ph));
-      s.skew.y = dir * 0.1 * Math.sin(2.7 * t + ph + 1);
+      const TL = RB.tail;
+      const dir = j ? 1 : -1, ph = j ? TL.phase : 0, ax = j ? BX + BW - TL.inset : BX + TL.inset;
+      s.visible = k > RB.minVisible;
+      s.position.set(ax, RPAD + BH * TL.y + this.wave(ax, t));
+      s.rotation = dir * (TL.rot + TL.rotA * Math.sin(TL.rotAHz * t + ph) + TL.rotB * Math.sin(TL.rotBHz * t + ph));
+      s.skew.y = dir * TL.skew * Math.sin(TL.skewHz * t + ph + 1);
       const base = TW / s.texture.width;
-      s.scale.set(base * k, base * (0.6 + 0.4 * Math.min(1, k)) * (1 + 0.05 * Math.sin(3.3 * t)));
+      s.scale.set(base * k, base * (TL.sy + TL.syGrow * Math.min(1, k)) * (1 + TL.breath * Math.sin(TL.breathHz * t)));
     });
     // stars
     this.stars.forEach((s, j) => {
-      const p = j ? 1.7 : 0, x = j ? 302 : 60, y = 88;
-      const pulse = Math.pow(Math.max(0, Math.sin(2.1 * t + p)), 6);
-      const d = 40 * this.starK * (1 + 0.2 * pulse);
-      s.visible = this.starK > 0.01;
+      const ST = RB.star;
+      const p = j ? ST.phase : 0, x = j ? ST.xRight : ST.xLeft, y = ST.y;
+      const pulse = Math.pow(Math.max(0, Math.sin(ST.pulseHz * t + p)), ST.pulsePow);
+      const d = ST.size * this.starK * (1 + ST.pulseGrow * pulse);
+      s.visible = this.starK > RB.minVisible;
       s.position.set(x, y + this.wave(x, t));
       s.width = d;
       s.height = (d * s.texture.height) / s.texture.width;
-      s.rotation = uiLook.ribbon.starSway * Math.sin(uiLook.ribbon.starSwaySpeed * t + p) + (1 - Math.min(1, this.starK)) * uiLook.ribbon.starSpinIn;
+      s.rotation = RB.starSway * Math.sin(RB.starSwaySpeed * t + p) + (1 - Math.min(1, this.starK)) * RB.starSpinIn;
       const g = this.starGlow[j];
-      g.visible = pulse > 0.02 && s.visible;
+      g.visible = pulse > ST.glowMin && s.visible;
       g.position.copyFrom(s.position);
       g.scale.copyFrom(s.scale);
       g.rotation = s.rotation;
-      g.alpha = pulse * uiLook.ribbon.glowAlpha;
+      g.alpha = pulse * RB.glowAlpha;
       const gl = this.glints[j];
       gl.visible = g.visible;
-      gl.position.set(s.x - 0.2 * d, s.y - 0.22 * s.height);
-      gl.width = gl.height = uiLook.ribbon.glintSize * pulse;
+      gl.position.set(s.x - ST.glintDx * d, s.y - ST.glintDy * s.height);
+      gl.width = gl.height = RB.glintSize * pulse;
       gl.alpha = pulse;
     });
     // title letters ride the arc and the wave (rest offsets kept by letter motions on top)

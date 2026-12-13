@@ -12,6 +12,13 @@ R = {
     "assign": r"\.(x|y|width|height|rotation)\s*=\s*-?(?!0(?![.\d]))\d",
     "alpha": r"\balpha\s*[:=]\s*0?\.\d",
 }
+# "num": any other number. Allowed everywhere: 0-4 (indices, halves, quarters), 0.5, and unit numbers (10, 16, 60,
+# 100, 180, 255, 360, 1000, 1024, 1048576). Logic-only files (no look in them) are exempt from this one rule.
+NUM = re.compile(r"(?<![\w.$#])(\d+\.\d+|\.\d+|\d+)(?![\w.])")
+NUM_OK = {0, 1, 2, 3, 4, 0.5, 10, 16, 60, 100, 180, 255, 360, 1000, 1024, 1048576}
+NUM_EXEMPT = ("src/services/", "src/core/telemetry.ts", "src/core/probe.ts", "src/core/quality.ts", "src/core/loop.ts",
+              "src/core/telegram.ts", "src/core/assets.ts", "src/core/app.ts", "src/ui/pixi/atlas.ts")
+STRINGS = re.compile(r"(['\"])(?:\\.|(?!\1).)*\1")
 verbose = "-v" in sys.argv
 total = collections.Counter()
 for f in sorted(glob.glob("src/**/*.ts", recursive=True)):
@@ -24,11 +31,19 @@ for f in sorted(glob.glob("src/**/*.ts", recursive=True)):
         if "not-look:" in line:
             continue
         code = re.sub(r"//.*$", "", line)
+        found = False
         for k, r in R.items():
             for m in re.finditer(r, code):
                 hits[k] += 1
+                found = True
                 if verbose:
                     print(f"{f}:{n}: [{k}] {m.group(0)}")
+        if not found and not f.startswith(NUM_EXEMPT):
+            for m in NUM.finditer(STRINGS.sub('""', code)):
+                if float(m.group(1)) not in NUM_OK:
+                    hits["num"] += 1
+                    if verbose:
+                        print(f"{f}:{n}: [num] {m.group(1)}")
     if hits:
         total.update(hits)
         print(sum(hits.values()), f, dict(hits))

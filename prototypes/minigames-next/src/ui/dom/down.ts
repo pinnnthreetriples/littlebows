@@ -1,5 +1,6 @@
 // "No connection": the game does not start without the server's numbers (it never shows guessed ones). The screen
 // waits for a tap on RETRY, and tries by itself every 5 s and when the phone comes back online.
+import { shellLook } from "../../design/parts/shell";
 import { ApiError } from "../../services/api";
 import { button, ui } from "./sheet";
 import { el, tk } from "./parts";
@@ -44,7 +45,7 @@ export async function untilUp<T>(job: () => Promise<T>): Promise<T> {
       };
       say();
       b.addEventListener("click", () => void go());
-      const timer = setInterval(() => void go(), 5000);
+      const timer = setInterval(() => void go(), shellLook.down.retryMs);
       addEventListener("online", go);
     });
   }

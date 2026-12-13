@@ -82,4 +82,9 @@ export const spinLook = {
     dim: { duration: time.medium4, ease: ease.in },
     turn: { z: 0, duration: time.xlong3, ease: ease.inOut },
   },
+  draw: {
+    runSpin: {
+      k1: 9, // let turbo = false, sinceTap = 9, spinT = 0;
+    },
+  },
 } as const;

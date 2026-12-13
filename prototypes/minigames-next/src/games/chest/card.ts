@@ -1,6 +1,6 @@
 // One video card of the deck (old .fcard): the drawn panel, a live clapper (the same rig as on the wheel), the video's
-// name, a "sold" stamp, a tick for "kept", a flash and a glow. Built at its face size (270 × 282, old 92 × 96 × 2.935);
-// the deck scales it (stack depth, piles, summary), so a card never has to be redrawn. The clapper claps every 6 s.
+// name, a "sold" stamp, a tick for "kept", a flash and a glow. Built at its face size (see deckLook.card.size);
+// the deck scales it (stack depth, piles, summary), so a card never has to be redrawn. The clapper claps on a slow loop.
 import { Container, Graphics, Sprite } from "pixi.js";
 import { glow } from "../../fx/textures";
 import { palette } from "../../design/tokens";
@@ -14,7 +14,7 @@ import { tk } from "./common";
 
 const C = deckLook.card;
 
-export const CARD_W = 270, CARD_H = 282;
+export const CARD_W: number = C.size.w, CARD_H: number = C.size.h;
 export type CardState = "p" | "s" | "g";
 
 export class VideoCard extends Container {
@@ -30,7 +30,7 @@ export class VideoCard extends Container {
   private add = new Container();
   private paint = new Painter(this.normal, this.add);
   private title: Label;
-  private phase = Math.random() * 6;
+  private phase = Math.random() * C.phaseSpan;
   private frozen = false;
 
   constructor(readonly id: number, readonly cardName: string) {

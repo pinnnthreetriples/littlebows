@@ -1,6 +1,6 @@
 // The deck (old deck.js): the won cards stack on the table; the player swipes (or taps a button) to SELL (a key) or KEEP
 // (the video goes to the chat). Sold cards fly to the left pile, kept ones to the right pile. Nothing is sent per card.
-// Laid out on the 390 × 700 stage: geometry = the old fit() formulas with the stage height in place of the 844 screen.
+// Laid out on the game stage: geometry = the old fit() formulas with the stage height in place of the screen.
 import gsap from "gsap";
 import { Container, Graphics, Rectangle, Sprite, type FederatedPointerEvent } from "pixi.js";
 import { ease, palette, time } from "../../design/tokens";
@@ -121,7 +121,7 @@ export class Deck {
     const F = M.fan, n = this.cards.length, K = Math.min(n, F.max), RX = Math.min(size / 2 + F.rx, (this.env.w / 2 - F.rxMargin) / F.rxDiv), RY = Math.min(size / 2 + F.ry, y - size * F.ryK - F.ryMargin);
     const fs = (F.scale * F.scaleW) / CARD_W;
     for (let k = 0; k < K; k++) {
-      const c = this.cards[k], o = k - (K - 1) / 2, a = (-90 + o * F.spread) * D2R;
+      const c = this.cards[k], o = k - (K - 1) / 2, a = (F.arcStart + o * F.spread) * D2R;
       c.visible = true;
       c.position.set(x, y - F.startY);
       c.scale.set(F.startScale);
@@ -305,7 +305,7 @@ export class Deck {
   private fly(idx: number, kind: Kind): void {
     const c = this.cards[idx], pile = this.piles[kind], j = pile.cards.length;
     c.eventMode = "none";
-    c.zIndex = 5;
+    c.zIndex = M.fly.z;
     this.order.shift();
     pile.cards.push(idx);
     this.moving.add(idx);

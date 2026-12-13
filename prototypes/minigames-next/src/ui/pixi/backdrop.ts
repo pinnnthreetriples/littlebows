@@ -7,8 +7,9 @@ import { clamp01, inCubic, outQuad } from "../../fx/curves";
 import { time } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
 
+const BD = uiLook.backdrop;
 const hash = (n: number) => {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; // not-look: hash constants of a noise function
   return x - Math.floor(x);
 };
 
@@ -16,16 +17,16 @@ export class Backdrop extends Container {
   readonly bg = new Sprite();
   readonly rays = new Sprite();
   private dust: Sprite[] = [];
-  private w = 390;
-  private h = 844;
+  private w: number = BD.size.w;
+  private h: number = BD.size.h;
 
-  constructor(dustCount = 9) {
+  constructor(dustCount: number = BD.dustCount) {
     super({ label: "backdrop" });
     this.bg.texture = tex("bg2");
-    this.bg.anchor.set(0.5, 0.3);
-    this.rays.texture = rays("day", "gold3", 0.15);
+    this.bg.anchor.set(0.5, BD.bgAnchorY);
+    this.rays.texture = rays("day", "gold3", BD.raysTex);
     this.rays.anchor.set(0.5);
-    this.rays.alpha = uiLook.backdrop.raysAlpha;
+    this.rays.alpha = BD.raysAlpha;
     this.rays.blendMode = "add";
     for (let i = 0; i < dustCount; i++) {
       const d = new Sprite(tex("fx_glint"));
@@ -37,7 +38,7 @@ export class Backdrop extends Container {
   }
 
   /** Cover w×h; the picture's point (fx, fy as fractions of it) stays at (cx, cy) of the screen. */
-  resize(w: number, h: number, cx = w / 2, cy = h * 0.3, scale = 1): void {
+  resize(w: number, h: number, cx = w / 2, cy = h * BD.focusY, scale = 1): void {
     this.w = w;
     this.h = h;
     const tw = this.bg.texture.width, th = this.bg.texture.height;
@@ -46,33 +47,34 @@ export class Backdrop extends Container {
     this.bg.scale.set(s);
     const hw = (tw * s) / 2;
     this.bg.x = Math.min(hw, Math.max(w - hw, cx));
-    const top = th * s * 0.3, bot = th * s * 0.7;
+    const top = th * s * BD.bgAnchorY, bot = th * s * BD.bgBelow;
     this.bg.y = Math.min(top, Math.max(h - bot, cy));
     const R = (Math.max(w, h) * 2) / 3;
-    this.rays.position.set(w / 2, h * 0.4);
+    this.rays.position.set(w / 2, h * BD.raysY);
     this.rays.width = this.rays.height = R * 3;
   }
 
   update(t: number): void {
-    this.rays.rotation = (t / 80) * Math.PI * 2;
-    const P = 3.4;
+    this.rays.rotation = (t / BD.raysTurn) * Math.PI * 2;
+    const P = BD.dust.period;
+    const D = BD.dust;
     this.dust.forEach((d, i) => {
-      const off = hash(i) * 3;
+      const off = hash(i) * D.offSpan;
       const k = Math.floor((t + off) / P);
       const u = ((t + off) % P) / P;
-      const seed = i * 31 + k;
-      const size = 8 + hash(seed) * 12;
-      const x = hash(seed + 0.5) * this.w, y0 = (0.2 + hash(seed + 0.7) * 0.75) * this.h;
+      const seed = i * D.seedStep + k;
+      const size = D.sizeMin + hash(seed) * D.sizeSpan;
+      const x = hash(seed + D.seedX) * this.w, y0 = (D.yMin + hash(seed + D.seedY) * D.ySpan) * this.h;
       const s = u * P; // seconds into this cycle
-      const a = s < 0.6 ? outQuad(s / 0.6) * 0.9 : s < 1.8 ? 0.9 : 0.9 * (1 - inCubic(clamp01((s - 1.8) / 0.8)));
-      const sc = s < 0.6 ? 0.3 + 0.7 * outQuad(s / 0.6) : s < 1.8 ? 1 : 1 - 0.8 * clamp01((s - 1.8) / 0.8);
-      const rise = 40 + hash(seed + 0.9) * 40;
+      const a = s < D.inEnd ? outQuad(s / D.inEnd) * D.alpha : s < D.holdEnd ? D.alpha : D.alpha * (1 - inCubic(clamp01((s - D.holdEnd) / D.outSpan)));
+      const sc = s < D.inEnd ? D.scaleFrom + D.scaleGrow * outQuad(s / D.inEnd) : s < D.holdEnd ? 1 : 1 - D.scaleShrink * clamp01((s - D.holdEnd) / D.outSpan);
+      const rise = D.riseMin + hash(seed + D.seedRise) * D.riseSpan;
       const m = clamp01(s / time.loop6);
       d.position.set(x, y0 - rise * (0.5 - 0.5 * Math.cos(Math.PI * m)));
       d.rotation = (Math.PI / 2) * m;
       d.alpha = a;
       d.width = d.height = size * sc;
-      d.visible = a > 0.01;
+      d.visible = a > D.minAlpha;
     });
   }
 }
