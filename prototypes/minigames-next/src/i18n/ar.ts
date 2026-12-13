@@ -169,5 +169,11 @@ const ar: Messages = {
   "offer.soon": "سيُفتح البوت هنا لشراء الفيديو",
   "offer.left": "متبقي {time}",
   "pay.tries": "محاولاتك الآن",
+  "room.cost": "مفتاح واحد = دورة واحدة",
+  "chest.kept": "محفوظ",
+  "chest.count": "{n, plural, one {فيديو واحد} two {فيديوان} few {# فيديوهات} other {# فيديو}}",
+  "chest.tipTitle": "بع فيديو",
+  "chest.tipBody": "تحصل على مفتاح مقابل كل فيديو",
+  "chest.netError": "لا يوجد اتصال. حاول مرة أخرى",
 };
 export default ar;

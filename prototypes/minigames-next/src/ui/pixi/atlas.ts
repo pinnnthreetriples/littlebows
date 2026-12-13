@@ -86,15 +86,21 @@ const scratch = document.createElement("canvas");
 function flush(pg: Page): void {
   const rects = pg.rects;
   pg.rects = [];
-  const r = app?.renderer as unknown as { uid: number; gl?: WebGL2RenderingContext; texture: { bindSource(s: unknown, l: number): void; _premultiplyAlpha?: boolean } } | undefined;
+  type TexSys = { _activateLocation(l: number): void; _setBoundTexture(l: number, s: unknown): void; _premultiplyAlpha?: boolean };
+  const r = app?.renderer as unknown as { uid: number; gl?: WebGL2RenderingContext; texture: TexSys } | undefined;
   const src = pg.source as unknown as { _gpuData: Record<number, { texture: WebGLTexture } | undefined> };
-  if (!r || !src._gpuData[r.uid]) return;
+  const glTex = r ? src._gpuData[r.uid] : undefined;
+  if (!r || !glTex) return;
   const gl = r.gl;
   if (!gl) {
     pg.source.update();
     return;
   }
-  r.texture.bindSource(pg.source, 0);
+  // bind it ourselves on unit 0 (Pixi's bindSource skips the unit switch when its cache says the page is already
+  // there, and the upload would then land in whatever texture the active unit holds); keep Pixi's cache in step
+  r.texture._activateLocation(0);
+  gl.bindTexture(gl.TEXTURE_2D, glTex.texture);
+  r.texture._setBoundTexture(0, pg.source);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   r.texture._premultiplyAlpha = true;
   const sc = scratch.getContext("2d")!;

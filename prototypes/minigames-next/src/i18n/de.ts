@@ -169,5 +169,11 @@ const de: Messages = {
   "offer.soon": "Hier öffnet sich der Bot zum Videokauf",
   "offer.left": "Noch {time}",
   "pay.tries": "Versuche jetzt",
+  "room.cost": "1 Schlüssel = 1 Dreh",
+  "chest.kept": "BEHALTEN",
+  "chest.count": "{n, plural, one {# VIDEO} other {# VIDEOS}}",
+  "chest.tipTitle": "VIDEO VERKAUFEN",
+  "chest.tipBody": "für jedes Video gibt es einen Schlüssel",
+  "chest.netError": "Keine Verbindung. Versuch es noch einmal",
 };
 export default de;

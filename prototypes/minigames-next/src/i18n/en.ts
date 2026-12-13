@@ -169,5 +169,11 @@ const en: Messages = {
   "offer.soon": "The bot opens here to buy a video",
   "offer.left": "{time} left",
   "pay.tries": "Tries now",
+  "room.cost": "1 key = 1 spin",
+  "chest.kept": "KEPT",
+  "chest.count": "{n, plural, one {# VIDEO} other {# VIDEOS}}",
+  "chest.tipTitle": "SELL A VIDEO",
+  "chest.tipBody": "get a key for every video",
+  "chest.netError": "No connection. Try again",
 };
 export default en;

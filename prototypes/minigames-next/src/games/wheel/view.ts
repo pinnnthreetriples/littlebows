@@ -51,6 +51,8 @@ const HUB_PARTS = {
 } as const;
 type HubK = keyof typeof HUB_PARTS;
 let HP: Record<HubK, Part> | null = null;
+/** the night star wheel: a gold star in the hub instead of the ruby */
+let HPN: Record<HubK, Part> | null = null;
 
 export interface WheelOpts { night?: boolean; onTick?: (speed: number) => void }
 
@@ -96,7 +98,9 @@ export class WheelView {
 
   private build(): void {
     rigParts();
-    HP ??= bakeParts(HUB_PARTS as unknown as Record<HubK, [import("../../design/art").ArtName, number]>);
+    type PartList = Record<HubK, [import("../../design/art").ArtName, number]>;
+    if (this.opts.night) HPN ??= bakeParts({ ...HUB_PARTS, ruby: ["rb_star", 150] } as unknown as PartList);
+    else HP ??= bakeParts(HUB_PARTS as unknown as PartList);
     const g = this.g;
     const res = Q[quality()].artRes === 2 ? 1.6 : 1;
     // ---- the disc: red ground + all sectors at rest angles + a breath of constant light
@@ -373,7 +377,7 @@ export class WheelView {
     P.end();
 
     // ---- hub, studs, pointer
-    const H = HP!, C = this.parts;
+    const H = (this.opts.night ? HPN : HP)!, C = this.parts;
     C.begin();
     this.halo.visible = far && hubA > 0.01;
     this.halo.rotation = t * 0.52;

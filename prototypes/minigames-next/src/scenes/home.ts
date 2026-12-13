@@ -32,10 +32,11 @@ import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
 import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
 import { TurboFx } from "../games/wheel/turbo";
-import { openAlmost, openOffer, openShop, openTopup } from "../screens/sheets";
+import { openAlmost, openNoKey, openOffer, openShop, openTopup } from "../screens/sheets";
 import { go } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
+import { HomeDoor } from "./room";
 import { toast } from "../ui/dom/toast";
 
 type Mode = "home" | "game";
@@ -136,6 +137,10 @@ class Home implements Scene {
   private offerLeft = 86381;
   private burnLeft = 71 * 3600 + 59 * 60 + 53;
   private lastSec = 0;
+  /** the secret room's door: only once the room is found (a key, or ?secret) */
+  private door: HomeDoor | null = null;
+  private doorAt = { x: 0, y: 0, k: 1 };
+  private layoutStop: (() => void) | null = null;
 
   async prepare(): Promise<void> {
     if (!this.built) this.build();
@@ -180,9 +185,13 @@ class Home implements Scene {
       if (!sp || !sp.tap()) return;
       this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
     });
-    this.stops.push(onLayout((l) => this.layoutAll(l)));
+    this.layoutStop = onLayout((l) => this.layoutAll(l));
     this.layoutAll(layout());
-    onWallet(() => this.syncNumbers(true));
+    onWallet(() => {
+      this.syncNumbers(true);
+      this.maybeDoor();
+    });
+    this.maybeDoor();
     this.syncNumbers(false);
   }
 
@@ -623,6 +632,9 @@ class Home implements Scene {
     // the ribbon's cloth starts 14 px below its own origin (room for the waves)
     this.ribbon.position.set(cx - (362 * 0.74 * k) / 2, comp(0, -10).y - 14 * 0.74 * k);
     this.ribbon.scale.set(0.74 * k);
+    const dp = comp(43.5, 396);
+    this.doorAt = { x: dp.x, y: dp.y, k };
+    this.placeDoor();
     const bp = comp(250 + 68, 404 + 41);
     this.badge.position.set(bp.x, bp.y);
     this.badge.scale.set(k);
@@ -692,6 +704,11 @@ class Home implements Scene {
     this.heroHalo.alpha = 1 - 0.28 * (0.5 - 0.5 * Math.cos((t / 3.6) * Math.PI * 2));
     this.heroHalo.scale.set((this.heroHalo.texture.width ? this.heroHalo.width / this.heroHalo.texture.width : 1) * 1);
     this.ribbon.update(t);
+    if (this.door) {
+      this.door.alpha = 1 - q;
+      this.door.visible = q < 0.99;
+      if (this.door.visible) this.door.update(t);
+    }
     this.ribbon.rotation = ((1.4 * Math.PI) / 180) * Math.sin((t / 4) * Math.PI * 2);
     if (this.ui.visible) for (const a of this.homeAnims) a.fn(t);
     if (this.ui.visible) for (const s of this.sheens) s.tick(now);
@@ -920,6 +937,63 @@ class Home implements Scene {
     if (act === "again") void this.spin();
   }
 
+  // ------------------------------------------------------------------ the secret room's door
+  private maybeDoor(): void {
+    const w = getWallet();
+    if (this.door) {
+      this.door.keys = w.keys;
+      return;
+    }
+    let found = dev("secret") !== null || w.keys > 0;
+    try {
+      found ||= localStorage.getItem("lbRoom.found") === "1";
+    } catch {
+      /* storage off: only keys count */
+    }
+    if (!found || this.doorLoading) return;
+    this.doorLoading = true;
+    void acquire("room", "home").then(() => {
+      try {
+        localStorage.setItem("lbRoom.found", "1");
+      } catch {
+        /* fine */
+      }
+      const d = new HomeDoor(() => void this.openDoor());
+      this.door = d;
+      d.keys = getWallet().keys;
+      this.root.addChildAt(d, this.root.getChildIndex(this.heroTap) + 1);
+      this.placeDoor();
+      gsap.from(d.scale, { x: 0, y: 0, duration: 0.5, delay: 0.4, ease: "back.out(2.4)" });
+    });
+  }
+  private doorLoading = false;
+
+  private placeDoor(): void {
+    const d = this.door;
+    if (!d) return;
+    d.position.set(this.doorAt.x, this.doorAt.y);
+    d.baseY = this.doorAt.y;
+    d.scale.set(this.doorAt.k);
+  }
+
+  private async openDoor(): Promise<void> {
+    const d = this.door;
+    if (!d || this.busy || this.mode !== "home") return;
+    if (getWallet().keys <= 0) {
+      haptic("error");
+      d.knock();
+      void openNoKey();
+      return;
+    }
+    this.busy = true;
+    try {
+      await d.flight(this.L.width, this.L.height);
+      await go("room");
+    } finally {
+      this.busy = false;
+    }
+  }
+
   leave(): void {
     for (const s of this.stops) s();
     this.stops = [];
@@ -927,6 +1001,7 @@ class Home implements Scene {
 
   dispose(): void {
     this.leave();
+    this.layoutStop?.();
     this.loops.forEach((l) => l.kill());
     this.wheel.dispose();
     this.root.destroy({ children: true });

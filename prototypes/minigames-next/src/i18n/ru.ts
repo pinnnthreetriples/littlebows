@@ -169,6 +169,12 @@ export const ru = {
   "offer.soon": "Здесь откроется бот с покупкой видео",
   "offer.left": "Осталось {time}",
   "pay.tries": "Попыток сейчас",
+  "room.cost": "1 ключ = 1 вращение",
+  "chest.kept": "ОСТАВЛЕНО",
+  "chest.count": "{n, plural, one {# ВИДЕО} few {# ВИДЕО} many {# ВИДЕО} other {# ВИДЕО}}",
+  "chest.tipTitle": "ПРОДАЙ ВИДЕО",
+  "chest.tipBody": "получишь ключ за каждое видео",
+  "chest.netError": "Нет связи. Попробуй ещё раз",
 } as const;
 
 export type Messages = { [K in keyof typeof ru]: string };
