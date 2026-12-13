@@ -1,0 +1,235 @@
+// The design lab (lab.html): every token and every component of the games in one place, live, in any language,
+// quality and width. A change in design/ shows up here first. It uses the same boot as the game (one Pixi app).
+// Top bar: language (ru/en/de/ar — Arabic flips to right-to-left), quality, column width, "tokens" panel.
+import { Container, Graphics } from "pixi.js";
+import { installCss, loadFonts } from "../design/css";
+import { ease, grid, palette, quality as QT, space, time, touch, type, type ColorName, type Quality, type TypeRole } from "../design/tokens";
+import { sticker as STICKERS, ribbonTone, type RibbonTone, type StickerName } from "../design/catalog";
+import { initViewport, setRtl, layout, onLayout } from "../core/viewport";
+import { initialQuality, setQuality, current as currentQuality } from "../core/quality";
+import { app, createApp, layers } from "../core/app";
+import { onFrame } from "../core/loop";
+import { acquire, initAssets } from "../core/assets";
+import { isRtl, pickLang, setLang, t as tr, currentLang } from "../services/i18n";
+import { Sticker } from "../ui/pixi/sticker";
+import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
+import { LampButton } from "../ui/pixi/lampButton";
+import { Ribbon } from "../ui/pixi/ribbon";
+import { label, pic, pressable } from "../ui/pixi/kit";
+import { shine, live, glint } from "../ui/pixi/letters";
+import { Backdrop } from "../ui/pixi/backdrop";
+import { Emitter, sparks, confetti, firework } from "../fx/particles";
+
+const params = new URLSearchParams(location.search);
+const W = Math.max(320, Math.min(560, Number(params.get("w")) || 390));
+
+function bar(): void {
+  const ui = document.getElementById("ui")!;
+  const b = document.createElement("div");
+  b.style.cssText = "position:fixed;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:rgb(var(--rgb-ink6) / .85);font:600 12px var(--ff-text);color:var(--c-white);z-index:5";
+  const btn = (text: string, on: boolean, go: () => void) => {
+    const e = document.createElement("button");
+    e.textContent = text;
+    e.style.cssText = `min-height:32px;padding:0 10px;border-radius:16px;border:1px solid var(--c-gold5);background:${on ? "var(--c-gold5)" : "transparent"};color:${on ? "var(--c-ink6)" : "var(--c-white)"};font:inherit;cursor:pointer`;
+    e.onclick = go;
+    b.appendChild(e);
+  };
+  const go = (k: string, v: string) => {
+    params.set(k, v);
+    location.search = params.toString();
+  };
+  for (const l of ["ru", "en", "de", "ar"] as const) btn(l, currentLang() === l, () => go("lang", l));
+  for (const q of Object.keys(QT) as Quality[]) btn(q, currentQuality() === q, () => { setQuality(q); bar.refresh(); });
+  for (const w of [320, 360, 390, 430]) btn(`${w}`, W === w, () => go("w", String(w)));
+  btn("tokens", false, () => tokens.toggle());
+  ui.appendChild(b);
+  bar.refresh = () => { ui.removeChild(b); bar(); };
+}
+bar.refresh = () => {};
+
+const tokens = {
+  el: null as HTMLElement | null,
+  toggle() {
+    if (this.el) {
+      this.el.remove();
+      this.el = null;
+      return;
+    }
+    const d = document.createElement("div");
+    d.style.cssText = "position:fixed;inset:52px 8px 8px 8px;overflow:auto;padding:12px;border-radius:16px;background:var(--c-white);color:var(--c-ink6);font:500 13px var(--ff-text);z-index:6";
+    const sw = Object.keys(palette).map((k) => `<div style="display:inline-flex;flex-direction:column;align-items:center;width:64px;margin:4px"><div style="width:44px;height:44px;border-radius:12px;background:var(--c-${k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())});box-shadow:0 1px 3px #0004"></div><span style="font-size:11px">${k}</span></div>`).join("");
+    const ty = (Object.keys(type) as TypeRole[]).map((k) => {
+      const r = type[k];
+      return `<div style="font-family:var(--ff-${k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())});font-size:${r.size}px;line-height:${r.line}px;font-weight:${r.weight}">${k} · ${r.size}/${r.line} · ${tr("home.wheel")}</div>`;
+    }).join("");
+    const sp = Object.entries(space).map(([k, v]) => `<div style="display:flex;align-items:center;gap:8px"><span style="width:40px">${k}</span><div style="height:12px;width:${v}px;background:var(--c-violet9)"></div><span>${v}px</span></div>`).join("");
+    const ti = Object.entries(time).map(([k, v]) => `<div>${k}: ${Math.round(v * 1000)} ms</div>`).join("");
+    const ea = Object.entries(ease).map(([k, v]) => `<div>${k}: ${v}</div>`).join("");
+    d.innerHTML = `<h3>Цвета</h3>${sw}<h3>Текст</h3>${ty}<h3>Отступы (шаг сетки ${grid.step}, поля ${grid.margin}, промежуток ${grid.gutter}, касание ≥ ${touch.min})</h3>${sp}<h3>Время</h3>${ti}<h3>Плавность</h3>${ea}`;
+    document.getElementById("ui")!.appendChild(d);
+    this.el = d;
+  },
+};
+
+/** One section of the board: a caption, then the things flowing left to right, wrapping inside the column. */
+function row(board: Container, y: number, caption: string, items: Container[], gap = 16, _h = 0): number {
+  const cap = label(caption, "caption", "gold3", { wrap: W - 32 });
+  cap.position.set(16, y + 12);
+  board.addChild(cap);
+  let x = 16, top = y + 30, lineH = 0;
+  for (const it of items) {
+    const b = it.getLocalBounds();
+    if (x > 16 && x + b.width > W - 16) {
+      x = 16;
+      top += lineH + gap;
+      lineH = 0;
+    }
+    it.position.set(x - b.minX, top - b.minY);
+    board.addChild(it);
+    x += b.width + gap;
+    lineH = Math.max(lineH, b.height);
+  }
+  return top + lineH + 8;
+}
+
+async function main(): Promise<void> {
+  installCss();
+  await setLang(pickLang(params.get("lang") ?? "ru"));
+  initViewport();
+  setRtl(isRtl());
+  const q = (params.get("q") as Quality) ?? initialQuality();
+  await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
+  setQuality(q);
+  await initAssets();
+  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab")]);
+  bar();
+
+  const scene = new Container({ label: "lab" });
+  layers.scene.addChild(scene);
+  const bd = new Backdrop();
+  scene.addChild(bd);
+  const board = new Container({ label: "board" });
+  scene.addChild(board);
+  const anims: ((t: number) => void)[] = [];
+  const sheens: Sheen[] = [];
+
+  let y = 96;
+  // stickers: every style, with letters and the glow twin
+  const styles = Object.keys(STICKERS) as StickerName[];
+  const st = styles.map((s) => {
+    const k = new Sticker({ text: s === "num" ? "10" : tr("home.wheel").split(" ")[0], style: s, tone: { size: Math.min(28, STICKERS[s].size) }, letters: true, hot: true });
+    shine(k, { delay: 1, rest: 3 });
+    return k;
+  });
+  y = row(board, y, "Sticker · " + styles.join(" · "), st, 14, 56);
+  const lv = new Sticker({ text: tr("wheel.turbo"), style: "gold", tone: { size: 30 }, letters: true, hot: true });
+  live(lv);
+  const gl = new Sticker({ text: tr("win.jackpot"), style: "price", tone: { size: 26 }, letters: true, hot: true });
+  anims.push((t) => { if (t % 3 < 0.02) glint(gl); });
+  y = row(board, y, "Буквы: live · glint", [lv, gl], 24, 56);
+
+  // frames
+  const cap = capsule(160, 40);
+  const pn = panel(160, 90);
+  const jg = jelly(120, 36, "green"), jo = jelly(120, 36, "gold"), jp = jelly(120, 36, "pink");
+  for (const f of [cap, pn]) {
+    const s = new Sheen(160, f === cap ? 40 : 90, 4, 0.5);
+    f.addChild(s);
+    sheens.push(s);
+  }
+  y = row(board, y, "Рамки: capsule · panel · jelly green/gold/pink", [cap, pn, jg, jo, jp], 12, 100);
+
+  // buttons and their states
+  const b1 = new LampButton(tr("win.open"), Math.min(260, W - 40), { onTap: () => fx(b1) });
+  const b2 = new LampButton(tr("win.again"), Math.min(260, W - 40), { violet: true, onTap: () => fx(b2) });
+  const b3 = new LampButton(tr("win.open"), Math.min(260, W - 40));
+  b3.alpha = 0.5; // disabled look
+  y = row(board, y, "Кнопки: обычная · фиолетовая · выключена (жми — искры)", [b1, b2, b3], 12, 210);
+  anims.push((t) => { b1.update(t); b2.update(t); b3.update(t); });
+
+  // ribbons: every tone
+  const tones = Object.keys(ribbonTone) as RibbonTone[];
+  const rbs = tones.map((tn) => {
+    const r = new Ribbon(tn === "empty" ? tr("win.missTitle") : tr("home.wheel"), tn);
+    r.scale.set(Math.min(1, (W - 32) / 380));
+    r.update(0);
+    anims.push((t) => r.update(t));
+    return r;
+  });
+  for (const r of rbs) y = row(board, y, "Лента · " + r.tone, [r], 0, 120);
+
+  // labels in every role
+  const roles = (Object.keys(type) as TypeRole[]).filter((r) => type[r].size <= 32);
+  y = row(board, y, "Текст по ролям", roles.map((r) => label(`${r} ${tr("home.offerSub")}`, r, "white" as ColorName)), 8, roles.length * 24 + 40);
+
+  // pictures
+  const pics = (["rd_green", "bt_on", "tk_body", "ch_box", "pt_tag", "ic_video", "fx_star"] as const).map((n) => {
+    const p = pic(n, 56);
+    pressable(p, () => fx(p));
+    return p;
+  });
+  y = row(board, y, "Картинки (жми — конфетти)", pics, 12, 80);
+
+  // particles
+  const back = new Emitter(true);
+  const front = new Emitter(false);
+  scene.addChild(back, front);
+  function fx(c: Container): void {
+    const b = c.getBounds();
+    const p = board.toLocal({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    sparks(back, p.x + board.x, p.y + board.y, 18);
+    firework(back, p.x + board.x, p.y + board.y, 14);
+    confetti(front, layout().width, p.y + board.y - 60, 20);
+  }
+  const height = y + 40;
+
+  // grid overlay: 4 columns, margins, gutter
+  const gridG = new Graphics();
+  scene.addChild(gridG);
+  const drawGrid = () => {
+    const m = W < 360 ? grid.marginNarrow : grid.margin;
+    const col = (W - m * 2 - grid.gutter * 3) / 4;
+    gridG.clear();
+    for (let i = 0; i < 4; i++) gridG.rect(m + i * (col + grid.gutter), 0, col, layout().height).fill({ color: palette.cyan1, alpha: 0.05 });
+  };
+
+  // layout: the board is a column W wide in the middle; drag or wheel scrolls it
+  let scroll = 0;
+  const place = () => {
+    const l = layout();
+    const x0 = Math.max(0, (l.width - W) / 2);
+    bd.resize(l.width, l.height, l.width / 2, l.height / 2);
+    board.x = x0;
+    gridG.x = x0;
+    scroll = Math.min(0, Math.max(scroll, l.height - height));
+    board.y = scroll;
+    drawGrid();
+  };
+  onLayout(place);
+  place();
+  addEventListener("wheel", (e) => { scroll -= e.deltaY; place(); }, { passive: true });
+  let dragY: number | null = null;
+  app.canvas.addEventListener("pointerdown", (e) => { dragY = e.clientY; });
+  addEventListener("pointermove", (e) => {
+    if (dragY === null) return;
+    scroll += e.clientY - dragY;
+    dragY = e.clientY;
+    place();
+  });
+  addEventListener("pointerup", () => { dragY = null; });
+
+  onFrame((dt, now) => {
+    const t = now / 1000;
+    bd.update(t);
+    for (const a of anims) a(t);
+    for (const s of sheens) s.tick(now);
+    back.step(dt);
+    front.step(dt);
+  });
+  document.documentElement.classList.add("ready");
+}
+
+main().catch((e) => {
+  console.error(e);
+  document.body.dataset.error = String(e?.message ?? e);
+});

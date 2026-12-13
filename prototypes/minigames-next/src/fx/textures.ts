@@ -52,9 +52,9 @@ export function rays(key: string, color: ColorName, alpha: number, on = 6, perio
     }
     c.globalCompositeOperation = "destination-in";
     const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
-    g.addColorStop(0, "rgba(0,0,0,1)");
-    g.addColorStop(0.1, "rgba(0,0,0,1)");
-    g.addColorStop(1, "rgba(0,0,0,0)");
+    g.addColorStop(0, rgba("black", 1));
+    g.addColorStop(0.1, rgba("black", 1));
+    g.addColorStop(1, rgba("black", 0));
     c.fillStyle = g;
     c.fillRect(-r, -r, size, size);
   });
@@ -63,17 +63,17 @@ export function rays(key: string, color: ColorName, alpha: number, on = 6, perio
 /** A light band to sweep over buttons and capsules (white, soft edges, already slanted). */
 export const band = () => make("band", 96, 128, (c) => {
   const g = c.createLinearGradient(0, 0, 96, 0);
-  g.addColorStop(0, "rgba(255,255,255,0)");
-  g.addColorStop(0.48, "rgba(255,255,255,.8)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
+  g.addColorStop(0, rgba("white", 0));
+  g.addColorStop(0.48, rgba("white", 0.8));
+  g.addColorStop(1, rgba("white", 0));
   c.fillStyle = g;
   c.fillRect(0, 0, 96, 128);
   c.globalCompositeOperation = "destination-in";
   const v = c.createLinearGradient(0, 0, 0, 128);
-  v.addColorStop(0, "rgba(0,0,0,0)");
-  v.addColorStop(0.2, "rgba(0,0,0,1)");
-  v.addColorStop(0.8, "rgba(0,0,0,1)");
-  v.addColorStop(1, "rgba(0,0,0,0)");
+  v.addColorStop(0, rgba("black", 0));
+  v.addColorStop(0.2, rgba("black", 1));
+  v.addColorStop(0.8, rgba("black", 1));
+  v.addColorStop(1, rgba("black", 0));
   c.fillStyle = v;
   c.fillRect(0, 0, 96, 128);
 });
@@ -96,10 +96,10 @@ export const beam = () => make("beam", 128, 256, (c) => {
   c.fill();
   c.globalCompositeOperation = "destination-in";
   const v = c.createLinearGradient(0, h, 0, 0);
-  v.addColorStop(0, "rgba(0,0,0,0)");
-  v.addColorStop(0.18, "rgba(0,0,0,1)");
-  v.addColorStop(0.86, "rgba(0,0,0,1)");
-  v.addColorStop(1, "rgba(0,0,0,0)");
+  v.addColorStop(0, rgba("black", 0));
+  v.addColorStop(0.18, rgba("black", 1));
+  v.addColorStop(0.86, rgba("black", 1));
+  v.addColorStop(1, rgba("black", 0));
   c.fillStyle = v;
   c.fillRect(0, 0, w, h);
 });

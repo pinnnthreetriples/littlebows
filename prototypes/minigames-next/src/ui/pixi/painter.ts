@@ -2,58 +2,30 @@
 // soft shadow into one shared runtime atlas, so all prizes on screen draw in one batch. A Painter is an immediate-mode
 // "put this part here" API over pooled sprites: the old rig code ports line by line, each part moves on its own.
 // Normal parts and glowing (additive) twins go to two containers, so a wheel of prizes is two batches, not twenty.
-import { CanvasSource, Container, Matrix, Rectangle, Sprite, Texture } from "pixi.js";
+import { Container, Matrix, Sprite, type Texture } from "pixi.js";
+import { ATLAS_RES, atlasPiece } from "./atlas";
 import type { ArtName } from "../../design/art";
 import { rgba } from "../../design/tokens";
 import { tex } from "../../core/assets";
 
 export interface Part { tex: Texture; w: number; h: number; ax: number; ay: number }
 const M = 9;
-const DPR = 2;
 
-/** Bakes parts (art name, drawn width in CSS px) into one canvas texture. */
+/** Bakes parts (art name, drawn width in CSS px), each with its soft shadow, into the shared atlas. */
 export function bakeParts<K extends string>(list: Record<K, [ArtName, number]>): Record<K, Part> {
-  const items = (Object.entries(list) as [K, [ArtName, number]][]).map(([k, [name, w]]) => {
+  const out = {} as Record<K, Part>;
+  for (const [k, [name, w]] of Object.entries(list) as [K, [ArtName, number]][]) {
     const t = tex(name);
     const h = (w * t.frame.height) / t.frame.width;
-    return { k, t, w, h, W: Math.ceil((w + M * 2) * DPR), H: Math.ceil((h + M * 2) * DPR) };
-  });
-  // shelf packing, width 2048
-  const MAX = 2048;
-  let x = 0, y = 0, row = 0;
-  const pos: { x: number; y: number }[] = [];
-  for (const it of items) {
-    if (x + it.W > MAX) {
-      x = 0;
-      y += row + 2;
-      row = 0;
-    }
-    pos.push({ x, y });
-    x += it.W + 2;
-    row = Math.max(row, it.H);
+    const piece = atlasPiece(w + M * 2, h + M * 2, (c) => {
+      // shadows are not scaled by the transform: give them in device pixels
+      c.shadowColor = rgba("ink5", 0.5);
+      c.shadowBlur = 5 * ATLAS_RES;
+      c.shadowOffsetY = 3.5 * ATLAS_RES;
+      blit(c, name, M, M, w, h);
+    });
+    out[k] = { tex: piece, w, h, ax: 0, ay: 0 };
   }
-  const cv = document.createElement("canvas");
-  cv.width = MAX;
-  cv.height = y + row;
-  const c = cv.getContext("2d")!;
-  c.imageSmoothingQuality = "high";
-  items.forEach((it, i) => {
-    const src = it.t.source;
-    const r = src.resolution;
-    const f = it.t.frame;
-    c.save();
-    c.shadowColor = rgba("ink5", 0.5);
-    c.shadowBlur = 5 * DPR;
-    c.shadowOffsetY = 3.5 * DPR;
-    c.drawImage(src.resource as CanvasImageSource, f.x * r, f.y * r, f.width * r, f.height * r, pos[i].x + M * DPR, pos[i].y + M * DPR, it.w * DPR, it.h * DPR);
-    c.restore();
-  });
-  const source = new CanvasSource({ resource: cv, resolution: DPR, autoGenerateMipmaps: true });
-  const out = {} as Record<K, Part>;
-  items.forEach((it, i) => {
-    const frame = new Rectangle(pos[i].x / DPR, pos[i].y / DPR, it.W / DPR, it.H / DPR);
-    out[it.k] = { tex: new Texture({ source, frame }), w: it.w, h: it.h, ax: 0, ay: 0 };
-  });
   return out;
 }
 
@@ -148,40 +120,16 @@ export function blit(c: CanvasRenderingContext2D, name: ArtName, x: number, y: n
   c.drawImage(t.source.resource as CanvasImageSource, f.x * r, f.y * r, f.width * r, f.height * r, x, y, w, h);
 }
 
-/** Bakes canvas-drawn pieces (numbers, labels) into one texture, like bakeParts. `draw` paints in CSS px at (0,0)..(w,h). */
+/** Bakes canvas-drawn pieces (numbers, labels) into the shared atlas, like bakeParts. `draw` paints in CSS px at (0,0)..(w,h). */
 export function bakeDrawn<K extends string>(list: Record<K, { w: number; h: number; draw: (c: CanvasRenderingContext2D) => void }>): Record<K, Part> {
-  const keys = Object.keys(list) as K[];
-  const MAX = 2048;
-  let x = 0, y = 0, row = 0;
-  const pos: { x: number; y: number; W: number; H: number }[] = [];
-  for (const k of keys) {
-    const W = Math.ceil((list[k].w + M * 2) * DPR), H = Math.ceil((list[k].h + M * 2) * DPR);
-    if (x + W > MAX) {
-      x = 0;
-      y += row + 2;
-      row = 0;
-    }
-    pos.push({ x, y, W, H });
-    x += W + 2;
-    row = Math.max(row, H);
-  }
-  const cv = document.createElement("canvas");
-  cv.width = MAX;
-  cv.height = Math.max(1, y + row);
-  const c = cv.getContext("2d")!;
-  keys.forEach((k, i) => {
-    c.save();
-    c.translate(pos[i].x, pos[i].y);
-    c.scale(DPR, DPR);
-    c.translate(M, M);
-    list[k].draw(c);
-    c.restore();
-  });
-  const source = new CanvasSource({ resource: cv, resolution: DPR, autoGenerateMipmaps: true });
   const out = {} as Record<K, Part>;
-  keys.forEach((k, i) => {
-    const p = pos[i];
-    out[k] = { tex: new Texture({ source, frame: new Rectangle(p.x / DPR, p.y / DPR, p.W / DPR, p.H / DPR) }), w: list[k].w, h: list[k].h, ax: 0, ay: 0 };
-  });
+  for (const k of Object.keys(list) as K[]) {
+    const it = list[k];
+    const piece = atlasPiece(it.w + M * 2, it.h + M * 2, (c) => {
+      c.translate(M, M);
+      it.draw(c);
+    });
+    out[k] = { tex: piece, w: it.w, h: it.h, ax: 0, ay: 0 };
+  }
   return out;
 }

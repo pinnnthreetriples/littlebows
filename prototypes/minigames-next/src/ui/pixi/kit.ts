@@ -1,10 +1,10 @@
 // Small building blocks every Pixi screen uses: a picture at a width, press feedback (SPEC §5: .96 in 80 ms, back in
 // 140 ms, a light haptic), plain text in a type role.
 import gsap from "gsap";
-import { Container, Sprite, Text, type ContainerChild } from "pixi.js";
+import { BitmapFontManager, BitmapText, Container, Sprite, Text, type ContainerChild } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ease, palette, time, touch, type as T, type ColorName, type TypeRole } from "../../design/tokens";
-import { pixiFamilies } from "../../design/fonts";
+import { pixiFamilies, type FontSlot } from "../../design/fonts";
 import { tex } from "../../core/assets";
 import { haptic } from "../../core/telegram";
 
@@ -16,27 +16,72 @@ export function pic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
   return s;
 }
 
-/** Plain text in a type role (DOM-like text: names, lines, captions). */
-export function label(text: string, role: TypeRole, color: ColorName, opts: { align?: "left" | "center" | "right"; wrap?: number; upper?: boolean; track?: number; shadow?: ColorName } = {}): Text {
-  const r = T[role];
-  const t = new Text({
-    text: opts.upper ? text.toUpperCase() : text,
-    style: {
-      fontFamily: pixiFamilies(r.family),
-      fontSize: r.size,
+type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; upper?: boolean; track?: number; shadow?: ColorName; family?: FontSlot; size?: number };
+
+// One font page per family+weight for every label in the game (letters drawn white, coloured by tint), so labels of
+// any colour batch together with the art. Arabic needs joined letters: it stays canvas text.
+// letters are drawn once at 100 px and scaled down, so one device pixel per glyph pixel is plenty
+BitmapFontManager.defaultOptions.resolution = 1;
+BitmapFontManager.defaultOptions.padding = 6;
+const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
+
+/** Plain text in a type role (DOM-like text: names, lines, captions). Origin: vertical middle, `align` horizontally. */
+export class Label extends Container {
+  private main!: BitmapText | Text;
+  private under: BitmapText | Text | null = null;
+  private value = "";
+  constructor(text: string, private role: TypeRole, private color: ColorName, private opts: LabelOpts = {}) {
+    super({ label: "label" });
+    this.text = text;
+  }
+  get text(): string {
+    return this.value;
+  }
+  set text(v: string) {
+    if (this.opts.upper) v = v.toUpperCase();
+    if (v === this.value && this.main) return;
+    this.value = v;
+    const rtl = RTL_RE.test(v);
+    if (!this.main || rtl !== this.main instanceof Text) this.make(rtl);
+    this.main.text = v;
+    if (this.under) this.under.text = v;
+  }
+  /** width of the letters (CSS px) */
+  get textWidth(): number {
+    return this.main.width;
+  }
+  private make(rtl: boolean): void {
+    this.main?.destroy();
+    this.under?.destroy();
+    const r = T[this.role];
+    const o = this.opts;
+    const style = {
+      fontFamily: pixiFamilies(o.family ?? (r.family as FontSlot)),
+      fontSize: o.size ?? r.size,
       fontWeight: String(r.weight) as "800",
-      lineHeight: r.line,
-      fill: palette[color],
-      align: opts.align ?? "left",
-      letterSpacing: opts.track ?? 0,
-      wordWrap: !!opts.wrap,
-      wordWrapWidth: opts.wrap ?? 0,
-      dropShadow: opts.shadow ? { color: palette[opts.shadow], alpha: 1, blur: 0, distance: 1, angle: Math.PI / 2 } : undefined,
-    },
-    resolution: Math.min(2, devicePixelRatio || 1) * 1.25,
-  });
-  t.anchor.set(opts.align === "center" ? 0.5 : opts.align === "right" ? 1 : 0, 0.5);
-  return t;
+      lineHeight: o.size ? o.size * (r.line / r.size) : r.line,
+      fill: rtl ? palette[this.color] : palette.white,
+      align: o.align ?? "left",
+      letterSpacing: o.track ?? 0,
+      wordWrap: !!o.wrap,
+      wordWrapWidth: o.wrap ?? 0,
+    } as const;
+    const mk = (fill: number): BitmapText | Text => {
+      const t = rtl ? new Text({ text: "", style: { ...style, fill }, resolution: Math.min(2, devicePixelRatio || 1) * 1.25 }) : new BitmapText({ text: "", style });
+      if (!rtl) t.tint = fill;
+      t.anchor.set(o.align === "center" ? 0.5 : o.align === "right" ? 1 : 0, 0.5);
+      return t;
+    };
+    this.under = o.shadow ? mk(palette[o.shadow]) : null;
+    if (this.under) this.under.y = 1;
+    this.main = mk(palette[this.color]);
+    if (this.under) this.addChild(this.under);
+    this.addChild(this.main);
+  }
+}
+
+export function label(text: string, role: TypeRole, color: ColorName, opts: LabelOpts = {}): Label {
+  return new Label(text, role, color, opts);
 }
 
 /** Makes a container a button: hit area at least 48×48, press scale and haptic, tap → fn. */

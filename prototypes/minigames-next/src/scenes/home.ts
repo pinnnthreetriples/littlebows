@@ -3,7 +3,7 @@
 //   home: top bar, winners ticker, the hero (halo, wheel, ribbon, ticket), the discount bar, the two game cards.
 //   game: burst glow and rays behind the wheel, the wheel at its game place, the КРУТИТЬ dome, the wallet capsules.
 import gsap from "gsap";
-import { Container, Graphics, Sprite, Text } from "pixi.js";
+import { Container, Graphics, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { pushOverlay, popOverlay } from "../core/nav";
 import { app } from "../core/app";
@@ -12,14 +12,16 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, user } from "../core/telegram";
 import { acquire, preload, tex, upload } from "../core/assets";
-import { ease, palette, time } from "../design/tokens";
+import { ease, hex, palette, rgba, time } from "../design/tokens";
 import { iconOf, prizeOf } from "../design/catalog";
 import { halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
 import { clamp01, lerp, smooth } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
-import { label, pic, pressable } from "../ui/pixi/kit";
+import { label, pic, pressable, type Label } from "../ui/pixi/kit";
+import { atlasPiece } from "../ui/pixi/atlas";
+import { blit } from "../ui/pixi/painter";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
@@ -33,6 +35,32 @@ import { WinWindow } from "../games/wheel/win";
 import { toast } from "../ui/dom/toast";
 
 type Mode = "home" | "game";
+
+// A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked once per size
+// (instead of a mask and a translucent band on top every frame).
+const cardCache = new Map<string, ReturnType<typeof atlasPiece>>();
+function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<typeof atlasPiece> {
+  const key = `${art}:${Math.round(w)}x${Math.round(h)}`;
+  let t = cardCache.get(key);
+  if (t) return t;
+  t = atlasPiece(w, h, (c) => {
+    c.beginPath();
+    c.roundRect(0, 0, w, h, 12);
+    c.clip();
+    const src = tex(art);
+    const s = Math.max((w + 16) / src.width, (h + 16) / src.height);
+    const pw = src.width * s, phh = src.height * s;
+    blit(c, art, w / 2 - pw / 2, (h + 16) * 0.3 - 8 - phh * 0.3, pw, phh);
+    const g = c.createLinearGradient(0, h - 52, 0, h);
+    g.addColorStop(0, rgba("ink5", 0));
+    g.addColorStop(0.35, rgba("ink5", 0.6));
+    g.addColorStop(1, rgba("ink5", 0.75));
+    c.fillStyle = g;
+    c.fillRect(0, h - 52, w, 52);
+  });
+  cardCache.set(key, t);
+  return t;
+}
 const HOME_K = 0.39;
 
 export function homeScene(): Scene {
@@ -51,6 +79,10 @@ class Home implements Scene {
   private vig = new Sprite();
   // home parts
   private ui = new Container({ label: "homeUI" });
+  /** every additive bit of the home UI (sheens, lit lamps, glowing letters) draws here, after the UI, in one batch */
+  private uiGlow = new RenderLayer();
+  private tickLampsOn: Sprite[] = [];
+  private under = { v: 1 };
   private top = new Container({ label: "top" });
   private tick = new Container({ label: "ticker" });
   private offer = new Container({ label: "offer" });
@@ -78,7 +110,7 @@ class Home implements Scene {
   // numbers
   private starsNum!: Sticker;
   private triesNum!: Sticker;
-  private burnText!: Text;
+  private burnText!: Label;
   private offerTime!: Sticker;
   private mode: Mode = "home";
   private q = { k: 0 }; // 0 home … 1 game placement
@@ -89,7 +121,6 @@ class Home implements Scene {
   private sheens: Sheen[] = [];
   private tickRun = new Container({ label: "tickRun" });
   private tickW = 0;
-  private tickMask = new Graphics();
   private built = false;
   private L!: Layout;
   private homePlace = { x: 0, y: 0, s: 1 };
@@ -131,7 +162,8 @@ class Home implements Scene {
     this.buildGames();
     this.buildGame();
     this.ui.addChild(this.tick, this.offer, this.games, this.top);
-    this.root.addChild(this.bd, this.burst, this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.vig, this.gameUI, this.fx, this.winLayer);
+    this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
+    this.root.addChild(this.bd, this.burst, this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow, this.vig, this.gameUI, this.fx, this.winLayer);
     this.stops.push(onLayout((l) => this.layoutAll(l)));
     this.layoutAll(layout());
     onWallet(() => this.syncNumbers(true));
@@ -150,12 +182,23 @@ class Home implements Scene {
       ringG.moveTo(0, 0).arc(0, 0, 20, a0, a1 + 0.02).lineTo(0, 0).fill(c);
     }
     ringS.addChild(ringG);
-    const ph = new Graphics().circle(0, 0, 17).fill(palette.violet9).circle(0, -3, 6.5).fill(palette.violet2).ellipse(0, 11, 11, 7).fill(palette.violet2);
-    const phMask = new Graphics().circle(0, 0, 17).fill(palette.white);
-    ph.mask = phMask;
+    // the photo place: a silhouette baked once (a mask would cost three extra draw calls every frame)
+    const ph = new Sprite(atlasPiece(34, 34, (c) => {
+      c.beginPath();
+      c.arc(17, 17, 17, 0, Math.PI * 2);
+      c.clip();
+      c.fillStyle = hex("violet9");
+      c.fillRect(0, 0, 34, 34);
+      c.fillStyle = hex("violet2");
+      c.beginPath();
+      c.arc(17, 14, 6.5, 0, Math.PI * 2);
+      c.ellipse(17, 28, 11, 7, 0, 0, Math.PI * 2);
+      c.fill();
+    }));
+    ph.anchor.set(0.5);
     const star = pic("rb_star", 18);
     star.position.set(13, 14);
-    av.addChild(ringS, ph, phMask, star);
+    av.addChild(ringS, ph, star);
     this.homeAnims.push({ el: av, fn: (t) => {
       ringS.rotation = (t / 6) * Math.PI * 2;
       const u = Math.sin((t / 3.6) * Math.PI * 2);
@@ -167,7 +210,7 @@ class Home implements Scene {
     pressable(av, () => toast(tr("home.profile")), { hit: { x: -20, y: -20, w: 40, h: 40 } });
     av.label = "avatar";
     // title
-    const title = new Sticker({ text: tr("home.title"), style: "gold", tone: { size: 24, sw: 4, depth: 3 }, letters: true, hot: true, anchor: 0 });
+    const title = new Sticker({ text: tr("home.title"), style: "gold", tone: { size: 24, sw: 4, depth: 3 }, letters: true, hot: true, layer: this.uiGlow, anchor: 0 });
     title.label = "title";
     this.loops.push(shine(title, { delay: 2, rest: 5, each: 0.05, lift: 2.5 }));
     // stars chip
@@ -176,9 +219,7 @@ class Home implements Scene {
     const sStar = pic("rb_star", 34);
     this.starsNum = new Sticker({ text: "0", style: "gold", tone: { size: 19, sw: 3.5, depth: 3 } });
     const burn = new Container({ label: "burn" });
-    this.burnText = label("00:00:00", "small", "gold3");
-    this.burnText.style.fontFamily = ["Unbounded", "Cairo", "sans-serif"];
-    this.burnText.style.fontSize = 12;
+    this.burnText = label("00:00:00", "small", "gold3", { family: "display", size: 12 });
     const bw = this.burnText.width + 30;
     const bg = new Graphics().roundRect(-bw / 2, -10, bw, 20, 10).fill(palette.red8).stroke({ color: palette.gold6, width: 1.5 });
     const flame = pic("sw_flame", 11);
@@ -270,19 +311,20 @@ class Home implements Scene {
       off.label = on.label = side ? "lampR" : "lampL";
       lamps.push(off, on);
     }
-    this.tickMask = new Graphics();
-    this.tickRun.mask = this.tickMask;
-    this.tick.addChild(cap, this.tickRun, this.tickMask, ...lamps);
+    this.tick.addChild(cap, this.tickRun, ...lamps);
+    this.tickLampsOn = [lamps[1], lamps[3]];
     this.homeAnims.push({ el: this.tick, fn: (t) => {
       const w = (this.tick.children[0] as Container).width;
       const run = this.tickRun;
       run.x = 18 - ((t / time.turn1) * this.tickW) % this.tickW;
-      for (const e of run.children) {
-        const gx = run.x + e.x + (e as Container).width / 2;
-        const u = gx / w;
-        e.alpha = u < 0.01 || u > 0.99 ? 0 : u < 0.15 ? smooth(0.01, 0.15, u) : u > 0.85 ? 1 - smooth(0.85, 0.99, u) : 1;
-        e.visible = e.alpha > 0.01;
-      }
+      // no mask: each piece (icon, name, prize) fades out before it leaves the band between the end lamps
+      for (const e of run.children)
+        for (const p of e.children) {
+          const l = run.x + e.x + p.x - (p === e.children[0] ? 0 : 0), r = l + (p as Container).width;
+          const room = Math.min(l - 20, w - 20 - r);
+          p.alpha = room <= -8 ? 0 : smooth(-8, 18, room);
+          p.visible = p.alpha > 0.01;
+        }
       const ph = (tt: number) => 0.5 + 0.5 * Math.cos((tt / 1.6) * Math.PI * 2);
       lamps[1].alpha = ph(t);
       lamps[3].alpha = ph(t + 0.7);
@@ -364,7 +406,7 @@ class Home implements Scene {
     const pct = pic("pt_pct", 22);
     pct.position.set(0, 30);
     tag.addChild(tagBody, ringP, pct);
-    const l1 = new Sticker({ text: tr("home.offerTitle", { pct: 50 }), style: "gold", tone: { size: 15, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true });
+    const l1 = new Sticker({ text: tr("home.offerTitle", { pct: 50 }), style: "gold", tone: { size: 15, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true, layer: this.uiGlow });
     this.loops.push(shine(l1, { delay: 1.6, rest: 4.2, each: 0.05, lift: 2 }));
     const l2 = label(tr("home.offerSub"), "small", "gold3", { upper: true, track: 0.4, shadow: "violet16" });
     const watch = new Container({ label: "watch" });
@@ -400,12 +442,10 @@ class Home implements Scene {
       const c = new Container({ label: art });
       const fr = panel(173, 122, 20);
       fr.label = "frame";
-      const pic0 = new Sprite(tex(art));
-      pic0.anchor.set(0.5, 0.3);
-      const m = new Graphics();
-      pic0.mask = m;
+      const pic0 = new Sprite();
+      pic0.label = art;
       const shade = new Graphics();
-      const nm = new Sticker({ text: name, style: "name", tone: { size: 15, sw: 2, depth: 2 }, letters: true, hot: true });
+      const nm = new Sticker({ text: name, style: "name", tone: { size: 15, sw: 2, depth: 2 }, letters: true, hot: true, layer: this.uiGlow });
       this.loops.push(shine(nm, { delay: 3 + k * 2.3, rest: 6, each: 0.08, lift: 2 }));
       const badge = new Container({ label: "badge" });
       if (k === 0) {
@@ -422,8 +462,8 @@ class Home implements Scene {
         badge.addChild(cp, clock, tt);
       }
       badge.scale.set(0.82);
-      c.addChild(fr, pic0, m, shade, nm, badge);
-      (c as Container & { p?: unknown }).p = { fr, pic0, m, shade, nm, badge };
+      c.addChild(fr, pic0, shade, nm, badge);
+      (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, badge };
       pressable(c, () => toast(tr("home.soon")), { scale: 0.97 });
       this.homeAnims.push({ el: c, fn: (t) => {
         c.pivot.y = 1.5 - 1.5 * Math.cos(((t + k * 2.2) / 4) * Math.PI * 2);
@@ -512,8 +552,7 @@ class Home implements Scene {
       const cap = this.tick.children[0] as ReturnType<typeof capsule>;
       cap.resize(colW, 36);
       this.tickRun.y = 18;
-      this.tickMask.clear().rect(14, 0, colW - 28, 36).fill(palette.white);
-      const [, , , lo, lon, ro, ron] = this.tick.children as Sprite[];
+      const [, , lo, lon, ro, ron] = this.tick.children as Sprite[];
       lo.position.set(-6 + 9, 18);
       lon.position.copyFrom(lo.position);
       ro.position.set(colW + 6 - 9, 18);
@@ -525,25 +564,19 @@ class Home implements Scene {
     const gw = (colW - 12) / 2;
     const gy = bottom - gh;
     this.games.children.forEach((c, i) => {
-      const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; m: Graphics; shade: Graphics; nm: Sticker; badge: Container } };
+      const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; shade: Graphics; nm: Sticker; badge: Container } };
       card.position.set(x0 + i * (gw + 12), gy);
       const p = card.p;
       p.fr.resize(gw, gh);
-      const s = Math.max((gw + 16) / p.pic0.texture.width, (gh + 16) / p.pic0.texture.height);
-      p.pic0.scale.set(s);
-      p.pic0.position.set(gw / 2, (gh + 16) * 0.3 - 8);
-      p.m.clear().roundRect(8, 8, gw - 16, gh - 16, 12).fill(palette.white);
-      p.m.position.set(-8, -8);
-      p.m.clear().roundRect(0, 0, gw, gh, 12).fill(palette.white);
-      p.shade.clear().rect(0, gh - 46, gw, 46).fill({ color: palette.ink5, alpha: 0.6 });
-      p.shade.mask = null;
+      p.pic0.texture = cardArt(p.pic0.label as "dice_sq" | "mines_sq", gw, gh);
+      p.shade.clear();
       p.nm.setFit(gw - 8);
       p.nm.position.set(gw / 2, gh - 14);
       p.badge.position.set(gw - (p.badge.width) + 6, -6);
     });
     const oy = gy - 12 - 60;
     this.offer.position.set(x0, oy);
-    const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Text; watch: Container; chev: Container } }).parts;
+    const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Label; watch: Container; chev: Container } }).parts;
     (this.offer.children[0] as ReturnType<typeof capsule>).resize(colW, 60);
     op.tag.position.set(30, 8);
     op.l1.setFit(colW - 200);
@@ -643,7 +676,11 @@ class Home implements Scene {
     if (this.ui.visible) for (const a of this.homeAnims) a.fn(t);
     if (this.ui.visible) for (const s of this.sheens) s.tick(now);
     // game life
-    this.burst.alpha = q;
+    // under an open win window the dark cover hides these anyway: switching them off keeps the full-screen layers in budget
+    this.burst.alpha = q * this.under.v;
+    this.burst.visible = this.burst.alpha > 0.01;
+    this.bd.rays.alpha = 0.55 * this.under.v;
+    this.bd.rays.visible = this.under.v > 0.01;
     this.burst.y = this.stageFit.y + (278 + (1 - clamp01(z)) * 52) * gs;
     this.burstRays[0].rotation = (t / 40) * Math.PI * 2;
     this.burstRays[1].rotation = 0.157 - (t / 64) * Math.PI * 2;
@@ -821,11 +858,13 @@ class Home implements Scene {
     this.winLayer.addChild(win.dark, win.root);
     gsap.to(this.wheel.root, { alpha: 0.3, duration: 0.5, ease: ease.wave, delay: 0.2 });
     this.gameUI.alpha = 0;
+    gsap.to(this.under, { v: 0, duration: 0.5, delay: 0.3, overwrite: true });
     if (r) applyWin(r);
     const act = await win.result;
     win.dispose();
     this.win = null;
     gsap.to(this.wheel.root, { alpha: 1, duration: 0.4 });
+    gsap.to(this.under, { v: 1, duration: 0.4, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);
     gsap.to(this.gameUI, { alpha: 1, duration: 0.3 });
     if (act === "again") void this.spin();

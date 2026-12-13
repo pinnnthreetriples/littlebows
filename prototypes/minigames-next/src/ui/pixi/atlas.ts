@@ -1,0 +1,120 @@
+// One runtime atlas for everything the game draws by code once: prize parts with their shadows, hub and pointer parts,
+// sector numbers, glows and ray fans, static sticker labels, baked card art. Few big canvas pages instead of dozens of
+// small textures, so the renderer keeps them in one batch (a batch holds at most 16 texture sources).
+// Pages are uploaded once per frame at most, only when something new was drawn into them.
+import { CanvasSource, Rectangle, Texture } from "pixi.js";
+import { onFrame } from "../../core/loop";
+
+const SIZE = 1024;
+const GAP = 2;
+/** device pixels per CSS px inside the atlas */
+export const ATLAS_RES = 2;
+
+interface Seg { x: number; y: number; w: number }
+interface Page { cv: HTMLCanvasElement; c: CanvasRenderingContext2D; source: CanvasSource; sky: Seg[]; dirty: boolean }
+const pages: Page[] = [];
+let hooked = false;
+let used = 0;
+const sizes: string[] = [];
+
+function newPage(): Page {
+  const cv = document.createElement("canvas");
+  cv.width = SIZE;
+  cv.height = SIZE;
+  const c = cv.getContext("2d")!;
+  c.imageSmoothingQuality = "high";
+  const p: Page = { cv, c, source: new CanvasSource({ resource: cv, resolution: ATLAS_RES, autoGenerateMipmaps: true }), sky: [{ x: 0, y: 0, w: SIZE }], dirty: false };
+  pages.push(p);
+  if (!hooked) {
+    hooked = true;
+    onFrame(() => {
+      for (const pg of pages)
+        if (pg.dirty) {
+          pg.dirty = false;
+          pg.source.update();
+        }
+    });
+  }
+  return p;
+}
+
+// skyline packing (bottom-left): a piece goes where its top edge ends lowest; the skyline is the page's filled outline
+function fit(p: Page, W: number, H: number): { i: number; x: number; y: number } | null {
+  let best: { i: number; x: number; y: number } | null = null;
+  for (let i = 0; i < p.sky.length; i++) {
+    const x = p.sky[i].x;
+    if (x + W > SIZE) break;
+    let y = 0, left = W, j = i;
+    while (left > 0) {
+      y = Math.max(y, p.sky[j].y);
+      left -= p.sky[j].w;
+      j++;
+    }
+    if (y + H <= SIZE && (!best || y < best.y)) best = { i, x, y };
+  }
+  return best;
+}
+function put(p: Page, at: { i: number; x: number; y: number }, W: number, H: number): void {
+  const seg = { x: at.x, y: at.y + H, w: W };
+  const sky = p.sky;
+  sky.splice(at.i, 0, seg);
+  // trim the segments now under the new one
+  const end = seg.x + seg.w;
+  for (let j = at.i + 1; j < sky.length; ) {
+    const s = sky[j];
+    if (s.x >= end) break;
+    const cut = end - s.x;
+    if (cut >= s.w) sky.splice(j, 1);
+    else {
+      s.x += cut;
+      s.w -= cut;
+      break;
+    }
+  }
+  // merge neighbours of equal height
+  for (let j = 0; j < sky.length - 1; )
+    if (sky[j].y === sky[j + 1].y) {
+      sky[j].w += sky[j + 1].w;
+      sky.splice(j + 1, 1);
+    } else j++;
+}
+function place(W0: number, H0: number): { p: Page; x: number; y: number } {
+  if (W0 > SIZE || H0 > SIZE) throw new Error(`atlas piece too big ${W0}×${H0}`);
+  const W = Math.min(SIZE, W0 + GAP), H = Math.min(SIZE, H0 + GAP);
+  for (const p of pages) {
+    const at = fit(p, W, H);
+    if (at) {
+      put(p, at, W, H);
+      return { p, x: at.x, y: at.y };
+    }
+  }
+  const p = newPage();
+  const at = fit(p, W, H)!;
+  put(p, at, W, H);
+  return { p, x: at.x, y: at.y };
+}
+
+/** Whether a piece w×h (CSS px) fits on an atlas page. */
+export const atlasFits = (w: number, h: number): boolean => w * ATLAS_RES <= SIZE && h * ATLAS_RES <= SIZE;
+
+/** Draws a piece w×h (CSS px) into the atlas; `paint` gets a context in CSS px with (0,0) at the piece's corner. */
+export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void): Texture {
+  const W = Math.max(1, Math.ceil(w * ATLAS_RES)), H = Math.max(1, Math.ceil(h * ATLAS_RES));
+  const { p, x, y } = place(W, H);
+  used += W * H;
+  if (import.meta.env.DEV) sizes.push(`${W}x${H}@${pages.indexOf(p)}`);
+  const c = p.c;
+  c.save();
+  c.beginPath();
+  c.rect(x, y, W, H);
+  c.clip();
+  c.translate(x, y);
+  c.scale(ATLAS_RES, ATLAS_RES);
+  paint(c);
+  c.restore();
+  p.dirty = true;
+  return new Texture({ source: p.source, frame: new Rectangle(x / ATLAS_RES, y / ATLAS_RES, W / ATLAS_RES, H / ATLAS_RES) });
+}
+
+/** How many pages (texture sources) the atlas uses, and their GPU size. */
+export const atlasStats = (): { pages: number; mib: number; fill: number; sizes: string[] } => ({ pages: pages.length, mib: (pages.length * SIZE * SIZE * 4 * 1.33) / 1048576, fill: used / Math.max(1, pages.length * SIZE * SIZE), sizes });

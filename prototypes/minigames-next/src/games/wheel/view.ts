@@ -14,6 +14,20 @@ import { beam as beamTex, halo as haloTex, sheen as sheenTex, tensionBeam } from
 import { approach, clamp01, mod, outBack, smooth } from "../../fx/curves";
 import { bakeDrawn, bakeParts, blit, Painter, type Part } from "../../ui/pixi/painter";
 import { drawRig, rigParts } from "./rigs";
+import { atlasPiece } from "../../ui/pixi/atlas";
+import type { ArtName } from "../../design/art";
+
+// A sector's light is a soft glow of its glass: a small copy in the shared atlas is enough, and then the big sector
+// art never has to live on the GPU (it is only drawn into the disc once).
+const lights = new Map<ArtName, Texture>();
+function lightOf(name: ArtName): Texture {
+  let t = lights.get(name);
+  if (!t) {
+    t = atlasPiece(96, 200, (c) => blit(c, name, 0, 0, 96, 200));
+    lights.set(name, t);
+  }
+  return t;
+}
 import { BSTEP, geometry, HUBK, LAMPS, NUM_POP, POINTER_Y, RB, RO, RS, type Geo } from "./geometry";
 
 export type WheelMode = "idle" | "spin" | "win";
@@ -123,7 +137,7 @@ export class WheelView {
     // ---- lights over the glass (additive): beam-called glow per sector, sheens, idle beams
     const cols = sectorColors(g.n);
     for (let i = 0; i < g.n; i++) {
-      const s = new Sprite(tex(sectorArt[cols[i]]));
+      const s = new Sprite(lightOf(sectorArt[cols[i]]));
       s.blendMode = "add";
       s.anchor.set(0.5, 1);
       s.width = g.sw;
@@ -168,7 +182,8 @@ export class WheelView {
     this.halo.width = this.halo.height = 340;
     // ---- rim: shade ring + six segments + 30 unlit lamps, one texture
     const rh = RO + 34;
-    this.rim.texture = bakeCanvas(rh * 2, res, (c) => {
+    // the rim is mostly gold rings and bulbs: a little less sharp than the glass is invisible and saves 3 MiB
+    this.rim.texture = bakeCanvas(rh * 2, res * 0.875, (c) => {
       c.translate(rh, rh);
       const shade = c.createRadialGradient(0, 0, RO - 84, 0, 0, RO + 16);
       for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [RO - 2, 0.72], [RO + 2, 0.4], [RO + 16, 0]])

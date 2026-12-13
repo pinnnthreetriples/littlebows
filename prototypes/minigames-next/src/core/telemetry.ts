@@ -2,7 +2,7 @@
 // five taps in the top-left corner. Playwright reads window.__tele.snapshot() to check the budgets.
 import { Container, type Application, type Renderer, type WebGLRenderer } from "pixi.js";
 import { setProbe } from "./loop";
-import { z } from "../design/tokens";
+import { hex, rgba, z } from "../design/tokens";
 
 const N = 1200; // ~20 s of frames
 const frameGap = new Float32Array(N);
@@ -109,10 +109,11 @@ function scanFullscreen(app: Application): void {
 }
 
 function measureTextures(r: Renderer): void {
-  const sys = (r as unknown as { texture?: { managedTextures?: { pixelWidth: number; pixelHeight: number }[] } }).texture;
+  const sys = (r as unknown as { texture?: { managedTextures?: { pixelWidth: number; pixelHeight: number; autoGenerateMipmaps?: boolean }[] } }).texture;
   const list = sys?.managedTextures ?? [];
   let b = 0;
-  for (const s of list) if (s) b += s.pixelWidth * s.pixelHeight * 4;
+  // mip levels add a third
+  for (const s of list) if (s) b += s.pixelWidth * s.pixelHeight * 4 * (s.autoGenerateMipmaps ? 4 / 3 : 1);
   texBytes = b;
 }
 
@@ -120,7 +121,7 @@ let panel: HTMLDivElement | null = null;
 function showPanel(): void {
   if (panel) return;
   panel = document.createElement("div");
-  panel.style.cssText = `position:fixed;left:4px;top:calc(4px + env(safe-area-inset-top));z-index:${z.tele};pointer-events:none;font:11px/1.35 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.72);padding:6px 8px;border-radius:6px;white-space:pre`;
+  panel.style.cssText = `position:fixed;left:4px;top:calc(4px + env(safe-area-inset-top));z-index:${z.tele};pointer-events:none;font:11px/1.35 ui-monospace,monospace;color:${hex("white")};background:${rgba("black", 0.72)};padding:6px 8px;border-radius:6px;white-space:pre`;
   document.body.appendChild(panel);
 }
 export function togglePanel(): void {

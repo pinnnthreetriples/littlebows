@@ -2,10 +2,16 @@
 // texture per label (cells for letters, a second row for the glowing "hot" twin), so a label is one batch and every
 // script works (Cyrillic, Latin, Arabic with joined letters). Latin/Cyrillic can be split into one sprite per letter
 // for the stamp/glint/live letter motions; Arabic stays one piece (its letters join).
-import { CanvasSource, Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { CanvasSource, Container, Rectangle, Sprite, Texture, type RenderLayer } from "pixi.js";
 import { sticker as STYLES, type StickerName, type StickerStyle } from "../../design/catalog";
 import { hex, rgba, type ColorName } from "../../design/tokens";
 import { fonts } from "../../design/fonts";
+import { atlasFits, atlasPiece } from "./atlas";
+
+// labels that keep their text live in the shared atlas (one batch with the art); a label whose text keeps changing
+// (timers, count-ups) gets its own small canvas after a few changes, so the atlas does not fill with old values
+const shared = new Map<string, Texture>();
+const LIVE_AFTER = 2;
 
 const RTL_RE = /[֐-ࣿיִ-ﻼ]/;
 export const isRtlText = (s: string): boolean => RTL_RE.test(s);
@@ -25,6 +31,8 @@ export interface StickerOpts {
   hot?: boolean;
   /** horizontal anchor 0..1 (0.5 = centred) */
   anchor?: number;
+  /** a layer that draws all glowing twins of a screen together (so they do not split the screen's batches) */
+  layer?: RenderLayer;
 }
 
 let measureCtx: CanvasRenderingContext2D | null = null;
@@ -59,7 +67,7 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
     c.strokeStyle = hex("gold3");
     c.strokeText(text, x, by);
     c.shadowBlur = 0;
-    c.fillStyle = "#fff";
+    c.fillStyle = hex("white");
     c.fillText(text, x, by);
     c.restore();
     return;
@@ -96,6 +104,7 @@ export class Sticker extends Container {
   textWidth = 0;
   textHeight = 0;
   private source: CanvasSource | null = null;
+  private changes = 0;
   private textures: Texture[] = [];
 
   constructor(opts: StickerOpts) {
@@ -110,6 +119,7 @@ export class Sticker extends Container {
   set text(v: string) {
     if (v === this.opts.text) return;
     this.opts = { ...this.opts, text: v };
+    this.changes++;
     this.build();
   }
   setFit(fit: number): void {
@@ -135,30 +145,47 @@ export class Sticker extends Container {
     const widths = cells.map((ch) => Math.ceil(measure(ch, s.size, split ? 0 : s.track)) + pad * 2);
     const W = widths.reduce((a, b) => a + b, 0);
     const rows = this.opts.hot ? 2 : 1;
-    const dpr = DPR();
-    const cv = document.createElement("canvas");
-    cv.width = Math.max(1, Math.ceil(W * dpr));
-    cv.height = Math.ceil(h * rows * dpr);
-    const c = cv.getContext("2d")!;
-    c.scale(dpr, dpr);
-    let cx = 0;
-    for (let i = 0; i < cells.length; i++) {
-      if (cells[i].trim()) {
-        const x = rtl ? cx + widths[i] - pad : cx + pad;
-        paint(c, cells[i], s, x, by, false, rtl);
-        if (rows === 2) paint(c, cells[i], s, x, by + h, true, rtl);
+    const draw = (c: CanvasRenderingContext2D) => {
+      let x0 = 0;
+      for (let i = 0; i < cells.length; i++) {
+        if (cells[i].trim()) {
+          const x = rtl ? x0 + widths[i] - pad : x0 + pad;
+          paint(c, cells[i], s, x, by, false, rtl);
+          if (rows === 2) paint(c, cells[i], s, x, by + h, true, rtl);
+        }
+        x0 += widths[i];
       }
-      cx += widths[i];
+    };
+    let src: CanvasSource;
+    let ox = 0, oy = 0;
+    if (this.changes < LIVE_AFTER && atlasFits(W, h * rows)) {
+      const key = `${text}|${JSON.stringify(s)}|${split}|${rows}`;
+      let piece = shared.get(key);
+      if (!piece) {
+        piece = atlasPiece(W, h * rows, draw);
+        shared.set(key, piece);
+      }
+      src = piece.source as CanvasSource;
+      ox = piece.frame.x;
+      oy = piece.frame.y;
+    } else {
+      const dpr = DPR();
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.ceil(W * dpr));
+      cv.height = Math.ceil(h * rows * dpr);
+      const c = cv.getContext("2d")!;
+      c.scale(dpr, dpr);
+      draw(c);
+      src = this.source = new CanvasSource({ resource: cv, resolution: dpr });
     }
-    this.source = new CanvasSource({ resource: cv, resolution: dpr });
+    let cx = 0;
     const total = measure(text, s.size, s.track);
     const yMid = h / 2 - (by - s.size * 0.38);
-    cx = 0;
     const hots: Sprite[] = [];
     for (let i = 0; i < cells.length; i++) {
       const w = widths[i];
       if (cells[i].trim()) {
-        const t = new Texture({ source: this.source, frame: new Rectangle(cx, 0, w, h) });
+        const t = new Texture({ source: src, frame: new Rectangle(ox + cx, oy, w, h) });
         this.textures.push(t);
         const sp = new Sprite(t);
         sp.anchor.set(split ? 0.5 : anchor, 0.5);
@@ -170,7 +197,7 @@ export class Sticker extends Container {
         this.parts.push(sp);
         this.addChild(sp);
         if (rows === 2) {
-          const ht = new Texture({ source: this.source, frame: new Rectangle(cx, h, w, h) });
+          const ht = new Texture({ source: src, frame: new Rectangle(ox + cx, oy + h, w, h) });
           this.textures.push(ht);
           const hs = new Sprite(ht);
           hs.anchor.copyFrom(sp.anchor);
@@ -184,6 +211,7 @@ export class Sticker extends Container {
       cx += w;
     }
     for (const hs of hots) this.addChild(hs);
+    if (hots.length && this.opts.layer) this.opts.layer.attach(...hots);
     this.hots = hots;
     this.textWidth = total;
     this.textHeight = s.size;
@@ -204,6 +232,7 @@ export class Sticker extends Container {
   }
 
   private clear(): void {
+    if (this.hots.length && this.opts.layer) this.opts.layer.detach(...this.hots);
     this.removeChildren();
     for (const p of [...this.parts, ...this.hots]) p.destroy();
     for (const t of this.textures) t.destroy(false);

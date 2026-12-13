@@ -19,6 +19,7 @@ const trash = path.join(root, "trash", "assets-" + Date.now());
 // a fresh raw folder each time (old ones go to trash/, nothing is deleted)
 for (const d of [raw, out, path.join(root, ".assetpack")]) if (fs.existsSync(d)) { fs.mkdirSync(trash, { recursive: true }); fs.renameSync(d, path.join(trash, path.basename(d))); }
 
+const FRAMES = new Set(["bt_frame", "button2", "bt_glass", "gl_pink", "gl_gold", "panel", "rb_band"]);
 let n = 0;
 for (const [name, def] of Object.entries(art)) {
   const base = def.src.replace(/\.(webp|jpg|png)$/, "");
@@ -31,7 +32,10 @@ for (const [name, def] of Object.entries(art)) {
   const k = Math.min(1, want / long);
   const w = Math.round(m.width * k), h = Math.round(m.height * k);
   const isJpg = !def.atlas && /\.jpg$/.test(def.src);
-  const dir = def.atlas ? path.join(raw, `${def.bundle}{m}`, `${def.bundle}{tps}`) : path.join(raw, `${def.bundle}{m}`);
+  // the big 9-slice frames get their own small atlas: the packer gives every page of an atlas the size of the first
+  // one, so three frames spilling onto a second page used to cost a whole 2048 page (15 MiB on the GPU)
+  const sheet = def.bundle === "core" && FRAMES.has(name) ? "frames" : def.bundle;
+  const dir = def.atlas ? path.join(raw, `${def.bundle}{m}`, `${sheet}{tps}`) : path.join(raw, `${def.bundle}{m}`);
   fs.mkdirSync(dir, { recursive: true });
   const outFile = path.join(dir, `${name}.${isJpg ? "jpg" : "png"}`);
   let p = img.resize(w, h, { kernel: "lanczos3" });

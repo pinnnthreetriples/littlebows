@@ -6,6 +6,7 @@ import { boot as tgBoot, userLanguage } from "./core/telegram";
 import { initViewport, setRtl } from "./core/viewport";
 import { initialQuality, startAdaptive } from "./core/quality";
 import { app, createApp } from "./core/app";
+import { atlasStats } from "./ui/pixi/atlas";
 import { acquire, initAssets } from "./core/assets";
 import { register, root } from "./core/nav";
 import { isRtl, pickLang, setLang } from "./services/i18n";
@@ -21,7 +22,7 @@ async function main(): Promise<void> {
   setRtl(isRtl());
   const q = initialQuality();
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
-  if (import.meta.env.DEV) (globalThis as { __PIXI_APP__?: unknown }).__PIXI_APP__ = app;
+  if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
   await initAssets();
   await Promise.all([acquire("core", "app"), acquire("wheel", "app"), acquire("home", "home"), load()]);
   register(homeScene());
