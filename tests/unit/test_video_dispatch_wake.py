@@ -55,6 +55,27 @@ async def test_a_delivery_waiting_for_its_time_goes_when_due(filedb, monkeypatch
         await close(stop, task, transport)
 
 
+async def test_a_delivery_due_between_two_looks_is_not_slept_over(filedb, monkeypatch) -> None:
+    monkeypatch.setattr(video_dispatch, "LOOK_AGAIN", PATIENCE * 2)
+    await prepare(filedb, [1])
+    await _due_in(filedb, timedelta(hours=1))
+    original = video_dispatch._items
+
+    async def due_right_after(maker, limit):
+        ids = await original(maker, limit)
+        if not ids:  # it falls due after the look found nothing, before the sleep is measured
+            await _due_in(filedb, timedelta(0))
+        return ids
+
+    monkeypatch.setattr(video_dispatch, "_items", due_right_after)
+    transport = ControlledTelegram(expected=1)
+    stop, task = start(filedb, transport)
+    try:
+        await asyncio.wait_for(transport.reached.wait(), 2)
+    finally:
+        await close(stop, task, transport)
+
+
 async def test_an_empty_queue_is_looked_at_rarely(filedb, monkeypatch) -> None:
     looks = []
     original = video_dispatch._items
