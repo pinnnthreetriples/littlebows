@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from datetime import datetime
 
 from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -44,10 +45,10 @@ async def _deliver(bot: Bot, maker: async_sessionmaker, item_id: int) -> None:
         )
 
 
-async def _idle_for(maker: async_sessionmaker) -> float:
-    """Seconds until a delivery waiting for its time is due, at most LOOK_AGAIN: a queued one,
-    a finished one and a stop wake the loop sooner."""
-    now = utc_now()
+async def _idle_for(maker: async_sessionmaker, now: datetime) -> float:
+    """Seconds until a delivery waiting for its time at `now` (the look that found nothing) is
+    due, at most LOOK_AGAIN: one that fell due since then is looked at at once. A queued one, a
+    finished one and a stop wake the loop sooner."""
     async with maker() as session:
         due = await Uow(session).deliveries.next_due(now)
     if due is None:
@@ -68,8 +69,9 @@ async def _next(maker: async_sessionmaker) -> tuple[list[int], float]:
     """The item to admit now, and how long to wait before the next look."""
     try:
         # Admit one request per tick; HTTP completion never holds up a free worker.
+        looked = utc_now()
         ids = await _items(maker, 1)
-        return ids, NEXT_ITEM if ids else await _idle_for(maker)
+        return ids, NEXT_ITEM if ids else await _idle_for(maker, looked)
     except Exception:
         logger.exception("Video dispatch failed; retrying from the database")
         return [], NEXT_ITEM * 10
