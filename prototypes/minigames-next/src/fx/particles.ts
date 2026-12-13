@@ -85,7 +85,10 @@ export class Emitter extends Container {
   }
 }
 
-const many = (n: number) => Math.max(1, Math.round(n * settings().particles));
+let boost = 1;
+/** The effects lab's "how many coins" knob: multiplies every recipe's count (1 in the game). */
+export const setParticleBoost = (k: number): void => void (boost = k);
+const many = (n: number) => Math.max(1, Math.round(n * settings().particles * boost));
 
 /** Sparks from a point: glints and stars thrown in all directions. */
 export function sparks(e: Emitter, x: number, y: number, n = 10, power = 1): void {

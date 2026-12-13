@@ -9,7 +9,7 @@ export default defineConfig({
     outDir: "dist",
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 1200,
-    rollupOptions: { input: { main: "index.html", lab: "lab.html" } },
+    rollupOptions: { input: { main: "index.html", lab: "lab.html", fx: "fx.html" } },
   },
   // the asset build swaps these folders; a watcher holding them would block it on Windows
   server: { host: "127.0.0.1", port: 5180, strictPort: true, watch: { ignored: ["**/raw-assets/**", "**/trash/**", "**/.assetpack/**"] } },

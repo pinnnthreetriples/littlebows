@@ -331,6 +331,11 @@ export class WinWindow {
     }
   }
 
+  /** the entrance timeline (the effects lab plays it faster, slower or scrubs it) */
+  get timeline(): gsap.core.Timeline {
+    return this.tl;
+  }
+
   update(dt: number, t: number): void {
     this.t0 = t / 1000;
     const tt = this.t0;
