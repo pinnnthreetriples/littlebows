@@ -1,0 +1,36 @@
+// Boot: tokens → fonts → language → viewport → quality → the one Pixi app → pictures → data → the home scene.
+// Everything after this is scene changes inside this page; nothing ever reloads it.
+import { installCss, loadFonts } from "./design/css";
+import { hex, role } from "./design/tokens";
+import { boot as tgBoot, userLanguage } from "./core/telegram";
+import { initViewport, setRtl } from "./core/viewport";
+import { initialQuality, startAdaptive } from "./core/quality";
+import { app, createApp } from "./core/app";
+import { acquire, initAssets } from "./core/assets";
+import { register, root } from "./core/nav";
+import { isRtl, pickLang, setLang } from "./services/i18n";
+import { load } from "./services/game";
+import { homeScene } from "./scenes/home";
+
+async function main(): Promise<void> {
+  installCss();
+  tgBoot(hex(role.pageBg));
+  const params = new URLSearchParams(location.search);
+  await setLang(pickLang(params.get("lang") ?? userLanguage()));
+  initViewport();
+  setRtl(isRtl());
+  const q = initialQuality();
+  await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
+  if (import.meta.env.DEV) (globalThis as { __PIXI_APP__?: unknown }).__PIXI_APP__ = app;
+  await initAssets();
+  await Promise.all([acquire("core", "app"), acquire("wheel", "app"), acquire("home", "home"), load()]);
+  register(homeScene());
+  await root("home");
+  startAdaptive(q);
+  document.documentElement.classList.add("ready");
+}
+
+main().catch((e) => {
+  console.error(e);
+  document.body.dataset.error = String(e?.message ?? e);
+});

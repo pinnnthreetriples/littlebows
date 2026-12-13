@@ -1,0 +1,16 @@
+import { defineConfig } from "vite";
+
+// base "./": the stand serves the build under /proto/<hash>/next/, so every address is relative.
+// target: old Android WebView (Chrome 79) and iOS 14 WKWebView; checked on the owner's Huawei.
+export default defineConfig({
+  base: "./",
+  build: {
+    target: ["chrome79", "safari14"],
+    outDir: "dist",
+    assetsInlineLimit: 0,
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: { input: { main: "index.html", lab: "lab.html" } },
+  },
+  server: { host: "127.0.0.1", port: 5180, strictPort: true },
+  test: { include: ["tests/unit/**/*.test.ts"], environment: "node" },
+} as never);

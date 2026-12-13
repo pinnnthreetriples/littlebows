@@ -1,0 +1,25 @@
+// Motion curves shared by every rig, loop and effect. Pure functions of time: a slow frame moves further, never slower.
+export const TAU = Math.PI * 2;
+export const D2R = Math.PI / 180;
+export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+export const mod = (a: number, n: number): number => ((a % n) + n) % n;
+export const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
+export const smooth = (a: number, b: number, v: number): number => {
+  const u = clamp01((v - a) / (b - a));
+  return u * u * (3 - 2 * u);
+};
+export const outCubic = (u: number): number => 1 - Math.pow(1 - clamp01(u), 3);
+export const inCubic = (u: number): number => Math.pow(clamp01(u), 3);
+export const outQuad = (u: number): number => 1 - (1 - clamp01(u)) ** 2;
+export const outBack = (u: number, c = 1.9): number => {
+  const x = clamp01(u) - 1;
+  return 1 + (c + 1) * x * x * x + c * x * x;
+};
+/** A spring that starts at 1 and rings down to 0. */
+export const ring = (x: number, freq: number, damp: number): number => (x < 0 ? 0 : Math.exp(-x * damp) * Math.cos(x * freq));
+/** 0 → 1 → 0 over u in 0..1. */
+export const bell = (u: number): number => Math.sin(Math.PI * clamp01(u));
+/** A sharp periodic flash: max(0, sin)^power. */
+export const flash = (phase: number, power: number): number => Math.pow(Math.max(0, Math.sin(phase)), power);
+/** Ease toward a target at a rate per second, frame-rate independent. */
+export const approach = (v: number, to: number, rate: number, dt: number): number => v + (to - v) * Math.min(1, rate * dt);

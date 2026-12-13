@@ -1,0 +1,847 @@
+// THE HOME and THE WHEEL GAME are one scene with two modes: the wheel on the home screen is the same wheel that flies
+// in and spins, so entering the game is a camera move, never a page or a scene load (old shell/game.js openWheel).
+//   home: top bar, winners ticker, the hero (halo, wheel, ribbon, ticket), the discount bar, the two game cards.
+//   game: burst glow and rays behind the wheel, the wheel at its game place, the КРУТИТЬ dome, the wallet capsules.
+import gsap from "gsap";
+import { Container, Graphics, Sprite, Text } from "pixi.js";
+import type { Scene } from "../core/nav";
+import { pushOverlay, popOverlay } from "../core/nav";
+import { app } from "../core/app";
+import { onFrame } from "../core/loop";
+import { layout, onLayout } from "../core/viewport";
+import type { Layout } from "../core/layout";
+import { haptic, user } from "../core/telegram";
+import { acquire, preload, tex, upload } from "../core/assets";
+import { ease, palette, time } from "../design/tokens";
+import { iconOf, prizeOf } from "../design/catalog";
+import { halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
+import { clamp01, lerp, smooth } from "../fx/curves";
+import { Emitter, sparks } from "../fx/particles";
+import { Backdrop } from "../ui/pixi/backdrop";
+import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
+import { label, pic, pressable } from "../ui/pixi/kit";
+import { Ribbon } from "../ui/pixi/ribbon";
+import { Sticker } from "../ui/pixi/sticker";
+import { shine } from "../ui/pixi/letters";
+import { num, t as tr, time as hms } from "../services/i18n";
+import { applyWin, getSectors, getWallet, nextSpin, onWallet, spin as askSpin } from "../services/game";
+import { ApiError, dev } from "../services/api";
+import { WheelView } from "../games/wheel/view";
+import { K0 } from "../games/wheel/geometry";
+import { runSpin, settleBack } from "../games/wheel/spin";
+import { WinWindow } from "../games/wheel/win";
+import { toast } from "../ui/dom/toast";
+
+type Mode = "home" | "game";
+const HOME_K = 0.39;
+
+export function homeScene(): Scene {
+  return new Home();
+}
+
+class Home implements Scene {
+  id = "home";
+  budget = "lobby" as const;
+  root = new Container({ label: "home" });
+  private bd = new Backdrop();
+  // game background (burst behind the wheel)
+  private burst = new Container({ label: "burst" });
+  private burstGlow = new Sprite();
+  private burstRays: Sprite[] = [];
+  private vig = new Sprite();
+  // home parts
+  private ui = new Container({ label: "homeUI" });
+  private top = new Container({ label: "top" });
+  private tick = new Container({ label: "ticker" });
+  private offer = new Container({ label: "offer" });
+  private games = new Container({ label: "games" });
+  private hero = new Container({ label: "hero" });
+  private heroHalo = new Sprite();
+  private ribbon!: Ribbon;
+  private badge = new Container({ label: "ticketBadge" });
+  private badgeText!: Sticker;
+  private heroTap = new Container({ label: "heroTap" });
+  // wheel
+  private wheel!: WheelView;
+  private wheelHolder = new Container({ label: "wheelHolder" });
+  // game parts
+  private gameUI = new Container({ label: "gameUI" });
+  private dome = new Container({ label: "dome" });
+  private domeWord!: Sticker;
+  private hud = new Container({ label: "hud" });
+  private hudTries!: Sticker;
+  private hudStars!: Sticker;
+  private fx = new Emitter(true);
+  private stage = new Container({ label: "stage390" });
+  private winLayer = new Container({ label: "winLayer" });
+  private win: WinWindow | null = null;
+  // numbers
+  private starsNum!: Sticker;
+  private triesNum!: Sticker;
+  private burnText!: Text;
+  private offerTime!: Sticker;
+  private mode: Mode = "home";
+  private q = { k: 0 }; // 0 home … 1 game placement
+  private stops: (() => void)[] = [];
+  private loops: gsap.core.Animation[] = [];
+  private homeAnims: { el: Container; fn: (t: number) => void }[] = [];
+  private gameAnims: ((t: number) => void)[] = [];
+  private sheens: Sheen[] = [];
+  private tickRun = new Container({ label: "tickRun" });
+  private tickW = 0;
+  private tickMask = new Graphics();
+  private built = false;
+  private L!: Layout;
+  private homePlace = { x: 0, y: 0, s: 1 };
+  private stageFit = { x: 0, y: 0, s: 1 };
+  private busy = false;
+  private offerLeft = 86381;
+  private burnLeft = 71 * 3600 + 59 * 60 + 53;
+  private lastSec = 0;
+
+  async prepare(): Promise<void> {
+    if (!this.built) this.build();
+  }
+
+  private build(): void {
+    this.built = true;
+    const sectors = getSectors();
+    this.wheel = new WheelView(sectors.map((s) => s.prize), { onTick: (sp) => sp > 0.15 && haptic("tick") });
+    this.wheelHolder.addChild(this.wheel.root);
+    // game background: glow + two ray fans, under the wheel
+    this.burstGlow.texture = haloTex();
+    this.burstGlow.anchor.set(0.5);
+    this.burstGlow.blendMode = "add";
+    for (const [k, a] of [["g1", 0.55], ["g2", 0.3]] as const) {
+      const r = new Sprite(raysTex(k, "gold3", 0.5));
+      r.anchor.set(0.5);
+      r.blendMode = "add";
+      r.alpha = a;
+      this.burstRays.push(r);
+    }
+    this.burst.addChild(this.burstGlow, ...this.burstRays);
+    this.burst.alpha = 0;
+    this.vig.texture = vignette();
+    this.vig.anchor.set(0.5);
+    this.vig.alpha = 0;
+    this.buildTop();
+    this.buildTicker();
+    this.buildHero();
+    this.buildOffer();
+    this.buildGames();
+    this.buildGame();
+    this.ui.addChild(this.tick, this.offer, this.games, this.top);
+    this.root.addChild(this.bd, this.burst, this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.vig, this.gameUI, this.fx, this.winLayer);
+    this.stops.push(onLayout((l) => this.layoutAll(l)));
+    this.layoutAll(layout());
+    onWallet(() => this.syncNumbers(true));
+    this.syncNumbers(false);
+  }
+
+  // ------------------------------------------------------------------ top bar
+  private buildTop(): void {
+    // avatar: turning gold ring, photo (or silhouette), star badge
+    const av = new Container({ label: "avatar" });
+    const ringG = new Graphics();
+    const ringS = new Container();
+    for (let i = 0; i < 24; i++) {
+      const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2;
+      const c = [palette.gold1, palette.gold9, palette.gold5, palette.orange5][i % 4];
+      ringG.moveTo(0, 0).arc(0, 0, 20, a0, a1 + 0.02).lineTo(0, 0).fill(c);
+    }
+    ringS.addChild(ringG);
+    const ph = new Graphics().circle(0, 0, 17).fill(palette.violet9).circle(0, -3, 6.5).fill(palette.violet2).ellipse(0, 11, 11, 7).fill(palette.violet2);
+    const phMask = new Graphics().circle(0, 0, 17).fill(palette.white);
+    ph.mask = phMask;
+    const star = pic("rb_star", 18);
+    star.position.set(13, 14);
+    av.addChild(ringS, ph, phMask, star);
+    this.homeAnims.push({ el: av, fn: (t) => {
+      ringS.rotation = (t / 6) * Math.PI * 2;
+      const u = Math.sin((t / 3.6) * Math.PI * 2);
+      star.rotation = (u * 9 * Math.PI) / 180;
+      star.scale.set((18 / star.texture.width) * (1.02 + 0.06 * u));
+    } });
+    const name = user()?.first_name;
+    if (name) av.accessibleTitle = name;
+    pressable(av, () => toast(tr("home.profile")), { hit: { x: -20, y: -20, w: 40, h: 40 } });
+    av.label = "avatar";
+    // title
+    const title = new Sticker({ text: tr("home.title"), style: "gold", tone: { size: 24, sw: 4, depth: 3 }, letters: true, hot: true, anchor: 0 });
+    title.label = "title";
+    this.loops.push(shine(title, { delay: 2, rest: 5, each: 0.05, lift: 2.5 }));
+    // stars chip
+    const stars = new Container({ label: "starsChip" });
+    const sCap = capsule(96, 48);
+    const sStar = pic("rb_star", 34);
+    this.starsNum = new Sticker({ text: "0", style: "gold", tone: { size: 19, sw: 3.5, depth: 3 } });
+    const burn = new Container({ label: "burn" });
+    this.burnText = label("00:00:00", "small", "gold3");
+    this.burnText.style.fontFamily = ["Unbounded", "Cairo", "sans-serif"];
+    this.burnText.style.fontSize = 12;
+    const bw = this.burnText.width + 30;
+    const bg = new Graphics().roundRect(-bw / 2, -10, bw, 20, 10).fill(palette.red8).stroke({ color: palette.gold6, width: 1.5 });
+    const flame = pic("sw_flame", 11);
+    flame.anchor.set(0.5, 1);
+    flame.position.set(-bw / 2 + 11, 6);
+    this.burnText.x = -bw / 2 + 20;
+    burn.addChild(bg, flame, this.burnText);
+    burn.pivot.set(0, -10);
+    stars.addChild(sCap, sStar, this.starsNum, burn);
+    sStar.position.set(22, 24);
+    this.starsNum.position.set(62, 24);
+    burn.position.set(48, 48 + 2);
+    this.homeAnims.push({ el: stars, fn: (t) => {
+      const u = Math.sin((t / 2.6) * Math.PI * 2);
+      sStar.rotation = (u * 7 * Math.PI) / 180;
+      sStar.scale.set((34 / sStar.texture.width) * (1.05 + 0.05 * u));
+      burn.rotation = ((3 * Math.PI) / 180) * Math.sin((t / 3.2) * Math.PI * 2);
+      const f = Math.sin(t * Math.PI * 2);
+      flame.scale.set((11 / flame.texture.width) * (0.99 + 0.07 * f), (11 / flame.texture.width) * (1 - 0.06 * f));
+    } });
+    pressable(stars, () => toast(tr("home.stars")), { hit: { x: 0, y: 0, w: 96, h: 48 } });
+    // tries chip
+    const tries = new Container({ label: "triesChip" });
+    const tCap = capsule(124, 48);
+    const ticket = new Container();
+    const tk = pic("tk_body", 44);
+    const tkStar = pic("fx_star", 15);
+    tkStar.position.set(-7, -8);
+    ticket.addChild(tk, tkStar);
+    ticket.position.set(30, 24);
+    this.triesNum = new Sticker({ text: "0", style: "gold", tone: { size: 19, sw: 3.5, depth: 3 } });
+    this.triesNum.position.set(68, 24);
+    const plus = new Container({ label: "plus" });
+    const pg = pic("rd_green", 38);
+    const px = pic("tk_cross", 20);
+    plus.addChild(pg, px);
+    plus.position.set(124 - 22, 24);
+    tries.addChild(tCap, ticket, this.triesNum, plus);
+    this.homeAnims.push({ el: tries, fn: (t) => {
+      const u = Math.sin((t / 2.8) * Math.PI * 2);
+      ticket.y = 24 - 1 + u;
+      ticket.rotation = ((-3 - 3 * u) * Math.PI) / 180;
+      const s2 = 0.95 + 0.175 * (0.5 + 0.5 * Math.sin((t / 2.8) * Math.PI * 2));
+      tkStar.scale.set((15 / tkStar.texture.width) * s2);
+      tkStar.rotation = Math.sin((t / 2.8) * Math.PI * 2) * 0.17;
+      pg.scale.set((38 / pg.texture.width) * (1.04 + 0.04 * Math.sin((t / 2.2) * Math.PI * 2)));
+      const k = (t % 5) / 5;
+      px.rotation = Math.PI / 4 + (k < 0.7 ? 0 : (Math.PI / 2) * gsap.parseEase("back.inOut(1.4)")((k - 0.7) / 0.3));
+    } });
+    pressable(tries, () => this.openShop(), { hit: { x: 0, y: 0, w: 124, h: 48 } });
+    this.top.addChild(av, title, stars, tries);
+    for (const c of [sCap, tCap]) {
+      const sh = new Sheen(c.width, 48, 6.4, 2.2, 0.35);
+      c.addChild(sh);
+      this.sheens.push(sh);
+    }
+  }
+
+  // ------------------------------------------------------------------ winners ticker
+  private buildTicker(): void {
+    const cap = capsule(358, 36);
+    cap.label = "cap";
+    const WINS: [string, Parameters<typeof prizeOf>[0]][] = [
+      ["Дима", { videos: 3 }], ["Лера", { discount: 50 }], ["Макс", { videos: 2 }], ["Аня", { tries: 3 }], ["Ира", { videos: 10 }], ["Олег", { videos: 1 }],
+    ];
+    let x = 0;
+    for (let rep = 0; rep < 2; rep++)
+      for (const [who, p] of WINS) {
+        const pr = prizeOf(p);
+        const e = new Container();
+        const ic = pic(iconOf(pr), 26, 0, 0.5);
+        ic.height = 20;
+        ic.scale.x = ic.scale.y;
+        const a = label(`${who} —`, "small", "violet1", { shadow: "ink5" });
+        const b = label(this.prizeWords(pr), "small", "gold6", { shadow: "ink5" });
+        a.x = ic.width + 6;
+        b.x = a.x + a.width + 5;
+        e.addChild(ic, a, b);
+        e.x = x;
+        x += b.x + b.width + 26;
+        this.tickRun.addChild(e);
+      }
+    this.tickW = x / 2;
+    const lamps: Sprite[] = [];
+    for (const side of [0, 1]) {
+      const off = pic("bulb_off", 18);
+      const on = pic("bulb_on", 18);
+      on.blendMode = "add";
+      off.label = on.label = side ? "lampR" : "lampL";
+      lamps.push(off, on);
+    }
+    this.tickMask = new Graphics();
+    this.tickRun.mask = this.tickMask;
+    this.tick.addChild(cap, this.tickRun, this.tickMask, ...lamps);
+    this.homeAnims.push({ el: this.tick, fn: (t) => {
+      const w = (this.tick.children[0] as Container).width;
+      const run = this.tickRun;
+      run.x = 18 - ((t / time.turn1) * this.tickW) % this.tickW;
+      for (const e of run.children) {
+        const gx = run.x + e.x + (e as Container).width / 2;
+        const u = gx / w;
+        e.alpha = u < 0.01 || u > 0.99 ? 0 : u < 0.15 ? smooth(0.01, 0.15, u) : u > 0.85 ? 1 - smooth(0.85, 0.99, u) : 1;
+        e.visible = e.alpha > 0.01;
+      }
+      const ph = (tt: number) => 0.5 + 0.5 * Math.cos((tt / 1.6) * Math.PI * 2);
+      lamps[1].alpha = ph(t);
+      lamps[3].alpha = ph(t + 0.7);
+    } });
+    const sh = new Sheen(358, 36, 7.8, 0.4, 0.3);
+    cap.addChild(sh);
+    this.sheens.push(sh);
+  }
+
+  private prizeWords(p: ReturnType<typeof prizeOf>): string {
+    switch (p.kind) {
+      case "video": return tr("prize.videos", { n: p.n });
+      case "ticket": return tr("prize.tries", { n: p.n });
+      case "discount": return tr("prize.discount", { n: p.n });
+      case "stars": return tr("prize.stars", { n: p.n });
+      default: return tr("prize.empty");
+    }
+  }
+
+  // ------------------------------------------------------------------ hero: halo, ribbon, ticket badge
+  private buildHero(): void {
+    this.heroHalo.texture = haloTex();
+    this.heroHalo.anchor.set(0.5);
+    this.heroHalo.blendMode = "add";
+    this.hero.addChild(this.heroHalo);
+    this.ribbon = new Ribbon(tr("home.wheel"), "legend");
+    this.hero.addChild(this.ribbon);
+    this.loops.push(shine(this.ribbon.title, { delay: 0.8, rest: 3.4, each: 0.05, lift: 3 }));
+    // the free-try ticket stuck on the rim
+    const body = pic("tk_body", 136);
+    const bandS = new Sprite(sheenTex());
+    bandS.anchor.set(0.5);
+    bandS.blendMode = "add";
+    this.badgeText = new Sticker({ text: tr("home.free"), style: "gold", tone: { size: 13, sw: 3, depth: 2 }, fit: 84 });
+    const star = pic("tk_star", 34);
+    star.position.set(-68 + 6, -41 + 2);
+    this.homeAnims.push({ el: this.badge, fn: (t) => {
+      // hop once per 3.6 s
+      const k = (t % 3.6) / 3.6;
+      let rot = -9, ty = 0, sx = 1, sy = 1;
+      if (k < 0.3) rot = lerp(-9, -7, k / 0.3);
+      else if (k < 0.6) rot = lerp(-7, -9, (k - 0.3) / 0.3);
+      else if (k < 0.66) [sx, sy, ty] = [lerp(1, 1.05, (k - 0.6) / 0.06), lerp(1, 0.93, (k - 0.6) / 0.06), lerp(0, 2, (k - 0.6) / 0.06)];
+      else if (k < 0.75) [sx, sy, ty, rot] = [lerp(1.05, 0.98, (k - 0.66) / 0.09), lerp(0.93, 1.04, (k - 0.66) / 0.09), lerp(2, -8, (k - 0.66) / 0.09), lerp(-9, -6, (k - 0.66) / 0.09)];
+      else if (k < 0.85) [sx, sy, ty, rot] = [lerp(0.98, 1.03, (k - 0.75) / 0.1), lerp(1.04, 0.97, (k - 0.75) / 0.1), lerp(-8, 0, (k - 0.75) / 0.1), lerp(-6, -9, (k - 0.75) / 0.1)];
+      else if (k < 0.92) [sx, sy] = [lerp(1.03, 1, (k - 0.85) / 0.07), lerp(0.97, 1, (k - 0.85) / 0.07)];
+      body.parent!.rotation = 0;
+      body.rotation = this.badgeText.rotation = 0;
+      this.badgeInner.rotation = (rot * Math.PI) / 180;
+      this.badgeInner.scale.set(sx, sy);
+      this.badgeInner.y = ty;
+      const pr = k < 0.3 ? lerp(-8, 6, k / 0.3) : k < 0.6 ? lerp(6, -8, (k - 0.3) / 0.3) : k < 0.75 ? lerp(-8, 36, (k - 0.6) / 0.15) : k < 0.86 ? lerp(36, -12, (k - 0.75) / 0.11) : lerp(-12, -8, (k - 0.86) / 0.14);
+      star.rotation = (pr * Math.PI) / 180;
+      const u = ((t % 3.6) / 3.6);
+      bandS.visible = u > 0.62 && u < 0.9;
+      bandS.x = lerp(-90, 90, (u - 0.62) / 0.28);
+      bandS.width = 40;
+      bandS.height = 90;
+      bandS.alpha = 0.5;
+    } });
+    const inner = new Container();
+    inner.addChild(body, bandS, this.badgeText, star);
+    inner.pivot.set(136 * (0.3 - 0.5), 83 * (0.6 - 0.5));
+    inner.position.copyFrom(inner.pivot);
+    this.badgeInner = inner;
+    this.badge.addChild(inner);
+    pressable(this.heroTap, () => this.enterGame());
+  }
+  private badgeInner = new Container();
+
+  // ------------------------------------------------------------------ offer bar
+  private buildOffer(): void {
+    const cap = capsule(358, 60);
+    cap.label = "cap";
+    const tag = new Container({ label: "tag" });
+    const tagBody = pic("pt_tag", 41, 0.5, 0.08);
+    const ringP = pic("pt_ring", 19);
+    ringP.position.set(0, -2);
+    const pct = pic("pt_pct", 22);
+    pct.position.set(0, 30);
+    tag.addChild(tagBody, ringP, pct);
+    const l1 = new Sticker({ text: tr("home.offerTitle", { pct: 50 }), style: "gold", tone: { size: 15, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true });
+    this.loops.push(shine(l1, { delay: 1.6, rest: 4.2, each: 0.05, lift: 2 }));
+    const l2 = label(tr("home.offerSub"), "small", "gold3", { upper: true, track: 0.4, shadow: "violet16" });
+    const watch = new Container({ label: "watch" });
+    const wc = pic("sw_case", 30);
+    const wb = pic("sw_btn", 12);
+    wb.position.set(0, -17);
+    const wh = pic("sw_hand", 4, 0.5, 0.86);
+    wh.position.set(0, 2);
+    watch.addChild(wb, wc, wh);
+    this.offerTime = new Sticker({ text: hms(this.offerLeft), style: "gold", tone: { size: 13, sw: 2.5, depth: 2 }, anchor: 0 });
+    const chev = new Container({ label: "chev" });
+    const cb = pic("bt_on", 30);
+    const arrow = new Graphics().moveTo(-4, -6).lineTo(3, 0).lineTo(-4, 6).stroke({ color: palette.orange8, width: 3, cap: "round", join: "round" });
+    chev.addChild(cb, arrow);
+    this.offer.addChild(cap, tag, l1, l2, watch, this.offerTime, chev);
+    this.homeAnims.push({ el: this.offer, fn: (t) => {
+      tag.rotation = ((7 * Math.PI) / 180) * Math.sin((t / 2.6) * Math.PI * 2);
+      pct.scale.set((22 / pct.texture.width) * (1.04 + 0.04 * Math.sin((t / 1.2) * Math.PI * 2)));
+      wh.rotation = (Math.floor((t % 1) * 8) / 8) * Math.PI * 2;
+      wb.y = -17 + ((t % 1) < 0.12 ? 1.5 : 0);
+      arrow.x = 1.5 + 1.5 * Math.sin((t / 1.6) * Math.PI * 2);
+    } });
+    const sh = new Sheen(358, 60, 3.8, 1.4, 0.3);
+    cap.addChild(sh);
+    this.sheens.push(sh);
+    pressable(this.offer, () => toast(tr("home.offerSub")), { scale: 0.98 });
+    (this.offer as Container & { parts?: unknown }).parts = { tag, l1, l2, watch, chev };
+  }
+
+  // ------------------------------------------------------------------ game cards
+  private buildGames(): void {
+    const mk = (art: "dice_sq" | "mines_sq", name: string, k: number) => {
+      const c = new Container({ label: art });
+      const fr = panel(173, 122, 20);
+      fr.label = "frame";
+      const pic0 = new Sprite(tex(art));
+      pic0.anchor.set(0.5, 0.3);
+      const m = new Graphics();
+      pic0.mask = m;
+      const shade = new Graphics();
+      const nm = new Sticker({ text: name, style: "name", tone: { size: 15, sw: 2, depth: 2 }, letters: true, hot: true });
+      this.loops.push(shine(nm, { delay: 3 + k * 2.3, rest: 6, each: 0.08, lift: 2 }));
+      const badge = new Container({ label: "badge" });
+      if (k === 0) {
+        const j = jelly(96, 28, "green");
+        const bt = new Sticker({ text: tr("home.free"), style: "btnGreen", tone: { size: 10.5, sw: 2.5, depth: 1.5 } });
+        bt.position.set(48, 14);
+        badge.addChild(j, bt);
+      } else {
+        const cp = capsule(98, 28);
+        const clock = pic("ui_time", 20);
+        clock.position.set(16, 14);
+        const tt = label("05:12:44", "small", "gold3", { shadow: "ink5" });
+        tt.position.set(30, 14);
+        badge.addChild(cp, clock, tt);
+      }
+      badge.scale.set(0.82);
+      c.addChild(fr, pic0, m, shade, nm, badge);
+      (c as Container & { p?: unknown }).p = { fr, pic0, m, shade, nm, badge };
+      pressable(c, () => toast(tr("home.soon")), { scale: 0.97 });
+      this.homeAnims.push({ el: c, fn: (t) => {
+        c.pivot.y = 1.5 - 1.5 * Math.cos(((t + k * 2.2) / 4) * Math.PI * 2);
+        badge.rotation = k === 0 ? ((2 * Math.PI) / 180) * Math.sin((t / 3.2) * Math.PI * 2) : 0;
+      } });
+      return c;
+    };
+    this.games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1));
+  }
+
+  // ------------------------------------------------------------------ game mode parts
+  private buildGame(): void {
+    // the green dome in the wheel's centre
+    const g = pic("rd_green", 88);
+    const shine1 = new Sprite(sheenTex());
+    shine1.anchor.set(0.5);
+    shine1.blendMode = "add";
+    shine1.alpha = 0;
+    this.domeWord = new Sticker({ text: tr("wheel.spin"), style: "btnGreen", tone: { size: 12.5, sw: 2.6, depth: 1.6 }, fit: 66, letters: true, hot: true });
+    this.dome.addChild(g, shine1, this.domeWord);
+    this.loops.push(shine(this.domeWord, { delay: 1.2, rest: 2.4, each: 0.05, lift: 2 }));
+    this.gameAnims.push((t) => {
+      const u = 0.5 + 0.5 * Math.sin((t / 2.4) * Math.PI * 2);
+      g.scale.set((88 / g.texture.width) * (1 + 0.05 * u));
+      const k = (t % 3.6) / 3.6;
+      shine1.visible = k > 0.55 && k < 0.85;
+      shine1.x = lerp(-50, 50, (k - 0.55) / 0.3);
+      shine1.width = 26;
+      shine1.height = 70;
+      shine1.alpha = 0.6;
+    });
+    pressable(this.dome, () => void this.spin(), { hit: { x: -48, y: -48, w: 96, h: 96 } });
+    // wallet capsules (top right)
+    const mkCap = (art: "tk_body" | "rb_star", w: number) => {
+      const c = new Container();
+      const cp = capsule(92, 36);
+      const ic = pic(art, w);
+      ic.position.set(24, 18);
+      const n = new Sticker({ text: "0", style: "gold", tone: { size: 15, sw: 3, depth: 2 } });
+      n.position.set(62, 18);
+      c.addChild(cp, ic, n);
+      return { c, n, ic };
+    };
+    const a = mkCap("tk_body", 36), b = mkCap("rb_star", 28);
+    this.hudTries = a.n;
+    this.hudStars = b.n;
+    b.c.y = 0;
+    a.c.x = -100;
+    this.hud.addChild(a.c, b.c);
+    this.gameAnims.push((t) => {
+      const u = Math.sin((t / 2.8) * Math.PI * 2);
+      a.ic.rotation = ((u * 4.5 - 0.5) * Math.PI) / 180;
+      b.ic.scale.set((28 / b.ic.texture.width) * (1.06 + 0.06 * Math.sin((t / 2.4) * Math.PI * 2)));
+    });
+    // back to home: Telegram's BackButton, plus a small arrow on screen outside Telegram
+    this.gameUI.addChild(this.dome, this.hud);
+    this.gameUI.alpha = 0;
+    this.gameUI.visible = false;
+  }
+
+  // ------------------------------------------------------------------ layout
+  private layoutAll(l: Layout): void {
+    this.L = l;
+    const W = l.width, Hh = l.height;
+    const colW = Math.min(W - 2 * l.margin, 398);
+    const x0 = (W - colW) / 2;
+    const top = l.safe.top + 12;
+    const bottom = Hh - l.safe.bottom - 14 - 34;
+    const compact = l.mode === "compact" || l.mode === "landscape";
+    // top bar
+    const [av, title, stars, tries] = this.top.children as Container[];
+    this.top.position.set(x0, top);
+    const avS = W < 380 ? 34 / 40 : 1;
+    av.scale.set(avS);
+    av.position.set(20 * avS, 24);
+    tries.position.set(colW - 124, 0);
+    stars.position.set(colW - 124 - 6 - 96, 0);
+    const tTitle = title as Sticker;
+    tTitle.setFit(Math.max(48, colW - 40 - 96 - 124 - 18 - 4));
+    tTitle.position.set(40 * avS + 10, 24);
+    // ticker
+    let y = top + 48 + 12;
+    this.tick.visible = !compact;
+    if (!compact) {
+      this.tick.position.set(x0, y);
+      const cap = this.tick.children[0] as ReturnType<typeof capsule>;
+      cap.resize(colW, 36);
+      this.tickRun.y = 18;
+      this.tickMask.clear().rect(14, 0, colW - 28, 36).fill(palette.white);
+      const [, , , lo, lon, ro, ron] = this.tick.children as Sprite[];
+      lo.position.set(-6 + 9, 18);
+      lon.position.copyFrom(lo.position);
+      ro.position.set(colW + 6 - 9, 18);
+      ron.position.copyFrom(ro.position);
+      y += 36 + 12;
+    }
+    // bottom: games and offer
+    const gh = Math.max(96, Math.min(132, Hh * 0.145));
+    const gw = (colW - 12) / 2;
+    const gy = bottom - gh;
+    this.games.children.forEach((c, i) => {
+      const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; m: Graphics; shade: Graphics; nm: Sticker; badge: Container } };
+      card.position.set(x0 + i * (gw + 12), gy);
+      const p = card.p;
+      p.fr.resize(gw, gh);
+      const s = Math.max((gw + 16) / p.pic0.texture.width, (gh + 16) / p.pic0.texture.height);
+      p.pic0.scale.set(s);
+      p.pic0.position.set(gw / 2, (gh + 16) * 0.3 - 8);
+      p.m.clear().roundRect(8, 8, gw - 16, gh - 16, 12).fill(palette.white);
+      p.m.position.set(-8, -8);
+      p.m.clear().roundRect(0, 0, gw, gh, 12).fill(palette.white);
+      p.shade.clear().rect(0, gh - 46, gw, 46).fill({ color: palette.ink5, alpha: 0.6 });
+      p.shade.mask = null;
+      p.nm.setFit(gw - 8);
+      p.nm.position.set(gw / 2, gh - 14);
+      p.badge.position.set(gw - (p.badge.width) + 6, -6);
+    });
+    const oy = gy - 12 - 60;
+    this.offer.position.set(x0, oy);
+    const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Text; watch: Container; chev: Container } }).parts;
+    (this.offer.children[0] as ReturnType<typeof capsule>).resize(colW, 60);
+    op.tag.position.set(30, 8);
+    op.l1.setFit(colW - 200);
+    op.l1.position.set(60, 22);
+    op.l2.position.set(60, 42);
+    op.watch.position.set(colW - 130, 30);
+    this.offerTime.position.set(colW - 110, 30);
+    op.chev.visible = W >= 376;
+    op.chev.position.set(colW - 26, 30);
+    if (!op.chev.visible) {
+      op.watch.x += 26;
+      this.offerTime.x += 26;
+    }
+    // hero between
+    const heroTop = y, heroBot = oy - 12;
+    const hw = colW, hh = Math.max(200, heroBot - heroTop);
+    const k = Math.min(hw / 386, hh / 468);
+    const cx = W / 2, compTop = heroTop + (hh - 468 * k) / 2;
+    const comp = (px: number, py: number) => ({ x: cx + (px - 195) * k, y: compTop + py * k });
+    const wc = comp(195, 262);
+    // measured on the old home: its wheel stood at 0.39 of its units (not the game's 0.43) inside the 0.927 composition
+    this.homePlace = { x: wc.x, y: wc.y, s: HOME_K * k };
+    const hc = comp(195, 468 * 0.44);
+    this.heroHalo.position.set(hc.x, hc.y);
+    this.heroHalo.width = this.heroHalo.height = 390 * 1.3 * k;
+    const rb = comp(14 + 181 * (1 - 0.74), -10);
+    void rb;
+    // the ribbon's cloth starts 14 px below its own origin (room for the waves)
+    this.ribbon.position.set(cx - (362 * 0.74 * k) / 2, comp(0, -10).y - 14 * 0.74 * k);
+    this.ribbon.scale.set(0.74 * k);
+    const bp = comp(250 + 68, 404 + 41);
+    this.badge.position.set(bp.x, bp.y);
+    this.badge.scale.set(k);
+    this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
+    // backdrop focused on the wheel
+    this.bd.resize(W, Hh, cx, wc.y - 40);
+    // game stage 390 × 700 fitted in the safe area
+    const availH = Hh - l.safe.top - l.safe.bottom;
+    const s = Math.min(W / 390, availH / 700);
+    this.stageFit = { x: (W - 390 * s) / 2, y: l.safe.top + (availH - 700 * s) / 2, s };
+    this.stage.position.set(this.stageFit.x, this.stageFit.y);
+    this.stage.scale.set(s);
+    this.burst.position.set(this.stageFit.x + 195 * s, this.stageFit.y + 278 * s);
+    this.burstGlow.width = this.burstGlow.height = 1040 * s;
+    this.burstRays.forEach((r) => (r.width = r.height = 1040 * s));
+    this.vig.position.set(W / 2, Hh * 0.4);
+    this.vig.width = W * 1.6;
+    this.vig.height = Hh * 1.4;
+    this.hud.position.set(W - l.margin - 92, l.safe.top + 10);
+    this.winLayer.position.set(this.stageFit.x, this.stageFit.y);
+    this.winLayer.scale.set(s);
+  }
+
+  // ------------------------------------------------------------------ numbers
+  private syncNumbers(bump: boolean): void {
+    const w = getWallet();
+    const setN = (s: Sticker, v: string) => {
+      if (s.text === v) return;
+      s.text = v;
+      if (bump) gsap.fromTo(s.scale, { x: 1.25, y: 1.25 }, { x: 1, y: 1, duration: time.xlong1, ease: ease.spring });
+    };
+    setN(this.starsNum, num(w.stars));
+    setN(this.triesNum, num(w.tries));
+    setN(this.hudStars, num(w.stars));
+    setN(this.hudTries, num(w.tries));
+    const nx = nextSpin();
+    const badgeText = w.free ? tr("home.free") : w.tries > 0 ? tr("home.triesBadge", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesBadge", { n: 0 });
+    if (this.badgeText.text !== badgeText) {
+      this.badgeText.text = badgeText;
+      this.badgeText.setFit(84);
+    }
+    this.badge.alpha = nx === "none" ? 0.7 : 1;
+  }
+
+  // ------------------------------------------------------------------ frame
+  private frame = (dt: number, now: number): void => {
+    const t = now / 1000;
+    this.bd.update(t);
+    const S = this.wheel.S;
+    const q = this.q.k;
+    // wheel placement: home ⇄ game camera
+    const z = Math.max(0, S.z);
+    const gs = this.stageFit.s;
+    const camK = (K0 + (1 - K0) * S.z) * gs;
+    const camY = this.stageFit.y + (330 + (596 - 330) * S.z) * gs;
+    const gx = this.stageFit.x + 195 * gs;
+    const hp = this.homePlace;
+    const tense = 1 + 0.055 * S.tense;
+    this.wheel.root.position.set(lerp(hp.x, gx, q), lerp(hp.y, camY, q));
+    this.wheel.root.scale.set(lerp(hp.s, camK, q) * tense);
+    this.wheel.update(dt, t);
+    // home life
+    this.heroHalo.alpha = 1 - 0.28 * (0.5 - 0.5 * Math.cos((t / 3.6) * Math.PI * 2));
+    this.heroHalo.scale.set((this.heroHalo.texture.width ? this.heroHalo.width / this.heroHalo.texture.width : 1) * 1);
+    this.ribbon.update(t);
+    this.ribbon.rotation = ((1.4 * Math.PI) / 180) * Math.sin((t / 4) * Math.PI * 2);
+    if (this.ui.visible) for (const a of this.homeAnims) a.fn(t);
+    if (this.ui.visible) for (const s of this.sheens) s.tick(now);
+    // game life
+    this.burst.alpha = q;
+    this.burst.y = this.stageFit.y + (278 + (1 - clamp01(z)) * 52) * gs;
+    this.burstRays[0].rotation = (t / 40) * Math.PI * 2;
+    this.burstRays[1].rotation = 0.157 - (t / 64) * Math.PI * 2;
+    this.vig.alpha = S.tense * 0.85;
+    if (this.gameUI.visible) for (const f of this.gameAnims) f(t);
+    this.dome.position.copyFrom(this.wheel.root.position);
+    this.dome.scale.set(gs * (1 - smooth(0, 0.3, z)));
+    this.dome.visible = z < 0.3;
+    this.fx.step(dt);
+    this.win?.update(dt, now);
+    // once a second: the burn and offer clocks
+    const sec = Math.floor(t);
+    if (sec !== this.lastSec) {
+      this.lastSec = sec;
+      this.burnLeft = Math.max(0, this.burnLeft - 1);
+      this.offerLeft = Math.max(0, this.offerLeft - 1);
+      if (this.ui.visible) {
+        this.burnText.text = hms(this.burnLeft);
+        this.offerTime.text = hms(this.offerLeft);
+      }
+    }
+  };
+
+  enter(): void {
+    this.stops.push(onFrame(this.frame));
+    // the win pictures come in the background while the player looks at the home
+    preload("win");
+    void upload;
+    this.entrance();
+    const show = dev("show");
+    if (show !== null) gsap.delayedCall(1.5, () => void this.enterGame().then(() => this.showWin(Number(show))));
+  }
+
+  private entrance(): void {
+    const tl = gsap.timeline();
+    const [av, title, , tries] = this.top.children as Container[];
+    tl.from(av.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, 0.1);
+    tl.from(av, { rotation: -Math.PI / 2, duration: time.long2, ease: ease.popStrong }, 0.1);
+    tl.from(title, { x: title.x - 30, alpha: 0, duration: time.long2, ease: ease.pop }, 0.1);
+    tl.from(tries, { x: tries.x + 30, alpha: 0, duration: time.long2, ease: ease.pop }, 0.1);
+    tl.from(this.tick, { alpha: 0, duration: time.long2, ease: ease.pop }, 0.1);
+    tl.from(this.wheelHolder, { alpha: 0, duration: time.xlong2, ease: ease.pop }, 0.15);
+    tl.from(this.ribbon, { alpha: 0, duration: time.long3, ease: ease.pop }, 0.45);
+    tl.from(this.badge.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, 0.7);
+    tl.from(this.offer, { y: this.offer.y + 30, alpha: 0, duration: time.long2, ease: ease.pop }, 0.5);
+    this.games.children.forEach((c, i) => tl.from(c, { y: c.y + 40, alpha: 0, duration: time.long2, ease: ease.pop }, 0.6 + i * 0.08));
+  }
+
+  // ------------------------------------------------------------------ home → game → home
+  async enterGame(): Promise<void> {
+    if (this.mode === "game" || this.busy) return;
+    this.busy = true;
+    this.mode = "game";
+    this.budget = "spin" as never;
+    pushOverlay("modal", "wheelGame", () => void this.leaveGame());
+    const tl = gsap.timeline();
+    const S = this.wheel.S;
+    tl.to(this.q, { k: 1, duration: time.xlong3, ease: ease.outStrong }, 0.11);
+    tl.to(S, { theta: S.theta + Math.PI * 2, duration: time.loop1, ease: ease.outStrong }, 0.08);
+    tl.to(this.badge, { alpha: 0, duration: time.long1, ease: ease.windup }, 0);
+    tl.to(this.badge, { rotation: 1.2, duration: time.long1, ease: ease.windup }, 0);
+    tl.to(this.ribbon, { y: this.ribbon.y - 210, alpha: 0, duration: time.long1, ease: ease.windup }, 0.02);
+    tl.to(this.heroHalo, { alpha: 0, duration: time.long1 }, 0);
+    tl.to(this.top, { y: this.top.y - 110, alpha: 0, duration: time.medium3, ease: ease.in }, 0);
+    tl.to(this.tick, { y: this.tick.y - 150, alpha: 0, duration: time.medium3, ease: ease.in }, 0.07);
+    tl.to(this.offer, { y: this.offer.y + 320, alpha: 0, duration: time.long1, ease: ease.windup }, 0.04);
+    this.games.children.forEach((c, i) => {
+      tl.to(c, { y: c.y + 340, rotation: i ? 0.12 : -0.12, alpha: 0, duration: time.long1, ease: ease.windup }, 0.08 + i * 0.07);
+    });
+    tl.call(() => {
+      const p = this.wheel.root.position;
+      for (let i = 0; i < 5; i++) sparks(this.fx, p.x + Math.cos(i * 1.26) * 180, p.y + Math.sin(i * 1.26) * 180, 2, 1);
+    }, [], 0.56);
+    this.gameUI.visible = true;
+    tl.to(this.gameUI, { alpha: 1, duration: time.long1 }, 0.9);
+    tl.fromTo(this.dome.scale, { x: 0.5, y: 0.5 }, { x: 1, y: 1, duration: time.xlong1, ease: ease.pop }, 0.95);
+    await tl;
+    this.ui.visible = false;
+    this.busy = false;
+  }
+
+  async leaveGame(): Promise<void> {
+    if (this.mode === "home" || this.busy || this.wheel.S.spinning || this.win) return;
+    this.busy = true;
+    this.mode = "home";
+    this.budget = "lobby" as never;
+    popOverlay("wheelGame");
+    this.ui.visible = true;
+    const tl = gsap.timeline();
+    tl.to(this.gameUI, { alpha: 0, duration: time.medium2 }, 0);
+    tl.to(this.q, { k: 0, duration: time.xlong3, ease: ease.outStrong }, 0.05);
+    tl.to(this.badge, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, 0.5);
+    tl.to(this.heroHalo, { alpha: 1, duration: time.long2 }, 0.4);
+    const L = this.L;
+    tl.call(() => this.layoutAll(L), [], 0);
+    for (const c of [this.ribbon, this.top, this.tick, this.offer, ...this.games.children] as Container[]) {
+      const y = c.y;
+      c.y = y;
+      tl.to(c, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, 0.3);
+    }
+    await tl;
+    this.gameUI.visible = false;
+    this.busy = false;
+  }
+
+  private openShop(): void {
+    toast(tr("home.buyTries"));
+  }
+
+  // ------------------------------------------------------------------ spin
+  async spin(): Promise<void> {
+    if (this.busy || this.wheel.S.spinning || this.win) return;
+    this.busy = true;
+    try {
+      // the result first (server or demo); nothing moves before it is decided
+      const r = await askSpin();
+      await runSpin(this.wheel.S, this.wheel.g.n, r.index, {
+        onSecond: () => {
+          const p = this.wheel.root.position;
+          sparks(this.fx, p.x, p.y - 480 * this.wheel.root.scale.y, 8, 1);
+        },
+      });
+      await this.landed(r.index, r);
+    } catch (e) {
+      if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
+        haptic("error");
+        this.openShop();
+      } else if (e instanceof ApiError && e.code !== "busy") toast(e.message === "network" ? tr("net.error") : e.message);
+      else if (!(e instanceof ApiError)) {
+        console.error(e);
+        toast(tr("net.error"));
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async landed(index: number, r: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
+    const S = this.wheel.S;
+    const now = performance.now() / 1000;
+    S.win = index;
+    S.winT = now;
+    const miss = r.prize.kind === "empty";
+    S.mode = miss ? "idle" : "win";
+    S.lamps = miss ? "idle" : "win";
+    gsap.to(S, { glow: 0.55, duration: 0.5, ease: ease.out });
+    gsap.to(S, { dim: 0.45, duration: 0.6, ease: ease.wave });
+    if (!miss) {
+      gsap.fromTo(S, { pop: 0 }, { pop: 0.14, duration: 0.2, ease: "back.out(3)" });
+      const pp = this.prizeScreen(index);
+      sparks(this.fx, pp.x, pp.y, 14, 1.5);
+    }
+    await new Promise((res) => gsap.delayedCall(miss ? 0.7 : 0.75, res));
+    await this.showWin(index, r);
+  }
+
+  private prizeScreen(i: number): { x: number; y: number } {
+    const p = this.wheel.prizePoint(i);
+    const root = this.wheel.root;
+    return { x: root.x + p.x * root.scale.x, y: root.y + p.y * root.scale.y };
+  }
+
+  private async showWin(index: number, r?: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
+    const prize = r?.prize ?? this.wheel["prizes" as never as keyof WheelView] as never;
+    const p = r?.prize ?? getSectors()[index].prize;
+    void prize;
+    const pp = this.prizeScreen(index);
+    const s = this.stageFit;
+    const from = { x: (pp.x - s.x) / s.s, y: (pp.y - s.y) / s.s, s: (this.wheel.root.scale.x * this.wheel.g.iconK) / s.s };
+    const w = getWallet();
+    await acquire("win", "wheelGame");
+    this.wheel.S.taken = true;
+    const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r?.play ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined }, this.L.width, this.L.height, from);
+    this.win = win;
+    this.winLayer.addChild(win.dark, win.root);
+    gsap.to(this.wheel.root, { alpha: 0.3, duration: 0.5, ease: ease.wave, delay: 0.2 });
+    this.gameUI.alpha = 0;
+    if (r) applyWin(r);
+    const act = await win.result;
+    win.dispose();
+    this.win = null;
+    gsap.to(this.wheel.root, { alpha: 1, duration: 0.4 });
+    await settleBack(this.wheel.S, this.wheel.g.n);
+    gsap.to(this.gameUI, { alpha: 1, duration: 0.3 });
+    if (act === "again") void this.spin();
+  }
+
+  leave(): void {
+    for (const s of this.stops) s();
+    this.stops = [];
+  }
+
+  dispose(): void {
+    this.leave();
+    this.loops.forEach((l) => l.kill());
+    this.wheel.dispose();
+    this.root.destroy({ children: true });
+  }
+}
+void app;
+void glowTex;

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+raw-assets/
+public/assets/
+.assetpack/
+test-results/
+playwright-report/
+trash/
