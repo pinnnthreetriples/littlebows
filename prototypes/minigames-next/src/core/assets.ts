@@ -4,6 +4,7 @@
 import { Assets, Texture, type Container, type TextureSource, type UnresolvedAsset } from "pixi.js";
 import { app } from "./app";
 import { current as currentQuality } from "./quality";
+import { nextFrame } from "./loop";
 import { quality as Q } from "../design/tokens";
 
 interface Manifest { bundles: { name: string; assets: UnresolvedAsset[] }[] }
@@ -73,22 +74,25 @@ export function preload(bundle: string, delayS = 0, also: string[] = []): void {
 
 /** The texture sources of a loaded bundle, uploaded one per frame: its spritesheets, and of its single pictures only
  * those named in `also` (a big picture the scene may never show, the room's sky, stays off the GPU until it is). */
-async function spreadUpload(res: Record<string, unknown>, also: string[] = []): Promise<void> {
+async function spreadUpload(res: Record<string, unknown> | undefined, also: string[] = []): Promise<void> {
   const seen = new Set<TextureSource>();
-  for (const [alias, v] of Object.entries(res)) {
+  for (const [alias, v] of Object.entries(res ?? {})) {
     const src = v instanceof Texture ? (also.some((a) => alias.includes(a)) ? v.source : null) : (v as { textureSource?: TextureSource } | null)?.textureSource;
     if (src && !seen.has(src)) seen.add(src);
   }
   for (const src of seen) {
-    await new Promise((r) => requestAnimationFrame(r));
-    await app.renderer.prepare.upload(src as never);
+    await nextFrame();
+    await capped(app.renderer.prepare.upload(src as never), 250);
   }
 }
 
 /** Uploads a built scene's textures before it is first shown. */
 export async function upload(root: Container): Promise<void> {
-  await app.renderer.prepare.upload(root);
+  await capped(app.renderer.prepare.upload(root), 600);
 }
+// Pixi's prepare runs on its own frame ticker, which a hidden page does not run: never wait for it longer than `ms`
+// (whatever is not up yet goes up with its first draw, as without prepare)
+const capped = (p: Promise<unknown>, ms: number): Promise<unknown> => Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
 export { spreadUpload };
 
 /** A texture by its alias (an atlas frame or a single picture); throws on a typo so a missing picture is loud. */

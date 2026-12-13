@@ -322,6 +322,7 @@ class Room implements Scene {
       return;
     }
     this.busy = true;
+    let again = false;
     try {
       const r = await roomSpin();
       // the camera comes in: everything but the wallet steps aside
@@ -352,7 +353,7 @@ class Room implements Scene {
       gsap.to([this.btn, this.costLine, this.title, this.backBtn], { alpha: 1, duration: 0.3 });
       this.backBtn.eventMode = "static";
       this.sync();
-      if (act === "again") void this.spin();
+      again = act === "again";
     } catch (e) {
       if (e instanceof ApiError && e.code === "no_keys") void openNoKey();
       else toast(tr("net.error"));
@@ -361,6 +362,8 @@ class Room implements Scene {
     } finally {
       this.busy = false;
     }
+    // «КРУТИТЬ ЕЩЁ»: the next spin once this one has fully ended
+    if (again) void this.spin();
     void applyWin;
   }
 

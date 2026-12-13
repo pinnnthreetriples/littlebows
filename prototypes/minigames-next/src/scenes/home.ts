@@ -788,13 +788,14 @@ class Home implements Scene {
   }
 
   private chestOpen = false;
+  private againNext = false;
   /** The undecided deck: into the game, the chest straight away, then back to the wheel. */
   private async resumeDeck(p: Prize): Promise<void> {
     if (this.chestOpen || this.win) return;
     await this.enterGame();
     gsap.to(this.wheel.root, { alpha: 0.3, duration: 0.4 });
     this.gameUI.alpha = 0;
-    await this.openDeck(p);
+    await this.openDeck(p).catch((e) => console.error(e));
     gsap.to(this.wheel.root, { alpha: 1, duration: 0.4 });
     gsap.to(this.gameUI, { alpha: 1, duration: 0.3 });
   }
@@ -804,7 +805,6 @@ class Home implements Scene {
   private async openDeck(p: Prize): Promise<void> {
     this.chestOpen = true;
     setTeleScene("chest");
-    await acquire("chest", "chest", undefined, true);
     const L = this.L;
     const shade = new Sprite(Texture.WHITE);
     shade.tint = palette.night5;
@@ -815,6 +815,7 @@ class Home implements Scene {
     this.root.addChild(shade, host);
     gsap.from(shade, { alpha: 0, duration: 0.3 });
     try {
+      await acquire("chest", "chest", undefined, true);
       await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom });
     } finally {
       host.destroy({ children: true });
@@ -958,6 +959,10 @@ class Home implements Scene {
       this.root.eventMode = "passive";
       this.root.hitArea = null;
     }
+    if (this.againNext) {
+      this.againNext = false;
+      void this.spin();
+    }
   }
 
   private async landed(index: number, r: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
@@ -1008,12 +1013,16 @@ class Home implements Scene {
     this.win = null;
     setTeleScene("wheel");
     // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys)
-    if (act === "open" && p.kind === "video") await this.openDeck(p);
+    if (act === "open" && p.kind === "video") await this.openDeck(p).catch((e) => console.error(e));
     gsap.to(this.wheel.root, { alpha: 1, duration: 0.4 });
     gsap.to(this.under, { v: 1, duration: 0.4, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);
     gsap.to(this.gameUI, { alpha: 1, duration: 0.3 });
-    if (act === "again") void this.spin();
+    // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
+    if (act === "again") {
+      if (this.busy) this.againNext = true;
+      else void this.spin();
+    }
   }
 
   // ------------------------------------------------------------------ the secret room's door

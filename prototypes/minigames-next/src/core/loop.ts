@@ -76,3 +76,14 @@ export function setRenderPaused(v: boolean): void {
   renderPaused = v;
 }
 export const isSleeping = (): boolean => sleeping;
+
+/** Waits for the next frame, or 50 ms when no frame comes (a hidden page has none): spreads work over frames without
+ * ever stalling. */
+export const nextFrame = (): Promise<void> =>
+  new Promise((res) => {
+    const t = setTimeout(res, 50);
+    requestAnimationFrame(() => {
+      clearTimeout(t);
+      res();
+    });
+  });
