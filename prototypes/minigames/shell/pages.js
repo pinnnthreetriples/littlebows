@@ -8,12 +8,12 @@
 // HISTORY. The profile is one step on top of the home (state { page: "profile" }), the game another (state { game: 1 }, shell/game.js): the
 // phone's back, the browser's, Telegram's button (the home owns it; pages in frames never touch it, net/tg.js) and the profile's own arrow
 // (it asks the handle below) all end in `popstate`, and only the overlay whose state is no longer the current one closes.
-import { D, E } from "../ds/tokens.js";
-import { G } from "./game.js";
+import { D } from "../ds/tokens.js";
+import { G, cover } from "./game.js";
 import { SECRET } from "./door.js";
 import { tgBack } from "../net/tg.js";
-const gsap = window.gsap,
-  $ = (s) => document.querySelector(s),
+import { warmFrame } from "./warm.js";
+const $ = (s) => document.querySelector(s),
   SLIDE = 36; // px the layer travels on its way in and out, with the fade
 
 /** The home lends what the layer needs: its sleep (nap), its numbers read again (reread), the switches that keep today's way (STILL, RM). */
@@ -34,12 +34,46 @@ export function setupPages({ nap, reread, STILL, RM }) {
     moving = false, // the slide in or out is running
     under = false, // the home and its wheel are held beneath the layer
     parkT = 0,
-    lastMove = 0;
+    lastMove = 0,
+    settling = false, // the layer has left and the home is waking in steps (see close)
+    warmed = false; // the frame's first picture has been painted ahead (shell/warm.js)
+  // THE SLIDE IS NOT A GSAP TWEEN. GSAP measures the transform of an element that has no offsetParent (every position:fixed one, this frame
+  // among them) by putting it into <html> for a moment, and putting an <iframe> into the document again loads its page anew. So the frame is
+  // moved with the Web Animations API: the same time, the same curves (power2 out / in as cubic-béziers), only transform and opacity.
+  const EASE = { out: "cubic-bezier(0.215, 0.61, 0.355, 1)", in: "cubic-bezier(0.55, 0.055, 0.675, 0.19)" };
+  let anim = null;
+  function slide(x0, o0, x1, o1, easing, done) {
+    if (anim) {
+      // interrupted (opened in the middle of closing, or the other way): it goes on from where it stands, not from a jump
+      const cs = getComputedStyle(frame);
+      x0 = new DOMMatrixReadOnly(cs.transform).m41;
+      o0 = +cs.opacity;
+      anim.cancel();
+    }
+    const a = (anim = frame.animate(
+      [
+        { transform: `translate3d(${x0}px, 0, 0)`, opacity: o0 },
+        { transform: `translate3d(${x1}px, 0, 0)`, opacity: o1 },
+      ],
+      { duration: D.medium1 * 1000, easing, fill: "both" },
+    ));
+    a.onfinish = () => {
+      if (anim !== a) return;
+      anim = null;
+      a.cancel(); // the resting look is the stylesheet's own (visible and in place, or hidden again by the caller)
+      done();
+    };
+  }
+  // two frames on: what is started from a frame callback lands in the frame after it, not in the same task as the tap or the end of a slide
+  const after = (f) => requestAnimationFrame(() => requestAnimationFrame(f));
+  const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 50));
 
   // WHEN IS THE HOME CALM? The pages below (the profile frame, the wheel's layers in its frame, wheel/layers.js asks through this handle) do their
   // heavy building only then: no entrance or return of the game, no slide of this layer, no sheet, no scroll in the last moments, the tab in view.
   $("#scroll").addEventListener("scroll", () => (lastMove = performance.now()), { passive: true });
-  const quiet = () => !(G.in && !G.gone) && !G.waking && !moving && !isOpen && !document.hidden && !$("#dim.on") && performance.now() - lastMove > 600;
+  // `waking`: the question comes from the game's own way back, which holds G.waking itself (shell/game.js waits for a still home before it rebuilds the wheel)
+  const quiet = (waking) =>
+    !(G.in && !G.gone) && (waking === true || !G.waking) && !moving && !settling && !isOpen && !document.hidden && !$("#dim.on") && performance.now() - lastMove > 600;
   Object.defineProperty(window, "__lbQuiet", { value: quiet });
 
   const plain = () => (location.href = SECRET ? "profile.html?secret=1" : "profile.html");
@@ -49,6 +83,15 @@ export function setupPages({ nap, reread, STILL, RM }) {
     if (isOpen || parked || !ready) return;
     parked = true;
     restOf(frame)?.hold("hidden");
+    // once: the first picture of the held page is painted and uploaded now, at a calm moment, not on the first frame of the slide
+    if (!warmed) {
+      warmed = true;
+      warmFrame(
+        frame,
+        () => isOpen || moving,
+        () => frame.contentWindow.__lbProfile?.warm?.(),
+      );
+    }
   }
   function unpark() {
     clearTimeout(parkT);
@@ -59,7 +102,7 @@ export function setupPages({ nap, reread, STILL, RM }) {
   // the page in the frame says it is ready (class ready on its <html>); a reload of the page (it does that when the numbers it was started with
   // are stale) starts the wait again
   function watch() {
-    ready = parked = false;
+    ready = parked = warmed = false;
     clearTimeout(parkT);
     const t0 = performance.now(),
       poll = () => {
@@ -84,7 +127,7 @@ export function setupPages({ nap, reread, STILL, RM }) {
     frame.title = "Профиль";
     frame.tabIndex = -1;
     frame.setAttribute("aria-hidden", "true");
-    frame.addEventListener("load", watch);
+    frame.addEventListener("load", () => (frame.dataset.loads = String((+frame.dataset.loads || 0) + 1), watch())); // loads > 1 means the page reloaded itself
     // the same query the home was opened with (the secret room), and the mark that says "I lie in the home" (profile.js, profile.html)
     frame.src = `profile.html?${SECRET ? "secret=1&" : ""}in=1`;
     document.body.appendChild(frame);
@@ -109,64 +152,78 @@ export function setupPages({ nap, reread, STILL, RM }) {
 
   function open() {
     if (isOpen) return;
-    if (!live || !ready || G.in || G.waking) return plain();
+    // never builds anything: the frame was inserted once by build() and is only shown here. A frame that is not whole (still loading, or reloading
+    // by itself) takes the plain way instead of being waited for.
+    if (!live || !ready || G.in || G.waking || !frame.isConnected || !restOf(frame) || !frame.contentWindow.__lbProfile) return plain();
     isOpen = moving = true;
-    unpark();
+    settling = false;
+    // the page stays held (its clock and loops stand still, its picture is painted) while the layer slides: waking it is work, and the slide
+    // has the frame to itself; it wakes in landed()
+    clearTimeout(parkT);
     history.pushState({ page: "profile" }, "");
     tgBack(() => history.back()); // Telegram's button is the phone's back (popstate -> close)
     frame.removeAttribute("aria-hidden");
     frame.style.visibility = "visible";
     frame.style.pointerEvents = "auto";
     frame.style.willChange = "transform, opacity";
-    gsap.fromTo(frame, { x: SLIDE, opacity: 0 }, { x: 0, opacity: 1, duration: D.medium1, ease: E.out, overwrite: true, onComplete: landed });
+    slide(SLIDE, 0, 0, 1, EASE.out, landed);
   }
-  // the layer is in place: the home goes to sleep beneath it, the page shows the numbers as they are now
+  // The layer is in place. The work comes one step per frame, never all in the landing frame: the home goes to sleep beneath it, then the
+  // page wakes, then (at idle) it shows the numbers as they are now. The frame keeps its layer (will-change) while it is open: dropping it
+  // here would paint the whole window again.
   function landed() {
     moving = false;
-    frame.style.willChange = "";
-    gsap.set(frame, { clearProps: "transform,opacity" });
     if (!isOpen) return;
-    G.gone = true; // the home counts as covered, as it does under the game: its loops pause (nap), the stylesheet hides the parts (.app.gone)
-    $(".app").classList.add("gone");
-    nap();
-    holdUnder(true);
-    try {
-      frame.contentWindow.__lbProfile.update();
-    } catch {
-      /* the page has no handle yet: its numbers are as fresh as its start */
-    }
+    after(() => {
+      if (!isOpen) return;
+      G.gone = true; // the home counts as covered, as it does under the game: its loops pause (nap), the stylesheet hides the parts (.app.gone)
+      cover(true);
+      nap();
+      holdUnder(true);
+      after(() => {
+        if (!isOpen) return;
+        unpark();
+        idle(() => {
+          try {
+            if (isOpen) frame.contentWindow.__lbProfile.update();
+          } catch {
+            /* the page has no handle yet: its numbers are as fresh as its start */
+          }
+        });
+      });
+    });
   }
+  // CLOSING. The slide-out starts in the tap's own task and the home is shown as it was (.gone off: a class, nothing is drawn again). What
+  // wakes comes after the slide, one step per frame: the loops and the wheel's frame, then, at idle, the numbers and the profile's reset.
   function close() {
     if (!isOpen) return;
     isOpen = false;
-    moving = true;
-    // the home wakes first: it is what the layer slides away from
-    G.gone = false;
-    $(".app").classList.remove("gone");
-    holdUnder(false);
-    nap();
+    moving = settling = true;
+    cover(false);
     tgBack(null);
-    try {
-      frame.contentWindow.__lbProfile.reset(); // a top-up sheet left open must not wait there at the next opening
-    } catch {
-      /* not there */
-    }
-    reread(); // the profile may have changed the stars (a top-up): the home shows the server's numbers, as after the game
     frame.style.willChange = "transform, opacity";
-    gsap.to(frame, {
-      x: SLIDE,
-      opacity: 0,
-      duration: D.medium1,
-      ease: E.in,
-      overwrite: true,
-      onComplete: () => {
-        moving = false;
-        if (isOpen) return; // opened again meanwhile
-        frame.style.willChange = frame.style.visibility = frame.style.pointerEvents = "";
-        frame.setAttribute("aria-hidden", "true");
-        gsap.set(frame, { clearProps: "transform,opacity" });
-        parkT = setTimeout(park, 600);
-      },
+    slide(0, 1, SLIDE, 0, EASE.in, () => {
+      moving = false;
+      if (isOpen) return; // opened again meanwhile
+      frame.style.willChange = frame.style.visibility = frame.style.pointerEvents = "";
+      frame.setAttribute("aria-hidden", "true");
+      after(() => {
+        if (isOpen) return;
+        G.gone = false;
+        nap();
+        holdUnder(false);
+        idle(() => {
+          settling = false;
+          if (isOpen) return;
+          reread(); // the profile may have changed the stars (a top-up): the home shows the server's numbers, in place and only if they differ
+          try {
+            frame.contentWindow.__lbProfile.reset(); // a top-up sheet left open must not wait there at the next opening
+          } catch {
+            /* not there */
+          }
+          parkT = setTimeout(park, 600);
+        });
+      });
     });
   }
   // the profile's arrow: one step back in the history, which comes back as popstate; if nothing comes (no such step), it closes itself

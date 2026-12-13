@@ -177,7 +177,7 @@ body:not(.ready) .more {
   transition: none;
 }
 .app.ingame .hero .tap {
-  display: none;
+  visibility: hidden; /* not display:none: the layout stays as it is, so the way back does not lay the home out again */
 }
 .app.ingame .comp::before {
   opacity: 0;
@@ -194,10 +194,13 @@ body:not(.ready) .more {
   z-index: var(--z-bar);
   pointer-events: none;
 }
+/* Covered (under the game or the profile) the home is NOT hidden: nothing of it is switched off, so its painted layers survive and the way
+   back has nothing to draw again. It cannot be touched meanwhile (the parts that flew out are also `inert`, shell/game.js cover()); the
+   hero's own parts leave with the entrance tweens (opacity), as they always did. */
 .app.gone > :not(.hero),
 .app.gone .comp .rib,
 .app.gone .comp .fb {
-  visibility: hidden;
+  pointer-events: none;
 }
 /* a card scrolled out of view stands still (home.js puts .away on it); it goes on from the same point when it comes back */
 .mcard.away,

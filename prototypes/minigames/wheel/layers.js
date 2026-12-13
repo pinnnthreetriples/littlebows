@@ -6,7 +6,7 @@ import { color } from "../ds/tokens.js";
 import { DPR, TAU, REDUCED, STILL, canvas } from "../ds/env.js";
 import { art } from "./art.js";
 import { seg, sectorOf, blit, FLAT } from "./bake.js";
-import { RS, RO, N, STEP, SEGW, SEGH, SEGY } from "./config.js";
+import { RS, RO, N, COL, STEP, SEGW, SEGH, SEGY } from "./config.js";
 import { BULBS } from "./state.js";
 
 const MAXPX = 2048;
@@ -38,6 +38,25 @@ export const putLayer = (ctx, c) => (c.pending ? c.paint(ctx) : ctx.drawImage(c,
 const root = document.documentElement,
   LAZY = !navigator.webdriver && !STILL && !REDUCED,
   HOME_STILL = 1500; // ms the home screen's wheel waits after its first picture before it bakes
+// THE BAKE OUTLIVES THE PAGE. The wheel in the home's frame is rebuilt after every game (shell/game.js), and a new page would paint parts for a
+// while and bake all over again. So each baked layer is also copied into an ImageBitmap (a canvas dies with its page; a bitmap does not) and
+// left in the home's `__lbBakes`; a new page takes it when the signature (device scale, sector count, colours) is the same. Only the lazy path
+// does this: captures and reduced motion bake and draw as they always did.
+const SIG = `${DPR}|${N}|${COL.join("")}`;
+const shared = () => {
+  try {
+    return window.parent !== window ? (window.parent.__lbBakes ?? null) : null;
+  } catch {
+    return null; // a page that is not ours above
+  }
+};
+const keep = (key, c) => {
+  const to = shared();
+  if (to && window.createImageBitmap)
+    createImageBitmap(c)
+      .then((bm) => ((bm.e = c.e), (to[key] = { sig: SIG, bm })))
+      .catch(() => 0);
+};
 const drive = (g) => {
   let r;
   while (!(r = g.next()).done);
@@ -61,6 +80,7 @@ function* paintSectors(x, lit) {
     x.beginPath();
     x.arc(0, 0, RS - 3, 0, 7);
     x.fill();
+    yield; // the red ground is a whole disc: a slice of its own
   }
   yield* each();
   if (lit) {
@@ -155,6 +175,7 @@ function step(dl) {
     const r = cur.g.next();
     if (r.done) {
       done[cur.key] = r.value;
+      keep(cur.key, r.value);
       cur = null;
     }
   } while (dl?.timeRemaining?.() > 8 && (cur || ORDER.some((k) => asked.has(k) && !done[k])));
@@ -163,6 +184,8 @@ function step(dl) {
 function get(key) {
   if (done[key]) return done[key];
   if (!LAZY) return (done[key] = drive(bake(key)));
+  const kept = shared()?.[key];
+  if (kept?.sig === SIG) return (done[key] = kept.bm); // the page before this one baked it already
   asked.add(key);
   later(0);
   return (stub[key] ??= {

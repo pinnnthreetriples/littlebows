@@ -252,3 +252,12 @@
 .sheet .sub {
   margin-top: var(--sp-6); /* the ribbon's stars hang over the first line */
 }
+/* a history row scrolled out of view stands still (profile.js puts .away on it); it goes on from the same point when it comes back */
+.hr.away,
+.hr.away *,
+.hr.away::before,
+.hr.away::after,
+.hr.away *::before,
+.hr.away *::after {
+  animation-play-state: paused !important; /* the shorthand of a loop on a child (.amt .mini) has the same weight as .hr.away *, so it must not win */
+}

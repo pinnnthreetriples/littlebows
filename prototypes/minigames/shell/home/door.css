@@ -15,7 +15,7 @@
 }
 /* inside the game the small door is not shown at all: it belongs to the home screen only */
 html.ingame .sdoor {
-  display: none;
+  visibility: hidden;
 }
 .sdoor > * {
   position: absolute;

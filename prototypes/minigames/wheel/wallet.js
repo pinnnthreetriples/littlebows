@@ -4,7 +4,7 @@ import { D, E } from "../ds/tokens.js";
 import { gsap, Q, REDUCED } from "../ds/env.js";
 import { motion } from "../ds/motion.js";
 import { SET, NIGHT, REAL, ROOM_REAL, resOf } from "./config.js";
-import { STATE, tries, shown, say } from "../net/live.js";
+import { STATE, tries, shown, say, onFresh } from "../net/live.js";
 import { S, go, stageEl, TX } from "./state.js";
 import { room } from "../room/keys.js";
 import { noKeys } from "./night.js";
@@ -43,6 +43,19 @@ export function hud() {
   }
   goLabel();
 }
+
+// The page was painted from a stored copy and the server says it is stale (net/live.js): the corner is brought up to date in place, once the wheel
+// stands idle (never in the middle of a spin), instead of the page loading again.
+if (REAL)
+  onFresh((s) => {
+    const set = () => {
+      if (S.spinning || S.mode !== "idle" || S.phase !== "") return void setTimeout(set, 500);
+      WAL.tries = tries(s.tries?.balance ?? 0);
+      WAL.stars = s.stars ?? 0;
+      hud();
+    };
+    set();
+  });
 
 // the centre button says what the next spin costs: the word while there are tries, the price in stars when they are over
 let goShine = null,

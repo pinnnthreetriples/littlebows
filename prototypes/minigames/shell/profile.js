@@ -2,7 +2,7 @@
 // short «how it works». Real numbers come from the server through net/live.js; outside Telegram the demo numbers stay.
 import { D, E } from "../ds/tokens.js";
 import { REDUCED } from "../ds/env.js";
-import { STATE, ON, tries, call } from "../net/live.js";
+import { STATE, ON, tries, call, onFresh } from "../net/live.js";
 import { dev } from "../net/mode.js";
 import { pic } from "../ds/webp.js";
 import { room } from "../room/keys.js";
@@ -131,9 +131,10 @@ function show(id, v, size) {
   put($(`#${id}`), String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, " "), "gold", size, { fit: FIT[id] });
 }
 function count(id, to) {
+  if (shown[id] === to) return; // already on the plate: nothing is rebuilt and no tween reads the page's styles
   const o = { v: shown[id] ?? 0 };
   gsap.killTweensOf(o);
-  if (REDUCED || to === o.v) return show(id, to, SIZE[id]);
+  if (REDUCED) return show(id, to, SIZE[id]);
   gsap.to(o, { v: to, duration: D.xlong2, ease: E.out, onUpdate: () => show(id, o.v, SIZE[id]), onComplete: () => show(id, to, SIZE[id]) });
   gsap.fromTo($(`#${id}`), { scale: 1.18 }, { scale: 1, duration: D.long3, ease: E.springStrong, overwrite: "auto" });
 }
@@ -239,19 +240,29 @@ function empty() {
 <span class="art">${rigHTML("emp", 96)}</span><b>Пока пусто</b>
 <span>Пополни счёт или покрути колесо — здесь появятся все движения звёзд.</span></div>`;
 }
+// Rows scrolled out of the visible area stand still (history.css .away); they go on from the same point when they come back.
+const away = new IntersectionObserver((l) => l.forEach((e) => e.target.classList.toggle("away", !e.isIntersecting)), { rootMargin: "100px" });
 let next = null,
-  busy = false;
+  busy = false,
+  rendered = ""; // what the first page of rows shows now: the same page again changes nothing on screen
 async function history(fresh) {
   if (busy) return;
   busy = true;
   const r = await loadHistory(fresh ? null : next, ON, dev("empty"));
   busy = false;
   next = r.next;
-  if (fresh) list.replaceChildren();
+  if (fresh) {
+    const sig = JSON.stringify(r.items.map((it) => [it.id, it.kind, it.amount, it.at]));
+    if (sig === rendered && list.children.length) return; // the page is shown as it is: no rows are rebuilt, no entrance runs again
+    rendered = sig;
+    away.disconnect();
+    list.replaceChildren();
+  }
   if (!r.items.length && !list.children.length) return empty();
   const base = list.children.length;
   const rows = r.items.map((it, k) => row(it, base + k));
   list.append(...rows);
+  rows.forEach((el) => away.observe(el));
   intro(gsap.from(rows, { y: 22, opacity: 0, duration: D.long1, stagger: 0.05, ease: E.pop }));
   // the end may still be in view after a page: look again, so the next page comes without a scroll
   more.unobserve(end);
@@ -269,11 +280,24 @@ async function update() {
   if (!ON || paying) return;
   const was = JSON.stringify(W);
   Object.assign(W, await refresh(W));
+  // numbers that did not change are not touched (count() skips them); the history is fetched again only when something changed or it is old,
+  // and replaces its rows only when the answer differs from what is shown
   sync();
   if (JSON.stringify(W) !== was || Date.now() - freshAt > 30000) history(true);
   freshAt = Date.now();
 }
-Object.defineProperty(window, "__lbProfile", { value: { update, reset: closeSheet } });
+// The home paints this page ahead, once, at 1 % (shell/warm.js): its pictures decoded and its top-up sheet painted where it opens.
+async function warm() {
+  await Promise.all([...document.images].map((i) => i.decode().catch(() => 0)));
+  await sh.warm();
+}
+// The page was painted from a stored copy and the server says it is stale (net/live.js): numbers are updated in place, never by loading the page
+// again. A page that is held (parked in the home's frame, data-held) does nothing at all: update() runs when the home has shown it.
+onFresh(() => {
+  const go = () => (document.documentElement.dataset.held !== undefined ? 0 : update());
+  (window.requestIdleCallback || setTimeout)(go);
+});
+Object.defineProperty(window, "__lbProfile", { value: { update, reset: closeSheet, warm } });
 
 ready(); // the loading screen of the design system stood until the page was built
 intro(

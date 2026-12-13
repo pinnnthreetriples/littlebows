@@ -6,6 +6,7 @@
     pr = document.createElement("i");
   pr.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)";
   document.body.appendChild(pr);
+  let seen = "";
   const fit = () => {
     const vw = sc.clientWidth,
       vh = sc.clientHeight,
@@ -13,6 +14,11 @@
       sT = parseFloat(cs.paddingTop) || 0,
       sB = parseFloat(cs.paddingBottom) || 0,
       ah = vh - sT - sB;
+    // The same window as the last call (the home sends a resize by hand when the game opens, and the real one follows it): nothing is
+    // written, so the second call does not dirty the style of the whole page again.
+    const now = `${vw}|${vh}|${sT}|${sB}`;
+    if (now === seen) return;
+    seen = now;
     const s = Math.min(vw / 390, ah / 700),
       L = (vw - 390 * s) / 2,
       T = sT + (ah - 700 * s) / 2;

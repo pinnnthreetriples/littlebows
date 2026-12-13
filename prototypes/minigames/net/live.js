@@ -22,13 +22,22 @@ const put = (k, v, t = Date.now()) => {
       /* storage closed or full: the next page asks the server, as it always did */
     }
   },
-  take = (k) => {
+  take = (k, age = FRESH) => {
     try {
       const o = JSON.parse(sessionStorage.getItem(k));
-      return o && Date.now() - o.t < FRESH ? o.v : null;
+      return o && Date.now() - o.t < age ? o.v : null;
     } catch {
       return null;
     }
+  },
+  takeOnce = (k, age) => {
+    const v = take(k, age);
+    try {
+      sessionStorage.removeItem(k);
+    } catch {
+      /* nothing was kept */
+    }
+    return v;
   },
   wipe = (...keys) => {
     epoch++;
@@ -108,8 +117,17 @@ const keptCopy = () => {
   kept = DEMO || HOME ? null : keptCopy(),
   first = DEMO ? null : (fromHome()?.catch(ask) ?? (kept ? Promise.resolve(kept) : ask()));
 if (first) publish(first);
-// ...and asks the server at once. If the numbers it hears differ from the ones painted (the state changed somewhere else), the page loads
-// again, now from the fresh copy that this very answer has stored (once only, and never after this page has made a move of its own).
+// ...and asks the server at once. If the numbers it hears differ from the ones painted (the state changed somewhere else), the page that has
+// a subscriber (onFresh below) is told and brings its numbers up to date in place, when it is calm; only a page with none loads again, now from
+// the fresh copy that this very answer has stored (once only, and never after this page has made a move of its own). A page in a frame of the
+// home must never boot again in the middle of a slide, which is why the home, the profile and the wheel all subscribe.
+// once the player has touched this page it never loads itself again because of a stale copy
+let touched = false;
+for (const t of ["pointerdown", "keydown", "touchstart"]) addEventListener(t, () => (touched = true), { capture: true, passive: true, once: true });
+const fresh = [];
+/** `fn(state)` is called (once, at most) when the answer the page painted from its stored copy turns out stale: the page updates itself in place,
+ * at a calm moment of its own choosing (the call may come in the middle of an animation). `state` is the server's /api/state answer. */
+export const onFresh = (fn) => fresh.push(fn);
 const sig = (s) => JSON.stringify([s.stars, s.keys, s.tries?.balance, s.won_total, s.games?.find((g) => g.kind === "wheel")?.free_available]);
 if (kept)
   call("/api/state")
@@ -120,7 +138,18 @@ if (kept)
       } catch {
         again = Date.now(); // storage closed: never reload on a guess
       }
-      if (sig(s) === sig(kept) || epoch !== 0 || Date.now() - again < 5000) return;
+      if (sig(s) === sig(kept) || epoch !== 0) return;
+      // the wheel's own prizes and sectors are not something a subscriber can redraw: a page whose wheel changed loads again
+      const shape = (x) => {
+        const t = x.games?.find((g) => g.kind === "wheel")?.tiers?.[0];
+        return JSON.stringify([t?.prizes?.map((p) => p.id), t?.sectors?.map((c) => [c.index, c.prize_ids])]);
+      };
+      if (fresh.length && shape(s) === shape(kept)) {
+        free = !!s.games?.find((g) => g.kind === "wheel")?.free_available;
+        for (const fn of fresh) fn(s);
+        return;
+      }
+      if (touched || Date.now() - again < 5000) return;
       try {
         sessionStorage.setItem("lbReload", String(Date.now()));
       } catch {
@@ -197,18 +226,11 @@ export const shown = (res) => call("/api/play/shown", { order_id: res.order_id ?
  * `must`: the page cannot go on without the answer (the deck): it stops on the "no connection" screen until the answer comes. */
 export const lastPlay = (must = false) => {
   if (DEMO) return Promise.resolve(null);
-  const held = must ? take(HELD) : null;
-  if (held) {
-    // the play this page's player has just won: the deck opens from it, and the server is asked meanwhile; if it says otherwise, the page loads again without the copy
-    call("/api/plays/last")
-      .then((p) => {
-        if (p?.held && (p.play_id ?? p.id) === (held.play_id ?? held.id)) return;
-        wipe(HELD);
-        location.reload();
-      })
-      .catch(() => {});
-    return Promise.resolve(held);
-  }
+  // A deck may open without asking only for the play THIS session's own spin has just got from the server (play() stored it), when it is
+  // younger than 30 s, and only once: it is taken out of the storage as it is used. Anything else waits for the server's answer, as ever; the
+  // page never paints from a guessed play and never loads itself again because the guess was wrong.
+  const held = must ? takeOnce(HELD, 30000) : null;
+  if (held) return Promise.resolve(held);
   return must ? needed(() => call("/api/plays/last")) : call("/api/plays/last").catch(() => null);
 };
 /** The player has decided every card of a held play: `sell` = the ids sold (one key each); the rest go to the chat. Resolves to { keys, sold, kept }. */

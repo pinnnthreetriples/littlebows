@@ -1,7 +1,7 @@
 // The prize on each sector, baked once: the prize art (rig rest pose or icon) and its gold number, as two sprites so
 // the draw loop can move the number on its own.
 import { color } from "../ds/tokens.js";
-import { DPR, canvas } from "../ds/env.js";
+import { DPR, STILL, REDUCED, canvas } from "../ds/env.js";
 import { art, rigs } from "./art.js";
 import { RS, LW, LH, LY, STEP, WIDE, NUM_R, NUM_GAP, NUM_POP, PRIZES } from "./config.js";
 
@@ -99,5 +99,28 @@ function bakeLabel(p, part) {
   return c;
 }
 
-export const icons = PRIZES.map((p) => bakeLabel(p, "icon")),
-  nums = PRIZES.map((p) => (p.num ? bakeLabel(p, "num") : null));
+// THE LABELS OUTLIVE THE PAGE. The wheel in the home's frame is rebuilt after every game, and baking every prize (the rigs drawn in layers, the
+// numbers) at import is 100 ms of main thread, landing while the home is on screen. The first page therefore leaves its sprites as ImageBitmaps in
+// the home's `__lbBakes` (a bitmap outlives the page that made it, a canvas does not); a rebuilt page takes them when the prizes, the sector
+// count and the device scale are the same. Captures and reduced motion bake as they always did.
+const SIG = `${DPR}|${PRIZES.map((p) => [p.kind, p.num, p.r].join(":")).join()}`,
+  // asked again when needed: on the very first start the home has not made its `__lbBakes` yet when this module runs
+  bakes = () => {
+    try {
+      return window.parent !== window && !navigator.webdriver && !STILL && !REDUCED ? (window.parent.__lbBakes ?? null) : null;
+    } catch {
+      return null; // a page that is not ours above
+    }
+  },
+  kept = bakes()?.labels?.sig === SIG ? bakes().labels : null;
+export const icons = kept ? kept.icons : PRIZES.map((p) => bakeLabel(p, "icon")),
+  nums = kept ? kept.nums : PRIZES.map((p) => (p.num ? bakeLabel(p, "num") : null));
+if (!kept && window.parent !== window && window.createImageBitmap)
+  Promise.all([...icons, ...nums].map((c) => (c ? createImageBitmap(c) : null)))
+    .then((bms) => {
+      const n = icons.length,
+        at = (c, bm) => c && ((bm.cy = c.cy), (bm.ty = c.ty), bm);
+      const to = bakes();
+      if (to) to.labels = { sig: SIG, icons: icons.map((c, i) => at(c, bms[i])), nums: nums.map((c, i) => at(c, bms[n + i])) };
+    })
+    .catch(() => 0);

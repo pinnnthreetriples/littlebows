@@ -111,5 +111,5 @@ html.ingame .scroll {
   overflow: hidden;
 }
 html.ingame .more {
-  display: none;
+  visibility: hidden; /* below the first screen, out of sight; kept in the layout so that the way back does not lay it out again */
 }

@@ -397,8 +397,8 @@ export function sheet({ title, tn = "", html = "", cta = "", violet = false }) {
       gsap
         .timeline({
           onComplete: () => {
-            moved.forEach((e) => (e.style.willChange = ""));
-            if (open === el) el.classList.remove("off");
+            // the layers stay while the sheet is open (closeSheet drops them); the loops start two frames after the slide, not in its last frame
+            requestAnimationFrame(() => requestAnimationFrame(() => open === el && el.classList.remove("off")));
           },
         })
         .fromTo(el, { yPercent: 105, autoAlpha: 1 }, { yPercent: 0, duration: D.long2, ease: E.pop })
@@ -408,6 +408,22 @@ export function sheet({ title, tn = "", html = "", cta = "", violet = false }) {
     );
     sfx.whoosh();
     return el;
+  };
+  // Painted ahead: the sheet is put where it opens, at 1 % and with the layers the slide makes, for three frames, then put back. The page that
+  // holds this one in a frame (shell/warm.js) calls it while the frame is veiled too; a hidden sheet is not painted at all, so its pictures
+  // and text rows would be uploaded on the first frame of the slide.
+  el.warm = async () => {
+    if (open) return;
+    const parts = [el, $(".rib", el), $(".x", el)],
+      st = el.style;
+    st.visibility = "visible";
+    st.opacity = "0.01";
+    st.pointerEvents = "none";
+    for (const p of parts) p.style.willChange = "transform";
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    if (st.opacity !== "0.01") return; // shown meanwhile: its tween owns the styles
+    st.visibility = st.opacity = st.pointerEvents = "";
+    for (const p of parts) p.style.willChange = "";
   };
   return el;
 }

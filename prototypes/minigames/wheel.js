@@ -24,7 +24,9 @@ import "./ds/meter.js"; // the hidden frame meter (off unless asked for)
 
 setupInput();
 setBtn("КРУТИТЬ", "idle");
-setupTapHint();
+// in the home's frame the hint's word (needed only during a spin) is built when the main thread is idle, not in the first frames
+if (document.documentElement.classList.contains("home") && !navigator.webdriver && window.requestIdleCallback) requestIdleCallback(setupTapHint, { timeout: 1500 });
+else setupTapHint();
 setupBar();
 control(btn, () => spin(randomPrize()));
 // THE START BUTTON lives in the middle of the wheel: a green glass dome with its own word, light sweep and breathing.

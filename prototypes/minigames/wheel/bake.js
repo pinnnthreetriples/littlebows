@@ -1,7 +1,7 @@
 // Sprites baked once at load: the hub, pointer and pedestal parts, the sector shade, the rim segment, and the light
 // sprites (halo, ring, beam, sheen, wedge) that the draw loop only blits.
 import { color } from "../ds/tokens.js";
-import { DPR, canvas, mod } from "../ds/env.js";
+import { DPR, REDUCED, STILL, canvas, mod } from "../ds/env.js";
 import { art } from "./art.js";
 import { W, H, RS, RO, SET, COLORS, COL, N, STEP, SEGW, SEGH, SEGY, WGW } from "./config.js";
 
@@ -107,6 +107,22 @@ function bakePie(img) {
   return { img: c, ox: -w / 2, oy: -RS, w: c.width / Q, h: c.height / Q };
 }
 
+// THE SPRITES OUTLIVE THE PAGE. The wheel in the home's frame is rebuilt after every game; baking all of the sprites below again at import is
+// tens of milliseconds of main thread on a home that is being looked at. The first page leaves them as ImageBitmaps in the home's `__lbBakes`
+// (a bitmap outlives its page, a canvas does not; `w`, `h`, `m` ride along), and a rebuilt page takes them when the device scale, sector count,
+// colours and set are the same. Captures and reduced motion bake as they always did. The pie sectors of a wheel under 8 sectors are not handed over.
+const SIG = `${DPR}|${N}|${COL.join("")}|${SET}`,
+  bakes = () => {
+    try {
+      return window.parent !== window && !navigator.webdriver && !STILL && !REDUCED ? (window.parent.__lbBakes ?? null) : null;
+    } catch {
+      return null; // a page that is not ours above
+    }
+  },
+  had = bakes()?.sprites?.sig === SIG ? bakes().sprites.map : null,
+  made = {};
+const keep = (key, make) => (made[key] = had?.[key] ?? make());
+
 // hub and pointer are assembled from their own parts; each part is baked once at drawing size
 function bakePart(name, w, shadow = 4) {
   const im = art[name],
@@ -126,23 +142,23 @@ function bakePart(name, w, shadow = 4) {
   return c;
 }
 export const HB = {
-  sun: bakePart("hb_sun", 252),
-  ring: bakePart("hb_ring", 196),
-  ruby: bakePart(SET === "star" && art.rb_star ? "rb_star" : "hb_ruby", 136, 2),
-  prong: bakePart("hb_prong", 156, 2),
+  sun: keep("hb.sun", () => bakePart("hb_sun", 252)),
+  ring: keep("hb.ring", () => bakePart("hb_ring", 196)),
+  ruby: keep("hb.ruby", () => bakePart(SET === "star" && art.rb_star ? "rb_star" : "hb_ruby", 136, 2)),
+  prong: keep("hb.prong", () => bakePart("hb_prong", 156, 2)),
 };
-export const STUD = bakePart("hb_ruby", 30, 2);
+export const STUD = keep("stud", () => bakePart("hb_ruby", 30, 2));
 export const ST = {
-  base: bakePart("st_base", 560, 8),
-  heap: bakePart("st_heap", 250, 6),
-  heap2: bakePart("st_heap2", 210, 6),
-  coin: bakePart("st_coin", 54, 3),
+  base: keep("st.base", () => bakePart("st_base", 560, 8)),
+  heap: keep("st.heap", () => bakePart("st_heap", 250, 6)),
+  heap2: keep("st.heap2", () => bakePart("st_heap2", 210, 6)),
+  coin: keep("st.coin", () => bakePart("st_coin", 54, 3)),
 };
 export const PP = {
-  frame: bakePart("pp_frame", 104),
-  ruby: bakePart("pp_ruby", 68, 2),
-  mount: bakePart("pp_mount", 98, 3),
-  crown: bakePart("pp_crown", 44, 2),
+  frame: keep("pp.frame", () => bakePart("pp_frame", 104)),
+  ruby: keep("pp.ruby", () => bakePart("pp_ruby", 68, 2)),
+  mount: keep("pp.mount", () => bakePart("pp_mount", 98, 3)),
+  crown: keep("pp.crown", () => bakePart("pp_crown", 44, 2)),
 };
 
 // the sector's silhouette in the dark: it dims the sectors that did not win
@@ -273,12 +289,26 @@ function bakeWedge() {
 
 const sectors = COLORS.map((c) => (FLAT ? flat(art[`sector_${c}`]) : null));
 if (!FLAT) for (const k of new Set(COL)) sectors[k] = bakePie(art[`sector_${COLORS[k]}`]);
-export const shade = bakeShade(sectors[COL[0]]),
-  seg = bakeSeg(),
-  fade = bakeFade(),
-  halo = bakeHalo(),
-  ringS = bakeRing(),
-  beam = bakeBeam(),
-  sheen = bakeSheen(),
-  wedge = bakeWedge();
+const shade0 = sectors[COL[0]];
+export const shade = { ...shade0, img: keep("shade", () => bakeShade(shade0).img) },
+  seg = keep("seg", bakeSeg),
+  fade = keep("fade", bakeFade),
+  halo = keep("halo", bakeHalo),
+  ringS = keep("ring", bakeRing),
+  beam = keep("beam", bakeBeam),
+  sheen = keep("sheen", bakeSheen),
+  wedge = keep("wedge", bakeWedge);
+if (!had && window.parent !== window && window.createImageBitmap)
+  Promise.all(
+    Object.entries(made).map(async ([k, c]) => {
+      const bm = await createImageBitmap(c);
+      for (const f of ["w", "h", "m"]) if (f in c) bm[f] = c[f];
+      return [k, bm];
+    }),
+  )
+    .then((list) => {
+      const to = bakes();
+      if (to) to.sprites = { sig: SIG, map: Object.fromEntries(list) };
+    })
+    .catch(() => 0);
 export const sectorOf = (i) => sectors[COL[mod(i, N)]];

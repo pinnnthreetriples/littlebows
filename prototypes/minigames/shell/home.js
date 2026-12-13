@@ -314,15 +314,15 @@ function openSheet(sel) {
       ease: E.pop,
       overwrite: true,
       onComplete: () => {
-        if (open === el) el.classList.remove("calm");
+        // the loops start two frames after the slide ends, not in its last frame
+        requestAnimationFrame(() => requestAnimationFrame(() => open === el && el.classList.remove("calm")));
       },
     },
   );
   if (MOVE) {
     gsap.fromTo(el.querySelector(".rib"), { scale: 0.3, y: 30 }, { scale: 0.74, y: 0, duration: D.long3, delay: 0.16, ease: E.popStrong });
     gsap.fromTo(el.querySelector(".x"), { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: D.long1, delay: 0.3, ease: E.pop });
-    // the last of the tweens ends at 0.16 + long3; the layers go back to normal then
-    gsap.delayedCall(0.16 + D.long3 + 0.05, () => open === el && moving(el, false));
+    // the layers stay for as long as the sheet is open (dropping them would paint the sheet into the page again); closeSheet lets them go
   } else moving(el, false);
 }
 function closeSheet() {
@@ -331,7 +331,6 @@ function closeSheet() {
   open = null;
   syncHold();
   $("#dim").classList.remove("on");
-  moving(o, false);
   gsap.to(o, {
     yPercent: 105,
     duration: RM ? 0.01 : 0.26,
@@ -339,7 +338,7 @@ function closeSheet() {
     overwrite: true,
     onComplete: () => {
       gsap.set(o, { autoAlpha: 0 });
-      if (open !== o) o.classList.add("calm"); // out of sight: its loops stand still
+      if (open !== o) (moving(o, false), o.classList.add("calm")); // out of sight: its layers go and its loops stand still
     },
   });
 }
