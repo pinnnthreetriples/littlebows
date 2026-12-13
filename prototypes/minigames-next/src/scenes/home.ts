@@ -774,11 +774,17 @@ class Home implements Scene {
     if (show !== null) gsap.delayedCall(1.5, () => void this.enterGame().then(() => this.showWin(Number(show))));
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
     const held = takeHeld();
-    if (held) gsap.delayedCall(1.2, () => void this.resumeDeck(held.prize));
+    if (held) {
+      this.resuming = true; // until it opens, the return check must not open it again
+      gsap.delayedCall(1.2, () => {
+        this.resuming = false;
+        void this.resumeDeck(held.prize);
+      });
+    }
     // back from the background: the server's numbers are read again, and a deck left open elsewhere comes back
     const back = () => {
       if (document.hidden) return;
-      void onReturn(() => this.busy || this.wheel.S.spinning || !!this.win || this.chestOpen).then((yes) => {
+      void onReturn(() => this.busy || this.wheel.S.spinning || !!this.win || this.chestOpen || this.resuming).then((yes) => {
         const h = yes ? takeHeld() : null;
         if (h) void this.resumeDeck(h.prize);
       });
@@ -792,8 +798,18 @@ class Home implements Scene {
   private chestOpen = false;
   private againNext = false;
   /** The undecided deck: into the game, the chest straight away, then back to the wheel. */
+  private resuming = false;
   private async resumeDeck(p: Prize): Promise<void> {
-    if (this.chestOpen || this.win) return;
+    // one deck at a time: the start check and the return check may both find it
+    if (this.resuming || this.chestOpen || this.win) return;
+    this.resuming = true;
+    try {
+      await this.resumeDeckNow(p);
+    } finally {
+      this.resuming = false;
+    }
+  }
+  private async resumeDeckNow(p: Prize): Promise<void> {
     await this.enterGame();
     gsap.to(this.wheel.root, { alpha: 0.3, duration: 0.4 });
     this.gameUI.alpha = 0;
