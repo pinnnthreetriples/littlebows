@@ -93,8 +93,6 @@ if (!navigator.webdriver && !STILL) {
     on = (type, fn) => addEventListener(type, fn, { capture: true, passive: true });
   for (const type of ["pointerdown", "touchstart", "keydown", "wheel", "scroll", "visibilitychange"]) on(type, hit);
   on("pointermove", (e) => e.buttons && hit());
-  if (!OURS)
-    setInterval(() => {
-      if (!resting && !document.hidden && performance.now() - lastIn > IDLE && !me.busy()) me.sleep();
-    }, 2000);
+  // no idle timer: the owner wants the screen alive for as long as it is looked at (2026-12-13). The page still sleeps in the
+  // background (hidden app) and under a cover (hold); sleep()/wake() stay for those.
 }
