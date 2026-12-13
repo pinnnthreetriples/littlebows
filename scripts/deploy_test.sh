@@ -74,10 +74,20 @@ if git rev-parse -q --verify "$PROTO:prototypes/minigames" >/dev/null; then
     && git --git-dir=$ROOT/repo.git archive refs/stand/proto . \$(printf ' :(exclude,glob)%s' $(echo $skip)) \
     | tar xf - -C $static/proto/$ver \
     && if [ -d $static/proto/$ver/shared ]; then mv $static/proto/$ver/shared $static/shared; fi"
-  home="location.replace(\"proto/$ver/shell/v3.html?secret=1\" + location.hash);"
-  printf '<!doctype html>\n<meta charset="utf-8">\n<title>LittleBows</title>\n<script>%s</script>\n' "$home" \
-    | ssh_ "cat > $static/index.html"
-  echo "New Mini App: $(git rev-parse --short "$PROTO") at $URL/"
+  # What the stand's address (and so the test bot's menu button) opens: the PixiJS version (next/) when the tree
+  # carries it, else the older game. LB_TEST_HOME=old opens the older game again. Both stay reachable:
+  # /next/index.html and /old/index.html always lead to their own game, whichever the address opens.
+  old_home="location.replace(\"proto/$ver/shell/v3.html?secret=1\" + location.hash);"
+  next_home="location.replace(\"proto/$ver/next/index.html\" + location.search + location.hash);"
+  page() { printf '<!doctype html>\n<meta charset="utf-8">\n<title>LittleBows</title>\n<script>%s</script>\n' "$1"; }
+  home=$old_home which=old
+  if git rev-parse -q --verify "$PROTO:prototypes/minigames/next/index.html" >/dev/null; then
+    page "${next_home//proto\//../proto/}" | ssh_ "mkdir -p $static/next && cat > $static/next/index.html"
+    [ "${LB_TEST_HOME:-next}" = old ] || { home=$next_home which=next; }
+  fi
+  page "${old_home//proto\//../proto/}" | ssh_ "mkdir -p $static/old && cat > $static/old/index.html"
+  page "$home" | ssh_ "cat > $static/index.html"
+  echo "New Mini App: $(git rev-parse --short "$PROTO") at $URL/ (opens the $which game; $URL/old/index.html and $URL/next/index.html stay)"
 fi
 
 ssh_ bash -s -- "$sha" "$ROOT" "$URL" <<'REMOTE'
