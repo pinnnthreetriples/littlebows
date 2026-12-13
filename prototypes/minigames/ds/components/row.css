@@ -1,0 +1,74 @@
+/* THE LIST ROW (a .pnl): a leading badge or picture, a head line, trailing actions, a body for the fields, a foot for a refusal.
+   Markup: <article class="lrow pnl"><span class="lrow-lead">…</span><div class="lrow-head">…</div><div class="lrow-end">…</div>
+   <div class="lrow-body">…</div><p class="lrow-foot say err" hidden></p></article>. The screen lays the fields out inside .lrow-body.
+   States: idle, .busy (the row waits for the server: its body is dim and the row breathes), .err (a red glow; the foot says why), .off (not in play). */
+.lrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "lead head end"
+    "body body body"
+    "foot foot foot";
+  align-items: center;
+  gap: var(--sp-10);
+  --pnl-w: 14px;
+  filter: var(--sh-drop-cap);
+}
+.lrow-lead {
+  grid-area: lead;
+}
+.lrow-head {
+  grid-area: head;
+  min-width: 0;
+}
+.lrow-end {
+  grid-area: end;
+  display: flex;
+  align-items: center;
+}
+.lrow-body {
+  grid-area: body;
+  min-width: 0;
+}
+.lrow-foot {
+  grid-area: foot;
+}
+.lrow-n {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-round);
+  background: linear-gradient(rgb(var(--gold-3)), rgb(var(--gold-8)));
+  box-shadow: var(--sh-raise-gold);
+  font: 800 var(--fs-14) / 1 Unbounded;
+  color: rgb(var(--orange-9));
+}
+.lrow-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+}
+.lrow-pic img {
+  max-width: 100%;
+  max-height: 100%;
+  filter: var(--sh-drop-sm-ink4-lo);
+}
+.lrow.busy .lrow-body {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.lrow.busy {
+  animation: pulse var(--t-loop1) var(--e-inout) infinite;
+  --pulse-s: 1.008;
+}
+.lrow.err {
+  filter: var(--sh-drop-cap) var(--sh-glow-red);
+}
+.lrow.off {
+  opacity: 0.6;
+}

@@ -25,13 +25,16 @@ export async function call(path, body) {
 }
 
 const STAR = new URLSearchParams(location.search).get("set") === "star";
-const sectorsOf = (t) => (t?.sectors?.length === 8 ? [...t.sectors].sort((a, b) => a.index - b.index) : []);
-// a state the page can play from: the wheel has prizes its eight sectors can show (and the star wheel its own, when the page is the room's)
+// the wheel draws 4 to 12 sectors (wheel/config.js clamps the same way)
+const MAX = 12,
+  MIN = 4;
+const sectorsOf = (t) => (t?.sectors?.length >= MIN && t.sectors.length <= MAX ? [...t.sectors].sort((a, b) => a.index - b.index) : []);
+// a state the page can play from: the wheel has prizes its sectors can show (and the star wheel its own, when the page is the room's)
 const playable = (s) => {
   const t = s?.games?.find((g) => g.kind === "wheel")?.tiers?.[0],
-    n = sectorsOf(t).length ? 8 : (t?.prizes ?? []).length,
+    n = sectorsOf(t).length || (t?.prizes ?? []).length,
     r = s?.room?.prizes?.length ?? 0;
-  if (!n || n > 8 || (STAR && (!r || r > 8))) throw new Error("state");
+  if (!n || n > MAX || (STAR && (!r || r > MAX))) throw new Error("state");
   return s;
 };
 /** What the server said when the page opened; null only in the demo. A page of the real game does not start without it. */
@@ -40,10 +43,10 @@ const game = STATE?.games.find((g) => g.kind === "wheel"),
   tier = game?.tiers[0];
 /** The wheel's prizes in the order of its sectors, as the server draws them. */
 export const PRIZES = tier?.prizes ?? [];
-/** The wheel's 8 sectors in the order of their `index` ({ index, videos, tries, discount, name, price_cents, chance, rarity,
+/** The wheel's 4 to 12 sectors in the order of their `index` ({ index, videos, tries, discount, name, price_cents, chance, rarity,
  * prize_ids }): prizes with the same content share one. Empty when the server does not send them (older server). */
 export const SECTORS = sectorsOf(tier);
-/** What the wheel is drawn from: the sectors when the server sends them, else its prizes (at most 8). */
+/** What the wheel is drawn from: the sectors when the server sends them, else its prizes (at most 12). */
 export const WHEEL = SECTORS.length ? SECTORS : PRIZES;
 /** The star wheel of the secret room: its sectors in order, { id, stars } (stars 0 = an empty sector). */
 export const ROOM = STATE?.room?.prizes ?? [];

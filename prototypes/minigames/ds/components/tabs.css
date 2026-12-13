@@ -1,0 +1,17 @@
+/* TABS (ds/fields.js tabs): two jelly buttons side by side. The open tab is the gold jelly, the other a violet capsule (both are the
+   small buttons of buttons.css; this file only lays them out and says which is open). States: open (.on), idle, pressed (.sb:active). */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-12);
+  padding: 0 var(--sp-4);
+}
+.tabs .sb {
+  width: 100%;
+}
+.tabs .sb:not(.on) {
+  filter: var(--sh-drop-sm);
+}
+.tabs .sb.on {
+  z-index: var(--z-raise);
+}

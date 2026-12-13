@@ -4,7 +4,7 @@ import { D, E } from "../ds/tokens.js";
 import { gsap, REDUCED, mod } from "../ds/env.js";
 import { motion } from "../ds/motion.js";
 import { sfx, hap } from "../ds/fx.js";
-import { CX, CY, RS, LY, STEP, SLOTS, NUM_POP, PRIZES, prizeAt, randomPrize } from "./config.js";
+import { CX, CY, RS, LY, STEP, N, NUM_POP, PRIZES, prizeAt, randomPrize } from "./config.js";
 import { S, LIT, wrap, btn, go, rips, sparks, win } from "./state.js";
 import { icons } from "./labels.js";
 import { late } from "./art.js";
@@ -27,7 +27,7 @@ export function land(I, again) {
   sfx.stop();
   hap("heavy");
   // the winner takes over the pointer light it already had and swells to a calm glow that breathes slowly; the others dim softly
-  const ws = mod(I, SLOTS);
+  const ws = mod(I, N);
   S.glow = LIT[ws];
   LIT[ws] = 0;
   gsap.to(S, { dim: 0.45, duration: D.xlong1, ease: E.wave });

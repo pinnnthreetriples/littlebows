@@ -3,7 +3,7 @@
 import { REDUCED, TAU, mod, smooth } from "../ds/env.js";
 import { TURBO } from "../ds/shows.js";
 import { sfx, hap } from "../ds/fx.js";
-import { CX, STEP, SLOTS, CONTACT, CRUISE } from "./config.js";
+import { CX, STEP, N, CONTACT, CRUISE } from "./config.js";
 import { S, LIT, BULBS, ROOT, COVER, hand, btn, hintEl, sparks, win } from "./state.js";
 import { drawFrame } from "./frame.js";
 import { drawFx, idleFirework } from "./fx-canvas.js";
@@ -47,7 +47,7 @@ export function tick(time, deltaMs) {
   S.omega = step / dt;
   S.blur += (Math.abs(step) - S.blur) * Math.min(1, dt * 10);
   // the sector under the pointer lights with the tension; the light is spread by distance and eased per slot, so it slides
-  for (let k = 0; k < SLOTS; k++) {
+  for (let k = 0; k < N; k++) {
     const d = Math.abs(mod(k * STEP - S.theta + Math.PI, TAU) - Math.PI) / STEP,
       want = S.mode === "spin" && S.win === null ? 0.6 * S.tense * smooth(1, 0, d) : 0;
     LIT[k] += (want - LIT[k]) * Math.min(1, dt * (want > LIT[k] ? 9 : 5));

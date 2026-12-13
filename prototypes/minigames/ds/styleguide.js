@@ -6,6 +6,7 @@ import { motion, EFFECTS, curve } from "./motion.js";
 import * as fly from "./particles.js";
 import { GRADE, TURBO } from "./shows.js";
 import { rig, ribbon, lamp, small, qmark, bar, put, topbar } from "../funnel/kit.js";
+import { editorParts } from "./styleguide-fields.js";
 
 const sg = document.getElementById("sg"),
   nav = document.getElementById("nav");
@@ -417,6 +418,7 @@ for (const sheet of document.styleSheets) {
     put(f.querySelector(".netdown-title"), "Нет связи", "gold", 34);
     lamp(f.querySelector(".netdown-go"), "ПОВТОРИТЬ", { size: 20 });
   });
+  editorParts({ row, cell });
   const rigs = row("Призы: каждый собран из частей, и каждая часть движется", "sg-rigs");
   for (const k of ["tk", "tk3", "stk", "emp", "chest", "s2", "s10", "s50", "s100", "vid", "lock"]) rigs.appendChild(cell(rig(k, 96), k));
   rigs.appendChild(cell(rig("chest", 96, "open"), "chest open"));

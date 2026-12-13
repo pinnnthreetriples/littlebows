@@ -1,6 +1,6 @@
 // The fixed numbers of the wheel page: stage and wheel geometry, the prizes on the sectors and what each one gives,
 // and the timing of a spin. Nothing here changes while the page runs.
-import { Q, mod } from "../ds/env.js";
+import { Q, TAU, mod } from "../ds/env.js";
 import * as live from "../net/live.js";
 import { lastWon } from "../net/live.js";
 
@@ -13,11 +13,14 @@ export const HOME = Q.has("home"); // inside the home screen: no stand until the
 export const RS = 410,
   RO = 446,
   RB = 420,
-  STEP = Math.PI / 4,
-  BSTEP = Math.PI / 15;
+  BSTEP = Math.PI / 15; // the 30 lamps of the rim: they have nothing to do with the number of sectors
 export const COLORS = ["pink", "cyan", "amber", "violet", "green", "blue"];
-// which sector art each of the 8 slots uses
-export const COL = [0, 1, 2, 3, 4, 5, 0, 2];
+// How many sectors the wheel has: it is read from the data (the server's list, clamped to 4…12) and everything else derives from it
+export const N_MIN = 4,
+  N_MAX = 12;
+const clampN = (n) => Math.max(N_MIN, Math.min(N_MAX, Math.round(n) || 0));
+// ?demo&n=…: a developer's way to see the demo wheel with another number of sectors (the real game never reads it)
+const DEV_N = live.DEMO && Q.has("demo") ? clampN(Number(Q.get("n"))) : 0;
 // THE SET OF SECTORS: default = the shop wheel; ?set=reg = the newcomer's wheel (tries, a star try, the chest); ?set=star = the star wheel.
 // r = which rig draws the prize (rigs.js). Sectors carry only a rig and a number, never a word.
 // Only the star wheel is a page of the real game; the other sets are demos (?demo).
@@ -27,7 +30,7 @@ export const NIGHT = Q.has("night");
 /** The shop wheel plays on the real server (net/live.js): its sectors are the server's prizes. */
 export const REAL = live.ON && !SET;
 /** The star wheel of the secret room plays on the real server too: its sectors are the server's (stars n, 0 = empty). */
-export const ROOM_REAL = SET === "star" && live.ROOM.length > 0 && live.ROOM.length <= 8;
+export const ROOM_REAL = SET === "star" && live.ROOM.length > 0 && live.ROOM.length <= N_MAX;
 // a server prize as a sector: its kind, its number and the rig that draws it (the rigs of the shop wheel, by size)
 const sector = (p) =>
   p.videos
@@ -43,7 +46,9 @@ const TK1 = { kind: "ticket", num: "×1", r: 5 },
   st = (n, r) => ({ kind: "stars", num: String(n), r });
 // a server star prize as a sector: the rig by size, as the demo's star wheel does
 const star = (p) => (p.stars ? st(p.stars, p.stars >= 100 ? 12 : p.stars >= 50 ? 11 : p.stars >= 10 ? 10 : 9) : MISS);
-export const PRIZES = (
+// a demo list shown with another number of sectors (?demo&n=…): the same prizes in turn
+const fit = (list) => (DEV_N ? Array.from({ length: DEV_N }, (_, i) => list[i % list.length]) : list);
+export const PRIZES = fit(
   REAL
     ? live.WHEEL.map(sector)
     : ROOM_REAL
@@ -61,31 +66,61 @@ export const PRIZES = (
               { kind: "ticket", num: "×1" },
               { kind: "discount", num: "50%" },
               { kind: "video", num: "×10" },
-            ]
+            ],
 ).map((p, i) => ({ ...p, r: p.r ?? i }));
-export const SLOTS = 8,
+export const N = clampN(PRIZES.length),
+  STEP = TAU / N,
   CY0 = 330,
   HUBK = 1.18;
+// which sector art each slot uses. The first six slots take the six arts in turn, the next ones every second art (0, 2, 4, 0, 2, 4):
+// so for N = 8 it is today's 0 1 2 3 4 5 0 2. The last slot must differ from its neighbours, the one before it and slot 0 (the wheel is
+// a ring): if it does not, it takes the first art that does. Two neighbours never share an art, whatever N is (odd N too: there are six).
+export function colorsFor(n) {
+  const col = Array.from({ length: n }, (_, k) => (k < 6 ? k : ((k - 6) * 2) % 6));
+  if (n > 6 && col[n - 1] === col[0]) col[n - 1] = [0, 1, 2, 3, 4, 5].find((c) => c !== col[n - 2] && c !== col[0]);
+  return col;
+}
+export const COL = colorsFor(N);
+// How wide a sector is next to the one of the eight-sector wheel (the size the art and the labels were drawn for)
+export const WIDE = Math.tan(STEP / 2) / Math.tan(Math.PI / 8);
+// Where the prize and its number stand on the sector, by N (radius of the prize's centre, radius of the number's centre), and how big the
+// prize is drawn: it follows the width of the sector (a little under it on narrow ones, where the wide prizes would touch the dividers), never
+// below 0.58 or above 1.08 times the art's size: the tall prizes would reach the rim.
+const LAYOUT = {
+  4: [292, 184],
+  5: [292, 186],
+  6: [292, 190],
+  7: [290, 195],
+  8: [286, 198],
+  9: [298, 207],
+  10: [310, 216],
+  11: [322, 226],
+  12: [334, 236],
+};
+export const ICON_K = WIDE >= 1 ? Math.min(1.08, WIDE) : Math.max(0.58, WIDE - (1 - WIDE) * 0.25),
+  ICON_R = LAYOUT[N][0];
 // idle size of the wheel: full width on a phone, larger where the window is wider than the stage (sizeWheel in state.js);
 // its centre carries the КРУТИТЬ button, so the hub is drawn larger (HUBK)
 export const K_PHONE = 0.43;
-export const prizeAt = (i) => mod(i, SLOTS) % PRIZES.length;
+export const prizeAt = (i) => mod(i, N) % PRIZES.length;
 export const randomPrize = () => Math.floor(Math.random() * PRIZES.length);
 
 // the prize label art: its box, how far below the rim it sits, and how fast the idle light beams turn
+// (the box starts at LY below the rim: it moves with the prize's radius, so the prize always sits 84 px into its box)
 export const LW = 260,
   LH = 270,
-  LY = 40,
+  LY = RS - ICON_R - 84,
   WSP = 0.42;
 // numbers: radius of their centre, clear gap kept from each divider (px), and the largest pop they get (idle call / win)
-export const NUM_R = 198,
-  NUM_GAP = 16,
+export const NUM_R = LAYOUT[N][1],
+  NUM_GAP = 16 * Math.min(1, WIDE),
   NUM_POP = 0.14;
 // the rim segment sprite and the light wedge sprite
 export const SEGW = 540,
   SEGH = 200,
   SEGY = 20,
-  WGW = 240;
+  // the light wedge is as wide as a sector is (240 px for eight of them)
+  WGW = Math.round(Math.min(420, 240 * WIDE));
 
 // Spin = launch (whole wheel) -> cruise at speed (camera comes in, taps add speed) -> exponential decay with a very long
 // tail: the last three sectors take about half of the decay. The prize is fixed before the spin; taps never change it.

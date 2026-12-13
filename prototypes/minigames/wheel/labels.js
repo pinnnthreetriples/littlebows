@@ -3,7 +3,7 @@
 import { color } from "../ds/tokens.js";
 import { DPR, canvas } from "../ds/env.js";
 import { art, rigs } from "./art.js";
-import { RS, LW, LH, LY, NUM_R, NUM_GAP, NUM_POP, PRIZES } from "./config.js";
+import { RS, LW, LH, LY, STEP, WIDE, NUM_R, NUM_GAP, NUM_POP, PRIZES } from "./config.js";
 
 function bakeLabel(p, part) {
   const [c, x] = canvas(LW, LH);
@@ -12,7 +12,7 @@ function bakeLabel(p, part) {
     s = (p.kind === "empty" ? 112 : 158) / Math.max(ic.width, ic.height);
   const iw = ic.width * s,
     ih = ic.height * s,
-    cy = p.num ? 84 : 104;
+    cy = p.num ? 84 : 104; // where the prize's centre stands in its box (config.js moves the box with N)
   x.shadowColor = color("ink-5", 0.55);
   x.shadowBlur = 10 * DPR;
   x.shadowOffsetY = 7 * DPR;
@@ -32,7 +32,7 @@ function bakeLabel(p, part) {
   }
   if (p.num && part !== "icon") {
     // NUMBER: the multiplier sign and the percent sign are set smaller than the digits (as on real prize wheels), and the whole
-    // number is fitted into the 45-degree wedge at its narrow (inner) edge with a clear margin from both dividers: first it is
+    // number is fitted into the wedge of one sector at its narrow (inner) edge with a clear margin from both dividers: first it is
     // tightened a little, then made smaller if it still does not fit. So no number can touch its neighbour at any angle.
     const pcs =
       p.num[0] === "×"
@@ -46,13 +46,14 @@ function bakeLabel(p, part) {
               ["%", 0.62],
             ]
           : [[p.num, 1]];
-    let F = 54;
+    // the digits start at 54 px for eight sectors, a little larger on wide sectors (they are shrunk below until they fit)
+    let F = 54 * Math.max(1, Math.min(1.2, WIDE));
     const wOf = (f) =>
       pcs.reduce((w, [t, k]) => {
         x.font = `900 ${f * k}px Unbounded`;
         return w + x.measureText(t).width;
       }, 0) + 12;
-    const room = (f) => (2 * ((NUM_R - f * 0.52 - NUM_POP * f * 0.52) * Math.tan(Math.PI / 8) - NUM_GAP)) / (1 + NUM_POP);
+    const room = (f) => (2 * ((NUM_R - f * 0.52 - NUM_POP * f * 0.52) * Math.tan(STEP / 2) - NUM_GAP)) / (1 + NUM_POP);
     let sx = Math.max(0.86, Math.min(1, room(F) / wOf(F)));
     for (let n = 0; n < 12 && wOf(F) * sx > room(F); n++) F *= 0.97;
     const tw = wOf(F) - 12,

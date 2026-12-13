@@ -1,0 +1,128 @@
+/* THE NUMBER FIELD (ds/fields.js numberField): a small caption, a dark well with a − stepper, the number and a + stepper, and under it a line
+   for a hint or an error. The native number input lives inside and is fully drawn here: no browser spinners, 16px+ type so an iPhone does not
+   zoom, steppers 44 px wide. States: idle (empty), .filled (holds a number), focus (the well's rim lights), .err (red rim + .fld-e line),
+   .off (disabled), .busy (waiting for the server). */
+.fld {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.fld-l {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  height: 12px;
+  padding: 0 var(--sp-4);
+  min-width: 0;
+}
+.fld-h {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 700 var(--fs-10) / 1 Manrope;
+  color: rgb(var(--violet-2));
+}
+.fld-box {
+  display: flex;
+  align-items: stretch;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--r-14);
+  background: linear-gradient(rgb(var(--ink-5) / 0.7), rgb(var(--violet-16) / 0.55));
+  box-shadow: var(--sh-well);
+  transition: box-shadow var(--t-short4) var(--e-out);
+}
+.fld:focus-within .fld-box {
+  box-shadow: var(--sh-well-focus);
+}
+.fld-b {
+  position: relative;
+  flex: none;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  background: none;
+  transition: background-color var(--t-short3);
+}
+.fld-b:active {
+  background-color: rgb(var(--gold-5) / 0.22);
+}
+.fld-b::before,
+.fld-b::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 3.5px;
+  margin: -1.75px 0 0 -7px;
+  border-radius: var(--r-2);
+  background: linear-gradient(rgb(var(--gold-3)), rgb(var(--gold-8)));
+  filter: var(--sh-drop-sm-ink4-lo);
+}
+.fld-b::after {
+  width: 3.5px;
+  height: 14px;
+  margin: -7px 0 0 -1.75px;
+}
+.fld-b.dec::after {
+  content: none;
+}
+.fld-in {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  color: rgb(var(--violet-4));
+  caret-color: rgb(var(--gold-5));
+  font: 800 var(--fs-17) / 1 Manrope;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.fld-in::-webkit-inner-spin-button,
+.fld-in::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.fld-in::placeholder {
+  color: rgb(var(--violet-6));
+}
+.fld.filled .fld-in {
+  color: rgb(var(--gold-3));
+  text-shadow: var(--sh-text-edge-violet);
+}
+.fld-e {
+  margin: 0;
+  padding: 0 var(--sp-4);
+  font: 800 var(--fs-11) / 1.2 Manrope;
+  color: rgb(var(--red-2));
+}
+.fld-e[hidden] {
+  display: none;
+}
+.fld.err .fld-box {
+  box-shadow: var(--sh-well-error);
+}
+.fld.err .fld-in {
+  color: rgb(var(--red-1));
+}
+.fld.err .fld-h {
+  color: rgb(var(--red-2));
+}
+.fld.off {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.fld.busy .fld-box {
+  animation: pulse var(--t-loop1) var(--e-inout) infinite;
+  --pulse-s: 1.025;
+}

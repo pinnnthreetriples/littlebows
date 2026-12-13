@@ -1,0 +1,131 @@
+/* THE ROUND ICON BUTTON .ib: the violet round button (the back button's body) with a glyph drawn in CSS: variants .inc .dec .up .down .rm
+   (the cross of .xb) .gear; .gold is the gold body of the wheel's back button (glyph in orange); .sm draws a 36 px button in the same 44 px touch box. 44 px is the touch size.
+   States: idle, pressed, :disabled or .off (grey, does not answer), .busy. Also here: .sb.off, the small jelly button switched off. */
+.ib {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  background: url(../../art/cx_base.webp) center / contain no-repeat;
+  --ib-g: rgb(var(--white));
+  filter: var(--sh-drop-md);
+  transition:
+    scale var(--t-short3),
+    opacity var(--t-short4);
+}
+.ib:active {
+  scale: 0.9;
+}
+.ib.sm {
+  background-size: 36px 36px; /* the picture is 36 px, the touch box stays 44 */
+}
+.ib.sm.rm::after {
+  inset: 28%;
+}
+.ib.gold {
+  background-image: url(../../art/bt_on.webp);
+  --ib-g: rgb(var(--orange-8));
+}
+.ib::before,
+.ib::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.ib.inc::before,
+.ib.inc::after,
+.ib.dec::before {
+  width: 16px;
+  height: 4px;
+  margin: -2px 0 0 -8px;
+  border-radius: var(--r-2);
+  background: var(--ib-g);
+  filter: var(--sh-drop-sm-ink4-lo);
+}
+.ib.inc::after {
+  width: 4px;
+  height: 16px;
+  margin: -8px 0 0 -2px;
+}
+.ib.up::after,
+.ib.down::after {
+  width: 10px;
+  height: 10px;
+  margin: -6px 0 0 -5px;
+  border: solid var(--ib-g);
+  border-width: 0 0 3.5px 3.5px;
+  border-radius: var(--r-2);
+  filter: var(--sh-drop-sm-ink4-lo);
+}
+.ib.up::after {
+  transform: translateY(2px) rotate(135deg);
+}
+.ib.down::after {
+  transform: translateY(-2px) rotate(-45deg);
+}
+.ib.rm::after {
+  inset: 25%;
+  margin: 0;
+  background: url(../../art/cx_x.webp) center / contain no-repeat;
+}
+/* the gear: eight teeth cut as a polygon, a body in the gold button's dark orange, a hole that lets the button show through */
+.ib.gear::after {
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  background: radial-gradient(circle, transparent 0 22%, var(--ib-g) 24%);
+  clip-path: polygon(
+    41.8% 17%,
+    42.2% 0.6%,
+    57.8% 0.6%,
+    58.2% 17%,
+    67.5% 20.9%,
+    79.4% 9.5%,
+    90.5% 20.6%,
+    79.1% 32.5%,
+    83% 41.8%,
+    99.4% 42.2%,
+    99.4% 57.8%,
+    83% 58.2%,
+    79.1% 67.5%,
+    90.5% 79.4%,
+    79.4% 90.5%,
+    67.5% 79.1%,
+    58.2% 83%,
+    57.8% 99.4%,
+    42.2% 99.4%,
+    41.8% 83%,
+    32.5% 79.1%,
+    20.6% 90.5%,
+    9.5% 79.4%,
+    20.9% 67.5%,
+    17% 58.2%,
+    0.6% 57.8%,
+    0.6% 42.2%,
+    17% 41.8%,
+    20.9% 32.5%,
+    9.5% 20.6%,
+    20.6% 9.5%,
+    32.5% 20.9%
+  );
+  filter: var(--sh-drop-sm-ink4-lo);
+}
+.ib:disabled,
+.ib.off {
+  opacity: 0.4;
+  pointer-events: none;
+  filter: grayscale(0.7) var(--sh-drop-md);
+}
+.ib.busy {
+  animation: pulse var(--t-loop1) var(--e-inout) infinite;
+  --pulse-s: 1.08;
+}
+.sb.off {
+  opacity: 0.45;
+  pointer-events: none;
+  filter: grayscale(0.7) var(--sh-drop-md);
+}

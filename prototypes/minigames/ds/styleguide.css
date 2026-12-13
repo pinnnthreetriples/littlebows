@@ -307,3 +307,18 @@ body {
   position: absolute;
   inset: 12px 16px auto;
 }
+
+/* the editor's parts: a field, a choice and a row stand in their natural widths */
+.sg-fields .cell {
+  width: 150px;
+}
+.sg-fields .cell:has(.seg),
+.sg-fields .cell:has(.tabs) {
+  width: 330px;
+}
+.sg-fields .cell:has(.lrow) {
+  width: 340px;
+}
+.sg-chance {
+  min-width: 80px;
+}

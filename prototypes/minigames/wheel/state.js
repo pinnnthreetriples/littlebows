@@ -6,7 +6,7 @@ import { makeParticles } from "../ds/particles.js";
 import * as fly from "../ds/particles.js";
 import { makeWin } from "../win.js";
 import { art } from "./art.js";
-import { W, H, CX, CY, HOME, RB, BSTEP, SLOTS, K_PHONE } from "./config.js";
+import { W, H, CX, CY, HOME, RB, BSTEP, N, K_PHONE } from "./config.js";
 
 export const ROOT = document.documentElement.classList;
 const wheelCv = document.getElementById("wheel"),
@@ -112,7 +112,7 @@ export const S = {
   queued: null,
 };
 // light under the pointer, per slot, eased so it slides from sector to sector instead of jumping at each divider
-export const LIT = new Float32Array(SLOTS);
+export const LIT = new Float32Array(N);
 // the 30 lamps on the rim; lv = how lit each one is now
 export const BULBS = [];
 for (let k = 0; k < 30; k++) {

@@ -2,7 +2,7 @@
 // short «how it works». Real numbers come from the server through net/live.js; outside Telegram the demo numbers stay.
 import { D, E } from "../ds/tokens.js";
 import { REDUCED } from "../ds/env.js";
-import { STATE, ON, tries } from "../net/live.js";
+import { STATE, ON, tries, call } from "../net/live.js";
 import { dev } from "../net/mode.js";
 import { pic } from "../ds/webp.js";
 import { room } from "../room/keys.js";
@@ -55,6 +55,20 @@ app.insertAdjacentHTML(
 );
 
 $(".pf-rib", app).replaceChildren(ribbon("ПРОФИЛЬ", "", 0.74));
+// the owner (and only the owner: the room's admin route answers 200) gets a gold gear that opens the editor of the wheels; for anyone else the
+// answer is 401 or 403 and nothing is shown, no error either
+if (ON)
+  call("/api/admin/room").then(
+    () => {
+      const gear = $(".pf-top", app).appendChild(document.createElement("a"));
+      gear.className = "ib gold gear";
+      gear.href = `../admin/editor.html${location.search}`;
+      gear.setAttribute("aria-label", "Редактор колёс");
+      gear.insertAdjacentHTML("beforebegin", '<span class="sp"></span>');
+      intro(gsap.from(gear, { scale: 0, rotation: -90, duration: D.long1, ease: E.pop }));
+    },
+    () => {},
+  );
 const photo = user?.photo_url;
 if (photo) $(".pf-av .ph", app).style.backgroundImage = `url("${photo}")`;
 else {

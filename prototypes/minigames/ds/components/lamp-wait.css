@@ -1,0 +1,8 @@
+/* The lamp button while it waits for the server: switched off (.cta.off) and its label breathes. Added with .wait beside .off. */
+.cta.wait {
+  pointer-events: none;
+}
+.cta.wait > span {
+  animation: pulse var(--t-loop1) var(--e-inout) infinite;
+  --pulse-s: 1.06;
+}

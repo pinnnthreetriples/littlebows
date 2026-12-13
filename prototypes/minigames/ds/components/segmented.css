@@ -1,0 +1,61 @@
+/* THE SEGMENTED CHOICE (ds/fields.js segmented): pick one of two to four, in a dark well; the chosen one is a gold jelly. Each option is an
+   icon over a short word. Never a native <select>. States: idle, chosen (aria-checked), pressed, focus (keyboard), .off (disabled), .busy. */
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  border-radius: var(--r-16);
+  background: linear-gradient(rgb(var(--ink-5) / 0.7), rgb(var(--violet-16) / 0.55));
+  box-shadow: var(--sh-well);
+}
+.seg-o {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--sp-3);
+  min-height: 56px;
+  padding: var(--sp-4) var(--sp-2);
+  border-radius: var(--r-12);
+  font: 800 var(--fs-10) / 1 Manrope;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-align: center;
+  color: rgb(var(--violet-2));
+  transition:
+    scale var(--t-short3),
+    background-color var(--t-short4),
+    color var(--t-short4);
+}
+.seg-o img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  opacity: 0.6;
+  filter: var(--sh-drop-sm-ink4-lo);
+  transition: opacity var(--t-short4);
+}
+.seg-o:active {
+  scale: 0.95;
+}
+.seg-o:focus-visible {
+  outline: 2px solid rgb(var(--gold-5));
+  outline-offset: -2px;
+}
+.seg-o[aria-checked="true"] {
+  background: linear-gradient(rgb(var(--gold-5)), rgb(var(--gold-9)));
+  box-shadow: var(--sh-raise-gold);
+  color: rgb(var(--orange-9));
+}
+.seg-o[aria-checked="true"] img {
+  opacity: 1;
+}
+.seg.off {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.seg.busy {
+  animation: pulse var(--t-loop1) var(--e-inout) infinite;
+  --pulse-s: 1.015;
+}

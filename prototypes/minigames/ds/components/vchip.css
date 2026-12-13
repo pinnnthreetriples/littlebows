@@ -1,0 +1,32 @@
+/* A VALUE CHIP (ds/fields.js chip): a capsule with a number, a star and a round remove button; chips wrap in a row (.chips).
+   States: idle, .busy, .off. A new chip arrives with a pop from the screen's timeline. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+}
+.vchip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-5);
+  height: 44px;
+  padding: 0 var(--sp-2) 0 var(--sp-14);
+  border-radius: var(--r-pill);
+  background: linear-gradient(rgb(var(--violet-13) / 0.7), rgb(var(--violet-13) / 0.5));
+  box-shadow: var(--sh-rim-gold);
+  font: 800 var(--fs-16) / 1 Manrope;
+  color: rgb(var(--gold-3));
+  text-shadow: var(--sh-text-edge-violet);
+}
+.vchip img {
+  width: 20px;
+  filter: var(--sh-drop-sm-ink4-lo);
+}
+.vchip.busy {
+  animation: pulse var(--t-loop1) var(--e-inout) infinite;
+  --pulse-s: 1.04;
+}
+.vchip.off {
+  opacity: 0.45;
+  pointer-events: none;
+}

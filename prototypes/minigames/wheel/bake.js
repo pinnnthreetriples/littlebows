@@ -3,10 +3,109 @@
 import { color } from "../ds/tokens.js";
 import { DPR, canvas, mod } from "../ds/env.js";
 import { art } from "./art.js";
-import { W, H, RS, RO, SET, COLORS, COL, SLOTS, SEGW, SEGH, SEGY, WGW } from "./config.js";
+import { W, H, RS, RO, SET, COLORS, COL, N, STEP, SEGW, SEGH, SEGY, WGW } from "./config.js";
 
-// the wedge art is 30 degrees wide; stretched sideways it becomes an exact 45-degree wedge (its corners hide under the rim)
-export const SW = (((RS * art.sector_pink.width) / art.sector_pink.height) * Math.tan(Math.PI / 8)) / Math.tan(Math.PI / 12);
+// THE SECTOR BODY. The art is a framed glass wedge, 30 degrees wide, with its top corners rounded.
+// From 8 sectors up (45 degrees and narrower) it is only stretched sideways into the exact wedge (its corners hide under the rim): the
+// one stretch of the eight-sector wheel, drawn as it always was. A wider wedge cannot be stretched: its flat top would stick out of the
+// rim and its gold frame would grow thick. So from 7 sectors down the body is warped into the true pie slice (see bakePie): the art's rows
+// become arcs round the hub, the gold frame keeps the width it has at 8 sectors and the glass between its two sides is stretched.
+const HALF = STEP / 2;
+export const FLAT = N >= 8;
+const ART = art.sector_pink;
+export const SW = (((RS * ART.width) / ART.height) * Math.tan(HALF)) / Math.tan(Math.PI / 12);
+
+// a sector picture with the place it is drawn at (x, y, width, height in the wheel's own units, the hub at 0, 0)
+const flat = (img) => ({ img, ox: -SW / 2, oy: -RS, w: SW, h: RS });
+export const blit = (ctx, p) => ctx.drawImage(p.img, p.ox, p.oy, p.w, p.h);
+
+const FRAME = 34, // the art's frame (gold and the dark ridge inside it), in the art's own pixels, measured sideways
+  Q = 2, // pixels of the baked pie per unit
+  EDGE = 0.7; // neighbours overlap by this much (units), so no seam of the base colour shows between two sectors
+// the silhouette is the same in every colour: where the art's body begins and ends in each of its rows (fully opaque pixels)
+let rows = null;
+function extents(img) {
+  const wd = img.width,
+    ht = img.height,
+    [, sx] = canvas(wd, ht, 1);
+  sx.drawImage(img, 0, 0);
+  const src = sx.getImageData(0, 0, wd, ht).data,
+    l = new Float32Array(ht),
+    r = new Float32Array(ht);
+  for (let y = 0; y < ht; y++) {
+    let a = 0,
+      b = wd - 1;
+    while (a < b && src[(y * wd + a) * 4 + 3] < 240) a++;
+    while (b > a && src[(y * wd + b) * 4 + 3] < 240) b--;
+    l[y] = a;
+    r[y] = b;
+  }
+  return { l, r };
+}
+// The art becomes a true pie slice in two steps, both done by the canvas itself (a per-pixel warp took over a second).
+// 1. A straight strip, as wide as the slice is at its rim: row by row, the two sides of the frame keep the width they have at eight
+//    sectors (the gold must not grow with the wedge) and the glass between them is stretched to fill the rest.
+// 2. The strip is cut into rays, every ray is turned to its own angle round the hub: so the art's rows become arcs, the frame follows
+//    both dividers and closes along the rim.
+function bakePie(img) {
+  const wd = img.width,
+    ht = img.height,
+    sinH = Math.sin(HALF),
+    th = Math.ceil(RS * Q),
+    tw = Math.ceil(RS * sinH * Q),
+    [strip, tx] = canvas(2 * tw, th, 1),
+    // the frame's width across the sector as it is at 8 sectors: its sideways width, scaled to the picture and to the 45-degree stretch
+    tf = FRAME * (RS / ht) * (Math.tan(Math.PI / 8) / Math.tan(Math.PI / 12)) * Math.cos(Math.PI / 8);
+  rows ??= extents(img);
+  const { l, r } = rows,
+    k = ht / th;
+  tx.imageSmoothingQuality = "high";
+  for (let y = 0; y < th; y++) {
+    const ys = ((y + 0.5) / th) * (ht - 1),
+      y0 = Math.floor(ys),
+      L = l[y0],
+      R = r[y0],
+      half = (R - L) / 2,
+      D = RS * (1 - (y + 0.5) / th) * sinH; // how far the divider is from the middle of the slice at this height
+    if (half < 0.5 || D < 0.5) continue;
+    const fr = Math.min(tf / D, 0.42),
+      ts = Math.min(FRAME * Math.min(1, (fr * D) / tf), half * 0.9),
+      sy = y * k,
+      xc = (L + R) / 2;
+    tx.drawImage(img, L, sy, ts, k, 0, y, fr * tw, 1);
+    tx.drawImage(img, L + ts, sy, xc - L - ts, k, fr * tw, y, (1 - fr) * tw, 1);
+    tx.drawImage(img, xc, sy, R - ts - xc, k, tw, y, (1 - fr) * tw, 1);
+    tx.drawImage(img, R - ts, sy, ts, k, (2 - fr) * tw, y, fr * tw, 1);
+  }
+  const w = 2 * RS * sinH + 2,
+    [c, x] = canvas(w, RS, Q),
+    n = Math.ceil(2 * HALF * RS * Q),
+    dphi = (2 * HALF) / n;
+  x.translate(w / 2, RS);
+  for (let j = 0; j < n; j++) {
+    const phi = -HALF + (j + 0.5) * dphi,
+      qn = Math.sin(HALF - Math.abs(phi)) / sinH,
+      col = phi < 0 ? qn * tw : tw * (2 - qn);
+    x.save();
+    x.rotate(phi);
+    x.drawImage(strip, Math.min(2 * tw - 1, Math.max(0, col - 0.5)), 0, 1, th, (-1.5 * RS * dphi) / 2, -RS, 1.5 * RS * dphi, RS);
+    x.restore();
+  }
+  // cut to the slice: each divider moved EDGE outward, so two neighbours overlap by a hair
+  const nx = Math.cos(HALF),
+    ny = Math.sin(HALF),
+    t = Math.sqrt(RS * RS - EDGE * EDGE),
+    pl = [-EDGE * nx - t * ny, EDGE * ny - t * nx],
+    pr = [EDGE * nx + t * ny, EDGE * ny - t * nx];
+  x.globalCompositeOperation = "destination-in";
+  x.beginPath();
+  x.moveTo(0, EDGE / sinH);
+  x.lineTo(pl[0], pl[1]);
+  x.arc(0, 0, RS, Math.atan2(pl[1], pl[0]), Math.atan2(pr[1], pr[0]));
+  x.closePath();
+  x.fill();
+  return { img: c, ox: -w / 2, oy: -RS, w: c.width / Q, h: c.height / Q };
+}
 
 // hub and pointer are assembled from their own parts; each part is baked once at drawing size
 function bakePart(name, w, shadow = 4) {
@@ -46,13 +145,14 @@ export const PP = {
   crown: bakePart("pp_crown", 44, 2),
 };
 
-function bakeShade() {
-  const [c, x] = canvas(SW, RS);
-  x.drawImage(art.sector_pink, 0, 0, SW, RS);
+// the sector's silhouette in the dark: it dims the sectors that did not win
+function bakeShade(p) {
+  const [c, x] = canvas(p.w, p.h, FLAT ? DPR : Q);
+  x.drawImage(p.img, 0, 0, p.w, p.h);
   x.globalCompositeOperation = "source-in";
   x.fillStyle = color("ink-6");
-  x.fillRect(0, 0, SW, RS);
-  return c;
+  x.fillRect(0, 0, p.w, p.h);
+  return { ...p, img: c };
 }
 
 function bakeSeg() {
@@ -171,7 +271,9 @@ function bakeWedge() {
   return c;
 }
 
-export const shade = bakeShade(),
+const sectors = COLORS.map((c) => (FLAT ? flat(art[`sector_${c}`]) : null));
+if (!FLAT) for (const k of new Set(COL)) sectors[k] = bakePie(art[`sector_${COLORS[k]}`]);
+export const shade = bakeShade(sectors[COL[0]]),
   seg = bakeSeg(),
   fade = bakeFade(),
   halo = bakeHalo(),
@@ -179,5 +281,4 @@ export const shade = bakeShade(),
   beam = bakeBeam(),
   sheen = bakeSheen(),
   wedge = bakeWedge();
-const sectors = COLORS.map((c) => art[`sector_${c}`]);
-export const sectorOf = (i) => sectors[COL[mod(i, SLOTS)]];
+export const sectorOf = (i) => sectors[COL[mod(i, N)]];

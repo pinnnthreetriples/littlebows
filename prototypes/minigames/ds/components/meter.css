@@ -1,0 +1,26 @@
+/* THE METER: a thin dark well with a gold fill, for a share (a sector's chance). --p is 0..1. States: idle, .zero (nothing in it), .full (all of it). */
+.mtr {
+  position: relative;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(rgb(var(--ink-5) / 0.75), rgb(var(--violet-16) / 0.6));
+  box-shadow: var(--sh-well);
+}
+.mtr > i {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  bottom: 2px;
+  width: calc((100% - 4px) * var(--p, 0));
+  min-width: 8px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(rgb(var(--gold-3)), rgb(var(--gold-8)) 55%, rgb(var(--gold-10)));
+  box-shadow: var(--sh-lit-top);
+  transition: width var(--t-medium3) var(--e-out-strong);
+}
+.mtr.zero > i {
+  opacity: 0;
+}
+.mtr.full > i {
+  background: linear-gradient(rgb(var(--green-3)), rgb(var(--green-6)) 55%, rgb(var(--green-8)));
+}

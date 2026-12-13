@@ -80,6 +80,15 @@
   --sh-text-edge-ink: 0 1px 0 rgb(var(--ink-5));
   --sh-inset-jelly: inset 0 6px 6px -3px rgb(var(--white) / .7), inset 0 -8px 8px -4px rgb(var(--green-11) / .6);
   --sh-dim: 0 0 0 3000px rgb(var(--ink-6));
+  /* the editor's wells (fields, choices, meters): a dark dent with a gold hairline; focus lights the rim, an error turns it red */
+  --sh-well: inset 0 3px 6px rgb(var(--ink-5) / .75), inset 0 0 0 1.5px rgb(var(--gold-5) / .4);
+  --sh-well-focus: inset 0 3px 6px rgb(var(--ink-5) / .75), inset 0 0 0 2px rgb(var(--gold-5)), 0 0 12px rgb(var(--gold-6) / .6);
+  --sh-well-error: inset 0 3px 6px rgb(var(--ink-5) / .75), inset 0 0 0 2px rgb(var(--red-3)), 0 0 10px rgb(var(--red-5) / .55);
+  --sh-rim-gold: inset 0 0 0 1.5px rgb(var(--gold-5) / .55), 0 2px 4px rgb(var(--ink-5) / .4);
+  --sh-rim-red: inset 0 0 0 1.5px rgb(var(--red-3) / .8);
+  --sh-raise-gold: inset 0 2px 2px rgb(var(--white) / .7), inset 0 -3px 4px rgb(var(--orange-7) / .55), 0 2px 4px rgb(var(--ink-5) / .5);
+  --sh-lit-top: inset 0 2px 1px rgb(var(--white) / .65);
+  --sh-glow-red: drop-shadow(0 0 8px rgb(var(--red-5) / .8));
 
   /* ---- time: an action takes one of sixteen steps ----
      short: answers to a finger · medium: buttons, rows, small moves · long: cards, windows, flights · xlong: landings and shows */

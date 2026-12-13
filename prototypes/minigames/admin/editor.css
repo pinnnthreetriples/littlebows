@@ -1,0 +1,134 @@
+/* The editor's layout: where the parts stand and how wide they are. Every look (rows, fields, choices, chips, meter, buttons, the cards'
+   gold panel) is a design-system component; nothing here has a colour, a shadow or a type of its own. */
+.app.ed {
+  height: auto;
+  min-height: 100dvh;
+  gap: var(--sp-14);
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  overflow: hidden;
+  overflow: clip; /* a sticky dock needs the column not to be a scroller; clip keeps the same cut without becoming one */
+}
+.ed-top {
+  height: 58px;
+  margin-bottom: var(--sp-26); /* the ribbon's tails hang below the bar: the tabs start under them */
+}
+.ed-rib {
+  pointer-events: none; /* the cloth is wide and lies over the back button: taps pass through it */
+  position: absolute;
+  left: 50%;
+  top: -30px;
+  margin-left: -181px;
+}
+.ed-sec {
+  display: grid;
+  gap: var(--sp-14);
+}
+.ed-sec[hidden] {
+  display: none;
+}
+.ed-list {
+  display: grid;
+  gap: var(--sp-12);
+}
+.ed-add {
+  display: grid;
+  justify-items: center;
+}
+.ed-add .sb {
+  width: 200px;
+}
+.ed-card {
+  display: grid;
+  gap: var(--sp-8);
+  --pnl-w: 16px;
+}
+.ed-hd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+}
+.ed-addrow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-8);
+}
+.ed-addrow .fld {
+  flex: 1;
+}
+.ed-addrow .ib {
+  margin-bottom: var(--sp-2);
+}
+.ed-chance {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+}
+.ed-chance .mtr {
+  flex: 1;
+  min-width: 0;
+}
+.ed-pct {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  min-width: 52px;
+}
+.ed-ph {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-5) var(--sp-8);
+}
+.ed-ph .mtr {
+  grid-column: 1 / -1;
+}
+.ed-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-8);
+}
+.ed-fields > :last-child:nth-child(odd) {
+  grid-column: 1 / -1; /* a lone last field takes the whole line */
+}
+.ed-kind {
+  margin-bottom: var(--sp-8);
+}
+.ed-name {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ed-dock {
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: var(--z-card);
+  display: grid;
+  gap: var(--sp-6);
+  --pnl-w: 16px;
+}
+.ed-dock .cta {
+  width: 190px;
+  margin: calc(var(--sp-2) * -1) auto calc(var(--sp-8) * -1);
+}
+.ed-plate {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-10);
+  margin: auto 0;
+  padding: var(--sp-8) 0;
+  text-align: center;
+  --pnl-w: 16px;
+}
+
+.ed-lock {
+  display: block;
+  margin-bottom: var(--sp-8);
+}
+.ed-sec > .ed-hd + .ed-count {
+  margin-top: calc(var(--sp-8) * -1);
+}
+.ed-ph .ed-pct {
+  min-width: 0;
+}
