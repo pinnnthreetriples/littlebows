@@ -65,7 +65,7 @@ export function openShop(): Promise<void> {
     [tk("pay.get"), document.createTextNode("")],
     [tk("pay.price"), document.createTextNode("")],
     [tk("pay.balance"), stars(w0.stars)],
-    [tk("profile.tries"), amount(w0.tries)],
+    [tk("pay.tries"), amount(w0.tries)],
   ]);
   body.appendChild(sum.root);
   const err = errBox();

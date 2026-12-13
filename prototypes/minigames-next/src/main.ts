@@ -12,6 +12,7 @@ import { register, root } from "./core/nav";
 import { isRtl, pickLang, setLang } from "./services/i18n";
 import { load } from "./services/game";
 import { homeScene } from "./scenes/home";
+import { profileScene } from "./screens/profile";
 
 async function main(): Promise<void> {
   installCss();
@@ -26,6 +27,7 @@ async function main(): Promise<void> {
   await initAssets();
   await Promise.all([acquire("core", "app"), acquire("wheel", "app"), acquire("home", "home"), load()]);
   register(homeScene());
+  register(profileScene());
   await root("home");
   startAdaptive(q);
   document.documentElement.classList.add("ready");

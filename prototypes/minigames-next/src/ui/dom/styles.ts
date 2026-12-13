@@ -1,11 +1,12 @@
 // Styles of the DOM screens (profile, sheets). Only variables from design/css.ts; logical properties, so dir="rtl"
 // mirrors everything; numbers carry direction:ltr. Injected once.
 const css = `
-.dm-screen{position:fixed;inset:0;z-index:var(--z-hud);overflow-y:auto;overscroll-behavior:contain;color:var(--c-white);
+.dm-screen{position:fixed;inset:0;z-index:var(--z-hud);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;color:var(--c-white);
   background:radial-gradient(120% 60% at 50% 0,var(--c-violet9),transparent 70%),linear-gradient(var(--c-violet13),var(--c-night4));
   font:var(--fw-body) var(--fs-body)/var(--lh-body) var(--ff-text);
   padding:calc(var(--safe-top,0px) + var(--sp-3)) var(--sp-4) calc(var(--safe-bottom,0px) + var(--sp-8))}
 .dm-screen[hidden]{display:none}
+.dm-screen::-webkit-scrollbar,.dm-sheet ::-webkit-scrollbar{display:none}
 .dm-col{max-inline-size:var(--dm-col,560px);margin-inline:auto;display:grid;gap:var(--sp-3)}
 .dm-top{display:flex;align-items:center;gap:var(--sp-2);min-block-size:var(--tap)}
 .dm-top h1{flex:1;margin:0;text-align:center;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);
@@ -87,7 +88,9 @@ const css = `
 .dm-head h2{flex:1;margin:var(--sp-4) 0 0;font:var(--fw-sheet-title) var(--fs-sheet-title)/var(--lh-sheet-title) var(--ff-display);color:var(--c-gold5);text-align:start;overflow-wrap:anywhere}
 .dm-head .dm-icon{margin-block-start:var(--sp-2)}
 .dm-body{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:var(--sp-3) var(--sp-5) calc(var(--safe-bottom,0px) + var(--sp-5));display:grid;gap:var(--sp-3)}
-.dm-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:var(--sp-2)}
+.dm-packs:has(> :nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+.dm-packs:has(> :nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.dm-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:var(--sp-2)}
 .dm-pack{appearance:none;border:0;cursor:pointer;min-block-size:var(--tap);padding:var(--sp-3) var(--sp-2);border-radius:var(--r-lg);color:var(--c-white);
   display:grid;justify-items:center;align-content:center;gap:var(--sp-1);text-align:center;font:var(--fw-caption) var(--fs-caption)/var(--lh-caption) var(--ff-text);
   background:linear-gradient(rgb(var(--rgb-violet7) / .55),rgb(var(--rgb-violet14) / .8));box-shadow:inset 0 0 0 2px rgb(var(--rgb-gold5) / .5);

@@ -32,6 +32,8 @@ import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
 import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
 import { TurboFx } from "../games/wheel/turbo";
+import { openAlmost, openOffer, openShop, openTopup } from "../screens/sheets";
+import { go } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
 import { toast } from "../ui/dom/toast";
@@ -221,7 +223,7 @@ class Home implements Scene {
     } });
     const name = user()?.first_name;
     if (name) av.accessibleTitle = name;
-    pressable(av, () => toast(tr("home.profile")), { hit: { x: -20, y: -20, w: 40, h: 40 } });
+    pressable(av, () => void go("profile"), { hit: { x: -20, y: -20, w: 40, h: 40 } });
     av.label = "avatar";
     // title
     const title = new Sticker({ text: tr("home.title"), style: "gold", tone: { size: 24, sw: 4, depth: 3 }, letters: true, hot: true, layer: this.uiGlow, anchor: 0 });
@@ -254,7 +256,7 @@ class Home implements Scene {
       const f = Math.sin(t * Math.PI * 2);
       flame.scale.set((11 / flame.texture.width) * (0.99 + 0.07 * f), (11 / flame.texture.width) * (1 - 0.06 * f));
     } });
-    pressable(stars, () => toast(tr("home.stars")), { hit: { x: 0, y: 0, w: 96, h: 48 } });
+    pressable(stars, () => void openTopup(), { hit: { x: 0, y: 0, w: 96, h: 48 } });
     // tries chip
     const tries = new Container({ label: "triesChip" });
     const tCap = capsule(124, 48);
@@ -446,7 +448,7 @@ class Home implements Scene {
     const sh = new Sheen(358, 60, 3.8, 1.4, 0.3);
     cap.addChild(sh);
     this.sheens.push(sh);
-    pressable(this.offer, () => toast(tr("home.offerSub")), { scale: 0.98 });
+    pressable(this.offer, () => void openOffer({ seconds: this.offerLeft }), { scale: 0.98 });
     (this.offer as Container & { parts?: unknown }).parts = { tag, l1, l2, watch, chev };
   }
 
@@ -807,7 +809,7 @@ class Home implements Scene {
   }
 
   private openShop(): void {
-    toast(tr("home.buyTries"));
+    void openShop();
   }
 
   // ------------------------------------------------------------------ spin
@@ -850,7 +852,9 @@ class Home implements Scene {
     } catch (e) {
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
         haptic("error");
-        this.openShop();
+        // out of tries → the pack shop; paying in stars and short of them → «almost enough» with what is missing
+        if (e.code === "no_stars") void openAlmost(getWallet().price);
+        else this.openShop();
       } else if (e instanceof ApiError && e.code !== "busy") toast(e.message === "network" ? tr("net.error") : e.message);
       else if (!(e instanceof ApiError)) {
         console.error(e);
