@@ -13,6 +13,15 @@ export const OURS = (() => {
 /** The outermost window we may steer from here: our own page above us, or this page. */
 export const UP = OURS ? window.parent : window;
 
+/** Leaves this page for `url`, replacing it in the history. A page that lies in another page of ours (the chest over the wheel) asks that page to
+ * go (it navigates itself: wheel/chest.js answers "leave"); if nothing has happened in a moment it steers the page above directly. */
+export function leaveTo(url) {
+  const to = new URL(url, location.href).href;
+  if (!OURS) return location.replace(to);
+  UP.postMessage({ type: "leave", url: to }, location.origin);
+  setTimeout(() => UP.location.replace(to), 1200);
+}
+
 /** Opens a payment link inside Telegram. A Stars invoice (`invoice`) opens in Telegram's own sheet and resolves true when paid; any
  * other link (CryptoBot) opens as a Telegram link or a page and resolves false: it is paid out of our sight. */
 export function openPay(url, invoice = false) {

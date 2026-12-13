@@ -12,14 +12,14 @@ import { room } from "../../room/keys.js";
 import { keyHTML } from "../../room/door.js";
 import { reveal } from "../../room/reveal.js";
 import { say } from "../../net/live.js";
-import { UP } from "../../net/frame.js";
+import { leaveTo } from "../../net/frame.js";
 import { pic } from "../../ds/webp.js";
 
 const IN_ROOM = Q.has("room"), // the deck was won on the star wheel: the player is in the room already
   ROOM = "../index.html?set=star&night=1",
   WHEEL = "../index.html?secret=1";
 // the way on REPLACES the deck page in the history: a finished deck is never a page the player can go back to
-const go = (url) => UP.location.replace(new URL(url, location.href).href);
+const go = leaveTo;
 
 let decided = false;
 const HOLD = 1.6; // seconds the summary stands alone before the first key's buttons come (the numbers slam in about a second after it opens)

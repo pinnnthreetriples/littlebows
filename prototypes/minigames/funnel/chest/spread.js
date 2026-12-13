@@ -6,7 +6,7 @@ import { motion, intro } from "../../ds/motion.js";
 import { gsap, $, $$, put, rigHTML, lamp, qmark, sfx } from "../kit.js";
 import { A, WEL, HOMEW, st, N, Z, top, mk, acts, fxl, whySheet, spray, settle } from "./page.js";
 import { tell } from "./embed.js";
-import { UP } from "../../net/frame.js";
+import { leaveTo } from "../../net/frame.js";
 import { bowOut } from "./bow.js";
 import { pic } from "../../ds/webp.js";
 
@@ -219,7 +219,7 @@ export function spread({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, r
     acts.replaceChildren(b);
     acts.classList.remove("wait");
     lamp(b, star ? "К ЗВЁЗДАМ" : "К КОЛЕСУ", { idle: true, size: 17 });
-    b.onclick = () => UP.location.replace(new URL(star ? "../index.html?set=star" : HOMEW, location.href).href);
+    b.onclick = () => leaveTo(star ? "../index.html?set=star" : HOMEW);
     intro(motion.riseIn(b, { y: 40, duration: D.long3 }));
     sfx.win(2);
     if (LIVE) pieces(20, "fx_star", 1, x, FOC.y - DY);

@@ -22,6 +22,7 @@
   height: 58px;
 }
 .pf-top .gslot {
+  display: flex; /* the gear is a flex item here, as it is in the bar: a bare link would be inline and have no size */
   flex: none;
   width: 44px; /* the owner's gear has its place from the first paint, so nothing moves when it appears */
   height: 44px;

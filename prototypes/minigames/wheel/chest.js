@@ -81,6 +81,8 @@ addEventListener("message", (e) => {
     chestReady = true;
     if (chestGo) chestGo();
   }
+  // the chest page over this one is done: this page goes where it says (it replaces itself in the history)
+  if (t === "leave" && e.origin === location.origin && e.source === chestFr?.contentWindow) location.replace(e.data.url);
   if (t === "chest-cover") {
     COVER.chest = true;
     win.cover(true);
