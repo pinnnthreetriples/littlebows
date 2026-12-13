@@ -12,6 +12,7 @@ import { STAGE, stageOf } from "./turbo.js";
 import { settle } from "./spin.js";
 import { aimHint, hintLoop, swipeLoop } from "./hints.js";
 import { goLoop } from "./wallet.js";
+import { painted } from "../ds/meter.js";
 
 // Inside the home screen (html.home, until the game opens) the wheel is a small picture that is only looked at: no firework nobody can see,
 // and the canvases are painted 30 times a second, not 60. The state still moves on every tick, so the motion is as fast as ever.
@@ -109,6 +110,7 @@ export function tick(time, deltaMs) {
     drawFrame(step);
     drawFx(fxDt);
     fxDt = 0;
+    painted(); // the hidden meter counts real paints
   }
 }
 

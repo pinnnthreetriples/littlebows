@@ -11,7 +11,7 @@ const gsap = window.gsap,
 export const G = { in: false, gone: false, waking: false };
 
 /** The home lends what the game needs: its numbers (S, state), its layout (fit), its sleep (nap), the frame and its crop. */
-export function setupGame({ S, state, fit, nap, frame, heroWin, frameSrc, CROP, RM }) {
+export function setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameSrc, CROP, RM }) {
   // in the game the same wheel page fills the whole window, whatever the layout around it does
   function place() {
     const wr = heroWin.getBoundingClientRect(),
@@ -43,6 +43,7 @@ export function setupGame({ S, state, fit, nap, frame, heroWin, frameSrc, CROP, 
       return;
     }
     G.in = true;
+    syncHold(); // the frame is the game now: nothing may hold it
     history.pushState({ game: 1 }, "");
     tgBack(() => history.back()); // Telegram's own back button leaves the game the way the phone's back does (popstate -> closeWheel)
     const root = d.documentElement,
@@ -187,6 +188,7 @@ export function setupGame({ S, state, fit, nap, frame, heroWin, frameSrc, CROP, 
         if (shown) return;
         shown = true;
         G.waking = false;
+        syncHold(); // the home is back: a sheet or a scroll position that hides the wheel holds it again
         gsap.to(frame, { opacity: 1, duration: D.medium4, ease: E.out, onComplete: () => gsap.set(frame, { clearProps: "opacity" }) });
       },
       poll = () => {

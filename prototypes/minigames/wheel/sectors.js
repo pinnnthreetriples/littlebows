@@ -4,6 +4,7 @@ import { DPR, REDUCED, TAU, mod, outBack } from "../ds/env.js";
 import { rigs } from "./art.js";
 import { sectorOf, sheen, shade, blit } from "./bake.js";
 import { icons, nums } from "./labels.js";
+import { sectorLayer, putLayer } from "./layers.js";
 import { CX, CY0, RS, LW, LH, LY, STEP, N, WSP, NUM_POP, ICON_K, WIDE, PRIZES, prizeAt } from "./config.js";
 import { S, V, ctx, LIT, sparks } from "./state.js";
 
@@ -73,6 +74,17 @@ export function drawSectors(theta, alpha, plain) {
   const c = Math.round(theta / STEP),
     far = S.z < 0.98;
   ctx.globalAlpha = alpha;
+  // Without a prize in the win window every sector is its rest picture, so the whole disc is one blit turned by theta (layers.js); the sheen,
+  // the prizes and the light go over it afterwards. (Neighbours only meet at their edges, so painting all sectors first changes nothing.)
+  // In the win window a sector may glow or be dimmed on its own, and that keeps the per-sector path below.
+  const disc = S.win === null,
+    // the sharp idle pass has the constant 0.04 of light baked into the disc; every other pass (spinning, still pictures, ghosts) has not
+    lit = disc && alpha === 1 && !S.spinning && !REDUCED;
+  if (disc) {
+    cam();
+    ctx.rotate(theta);
+    putLayer(ctx, sectorLayer(lit));
+  }
   // the whole ring (all N sectors) from afar or in a wide window; zoomed in, a phone sees about 225 degrees round the top of it
   const lo = far || V.PX ? -Math.floor(N / 2) : -NEAR,
     hi = far || V.PX ? lo + N - 1 : NEAR;
@@ -80,7 +92,7 @@ export function drawSectors(theta, alpha, plain) {
     // zoomed in, a phone sees only the top sectors; a wide window (PX) sees them all
     cam();
     ctx.rotate(theta - i * STEP);
-    blit(ctx, sectorOf(i));
+    if (!disc) blit(ctx, sectorOf(i));
     if (alpha === 1 && !S.spinning && S.win === null && !REDUCED) {
       const sl = mod(i, N),
         u = mod(S.t * (0.3 + sl * 0.011) + sl * 0.283, 1.6);
@@ -100,9 +112,10 @@ export function drawSectors(theta, alpha, plain) {
       let l = LIT[mod(i, N)];
       if (S.win === null && !S.spinning && !REDUCED) {
         const tau = tauOf(i);
-        l += 0.04 + 0.3 * Math.exp(-tau * 2.2) * Math.min(1, tau * 12);
+        l += (lit ? 0 : 0.04) + 0.3 * Math.exp(-tau * 2.2) * Math.min(1, tau * 12);
       }
-      if (l > 0.01) {
+      // with the 0.04 in the disc only the beam and the tension light are left, and below a 255th of a level there is nothing to add
+      if (l > (lit ? 0.004 : 0.01)) {
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = l;
         blit(ctx, sectorOf(i));

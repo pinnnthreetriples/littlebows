@@ -12,6 +12,7 @@ import { G, setupGame } from "./game.js";
 import { pic } from "../ds/webp.js";
 import { dev } from "../net/mode.js";
 import { restBusy } from "../ds/rest.js";
+import "../ds/meter.js"; // the hidden frame meter (off unless asked for)
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
@@ -89,7 +90,8 @@ new ResizeObserver(title).observe($("#stars"));
 }
 // every ribbon is cloth in layers; its title rides the cloth's wave
 const ribs = $$("canvas[data-rib]").map((c, k) => makeRibbon(c, { DPR, still: !MOVE || STILL, phase: k * 1.3 }));
-let open = null; // declared before the first frame can ask for them
+let open = null,
+  heroSeen = true; // declared before the first frame can ask for them
 // WHAT NOBODY SEES DOES NOT RUN. While the game covers the home (or the tab is hidden) the endless loops of this page sleep: the glints'
 // timelines and the letters' shine loops are paused (their references are kept to wake them), the two clocks skip their work, and the
 // stylesheet pauses the CSS loops of the hidden parts (.app.gone). The ticker and the sheets stay alive: a sheet can open over the game.
@@ -136,7 +138,8 @@ gsap.ticker.add((time, delta) => {
   if (ribAcc < 1000 / 30 - 2.5) return;
   const dt = ribAcc / 1000;
   ribAcc = 0;
-  for (let k = 0; k < ribs.length; k++) if (!ribSheet[k] || ribSheet[k] === open) ribs[k].draw(dt);
+  // the hero's ribbon is not painted while the wheel's place is scrolled out of the scroll area
+  for (let k = 0; k < ribs.length; k++) if (ribSheet[k] ? ribSheet[k] === open : heroSeen) ribs[k].draw(dt);
 });
 const ribTitle = (el, text, r = ribbonTitle(TX, text)) => (el.replaceChildren(r.el), r);
 const tHero = ribTitle($("#heroTtl"), "КОЛЕСО УДАЧИ");
@@ -230,9 +233,41 @@ function fit() {
   if (G.in) game.place(); // (game is built just below; G.in is false until the player enters)
 }
 frame.style.transform = `translateY(${-CROP.y}px)`;
+// THE WHEEL IN THE FRAME STANDS STILL WHEN NOBODY CAN SEE IT: while a sheet lies over the home (its dim is dark, the wheel behind only idles slowly)
+// and while the wheel's place is scrolled out of the scroll area. Never while the game is open or being entered/rebuilt: then the frame IS the
+// game. The frame's page keeps its own state; a rebuilt page (the way back from the game) is held again once it has drawn its first frame.
+const holding = new Set();
+function syncHold() {
+  const play = G.in || G.waking,
+    want = { covered: !!open && !play, offscreen: !heroSeen && !play };
+  let r;
+  try {
+    r = frame.contentWindow.__lbRest;
+    if (r && !frame.contentDocument.documentElement.classList.contains("ready") && (want.covered || want.offscreen)) r = null; // not drawn yet
+  } catch {
+    r = null; // not a page of ours
+  }
+  if (!r) {
+    holding.clear(); // a page that is not there holds nothing; look again soon if a hold is wanted
+    if (want.covered || want.offscreen) setTimeout(syncHold, 250);
+    return;
+  }
+  for (const k in want) {
+    if (want[k] && !holding.has(k)) (holding.add(k), r.hold(k));
+    else if (!want[k] && holding.has(k)) (holding.delete(k), r.release(k));
+  }
+}
+new IntersectionObserver(
+  (list) => {
+    heroSeen = list.at(-1).isIntersecting;
+    syncHold();
+  },
+  { root: $("#scroll") },
+).observe(heroWin);
+frame.addEventListener("load", () => (holding.clear(), syncHold()));
 fit();
 new ResizeObserver(fit).observe($(".hero"));
-const game = setupGame({ S, state, fit, nap, frame, heroWin, frameSrc, CROP, RM }),
+const game = setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameSrc, CROP, RM }),
   { openWheel, closeWheel } = game;
 addEventListener("resize", () => G.in && fit()); // fit() re-reads the layout and puts the game back over the whole window
 
@@ -258,6 +293,7 @@ $$(".game").forEach((b) => b.addEventListener("click", () => toast(`«${b.datase
 function openSheet(sel) {
   if (open) closeSheet();
   open = $(sel);
+  syncHold();
   $("#dim").classList.add("on");
   gsap.fromTo(open, { yPercent: 105, autoAlpha: 1 }, { yPercent: 0, duration: RM ? 0.01 : 0.45, ease: E.pop, overwrite: true });
   if (MOVE) {
@@ -269,6 +305,7 @@ function closeSheet() {
   if (!open) return;
   const o = open;
   open = null;
+  syncHold();
   $("#dim").classList.remove("on");
   gsap.to(o, { yPercent: 105, duration: RM ? 0.01 : 0.26, ease: E.in, overwrite: true, onComplete: () => gsap.set(o, { autoAlpha: 0 }) });
 }

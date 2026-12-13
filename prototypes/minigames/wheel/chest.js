@@ -2,9 +2,10 @@
 // and the star try lead to.
 import { REDUCED } from "../ds/env.js";
 import { motion } from "../ds/motion.js";
-import { ROOT, COVER, win } from "./state.js";
+import { ROOT, COVER, win, S } from "./state.js";
 import { WAL, hudEl } from "./wallet.js";
-import { NIGHT } from "./config.js";
+import { NIGHT, PRIZES, REAL } from "./config.js";
+import { onAnswer } from "../net/live.js";
 import { SECRET } from "../room/keys.js";
 
 // the new path: the videos come as a deck; a chest won inside the secret room is an ordinary one and leads back to the room
@@ -44,6 +45,16 @@ function frame(u) {
   chestFr.src = u;
   document.body.appendChild(chestFr);
 }
+// THE CHEST PAGE LOADS EARLY IN THE SPIN, NOT AT ITS END. The page is heavy (its own GSAP, ~30 modules, styles, API calls) and loading it while
+// the wheel slows down could stall the last turns, where a hitch is seen. The server's answer already says the prize, so the page starts
+// loading a moment after the spin begins (the wheel is at speed then and its blur hides a stall), and it then sleeps unseen ("hold"). The delay lets
+// the spin's own start (pay() has taken the price, the launch) go first; a spin that did not start (refused) loads nothing.
+if (REAL)
+  onAnswer((res) =>
+    setTimeout(() => {
+      if (S.spinning) prepare(PRIZES[res.index]);
+    }, 700),
+  );
 /** The prize is known (the wheel has begun to slow down): if it has a chest scene, its page starts loading now, not when the window opens. */
 export function prepare(p) {
   const u = chestUrl(p);

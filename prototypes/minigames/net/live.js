@@ -4,6 +4,7 @@
 import { TMA as tma, DEMO } from "./mode.js";
 import { needed } from "./down.js";
 import "./fresh.js"; // every page that plays is loaded again when the browser brings it back from its memory
+import { OURS } from "./frame.js";
 export { DEMO };
 
 /** One call to the server, with the player's sign-in; rejects with `status`/`code` when the server answers an error, without when it does not answer. */
@@ -38,8 +39,26 @@ const playable = (s) => {
   if (!n || n > MAX || (STAR && (!r || r > MAX))) throw new Error("state");
   return s;
 };
+// THE HOME AND ITS WHEEL ASK ONCE. The home page keeps its latest /api/state answer (a promise and its age) on a handle that is not
+// enumerable and not an assignment (nothing but this file reads it). The wheel in the home's frame (?home) takes that answer instead of
+// asking again: awaiting the promise works whether the frame starts before or after the answer has come. refreshState below puts the
+// newest answer on the handle, so a wheel page rebuilt after the game gets fresh numbers; an answer older than 30 s is never reused.
+const HOME = new URLSearchParams(location.search).has("home"),
+  publish = (p) => Object.defineProperty(window, "__lbState", { value: { p, t: Date.now() }, configurable: true });
+const fromHome = () => {
+  if (!HOME || !OURS) return null;
+  try {
+    const h = window.parent.__lbState; // the page above may be Telegram's (closed to us) or have no handle: then we ask for ourselves
+    return h && Date.now() - h.t < 30000 ? h.p.then(playable) : null;
+  } catch {
+    return null;
+  }
+};
+const ask = () => needed(() => call("/api/state").then(playable)),
+  first = DEMO ? null : (fromHome()?.catch(ask) ?? ask());
+if (first) publish(first);
 /** What the server said when the page opened; null only in the demo. A page of the real game does not start without it. */
-export const STATE = DEMO ? null : await needed(() => call("/api/state").then(playable));
+export const STATE = DEMO ? null : await first;
 const game = STATE?.games.find((g) => g.kind === "wheel"),
   tier = game?.tiers[0];
 /** The wheel's prizes in the order of its sectors, as the server draws them. */
@@ -69,6 +88,9 @@ async function once(path, body) {
   }
 }
 let won = null;
+const heard = [];
+/** `fn(answer)` is called when a spin's answer arrives (the prize is known, the wheel has not begun to turn yet). */
+export const onAnswer = (fn) => heard.push(fn);
 /** The answer of the last play: what the player won, as the server counted it (null before the first spin). */
 export const lastWon = () => won;
 /** One spin: the server draws the prize. Resolves to its answer plus `index`, the sector to stop on. A prize of videos comes
@@ -82,13 +104,17 @@ export async function play(pay) {
   const at = SECTORS.length
     ? SECTORS.findIndex((s) => ((res.sector ?? null) === null ? s.prize_ids.includes(res.prize_id) : s.index === res.sector))
     : PRIZES.findIndex((p) => p.id === res.prize_id);
-  return { ...res, index: at >= 0 ? at : res.params.segment };
+  const out = { ...res, index: at >= 0 ? at : res.params.segment };
+  for (const fn of heard) fn(out);
+  return out;
 }
 /** A link to pay for `count` tries by `method` ("stars", "cryptobot"): resolves to { url, method }; the tries come after the payment. */
 export const buyTries = (count, method) => call("/api/tries/buy", { count, method });
 /** The numbers after a payment, from the server: { stars, tries } (tries = bought and won ones plus today's free one). */
 export async function refreshState() {
-  const s = await call("/api/state");
+  const p = call("/api/state");
+  publish(p); // the home's wheel page rebuilt after the game asks the handle: it must get this answer, not the first one
+  const s = await p;
   free = !!s.games?.find((g) => g.kind === "wheel")?.free_available;
   return { stars: s.stars ?? 0, tries: tries(s.tries?.balance ?? 0) };
 }

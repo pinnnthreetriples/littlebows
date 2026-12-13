@@ -3,6 +3,7 @@
 import { REDUCED, smooth } from "../ds/env.js";
 import { art } from "./art.js";
 import { ST } from "./bake.js";
+import { LAMP_ON, standLampsOff, lampX, lampY } from "./layers.js";
 import { RO } from "./config.js";
 import { S, ctx } from "./state.js";
 import { cam, putPart } from "./sectors.js";
@@ -26,20 +27,21 @@ export function drawPedestal(zc) {
     ctx.globalAlpha = pa;
   }
   {
-    // the stand's own lamps: each painted bulb gets a real lamp on top; a light runs along them and back, all flash on a tick
-    const pa = ctx.globalAlpha;
+    // the stand's own lamps: each painted bulb gets a real lamp on top; a light runs along them and back, all flash on a tick.
+    // The seven unlit lamps are one sprite; each lit one is drawn from a sprite of the size it has here
+    const pa = ctx.globalAlpha,
+      off = standLampsOff();
+    ctx.drawImage(off.c, off.x, by + off.y, off.w, off.h);
     for (let j = 0; j < 7; j++) {
-      const lx = (80 + j * 89.7 - 350) * 0.8,
-        ly = by - (263 - (221 - 0.9 * Math.abs(j - 3) * Math.abs(j - 3))) * 0.8;
+      const lx = lampX(j),
+        ly = by + lampY(j);
       const head = 6 * (1 - Math.abs(((S.t * 0.5) % 2) - 1)),
         run = mv ? Math.exp((-(j - head) * (j - head)) / 0.7) : 0.4;
       const lv = Math.min(1, 0.12 + 0.88 * run + 0.6 * beat);
-      ctx.globalAlpha = pa;
-      ctx.drawImage(art.bulb_off, lx - 17, ly - 17, 34, 34);
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = pa * lv;
-      ctx.drawImage(art.bulb_on, lx - 17, ly - 17, 34, 34);
-      ctx.drawImage(art.bulb_on, lx - 25 * lv, ly - 25 * lv, 50 * lv, 50 * lv);
+      ctx.drawImage(LAMP_ON, lx - 17, ly - 17, 34, 34);
+      ctx.drawImage(LAMP_ON, lx - 25 * lv, ly - 25 * lv, 50 * lv, 50 * lv);
       if (lv > 0.45) {
         const g = 110 * (lv - 0.35);
         ctx.globalAlpha = pa * Math.min(1, (lv - 0.35) * 1.6);

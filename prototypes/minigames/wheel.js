@@ -20,6 +20,7 @@ import { tick } from "./wheel/tick.js";
 import { tgAwake } from "./net/tg.js";
 import { restBusy, sleepFor, wakeFor } from "./ds/rest.js";
 import "./wheel/night.js";
+import "./ds/meter.js"; // the hidden frame meter (off unless asked for)
 
 setupInput();
 setBtn("КРУТИТЬ", "idle");
@@ -45,8 +46,20 @@ tgAwake(
 // not at rest while the wheel spins, lands or returns, the win window is up, or a sheet lies over it (the chest page in its frame says its own)
 restBusy(() => S.spinning || S.mode !== "idle" || S.phase !== "" || win.open() || !!document.querySelector("#almost, #nokeys"));
 // the first picture is up: now the win window's pictures and the hand of the hints come
+// Inside the home screen the win window never opens, so its pictures (rays, 1000px winrays) wait until the game opens (html loses `home`
+// without a reload) and then come a little after the entrance. Nothing is lost: land.js and the demo ask late() themselves and wait for it.
+const afterHome = (fn) => {
+  const root = document.documentElement;
+  if (!root.classList.contains("home")) return fn();
+  const watch = new MutationObserver(() => {
+    if (root.classList.contains("home")) return;
+    watch.disconnect();
+    setTimeout(fn, 2000);
+  });
+  watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+};
 ready().then(() => {
-  late();
+  afterHome(late);
   loadHands();
 });
 // a deck of videos the player left in the middle (the page was closed) opens again

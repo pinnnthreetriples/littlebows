@@ -3,22 +3,12 @@
 import { color } from "../ds/tokens.js";
 import { DPR, REDUCED, TAU, smooth } from "../ds/env.js";
 import { art } from "./art.js";
-import { HB, STUD, PP, fade, halo, seg, beam, wedge } from "./bake.js";
-import { W, H, CX, CY, CY0, RS, RB, BSTEP, HUBK, WSP, SEGW, SEGH, SEGY, WGW, RO } from "./config.js";
+import { HB, STUD, PP, fade, halo, beam, wedge } from "./bake.js";
+import { W, H, CX, CY, CY0, RS, RB, BSTEP, HUBK, WSP, WGW } from "./config.js";
 import { S, V, ctx, BULBS, wrap, vigEl, hazeEl, burstEl } from "./state.js";
 import { cam, putPart, drawSectors } from "./sectors.js";
 import { drawPedestal } from "./pedestal.js";
-
-const rimShade = ctx.createRadialGradient(0, 0, RO - 84, 0, 0, RO + 16);
-for (const [r, al] of [
-  [RO - 84, 0],
-  [RO - 62, 0.3],
-  [RO - 48, 0.72],
-  [RO - 2, 0.72],
-  [RO + 2, 0.4],
-  [RO + 16, 0],
-])
-  rimShade.addColorStop((r - RO + 84) / 100, color("ink-5", al));
+import { rimLayer, putLayer, RIM_ON } from "./layers.js";
 
 export function drawFrame(step) {
   V.camK = V.K0 + (1 - V.K0) * S.z;
@@ -163,28 +153,15 @@ function drawHub(hubA, k = 1) {
 // the rim: its six segments, the 30 lamps, the ruby studs between them and the glints that wander round it
 function drawRim(far, farA) {
   const PX = V.PX;
-  // the shadow the rim casts on the glass and on the sky: one whole ring. (Baked into the six segments it doubled where
-  // two of them meet and showed as a dark stroke across the glass.)
+  // the shadow of the rim, its six segments and the 30 lamps that are out are one baked layer (layers.js); the segments the zoomed camera
+  // used to skip lie outside the canvas, so drawing the whole ring shows the same picture
   cam();
-  ctx.fillStyle = rimShade;
-  ctx.beginPath();
-  ctx.arc(0, 0, RO + 16, 0, TAU);
-  ctx.arc(0, 0, RO - 84, 0, TAU, true);
-  ctx.fill();
-  for (let m = 0; m < 6; m++) {
-    if (!far && !PX && m > 0 && m < 5) continue;
-    cam();
-    ctx.rotate((m * Math.PI) / 3);
-    if (m % 2) ctx.scale(-1, 1);
-    ctx.drawImage(seg, -SEGW / 2, -RO - SEGY, SEGW, SEGH);
-  }
-  cam();
-  for (const b of BULBS) if (far || PX || (b.x * b.x < 62500 && b.y < 0)) ctx.drawImage(art.bulb_off, b.x - 39, b.y - 39, 78, 78);
+  putLayer(ctx, rimLayer());
   ctx.globalCompositeOperation = "lighter";
   for (const b of BULBS)
     if (b.lv > 0.01 && (far || PX || (b.x * b.x < 62500 && b.y < 0))) {
       ctx.globalAlpha = Math.min(1, b.lv);
-      ctx.drawImage(art.bulb_on, b.x - 39, b.y - 39, 78, 78);
+      ctx.drawImage(RIM_ON, b.x - 39, b.y - 39, 78, 78);
     }
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 1;

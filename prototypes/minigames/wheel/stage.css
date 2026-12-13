@@ -140,6 +140,11 @@ html.enter .screen::before {
   mask-image: radial-gradient(circle, rgb(var(--black)) 10%, transparent 58%);
   animation: spin 40s linear infinite;
   opacity: 0.55;
+  left: -260px;
+  top: -260px;
+  width: 520px;
+  height: 520px;
+  scale: 2; /* painted at half size, magnified: a quarter of the texture, same centre */
 }
 .burst .rays.b {
   animation-duration: 64s;

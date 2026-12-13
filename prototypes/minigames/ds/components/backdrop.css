@@ -55,9 +55,10 @@ img {
   position: absolute;
   left: 50%;
   top: 40%;
-  width: 200vmax;
-  height: 200vmax;
-  margin: -100vmax 0 0 -100vmax;
+  width: calc(200vmax / 3);
+  height: calc(200vmax / 3);
+  margin: calc(-100vmax / 3) 0 0 calc(-100vmax / 3);
+  scale: 3; /* painted a third the size, magnified: the rays are faint and soft, the texture is 9x smaller */
   z-index: -2;
   pointer-events: none;
   opacity: 0.55;

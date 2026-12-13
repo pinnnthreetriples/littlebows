@@ -189,10 +189,14 @@
     transform: scale(1.06, 0.94) rotate(3deg);
   }
 }
-/* The phone at rest (ds/rest.js): nobody has touched it for 40 s, every CSS loop stands still until the next touch. */
+/* The phone at rest (ds/rest.js): nobody has touched it for 25 s, every CSS loop stands still until the next touch.
+   data-held (ds/rest.js hold): the page above covers this page or has scrolled it out of view; the same stillness until it is released. */
 html[data-rest] *,
 html[data-rest] *::before,
-html[data-rest] *::after {
+html[data-rest] *::after,
+html[data-held] *,
+html[data-held] *::before,
+html[data-held] *::after {
   animation-play-state: paused !important;
 }
 /* Reduced motion — the one switch for styles (scripts use REDUCED from ds/env.js). Every CSS animation stops and the thing

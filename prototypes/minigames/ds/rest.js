@@ -1,13 +1,14 @@
-// THE PHONE RESTS WHEN NOBODY TOUCHES IT. After 40 s without a finger (and with nothing busy) the page stops its clock and its CSS loops
+// THE PHONE RESTS WHEN NOBODY TOUCHES IT. After 25 s without a finger (and with nothing busy) the page stops its clock and its CSS loops
 // until the next touch; the screen looks the same, the battery does not drain. Only the outermost page of ours keeps the time: when it
 // rests it rests every page of ours in its frames too (the wheel in the home, the chest in the wheel), and a touch in any of them wakes all.
+// A page above can also hold a page in a frame (hold/release: covered, scrolled out) without touching the rest.
 // It is also the one place that puts the GSAP clock to sleep: each reason (the app in the background, a page on hold, the rest) is kept
 // apart, and the clock runs only when none of them is left, so one sleeper never wakes what another keeps asleep.
 import { gsap, STILL } from "./env.js";
 import { OURS, payBusy } from "../net/frame.js";
 
 const root = document.documentElement,
-  IDLE = 40000,
+  IDLE = 25000,
   reasons = new Set(),
   busyFns = [payBusy];
 
@@ -38,6 +39,8 @@ const framed = () => {
 };
 let resting = false,
   lastIn = performance.now();
+// holds: this page is covered or scrolled out of view, so the page above asks it to stand still, apart from the rest (which belongs to the idle timer)
+const holds = new Set();
 const me = {
   sleep() {
     resting = true;
@@ -51,6 +54,19 @@ const me = {
     wakeFor("rest");
     for (const r of framed()) r.wake();
   },
+  // a named hold (covered by a sheet, scrolled out): the clock and the CSS loops of this page stand still until the last hold is released.
+  // An attribute, not a class, for the same reason as data-rest; the rest and the holds never wake each other (separate reasons).
+  hold(reason) {
+    holds.add(reason);
+    root.dataset.held = "";
+    sleepFor(`hold:${reason}`);
+  },
+  release(reason) {
+    holds.delete(reason);
+    if (!holds.size) delete root.dataset.held;
+    wakeFor(`hold:${reason}`);
+  },
+  state: () => [resting ? "rest" : "", ...[...holds].map((r) => `hold:${r}`)].filter(Boolean).join(" "),
   busy: () => busyFns.some((fn) => fn()) || framed().some((r) => r.busy()),
   touch() {
     lastIn = performance.now();
