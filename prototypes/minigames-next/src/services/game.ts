@@ -9,6 +9,7 @@ export interface SpinResult { index: number; prize: Prize; play: Play | null; pa
 type Listener = (w: Wallet) => void;
 
 let state: ServerState | null = null;
+let lastWake = 0;
 let sectors: Sector[] = [];
 let roomSectors: Prize[] = [];
 let gameId = 1;
@@ -67,6 +68,7 @@ export async function load(): Promise<void> {
   if (!sectors.length || sectors.length > 12) throw new ApiError("bad wheel", "notice");
   roomSectors = state.room.prizes.map((p) => prizeOf({ stars: p.stars }));
   fromState(state, g.free_available);
+  lastWake = Date.now();
   await checkHeld();
 }
 
@@ -131,9 +133,9 @@ export async function refresh(): Promise<void> {
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
 }
 
-/** Back from the background: the confirmed numbers are read again (another device or the bot may have changed them),
- * and an undecided deck is looked up. Nothing happens while a spin is being asked or shown (`busy`). */
-let lastWake = 0;
+/** Back from the background, back on the home, or every 45 s there: the confirmed numbers are read again (another
+ * device or the bot may have changed them), and an undecided deck is looked up. Nothing happens while a spin is being
+ * asked or shown (`busy`), nor twice within 3 s. */
 export async function onReturn(busy: () => boolean): Promise<boolean> {
   if (DEMO || Date.now() - lastWake < 3000 || asking || busy()) return false;
   lastWake = Date.now();

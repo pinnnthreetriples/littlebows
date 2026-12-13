@@ -784,7 +784,9 @@ class Home implements Scene {
       });
     };
     document.addEventListener("visibilitychange", back);
-    this.stops.push(() => document.removeEventListener("visibilitychange", back), tgOn("activated", back));
+    const idle = setInterval(back, 45_000);
+    this.stops.push(() => document.removeEventListener("visibilitychange", back), tgOn("activated", back), () => clearInterval(idle));
+    back(); // back on the home from the profile or the room
   }
 
   private chestOpen = false;
