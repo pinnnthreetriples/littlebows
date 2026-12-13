@@ -311,7 +311,7 @@
     "Звёзд на игровом счёте: {count}": "Sterren op het spelsaldo: {count}",
     "Звёзд на счёте: {count}": "Sterren op het saldo: {count}",
     "Пополнить звёзды можно только в Telegram.": "Sterren kunnen alleen in Telegram worden opgeladen.",
-    "У колеса комнаты ровно {count} секторов.": "Het rad van de kamer heeft precies {count} sectoren.",
+    "У колеса комнаты от {min} до {max} секторов.": "Het rad van de kamer heeft {min} tot {max} sectoren.",
     "Звёзды сектора — целое число от 0 до {max}.": "Sterren van een sector: een geheel getal van 0 tot {max}.",
     "Вес сектора — целое число от 0 до {max}.": "Gewicht van een sector: een geheel getal van 0 tot {max}.",
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "De som van de gewichten moet groter zijn dan 0, anders valt er niets.",

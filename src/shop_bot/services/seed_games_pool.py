@@ -1,6 +1,6 @@
 # The games: (kind, title). They all draw from one prize pool, made with the wheel (the wheel's
 # one tier, repos/games.py POOL_GAME). A prize is (videos, weight): 0 videos is «Пусто», the
-# chance of a prize is weight / sum of weights. The wheel has 8 sectors; with these weights a try
+# chance of a prize is weight / sum of weights. The wheel has up to 12 sectors, here 8; with these weights a try
 # gives 0.83 videos on average. A bought try draws with the same weights at first (`paid_weight`);
 # the pool keeps an empty prize, the one a play falls back to when the hidden limits take the
 # others out (services/games/policy.py).

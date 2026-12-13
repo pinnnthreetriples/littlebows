@@ -1,6 +1,6 @@
-"""The new Mini App's wheel of 8 sectors: the state lists the tier's `sectors` (prizes that give the
+"""The new Mini App's wheel of up to 12 sectors: the state lists the tier's `sectors` (prizes that give the
 same are one sector, its chance their sum), a play answers with the `sector` of what it won, and
-the owner's editor keeps the pool within 8 different prizes. The old `prizes` and
+the owner's editor keeps the pool within 12 different prizes (any number from 2 up is a wheel). The old `prizes` and
 `params.segment` stay as they were."""
 
 import pytest
@@ -121,19 +121,31 @@ async def _send(web: TestClient, method: str, path: str, body: dict, status: int
     return await resp.json()
 
 
-async def test_the_editor_refuses_a_ninth_kind_but_takes_a_duplicate(web: TestClient) -> None:
+FOUR_MORE = ({"videos": 8}, {"videos": 9}, {"videos": 0, "discount": 25}, {"videos": 0, "tries": 2})
+EIGHT_KINDS = tuple((v, 5) for v in (0, 1, 1, 2, 3, 4, 5, 6, 7))  # 8 kinds, «1 видео» twice
+
+
+async def test_the_editor_takes_twelve_kinds_refuses_a_thirteenth_and_takes_a_duplicate(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker, prizes=EIGHT_KINDS)
     editor = await (await web.get("/api/admin/editor", headers=auth(ADMIN))).json()
     pool = editor["pool"]
-    assert [p["videos"] for p in pool["prizes"]] == list(WHEEL_PRIZES)
-    assert editor["sectors_over"] == pool["sectors_over"] == 0
-    for ninth in ({"videos": 4}, {"videos": 0, "discount": 25}, {"videos": 0, "tries": 2}):
-        refused = await _send(web, "POST", "/api/admin/prizes", {**ninth, "weight": 5}, 400)
-        assert "8 секторов" in refused["message"]
+    assert len((await _wheel(web))["sectors"]) == 8
+    assert editor["sectors_over"] == pool["sectors_over"] == 0 and pool["sectors_max"] == 12
+    for kind in FOUR_MORE:  # the 9th..12th kinds
+        await _send(web, "POST", "/api/admin/prizes", {**kind, "weight": 5})
+    wheel = await _wheel(web)
+    assert [s["index"] for s in wheel["sectors"]] == list(range(12))
+    for thirteenth in ({"videos": 10}, {"videos": 0, "discount": 50}, {"videos": 0, "tries": 4}):
+        refused = await _send(web, "POST", "/api/admin/prizes", {**thirteenth, "weight": 5}, 400)
+        assert "12 секторов" in refused["message"]
     one_video = pool["prizes"][1]
-    refused = await _send(web, "PATCH", f"/api/admin/prizes/{one_video['id']}", {"videos": 4}, 400)
-    assert "8 секторов" in refused["message"]
+    refused = await _send(web, "PATCH", f"/api/admin/prizes/{one_video['id']}", {"videos": 10}, 400)
+    assert "12 секторов" in refused["message"]
+    assert len((await _wheel(web))["sectors"]) == 12  # nothing was written
     added = await _send(web, "POST", "/api/admin/prizes", {"videos": 5, "weight": 5})
-    assert [p["videos"] for p in added["pool"]["prizes"]] == [*WHEEL_PRIZES, 5]
+    assert [p["videos"] for p in added["pool"]["prizes"]][-1] == 5
     # the second «1 видео» may become anything the wheel already has, its weight may change
     edited = await _send(
         web, "PATCH", f"/api/admin/prizes/{one_video['id']}", {"videos": 3, "weight": 7}
@@ -147,13 +159,16 @@ async def test_an_oversized_pool_is_counted_kept_and_may_only_shrink(
     async with sessionmaker() as session:  # an old database: two more kinds than the wheel has
         uow = Uow(session)
         tier = await uow.games.main_tier()
-        await uow.games.add_prize(tier.id, 0, 5, discount_pct=25)
-        await uow.games.add_prize(tier.id, 0, 5, discount_pct=50)
+        for discount in (10, 25, 50):
+            await uow.games.add_prize(tier.id, 0, 5, discount_pct=discount)
+        await uow.games.add_prize(tier.id, 0, 5, tries_count=2)  # ×1 and ×3 are there already
+        for videos in (4, 6):
+            await uow.games.add_prize(tier.id, videos, 5)
         await uow.commit()
     editor = await (await web.get("/api/admin/editor", headers=auth(ADMIN))).json()
     prizes = editor["pool"]["prizes"]
     assert editor["sectors_over"] == editor["pool"]["sectors_over"] == 2
-    assert len(prizes) == len(WHEEL_PRIZES) + 2  # nothing is deleted or rewritten
+    assert len(prizes) == len(WHEEL_PRIZES) + 6  # nothing is deleted or rewritten
     ten = prizes[7]
     assert ten["videos"] == 10
     # a weight is still editable, and a kind may change while the count does not grow
@@ -161,9 +176,28 @@ async def test_an_oversized_pool_is_counted_kept_and_may_only_shrink(
     swapped = await _send(web, "PATCH", f"/api/admin/prizes/{ten['id']}", {"videos": 7})
     assert swapped["pool"]["sectors_over"] == 2
     one_video = prizes[1]  # one of two: changing it to a new kind would add a sector
-    await _send(web, "PATCH", f"/api/admin/prizes/{one_video['id']}", {"videos": 4}, 400)
-    await _send(web, "POST", "/api/admin/prizes", {"videos": 4, "weight": 5}, 400)
+    await _send(web, "PATCH", f"/api/admin/prizes/{one_video['id']}", {"videos": 11}, 400)
+    await _send(web, "POST", "/api/admin/prizes", {"videos": 11, "weight": 5}, 400)
     await _send(web, "POST", "/api/admin/prizes", {"videos": 0, "discount": 25, "weight": 5})
     # turning the 7 videos into 5 (already there) trims one kind
     trimmed = await _send(web, "PATCH", f"/api/admin/prizes/{ten['id']}", {"videos": 5})
     assert trimmed["pool"]["sectors_over"] == 1
+
+
+@pytest.mark.parametrize(
+    ("pool", "kinds"),
+    [
+        (((0, 5), (1, 5), (2, 5), (3, 5)), 4),
+        (((0, 5), (1, 5), (1, 5), (2, 5), (0, 5)), 3),
+        (((0, 5), (1, 5)), 2),
+    ],
+)
+async def test_a_wheel_of_fewer_than_eight_sectors_is_sent_as_it_is(
+    web: TestClient, sessionmaker: async_sessionmaker, pool: tuple, kinds: int
+) -> None:
+    """One sector per different prize, never padded (the pool keeps at least 2 prizes,
+    editor.MIN_SECTORS: below the owner's 4 the wheel is as short as the pool)."""
+    await open_game(sessionmaker, prizes=pool)
+    sectors = (await _wheel(web))["sectors"]
+    assert [s["index"] for s in sectors] == list(range(kinds))
+    assert round(sum(s["chance"] for s in sectors), 3) == 1

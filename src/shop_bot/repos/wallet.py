@@ -75,6 +75,19 @@ class WalletRepo:
         """The room's star wheel, in the order of its sectors."""
         return list(await self.session.scalars(select(RoomSector).order_by(RoomSector.id)))
 
+    async def set_sectors(self, values: list[tuple[int, int]]) -> None:
+        """Makes the wheel exactly `values` (stars, weight) with ids 1..N: the rows there are
+        rewritten, rows past N are deleted, new ones added. Flushes; the caller commits."""
+        rows = await self.sectors()
+        for place, (stars, weight) in enumerate(values, start=1):
+            if place <= len(rows):
+                rows[place - 1].stars, rows[place - 1].weight = stars, weight
+            else:
+                self.session.add(RoomSector(id=place, stars=stars, weight=weight))
+        for row in rows[len(values) :]:
+            await self.session.delete(row)
+        await self.session.flush()
+
     async def history(self, user_id: int, before: int | None) -> tuple[list[StarMove], int | None]:
         """A page of the player's moves, newest first, and the cursor of the next page."""
         stmt = select(StarMove).where(StarMove.user_id == user_id)

@@ -1,6 +1,6 @@
 """The secret room's star wheel: one key (given for a sold video, deck.py) pays for one spin.
 
-The wheel is the table `room_sectors`: always 8 sectors in order (id 1..8 is the place on the
+The wheel is the table `room_sectors`: 4 to 12 sectors in order (id 1..N is the place on the
 wheel), each with its stars and weight, which the owner edits (room_editor.py). A spin is
 idempotent by `request_id` (`room_spins`); the stars go to the player's wallet with a `win` row
 of the ledger (`star_moves`), in the same transaction as the key taken."""
@@ -42,7 +42,9 @@ async def _body(uow: Uow, spin: RoomSpin) -> dict[str, int]:
     return {
         "spin_id": spin.id,
         "prize_id": spin.prize_id,
-        "index": ids.index(spin.prize_id) if spin.prize_id in ids else spin.prize_id - 1,
+        "index": ids.index(spin.prize_id)
+        if spin.prize_id in ids
+        else min(spin.prize_id, len(ids)) - 1,
         "stars": spin.stars,
         "keys": user.game_keys if user else 0,
         "stars_balance": user.game_stars if user else 0,

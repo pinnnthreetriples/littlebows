@@ -1,7 +1,8 @@
 """The owner's editor of the secret room's star wheel (GET and PUT /api/admin/room).
 
-The wheel always has 8 sectors in a fixed order (room.py): the owner sets each one's stars (0 is
-«пусто») and weight, never adds or removes one. Next to it: the spin price and the packs of game
+The wheel has SECTORS_MIN..SECTORS_MAX sectors in an order the owner sets (room.py): each one's stars
+(0 is «пусто») and weight; the list's length is the number of sectors, so a save adds or removes
+them. Next to it: the spin price and the packs of game
 stars a player can buy.
 
 The spin price is the setting `game_try_price_stars`: one play costs that many game stars and a
@@ -11,10 +12,10 @@ anything; the request's unit of work commits it.
 
 The body of `room_wheel_json` (and of the save's answer):
 
-    sectors[]: id (the place on the wheel, 1..8), stars, weight,
+    sectors[]: id (the place on the wheel, 1..N), stars, weight,
                chance (percent, 2 decimals: weight / sum of weights)
     spin_price, packs[] (ascending)
-    limits: stars_max, weight_max, price_max, pack_max, packs_max (what a save accepts)"""
+    limits: sectors_min, sectors_max, stars_max, weight_max, price_max, pack_max, packs_max (what a save accepts)"""
 
 from typing import Any
 
@@ -24,7 +25,7 @@ from shop_bot.services.games.room import wheel
 from shop_bot.services.games.wallet import PACKS_KEY, packs
 from shop_bot.services.i18n import mark, t
 
-SECTORS = 8
+SECTORS_MIN, SECTORS_MAX = 4, 12
 STARS_MAX = 100_000  # the stars of one sector
 WEIGHT_MAX = 100_000
 PRICE_MAX = 100_000  # as the main editor's price of a try (admin_api.STARS)
@@ -32,7 +33,7 @@ PACK_MAX = 10_000  # the most Telegram Stars one invoice may ask for
 PACKS_MAX = 8
 PRICE_KEY = "game_try_price_stars"
 
-EIGHT = mark("У колеса комнаты ровно {count} секторов.")
+COUNT = mark("У колеса комнаты от {min} до {max} секторов.")
 BAD_STARS = mark("Звёзды сектора — целое число от 0 до {max}.")
 BAD_WEIGHT = mark("Вес сектора — целое число от 0 до {max}.")
 NO_WEIGHT = mark("Сумма весов должна быть больше 0, иначе ничего не выпадет.")
@@ -48,13 +49,13 @@ def _whole(value: object, low: int, high: int) -> int | None:
 
 
 def check_sectors(sectors: object) -> list[tuple[int, int]]:
-    """The 8 sectors as (stars, weight), in order, or a Notice."""
-    if not isinstance(sectors, list) or len(sectors) != SECTORS:
-        raise Notice(t(EIGHT, count=SECTORS))
+    """The sectors (SECTORS_MIN..SECTORS_MAX of them) as (stars, weight), in order, or a Notice."""
+    if not isinstance(sectors, list) or not SECTORS_MIN <= len(sectors) <= SECTORS_MAX:
+        raise Notice(t(COUNT, min=SECTORS_MIN, max=SECTORS_MAX))
     found = []
     for n, sector in enumerate(sectors, start=1):
         if not isinstance(sector, dict) or sector.get("id", n) != n:
-            raise Notice(t(EIGHT, count=SECTORS))
+            raise Notice(t(COUNT, min=SECTORS_MIN, max=SECTORS_MAX))
         stars = _whole(sector.get("stars"), 0, STARS_MAX)
         if stars is None:
             raise Notice(t(BAD_STARS, max=STARS_MAX))
@@ -100,6 +101,8 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
         "spin_price": await uow.settings.get_int(PRICE_KEY),
         "packs": await packs(uow),
         "limits": {
+            "sectors_min": SECTORS_MIN,
+            "sectors_max": SECTORS_MAX,
             "stars_max": STARS_MAX,
             "weight_max": WEIGHT_MAX,
             "price_max": PRICE_MAX,
@@ -112,9 +115,9 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
 async def save_room_wheel(
     uow: Uow, sectors: list[tuple[int, int]], price: int, pack_list: list[int]
 ) -> None:
-    """Writes checked values (check_*): the sectors in order, the price and the packs."""
-    for row, (stars, weight) in zip(await uow.wallet.sectors(), sectors, strict=True):
-        row.stars, row.weight = stars, weight
+    """Writes checked values (check_*): the sectors in order (ids 1..N: rows past N go, missing
+    ones come), the price and the packs."""
+    await uow.wallet.set_sectors(sectors)
     await uow.settings.set(PRICE_KEY, str(price))
     await uow.settings.set(PACKS_KEY, ",".join(map(str, pack_list)))
     await uow.flush()

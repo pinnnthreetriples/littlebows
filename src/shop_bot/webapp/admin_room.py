@@ -4,8 +4,8 @@ Only admins get here: api_guard answers 403 to anyone else before a handler runs
 /api/admin/* path). The rules and the body are in services/games/room_editor.py.
 
     GET /api/admin/room  -> room_wheel_json
-    PUT /api/admin/room  {sectors: [{stars, weight}] × 8 in order (an `id` may come along and
-                          must be the sector's place 1..8), spin_price, packs: [...]}
+    PUT /api/admin/room  {sectors: [{stars, weight}] × 4..12 in order (an `id` may come along
+                          and must be the sector's place 1..N), spin_price, packs: [...]}
                          -> room_wheel_json as saved; a refusal is {"message"} with 400 and
                             writes nothing"""
 

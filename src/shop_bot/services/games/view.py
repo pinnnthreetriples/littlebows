@@ -9,7 +9,7 @@ The body of `state` (the contract of GET /api/state):
              «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»), price_cents (0 for a try), chance (0..1), rarity (0..3)
              (the drawable prizes; params.segment of a play is an index in this list),
              sectors[]: index, videos, tries, discount, name, price_cents, chance, rarity,
-             prize_ids (the new wheel of pool.WHEEL_SECTORS sectors: the prizes that give the
+             prize_ids (the new wheel of up to pool.WHEEL_SECTORS sectors: the prizes that give the
              same are one sector, its chance their sum; every prize of the tier is in one, an
              undrawable one with chance 0; name and rarity are the first prize's; a play's
              `sector` is an index in this list)

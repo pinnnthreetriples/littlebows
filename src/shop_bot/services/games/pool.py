@@ -8,9 +8,10 @@ from shop_bot.services.games.roll import GEM_BUCKETS, price_ranks
 from shop_bot.services.video_starter import capacity
 
 BIG_DISCOUNT = 50  # from this percent a discount looks «epic», below it «rare»
-# The new Mini App's wheel is drawn with exactly this many sectors: the pool keeps at most this
-# many different prizes (editor.py), duplicates of one prize share its sector.
-WHEEL_SECTORS = 8
+# The new Mini App's wheel is drawn with as many sectors as the pool has different prizes (the
+# server sends them, view.py), at most this many (editor.py): duplicates of one prize share its
+# sector. The least is editor.MIN_SECTORS (2 prizes): a shorter list is drawn as it is, unpadded.
+WHEEL_SECTORS = 12
 
 Kind = tuple[int, int, int]  # what a prize gives the player: (videos, tries, discount percent)
 

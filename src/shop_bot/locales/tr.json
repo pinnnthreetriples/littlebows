@@ -311,7 +311,7 @@
     "Звёзд на игровом счёте: {count}": "Oyun bakiyesindeki yıldızlar: {count}",
     "Звёзд на счёте: {count}": "Bakiyedeki yıldızlar: {count}",
     "Пополнить звёзды можно только в Telegram.": "Yıldızlar yalnızca Telegram'da yüklenebilir.",
-    "У колеса комнаты ровно {count} секторов.": "Odanın çarkında tam {count} dilim var.",
+    "У колеса комнаты от {min} до {max} секторов.": "Odanın çarkında {min} ile {max} arasında dilim olmalı.",
     "Звёзды сектора — целое число от 0 до {max}.": "Bir dilimin yıldızları: 0 ile {max} arasında bir tam sayı.",
     "Вес сектора — целое число от 0 до {max}.": "Bir dilimin ağırlığı: 0 ile {max} arasında bir tam sayı.",
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "Ağırlıkların toplamı 0'dan büyük olmalı, yoksa hiçbir şey çıkmaz.",

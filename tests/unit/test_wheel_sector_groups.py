@@ -59,10 +59,11 @@ def test_the_sectors_keep_their_places_while_the_archive_runs_low() -> None:
     assert low.sectors() == full.sectors()
 
 
-def test_sectors_over_counts_the_different_prizes_above_eight() -> None:
-    assert WHEEL_SECTORS == 8
-    eight = [(v, 0, 0) for v in range(8)]
-    assert sectors_over(eight) == 0
-    assert sectors_over(eight + eight) == 0  # duplicates share a sector
-    assert sectors_over([*eight, (0, 1, 0), (0, 0, 25)]) == 2
+def test_sectors_over_counts_the_different_prizes_above_twelve() -> None:
+    assert WHEEL_SECTORS == 12
+    twelve = [(v, 0, 0) for v in range(12)]
+    assert sectors_over(twelve) == 0
+    assert sectors_over(twelve[:3]) == 0  # a short wheel is fine as it is
+    assert sectors_over(twelve + twelve) == 0  # duplicates share a sector
+    assert sectors_over([*twelve, (0, 1, 0), (0, 0, 25)]) == 2
     assert sectors_over([]) == 0

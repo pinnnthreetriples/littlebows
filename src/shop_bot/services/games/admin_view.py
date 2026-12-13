@@ -7,7 +7,7 @@ The body of `editor_state` (GET /api/admin/editor):
              week_plays, week_videos (the game's free and won plays of the last 7 days and the
              videos they really gave, the hidden limits included)
     sectors_over (the same as pool.sectors_over)
-    pool: min_sectors, sectors_over (how many different prizes the pool has above the wheel's
+    pool: min_sectors, sectors_max (pool.WHEEL_SECTORS), sectors_over (how many different prizes the pool has above the wheel's
              pool.WHEEL_SECTORS sectors: 0 is fine, more means the owner should trim; prizes that
              give the same share one sector), average (videos one play gives on average),
              tries_per_play (won tries one play gives on average),
@@ -42,7 +42,7 @@ from shop_bot.services.games import tries
 from shop_bot.services.games.economics import economics
 from shop_bot.services.games.editor import REMINDER, STREAK, min_sectors
 from shop_bot.services.games.limits import WEEK, caps
-from shop_bot.services.games.pool import Pool, kind_of, sectors_over, within_stock
+from shop_bot.services.games.pool import WHEEL_SECTORS, Pool, kind_of, sectors_over, within_stock
 from shop_bot.services.games.prize import label_of
 from shop_bot.services.games.reminder import reminder_hour
 from shop_bot.services.games.roll import gems
@@ -89,6 +89,7 @@ async def pool_json(uow: Uow) -> dict[str, Any]:
     live = {p.id for p in pool.drawable}
     return {
         "min_sectors": await min_sectors(uow),
+        "sectors_max": WHEEL_SECTORS,
         "sectors_over": sectors_over([kind_of(p) for p in prizes]),
         "average": averages.videos_per_play,
         "tries_per_play": averages.tries_per_play,

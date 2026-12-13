@@ -311,7 +311,7 @@
     "Звёзд на игровом счёте: {count}": "Gwiazdki na saldzie gier: {count}",
     "Звёзд на счёте: {count}": "Gwiazdki na saldzie: {count}",
     "Пополнить звёзды можно только в Telegram.": "Gwiazdki można doładować tylko w Telegramie.",
-    "У колеса комнаты ровно {count} секторов.": "Koło pokoju ma dokładnie {count} sektorów.",
+    "У колеса комнаты от {min} до {max} секторов.": "Koło pokoju ma od {min} do {max} sektorów.",
     "Звёзды сектора — целое число от 0 до {max}.": "Gwiazdki sektora: liczba całkowita od 0 do {max}.",
     "Вес сектора — целое число от 0 до {max}.": "Waga sektora: liczba całkowita od 0 do {max}.",
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "Suma wag musi być większa od 0, inaczej nic nie wypadnie.",

@@ -13,7 +13,7 @@ WALLET_SCREENS: dict[str, dict] = {
 }
 
 # The secret room's star wheel as it shipped (services/games/room.py): (stars, weight) of the
-# sectors 1..8 in order; 0 stars is «пусто». The migration x7roomwheel writes the same rows.
+# sectors 1..8 in order (the owner may then have 4..12); 0 stars is «пусто». The migration x7roomwheel writes the same rows.
 ROOM_SECTORS: tuple[tuple[int, int], ...] = (
     (100, 1),
     (0, 30),

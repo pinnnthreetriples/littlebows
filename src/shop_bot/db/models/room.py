@@ -24,9 +24,8 @@ class RoomSpin(Base):
 
 
 class RoomSector(Base):
-    """A sector of the secret room's star wheel. The wheel always has 8 of them; `id` is the
-    sector's place on the wheel (1..8, never changes). The owner edits only `stars` (0: «пусто»)
-    and `weight` (the chance is weight / sum of weights)."""
+    """A sector of the secret room's star wheel. The wheel has 4 to 12 of them; `id` is the
+    sector's place on the wheel (1..N, no gaps). The owner edits `stars` (0: «пусто»), `weight` (the chance is weight / sum of weights)."""
 
     __tablename__ = "room_sectors"
 

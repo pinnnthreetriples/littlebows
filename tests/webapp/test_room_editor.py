@@ -52,6 +52,8 @@ async def test_the_owner_reads_the_shipped_wheel_with_chances(web: TestClient) -
     assert round(sum(s["chance"] for s in body["sectors"])) == 100
     assert (body["spin_price"], body["packs"]) == (25, [50, 100, 250, 500])
     assert body["limits"] == {
+        "sectors_min": 4,
+        "sectors_max": 12,
         "stars_max": 100_000,
         "weight_max": 100_000,
         "price_max": 100_000,
@@ -115,8 +117,9 @@ async def test_a_spin_draws_from_the_edited_wheel_and_old_spins_keep_their_stars
 
 
 BAD_BODIES = [
-    {"sectors": [{"stars": 1, "weight": 1}] * 7, "spin_price": 25, "packs": [50]},
-    {"sectors": [{"stars": 1, "weight": 1}] * 9, "spin_price": 25, "packs": [50]},
+    {"sectors": [{"stars": 1, "weight": 1}] * 3, "spin_price": 25, "packs": [50]},
+    {"sectors": [{"stars": 1, "weight": 1}] * 13, "spin_price": 25, "packs": [50]},
+    {"sectors": [], "spin_price": 25, "packs": [50]},
     {"sectors": "8", "spin_price": 25, "packs": [50]},
     _body(sectors=[(-1, 1), *EDITED[1:]]),
     _body(sectors=[(1.5, 1), *EDITED[1:]]),
