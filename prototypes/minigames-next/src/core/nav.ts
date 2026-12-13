@@ -42,15 +42,51 @@ function syncBack(): void {
   backButton(stack.length > 1, () => back());
 }
 
+// The browser's own Back (a desktop browser, Android's back gesture outside Telegram) walks the same history. While
+// anything is open over the first scene, the browser holds ONE extra entry at the SAME address (the page never changes):
+// its Back lands on the entry under it, and that is turned into one step back here; the extra entry is laid again while
+// more is open. When the app is back at its first scene, the extra entry is taken away.
+let dropping = 0;
+/** Backs asked for while a scene was changing; taken when it is done */
+let pendingBack = 0;
+function takePending(): void {
+  if (!pendingBack) return;
+  pendingBack--;
+  queueMicrotask(() => back());
+}
+const guarded = (): boolean => (history.state as { lbGuard?: number } | null)?.lbGuard === 1;
+function syncBrowser(): void {
+  if (dropping) return;
+  if (stack.length > 1 && !guarded()) history.pushState({ lbGuard: 1 }, "");
+  else if (stack.length <= 1 && guarded()) {
+    dropping++;
+    history.back();
+  }
+}
+addEventListener("popstate", () => {
+  if (dropping) {
+    dropping--;
+    return syncBrowser();
+  }
+  // forward onto the extra entry, or nothing open: nothing to do
+  if (guarded() || stack.length <= 1) return syncBrowser();
+  // a Back during a scene change is kept and taken once the change is done (not lost)
+  if (busy) pendingBack++;
+  else back(true);
+  syncBrowser();
+});
+
 /** Opens a sheet or a modal on top; `close` is what Back does to it. */
 export function pushOverlay(kind: "modal" | "sheet", id: string, close: () => void): void {
   stack.push({ kind, id, close });
+  syncBrowser();
   syncBack();
 }
 /** The overlay closed itself (its own close button): drop it from the history. */
 export function popOverlay(id: string): void {
   const i = stack.map((e) => e.id).lastIndexOf(id);
   if (i >= 0) stack.splice(i, 1);
+  syncBrowser();
   syncBack();
 }
 
@@ -99,10 +135,12 @@ export async function go(id: string, params?: unknown): Promise<void> {
   try {
     const prev = active;
     stack.push({ kind: "scene", id, close: () => void backTo(prev?.id ?? "home") });
+    syncBrowser();
     syncBack();
     await swap(s, params);
   } finally {
     busy = false;
+    takePending();
   }
 }
 
@@ -112,6 +150,7 @@ export async function root(id: string, params?: unknown): Promise<void> {
   if (!s) throw new Error(`no scene ${id}`);
   stack.length = 0;
   stack.push({ kind: "scene", id, close: () => {} });
+  syncBrowser();
   syncBack();
   await swap(s, params);
 }
@@ -124,14 +163,17 @@ async function backTo(id: string): Promise<void> {
     await swap(s);
   } finally {
     busy = false;
+    takePending();
   }
 }
 
 /** Back: closes the topmost sheet/modal, else leaves the scene. The root scene ignores it. */
-export function back(): void {
+export function back(fromBrowser = false): void {
   if (stack.length <= 1 || busy) return;
   const e = stack.pop()!;
   syncBack();
   haptic("press");
   e.close();
+  // the browser's Back already took its entry; a step back taken here takes it away when nothing is left open
+  if (!fromBrowser) syncBrowser();
 }

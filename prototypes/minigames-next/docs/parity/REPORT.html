@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Как в старой игре — отчёт</title><style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#1b1035;color:#f4eefe;overflow-x:hidden}
+.page{display:none;max-width:1000px;margin:0 auto;padding:24px 20px 90px}.page.on{display:block}
+h2{color:#ffd65a;margin:0 0 10px}p{max-width:740px}li{margin:4px 0}.row{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0}
+figure{margin:0;text-align:center;max-width:100%}figcaption{font-size:13px;opacity:.8;margin-top:4px}
+img{border-radius:12px;box-shadow:0 6px 20px #0008;max-width:100%;height:auto}.half img{width:480px}.third img{width:320px}
+.tag{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700}.ok{background:#2fae5c}.no{background:#c2416b}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:10px;padding:12px;background:#140b28ee}
+nav button{font:600 15px system-ui;padding:10px 18px;border-radius:999px;border:0;background:#ffd65a;color:#2a1450;cursor:pointer}nav span{align-self:center;opacity:.8}
+</style></head><body>
+
+<section class="page"><h2>1. Коротко</h2>
+<p>Каждый экран сверен со старой игрой: слева старая, справа новая, на одном телефоне 390×844.</p>
+<ul>
+<li><span class="tag ok">как в старой</span> профиль, «Пополнить», «Попытки», «Почти хватает», «Личная скидка», «Нужен ключ», карточки под Кости/Сапёр, окна выигрыша, итог колоды.</li>
+<li><span class="tag ok">по-новому, как просили</span> колода: по одной карточке, свайп влево — продать, вправо — оставить.</li>
+<li><span class="tag ok">внутри игры</span> редактор владельца: адрес не меняется, «Назад» возвращает.</li>
+<li><span class="tag no">ещё отличается</span> секретная комната, мелочи — на странице 6.</li>
+</ul>
+<p>Новая версия — на тестовом стенде. Старая по-прежнему открывается по адресу <code>/old/index.html</code>.</p>
+</section>
+
+<section class="page"><h2>2. Колода свайпами</h2>
+<p>Карточка идёт за пальцем, наклоняется, видна подсказка стороны. Далеко или быстро — решено; чуть-чуть — карточка возвращается. Можно и нажать на подпись «ПРОДАТЬ» / «ОСТАВИТЬ». Старый вариант с кнопками убран в корзину проекта.</p>
+<div class="row half"><figure><img src="pairs/deck-drag-left.jpg" alt=""><figcaption>Тянем влево — «продать»</figcaption></figure>
+<figure><img src="pairs/deck-after-sell.jpg" alt=""><figcaption>Продано: штамп, карта летит в стопку</figcaption></figure></div>
+<p>Выбор каждой карточки сохраняется сразу: если закрыть игру посреди колоды, она откроется с того же места.</p>
+</section>
+
+<section class="page"><h2>3. Итог колоды — как в старой</h2>
+<p>Заголовок «ТВОЙ ВЫБОР» и, если что-то продано, две кнопки: «К КОЛЕСУ» и «В КОМНАТУ». Вторая открывает секретную комнату.</p>
+<div class="row half"><figure><img src="pairs/deck-summary-2.jpg" alt=""><figcaption>Слева старая, справа новая</figcaption></figure></div>
+</section>
+
+<section class="page"><h2>4. Окна покупок и профиль</h2>
+<div class="row third">
+<figure><img src="pairs/stars-tap.jpg" alt=""><figcaption>«Почти хватает»</figcaption></figure>
+<figure><img src="pairs/shop-tries.jpg" alt=""><figcaption>«Попытки»</figcaption></figure>
+<figure><img src="pairs/offer.jpg" alt=""><figcaption>«Личная скидка»</figcaption></figure>
+<figure><img src="pairs/profile-page.jpg" alt=""><figcaption>Профиль</figcaption></figure>
+<figure><img src="pairs/topup.jpg" alt=""><figcaption>«Пополнить»</figcaption></figure>
+<figure><img src="pairs/nokeys.jpg" alt=""><figcaption>«Нужен ключ»</figcaption></figure>
+<figure><img src="pairs/almost.jpg" alt=""><figcaption>Нет попыток и мало звёзд → «Почти хватает» (раньше открывалось не то окно)</figcaption></figure>
+<figure><img src="pairs/home-more.jpg" alt=""><figcaption>Главная ниже: Супер-приз и Полный доступ</figcaption></figure>
+<figure><img src="pairs/home.jpg" alt=""><figcaption>Кости и Сапёр снова в золотой рамке</figcaption></figure>
+</div></section>
+
+<section class="page"><h2>5. Редактор и кнопка «Назад»</h2>
+<p>Шестерёнка в профиле владельца открывает редактор прямо в игре, а не старую страницу. Не владельцу — табличка «Только для владельца», как раньше.</p>
+<div class="row half"><figure><img src="pairs/editor.jpg" alt=""><figcaption>Слева старая страница (вход не владельцем), справа новый редактор</figcaption></figure></div>
+<p>«Назад» — и кнопка Telegram, и «назад» браузера — ведёт по шагам до главной. Проверено автоматически на 11 путях. Заодно исправлено: «Назад», нажатый во время смены экрана, раньше терялся.</p>
+</section>
+
+<section class="page"><h2>6. Что ещё отличается</h2>
+<ul>
+<li><b>Секретная комната:</b> в старой «КРУТИТЬ» в центре колеса, рука-подсказка и «ЖМИ!» внизу; в новой — кнопка внизу и строка цены.</li>
+<li>Ленты-заголовки: хвосты чуть короче, звёзды ниже (профиль, окна).</li>
+<li>Полоски на карточках «Супер-приз» без бегущих полос.</li>
+<li>Ошибки в окнах покупки показываются всплывающей строкой.</li>
+<li>В редакторе нет картинок у видов приза.</li>
+<li>Новые надписи окон переведены на русский и английский; в остальных 10 языках пока английский текст.</li>
+<li>«Не повезло»: строка крупнее, кнопка выше.</li>
+<li>Сцена первого ключа не снята для сравнения.</li>
+</ul>
+</section>
+
+<nav><button onclick="go(-1)">← Назад</button><span id="n"></span><button onclick="go(1)">Дальше →</button></nav>
+<script>
+const P=[...document.querySelectorAll(".page")];let i=0;
+function show(){P.forEach((p,k)=>p.classList.toggle("on",k===i));document.getElementById("n").textContent=`${i+1} / ${P.length}`;scrollTo(0,0)}
+function go(d){i=Math.max(0,Math.min(P.length-1,i+d));show()}
+addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1)});show();
+</script></body></html>

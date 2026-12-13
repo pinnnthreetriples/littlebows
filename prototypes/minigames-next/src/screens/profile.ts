@@ -1,243 +1,402 @@
-// The profile: a DOM-only scene (real text, any language, screen readers). Balance, top-up, totals, history with
-// "load more" (pages as the server sends them, 30 each; rows are content-visibility:auto so 200 stay smooth).
-import { back, type Scene } from "../core/nav";
+// THE PROFILE (old shell/profile.html): back, the «ПРОФИЛЬ» ribbon, the player card, the stars card with «ПОПОЛНИТЬ»,
+// three tiles (попытки / ключи / выиграно) and the history panel whose rows load page by page at the end of the
+// scroll. One tall page that scrolls under a fixed backdrop (drag with inertia, wheel).
+import gsap from "gsap";
+import { Container, Rectangle } from "pixi.js";
+import type { FederatedPointerEvent } from "pixi.js";
+import type { Scene } from "../core/nav";
+import { back, top } from "../core/nav";
+import { acquire, release } from "../core/assets";
+import { onFrame } from "../core/loop";
+import { layout, onLayout } from "../core/viewport";
+import type { Layout } from "../core/layout";
 import { user } from "../core/telegram";
+import { ease, time } from "../design/tokens";
+import { D2R } from "../fx/curves";
+import { profileLook } from "../design/parts/profile";
 import type { HistoryItem } from "../services/api";
 import { getWallet, history, isOwner, onWallet, refresh, wasOwner, type Wallet } from "../services/game";
-import { date, num, onLang } from "../services/i18n";
-import { button, ui } from "../ui/dom/sheet";
-import { amount, el, starIcon, tk } from "../ui/dom/parts";
-import { installDomStyles } from "../ui/dom/styles";
+import { date, num, onLang, t as tr } from "../services/i18n";
+import { Backdrop } from "../ui/pixi/backdrop";
+import { panel, type Frame } from "../ui/pixi/frames";
+import { Ribbon } from "../ui/pixi/ribbon";
+import { Sticker } from "../ui/pixi/sticker";
+import { shine } from "../ui/pixi/letters";
+import { backButton, gearButton, emptyState, historyRow, mainCard, meCard, put, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { openTopup } from "./sheets";
 
-const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-const GEAR =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>';
-const EDITOR = "../admin/editor.html";
+const P = profileLook, L = P.layout, M = P.motion;
+
+export function profileScene(): Scene {
+  return new Profile();
+}
 
 /** `at` may be an ISO string or epoch seconds / milliseconds. */
 function when(at: string | number): string {
   const n = typeof at === "number" ? at : /^\d+(\.\d+)?$/.test(at) ? Number(at) : NaN;
   const d = Number.isNaN(n) ? new Date(at) : new Date(n < 1e11 ? n * 1000 : n);
-  return Number.isNaN(d.getTime()) ? "" : date(d);
+  return Number.isNaN(d.getTime()) ? "" : date(d).replace(",", "");
 }
 
-function historyRow(it: HistoryItem): HTMLLIElement {
-  const kind = it.kind === "topup" || it.kind === "spin" ? it.kind : "win";
-  const label = tk(`hist.${kind}`);
-  const li = el("li", "dm-hr");
-  const tx = el("div", "tx");
-  tx.append(el("b", "", label), el("small", "", when(it.at)));
-  const plus = it.amount >= 0;
-  const amt = el("span", `dm-amt dm-num ${plus ? "plus" : "minus"}`);
-  amt.innerHTML = starIcon();
-  amt.prepend(document.createTextNode(`${plus ? "+" : "−"}${num(Math.abs(it.amount))}`));
-  li.setAttribute("aria-label", `${label}, ${plus ? "+" : "−"}${Math.abs(it.amount)} ★, ${when(it.at)}`);
-  li.append(tx, amt);
-  return li;
+interface Card { wrap: Container; inner: Container; frame: Frame }
+function card(w: number, h: number, border: number): Card {
+  const wrap = new Container({ label: "card" }), inner = new Container({ label: "cardInner" });
+  const frame = panel(w, h, border);
+  inner.addChild(frame);
+  wrap.addChild(inner);
+  return { wrap, inner, frame };
 }
 
-export function profileScene(): Scene {
-  installDomStyles();
-  const dom = el("div", "dm-screen");
-  dom.id = "profile-screen";
-  dom.hidden = true;
-  dom.setAttribute("role", "region");
-  const col = el("div", "dm-col");
-  dom.appendChild(col);
+class Profile implements Scene {
+  id = "profile";
+  budget = "lobby" as const;
+  root = new Container({ label: "profile" });
+  private bd!: Backdrop;
+  private page = new Container({ label: "page" });
+  private col = new Container({ label: "column" });
+  private head = new Container({ label: "header" });
+  private backBtn!: Container;
+  private gear: Container | null = null;
+  /** the wheels' editor: a screen of the app (loaded when first opened), in the app's own history */
+  private showGear(pop: boolean): void {
+    if (this.gear && !this.gear.destroyed) return;
+    const g = gearButton(() => void (!this.moved && import("./editor").then((m) => m.openEditor())));
+    this.gear = g;
+    this.head.addChild(g);
+    if (pop) gsap.from(g, { rotation: L.gear.pop.rot * D2R, alpha: 0, duration: time.long1, ease: ease.pop });
+  }
+  private ribbon!: Ribbon;
+  private ribbonWrap = new Container({ label: "ribbonWrap" });
+  private me = meCard();
+  private main!: ReturnType<typeof mainCard>;
+  private tiles: Tile[] = [];
+  private cards: Card[] = [];
+  private histCard!: Card;
+  private histTitle!: Sticker;
+  private list = new Container({ label: "list" });
+  private rowParts: { part: Part; y: number; wrap: Container }[] = [];
+  private emptyPart: Part | null = null;
+  private anims: Anim[] = [];
+  private built = false;
+  private L!: Layout;
+  private k = 1;
+  private colX = 0;
+  private contentH = 0;
+  // scrolling
+  private scroll = 0;
+  private target: number | null = null;
+  private vel = 0;
+  private dragging = false;
+  private moved = false;
+  private dragY = 0;
+  private dragScroll = 0;
+  private lastY = 0;
+  private lastT = 0;
+  // data
+  private items: HistoryItem[] = [];
+  private next: number | null = null;
+  private loading = false;
+  private shown = -1;
+  private count = { v: 0 };
+  private stops: (() => void)[] = [];
+  private tl: gsap.core.Timeline | null = null;
+  private shines: gsap.core.Animation[] = [];
 
-  // header
-  const top = el("header", "dm-top");
-  const bk = el("button", "dm-btn dm-icon back");
-  bk.type = "button";
-  bk.innerHTML = ARROW;
-  bk.addEventListener("click", () => back());
-  const h1 = el("h1");
-  const slot = el("div", "dm-slot");
-  let gear: HTMLButtonElement | null = null;
-  // the owner's gear: shown at once if he was the owner last time, confirmed (or taken away) by the server
-  const showGear = () => {
-    if (gear) return;
-    const g = el("button", "dm-btn dm-icon gold");
-    g.type = "button";
-    g.innerHTML = GEAR;
-    g.setAttribute("aria-label", tk("profile.editor"));
-    // the editor is a page of its own; Telegram's sign-in travels in the hash
-    g.addEventListener("click", () => location.assign(`${EDITOR}${location.search}${location.hash}`));
-    slot.appendChild(g);
-    gear = g;
-  };
-  if (wasOwner()) showGear();
-  void isOwner().then((yes) => {
-    if (yes) showGear();
-    else if (gear) {
-      gear.remove();
-      gear = null;
-    }
-  });
-  top.append(bk, h1, slot);
-
-  // who
-  const me = el("section", "dm-card dm-me");
-  const av = el("div", "dm-av");
-  const name = el("p", "dm-name");
-  const who = el("div");
-  const walletCap = el("p", "dm-cap");
-  who.append(name, walletCap);
-  me.append(av, who);
-
-  // balance
-  const bal = el("section", "dm-card dm-bal");
-  const big = el("p", "dm-big");
-  const bigNum = el("bdi", "dm-num");
-  const bigStar = el("span");
-  bigStar.innerHTML = starIcon();
-  big.append(bigNum, bigStar);
-  const balCap = el("p", "dm-cap");
-  const topupBtn = button("", "gold", false);
-  topupBtn.addEventListener("click", () => void openTopup());
-  const price = el("p", "dm-note");
-  bal.append(big, balCap, topupBtn, price);
-
-  // totals
-  const row = el("div", "dm-row3");
-  const mini = (): [HTMLElement, HTMLElement, HTMLElement] => {
-    const c = el("section", "dm-card dm-mini");
-    const v = el("b", "dm-num");
-    const l = el("p", "dm-cap");
-    c.append(v, l);
-    row.appendChild(c);
-    return [c, v, l];
-  };
-  const [, triesV, triesL] = mini();
-  const [, keysV, keysL] = mini();
-  const [, wonV, wonL] = mini();
-
-  // history
-  const hist = el("section", "dm-card");
-  const histH = el("h2", "dm-h");
-  const list = el("ul", "dm-list");
-  const empty = el("div", "dm-empty");
-  const emptyB = el("b");
-  const emptyP = el("p", "dm-cap");
-  empty.append(emptyB, emptyP);
-  empty.hidden = true;
-  const more = button("", "violet", false);
-  more.hidden = true;
-  hist.append(histH, list, empty, more);
-
-  // how it works
-  const how = el("section", "dm-card");
-  const howH = el("h2", "dm-h");
-  const steps = el("ol", "dm-steps");
-  const howNote = el("p", "dm-cap");
-  how.append(howH, steps, howNote);
-
-  col.append(top, me, bal, row, hist, how);
-  ui().appendChild(dom);
-
-  let next: number | null = null;
-  let loading = false;
-  let rows = 0;
-
-  function texts(): void {
-    dom.setAttribute("aria-label", tk("profile.title"));
-    h1.textContent = tk("profile.title");
-    bk.setAttribute("aria-label", tk("room.back"));
-    gear?.setAttribute("aria-label", tk("profile.editor"));
-    walletCap.textContent = tk("profile.wallet");
-    name.textContent = user()?.first_name || tk("profile.player");
-    balCap.textContent = tk("profile.stars");
-    topupBtn.textContent = tk("profile.topup");
-    triesL.textContent = tk("profile.tries");
-    keysL.textContent = tk("profile.keys");
-    wonL.textContent = tk("profile.won");
-    histH.textContent = tk("profile.history");
-    emptyB.textContent = tk("hist.emptyTitle");
-    emptyP.textContent = tk("profile.historyEmpty");
-    more.textContent = tk("profile.loadMore");
-    howH.textContent = tk("profile.how");
-    steps.replaceChildren(...["profile.how1", "profile.how2", "profile.how3"].map((k) => el("li", "", tk(k))));
-    howNote.textContent = tk("profile.howNote");
-    const initial = (name.textContent || "?").trim().charAt(0).toUpperCase();
-    const photo = user()?.photo_url;
-    if (photo) {
-      const img = el("img");
-      img.alt = "";
-      img.referrerPolicy = "no-referrer";
-      img.src = photo;
-      img.addEventListener("error", () => av.replaceChildren(document.createTextNode(initial)), { once: true });
-      av.replaceChildren(img);
-    } else av.textContent = initial;
-    av.setAttribute("aria-hidden", "true");
-    show(getWallet(), false);
+  async prepare(): Promise<void> {
+    await acquire("home", "profile");
+    if (!this.built) this.build();
   }
 
-  let lastStars = -1;
-  function show(w: Wallet, bump: boolean): void {
-    bigNum.textContent = num(w.stars);
-    big.setAttribute("aria-label", `${num(w.stars)} ★`);
-    price.textContent = tk("profile.spinPrice", { n: num(w.price) });
-    triesV.replaceChildren(amount(w.tries));
-    keysV.replaceChildren(amount(w.keys));
-    wonV.replaceChildren(amount(w.won));
-    if (bump && w.stars !== lastStars) {
-      big.classList.remove("dm-bump");
-      void big.offsetWidth;
-      big.classList.add("dm-bump");
+  private build(): void {
+    this.built = true;
+    this.bd = new Backdrop();
+    // header
+    this.backBtn = backButton(() => !this.moved && back());
+    this.ribbon = new Ribbon(tr("profile.title"), "legend");
+    this.ribbonWrap.addChild(this.ribbon);
+    this.head.addChild(this.backBtn, this.ribbonWrap);
+    // the owner's gear: at once if he was the owner last time, then confirmed (or taken away) by the server
+    if (wasOwner()) this.showGear(false);
+    void isOwner().then((yes) => (yes ? this.showGear(true) : this.gear?.destroy()));
+    // cards
+    const me = card(L.col, L.me.h, L.me.border), mn = card(L.col, L.main.h, L.main.border);
+    me.inner.addChild(this.me.root);
+    this.main = mainCard(() => !this.moved && void openTopup());
+    mn.inner.addChild(this.main.root);
+    this.cards.push(me, mn);
+    for (const kind of ["tries", "keys", "won"] as const) {
+      const t = tile(kind), c = card(L.col, L.mini.h, L.mini.border);
+      c.inner.addChild(t.root);
+      this.tiles.push(t);
+      this.cards.push(c);
     }
-    lastStars = w.stars;
+    this.histCard = card(L.col, L.mini.h, L.hist.border);
+    this.histTitle = new Sticker({ text: " ", style: "gold", tone: { size: L.hist.title.size, sw: L.hist.title.sw, depth: L.hist.title.depth }, fit: L.col });
+    this.histTitle.position.set(L.col / 2, L.hist.title.y);
+    this.list.position.set(L.hist.list.x, L.hist.list.y);
+    this.histCard.inner.addChild(this.histTitle, this.list);
+    this.cards.push(this.histCard);
+    this.col.addChild(this.head, ...this.cards.map((c) => c.wrap));
+    this.page.addChild(this.col);
+    this.root.addChild(this.bd, this.page);
+    this.anims.push(...this.me.anims, ...this.main.anims, ...this.tiles.flatMap((t) => t.anims));
+    // touch scroll: a drag anywhere moves the page (a tap on a control still taps)
+    this.root.eventMode = "static";
+    this.root.on("pointerdown", this.down);
+    this.root.on("globalpointermove", this.move);
+    this.root.on("pointerup", this.up);
+    this.root.on("pointerupoutside", this.up);
+    this.root.on("pointercancel", this.up);
+    this.stops.push(onLayout((l) => this.place(l)));
+    this.place(layout());
   }
 
-  async function page(reset: boolean): Promise<void> {
-    if (loading) return;
-    loading = true;
-    more.disabled = true;
+  // ------------------------------------------------------------------ layout
+  private place(l: Layout): void {
+    this.L = l;
+    const W = l.width, H = l.height;
+    const k = (this.k = Math.min(1, W / L.designW));
+    this.page.scale.set(k);
+    this.colX = (W / k - L.col) / 2;
+    this.col.position.set(this.colX, l.safe.top / k);
+    this.bd.resize(W, H);
+    this.root.hitArea = new Rectangle(0, 0, W, H);
+    const tw = (L.col - 2 * L.mini.gap) / 3;
+    const [me, mn, a, b, c] = this.cards;
+    me.wrap.y = L.me.y;
+    mn.wrap.y = L.main.y;
+    [a, b, c].forEach((t, i) => {
+      t.frame.resize(tw, L.mini.h);
+      t.wrap.position.set(i * (tw + L.mini.gap), L.mini.y);
+      this.tiles[i].setW(tw);
+    });
+    this.head.y = L.topPad;
+    this.backBtn.y = L.back.y;
+    this.ribbon.scale.set(L.ribbon.scale);
+    this.ribbonWrap.position.set(L.col / 2 - (L.ribbon.w * L.ribbon.scale) / 2, L.ribbon.top - L.topPad);
+    this.layoutHistory();
+  }
+
+  private layoutHistory(): void {
+    const H = L.hist;
+    this.histCard.wrap.y = H.y;
+    let y = 0;
+    const w = L.col - 2 * H.list.x;
+    this.rowParts.forEach((r) => {
+      r.y = y;
+      r.wrap.y = y;
+      y += H.list.rowH + H.list.gap;
+    });
+    const body = this.rowParts.length ? y - H.list.gap : this.emptyPart ? H.empty.h : 0;
+    this.histCard.frame.resize(L.col, H.list.y + body + H.padB);
+    if (this.emptyPart) this.emptyPart.root.x = 0;
+    void w;
+    this.contentH = H.y + H.list.y + body + H.padB + L.bottomPad + (this.L?.safe.bottom ?? 0) / this.k + (this.L?.safe.top ?? 0) / this.k;
+  }
+
+  private get maxScroll(): number {
+    return Math.max(0, this.contentH * this.k - (this.L?.height ?? 0));
+  }
+
+  // ------------------------------------------------------------------ texts and numbers
+  private texts = (): void => {
+    this.me.setName(user()?.first_name || tr("profile.player"));
+    this.me.setPhoto(user()?.photo_url);
+    put(this.me.wallet, tr("profile.wallet").toUpperCase());
+    put(this.main.caption, tr("profile.stars").toUpperCase());
+    this.main.btnWord.text = tr("profile.topup");
+    const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
+    this.tiles.forEach((t, i) => (t.cap.text = labels[i].toUpperCase()));
+    this.histTitle.text = tr("profile.history").toUpperCase();
+    this.ribbon.setText(tr("profile.title"));
+    this.show(getWallet(), false);
+    this.renderRows(false);
+  };
+
+  private show(w: Wallet, bump: boolean): void {
+    const M2 = this.main;
+    const [pre, post] = tr("profile.spinPrice", { n: L.main.price.mark }).split(L.main.price.mark);
+    void post;
+    M2.priceText.text = pre.trim();
+    put(M2.priceNum, num(w.price));
+    M2.placePrice();
+    this.tiles[0].num.text = num(w.tries);
+    this.tiles[1].num.text = num(w.keys);
+    this.tiles[2].num.text = num(w.won);
+    if (this.shown < 0 || !bump) {
+      this.count.v = w.stars;
+      put(M2.num, num(w.stars));
+    } else if (w.stars !== this.shown) {
+      gsap.killTweensOf(this.count);
+      let last = -1;
+      gsap.to(this.count, {
+        v: w.stars, duration: M.count.duration, ease: ease.out,
+        onUpdate: () => {
+          const v = Math.round(this.count.v);
+          if (v !== last) put(M2.num, num((last = v)));
+        },
+      });
+      gsap.fromTo(M2.numHolder.scale, { x: M.count.bump, y: M.count.bump }, { ...M.unit, duration: M.count.bumpDuration, ease: ease.popStrong, overwrite: true });
+    }
+    this.shown = w.stars;
+  }
+
+  // ------------------------------------------------------------------ history
+  private renderRows(animate: boolean, from = 0): void {
+    const w = L.col - 2 * L.hist.list.x;
+    if (!animate) {
+      this.list.removeChildren().forEach((c) => c.destroy({ children: true }));
+      this.rowParts = [];
+      from = 0;
+    }
+    if (this.emptyPart) {
+      this.emptyPart.root.destroy({ children: true });
+      this.emptyPart = null;
+    }
+    const fresh: Container[] = [];
+    this.items.slice(from).forEach((it, j) => {
+      const kind = it.kind === "topup" || it.kind === "spin" ? it.kind : "win";
+      const plus = it.amount >= 0;
+      const part = historyRow(kind, tr(`hist.${kind}` as "hist.win"), when(it.at), plus, `${plus ? "+" : "−"}${num(Math.abs(it.amount))}`, w, from + j);
+      const wrap = new Container({ label: "rowWrap" });
+      const inner = new Container();
+      inner.addChild(part.root);
+      wrap.addChild(inner);
+      this.list.addChild(wrap);
+      this.rowParts.push({ part, y: 0, wrap });
+      fresh.push(inner);
+    });
+    if (!this.items.length) {
+      this.emptyPart = emptyState(tr("hist.emptyTitle"), tr("profile.historyEmpty"), w);
+      this.list.addChild(this.emptyPart.root);
+    }
+    this.layoutHistory();
+    if (animate && fresh.length) gsap.from(fresh, { y: M.rows.dy, alpha: 0, duration: M.rows.duration, ease: ease.pop, stagger: M.rows.stagger });
+  }
+
+  private async page_(reset: boolean): Promise<void> {
+    if (this.loading) return;
+    this.loading = true;
     try {
-      const r = await history(reset ? undefined : (next ?? undefined));
-      if (reset) {
-        list.replaceChildren();
-        rows = 0;
-      }
-      list.append(...r.items.map(historyRow));
-      rows += r.items.length;
-      next = r.next;
-      empty.hidden = rows > 0;
-      more.hidden = next == null;
+      const r = await history(reset ? undefined : (this.next ?? undefined));
+      const from = reset ? 0 : this.items.length;
+      this.items = reset ? r.items : [...this.items, ...r.items];
+      this.next = r.next;
+      this.renderRows(!reset || from === 0, from);
     } finally {
-      loading = false;
-      more.disabled = false;
+      this.loading = false;
     }
   }
-  more.addEventListener("click", () => void page(false));
 
-  let off: (() => void) | null = null;
-  let offLang: (() => void) | null = null;
-  return {
-    id: "profile",
-    budget: "lobby",
-    root: null,
-    dom,
-    enter() {
-      texts();
-      off?.();
-      off = onWallet((w) => show(w, true));
-      offLang?.();
-      offLang = onLang(texts);
-      void refresh().catch(() => undefined);
-      void page(true);
-      dom.scrollTop = 0;
-      setTimeout(() => (document.activeElement === document.body || !dom.contains(document.activeElement)) && bk.focus({ preventScroll: true }), 0);
-    },
-    leave() {
-      off?.();
-      off = null;
-      offLang?.();
-      offLang = null;
-    },
-    dispose() {
-      this.leave();
-      dom.remove();
-    },
+  // ------------------------------------------------------------------ scrolling
+  private down = (e: FederatedPointerEvent): void => {
+    this.dragging = true;
+    this.moved = false;
+    this.target = null;
+    this.vel = 0;
+    this.dragY = this.lastY = e.global.y;
+    this.dragScroll = this.scroll;
+    this.lastT = performance.now();
   };
+  private move = (e: FederatedPointerEvent): void => {
+    if (!this.dragging) return;
+    const dy = e.global.y - this.dragY;
+    if (!this.moved && Math.abs(dy) > M.scroll.slop) this.moved = true;
+    if (!this.moved) return;
+    this.scroll = this.clamp(this.dragScroll - dy);
+    const now = performance.now(), dt = Math.max(1, now - this.lastT) / 1000;
+    const v = (this.lastY - e.global.y) / dt;
+    this.vel = this.vel * M.scroll.velSmooth + v * (1 - M.scroll.velSmooth);
+    this.lastY = e.global.y;
+    this.lastT = now;
+  };
+  private up = (): void => {
+    this.dragging = false;
+  };
+  private wheel = (e: WheelEvent): void => {
+    if (top()?.id !== this.id) return;
+    const unit = e.deltaMode === 1 ? M.scroll.unit.line : M.scroll.unit.px;
+    this.target = this.clamp((this.target ?? this.scroll) + e.deltaY * unit);
+    this.vel = 0;
+  };
+  private clamp = (v: number): number => Math.min(this.maxScroll, Math.max(0, v));
+
+  // ------------------------------------------------------------------ frame
+  private frame = (dtMs: number, now: number): void => {
+    const dt = dtMs / 1000, t = now / 1000;
+    this.bd.update(t);
+    if (this.target !== null && !this.dragging) {
+      this.scroll += (this.target - this.scroll) * (1 - Math.exp(-dt * M.scroll.follow));
+      if (Math.abs(this.target - this.scroll) < 1) {
+        this.scroll = this.target;
+        this.target = null;
+      }
+    } else if (!this.dragging && Math.abs(this.vel) > M.scroll.minVel) {
+      this.scroll = this.clamp(this.scroll + this.vel * dt);
+      this.vel *= Math.exp(-dt * M.scroll.decay);
+      if (this.scroll <= 0 || this.scroll >= this.maxScroll) this.vel = 0;
+    }
+    this.scroll = this.clamp(this.scroll);
+    this.page.y = -Math.round(this.scroll);
+    this.ribbon.update(t);
+    for (const a of this.anims) a(t, now);
+    // rows far off the screen are not drawn nor animated
+    const H = this.L.height, k = this.k;
+    const base = (this.col.y + this.histCard.wrap.y + L.hist.list.y) * k;
+    const rowAnims = this.rowParts;
+    for (let i = 0; i < rowAnims.length; i++) {
+      const r = rowAnims[i];
+      const y = base + r.y * k - this.scroll;
+      const vis = y > -L.hist.cull - L.hist.list.rowH * k && y < H + L.hist.cull;
+      r.wrap.visible = vis;
+      if (vis) for (const a of r.part.anims) a(t, now);
+    }
+    if (this.emptyPart) for (const a of this.emptyPart.anims) a(t, now);
+    // the end of the page is near: the next page of history
+    if (this.next != null && !this.loading && this.contentH * k - (this.scroll + H) < L.hist.moreMargin) void this.page_(false);
+  };
+
+  // ------------------------------------------------------------------ life
+  private entrance(): void {
+    this.tl?.kill();
+    const tl = (this.tl = gsap.timeline());
+    const E = M.head, C = M.cards;
+    [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
+    this.cards.forEach((c, i) => tl.from(c.inner, { y: C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
+  }
+
+  enter(): void {
+    this.texts();
+    this.stops.push(onWallet((w) => this.show(w, true)), onLang(this.texts), onFrame(this.frame));
+    window.addEventListener("wheel", this.wheel, { passive: true });
+    this.stops.push(() => window.removeEventListener("wheel", this.wheel));
+    this.shines.forEach((s) => s.kill());
+    this.shines = [shine(this.ribbon.title, { ...M.shine.ribbon }), shine(this.main.btnWord, { ...M.shine.btn })];
+    this.scroll = 0;
+    this.target = null;
+    this.vel = 0;
+    this.entrance();
+    void refresh().catch(() => undefined);
+    void this.page_(true);
+  }
+
+  leave(): void {
+    // keep what build() subscribed (layout); drop the per-visit stops
+    this.visitStops();
+    this.tl?.kill();
+    this.shines.forEach((s) => s.kill());
+    this.shines = [];
+    release("home", "profile");
+  }
+
+  private visitStops(): void {
+    const keep = 1;
+    for (const s of this.stops.splice(keep)) s();
+  }
+
+  dispose(): void {
+    this.leave();
+    for (const s of this.stops.splice(0)) s();
+    this.root.destroy({ children: true });
+  }
 }

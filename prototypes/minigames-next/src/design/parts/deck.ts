@@ -30,8 +30,16 @@ export const deckLook = {
     name: { size: 12, sw: 3, depth: 2, fit: 110, y: 34 },
     badge: { x: 25, y: -27, w: 28, h: 26, r: 13, alpha: 0.94, line: 1.5, size: 14 },
     count: { size: 15, sw: 3, depth: 2, dy: -12 },
-    buttonW: 180, caption: { size: 12, sw: 3, depth: 2, fit: 130, gap: 6, keyIcon: 46, checkIcon: 19, fitKeys: 160 },
-    buttonsY: 82, captionY: 32, buttonsDx: 93,
+    /** the two side labels under the stack (swipe directions; a tap on one decides too) */
+    hint: {
+      y: 74, dx: 96, hitW: 170, hitH: 84,
+      word: { size: 17, sw: 3.5, depth: 3, fit: 128 },
+      sub: { size: 11, sw: 3, depth: 2, fit: 130, dy: 22, keyIcon: 30, checkIcon: 16, gap: 5 },
+      chevron: { w: 9, h: 16, line: 3.5, gap: 12, alpha: 0.9 },
+      idleAlpha: 0.78,
+    },
+    /** the hand that shows the swipe until the first choice */
+    hand: { size: 70, dy: 40, dx: 46 },
     haloPulse: 0.55, haloPhase: 1.4,
     pileStep: { x: 2.5, y: 2 }, pileTilt: [6, 3],
   },
@@ -41,12 +49,23 @@ export const deckLook = {
     fan: { arcStart: -90, max: 5, rx: 100, ry: 96, rxDiv: 0.81, rxMargin: 54, ryMargin: 64, ryK: 0.08, scale: 0.92, scaleW: 92, startY: 12, startScale: 0.03, spread: 27, rotSpread: 40, rotBase: -180, rotEnd: 13, gap: 0.08, duration: 0.55, bob: 7, bobStart: 0.56, bobBase: 0.5, bobGap: 0.05 },
     deal: { duration: 0.7, gap: 0.08, rot: -90, zBase: 6, readyBase: 0.8, minScale: 0.02 },
     ready: { dy: 16, gap: 0.08 },
-    buttons: { dy: 26, gap: 0.07 },
-    busyAlpha: 0.45,
+    hints: { dy: 26, gap: 0.07 },
     countBump: 1.3,
     rest: { y: -7, rot: 1.4, duration: 1.8 },
     calm: 0.15,
-    drag: { dyK: 0.25, rotK: 0.05, stampRange: 110, threshold: 84 },
+    /** the finger moves the card 1:1; tilt and hints grow with the distance; past `threshold` px, or a flick faster
+     *  than `flick` px/s (over the last `flickWindow` s) and at least `flickMin` px, the choice is made; otherwise the card springs back */
+    drag: {
+      dyK: 0.25, rotK: 0.05, stampRange: 110, threshold: 84, flick: 500, flickMin: 18, flickWindow: 0.1,
+      pileGlow: { scale: 0.9, alpha: 1 }, hintGrow: 0.18,
+      back: { duration: 0.5, ease: "elastic.out(1,0.55)" },
+    },
+    /** a tap on a side label: the card leans that way first */
+    nudge: { dx: 70, duration: 0.16 },
+    /** the hand shows a swipe right then left, waits, again; it stops at the first touch */
+    handShow: { delay: 1.2, swing: 0.55, hold: 0.25, rest: 2.6, lean: 26, with: "<" },
+    /** the decided card is drawn above the stack while it stamps and flies */
+    topZ: 100,
     decide: {
       stampFrom: 3.4, soldAt: 0.3, soldBurst: { n: 12, k: 0.9 }, soldPop: { from: 0.93, duration: 0.35 }, soldFly: 0.68,
       cancelTick: 0.1, cancelStamp: 0.1,

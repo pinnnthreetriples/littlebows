@@ -1,0 +1,142 @@
+// The bottom sheets (old ds sheet.css + shell/home/sheets.css + funnel/sheets.css): the shared sheet base, and the look of the
+// five sheets: tries shop, «almost enough», personal discount, «a key is needed», top-up (design system; every value of
+// their look lives here). Sizes are CSS px at the 390 phone; the old CSS numbers are kept as they were.
+import { ease, time } from "../tokens";
+
+export const sheetsLook = {
+  /** a scale back to normal */
+  rest: { x: 1, y: 1 },
+  /** the pack of tries that is a bargain (the almost sheet's middle row) */
+  bigPack: 5,
+  /** the base: the sheet box (a 9-slice panel), the ribbon on its top edge, the cross, the dim */
+  layout: {
+    /** the widest sheet, the gap to the screen sides and bottom */
+    maxW: 430, side: 8, bottom: 8,
+    /** the panel's border and the room above the first line (old .box: --pnl-w 28, padding-top 30) */
+    border: 28, padTop: 30,
+    /** gap between the lines of a sheet: the funnel sheets, the home sheets */
+    gap: { funnel: 10, home: 12 },
+    dim: { funnel: 0.74, home: 0.72 },
+    /** the ribbon: its pivot on the 362 × 140 holder, its top (from the panel's inside) and its size */
+    ribbon: { pivotX: 181, pivotY: 42, top: -94, scale: 0.74 },
+    /** the cross: size, the inner cross, its place from the panel's inside (right, top) */
+    close: { size: 44, inner: 22, right: -26, top: -42 },
+  },
+  motion: {
+    /** the panel starts this far below its place (share of its height) */
+    hideK: 1.05,
+    ribbon: { from: 0.3, dy: 30, at: 0.16 },
+    cross: { at: 0.3, turn: -90 },
+    /** every line of a funnel sheet rises in: from, delay of the first, step */
+    rows: { rise: 18, at: 0.22, step: 0.07 },
+    shine: { delay: 0.8, rest: 3.6, lift: 3 },
+    /** the ribbon holder sways: degrees, lift (px) */
+    sway: { deg: 1.4, lift: 2, period: time.loop10 },
+    /** the cross turns over now and then: keyframes (share of the period, turn in degrees, scale) */
+    flip: { period: time.loop11, frames: [[0, 0, 1], [0.8, 0, 1], [0.86, 90, 1.15], [0.93, 84, 1.15], [1, 0, 1]] },
+    busyAlpha: 0.6,
+  },
+  /** texts: the old sprite letters (size → outline width and depth), plain lines */
+  text: {
+    tone: { swMin: 2.2, swK: 0.1, swAdd: 1.4, depthMin: 1.5, depthK: 0.1 },
+    note: { size: 13, color: "violet1" },
+    /** the small gold caption over a number (old .cap2: Unbounded 700 9.5, tracking .04em) */
+    cap2: { size: 9.5, track: 0.4 },
+    /** a word set apart inside a line (old .sub b) */
+    word: { space: 0.3 },
+    /** the colour of a word set apart */
+    hot: "gold5",
+  },
+  /** small buttons (old .sb: a jelly or capsule with a label) */
+  small: {
+    h: 40, pad: 8, gap: 4,
+    /** a button with its own height: the half of the border the content hangs out over */
+    sheen: { period: 5, delay: 3, alpha: 0.5 },
+  },
+  /** a progress bar (old .bar in the almost rows) */
+  bar: { h: 20, fillH: 14, fillInset: 3, fillGrow: 14, edge: 20, at: 0.35, duration: time.xlong3 },
+  /** the star mark with a beat (old .stz) */
+  star: { turn: 9, lo: 0.96, hi: 1.08, period: time.loop9 },
+  /** the old glint (star-glint): keyframes (share of the period, scale, turn in degrees, opacity) */
+  glint: {
+    period: time.loop6,
+    frames: [[0, 0, 0, 0], [0.55, 0, 0, 0], [0.7, 1, 45, 1], [0.85, 0.3, 90, 0.4], [1, 0, 90, 0]],
+  },
+  /** the rays picture, round: baked at tex px, solid to `solid`, clear at `clear` (shares of the half size) */
+  rays: { tex: 512, solid: 0.424, clear: 0.96 },
+  /** a prize rig drawn small (the almost rows): the box the rig is drawn in, the "at rest" time */
+  rig: { box: 160, rest: 99 },
+
+  // ---- tries shop ----
+  shop: {
+    cta: { w: 300, size: 24, fit: 0.6, top: -2, bottom: -6 },
+    note: { size: 13 },
+    cols: 3, gap: 8,
+    pack: {
+      border: 14, h: 129,
+      /** parts, measured from the panel's top: ticket stack centre, count, price pill */
+      stackY: 35, countY: 77, priceY: 107,
+      /** tickets in the stack: for up to `one` tries 1, up to `few` 3, else 5 */
+      tickets: { one: 1, few: 5, counts: [1, 3, 5] },
+      stack: { w: 56, spread: 6, rise: 1.2, turn: 9, bob: 3, bobTurn: 4, bobPeriod: time.loop5 },
+      count: { size: 20 },
+      pill: { h: 22, pad: 10, gap: 4, star: 14, size: 13, alpha: 0.8 },
+      /** the chosen one: lift, the green jelly inset, the glow behind */
+      on: { lift: 5, jelly: 7, border: 24, glowAlpha: 0.85, glowK: 1.5, duration: time.medium1 },
+      ok: { size: 26, right: 7, top: 5, duration: time.medium2 },
+      pick: { from: 1.3, turn: -8, duration: time.long4 },
+    },
+    crypto: { w: 280, h: 48, size: 13, fit: 210, press: 0.97 },
+  },
+
+  // ---- «almost enough» ----
+  almost: {
+    have: { h: 34, gap: 6, star: 30, num: 20 },
+    rows: { gap: 8 },
+    /** the video offer's price: the old demo's (the server states none) */
+    demoVideo: 60,
+    row: {
+      border: 12, pad: 24, content: 46, hotTop: 28, hotScale: 1.03, hotMargin: 4, press: 0.98,
+      jelly: 6, jellyBorder: 24,
+      ic: { size: 54, left: -6, flow: 46 },
+      gap: 8,
+      midH: 45, r1: 20, bar: 20, gapV: 5,
+      /** pad: the outline around the letters of the name and of the price (the fit counts letters only) */
+      name: { size: 12.5, fitMin: 272, fitOk: 300, pad: 12 },
+      price: { size: 13, star: 15, gap: 2 },
+      pay: { minW: 62, h: 34, bleed: 2, cap: 12, gapV: 3, num: 15, star: 17, ok: 11, check: 14 },
+      tag: { x: 4, y: 2, h: 22, size: 9.5, turn: 6, tilt: 2, period: time.loop6 },
+      glow: { inset: 14, alpha: 0.9, low: 0.35, period: time.loop2 },
+    },
+  },
+
+  // ---- personal discount ----
+  offer: {
+    off: { h: 150, halo: 300, haloAlpha: 0.85, spin: time.turn2 },
+    tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 27, fit: 74, y: 56, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
+    glints: [{ size: 30, x: 0.22, y: 0.18, lag: 0 }, { size: 30, x: 0.8, y: 0.46, lag: -1.1 }, { size: 30, x: 0.3, y: 0.96, lag: -1.9 }],
+    cap: { h: 46, pad: 6, gap: 8, watch: { size: 36, btn: 14.4, btnY: -20.4, btnHop: 1.5, hand: 4.8, handY: 2.4, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12, flameAnchor: 0.9 }, time: { size: 19, sw: 3.5, depth: 3, minW: 118 }, flame: 26, flicker: { lo: 0.92, hi: 1.06, turn: 3, period: time.long3 } },
+    cta: { w: 300, size: 22, fit: 0.62, top: -2, bottom: -6 },
+    defaultPct: 50,
+  },
+
+  // ---- a key is needed ----
+  key: {
+    h: 132,
+    halo: { size: 260, period: time.loop7, lo: 0.9, hi: 1.06 },
+    key: { w: 190, turn0: -24, turn1: -15, rise: 9, period: time.loop8, pivotX: 0.3, gem: 0.9, gemPeriod: time.loop3 },
+    glints: [{ size: 30, x: 0.2, y: 0.14, lag: 0 }, { size: 30, x: 0.82, y: 0.5, lag: -1.1 }],
+    cta: { w: 250, size: 20, fit: 0.64, top: -4, bottom: -8 },
+  },
+
+  // ---- top-up ----
+  topup: {
+    note: { top: 6 },
+    packs: { cols: 2, gapX: 6, gapY: 14, padX: 4, padBottom: 6, h: 40, size: 17, star: 24, shift: 8 },
+    idle: 0.78, on: { scale: 1.07, glowAlpha: 0.9, glowK: 1.3, duration: time.medium2 },
+    tick: { size: 22, right: 25, y: 23, duration: time.medium3 },
+    sum: { top: 6, bottom: 10, h: 24, gap: 6, num: 20, star: 20, size: 12 },
+    cta: { w: 250, size: 20, fit: 0.64, top: -4, bottom: -8 },
+  },
+  ease: { pick: ease.spring, pop: ease.pop, out: ease.out },
+} as const;

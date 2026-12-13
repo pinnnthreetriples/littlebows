@@ -2,6 +2,7 @@
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, type Prize } from "../design/catalog";
 import { ApiError, call, DEMO, dev, once, requestId, type HistoryItem, type Play, type RoomSpin, type ServerState } from "./api";
+import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
 export interface Wallet { tries: number; stars: number; keys: number; won: number; free: boolean; price: number }
@@ -53,6 +54,7 @@ export async function load(): Promise<void> {
       free: dev("free") !== "0", price: 25,
     });
     emit();
+    await checkHeld();
     return;
   }
   state = await call<ServerState>("/api/state");
@@ -78,10 +80,19 @@ const prizeOfPlay = (res: Play): Prize =>
   prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents });
 /** Asks the server whether the last play still waits for the deck's choice. Never throws. */
 export async function checkHeld(): Promise<boolean> {
-  if (DEMO) return false;
+  if (DEMO) {
+    // ?demo&held=N: a held deck of N videos (to try a reload in the middle of the deck without the server)
+    const n = Number(dev("held") ?? 0);
+    held = n > 0 && localStorage.getItem("lbDemoHeldDone") !== "1" ? demoHeld(n) : null;
+    return !!held;
+  }
   const p = await call<Play | null>("/api/plays/last").catch(() => null);
   held = p?.held && p.cards?.length ? p : null;
   return !!held;
+}
+function demoHeld(n: number): Play {
+  const cards = Array.from({ length: n }, (_, i) => ({ id: i + 1, name: t("deck.video", { n: i + 1 }) }));
+  return { play_id: 1, prize_id: 0, order_id: null, videos: n, won_tries: 0, discount: 0, sector: null, stars_balance: wallet.stars, held: true, cards } as unknown as Play;
 }
 /** The undecided deck, once: it becomes the last play (choose() answers for it). */
 export function takeHeld(): { play: Play; prize: Prize } | null {
@@ -212,14 +223,43 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
   return { index: res.index, prize: roomSectors[res.index] ?? prizeOf({ stars: res.stars }), res };
 }
 
+// Each card's choice is stored on the device the moment it is made (the server takes the whole deck at once, at the
+// end), so a reload in the middle of a deck brings the decided cards back to their piles.
+type DeckChoice = "s" | "g";
+const deckKey = (playId: number) => `lbDeck:${playId}`;
+/** The choices already made in the deck of this play: card id -> sold ("s") or kept ("g"). */
+export function deckChoices(playId: number | undefined): Map<number, DeckChoice> {
+  if (playId === undefined) return new Map();
+  try {
+    return new Map(Object.entries(JSON.parse(localStorage.getItem(deckKey(playId)) ?? "{}") as Record<string, DeckChoice>).map(([k, v]) => [Number(k), v]));
+  } catch {
+    return new Map();
+  }
+}
+export function saveDeckChoice(playId: number | undefined, cardId: number, kind: DeckChoice): void {
+  if (playId === undefined) return;
+  const m = Object.fromEntries(deckChoices(playId));
+  m[cardId] = kind;
+  try {
+    localStorage.setItem(deckKey(playId), JSON.stringify(m));
+  } catch {
+    /* private mode: the deck just starts over after a reload */
+  }
+}
+
 /** Deck decision: sold cards give keys. */
 export async function choose(sell: number[]): Promise<number> {
+  if (DEMO && lastPlay) {
+    localStorage.removeItem(deckKey(lastPlay.play_id));
+    localStorage.setItem("lbDemoHeldDone", "1");
+  }
   if (DEMO || !lastPlay) {
     wallet.keys += sell.length;
     emit();
     return wallet.keys;
   }
   const r = await call<{ keys: number }>("/api/play/choose", { play_id: lastPlay.play_id, sell });
+  localStorage.removeItem(deckKey(lastPlay.play_id));
   wallet.keys = r.keys;
   emit();
   return r.keys;

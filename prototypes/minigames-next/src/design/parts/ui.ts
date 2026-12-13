@@ -104,6 +104,15 @@ export const uiLook = {
     twinkle: { period: 3.6, from: 0.8, peak: 0.86, growSpan: 0.06, fadeSpan: 0.14, size: 0.4 },
     /** below this alpha the band and the star are hidden */
     minAlpha: 0.01,
+    /** the violet glass is the green one turned (old CSS: hue-rotate(150deg) saturate(1.15) brightness(.95)) */
+    violet: {
+      deg: 150, saturate: 1.15, brightness: 0.95,
+      /** the CSS hue-rotate matrix: out = (base + cos * byCos + sin * bySin) * rgb, one row per channel; luma weights */
+      base: [[0.213, 0.715, 0.072], [0.213, 0.715, 0.072], [0.213, 0.715, 0.072]],
+      byCos: [[0.787, -0.715, -0.072], [-0.213, 0.285, -0.072], [-0.213, -0.715, 0.928]],
+      bySin: [[-0.213, -0.715, 0.928], [0.143, 0.14, -0.283], [-0.787, 0.715, 0.072]],
+      luma: [0.213, 0.715, 0.072],
+    },
   },
   ribbon: {
     /** the star's sway: amplitude (rad), speed */

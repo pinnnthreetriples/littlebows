@@ -20,7 +20,8 @@ import type { Deck } from "./deck";
 const M = summaryLook.motion, L = summaryLook.layout, A = M.at, U = M.unit;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-export interface SummaryResult { kept: number; sold: number; keys: number }
+/** room: the player chose «В КОМНАТУ» (old deck-end.js: two ways on once a video was sold) */
+export interface SummaryResult { kept: number; sold: number; keys: number; room?: boolean }
 interface Backdrop { veil: { alpha: number }; kray: { alpha: number } }
 
 export function summary(env: Env, deck: Deck, back: Backdrop, onFrame: (fn: (t: number) => void) => void): Promise<SummaryResult> {
@@ -109,9 +110,9 @@ export function summary(env: Env, deck: Deck, back: Backdrop, onFrame: (fn: (t: 
       }
     }
 
-    function button(text: string, w: number, y: number, fn: () => void, violet: boolean): LampButton {
+    function button(text: string, w: number, y: number, fn: () => void, violet: boolean, dx = 0): LampButton {
       const b = new LampButton(text, w, { violet, onTap: fn });
-      b.position.set(cx, y);
+      b.position.set(cx + dx, y);
       root.addChild(b);
       lamps.push(b);
       gsap.fromTo(b, { y: y + M.buttonRise, alpha: 0 }, { y, alpha: 1, duration: time.long2, ease: ease.pop, immediateRender: false });
@@ -188,14 +189,20 @@ export function summary(env: Env, deck: Deck, back: Backdrop, onFrame: (fn: (t: 
 
     function exits(): void {
       haptic("win");
-      button(tk("deck.toWheel"), L.exit.w, env.h - L.exit.y, () => env.run(done), false);
+      if (nSold === 0) {
+        button(tk("deck.toWheel"), L.exit.w, env.h - L.exit.y, () => env.run(() => done()), false);
+        return;
+      }
+      // a video was sold: back to the wheel (violet) or into the room (green), side by side
+      button(tk("deck.toWheel"), L.exit.duoW, env.h - L.exit.y, () => env.run(() => done()), true, -L.exit.duoDx);
+      button(tk("deck.toRoom"), L.exit.duoW, env.h - L.exit.y, () => env.run(() => done(true)), false, L.exit.duoDx);
     }
     let finished = false;
-    function done(): void {
+    function done(room = false): void {
       if (finished) return;
       finished = true;
       tl.kill();
-      resolve({ kept: nKept, sold: nSold, keys: nSold });
+      resolve({ kept: nKept, sold: nSold, keys: nSold, room });
     }
   });
 }

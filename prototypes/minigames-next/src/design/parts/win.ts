@@ -137,6 +137,48 @@ export const winLook = {
       dark: { duration: time.medium3, ease: ease.inOut, at: 0.26 },
     },
   },
+  /** the discount window's rows under «-20%» (old win/discount.js, wheel/win-rows.css); y = row middle on the 390 x 700 stage */
+  discount: {
+    y: { value: 358, orn: 400, timer: 438, question: 484, chips: 524, price: 581, button: 658 },
+    /** the gold divider: width, gap to the star, star size, line height; line fades outwards */
+    orn: { w: 250, gap: 8, star: 18, lineH: 2, from: 0, to: 1, color: "gold6" },
+    /** «Сгорит через» line: the stopwatch box, gaps, the text colour and the digits' tone */
+    timer: {
+      sw: { w: 34, h: 44, dy: -2, pivotY: 0.7, caseX: 0, btn: { x: 10, w: 14 }, hand: { x: 14.4, bottom: 13.2, w: 5.2, ay: 0.82 }, flame: { x: 21, y: 15, w: 17, ay: 0.9 } },
+      gap: 7, digitsGap: 8, color: "white",
+      tone: { size: 20, sw: 3, depth: 2 },
+      /** a cell is the widest digit + this wide; a colon is this share of it */
+      cellPad: 1, colonK: 0.5,
+      /** the countdown starts here (seconds) */
+      start: 86399,
+    },
+    /** the stopwatch: shake table [share of the period, degrees, scale] */
+    watch: {
+      shake: { period: time.loop10, keys: [[0.9, 0, 1], [0.92, -9, 1.08], [0.94, 8, 1.08], [0.96, -5, 1], [0.98, 3, 1], [1, 0, 1]] },
+      press: { period: time.loop10, from: 0.88, at: 0.93, to: 1, drop: 3 },
+      hand: { period: time.loop12, steps: 12 },
+      flame: { period: time.long3, from: { x: 0.9, y: 1, deg: -4 }, to: { x: 1.08, y: 1.18, deg: 5 } },
+    },
+    /** a digit that changes: the old one drops out, the new one lands with a flash */
+    digit: { out: { y: 13, duration: time.medium1, ease: ease.in }, in: { y: -15, duration: time.medium4, ease: ease.popStrong }, flash: { from: 0.9, duration: time.long1 }, colon: { alpha: 0.45, duration: time.long3, ease: ease.wave }, tick: { duration: time.xlong4 } },
+    question: { color: "violet2", track: 1 },
+    /** the quantity chips: values, the picked one, size, pitch, label tone, how the picked one stands out */
+    chip: { values: [1, 3, 5, 10], pick: 3, w: 80, pitch: 92, tone: { size: 19 }, up: { scale: 1.08, y: -3 }, move: { duration: time.medium4, ease: ease.popStrong }, glow: { w: 120, h: 70, alpha: 0.7, tint: "gold5" } },
+    /** prices: cents per video, the struck one (tone, shrink, aside share), the new one, gaps, the strike line */
+    price: {
+      unitCents: 399, gap: 4, marginR: 6, shrink: 0.84, aside: 0.16, strikeY: -1, strikeOver: 3, strikeH: 2,
+      oldTone: { size: 25, fill: ["white", "violet1", "violet3"], stroke: "violet14", under: "ink5" },
+      newTone: { size: 27 },
+      strike: { from: "red3", mid: "red7", to: "red8", midAt: 0.4, outline: "ink2", outlineAlpha: 0.85, glow: "red7", glowAlpha: 0.7, glowBlur: 6 },
+      stamp: { each: 0.04, from: 2.2 },
+      line: { at: 0.55, duration: time.medium3, ease: ease.inOut },
+      hop: { at: 0.87, scale: 1.08, duration: time.short3 },
+      land: { at: 1.1, move: { duration: time.long1, ease: ease.outStrong }, flash: 0.14, flashOut: time.medium4 },
+      shine: { delay: 1, rest: 2, each: 0.05, lift: 3.5 },
+    },
+    /** how the rows come in, relative to the lines' start: the divider, the line, the fade of the question/chips/price */
+    enter: { orn: { at: 0.5, lines: { duration: time.long3, ease: ease.outStrong }, star: { duration: time.xlong1, ease: ease.popStrong }, turn: -3.14 }, fade: { at: 0.7, duration: 0.35, step: 0.06 }, price: { at: 1.05 } },
+  },
   fx: {
     /** the entrance can be skipped by a tap: the timeline speeds up this much */
     skipSpeed: 4,

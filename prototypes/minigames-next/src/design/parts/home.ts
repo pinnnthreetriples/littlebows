@@ -116,14 +116,15 @@ export const homeLook = {
   // ---- numbers that were inside expressions of the scene (second pass) ----
   /** the game card picture baked once per size: corner radius, the focus of the cover crop, the dark band under the name */
   card: {
-    radius: 12, focusY: 0.3, shiftY: 8, bandH: 52, bandMidAt: 0.35, bandMidAlpha: 0.6, bandEndAlpha: 0.75,
+    /** inset: the picture sits this far inside the gold frame (old .art inset -8 inside a 20 px border) */
+    inset: 12, radius: 12, focusY: 0.3, shiftY: 8, bandH: 52, bandMidAt: 0.35, bandMidAlpha: 0.6, bandEndAlpha: 0.75,
   },
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 468 hero box, the 390 x 700 game stage */
   comp: {
     homeK: 0.39, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
     bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 34, chipGap: 6, titleSlack: 8, titleMin: 56, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
-    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 14, badgeOut: 6, badgeUp: 6,
+    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26, badgeOut: 6, badgeUp: 6,
     offerTitleSlack: 200, chevMinW: 346, chevInset: 26, offerMidY: 30, offerNarrowW: 320, timeFitNarrow: 74,
     timeFit: 96, timeEdgeChev: 46, timeEdge: 14, timeW: 92, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
     refMidX: 195, wheelX: 195, wheelY: 262, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.74, minPx: 9,
@@ -237,5 +238,44 @@ export const homeLook = {
   /** sparks when the prize lands */
   prizeFx: {
     sparkCount: 14, sparkSpeed: 1.5,
+  },
+  /** below the fold (old shell/scales.js, home/scales.css): the two scale cards, the page's scroll */
+  more: {
+    /** the page's drag and wheel: px before a touch is a drag, how fast the glide fades, where it stops (px/s), the velocity sample window (s) */
+    scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
+    /** the section: gap above the first card, between cards, below the last, the card's height and frame, the widest column */
+    layout: { top: 4, gap: 14, bottom: 26, cardH: 134, border: 16, maxW: 398, bgUp: 26, bgMask: 30, bgRadialH: 90, bgRadialW: 1.2 },
+    /** the totals the old home used: the super prize, full access, and the demo's drawn numbers */
+    totals: { super: 200, full: 900, demoSuper: 20, demoFull: 240 },
+    /** the header row and the bar row */
+    head: { h: 38, gap: 8, icon: { w: 46, h: 44, dx: -2, dy: -1 }, valueGap: 3, starPic: 20, starS: 2.4 },
+    /** baked-text tone for a size: sw = max(swMin, size * swK + swAdd), depth = max(depthMin, round(size * depthK)) */
+    tone: { swK: 0.1, swAdd: 1.4, swMin: 2.2, depthK: 0.1, depthMin: 1.5 },
+    sizes: { superTitle: 16, fullTitle: 14, value: 15, saved: 13, left: 13 },
+    bar: {
+      h: 30, border: 15, fill: 22, fillInset: 4, fillExtra: 8, minFill: 22, startFrac: { super: 0.1, full: 0.267 },
+      tick: { w: 2, h: 8, alpha: 0.35, color: "gold3", inset: 21, counts: { super: 9, full: 8 } },
+      mark: { w: 30, period: 1.6, deg: 8, lo: 0.94, hi: 1.12 },
+      stripes: { h: 22, period: 29.8, len: 28, dirX: 0.94, dirY: 0.342, inset: 2, r: 9, alpha: 0.34, stops: [[0, 0], [0.4286, 0], [0.5714, 1], [0.7143, 0], [1, 0]], repeats: [-2, -1, 0, 1, 2], flowS: 1.2 },
+    },
+    /** footer line: text size, tracking, colour, shadow, row height */
+    foot: { mark: "§", h: 18, size: 9.5, track: 0.38, color: "gold3", shadow: "violet16", gap: 4 },
+    /** the super prize's icon (heap, coin, star, crown, glint) */
+    sup: {
+      heap: { x: 1, w: 44, period: 2.2, sx: 1.05, sy: 0.95 },
+      coin: { x: 18, y: 8, w: 10, period: 2.2, rise: -16, fall: 2, up: 0.15, flipAt: 0.6 },
+      star: { x: 9, y: 1, w: 26, period: 2.2, deg: 8, lo: 0.94, hi: 1.12 },
+      crown: { x: 26, y: -7, w: 17, period: 2.2, from: 14, to: 22, lift: -3 },
+      glint: { x: -8, y: -4, size: 16 },
+    },
+    /** the lock (full access): parts, the rock, the keyhole pulse, glint */
+    lock: {
+      shackle: { x: 12, y: -3, w: 22 }, body: { x: 6, y: 12, w: 34 }, hole: { x: 16, y: 22, w: 14, period: 2.2, amp: 0.08 },
+      rock: { period: 2.8, deg: 6, pivotY: 0.12 }, glint: { x: 36, y: 0, size: 16, delay: 1.2 },
+    },
+    /** the glint's loop: period, the times of its keys (scale and turn at each) */
+    glint: { period: 2.6, keys: [[0, 0, 0, 0], [0.55, 0, 0, 0], [0.7, 1, 45, 1], [0.85, 0.3, 90, 0.4], [1, 0, 90, 0]] },
+    /** the section's entrance: the cards rise a little and fade (after the game cards) */
+    enter: { at: 0.8, rise: 40, step: 0.08 },
   },
 } as const;

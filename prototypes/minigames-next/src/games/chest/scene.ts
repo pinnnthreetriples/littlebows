@@ -12,7 +12,7 @@ import { haptic } from "../../core/telegram";
 import { D2R } from "../../fx/curves";
 import { Emitter, fountain, sparks } from "../../fx/particles";
 import { beam, glow, rays, ring as ringTex } from "../../fx/textures";
-import { last } from "../../services/game";
+import { deckChoices, last, saveDeckChoice } from "../../services/game";
 import { blit } from "../../ui/pixi/painter";
 import { pic } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
@@ -49,7 +49,9 @@ const add = (s: Sprite, w: number, h = w): Sprite => {
   return s;
 };
 
-export async function openChest(host: Container, prize: Prize, size: { w: number; h: number }): Promise<SummaryResult> {
+/** `leave`: resolves when the player goes Back: the chest closes at once (choices made so far stay stored, the server
+ *  still holds the deck, it opens again later); the result is then null. */
+export async function openChest(host: Container, prize: Prize, size: { w: number; h: number }, leave: Promise<void> = new Promise(() => {})): Promise<SummaryResult | null> {
   const W = size.w, H = size.h, cx = W / 2, X = cx, Y = H / 2, chestSize = Math.min(L.chestMax, H * L.chestFrac);
   const ctx = gsap.context(() => undefined);
   const run = <T,>(fn: () => T): T => {
@@ -64,7 +66,8 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const play = last();
   const items = play?.cards?.length ? play.cards : Array.from({ length: Math.max(1, prize.n) }, (_, i) => ({ id: i + 1, name: tk("deck.video", { n: i + 1 }) }));
   const N = items.length;
-  const deck = new Deck(env, items);
+  const playId = play?.cards?.length ? play.play_id : undefined;
+  const deck = new Deck(env, items, (id, kind) => saveDeckChoice(playId, id, kind), deckChoices(playId));
   const FOC = deck.geo.foc;
 
   // ---- layers ----
@@ -284,8 +287,9 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   });
 
   // ---- the player's choices, then the summary ----
-  await deck.finished;
-  const result = await summary(env, deck, { veil, kray }, (fn) => void tickers.push(fn));
+  const left = leave.then(() => null);
+  const dealt = await Promise.race([deck.finished.then(() => true), left]);
+  const result = dealt ? await Promise.race([summary(env, deck, { veil, kray }, (fn) => void tickers.push(fn)), left]) : null;
 
   // ---- clean up ----
   off();

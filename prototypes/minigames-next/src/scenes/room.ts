@@ -127,7 +127,7 @@ class Room implements Scene {
       this.clouds.push(c);
     }
     // the star wheel
-    this.wheel = new WheelView(getRoom(), { night: true, onTick: (sp) => sp > 0.15 && haptic("tick") });
+    this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => sp > 0.15 && haptic("tick") });
     // the UI: back, title, wallet, the key button with what a spin costs
     const bk = pic("bt_on", 44);
     // the arrow is drawn: a chevron pointing back (mirrored for right-to-left languages by the layout)

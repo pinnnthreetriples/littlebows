@@ -74,6 +74,29 @@ const steps = {
     await go("index.html?set=star&night=1&demo&keys=2", 7000); await shot("room");
     console.log((await ui()).join("\n"));
   },
+  async deck() {
+    await go("funnel/chest.html?kind=normal&from=shop&secret=1&demo&v=lll&fresh=1", 10000);
+    await page.mouse.move(195, 400); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) { await page.mouse.move(195 - i * 9, 404); await page.waitForTimeout(40); }
+    await page.waitForTimeout(300); await shot("deck-drag-left");
+    for (let i = 8; i >= -8; i--) { await page.mouse.move(195 - i * 9, 404); await page.waitForTimeout(30); }
+    await page.waitForTimeout(300); await shot("deck-drag-right");
+    await page.mouse.move(195, 400); await page.mouse.up(); await page.waitForTimeout(800);
+    await page.locator("button.main.cta.lb.v").first().click({ force: true }); await page.waitForTimeout(1500); await shot("deck-after-sell");
+    await page.locator("button.main.cta.lb.idle").first().click({ force: true }); await page.waitForTimeout(1500);
+    await page.locator("button.main.cta.lb.v").first().click({ force: true }); await page.waitForTimeout(2500); await shot("deck-summary");
+    await page.waitForTimeout(3000); await shot("deck-summary-2"); console.log((await ui()).join("\n"));
+  },
+  async gamespin() {
+    await go(H, 7000); await tap("#heroTap", 3500);
+    await page.mouse.click(195, 420); await page.waitForTimeout(2500); await shot("spin");
+    for (let i = 0; i < 20; i++) { await page.mouse.click(195, 700); await page.waitForTimeout(70); }
+    await shot("turbo"); await page.waitForTimeout(15000); await shot("spin-win");
+  },
+  async roomspin() {
+    await go("index.html?set=star&night=1&demo&keys=2", 7000); await tap("#go", 2500); await shot("room-spin");
+    await page.waitForTimeout(12000); await shot("room-win");
+  },
   async explore() { await go(process.env.P ?? "shell/v3.html?demo&secret=1", 7000); await shot(process.env.N ?? "explore"); console.log((await ui()).join("\n")); },
 };
 for (const s of process.argv.slice(2)) { console.log("== " + s); await steps[s](); }

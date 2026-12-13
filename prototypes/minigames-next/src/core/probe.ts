@@ -15,16 +15,22 @@ import { Label } from "../ui/pixi/kit";
 
 interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean }
 
+const scrolling = new WeakSet<Container>();
+/** A container the player scrolls: what is in it may be below the screen (the checks only look at its sides). */
+export const scrolls = (c: Container): void => void scrolling.add(c);
+
 function texts(): TextReport[] {
   const out: TextReport[] = [];
   const W = app.screen.width, H = app.screen.height;
-  const walk = (c: Container): void => {
+  // a page that scrolls (the home below the fold): its texts may lie below the screen, never past its sides
+  const walk = (c: Container, scrolled = false): void => {
     if (!c.visible || c.alpha < 0.05) return;
+    scrolled ||= scrolling.has(c);
     if (c instanceof Sticker || c instanceof Label) {
       const b = c.getBounds();
       const text = String((c as { text?: string }).text ?? "");
       if (text.trim() && b.width > 0) {
-        const off = b.x < -2 || b.y < -2 || b.x + b.width > W + 2 || b.y + b.height > H + 2;
+        const off = b.x < -2 || b.x + b.width > W + 2 || (!scrolled && (b.y < -2 || b.y + b.height > H + 2));
         // letters' size on the screen in CSS px: own size × the world scale
         const k = Math.hypot(c.worldTransform.a, c.worldTransform.b);
         const own = c instanceof Sticker ? c.style.size : c.fontPx;
@@ -32,11 +38,15 @@ function texts(): TextReport[] {
       }
       return;
     }
-    for (const k of c.children) walk(k as Container);
+    for (const k of c.children) walk(k as Container, scrolled);
   };
   walk(app.stage);
   return out;
 }
+
+/** What a part of the game reports to the checks (e.g. the deck: cards left, sold, kept), by name. */
+const hooks = new Map<string, () => unknown>();
+export const probeHook = (name: string, fn: (() => unknown) | null): void => void (fn ? hooks.set(name, fn) : hooks.delete(name));
 
 export function installProbe(): void {
   const heap = () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
@@ -44,6 +54,7 @@ export function installProbe(): void {
     texts,
     go: (id: string) => go(id),
     back: () => back(),
+    hook: (name: string) => hooks.get(name)?.(),
     depth,
     freeze: (ms: number | null) => freezeAt(ms),
     // every texture on the GPU, largest first: { w, h, mib, label }

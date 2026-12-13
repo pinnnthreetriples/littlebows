@@ -8,6 +8,7 @@ import type { Scene } from "../core/nav";
 import { pushOverlay, popOverlay } from "../core/nav";
 import { app } from "../core/app";
 import { onFrame } from "../core/loop";
+import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
@@ -15,6 +16,7 @@ import { setScene as setTeleScene } from "../core/telemetry";
 import { acquire, preload, release, tex, upload } from "../core/assets";
 import { ease, hex, palette, rgba, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
+import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
 import { halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
 import { clamp01, lerp, smooth } from "../fx/curves";
@@ -30,17 +32,18 @@ import { shine } from "../ui/pixi/letters";
 import { num, t as tr, time as hms } from "../services/i18n";
 import { applyWin, getSectors, getWallet, nextSpin, onReturn, onWallet, spin as askSpin, takeHeld } from "../services/game";
 import type { Prize } from "../design/catalog";
-import { ApiError, dev } from "../services/api";
+import { ApiError, DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
 import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
 import { TurboFx } from "../games/wheel/turbo";
-import { openAlmost, openNoKey, openOffer, openShop, openTopup } from "../screens/sheets";
+import { openAlmost, openNoKey, openOffer, openShop } from "../screens/sheets";
 import { go } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
 import { openChest } from "../games/chest/scene";
 import { HomeDoor } from "./room";
+import { MoreCards } from "./homeMore";
 import { toast } from "../ui/dom/toast";
 
 type Mode = "home" | "game";
@@ -71,6 +74,8 @@ function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<
   return t;
 }
 const HOME_K = H.comp.homeK;
+const P_ST = pedestalLook.motion;
+const SC = H.more.scroll;
 
 export function homeScene(): Scene {
   return new Home();
@@ -81,6 +86,11 @@ class Home implements Scene {
   budget = "lobby" as const;
   root = new Container({ label: "home" });
   private bd = new Backdrop();
+  /** the scrolling part: everything of the home except the backdrop and the game layers (old `.scroll`) */
+  private page = ((c: Container) => (scrolls(c), c))(new Container({ label: "page" }));
+  private more!: MoreCards;
+  /** the page's scroll: where, how fast it glides (px/s), how far it can go */
+  private scroll = { y: 0, v: 0, max: 0 };
   // game background (burst behind the wheel)
   private burst = new Container({ label: "burst" });
   private burstGlow = new Sprite();
@@ -154,11 +164,12 @@ class Home implements Scene {
 
   private build(): void {
     this.built = true;
+    this.more = new MoreCards();
     const sectors = getSectors();
-    this.wheel = new WheelView(sectors.map((s) => s.prize), { onTick: (sp) => sp > H.wheelFx.tickSpeed && haptic("tick") });
+    this.wheel = new WheelView(sectors.map((s) => s.prize), { pedestal: 0, onTick: (sp) => sp > H.wheelFx.tickSpeed && haptic("tick") });
     this.wheelHolder.addChild(this.wheel.root);
     // turbo's hot light rides on the glass, under the rim
-    this.wheel.root.addChildAt(this.turbo.streaks, 1);
+    this.wheel.root.addChildAt(this.turbo.streaks, 2); // over the stand (0) and the turning disc (1)
     // game background: glow + two ray fans, under the wheel
     this.burstGlow.texture = haloTex();
     this.burstGlow.anchor.set(0.5);
@@ -181,9 +192,11 @@ class Home implements Scene {
     this.buildOffer();
     this.buildGames();
     this.buildGame();
-    this.ui.addChild(this.tick, this.offer, this.games, this.top);
+    this.ui.addChild(this.more, this.tick, this.offer, this.games, this.top);
+    this.more.setStars(DEMO ? null : getWallet().stars);
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
-    this.root.addChild(this.bd, this.burst, this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.winLayer);
+    this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow);
+    this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.winLayer);
     this.gameUI.addChild(this.turbo.meter);
     // during cruise a tap anywhere drives the wheel (the result is already decided; taps only change the show)
     this.root.on("pointerdown", (e) => {
@@ -195,6 +208,7 @@ class Home implements Scene {
     this.layoutAll(layout());
     onWallet(() => {
       this.syncNumbers(true);
+      this.more.setStars(DEMO ? null : getWallet().stars);
       this.maybeDoor();
     });
     this.maybeDoor();
@@ -271,7 +285,8 @@ class Home implements Scene {
       const f = Math.sin(t * Math.PI * 2);
       flame.scale.set((H.burn.flameSize / flame.texture.width) * (H.burn.flameBase + H.burn.flameAmp * f), (H.burn.flameSize / flame.texture.width) * (1 - H.burn.flameSquash * f));
     } });
-    pressable(stars, () => void openTopup(), { hit: { ...H.top.stars.hit } });
+    // old home.js: the star balance opens «almost enough» with what the player has (have = stars)
+    pressable(stars, () => void openAlmost(getWallet().price), { hit: { ...H.top.stars.hit } });
     // tries chip
     const tries = new Container({ label: "triesChip" });
     const tCap = capsule(H.triesChip.w, H.starsChip.h);
@@ -610,9 +625,10 @@ class Home implements Scene {
       card.position.set(sideX + i * (gw + H.comp.gap), gy);
       const p = card.p;
       p.fr.resize(gw, gh);
-      p.pic0.texture = cardArt(p.pic0.label as "dice_sq" | "mines_sq", gw, gh);
+      p.pic0.texture = cardArt(p.pic0.label as "dice_sq" | "mines_sq", gw - H.card.inset * 2, gh - H.card.inset * 2);
+      p.pic0.position.set(H.card.inset, H.card.inset);
       p.shade.clear();
-      p.nm.setFit(gw - H.comp.nameInset);
+      p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);
       p.nm.position.set(gw / 2, gh - H.comp.nameLift);
       p.badge.position.set(gw - (p.badge.width) + H.comp.badgeOut, -H.comp.badgeUp);
     });
@@ -633,6 +649,14 @@ class Home implements Scene {
     // the clock is drawn from its left edge: place it by its width so its right end stays put
     this.offerTime.position.set(tRight - (ow < H.comp.offerNarrowW ? H.comp.timeFitNarrow : H.comp.timeW), H.comp.offerMidY);
     op.watch.position.set(this.offerTime.x - 16, H.comp.offerMidY);
+    // below the fold: the two scale cards start where the first screen ends (the window less 34 px)
+    const appBottom = bottom + H.comp.bottomInset;
+    const moreW = Math.min(W - 2 * l.margin, H.more.layout.maxW);
+    this.more.position.set((W - moreW) / 2, appBottom);
+    const sectionH = this.more.layout(moreW);
+    this.more.layoutGround(W, this.more.x, sectionH);
+    this.scroll.max = Math.max(0, appBottom + sectionH + l.safe.bottom - Hh);
+    this.scroll.y = Math.min(this.scroll.y, this.scroll.max);
     // hero between
     const heroTop = y, heroBot = land ? bottom + H.comp.bottomExtra : oy - H.comp.gap;
     const hw = land ? colW - sideW - 16 : colW, hh = Math.max(land ? H.comp.heroMinLand : H.comp.heroMin, heroBot - heroTop);
@@ -719,7 +743,10 @@ class Home implements Scene {
     const hp = this.homePlace;
     const tense = 1 + H.camera.tense * S.tense + S.punch;
     const shX = S.shake * H.shake.ampX * Math.sin(H.shake.freqX * t) * gs, shY = S.shake * H.shake.ampY * Math.sin(H.shake.freqY * t + H.shake.phaseY) * gs;
-    this.wheel.root.position.set(lerp(hp.x, gx, q) + shX, lerp(hp.y, camY, q) + shY);
+    this.stepScroll(dt);
+    this.page.y = -this.scroll.y;
+    // the wheel lives in the scrolling page: home place in the page's own space, game place on the screen
+    this.wheel.root.position.set(lerp(hp.x, gx, q) + shX, lerp(hp.y, camY - this.page.y, q) + shY);
     this.wheel.root.scale.set(lerp(hp.s, camK, q) * tense);
     this.wheel.update(dt, t);
     // home life
@@ -733,6 +760,7 @@ class Home implements Scene {
     }
     this.ribbon.rotation = ((H.life2.ribbonDeg * Math.PI) / 180) * Math.sin((t / 4) * Math.PI * 2);
     if (this.ui.visible) for (const a of this.homeAnims) a.fn(t);
+    if (this.ui.visible) this.more.update(t, -this.page.y, -this.page.y + this.L.height);
     if (this.ui.visible) for (const s of this.sheens) s.tick(now);
     // game life
     // under an open win window the dark cover hides these anyway: switching them off keeps the full-screen layers in budget
@@ -745,7 +773,7 @@ class Home implements Scene {
     this.burstRays[1].rotation = H.life.ray2Phase - (t / H.life2.rays2S) * Math.PI * 2;
     this.vig.alpha = S.tense * H.life2.vigTense;
     if (this.gameUI.visible) for (const f of this.gameAnims) f(t);
-    this.dome.position.copyFrom(this.wheel.root.position);
+    this.dome.position.set(this.wheel.root.x, this.wheel.root.y + this.page.y);
     this.dome.scale.set(gs * (1 - smooth(0, H.life2.domeFade, z)));
     this.dome.visible = z < H.life2.domeHideAt;
     this.turbo.update(S, t, dt, this.L.width / 2, this.L.height / 2, gs);
@@ -766,7 +794,7 @@ class Home implements Scene {
   };
 
   enter(): void {
-    this.stops.push(onFrame(this.frame));
+    this.stops.push(onFrame(this.frame), this.listenScroll());
     // the win pictures come in the background while the player looks at the home
     preload("win", 3, ["rays_common"]);
     void upload;
@@ -836,8 +864,15 @@ class Home implements Scene {
     try {
       // the chest draws with the win pictures too (after a reload they are not loaded yet)
       await Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
-      await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom });
+      // Back closes the chest (the deck waits on the server and in the stored choices, and opens again later)
+      let leave!: () => void;
+      const left = new Promise<void>((r) => (leave = r));
+      pushOverlay("modal", "deck", () => leave());
+      const r = await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, left);
+      // «В КОМНАТУ» on the summary: the room opens once the chest is gone
+      if (r?.room) queueMicrotask(() => void go("room"));
     } finally {
+      popOverlay("deck");
       host.destroy({ children: true });
       shade.destroy();
       release("chest", "chest");
@@ -861,6 +896,79 @@ class Home implements Scene {
     tl.from(this.badge.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, E.badge.at);
     tl.from(this.offer, { y: this.offer.y + E.offer.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.offer.at);
     this.games.children.forEach((c, i) => tl.from(c, { y: c.y + E.cards.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.cards.at + i * E.cards.step));
+    this.more.cards.forEach((c, i) => tl.from(c, { y: c.y + H.more.enter.rise, alpha: 0, duration: time.long2, ease: ease.pop }, H.more.enter.at + i * H.more.enter.step));
+  }
+
+  // ------------------------------------------------------------------ the page's scroll (touch drag, wheel, glide)
+  private stepScroll(dt: number): void {
+    const S = this.scroll;
+    if (this.dragging) return;
+    if (Math.abs(S.v) < SC.stopV) {
+      S.v = 0;
+      return;
+    }
+    const sec = Math.min(dt / 1000, SC.maxDt);
+    S.y = Math.max(0, Math.min(S.max, S.y + S.v * sec));
+    S.v *= Math.exp(-SC.friction * sec);
+    if (S.y <= 0 || S.y >= S.max) S.v = 0;
+  }
+  private dragging = false;
+
+  /** a finger or the mouse drags the page; the wheel scrolls it. Only on the home itself, only on the canvas (sheets are DOM above it). */
+  private listenScroll(): () => void {
+    const cv = app.canvas as HTMLCanvasElement;
+    const S = this.scroll;
+    let down: { id: number; y0: number; at0: number; moved: boolean } | null = null;
+    const samples: { y: number; t: number }[] = [];
+    const can = () => this.mode === "home" && !this.busy && this.ui.visible && S.max > 0;
+    const onDown = (e: PointerEvent) => {
+      if (!can()) return;
+      down = { id: e.pointerId, y0: e.clientY, at0: S.y, moved: false };
+      samples.length = 0;
+      S.v = 0;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!down || e.pointerId !== down.id) return;
+      if (!down.moved && Math.abs(e.clientY - down.y0) > SC.slop) {
+        down.moved = true;
+        this.dragging = true;
+        // a drag is not a tap: the buttons under the finger stop listening until it lifts
+        this.page.interactiveChildren = false;
+      }
+      if (!down.moved) return;
+      S.y = Math.max(0, Math.min(S.max, down.at0 + down.y0 - e.clientY));
+      const now = performance.now();
+      samples.push({ y: e.clientY, t: now });
+      while (samples.length > 1 && now - samples[0].t > SC.window * 1000) samples.shift();
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!down || e.pointerId !== down.id) return;
+      const was = down.moved;
+      down = null;
+      this.dragging = false;
+      if (was && samples.length > 1) {
+        const a = samples[0], b = samples[samples.length - 1];
+        S.v = b.t > a.t ? ((a.y - b.y) / (b.t - a.t)) * 1000 : 0;
+      }
+      setTimeout(() => (this.page.interactiveChildren = true), 0);
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (!can() || e.target !== cv) return;
+      S.v = 0;
+      S.y = Math.max(0, Math.min(S.max, S.y + e.deltaY * (e.deltaMode === 1 ? 16 : 1)));
+    };
+    cv.addEventListener("pointerdown", onDown);
+    cv.addEventListener("wheel", onWheel, { passive: true });
+    addEventListener("pointermove", onMove);
+    addEventListener("pointerup", onUp);
+    addEventListener("pointercancel", onUp);
+    return () => {
+      cv.removeEventListener("pointerdown", onDown);
+      cv.removeEventListener("wheel", onWheel);
+      removeEventListener("pointermove", onMove);
+      removeEventListener("pointerup", onUp);
+      removeEventListener("pointercancel", onUp);
+    };
   }
 
   // ------------------------------------------------------------------ home → game → home
@@ -868,14 +976,16 @@ class Home implements Scene {
     if (this.mode === "game" || this.busy) return;
     this.busy = true;
     this.mode = "game";
+    this.scroll.v = 0;
     this.budget = "spin" as never;
     setTeleScene("wheel");
-    pushOverlay("modal", "wheelGame", () => void this.leaveGame());
+    pushOverlay("modal", "wheelGame", () => this.backFromGame());
     const tl = gsap.timeline();
     const S = this.wheel.S;
     const G = H.toGame;
     tl.to(this.q, { k: 1, duration: time.xlong3, ease: ease.outStrong }, G.camIn.at);
     tl.to(S, { theta: S.theta + Math.PI * 2, duration: time.loop1, ease: ease.outStrong }, G.spin.at);
+    if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 1, ...P_ST.rise }, P_ST.riseAt);
     tl.to(this.badge, { alpha: 0, duration: time.long1, ease: ease.windup }, 0);
     tl.to(this.badge, { rotation: G.badgeTurn, duration: time.long1, ease: ease.windup }, 0);
     tl.to(this.ribbon, { y: this.ribbon.y - G.ribbonLift, alpha: 0, duration: time.long1, ease: ease.windup }, G.ribbonAt);
@@ -887,7 +997,7 @@ class Home implements Scene {
       tl.to(c, { y: c.y + G.cards.drop, rotation: i ? G.cards.turn : -G.cards.turn, alpha: 0, duration: time.long1, ease: ease.windup }, G.cards.at + i * G.cards.step);
     });
     tl.call(() => {
-      const p = this.wheel.root.position;
+      const p = { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y };
       for (let i = 0; i < G.sparks.count; i++) sparks(this.fx, p.x + Math.cos(i * G.sparks.step) * G.sparks.reach, p.y + Math.sin(i * G.sparks.step) * G.sparks.reach, 2, 1);
     }, [], G.sparks.at);
     this.gameUI.visible = true;
@@ -896,6 +1006,15 @@ class Home implements Scene {
     await tl;
     this.ui.visible = false;
     this.busy = false;
+  }
+
+  /** Back in the game: it leaves unless the wheel is still turning (then the step stays in the history) */
+  private backFromGame(): void {
+    if (this.mode !== "home" && (this.busy || this.wheel.S.spinning || this.win)) {
+      pushOverlay("modal", "wheelGame", () => this.backFromGame());
+      return;
+    }
+    void this.leaveGame();
   }
 
   async leaveGame(): Promise<void> {
@@ -910,6 +1029,7 @@ class Home implements Scene {
     const B = H.toHome;
     tl.to(this.gameUI, { alpha: 0, duration: time.medium2 }, B.uiOutAt);
     tl.to(this.q, { k: 0, duration: time.xlong3, ease: ease.outStrong }, B.camOutAt);
+    if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 0, ...P_ST.fall }, P_ST.fallAt);
     tl.to(this.badge, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.badgeAt);
     tl.to(this.heroHalo, { alpha: 1, duration: time.long2 }, B.haloAt);
     const L = this.L;
@@ -942,7 +1062,7 @@ class Home implements Scene {
       let fired = false;
       const sp = runSpin(this.wheel.S, this.wheel.g.n, r.index, {
         onSecond: () => {
-          const p = this.wheel.root.position;
+          const p = { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y };
           sparks(this.fx, p.x, p.y - H.spinFx.secondLift * this.wheel.root.scale.y, H.spinFx.secondCount, 1);
         },
         onPhase: (ph) => {
@@ -969,8 +1089,9 @@ class Home implements Scene {
     } catch (e) {
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
         haptic("error");
-        // out of tries → the pack shop; paying in stars and short of them → «almost enough» with what is missing
-        if (e.code === "no_stars") void openAlmost(getWallet().price);
+        // no try left and the stars do not cover a spin → «almost enough» with what is missing (old wheel/wallet.js);
+        // the server out of step with the wallet (it says no tries, the wallet still shows one) → the pack shop
+        if (e.code === "no_stars" || nextSpin() === "none") void openAlmost(getWallet().price);
         else this.openShop();
       } else if (e instanceof ApiError && e.code !== "busy") toast(e.message === "network" ? tr("net.error") : e.message);
       else if (!(e instanceof ApiError)) {
@@ -1012,7 +1133,7 @@ class Home implements Scene {
   private prizeScreen(i: number): { x: number; y: number } {
     const p = this.wheel.prizePoint(i);
     const root = this.wheel.root;
-    return { x: root.x + p.x * root.scale.x, y: root.y + p.y * root.scale.y };
+    return { x: root.x + p.x * root.scale.x, y: root.y + this.page.y + p.y * root.scale.y };
   }
 
   private async showWin(index: number, r?: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
@@ -1027,6 +1148,8 @@ class Home implements Scene {
     this.wheel.S.taken = true;
     const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r?.play ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined, againCost: nextSpin() === "stars" ? { stars: w.price, balance: w.stars } : undefined }, this.L.width, this.L.height, from);
     this.win = win;
+    // Back closes the window (as its cross does)
+    pushOverlay("modal", "win", () => win.close("close"));
     setTeleScene("win");
     this.winLayer.addChild(win.dark, win.root);
     const P = H.prize;
@@ -1035,6 +1158,7 @@ class Home implements Scene {
     gsap.to(this.under, { v: 0, duration: P.underOut.duration, delay: P.underOut.delay, overwrite: true });
     if (r) applyWin(r);
     const act = await win.result;
+    popOverlay("win");
     win.dispose();
     this.win = null;
     setTeleScene("wheel");
@@ -1075,7 +1199,7 @@ class Home implements Scene {
       const d = new HomeDoor(() => void this.openDoor());
       this.door = d;
       d.keys = getWallet().keys;
-      this.root.addChildAt(d, this.root.getChildIndex(this.heroTap) + 1);
+      this.page.addChildAt(d, this.page.getChildIndex(this.heroTap) + 1);
       this.placeDoor();
       gsap.from(d.scale, { x: 0, y: 0, ...H.timing.doorPop });
     });

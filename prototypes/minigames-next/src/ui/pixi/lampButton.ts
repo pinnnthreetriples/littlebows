@@ -1,6 +1,6 @@
 // The lamp button (old ds/fx.js layerBtn): gold frame, green (or violet) glass, a light band sweeping over the glass,
 // a ring of lamps with a running light, the label in sticker text. Origin at its centre.
-import { Container, Sprite } from "pixi.js";
+import { CanvasSource, Container, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { Sticker } from "./sticker";
 import { pressable } from "./kit";
@@ -9,6 +9,31 @@ import { uiLook } from "../../design/parts/ui";
 
 const L = uiLook.lampButton;
 const N = L.lamps;
+
+/** The violet glass: the green glass picture with its hues turned, baked once (a tint only darkens green). */
+let violetTex: Texture | null = null;
+function violetGlass(): Texture {
+  if (violetTex) return violetTex;
+  const g = tex("bt_glass"), r = g.source.resolution;
+  const w = Math.round(g.frame.width * r), h = Math.round(g.frame.height * r);
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const c = cv.getContext("2d")!;
+  c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
+  const img = c.getImageData(0, 0, w, h), d = img.data;
+  const a = (L.violet.deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), s = L.violet.saturate, b = L.violet.brightness;
+  const V = L.violet;
+  for (let i = 0; i < d.length; i += 4) {
+    const rgb = [d[i], d[i + 1], d[i + 2]];
+    const out = [0, 1, 2].map((k) => [0, 1, 2].reduce((sum, j) => sum + (V.base[k][j] + cs * V.byCos[k][j] + sn * V.bySin[k][j]) * rgb[j], 0));
+    const grey = out[0] * V.luma[0] + out[1] * V.luma[1] + out[2] * V.luma[2];
+    for (let k = 0; k < 3; k++) d[i + k] = Math.max(0, Math.min(255, (grey + (out[k] - grey) * s) * b));
+  }
+  c.putImageData(img, 0, 0);
+  violetTex = new Texture({ source: new CanvasSource({ resource: cv }) });
+  return violetTex;
+}
 export class LampButton extends Container {
   readonly w: number;
   readonly h: number;
@@ -32,7 +57,7 @@ export class LampButton extends Container {
     this.glass.width = w * L.glass.w;
     this.glass.height = this.h * L.glass.h;
     this.glass.y = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
-    if (opts.violet) this.glass.tint = palette.violet3;
+    if (opts.violet) this.glass.texture = violetGlass();
     this.band = new Sprite(tex("bt_glass"));
     this.band.anchor.set(0.5);
     this.band.blendMode = "add";
@@ -78,6 +103,11 @@ export class LampButton extends Container {
     this.word.y = this.glass.y - 1;
     this.addChild(fr, this.glass, ...this.lampsOff, this.band, ...this.lampsOn, this.star, this.word);
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
+  }
+
+  /** switches the glass between green and violet (the quantity chips of the discount window) */
+  setViolet(on: boolean): void {
+    this.glass.texture = on ? violetGlass() : tex("bt_glass");
   }
 
   update(t: number): void {

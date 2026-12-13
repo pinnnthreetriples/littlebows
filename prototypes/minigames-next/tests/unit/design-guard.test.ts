@@ -45,7 +45,8 @@ const STRINGS = /(['"])(?:\\.|(?!\1).)*\1/g;
 function violations(): string[] {
   const out: string[] = [];
   for (const [p, s] of outside) {
-    const text = s.replace(/\/\*[\s\S]*?\*\//g, (m) => "\n".repeat(m.split("\n").length - 1));
+    // a Windows checkout has CRLF line ends: «.» stops at \r, a comment would not be cut off
+    const text = s.replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, (m) => "\n".repeat(m.split("\n").length - 1));
     text.split("\n").forEach((line, i) => {
       if (line.includes("not-look:")) return;
       const code = line.replace(/\/\/.*$/, "");

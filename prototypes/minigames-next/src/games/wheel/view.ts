@@ -17,6 +17,7 @@ import { drawRig, rigParts } from "./rigs";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import type { ArtName } from "../../design/art";
 import { wheelLook } from "../../design/parts/wheel";
+import { Pedestal } from "./pedestal";
 const LK = wheelLook.draw;
 
 // A sector's light is a soft glow of its glass: a small copy in the shared atlas is enough, and then the big sector
@@ -53,11 +54,14 @@ let HP: Record<HubK, Part> | null = null;
 /** the night star wheel: a gold star in the hub instead of the ruby */
 let HPN: Record<HubK, Part> | null = null;
 
-export interface WheelOpts { night?: boolean; onTick?: (speed: number) => void }
+/** `pedestal`: the stand under the wheel, with how far it has risen (0 home … 1 game and room); left out = none */
+export interface WheelOpts { night?: boolean; pedestal?: number; onTick?: (speed: number) => void }
 
 export class WheelView {
   readonly root = new Container({ label: "wheel" });
   readonly S: WheelState = freshState();
+  /** the stand under the wheel (game and room); `ped.v` is how far it has risen */
+  readonly stand: Pedestal | null;
   readonly g: Geo;
   private prizes: Prize[];
   private disc = new Sprite();
@@ -92,6 +96,7 @@ export class WheelView {
     this.g = geometry(prizes.length);
     this.rigP = new Painter(this.rigN, this.rigG);
     this.parts = new Painter(this.partsN, this.partsG);
+    this.stand = opts.pedestal === undefined ? null : new Pedestal(opts.pedestal);
     this.build();
   }
 
@@ -253,6 +258,7 @@ export class WheelView {
     norm.addChild(this.dimG, this.rim, this.partsN);
     const addC = new Container({ label: "add C" });
     addC.addChild(...this.bulbs, this.partsG, ...this.glints, this.tbeam);
+    if (this.stand) this.root.addChild(this.stand.root);
     this.root.addChild(turn, addA, this.rigN, addB, norm, addC);
   }
 
@@ -267,6 +273,7 @@ export class WheelView {
     const far = S.z < LK.update.k1;
     const hubA = 1 - smooth(LK.update.k3, LK.update.k2, S.z);
     const beat = Math.exp(-Math.max(0, t - S.tickT) * LK.update.k4);
+    this.stand?.update(t, S.tickT, S.z);
 
     // ---- ticks and pointer physics
     const idx = Math.floor(S.theta / g.step - 0.5);

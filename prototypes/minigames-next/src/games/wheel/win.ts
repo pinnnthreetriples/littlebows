@@ -18,6 +18,7 @@ import { label, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig } from "./rigs";
+import { DiscountRows } from "./discount";
 import { winLook as W } from "../../design/parts/win";
 const LK = W.draw;
 
@@ -44,6 +45,8 @@ export class WinWindow {
   private value: Sticker | null = null;
   private body = new Container({ label: "body" });
   private buttons: LampButton[] = [];
+  /** the discount window's rows: timer, quantity chips, prices */
+  private disc: DiscountRows | null = null;
   private tl = gsap.timeline();
   private loops: gsap.core.Animation[] = [];
   private stops: (() => void)[] = [];
@@ -156,7 +159,17 @@ export class WinWindow {
       lines.push(add(label(tr("win.starsTotal", { n: num(this.info.total ?? p.n) }), "body", "violet1", { align: "center" }), W.layout.lineH));
       lines.push(add(this.pill(tr("win.starsThere")), W.layout.pillH));
     } else if (p.kind === "discount") {
-      lines.push(add(label(tr("win.discountSent"), "body", "violet1", { align: "center" }), W.layout.lineH));
+      // the old window: «-20%», the divider, «Сгорит через», «СКОЛЬКО ВИДЕО?», 1 / 3 / 5 / 10, the prices, КУПИТЬ
+      const d = (this.disc = new DiscountRows(p.n));
+      const DY = W.discount.y;
+      if (this.value) this.value.y = DY.value;
+      this.body.addChild(d.orn, ...d.lines, ...d.later);
+      lines.push(...d.lines);
+      d.later.forEach((c) => (c.alpha = 0));
+      d.onLand = () => {
+        this.A.flash = W.discount.price.land.flash;
+        gsap.to(this.A, { flash: 0, duration: W.discount.price.land.flashOut });
+      };
     } else {
       lines.push(add(label(tr("win.missLine"), "sheetTitle", "gold4", { align: "center", wrap: W.layout.missWrap }), W.layout.missH));
     }
@@ -166,7 +179,7 @@ export class WinWindow {
     const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : tr("win.again");
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
     const b = new LampButton(main, W.layout.button.w, { onTap: () => this.close(act), fit: W.layout.button.fit });
-    b.position.set(CX, y + b.h / 2);
+    b.position.set(CX, p.kind === "discount" ? W.discount.y.button : y + b.h / 2);
     b.alpha = 0;
     this.buttons.push(b);
     this.body.addChild(b);
@@ -331,6 +344,12 @@ export class WinWindow {
       tl.fromTo(l, { alpha: 0 }, { alpha: 1, ...LN.fade }, tD + LN.at + i * LN.step);
       tl.fromTo(l, { y: l.y + LN.rise }, { y: l.y, ...LN.fade }, tD + LN.at + i * LN.step);
     });
+    if (this.disc) {
+      const E = W.discount.enter;
+      this.disc.enterOrn(tl, tD);
+      this.disc.later.forEach((c, i) => tl.fromTo(c, { alpha: 0 }, { alpha: 1, duration: E.fade.duration }, tD + E.fade.at + i * E.fade.step));
+      tl.call(() => this.disc?.cue(), [], tD + E.price.at);
+    }
     const BT = M.buttons;
     this.buttons.forEach((b, i) => {
       tl.fromTo(b, { alpha: 0 }, { alpha: 1, ...BT.fade }, tD + BT.at + i * BT.step);
@@ -403,11 +422,13 @@ export class WinWindow {
     this.front.step(dt);
     this.ribbon.update(tt);
     for (const b of this.buttons) b.update(tt);
+    this.disc?.update(tt);
   }
 
   close(a: WinAction): void {
     if (this.done) return;
     this.done = true;
+    this.disc?.dispose();
     this.tl.kill();
     this.loops.forEach((l) => l.kill());
     const out = gsap.timeline({ onComplete: () => this.resolve(a) });
@@ -421,6 +442,7 @@ export class WinWindow {
   }
 
   dispose(): void {
+    this.disc?.dispose();
     for (const s of this.stops) s();
     this.tl.kill();
     this.loops.forEach((l) => l.kill());

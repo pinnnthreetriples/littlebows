@@ -33,7 +33,8 @@ export const summaryLook = {
     pileName: { dy: 16 },
     toast: { w: 300, h: 44 },
     retry: { w: 200, y: 62 },
-    exit: { w: 220, y: 55 },
+    /** the way on: one button, or two side by side (duoW each, their centres duoDx off the middle) */
+    exit: { w: 220, y: 55, duoW: 168, duoDx: 88 },
     tip: { w: 320, h: 52, icon: 28, iconX: 36, textX: 62, titleY: -9, bodyY: 10, titleSize: 13, sw: 3, depth: 2, fit: 220, wrap: 220, y: 148 },
     chip: { w: 112, h: 44, icon: 54, iconX: -24, num: 17, numX: 28, y: 34 },
     flyKey: { xl: 124, small: 70, dy: 32 },
