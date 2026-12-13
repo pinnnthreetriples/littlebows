@@ -13,6 +13,14 @@ import { settle } from "./spin.js";
 import { aimHint, hintLoop, swipeLoop } from "./hints.js";
 import { goLoop } from "./wallet.js";
 
+// Inside the home screen (html.home, until the game opens) the wheel is a small picture that is only looked at: no firework nobody can see,
+// and the canvases are painted 30 times a second, not 60. The state still moves on every tick, so the motion is as fast as ever.
+// The class is read once and again when it changes (the home page takes it off from outside when the game opens).
+let homeMode = ROOT.contains("home");
+new MutationObserver(() => (homeMode = ROOT.contains("home"))).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ["class"],
+});
 let drawnAt = -1,
   fxDt = 0;
 export function tick(time, deltaMs) {
@@ -28,7 +36,7 @@ export function tick(time, deltaMs) {
     }
     if (S.t > S.fwT) {
       S.fwT = S.t + 1.6 + Math.random() * 1.6;
-      idleFirework();
+      if (!homeMode) idleFirework();
     }
   }
   if (S.phase === "cruise" || S.phase === "settle") cruise(dt);
@@ -63,13 +71,14 @@ export function tick(time, deltaMs) {
     COVER.on = hid;
     ROOT.toggle("under", hid);
   }
-  // the canvases are painted at most 60 times a second: on a 120 Hz screen every second frame only moves the state on (the picture
-  // a 60 Hz phone shows, half the painting). The fx particles get the time of the frames they skipped.
+  // the canvases are painted at most 60 times a second (30 inside the home screen): on a 120 Hz screen every second frame only moves the state on
+  // (the picture a 60 Hz phone shows, half the painting). The fx particles get the time of the frames they skipped.
   fxDt = hid ? 0 : fxDt + dt;
   hintLoop();
   goLoop();
-  if (!hid && (time - drawnAt >= 1 / 60 - 0.0025 || time < drawnAt)) {
-    drawnAt = time - drawnAt > 2 / 60 || time < drawnAt ? time : drawnAt + 1 / 60;
+  const gap = homeMode ? 1 / 30 : 1 / 60;
+  if (!hid && (time - drawnAt >= gap - 0.0025 || time < drawnAt)) {
+    drawnAt = time - drawnAt > 2 * gap || time < drawnAt ? time : drawnAt + gap;
     drawFrame(step);
     drawFx(fxDt);
     fxDt = 0;

@@ -7,6 +7,8 @@ import { makeRibbon, ribbonTitle } from "../ds/ribbon.js";
 import { layerBtn, pressable, sfx } from "../ds/fx.js";
 import { pic } from "../ds/webp.js";
 import { dev } from "../net/mode.js";
+import { OURS } from "../net/frame.js";
+import { tgBack } from "../net/tg.js";
 export { sfx };
 export const gsap = window.gsap,
   $ = (s, r = document) => r.querySelector(s),
@@ -241,6 +243,7 @@ export function topbar(app, { stars = 0, tries = null, back = "../shell/v3.html"
 <button class="bal st cap shadow" aria-label="Звёзды"><i class="sheen"></i><span class="in">${starIn}</span>
 </button>`;
   app.appendChild(el);
+  if (!OURS) tgBack(() => $(".bk", el).click()); // a page of its own: Telegram's back button does what the arrow does
   const S = { stars, tries },
     num = $("#stnum", el),
     stz = $(".stz", el),

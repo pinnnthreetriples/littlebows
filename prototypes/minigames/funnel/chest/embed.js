@@ -3,6 +3,7 @@
 import { gsap } from "../../ds/env.js";
 import { ready } from "../kit.js";
 import { FRAMED } from "./page.js";
+import { tgAwake } from "../../net/tg.js";
 
 /** Tell the wheel page how far the scene has got (nothing when the page is on its own). */
 export const tell = (type) => {
@@ -11,6 +12,12 @@ export const tell = (type) => {
 
 /** Start the scene: inside the wheel on its "chest-go", on its own at once (the chest falls onto the middle). */
 export function whenGo(scene, go) {
+  // the app sent to the background stops the clock too, but a page on hold (below) sleeps for its own reason: neither side touches the other's
+  const held = () => document.documentElement.classList.contains("hold");
+  tgAwake(
+    () => held() || gsap.ticker.sleep(),
+    () => held() || gsap.ticker.wake(),
+  );
   // the page waited hidden, its clock stood still: let two frames pass so the scene starts from a fresh clock and does not jump ahead
   addEventListener("message", (e) => {
     if (e.data && e.data.type === "chest-go") {

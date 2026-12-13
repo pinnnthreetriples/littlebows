@@ -17,6 +17,7 @@ import { setupTapHint, setupSwipe, loadHands } from "./wheel/hints.js";
 import { setupInput } from "./wheel/input.js";
 import { control } from "./wheel/guard.js";
 import { tick } from "./wheel/tick.js";
+import { tgAwake } from "./net/tg.js";
 import "./wheel/night.js";
 
 setupInput();
@@ -35,6 +36,11 @@ control(go, () => {
   spin(randomPrize());
 });
 gsap.ticker.add(tick);
+// the app sent to the background: the clock stops
+tgAwake(
+  () => gsap.ticker.sleep(),
+  () => gsap.ticker.wake(),
+);
 // the first picture is up: now the win window's pictures and the hand of the hints come
 ready().then(() => {
   late();

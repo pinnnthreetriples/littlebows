@@ -9,6 +9,7 @@ import { NIGHT } from "./config.js";
 import { stageEl } from "./state.js";
 import { leavePortal } from "../room/portal.js";
 import { OURS } from "../net/frame.js";
+import { tgBack } from "../net/tg.js";
 import { SECRET, room } from "../room/keys.js";
 import { prepare as prepareNoKeys, prepareLater as prepareNoKeysLater, show as showNoKeys } from "../room/nokeys.js";
 
@@ -131,6 +132,7 @@ function arrive() {
   });
   seen.observe(root, { attributes: true, attributeFilter: ["class"] });
 }
+if (!OURS) tgBack(leave); // a wheel or room of its own: Telegram's back button does what the round button does
 if (NIGHT) {
   sky();
   back();

@@ -4,9 +4,11 @@ import { makeText } from "../ds/text.js";
 import { makeRibbon, ribbonTitle } from "../ds/ribbon.js";
 import { layerBtn, pressable } from "../ds/fx.js";
 import { SECRET, setupDoor } from "./door.js";
-import { reopenDeck, STATE, ON, free as freeTry } from "../net/live.js";
+import { reopenDeck, refreshState, STATE, ON, free as freeTry } from "../net/live.js";
 import { UP } from "../net/frame.js";
+import { tgInit, tgBack, tgAwake, isAway } from "../net/tg.js";
 import { setupBuy } from "./buy.js";
+import { G, setupGame } from "./game.js";
 import { pic } from "../ds/webp.js";
 import { dev } from "../net/mode.js";
 const gsap = window.gsap,
@@ -86,14 +88,37 @@ new ResizeObserver(title).observe($("#stars"));
 }
 // every ribbon is cloth in layers; its title rides the cloth's wave
 const ribs = $$("canvas[data-rib]").map((c, k) => makeRibbon(c, { DPR, still: !MOVE || STILL, phase: k * 1.3 }));
-let inGame = false,
-  gone = false,
-  open = null; // declared before the first frame can ask for them
+let open = null; // declared before the first frame can ask for them
+// WHAT NOBODY SEES DOES NOT RUN. While the game covers the home (or the tab is hidden) the endless loops of this page sleep: the glints'
+// timelines and the letters' shine loops are paused (their references are kept to wake them), the two clocks skip their work, and the
+// stylesheet pauses the CSS loops of the hidden parts (.app.gone). The ticker and the sheets stay alive: a sheet can open over the game.
+const loops = [],
+  dust = [];
+let asleep = false;
+const napping = () => G.gone || (isAway() && !STILL); // isAway: the tab is hidden or Telegram sent the app to the background
+function nap() {
+  const on = napping();
+  if (on === asleep) return;
+  asleep = on;
+  for (const t of [...loops, ...dust]) if (t) on ? t.pause() : t.resume();
+}
+tgAwake(nap, nap); // nap() re-reads napping() itself, so one function serves both directions
+tgBack(null); // a back button left over from the profile page is not wanted here
+tgInit(); // once: no swipe-down close during a spin, Telegram's bars in the page's dark
+// whole seconds since the last call: a clock that slept catches up at once when it wakes
+const secs = () => {
+  let at = Date.now();
+  return () => {
+    const n = Math.round((Date.now() - at) / 1000);
+    at += n * 1000;
+    return n;
+  };
+};
 // only ribbons that are on screen are redrawn: the two in the closed sheets cost nothing until their sheet opens
 const ribCv = $$("canvas[data-rib]"),
   ribSheet = ribCv.map((c) => c.closest(".sheet"));
 gsap.ticker.add((time, delta) => {
-  if (gone || document.hidden) return;
+  if (G.gone || document.hidden) return;
   for (let k = 0; k < ribs.length; k++) if (!ribSheet[k] || ribSheet[k] === open) ribs[k].draw(delta / 1000);
 });
 const ribTitle = (el, text, r = ribbonTitle(TX, text)) => (el.replaceChildren(r.el), r);
@@ -105,15 +130,15 @@ put($("#offtm"), hms(S.offer), "gold", { tone: { size: 13, sw: 2.5, depth: 2 } }
 const tOff = put($("#offTtl"), "СКИДКА -50%", "gold", { fit: $("#offTtl").clientWidth - 6, tone: { size: 15, ...SM } });
 const tNames = $$(".game .nm").map((e) => put(e, e.dataset.t, "name", { fit: e.parentNode.clientWidth - 8, tone: { size: 15, ...SM } }));
 if (MOVE && !STILL) {
-  TX.shine(tOff, { delay: 1.6, rest: 4.2, lift: 2 });
-  tNames.forEach((r, k) => TX.shine(r, { delay: 3 + k * 2.3, rest: 6, each: 0.08, lift: 2 }));
+  loops.push(TX.shine(tOff, { delay: 1.6, rest: 4.2, lift: 2 }));
+  tNames.forEach((r, k) => loops.push(TX.shine(r, { delay: 3 + k * 2.3, rest: 6, each: 0.08, lift: 2 })));
 }
 ribs[1].ride(ribTitle($("#shopTtl"), "ПОПЫТКИ"));
 ribs[2].ride(ribTitle($("#offSheetTtl"), "ЛИЧНАЯ СКИДКА"));
 put($("#offBig"), "-50%", "gold", { fit: 74, tone: { size: 27, sw: 4, depth: 3 } });
 if (MOVE && !STILL) {
-  TX.shine(tTtl, { delay: 2, rest: 5 });
-  TX.shine(tHero, { delay: 0.8, rest: 3.4, lift: 3 });
+  loops.push(TX.shine(tTtl, { delay: 2, rest: 5 }));
+  loops.push(TX.shine(tHero, { delay: 0.8, rest: 3.4, lift: 3 }));
 }
 
 // the badge under the wheel says what a tap costs
@@ -165,11 +190,12 @@ if (MOVE)
         rotation: 0,
         opacity: 0,
       });
-      gsap
+      dust[k] = gsap
         .timeline({ onComplete: go, delay: Math.random() * 3 })
         .to(i, { opacity: 0.9, scale: 1, duration: D.xlong1, ease: E.out })
         .to(i, { y: -40 - Math.random() * 40, rotation: 90, duration: D.loop6, ease: E.wave }, 0)
         .to(i, { opacity: 0, scale: 0.2, duration: D.xlong3, ease: E.in }, 1.8);
+      if (asleep) dust[k].pause();
     };
     go();
   }
@@ -178,158 +204,22 @@ if (MOVE)
 const comp = $("#comp"),
   heroWin = $("#heroWin"),
   frame = heroWin.querySelector("iframe"),
-  CROP = { y: 88, h: 440 };
+  CROP = { y: 88, h: 440 },
+  frameSrc = frame.src; // the wheel page as the home first embedded it (with its query): the way back builds it anew from here
 function fit() {
   const h = $(".hero"),
     k = Math.min(h.clientWidth / 386, h.clientHeight / 468);
   comp.style.transform = `scale(${k})`;
-  if (inGame) place();
+  if (G.in) game.place(); // (game is built just below; G.in is false until the player enters)
 }
 frame.style.transform = `translateY(${-CROP.y}px)`;
 fit();
 new ResizeObserver(fit).observe($(".hero"));
-// in the game the same wheel page fills the whole window, whatever the layout around it does
-function place() {
-  const wr = heroWin.getBoundingClientRect(),
-    kk = wr.width / 390;
-  frame.style.width = `${document.documentElement.clientWidth / kk}px`;
-  frame.style.height = `${innerHeight / kk}px`;
-  frame.style.transform = `translate(${-wr.left / kk}px, ${-wr.top / kk}px)`;
-}
-// The wheel in the frame hands over what the entrance needs (its state, its view, its sparks) when it is asked: a request that
-// carries a `give` function, answered at once by the page in the frame (wheel.js). null while the frame has not started yet.
-function wheelHandle(w) {
-  let got = null;
-  w.dispatchEvent(new CustomEvent("wheel-handle", { detail: { give: (h) => (got = h) } }));
-  return got;
-}
-// ENTERING THE GAME. Nothing reloads: the wheel on the home screen IS the game's wheel. It dips under the finger, then flies to
-// its place in the game with one free whirl while everything else leaves in its own way and the game's stage builds up around it.
-function openWheel() {
-  $("#scroll").scrollTop = 0;
-  if (inGame) return;
-  const d = frame.contentDocument,
-    w = frame.contentWindow,
-    wrap = d && d.getElementById("wrap"),
-    WT = RM || !wrap ? null : wheelHandle(w),
-    WS = WT && WT.S;
-  if (!WS) {
-    location.href = SECRET ? "../index.html?secret=1" : "../index.html";
-    return;
-  }
-  inGame = true;
-  history.pushState({ game: 1 }, "");
-  const root = d.documentElement,
-    app = $(".app"),
-    wr0 = heroWin.getBoundingClientRect(),
-    k0 = wr0.width / 390,
-    CYW = WT.CY0,
-    KW0 = WT.V.K0,
-    old = { x: wr0.left + 195 * k0, y: wr0.top + (CYW - CROP.y) * k0 };
-  document.documentElement.classList.add("ingame");
-  app.classList.add("ingame");
-  place();
-  root.classList.add("enter");
-  root.classList.remove("home");
-  void root.clientWidth;
-  w.dispatchEvent(new Event("resize"));
-  // where the wheel stood a moment ago, in the units of the game's own stage: it starts there and is let go
-  const sr = d.getElementById("stage").getBoundingClientRect(),
-    s1 = sr.width / 390,
-    kk = heroWin.getBoundingClientRect().width / 390;
-  const P = {
-    x: (old.x / kk - (sr.left + 195 * s1)) / s1,
-    y: (old.y / kk - (sr.top + CYW * s1)) / s1,
-    q: ((k0 / (s1 * kk)) * KW0) / WT.V.K0,
-    dip: 1,
-    turn: 0,
-  }; // the wheel may be drawn larger in a wide window: it starts at the size it had on the home screen
-  const put = () => {
-    const q = P.q * P.dip;
-    wrap.style.translate = `${P.x.toFixed(2)}px ${(P.y + (CYW - 300) * (1 - q)).toFixed(2)}px`;
-    wrap.style.scale = q.toFixed(4);
-  };
-  put();
-  const th0 = WS.theta,
-    q = (sel) => d.querySelector(sel),
-    A = [],
-    fade = (el, kf, o) => el && A.push(el.animate(kf, { fill: "backwards", ...o }));
-  const tl = gsap.timeline({
-    onComplete: () => {
-      wrap.style.translate = wrap.style.scale = "";
-      root.classList.remove("enter");
-      app.classList.add("gone");
-      gone = true;
-      frame.removeAttribute("aria-hidden");
-      frame.removeAttribute("tabindex");
-      frame.style.pointerEvents = "auto";
-      w.focus();
-    },
-  });
-  // the wheel: a dip under the finger, the flight with a soft landing, one whirl that dies out as it settles
-  tl.to(P, { dip: 0.93, duration: D.short3, ease: E.out, onUpdate: put }, 0)
-    .to(P, { dip: 1, duration: D.xlong1, ease: E.popStrong, onUpdate: put }, 0.11)
-    .to(P, { x: 0, y: 0, duration: D.xlong3, ease: E.outStrong, onUpdate: put }, 0.11)
-    .to(P, { q: 1, duration: D.xlong3, ease: E.outStrong }, 0.11)
-    .to(
-      P,
-      {
-        turn: 1,
-        duration: D.loop1,
-        ease: E.outStrong,
-        onUpdate: () => {
-          WS.theta = th0 + P.turn * Math.PI * 2;
-        },
-      },
-      0.08,
-    )
-    .to(WS, { ped: 1, duration: D.long4, ease: E.pop }, 0.5)
-    // landing: a flash of light behind the hub and sparks struck off the rim all round
-    .call(
-      () => {
-        WS.fx = 195;
-        WS.fy = CYW;
-        for (let k = 0; k < 10; k++) {
-          const an = k * 0.628 + 0.3;
-          WT.sparks(195 + 437 * WT.V.K0 * Math.cos(an), CYW + 437 * WT.V.K0 * Math.sin(an), 2, 0.45);
-        }
-      },
-      null,
-      0.56,
-    )
-    .fromTo(WS, { flash: 0.6 }, { flash: 0, duration: D.long3, ease: E.out }, 0.56);
-  // the home screen leaves, every part in its own way
-  tl.to(".comp .fb", { x: 190, y: 90, rotation: 70, scale: 0.5, opacity: 0, duration: D.long1, ease: E.windup }, 0)
-    .to(".comp .rib", { y: -210, opacity: 0, duration: D.long1, ease: E.windup }, 0.02)
-    .to(".top", { y: -110, opacity: 0, duration: D.medium3, ease: E.in }, 0)
-    .to(".tick", { y: -150, opacity: 0, duration: D.medium3, ease: E.in }, 0.07)
-    .to(".offer", { y: 320, opacity: 0, duration: D.long1, ease: E.windup }, 0.04)
-    .to(".game", { y: 340, rotation: (i) => (i ? 7 : -7), opacity: 0, duration: D.long1, ease: E.windup, stagger: 0.07 }, 0.08);
-  // the game's own stage builds up inside: light behind the wheel opens, the button springs up from below
-  fade(
-    q(".burst"),
-    [
-      { opacity: 0, scale: 0.45 },
-      { opacity: 1, scale: 1 },
-    ],
-    { duration: D.xlong2 * 1000, delay: 220, easing: "cubic-bezier(.2, .9, .3, 1)" },
-  );
-  // the start button in the middle of the wheel comes last, softly, when everything else has settled
-  fade(
-    q(".go"),
-    [
-      { opacity: 0, scale: ".5" },
-      { opacity: 1, scale: "1.1", offset: 0.65 },
-      { opacity: 1, scale: "1" },
-    ],
-    { duration: D.xlong1 * 1000, delay: 950, easing: "cubic-bezier(.3, .7, .3, 1)" },
-  );
-  for (const el of d.querySelectorAll("body > div:not(.screen)"))
-    fade(el, [{ opacity: 0 }, { opacity: 1 }], { duration: D.long1 * 1000, delay: 900 });
-}
-addEventListener("resize", () => inGame && fit()); // fit() re-reads the layout and puts the game back over the whole window
+const game = setupGame({ S, state, fit, nap, frame, heroWin, frameSrc, CROP, RM }),
+  { openWheel, closeWheel } = game;
+addEventListener("resize", () => G.in && fit()); // fit() re-reads the layout and puts the game back over the whole window
 
-addEventListener("popstate", () => inGame && location.reload());
+addEventListener("popstate", () => G.in && closeWheel());
 // once the secret room is found a small door stands by the wheel: a tap on it belongs to the door
 const door = SECRET ? setupDoor({ put }) : null;
 // a deck of videos the player left in the middle (the app was closed) opens again
@@ -412,12 +302,13 @@ $("#bal").addEventListener("click", () => {
 {
   let left = 72 * 3600 - 7;
   const f = (n) => String(n).padStart(2, "0"),
-    tick = () => {
-      left = Math.max(0, left - 1);
+    since = secs(),
+    tick = (n = since()) => {
+      left = Math.max(0, left - n);
       $("#burnt").textContent = `${f((left / 3600) | 0)}:${f((left / 60) % 60 | 0)}:${f(left % 60)}`;
     };
-  tick();
-  setInterval(tick, 1000);
+  tick(1);
+  setInterval(() => napping() || tick(), 1000);
   $("#stars").addEventListener("click", () => {
     if ($("#almost")) return;
     const f = document.createElement("iframe");
@@ -448,9 +339,13 @@ $("#offBuy").addEventListener("click", () => {
   toast("Здесь откроется бот с покупкой видео");
 });
 
+const sinceClock = secs();
 setInterval(() => {
-  S.offer = Math.max(0, S.offer - 1);
-  S.wait = Math.max(0, S.wait - 1);
+  if (napping()) return;
+  const n = sinceClock();
+  if (!n) return;
+  S.offer = Math.max(0, S.offer - n);
+  S.wait = Math.max(0, S.wait - n);
   put($("#offtm"), hms(S.offer), "gold", { tone: { size: 13, sw: 2.5, depth: 2 } });
   put($("#offBigTm"), hms(S.offer), "gold", { tone: { size: 19, sw: 3.5, depth: 3 } });
   $("#wait").textContent = hms(S.wait);
@@ -473,9 +368,9 @@ if (MOVE && !STILL) {
 {
   const t0 = performance.now(),
     got = (i) => new Promise((ok) => (i.complete ? ok() : (i.addEventListener("load", ok), i.addEventListener("error", ok)))),
-    // these are the pictures the stylesheets draw with (border-image, backgrounds): asked for as the very same PNG files, so the browser holds one copy
+    // these are the pictures the stylesheets draw with (border-image, backgrounds): asked for as the very same files (WebP, like the stylesheets), so the browser holds one copy
     FRAMES = ["button2", "bt_glass", "panel", "cx_base", "rd_green", "tk_cross", "bt_on"].map((n) =>
-      Object.assign(new Image(), { src: `../art/${n}.png` }),
+      Object.assign(new Image(), { src: pic("../art/", n) }),
     );
   let picsOk = false;
   Promise.all([...FRAMES, ...$$("img[src]")].map(got)).then(() => (picsOk = true));

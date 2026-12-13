@@ -1,5 +1,6 @@
 // Sound (synthesised with WebAudio, no files), haptics and the one press behaviour shared by every button.
 import { D, E } from "./tokens.js";
+import { tg } from "../net/tg.js";
 const gsap = window.gsap;
 let ac = null,
   master = null,
@@ -161,7 +162,7 @@ export const sfx = {
 const VIB = { light: 8, medium: 14, heavy: 26, rigid: 12, soft: 8, select: 4, success: [12, 40, 18], warning: [22, 60, 22] };
 export function hap(kind) {
   try {
-    const h = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
+    const h = tg()?.HapticFeedback; // also the top page's, for a page in a frame
     if (h) {
       if (kind === "success" || kind === "warning") h.notificationOccurred(kind);
       else if (kind === "select") h.selectionChanged();

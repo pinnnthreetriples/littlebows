@@ -7,6 +7,7 @@ import { dev } from "../net/mode.js";
 import { pic } from "../ds/webp.js";
 import { room } from "../room/keys.js";
 import { gsap, $, $$, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast, ready } from "../funnel/kit.js";
+import { tgInit, tgBack } from "../net/tg.js";
 import { loadHistory, topup, refresh, tg } from "./profile/wallet.js";
 
 const A = "../art/",
@@ -15,6 +16,7 @@ const A = "../art/",
   app = $("#app"),
   BACK = `v3.html${location.search}`;
 backdrop(app);
+tgInit();
 
 // the live numbers; every one has its demo value
 const W = ON
@@ -27,6 +29,7 @@ const W = ON
     }
   : { stars: 15, keys: room.keys, tries: 2, won: 340, price: 25 };
 const PACKS = (ON && STATE.topup?.packs?.length ? STATE.topup.packs : [50, 100, 250, 500]).slice(0, 6);
+tgBack(() => $(".pf-top .bk").click()); // Telegram's back button does what the arrow does
 const user = tg()?.initDataUnsafe?.user,
   name = user?.first_name || "Игрок";
 

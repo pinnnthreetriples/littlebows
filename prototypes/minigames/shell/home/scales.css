@@ -199,6 +199,23 @@ body:not(.ready) .more {
 .app.gone .comp .fb {
   visibility: hidden;
 }
+/* what is hidden under the game does not move either: every loop of the hidden parts (and of the glow behind the wheel) stands still
+   until the way back takes .gone off. The sheets are not under .app, so they keep animating over the game. */
+.app.gone > :not(.hero),
+.app.gone > :not(.hero) *,
+.app.gone > :not(.hero)::before,
+.app.gone > :not(.hero)::after,
+.app.gone > :not(.hero) *::before,
+.app.gone > :not(.hero) *::after,
+.app.gone .comp::before,
+.app.gone .comp .rib,
+.app.gone .comp .rib *,
+.app.gone .comp .fb,
+.app.gone .comp .fb *,
+.app.gone .comp .fb::before,
+.app.gone .comp .fb::after {
+  animation-play-state: paused;
+}
 .rib {
   margin: -26px 0 -76px;
   transform: scale(0.62);

@@ -43,6 +43,36 @@ html.home .go,
 html.home .swipe {
   visibility: hidden !important;
 }
+/* what nobody sees does not run either: the burst's turning rays and every other loop in the parts hidden above stand still until the game opens */
+html.home body > div:not(.screen),
+html.home body > div:not(.screen) *,
+html.home body > div:not(.screen)::before,
+html.home body > div:not(.screen)::after,
+html.home #fx,
+html.home .spin,
+html.home .spin *,
+html.home .spin::before,
+html.home .spin::after,
+html.home .demo,
+html.home .demo *,
+html.home .haze,
+html.home .vig,
+html.home .burst,
+html.home .burst *,
+html.home .hint,
+html.home .hint *,
+html.home .hint::before,
+html.home .hint::after,
+html.home .go,
+html.home .go *,
+html.home .go::before,
+html.home .go::after,
+html.home .swipe,
+html.home .swipe *,
+html.home .swipe::before,
+html.home .swipe::after {
+  animation-play-state: paused !important;
+}
 html.star .screen::before {
   filter: hue-rotate(-34deg) saturate(1.2) brightness(0.66);
 }

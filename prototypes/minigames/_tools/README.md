@@ -69,6 +69,16 @@ node _tools/weight/weight.mjs G --runs 5 --write-budget _tools/budget.json     #
 Loads `shell/v3.html?secret=1#tgWebAppData=test` and `index.html?secret=1#tgWebAppData=test` (cache off, through the stand-in server) until the wheel is
 visible and prints requests and transferred bytes before that moment and in total, by type. Each page is measured `--runs` times (what is counted "before the wheel" depends on the moment it shows): a check uses the lightest sample of each number, a budget is written from the heaviest. Exit 1 when over `budget.json` or when the wheel never shows.
 
+## 5. Pictures (`pics/`)
+
+```
+node _tools/pics/pics.mjs G            # rewrite art/<name>.webp from every art/<name>.png that is newer than its WebP
+node _tools/pics/pics.mjs G --check    # list them only, exit 1 if any
+```
+
+The PNG is the master; the WebP beside it is what pages load: same size in pixels, saved with loss (quality 90, alpha kept exact), about a quarter
+of the lossless bytes. Do not resize a WebP: canvas code and the 3-slice frames read the size from the file. Needs `sharp` in the devtools folder.
+
 ## Files here
 
 `budget.json` (weight limits), `style-baseline.txt` (warning counts of proto-base), `aislop-baseline.txt` (one aislop scan of proto-base), `dead-allow.txt`.
