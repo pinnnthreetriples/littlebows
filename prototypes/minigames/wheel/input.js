@@ -8,6 +8,7 @@ import { S, V, hand, stageEl } from "./state.js";
 import { tap } from "./turbo.js";
 import { spin } from "./spin.js";
 import { swipeSeen } from "./hints.js";
+import { settled } from "./guard.js";
 
 const local = (e) => {
   const r = stageEl.getBoundingClientRect(),
@@ -28,7 +29,7 @@ function down(e) {
   }
   const rr = Math.hypot(x - CX, y - CY0),
     onWheel = rr < RO * V.K0 + 14 && rr > (50 * V.K0) / K_PHONE;
-  if (!S.spinning && S.mode === "idle" && S.z < 0.02 && S.ped > 0.99 && onWheel && !e.target.closest(".go")) {
+  if (!S.spinning && S.mode === "idle" && S.z < 0.02 && S.ped > 0.99 && onWheel && settled() && !e.target.closest(".go")) {
     gsap.killTweensOf(S, "base");
     hand.grab = { a: angAt(x, y), th: S.theta, sum: 0, hist: [[performance.now(), 0]] };
     swipeSeen();
@@ -71,7 +72,7 @@ function release() {
   hand.grab = null;
   S.base = S.theta;
   S.idleT = 0;
-  if (!S.spinning && (v > 1.6 || (sum > 0.5 && v > 0.3))) {
+  if (!S.spinning && settled() && (v > 1.6 || (sum > 0.5 && v > 0.3))) {
     hap("medium");
     spin(randomPrize(), Math.min(BASE, Math.max(2.5, v)));
   } else gsap.to(S, { base: Math.round(S.theta / STEP) * STEP, duration: D.long4, ease: E.pop });

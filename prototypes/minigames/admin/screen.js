@@ -1,8 +1,9 @@
 // The editor's screen: the page's head (back, the ribbon), two tabs and the tab that is open; or, for a player who is not the owner,
 // a plate that says so. Leaving with unsaved changes in the room asks once.
 import { D, E } from "../ds/tokens.js";
-import { gsap, $, $$, put, backdrop, ribbon, sheet, closeSheet, lamp, intro, rigHTML } from "../funnel/kit.js";
+import { gsap, $, $$, put, backdrop, ribbon, intro, rigHTML } from "../funnel/kit.js";
 import { tabs } from "../ds/fields.js";
+import { ask } from "./confirm.js";
 import { buildRoom } from "./room.js";
 import { buildWheel } from "./wheel.js";
 
@@ -19,8 +20,14 @@ export function start(data) {
   $(".ed-rib", app).replaceChildren(ribbon("РЕДАКТОР", "", 0.74));
   if (!data) return plate(app);
 
-  const parts = { wheel: buildWheel(data.editor.pool), room: buildRoom(data.room) };
+  // the room's tab is built when it is first opened: its rows, its buttons and their pictures are not on the first screen
+  const parts = { wheel: buildWheel(data.editor.pool) },
+    build = { room: () => buildRoom(data.room) };
   const open = (id) => {
+    if (!parts[id]) {
+      parts[id] = build[id]();
+      app.append(parts[id].el);
+    }
     for (const [k, p] of Object.entries(parts)) p.el.hidden = k !== id;
     parts[id].show?.();
     intro(gsap.from(parts[id].el, { y: 14, opacity: 0, duration: D.medium3, ease: E.out }));
@@ -33,23 +40,14 @@ export function start(data) {
     value: "wheel",
     onChange: open,
   });
-  app.append(strip.el, parts.wheel.el, parts.room.el);
-  parts.room.el.hidden = true;
+  app.append(strip.el, parts.wheel.el);
 
   // leaving with unsaved changes asks once
-  const ask = sheet({
-    title: "ВЫЙТИ?",
-    html: `<p class="sub" data-in>Изменения не сохранены. Выйти?</p><button class="cta" data-in></button><button class="cta" data-in></button>`,
-  });
-  const [stay, go] = $$(".cta", ask);
-  lamp(stay, "ОСТАТЬСЯ", { size: 20 });
-  lamp(go, "ВЫЙТИ", { size: 20, violet: true });
-  stay.onclick = closeSheet;
-  go.onclick = () => (location.href = BACK);
+  const leave = ask({ title: "ВЫЙТИ?", no: "ОСТАТЬСЯ", yes: "ВЫЙТИ" });
   $(".bk", app).addEventListener("click", (e) => {
-    if (!parts.room.dirty()) return;
+    if (!parts.room?.dirty()) return;
     e.preventDefault();
-    ask.show();
+    leave.show("Изменения не сохранены. Выйти?", () => (location.href = BACK));
   });
 
   intro(

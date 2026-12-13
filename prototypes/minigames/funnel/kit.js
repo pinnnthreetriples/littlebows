@@ -22,8 +22,10 @@ await Promise.all([
   document.fonts.load("800 14px Unbounded", "ЖыAb1"),
   document.fonts.load("800 13px Manrope", "ЖыAb1"),
 ]);
-// the page that imports this file builds itself at once; when its pictures have come the loading screen leaves
-queueMicrotask(ready);
+// the page that imports this file builds itself at once; when its pictures have come the loading screen leaves. A page that must wait
+// for the server (or for a scene to start) before it has anything to show says data-ready="page" on <html> and calls ready() itself.
+export { ready };
+if (document.documentElement.dataset.ready !== "page") queueMicrotask(ready);
 export const TX = makeText(DPR),
   TX2 = makeText(Math.min(4, DPR * 2));
 // ?still=1: for checking in a hidden tab, where frames do not run: the ticker is driven by a timer and every entrance jumps to its end
@@ -208,17 +210,20 @@ export function qmark(size = 38) {
   return b;
 }
 let toastT = null;
+/** how far the toast rises from its resting line (bottom: 24px + --toast-lift) when it shows */
+export const TOAST_RISE = 90;
 export function toast(text) {
   let t = $(".toast");
   if (!t) {
     t = document.createElement("div");
     t.className = "toast";
     document.body.appendChild(t);
+    gsap.set(t, { autoAlpha: 0 }); // out of sight until shown, wherever --toast-lift puts the resting line
   }
   t.textContent = text;
   clearTimeout(toastT);
-  gsap.to(t, { y: -90, duration: D.medium4, ease: E.pop });
-  toastT = setTimeout(() => gsap.to(t, { y: 0, duration: D.medium2, ease: E.in }), 2200);
+  gsap.to(t, { y: -TOAST_RISE, autoAlpha: 1, duration: D.medium4, ease: E.pop });
+  toastT = setTimeout(() => gsap.to(t, { y: 0, autoAlpha: 0, duration: D.medium2, ease: E.in }), 2200);
 }
 
 // ---- top bar: back, tries, star balance --------------------------------------------------------------

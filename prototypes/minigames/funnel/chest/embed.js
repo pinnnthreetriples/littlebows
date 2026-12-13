@@ -1,6 +1,7 @@
 // The handshake with the wheel page when this page lies in its iframe over the win window: "chest-ready" when loaded,
 // "chest-go" with the point the chest falls onto, "chest-cover" and "chest-in" as the scene goes on.
 import { gsap } from "../../ds/env.js";
+import { ready } from "../kit.js";
 import { FRAMED } from "./page.js";
 
 /** Tell the wheel page how far the scene has got (nothing when the page is on its own). */
@@ -31,6 +32,7 @@ export function whenGo(scene, go) {
     tell("chest-ready");
   } else {
     scene.style.visibility = "visible";
+    ready(); // the loading screen of the design system stood over the page until the scene could begin
     requestAnimationFrame(() => requestAnimationFrame(() => go({ x: innerWidth / 2, y: innerHeight * 0.5 })));
   }
 }

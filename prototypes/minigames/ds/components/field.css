@@ -126,3 +126,33 @@
   animation: pulse var(--t-loop1) var(--e-inout) infinite;
   --pulse-s: 1.025;
 }
+/* COMPACT (.fld.cmp, numberField({ compact: true })): for three fields side by side in a row. A 44 px well, no steppers (the whole well is the touch
+   target and opens the number keypad), the caption lies inside the well over the number, the hint is not shown. Same states as above. */
+.fld.cmp {
+  position: relative;
+  gap: 0;
+}
+.fld.cmp .fld-l {
+  position: absolute;
+  z-index: var(--z-raise);
+  left: 0;
+  right: 0;
+  top: var(--sp-4);
+  height: 10px;
+  justify-content: center;
+  pointer-events: none;
+}
+.fld.cmp .fld-l .cap2 {
+  font-size: var(--fs-8);
+  line-height: 1;
+}
+.fld.cmp .fld-h,
+.fld.cmp .fld-b {
+  display: none;
+}
+.fld.cmp .fld-box {
+  height: 44px;
+}
+.fld.cmp .fld-in {
+  padding-top: var(--sp-10);
+}

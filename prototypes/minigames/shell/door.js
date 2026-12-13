@@ -66,7 +66,7 @@ export function setupDoor({ put }) {
         opacity: 0,
         duration: D.medium2,
         ease: E.in,
-        onComplete: () => (location.href = `${location.pathname}?secret=1`),
+        onComplete: () => location.replace(`${location.pathname}?secret=1`),
       });
     if (/^nokeys-/.test(e.data)) {
       $("#nokeys")?.remove();

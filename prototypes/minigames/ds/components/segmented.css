@@ -59,3 +59,19 @@
   animation: pulse var(--t-loop1) var(--e-inout) infinite;
   --pulse-s: 1.015;
 }
+/* COMPACT (.seg.cmp, segmented({ compact: true })): a 40 px option with a small picture over the word; the touch box is still 44 px tall. */
+.seg.cmp .seg-o {
+  position: relative;
+  min-height: 40px;
+  padding-block: var(--sp-2);
+  gap: var(--sp-2);
+}
+.seg.cmp .seg-o::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--sp-2) * -1) 0;
+}
+.seg.cmp .seg-o img {
+  width: 22px;
+  height: 22px;
+}

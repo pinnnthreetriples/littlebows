@@ -3,7 +3,7 @@
 import { D, E } from "../ds/tokens.js";
 import { gsap, REDUCED } from "../ds/env.js";
 import { sfx, hap } from "../ds/fx.js";
-import { CX, STEP, DECAY, DECAY_T, BASE, ZOOM_AT, prizeAt, randomPrize } from "./config.js";
+import { CX, STEP, DECAY, DECAY_T, BASE, ZOOM_AT, PRIZES, prizeAt, randomPrize } from "./config.js";
 import { S, BULBS, btn, go, hintEl } from "./state.js";
 import { setBtn } from "./bar.js";
 import { STAGE } from "./turbo.js";
@@ -11,6 +11,8 @@ import { pay, refuse, payStars } from "./wallet.js";
 import { land } from "./land.js";
 import { REAL, ROOM_REAL } from "./config.js";
 import { play, roomSpin } from "../net/live.js";
+import { settled } from "./guard.js";
+import { prepare } from "./chest.js";
 
 // the decay curve: exponential, with a soft stop at the very end; tabulated once
 const EASE = (() => {
@@ -46,7 +48,7 @@ export function spin(prize, flick = 0) {
 }
 // the sheet «хватает» over the wheel: its row for one try asks for a spin paid with stars
 addEventListener("message", (e) => {
-  if (e.origin === location.origin && e.data === "almost-spin" && !S.spinning) spin(randomPrize());
+  if (e.origin === location.origin && e.data === "almost-spin" && !S.spinning && settled()) spin(randomPrize());
 });
 // flick = the speed of the throw when the spin starts from a swipe
 function start(prize, flick = 0) {
@@ -76,6 +78,7 @@ function start(prize, flick = 0) {
   go.classList.add("out");
   gsap.set(btn, { clearProps: "opacity" });
   if (REDUCED) {
+    prepare(PRIZES[prize]);
     let I = Math.ceil(S.theta / STEP) + 6;
     while (prizeAt(I) !== prize) I++;
     S.phase = "decay";
@@ -132,6 +135,7 @@ export function settle() {
         dur = ((target - S.theta) * SLOPE) / S.vel;
       S.phase = "decay";
       S.boost = 0;
+      gsap.delayedCall(2, () => S.phase === "decay" && prepare(PRIZES[S.prize])); // the prize is known: its chest page loads while the wheel slows down, not at the first frames of it
       setBtn("УДАЧИ!", "off");
       const tl = (S.tl = gsap.timeline()),
         back = r < 0.25,

@@ -6,7 +6,7 @@ import { STATE, ON, tries, call } from "../net/live.js";
 import { dev } from "../net/mode.js";
 import { pic } from "../ds/webp.js";
 import { room } from "../room/keys.js";
-import { gsap, $, $$, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast } from "../funnel/kit.js";
+import { gsap, $, $$, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast, ready } from "../funnel/kit.js";
 import { loadHistory, topup, refresh, tg } from "./profile/wallet.js";
 
 const A = "../art/",
@@ -32,7 +32,7 @@ const user = tg()?.initDataUnsafe?.user,
 
 app.insertAdjacentHTML(
   "beforeend",
-  `<header class="top pf-top"><a class="bk" href="${BACK}" aria-label="Назад"></a><div class="pf-rib"></div></header>
+  `<header class="top pf-top"><a class="bk" href="${BACK}" aria-label="Назад"></a><div class="pf-rib"></div><span class="sp"></span><span class="gslot"></span></header>
 <section class="card pnl pf-me"><span class="pf-av"><i class="rng"></i><span class="ph"></span><i class="gt g1"></i><i class="gt g2"></i></span>
 <span class="who"><span class="pnm"></span><span class="cap2">твой кошелёк</span></span><span class="deco">${star()}${star()}${star()}</span></section>
 <section class="card pnl pf-main"><span class="coin"><span class="glow"></span>${star("big")}<i class="gt g1"></i><i class="gt g2"></i><i class="gt g3"></i></span>
@@ -57,18 +57,32 @@ app.insertAdjacentHTML(
 $(".pf-rib", app).replaceChildren(ribbon("ПРОФИЛЬ", "", 0.74));
 // the owner (and only the owner: the room's admin route answers 200) gets a gold gear that opens the editor of the wheels; for anyone else the
 // answer is 401 or 403 and nothing is shown, no error either
-if (ON)
+// its place is kept from the first paint (the slot), and a player who was the owner last time sees the gear at once: the answer only confirms it
+const OWNER = "lbOwner",
+  slot = $(".gslot", app);
+let gear = null;
+const showGear = (pop) => {
+  if (gear) return;
+  gear = slot.appendChild(document.createElement("a"));
+  gear.className = "ib gold gear";
+  gear.href = `../admin/editor.html${location.search}`;
+  gear.setAttribute("aria-label", "Редактор колёс");
+  if (pop) intro(gsap.from(gear, { scale: 0, rotation: -90, duration: D.long1, ease: E.pop }));
+};
+if (ON) {
+  if (localStorage.getItem(OWNER) === "1") showGear(false);
   call("/api/admin/room").then(
     () => {
-      const gear = $(".pf-top", app).appendChild(document.createElement("a"));
-      gear.className = "ib gold gear";
-      gear.href = `../admin/editor.html${location.search}`;
-      gear.setAttribute("aria-label", "Редактор колёс");
-      gear.insertAdjacentHTML("beforebegin", '<span class="sp"></span>');
-      intro(gsap.from(gear, { scale: 0, rotation: -90, duration: D.long1, ease: E.pop }));
+      localStorage.setItem(OWNER, "1");
+      showGear(true);
     },
-    () => {},
+    () => {
+      localStorage.setItem(OWNER, "0");
+      gear?.replaceWith();
+      gear = null;
+    },
   );
+}
 const photo = user?.photo_url;
 if (photo) $(".pf-av .ph", app).style.backgroundImage = `url("${photo}")`;
 else {
@@ -224,6 +238,7 @@ const end = $("#more"),
 more.observe(end);
 history(true);
 
+ready(); // the loading screen of the design system stood until the page was built
 intro(
   gsap
     .timeline()

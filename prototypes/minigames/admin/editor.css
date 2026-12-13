@@ -75,13 +75,16 @@
   min-width: 52px;
 }
 .ed-ph {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: var(--sp-5) var(--sp-8);
+  gap: var(--sp-8);
+}
+.ed-ph .ed-pct {
+  height: 40px; /* the head line is as tall as the picture and the buttons */
 }
 .ed-ph .mtr {
-  grid-column: 1 / -1;
+  flex: 1;
+  min-width: 0;
 }
 .ed-fields {
   display: grid;
@@ -92,13 +95,15 @@
   grid-column: 1 / -1; /* a lone last field takes the whole line */
 }
 .ed-kind {
-  margin-bottom: var(--sp-8);
+  margin-bottom: var(--sp-4);
 }
-.ed-name {
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.ed-flow {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr); /* the fields of a prize stand in one line: two or three */
+}
+.ed-flow > :last-child:nth-child(odd) {
+  grid-column: auto;
 }
 .ed-dock {
   position: sticky;
@@ -128,7 +133,4 @@
 }
 .ed-sec > .ed-hd + .ed-count {
   margin-top: calc(var(--sp-8) * -1);
-}
-.ed-ph .ed-pct {
-  min-width: 0;
 }

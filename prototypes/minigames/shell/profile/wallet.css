@@ -21,6 +21,11 @@
 .pf-top {
   height: 58px;
 }
+.pf-top .gslot {
+  flex: none;
+  width: 44px; /* the owner's gear has its place from the first paint, so nothing moves when it appears */
+  height: 44px;
+}
 .pf-rib {
   pointer-events: none; /* the cloth is wide and lies over the back button: taps pass through it */
   position: absolute;

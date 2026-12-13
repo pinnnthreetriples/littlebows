@@ -4,17 +4,19 @@
 // with a retry (net/down.js), the same as on every page.
 import { api } from "./api.js";
 import { needed } from "../net/down.js";
+import { ready } from "../ds/ready.js";
 
+// both answers are asked for at once (not one after the other), and the screen's own code (sprite letters, the fonts, the ribbon) is fetched
+// meanwhile: nothing waits for what the other part is waiting for
 async function load() {
   try {
-    const room = await api("GET", "/api/admin/room");
-    return { room, editor: await api("GET", "/api/admin/editor") };
+    const [room, editor] = await Promise.all([api("GET", "/api/admin/room"), api("GET", "/api/admin/editor")]);
+    return { room, editor };
   } catch (e) {
     if (e.status === 401 || e.status === 403) return null;
     throw e;
   }
 }
-const data = await needed(load);
-// loaded only now: its parts (sprite letters, the ribbon) are not needed while the loading or «no connection» screen stands
-const { start } = await import("./screen.js");
+const [data, { start }] = await Promise.all([needed(load), import("./screen.js")]);
 start(data);
+ready(700); // the loading screen of the design system stood until the first rows were built; the pictures get 0.7 s more, not all of them

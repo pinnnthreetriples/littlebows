@@ -26,7 +26,7 @@ export function wireClose(w, s, onClose, opener, remove, onLeave) {
     b.addEventListener("click", () => {
       if (closing) return;
       closing = true;
-      const open = opener && b.dataset.a === "ОТКРЫТЬ" && !REDUCED;
+      const open = opener && b.dataset.a === "ОТКРЫТЬ";
       if (!open) {
         el.classList.add("out");
         onLeave?.(b.dataset.a);

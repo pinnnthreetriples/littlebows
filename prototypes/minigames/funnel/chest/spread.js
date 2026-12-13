@@ -219,7 +219,7 @@ export function spread({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, r
     acts.replaceChildren(b);
     acts.classList.remove("wait");
     lamp(b, star ? "К ЗВЁЗДАМ" : "К КОЛЕСУ", { idle: true, size: 17 });
-    b.onclick = () => (UP.location.href = new URL(star ? "../index.html?set=star" : HOMEW, location.href).href);
+    b.onclick = () => UP.location.replace(new URL(star ? "../index.html?set=star" : HOMEW, location.href).href);
     intro(motion.riseIn(b, { y: 40, duration: D.long3 }));
     sfx.win(2);
     if (LIVE) pieces(20, "fx_star", 1, x, FOC.y - DY);

@@ -1,6 +1,9 @@
 // What the window says for each prize: title, value, lines and buttons, in the same words as the app's win modal today.
 // Texts are plain DOM here (the app will pass them through T()).
 
+/** Is this button of a win window the «spin once more» one (КРУТИТЬ ЕЩЁ, ЕЩЁ ЗА n, ДАЛЬШЕ)? Only that button may start the next spin. */
+export const again = (label) => label === "КРУТИТЬ ЕЩЁ" || label === "ДАЛЬШЕ" || /^ЕЩЁ ЗА /.test(label ?? "");
+
 const RARITY = ["Обычный", "Редкий", "Эпический", "Легендарный"];
 const TONE = ["common", "rare", "epic", "legend"];
 export function content(res) {

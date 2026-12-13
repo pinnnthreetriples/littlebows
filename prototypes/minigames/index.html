@@ -4,13 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>LittleBows</title>
+    <script>
+      // before any stylesheet: the game's dark from the first paint (the wheel inside the home screen has the home screen's backdrop)
+      if (new URLSearchParams(location.search).has("home")) document.documentElement.classList.add("home", "emb");
+      else document.documentElement.style.background = "rgb(84 16 122)";
+    </script>
     <link rel="stylesheet" href="ds/tokens.css" />
     <link rel="stylesheet" href="ds/motion.css" />
     <link rel="stylesheet" href="ds/components.css" />
     <link rel="stylesheet" href="wheel.css" />
-    <script>
-      if (new URLSearchParams(location.search).has("home")) document.documentElement.classList.add("home", "emb");
-    </script>
     <script>
       if (new URLSearchParams(location.search).get("set") === "star") document.documentElement.classList.add("star");
     </script>

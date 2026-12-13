@@ -3,8 +3,9 @@
 // the buttons are components of the design system; this file only says what is in them and what a change calls.
 import { D, E } from "../ds/tokens.js";
 import { pic } from "../ds/webp.js";
-import { gsap, $, put, small, intro } from "../funnel/kit.js";
+import { gsap, $, put, small, intro, toast } from "../funnel/kit.js";
 import { numberField, segmented, iconBtn, meter } from "../ds/fields.js";
+import { ask } from "./confirm.js";
 import { api, wording } from "./api.js";
 import { pct } from "./fmt.js";
 
@@ -30,16 +31,17 @@ export function buildWheel(first) {
     ),
     list = $(".ed-list", root),
     note = $(".say", root),
-    rows = new Map();
+    rows = new Map(),
+    gone = ask({ title: "УБРАТЬ ПРИЗ?", no: "ОТМЕНА", yes: "УБРАТЬ" });
   let pool = first;
   put($(".ed-hd", root), "ПРИЗЫ КОЛЕСА", "gold", 16);
 
   function makeRow(p) {
     const root = el(
       "article",
-      "lrow pnl",
-      `<span class="lrow-lead lrow-pic"><img alt=""></span><div class="lrow-head ed-ph"><p class="cap2 ed-name"></p><span class="ed-pct"></span></div>
-<div class="lrow-end"></div><div class="lrow-body"><div class="ed-kind"></div><div class="ed-fields"></div></div><p class="lrow-foot say err" hidden></p>`,
+      "lrow cmp pnl",
+      `<span class="lrow-lead lrow-pic"><img alt=""></span><div class="lrow-head ed-ph"><span class="ed-pct"></span></div>
+<div class="lrow-end"></div><div class="lrow-body"><div class="ed-kind"></div><div class="ed-fields ed-flow"></div></div><p class="lrow-foot say err" hidden></p>`,
     );
     const r = { el: root, p, m: meter(0), kind: "", foot: $(".lrow-foot", root), fields: $(".ed-fields", root) };
     const clear = () => {
@@ -49,12 +51,14 @@ export function buildWheel(first) {
     };
     r.seg = segmented({
       aria: "Что выпадает",
+      compact: true,
       value: kindOf(p),
       options: Object.entries(KIND).map(([id, k]) => ({ id, label: k.label, icon: k.icon })),
       onChange: (k) => commit(r, patchFor(k, KIND[k].def)),
     });
     r.weight = numberField({
       label: "ВЕС",
+      compact: true,
       min: 1,
       max: 100,
       aria: "Вес приза",
@@ -63,6 +67,7 @@ export function buildWheel(first) {
     });
     r.paid = numberField({
       label: "ПЛАТНЫЙ ВЕС",
+      compact: true,
       min: 0,
       max: 100,
       aria: "Вес приза за купленную попытку",
@@ -77,7 +82,7 @@ export function buildWheel(first) {
     r.rm = iconBtn("rm", { sm: true, label: "Убрать приз" });
     r.up.addEventListener("click", () => move(r, "up"));
     r.down.addEventListener("click", () => move(r, "down"));
-    r.rm.addEventListener("click", () => send(r, () => api("DELETE", `${PRIZES}/${r.p.id}`)));
+    r.rm.addEventListener("click", () => gone.show("Приз пропадёт с колеса.", () => send(r, () => api("DELETE", `${PRIZES}/${r.p.id}`))));
     $(".ed-ph", root).append(r.m);
     $(".lrow-end", root).append(r.up, r.down, r.rm);
     $(".ed-kind", root).append(r.seg.el);
@@ -99,7 +104,7 @@ export function buildWheel(first) {
     const p = r.p,
       k = kindOf(p);
     $("img", r.el).src = pic(A, KIND[k].icon);
-    $(".ed-name", r.el).textContent = p.title || "ШАНС";
+    r.el.setAttribute("aria-label", p.title || "Приз колеса");
     r.seg.set(k);
     if (r.kind !== k) {
       r.amount?.el.remove();
@@ -108,7 +113,7 @@ export function buildWheel(first) {
           ? null
           : numberField({
               label: KIND[k].noun,
-              hint: `1–${KIND[k].max}`,
+              compact: true,
               min: 1,
               max: KIND[k].max,
               aria: KIND[k].label,
@@ -174,19 +179,26 @@ export function buildWheel(first) {
     return fresh;
   }
 
-  // a change of one row: the row waits, and on a refusal goes back to what the server has and says why
+  // a change of one row: the row waits (its busy state stands for at least BUSY_MIN, so a quick answer is still seen), a word says it is saved,
+  // and on a refusal the row goes back to what the server has and says why
+  const BUSY_MIN = 300;
   async function send(r, call) {
+    const t0 = performance.now();
     r.busy(true);
     r.foot.hidden = true;
+    let ok = false;
     try {
       apply((await call()).pool);
+      ok = true;
     } catch (e) {
       paint(r);
       update();
       r.fail(wording(e));
     } finally {
+      await new Promise((go) => setTimeout(go, Math.max(0, BUSY_MIN - (performance.now() - t0))));
       r.busy(false);
     }
+    if (ok) toast("Сохранено");
   }
   const commit = (r, patch) => send(r, () => api("PATCH", `${PRIZES}/${r.p.id}`, patch));
   async function move(r, direction) {

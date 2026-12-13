@@ -126,7 +126,7 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
   const marks = (c, v) => gsap.set([$(".fst", c), $(".fok", c)], { opacity: (k) => clamp(k ? v : -v), scale: 1, rotation: 0 });
   function grab(e) {
     const c = e.currentTarget;
-    if (busy || c !== cds[order[0]]) return;
+    if (ended || busy || c !== cds[order[0]]) return;
     const x0 = e.clientX,
       y0 = e.clientY,
       home = lvl(0);
@@ -154,7 +154,7 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
   // THE CHOICE. Sold: the stamp slams onto the card, it goes grey. Kept: the card swells, turns edge-on and comes back lit
   // with its tick. Then it is thrown in an arc onto its pile while the next card steps forward.
   function decide(v) {
-    if (busy || !order.length || (v === "g" && !canKeep())) return;
+    if (ended || busy || !order.length || (v === "g" && !canKeep())) return;
     busy = true;
     acts.classList.add("wait");
     if (idle) idle.kill();

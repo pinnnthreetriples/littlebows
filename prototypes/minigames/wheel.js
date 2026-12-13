@@ -15,6 +15,7 @@ import { dev } from "./net/mode.js";
 import { chestDrop, opener, lead } from "./wheel/chest.js";
 import { setupTapHint, setupSwipe, loadHands } from "./wheel/hints.js";
 import { setupInput } from "./wheel/input.js";
+import { control } from "./wheel/guard.js";
 import { tick } from "./wheel/tick.js";
 import "./wheel/night.js";
 
@@ -22,13 +23,13 @@ setupInput();
 setBtn("КРУТИТЬ", "idle");
 setupTapHint();
 setupBar();
-btn.addEventListener("click", () => spin(randomPrize()));
+control(btn, () => spin(randomPrize()));
 // THE START BUTTON lives in the middle of the wheel: a green glass dome with its own word, light sweep and breathing.
 // The long bar below is no longer the start: it comes up only for the spin, as the tap-to-boost meter.
 hud();
 pressable(go, { weight: "medium" });
 setupSwipe();
-go.addEventListener("click", () => {
+control(go, () => {
   if (go.classList.contains("out")) return;
   sparks(CX, CY0, 10, 0.7);
   spin(randomPrize());

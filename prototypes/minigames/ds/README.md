@@ -2,13 +2,13 @@
 
 Everything a game screen is made of lives here, on five shelves. A shelf takes only from the shelves below it.
 
-| Shelf | What | Where |
-|---|---|---|
-| 5. Screens | Layout and the order of events. No colour, no time, no drawing of its own. | `wheel.js` + `wheel/`, `win.js` + `win/`, `funnel/` |
+| Shelf         | What                                                                                                                                                                                         | Where                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 5. Screens    | Layout and the order of events. No colour, no time, no drawing of its own.                                                                                                                   | `wheel.js` + `wheel/`, `win.js` + `win/`, `funnel/`                                                        |
 | 4. Components | Lamp button, small buttons, bar, sheet, top bar, ribbon, materials, the page ground (`backdrop`), the «no connection» screen (`netdown`), prizes in parts, sprite text. Each has its states. | `ds/components/*.css`, builders in `funnel/kit.js`, `ds/fx.js`, `ds/ribbon.js`, `ds/rigs.js`, `ds/text.js` |
-| 3. Parts | Particles, sound, haptics, the press behaviour. | `ds/particles.js`, `ds/dom-burst.js`, `ds/fx.js` |
-| 2. Motion | Named effects, shared keyframes, the strength of the big shows. | `ds/motion.js`, `ds/motion.css`, `ds/shows.js` |
-| 1. Tokens | Every colour, time, curve and layer. | `ds/tokens.css` (read by scripts through `ds/tokens.js`), `ds/env.js` |
+| 3. Parts      | Particles, sound, haptics, the press behaviour.                                                                                                                                              | `ds/particles.js`, `ds/dom-burst.js`, `ds/fx.js`                                                           |
+| 2. Motion     | Named effects, shared keyframes, the strength of the big shows.                                                                                                                              | `ds/motion.js`, `ds/motion.css`, `ds/shows.js`                                                             |
+| 1. Tokens     | Every colour, time, curve and layer.                                                                                                                                                         | `ds/tokens.css` (read by scripts through `ds/tokens.js`), `ds/env.js`                                      |
 
 See it all live: open `ds/styleguide.html`. Check that the rules hold: `python ds/check.py`.
 
@@ -36,10 +36,10 @@ See it all live: open `ds/styleguide.html`. Check that the rules hold: `python d
   used only once stays beside its rule (counted per file in `RAW_SHADOWS` of `ds/check.py`; the count only goes down). Two shadows that
   differ by 0.05 of alpha are not always the same look: `--sh-drop-lg` (.6) and `--sh-drop-lamp` (.55) stay apart because a glow is
   cast from the shadow before it, and the difference shows on the edge.
-- **Layers** — every `z-index` outside `ds/` is a `--z-*` token (or `auto`). Two scales: the *local* steps that order the parts of one
+- **Layers** — every `z-index` outside `ds/` is a `--z-*` token (or `auto`). Two scales: the _local_ steps that order the parts of one
   thing — `--z-under` (-1, behind its parent's content), `--z-base` (0), `--z-raise` (1, just above a neighbour), `--z-card` (2, a card or a
   label over its panel), `--z-bar` (3, a bar or capsule over cards), `--z-float` (4), `--z-top` (5), `--z-peak` (6), `--z-crown` (7) — and the
-  *page* layers, in this order: `--z-dim` (10), `--z-sheet`, `--z-screen`, `--z-screen-ui`, `--z-overlay`, `--z-flight`, `--z-popup`,
+  _page_ layers, in this order: `--z-dim` (10), `--z-sheet`, `--z-screen`, `--z-screen-ui`, `--z-overlay`, `--z-flight`, `--z-popup`,
   `--z-toast`, `--z-flash` (60). Inside `ds/` a component may still write a plain 0…9. Raw z-index that is left sits in `RAW_Z` of the guard.
 - **Space** — `--sp-1 … --sp-8`, `--sp-10`, `--sp-12`, `--sp-14`, `--sp-16`, `--sp-26`: the gaps, paddings and margins in use, named by
   their pixels. A `gap` / `padding` / `margin` value that equals a step takes it (`padding: var(--sp-5) var(--sp-12)`); a value without a step
@@ -90,6 +90,19 @@ the number only goes down.
 - **Build a new game** — take tokens, effects, particles and components from here; the game's own folder holds only its layout and
   its order of events. If the game needs a new movement that another game could use, it becomes a named effect first.
 
+## Pages: loading, history, the wheel's controls
+
+- **Loading screen** — `ds/components/page.css` paints it from the first frame (no markup, no pictures); `ready()` (`ds/ready.js`) takes it away
+  (`ready(cap)`: the pictures are waited for at most `cap` ms). A page that must wait for the server or for a scene before it has anything to
+  show says `data-ready="page"` on `<html>` and calls `ready()` itself (`funnel/kit.js` otherwise calls it as soon as the page has built itself).
+  `html.wait` brings the loader back over a page that is ready (the wheel waits with it for the chest page).
+- **No white flash** — every page of its own sets the dark ground on `<html>` before its stylesheets (guard rule 16); `ready()` lets it go.
+- **History** — a page that is finished (a played win, a sold deck, a visited room) is replaced, never left behind: leaving it uses
+  `location.replace`. A page the browser brings back from its memory (`pageshow` with `persisted`) is loaded again (`net/fresh.js`, imported by `net/live.js`).
+- **A spin starts only from a deliberate press** — `wheel/guard.js`: the press must have begun on the spin control, on a visible and settled page
+  (0.4 s after the loading screen goes), and only the «spin once more» button of a win window may queue the next spin (`again()` in `win/content.js`).
+- **A panel that shows nothing through** — `.pnl.solid` (the editor's save dock).
+
 ## The guard
 
 `python ds/check.py` fails when any of these is broken:
@@ -106,7 +119,8 @@ the number only goes down.
 10. a ds component selector redefined outside `ds/` (the few deliberate overrides are listed with their reason in `OVERRIDES`);
 11. a raw font size or radius, or a shadow used again that is not a `--sh-*` token;
 12. a `prefers-reduced-motion` block anywhere but `ds/motion.css`;
-13. a raw duration hidden in a custom property (`--d: 2.3s`).
+13. a raw duration hidden in a custom property (`--d: 2.3s`);
+14. a page of its own without the dark ground (`rgb(84 16 122)`, the value of `--violet-13`) on `<html>` before its stylesheets: an inline `style`, or a script above the links (the page in the wheel's frame stays see-through).
 
 Dead style rules are found by running the screens, not by reading: `_tools/covrun.sh` records which rules ever match in every
 state of every screen, `python dstool/prune.py "<files>" --show` lists the ones that never did. Run it after removing a feature.

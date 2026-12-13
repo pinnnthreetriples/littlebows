@@ -91,7 +91,7 @@ function shoot(s, box) {
 const HOME = `shell/v3.html${SECRET ? "?secret=1" : ""}`;
 const leave = () => {
   if (OURS) NIGHT ? parent.postMessage({ type: "room-exit" }, location.origin) : parent.history.back();
-  else location.href = Q.get("from") === "home" ? HOME : NIGHT ? "index.html?secret=1" : HOME;
+  else location.replace(Q.get("from") === "home" ? HOME : NIGHT ? "index.html?secret=1" : HOME); // replaces the room: back from the wheel never lands in it again
 };
 /** No key for a spin: a sheet says where keys come from and leads back to the wheel. */
 export const noKeys = () => showNoKeys(NOKEYS);

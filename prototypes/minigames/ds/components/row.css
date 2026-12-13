@@ -72,3 +72,12 @@
 .lrow.off {
   opacity: 0.6;
 }
+/* COMPACT (.lrow.cmp): a thinner edge and tighter gaps; the round buttons at the end keep their 44 px touch box but lend 2 px of it to the gap,
+   so the head line is 40 px tall. Three lines (head, a choice, fields) make a row of about 170 px. */
+.lrow.cmp {
+  --pnl-w: 12px;
+  gap: var(--sp-4) var(--sp-8); /* the empty foot line is a row of the grid too, and its gap counts */
+}
+.lrow.cmp .lrow-end .ib {
+  margin-block: calc(var(--sp-2) * -1);
+}

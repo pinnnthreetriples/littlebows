@@ -26,6 +26,11 @@
 .shadow {
   filter: var(--sh-drop-cap);
 }
+/* a panel that lets nothing show through (the sticky dock over the rows): the art of the panel is see-through, this lays its ground under it */
+.pnl.solid {
+  background: rgb(var(--ink-5));
+  background-clip: padding-box;
+}
 .cap > i.sheen {
   position: absolute;
   inset: calc(var(--h) / -2 + 5px) calc(var(--h) / -2 + 8px);

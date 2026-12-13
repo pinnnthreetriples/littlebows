@@ -11,6 +11,7 @@ import { late } from "./art.js";
 import { setBtn } from "./bar.js";
 import { prizeRes } from "./wallet.js";
 import { chestDrop, opener, lead, leads } from "./chest.js";
+import { again } from "../win/content.js";
 
 // `again` starts the next spin (wheel/spin.js hands its own `spin` over, so the two files do not import each other)
 let startSpin = null;
@@ -86,7 +87,7 @@ function back(p, act) {
 // for its words and its prize to leave); the window's end calls it again and it does nothing then
 function leave(p, act) {
   if (leads(p) || S.phase === "return") return;
-  if (act) S.queued = randomPrize(); // the second button of the tries window: the next spin starts as soon as the wheel is back
+  if (again(act)) S.queued = randomPrize(); // the window's «spin once more» button: the next spin starts as soon as the wheel is back; no other button spins
   gsap.killTweensOf(S, "glow");
   S.mode = "idle";
   S.phase = "return";

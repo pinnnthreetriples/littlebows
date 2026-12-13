@@ -15,6 +15,7 @@ Exit code 1 when a rule is broken. Rules (the reason for each is in ds/README.md
   12 prefers-reduced-motion appears once, in ds/motion.css
   13 no raw duration hidden in a custom property
   14 one ribbon: the cloth, its art and the place of its title live in ds/ribbon.js + ds/components/ribbon.css only
+  16 no white flash: a page of its own paints the game's dark (rgb of --violet-13) from its first paint, before its stylesheets have come
   15 no copy of a ds component on the wheel page: its art (capsule, back button, glass, panel) is drawn by ds/components only
 """
 import glob, io, os, re, sys
@@ -120,6 +121,13 @@ for f in pages:
     if re.search(r"<style[\s>]", s): err(6, f, 1, "inline <style>")
     if re.search(r"<script type=\"module\">\s*\S", s): err(6, f, 1, "inline module script")
     if "tokens.css\"" not in s and re.search(r"<script type=\"module\"", s): err(6, f, 1, "ds/tokens.css is not linked")
+# rule 16: a page that is a screen of its own says its dark ground itself (an inline style, or a script that runs before the stylesheets), so
+# nothing white shows while the stylesheets load; the frames that lie over another page (a sheet) and the style guide are not such screens
+DARK = "rgb(" + re.search(r"--violet-13:\s*(\d+ \d+ \d+)", tokens).group(1) + ")"
+for f in pages:
+    s = read(f)
+    if f.startswith(("funnel/almost", "funnel/nokeys", "ds/")) or "tokens.css\"" not in s: continue
+    if DARK not in s: err(16, f, 1, "no dark ground before the stylesheets: put " + DARK + " on <html> (a style attribute, or a script above the links)")
 for f in glob.glob("**/*", recursive=True):
     f = f.replace("\\", "/")
     if ".bak" in f or re.search(r"(^|/)_heat|copy|\(\d\)", f): err(7, f, 1, "backup or copy in the project")

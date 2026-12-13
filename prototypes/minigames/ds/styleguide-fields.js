@@ -37,6 +37,16 @@ export function editorParts({ row, cell }) {
   demo("ВЕС", (f) => f.off(true), "выключено");
   demo("ВЕС", (f) => f.busy(true), "ждёт сервер");
   lit.input.focus({ preventScroll: true });
+  // the compact number field: three side by side in a row
+  const cmpRow = row("Поле с числом, компактное (compact): лунка 44 px без − и +, подпись внутри; три в ряд на 360 px", "sg-fields");
+  const trio = el("div", "sg-trio");
+  for (const [l, v] of [
+    ["ПОПЫТОК", 1],
+    ["ВЕС", 20],
+    ["ПЛАТНЫЙ ВЕС", 0],
+  ])
+    trio.append(numberField({ label: l, min: 0, max: 100, value: v, aria: l, compact: true }).el);
+  cmpRow.appendChild(cell(trio, ".fld.cmp ×3"));
 
   // the segmented choice
   const segs = row("Выбор одного из двух–четырёх: обычный, из двух, выключен, ждёт сервер", "sg-fields");
@@ -47,6 +57,7 @@ export function editorParts({ row, cell }) {
   const sBusy = mk(KINDS, "videos");
   sBusy.busy(true);
   segs.append(cell(sOff.el, "выключен"), cell(sBusy.el, "ждёт сервер"));
+  segs.append(cell(segmented({ options: KINDS, value: "tries", aria: "Выбор", compact: true }).el, "компактный (.seg.cmp): 40 px, поле нажатия 44"));
 
   // tabs
   const tb = row("Вкладки: открытая — золотое желе, закрытая — фиолетовая капсула", "sg-fields");
@@ -123,6 +134,17 @@ export function editorParts({ row, cell }) {
     if (say) r.querySelector(".say").textContent = say;
     rows.appendChild(cell(r, label));
   }
+  const cmp = el(
+    "article",
+    "lrow cmp pnl",
+    `<span class="lrow-lead lrow-n">3</span><div class="lrow-head"><div class="sg-chance"></div></div><div class="lrow-end"></div><div class="lrow-body sg-trio"></div>`,
+  );
+  cmp.querySelector(".sg-chance").append(meter(0.4));
+  cmp.querySelector(".lrow-end").append(iconBtn("up", { sm: true, label: "x" }), iconBtn("rm", { sm: true, label: "x" }));
+  cmp
+    .querySelector(".lrow-body")
+    .append(...["ВЕС", "ПЛАТНЫЙ ВЕС"].map((l) => numberField({ label: l, min: 0, max: 100, value: 10, aria: l, compact: true }).el));
+  rows.appendChild(cell(cmp, "компактная (.lrow.cmp): головная строка 40 px, одна строка полей"));
   const lines = row("Строка-сообщение: .say и .say.err (в шторке тот же красный — .sheet .err)");
   lines.append(cell(el("p", "say", "Сохранено на сервере"), ".say"), cell(el("p", "say err", "Слишком щедрое колесо"), ".say.err"));
   const lamps = row("Кнопка-лампа ждёт сервер (.cta.off.wait): подпись дышит");

@@ -2,8 +2,9 @@
 // star packs, sees the chance of every sector and the average win of a key, and saves everything at once (PUT /api/admin/room).
 // Nothing here has a look of its own: rows, fields, chips, the meter and the buttons are components of the design system.
 import { D, E } from "../ds/tokens.js";
-import { gsap, $, put, small, lamp, toast, intro } from "../funnel/kit.js";
+import { gsap, $, put, small, lamp, toast, TOAST_RISE, intro } from "../funnel/kit.js";
 import { numberField, iconBtn, meter, chip } from "../ds/fields.js";
+import { ask } from "./confirm.js";
 import { api, wording } from "./api.js";
 import { pct, one } from "./fmt.js";
 
@@ -18,11 +19,12 @@ export function buildRoom(state) {
     `<div class="ed-hd"></div><p class="sub ed-count"></p><div class="ed-list"></div><div class="ed-add"></div>
 <section class="pnl shadow ed-card"><div class="ed-hd"></div><div class="ed-price"></div></section>
 <section class="pnl shadow ed-card"><div class="ed-hd"></div><div class="chips"></div><div class="ed-addrow"></div></section>
-<section class="pnl shadow ed-dock"><p class="sub ed-avg"></p><p class="say err" role="alert" hidden></p><button class="cta ed-save"></button></section>`,
+<section class="pnl solid shadow ed-dock"><p class="sub ed-avg"></p><p class="say err" role="alert" hidden></p><button class="cta ed-save"></button></section>`,
   );
   const list = $(".ed-list", root),
     note = $(".say", root),
-    save = $(".ed-save", root);
+    save = $(".ed-save", root),
+    dock = $(".ed-dock", root);
   const [h0, h1, h2] = root.querySelectorAll(".ed-hd");
   put(h0, "СЕКТОРЫ КОМНАТЫ", "gold", 16);
   put(h1, "ВРАЩЕНИЕ", "gold", 16);
@@ -31,13 +33,14 @@ export function buildRoom(state) {
     saving = false,
     ready = false,
     packs = [...state.packs];
-  const rows = [];
+  const rows = [],
+    cut = ask({ title: "УБРАТЬ СЕКТОР?", no: "ОТМЕНА", yes: "УБРАТЬ" });
 
   // ---- the sectors ----------------------------------------------------------------------------------------------------
   function makeRow(s) {
     const row = el(
       "article",
-      "lrow pnl",
+      "lrow cmp pnl",
       `<span class="lrow-lead lrow-n"></span><div class="lrow-head ed-chance"><span class="ed-pct"></span></div><div class="lrow-end"></div>
 <div class="lrow-body ed-fields"></div>`,
     );
@@ -54,7 +57,12 @@ export function buildRoom(state) {
     });
     r.weight = numberField({ label: "ВЕС", min: 0, max: L.weight_max, value: s.weight, aria: "Вес сектора", onInput });
     r.rm = iconBtn("rm", { label: "Убрать сектор" });
-    r.rm.addEventListener("click", () => remove(r));
+    r.rm.addEventListener("click", () => {
+      const n = r.stars.get();
+      if (n)
+        cut.show(`В секторе ${n} звёзд. Убрать его?`, () => remove(r)); // an empty sector goes without asking
+      else remove(r);
+    });
     $(".ed-chance", row).prepend(r.m);
     $(".lrow-end", row).append(r.rm);
     $(".ed-fields", row).append(r.stars.el, r.weight.el);
@@ -167,6 +175,8 @@ export function buildRoom(state) {
     try {
       const r = await api("PUT", "/api/admin/room", body);
       applyServer(r);
+      // the toast stands 8 px above the dock wherever the dock is now (floating at the bottom, or in the flow at the end of the page)
+      document.body.style.setProperty("--toast-lift", `${innerHeight - dock.getBoundingClientRect().top + 8 - 24 - TOAST_RISE}px`);
       toast("Сохранено");
     } catch (e) {
       note.textContent = wording(e);

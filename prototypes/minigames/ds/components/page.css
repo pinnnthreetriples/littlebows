@@ -141,8 +141,9 @@ html::after {
   mask: conic-gradient(from -18deg, rgb(var(--black)) 0 10%, rgb(var(--black) / 0.36) 55% 100%);
   animation: spin var(--t-loop1) steps(10) infinite reverse;
 }
-html.ready::before,
-html.ready::after {
+/* .wait brings the loading screen back over a page that is ready (the wheel waits for the chest page) */
+html.ready:not(.wait)::before,
+html.ready:not(.wait)::after {
   opacity: 0;
   visibility: hidden;
 }

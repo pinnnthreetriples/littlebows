@@ -59,5 +59,7 @@ export function setupBuy({ S, state, closeSheet, toast, bump }) {
   if (ON && STATE.tries.methods) {
     if (!STATE.tries.methods.includes("stars")) $("#payStars").style.display = "none";
     if (!STATE.tries.methods.includes("cryptobot")) $("#payCrypto").style.display = "none";
+    // no way to pay at all: one calm line stands where the buttons were
+    $("#shopNone").hidden = STATE.tries.methods.length > 0;
   }
 }

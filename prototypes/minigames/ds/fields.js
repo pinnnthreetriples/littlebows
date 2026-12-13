@@ -20,13 +20,24 @@ export function iconBtn(kind, { gold = false, sm = false, label = "" } = {}) {
   return b;
 }
 
-/** The number field. { label, hint, min, max, value, placeholder, aria, onInput(n|null, err), onCommit(n) }.
+/** The number field. { label, hint, min, max, value, placeholder, aria, compact, onInput(n|null, err), onCommit(n) }.
  * onInput runs on every keystroke and step with the number (null when the field is empty or wrong) and the reason; onCommit when the
  * value is settled (the field loses focus, Enter, or a step 0.45 s after the last tap) and is valid. Returns { el, input, get, set, fail, setHint, busy, off }. */
-export function numberField({ label, hint = "", min = 0, max = 100, value = null, placeholder = "0", aria = label, onInput, onCommit }) {
+export function numberField({
+  label,
+  hint = "",
+  min = 0,
+  max = 100,
+  value = null,
+  placeholder = "0",
+  aria = label,
+  compact = false,
+  onInput,
+  onCommit,
+}) {
   const root = el(
     "div",
-    "fld",
+    compact ? "fld cmp" : "fld",
     `<span class="fld-l"><span class="cap2"></span><span class="fld-h"></span></span><span class="fld-box">` +
       `<button type="button" class="fld-b dec" aria-label="Меньше"></button>` +
       `<input class="fld-in" type="number" inputmode="numeric" enterkeyhint="done" min="${min}" max="${max}" step="1" placeholder="${placeholder}">` +
@@ -64,6 +75,8 @@ export function numberField({ label, hint = "", min = 0, max = 100, value = null
   input.addEventListener("change", commit);
   input.addEventListener("blur", edit); // an empty field is scolded once the finger has left it
   input.addEventListener("keydown", (e) => e.key === "Enter" && input.blur());
+  // a number is never changed by scrolling: a wheel (or a trackpad) over the field lets it go, and the page scrolls on
+  input.addEventListener("wheel", () => input.blur(), { passive: true });
   // the steppers: a tap steps once, a hold repeats faster; the value is committed once the finger has rested
   let rest = 0,
     again = 0;
@@ -127,8 +140,8 @@ export function numberField({ label, hint = "", min = 0, max = 100, value = null
 }
 
 /** The segmented choice: options [{ id, label, icon }] (icon = the name of a picture in art/), the chosen id; onChange(id). */
-export function segmented({ options, value, aria, onChange }) {
-  const root = el("div", "seg");
+export function segmented({ options, value, aria, compact = false, onChange }) {
+  const root = el("div", compact ? "seg cmp" : "seg");
   root.setAttribute("role", "radiogroup");
   root.setAttribute("aria-label", aria);
   const paint = (id) => root.querySelectorAll(".seg-o").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.id === id)));

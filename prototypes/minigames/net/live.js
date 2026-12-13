@@ -3,6 +3,7 @@
 // connection" screen until it does (net/down.js). The demo (net/mode.js: ?demo, or localhost without a sign-in) keeps its demo numbers.
 import { TMA as tma, DEMO } from "./mode.js";
 import { needed } from "./down.js";
+import "./fresh.js"; // every page that plays is loaded again when the browser brings it back from its memory
 export { DEMO };
 
 /** One call to the server, with the player's sign-in; rejects with `status`/`code` when the server answers an error, without when it does not answer. */
@@ -102,7 +103,7 @@ export const choose = (playId, sell) => call("/api/play/choose", { play_id: play
 /** One spin of the star wheel, for a key. Resolves to { spin_id, prize_id, index, stars, keys, stars_balance }; no key: rejects with code "no_keys". */
 export const roomSpin = () => once("/api/room/spin", { request_id: uid() });
 /** A play that was left held (the page was closed in the middle of a deck) opens its deck again at `url`. */
-export const reopenDeck = (url) => ON && lastPlay().then((p) => p?.held && (location.href = url));
+export const reopenDeck = (url) => ON && lastPlay().then((p) => p?.held && location.replace(url));
 /** A word on the screen when the server would not answer: its own message, or that there is no connection. */
 export function say(e) {
   const n = document.createElement("div");
