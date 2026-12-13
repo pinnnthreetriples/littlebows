@@ -22,10 +22,37 @@ new MutationObserver(() => (homeMode = ROOT.contains("home"))).observe(document.
   attributeFilter: ["class"],
 });
 let drawnAt = -1,
-  fxDt = 0;
+  fxDt = 0,
+  fingerAt = -9, // S.t of the last finger on the stage (any press, or a move with a button down)
+  zAt = -9, // S.t when the camera last moved
+  zSeen = 0;
+for (const e of ["pointerdown", "pointermove"])
+  addEventListener(e, (ev) => (e === "pointerdown" || ev.buttons) && (fingerAt = S.t), { capture: true, passive: true });
+
+// Is the opened game's wheel standing still (nothing but the idle sway, the lamps and a firework)? Then 30 paintings a second show the same as 60.
+// Anything that moves fast says no at once: a spin or its landing and return, the camera or the pedestal still moving, the game's entrance,
+// a finger down or lifted less than 1.5 s ago, the win window, the heat of the turbo not yet cooled, the flash of a landing.
+const calm = () =>
+  !S.spinning &&
+  S.mode === "idle" &&
+  S.phase === "" &&
+  S.ped > 0.99 &&
+  S.flash < 0.01 &&
+  S.heat < 0.01 &&
+  !hand.drag &&
+  !hand.grab &&
+  !ROOT.contains("enter") &&
+  !win.open() &&
+  S.t - fingerAt > 1.5 &&
+  S.t - S.lastTap > 1.5 &&
+  S.t - zAt > 0.3;
 export function tick(time, deltaMs) {
   const dt = Math.min(0.05, deltaMs / 1000);
   S.t += dt;
+  if (S.z !== zSeen) {
+    zSeen = S.z;
+    zAt = S.t;
+  }
   swipeLoop();
   if (S.mode === "idle" && !REDUCED && !S.spinning && !hand.grab) {
     S.idleT += dt;
@@ -71,12 +98,12 @@ export function tick(time, deltaMs) {
     COVER.on = hid;
     ROOT.toggle("under", hid);
   }
-  // the canvases are painted at most 60 times a second (30 inside the home screen): on a 120 Hz screen every second frame only moves the state on
+  // the canvases are painted at most 60 times a second (30 inside the home screen and while the wheel stands still): on a 120 Hz screen every second frame only moves the state on
   // (the picture a 60 Hz phone shows, half the painting). The fx particles get the time of the frames they skipped.
   fxDt = hid ? 0 : fxDt + dt;
   hintLoop();
   goLoop();
-  const gap = homeMode ? 1 / 30 : 1 / 60;
+  const gap = homeMode || calm() ? 1 / 30 : 1 / 60;
   if (!hid && (time - drawnAt >= gap - 0.0025 || time < drawnAt)) {
     drawnAt = time - drawnAt > 2 * gap || time < drawnAt ? time : drawnAt + gap;
     drawFrame(step);

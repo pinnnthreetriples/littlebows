@@ -11,6 +11,7 @@ import { setupBuy } from "./buy.js";
 import { G, setupGame } from "./game.js";
 import { pic } from "../ds/webp.js";
 import { dev } from "../net/mode.js";
+import { restBusy } from "../ds/rest.js";
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
@@ -102,6 +103,15 @@ function nap() {
   asleep = on;
   for (const t of [...loops, ...dust]) if (t) on ? t.pause() : t.resume();
 }
+// not at rest while the game's entrance flies, or a sheet lies over the home (the wheel's frame says for itself what it is doing)
+restBusy(() => (G.in && !G.gone) || !!open || !!$("#almost"));
+// what is scrolled out of view does not animate: the two scale cards below the first screen get .away (the stylesheet pauses their loops)
+// while they are farther than 100px from the scroll area
+const away = new IntersectionObserver((list) => list.forEach((e) => e.target.classList.toggle("away", !e.isIntersecting)), {
+  root: $("#scroll"),
+  rootMargin: "100px",
+});
+$$(".more .mcard").forEach((c) => away.observe(c));
 tgAwake(nap, nap); // nap() re-reads napping() itself, so one function serves both directions
 tgBack(null); // a back button left over from the profile page is not wanted here
 tgInit(); // once: no swipe-down close during a spin, Telegram's bars in the page's dark
@@ -117,9 +127,16 @@ const secs = () => {
 // only ribbons that are on screen are redrawn: the two in the closed sheets cost nothing until their sheet opens
 const ribCv = $$("canvas[data-rib]"),
   ribSheet = ribCv.map((c) => c.closest(".sheet"));
+// the cloth is painted 30 times a second by the clock, not by the tick (a 120 Hz screen would still paint 60): the time of the skipped ticks is
+// added up and handed to the draw, so the cloth moves as fast as before
+let ribAcc = 0;
 gsap.ticker.add((time, delta) => {
   if (G.gone || document.hidden) return;
-  for (let k = 0; k < ribs.length; k++) if (!ribSheet[k] || ribSheet[k] === open) ribs[k].draw(delta / 1000);
+  ribAcc += delta;
+  if (ribAcc < 1000 / 30 - 2.5) return;
+  const dt = ribAcc / 1000;
+  ribAcc = 0;
+  for (let k = 0; k < ribs.length; k++) if (!ribSheet[k] || ribSheet[k] === open) ribs[k].draw(dt);
 });
 const ribTitle = (el, text, r = ribbonTitle(TX, text)) => (el.replaceChildren(r.el), r);
 const tHero = ribTitle($("#heroTtl"), "КОЛЕСО УДАЧИ");

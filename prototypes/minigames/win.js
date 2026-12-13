@@ -76,6 +76,7 @@ export function makeWin(stage, art, DPR, REDUCED, TDPR = DPR) {
   return {
     show,
     covers,
+    open: () => !!w.el,
     cover: (v) => {
       w.hidden = v;
     },

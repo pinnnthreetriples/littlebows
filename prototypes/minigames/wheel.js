@@ -18,6 +18,7 @@ import { setupInput } from "./wheel/input.js";
 import { control } from "./wheel/guard.js";
 import { tick } from "./wheel/tick.js";
 import { tgAwake } from "./net/tg.js";
+import { restBusy, sleepFor, wakeFor } from "./ds/rest.js";
 import "./wheel/night.js";
 
 setupInput();
@@ -38,9 +39,11 @@ control(go, () => {
 gsap.ticker.add(tick);
 // the app sent to the background: the clock stops
 tgAwake(
-  () => gsap.ticker.sleep(),
-  () => gsap.ticker.wake(),
+  () => sleepFor("away"),
+  () => wakeFor("away"),
 );
+// not at rest while the wheel spins, lands or returns, the win window is up, or a sheet lies over it (the chest page in its frame says its own)
+restBusy(() => S.spinning || S.mode !== "idle" || S.phase !== "" || win.open() || !!document.querySelector("#almost, #nokeys"));
 // the first picture is up: now the win window's pictures and the hand of the hints come
 ready().then(() => {
   late();

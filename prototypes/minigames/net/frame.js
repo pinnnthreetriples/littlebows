@@ -22,11 +22,23 @@ export function leaveTo(url) {
   setTimeout(() => UP.location.replace(to), 1200);
 }
 
+let paying = 0;
+/** A Stars invoice of this page is open in Telegram's sheet right now (the page is not at rest meanwhile: ds/rest.js). */
+export const payBusy = () => paying > 0;
+
 /** Opens a payment link inside Telegram. A Stars invoice (`invoice`) opens in Telegram's own sheet and resolves true when paid; any
  * other link (CryptoBot) opens as a Telegram link or a page and resolves false: it is paid out of our sight. */
 export function openPay(url, invoice = false) {
   const app = UP.Telegram?.WebApp ?? window.Telegram?.WebApp;
-  if (invoice && app?.openInvoice) return new Promise((ok) => app.openInvoice(url, (status) => ok(status === "paid")));
+  if (invoice && app?.openInvoice) {
+    paying++;
+    return new Promise((ok) =>
+      app.openInvoice(url, (status) => {
+        paying--;
+        ok(status === "paid");
+      }),
+    );
+  }
   if (/^https:\/\/t\.me\//.test(url) && app?.openTelegramLink) app.openTelegramLink(url);
   else if (app?.openLink) app.openLink(url);
   else (OURS ? UP : window).location.href = url;

@@ -8,6 +8,7 @@ import { layerBtn, pressable, sfx } from "../ds/fx.js";
 import { pic } from "../ds/webp.js";
 import { dev } from "../net/mode.js";
 import { OURS } from "../net/frame.js";
+import "../ds/rest.js";
 import { tgBack } from "../net/tg.js";
 export { sfx };
 export const gsap = window.gsap,
@@ -145,13 +146,19 @@ export function backdrop(app, n = 9) {
   }
 }
 // a ribbon is redrawn every frame only while it can be seen: one taken out of the page is dropped, one hidden (display, visibility,
-// opacity of it or of a parent) is skipped; whether it is seen is asked every 12th frame, so the check itself costs nothing
+// opacity of it or of a parent) is skipped; whether it is seen is asked every 12th painting, so the check itself costs nothing
 const ribs = [];
 let ribN = 0,
   ribMade = 0; // ribMade counts every ribbon ever made (phases and shine delays keep their old order)
 const seen = (el) => !el.checkVisibility || el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+// painted 30 times a second by the clock (not by the tick: a 120 Hz screen would still paint 60); the skipped time is added up and handed to the draw
+let ribAcc = 0;
 gsap.ticker.add((t, d) => {
-  const ask = ++ribN % 12 === 0;
+  ribAcc += d;
+  if (ribAcc < 1000 / 30 - 2.5) return;
+  const ask = ++ribN % 12 === 0,
+    dt = ribAcc / 1000;
+  ribAcc = 0;
   for (let i = ribs.length - 1; i >= 0; i--) {
     const r = ribs[i];
     if (!r.el.isConnected) {
@@ -159,7 +166,7 @@ gsap.ticker.add((t, d) => {
       continue;
     }
     if (ask || r.vis === undefined) r.vis = seen(r.el);
-    if (r.vis) r.draw(d / 1000);
+    if (r.vis) r.draw(dt);
   }
 });
 // ribbon(text, tone): the cloth ribbon with a title riding its wave. tone: "" red, common (rose), rare (blue), epic (violet), empty (grey)

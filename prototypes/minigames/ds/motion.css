@@ -189,6 +189,12 @@
     transform: scale(1.06, 0.94) rotate(3deg);
   }
 }
+/* The phone at rest (ds/rest.js): nobody has touched it for 40 s, every CSS loop stands still until the next touch. */
+html[data-rest] *,
+html[data-rest] *::before,
+html[data-rest] *::after {
+  animation-play-state: paused !important;
+}
 /* Reduced motion — the one switch for styles (scripts use REDUCED from ds/env.js). Every CSS animation stops and the thing
    stands in its resting look; transitions are instant. No component needs a rule of its own for this: this is the only
    prefers-reduced-motion block in the project (ds/check.py rule 12). What is not an animation is listed here too. */

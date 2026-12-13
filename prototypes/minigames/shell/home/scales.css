@@ -199,6 +199,15 @@ body:not(.ready) .more {
 .app.gone .comp .fb {
   visibility: hidden;
 }
+/* a card scrolled out of view stands still (home.js puts .away on it); it goes on from the same point when it comes back */
+.mcard.away,
+.mcard.away *,
+.mcard.away::before,
+.mcard.away::after,
+.mcard.away *::before,
+.mcard.away *::after {
+  animation-play-state: paused;
+}
 /* what is hidden under the game does not move either: every loop of the hidden parts (and of the glow behind the wheel) stands still
    until the way back takes .gone off. The sheets are not under .app, so they keep animating over the game. */
 .app.gone > :not(.hero),
