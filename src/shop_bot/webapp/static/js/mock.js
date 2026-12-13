@@ -198,10 +198,10 @@ function scenarioCall(method, path, b) {
   return { scenarios: scenariosJson() };
 }
 
-// The secret room's star wheel (services/games/room_editor.py): 8 sectors, the spin price is the
+// The secret room's star wheel (services/games/room_editor.py): 4 to 12 sectors, the spin price is the
 // try's price in Stars, the packs of stars.
 const ROOM = { sectors: [[100, 1], [0, 30], [5, 25], [20, 10], [2, 30], [30, 6], [10, 15], [50, 3]], packs: [50, 100, 250, 500] };
-const LIMITS = { stars_max: 100000, weight_max: 100000, price_max: 100000, pack_max: 10000, packs_max: 8 };
+const LIMITS = { sectors_min: 4, sectors_max: 12, stars_max: 100000, weight_max: 100000, price_max: 100000, pack_max: 10000, packs_max: 8 };
 const roomJson = () => {
   const total = ROOM.sectors.reduce((a, [, w]) => a + w, 0);
   const sectors = ROOM.sectors.map(([stars, weight], i) => ({ id: i + 1, stars, weight, chance: Math.round(weight * 10000 / total) / 100 }));
@@ -209,7 +209,7 @@ const roomJson = () => {
 };
 function roomCall(method, b) {
   if (method === 'GET') return roomJson();
-  if (!Array.isArray(b.sectors) || b.sectors.length !== 8) throw bad('У колеса комнаты ровно 8 секторов.');
+  if (!Array.isArray(b.sectors) || b.sectors.length < LIMITS.sectors_min || b.sectors.length > LIMITS.sectors_max) throw bad('У колеса комнаты от 4 до 12 секторов.');
   const sectors = b.sectors.map(x => [range(x.stars, 0, LIMITS.stars_max, 'Звёзды сектора'), range(x.weight, 0, LIMITS.weight_max, 'Вес сектора')]);
   if (!sectors.some(([, w]) => w > 0)) throw bad('Сумма весов должна быть больше 0, иначе ничего не выпадет.');
   const price = range(b.spin_price, 1, LIMITS.price_max, 'Цена прокрута');
