@@ -3,7 +3,7 @@
 //   home: top bar, winners ticker, the hero (halo, wheel, ribbon, ticket), the discount bar, the two game cards.
 //   game: burst glow and rays behind the wheel, the wheel at its game place, the КРУТИТЬ dome, the wallet capsules.
 import gsap from "gsap";
-import { Container, Graphics, RenderLayer, Sprite } from "pixi.js";
+import { Container, Graphics, RenderLayer, Sprite, Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { pushOverlay, popOverlay } from "../core/nav";
 import { app } from "../core/app";
@@ -11,7 +11,7 @@ import { onFrame } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, user } from "../core/telegram";
-import { acquire, preload, tex, upload } from "../core/assets";
+import { acquire, preload, release, tex, upload } from "../core/assets";
 import { ease, hex, palette, rgba, time } from "../design/tokens";
 import { iconOf, prizeOf } from "../design/catalog";
 import { halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
@@ -36,6 +36,7 @@ import { openAlmost, openNoKey, openOffer, openShop, openTopup } from "../screen
 import { go } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
+import { openChest } from "../games/chest/scene";
 import { HomeDoor } from "./room";
 import { toast } from "../ui/dom/toast";
 
@@ -930,6 +931,28 @@ class Home implements Scene {
     const act = await win.result;
     win.dispose();
     this.win = null;
+    // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys)
+    if (act === "open" && p.kind === "video") {
+      await acquire("chest", "chest");
+      // on the screen itself (not the 390 stage), laid out between the notch and the home bar; a night shade fills
+      // the strips outside that band
+      const L = this.L;
+      const shade = new Sprite(Texture.WHITE);
+      shade.tint = palette.night5;
+      shade.width = L.width;
+      shade.height = L.height;
+      const host = new Container({ label: "chestHost" });
+      host.y = L.safe.top;
+      this.root.addChild(shade, host);
+      gsap.from(shade, { alpha: 0, duration: 0.3 });
+      try {
+        await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom });
+      } finally {
+        host.destroy({ children: true });
+        shade.destroy();
+        release("chest", "chest");
+      }
+    }
     gsap.to(this.wheel.root, { alpha: 1, duration: 0.4 });
     gsap.to(this.under, { v: 1, duration: 0.4, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);

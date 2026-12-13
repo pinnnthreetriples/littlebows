@@ -1,0 +1,51 @@
+// Shared bits of the chest scene: the one text helper, the environment every part gets, small helpers.
+import type gsap from "gsap";
+import type { Container } from "pixi.js";
+import { t as tr, type Key } from "../../services/i18n";
+import type { ArtName } from "../../design/art";
+import type { Emitter } from "../../fx/particles";
+
+// Russian fallbacks keep the scene readable until docs/new-keys-chest.json is merged into src/i18n/.
+const FALLBACK: Record<string, string> = {
+  "chest.kept": "ОСТАВЛЕНО", "chest.count": "{n} ВИДЕО", "chest.tipTitle": "ПРОДАЙ ВИДЕО", "chest.tipBody": "получишь ключ за каждое видео",
+  "chest.netError": "Нет связи. Попробуй ещё раз",
+};
+/** One text by key: existing keys come from src/i18n, new ones from docs/new-keys-chest.json once merged. */
+export const tk = (k: string, v?: Record<string, string | number>): string => {
+  try {
+    return tr(k as Key, v);
+  } catch {
+    return (FALLBACK[k] ?? k).replace(/\{(\w+)\}/g, (_, n: string) => String(v?.[n] ?? ""));
+  }
+};
+
+export const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
+export const sleepMs = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+export interface Env {
+  /** layout stage: 390 wide, `h` tall, centre x = cx */
+  w: number; h: number; cx: number;
+  /** everything that follows the camera (rays, chest, cards) and a layer above it that does not */
+  world: Container; ui: Container;
+  /** particles above everything */
+  fx: Emitter;
+  /** runs `fn` inside the scene's gsap context, so its tweens die with the scene */
+  run: <T>(fn: () => T) => T;
+  ctx: gsap.Context;
+}
+
+/** A few pictures thrown from a point (old spray). */
+export function spray(env: Env, n: number, art: ArtName, x: number, y: number, power = 1): void {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = rnd(70, 220) * power * 3;
+    env.fx.add({ art, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 120, drag: 3.2, size: rnd(14, 30), life: rnd(0.7, 1.2), fade: 3, delay: Math.random() * 0.06 });
+  }
+}
+
+/** Stops every tween on an object and its children (a destroyed object must not be written to by a late tween). */
+export function killDeep(c: Container, g: typeof gsap): void {
+  g.killTweensOf(c);
+  g.killTweensOf(c.scale);
+  g.killTweensOf(c.position);
+  for (const k of c.children) killDeep(k as Container, g);
+}
