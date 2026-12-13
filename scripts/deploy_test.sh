@@ -63,6 +63,8 @@ if git rev-parse -q --verify "$PROTO:prototypes/minigames" >/dev/null; then
   # Only what a player's phone loads: reports, old design drafts, sound demos and the design
   # system's own tools stay in git.
   # Its files are cached for hours, so every version lives at its own address.
+  # A built game keeps its pictures in shared/<hash of their content>/ and asks for them as /shared/<hash>/...: that folder is lifted to
+  # the site's root, so its address survives a release and a phone that has the pictures does not fetch them again.
   ver=$(git rev-parse --short "$PROTO")
   skip="report redesign _tools .prettierignore .prettierrc.json snd-demo/snd snd-demo/samples.js snd-demo/*.html snd-demo/premium/*.md
     ds/styleguide* ds/check.py ds/README.md plan/index.html plan/dice.jpg plan/dice_compare.jpg
@@ -70,7 +72,8 @@ if git rev-parse -q --verify "$PROTO:prototypes/minigames" >/dev/null; then
   send refs/stand/proto "$PROTO:prototypes/minigames"
   ssh_ "set -f; rm -rf $static && mkdir -p $static/proto/$ver \
     && git --git-dir=$ROOT/repo.git archive refs/stand/proto . \$(printf ' :(exclude,glob)%s' $(echo $skip)) \
-    | tar xf - -C $static/proto/$ver"
+    | tar xf - -C $static/proto/$ver \
+    && if [ -d $static/proto/$ver/shared ]; then mv $static/proto/$ver/shared $static/shared; fi"
   home="location.replace(\"proto/$ver/shell/v3.html?secret=1\" + location.hash);"
   printf '<!doctype html>\n<meta charset="utf-8">\n<title>LittleBows</title>\n<script>%s</script>\n' "$home" \
     | ssh_ "cat > $static/index.html"
