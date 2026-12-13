@@ -82,17 +82,31 @@ async function spreadUpload(res: Record<string, unknown> | undefined, also: stri
   }
   for (const src of seen) {
     await nextFrame();
-    await capped(app.renderer.prepare.upload(src as never), 250);
+    putOnGpu(src);
   }
 }
 
 /** Uploads a built scene's textures before it is first shown. */
 export async function upload(root: Container): Promise<void> {
-  await capped(app.renderer.prepare.upload(root), 600);
+  const seen = new Set<TextureSource>();
+  const walk = (c: Container): void => {
+    const src = (c as { texture?: Texture }).texture?.source;
+    if (src) seen.add(src);
+    for (const k of c.children) walk(k as Container);
+  };
+  walk(root);
+  for (const src of seen) putOnGpu(src);
 }
-// Pixi's prepare runs on its own frame ticker, which a hidden page does not run: never wait for it longer than `ms`
-// (whatever is not up yet goes up with its first draw, as without prepare)
-const capped = (p: Promise<unknown>, ms: number): Promise<unknown> => Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
+// Pictures go to the GPU at once, here and now (not through Pixi's prepare queue: that one waits for its own frame
+// ticker, which a hidden page does not run, and could later touch a picture the scene had already destroyed).
+function putOnGpu(src: TextureSource): void {
+  if (src.destroyed) return;
+  try {
+    (app.renderer.texture as unknown as { initSource(s: TextureSource): void }).initSource(src);
+  } catch {
+    /* it goes up with its first draw instead */
+  }
+}
 export { spreadUpload };
 
 /** A texture by its alias (an atlas frame or a single picture); throws on a typo so a missing picture is loud. */
