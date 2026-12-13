@@ -2,7 +2,7 @@
 // code typed here.
 
 import { call, session } from "./api.js";
-import { proof, reason, setKey } from "./check.js";
+import { proof, reason, setKey, settled } from "./check.js";
 import { t } from "./i18n.js";
 import { hide, show } from "./motion.js";
 import * as snapshot from "./snapshot.js";
@@ -73,6 +73,13 @@ function byCode(shown) {
   other.dataset.t = shown ? "no_code" : "have_code";
   other.textContent = t(other.dataset.t);
   if (shown) $("code").focus();
+}
+
+// Settles once the server's hello is in and the «Я не робот» script it may start has loaded:
+// what can wait (the shop's moving picture) does not compete with the sign-in.
+export async function greeting() {
+  await greeted;
+  await settled();
 }
 
 export function showGate(message = "") {

@@ -66,16 +66,25 @@ function drawVideo(box, url) {
   box.append(video);
 }
 
+// Whether the server refused `url` (no picture at all, the plain emoji stays): then it is not
+// asked again as a video. Where the browser does not tell the status (Safari), it is.
+function refused(url) {
+  const entry = performance.getEntriesByName(url, "resource").at(-1);
+  return (entry?.responseStatus ?? 0) >= 400;
+}
+
 function drawImage(box, url) {
   const img = new Image(SIZE, SIZE);
   img.className = "pic";
   img.alt = "";
   img.draggable = false;
   img.decoding = "async";
+  img.loading = "lazy"; // a long chat's emoji far from sight are not fetched
   img.onload = () => shown(box);
   img.onerror = () => {
+    if (refused(img.src)) return gone(box, img);
     img.remove();
-    drawVideo(box, url); // a WEBM is no picture; a 404 fails there too
+    drawVideo(box, url); // a WEBM is no picture
   };
   img.src = url;
   if (img.complete && img.naturalWidth) shown(box); // already on the page: no fade

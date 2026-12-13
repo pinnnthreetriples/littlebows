@@ -42,7 +42,9 @@ def test_the_page_paints_the_still_avatar_and_animates_it_after_the_load() -> No
     swap = script[script.index("async function swap()") :]
     # decoded first, then swapped: nothing blinks
     assert swap.index("await picture.decode()") < swap.index('classList.add("ava-moving")')
-    assert "animateAvatar();" in (STATIC / "chat.js").read_text(encoding="utf-8")
+    # after the sign-in's own downloads: the server's hello and the «Я не робот» script
+    assert "animateAvatar(greeting());" in (STATIC / "chat.js").read_text(encoding="utf-8")
+    assert "await settled();" in (STATIC / "gate.js").read_text(encoding="utf-8")
 
 
 def _letters(unicode_range: str) -> set[str]:
