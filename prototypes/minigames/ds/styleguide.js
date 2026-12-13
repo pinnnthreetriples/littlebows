@@ -5,7 +5,7 @@ import { gsap, DPR } from "./env.js";
 import { motion, EFFECTS, curve } from "./motion.js";
 import * as fly from "./particles.js";
 import { GRADE, TURBO } from "./shows.js";
-import { rig, ribbon, lamp, small, qmark, bar, put } from "../funnel/kit.js";
+import { rig, ribbon, lamp, small, qmark, bar, put, topbar } from "../funnel/kit.js";
 
 const sg = document.getElementById("sg"),
   nav = document.getElementById("nav");
@@ -301,10 +301,12 @@ for (const sheet of document.styleSheets) {
     ["КРУТИТЬ", {}, "обычная"],
     ["КРУТИТЬ", { idle: true }, "зовёт нажать"],
     ["ПРОДАТЬ", { violet: true }, "второе действие"],
+    ["ОТКРЫТЬ", { mid: true }, "узкая (.cta.mid, окно)"],
   ]) {
     const b = el("button", "sg-lamp");
     lamps.appendChild(cell(b, label));
     lamp(b, text, opts);
+    b.classList.toggle("mid", !!opts.mid);
   }
   const smalls = row("Малые кнопки, вопрос, шкала");
   smalls.append(cell(small("ПОЛУЧИТЬ ВИДЕО"), "желе"), cell(small("ПРОДАТЬ", { kind: "cap" }), "капсула"), cell(qmark(), "вопрос"));
@@ -312,13 +314,109 @@ for (const sheet of document.styleSheets) {
   b1.style.width = "260px";
   smalls.append(cell(b1, "шкала прогресса"));
   const ribbons = row("Лента: цвет по редкости", "sg-ribbons");
+  // one ribbon for every screen: the title always stands in the centre of the band (ds/ribbon.js), a long one shrinks to fit
   for (const [tone, label] of [
     ["", "обычный"],
+    ["common", "розовый"],
     ["rare", "редкий"],
     ["epic", "эпический"],
     ["empty", "пусто"],
+    ["", "колесо удачи"],
+    ["epic", "очень длинная лента"],
   ])
-    ribbons.appendChild(cell(ribbon(label.toUpperCase(), tone, 0.5), tone || "common"));
+    ribbons.appendChild(cell(ribbon(label.toUpperCase(), tone, 0.5), (tone || "red") + (label.length > 12 ? ", длинный" : "")));
+  // states of the lamp button: pressed, switched off; more tones of the small buttons
+  const states = row("Состояния кнопки-лампы и малых кнопок");
+  for (const [text, cls, label] of [
+    ["КРУТИТЬ", "dn", "нажата"],
+    ["КРУТИТЬ", "off", "выключена"],
+  ]) {
+    const b = el("button", "sg-lamp");
+    states.appendChild(cell(b, label));
+    lamp(b, text);
+    b.classList.add(cls);
+  }
+  for (const [kind, label] of [
+    ["jel gold", "желе: золото"],
+    ["jel pink", "желе: розовое"],
+  ])
+    states.appendChild(cell(small("ТОН", { kind }), label));
+  const bars = row("Шкала: тона, пустая, полная, с меткой");
+  for (const [p, tn, label] of [
+    [0, "gold", "0"],
+    [1, "gold", "1"],
+    [0.6, "pink", "розовая"],
+    [0.5, "gold", "с меткой"],
+  ]) {
+    const b = bar({ p, tn, ticks: 3, marker: label === "с меткой" ? '<img class="mkst" src="../art/rb_star.webp" alt="">' : "" });
+    b.style.width = "200px";
+    bars.appendChild(cell(b, label));
+  }
+  const mats = row("Материалы: панель, золотая капсула, блик, тень, пятно света, подпись");
+  const m = (cls, label, html = "") => {
+    const d = el("div", cls, html);
+    d.style.cssText = "min-width:90px;min-height:54px;position:relative";
+    mats.appendChild(cell(d, label));
+  };
+  m("pnl", ".pnl");
+  m("cap shadow", ".cap .shadow", '<span class="in" style="display:block;height:0;width:70px"></span>');
+  m("pnl sheen", ".sheen");
+  m("", ".gt", '<i class="gt" style="left:30px;top:14px;width:20px;height:20px"></i>');
+  m("cap2", ".cap2", "ПОДПИСЬ");
+  m("cap sm", ".cap.sm (малая капсула)", '<span style="display:block;width:44px;height:0"></span>');
+  const orn = el("div", "orn", '<b></b><img src="../art/fx_star.webp" alt=""><b></b>');
+  mats.appendChild(cell(orn, ".orn (разделитель результата)"));
+  for (const [cls, label] of [
+    ["bk", ".bk"],
+    ["bk gold", ".bk.gold (кнопка назад колеса)"],
+  ])
+    mats.appendChild(cell(el("a", cls), label));
+  // the close cross: as the sheet has it, and the win window's (48 px, its own shadows, set by variables)
+  mats.appendChild(cell(el("button", "xb"), ".xb"));
+  const wx = el("button", "xb");
+  wx.style.cssText = "--xb-size:48px;--xb-in:27%;--xb-sh:var(--sh-drop-close);--xb-x-sh:var(--sh-drop-close-x)";
+  mats.appendChild(cell(wx, ".xb: окно выигрыша (--xb-*)"));
+  // the dark room behind a result: the chest's defaults, and the win window's colour through the variables
+  for (const [style, label] of [
+    ["", ".dark (как у сундука)"],
+    ["--dk-core: var(--violet-16); --dk-size: 70% 70%", ".dark: свои --dk-*"],
+  ]) {
+    const d = el("div", "", '<div class="dark"></div>');
+    d.style.cssText = `position:relative;width:110px;height:70px;overflow:hidden;${style}`;
+    mats.appendChild(cell(d, label));
+  }
+  // whole parts of a screen, each in a frame of a phone's width (fixed layers are held inside the frame)
+  const frame = (title, h, html, after) => {
+    const f = el("div", "sg-frame", html);
+    f.style.height = `${h}px`;
+    const r = row(title, "sg-frames");
+    r.appendChild(f);
+    after?.(f);
+    return f;
+  };
+  const sheetHTML = (cls, err) =>
+    `<div class="dim on"></div><div class="sheet ${cls}"><div class="box pnl"><button class="x" aria-label="x"></button>${err}<button class="cta"></button></div></div>`;
+  frame("Шторка: затемнение, коробка, кнопка закрытия, лента, красная строка", 320, sheetHTML("", '<p class="err">Не хватает звёзд</p>'), (f) => {
+    f.querySelector(".box").prepend(ribbon("ПОКУПКА", "", 0.74));
+    lamp(f.querySelector(".cta"), "КУПИТЬ", { size: 20 });
+  });
+  frame("Шторка занята (идёт покупка) и красная строка спрятана", 320, sheetHTML("busy", '<p class="err" hidden>скрыта</p>'), (f) => {
+    f.querySelector(".box").prepend(ribbon("ПОКУПКА", "", 0.74));
+    lamp(f.querySelector(".cta"), "КУПИТЬ", { size: 20 });
+  });
+  frame(
+    "Плашка-подсказка (.toast) и слово от сервера (.netmsg)",
+    120,
+    '<div class="toast">Не хватает звёзд</div><div class="netmsg">Не удалось крутить, попробуйте ещё раз</div>',
+  );
+  frame("Верхняя полоса: назад, попытки, звёзды", 90, "", (f) => topbar(f, { stars: 1240, tries: 3, stt: true, back: "#" }));
+  const downHTML =
+    '<div class="netdown" role="alert"><div class="netdown-title"></div><p class="netdown-line">Проверьте интернет и попробуйте ещё раз</p>' +
+    '<button class="netdown-go cta"><span></span></button></div>';
+  frame("Экран «Нет связи»", 420, downHTML, (f) => {
+    put(f.querySelector(".netdown-title"), "Нет связи", "gold", 34);
+    lamp(f.querySelector(".netdown-go"), "ПОВТОРИТЬ", { size: 20 });
+  });
   const rigs = row("Призы: каждый собран из частей, и каждая часть движется", "sg-rigs");
   for (const k of ["tk", "tk3", "stk", "emp", "chest", "s2", "s10", "s50", "s100", "vid", "lock"]) rigs.appendChild(cell(rig(k, 96), k));
   rigs.appendChild(cell(rig("chest", 96, "open"), "chest open"));

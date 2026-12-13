@@ -9,11 +9,7 @@
   justify-content: center;
   overflow: hidden;
 }
-.drop .dark {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 90% 60% at 50% 42%, rgb(var(--red-10)) 0, rgb(var(--ink-6)) 100%);
-}
+/* .drop .dark is the ds dark room (ds/components/dark.css) with its defaults */
 .drop .ry {
   position: absolute;
   left: 50%;
@@ -25,7 +21,7 @@
   background: url(../../art/winrays.jpg) center / contain no-repeat;
   -webkit-mask: radial-gradient(circle, rgb(var(--black)) 30%, transparent 68%);
   mask: radial-gradient(circle, rgb(var(--black)) 30%, transparent 68%);
-  animation: spin 50s linear infinite;
+  animation: spin var(--t-turn3) linear infinite;
 }
 .drop .shd {
   position: absolute;
@@ -34,7 +30,7 @@
   width: 220px;
   height: 40px;
   margin: 92px 0 0 -110px;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(closest-side, rgb(var(--ink-6) / 0.7), rgb(var(--ink-6) / 0));
 }
 .drop .cw {
@@ -56,17 +52,17 @@
 /* The stage screen: the spark layer, the stage with its beam, motes and pedestal, and the large card on it. */
 /* ==== the chest screen as a stage (v2) ============================================================================== */
 .app.v2 {
-  gap: 6px;
+  gap: var(--sp-6);
   margin: 0 auto;
 }
 .app.v2 > .rib {
   zoom: 0.66;
   margin: -62px 0 -118px;
-  z-index: 4;
+  z-index: var(--z-float);
 }
 .app.v2 .chd.sm {
   margin-top: 62px;
-  z-index: 3;
+  z-index: var(--z-bar);
 }
 .fxl {
   position: fixed;
@@ -82,7 +78,7 @@
 }
 .fxl .tkf {
   width: 100px;
-  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.6)) drop-shadow(0 0 12px rgb(var(--gold-6) / 0.9));
+  filter: var(--sh-drop-lg) drop-shadow(0 0 12px rgb(var(--gold-6) / 0.9));
 }
 /* the beam from the chest: two cones that breathe out of step, motes rise in it */
 /* the pedestal: its top glows, rings of light run off it when a card lands */
@@ -105,19 +101,19 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding-bottom: 4px;
-  z-index: 2;
+  gap: var(--sp-7);
+  padding-bottom: var(--sp-4);
+  z-index: var(--z-card);
 }
 .duo {
   position: relative;
   display: flex;
-  gap: 10px;
+  gap: var(--sp-10);
   width: 100%;
 }
 .acts3 .main {
   width: min(100%, 270px);
-  margin: -8px 0 -10px;
+  margin: calc(var(--sp-8) * -1) 0 -10px;
 }
 
 /* The large card of the stage, drawn anew, and the light behind a card in focus. */

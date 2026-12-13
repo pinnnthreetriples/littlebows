@@ -9,9 +9,9 @@ import { art } from "./art.js";
 import { W, H, CX, CY, HOME, RB, BSTEP, SLOTS, K_PHONE } from "./config.js";
 
 export const ROOT = document.documentElement.classList;
-export const wheelCv = document.getElementById("wheel"),
-  fxCv = document.getElementById("fx"),
-  wrap = document.getElementById("wrap"),
+const wheelCv = document.getElementById("wheel"),
+  fxCv = document.getElementById("fx");
+export const wrap = document.getElementById("wrap"),
   btn = document.getElementById("spin"),
   go = document.getElementById("go"),
   stageEl = document.getElementById("stage"),

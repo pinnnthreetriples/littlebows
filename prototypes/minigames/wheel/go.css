@@ -1,4 +1,4 @@
-/* The start button in the middle of the wheel: the breathing green dome, its shine and its word. */
+/* The start button in the middle of the wheel: the breathing green dome, its shine and its word. A different object from the ds lamp button (a round dome, not a pill), so it keeps its own rules. */
 /* the start button in the middle of the wheel */
 .go {
   position: absolute;
@@ -10,7 +10,7 @@
   padding: 0;
   border: 0;
   background: none;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   cursor: pointer;
   transition:
     opacity var(--t-medium3) var(--e-out),
@@ -32,16 +32,23 @@
 .go > i.gw {
   position: absolute;
   inset: 0;
-  background: url(../art/rd_green.png) center / 100% 100% no-repeat;
-  animation: go-button-breathe var(--t-loop5) var(--e-inout) infinite;
+  background: url(../art/rd_green.webp) center / 100% 100% no-repeat;
+  animation: pulse var(--t-loop5) var(--e-inout) infinite;
+  --pulse-s: 1.05;
 }
 .go > i.gs {
   filter: drop-shadow(0 4px 5px rgb(var(--ink-5) / 0.55));
-  animation-name: go-glow-fade-out;
+  animation-name: glow;
+  --glow-o0: 1;
+  --glow-o1: 0;
+  --glow-s1: 1.05;
 }
 .go > i.gw {
   filter: drop-shadow(0 4px 9px rgb(var(--green-4) / 0.6)) brightness(1.12);
-  animation-name: go-glow-fade-in;
+  animation-name: glow;
+  --glow-o0: 0;
+  --glow-o1: 1;
+  --glow-s1: 1.05;
 }
 .go > i.sh {
   position: absolute;
@@ -49,7 +56,7 @@
   top: 13%;
   width: 74%;
   height: 74%;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   overflow: hidden;
   pointer-events: none;
 }
@@ -85,37 +92,6 @@
   transform: translateY(2px) scale(0.96);
 }
 /* (a press never changed the dome: the running animation always overrode a :active filter here) */
-@keyframes go-button-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.05);
-  }
-}
-@keyframes go-glow-fade-out {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.05);
-    opacity: 0;
-  }
-}
-@keyframes go-glow-fade-in {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0;
-  }
-  50% {
-    transform: scale(1.05);
-    opacity: 1;
-  }
-}
 @keyframes go-shine-sweep {
   0%,
   55% {

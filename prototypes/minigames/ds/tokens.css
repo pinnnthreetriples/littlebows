@@ -49,6 +49,38 @@
   --shade: var(--ink-5);       /* drop shadows and outlines on the violet base */
   --shade-deep: var(--ink-5);  /* pressed and inset shadows */
 
+  /* ---- type: the sizes in use, named by their pixels (9-5 is 9.5px). Family is Manrope for text and Unbounded for numbers and titles ---- */
+  --fs-8: 8px; --fs-9-5: 9.5px; --fs-10: 10px; --fs-11: 11px; --fs-11-5: 11.5px; --fs-12: 12px; --fs-12-5: 12.5px; --fs-13: 13px;
+  --fs-14: 14px; --fs-14-5: 14.5px; --fs-15: 15px; --fs-15-5: 15.5px; --fs-16: 16px; --fs-17: 17px; --fs-22: 22px;
+
+  /* ---- shape: corner radii. round = a circle or an ellipse, pill = a capsule of any size, the rest are plain pixels ---- */
+  --r-1: 1px; --r-2: 2px; --r-3: 3px; --r-4: 4px; --r-5: 5px; --r-6: 6px; --r-8: 8px; --r-9: 9px; --r-11: 11px; --r-12: 12px;
+  --r-13: 13px; --r-14: 14px; --r-16: 16px; --r-18: 18px;
+  --r-round: 50%; --r-pill: 999px; --r-oval: 40%; --r-arch: 103px 103px 0 0; --r-top: 50% 50% 0 0;
+
+  /* ---- depth: the shadows that more than one thing uses. drop = a filter for a picture, text = a text-shadow, inset = glass ---- */
+  --sh-drop-lit: drop-shadow(0 1px 0 rgb(var(--white) / .7));
+  --sh-drop-sm: drop-shadow(0 2px 2px rgb(var(--ink-5) / .5));
+  --sh-drop-md: drop-shadow(0 3px 3px rgb(var(--ink-5) / .5));
+  --sh-drop-lg: drop-shadow(0 6px 6px rgb(var(--ink-5) / .6));
+  --sh-drop-lamp: drop-shadow(0 6px 6px rgb(var(--ink-5) / .55));
+  --sh-drop-cap: drop-shadow(0 5px 5px rgb(var(--ink-5) / .45));
+  --sh-drop-cap-sm: drop-shadow(0 4px 4px rgb(var(--ink-5) / .45));
+  --sh-drop-wide: drop-shadow(0 6px 8px rgb(var(--ink-5) / .5));
+  --sh-drop-win: drop-shadow(0 2px 3px rgb(var(--ink-6) / .7));
+  --sh-drop-sm-ink4: drop-shadow(0 2px 2px rgb(var(--ink-4) / .55));
+  --sh-drop-sm-ink4-lo: drop-shadow(0 2px 2px rgb(var(--ink-4) / .5));
+  --sh-drop-sm-ink4-hi: drop-shadow(0 2px 2px rgb(var(--ink-4) / .6));
+  --sh-drop-green: drop-shadow(0 2px 1px rgb(var(--green-11) / .7));
+  --sh-drop-close: drop-shadow(0 4px 6px rgb(var(--ink-6) / .6));
+  --sh-drop-close-x: drop-shadow(0 2px 1px rgb(var(--ink-5) / .6));
+  --sh-glow-gold: drop-shadow(0 0 10px rgb(var(--gold-6) / .8));
+  --sh-text-soft: 0 1px 3px rgb(var(--ink-5) / .8);
+  --sh-text-edge-violet: 0 1px 0 rgb(var(--violet-16));
+  --sh-text-edge-ink: 0 1px 0 rgb(var(--ink-5));
+  --sh-inset-jelly: inset 0 6px 6px -3px rgb(var(--white) / .7), inset 0 -8px 8px -4px rgb(var(--green-11) / .6);
+  --sh-dim: 0 0 0 3000px rgb(var(--ink-6));
+
   /* ---- time: an action takes one of sixteen steps ----
      short: answers to a finger · medium: buttons, rows, small moves · long: cards, windows, flights · xlong: landings and shows */
   --t-short1: 50ms; --t-short2: 80ms; --t-short3: 120ms; --t-short4: 160ms;
@@ -58,6 +90,13 @@
   /* ambient loops (breathing, swaying, lamps): neighbouring steps are deliberately out of step with each other */
   --t-loop1: 1.2s; --t-loop2: 1.6s; --t-loop3: 1.8s; --t-loop4: 2.2s; --t-loop5: 2.4s; --t-loop6: 2.6s;
   --t-loop7: 2.8s; --t-loop8: 3.2s; --t-loop9: 3.6s; --t-loop10: 4s; --t-loop11: 5s; --t-loop12: 6s;
+
+  /* more ambient beats, out of step with the twelve above (the chest sparks, the sheen of the home's capsules), and the lags that keep lamps from pulsing together */
+  --t-loop13: 2s; --t-loop14: 2.1s; --t-loop15: 2.3s; --t-loop16: 2.7s; --t-loop17: 2.9s; --t-loop18: 3.3s; --t-loop19: 3.4s; --t-loop20: 3.8s; --t-loop21: 6.4s; --t-loop22: 7.8s;
+  --t-lag1: 0.1s; --t-lag2: 0.18s; --t-lag3: 0.26s; --t-lag4: 0.4s; --t-lag5: 0.6s; --t-lag6: 1.4s; --t-lag7: 1.9s;
+  --t-lag8: 0.7s; --t-lag9: 1.1s; --t-lag10: 1.2s; --t-lag11: 1.3s; --t-lag12: 2.1s; --t-lag13: 2.2s; --t-lag14: 2.4s; --t-lag15: 2.6s;
+  /* the slow turns of the big rays and halos (a full turn in half a minute or more) */
+  --t-turn1: 34s; --t-turn2: 40s; --t-turn3: 50s;
 
   /* ---- curves. Enter with `out`, leave with `in`, loop with `inout`; `pop` overshoots, `windup` pulls back first.
      The same names exist for GSAP in ds/tokens.js (E.out, E.pop …) ---- */
@@ -69,6 +108,14 @@
   --e-pop: cubic-bezier(.3, 1.5, .5, 1);
   --e-windup: cubic-bezier(.6, -.25, .3, 1.25);
 
-  /* ---- layers: anything that must sit above its own screen takes one of these. Inside a component plain 1…9 is fine ---- */
+  /* ---- layers: the stacking order. Inside a component the small steps (under … crown) order its own parts; the big ones lift a whole thing above its screen.
+     under = behind its parent's content, base = in the flow, raise = just above a neighbour, card = a card or a label over its panel, bar = a bar or a
+     capsule over cards, float = something afloat over the bar, top = above all of those, peak and crown = the lid and the crown of a chest rig.
+     dim, sheet, screen, screen-ui, overlay, flight, popup, toast, flash are the page-level ones, in this order ---- */
+  --z-under: -1; --z-base: 0; --z-raise: 1; --z-card: 2; --z-bar: 3; --z-float: 4; --z-top: 5; --z-peak: 6; --z-crown: 7;
   --z-dim: 10; --z-sheet: 11; --z-screen: 20; --z-screen-ui: 22; --z-overlay: 30; --z-flight: 40; --z-popup: 41; --z-toast: 50; --z-flash: 60;
+
+  /* ---- space: the gaps, paddings and margins in use, named by their pixels (--sp-5 is 5px). A value with a step takes the step; a one-off stays a number ---- */
+  --sp-1: 1px; --sp-2: 2px; --sp-3: 3px; --sp-4: 4px; --sp-5: 5px; --sp-6: 6px; --sp-7: 7px; --sp-8: 8px; --sp-10: 10px; --sp-12: 12px;
+  --sp-14: 14px; --sp-16: 16px; --sp-26: 26px;
 }

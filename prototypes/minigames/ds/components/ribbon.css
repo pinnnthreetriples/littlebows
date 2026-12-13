@@ -1,4 +1,8 @@
-/* ribbon holder (shell/ribbon.js draws the cloth) */
+/* THE RIBBON (ds/ribbon.js draws the cloth and owns where the title sits). One holder, 362 × 140: the band's top edge is its top,
+   the cloth canvas reaches 14 px above and below it for the tails and the wave. The title layer fills the holder: the letters stand
+   on the band's centre line (FACE in ds/ribbon.js), nothing here or on a screen moves them.
+   A screen gives the ribbon its place and size (margin, scale, zoom) and the tone through the art, never a new look.
+   Variant: .rib.rb (the win window's) is placed and swayed by the window's own timeline, so it has no .sw. */
 .rib {
   position: relative;
   flex: none;
@@ -6,7 +10,8 @@
   height: 140px;
   pointer-events: none;
 }
-.rib canvas {
+.rib > canvas,
+.rib .sw > canvas {
   position: absolute;
   left: 0;
   top: -14px;
@@ -19,17 +24,12 @@
   inset: 0;
   display: block;
 }
-/* the title's shine (the glowing copy of a letter) lies exactly over the letter: it takes the same place as the letter's own picture, which the rule above moved up */
-.rib .gl canvas.hot {
-  top: -14px;
-}
-.rib .tt {
-  top: 9px;
-  bottom: -9px;
-}
 .rib .sw {
   position: absolute;
   inset: 0;
   animation: sway var(--t-loop10) var(--e-inout) infinite;
   transform-origin: 50% 100%;
+}
+.rib.rb {
+  will-change: transform;
 }

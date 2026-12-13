@@ -18,7 +18,7 @@
   top: -27px;
   width: 52px;
   height: 54px;
-  border-radius: 8px;
+  border-radius: var(--r-8);
   border: 2px dashed rgb(var(--gold-4) / 0.55);
   background: rgb(var(--violet-16) / 0.35);
 }
@@ -27,7 +27,7 @@
   content: "";
   position: absolute;
   inset: 6px;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(circle, rgb(var(--gold-3) / 0.55) 0, rgb(var(--gold-3) / 0) 70%);
   animation: breathe var(--t-loop7) var(--e-inout) infinite;
 }
@@ -35,7 +35,7 @@
   opacity: 0;
 }
 .pile.g .pslot::after {
-  animation-delay: -1.4s;
+  animation-delay: calc(var(--t-lag6) * -1);
 }
 .pile .pnm {
   left: -60px;
@@ -51,12 +51,12 @@
   top: -40px;
   min-width: 26px;
   height: 26px;
-  padding: 0 6px;
+  padding: 0 var(--sp-6);
   box-sizing: border-box;
   display: flex;
   justify-content: center;
   align-items: center;
-  border-radius: 13px;
+  border-radius: var(--r-13);
   background: rgb(var(--violet-16) / 0.94);
   box-shadow:
     0 0 0 1.5px rgb(var(--gold-6)),
@@ -115,7 +115,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-4);
   height: 44px;
   margin: -22px -12px;
 }
@@ -142,18 +142,18 @@
   box-sizing: border-box;
   border-width: 26px;
   --h: 52px;
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-8);
 }
 .dtip .in {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
   height: 52px;
   margin: -26px -12px;
 }
 .dtip .txt {
   display: grid;
-  gap: 2px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 .dtip .l1 {
@@ -162,7 +162,7 @@
   align-items: center;
 }
 .dtip .l2 {
-  font: 700 9.5px/1.15 Unbounded;
+  font: 700 var(--fs-9-5) / 1.15 Unbounded;
   white-space: nowrap;
   letter-spacing: 0.02em;
   color: rgb(var(--text) / 0.9);

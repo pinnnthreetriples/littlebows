@@ -1,34 +1,4 @@
-/* lamp button and small jelly / capsule buttons */
-.cta {
-  position: relative;
-  flex: none;
-  display: block;
-  width: min(100%, 300px);
-  aspect-ratio: 700 / 261;
-  margin: 0 auto;
-}
-.cta.off {
-  pointer-events: none;
-}
-.cta.off > i.gl {
-  filter: saturate(0.6) brightness(0.7) contrast(1.08);
-}
-.cta.off > i.sh::before,
-.cta.off > i.sh::after {
-  display: none;
-}
-.cta.off .bl u b {
-  animation: bulb-ember-glow var(--t-loop7) var(--e-inout) infinite;
-  animation-delay: calc(var(--d) * 1.65);
-}
-.cta.off > span {
-  filter: saturate(0.8) brightness(0.9);
-}
-.cta.idle > i.gl,
-.cta.idle > i.sh,
-.cta.idle > span {
-  animation: breathe var(--t-loop2) var(--e-inout) infinite;
-}
+/* small jelly / capsule buttons (the lamp button .cta is in lamp-button.css) */
 .sb {
   position: relative;
   flex: none;
@@ -38,7 +8,7 @@
   align-items: center;
   justify-content: center;
   transition: scale var(--t-short3);
-  filter: drop-shadow(0 3px 3px rgb(var(--ink-5) / 0.5));
+  filter: var(--sh-drop-md);
 }
 .sb:active {
   scale: 0.95;
@@ -55,7 +25,7 @@
 .sb > i.sheen {
   position: absolute;
   inset: -17px -15px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   pointer-events: none;
 }
 .sb.cap {
@@ -69,8 +39,8 @@
   flex: none;
   width: 38px;
   height: 38px;
-  background: url(../../art/cx_base.png) center / contain no-repeat;
-  filter: drop-shadow(0 3px 3px rgb(var(--ink-5) / 0.5));
+  background: url(../../art/cx_base.webp) center / contain no-repeat;
+  filter: var(--sh-drop-md);
   transition: scale var(--t-short3);
 }
 .qb:active {

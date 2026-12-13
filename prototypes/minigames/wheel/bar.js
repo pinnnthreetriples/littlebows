@@ -64,7 +64,7 @@ export function setupBar() {
     if (REDUCED) return;
     for (let n = 0; n < 7; n++) {
       const im = new Image();
-      im.src = "art/bt_star.png";
+      im.src = "art/bt_star.webp";
       im.className = "fxstar";
       stageEl.appendChild(im);
       const an = -Math.PI * (0.08 + (0.84 * (n + Math.random() * 0.6)) / 7),

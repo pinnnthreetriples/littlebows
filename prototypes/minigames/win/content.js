@@ -1,18 +1,8 @@
-// What the window says for each prize: title, value, lines and buttons, in the same words as the app's win modal today,
-// and the title colours of each tone. Texts are plain DOM here (the app will pass them through T()).
-import { color } from "../ds/tokens.js";
+// What the window says for each prize: title, value, lines and buttons, in the same words as the app's win modal today.
+// Texts are plain DOM here (the app will pass them through T()).
 
 const RARITY = ["Обычный", "Редкий", "Эпический", "Легендарный"];
 const TONE = ["common", "rare", "epic", "legend"];
-/** Title outline and underlay by tone. */
-export const STROKE = {
-  common: [color("pink-3"), color("ink-4")],
-  rare: [color("blue-2"), color("blue-3")],
-  epic: [color("violet-14"), color("ink-5")],
-  legend: [color("red-11"), color("ink-4")],
-  empty: [color("violet-12"), color("ink-3")],
-};
-
 export function content(res) {
   if (res.kind === "video")
     return {
@@ -50,8 +40,8 @@ export function content(res) {
       tpl: (v) => `−${v}%`,
       name: "",
       line:
-        '<span class="tm"><span class="sw"><img class="fl" src="art/sw_flame.png" alt=""><img class="bt" src="art/sw_btn.png" alt="">' +
-        '<img class="cs" src="art/sw_case.png" alt=""><img class="hd" src="art/sw_hand.png" alt=""></span>Сгорит через <b id="wtm">23:59:59</b></span>',
+        '<span class="tm"><span class="sw"><img class="fl" src="art/sw_flame.webp" alt=""><img class="bt" src="art/sw_btn.webp" alt="">' +
+        '<img class="cs" src="art/sw_case.webp" alt=""><img class="hd" src="art/sw_hand.webp" alt=""></span>Сгорит через <b id="wtm">23:59:59</b></span>',
       sent: "",
       qty: [1, 3, 5, 10],
       pick: 3,

@@ -1,6 +1,9 @@
-// Cloth ribbon in layers, the same drawing as on the win screen (win.js): two tails behind that swing and flutter on
-// their own, the banner in thin strips riding a travelling wave with light and shade on its slopes, a light band
-// crossing it, and two separate gold stars that rock and flash. The title's letters ride the same wave.
+// THE RIBBON, the only one in the game: home sheets, wheel title, win window, profile, deck, room, funnel pages all use it.
+// It owns the band's geometry (the cloth below) AND where its title sits (FACE, ribbonTitle): in the centre of the band, on the
+// line half-way between the gold rims, turned with the band's arc. A screen chooses the tone and gives the words; it never places text.
+// Cloth in layers: two tails behind that swing and flutter on their own, the banner in thin strips riding a travelling wave with
+// light and shade on its slopes, a light band crossing it, and two separate gold stars that rock and flash. The title's letters
+// ride the same wave. `RB` (tail, star: 0..1) lets the win window unfurl the tails and pop the stars.
 import { color, rgb } from "./tokens.js";
 import { pic } from "./webp.js";
 const RW = 362,
@@ -12,6 +15,23 @@ const RW = 362,
     [60, 88, 0],
     [302, 88, 1.7],
   ];
+
+// The centre line of the band's red face (the holder is 362 px wide, the band's top edge is y = 0), measured from the art
+// rb_band*.webp (all tones share one shape): y = a·x² + b·x + c. Titles stand on it; max is the width a title may take.
+export const FACE = { a: 0.00148, b: -0.527, c: 83, cx: 181, max: 192 };
+// the outline and underlay of a title by the band's tone ("" and legend are the red band)
+const TITLE_TONE = {
+  common: [color("pink-3"), color("ink-4")],
+  rare: [color("blue-2"), color("blue-3")],
+  epic: [color("violet-14"), color("ink-5")],
+  legend: [color("red-11"), color("ink-4")],
+  empty: [color("violet-12"), color("ink-3")],
+};
+/** The title of a ribbon as a drawn letter row (text.js) laid on the band's centre line. TX is the page's makeText(). */
+export function ribbonTitle(TX, text, tone = "") {
+  const [stroke, under] = TITLE_TONE[tone || "legend"];
+  return TX.row(text, "title", { arc: FACE, tone: { stroke, under } });
+}
 
 export function makeRibbon(cv, { DPR = 2, tone = "", base = "../art/", still = false, phase = 0 } = {}) {
   cv.width = Math.ceil(RW * DPR);
@@ -48,7 +68,8 @@ export function makeRibbon(cv, { DPR = 2, tone = "", base = "../art/", still = f
     sx.fillStyle = g;
     sx.fillRect(0, 0, 90, 320);
   }
-  const mv = still ? 0 : 1;
+  const mv = still ? 0 : 1,
+    RB = { tail: 1, star: 1 };
   const wave = (px) => {
     if (!mv) return 0;
     const d = (px - 181) / 181,
@@ -71,11 +92,13 @@ export function makeRibbon(cv, { DPR = 2, tone = "", base = "../art/", still = f
       [tl, BX + 72, -1, 0],
       [tr, BX + BW - 72, 1, 1.9],
     ]) {
-      const th = (TW * im.naturalHeight) / im.naturalWidth;
+      const th = (TW * im.naturalHeight) / im.naturalWidth,
+        k = Math.max(0, RB.tail);
       x.save();
       x.translate(ax, RPAD + BH * 0.76 + wave(ax));
       x.rotate(dir * (0.2 + mv * (0.07 * Math.sin(t * 1.9 + ph) + 0.03 * Math.sin(t * 4.3 + ph))));
       x.transform(1, mv * dir * 0.1 * Math.sin(t * 2.7 + ph + 1), 0, 1 + mv * 0.05 * Math.sin(t * 3.3 + ph), 0, 0);
+      x.scale(k, 0.6 + 0.4 * Math.min(1, k));
       x.drawImage(im, dir < 0 ? -TW : 0, -th / 2, TW, th);
       x.restore();
     }
@@ -107,11 +130,13 @@ export function makeRibbon(cv, { DPR = 2, tone = "", base = "../art/", still = f
     x.globalCompositeOperation = "source-over";
     for (const [sx, sy, p] of STARS) {
       const pulse = mv * Math.pow(Math.max(0, Math.sin(t * 2.1 + p)), 6),
-        d = 40 * (1 + 0.2 * pulse),
+        k = Math.max(0, RB.star),
+        d = 40 * k * (1 + 0.2 * pulse),
         dh = (d * star.naturalHeight) / star.naturalWidth;
+      if (k < 0.02) continue;
       x.save();
       x.translate(sx, RPAD + sy + wave(sx));
-      x.rotate(mv * 0.16 * Math.sin(t * 1.6 + p));
+      x.rotate(mv * 0.16 * Math.sin(t * 1.6 + p) + (1 - Math.min(1, k)) * 3);
       x.shadowColor = color("ink-4", 0.55);
       x.shadowBlur = 5 * DPR;
       x.shadowOffsetY = 2 * DPR;
@@ -133,5 +158,5 @@ export function makeRibbon(cv, { DPR = 2, tone = "", base = "../art/", still = f
   const ride = (row) => {
     slots = [...row.el.children].map((s) => ({ el: s, x: parseFloat(s.style.left) + parseFloat(s.style.transformOrigin) }));
   };
-  return { draw, ride };
+  return { draw, ride, RB };
 }

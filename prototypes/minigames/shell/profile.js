@@ -3,12 +3,14 @@
 import { D, E } from "../ds/tokens.js";
 import { REDUCED } from "../ds/env.js";
 import { STATE, ON, tries } from "../net/live.js";
+import { dev } from "../net/mode.js";
+import { pic } from "../ds/webp.js";
 import { room } from "../room/keys.js";
-import { gsap, $, $$, Q, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast } from "../funnel/kit.js";
+import { gsap, $, $$, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast } from "../funnel/kit.js";
 import { loadHistory, topup, refresh, tg } from "./profile/wallet.js";
 
 const A = "../art/",
-  img = (n, c = "") => `<img class="${c}" src="${A}${n}.png" alt="">`,
+  img = (n, c = "") => `<img class="${c}" src="${pic(A, n)}" alt="">`,
   star = (c = "") => img("rb_star", c),
   app = $("#app"),
   BACK = `v3.html${location.search}`;
@@ -190,7 +192,7 @@ let next = null,
 async function history(fresh) {
   if (busy) return;
   busy = true;
-  const r = await loadHistory(fresh ? null : next, ON, Q.has("empty"));
+  const r = await loadHistory(fresh ? null : next, ON, dev("empty"));
   busy = false;
   next = r.next;
   if (fresh) list.replaceChildren();

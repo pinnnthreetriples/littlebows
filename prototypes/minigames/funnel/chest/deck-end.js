@@ -13,6 +13,7 @@ import { keyHTML } from "../../room/door.js";
 import { reveal } from "../../room/reveal.js";
 import { say } from "../../net/live.js";
 import { UP } from "../../net/frame.js";
+import { pic } from "../../ds/webp.js";
 
 const IN_ROOM = Q.has("room"), // the deck was won on the star wheel: the player is in the room already
   ROOM = "../index.html?set=star&night=1",
@@ -154,7 +155,7 @@ function another(c, at, before, n) {
 // nothing was sold: a plate says what selling gives — the key if the room is known, a surprise if it is not; a player who
 // already holds a key (`key`) gets the way to the room beside the way back to the wheel
 function none(c, key) {
-  const icon = c.found ? `<span class="dkey flat">${keyHTML(A)}</span>` : `<img class="sp" src="${A}fx_star.png" alt="">`,
+  const icon = c.found ? `<span class="dkey flat">${keyHTML(A)}</span>` : `<img class="sp" src="${pic(A, "fx_star")}" alt="">`,
     tip = mk(
       "dtip cap shadow",
       `<i class="sheen"></i><span class="in">${icon}<span class="txt"><span class="l1"></span><span class="l2"></span></span></span>`,

@@ -8,6 +8,7 @@ import { A, WEL, HOMEW, st, N, Z, top, mk, acts, fxl, whySheet, spray, settle } 
 import { tell } from "./embed.js";
 import { UP } from "../../net/frame.js";
 import { bowOut } from "./bow.js";
+import { pic } from "../../ds/webp.js";
 
 // 6. THE OPENING DOES NOT END - IT UNFOLDS. The cards that hang over the chest turn around once and fly apart into a spread that
 // fills the screen; the chest bows out. From here the player works with the cards themselves: a tap brings one forward,
@@ -52,8 +53,8 @@ export function spread({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, r
   const tally = () => {
     const g = how("g"),
       n = how("s"),
-      gChip = `<span class="chip g"><img src="${A}ui_check.png" alt=""><span class="t"></span></span>`,
-      sChip = `<span class="chip s"><img class="tk" src="${A}tks_body.png" alt=""><span class="t"></span></span>`;
+      gChip = `<span class="chip g"><img src="${pic(A, "ui_check")}" alt=""><span class="t"></span></span>`,
+      sChip = `<span class="chip s"><img class="tk" src="${pic(A, "tks_body")}" alt=""><span class="t"></span></span>`;
     tal.innerHTML = `${g ? gChip : ""}${n ? sChip : ""}`;
     if (g) put($(".g .t", tal), g, "gold", 17);
     if (n) put($(".s .t", tal), `+${n}`, "gold", 17);
@@ -74,7 +75,7 @@ export function spread({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, r
     // two equal lamp buttons side by side, each with a line under it that says what the player gets
     const canGet = !(WEL && st.includes("g")),
       col = (img) => `<div class="col"><button class="main"></button><div class="dcap">${img}<span class="t"></span></div></div>`,
-      duo = mk("duo", col(`<img src="${A}tks_body.png" alt="">`) + col(`<img class="ck" src="${A}ui_check.png" alt="">`));
+      duo = mk("duo", col(`<img src="${pic(A, "tks_body")}" alt="">`) + col(`<img class="ck" src="${pic(A, "ui_check")}" alt="">`));
     const [s2, g] = $$(".main", duo),
       [c1, c2] = $$(".dcap", duo),
       q = qmark(24);
@@ -179,7 +180,7 @@ export function spread({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, r
       tk = document.createElement("img");
     acts.classList.add("wait");
     sfx.chip();
-    tk.src = `${A}tks_body.png`;
+    tk.src = `${pic(A, "tks_body")}`;
     tk.className = "tkf";
     fxl.appendChild(tk);
     gsap.set(tk, { x: FOC.x - 50, y: FOC.y - 30, scale: 0 });
@@ -243,7 +244,7 @@ export function spread({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, r
     fan.style.pointerEvents = "auto";
     fan.classList.add("live");
     cds.forEach((c, i) => {
-      c.insertAdjacentHTML("beforeend", `<i class="ffl"></i><img class="fok" src="${A}ui_check.png" alt=""><span class="fst"></span>`);
+      c.insertAdjacentHTML("beforeend", `<i class="ffl"></i><img class="fok" src="${pic(A, "ui_check")}" alt=""><span class="fst"></span>`);
       put($(".fst", c), "ПРОДАНО", "btnViolet", 8);
       c.dataset.st = st[i];
       if (st[i] === "g") $(".fok", c).style.opacity = 1;

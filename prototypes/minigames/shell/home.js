@@ -1,17 +1,18 @@
-import { color, D, E } from "../ds/tokens.js";
+import { D, E } from "../ds/tokens.js";
 import { scales } from "./scales.js";
 import { makeText } from "../ds/text.js";
-import { makeRibbon } from "../ds/ribbon.js";
+import { makeRibbon, ribbonTitle } from "../ds/ribbon.js";
 import { layerBtn, pressable } from "../ds/fx.js";
 import { SECRET, setupDoor } from "./door.js";
 import { reopenDeck, STATE, ON, free as freeTry } from "../net/live.js";
 import { UP } from "../net/frame.js";
 import { setupBuy } from "./buy.js";
 import { pic } from "../ds/webp.js";
+import { dev } from "../net/mode.js";
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
-  STILL = location.search.includes("still");
+  STILL = dev("still");
 const DPR = Math.min(window.devicePixelRatio || 1, 3),
   RM = matchMedia("(prefers-reduced-motion: reduce)").matches,
   MOVE = !RM;
@@ -21,7 +22,7 @@ const font = (f, n = 0) =>
 await Promise.all(["900 40px Unbounded", "800 14px Unbounded", "800 13px Manrope"].map((f) => font(f)));
 const TX = makeText(DPR),
   TX2 = makeText(Math.min(4, DPR * 2)),
-  TP = +(new URLSearchParams(location.search).get("tp") || 1);
+  TP = dev("tp") ? +new URLSearchParams(location.search).get("tp") || 1 : 1;
 if (STILL) {
   gsap.ticker.lagSmoothing(0);
   setInterval(() => gsap.ticker.tick(), 40);
@@ -95,7 +96,8 @@ gsap.ticker.add((time, delta) => {
   if (gone || document.hidden) return;
   for (let k = 0; k < ribs.length; k++) if (!ribSheet[k] || ribSheet[k] === open) ribs[k].draw(delta / 1000);
 });
-const tHero = put($("#heroTtl"), "КОЛЕСО УДАЧИ", "title", { arc: true });
+const ribTitle = (el, text, r = ribbonTitle(TX, text)) => (el.replaceChildren(r.el), r);
+const tHero = ribTitle($("#heroTtl"), "КОЛЕСО УДАЧИ");
 ribs[0].ride(tHero);
 $$("[data-b]").forEach((e) => put(e, e.dataset.b, "btnGreen", { tone: { size: 10.5, sw: 2.5, depth: 1.5 } }));
 // names take the room that is left beside their neighbours, on any phone
@@ -106,8 +108,8 @@ if (MOVE && !STILL) {
   TX.shine(tOff, { delay: 1.6, rest: 4.2, lift: 2 });
   tNames.forEach((r, k) => TX.shine(r, { delay: 3 + k * 2.3, rest: 6, each: 0.08, lift: 2 }));
 }
-ribs[1].ride(put($("#shopTtl"), "ПОПЫТКИ", "title", { arc: true }));
-ribs[2].ride(put($("#offSheetTtl"), "ЛИЧНАЯ СКИДКА", "title", { arc: true }));
+ribs[1].ride(ribTitle($("#shopTtl"), "ПОПЫТКИ"));
+ribs[2].ride(ribTitle($("#offSheetTtl"), "ЛИЧНАЯ СКИДКА"));
 put($("#offBig"), "-50%", "gold", { fit: 74, tone: { size: 27, sw: 4, depth: 3 } });
 if (MOVE && !STILL) {
   TX.shine(tTtl, { delay: 2, rest: 5 });
@@ -125,8 +127,7 @@ function state() {
   const paid = (S.paid = !free && !S.balance && ON && STATE.spin_price > 0 && S.stars >= STATE.spin_price);
   const on = free || S.balance > 0 || paid;
   b.className = `fb v5 p${TP}`;
-  b.innerHTML =
-    '<img class="b" src="../art/tk_body.png" alt=""><i class="sh"></i><span class="t"></span><img class="st" src="../art/tk_star.png" alt="">';
+  b.innerHTML = `<img class="b" src="${pic("../art/", "tk_body")}" alt=""><i class="sh"></i><span class="t"></span><img class="st" src="${pic("../art/", "tk_star")}" alt="">`;
   const r = TX2.row(free ? "БЕСПЛАТНО" : S.balance ? `×${S.balance}` : paid ? `ЗА ${STATE.spin_price}` : "×0", "gold", {
     fit: 84,
     tone: { size: free ? 13 : paid ? 18 : 24, sw: 3, depth: 2 },
@@ -195,6 +196,13 @@ function place() {
   frame.style.height = `${innerHeight / kk}px`;
   frame.style.transform = `translate(${-wr.left / kk}px, ${-wr.top / kk}px)`;
 }
+// The wheel in the frame hands over what the entrance needs (its state, its view, its sparks) when it is asked: a request that
+// carries a `give` function, answered at once by the page in the frame (wheel.js). null while the frame has not started yet.
+function wheelHandle(w) {
+  let got = null;
+  w.dispatchEvent(new CustomEvent("wheel-handle", { detail: { give: (h) => (got = h) } }));
+  return got;
+}
 // ENTERING THE GAME. Nothing reloads: the wheel on the home screen IS the game's wheel. It dips under the finger, then flies to
 // its place in the game with one free whirl while everything else leaves in its own way and the game's stage builds up around it.
 function openWheel() {
@@ -203,9 +211,9 @@ function openWheel() {
   const d = frame.contentDocument,
     w = frame.contentWindow,
     wrap = d && d.getElementById("wrap"),
-    WT = w && w.lbTest,
+    WT = RM || !wrap ? null : wheelHandle(w),
     WS = WT && WT.S;
-  if (RM || !wrap || !WS) {
+  if (!WS) {
     location.href = SECRET ? "../index.html?secret=1" : "../index.html";
     return;
   }
@@ -258,7 +266,6 @@ function openWheel() {
       w.focus();
     },
   });
-  window.lbTest.enter = { tl, A }; // for frame-by-frame checks
   // the wheel: a dip under the finger, the flight with a soft landing, one whirl that dies out as it settles
   tl.to(P, { dip: 0.93, duration: D.short3, ease: E.out, onUpdate: put }, 0)
     .to(P, { dip: 1, duration: D.xlong1, ease: E.popStrong, onUpdate: put }, 0.11)
@@ -368,12 +375,12 @@ function shop(pop) {
       const stack = [...Array(k)]
         .map(
           (_, j) =>
-            `<img src="../art/tk_body.png" alt="" style="transform:translate(${(j - (k - 1) / 2) * 6}px,${-j * 1.2}px) rotate(${(j - (k - 1) / 2) * 9}deg)">`,
+            `<img src="${pic("../art/", "tk_body")}" alt="" style="transform:translate(${(j - (k - 1) / 2) * 6}px,${-j * 1.2}px) rotate(${(j - (k - 1) / 2) * 9}deg)">`,
         )
         .join("");
       return (
-        `<button class="pack${i === S.pick ? " on" : ""}" data-i="${i}" aria-label="${p.n}"><img class="ok" src="../art/ui_check.png" alt=""><span class="stack">${stack}</span>` +
-        `<span class="n" data-n="×${p.n}"></span><span class="pr"><img src="../art/fx_star.png" alt=""><span data-pr="${p.stars}"></span></span></button>`
+        `<button class="pack${i === S.pick ? " on" : ""}" data-i="${i}" aria-label="${p.n}"><img class="ok" src="${pic("../art/", "ui_check")}" alt=""><span class="stack">${stack}</span>` +
+        `<span class="n" data-n="×${p.n}"></span><span class="pr"><img src="${pic("../art/", "fx_star")}" alt=""><span data-pr="${p.stars}"></span></span></button>`
       );
     })
     .join("");
@@ -461,19 +468,19 @@ if (MOVE && !STILL) {
   gsap.from("#offer", { y: 30, opacity: 0, duration: D.long2, delay: 0.5, ease: E.pop });
   gsap.from(".game", { y: 40, opacity: 0, duration: D.long2, delay: 0.6, stagger: 0.08, ease: E.pop });
 }
-window.lbTest = { S, state, openSheet, closeSheet, shop };
 
 // shown only when the wheel and the first screen's frame pictures have come; the wait is capped; the rest loads after
 {
   const t0 = performance.now(),
     got = (i) => new Promise((ok) => (i.complete ? ok() : (i.addEventListener("load", ok), i.addEventListener("error", ok)))),
+    // these are the pictures the stylesheets draw with (border-image, backgrounds): asked for as the very same PNG files, so the browser holds one copy
     FRAMES = ["button2", "bt_glass", "panel", "cx_base", "rd_green", "tk_cross", "bt_on"].map((n) =>
       Object.assign(new Image(), { src: `../art/${n}.png` }),
     );
   let picsOk = false;
   Promise.all([...FRAMES, ...$$("img[src]")].map(got)).then(() => (picsOk = true));
   const wait = () => {
-    let ok = false;
+    let ok;
     try {
       ok = frame.contentDocument.documentElement.classList.contains("ready");
     } catch (e) {

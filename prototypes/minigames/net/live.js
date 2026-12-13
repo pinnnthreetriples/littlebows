@@ -1,29 +1,12 @@
-// THE REAL SERVER. Opened inside Telegram, the page plays for real: the tries, the prizes on the sectors and the result
-// of every spin come from the bot's server (/api/state, /api/play), which alone decides the prize. Opened anywhere else
-// (a browser, a filming script) there is no Telegram sign-in, ON is false and the page keeps its demo numbers.
-const Q = new URLSearchParams(location.search);
+// THE REAL SERVER. The page plays for real: the tries, the prizes on the sectors and the result of every spin come from the
+// bot's server (/api/state, /api/play), which alone decides the prize. If the state does not come, the page stops on the "no
+// connection" screen until it does (net/down.js). The demo (net/mode.js: ?demo, or localhost without a sign-in) keeps its demo numbers.
+import { TMA as tma, DEMO } from "./mode.js";
+import { needed } from "./down.js";
+export { DEMO };
 
-// Telegram's signed sign-in string: from Telegram's own script or the address Telegram opened us with, looked for on
-// this page and every page of ours above it. In Telegram Web the page above ours is Telegram's own and closed to us.
-function initData() {
-  if (Q.has("demo")) return "";
-  for (let w = window; ; w = w.parent) {
-    try {
-      const tg = w.Telegram?.WebApp?.initData || new URLSearchParams(w.location.hash.slice(1)).get("tgWebAppData");
-      if (tg) {
-        sessionStorage.setItem("lbTma", tg);
-        return tg;
-      }
-    } catch {
-      break; // a foreign page above us
-    }
-    if (w === w.parent) break;
-  }
-  return sessionStorage.getItem("lbTma") || "";
-}
-const tma = initData();
-
-async function call(path, body) {
+/** One call to the server, with the player's sign-in; rejects with `status`/`code` when the server answers an error, without when it does not answer. */
+export async function call(path, body) {
   const ctl = new AbortController(),
     timer = setTimeout(() => ctl.abort(), 10000);
   try {
@@ -41,21 +24,31 @@ async function call(path, body) {
   }
 }
 
-/** What the server said when the page opened (null: no Telegram, or the server did not answer). */
-export const STATE = tma ? await call("/api/state").catch(() => null) : null;
+const STAR = new URLSearchParams(location.search).get("set") === "star";
+const sectorsOf = (t) => (t?.sectors?.length === 8 ? [...t.sectors].sort((a, b) => a.index - b.index) : []);
+// a state the page can play from: the wheel has prizes its eight sectors can show (and the star wheel its own, when the page is the room's)
+const playable = (s) => {
+  const t = s?.games?.find((g) => g.kind === "wheel")?.tiers?.[0],
+    n = sectorsOf(t).length ? 8 : (t?.prizes ?? []).length,
+    r = s?.room?.prizes?.length ?? 0;
+  if (!n || n > 8 || (STAR && (!r || r > 8))) throw new Error("state");
+  return s;
+};
+/** What the server said when the page opened; null only in the demo. A page of the real game does not start without it. */
+export const STATE = DEMO ? null : await needed(() => call("/api/state").then(playable));
 const game = STATE?.games.find((g) => g.kind === "wheel"),
   tier = game?.tiers[0];
 /** The wheel's prizes in the order of its sectors, as the server draws them. */
 export const PRIZES = tier?.prizes ?? [];
 /** The wheel's 8 sectors in the order of their `index` ({ index, videos, tries, discount, name, price_cents, chance, rarity,
  * prize_ids }): prizes with the same content share one. Empty when the server does not send them (older server). */
-export const SECTORS = tier?.sectors?.length === 8 ? [...tier.sectors].sort((a, b) => a.index - b.index) : [];
+export const SECTORS = sectorsOf(tier);
 /** What the wheel is drawn from: the sectors when the server sends them, else its prizes (at most 8). */
 export const WHEEL = SECTORS.length ? SECTORS : PRIZES;
 /** The star wheel of the secret room: its sectors in order, { id, stars } (stars 0 = an empty sector). */
 export const ROOM = STATE?.room?.prizes ?? [];
-/** The page plays for real: signed in, and the wheel has prizes its eight sectors can show. */
-export const ON = WHEEL.length > 0 && WHEEL.length <= 8;
+/** The page plays for real (everything but the demo). */
+export const ON = !DEMO;
 export let free = !!game?.free_available;
 /** Spins the player has now: the tries they hold plus today's free one. */
 export const tries = (balance = STATE?.tries.balance ?? 0) => balance + (free ? 1 : 0);
@@ -97,8 +90,10 @@ export async function refreshState() {
 }
 /** The win has been shown: the bot may now send the prize to the chat. */
 export const shown = (res) => call("/api/play/shown", { order_id: res.order_id ?? null, play_id: res.play_id ?? null }).catch(() => {});
-/** The last play, or null; a play whose videos still wait for the player's choice has `held: true` and `cards: [{ id, name }]`. */
-export const lastPlay = () => (tma ? call("/api/plays/last").catch(() => null) : Promise.resolve(null));
+/** The last play, or null; a play whose videos still wait for the player's choice has `held: true` and `cards: [{ id, name }]`.
+ * `must`: the page cannot go on without the answer (the deck): it stops on the "no connection" screen until the answer comes. */
+export const lastPlay = (must = false) =>
+  DEMO ? Promise.resolve(null) : must ? needed(() => call("/api/plays/last")) : call("/api/plays/last").catch(() => null);
 /** The player has decided every card of a held play: `sell` = the ids sold (one key each); the rest go to the chat. Resolves to { keys, sold, kept }. */
 export const choose = (playId, sell) => call("/api/play/choose", { play_id: playId, sell });
 /** One spin of the star wheel, for a key. Resolves to { spin_id, prize_id, index, stars, keys, stars_balance }; no key: rejects with code "no_keys". */

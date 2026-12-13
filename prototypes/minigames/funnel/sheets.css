@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--sp-6);
   height: 34px;
 }
 .have .stz {
@@ -15,16 +15,15 @@
 }
 .offs {
   display: grid;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .ofr {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
   width: 100%;
-  border: 12px solid transparent;
-  border-image: url(../art/panel.png) 150 fill / 1 stretch;
+  --pnl-w: 12px;
   transition: scale var(--t-short3);
 }
 .ofr:active {
@@ -37,25 +36,23 @@
   content: "";
   position: absolute;
   inset: -6px;
-  border-radius: 9px;
+  border-radius: var(--r-9);
   background: radial-gradient(120% 90% at 50% 0, rgb(var(--green-2)) 0, rgb(var(--green-6)) 42%, rgb(var(--green-8)) 78%, rgb(var(--green-9)) 100%);
-  box-shadow:
-    inset 0 6px 6px -3px rgb(var(--white) / 0.7),
-    inset 0 -8px 8px -4px rgb(var(--green-11) / 0.6);
+  box-shadow: var(--sh-inset-jelly);
   opacity: 0;
 }
 .ofr.hot::before {
   opacity: 1;
 }
 .ofr.hot {
-  margin: 4px 0;
+  margin: var(--sp-4) 0;
   padding-top: 28px; /* room in the corner for the «выгодно» ribbon, so it lies inside the row */
   scale: 1.03;
 }
 .ofr.hot .glw {
   position: absolute;
   inset: -14px;
-  border-radius: 16px;
+  border-radius: var(--r-16);
   box-shadow: 0 0 14px 3px rgb(var(--gold-4) / 0.9);
   animation: hot-offer-glow-fade var(--t-loop2) var(--e-inout) infinite;
   pointer-events: none;
@@ -69,13 +66,13 @@
   flex: none;
   width: 54px;
   height: 54px;
-  margin: -4px -2px -4px -6px;
+  margin: calc(var(--sp-4) * -1) calc(var(--sp-2) * -1) calc(var(--sp-4) * -1) calc(var(--sp-6) * -1);
 }
 .ofr .mid {
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 5px;
+  gap: var(--sp-5);
 }
 .ofr .mid .r1 {
   display: flex;
@@ -86,7 +83,7 @@
 .ofr .mid .pr {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--sp-2);
   height: 20px;
 }
 .ofr .mid .pr img {
@@ -112,11 +109,11 @@
   flex: none;
   display: grid;
   justify-items: center;
-  gap: 3px;
-  margin-right: -2px;
+  gap: var(--sp-3);
+  margin-right: calc(var(--sp-2) * -1);
 }
 .ofr .pay .cap2 {
-  font-size: 8px;
+  font-size: var(--fs-8);
 }
 .ofr .pay .sb {
   height: 34px;
@@ -126,7 +123,7 @@
 .ofr .pay .sb .in {
   height: 34px;
   margin: -17px -9px;
-  gap: 3px;
+  gap: var(--sp-3);
 }
 .ofr .pay .sb img {
   width: 17px;
@@ -146,23 +143,23 @@
   align-items: center;
   rotate: -6deg;
   animation: tilt var(--t-loop6) var(--e-inout) infinite;
-  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
-  z-index: 2;
+  filter: var(--sh-drop-sm);
+  z-index: var(--z-card);
 }
 .ofr .tagb .in {
   height: 22px;
-  margin: -11px -2px;
+  margin: -11px calc(var(--sp-2) * -1);
 }
 .flow {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  gap: 2px;
+  gap: var(--sp-2);
 }
 .flow .st {
   display: grid;
   justify-items: center;
-  gap: 2px;
+  gap: var(--sp-2);
   width: 84px;
 }
 .flow .st .pic {
@@ -181,42 +178,28 @@
 .flow .st .tt {
   height: 18px;
 }
-.chev {
-  position: relative;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  margin-top: 20px;
-  background: url(../art/bt_on.png) center / contain no-repeat;
-  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
-  animation: nudge var(--t-loop2) var(--e-inout) infinite;
-}
-.chev::after {
-  content: "";
-  position: absolute;
-  left: 7.5px;
-  top: 9px;
-  width: 6px;
-  height: 6px;
-  border: solid rgb(var(--orange-8));
-  border-width: 3px 3px 0 0;
-  border-radius: 1px;
-  transform: rotate(45deg);
+.flow .chev {
+  --chev-s: 26px;
+  --chev-mt: 20px;
+  --chev-ax: 7.5px;
+  --chev-ay: 9px;
+  --chev-as: 6px;
+  --chev-lit: none;
 }
 .odds {
   display: grid;
-  gap: 6px;
+  gap: var(--sp-6);
 }
 .odds .hd {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .odds .hd b {
   flex: 1;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--r-2);
   background: linear-gradient(90deg, rgb(var(--gold-6) / 0), rgb(var(--gold-6)));
 }
 .odds .hd b:last-child {
@@ -225,14 +208,13 @@
 .odds .gr {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  gap: var(--sp-5);
 }
 .oc {
   position: relative;
   display: grid;
   justify-items: center;
-  border: 9px solid transparent;
-  border-image: url(../art/panel.png) 150 fill / 1 stretch;
+  --pnl-w: 9px;
   animation: float var(--t-loop9) var(--e-inout) infinite;
   animation-delay: var(--d);
 }
@@ -243,9 +225,9 @@
   height: 22px;
 }
 .oc .pc {
-  font: 800 11px/1 Manrope;
+  font: 800 var(--fs-11) / 1 Manrope;
   color: rgb(var(--gold-3));
-  padding: 3px 0 1px;
+  padding: var(--sp-3) 0 var(--sp-1);
   opacity: 0.85;
 }
 /* a row waits for the server or the invoice: it is not pressed twice */

@@ -21,7 +21,7 @@
   height: 16px;
   margin: -27px 0 0 -52px;
   z-index: 3;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(closest-side, rgb(var(--gold-1)) 0, rgb(var(--gold-6) / 0.9) 45%, rgb(var(--orange-3) / 0) 100%);
   mix-blend-mode: screen;
   animation: seam-light-flare var(--t-loop6) var(--e-inout) infinite;
@@ -129,21 +129,14 @@
   height: 40px;
   margin: -4px 0 0 -20px;
   z-index: 5;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(closest-side, rgb(var(--red-1) / 0.95) 0, rgb(var(--red-5) / 0.6) 40%, rgb(var(--red-6) / 0) 100%);
   mix-blend-mode: screen;
-  animation: chest-ruby-glow var(--t-loop3) var(--e-inout) infinite;
-}
-@keyframes chest-ruby-glow {
-  0%,
-  100% {
-    opacity: 0.15;
-    transform: scale(0.6);
-  }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.1);
-  }
+  animation: glow var(--t-loop3) var(--e-inout) infinite;
+  --glow-o0: 0.15;
+  --glow-s0: 0.6;
+  --glow-o1: 0.85;
+  --glow-s1: 1.1;
 }
 /* dust at the feet when the closed chest hops */
 .rg .chd {
@@ -151,7 +144,7 @@
   height: 11px;
   margin: 60px 0 0 -72px;
   z-index: 1;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(closest-side, rgb(var(--orange-1) / 0.7), rgb(var(--orange-1) / 0));
   opacity: 0;
   animation: chest-dust-puff var(--t-loop6) var(--e-out) infinite;
@@ -187,7 +180,7 @@
   height: 250px;
   margin: -190px 0 0 -125px;
   z-index: 0;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: repeating-conic-gradient(from 0deg, rgb(var(--gold-4) / 0.5) 0 8deg, rgb(var(--gold-4) / 0) 8deg 24deg);
   -webkit-mask: radial-gradient(circle, rgb(var(--black)) 14%, transparent 66%);
   mask: radial-gradient(circle, rgb(var(--black)) 14%, transparent 66%);
@@ -203,18 +196,11 @@
   clip-path: polygon(16% 100%, 84% 100%, 100% 0, 0 0);
   mix-blend-mode: screen;
   transform-origin: 50% 100%;
-  animation: chest-ray-breathe var(--t-loop1) var(--e-inout) infinite;
-}
-@keyframes chest-ray-breathe {
-  0%,
-  100% {
-    opacity: 0.75;
-    transform: scaleX(0.94);
-  }
-  50% {
-    opacity: 1;
-    transform: scaleX(1.05);
-  }
+  animation: glow var(--t-loop1) var(--e-inout) infinite;
+  --glow-o0: 0.75;
+  --glow-x0: 0.94;
+  --glow-o1: 1;
+  --glow-x1: 1.05;
 }
 .rg.open .chh {
   margin-top: -34px;
@@ -247,7 +233,10 @@
   width: 0;
   height: 0;
   z-index: 3;
-  animation: clapper-bob var(--d, var(--t-loop4)) var(--e-inout) infinite;
+  animation: drift var(--d, var(--t-loop4)) var(--e-inout) infinite;
+  --drift-r0: -2deg;
+  --drift-y1: -5px;
+  --drift-r1: 2deg;
 }
 /* the shadow is cast by each still part on its own, not by the group around the clapping stick: a filter over a moving part is redrawn every frame */
 .rg .cv .p0 {
@@ -258,7 +247,7 @@
 }
 .rg .cv img {
   position: absolute;
-  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.55));
+  filter: var(--sh-drop-lamp);
 }
 .rg .cv .cb {
   width: 124px;
@@ -282,41 +271,32 @@
   margin: -44px 0 0 -30px;
   --r: -17deg;
   --s: 0.35;
-  --d: 2.3s;
-  --c: 2.9s;
-  --i: 0.1s;
+  --d: var(--t-loop15);
+  --c: var(--t-loop17);
+  --i: var(--t-lag1);
 }
 .rg .cv2 {
   margin: -48px 0 0 31px;
   --r: 15deg;
   --s: 0.33;
-  --d: 2.7s;
-  --c: 3.4s;
-  --i: 0.18s;
+  --d: var(--t-loop16);
+  --c: var(--t-loop19);
+  --i: var(--t-lag2);
 }
 .rg .cv3 {
   margin: -66px 0 0 1px;
   --r: -4deg;
   --s: 0.43;
-  --d: 2s;
-  --c: 2.2s;
-  --i: 0.26s;
-}
-@keyframes clapper-bob {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-2deg);
-  }
-  50% {
-    transform: translateY(-5px) rotate(2deg);
-  }
+  --d: var(--t-loop13);
+  --c: var(--t-loop4);
+  --i: var(--t-lag3);
 }
 /* coins hop out of the heap in turn and drop back */
 .rg .cc {
   width: 17px;
   z-index: 3;
   animation: coin-hop-out var(--t-loop8) var(--e-inout) infinite;
-  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
+  filter: var(--sh-drop-sm);
 }
 .rg .cc1 {
   margin: -24px 0 0 -52px;
@@ -369,7 +349,7 @@
   height: 12px;
   margin: -30px 0 0 -6px;
   z-index: 3;
-  background: url(../../art/fx_glint.png) center / contain no-repeat;
+  background: url(../../art/fx_glint.webp) center / contain no-repeat;
   opacity: 0;
   animation: spark-rise var(--t, var(--t-loop5)) var(--e-out) infinite;
   animation-delay: var(--w, 0s);
@@ -379,23 +359,23 @@
 }
 .rg .cp2 {
   --dx: 26px;
-  --t: 2.9s;
-  --w: -0.6s;
+  --t: var(--t-loop17);
+  --w: calc(var(--t-lag5) * -1);
 }
 .rg .cp3 {
   --dx: -8px;
-  --t: 2.1s;
-  --w: -1.2s;
+  --t: var(--t-loop14);
+  --w: calc(var(--t-loop1) * -1);
 }
 .rg .cp4 {
   --dx: 44px;
-  --t: 3.3s;
-  --w: -1.9s;
+  --t: var(--t-loop18);
+  --w: calc(var(--t-lag7) * -1);
 }
 .rg .cp5 {
   --dx: -50px;
-  --t: 2.7s;
-  --w: -2.4s;
+  --t: var(--t-loop16);
+  --w: calc(var(--t-loop5) * -1);
 }
 @keyframes spark-rise {
   0% {
@@ -424,7 +404,11 @@
 .rg.open.born .chy {
   animation:
     chest-ray-grow-in var(--t-long1) var(--e-pop) backwards,
-    chest-ray-breathe var(--t-loop1) var(--t-long1) var(--e-inout) infinite;
+    glow var(--t-loop1) var(--t-long1) var(--e-inout) infinite;
+  --glow-o0: 0.75;
+  --glow-x0: 0.94;
+  --glow-o1: 1;
+  --glow-x1: 1.05;
 }
 @keyframes chest-ray-grow-in {
   from {
@@ -455,7 +439,10 @@
 .rg.open.born .cv {
   animation:
     clapper-rise-in var(--t-long3) var(--i) var(--e-pop) backwards,
-    clapper-bob var(--d) calc(var(--i) + var(--t-long3)) var(--e-inout) infinite;
+    drift var(--d) calc(var(--i) + var(--t-long3)) var(--e-inout) infinite;
+  --drift-r0: -2deg;
+  --drift-y1: -5px;
+  --drift-r1: 2deg;
 }
 @keyframes clapper-rise-in {
   from {
@@ -465,7 +452,10 @@
 .rg.open.born .chc {
   animation:
     chest-crown-toss-in var(--t-xlong3) var(--e-pop) backwards,
-    chest-crown-float var(--t-loop4) var(--t-xlong3) var(--e-inout) infinite;
+    drift var(--t-loop4) var(--t-xlong3) var(--e-inout) infinite;
+  --drift-r0: -5deg;
+  --drift-y1: -7px;
+  --drift-r1: 6deg;
 }
 @keyframes chest-crown-toss-in {
   0% {

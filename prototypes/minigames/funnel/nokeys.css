@@ -2,7 +2,7 @@
 @import "../room/door.css";
 html,
 body {
-  background: transparent !important;
+  background: transparent;
   overflow: hidden;
 }
 .nokey {
@@ -16,7 +16,7 @@ body {
   width: 260px;
   height: 260px;
   margin: -130px;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(circle, rgb(var(--cyan-1) / 0.75) 0, rgb(var(--night-1) / 0.4) 34%, rgb(var(--night-1) / 0) 66%);
   animation: breathe var(--t-loop7) var(--e-inout) infinite;
 }
@@ -34,5 +34,5 @@ body {
 .nokey .g2 {
   right: 18%;
   top: 50%;
-  animation-delay: -1.1s;
+  animation-delay: calc(var(--t-lag9) * -1);
 }

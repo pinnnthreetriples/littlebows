@@ -80,7 +80,7 @@ function start(prize, flick = 0) {
     while (prizeAt(I) !== prize) I++;
     S.phase = "decay";
     gsap.to(S, { z: 1, duration: D.medium4, ease: E.wave });
-    gsap.to(S, { theta: I * STEP, duration: D.loop1, ease: E.out, onComplete: () => land(I) });
+    gsap.to(S, { theta: I * STEP, duration: D.loop1, ease: E.out, onComplete: () => land(I, spin) });
     return;
   }
   S.phase = "launch";
@@ -152,11 +152,11 @@ export function settle() {
           })
           .to(S, { theta: rest, duration: back ? 0.55 : 0.6, ease: back ? E.out : E.pop })
           .to({}, { duration: D.long1 })
-          .call(() => land(I));
+          .call(() => land(I, spin));
       } else
         tl.to(S, { theta: target, duration: dur, ease: EASE })
           .to({}, { duration: D.long4 })
-          .call(() => land(I));
+          .call(() => land(I, spin));
     },
   });
 }

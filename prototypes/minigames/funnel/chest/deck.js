@@ -14,6 +14,7 @@ import { choose } from "../../net/live.js";
 import { keyHTML } from "../../room/door.js";
 import { summary } from "./deck-end.js";
 import { preload } from "../../room/reveal.js";
+import { pic } from "../../ds/webp.js";
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const keys = (n) => (n % 10 === 1 && n % 100 !== 11 ? "КЛЮЧ" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "КЛЮЧА" : "КЛЮЧЕЙ");
@@ -221,8 +222,8 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
   function buttons() {
     // two lamp buttons side by side, on the sides their piles lie on; a line under each says what the player gets
     const col = (img) => `<div class="col"><button class="main"></button><div class="dcap">${img}<span class="t"></span></div></div>`,
-      prize = found ? `<span class="dkey flat">${keyHTML(A)}</span>` : `<img class="sp" src="${A}fx_star.png" alt="">`,
-      duo = mk("duo", col(prize) + col(`<img class="ck" src="${A}ui_check.png" alt="">`)),
+      prize = found ? `<span class="dkey flat">${keyHTML(A)}</span>` : `<img class="sp" src="${pic(A, "fx_star")}" alt="">`,
+      duo = mk("duo", col(prize) + col(`<img class="ck" src="${pic(A, "ui_check")}" alt="">`)),
       [s, g] = $$(".main", duo),
       [c1, c2] = $$(".dcap", duo);
     capS = c1;
@@ -305,7 +306,7 @@ export function deck({ x, y, DY, cw, fan, cnt, ry, lite, shd, beams, pillar, rin
     cds.forEach((c, i) => {
       const k = order.indexOf(i),
         p = lvl(Math.max(0, k));
-      c.insertAdjacentHTML("beforeend", `<i class="ffl"></i><img class="fok" src="${A}ui_check.png" alt=""><span class="fst"></span>`);
+      c.insertAdjacentHTML("beforeend", `<i class="ffl"></i><img class="fok" src="${pic(A, "ui_check")}" alt=""><span class="fst"></span>`);
       put($(".fst", c), "ПРОДАНО", "btnViolet", 8);
       c.dataset.st = st[i];
       if (HELD) c.title = HELD.cards[i].name;

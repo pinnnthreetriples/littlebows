@@ -11,9 +11,11 @@ import { late } from "./art.js";
 import { setBtn } from "./bar.js";
 import { prizeRes } from "./wallet.js";
 import { chestDrop, opener, lead, leads } from "./chest.js";
-import { spin } from "./spin.js";
 
-export function land(I) {
+// `again` starts the next spin (wheel/spin.js hands its own `spin` over, so the two files do not import each other)
+let startSpin = null;
+export function land(I, again) {
+  startSpin = again;
   const p = PRIZES[prizeAt(I)],
     won = p.kind !== "empty";
   S.win = I;
@@ -114,7 +116,7 @@ function leave(p, act) {
       if (S.queued !== null) {
         const q = S.queued;
         S.queued = null;
-        spin(q);
+        startSpin(q);
       }
     },
   });

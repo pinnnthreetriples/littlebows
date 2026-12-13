@@ -1,11 +1,12 @@
 // What every script needs to know about the device and the page, decided once.
+import { dev } from "../net/mode.js";
 export const gsap = window.gsap;
 export const Q = new URLSearchParams(location.search);
 
 /** The player asked the system for less motion. The one switch: nothing else in the project asks matchMedia. */
 export const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** ?still=1 — a page opened to be photographed: every entrance jumps to its end. */
-export const STILL = Q.has("still");
+/** ?still=1 (only with ?demo, see net/mode.js) — a page opened to be photographed: every entrance jumps to its end. */
+export const STILL = dev("still");
 /** Ambient and decorative motion may run. */
 export const LIVE = !REDUCED && !STILL;
 

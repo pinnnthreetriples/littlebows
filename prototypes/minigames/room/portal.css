@@ -55,7 +55,7 @@ html.arrive .ptl.here {
   width: 70vmin;
   height: 70vmin;
   margin: -35vmin;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(circle, rgb(var(--white)) 0, rgb(var(--white) / 0.7) 22%, rgb(var(--cyan-1) / 0) 68%);
   transform: scale(0.1);
   transition:
@@ -72,7 +72,7 @@ html.arrive .ptl.here {
   width: 112vmin;
   height: 112vmin;
   margin: -56vmin;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   border: 2.4vmin solid rgb(var(--cyan-1));
   opacity: 0;
   animation: portal-hoop var(--t-loop1) var(--e-in) infinite;
@@ -88,7 +88,7 @@ html.arrive .ptl.here {
   width: 30px;
   height: 30px;
   margin: -15px;
-  background: url(../art/fx_star.png) center / contain no-repeat;
+  background: url(../art/fx_star.webp) center / contain no-repeat;
   opacity: 0;
   animation: portal-star var(--t-xlong4) var(--e-in) infinite;
   animation-delay: calc(var(--t-xlong4) * var(--i) / -12);

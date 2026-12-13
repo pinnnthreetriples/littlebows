@@ -1,5 +1,5 @@
 /* The long bar under the wheel: hidden while it waits, the energy meter during a spin, its lamps and the stars a press knocks out. */
-/* the long bar is the tap-to-boost meter: out of sight until the wheel is spinning */
+/* the long bar is the tap-to-boost meter: out of sight until the wheel is spinning. Its frame, glass and shine are the ds lamp button's (ds/components/lamp-button.css groups .spin with .lb); the meter below is this page's own object */
 .spin.idle {
   opacity: 0;
   translate: 0 150px;
@@ -9,8 +9,6 @@
   transition:
     opacity var(--t-medium3) var(--e-out),
     translate var(--t-long3) var(--e-pop);
-}
-.spin {
   position: absolute;
   left: 22px;
   top: 556px;
@@ -22,36 +20,17 @@
   cursor: pointer;
   will-change: transform;
 }
-.spin > i {
-  position: absolute;
-  left: 6%;
-  top: 14.56%;
-  width: 87.86%;
-  height: 69.73%;
-  background: center / 100% 100% no-repeat;
-  transition:
-    transform var(--t-short2) var(--e-out),
-    filter var(--t-medium2);
-}
-.spin > i.gl {
-  background-image: url(../art/bt_glass.png);
-}
 /* energy meter: the lit glass inside the dark glass. --e (set by wheel.js) is the far end of its rounded nose, --h is the heat 0..1:
    the fill warms from green to gold, the light streaks inside speed up visually, the nose glows hotter */
 .spin > i.fill {
   display: none;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background-image: linear-gradient(rgb(var(--orange-6) / calc(var(--h, 0) * 0.95)), rgb(var(--orange-6) / calc(var(--h, 0) * 0.95))),
-    url(../art/bt_glass.png);
+    url(../art/bt_glass.webp);
   background-size: 100% 100%;
   background-blend-mode: color, normal;
   filter: brightness(calc(1.42 + 0.25 * var(--h, 0))) saturate(calc(1.25 + 0.3 * var(--h, 0)));
-}
-.spin > i.sh {
-  overflow: hidden;
-  -webkit-mask: url(../art/bt_glass.png) center / 100% 100% no-repeat;
-  mask: url(../art/bt_glass.png) center / 100% 100% no-repeat;
 }
 .spin.meter > i.gl {
   filter: brightness(0.55) saturate(0.9);
@@ -105,7 +84,7 @@
   height: 22px;
   margin: -11px 0 0 -11px;
   pointer-events: none;
-  z-index: 4;
+  z-index: var(--z-float);
 }
 .spin > span {
   position: relative;
@@ -125,7 +104,7 @@
   top: 14.56%;
   width: 87.86%;
   height: 69.73%;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: radial-gradient(ellipse 70% 90% at 50% 38%, rgb(var(--ink-5) / 0) 45%, rgb(var(--ink-5) / 0.5) 100%);
   opacity: 0;
   transition: opacity var(--t-medium3);
@@ -183,19 +162,9 @@
 }
 .spin.meter span {
   opacity: 1;
-  animation: meter-label-jab var(--t-long3) var(--e-inout) infinite;
+  animation: pulse var(--t-long3) var(--e-inout) infinite;
+  --pulse-s: 1.14;
 }
 .spin.meter > span {
   filter: drop-shadow(0 0 calc(2px + 9px * var(--h, 0)) rgb(var(--gold-9) / calc(0.15 + 0.8 * var(--h, 0))));
-}
-@media (prefers-reduced-motion: reduce) {
-  .spin.meter > i.fill::before,
-  .spin.meter > i.fill::after {
-    animation: none;
-  }
-}
-@keyframes meter-label-jab {
-  50% {
-    transform: scale(1.14);
-  }
 }

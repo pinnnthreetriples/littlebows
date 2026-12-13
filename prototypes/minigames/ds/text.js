@@ -69,8 +69,6 @@ const STYLES = {
     track: 1.2,
   },
 };
-// The ribbon face's centre line, measured from the art (ribbon drawn 362 px wide): y = a·x² + b·x + c.
-const RIBBON = { a: 0.001797, b: -0.646, c: 100.75, cx: 181, max: 192 };
 
 export function makeText(DPR) {
   const probe = document.createElement("canvas").getContext("2d");
@@ -137,10 +135,12 @@ export function makeText(DPR) {
     return { c, hot, w, pad, h, mid: by - st.size * 0.36 };
   }
 
-  // style: a key of STYLES or an object; opts.fit: shrink to this width; opts.stroke/under: tone overrides; opts.arc: lay on the ribbon
+  // style: a key of STYLES or an object; opts.fit: shrink to this width; opts.tone: stroke/under overrides;
+  // opts.arc: the ribbon's FACE (ds/ribbon.js) lays the word on the band's centre line; screens call ribbonTitle(), never this
   function row(text, style, opts = {}) {
     let st = { ...(typeof style === "string" ? STYLES[style] : style), ...(opts.tone || {}) };
-    const limit = opts.arc ? RIBBON.max : opts.fit;
+    const RIBBON = opts.arc,
+      limit = RIBBON ? RIBBON.max : opts.fit;
     const advances = () => {
       probe.font = font(st.size);
       return [...text].map((_, i) => probe.measureText(text.slice(0, i)).width + i * st.track);
@@ -164,7 +164,7 @@ export function makeText(DPR) {
       const g = bake(ch, st),
         slot = document.createElement("i");
       H = g.h;
-      if (opts.arc) {
+      if (RIBBON) {
         // walk the curve by arc length from the centre, so spacing stays even on the slope
         const s = adv[i] + g.w / 2 - total / 2,
           f1 = (xx) => 2 * RIBBON.a * xx + RIBBON.b;
@@ -187,7 +187,7 @@ export function makeText(DPR) {
       letters.push(box);
       hots.push(g.hot);
     });
-    if (!opts.arc) {
+    if (!RIBBON) {
       el.style.width = `${total}px`;
       el.style.height = `${H}px`;
     }

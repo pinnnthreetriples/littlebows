@@ -1,18 +1,19 @@
 // Shared parts of the funnel screens: sprite text, the top bar with the star balance, rigs (prizes in layers),
-// bars, sheets, flying stars. Visual prototype only: every number is a placeholder.
-import { color, D, E } from "../ds/tokens.js";
+// bars, sheets, flying stars. The numbers a screen shows are given to it by the page (from the server, or the demo's own).
+import { D, E } from "../ds/tokens.js";
 import { makeText } from "../ds/text.js";
 import { ready } from "../ds/ready.js";
-import { makeRibbon } from "../ds/ribbon.js";
+import { makeRibbon, ribbonTitle } from "../ds/ribbon.js";
 import { layerBtn, pressable, sfx } from "../ds/fx.js";
 import { pic } from "../ds/webp.js";
-export { sfx, pressable };
+import { dev } from "../net/mode.js";
+export { sfx };
 export const gsap = window.gsap,
   $ = (s, r = document) => r.querySelector(s),
   $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const Q = new URLSearchParams(location.search),
-  STILL = Q.has("still");
-export const DPR = Math.min(window.devicePixelRatio || 1, 3),
+  STILL = dev("still");
+const DPR = Math.min(window.devicePixelRatio || 1, 3),
   RM = matchMedia("(prefers-reduced-motion: reduce)").matches,
   MOVE = !RM;
 if (location.protocol === "file:") location.replace(`http://127.0.0.1:8745/funnel/${location.pathname.split("/").pop()}${location.search}`);
@@ -43,23 +44,6 @@ export function put(el, text, style = "gold", size = 20, opts = {}) {
   el.classList.add("tx");
   return r;
 }
-export const hms = (s) => [s / 3600, (s / 60) % 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, "0")).join(":");
-// a clock that runs: el shows hh:mm:ss in our letters and counts down every second
-const clocks = [];
-export function clock(el, secs, size = 13, style = "gold") {
-  const c = { el, s: secs, size, style };
-  clocks.push(c);
-  put(el, hms(secs), style, size);
-  return c;
-}
-setInterval(() => {
-  for (const c of clocks) {
-    if (!c.el.isConnected) continue;
-    c.s = Math.max(0, c.s - 1);
-    put(c.el, hms(c.s), c.style, c.size);
-  }
-}, 1000);
-
 // ---- rigs ------------------------------------------------------------------------------------------------------------
 const A = "../art/",
   im = (n, c) => `<img class="${c}" src="${pic(A, n)}" alt="">`;
@@ -174,7 +158,7 @@ gsap.ticker.add((t, d) => {
     if (r.vis) r.draw(d / 1000);
   }
 });
-// ribbon(text, tone): the cloth ribbon with a title riding its wave. tone: "" red, common (rose), rare, epic (violet), empty (grey)
+// ribbon(text, tone): the cloth ribbon with a title riding its wave. tone: "" red, common (rose), rare (blue), epic (violet), empty (grey)
 export function ribbon(text, tn = "", scale = 0.74) {
   const el = document.createElement("div");
   el.className = "rib";
@@ -183,10 +167,7 @@ export function ribbon(text, tn = "", scale = 0.74) {
   r.el = el;
   ribs.push(r);
   ribMade++;
-  const row = TX.row(text, "title", {
-    arc: true,
-    ...(tn === "epic" || tn === "empty" || tn === "rare" ? { tone: { stroke: color("violet-14"), under: color("ink-5") } } : {}),
-  });
+  const row = ribbonTitle(TX, text, tn);
   $(".tt", el).replaceChildren(row.el);
   r.ride(row);
   if (live) TX.shine(row, { delay: 0.8 + ribMade, rest: 3.6, lift: 3 });
@@ -240,11 +221,11 @@ export function toast(text) {
   toastT = setTimeout(() => gsap.to(t, { y: 0, duration: D.medium2, ease: E.in }), 2200);
 }
 
-// ---- top bar: back, tries, star balance with its burn tag --------------------------------------------------------------
-// topbar(app, { stars, tries, burn (seconds or 0), back }) -> { el, setStars(n), addStars(n, fromEl), setTries(n), starEl }
-export function topbar(app, { stars = 0, tries = null, burn = 0, back = "../shell/v3.html", stt = false } = {}) {
+// ---- top bar: back, tries, star balance --------------------------------------------------------------
+// topbar(app, { stars, tries, back }) -> { el, setStars(n), addStars(n, fromEl), setTries(n), starEl }
+export function topbar(app, { stars = 0, tries = null, back = "../shell/v3.html", stt = false } = {}) {
   const el = document.createElement("header");
-  el.className = `top${burn ? " hasburn" : ""}`;
+  el.className = "top";
   const tryCap =
       tries === null
         ? ""
@@ -253,7 +234,7 @@ export function topbar(app, { stars = 0, tries = null, burn = 0, back = "../shel
     starIn = `<span class="stz"><span class="w">${im("rb_star", "")}</span><i class="gt"></i></span><span class="num" id="stnum"></span><span class="plus"></span>`;
   el.innerHTML = `<a class="bk" href="${back}" aria-label="Назад"></a><span class="sp"></span>${tryCap}
 <button class="bal st cap shadow" aria-label="Звёзды"><i class="sheen"></i><span class="in">${starIn}</span>
-<span class="burn"><span class="tg jel pink"><span class="in">${im("sw_flame", "fl")}<span class="tm"></span></span></span></span></button>`;
+</button>`;
   app.appendChild(el);
   const S = { stars, tries },
     num = $("#stnum", el),
@@ -262,14 +243,6 @@ export function topbar(app, { stars = 0, tries = null, burn = 0, back = "../shel
   const draw = () => put(num, S.stars, "gold", 19);
   draw();
   if (tries !== null) put($("#trnum", el), tries, "gold", 19);
-  if (burn) clock($(".burn .tm", el), burn, 10.5);
-  function setBurn(sec) {
-    el.classList.toggle("hasburn", !!sec);
-    if (sec) {
-      clock($(".burn .tm", el), sec, 10.5);
-      if (live) gsap.from($(".burn", el), { y: -22, opacity: 0, duration: D.long3, ease: E.popStrong });
-    }
-  }
   // top-up: stars fly from `from` to the balance one by one; every arrival pops the capsule and the number ticks up
   function addStars(n, from, { count = Math.min(12, n), done } = {}) {
     const a = from.getBoundingClientRect(),
@@ -288,7 +261,7 @@ export function topbar(app, { stars = 0, tries = null, burn = 0, back = "../shel
     let got = 0;
     for (let k = 0; k < count; k++) {
       const s = document.createElement("img");
-      s.src = `${A}fx_star.png`;
+      s.src = `${pic(A, "fx_star")}`;
       s.className = "fly";
       document.body.appendChild(s);
       const an = Math.random() * 6.28,
@@ -347,7 +320,6 @@ export function topbar(app, { stars = 0, tries = null, burn = 0, back = "../shel
     cap,
     stz,
     addStars,
-    setBurn,
     setStars: (n) => {
       S.stars = n;
       draw();

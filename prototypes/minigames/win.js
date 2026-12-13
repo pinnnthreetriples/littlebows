@@ -7,7 +7,7 @@ import { GRADE } from "./ds/shows.js";
 import { makeState } from "./win/state.js";
 import { content } from "./win/content.js";
 import { makeLight } from "./win/light.js";
-import { makeRibbon } from "./win/ribbon.js";
+import { makeRibbon } from "./ds/ribbon.js";
 import { build, buttons } from "./win/markup.js";
 import { value } from "./win/count.js";
 import { discount, timer } from "./win/discount.js";
@@ -17,8 +17,8 @@ import { wireClose } from "./win/close.js";
 
 export function makeWin(stage, art, DPR, REDUCED, TDPR = DPR) {
   const w = makeState(stage, art, DPR, REDUCED, makeText(TDPR));
-  const light = makeLight(w),
-    ribbon = makeRibbon(w, light.band);
+  const light = makeLight(w);
+  let ribbon = null; // the ds ribbon of the window that is open
 
   let accMs = 0; // on 120 Hz screens the window is painted 60 times a second: half the work, same look
   function frame(time, deltaMs) {
@@ -28,7 +28,7 @@ export function makeWin(stage, art, DPR, REDUCED, TDPR = DPR) {
     accMs = 0;
     w.t += dt;
     if (w.hidden) return;
-    ribbon.draw();
+    ribbon?.draw(dt);
     light.draw(dt);
   }
   const remove = () => {
@@ -60,7 +60,8 @@ export function makeWin(stage, art, DPR, REDUCED, TDPR = DPR) {
     light.reset(res, c.tone, from);
     build(w, s);
     gsap.ticker.add(frame);
-    ribbon.setup(s.q(".rc"), c.tone, s.title);
+    ribbon = makeRibbon(s.q(".rib canvas"), { DPR, tone: c.tone === "legend" ? "" : c.tone, base: "art/", still: REDUCED });
+    ribbon.ride(s.title);
     value(w, s);
     s.playPrice = c.qty ? discount(w, s) : null;
     buttons(w, s);

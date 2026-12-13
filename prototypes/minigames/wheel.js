@@ -2,15 +2,16 @@
 // This file only wires the parts in wheel/ together: buttons, the frame loop, the demo buttons and the URL states.
 import { gsap, Q } from "./ds/env.js";
 import { ready } from "./ds/ready.js";
+import "./ds/webp.js"; // a WebP picture that fails to show is asked for again as its PNG
 import { late } from "./wheel/art.js";
 import { sfx, pressable } from "./ds/fx.js";
 import { CX, CY0, PRIZES, REAL, randomPrize } from "./wheel/config.js";
 import { S, V, btn, go, sparks, win } from "./wheel/state.js";
 import { setBtn, setupBar } from "./wheel/bar.js";
-import { tap } from "./wheel/turbo.js";
 import { spin } from "./wheel/spin.js";
 import { hud, prizeRes } from "./wheel/wallet.js";
-import { reopenDeck } from "./net/live.js";
+import { reopenDeck, DEMO } from "./net/live.js";
+import { dev } from "./net/mode.js";
 import { chestDrop, opener, lead } from "./wheel/chest.js";
 import { setupTapHint, setupSwipe, loadHands } from "./wheel/hints.js";
 import { setupInput } from "./wheel/input.js";
@@ -41,7 +42,7 @@ ready().then(() => {
 // a deck of videos the player left in the middle (the page was closed) opens again
 if (REAL && !Q.has("home")) reopenDeck("funnel/chest.html?kind=normal&from=shop&secret=1&st=open");
 
-// the win window of sector i on its own, without a spin (demo buttons under the stage, ?show=)
+// the win window of sector i on its own, without a spin (the demo's buttons under the stage, ?show=)
 const demo = (i) => {
   sfx.unlock();
   late().then(() =>
@@ -56,10 +57,30 @@ const demo = (i) => {
     ),
   );
 };
-document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", () => demo(+b.dataset.demo)));
-// direct states for the contents page: ?show=<sector> opens its win screen, ?to=<sector> spins to it
-if (Q.has("show")) setTimeout(() => demo(+Q.get("show")), 900);
-if (Q.has("to")) setTimeout(() => spin(+Q.get("to")), 1200);
-// the one handle for tests, the sound demo and the home page that embeds the wheel and drives its entrance: the state,
-// the view, the home position, sparks, and the ways to start a spin, a tap and a win window
-window.lbTest = { S, V, CY0, sparks, spin, tap, demo };
+// the demo's row of buttons under the stage: it is built only in the demo (?demo), a signed-in player never has it
+if (DEMO) {
+  const row = document.createElement("div");
+  row.className = "demo";
+  row.append("Экран выигрыша: ");
+  for (const [i, name] of [
+    [0, "1 видео"],
+    [4, "5 видео"],
+    [7, "10 видео"],
+    [1, "попытки"],
+    [2, "скидка"],
+    [3, "пусто"],
+  ]) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.addEventListener("click", () => demo(i));
+    row.append(b);
+  }
+  document.body.append(row);
+}
+// the demo's direct states: ?show=<sector> opens its win screen, ?to=<sector> spins to it
+if (dev("show")) setTimeout(() => demo(+Q.get("show")), 900);
+if (dev("to")) setTimeout(() => spin(+Q.get("to")), 1200);
+// the home screen that holds this wheel in its frame asks for what its entrance animates: the state, the view and the sparks
+addEventListener("wheel-handle", (e) => e.detail.give({ S, V, CY0, sparks }));
+// exists only under browser automation, for the frame-comparison tool (_tools/visual); never for players, nothing in the game reads it
+if (navigator.webdriver) window.lbTest = { S, V, CY0, sparks };

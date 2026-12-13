@@ -1,7 +1,8 @@
 // The two hints: the tap hint during the cruise ("ТАПАЙ — РАЗГОНЯЙ!", a hand poking a ring) and, on touch screens, the
 // swipe hint while the wheel waits (a hand dragging along the rim). Both stop moving while nobody can see them.
 import { D, E } from "../ds/tokens.js";
-import { gsap, Q, REDUCED } from "../ds/env.js";
+import { gsap, REDUCED } from "../ds/env.js";
+import { dev } from "../net/mode.js";
 import "../ds/motion.js"; // the timeline effects used below (ringOut, fadeOut)
 import { W, CX, CY0, RO } from "./config.js";
 import { S, V, ROOT, hand, hintEl, stageEl, TX } from "./state.js";
@@ -113,7 +114,7 @@ export function hintLoop() {
 // THE SWIPE HINT (touch screens): a hand comes down on the upper right of the wheel, drags along the rim clockwise and lets go;
 // a lit arrow arc runs ahead of it. It shows while the wheel waits, hides on the first touch and comes back after a quiet while.
 const swipeEl = document.querySelector(".swipe"),
-  TOUCH = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 || Q.has("touch");
+  TOUCH = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 || dev("touch");
 let swipeQuiet = 1.4,
   swipeTl = null;
 export function swipeSeen() {

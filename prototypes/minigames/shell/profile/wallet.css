@@ -2,17 +2,16 @@
 .app {
   height: auto;
   min-height: 100dvh;
-  gap: 14px;
+  gap: var(--sp-14);
   padding-bottom: calc(28px + env(safe-area-inset-bottom));
 }
 .app .card {
   position: relative;
   flex: none;
   display: grid;
-  gap: 8px;
-  border-width: 16px;
-  border-image-width: 16px;
-  filter: drop-shadow(0 5px 5px rgb(var(--ink-5) / 0.45));
+  gap: var(--sp-8);
+  --pnl-w: 16px;
+  filter: var(--sh-drop-cap);
 }
 .app .card .hd {
   display: flex;
@@ -32,25 +31,18 @@
 .pf-me {
   grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 14px;
+  gap: var(--sp-14);
 }
 .pf-av {
   position: relative;
   width: 76px;
   height: 76px;
-  filter: drop-shadow(0 3px 3px rgb(var(--ink-5) / 0.5));
-}
-.pf-av .rng {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(rgb(var(--gold-1)), rgb(var(--gold-9)), rgb(var(--gold-5)), rgb(var(--orange-5)), rgb(var(--gold-1)));
-  animation: spin var(--t-loop12) linear infinite;
+  filter: var(--sh-drop-md);
 }
 .pf-av .ph {
   position: absolute;
   inset: 5px;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: center / cover;
   box-shadow: inset 0 0 0 2px rgb(var(--violet-13) / 0.7);
 }
@@ -67,11 +59,11 @@
 .pf-av .g2 {
   right: -6px;
   bottom: -4px;
-  animation-delay: -1.4s;
+  animation-delay: calc(var(--t-lag6) * -1);
 }
 .pf-me .who {
   display: grid;
-  gap: 6px;
+  gap: var(--sp-6);
   min-width: 0;
   justify-items: start;
 }
@@ -82,7 +74,7 @@
 .pf-main {
   grid-template-columns: 100px 1fr;
   align-items: center;
-  gap: 12px 8px;
+  gap: var(--sp-12) var(--sp-8);
 }
 .pf-main .coin {
   position: relative;
@@ -92,7 +84,7 @@
 .pf-main .glow {
   position: absolute;
   inset: -14px;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(circle, rgb(var(--gold-1) / 0.7) 0, rgb(var(--gold-5) / 0.3) 40%, rgb(var(--gold-5) / 0) 68%);
   animation: breathe var(--t-loop8) var(--e-inout) infinite;
 }
@@ -101,7 +93,10 @@
   inset: 4px;
   width: 92px;
   filter: drop-shadow(0 4px 4px rgb(var(--ink-4) / 0.55));
-  animation: star-wobble var(--t-loop9) var(--e-inout) infinite;
+  animation: beat var(--t-loop9) var(--e-inout) infinite;
+  --beat-a: 9deg;
+  --beat-lo: 0.96;
+  --beat-hi: 1.08;
 }
 .pf-main .g1 {
   left: 2px;
@@ -110,17 +105,17 @@
 .pf-main .g2 {
   right: 0;
   top: 40px;
-  animation-delay: -1.1s;
+  animation-delay: calc(var(--t-lag9) * -1);
 }
 .pf-main .g3 {
   left: 30px;
   bottom: -4px;
-  animation-delay: -2s;
+  animation-delay: calc(var(--t-loop13) * -1);
 }
 .pf-main .bl {
   display: grid;
   justify-items: start;
-  gap: 4px;
+  gap: var(--sp-4);
   min-width: 0;
 }
 .pf-main .pn {
@@ -132,17 +127,17 @@
   grid-column: 1 / -1;
   justify-self: center;
   width: 200px;
-  margin: 2px 0;
+  margin: var(--sp-2) 0;
 }
 .pf-main .price {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  font: 800 12px/1 Manrope;
+  gap: var(--sp-5);
+  font: 800 var(--fs-12) / 1 Manrope;
   color: rgb(var(--violet-1));
-  text-shadow: 0 1px 3px rgb(var(--ink-5) / 0.8);
+  text-shadow: var(--sh-text-soft);
 }
 .pf-main .price b {
   display: flex;
@@ -156,14 +151,13 @@
 .pf-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .pf-mini {
   justify-items: center;
   align-content: start;
-  gap: 4px;
-  border-width: 14px;
-  border-image-width: 14px;
+  gap: var(--sp-4);
+  --pnl-w: 14px;
 }
 .pf-mini .ico {
   position: relative;
@@ -184,7 +178,7 @@
 .pf-mini .tkt img,
 .pf-mini .ico > img {
   position: absolute;
-  filter: drop-shadow(0 2px 2px rgb(var(--ink-4) / 0.5));
+  filter: var(--sh-drop-sm-ink4-lo);
 }
 .pf-mini .tkt .bd {
   inset: 0;
@@ -220,26 +214,32 @@
   left: 32px;
   top: 14px;
   width: 26px;
-  animation: star-wobble var(--t-loop9) var(--e-inout) infinite;
+  animation: beat var(--t-loop9) var(--e-inout) infinite;
+  --beat-a: 9deg;
+  --beat-lo: 0.96;
+  --beat-hi: 1.08;
 }
 .pf-me .deco {
   position: absolute;
   right: 14px;
   top: 50%;
   display: flex;
-  gap: 2px;
+  gap: var(--sp-2);
   margin-top: -22px;
 }
 .pf-me .deco img {
   width: 24px;
-  filter: drop-shadow(0 2px 2px rgb(var(--ink-4) / 0.5));
-  animation: star-wobble var(--t-loop9) var(--e-inout) infinite;
+  filter: var(--sh-drop-sm-ink4-lo);
+  animation: beat var(--t-loop9) var(--e-inout) infinite;
+  --beat-a: 9deg;
+  --beat-lo: 0.96;
+  --beat-hi: 1.08;
 }
 .pf-me .deco img:nth-child(2) {
   width: 34px;
-  margin-top: -8px;
-  animation-delay: -1.2s;
+  margin-top: calc(var(--sp-8) * -1);
+  animation-delay: calc(var(--t-lag10) * -1);
 }
 .pf-me .deco img:nth-child(3) {
-  animation-delay: -2.4s;
+  animation-delay: calc(var(--t-lag14) * -1);
 }

@@ -4,7 +4,8 @@
 // in through Telegram) the key count is the server's: the state at load, then every answer that changes it, and the page never
 // takes a key off on its own. There the room is found when the browser has the flag or the player holds a key.
 import * as live from "../net/live.js";
-const REAL = !!live.STATE,
+import { dev } from "../net/mode.js";
+const REAL = live.ON,
   K = "lbRoom",
   Q = new URLSearchParams(location.search);
 const read = () => {
@@ -15,9 +16,10 @@ const read = () => {
   }
 };
 const write = (v) => localStorage.setItem(K, JSON.stringify(v));
-if (Q.has("fresh")) write({});
-if (Q.has("keys")) write({ ...read(), keys: +Q.get("keys") });
-if (Q.has("found")) write({ ...read(), found: Q.get("found") !== "0" });
+// the demo only: ?fresh, ?keys=N, ?found=0|1
+if (dev("fresh")) write({});
+if (dev("keys")) write({ ...read(), keys: +Q.get("keys") });
+if (dev("found")) write({ ...read(), found: Q.get("found") !== "0" });
 
 /** The new path (the deck, the key, the door) is on: ?secret, and always inside the room itself (?night). */
 export const SECRET = Q.has("secret") || Q.has("night") || REAL;

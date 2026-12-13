@@ -2,15 +2,16 @@
 .win {
   position: absolute;
   inset: 0;
-  z-index: 5;
+  z-index: var(--z-top);
   font-family: Unbounded, sans-serif;
   color: rgb(var(--white));
 }
 .win .dark {
-  position: absolute;
-  inset: -400px;
-  background: radial-gradient(ellipse 300px 500px at 595px 624px, rgb(var(--violet-16)) 0, rgb(var(--ink-6)) 100%);
-  box-shadow: 0 0 0 3000px rgb(var(--ink-6));
+  --dk-inset: -400px;
+  --dk-size: 300px 500px;
+  --dk-at: 595px 624px;
+  --dk-core: var(--violet-16);
+  box-shadow: var(--sh-dim);
 }
 .win > canvas {
   left: -60px;
@@ -18,33 +19,14 @@
   width: 510px;
   height: 1040px;
 }
+/* the title ribbon is the ds ribbon (ds/components/ribbon.css); the window only places it */
 .win .rb {
   position: absolute;
   left: 14px;
   top: 6px;
-  width: 362px;
-  will-change: transform;
-}
-.win .rb {
-  height: 140px;
-}
-.win .rb canvas.rc {
-  left: 0;
-  top: -14px;
-  width: 362px;
-  height: 168px;
-}
-.win .tt {
-  position: absolute;
-  inset: 0;
-}
-.win .tt .gl {
-  position: absolute;
-  inset: 0;
-  display: block;
 }
 .win .body {
-  z-index: 6;
+  z-index: var(--z-peak);
   position: absolute;
   left: 0;
   right: 0;
@@ -54,7 +36,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 4px;
+  gap: var(--sp-4);
 }
 .win .body::before,
 .win .body::after {
@@ -75,7 +57,7 @@
   flex: none;
   height: 78px;
   margin-top: -16px;
-  margin-bottom: 4px;
+  margin-bottom: var(--sp-4);
   line-height: 0;
   text-align: center;
 }
@@ -85,41 +67,23 @@
 }
 .win .pn {
   width: 330px;
-  padding: 2px 10px 6px;
+  padding: var(--sp-2) var(--sp-10) var(--sp-6);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-5);
   text-align: center;
 }
 .win .orn {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 250px;
-  margin-bottom: 3px;
+  margin-bottom: var(--sp-3);
 }
-.win .orn b {
-  flex: 1;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgb(var(--gold-6) / 0), rgb(var(--gold-6)));
-  transform-origin: 100% 50%;
-}
-.win .orn b:last-child {
-  background: linear-gradient(90deg, rgb(var(--gold-6)), rgb(var(--gold-6) / 0));
-  transform-origin: 0 50%;
-}
-.win .orn img {
-  width: 18px;
-}
+/* the burn line with its stopwatch: drawn from this window's own pictures (sw_*), not a ds part */
 .win .tm {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--sp-7);
   font:
-    600 16px/1.2 Manrope,
+    600 var(--fs-16) / 1.2 Manrope,
     system-ui,
     sans-serif;
   color: rgb(var(--white));
@@ -130,7 +94,7 @@
   width: 34px;
   height: 44px;
   margin: -8px 0 -4px;
-  filter: drop-shadow(0 2px 3px rgb(var(--ink-6) / 0.7));
+  filter: var(--sh-drop-win);
   animation: stopwatch-shake var(--t-loop10) var(--e-inout) infinite;
   transform-origin: 50% 70%;
 }
@@ -162,7 +126,7 @@
   width: 17px;
   transform-origin: 50% 90%;
   animation: stopwatch-flame-flicker var(--t-long3) var(--e-inout) infinite alternate;
-  z-index: 1;
+  z-index: var(--z-raise);
 }
 @keyframes stopwatch-button-press {
   0%,

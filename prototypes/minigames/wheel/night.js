@@ -40,7 +40,7 @@ function sky() {
   }
   back.innerHTML =
     stars +
-    '<span class="moon"><i></i><img src="art/nt_moon.png" alt=""></span>' +
+    '<span class="moon"><i></i><img src="art/nt_moon.webp" alt=""></span>' +
     constellation(
       "cs1",
       ["8 14", "34 6", "58 24", "82 12", "66 52", "40 70"],
@@ -62,8 +62,8 @@ function sky() {
       ],
     ) +
     '<i class="shoot"></i>';
-  front.innerHTML = '<img class="cl a" src="art/nt_cloud.png" alt=""><img class="cl b" src="art/nt_cloud.png" alt="">';
-  back.insertAdjacentHTML("beforeend", '<img class="cl c" src="art/nt_cloud.png" alt="">');
+  front.innerHTML = '<img class="cl a" src="art/nt_cloud.webp" alt=""><img class="cl b" src="art/nt_cloud.webp" alt="">';
+  back.insertAdjacentHTML("beforeend", '<img class="cl c" src="art/nt_cloud.webp" alt="">');
   // the sky hangs behind the wheel and its light; two clouds lie in front of the stand
   stageEl.insertBefore(back, stageEl.firstChild);
   stageEl.insertBefore(front, stageEl.querySelector(".haze"));
@@ -105,7 +105,7 @@ addEventListener("message", (e) => {
 const NOKEYS = "funnel/nokeys.html";
 if (NIGHT && room.keys <= 1) prepareNoKeysLater(NOKEYS);
 function back() {
-  const b = el("button", "ntback");
+  const b = el("button", "bk gold ntback");
   b.setAttribute("aria-label", "Назад");
   pressable(b, { weight: "light" });
   b.addEventListener("click", leave);
@@ -136,8 +136,6 @@ if (NIGHT) {
   back();
   if (Q.has("arrive")) arrive();
 } else {
-  // the day wheel has the same round button (the small wheel on the home screen hides it: html.home). The music button sits under it
+  // the day wheel has the same round button (the small wheel on the home screen hides it: html.home)
   back();
-  const fab = [...document.querySelectorAll("button")].find((b) => b.title === "Выбор музыки");
-  if (fab) fab.parentElement.style.top = "58px";
 }

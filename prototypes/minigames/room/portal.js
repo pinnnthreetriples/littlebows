@@ -7,7 +7,7 @@ import { D } from "../ds/tokens.js";
 const hoops = [0, 1, 2].map((i) => `<i class="hoop" style="--i:${i}"></i>`).join(""),
   stars = Array.from({ length: 12 }, (_, i) => `<i class="star" style="--i:${(i * 5) % 12};--a:${i * 30 + 11}deg"></i>`).join("");
 /** The passage's markup; index.html holds a copy of it for the room's side. */
-export const PORTAL = `<i class="bg"></i><div class="far"><i class="core"></i><div class="hoops">${hoops}</div><div class="stars">${stars}</div></div>`;
+const PORTAL = `<i class="bg"></i><div class="far"><i class="core"></i><div class="hoops">${hoops}</div><div class="stars">${stars}</div></div>`;
 
 /** The door's side. Returns the passage's element and enter(tl, at): on timeline tl at `at` the light grows until it is everything. */
 export function makePortal() {

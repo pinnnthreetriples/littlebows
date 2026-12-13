@@ -1,0 +1,81 @@
+/* The ground of a game screen that is a page of its own (the home, the funnel screens): the layout variables, the text and button
+   resets, the .app column, and the layers behind it: .bg the picture, .rays the turning light, .dust the drifting sparks.
+   The page decides its own height (.app) and what scrolls; the rest is common. */
+:root {
+  --m: 16px;
+  --g: 12px;
+  --ink2: rgb(var(--violet-1));
+  --gold: rgb(var(--gold-6));
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  font:
+    700 var(--fs-13) / 1.3 Manrope,
+    system-ui,
+    sans-serif;
+  color: rgb(var(--white));
+}
+button,
+a {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+}
+p {
+  margin: 0;
+}
+img {
+  display: block;
+}
+.app {
+  position: relative;
+  max-width: 430px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--g);
+  overflow: hidden;
+  isolation: isolate;
+  padding: calc(12px + env(safe-area-inset-top)) var(--m) calc(14px + env(safe-area-inset-bottom));
+}
+.bg {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  background: url(../../art/bg2.jpg) center 30% / cover;
+}
+.rays {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 200vmax;
+  height: 200vmax;
+  margin: -100vmax 0 0 -100vmax;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0.55;
+  background: repeating-conic-gradient(from 0deg, rgb(var(--gold-3) / 0.15) 0 6deg, rgb(var(--gold-3) / 0) 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, rgb(var(--black)) 0, transparent 58%);
+  mask: radial-gradient(circle, rgb(var(--black)) 0, transparent 58%);
+  animation: spin 80s linear infinite;
+}
+.dust {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.dust i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: url(../../art/fx_glint.webp) center / contain no-repeat;
+  opacity: 0;
+}

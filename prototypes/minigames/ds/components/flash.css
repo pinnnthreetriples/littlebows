@@ -1,0 +1,9 @@
+/* the flash: a full-screen burst of gold light that a timeline fades from 1 to 0 (the chest opening, the home's landing) */
+.flash {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-flash);
+  background: radial-gradient(circle at 50% 42%, rgb(var(--gold-1)), rgb(var(--gold-6)) 40%, rgb(var(--orange-3)));
+  opacity: 0;
+  pointer-events: none;
+}

@@ -20,7 +20,8 @@ export const COLORS = ["pink", "cyan", "amber", "violet", "green", "blue"];
 export const COL = [0, 1, 2, 3, 4, 5, 0, 2];
 // THE SET OF SECTORS: default = the shop wheel; ?set=reg = the newcomer's wheel (tries, a star try, the chest); ?set=star = the star wheel.
 // r = which rig draws the prize (rigs.js). Sectors carry only a rig and a number, never a word.
-export const SET = Q.get("set") || "";
+// Only the star wheel is a page of the real game; the other sets are demos (?demo).
+export const SET = (live.DEMO ? Q.get("set") : Q.get("set") === "star" ? "star" : "") || "";
 // ?night: the star wheel stands in the secret room (night sky, the pass key instead of the ticket, the way back to the home)
 export const NIGHT = Q.has("night");
 /** The shop wheel plays on the real server (net/live.js): its sectors are the server's prizes. */

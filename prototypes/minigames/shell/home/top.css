@@ -1,61 +1,15 @@
-/* materials */
-.cap {
-  border-style: solid;
-  border-color: transparent;
-  border-image: url(../../art/button2.png) 204 fill / 1 stretch;
-}
-.jel {
-  border-style: solid;
-  border-color: transparent;
-  border-image: url(../../art/bt_glass.png) 109 fill / 1 stretch;
-}
-.pnl {
-  border: 20px solid transparent;
-  border-image: url(../../art/panel.png) 150 fill / 20px stretch;
-}
-.shadow {
-  filter: drop-shadow(0 5px 5px rgb(var(--ink-5) / 0.45));
-}
-/* glass of a capsule: its own slow band of light, under the content */
-.cap > i.sheen {
-  position: absolute;
-  inset: calc(var(--h) / -2 + 5px) calc(var(--h) / -2 + 8px);
-  border-radius: 99px;
-  pointer-events: none;
-}
-.cap > .in,
+/* materials: the capsule, jelly, panel, shadow and sheen come from ds/components/materials.css */
+
 .cap > .clip {
-  z-index: 1;
-}
-.cap > .in {
-  position: relative;
-}
-/* a band of light that crosses glass every few seconds */
-.sheen {
-  position: relative;
-  overflow: hidden;
-}
-.sheen::after {
-  content: "";
-  position: absolute;
-  top: -20%;
-  bottom: -20%;
-  left: 0;
-  width: 34%;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  background: linear-gradient(100deg, transparent 10%, rgb(var(--white) / 0.75) 48%, transparent 86%);
-  transform: translateX(-160%) skewX(-18deg);
-  animation: sheen-pass var(--sd, var(--t-loop11)) var(--e-inout) var(--sl, 1s) infinite;
+  z-index: var(--z-raise);
 }
 
 /* top bar */
 .top {
-  flex: none;
-  height: 48px;
-  display: flex;
-  align-items: center;
+  position: static; /* the home bar is part of the page flow, not a layer of its own */
+  z-index: auto;
   justify-content: space-between;
+  gap: var(--sp-6);
 }
 .top .ttl {
   height: 34px;
@@ -63,122 +17,61 @@
   align-items: center;
   margin-right: auto;
 }
-.top {
-  gap: 6px;
+
+.bal {
+  flex: initial; /* the home's capsules may shrink; the ds capsule is fixed */
 }
 /* star balance: the big star breathes and turns a little; under the capsule hangs the tag with the time left before the welcome stars burn */
-.stb .in {
-  gap: 4px;
-  margin: -24px -10px;
-}
 .stb .st {
   width: 34px;
-  margin: -4px 0 -2px -4px;
-  filter: drop-shadow(0 2px 2px rgb(var(--ink-4) / 0.55));
-  animation: home-stbr var(--t-loop6) var(--e-inout) infinite;
+  margin: calc(var(--sp-4) * -1) 0 calc(var(--sp-2) * -1) calc(var(--sp-4) * -1);
+  filter: var(--sh-drop-sm-ink4);
+  animation: beat var(--t-loop6) var(--e-inout) infinite;
+  --beat-a: 7deg;
+  --beat-hi: 1.1;
 }
-@keyframes home-stbr {
-  0%,
-  100% {
-    transform: rotate(-7deg) scale(1);
-  }
-  50% {
-    transform: rotate(7deg) scale(1.1);
-  }
-}
-.stb .burn {
+.stb .sburn {
   position: absolute;
   left: 50%;
   top: 100%;
   translate: -50% 12px;
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 8px 2px 5px;
-  border-radius: 99px;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-8) var(--sp-2) var(--sp-5);
+  border-radius: var(--r-pill);
   background: linear-gradient(rgb(var(--red-6)), rgb(var(--red-8)));
   box-shadow:
     0 0 0 1.5px rgb(var(--gold-6)),
     0 0 0 3px rgb(var(--orange-8) / 0.7),
     0 3px 5px rgb(var(--ink-5) / 0.5);
-  font: 800 9.5px/1 Unbounded;
+  font: 800 var(--fs-9-5) / 1 Unbounded;
   color: rgb(var(--gold-3));
   white-space: nowrap;
-  z-index: 3;
-  animation: home-burnsw var(--t-loop8) var(--e-inout) infinite;
+  z-index: var(--z-bar);
+  animation: rock var(--t-loop8) var(--e-inout) infinite;
+  --rock-a: 3deg;
   transform-origin: 50% 0;
 }
-.stb .burn img {
+.stb .sburn img {
   width: 11px;
   animation: flame-flicker var(--t-long3) var(--e-inout) infinite alternate;
   transform-origin: 50% 100%;
 }
-@keyframes home-burnsw {
-  0%,
-  100% {
-    transform: rotate(-3deg);
-  }
-  50% {
-    transform: rotate(3deg);
-  }
-}
-.bal {
-  position: relative;
-  height: 48px;
-  border-width: 24px;
-  display: flex;
-  align-items: center;
-  --h: 48px;
-  --sd: 6.4s;
-  --sl: 2.2s;
-}
 .bal .in {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: -24px -12px;
-  height: 48px;
+  gap: var(--sp-6);
 }
-.tkt {
-  position: relative;
-  width: 44px;
-  height: 27px;
-  animation: bob var(--t-loop7) var(--e-inout) infinite;
-}
-.tkt img {
-  position: absolute;
-}
-.tkt .b {
-  inset: 0;
-  width: 100%;
-}
-.tkt .s {
-  left: 15px;
-  top: 5px;
-  width: 15px;
-  animation: sparkle-pulse var(--t-loop7) var(--e-inout) infinite;
-}
+
 .bal .num {
   min-width: 20px;
+  height: auto;
   display: flex;
   justify-content: center;
 }
 .plus {
-  position: relative;
   width: 38px;
   height: 38px;
-  margin: 0 -2px;
-  background: url(../../art/rd_green.png) center / contain no-repeat;
-  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
-  animation: pulse var(--t-loop4) var(--e-inout) infinite;
-}
-.plus::before {
-  content: "";
-  position: absolute;
-  inset: 9px;
-  background: url(../../art/tk_cross.png) center / contain no-repeat;
-  rotate: 45deg;
-  animation: plus-turn-to-cross var(--t-loop11) var(--e-windup) infinite;
+  margin: 0 calc(var(--sp-2) * -1);
 }
 
 /* profile button: a turning gold ring round the player's photo (or a drawn person when there is none), a small star on its rim and a glint */
@@ -187,24 +80,17 @@
   flex: none;
   width: 40px;
   height: 40px;
-  margin-right: 4px; /* air between the button's star badge and the title (home.js leaves 4px of room for it) */
+  margin-right: var(--sp-4); /* air between the button's star badge and the title (home.js leaves 4px of room for it) */
   padding: 0;
   border: 0;
   background: none;
-  border-radius: 50%;
-  filter: drop-shadow(0 3px 3px rgb(var(--ink-5) / 0.5));
-}
-.me .rng {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(rgb(var(--gold-1)), rgb(var(--gold-9)), rgb(var(--gold-5)), rgb(var(--orange-5)), rgb(var(--gold-1)));
-  animation: spin var(--t-loop12) linear infinite;
+  border-radius: var(--r-round);
+  filter: var(--sh-drop-md);
 }
 .me .ph {
   position: absolute;
   inset: 3px;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: center / cover;
   box-shadow: inset 0 0 0 1.5px rgb(var(--violet-13) / 0.7);
   display: flex;
@@ -234,13 +120,13 @@
   top: 17%;
   width: 36%;
   height: 36%;
-  border-radius: 50%;
+  border-radius: var(--r-round);
 }
 .me .ph.none::after {
   top: 62%;
   width: 72%;
   height: 70%;
-  border-radius: 50% 50% 0 0;
+  border-radius: var(--r-top);
 }
 .me .bdg {
   position: absolute;
@@ -248,7 +134,10 @@
   bottom: -5px;
   width: 18px;
   filter: drop-shadow(0 1px 2px rgb(var(--ink-5) / 0.6));
-  animation: star-wobble var(--t-loop9) var(--e-inout) infinite;
+  animation: beat var(--t-loop9) var(--e-inout) infinite;
+  --beat-a: 9deg;
+  --beat-lo: 0.96;
+  --beat-hi: 1.08;
 }
 .me .gt {
   left: -9px;
@@ -262,7 +151,7 @@
     height: 34px;
   }
   .bal .in {
-    gap: 4px;
+    gap: var(--sp-4);
   }
   .plus {
     width: 32px;

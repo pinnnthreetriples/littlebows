@@ -38,9 +38,53 @@
     rotate: 135deg;
   }
 }
+/* bob: rises and tilts at the half: --bob-y, --bob-r */
 @keyframes bob {
   50% {
-    transform: translateY(-2px) rotate(-6deg);
+    transform: translateY(var(--bob-y, -2px)) rotate(var(--bob-r, -6deg));
+  }
+}
+/* the families of the swaying, beating and drifting loops: one keyframe each, the strength comes from custom properties on the element */
+/* rock: swings from -a to +a and back: --rock-a (the angle) */
+@keyframes rock {
+  0%,
+  100% {
+    transform: rotate(calc(var(--rock-a, 6deg) * -1));
+  }
+  50% {
+    transform: rotate(var(--rock-a, 6deg));
+  }
+}
+/* beat: turns and swells: --beat-a (the angle), --beat-lo / --beat-hi (the scale at -a and at +a) */
+@keyframes beat {
+  0%,
+  100% {
+    transform: rotate(calc(var(--beat-a, 8deg) * -1)) scale(var(--beat-lo, 1));
+  }
+  50% {
+    transform: rotate(var(--beat-a, 8deg)) scale(var(--beat-hi, 1.1));
+  }
+}
+/* drift: rises and tilts between two poses: --drift-y0/-r0 (rest, default 0), --drift-y1/-r1 (the high point) */
+@keyframes drift {
+  0%,
+  100% {
+    transform: translateY(var(--drift-y0, 0px)) rotate(var(--drift-r0, 0deg));
+  }
+  50% {
+    transform: translateY(var(--drift-y1, 0px)) rotate(var(--drift-r1, 0deg));
+  }
+}
+/* glow: fades and swells between two poses: --glow-o0/-o1 (opacity at rest and at the half), --glow-s0/-s1 (uniform scale) or --glow-x0/-x1 (width only) */
+@keyframes glow {
+  0%,
+  100% {
+    opacity: var(--glow-o0, 1);
+    transform: scale(var(--glow-x0, var(--glow-s0, 1)), var(--glow-s0, 1));
+  }
+  50% {
+    opacity: var(--glow-o1, 1);
+    transform: scale(var(--glow-x1, var(--glow-s1, 1)), var(--glow-s1, 1));
   }
 }
 @keyframes sparkle-pulse {
@@ -52,38 +96,16 @@
     transform: scale(1.15) rotate(10deg);
   }
 }
+/* the small stars that twinkle in the home's cards and the profile's sheets: one place for their loop */
+.mcard .mv img,
+.sheet .packs .pk,
+.sheet .sum .mini {
+  animation: sparkle-pulse var(--t-loop5) var(--e-inout) infinite;
+}
+/* pulse: swells to --pulse-s (1.08 unless set) and back */
 @keyframes pulse {
   50% {
-    transform: scale(1.08);
-  }
-}
-@keyframes lamp-blink {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
-  50% {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-@keyframes padlock-swing {
-  0%,
-  100% {
-    transform: rotate(-6deg);
-  }
-  50% {
-    transform: rotate(6deg);
-  }
-}
-@keyframes star-beat {
-  0%,
-  100% {
-    transform: scale(0.94) rotate(-8deg);
-  }
-  50% {
-    transform: scale(1.12) rotate(8deg);
+    transform: scale(var(--pulse-s, 1.08));
   }
 }
 @keyframes bar-fill-flow {
@@ -168,12 +190,19 @@
   }
 }
 /* Reduced motion — the one switch for styles (scripts use REDUCED from ds/env.js). Every CSS animation stops and the thing
-   stands in its resting look; transitions are instant. No component needs a rule of its own for this. */
+   stands in its resting look; transitions are instant. No component needs a rule of its own for this: this is the only
+   prefers-reduced-motion block in the project (ds/check.py rule 12). What is not an animation is listed here too. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+  .nt .shoot {
+    display: none;
+  }
+  .sg-nav {
+    scroll-behavior: auto;
   }
 }

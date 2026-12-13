@@ -2,7 +2,11 @@
 // the shop price and the button labels; then the buttons get their frames and their answer to the finger.
 import { pressable, layerBtn } from "../ds/fx.js";
 import { W, H, MX, MY } from "./state.js";
-import { STROKE } from "./content.js";
+import { ribbonTitle } from "../ds/ribbon.js";
+
+// a window button: the ds lamp button, variant .mid
+const btn = (cls, text) =>
+  `<button class="cta mid wb ${cls}${text.length > 12 ? " long" : ""}" data-a="${text}"><span data-t="${text}"></span></button>`;
 
 /** Makes the window element for scene `s` and puts it on the stage. Sets w.el, w.cv, w.x and s.title, s.name, s.priceRow. */
 export function build(w, s) {
@@ -12,26 +16,26 @@ export function build(w, s) {
   el.className = `win k-${res.kind} t-${c.tone}`;
   el.innerHTML =
     `<div class="dark"></div><canvas></canvas>` +
-    `<div class="rb"><canvas class="rc"></canvas><div class="tt"></div>` +
-    `<img class="gs g1" src="art/fx_glint.png" alt=""><img class="gs g2" src="art/fx_glint.png" alt=""></div>` +
+    `<div class="rib rb"><canvas></canvas><div class="tt"></div>` +
+    `<img class="gs g1" src="art/fx_glint.webp" alt=""><img class="gs g2" src="art/fx_glint.webp" alt=""></div>` +
     `<div class="body">${c.value ? `<div class="val"><span></span></div>` : ""}` +
-    `<div class="pn"><div class="orn"><b></b><img src="art/fx_star.png" alt=""><b></b></div>${c.name ? `<div class="nm"></div>` : ""}` +
+    `<div class="pn"><div class="orn"><b></b><img src="art/fx_star.webp" alt=""><b></b></div>${c.name ? `<div class="nm"></div>` : ""}` +
     `<div class="ln">${c.line}</div>` +
-    (c.sent ? `<div class="sn"><span class="ck"><u></u><img src="art/ui_check.png" alt=""></span><span class="st">${c.sent}</span></div>` : "") +
+    (c.sent ? `<div class="sn"><span class="ck"><u></u><img src="art/ui_check.webp" alt=""></span><span class="st">${c.sent}</span></div>` : "") +
     `</div>` +
     (c.qty
       ? `<div class="qt">Сколько видео?</div><div class="qty">${c.qty.map((n) => `<button class="qc" data-n="${n}"><span></span></button>`).join("")}</div>` +
         `<div class="tot"><span id="wold"><span class="op"></span><u></u></span><span id="wnew"></span></div>`
       : "") +
-    (c.cross ? `<button class="wx" aria-label="Закрыть"><i></i><i class="x"></i></button>` : "") +
-    `<div class="acts">${c.acts.map(([cls, text]) => `<button class="wb ${cls}${text.length > 12 ? " long" : ""}" data-a="${text}"><span data-t="${text}"></span></button>`).join("")}</div></div>`;
+    (c.cross ? `<button class="wx xb" aria-label="Закрыть"></button>` : "") +
+    `<div class="acts">${c.acts.map(([cls, text]) => btn(cls, text)).join("")}</div></div>`;
   w.stage.appendChild(el);
   w.el = el;
   w.cv = el.querySelector("canvas");
   w.cv.width = (W + 2 * MX) * DPR;
   w.cv.height = (H + 2 * MY) * DPR;
   w.x = w.cv.getContext("2d");
-  s.title = TX.row(c.title.toUpperCase(), "title", { arc: true, tone: { stroke: STROKE[c.tone][0], under: STROKE[c.tone][1] } });
+  s.title = ribbonTitle(TX, c.title.toUpperCase(), c.tone);
   q(".tt").appendChild(s.title.el);
   s.name = c.name ? TX.row(c.name, "name", { fit: 330 }) : null;
   if (s.name) q(".nm").appendChild(s.name.el);
@@ -55,7 +59,7 @@ export function buttons(w, s) {
     if (c.star) {
       sp.classList.add("cst");
       const im = new Image();
-      im.src = "art/rb_star.png";
+      im.src = "art/rb_star.webp";
       im.alt = "";
       sp.appendChild(im);
     }

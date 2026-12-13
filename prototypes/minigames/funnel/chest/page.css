@@ -6,12 +6,12 @@ body {
   touch-action: none;
 }
 .app {
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .app > .rib {
   align-self: center;
   margin: -36px 0 -64px;
-  z-index: 2;
+  z-index: var(--z-card);
   transform-origin: 50% 30%;
 }
 .chd {
@@ -26,7 +26,7 @@ body {
 .chd.sm {
   flex: none;
   min-height: 0;
-  margin-top: 26px;
+  margin-top: var(--sp-26);
 }
 .chd .halo {
   position: absolute;
@@ -35,7 +35,7 @@ body {
   width: 260px;
   height: 260px;
   margin: -130px;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(circle, rgb(var(--gold-3) / 0.8) 0, rgb(var(--gold-6) / 0.4) 30%, rgb(var(--red-2) / 0) 64%);
   animation: breathe var(--t-loop8) var(--e-inout) infinite;
 }

@@ -1,6 +1,16 @@
-/* What every screen needs: fonts, the page itself (no selection, no stretching, the loading screen), the lamp button. */
+/* What every screen needs: fonts, the page itself (no selection, no stretching, the loading screen), the lamp button, the ribbon. */
 @import "fonts.css";
 @import "components/page.css";
 @import "components/lamp-button.css";
+@import "components/ribbon.css";
+@import "components/capsule.css";
+@import "components/back.css";
+@import "components/dark.css";
+@import "components/chev.css";
+@import "components/ornament.css";
+@import "components/close.css";
 @import "components/netmsg.css";
 @import "components/sheet-notes.css";
+@import "components/netdown.css";
+@import "components/flash.css";
+@import "components/avatar-ring.css";

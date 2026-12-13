@@ -3,12 +3,12 @@
   padding-bottom: 0;
 }
 .k-discount .orn {
-  margin-bottom: 6px;
+  margin-bottom: var(--sp-6);
 }
 .win .qt {
-  margin-top: 12px;
+  margin-top: var(--sp-12);
   font:
-    700 12px/1 Unbounded,
+    700 var(--fs-12) / 1 Unbounded,
     sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -18,25 +18,21 @@
   display: flex;
   justify-content: center;
   gap: 0;
-  margin: 15px 0 6px;
+  margin: 15px 0 var(--sp-6);
 }
 .win .tot {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  height: 40px;
-  margin-top: 6px;
-}
-.win .tot {
+  margin-top: var(--sp-6);
   height: 44px;
-  gap: 4px;
+  gap: var(--sp-4);
 }
 .win .tot #wold {
   position: relative;
   display: block;
   height: 62px;
-  margin: -9px 6px -9px 0;
+  margin: -9px var(--sp-6) -9px 0;
   line-height: 0;
   transform-origin: 100% 87%;
   will-change: transform;
@@ -51,7 +47,7 @@
   top: 50%;
   height: 2px;
   margin-top: -2px;
-  border-radius: 2px;
+  border-radius: var(--r-2);
   background: linear-gradient(90deg, rgb(var(--red-3)), rgb(var(--red-7)) 40%, rgb(var(--red-8)));
   box-shadow:
     0 0 0 1px rgb(var(--ink-2) / 0.85),
@@ -68,7 +64,7 @@
 .win .tm #wtm {
   display: inline-flex;
   height: 50px;
-  margin: -15px 0 -15px 1px;
+  margin: -15px 0 -15px var(--sp-1);
   line-height: 0;
   text-shadow: none;
 }
@@ -77,11 +73,12 @@
   display: block;
   height: 50px;
 }
+/* the quantity chip: a small lamp button (layerBtn) that glows gold when picked, its own object */
 .win .qc {
   position: relative;
   width: 80px;
   height: 29.83px;
-  margin: 0 6px;
+  margin: 0 var(--sp-6);
   padding: 0;
   border: 0;
   background: none;
@@ -90,7 +87,7 @@
 }
 .win .qc.on {
   filter: drop-shadow(0 0 8px rgb(var(--gold-5) / 0.85));
-  z-index: 1;
+  z-index: var(--z-raise);
 }
 .win .qc::after {
   content: "";
@@ -100,7 +97,8 @@
   top: -10px;
   bottom: -10px;
 }
-.win .wx::after {
+/* the cross's wider touch area */
+.win .wx::before {
   content: "";
   position: absolute;
   inset: -6px;
@@ -115,32 +113,15 @@
 .win .qc.on .lg {
   display: block;
 }
+/* the win window's close cross: the ds close cross (.xb, ds/components/close.css), 48 px with its own shadows; here only its place */
 .win .wx {
+  --xb-size: 48px;
+  --xb-in: 27%;
+  --xb-sh: var(--sh-drop-close);
+  --xb-x-sh: var(--sh-drop-close-x);
   position: absolute;
   right: 10px;
   top: -306px;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  background: none;
-  filter: drop-shadow(0 4px 6px rgb(var(--ink-6) / 0.6));
-  cursor: pointer;
-}
-.win .wx i {
-  position: absolute;
-  inset: 0;
-  background: url(../art/cx_base.png) center / contain no-repeat;
-}
-.win .wx i.x {
-  inset: 27%;
-  background-image: url(../art/cx_x.png);
-  filter: drop-shadow(0 2px 1px rgb(var(--ink-5) / 0.6));
-  animation: close-x-flip var(--t-loop11) var(--e-inout) infinite;
-  transition: scale var(--t-short2);
-}
-.win .wx.dn i.x {
-  scale: 0.8;
 }
 .win .nm {
   height: 54px;
@@ -165,16 +146,16 @@
 .win .pr {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-10);
   height: 32px;
 }
 .win .pr img {
   width: 28px;
-  filter: drop-shadow(0 2px 3px rgb(var(--ink-6) / 0.7));
+  filter: var(--sh-drop-win);
 }
 .win .pr em {
   font:
-    700 11.5px/1 Unbounded,
+    700 var(--fs-11-5) / 1 Unbounded,
     sans-serif;
   font-style: normal;
   letter-spacing: 0.09em;
@@ -204,7 +185,7 @@
 .win .ck u {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   box-shadow: 0 0 0 2px rgb(var(--green-3));
   opacity: 0;
 }
@@ -213,7 +194,7 @@
 }
 .win .ln {
   font:
-    400 14px/1.45 Manrope,
+    400 var(--fs-14) / 1.45 Manrope,
     system-ui,
     sans-serif;
   color: rgb(var(--violet-1));
@@ -221,12 +202,12 @@
 }
 .k-empty .ln {
   font:
-    700 17px/1.4 Unbounded,
+    700 var(--fs-17) / 1.4 Unbounded,
     sans-serif;
   color: rgb(var(--gold-4));
 }
 .win .pn > .orn + .ln {
-  font-size: 15.5px;
+  font-size: var(--fs-15-5);
 }
 .win .ln b {
   font:
@@ -235,49 +216,38 @@
   color: rgb(var(--gold-5));
   text-shadow: 0 2px 0 rgb(var(--orange-8) / 0.8);
 }
+/* the «already in the chest» pill: only this window has it */
 .win .sn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  margin-top: 4px;
-  padding: 5px 12px 5px 6px;
-  border-radius: 999px;
+  gap: var(--sp-6);
+  margin-top: var(--sp-8);
+  padding: var(--sp-7) var(--sp-14) var(--sp-7) var(--sp-8);
+  border-radius: var(--r-pill);
   background: rgb(var(--green-10) / 0.45);
   box-shadow: inset 0 0 0 1px rgb(var(--green-3) / 0.35);
   font:
-    700 12.5px/1.3 Manrope,
-    system-ui,
-    sans-serif;
-  color: rgb(var(--green-2));
-}
-.win .sn {
-  font:
-    700 13px/1.3 Unbounded,
+    700 var(--fs-13) / 1.3 Unbounded,
     sans-serif;
   letter-spacing: -0.01em;
   color: rgb(var(--green-2));
-  margin-top: 8px;
-  padding: 7px 14px 7px 8px;
   transform-origin: 50% 50%;
 }
 .win .acts {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  margin-top: 12px;
+  gap: var(--sp-8);
+  margin-top: var(--sp-12);
 }
 .win .acts .wb {
   margin: 0;
 }
+/* the win window's buttons are the ds lamp button, variant .mid (class cta mid in win/markup.js) */
 .wb {
-  position: relative;
   border: 0;
   padding: 0;
-  margin: 3px 0;
-  width: 198px;
-  aspect-ratio: 700 / 261;
   background: center / contain no-repeat;
   cursor: pointer;
   will-change: transform;
@@ -293,11 +263,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: var(--sp-3);
 }
 .wb > span.cst img {
   width: 24px;
   margin-top: -3px;
-  filter: drop-shadow(0 2px 1px rgb(var(--green-11) / 0.7));
-  animation: hud-star-wobble var(--t-loop5) var(--e-inout) infinite;
+  filter: var(--sh-drop-green);
+  animation: beat var(--t-loop5) var(--e-inout) infinite;
+  --beat-a: 8deg;
+  --beat-lo: 1;
+  --beat-hi: 1.12;
 }

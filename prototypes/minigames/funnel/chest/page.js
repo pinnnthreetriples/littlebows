@@ -4,27 +4,31 @@ import { D, E } from "../../ds/tokens.js";
 import { LIVE } from "../../ds/env.js";
 import { gsap, $, Q, backdrop, topbar, ribbon, rig } from "../kit.js";
 import { why } from "../sheets.js";
-import { lastPlay } from "../../net/live.js";
+import { pic } from "../../ds/webp.js";
+import { lastPlay, DEMO } from "../../net/live.js";
 
 /** The pictures, as the page (funnel/chest.html) sees them. */
 export const A = "../art/";
 /** The page lies inside the wheel's iframe. */
 export { OURS as FRAMED } from "../../net/frame.js";
-/** The chest opens as a scene and unfolds into the spread of cards. */
-export const OPEN = true;
 // opening in the win window: the page under the scene stays invisible until the cards are dealt, so it is not painted and its dust does not fly
-if (OPEN) document.documentElement.classList.add("cine");
+document.documentElement.classList.add("cine");
 /** The welcome chest (one video only may be taken), or an ordinary one (?kind=normal). */
 export const WEL = Q.get("kind") !== "normal";
 export const HOMEW = Q.get("from") === "shop" ? "../index.html" : "../index.html?set=reg";
-/** On the real server the videos are the held play's cards (their ids and names), as the server keeps them; else null. */
-export const HELD = await lastPlay().then((p) => (p?.held && p.cards?.length ? p : null));
+/** On the real server the videos are the held play's cards (their ids and names), as the server keeps them; null only in the demo. */
+export const HELD = await lastPlay(true).then((p) => (p?.held && p.cards?.length ? p : null));
+// a real deck has a held play behind it: with none (it was decided already) there is nothing to open, and the page does not invent cards
+if (!DEMO && !HELD) {
+  location.replace(HOMEW);
+  await new Promise(() => {});
+}
 /** What became of each video: l locked (undecided), g taken, s sold. ?v=lll (on the real server: one per card of the held play) */
 export const st = HELD ? HELD.cards.map(() => "l") : (Q.get("v") || (WEL ? "ll" : "lll")).split("");
 export const N = st.length;
 
 export const app = $("#app");
-backdrop(app, OPEN ? 0 : 9);
+backdrop(app, 0);
 export const top = topbar(app, { stars: +(Q.get("bal") || 0), tries: +(Q.get("tr") || 0), stt: true, back: HOMEW });
 app.appendChild(ribbon(WEL ? "ПЕРВЫЙ СУНДУК" : "ТВОЙ СУНДУК", "", 0.62));
 export const chd = document.createElement("div");
@@ -53,11 +57,6 @@ export const mk = (c, h = "") => {
   e.innerHTML = h;
   return e;
 };
-/** The centre of an element on the screen, and its width. */
-export const mid = (e) => {
-  const r = e.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width };
-};
 /** The row of buttons under the cards: the stage keeps it in the page, the spread moves it into its own layer. */
 export const acts = mk("acts3");
 /** The layer for sparks and the flying ticket: over the page and not scaled with it. */
@@ -75,7 +74,7 @@ export function spray(n, what, at, pw = 1) {
   if (!LIVE) return;
   for (let k = 0; k < n; k++) {
     const i = document.createElement("img");
-    i.src = `${A}${what}.png`;
+    i.src = pic(A, what);
     i.style.width = `${14 + Math.random() * 16}px`;
     fxl.appendChild(i);
     const an = Math.random() * 6.283,

@@ -6,8 +6,8 @@
   width: 100%;
   height: 100%;
   z-index: 1;
-  background-image: url(../../art/bt_frame.png);
-  filter: drop-shadow(0 6px 6px rgb(var(--ink-5) / 0.55));
+  background-image: url(../../art/bt_frame.webp);
+  filter: var(--sh-drop-lamp);
 }
 .spin.dn > i.fr,
 .lb.dn > i.fr {
@@ -26,7 +26,7 @@
 }
 .spin > i.sh,
 .lb > i.sh {
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   box-shadow:
     inset 0 5px 6px -2px rgb(var(--ink-5) / 0.55),
     inset 0 -3px 5px -2px rgb(var(--white) / 0.35);
@@ -70,7 +70,7 @@
   top: 6%;
   height: 40%;
   aspect-ratio: 1;
-  background: url(../../art/bt_star.png) center / contain no-repeat;
+  background: url(../../art/bt_star.webp) center / contain no-repeat;
   transform: scale(0);
   animation: shine-star-twinkle var(--t-loop8) var(--e-out) infinite;
 }
@@ -104,13 +104,13 @@
   width: 19px;
   height: 19px;
   margin: -9.5px 0 0 -9.5px;
-  background: url(../../art/bt_off.png) center / contain no-repeat;
+  background: url(../../art/bt_off.webp) center / contain no-repeat;
 }
 .bl u b {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  background: url(../../art/bt_on.png) center / contain no-repeat;
+  border-radius: var(--r-round);
+  background: url(../../art/bt_on.webp) center / contain no-repeat;
   box-shadow:
     0 0 calc(var(--bs, 19px) * 0.4) calc(var(--bs, 19px) * 0.1) rgb(var(--gold-6) / 0.9),
     0 0 calc(var(--bs, 19px) * 0.9) rgb(var(--orange-3) / 0.45);
@@ -148,6 +148,7 @@
     opacity: 0.08;
   }
 }
+.spin > i,
 .lb > i {
   position: absolute;
   left: 6%;
@@ -160,16 +161,18 @@
     filter var(--t-medium2);
   pointer-events: none;
 }
+.spin > i.gl,
 .lb > i.gl {
-  background-image: url(../../art/bt_glass.png);
+  background-image: url(../../art/bt_glass.webp);
 }
 .lb.v > i.gl {
   filter: hue-rotate(150deg) saturate(1.15) brightness(0.95);
 }
+.spin > i.sh,
 .lb > i.sh {
   overflow: hidden;
-  -webkit-mask: url(../../art/bt_glass.png) center / 100% 100% no-repeat;
-  mask: url(../../art/bt_glass.png) center / 100% 100% no-repeat;
+  -webkit-mask: url(../../art/bt_glass.webp) center / 100% 100% no-repeat;
+  mask: url(../../art/bt_glass.webp) center / 100% 100% no-repeat;
 }
 .lb > i.sh::before,
 .lb > i.sh::after {
@@ -226,4 +229,40 @@
   top: 0;
   opacity: 0;
   will-change: opacity;
+}
+/* the lamp button as a block in a column: .cta (sheets, windows, pages) with its states off and idle, and the variant .mid */
+.cta {
+  position: relative;
+  flex: none;
+  display: block;
+  width: min(100%, 300px);
+  aspect-ratio: 700 / 261;
+  margin: 0 auto;
+}
+/* variant .mid: the 198 px lamp button of a window (the win screen's buttons) */
+.cta.mid {
+  width: 198px;
+  margin: var(--sp-3) 0;
+}
+.cta.off {
+  pointer-events: none;
+}
+.cta.off > i.gl {
+  filter: saturate(0.6) brightness(0.7) contrast(1.08);
+}
+.cta.off > i.sh::before,
+.cta.off > i.sh::after {
+  display: none;
+}
+.cta.off .bl u b {
+  animation: bulb-ember-glow var(--t-loop7) var(--e-inout) infinite;
+  animation-delay: calc(var(--d) * 1.65);
+}
+.cta.off > span {
+  filter: saturate(0.8) brightness(0.9);
+}
+.cta.idle > i.gl,
+.cta.idle > i.sh,
+.cta.idle > span {
+  animation: breathe var(--t-loop2) var(--e-inout) infinite;
 }

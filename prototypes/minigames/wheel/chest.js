@@ -67,8 +67,6 @@ addEventListener("message", (e) => {
   if (t === "chest-in") {
     if (chestEnd) chestEnd();
     hudEl.classList.add("off");
-    const mb = document.querySelector('[title="Выбор музыки"]');
-    if (mb) (mb.parentElement && mb.parentElement !== document.body ? mb.parentElement : mb).style.visibility = "hidden";
   }
 });
 // the chest and the star try lead on to their own page; false when the prize stays on the wheel

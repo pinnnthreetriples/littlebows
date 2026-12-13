@@ -1,0 +1,8 @@
+/* the avatar's gold ring: a conic gold sweep that turns slowly behind the photo (the home's profile button, the profile's portrait) */
+.rng {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-round);
+  background: conic-gradient(rgb(var(--gold-1)), rgb(var(--gold-9)), rgb(var(--gold-5)), rgb(var(--orange-5)), rgb(var(--gold-1)));
+  animation: spin var(--t-loop12) linear infinite;
+}

@@ -1,0 +1,47 @@
+/* the back button: a round violet button with a white arrow that nudges; variant .gold is the wheel page's corner button */
+.bk {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  background: url(../../art/cx_base.webp) center / contain no-repeat;
+  filter: var(--sh-drop-md);
+}
+.bk::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 15px;
+  width: 9px;
+  height: 9px;
+  border: solid rgb(var(--white));
+  border-width: 0 0 3.5px 3.5px;
+  border-radius: var(--r-2);
+  transform: rotate(45deg);
+  filter: drop-shadow(0 1.5px 0 rgb(var(--violet-16) / 0.9));
+  animation: back-arrow-nudge var(--t-loop3) var(--e-inout) infinite;
+}
+/* variant .gold: the gold back button of the wheel page's corner (a <button>, 40 px, its own arrow that stands still) */
+.bk.gold {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  background-image: url(../../art/bt_on.webp);
+}
+.bk.gold::after {
+  left: 15px;
+  top: 14px;
+  border-color: rgb(var(--orange-8));
+  border-width: 0 0 3.5px 3.5px;
+  border-radius: var(--r-1);
+  filter: none;
+  animation: none;
+}
+@keyframes back-arrow-nudge {
+  50% {
+    transform: translateX(-2.5px) rotate(45deg);
+  }
+}

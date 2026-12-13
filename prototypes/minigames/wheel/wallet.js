@@ -23,8 +23,8 @@ export const hudEl = document.createElement("div");
 hudEl.className = "hud";
 const ticket = NIGHT ? "nt_key" : SET === "star" ? "tks_body" : "tk_body";
 hudEl.innerHTML =
-  `<span class="hc"><img class="tk" src="art/${ticket}.png" alt=""><b id="hTr"></b></span>` +
-  `<span class="hc"><img class="st" src="art/rb_star.png" alt=""><b id="hSt"></b></span>`;
+  `<span class="hc cap sm"><img class="tk" src="art/${ticket}.webp" alt=""><b id="hTr"></b></span>` +
+  `<span class="hc cap sm"><img class="st" src="art/rb_star.webp" alt=""><b id="hSt"></b></span>`;
 document.body.appendChild(hudEl);
 const hudShown = { tries: null, stars: null };
 // the wallet steps back while a win window is up: its cross lives in the same corner
@@ -73,7 +73,7 @@ function goLabel() {
   }
   price.append(TX.row(String(COST), "btnGreen", { tone: { size: REAL ? 16 : 19, sw: 3, depth: 2 } }).el);
   const im = new Image();
-  im.src = "art/rb_star.png";
+  im.src = "art/rb_star.webp";
   im.alt = "";
   price.append(im);
   sp.replaceChildren(box);

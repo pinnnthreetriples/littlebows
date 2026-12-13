@@ -1,10 +1,11 @@
 // Two sheets of the funnel: "almost enough" (three offers with what is left to pay) and "why do I need tries".
-import { $, $$, put, rig, rigHTML, sheet, closeSheet, bar, small, TX, live } from "./kit.js";
+import { $, $$, put, rigHTML, sheet, closeSheet, bar, small } from "./kit.js";
 import { STATE, ON, buyTries, refreshState } from "../net/live.js";
 import { openPay } from "../net/frame.js";
 import { topup } from "../shell/profile/wallet.js";
+import { pic } from "../ds/webp.js";
 const A = "../art/",
-  star = (c = "") => `<img class="${c}" src="${A}fx_star.png" alt="">`;
+  star = (c = "") => `<img class="${c}" src="${pic(A, "fx_star")}" alt="">`;
 // the demo's own numbers, shown only when nobody is signed in (a browser, a filming script)
 const DEMO = {
   try1: { rig: "tk", name: "ПОПЫТКА", price: 20, count: 1 },
@@ -27,7 +28,7 @@ export function almost({ have = ON ? (STATE.stars ?? 0) : 15, order = "video" } 
   // a row the player can already pay for is not "almost": it says so, and when every row is such the sheet says it too
   const ok = (id) => have >= OFFERS[id].price,
     short = ids.some((id) => !ok(id)),
-    stz = `<span class="stz"><span class="w"><img src="${A}rb_star.png" alt=""></span><i class="gt"></i></span>`;
+    stz = `<span class="stz"><span class="w"><img src="${pic(A, "rb_star")}" alt=""></span><i class="gt"></i></span>`;
   const el = sheet({
     title: short ? "ПОЧТИ ХВАТАЕТ" : "ХВАТАЕТ",
     html:
@@ -86,7 +87,7 @@ export function almost({ have = ON ? (STATE.stars ?? 0) : 15, order = "video" } 
           kind: o.hot ? "jel" : "cap",
           size: 11,
           style: o.hot ? "btnGreen" : "gold",
-          icon: `<img class="ck" src="${A}ui_check.png" alt="">`,
+          icon: `<img class="ck" src="${pic(A, "ui_check")}" alt="">`,
         })
       : small(String(o.price - have), { kind: o.hot ? "jel" : "cap", size: 15, style: o.hot ? "btnGreen" : "gold" });
     if (!fine) $(".in", pay).insertAdjacentHTML("beforeend", star());

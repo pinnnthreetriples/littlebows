@@ -1,0 +1,116 @@
+# aislop 0.13.1 scan of proto-base (one run, 2026-12-13); command: npx --yes aislop@0.13.1 scan <folder>; ran in about 3 s, exit 1 (security errors)
+# score 19 / 100 (Critical), 27 errors, 54 warnings, 81 files; per rule:
+# security/innerhtml 27 err | complexity/function-too-long 20 | ai-slop/narrative-comment 14 | complexity/too-many-params 8 | ai-slop/unused-import 5 | ai-slop/python-print-debug 2 | code-quality/duplicate-block 2 | ai-slop/duplicate-import 1 | ai-slop/meta-comment 1 | complexity/file-too-large 1
+
+ aislop 0.13.1  ·  the quality gate for agentic coding
+
+ Scan result  ·  proto-base  ·  unknown  ·  81 files
+
+ Scope  81 file(s) after exclusions
+ [ok] Formatting: done (0 issues, 2.1s)
+ [ok] Linting: done (0 issues, 2.1s)
+ [!] Code Quality: done (31 warnings, 2.1s)
+ [!] AI Slop: done (23 warnings, 1.7s)
+ [x] Security: done (27 errors, 193ms)
+  > Code Quality
+    [WARN] Function too long (max: 80) (20)
+      ds\ribbon.js:16     makeRibbon · 122 lines
+      ds\rigs\boxes.js:5  boxRigs · 100 lines
+      ds\rigs\shop.js:5   shopRigs · 152 lines
+      +17 more location(s), use -d for full list
+      Consider breaking this function into smaller pieces
+
+    [WARN] Function has too many parameters (max: 6) (8)
+      ds\fx.js:40          noise · 7 params
+      ds\particles.js:122  fountain · 7 params
+      ds\rigs\kit.js:60    put · 10 params
+      +5 more location(s), use -d for full list
+      Consider using an options object parameter
+
+    [WARN] Duplicate code block — extract a shared helper (2)
+      win/content.js:30  11 lines duplicate block at L17
+      win/content.js:72  16 lines duplicate block at L60
+      Pull the shared logic into a function both sites can call. Keeps one version of the truth and makes future changes
+      one-shot instead of N-shot.
+
+    [WARN] File too large (max: 400)
+      shell\home.js  493 lines
+      Consider splitting this file into smaller modules
+
+  > AI Slop
+    [WARN] [auto] Narrative comment block (decorative separator) (14)
+      ds\particles.js:78
+      ds\styleguide.js:26
+      ds\styleguide.js:72
+      +11 more location(s), use -d for full list
+      Remove — narrative/decorative comments belong in PR descriptions, not source. Code should be self-explanatory.
+
+    [WARN] [auto] Imported symbol 'live' is never used (2)
+      funnel\sheets.js:2
+      funnel\wheel.js:2
+      Remove unused imports to keep the code clean
+
+    [WARN] `print()` in production code — usually a leftover debug statement. (2)
+      ds\check.py:131:1
+      ds\check.py:134:1
+      Use the project's logger (`logging.getLogger(__name__).info(...)`). If this file is genuinely a CLI entry point
+      (typer/click/argparse), it's safe to ignore — but rename to `__main__.py` or move under `scripts/` so the rule
+      skips it next time.
+
+    [WARN] [auto] Imported symbol 'toast' is never used
+      funnel\home.js:2
+      Remove unused imports to keep the code clean
+
+    [WARN] [auto] Imported symbol 'TX' is never used
+      funnel\sheets.js:2
+      Remove unused imports to keep the code clean
+
+    [WARN] [auto] Imported symbol 'color' is never used
+      shell\home.js:1
+      Remove unused imports to keep the code clean
+
+    [WARN] [auto] "./config.js" is also imported on line 6. Merge into a single import statement.
+      wheel\spin.js:12:1
+      Two imports from the same module split readers' attention and grow the import block. Run aislop fix to merge them
+      automatically.
+
+    [WARN] Meta/plan comment (before/after state narration)
+      wheel\frame.js:95
+      Remove — references to the build plan or before/after code state belong in PR descriptions and commit messages,
+      not source.
+
+  > Security
+    [ERROR] Direct innerHTML assignment can lead to XSS (27)
+      ds\styleguide.js:15
+      funnel\chest\deck-end.js:131
+      funnel\chest\page.js:53
+      +24 more location(s), use -d for full list
+      Use textContent, DOM APIs, or a sanitization library instead
+
+
+   19 / 100  Critical      27 errors  ·  54 warnings  ·  20 fixable
+   81 files  ·  5 engines  ·  2.7s
+
+   Verdict mix: 46 style/policy  ·  27 conservative security  ·  8 AI-slop indicators  ·  81 medium-confidence
+
+ Top findings
+   #   Finding                     Rule                          Status
+   27  innerHTML assignment        security/innerhtml            27 err
+   20  Function too long           complexity/function-too-long  20 warn
+   14  Narrative comment block     ai-slop/narrative-comment     14 warn · 14 fixable
+    8  Too many parameters         complexity/too-many-params    8 warn
+    5  Unused import               ai-slop/unused-import         5 warn · 5 fixable
+    2  print() left in code        ai-slop/python-print-debug    2 warn
+    2  Duplicate code block        code-quality/duplicate-block  2 warn
+    1  Duplicate import statement  ai-slop/duplicate-import      1 warn · 1 fixable
+    1  Meta/plan comment           ai-slop/meta-comment          1 warn
+    1  File too large              complexity/file-too-large     1 warn
+
+ Agent repair plan
+   Agent     aislop agent                   run a local worktree repair session
+   Provider  aislop agent --provider codex  or use --provider claude/opencode
+   Preview   aislop agent plan              preview provider, worktree, findings, and publish actions
+   Auto-fix  aislop fix                     auto-fix 20 issues
+
+ → Make this your team's standard. Gate every PR free at https://scanaislop.com
+exit 1

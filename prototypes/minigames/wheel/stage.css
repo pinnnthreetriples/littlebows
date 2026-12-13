@@ -93,7 +93,7 @@ html.enter .screen::before {
   top: -520px;
   width: 1040px;
   height: 1040px;
-  border-radius: 50%;
+  border-radius: var(--r-round);
 }
 .burst .glow {
   background: radial-gradient(

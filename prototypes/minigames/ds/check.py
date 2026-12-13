@@ -3,12 +3,19 @@
 Exit code 1 when a rule is broken. Rules (the reason for each is in ds/README.md):
   1  no raw colour outside ds/tokens.css
   2  no raw duration or curve in CSS animation / transition, or in a GSAP call
-  3  a keyframe name is declared once in the whole project; no two keyframes share a body
+  3  a keyframe name is declared once in the whole project; no two keyframes share a body; the keyframes of one shape (the same moves, other numbers) only go down
   4  every var(--x) and every token asked for from a script exists
-  5  z-index of 10 or more is a --z-* layer
+  5  z-index outside ds/ is a --z-* layer (or auto); inside ds/ a big one is a layer too
   6  pages hold markup only: no inline <style>, no inline module
-  7  no junk: backups, copies, debug hooks on window (tests may use the one handle window.lbTest)
+  7  no junk: backups, copies, debug hooks on window
   8  no script line longer than 200 characters, no file longer than 500 lines
+  9  nothing unused
+  10 a ds component's selector is not redefined outside ds/ (except the listed, reasoned overrides)
+  11 no raw font size, radius or repeated shadow: tokens (--fs-*, --r-*, --sh-*)
+  12 prefers-reduced-motion appears once, in ds/motion.css
+  13 no raw duration hidden in a custom property
+  14 one ribbon: the cloth, its art and the place of its title live in ds/ribbon.js + ds/components/ribbon.css only
+  15 no copy of a ds component on the wheel page: its art (capsule, back button, glass, panel) is drawn by ds/components only
 """
 import glob, io, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,6 +43,8 @@ TIME = re.compile(r"(?<![\w.#-])(\d*\.?\d+)(ms|s)\b")
 CURVE = re.compile(r"cubic-bezier\(|(?<![\w-])ease(?:-in|-out|-in-out)?(?![\w-])")
 
 keyframes = {}
+raw_z, raw_space = {}, {}
+SPACE_STEPS = [int(v) for v in re.findall(r"--sp-(\d+)\s*:", tokens)]
 for f in css_files:
     s = strip_comments(read(f)); own = f == "ds/tokens.css"
     if not own:
@@ -47,19 +56,34 @@ for f in css_files:
                 if kind != "-timing-function" and ts and float(ts[0].group(1)) * (1 if ts[0].group(2) == "ms" else 1000) <= 7000 and (kind == "-duration" or "var(--t-" not in seg.split(ts[0].group(0))[0]):
                     err(2, f, line_of(s, m.start()), "raw duration " + ts[0].group(0) + " in `" + seg.strip()[:50] + "`")
                 if kind != "-duration" and CURVE.search(seg): err(2, f, line_of(s, m.start()), "raw curve in `" + seg.strip()[:50] + "`")
-        for m in re.finditer(r"z-index\s*:\s*(-?\d+)", s):
-            if abs(int(m.group(1))) >= 10: err(5, f, line_of(s, m.start()), "z-index " + m.group(1) + " is not a --z-* layer")
+        for m in re.finditer(r"z-index\s*:\s*([^;}]+)", s):
+            v = m.group(1).strip()
+            if f.startswith("ds/"):
+                if re.fullmatch(r"-?\d+", v) and abs(int(v)) >= 10: err(5, f, line_of(s, m.start()), "z-index " + v + " is not a --z-* layer")
+            elif not re.fullmatch(r"var\(--z-[\w-]+\)|auto", v): raw_z.setdefault(f, []).append(line_of(s, m.start()))
+        for m in re.finditer(r"(?<![\w-])(?:gap|row-gap|column-gap|padding(?:-(?:top|right|bottom|left))?|margin(?:-(?:top|right|bottom|left))?)\s*:\s*([^;}]+)", s):
+            n_sp = len([t for t in re.split(r"\s+(?![^(]*\))", m.group(1).strip()) if re.fullmatch(r"(?:%s)px" % "|".join(map(str, SPACE_STEPS)), t)])
+            if n_sp and f.startswith(("shell/", "funnel/", "room/", "wheel/", "win/")): raw_space[f] = raw_space.get(f, 0) + n_sp
     for m in re.finditer(r"@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}", s):
         body = re.sub(r"\s+", "", m.group(2))
         keyframes.setdefault(m.group(1), []).append((f, line_of(s, m.start()), body))
     local = set(re.findall(r"(--[\w-]+)\s*:", s))
     defined |= local
+NEAR_KEYFRAMES = 18  # keyframes of the same moves with other numbers (a family still to merge into one); the number only goes down
+RAW_Z = {  # raw z-index outside ds/ (a --z-* layer or auto is the rule); the screens that still hold one. Counts only go down.
+}
+RAW_SPACE = {  # gap / padding / margin written as a pixel value that has a --sp-* step. Counts only go down.
+}
 bodies = {}
 for name, where in keyframes.items():
     if len(where) > 1: err(3, where[1][0], where[1][1], f"@keyframes {name} is also declared in {where[0][0]}")
     bodies.setdefault(where[0][2], []).append(name)
 for body, names in bodies.items():
     if len(names) > 1: err(3, keyframes[names[1]][0][0], keyframes[names[1]][0][1], "@keyframes " + " = ".join(names) + " have the same body")
+shapes = {}
+for name, where in keyframes.items(): shapes.setdefault(re.sub(r"-?\d*\.?\d+", "N", where[0][2]), []).append(name)
+near = sorted(n for names in shapes.values() if len(names) > 1 for n in names)
+if len(near) > NEAR_KEYFRAMES: err(3, "ds/motion.css", 1, f"{len(near)} keyframes share a shape with another ({NEAR_KEYFRAMES} allowed): make one keyframe with custom properties for the numbers, like rock, beat, drift. Now: " + ", ".join(near))
 set_in_js = set()
 for f in js_files: set_in_js |= set(re.findall(r"[\"'`](--[\w-]+)[\"'`:]", read(f))) | set(re.findall(r"(--[\w-]+)\s*:", read(f)))
 for f in pages: set_in_js |= set(re.findall(r"(--[\w-]+)\s*:", read(f)))
@@ -88,7 +112,9 @@ for f in js_files:
         ok = ("--t-" + m.group(2) in defined) if m.group(1) == "D" else m.group(2) in re.findall(r"(\w+):\s*\"", read("ds/tokens.js"))
         if not ok and re.search(r"import \{[^}]*\b%s\b[^}]*\} from \"[^\"]*tokens\.js\"" % m.group(1), s): err(4, f, line_of(code, m.start()), "unknown token " + m.group(0))
     for m in re.finditer(r"\bwindow\.(\w+)\s*=[^=]", code):
-        if m.group(1) not in ("onerror", "lbTest"): err(7, f, line_of(code, m.start()), "debug hook window." + m.group(1))
+        # the one allowed handle: lbTest, only behind the automation guard, for the frame-comparison tool
+        if m.group(1) == "lbTest" and code[:m.start()].endswith("if (navigator.webdriver) "): continue
+        if m.group(1) not in ("onerror",): err(7, f, line_of(code, m.start()), "debug hook window." + m.group(1))
 for f in pages:
     s = read(f)
     if re.search(r"<style[\s>]", s): err(6, f, 1, "inline <style>")
@@ -123,6 +149,132 @@ for f in list(_css) + list(_js):
     f = f.replace("\\", "/")
     if any(x in f for x in _skip) or "styleguide" in f: continue
     if os.path.basename(f) not in _allcss + _alljs + _html: err(9, f, 1, "nobody loads this file")
+
+# rules 10-13: the system's shapes, type and depth are tokens; a component has one home; one reduced-motion switch; no hidden durations
+# the few places where a screen deliberately overrides a ds component rule (same selector, other value). Anything else belongs in the component.
+OVERRIDES = {
+    ("funnel/base.css", ".app"): "the funnel pages fill the window height",
+    ("funnel/chest/page.css", ".app"): "the chest page is taller than the window",
+    ("shell/home/base.css", ".app"): "the home leaves 34px for its bottom bar",
+    ("shell/profile/wallet.css", ".app"): "the profile column",
+    ("shell/home/scales.css", ".bar .fill"): "the home sets --p once at load: the fill must not grow in",
+    ("shell/home/scales.css", ".rib"): "the home's ribbon is placed in the page flow",
+    ("shell/home/sheets.css", ".dim"): "the home's dim is darker",
+    ("shell/home/sheets.css", ".sheet .box"): "the home sheet spaces its rows by --g",
+    ("shell/home/sheets.css", ".sheet .cta"): "the home's lamp button is wider than the funnel sheet's",
+    ("shell/home/top.css", ".top"): "the home bar is part of the page flow, not a layer of its own",
+    ("shell/home/top.css", ".bal"): "the home's capsules may shrink",
+    ("shell/home/top.css", ".bal .in"): "the home capsule's gap",
+    ("shell/home/top.css", ".bal .num"): "the home capsule's number",
+    ("shell/home/top.css", ".plus"): "the home's plus button size",
+    ("funnel/chest/opening.css", ".fcard"): "the deck card sets the width of its panel edge (--pnl-w) and its own layout",
+    ("funnel/chest/opening.css", ".fcard::before"): "the still copy behind a deck card: its own panel edge width",
+    ("funnel/sheets.css", ".ofr"): "the offer row sets the width of its panel edge (--pnl-w) and its own layout",
+    ("funnel/sheets.css", ".oc"): "the odds cell sets the width of its panel edge (--pnl-w) and its own layout",
+    ("wheel/bar.css", ".spin.dn > i.sh"): "the wheel's long bar pressed",
+    ("wheel/bar.css", ".spin > span"): "the wheel's long bar label",
+}
+RAW_SHADOWS = {  # a shadow used once stays beside its rule; one used twice or more is a --sh-* token. Counts only go down.
+    "ds/components/bar.css": 1,
+    "ds/components/lamp-button.css": 4,
+    "ds/components/rig-chest.css": 1,
+    "ds/components/rigs.css": 1,
+    "ds/components/sheet-notes.css": 2,
+    "ds/components/sheet.css": 1,
+    "ds/components/back.css": 1,
+    "ds/components/topbar.css": 1,
+    "funnel/chest/opening.css": 1,
+    "funnel/chest/parts.css": 1,
+    "funnel/chest/spread.css": 3,
+    "funnel/sheets.css": 1,
+    "room/reveal.css": 3,
+    "shell/home/door.css": 2,
+    "shell/home/offer-games.css": 3,
+    "shell/home/sheets.css": 3,
+    "shell/home/top.css": 4,
+    "shell/profile/history.css": 6,
+    "shell/profile/wallet.css": 2,
+    "wheel/bar.css": 2,
+    "wheel/go.css": 2,
+    "wheel/hint.css": 1,
+    "wheel/swipe.css": 1,
+    "wheel/turbo.css": 4,
+    "wheel/wallet.css": 1,
+    "wheel/win-rows.css": 8,
+    "funnel/chest/deck.css": 1,
+}
+
+def top_rules(s):
+    s = strip_comments(s); out = []
+    for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", s):
+        if s.count("{", 0, m.start()) - s.count("}", 0, m.start()) == 0 and not m.group(1).strip().startswith("@"):
+            out.append((m.group(1).strip(), line_of(s, m.start() + len(m.group(1)) - len(m.group(1).lstrip()))))
+    return out
+def balanced(s, i):
+    d = 0
+    for j in range(i, len(s)):
+        d += (s[j] == "(") - (s[j] == ")")
+        if d == 0: return j
+comp = {}
+for f in css_files:
+    if f.startswith("ds/components/"):
+        for sel, _ in top_rules(read(f)):
+            for p in sel.split(","):
+                p = re.sub(r"\s+", " ", p.strip())
+                if "." in p: comp.setdefault(p, f)
+raw_shadow = {}
+for f in css_files:
+    s = strip_comments(read(f))
+    if f != "ds/tokens.css":
+        if f != "ds/motion.css":
+            for m in re.finditer(r"prefers-reduced-motion", s): err(12, f, line_of(s, m.start()), "reduced motion has one switch: the block at the end of ds/motion.css")
+        for m in re.finditer(r"font-size\s*:\s*[^;}]*?\d\*?\.?\d+px", s): err(11, f, line_of(s, m.start()), "raw font-size — use var(--fs-*)")
+        for m in re.finditer(r"(?<![\w-])font\s*:\s*[^;}]*?(?<![\w.-])\d*\.?\d+px", s): err(11, f, line_of(s, m.start()), "raw font size — use var(--fs-*)")
+        for m in re.finditer(r"border(?:-[a-z]+){0,2}-radius\s*:\s*([^;}]+)", s):
+            if not re.fullmatch(r"\s*(var\(--r-[\w-]+\)\s*|inherit|0)+", m.group(1)): err(11, f, line_of(s, m.start()), "raw radius — use var(--r-*)")
+        for m in re.finditer(r"(?<![\w-])(?:box|text)-shadow\s*:\s*([^;}]+)|drop-shadow\(", s):
+            if m.group(0).startswith("drop-shadow"): v = s[m.start():balanced(s, m.end() - 1) + 1]
+            else: v = m.group(1)
+            if not re.fullmatch(r"\s*(var\(--sh-[\w-]+\)\s*|none|inherit)+", v): raw_shadow.setdefault(f, []).append(line_of(s, m.start()))
+        for m in re.finditer(r"(--[\w-]+)\s*:\s*-?\d*\.?\d+m?s\b", s): err(13, f, line_of(s, m.start()), "raw duration in " + m.group(1) + " — a --t-* token")
+    if not f.startswith("ds/"):
+        for sel, ln in top_rules(read(f)):
+            for p in sel.split(","):
+                p = re.sub(r"\s+", " ", p.strip())
+                if p in comp and (f, p) not in OVERRIDES: err(10, f, ln, p + " is a component of " + comp[p] + " — change it there, or list the override in OVERRIDES with its reason")
+for f, ls in raw_z.items():
+    if len(ls) > RAW_Z.get(f, 0): err(5, f, ls[0], f"{len(ls)} raw z-index ({RAW_Z.get(f, 0)} allowed) — use a --z-* layer from ds/tokens.css")
+for f, n_sp in raw_space.items():
+    if n_sp > RAW_SPACE.get(f, 0): err(5, f, 1, f"{n_sp} gap/padding/margin values with a --sp-* step written in pixels ({RAW_SPACE.get(f, 0)} allowed) — use var(--sp-N)")
+for f, ls in raw_shadow.items():
+    if len(ls) > RAW_SHADOWS.get(f, 0): err(11, f, ls[0], f"{len(ls)} raw shadows ({RAW_SHADOWS.get(f, 0)} allowed) — a shadow used twice is a --sh-* token in ds/tokens.css")
+for f in js_files + pages:
+    if f.startswith("ds/") and f.endswith("styleguide.js"): pass
+    for m in re.finditer(r"(--[\w-]+)[\"'`]?\s*[:,]\s*[\"'`]?-?\d*\.?\d+m?s\b", read(f)): err(13, f, line_of(read(f), m.start()), "raw duration in " + m.group(1))
+
+# rule 14: ONE ribbon. Its band art, its drawing and the place of its title (the band's centre line) belong to ds/ribbon.js and
+# ds/components/ribbon.css; a screen gives size, place and tone (a .rib placement rule is fine) and never draws or moves the title.
+RIB_OWN = ("ds/ribbon.js", "ds/components/ribbon.css", "ds/text.js", "ds/webp.js", "ds/check.py")
+for f in css_files + js_files + pages:
+    if f in RIB_OWN or f.startswith("_tools/"): continue
+    src = read(f); s = strip_comments(src) if f.endswith(".css") else src
+    for m in re.finditer(r"rb_band|rb_tail|function makeRibbon|\barc\s*:", s): err(14, f, line_of(s, m.start()), "a second ribbon: the band art, the cloth and the title's place are in ds/ribbon.js")
+    if f.endswith(".css"):
+        for sel, ln in top_rules(src):
+            if re.search(r"\.(?:rib|rb)\b[^,]*(?:\.tt\b|\.gl\b|canvas|\bimg\b)|\.win \.tt\b", sel): err(14, f, ln, "`" + sel + "` places the ribbon's cloth or title: that is ds/components/ribbon.css")
+# rule 15: the wheel page's own look-alikes of ds components. The art a ds component is drawn with (capsule, back button, glass, panel,
+# green glass) may be used outside ds/components only where listed, with the reason; the list only shrinks.
+COMP_ART = ("button2", "cx_base", "bt_glass", "bt_frame", "panel", "gl_gold", "gl_pink", "bt_on", "rd_green")
+ART_OK = {
+    ("wheel/bar.css", "bt_glass"): "the tap meter's lit glass: the meter is this page's own object",
+    ("wheel/go.css", "rd_green"): "the start dome: a round glass dome, not a ds button",
+}
+for f in css_files:
+    if not (f.startswith("wheel/") or f.startswith("win/")): continue
+    s = strip_comments(read(f))
+    for a in COMP_ART:
+        for m in re.finditer(r"url\([^)]*/" + a + r"\.(?:webp|png|jpg)", s):
+            if (f, a) not in ART_OK: err(15, f, line_of(s, m.start()), a + " is a ds component's art: use the component (or a variant of it) instead of a copy")
 
 by = {}
 for r, f, l, m in errors: by.setdefault(r, []).append((f, l, m))

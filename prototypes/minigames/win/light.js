@@ -230,5 +230,5 @@ export function makeLight(w) {
     }
   }
 
-  return { band, burst, reset, draw };
+  return { burst, reset, draw };
 }

@@ -48,11 +48,9 @@ html.night .haze {
   width: var(--s);
   height: var(--s);
   margin: calc(var(--s) / -2);
-  background: url(../art/fx_glint.png) center / contain no-repeat;
+  background: url(../art/fx_glint.webp) center / contain no-repeat;
   animation: night-twinkle var(--d) var(--e-inout) infinite;
   animation-delay: var(--dl);
-}
-.nt .tw {
   --d: var(--t-loop3);
 }
 .nt .tw:nth-child(3n) {
@@ -85,9 +83,10 @@ html.night .haze {
 .nt .moon i {
   position: absolute;
   inset: -34px;
-  border-radius: 50%;
+  border-radius: var(--r-round);
   background: radial-gradient(circle, rgb(var(--gold-2) / 0.55) 0, rgb(var(--night-1) / 0.25) 40%, rgb(var(--night-1) / 0) 68%);
-  animation: breathe var(--t-loop10) var(--e-inout) infinite;
+  animation: pulse var(--t-loop10) var(--e-inout) infinite;
+  --pulse-s: 1.06;
 }
 .nt .moon img {
   position: absolute;
@@ -162,7 +161,7 @@ html.night .haze {
   top: 0;
   width: 90px;
   height: 3px;
-  border-radius: 3px;
+  border-radius: var(--r-3);
   opacity: 0;
   transform-origin: 100% 50%;
   background: linear-gradient(90deg, rgb(var(--cyan-1) / 0), rgb(var(--cyan-1) / 0.9) 80%, rgb(var(--white)));
@@ -204,35 +203,16 @@ html.arrive::before,
 html.arrive::after {
   content: none;
 }
-/* the way back to the day: a round gold button in the corner */
+/* the way back to the day: the ds back button, gold variant (.bk.gold); here only its place in the corner */
 .ntback {
   position: fixed;
   left: 10px;
   top: calc(10px + env(safe-area-inset-top));
-  z-index: 4;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  cursor: pointer;
-  background: url(../art/bt_on.png) center / contain no-repeat;
-  filter: drop-shadow(0 3px 3px rgb(var(--ink-5) / 0.5));
+  z-index: var(--z-float);
   transition: scale var(--t-short3) var(--e-out);
 }
 .ntback:active {
   scale: 0.9;
-}
-.ntback::after {
-  content: "";
-  position: absolute;
-  left: 15px;
-  top: 14px;
-  width: 9px;
-  height: 9px;
-  border: solid rgb(var(--orange-8));
-  border-width: 0 0 3.5px 3.5px;
-  border-radius: 1px;
-  transform: rotate(45deg);
 }
 html.home .ntback {
   visibility: hidden;
@@ -240,9 +220,4 @@ html.home .ntback {
 /* the key in the wallet lies on its side: it gets a little more room than the ticket */
 html.night .hud .hc .tk {
   width: 40px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .nt .shoot {
-    display: none;
-  }
 }

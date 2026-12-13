@@ -3,9 +3,9 @@
   position: relative;
   max-width: 430px;
   margin: 0 auto;
-  padding: 4px var(--m) calc(26px + env(safe-area-inset-bottom));
+  padding: var(--sp-4) var(--m) calc(26px + env(safe-area-inset-bottom));
   display: grid;
-  gap: 14px;
+  gap: var(--sp-14);
   box-sizing: border-box;
   isolation: isolate;
 }
@@ -13,7 +13,7 @@
   content: "";
   position: absolute;
   inset: -26px 0 0;
-  z-index: -1;
+  z-index: var(--z-under);
   pointer-events: none;
   background: radial-gradient(120% 90px at 50% 0, rgb(var(--red-4)) 0, rgb(var(--red-4) / 0) 100%),
     linear-gradient(rgb(var(--red-6)) 0, rgb(var(--violet-10)) 50%, rgb(var(--violet-13)) 100%);
@@ -26,14 +26,13 @@ body:not(.ready) .more {
 .mcard {
   position: relative;
   display: grid;
-  gap: 8px;
-  border-width: 16px;
-  border-image-width: 16px;
+  gap: var(--sp-8);
+  --pnl-w: 16px;
 }
 .mcard .hd {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
   height: 38px;
 }
 .mcard .mt {
@@ -46,12 +45,11 @@ body:not(.ready) .more {
 .mcard .mv {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--sp-3);
   height: 30px;
 }
 .mcard .mv img {
   width: 20px;
-  animation: sparkle-pulse var(--t-loop5) var(--e-inout) infinite;
 }
 .mcard .ft {
   display: flex;
@@ -62,26 +60,19 @@ body:not(.ready) .more {
 .mcard .ft span {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-4);
 }
-.cap2 {
-  font: 700 9.5px/1 Unbounded;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: rgb(var(--gold-3));
-  text-shadow: 0 1px 0 rgb(var(--violet-16));
-  white-space: nowrap;
-}
+
 .mic {
   position: relative;
   flex: none;
   width: 46px;
   height: 44px;
-  margin: 0 0 -4px -2px;
+  margin: 0 0 calc(var(--sp-4) * -1) calc(var(--sp-2) * -1);
 }
 .mic img {
   position: absolute;
-  filter: drop-shadow(0 2px 2px rgb(var(--ink-5) / 0.5));
+  filter: var(--sh-drop-sm);
 }
 .mic.sup .h {
   left: 1px;
@@ -100,7 +91,10 @@ body:not(.ready) .more {
   left: 9px;
   top: 1px;
   width: 26px;
-  animation: star-beat var(--t-loop4) var(--e-inout) infinite;
+  animation: beat var(--t-loop4) var(--e-inout) infinite;
+  --beat-a: 8deg;
+  --beat-lo: 0.94;
+  --beat-hi: 1.12;
 }
 .mic.sup .k {
   left: 26px;
@@ -109,7 +103,8 @@ body:not(.ready) .more {
   animation: home-mcrown var(--t-loop4) var(--e-inout) infinite;
 }
 .mic.lck {
-  animation: padlock-swing var(--t-loop7) var(--e-inout) infinite;
+  animation: rock var(--t-loop7) var(--e-inout) infinite;
+  --rock-a: 6deg;
   transform-origin: 50% 12%;
 }
 .mic.lck .sh {
@@ -167,67 +162,12 @@ body:not(.ready) .more {
     transform: rotate(22deg) translateY(-3px);
   }
 }
-.jel.gold {
-  border-image-source: url(../../art/gl_gold.png);
-}
-.bar {
-  position: relative;
-  height: 30px;
-  border-width: 15px;
-  --h: 30px;
-}
+
+/* the home sets --p once at load: the fill must not grow in */
 .bar .fill {
-  position: absolute;
-  left: -11px;
-  top: -11px;
-  bottom: -11px;
-  width: calc((100% + 22px) * var(--p, 0.1));
-  min-width: 22px;
-  border-width: 11px;
-  overflow: visible;
+  transition: none;
 }
-.bar .fill .fw {
-  position: absolute;
-  inset: -9px;
-  border-radius: 99px;
-  overflow: hidden;
-}
-.bar .fill .fw::before {
-  content: "";
-  position: absolute;
-  inset: 0 -40px;
-  background: repeating-linear-gradient(110deg, rgb(var(--white) / 0) 0 12px, rgb(var(--white) / 0.34) 16px, rgb(var(--white) / 0) 20px 28px);
-  animation: bar-fill-flow var(--t-loop1) linear infinite;
-}
-.bar .mk {
-  position: absolute;
-  top: 50%;
-  left: calc(-11px + (100% + 22px) * var(--p, 0.1));
-  width: 0;
-  height: 0;
-  z-index: 2;
-}
-.bar .mk .mkst {
-  position: absolute;
-  left: -15px;
-  top: -16px;
-  width: 30px;
-  animation: star-beat var(--t-loop2) var(--e-inout) infinite;
-  filter: drop-shadow(0 2px 2px rgb(var(--ink-4) / 0.6));
-}
-.bar .ticks {
-  position: absolute;
-  inset: -4px 6px;
-  display: flex;
-  justify-content: space-evenly;
-  pointer-events: none;
-}
-.bar .ticks i {
-  width: 2px;
-  border-radius: 2px;
-  background: rgb(var(--gold-3) / 0.35);
-  box-shadow: 0 0 0 0.5px rgb(var(--ink-5) / 0.5);
-}
+
 .app.ingame,
 .app.ingame .comp .win {
   overflow: visible;
@@ -244,14 +184,14 @@ body:not(.ready) .more {
   transition: opacity var(--t-long1);
 }
 .app.ingame .comp .rib {
-  z-index: 2;
+  z-index: var(--z-card);
 }
 .app.ingame > .top,
 .app.ingame > .tick,
 .app.ingame > .offer,
 .app.ingame > .games {
   position: relative;
-  z-index: 3;
+  z-index: var(--z-bar);
   pointer-events: none;
 }
 .app.gone > :not(.hero),
@@ -260,57 +200,12 @@ body:not(.ready) .more {
   visibility: hidden;
 }
 .rib {
-  position: relative;
-  flex: none;
-  width: 362px;
-  height: 140px;
   margin: -26px 0 -76px;
   transform: scale(0.62);
   transform-origin: 50% 30%;
-  z-index: 2;
-  pointer-events: none;
+  z-index: var(--z-card);
 }
-.rib img {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 362px;
-}
-.rib canvas {
-  position: absolute;
-  left: 0;
-  top: -14px;
-  width: 362px;
-  height: 168px;
-}
-.rib .gl canvas.hot {
-  top: -14px;
-}
-.rib > .tt,
-.rib .sw > .tt {
-  top: 9px;
-  bottom: -9px;
-}
-.rib .tt,
-.rib .tt .gl {
-  position: absolute;
-  inset: 0;
-  display: block;
-}
-.rib .sw {
-  position: absolute;
-  inset: 0;
-  animation: sway var(--t-loop10) var(--e-inout) infinite;
-  transform-origin: 50% 100%;
-}
-.gt {
-  position: absolute;
-  width: 26px;
-  height: 26px;
-  background: url(../../art/fx_glint.png) center / contain no-repeat;
-  animation: star-glint var(--t-loop6) var(--e-inout) infinite;
-  pointer-events: none;
-}
+
 .comp {
   position: absolute;
   left: 50%;
@@ -327,7 +222,7 @@ body:not(.ready) .more {
   width: 390px;
   height: 440px;
   overflow: hidden;
-  z-index: 1;
+  z-index: var(--z-raise);
 }
 .comp::before {
   content: "";
@@ -337,7 +232,7 @@ body:not(.ready) .more {
   width: 130%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  border-radius: 50%;
+  border-radius: var(--r-round);
   pointer-events: none;
   background: radial-gradient(circle, rgb(var(--gold-3) / 0.75) 0, rgb(var(--gold-6) / 0.38) 30%, rgb(var(--red-2) / 0) 62%);
   animation: home-halo var(--t-loop9) var(--e-inout) infinite;
@@ -360,7 +255,7 @@ body:not(.ready) .more {
 .hero .tap {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: var(--z-bar);
 }
 .badge {
   position: relative;
@@ -373,34 +268,32 @@ body:not(.ready) .more {
 .badge > i.sheen {
   position: absolute;
   inset: -14px;
-  border-radius: 14px;
+  border-radius: var(--r-14);
 }
 .badge .in {
   position: relative;
-}
-.badge .in {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-4);
   height: 28px;
-  margin: -14px -2px;
+  margin: -14px calc(var(--sp-2) * -1);
 }
 .badge.jel {
   animation: breathe var(--t-loop5) var(--e-inout) infinite;
 }
 .badge img {
   height: 20px;
-  margin-left: -6px;
+  margin-left: calc(var(--sp-6) * -1);
 }
 .badge .tm {
-  font: 800 12px/1 Manrope;
+  font: 800 var(--fs-12) / 1 Manrope;
   color: rgb(var(--gold-3));
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 0 rgb(var(--ink-5));
+  text-shadow: var(--sh-text-edge-ink);
 }
 .fb {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-card);
   pointer-events: none;
 }
 .fb .t {

@@ -1,0 +1,33 @@
+/* THE CLOSE CROSS: a round gold button with a cross that turns over now and then. .xb is the component; the sheet's .x is the same
+   thing placed in its corner (sheet.css). Sizes and shadows come from variables: --xb-size (44px), --xb-in (the cross's inset, 11px),
+   --xb-sh (the shadow of the whole, --sh-drop-md), --xb-x-sh (a shadow under the cross alone, none). The win window's cross sets them (.win .wx).
+   Pressed: .dn (set by pressable) shrinks the cross; a finger on the sheet's one turns it. */
+.xb,
+.sheet .x {
+  position: relative;
+  width: var(--xb-size, 44px);
+  height: var(--xb-size, 44px);
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  background: url(../../art/cx_base.webp) center / contain no-repeat;
+  filter: var(--xb-sh, var(--sh-drop-md));
+}
+.xb::after,
+.sheet .x::after {
+  content: "";
+  position: absolute;
+  inset: var(--xb-in, 11px);
+  background: url(../../art/cx_x.webp) center / contain no-repeat;
+  filter: var(--xb-x-sh, none);
+  transition:
+    transform var(--t-medium1),
+    scale var(--t-short2);
+  animation: close-x-flip var(--t-loop11) var(--e-inout) infinite;
+}
+.sheet .x:active::after {
+  transform: rotate(90deg) scale(0.85);
+}
+.xb.dn::after {
+  scale: 0.8;
+}

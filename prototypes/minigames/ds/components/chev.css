@@ -1,0 +1,25 @@
+/* the chevron: a round gold button with an orange arrow that nudges towards what comes next. Size and the arrow's place are custom
+   properties (--chev-s, --chev-mt, --chev-ax, --chev-ay, --chev-as, --chev-lit: a white edge under the arrow); the defaults are the home's */
+.chev {
+  position: relative;
+  flex: none;
+  width: var(--chev-s, 30px);
+  height: var(--chev-s, 30px);
+  margin-top: var(--chev-mt, 0px);
+  background: url(../../art/bt_on.webp) center / contain no-repeat;
+  filter: var(--sh-drop-sm);
+  animation: nudge var(--t-loop2) var(--e-inout) infinite;
+}
+.chev::after {
+  content: "";
+  position: absolute;
+  left: var(--chev-ax, 9px);
+  top: var(--chev-ay, 10.5px);
+  width: var(--chev-as, 7px);
+  height: var(--chev-as, 7px);
+  border: solid rgb(var(--orange-8));
+  border-width: 3px 3px 0 0;
+  border-radius: var(--r-1);
+  transform: rotate(45deg);
+  filter: var(--chev-lit, var(--sh-drop-lit));
+}

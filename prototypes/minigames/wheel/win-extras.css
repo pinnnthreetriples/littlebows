@@ -1,9 +1,5 @@
-/* Late additions to the win window: the lamp buttons' word, the plain text button, the empty prize's dark. */
+/* Late additions to the win window: the lamp buttons' word, the plain text button. */
 .wb.lb > span {
   position: absolute;
   display: flex;
-}
-.k-empty .dark {
-  background: radial-gradient(ellipse 300px 500px at 595px 624px, rgb(var(--violet-16)) 0, rgb(var(--ink-6)) 100%);
-  box-shadow: 0 0 0 3000px rgb(var(--ink-6));
 }
