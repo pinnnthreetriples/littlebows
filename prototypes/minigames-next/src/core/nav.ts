@@ -7,6 +7,7 @@ import { layers } from "./app";
 import { setScene } from "./telemetry";
 import { backButton, haptic } from "./telegram";
 import { setRenderPaused } from "./loop";
+import { upload } from "./assets";
 
 export interface Scene {
   id: string;
@@ -63,6 +64,11 @@ async function swap(to: Scene, params?: unknown): Promise<void> {
   if (to.dom) {
     to.dom.hidden = false;
     to.dom.style.opacity = "0";
+  }
+  // everything the scene shows goes to the GPU before its entrance starts (the upload is not a hitch inside it)
+  if (to.root) {
+    await upload(to.root).catch(() => undefined);
+    await new Promise((r) => requestAnimationFrame(r));
   }
   to.enter(params);
   active = to;

@@ -2,6 +2,7 @@
 // glows are soft, so a low-resolution texture costs little fill and looks the same (SPEC §4).
 import { CanvasSource, Texture } from "pixi.js";
 import { rgba, type ColorName } from "../design/tokens";
+import { current } from "../core/quality";
 
 const cache = new Map<string, Texture>();
 type Stop = [number, ColorName, number];
@@ -9,11 +10,15 @@ type Stop = [number, ColorName, number];
 function make(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): Texture {
   let t = cache.get(key);
   if (t) return t;
+  // Low/Lite draw them at fewer pixels with the same size on screen (soft light loses nothing)
+  const q = current(), k = q === "lite" ? 0.5 : q === "low" ? 0.75 : 1;
   const cv = document.createElement("canvas");
-  cv.width = w;
-  cv.height = h;
-  draw(cv.getContext("2d")!);
-  t = new Texture({ source: new CanvasSource({ resource: cv, resolution: 1 }) });
+  cv.width = Math.max(1, Math.round(w * k));
+  cv.height = Math.max(1, Math.round(h * k));
+  const c = cv.getContext("2d")!;
+  c.scale(cv.width / w, cv.height / h);
+  draw(c);
+  t = new Texture({ source: new CanvasSource({ resource: cv, resolution: cv.width / w }) });
   cache.set(key, t);
   return t;
 }

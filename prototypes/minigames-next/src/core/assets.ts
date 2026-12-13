@@ -1,7 +1,7 @@
 // Asset bundles with owner counting. A scene says acquire("wheel", "game:wheel") and release(...) when it leaves;
 // a bundle without owners stays cached until the texture budget needs the room (then Assets.unloadBundle).
 // The next scene's bundle is fetched in the background and uploaded to the GPU before it is shown (no first-frame hitch).
-import { Assets, Texture, type Container, type UnresolvedAsset } from "pixi.js";
+import { Assets, Texture, type Container, type TextureSource, type UnresolvedAsset } from "pixi.js";
 import { app } from "./app";
 import { current as currentQuality } from "./quality";
 import { quality as Q } from "../design/tokens";
@@ -25,15 +25,18 @@ export async function initAssets(): Promise<void> {
 
 export const bundles = (): string[] => manifest.bundles.map((b) => b.name);
 
-export async function acquire(bundle: string, owner: string, onProgress?: (p: number) => void): Promise<void> {
+/** `spread`: the bundle's pictures go to the GPU one per frame before this resolves (for bundles that arrive while the
+ * player is already playing). */
+export async function acquire(bundle: string, owner: string, onProgress?: (p: number) => void, spread = false): Promise<void> {
   let set = owners.get(bundle);
   if (!set) owners.set(bundle, (set = new Set()));
   set.add(owner);
   const i = order.indexOf(bundle);
   if (i >= 0) order.splice(i, 1);
   if (!loaded.has(bundle)) {
-    await Assets.loadBundle(bundle, onProgress);
+    const res = (await Assets.loadBundle(bundle, onProgress)) as Record<string, unknown>;
     loaded.add(bundle);
+    if (spread) await spreadUpload(res);
   }
 }
 
@@ -54,14 +57,39 @@ export async function trim(keep = 2): Promise<void> {
   }
 }
 
-export function preload(bundle: string): void {
-  if (!loaded.has(bundle)) Assets.backgroundLoadBundle(bundle);
+/** Fetches a bundle in the background after `delayS` and puts its pictures on the GPU one per frame, so neither the
+ * decoding nor the upload lands in one long frame while the player watches or taps. */
+export function preload(bundle: string, delayS = 0, also: string[] = []): void {
+  if (loaded.has(bundle)) return;
+  const go = async () => {
+    if (loaded.has(bundle)) return;
+    const res = (await Assets.loadBundle(bundle)) as Record<string, unknown>;
+    loaded.add(bundle);
+    await spreadUpload(res, also);
+  };
+  if (delayS > 0) setTimeout(() => void go().catch(() => undefined), delayS * 1000);
+  else void go().catch(() => undefined);
+}
+
+/** The texture sources of a loaded bundle, uploaded one per frame: its spritesheets, and of its single pictures only
+ * those named in `also` (a big picture the scene may never show, the room's sky, stays off the GPU until it is). */
+async function spreadUpload(res: Record<string, unknown>, also: string[] = []): Promise<void> {
+  const seen = new Set<TextureSource>();
+  for (const [alias, v] of Object.entries(res)) {
+    const src = v instanceof Texture ? (also.some((a) => alias.includes(a)) ? v.source : null) : (v as { textureSource?: TextureSource } | null)?.textureSource;
+    if (src && !seen.has(src)) seen.add(src);
+  }
+  for (const src of seen) {
+    await new Promise((r) => requestAnimationFrame(r));
+    await app.renderer.prepare.upload(src as never);
+  }
 }
 
 /** Uploads a built scene's textures before it is first shown. */
 export async function upload(root: Container): Promise<void> {
   await app.renderer.prepare.upload(root);
 }
+export { spreadUpload };
 
 /** A texture by its alias (an atlas frame or a single picture); throws on a typo so a missing picture is loud. */
 export function tex(alias: string): Texture {

@@ -10,7 +10,8 @@ import { app } from "../core/app";
 import { onFrame } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
-import { haptic, user } from "../core/telegram";
+import { haptic, on as tgOn, user } from "../core/telegram";
+import { setScene as setTeleScene } from "../core/telemetry";
 import { acquire, preload, release, tex, upload } from "../core/assets";
 import { ease, hex, palette, rgba, time } from "../design/tokens";
 import { iconOf, prizeOf } from "../design/catalog";
@@ -26,7 +27,8 @@ import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, getSectors, getWallet, nextSpin, onWallet, spin as askSpin } from "../services/game";
+import { applyWin, getSectors, getWallet, nextSpin, onReturn, onWallet, spin as askSpin, takeHeld } from "../services/game";
+import type { Prize } from "../design/catalog";
 import { ApiError, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
@@ -765,11 +767,62 @@ class Home implements Scene {
   enter(): void {
     this.stops.push(onFrame(this.frame));
     // the win pictures come in the background while the player looks at the home
-    preload("win");
+    preload("win", 3, ["rays_common"]);
     void upload;
     this.entrance();
     const show = dev("show");
     if (show !== null) gsap.delayedCall(1.5, () => void this.enterGame().then(() => this.showWin(Number(show))));
+    // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
+    const held = takeHeld();
+    if (held) gsap.delayedCall(1.2, () => void this.resumeDeck(held.prize));
+    // back from the background: the server's numbers are read again, and a deck left open elsewhere comes back
+    const back = () => {
+      if (document.hidden) return;
+      void onReturn(() => this.busy || this.wheel.S.spinning || !!this.win || this.chestOpen).then((yes) => {
+        const h = yes ? takeHeld() : null;
+        if (h) void this.resumeDeck(h.prize);
+      });
+    };
+    document.addEventListener("visibilitychange", back);
+    this.stops.push(() => document.removeEventListener("visibilitychange", back), tgOn("activated", back));
+  }
+
+  private chestOpen = false;
+  /** The undecided deck: into the game, the chest straight away, then back to the wheel. */
+  private async resumeDeck(p: Prize): Promise<void> {
+    if (this.chestOpen || this.win) return;
+    await this.enterGame();
+    gsap.to(this.wheel.root, { alpha: 0.3, duration: 0.4 });
+    this.gameUI.alpha = 0;
+    await this.openDeck(p);
+    gsap.to(this.wheel.root, { alpha: 1, duration: 0.4 });
+    gsap.to(this.gameUI, { alpha: 1, duration: 0.3 });
+  }
+
+  /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
+   * shade fills the strips outside that band. */
+  private async openDeck(p: Prize): Promise<void> {
+    this.chestOpen = true;
+    setTeleScene("chest");
+    await acquire("chest", "chest", undefined, true);
+    const L = this.L;
+    const shade = new Sprite(Texture.WHITE);
+    shade.tint = palette.night5;
+    shade.width = L.width;
+    shade.height = L.height;
+    const host = new Container({ label: "chestHost" });
+    host.y = L.safe.top;
+    this.root.addChild(shade, host);
+    gsap.from(shade, { alpha: 0, duration: 0.3 });
+    try {
+      await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom });
+    } finally {
+      host.destroy({ children: true });
+      shade.destroy();
+      release("chest", "chest");
+      this.chestOpen = false;
+      setTeleScene(this.mode === "game" ? "wheel" : "home");
+    }
   }
 
   private entrance(): void {
@@ -793,6 +846,7 @@ class Home implements Scene {
     this.busy = true;
     this.mode = "game";
     this.budget = "spin" as never;
+    setTeleScene("wheel");
     pushOverlay("modal", "wheelGame", () => void this.leaveGame());
     const tl = gsap.timeline();
     const S = this.wheel.S;
@@ -824,6 +878,7 @@ class Home implements Scene {
     if (this.mode === "home" || this.busy || this.wheel.S.spinning || this.win) return;
     this.busy = true;
     this.mode = "home";
+    setTeleScene("home");
     this.budget = "lobby" as never;
     popOverlay("wheelGame");
     this.ui.visible = true;
@@ -855,6 +910,7 @@ class Home implements Scene {
     try {
       // the result first (server or demo); nothing moves before it is decided
       const r = await askSpin();
+      setTeleScene("spin");
       const gs = this.stageFit.s;
       this.root.eventMode = "static";
       this.root.hitArea = new Rectangle(0, 0, this.L.width, this.L.height);
@@ -941,6 +997,7 @@ class Home implements Scene {
     this.wheel.S.taken = true;
     const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r?.play ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined, againCost: nextSpin() === "stars" ? { stars: w.price, balance: w.stars } : undefined }, this.L.width, this.L.height, from);
     this.win = win;
+    setTeleScene("win");
     this.winLayer.addChild(win.dark, win.root);
     gsap.to(this.wheel.root, { alpha: 0.3, duration: 0.5, ease: ease.wave, delay: 0.2 });
     this.gameUI.alpha = 0;
@@ -949,28 +1006,9 @@ class Home implements Scene {
     const act = await win.result;
     win.dispose();
     this.win = null;
+    setTeleScene("wheel");
     // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys)
-    if (act === "open" && p.kind === "video") {
-      await acquire("chest", "chest");
-      // on the screen itself (not the 390 stage), laid out between the notch and the home bar; a night shade fills
-      // the strips outside that band
-      const L = this.L;
-      const shade = new Sprite(Texture.WHITE);
-      shade.tint = palette.night5;
-      shade.width = L.width;
-      shade.height = L.height;
-      const host = new Container({ label: "chestHost" });
-      host.y = L.safe.top;
-      this.root.addChild(shade, host);
-      gsap.from(shade, { alpha: 0, duration: 0.3 });
-      try {
-        await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom });
-      } finally {
-        host.destroy({ children: true });
-        shade.destroy();
-        release("chest", "chest");
-      }
-    }
+    if (act === "open" && p.kind === "video") await this.openDeck(p);
     gsap.to(this.wheel.root, { alpha: 1, duration: 0.4 });
     gsap.to(this.under, { v: 1, duration: 0.4, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);
@@ -993,7 +1031,7 @@ class Home implements Scene {
     }
     if (!found || this.doorLoading) return;
     this.doorLoading = true;
-    void acquire("room", "home").then(() => {
+    void acquire("room", "home", undefined, true).then(() => {
       try {
         localStorage.setItem("lbRoom.found", "1");
       } catch {

@@ -102,7 +102,8 @@ export class WheelView {
     if (this.opts.night) HPN ??= bakeParts({ ...HUB_PARTS, ruby: ["rb_star", 150] } as unknown as PartList);
     else HP ??= bakeParts(HUB_PARTS as unknown as PartList);
     const g = this.g;
-    const res = Q[quality()].artRes === 2 ? 1.6 : 1;
+    // the disc is drawn at 888 px and shown at ~370 CSS px: 1.3 covers a 3× screen (iPhone), 1 a 2× one
+    const res = Q[quality()].artRes === 2 ? 1.3 : quality() === "lite" ? 0.8 : 1;
     // ---- the disc: red ground + all sectors at rest angles + a breath of constant light
     const half = g.flat ? Math.ceil(Math.hypot(RS, g.sw / 2)) + 1 : RS + 2;
     const discTex = bakeCanvas(half * 2, res, (c) => {

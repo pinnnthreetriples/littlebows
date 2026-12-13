@@ -8,8 +8,13 @@ import { app } from "../../core/app";
 
 const SIZE = 1024;
 const GAP = 2;
-/** device pixels per CSS px inside the atlas */
-export const ATLAS_RES = 2;
+/** device pixels per CSS px inside the atlas: 2 on Ultra/High, 1 on Low/Lite (a quarter of the memory). Set once at
+ * boot, before the first piece is drawn (setAtlasRes); a live binding for the painters. */
+export let ATLAS_RES = 2;
+export function setAtlasRes(r: number): void {
+  if (pages.length) return; // pieces already drawn keep their pages
+  ATLAS_RES = r;
+}
 
 interface Seg { x: number; y: number; w: number }
 interface Page { cv: HTMLCanvasElement; c: CanvasRenderingContext2D; source: CanvasSource; sky: Seg[]; dirty: boolean; rects: { x: number; y: number; w: number; h: number }[] }

@@ -3,7 +3,7 @@
 import { prizeOf, type Prize } from "../design/catalog";
 import { ApiError, call, DEMO, dev, once, requestId, type HistoryItem, type Play, type RoomSpin, type ServerState } from "./api";
 
-export interface Sector { prize: Prize; ids: number[] }
+export interface Sector { prize: Prize; ids: number[]; index?: number }
 export interface Wallet { tries: number; stars: number; keys: number; won: number; free: boolean; price: number }
 export interface SpinResult { index: number; prize: Prize; play: Play | null; paid: boolean; wallet: Wallet }
 type Listener = (w: Wallet) => void;
@@ -62,12 +62,57 @@ export async function load(): Promise<void> {
   tierId = tier.id;
   const ss = [...tier.sectors].sort((a, b) => a.index - b.index);
   sectors = ss.length >= 4 && ss.length <= 12
-    ? ss.map((s) => ({ prize: prizeOf(s), ids: s.prize_ids }))
+    ? ss.map((s) => ({ prize: prizeOf(s), ids: s.prize_ids, index: s.index }))
     : tier.prizes.map((p) => ({ prize: prizeOf(p), ids: [p.id] }));
   if (!sectors.length || sectors.length > 12) throw new ApiError("bad wheel", "notice");
   roomSectors = state.room.prizes.map((p) => prizeOf({ stars: p.stars }));
   fromState(state, g.free_available);
+  await checkHeld();
 }
+
+// ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
+let held: Play | null = null;
+const prizeOfPlay = (res: Play): Prize =>
+  prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents });
+/** Asks the server whether the last play still waits for the deck's choice. Never throws. */
+export async function checkHeld(): Promise<boolean> {
+  if (DEMO) return false;
+  const p = await call<Play | null>("/api/plays/last").catch(() => null);
+  held = p?.held && p.cards?.length ? p : null;
+  return !!held;
+}
+/** The undecided deck, once: it becomes the last play (choose() answers for it). */
+export function takeHeld(): { play: Play; prize: Prize } | null {
+  const p = held;
+  held = null;
+  if (!p) return null;
+  lastPlay = p;
+  return { play: p, prize: prizeOfPlay(p) };
+}
+
+// ---- the owner sees the editor's gear (the room's admin route answers 200 only to him) ----
+export async function isOwner(): Promise<boolean> {
+  if (DEMO) return dev("owner") !== null;
+  try {
+    await call("/api/admin/room");
+    localStorage.setItem("lbOwner", "1");
+    return true;
+  } catch {
+    try {
+      localStorage.setItem("lbOwner", "0");
+    } catch {
+      /* storage off */
+    }
+    return false;
+  }
+}
+export const wasOwner = (): boolean => {
+  try {
+    return !DEMO && localStorage.getItem("lbOwner") === "1";
+  } catch {
+    return false;
+  }
+};
 
 function fromState(s: ServerState, free: boolean): void {
   wallet.free = !!free;
@@ -84,6 +129,16 @@ export async function refresh(): Promise<void> {
   const s = await call<ServerState>("/api/state");
   state = s;
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
+}
+
+/** Back from the background: the confirmed numbers are read again (another device or the bot may have changed them),
+ * and an undecided deck is looked up. Nothing happens while a spin is being asked or shown (`busy`). */
+let lastWake = 0;
+export async function onReturn(busy: () => boolean): Promise<boolean> {
+  if (DEMO || Date.now() - lastWake < 3000 || asking || busy()) return false;
+  lastWake = Date.now();
+  await refresh().catch(() => undefined);
+  return checkHeld();
 }
 
 /** What the next spin costs: a try, stars, or nothing possible. */
@@ -117,14 +172,14 @@ export async function spin(): Promise<SpinResult> {
     if (mode === "stars") body.pay = "stars";
     const res = await once<Play>("/api/play", body);
     lastPlay = res;
-    let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : i === res.sector));
+    let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
     if (index < 0) index = res.params?.segment ?? 0;
     if (res.free) wallet.free = false;
     // the try is spent now; won tries arrive with the landing (applyWin)
     wallet.tries = res.tries - res.won_tries + (wallet.free ? 1 : 0);
     wallet.stars = res.stars_balance;
     emit();
-    const prize = prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents });
+    const prize = prizeOfPlay(res);
     return { index, prize, play: res, paid: mode === "stars", wallet: { ...wallet } };
   } finally {
     asking = false;

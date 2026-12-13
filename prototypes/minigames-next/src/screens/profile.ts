@@ -3,7 +3,7 @@
 import { back, type Scene } from "../core/nav";
 import { user } from "../core/telegram";
 import type { HistoryItem } from "../services/api";
-import { getWallet, history, onWallet, refresh, type Wallet } from "../services/game";
+import { getWallet, history, isOwner, onWallet, refresh, wasOwner, type Wallet } from "../services/game";
 import { date, num, onLang } from "../services/i18n";
 import { button, ui } from "../ui/dom/sheet";
 import { amount, el, starIcon, tk } from "../ui/dom/parts";
@@ -55,14 +55,26 @@ export function profileScene(): Scene {
   const h1 = el("h1");
   const slot = el("div", "dm-slot");
   let gear: HTMLButtonElement | null = null;
-  if (new URLSearchParams(location.search).has("owner")) {
+  // the owner's gear: shown at once if he was the owner last time, confirmed (or taken away) by the server
+  const showGear = () => {
+    if (gear) return;
     const g = el("button", "dm-btn dm-icon gold");
     g.type = "button";
     g.innerHTML = GEAR;
-    g.addEventListener("click", () => window.open(`${EDITOR}${location.search}`, "_blank", "noopener"));
+    g.setAttribute("aria-label", tk("profile.editor"));
+    // the editor is a page of its own; Telegram's sign-in travels in the hash
+    g.addEventListener("click", () => location.assign(`${EDITOR}${location.search}${location.hash}`));
     slot.appendChild(g);
     gear = g;
-  }
+  };
+  if (wasOwner()) showGear();
+  void isOwner().then((yes) => {
+    if (yes) showGear();
+    else if (gear) {
+      gear.remove();
+      gear = null;
+    }
+  });
   top.append(bk, h1, slot);
 
   // who

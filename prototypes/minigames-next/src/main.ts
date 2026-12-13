@@ -4,14 +4,15 @@ import { installCss, loadFonts } from "./design/css";
 import { hex, role } from "./design/tokens";
 import { boot as tgBoot, userLanguage } from "./core/telegram";
 import { initViewport, setRtl } from "./core/viewport";
-import { initialQuality, startAdaptive } from "./core/quality";
+import { initialQuality, settings, startAdaptive } from "./core/quality";
 import { app, createApp } from "./core/app";
-import { atlasStats } from "./ui/pixi/atlas";
+import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
 import { installProbe } from "./core/probe";
 import { acquire, initAssets } from "./core/assets";
 import { register, root } from "./core/nav";
 import { isRtl, pickLang, setLang } from "./services/i18n";
 import { load } from "./services/game";
+import { untilUp } from "./ui/dom/down";
 import { homeScene } from "./scenes/home";
 import { profileScene } from "./screens/profile";
 import { roomScene } from "./scenes/room";
@@ -21,13 +22,16 @@ async function main(): Promise<void> {
   tgBoot(hex(role.pageBg));
   const params = new URLSearchParams(location.search);
   await setLang(pickLang(params.get("lang") ?? userLanguage()));
+  // the server is asked at once, while the pictures and fonts load
+  const loaded = untilUp(load);
   initViewport();
   setRtl(isRtl());
   const q = initialQuality();
+  setAtlasRes(settings().artRes);
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
   await initAssets();
-  await Promise.all([acquire("core", "app"), acquire("wheel", "app"), acquire("home", "home"), load()]);
+  await Promise.all([acquire("core", "app"), acquire("wheel", "app"), acquire("home", "home"), loaded]);
   register(homeScene());
   register(profileScene());
   register(roomScene());
@@ -35,6 +39,7 @@ async function main(): Promise<void> {
   startAdaptive(q);
   installProbe();
   document.documentElement.classList.add("ready");
+  performance.mark("lb-ready");
 }
 
 main().catch((e) => {

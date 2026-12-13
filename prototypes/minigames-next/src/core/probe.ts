@@ -42,6 +42,11 @@ export function installProbe(): void {
     back: () => back(),
     depth,
     freeze: (ms: number | null) => freezeAt(ms),
+    // every texture on the GPU, largest first: { w, h, mib, label }
+    textures: () => {
+      const sys = (app.renderer as unknown as { texture?: { managedTextures?: { pixelWidth: number; pixelHeight: number; autoGenerateMipmaps?: boolean; label?: string; resource?: { src?: string; currentSrc?: string } }[] } }).texture;
+      return (sys?.managedTextures ?? []).filter(Boolean).map((t) => ({ w: t.pixelWidth, h: t.pixelHeight, mib: +((t.pixelWidth * t.pixelHeight * 4 * (t.autoGenerateMipmaps ? 4 / 3 : 1)) / 1048576).toFixed(2), label: t.label ?? t.resource?.currentSrc ?? t.resource?.src ?? "" })).sort((a, b) => b.mib - a.mib);
+    },
     mem: () => ({ heapMiB: +(heap() / 1048576).toFixed(1), atlas: atlasStats(), sprites: count(app.stage) }),
   };
 }

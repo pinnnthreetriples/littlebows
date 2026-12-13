@@ -11,7 +11,12 @@ let level: Quality = "high";
 let locks = 0;
 let fixed = false;
 
+/** The device's level, chosen once at boot BEFORE any picture is loaded (the pictures' resolution follows it). */
 export function initialQuality(): Quality {
+  level = pickInitial();
+  return level;
+}
+function pickInitial(): Quality {
   const p = new URLSearchParams(location.search).get("q");
   if (p && p in Q) {
     fixed = true;
