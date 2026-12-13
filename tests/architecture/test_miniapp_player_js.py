@@ -13,7 +13,14 @@ JS = Path(__file__).resolve().parents[2] / "src" / "shop_bot" / "webapp" / "stat
 STATIC_IMPORT = re.compile(r"""^\s*(?:import|export)\b[^;'"()]*?from\s*['"]([^'"]+)['"]""", re.M)
 BARE_IMPORT = re.compile(r"""^\s*import\s*['"]([^'"]+)['"]""", re.M)
 # only the editor (or the owner's ✏️ of «Пробники») imports them
-OWNER_ONLY = {"editor.js", "sheet.js", "scenarios.js", "samples-edit.js", "mock.js"}
+OWNER_ONLY = {
+    "editor.js",
+    "sheet.js",
+    "scenarios.js",
+    "samples-edit.js",
+    "room-editor.js",
+    "mock.js",
+}
 SECRETS = ("Скрытые лимиты", "week_video_cap", "day_bonus_cap", "week_video_budget")
 
 

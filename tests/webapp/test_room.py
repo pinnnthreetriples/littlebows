@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.room import RoomSpin
+from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.games import room
 from tests.webapp.conftest import PLAYER, auth, open_game
@@ -27,8 +28,12 @@ async def _spin(web: TestClient, request_id: str = "spin-req-0001", user_id: int
     return await web.post("/api/room/spin", headers=auth(user_id), json={"request_id": request_id})
 
 
-def test_the_wheel_is_the_agreed_table() -> None:
-    assert [(i, s, w) for i, s, w in room.PRIZES] == [
+async def test_the_wheel_is_the_agreed_table(sessionmaker: async_sessionmaker) -> None:
+    """A new base is seeded with the table the code had (the migration x7roomwheel writes the
+    same for an older one, tests/unit/test_room_wheel_migration.py)."""
+    async with sessionmaker() as session:
+        sectors = await room.wheel(Uow(session))
+    assert sectors == [
         (1, 100, 1),
         (2, 0, 30),
         (3, 5, 25),

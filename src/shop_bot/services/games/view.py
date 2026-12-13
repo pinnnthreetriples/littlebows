@@ -17,9 +17,9 @@ The body of `state` (the contract of GET /api/state):
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name
     keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
-    room: prizes[]: id, stars (the star wheel's sectors in order, room.py)
+    room: prizes[]: id, stars (the star wheel's sectors in order, room.py; the owner edits them)
     spin_price: what a play costs in game stars (the try's price in Telegram Stars)
-    topup: packs[] (the stars that can be bought, wallet.py)"""
+    topup: packs[] (the stars that can be bought, wallet.py; the owner's setting)"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -38,7 +38,7 @@ from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.streak import days_of
 from shop_bot.services.games.tries import terms_of
-from shop_bot.services.games.wallet import PACKS
+from shop_bot.services.games.wallet import PACKS_KEY, packs_of
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_starter import capacity
@@ -57,6 +57,7 @@ SETTINGS = (
     "game_try_price_cents",
     "game_try_price_stars",
     "luck_reminder_enabled",
+    PACKS_KEY,
 )
 
 
@@ -156,9 +157,9 @@ async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
         "keys": user.game_keys if user else 0,
         "stars": user.game_stars if user else 0,
         "won_total": await uow.wallet.won_total(user_id),
-        "room": room_json(),
+        "room": await room_json(uow),
         "spin_price": prices[1],
-        "topup": {"packs": list(PACKS)},
+        "topup": {"packs": packs_of(cfg[PACKS_KEY])},
         "reminder": {
             "on": bool(user and user.luck_reminder),
             "enabled": cfg["luck_reminder_enabled"] == "1",

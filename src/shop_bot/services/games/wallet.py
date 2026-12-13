@@ -10,6 +10,7 @@ from typing import Any
 from aiogram import Bot
 
 from shop_bot.db.models.invoices import Invoice
+from shop_bot.repos.settings import DEFAULTS
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.wallet import iso
 from shop_bot.services.errors import Notice
@@ -20,12 +21,25 @@ from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 KEY = "game_stars"
-PACKS = (50, 100, 250, 500)
+PACKS_KEY = "game_star_packs"  # the owner's packs: "50,100,250,500" (room_editor.py)
 BAD_PACK = mark("Выберите пакет звёзд из списка.")
 
 
+def packs_of(value: str) -> list[int]:
+    """The packs a setting's text names; a broken one reads as the default."""
+    parts = value.split(",")
+    if not all(p.strip().isdecimal() for p in parts):
+        parts = DEFAULTS[PACKS_KEY].split(",")
+    return [int(p) for p in parts]
+
+
+async def packs(uow: Uow) -> list[int]:
+    """The stars a player can buy, smallest first."""
+    return packs_of(await uow.settings.get(PACKS_KEY))
+
+
 async def quote(uow: Uow, count: int) -> Payable:
-    if count not in PACKS:
+    if count not in await packs(uow):
         raise Notice(t(BAD_PACK))
     cents, stars = await price(uow)
     # The dollar price only keeps the payable valid (CryptoBot is never offered for it): the

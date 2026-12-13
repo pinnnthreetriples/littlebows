@@ -72,6 +72,9 @@ export const admin = {
   deletePrize: id => call('DELETE', `/api/admin/prizes/${id}`),
   movePrize: (id, direction) => call('POST', `/api/admin/prizes/${id}/move`, { direction }),
   settings: body => call('PATCH', '/api/admin/settings', body),
+  // The secret room's star wheel: {sectors[{id, stars, weight, chance}], spin_price, packs, limits}.
+  room: () => call('GET', '/api/admin/room'),
+  saveRoom: body => call('PUT', '/api/admin/room', body), // {sectors[{stars, weight}] × 8, spin_price, packs}
   addScenario: body => call('POST', '/api/admin/scenarios', body),
   editScenario: (id, body) => call('PATCH', `/api/admin/scenarios/${id}`, body),
   copyScenario: id => call('POST', `/api/admin/scenarios/${id}/copy`),

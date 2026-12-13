@@ -15,6 +15,7 @@ PRIVATE = (
     "js/sheet.js",
     "js/scenarios.js",
     "js/samples-edit.js",
+    "js/room-editor.js",
     "js/mock.js",
 )
 NO_STORE = ("/api/", "/owner/", "/auth/", "/w/api/")
