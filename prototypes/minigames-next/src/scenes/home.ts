@@ -30,7 +30,9 @@ import { applyWin, getSectors, getWallet, nextSpin, onWallet, spin as askSpin } 
 import { ApiError, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
-import { runSpin, settleBack } from "../games/wheel/spin";
+import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
+import { TurboFx } from "../games/wheel/turbo";
+import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
 import { toast } from "../ui/dom/toast";
 
@@ -104,6 +106,9 @@ class Home implements Scene {
   private hudTries!: Sticker;
   private hudStars!: Sticker;
   private fx = new Emitter(true);
+  private front = new Emitter(false);
+  private turbo = new TurboFx();
+  private spinCtl: Spin | null = null;
   private stage = new Container({ label: "stage390" });
   private winLayer = new Container({ label: "winLayer" });
   private win: WinWindow | null = null;
@@ -139,6 +144,8 @@ class Home implements Scene {
     const sectors = getSectors();
     this.wheel = new WheelView(sectors.map((s) => s.prize), { onTick: (sp) => sp > 0.15 && haptic("tick") });
     this.wheelHolder.addChild(this.wheel.root);
+    // turbo's hot light rides on the glass, under the rim
+    this.wheel.root.addChildAt(this.turbo.streaks, 1);
     // game background: glow + two ray fans, under the wheel
     this.burstGlow.texture = haloTex();
     this.burstGlow.anchor.set(0.5);
@@ -163,7 +170,14 @@ class Home implements Scene {
     this.buildGame();
     this.ui.addChild(this.tick, this.offer, this.games, this.top);
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
-    this.root.addChild(this.bd, this.burst, this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow, this.vig, this.gameUI, this.fx, this.winLayer);
+    this.root.addChild(this.bd, this.burst, this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.winLayer);
+    this.gameUI.addChild(this.turbo.meter);
+    // during cruise a tap anywhere drives the wheel (the result is already decided; taps only change the show)
+    this.root.on("pointerdown", (e) => {
+      const sp = this.spinCtl;
+      if (!sp || !sp.tap()) return;
+      this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
+    });
     this.stops.push(onLayout((l) => this.layoutAll(l)));
     this.layoutAll(layout());
     onWallet(() => this.syncNumbers(true));
@@ -626,6 +640,9 @@ class Home implements Scene {
     this.vig.width = W * 1.6;
     this.vig.height = Hh * 1.4;
     this.hud.position.set(W - l.margin - 92, l.safe.top + 10);
+    // the turbo meter: where the old #spin bar stood (stage 195, 620)
+    this.turbo.meter.position.set(this.stageFit.x + 195 * this.stageFit.s, this.stageFit.y + 620 * this.stageFit.s);
+    this.turbo.meter.scale.set(this.stageFit.s);
     this.winLayer.position.set(this.stageFit.x, this.stageFit.y);
     this.winLayer.scale.set(s);
   }
@@ -664,8 +681,9 @@ class Home implements Scene {
     const camY = this.stageFit.y + (330 + (596 - 330) * S.z) * gs;
     const gx = this.stageFit.x + 195 * gs;
     const hp = this.homePlace;
-    const tense = 1 + 0.055 * S.tense;
-    this.wheel.root.position.set(lerp(hp.x, gx, q), lerp(hp.y, camY, q));
+    const tense = 1 + 0.055 * S.tense + S.punch;
+    const shX = S.shake * 7 * Math.sin(83 * t) * gs, shY = S.shake * 5 * Math.sin(67 * t + 1.3) * gs;
+    this.wheel.root.position.set(lerp(hp.x, gx, q) + shX, lerp(hp.y, camY, q) + shY);
     this.wheel.root.scale.set(lerp(hp.s, camK, q) * tense);
     this.wheel.update(dt, t);
     // home life
@@ -689,7 +707,9 @@ class Home implements Scene {
     this.dome.position.copyFrom(this.wheel.root.position);
     this.dome.scale.set(gs * (1 - smooth(0, 0.3, z)));
     this.dome.visible = z < 0.3;
+    this.turbo.update(S, t, dt, this.L.width / 2, this.L.height / 2, gs);
     this.fx.step(dt);
+    this.front.step(dt);
     this.win?.update(dt, now);
     // once a second: the burn and offer clocks
     const sec = Math.floor(t);
@@ -797,12 +817,35 @@ class Home implements Scene {
     try {
       // the result first (server or demo); nothing moves before it is decided
       const r = await askSpin();
-      await runSpin(this.wheel.S, this.wheel.g.n, r.index, {
+      const gs = this.stageFit.s;
+      this.root.eventMode = "static";
+      this.root.hitArea = new Rectangle(0, 0, this.L.width, this.L.height);
+      let fired = false;
+      const sp = runSpin(this.wheel.S, this.wheel.g.n, r.index, {
         onSecond: () => {
           const p = this.wheel.root.position;
           sparks(this.fx, p.x, p.y - 480 * this.wheel.root.scale.y, 8, 1);
         },
+        onPhase: (ph) => {
+          if (ph === "cruise") this.turbo.show(true);
+          if (ph === "settle" && !fired) this.turbo.show(false);
+        },
+        onStage: (st) => {
+          this.turbo.setStage(st);
+          const b = this.turbo.meter.getBounds();
+          sparks(this.fx, b.x + 20, b.y + b.height / 2, 8, 1.2);
+          sparks(this.fx, b.x + b.width - 20, b.y + b.height / 2, 8, 1.2);
+        },
+        onTurbo: () => {
+          fired = true;
+          this.turbo.burst(this.fx, this.front, this.L.width, this.gameUI, this.stageFit.x + 195 * gs, this.stageFit.y + 588 * gs);
+        },
       });
+      this.spinCtl = sp;
+      await sp.done;
+      this.spinCtl = null;
+      this.root.eventMode = "passive";
+      this.root.hitArea = null;
       await this.landed(r.index, r);
     } catch (e) {
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
@@ -815,6 +858,9 @@ class Home implements Scene {
       }
     } finally {
       this.busy = false;
+      this.spinCtl = null;
+      this.root.eventMode = "passive";
+      this.root.hitArea = null;
     }
   }
 

@@ -4,6 +4,7 @@
 // Pages are uploaded once per frame at most, only when something new was drawn into them.
 import { CanvasSource, Rectangle, Texture } from "pixi.js";
 import { onFrame } from "../../core/loop";
+import { app } from "../../core/app";
 
 const SIZE = 1024;
 const GAP = 2;
@@ -11,7 +12,7 @@ const GAP = 2;
 export const ATLAS_RES = 2;
 
 interface Seg { x: number; y: number; w: number }
-interface Page { cv: HTMLCanvasElement; c: CanvasRenderingContext2D; source: CanvasSource; sky: Seg[]; dirty: boolean }
+interface Page { cv: HTMLCanvasElement; c: CanvasRenderingContext2D; source: CanvasSource; sky: Seg[]; dirty: boolean; rects: { x: number; y: number; w: number; h: number }[] }
 const pages: Page[] = [];
 let hooked = false;
 let used = 0;
@@ -23,7 +24,7 @@ function newPage(): Page {
   cv.height = SIZE;
   const c = cv.getContext("2d")!;
   c.imageSmoothingQuality = "high";
-  const p: Page = { cv, c, source: new CanvasSource({ resource: cv, resolution: ATLAS_RES, autoGenerateMipmaps: true }), sky: [{ x: 0, y: 0, w: SIZE }], dirty: false };
+  const p: Page = { cv, c, source: new CanvasSource({ resource: cv, resolution: ATLAS_RES, autoGenerateMipmaps: true }), sky: [{ x: 0, y: 0, w: SIZE }], dirty: false, rects: [] };
   pages.push(p);
   if (!hooked) {
     hooked = true;
@@ -31,7 +32,7 @@ function newPage(): Page {
       for (const pg of pages)
         if (pg.dirty) {
           pg.dirty = false;
-          pg.source.update();
+          flush(pg);
         }
     });
   }
@@ -78,6 +79,38 @@ function put(p: Page, at: { i: number; x: number; y: number }, W: number, H: num
       sky.splice(j + 1, 1);
     } else j++;
 }
+// A new piece goes to the GPU alone (texSubImage2D of its rectangle) instead of the whole page: re-sending a
+// 1024² page with its mip levels for one new label took 10–30 ms on a phone. A page not on the GPU yet is skipped:
+// its first use uploads the whole canvas anyway.
+const scratch = document.createElement("canvas");
+function flush(pg: Page): void {
+  const rects = pg.rects;
+  pg.rects = [];
+  const r = app?.renderer as unknown as { uid: number; gl?: WebGL2RenderingContext; texture: { bindSource(s: unknown, l: number): void; _premultiplyAlpha?: boolean } } | undefined;
+  const src = pg.source as unknown as { _gpuData: Record<number, { texture: WebGLTexture } | undefined> };
+  if (!r || !src._gpuData[r.uid]) return;
+  const gl = r.gl;
+  if (!gl) {
+    pg.source.update();
+    return;
+  }
+  r.texture.bindSource(pg.source, 0);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  r.texture._premultiplyAlpha = true;
+  const sc = scratch.getContext("2d")!;
+  for (const q of rects) {
+    if (scratch.width < q.w || scratch.height < q.h) {
+      scratch.width = Math.max(scratch.width, q.w);
+      scratch.height = Math.max(scratch.height, q.h);
+    }
+    sc.clearRect(0, 0, q.w, q.h);
+    sc.drawImage(pg.cv, q.x, q.y, q.w, q.h, 0, 0, q.w, q.h);
+    const img = q.w === scratch.width && q.h === scratch.height ? scratch : sc.getImageData(0, 0, q.w, q.h);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, q.x, q.y, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  }
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+
 function place(W0: number, H0: number): { p: Page; x: number; y: number } {
   if (W0 > SIZE || H0 > SIZE) throw new Error(`atlas piece too big ${W0}×${H0}`);
   const W = Math.min(SIZE, W0 + GAP), H = Math.min(SIZE, H0 + GAP);
@@ -113,6 +146,7 @@ export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingConte
   paint(c);
   c.restore();
   p.dirty = true;
+  p.rects.push({ x, y, w: W, h: H });
   return new Texture({ source: p.source, frame: new Rectangle(x / ATLAS_RES, y / ATLAS_RES, W / ATLAS_RES, H / ATLAS_RES) });
 }
 

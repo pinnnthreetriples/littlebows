@@ -161,6 +161,8 @@ export const haptics = {
   press: { kind: "impact", style: "light" },
   spinStart: { kind: "impact", style: "medium" },
   tick: { kind: "selection" },
+  tap: { kind: "impact", style: "light" },
+  big: { kind: "impact", style: "heavy" },
   land: { kind: "impact", style: "heavy" },
   win: { kind: "notification", style: "success" },
   error: { kind: "notification", style: "error" },

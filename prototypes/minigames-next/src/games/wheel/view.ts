@@ -36,10 +36,13 @@ export interface WheelState {
   theta: number; omega: number; z: number; ptr: number; ptrV: number; tremble: number; tense: number; blur: number;
   tickT: number; mode: WheelMode; spinning: boolean; win: number; glow: number; dim: number; pop: number; taken: boolean;
   lamps: "idle" | "spin" | "win" | "turbo"; chase: number; winT: number; flashAll: number; heat: number; contactSlow: boolean;
+  /** turbo: extra speed from taps, tap energy 0..1 and its stage, speed lines, shake and punch of the whole wheel */
+  boost: number; energy: number; stage: number; warp: number; shake: number; punch: number;
 }
 export const freshState = (): WheelState => ({
   theta: 0, omega: 0, z: 0, ptr: 0, ptrV: 0, tremble: 0, tense: 0, blur: 0, tickT: -9, mode: "idle", spinning: false, win: -1,
   glow: 0, dim: 0, pop: 0, taken: false, lamps: "idle", chase: 0, winT: 0, flashAll: 0, heat: 0, contactSlow: false,
+  boost: 0, energy: 0, stage: 0, warp: 0, shake: 0, punch: 0,
 });
 
 const HUB_PARTS = {
