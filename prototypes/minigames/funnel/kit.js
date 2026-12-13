@@ -378,23 +378,34 @@ export function sheet({ title, tn = "", html = "", cta = "", violet = false }) {
   $(".box", el).prepend(ribbon(title, tn));
   document.body.appendChild(el);
   $(".x", el).addEventListener("click", closeSheet);
+  // Everything that measures or draws is done here, while the sheet is built and hidden (a hidden sheet is still laid out): the lamp
+  // button (its bulbs and its text need the button's width), and the decoding of the pictures, which would otherwise happen on the
+  // first frame of the slide. show() then only starts the tweens.
+  if (cta) {
+    lamp($(".cta", el), cta, { violet, size: 20 });
+    $(".cta", el).onclick = closeSheet;
+  }
+  $$("img", el).forEach((i) => i.decode?.().catch(() => 0));
   el.show = () => {
     if (open) closeSheet();
     open = el;
     dim.classList.add("on");
-    el.classList.remove("off");
+    // its own layer for the move only; its loops (.off) start when it has arrived, so the slide has the frame to itself
+    const moved = [el, $(".rib", el), $(".x", el)];
+    moved.forEach((e) => (e.style.willChange = "transform"));
     intro(
       gsap
-        .timeline()
+        .timeline({
+          onComplete: () => {
+            moved.forEach((e) => (e.style.willChange = ""));
+            if (open === el) el.classList.remove("off");
+          },
+        })
         .fromTo(el, { yPercent: 105, autoAlpha: 1 }, { yPercent: 0, duration: D.long2, ease: E.pop })
         .fromTo($(".rib", el), { scale: 0.3, y: 30 }, { scale: 0.74, y: 0, duration: D.long3, ease: E.popStrong }, 0.16)
         .fromTo($(".x", el), { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: D.long1, ease: E.pop }, 0.3)
         .from($$("[data-in]", el), { y: 18, opacity: 0, duration: D.medium4, stagger: 0.07, ease: E.pop }, 0.22),
     );
-    if (cta) {
-      lamp($(".cta", el), cta, { violet, size: 20 });
-      $(".cta", el).onclick = closeSheet;
-    }
     sfx.whoosh();
     return el;
   };
@@ -412,6 +423,7 @@ export function closeSheet() {
     overwrite: true,
     onComplete: () => {
       gsap.set(o, { autoAlpha: 0 });
+      for (const e of [o, $(".rib", o), $(".x", o)]) e.style.willChange = "";
       if (open !== o) o.classList.add("off");
     },
   });

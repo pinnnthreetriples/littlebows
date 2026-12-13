@@ -1,0 +1,12 @@
+/* A PAGE OVER THE HOME (shell/pages.js). The profile lies in this frame, built ahead while the home is calm and kept asleep and unseen;
+   opening it only shows the frame with a short slide, so the home never reloads. Hidden = not painted, not hit, not focusable. */
+.pf-frame {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: var(--z-overlay);
+}

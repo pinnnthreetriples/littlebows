@@ -29,12 +29,14 @@ export const outBack = (u, c = 1.9) => {
   return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2);
 };
 
-/** An off-screen canvas of w×h stage pixels, already scaled for the screen. Returns [canvas, context]. */
-export function canvas(w, h, dpr = DPR) {
+/** An off-screen canvas of w×h stage pixels, already scaled for the screen. Returns [canvas, context].
+ *  `soft`: a canvas drawn once and left in the DOM — a software canvas (the first getContext decides) is painted into its parent's
+ *  layer like an image instead of getting a GPU layer. Never for canvases redrawn every frame or used as sources for them. */
+export function canvas(w, h, dpr = DPR, soft = false) {
   const c = document.createElement("canvas");
   c.width = Math.ceil(w * dpr);
   c.height = Math.ceil(h * dpr);
-  const x = c.getContext("2d");
+  const x = c.getContext("2d", soft ? { willReadFrequently: true } : undefined);
   x.scale(dpr, dpr);
   return [c, x];
 }

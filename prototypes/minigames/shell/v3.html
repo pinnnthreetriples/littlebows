@@ -5,6 +5,22 @@
     if (location.protocol === "file:") location.replace("http://127.0.0.1:8745/shell/v3.html");
     if (new URLSearchParams(location.search).has("secret")) document.documentElement.classList.add("secret");
   </script>
+  <script>
+    // a hop from another page of ours (the flag net/hop.js leaves when a page goes, or a same-origin referrer) has no loading screen unless the
+    // page is slow (ds/components/page.css, .warm). Never in a frame, in the automated checks (webdriver, ?still) or for reduced motion: they stay as they were.
+    (function () {
+      try {
+        if (navigator.webdriver || /[?&]still\b/.test(location.search))
+          return addEventListener("pagereveal", function (e) {
+            if (e.viewTransition) e.viewTransition.skipTransition();
+          });
+        if (parent !== window || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        var t = +sessionStorage.getItem("lbHop"),
+          r = document.referrer;
+        if ((t && Date.now() - t < 15000) || (r && new URL(r).origin === location.origin)) document.documentElement.classList.add("warm");
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
     // inside Telegram: say the page is up and take the whole height, so the home screen is not a half-sheet
@@ -17,6 +33,7 @@
   <link rel="stylesheet" href="../ds/motion.css" />
   <link rel="stylesheet" href="../ds/components.css" />
   <link rel="stylesheet" href="home.css" />
+  <link rel="stylesheet" href="home/pages.css" />
 
   <main class="scroll" id="scroll">
     <div class="app">
@@ -145,7 +162,7 @@
   </main>
 
   <div class="dim" id="dim"></div>
-  <div class="sheet" id="shop" role="dialog" aria-label="Купить попытки">
+  <div class="sheet calm" id="shop" role="dialog" aria-label="Купить попытки">
     <div class="box pnl">
       <div class="rib">
         <canvas data-rib></canvas>
@@ -160,7 +177,7 @@
       <button class="pay2 cap" id="payCrypto"><span class="in" id="payCryptoTxt"></span></button>
     </div>
   </div>
-  <div class="sheet" id="offerSheet" role="dialog" aria-label="Личная скидка">
+  <div class="sheet calm" id="offerSheet" role="dialog" aria-label="Личная скидка">
     <div class="box pnl">
       <div class="rib">
         <canvas data-rib></canvas>

@@ -18,7 +18,9 @@
   border: 0;
   background: none;
   cursor: pointer;
-  will-change: transform;
+  /* no permanent will-change (the bar sat on a layer while hidden): it is promoted while it moves (CSS transition, GSAP press).
+     Its parts carry z-index, so it stays a stacking context of its own, as will-change made it */
+  isolation: isolate;
 }
 /* energy meter: the lit glass inside the dark glass. --e (set by wheel.js) is the far end of its rounded nose, --h is the heat 0..1:
    the fill warms from green to gold, the light streaks inside speed up visually, the nose glows hotter */

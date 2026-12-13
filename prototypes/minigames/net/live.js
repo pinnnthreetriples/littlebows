@@ -5,12 +5,48 @@ import { TMA as tma, DEMO } from "./mode.js";
 import { needed } from "./down.js";
 import "./fresh.js"; // every page that plays is loaded again when the browser brings it back from its memory
 import { OURS } from "./frame.js";
+import "./hop.js"; // leaving a page leaves a mark, and the pages the player goes to next are warmed up
 export { DEMO };
+
+// HANDED FROM PAGE TO PAGE. The newest /api/state answer and the play that is held for a deck wait in sessionStorage, so the next page of ours
+// paints at once instead of waiting for the network; a fresh request always follows (below), and anything that changes the server (every POST)
+// wipes both copies before it goes and after it has answered, so a balance from before a spin, a purchase or a deck is never painted.
+const KEEP = "lbState",
+  HELD = "lbHeld",
+  FRESH = 60000;
+let epoch = 0; // counts the wipes: an answer that was asked for before a wipe is never stored after it
+const put = (k, v, t = Date.now()) => {
+    try {
+      sessionStorage.setItem(k, JSON.stringify({ t, v }));
+    } catch {
+      /* storage closed or full: the next page asks the server, as it always did */
+    }
+  },
+  take = (k) => {
+    try {
+      const o = JSON.parse(sessionStorage.getItem(k));
+      return o && Date.now() - o.t < FRESH ? o.v : null;
+    } catch {
+      return null;
+    }
+  },
+  wipe = (...keys) => {
+    epoch++;
+    try {
+      for (const k of keys) sessionStorage.removeItem(k);
+    } catch {
+      /* nothing was kept */
+    }
+  };
+// POSTs that only make a payment link (nothing has changed yet) and the "shown" note do not need the state asked again afterwards
+const LINKS = ["/api/tries/buy", "/api/wallet/topup", "/api/play/shown"];
 
 /** One call to the server, with the player's sign-in; rejects with `status`/`code` when the server answers an error, without when it does not answer. */
 export async function call(path, body) {
   const ctl = new AbortController(),
     timer = setTimeout(() => ctl.abort(), 10000);
+  if (body) wipe(KEEP, ...(path === "/api/play/shown" ? [] : [HELD])); // the deck still needs its held play when the win has only been shown
+  const asked = !body && path === "/api/state" ? { e: epoch, t: Date.now() } : null;
   try {
     const r = await fetch(path, {
       method: body ? "POST" : "GET",
@@ -20,9 +56,15 @@ export async function call(path, body) {
     });
     const data = await r.json().catch(() => null);
     if (!r.ok) throw Object.assign(new Error(data?.message || `Ошибка ${r.status}`), { code: data?.error, status: r.status });
+    if (asked && data && asked.e === epoch) put(KEEP, data, asked.t); // kept with the time it was ASKED, not the time it came
     return data;
   } finally {
     clearTimeout(timer);
+    if (body) {
+      wipe(KEEP, ...(path === "/api/play/shown" ? [] : [HELD]));
+      // the server has settled: a fresh copy is kept for the next page (not after a mere payment link: the money has not moved yet)
+      if (!LINKS.includes(path)) setTimeout(() => call("/api/state").catch(() => {}), 300);
+    }
   }
 }
 
@@ -54,9 +96,39 @@ const fromHome = () => {
     return null;
   }
 };
-const ask = () => needed(() => call("/api/state").then(playable)),
-  first = DEMO ? null : (fromHome()?.catch(ask) ?? ask());
+const ask = () => needed(() => call("/api/state").then(playable));
+// a page reached from another page of ours paints from the copy that page kept (up to 60 s old); the frame of the home takes the home's answer instead
+const keptCopy = () => {
+    try {
+      return playable(take(KEEP));
+    } catch {
+      return null; // none, too old, or not one this page can play from
+    }
+  },
+  kept = DEMO || HOME ? null : keptCopy(),
+  first = DEMO ? null : (fromHome()?.catch(ask) ?? (kept ? Promise.resolve(kept) : ask()));
 if (first) publish(first);
+// ...and asks the server at once. If the numbers it hears differ from the ones painted (the state changed somewhere else), the page loads
+// again, now from the fresh copy that this very answer has stored (once only, and never after this page has made a move of its own).
+const sig = (s) => JSON.stringify([s.stars, s.keys, s.tries?.balance, s.won_total, s.games?.find((g) => g.kind === "wheel")?.free_available]);
+if (kept)
+  call("/api/state")
+    .then((s) => {
+      let again = 0;
+      try {
+        again = +sessionStorage.getItem("lbReload");
+      } catch {
+        again = Date.now(); // storage closed: never reload on a guess
+      }
+      if (sig(s) === sig(kept) || epoch !== 0 || Date.now() - again < 5000) return;
+      try {
+        sessionStorage.setItem("lbReload", String(Date.now()));
+      } catch {
+        return;
+      }
+      location.reload();
+    })
+    .catch(() => {});
 /** What the server said when the page opened; null only in the demo. A page of the real game does not start without it. */
 export const STATE = DEMO ? null : await first;
 const game = STATE?.games.find((g) => g.kind === "wheel"),
@@ -100,6 +172,7 @@ export async function play(pay) {
   const res = await once("/api/play", { game_id: game.id, tier_id: tier.id, request_id: uid(), deck: true, ...(pay ? { pay } : {}) });
   if (res.free) free = false;
   won = res;
+  if (res.held && res.cards?.length) put(HELD, res); // the deck page opens from it at once (lastPlay below)
   // sectors: the play's own `sector`; a play without one stops on the sector that holds its prize
   const at = SECTORS.length
     ? SECTORS.findIndex((s) => ((res.sector ?? null) === null ? s.prize_ids.includes(res.prize_id) : s.index === res.sector))
@@ -122,8 +195,22 @@ export async function refreshState() {
 export const shown = (res) => call("/api/play/shown", { order_id: res.order_id ?? null, play_id: res.play_id ?? null }).catch(() => {});
 /** The last play, or null; a play whose videos still wait for the player's choice has `held: true` and `cards: [{ id, name }]`.
  * `must`: the page cannot go on without the answer (the deck): it stops on the "no connection" screen until the answer comes. */
-export const lastPlay = (must = false) =>
-  DEMO ? Promise.resolve(null) : must ? needed(() => call("/api/plays/last")) : call("/api/plays/last").catch(() => null);
+export const lastPlay = (must = false) => {
+  if (DEMO) return Promise.resolve(null);
+  const held = must ? take(HELD) : null;
+  if (held) {
+    // the play this page's player has just won: the deck opens from it, and the server is asked meanwhile; if it says otherwise, the page loads again without the copy
+    call("/api/plays/last")
+      .then((p) => {
+        if (p?.held && (p.play_id ?? p.id) === (held.play_id ?? held.id)) return;
+        wipe(HELD);
+        location.reload();
+      })
+      .catch(() => {});
+    return Promise.resolve(held);
+  }
+  return must ? needed(() => call("/api/plays/last")) : call("/api/plays/last").catch(() => null);
+};
 /** The player has decided every card of a held play: `sell` = the ids sold (one key each); the rest go to the chat. Resolves to { keys, sold, kept }. */
 export const choose = (playId, sell) => call("/api/play/choose", { play_id: playId, sell });
 /** One spin of the star wheel, for a key. Resolves to { spin_id, prize_id, index, stars, keys, stars_balance }; no key: rejects with code "no_keys". */

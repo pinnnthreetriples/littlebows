@@ -7,15 +7,35 @@ import { GRADE } from "./ds/shows.js";
 import { makeState } from "./win/state.js";
 import { content } from "./win/content.js";
 import { makeLight } from "./win/light.js";
-import { makeRibbon } from "./ds/ribbon.js";
+import { makeRibbon, ribbonArt } from "./ds/ribbon.js";
 import { build, buttons } from "./win/markup.js";
 import { value } from "./win/count.js";
 import { discount, timer } from "./win/discount.js";
 import { reveal } from "./win/reveal.js";
 import { entrance } from "./win/entrance.js";
 import { wireClose } from "./win/close.js";
+import { pic } from "./ds/webp.js";
+
+// The window's own pictures (the ribbon cloth of every tone, the glints, the badge) are decoded at an idle moment a few seconds after the
+// page is up. Without it the first window of a session decodes them while it opens: the ribbon stands empty for a few frames and the entrance
+// stutters once. Only the decoding is moved; the window is built and played exactly as before. The images are kept so the decoded copies live.
+const KEEP = [];
+function warmPictures() {
+  if (navigator.webdriver) return;
+  const names = new Set(["fx_star", "ui_check", "sw_flame", "sw_btn", "sw_case", "sw_hand"]);
+  for (const t of ["", "common", "rare", "epic", "empty"]) for (const n of ribbonArt(t)) names.add(n);
+  setTimeout(() => {
+    for (const n of names) {
+      const im = new Image();
+      im.src = pic("art/", n);
+      im.decode().catch(() => 0);
+      KEEP.push(im);
+    }
+  }, 3000);
+}
 
 export function makeWin(stage, art, DPR, REDUCED, TDPR = DPR) {
+  warmPictures();
   const w = makeState(stage, art, DPR, REDUCED, makeText(TDPR));
   const light = makeLight(w);
   let ribbon = null; // the ds ribbon of the window that is open

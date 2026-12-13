@@ -6,15 +6,19 @@ import { STATE, ON, tries, call } from "../net/live.js";
 import { dev } from "../net/mode.js";
 import { pic } from "../ds/webp.js";
 import { room } from "../room/keys.js";
-import { gsap, $, $$, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast, ready } from "../funnel/kit.js";
+import { gsap, $, $$, Q, put, backdrop, ribbon, small, sheet, closeSheet, rigHTML, intro, toast, ready } from "../funnel/kit.js";
 import { tgInit, tgBack } from "../net/tg.js";
+import { OURS, UP } from "../net/frame.js";
 import { loadHistory, topup, refresh, tg } from "./profile/wallet.js";
 
 const A = "../art/",
   img = (n, c = "") => `<img class="${c}" src="${pic(A, n)}" alt="">`,
   star = (c = "") => img("rb_star", c),
   app = $("#app"),
-  BACK = `v3.html${location.search}`;
+  // Lying in the home's frame (shell/pages.js, ?in=1): the home owns the history and Telegram's back button, and the page leaves it by asking.
+  FRAMED = OURS && Q.has("in"),
+  SEARCH = location.search.replace(/([?&])in=1(&|$)/, (_, a, b) => (b ? a : "")),
+  BACK = `v3.html${SEARCH}`;
 backdrop(app);
 tgInit();
 
@@ -29,7 +33,7 @@ const W = ON
     }
   : { stars: 15, keys: room.keys, tries: 2, won: 340, price: 25 };
 const PACKS = (ON && STATE.topup?.packs?.length ? STATE.topup.packs : [50, 100, 250, 500]).slice(0, 6);
-tgBack(() => $(".pf-top .bk").click()); // Telegram's back button does what the arrow does
+tgBack(() => $(".pf-top .bk").click()); // Telegram's back button does what the arrow does (in the home's frame tg.js leaves it to the home)
 const user = tg()?.initDataUnsafe?.user,
   name = user?.first_name || "Игрок";
 
@@ -58,6 +62,20 @@ app.insertAdjacentHTML(
 );
 
 $(".pf-rib", app).replaceChildren(ribbon("ПРОФИЛЬ", "", 0.74));
+// the arrow asks the home to close the layer (one history step back, animated); capture phase, so the link's own navigation never starts
+if (FRAMED)
+  $(".pf-top .bk", app).addEventListener(
+    "click",
+    (e) => {
+      e.preventDefault();
+      try {
+        UP.__lbPages.back();
+      } catch {
+        UP.location.href = BACK; // the home has no handle (it was not built to hold us): leave the old way
+      }
+    },
+    true,
+  );
 // the owner (and only the owner: the room's admin route answers 200) gets a gold gear that opens the editor of the wheels; for anyone else the
 // answer is 401 or 403 and nothing is shown, no error either
 // its place is kept from the first paint (the slot), and a player who was the owner last time sees the gear at once: the answer only confirms it
@@ -68,7 +86,8 @@ const showGear = (pop) => {
   if (gear) return;
   gear = slot.appendChild(document.createElement("a"));
   gear.className = "ib gold gear";
-  gear.href = `../admin/editor.html${location.search}`;
+  gear.href = `../admin/editor.html${SEARCH}`;
+  gear.target = "_top"; // the editor is a page of its own, never inside the home's frame
   gear.setAttribute("aria-label", "Редактор колёс");
   if (pop) intro(gsap.from(gear, { scale: 0, rotation: -90, duration: D.long1, ease: E.pop }));
 };
@@ -184,10 +203,12 @@ async function pay() {
     sh.classList.remove("busy");
   }
 }
+// the sheet's sum and button are set up when the page is built, so the tap only starts the slide
+choose(pick);
+$(".cta", sh).onclick = pay;
 add.addEventListener("click", () => {
+  err.hidden = true; // choose() cleared the last refusal on every open
   sh.show();
-  choose(pick);
-  $(".cta", sh).onclick = pay;
 });
 
 // the history: newest first, the next page when the end comes into view
@@ -240,6 +261,19 @@ const end = $("#more"),
   more = new IntersectionObserver((e) => e[0].isIntersecting && next && history(false), { rootMargin: "120px" });
 more.observe(end);
 history(true);
+
+// The home that holds this page in a frame brings the numbers up to date each time the page is shown again (a top-up, a spin, the game may have
+// changed them while it was hidden), and puts the sheets away when the page leaves. Not an assignment to window: a handle nothing else reads.
+let freshAt = Date.now();
+async function update() {
+  if (!ON || paying) return;
+  const was = JSON.stringify(W);
+  Object.assign(W, await refresh(W));
+  sync();
+  if (JSON.stringify(W) !== was || Date.now() - freshAt > 30000) history(true);
+  freshAt = Date.now();
+}
+Object.defineProperty(window, "__lbProfile", { value: { update, reset: closeSheet } });
 
 ready(); // the loading screen of the design system stood until the page was built
 intro(

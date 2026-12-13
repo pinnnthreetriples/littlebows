@@ -1,9 +1,9 @@
 // What never changes between two frames of the wheel, painted once and then blitted: the sector disc (every sector's art at its
 // rest angle), the rim (shade ring, six segments, the 30 unlit lamps) and the lamp sprites at the size they are drawn.
-// Each layer is built on first use, so the first paint does not wait for it, and sized for the largest camera (camK = 1), so it is
+// Each layer is built on first use (in slices, see below), so the first paint does not wait for it, and sized for the largest camera (camK = 1), so it is
 // only ever drawn smaller than it was painted. The one limit is the browser's canvas side: a layer is never wider than MAXPX.
 import { color } from "../ds/tokens.js";
-import { DPR, TAU, canvas } from "../ds/env.js";
+import { DPR, TAU, REDUCED, STILL, canvas } from "../ds/env.js";
 import { art } from "./art.js";
 import { seg, sectorOf, blit, FLAT } from "./bake.js";
 import { RS, RO, N, STEP, SEGW, SEGH, SEGY } from "./config.js";
@@ -25,22 +25,35 @@ function layer(half) {
   return [c, x];
 }
 
-/** Draws a layer with the hub at the origin of the current transform (cam, rotated or not). */
-export const putLayer = (ctx, c) => ctx.drawImage(c, -c.e, -c.e, 2 * c.e, 2 * c.e);
+/** Draws a layer with the hub at the origin of the current transform (cam, rotated or not). A layer that is not baked yet (a stub from
+ * sectorLayer / rimLayer) paints the very same picture part by part straight onto the context, as the frame did before layers existed. */
+export const putLayer = (ctx, c) => (c.pending ? c.paint(ctx) : ctx.drawImage(c, -c.e, -c.e, 2 * c.e, 2 * c.e));
 
-// THE SECTOR DISC. All N sectors at their rest angles (sector i turned by -i * STEP), so a frame turns one picture by theta instead of
-// blitting N of them. A flat sector's art reaches past the circle at its top corners (hidden under the rim); the pie never does.
-// With `lit` the disc also holds the red ground and the constant 0.04 of light every sector gets while the wheel idles (the same
-// additive blit the frame used to add per sector): ground and light are baked together so the glass keeps its exact colour.
-// Without it the layer is only the sectors, so a fading motion-blur ghost can lay it over whatever is below.
-function bakeSectors(lit) {
-  const [c, x] = layer(FLAT ? Math.ceil(Math.hypot(RS, sectorOf(0).w / 2)) + 1 : RS + 2);
-  const each = () => {
+// WHEN A LAYER IS BAKED. A layer is a 1800 to 1900 px canvas: painting it in one go takes 150 to 400 ms of the main thread, and it used to
+// happen on the first frame (the wheel on the home screen, rebuilt after every game), in the middle of the home's animations. Now a layer is
+// painted in slices (one sector, one rim segment per slice) in idle time, and only at a calm moment: the page is ready, the home has stood
+// still for a while, and the home page above (__lbQuiet, shell/pages.js) says no animation, scroll or sheet is going on. Until the layer is
+// there, the frame paints its parts directly (the same picture, only more draw calls per frame). Automated captures and reduced motion
+// keep the old way: baked whole on first use.
+const root = document.documentElement,
+  LAZY = !navigator.webdriver && !STILL && !REDUCED,
+  HOME_STILL = 1500; // ms the home screen's wheel waits after its first picture before it bakes
+const drive = (g) => {
+  let r;
+  while (!(r = g.next()).done);
+  return r.value;
+};
+
+// The painting of each layer as a generator: it yields between its parts, so the baker can stop there. It paints onto any context whose
+// origin is the hub (the layer's own canvas, or the frame's canvas for the stub).
+function* paintSectors(x, lit) {
+  const each = function* () {
     for (let i = 0; i < N; i++) {
       x.save();
       x.rotate(-i * STEP);
       blit(x, sectorOf(i));
       x.restore();
+      yield;
     }
   };
   if (lit) {
@@ -49,25 +62,15 @@ function bakeSectors(lit) {
     x.arc(0, 0, RS - 3, 0, 7);
     x.fill();
   }
-  each();
+  yield* each();
   if (lit) {
     x.globalCompositeOperation = "lighter";
     x.globalAlpha = 0.04;
-    each();
+    yield* each();
   }
-  return c;
 }
-let plain = null,
-  idle = null;
-export const sectorLayer = (lit) => (lit ? (idle ??= bakeSectors(true)) : (plain ??= bakeSectors(false)));
-
-// THE RIM. It does not turn with the wheel: the shadow it casts on the glass and the sky (one whole ring: baked into the six segments
-// it doubled where two meet and showed as a dark stroke), the six segments and the 30 lamps that are out. The lit lamps and the studs
-// go over it every frame (frame.js).
-const HALF_RIM = RO + 34;
-function bakeRim() {
-  const [c, x] = layer(HALF_RIM),
-    shade = x.createRadialGradient(0, 0, RO - 84, 0, 0, RO + 16);
+function* paintRim(x) {
+  const shade = x.createRadialGradient(0, 0, RO - 84, 0, 0, RO + 16);
   for (const [r, al] of [
     [RO - 84, 0],
     [RO - 62, 0.3],
@@ -82,18 +85,97 @@ function bakeRim() {
   x.arc(0, 0, RO + 16, 0, TAU);
   x.arc(0, 0, RO - 84, 0, TAU, true);
   x.fill();
+  yield;
   for (let m = 0; m < 6; m++) {
     x.save();
     x.rotate((m * Math.PI) / 3);
     if (m % 2) x.scale(-1, 1);
     x.drawImage(seg, -SEGW / 2, -RO - SEGY, SEGW, SEGH);
     x.restore();
+    yield;
   }
   for (const b of BULBS) x.drawImage(art.bulb_off, b.x - 39, b.y - 39, 78, 78);
+}
+
+// THE SECTOR DISC. All N sectors at their rest angles (sector i turned by -i * STEP), so a frame turns one picture by theta instead of
+// blitting N of them. A flat sector's art reaches past the circle at its top corners (hidden under the rim); the pie never does.
+// `lit`: the disc also holds the red ground and the constant 0.04 of light every sector gets while the wheel idles (the same additive blit
+// the frame used to add per sector): ground and light are baked together so the glass keeps its exact colour. `plain`: only the sectors, so
+// a fading motion-blur ghost can lay it over whatever is below.
+// THE RIM. It does not turn with the wheel: the shadow it casts on the glass and the sky (one whole ring: baked into the six segments it
+// doubled where two meet and showed as a dark stroke), the six segments and the 30 lamps that are out. The lit lamps and the studs go over
+// it every frame (frame.js).
+const HALF_RIM = RO + 34,
+  halfSectors = () => (FLAT ? Math.ceil(Math.hypot(RS, sectorOf(0).w / 2)) + 1 : RS + 2),
+  PAINT = { lit: (x) => paintSectors(x, true), plain: (x) => paintSectors(x, false), rim: paintRim },
+  HALF = { lit: halfSectors, plain: halfSectors, rim: () => HALF_RIM },
+  ORDER = ["lit", "rim", "plain"]; // the order they are baked in (only those that a frame has asked for)
+
+function* bake(key) {
+  const [c, x] = layer(HALF[key]());
+  yield; // the canvas itself is a slice
+  yield* PAINT[key](x);
   return c;
 }
-let rim = null;
-export const rimLayer = () => (rim ??= bakeRim());
+
+const done = {},
+  stub = {},
+  asked = new Set();
+let cur = null, // the layer being baked: { key, g }
+  armed = false,
+  readyAt = 0;
+// the page is ready, and (in the home screen) has stood still for a while; the home above says nothing is moving
+function calm() {
+  if (!root.classList.contains("ready")) return false;
+  if (root.classList.contains("home")) {
+    readyAt ||= performance.now();
+    if (performance.now() - readyAt < HOME_STILL) return false;
+  }
+  try {
+    return window.parent === window || window.parent.__lbQuiet?.() !== false;
+  } catch {
+    return true; // a page that is not ours above: nothing to ask
+  }
+}
+const later = (ms) => {
+  if (armed) return;
+  armed = true;
+  setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(step, { timeout: 2500 }) : step()), ms);
+};
+// one slice per idle period (more while the period lasts), never in a busy moment
+function step(dl) {
+  armed = false;
+  if (!calm()) return later(250);
+  do {
+    if (!cur) {
+      const key = ORDER.find((k) => asked.has(k) && !done[k]);
+      if (!key) return;
+      cur = { key, g: bake(key) };
+    }
+    const r = cur.g.next();
+    if (r.done) {
+      done[cur.key] = r.value;
+      cur = null;
+    }
+  } while (dl?.timeRemaining?.() > 8 && (cur || ORDER.some((k) => asked.has(k) && !done[k])));
+  if (cur || ORDER.some((k) => asked.has(k) && !done[k])) later(0);
+}
+function get(key) {
+  if (done[key]) return done[key];
+  if (!LAZY) return (done[key] = drive(bake(key)));
+  asked.add(key);
+  later(0);
+  return (stub[key] ??= {
+    pending: true,
+    paint(ctx) {
+      ctx.save();
+      drive(PAINT[key](ctx));
+      ctx.restore();
+    },
+  });
+}
+export const sectorLayer = (lit) => get(lit ? "lit" : "plain");
+export const rimLayer = () => get("rim");
 
 // a lamp sprite at the size it is drawn (css px), instead of the 300 px file shrunk on every draw
 function lamp(name, size) {

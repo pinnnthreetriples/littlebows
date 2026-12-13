@@ -33,6 +33,9 @@ export function ribbonTitle(TX, text, tone = "") {
   return TX.row(text, "title", { arc: FACE, tone: { stroke, under } });
 }
 
+/** The art files a ribbon of this tone draws with (a page may decode them ahead of the first ribbon). */
+export const ribbonArt = (tone = "") => [`rb_band${tone && `_${tone}`}`, `rb_tail_l${tone && `_${tone}`}`, `rb_tail_r${tone && `_${tone}`}`, "rb_star", "fx_glint"];
+
 export function makeRibbon(cv, { DPR = 2, tone = "", base = "../art/", still = false, phase = 0 } = {}) {
   cv.width = Math.ceil(RW * DPR);
   cv.height = Math.ceil((140 + RPAD * 2) * DPR);

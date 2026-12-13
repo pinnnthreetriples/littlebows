@@ -5,6 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>LittleBows</title>
     <script>
+      // a hop from another page of ours (the flag net/hop.js leaves when a page goes, or a same-origin referrer) has no loading screen unless the
+      // page is slow (ds/components/page.css, .warm). Never in a frame, in the automated checks (webdriver, ?still) or for reduced motion: they stay as they were.
+      (function () {
+        try {
+          if (navigator.webdriver || /[?&]still\b/.test(location.search))
+            return addEventListener("pagereveal", function (e) {
+              if (e.viewTransition) e.viewTransition.skipTransition();
+            });
+          if (parent !== window || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          var t = +sessionStorage.getItem("lbHop"),
+            r = document.referrer;
+          if ((t && Date.now() - t < 15000) || (r && new URL(r).origin === location.origin)) document.documentElement.classList.add("warm");
+        } catch (e) {}
+      })();
+    </script>
+    <script>
       // before any stylesheet: the game's dark from the first paint (the wheel inside the home screen has the home screen's backdrop)
       if (new URLSearchParams(location.search).has("home")) document.documentElement.classList.add("home", "emb");
       else document.documentElement.style.background = "rgb(84 16 122)";

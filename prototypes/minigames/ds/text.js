@@ -4,6 +4,10 @@
 import { color, D, E } from "./tokens.js";
 const gsap = window.gsap;
 
+// Letters are drawn once and then only moved, so their canvases are SOFTWARE canvases (willReadFrequently): the browser keeps them
+// on the CPU and paints them into the layer they lie in like images, instead of giving each of the hundreds of letters a GPU layer.
+const SOFT = { willReadFrequently: true };
+
 const STYLES = {
   gold: {
     size: 46,
@@ -85,7 +89,7 @@ export function makeText(DPR) {
     c.height = Math.ceil(h * DPR);
     c.style.width = `${w + pad * 2}px`;
     c.style.height = `${h}px`;
-    const x = c.getContext("2d");
+    const x = c.getContext("2d", SOFT);
     x.scale(DPR, DPR);
     x.font = font(st.size);
     x.lineJoin = "round";
@@ -119,7 +123,7 @@ export function makeText(DPR) {
     hot.className = "hot";
     hot.style.width = c.style.width;
     hot.style.height = c.style.height;
-    const y = hot.getContext("2d");
+    const y = hot.getContext("2d", SOFT);
     y.scale(DPR, DPR);
     y.font = font(st.size);
     y.lineJoin = "round";
@@ -239,19 +243,20 @@ export function makeText(DPR) {
   const surge = (r) =>
     gsap
       .timeline({ repeat: -1, repeatDelay: 0.05 })
-      .to(r.letters, { y: -6, scale: 1.12, duration: D.short4, ease: E.out, stagger: 0.035 }, 0)
+      .to(r.letters, { y: -6, scale: 1.12, duration: D.short4, ease: E.out, stagger: 0.035, force3D: false }, 0)
       .to(r.letters, { y: 0, scale: 1, duration: D.medium2, ease: E.wave, stagger: 0.035 }, 0.14)
       .fromTo(r.hots, { opacity: 0 }, { opacity: 0.6, duration: D.short4, stagger: 0.035 }, 0)
       .to(r.hots, { opacity: 0, duration: D.medium2, stagger: 0.035 }, 0.14);
   // LIVE: the word never stands still: a slow wave travels through the letters, each one rising and leaning a little.
-  // Uses yPercent/rotation only, so it runs together with glint (y/scale).
+  // Uses yPercent/rotation only, so it runs together with glint (y/scale). force3D off: a loop that never ends would keep every letter
+  // on a GPU layer of its own (GSAP promotes a tween only while it runs), and the letters are small bitmaps that repaint cheaply.
   function live(r, { amp = 7, rot = 2.2, dur = 0.9, phase = 0.13, delay = 0 } = {}) {
     const tl = gsap.timeline({ delay });
     r.letters.forEach((l, i) => {
       tl.fromTo(
         l,
         { yPercent: amp * 0.5, rotation: -rot * 0.5 },
-        { yPercent: -amp * 0.5, rotation: rot * 0.5, duration: dur, ease: E.wave, yoyo: true, repeat: -1 },
+        { yPercent: -amp * 0.5, rotation: rot * 0.5, duration: dur, ease: E.wave, yoyo: true, repeat: -1, force3D: false },
         i * phase,
       );
     });

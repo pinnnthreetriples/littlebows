@@ -12,13 +12,15 @@ export const G = { in: false, gone: false, waking: false };
 
 /** The home lends what the game needs: its numbers (S, state), its layout (fit), its sleep (nap), the frame and its crop. */
 export function setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameSrc, CROP, RM }) {
-  // in the game the same wheel page fills the whole window, whatever the layout around it does
-  function place() {
-    const wr = heroWin.getBoundingClientRect(),
+  // in the game the same wheel page fills the whole window, whatever the layout around it does. `g` is the geometry the caller read before it
+  // wrote anything ({ left, top, width, cw, ih }): then nothing is read here, which would force a layout in the middle of the tap.
+  function place(g) {
+    const wr = g || heroWin.getBoundingClientRect(),
       kk = wr.width / 390;
-    frame.style.width = `${document.documentElement.clientWidth / kk}px`;
-    frame.style.height = `${innerHeight / kk}px`;
+    frame.style.width = `${(g ? g.cw : document.documentElement.clientWidth) / kk}px`;
+    frame.style.height = `${(g ? g.ih : innerHeight) / kk}px`;
     frame.style.transform = `translate(${-wr.left / kk}px, ${-wr.top / kk}px)`;
+    return wr;
   }
   // The wheel in the frame hands over what the entrance needs (its state, its view, its sparks) when it is asked: a request that
   // carries a `give` function, answered at once by the page in the frame (wheel.js). null while the frame has not started yet.
@@ -31,7 +33,6 @@ export function setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameS
   // its place in the game with one free whirl while everything else leaves in its own way and the game's stage builds up around it.
   let enter = null; // the entrance timeline while it runs
   function openWheel() {
-    $("#scroll").scrollTop = 0;
     if (G.in || G.waking) return;
     const d = frame.contentDocument,
       w = frame.contentWindow,
@@ -42,28 +43,37 @@ export function setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameS
       location.href = SECRET ? "../index.html?secret=1" : "../index.html";
       return;
     }
+    // ALL THE READING FIRST. Every geometry the entrance needs is read here, while the layout is clean, before the first write: a read after
+    // a write makes the browser lay both pages out in the middle of the tap (that was 100+ ms on a slow phone). The hero's rect is taken as
+    // it is scrolled now and moved to where it will stand at scroll 0; if the hero is still shrunk by the press (a transition), it is read
+    // again after the classes below, as before.
+    const sc = $("#scroll"),
+      st = sc.scrollTop,
+      root = d.documentElement,
+      app = $(".app"),
+      r0 = heroWin.getBoundingClientRect(),
+      flat = ["none", "1"].includes(getComputedStyle(heroWin.closest(".hero")).scale),
+      g0 = { left: r0.left, top: r0.top + st, width: r0.width, cw: document.documentElement.clientWidth, ih: innerHeight },
+      k0 = r0.width / 390,
+      CYW = WT.CY0,
+      KW0 = WT.V.K0,
+      old = { x: r0.left + 195 * k0, y: r0.top + st + (CYW - CROP.y) * k0 };
+    if (st) sc.scrollTop = 0;
     G.in = true;
     syncHold(); // the frame is the game now: nothing may hold it
     history.pushState({ game: 1 }, "");
     tgBack(() => history.back()); // Telegram's own back button leaves the game the way the phone's back does (popstate -> closeWheel)
-    const root = d.documentElement,
-      app = $(".app"),
-      wr0 = heroWin.getBoundingClientRect(),
-      k0 = wr0.width / 390,
-      CYW = WT.CY0,
-      KW0 = WT.V.K0,
-      old = { x: wr0.left + 195 * k0, y: wr0.top + (CYW - CROP.y) * k0 };
     document.documentElement.classList.add("ingame");
     app.classList.add("ingame");
-    place();
+    const wr = place(flat ? g0 : null);
     root.classList.add("enter");
     root.classList.remove("home");
-    void root.clientWidth;
+    // the resize handler of the wheel page reads its layout itself: that is the one flush of the whole tap
     w.dispatchEvent(new Event("resize"));
     // where the wheel stood a moment ago, in the units of the game's own stage: it starts there and is let go
     const sr = d.getElementById("stage").getBoundingClientRect(),
       s1 = sr.width / 390,
-      kk = heroWin.getBoundingClientRect().width / 390;
+      kk = wr.width / 390;
     const P = {
       x: (old.x / kk - (sr.left + 195 * s1)) / s1,
       y: (old.y / kk - (sr.top + CYW * s1)) / s1,
@@ -92,7 +102,8 @@ export function setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameS
         frame.removeAttribute("aria-hidden");
         frame.removeAttribute("tabindex");
         frame.style.pointerEvents = "auto";
-        w.focus();
+        // the focus moves into the wheel page when the main thread is free, not inside the landing frame (it forces a layout of both pages)
+        (window.requestIdleCallback || setTimeout)(() => G.in && frame.focus({ preventScroll: true }));
       },
     }));
     // the wheel: a dip under the finger, the flight with a soft landing, one whirl that dies out as it settles
@@ -180,9 +191,16 @@ export function setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameS
     fit();
     nap();
     $("#scroll").scrollTop = 0;
-    // a new wheel page replaces the old one in the same history slot; the frame stays hidden until it says it is ready (class ready), then fades in
+    // a new wheel page replaces the old one in the same history slot; the frame stays hidden until it says it is ready (class ready), then fades in.
+    // The page is built a moment AFTER the home has woken (two frames and a short pause), not in the same breath: the home's own first frames
+    // on the way back, and the numbers' refresh below, have the main thread to themselves. The page itself bakes its big layers later still,
+    // in idle slices (wheel/layers.js), so nothing heavy lands on the home while it is being looked at.
     G.waking = true;
-    const t0 = performance.now();
+    try {
+      frame.contentWindow.__lbRest.hold("closing"); // the old page (hidden, it is about to be replaced) stops painting meanwhile
+    } catch {
+      /* not a page of ours */
+    }
     let shown = false;
     const show = () => {
         if (shown) return;
@@ -191,7 +209,7 @@ export function setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameS
         syncHold(); // the home is back: a sheet or a scroll position that hides the wheel holds it again
         gsap.to(frame, { opacity: 1, duration: D.medium4, ease: E.out, onComplete: () => gsap.set(frame, { clearProps: "opacity" }) });
       },
-      poll = () => {
+      poll = (t0) => {
         let ok;
         try {
           ok = frame.contentDocument.documentElement.classList.contains("ready");
@@ -199,16 +217,26 @@ export function setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameS
           ok = true;
         }
         if (ok || performance.now() - t0 > 6000) show();
-        else setTimeout(poll, 60);
+        else setTimeout(poll, 60, t0);
       };
-    frame.addEventListener("load", poll, { once: true });
-    setTimeout(show, 9000); // a page that never reports in must not leave the wheel hidden for ever
-    try {
-      frame.contentWindow.location.replace(frameSrc);
-    } catch (e) {
-      frame.src = frameSrc;
-    }
-    // the game may have spent or won tries: the home shows the numbers as they are now (the old ones stay if the server does not answer)
+    setTimeout(show, 9000 + D.short4 * 1000); // a page that never reports in must not leave the wheel hidden for ever
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          if (G.in || shown) return; // the game was entered again at once, or the wait is over
+          frame.addEventListener("load", () => poll(performance.now()), { once: true });
+          try {
+            frame.contentWindow.location.replace(frameSrc);
+          } catch (e) {
+            frame.src = frameSrc;
+          }
+        }, D.short4 * 1000),
+      ),
+    );
+    reread();
+  }
+  // the game (or the profile) may have spent or won tries and stars: the home shows the numbers as they are now (the old ones stay if the server does not answer)
+  function reread() {
     if (ON)
       refreshState()
         .then((now) => {
@@ -217,5 +245,5 @@ export function setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameS
         })
         .catch(() => {});
   }
-  return { place, openWheel, closeWheel };
+  return { place, openWheel, closeWheel, reread };
 }

@@ -9,9 +9,11 @@ import { UP } from "../net/frame.js";
 import { tgInit, tgBack, tgAwake, isAway } from "../net/tg.js";
 import { setupBuy } from "./buy.js";
 import { G, setupGame } from "./game.js";
+import { setupPages } from "./pages.js";
 import { pic } from "../ds/webp.js";
 import { dev } from "../net/mode.js";
 import { restBusy } from "../ds/rest.js";
+import { primeSheets } from "./warm.js";
 import "../ds/meter.js"; // the hidden frame meter (off unless asked for)
 const gsap = window.gsap,
   $ = (s) => document.querySelector(s),
@@ -86,7 +88,7 @@ new ResizeObserver(title).observe($("#stars"));
     put(ph, [...(u?.first_name || "Игрок")][0].toUpperCase(), "gold", { tone: { size: 20, sw: 3, depth: 2 } });
   }
   pressable($("#me"));
-  $("#me").addEventListener("click", () => (location.href = SECRET ? "profile.html?secret=1" : "profile.html"));
+  $("#me").addEventListener("click", () => pages.open()); // the profile lies over the home (shell/pages.js); before it is ready, or in the checks, it is a page of its own
 }
 // every ribbon is cloth in layers; its title rides the cloth's wave
 const ribs = $$("canvas[data-rib]").map((c, k) => makeRibbon(c, { DPR, still: !MOVE || STILL, phase: k * 1.3 }));
@@ -268,7 +270,8 @@ frame.addEventListener("load", () => (holding.clear(), syncHold()));
 fit();
 new ResizeObserver(fit).observe($(".hero"));
 const game = setupGame({ S, state, fit, nap, syncHold, frame, heroWin, frameSrc, CROP, RM }),
-  { openWheel, closeWheel } = game;
+  { openWheel, closeWheel } = game,
+  pages = setupPages({ nap, reread: game.reread, STILL, RM });
 addEventListener("resize", () => G.in && fit()); // fit() re-reads the layout and puts the game back over the whole window
 
 addEventListener("popstate", () => G.in && closeWheel());
@@ -277,7 +280,7 @@ const door = SECRET ? setupDoor({ put }) : null;
 // a deck of videos the player left in the middle (the app was closed) opens again
 reopenDeck("../funnel/chest.html?kind=normal&from=shop&secret=1&st=open");
 $("#heroTap").addEventListener("click", (e) =>
-  door && door.hit(e) ? door.tap() : S.free || S.balance || S.paid ? openWheel() : (openSheet("#shop"), shop()),
+  door && door.hit(e) ? door.tap() : S.free || S.balance || S.paid ? openWheel() : (shopFresh(), openSheet("#shop")),
 );
 
 let toastT = null;
@@ -290,16 +293,37 @@ function toast(text) {
 }
 $$(".game").forEach((b) => b.addEventListener("click", () => toast(`«${b.dataset.game}» — экран появится здесь`)));
 
+// A tap only flips classes and starts the tweens: the content of both sheets is built ahead (shopFresh, offerReady, warmSheets below).
+// While the sheet slides it has its own layer (will-change, only for the move) and its endless loops (.calm) stand still; they start
+// when it has arrived. The two parts that move inside it are promoted the same way.
+const moving = (el, on) => {
+  for (const e of [el, el.querySelector(".rib"), el.querySelector(".x")]) e.style.willChange = on ? "transform" : "";
+};
 function openSheet(sel) {
   if (open) closeSheet();
-  open = $(sel);
+  const el = (open = $(sel));
   syncHold();
   $("#dim").classList.add("on");
-  gsap.fromTo(open, { yPercent: 105, autoAlpha: 1 }, { yPercent: 0, duration: RM ? 0.01 : 0.45, ease: E.pop, overwrite: true });
+  moving(el, true);
+  gsap.fromTo(
+    el,
+    { yPercent: 105, autoAlpha: 1 },
+    {
+      yPercent: 0,
+      duration: RM ? 0.01 : 0.45,
+      ease: E.pop,
+      overwrite: true,
+      onComplete: () => {
+        if (open === el) el.classList.remove("calm");
+      },
+    },
+  );
   if (MOVE) {
-    gsap.fromTo(open.querySelector(".rib"), { scale: 0.3, y: 30 }, { scale: 0.74, y: 0, duration: D.long3, delay: 0.16, ease: E.popStrong });
-    gsap.fromTo(open.querySelector(".x"), { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: D.long1, delay: 0.3, ease: E.pop });
-  }
+    gsap.fromTo(el.querySelector(".rib"), { scale: 0.3, y: 30 }, { scale: 0.74, y: 0, duration: D.long3, delay: 0.16, ease: E.popStrong });
+    gsap.fromTo(el.querySelector(".x"), { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: D.long1, delay: 0.3, ease: E.pop });
+    // the last of the tweens ends at 0.16 + long3; the layers go back to normal then
+    gsap.delayedCall(0.16 + D.long3 + 0.05, () => open === el && moving(el, false));
+  } else moving(el, false);
 }
 function closeSheet() {
   if (!open) return;
@@ -307,12 +331,26 @@ function closeSheet() {
   open = null;
   syncHold();
   $("#dim").classList.remove("on");
-  gsap.to(o, { yPercent: 105, duration: RM ? 0.01 : 0.26, ease: E.in, overwrite: true, onComplete: () => gsap.set(o, { autoAlpha: 0 }) });
+  moving(o, false);
+  gsap.to(o, {
+    yPercent: 105,
+    duration: RM ? 0.01 : 0.26,
+    ease: E.in,
+    overwrite: true,
+    onComplete: () => {
+      gsap.set(o, { autoAlpha: 0 });
+      if (open !== o) o.classList.add("calm"); // out of sight: its loops stand still
+    },
+  });
 }
 $("#dim").addEventListener("click", closeSheet);
 $$("[data-close]").forEach((b) => b.addEventListener("click", closeSheet));
 
+// what the packs on the sheet were drawn for: the sheet is drawn at idle time and again only when this has changed
+let shopKey = "";
+const shopFresh = () => shopKey === JSON.stringify([S.packs, S.pick]) || shop();
 function shop(pop) {
+  shopKey = JSON.stringify([S.packs, S.pick]);
   $("#packs").innerHTML = S.packs
     .map((p, i) => {
       const k = p.n === 1 ? 1 : p.n <= 5 ? 3 : 5;
@@ -349,8 +387,8 @@ pressable($("#payStars"));
 setupBuy({ S, state, closeSheet, toast, bump: () => MOVE && gsap.fromTo("#bal", { scale: 1.2 }, { scale: 1, duration: D.xlong1, ease: E.spring }) });
 $("#bal").addEventListener("click", () => {
   $("#shopErr").hidden = true;
+  shopFresh();
   openSheet("#shop");
-  shop();
 });
 // star balance: the tag counts down; a tap opens "almost enough" (for now still the funnel's own page)
 {
@@ -382,11 +420,20 @@ $("#bal").addEventListener("click", () => {
   });
 }
 pressable($("#offBuy"));
+// the offer sheet's button is drawn once (a hidden sheet is laid out, so its width can be measured), its clock is drawn when it opens
+let offerBuilt = false;
+function offerReady() {
+  if (!offerBuilt) {
+    offerBuilt = true;
+    const b = $("#offBuy");
+    layerBtn(b, { bulbs: 22 });
+    put($("#offBuyTxt"), "КУПИТЬ ВИДЕО", "btnGreen", { fit: b.offsetWidth * 0.62, tone: { size: 22, sw: 4, depth: 3 } });
+  }
+  put($("#offBigTm"), hms(S.offer), "gold", { tone: { size: 19, sw: 3.5, depth: 3 } });
+}
 $("#offer").addEventListener("click", () => {
+  offerReady();
   openSheet("#offerSheet");
-  const b = $("#offBuy");
-  layerBtn(b, { bulbs: 22 });
-  put($("#offBuyTxt"), "КУПИТЬ ВИДЕО", "btnGreen", { fit: b.offsetWidth * 0.62, tone: { size: 22, sw: 4, depth: 3 } });
 });
 $("#offBuy").addEventListener("click", () => {
   closeSheet();
@@ -401,7 +448,7 @@ setInterval(() => {
   S.offer = Math.max(0, S.offer - n);
   S.wait = Math.max(0, S.wait - n);
   put($("#offtm"), hms(S.offer), "gold", { tone: { size: 13, sw: 2.5, depth: 2 } });
-  put($("#offBigTm"), hms(S.offer), "gold", { tone: { size: 19, sw: 3.5, depth: 3 } });
+  if (open?.id === "offerSheet") put($("#offBigTm"), hms(S.offer), "gold", { tone: { size: 19, sw: 3.5, depth: 3 } }); // a closed sheet is drawn when it opens
   $("#wait").textContent = hms(S.wait);
 }, 1000);
 
@@ -442,6 +489,8 @@ if (MOVE && !STILL) {
       for (const el of $$(".app > :not(.bg):not(.rays):not(.dust)"))
         el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.long1 * 1000, easing: "ease-out" });
       setTimeout(() => $$("img[data-src]").forEach((i) => (i.src = i.dataset.src)), 800);
+      // the sheets are made ready one after another once the first screen is calm, so that no tap has to build or decode anything
+      if (!STILL) primeSheets([shopFresh, offerReady], [$("#shop"), $("#offerSheet")], () => !!open || G.in || G.waking);
     } else setTimeout(wait, 60);
   };
   wait();

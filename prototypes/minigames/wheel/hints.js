@@ -18,30 +18,46 @@ export function loadHands() {
 
   const im = new Image();
   im.src = "art/hd_hand.webp";
-  im.decode()
-    .then(() => {
-      const c = document.createElement("canvas");
-      c.width = im.naturalWidth;
-      c.height = im.naturalHeight;
-      const x = c.getContext("2d", { willReadFrequently: true });
-      x.drawImage(im, 0, 0);
-      const d = x.getImageData(0, 0, c.width, c.height).data;
-      let best = 1e9,
-        bx = 0,
-        by = 0;
-      // the finger points up and to the left in the art: the tip is the opaque pixel furthest that way; step back a little to the pad
-      for (let y = 0; y < c.height; y += 2)
-        for (let i = 0; i < c.width; i += 2)
-          if (d[(y * c.width + i) * 4 + 3] > 160) {
-            const v = y + 0.35 * i;
-            if (v < best) {
-              best = v;
-              bx = i;
-              by = y;
-            }
+  // Reading the pixels of the hand (a full scan of a large picture) is not needed until the hint first shows, and it used to run right after
+  // the wheel page was built: on the home screen that is while the game's way back plays. It waits for an idle moment, later still on the home.
+  const measure = () => {
+    try {
+      scan();
+    } catch {
+      /* the hint is simply not aimed */
+    }
+  };
+  const scan = () => {
+    const c = document.createElement("canvas");
+    c.width = im.naturalWidth;
+    c.height = im.naturalHeight;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let best = 1e9,
+      bx = 0,
+      by = 0;
+    // the finger points up and to the left in the art: the tip is the opaque pixel furthest that way; step back a little to the pad
+    for (let y = 0; y < c.height; y += 2)
+      for (let i = 0; i < c.width; i += 2)
+        if (d[(y * c.width + i) * 4 + 3] > 160) {
+          const v = y + 0.35 * i;
+          if (v < best) {
+            best = v;
+            bx = i;
+            by = y;
           }
-      hintTip = { x: (bx + 10) / c.width, y: (by + 16) / c.height };
-    })
+        }
+    hintTip = { x: (bx + 10) / c.width, y: (by + 16) / c.height };
+  };
+  // automated captures and reduced motion keep the old timing: read at once
+  const now = navigator.webdriver || dev("still") || REDUCED;
+  im.decode()
+    .then(() =>
+      now
+        ? measure()
+        : setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(measure, { timeout: 6000 }) : measure()), ROOT.contains("home") ? 4000 : 800),
+    )
     .catch(() => {});
 }
 export function aimHint() {

@@ -215,4 +215,7 @@ html[data-held] *::after {
   .sg-nav {
     scroll-behavior: auto;
   }
+  @view-transition {
+    navigation: none;
+  }
 }

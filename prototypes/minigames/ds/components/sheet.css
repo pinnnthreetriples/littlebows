@@ -23,10 +23,15 @@
   visibility: hidden;
   padding: 0 8px calc(8px + env(safe-area-inset-bottom));
 }
-/* a closed sheet is out of sight: none of its parts move until it is shown again (kit.js sheet() toggles .off) */
+/* a closed sheet is out of sight: none of its parts move until it is shown again (kit.js sheet() toggles .off; the home's sheets use
+   .calm, because .off already names a part of the offer sheet there). The loops also stand still while the sheet slides in, so that
+   the slide has the frame to itself; they start when it has arrived. */
 .sheet.off *,
 .sheet.off *::before,
-.sheet.off *::after {
+.sheet.off *::after,
+.sheet.calm *,
+.sheet.calm *::before,
+.sheet.calm *::after {
   animation-play-state: paused !important;
 }
 .sheet .box {

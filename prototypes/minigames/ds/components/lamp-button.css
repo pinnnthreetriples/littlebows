@@ -214,10 +214,13 @@
   display: block;
   font-style: normal;
 }
+/* No permanent will-change on the letters: it gave every letter (and its glow) a GPU layer for good, a few hundred on a page.
+   GSAP promotes a letter only while a tween runs. The letter used to be a stacking context through will-change, so it is one
+   now by isolation (same painting order of its glow, no layer). */
 .gl em {
   position: relative;
   display: block;
-  will-change: transform;
+  isolation: isolate;
 }
 .gl canvas {
   position: static;
@@ -228,7 +231,6 @@
   left: 0;
   top: 0;
   opacity: 0;
-  will-change: opacity;
 }
 /* the lamp button as a block in a column: .cta (sheets, windows, pages) with its states off and idle, and the variant .mid */
 .cta {

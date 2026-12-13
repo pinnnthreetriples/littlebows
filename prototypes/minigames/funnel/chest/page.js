@@ -65,6 +65,10 @@ document.body.appendChild(fxl);
 // the "why tries" sheet is made when the player asks for it (it holds a dozen prize pictures that no other screen of this page needs)
 let why1 = null;
 export const whySheet = { show: () => (why1 ??= why()).show() };
+// ...but it is made ahead, at an idle moment a few seconds in, so that the tap only starts the slide (building it is a dozen pictures and
+// canvases, decoding them is more). Not for captures (they would find an extra hidden dialog) and not when the player was quicker.
+if (LIVE && !navigator.webdriver)
+  setTimeout(() => (window.requestIdleCallback ? requestIdleCallback : setTimeout)(() => (why1 ??= why()), { timeout: 3000 }), 4000);
 
 /** A motion the player asked not to see (reduced motion, ?still) stands at its end at once, without its sounds. */
 export const settle = (t) => (LIVE ? t : t.progress(1, true));

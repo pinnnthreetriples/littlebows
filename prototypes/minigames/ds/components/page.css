@@ -152,3 +152,43 @@ html.emb::before,
 html.emb::after {
   content: none;
 }
+
+/* A HOP FROM ANOTHER PAGE OF OURS (the inline script in the page's head puts .warm on <html>: net/hop.js). Everything is in the browser's
+   cache, so the page is usually ready in a few frames: the loading screen does not appear at once but only if the page is still not ready
+   after --t-medium4 (it then fades in quickly), and it melts away in --t-short3 instead of --t-medium4. Until then the page itself stays
+   unseen (the backdrop of the page shows), so a half-built screen is never on view. The first, cold open keeps the loading screen as it was. */
+html.warm::before,
+html.warm::after {
+  transition:
+    opacity var(--t-short3) var(--e-out),
+    visibility 0s var(--t-short3);
+}
+html.warm::before {
+  animation: loader-late var(--t-short4) var(--e-out) var(--t-medium4) backwards;
+}
+html.warm::after {
+  animation:
+    spin var(--t-loop1) steps(10) infinite reverse,
+    loader-late var(--t-short4) var(--e-out) var(--t-medium4) backwards;
+}
+html.warm:not(.ready):not(.emb) body {
+  opacity: 0;
+}
+@keyframes loader-late {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* THE PAGE-TO-PAGE CROSS-FADE (Safari 18.2+, Chrome 126+; other browsers ignore the rule and just navigate). A short plain fade between our
+   pages; the entrances the pages play themselves keep running on top of it. Switched off for reduced motion in ds/motion.css. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--t-short3);
+}

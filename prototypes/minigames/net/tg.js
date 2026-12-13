@@ -3,10 +3,16 @@
 // plain browser sees nothing of it. (Sign-in, payments and the older calls elsewhere keep reading window.Telegram themselves.)
 import { OURS } from "./frame.js";
 
-/** Telegram's WebApp object: this window's own, else the top page's (a page of ours in a frame has none; the top page is same-origin,
- * and in Telegram Web it is Telegram's own and closed to us, which throws and falls back to null). Not cached: the script may load late. */
+/** Telegram's WebApp object: the page above's when it is ours (a page in a frame that loaded Telegram's script has a copy that is cut off
+ * from Telegram: the profile in the home's frame), else this window's own, else the top page's (a page of ours in a frame has none; the top
+ * page is same-origin, and in Telegram Web it is Telegram's own and closed to us, which throws and falls back to null). Not cached: the
+ * script may load late. */
 export function tg() {
   try {
+    if (OURS) {
+      const above = window.parent.Telegram?.WebApp;
+      if (above) return above;
+    }
     return window.Telegram?.WebApp ?? (window.top !== window ? window.top.Telegram?.WebApp : null) ?? null;
   } catch {
     return null;
@@ -79,6 +85,9 @@ function applyBack() {
 }
 /** Telegram's back button with exactly this handler (the previous one is removed), or hidden for null. */
 export function tgBack(handler) {
+  // Telegram's button belongs to the outermost page of ours: a page in a frame (the profile over the home, the wheel in the home) never
+  // touches it, or its handler would replace the one the page above steers (shell/pages.js, shell/game.js)
+  if (OURS) return;
   want = handler;
   whenThere(applyBack);
 }
