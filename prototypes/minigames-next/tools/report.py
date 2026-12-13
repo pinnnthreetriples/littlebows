@@ -35,7 +35,7 @@ body{{margin:0;font:16px/1.5 system-ui,sans-serif;background:#1b1035;color:#f4ee
 .page{{display:none;max-width:980px;margin:0 auto;padding:24px 20px 90px}} .page.on{{display:block}}
 h2{{color:#ffd65a;margin:0 0 12px}} p{{max-width:720px}} .row{{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0}}
 figure{{margin:0;text-align:center}} figcaption{{font-size:13px;opacity:.8;margin-top:4px;max-width:300px}}
-img{{border-radius:12px;box-shadow:0 6px 20px #0008}} li{{margin:4px 0}}
+img{{border-radius:12px;box-shadow:0 6px 20px #0008;max-width:100%;height:auto}} figure{{max-width:100%}} body{{overflow-x:hidden}} li{{margin:4px 0}}
 table{{border-collapse:collapse;margin:12px 0}} td{{padding:6px 12px;border-bottom:1px solid #fff2}} tr:first-child td{{font-weight:700;color:#ffd65a}}
 nav{{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:10px;padding:12px;background:#140b28ee}}
 nav button{{font:600 15px system-ui;padding:10px 18px;border-radius:999px;border:0;background:#ffd65a;color:#2a1450;cursor:pointer}}

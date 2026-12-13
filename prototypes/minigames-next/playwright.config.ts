@@ -10,7 +10,7 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     baseURL: process.env.PW_BASE ?? "http://127.0.0.1:5181/",
-    launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--enable-precise-memory-info"] },
+    launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--enable-precise-memory-info", "--js-flags=--expose-gc"] },
     deviceScaleFactor: 1,
   },
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.02 } },

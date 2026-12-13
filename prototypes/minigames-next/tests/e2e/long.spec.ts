@@ -17,9 +17,19 @@ test("20 spins", async ({ page }) => {
     await page.mouse.click(356, 108); // the win window's close cross
     await page.waitForTimeout(2500);
   };
+  const gc = async () => {
+    await page.evaluate(() => (globalThis as unknown as { gc?: () => void }).gc?.());
+    await page.waitForTimeout(500);
+  };
   await spin();
+  await gc();
   const before = await probe<Mem>(page, "mem");
   for (let i = 0; i < 19; i++) await spin();
+  // software rendering is slow: make sure the last window really closed before counting
+  await page.waitForTimeout(4000);
+  await page.mouse.click(356, 108);
+  await page.waitForTimeout(3000);
+  await gc();
   const after = await probe<Mem>(page, "mem");
   console.log("long before", JSON.stringify(before), "after", JSON.stringify(after));
   expect(errors).toEqual([]);
