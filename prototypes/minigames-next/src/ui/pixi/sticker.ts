@@ -158,8 +158,10 @@ export class Sticker extends Container {
     };
     let src: CanvasSource;
     let ox = 0, oy = 0;
-    if (this.changes < LIVE_AFTER && atlasFits(W, h * rows)) {
-      const key = `${text}|${JSON.stringify(s)}|${split}|${rows}`;
+    const key = `${text}|${JSON.stringify(s)}|${split}|${rows}`;
+    // already in the atlas (drawn before, or warmed up ahead with warmStickers) → free; else atlas while the text is
+    // still settling, own canvas once it keeps changing
+    if (shared.has(key) || (this.changes < LIVE_AFTER && atlasFits(W, h * rows))) {
       let piece = shared.get(key);
       if (!piece) {
         piece = atlasPiece(W, h * rows, draw);
@@ -247,4 +249,18 @@ export class Sticker extends Container {
     this.clear();
     super.destroy(options);
   }
+}
+
+/**
+ * Draws the given texts of a sticker into the shared atlas ahead of time, one per frame, so a later count-up
+ * (+1, +2 … +10) only swaps textures instead of drawing letters while the effect plays. Returns a stop function.
+ */
+export function warmStickers(opts: Omit<StickerOpts, "text">, texts: string[], each: (fn: () => void) => () => void): () => void {
+  const list = [...texts];
+  const stop = each(() => {
+    const t = list.shift();
+    if (t === undefined) return stop();
+    new Sticker({ ...opts, text: t }).destroy();
+  });
+  return stop;
 }

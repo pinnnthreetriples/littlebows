@@ -11,7 +11,8 @@ import { glow, ring as ringTex } from "../../fx/textures";
 import { confetti, Emitter, firework, fountain, puff } from "../../fx/particles";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { Sticker } from "../../ui/pixi/sticker";
+import { Sticker, warmStickers } from "../../ui/pixi/sticker";
+import { onFrame } from "../../core/loop";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
@@ -42,6 +43,7 @@ export class WinWindow {
   private buttons: LampButton[] = [];
   private tl = gsap.timeline();
   private loops: gsap.core.Animation[] = [];
+  private stops: (() => void)[] = [];
   private A = { rays: 0, raysS: 0.6, flash: 0, charge: 0, dark: 0 };
   private H = { x: CX, y: HY, s: 1, sx: 1, sy: 1, rot: 0, float: 0, a: 1 };
   private t0 = 0;
@@ -121,8 +123,14 @@ export class WinWindow {
     // value
     if (!this.miss) {
       const text = this.valueText(p.kind === "discount" ? p.n : 0);
-      this.value = add(new Sticker({ text, style: "gold", fit: 320, letters: true, hot: true }), 78);
+      const vo = { style: "gold", fit: 320, letters: true, hot: true } as const;
+      this.value = add(new Sticker({ text, ...vo }), 78);
       this.value.alpha = 0;
+      // the count-up's numbers are drawn ahead, one per frame, while the window charges
+      if (p.kind !== "discount") {
+        const ks = [...new Set(countSteps(p.n))];
+        this.stops.push(warmStickers(vo, ks.map((k) => this.valueText(k)), onFrame));
+      }
     }
     const lines: Container[] = [];
     if (p.kind === "video") {
@@ -279,7 +287,7 @@ export class WinWindow {
         tl.to(c, {
           n, duration: n > 1 ? G.count : 0.22, ease: ease.out,
           onUpdate: () => {
-            const k = Math.round(c.n);
+            const k = stepOf(p.n, c.n);
             if (k !== last) {
               last = k;
               v.text = this.valueText(k);
@@ -382,6 +390,7 @@ export class WinWindow {
   }
 
   dispose(): void {
+    for (const s of this.stops) s();
     this.tl.kill();
     this.loops.forEach((l) => l.kill());
     this.root.destroy({ children: true });
@@ -392,6 +401,15 @@ export class WinWindow {
   }
 }
 const L3 = (d0: number) => d0 + 2.4;
+
+/** The numbers a count-up to n shows: every one up to 12, then 12 even steps (so a big prize counts as fast). */
+const countSteps = (n: number): number[] => (n <= 12 ? Array.from({ length: n + 1 }, (_, i) => i) : Array.from({ length: 13 }, (_, i) => Math.round((n * i) / 12)));
+const stepOf = (n: number, x: number): number => {
+  const st = countSteps(n);
+  let k = st[0];
+  for (const v of st) if (v <= x + 0.5) k = v;
+  return k;
+};
 
 // the ray pictures are square: their corners are faded out once (old: radial mask black to 55 %, clear at 97 %)
 const rayCache = new Map<string, Texture>();
