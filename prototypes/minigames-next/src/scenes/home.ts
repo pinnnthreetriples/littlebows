@@ -817,12 +817,14 @@ class Home implements Scene {
     this.root.addChild(shade, host);
     gsap.from(shade, { alpha: 0, duration: 0.3 });
     try {
-      await acquire("chest", "chest", undefined, true);
+      // the chest draws with the win pictures too (after a reload they are not loaded yet)
+      await Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
       await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom });
     } finally {
       host.destroy({ children: true });
       shade.destroy();
       release("chest", "chest");
+      release("win", "chest");
       this.chestOpen = false;
       setTeleScene(this.mode === "game" ? "wheel" : "home");
     }
