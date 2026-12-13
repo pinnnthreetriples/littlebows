@@ -28,6 +28,10 @@ const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
 /** Plain text in a type role (DOM-like text: names, lines, captions). Origin: vertical middle, `align` horizontally. */
 export class Label extends Container {
   private main!: BitmapText | Text;
+  /** the letters' size in its own units (the overflow check multiplies it by the world scale) */
+  get fontPx(): number {
+    return this.opts.size ?? T[this.role].size;
+  }
   private under: BitmapText | Text | null = null;
   private value = "";
   constructor(text: string, private role: TypeRole, private color: ColorName, private opts: LabelOpts = {}) {

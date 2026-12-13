@@ -7,6 +7,7 @@ import { initViewport, setRtl } from "./core/viewport";
 import { initialQuality, startAdaptive } from "./core/quality";
 import { app, createApp } from "./core/app";
 import { atlasStats } from "./ui/pixi/atlas";
+import { installProbe } from "./core/probe";
 import { acquire, initAssets } from "./core/assets";
 import { register, root } from "./core/nav";
 import { isRtl, pickLang, setLang } from "./services/i18n";
@@ -32,6 +33,7 @@ async function main(): Promise<void> {
   register(roomScene());
   await root("home");
   startAdaptive(q);
+  installProbe();
   document.documentElement.classList.add("ready");
 }
 

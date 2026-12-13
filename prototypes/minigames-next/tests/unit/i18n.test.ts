@@ -1,4 +1,4 @@
-// Every language has every key (the four finished ones), no language has keys Russian does not know,
+// Every language has every key (all twelve), no language has keys Russian does not know,
 // and every message parses as ICU with the same placeholders as Russian.
 import { describe, expect, it } from "vitest";
 import { IntlMessageFormat } from "intl-messageformat";
@@ -7,7 +7,7 @@ import { ru } from "../../src/i18n/ru";
 const files = import.meta.glob("../../src/i18n/*.ts", { eager: true }) as Record<string, { default?: Record<string, string> }>;
 const langs = Object.fromEntries(Object.entries(files).map(([p, m]) => [p.match(/(\w+)\.ts$/)![1], (m.default ?? {}) as Record<string, string>]));
 langs.ru = ru as unknown as Record<string, string>;
-const FINISHED = ["ru", "en", "de", "ar"];
+const FINISHED = ["ru", "en", "de", "ar", "uk", "es", "fr", "it", "nl", "pl", "pt", "tr"];
 const keys = Object.keys(ru);
 type El = { type: number; value?: string; options?: Record<string, { value: El[] }>; children?: El[] };
 function names(els: El[], out: Set<string>): Set<string> {

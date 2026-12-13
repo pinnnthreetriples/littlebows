@@ -128,12 +128,16 @@ export class Sticker extends Container {
     this.build();
   }
 
+  /** how much fitting shrank the letters (1 = not at all); the overflow check flags texts squeezed too far */
+  squeeze = 1;
+
   private build(): void {
     this.clear();
     const base = STYLES[this.opts.style] as StickerStyle;
     let s: StickerStyle = { ...base, ...this.opts.tone };
     const text = this.opts.text;
     if (this.opts.fit) s = { ...s, size: fitSize(text, s, this.opts.fit) };
+    this.squeeze = s.size / ({ ...base, ...this.opts.tone }.size || 1);
     this.style = s;
     const anchor = this.opts.anchor ?? 0.5;
     const rtl = isRtlText(text);

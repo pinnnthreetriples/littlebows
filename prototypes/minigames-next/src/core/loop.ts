@@ -13,6 +13,12 @@ let probe: Probe | null = null;
 let sleeping = false;
 let lost = false;
 let renderPaused = false;
+/** tests: a frozen clock (every system sees the same moment, no time passes) for keyframe snapshots */
+let frozen: number | null = null;
+export function freezeAt(ms: number | null): void {
+  frozen = ms;
+  gsap.globalTimeline.paused(ms !== null);
+}
 
 /** Adds a per-frame function; returns its remover. Functions get the frame's milliseconds and the clock. */
 export function onFrame(fn: FrameFn): () => void {
@@ -29,10 +35,10 @@ export function setProbe(p: Probe): void {
 
 function tick(_time: number, deltaMs: number): void {
   if (!app || lost) return;
-  const now = performance.now();
+  const now = frozen ?? performance.now();
   probe?.frameStart(now, deltaMs);
   // time is never counted in frames: a slow frame moves everything further, never slower
-  const dt = Math.min(deltaMs, 100);
+  const dt = frozen !== null ? 0 : Math.min(deltaMs, 100);
   Ticker.system.update(now);
   Ticker.shared.update(now);
   for (let i = 0; i < systems.length; i++) systems[i](dt, now);

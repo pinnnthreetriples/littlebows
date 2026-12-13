@@ -130,6 +130,8 @@ class Home implements Scene {
   private sheens: Sheen[] = [];
   private tickRun = new Container({ label: "tickRun" });
   private tickW = 0;
+  /** the ticker band's width (the capsule's own bounds include its glow) */
+  private tickBand = 300;
   private built = false;
   private L!: Layout;
   private homePlace = { x: 0, y: 0, s: 1 };
@@ -340,13 +342,16 @@ class Home implements Scene {
     this.tick.addChild(cap, this.tickRun, ...lamps);
     this.tickLampsOn = [lamps[1], lamps[3]];
     this.homeAnims.push({ el: this.tick, fn: (t) => {
-      const w = (this.tick.children[0] as Container).width;
+      const w = this.tickBand;
       const run = this.tickRun;
       run.x = 18 - ((t / time.turn1) * this.tickW) % this.tickW;
       // no mask: each piece (icon, name, prize) fades out before it leaves the band between the end lamps
       for (const e of run.children)
         for (const p of e.children) {
-          const l = run.x + e.x + p.x - (p === e.children[0] ? 0 : 0), r = l + (p as Container).width;
+          // the piece's real left edge (texts are centred on their x); measured once, the texts never change
+          const q = p as Container & { lx?: number };
+          q.lx ??= q.getLocalBounds().x * q.scale.x;
+          const l = run.x + e.x + p.x + q.lx, r = l + q.width;
           const room = Math.min(l - 20, w - 20 - r);
           p.alpha = room <= -8 ? 0 : smooth(-8, 18, room);
           p.visible = p.alpha > 0.01;
@@ -554,8 +559,12 @@ class Home implements Scene {
   private layoutAll(l: Layout): void {
     this.L = l;
     const W = l.width, Hh = l.height;
-    const colW = Math.min(W - 2 * l.margin, 398);
+    // landscape (a wide, low window): the wheel on the left, the discount and the game cards in a column on the right
+    const land = W > Hh * 1.15;
+    const colW = land ? Math.min(W - 2 * l.margin, 860) : Math.min(W - 2 * l.margin, 398);
     const x0 = (W - colW) / 2;
+    const sideW = land ? Math.min(380, colW * 0.46) : colW;
+    const sideX = land ? x0 + colW - sideW : x0;
     const top = l.safe.top + 12;
     const bottom = Hh - l.safe.bottom - 14 - 34;
     const compact = l.mode === "compact" || l.mode === "landscape";
@@ -568,15 +577,19 @@ class Home implements Scene {
     tries.position.set(colW - 124, 0);
     stars.position.set(colW - 124 - 6 - 96, 0);
     const tTitle = title as Sticker;
-    tTitle.setFit(Math.max(48, colW - 40 - 96 - 124 - 18 - 4));
+    // on the narrowest phones there is no room for the word between the avatar and the wallet: the avatar says it
+    const titleRoom = colW - 40 * avS - 10 - 96 - 124 - 6 - 8;
+    tTitle.visible = titleRoom >= 56;
+    tTitle.setFit(Math.max(56, titleRoom));
     tTitle.position.set(40 * avS + 10, 24);
     // ticker
     let y = top + 48 + 12;
-    this.tick.visible = !compact;
-    if (!compact) {
+    this.tick.visible = !compact && !land;
+    if (this.tick.visible) {
       this.tick.position.set(x0, y);
       const cap = this.tick.children[0] as ReturnType<typeof capsule>;
       cap.resize(colW, 36);
+      this.tickBand = colW;
       this.tickRun.y = 18;
       const [, , lo, lon, ro, ron] = this.tick.children as Sprite[];
       lo.position.set(-6 + 9, 18);
@@ -585,13 +598,13 @@ class Home implements Scene {
       ron.position.copyFrom(ro.position);
       y += 36 + 12;
     }
-    // bottom: games and offer
-    const gh = Math.max(96, Math.min(132, Hh * 0.145));
-    const gw = (colW - 12) / 2;
-    const gy = bottom - gh;
+    // bottom: games and offer (landscape: the right column, offer on top, cards filling the rest)
+    const gw = (sideW - 12) / 2;
+    const gh = land ? Math.max(84, Math.min(150, bottom - (y + 60 + 12))) : Math.max(Hh < 600 ? 76 : 96, Math.min(132, Hh * 0.145));
+    const gy = land ? Math.min(bottom - gh, y + 60 + 12) : bottom - gh;
     this.games.children.forEach((c, i) => {
       const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; shade: Graphics; nm: Sticker; badge: Container } };
-      card.position.set(x0 + i * (gw + 12), gy);
+      card.position.set(sideX + i * (gw + 12), gy);
       const p = card.p;
       p.fr.resize(gw, gh);
       p.pic0.texture = cardArt(p.pic0.label as "dice_sq" | "mines_sq", gw, gh);
@@ -601,26 +614,27 @@ class Home implements Scene {
       p.badge.position.set(gw - (p.badge.width) + 6, -6);
     });
     const oy = gy - 12 - 60;
-    this.offer.position.set(x0, oy);
+    const ow = sideW;
+    this.offer.position.set(sideX, oy);
     const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Label; watch: Container; chev: Container } }).parts;
-    (this.offer.children[0] as ReturnType<typeof capsule>).resize(colW, 60);
+    (this.offer.children[0] as ReturnType<typeof capsule>).resize(ow, 60);
     op.tag.position.set(30, 8);
-    op.l1.setFit(colW - 200);
+    op.l1.setFit(ow - 200);
     op.l1.position.set(60, 22);
     op.l2.position.set(60, 42);
-    op.watch.position.set(colW - 130, 30);
-    this.offerTime.position.set(colW - 110, 30);
-    op.chev.visible = W >= 376;
-    op.chev.position.set(colW - 26, 30);
-    if (!op.chev.visible) {
-      op.watch.x += 26;
-      this.offerTime.x += 26;
-    }
+    // the clock keeps to the bar's right end: after the chevron, or at the edge when the bar is too narrow for it
+    op.chev.visible = ow >= 346;
+    op.chev.position.set(ow - 26, 30);
+    this.offerTime.setFit(ow < 320 ? 74 : 96);
+    const tRight = op.chev.visible ? ow - 46 : ow - 14;
+    // the clock is drawn from its left edge: place it by its width so its right end stays put
+    this.offerTime.position.set(tRight - (ow < 320 ? 74 : 92), 30);
+    op.watch.position.set(this.offerTime.x - 16, 30);
     // hero between
-    const heroTop = y, heroBot = oy - 12;
-    const hw = colW, hh = Math.max(200, heroBot - heroTop);
+    const heroTop = y, heroBot = land ? bottom + 34 : oy - 12;
+    const hw = land ? colW - sideW - 16 : colW, hh = Math.max(land ? 160 : 200, heroBot - heroTop);
     const k = Math.min(hw / 386, hh / 468);
-    const cx = W / 2, compTop = heroTop + (hh - 468 * k) / 2;
+    const cx = land ? x0 + hw / 2 : W / 2, compTop = heroTop + (hh - 468 * k) / 2;
     const comp = (px: number, py: number) => ({ x: cx + (px - 195) * k, y: compTop + py * k });
     const wc = comp(195, 262);
     // measured on the old home: its wheel stood at 0.39 of its units (not the game's 0.43) inside the 0.927 composition
@@ -631,14 +645,18 @@ class Home implements Scene {
     const rb = comp(14 + 181 * (1 - 0.74), -10);
     void rb;
     // the ribbon's cloth starts 14 px below its own origin (room for the waves)
-    this.ribbon.position.set(cx - (362 * 0.74 * k) / 2, comp(0, -10).y - 14 * 0.74 * k);
-    this.ribbon.scale.set(0.74 * k);
+    // letters never under MIN_PX on the screen: on small heroes the ribbon and the ticket grow past their share
+    const MIN_PX = 9;
+    const legible = (scale: number, size: number) => (size * scale < MIN_PX ? MIN_PX / size : scale);
+    const rk = legible(0.74 * k, this.ribbon.title.style.size);
+    this.ribbon.position.set(cx - (362 * rk) / 2, comp(0, -10).y - 14 * rk);
+    this.ribbon.scale.set(rk);
     const dp = comp(43.5, 396);
-    this.doorAt = { x: dp.x, y: dp.y, k };
+    this.doorAt = { x: dp.x, y: dp.y, k: legible(k, 15) };
     this.placeDoor();
     const bp = comp(250 + 68, 404 + 41);
     this.badge.position.set(bp.x, bp.y);
-    this.badge.scale.set(k);
+    this.badge.scale.set(legible(k, this.badgeText.style.size));
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - 40);
