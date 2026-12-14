@@ -6,7 +6,7 @@ export const profileLook = {
   layout: {
     /** the column: width, side margin, page top padding, bottom padding */
     col: 358, side: 16, topPad: 12, bottomPad: 28, designW: 390,
-    back: { x: 21, y: 29, size: 42, hit: 48, chev: { w: 3.5, pts: [[3, -7], [-4, 0], [3, 7]] } },
+    back: { x: 21, y: 53, size: 42, hit: 48, chev: { w: 3.5, pts: [[3, -7], [-4, 0], [3, 7]] } },
     /** the owner's gold gear (old .ib.gold.gear): mirror of the back button; the glyph = eight teeth (old clip-path, % of
      *  the glyph box) with a hole; it pops in (rotation in degrees) */
     gear: {
@@ -15,13 +15,13 @@ export const profileLook = {
       pop: { rot: -90 },
     },
     /** the ribbon "ПРОФИЛЬ": box width, scale, top (page y) */
-    ribbon: { w: 362, scale: 0.8, top: -30 },
+    ribbon: { w: 362, scale: 0.8, top: -6 },
     /** the cards one under another, `gap` apart (the spacing scale), from the player card's top */
     gap: space[3],
     /** the player card: the avatar in the round buttons' frame (its glass is `glass` of it), the initial on it; the name
      *  `pair` over the middle when the @username stands `pair` under it */
     me: {
-      y: 84, h: 92, border: 16,
+      y: 108, h: 92, border: 16,
       av: { x: 56, size: 64, glass: 0.72, letter: 28, sw: 4, depth: 2 },
       name: { x: 100, right: space[4], pair: 11, size: 22, sw: 4, depth: 2, handle: 13 },
     },

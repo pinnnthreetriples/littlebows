@@ -13,12 +13,9 @@ export const homeLook = {
   top: {
     avStar: { x: 18, y: 18 },
     avHit: { x: -25, y: -25, w: 50, h: 50 },
-    burnStroke: 1.5,
     stars: {
       /** the number's place starts at numL (it grows with the number: ui/pixi/chip.ts) */
       star: { x: 22, y: 24 }, numL: 40,
-      /** the burn timer hangs at x and (bar height + dropY) */
-      burn: { x: 43, dropY: -10 },
       hit: { x: 0, y: 0, w: 96, h: 48 },
     },
     tries: {
@@ -153,11 +150,6 @@ export const homeLook = {
     titleSize: 15, sub: { size: 10.5, sw: 2.4, depth: 1.5, track: 0.3 }, btnSize: 12, handAnchorY: 0.86,
     tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
     hopFrac: 0.12, pressScale: 0.98,
-  },
-  /** the burn timer under the stars chip: the start time, the flame, the sway */
-  burn: {
-    hours: 71, hourSecs: 3600, minutes: 59, seconds: 53, fontSize: 10.5, padW: 16, h: 17, flameSize: 11,
-    flameInset: 9, flameY: 6, textInset: 15, swayS: 3.2, flameBase: 0.99, flameAmp: 0.07, flameSquash: 0.06,
   },
   /** idle life: rays, the halo breath, the ribbon sway, the vignette, the dome fade */
   life2: {

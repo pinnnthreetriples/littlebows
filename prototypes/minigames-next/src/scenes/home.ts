@@ -25,7 +25,7 @@ import { clamp01, lerp, smooth } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
-import { label, pic, pressable, type Label } from "../ui/pixi/kit";
+import { label, pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { blit } from "../ui/pixi/painter";
 import { Ribbon } from "../ui/pixi/ribbon";
@@ -159,7 +159,6 @@ class Home implements Scene {
   private starsNum!: ValueChip;
   private triesNum!: ValueChip;
   private topW = 0;
-  private burnText!: Label;
   private offerTime!: Sticker;
   private mode: Mode = "home";
   private q = { k: 0 }; // 0 home … 1 game placement
@@ -178,7 +177,6 @@ class Home implements Scene {
   private stageFit = { x: 0, y: 0, s: 1 };
   private busy = false;
   private offerLeft: number = H.offerBar.leftStart;
-  private burnLeft = H.burn.hours * H.burn.hourSecs + H.burn.minutes * 60 + H.burn.seconds;
   private lastSec = 0;
   /** the secret room's door: only once the room is found (a key, or ?secret) */
   private door: HomeDoor | null = null;
@@ -307,26 +305,12 @@ class Home implements Scene {
     this.starsNum = new ValueChip({ h: H.starsChip.h, minW: H.starsChip.w, numL: H.top.stars.numL, tone: chipTone });
     const sCap = this.starsNum.cap;
     const sStar = pic("rb_star", H.starsChip.starSize);
-    const burn = new Container({ label: "burn" });
-    this.burnText = label("00:00:00", "small", "gold3", { family: "display", size: H.burn.fontSize });
-    const bw = this.burnText.width + H.burn.padW;
-    const bg = new Graphics().roundRect(-bw / 2, -H.burn.h / 2, bw, H.burn.h, H.burn.h / 2).fill(palette.red8).stroke({ color: palette.gold6, width: H.top.burnStroke });
-    const flame = pic("sw_flame", H.burn.flameSize);
-    flame.anchor.set(0.5, 1);
-    flame.position.set(-bw / 2 + H.burn.flameInset, H.burn.flameY);
-    this.burnText.x = -bw / 2 + H.burn.textInset;
-    burn.addChild(bg, flame, this.burnText);
-    burn.pivot.set(0, -10);
-    stars.addChild(this.starsNum, sStar, burn);
+    stars.addChild(this.starsNum, sStar);
     sStar.position.set(H.top.stars.star.x, H.top.stars.star.y);
-    burn.position.set(H.top.stars.burn.x, H.starsChip.h + H.top.stars.burn.dropY);
     this.homeAnims.push({ el: stars, fn: (t) => {
       const u = Math.sin((t / H.starsChip.starS) * Math.PI * 2);
       sStar.rotation = (u * H.starsChip.starDeg * Math.PI) / 180;
       sStar.scale.set((H.starsChip.starSize / sStar.texture.width) * (H.starsChip.scaleBase + H.starsChip.scaleAmp * u));
-      burn.rotation = ((3 * Math.PI) / 180) * Math.sin((t / H.burn.swayS) * Math.PI * 2);
-      const f = Math.sin(t * Math.PI * 2);
-      flame.scale.set((H.burn.flameSize / flame.texture.width) * (H.burn.flameBase + H.burn.flameAmp * f), (H.burn.flameSize / flame.texture.width) * (1 - H.burn.flameSquash * f));
     } });
     // old home.js: the star balance opens «almost enough» with what the player has (have = stars)
     pressable(stars, () => void openAlmost(getWallet().price), { hit: { ...H.top.stars.hit } });
@@ -844,16 +828,12 @@ class Home implements Scene {
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
-    // once a second: the burn and offer clocks
+    // once a second: the offer clock
     const sec = Math.floor(t);
     if (sec !== this.lastSec) {
       this.lastSec = sec;
-      this.burnLeft = Math.max(0, this.burnLeft - 1);
       this.offerLeft = Math.max(0, this.offerLeft - 1);
-      if (this.ui.visible) {
-        this.burnText.text = hms(this.burnLeft);
-        this.offerTime.text = hms(this.offerLeft);
-      }
+      if (this.ui.visible) this.offerTime.text = hms(this.offerLeft);
     }
   };
 
