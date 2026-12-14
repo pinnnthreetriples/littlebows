@@ -1,6 +1,6 @@
 // The player's taps during the turbo's cruise (carnival salute): every tap shoots an energy orb from the finger along a
 // bowed path into the button's charge (it gulps when the orb lands), the screen's edges glow with the stage and flare at a stage-up; in
-// the turbo they chase in carnival colours. Screen pixels. `edgeK` dims the edges (the night room).
+// the turbo they chase in carnival colours. Screen pixels. `night`: the secret room, its own colours and dimmer edges.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { tex } from "../../core/assets";
@@ -9,7 +9,7 @@ import { turboLook } from "../../design/parts/turbo";
 import { glow as glowTex } from "../../fx/textures";
 
 const P = turboLook.taps;
-const O = P.orb;
+const O = P.orb, N = turboLook.night;
 type Pt = { x: number; y: number };
 interface Orb { c: Container; parts: Sprite[]; p: { v: number }; a: Pt; b: Pt; m: Pt; busy: boolean }
 
@@ -21,7 +21,7 @@ export class TapFx {
   private edges: Sprite[] = [];
   private flare = { v: 0 };
 
-  constructor(private edgeK = 1) {
+  constructor(private night = false) {
     this.view.eventMode = "none";
     for (let i = 0; i < 4; i++) {
       const s = new Sprite(glowTex());
@@ -63,7 +63,8 @@ export class TapFx {
     const dx = to.x - at.x, dy = to.y - at.y, d = Math.hypot(dx, dy);
     // the bow: up and away from the straight line
     o.m = { x: (at.x + to.x) / 2 - (dy / (d || 1)) * d * O.bow * Math.sign(dx || 1), y: Math.min(at.y, to.y) - d * O.bow };
-    const col = palette[O.colors[Math.min(O.colors.length - 1, stage)]];
+    const colors = this.night ? N.orb : O.colors;
+    const col = palette[colors[Math.min(colors.length - 1, stage)]];
     o.parts.forEach((s, i) => {
       if (i < o.parts.length - 1) s.tint = col;
     });
@@ -105,7 +106,7 @@ export class TapFx {
     const E = P.edge;
     const pu = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * E.cycle);
     const base = !on ? 0 : turbo ? E.turbo * (1 - E.pulse + E.pulse * pu) : E.alpha[Math.min(2, stage)] * (1 - E.pulse * (1 - pu));
-    const a = (base + this.flare.v) * this.edgeK;
+    const a = (base + this.flare.v) * (this.night ? N.edge : 1);
     const step = Math.floor(t * E.cycle * 2);
     const i0 = E.thick * E.inset;
     const place = [[w / 2, i0, w * E.over, E.thick * 2], [w - i0, h / 2, E.thick * 2, h * E.over], [w / 2, h - i0, w * E.over, E.thick * 2], [i0, h / 2, E.thick * 2, h * E.over]];
@@ -117,7 +118,8 @@ export class TapFx {
       s.width = sw;
       s.height = sh;
       s.alpha = Math.min(1, a);
-      s.tint = palette[turbo ? E.colors[(step + i) % E.colors.length] : E.stageColors[Math.min(2, stage)]];
+      const ec = this.night ? N.edgeColors : E.colors, es = this.night ? N.edgeStage : E.stageColors;
+      s.tint = palette[turbo ? ec[(step + i) % ec.length] : es[Math.min(2, stage)]];
     });
   }
 

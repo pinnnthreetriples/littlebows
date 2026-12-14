@@ -83,7 +83,7 @@ export const uiLook = {
     /** named kinds of the button besides the green one (and `violet`): `turbo` is the wheel's turbo button, red
      *  lacquer glass, cream-and-gold word on its own canvas (its words are big and show only around a spin: in the
      *  shared atlas they would push the home's pieces onto a new page) */
-    kinds: { turbo: { glass: "tb_glass", style: "btnRed", own: true } },
+    kinds: { turbo: { glass: "tb_glass", style: "btnRed", own: true }, turboNight: { glass: "tb_glass", style: "btnNight", own: true } },
     /** «off» (old .spin.off): the glass at 70 % brightness, no sweep or twinkle, the lamps as embers */
     off: { tint: "dim7", lampK: 0.35 },
     lamps: 22,

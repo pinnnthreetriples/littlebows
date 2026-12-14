@@ -11,10 +11,10 @@ import { turboLook } from "../../design/parts/turbo";
 import { uiLook } from "../../design/parts/ui";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Sticker } from "../../ui/pixi/sticker";
-import { glow as glowTex } from "../../fx/textures";
+import { glow as glowTex, repaint } from "../../fx/textures";
 import { settings } from "../../core/quality";
 
-const B = turboLook.button;
+const B = turboLook.button, NB = turboLook.night.button;
 /** colour a → b by u (0..1), channel by channel */
 const mix = (a: number, b: number, u: number): number => {
   let out = 0;
@@ -55,12 +55,14 @@ export class TurboButton extends Container {
   private words = new Map<string, Sticker>();
   private wordY = 0;
 
-  constructor(text: string, w: number, tone: { size: number; sw: number; depth: number }) {
+  /** `night`: the secret room's button, sapphire glass and a turquoise charge (turboLook.night.button) */
+  constructor(text: string, w: number, tone: { size: number; sw: number; depth: number }, private night = false) {
     super({ label: "turboButton" });
     this.w = w;
-    this.lamp = new LampButton(text, w, { fit: w * B.word.fit, tone, kind: "turbo" });
+    this.lamp = new LampButton(text, w, { fit: w * B.word.fit, tone, kind: night ? NB.kind : "turbo" });
     this.h = this.lamp.h;
     const g = this.lamp.glass;
+    if (night) g.texture = repaint(B.glass);
     // the charge's box: the glass end to end
     const x0 = g.x - g.width / 2 + g.width * B.fill.inset, x1 = g.x + g.width / 2 - g.width * B.fill.inset, fh = g.height * B.fill.h;
     this.glassBox = { x: x0, y: g.y - fh / 2, w: x1 - x0, h: fh };
@@ -70,17 +72,17 @@ export class TurboButton extends Container {
     this.glowS.width = w * B.glow.w;
     this.glowS.height = this.h * B.glow.h;
     // the charge: its own texture of the picture whose frame is cut to the energy each frame (never squeezed)
-    const base = tex(B.fill.art);
+    const base = night ? repaint(B.fill.art, turboLook.night.glitter) : tex(B.fill.art);
     this.fillTex = new Texture({ source: base.source, frame: base.frame.clone(), dynamic: true });
     this.fillW = base.frame.width;
     this.fill = new Sprite(this.fillTex);
     this.fill.anchor.set(0, 0.5);
-    this.fill.tint = palette[B.fill.color];
+    this.fill.tint = palette[night ? NB.fill : B.fill.color];
     this.fill.position.set(this.glassBox.x, g.y);
     this.fill.scale.set(this.glassBox.w / base.frame.width, fh / base.frame.height);
     this.front.anchor.set(0.5);
     this.front.blendMode = "add";
-    this.front.tint = palette[B.fill.tint];
+    this.front.tint = palette[night ? NB.front : B.fill.tint];
     this.front.width = w * B.fill.frontW;
     this.front.height = this.frontH = fh * B.fill.frontH;
     this.front.y = g.y;
@@ -108,7 +110,7 @@ export class TurboButton extends Container {
       this.sparkles.push({ s, x: Math.random(), y: Math.random(), vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5), ph: Math.random() * Math.PI * 2 });
     }
     // the medallion with the bolt (left end) and the star (right end)
-    const md = new Sprite(tex(B.medal.art));
+    const md = new Sprite(night ? repaint(B.medal.art) : tex(B.medal.art));
     md.anchor.set(0.5);
     md.width = md.height = this.h * B.medal.size;
     this.bolt = new Sprite(tex(B.medal.bolt));
@@ -308,7 +310,7 @@ export class TurboButton extends Container {
     this.medal.scale.set(Math.max(0, mk));
     this.medal.rotation = (1 - mk) * B.medal.turn;
     this.lamp.word.x = this.w * B.word.x * Math.max(0, mk);
-    if (!this.dim) this.lamp.glass.tint = mix(palette[B.fill.empty], palette.white, Math.min(1, Math.max(0, mk)));
+    if (!this.dim) this.lamp.glass.tint = mix(palette[this.night ? NB.empty : B.fill.empty], palette.white, Math.min(1, Math.max(0, mk)));
     // the bolt and its glow, the star turning
     const bk = k.bolt * (1 + B.pulse.boltAmp * pu * (this.dim ? 0 : 1));
     const bs = this.h * B.medal.size * B.medal.boltK;
@@ -319,7 +321,7 @@ export class TurboButton extends Container {
     this.star.rotation = t * B.star.spin;
     // the glow under it: brighter with the charge, colour by stage
     const G = B.glow;
-    this.glowS.tint = palette[G.colors[S.turbo ? 2 : st]];
+    this.glowS.tint = palette[(this.night ? NB.glow : G.colors)[S.turbo ? 2 : st]];
     this.glowS.alpha = this.dim ? 0 : G.alpha + G.gain * Math.max(share, k.boost) + G.pulse * pu;
     this.glowS.visible = this.glowS.alpha > LB.minAlpha;
     // the lamps chase faster in the turbo

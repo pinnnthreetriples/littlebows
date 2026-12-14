@@ -23,7 +23,7 @@ import { t as tr } from "../../services/i18n";
 import { Sticker } from "../../ui/pixi/sticker";
 import { onFrame } from "../../core/loop";
 import { glint, slam, surge } from "../../ui/pixi/letters";
-import { glow as glowTex, ring as ringTex, rays as raysTex } from "../../fx/textures";
+import { glow as glowTex, ring as ringTex, rays as raysTex, repaint } from "../../fx/textures";
 import { cannon, confetti, salvo, sparks, Emitter } from "../../fx/particles";
 import { TurboButton } from "./turboButton";
 import { TapFx } from "./tapFx";
@@ -91,8 +91,8 @@ export class TurboFx {
   private stopWarm: () => void;
 
   constructor(private night = false) {
-    this.taps = new TapFx(night ? T.night.edge : 1);
-    this.bar = new TurboButton(tr(WORDS[0]), W, T.meter.word.tone);
+    this.taps = new TapFx(night);
+    this.bar = new TurboButton(tr(WORDS[0]), W, T.meter.word.tone, night);
     // the button's other words are drawn ahead, one a frame, so no change of its word draws in the frame it shows
     const ahead = ([...WORDS.slice(1), "wheel.turbo", "wheel.luck"] as const).map((k) => tr(k));
     this.stopWarm = onFrame(() => {
@@ -106,7 +106,7 @@ export class TurboFx {
     this.streaks.blendMode = "add";
     // the big word on its winged plaque
     const WD = SA.word;
-    const plate = new Sprite(tex(WD.plate.art));
+    const plate = new Sprite(night ? repaint(WD.plate.art) : tex(WD.plate.art));
     plate.anchor.set(0.5);
     plate.scale.set(WD.plate.w / plate.texture.width);
     plate.y = WD.plate.y;
@@ -119,7 +119,7 @@ export class TurboFx {
       w.position.set(side * WD.wing.x, WD.wing.y);
       this.wings.push(w);
     }
-    this.wordText = new Sticker({ text: tr("wheel.turbo"), style: "turbo", tone: { size: WD.text.size, sw: WD.text.sw, depth: WD.text.depth }, fit: WD.text.fit, letters: true, hot: true, own: true });
+    this.wordText = new Sticker({ text: tr("wheel.turbo"), style: night ? T.night.word : "turbo", tone: { size: WD.text.size, sw: WD.text.sw, depth: WD.text.depth }, fit: WD.text.fit, letters: true, hot: true, own: true });
     this.word.addChild(...this.wings, plate, this.wordText);
     this.word.visible = false;
     // the salute's pieces
@@ -139,7 +139,7 @@ export class TurboFx {
     this.back.eventMode = "none";
     for (const side of [1, -1] as const) {
       const c = new Container({ label: "cannon" });
-      const body = new Sprite(tex(SA.cannon.art));
+      const body = new Sprite(night ? repaint(SA.cannon.art) : tex(SA.cannon.art));
       body.anchor.set(0.5);
       body.scale.set((side * SA.cannon.w) / body.texture.width, SA.cannon.w / body.texture.width);
       const flash = new Sprite(glowTex());
@@ -386,7 +386,7 @@ export class TurboFx {
     gsap.delayedCall(delay, () => {
       const ang = cn.side > 0 ? C.angle : -Math.PI - C.angle;
       const m = cn.flash.getGlobalPosition();
-      cannon(front, m.x, m.y, ang, n, power);
+      cannon(front, m.x, m.y, ang, n, power, this.night ? T.night.ribbons.map((c) => palette[c]) : undefined);
       gsap.fromTo(cn.recoil, { v: C.recoil }, { v: 0, ...C.recoilBack });
       gsap.fromTo(cn.flash, { alpha: 1 }, { alpha: 0, duration: C.flashOut });
     });
@@ -394,8 +394,8 @@ export class TurboFx {
 
   /** a firework behind the wheel at (x, y) of the screen */
   private firework(x: number, y: number, i: number): void {
-    const F = SA.fireworks;
-    const col = palette[F.colors[Math.floor(Math.random() * F.colors.length)]];
+    const F = SA.fireworks, colors = this.night ? T.night.fireworks : F.colors;
+    const col = palette[colors[Math.floor(Math.random() * colors.length)]];
     salvo(this.backFx, x, y, F.n, col);
     const c = this.cores[i % this.cores.length];
     c.visible = true;

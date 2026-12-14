@@ -57,20 +57,41 @@ export const turboLook = {
     alpha: 0.4,
     colors: ["gold1", "crimson1", "gold6", "teal1", "cream1", "lilac1"] as const,
   },
-  /** the night wheel of the secret room (owner 2026-12-15: «ночной вид не выгорает в белое»): the flash and the sun of
-   *  rays in the night's lilac and weaker, the sweep and the screen's edges dimmer (`edge` multiplies their alpha), the
-   *  hot light on the glass without gold and cream */
+  /** THE NIGHT TURBO of the secret room (owner 2026-12-15: «для секретной комнаты сделать под её стиль турбо», «ночной
+   *  вид не выгорает в белое»). The game and the timings are the main wheel's; only the look differs, in the room's
+   *  tones: sapphire, amethyst, turquoise and the rim's star gold. */
   night: {
-    flash: { tint: "night1", alpha: 0.45, screen: 0.08 },
-    corona: { color: "night1", alpha: 0.24 },
-    sweep: 0.3,
+    /** the flash and the sun of rays in the night's lilac and weaker, the sweep and the screen's edges dimmer (`edge`
+     *  multiplies their alpha) */
+    flash: { tint: "night1", alpha: 0.4, screen: 0.06 },
+    corona: { color: "night2", alpha: 0.22 },
+    sweep: 0.22,
     edge: 0.4,
-    streaks: { alpha: 0.28, colors: ["night1", "teal1", "lilac1", "cyan2"] as const },
+    streaks: { alpha: 0.26, colors: ["night1", "teal1", "lilac1", "cyan2"] as const },
+    /** the red lacquer pictures (the button's glass, the plaque, the cannons) repainted: every red pixel (hue within
+     *  `from`° of red, fading out over `soft`°) is turned by `turn`° to sapphire-amethyst, a little darker; their gold
+     *  stays gold */
+    repaint: { from: 20, soft: 14, turn: 262, saturate: 0.92, brightness: 0.82 },
+    /** the gold glitter of the charge turned whole to turquoise (every hue, by `turn`°) */
+    glitter: { from: 180, soft: 0, turn: 168, saturate: 0.95, brightness: 0.8 },
+    /** the button: turquoise charge under sapphire glass (the charge keeps its repainted colours: `fill` white), the
+     *  empty glass night-dark, the glow under it by stage; the medallion's red disc is repainted too */
+    button: { kind: "turboNight", fill: "white", empty: "night4", front: "cyan1", glow: ["teal1", "lilac1", "night1"] as const },
+    /** the plaque's ТУРБО! */
+    word: "turboNight",
+    /** the taps' orbs by stage, the screen's edges (in the turbo, by stage) */
+    orb: ["teal1", "lilac1", "night1"] as const,
+    edgeColors: ["night1", "teal1", "lilac1", "blue5"] as const, edgeStage: ["teal1", "lilac1", "night1"] as const,
+    /** fireworks and the cannons' ribbons */
+    fireworks: ["night1", "teal1", "lilac1", "cyan2", "gold4"] as const,
+    ribbons: ["night1", "teal1", "lilac1", "cyan2", "blue5", "gold4"] as const,
   },
   /** THE TURBO BUTTON (carnival salute, the owner's pick 2026-12-14): the gold lamp frame, red lacquer glass, a glitter
    *  charge under the glass with a bright front, a gloss, a gold medallion with the lightning bolt on the left end, a
    *  star on the right end, a glow under it all. Sizes are shares of the button's width / height unless said. */
   button: {
+    /** the red lacquer glass (the lamp button's `turbo` kind) */
+    glass: "tb_glass",
     /** the charge picture is shown from its left edge up to the energy (cropped, not squeezed); it fills the glass end
      *  to end (`inset` of the glass's width in from each end, `h` of its height). While charging the empty glass goes
      *  dark (`empty`) so the bright charge reads at a glance. */

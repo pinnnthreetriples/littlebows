@@ -2,7 +2,7 @@
 // quality and width. A change in design/ shows up here first. It uses the same boot as the game (one Pixi app).
 // Top bar: language (ru/en/de/ar — Arabic flips to right-to-left), quality, column width, "tokens" panel.
 import gsap from "gsap";
-import { Container, Graphics, Rectangle } from "pixi.js";
+import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
 import { installCss, loadFonts } from "../design/css";
 import { cta, ease, grid, palette, quality as QT, space, time, touch, type, type ColorName, type Quality, type TypeRole } from "../design/tokens";
 import { lamp } from "../screens/sheets/parts";
@@ -25,6 +25,7 @@ import { label, pic, pressable } from "../ui/pixi/kit";
 import { shine, live, glint } from "../ui/pixi/letters";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { Emitter, sparks, confetti, firework, cannon, salvo } from "../fx/particles";
+import { repaint } from "../fx/textures";
 import { PortalDoor } from "../fx/portal";
 import { Tunnel } from "../fx/tunnel";
 import { portalLook } from "../design/parts/portal";
@@ -189,6 +190,35 @@ async function main(): Promise<void> {
   const leave = () => tbs[5].cool(() => gsap.delayedCall(1, () => { tbs[5].reset(); tbs[5].tap(); gsap.delayedCall(1, leave); }));
   gsap.delayedCall(1, leave);
   anims.push((t) => tbs.forEach((b, i) => b.update(t, 16, { energy: states[i].energy, stage: states[i].stage, turbo: states[i].turbo, turboLeft: states[i].left(t) })));
+  // the night turbo of the secret room (turboLook.night): the same button with sapphire glass, a turquoise charge and
+  // the night's word; the plaque with ТУРБО! and a cannon, their red lacquer repainted (fx/textures.ts `repaint`)
+  const nightRest = new TurboButton(tr("wheel.press"), tw, turboLook.meter.word.tone, true);
+  nightRest.reset();
+  const nbs = states.slice(0, 4).map((st) => {
+    const b = new TurboButton(tr(st.k), tw, turboLook.meter.word.tone, true);
+    pressable(b, () => (st.turbo ? b.fire() : b.tap()), { scale: 1 });
+    b.tap();
+    return b;
+  });
+  y = row(board, y, "Ночное турбо комнаты: покой · ЖМИ! · ЕЩЁ! · ДАВАЙ! · ТУРБО!", [nightRest, ...nbs], 12, 130);
+  anims.push((t) => {
+    nightRest.update(t, 16, { energy: 0, stage: 0, turbo: false, turboLeft: 1 });
+    nbs.forEach((b, i) => b.update(t, 16, { energy: states[i].energy, stage: states[i].stage, turbo: states[i].turbo, turboLeft: states[i].left(t) }));
+  });
+  const NW = turboLook.salute.word, plaque = new Container({ label: "nightPlaque" });
+  const plate = new Sprite(repaint(NW.plate.art));
+  plate.anchor.set(0.5);
+  plate.scale.set(NW.plate.w / plate.texture.width);
+  const nword = new Sticker({ text: tr("wheel.turbo"), style: turboLook.night.word, tone: { size: NW.text.size, sw: NW.text.sw, depth: NW.text.depth }, fit: NW.text.fit, letters: true, hot: true });
+  plaque.addChild(plate, nword);
+  const ncan = new Sprite(repaint(turboLook.salute.cannon.art));
+  ncan.anchor.set(0.5);
+  ncan.scale.set(turboLook.salute.cannon.w / ncan.texture.width);
+  pressable(ncan, () => {
+    const b = ncan.getBounds();
+    cannon(front, b.x + b.width / 2, b.y, turboLook.salute.cannon.angle, turboLook.salute.cannon.again.n, 1, turboLook.night.ribbons.map((c) => palette[c]));
+  }, { scale: 1 });
+  y = row(board, y, "Ночное турбо: плашка «ТУРБО!» и пушка с ночными лентами (жми по пушке)", [plaque, ncan], 24, 130);
   // the taps' energy orbs: tap the strip — an orb flies from the finger into the charge, the button gulps; the screen
   // edges glow by stage (each landing moves the stage up)
   const taps = new TapFx();

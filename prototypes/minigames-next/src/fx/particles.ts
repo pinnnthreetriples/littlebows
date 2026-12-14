@@ -148,8 +148,9 @@ export function puff(e: Emitter, x: number, y: number, n = 10): void {
   }
 }
 
-/** A confetti cannon at (x, y) shooting along `angle` (rad): ribbons that flip and sway. */
-export function cannon(e: Emitter, x: number, y: number, angle: number, n: number, power = 1): void {
+/** A confetti cannon at (x, y) shooting along `angle` (rad): ribbons that flip and sway; `tints`: ribbons of these
+ *  colours instead of the pictures' own (the night turbo). */
+export function cannon(e: Emitter, x: number, y: number, angle: number, n: number, power = 1, tints?: number[]): void {
   const C = F.cannon;
   const arts: ArtName[] = ["c0", "c1", "c2", "c3", "c4", "c5"] as ArtName[];
   for (let i = 0, m = many(n); i < m; i++) {
@@ -157,7 +158,7 @@ export function cannon(e: Emitter, x: number, y: number, angle: number, n: numbe
     e.add({
       art: arts[i % arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag,
       size: rnd(C.sizeMin, C.sizeMax) * 0.5, life: C.life, fade: C.fade, vf: rnd(C.flipMin, C.flipMax), flipY: true,
-      sway: rnd(C.swayMin, C.swayMax), delay: Math.random() * C.delayMax,
+      sway: rnd(C.swayMin, C.swayMax), delay: Math.random() * C.delayMax, ...(tints ? { tint: tints[i % tints.length] } : {}),
     });
   }
 }
