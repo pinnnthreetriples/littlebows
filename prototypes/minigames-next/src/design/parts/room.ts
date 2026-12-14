@@ -63,11 +63,12 @@ export const roomLook = {
   },
   door: {
     layout: {
-      /** the night through the doorway: baked size, arched top radius, position in the 300×374 door */
-      inner: { w: 207, h: 296, arc: 103, x: 46, y: 47.5, skyShiftY: 0.3 },
-      seam: { x: 150, y: 200, w: 16, h: 260 },
-      frame: { w: 300, h: 374 },
-      hole: { x: 150, y: 198, halo: 134, pic: 74 },
+      /** the door is drawn in a 300 × 374 box (its parts' places: design/parts/portal.ts, in the picture's own pixels);
+       *  the night through the doorway is the sky picture, this far down */
+      skyShiftY: 0.3,
+      seam: { w: 16 },
+      frame: { w: 300, h: 373 },
+      hole: { halo: 134 },
       pivot: { x: 150, y: 187 },
       /** the door's resting scale on the home screen */
       restScale: 0.29,

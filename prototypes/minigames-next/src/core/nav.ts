@@ -22,8 +22,14 @@ export interface Scene {
   enter(params?: unknown): void;
   /** the scene left the screen (its timelines stop); it may stay built for a fast return */
   leave(): void;
+  /** its own way out to another scene (the room's way home), instead of the shared transition */
+  outro?(to: Scene): Show | null;
   dispose?(): void;
 }
+
+/** A scene change the caller draws itself: it gets both roots (the new one built, on the GPU, entered, at alpha 0)
+ *  and resolves when the old one may be hidden. */
+export type Show = (from: Container | null, to: Container | null) => Promise<void>;
 
 interface Entry { kind: "scene" | "modal" | "sheet"; id: string; close: () => void }
 const stack: Entry[] = [];
@@ -36,6 +42,8 @@ export function register(s: Scene): void {
 }
 export const activeScene = (): Scene | null => active;
 export const depth = (): number => stack.length;
+/** a scene change is under way (its transition still plays): a new one would be refused */
+export const navBusy = (): boolean => busy;
 export const top = (): Entry | undefined => stack[stack.length - 1];
 
 function syncBack(): void {
@@ -90,7 +98,15 @@ export function popOverlay(id: string): void {
   syncBack();
 }
 
-async function swap(to: Scene, params?: unknown): Promise<void> {
+/** Builds a scene and puts it on the GPU ahead of its transition (a transition that must not wait for it). */
+export async function ready(id: string, params?: unknown): Promise<void> {
+  const s = scenes.get(id);
+  if (!s) return;
+  await s.prepare?.(params);
+  if (s.root) await upload(s.root).catch(() => undefined);
+}
+
+async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<void> {
   const from = active;
   await to.prepare?.(params);
   if (to.root && !to.root.parent) layers.scene.addChild(to.root);
@@ -111,13 +127,16 @@ async function swap(to: Scene, params?: unknown): Promise<void> {
   active = to;
   setScene(to.id);
   const S = shellLook.nav;
-  const tl = gsap.timeline();
-  if (from?.root) tl.to(from.root, { alpha: 0, duration: time.sceneOut, ease: ease.in }, 0);
-  if (from?.dom) tl.to(from.dom, { opacity: 0, duration: time.sceneOut, ease: ease.in }, 0);
-  if (to.root) tl.fromTo(to.root.scale, { x: S.sceneInScale, y: S.sceneInScale }, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
-  if (to.root) tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
-  if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
-  await tl;
+  if (show) await show(from?.root ?? null, to.root);
+  else {
+    const tl = gsap.timeline();
+    if (from?.root) tl.to(from.root, { alpha: 0, duration: time.sceneOut, ease: ease.in }, 0);
+    if (from?.dom) tl.to(from.dom, { opacity: 0, duration: time.sceneOut, ease: ease.in }, 0);
+    if (to.root) tl.fromTo(to.root.scale, { x: S.sceneInScale, y: S.sceneInScale }, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
+    if (to.root) tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
+    if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
+    await tl;
+  }
   if (from && from !== to) {
     from.leave();
     if (from.root) from.root.visible = false;
@@ -128,7 +147,7 @@ async function swap(to: Scene, params?: unknown): Promise<void> {
 }
 
 /** Goes to a scene (pushes it). */
-export async function go(id: string, params?: unknown): Promise<void> {
+export async function go(id: string, params?: unknown, show?: Show): Promise<void> {
   const s = scenes.get(id);
   if (!s || busy || s === active) return;
   busy = true;
@@ -137,7 +156,7 @@ export async function go(id: string, params?: unknown): Promise<void> {
     stack.push({ kind: "scene", id, close: () => void backTo(prev?.id ?? "home") });
     syncBrowser();
     syncBack();
-    await swap(s, params);
+    await swap(s, params, show);
   } finally {
     busy = false;
     takePending();
@@ -160,7 +179,7 @@ async function backTo(id: string): Promise<void> {
   if (!s || busy) return;
   busy = true;
   try {
-    await swap(s);
+    await swap(s, undefined, active?.outro?.(s));
   } finally {
     busy = false;
     takePending();

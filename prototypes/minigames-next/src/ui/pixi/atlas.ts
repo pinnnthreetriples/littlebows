@@ -108,6 +108,19 @@ function flush(pg: Page): void {
   r.texture._setBoundTexture(0, pg.source);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   r.texture._premultiplyAlpha = true;
+  if ((gl as unknown) instanceof WebGL2RenderingContext) {
+    // WebGL2 copies the rectangle straight out of the page canvas: reading it back first (getImageData) stalled the
+    // frame for 200 ms when the secret room drew its pieces at the door's tap
+    for (const q of rects) {
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, q.x);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, q.y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, q.x, q.y, q.w, q.h, gl.RGBA, gl.UNSIGNED_BYTE, pg.cv);
+    }
+    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return;
+  }
   const sc = scratch.getContext("2d")!;
   for (const q of rects) {
     if (scratch.width < q.w || scratch.height < q.h) {

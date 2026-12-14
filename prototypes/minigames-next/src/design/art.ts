@@ -4,7 +4,7 @@
 // small ones into 2048 atlases and writes the manifest. To change a prize picture: change `src` here and rebuild.
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 
-export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room";
+export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -136,9 +136,26 @@ export const art = {
   nt_key_gem: a("nt_key_gem.webp", "core", 60),
   nt_key_xl: a("nt_key_xl.webp", "room", 260),
   nt_key_gem_xl: a("nt_key_gem_xl.webp", "room", 260),
-  dr_frame: a("dr_frame.webp", "room", 200),
-  dr_hole: a("dr_hole.webp", "room", 80),
-  dr_leaf: a("dr_leaf.webp", "room", 200),
+  // the small door on the home (the same pictures as the portal's, small)
+  dr2_frame_s: a("dr2_frame.webp", "room", 100),
+  dr2_leaf_s: a("dr2_leaf.webp", "room", 100),
+  dr2_lock_ring_s: a("dr2_lock_ring.webp", "room", 24),
+  dr2_lock_star_s: a("dr2_lock_star.webp", "room", 24),
+  // ---- portal: the way into the secret room and back (fx/portal.ts); fetched on the home, put on the GPU at the tap ----
+  dr2_frame: a("dr2_frame.webp", "portal", 380),
+  dr2_leaf: a("dr2_leaf.webp", "portal", 330),
+  dr2_leaf_side: a("dr2_leaf_side.webp", "portal", 330),
+  dr2_bolt: a("dr2_bolt.webp", "portal", 50),
+  dr2_lock_ring: a("dr2_lock_ring.webp", "portal", 90),
+  dr2_lock_star: a("dr2_lock_star.webp", "portal", 80),
+  dr2_key_bow: a("dr2_key_bow.webp", "portal", 60),
+  dr2_ruby_lit: a("dr2_ruby_lit.webp", "portal", 40),
+  pt_burst: a("pt_burst.webp", "portal", 260),
+  pt_flare: a("pt_flare.webp", "portal", 420),
+  pt_shaft: a("pt_shaft.webp", "portal", 300),
+  pt_nebula: a("pt_nebula.webp", "portal", 360),
+  pt_streak: a("pt_streak.webp", "portal", 200),
+  pt_mist: a("pt_mist.webp", "portal", 300),
 } satisfies Record<string, ArtDef>;
 
 export type ArtName = keyof typeof art;

@@ -2,7 +2,7 @@
 // quality and width. A change in design/ shows up here first. It uses the same boot as the game (one Pixi app).
 // Top bar: language (ru/en/de/ar — Arabic flips to right-to-left), quality, column width, "tokens" panel.
 import gsap from "gsap";
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics, Rectangle } from "pixi.js";
 import { installCss, loadFonts } from "../design/css";
 import { cta, ease, grid, palette, quality as QT, space, time, touch, type, type ColorName, type Quality, type TypeRole } from "../design/tokens";
 import { lamp } from "../screens/sheets/parts";
@@ -25,6 +25,9 @@ import { label, pic, pressable } from "../ui/pixi/kit";
 import { shine, live, glint } from "../ui/pixi/letters";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { Emitter, sparks, confetti, firework, cannon, salvo } from "../fx/particles";
+import { PortalDoor } from "../fx/portal";
+import { Tunnel } from "../fx/tunnel";
+import { portalLook } from "../design/parts/portal";
 
 const params = new URLSearchParams(location.search);
 const W = Math.max(320, Math.min(560, Number(params.get("w")) || 390));
@@ -108,7 +111,7 @@ async function main(): Promise<void> {
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   setQuality(q);
   await initAssets();
-  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab")]);
+  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab")]);
   bar();
 
   const scene = new Container({ label: "lab" });
@@ -239,6 +242,40 @@ async function main(): Promise<void> {
   const prizes = [{ videos: 1 }, { videos: 5 }, { videos: 10 }, { tries: 1 }, { tries: 3 }, { discount: 20 }, { discount: 50 }, { stars: 5 }, { stars: 100 }, {}].map(prizeOf);
   y = row(board, y, "Призы: " + prizes.map((p) => `${p.kind} ${p.n}`).join(" · "), prizes.map((p) => pic(iconOf(p), 44)), 10, 60);
   y = row(board, y, "Стёкла секторов", sectorArt.map((n) => pic(n, 64)), 10, 80);
+
+  // the door of the way into the secret room (fx/portal.ts): its leaves swing open and shut on their hinges
+  const portal = new PortalDoor();
+  const pk = (W - 32) / 2 / portalLook.door.frame.w;
+  portal.scale.set(pk);
+  const pBox = new Container();
+  pBox.addChild(portal);
+  portal.position.set(portalLook.door.lock.x * pk, portalLook.door.lock.y * pk);
+  anims.push((t) => {
+    portal.open[0] = portal.open[1] = 0.5 - 0.5 * Math.cos(t);
+    portal.shape();
+  });
+  const pParts = (["dr2_lock_ring", "dr2_lock_star", "dr2_key_bow", "dr2_bolt", "dr2_ruby_lit", "pt_burst", "pt_flare", "pt_nebula", "pt_streak", "pt_mist", "pt_shaft"] as const).map((n) => pic(n, 56));
+  y = row(board, y, "Дверь в комнату · её части", [pBox, ...pParts], 12, 260);
+  // the tunnel of the trip (fx/tunnel.ts): cold on the way in, warm on the way back, as fast as in the flight; built
+  // for a phone's screen and shown smaller
+  const phone = { w: 390, h: 844 }, tK = (W - 48) / 2 / phone.w, tH = phone.h * tK;
+  const tunnels = [false, true].map((warm) => {
+    const t = new Tunnel(phone.w, phone.h, warm, false);
+    t.visible = true;
+    t.speed = portalLook.tunnel.speed.cruise;
+    t.swirl = portalLook.enter.fly.swirl;
+    t.at(phone.w / 2, phone.h / 2);
+    const clip = new Graphics().roundRect(0, 0, phone.w, phone.h, 28).fill({ color: 0xffffff });
+    const inner = new Container();
+    inner.addChild(t, clip);
+    t.mask = clip;
+    inner.scale.set(tK);
+    // its bounds are the small screen (the tunnel's deep colour reaches past it, under the clip)
+    const box = new Container({ boundsArea: new Rectangle(0, 0, phone.w * tK, tH) });
+    box.addChild(inner);
+    return box;
+  });
+  y = row(board, y, "Туннель полёта · туда и обратно", tunnels, 16, tH + 40);
 
   // particles
   const back = new Emitter(true);

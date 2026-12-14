@@ -13,7 +13,8 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { acquire, preload, release, tex, upload } from "../core/assets";
+import { acquire, fetchAhead, preload, release, tex, upload } from "../core/assets";
+import { enterRoom } from "../fx/portal";
 import { ease, hex, palette, rgba, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -44,7 +45,7 @@ import { turboLook } from "../design/parts/turbo";
 import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
 import { TurboFx } from "../games/wheel/turbo";
 import { openAlmost, openOffer, openRoomLure, openShop } from "../screens/sheets";
-import { go } from "../core/nav";
+import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
 import { openChest } from "../games/chest/scene";
@@ -795,7 +796,7 @@ class Home implements Scene {
     this.ribbon.update(t);
     if (this.door) {
       this.door.alpha = 1 - q;
-      this.door.visible = q < H.life2.doorVisible;
+      this.door.visible = q < H.life2.doorVisible && !this.door.away;
       if (this.door.visible) this.door.update(t);
     }
     this.ribbon.rotation = ((H.life2.ribbonDeg * Math.PI) / 180) * Math.sin((t / 4) * Math.PI * 2);
@@ -1265,6 +1266,8 @@ class Home implements Scene {
       }
       const d = new HomeDoor(() => void this.openDoor());
       this.door = d;
+      // the way in is fetched behind the home's back; it goes to the GPU only at the tap
+      fetchAhead("portal", H.timing.portalAhead);
       d.keys = getWallet().keys;
       this.page.addChildAt(d, this.page.getChildIndex(this.heroTap) + 1);
       this.placeDoor();
@@ -1292,8 +1295,8 @@ class Home implements Scene {
     }
     this.busy = true;
     try {
-      await d.flight(this.L.width, this.L.height);
-      await go("room");
+      void ready("room", { portal: true });
+      await go("room", { portal: true }, await enterRoom(d, this.L.width, this.L.height));
     } finally {
       this.busy = false;
     }

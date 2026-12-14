@@ -72,6 +72,8 @@ export const homeLook = {
     fade: 0.4, fadeShort: 0.3, dimAlpha: 0.3,
     deckShade: 0.3,
     doorPop: { duration: 0.5, delay: 0.4, ease: "back.out(2.4)" },
+    /** the way into the room is fetched this long after the door appears (decoded, not yet on the GPU) */
+    portalAhead: 2,
   },
   /** the first appearance of the home */
   enter: {
