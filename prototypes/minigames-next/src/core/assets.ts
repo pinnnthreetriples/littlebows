@@ -10,6 +10,8 @@ import { quality as Q } from "../design/tokens";
 interface Manifest { bundles: { name: string; assets: UnresolvedAsset[] }[] }
 const owners = new Map<string, Set<string>>();
 const loaded = new Set<string>();
+/** bundles decoded but not on the GPU (fetched ahead, or taken off it): `acquire(…, spread)` puts them up */
+const offGpu = new Set<string>();
 const order: string[] = []; // least recently released first
 let manifest: Manifest;
 
@@ -27,7 +29,7 @@ export async function initAssets(): Promise<void> {
 export const bundles = (): string[] => manifest.bundles.map((b) => b.name);
 
 /** `spread`: the bundle's pictures go to the GPU one per frame before this resolves (for bundles that arrive while the
- * player is already playing). */
+ * player is already playing; a bundle fetched ahead or taken off the GPU goes back up the same way). */
 export async function acquire(bundle: string, owner: string, onProgress?: (p: number) => void, spread = false): Promise<void> {
   let set = owners.get(bundle);
   if (!set) owners.set(bundle, (set = new Set()));
@@ -37,15 +39,26 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
   if (!loaded.has(bundle)) {
     const res = (await Assets.loadBundle(bundle, onProgress)) as Record<string, unknown>;
     loaded.add(bundle);
+    offGpu.delete(bundle);
     if (spread) await spreadUpload(res);
+  } else if (spread && offGpu.has(bundle)) {
+    offGpu.delete(bundle);
+    await spreadUpload((await Assets.loadBundle(bundle)) as Record<string, unknown>);
   }
 }
 
-export function release(bundle: string, owner: string): void {
+/** `offGpu`: once nobody owns it, the bundle leaves the GPU at once (its decoded pictures stay, for the next
+ * `acquire(…, spread)`): for pictures shown only for a moment, like the way into the secret room. */
+export function release(bundle: string, owner: string, offGpuNow = false): void {
   const set = owners.get(bundle);
   if (!set) return;
   set.delete(owner);
-  if (set.size === 0 && !order.includes(bundle)) order.push(bundle);
+  if (set.size > 0) return;
+  if (!order.includes(bundle)) order.push(bundle);
+  if (offGpuNow && loaded.has(bundle)) {
+    for (const src of sourcesOf(Assets.get(bundleAliases(bundle)) as Record<string, unknown>)) src.unload();
+    offGpu.add(bundle);
+  }
 }
 
 /** Frees bundles nobody owns, oldest first, until `keep` of them remain. */
@@ -72,19 +85,41 @@ export function preload(bundle: string, delayS = 0, also: string[] = []): void {
   else void go().catch(() => undefined);
 }
 
+/** Fetches and decodes a bundle in the background after `delayS`, without putting it on the GPU: that waits for its
+ * owner's `acquire(…, spread)`, so the screen that fetches it carries no texture memory for it. */
+export function fetchAhead(bundle: string, delayS = 0): void {
+  const go = async () => {
+    if (loaded.has(bundle)) return;
+    await Assets.loadBundle(bundle);
+    if (loaded.has(bundle)) return;
+    loaded.add(bundle);
+    offGpu.add(bundle);
+  };
+  if (delayS > 0) setTimeout(() => void go().catch(() => undefined), delayS * 1000);
+  else void go().catch(() => undefined);
+}
+
 /** The texture sources of a loaded bundle, uploaded one per frame: its spritesheets, and of its single pictures only
  * those named in `also` (a big picture the scene may never show, the room's sky, stays off the GPU until it is). */
 async function spreadUpload(res: Record<string, unknown> | undefined, also: string[] = []): Promise<void> {
-  const seen = new Set<TextureSource>();
-  for (const [alias, v] of Object.entries(res ?? {})) {
-    const src = v instanceof Texture ? (also.some((a) => alias.includes(a)) ? v.source : null) : (v as { textureSource?: TextureSource } | null)?.textureSource;
-    if (src && !seen.has(src)) seen.add(src);
-  }
-  for (const src of seen) {
+  for (const src of sourcesOf(res, also)) {
     await nextFrame();
     putOnGpu(src);
   }
 }
+/** A bundle's texture sources: its spritesheets, and of its single pictures those named in `also` (all with `true`) */
+function sourcesOf(res: Record<string, unknown> | undefined, also: string[] | true = true): Set<TextureSource> {
+  const seen = new Set<TextureSource>();
+  for (const [alias, v] of Object.entries(res ?? {})) {
+    const single = also === true || also.some((a) => alias.includes(a));
+    const src = v instanceof Texture ? (single ? v.source : null) : (v as { textureSource?: TextureSource } | null)?.textureSource;
+    if (src && !seen.has(src)) seen.add(src);
+  }
+  return seen;
+}
+/** The aliases of a bundle's entries, as the manifest lists them (the keys `Assets.get` takes for a whole bundle) */
+const bundleAliases = (bundle: string): string[] =>
+  (manifest.bundles.find((b) => b.name === bundle)?.assets ?? []).map((a) => (Array.isArray(a.alias) ? a.alias[0] : a.alias) as string);
 
 /** Uploads a built scene's textures before it is first shown (only what is shown: a hidden part goes up with its
  *  first draw, so the home does not carry the stand's pictures it never draws). */

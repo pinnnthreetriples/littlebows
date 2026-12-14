@@ -4,7 +4,7 @@
 import type { Container } from "pixi.js";
 import gsap from "gsap";
 import { app } from "./app";
-import { back, go, depth } from "./nav";
+import { back, go, depth, navBusy } from "./nav";
 import { freezeAt } from "./loop";
 import { atlasStats } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
@@ -56,6 +56,7 @@ export function installProbe(): void {
     back: () => back(),
     hook: (name: string) => hooks.get(name)?.(),
     depth,
+    busy: navBusy,
     freeze: (ms: number | null) => freezeAt(ms),
     // every texture on the GPU, largest first: { w, h, mib, label }
     textures: () => {
