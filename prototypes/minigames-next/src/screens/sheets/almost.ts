@@ -95,7 +95,7 @@ export async function openAlmost(need: number): Promise<void> {
   const plate = (o: Offer, w?: number): SmallButton => {
     const hot = !!o.hot, size = w ? { w } : { minW: P.minW };
     return enough(o)
-      ? smallButton(tk("almost.enough"), { kind: hot ? "jelly" : "cap", size: P.ok, style: hot ? "btnGreen" : "gold", h: P.h, ...size, icon: { art: "ui_check", w: P.check } })
+      ? smallButton("", { kind: hot ? "jelly" : "cap", size: P.ok, h: P.h, ...(w ? { w } : { minW: P.okW }), icon: { art: "ui_check", w: P.check } })
       : smallButton(num(o.price - have), { kind: hot ? "jelly" : "cap", size: P.num, style: hot ? "btnGreen" : "gold", h: P.h, ...size, after: { art: "fx_star", w: P.star } });
   };
   const firsts = offers.map((o) => plate(o));

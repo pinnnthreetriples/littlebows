@@ -20,7 +20,7 @@ export const summaryLook = {
   layout: {
     /** «ГОТОВО!» on the red ribbon: its 362 box at `k` of the zone's scale, the words `mid` down the box, their centre
      *  `dy` from the card's centre (between the plaque and the medals) */
-    ribbon: { tone: "legend", w: 362, k: 0.9, mid: 52, dy: -122 },
+    ribbon: { tone: "legend", w: 362, k: 0.9, mid: 52, dy: -100 },
     /** the two medals: centre x (∓), centre y (they stand on the podium: its top is 118.5 under the card's centre); the
      *  icon on each; the number and the line under the podium */
     medal: { dx: 84, dy: 58, w: 140, key: 104, video: 98, star: 88 },

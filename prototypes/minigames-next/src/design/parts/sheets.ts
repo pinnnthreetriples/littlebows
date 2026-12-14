@@ -119,9 +119,10 @@ export const sheetsLook = {
       gap: 6,
       midH: 39, r1: 20, gapV: 5,
       /** pad: the outline around the letters of the name and of the price (the fit counts letters only) */
-      name: { size: 12, fitMin: 272, fitOk: 280, pad: 11 },
+      name: { size: 12.5, fitMin: 272, fitOk: 240, pad: 18 },
       price: { size: 13, star: 15, gap: 2 },
-      pay: { minW: 68, h: 34, inset: 0, num: 15, star: 17, ok: 11, check: 14 },
+      /** enough stars: a round plate with the check alone (owner 2026-12-15: the word «ХВАТАЕТ» left the name no room) */
+      pay: { minW: 68, h: 34, inset: 0, num: 15, star: 17, ok: 11, check: 20, okW: 46 },
       tag: { x: -2, y: -11, h: 24, size: 11, turn: 5, tilt: 2, period: time.loop6 },
       glow: { inset: 8, alpha: 0.9, low: 0.35, period: time.loop2 },
     },

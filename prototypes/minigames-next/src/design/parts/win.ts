@@ -181,7 +181,7 @@ export const winLook = {
     digit: { out: { y: 13, duration: time.medium1, ease: ease.in }, in: { y: -15, duration: time.medium4, ease: ease.popStrong }, flash: { from: 0.9, duration: time.long1 }, colon: { alpha: 0.45, duration: time.long3, ease: ease.wave }, tick: { duration: time.xlong4 } },
     question: { color: "violet2", track: 1 },
     /** the quantity chips: values, the picked one, size, pitch, label tone, how the picked one stands out */
-    chip: { values: [1, 3, 5, 10], pick: 3, w: 80, pitch: 92, tone: { size: 19 }, up: { scale: 1.08, y: -3 }, move: { duration: time.medium4, ease: ease.popStrong }, glow: { w: 120, h: 70, alpha: 0.7, tint: "gold5" } },
+    chip: { values: [1, 3, 5, 10], pick: 3, w: 80, h: 46, pitch: 90, tone: { size: 23 }, restAlpha: 0.82, up: { scale: 1.1, y: -2 }, move: { duration: time.medium4, ease: ease.popStrong }, glow: { w: 120, h: 70, alpha: 0.7, tint: "gold5" } },
     /** prices: cents per video, the struck one (tone, shrink, aside share), the new one, gaps, the strike line */
     price: {
       unitCents: 399, gap: 4, marginR: 6, shrink: 0.84, aside: 0.16, strikeY: -1, strikeOver: 3, strikeH: 2,

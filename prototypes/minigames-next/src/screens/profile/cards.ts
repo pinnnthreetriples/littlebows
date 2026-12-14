@@ -219,7 +219,7 @@ export function historyRow(kind: string, title: string, date: string, plus: bool
   const dd = label(date, "small", "violet1", { size: R.date.size });
   dd.alpha = R.date.a;
   dd.position.set(R.date.x, R.date.y);
-  const am = label(amount, "balance", plus ? "green1" : "red1", { size: R.amt.size, align: "right", shadow: "violet13" });
+  const am = label(amount, "balance", plus ? R.amt.plus : R.amt.minus, { size: R.amt.size, align: "right", shadow: "violet13" });
   am.position.set(w - R.amt.right, iconY);
   const st = pic("rb_star", R.amt.star);
   st.position.set(w - R.amt.starX, iconY);

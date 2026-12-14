@@ -124,7 +124,7 @@ export function smallButton(
   const word = text(value, style, o.size);
   const icon = o.icon ? pic(o.icon.art, o.icon.w) : null;
   const after = o.after ? pic(o.after.art, o.after.w) : null;
-  const parts = [icon, word, after].filter(Boolean).length;
+  const parts = [icon, value ? word : null, after].filter(Boolean).length;
   const content = (icon ? o.icon!.w : 0) + word.textWidth + (after ? o.after!.w : 0) + S.gap * (parts - 1);
   const w = o.w ?? Math.max(o.minW ?? 0, content + S.pad * 2);
   const c = new Container({ label: "smallButton" }) as SmallButton;
@@ -137,7 +137,7 @@ export function smallButton(
     x += nw + S.gap;
   };
   if (icon) put(icon, o.icon!.w);
-  put(word, word.textWidth);
+  if (value) put(word, word.textWidth);
   if (after) put(after, o.after!.w);
   if (o.sheen !== false) {
     const sh = new Sheen(w, h, S.sheen.period, Math.random() * S.sheen.delay, S.sheen.alpha);

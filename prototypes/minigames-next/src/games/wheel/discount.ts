@@ -7,8 +7,8 @@ import { winLook } from "../../design/parts/win";
 import { palette, rgba } from "../../design/tokens";
 import { glow } from "../../fx/textures";
 import { atlasPiece } from "../../ui/pixi/atlas";
-import { label, pic } from "../../ui/pixi/kit";
-import { LampButton } from "../../ui/pixi/lampButton";
+import { capsule, jelly } from "../../ui/pixi/frames";
+import { label, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { Sticker, measure } from "../../ui/pixi/sticker";
 import { sticker as STYLES } from "../../design/catalog";
@@ -20,7 +20,7 @@ const clock = hms;
 const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
 interface Cell { box: Container; w: number; ch: string; cur: Sticker | null }
-interface Chip { n: number; holder: Container; btn: LampButton; lv: Sticker; lg: Sticker; glow: Sprite }
+interface Chip { n: number; holder: Container; rest: Container; on: Container; lv: Sticker; lg: Sticker; glow: Sprite }
 
 /** The divider: two gold lines fading out from a star (old .orn), drawn into `c`. */
 export function ornament(c: Container): { lines: Sprite[]; star: Sprite } {
@@ -173,13 +173,17 @@ export class DiscountRows {
       g.width = C.glow.w;
       g.height = C.glow.h;
       g.alpha = 0;
-      const btn = new LampButton(" ", C.w, { violet: true, onTap: () => this.setQty(n, 1) });
-      btn.word.visible = false;
+      // a tall plate: violet at rest, green glass when picked (owner 2026-12-15: the thin lamp buttons were small and pale)
+      const rest = capsule(C.w, C.h), on = jelly(C.w, C.h, "green");
+      rest.position.set(-C.w / 2, -C.h / 2);
+      on.position.set(-C.w / 2, -C.h / 2);
+      const btn = new Container({ label: "plate" });
+      btn.addChild(rest, on);
+      pressable(holder, () => this.setQty(n, 1), { hit: { x: -C.pitch / 2, y: -C.h / 2, w: C.pitch, h: C.h } });
       const lv = new Sticker({ text: String(n), style: "btnViolet", tone: C.tone });
       const lg = new Sticker({ text: String(n), style: "btnGreen", tone: C.tone });
-      lv.y = lg.y = btn.word.y;
       holder.addChild(g, btn, lv, lg);
-      this.chips.push({ n, holder, btn, lv, lg, glow: g });
+      this.chips.push({ n, holder, rest, on, lv, lg, glow: g });
       this.later.push(holder);
     });
   }
@@ -189,7 +193,9 @@ export class DiscountRows {
     this.pick = n;
     for (const c of this.chips) {
       const on = c.n === n;
-      c.btn.setViolet(!on);
+      c.rest.visible = !on;
+      c.on.visible = on;
+      c.holder.alpha = on ? 1 : C.restAlpha;
       c.lv.visible = !on;
       c.lg.visible = on;
       c.glow.alpha = on ? C.glow.alpha : 0;
@@ -302,7 +308,6 @@ export class DiscountRows {
     const F = W.flame;
     this.swFlame.scale.set((F.from.x + (F.to.x - F.from.x) * f) * (D.timer.sw.flame.w / this.swFlame.texture.width), (F.from.y + (F.to.y - F.from.y) * f) * (D.timer.sw.flame.w / this.swFlame.texture.width));
     this.swFlame.rotation = ((F.from.deg + (F.to.deg - F.from.deg) * f) * Math.PI) / 180;
-    for (const c of this.chips) c.btn.update(t);
   }
 
   /** the divider draws itself: lines out from the star, the star turns in */

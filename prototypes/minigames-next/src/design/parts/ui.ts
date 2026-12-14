@@ -148,13 +148,14 @@ export const uiLook = {
   },
   /** the hint bubble (the deck's «ПРОДАЙ ВИДЕО — ПОЛУЧИШЬ КЛЮЧ»): a capsule with an icon, two lines and a tail under it */
   bubble: {
-    /** padR: the words end well inside the gold rim (owner 2026-12-15: the last letter stood on it) */
-    h: 58, padL: 7, padR: 24, gap: 3, icon: 24,
+    /** padR: the words end well inside the gold rim (owner 2026-12-15: the last letter stood on it; then: at least 12 px
+     *  of glass each side of the words). gap is negative: a sticker keeps room for its outline left of its letters */
+    h: 58, padL: 10, padR: 34, gap: -5, icon: 22,
     /** never wider than this (the 390 phone less the grid's half margin each side): a longer line shrinks. Both lines
      *  are 11 px and never squeezed under 0.9 (owner 2026-12-15): hence the small icon and no tracking */
-    maxW: 378,
-    l1: { size: 11, sw: 2.6, depth: 2, y: -8.5, track: 0 },
-    l2: { size: 11, sw: 2.6, depth: 2, y: 8.5, track: 0 },
+    maxW: 382,
+    l1: { size: 11, sw: 2.6, depth: 2, y: -8.5, track: -0.3 },
+    l2: { size: 11, sw: 2.6, depth: 2, y: 8.5, track: -0.3 },
     /** the tail: width, height, its colour; it stays this far inside the capsule's round ends; it starts `up` px inside
      *  the capsule's gold rim and lies over it, so it never hangs apart from the plate */
     tail: { w: 22, h: 10, color: "gold6", margin: 30, up: 4 },

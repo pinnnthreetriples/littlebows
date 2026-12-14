@@ -54,7 +54,8 @@ export const profileLook = {
         r: 16, fill: "violet13", fillA: 0.6, stroke: "gold5", strokeA: 0.55, strokeW: 1.5,
         icon: { x: 25, size: 34, bobDelay: -0.4 },
         title: { x: 54, y: 17, size: 13 }, date: { x: 54, y: 32, size: 11, a: 0.8 },
-        amt: { right: 33, size: 15, starX: 20, star: 16 },
+        /** income in green, spending in a calm light violet (owner 2026-12-15); the star stays gold */
+        amt: { right: 33, size: 15, starX: 20, star: 16, plus: "green4", minus: "violet1" },
       },
       empty: { y: 62, box: 96, boxY: 48, lid: { w: 88, y: -22 }, moth: { w: 30, r: 34 }, titleY: 120, title: 17, textY: 146, text: 12.5, wrap: 270, h: 176 },
     },
