@@ -21,6 +21,7 @@ export const art = {
   bulb_off: a("bulb_off.webp", "core", 80),
   rb_star: a("rb_star.webp", "core", 110),
   bt_on: a("bt_on.webp", "core", 48),
+  bt_next: a("bt_next.webp", "core", 60), // the discount plate's arrow button (made to match the close and plus buttons)
   bt_off: a("bt_off.webp", "core", 24),
   bt_star: a("bt_star.webp", "core", 40),
   bt_frame: a("bt_frame.webp", "core", 360, { slice: [130, 0, 130, 0], srcW: 700 }),
@@ -150,17 +151,8 @@ export const art = {
   nb_bg: big("nb_bg.jpg", "room", 675),
   nb_cloud: a("nb_cloud.webp", "room", 340),
   // ---- night: the secret room's wheel and stand (wheelLook.night), loaded by the room itself, never by the home (whose
-  // door needs the room bundle); sectors and the rim only go into the baked disc and rim, the rest are live parts
-  nw_sector_rose: a("nw_sector_rose.webp", "night", 430),
-  nw_sector_teal: a("nw_sector_teal.webp", "night", 430),
-  nw_sector_amber: a("nw_sector_amber.webp", "night", 430),
-  nw_sector_violet: a("nw_sector_violet.webp", "night", 430),
-  nw_sector_emerald: a("nw_sector_emerald.webp", "night", 430),
-  nw_sector_indigo: a("nw_sector_indigo.webp", "night", 430),
-  nw_divider: a("nw_divider.webp", "night", 400),
-  nw_const_a: a("nw_const_a.webp", "night", 160),
-  nw_const_b: a("nw_const_b.webp", "night", 160),
-  nw_dust: a("nw_dust.webp", "night", 160),
+  // door needs the room bundle); the rim only goes into the baked rim, the rest are live parts. Its cells, numbers and
+  // prizes are the day wheel's
   nw_rim: big("nw_rim.webp", "night", 500), // only drawn into the baked rim (~960 px at most): 1000 px is enough
   nw_bulb_off: a("nw_bulb_off.webp", "night", 60),
   nw_bulb_on: a("nw_bulb_on.webp", "night", 60),
@@ -174,11 +166,6 @@ export const art = {
   nw_pointer_gem: a("nw_pointer_gem.webp", "night", 75),
   nw_pointer_mount: a("nw_pointer_mount.webp", "night", 105),
   nw_star_big: a("nw_star_big.webp", "night", 110),
-  nw_star_small: a("nw_star_small.webp", "night", 50),
-  nw_g_0: a("nw_g_0.webp", "night", 150), nw_g_1: a("nw_g_1.webp", "night", 150), nw_g_2: a("nw_g_2.webp", "night", 150),
-  nw_g_3: a("nw_g_3.webp", "night", 150), nw_g_4: a("nw_g_4.webp", "night", 150), nw_g_5: a("nw_g_5.webp", "night", 150),
-  nw_g_6: a("nw_g_6.webp", "night", 150), nw_g_7: a("nw_g_7.webp", "night", 150), nw_g_8: a("nw_g_8.webp", "night", 150),
-  nw_g_9: a("nw_g_9.webp", "night", 150), nw_g_x: a("nw_g_x.webp", "night", 150), nw_g_pct: a("nw_g_pct.webp", "night", 150),
   nw_cuff: a("nw_cuff.webp", "night", 66),
   // the night stand under the wheel (its lamps are drawn in), its heaps and coin
   nb_stand: a("nb_stand.webp", "night", 520),

@@ -27,6 +27,8 @@ export const uiLook = {
       minAlpha: 0.01,
     },
   },
+  /** a wallet chip (ui/pixi/chip.ts): the room after its number, and its widest (past that the number gets smaller) */
+  chip: { padR: 12, maxW: 150 },
   sheen: {
     /** seconds between sweeps */
     period: 5,

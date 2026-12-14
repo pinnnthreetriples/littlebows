@@ -10,16 +10,17 @@ import { palette, quality as Q, rgba, hex } from "../../design/tokens";
 import { fonts } from "../../design/fonts";
 import { tex } from "../../core/assets";
 import { current as quality } from "../../core/quality";
-import { beam as beamTex, halo as haloTex, sheen as sheenTex, tensionBeam } from "../../fx/textures";
+import { halo as haloTex, sheen as sheenTex, tensionBeam } from "../../fx/textures";
 import { approach, clamp01, mod, outBack, smooth } from "../../fx/curves";
 import { bakeDrawn, bakeParts, blit, Painter, type Part } from "../../ui/pixi/painter";
-import { drawRig, rigBox, rigParts } from "./rigs";
+import { drawRig, rigBox } from "./rigs";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import type { ArtName } from "../../design/art";
 import { wheelLook } from "../../design/parts/wheel";
 import { Pedestal } from "./pedestal";
 const LK = wheelLook.draw;
-/** the night wheel of the secret room: its own pictures over the same geometry and motion (docs/ROOM-NIGHT.md) */
+/** the night wheel of the secret room: the same wheel (cells, numbers, prizes, light, motion) in its own rim, lamps,
+ *  hub, pointer and stand (docs/ROOM-NIGHT.md, owner 2026-12-14: "точно такое же, как основное, просто визуал другой") */
 const N = wheelLook.night;
 
 // A sector's light is a soft glow of its glass: a small copy in the shared atlas is enough, and then the big sector
@@ -31,6 +32,43 @@ function lightOf(name: ArtName): Texture {
     t = atlasPiece(LK.if.k4, LK.if.k3, (c) => blit(c, name, 0, 0, LK.if.k2, LK.if.k1));
     lights.set(name, t);
   }
+  return t;
+}
+/** The idle light: a cell's own silhouette (its glass, cut to its slice when the cells are not flat) filled with a soft
+ *  gold-white light, bright in the middle and out toward the rim. One small atlas piece per geometry. */
+const cellBeams = new Map<string, Texture>();
+function cellBeam(g: Geo, art: ArtName): Texture {
+  const key = `${g.n}:${art}`;
+  let t = cellBeams.get(key);
+  if (t) return t;
+  const B = wheelLook.view.cellBeam, w = g.sw, h = RS, k = B.res;
+  // the slice's half width at the rim: the light's colour runs across that, not across the whole picture
+  const hw = Math.min(w / 2, RS * Math.sin(Math.min(g.step / 2, Math.PI / 2)));
+  t = atlasPiece(w * k, h * k, (c) => {
+    c.scale(k, k);
+    c.save();
+    c.translate(w / 2, h);
+    if (!g.flat) {
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.arc(0, 0, RS, -Math.PI / 2 - g.step / 2, -Math.PI / 2 + g.step / 2);
+      c.closePath();
+      c.clip();
+    }
+    blit(c, art, -w / 2, -h, w, h);
+    c.restore();
+    c.globalCompositeOperation = "source-in";
+    const x = c.createLinearGradient(w / 2 - hw, 0, w / 2 + hw, 0);
+    for (const [o, col, a] of B.across) x.addColorStop(o, rgba(col, a));
+    c.fillStyle = x;
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = "destination-in";
+    const v = c.createRadialGradient(w / 2, h, 0, w / 2, h, h);
+    for (const [o, a] of B.along) v.addColorStop(o, rgba("black", a));
+    c.fillStyle = v;
+    c.fillRect(0, 0, w, h);
+  });
+  cellBeams.set(key, t);
   return t;
 }
 import { BSTEP, geometry, HUBK, LAMPS, NUM_POP, POINTER_Y, RB, RO, RS, type Geo } from "./geometry";
@@ -87,9 +125,8 @@ export class WheelView {
   private bulbs: Sprite[] = [];
   private lv = new Float32Array(LAMPS);
   private glints: Sprite[] = [];
-  /** night: the lamps' halos, and a constellation over each sector's glass */
+  /** night: the lamps' halos */
   private halos: Sprite[] = [];
-  private stars: Sprite[] = [];
   /** night pictures → wheel units (1 for the day wheel); the lamps' radius and where the first one sits */
   private u: number;
   private rb: number;
@@ -129,18 +166,17 @@ export class WheelView {
 
   private build(): void {
     const night = !!this.opts.night, u = this.u;
-    rigParts(night);
     if (night) HPN ??= bakeParts(N.hubParts as unknown as Record<keyof typeof N.hubParts, [ArtName, number]>);
     else HP ??= bakeParts(HUB_PARTS as unknown as Record<HubK, [ArtName, number]>);
     const g = this.g;
-    const artOf = (slot: number): ArtName => (night ? N.sectors[slot] : sectorArt[slot]);
+    const artOf = (slot: number): ArtName => sectorArt[slot];
     // the disc is drawn at 888 px and shown at ~370 CSS px: 1.3 covers a 3× screen (iPhone), 1 a 2× one
     const res = Q[quality()].artRes === 2 ? LK.build.k3 : quality() === "lite" ? LK.build.k2 : 1;
     // ---- the disc: red ground + all sectors at rest angles + a breath of constant light
     const half = g.flat ? Math.ceil(Math.hypot(RS, g.sw / 2)) + 1 : RS + 2;
     const discTex = bakeCanvas(half * 2, res, (c) => {
       c.translate(half, half);
-      c.fillStyle = hex(night ? N.ground : "red9");
+      c.fillStyle = hex("red9");
       c.beginPath();
       c.arc(0, 0, RS - 3, 0, Math.PI * 2);
       c.fill();
@@ -153,8 +189,7 @@ export class WheelView {
         for (let i = 0; i < g.n; i++) {
           c.save();
           c.rotate(-i * g.step);
-          // the night glass is narrower than its sector: always cut to the pie
-          if (!g.flat || night) {
+          if (!g.flat) {
             c.beginPath();
             c.moveTo(0, 0);
             c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - LK.build.k6, -Math.PI / 2 + g.step / 2 + LK.build.k5);
@@ -162,18 +197,6 @@ export class WheelView {
             c.clip();
           }
           blit(c, artOf(cols[i]), -g.sw / 2, -RS, g.sw, RS);
-          c.restore();
-        }
-      }
-      if (night) {
-        // the gold edges between the sectors
-        const D = N.divider;
-        c.globalCompositeOperation = "source-over";
-        c.globalAlpha = 1;
-        for (let i = 0; i < g.n; i++) {
-          c.save();
-          c.rotate(-i * g.step + g.step / 2);
-          blit(c, D.art, (-D.w / 2) * u, -D.to * u, D.w * u, (D.to - D.from) * u);
           c.restore();
         }
       }
@@ -204,36 +227,23 @@ export class WheelView {
       sh.alpha = 0;
       this.sheens.push(sh);
     }
-    if (night)
-      for (let i = 0; i < g.n; i++) {
-        const k = i % N.stars.art.length, [x, y] = N.stars.at[k], a = -i * g.step;
-        const s = new Sprite(tex(N.stars.art[k]));
-        s.anchor.set(0.5);
-        s.blendMode = "add";
-        s.scale.set((N.stars.w * u) / s.texture.width);
-        s.position.set((x * Math.cos(a) - y * Math.sin(a)) * u, (x * Math.sin(a) + y * Math.cos(a)) * u);
-        s.rotation = a;
-        this.stars.push(s);
-      }
-    this.lights.addChild(...this.sectorLight, ...this.stars, ...this.sheens);
-    for (const a of [LK.build.k8, LK.build.k7]) {
-      const b = new Sprite(beamTex());
+    this.lights.addChild(...this.sectorLight, ...this.sheens);
+    for (const a of wheelLook.view.cellBeam.alpha) {
+      const b = new Sprite(cellBeam(g, artOf(cols[0])));
       b.anchor.set(0.5, 1);
       b.blendMode = "add";
-      b.width = g.wedgeW;
+      b.width = g.sw;
       b.height = RS;
       b.alpha = a;
       this.beams.push(b);
     }
     // ---- numbers (parts so each one can pop when its prize is called)
-    const list: Record<string, { w: number; h: number; ink?: number; draw: (c: CanvasRenderingContext2D) => void }> = {};
-    // night: the biggest prize stands out (a larger number with a glow)
-    const most = Math.max(...this.prizes.map((p) => ("n" in p ? Number(p.n) : 0)));
+    const list: Record<string, { w: number; h: number; draw: (c: CanvasRenderingContext2D) => void }> = {};
     this.prizes.forEach((p) => {
       const l = sectorLabel(p);
       if (l) {
         const key = l.unitFirst ? l.unit + l.main : l.main + l.unit;
-        if (!list[key]) list[key] = night ? glyphPiece(l, g, "n" in p && Number(p.n) === most && this.prizes.length > 1) : numberPiece(l, g);
+        if (!list[key]) list[key] = numberPiece(l, g);
       }
     });
     const numParts = bakeDrawn(list);
@@ -241,10 +251,9 @@ export class WheelView {
       const l = sectorLabel(p);
       return l ? numParts[l.unitFirst ? l.unit + l.main : l.main + l.unit] : null;
     });
-    // ---- prizes: measured, fitted to one size and one place (the tallest number sets the floor for all; a night
-    // number's glow does not count, only its glyphs)
-    const numH = Math.max(0, ...Object.values(list).map((it) => it.ink ?? it.h));
-    this.fit = this.prizes.map((p) => fitPrize(rigBox(rigOf(p)), numH, g));
+    // ---- prizes: measured, fitted to one size and one place (the tallest number sets the floor for all)
+    const numH = Math.max(0, ...this.nums.map((n) => n?.h ?? 0));
+    this.fit = this.prizes.map((p) => fitPrize(rigBox(rigOf(p)), numH, g, !sectorLabel(p)));
     // ---- hub halo (additive, below the hub parts)
     this.halo.texture = haloTex();
     this.halo.anchor.set(0.5);
@@ -429,29 +438,25 @@ export class WheelView {
       }
     });
     this.lights.rotation = S.theta;
-    // night: the constellations twinkle, each on its own period; the dust also breathes
-    const ST = N.stars;
-    this.stars.forEach((st, i) => {
-      const dust = i % ST.art.length === ST.art.length - 1;
-      const per = (ST.period[0] + (ST.period[1] - ST.period[0]) * mod(i * ST.spread, 1)) / (dust ? ST.dust.faster : 1);
-      const w = 0.5 + 0.5 * Math.sin((t / per) * Math.PI * 2 + i);
-      st.alpha = ST.alpha[0] + (ST.alpha[1] - ST.alpha[0]) * w;
-      if (dust) st.scale.set(((ST.w * this.u) / st.texture.width) * (1 + ST.dust.amp * (w * 2 - 1)));
-    });
     this.rigN.rotation = this.rigG.rotation = S.theta;
 
-    // ---- per-sector light: idle beam calls, winner glow, tension under the pointer
-    const beamA = [t * LK.update.k27, t * LK.update.k26 + Math.PI];
+    // ---- per-sector light: idle light calls, winner glow, tension under the pointer
+    // the two idle lights hop cell to cell (half the wheel apart): glide for `slide` of a step, then rest on the cell
+    const HOP = wheelLook.view.cellBeam.hop;
+    const hop = [0, Math.floor(g.n / 2)].map((o) => {
+      const p = t / HOP.period + o, f = p - Math.floor(p);
+      return { p, at: Math.floor(p) + smooth(0, HOP.slide, f) };
+    });
     const idle = far && !S.spinning;
     this.beams.forEach((b, i) => {
       b.visible = idle;
-      b.rotation = beamA[i];
+      b.rotation = S.theta + hop[i].at * g.step;
     });
     const under = this.indexAt();
     for (let i = 0; i < g.n; i++) {
-      const ang = S.theta - i * g.step;
+      // the time since a light came to rest on this cell (cell i sits `n - i` steps on from the first cell)
       let tau: number = LK.update.k28;
-      if (idle) for (const b of beamA) tau = Math.min(tau, mod(b - ang, Math.PI * 2) / LK.update.k29);
+      if (idle) for (const h of hop) tau = Math.min(tau, mod(h.p - HOP.slide - (mod(-i, g.n) - 1), g.n) * HOP.period);
       let l = idle ? LK.update.k32 * Math.exp(-tau * LK.update.k31) * Math.min(1, LK.update.k30 * tau) : 0;
       if (S.win === i) l += S.glow * LK.update.k33;
       if (S.tense > LK.update.k34 && i === under) {
@@ -503,7 +508,7 @@ export class WheelView {
       P.translate(0, -f.c);
       P.scale(f.s * (1 + won));
       P.translate(-f.cx, -f.cy);
-      drawRig(P, rigOf(p), tau, 1, t + i * LK.update.k55, this.opts.night);
+      drawRig(P, rigOf(p), tau, 1, t + i * LK.update.k55);
       P.restore();
       P.restore();
     }
@@ -566,10 +571,12 @@ export class WheelView {
     C.save();
     C.rotate(S.ptr);
     C.put(H.frame, 0, -LK.update.k90, 0, 1, 1, 0.5, 0);
-    const lag = S.ptr * LK.update.k95 + LK.update.k94 * Math.sin(t * LK.update.k93), ps = 1 + LK.update.k92 * Math.sin(t * 3) + LK.update.k91 * pb;
-    C.put(H.pruby, 0, 2, lag, ps, ps, 0.5, LK.update.k96);
+    // the night sapphire fills its frame's window: it turns with the frame, never lagging out of it
+    const lag = night ? 0 : S.ptr * LK.update.k95 + LK.update.k94 * Math.sin(t * LK.update.k93), ps = 1 + LK.update.k92 * Math.sin(t * 3) + LK.update.k91 * pb;
+    const gy = night ? N.gem.y : N.gem.dayY;
+    C.put(H.pruby, 0, gy, lag, ps, ps, 0.5, LK.update.k96);
     C.glowOn(LK.update.k97 + 0.5 * pb);
-    C.put(H.pruby, 0, 2, lag, ps, ps, 0.5, LK.update.k98);
+    C.put(H.pruby, 0, gy, lag, ps, ps, 0.5, LK.update.k98);
     C.glowOff();
     C.restore();
     C.put(H.mount, 0, -LK.update.k100, -S.ptr * LK.update.k99, 1);
@@ -687,9 +694,10 @@ export class WheelView {
 interface PrizeFit { c: number; s: number; cx: number; cy: number }
 /** One size for every prize: its longer side is `size` (× the sector's width share), never taller than the band between
  *  the numbers (at rest: a called number pops over it a moment) and the rim, never wider than the sector at its own inner edge; centred in that band (owner 2026-12-14). */
-function fitPrize(b: { x: number; y: number; w: number; h: number }, numH: number, g: Geo): PrizeFit {
+function fitPrize(b: { x: number; y: number; w: number; h: number }, numH: number, g: Geo, bare = false): PrizeFit {
   const F = wheelLook.geometry.prize;
-  const inner = g.numR + numH / 2 + F.gap, outer = RS - F.rim;
+  // a prize without a number («пусто») stands in the middle of the whole place a number and its prize take
+  const inner = bare ? g.numR - numH / 2 : g.numR + numH / 2 + F.gap, outer = RS - F.rim;
   const half = Math.tan(g.step / 2) * F.wide;
   let s = Math.min((F.size * g.iconK) / Math.max(b.w, b.h), (outer - inner) / b.h);
   const at = (k: number) => (inner + outer) / 2 - (b.h * k) / 2;
@@ -771,41 +779,6 @@ function numberPiece(l: { main: string; unit: string; unitFirst: boolean }, g: G
       c.fillStyle = hl;
       layer((s, x) => c.fillText(s, x, base));
       c.restore();
-    },
-  };
-}
-
-/** The night number: silver 3D glyphs (docs/ROOM-NIGHT.md §1.4) side by side on one baseline, one digit height (× and %
- *  at their share of it), fitted to the sector's width as the day number is; the biggest prize larger, a glow under it. */
-function glyphPiece(l: { main: string; unit: string; unitFirst: boolean }, g: Geo, top: boolean) {
-  const D = N.digits, u = N.unit;
-  const chars = [...(l.unitFirst ? l.unit + l.main : l.main + l.unit)] as (keyof typeof D.glyph)[];
-  const unitK = D.unit as Record<string, number>;
-  const size = (ch: keyof typeof D.glyph, h: number) => {
-    const f = tex(D.glyph[ch]).frame, gh = h * (unitK[ch] ?? 1);
-    return { w: (f.width / f.height) * gh, h: gh };
-  };
-  const widthAt = (h: number) => chars.reduce((sum, ch) => sum + size(ch, h).w, 0) + (chars.length - 1) * D.gap * h;
-  const room = (h: number) => (2 * ((g.numR - h / 2 - (NUM_POP * h) / 2) * Math.tan(g.step / 2) - g.numGap)) / (1 + NUM_POP);
-  let h = D.h * u * (top ? D.top : 1);
-  for (let i = 0; i < LK.for.k3 && widthAt(h) * LK.for.k2 > room(h); i++) h *= LK.for.k1;
-  const wOf = widthAt(h), glow = top ? D.glow.w * u : 0;
-  const w = Math.max(wOf + h * LK.for.k5 * 2, glow), hh = Math.max(h * (1 + LK.for.k5 * 2), glow);
-  return {
-    w, h: hh, ink: h,
-    draw(c: CanvasRenderingContext2D) {
-      if (top) {
-        c.globalAlpha = D.glow.alpha;
-        blit(c, D.glow.art, (w - glow) / 2, (hh - glow) / 2, glow, glow);
-        c.globalAlpha = 1;
-      }
-      let x = (w - wOf) / 2;
-      const base = (hh + h) / 2;
-      for (const ch of chars) {
-        const sz = size(ch, h);
-        blit(c, D.glyph[ch], x, base - sz.h, sz.w, sz.h);
-        x += sz.w + D.gap * h;
-      }
     },
   };
 }

@@ -13,7 +13,7 @@ import { initialQuality, setQuality, current as currentQuality } from "../core/q
 import { app, createApp, layers } from "../core/app";
 import { onFrame } from "../core/loop";
 import { acquire, initAssets } from "../core/assets";
-import { isRtl, pickLang, setLang, t as tr, currentLang } from "../services/i18n";
+import { isRtl, pickLang, setLang, t as tr, currentLang, num } from "../services/i18n";
 import { Sticker } from "../ui/pixi/sticker";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
 import { LampButton } from "../ui/pixi/lampButton";
@@ -32,6 +32,7 @@ import { Bubble } from "../ui/pixi/bubble";
 import { Scenery } from "../games/chest/scenery";
 import { VideoCard } from "../games/chest/card";
 import { WheelView } from "../games/wheel/view";
+import { ValueChip } from "../ui/pixi/chip";
 
 const params = new URLSearchParams(location.search);
 const W = Math.max(320, Math.min(560, Number(params.get("w")) || 390));
@@ -236,12 +237,22 @@ async function main(): Promise<void> {
   y = row(board, y, "Текст по ролям", roles.map((r) => label(`${r} ${tr("home.offerSub")}`, r, "white" as ColorName)), 8, roles.length * 24 + 40);
 
   // pictures
-  const pics = (["rd_green", "bt_on", "tk_body", "ch_box", "pt_tag", "ic_video", "fx_star"] as const).map((n) => {
+  const pics = (["rd_green", "bt_on", "bt_next", "cx_base", "tk_body", "ch_box", "pt_tag", "ic_video", "fx_star"] as const).map((n) => {
     const p = pic(n, 56);
     pressable(p, () => fx(p));
     return p;
   });
   y = row(board, y, "Картинки (жми — конфетти)", pics, 12, 80);
+  // the wallet chip grows with its number (ui/pixi/chip.ts): a short number keeps the design width
+  const chips = ["15", num(2000), num(999999), num(123456789)].map((v) => {
+    const c = new ValueChip({ h: 48, minW: 96, numL: 40, tone: { size: 19, sw: 3.5, depth: 3 } });
+    c.text = v;
+    const st = pic("rb_star", 34);
+    st.position.set(22, 24);
+    c.addChild(st);
+    return c;
+  });
+  y = row(board, y, "Кошелёк: капсула растёт с числом (до 150, дальше число мельче)", chips, 10, 70);
   // every prize look the catalogue gives (list icon per prize), and the sector glasses
   const prizes = [{ videos: 1 }, { videos: 5 }, { videos: 10 }, { tries: 1 }, { tries: 3 }, { discount: 20 }, { discount: 50 }, { stars: 5 }, { stars: 100 }, {}].map(prizeOf);
   y = row(board, y, "Призы: " + prizes.map((p) => `${p.kind} ${p.n}`).join(" · "), prizes.map((p) => pic(iconOf(p), 44)), 10, 60);

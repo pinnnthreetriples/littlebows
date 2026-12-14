@@ -11,17 +11,19 @@ export const homeLook = {
     dome: { delay: 1.2, rest: 2.4, each: 0.05, lift: 2 },
   },
   top: {
-    avStar: { x: 13, y: 14 },
-    avHit: { x: -20, y: -20, w: 40, h: 40 },
+    avStar: { x: 18, y: 18 },
+    avHit: { x: -25, y: -25, w: 50, h: 50 },
     burnStroke: 1.5,
     stars: {
-      star: { x: 22, y: 24 }, num: { x: 62, y: 24 },
+      /** the number's place starts at numL (it grows with the number: ui/pixi/chip.ts) */
+      star: { x: 22, y: 24 }, numL: 40,
       /** the burn timer hangs at x and (bar height + dropY) */
       burn: { x: 43, dropY: -10 },
       hit: { x: 0, y: 0, w: 96, h: 48 },
     },
     tries: {
-      tkStar: { x: -7, y: -8 }, ticket: { x: 30, y: 24 }, num: { x: 68, y: 24 },
+      /** the number's place: from numL to `trail` before the chip's right end (the plus stands there) */
+      tkStar: { x: -7, y: -8 }, ticket: { x: 30, y: 24 }, numL: 54, trail: 29,
       plus: { x: 102, y: 24 },
       /** the ticket floats around this y (24 - 1) */
       ticketY: 23,
@@ -38,11 +40,19 @@ export const homeLook = {
     band: { w: 40, h: 90, alpha: 0.5 },
   },
   offer: {
-    arrowStroke: 3,
     /** the watch button hops down by this at the start of each second */
     btnHop: 1.5,
     btnY: -17,
-    arrowX: 1.5, arrowSwing: 1.5,
+  },
+  /** the discount plate's right side and its text (owner 2026-12-14: room for the words, one left edge for both lines):
+   *  the arrow button at the right end (it nudges toward the offer); the clock in a dark pill of its own just left of it,
+   *  the stopwatch over the pill's left end; the two lines from `textX`, ending `textGap` before the stopwatch */
+  offerPlate: {
+    textX: 58, l1Y: 21, l2Y: 39, textGap: 5,
+    chev: { size: 36, inset: 23, nudge: 1.5, period: 1.6 },
+    pill: { w: 88, wNarrow: 76, h: 24, gap: 5, padL: 20, padR: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
+    watch: { size: 27, over: 4 },
+    time: { size: 12.5, sw: 2.4, depth: 1.5 },
   },
   games: {
     badge: {
@@ -53,9 +63,9 @@ export const homeLook = {
   },
   /** layout numbers of the home composition (the computed expressions stay in the scene) */
   layout: {
-    barMidY: 24, avX: 20, avW: 40,
+    barMidY: 24, avX: 25, avW: 50,
     ticker: { midY: 18, lampX: 3 },
-    offer: { tag: { x: 30, y: 8 }, l1: { x: 60, y: 21 }, l2: { x: 61, y: 38 } },
+    offer: { tag: { x: 30, y: 8 } },
     haloRef: 390, haloK: 1.3,
     burstSize: 1040,
   },
@@ -101,10 +111,6 @@ export const homeLook = {
   },
   /** the prize lands */
   prize: {
-    glow: { to: 0.55, duration: 0.5 },
-    dim: { to: 0.45, duration: 0.6 },
-    pop: { to: 0.14, duration: 0.2, ease: "back.out(3)" },
-    waitMiss: 0.7, waitWin: 0.75,
     wheelDim: { duration: 0.5, delay: 0.2 },
     underOut: { duration: 0.5, delay: 0.3 },
     back: 0.4,
@@ -112,7 +118,8 @@ export const homeLook = {
   dome: {
     shine: { w: 26, h: 70, alpha: 0.6 },
     hit: { x: -48, y: -48, w: 96, h: 96 },
-    cap: { icon: { x: 24, y: 18 }, num: { x: 62, y: 18 }, trisX: -100 },
+    /** the game's wallet: two chips (ui/pixi/chip.ts) right-aligned, `gap` apart; the icon's place, where the number's starts */
+    cap: { icon: { x: 24, y: 18 }, numL: 44, gap: 8 },
   },
   // ---- numbers that were inside expressions of the scene (second pass) ----
   /** the game card picture baked once per size: corner radius, the focus of the cover crop, the dark band under the name */
@@ -123,11 +130,10 @@ export const homeLook = {
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 468 hero box, the 390 x 700 game stage */
   comp: {
     homeK: 0.434, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
-    bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 34, chipGap: 6, gap: 12,
+    bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, chipGap: 6, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26, badgeOut: 6, badgeUp: 6,
-    offerTitleSlack: 200, chevMinW: 346, chevInset: 26, offerMidY: 30, offerNarrowW: 320, timeFitNarrow: 74,
-    timeFit: 96, timeEdgeChev: 46, timeEdge: 14, timeW: 92, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
+    chevMinW: 300, offerMidY: 30, offerNarrowW: 320, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
     refMidX: 195, wheelX: 195, wheelY: 278, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.74, minPx: 9,
     ribbonW: 362, ribbonDrop: 18, doorX: 43.5, doorY: 396, doorSize: 15, badgeX: 250, badgeDx: 68, badgeY: 404,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
@@ -143,35 +149,29 @@ export const homeLook = {
   offerBar: {
     leftStart: 86381, w: 358, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30, pct: 50,
     /** the title keeps this far from the stopwatch; the line under it is a small white sticker (owner 2026-12-14) */
-    titleSize: 15, titleGap: 6, sub: { size: 10.5, sw: 2.4, depth: 1.5, track: 0.3 }, caseSize: 30, btnSize: 12, handAnchorY: 0.86, timeSize: 13, timeSw: 2.5,
-    chevSize: 30, arrowH: 6, tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
-    hopFrac: 0.12, arrowPeriod: 1.6, pressScale: 0.98,
+    titleSize: 15, sub: { size: 10.5, sw: 2.4, depth: 1.5, track: 0.3 }, btnSize: 12, handAnchorY: 0.86,
+    tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
+    hopFrac: 0.12, pressScale: 0.98,
   },
   /** the burn timer under the stars chip: the start time, the flame, the sway */
   burn: {
     hours: 71, hourSecs: 3600, minutes: 59, seconds: 53, fontSize: 10.5, padW: 16, h: 17, flameSize: 11,
     flameInset: 9, flameY: 6, textInset: 15, swayS: 3.2, flameBase: 0.99, flameAmp: 0.07, flameSquash: 0.06,
   },
-  /** the wheel's tick haptic fires above this speed */
-  wheelFx: {
-    tickSpeed: 0.15,
-  },
   /** idle life: rays, the halo breath, the ribbon sway, the vignette, the dome fade */
   life2: {
     ray1Alpha: 0.55, ray2Alpha: 0.3, haloDip: 0.28, haloPeriod: 3.6, doorVisible: 0.99, ribbonDeg: 1.4,
     minAlpha: 0.01, rays1S: 40, rays2S: 64, vigTense: 0.85, domeFade: 0.3, domeHideAt: 0.3,
   },
-  /** the avatar's turning gold ring */
-  ring: {
-    segs: 24, r: 20, overlap: 0.02, turnS: 6,
-  },
   /** the avatar photo place baked once: a silhouette (head and body) */
   photo: {
-    size: 34, mid: 17, headY: 14, headR: 6.5, bodyY: 28, bodyRx: 11, bodyRy: 7,
+    size: 36, mid: 18, headY: 15, headR: 7, bodyY: 30.5, bodyRx: 12, bodyRy: 8,
   },
+  /** the avatar: the round button's frame (cx_base) as tall as the wallet chips, the silhouette's strength on its glass */
+  avatar: { size: 50, figureAlpha: 0.92 },
   /** the little star badge on the avatar */
   avatarStar: {
-    size: 18, swingS: 3.6, swingDeg: 9, scaleBase: 1.02, scaleAmp: 0.06,
+    size: 20, swingS: 3.6, swingDeg: 9, scaleBase: 1.02, scaleAmp: 0.06,
   },
   /** the stars chip: size, the star and its swing */
   starsChip: {
@@ -228,14 +228,6 @@ export const homeLook = {
   /** the screen shake of the wheel: amplitude and frequency per axis */
   shake: {
     ampX: 7, freqX: 83, ampY: 5, freqY: 67, phaseY: 1.3,
-  },
-  /** sparks during the spin: the rim second tick, the turbo stage, positions */
-  spinFx: {
-    secondLift: 480, secondCount: 8, stageInset: 20, stageCount: 8, stageSpeed: 1.2,
-  },
-  /** sparks when the prize lands */
-  prizeFx: {
-    sparkCount: 14, sparkSpeed: 1.5,
   },
   /** below the fold (old shell/scales.js, home/scales.css): the two scale cards, the page's scroll */
   more: {

@@ -1,7 +1,8 @@
 // THE SECRET ROOM: the night wheel (its own pictures, wheelLook.night; docs/ROOM-NIGHT.md) on its stand under the
 // night sky with the podium, clouds drifting over the floor, the «СЕКРЕТНАЯ КОМНАТА» title over the crown (owner
-// 2026-12-14). It plays like the game: grab the rim and throw it (a hand shows how), and while it spins the lamp says
-// «УДАЧИ!», then ЖМИ! → ЕЩЁ! → ДАВАЙ! while taps pump the turbo. One key = one spin; the prize is stars. It is reached through the door on the home (HomeDoor below): the door flies to the centre, its leaves open
+// 2026-12-14). It is the game's wheel in the night's rim, hub, pointer and stand, and it plays exactly as the game does
+// (games/wheel/round.ts): grab the rim and throw it (a hand shows how), the lamp says «УДАЧИ!», then ЖМИ! → ЕЩЁ! →
+// ДАВАЙ! while taps pump the turbo to its salute. One key = one spin; the prize is stars. It is reached through the door on the home (HomeDoor below): the door flies to the centre, its leaves open
 // and a passage of light carries the player in; the room starts under that light and lets it go.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
@@ -22,6 +23,7 @@ import { portalLook } from "../design/parts/portal";
 import { backHome, roomSide, type DoorSpot } from "../fx/portal";
 import { Emitter, sparks } from "../fx/particles";
 import { capsule } from "../ui/pixi/frames";
+import { ValueChip, rowRight } from "../ui/pixi/chip";
 import { pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
@@ -30,7 +32,9 @@ import { getRoom, getWallet, onWallet, roomSpin } from "../services/game";
 import { ApiError } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
-import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
+import { settleBack, type Spin } from "../games/wheel/spin";
+import { land, startSpin, take, tickFast, wireTurbo } from "../games/wheel/round";
+import { wheelLook } from "../design/parts/wheel";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
 import { Grab, SwipeHint, TapHint, backArrow } from "../games/wheel/play";
@@ -53,8 +57,8 @@ class Room implements Scene {
   private ui = new Container({ label: "roomUI" });
   private backBtn = backArrow(() => back());
   private hud = new Container({ label: "hud" });
-  private keysN!: Sticker;
-  private starsN!: Sticker;
+  private keysN!: ValueChip;
+  private starsN!: ValueChip;
   private title!: Sticker;
   private turbo = new TurboFx();
   private grab!: Grab;
@@ -89,26 +93,26 @@ class Room implements Scene {
       this.clouds.push(c);
     }
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
-    this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => sp > R.spin.tickMin && haptic("tick") });
+    this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
     this.swipeHint = new SwipeHint(true, true, this.wheel.ro);
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.wheel.root.addChild(this.swipeHint);
     // the wallet: keys and stars
     const Hd = R.hud;
+    // two chips that grow with their numbers (ui/pixi/chip.ts), ending where the stars chip of its design width ends
     const mkCap = (art: "nt_key" | "nw_star_big", w: number) => {
-      const c = new Container();
+      const n = new ValueChip({ h: Hd.h, minW: Hd.w, numL: Hd.numL, tone: { ...Hd.num } });
       const ic = pic(art, w);
       ic.position.set(Hd.iconX, Hd.cy);
-      const n = new Sticker({ text: "0", style: "gold", tone: { ...Hd.num } });
-      n.position.set(Hd.numX, Hd.cy);
-      c.addChild(capsule(Hd.w, Hd.h), ic, n);
-      return { c, n };
+      n.addChild(ic);
+      return n;
     };
-    const a = mkCap("nt_key", Hd.keyIcon), b = mkCap("nw_star_big", Hd.starIcon);
-    this.keysN = a.n;
-    this.starsN = b.n;
-    a.c.x = -Hd.gap;
-    this.hud.addChild(a.c, b.c);
+    this.keysN = mkCap("nt_key", Hd.keyIcon);
+    this.starsN = mkCap("nw_star_big", Hd.starIcon);
+    const row = () => rowRight([this.keysN, this.starsN], Hd.chipGap, Hd.w);
+    this.keysN.onResize = this.starsN.onResize = row;
+    row();
+    this.hud.addChild(this.keysN, this.starsN);
     // a finger on the wheel: the pad under the UI takes it (the dome, the wallet and the arrow sit above)
     this.grabPad.eventMode = "static";
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
@@ -118,9 +122,11 @@ class Room implements Scene {
       onTouch: () => this.swipeHint.seen(performance.now() / 1000),
     });
     this.grabPad.on("pointerdown", (e) => {
-      // during the cruise a tap anywhere pumps the turbo (the prize is decided already)
+      // during the cruise a tap anywhere pumps the turbo (the prize is decided already); else a press on the wheel
+      // springs it (lighter when the finger does not take it), as in the game
       if (this.spinCtl?.tap()) this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
-      else this.grab.down(e.global.x, e.global.y);
+      else if (this.grab.down(e.global.x, e.global.y)) this.wheel.press();
+      else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
     });
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
     this.grabPad.on("pointerup", () => this.grab.up());
@@ -130,7 +136,9 @@ class Room implements Scene {
     const B = R.bottom;
     this.title = new Sticker({ text: tr("room.title"), style: "gold", tone: { ...B.titleTone }, fit: B.titleFit, letters: true, hot: true });
     this.ui.addChild(this.grabPad, this.title, this.turbo.meter, this.tapHint, this.backBtn, this.hud);
-    this.root.addChild(this.sky, this.clouds[0], this.wheel.root, this.clouds[1], this.clouds[2], this.ui, this.turbo.screen, this.fx, this.front, this.winLayer);
+    // the turbo's salute as in the game: its sun of rays and fireworks behind the wheel, the screen's edges under the UI
+    this.root.addChild(this.sky, this.clouds[0], this.turbo.back, this.wheel.root, this.clouds[1], this.clouds[2], this.turbo.edges, this.ui, this.turbo.screen, this.fx, this.front, this.winLayer);
+    wireTurbo(this.turbo, this.wheel);
     this.stops.push(onLayout((l) => this.place(l)));
     this.place(layout());
     onWallet(() => this.sync());
@@ -221,6 +229,7 @@ class Room implements Scene {
     this.wheel.update(dt, t);
     // clouds drift
     this.clouds.forEach((c, i) => (c.pivot.x = R.clouds.swing * Math.sin((t / (R.clouds.period - i)) * Math.PI)));
+    this.turbo.place(this.wheel.root.x, this.wheel.root.y, this.wheel.ro * this.wheel.root.scale.x, W, this.L.height);
     this.turbo.update(S, t, dt, W / 2, this.L.height / 2, s);
     const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
     this.swipeHint.update(t, waiting);
@@ -241,7 +250,7 @@ class Room implements Scene {
     }
     this.busy = true;
     let again = false;
-    const s = this.st.s, F = R.fx, Sp = R.spin;
+    const s = this.st.s, Sp = R.spin;
     try {
       const r = await roomSpin();
       // a throw glided on while the server answered: the spin goes on from the speed it has now
@@ -249,44 +258,21 @@ class Room implements Scene {
       // the title, the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
       gsap.to([this.backBtn, this.title, this.hud], { alpha: 0, ...Sp.ui });
       this.backBtn.eventMode = "none";
-      this.turbo.luck();
-      this.tapHint.start(performance.now() / 1000);
-      let fired = false;
-      const sp = runSpin(this.wheel.S, this.wheel.g.n, r.index, {
-        onSecond: () => sparks(this.fx, this.wheel.root.x, this.wheel.root.y - F.secondLift * this.wheel.root.scale.y, F.secondCount, 1),
-        onPhase: (ph) => {
-                    if (ph === "cruise") this.turbo.show(true);
-          if (ph === "settle" && !fired) this.turbo.luck();
-          this.tapHint.cruise(ph === "cruise");
-        },
-        onTap: () => this.tapHint.tapped(performance.now() / 1000),
-        onStage: (st) => {
-          this.turbo.setStage(st);
-          const b = this.turbo.meter.getBounds();
-          sparks(this.fx, b.x + F.stageInset, b.y + b.height / 2, F.stageCount, F.stageSpeed);
-          sparks(this.fx, b.x + b.width - F.stageInset, b.y + b.height / 2, F.stageCount, F.stageSpeed);
-        },
-        onTurbo: () => {
-          fired = true;
-          this.tapHint.turboOn();
-          this.turbo.burst(this.fx, this.front, this.L.width, this.ui, this.st.x + (R.stage.w / 2) * s, this.st.y + R.turboY * s);
-        },
-      }, flick);
+      const sp = startSpin(this.wheel, this.turbo, this.tapHint, this.fx, this.front, {
+        hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y }),
+        burst: () => ({ x: this.st.x + (R.stage.w / 2) * s, y: this.st.y + R.turboY * s }),
+        width: () => this.L.width,
+        ui: this.ui,
+      }, r.index, flick);
       this.spinCtl = sp;
       await sp.done;
       this.spinCtl = null;
       const S = this.wheel.S;
-      S.win = r.index;
-      S.winT = performance.now() / 1000;
-      S.mode = "win";
-      S.lamps = "win";
-      gsap.to(S, Sp.glow);
-      gsap.to(S, Sp.dim);
-      await new Promise((res) => gsap.delayedCall(Sp.hold, res));
       const p = this.wheel.prizePoint(r.index), root = this.wheel.root;
       const sx = root.x + p.x * root.scale.x, sy = root.y + p.y * root.scale.y;
+      await land(this.wheel, r.index, r.prize, this.fx, { x: sx, y: sy });
       const st = this.st;
-      S.taken = true;
+      take(this.wheel, r.prize);
       this.turbo.show(false);
       const win = new WinWindow({ prize: r.prize, total: getWallet().stars, againCost: { keys: getWallet().keys } }, this.L.width, this.L.height, { x: (sx - st.x) / st.s, y: (sy - st.y) / st.s, s: (root.scale.x * this.wheel.g.iconK) / st.s });
       this.win = win;

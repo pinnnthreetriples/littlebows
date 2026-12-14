@@ -28,6 +28,7 @@ import { label, pic, pressable, type Label } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { blit } from "../ui/pixi/painter";
 import { Ribbon } from "../ui/pixi/ribbon";
+import { ValueChip, rowRight } from "../ui/pixi/chip";
 import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
 import { num, t as tr, time as hms } from "../services/i18n";
@@ -41,8 +42,8 @@ import { SpinDome } from "../games/wheel/dome";
 import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
-import { turboLook } from "../design/parts/turbo";
-import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
+import { settleBack, type Spin } from "../games/wheel/spin";
+import { land, startSpin, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
 import { openAlmost, openOffer, openRoomLure, openShop } from "../screens/sheets";
 import { go, ready } from "../core/nav";
@@ -136,8 +137,8 @@ class Home implements Scene {
   private gameUI = new Container({ label: "gameUI" });
   private dome = new SpinDome(() => void this.spin());
   private hud = new Container({ label: "hud" });
-  private hudTries!: Sticker;
-  private hudStars!: Sticker;
+  private hudTries!: ValueChip;
+  private hudStars!: ValueChip;
   private fx = new Emitter(true);
   private front = new Emitter(false);
   private turbo = new TurboFx();
@@ -154,8 +155,10 @@ class Home implements Scene {
   private backLayer = new Container({ label: "backLayer" });
   private win: WinWindow | null = null;
   // numbers
-  private starsNum!: Sticker;
-  private triesNum!: Sticker;
+  /** the top bar's wallet chips: they grow with their numbers, the row keeps its right end */
+  private starsNum!: ValueChip;
+  private triesNum!: ValueChip;
+  private topW = 0;
   private burnText!: Label;
   private offerTime!: Sticker;
   private mode: Mode = "home";
@@ -190,7 +193,7 @@ class Home implements Scene {
     this.built = true;
     this.more = new MoreCards();
     const sectors = getSectors();
-    this.wheel = new WheelView(sectors.map((s) => s.prize), { pedestal: 0, onTick: (sp) => sp > H.wheelFx.tickSpeed && haptic("tick") });
+    this.wheel = new WheelView(sectors.map((s) => s.prize), { pedestal: 0, onTick: (sp) => tickFast(sp) && haptic("tick") });
     this.wheelHolder.addChild(this.wheel.root);
     // turbo's hot light rides on the glass, under the rim
     this.wheel.root.addChildAt(this.turbo.streaks, 2); // over the stand (0) and the turning disc (1)
@@ -226,8 +229,7 @@ class Home implements Scene {
     // the turbo's salute: its sun of rays and fireworks behind the wheel; the wheel springs at its hit and when it cools
     this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
     this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
-    this.turbo.onHit = () => this.wheel.press(turboLook.salute.press);
-    this.turbo.onCool = () => this.wheel.press(turboLook.salute.cool.press);
+    wireTurbo(this.turbo, this.wheel);
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the dome and the wallet sit above it)
     this.grabPad.eventMode = "static";
@@ -271,23 +273,15 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ top bar
   private buildTop(): void {
-    // avatar: turning gold ring, photo (or silhouette), star badge
+    // avatar: the polished gold ring and glossy violet glass of the game's round buttons (the close and plus ones, owner
+    // 2026-12-14: as tall as the wallet chips), the player's silhouette on the glass, the star badge
     const av = new Container({ label: "avatar" });
-    const ringG = new Graphics();
-    const ringS = new Container();
-    for (let i = 0; i < H.ring.segs; i++) {
-      const a0 = (i / H.ring.segs) * Math.PI * 2, a1 = ((i + 1) / H.ring.segs) * Math.PI * 2;
-      const c = [palette.gold1, palette.gold9, palette.gold5, palette.orange5][i % 4];
-      ringG.moveTo(0, 0).arc(0, 0, H.ring.r, a0, a1 + H.ring.overlap).lineTo(0, 0).fill(c);
-    }
-    ringS.addChild(ringG);
-    // the photo place: a silhouette baked once (a mask would cost three extra draw calls every frame)
+    const frame = pic("cx_base", H.avatar.size);
+    // the silhouette baked once (a mask would cost three extra draw calls every frame), cut to the glass
     const ph = new Sprite(atlasPiece(H.photo.size, H.photo.size, (c) => {
       c.beginPath();
       c.arc(H.photo.mid, H.photo.mid, H.photo.mid, 0, Math.PI * 2);
       c.clip();
-      c.fillStyle = hex("violet9");
-      c.fillRect(0, 0, H.photo.size, H.photo.size);
       c.fillStyle = hex("violet2");
       c.beginPath();
       c.arc(H.photo.mid, H.photo.headY, H.photo.headR, 0, Math.PI * 2);
@@ -295,11 +289,11 @@ class Home implements Scene {
       c.fill();
     }));
     ph.anchor.set(0.5);
+    ph.alpha = H.avatar.figureAlpha;
     const star = pic("rb_star", H.avatarStar.size);
     star.position.set(H.top.avStar.x, H.top.avStar.y);
-    av.addChild(ringS, ph, star);
+    av.addChild(frame, ph, star);
     this.homeAnims.push({ el: av, fn: (t) => {
-      ringS.rotation = (t / H.ring.turnS) * Math.PI * 2;
       const u = Math.sin((t / H.avatarStar.swingS) * Math.PI * 2);
       star.rotation = (u * H.avatarStar.swingDeg * Math.PI) / 180;
       star.scale.set((H.avatarStar.size / star.texture.width) * (H.avatarStar.scaleBase + H.avatarStar.scaleAmp * u));
@@ -310,9 +304,10 @@ class Home implements Scene {
     av.label = "avatar";
     // stars chip
     const stars = new Container({ label: "starsChip" });
-    const sCap = capsule(H.starsChip.w, H.starsChip.h);
+    const chipTone = { size: H.chipNum.size, sw: H.chipNum.sw, depth: 3 };
+    this.starsNum = new ValueChip({ h: H.starsChip.h, minW: H.starsChip.w, numL: H.top.stars.numL, tone: chipTone });
+    const sCap = this.starsNum.cap;
     const sStar = pic("rb_star", H.starsChip.starSize);
-    this.starsNum = new Sticker({ text: "0", style: "gold", tone: { size: H.chipNum.size, sw: H.chipNum.sw, depth: 3 } });
     const burn = new Container({ label: "burn" });
     this.burnText = label("00:00:00", "small", "gold3", { family: "display", size: H.burn.fontSize });
     const bw = this.burnText.width + H.burn.padW;
@@ -323,9 +318,8 @@ class Home implements Scene {
     this.burnText.x = -bw / 2 + H.burn.textInset;
     burn.addChild(bg, flame, this.burnText);
     burn.pivot.set(0, -10);
-    stars.addChild(sCap, sStar, this.starsNum, burn);
+    stars.addChild(this.starsNum, sStar, burn);
     sStar.position.set(H.top.stars.star.x, H.top.stars.star.y);
-    this.starsNum.position.set(H.top.stars.num.x, H.top.stars.num.y);
     burn.position.set(H.top.stars.burn.x, H.starsChip.h + H.top.stars.burn.dropY);
     this.homeAnims.push({ el: stars, fn: (t) => {
       const u = Math.sin((t / H.starsChip.starS) * Math.PI * 2);
@@ -339,21 +333,21 @@ class Home implements Scene {
     pressable(stars, () => void openAlmost(getWallet().price), { hit: { ...H.top.stars.hit } });
     // tries chip
     const tries = new Container({ label: "triesChip" });
-    const tCap = capsule(H.triesChip.w, H.starsChip.h);
+    const plusR = H.triesChip.w - H.top.tries.plus.x;
+    this.triesNum = new ValueChip({ h: H.starsChip.h, minW: H.triesChip.w, numL: H.top.tries.numL, trail: H.top.tries.trail, tone: chipTone });
+    const tCap = this.triesNum.cap;
     const ticket = new Container();
     const tk = pic("tk_body", H.triesChip.ticketSize);
     const tkStar = pic("fx_star", H.triesChip.starSize);
     tkStar.position.set(H.top.tries.tkStar.x, H.top.tries.tkStar.y);
     ticket.addChild(tk, tkStar);
     ticket.position.set(H.top.tries.ticket.x, H.top.tries.ticket.y);
-    this.triesNum = new Sticker({ text: "0", style: "gold", tone: { size: H.chipNum.size, sw: H.chipNum.sw, depth: 3 } });
-    this.triesNum.position.set(H.top.tries.num.x, H.top.tries.num.y);
     const plus = new Container({ label: "plus" });
     const pg = pic("rd_green", H.triesChip.plusSize);
     const px = pic("tk_cross", H.triesChip.crossSize);
     plus.addChild(pg, px);
     plus.position.set(H.top.tries.plus.x, H.top.tries.plus.y);
-    tries.addChild(tCap, ticket, this.triesNum, plus);
+    tries.addChild(this.triesNum, ticket, plus);
     this.homeAnims.push({ el: tries, fn: (t) => {
       const u = Math.sin((t / H.triesChip.period) * Math.PI * 2);
       ticket.y = H.top.tries.ticketY + u;
@@ -366,12 +360,31 @@ class Home implements Scene {
       px.rotation = Math.PI / 4 + (k < H.triesChip.crossRest ? 0 : (Math.PI / 2) * gsap.parseEase("back.inOut(1.4)")((k - H.triesChip.crossRest) / H.triesChip.crossTurn));
     } });
     pressable(tries, () => this.openShop(), { hit: { ...H.top.tries.hit } });
+    // a longer number widens its chip: the plus keeps to the right end, the whole chip stays pressable, the row
+    // keeps its right end
+    const grow = (c: Container, chip: ValueChip, sh: () => Sheen | undefined) => () => {
+      c.hitArea = new Rectangle(0, 0, chip.w, H.starsChip.h);
+      sh()?.resize(chip.w, H.starsChip.h);
+      if (chip === this.triesNum) plus.x = chip.w - plusR;
+      this.placeChips();
+    };
     this.top.addChild(av, stars, tries);
+    const chipSheens: Sheen[] = [];
     for (const c of [sCap, tCap]) {
       const sh = new Sheen(c.width, H.starsChip.h, H.sheens.chipPeriod, H.sheens.chipDelay, H.sheens.chipAlpha);
       c.addChild(sh);
       this.sheens.push(sh);
+      chipSheens.push(sh);
     }
+    this.starsNum.onResize = grow(stars, this.starsNum, () => chipSheens[0]);
+    this.triesNum.onResize = grow(tries, this.triesNum, () => chipSheens[1]);
+  }
+
+  /** the top bar's chips from the right end of the column: tries, then stars */
+  private placeChips(): void {
+    const [, stars, tries] = this.top.children as Container[];
+    tries.x = this.topW - this.triesNum.w;
+    stars.x = tries.x - H.comp.chipGap - this.starsNum.w;
   }
 
   // ------------------------------------------------------------------ winners ticker
@@ -509,32 +522,33 @@ class Home implements Scene {
     tag.addChild(tagBody, ringP, pct);
     const l1 = new Sticker({ text: tr("home.offerTitle", { pct: H.offerBar.pct }), style: "gold", tone: { size: H.offerBar.titleSize, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true, layer: this.uiGlow });
     this.loops.push(shine(l1, { ...H.shine.offer }));
-    const l2 = new Sticker({ text: tr("home.offerSub").toUpperCase(), style: "name", tone: { ...H.offerBar.sub }, anchor: 0 });
+    // split into letters as the title is, so both lines start at the same ink edge
+    const l2 = new Sticker({ text: tr("home.offerSub").toUpperCase(), style: "name", tone: { ...H.offerBar.sub }, anchor: 0, letters: true });
+    const OP = H.offerPlate;
+    const pill = new Graphics();
     const watch = new Container({ label: "watch" });
-    const wc = pic("sw_case", H.offerBar.caseSize);
+    const wc = pic("sw_case", OP.watch.size);
     const wb = pic("sw_btn", H.offerBar.btnSize);
     wb.position.set(0, -H.offer.btnY);
     const wh = pic("sw_hand", 4, 0.5, H.offerBar.handAnchorY);
     wh.position.set(0, 2);
     watch.addChild(wb, wc, wh);
-    this.offerTime = new Sticker({ text: hms(this.offerLeft), style: "gold", tone: { size: H.offerBar.timeSize, sw: H.offerBar.timeSw, depth: 2 }, anchor: 0 });
+    this.offerTime = new Sticker({ text: hms(this.offerLeft), style: "gold", tone: { ...OP.time } });
     const chev = new Container({ label: "chev" });
-    const cb = pic("bt_on", H.offerBar.chevSize);
-    const arrow = new Graphics().moveTo(-4, -H.offerBar.arrowH).lineTo(3, 0).lineTo(-4, H.offerBar.arrowH).stroke({ color: palette.orange8, width: H.offer.arrowStroke, cap: "round", join: "round" });
-    chev.addChild(cb, arrow);
-    this.offer.addChild(cap, tag, l1, l2, watch, this.offerTime, chev);
+    chev.addChild(pic("bt_next", OP.chev.size));
+    this.offer.addChild(cap, tag, l1, l2, pill, this.offerTime, watch, chev);
     this.homeAnims.push({ el: this.offer, fn: (t) => {
       tag.rotation = ((H.offerBar.tagDeg * Math.PI) / 180) * Math.sin((t / H.offerBar.tagPeriod) * Math.PI * 2);
       pct.scale.set((H.offerBar.pctSize / pct.texture.width) * (H.offerBar.pctBase + H.offerBar.pctAmp * Math.sin((t / H.offerBar.pctPeriod) * Math.PI * 2)));
       wh.rotation = (Math.floor((t % 1) * H.offerBar.handSteps) / H.offerBar.handSteps) * Math.PI * 2;
       wb.y = H.offer.btnY + ((t % 1) < H.offerBar.hopFrac ? H.offer.btnHop : 0);
-      arrow.x = H.offer.arrowX + H.offer.arrowSwing * Math.sin((t / H.offerBar.arrowPeriod) * Math.PI * 2);
+      chev.pivot.x = -OP.chev.nudge * Math.sin((t / OP.chev.period) * Math.PI * 2);
     } });
     const sh = new Sheen(H.offerBar.w, 60, H.sheens.offerPeriod, H.sheens.offerDelay, H.sheens.offerAlpha);
     cap.addChild(sh);
     this.sheens.push(sh);
     pressable(this.offer, () => void openOffer({ seconds: this.offerLeft }), { scale: H.offerBar.pressScale });
-    (this.offer as Container & { parts?: unknown }).parts = { tag, l1, l2, watch, chev };
+    (this.offer as Container & { parts?: unknown }).parts = { tag, l1, l2, watch, chev, pill };
   }
 
   // ------------------------------------------------------------------ game cards
@@ -581,20 +595,19 @@ class Home implements Scene {
     this.gameAnims.push((t) => this.dome.update(t));
     // wallet capsules (top right)
     const mkCap = (art: "tk_body" | "rb_star", w: number) => {
-      const c = new Container();
-      const cp = capsule(H.walletCap.w, H.walletCap.h);
+      const n = new ValueChip({ h: H.walletCap.h, minW: H.walletCap.w, numL: H.dome.cap.numL, tone: { size: H.walletCap.numSize, sw: 3, depth: 2 } });
       const ic = pic(art, w);
       ic.position.set(H.dome.cap.icon.x, H.dome.cap.icon.y);
-      const n = new Sticker({ text: "0", style: "gold", tone: { size: H.walletCap.numSize, sw: 3, depth: 2 } });
-      n.position.set(H.dome.cap.num.x, H.dome.cap.num.y);
-      c.addChild(cp, ic, n);
-      return { c, n, ic };
+      n.addChild(ic);
+      return { c: n, n, ic };
     };
     const a = mkCap("tk_body", H.walletCap.ticketIcon), b = mkCap("rb_star", H.walletCap.starIcon);
     this.hudTries = a.n;
     this.hudStars = b.n;
-    b.c.y = 0;
-    a.c.x = H.dome.cap.trisX;
+    // the two chips end where the stars chip of its design width ends: a longer number grows them to the left
+    const row = () => rowRight([a.c, b.c], H.dome.cap.gap, H.walletCap.w);
+    a.n.onResize = b.n.onResize = row;
+    row();
     this.hud.addChild(a.c, b.c);
     this.gameAnims.push((t) => {
       const u = Math.sin((t / H.walletCap.period) * Math.PI * 2);
@@ -626,8 +639,9 @@ class Home implements Scene {
     const avS = W < H.comp.narrowW ? H.comp.avNarrow / H.layout.avW : 1;
     av.scale.set(avS);
     av.position.set(H.layout.avX * avS, H.layout.barMidY);
-    tries.position.set(colW - H.triesChip.w, 0);
-    stars.position.set(colW - H.triesChip.w - H.comp.chipGap - H.starsChip.w, 0);
+    this.topW = colW;
+    tries.y = stars.y = 0;
+    this.placeChips();
     // ticker
     let y = top + H.starsChip.h + H.comp.gap;
     this.tick.visible = !compact && !land;
@@ -663,22 +677,23 @@ class Home implements Scene {
     const oy = gy - H.comp.cardGap - 60;
     const ow = sideW;
     this.offer.position.set(sideX, oy);
-    const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Sticker; watch: Container; chev: Container } }).parts;
+    const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Sticker; watch: Container; chev: Container; pill: Graphics } }).parts;
     (this.offer.children[0] as ReturnType<typeof capsule>).resize(ow, 60);
+    const OP = H.offerPlate, mid = H.comp.offerMidY, P = OP.pill;
     op.tag.position.set(H.layout.offer.tag.x, H.layout.offer.tag.y);
-    op.l1.position.set(H.layout.offer.l1.x, H.layout.offer.l1.y);
-    op.l2.position.set(H.layout.offer.l2.x, H.layout.offer.l2.y);
-    // the clock keeps to the bar's right end: after the chevron, or at the edge when the bar is too narrow for it
+    op.l1.position.set(OP.textX, OP.l1Y);
+    op.l2.position.set(OP.textX, OP.l2Y);
+    // right to left: the arrow button, the clock's pill, the stopwatch over its left end, then the words get the rest
     op.chev.visible = ow >= H.comp.chevMinW;
-    op.chev.position.set(ow - H.comp.chevInset, H.comp.offerMidY);
-    this.offerTime.setFit(ow < H.comp.offerNarrowW ? H.comp.timeFitNarrow : H.comp.timeFit);
-    const tRight = op.chev.visible ? ow - H.comp.timeEdgeChev : ow - H.comp.timeEdge;
-    // the clock is drawn from its left edge: place it by its width so its right end stays put
-    this.offerTime.position.set(tRight - (ow < H.comp.offerNarrowW ? H.comp.timeFitNarrow : H.comp.timeW), H.comp.offerMidY);
-    op.watch.position.set(this.offerTime.x - 16, H.comp.offerMidY);
-    // the title and the line under it end before the stopwatch (the «%» used to slip under it)
-    const textRoom = op.watch.x - H.offerBar.caseSize / 2 - H.offerBar.titleGap - H.layout.offer.l1.x;
-    op.l1.setFit(Math.min(ow - H.comp.offerTitleSlack, textRoom));
+    op.chev.position.set(ow - OP.chev.inset, mid);
+    const pw = ow < H.comp.offerNarrowW ? P.wNarrow : P.w;
+    const pr = op.chev.visible ? ow - OP.chev.inset - OP.chev.size / 2 - P.gap : ow - P.edge;
+    op.pill.clear().roundRect(pr - pw, mid - P.h / 2, pw, P.h, P.h / 2).fill({ color: palette[P.fill], alpha: P.alpha }).stroke({ color: palette[P.stroke], width: P.strokeW });
+    this.offerTime.setFit(pw - P.padL - P.padR);
+    this.offerTime.position.set(pr - pw + P.padL + (pw - P.padL - P.padR) / 2, mid);
+    op.watch.position.set(pr - pw + OP.watch.over, mid);
+    const textRoom = op.watch.x - OP.watch.size / 2 - OP.textGap - OP.textX;
+    op.l1.setFit(textRoom);
     op.l2.setFit(textRoom);
     // below the fold: the two scale cards start where the first screen ends (the window less 34 px)
     const appBottom = bottom + H.comp.bottomInset;
@@ -747,9 +762,10 @@ class Home implements Scene {
   // ------------------------------------------------------------------ numbers
   private syncNumbers(bump: boolean): void {
     const w = getWallet();
-    const setN = (s: Sticker, v: string) => {
-      if (s.text === v) return;
-      s.text = v;
+    const setN = (c: Sticker | ValueChip, v: string) => {
+      if (c.text === v) return;
+      c.text = v;
+      const s = c instanceof ValueChip ? c.num : c;
       if (bump) gsap.fromTo(s.scale, { x: H.bump.from, y: H.bump.from }, { x: H.bump.to, y: H.bump.to, duration: time.xlong1, ease: ease.spring });
     };
     setN(this.starsNum, num(w.stars));
@@ -1127,33 +1143,12 @@ class Home implements Scene {
       const gs = this.stageFit.s;
       this.root.eventMode = "static";
       this.root.hitArea = new Rectangle(0, 0, this.L.width, this.L.height);
-      let fired = false;
-      // the lamp under the wheel says «УДАЧИ!» while it launches (old spin.js)
-      this.turbo.luck();
-      this.tapHint.start(performance.now() / 1000);
-      const sp = runSpin(this.wheel.S, this.wheel.g.n, r.index, {
-        onSecond: () => {
-          const p = { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y };
-          sparks(this.fx, p.x, p.y - H.spinFx.secondLift * this.wheel.root.scale.y, H.spinFx.secondCount, 1);
-        },
-        onPhase: (ph) => {
-                    if (ph === "cruise") this.turbo.show(true);
-          if (ph === "settle" && !fired) this.turbo.luck();
-          this.tapHint.cruise(ph === "cruise");
-        },
-        onTap: () => this.tapHint.tapped(performance.now() / 1000),
-        onStage: (st) => {
-          this.turbo.setStage(st);
-          const b = this.turbo.meter.getBounds();
-          sparks(this.fx, b.x + H.spinFx.stageInset, b.y + b.height / 2, H.spinFx.stageCount, H.spinFx.stageSpeed);
-          sparks(this.fx, b.x + b.width - H.spinFx.stageInset, b.y + b.height / 2, H.spinFx.stageCount, H.spinFx.stageSpeed);
-        },
-        onTurbo: () => {
-          fired = true;
-          this.tapHint.turboOn();
-          this.turbo.burst(this.fx, this.front, this.L.width, this.gameUI, this.stageFit.x + H.comp.stageMidX * gs, this.stageFit.y + H.comp.turboBurstY * gs);
-        },
-      }, flick);
+      const sp = startSpin(this.wheel, this.turbo, this.tapHint, this.fx, this.front, {
+        hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y }),
+        burst: () => ({ x: this.stageFit.x + H.comp.stageMidX * gs, y: this.stageFit.y + H.comp.turboBurstY * gs }),
+        width: () => this.L.width,
+        ui: this.gameUI,
+      }, r.index, flick);
       this.spinCtl = sp;
       await sp.done;
       this.spinCtl = null;
@@ -1188,22 +1183,7 @@ class Home implements Scene {
   }
 
   private async landed(index: number, r: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
-    const S = this.wheel.S;
-    const now = performance.now() / 1000;
-    S.win = index;
-    S.winT = now;
-    const miss = r.prize.kind === "empty";
-    S.mode = miss ? "idle" : "win";
-    S.lamps = miss ? "idle" : "win";
-    const P = H.prize;
-    gsap.to(S, { glow: P.glow.to, duration: P.glow.duration, ease: ease.out });
-    gsap.to(S, { dim: P.dim.to, duration: P.dim.duration, ease: ease.wave });
-    if (!miss) {
-      gsap.fromTo(S, { pop: 0 }, { pop: P.pop.to, duration: P.pop.duration, ease: P.pop.ease });
-      const pp = this.prizeScreen(index);
-      sparks(this.fx, pp.x, pp.y, H.prizeFx.sparkCount, H.prizeFx.sparkSpeed);
-    }
-    await new Promise((res) => gsap.delayedCall(miss ? P.waitMiss : P.waitWin, res));
+    await land(this.wheel, index, r.prize, this.fx, this.prizeScreen(index));
     await this.showWin(index, r);
   }
 
@@ -1222,7 +1202,7 @@ class Home implements Scene {
     const from = { x: (pp.x - s.x) / s.s, y: (pp.y - s.y) / s.s, s: (this.wheel.root.scale.x * this.wheel.g.iconK) / s.s };
     const w = getWallet();
     await acquire("win", "wheelGame");
-    this.wheel.S.taken = true;
+    take(this.wheel, p);
     // the window opens: the «УДАЧИ!» lamp goes
     this.turbo.show(false);
     const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r?.play ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined, againCost: nextSpin() === "stars" ? { stars: w.price, balance: w.stars } : undefined }, this.L.width, this.L.height, from);

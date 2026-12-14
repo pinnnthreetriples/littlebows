@@ -30,14 +30,21 @@ export const wheelLook = {
      *  the gap under the rim, the share of the sector's width it may take, the passes of the width fit */
     prize: { size: 160, gap: 6, rim: 10, wide: 0.86, passes: 4 },
     swFrac: 577 / 1100,
-    wedgeMax: 420,
-    wedgeK: 240,
   },
   view: {
     haloSize: 340,
     haloAlpha: 0.42,
     haloSpin: 0.52,
     bulbSize: 78,
+    /** the idle light: two lights the shape of a cell (its own silhouette), opposite each other, that hop from cell to
+     *  cell: each step `period` s, the first `slide` of it gliding to the next cell, then resting on it (the cell is
+     *  called as it arrives). Baked at `res` of the cell's size; colour across the cell (offset, colour, alpha) and
+     *  alpha out from the hub (share of the glass radius, alpha); the two lights' strength. */
+    cellBeam: {
+      res: 0.35, hop: { period: 1.6, slide: 0.35 }, alpha: [0.34, 0.24] as readonly [number, number],
+      across: [[0, "gold1", 0.2], [0.5, "white", 1], [1, "gold1", 0.2]] as readonly (readonly [number, "gold1" | "white", number])[],
+      along: [[0, 0], [0.34, 0], [0.6, 1], [0.9, 1], [1, 0.25]] as readonly (readonly [number, number])[],
+    },
     /** the tension beam under the pointer: top-left corner and size */
     beam: { x: -110, y: -504, w: 220, h: 430 },
     beamAlpha: 0.7,
@@ -78,17 +85,8 @@ export const wheelLook = {
    *  420; `unit` turns them into the wheel's (RS 410), so every number below is copied from the table as it is. */
   night: {
     unit: 410 / 420,
-    /** the disc's ground under the glass, and the sector pictures in the slots of the day ones (catalog.sectorArt) */
-    ground: "night5",
-    sectors: ["nw_sector_rose", "nw_sector_teal", "nw_sector_amber", "nw_sector_violet", "nw_sector_emerald", "nw_sector_indigo"],
-    /** a gold edge between the sectors, from the hub out to the glass's edge, its picture stretched to this width */
-    divider: { art: "nw_divider", w: 30.6, from: 26, to: 410 },
-    /** one constellation per sector, in turn a, b, dust, over the glass (turning with it): place in the sector, width;
-     *  each twinkles between the alphas with its own period (spread over the range by `spread`), the dust also breathes in size */
-    stars: {
-      art: ["nw_const_a", "nw_const_b", "nw_dust"], at: [[-20, -353], [20, -353], [-20, -353]], w: 150,
-      alpha: [0.2, 1], period: [1.1, 2.8], spread: 0.618, dust: { amp: 0.1, faster: 1.6 },
-    },
+    /** the cells, numbers, prizes and lights are the day wheel's (owner 2026-12-14): only the rim, lamps, hub, pointer and
+     *  stand are the night's */
     /** the whole ring with its 30 sockets, one straight up; it turns with the wheel. Its outer radius. */
     rim: { art: "nw_rim", w: 945.3, outer: 470 },
     /** the lamps sit in the sockets (k · 12° from the top, not between them as on the day rim), with a soft halo that
@@ -98,17 +96,14 @@ export const wheelLook = {
      *  put four times on its radius (hub units), at 45° + k · 90°, its open side to the centre */
     hubParts: {
       sun: ["nw_hub_sun", 252], ring: ["nw_hub_ring", 196], ruby: ["nw_hub_gem", 136], prong: ["nw_hub_prong", 50],
-      crown: ["nw_pointer_crown", 44], frame: ["nw_pointer_frame", 104], pruby: ["nw_pointer_gem", 68], mount: ["nw_pointer_mount", 98],
+      crown: ["nw_pointer_crown", 44], frame: ["nw_pointer_frame", 104], pruby: ["nw_pointer_gem", 75], mount: ["nw_pointer_mount", 98],
     },
     prong: { r: 84, count: 4 },
     /** the pointer's pivot (night units: its parts stand where the day ones do around it) */
     pointerY: -484,
-    /** the numbers are silver 3D glyphs (the owner's pick of four): one digit height, glyphs pulled together by `gap`
-     *  of it; × and % at their share of it; the biggest prize larger, with a soft glow under it */
-    digits: {
-      glyph: { "0": "nw_g_0", "1": "nw_g_1", "2": "nw_g_2", "3": "nw_g_3", "4": "nw_g_4", "5": "nw_g_5", "6": "nw_g_6", "7": "nw_g_7", "8": "nw_g_8", "9": "nw_g_9", "×": "nw_g_x", "%": "nw_g_pct" },
-      h: 108, gap: -0.05, unit: { "×": 0.62, "%": 0.92 }, top: 1.18, glow: { art: "nw_bulb_halo", w: 250, alpha: 0.5 },
-    },
+    /** the sapphire fills the frame's window (x 66–334, y 66–465 of its 397 × 555) a little over its edge, so the
+     *  frame's painted night never shows under it: its pivot point's place (the day ruby's: dayY), and it turns with the frame (no lag) */
+    gem: { y: 21, dayY: 2 },
   },
   draw: {
     if: {
@@ -126,8 +121,6 @@ export const wheelLook = {
       k4: 0.04, // c.globalAlpha = 0.04;
       k5: 0.012, // c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - 0.012, -Math.PI / 2 + g.
       k6: 0.012, // c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - 0.012, -Math.PI / 2 + g.
-      k7: 0.2, // for (const a of [0.3, 0.2]) {
-      k8: 0.3, // for (const a of [0.3, 0.2]) {
       k9: 34, // const rh = RO + 34;
       k10: 0.875, // this.rim.texture = bakeCanvas(rh * 2, res * 0.875, (c) => {
       k11: 84, // const shade = c.createRadialGradient(0, 0, RO - 84, 0, 0, RO + 16);
@@ -184,10 +177,7 @@ export const wheelLook = {
       k23: 2.2, // const gsp = 0.0084 * 2.2 * (Math.sign(S.omega) || 1);
       k24: 0.0084, // const gsp = 0.0084 * 2.2 * (Math.sign(S.omega) || 1);
       k25: 0.45, // s.alpha = Math.min(1, gf - i) * (0.45 / (i + 1));
-      k26: 0.42, // const beamA = [t * 0.42, t * 0.42 + Math.PI];
-      k27: 0.42, // const beamA = [t * 0.42, t * 0.42 + Math.PI];
       k28: 99, // let tau = 99;
-      k29: 0.42, // if (idle) for (const b of beamA) tau = Math.min(tau, mod(b - ang, Math.P
       k30: 12, // let l = idle ? 0.3 * Math.exp(-tau * 2.2) * Math.min(1, 12 * tau) : 0;
       k31: 2.2, // let l = idle ? 0.3 * Math.exp(-tau * 2.2) * Math.min(1, 12 * tau) : 0;
       k32: 0.3, // let l = idle ? 0.3 * Math.exp(-tau * 2.2) * Math.min(1, 12 * tau) : 0;

@@ -18,7 +18,7 @@ export const SEG = G.seg;
 const LAYOUT = G.layout;
 
 export interface Geo {
-  n: number; step: number; flat: boolean; wide: number; iconK: number; iconR: number; numR: number; numGap: number; sw: number; wedgeW: number;
+  n: number; step: number; flat: boolean; wide: number; iconK: number; iconR: number; numR: number; numGap: number; sw: number;
 }
 export function geometry(n: number): Geo {
   const step = (Math.PI * 2) / n;
@@ -29,7 +29,6 @@ export function geometry(n: number): Geo {
     n, step, flat: n >= G.flatFrom, wide, iconK, iconR, numR,
     numGap: G.numGap * Math.min(1, wide),
     sw: (RS * G.swFrac * Math.tan(Math.PI / n)) / Math.tan(Math.PI / LK.geometry.k3),
-    wedgeW: Math.round(Math.min(G.wedgeMax, G.wedgeK * wide)),
   };
 }
 export const NUM_POP = G.numPop;

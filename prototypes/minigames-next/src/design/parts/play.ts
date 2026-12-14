@@ -65,6 +65,17 @@ export const playLook = {
   },
   /** the idle hint with a mouse: the poking hand on the spin control (fingertip offset from its centre, stage units) */
   poke: { dome: { x: 8, y: 10 }, scale: 1 },
+  /** one spin, the same in the game and the secret room (games/wheel/round.ts): haptic ticks above this speed; the
+   *  sparks of a passing second (above the hub) and of a new turbo stage (at the meter's ends); the landing: the
+   *  winner's glow, the others' dim, a won prize's pop and sparks, the wait before the window (a miss, a win) */
+  round: {
+    tick: 0.15,
+    fx: { secondLift: 480, secondCount: 8, stageInset: 20, stageCount: 8, stageSpeed: 1.2 },
+    prize: {
+      glow: { to: 0.55, duration: 0.5 }, dim: { to: 0.45, duration: 0.6 }, pop: { to: 0.14, duration: 0.2, ease: "back.out(3)" },
+      sparks: { count: 14, speed: 1.5 }, waitMiss: 0.7, waitWin: 0.75,
+    },
+  },
   /** the round gold back arrow at the top of the game screens (old .back) */
   /** the wallet in the corner steps aside while the wheel turns and comes back when the round is over (owner 2026-12-14) */
   hud: { duration: time.medium3 },

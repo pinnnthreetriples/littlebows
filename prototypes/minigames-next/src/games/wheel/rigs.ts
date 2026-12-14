@@ -11,15 +11,11 @@ const LK = rigsLook;
 
 const LIST = rigsLook.parts;
 type K = keyof typeof LIST;
-type List = Record<K, [import("../../design/art").ArtName, number]>;
-let DAY: Record<K, Part> | null = null;
-let NIGHT: Record<K, Part> | null = null;
-/** the parts the rig being drawn uses */
 let P: Record<K, Part> | null = null;
-/** Bakes the parts once (needs the core bundle; the night ones the room bundle too). */
-export function rigParts(night = false): Record<K, Part> {
-  if (night) return (NIGHT ??= bakeParts({ ...LIST, ...rigsLook.nightParts } as unknown as List));
-  return (DAY ??= bakeParts(LIST as unknown as List));
+/** Bakes the parts once (needs the core bundle). */
+export function rigParts(): Record<K, Part> {
+  if (!P) P = bakeParts(LIST as unknown as Record<K, [import("../../design/art").ArtName, number]>);
+  return P;
 }
 
 type Fn = (c: Painter, tau: number, a: number, t: number) => void;
@@ -280,9 +276,8 @@ const RIGS: Record<Rig, Fn> = {
 };
 
 /** Draws one prize rig at the painter's current origin. */
-/** `night`: in the night wheel's pictures (its stars, heaps and coins) */
-export function drawRig(c: Painter, rig: Rig, tau: number, a: number, t: number, night = false): void {
-  P = rigParts(night);
+export function drawRig(c: Painter, rig: Rig, tau: number, a: number, t: number): void {
+  rigParts();
   c.save();
   if (rig === "chest") c.translate(0, -LK.if.k212);
   if (rig === "emptyBox") c.translate(0, -LK.if.k213);
