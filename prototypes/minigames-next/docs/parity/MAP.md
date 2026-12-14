@@ -29,7 +29,7 @@ Verdicts: **same** · **close** (same composition, timing/demo data differ) · *
 | deck summary «ТВОЙ ВЫБОР», «К КОЛЕСУ» / «В КОМНАТУ» | `funnel/chest/deck-end.js` | not reached | **same** (title and the two buttons ported; «В КОМНАТУ» opens the room) |
 | first key scene | `room/reveal.js` | to film | **ported** (night, rune, key born, «СЕКРЕТНАЯ КОМНАТА», door rises, key turns, flight into the room) |
 | home-door | `shell/door.js`, `room/door.js` | same | **same** |
-| room | `index.html?set=star&night=1`, `wheel/night.*` | close | **same** (green «КРУТИТЬ» in the hub, the hand, «ЖМИ!»/«УДАЧИ!», back arrow; no bottom button, title or cost line) |
+| room | `index.html?set=star&night=1`, `wheel/night.*` | close | **intentionally different — owner accepted the new room, 2026-12-14** (title «СЕКРЕТНАЯ КОМНАТА», bottom violet «КРУТИТЬ» with the cost line under it, wheel size, pointer, pedestal, clouds stay new; the hub star is to be replaced by one of `room-hub-options.jpg`, demo `?hub=1\|2\|3`, once the owner picks) |
 
 **Not a reference** (other generations in `prototypes/minigames/`): `funnel/chest/spread.js` (the older button spread,
 used only without `?secret`), the newcomer funnel pages (`funnel/index.html`, `funnel/home.html`), `report/`, and any
@@ -42,3 +42,11 @@ canvas shadows/glows are multiplied by the canvas scale (old `* DPR`) — before
 The passage of light into the room (old `room/portal.js` + `portal.css`) is `src/fx/passage.ts`: the first-key scene
 grows it and hands it to the room, which lets it go into the hub once its first frames are drawn (old `night.js`
 `arrive`). Demo `?fail=<text>` makes purchases refuse, to see the red plaque.
+
+## Spin hint
+
+On both wheels, while a spin is possible and nothing is pressed for a while: with a finger, the hand runs along the rim
+(as the old `wheel/hints.js`); with a mouse (Telegram Desktop), the hand pokes the spin control: the centre «КРУТИТЬ»
+of the day wheel, the bottom «КРУТИТЬ» of the room (new; the old game showed no hint to a mouse). A press hides it;
+it comes back after the quiet time and after every spin. `tests/e2e/hints.spec.ts` checks it.
+
