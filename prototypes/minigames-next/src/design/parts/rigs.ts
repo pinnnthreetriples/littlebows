@@ -13,6 +13,8 @@ export const rigsLook = {
     sheap: ["st_heap", 150], sheap2: ["st_heap2", 150], scoin: ["st_coin", 34],
     ebox: ["eb_box", 120], elid: ["eb_lid", 112], puff: ["eb_puff", 70], moth: ["eb_moth", 64],
   },
+  /** the night wheel's star prizes (docs/ROOM-NIGHT.md §1.2–1.3): the same parts and sizes in the night pictures */
+  nightParts: { star: ["nw_star_small", 28], bstar: ["nw_star_big", 92], sheap: ["nb_heap", 150], sheap2: ["nb_heap_gem", 150], scoin: ["nb_coin", 34] },
   tables: {
   chest: { twinkles: [[-46, -30, 0], [48, -6, 2.2], [-30, 52, 4.1], [34, -52, 1.2]] as const },
   starTicket: { twinkles: [[-52, -34, 0], [54, 30, 2.3]] as const },

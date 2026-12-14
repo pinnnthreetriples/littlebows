@@ -53,6 +53,8 @@ export const fxLook = {
       w: 256, h: 64, pad: 12, bend: 0.55, core: 0.5, blur: 14, glow: "orange8", fill: "gold1",
       along: [[0, 0], [0.3, 0.45], [0.75, 1], [1, 1]],
     },
+    /** a thin bright bar for falling stars (the first key's night): white head fading to cyan */
+    streak: { w: 130, h: 4, midAt: 0.3, midAlpha: 0.7 },
   },
   particles: {
     /** defaults of one particle */

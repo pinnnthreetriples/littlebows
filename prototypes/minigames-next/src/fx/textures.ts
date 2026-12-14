@@ -108,6 +108,16 @@ export const beam = () => make("beam", T.beam.w, T.beam.h, (c) => {
   c.fillRect(0, 0, w, h);
 });
 
+/** A falling star's bar: white head fading to cyan. */
+export const streak = () => make("streak", T.streak.w, T.streak.h, (c) => {
+  const g = c.createLinearGradient(0, 0, T.streak.w, 0);
+  g.addColorStop(0, rgba("white", 1));
+  g.addColorStop(T.streak.midAt, rgba("cyan1", T.streak.midAlpha));
+  g.addColorStop(1, rgba("cyan1", 0));
+  c.fillStyle = g;
+  c.fillRect(0, 0, T.streak.w, T.streak.h);
+});
+
 /** Tension beam under the pointer. */
 export const tensionBeam = () => make("tbeam", T.tensionBeam.w, T.tensionBeam.h, (c) => {
   const { w, h, topL, topR } = T.tensionBeam;

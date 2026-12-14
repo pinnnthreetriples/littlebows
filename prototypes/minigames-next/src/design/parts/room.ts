@@ -7,8 +7,9 @@ export const roomLook = {
   scene: {
     /** the 390 × 700 stage the old page was drawn in */
     stage: { w: 390, h: 700 },
-    /** the wheel's camera, the same as the game's: idle centre, the centre when the camera is in, the tension pull */
-    camera: { y0: 350, y1: 560, k: 1.06, tense: 0.055 },
+    /** the wheel's camera, the same as the game's: idle centre (0.457 of the stage: the night mock-ups), the centre
+     *  when the camera is in, the tension pull; idle, the night rim stays `edge` px inside the screen's sides */
+    camera: { y0: 320, y1: 560, k: 1.06, tense: 0.055, edge: 12 },
     /** the title over the wheel's crown (no button: the wheel is thrown, as the game's; owner 2026-12-14): its centre on
      *  the stage, and never higher than this far under the top row (the wallet and the arrow) */
     bottom: {
@@ -18,33 +19,10 @@ export const roomLook = {
     /** the turbo lamp's place (old #spin at stage 195, 620), the TURBO word, the sparks of a passing second / a new stage */
     meterY: 620, turboY: 588,
     fx: { secondLift: 480, secondCount: 8, stageInset: 20, stageCount: 8, stageSpeed: 1.2 },
+    /** the night sky (nb_bg, with its podium) covers the screen */
     sky: { anchorY: 0.3, y: 0.3, cover: 1.05 },
-    rays: { k: 0.42, on: 6, period: 18, alpha: 0.5, size: 1000, turn: 40 },
-    glow: { size: 900, y: 290, base: 0.85, amp: 0.15, speed: 1.4 },
-    /** a thin bright bar for shooting stars (white head fading to cyan) */
-    streak: { w: 130, h: 4, midAt: 0.3, midAlpha: 0.7 },
-    /** stars that twinkle: spread by two irrational steps over the upper 62 % of the screen; four periods */
-    twinkles: {
-      count: 26, xStep: 61.8, xOff: 7, yStep: 38.2, yOff: 3, yMod: 62, yShare: 0.62,
-      periods: [1.2, 3.2, 2.6, 1.8], lag: 0.37, size: 7, sizeStep: 5, sizeMod: 11, alphaBase: 0.25, scaleBase: 0.55, grow: 1.6, turn: 0.7,
-    },
-    moon: { size: 62, halo: 150, x: 150, minX: 40, y: 140, period: 6, rockFrom: -7, rockSpan: 12, bob: 5, haloPeriod: 4, haloAmp: 0.06 },
-    /** two constellations in a 100 × 80 box (old night.css cs1 / cs2): points and the links drawn between them */
-    constellations: [
-      { x: 64, y: 54, w: 62, h: 50, pts: [[8, 60], [26, 22], [48, 34], [66, 12], [84, 40], [94, 70]], links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]] },
-      { x: -60, y: 34, w: 70, h: 44, pts: [[6, 50], [34, 18], [64, 40], [92, 14]], links: [[0, 1], [1, 2], [2, 3]] },
-    ],
-    /** they draw themselves, hold and fade (one loop) */
-    lines: {
-      y: 40, box: { w: 100, h: 80 }, period: 6, step: 0.35, lag: 1.7, drawFrom: 0.08, drawTo: 0.45, fadeIn: 0.08, fadeOut: 0.82,
-      width: 1.4, alpha: 0.85, dotBig: 3.2, dotSmall: 2.2, dotAlpha: 0.6, dotAmp: 0.4, speedA: 3.4, speedB: 2.6,
-    },
-    /** a shooting star every 2.5–7.5 s */
-    shoot: {
-      first: 2, min: 2.5, span: 5, len: 150, lenSpan: 110, xFrom: 0.25, xSpan: 0.7, y: 20, ySpan: 150, angle: 148, startK: 0.2,
-      grow: { duration: time.short4 }, fly: { duration: time.xlong1, ease: ease.in }, dx: 0.85, dy: 0.53, fade: { duration: time.medium1 }, fadeAt: 0.42,
-    },
-    clouds: { widths: [260, 300, 340], alpha: 0.9, at: [[0.5, 60], [0.15, 20], [0.88, 10]], swing: 12, period: 6 },
+    /** three clouds over the floor, low enough to leave the podium and the carpet in sight (docs/ROOM-NIGHT.md §1.5а) */
+    clouds: { widths: [260, 300, 340], alpha: 0.8, at: [[0.5, 30], [0.15, 0], [0.88, -10]], swing: 12, period: 6 },
     /** the wallet (keys, stars) at the top right */
     hud: { w: 92, h: 36, keyIcon: 38, starIcon: 28, iconX: 24, numX: 62, cy: 18, num: { size: 15, sw: 3, depth: 2 }, gap: 100, right: 92, top: 4 },
     top: 10,

@@ -1,13 +1,10 @@
-// THE SECRET ROOM (old index.html?set=star&night=1: the game's own wheel page in its night set, wheel/night.*): a night
-// sky with twinkling stars, a rocking moon, drawn constellations, shooting stars and drifting clouds around the star wheel.
-// The owner kept this room's own look (2026-12-14): the «СЕКРЕТНАЯ КОМНАТА» title, the violet jewel in the hub (his pick, replacing the star), the violet
-// «КРУТИТЬ» button under the wheel with what a spin costs. It plays like the game: grab the rim and throw it (a hand shows
-// how on touch screens, a hand pokes the button with a mouse), and while it spins the lamp in the button's place says
-// «УДАЧИ!», then ЖМИ! → ЕЩЁ! → ДАВАЙ! while taps pump the turbo. One key = one spin; the prize
-// is stars. It is reached through the door on the home (HomeDoor below): the door flies to the centre, its leaves open
+// THE SECRET ROOM: the night wheel (its own pictures, wheelLook.night; docs/ROOM-NIGHT.md) on its stand under the
+// night sky with the podium, clouds drifting over the floor, the «СЕКРЕТНАЯ КОМНАТА» title over the crown (owner
+// 2026-12-14). It plays like the game: grab the rim and throw it (a hand shows how), and while it spins the lamp says
+// «УДАЧИ!», then ЖМИ! → ЕЩЁ! → ДАВАЙ! while taps pump the turbo. One key = one spin; the prize is stars. It is reached through the door on the home (HomeDoor below): the door flies to the centre, its leaves open
 // and a passage of light carries the player in; the room starts under that light and lets it go.
 import gsap from "gsap";
-import { Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import type { Scene, Show } from "../core/nav";
 import { back, popOverlay, pushOverlay } from "../core/nav";
 import { layers } from "../core/app";
@@ -16,11 +13,10 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic } from "../core/telegram";
 import { acquire, isLoaded, release, tex } from "../core/assets";
-import { ease, palette, rgba } from "../design/tokens";
+import { ease, palette } from "../design/tokens";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
-import { haloNight, glow as glowTex, rays as raysTex } from "../fx/textures";
-import { smooth } from "../fx/curves";
+import { haloNight, glow as glowTex } from "../fx/textures";
 import { Passage, takePassage } from "../fx/passage";
 import { portalLook } from "../design/parts/portal";
 import { backHome, roomSide, type DoorSpot } from "../fx/portal";
@@ -33,7 +29,7 @@ import { num, t as tr } from "../services/i18n";
 import { getRoom, getWallet, onWallet, roomSpin } from "../services/game";
 import { ApiError } from "../services/api";
 import { WheelView } from "../games/wheel/view";
-import { K0, RO } from "../games/wheel/geometry";
+import { K0 } from "../games/wheel/geometry";
 import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
@@ -46,32 +42,12 @@ export function roomScene(): Scene {
 }
 
 const R = roomLook.scene;
-const D2R = Math.PI / 180;
-
-// a thin bright bar for shooting stars (white head fading to cyan)
-let streakTex: Texture | null = null;
-export const streak = (): Texture =>
-  (streakTex ??= atlasPiece(R.streak.w, R.streak.h, (c) => {
-    const g = c.createLinearGradient(0, 0, R.streak.w, 0);
-    g.addColorStop(0, rgba("white", 1));
-    g.addColorStop(R.streak.midAt, rgba("cyan1", R.streak.midAlpha));
-    g.addColorStop(1, rgba("cyan1", 0));
-    c.fillStyle = g;
-    c.fillRect(0, 0, R.streak.w, R.streak.h);
-  }));
 
 class Room implements Scene {
   id = "room";
   budget = "spin" as const;
   root = new Container({ label: "room" });
   private sky = new Sprite();
-  private glowBack = new Sprite();
-  private rays = new Sprite();
-  private twinkles: Sprite[] = [];
-  private moon = new Container({ label: "moon" });
-  private moonHalo = new Sprite();
-  private lines = new Graphics();
-  private shooting = new Sprite();
   private clouds: Sprite[] = [];
   private wheel!: WheelView;
   private ui = new Container({ label: "roomUI" });
@@ -83,7 +59,7 @@ class Room implements Scene {
   private turbo = new TurboFx();
   private grab!: Grab;
   private grabPad = new Container({ label: "grabPad" });
-  private swipeHint = new SwipeHint(true);
+  private swipeHint!: SwipeHint;
   private tapHint = new TapHint();
   private spinCtl: Spin | null = null;
   private fx = new Emitter(true);
@@ -95,53 +71,31 @@ class Room implements Scene {
   private L!: Layout;
   private st = { x: 0, y: 0, s: 1 };
   private busy = false;
-  private nextShoot: number = R.shoot.first;
 
   async prepare(): Promise<void> {
     await acquire("room", "room");
+    await acquire("night", "room");
     await acquire("win", "room");
     if (!this.built) this.build();
   }
 
   private build(): void {
     this.built = true;
-    this.sky.texture = tex("nt_sky");
+    this.sky.texture = tex("nb_bg");
     this.sky.anchor.set(0.5, R.sky.anchorY);
-    this.glowBack.texture = haloNight();
-    this.glowBack.anchor.set(0.5);
-    this.glowBack.blendMode = "add";
-    this.rays.texture = raysTex("night", "night1", R.rays.k, R.rays.on, R.rays.period);
-    this.rays.anchor.set(0.5);
-    this.rays.blendMode = "add";
-    this.rays.alpha = R.rays.alpha;
-    for (let k = 0; k < R.twinkles.count; k++) {
-      const s = new Sprite(tex("fx_glint"));
-      s.anchor.set(0.5);
-      s.blendMode = "add";
-      this.twinkles.push(s);
-    }
-    this.moonHalo.texture = glowTex();
-    this.moonHalo.anchor.set(0.5);
-    this.moonHalo.blendMode = "add";
-    this.moonHalo.tint = palette.gold2;
-    this.moon.addChild(this.moonHalo, pic("nt_moon", R.moon.size));
-    this.lines.blendMode = "add";
-    this.shooting.texture = streak();
-    this.shooting.anchor.set(0, 0.5);
-    this.shooting.blendMode = "add";
-    this.shooting.alpha = 0;
     for (const w of R.clouds.widths) {
-      const c = pic("nt_cloud", w);
+      const c = pic("nb_cloud", w);
       c.alpha = R.clouds.alpha;
       this.clouds.push(c);
     }
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => sp > R.spin.tickMin && haptic("tick") });
+    this.swipeHint = new SwipeHint(true, true, this.wheel.ro);
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.wheel.root.addChild(this.swipeHint);
     // the wallet: keys and stars
     const Hd = R.hud;
-    const mkCap = (art: "nt_key" | "rb_star", w: number) => {
+    const mkCap = (art: "nt_key" | "nw_star_big", w: number) => {
       const c = new Container();
       const ic = pic(art, w);
       ic.position.set(Hd.iconX, Hd.cy);
@@ -150,7 +104,7 @@ class Room implements Scene {
       c.addChild(capsule(Hd.w, Hd.h), ic, n);
       return { c, n };
     };
-    const a = mkCap("nt_key", Hd.keyIcon), b = mkCap("rb_star", Hd.starIcon);
+    const a = mkCap("nt_key", Hd.keyIcon), b = mkCap("nw_star_big", Hd.starIcon);
     this.keysN = a.n;
     this.starsN = b.n;
     a.c.x = -Hd.gap;
@@ -159,7 +113,7 @@ class Room implements Scene {
     this.grabPad.eventMode = "static";
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => !this.busy && !this.wheel.S.spinning && !this.win && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: RO * this.wheel.root.scale.x, s: this.st.s }),
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: this.wheel.ro * this.wheel.root.scale.x, s: this.st.s }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => this.swipeHint.seen(performance.now() / 1000),
     });
@@ -176,7 +130,7 @@ class Room implements Scene {
     const B = R.bottom;
     this.title = new Sticker({ text: tr("room.title"), style: "gold", tone: { ...B.titleTone }, fit: B.titleFit, letters: true, hot: true });
     this.ui.addChild(this.grabPad, this.title, this.turbo.meter, this.tapHint, this.backBtn, this.hud);
-    this.root.addChild(this.sky, this.rays, this.glowBack, ...this.twinkles, this.lines, this.moon, this.shooting, this.clouds[0], this.wheel.root, this.clouds[1], this.clouds[2], this.ui, this.turbo.screen, this.fx, this.front, this.winLayer);
+    this.root.addChild(this.sky, this.clouds[0], this.wheel.root, this.clouds[1], this.clouds[2], this.ui, this.turbo.screen, this.fx, this.front, this.winLayer);
     this.stops.push(onLayout((l) => this.place(l)));
     this.place(layout());
     onWallet(() => this.sync());
@@ -192,17 +146,6 @@ class Room implements Scene {
     const cover = Math.max(W / this.sky.texture.width, H / this.sky.texture.height) * R.sky.cover;
     this.sky.scale.set(cover);
     this.sky.position.set(W / 2, H * R.sky.y);
-    this.rays.width = this.rays.height = R.rays.size * s;
-    this.glowBack.width = this.glowBack.height = R.glow.size * s;
-    const T = R.twinkles;
-    this.twinkles.forEach((tw, k) => {
-      tw.position.set((((k * T.xStep + T.xOff) % 100) / 100) * W, l.safe.top + (((k * T.yStep + T.yOff) % T.yMod) / 100) * H * T.yShare);
-    });
-    this.moon.position.set(Math.max(R.moon.minX * s, W / 2 - R.moon.x * s), l.safe.top + R.moon.y * s);
-    this.moon.scale.set(s);
-    this.moonHalo.width = this.moonHalo.height = R.moon.halo;
-    this.lines.position.set(W / 2, l.safe.top + R.lines.y * s);
-    this.lines.scale.set(s);
     const cy = H - l.safe.bottom;
     this.clouds.forEach((c, i) => {
       const [fx, up] = R.clouds.at[i];
@@ -271,34 +214,11 @@ class Room implements Scene {
     const z = Math.max(0, S.z);
     // the wheel: idle in the middle, comes closer while spinning (the game's camera)
     const C = R.camera;
-    const camK = (K0 + (1 - K0) * S.z) * s;
+    // idle, the whole rim stays `edge` px inside the screen's sides (the night rim is wide); the camera comes in from there
+    const out = Math.min(K0 * s * C.k, (W - 2 * C.edge) / (2 * this.wheel.ro)), inK = s * C.k;
     this.wheel.root.position.set(W / 2, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s);
-    this.wheel.root.scale.set(camK * C.k * (1 + C.tense * S.tense) * this.arrive.k);
+    this.wheel.root.scale.set((out + (inK - out) * S.z) * (1 + C.tense * S.tense) * this.arrive.k);
     this.wheel.update(dt, t);
-    this.glowBack.position.set(W / 2, this.st.y + R.glow.y * s);
-    this.rays.position.copyFrom(this.glowBack.position);
-    this.rays.rotation = (t / R.rays.turn) * Math.PI * 2;
-    this.glowBack.alpha = R.glow.base + R.glow.amp * Math.sin(t * R.glow.speed);
-    // twinkles: four periods
-    const T = R.twinkles;
-    this.twinkles.forEach((tw, k) => {
-      const per = T.periods[k % T.periods.length];
-      const u = 0.5 - 0.5 * Math.cos(((t + k * T.lag) / per) * Math.PI * 2);
-      const size = T.size + ((k * T.sizeStep) % T.sizeMod);
-      tw.alpha = T.alphaBase + (1 - T.alphaBase) * u;
-      tw.width = tw.height = size * (T.scaleBase + (1 - T.scaleBase) * u) * T.grow;
-      tw.rotation = u * T.turn;
-    });
-    // the moon rocks; its halo breathes
-    const M = R.moon;
-    const m = 0.5 - 0.5 * Math.cos((t / M.period) * Math.PI * 2);
-    this.moon.rotation = (M.rockFrom + M.rockSpan * m) * D2R;
-    this.moon.pivot.y = M.bob * m;
-    this.moonHalo.scale.set((M.halo / this.moonHalo.texture.width) * (1 + M.haloAmp * Math.sin((t / M.haloPeriod) * Math.PI * 2)));
-    this.drawLines(t);
-    // a shooting star now and then
-    this.nextShoot -= dt / 1000;
-    if (this.nextShoot <= 0) this.shoot(s);
     // clouds drift
     this.clouds.forEach((c, i) => (c.pivot.x = R.clouds.swing * Math.sin((t / (R.clouds.period - i)) * Math.PI)));
     this.turbo.update(S, t, dt, W / 2, this.L.height / 2, s);
@@ -309,44 +229,6 @@ class Room implements Scene {
     this.front.step(dt);
     this.win?.update(dt, now);
   };
-
-  /** the constellations draw themselves, hold and fade */
-  private drawLines(t: number): void {
-    const g = this.lines, Ln = R.lines;
-    g.clear();
-    for (const [ci, c] of R.constellations.entries()) {
-      const sx = c.w / Ln.box.w, sy = c.h / Ln.box.h;
-      c.links.forEach(([a, b], k) => {
-        const u = ((t - k * Ln.step - ci * Ln.lag) / Ln.period) % 1;
-        const uu = u < 0 ? u + 1 : u;
-        const draw = smooth(Ln.drawFrom, Ln.drawTo, uu), op = uu < Ln.fadeIn ? uu / Ln.fadeIn : uu > Ln.fadeOut ? (1 - uu) / (1 - Ln.fadeOut) : 1;
-        if (draw <= 0 || op <= 0) return;
-        const pa = c.pts[a], pb = c.pts[b];
-        if (!pa || !pb) return;
-        const [x1, y1] = pa, [x2, y2] = pb;
-        const ax = c.x + x1 * sx, ay = c.y + y1 * sy;
-        g.moveTo(ax, ay).lineTo(ax + (x2 - x1) * sx * draw, ay + (y2 - y1) * sy * draw).stroke({ color: palette.gold3, width: Ln.width, alpha: Ln.alpha * op });
-      });
-      c.pts.forEach(([x, y], k) => {
-        g.circle(c.x + x * sx, c.y + y * sy, k % 2 ? Ln.dotSmall : Ln.dotBig).fill({ color: palette.gold2, alpha: Ln.dotAlpha + Ln.dotAmp * Math.sin(t * (k % 2 ? Ln.speedA : Ln.speedB) + k) });
-      });
-    }
-  }
-
-  private shoot(s: number): void {
-    const Sh = R.shoot, W = this.L.width;
-    this.nextShoot = Sh.min + Math.random() * Sh.span;
-    const sh = this.shooting;
-    const len = (Sh.len + Math.random() * Sh.lenSpan) * s;
-    sh.position.set(W * (Sh.xFrom + Math.random() * Sh.xSpan), this.L.safe.top + (Sh.y + Math.random() * Sh.ySpan) * s);
-    sh.rotation = Sh.angle * D2R;
-    sh.alpha = 1;
-    sh.width = len * Sh.startK;
-    gsap.timeline()
-      .to(sh, { width: len, ...Sh.grow })
-      .to(sh, { x: sh.x - Sh.dx * len, y: sh.y + Sh.dy * len, ...Sh.fly }, 0)
-      .to(sh, { alpha: 0, ...Sh.fade }, Sh.fadeAt);
-  }
 
   /** a press on the button or a throw of the rim (`flick`: its speed) */
   private async spin(flick = 0): Promise<void> {
@@ -447,6 +329,7 @@ class Room implements Scene {
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();
+    release("night", "room");
     release("room", "room");
     this.root.destroy({ children: true, context: true });
   }
@@ -486,7 +369,7 @@ export class HomeDoor extends Container implements DoorSpot {
       c.lineTo(iw, ih);
       c.closePath();
       c.clip();
-      const sky = tex("nt_sky").source.resource as CanvasImageSource & { width: number; height: number };
+      const sky = tex("nb_bg").source.resource as CanvasImageSource & { width: number; height: number };
       const s = Math.max(iw / sky.width, ih / sky.height);
       const sw = sky.width * s, sh = sky.height * s;
       c.drawImage(sky, (iw - sw) / 2, (ih - sh) * L.skyShiftY, sw, sh);

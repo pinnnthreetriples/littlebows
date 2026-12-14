@@ -129,10 +129,10 @@ export class Grab {
 }
 
 /** A hand in parts (old .hd: the hand and its cuff), pivoted on its fingertip. */
-function handParts(H: { w: number; cuffX: number; cuffY: number; cuffW: number; tipX: number; tipY: number }): { c: Container; hn: Sprite; cf: Sprite } {
+function handParts(H: { w: number; cuffX: number; cuffY: number; cuffW: number; tipX: number; tipY: number }, cuff: "hd_cuff" | "nw_cuff" = "hd_cuff"): { c: Container; hn: Sprite; cf: Sprite } {
   const c = new Container({ label: "hand" });
   const hn = pic("hd_hand", H.w, 0, 0);
-  const cf = pic("hd_cuff", H.cuffW, 0, 0);
+  const cf = pic(cuff, H.cuffW, 0, 0);
   cf.position.set(H.cuffX, H.cuffY);
   c.addChild(hn, cf);
   c.pivot.set(H.tipX, H.tipY);
@@ -141,7 +141,7 @@ function handParts(H: { w: number; cuffX: number; cuffY: number; cuffW: number; 
 
 /** The swipe hint, drawn inside the wheel's root (wheel units; the rim radius is RO). */
 export class SwipeHint extends Container {
-  private hand = handParts(P.swipe.hand);
+  private hand: ReturnType<typeof handParts>;
   private ring = new Sprite(ringTex());
   private pts = Array.from({ length: P.swipe.trail.points }, () => new Point());
   private rope = new MeshRope({ texture: swipeTrail(), points: this.pts });
@@ -149,9 +149,11 @@ export class SwipeHint extends Container {
   private p = { a: P.swipe.a0 as number, press: 0, tail: 0, glow: 0, ring: P.swipe.ring.from as number };
   private tl: gsap.core.Timeline;
   private idle = new Idle();
-  /** `mouse`: shows with a mouse too (the room has no spin control: a drag of the rim is the only way to spin) */
-  constructor(private mouse = false) {
+  /** `mouse`: shows with a mouse too (the room has no spin control: a drag of the rim is the only way to spin);
+   *  `night`: the night room's wheel (its cuff, and its wider rim of radius `ro`) */
+  constructor(private mouse = false, night = false, private ro: number = RO) {
     super({ label: "swipeHint" });
+    this.hand = handParts(P.swipe.hand, night ? "nw_cuff" : "hd_cuff");
     const W = P.swipe;
     this.eventMode = "none";
     this.visible = false;
@@ -203,7 +205,7 @@ export class SwipeHint extends Container {
   }
   private put(): void {
     const W = P.swipe, H = W.hand, p = this.p;
-    const R = RO * W.radius, an = p.a * D2R, u = 1 / K0;
+    const R = this.ro * W.radius, an = p.a * D2R, u = 1 / K0;
     const x = R * Math.cos(an), y = R * Math.sin(an);
     this.hand.c.position.set(x, y + H.lift * u * (1 - p.press));
     this.hand.c.rotation = (H.tilt + (p.a - W.a0) * H.tiltPerDeg) * D2R;

@@ -55,9 +55,6 @@ export const wheelLook = {
     /** turbo: the hub comes out in the burst bar's hole at k of its size (k0 when the camera is out), fading in over the
      *  camera's z0..z1, `delay` after the burst */
     hubIn: { k: 0.72, k0: 1, z0: 0.55, z1: 0.95, delay: 1.5, tween: { duration: time.long2, ease: ease.out } },
-    /** the night wheel of the secret room: the same hub with its red ruby and ring centre turned violet (the owner's
-     *  pick of three, 2026-12-14; the gold star it had before is in trash/view-star-hub.ts) */
-    nightHub: { filter: "hue-rotate(280deg) saturate(1.1) brightness(1.05)", ringInner: 0.74 },
     /** the glints riding the rim when the camera is out: [speed, phase, size] */
     glints: [[0.55, 0, 74], [-0.38, 2.4, 56], [0.31, 4.4, 44]] as const,
     /** a press on the wheel: from the next frame each layer gives in, bounces past its size and settles, one a beat
@@ -74,6 +71,43 @@ export const wheelLook = {
       light: 0.45,
       /** after this long (s) the spring is still */
       still: 1.3,
+    },
+  },
+  /** THE NIGHT WHEEL of the secret room (owner 2026-12-14; pictures and table: docs/ROOM-NIGHT.md): the same wheel
+   *  (geometry, prizes, motion) in its own pictures. They are measured in their own units, whose sector glass reaches
+   *  420; `unit` turns them into the wheel's (RS 410), so every number below is copied from the table as it is. */
+  night: {
+    unit: 410 / 420,
+    /** the disc's ground under the glass, and the sector pictures in the slots of the day ones (catalog.sectorArt) */
+    ground: "night5",
+    sectors: ["nw_sector_rose", "nw_sector_teal", "nw_sector_amber", "nw_sector_violet", "nw_sector_emerald", "nw_sector_indigo"],
+    /** a gold edge between the sectors, from the hub out to the glass's edge, its picture stretched to this width */
+    divider: { art: "nw_divider", w: 30.6, from: 26, to: 410 },
+    /** one constellation per sector, in turn a, b, dust, over the glass (turning with it): place in the sector, width;
+     *  each twinkles between the alphas with its own period (spread over the range by `spread`), the dust also breathes in size */
+    stars: {
+      art: ["nw_const_a", "nw_const_b", "nw_dust"], at: [[-20, -353], [20, -353], [-20, -353]], w: 150,
+      alpha: [0.2, 1], period: [1.1, 2.8], spread: 0.618, dust: { amp: 0.1, faster: 1.6 },
+    },
+    /** the whole ring with its 30 sockets, one straight up; it turns with the wheel. Its outer radius. */
+    rim: { art: "nw_rim", w: 945.3, outer: 470 },
+    /** the lamps sit in the sockets (k · 12° from the top, not between them as on the day rim), with a soft halo that
+     *  only shows in the upper half of a lamp's level */
+    lamps: { r: 429, off: "nw_bulb_off", on: "nw_bulb_on", w: 54, halo: { art: "nw_bulb_halo", w: 102.6, from: 0.5, k: 0.7 } },
+    /** the hub and the pointer: the day parts' places and sizes (view.hubParts), these pictures; the prong is ONE claw
+     *  put four times on its radius (hub units), at 45° + k · 90°, its open side to the centre */
+    hubParts: {
+      sun: ["nw_hub_sun", 252], ring: ["nw_hub_ring", 196], ruby: ["nw_hub_gem", 136], prong: ["nw_hub_prong", 50],
+      crown: ["nw_pointer_crown", 44], frame: ["nw_pointer_frame", 104], pruby: ["nw_pointer_gem", 68], mount: ["nw_pointer_mount", 98],
+    },
+    prong: { r: 84, count: 4 },
+    /** the pointer's pivot (night units: its parts stand where the day ones do around it) */
+    pointerY: -484,
+    /** the numbers are silver 3D glyphs (the owner's pick of four): one digit height, glyphs pulled together by `gap`
+     *  of it; × and % at their share of it; the biggest prize larger, with a soft glow under it */
+    digits: {
+      glyph: { "0": "nw_g_0", "1": "nw_g_1", "2": "nw_g_2", "3": "nw_g_3", "4": "nw_g_4", "5": "nw_g_5", "6": "nw_g_6", "7": "nw_g_7", "8": "nw_g_8", "9": "nw_g_9", "×": "nw_g_x", "%": "nw_g_pct" },
+      h: 108, gap: -0.05, unit: { "×": 0.62, "%": 0.92 }, top: 1.18, glow: { art: "nw_bulb_halo", w: 250, alpha: 0.5 },
     },
   },
   draw: {

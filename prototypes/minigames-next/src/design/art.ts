@@ -4,7 +4,7 @@
 // small ones into 2048 atlases and writes the manifest. To change a prize picture: change `src` here and rebuild.
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 
-export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal";
+export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -146,9 +146,45 @@ export const art = {
   env_flap_closed: a("env_flap_closed.webp", "chest", 210),
   env_seal: a("env_seal.webp", "chest", 140),
   // ---- secret room ----
-  nt_sky: big("nt_sky.jpg", "room", 675),
-  nt_moon: a("nt_moon.webp", "room", 70),
-  nt_cloud: a("nt_cloud.webp", "room", 260),
+  // the night: its sky (variant A, with the podium), the clouds over the floor (docs/ROOM-NIGHT.md)
+  nb_bg: big("nb_bg.jpg", "room", 675),
+  nb_cloud: a("nb_cloud.webp", "room", 340),
+  // ---- night: the secret room's wheel and stand (wheelLook.night), loaded by the room itself, never by the home (whose
+  // door needs the room bundle); sectors and the rim only go into the baked disc and rim, the rest are live parts
+  nw_sector_rose: a("nw_sector_rose.webp", "night", 430),
+  nw_sector_teal: a("nw_sector_teal.webp", "night", 430),
+  nw_sector_amber: a("nw_sector_amber.webp", "night", 430),
+  nw_sector_violet: a("nw_sector_violet.webp", "night", 430),
+  nw_sector_emerald: a("nw_sector_emerald.webp", "night", 430),
+  nw_sector_indigo: a("nw_sector_indigo.webp", "night", 430),
+  nw_divider: a("nw_divider.webp", "night", 400),
+  nw_const_a: a("nw_const_a.webp", "night", 160),
+  nw_const_b: a("nw_const_b.webp", "night", 160),
+  nw_dust: a("nw_dust.webp", "night", 160),
+  nw_rim: big("nw_rim.webp", "night", 500), // only drawn into the baked rim (~960 px at most): 1000 px is enough
+  nw_bulb_off: a("nw_bulb_off.webp", "night", 60),
+  nw_bulb_on: a("nw_bulb_on.webp", "night", 60),
+  nw_bulb_halo: a("nw_bulb_halo.webp", "night", 270),
+  nw_hub_sun: a("nw_hub_sun.webp", "night", 310),
+  nw_hub_ring: a("nw_hub_ring.webp", "night", 240),
+  nw_hub_gem: a("nw_hub_gem.webp", "night", 170),
+  nw_hub_prong: a("nw_hub_prong.webp", "night", 62),
+  nw_pointer_crown: a("nw_pointer_crown.webp", "night", 50),
+  nw_pointer_frame: a("nw_pointer_frame.webp", "night", 115),
+  nw_pointer_gem: a("nw_pointer_gem.webp", "night", 75),
+  nw_pointer_mount: a("nw_pointer_mount.webp", "night", 105),
+  nw_star_big: a("nw_star_big.webp", "night", 110),
+  nw_star_small: a("nw_star_small.webp", "night", 50),
+  nw_g_0: a("nw_g_0.webp", "night", 150), nw_g_1: a("nw_g_1.webp", "night", 150), nw_g_2: a("nw_g_2.webp", "night", 150),
+  nw_g_3: a("nw_g_3.webp", "night", 150), nw_g_4: a("nw_g_4.webp", "night", 150), nw_g_5: a("nw_g_5.webp", "night", 150),
+  nw_g_6: a("nw_g_6.webp", "night", 150), nw_g_7: a("nw_g_7.webp", "night", 150), nw_g_8: a("nw_g_8.webp", "night", 150),
+  nw_g_9: a("nw_g_9.webp", "night", 150), nw_g_x: a("nw_g_x.webp", "night", 150), nw_g_pct: a("nw_g_pct.webp", "night", 150),
+  nw_cuff: a("nw_cuff.webp", "night", 66),
+  // the night stand under the wheel (its lamps are drawn in), its heaps and coin
+  nb_stand: a("nb_stand.webp", "night", 520),
+  nb_heap: a("nb_heap.webp", "night", 260),
+  nb_heap_gem: a("nb_heap_gem.webp", "night", 220),
+  nb_coin: a("nb_coin.webp", "night", 60),
   nt_key: a("nt_key.webp", "core", 60),
   nt_key_gem: a("nt_key_gem.webp", "core", 60),
   nt_key_xl: a("nt_key_xl.webp", "room", 260),

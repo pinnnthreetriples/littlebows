@@ -31,6 +31,7 @@ import { portalLook } from "../design/parts/portal";
 import { Bubble } from "../ui/pixi/bubble";
 import { Scenery } from "../games/chest/scenery";
 import { VideoCard } from "../games/chest/card";
+import { WheelView } from "../games/wheel/view";
 
 const params = new URLSearchParams(location.search);
 const W = Math.max(320, Math.min(560, Number(params.get("w")) || 390));
@@ -114,7 +115,7 @@ async function main(): Promise<void> {
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   setQuality(q);
   await initAssets();
-  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab"), acquire("chest", "lab")]);
+  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab"), acquire("chest", "lab"), acquire("room", "lab"), acquire("night", "lab")]);
   bar();
 
   const scene = new Container({ label: "lab" });
@@ -323,6 +324,20 @@ async function main(): Promise<void> {
   // the envelope, the keys pill and the clapper: their pictures
   const envPics = (["env_back", "env_flap_open", "env_front", "env_flap_closed", "env_seal", "bt_pill", "bt_medal"] as const).map((n) => pic(n, 64));
   y = row(board, y, "Колода · конверт (задник, клапан открыт, перед, клапан закрыт, печать), пилюля, медаль (хлопушка — на карте выше)", envPics, 10, 80);
+  // the night wheel of the secret room (wheelLook.night): the room's prizes, its stand, its pointer clicking by
+  const nightW = new WheelView([5, 20, 50, 100].map((n) => ({ kind: "stars" as const, n, rarity: 0 as const })), { night: true, pedestal: 1 });
+  const nwBox = new Container();
+  nwBox.addChild(nightW.root);
+  const nwK = (W - 32) / (2 * nightW.ro);
+  nightW.root.scale.set(nwK);
+  nightW.root.position.set(nightW.ro * nwK, nightW.ro * nwK);
+  let nwLast = 0;
+  anims.push((t) => {
+    nightW.S.theta = t * 0.4;
+    nightW.update((t - nwLast) * 1000, t);
+    nwLast = t;
+  });
+  y = row(board, y, "Ночное колесо комнаты (wheelLook.night): стекло, созвездия, серебряные цифры, обод с лампами, подставка", [nwBox], 0, nightW.ro * nwK * 2.6);
 
   // particles
   const back = new Emitter(true);

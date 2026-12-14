@@ -17,6 +17,9 @@ export const pedestalLook = {
     ],
     heapDrop: 14,
     coinW: 54,
+    /** the night room's stand (docs/ROOM-NIGHT.md): its lamps are drawn in, so none are added; base width and foot in
+     *  the night wheel's units (wheelLook.night.unit), the heaps' pictures in the day ones' places */
+    night: { base: "nb_stand", baseW: 488, foot: 605, heaps: ["nb_heap", "nb_heap_gem"], coin: "nb_coin" },
   },
   motion: {
     /** a tick of the wheel makes the stand beat: exp(-dt * decay) */

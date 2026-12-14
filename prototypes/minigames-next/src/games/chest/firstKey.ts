@@ -17,12 +17,12 @@ import { tex } from "../../core/assets";
 import { ease, palette } from "../../design/tokens";
 import { revealLook } from "../../design/parts/reveal";
 import { roomLook } from "../../design/parts/room";
-import { haloNight, ring as ringTex, rays as raysTex, white } from "../../fx/textures";
+import { haloNight, ring as ringTex, rays as raysTex, streak, white } from "../../fx/textures";
 import { Emitter, sparks } from "../../fx/particles";
 import { pic } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { t as tr } from "../../services/i18n";
-import { HomeDoor, streak } from "../../scenes/room";
+import { HomeDoor } from "../../scenes/room";
 import { handOver, Passage } from "../../fx/passage";
 import { passageLook } from "../../design/parts/passage";
 
@@ -46,7 +46,7 @@ export function firstKey(W: number, H: number, from: P): Promise<void> {
 
   const root = new Container({ label: "firstKey" });
   root.eventMode = "static";
-  const sky = new Sprite(tex("nt_sky"));
+  const sky = new Sprite(tex("nb_bg"));
   sky.anchor.set(0.5, V.sky.y);
   sky.scale.set(Math.max(W / sky.texture.width, H / sky.texture.height));
   sky.position.set(W / 2, H * V.sky.y);
@@ -63,7 +63,7 @@ export function firstKey(W: number, H: number, from: P): Promise<void> {
 
   // the parts, back to front
   const mist = [V.mist.a, V.mist.b].map((m) => {
-    const c = pic("nt_cloud", m.w, 0, 0);
+    const c = pic("nb_cloud", m.w, 0, 0);
     c.position.set(m.x, HH - V.mist.y);
     c.alpha = 0;
     return c;

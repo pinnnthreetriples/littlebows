@@ -3,6 +3,7 @@
 // wheel units, so every camera move of the wheel carries it.
 import { Container, Sprite } from "pixi.js";
 import { pedestalLook as P } from "../../design/parts/pedestal";
+import { wheelLook } from "../../design/parts/wheel";
 import { pic } from "../../ui/pixi/kit";
 import { clamp01, smooth } from "../../fx/curves";
 import { RO } from "./geometry";
@@ -23,23 +24,30 @@ export class Pedestal {
   private lampsBig: Sprite[] = [];
   private lampGlints: Sprite[] = [];
   private heaps: Heap[] = [];
+  /** where the base's foot stands (wheel units below the hub) */
+  private foot: number;
 
-  constructor(ped: number) {
+  /** `night`: the secret room's stand (its own base with the lamps drawn in, its heaps and coin) */
+  constructor(ped: number, night = false) {
     this.ped.v = ped;
     // not drawn until risen: one frame of it on the home would put the whole wheel atlas on the GPU (14 MiB)
     this.root.visible = ped > MOTION.leave.minPed;
-    this.base = pic("st_base", LAYOUT.baseW, 0.5, 1);
-    this.breath = pic("st_base", LAYOUT.baseW, 0.5, 1);
+    const NL = LAYOUT.night, u = wheelLook.night.unit;
+    const base = night ? NL.base : "st_base", baseW = night ? NL.baseW * u : LAYOUT.baseW;
+    this.foot = night ? NL.foot * u : RO + LAYOUT.footBelowRim;
+    this.base = pic(base, baseW, 0.5, 1);
+    this.breath = pic(base, baseW, 0.5, 1);
     this.breath.blendMode = "add";
     this.root.addChild(this.base);
-    for (let j = 0; j < LAYOUT.lamps.count; j++) {
+    const lamps = night ? 0 : LAYOUT.lamps.count;
+    for (let j = 0; j < lamps; j++) {
       const off = pic("bulb_off", LAYOUT.lamps.size);
       off.label = "lampOff";
       this.root.addChild(off);
       off.position.set(lampX(j), lampY(j));
     }
     this.root.addChild(this.breath);
-    for (let j = 0; j < LAYOUT.lamps.count; j++) {
+    for (let j = 0; j < lamps; j++) {
       const a = pic("bulb_on", LAYOUT.lamps.size), b = pic("bulb_on", LAYOUT.lamps.size), g = pic("fx_glint", MOTION.lampGlow.glint);
       for (const s of [a, b, g]) {
         s.blendMode = "add";
@@ -50,10 +58,11 @@ export class Pedestal {
       this.lampsBig.push(b);
       this.lampGlints.push(g);
     }
-    for (const spec of LAYOUT.heaps) {
-      const box = new Container({ label: spec.art });
-      const body = pic(spec.art, spec.w, 0.5, 1);
-      const coin = pic("st_coin", LAYOUT.coinW);
+    LAYOUT.heaps.forEach((spec, i) => {
+      const art = night ? NL.heaps[i] : spec.art;
+      const box = new Container({ label: art });
+      const body = pic(art, spec.w, 0.5, 1);
+      const coin = pic(night ? NL.coin : "st_coin", LAYOUT.coinW);
       const glints = MOTION.glints.map(() => {
         const g = pic("fx_glint", MOTION.glint.size);
         g.blendMode = "add";
@@ -62,7 +71,7 @@ export class Pedestal {
       box.addChild(body);
       this.root.addChild(coin, box, ...glints);
       this.heaps.push({ box, body, coin, glints, spec });
-    }
+    });
   }
 
   /** `t` seconds, `tickT` the wheel's last tick, `z` the camera move (0 out … 1 in). */
@@ -74,12 +83,12 @@ export class Pedestal {
     this.root.alpha = (1 - smooth(MOTION.leave.from, MOTION.leave.to, z)) * Math.min(1, ped * MOTION.leave.pedGain);
     const zc = clamp01(z);
     const beat = Math.exp(-Math.max(0, t - tickT) * MOTION.beatDecay);
-    const by = RO + LAYOUT.footBelowRim + LAYOUT.sink * zc * zc + (1 - ped) * LAYOUT.rise;
+    const by = this.foot + LAYOUT.sink * zc * zc + (1 - ped) * LAYOUT.rise;
     this.base.y = this.breath.y = by;
     this.breath.alpha = MOTION.breath.base + MOTION.breath.amp * Math.sin(t * MOTION.breath.speed) + MOTION.breath.tick * beat;
     const R = MOTION.run, LG = MOTION.lampGlow;
     const head = R.span * (1 - Math.abs(((t * R.speed) % 2) - 1));
-    for (let j = 0; j < LAYOUT.lamps.count; j++) {
+    for (let j = 0; j < this.lampsOn.length; j++) {
       const run = Math.exp((-(j - head) * (j - head)) / R.width);
       const lv = Math.min(1, R.floor + R.gain * run + R.tick * beat);
       const y = by + lampY(j);
