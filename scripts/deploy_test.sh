@@ -103,6 +103,10 @@ if ! systemctl is-active -q $unit \
 fi
 echo "$sha" > "$app/DEPLOYED"
 ls -1dt "$root"/releases/*/ | tail -n +4 | xargs -r rm -rf
+# the kept older releases are for rolling the bot back: no game builds stay in them (the old game is gone from the stand)
+for r in "$root"/releases/*/; do
+  [ "$r" = "$root/releases/$sha/" ] || rm -rf "${r}src/shop_bot/webapp/static/proto" "${r}src/shop_bot/webapp/static/shared" "${r}src/shop_bot/webapp/static/old"
+done
 
 # The test bot's menu button opens the new Mini App, when the stand carries it.
 if [ -d "$app/src/shop_bot/webapp/static/proto" ]; then
