@@ -6,7 +6,6 @@
 //   clockwise with a soft trail behind the finger, and lets go; it hides on the first touch. With a mouse too: the rim
 //   is thrown by a drag there as well (owner 2026-12-14: the hand shows the swipe, never a press of «КРУТИТЬ»).
 // - TapHint: during the cruise, when nobody tapped for a while, «ТАПАЙ — РАЗГОНЯЙ!» and a hand poking a ring.
-// - backArrow: the round gold arrow at the top of the game screens.
 import gsap from "gsap";
 import { Container, MeshRope, Point, Sprite } from "pixi.js";
 import { ring as ringTex, swipeTrail } from "../../fx/textures";
@@ -19,7 +18,7 @@ import { haptic } from "../../core/telegram";
 import { Sticker } from "../../ui/pixi/sticker";
 import { shine } from "../../ui/pixi/letters";
 import { capsule } from "../../ui/pixi/frames";
-import { pic, pressable } from "../../ui/pixi/kit";
+import { pic } from "../../ui/pixi/kit";
 import { K0, RO } from "./geometry";
 import type { WheelState } from "./view";
 
@@ -342,17 +341,4 @@ export class TapHint extends Container {
     this.wordLoop?.kill();
     gsap.killTweensOf(this);
   }
-}
-
-/** The round gold back button (`bt_back`, drawn with `bt_next`, the cross and the plus): right-to-left mirrors its
- *  `arrow` (scale.x). */
-export function backArrow(onTap: () => void): Container & { arrow: Container } {
-  const B = P.back;
-  const c = new Container({ label: "back" }) as Container & { arrow: Container };
-  const arrow = new Container();
-  arrow.addChild(pic("bt_back", B.size));
-  c.addChild(arrow);
-  c.arrow = arrow;
-  pressable(c, onTap, { hit: { ...B.hit } });
-  return c;
 }

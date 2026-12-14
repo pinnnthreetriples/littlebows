@@ -12,16 +12,25 @@ const ICONS = {
   up: "M6 15l6-6 6 6",
   down: "M6 9l6 6 6-6",
   rm: "M6 6l12 12M18 6L6 18",
-  back: "M15 5l-7 7 7 7",
 } as const;
 export type IconKind = keyof typeof ICONS;
 
-/** A round icon button: kind inc dec up down rm back; opts { gold, label }. */
+/** A round icon button: kind inc dec up down rm; opts { gold, label }. */
 export function iconBtn(kind: IconKind, o: { gold?: boolean; label?: string } = {}): HTMLButtonElement {
-  const b = el("button", `dm-icon${kind === "back" ? " back" : ""}${o.gold ? " gold" : ""}`);
+  const b = el("button", `dm-icon${o.gold ? " gold" : ""}`);
   b.type = "button";
   b.setAttribute("aria-label", o.label ?? "");
   b.innerHTML = svg(ICONS[kind]);
+  b.addEventListener("pointerdown", () => haptic("press"));
+  return b;
+}
+
+/** The back button: an empty tap place; the game's one back arrow (ui/pixi/back.ts) is drawn under it on the canvas
+ *  (editor/head.ts), so the editor goes back with the same arrow as every other screen. */
+export function backBtn(label: string): HTMLButtonElement {
+  const b = el("button", "dm-back");
+  b.type = "button";
+  b.setAttribute("aria-label", label);
   b.addEventListener("pointerdown", () => haptic("press"));
   return b;
 }

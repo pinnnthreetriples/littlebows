@@ -38,7 +38,8 @@ import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/w
 import { wheelLook } from "../design/parts/wheel";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
-import { Grab, SwipeHint, TapHint, backArrow } from "../games/wheel/play";
+import { Grab, SwipeHint, TapHint } from "../games/wheel/play";
+import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
 import { toast } from "../ui/dom/toast";
 

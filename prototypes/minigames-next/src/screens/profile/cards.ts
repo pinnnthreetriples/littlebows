@@ -4,6 +4,7 @@ import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { cta, palette } from "../../design/tokens";
 import { profileLook } from "../../design/parts/profile";
+import { uiLook } from "../../design/parts/ui";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import { label, pic, pressable, type Label } from "../../ui/pixi/kit";
@@ -279,29 +280,15 @@ export function emptyState(title: string, text: string, w: number): Part {
   return { root, anims };
 }
 
-/** the white "‹" of the back button (old .bk) */
 /** The owner's gold gear (opens the wheels' editor): the gold round button with an orange gear cut out of it. */
 export function gearButton(onTap: () => void): Container {
   const B = L.back, G = L.gear, c = new Container({ label: "gear" });
-  const base = pic("bt_on", G.size);
+  const base = pic("bt_on", uiLook.back.size);
   const g = new Graphics(), k = G.glyph / 100, h = G.glyph / 2, pts: number[] = [];
   for (let i = 0; i < G.teeth.length; i += 2) pts.push(G.teeth[i] * k - h, G.teeth[i + 1] * k - h);
   g.poly(pts).fill({ color: palette.orange8 }).circle(0, 0, G.glyph * G.hole).cut();
   c.addChild(base, g);
-  c.position.set(G.x, B.y);
-  pressable(c, onTap, { hit: { x: -B.hit / 2, y: -B.hit / 2, w: B.hit, h: B.hit } });
-  return c;
-}
-
-export function backButton(onTap: () => void): Container {
-  const B = L.back;
-  const c = new Container({ label: "back" });
-  const base = pic("cx_base", B.size);
-  const g = new Graphics();
-  B.chev.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.stroke({ color: palette.white, width: B.chev.w, cap: "round", join: "round" });
-  c.addChild(base, g);
-  c.position.set(B.x, B.y);
-  pressable(c, onTap, { hit: { x: -B.hit / 2, y: -B.hit / 2, w: B.hit, h: B.hit } });
+  c.y = B.y;
+  pressable(c, onTap, { hit: { ...uiLook.back.hit } });
   return c;
 }

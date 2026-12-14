@@ -156,6 +156,8 @@ export const uiLook = {
     /** the tail: width, height, its colour; it stays this far inside the capsule's round ends */
     tail: { w: 18, h: 12, color: "gold6", margin: 30 },
   },
+  /** the one back button (ui/pixi/back.ts): the arrow's size and the finger's hit box */
+  back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 } },
   ribbon: {
     /** the star's sway: amplitude (rad), speed */
     starSway: 0.16,

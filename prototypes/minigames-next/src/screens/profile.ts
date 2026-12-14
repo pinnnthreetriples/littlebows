@@ -22,10 +22,11 @@ import { panel, type Frame } from "../ui/pixi/frames";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
-import { backButton, gearButton, emptyState, historyRow, mainCard, meCard, put, tile, type Anim, type Part, type Tile } from "./profile/cards";
+import { gearButton, emptyState, historyRow, mainCard, meCard, put, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { openTopup } from "./sheets";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { pressable } from "../ui/pixi/kit";
+import { backArrow, type BackArrow } from "../ui/pixi/back";
 
 const P = profileLook, L = P.layout, M = P.motion;
 
@@ -57,13 +58,14 @@ class Profile implements Scene {
   private page = new Container({ label: "page" });
   private col = new Container({ label: "column" });
   private head = new Container({ label: "header" });
-  private backBtn!: Container;
+  private backBtn!: BackArrow;
   private gear: Container | null = null;
   /** the wheels' editor: a screen of the app (loaded when first opened), in the app's own history */
   private showGear(pop: boolean): void {
     if (this.gear && !this.gear.destroyed) return;
     const g = gearButton(() => void (!this.moved && import("./editor").then((m) => m.openEditor())));
     this.gear = g;
+    g.x = this.L?.rtl ? L.col - L.gear.x : L.gear.x;
     this.head.addChild(g);
     if (pop) gsap.from(g, { rotation: L.gear.pop.rot * D2R, alpha: 0, duration: time.long1, ease: ease.pop });
   }
@@ -119,7 +121,7 @@ class Profile implements Scene {
     this.built = true;
     this.bd = new Backdrop();
     // header
-    this.backBtn = backButton(() => !this.moved && back());
+    this.backBtn = backArrow(() => !this.moved && back());
     this.ribbon = new Ribbon(tr("profile.title"), "legend");
     this.ribbonWrap.addChild(this.ribbon);
     this.head.addChild(this.backBtn, this.ribbonWrap);
@@ -183,7 +185,10 @@ class Profile implements Scene {
       this.tiles[i].setW(tw);
     });
     this.head.y = L.topPad;
-    this.backBtn.y = L.back.y;
+    // the arrow on the start side, the gear on the other; right-to-left swaps them and turns the arrow
+    this.backBtn.position.set(l.rtl ? L.col - L.back.x : L.back.x, L.back.y);
+    this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
+    if (this.gear) this.gear.x = l.rtl ? L.col - L.gear.x : L.gear.x;
     this.ribbon.scale.set(L.ribbon.scale);
     this.ribbonWrap.position.set(L.col / 2 - (L.ribbon.w * L.ribbon.scale) / 2, L.ribbon.top - L.topPad);
     this.layoutHistory();

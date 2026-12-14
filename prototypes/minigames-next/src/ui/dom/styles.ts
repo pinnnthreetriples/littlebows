@@ -37,8 +37,7 @@ const css = `
   box-shadow:inset 0 0 0 2px var(--c-violet3),0 3px 6px rgb(var(--rgb-ink6) / .5)}
 .dm-icon.gold{background:linear-gradient(var(--c-gold4),var(--c-gold9));color:var(--c-orange9);box-shadow:inset 0 0 0 2px var(--c-gold3),0 3px 6px rgb(var(--rgb-ink6) / .5)}
 .dm-icon svg{inline-size:24px;block-size:24px;fill:none;stroke:currentColor;stroke-width:${shellLook.styles.iconStroke};stroke-linecap:round;stroke-linejoin:round}
-.dm-icon.back svg{transform:scaleX(var(--dm-flip,1))}
-[dir=rtl] .dm-icon.back svg{--dm-flip:-1}
+.dm-back{inline-size:var(--tap);block-size:var(--tap);padding:0;flex:none;border:0;background:none;cursor:pointer}
 .dm-btn:focus-visible,.dm-pack:focus-visible,.dm-sheet:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .dm-star{inline-size:1.1em;block-size:1.1em;flex:none;vertical-align:-.15em}
 .dm-star path{fill:var(--c-gold5);stroke:var(--c-gold10);stroke-width:${shellLook.styles.starStroke};stroke-linejoin:round}

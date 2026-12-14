@@ -77,8 +77,8 @@ export const playLook = {
       sparks: { count: 14, speed: 1.5 }, waitMiss: 0.7, waitWin: 0.75,
     },
   },
-  /** the round gold back arrow at the top of the game screens (old .back) */
+  /** where the back arrow (ui/pixi/back.ts) stands on the game screens: from the side and the top */
   /** the wallet in the corner steps aside while the wheel turns and comes back when the round is over (owner 2026-12-14) */
   hud: { duration: time.medium3 },
-  back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 }, edge: 20, top: 10 },
+  back: { edge: 20, top: 10 },
 } as const;

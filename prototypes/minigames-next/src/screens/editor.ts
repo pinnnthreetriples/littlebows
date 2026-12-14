@@ -12,7 +12,7 @@ import { el, tk } from "../ui/dom/parts";
 import { ui } from "../ui/dom/sheet";
 import { installDomStyles } from "../ui/dom/styles";
 import { ask } from "./editor/confirm";
-import { iconBtn, tabs } from "./editor/fields";
+import { backBtn, tabs } from "./editor/fields";
 import { buildRoom } from "./editor/room";
 import { buildWheel } from "./editor/wheel";
 import { editorHead } from "./editor/head";
@@ -44,7 +44,7 @@ async function run(): Promise<void> {
   screen.setAttribute("aria-label", tk("editor.title"));
   screen.tabIndex = -1;
   const col = el("div", "dm-col");
-  const back = iconBtn("back", { label: tk("editor.back") });
+  const back = backBtn(tk("editor.back"));
   const top = el("header", "dm-top");
   // the title is the canvas's waving ribbon over the empty slot (editor/head.ts); the h1 stays for screen readers
   const rib = el("div", "ed-rib");
@@ -54,7 +54,7 @@ async function run(): Promise<void> {
   screen.append(col);
   ui().append(screen);
   screen.focus({ preventScroll: true });
-  const dropHead = editorHead(rib, tk("editor.title"));
+  const dropHead = editorHead(rib, back, tk("editor.title"));
 
   let closed = false;
   let parts: Partial<Record<Tab, Part>> = {};

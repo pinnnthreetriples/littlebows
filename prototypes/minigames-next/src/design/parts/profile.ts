@@ -6,11 +6,12 @@ export const profileLook = {
   layout: {
     /** the column: width, side margin, page top padding, bottom padding */
     col: 358, side: 16, topPad: 12, bottomPad: 28, designW: 390,
-    back: { x: 21, y: 53, size: 42, hit: 48, chev: { w: 3.5, pts: [[3, -7], [-4, 0], [3, 7]] } },
+    /** the back arrow (ui/pixi/back.ts) and the owner's gear stand at y, x from the column's sides (mirrored in RTL) */
+    back: { x: 21, y: 53 },
     /** the owner's gold gear (old .ib.gold.gear): mirror of the back button; the glyph = eight teeth (old clip-path, % of
      *  the glyph box) with a hole; it pops in (rotation in degrees) */
     gear: {
-      x: 337, size: 42, glyph: 24, hole: 0.16,
+      x: 337, glyph: 24, hole: 0.16,
       teeth: [41.8, 17, 42.2, 0.6, 57.8, 0.6, 58.2, 17, 67.5, 20.9, 79.4, 9.5, 90.5, 20.6, 79.1, 32.5, 83, 41.8, 99.4, 42.2, 99.4, 57.8, 83, 58.2, 79.1, 67.5, 90.5, 79.4, 79.4, 90.5, 67.5, 79.1, 58.2, 83, 57.8, 99.4, 42.2, 99.4, 41.8, 83, 32.5, 79.1, 20.6, 90.5, 9.5, 79.4, 20.9, 67.5, 17, 58.2, 0.6, 57.8, 0.6, 42.2, 17, 41.8, 20.9, 32.5, 9.5, 20.6, 20.6, 9.5, 32.5, 20.9],
       pop: { rot: -90 },
     },
