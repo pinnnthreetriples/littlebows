@@ -12,7 +12,7 @@ import { capsule } from "../../ui/pixi/frames";
 import { label, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
-import { Sticker } from "../../ui/pixi/sticker";
+import { Sticker, sameSize } from "../../ui/pixi/sticker";
 import { spray, tk, type Env } from "./common";
 import type { Deck } from "./deck";
 
@@ -118,8 +118,10 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
         return;
       }
       // a video was sold: back to the wheel (violet) or into the room (green), side by side
-      button(tk("deck.toWheel"), L.exit.duoW, env.h - L.exit.y, () => env.run(() => done()), true, -L.exit.duoDx);
-      button(tk("deck.toRoom"), L.exit.duoW, env.h - L.exit.y, () => env.run(() => done(true)), false, L.exit.duoDx);
+      const a = button(tk("deck.toWheel"), L.exit.duoW, env.h - L.exit.y, () => env.run(() => done()), true, -L.exit.duoDx);
+      const b = button(tk("deck.toRoom"), L.exit.duoW, env.h - L.exit.y, () => env.run(() => done(true)), false, L.exit.duoDx);
+      // one row, one size of letters (owner 2026-12-14: «К КОЛЕСУ» was bigger than «В КОМНАТУ»)
+      sameSize([a.word, b.word]);
     }
     let finished = false;
     function done(room = false): void {

@@ -39,7 +39,9 @@ export const winLook = {
     close: { inset: 10, half: 24, top: 12, base: 48, cross: 22, hit: 48 },
     /** «already on the balance»: drawn smooth (a canvas, not a jagged Graphics), the check and the words centred with
      *  equal room at both ends (owner 2026-12-14) */
-    pill: { side: 10, check: 24, gap: 8, h: 32, fillAlpha: 0.45, strokeAlpha: 0.5, strokeW: 1.5, fill: "green10", stroke: "green3" },
+    /** the note under the price: its words sit on the plate's middle by their capitals (a line's box is centred with its
+     *  descenders, which put the words `textDy` too low: owner 2026-12-14, «выровни текст») */
+    pill: { side: 10, check: 24, gap: 8, h: 32, textDy: -1.5, fillAlpha: 0.45, strokeAlpha: 0.5, strokeW: 1.5, fill: "green10", stroke: "green3" },
     /** «Всего звёзд: 45»: the words, the prize's icon and the number as a gold sticker, centred as one row */
     total: { gap: 6, icon: 24, num: { size: 22, sw: 3.5, depth: 2.5 } },
     /** the hero's drop-in start and floor for a miss */

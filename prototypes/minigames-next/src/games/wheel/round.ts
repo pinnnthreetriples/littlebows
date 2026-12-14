@@ -90,5 +90,11 @@ export function take(wheel: WheelView, prize: Prize): void {
   wheel.S.taken = prize.kind !== "empty";
 }
 
+/** The window closed: the prize is back in its cell at once (popped up, it settles with the wheel), never an empty cell
+ *  while the wheel comes back (owner 2026-12-14). */
+export function giveBack(wheel: WheelView): void {
+  wheel.S.taken = false;
+}
+
 /** A haptic tick for each sector edge the pointer passes above this speed. */
 export const tickFast = (speed: number): boolean => speed > R.tick;

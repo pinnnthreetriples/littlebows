@@ -34,7 +34,7 @@ import { ApiError } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
 import { settleBack, type Spin } from "../games/wheel/spin";
-import { land, startSpin, take, tickFast, wireTurbo } from "../games/wheel/round";
+import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { wheelLook } from "../design/parts/wheel";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
@@ -100,7 +100,7 @@ class Room implements Scene {
     }
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
-    this.swipeHint = new SwipeHint(true, true, this.wheel.ro);
+    this.swipeHint = new SwipeHint(true, this.wheel.ro);
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.wheel.root.addChild(this.swipeHint);
     // the wallet: keys and stars
@@ -318,6 +318,7 @@ class Room implements Scene {
       popOverlay("roomWin");
       win.dispose();
       this.win = null;
+      giveBack(this.wheel);
       gsap.to(this.wheel.root, Sp.wheelBack);
       await settleBack(S, this.wheel.g.n);
       again = act === "again";

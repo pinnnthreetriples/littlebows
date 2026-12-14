@@ -565,22 +565,23 @@ export class WheelView {
     const shownA = hubOn ? hubA : inA;
     if (shownA > LK.update.k57) {
       C.save();
-      const k = (1 - LK.update.k58 * (1 - shownA)) * HUBK * (hubOn ? HI.k0 : HI.k) * sHub * u;
+      // the hub is one piece of the wheel (owner 2026-12-14: the stone turned inside its claws, the spikes on their own):
+      // sun, ring, claws and stone turn with the wheel and breathe together; the stone lives by its light only
+      const br = Math.sin(t * LK.update.k59);
+      const k = (1 - LK.update.k58 * (1 - shownA)) * HUBK * (hubOn ? HI.k0 : HI.k) * sHub * u * (1 + LK.update.k70 * br + LK.update.k69 * beat);
       C.scale(k);
       C.alpha = shownA;
-      const br = Math.sin(t * LK.update.k59);
-      C.put(H.sun, 0, 0, -S.theta * 0.5 + t * LK.update.k62, 1 + LK.update.k61 * br + LK.update.k60 * beat);
+      const rr = S.theta, rs = 1;
+      C.put(H.sun, 0, 0, S.theta, 1);
       C.put(H.ring, 0, 0, S.theta, 1);
-      const rr = S.theta * LK.update.k68 + LK.update.k67 * Math.sin(t * LK.update.k66), rs = 1 + LK.update.k65 * Math.sin(t * LK.update.k64 + 1) + LK.update.k63 * beat;
       C.put(H.ruby, 0, 0, rr, rs);
-      const breathe = 1 + LK.update.k70 * br - LK.update.k69 * beat;
       if (night)
-        // one claw, four times around the ruby, each turned to its angle (its open side to the centre)
+        // one claw, four times around the stone, each turned to its angle (its open side to the centre)
         for (let j = 0; j < N.prong.count; j++) {
-          const a = S.theta + Math.PI / 4 + (j * Math.PI * 2) / N.prong.count, r = N.prong.r * breathe;
+          const a = S.theta + Math.PI / 4 + (j * Math.PI * 2) / N.prong.count, r = N.prong.r;
           C.put(H.prong, r * Math.sin(a), -r * Math.cos(a), a, 1);
         }
-      else C.put(H.prong, 0, 0, S.theta + Math.PI / 4, breathe);
+      else C.put(H.prong, 0, 0, S.theta + Math.PI / 4, 1);
       C.glowOn(LK.update.k74 + LK.update.k73 * Math.sin(t * LK.update.k72) + LK.update.k71 * beat);
       C.put(H.ruby, 0, 0, rr, rs);
       C.glowOff();

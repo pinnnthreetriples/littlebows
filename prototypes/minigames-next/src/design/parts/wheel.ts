@@ -220,17 +220,8 @@ export const wheelLook = {
       k57: 0.01, // if (far && hubA > 0.01) {
       k58: 0.12, // const k = (1 - 0.12 * (1 - hubA)) * HUBK;
       k59: 2.2, // const br = Math.sin(t * 2.2);
-      k60: 0.05, // C.put(H.sun, 0, 0, -S.theta * 0.5 + t * 0.22, 1 + 0.025 * br + 0.05 * be
-      k61: 0.025, // C.put(H.sun, 0, 0, -S.theta * 0.5 + t * 0.22, 1 + 0.025 * br + 0.05 * be
-      k62: 0.22, // C.put(H.sun, 0, 0, -S.theta * 0.5 + t * 0.22, 1 + 0.025 * br + 0.05 * be
-      k63: 0.08, // const rr = S.theta * 0.2 + 0.1 * Math.sin(t * 0.9), rs = 1 + 0.03 * Math
-      k64: 2.2, // const rr = S.theta * 0.2 + 0.1 * Math.sin(t * 0.9), rs = 1 + 0.03 * Math
-      k65: 0.03, // const rr = S.theta * 0.2 + 0.1 * Math.sin(t * 0.9), rs = 1 + 0.03 * Math
-      k66: 0.9, // const rr = S.theta * 0.2 + 0.1 * Math.sin(t * 0.9), rs = 1 + 0.03 * Math
-      k67: 0.1, // const rr = S.theta * 0.2 + 0.1 * Math.sin(t * 0.9), rs = 1 + 0.03 * Math
-      k68: 0.2, // const rr = S.theta * 0.2 + 0.1 * Math.sin(t * 0.9), rs = 1 + 0.03 * Math
-      k69: 0.03, // C.put(H.prong, 0, 0, S.theta + Math.PI / 4, 1 + 0.02 * br - 0.03 * beat)
-      k70: 0.02, // C.put(H.prong, 0, 0, S.theta + Math.PI / 4, 1 + 0.02 * br - 0.03 * beat)
+      k69: 0.03, // the whole hub beats on a tick: 1 + 0.02 * breath + 0.03 * beat
+      k70: 0.02, // the whole hub breathes: 1 + 0.02 * sin(t * k59)
       k71: 0.45, // C.glowOn(0.1 + 0.1 * Math.sin(t * 3.5) + 0.45 * beat);
       k72: 3.5, // C.glowOn(0.1 + 0.1 * Math.sin(t * 3.5) + 0.45 * beat);
       k73: 0.1, // C.glowOn(0.1 + 0.1 * Math.sin(t * 3.5) + 0.45 * beat);

@@ -2,13 +2,13 @@
 // secret room:
 // - Grab: in the idle state a finger takes the rim and the wheel follows it; let go fast enough clockwise and the spin
 //   starts from that speed (the prize is still the server's); too weak and it swings back onto the nearest sector.
-// - SwipeHint: on touch screens, while the wheel waits untouched, a hand comes down on the upper right of the rim, drags
-//   along it clockwise with a soft trail behind the finger, and lets go; it hides on the first touch.
-// - PokeHint: with a mouse instead (Telegram on a computer), the poking hand presses the spin control while it waits.
+// - SwipeHint: while the wheel waits untouched, a hand comes down on the upper right of the rim, drags along it
+//   clockwise with a soft trail behind the finger, and lets go; it hides on the first touch. With a mouse too: the rim
+//   is thrown by a drag there as well (owner 2026-12-14: the hand shows the swipe, never a press of «КРУТИТЬ»).
 // - TapHint: during the cruise, when nobody tapped for a while, «ТАПАЙ — РАЗГОНЯЙ!» and a hand poking a ring.
 // - backArrow: the round gold arrow at the top of the game screens.
 import gsap from "gsap";
-import { Container, Graphics, MeshRope, Point, Sprite } from "pixi.js";
+import { Container, MeshRope, Point, Sprite } from "pixi.js";
 import { ring as ringTex, swipeTrail } from "../../fx/textures";
 import { fxLook } from "../../design/parts/fx";
 import { onFrame } from "../../core/loop";
@@ -17,7 +17,8 @@ import { playLook } from "../../design/parts/play";
 import { t as tr } from "../../services/i18n";
 import { haptic } from "../../core/telegram";
 import { Sticker } from "../../ui/pixi/sticker";
-import { surge } from "../../ui/pixi/letters";
+import { shine } from "../../ui/pixi/letters";
+import { capsule } from "../../ui/pixi/frames";
 import { pic, pressable } from "../../ui/pixi/kit";
 import { K0, RO } from "./geometry";
 import type { WheelState } from "./view";
@@ -25,7 +26,6 @@ import type { WheelState } from "./view";
 const P = playLook;
 const D2R = Math.PI / 180;
 const now = (): number => performance.now();
-export const TOUCH = typeof matchMedia === "function" && (matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0);
 
 /** When the idle hint may show (old swipeLoop): first after a quiet while, again a while after a touch or after it hid. */
 class Idle {
@@ -148,9 +148,8 @@ export class SwipeHint extends Container {
   private p = { a: P.swipe.a0 as number, press: 0, tail: 0, glow: 0, ring: P.swipe.ring.from as number };
   private tl: gsap.core.Timeline;
   private idle = new Idle();
-  /** `mouse`: shows with a mouse too (the room has no spin control: a drag of the rim is the only way to spin);
-   *  `night`: the night room's wheel (its cuff, and its wider rim of radius `ro`) */
-  constructor(private mouse = false, night = false, private ro: number = RO) {
+  /** `night`: the night room's wheel (its cuff, and its wider rim of radius `ro`) */
+  constructor(night = false, private ro: number = RO) {
     super({ label: "swipeHint" });
     this.hand = handParts(P.swipe.hand, night ? "nw_cuff" : "hd_cuff");
     const W = P.swipe;
@@ -183,9 +182,8 @@ export class SwipeHint extends Container {
   seen(t: number): void {
     if (this.idle.seen(t)) this.fade(false);
   }
-  /** every frame: `waiting` = the wheel is idle, untouched, the camera out (touch screens only) */
+  /** every frame: `waiting` = the wheel is idle, untouched, the camera out */
   update(t: number, waiting: boolean): void {
-    if (!TOUCH && !this.mouse) return;
     const w = this.idle.want(t, waiting);
     if (w !== null) this.fade(w);
     if (this.visible) this.put();
@@ -229,47 +227,6 @@ export class SwipeHint extends Container {
   }
 }
 
-/**
- * The idle hint on a screen with a mouse (Telegram on a computer): the poking hand of the tap hint presses the spin
- * control while the wheel waits; it hides on a press and comes back after the same quiet time as the swipe hint.
- * The scene places it on the control (its fingertip presses the hint's (0, 0)).
- */
-export class PokeHint extends Container {
-  private hand = handParts(P.tap.hand);
-  private rings = [new Sprite(ringTex()), new Sprite(ringTex())];
-  private idle = new Idle();
-  constructor() {
-    super({ label: "pokeHint" });
-    this.eventMode = "none";
-    this.visible = false;
-    this.alpha = 0;
-    for (const r of this.rings) {
-      r.anchor.set(0.5);
-      r.blendMode = "add";
-      r.tint = palette.gold2;
-    }
-    this.addChild(...this.rings, this.hand.c);
-  }
-  seen(t: number): void {
-    if (this.idle.seen(t)) this.fade(false);
-  }
-  update(t: number, waiting: boolean): void {
-    if (TOUCH) return;
-    const w = this.idle.want(t, waiting);
-    if (w !== null) this.fade(w);
-    if (this.visible) pokeFrame(this.hand, this.rings, t);
-  }
-  private fade(on: boolean): void {
-    if (on) this.visible = true;
-    gsap.to(this, { alpha: on ? 1 : 0, duration: P.swipe.fade, overwrite: true, onComplete: () => {
-      if (!this.idle.shownNow) this.visible = false;
-    } });
-  }
-  dispose(): void {
-    gsap.killTweensOf(this);
-  }
-}
-
 /** One frame of the poking hand (old .tap .hd keyframes): it presses the point (0, 0) every period, two rings ripple out. */
 function pokeFrame(h: { c: Container; hn: Sprite; cf: Sprite }, rings: Sprite[], t: number): void {
   const T = P.tap;
@@ -305,6 +262,8 @@ function pokeFrame(h: { c: Container; hn: Sprite; cf: Sprite }, rings: Sprite[],
 /** The tap hint, in the 390-wide stage (the scene places it at stage 195, 400 and scales it with the stage). */
 export class TapHint extends Container {
   private word: Sticker;
+  /** the plate with the word: it beats with each poke of the hand */
+  private plate = new Container({ label: "tapWord" });
   private wordLoop: gsap.core.Timeline | null = null;
   private hand = handParts(P.tap.hand);
   private rings = [new Sprite(ringTex()), new Sprite(ringTex())];
@@ -314,17 +273,19 @@ export class TapHint extends Container {
   private turbo = false;
   constructor() {
     super({ label: "tapHint" });
-    const T = P.tap, Pl = T.word.pill;
+    const T = P.tap, Wd = T.word;
     this.eventMode = "none";
     this.visible = false;
     this.alpha = 0;
-    const pill = new Graphics()
-      .roundRect(-Pl.w / 2 - Pl.outer, -Pl.h / 2 - Pl.outer, Pl.w + Pl.outer * 2, Pl.h + Pl.outer * 2, Pl.r + Pl.outer).fill({ color: palette.orange8, alpha: Pl.outerAlpha })
-      .roundRect(-Pl.w / 2, -Pl.h / 2, Pl.w, Pl.h, Pl.r).fill({ color: palette.violet11, alpha: Pl.alpha }).stroke({ color: palette.gold7, width: Pl.border });
-    this.word = new Sticker({ text: tr("wheel.tapHint"), style: "hint", fit: T.word.fit, letters: true, hot: true });
-    const w = new Container({ label: "tapWord" });
-    w.addChild(pill, this.word);
-    w.y = T.word.y;
+    // the word on the game's capsule plate (as the wallet's), the plate as wide as the word and its side room
+    this.word = new Sticker({ text: tr("wheel.tapHint"), style: "hint", letters: true, hot: true });
+    this.word.setFit(Wd.maxW - Wd.padX * 2);
+    const pw = this.word.textWidth + Wd.padX * 2;
+    const plate = capsule(pw, Wd.h);
+    plate.position.set(-pw / 2, -Wd.h / 2);
+    const w = this.plate;
+    w.addChild(plate, this.word);
+    w.y = Wd.y;
     for (const r of this.rings) {
       r.anchor.set(0.5);
       r.blendMode = "add";
@@ -356,13 +317,18 @@ export class TapHint extends Container {
     else if (this.shownNow && !this.cruising) this.toggle(false);
     if (!this.visible) return;
     pokeFrame(this.hand, this.rings, t);
+    // the plate beats when the hand presses in, in time with it
+    const Wd = T.word, k = (t % T.poke.period) / T.poke.period;
+    const u = k < T.poke.pressAt ? k / T.poke.pressAt : (1 - k) / (1 - T.poke.pressAt);
+    const beat = 1 + Wd.beat * (0.5 - 0.5 * Math.cos(u * Math.PI));
+    this.plate.scale.set(beat);
   }
   private toggle(on: boolean): void {
     this.shownNow = on;
     if (on) {
       this.visible = true;
       this.wordLoop?.kill();
-      this.wordLoop = surge(this.word);
+      this.wordLoop = shine(this.word, { ...P.tap.word.shine });
     }
     gsap.to(this, { alpha: on ? 1 : 0, duration: P.tap.fade, overwrite: true, onComplete: () => {
       if (!this.shownNow) {

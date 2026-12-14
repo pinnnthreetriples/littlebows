@@ -147,8 +147,6 @@ export const sheetsLook = {
     prize: { pad: space[4], size: 30, star: 36, gap: space[2] },
     /** the heap of stars `gap` under the words (never under them), bobbing; the block ends `pad` under it */
     heap: { w: 160, gap: space[2], pad: space[1], bob: 4, period: time.loop5 },
-    /** the key swings in front of the heap, on the left (share of the block's height) */
-    key: { w: 84, x: 0.15, y: 0.66, turn0: -30, turn1: -14, period: time.loop8 },
     glints: [{ size: 30, x: 0.16, y: 0.2, lag: 0 }, { size: 26, x: 0.84, y: 0.36, lag: -1.1 }, { size: 22, x: 0.74, y: 0.9, lag: -1.9 }],
     /** three steps on violet plates with an arrow between: icon, two lines under it */
     steps: { h: 104, gap: space[4], border: 14, icon: 44, iconY: 32, textY: 74, size: 12, arrow: 20, wrap: 80, art: ["ic_video", "nt_key", "rb_star"] },

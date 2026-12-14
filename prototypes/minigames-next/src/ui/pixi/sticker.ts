@@ -140,6 +140,13 @@ export class Sticker extends Container {
     this.build();
   }
 
+  /** draws the letters at `size` at most (fitting may still shrink them) */
+  setLetterSize(size: number): void {
+    if (size === this.style.size) return;
+    this.opts = { ...this.opts, tone: { ...this.opts.tone, size } };
+    this.build();
+  }
+
   /** how much fitting shrank the letters (1 = not at all); the overflow check flags texts squeezed too far */
   squeeze = 1;
 
@@ -282,4 +289,10 @@ export function warmStickers(opts: Omit<StickerOpts, "text">, texts: string[], e
     new Sticker({ ...opts, text: t }).destroy();
   });
   return stop;
+}
+
+/** Words side by side (two buttons of one row) drawn at one size: the size the tightest of them fits at. */
+export function sameSize(words: Sticker[]): void {
+  const size = Math.min(...words.map((w) => w.style.size));
+  for (const w of words) w.setLetterSize(size);
 }

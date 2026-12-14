@@ -1,7 +1,7 @@
 // The spin hint on both wheels (the day wheel of the game mode and the secret room), with a finger and with a mouse:
-// after the idle time a hint is on screen (touch: the hand along the rim; mouse: the hand poking the spin control; the
-// room has no spin control, so there the hand drags the rim for a mouse too), a press hides it, and it comes back after
-// the quiet time and after a spin and its win window.
+// after the idle time the hand drags along the rim (with a mouse too: the rim is thrown by a drag there as well, and the
+// hand never pokes «КРУТИТЬ», owner 2026-12-14), a press hides it, and it comes back after the quiet time and after a
+// spin and its win window.
 import { test, expect, fast, type Browser, type Page } from "./fast";
 import { open } from "./helpers";
 
@@ -13,7 +13,7 @@ const hints = (page: Page): Promise<Hint[]> =>
     const out: Hint[] = [];
     const walk = (c: N, shown: boolean) => {
       const on = shown && c.visible && c.alpha > 0.01;
-      if (c.label === "swipeHint" || c.label === "pokeHint") {
+      if (c.label === "swipeHint") {
         const b = c.getBounds();
         out.push({ label: c.label, alpha: c.alpha, on, x: b.x, y: b.y, w: b.width, h: b.height });
       }
@@ -83,13 +83,11 @@ const control = (page: Page) =>
 
 for (const room of [false, true])
   for (const touch of [true, false]) {
-    const label = touch || room ? "swipeHint" : "pokeHint";
+    const label = "swipeHint";
     test(`${room ? "room" : "day wheel"}, ${touch ? "touch" : "mouse"}: the spin hint shows, hides on a press, comes back`, async ({ browser }) => {
       const page = await context(browser, touch);
       await toWheel(page, room, touch);
       await expect.poll(() => shown(page, label), { timeout: 20_000 }).toBeTruthy();
-      // the other kind never shows on this screen
-      expect(await gone(page, label === "swipeHint" ? "pokeHint" : "swipeHint")).toBe(true);
       await press(page, touch);
       await expect.poll(() => gone(page, label), { timeout: 3_000 }).toBe(true);
       // back after the quiet time (7 s after a touch)

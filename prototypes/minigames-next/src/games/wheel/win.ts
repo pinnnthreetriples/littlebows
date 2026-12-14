@@ -237,6 +237,7 @@ export class WinWindow {
     bg.anchor.set(0.5);
     ck.x = -w / 2 + P.side + P.check / 2;
     l.x = ck.x + P.check / 2 + P.gap;
+    l.y = P.textDy;
     c.addChild(bg, ck, l);
     return c;
   }

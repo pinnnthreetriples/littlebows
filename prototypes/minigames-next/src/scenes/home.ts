@@ -6,7 +6,8 @@ import gsap from "gsap";
 import { Container, Graphics, RenderLayer, Sprite, Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, pushOverlay, popOverlay } from "../core/nav";
-import { app } from "../core/app";
+import { app, layers } from "../core/app";
+import { handOver, Passage } from "../fx/passage";
 import { onFrame } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
@@ -37,13 +38,13 @@ import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
-import { Grab, SwipeHint, TapHint, PokeHint, backArrow } from "../games/wheel/play";
+import { Grab, SwipeHint, TapHint, backArrow } from "../games/wheel/play";
 import { SpinDome } from "../games/wheel/dome";
 import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
 import { settleBack, type Spin } from "../games/wheel/spin";
-import { land, startSpin, take, tickFast, wireTurbo } from "../games/wheel/round";
+import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
 import { openAlmost, openOffer, openRoomLure, openShop } from "../screens/sheets";
 import { go, ready } from "../core/nav";
@@ -146,7 +147,6 @@ class Home implements Scene {
   private grab!: Grab;
   private swipeHint = new SwipeHint();
   private tapHint = new TapHint();
-  private pokeHint = new PokeHint();
   private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
   private spinCtl: Spin | null = null;
@@ -234,7 +234,7 @@ class Home implements Scene {
     // the pad under the game UI takes a finger on the wheel (the dome and the wallet sit above it)
     this.grabPad.eventMode = "static";
     this.gameUI.addChildAt(this.grabPad, 0);
-    this.gameUI.addChild(this.tapHint, this.pokeHint);
+    this.gameUI.addChild(this.tapHint);
     this.backLayer.addChild(this.gameBack);
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
@@ -242,7 +242,6 @@ class Home implements Scene {
       onThrow: (v) => void this.spin(v),
       onTouch: () => {
         this.swipeHint.seen(performance.now() / 1000);
-        this.pokeHint.seen(performance.now() / 1000);
       },
     });
     // a press on the wheel springs it (a lighter spring when the finger does not take it: spinning, busy)
@@ -841,10 +840,6 @@ class Home implements Scene {
     this.turbo.update(S, t, dt, this.L.width / 2, this.L.height / 2, gs);
     const waiting = this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.win && !this.chestOpen && !this.grab.held && z < playLook.swipe.zMax;
     this.swipeHint.update(t, waiting);
-    // with a mouse: the hand presses the centre «КРУТИТЬ»
-    this.pokeHint.position.set(this.dome.x + playLook.poke.dome.x * gs, this.dome.y + playLook.poke.dome.y * gs);
-    this.pokeHint.scale.set(gs * playLook.poke.scale);
-    this.pokeHint.update(t, waiting && this.dome.visible);
     this.tapHint.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
@@ -950,6 +945,15 @@ class Home implements Scene {
         await acquire("room", "home", undefined, true);
         // resolves when the passage of light covers the screen: the chest goes away under it, the room swaps in
         await firstKey(L.width, L.height, r.from);
+      }
+      // later times: the same passage of light grows over the chest until it is everything (as through the door), the
+      // chest goes under it and the room takes it over (owner 2026-12-14: no flash of the wheel in between)
+      else if (r?.room) {
+        await acquire("room", "home", undefined, true);
+        const passage = new Passage(L.width, L.height, false);
+        layers.flight.addChild(passage);
+        await passage.enter();
+        handOver(passage, L.width, L.height);
       }
       if (r?.room) queueMicrotask(() => void go("room"));
     } finally {
@@ -1222,6 +1226,7 @@ class Home implements Scene {
     win.dispose();
     this.win = null;
     setTeleScene("wheel");
+    giveBack(this.wheel);
     // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys)
     if (act === "open" && p.kind === "video") await this.openDeck(p).catch((e) => console.error(e));
     gsap.to(this.wheel.root, { alpha: 1, duration: P.back });
@@ -1301,7 +1306,6 @@ class Home implements Scene {
     this.dome.dispose();
     this.swipeHint.dispose();
     this.tapHint.dispose();
-    this.pokeHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();
     this.root.destroy({ children: true, context: true });

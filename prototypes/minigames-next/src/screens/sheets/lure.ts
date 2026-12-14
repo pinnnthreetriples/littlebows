@@ -5,7 +5,6 @@
 // button «КРУТИТЬ» that takes the player to the game's wheel, where the videos are won.
 import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
-import { D2R } from "../../fx/curves";
 import { haloNight } from "../../fx/textures";
 import { label, pic } from "../../ui/pixi/kit";
 import { panel } from "../../ui/pixi/frames";
@@ -26,7 +25,7 @@ export async function openRoomLure(): Promise<boolean> {
   const ticks: ((t: number) => void)[] = [];
   const rows: Container[] = [];
 
-  // the heap of stars in its light, the key swinging in front, «ВЫИГРЫВАЙ ЗВЁЗДЫ ★» over it
+  // the heap of stars in its light, «ВЫИГРЫВАЙ ЗВЁЗДЫ ★» over it (no key here: the steps below show it)
   const hero = new Container({ label: "lure" });
   hero.position.set(0, y);
   const halo = new Sprite(haloNight());
@@ -40,9 +39,6 @@ export async function openRoomLure(): Promise<boolean> {
   ticks.push((t) => halo.scale.set((Y.halo.size / halo.texture.width) * (Y.halo.lo + (Y.halo.hi - Y.halo.lo) * wave(t, Y.halo.period))));
   heap.position.set(cx, heapY);
   ticks.push((t) => (heap.y = heapY - Y.heap.bob * wave(t, Y.heap.period)));
-  const key = pic("nt_key", Y.key.w);
-  key.position.set(B + cw * Y.key.x, h * Y.key.y);
-  ticks.push((t) => (key.rotation = (Y.key.turn0 + (Y.key.turn1 - Y.key.turn0) * wave(t, Y.key.period)) * D2R));
   const word = new Sticker({ text: tk("lure.win"), style: "gold", tone: tone(Y.prize.size), letters: true, hot: true });
   // the words and the star fit the sheet's inner width together (a long language shrinks the words)
   word.setFit(cw - Y.prize.gap - Y.prize.star);
@@ -50,7 +46,7 @@ export async function openRoomLure(): Promise<boolean> {
   const pw = word.textWidth + Y.prize.gap + Y.prize.star;
   word.position.set(cx - pw / 2 + word.textWidth / 2, wordY);
   star.position.set(cx + pw / 2 - Y.prize.star / 2, wordY);
-  hero.addChild(halo, heap, key, word, star);
+  hero.addChild(halo, heap, word, star);
   for (const g of Y.glints) {
     const m = glintMark(g.size, g.lag);
     m.position.set(B + cw * g.x, h * g.y);

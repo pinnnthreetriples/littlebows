@@ -1,6 +1,6 @@
 // The finger on the wheel (old wheel/input.js, hints.js, hint.css, swipe.css): the throw, the swipe hint, the tap hint and
 // the round back arrow of the game screens. Sizes in the 390-wide stage's px unless said otherwise.
-import { ease, time } from "../tokens";
+import { ease, space, time } from "../tokens";
 
 export const playLook = {
   /** grab the rim and throw: where a finger takes the wheel, and what counts as a throw (rad/s, rad) */
@@ -53,7 +53,10 @@ export const playLook = {
     x: 195, y: 400,
     /** shows when the camera is in this far, nothing was tapped for `quiet` s, and no turbo yet */
     zMin: 0.97, quiet: 1.6, fade: time.medium3,
-    word: { y: -104, fit: 330, pill: { w: 318, h: 40, r: 20, border: 2, outer: 1.5, outerAlpha: 0.7, alpha: 0.93 } },
+    /** the word on the capsule plate: its place over the hand, the plate's height, its side room and widest size; the plate
+     *  beats `beat` with each press of the hand, a glint runs over the letters every `rest` s (owner 2026-12-14: the
+     *  letters no longer jump out of their plate) */
+    word: { y: -104, h: 46, padX: space[5], maxW: 330, beat: 0.04, shine: { delay: 0.2, rest: 1.1 } },
     /** two rings (old 92 px) ripple from the fingertip, the second one 0.31 s later */
     rings: { size: 92, from: 0.25, to: 1.5, peakAt: 0.4, lag: 0.31 },
     /** one poke every 0.6 s: the hand rests 14, 18 px off (turned 6°), presses in at 45 % (−4°, 90 %) */
@@ -63,8 +66,6 @@ export const playLook = {
     cuff: { rotA: 5, rotB: -7, liftB: 3, at: 0.55 },
     hand: { w: 66, cuffX: 4, cuffY: 68, cuffW: 64, tipX: 10, tipY: 6 },
   },
-  /** the idle hint with a mouse: the poking hand on the spin control (fingertip offset from its centre, stage units) */
-  poke: { dome: { x: 8, y: 10 }, scale: 1 },
   /** one spin, the same in the game and the secret room (games/wheel/round.ts): haptic ticks above this speed; the
    *  sparks of a passing second (above the hub) and of a new turbo stage (at the meter's ends); the landing: the
    *  winner's glow, the others' dim, a won prize's pop and sparks, the wait before the window (a miss, a win) */
