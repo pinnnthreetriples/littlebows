@@ -1,6 +1,7 @@
 // Turbo's pictures: the tap meter, tap rings, hot streaks, speed lines, the burst and the word (design system;
 // every value of its look lives here).
 import { ease, time } from "../tokens";
+import { spinLook } from "./spin";
 
 export const turboLook = {
   /** the resting scale of the bar */
@@ -10,12 +11,6 @@ export const turboLook = {
     w: 346,
     /** the word (ЖМИ! / ЕЩЁ! / ДАВАЙ!): old wheel/bar.js, size 34 in a 236 px fit */
     word: { fit: 236, tone: { size: 34, sw: 4.5, depth: 4 } },
-    /** the hot fill: its width and height as shares of the bar */
-    fillW: 0.8786,
-    fillH: 0.6973,
-    fillTop: 0.1456,
-    /** the child index the fill takes in the bar */
-    fillAt: 3,
     /** it comes up from this far below (px) */
     riseFrom: 150,
     in: { duration: time.long3, ease: ease.pop },
@@ -29,30 +24,12 @@ export const turboLook = {
     ring: { k: 1.6, v: 2.6 },
     /** sparks: count base + perStage * stage, size base + perStage * stage */
     sparks: { count: 6, countPerStage: 2, size: 1, sizePerStage: 0.2 },
-    pop: { base: 1.06, perStage: 0.02, duration: time.medium1, ease: ease.out },
   },
   burst: {
-    /** [size k, speed v] of the three rings */
-    rings: [[2.6, 1.7], [3.6, 1.45], [4.8, 1.25]],
     sparks: { count: 38, size: 2.2 },
     confetti: { above: 200, count: 26 },
-    word: {
-      /** the word starts at this scale */
-      rest: 1,
-      /** it lands from this scale, clear (old motion slamIn) */
-      slamIn: { from: 2.6, duration: time.medium1, ease: ease.inStrong },
-      size: 60, sw: 6, depth: 6, fit: 340,
-      /** it flies up and out at this time (s) */
-      outAt: 1.35,
-      out: { rise: 70, duration: time.long2, ease: ease.in },
-      grow: 1.3,
-    },
   },
   fill: {
-    /** the fill's width: base + gain * energy; its alpha: base + gain * energy + pulse * sin(t * speed) */
-    base: 0.14,
-    gain: 0.86,
-    alpha: { base: 0.35, gain: 0.4, pulse: 0.15, speed: 14 },
     /** the bar trembles at the last stage: amplitude (px), speed */
     tremble: { amp: 1.6, speed: 52 },
   },
@@ -78,6 +55,7 @@ export const turboLook = {
     width: 3,
     widthStep: 1.8,
     alpha: 0.55,
+    colors: ["gold1", "crimson1", "gold6", "teal1", "cream1", "lilac1"] as const,
   },
   /** speed lines out of the screen centre */
   warp: {
@@ -92,6 +70,142 @@ export const turboLook = {
     width: 2,
     widthStep: 1.7,
     alpha: 0.8,
+    colors: ["gold1", "crimson1", "gold8", "teal1"] as const,
+  },
+  /** THE TURBO BUTTON (carnival salute, the owner's pick 2026-12-14): the gold lamp frame, red lacquer glass, a glitter
+   *  charge under the glass with a bright front, a gloss, a gold medallion with the lightning bolt on the left end, a
+   *  star on the right end, a glow under it all. Sizes are shares of the button's width / height unless said. */
+  button: {
+    /** the charge picture is shown from its left edge up to the energy (cropped, not squeezed); it fills the glass end
+     *  to end (`inset` of the glass's width in from each end, `h` of its height). While charging the empty glass goes
+     *  dark (`empty`) so the bright charge reads at a glance. */
+    fill: { art: "tb_glitter", inset: 0.035, h: 0.8, alphaRest: 1, color: "gold5", empty: "red10", frontW: 0.11, frontH: 1.5, frontAlpha: 0.85, frontPulse: 0.25, frontSpeed: 18, tint: "gold3" },
+    /** the gloss over the top of the glass: its width and height as shares of the glass, its top as a share of the glass height */
+    gloss: { art: "tb_gloss", w: 0.9, h: 0.34, top: 0.06, alpha: 0.85 },
+    /** the medallion on the left end: centre x as a share of the width from the middle, size as a share of the height */
+    medal: { art: "tb_medal", x: -0.385, y: 0.02, size: 0.98, bolt: "tb_bolt", boltK: 0.7, glowK: 1.7, glowAlpha: 0.55,
+      /** at the first tap it pops away (shrinks, turns) and the word slides to the middle; it is back for the next spin */
+      out: { duration: 0.24, ease: "back.in(2.2)" }, back: { duration: 0.3, ease: "back.out(2)" }, turn: -0.8 },
+    star: { art: "fx_star", x: 0.4, y: 0.02, size: 0.42, spin: 0.5 },
+    /** the word fits this share of the width, a little right of the middle (it leaves room for the medallion) */
+    word: { fit: 0.58, x: 0.045 },
+    /** the glow under the button: size (shares of w, h), alpha at rest and per unit of energy, its pulse */
+    glow: { w: 1.45, h: 2.3, alpha: 0.16, gain: 0.6, pulse: 0.08, colors: ["crimson1", "orange5", "gold5"] as const },
+    /** life at rest (seconds per cycle): breathing, the glow's pulse, the bolt's pulse; per stage the pulse gets faster */
+    breathe: { amp: 0.018, period: 1.8 },
+    pulse: { periods: [1.2, 0.75, 0.38] as const, boltAmp: 0.09 },
+    /** sparkles drifting inside the charge: how many per stage, size (px), speed (px/s), twinkle speed */
+    sparkles: { count: [3, 6, 10] as const, max: 10, band: 0.6, size: 13, sizeSpan: 10, speed: 22, twinkle: 7 },
+    /** a tap: squash down (sx, sy, drop px), bounce over (k), the bolt jumps; times */
+    tap: {
+      squash: { sx: 1.025, sy: 0.92, y: 3, duration: 0.035, ease: ease.out },
+      over: { k: 1.045, duration: 0.065, ease: ease.out },
+      back: { duration: 0.09, ease: "sine.out" },
+      bolt: { k: 1.16, duration: 0.07, ease: "back.out(1.8)", back: 0.18 },
+      /** the glass lights up inside for a moment */
+      flash: { alpha: 0.14, duration: 0.045, out: 0.16 },
+    },
+    /** the last tap before the turbo: the button swells, the bolt shrinks white-hot */
+    almost: { at: 17 / 18, k: 1.055, boltK: 0.88, duration: time.short4 },
+    /** the stage change: the word drops in with a bounce, a light runs over the frame */
+    stage: { from: -14, duration: 0.18, ease: ease.pop },
+    /** the turbo itself: anticipation (squash before the hit), the hit, then the button is the turbo's clock */
+    fire: {
+      squash: { sx: 1.06, sy: 0.83, y: 5, duration: 0.13, ease: ease.inStrong },
+      hit: { k: 1.08, duration: 0.1, ease: "power4.out" },
+      settle: { duration: 0.35, ease: "back.out(2.1)" },
+      /** in turbo the lamps chase this much faster */
+      lampsK: 2.6,
+      /** the glow and the front at their brightest */
+      glow: 1,
+    },
+    /** the turbo is over: the button pops (the last of the charge flashes out), then sinks away */
+    cool: { pop: { k: 1.1, duration: 0.12, ease: "back.out(2.4)" }, drop: 46, duration: time.long2, ease: ease.in, flash: 0.25 },
+    /** the last stage before the turbo: the button beats like a heart (lub-dub; centres and width as shares of the period) */
+    heart: { period: 0.62, amp: 0.045, lub: 0.08, dub: 0.3, width: 0.07, dubK: 0.6 },
+    /** the turbo's last share: the glass blinks, faster and faster */
+    ending: { left: 0.28, alpha: 0.5, speed: 26, floor: 0.1 },
+    /** an energy orb lands in the charge: the front flares, the button gulps */
+    gulp: { k: 1.03, duration: 0.05, back: 0.14, flash: 0 },
+  },
+  /** THE PLAYER'S TAPS: each tap shoots an energy orb from the finger into the button's charge; the screen's edges glow with the stage; in the turbo a tap is a firework */
+  taps: {
+    orb: {
+      pool: 12, size: 140, core: 44, duration: 0.3, ease: "power2.in",
+      /** the path bows up (px, a share of the distance), the orb shrinks on the way to this share */
+      bow: 0.2, endK: 0.5, trail: 3, trailGap: 0.035,
+      colors: ["teal1", "lilac1", "crimson1"] as const,
+    },
+    edge: {
+      /** glow at the screen's edges: thickness (px), alpha per stage, the turbo's alpha and colour cycle (per s) */
+      thick: 210, inset: 0.42, over: 1.4, min: 0.01, alpha: [0, 0.7, 1] as const, turbo: 0.75, cycle: 1.6, pulse: 0.35,
+      colors: ["crimson1", "gold5", "teal1", "lilac1"] as const, stageColors: ["teal1", "lilac1", "crimson1"] as const,
+      /** a stage-up flares the edges this high for a moment */
+      flare: 0.8, flareOut: { duration: 0.5, ease: ease.out },
+    },
+    /** in the turbo a tap bursts into a small firework at the finger */
+    burst: { n: 14, core: 110, coreAlpha: 0.8, coreOut: 0.3 },
+  },
+  /** THE SALUTE: what happens around the wheel when the turbo fires and while it runs. Times in s from the 18th tap. */
+  salute: {
+    /** the hit (light, shock rings, the wheel's spring, shake) comes after the anticipation */
+    hitAt: spinLook.fire.hitAt,
+    /** the wheel's press spring at the hit (layered: hub, rim, lamps, disc) */
+    press: 1.6,
+    /** a gold bolt of energy flies from the button's medallion into the wheel's centre */
+    bolt: { at: 0.065, duration: 0.085, ease: ease.inStrong, size: 120, tail: 160, streakH: 26 },
+    /** the flash in the wheel's centre and the warm light over the screen */
+    flash: { from: 40, to: 360, alpha: 0.95, duration: 0.3, ease: "expo.out", screen: 0.24, screenOut: 0.12, tint: "gold3" },
+    /** two shock rings: [size k, speed v] each; the second a little later */
+    rings: [[4.4, 3.3], [3.8, 2.7]] as const,
+    ringLag: 0.055,
+    /** confetti cannons in the bottom corners: where they sit (share of the screen, from the corner), size, tilt */
+    cannon: {
+      art: "tb_cannon",
+      /** in the bottom corners, partly off the screen, under the button: they shoot over it */
+      w: 96, inX: -0.03, inY: -0.02, from: 150,
+      /** the left cannon shoots along this angle (rad, screen: up is −π/2); the right one mirrored */
+      angle: -1.05, slideIn: { duration: 0.16, ease: ease.out },
+      /** the muzzle as a share of the picture (from its centre) */
+      muzzle: { x: 0.36, y: -0.36 },
+      /** a shot: recoil along the barrel (px), the flash at the muzzle */
+      recoil: 18, recoilBack: { duration: 0.28, ease: ease.pop },
+      flashSize: 120, flashOut: 0.16,
+      /** the first shot at the hit, then one side every `every` s while the turbo runs */
+      first: { n: 60, power: 1 }, again: { n: 22, power: 0.85 }, every: 0.62,
+      out: { duration: time.long2, ease: ease.windup },
+    },
+    /** fireworks behind the wheel at the top of the screen: [x share, y share, delay], then one every few tenths */
+    fireworks: {
+      first: [[0.2, 0.11, 0.035], [0.8, 0.09, 0.15], [0.5, 0.05, 0.27]] as const,
+      every: [0.65, 0.9] as const, area: { x0: 0.12, x1: 0.88, y0: 0.04, y1: 0.16 },
+      n: 26, colors: ["crimson1", "lilac1", "teal1", "gold5", "cream1"] as const,
+      /** a glow at the burst's heart */
+      core: { size: 150, alpha: 0.9, duration: 0.45 },
+    },
+    /** the big ТУРБО! on its plaque with wings: in big and tilted, a bounce, a shine, then it flies into the button */
+    word: {
+      at: 0.2,
+      /** over the wheel, this share of the screen's height down (a scene that does not place the salute: its own spot) */
+      y: 0.33,
+      plate: { art: "tb_plate", w: 236, y: 4 },
+      wing: { art: "tb_wing", w: 82, x: 132, y: -6, flap: 0.22, flapSpeed: 9, flapFade: 1.4 },
+      text: { fit: 184, size: 48, sw: 5, depth: 5 },
+      pop: [{ k: 0.35, rot: -8, alpha: 0 }, { k: 1.16, rot: 0, alpha: 1, duration: 0.085, ease: ease.out }, { k: 0.95, rot: 1.5, duration: 0.08, ease: ease.inOut }, { k: 1, rot: 0, duration: 0.085, ease: ease.out }] as const,
+      shineAt: 0.28,
+      /** it flies into the button at this time (from its start), over this long; ends at the button's word size */
+      flyAt: 1.05, fly: { duration: 0.32, ease: ease.inStrong }, flyK: 0.3,
+    },
+    /** while the turbo runs: big stars twinkle around, sparks fly off the rim along its turn */
+    stars: { count: 7, size: 46, sizeSpan: 26, period: 0.9, area: { x0: 0.06, x1: 0.94, y0: 0.08, y1: 0.62 } },
+    tangent: { perSecond: 46, speed: 380, speedSpan: 260, spread: 0.35, radial: 60, size: 22, sizeSpan: 18, life: 0.55, g: 160 },
+    /** the sun of rays behind the wheel */
+    corona: { size: 980, alpha: 0.42, pulse: 0.12, pulseSpeed: 9.6, spin: 0.9, in: { duration: 0.25, ease: ease.out }, out: { duration: time.xlong1, ease: ease.out }, color: "gold3" },
+    /** at the hit a band of light sweeps over the whole screen (left → right), tilted */
+    sweep: { at: 0.02, h: 190, tilt: -0.38, duration: 0.42, ease: "power2.inOut", alpha: 0.75 },
+    /** the turbo is over: one thin ring out of the wheel's centre, a small spring of the hub; this long after the
+     *  button has gone (its last sparks and fireworks out too) the turbo's pictures leave the GPU */
+    cool: { ring: [3.2, 2.4] as const, press: 0.5, freeAfter: 2 },
   },
   draw: {
     update: {

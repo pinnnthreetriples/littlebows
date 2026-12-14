@@ -34,7 +34,8 @@ for (const [name, def] of Object.entries(art)) {
   const isJpg = !def.atlas && /\.jpg$/.test(def.src);
   // the big 9-slice frames get their own small atlas: the packer gives every page of an atlas the size of the first
   // one, so three frames spilling onto a second page used to cost a whole 2048 page (15 MiB on the GPU)
-  const sheet = def.bundle === "core" && FRAMES.has(name) ? "frames" : def.bundle;
+  // a picture with its own `sheet` (art.ts) packs apart too: the turbo's pictures, so the home's wheel pages stay as they were
+  const sheet = def.sheet ?? (def.bundle === "core" && FRAMES.has(name) ? "frames" : def.bundle);
   const dir = def.atlas ? path.join(raw, `${def.bundle}{m}`, `${sheet}{tps}`) : path.join(raw, `${def.bundle}{m}`);
   fs.mkdirSync(dir, { recursive: true });
   const outFile = path.join(dir, `${name}.${isJpg ? "jpg" : "png"}`);

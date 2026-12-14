@@ -10,6 +10,9 @@ export interface StickerStyle {
 export const sticker = {
   gold: { size: 46, fill: ["gold1", "gold5", "gold9", "orange5"], stroke: "orange7", sw: 5, depth: 5, under: "violet14", track: 0 },
   btnGreen: { size: 22, fill: ["yellow3", "gold5", "gold9"], stroke: "gold11", sw: 3.5, depth: 3, under: "green10", track: 0.5 },
+  /** the turbo button's red lacquer glass and the big ТУРБО! on its plaque (carnival salute) */
+  btnRed: { size: 22, fill: ["cream1", "gold4", "gold9"], stroke: "red11", sw: 3.5, depth: 3, under: "ink2", track: 0.5 },
+  turbo: { size: 60, fill: ["cream1", "gold4", "gold9", "orange5"], stroke: "red11", sw: 6, depth: 6, under: "ink2", track: 1 },
   btnViolet: { size: 20, fill: ["white", "violet1", "violet2"], stroke: "violet14", sw: 3.5, depth: 3, under: "ink5", track: 0.5 },
   hint: { size: 21, fill: ["white", "gold3", "gold6"], stroke: "orange8", sw: 4, depth: 3, under: "violet16", track: 0.5 },
   name: { size: 21, fill: ["white", "violet1", "violet2"], stroke: "violet14", sw: 4, depth: 2, under: "ink5", track: 0.3 },

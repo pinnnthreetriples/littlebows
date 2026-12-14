@@ -26,6 +26,9 @@ export const palette = {
   cyan1: 0xc8f7ff, cyan2: 0x63e9ff,
   green1: 0xf3ffe9, green2: 0xb9ffd2, green3: 0x78ffaa, green4: 0x78ff8c, green5: 0x50e68c, green6: 0x35d97a,
   green7: 0x18b866, green8: 0x0b9a47, green9: 0x06742f, green10: 0x06512a, green11: 0x003c14,
+  /** the turbo's carnival salute (confetti, energy orbs, screen edges, the button's word): crimson, lilac, turquoise,
+   *  cream. Only the turbo uses them. */
+  crimson1: 0xff3264, lilac1: 0xa44bff, teal1: 0x32e7da, cream1: 0xfff6d7,
 } as const;
 export type ColorName = keyof typeof palette;
 

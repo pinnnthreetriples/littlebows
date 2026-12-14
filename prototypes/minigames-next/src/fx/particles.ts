@@ -5,12 +5,15 @@ import type { ArtName } from "../design/art";
 import { tex } from "../core/assets";
 import { settings } from "../core/quality";
 import { fxLook } from "../design/parts/fx";
+import { palette } from "../design/tokens";
 
 const F = fxLook.particles;
 
 interface P {
   s: Sprite; x: number; y: number; vx: number; vy: number; g: number; drag: number; rot: number; vr: number;
   flip: number; vf: number; flipY: boolean; life: number; max: number; delay: number; sway: number; phase: number; fade: number; size: number;
+  /** the sprite's colour (white = as drawn); `align`: the sprite points where it flies */
+  tint: number; align: boolean;
 }
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -38,8 +41,9 @@ export class Emitter extends Container {
     this.live.push({
       s, x: o.x, y: o.y, vx: o.vx ?? 0, vy: o.vy ?? 0, g: o.g ?? F.base.g, drag: o.drag ?? 0, rot: o.rot ?? Math.random() * F.base.turn, vr: o.vr ?? rnd(F.base.spinMin, F.base.spinMax),
       flip: o.flip ?? 0, vf: o.vf ?? 0, flipY: o.flipY ?? false, life: o.life ?? 1, max: o.life ?? 1, delay: o.delay ?? 0, sway: o.sway ?? 0,
-      phase: o.phase ?? Math.random() * F.base.turn, fade: o.fade ?? F.base.fade, size: o.size,
+      phase: o.phase ?? Math.random() * F.base.turn, fade: o.fade ?? F.base.fade, size: o.size, tint: o.tint ?? palette.white, align: o.align ?? false,
     });
+    s.tint = o.tint ?? palette.white;
     s.visible = false;
   }
   step(dt: number): void {
@@ -72,7 +76,7 @@ export class Emitter extends Container {
       const s = p.s;
       s.visible = true;
       s.position.set(p.x, p.y);
-      s.rotation = p.rot;
+      s.rotation = p.align ? Math.atan2(p.vy, p.vx) : p.rot;
       const k = p.size / s.texture.width;
       const f = p.vf ? Math.cos(p.flip) : 1;
       s.scale.set(p.flipY ? k : k * f, p.flipY ? k * f : k);
@@ -141,5 +145,32 @@ export function puff(e: Emitter, x: number, y: number, n = 10): void {
   for (let i = 0, m = many(n); i < m; i++) {
     const a = Math.random() * Math.PI * 2, v = rnd(C.vMin, C.vMax);
     e.add({ art: "fx_glint", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: rnd(C.sizeMin, C.sizeMax), life: C.life, fade: C.fade });
+  }
+}
+
+/** A confetti cannon at (x, y) shooting along `angle` (rad): ribbons that flip and sway, a star every few. */
+export function cannon(e: Emitter, x: number, y: number, angle: number, n: number, power = 1): void {
+  const C = F.cannon;
+  const arts: ArtName[] = ["c0", "c1", "c2", "c3", "c4", "c5"] as ArtName[];
+  for (let i = 0, m = many(n); i < m; i++) {
+    const a = angle + rnd(-C.spread, C.spread), v = rnd(C.vMin, C.vMax) * power;
+    const star = i % C.starEvery === C.starEvery - 1;
+    e.add({
+      art: star ? "fx_star" : arts[i % arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag,
+      size: star ? C.starSize : rnd(C.sizeMin, C.sizeMax) * 0.5, life: C.life, fade: C.fade, vf: star ? 0 : rnd(C.flipMin, C.flipMax), flipY: true,
+      sway: star ? 0 : rnd(C.swayMin, C.swayMax), delay: Math.random() * C.delayMax,
+    });
+  }
+}
+/** A coloured firework at (x, y): streaks of `color` that point where they fly, white glints between them. */
+export function salvo(e: Emitter, x: number, y: number, n: number, color: number): void {
+  const C = F.salvo;
+  for (let i = 0, m = many(n); i < m; i++) {
+    const a = (i / m) * Math.PI * 2 + Math.random() * C.jitter, v = rnd(C.vMin, C.vMax);
+    const glint = i % C.glintEvery === 0;
+    e.add({
+      art: glint ? "fx_glint" : "fx_streak", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag,
+      size: glint ? C.glintSize : rnd(C.sizeMin, C.sizeMax), life: C.life, fade: C.fade, tint: glint ? palette.white : color, align: !glint, vr: 0,
+    });
   }
 }

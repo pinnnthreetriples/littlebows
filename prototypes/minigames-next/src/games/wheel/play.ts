@@ -56,6 +56,11 @@ export class Grab {
   get held(): boolean {
     return !!this.g;
   }
+  /** (x, y) of the screen is on the wheel (rim to hub) */
+  over(x: number, y: number): boolean {
+    const c = this.o.at();
+    return Math.hypot(x - c.x, y - c.y) <= c.r + P.grab.rimSlack * c.s;
+  }
   /** a finger came down at (x, y) of the screen: true when it took the wheel */
   down(x: number, y: number): boolean {
     this.o.onTouch();

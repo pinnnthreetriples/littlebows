@@ -36,6 +36,9 @@ export interface StickerOpts {
   anchor?: number;
   /** a layer that draws all glowing twins of a screen together (so they do not split the screen's batches) */
   layer?: RenderLayer;
+  /** its own canvas, never the shared atlas: for a big label shown now and then (the turbo's word), so the atlas
+   * does not grow a page for it; `gpuSource` lets its owner take it off the GPU while it is hidden */
+  own?: boolean;
 }
 
 let measureCtx: CanvasRenderingContext2D | null = null;
@@ -109,6 +112,10 @@ export class Sticker extends Container {
   textWidth = 0;
   textHeight = 0;
   private source: CanvasSource | null = null;
+  /** its own canvas (`own`), null in the shared atlas */
+  get gpuSource(): CanvasSource | null {
+    return this.source;
+  }
   private changes = 0;
   private textures: Texture[] = [];
 
@@ -170,7 +177,7 @@ export class Sticker extends Container {
     const key = `${text}|${JSON.stringify(s)}|${split}|${rows}`;
     // already in the atlas (drawn before, or warmed up ahead with warmStickers) → free; else atlas while the text is
     // still settling, own canvas once it keeps changing
-    if (shared.has(key) || (this.changes < LIVE_AFTER && atlasFits(W, h * rows))) {
+    if (!this.opts.own && (shared.has(key) || (this.changes < LIVE_AFTER && atlasFits(W, h * rows)))) {
       let piece = shared.get(key);
       if (!piece) {
         piece = atlasPiece(W, h * rows, draw);

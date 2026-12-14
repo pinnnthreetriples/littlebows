@@ -39,6 +39,8 @@ import { Grab, SwipeHint, TapHint, PokeHint, backArrow } from "../games/wheel/pl
 import { SpinDome } from "../games/wheel/dome";
 import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
+import { wheelLook } from "../design/parts/wheel";
+import { turboLook } from "../design/parts/turbo";
 import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
 import { TurboFx } from "../games/wheel/turbo";
 import { openAlmost, openNoKey, openOffer, openShop } from "../screens/sheets";
@@ -219,6 +221,11 @@ class Home implements Scene {
     // the back arrow stays over the win windows (old .bk over the window's dark): there Back closes the window
     this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.winLayer, this.backLayer);
     this.gameUI.addChild(this.turbo.meter);
+    // the turbo's salute: its sun of rays and fireworks behind the wheel; the wheel springs at its hit and when it cools
+    this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
+    this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
+    this.turbo.onHit = () => this.wheel.press(turboLook.salute.press);
+    this.turbo.onCool = () => this.wheel.press(turboLook.salute.cool.press);
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the dome and the wallet sit above it)
     this.grabPad.eventMode = "static";
@@ -234,7 +241,11 @@ class Home implements Scene {
         this.pokeHint.seen(performance.now() / 1000);
       },
     });
-    this.grabPad.on("pointerdown", (e) => void this.grab.down(e.global.x, e.global.y));
+    // a press on the wheel springs it (a lighter spring when the finger does not take it: spinning, busy)
+    this.grabPad.on("pointerdown", (e) => {
+      if (this.grab.down(e.global.x, e.global.y)) this.wheel.press();
+      else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
+    });
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
     this.grabPad.on("pointerup", () => this.grab.up());
     this.grabPad.on("pointerupoutside", () => this.grab.up());
@@ -481,6 +492,8 @@ class Home implements Scene {
     this.badgeInner = inner;
     this.badge.addChild(inner);
     pressable(this.heroTap, () => this.enterGame());
+    this.heroTap.on("pointerdown", () => this.wheel.press());
+    this.dome.on("pointerdown", () => this.wheel.press());
   }
   private badgeInner = new Container();
 
@@ -804,8 +817,9 @@ class Home implements Scene {
     this.backLayer.visible = this.gameUI.visible && !this.chestOpen;
     this.backLayer.alpha = this.win ? 1 : this.gameUI.alpha;
     this.dome.position.set(this.wheel.root.x, this.wheel.root.y + this.page.y);
-    this.dome.scale.set(gs * (1 - smooth(0, H.life2.domeFade, z)));
+    this.dome.scale.set(gs * (1 - smooth(0, H.life2.domeFade, z)) * this.wheel.hubSpring);
     this.dome.visible = z < H.life2.domeHideAt;
+    this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
     this.turbo.update(S, t, dt, this.L.width / 2, this.L.height / 2, gs);
     const waiting = this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.win && !this.chestOpen && !this.grab.held && z < playLook.swipe.zMax;
     this.swipeHint.update(t, waiting);
@@ -1294,6 +1308,7 @@ class Home implements Scene {
     this.swipeHint.dispose();
     this.tapHint.dispose();
     this.pokeHint.dispose();
+    this.turbo.dispose();
     this.wheel.dispose();
     this.root.destroy({ children: true, context: true });
   }

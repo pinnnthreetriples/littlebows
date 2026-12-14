@@ -2,7 +2,7 @@
 // a ring of lamps with a running light, the label in sticker text. Origin at its centre.
 import { CanvasSource, Container, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
-import { Sticker } from "./sticker";
+import { Sticker, type StickerOpts } from "./sticker";
 import { pressable } from "./kit";
 import { palette } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
@@ -37,14 +37,17 @@ function violetGlass(): Texture {
 export class LampButton extends Container {
   readonly w: number;
   readonly h: number;
-  private glass: Sprite;
+  /** the glass (other layers go just above it) */
+  readonly glass: Sprite;
   private band: Sprite;
   private lampsOff: Sprite[] = [];
   private lampsOn: Sprite[] = [];
   private star: Sprite;
   word: Sticker;
+  /** how its word is drawn (to draw its other words ahead with warmStickers) */
+  readonly wordOpts: Omit<StickerOpts, "text">;
   private t0 = Math.random() * L.phaseSpan;
-  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number } } = {}) {
+  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number }; kind?: keyof typeof L.kinds } = {}) {
     super({ label: "lampButton" });
     this.w = w;
     this.h = (w * L.ratio.h) / L.ratio.w;
@@ -58,6 +61,8 @@ export class LampButton extends Container {
     this.glass.height = this.h * L.glass.h;
     this.glass.y = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
     if (opts.violet) this.glass.texture = violetGlass();
+    const kind = opts.kind ? L.kinds[opts.kind] : null;
+    if (kind) this.glass.texture = tex(kind.glass);
     this.band = new Sprite(tex("bt_glass"));
     this.band.anchor.set(0.5);
     this.band.blendMode = "add";
@@ -99,7 +104,8 @@ export class LampButton extends Container {
     this.star.anchor.set(0.5);
     this.star.blendMode = "add";
     this.star.position.set(w * (0.5 - L.star.dx) - this.h * L.star.dxK * 0, -this.h * 0.5 + this.h * L.star.top + this.h * L.star.drop);
-    this.word = new Sticker({ text, style: "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w * L.fitK, letters: true, hot: true });
+    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w * L.fitK, letters: true, hot: true, own: kind?.own } as const;
+    this.word = new Sticker({ text, ...this.wordOpts });
     this.word.y = this.glass.y - 1;
     this.addChild(fr, this.glass, ...this.lampsOff, this.band, ...this.lampsOn, this.star, this.word);
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });

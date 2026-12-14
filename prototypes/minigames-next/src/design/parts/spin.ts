@@ -27,7 +27,10 @@ export const spinLook = {
     punchOut: { duration: time.medium1, ease: ease.out },
   },
   fire: {
-    punch: { from: 0.1, duration: 0.8, ease: "elastic.out(1,.4)" },
+    /** the turbo fires: the wheel draws in (anticipation) and lets go at the hit, `hitAt` s after the 18th tap; the
+     *  shake, the heat and the speed lines start at the hit (the scene springs the wheel then) */
+    hitAt: 0.15,
+    punch: { to: -0.035, duration: 0.13, ease: ease.inStrong, back: { duration: 0.12, ease: "power4.out" } },
     shake: { from: 1.35, to: 0.2, duration: 0.6, ease: ease.out },
     heat: { duration: 0.25 },
     warp: { duration: 0.3 },

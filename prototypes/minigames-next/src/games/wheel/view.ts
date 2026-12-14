@@ -91,6 +91,13 @@ export class WheelView {
   private twitchAt = 4;
   private opts: WheelOpts;
   private dimFor = -2;
+  /** the press spring: the layers it scales, when it started (the frame clock) and how hard, and a press waiting for the next frame */
+  private discLayers: Container[] = [];
+  private pressAt = -1;
+  private pressK = 0;
+  private pressReq = 0;
+  /** the hub's press spring this frame: a scene's own centre (the spin dome) follows it */
+  hubSpring = 1;
   /** per-sector moment the idle beam last "called" its prize */
 
   constructor(prizes: Prize[], opts: WheelOpts = {}) {
@@ -264,6 +271,22 @@ export class WheelView {
     addC.addChild(...this.bulbs, this.partsG, ...this.glints, this.tbeam);
     if (this.stand) this.root.addChild(this.stand.root);
     this.root.addChild(turn, addA, this.rigN, addB, norm, addC);
+    this.discLayers = [turn, addA, this.rigN, addB, this.dimG];
+  }
+
+  /** A press on the wheel (`k` its strength, 1 a full one): from the next frame the disc, the rim, the lamps and the hub
+   *  give in, bounce past their size and settle, each a beat after the one before. Only scales: the throw and the spin
+   *  are untouched. */
+  press(k = 1): void {
+    this.pressReq = Math.max(this.pressReq, k);
+  }
+
+  /** the scale of one layer of the press spring at time t */
+  private spring(t: number, L: { amp: number; lag: number }): number {
+    const P = wheelLook.view.press;
+    const u = t - this.pressAt - L.lag;
+    if (this.pressAt < 0 || u < 0 || u > P.still) return 1;
+    return 1 - this.pressK * L.amp * Math.exp(-u / P.decay) * Math.sin(Math.PI * 2 * P.hz * u + P.phase);
   }
 
   /** Sector index under the pointer for an angle. */
@@ -279,6 +302,18 @@ export class WheelView {
     const hubA = 1 - smooth(LK.update.k3, LK.update.k2, S.z);
     const beat = Math.exp(-Math.max(0, t - S.tickT) * LK.update.k4);
     this.stand?.update(t, S.tickT, S.z);
+    // ---- the press spring
+    const PR = wheelLook.view.press;
+    if (this.pressReq > 0) {
+      this.pressAt = t;
+      this.pressK = this.pressReq;
+      this.pressReq = 0;
+      S.flashAll = 1;
+    }
+    const sDisc = this.spring(t, PR.disc), sRim = this.spring(t, PR.rim), sLamp = this.spring(t, PR.lamps), sHub = this.spring(t, PR.hub);
+    this.hubSpring = sHub;
+    for (const c of this.discLayers) c.scale.set(sDisc);
+    this.rim.scale.set(sRim);
 
     // ---- ticks and pointer physics
     const idx = Math.floor(S.theta / g.step - 0.5);
@@ -409,7 +444,7 @@ export class WheelView {
     const shownA = hubOn ? hubA : inA;
     if (shownA > LK.update.k57) {
       C.save();
-      const k = (1 - LK.update.k58 * (1 - shownA)) * HUBK * (hubOn ? HI.k0 : HI.k);
+      const k = (1 - LK.update.k58 * (1 - shownA)) * HUBK * (hubOn ? HI.k0 : HI.k) * sHub;
       C.scale(k);
       C.alpha = shownA;
       const br = Math.sin(t * LK.update.k59);
@@ -426,7 +461,7 @@ export class WheelView {
     }
     // studs between the lamps, a slow wave of flashes against them
     for (let k = 0; k < LAMPS; k++) {
-      const an = k * BSTEP, sx = RB * Math.sin(an), sy = -RB * Math.cos(an);
+      const an = k * BSTEP, sx = RB * sRim * Math.sin(an), sy = -RB * sRim * Math.cos(an);
       const lv = Math.pow(Math.max(0, Math.sin(t * LK.update.k75 + an * 2)), 10);
       C.put(H.stud, sx, sy, an, 1 + LK.update.k76 * lv);
       if (lv > LK.update.k77) {
@@ -437,7 +472,7 @@ export class WheelView {
     }
     // pointer
     C.save();
-    C.translate(0, POINTER_Y + (S.mode === "idle" ? LK.update.k80 * Math.sin(t * LK.update.k79) : 0));
+    C.translate(0, POINTER_Y * sRim + (S.mode === "idle" ? LK.update.k80 * Math.sin(t * LK.update.k79) : 0));
     const pb = Math.exp(-Math.max(0, t - S.tickT) * 10);
     C.put(H.crown, 0, -LK.update.k89 - LK.update.k88 * (0.5 + 0.5 * Math.sin(t * LK.update.k87 + 1)) - LK.update.k86 * pb, LK.update.k85 * Math.sin(t * LK.update.k84) - S.ptr * 0.5, 1 + LK.update.k83 * pb, 1 + LK.update.k82 * pb, 0.5, LK.update.k81);
     C.save();
@@ -460,6 +495,9 @@ export class WheelView {
       const b = this.bulbs[k];
       b.visible = lampsVisible && this.lv[k] > LK.update.k101;
       b.alpha = Math.min(1, this.lv[k]);
+      const an = (k + 0.5) * BSTEP;
+      b.position.set(RB * sRim * Math.sin(an), -RB * sRim * Math.cos(an));
+      b.width = b.height = wheelLook.view.bulbSize * (sLamp + sRim - 1);
     }
     // ---- glints: hub, pointer, three wandering on the rim, one per flashing stud
     let gi = 0;

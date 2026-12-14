@@ -1,125 +1,435 @@
-// Turbo's pictures (old turbo.js, the #spin bar, fx canvas): the tap meter that rises under the wheel during cruise
-// (ЖМИ! → ЕЩЁ! → ДАВАЙ!, a hot fill growing with the energy, trembling at the last stage), tap rings at the finger,
-// hot light racing over the glass (heat), speed lines from the screen centre (warp), the burst and the word ТУРБО!.
-// It only draws what WheelState says; spin.ts decides.
+// Turbo's pictures (carnival salute, the owner's pick 2026-12-14). During the cruise the turbo button rises under the
+// wheel (ЖМИ! → ЕЩЁ! → ДАВАЙ!): taps squash it and fill its glitter charge, tap rings and sparks at the finger, hot light
+// races over the glass. On the 18th tap: the button squashes deep (anticipation), a bolt of energy flies from its
+// medallion into the wheel's heart, and the hit: a flash, two shock rings, warm light over the screen, the wheel springs,
+// confetti cannons fire from the bottom corners, fireworks burst over the wheel, ТУРБО! slams in on its winged plaque
+// and flies into the button, which then counts the turbo down. While it runs: cannon salvos, fireworks, big stars,
+// sparks flying off the rim along its turn, a sun of rays behind the wheel, speed lines. When the turbo is over it cools:
+// the button sinks away, the cannons go, one thin ring leaves the wheel's heart.
+// It only draws what WheelState says; spin.ts decides. The salute around the wheel needs `place()` every frame (the
+// home's game); a scene that does not call it gets the button, the word, the rings and the sparks.
 import gsap from "gsap";
 import { Container, Graphics, Sprite } from "pixi.js";
-import { tex } from "../../core/assets";
+import { tex, warm, cool as coolGpu } from "../../core/assets";
+import { settings } from "../../core/quality";
 import { palette } from "../../design/tokens";
 import { turboLook } from "../../design/parts/turbo";
+import { spinLook } from "../../design/parts/spin";
 import { t as tr } from "../../services/i18n";
-import { LampButton } from "../../ui/pixi/lampButton";
 import { Sticker } from "../../ui/pixi/sticker";
-import { slam, surge } from "../../ui/pixi/letters";
-import { ring as ringTex } from "../../fx/textures";
-import { confetti, sparks, type Emitter } from "../../fx/particles";
+import { onFrame } from "../../core/loop";
+import { glint, slam, surge } from "../../ui/pixi/letters";
+import { glow as glowTex, ring as ringTex, rays as raysTex } from "../../fx/textures";
+import { cannon, confetti, salvo, sparks, Emitter } from "../../fx/particles";
+import { TurboButton } from "./turboButton";
+import { TapFx } from "./tapFx";
+import { haptic } from "../../core/telegram";
 import type { WheelState } from "./view";
 const LK = turboLook.draw;
 
 const T = turboLook;
+const SA = T.salute;
 const W: number = T.meter.w;
 const WORDS = ["wheel.press", "wheel.more", "wheel.go"] as const;
+const D2R = Math.PI / 180;
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+interface Cannon { c: Container; body: Sprite; flash: Sprite; side: 1 | -1; recoil: { v: number } }
 
 export class TurboFx {
   /** the meter, placed by the scene in its 390-wide stage */
   readonly meter = new Container({ label: "meter" });
   /** hot streaks over the glass: add it inside the wheel's root (wheel units) */
   readonly streaks = new Graphics();
-  /** speed lines and tap rings: screen pixels, on top */
+  /** speed lines, tap rings, the cannons, the flashes, the big stars: screen pixels, on top */
   readonly screen = new Container({ label: "turboScreen" });
-  private bar: LampButton;
-  private fill = new Sprite(tex("bt_glass"));
+  /** behind the wheel: the sun of rays and the fireworks (screen pixels); a scene that wants them adds it under its wheel */
+  readonly back = new Container({ label: "turboBack" });
+  /** the screen's edges glowing with the stage: a scene that wants it adds it under its buttons (screen pixels) */
+  get edges(): Container {
+    return this.taps.edgeView;
+  }
+  /** the scene's hooks: the hit (spring the wheel) and the cool-down */
+  onHit: (() => void) | null = null;
+  onCool: (() => void) | null = null;
+  private bar: TurboButton;
   private lines = new Graphics();
   private rings: { s: Sprite; a: number; v: number; k: number }[] = [];
-  private word: Sticker;
-  private shown = 0;
+  private word = new Container({ label: "turboWord" });
+  private wordText: Sticker;
+  private wings: Sprite[] = [];
+  private wingT = -1;
   private wordLoop: gsap.core.Timeline | null = null;
+  private S: WheelState | null = null;
+  // the salute
+  private at: { x: number; y: number; r: number; w: number; h: number } | null = null;
+  private on = false;
+  private turboT = 0;
+  private almostDone = false;
+  private mode = { a: 0 };
+  private corona: Sprite;
+  private backFx = new Emitter(true);
+  private cores: Sprite[] = [];
+  private cannons: Cannon[] = [];
+  private stars: { s: Sprite; t0: number }[] = [];
+  private flashC = new Sprite(glowTex());
+  private flashS = new Sprite(glowTex());
+  private bolt = new Container({ label: "energyBolt" });
+  private nextShot = 0;
+  private nextSide = 0;
+  private nextFw = 0;
+  private sparkAcc = 0;
+  private fxE: Emitter | null = null;
+  private taps = new TapFx();
+  private sweep = new Sprite(glowTex());
+  private free: gsap.core.Tween | null = null;
+  /** every tween and delayed call of one spin's turbo (made in its methods or their callbacks): killed together when
+   *  the turbo is away or the scene goes, then a fresh one (a context keeps what it recorded) */
+  private ctx = gsap.context(() => {});
+  private stopWarm: () => void;
 
   constructor() {
-    this.bar = new LampButton(tr(WORDS[0]), W, { fit: T.meter.word.fit, tone: T.meter.word.tone });
-    const gw = W * T.meter.fillW, gh = this.bar.h * T.meter.fillH;
-    this.fill.anchor.set(0, 0.5);
-    this.fill.blendMode = "add";
-    this.fill.tint = palette.orange5;
-    this.fill.height = gh;
-    this.fill.position.set(-gw / 2, this.bar.h * (T.meter.fillTop + T.meter.fillH / 2) - this.bar.h / 2);
-    this.bar.addChildAt(this.fill, T.meter.fillAt);
+    this.bar = new TurboButton(tr(WORDS[0]), W, T.meter.word.tone);
+    // the button's other words are drawn ahead, one a frame, so no change of its word draws in the frame it shows
+    const ahead = ([...WORDS.slice(1), "wheel.turbo", "wheel.luck"] as const).map((k) => tr(k));
+    this.stopWarm = onFrame(() => {
+      const t = ahead.shift();
+      if (t === undefined) this.stopWarm();
+      else this.bar.prepare(t);
+    });
     this.meter.addChild(this.bar);
     this.meter.alpha = 0;
     this.meter.visible = false;
     this.streaks.blendMode = "add";
     this.lines.blendMode = "add";
-    this.screen.addChild(this.lines);
-    this.screen.eventMode = "none";
-    this.word = new Sticker({ text: tr("wheel.turbo"), style: "btnGreen", tone: { size: T.burst.word.size, sw: T.burst.word.sw, depth: T.burst.word.depth }, fit: T.burst.word.fit, letters: true, hot: true });
+    // the big word on its winged plaque
+    const WD = SA.word;
+    const plate = new Sprite(tex(WD.plate.art));
+    plate.anchor.set(0.5);
+    plate.scale.set(WD.plate.w / plate.texture.width);
+    plate.y = WD.plate.y;
+    // the picture is the left wing with its root on its right edge; the right wing is it turned over
+    for (const side of [-1, 1]) {
+      const w = new Sprite(tex(WD.wing.art));
+      const k = WD.wing.w / w.texture.width;
+      w.anchor.set(1, 0.5);
+      w.scale.set(-side * k, k);
+      w.position.set(side * WD.wing.x, WD.wing.y);
+      this.wings.push(w);
+    }
+    this.wordText = new Sticker({ text: tr("wheel.turbo"), style: "turbo", tone: { size: WD.text.size, sw: WD.text.sw, depth: WD.text.depth }, fit: WD.text.fit, letters: true, hot: true, own: true });
+    this.word.addChild(...this.wings, plate, this.wordText);
     this.word.visible = false;
+    // the salute's pieces
+    this.corona = new Sprite(raysTex("turboCorona", SA.corona.color, 1));
+    this.corona.anchor.set(0.5);
+    this.corona.blendMode = "add";
+    this.corona.width = this.corona.height = SA.corona.size;
+    this.corona.visible = false;
+    for (let i = 0; i < SA.fireworks.first.length; i++) {
+      const c = new Sprite(glowTex());
+      c.anchor.set(0.5);
+      c.blendMode = "add";
+      c.visible = false;
+      this.cores.push(c);
+    }
+    this.back.addChild(this.corona, ...this.cores, this.backFx);
+    this.back.eventMode = "none";
+    for (const side of [1, -1] as const) {
+      const c = new Container({ label: "cannon" });
+      const body = new Sprite(tex(SA.cannon.art));
+      body.anchor.set(0.5);
+      body.scale.set((side * SA.cannon.w) / body.texture.width, SA.cannon.w / body.texture.width);
+      const flash = new Sprite(glowTex());
+      flash.anchor.set(0.5);
+      flash.blendMode = "add";
+      flash.alpha = 0;
+      flash.width = flash.height = SA.cannon.flashSize;
+      flash.position.set(side * SA.cannon.muzzle.x * SA.cannon.w, SA.cannon.muzzle.y * body.height);
+      c.addChild(body, flash);
+      c.visible = false;
+      this.cannons.push({ c, body, flash, side, recoil: { v: 0 } });
+    }
+    for (let i = 0; i < SA.stars.count; i++) {
+      const s = new Sprite(tex("fx_star"));
+      s.anchor.set(0.5);
+      s.blendMode = "add";
+      s.visible = false;
+      this.stars.push({ s, t0: (i / SA.stars.count) * SA.stars.period });
+    }
+    for (const s of [this.flashC, this.flashS]) {
+      s.anchor.set(0.5);
+      s.blendMode = "add";
+      s.visible = false;
+      s.tint = palette[SA.flash.tint];
+    }
+    const bg = new Sprite(glowTex());
+    bg.anchor.set(0.5);
+    bg.blendMode = "add";
+    bg.width = bg.height = SA.bolt.size;
+    const bs = new Sprite(tex("fx_streak"));
+    bs.anchor.set(1, 0.5);
+    bs.blendMode = "add";
+    bs.width = SA.bolt.tail;
+    bs.height = SA.bolt.streakH;
+    this.bolt.addChild(bs, bg);
+    this.bolt.visible = false;
+    this.sweep.anchor.set(0.5);
+    this.sweep.blendMode = "add";
+    this.sweep.visible = false;
+    this.screen.addChild(this.taps.view, this.lines, this.sweep, ...this.cannons.map((c) => c.c), this.flashS, this.flashC, this.bolt, ...this.stars.map((s) => s.s));
+    this.screen.eventMode = "none";
+  }
+
+  /** the salute's frame of reference: the wheel's centre and rim radius and the screen size (screen px) */
+  place(x: number, y: number, r: number, w: number, h: number): void {
+    this.at = { x, y, r, w, h };
   }
 
   /** «УДАЧИ!» (old bar.js setBtn("УДАЧИ!", "off")): the bar stands dim while the wheel launches and while it settles */
   luck(): void {
-    this.wordLoop?.kill();
-    this.wordLoop = null;
-    this.bar.word.text = tr("wheel.luck");
-    this.bar.setOff(true);
-    this.shown = 0;
-    if (!this.meter.visible) {
-      this.meter.visible = true;
-      gsap.fromTo(this.meter, { alpha: 0 }, { alpha: 1, ...T.meter.in, overwrite: true });
-    }
-    gsap.fromTo(this.bar.scale, { x: T.stage.pop.base, y: T.stage.pop.base }, { ...T.rest, duration: T.stage.pop.duration, ease: T.stage.pop.ease });
+    this.ctx.add(() => {
+      this.free?.kill();
+      warm(this.gpu());
+      this.wordLoop?.kill();
+      this.wordLoop = null;
+      this.bar.say(tr("wheel.luck"));
+      this.bar.setOff(true);
+      if (!this.meter.visible) {
+        this.meter.visible = true;
+        gsap.fromTo(this.meter, { alpha: 0 }, { alpha: 1, ...T.meter.in, overwrite: true });
+      }
+      gsap.fromTo(this.bar.scale, { x: T.stage.pop.base, y: T.stage.pop.base }, { ...T.rest, duration: T.stage.pop.duration, ease: T.stage.pop.ease });
+    });
+  }
+
+  /** the turbo's own pictures (its atlas sheet, the corona): on the GPU only around a turbo */
+  private gpu() {
+    return [tex(SA.cannon.art).source, this.corona.texture.source, ...this.bar.wordSources, ...[this.wordText.gpuSource].filter((s) => s !== null)];
+  }
+  private freeLater(): void {
+    this.free?.kill();
+    this.free = gsap.delayedCall(SA.cool.freeAfter, () => {
+      if (this.on || this.meter.visible) return;
+      coolGpu(this.gpu());
+      this.ctx.kill();
+      this.ctx = gsap.context(() => {});
+    });
   }
 
   /** the meter comes up when cruise starts (ЖМИ!), goes when the spin is over */
   show(on: boolean): void {
-    if (on) {
-      this.bar.setOff(false);
-      this.setStage(0);
-      this.meter.visible = true;
-      gsap.fromTo(this.meter, { alpha: 0, y: this.meter.y + T.meter.riseFrom }, { alpha: 1, y: this.meter.y, ...T.meter.in, overwrite: true });
-      this.wordLoop?.kill();
-      this.wordLoop = surge(this.bar.word);
-    } else {
-      this.wordLoop?.kill();
-      gsap.to(this.meter, { alpha: 0, ...T.meter.out, overwrite: true, onComplete: () => void (this.meter.visible = false) });
-    }
-    this.shown = on ? 1 : 0;
+    this.ctx.add(() => {
+      if (on) {
+        // the turbo may come: its pictures go up now, while the player only taps (not in the frame of ТУРБО!)
+        this.free?.kill();
+        warm(this.gpu());
+        this.bar.setOff(false);
+        this.bar.reset();
+        this.almostDone = false;
+        this.setStage(0);
+        this.meter.visible = true;
+        gsap.fromTo(this.meter, { alpha: 0, y: this.meter.y + T.meter.riseFrom }, { alpha: 1, y: this.meter.y, ...T.meter.in, overwrite: true });
+        this.wordLoop?.kill();
+        this.wordLoop = surge(this.bar.word);
+      } else {
+        this.wordLoop?.kill();
+        gsap.to(this.meter, { alpha: 0, ...T.meter.out, overwrite: true, onComplete: () => {
+          this.meter.visible = false;
+          this.freeLater();
+        } });
+        if (this.on) this.stopMode();
+      }
+    });
   }
 
   setStage(st: number): void {
-    this.bar.word.text = tr(WORDS[Math.min(2, st)]);
-    gsap.fromTo(this.bar.scale, { x: T.stage.pop.base + T.stage.pop.perStage * st, y: T.stage.pop.base + T.stage.pop.perStage * st }, { ...T.rest, duration: T.stage.pop.duration, ease: T.stage.pop.ease });
+    this.ctx.add(() => {
+      if (st > 0) {
+        this.taps.stageUp();
+        haptic("spinStart");
+      }
+      // the ЖМИ! surge stops (at rest) once the word changes
+      if (st > 0 && this.wordLoop) {
+        this.wordLoop.progress(0).kill();
+        this.wordLoop = null;
+      }
+      const w = this.bar.say(tr(WORDS[Math.min(2, st)]));
+      gsap.fromTo(w, { y: w.y + T.button.stage.from }, { y: w.y, duration: T.button.stage.duration, ease: T.button.stage.ease });
+      gsap.fromTo(this.bar.scale, { x: T.stage.pop.base + T.stage.pop.perStage * st, y: T.stage.pop.base + T.stage.pop.perStage * st }, { ...T.rest, duration: T.stage.pop.duration, ease: T.stage.pop.ease });
+    });
   }
 
   /** a tap at (x, y) of the screen layer */
   tap(x: number, y: number, stage: number, fx: Emitter): void {
-    this.ring(x, y, T.tap.ring.k, T.tap.ring.v);
-    sparks(fx, x, y, T.tap.sparks.count + T.tap.sparks.countPerStage * stage, T.tap.sparks.size + T.tap.sparks.sizePerStage * stage);
-    gsap.fromTo(this.bar.scale, { x: T.tap.pop.base + T.tap.pop.perStage * stage, y: T.tap.pop.base + T.tap.pop.perStage * stage }, { ...T.rest, duration: T.tap.pop.duration, ease: T.tap.pop.ease, overwrite: true });
+    this.ctx.add(() => {
+      this.ring(x, y, T.tap.ring.k, T.tap.ring.v);
+      sparks(fx, x, y, T.tap.sparks.count + T.tap.sparks.countPerStage * stage, T.tap.sparks.size + T.tap.sparks.sizePerStage * stage);
+      this.taps.tap({ x, y }, this.bar.frontAt(), stage, this.on, fx, () => this.bar.gulp());
+      if (this.on) return;
+      if (!this.almostDone && this.S && this.S.energy >= T.button.almost.at && this.S.energy < 1) {
+        this.almostDone = true;
+        this.bar.almost();
+      } else if (!this.almostDone) this.bar.tap();
+    });
   }
 
-  /** the meter is full: it bursts, TURBO! slams in at (x, y) of the scene's stage parent */
+  /** the meter is full: TURBO! (the anticipation, the hit at SA.hitAt, the word at (wx, wy) of `wordHost`) */
   burst(fx: Emitter, front: Emitter, screenW: number, wordHost: Container, wx: number, wy: number): void {
-    const b = this.meter.getBounds();
-    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-    for (const [k, v] of T.burst.rings) this.ring(cx, cy, k, v);
-    sparks(fx, cx, cy, T.burst.sparks.count, T.burst.sparks.size);
-    confetti(front, screenW, cy - T.burst.confetti.above, T.burst.confetti.count);
-    this.show(false);
-    const w = this.word;
-    wordHost.addChild(w);
-    w.position.set(wx, wy);
-    w.visible = true;
-    w.alpha = 1;
-    w.scale.set(T.burst.word.rest);
-    slam(w);
-    // the word itself lands from big and clear (old turbo.js: .slamIn on .tword, besides its letters' slam)
-    const SI = T.burst.word.slamIn;
-    gsap.fromTo(w, { alpha: 0 }, { alpha: 1, duration: SI.duration, ease: SI.ease });
-    gsap.fromTo(w.scale, { x: SI.from, y: SI.from }, { x: T.burst.word.rest, y: T.burst.word.rest, duration: SI.duration, ease: SI.ease });
-    gsap.timeline()
-      .to(w, { y: wy - T.burst.word.out.rise, alpha: 0, duration: T.burst.word.out.duration, ease: T.burst.word.out.ease }, T.burst.word.outAt)
-      .to(w.scale, { x: T.burst.word.grow, y: T.burst.word.grow, duration: T.burst.word.out.duration, ease: T.burst.word.out.ease }, T.burst.word.outAt)
-      .call(() => void (w.visible = false));
+    this.ctx.add(() => {
+      this.fxE = fx;
+      this.wordLoop?.kill();
+      this.wordLoop = null;
+      this.on = true;
+      this.turboT = 0;
+      this.bar.fire();
+      // the charge is full: the button says ТУРБО! at once
+      slam(this.bar.say(tr("wheel.turbo")));
+      const at = this.at;
+      const tl = gsap.timeline();
+      // the energy flies from the medallion into the wheel's heart
+      if (at) {
+        tl.call(() => {
+          const p = this.bar.boltAt();
+          this.bolt.visible = true;
+          this.bolt.position.set(p.x, p.y);
+          this.bolt.rotation = Math.atan2(at.y - p.y, at.x - p.x);
+          gsap.to(this.bolt, { x: at.x, y: at.y, duration: SA.bolt.duration, ease: SA.bolt.ease, onComplete: () => void (this.bolt.visible = false) });
+        }, [], SA.bolt.at);
+      }
+      // the hit
+      tl.call(() => {
+        const b = this.meter.getBounds();
+        const cx = at ? at.x : b.x + b.width / 2, cy = at ? at.y : b.y + b.height / 2;
+        this.onHit?.();
+        haptic("land");
+        if (at) this.sweepOnce(at.w, at.h);
+        this.ring(cx, cy, SA.rings[0][0], SA.rings[0][1]);
+        gsap.delayedCall(SA.ringLag, () => this.ring(cx, cy, SA.rings[1][0], SA.rings[1][1]));
+        sparks(fx, cx, cy, T.burst.sparks.count, T.burst.sparks.size);
+        const F = SA.flash;
+        this.flashC.visible = true;
+        this.flashC.position.set(cx, cy);
+        gsap.fromTo(this.flashC, { width: F.from, height: F.from, alpha: F.alpha }, { width: F.to, height: F.to, alpha: 0, duration: F.duration, ease: F.ease, onComplete: () => void (this.flashC.visible = false) });
+        if (at) {
+          this.flashS.visible = true;
+          this.flashS.position.set(at.w / 2, at.h / 2);
+          this.flashS.width = this.flashS.height = Math.max(at.w, at.h) * 2;
+          gsap.fromTo(this.flashS, { alpha: F.screen }, { alpha: 0, duration: F.screenOut, onComplete: () => void (this.flashS.visible = false) });
+          this.startMode(front);
+        } else confetti(front, screenW, cy - T.burst.confetti.above, T.burst.confetti.count);
+      }, [], SA.hitAt);
+      // the big word on its winged plaque: in, a bounce, a shine, then into the button
+      const w = this.word, WD = SA.word;
+      tl.call(() => {
+        wordHost.addChild(w);
+        if (at) w.position.copyFrom(wordHost.toLocal(this.screen.toGlobal({ x: at.w / 2, y: at.h * WD.y })));
+        else w.position.set(wx, wy);
+        w.visible = true;
+        this.wingT = 0;
+        const [p0, p1, p2, p3] = WD.pop;
+        const wt = gsap.timeline();
+        wt.set(w, { alpha: p0.alpha, rotation: p0.rot * D2R }).set(w.scale, { x: p0.k, y: p0.k })
+          .to(w, { alpha: p1.alpha, rotation: p1.rot * D2R, duration: p1.duration, ease: p1.ease }, 0)
+          .to(w.scale, { x: p1.k, y: p1.k, duration: p1.duration, ease: p1.ease }, 0)
+          .to(w, { rotation: p2.rot * D2R, duration: p2.duration, ease: p2.ease }, p1.duration)
+          .to(w.scale, { x: p2.k, y: p2.k, duration: p2.duration, ease: p2.ease }, p1.duration)
+          .to(w, { rotation: p3.rot * D2R, duration: p3.duration, ease: p3.ease }, p1.duration + p2.duration)
+          .to(w.scale, { x: p3.k, y: p3.k, duration: p3.duration, ease: p3.ease }, p1.duration + p2.duration);
+        slam(this.wordText);
+        gsap.delayedCall(WD.shineAt, () => void glint(this.wordText));
+        gsap.delayedCall(WD.flyAt, () => {
+          const to = wordHost.toLocal(this.bar.word.getGlobalPosition());
+          gsap.to(w, { x: to.x, y: to.y, alpha: 0, duration: WD.fly.duration, ease: WD.fly.ease });
+          gsap.to(w.scale, { x: WD.flyK, y: WD.flyK, duration: WD.fly.duration, ease: WD.fly.ease, onComplete: () => {
+            w.visible = false;
+            this.wingT = -1;
+            this.bar.tap();
+          } });
+        });
+      }, [], WD.at);
+    });
+  }
+
+  /** a band of light sweeps over the whole screen */
+  private sweepOnce(w: number, h: number): void {
+    const SW = SA.sweep, s = this.sweep;
+    s.visible = true;
+    s.rotation = SW.tilt;
+    s.width = SW.h;
+    s.height = Math.hypot(w, h);
+    s.alpha = SW.alpha;
+    gsap.fromTo(s, { x: -SW.h, y: h / 2 }, { x: w + SW.h, duration: SW.duration, ease: SW.ease, delay: SW.at, overwrite: true, onComplete: () => void (s.visible = false) });
+  }
+
+  /** the salute's run: the cannons come in and fire, the first fireworks, the corona */
+  private startMode(front: Emitter): void {
+    const at = this.at!;
+    gsap.to(this.mode, { a: 1, ...SA.corona.in, overwrite: true });
+    this.corona.visible = true;
+    const C = SA.cannon;
+    for (const cn of this.cannons) {
+      cn.c.visible = true;
+      const x = cn.side > 0 ? at.w * C.inX + C.w / 2 : at.w * (1 - C.inX) - C.w / 2;
+      const y = at.h * (1 - C.inY) - C.w / 2;
+      gsap.fromTo(cn.c, { x: x - cn.side * C.from, y: y + C.from }, { x, y, ...C.slideIn, overwrite: true });
+      this.shoot(cn, front, C.first.n, C.first.power, C.slideIn.duration);
+    }
+    SA.fireworks.first.forEach(([fx, fy, dl], i) => gsap.delayedCall(dl, () => this.firework(at.w * fx, at.h * fy, i)));
+    this.nextShot = SA.cannon.every;
+    this.nextFw = rnd(SA.fireworks.every[0], SA.fireworks.every[1]);
+    this.sparkAcc = 0;
+    this.front = front;
+  }
+  private front: Emitter | null = null;
+
+  /** one cannon fires (after `delay` s): recoil, a flash at the muzzle, a salvo of ribbons */
+  private shoot(cn: Cannon, front: Emitter, n: number, power: number, delay = 0): void {
+    const C = SA.cannon;
+    gsap.delayedCall(delay, () => {
+      const ang = cn.side > 0 ? C.angle : -Math.PI - C.angle;
+      const m = cn.flash.getGlobalPosition();
+      cannon(front, m.x, m.y, ang, n, power);
+      gsap.fromTo(cn.recoil, { v: C.recoil }, { v: 0, ...C.recoilBack });
+      gsap.fromTo(cn.flash, { alpha: 1 }, { alpha: 0, duration: C.flashOut });
+    });
+  }
+
+  /** a firework behind the wheel at (x, y) of the screen */
+  private firework(x: number, y: number, i: number): void {
+    const F = SA.fireworks;
+    const col = palette[F.colors[Math.floor(Math.random() * F.colors.length)]];
+    salvo(this.backFx, x, y, F.n, col);
+    const c = this.cores[i % this.cores.length];
+    c.visible = true;
+    c.position.set(x, y);
+    c.tint = col;
+    gsap.fromTo(c, { width: F.core.size, height: F.core.size, alpha: F.core.alpha }, { alpha: 0, duration: F.core.duration, overwrite: true, onComplete: () => void (c.visible = false) });
+  }
+
+  /** the turbo is over: the button sinks away, the cannons and the corona go, a ring leaves the heart */
+  private cool(): void {
+    this.stopMode();
+    const at = this.at;
+    if (at) for (const [k, v] of [SA.cool.ring]) this.ring(at.x, at.y, k, v);
+    // the button lets the last of its charge go: a ring and sparks out of it
+    const b = this.bar.getBounds();
+    this.ring(b.x + b.width / 2, b.y + b.height / 2, SA.cool.ring[0], SA.cool.ring[1]);
+    if (this.fxE) sparks(this.fxE, b.x + b.width / 2, b.y + b.height / 2, T.burst.sparks.count, T.burst.sparks.size);
+    this.onCool?.();
+    this.bar.cool(() => {
+      this.meter.visible = false;
+      this.meter.alpha = 0;
+      this.freeLater();
+    });
+  }
+  private stopMode(): void {
+    this.on = false;
+    gsap.to(this.mode, { a: 0, ...SA.corona.out, overwrite: true, onComplete: () => void (this.corona.visible = false) });
+    for (const cn of this.cannons) {
+      if (!cn.c.visible) continue;
+      gsap.to(cn.c, { x: cn.c.x - cn.side * SA.cannon.from, y: cn.c.y + SA.cannon.from, ...SA.cannon.out, overwrite: true, onComplete: () => void (cn.c.visible = false) });
+    }
   }
 
   private ring(x: number, y: number, k: number, v: number): void {
@@ -133,58 +443,135 @@ export class TurboFx {
 
   /** every frame: t seconds, dt ms; cx, cy the screen centre for the speed lines */
   update(S: WheelState, t: number, dt: number, cx: number, cy: number, scr: number): void {
-    const d = dt / 1000;
-    // the meter's hot fill and its tremble at the last stage
-    const gw = W * T.meter.fillW;
-    this.fill.width = gw * (T.fill.base + T.fill.gain * S.energy);
-    this.fill.alpha = this.shown * (T.fill.alpha.base + T.fill.alpha.gain * S.energy + T.fill.alpha.pulse * Math.sin(t * T.fill.alpha.speed));
-    this.bar.x = S.stage >= 2 ? T.fill.tremble.amp * Math.sin(t * T.fill.tremble.speed) : 0;
-    this.bar.update(t);
-    // tap rings
-    for (let i = this.rings.length - 1; i >= 0; i--) {
-      const r = this.rings[i];
-      r.a += r.v * d;
-      if (r.a >= 1) {
-        r.s.destroy();
-        this.rings.splice(i, 1);
-        continue;
+    this.ctx.add(() => {
+      this.S = S;
+      const d = dt / 1000;
+      // the button: the charge, or the turbo's clock
+      if (this.on) this.turboT += d;
+      const len: number = spinLook.turbo.seconds;
+      this.bar.update(t, dt, { energy: S.energy, stage: S.stage, turbo: this.on, turboLeft: Math.max(T.button.ending.floor, 1 - Math.max(0, this.turboT - SA.hitAt) / len) });
+      this.bar.x = S.stage >= 2 && !this.on ? T.fill.tremble.amp * Math.sin(t * T.fill.tremble.speed) : 0;
+      // the turbo ends when the spin leaves it (spin.ts turns the lamps back from "turbo")
+      if (this.on && this.turboT > SA.hitAt && S.lamps !== "turbo") this.cool();
+      // the word's wings flap, calming down
+      if (this.wingT >= 0) {
+        this.wingT += d;
+        const WG = SA.word.wing, a = WG.flap * Math.exp(-this.wingT * WG.flapFade) * Math.sin(this.wingT * WG.flapSpeed);
+        this.wings[0].rotation = a;
+        this.wings[1].rotation = -a;
       }
-      r.s.width = r.s.height = (T.rings.base + r.a * T.rings.grow) * r.k * T.rings.half;
-      r.s.alpha = (1 - r.a) * T.rings.alpha;
+      this.saluteFrame(S, t, d);
+      this.taps.update(t, this.at?.w ?? cx * 2, this.at?.h ?? cy * 2, S.stage, this.on, this.meter.visible && S.spinning);
+      // tap rings
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        const r = this.rings[i];
+        r.a += r.v * d;
+        if (r.a >= 1) {
+          r.s.destroy();
+          this.rings.splice(i, 1);
+          continue;
+        }
+        r.s.width = r.s.height = (T.rings.base + r.a * T.rings.grow) * r.k * T.rings.half;
+        r.s.alpha = (1 - r.a) * T.rings.alpha;
+      }
+      // heat: 28 arcs of hot light racing over the glass (wheel units)
+      const g = this.streaks;
+      g.clear();
+      if (S.heat > LK.update.k1) {
+        const K = T.streaks;
+        for (let k = 0; k < K.count; k++) {
+          const r = K.r0 + ((k * K.rPrime) % K.rSpan);
+          const a0 = S.theta * (K.speedBase + (k % 3) * K.speedStep) + K.drift * t + k * K.golden;
+          const len2 = K.len + (k % 4) * K.lenStep;
+          g.arc(0, 0, r, a0, a0 + len2).stroke({ color: palette[K.colors[k % K.colors.length]], width: K.width + (k % 3) * K.widthStep, alpha: K.alpha * S.heat, cap: "round" });
+        }
+      }
+      // warp: speed lines out of the screen centre, kept to the edges
+      const L = this.lines;
+      L.clear();
+      if (S.warp > LK.update.k2) {
+        const K = T.warp;
+        for (let k = 0; k < K.count; k++) {
+          const ph = (t * K.speed + k * K.phase) % 1;
+          const a = k * K.golden;
+          const r0 = (K.r0 + ph * ph * K.r0Reach) * scr, len2 = (K.len + K.lenReach * ph) * scr;
+          const c = Math.cos(a), s = Math.sin(a);
+          L.moveTo(cx + c * r0, cy + s * r0).lineTo(cx + c * (r0 + len2), cy + s * (r0 + len2))
+            .stroke({ color: palette[K.colors[k % K.colors.length]], width: (K.width + (k % 4) * K.widthStep) * scr, alpha: S.warp * Math.sin(Math.PI * ph) * K.alpha });
+        }
+      }
+    });
+  }
+
+  /** the salute while the turbo runs: cannon salvos, fireworks, stars, sparks off the rim, the corona */
+  private saluteFrame(S: WheelState, t: number, d: number): void {
+    this.backFx.step(d * 1000);
+    const at = this.at, ma = this.mode.a;
+    for (const cn of this.cannons) {
+      if (!cn.c.visible) continue;
+      const ang = cn.side > 0 ? SA.cannon.angle : -Math.PI - SA.cannon.angle;
+      cn.body.position.set(-Math.cos(ang) * cn.recoil.v, -Math.sin(ang) * cn.recoil.v);
     }
-    // heat: 28 arcs of hot light racing over the glass (wheel units)
-    const g = this.streaks;
-    g.clear();
-    if (S.heat > LK.update.k1) {
-      const K = T.streaks;
-      for (let k = 0; k < K.count; k++) {
-        const r = K.r0 + ((k * K.rPrime) % K.rSpan);
-        const a0 = S.theta * (K.speedBase + (k % 3) * K.speedStep) + K.drift * t + k * K.golden;
-        const len = K.len + (k % 4) * K.lenStep;
-        g.arc(0, 0, r, a0, a0 + len).stroke({ color: k % 2 ? palette.gold1 : palette.gold6, width: K.width + (k % 3) * K.widthStep, alpha: K.alpha * S.heat, cap: "round" });
-      }
+    if (!at) return;
+    // the corona behind the wheel
+    if (this.corona.visible) {
+      this.corona.position.set(at.x, at.y);
+      this.corona.rotation = t * SA.corona.spin;
+      this.corona.alpha = ma * SA.corona.alpha * (1 - SA.corona.pulse + SA.corona.pulse * Math.sin(t * SA.corona.pulseSpeed));
     }
-    // warp: 52 speed lines out of the screen centre
-    const L = this.lines;
-    L.clear();
-    if (S.warp > LK.update.k2) {
-      const K = T.warp;
-      for (let k = 0; k < K.count; k++) {
-        const ph = (t * K.speed + k * K.phase) % 1;
-        const a = k * K.golden;
-        const r0 = (K.r0 + ph * ph * K.r0Reach) * scr, len = (K.len + K.lenReach * ph) * scr;
-        const c = Math.cos(a), s = Math.sin(a);
-        L.moveTo(cx + c * r0, cy + s * r0).lineTo(cx + c * (r0 + len), cy + s * (r0 + len))
-          .stroke({ color: k % 2 ? palette.gold1 : palette.gold8, width: (K.width + (k % 4) * K.widthStep) * scr, alpha: S.warp * Math.sin(Math.PI * ph) * K.alpha });
-      }
+    // big stars twinkling around
+    const ST = SA.stars;
+    for (const st of this.stars) {
+      st.s.visible = ma > 0;
+      if (!st.s.visible) continue;
+      const u = ((t + st.t0) % ST.period) / ST.period;
+      if (u < d / ST.period || !st.s.x) st.s.position.set(at.w * rnd(ST.area.x0, ST.area.x1), at.h * rnd(ST.area.y0, ST.area.y1));
+      const k = Math.sin(Math.PI * u);
+      st.s.width = st.s.height = (ST.size + ST.sizeSpan * k) * k;
+      st.s.rotation = u * Math.PI;
+      st.s.alpha = ma * k;
+    }
+    if (!this.on || this.turboT < SA.hitAt) return;
+    // the cannons fire one side after the other; fireworks now and then
+    const front = this.front;
+    this.nextShot -= d;
+    if (front && this.nextShot <= 0) {
+      this.nextShot = SA.cannon.every;
+      this.shoot(this.cannons[this.nextSide++ % 2], front, SA.cannon.again.n, SA.cannon.again.power);
+    }
+    this.nextFw -= d;
+    if (this.nextFw <= 0) {
+      this.nextFw = rnd(SA.fireworks.every[0], SA.fireworks.every[1]);
+      const A = SA.fireworks.area;
+      this.firework(at.w * rnd(A.x0, A.x1), at.h * rnd(A.y0, A.y1), Math.floor(Math.random() * this.cores.length));
+    }
+    // sparks off the rim along its turn (clockwise on the screen)
+    const fx = this.fxE;
+    if (!fx) return;
+    const TG = SA.tangent;
+    this.sparkAcc += d * TG.perSecond * settings().particles * Math.min(1, Math.abs(S.omega) / spinLook.base);
+    while (this.sparkAcc >= 1) {
+      this.sparkAcc--;
+      const a = Math.random() * Math.PI * 2;
+      const x = at.x + Math.cos(a) * at.r, y = at.y + Math.sin(a) * at.r;
+      if (x < 0 || x > at.w || y < 0 || y > at.h) continue;
+      const v = rnd(TG.speed, TG.speed + TG.speedSpan), ta = a + Math.PI / 2 + rnd(-TG.spread, TG.spread);
+      fx.add({ art: Math.random() < 0.5 ? "fx_glint" : "fx_star", x, y, vx: Math.cos(ta) * v + Math.cos(a) * TG.radial, vy: Math.sin(ta) * v + Math.sin(a) * TG.radial, g: TG.g, size: rnd(TG.size, TG.size + TG.sizeSpan), life: TG.life });
     }
   }
 
   dispose(): void {
-    this.wordLoop?.kill();
+    this.ctx.kill();
+    this.free?.kill();
+    this.stopWarm();
+    coolGpu(this.gpu());
+    this.bar.dispose();
+    this.taps.dispose();
     this.meter.destroy({ children: true, context: true });
-    this.streaks.destroy();
+    this.streaks.destroy({ context: true });
     this.screen.destroy({ children: true, context: true });
-    this.word.destroy();
+    this.back.destroy({ children: true, context: true });
+    this.taps.edgeView.destroy({ children: true, context: true });
+    this.word.destroy({ children: true, context: true });
   }
 }

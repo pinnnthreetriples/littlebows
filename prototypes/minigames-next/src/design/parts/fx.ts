@@ -59,5 +59,12 @@ export const fxLook = {
     },
     firework: { n: 18, jitter: 0.3, vMin: 130, vMax: 340, g: 170, drag: 2.3, sizeMin: 14, sizeMax: 26, life: 1.15, fade: 2.5 },
     puff: { vMin: 40, vMax: 160, g: -30, drag: 2.5, sizeMin: 10, sizeMax: 22, life: 0.9, fade: 2 },
+    /** a confetti cannon: paper ribbons (and a star every few) shot from a point along an angle */
+    cannon: {
+      spread: 0.3, vMin: 1050, vMax: 1750, g: 560, drag: 1.25, sizeMin: 46, sizeMax: 76, life: 3.2, fade: 1.6,
+      flipMin: 8, flipMax: 15, swayMin: 20, swayMax: 60, delayMax: 0.1, starEvery: 5, starSize: 44,
+    },
+    /** a coloured firework: streaks that point where they fly, glints between them */
+    salvo: { vMin: 150, vMax: 390, g: 150, drag: 2.1, sizeMin: 44, sizeMax: 80, life: 1.15, fade: 2.2, jitter: 0.25, glintEvery: 3, glintSize: 28 },
   },
 } as const;

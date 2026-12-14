@@ -111,6 +111,15 @@ function putOnGpu(src: TextureSource): void {
 }
 export { spreadUpload };
 
+/** Pictures used now and then (the turbo's sheet): `warm` puts them on the GPU before they show (no hitch when they
+ * appear), `cool` takes them off again (their pixels stay loaded, so the next `warm` is quick). */
+export function warm(sources: TextureSource[]): void {
+  for (const s of sources) putOnGpu(s);
+}
+export function cool(sources: TextureSource[]): void {
+  for (const s of sources) if (!s.destroyed) s.unload();
+}
+
 /** A texture by its alias (an atlas frame or a single picture); throws on a typo so a missing picture is loud. */
 export function tex(alias: string): Texture {
   const t = Assets.get<Texture>(alias);

@@ -443,6 +443,7 @@ class Room implements Scene {
     this.pokeHint.dispose();
     this.swipeHint.dispose();
     this.tapHint.dispose();
+    this.turbo.dispose();
     this.wheel.dispose();
     release("room", "room");
     this.root.destroy({ children: true, context: true });

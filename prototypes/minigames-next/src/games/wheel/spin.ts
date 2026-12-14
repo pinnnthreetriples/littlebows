@@ -103,10 +103,13 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
       S.lamps = "turbo";
       cruiseLeft = Math.max(cruiseLeft, TURBO.seconds);
       haptic("big");
-      gsap.fromTo(S, { punch: P.fire.punch.from }, { punch: 0, duration: P.fire.punch.duration, ease: P.fire.punch.ease });
-      gsap.fromTo(S, { shake: P.fire.shake.from }, { shake: P.fire.shake.to, duration: P.fire.shake.duration, ease: P.fire.shake.ease });
-      gsap.to(S, { heat: 1, ...P.fire.heat });
-      gsap.to(S, { warp: 1, ...P.fire.warp });
+      const F = P.fire;
+      gsap.timeline()
+        .to(S, { punch: F.punch.to, duration: F.punch.duration, ease: F.punch.ease, overwrite: "auto" })
+        .to(S, { punch: 0, ...F.punch.back }, F.hitAt);
+      gsap.fromTo(S, { shake: F.shake.from }, { shake: F.shake.to, duration: F.shake.duration, ease: F.shake.ease, delay: F.hitAt, immediateRender: false });
+      gsap.to(S, { heat: 1, ...F.heat, delay: F.hitAt });
+      gsap.to(S, { warp: 1, ...F.warp, delay: F.hitAt });
       hooks.onTurbo?.();
       // the bar hid the heart of the wheel: once the word ТУРБО! has left, the hub shows in its hole (old turbo.js)
       gsap.fromTo(S, { hubIn: 0 }, { hubIn: 1, ...HUB_IN.tween, delay: HUB_IN.delay });

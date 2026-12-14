@@ -57,6 +57,21 @@ export const wheelLook = {
     nightHub: { filter: "hue-rotate(280deg) saturate(1.1) brightness(1.05)", ringInner: 0.74 },
     /** the glints riding the rim when the camera is out: [speed, phase, size] */
     glints: [[0.55, 0, 74], [-0.38, 2.4, 56], [0.31, 4.4, 44]] as const,
+    /** a press on the wheel: from the next frame each layer gives in, bounces past its size and settles, one a beat
+     *  after the other (disc → rim and pointer → lamps → hub). A layer's scale is
+     *  1 − strength · amp · e^(−u / decay) · sin(2π · hz · u + phase), u = seconds since the press minus its lag. */
+    press: {
+      hz: 3.1, decay: 0.17, phase: 0.55,
+      disc: { amp: 0.05, lag: 0 },
+      rim: { amp: 0.065, lag: 0.03 },
+      /** the lit lamps swell (their size) on top of riding the rim, and all of them flash */
+      lamps: { amp: 0.32, lag: 0.06 },
+      hub: { amp: 0.16, lag: 0.09 },
+      /** a press on the wheel that does not take it (spinning, busy): a lighter one */
+      light: 0.45,
+      /** after this long (s) the spring is still */
+      still: 1.3,
+    },
   },
   draw: {
     if: {

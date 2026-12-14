@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 
 export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room";
-export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number }
+export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
 const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle, max, atlas: false });
@@ -84,6 +84,18 @@ export const art = {
   pp_ruby: a("pp_ruby.webp", "wheel", 72),
   pp_mount: a("pp_mount.webp", "wheel", 104),
   pp_crown: a("pp_crown.webp", "wheel", 48),
+  // the turbo (carnival salute, 2026-12-14): the button's layers, the big word's plaque and wing, the confetti cannon,
+  // the firework streak; in "wheel" but on their own atlas sheet: it goes to the GPU only when the turbo is drawn, the
+  // home's wheel pages (and memory budget) stay as they were
+  tb_glass: a("tb_glass.webp", "wheel", 320, { sheet: "turbo" }),
+  tb_glitter: a("tb_glitter.webp", "wheel", 320, { sheet: "turbo" }),
+  tb_gloss: a("tb_gloss.webp", "wheel", 300, { sheet: "turbo" }),
+  tb_medal: a("tb_medal.webp", "wheel", 100, { sheet: "turbo" }),
+  tb_bolt: a("tb_bolt.webp", "wheel", 80, { sheet: "turbo" }),
+  tb_plate: a("tb_plate.webp", "wheel", 370, { sheet: "turbo" }),
+  tb_wing: a("tb_wing.webp", "wheel", 130, { sheet: "turbo" }),
+  tb_cannon: a("tb_cannon.webp", "wheel", 150, { sheet: "turbo" }),
+  fx_streak: a("fx_streak.webp", "wheel", 90, { sheet: "turbo" }),
   st_base: a("st_base.webp", "core", 560), // with the other stand parts: in "wheel" it alone put that 14 MiB atlas on the GPU
   // ---- home ----
   bg2: big("bg2.jpg", "home", 675),

@@ -1,6 +1,7 @@
 // The design lab (lab.html): every token and every component of the games in one place, live, in any language,
 // quality and width. A change in design/ shows up here first. It uses the same boot as the game (one Pixi app).
 // Top bar: language (ru/en/de/ar — Arabic flips to right-to-left), quality, column width, "tokens" panel.
+import gsap from "gsap";
 import { Container, Graphics } from "pixi.js";
 import { installCss, loadFonts } from "../design/css";
 import { ease, grid, palette, quality as QT, space, time, touch, type, type ColorName, type Quality, type TypeRole } from "../design/tokens";
@@ -15,11 +16,14 @@ import { isRtl, pickLang, setLang, t as tr, currentLang } from "../services/i18n
 import { Sticker } from "../ui/pixi/sticker";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
 import { LampButton } from "../ui/pixi/lampButton";
+import { TurboButton } from "../games/wheel/turboButton";
+import { TapFx } from "../games/wheel/tapFx";
+import { turboLook } from "../design/parts/turbo";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { label, pic, pressable } from "../ui/pixi/kit";
 import { shine, live, glint } from "../ui/pixi/letters";
 import { Backdrop } from "../ui/pixi/backdrop";
-import { Emitter, sparks, confetti, firework } from "../fx/particles";
+import { Emitter, sparks, confetti, firework, cannon, salvo } from "../fx/particles";
 
 const params = new URLSearchParams(location.search);
 const W = Math.max(320, Math.min(560, Number(params.get("w")) || 390));
@@ -148,6 +152,61 @@ async function main(): Promise<void> {
   b3.alpha = 0.5; // disabled look
   y = row(board, y, "Кнопки: обычная · фиолетовая · выключена (жми — искры)", [b1, b2, b3], 12, 210);
   anims.push((t) => { b1.update(t); b2.update(t); b3.update(t); });
+
+  // the turbo button (carnival salute, kind "turbo" of LampButton) in every state: the charge at each stage, the
+  // turbo's clock, its last share blinking, the cool-down (sinks away, comes back); press one — a tap / the turbo
+  const tw = Math.min(260, (W - 32) / turboLook.button.glow.w);
+  const states = [
+    { k: "wheel.press", energy: 0.2, stage: 0, turbo: false, left: () => 1 },
+    { k: "wheel.more", energy: 0.5, stage: 1, turbo: false, left: () => 1 },
+    { k: "wheel.go", energy: 0.9, stage: 2, turbo: false, left: () => 1 },
+    { k: "wheel.turbo", energy: 1, stage: 2, turbo: true, left: (t: number) => 1 - ((t / 2.6) % 1) },
+    { k: "wheel.turbo", energy: 1, stage: 2, turbo: true, left: (t: number) => 0.1 + 0.18 * (1 - ((t / 1.3) % 1)) },
+    { k: "wheel.turbo", energy: 1, stage: 2, turbo: true, left: () => 0.1 },
+  ] as const;
+  const tbs = states.map((st) => {
+    const b = new TurboButton(tr(st.k), tw, turboLook.meter.word.tone);
+    pressable(b, () => (st.turbo ? b.fire() : b.tap()), { scale: 1 });
+    // as in the game: the first tap takes the medallion away (the charging look: the empty glass dark)
+    b.tap();
+    return b;
+  });
+  y = row(board, y, "Турбо-кнопка: ЖМИ! · ЕЩЁ! · ДАВАЙ! · ТУРБО! · мигание в конце · уход (жми — тап / включение)", tbs, 12, 130);
+  // the last one goes away and comes back every 2.6 s
+  const leave = () => tbs[5].cool(() => gsap.delayedCall(1, () => { tbs[5].reset(); tbs[5].tap(); gsap.delayedCall(1, leave); }));
+  gsap.delayedCall(1, leave);
+  anims.push((t) => tbs.forEach((b, i) => b.update(t, 16, { energy: states[i].energy, stage: states[i].stage, turbo: states[i].turbo, turboLeft: states[i].left(t) })));
+  // the taps' energy orbs: tap the strip — an orb flies from the finger into the charge, the button gulps; the screen
+  // edges glow by stage (each landing moves the stage up)
+  const taps = new TapFx();
+  const tapBtn = new TurboButton(tr("wheel.press"), tw, turboLook.meter.word.tone);
+  tapBtn.reset();
+  const pad = new Graphics().rect(0, 0, W - 32, 90).fill({ color: palette.violet14, alpha: 0.35 });
+  let tapN = 0;
+  pressable(pad, () => {
+    const p = app.renderer.events.pointer.global;
+    taps.tap({ x: p.x, y: p.y }, tapBtn.frontAt(), Math.min(2, Math.floor(tapN / 6)), false, front, () => {
+      tapBtn.gulp();
+      if (++tapN % 6 === 0 && tapN <= 12) taps.stageUp();
+    });
+    tapBtn.tap();
+  }, { scale: 1 });
+  y = row(board, y, "Тапы: шар энергии в заряд, края экрана по стадии (жми по полосе)", [pad, tapBtn], 12, 130);
+  scene.addChild(taps.edgeView, taps.view);
+  anims.push((t) => {
+    const l = layout(), e = Math.min(1, (tapN % 18) / 18);
+    tapBtn.update(t, 16, { energy: e, stage: Math.min(2, Math.floor(tapN / 6) % 3), turbo: false, turboLeft: 1 });
+    taps.update(t, l.width, l.height, Math.min(2, Math.floor(tapN / 6) % 3), false, tapN % 18 > 0);
+  });
+  // the salute's particles: a cannon from each side and three fireworks
+  const sal = pic("tb_cannon", 64);
+  pressable(sal, () => {
+    const b = sal.getBounds();
+    cannon(front, b.x, b.y + b.height, -1.05, 40);
+    cannon(front, W - b.x, b.y + b.height, -Math.PI + 1.05, 40);
+    [palette.crimson1, palette.teal1, palette.lilac1].forEach((c, i) => salvo(back, W * (0.25 + i * 0.25), b.y - 120, 26, c));
+  });
+  y = row(board, y, "Салют: пушки конфетти и фейерверки (жми)", [sal, pic("tb_plate", 150), pic("tb_wing", 70), pic("tb_medal", 56), pic("tb_bolt", 44), pic("fx_streak", 80)], 12, 110);
 
   // ribbons: every tone
   const tones = Object.keys(ribbonTone) as RibbonTone[];
