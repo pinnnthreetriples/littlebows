@@ -62,5 +62,5 @@ export const playLook = {
   /** the idle hint with a mouse: the poking hand on the spin control (fingertip offset from its centre, stage units) */
   poke: { dome: { x: 8, y: 10 }, room: { x: 84, y: -4 }, scale: 1 },
   /** the round gold back arrow at the top of the game screens (old .back) */
-  back: { size: 44, arrowW: 4, arrowX: 4, arrowY: 9, arrowTip: -5, hit: { x: -24, y: -24, w: 48, h: 48 }, edge: 22, top: 10 },
+  back: { size: 40, arrowW: 3.5, arrowX: 3, arrowY: 6.5, arrowTip: -3.5, hit: { x: -24, y: -24, w: 48, h: 48 }, edge: 20, top: 10 },
 } as const;

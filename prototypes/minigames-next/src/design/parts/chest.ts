@@ -54,9 +54,9 @@ export const chestLook = {
     counterSettleFrom: { x: 1.18, y: 1.18 },
     dealCounter: { dy: 26, scale: 0.6 },
     dealChest: { squash: { x: 1.08, y: 0.9 }, squashDelay: 0.1, outDelay: 0.28, rot: 7, outY: 30, outScale: 0.7 },
-    dealLite: { alpha: 0.3, k: 1.5 }, dealRays: 0.5,
+    dealLite: { alpha: 0.3, k: 1.5 }, dealRays: 0.3,
     dealVeil: { alpha: 0.62, delay: 0.1 },
-    dealKray: { startK: 0.2, startDiv: 0.42, slack: 0.2, delay: 0.5, alpha: 0.85 },
+    dealKray: { startK: 0.2, startDiv: 0.42, slack: 0.2, delay: 0.5, alpha: 0.55 },
   },
   layout: {
     chestMax: 230, chestFrac: 0.32,

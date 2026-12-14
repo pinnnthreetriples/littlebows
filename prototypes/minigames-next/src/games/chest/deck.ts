@@ -16,6 +16,7 @@ import { glow } from "../../fx/textures";
 import { haptic } from "../../core/telegram";
 import { probeHook } from "../../core/probe";
 import { pic } from "../../ui/pixi/kit";
+import { dashedRoundRect } from "../../ui/pixi/dash";
 import { Sticker } from "../../ui/pixi/sticker";
 import { spray, tk, type Env } from "./common";
 import { CARD_W, VideoCard } from "./card";
@@ -78,7 +79,8 @@ export class Deck {
   private lastCount = "";
 
   /** `decided`: card id -> choice made before a reload (those cards start in their piles) */
-  constructor(private env: Env, items: { id: number; name: string }[], private onChoice?: (id: number, kind: Kind) => void, decided: ReadonlyMap<number, Kind> = new Map()) {
+  /** found: the room is known — a sale says «+1 КЛЮЧ»; before that it is «+ СЮРПРИЗ» (old deck.js), the key a surprise */
+  constructor(private env: Env, items: { id: number; name: string }[], private onChoice?: (id: number, kind: Kind) => void, decided: ReadonlyMap<number, Kind> = new Map(), readonly found = true) {
     this.geo = fit(items.length, env.w, env.h);
     this.fan.sortableChildren = true;
     this.cards = items.map((it) => new VideoCard(it.id, it.name));
@@ -108,8 +110,9 @@ export class Deck {
   private mkPile(kind: Kind, text: string): Pile {
     const p = this.geo.piles[kind], root = new Container({ label: "pile" + kind });
     root.position.set(p.x, p.y);
-    const slot = new Graphics()
-      .roundRect(-L.slot.w / 2, -L.slot.h / 2, L.slot.w, L.slot.h, L.slot.r).fill({ color: palette.violet16, alpha: L.slot.fill }).stroke({ color: palette.gold4, width: L.slot.line, alpha: L.slot.lineAlpha });
+    // the empty place: a dashed outline (old .pslot, border: 2px dashed)
+    const slot = new Graphics().roundRect(-L.slot.w / 2, -L.slot.h / 2, L.slot.w, L.slot.h, L.slot.r).fill({ color: palette.violet16, alpha: L.slot.fill });
+    dashedRoundRect(slot, -L.slot.w / 2, -L.slot.h / 2, L.slot.w, L.slot.h, L.slot.r, L.slot.dash, L.slot.gap, { color: palette.gold4, width: L.slot.line, alpha: L.slot.lineAlpha, cap: "butt" });
     const halo = new Sprite(glow());
     halo.anchor.set(0.5);
     halo.blendMode = "add";
@@ -196,8 +199,8 @@ export class Deck {
       const CH = H.chevron, ex = (word.textWidth / 2 + CH.gap) * (left ? -1 : 1), tip = left ? -CH.w : CH.w;
       ch.moveTo(ex, -CH.h / 2).lineTo(ex + tip, 0).lineTo(ex, CH.h / 2).stroke({ color: left ? palette.violet2 : palette.green3, width: CH.line, cap: "round", join: "round", alpha: CH.alpha });
       const sub = new Container();
-      const icon = left ? pic("nt_key", H.sub.keyIcon) : pic("ui_check", H.sub.checkIcon);
-      const st = new Sticker({ text: tk(left ? "deck.plusKey" : "deck.toChat"), style: "gold", tone: { size: H.sub.size, sw: H.sub.sw, depth: H.sub.depth }, fit: H.sub.fit, letters: false });
+      const icon = left ? (this.found ? pic("nt_key", H.sub.keyIcon) : pic("fx_star", H.sub.starIcon)) : pic("ui_check", H.sub.checkIcon);
+      const st = new Sticker({ text: tk(left ? (this.found ? "deck.plusKey" : "deck.surprise") : "deck.toChat"), style: "gold", tone: { size: H.sub.size, sw: H.sub.sw, depth: H.sub.depth }, fit: H.sub.fit, letters: false });
       icon.x = -(st.textWidth + H.sub.gap) / 2;
       st.x = (icon.width + H.sub.gap) / 2;
       sub.addChild(icon, st);
@@ -387,7 +390,7 @@ export class Deck {
         gsap.fromTo(c.flash, { alpha: D.keepFlash }, { alpha: 0, duration: time.xlong1, ease: ease.out });
         gsap.fromTo(c.body.scale, { x: D.keepFlipScale, y: D.keepGrow }, { ...U, duration: D.keepPop.duration, ease: ease.pop });
       }), [], D.keepAt);
-      tl.fromTo(c.tick.scale, { x: D.tick.from, y: D.tick.from }, { ...U, duration: time.long1, ease: ease.popStrong, immediateRender: false }, D.tick.at);
+      tl.fromTo(c.tick.scale, { x: D.tick.from * c.tickK, y: D.tick.from * c.tickK }, { x: c.tickK, y: c.tickK, duration: time.long1, ease: ease.popStrong, immediateRender: false }, D.tick.at);
       tl.fromTo(c.tick, { rotation: D.tick.rot * D2R }, { rotation: 0, alpha: 1, duration: time.long1, ease: ease.popStrong, immediateRender: false }, D.tick.at);
       tl.call(() => env.run(() => this.fly(idx, "g")), [], D.keepFly);
     }
@@ -399,12 +402,12 @@ export class Deck {
     this.advance();
   }
 
-  /** under «ПРОДАТЬ»: how many keys the sales gave so far */
+  /** under «ПРОДАТЬ»: how many keys the sales gave so far; before the room is found the keys stay a surprise (old deck.js earned()) */
   private keysCaption(): void {
     const c = this.capL;
     if (!c) return;
     c.removeChildren().forEach((k) => k.destroy());
-    const S = L.hint.sub, s = new Sticker({ text: tk("deck.keysGot", { n: this.sells }), style: "btnGreen", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: S.fit, letters: false });
+    const S = L.hint.sub, s = new Sticker({ text: this.found ? tk("deck.keysGot", { n: this.sells }) : tk("deck.surpriseYours"), style: "btnGreen", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: S.fit, letters: false });
     c.addChild(s);
     gsap.fromTo(c.scale, { x: M.keysBump, y: M.keysBump }, { ...U, duration: time.long3, ease: ease.spring });
   }

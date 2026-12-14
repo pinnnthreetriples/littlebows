@@ -79,6 +79,7 @@ const nl: Messages = {
   "deck.retry": "OPNIEUW",
   "deck.plusKey": "+1 SLEUTEL",
   "deck.surprise": "+ VERRASSING",
+  "deck.surpriseYours": "VERRASSING VOOR JOU",
   "deck.toChat": "VIDEO NAAR CHAT",
   "deck.cardOf": "{i} van {n}",
   "deck.video": "Video #{n}",

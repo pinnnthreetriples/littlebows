@@ -1,4 +1,5 @@
 // The wheel's picture: its geometry and the values of view.ts (design system; every value of its look lives here).
+import { ease, time } from "../tokens";
 export const wheelLook = {
   geometry: {
     /** the sector glass reaches RS, the rim's outer edge RO (wheel units) */
@@ -48,6 +49,9 @@ export const wheelLook = {
     sun: ["hb_sun", 252], ring: ["hb_ring", 196], ruby: ["hb_ruby", 136], prong: ["hb_prong", 156],
     crown: ["pp_crown", 44], frame: ["pp_frame", 104], pruby: ["pp_ruby", 68], mount: ["pp_mount", 98], stud: ["hb_ruby", 30],
     },
+    /** turbo: the hub comes out in the burst bar's hole at k of its size (k0 when the camera is out), fading in over the
+     *  camera's z0..z1, `delay` after the burst */
+    hubIn: { k: 0.72, k0: 1, z0: 0.55, z1: 0.95, delay: 1.5, tween: { duration: time.long2, ease: ease.out } },
     /** the night wheel of the secret room: the same hub with its red ruby and ring centre turned violet (the owner's
      *  pick of three, 2026-12-14; the gold star it had before is in trash/view-star-hub.ts) */
     nightHub: { filter: "hue-rotate(280deg) saturate(1.1) brightness(1.05)", ringInner: 0.74 },

@@ -50,3 +50,43 @@ On both wheels, while a spin is possible and nothing is pressed for a while: wit
 of the day wheel, the bottom «КРУТИТЬ» of the room (new; the old game showed no hint to a mouse). A press hides it;
 it comes back after the quiet time and after every spin. `tests/e2e/hints.spec.ts` checks it.
 
+
+## The long difference list (2026-12-14)
+
+Old is the reference unless marked NEW-OK. Films by event: turbo by its word, spin-win by the win window, the chest by
+the deck's counter, the sold card by its landing; the old «ПОЧТИ ХВАТАЕТ» and «НУЖЕН КЛЮЧ» over the home screen (they
+were standalone pages before); the old editor as the owner (its two admin answers are the new editor's demo data).
+
+| Item | Result |
+|---|---|
+| home: wheel smaller and lower than the ribbon | fixed: wheel scale 0.39 → 0.434 (old rim 355 px, new was 319) |
+| home: «БЕСПЛАТНО» ticket | fixed with the wheel (it rides the wheel) |
+| home: cards cut at the fold | equal after check |
+| home: timer chip over the ticker | fixed: chip 17 px high, 10 px up (box y 51–68, old 56–64), no overlap |
+| home-more: wheel larger and clipped, rhythm | fixed with the wheel; the lower rhythm equal after check |
+| «ПОЧТИ ХВАТАЕТ»: prices | fixed: one try = `price_stars ?? spin_price`, five = the 5-pack, as old; demo 60/90/20, top-ups 45/75/5 |
+| «ПОЧТИ ХВАТАЕТ»: ✕ | equal after check (359,453 vs 359,455) |
+| «ПОПОЛНИТЬ»: ribbon and sheet | fixed: ribbon 6 px higher, note closer; now equal |
+| «НУЖЕН КЛЮЧ»: dim | equal after check (the old film was a standalone page) |
+| game: wheel size, pedestal | equal after check |
+| game: back arrow | fixed: 40 px gold button with its shadow, as old `.bk.gold` |
+| spin: «ЖМИ!» narrower, smaller letters | fixed: word 34 px, stroke 4.5, depth 4, fit 236 (old `wheel/bar.js`) |
+| turbo: «ТУРБО!» | fixed: the word lands from big and clear (old `.slamIn` on `.tword`) besides its letters' slam |
+| spin-win: four frames over the hand-off | filmed at −0.8/0/+0.4/+1.2 s; fixed: the hub comes back in the hole after turbo (old `S.hubIn`) |
+| win windows: button height | fixed: every window's button at stage 648 (screen ≈720), as old |
+| win windows: back arrow | fixed: on every window; «ОБЫЧНЫЙ» has no ✕, as old |
+| win windows: lettering, «РЕДКИЙ» ribbon, «СКИДКА» | equal after check (the old ribbon was mid-sway) |
+| chest closed, chest-2 | equal after check: same timeline (old numbers in `design/parts/chest.ts`); the old frame was taken while the chest rises over its shadow |
+| deck top | fixed: dashed slots, counter level with them, filmed with 3 cards (`?cards=3`) |
+| deck card | fixed: no «Видео №1» caption (a screen-reader title only); stack and size equal after check |
+| deck rays | fixed: sides 112/108 (old 122/119; were 157) |
+| drag: «ПРОДАНО» plate, tick | fixed: **the card did not follow the finger at all** (Pixi's `globalpointermove` was off since the first commit; the choice came only on release). Now the card, its plate and its tick follow; the tick pops to its own size |
+| bottom labels (NEW-OK) | sublabels 12 px; «+1 КЛЮЧ» once the room is found, «+ СЮРПРИЗ» before (old `deck.js`); after a sale «СЮРПРИЗ ТВОЙ» before it is found (it showed «+2 ключа») |
+| after sell | equal after check: the small card with its badge lands in the «ПРОДАНО» slot |
+| summary | fixed: piles keep their tilt, bigger tick, no key count before the room is found, buttons at 773 (old 770); 2 sold / 1 kept filmed |
+| summary: sold pile grey | intentionally different: violet-dim; grey needs a filter pass per card (draw budget) |
+| editor: header | fixed: the waving «РЕДАКТОР» ribbon over the day backdrop, drawn by the canvas under the see-through screen |
+| editor: rows | open: old rows are compact jewel cards (kind icons in the switch, three value tiles in a row, gold round buttons, jelly tabs); new rows are plainer and taller |
+| home backdrop above y 560 warmer in old | open |
+| spin-win: old erases the lower wheel into the sky as it lands (`bakeFade`) | open |
+| spin-win: old darkens at once when the window opens, new later | open |

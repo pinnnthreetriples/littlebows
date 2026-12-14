@@ -79,6 +79,7 @@ const tr: Messages = {
   "deck.retry": "TEKRAR",
   "deck.plusKey": "+1 ANAHTAR",
   "deck.surprise": "+ SÜRPRİZ",
+  "deck.surpriseYours": "SÜRPRİZ SENİN",
   "deck.toChat": "VİDEO SOHBETE",
   "deck.cardOf": "{i} / {n}",
   "deck.video": "Video #{n}",

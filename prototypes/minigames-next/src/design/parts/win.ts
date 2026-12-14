@@ -32,7 +32,9 @@ export const winLook = {
     valueFit: 320,
     nameFit: 330,
     missWrap: 330,
-    button: { w: 198, fit: 142 },
+    /** y: every window's main button stands at the same height (old .wb: the column grows down to it), lower only when
+     *  the lines run longer */
+    button: { w: 198, fit: 142, y: 648 },
     costDy: 12,
     close: { inset: 10, half: 24, top: 12, base: 48, cross: 22, hit: 48 },
     pill: { pad: 24, check: 24, checkExtra: 30, h: 32, r: 16, checkInset: 20, textGap: 18, fillAlpha: 0.45, strokeAlpha: 0.35, strokeW: 1.5 },

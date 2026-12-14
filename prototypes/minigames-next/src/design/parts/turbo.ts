@@ -6,9 +6,10 @@ export const turboLook = {
   /** the resting scale of the bar */
   rest: { x: 1, y: 1 },
   meter: {
-    /** the bar's width (px) and the share of it taken by the text fit */
+    /** the bar's width (px) */
     w: 346,
-    fit: 0.6,
+    /** the word (ЖМИ! / ЕЩЁ! / ДАВАЙ!): old wheel/bar.js, size 34 in a 236 px fit */
+    word: { fit: 236, tone: { size: 34, sw: 4.5, depth: 4 } },
     /** the hot fill: its width and height as shares of the bar */
     fillW: 0.8786,
     fillH: 0.6973,
@@ -38,6 +39,8 @@ export const turboLook = {
     word: {
       /** the word starts at this scale */
       rest: 1,
+      /** it lands from this scale, clear (old motion slamIn) */
+      slamIn: { from: 2.6, duration: time.medium1, ease: ease.inStrong },
       size: 60, sw: 6, depth: 6, fit: 340,
       /** it flies up and out at this time (s) */
       outAt: 1.35,

@@ -9,6 +9,9 @@ import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { clamp01, mod } from "../../fx/curves";
 import { spinLook } from "../../design/parts/spin";
+import { wheelLook } from "../../design/parts/wheel";
+
+const HUB_IN = wheelLook.view.hubIn;
 const LK = spinLook.draw;
 
 const P = spinLook;
@@ -68,6 +71,8 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
     let prevTheta = S.theta;
     let turbo = false, sinceTap: number = LK.runSpin.k1, spinT = 0;
     S.boost = S.energy = S.stage = S.heat = S.warp = S.shake = S.punch = 0;
+    gsap.killTweensOf(S, "hubIn");
+    S.hubIn = 0;
     tapFn = () => {
       if (phase !== "cruise") return false;
       sinceTap = 0;
@@ -103,6 +108,8 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
       gsap.to(S, { heat: 1, ...P.fire.heat });
       gsap.to(S, { warp: 1, ...P.fire.warp });
       hooks.onTurbo?.();
+      // the bar hid the heart of the wheel: once the word ТУРБО! has left, the hub shows in its hole (old turbo.js)
+      gsap.fromTo(S, { hubIn: 0 }, { hubIn: 1, ...HUB_IN.tween, delay: HUB_IN.delay });
     };
     const stop = onFrame((dt) => {
       const d = dt / 1000;

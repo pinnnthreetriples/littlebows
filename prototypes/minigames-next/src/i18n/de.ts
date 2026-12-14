@@ -79,6 +79,7 @@ const de: Messages = {
   "deck.retry": "WIEDERHOLEN",
   "deck.plusKey": "+1 SCHLÜSSEL",
   "deck.surprise": "+ ÜBERRASCHUNG",
+  "deck.surpriseYours": "ÜBERRASCHUNG FÜR DICH",
   "deck.toChat": "VIDEO IN DEN CHAT",
   "deck.cardOf": "{i} von {n}",
   "deck.video": "Video Nr. {n}",

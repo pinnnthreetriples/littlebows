@@ -55,7 +55,8 @@ export function summary(env: Env, deck: Deck, back: Backdrop, onFrame: (fn: (t: 
         const c = deck.cards[ci];
         c.zIndex = M.cardStack.z + j;
         const t = A.piles + j * A.cardGap;
-        tl.to(c, { x: to.x + j * M.cardStack.x, y: to.y - j * M.cardStack.y, rotation: 0, duration: time.xlong1, ease: ease.inOut }, t);
+        // the cards keep their pile tilt (old deck-end.js moves only x, y and scale): a pile reads as a pile
+        tl.to(c, { x: to.x + j * M.cardStack.x, y: to.y - j * M.cardStack.y, duration: time.xlong1, ease: ease.inOut }, t);
         tl.to(c.scale, { x: sc, y: sc, duration: time.xlong1, ease: ease.inOut }, t);
       });
       tl.to(pile.root, { x: to.x, y: to.y, duration: time.xlong1, ease: ease.inOut }, A.piles);
@@ -124,6 +125,8 @@ export function summary(env: Env, deck: Deck, back: Backdrop, onFrame: (fn: (t: 
         tip();
         return exits();
       }
+      // the room not found yet: the keys stay a surprise (old deck-end.js settle: no count, the first-key scene shows them)
+      if (!deck.found) return exits();
       awardKeys(Math.max(0, total - nSold));
     }
 

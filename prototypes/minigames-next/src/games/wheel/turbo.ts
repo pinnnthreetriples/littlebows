@@ -36,7 +36,7 @@ export class TurboFx {
   private wordLoop: gsap.core.Timeline | null = null;
 
   constructor() {
-    this.bar = new LampButton(tr(WORDS[0]), W, { fit: W * T.meter.fit });
+    this.bar = new LampButton(tr(WORDS[0]), W, { fit: T.meter.word.fit, tone: T.meter.word.tone });
     const gw = W * T.meter.fillW, gh = this.bar.h * T.meter.fillH;
     this.fill.anchor.set(0, 0.5);
     this.fill.blendMode = "add";
@@ -112,6 +112,10 @@ export class TurboFx {
     w.alpha = 1;
     w.scale.set(T.burst.word.rest);
     slam(w);
+    // the word itself lands from big and clear (old turbo.js: .slamIn on .tword, besides its letters' slam)
+    const SI = T.burst.word.slamIn;
+    gsap.fromTo(w, { alpha: 0 }, { alpha: 1, duration: SI.duration, ease: SI.ease });
+    gsap.fromTo(w.scale, { x: SI.from, y: SI.from }, { x: T.burst.word.rest, y: T.burst.word.rest, duration: SI.duration, ease: SI.ease });
     gsap.timeline()
       .to(w, { y: wy - T.burst.word.out.rise, alpha: 0, duration: T.burst.word.out.duration, ease: T.burst.word.out.ease }, T.burst.word.outAt)
       .to(w.scale, { x: T.burst.word.grow, y: T.burst.word.grow, duration: T.burst.word.out.duration, ease: T.burst.word.out.ease }, T.burst.word.outAt)

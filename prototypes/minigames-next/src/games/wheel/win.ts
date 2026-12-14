@@ -187,7 +187,7 @@ export class WinWindow {
     const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : tr("win.again");
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
     const b = new LampButton(main, W.layout.button.w, { onTap: () => this.close(act), fit: W.layout.button.fit });
-    b.position.set(CX, p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : y + b.h / 2);
+    b.position.set(CX, p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2));
     b.alpha = 0;
     this.buttons.push(b);
     this.body.addChild(b);

@@ -30,7 +30,8 @@ export async function createApp(host: HTMLElement): Promise<Application> {
     background: palette[role.pageBg],
     backgroundAlpha: 1,
     hello: false,
-    eventFeatures: { move: true, globalMove: false, click: true, wheel: false },
+    // globalMove: the deck card, the wheel grab and the profile scroll follow the finger by globalpointermove
+    eventFeatures: { move: true, globalMove: true, click: true, wheel: false },
   });
   app.canvas.id = "stage";
   host.appendChild(app.canvas);

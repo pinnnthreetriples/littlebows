@@ -79,6 +79,7 @@ export const ru = {
   "deck.retry": "ПОВТОРИТЬ",
   "deck.plusKey": "+1 КЛЮЧ",
   "deck.surprise": "+ СЮРПРИЗ",
+  "deck.surpriseYours": "СЮРПРИЗ ТВОЙ",
   "deck.toChat": "ВИДЕО В ЧАТ",
   "deck.cardOf": "{i} из {n}",
   "deck.video": "Видео №{n}",

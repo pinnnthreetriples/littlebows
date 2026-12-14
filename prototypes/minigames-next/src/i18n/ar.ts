@@ -79,6 +79,7 @@ const ar: Messages = {
   "deck.retry": "أعد المحاولة",
   "deck.plusKey": "+1 مفتاح",
   "deck.surprise": "+ مفاجأة",
+  "deck.surpriseYours": "المفاجأة لك",
   "deck.toChat": "فيديو إلى المحادثة",
   "deck.cardOf": "{i} من {n}",
   "deck.video": "فيديو رقم {n}",

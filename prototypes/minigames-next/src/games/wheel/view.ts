@@ -41,11 +41,13 @@ export interface WheelState {
   lamps: "idle" | "spin" | "win" | "turbo"; chase: number; winT: number; flashAll: number; heat: number; contactSlow: boolean;
   /** turbo: extra speed from taps, tap energy 0..1 and its stage, speed lines, shake and punch of the whole wheel */
   boost: number; energy: number; stage: number; warp: number; shake: number; punch: number;
+  /** turbo: how far the hub has come out in the place of the burst bar (old S.hubIn) */
+  hubIn: number;
 }
 export const freshState = (): WheelState => ({
   theta: 0, omega: 0, z: 0, ptr: 0, ptrV: 0, tremble: 0, tense: 0, blur: 0, tickT: -LK.freshState.k1, mode: "idle", spinning: false, win: -1,
   glow: 0, dim: 0, pop: 0, taken: false, lamps: "idle", chase: 0, winT: 0, flashAll: 0, heat: 0, contactSlow: false,
-  boost: 0, energy: 0, stage: 0, warp: 0, shake: 0, punch: 0,
+  boost: 0, energy: 0, stage: 0, warp: 0, shake: 0, punch: 0, hubIn: 0,
 });
 
 const HUB_PARTS = wheelLook.view.hubParts;
@@ -400,11 +402,16 @@ export class WheelView {
     this.halo.visible = far && hubA > LK.update.k56;
     this.halo.rotation = t * wheelLook.view.haloSpin;
     this.halo.alpha = wheelLook.view.haloAlpha * hubA;
-    if (far && hubA > LK.update.k57) {
+    // after turbo the camera is in and the hub stands, smaller, in the hole the burst bar left (old frame.js drawHub(.., 0.72))
+    const HI = wheelLook.view.hubIn;
+    const inA = S.hubIn > LK.update.k57 ? S.hubIn * smooth(HI.z0, HI.z1, S.z) : 0;
+    const hubOn = far && hubA > LK.update.k57;
+    const shownA = hubOn ? hubA : inA;
+    if (shownA > LK.update.k57) {
       C.save();
-      const k = (1 - LK.update.k58 * (1 - hubA)) * HUBK;
+      const k = (1 - LK.update.k58 * (1 - shownA)) * HUBK * (hubOn ? HI.k0 : HI.k);
       C.scale(k);
-      C.alpha = hubA;
+      C.alpha = shownA;
       const br = Math.sin(t * LK.update.k59);
       C.put(H.sun, 0, 0, -S.theta * 0.5 + t * LK.update.k62, 1 + LK.update.k61 * br + LK.update.k60 * beat);
       C.put(H.ring, 0, 0, S.theta, 1);

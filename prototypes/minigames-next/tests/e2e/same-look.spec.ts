@@ -108,7 +108,7 @@ test("chest and deck", async ({ page }) => {
   await run(page, "chest", "q=high&show=0", async (snap) => {
     await page.waitForTimeout(6000);
     await snap("win-video");
-    await tap(page, 195, 659);
+    await tap(page, 195, 720); // «ОТКРЫТЬ»: every win window keeps its button at stage 648 (+72 at 844)
     await page.waitForTimeout(12000);
     await snap("deck");
   });

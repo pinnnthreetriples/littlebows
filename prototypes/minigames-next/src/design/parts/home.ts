@@ -18,7 +18,7 @@ export const homeLook = {
     stars: {
       star: { x: 22, y: 24 }, num: { x: 62, y: 24 },
       /** the burn timer hangs at x and (bar height + dropY) */
-      burn: { x: 48, dropY: 2 },
+      burn: { x: 43, dropY: -10 },
       hit: { x: 0, y: 0, w: 96, h: 48 },
     },
     tries: {
@@ -121,7 +121,7 @@ export const homeLook = {
   },
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 468 hero box, the 390 x 700 game stage */
   comp: {
-    homeK: 0.39, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
+    homeK: 0.434, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
     bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 34, chipGap: 6, titleSlack: 8, titleMin: 56, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26, badgeOut: 6, badgeUp: 6,
@@ -147,8 +147,8 @@ export const homeLook = {
   },
   /** the burn timer under the stars chip: the start time, the flame, the sway */
   burn: {
-    hours: 71, hourSecs: 3600, minutes: 59, seconds: 53, fontSize: 12, padW: 30, h: 20, flameSize: 11,
-    flameInset: 11, flameY: 6, textInset: 20, swayS: 3.2, flameBase: 0.99, flameAmp: 0.07, flameSquash: 0.06,
+    hours: 71, hourSecs: 3600, minutes: 59, seconds: 53, fontSize: 10.5, padW: 16, h: 17, flameSize: 11,
+    flameInset: 9, flameY: 6, textInset: 15, swayS: 3.2, flameBase: 0.99, flameAmp: 0.07, flameSquash: 0.06,
   },
   /** the wheel's tick haptic fires above this speed */
   wheelFx: {

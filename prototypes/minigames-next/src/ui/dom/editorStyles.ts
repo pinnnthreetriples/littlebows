@@ -4,7 +4,9 @@ import { editorLook } from "../../design/parts/editor";
 
 const C = editorLook.css;
 const css = `
-.ed-screen{outline:0}
+.ed-screen{outline:0;background:none}
+.ed-rib{flex:1;block-size:${editorLook.head.box.h * editorLook.head.scale}px;margin-block:calc(var(--sp-3) * -1) calc(var(--sp-2) * -1)}
+.ed-vh{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(${C.hideClip});white-space:nowrap}
 .ed-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}
 .ed-tabs .dm-btn{inline-size:100%}
 .ed-sec{display:grid;gap:var(--sp-3)}

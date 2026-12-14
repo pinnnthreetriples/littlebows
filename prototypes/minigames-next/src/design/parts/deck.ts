@@ -4,11 +4,10 @@ export const deckLook = {
   card: {
     /** the card box (px), seconds of random breathing phase */
     size: { w: 270, h: 282 }, phaseSpan: 6,
-    frameRadius: 29, titleWrap: 64, titleY: 40,
+    frameRadius: 29,
     halo: { k: 1.3, alpha: 0.3, keptAlpha: 0.45 },
-    soldTitleAlpha: 0.5,
     flashRadius: 26,
-    tick: { size: 84, dx: 6, dy: 4 },
+    tick: { size: 100, dx: 6, dy: 4 }, // old .fok: 36 px on a 92 px card
     stamp: {
       size: 26, sw: 4, depth: 3, padX: 40, h: 52, rot: -12, y: 22,
       outer: { pad: 6, r: 17, width: 3, alpha: 0.7 },
@@ -25,16 +24,17 @@ export const deckLook = {
     slot: { dx: 14, k: 0.6, scale: 0.07, rot: 5, max: 3 },
   },
   layout: {
-    slot: { w: 52, h: 54, r: 8, fill: 0.35, line: 2, lineAlpha: 0.55 },
+    slot: { w: 52, h: 54, r: 8, fill: 0.35, line: 2, lineAlpha: 0.55, dash: 6, gap: 4 },
     halo: 40,
     name: { size: 12, sw: 3, depth: 2, fit: 110, y: 34 },
     badge: { x: 25, y: -27, w: 28, h: 26, r: 13, alpha: 0.94, line: 1.5, size: 14 },
-    count: { size: 15, sw: 3, depth: 2, dy: -12 },
+    /** the counter «1 ИЗ 3» stands between the two places, level with their middle (old .ctr) */
+    count: { size: 15, sw: 3, depth: 2, dy: 0 },
     /** the two side labels under the stack (swipe directions; a tap on one decides too) */
     hint: {
       y: 74, dx: 96, hitW: 170, hitH: 84,
       word: { size: 17, sw: 3.5, depth: 3, fit: 128 },
-      sub: { size: 11, sw: 3, depth: 2, fit: 130, dy: 22, keyIcon: 30, checkIcon: 16, gap: 5 },
+      sub: { size: 12, sw: 3, depth: 2, fit: 130, dy: 22, keyIcon: 30, checkIcon: 16, starIcon: 18, gap: 5 },
       chevron: { w: 9, h: 16, line: 3.5, gap: 12, alpha: 0.9 },
       idleAlpha: 0.78,
     },

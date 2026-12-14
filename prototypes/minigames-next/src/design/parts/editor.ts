@@ -9,6 +9,8 @@ export const editorLook = {
   },
   /** a row that is saving stays busy at least this long, so a quick answer is still seen */
   busyMinMs: 300,
+  /** the head drawn by the canvas under the screen: the ribbon's box (as uiLook.ribbon's) at the old page's scale */
+  head: { box: { w: 362, h: 140 }, scale: 0.74 },
   /** the demo server answers after this long */
   demoMs: 200,
   motion: {
@@ -20,6 +22,8 @@ export const editorLook = {
     chipFrom: 0.4,
   },
   css: {
+    /** a title only for screen readers is clipped to nothing */
+    hideClip: "50%",
     /** the tab content slides in from this offset (px) */
     enterY: 14,
     fieldFillAlpha: 0.55,

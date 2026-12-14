@@ -15,6 +15,7 @@ import { ask } from "./editor/confirm";
 import { iconBtn, tabs } from "./editor/fields";
 import { buildRoom } from "./editor/room";
 import { buildWheel } from "./editor/wheel";
+import { editorHead } from "./editor/head";
 
 interface Data {
   room: RoomState;
@@ -45,12 +46,15 @@ async function run(): Promise<void> {
   const col = el("div", "dm-col");
   const back = iconBtn("back", { label: tk("editor.back") });
   const top = el("header", "dm-top");
-  top.append(back, el("h1", "", tk("editor.title")), el("span", "dm-slot"));
+  // the title is the canvas's waving ribbon over the empty slot (editor/head.ts); the h1 stays for screen readers
+  const rib = el("div", "ed-rib");
+  top.append(back, el("h1", "ed-vh", tk("editor.title")), rib, el("span", "dm-slot"));
   const loading = el("p", "dm-note", tk("net.loading"));
   col.append(top, loading);
   screen.append(col);
   ui().append(screen);
   screen.focus({ preventScroll: true });
+  const dropHead = editorHead(rib, tk("editor.title"));
 
   let closed = false;
   let parts: Partial<Record<Tab, Part>> = {};
@@ -62,6 +66,7 @@ async function run(): Promise<void> {
     popOverlay(id);
     document.removeEventListener("keydown", onKey);
     screen.remove();
+    dropHead();
     finish();
   };
   const leave = ask({ title: tk("editor.askLeaveTitle"), no: tk("editor.stay"), yes: tk("editor.leave") });

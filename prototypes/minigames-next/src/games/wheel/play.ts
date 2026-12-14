@@ -8,7 +8,7 @@
 // - TapHint: during the cruise, when nobody tapped for a while, «ТАПАЙ — РАЗГОНЯЙ!» and a hand poking a ring.
 // - backArrow: the round gold arrow at the top of the game screens.
 import gsap from "gsap";
-import { Container, Graphics, Sprite } from "pixi.js";
+import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { ring as ringTex } from "../../fx/textures";
 import { palette } from "../../design/tokens";
 import { playLook } from "../../design/parts/play";
@@ -17,6 +17,7 @@ import { haptic } from "../../core/telegram";
 import { Sticker } from "../../ui/pixi/sticker";
 import { surge } from "../../ui/pixi/letters";
 import { pic, pressable } from "../../ui/pixi/kit";
+import { bakeParts } from "../../ui/pixi/painter";
 import { K0, RO } from "./geometry";
 import type { WheelState } from "./view";
 
@@ -340,11 +341,15 @@ export class TapHint extends Container {
   }
 }
 
+let BK: Texture | null = null;
 /** The round gold back arrow (old .back): mirrored for right-to-left by the caller (scale.x of its arrow). */
 export function backArrow(onTap: () => void): Container & { arrow: Graphics } {
   const B = P.back;
   const c = new Container({ label: "back" }) as Container & { arrow: Graphics };
-  const bk = pic("bt_on", B.size);
+  // baked with the drop shadow of the old .bk (ds --sh-drop-md: 0 3px 3px ink-5 / .5)
+  BK ??= bakeParts({ bk: ["bt_on", B.size] }).bk.tex;
+  const bk = new Sprite(BK);
+  bk.anchor.set(0.5);
   const arrow = new Graphics().moveTo(B.arrowX, -B.arrowY).lineTo(B.arrowTip, 0).lineTo(B.arrowX, B.arrowY).stroke({ color: palette.orange8, width: B.arrowW, cap: "round", join: "round" });
   c.addChild(bk, arrow);
   c.arrow = arrow;

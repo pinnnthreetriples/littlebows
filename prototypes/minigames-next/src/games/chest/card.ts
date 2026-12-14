@@ -1,5 +1,5 @@
-// One video card of the deck (old .fcard): the drawn panel, a live clapper (the same rig as on the wheel), the video's
-// name, a "sold" stamp, a tick for "kept", a flash and a glow. Built at its face size (see deckLook.card.size);
+// One video card of the deck (old .fcard): the drawn panel, a live clapper (the same rig as on the wheel; no caption,
+// as old: the video's name is only the card's title for a screen reader), a "sold" stamp, a tick for "kept", a flash and a glow. Built at its face size (see deckLook.card.size);
 // the deck scales it (stack depth, piles, summary), so a card never has to be redrawn. The clapper claps on a slow loop.
 import { Container, Graphics, Sprite } from "pixi.js";
 import { glow } from "../../fx/textures";
@@ -7,7 +7,7 @@ import { palette } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
 import { panel } from "../../ui/pixi/frames";
 import { Painter } from "../../ui/pixi/painter";
-import { pic, label, type Label } from "../../ui/pixi/kit";
+import { pic } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { drawRig } from "../wheel/rigs";
 import { tk } from "./common";
@@ -23,13 +23,14 @@ export class VideoCard extends Container {
   readonly body = new Container({ label: "cardBody" });
   readonly stamp: Container;
   readonly tick: Sprite;
+  /** the tick's own scale (its picture at deckLook.card.tick.size): a pop ends here, not at 1 */
+  readonly tickK: number;
   readonly flash: Graphics;
   private halo: Sprite;
   private frame = panel(CARD_W, CARD_H, C.frameRadius);
   private normal = new Container();
   private add = new Container();
   private paint = new Painter(this.normal, this.add);
-  private title: Label;
   private phase = Math.random() * C.phaseSpan;
   private frozen = false;
 
@@ -43,12 +44,12 @@ export class VideoCard extends Container {
     this.halo.height = CARD_H * C.halo.k;
     this.halo.alpha = C.halo.alpha;
     this.frame.position.set(-CARD_W / 2, -CARD_H / 2);
-    this.title = label(cardName, "caption", "violet1", { align: "center", wrap: CARD_W - C.titleWrap, shadow: "ink5" });
-    this.title.y = CARD_H / 2 - C.titleY;
+    this.accessibleTitle = cardName;
     this.flash = new Graphics().roundRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, C.flashRadius).fill({ color: palette.gold1 });
     this.flash.blendMode = "add";
     this.flash.alpha = 0;
     this.tick = pic("ui_check", C.tick.size);
+    this.tickK = this.tick.scale.x;
     this.tick.position.set(CARD_W / 2 - C.tick.dx, -CARD_H / 2 + C.tick.dy);
     this.tick.alpha = 0;
     // the "sold" stamp: a small violet plate with the word, tilted
@@ -64,7 +65,7 @@ export class VideoCard extends Container {
     this.stamp.rotation = (ST.rot * Math.PI) / 180;
     this.stamp.y = ST.y;
     this.stamp.alpha = 0;
-    this.body.addChild(this.halo, this.frame, this.normal, this.add, this.title, this.flash, this.stamp, this.tick);
+    this.body.addChild(this.halo, this.frame, this.normal, this.add, this.flash, this.stamp, this.tick);
     this.addChild(this.body);
     this.draw(0);
   }
@@ -83,7 +84,6 @@ export class VideoCard extends Container {
     this.frame.nine.tint = sold ? palette.violet4 : palette.white;
     this.normal.tint = sold ? palette.violet6 : palette.white;
     this.add.visible = !sold;
-    this.title.alpha = sold ? C.soldTitleAlpha : 1;
     this.frozen = sold;
     if (sold) this.draw(this.lastT);
   }

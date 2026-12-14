@@ -147,6 +147,7 @@ class Home implements Scene {
   private spinCtl: Spin | null = null;
   private stage = new Container({ label: "stage390" });
   private winLayer = new Container({ label: "winLayer" });
+  private backLayer = new Container({ label: "backLayer" });
   private win: WinWindow | null = null;
   // numbers
   private starsNum!: Sticker;
@@ -215,13 +216,15 @@ class Home implements Scene {
     this.more.setStars(DEMO ? null : getWallet().stars);
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow);
-    this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.winLayer);
+    // the back arrow stays over the win windows (old .bk over the window's dark): there Back closes the window
+    this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.winLayer, this.backLayer);
     this.gameUI.addChild(this.turbo.meter);
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the dome and the wallet sit above it)
     this.grabPad.eventMode = "static";
     this.gameUI.addChildAt(this.grabPad, 0);
-    this.gameUI.addChild(this.tapHint, this.gameBack, this.pokeHint);
+    this.gameUI.addChild(this.tapHint, this.pokeHint);
+    this.backLayer.addChild(this.gameBack);
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
       at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s }),
@@ -303,7 +306,7 @@ class Home implements Scene {
     const burn = new Container({ label: "burn" });
     this.burnText = label("00:00:00", "small", "gold3", { family: "display", size: H.burn.fontSize });
     const bw = this.burnText.width + H.burn.padW;
-    const bg = new Graphics().roundRect(-bw / 2, -10, bw, H.burn.h, 10).fill(palette.red8).stroke({ color: palette.gold6, width: H.top.burnStroke });
+    const bg = new Graphics().roundRect(-bw / 2, -H.burn.h / 2, bw, H.burn.h, H.burn.h / 2).fill(palette.red8).stroke({ color: palette.gold6, width: H.top.burnStroke });
     const flame = pic("sw_flame", H.burn.flameSize);
     flame.anchor.set(0.5, 1);
     flame.position.set(-bw / 2 + H.burn.flameInset, H.burn.flameY);
@@ -683,7 +686,7 @@ class Home implements Scene {
     const cx = land ? x0 + hw / 2 : W / 2, compTop = heroTop + (hh - H.comp.refH * k) / 2;
     const comp = (px: number, py: number) => ({ x: cx + (px - H.comp.refMidX) * k, y: compTop + py * k });
     const wc = comp(H.comp.wheelX, H.comp.wheelY);
-    // measured on the old home: its wheel stood at 0.39 of its units (not the game's 0.43) inside the 0.927 composition
+    // measured on the old home at 390×844: its rim spans 355 px (x 17..372) — 0.434 of the wheel units here
     this.homePlace = { x: wc.x, y: wc.y, s: HOME_K * k };
     const hc = comp(H.comp.haloX, H.comp.refH * H.comp.haloY);
     this.heroHalo.position.set(hc.x, hc.y);
@@ -798,6 +801,8 @@ class Home implements Scene {
     this.burstRays[1].rotation = H.life.ray2Phase - (t / H.life2.rays2S) * Math.PI * 2;
     this.vig.alpha = S.tense * H.life2.vigTense;
     if (this.gameUI.visible) for (const f of this.gameAnims) f(t);
+    this.backLayer.visible = this.gameUI.visible && !this.chestOpen;
+    this.backLayer.alpha = this.win ? 1 : this.gameUI.alpha;
     this.dome.position.set(this.wheel.root.x, this.wheel.root.y + this.page.y);
     this.dome.scale.set(gs * (1 - smooth(0, H.life2.domeFade, z)));
     this.dome.visible = z < H.life2.domeHideAt;
@@ -901,7 +906,7 @@ class Home implements Scene {
       let leave!: () => void;
       const left = new Promise<void>((r) => (leave = r));
       pushOverlay("modal", "deck", () => leave());
-      const r = await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, left);
+      const r = await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, left, known);
       // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
       // (old deck-end.js → room/reveal.js); later the room opens once the chest is gone
       if (r?.room && !known && r.from) {

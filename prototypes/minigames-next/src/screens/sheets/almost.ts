@@ -26,8 +26,8 @@ interface Offer { id: "video" | "try5" | "try1"; rig: Rig; name: string; price: 
 export async function openAlmost(need: number): Promise<void> {
   const wallet = getWallet();
   const have = wallet.stars;
-  const one = need > 0 ? need : wallet.price;
-  const five = packs().find((p) => p.count === K.bigPack)?.stars ?? K.bigPack * one;
+  const one = DEMO ? A.demoTry1 : need > 0 ? need : wallet.price;
+  const five = DEMO ? A.demoTry5 : packs().find((p) => p.count === K.bigPack)?.stars ?? K.bigPack * one;
   // the server states no star price of a video: that offer is only in the demo
   const offers: Offer[] = [
     ...(DEMO ? [{ id: "video", rig: "clapper", name: tk("sheets.video"), price: A.demoVideo } as Offer] : []),

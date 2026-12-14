@@ -12,8 +12,29 @@ const shot = (n) => page.screenshot({ path: OUT + n + ".png" });
 const go = async (q, wait = 6000) => { await page.goto(BASE + "index.html?demo&q=high&" + q); await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60000 }); await page.waitForTimeout(wait); };
 const texts = () => page.evaluate(() => window.__probe.texts().map((t) => `${t.text} @${Math.round(t.x + t.w / 2)},${Math.round(t.y + t.h / 2)}`));
 const at = async (text) => { const t = (await page.evaluate(() => window.__probe.texts())).find((x) => x.text.includes(text)); if (!t) { console.log("no text " + text); return [195, 422]; } return [t.x + t.w / 2, t.y + t.h / 2]; };
+const waitText = (text, ms = 30000) => page.waitForFunction((t) => window.__probe.texts().some((x) => x.text.includes(t)), text, { timeout: ms });
 const tapText = async (text, wait = 1500) => { const [x, y] = await at(text); await page.mouse.click(x, y); await page.waitForTimeout(wait); };
 const tap = async (x, y, wait = 1500) => { await page.mouse.click(x, y); await page.waitForTimeout(wait); };
+// films by event, the same in both scripts: frames every ~120 ms from now until `until()` has been true for `after` ms;
+// then the frames nearest to the event time + each offset (ms) are saved as <name>-<i>.png
+const fs = await import("node:fs");
+async function byEvent(until, name, offsets, after = 1200, max = 40000) {
+  const t0 = Date.now(), frames = [];
+  let ev = 0;
+  while (Date.now() - t0 < max) {
+    const buf = await page.screenshot();
+    const now = Date.now();
+    frames.push({ t: now, buf });
+    if (frames.length > 400) frames.shift();
+    if (!ev && (await until())) ev = now;
+    if (ev && now - ev > after) break;
+  }
+  if (!ev) { console.log("no event for " + name); ev = frames[frames.length - 1].t; }
+  offsets.forEach((o, i) => {
+    const f = frames.reduce((a, b) => (Math.abs(b.t - ev - o) < Math.abs(a.t - ev - o) ? b : a));
+    fs.writeFileSync(OUT + (offsets.length > 1 ? `${name}-${i}` : name) + ".png", f.buf);
+  });
+}
 const steps = {
   async home() {
     await go("keys=0"); await shot("home");
@@ -28,7 +49,10 @@ const steps = {
   async gamespin() {
     await go("keys=0&to=2"); await tap(195, 376, 3000); await tap(195, 393, 2500); await shot("spin");
     for (let i = 0; i < 20; i++) { await page.mouse.click(195, 700); await page.waitForTimeout(70); }
-    await shot("turbo"); await page.waitForTimeout(15000); await shot("spin-win");
+    // the moment «ТУРБО!» lands (old: its .tword is in the page) + 150 ms; the hand-off into the win window
+    await byEvent(() => page.evaluate(() => window.__probe.texts().some((t) => t.text.includes("ТУРБО"))), "turbo", [150], 300);
+    const winOpen = () => page.evaluate(() => { const f = (c) => c.label === "win" && c.visible ? true : (c.children ?? []).some(f); return f(window.__probe.stage()); });
+    await byEvent(winOpen, "spin-win", [-800, 0, 400, 1200], 1400);
   },
   async wins() { for (let i = 0; i < 4; i++) { await go(`keys=0&show=${i}`, 9000); await shot(`win-${i}`); } },
   async profile() {
@@ -38,22 +62,38 @@ const steps = {
     await tapText("ПОПОЛНИТЬ", 2000); await shot("topup");
   },
   async small() {
-    await go("keys=0&tr=0&free=0&bal=10"); await tap(195, 376, 3500); await tap(195, 393, 2500); await shot("almost");
+    await go("keys=0&tr=0&free=0&bal=15"); await tap(211, 37, 2500); await shot("almost");
     await go("keys=0&secret"); await tap(63, 502, 2500); await shot("nokeys");
   },
   async chest() {
-    await go("keys=0&show=0", 4000); await shot("win-video-new");
-    await tap(195, 659, 2500); await shot("chest-1"); await page.waitForTimeout(2500); await shot("chest-2");
-    await page.waitForTimeout(5000); await shot("deck"); console.log((await texts()).join("\n"));
+    // three cards and the room not found yet, as the old chest.html?v=lll (its «+ СЮРПРИЗ»)
+    await go("keys=0&show=0&cards=3", 4000); await page.evaluate(() => localStorage.removeItem("lbRoom.found")); await shot("win-video-new");
+    await waitText("ОТКРЫТЬ"); await page.waitForTimeout(800); await tapText("ОТКРЫТЬ", 0);
+    // the same moments of the opening as the old film: its two shots fall ~2.5 s and ~5.4 s into the timeline (measured:
+    // the old page starts it ~0.65 s after load, each shot adds ~0.3 s). Here the timeline starts when the chest's host
+    // fills (the win window gone); plain waits, as a screenshot loop slows the burst.
+    await page.waitForFunction(() => { let n = 0; const w = (c) => { if (c.label === "chestHost") n = c.children.length; (c.children ?? []).forEach(w); }; w(window.__probe.stage()); return n > 0; }, null, { timeout: 8000, polling: 30 });
+    const t0 = Date.now(), until = (ms) => page.waitForTimeout(Math.max(0, ms - (Date.now() - t0)));
+    // (a screenshot stalls the page past gsap's lag smoothing, so the timeline falls behind the clock: the second shot
+    // waits for its moment by the deck's counter instead)
+    await until(2300); await shot("chest-1");
+    await page.waitForFunction(() => window.__probe.texts().some((t) => /^1\s+ИЗ\s+\d+$/.test(t.text)), null, { timeout: 15000, polling: 30 });
+    await page.waitForTimeout(250); await shot("chest-2");
+    // the deck takes the finger a moment after its counter shows (as the checks do)
+    await page.waitForTimeout(1000); await shot("deck");
     await page.mouse.move(195, 400); await page.mouse.down();
     for (let i = 1; i <= 8; i++) { await page.mouse.move(195 - i * 9, 404); await page.waitForTimeout(40); }
     await page.waitForTimeout(300); await shot("deck-drag-left");
     for (let i = 8; i >= -8; i--) { await page.mouse.move(195 - i * 9, 404); await page.waitForTimeout(30); }
     await page.waitForTimeout(300); await shot("deck-drag-right");
     await page.mouse.move(195, 400); await page.mouse.up(); await page.waitForTimeout(800);
-    await tapText("ПРОДАТЬ", 1500); await shot("deck-after-sell");
+    // the sold card has landed on its pile (small), as in the old frame 1.5 s after its click
+    await tapText("ПРОДАТЬ", 0);
+    await page.waitForFunction(() => { let n = 0; const w = (c) => { if (c.label === "videoCard" && c.getBounds().width < 120) n++; (c.children ?? []).forEach(w); }; w(window.__probe.stage()); return n > 0; }, null, { timeout: 8000 });
+    await page.waitForTimeout(200); await shot("deck-after-sell");
     await tapText("ОСТАВИТЬ", 1500); await tapText("ПРОДАТЬ", 2500); await shot("deck-summary");
-    await page.waitForTimeout(3000); await shot("deck-summary-2");
+    await page.waitForTimeout(3000); await shot("deck-summary-2"); console.log((await texts()).join("\n"));
+    await page.waitForTimeout(6000); await shot("deck-summary-3"); console.log("+6s", (await texts()).join(" | "));
   },
   async editor() {
     await go("keys=0&owner=1"); await tap(36, 34, 2500); await tap(353, 41, 3500); await shot("editor");
@@ -66,7 +106,7 @@ const steps = {
   },
   // the first key: the room not found yet, every card of the deck sold, «В КОМНАТУ» → the scene, filmed in beats
   async firstkey() {
-    await go("keys=0&show=0", 4000); await tap(195, 659, 10000);
+    await go("keys=0&show=0", 4000); await waitText("ОТКРЫТЬ"); await page.waitForTimeout(800); await tapText("ОТКРЫТЬ", 10000);
     for (let i = 0; i < 12; i++) {
       const t = await texts();
       if (t.some((x) => x.includes("ТВОЙ ВЫБОР"))) break;

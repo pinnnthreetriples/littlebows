@@ -79,6 +79,7 @@ const es: Messages = {
   "deck.retry": "REINTENTAR",
   "deck.plusKey": "+1 LLAVE",
   "deck.surprise": "+ SORPRESA",
+  "deck.surpriseYours": "SORPRESA TUYA",
   "deck.toChat": "VÍDEO AL CHAT",
   "deck.cardOf": "{i} de {n}",
   "deck.video": "Vídeo n.º {n}",

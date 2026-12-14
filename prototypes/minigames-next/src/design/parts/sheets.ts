@@ -18,7 +18,7 @@ export const sheetsLook = {
     gap: { funnel: 10, home: 12 },
     dim: { funnel: 0.74, home: 0.72 },
     /** the ribbon: its pivot on the 362 × 140 holder, its top (from the panel's inside) and its size */
-    ribbon: { pivotX: 181, pivotY: 42, top: -94, scale: 0.74 },
+    ribbon: { pivotX: 181, pivotY: 42, top: -88, scale: 0.74 },
     /** the cross: size, the inner cross, its place from the panel's inside (right, top) */
     close: { size: 44, inner: 22, right: -26, top: -42 },
   },
@@ -102,6 +102,9 @@ export const sheetsLook = {
     rows: { gap: 8 },
     /** the video offer's price: the old demo's (the server states none) */
     demoVideo: 60,
+    /** the old sheet's own demo prices of one try and the pack of five (funnel/sheets.js DEMO; signed in, both are the
+     *  server's: the try price and the 5-pack, as in old) */
+    demoTry1: 20, demoTry5: 90,
     row: {
       border: 12, pad: 24, content: 46, hotTop: 28, hotScale: 1.03, hotMargin: 4, press: 0.98,
       jelly: 6, jellyBorder: 24,
@@ -138,7 +141,7 @@ export const sheetsLook = {
 
   // ---- top-up ----
   topup: {
-    note: { top: 6 },
+    note: { top: 1 },
     packs: { cols: 2, gapX: 6, gapY: 14, padX: 4, padBottom: 6, h: 40, size: 17, star: 24, shift: 8 },
     idle: 0.78, on: { scale: 1.07, glowAlpha: 0.9, glowK: 1.3, duration: time.medium2 },
     tick: { size: 22, right: 25, y: 23, duration: time.medium3 },

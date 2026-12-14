@@ -79,6 +79,7 @@ const it: Messages = {
   "deck.retry": "RIPROVA",
   "deck.plusKey": "+1 CHIAVE",
   "deck.surprise": "+ SORPRESA",
+  "deck.surpriseYours": "SORPRESA TUA",
   "deck.toChat": "VIDEO IN CHAT",
   "deck.cardOf": "{i} di {n}",
   "deck.video": "Video n. {n}",

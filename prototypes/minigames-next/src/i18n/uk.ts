@@ -79,6 +79,7 @@ const uk: Messages = {
   "deck.retry": "ПОВТОРИТИ",
   "deck.plusKey": "+1 КЛЮЧ",
   "deck.surprise": "+ СЮРПРИЗ",
+  "deck.surpriseYours": "СЮРПРИЗ ТВІЙ",
   "deck.toChat": "ВІДЕО В ЧАТ",
   "deck.cardOf": "{i} з {n}",
   "deck.video": "Відео №{n}",

@@ -16,6 +16,26 @@ const tap = async (sel, wait = 1500) => { await page.locator(sel).first().click(
 const frame = (sel) => page.frameLocator(sel);
 const ui = async () => page.evaluate(() => [...document.querySelectorAll("button,[role=button],a,[id]")].filter((e) => e.getBoundingClientRect().width > 0).map((e) => `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${e.className && typeof e.className === "string" ? "." + e.className.split(" ").join(".") : ""} ${(e.getAttribute("aria-label") || e.textContent || "").trim().slice(0, 30)}`).slice(0, 80));
 const H = "shell/v3.html?demo&secret=1";
+// films by event, the same in both scripts: frames every ~120 ms from now until `until()` has been true for `after` ms;
+// then the frames nearest to the event time + each offset (ms) are saved as <name>-<i>.png
+const fs = await import("node:fs");
+async function byEvent(until, name, offsets, after = 1200, max = 40000) {
+  const t0 = Date.now(), frames = [];
+  let ev = 0;
+  while (Date.now() - t0 < max) {
+    const buf = await page.screenshot();
+    const now = Date.now();
+    frames.push({ t: now, buf });
+    if (frames.length > 400) frames.shift();
+    if (!ev && (await until())) ev = now;
+    if (ev && now - ev > after) break;
+  }
+  if (!ev) { console.log("no event for " + name); ev = frames[frames.length - 1].t; }
+  offsets.forEach((o, i) => {
+    const f = frames.reduce((a, b) => (Math.abs(b.t - ev - o) < Math.abs(a.t - ev - o) ? b : a));
+    fs.writeFileSync(OUT + (offsets.length > 1 ? `${name}-${i}` : name) + ".png", f.buf);
+  });
+}
 const steps = {
   async home() {
     await go(H, 7000); await shot("home");
@@ -54,10 +74,16 @@ const steps = {
     await page.evaluate(() => scrollTo(0, 0));
     const t = page.locator("#topup"); if (await t.count()) { await t.first().click({ force: true }); await page.waitForTimeout(1500); await shot("topup"); }
   },
-  async editor() { await go("admin/editor.html?demo", 6000); await shot("editor"); await page.evaluate(() => scrollTo(0, 99999)); await page.waitForTimeout(800); await shot("editor-bottom"); console.log((await ui()).join("\n")); },
+  async editor() {
+    // as the owner: the two admin answers come from the new editor's demo data (src/screens/editor/demo.ts), the same rows
+    await page.route("**/api/admin/room", (r) => r.fulfill({ contentType: "application/json", body: '{"sectors":[{"stars":0,"weight":40},{"stars":5,"weight":30},{"stars":10,"weight":20},{"stars":50,"weight":8},{"stars":200,"weight":2}],"spin_price":25,"packs":[50,100,250,500],"limits":{"stars_max":10000,"weight_max":1000,"price_max":1000,"pack_max":5000,"packs_max":6,"sectors_min":3,"sectors_max":8}}' }));
+    await page.route("**/api/admin/editor", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ pool: JSON.parse('{"sectors_max":8,"min_sectors":4,"prizes":[{"id":1,"videos":1,"tries":0,"discount":0,"weight":30,"paid_weight":20,"active":true},{"id":2,"videos":0,"tries":1,"discount":0,"weight":25,"paid_weight":0,"active":true},{"id":3,"videos":0,"tries":0,"discount":10,"weight":20,"paid_weight":15,"active":true},{"id":4,"videos":2,"tries":0,"discount":0,"weight":5,"paid_weight":10,"active":true},{"id":5,"videos":0,"tries":0,"discount":0,"weight":20,"paid_weight":0,"active":true}]}') }) }));
+    await go("admin/editor.html?demo", 6000); await shot("editor"); await page.evaluate(() => scrollTo(0, 99999)); await page.waitForTimeout(800); await shot("editor-bottom"); console.log((await ui()).join("\n")); },
   async small() {
-    await go("funnel/almost.html?demo&have=15", 5000); await shot("almost");
-    await go("funnel/nokeys.html?demo&home=1", 5000); await shot("nokeys");
+    await go(H, 7000); await tap("#stars", 2500); await shot("almost");
+    // over the home screen, as the player sees it: the small door with no key → the sheet in its frame
+    await go("shell/v3.html?demo&secret=1&found=1&keys=0", 9000);
+    await page.locator(".sdoor").first().click({ force: true }); await page.waitForTimeout(2500); await shot("nokeys");
     await go("shell/v3.html?secret=1", 8000); await shot("netdown");
   },
   async chest() {
@@ -88,10 +114,12 @@ const steps = {
     await page.waitForTimeout(3000); await shot("deck-summary-2"); console.log((await ui()).join("\n"));
   },
   async gamespin() {
-    await go(H, 7000); await tap("#heroTap", 3500);
-    await page.mouse.click(195, 420); await page.waitForTimeout(2500); await shot("spin");
+    // the same sector as the new film (to=2: the 20% discount; old wheel.js spins to it 1.2 s after the load)
+    await page.goto(BASE + "index.html?demo&secret=1&to=2"); await page.waitForLoadState("load");
+    await page.waitForTimeout(1200 + 2500); await shot("spin");
     for (let i = 0; i < 20; i++) { await page.mouse.click(195, 700); await page.waitForTimeout(70); }
-    await shot("turbo"); await page.waitForTimeout(15000); await shot("spin-win");
+    await byEvent(() => page.evaluate(() => !!document.querySelector(".tword")), "turbo", [150], 300);
+    await byEvent(() => page.evaluate(() => !!document.querySelector(".rib.rb")), "spin-win", [-800, 0, 400, 1200], 1400);
   },
   async roomspin() {
     await go("index.html?set=star&night=1&demo&keys=2", 7000); await tap("#go", 2500); await shot("room-spin");

@@ -44,7 +44,7 @@ export class LampButton extends Container {
   private star: Sprite;
   word: Sticker;
   private t0 = Math.random() * L.phaseSpan;
-  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number } = {}) {
+  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number } } = {}) {
     super({ label: "lampButton" });
     this.w = w;
     this.h = (w * L.ratio.h) / L.ratio.w;
@@ -99,7 +99,7 @@ export class LampButton extends Container {
     this.star.anchor.set(0.5);
     this.star.blendMode = "add";
     this.star.position.set(w * (0.5 - L.star.dx) - this.h * L.star.dxK * 0, -this.h * 0.5 + this.h * L.star.top + this.h * L.star.drop);
-    this.word = new Sticker({ text, style: "btnGreen", fit: opts.fit ?? w * L.fitK, letters: true, hot: true });
+    this.word = new Sticker({ text, style: "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w * L.fitK, letters: true, hot: true });
     this.word.y = this.glass.y - 1;
     this.addChild(fr, this.glass, ...this.lampsOff, this.band, ...this.lampsOn, this.star, this.word);
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
