@@ -123,7 +123,7 @@ export const sheetsLook = {
   // ---- personal discount ----
   offer: {
     off: { h: 150, halo: 300, haloAlpha: 0.85, spin: time.turn2 },
-    tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 27, fit: 74, y: 56, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
+    tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 27, fit: 74, y: 80, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
     /** the glints sit on the tag and swing with it (owner 2026-12-14: a glint in the empty air looked stray): x from the
      *  tag's middle and y from its top, as shares of its width and height */
     glints: [{ size: 22, x: -0.36, y: 0.16, lag: 0 }, { size: 18, x: 0.38, y: 0.5, lag: -1.1 }, { size: 16, x: -0.28, y: 0.88, lag: -1.9 }],
