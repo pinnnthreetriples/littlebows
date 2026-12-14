@@ -37,7 +37,7 @@ function lightOf(name: ArtName): Texture {
 /** The idle light: a cell's own silhouette (its glass, cut to its slice when the cells are not flat) filled with a soft
  *  gold-white light, bright in the middle and out toward the rim. One small atlas piece per geometry. */
 const cellBeams = new Map<string, Texture>();
-function cellBeam(g: Geo, art: ArtName): Texture {
+function cellBeam(g: Geo, art: ArtName, cut: boolean): Texture {
   const key = `${g.n}:${art}`;
   let t = cellBeams.get(key);
   if (t) return t;
@@ -48,7 +48,7 @@ function cellBeam(g: Geo, art: ArtName): Texture {
     c.scale(k, k);
     c.save();
     c.translate(w / 2, h);
-    if (!g.flat) {
+    if (cut) {
       c.beginPath();
       c.moveTo(0, 0);
       c.arc(0, 0, RS, -Math.PI / 2 - g.step / 2, -Math.PI / 2 + g.step / 2);
@@ -125,8 +125,9 @@ export class WheelView {
   private bulbs: Sprite[] = [];
   private lv = new Float32Array(LAMPS);
   private glints: Sprite[] = [];
-  /** night: the lamps' halos */
+  /** night: the lamps' halos, and a constellation over each cell's glass */
   private halos: Sprite[] = [];
+  private stars: Sprite[] = [];
   /** night pictures → wheel units (1 for the day wheel); the lamps' radius and where the first one sits */
   private u: number;
   private rb: number;
@@ -169,14 +170,16 @@ export class WheelView {
     if (night) HPN ??= bakeParts(N.hubParts as unknown as Record<keyof typeof N.hubParts, [ArtName, number]>);
     else HP ??= bakeParts(HUB_PARTS as unknown as Record<HubK, [ArtName, number]>);
     const g = this.g;
-    const artOf = (slot: number): ArtName => sectorArt[slot];
+    const artOf = (slot: number): ArtName => (night ? N.sectors[slot] : sectorArt[slot]);
+    // the night glass is narrower than its cell: it is always cut to the slice
+    const cut = !g.flat || night;
     // the disc is drawn at 888 px and shown at ~370 CSS px: 1.3 covers a 3× screen (iPhone), 1 a 2× one
     const res = Q[quality()].artRes === 2 ? LK.build.k3 : quality() === "lite" ? LK.build.k2 : 1;
     // ---- the disc: red ground + all sectors at rest angles + a breath of constant light
     const half = g.flat ? Math.ceil(Math.hypot(RS, g.sw / 2)) + 1 : RS + 2;
     const discTex = bakeCanvas(half * 2, res, (c) => {
       c.translate(half, half);
-      c.fillStyle = hex("red9");
+      c.fillStyle = hex(night ? N.ground : "red9");
       c.beginPath();
       c.arc(0, 0, RS - 3, 0, Math.PI * 2);
       c.fill();
@@ -189,7 +192,7 @@ export class WheelView {
         for (let i = 0; i < g.n; i++) {
           c.save();
           c.rotate(-i * g.step);
-          if (!g.flat) {
+          if (cut) {
             c.beginPath();
             c.moveTo(0, 0);
             c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - LK.build.k6, -Math.PI / 2 + g.step / 2 + LK.build.k5);
@@ -197,6 +200,18 @@ export class WheelView {
             c.clip();
           }
           blit(c, artOf(cols[i]), -g.sw / 2, -RS, g.sw, RS);
+          c.restore();
+        }
+      }
+      if (night) {
+        // the gold edges between the cells
+        const D = N.divider;
+        c.globalCompositeOperation = "source-over";
+        c.globalAlpha = 1;
+        for (let i = 0; i < g.n; i++) {
+          c.save();
+          c.rotate(-i * g.step + g.step / 2);
+          blit(c, D.art, (-D.w / 2) * u, -D.to * u, D.w * u, (D.to - D.from) * u);
           c.restore();
         }
       }
@@ -227,9 +242,20 @@ export class WheelView {
       sh.alpha = 0;
       this.sheens.push(sh);
     }
-    this.lights.addChild(...this.sectorLight, ...this.sheens);
+    if (night)
+      for (let i = 0; i < g.n; i++) {
+        const k = i % N.stars.art.length, [x, y] = N.stars.at[k], a = -i * g.step;
+        const st = new Sprite(tex(N.stars.art[k]));
+        st.anchor.set(0.5);
+        st.blendMode = "add";
+        st.scale.set((N.stars.w * u) / st.texture.width);
+        st.position.set((x * Math.cos(a) - y * Math.sin(a)) * u, (x * Math.sin(a) + y * Math.cos(a)) * u);
+        st.rotation = a;
+        this.stars.push(st);
+      }
+    this.lights.addChild(...this.sectorLight, ...this.stars, ...this.sheens);
     for (const a of wheelLook.view.cellBeam.alpha) {
-      const b = new Sprite(cellBeam(g, artOf(cols[0])));
+      const b = new Sprite(cellBeam(g, artOf(cols[0]), cut));
       b.anchor.set(0.5, 1);
       b.blendMode = "add";
       b.width = g.sw;
@@ -253,7 +279,9 @@ export class WheelView {
     });
     // ---- prizes: measured, fitted to one size and one place (the tallest number sets the floor for all)
     const numH = Math.max(0, ...this.nums.map((n) => n?.h ?? 0));
-    this.fit = this.prizes.map((p) => fitPrize(rigBox(rigOf(p)), numH, g, !sectorLabel(p)));
+    // the prizes keep inside the rim's inner edge (the night rim covers more of the glass than the day one)
+    const edge = night ? N.rim.inner * u : RS;
+    this.fit = this.prizes.map((p) => fitPrize(rigBox(rigOf(p)), numH, g, edge, !sectorLabel(p)));
     // ---- hub halo (additive, below the hub parts)
     this.halo.texture = haloTex();
     this.halo.anchor.set(0.5);
@@ -438,6 +466,15 @@ export class WheelView {
       }
     });
     this.lights.rotation = S.theta;
+    // night: the constellations twinkle, each on its own period; the dust also breathes
+    const ST = N.stars;
+    this.stars.forEach((st, i) => {
+      const dust = i % ST.art.length === ST.art.length - 1;
+      const per = (ST.period[0] + (ST.period[1] - ST.period[0]) * mod(i * ST.spread, 1)) / (dust ? ST.dust.faster : 1);
+      const w = 0.5 + 0.5 * Math.sin((t / per) * Math.PI * 2 + i);
+      st.alpha = ST.alpha[0] + (ST.alpha[1] - ST.alpha[0]) * w;
+      if (dust) st.scale.set(((ST.w * this.u) / st.texture.width) * (1 + ST.dust.amp * (w * 2 - 1)));
+    });
     this.rigN.rotation = this.rigG.rotation = S.theta;
 
     // ---- per-sector light: idle light calls, winner glow, tension under the pointer
@@ -694,10 +731,10 @@ export class WheelView {
 interface PrizeFit { c: number; s: number; cx: number; cy: number }
 /** One size for every prize: its longer side is `size` (× the sector's width share), never taller than the band between
  *  the numbers (at rest: a called number pops over it a moment) and the rim, never wider than the sector at its own inner edge; centred in that band (owner 2026-12-14). */
-function fitPrize(b: { x: number; y: number; w: number; h: number }, numH: number, g: Geo, bare = false): PrizeFit {
+function fitPrize(b: { x: number; y: number; w: number; h: number }, numH: number, g: Geo, edge: number, bare = false): PrizeFit {
   const F = wheelLook.geometry.prize;
   // a prize without a number («пусто») stands in the middle of the whole place a number and its prize take
-  const inner = bare ? g.numR - numH / 2 : g.numR + numH / 2 + F.gap, outer = RS - F.rim;
+  const inner = bare ? g.numR - numH / 2 : g.numR + numH / 2 + F.gap, outer = edge - F.rim;
   const half = Math.tan(g.step / 2) * F.wide;
   let s = Math.min((F.size * g.iconK) / Math.max(b.w, b.h), (outer - inner) / b.h);
   const at = (k: number) => (inner + outer) / 2 - (b.h * k) / 2;

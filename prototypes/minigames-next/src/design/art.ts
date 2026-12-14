@@ -21,7 +21,8 @@ export const art = {
   bulb_off: a("bulb_off.webp", "core", 80),
   rb_star: a("rb_star.webp", "core", 110),
   bt_on: a("bt_on.webp", "core", 48),
-  bt_next: a("bt_next.webp", "core", 60), // the discount plate's arrow button (made to match the close and plus buttons)
+  bt_next: a("bt_next.webp", "core", 60),
+  bt_back: a("bt_back.webp", "core", 60), // the discount plate's arrow button (made to match the close and plus buttons)
   bt_off: a("bt_off.webp", "core", 24),
   bt_star: a("bt_star.webp", "core", 40),
   bt_frame: a("bt_frame.webp", "core", 360, { slice: [130, 0, 130, 0], srcW: 700 }),
@@ -151,8 +152,18 @@ export const art = {
   nb_bg: big("nb_bg.jpg", "room", 675),
   nb_cloud: a("nb_cloud.webp", "room", 340),
   // ---- night: the secret room's wheel and stand (wheelLook.night), loaded by the room itself, never by the home (whose
-  // door needs the room bundle); the rim only goes into the baked rim, the rest are live parts. Its cells, numbers and
-  // prizes are the day wheel's
+  // door needs the room bundle); the sector glass and the rim only go into the baked disc and rim, the rest are live
+  // parts. Its numbers and prizes are the day wheel's
+  nw_sector_rose: a("nw_sector_rose.webp", "night", 430),
+  nw_sector_teal: a("nw_sector_teal.webp", "night", 430),
+  nw_sector_amber: a("nw_sector_amber.webp", "night", 430),
+  nw_sector_violet: a("nw_sector_violet.webp", "night", 430),
+  nw_sector_emerald: a("nw_sector_emerald.webp", "night", 430),
+  nw_sector_indigo: a("nw_sector_indigo.webp", "night", 430),
+  nw_divider: a("nw_divider.webp", "night", 400),
+  nw_const_a: a("nw_const_a.webp", "night", 160),
+  nw_const_b: a("nw_const_b.webp", "night", 160),
+  nw_dust: a("nw_dust.webp", "night", 160),
   nw_rim: big("nw_rim.webp", "night", 500), // only drawn into the baked rim (~960 px at most): 1000 px is enough
   nw_bulb_off: a("nw_bulb_off.webp", "night", 60),
   nw_bulb_on: a("nw_bulb_on.webp", "night", 60),

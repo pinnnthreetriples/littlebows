@@ -85,10 +85,23 @@ export const wheelLook = {
    *  420; `unit` turns them into the wheel's (RS 410), so every number below is copied from the table as it is. */
   night: {
     unit: 410 / 420,
-    /** the cells, numbers, prizes and lights are the day wheel's (owner 2026-12-14): only the rim, lamps, hub, pointer and
-     *  stand are the night's */
-    /** the whole ring with its 30 sockets, one straight up; it turns with the wheel. Its outer radius. */
-    rim: { art: "nw_rim", w: 945.3, outer: 470 },
+    /** the night's own: its glass cells (the approved design: sapphire, amethyst, turquoise, plum, with constellations
+     *  and gold edges), rim, lamps, hub, pointer and stand; its numbers, prizes, light and play are the day wheel's
+     *  (owner 2026-12-14). The disc's ground under the glass, and the glass pictures in the slots of the day ones
+     *  (catalog.sectorArt) */
+    ground: "night5",
+    sectors: ["nw_sector_rose", "nw_sector_teal", "nw_sector_amber", "nw_sector_violet", "nw_sector_emerald", "nw_sector_indigo"],
+    /** a gold edge between the cells, from the hub out to the glass's edge, its picture stretched to this width */
+    divider: { art: "nw_divider", w: 30.6, from: 26, to: 410 },
+    /** one constellation per cell, in turn a, b, dust, over the glass (turning with it): place in the cell, width; each
+     *  twinkles between the alphas with its own period (spread over the range by `spread`), the dust also breathes */
+    stars: {
+      art: ["nw_const_a", "nw_const_b", "nw_dust"], at: [[-20, -353], [20, -353], [-20, -353]], w: 150,
+      alpha: [0.2, 1], period: [1.1, 2.8], spread: 0.618, dust: { amp: 0.1, faster: 1.6 },
+    },
+    /** the whole ring with its 30 sockets, one straight up; it turns with the wheel. Its outer radius, and its inner
+     *  edge (516 of the picture's 607 px): it covers the glass from there, so the prizes keep inside it */
+    rim: { art: "nw_rim", w: 945.3, outer: 470, inner: 389 },
     /** the lamps sit in the sockets (k · 12° from the top, not between them as on the day rim), with a soft halo that
      *  only shows in the upper half of a lamp's level */
     lamps: { r: 429, off: "nw_bulb_off", on: "nw_bulb_on", w: 54, halo: { art: "nw_bulb_halo", w: 102.6, from: 0.5, k: 0.7 } },

@@ -9,8 +9,9 @@ import { clamp01, smooth } from "../../fx/curves";
 import { RO } from "./geometry";
 
 const LAYOUT = P.layout, MOTION = P.motion;
-const lampX = (j: number): number => (LAYOUT.lamps.x0 + j * LAYOUT.lamps.step - LAYOUT.lamps.mid) * LAYOUT.lamps.k;
-const lampY = (j: number): number => -(LAYOUT.lamps.y0 + LAYOUT.lamps.curve * (j - LAYOUT.lamps.centre) ** 2) * LAYOUT.lamps.k;
+type Lamps = { count: number; x0: number; step: number; mid: number; y0: number; curve: number; k: number; centre: number; size: number };
+const lampX = (L: Lamps, j: number): number => (L.x0 + j * L.step - L.mid) * L.k;
+const lampY = (L: Lamps, j: number): number => -(L.y0 + L.curve * (j - L.centre) ** 2) * L.k;
 
 interface Heap { box: Container; body: Sprite; coin: Sprite; glints: Sprite[]; spec: (typeof LAYOUT.heaps)[number] }
 
@@ -26,6 +27,9 @@ export class Pedestal {
   private heaps: Heap[] = [];
   /** where the base's foot stands (wheel units below the hub) */
   private foot: number;
+  /** the lamps' places (the night stand's in its picture's pixels) and their scale to wheel units */
+  private L: Lamps;
+  private lu: number;
 
   /** `night`: the secret room's stand (its own base with the lamps drawn in, its heaps and coin) */
   constructor(ped: number, night = false) {
@@ -39,19 +43,24 @@ export class Pedestal {
     this.breath = pic(base, baseW, 0.5, 1);
     this.breath.blendMode = "add";
     this.root.addChild(this.base);
-    const lamps = night ? 0 : LAYOUT.lamps.count;
-    for (let j = 0; j < lamps; j++) {
-      const off = pic("bulb_off", LAYOUT.lamps.size);
-      off.label = "lampOff";
-      this.root.addChild(off);
-      off.position.set(lampX(j), lampY(j));
-    }
+    // the night base has its lamps drawn in (no unlit bulbs over them); the running light is the same
+    const L = (this.L = night ? NL.lamps : LAYOUT.lamps);
+    this.lu = night ? u : 1;
+    const on = night ? NL.lamps.art : "bulb_on", size = L.size * this.lu;
+    const lamps = L.count;
+    if (!night)
+      for (let j = 0; j < lamps; j++) {
+        const off = pic("bulb_off", size);
+        off.label = "lampOff";
+        this.root.addChild(off);
+        off.position.set(lampX(L, j), lampY(L, j));
+      }
     this.root.addChild(this.breath);
     for (let j = 0; j < lamps; j++) {
-      const a = pic("bulb_on", LAYOUT.lamps.size), b = pic("bulb_on", LAYOUT.lamps.size), g = pic("fx_glint", MOTION.lampGlow.glint);
+      const a = pic(on, size), b = pic(on, size), g = pic("fx_glint", MOTION.lampGlow.glint * (size / LAYOUT.lamps.size));
       for (const s of [a, b, g]) {
         s.blendMode = "add";
-        s.position.set(lampX(j), lampY(j));
+        s.position.set(lampX(L, j) * this.lu, lampY(L, j) * this.lu);
         this.root.addChild(s);
       }
       this.lampsOn.push(a);
@@ -91,12 +100,14 @@ export class Pedestal {
     for (let j = 0; j < this.lampsOn.length; j++) {
       const run = Math.exp((-(j - head) * (j - head)) / R.width);
       const lv = Math.min(1, R.floor + R.gain * run + R.tick * beat);
-      const y = by + lampY(j);
+      const y = by + lampY(this.L, j) * this.lu;
       this.lampsOn[j].y = this.lampsBig[j].y = this.lampGlints[j].y = y;
       this.lampsOn[j].alpha = lv;
       this.lampsBig[j].alpha = lv;
-      this.lampsBig[j].scale.set((LG.outer * lv) / this.lampsBig[j].texture.width);
-      const g = LG.glint * (lv - LG.glintFrom);
+      // the night's lamps are smaller: their glow too, in the same share
+      const ls = (this.L.size * this.lu) / LAYOUT.lamps.size;
+      this.lampsBig[j].scale.set((LG.outer * ls * lv) / this.lampsBig[j].texture.width);
+      const g = LG.glint * ls * (lv - LG.glintFrom);
       this.lampGlints[j].visible = lv > LG.glintOn;
       if (this.lampGlints[j].visible) {
         this.lampGlints[j].scale.set(g / this.lampGlints[j].texture.width);

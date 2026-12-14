@@ -17,7 +17,8 @@ import { acquire, isLoaded, release, tex } from "../core/assets";
 import { ease, palette } from "../design/tokens";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
-import { haloNight, glow as glowTex } from "../fx/textures";
+import { haloNight, glow as glowTex, rays as raysTex, vignette } from "../fx/textures";
+import { homeLook as HL } from "../design/parts/home";
 import { Passage, takePassage } from "../fx/passage";
 import { portalLook } from "../design/parts/portal";
 import { backHome, roomSide, type DoorSpot } from "../fx/portal";
@@ -55,6 +56,11 @@ class Room implements Scene {
   private clouds: Sprite[] = [];
   private wheel!: WheelView;
   private ui = new Container({ label: "roomUI" });
+  /** the game's light behind the wheel (glow and two ray fans) and the shade that grows with the tension */
+  private burst = new Container({ label: "burst" });
+  private burstGlow = new Sprite();
+  private burstRays: Sprite[] = [];
+  private vig = new Sprite();
   private backBtn = backArrow(() => back());
   private hud = new Container({ label: "hud" });
   private keysN!: ValueChip;
@@ -137,7 +143,21 @@ class Room implements Scene {
     this.title = new Sticker({ text: tr("room.title"), style: "gold", tone: { ...B.titleTone }, fit: B.titleFit, letters: true, hot: true });
     this.ui.addChild(this.grabPad, this.title, this.turbo.meter, this.tapHint, this.backBtn, this.hud);
     // the turbo's salute as in the game: its sun of rays and fireworks behind the wheel, the screen's edges under the UI
-    this.root.addChild(this.sky, this.clouds[0], this.turbo.back, this.wheel.root, this.clouds[1], this.clouds[2], this.turbo.edges, this.ui, this.turbo.screen, this.fx, this.front, this.winLayer);
+    this.burstGlow.texture = haloNight();
+    this.burstGlow.anchor.set(0.5);
+    this.burstGlow.blendMode = "add";
+    for (const [k, a] of [["n1", HL.life2.ray1Alpha], ["n2", HL.life2.ray2Alpha]] as const) {
+      const ray = new Sprite(raysTex(k, R.burst.ray, 0.5));
+      ray.anchor.set(0.5);
+      ray.blendMode = "add";
+      ray.alpha = a;
+      this.burstRays.push(ray);
+    }
+    this.burst.addChild(this.burstGlow, ...this.burstRays);
+    this.vig.texture = vignette();
+    this.vig.anchor.set(0.5);
+    this.vig.alpha = 0;
+    this.root.addChild(this.sky, this.clouds[0], this.burst, this.turbo.back, this.wheel.root, this.clouds[1], this.clouds[2], this.vig, this.turbo.edges, this.ui, this.turbo.screen, this.fx, this.front, this.winLayer);
     wireTurbo(this.turbo, this.wheel);
     this.stops.push(onLayout((l) => this.place(l)));
     this.place(layout());
@@ -154,6 +174,11 @@ class Room implements Scene {
     const cover = Math.max(W / this.sky.texture.width, H / this.sky.texture.height) * R.sky.cover;
     this.sky.scale.set(cover);
     this.sky.position.set(W / 2, H * R.sky.y);
+    this.burstGlow.width = this.burstGlow.height = HL.layout.burstSize * s;
+    this.burstRays.forEach((ray) => (ray.width = ray.height = HL.layout.burstSize * s));
+    this.vig.position.set(W / 2, H * HL.comp.vigY);
+    this.vig.width = W * HL.comp.vigW;
+    this.vig.height = H * HL.comp.vigH;
     const cy = H - l.safe.bottom;
     this.clouds.forEach((c, i) => {
       const [fx, up] = R.clouds.at[i];
@@ -224,8 +249,17 @@ class Room implements Scene {
     const C = R.camera;
     // idle, the whole rim stays `edge` px inside the screen's sides (the night rim is wide); the camera comes in from there
     const out = Math.min(K0 * s * C.k, (W - 2 * C.edge) / (2 * this.wheel.ro)), inK = s * C.k;
-    this.wheel.root.position.set(W / 2, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s);
-    this.wheel.root.scale.set((out + (inK - out) * S.z) * (1 + C.tense * S.tense) * this.arrive.k);
+    // the main wheel's shake and punch
+    const SH = HL.shake;
+    const shX = S.shake * SH.ampX * Math.sin(SH.freqX * t) * s, shY = S.shake * SH.ampY * Math.sin(SH.freqY * t + SH.phaseY) * s;
+    this.wheel.root.position.set(W / 2 + shX, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s + shY);
+    this.wheel.root.scale.set((out + (inK - out) * S.z) * (1 + C.tense * S.tense + S.punch) * this.arrive.k);
+    // the light behind the wheel turns as the main wheel's; the shade grows with the tension
+    this.burst.position.set(W / 2, this.wheel.root.y);
+    this.burstRays[0].rotation = (t / HL.life2.rays1S) * Math.PI * 2;
+    this.burstRays[1].rotation = HL.life.ray2Phase - (t / HL.life2.rays2S) * Math.PI * 2;
+    this.burst.alpha = this.arrive.k;
+    this.vig.alpha = S.tense * HL.life2.vigTense;
     this.wheel.update(dt, t);
     // clouds drift
     this.clouds.forEach((c, i) => (c.pivot.x = R.clouds.swing * Math.sin((t / (R.clouds.period - i)) * Math.PI)));

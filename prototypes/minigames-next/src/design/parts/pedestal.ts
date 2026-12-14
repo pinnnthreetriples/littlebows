@@ -17,9 +17,14 @@ export const pedestalLook = {
     ],
     heapDrop: 14,
     coinW: 54,
-    /** the night room's stand (docs/ROOM-NIGHT.md): its lamps are drawn in, so none are added; base width and foot in
-     *  the night wheel's units (wheelLook.night.unit), the heaps' pictures in the day ones' places */
-    night: { base: "nb_stand", baseW: 488, foot: 605, heaps: ["nb_heap", "nb_heap_gem"], coin: "nb_coin" },
+    /** the night room's stand (docs/ROOM-NIGHT.md): base width and foot in the night wheel's units
+     *  (wheelLook.night.unit), the heaps' pictures in the day ones' places; its seven lamps are drawn in the base: the
+     *  running light rides over them as over the day ones (the same formula in the picture's own pixels, k = baseW /
+     *  1917 px), in the night's lit lamp */
+    night: {
+      base: "nb_stand", baseW: 488, foot: 605, heaps: ["nb_heap", "nb_heap_gem"], coin: "nb_coin",
+      lamps: { count: 7, x0: 198, step: 253, mid: 958.5, y0: 86, curve: 4.44, k: 488 / 1917, centre: 3, size: 22, art: "nw_bulb_on" },
+    },
   },
   motion: {
     /** a tick of the wheel makes the stand beat: exp(-dt * decay) */

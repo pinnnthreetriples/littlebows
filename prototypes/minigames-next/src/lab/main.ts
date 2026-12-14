@@ -237,7 +237,7 @@ async function main(): Promise<void> {
   y = row(board, y, "Текст по ролям", roles.map((r) => label(`${r} ${tr("home.offerSub")}`, r, "white" as ColorName)), 8, roles.length * 24 + 40);
 
   // pictures
-  const pics = (["rd_green", "bt_on", "bt_next", "cx_base", "tk_body", "ch_box", "pt_tag", "ic_video", "fx_star"] as const).map((n) => {
+  const pics = (["rd_green", "bt_on", "bt_next", "bt_back", "cx_base", "tk_body", "ch_box", "pt_tag", "ic_video", "fx_star"] as const).map((n) => {
     const p = pic(n, 56);
     pressable(p, () => fx(p));
     return p;

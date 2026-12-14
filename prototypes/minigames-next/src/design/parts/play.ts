@@ -79,5 +79,5 @@ export const playLook = {
   /** the round gold back arrow at the top of the game screens (old .back) */
   /** the wallet in the corner steps aside while the wheel turns and comes back when the round is over (owner 2026-12-14) */
   hud: { duration: time.medium3 },
-  back: { size: 40, arrowW: 3.5, arrowX: 3, arrowY: 6.5, arrowTip: -3.5, hit: { x: -24, y: -24, w: 48, h: 48 }, edge: 20, top: 10 },
+  back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 }, edge: 20, top: 10 },
 } as const;

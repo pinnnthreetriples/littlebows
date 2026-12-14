@@ -10,6 +10,9 @@ export const roomLook = {
     /** the wheel's camera, the same as the game's: idle centre (0.457 of the stage: the night mock-ups), the centre
      *  when the camera is in, the tension pull; idle, the night rim stays `edge` px inside the screen's sides */
     camera: { y0: 320, y1: 560, k: 1.06, tense: 0.055, edge: 12 },
+    /** the game's life behind and over the wheel, as the main wheel's (homeLook: its sizes, turns, shake and tension
+     *  shade); only the light's tone is the night's: the glow and two ray fans in this colour */
+    burst: { ray: "blue2" },
     /** the title over the wheel's crown (no button: the wheel is thrown, as the game's; owner 2026-12-14): its centre on
      *  the stage, and never higher than this far under the top row (the wallet and the arrow) */
     bottom: {
