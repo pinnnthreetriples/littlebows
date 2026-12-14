@@ -1,7 +1,6 @@
 import type { Messages } from "./ru";
 const ar: Messages = {
   "app.title": "LittleBows",
-  "home.title": "الألعاب",
   "home.starsDone": "نجوم تم جمعها",
   "home.profile": "الملف الشخصي",
   "home.stars": "رصيد النجوم",
@@ -100,6 +99,11 @@ const ar: Messages = {
   "room.found": "وجدت مفتاحًا!",
   "room.enter": "ادخل",
   "room.back": "رجوع",
+  "lure.upTo": "حتى {n}",
+  "lure.line": "خلف الباب عجلة لا تمنح إلا النجوم.",
+  "lure.step1": "اربح فيديو",
+  "lure.step2": "بِعه واحصل على مفتاح",
+  "lure.step3": "أدِر وخذ النجوم",
   "almost.title": "قاربت",
   "almost.enough": "يكفي",
   "almost.have": "لديك {n} ★",
@@ -171,7 +175,6 @@ const ar: Messages = {
   "offer.soon": "سيُفتح البوت هنا لشراء الفيديو",
   "offer.left": "متبقي {time}",
   "pay.tries": "محاولاتك الآن",
-  "room.cost": "مفتاح واحد = دورة واحدة",
   "chest.kept": "محفوظ",
   "chest.count": "{n, plural, one {فيديو واحد} two {فيديوان} few {# فيديوهات} other {# فيديو}}",
   "chest.tipTitle": "بع فيديو",

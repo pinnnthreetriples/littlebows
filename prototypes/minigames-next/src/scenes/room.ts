@@ -26,7 +26,7 @@ import { portalLook } from "../design/parts/portal";
 import { backHome, roomSide, type DoorSpot } from "../fx/portal";
 import { Emitter, sparks } from "../fx/particles";
 import { capsule } from "../ui/pixi/frames";
-import { label, pic, pressable, type Label } from "../ui/pixi/kit";
+import { pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr } from "../services/i18n";
@@ -37,8 +37,7 @@ import { K0, RO } from "../games/wheel/geometry";
 import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
-import { Grab, PokeHint, SwipeHint, TapHint, backArrow } from "../games/wheel/play";
-import { LampButton } from "../ui/pixi/lampButton";
+import { Grab, SwipeHint, TapHint, backArrow } from "../games/wheel/play";
 import { openNoKey } from "../screens/sheets";
 import { toast } from "../ui/dom/toast";
 
@@ -81,13 +80,10 @@ class Room implements Scene {
   private keysN!: Sticker;
   private starsN!: Sticker;
   private title!: Sticker;
-  private btn!: LampButton;
-  private costLine!: Label;
-  private pokeHint = new PokeHint();
   private turbo = new TurboFx();
   private grab!: Grab;
   private grabPad = new Container({ label: "grabPad" });
-  private swipeHint = new SwipeHint();
+  private swipeHint = new SwipeHint(true);
   private tapHint = new TapHint();
   private spinCtl: Spin | null = null;
   private fx = new Emitter(true);
@@ -165,10 +161,7 @@ class Room implements Scene {
       can: () => !this.busy && !this.wheel.S.spinning && !this.win && this.wheel.S.z < playLook.swipe.zMax,
       at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: RO * this.wheel.root.scale.x, s: this.st.s }),
       onThrow: (v) => void this.spin(v),
-      onTouch: () => {
-        this.swipeHint.seen(performance.now() / 1000);
-        this.pokeHint.seen(performance.now() / 1000);
-      },
+      onTouch: () => this.swipeHint.seen(performance.now() / 1000),
     });
     this.grabPad.on("pointerdown", (e) => {
       // during the cruise a tap anywhere pumps the turbo (the prize is decided already)
@@ -178,12 +171,11 @@ class Room implements Scene {
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
     this.grabPad.on("pointerup", () => this.grab.up());
     this.grabPad.on("pointerupoutside", () => this.grab.up());
-    // the title, the key button and what a spin costs (the room the owner kept)
+    this.grabPad.on("pointercancel", () => this.grab.up());
+    // the title; the wheel is spun by a throw of the rim, as the game's wheel (the swipe hint shows how)
     const B = R.bottom;
     this.title = new Sticker({ text: tr("room.title"), style: "gold", tone: { ...B.titleTone }, fit: B.titleFit, letters: true, hot: true });
-    this.btn = new LampButton(tr("wheel.spin"), B.btnW, { violet: true, onTap: () => void this.spin() });
-    this.costLine = label(tr("room.cost"), "small", "cyan1", { shadow: "ink6", align: "center" });
-    this.ui.addChild(this.grabPad, this.title, this.btn, this.costLine, this.turbo.meter, this.tapHint, this.backBtn, this.hud, this.pokeHint);
+    this.ui.addChild(this.grabPad, this.title, this.turbo.meter, this.tapHint, this.backBtn, this.hud);
     this.root.addChild(this.sky, this.rays, this.glowBack, ...this.twinkles, this.lines, this.moon, this.shooting, this.clouds[0], this.wheel.root, this.clouds[1], this.clouds[2], this.ui, this.turbo.screen, this.fx, this.front, this.winLayer);
     this.stops.push(onLayout((l) => this.place(l)));
     this.place(layout());
@@ -223,14 +215,8 @@ class Room implements Scene {
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     this.hud.position.set(l.rtl ? l.margin + R.hud.gap : W - l.margin - R.hud.right, top + R.hud.top);
     const B = R.bottom;
-    this.title.position.set(W / 2, top + B.titleY * s);
+    this.title.position.set(W / 2, Math.max(this.st.y + B.titleY * s, top + B.titleMin));
     this.title.scale.set(Math.min(1, s * B.titleK));
-    const by = this.st.y + B.btnY * s;
-    this.btn.position.set(W / 2, by);
-    this.btn.scale.set(s);
-    this.costLine.position.set(W / 2, by + this.btn.h * B.costK * s + B.costGap);
-    this.pokeHint.position.set(W / 2 + playLook.poke.room.x * s, by + playLook.poke.room.y * s);
-    this.pokeHint.scale.set(s * playLook.poke.scale);
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
     this.turbo.meter.scale.set(s);
     this.tapHint.position.set(this.st.x + playLook.tap.x * s, this.st.y + playLook.tap.y * s);
@@ -245,8 +231,6 @@ class Room implements Scene {
     const w = getWallet();
     this.keysN.text = num(w.keys);
     this.starsN.text = num(w.stars);
-    this.costLine.text = `${tr("room.cost")} · ${tr("room.keys", { n: w.keys })}`;
-    this.btn.alpha = w.keys > 0 ? 1 : R.bottom.noKeys;
   }
 
   /** the wheel's arrival through the portal: its scale on top of the camera's */
@@ -291,7 +275,6 @@ class Room implements Scene {
     this.wheel.root.position.set(W / 2, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s);
     this.wheel.root.scale.set(camK * C.k * (1 + C.tense * S.tense) * this.arrive.k);
     this.wheel.update(dt, t);
-    this.btn.update(t);
     this.glowBack.position.set(W / 2, this.st.y + R.glow.y * s);
     this.rays.position.copyFrom(this.glowBack.position);
     this.rays.rotation = (t / R.rays.turn) * Math.PI * 2;
@@ -319,9 +302,8 @@ class Room implements Scene {
     // clouds drift
     this.clouds.forEach((c, i) => (c.pivot.x = R.clouds.swing * Math.sin((t / (R.clouds.period - i)) * Math.PI)));
     this.turbo.update(S, t, dt, W / 2, this.L.height / 2, s);
-    const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn && getWallet().keys > 0;
+    const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
     this.swipeHint.update(t, waiting);
-    this.pokeHint.update(t, waiting);
     this.tapHint.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
@@ -370,8 +352,8 @@ class Room implements Scene {
   private async spin(flick = 0): Promise<void> {
     if (this.busy || this.wheel.S.spinning || this.win) return;
     if (getWallet().keys <= 0) {
+      if (this.grab.release()) this.grab.settle();
       haptic("error");
-      gsap.fromTo(this.btn, { x: this.btn.x - R.bottom.knock }, { x: this.btn.x, ...R.bottom.knockTween });
       void openNoKey();
       return;
     }
@@ -380,8 +362,10 @@ class Room implements Scene {
     const s = this.st.s, F = R.fx, Sp = R.spin;
     try {
       const r = await roomSpin();
-      // the title, the button and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
-      gsap.to([this.backBtn, this.title, this.btn, this.costLine], { alpha: 0, ...Sp.ui });
+      // a throw glided on while the server answered: the spin goes on from the speed it has now
+      flick = this.grab.release() || flick;
+      // the title, the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
+      gsap.to([this.backBtn, this.title, this.hud], { alpha: 0, ...Sp.ui });
       this.backBtn.eventMode = "none";
       this.turbo.luck();
       this.tapHint.start(performance.now() / 1000);
@@ -436,12 +420,13 @@ class Room implements Scene {
       await settleBack(S, this.wheel.g.n);
       again = act === "again";
     } catch (e) {
+      if (this.grab.release()) this.grab.settle();
       this.turbo.show(false);
       if (e instanceof ApiError && e.code === "no_keys") void openNoKey();
       else toast(tr("net.error"));
     } finally {
       this.spinCtl = null;
-      gsap.to([this.backBtn, this.title, this.btn, this.costLine], { alpha: 1, ...Sp.ui });
+      gsap.to([this.backBtn, this.title, this.hud], { alpha: 1, ...Sp.ui });
       this.backBtn.eventMode = "static";
       this.sync();
       this.busy = false;
@@ -458,7 +443,6 @@ class Room implements Scene {
   dispose(): void {
     for (const s of this.stops) s();
     this.stops = [];
-    this.pokeHint.dispose();
     this.swipeHint.dispose();
     this.tapHint.dispose();
     this.wheel.dispose();

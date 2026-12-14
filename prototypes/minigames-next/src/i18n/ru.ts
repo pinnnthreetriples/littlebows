@@ -1,7 +1,6 @@
 // Russian: the main language and the list of every key. Other languages translate these keys (ICU MessageFormat).
 export const ru = {
   "app.title": "LittleBows",
-  "home.title": "ИГРЫ",
   "home.starsDone": "звёзды собраны",
   "home.profile": "Профиль",
   "home.stars": "Баланс звёзд",
@@ -100,6 +99,11 @@ export const ru = {
   "room.found": "ТЫ НАШЁЛ КЛЮЧ!",
   "room.enter": "ВОЙТИ",
   "room.back": "Назад",
+  "lure.upTo": "ДО {n}",
+  "lure.line": "За дверью — колесо, где выигрывают только звёзды.",
+  "lure.step1": "Выиграй видео",
+  "lure.step2": "Продай за ключ",
+  "lure.step3": "Крути за звёзды",
   "almost.title": "ПОЧТИ ХВАТАЕТ",
   "almost.enough": "ХВАТАЕТ",
   "almost.have": "У тебя {n} ★",
@@ -171,7 +175,6 @@ export const ru = {
   "offer.soon": "Здесь откроется бот с покупкой видео",
   "offer.left": "Осталось {time}",
   "pay.tries": "Попыток сейчас",
-  "room.cost": "1 ключ = 1 вращение",
   "chest.kept": "ОСТАВЛЕНО",
   "chest.count": "{n, plural, one {# ВИДЕО} few {# ВИДЕО} many {# ВИДЕО} other {# ВИДЕО}}",
   "chest.tipTitle": "ПРОДАЙ ВИДЕО",

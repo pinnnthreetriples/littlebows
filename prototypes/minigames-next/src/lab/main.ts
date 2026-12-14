@@ -3,7 +3,8 @@
 // Top bar: language (ru/en/de/ar — Arabic flips to right-to-left), quality, column width, "tokens" panel.
 import { Container, Graphics, Rectangle } from "pixi.js";
 import { installCss, loadFonts } from "../design/css";
-import { ease, grid, palette, quality as QT, space, time, touch, type, type ColorName, type Quality, type TypeRole } from "../design/tokens";
+import { cta, ease, grid, palette, quality as QT, space, time, touch, type, type ColorName, type Quality, type TypeRole } from "../design/tokens";
+import { lamp } from "../screens/sheets/parts";
 import { sticker as STICKERS, ribbonTone, sectorArt, iconOf, prizeOf, type RibbonTone, type StickerName } from "../design/catalog";
 import { toggleCatalogue } from "./catalogue";
 import { initViewport, setRtl, layout, onLayout } from "../core/viewport";
@@ -151,6 +152,10 @@ async function main(): Promise<void> {
   b3.alpha = 0.5; // disabled look
   y = row(board, y, "Кнопки: обычная · фиолетовая · выключена (жми — искры)", [b1, b2, b3], 12, 210);
   anims.push((t) => { b1.update(t); b2.update(t); b3.update(t); });
+  // the three standard sizes every sheet takes its button from (tokens.ts → cta)
+  const sizes = (Object.keys(cta) as (keyof typeof cta)[]).map((k, i) => lamp(tr("win.open"), Math.min(cta[k].w, W - 40), { ...cta[k], violet: i === 2 }));
+  y = row(board, y, "Кнопки по размерам: " + Object.keys(cta).join(" · "), sizes, 12, 100);
+  anims.push((t) => sizes.forEach((b) => b.update(t)));
 
   // ribbons: every tone
   const tones = Object.keys(ribbonTone) as RibbonTone[];

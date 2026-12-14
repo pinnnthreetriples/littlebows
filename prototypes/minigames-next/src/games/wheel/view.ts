@@ -13,7 +13,7 @@ import { current as quality } from "../../core/quality";
 import { beam as beamTex, halo as haloTex, sheen as sheenTex, tensionBeam } from "../../fx/textures";
 import { approach, clamp01, mod, outBack, smooth } from "../../fx/curves";
 import { bakeDrawn, bakeParts, blit, Painter, type Part } from "../../ui/pixi/painter";
-import { drawRig, rigParts } from "./rigs";
+import { drawRig, rigBox, rigParts } from "./rigs";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import type { ArtName } from "../../design/art";
 import { wheelLook } from "../../design/parts/wheel";
@@ -86,6 +86,8 @@ export class WheelView {
   private glints: Sprite[] = [];
   private tbeam = new Sprite();
   private nums: (Part | null)[] = [];
+  /** where each prize sits and how big it is drawn (all the same size, between the number and the rim) */
+  private fit: PrizeFit[] = [];
   private lastIdx = 0;
   private lastTheta = 0;
   private twitchAt = 4;
@@ -191,6 +193,9 @@ export class WheelView {
       const l = sectorLabel(p);
       return l ? numParts[l.unitFirst ? l.unit + l.main : l.main + l.unit] : null;
     });
+    // ---- prizes: measured, fitted to one size and one place (the tallest number sets the floor for all)
+    const numH = Math.max(0, ...this.nums.map((n) => n?.h ?? 0));
+    this.fit = this.prizes.map((p) => fitPrize(rigBox(rigOf(p)), numH, g));
     // ---- hub halo (additive, below the hub parts)
     this.halo.texture = haloTex();
     this.halo.anchor.set(0.5);
@@ -386,10 +391,11 @@ export class WheelView {
         const pop = (tau < LK.update.k51 ? nn : 0) * NUM_POP + won;
         P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? LK.update.k53 : -LK.update.k52) * nn, 1 + pop, 1 + pop);
       }
-      const p = this.prizes[i];
+      const p = this.prizes[i], f = this.fit[i];
       P.save();
-      P.translate(0, -g.iconR + (p.kind === "empty" ? LK.update.k54 : 0));
-      P.scale(g.iconK * (1 + won));
+      P.translate(0, -f.c);
+      P.scale(f.s * (1 + won));
+      P.translate(-f.cx, -f.cy);
       drawRig(P, rigOf(p), tau, 1, t + i * LK.update.k55);
       P.restore();
       P.restore();
@@ -537,7 +543,7 @@ export class WheelView {
   /** The prize centre of sector i in wheel units (for effects that fly from it). */
   prizePoint(i: number): { x: number; y: number } {
     const a = this.S.theta - i * this.g.step;
-    const r = this.g.iconR;
+    const r = this.fit[i]?.c ?? this.g.iconR;
     return { x: r * Math.sin(a), y: -r * Math.cos(a) };
   }
 
@@ -546,6 +552,20 @@ export class WheelView {
     this.disc.texture.destroy(true);
     this.rim.texture.destroy(true);
   }
+}
+
+interface PrizeFit { c: number; s: number; cx: number; cy: number }
+/** One size for every prize: its longer side is `size` (× the sector's width share), never taller than the band between
+ *  the numbers (at rest: a called number pops over it a moment) and the rim, never wider than the sector at its own inner edge; centred in that band (owner 2026-12-14). */
+function fitPrize(b: { x: number; y: number; w: number; h: number }, numH: number, g: Geo): PrizeFit {
+  const F = wheelLook.geometry.prize;
+  const inner = g.numR + numH / 2 + F.gap, outer = RS - F.rim;
+  const half = Math.tan(g.step / 2) * F.wide;
+  let s = Math.min((F.size * g.iconK) / Math.max(b.w, b.h), (outer - inner) / b.h);
+  const at = (k: number) => (inner + outer) / 2 - (b.h * k) / 2;
+  // the sector narrows toward the hub: the prize's inner edge decides how wide it may be
+  for (let i = 0; i < F.passes && b.w * s > 2 * at(s) * half; i++) s = (2 * at(s) * half) / b.w;
+  return { c: (inner + outer) / 2, s, cx: b.x + b.w / 2, cy: b.y + b.h / 2 };
 }
 
 /** A canvas bake into its own texture (one source, used once). */

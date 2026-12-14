@@ -1,7 +1,6 @@
 import type { Messages } from "./ru";
 const nl: Messages = {
   "app.title": "LittleBows",
-  "home.title": "SPELLEN",
   "home.starsDone": "sterren verzameld",
   "home.profile": "Profiel",
   "home.stars": "Sterrensaldo",
@@ -100,6 +99,11 @@ const nl: Messages = {
   "room.found": "JE VOND EEN SLEUTEL!",
   "room.enter": "BINNEN",
   "room.back": "Terug",
+  "lure.upTo": "TOT {n}",
+  "lure.line": "Achter de deur staat een rad dat alleen sterren geeft.",
+  "lure.step1": "Win een video",
+  "lure.step2": "Verkoop: een sleutel",
+  "lure.step3": "Draai en pak sterren",
   "almost.title": "BIJNA GENOEG",
   "almost.enough": "GENOEG",
   "almost.have": "Je hebt {n} ★",
@@ -171,7 +175,6 @@ const nl: Messages = {
   "offer.soon": "Hier opent de bot om een video te kopen",
   "offer.left": "Nog {time}",
   "pay.tries": "Spins nu",
-  "room.cost": "1 sleutel = 1 spin",
   "chest.kept": "BEWAARD",
   "chest.count": "{n, plural, one {# VIDEO} other {# VIDEO'S}}",
   "chest.tipTitle": "VERKOOP EEN VIDEO",

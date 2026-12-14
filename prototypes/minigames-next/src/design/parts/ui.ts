@@ -134,8 +134,9 @@ export const uiLook = {
     tailW: 86,
     /** the title's arc: parabola a, b, c; centre x; widest title (px) */
     face: { a: 0.00148, b: -0.527, c: 83, cx: 181, max: 192 },
-    /** the title's height on the band (share of it), how much of the arc's height and tilt the letters follow */
-    titleY: 0.47, arcY: 0.18, arcRot: 0.18,
+    /** the title's height on the band (share of it: the middle of the red face, measured on rb_band 2026-12-14), how much
+     *  of the arc's height and tilt the letters follow (they ride the face, so the ends stay in the middle too) */
+    titleY: 0.31, arcY: 0.9, arcRot: 0.45,
     /** below this a tail or star is hidden */
     minVisible: 0.01,
     /** cloth wave: centre and half width (px); two sines: amplitude, speed, lag */

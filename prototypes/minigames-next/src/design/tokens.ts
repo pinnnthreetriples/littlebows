@@ -72,6 +72,15 @@ export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999
 /** Touch: targets at least 48×48, 8 apart. */
 export const touch = { min: 48, gap: 8, pressScale: 0.96 } as const;
 
+/** The lamp button's three standard sizes (owner 2026-12-14: one scale, no size picked per screen): `wide` for a
+ *  purchase, `main` for the one action of a sheet, `compact` for «понятно»-like answers. Width (CSS px), label size, the
+ *  share of the width the label may take. */
+export const cta = {
+  wide: { w: 300, size: 22, fit: 0.62 },
+  main: { w: 250, size: 20, fit: 0.64 },
+  compact: { w: 200, size: 18, fit: 0.66 },
+} as const;
+
 /** Type roles (SPEC §5): size/line in CSS px, family slot, weight. Families come from design/fonts.ts. */
 export const type = {
   winHuge: { size: 56, line: 60, family: "display", weight: 900 },

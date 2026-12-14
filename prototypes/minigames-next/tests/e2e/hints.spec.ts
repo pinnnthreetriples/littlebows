@@ -1,6 +1,7 @@
 // The spin hint on both wheels (the day wheel of the game mode and the secret room), with a finger and with a mouse:
-// after the idle time a hint is on screen (touch: the hand along the rim; mouse: the hand poking the spin control), a
-// press hides it, and it comes back after the quiet time and after a spin and its win window.
+// after the idle time a hint is on screen (touch: the hand along the rim; mouse: the hand poking the spin control; the
+// room has no spin control, so there the hand drags the rim for a mouse too), a press hides it, and it comes back after
+// the quiet time and after a spin and its win window.
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { open } from "./helpers";
 
@@ -44,41 +45,56 @@ async function press(page: Page, touch: boolean): Promise<void> {
   else await page.mouse.click(30, 520);
 }
 
-/** the centre of the spin control: the day wheel's dome or the room's key button */
-const control = (page: Page, room: boolean) =>
-  page.evaluate((room) => {
+/** a throw of the room's wheel: down on the rim's upper right, a quick drag clockwise down its right side */
+async function throwRim(page: Page): Promise<void> {
+  const [x1, y1, x2, y2, n] = [340, 330, 330, 560, 12];
+  await page.mouse.move(x1, y1);
+  await page.mouse.down();
+  for (let i = 1; i <= n; i++) {
+    await page.mouse.move(x1 + ((x2 - x1) * i) / n, y1 + ((y2 - y1) * i) / n);
+    await page.waitForTimeout(13);
+  }
+  await page.mouse.up();
+}
+
+/** the centre of the spin control: the day wheel's dome */
+const control = (page: Page) =>
+  page.evaluate(() => {
     type N = { label?: string; visible: boolean; alpha: number; children?: N[]; getBounds(): { x: number; y: number; width: number; height: number } };
     let r: { x: number; y: number } | null = null;
     const walk = (c: N, shown: boolean) => {
       const on = shown && c.visible && c.alpha > 0.5;
-      if (on && !r && c.label === (room ? "lampButton" : "dome")) {
+      if (on && !r && c.label === "dome") {
         const b = c.getBounds();
-        if (b.width > 100 || !room) r = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+        r = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
       }
       (c.children ?? []).forEach((k) => walk(k, on));
     };
     walk((window as unknown as { __probe: { stage(): N } }).__probe.stage(), true);
     return r;
-  }, room);
+  });
 
 for (const room of [false, true])
   for (const touch of [true, false]) {
-    const label = touch ? "swipeHint" : "pokeHint";
+    const label = touch || room ? "swipeHint" : "pokeHint";
     test(`${room ? "room" : "day wheel"}, ${touch ? "touch" : "mouse"}: the spin hint shows, hides on a press, comes back`, async ({ browser }) => {
       const page = await context(browser, touch);
       await toWheel(page, room, touch);
       await expect.poll(() => shown(page, label), { timeout: 20_000 }).toBeTruthy();
       // the other kind never shows on this screen
-      expect(await gone(page, touch ? "pokeHint" : "swipeHint")).toBe(true);
+      expect(await gone(page, label === "swipeHint" ? "pokeHint" : "swipeHint")).toBe(true);
       await press(page, touch);
       await expect.poll(() => gone(page, label), { timeout: 3_000 }).toBe(true);
       // back after the quiet time (7 s after a touch)
       await expect.poll(() => shown(page, label), { timeout: 15_000 }).toBeTruthy();
       // a spin and its window: the hint comes back once the wheel waits again
-      const c = await control(page, room);
-      expect(c).toBeTruthy();
-      if (touch) await page.touchscreen.tap(c!.x, c!.y);
-      else await page.mouse.click(c!.x, c!.y);
+      if (room) await throwRim(page);
+      else {
+        const c = await control(page);
+        expect(c).toBeTruthy();
+        if (touch) await page.touchscreen.tap(c!.x, c!.y);
+        else await page.mouse.click(c!.x, c!.y);
+      }
       await expect.poll(() => gone(page, label), { timeout: 3_000 }).toBe(true);
       await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /ЕЩЁ/.test(t.text)), null, { timeout: 40_000 });
       await page.waitForTimeout(1500);

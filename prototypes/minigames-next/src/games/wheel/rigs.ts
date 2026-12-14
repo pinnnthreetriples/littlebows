@@ -3,7 +3,8 @@
 // The prize is drawn around (0,0) in a box of about 160 px.
 import type { Rig } from "../../design/catalog";
 import { rigScale } from "../../design/catalog";
-import { bakeParts, type Painter, type Part } from "../../ui/pixi/painter";
+import { Container } from "pixi.js";
+import { bakeParts, Painter, type Part } from "../../ui/pixi/painter";
 import { rigsLook } from "../../design/parts/rigs";
 import { bell, clamp01, D2R, inCubic, outBack, outCubic, ring, TAU } from "../../fx/curves";
 const LK = rigsLook;
@@ -283,4 +284,23 @@ export function drawRig(c: Painter, rig: Rig, tau: number, a: number, t: number)
   c.scale(rigScale[rig]);
   RIGS[rig](c, tau, a, t);
   c.restore();
+}
+
+/** The box a rig really covers at rest (its parts without their shadows), in the units it is drawn in. Measured once. */
+const boxes = new Map<Rig, { x: number; y: number; w: number; h: number }>();
+export function rigBox(rig: Rig): { x: number; y: number; w: number; h: number } {
+  let b = boxes.get(rig);
+  if (!b) {
+    const n = new Container(), g = new Container();
+    const p = new Painter(n, g);
+    p.box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    p.begin();
+    drawRig(p, rig, LK.rest, 1, 0);
+    const k = p.box;
+    b = { x: k.x0, y: k.y0, w: k.x1 - k.x0, h: k.y1 - k.y0 };
+    boxes.set(rig, b);
+    n.destroy({ children: true });
+    g.destroy({ children: true });
+  }
+  return b;
 }

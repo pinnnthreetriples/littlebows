@@ -2,6 +2,8 @@
 // (design system; every value of its look lives here). The numbers inside each rig's drawing code are grouped by the
 // drawing function that uses them, in the order they appear there.
 export const rigsLook = {
+  /** the time since a prize was called that means "at rest" (as the wheel's idle prizes) */
+  rest: 99,
   /** every layer: [picture, size in px] */
   parts: {
     body: ["pc_body", 124], stick: ["pc_stick", 124], play: ["pc_play", 34], spark: ["pc_spark", 44],
