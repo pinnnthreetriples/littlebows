@@ -51,11 +51,11 @@ export const freshState = (): WheelState => ({
 const HUB_PARTS = wheelLook.view.hubParts;
 type HubK = keyof typeof HUB_PARTS;
 let HP: Record<HubK, Part> | null = null;
-/** the night star wheel: a gold star in the hub instead of the ruby */
+/** the night wheel: the same hub, its ruby and the ring's centre violet */
 let HPN: Record<HubK, Part> | null = null;
 
 /** `pedestal`: the stand under the wheel, with how far it has risen (0 home … 1 game and room); left out = none */
-export interface WheelOpts { night?: boolean; pedestal?: number; onTick?: (speed: number) => void; /** another hub is drawn over it (demo) */ hubOff?: boolean }
+export interface WheelOpts { night?: boolean; pedestal?: number; onTick?: (speed: number) => void }
 
 export class WheelView {
   readonly root = new Container({ label: "wheel" });
@@ -104,7 +104,8 @@ export class WheelView {
   private build(): void {
     rigParts();
     type PartList = Record<HubK, [import("../../design/art").ArtName, number]>;
-    if (this.opts.night) HPN ??= bakeParts({ ...HUB_PARTS, ruby: ["rb_star", LK.build.k1] } as unknown as PartList);
+    const NH = wheelLook.view.nightHub;
+    if (this.opts.night) HPN ??= bakeParts({ ...HUB_PARTS, ring: [...HUB_PARTS.ring, { filter: NH.filter, inner: NH.ringInner }], ruby: [...HUB_PARTS.ruby, { filter: NH.filter }] } as unknown as PartList);
     else HP ??= bakeParts(HUB_PARTS as unknown as PartList);
     const g = this.g;
     // the disc is drawn at 888 px and shown at ~370 CSS px: 1.3 covers a 3× screen (iPhone), 1 a 2× one
@@ -399,7 +400,7 @@ export class WheelView {
     this.halo.visible = far && hubA > LK.update.k56;
     this.halo.rotation = t * wheelLook.view.haloSpin;
     this.halo.alpha = wheelLook.view.haloAlpha * hubA;
-    if (far && hubA > LK.update.k57 && !this.opts.hubOff) {
+    if (far && hubA > LK.update.k57) {
       C.save();
       const k = (1 - LK.update.k58 * (1 - hubA)) * HUBK;
       C.scale(k);

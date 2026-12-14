@@ -29,7 +29,7 @@ Verdicts: **same** · **close** (same composition, timing/demo data differ) · *
 | deck summary «ТВОЙ ВЫБОР», «К КОЛЕСУ» / «В КОМНАТУ» | `funnel/chest/deck-end.js` | not reached | **same** (title and the two buttons ported; «В КОМНАТУ» opens the room) |
 | first key scene | `room/reveal.js` | to film | **ported** (night, rune, key born, «СЕКРЕТНАЯ КОМНАТА», door rises, key turns, flight into the room) |
 | home-door | `shell/door.js`, `room/door.js` | same | **same** |
-| room | `index.html?set=star&night=1`, `wheel/night.*` | close | **intentionally different — owner accepted the new room, 2026-12-14** (title «СЕКРЕТНАЯ КОМНАТА», bottom violet «КРУТИТЬ» with the cost line under it, wheel size, pointer, pedestal, clouds stay new; the hub star is to be replaced by one of `room-hub-options.jpg`, demo `?hub=1\|2\|3`, once the owner picks) |
+| room | `index.html?set=star&night=1`, `wheel/night.*` | close | **intentionally different — owner accepted the new room, 2026-12-14** (title «СЕКРЕТНАЯ КОМНАТА», bottom violet «КРУТИТЬ» with the cost line under it, wheel size, pointer, pedestal, clouds stay new; the hub is the violet jewel, option 1 of `room-hub-options.jpg`, the owner's pick) |
 
 **Not a reference** (other generations in `prototypes/minigames/`): `funnel/chest/spread.js` (the older button spread,
 used only without `?secret`), the newcomer funnel pages (`funnel/index.html`, `funnel/home.html`), `report/`, and any

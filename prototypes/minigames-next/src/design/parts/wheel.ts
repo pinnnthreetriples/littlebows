@@ -48,6 +48,9 @@ export const wheelLook = {
     sun: ["hb_sun", 252], ring: ["hb_ring", 196], ruby: ["hb_ruby", 136], prong: ["hb_prong", 156],
     crown: ["pp_crown", 44], frame: ["pp_frame", 104], pruby: ["pp_ruby", 68], mount: ["pp_mount", 98], stud: ["hb_ruby", 30],
     },
+    /** the night wheel of the secret room: the same hub with its red ruby and ring centre turned violet (the owner's
+     *  pick of three, 2026-12-14; the gold star it had before is in trash/view-star-hub.ts) */
+    nightHub: { filter: "hue-rotate(280deg) saturate(1.1) brightness(1.05)", ringInner: 0.74 },
     /** the glints riding the rim when the camera is out: [speed, phase, size] */
     glints: [[0.55, 0, 74], [-0.38, 2.4, 56], [0.31, 4.4, 44]] as const,
   },
@@ -62,7 +65,6 @@ export const wheelLook = {
       k1: 9, // theta: 0, omega: 0, z: 0, ptr: 0, ptrV: 0, tremble: 0, tense: 0, blur: 0
     },
     build: {
-      k1: 150, // if (this.opts.night) HPN ??= bakeParts({ ...HUB_PARTS, ruby: ["rb_star",
       k2: 0.8, // const res = Q[quality()].artRes === 2 ? 1.3 : quality() === "lite" ? 0.8
       k3: 1.3, // const res = Q[quality()].artRes === 2 ? 1.3 : quality() === "lite" ? 0.8
       k4: 0.04, // c.globalAlpha = 0.04;

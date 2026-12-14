@@ -13,9 +13,11 @@ export interface Part { tex: Texture; w: number; h: number; ax: number; ay: numb
 const M = uiLook.painter.margin;
 
 /** Bakes parts (art name, drawn width in CSS px), each with its soft shadow, into the shared atlas. */
-export function bakeParts<K extends string>(list: Record<K, [ArtName, number]>): Record<K, Part> {
+/** a colour change baked into a part: a canvas filter, over the whole picture or only inside `inner` of its radius */
+export interface Recolor { filter: string; inner?: number }
+export function bakeParts<K extends string>(list: Record<K, [ArtName, number] | [ArtName, number, Recolor]>): Record<K, Part> {
   const out = {} as Record<K, Part>;
-  for (const [k, [name, w]] of Object.entries(list) as [K, [ArtName, number]][]) {
+  for (const [k, [name, w, re]] of Object.entries(list) as [K, [ArtName, number, Recolor?]][]) {
     const t = tex(name);
     const h = (w * t.frame.height) / t.frame.width;
     const piece = atlasPiece(w + M * 2, h + M * 2, (c) => {
@@ -23,7 +25,21 @@ export function bakeParts<K extends string>(list: Record<K, [ArtName, number]>):
       c.shadowColor = rgba("ink5", 0.5);
       c.shadowBlur = uiLook.painter.shadowBlur * ATLAS_RES;
       c.shadowOffsetY = uiLook.painter.shadowDy * ATLAS_RES;
+      if (re && !re.inner) c.filter = re.filter;
       blit(c, name, M, M, w, h);
+      c.filter = "none";
+      if (re?.inner) {
+        // only the centre changes colour (a gold frame stays gold)
+        c.shadowColor = "transparent";
+        c.save();
+        c.beginPath();
+        c.arc(M + w / 2, M + h / 2, (w / 2) * re.inner, 0, Math.PI * 2);
+        c.clip();
+        c.clearRect(M, M, w, h);
+        c.filter = re.filter;
+        blit(c, name, M, M, w, h);
+        c.restore();
+      }
     });
     out[k] = { tex: piece, w, h, ax: 0, ay: 0 };
   }

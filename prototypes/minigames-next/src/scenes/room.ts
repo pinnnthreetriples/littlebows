@@ -1,6 +1,6 @@
 // THE SECRET ROOM (old index.html?set=star&night=1: the game's own wheel page in its night set, wheel/night.*): a night
 // sky with twinkling stars, a rocking moon, drawn constellations, shooting stars and drifting clouds around the star wheel.
-// The owner kept this room's own look (2026-12-14): the «СЕКРЕТНАЯ КОМНАТА» title, the star in the hub, the violet
+// The owner kept this room's own look (2026-12-14): the «СЕКРЕТНАЯ КОМНАТА» title, the violet jewel in the hub (his pick, replacing the star), the violet
 // «КРУТИТЬ» button under the wheel with what a spin costs. It plays like the game: grab the rim and throw it (a hand shows
 // how on touch screens, a hand pokes the button with a mouse), and while it spins the lamp in the button's place says
 // «УДАЧИ!», then ЖМИ! → ЕЩЁ! → ДАВАЙ! while taps pump the turbo. One key = one spin; the prize
@@ -29,10 +29,9 @@ import { atlasPiece } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr } from "../services/i18n";
 import { getRoom, getWallet, onWallet, roomSpin } from "../services/game";
-import { ApiError, dev } from "../services/api";
+import { ApiError } from "../services/api";
 import { WheelView } from "../games/wheel/view";
-import { HUBK, K0, RO } from "../games/wheel/geometry";
-import { RoomHub } from "../games/wheel/hubs";
+import { K0, RO } from "../games/wheel/geometry";
 import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
@@ -83,7 +82,6 @@ class Room implements Scene {
   private btn!: LampButton;
   private costLine!: Label;
   private pokeHint = new PokeHint();
-  private hub: RoomHub | null = null;
   private turbo = new TurboFx();
   private grab!: Grab;
   private grabPad = new Container({ label: "grabPad" });
@@ -140,15 +138,7 @@ class Room implements Scene {
       this.clouds.push(c);
     }
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
-    // demo ?hub=1|2|3: a candidate hub for the owner to pick (games/wheel/hubs.ts), over the wheel's own
-    const hubKind = Number(dev("hub"));
-    const alt = hubKind === 1 || hubKind === 2 || hubKind === 3 ? hubKind : 0;
-    this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, hubOff: !!alt, onTick: (sp) => sp > R.spin.tickMin && haptic("tick") });
-    if (alt) {
-      this.hub = new RoomHub(alt);
-      this.hub.scale.set(HUBK);
-      this.wheel.root.addChild(this.hub);
-    }
+    this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => sp > R.spin.tickMin && haptic("tick") });
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.wheel.root.addChild(this.swipeHint);
     // the wallet: keys and stars
@@ -284,10 +274,6 @@ class Room implements Scene {
     this.wheel.root.scale.set(camK * C.k * (1 + C.tense * S.tense));
     this.wheel.update(dt, t);
     this.btn.update(t);
-    if (this.hub) {
-      this.hub.update(t, S.theta);
-      this.hub.alpha = 1 - smooth(0, R.dome.fade, z);
-    }
     this.glowBack.position.set(W / 2, this.st.y + R.glow.y * s);
     this.rays.position.copyFrom(this.glowBack.position);
     this.rays.rotation = (t / R.rays.turn) * Math.PI * 2;
