@@ -1,8 +1,8 @@
 // node tools/build-assets.mjs : pictures of src/design/art.ts → public/assets (atlases + manifest.json) with AssetPack.
-// 1. each source picture (PNG master when the old game has one, else its WebP/JPG) is scaled to 2× its `max` CSS size
+// 1. each source picture (art/: the PNG master where one exists, else the WebP/JPG) is scaled to 2× its `max` CSS size
 //    (never up) into raw-assets/<bundle>{m}/… (atlas parts under <bundle>{tps}/);
 // 2. AssetPack packs atlases (2048 max), makes the @2x and @1x resolutions, WebP, cache-busted names and the manifest.
-// The old game's files are only read.
+// The source pictures are only read.
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";

@@ -1,4 +1,4 @@
-// Every picture of the game: its source file (the old game's art/, never edited), the bundle (scene) it loads with,
+// Every picture of the game: its source file (in art/, taken over from the old game, never edited), the bundle (scene) it loads with,
 // and `max` = its longest side in CSS px at the biggest size it is ever shown (the game camera zoomed in included).
 // The asset build (tools/build-assets.mjs) makes it 2× that (render resolution cap) and 1× for weak phones, packs
 // small ones into 2048 atlases and writes the manifest. To change a prize picture: change `src` here and rebuild.
@@ -130,4 +130,5 @@ export const art = {
 } satisfies Record<string, ArtDef>;
 
 export type ArtName = keyof typeof art;
-export const SOURCE_DIR = "../minigames/art";
+/** the source pictures (the game's own copy: the PNG master where one exists, else the WebP/JPG) */
+export const SOURCE_DIR = "art";
