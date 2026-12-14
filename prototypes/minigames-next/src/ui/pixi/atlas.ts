@@ -17,19 +17,19 @@ export function setAtlasRes(r: number): void {
 }
 
 interface Seg { x: number; y: number; w: number }
-interface Page { cv: HTMLCanvasElement; c: CanvasRenderingContext2D; source: CanvasSource; sky: Seg[]; dirty: boolean; rects: { x: number; y: number; w: number; h: number }[] }
+interface Page { res: number; cv: HTMLCanvasElement; c: CanvasRenderingContext2D; source: CanvasSource; sky: Seg[]; dirty: boolean; rects: { x: number; y: number; w: number; h: number }[] }
 const pages: Page[] = [];
 let hooked = false;
 let used = 0;
 const sizes: string[] = [];
 
-function newPage(): Page {
+function newPage(res: number): Page {
   const cv = document.createElement("canvas");
   cv.width = SIZE;
   cv.height = SIZE;
   const c = cv.getContext("2d")!;
   c.imageSmoothingQuality = "high";
-  const p: Page = { cv, c, source: new CanvasSource({ resource: cv, resolution: ATLAS_RES, autoGenerateMipmaps: true }), sky: [{ x: 0, y: 0, w: SIZE }], dirty: false, rects: [] };
+  const p: Page = { res, cv, c, source: new CanvasSource({ resource: cv, resolution: res, autoGenerateMipmaps: true }), sky: [{ x: 0, y: 0, w: SIZE }], dirty: false, rects: [] };
   pages.push(p);
   if (!hooked) {
     hooked = true;
@@ -135,29 +135,32 @@ function flush(pg: Page): void {
   gl.generateMipmap(gl.TEXTURE_2D);
 }
 
-function place(W0: number, H0: number): { p: Page; x: number; y: number } {
+function place(W0: number, H0: number, res: number): { p: Page; x: number; y: number } {
   if (W0 > SIZE || H0 > SIZE) throw new Error(`atlas piece too big ${W0}×${H0}`);
   const W = Math.min(SIZE, W0 + GAP), H = Math.min(SIZE, H0 + GAP);
   for (const p of pages) {
+    if (p.res !== res) continue;
     const at = fit(p, W, H);
     if (at) {
       put(p, at, W, H);
       return { p, x: at.x, y: at.y };
     }
   }
-  const p = newPage();
+  const p = newPage(res);
   const at = fit(p, W, H)!;
   put(p, at, W, H);
   return { p, x: at.x, y: at.y };
 }
 
-/** Whether a piece w×h (CSS px) fits on an atlas page. */
-export const atlasFits = (w: number, h: number): boolean => w * ATLAS_RES <= SIZE && h * ATLAS_RES <= SIZE;
+/** Whether a piece w×h (CSS px) fits on an atlas page of `res` device px per CSS px. */
+export const atlasFits = (w: number, h: number, res = ATLAS_RES): boolean => w * res <= SIZE && h * res <= SIZE;
 
-/** Draws a piece w×h (CSS px) into the atlas; `paint` gets a context in CSS px with (0,0) at the piece's corner. */
-export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void): Texture {
-  const W = Math.max(1, Math.ceil(w * ATLAS_RES)), H = Math.max(1, Math.ceil(h * ATLAS_RES));
-  const { p, x, y } = place(W, H);
+/** Draws a piece w×h (CSS px) into the atlas; `paint` gets a context in CSS px with (0,0) at the piece's corner.
+ *  `res`: device px per CSS px (text asks for the screen's own, which on Low is finer than the art's); pieces of one
+ *  `res` share pages. */
+export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void, res = ATLAS_RES): Texture {
+  const W = Math.max(1, Math.ceil(w * res)), H = Math.max(1, Math.ceil(h * res));
+  const { p, x, y } = place(W, H, res);
   used += W * H;
   if (import.meta.env.DEV) sizes.push(`${W}x${H}@${pages.indexOf(p)}`);
   const c = p.c;
@@ -166,12 +169,12 @@ export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingConte
   c.rect(x, y, W, H);
   c.clip();
   c.translate(x, y);
-  c.scale(ATLAS_RES, ATLAS_RES);
+  c.scale(res, res);
   paint(c);
   c.restore();
   p.dirty = true;
   p.rects.push({ x, y, w: W, h: H });
-  return new Texture({ source: p.source, frame: new Rectangle(x / ATLAS_RES, y / ATLAS_RES, W / ATLAS_RES, H / ATLAS_RES) });
+  return new Texture({ source: p.source, frame: new Rectangle(x / res, y / res, W / res, H / res) });
 }
 
 /** How many pages (texture sources) the atlas uses, and their GPU size. */

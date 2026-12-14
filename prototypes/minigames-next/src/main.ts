@@ -27,7 +27,8 @@ async function main(): Promise<void> {
   initViewport();
   setRtl(isRtl());
   const q = initialQuality();
-  setAtlasRes(settings().artRes);
+  // never finer than the screen: on a 1× screen pieces drawn at 2× were squeezed back down, and their letters smeared
+  setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
   await initAssets();

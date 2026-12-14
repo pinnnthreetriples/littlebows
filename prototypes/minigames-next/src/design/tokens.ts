@@ -165,7 +165,9 @@ export type BudgetKind = "lobby" | "spin" | "bigWin";
 export const quality = {
   ultra: { resolution: 2, particles: 1, rays: 1, artRes: 2, lampsLit: 1 },
   high: { resolution: 2, particles: 0.7, rays: 0.75, artRes: 2, lampsLit: 1 },
-  low: { resolution: 1.5, particles: 0.45, rays: 0.5, artRes: 1, lampsLit: 1 },
+  // Low draws the screen at 2× like High (1.5× smeared every letter on 2.75× Android screens, owner 2026-12-14);
+  // it still saves on pictures, particles and rays
+  low: { resolution: 2, particles: 0.45, rays: 0.5, artRes: 1, lampsLit: 1 },
   lite: { resolution: 1, particles: 0.25, rays: 0.5, artRes: 1, lampsLit: 1 },
 } as const;
 export type Quality = keyof typeof quality;

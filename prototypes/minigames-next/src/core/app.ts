@@ -14,9 +14,13 @@ export let app: Application;
 export const layers = { scene: new Container({ label: "scene" }), fx: new Container({ label: "fx" }), flight: new Container({ label: "flight" }) };
 
 const resolutionFor = () => Math.min(devicePixelRatio || 1, Q[currentQuality()].resolution, budget.maxResolution);
+/** The sharpest the screen is drawn in this session (the start level: the adaptive step never goes above it). Text is
+ *  drawn at this many device pixels per CSS px, so it is never scaled up and never squeezed down from a bigger size. */
+export let textRes = 1;
 
 export async function createApp(host: HTMLElement): Promise<Application> {
   app = new Application();
+  textRes = resolutionFor();
   const l = layout();
   await app.init({
     preference: "webgl",

@@ -6,7 +6,8 @@ import { CanvasSource, Container, Rectangle, Sprite, Texture, type RenderLayer }
 import { sticker as STYLES, type StickerName, type StickerStyle } from "../../design/catalog";
 import { hex, rgba, type ColorName } from "../../design/tokens";
 import { fonts } from "../../design/fonts";
-import { atlasFits, atlasPiece } from "./atlas";
+import { ATLAS_RES, atlasFits, atlasPiece } from "./atlas";
+import { textRes } from "../../core/app";
 import { uiLook } from "../../design/parts/ui";
 
 const S = uiLook.sticker;
@@ -184,10 +185,12 @@ export class Sticker extends Container {
     const key = `${text}|${JSON.stringify(s)}|${split}|${rows}`;
     // already in the atlas (drawn before, or warmed up ahead with warmStickers) → free; else atlas while the text is
     // still settling, own canvas once it keeps changing
-    if (!this.opts.own && (shared.has(key) || (this.changes < LIVE_AFTER && atlasFits(W, h * rows)))) {
+    // letters at least as fine as the screen (on Low the art's pages are coarser than the screen)
+    const res = Math.max(ATLAS_RES, textRes);
+    if (!this.opts.own && (shared.has(key) || (this.changes < LIVE_AFTER && atlasFits(W, h * rows, res)))) {
       let piece = shared.get(key);
       if (!piece) {
-        piece = atlasPiece(W, h * rows, draw);
+        piece = atlasPiece(W, h * rows, draw, res);
         shared.set(key, piece);
       }
       src = piece.source as CanvasSource;

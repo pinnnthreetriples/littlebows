@@ -2,6 +2,7 @@
 // release, a light haptic), plain text in a type role.
 import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Sprite, Text, type ContainerChild } from "pixi.js";
+import { textRes } from "../../core/app";
 import type { ArtName } from "../../design/art";
 import { ease, palette, time, touch, type as T, type ColorName, type TypeRole } from "../../design/tokens";
 import { pixiFamilies, type FontSlot } from "../../design/fonts";
@@ -19,12 +20,20 @@ export function pic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
 
 type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; upper?: boolean; track?: number; shadow?: ColorName; family?: FontSlot; size?: number };
 
-// One font page per family+weight for every label in the game (letters drawn white, coloured by tint), so labels of
-// any colour batch together with the art. Arabic needs joined letters: it stays canvas text.
-// letters are drawn once at 100 px and scaled down, so one device pixel per glyph pixel is plenty
-BitmapFontManager.defaultOptions.resolution = 1;
-BitmapFontManager.defaultOptions.padding = uiLook.kit.fontPadding;
+// One letter page per family+weight+size for every label in the game (letters drawn white, coloured by tint), so
+// labels of any colour batch together with the art. The letters are drawn at the size they are shown, at the screen's
+// own pixel density: Pixi's default draws them at 100 px and squeezes them 8–10× down, which smeared every small
+// line. Arabic needs joined letters: it stays canvas text.
 const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
+const fontNames = new Set<string>();
+function letterFont(family: string[], weight: string, size: number): string {
+  const name = `lb ${family[0]} ${weight} ${size} @${textRes}`;
+  if (!fontNames.has(name)) {
+    fontNames.add(name);
+    BitmapFontManager.install({ name, style: { fontFamily: family, fontWeight: weight as "800", fontSize: size, fill: palette.white }, resolution: textRes, padding: uiLook.kit.fontPadding });
+  }
+  return name;
+}
 
 /** Plain text in a type role (DOM-like text: names, lines, captions). Origin: vertical middle, `align` horizontally. */
 export class Label extends Container {
@@ -60,10 +69,11 @@ export class Label extends Container {
     this.under?.destroy();
     const r = T[this.role];
     const o = this.opts;
+    const family = pixiFamilies(o.family ?? (r.family as FontSlot)), size = o.size ?? r.size, weight = String(r.weight) as "800";
     const style = {
-      fontFamily: pixiFamilies(o.family ?? (r.family as FontSlot)),
-      fontSize: o.size ?? r.size,
-      fontWeight: String(r.weight) as "800",
+      fontFamily: rtl ? family : letterFont(family, weight, size),
+      fontSize: size,
+      fontWeight: weight,
       lineHeight: o.size ? o.size * (r.line / r.size) : r.line,
       fill: rtl ? palette[this.color] : palette.white,
       align: o.align ?? "left",
