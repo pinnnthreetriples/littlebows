@@ -2,17 +2,15 @@
 // and the empty state. Each builder returns its container and the per-frame motion of its parts.
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
-import { cta, palette } from "../../design/tokens";
+import { palette } from "../../design/tokens";
 import { profileLook } from "../../design/parts/profile";
 import { uiLook } from "../../design/parts/ui";
 import { D2R } from "../../fx/curves";
-import { glow } from "../../fx/textures";
-import { label, pic, pressable, type Label } from "../../ui/pixi/kit";
+import { label, pic, pressable } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
-import type { LampButton } from "../../ui/pixi/lampButton";
-import { lamp } from "../sheets/parts";
+import { smallButton, type SmallButton } from "../sheets/parts";
 
-const L = profileLook.layout, M = profileLook.motion, F = profileLook.fx;
+const L = profileLook.layout, M = profileLook.motion;
 const TAU = Math.PI * 2;
 
 export type Anim = (t: number, now: number) => void;
@@ -76,34 +74,56 @@ export function cap(text: string, o: { size: number; sw: number; depth: number; 
   return new Sticker({ text: text.toUpperCase(), style: "name", tone: { size: o.size, sw: o.sw, depth: o.depth }, fit: o.fit, anchor });
 }
 
-// ---- the player card ---------------------------------------------------------------------------------------------
-// The avatar in the frame of the game's round buttons (as on the home), the photo or the initial on its glass; the name
-// and, when Telegram gives one, the @username under it (owner 2026-12-14: no stray stars, no «твой кошелёк»).
-export interface Me extends Part { name: Sticker; setName(n: string, handle?: string): void; setPhoto(url?: string): void }
-export function meCard(): Me {
-  const A = L.me.av, N = L.me.name;
-  const root = new Container({ label: "me" }), anims: Anim[] = [];
+// ---- the wallet ------------------------------------------------------------------------------------------------
+// One card (owner 2026-12-14): on top the player (the avatar in the frame of the game's round buttons, as on the home;
+// the photo or the initial on its glass; the name and the @username), a thin gold line, under it the balance (caption,
+// the star and the number) on the start side and the quiet «ПОПОЛНИТЬ» capsule on the other.
+export interface WalletCard extends Part {
+  name: Sticker; num: Sticker; numHolder: Container; caption: Sticker;
+  setName(n: string, handle?: string): void; setPhoto(url?: string): void; setTopup(text: string): void;
+}
+export function walletCard(onTopup: () => void): WalletCard {
+  const C = L.wallet, A = C.av, N = C.name, pad = C.pad, mid = C.split / 2;
+  const root = new Container({ label: "wallet" }), anims: Anim[] = [];
+  // the player
   const av = new Container({ label: "avatar" });
-  av.position.set(A.x, L.me.h / 2);
+  av.position.set(pad + A.size / 2, mid);
   const frame = pic("cx_base", A.size);
   const letter = new Sticker({ text: "?", style: "gold", tone: { size: A.letter, sw: A.sw, depth: A.depth } });
   const photo = new Container({ label: "photo" });
   av.addChild(frame, letter, photo);
-  const name = new Sticker({ text: " ", style: "name", tone: { size: N.size, sw: N.sw, depth: N.depth }, fit: L.col - N.x - N.right, anchor: 0 });
+  const nameX = pad + A.size + N.gap;
+  const name = new Sticker({ text: " ", style: "name", tone: { size: N.size, sw: N.sw, depth: N.depth }, fit: L.col - nameX - pad, anchor: 0 });
   const handle = label(" ", "small", "violet1", { size: N.handle });
-  pins.set(name, N.x);
-  handle.x = N.x;
-  root.addChild(av, name, handle);
+  pins.set(name, nameX);
+  handle.x = nameX;
+  // the line between the player and the balance
+  const line = new Graphics().moveTo(pad, C.split).lineTo(L.col - pad, C.split).stroke({ color: palette[C.line.color], width: C.line.w, alpha: C.line.alpha });
+  // the balance
+  const caption = cap(" ", { ...C.cap }, 0);
+  caption.y = C.cap.y;
+  pins.set(caption, pad);
+  const star = pic("rb_star", C.star.size);
+  star.position.set(pad + C.star.size / 2, C.row);
+  anims.push(sparkle(star));
+  const numHolder = new Container({ label: "number" });
+  numHolder.position.set(pad + C.star.size + C.star.gap, C.row);
+  const num = new Sticker({ text: "0", style: "gold", tone: { size: C.num.size, sw: C.num.sw, depth: C.num.depth }, fit: C.num.fit, anchor: 0 });
+  numHolder.addChild(num);
+  pins.set(num, 0);
+  root.addChild(av, name, handle, line, caption, star, numHolder);
+  // «ПОПОЛНИТЬ»: the capsule of «ПОКАЗАТЬ ЕЩЁ», on the other side of the balance (made again for a language)
+  let btn: SmallButton | null = null;
   return {
-    root, anims, name,
+    root, anims, name, num, numHolder, caption,
     setName(n, h) {
       put(name, n);
       letter.text = (n || "?").trim().charAt(0).toUpperCase() || "?";
       handle.text = h ? "@" + h : " ";
       handle.visible = !!h;
-      // with a handle the two lines share the card's middle; alone the name stands on it
-      name.y = h ? L.me.h / 2 - N.pair : L.me.h / 2;
-      handle.y = L.me.h / 2 + N.pair;
+      // with a handle the two lines share the middle of the top part; alone the name stands on it
+      name.y = h ? mid - N.pair : mid;
+      handle.y = mid + N.pair;
     },
     setPhoto(url) {
       photo.removeChildren().forEach((c) => c.destroy());
@@ -128,67 +148,16 @@ export function meCard(): Me {
       };
       img.src = url;
     },
+    setTopup(text) {
+      btn?.destroy({ children: true });
+      btn = smallButton(text, { kind: "cap", style: "gold", size: C.btn.size, h: C.btn.h, minW: C.btn.minW });
+      btn.position.set(L.col - pad - btn.w, C.row - btn.h / 2);
+      // the number never runs under the button: it shrinks to the room left of it
+      num.setFit(btn.x - C.star.gap - numHolder.x);
+      pressable(btn, onTopup);
+      root.addChild(btn);
+    },
   };
-}
-
-// ---- the stars card ----------------------------------------------------------------------------------------------
-// One centred column (owner 2026-12-14): the caption, the balance (the star in its glow and the number side by side),
-// the design system's green lamp button «ПОПОЛНИТЬ», and the price of a spin under it.
-export interface Main extends Part {
-  num: Sticker; numHolder: Container; caption: Sticker; btn: LampButton; priceText: Label; priceNum: Sticker; priceStar: Sprite;
-  placePrice(): void; placeBalance(): void;
-}
-export function mainCard(onTopup: () => void): Main {
-  const C = L.main, mid = L.col / 2;
-  const root = new Container({ label: "stars" }), anims: Anim[] = [];
-  const caption = cap(" ", { ...C.cap });
-  caption.position.set(mid, C.cap.y);
-  const coin = new Container({ label: "coin" });
-  const gl = new Sprite(glow());
-  gl.anchor.set(0.5);
-  gl.tint = palette[F.glowTint];
-  const star = pic("rb_star", C.coin.star);
-  coin.addChild(gl, star);
-  anims.push(beat(star), (t) => {
-    const B = M.breathe, u = unit(t, B.period);
-    gl.scale.set((C.coin.glow / gl.texture.width) * (B.from + (B.to - B.from) * u));
-    gl.alpha = C.coin.glowAlpha * (B.a0 + (B.a1 - B.a0) * u);
-  });
-  const g = glint(C.coin.glint, C.coin.g.x, C.coin.g.y, 0);
-  coin.addChild(g.s);
-  anims.push(g.anim);
-  const numHolder = new Container({ label: "number" });
-  const num = new Sticker({ text: "0", style: "gold", tone: { size: C.num.size, sw: C.num.sw, depth: C.num.depth }, fit: C.num.fit, anchor: 0 });
-  numHolder.addChild(num);
-  pins.set(num, 0);
-  // the star and the number as one group on the card's middle
-  const placeBalance = (): void => {
-    const w = C.coin.star + C.coin.gap + num.textWidth, x0 = mid - w / 2;
-    coin.position.set(x0 + C.coin.star / 2, C.row);
-    numHolder.position.set(x0 + C.coin.star + C.coin.gap, C.row);
-  };
-  const cw = cta[C.btn.cta];
-  const btn = lamp(" ", cw.w, { size: cw.size, fit: cw.fit, onTap: onTopup });
-  btn.position.set(mid, C.btn.y + btn.h / 2);
-  anims.push((t) => btn.update(t));
-  // «1 вращение = 25 ★»
-  const priceText = label(" ", "small", "violet1", { size: C.price.text });
-  const priceNum = new Sticker({ text: "0", style: "gold", tone: { size: C.price.size, sw: C.price.sw, depth: C.price.depth }, anchor: 0 });
-  const priceStar = pic("rb_star", C.price.icon);
-  anims.push(sparkle(priceStar));
-  const priceY = C.btn.y + btn.h + C.price.gapY;
-  root.addChild(caption, coin, numHolder, btn, priceText, priceNum, priceStar);
-  const placePrice = (): void => {
-    const G = C.price.gap, w = priceText.textWidth + G + priceNum.textWidth + G + C.price.icon;
-    let x = mid - w / 2;
-    priceText.position.set(x, priceY);
-    x += priceText.textWidth + G;
-    pin(priceNum, x);
-    priceNum.y = priceY;
-    x += priceNum.textWidth + G;
-    priceStar.position.set(x + C.price.icon / 2, priceY);
-  };
-  return { root, anims, num, numHolder, caption, btn, priceText, priceNum, priceStar, placePrice, placeBalance };
 }
 
 // ---- the three tiles (попытки / ключи / выиграно) ----------------------------------------------------------------

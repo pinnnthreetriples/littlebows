@@ -130,7 +130,6 @@ const ar: Messages = {
   "profile.player": "لاعب",
   "profile.stars": "نجوم في حسابك",
   "profile.topup": "اشحن",
-  "profile.spinPrice": "دورة واحدة = {n} ★",
   "profile.tries": "المحاولات",
   "profile.keys": "المفاتيح",
   "profile.won": "الأرباح",

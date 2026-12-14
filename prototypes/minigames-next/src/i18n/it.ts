@@ -130,7 +130,6 @@ const it: Messages = {
   "profile.player": "Giocatore",
   "profile.stars": "stelle sul conto",
   "profile.topup": "RICARICA",
-  "profile.spinPrice": "1 giro = {n} ★",
   "profile.tries": "giri",
   "profile.keys": "chiavi",
   "profile.won": "vinto",

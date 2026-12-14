@@ -130,7 +130,6 @@ const nl: Messages = {
   "profile.player": "Speler",
   "profile.stars": "sterren op je rekening",
   "profile.topup": "OPWAARDEREN",
-  "profile.spinPrice": "1 spin = {n} ★",
   "profile.tries": "spins",
   "profile.keys": "sleutels",
   "profile.won": "gewonnen",

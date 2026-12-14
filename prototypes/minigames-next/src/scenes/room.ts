@@ -28,6 +28,7 @@ import { ValueChip, rowRight } from "../ui/pixi/chip";
 import { pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
+import { Ribbon } from "../ui/pixi/ribbon";
 import { num, t as tr } from "../services/i18n";
 import { getRoom, getWallet, onWallet, roomSpin } from "../services/game";
 import { ApiError } from "../services/api";
@@ -66,7 +67,7 @@ class Room implements Scene {
   private hud = new Container({ label: "hud" });
   private keysN!: ValueChip;
   private starsN!: ValueChip;
-  private title!: Sticker;
+  private title!: Ribbon;
   private turbo = new TurboFx();
   private grab!: Grab;
   private grabPad = new Container({ label: "grabPad" });
@@ -141,7 +142,7 @@ class Room implements Scene {
     this.grabPad.on("pointercancel", () => this.grab.up());
     // the title; the wheel is spun by a throw of the rim, as the game's wheel (the swipe hint shows how)
     const B = R.bottom;
-    this.title = new Sticker({ text: tr("room.title"), style: "gold", tone: { ...B.titleTone }, fit: B.titleFit, letters: true, hot: true });
+    this.title = new Ribbon(tr("room.title"), B.ribbon.tone);
     this.ui.addChild(this.grabPad, this.title, this.turbo.meter, this.tapHint, this.backBtn, this.hud);
     // the turbo's salute as in the game: its sun of rays and fireworks behind the wheel, the screen's edges under the UI
     this.burstGlow.texture = haloNight();
@@ -192,8 +193,9 @@ class Room implements Scene {
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     this.hud.position.set(l.rtl ? l.margin + R.hud.gap : W - l.margin - R.hud.right, top + R.hud.top);
     const B = R.bottom;
-    this.title.position.set(W / 2, Math.max(this.st.y + B.titleY * s, top + B.titleMin));
-    this.title.scale.set(Math.min(1, s * B.titleK));
+    const rk = B.ribbon.k * Math.min(1, s * B.titleK);
+    this.title.scale.set(rk);
+    this.title.position.set(W / 2 - (B.ribbon.w * rk) / 2, Math.max(this.st.y + B.titleY * s, top + B.titleMin) - B.ribbon.mid * rk);
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
     this.turbo.meter.scale.set(s);
     this.tapHint.position.set(this.st.x + playLook.tap.x * s, this.st.y + playLook.tap.y * s);
@@ -267,6 +269,7 @@ class Room implements Scene {
     this.turbo.place(this.wheel.root.x, this.wheel.root.y, this.wheel.ro * this.wheel.root.scale.x, W, this.L.height);
     this.turbo.update(S, t, dt, W / 2, this.L.height / 2, s);
     const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
+    this.title.update(t);
     this.swipeHint.update(t, waiting);
     this.tapHint.update(t, S.z);
     this.fx.step(dt);

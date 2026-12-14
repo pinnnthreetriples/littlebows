@@ -130,7 +130,6 @@ export const ru = {
   "profile.player": "Игрок",
   "profile.stars": "звёзды на счёту",
   "profile.topup": "ПОПОЛНИТЬ",
-  "profile.spinPrice": "1 вращение = {n} ★",
   "profile.tries": "попытки",
   "profile.keys": "ключи",
   "profile.won": "выиграно",

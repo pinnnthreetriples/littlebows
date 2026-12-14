@@ -22,7 +22,7 @@ import { panel, type Frame } from "../ui/pixi/frames";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
-import { gearButton, emptyState, historyRow, mainCard, meCard, put, tile, type Anim, type Part, type Tile } from "./profile/cards";
+import { type WalletCard, gearButton, emptyState, historyRow, walletCard, put, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { openTopup } from "./sheets";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { pressable } from "../ui/pixi/kit";
@@ -71,8 +71,7 @@ class Profile implements Scene {
   }
   private ribbon!: Ribbon;
   private ribbonWrap = new Container({ label: "ribbonWrap" });
-  private me = meCard();
-  private main!: ReturnType<typeof mainCard>;
+  private wallet!: WalletCard;
   private tiles: Tile[] = [];
   private cards: Card[] = [];
   private histCard!: Card;
@@ -129,11 +128,10 @@ class Profile implements Scene {
     if (wasOwner()) this.showGear(false);
     void isOwner().then((yes) => (yes ? this.showGear(true) : this.gear?.destroy()));
     // cards
-    const me = card(L.col, L.me.h, L.me.border), mn = card(L.col, L.main.h, L.main.border);
-    me.inner.addChild(this.me.root);
-    this.main = mainCard(() => !this.moved && void openTopup());
-    mn.inner.addChild(this.main.root);
-    this.cards.push(me, mn);
+    const wc = card(L.col, L.wallet.h, L.wallet.border);
+    this.wallet = walletCard(() => !this.moved && void openTopup());
+    wc.inner.addChild(this.wallet.root);
+    this.cards.push(wc);
     for (const kind of ["tries", "keys", "won"] as const) {
       const t = tile(kind), c = card(L.col, L.mini.h, L.mini.border);
       c.inner.addChild(t.root);
@@ -153,7 +151,7 @@ class Profile implements Scene {
     this.col.addChild(this.head, ...this.cards.map((c) => c.wrap));
     this.page.addChild(this.col);
     this.root.addChild(this.bd, this.page);
-    this.anims.push(...this.me.anims, ...this.main.anims, ...this.tiles.flatMap((t) => t.anims));
+    this.anims.push(...this.wallet.anims, ...this.tiles.flatMap((t) => t.anims));
     // touch scroll: a drag anywhere moves the page (a tap on a control still taps)
     this.root.eventMode = "static";
     this.root.on("pointerdown", this.down);
@@ -176,9 +174,8 @@ class Profile implements Scene {
     this.bd.resize(W, H);
     this.root.hitArea = new Rectangle(0, 0, W, H);
     const tw = (L.col - 2 * L.mini.gap) / 3;
-    const [me, mn, a, b, c] = this.cards;
-    me.wrap.y = L.me.y;
-    mn.wrap.y = this.mainY;
+    const [wc, a, b, c] = this.cards;
+    wc.wrap.y = L.wallet.y;
     [a, b, c].forEach((t, i) => {
       t.frame.resize(tw, L.mini.h);
       t.wrap.position.set(i * (tw + L.mini.gap), this.miniY);
@@ -195,8 +192,7 @@ class Profile implements Scene {
   }
 
   /** the cards one under another, `gap` apart */
-  private readonly mainY = L.me.y + L.me.h + L.gap;
-  private readonly miniY = this.mainY + L.main.h + L.gap;
+  private readonly miniY = L.wallet.y + L.wallet.h + L.gap;
   private readonly histY = this.miniY + L.mini.h + L.gap;
 
   private layoutHistory(): void {
@@ -231,10 +227,10 @@ class Profile implements Scene {
 
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
-    this.me.setName(user()?.first_name || tr("profile.player"), user()?.username);
-    this.me.setPhoto(user()?.photo_url);
-    this.main.caption.text = tr("profile.stars").toUpperCase();
-    this.main.btn.word.text = tr("profile.topup");
+    this.wallet.setName(user()?.first_name || tr("profile.player"), user()?.username);
+    this.wallet.setPhoto(user()?.photo_url);
+    put(this.wallet.caption, tr("profile.stars").toUpperCase());
+    this.wallet.setTopup(tr("profile.topup").toUpperCase());
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
     this.tiles.forEach((t, i) => (t.cap.text = labels[i].toUpperCase()));
     this.histTitle.text = tr("profile.history").toUpperCase();
@@ -244,19 +240,13 @@ class Profile implements Scene {
   };
 
   private show(w: Wallet, bump: boolean): void {
-    const M2 = this.main;
-    const [pre, post] = tr("profile.spinPrice", { n: L.main.price.mark }).split(L.main.price.mark);
-    void post;
-    M2.priceText.text = pre.trim();
-    put(M2.priceNum, num(w.price));
-    M2.placePrice();
+    const M2 = this.wallet;
     this.tiles[0].num.text = num(w.tries);
     this.tiles[1].num.text = num(w.keys);
     this.tiles[2].num.text = num(w.won);
     if (this.shown < 0 || !bump) {
       this.count.v = w.stars;
       put(M2.num, num(w.stars));
-      M2.placeBalance();
     } else if (w.stars !== this.shown) {
       gsap.killTweensOf(this.count);
       let last = -1;
@@ -264,10 +254,7 @@ class Profile implements Scene {
         v: w.stars, duration: M.count.duration, ease: ease.out,
         onUpdate: () => {
           const v = Math.round(this.count.v);
-          if (v !== last) {
-            put(M2.num, num((last = v)));
-            M2.placeBalance();
-          }
+          if (v !== last) put(M2.num, num((last = v)));
         },
       });
       gsap.fromTo(M2.numHolder.scale, { x: M.count.bump, y: M.count.bump }, { ...M.unit, duration: M.count.bumpDuration, ease: ease.popStrong, overwrite: true });

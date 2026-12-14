@@ -130,7 +130,6 @@ const uk: Messages = {
   "profile.player": "Гравець",
   "profile.stars": "зірки на рахунку",
   "profile.topup": "ПОПОВНИТИ",
-  "profile.spinPrice": "1 обертання = {n} ★",
   "profile.tries": "спроби",
   "profile.keys": "ключі",
   "profile.won": "виграно",

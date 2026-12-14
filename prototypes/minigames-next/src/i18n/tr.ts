@@ -130,7 +130,6 @@ const tr: Messages = {
   "profile.player": "Oyuncu",
   "profile.stars": "hesabındaki yıldızlar",
   "profile.topup": "YÜKLE",
-  "profile.spinPrice": "1 çevirme = {n} ★",
   "profile.tries": "çevirme",
   "profile.keys": "anahtar",
   "profile.won": "kazanılan",

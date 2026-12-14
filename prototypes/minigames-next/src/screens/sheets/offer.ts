@@ -22,7 +22,7 @@ export async function openOffer(opts: { pct?: number; seconds?: number } = {}): 
   let y = B + K.layout.padTop;
   const ticks: ((t: number) => void)[] = [];
 
-  // the picture block: rays, the tag on its string, glints
+  // the picture block: rays, the tag on its string with its glints
   const off = new Container({ label: "off" });
   off.position.set(0, y);
   const rays = new Sprite(roundRays("winrays"));
@@ -42,18 +42,18 @@ export async function openOffer(opts: { pct?: number; seconds?: number } = {}): 
   const pct = text(`-${opts.pct ?? O.defaultPct}%`, "gold", T.pct.size, { fit: T.pct.fit, sw: T.pct.sw, depth: T.pct.depth });
   pct.position.set(0, T.pct.y - pivot);
   tag.addChild(body, ring, pct);
+  for (const g of O.glints) {
+    const m = glintMark(g.size, g.lag);
+    m.position.set(T.w * g.x, T.h * g.y - pivot);
+    tag.addChild(m);
+    ticks.push((t) => m.tick(t));
+  }
   tag.position.set(cx, O.off.h - T.h + pivot);
   ticks.push((t) => {
     tag.rotation = T.swing * D2R * Math.sin((t / T.period) * Math.PI * 2);
     pct.scale.set(T.pct.base + T.pct.amp * Math.sin((t / T.pct.period) * Math.PI * 2));
   });
   off.addChild(rays, tag);
-  for (const g of O.glints) {
-    const m = glintMark(g.size, g.lag);
-    m.position.set(cw * g.x + B, O.off.h * g.y);
-    off.addChild(m);
-    ticks.push((t) => m.tick(t));
-  }
   s.content.addChild(off);
   y += O.off.h + s.gap;
 

@@ -58,6 +58,10 @@ export class Ribbon extends Container {
   }
 
   setText(text: string): void {
+    // the same words: the letters keep their places on the arc. Laying them out again would read the arc places as the
+    // rest ones and push the title along the band on every call (owner 2026-12-14: «ПРОФИЛЬ» flew off the ribbon after
+    // a few visits to the profile)
+    if (text === this.title.text) return;
     this.title.text = text;
     this.layoutTitle();
   }

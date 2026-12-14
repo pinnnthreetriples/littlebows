@@ -1,10 +1,11 @@
 // Stretchable frames cut from the art (the old CSS border-image recipes): capsule (button2), panel, jelly fills.
 // A frame grows in width and height; its corners keep the size the design gives (border = h/2 for a capsule).
-import { Container, NineSliceSprite, Sprite } from "pixi.js";
+import { Container, Graphics, NineSliceSprite, Sprite } from "pixi.js";
 import { art, type ArtName } from "../../design/art";
 import { tex } from "../../core/assets";
 import { band } from "../../fx/textures";
 import { uiLook } from "../../design/parts/ui";
+import { palette } from "../../design/tokens";
 
 /** A 9-slice of an art piece. `border` = the on-screen width of the slice edge in CSS px. */
 export class Frame extends Container {
@@ -41,10 +42,12 @@ export const panel = (w: number, h: number, border: number = uiLook.frames.panel
 export const jelly = (w: number, h: number, tone: "green" | "gold" | "pink" = "green"): Frame =>
   new Frame(tone === "green" ? "bt_glass" : tone === "gold" ? "gl_gold" : "gl_pink", w, h, h / 2);
 
-/** A light band that sweeps across a box every `period` seconds (old `.sheen`), clipped by a cheap rect mask. */
+/** A light band that sweeps across a box every `period` seconds (old `.sheen`). It is cut to its box with round ends
+ *  (the capsule and jelly frames, radius h/2): the band never passes outside the button or plate (owner 2026-12-14). */
 export class Sheen extends Container {
   private sp: Sprite;
   private w: number;
+  private clip = new Graphics();
   constructor(w: number, h: number, public period: number = uiLook.sheen.period, public delay: number = uiLook.sheen.delay, alpha: number = uiLook.sheen.alpha) {
     super({ label: "sheen" });
     this.w = w;
@@ -53,11 +56,13 @@ export class Sheen extends Container {
     this.sp.blendMode = "add";
     this.sp.alpha = alpha;
     this.sp.skew.x = uiLook.sheen.skewX;
-    this.addChild(this.sp);
+    this.addChild(this.sp, this.clip);
+    this.sp.mask = this.clip;
     this.resize(w, h);
   }
   resize(w: number, h: number): void {
     this.w = w;
+    this.clip.clear().roundRect(0, 0, w, h, h / 2).fill(palette.white);
     this.sp.height = h * uiLook.sheen.heightK;
     this.sp.width = w * uiLook.sheen.widthK;
     this.sp.y = h / 2;

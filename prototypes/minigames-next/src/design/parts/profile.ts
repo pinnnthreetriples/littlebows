@@ -17,25 +17,22 @@ export const profileLook = {
     },
     /** the ribbon "ПРОФИЛЬ": box width, scale, top (page y) */
     ribbon: { w: 362, scale: 0.8, top: -6 },
-    /** the cards one under another, `gap` apart (the spacing scale), from the player card's top */
+    /** the cards one under another, `gap` apart (the spacing scale), from the wallet's top */
     gap: space[3],
-    /** the player card: the avatar in the round buttons' frame (its glass is `glass` of it), the initial on it; the name
-     *  `pair` over the middle when the @username stands `pair` under it */
-    me: {
-      y: 108, h: 92, border: 16,
-      av: { x: 56, size: 64, glass: 0.72, letter: 28, sw: 4, depth: 2 },
-      name: { x: 100, right: space[4], pair: 11, size: 22, sw: 4, depth: 2, handle: 13 },
-    },
-    /** the stars card, one centred column: the caption, the balance row (the star `gap` before the number), the lamp
-     *  button (`cta` of the design system) and the price `gapY` under it */
-    main: {
-      h: 234, border: 16,
-      cap: { y: 30, size: 10.5, sw: 3, depth: 1, fit: 260 },
-      row: 82,
-      coin: { star: 56, gap: space[3], glow: 120, glowAlpha: 0.7, glint: 22, g: { x: -20, y: -18 } },
-      num: { size: 44, fit: 220, sw: 5, depth: 3 },
-      btn: { y: 118, cta: "compact" },
-      price: { gapY: space[5], gap: 5, icon: 16, size: 13, sw: 3, depth: 2, text: 12, mark: "\u0001" },
+    /** the wallet: one card (owner 2026-12-14: the two cards and the lamp button were too loud). On top the player
+     *  (the avatar in the round buttons' frame, the name and the @username `pair` around the middle of the top part),
+     *  a thin gold line at `split`, under it the balance on the start side and a quiet gold «ПОПОЛНИТЬ» on the other
+     *  (no price of a spin here: owner 2026-12-14). */
+    wallet: {
+      y: 108, h: 168, border: 16, pad: space[5],
+      split: 84, line: { w: 1.5, color: "gold5", alpha: 0.35 },
+      av: { size: 60, glass: 0.72, letter: 26, sw: 4, depth: 2 },
+      name: { gap: space[3], pair: 11, size: 21, sw: 4, depth: 2, handle: 13 },
+      cap: { y: 108, size: 10, sw: 3, depth: 1, fit: 200 },
+      row: 138,
+      star: { size: 34, gap: space[2] },
+      num: { size: 32, fit: 170, sw: 4.5, depth: 3 },
+      btn: { size: 14, h: 40, minW: 150 },
     },
     mini: {
       h: 133, border: 14, gap: 8,
@@ -71,7 +68,6 @@ export const profileLook = {
     /** the count-up of the star number */
     count: { duration: time.xlong2, bump: 1.18, bumpDuration: time.xlong2 },
     beat: { period: time.loop9, deg: 9, from: 0.96, to: 1.08 },
-    breathe: { period: time.loop8, from: 0.9, to: 1.1, a0: 0.55, a1: 1 },
     sparkle: { period: time.loop5, from: 0.6, to: 1.2 },
     /** a small star next to a number: breathes between these scales */
     twinkle: { period: time.loop5, from: 0.92, to: 1.14 },
@@ -83,8 +79,5 @@ export const profileLook = {
     shine: { ribbon: { delay: 0.8, rest: 3.4 } },
     /** the ribbon at 1.4 beats of the star delay: the third tile's star is offset by a quarter of the beat */
     scroll: { follow: 14, decay: 3.2, minVel: 12, unit: { px: 1, line: 48 }, slop: 8, velSmooth: 0.5 },
-  },
-  fx: {
-    glowTint: "gold5",
   },
 } as const;

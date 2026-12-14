@@ -13,10 +13,12 @@ export const roomLook = {
     /** the game's life behind and over the wheel, as the main wheel's (homeLook: its sizes, turns, shake and tension
      *  shade); only the light's tone is the night's: the glow and two ray fans in this colour */
     burst: { ray: "blue2" },
-    /** the title over the wheel's crown (no button: the wheel is thrown, as the game's; owner 2026-12-14): its centre on
-     *  the stage, and never higher than this far under the top row (the wallet and the arrow) */
+    /** the title over the wheel's crown on the design system's ribbon, blue for the night (`rare`; owner 2026-12-14: as the
+     *  home wheel's «КОЛЕСО УДАЧИ», never bare words): the words' centre on the stage, never higher than this far under the
+     *  top row (the wallet and the arrow); the ribbon at `ribbonK` of the stage scale (the home's 0.74), its 362 box
+     *  centred, the words `ribbonMid` down the box */
     bottom: {
-      titleTone: { size: 18, sw: 2.6, depth: 2.5, track: 1.4 }, titleFit: 300, titleY: 62, titleMin: 64, titleK: 1.05,
+      titleY: 62, titleMin: 64, titleK: 1.05, ribbon: { tone: "rare", w: 362, k: 0.74, mid: 52 },
     },
 
     /** the turbo lamp's place (old #spin at stage 195, 620) and the TURBO word's (the spin itself: playLook.round) */
