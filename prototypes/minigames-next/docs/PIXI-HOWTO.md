@@ -26,7 +26,8 @@ Vite does not type-check, and wrong option names fail silently.
 - At most 16 texture sources per batch: everything of one scene comes from its atlases.
 - Hide with `visible = false` (also removes from hit tests). Invisible objects with `onRender` still run it:
   we do not use `onRender`; our loops are registered in `core/loop.ts` and check visibility.
-- Destroy subtrees with `destroy({ children: true })`; never `destroy(true)` on shared atlas textures.
+- Destroy subtrees with `destroy({ children: true, context: true })`: without `context: true` Pixi v8 keeps every
+  child Graphics' context (CPU and GPU memory leak per rebuilt screen). Never `destroy(true)` on shared atlas textures.
   Textures we create (`generateTexture`, canvases) are destroyed with `texture.destroy(true)`.
 
 ## Assets
@@ -34,9 +35,10 @@ Vite does not type-check, and wrong option names fail silently.
   before any load. Bundles = scenes (`home`, `wheel`, `win`, `chest`, `room`, `shared`). Manifest comes from AssetPack.
 - `Texture.from(alias)` only reads the cache: load first. Our `core/assets.ts` counts owners per bundle;
   a bundle is unloaded (`Assets.unloadBundle`) when its last owner leaves and the memory budget asks for it.
-- The next scene's bundle is fetched with `Assets.backgroundLoadBundle` and uploaded with
-  `renderer.prepare.upload()` (`import 'pixi.js/prepare'`) while the player is still on the current one.
-- AssetPack: source pictures are copied from the old game's `art/` at **2× their largest on-screen size**
+- The next scene's bundle is fetched with `Assets.backgroundLoadBundle`; `core/assets.ts` puts a built scene's
+  textures on the GPU itself (`upload`, visible parts only: a hidden part goes up with its first draw). A whole
+  atlas goes up for one picture, so a picture belongs to the bundle of the scene that shows it.
+- AssetPack: source pictures (`art/`, see `docs/ASSETS.md`) are copied at **2× their largest on-screen size**
   (`design/art.ts` holds that size), packed into 2048 atlases at `@2x` and `@1x`, WebP. Pixi picks the
   resolution by quality level. Original files are never edited.
 - GC: `gcActive` on, `gcMaxUnusedTime` 60 s (default).
