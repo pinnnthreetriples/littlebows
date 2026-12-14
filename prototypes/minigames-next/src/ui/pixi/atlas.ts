@@ -123,14 +123,14 @@ function flush(pg: Page): void {
   }
   const sc = scratch.getContext("2d")!;
   for (const q of rects) {
-    if (scratch.width < q.w || scratch.height < q.h) {
-      scratch.width = Math.max(scratch.width, q.w);
-      scratch.height = Math.max(scratch.height, q.h);
-    }
-    sc.clearRect(0, 0, q.w, q.h);
+    // the scratch canvas is made exactly the piece's size and uploaded as a canvas: reading its pixels back
+    // (getImageData) stalled a whole frame by 100–200 ms when the chest's cards were baked
+    if (scratch.width !== q.w || scratch.height !== q.h) {
+      scratch.width = q.w;
+      scratch.height = q.h;
+    } else sc.clearRect(0, 0, q.w, q.h);
     sc.drawImage(pg.cv, q.x, q.y, q.w, q.h, 0, 0, q.w, q.h);
-    const img = q.w === scratch.width && q.h === scratch.height ? scratch : sc.getImageData(0, 0, q.w, q.h);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, q.x, q.y, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, q.x, q.y, gl.RGBA, gl.UNSIGNED_BYTE, scratch);
   }
   gl.generateMipmap(gl.TEXTURE_2D);
 }
