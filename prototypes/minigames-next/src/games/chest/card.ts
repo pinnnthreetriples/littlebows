@@ -1,40 +1,56 @@
 // One video card of the deck (old .fcard): the drawn panel, a live clapper (the same rig as on the wheel; no caption,
-// as old: the video's name is only the card's title for a screen reader), a "sold" stamp, a tick for "kept", a flash and a glow. Built at its face size (see deckLook.card.size);
-// the deck scales it (stack depth, piles, summary), so a card never has to be redrawn. The clapper claps on a slow loop.
-import { Container, Graphics, Sprite } from "pixi.js";
+// as old: the video's name is only the card's title for a screen reader), and what grows with the drag: a colour wash
+// and a tag in the corner of that side («+1» with a key to sell, «В ЧАТ» with a video to keep). Built at its face size
+// (see deckLook.card.size); the deck scales it, so a card never has to be redrawn. The clapper claps on a slow loop.
+import { Container, Sprite } from "pixi.js";
 import { glow } from "../../fx/textures";
 import { palette } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
-import { panel } from "../../ui/pixi/frames";
+import type { ArtName } from "../../design/art";
+import { capsule, Frame, panel } from "../../ui/pixi/frames";
 import { Painter } from "../../ui/pixi/painter";
 import { pic } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { drawRig } from "../wheel/rigs";
+import { D2R } from "../../fx/curves";
 import { tk } from "./common";
+import type { SwipeKind } from "./swipe";
 
 const C = deckLook.card;
 
 export const CARD_W: number = C.size.w, CARD_H: number = C.size.h;
-export type CardState = "p" | "s" | "g";
+
+/** a tag: the sell one on the violet capsule, the keep one on the blue pill; icon + word, tilted towards its corner */
+function tag(kind: SwipeKind, icon: ArtName, text: string): Container {
+  const T = C.tag, c = new Container({ label: "tag" + kind });
+  const word = new Sticker({ text, style: "btnViolet", tone: { size: T.size, sw: T.sw, depth: T.depth }, fit: T.fit, letters: false, anchor: 0 });
+  const w = T.padL + T.icon + T.gap + word.textWidth + T.padR, left = kind === "s";
+  const bg = left ? capsule(w, T.h) : new Frame("bt_pill", w, T.h, T.h / 2);
+  const ic = pic(icon, T.icon);
+  ic.position.set(T.padL + T.icon / 2, T.h / 2);
+  word.position.set(T.padL + T.icon + T.gap, T.h / 2);
+  c.addChild(bg, ic, word);
+  c.pivot.set(left ? 0 : w, 0);
+  c.position.set(left ? -CARD_W / 2 + T.inset : CARD_W / 2 - T.inset, -CARD_H / 2 + T.y);
+  c.rotation = (left ? -T.rot : T.rot) * D2R;
+  c.alpha = 0;
+  return c;
+}
 
 export class VideoCard extends Container {
-  state: CardState = "p";
-  /** everything that looks like the card; its offset/rotation is the "breathing" and the drag, apart from the slot */
+  /** everything that looks like the card; its offset/rotation is the "breathing", apart from the slot and the drag */
   readonly body = new Container({ label: "cardBody" });
-  readonly stamp: Container;
-  readonly tick: Sprite;
-  /** the tick's own scale (its picture at deckLook.card.tick.size): a pop ends here, not at 1 */
-  readonly tickK: number;
-  readonly flash: Graphics;
+  readonly tags: Record<SwipeKind, Container>;
+  private wash: Sprite;
   private halo: Sprite;
   private frame = panel(CARD_W, CARD_H, C.frameRadius);
   private normal = new Container();
   private add = new Container();
   private paint = new Painter(this.normal, this.add);
   private phase = Math.random() * C.phaseSpan;
-  private frozen = false;
 
-  constructor(readonly id: number, readonly cardName: string) {
+  /** found: the room is known — the sell tag shows a key; before that a star (the key is a surprise) */
+  constructor(readonly id: number, readonly cardName: string, found = true) {
     super({ label: "videoCard" });
     this.halo = new Sprite(glow());
     this.halo.anchor.set(0.5);
@@ -45,60 +61,40 @@ export class VideoCard extends Container {
     this.halo.alpha = C.halo.alpha;
     this.frame.position.set(-CARD_W / 2, -CARD_H / 2);
     this.accessibleTitle = cardName;
-    this.flash = new Graphics().roundRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, C.flashRadius).fill({ color: palette.gold1 });
-    this.flash.blendMode = "add";
-    this.flash.alpha = 0;
-    this.tick = pic("ui_check", C.tick.size);
-    this.tickK = this.tick.scale.x;
-    this.tick.position.set(CARD_W / 2 - C.tick.dx, -CARD_H / 2 + C.tick.dy);
-    this.tick.alpha = 0;
-    // the "sold" stamp: a small violet plate with the word, tilted
-    this.stamp = new Container({ label: "stamp" });
-    const ST = C.stamp;
-    const word = new Sticker({ text: tk("deck.sold"), style: "btnViolet", tone: { size: ST.size, sw: ST.sw, depth: ST.depth }, letters: false });
-    const pw = word.textWidth + ST.padX, ph = ST.h, o = ST.outer, m = ST.mid;
-    const plate = new Graphics()
-      .roundRect(-pw / 2 - o.pad, -ph / 2 - o.pad, pw + o.pad * 2, ph + o.pad * 2, o.r).stroke({ color: palette.orange8, width: o.width, alpha: o.alpha })
-      .roundRect(-pw / 2 - m.pad, -ph / 2 - m.pad, pw + m.pad * 2, ph + m.pad * 2, m.r).stroke({ color: palette.gold6, width: m.width })
-      .roundRect(-pw / 2, -ph / 2, pw, ph, ST.plate.r).fill({ color: palette.violet16, alpha: ST.plate.alpha });
-    this.stamp.addChild(plate, word);
-    this.stamp.rotation = (ST.rot * Math.PI) / 180;
-    this.stamp.y = ST.y;
-    this.stamp.alpha = 0;
-    this.body.addChild(this.halo, this.frame, this.normal, this.add, this.flash, this.stamp, this.tick);
+    this.wash = new Sprite(glow());
+    this.wash.anchor.set(0.5);
+    this.wash.blendMode = "add";
+    this.wash.width = CARD_W * C.tint.k;
+    this.wash.height = CARD_H * C.tint.k;
+    this.wash.alpha = 0;
+    this.tags = { s: tag("s", found ? "nt_key" : "fx_star", "+1"), g: tag("g", "ic_video", tk("deck.tagChat")) };
+    this.body.addChild(this.halo, this.frame, this.normal, this.add, this.wash, this.tags.s, this.tags.g);
     this.addChild(this.body);
     this.draw(0);
   }
 
-  /** the stamp's tilt width etc. are fixed; the hit area is the face */
+  /** the hit area is the face */
   get hit(): { x: number; y: number; w: number; h: number } {
     return { x: -CARD_W / 2, y: -CARD_H / 2, w: CARD_W, h: CARD_H };
   }
 
-  /** sold cards go grey and quiet, kept cards glow green */
-  setState(s: CardState): void {
-    this.state = s;
-    const sold = s === "s";
-    this.halo.tint = s === "g" ? palette.green3 : palette.gold6;
-    this.halo.alpha = sold ? 0 : s === "g" ? C.halo.keptAlpha : C.halo.alpha;
-    this.frame.nine.tint = sold ? palette.violet4 : palette.white;
-    this.normal.tint = sold ? palette.violet6 : palette.white;
-    this.add.visible = !sold;
-    this.frozen = sold;
-    if (sold) this.draw(this.lastT);
+  /** the drag towards a side, k 0..1 (null: no side) */
+  lean(kind: SwipeKind | null, k: number): void {
+    this.tags.s.alpha = kind === "s" ? k : 0;
+    this.tags.g.alpha = kind === "g" ? k : 0;
+    this.wash.alpha = kind ? k * C.tint.alpha : 0;
+    if (kind) this.wash.tint = palette[kind === "s" ? C.tint.sell : C.tint.keep];
   }
 
-  private lastT = 0;
-  /** redraw the clapper at clock `t` (seconds); cards that are quiet (sold, deep in the stack) skip it */
+  /** redraw the clapper at clock `t` (seconds); cards deep in the stack skip it */
   draw(t: number): void {
-    this.lastT = t;
     const c = this.paint;
     c.begin();
     c.save();
     const K = C.clapper;
     c.translate(0, K.y + K.bob * Math.sin((t * K.turn) / K.period + this.phase));
     c.scale(K.scale);
-    drawRig(c, "clapper", this.frozen ? K.frozenAt : (t + this.phase) % K.loop, this.frozen ? 0 : 1, t + this.phase);
+    drawRig(c, "clapper", (t + this.phase) % K.loop, 1, t + this.phase);
     c.restore();
     c.end();
   }

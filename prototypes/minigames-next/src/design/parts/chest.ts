@@ -3,30 +3,34 @@
 
 export const chestLook = {
   motion: {
-    /** timeline positions (s) of the opening */
+    /** timeline positions (s) of the fall: the chest drops, lands, then waits for a tap */
     at: {
       fall: 0,
       shadowIn: 0.2, // the shadow starts to grow under the falling chest
       land: 0.42, // the chest lands: dust, shake, dark room
       raysIn: 0.5, // the light behind the chest
-      charge: 0.95, // the chest goes frantic, glints fly in, the camera leans in
-      glintBase: 0.95, // first glint start
-      hopGap: 0.13, hopScale: 0.12, hopLand: 0.28, hopSettle: 0.29, hopFlash: 0.05, hopFlashFade: 0.06, // offsets inside one hop
-      rise: 2.16, // rise, chatter
-      lock: 2.42, // the padlock goes
-      burst: 2.78, // the chest opens
-      ringB: 2.92, // the second ring
-      pillarFade: 2.96,
-      chestBounce: 2.8,
-      fountain: 2.9,
-      burstSparks: 3.08,
-      fan: 2.98, // the cards leave the chest as a fan
-      counterIn: 3.45, // the counter slams in
-      counterSettle: 3.75,
-      deal: 4.3, // the chest bows out, the cards gather
+      tapIn: 0.9, // «Нажми, чтобы открыть» comes
     },
-    /** the three hops: [start (s), height (px)] */
-    hops: [[1.05, 12], [1.42, 20], [1.79, 30]],
+    /** the chest waits for a tap; it opens by itself after `max` s (never stuck); the label pulses */
+    wait: { max: 3.5, pulse: 1.08, pulseT: 0.6, tapRise: 12 },
+    /** positions (s) from the tap of the one smooth opening (owner 2026-12-14: no hops, no jerks) */
+    open: {
+      charge: 0, // the chest tenses, glints fly in, the camera leans in, it rises
+      glintBase: 0,
+      lock: 0.15, // the padlock goes
+      burst: 0.55, // the chest opens
+      ringB: 0.69, // the second ring
+      pillarFade: 0.73,
+      chestBounce: 0.57,
+      fountain: 0.67,
+      burstSparks: 0.85,
+      fan: 0.75, // the first cards leave the chest as a fan
+      /** ten and more: the second wave this long after the first */
+      wave2: 0.6,
+      counterIn: 1.22, // the counter slams in
+      counterSettle: 1.52,
+      deal: 2.07, // the chest bows out, the cards gather
+    },
     fall: { rot: 0 },
     /** scale back to normal */
     unit: { x: 1, y: 1 },
@@ -36,10 +40,9 @@ export const chestLook = {
     landShake: { x: -8, y: 6 }, landShakeTime: 0.45,
     raysStartK: 0.2, raysAlpha: 0.8,
     redAlpha: 0.35,
-    glintTurn: 6.283, glintMin: 200, glintMax: 370, glintDelaySpan: 1.1, glintDurBase: 0.45, glintDurSpan: 0.3, glintFrom: 1.2, glintTo: 0.2, glintSpin: 200,
-    liteStartK: 0.3, liteChargeK: 0.8, liteAlpha: 0.45, camCharge: { s: 1.09, duration: 1.8 },
-    hopSquash: { x: 0.94, y: 1.08 }, hopLandSquash: { x: 1.1, y: 0.9 }, hopLite: 0.95, hopLiteFade: 0.45,
-    riseHeight: 34, chatter: { rot: 3.5, duration: 0.05, repeat: 11 }, shadowRise: 0.5,
+    glintTurn: 6.283, glintMin: 200, glintMax: 370, glintDelaySpan: 0.25, glintDurBase: 0.3, glintDurSpan: 0.15, glintFrom: 1.2, glintTo: 0.2, glintSpin: 200,
+    liteStartK: 0.3, camCharge: { s: 1.06, duration: 0.55 },
+    riseHeight: 34, shadowRise: 0.5,
     beamsStartK: 0.2, beamsAlpha: 0.95, beamsTurn: 50, liteRiseK: 1.25,
     lockStart: 0.001,
     burstSparksSmall: { n: 6, k: 0.5, dy: -20 },
@@ -56,7 +59,6 @@ export const chestLook = {
     dealChest: { squash: { x: 1.08, y: 0.9 }, squashDelay: 0.1, outDelay: 0.28, rot: 7, outY: 30, outScale: 0.7 },
     dealLite: { alpha: 0.3, k: 1.5 }, dealRays: 0.3,
     dealVeil: { alpha: 0.62, delay: 0.1 },
-    dealKray: { startK: 0.2, startDiv: 0.42, slack: 0.2, delay: 0.5, alpha: 0.55 },
   },
   layout: {
     chestMax: 230, chestFrac: 0.32,
@@ -70,8 +72,9 @@ export const chestLook = {
     dust: { rx: 125, ry: 27, dyK: 0.42, stroke: 7, alpha: 0.85 },
     ring: 200,
     fallStartK: -1.4, fallRot: -16, fallScale: { x: 0.9, y: 1.2 },
-    kray: 813,
     counter: { size: 38, fit: 300, dyK: 0.5, dy: 34 },
+    /** «Нажми, чтобы открыть» under the waiting chest */
+    tap: { size: 18, sw: 3.5, depth: 3, fit: 300, dyK: 0.5, dy: 40 },
     glint: { size: 40, count: 22, min: 6 },
     flash: 1500,
     roundRays: { size: 512, stop1: 0.55, stop2: 0.97 },

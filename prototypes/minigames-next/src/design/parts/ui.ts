@@ -106,6 +106,30 @@ export const uiLook = {
     twinkle: { period: 3.6, from: 0.8, peak: 0.86, growSpan: 0.06, fadeSpan: 0.14, size: 0.4 },
     /** below this alpha the band and the star are hidden */
     minAlpha: 0.01,
+    /** the «choice» variant (the deck's ПРОДАТЬ / ОСТАВИТЬ): its own gold frame with sockets, a violet or blue glass, a
+     *  medal with an icon on the left, the word and a line under it on the right. Shares of the width (x) and height (y). */
+    choice: {
+      ratio: { w: 1652, h: 903 },
+      /** the glass inside the frame: left, top, width, height */
+      glass: { violet: [0.0587, 0.1141, 0.8777, 0.7907], blue: [0.0593, 0.1152, 0.8765, 0.7885] },
+      /** the medal: left, top, width; the icon on it: its width (key / video) */
+      medal: { x: 0.0806, y: 0.26, w: 0.269 },
+      icon: { key: 0.2366, video: 0.183, star: 0.2 },
+      /** the word and the line under it: centre x, centre y; the box they shrink to fit */
+      word: { x: 0.145, y: -0.096, size: 15, sw: 3, depth: 2 },
+      sub: { x: 0.145, y: 0.101, size: 10.5, sw: 2.5, depth: 2 },
+      fit: 0.516,
+      /** bulb size = socket × k, at least min (px) */
+      lampK: 1.25, lampMin: 9,
+      /** the sockets of bt_choice_frame (measured): [x, y, size] as shares of the width/height/width */
+      sockets: [[0.0309, 0.2482, 0.0343], [0.0309, 0.3759, 0.0343], [0.0312, 0.4952, 0.0343], [0.0313, 0.6129, 0.0343], [0.0313, 0.7289, 0.0343], [0.051, 0.1359, 0.0343], [0.056, 0.8367, 0.0329], [0.1001, 0.0616, 0.0343], [0.1001, 0.9384, 0.0343], [0.1639, 0.0472, 0.0343], [0.1639, 0.9528, 0.0343], [0.2363, 0.0472, 0.0357], [0.2363, 0.9528, 0.0357], [0.3092, 0.0477, 0.0357], [0.3092, 0.9523, 0.0357], [0.3854, 0.0471, 0.0343], [0.3854, 0.9529, 0.0343], [0.4611, 0.0452, 0.0357], [0.4611, 0.9548, 0.0357], [0.5353, 0.048, 0.0343], [0.5353, 0.952, 0.0343], [0.6102, 0.0477, 0.0357], [0.6102, 0.9523, 0.0357], [0.6859, 0.0478, 0.0343], [0.6859, 0.9522, 0.0343], [0.7599, 0.0479, 0.0343], [0.7599, 0.9521, 0.0343], [0.8329, 0.0476, 0.0343], [0.8329, 0.9524, 0.0343], [0.8984, 0.0636, 0.0343], [0.8984, 0.9364, 0.0343], [0.944, 0.8367, 0.0329], [0.949, 0.1359, 0.0343], [0.9687, 0.6129, 0.0343], [0.9687, 0.7289, 0.0343], [0.9688, 0.4952, 0.0343], [0.9691, 0.2482, 0.0343], [0.9691, 0.3759, 0.0343]],
+      /** the soft gold light over the glass: its size (share of the glass), its alpha while leaning (× lean) and on a press */
+      flash: { k: 1.1, lean: 0.22, tint: "gold3" },
+      /** leaning (the card dragged towards it): the button grows by this, the lamps come up from `lampLow` */
+      leanGrow: 0.08, lampLow: 0.45,
+      /** the star twinkles at this point of the glass (shares of the button) */
+      star: { x: 0.36, y: -0.26 },
+    },
     /** the violet glass is the green one turned (old CSS: hue-rotate(150deg) saturate(1.15) brightness(.95)) */
     violet: {
       deg: 150, saturate: 1.15, brightness: 0.95,
@@ -115,6 +139,16 @@ export const uiLook = {
       bySin: [[-0.213, -0.715, 0.928], [0.143, 0.14, -0.283], [-0.787, 0.715, 0.072]],
       luma: [0.213, 0.715, 0.072],
     },
+  },
+  /** the hint bubble (the deck's «ПРОДАЙ ВИДЕО — ПОЛУЧИШЬ КЛЮЧ»): a capsule with an icon, two lines and a tail under it */
+  bubble: {
+    h: 56, padL: 10, padR: 20, gap: 8, icon: 48,
+    /** never wider than this: a longer line shrinks */
+    maxW: 370,
+    l1: { size: 11.5, sw: 3, depth: 2, y: -7.5 },
+    l2: { size: 10, sw: 2.5, depth: 2, y: 8 },
+    /** the tail: width, height, its colour; it stays this far inside the capsule's round ends */
+    tail: { w: 18, h: 12, color: "gold6", margin: 30 },
   },
   ribbon: {
     /** the star's sway: amplitude (rad), speed */

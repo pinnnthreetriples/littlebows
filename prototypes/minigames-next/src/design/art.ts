@@ -116,6 +116,23 @@ export const art = {
   rb_tail_r_epic: a("rb_tail_r_epic.webp", "win", 90),
   rb_tail_l_empty: a("rb_tail_l_empty.webp", "win", 90),
   rb_tail_r_empty: a("rb_tail_r_empty.webp", "win", 90),
+  // ---- the deck's carnival stage (games/chest/scenery.ts), its choice buttons, key counter and envelope ----
+  sc_arch: a("sc_arch.webp", "chest", 210), // the left half; the right half is the same picture mirrored
+  sc_crown: a("pp_crown.webp", "chest", 90), // the wheel's crown picture at the stage size (the wheel's own is 48)
+  sc_curtain: a("sc_curtain.webp", "chest", 410),
+  sc_spot: a("sc_spot.webp", "chest", 115),
+  sc_chain: a("sc_chain.webp", "chest", 80),
+  sc_podium: a("sc_podium.webp", "chest", 350),
+  bt_choice_frame: a("bt_choice_frame.webp", "chest", 200),
+  bt_choice_violet: a("bt_choice_violet.webp", "chest", 180),
+  bt_choice_blue: a("bt_choice_blue.webp", "chest", 180),
+  bt_medal: a("bt_medal.webp", "chest", 100),
+  bt_pill: a("bt_pill.webp", "chest", 130, { slice: [346, 0, 346, 0], srcW: 2149 }),
+  env_back: a("env_back.webp", "chest", 210),
+  env_front: a("env_front.webp", "chest", 210),
+  env_flap_open: a("env_flap_open.webp", "chest", 210),
+  env_flap_closed: a("env_flap_closed.webp", "chest", 210),
+  env_seal: a("env_seal.webp", "chest", 140),
   // ---- secret room ----
   nt_sky: big("nt_sky.jpg", "room", 675),
   nt_moon: a("nt_moon.webp", "room", 70),

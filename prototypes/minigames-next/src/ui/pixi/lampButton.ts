@@ -1,14 +1,25 @@
 // The lamp button (old ds/fx.js layerBtn): gold frame, green (or violet) glass, a light band sweeping over the glass,
 // a ring of lamps with a running light, the label in sticker text. Origin at its centre.
+// Variant «choice» (the deck's ПРОДАТЬ / ОСТАВИТЬ): its own frame with the lamps in its sockets, a violet or blue glass,
+// a medal with an icon on the left, the word and a line under it; it leans (grows, lights up) while the card is dragged
+// towards it and flashes when its side is chosen.
+import gsap from "gsap";
 import { CanvasSource, Container, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
+import type { ArtName } from "../../design/art";
 import { Sticker } from "./sticker";
-import { pressable } from "./kit";
-import { palette } from "../../design/tokens";
+import { pic, pressable } from "./kit";
+import { ease, palette, time } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
+import { glow } from "../../fx/textures";
+import { deckLook } from "../../design/parts/deck";
 
 const L = uiLook.lampButton;
 const N = L.lamps;
+const CH = L.choice;
+
+/** the «choice» variant: which glass, the icon on the medal (and its width key), the line under the word */
+export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; sub: string }
 
 /** The violet glass: the green glass picture with its hues turned, baked once (a tint only darkens green). */
 let violetTex: Texture | null = null;
@@ -44,9 +55,19 @@ export class LampButton extends Container {
   private star: Sprite;
   word: Sticker;
   private t0 = Math.random() * L.phaseSpan;
-  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number } } = {}) {
+  /** the line under the word (choice variant) */
+  sub: Sticker | null = null;
+  private flashSp: Sprite | null = null;
+  private leanK = 0;
+  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number }; choice?: ChoiceOpts } = {}) {
     super({ label: "lampButton" });
     this.w = w;
+    if (opts.choice) {
+      this.h = (w * CH.ratio.h) / CH.ratio.w;
+      [this.glass, this.band, this.star, this.word] = this.buildChoice(text, opts.choice);
+      if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
+      return;
+    }
     this.h = (w * L.ratio.h) / L.ratio.w;
     const fr = new Sprite(tex("bt_frame"));
     fr.anchor.set(0.5);
@@ -105,6 +126,87 @@ export class LampButton extends Container {
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
   }
 
+  /** the choice variant: frame, glass, lamps in the sockets, medal + icon, word + line, the gold light */
+  private buildChoice(text: string, o: ChoiceOpts): [Sprite, Sprite, Sprite, Sticker] {
+    const w = this.w, h = this.h;
+    const fr = new Sprite(tex("bt_choice_frame"));
+    fr.anchor.set(0.5);
+    fr.width = w;
+    fr.height = h;
+    const gb = CH.glass[o.glass], name = o.glass === "violet" ? "bt_choice_violet" : "bt_choice_blue";
+    const glass = new Sprite(tex(name));
+    glass.anchor.set(0.5);
+    glass.width = w * gb[2];
+    glass.height = h * gb[3];
+    glass.position.set(w * (gb[0] + gb[2] / 2) - w / 2, h * (gb[1] + gb[3] / 2) - h / 2);
+    const band = new Sprite(tex(name));
+    band.anchor.set(0.5);
+    band.blendMode = "add";
+    band.alpha = 0;
+    band.width = glass.width;
+    band.height = glass.height;
+    band.position.copyFrom(glass.position);
+    for (const [x, y, sz] of CH.sockets) {
+      const d = Math.max(CH.lampMin, sz * w * CH.lampK);
+      const off = new Sprite(tex("bt_off"));
+      off.anchor.set(0.5);
+      off.width = off.height = d;
+      off.position.set(x * w - w / 2, y * h - h / 2);
+      const on = new Sprite(tex("bt_on"));
+      on.anchor.set(0.5);
+      on.width = on.height = d * L.onK;
+      on.position.copyFrom(off.position);
+      on.blendMode = "add";
+      this.lampsOff.push(off);
+      this.lampsOn.push(on);
+    }
+    const M = CH.medal, medal = pic("bt_medal", w * M.w, 0, 0);
+    medal.position.set(w * M.x - w / 2, h * M.y - h / 2);
+    const icon = pic(o.icon, w * CH.icon[o.iconSize]);
+    icon.position.set(medal.x + medal.width / 2, medal.y + medal.height / 2);
+    const fl = new Sprite(glow());
+    fl.anchor.set(0.5);
+    fl.blendMode = "add";
+    fl.tint = palette[CH.flash.tint];
+    fl.width = glass.width * CH.flash.k;
+    fl.height = glass.height * CH.flash.k;
+    fl.position.copyFrom(glass.position);
+    fl.alpha = 0;
+    this.flashSp = fl;
+    const star = new Sprite(tex("bt_star"));
+    star.anchor.set(0.5);
+    star.blendMode = "add";
+    star.position.set(w * CH.star.x, h * CH.star.y);
+    const W = CH.word, S = CH.sub;
+    const word = new Sticker({ text, style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * CH.fit, letters: true, hot: true });
+    word.position.set(w * W.x, h * W.y);
+    this.sub = new Sticker({ text: o.sub, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * CH.fit, letters: false });
+    this.sub.position.set(w * S.x, h * S.y);
+    this.addChild(fr, glass, ...this.lampsOff, band, fl, ...this.lampsOn, star, medal, icon, word, this.sub);
+    return [glass, band, star, word];
+  }
+
+  /** choice variant: the card is dragged towards this button, `k` 0..1 (it grows, its light and lamps come up) */
+  lean(k: number): void {
+    this.leanK = k;
+    this.scale.set(deckLook.motion.unit.x + k * CH.leanGrow);
+    if (this.flashSp) this.flashSp.alpha = k * CH.flash.lean;
+  }
+
+  /** choice variant: its side was chosen (a gold flash and a pop) */
+  flash(): void {
+    const P = deckLook.motion.press;
+    if (this.flashSp) gsap.fromTo(this.flashSp, { alpha: P.flash }, { alpha: 0, duration: P.t });
+    gsap.fromTo(this.scale, { x: P.from, y: P.from }, { ...deckLook.motion.unit, duration: P.popT, ease: ease.popStrong });
+  }
+
+  /** choice variant: a new line under the word (e.g. after the first sale) */
+  setSub(text: string): void {
+    if (!this.sub) return;
+    this.sub.text = text;
+    gsap.fromTo(this.sub.scale, { x: deckLook.motion.sell.keysBump, y: deckLook.motion.sell.keysBump }, { ...deckLook.motion.unit, duration: time.long3, ease: ease.spring });
+  }
+
   private dimmed = false;
   /** «off» (old .spin.off, the «УДАЧИ!» state): a dim glass, no sweep, the lamps glow low */
   setOff(on: boolean): void {
@@ -120,9 +222,10 @@ export class LampButton extends Container {
   update(t: number): void {
     const tt = t + this.t0;
     // running light: each lamp bright then dims over one cycle, phase by index
-    for (let n = 0; n < N; n++) {
+    const low = this.sub ? CH.lampLow + (1 - CH.lampLow) * this.leanK : 0;
+    for (let n = 0; n < this.lampsOn.length; n++) {
       const u = (((tt + ((n % L.phaseMod) / L.phaseMod) * L.phaseSpread) % L.lampPeriod) + L.lampPeriod) % L.lampPeriod / L.lampPeriod;
-      const a = u < L.peak ? 1 - u : u < L.dimEnd ? L.dimFrom - ((u - L.peak) / L.dimSpan) * L.dimDrop : L.lampFloor;
+      const a = Math.max(low, u < L.peak ? 1 - u : u < L.dimEnd ? L.dimFrom - ((u - L.peak) / L.dimSpan) * L.dimDrop : L.lampFloor);
       this.lampsOn[n].alpha = this.dimmed ? a * uiLook.lampButton.off.lampK : a;
     }
     // sweep band: a slow period, crosses in part of it

@@ -5,10 +5,12 @@ import { t as tr, type Key } from "../../services/i18n";
 import { chestLook } from "../../design/parts/chest";
 import type { ArtName } from "../../design/art";
 import type { Emitter } from "../../fx/particles";
+import { settings } from "../../core/quality";
+import { quality } from "../../design/tokens";
 
 // Russian fallbacks keep the scene readable until docs/new-keys-chest.json is merged into src/i18n/.
 const FALLBACK: Record<string, string> = {
-  "chest.kept": "ОСТАВЛЕНО", "chest.count": "{n} ВИДЕО", "chest.tipTitle": "ПРОДАЙ ВИДЕО", "chest.tipBody": "получишь ключ за каждое видео",
+  "chest.count": "{n} ВИДЕО",
   "chest.netError": "Нет связи. Попробуй ещё раз",
 };
 /** One text by key: existing keys come from src/i18n, new ones from docs/new-keys-chest.json once merged. */
@@ -35,9 +37,10 @@ export interface Env {
   ctx: gsap.Context;
 }
 
-/** A few pictures thrown from a point (old spray). */
+/** A few pictures thrown from a point. High and ultra throw them all (the approved look); low and lite fewer. */
 export function spray(env: Env, n: number, art: ArtName, x: number, y: number, power = 1): void {
-  for (let i = 0; i < n; i++) {
+  const m = Math.max(1, Math.round(n * Math.min(1, settings().particles / quality.high.particles)));
+  for (let i = 0; i < m; i++) {
     const F = chestLook.fx.spray, a = Math.random() * Math.PI * 2, v = rnd(F.vMin, F.vMax) * power * F.vK;
     env.fx.add({ art, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: F.g, drag: F.drag, size: rnd(F.sizeMin, F.sizeMax), life: rnd(F.lifeMin, F.lifeMax), fade: F.fade, delay: Math.random() * F.delayMax });
   }

@@ -45,6 +45,7 @@ import { openAlmost, openOffer, openRoomLure, openShop } from "../screens/sheets
 import { go } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
+import { probeHook } from "../core/probe";
 import { openChest } from "../games/chest/scene";
 import { HomeDoor } from "./room";
 import { MoreCards } from "./homeMore";
@@ -857,6 +858,9 @@ class Home implements Scene {
     document.addEventListener("visibilitychange", back);
     const idle = setInterval(back, 45_000);
     this.stops.push(() => document.removeEventListener("visibilitychange", back), tgOn("activated", back), () => clearInterval(idle));
+    // the checks open the last video prize's chest again (memory over several chests in a row)
+    probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
+    this.stops.push(() => probeHook("chestAgain", null));
     back(); // back on the home from the profile or the room
   }
 
@@ -885,8 +889,10 @@ class Home implements Scene {
 
   /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
    * shade fills the strips outside that band. */
+  private lastDeck: Prize | null = null;
   private async openDeck(p: Prize): Promise<void> {
     this.chestOpen = true;
+    this.lastDeck = p;
     const known = roomKnown();
     setTeleScene("chest");
     const L = this.L;

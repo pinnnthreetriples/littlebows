@@ -21,6 +21,9 @@ import { label, pic, pressable } from "../ui/pixi/kit";
 import { shine, live, glint } from "../ui/pixi/letters";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { Emitter, sparks, confetti, firework } from "../fx/particles";
+import { Bubble } from "../ui/pixi/bubble";
+import { Scenery } from "../games/chest/scenery";
+import { VideoCard } from "../games/chest/card";
 
 const params = new URLSearchParams(location.search);
 const W = Math.max(320, Math.min(560, Number(params.get("w")) || 390));
@@ -104,7 +107,7 @@ async function main(): Promise<void> {
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   setQuality(q);
   await initAssets();
-  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab")]);
+  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("chest", "lab")]);
   bar();
 
   const scene = new Container({ label: "lab" });
@@ -180,6 +183,51 @@ async function main(): Promise<void> {
   const prizes = [{ videos: 1 }, { videos: 5 }, { videos: 10 }, { tries: 1 }, { tries: 3 }, { discount: 20 }, { discount: 50 }, { stars: 5 }, { stars: 100 }, {}].map(prizeOf);
   y = row(board, y, "Призы: " + prizes.map((p) => `${p.kind} ${p.n}`).join(" · "), prizes.map((p) => pic(iconOf(p), 44)), 10, 60);
   y = row(board, y, "Стёкла секторов", sectorArt.map((n) => pic(n, 64)), 10, 80);
+
+  // the deck on the carnival stage (deckLook, uiLook.lampButton.choice, uiLook.bubble)
+  const cw = Math.min(186, (W - 44) / 2);
+  const sell = new LampButton(tr("deck.sell"), cw, { choice: { glass: "violet", icon: "nt_key", iconSize: "key", sub: tr("deck.plusKey") }, onTap: () => sell.flash() });
+  const keep = new LampButton(tr("deck.keep"), cw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video", sub: tr("deck.toChat") }, onTap: () => keep.flash() });
+  y = row(board, y, "Колода · кнопки ПРОДАТЬ / ОСТАВИТЬ (жми — вспышка; качаются — карту тянут к ним)", [sell, keep], 12, 80);
+  anims.push((t) => {
+    const k = Math.max(0, Math.sin(t * 1.5));
+    sell.lean(k);
+    keep.lean(Math.max(0, -Math.sin(t * 1.5)));
+    sell.update(t);
+    keep.update(t);
+  });
+  const hint = new Bubble("nt_key", tr("deck.hintSell"), tr("deck.hintRoom"), -60);
+  const hint2 = new Bubble("fx_star", tr("deck.hintSurprise"), tr("deck.hintSecret"));
+  const hw = new Container(), hw2 = new Container();
+  hw.addChild(hint);
+  hw2.addChild(hint2);
+  y = row(board, y, "Колода · подсказка Bubble (ключ · сюрприз)", [hw, hw2], 12, 70);
+  // the stage: a small copy, a card on the podium leaning to a side with its tag
+  const stage = new Container();
+  const sw = 390, sh = 520, foc = { x: sw / 2, y: 300 };
+  const sc = new Scenery(sw / 2, foc, 1);
+  sc.setCount("3 / 5");
+  sc.show(0);
+  const card = new VideoCard(1, tr("deck.video", { n: 1 }));
+  card.position.set(foc.x, foc.y);
+  card.scale.set(230 / 270);
+  stage.addChild(sc.back, sc.floor, card);
+  stage.scale.set((W - 32) / sw);
+  const clip = new Graphics().rect(0, 0, sw, sh).fill({ color: palette.ink6 });
+  stage.addChildAt(clip, 0);
+  stage.mask = new Graphics().rect(0, 0, sw, sh).fill({ color: palette.white });
+  stage.addChild(stage.mask as Graphics);
+  y = row(board, y, "Колода · сцена (арка, занавес, прожекторы, табличка, подиум), карта с ярлыками +1 / В ЧАТ", [stage], 0, sh);
+  anims.push((t) => {
+    sc.update(t);
+    card.draw(t);
+    const v = Math.sin(t * 1.2);
+    card.lean(v > 0 ? "s" : "g", Math.abs(v));
+    card.rotation = -v * 0.12;
+  });
+  // the envelope, the keys pill and the clapper: their pictures
+  const envPics = (["env_back", "env_flap_open", "env_front", "env_flap_closed", "env_seal", "bt_pill", "bt_medal"] as const).map((n) => pic(n, 64));
+  y = row(board, y, "Колода · конверт (задник, клапан открыт, перед, клапан закрыт, печать), пилюля, медаль (хлопушка — на карте выше)", envPics, 10, 80);
 
   // particles
   const back = new Emitter(true);
