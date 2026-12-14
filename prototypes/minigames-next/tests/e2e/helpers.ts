@@ -14,9 +14,22 @@ export async function open(page: Page, query: string): Promise<string[]> {
   await page.waitForFunction(() => document.documentElement.classList.contains("ready") || !!document.body.dataset.error, null, { timeout: 60_000 });
   const err = await page.evaluate(() => document.body.dataset.error ?? "");
   if (err) errors.push(err);
-  // the entrance plays ~2.5 s
-  await page.waitForTimeout(3000);
+  // the entrance plays ~2.5 s: wait until the texts stop moving (two equal looks 300 ms apart), at most 3.5 s
+  await settle(page);
   return errors;
+}
+
+/** Waits until the texts on the stage stop moving: two equal looks `gap` ms apart, at most `max` ms. */
+export async function settle(page: Page, gap = 300, max = 3500): Promise<void> {
+  const look = () => page.evaluate(() => JSON.stringify((window as unknown as { __probe: { texts(): { text: string; x: number; y: number; w: number }[] } }).__probe.texts().map((t) => [t.text, Math.round(t.x), Math.round(t.y), Math.round(t.w)])));
+  const end = Date.now() + max;
+  let last = await look();
+  while (Date.now() < end) {
+    await page.waitForTimeout(gap);
+    const now = await look();
+    if (now === last) return;
+    last = now;
+  }
 }
 
 export const texts = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { texts(): TextReport[] } }).__probe.texts());

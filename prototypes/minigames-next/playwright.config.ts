@@ -4,13 +4,17 @@
 // PW_SOFT=1 draws in software (SwiftShader, ~4-14 fps) for a machine without a usable GPU.
 // PW_CHROME may point at an already installed Chromium to avoid a download.
 import { defineConfig } from "@playwright/test";
+// @ts-expect-error a plain .mjs module shared with the film scripts
+import { GL_ARGS } from "./tools/gl.mjs";
 
-const GL = process.env.PW_SOFT ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"];
+const GL: string[] = GL_ARGS;
 
 export default defineConfig({
   testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/gpu-setup.ts",
   timeout: 180_000,
-  workers: 1,
+  // one at a time by default (memory and frame checks need the machine alone); PW_WORKERS for the window matrix
+  workers: Number(process.env.PW_WORKERS) || 1,
   reporter: [["list"]],
   use: {
     baseURL: process.env.PW_BASE ?? "http://127.0.0.1:5181/",

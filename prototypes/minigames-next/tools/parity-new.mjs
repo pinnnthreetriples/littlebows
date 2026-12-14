@@ -1,11 +1,13 @@
 // Films the NEW version (vite preview of dist on 5181, demo mode) at 390x844, the same screens as tools/parity-old.mjs.
 // Usage: node tools/parity-new.mjs <step> ...   Pictures: docs/parity/new/<name>.png
 import { chromium } from "@playwright/test";
+import { GL_ARGS, printRenderer } from "./gl.mjs";
 const BASE = process.env.NEW_BASE ?? "http://127.0.0.1:5181/";
 const OUT = "docs/parity/new/";
-const b = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const b = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args: GL_ARGS });
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, locale: "ru-RU" });
 const page = await ctx.newPage();
+await printRenderer(page);
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 const shot = (n) => page.screenshot({ path: OUT + n + ".png" });

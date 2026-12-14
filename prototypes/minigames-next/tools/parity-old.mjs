@@ -2,12 +2,14 @@
 // Usage: node tools/parity-old.mjs <step-name> ...   (PW_CHROME may point at an installed Chromium)
 // Each step is a function below; pictures go to docs/parity/old/<name>.png.
 import { chromium } from "@playwright/test";
+import { GL_ARGS, printRenderer } from "./gl.mjs";
 const BASE = process.env.OLD_BASE ?? "https://games-test.noxxshop.com/proto/c322c9b/";
 const OUT = "docs/parity/old/";
-const b = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const b = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args: GL_ARGS });
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, locale: "ru-RU" });
 await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
 const page = await ctx.newPage();
+await printRenderer(page);
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 const shot = (n, o = {}) => page.screenshot({ path: OUT + n + ".png", ...o });

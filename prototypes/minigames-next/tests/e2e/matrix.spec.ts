@@ -4,6 +4,9 @@
 import { test, expect } from "@playwright/test";
 import { open, texts } from "./helpers";
 
+// independent pages: with PW_WORKERS > 1 they run side by side
+test.describe.configure({ mode: "parallel" });
+
 const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800], [375, 667], [390, 844], [402, 874], [430, 932], [420, 600], [768, 1024], [844, 390]];
 const LANGS = (process.env.PW_LANGS ?? "ru,de,ar").split(",");
 
