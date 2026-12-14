@@ -15,6 +15,8 @@ export const roomLook = {
       btnW: 250, btnY: 612, costK: 0.5, costGap: 16, noKeys: 0.6,
       knock: 6, knockTween: { duration: 0.5, ease: ease.spring },
     },
+    /** a candidate hub (demo ?hub=) fades out as the camera comes in */
+    dome: { fade: 0.3 },
     /** the turbo lamp's place (old #spin at stage 195, 620), the TURBO word, the sparks of a passing second / a new stage */
     meterY: 620, turboY: 588,
     fx: { secondLift: 480, secondCount: 8, stageInset: 20, stageCount: 8, stageSpeed: 1.2 },

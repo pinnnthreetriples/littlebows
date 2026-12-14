@@ -55,7 +55,7 @@ let HP: Record<HubK, Part> | null = null;
 let HPN: Record<HubK, Part> | null = null;
 
 /** `pedestal`: the stand under the wheel, with how far it has risen (0 home … 1 game and room); left out = none */
-export interface WheelOpts { night?: boolean; pedestal?: number; onTick?: (speed: number) => void }
+export interface WheelOpts { night?: boolean; pedestal?: number; onTick?: (speed: number) => void; /** another hub is drawn over it (demo) */ hubOff?: boolean }
 
 export class WheelView {
   readonly root = new Container({ label: "wheel" });
@@ -399,7 +399,7 @@ export class WheelView {
     this.halo.visible = far && hubA > LK.update.k56;
     this.halo.rotation = t * wheelLook.view.haloSpin;
     this.halo.alpha = wheelLook.view.haloAlpha * hubA;
-    if (far && hubA > LK.update.k57) {
+    if (far && hubA > LK.update.k57 && !this.opts.hubOff) {
       C.save();
       const k = (1 - LK.update.k58 * (1 - hubA)) * HUBK;
       C.scale(k);
