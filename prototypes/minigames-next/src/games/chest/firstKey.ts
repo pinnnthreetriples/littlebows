@@ -340,7 +340,7 @@ export function firstKey(W: number, H: number, from: P): Promise<void> {
           stopFrame();
           loops.forEach((l) => l.kill());
           gsap.killTweensOf(st);
-          root.destroy({ children: true });
+          root.destroy({ children: true, context: true });
         });
         });
       });

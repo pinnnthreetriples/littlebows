@@ -454,7 +454,7 @@ export class WinWindow {
     for (const s of this.stops) s();
     this.tl.kill();
     this.loops.forEach((l) => l.kill());
-    this.root.destroy({ children: true });
+    this.root.destroy({ children: true, context: true });
     this.dark.destroy();
   }
   get size(): { w: number; h: number } {

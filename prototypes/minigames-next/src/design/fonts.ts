@@ -35,5 +35,7 @@ export const faces: FontFace[] = [
 
 /** A font stack for a slot: the face, then Arabic, then the system's. */
 export const stack = (slot: FontSlot): string => `${fonts[slot]}, ${fonts.arabic}, system-ui, sans-serif`;
-/** Pixi wants an array of families. */
-export const pixiFamilies = (slot: FontSlot): string[] => [fonts[slot], fonts.arabic, "sans-serif"];
+/** Pixi wants an array of families, names already in quotes: Pixi quotes them in place when it first measures a text,
+ *  and its bitmap-font cache is keyed by that string, so a quoted and an unquoted copy of one font were two glyph
+ *  atlases on the GPU. */
+export const pixiFamilies = (slot: FontSlot): string[] => [`"${fonts[slot]}"`, `"${fonts.arabic}"`, "sans-serif"];

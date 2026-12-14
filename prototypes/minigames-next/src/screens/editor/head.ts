@@ -32,6 +32,6 @@ export function editorHead(slot: HTMLElement, title: string): () => void {
   return () => {
     offFrame();
     offLayout();
-    root.destroy({ children: true });
+    root.destroy({ children: true, context: true });
   };
 }

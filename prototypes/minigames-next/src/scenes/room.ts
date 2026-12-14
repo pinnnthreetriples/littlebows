@@ -445,7 +445,7 @@ class Room implements Scene {
     this.tapHint.dispose();
     this.wheel.dispose();
     release("room", "room");
-    this.root.destroy({ children: true });
+    this.root.destroy({ children: true, context: true });
   }
 }
 

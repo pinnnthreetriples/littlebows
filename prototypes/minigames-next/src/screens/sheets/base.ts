@@ -111,7 +111,7 @@ export class Sheet {
   showError(text: string | null): void {
     const E = K.err;
     if (this.errBox) {
-      this.errBox.destroy({ children: true });
+      this.errBox.destroy({ children: true, context: true });
       this.errBox = null;
     }
     let shift = 0;
@@ -266,7 +266,7 @@ export class Sheet {
     for (const s of this.stops) s();
     for (const a of this.loops) a.kill();
     gsap.killTweensOf([this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale]);
-    this.root.destroy({ children: true });
+    this.root.destroy({ children: true, context: true });
     if (this.dom) this.overDom(false);
     for (const b of this.bundles) release(b, this.id);
     if (current === this) current = null;

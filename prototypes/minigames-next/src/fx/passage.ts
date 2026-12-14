@@ -124,6 +124,6 @@ export class Passage extends Container {
   dispose(): void {
     this.stop();
     gsap.killTweensOf([this, this.bg, this.far, this.core, this.core.scale]);
-    this.destroy({ children: true });
+    this.destroy({ children: true, context: true });
   }
 }

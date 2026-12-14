@@ -542,7 +542,7 @@ export class WheelView {
   }
 
   dispose(): void {
-    this.root.destroy({ children: true });
+    this.root.destroy({ children: true, context: true });
     this.disc.texture.destroy(true);
     this.rim.texture.destroy(true);
   }

@@ -86,10 +86,12 @@ async function spreadUpload(res: Record<string, unknown> | undefined, also: stri
   }
 }
 
-/** Uploads a built scene's textures before it is first shown. */
+/** Uploads a built scene's textures before it is first shown (only what is shown: a hidden part goes up with its
+ *  first draw, so the home does not carry the stand's pictures it never draws). */
 export async function upload(root: Container): Promise<void> {
   const seen = new Set<TextureSource>();
   const walk = (c: Container): void => {
+    if (!c.visible) return;
     const src = (c as { texture?: Texture }).texture?.source;
     if (src) seen.add(src);
     for (const k of c.children) walk(k as Container);

@@ -300,7 +300,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   ctx.kill();
   killDeep(host, gsap);
   gsap.killTweensOf([cam, shake, rig.s]);
-  host.removeChildren().forEach((c) => c.destroy({ children: true }));
+  host.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
   rayTex.destroy(true);
   return result;
 }

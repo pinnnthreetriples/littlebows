@@ -26,6 +26,8 @@ export class Pedestal {
 
   constructor(ped: number) {
     this.ped.v = ped;
+    // not drawn until risen: one frame of it on the home would put the whole wheel atlas on the GPU (14 MiB)
+    this.root.visible = ped > MOTION.leave.minPed;
     this.base = pic("st_base", LAYOUT.baseW, 0.5, 1);
     this.breath = pic("st_base", LAYOUT.baseW, 0.5, 1);
     this.breath.blendMode = "add";

@@ -242,15 +242,19 @@ class Profile implements Scene {
   }
 
   // ------------------------------------------------------------------ history
+  /** draws the rows from `from` on; from the top (0) the old rows go first, animated or not (a reset used to add the
+   *  whole history again under the old one on every visit) */
   private renderRows(animate: boolean, from = 0): void {
     const w = L.col - 2 * L.hist.list.x;
-    if (!animate) {
-      this.list.removeChildren().forEach((c) => c.destroy({ children: true }));
+    if (!animate) from = 0;
+    if (from === 0) {
+      this.emptyPart = null;
+      gsap.killTweensOf(this.rowParts.map((r) => r.wrap.children[0]));
+      this.list.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
       this.rowParts = [];
-      from = 0;
     }
     if (this.emptyPart) {
-      this.emptyPart.root.destroy({ children: true });
+      this.emptyPart.root.destroy({ children: true, context: true });
       this.emptyPart = null;
     }
     const fresh: Container[] = [];
@@ -397,6 +401,6 @@ class Profile implements Scene {
   dispose(): void {
     this.leave();
     for (const s of this.stops.splice(0)) s();
-    this.root.destroy({ children: true });
+    this.root.destroy({ children: true, context: true });
   }
 }

@@ -90,7 +90,7 @@ export function summary(env: Env, deck: Deck, back: Backdrop, onFrame: (fn: (t: 
       c.position.set(cx, M.toast.y);
       root.addChild(c);
       gsap.fromTo(c, { alpha: 0, y: M.toast.from }, { alpha: 1, y: M.toast.y, duration: time.long1, ease: ease.pop });
-      gsap.to(c, { alpha: 0, duration: time.medium3, delay: M.toast.hold, onComplete: () => void c.destroy({ children: true }) });
+      gsap.to(c, { alpha: 0, duration: time.medium3, delay: M.toast.hold, onComplete: () => void c.destroy({ children: true, context: true }) });
     };
     async function commit(): Promise<void> {
       if (sending) return;
@@ -179,7 +179,7 @@ export function summary(env: Env, deck: Deck, back: Backdrop, onFrame: (fn: (t: 
         kt.to(k, { x: chip.x - KY.fly.dx, y: chip.y, rotation: KY.fly.spin * D2R, duration: KY.fly.duration, ease: ease.in }, KY.fly.at);
         kt.to(k.scale, { x: KY.fly.scale, y: KY.fly.scale, duration: KY.fly.duration, ease: ease.in }, KY.fly.at);
         kt.add(() => env.run(() => {
-          k.destroy({ children: true });
+          k.destroy({ children: true, context: true });
           shown++;
           num.text = String(shown);
           haptic("press");

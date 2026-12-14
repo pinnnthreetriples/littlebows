@@ -290,9 +290,10 @@ export class MoreCards extends Container {
     const G = M.layout;
     const h = G.bgUp + sectionH;
     const cv = document.createElement("canvas");
-    cv.width = Math.ceil(W);
-    cv.height = Math.ceil(h);
+    cv.width = Math.ceil(W * G.bgRes);
+    cv.height = Math.ceil(h * G.bgRes);
     const c = cv.getContext("2d")!;
+    c.scale(cv.width / W, cv.height / h);
     const lin = c.createLinearGradient(0, 0, 0, h);
     lin.addColorStop(0, rgba("red6", 1));
     lin.addColorStop(0.5, rgba("violet10", 1));
@@ -317,6 +318,7 @@ export class MoreCards extends Container {
     c.fillRect(0, 0, W, h);
     if (this.ground.texture !== Texture.EMPTY) this.ground.texture.destroy(true);
     this.ground.texture = new Texture({ source: new CanvasSource({ resource: cv }) });
+    this.ground.scale.set(W / cv.width, h / cv.height);
     this.ground.position.set(-x, -G.bgUp);
   }
 

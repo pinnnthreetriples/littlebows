@@ -84,7 +84,7 @@ export const art = {
   pp_ruby: a("pp_ruby.webp", "wheel", 72),
   pp_mount: a("pp_mount.webp", "wheel", 104),
   pp_crown: a("pp_crown.webp", "wheel", 48),
-  st_base: a("st_base.webp", "wheel", 560),
+  st_base: a("st_base.webp", "core", 560), // with the other stand parts: in "wheel" it alone put that 14 MiB atlas on the GPU
   // ---- home ----
   bg2: big("bg2.jpg", "home", 675),
   dice_sq: big("dice_sq.jpg", "home", 200),

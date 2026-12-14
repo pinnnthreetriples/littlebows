@@ -182,9 +182,9 @@ export class TurboFx {
 
   dispose(): void {
     this.wordLoop?.kill();
-    this.meter.destroy({ children: true });
+    this.meter.destroy({ children: true, context: true });
     this.streaks.destroy();
-    this.screen.destroy({ children: true });
+    this.screen.destroy({ children: true, context: true });
     this.word.destroy();
   }
 }

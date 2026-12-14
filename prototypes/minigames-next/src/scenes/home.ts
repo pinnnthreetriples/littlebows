@@ -917,7 +917,7 @@ class Home implements Scene {
       if (r?.room) queueMicrotask(() => void go("room"));
     } finally {
       popOverlay("deck");
-      host.destroy({ children: true });
+      host.destroy({ children: true, context: true });
       shade.destroy();
       release("chest", "chest");
       release("win", "chest");
@@ -1295,7 +1295,7 @@ class Home implements Scene {
     this.tapHint.dispose();
     this.pokeHint.dispose();
     this.wheel.dispose();
-    this.root.destroy({ children: true });
+    this.root.destroy({ children: true, context: true });
   }
 }
 void app;
