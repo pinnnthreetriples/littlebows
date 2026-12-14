@@ -1,6 +1,6 @@
 // Memory over chests in a row: the chest and its deck are built and thrown away whole each time, so after five more
 // chests the heap, the sprites, the atlas pages and the texture memory come back to where they were after the first.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fast";
 import { open, probe, texts } from "./helpers";
 
 interface Mem { heapMiB: number; atlas: { pages: number; mib: number }; sprites: number }

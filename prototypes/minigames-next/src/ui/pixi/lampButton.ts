@@ -67,7 +67,7 @@ export class LampButton extends Container {
     this.w = w;
     if (opts.choice) {
       this.h = (w * CH.ratio.h) / CH.ratio.w;
-      [this.glass, this.band, this.star, this.word] = this.buildChoice(text, opts.choice);
+      [this.glass, this.band, this.star, this.word, this.wordOpts] = this.buildChoice(text, opts.choice);
       if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
       return;
     }
@@ -133,7 +133,7 @@ export class LampButton extends Container {
   }
 
   /** the choice variant: frame, glass, lamps in the sockets, medal + icon, word + line, the gold light */
-  private buildChoice(text: string, o: ChoiceOpts): [Sprite, Sprite, Sprite, Sticker] {
+  private buildChoice(text: string, o: ChoiceOpts): [Sprite, Sprite, Sprite, Sticker, Omit<StickerOpts, "text">] {
     const w = this.w, h = this.h;
     const fr = new Sprite(tex("bt_choice_frame"));
     fr.anchor.set(0.5);
@@ -184,12 +184,13 @@ export class LampButton extends Container {
     star.blendMode = "add";
     star.position.set(w * CH.star.x, h * CH.star.y);
     const W = CH.word, S = CH.sub;
-    const word = new Sticker({ text, style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * CH.fit, letters: true, hot: true });
+    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * CH.fit, letters: true, hot: true } as const;
+    const word = new Sticker({ text, ...wordOpts });
     word.position.set(w * W.x, h * W.y);
     this.sub = new Sticker({ text: o.sub, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * CH.fit, letters: false });
     this.sub.position.set(w * S.x, h * S.y);
     this.addChild(fr, glass, ...this.lampsOff, band, fl, ...this.lampsOn, star, medal, icon, word, this.sub);
-    return [glass, band, star, word];
+    return [glass, band, star, word, wordOpts];
   }
 
   /** choice variant: the card is dragged towards this button, `k` 0..1 (it grows, its light and lamps come up) */
