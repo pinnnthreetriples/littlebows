@@ -1,6 +1,6 @@
 // Pictures for the report (docs/shots/*.png) along the main paths, at 390×844. Also a smoke test of those paths:
 // it fails on page errors. Taps go to fixed points of the 390×844 layout.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fast";
 import { open } from "./helpers";
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `docs/shots/${name}.png` });

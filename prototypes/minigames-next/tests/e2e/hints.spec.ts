@@ -2,7 +2,7 @@
 // after the idle time a hint is on screen (touch: the hand along the rim; mouse: the hand poking the spin control; the
 // room has no spin control, so there the hand drags the rim for a mouse too), a press hides it, and it comes back after
 // the quiet time and after a spin and its win window.
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, fast, type Browser, type Page } from "./fast";
 import { open } from "./helpers";
 
 type Hint = { label: string; alpha: number; on: boolean; x: number; y: number; w: number; h: number };
@@ -29,6 +29,7 @@ const gone = async (page: Page, label: string): Promise<boolean> => !(await hint
 
 async function context(browser: Browser, touch: boolean): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
+  await fast(ctx);
   return ctx.newPage();
 }
 async function toWheel(page: Page, room: boolean, touch: boolean): Promise<void> {
@@ -47,14 +48,20 @@ async function press(page: Page, touch: boolean): Promise<void> {
 
 /** a throw of the room's wheel: down on the rim's upper right, a quick drag clockwise down its right side */
 async function throwRim(page: Page): Promise<void> {
-  const [x1, y1, x2, y2, n] = [340, 330, 330, 560, 12];
-  await page.mouse.move(x1, y1);
-  await page.mouse.down();
-  for (let i = 1; i <= n; i++) {
-    await page.mouse.move(x1 + ((x2 - x1) * i) / n, y1 + ((y2 - y1) * i) / n);
-    await page.waitForTimeout(13);
-  }
-  await page.mouse.up();
+  // played inside the page on its own timers: the wheel reads the drag's speed from the page's clock, and a real
+  // round trip per move would stretch the throw on the fast clock
+  await page.evaluate(async ([x1, y1, x2, y2, n, gap]) => {
+    const el = document.querySelector("canvas")!;
+    const at = (type: string, x: number, y: number, buttons: number) =>
+      el.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, buttons, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true }));
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    at("pointerdown", x1, y1, 1);
+    for (let i = 1; i <= n; i++) {
+      await wait(gap);
+      at("pointermove", x1 + ((x2 - x1) * i) / n, y1 + ((y2 - y1) * i) / n, 1);
+    }
+    at("pointerup", x2, y2, 0);
+  }, [340, 330, 330, 560, 12, 13] as const);
 }
 
 /** the centre of the spin control: the day wheel's dome */

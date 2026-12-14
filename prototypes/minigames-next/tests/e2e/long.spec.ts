@@ -1,6 +1,6 @@
 // A long session: 20 spins in a row, each with its win window opened and closed. Memory, the atlas and the number
 // of objects on the stage must stay flat (a leak grows with every spin).
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fast";
 import { open, probe } from "./helpers";
 
 interface Mem { heapMiB: number; atlas: { pages: number; mib: number }; sprites: number }

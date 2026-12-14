@@ -1,7 +1,7 @@
 // The way into the secret room and back (fx/portal.ts), as the player takes it: tap the home's door, the key opens it,
 // the tunnel carries the player to the room; back, the tunnel carries them home. Five round trips: no errors, each
 // scene arrives, and the memory comes back to where it was (the portal's pictures leave the GPU after every trip).
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fast";
 import { open, probe } from "./helpers";
 
 interface Mem { heapMiB: number; atlas: { pages: number; mib: number }; sprites: number }

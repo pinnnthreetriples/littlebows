@@ -1,6 +1,6 @@
 // The swipe deck: one card at a time, left = sell, right = keep. Drags with the mouse (pointer events) and one with a
 // real touch (CDP touch events), a spring-back, a fast flick, a tap on a side label, and the frame budget during a drag.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, K, type Page } from "./fast";
 import { open, texts } from "./helpers";
 
 const CARD = { x: 195, y: 425 };
@@ -54,11 +54,11 @@ test("swipe left sells, swipe right keeps, a short drag springs back", async ({ 
 test("a fast flick decides, a tap on a side label decides, the next card can be dragged at once", async ({ page }) => {
   await toDeck(page);
   // a short fast flick (shorter than the threshold): 60 px in 60 ms, the events carrying their own times (the
-  // software-drawn test browser would otherwise stamp them a heavy frame apart)
+  // software-drawn test browser would otherwise stamp them a heavy frame apart; real seconds are game seconds / K)
   const cdp = await page.context().newCDPSession(page);
   const T = Date.now() / 1000;
   const ev = (type: string, dx: number, dt: number) =>
-    cdp.send("Input.dispatchMouseEvent", { type, x: CARD.x + dx, y: CARD.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, timestamp: T + dt });
+    cdp.send("Input.dispatchMouseEvent", { type, x: CARD.x + dx, y: CARD.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, timestamp: T + dt / K });
   await ev("mousePressed", 0, 0);
   for (const [dx, dt] of [[20, 0.02], [40, 0.04], [60, 0.06]]) await ev("mouseMoved", dx, dt);
   await ev("mouseReleased", 60, 0.065);

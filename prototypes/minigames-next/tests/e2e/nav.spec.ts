@@ -1,6 +1,6 @@
 // One app, one history: every screen, sheet and entry point opens inside the page (the address never changes, no frame
 // is ever made), and Back — Telegram's (the app's own back()) and the browser's — walks back to the home.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fast";
 import { open, texts } from "./helpers";
 
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());

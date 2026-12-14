@@ -1,6 +1,6 @@
 // Memory after 50 scene switches (SPEC §7.6): home ⇄ profile ⇄ room. Heap and atlas must come back to about where
 // they started; a leak grows with every switch.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fast";
 import { open, probe } from "./helpers";
 
 interface Mem { heapMiB: number; atlas: { pages: number; mib: number }; sprites: number }

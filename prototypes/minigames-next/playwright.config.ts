@@ -13,8 +13,10 @@ export default defineConfig({
   testDir: "tests/e2e",
   globalSetup: "./tests/e2e/gpu-setup.ts",
   timeout: 180_000,
-  // one at a time by default (memory and frame checks need the machine alone); PW_WORKERS for the window matrix
-  workers: Number(process.env.PW_WORKERS) || 1,
+  // every test is its own page, and memory is measured per page: all run side by side, half the cores (PW_WORKERS
+  // to change); the game's clock runs PW_FAST times faster in them (tests/e2e/fast.ts)
+  fullyParallel: true,
+  workers: Number(process.env.PW_WORKERS) || "50%",
   reporter: [["list"]],
   use: {
     baseURL: process.env.PW_BASE ?? "http://127.0.0.1:5181/",

@@ -1,6 +1,6 @@
 // Texture memory per quality level on the home (SPEC §4: iPhone ≈ 80 MiB, weak Android ≈ 32 MiB) and the first
 // seconds after opening (long frames). Logs the numbers for the report; fails over the budgets.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fast";
 import { open } from "./helpers";
 
 // "about 80" on the iPhone: the measure includes the win pictures loaded ahead (≈6 MiB)
