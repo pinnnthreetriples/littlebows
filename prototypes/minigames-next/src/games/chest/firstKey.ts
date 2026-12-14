@@ -23,6 +23,8 @@ import { pic } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { t as tr } from "../../services/i18n";
 import { HomeDoor, streak } from "../../scenes/room";
+import { handOver, Passage } from "../../fx/passage";
+import { passageLook } from "../../design/parts/passage";
 
 const V = revealLook, T = V.tl, U = V.unit;
 const D2R = Math.PI / 180;
@@ -322,7 +324,14 @@ export function firstKey(W: number, H: number, from: P): Promise<void> {
       gsap.to(beams[0], { alpha: 1, duration: T.beamsOpen.duration, ease: T.beamsOpen.ease });
       gsap.to(beams[1], { alpha: T.beamsOpen.bAlpha, duration: T.beamsOpen.duration, ease: T.beamsOpen.ease });
       gsap.to(cap, { alpha: 0, duration: T.beamsOpen.duration, ease: T.beamsOpen.ease });
-      void door.flight(W, H).then(() => {
+      void door.flight(W, H);
+      // 7. the light of the room grows out of the doorway into the passage of hoops and stars (old room/portal.js);
+      // it stays over everything until the room has drawn its first frames, then the room lets it go
+      const passage = new Passage(W, H, false);
+      gsap.delayedCall(roomLook.door.flight.openAt + passageLook.enter.at, () => {
+        layers.flight.addChild(passage);
+        void passage.enter().then(() => {
+        handOver(passage, W, H);
         // the light covers the screen: the night of this scene goes (the room is swapped in under the light)
         root.visible = false;
         root.eventMode = "none";
@@ -332,6 +341,7 @@ export function firstKey(W: number, H: number, from: P): Promise<void> {
           loops.forEach((l) => l.kill());
           gsap.killTweensOf(st);
           root.destroy({ children: true });
+        });
         });
       });
     }, `turn+=${T.turn.duration + T.keyOut.duration}`);

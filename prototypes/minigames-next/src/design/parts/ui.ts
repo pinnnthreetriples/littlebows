@@ -67,7 +67,7 @@ export const uiLook = {
     minSize: 8,
     /** the glowing twin: glow alpha and blur, outline as a share of the style's outline */
     hot: { glowAlpha: 0.95, blur: 9, stroke: 0.6 },
-    shadow: { alpha: 0.6, blur: 5 },
+    shadow: { alpha: 0.6, blur: 5, dy: 3 },
     /** the fill gradient runs from this far above the baseline to this far below (shares of the size) */
     fillTop: 0.78, fillBottom: 0.04,
     /** cell padding on top of the outline and depth; cell height and baseline as shares of the size */

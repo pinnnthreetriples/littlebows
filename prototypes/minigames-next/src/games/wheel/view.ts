@@ -588,8 +588,10 @@ function numberPiece(l: { main: string; unit: string; unitFirst: boolean }, g: G
       c.lineJoin = "round";
       c.save();
       c.shadowColor = rgba("ink5", LK.for.k9);
-      c.shadowBlur = LK.for.k10;
-      c.shadowOffsetY = LK.for.k11;
+      // shadow blur and offset ignore the canvas scale (old labels.js: 8 * DPR, 5 * DPR)
+      const k = c.getTransform().d;
+      c.shadowBlur = LK.for.k10 * k;
+      c.shadowOffsetY = LK.for.k11 * k;
       c.strokeStyle = hex("violet16");
       c.lineWidth = (LK.for.k13 * F) / LK.for.k12;
       layer((s, x) => c.strokeText(s, x, base));

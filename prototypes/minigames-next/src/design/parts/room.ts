@@ -46,10 +46,7 @@ export const roomLook = {
     top: 10,
     /** the passage of light the player arrives in, and the room coming in under it */
     portal: {
-      y: 0.48, big: 1.3, core: 0.6, hoops: 3,
-      out: { duration: time.xlong1, delay: time.medium2, ease: ease.out },
-      core2: { to: 0.1, duration: time.xlong1, delay: time.medium1, ease: ease.in },
-      hoop: { from: 40, to: 900, duration: 0.9, step: 0.12, ease: ease.out },
+      // the passage itself: design/parts/passage.ts
       uiIn: { duration: time.long1, delay: 0.9 },
       wheelIn: { from: 0.2, duration: time.xlong3, delay: 0.15, ease: ease.pop },
       sparks: { y: 0.45, n: 24, k: 1.6 },

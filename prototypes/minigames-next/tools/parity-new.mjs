@@ -75,7 +75,9 @@ const steps = {
     for (let i = 0; i < 30 && !(await texts()).some((x) => x.includes("В КОМНАТУ")); i++) await page.waitForTimeout(1000);
     await page.waitForTimeout(1000); await shot("firstkey-0");
     await tapText("В КОМНАТУ", 10);
-    for (const [n, t] of [[1, 700], [2, 900], [3, 1600], [4, 1900], [5, 1000], [6, 900]]) { await page.waitForTimeout(t); await shot("firstkey-" + n); }
+    // FK_EVERY=ms: a dense strip firstkey-t<ms> for 12 s instead of the six pair frames
+    if (process.env.FK_EVERY) { const e = Number(process.env.FK_EVERY); for (let ms = e; ms <= Number(process.env.FK_MAX ?? 12000); ms += e) { await page.waitForTimeout(e); await shot("firstkey-t" + ms); } }
+    else for (const [n, t] of [[1, 700], [2, 900], [3, 1600], [4, 1900], [5, 1000], [6, 900]]) { await page.waitForTimeout(t); await shot("firstkey-" + n); }
     for (let i = 0; i < 30 && !(await texts()).some((x) => x.includes("КРУТИТЬ")); i++) await page.waitForTimeout(1000);
     await page.waitForTimeout(2500); await shot("firstkey-room");
     console.log("depth", await page.evaluate(() => window.__probe.depth()), (await texts()).slice(0, 8).join(" | "));

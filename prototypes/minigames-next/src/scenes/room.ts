@@ -17,8 +17,9 @@ import { acquire, release, tex } from "../core/assets";
 import { ease, palette, rgba } from "../design/tokens";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
-import { haloNight, ring as ringTex, glow as glowTex, rays as raysTex } from "../fx/textures";
+import { haloNight, glow as glowTex, rays as raysTex } from "../fx/textures";
 import { smooth } from "../fx/curves";
+import { Passage, takePassage } from "../fx/passage";
 import { Emitter, sparks } from "../fx/particles";
 import { capsule } from "../ui/pixi/frames";
 import { pic, pressable } from "../ui/pixi/kit";
@@ -86,7 +87,6 @@ class Room implements Scene {
   private front = new Emitter(true);
   private winLayer = new Container({ label: "winLayer" });
   private win: WinWindow | null = null;
-  private portal = new Container({ label: "portalHere" });
   private stops: (() => void)[] = [];
   private built = false;
   private L!: Layout;
@@ -169,23 +169,7 @@ class Room implements Scene {
     this.grabPad.on("pointerup", () => this.grab.up());
     this.grabPad.on("pointerupoutside", () => this.grab.up());
     this.ui.addChild(this.grabPad, this.dome, this.turbo.meter, this.tapHint, this.backBtn, this.hud);
-    // the passage of light the player arrives in
-    const pg = new Sprite(haloNight());
-    pg.anchor.set(0.5);
-    const pw = new Sprite(glowTex());
-    pw.anchor.set(0.5);
-    pw.tint = palette.cyan1;
-    pw.blendMode = "add";
-    this.portal.addChild(pg, pw);
-    for (let i = 0; i < R.portal.hoops; i++) {
-      const h = new Sprite(ringTex());
-      h.anchor.set(0.5);
-      h.blendMode = "add";
-      h.tint = i % 2 ? palette.gold3 : palette.cyan1;
-      this.portal.addChild(h);
-    }
-    this.portal.eventMode = "none";
-    this.root.addChild(this.sky, this.rays, this.glowBack, ...this.twinkles, this.lines, this.moon, this.shooting, this.clouds[0], this.wheel.root, this.clouds[1], this.clouds[2], this.ui, this.turbo.screen, this.fx, this.front, this.winLayer, this.portal);
+    this.root.addChild(this.sky, this.rays, this.glowBack, ...this.twinkles, this.lines, this.moon, this.shooting, this.clouds[0], this.wheel.root, this.clouds[1], this.clouds[2], this.ui, this.turbo.screen, this.fx, this.front, this.winLayer);
     this.stops.push(onLayout((l) => this.place(l)));
     this.place(layout());
     onWallet(() => this.sync());
@@ -230,11 +214,6 @@ class Room implements Scene {
     this.winLayer.position.set(this.st.x, this.st.y);
     this.winLayer.scale.set(s);
     this.grabPad.hitArea = new Rectangle(0, 0, W, H);
-    this.portal.position.set(W / 2, H * R.portal.y);
-    const big = Math.hypot(W, H) * R.portal.big;
-    const [pg, pw] = this.portal.children as Sprite[];
-    pg.width = pg.height = big;
-    pw.width = pw.height = big * R.portal.core;
   }
 
   private sync(): void {
@@ -247,14 +226,12 @@ class Room implements Scene {
   enter(): void {
     this.stops.push(onFrame(this.frame));
     this.wheel.S.z = 0;
-    // the passage of light lets the player go: the room was under it from the first frame
-    const p = this.portal, Po = R.portal;
-    p.visible = true;
-    p.alpha = 1;
-    const [, pw, ...hoops] = p.children as Sprite[];
-    gsap.to(p, { alpha: 0, ...Po.out, onComplete: () => void (p.visible = false) });
-    gsap.fromTo(pw.scale, { x: pw.scale.x, y: pw.scale.y }, { x: pw.scale.x * Po.core2.to, y: pw.scale.y * Po.core2.to, duration: Po.core2.duration, delay: Po.core2.delay, ease: Po.core2.ease });
-    hoops.forEach((h, i) => gsap.fromTo(h, { width: Po.hoop.from, height: Po.hoop.from, alpha: 1 }, { width: Po.hoop.to, height: Po.hoop.to, alpha: 0, duration: Po.hoop.duration, delay: i * Po.hoop.step, ease: Po.hoop.ease }));
+    // the passage of light lets the player go (old wheel/night.js arrive): the room was under it from the first frame,
+    // its glow sinks into the heart of the wheel
+    const Po = R.portal;
+    const passage = takePassage() ?? this.root.addChild(new Passage(this.L.width, this.L.height, true));
+    this.frame(0, performance.now());
+    passage.leave(this.wheel.root.x, this.wheel.root.y);
     gsap.from(this.ui, { alpha: 0, ...Po.uiIn });
     gsap.from(this.wheel.root.scale, { x: Po.wheelIn.from, y: Po.wheelIn.from, duration: Po.wheelIn.duration, delay: Po.wheelIn.delay, ease: Po.wheelIn.ease });
     sparks(this.fx, this.L.width / 2, this.L.height * Po.sparks.y, Po.sparks.n, Po.sparks.k);
@@ -592,8 +569,8 @@ export class HomeDoor extends Container {
           this.hole.alpha = 1;
           this.hole.scale.set(F.holeRestScale);
           this.visible = true;
+          // only its own layer goes: a passage of light may still be over it (the first key's scene)
           fl.destroy({ children: false });
-          layers.flight.removeChildren();
         }
       } });
       tl.to(bg, { alpha: 1, duration: F.bgIn.duration, ease: F.bgIn.ease }, F.bgIn.at);

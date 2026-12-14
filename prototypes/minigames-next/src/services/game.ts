@@ -266,8 +266,15 @@ export async function choose(sell: number[]): Promise<number> {
   return r.keys;
 }
 
+// demo: ?fail=<text> makes purchases refuse with that text, as the server would (to see the refusal in the sheets)
+const demoRefuse = () => {
+  const f = dev("fail");
+  if (f !== null) throw new ApiError(f || "refused", "refused", 400);
+};
+
 export async function buyTries(count: number, method: string): Promise<{ url?: string }> {
   if (DEMO) {
+    demoRefuse();
     wallet.tries += count;
     emit();
     return {};
@@ -276,6 +283,7 @@ export async function buyTries(count: number, method: string): Promise<{ url?: s
 }
 export async function topup(stars: number): Promise<{ url?: string }> {
   if (DEMO) {
+    demoRefuse();
     wallet.stars += stars;
     emit();
     return {};

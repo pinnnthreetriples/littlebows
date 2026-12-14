@@ -99,14 +99,17 @@ const steps = {
   },
   // the first key: a deck without the room found, every card sold, «В КОМНАТУ» → the scene (room/reveal.js), filmed in beats
   async firstkey() {
-    await go("funnel/chest.html?kind=normal&from=shop&demo&v=lll&fresh=1", 10000);
+    await go("funnel/chest.html?kind=normal&from=shop&demo&v=lll&fresh=1&secret&found=0", 10000); // the deck (secret) with the room not yet found
     for (let i = 0; i < 12; i++) {
-      const sell = page.locator("button.main.cta.lb.v").first();
-      if (!(await sell.isVisible().catch(() => false))) break;
+      // the deck's «ПРОДАТЬ» (left column of .duo); stop once the summary's «В КОМНАТУ» is there (its «К КОЛЕСУ» shares the class)
+      if (await page.locator(".dsum").count()) break; // the summary is up (its title)
+      const sell = page.locator(".duo .col:first-child button.main").first();
+      if (!(await sell.isVisible().catch(() => false))) { await page.waitForTimeout(1000); continue; }
       await sell.click({ force: true }); await page.waitForTimeout(1200);
     }
     await page.waitForTimeout(4000); await shot("firstkey-0");
-    await page.getByText(/В\s+КОМНАТУ/).first().click({ force: true }).catch(async () => { console.log((await ui()).join("\n")); });
+    // «В КОМНАТУ» is the right column of the summary's .duo (its label is painted, not text)
+    await page.locator(".dsum ~ * .duo .col:nth-child(2) button.main, .duo .col:nth-child(2) button.main").last().click({ force: true }).catch(async () => { console.log((await ui()).join("\n")); });
     for (const [n, t] of [[1, 700], [2, 900], [3, 1600], [4, 1900], [5, 1000], [6, 900]]) { await page.waitForTimeout(t); await shot("firstkey-" + n); }
   },
   async explore() { await go(process.env.P ?? "shell/v3.html?demo&secret=1", 7000); await shot(process.env.N ?? "explore"); console.log((await ui()).join("\n")); },

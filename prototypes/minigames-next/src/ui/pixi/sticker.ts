@@ -63,9 +63,11 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   c.textAlign = rtl ? "right" : "left";
   if ("letterSpacing" in c) (c as unknown as { letterSpacing: string }).letterSpacing = `${s.track}px`;
   c.save();
+  // shadow blur and offset ignore the canvas scale: multiply by it, as the old ds/text.js did with DPR
+  const k = c.getTransform().d;
   if (hot) {
     c.shadowColor = rgba("gold3", S.hot.glowAlpha);
-    c.shadowBlur = S.hot.blur;
+    c.shadowBlur = S.hot.blur * k;
     c.lineWidth = s.sw * S.hot.stroke;
     c.strokeStyle = hex("gold3");
     c.strokeText(text, x, by);
@@ -79,8 +81,8 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   c.strokeStyle = hex(s.under);
   c.fillStyle = hex(s.under);
   c.shadowColor = rgba("ink6", S.shadow.alpha);
-  c.shadowBlur = S.shadow.blur;
-  c.shadowOffsetY = 3;
+  c.shadowBlur = S.shadow.blur * k;
+  c.shadowOffsetY = S.shadow.dy * k;
   c.strokeText(text, x, by + s.depth);
   c.shadowColor = "transparent";
   for (let d = s.depth; d >= 1; d--) {
@@ -213,7 +215,6 @@ export class Sticker extends Container {
           hs.position.copyFrom(sp.position);
           hs.alpha = 0;
           hs.visible = false;
-          hs.blendMode = "add";
           hots.push(hs);
         }
       }
@@ -230,11 +231,14 @@ export class Sticker extends Container {
   setHot(i: number, a: number): void {
     const hs = this.hots[i];
     if (!hs) return;
-    hs.alpha = a;
-    hs.visible = a > S.minHot;
+    // the old twin was a canvas inside the letter's box: drawn over it normally (not added), fading with the letter
     const p = this.parts[i];
+    const pa = p ? p.alpha : 1;
+    hs.alpha = a * pa;
+    hs.visible = hs.alpha > S.minHot;
     if (p) {
       hs.position.copyFrom(p.position);
+      hs.pivot.copyFrom(p.pivot);
       hs.scale.copyFrom(p.scale);
       hs.rotation = p.rotation;
     }

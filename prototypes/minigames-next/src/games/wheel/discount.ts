@@ -224,7 +224,7 @@ export class DiscountRows {
     const pad = P.strike.glowBlur;
     this.strike = new Sprite(atlasPiece(sw + 2 * pad, sh + 2 * pad, (c) => {
       c.shadowColor = rgba(P.strike.glow, P.strike.glowAlpha);
-      c.shadowBlur = pad;
+      c.shadowBlur = pad * c.getTransform().d; // the blur ignores the canvas scale
       c.fillStyle = rgba(P.strike.outline, P.strike.outlineAlpha);
       c.fillRect(pad - 1, pad - 1, sw + 2, sh + 2);
       c.shadowBlur = 0;

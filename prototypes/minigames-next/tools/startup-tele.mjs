@@ -5,7 +5,9 @@
 import { chromium } from "@playwright/test";
 const BASE = process.env.TELE_BASE ?? "http://127.0.0.1:5181/";
 const levels = process.argv.slice(2).length ? process.argv.slice(2) : ["ultra", "high", "low", "lite"];
-const b = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+// TELE_GPU=1: the machine's own GPU (ANGLE D3D11) instead of the software renderer
+const args = process.env.TELE_GPU ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+const b = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args, headless: !process.env.TELE_GPU });
 const rows = [];
 for (const q of levels) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, locale: "ru-RU" });
@@ -35,7 +37,8 @@ for (const q of levels) {
   await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 90000 });
   await page.waitForTimeout(9000);
   const win = await page.evaluate(() => window.__tele.snapshot());
-  rows.push({ q, resolution: home.s.resolution, readyS, frames8s: home.frames, over50: home.over50, over100: home.over100, worstMs: home.worst.join("/"), homeMiB: home.s.textureMiB, gameMiB: game.textureMiB, winMiB: win.textureMiB, drawHome: home.s.drawCallsMax, drawGame: game.drawCallsMax });
+  const gpu = await page.evaluate(() => { const c = document.createElement("canvas").getContext("webgl"); const e = c?.getExtension("WEBGL_debug_renderer_info"); return e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : "?"; });
+  rows.push({ q, gpu: String(gpu).slice(0, 40), resolution: home.s.resolution, readyS, frames8s: home.frames, over50: home.over50, over100: home.over100, worstMs: home.worst.join("/"), homeMiB: home.s.textureMiB, gameMiB: game.textureMiB, winMiB: win.textureMiB, drawHome: home.s.drawCallsMax, drawGame: game.drawCallsMax });
   await ctx.close();
 }
 console.table(rows);

@@ -38,6 +38,10 @@ export const glow = () => make("glow", T.glow.size, T.glow.size, (c) => radial(c
 export const halo = () => make("halo", T.halo.size, T.halo.size, (c) => radial(c, T.halo.size, T.halo.stops));
 /** Night halo. */
 export const haloNight = () => make("haloNight", T.haloNight.size, T.haloNight.size, (c) => radial(c, T.haloNight.size, T.haloNight.stops));
+/** The passage of light (old room/portal.css): its base light, its dark edge, the glow at its far end. */
+export const passageBase = () => make("passageBase", T.passageBase.size, T.passageBase.size, (c) => radial(c, T.passageBase.size, T.passageBase.stops));
+export const passageEdge = () => make("passageEdge", T.passageEdge.size, T.passageEdge.size, (c) => radial(c, T.passageEdge.size, T.passageEdge.stops));
+export const passageCore = () => make("passageCore", T.passageCore.size, T.passageCore.size, (c) => radial(c, T.passageCore.size, T.passageCore.stops));
 /** Shock / tap ring. */
 export const ring = () => make("ring", T.ring.size, T.ring.size, (c) => radial(c, T.ring.size, T.ring.stops));
 /** Soft white spot for sector sheens. */
