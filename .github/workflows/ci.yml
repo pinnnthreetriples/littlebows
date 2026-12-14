@@ -57,8 +57,13 @@ jobs:
       - run: node tools/build-assets.mjs
       - run: npm run build:bot
       - run: npx vitest run
+      # The code, the page, the manifest and the fonts must be byte for byte the same. The atlas
+      # packer orders pictures of equal size differently on Windows and Linux, so an atlas (.webp
+      # and its .webp.json) is compared by its name only.
       - name: The bot serves this build (rebuild with `npm run build:bot` and copy dist-bot/)
-        run: diff -r dist-bot ../../src/shop_bot/webapp/next
+        run: |
+          diff <(cd dist-bot && find . -type f | sort) <(cd ../../src/shop_bot/webapp/next && find . -type f | sort)
+          diff -r -x '*.webp' -x '*.webp.json' dist-bot ../../src/shop_bot/webapp/next
 
   # The free plan cannot protect main, so a direct push is caught here instead: main turns red.
   via-pull-request:
