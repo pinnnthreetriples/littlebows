@@ -1,6 +1,6 @@
 // The profile screen (old shell/profile.html + wallet.css + history.css): layout of every part in the 390-wide design
 // grid, ambient loops and the entrance. Every value of its look lives here.
-import { time } from "../tokens";
+import { space, time } from "../tokens";
 
 export const profileLook = {
   layout: {
@@ -16,34 +16,40 @@ export const profileLook = {
     },
     /** the ribbon "ПРОФИЛЬ": box width, scale, top (page y) */
     ribbon: { w: 362, scale: 0.8, top: -30 },
+    /** the cards one under another, `gap` apart (the spacing scale), from the player card's top */
+    gap: space[3],
+    /** the player card: the avatar in the round buttons' frame (its glass is `glass` of it), the initial on it; the name
+     *  `pair` over the middle when the @username stands `pair` under it */
     me: {
-      y: 84, h: 110, border: 16,
-      av: { x: 57, y: 51, size: 76, inset: 5, letter: 34, rim: 2, rimA: 0.7, glint: 24, g1: { x: -34, y: -34, delay: 0 }, g2: { x: 32, y: 30, delay: -1.4 } },
-      name: { x: 100, y: 40, size: 22, fit: 190, sw: 4, depth: 2 },
-      wallet: { x: 100, y: 68, size: 9.5, sw: 3, depth: 1, fit: 200 },
-      deco: { y: 41, stars: [{ x: 255, w: 24, delay: 0, dy: 0 }, { x: 285, w: 34, delay: -1.2, dy: -8 }, { x: 316, w: 24, delay: -2.4, dy: 0 }] },
+      y: 84, h: 92, border: 16,
+      av: { x: 56, size: 64, glass: 0.72, letter: 28, sw: 4, depth: 2 },
+      name: { x: 100, right: space[4], pair: 11, size: 22, sw: 4, depth: 2, handle: 13 },
     },
+    /** the stars card, one centred column: the caption, the balance row (the star `gap` before the number), the lamp
+     *  button (`cta` of the design system) and the price `gapY` under it */
     main: {
-      y: 204, h: 215, border: 16,
-      coin: { x: 66, y: 60, star: 92, glow: 128, glowAlpha: 0.7, glint: 24, g: [{ x: -36, y: -34, delay: 0 }, { x: 38, y: 2, delay: -1.1 }, { x: -8, y: 42, delay: -2 }] },
-      cap: { x: 123, y: 35, size: 9.5, sw: 3, depth: 1, fit: 220 },
-      num: { x: 123, y: 72, size: 40, fit: 170, sw: 5, depth: 3 },
-      btn: { x: 179, y: 148, w: 198, h: 40, size: 12, sw: 2.5, depth: 2, fit: 150, sheen: { period: 4.2, delay: 0.6, alpha: 0.5 } },
-      price: { y: 186, gap: 5, icon: 16, size: 13, sw: 3, depth: 2, text: 12, mark: "\u0001" },
+      h: 234, border: 16,
+      cap: { y: 30, size: 10.5, sw: 3, depth: 1, fit: 260 },
+      row: 82,
+      coin: { star: 56, gap: space[3], glow: 120, glowAlpha: 0.7, glint: 22, g: { x: -20, y: -18 } },
+      num: { size: 44, fit: 220, sw: 5, depth: 3 },
+      btn: { y: 118, cta: "compact" },
+      price: { gapY: space[5], gap: 5, icon: 16, size: 13, sw: 3, depth: 2, text: 12, mark: "\u0001" },
     },
     mini: {
-      y: 431, h: 133, border: 14, gap: 8,
+      h: 133, border: 14, gap: 8,
       iconY: 37, numY: 83, num: { size: 20, fit: 66, sw: 3.5, depth: 2 }, labelY: 111, label: { size: 9.5, sw: 3, depth: 1, fit: 100 },
       ticket: { w: 48, x: 0, y: 1 }, tstar: { w: 16, x: 0, y: 0 },
       key: { w: 60, x: 0, y: 1 }, kglint: { w: 20, x: 18, y: -13, delay: -0.8 },
       coin: { w: 38, x: -3, y: 4 }, cstar: { w: 26, x: 13, y: 6 }, cglint: { w: 20, x: 20, y: -14, delay: -1.5 },
     },
     hist: {
-      y: 579, border: 16, padB: 16,
+      border: 16, padB: 16,
       title: { y: 29, size: 16, sw: 3.5, depth: 2 },
       list: { x: 16, y: 55, rowH: 48, gap: 8 },
-      /** "load more" when this close (px) to the end of the page */
-      moreMargin: 120,
+      /** the rows shown at first and added by each «ПОКАЗАТЬ ЕЩЁ» (owner 2026-12-14); the button `gap` under the rows */
+      page: 5,
+      more: { gap: space[3], h: 40, size: 14, minW: 200 },
       /** rows more than this far (px) off the screen are not drawn */
       cull: 100,
       row: {
@@ -63,8 +69,6 @@ export const profileLook = {
     rows: { dy: 22, duration: time.long1, stagger: 0.05 },
     /** the count-up of the star number */
     count: { duration: time.xlong2, bump: 1.18, bumpDuration: time.xlong2 },
-    /** the ring around the avatar turns once per this */
-    ring: time.loop12,
     beat: { period: time.loop9, deg: 9, from: 0.96, to: 1.08 },
     breathe: { period: time.loop8, from: 0.9, to: 1.1, a0: 0.55, a1: 1 },
     sparkle: { period: time.loop5, from: 0.6, to: 1.2 },
@@ -75,14 +79,11 @@ export const profileLook = {
     moth: { period: time.loop8, bounce: 0.5 }, coinStarPhase: 0.25,
     lidDrift: { period: time.loop6, dy: 3 },
     /** scrolling: wheel follow rate, inertia decay, ignore a drag shorter than this (px) */
-    shine: { ribbon: { delay: 0.8, rest: 3.4 }, btn: { delay: 1.4, rest: 4.2 } },
+    shine: { ribbon: { delay: 0.8, rest: 3.4 } },
     /** the ribbon at 1.4 beats of the star delay: the third tile's star is offset by a quarter of the beat */
     scroll: { follow: 14, decay: 3.2, minVel: 12, unit: { px: 1, line: 48 }, slop: 8, velSmooth: 0.5 },
   },
   fx: {
-    ring: { size: 76 },
-    disc: { from: "violet5", to: "violet13" },
-    ringStops: ["gold1", "gold9", "gold5", "orange5", "gold1"],
     glowTint: "gold5",
   },
 } as const;

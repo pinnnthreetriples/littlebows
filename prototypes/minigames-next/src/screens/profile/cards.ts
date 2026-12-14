@@ -2,14 +2,14 @@
 // and the empty state. Each builder returns its container and the per-frame motion of its parts.
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
-import { hex, palette, rgba } from "../../design/tokens";
+import { cta, palette } from "../../design/tokens";
 import { profileLook } from "../../design/parts/profile";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
-import { atlasPiece } from "../../ui/pixi/atlas";
-import { jelly, Sheen } from "../../ui/pixi/frames";
 import { label, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
+import type { LampButton } from "../../ui/pixi/lampButton";
+import { lamp } from "../sheets/parts";
 
 const L = profileLook.layout, M = profileLook.motion, F = profileLook.fx;
 const TAU = Math.PI * 2;
@@ -75,74 +75,34 @@ export function cap(text: string, o: { size: number; sw: number; depth: number; 
   return new Sticker({ text: text.toUpperCase(), style: "name", tone: { size: o.size, sw: o.sw, depth: o.depth }, fit: o.fit, anchor });
 }
 
-let ringTex: Texture | null = null;
-let discTex: Texture | null = null;
-const ring = (): Texture =>
-  (ringTex ??= atlasPiece(L.me.av.size, L.me.av.size, (c) => {
-    const R = L.me.av.size / 2;
-    const g = c.createConicGradient(-Math.PI / 2, R, R);
-    F.ringStops.forEach((n, i) => g.addColorStop(i / (F.ringStops.length - 1), hex(n)));
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(R, R, R, 0, TAU);
-    c.fill();
-  }));
-const disc = (): Texture => {
-  const d = L.me.av.size - 2 * L.me.av.inset;
-  return (discTex ??= atlasPiece(d, d, (c) => {
-    const g = c.createLinearGradient(0, 0, d, d);
-    g.addColorStop(0, hex(F.disc.from));
-    g.addColorStop(1, hex(F.disc.to));
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(d / 2, d / 2, d / 2, 0, TAU);
-    c.fill();
-    c.strokeStyle = rgba("violet13", L.me.av.rimA);
-    c.lineWidth = L.me.av.rim;
-    c.beginPath();
-    c.arc(d / 2, d / 2, d / 2 - L.me.av.rim / 2, 0, TAU);
-    c.stroke();
-  }));
-};
-
 // ---- the player card ---------------------------------------------------------------------------------------------
-export interface Me extends Part { name: Sticker; wallet: Sticker; setName(n: string): void; setPhoto(url?: string): void }
+// The avatar in the frame of the game's round buttons (as on the home), the photo or the initial on its glass; the name
+// and, when Telegram gives one, the @username under it (owner 2026-12-14: no stray stars, no «твой кошелёк»).
+export interface Me extends Part { name: Sticker; setName(n: string, handle?: string): void; setPhoto(url?: string): void }
 export function meCard(): Me {
-  const A = L.me.av;
+  const A = L.me.av, N = L.me.name;
   const root = new Container({ label: "me" }), anims: Anim[] = [];
   const av = new Container({ label: "avatar" });
-  av.position.set(A.x, A.y);
-  const rg = new Sprite(ring());
-  rg.anchor.set(0.5);
-  const dc = new Sprite(disc());
-  dc.anchor.set(0.5);
-  const letter = new Sticker({ text: "?", style: "gold", tone: { size: A.letter, sw: 4, depth: 2 } });
+  av.position.set(A.x, L.me.h / 2);
+  const frame = pic("cx_base", A.size);
+  const letter = new Sticker({ text: "?", style: "gold", tone: { size: A.letter, sw: A.sw, depth: A.depth } });
   const photo = new Container({ label: "photo" });
-  av.addChild(rg, dc, letter, photo);
-  anims.push((t) => (rg.rotation = (t / M.ring) * TAU));
-  for (const p of [A.g1, A.g2]) {
-    const g = glint(A.glint, p.x, p.y, p.delay);
-    av.addChild(g.s);
-    anims.push(g.anim);
-  }
-  const name = new Sticker({ text: " ", style: "name", tone: { size: L.me.name.size, sw: L.me.name.sw, depth: L.me.name.depth }, fit: L.me.name.fit, anchor: 0 });
-  name.y = L.me.name.y;
-  pins.set(name, L.me.name.x);
-  const wallet = cap(" ", { ...L.me.wallet }, 0);
-  wallet.y = L.me.wallet.y;
-  pins.set(wallet, L.me.wallet.x);
-  root.addChild(av, name, wallet);
-  for (const d of L.me.deco.stars) {
-    const s = pic("rb_star", d.w);
-    s.position.set(d.x, L.me.deco.y + d.dy);
-    root.addChild(s);
-    anims.push(beat(s, d.delay));
-  }
+  av.addChild(frame, letter, photo);
+  const name = new Sticker({ text: " ", style: "name", tone: { size: N.size, sw: N.sw, depth: N.depth }, fit: L.col - N.x - N.right, anchor: 0 });
+  const handle = label(" ", "small", "violet1", { size: N.handle });
+  pins.set(name, N.x);
+  handle.x = N.x;
+  root.addChild(av, name, handle);
   return {
-    root, anims, name, wallet,
-    setName(n) {
+    root, anims, name,
+    setName(n, h) {
       put(name, n);
       letter.text = (n || "?").trim().charAt(0).toUpperCase() || "?";
+      handle.text = h ? "@" + h : " ";
+      handle.visible = !!h;
+      // with a handle the two lines share the card's middle; alone the name stands on it
+      name.y = h ? L.me.h / 2 - N.pair : L.me.h / 2;
+      handle.y = L.me.h / 2 + N.pair;
     },
     setPhoto(url) {
       photo.removeChildren().forEach((c) => c.destroy());
@@ -154,7 +114,7 @@ export function meCard(): Me {
       img.onload = () => {
         try {
           const sp = new Sprite(Texture.from(img));
-          const d = A.size - 2 * A.inset;
+          const d = A.size * A.glass;
           sp.anchor.set(0.5);
           sp.scale.set(d / Math.min(sp.texture.width, sp.texture.height));
           const m = new Graphics().circle(0, 0, d / 2).fill(palette.white);
@@ -171,19 +131,21 @@ export function meCard(): Me {
 }
 
 // ---- the stars card ----------------------------------------------------------------------------------------------
+// One centred column (owner 2026-12-14): the caption, the balance (the star in its glow and the number side by side),
+// the design system's green lamp button «ПОПОЛНИТЬ», and the price of a spin under it.
 export interface Main extends Part {
-  num: Sticker; numHolder: Container; caption: Sticker; btnWord: Sticker; btn: Container; priceText: Label; priceNum: Sticker; priceStar: Sprite;
-  placePrice(): void;
+  num: Sticker; numHolder: Container; caption: Sticker; btn: LampButton; priceText: Label; priceNum: Sticker; priceStar: Sprite;
+  placePrice(): void; placeBalance(): void;
 }
 export function mainCard(onTopup: () => void): Main {
-  const C = L.main;
+  const C = L.main, mid = L.col / 2;
   const root = new Container({ label: "stars" }), anims: Anim[] = [];
+  const caption = cap(" ", { ...C.cap });
+  caption.position.set(mid, C.cap.y);
   const coin = new Container({ label: "coin" });
-  coin.position.set(C.coin.x, C.coin.y);
   const gl = new Sprite(glow());
   gl.anchor.set(0.5);
   gl.tint = palette[F.glowTint];
-  gl.width = gl.height = C.coin.glow;
   const star = pic("rb_star", C.coin.star);
   coin.addChild(gl, star);
   anims.push(beat(star), (t) => {
@@ -191,52 +153,41 @@ export function mainCard(onTopup: () => void): Main {
     gl.scale.set((C.coin.glow / gl.texture.width) * (B.from + (B.to - B.from) * u));
     gl.alpha = C.coin.glowAlpha * (B.a0 + (B.a1 - B.a0) * u);
   });
-  for (const g of C.coin.g) {
-    const gg = glint(C.coin.glint, g.x, g.y, g.delay);
-    coin.addChild(gg.s);
-    anims.push(gg.anim);
-  }
-  const caption = cap(" ", { ...C.cap }, 0);
-  caption.y = C.cap.y;
-  pins.set(caption, C.cap.x);
+  const g = glint(C.coin.glint, C.coin.g.x, C.coin.g.y, 0);
+  coin.addChild(g.s);
+  anims.push(g.anim);
   const numHolder = new Container({ label: "number" });
-  numHolder.position.set(C.num.x, C.num.y);
   const num = new Sticker({ text: "0", style: "gold", tone: { size: C.num.size, sw: C.num.sw, depth: C.num.depth }, fit: C.num.fit, anchor: 0 });
   numHolder.addChild(num);
   pins.set(num, 0);
-  // the gold top-up button (old .jel.gold)
-  const btn = new Container({ label: "topup" });
-  btn.position.set(C.btn.x, C.btn.y);
-  const fr = jelly(C.btn.w, C.btn.h, "gold");
-  fr.position.set(-C.btn.w / 2, -C.btn.h / 2);
-  const sh = new Sheen(C.btn.w, C.btn.h, C.btn.sheen.period, C.btn.sheen.delay, C.btn.sheen.alpha);
-  sh.position.set(-C.btn.w / 2, -C.btn.h / 2);
-  const btnWord = new Sticker({ text: " ", style: "btnGreen", tone: { size: C.btn.size, sw: C.btn.sw, depth: C.btn.depth }, fit: C.btn.fit });
-  const clip = new Graphics().roundRect(-C.btn.w / 2, -C.btn.h / 2, C.btn.w, C.btn.h, C.btn.h / 2).fill(palette.white);
-  sh.mask = clip;
-  btn.addChild(fr, sh, clip, btnWord);
-  anims.push((_t, now) => sh.tick(now));
-  pressable(btn, onTopup, { hit: { x: -C.btn.w / 2, y: -C.btn.h / 2, w: C.btn.w, h: C.btn.h } });
-  // "1 вращение = 25 ★"
+  // the star and the number as one group on the card's middle
+  const placeBalance = (): void => {
+    const w = C.coin.star + C.coin.gap + num.textWidth, x0 = mid - w / 2;
+    coin.position.set(x0 + C.coin.star / 2, C.row);
+    numHolder.position.set(x0 + C.coin.star + C.coin.gap, C.row);
+  };
+  const cw = cta[C.btn.cta];
+  const btn = lamp(" ", cw.w, { size: cw.size, fit: cw.fit, onTap: onTopup });
+  btn.position.set(mid, C.btn.y + btn.h / 2);
+  anims.push((t) => btn.update(t));
+  // «1 вращение = 25 ★»
   const priceText = label(" ", "small", "violet1", { size: C.price.text });
   const priceNum = new Sticker({ text: "0", style: "gold", tone: { size: C.price.size, sw: C.price.sw, depth: C.price.depth }, anchor: 0 });
   const priceStar = pic("rb_star", C.price.icon);
   anims.push(sparkle(priceStar));
-  const price = new Container({ label: "price" });
-  price.addChild(priceText, priceNum, priceStar);
-  root.addChild(coin, caption, numHolder, btn, price);
+  const priceY = C.btn.y + btn.h + C.price.gapY;
+  root.addChild(caption, coin, numHolder, btn, priceText, priceNum, priceStar);
   const placePrice = (): void => {
     const G = C.price.gap, w = priceText.textWidth + G + priceNum.textWidth + G + C.price.icon;
-    let x = C.btn.x - w / 2;
-    priceText.position.set(x, C.price.y);
+    let x = mid - w / 2;
+    priceText.position.set(x, priceY);
     x += priceText.textWidth + G;
     pin(priceNum, x);
-    priceNum.y = C.price.y;
+    priceNum.y = priceY;
     x += priceNum.textWidth + G;
-    priceStar.position.set(x + C.price.icon / 2, C.price.y);
+    priceStar.position.set(x + C.price.icon / 2, priceY);
   };
-  price.position.set(0, 0);
-  return { root, anims, num, numHolder, caption, btnWord, btn, priceText, priceNum, priceStar, placePrice };
+  return { root, anims, num, numHolder, caption, btn, priceText, priceNum, priceStar, placePrice, placeBalance };
 }
 
 // ---- the three tiles (попытки / ключи / выиграно) ----------------------------------------------------------------

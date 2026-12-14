@@ -24,6 +24,8 @@ import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
 import { backButton, gearButton, emptyState, historyRow, mainCard, meCard, put, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { openTopup } from "./sheets";
+import { smallButton, type SmallButton } from "./sheets/parts";
+import { pressable } from "../ui/pixi/kit";
 
 const P = profileLook, L = P.layout, M = P.motion;
 
@@ -94,6 +96,12 @@ class Profile implements Scene {
   private lastT = 0;
   // data
   private items: HistoryItem[] = [];
+  /** how many rows are shown: a page at first, a page more by each «ПОКАЗАТЬ ЕЩЁ» */
+  private shownN: number = L.hist.page;
+  private moreBtn: SmallButton | null = null;
+  private get hasMore(): boolean {
+    return this.items.length > this.shownN || this.next != null;
+  }
   private next: number | null = null;
   private loading = false;
   private shown = -1;
@@ -134,7 +142,11 @@ class Profile implements Scene {
     this.histTitle = new Sticker({ text: " ", style: "gold", tone: { size: L.hist.title.size, sw: L.hist.title.sw, depth: L.hist.title.depth }, fit: L.col });
     this.histTitle.position.set(L.col / 2, L.hist.title.y);
     this.list.position.set(L.hist.list.x, L.hist.list.y);
-    this.histCard.inner.addChild(this.histTitle, this.list);
+    const Mo = L.hist.more;
+    this.moreBtn = smallButton(tr("profile.more"), { kind: "cap", style: "gold", size: Mo.size, h: Mo.h, minW: Mo.minW });
+    pressable(this.moreBtn, () => !this.moved && void this.showMore());
+    this.moreBtn.visible = false;
+    this.histCard.inner.addChild(this.histTitle, this.list, this.moreBtn);
     this.cards.push(this.histCard);
     this.col.addChild(this.head, ...this.cards.map((c) => c.wrap));
     this.page.addChild(this.col);
@@ -164,10 +176,10 @@ class Profile implements Scene {
     const tw = (L.col - 2 * L.mini.gap) / 3;
     const [me, mn, a, b, c] = this.cards;
     me.wrap.y = L.me.y;
-    mn.wrap.y = L.main.y;
+    mn.wrap.y = this.mainY;
     [a, b, c].forEach((t, i) => {
       t.frame.resize(tw, L.mini.h);
-      t.wrap.position.set(i * (tw + L.mini.gap), L.mini.y);
+      t.wrap.position.set(i * (tw + L.mini.gap), this.miniY);
       this.tiles[i].setW(tw);
     });
     this.head.y = L.topPad;
@@ -177,9 +189,14 @@ class Profile implements Scene {
     this.layoutHistory();
   }
 
+  /** the cards one under another, `gap` apart */
+  private readonly mainY = L.me.y + L.me.h + L.gap;
+  private readonly miniY = this.mainY + L.main.h + L.gap;
+  private readonly histY = this.miniY + L.mini.h + L.gap;
+
   private layoutHistory(): void {
     const H = L.hist;
-    this.histCard.wrap.y = H.y;
+    this.histCard.wrap.y = this.histY;
     let y = 0;
     const w = L.col - 2 * H.list.x;
     this.rowParts.forEach((r) => {
@@ -187,11 +204,20 @@ class Profile implements Scene {
       r.wrap.y = y;
       y += H.list.rowH + H.list.gap;
     });
-    const body = this.rowParts.length ? y - H.list.gap : this.emptyPart ? H.empty.h : 0;
+    let body = this.rowParts.length ? y - H.list.gap : this.emptyPart ? H.empty.h : 0;
+    // «ПОКАЗАТЬ ЕЩЁ» under the rows while there is more
+    const more = this.moreBtn;
+    if (more) {
+      more.visible = this.hasMore;
+      if (more.visible) {
+        more.position.set((L.col - more.w) / 2, H.list.y + body + H.more.gap);
+        body += H.more.gap + more.h;
+      }
+    }
     this.histCard.frame.resize(L.col, H.list.y + body + H.padB);
     if (this.emptyPart) this.emptyPart.root.x = 0;
     void w;
-    this.contentH = H.y + H.list.y + body + H.padB + L.bottomPad + (this.L?.safe.bottom ?? 0) / this.k + (this.L?.safe.top ?? 0) / this.k;
+    this.contentH = this.histY + H.list.y + body + H.padB + L.bottomPad + (this.L?.safe.bottom ?? 0) / this.k + (this.L?.safe.top ?? 0) / this.k;
   }
 
   private get maxScroll(): number {
@@ -200,11 +226,10 @@ class Profile implements Scene {
 
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
-    this.me.setName(user()?.first_name || tr("profile.player"));
+    this.me.setName(user()?.first_name || tr("profile.player"), user()?.username);
     this.me.setPhoto(user()?.photo_url);
-    put(this.me.wallet, tr("profile.wallet").toUpperCase());
-    put(this.main.caption, tr("profile.stars").toUpperCase());
-    this.main.btnWord.text = tr("profile.topup");
+    this.main.caption.text = tr("profile.stars").toUpperCase();
+    this.main.btn.word.text = tr("profile.topup");
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
     this.tiles.forEach((t, i) => (t.cap.text = labels[i].toUpperCase()));
     this.histTitle.text = tr("profile.history").toUpperCase();
@@ -226,6 +251,7 @@ class Profile implements Scene {
     if (this.shown < 0 || !bump) {
       this.count.v = w.stars;
       put(M2.num, num(w.stars));
+      M2.placeBalance();
     } else if (w.stars !== this.shown) {
       gsap.killTweensOf(this.count);
       let last = -1;
@@ -233,7 +259,10 @@ class Profile implements Scene {
         v: w.stars, duration: M.count.duration, ease: ease.out,
         onUpdate: () => {
           const v = Math.round(this.count.v);
-          if (v !== last) put(M2.num, num((last = v)));
+          if (v !== last) {
+            put(M2.num, num((last = v)));
+            M2.placeBalance();
+          }
         },
       });
       gsap.fromTo(M2.numHolder.scale, { x: M.count.bump, y: M.count.bump }, { ...M.unit, duration: M.count.bumpDuration, ease: ease.popStrong, overwrite: true });
@@ -258,7 +287,7 @@ class Profile implements Scene {
       this.emptyPart = null;
     }
     const fresh: Container[] = [];
-    this.items.slice(from).forEach((it, j) => {
+    this.items.slice(from, this.shownN).forEach((it, j) => {
       const kind = it.kind === "topup" || it.kind === "spin" ? it.kind : "win";
       const plus = it.amount >= 0;
       const part = historyRow(kind, tr(`hist.${kind}` as "hist.win"), when(it.at), plus, `${plus ? "+" : "−"}${num(Math.abs(it.amount))}`, w, from + j);
@@ -284,12 +313,22 @@ class Profile implements Scene {
     try {
       const r = await history(reset ? undefined : (this.next ?? undefined));
       const from = reset ? 0 : this.items.length;
+      if (reset) this.shownN = L.hist.page;
       this.items = reset ? r.items : [...this.items, ...r.items];
       this.next = r.next;
       this.renderRows(!reset || from === 0, from);
     } finally {
       this.loading = false;
     }
+  }
+
+  /** «ПОКАЗАТЬ ЕЩЁ»: a page more of rows, from what is loaded or, past it, from the server */
+  private async showMore(): Promise<void> {
+    if (this.loading) return;
+    const from = Math.min(this.items.length, this.shownN);
+    this.shownN += L.hist.page;
+    if (this.items.length < this.shownN && this.next != null) await this.page_(false);
+    else this.renderRows(true, from);
   }
 
   // ------------------------------------------------------------------ scrolling
@@ -356,8 +395,6 @@ class Profile implements Scene {
       if (vis) for (const a of r.part.anims) a(t, now);
     }
     if (this.emptyPart) for (const a of this.emptyPart.anims) a(t, now);
-    // the end of the page is near: the next page of history
-    if (this.next != null && !this.loading && this.contentH * k - (this.scroll + H) < L.hist.moreMargin) void this.page_(false);
   };
 
   // ------------------------------------------------------------------ life
@@ -375,7 +412,7 @@ class Profile implements Scene {
     window.addEventListener("wheel", this.wheel, { passive: true });
     this.stops.push(() => window.removeEventListener("wheel", this.wheel));
     this.shines.forEach((s) => s.kill());
-    this.shines = [shine(this.ribbon.title, { ...M.shine.ribbon }), shine(this.main.btnWord, { ...M.shine.btn })];
+    this.shines = [shine(this.ribbon.title, { ...M.shine.ribbon })];
     this.scroll = 0;
     this.target = null;
     this.vel = 0;
