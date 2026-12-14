@@ -5,12 +5,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.content import Button, Screen, Setting
 from shop_bot.db.models.games import Game, GamePrize, GameTier
+from shop_bot.db.models.room import RoomSector
 from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.db.models.tariffs import FullAccessTariff
 from shop_bot.repos.games import POOL_GAME
 from shop_bot.services import seed_data as data
 from shop_bot.services.games.scenarios import SEEDED
 from shop_bot.services.i18n import BASE, LANGS, catalog
+from shop_bot.services.seed_wallet import ROOM_SECTORS
 
 
 async def seed(session: AsyncSession) -> None:
@@ -18,6 +20,7 @@ async def seed(session: AsyncSession) -> None:
     await _seed_translations(session)
     await _seed_games(session)
     await _seed_scenarios(session)
+    await _seed_room(session)
     await _seed_tariffs(session)
     await _seed_visits_since(session)
     await _seed_since(session, data.NEWBIE_PINGS_SINCE)
@@ -82,6 +85,17 @@ async def _seed_scenarios(session: AsyncSession) -> None:
     session.add_all(
         NewbieScenario(title=title, steps=list(steps), enabled=enabled)
         for title, steps, enabled in SEEDED
+    )
+    await session.flush()
+
+
+async def _seed_room(session: AsyncSession) -> None:
+    """The room's star wheel, when it has no sectors (the migration made them for older bases)."""
+    if await session.scalar(select(RoomSector.id).limit(1)) is not None:
+        return
+    session.add_all(
+        RoomSector(id=n, stars=stars, weight=weight)
+        for n, (stars, weight) in enumerate(ROOM_SECTORS, start=1)
     )
     await session.flush()
 

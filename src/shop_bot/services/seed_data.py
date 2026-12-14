@@ -1,6 +1,11 @@
 from shop_bot.services.seed_buttons import b, back
+from shop_bot.services.seed_games_pool import GAMES as GAMES
+from shop_bot.services.seed_games_pool import PRIZES as PRIZES
+from shop_bot.services.seed_games_pool import TIER_TITLE as TIER_TITLE
+from shop_bot.services.seed_games_pool import TRY_PRIZES as TRY_PRIZES
 from shop_bot.services.seed_premium import PREMIUM_SCREENS
 from shop_bot.services.seed_video_note import NOTE_SCREENS
+from shop_bot.services.seed_wallet import WALLET_SCREENS
 from shop_bot.services.seed_web import WEB_SCREENS
 
 BACK_MAIN = back("⬅️ Назад", "screen:main")
@@ -258,6 +263,7 @@ SCREENS: dict[str, dict] = {
     **NOTE_SCREENS,
     **PREMIUM_SCREENS,
     **WEB_SCREENS,
+    **WALLET_SCREENS,
     **FULL_ACCESS_SCREENS,
     "archive": {
         "title": "Мой архив",
@@ -276,25 +282,3 @@ SCREENS: dict[str, dict] = {
         "rows": [[b("✉️ Написать менеджеру", "url:https://t.me/lbwssupport")], [BACK_MAIN]],
     },
 }
-
-# The games: (kind, title). They all draw from one prize pool, made with the wheel (the wheel's
-# one tier, repos/games.py POOL_GAME). A prize is (videos, weight): 0 videos is «Пусто», the
-# chance of a prize is weight / sum of weights. The wheel has 8 sectors; with these weights a try
-# gives 0.83 videos on average. A bought try draws with the same weights at first (`paid_weight`);
-# the pool keeps an empty prize, the one a play falls back to when the hidden limits take the
-# others out (services/games/policy.py).
-GAMES = (("wheel", "Колесо фортуны"), ("dice", "Кости"), ("mines", "Сапёр"))
-TIER_TITLE = "Призы"
-PRIZES: tuple[tuple[int, int], ...] = (
-    (0, 50),
-    (1, 22),
-    (1, 12),
-    (2, 6),
-    (2, 4),
-    (3, 3),
-    (5, 2),
-    (10, 1),
-)
-# The prizes of tries the newbies' scenarios play (services/games/scenarios.py): (tries, weight),
-# the smallest weight, so other players win them rarely.
-TRY_PRIZES: tuple[tuple[int, int], ...] = ((1, 1), (3, 1))

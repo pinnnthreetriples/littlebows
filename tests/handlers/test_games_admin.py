@@ -82,6 +82,16 @@ async def test_the_reminder_is_switched_off_and_on(
     assert "🔔 Напоминание о бесплатной попытке: вкл" in admin.buttons()
 
 
+async def test_the_new_game_is_off_until_the_owner_turns_it_on(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _open_games(admin)
+    await admin.press("🆕 Новая игра для всех: выкл")
+    assert "🆕 Новая игра для всех: вкл" in admin.buttons()
+    async with sessionmaker() as session:
+        assert await Uow(session).settings.get("new_games_enabled") == "1"
+
+
 async def test_the_card_shows_the_default_wheel_with_chances(admin: Chatter) -> None:
     await _open_wheel(admin)
     assert admin.text().startswith("🎮 Колесо фортуны — ✅ включена")
@@ -143,9 +153,9 @@ async def test_a_new_prize_shows_its_chance(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _open_wheel(admin)
-    await _add_prize(admin, "4", "10")
-    assert "4 видео · вес 10 · 8.9%" in admin.buttons()  # 10 of 112
-    assert [(p.videos_count, p.weight) for p in await _prizes(sessionmaker)][-1] == (4, 10)
+    await _add_prize(admin, "3", "10")  # a second «3 видео»: the wheel has its 8 kinds already
+    assert "3 видео · вес 10 · 8.9%" in admin.buttons()  # 10 of 112
+    assert [(p.videos_count, p.weight) for p in await _prizes(sessionmaker)][-1] == (3, 10)
 
 
 async def test_a_prize_can_be_a_try_and_switched_between_kinds(

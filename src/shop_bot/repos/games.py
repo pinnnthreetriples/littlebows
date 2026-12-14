@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import ColumnElement, Select, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -194,6 +195,24 @@ class GameRepo:
 
     async def play_by_id(self, play_id: int) -> GamePlay | None:
         return await self.session.get(GamePlay, play_id)
+
+    async def play_of_order(self, order_id: int) -> GamePlay | None:
+        stmt = select(GamePlay).where(GamePlay.order_id == order_id)
+        return await self.session.scalar(stmt)
+
+    async def waiting_play(self, user_id: int, since: datetime) -> GamePlay | None:
+        """The player's play whose deck still waits for the choice (held after `since`)."""
+        stmt = select(GamePlay).where(
+            GamePlay.user_id == user_id,
+            GamePlay.deck_sold.is_(None),
+            GamePlay.held_at > since,
+        )
+        return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
+
+    async def expired_holds(self, before: datetime, limit: int = 50) -> list[GamePlay]:
+        """Decks nobody answered: held at `before` or earlier and still without a choice."""
+        stmt = select(GamePlay).where(GamePlay.deck_sold.is_(None), GamePlay.held_at <= before)
+        return list(await self.session.scalars(stmt.order_by(GamePlay.id).limit(limit)))
 
     async def recent_wins(self, limit: int) -> list[tuple[str, int]]:
         """(first name, videos won) of the latest plays that won something, newest first."""

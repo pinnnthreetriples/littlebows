@@ -1,0 +1,105 @@
+"""The JSON API of the secret room and the star wallet (the games' deck of won videos, keys, the
+star wheel, topping up). The contract is in services/games/deck.py, room.py and wallet.py."""
+
+import asyncio
+import logging
+from typing import Any
+
+from aiohttp import web
+
+from shop_bot.services.checkout import open_invoice
+from shop_bot.services.errors import Notice
+from shop_bot.services.games import new_game
+from shop_bot.services.games.deck import choose, deliver
+from shop_bot.services.games.room import NoKeys, spin
+from shop_bot.services.games.wallet import KEY, history_json
+from shop_bot.services.i18n import mark, t
+from shop_bot.services.identity import is_discord
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.throttle import cooldown
+from shop_bot.webapp.api import BAD_REQUEST, REQUEST_ID, _int, body_of
+from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, STARS, TASKS, UOW, USER_ID
+
+logger = logging.getLogger(__name__)
+TOP_UP_IN_TELEGRAM = mark("Пополнить звёзды можно только в Telegram.")
+
+
+async def _open(request: web.Request) -> None:
+    """While the owner's switch is off a player gets 404 here (services/games/new_game.py)."""
+    if not await new_game.is_open(request[UOW], request[IS_ADMIN]):
+        raise web.HTTPNotFound()
+
+
+def _report(task: asyncio.Task[None]) -> None:
+    if not task.cancelled() and task.exception() is not None:
+        logger.error("Delivery of a chosen deck failed", exc_info=task.exception())
+
+
+async def post_choose(request: web.Request) -> web.Response:
+    """The player's choice for a deck: the cards to sell (the rest are kept)."""
+    await _open(request)
+    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
+    play_id, sell = _int(body.get("play_id")), body.get("sell")
+    if play_id is None or not isinstance(sell, list):
+        raise Notice(t(BAD_REQUEST))
+    cards = [_int(card) for card in sell]
+    answer, fresh = await choose(
+        uow, user_id, play_id, [c for c in cards if c is not None], utc_now()
+    )
+    if fresh:  # the kept videos go to the chat, away from the answer
+        app = request.app
+        task = asyncio.create_task(deliver(app[BOT], app[MAKER], app[CONFIG].tz, user_id, play_id))
+        app[TASKS].add(task)
+        task.add_done_callback(app[TASKS].discard)
+        task.add_done_callback(_report)
+    return web.json_response(answer)
+
+
+async def post_spin(request: web.Request) -> web.Response:
+    """One spin of the star wheel for a key."""
+    await _open(request)
+    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
+    request_id = body.get("request_id")
+    if not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
+        raise Notice(t(BAD_REQUEST))
+    known = await uow.wallet.spin_by_request(request_id)
+    if known is None or known.user_id != user_id:  # a replay is answered, never throttled
+        cooldown("web_room", user_id)
+    try:
+        return web.json_response(await spin(uow, user_id, request_id))
+    except NoKeys as notice:  # the page tells to sell a video for a key
+        return web.json_response({"error": "no_keys", "message": str(notice)}, status=400)
+
+
+async def post_topup(request: web.Request) -> web.Response:
+    """The link to pay for a pack of game stars with Telegram Stars; they arrive when the
+    payment is settled."""
+    await _open(request)
+    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
+    stars = _int(body.get("stars"))
+    if stars is None:
+        raise Notice(t(BAD_REQUEST))
+    if is_discord(user_id):
+        raise Notice(t(TOP_UP_IN_TELEGRAM))
+    cooldown("web_buy", user_id)
+    app = request.app
+    invoice = await open_invoice(uow, app[CONFIG], user_id, KEY, stars, "stars", app[STARS].bot)
+    return web.json_response({"url": invoice.pay_url})
+
+
+async def get_history(request: web.Request) -> web.Response:
+    await _open(request)
+    raw = request.query.get("before")
+    if raw is not None and not raw.isdecimal():
+        raise Notice(t(BAD_REQUEST))
+    page: dict[str, Any] = await history_json(
+        request[UOW], request[USER_ID], int(raw) if raw else None
+    )
+    return web.json_response(page)
+
+
+def add_routes(app: web.Application) -> None:
+    app.router.add_post("/api/play/choose", post_choose)
+    app.router.add_post("/api/room/spin", post_spin)
+    app.router.add_post("/api/wallet/topup", post_topup)
+    app.router.add_get("/api/wallet/history", get_history)

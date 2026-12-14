@@ -17,7 +17,9 @@ OWNERS = {"repos/video_roles.py", "db/models/videos.py"}
 # Read-only views of one video or of what a buyer already has, address and file bookkeeping, and
 # Discord rows (always ordinary): none of them picks videos for a pool. `premium_publish` only checks
 # that the one video of an offer the owner opens has a file and is not archived.
+# `repos/deck.py` reads only the links of one order already given to the player.
 ROLE_AGNOSTIC = {
+    "repos/deck.py",
     "repos/order_card.py",
     "repos/video_aliases.py",
     "repos/video_archive.py",

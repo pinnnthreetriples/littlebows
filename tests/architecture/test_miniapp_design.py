@@ -33,3 +33,15 @@ def test_the_dropdown_component_is_documented_and_styled() -> None:
     css = (WEBAPP / "static" / "css" / "components.css").read_text(encoding="utf-8")
     assert "mountSelect" in design and "js/select.js" in design
     assert all(f".{name}" in css for name in ("sel", "sel-btn", "sel-list", "sel-o"))
+
+
+def test_the_room_wheel_editor_is_built_from_the_components() -> None:
+    """«Колесо комнаты» (js/room-editor.js) sits in the owner's editor next to the prizes and uses
+    the editor's card, fields and button: no style of its own."""
+    js = WEBAPP / "static" / "js"
+    room = (js / "room-editor.js").read_text(encoding="utf-8")
+    editor = (js / "editor.js").read_text(encoding="utf-8")
+    assert "from './room-editor.js'" in editor and 'id="room"' in editor
+    assert all(part in room for part in ('class="fld"', 'class="two"', "btn btn-secondary"))
+    assert "style=" not in room and "<style" not in room
+    assert "api.admin.saveRoom(" in room and "fetch(" not in room  # through api.js, as the rest

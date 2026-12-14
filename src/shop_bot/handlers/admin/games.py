@@ -19,7 +19,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.games import GameStats
-from shop_bot.services.games import editor, streak
+from shop_bot.services.games import editor, new_game, streak
 from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.economics import economics
 from shop_bot.services.games.limits import Moment
@@ -48,12 +48,14 @@ async def list_panel(ctx: Ctx) -> Rendered:
     on = await ctx.uow.settings.get_bool(editor.REMINDER)
     hour = await reminder_hour(ctx.uow)
     bonus = await ctx.uow.settings.get_bool(editor.STREAK)
+    fresh = await ctx.uow.settings.get_bool(new_game.SWITCH)
     rows += [
         [cb(f"⭐ Цена попытки: {stars}", game_cb("price_stars"))],
         [cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))],
         [cb(f"🔔 Напоминание о бесплатной попытке: {'вкл' if on else 'выкл'}", game_cb("remind"))],
         [cb(f"🕚 Время напоминания: с {hour}:00", game_cb("remind_hour"))],
         [cb(f"🔥 Попытка за дни подряд: {'вкл' if bonus else 'выкл'}", game_cb("streak"))],
+        [cb(f"🆕 Новая игра для всех: {'вкл' if fresh else 'выкл'}", game_cb("new_game"))],
     ]
     limit_lines, limit_rows = await limits_block(ctx)
     rows += limit_rows
@@ -65,6 +67,8 @@ async def list_panel(ctx: Ctx) -> Rendered:
         f"Напоминание «🍀 Бесплатная попытка снова доступна» приходит один раз в день, с {hour}:00 "
         "по Москве, тем, кто уже играл и сегодня ещё не играл бесплатно; каждый может отключить "
         "его у себя. Текст напоминания — в «🎨 Тексты и кнопки».\n"
+        "🆕 Новая игра (колода видео, секретная комната, звёзды): пока выключена, игроки её не "
+        "видят, а администраторы могут открыть и проверить.\n"
     )
     return panel(text + await _streak_line(ctx) + "\n\n" + "\n".join(limit_lines), rows)
 
@@ -199,7 +203,7 @@ async def get_game(ctx: Ctx, game_id: int) -> Game:
 
 
 # The owner's switches on the «🍀 Зона удачи» screen: action -> the setting it turns on and off.
-SWITCHES = {"remind": editor.REMINDER, "streak": editor.STREAK}
+SWITCHES = {"remind": editor.REMINDER, "streak": editor.STREAK, "new_game": new_game.SWITCH}
 
 
 async def _questions(ctx: Ctx) -> dict[str, tuple[str, str]]:

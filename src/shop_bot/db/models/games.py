@@ -124,4 +124,10 @@ class GamePlay(Base):
     )
     # Played on the site (the web version's games session), not in Telegram or Discord.
     site: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # A deck play (services/games/deck.py): its videos wait for the player's choice of «Продать» /
+    # «Оставить» from `held_at` (UTC) on; `deck_sold` and `deck_kept` are the choice, None while
+    # none is made (a hold nobody answered is delivered in full, with 0 sold).
+    held_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    deck_sold: Mapped[int | None] = mapped_column(Integer, default=None)
+    deck_kept: Mapped[int | None] = mapped_column(Integer, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

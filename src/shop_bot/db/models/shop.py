@@ -36,6 +36,11 @@ class User(Base):
     # player sees one balance (`tries_balance`).
     bonus_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     game_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The secret room (services/games/room.py): a key per sold prize video pays for one spin of
+    # its star wheel; the stars are the player's in-game wallet, every change of it has a row in
+    # `star_moves` (db/models/room.py).
+    game_keys: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    game_stars: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # «🍀 Бесплатная попытка снова доступна»: wanted by the user, and the shop-time date of the
     # last one sent (at most one a day).
     luck_reminder: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")

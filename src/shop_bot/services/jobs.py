@@ -10,6 +10,7 @@ from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
+from shop_bot.services.games.deck import settle_expired as settle_decks
 from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.lifetime import deadline, utc_now
 from shop_bot.services.newbie_pings import run_pings
@@ -109,6 +110,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await alert_deliveries(uow, bot, config)
         await run_notices(uow, bot, config)
         await run_pings(uow, bot, config)
+        await settle_decks(uow, bot, maker, config)
         await send_reminders(uow, bot, config)
         await start_repeats(uow, bot, maker, config)
 

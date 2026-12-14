@@ -15,10 +15,12 @@ PRIVATE = (
     "js/sheet.js",
     "js/scenarios.js",
     "js/samples-edit.js",
+    "js/room-editor.js",
     "js/mock.js",
 )
 NO_STORE = ("/api/", "/owner/", "/auth/", "/w/api/")
-LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/")
+# "/proto/" is the test stand's new Mini App: every deploy puts it into a folder named by its commit.
+LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/", "/proto/")
 # An emoji's picture (custom or animated) never changes and is the same for everyone.
 LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.
@@ -28,8 +30,9 @@ MEDIA = ("/media/", "/w/file/")  # signed addresses that expire: a sample, a web
 ASSET = re.compile(r'((?:src|href)=")(?=(?:css|js|vendor|fonts)/)')
 INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.DOTALL)
 TELEGRAM_FRAMES = "https://web.telegram.org https://webk.telegram.org https://webz.telegram.org"
-# aiohttp types a file by Python's own table, which has no fonts: they went as octet-stream.
-FONTS = {".woff2": "font/woff2", ".woff": "font/woff"}
+# aiohttp types a file by Python's own table, which has no fonts and, on the server, no WebP:
+# they went as octet-stream.
+FONTS = {".woff2": "font/woff2", ".woff": "font/woff", ".webp": "image/webp"}
 
 
 def _csp(html: str) -> str:

@@ -11,9 +11,11 @@ from shop_bot.config import Settings
 from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp import (
     admin_api,
+    admin_room,
     admin_samples,
     admin_scenarios,
     api,
+    api_room,
     login_route,
     owner_js,
     samples_api,
@@ -47,7 +49,9 @@ def build_app(
     app[USED_LINKS] = UsedLinks()
     app[STARS] = stars or StarsBot()
     api.add_routes(app)
+    api_room.add_routes(app)
     admin_api.add_routes(app)
+    admin_room.add_routes(app)
     admin_scenarios.add_routes(app)
     samples_api.add_routes(app)
     admin_samples.add_routes(app)

@@ -1,0 +1,59 @@
+"""The owner's switch for the new game: off, a player gets 404 from its endpoints and the old game
+plays as before; an admin passes; on, everyone passes."""
+
+import pytest
+from aiohttp.test_utils import TestClient
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.repos.uow import Uow
+from shop_bot.services.games.new_game import SWITCH
+from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
+from tests.webapp.deck_helpers import play
+
+NEW = (
+    ("POST", "/api/play/choose", {"play_id": 1, "sell": []}),
+    ("POST", "/api/room/spin", {"request_id": "spin-req-0001"}),
+    ("POST", "/api/wallet/topup", {"stars": 50}),
+    ("GET", "/api/wallet/history", None),
+)
+
+
+async def _call(web: TestClient, method: str, path: str, body: dict | None, user_id: int):
+    return await web.request(method, path, headers=auth(user_id), json=body)
+
+
+@pytest.mark.parametrize(("method", "path", "body"), NEW)
+async def test_off_a_player_gets_404(
+    web: TestClient, sessionmaker: async_sessionmaker, method: str, path: str, body: dict | None
+) -> None:
+    await open_game(sessionmaker)
+    assert (await _call(web, method, path, body, PLAYER)).status == 404
+
+
+@pytest.mark.parametrize("extra", [{"deck": True}, {"pay": "stars"}])
+async def test_off_the_new_plays_are_refused(
+    web: TestClient, sessionmaker: async_sessionmaker, extra: dict
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, tries=1)
+    assert (await play(web, game_id, tier_id, **extra)).status == 404
+
+
+async def test_off_the_old_play_goes_on(web: TestClient, sessionmaker: async_sessionmaker) -> None:
+    game_id, tier_id = await open_game(sessionmaker, tries=1)
+    assert (await play(web, game_id, tier_id)).status == 200
+
+
+async def test_off_an_admin_passes(web: TestClient, sessionmaker: async_sessionmaker) -> None:
+    await open_game(sessionmaker)
+    response = await _call(web, "GET", "/api/wallet/history", None, ADMIN)
+    assert response.status == 200
+
+
+async def test_on_a_player_passes(web: TestClient, sessionmaker: async_sessionmaker) -> None:
+    await open_game(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set(SWITCH, "1")
+        await uow.commit()
+    response = await _call(web, "GET", "/api/wallet/history", None, PLAYER)
+    assert response.status == 200

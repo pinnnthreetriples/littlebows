@@ -41,7 +41,8 @@
     "web": "🌐 Wersja webowa\n\nTen sam bot w przeglądarce, na telefonie i komputerze. Zakupy, archiwum i gry są wspólne z Telegramem.\n\nKod logowania przyda się, gdy Telegram się nie otwiera: zachowaj go.",
     "web_moved": "✅ Twoje konto ze strony zostało przeniesione do Telegrama: zakupy, próby i nagrody są teraz tutaj.\n\nAby kontynuować w przeglądarce, otwórz wersję webową przyciskiem poniżej — link jest jednorazowy.",
     "web_not_moved": "Tego konta ze strony nie można przenieść: do Twojego Telegrama przeniesiono już dwa konta ze strony.\n\nKontynuuj tutaj, w Telegramie: zakupy, gry i archiwum działają tak samo.",
-    "web_video": "🎬 Twoje wideo jest gotowe!\n\nMożesz je obejrzeć w Telegramie: naciśnij przycisk poniżej, wideo już czeka na Ciebie w bocie.\n\nBot się nie otwiera? Napisz do menedżera, a wyśle Ci wideo osobiście."
+    "web_video": "🎬 Twoje wideo jest gotowe!\n\nMożesz je obejrzeć w Telegramie: naciśnij przycisk poniżej, wideo już czeka na Ciebie w bocie.\n\nBot się nie otwiera? Napisz do menedżera, a wyśle Ci wideo osobiście.",
+    "stars_bought": "✅ Gwiazdki zostały dodane do Twojego salda gier!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -297,6 +298,24 @@
     "🌐 Веб-версия": "🌐 Wersja webowa",
     "📨 Отправлено вам в Telegram": "📨 Wysłano do Ciebie w Telegramie",
     "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "To otworzy się w Telegramie. Naciśnij przycisk poniżej: wszystko, co zrobiłeś na stronie, zostanie tam przeniesione.",
-    "📲 Открыть в Telegram": "📲 Otwórz w Telegramie"
+    "📲 Открыть в Telegram": "📲 Otwórz w Telegramie",
+    "Не хватает звёзд на попытку. Пополните счёт.": "Za mało gwiazdek na próbę. Doładuj saldo.",
+    "Нет ключей. Продайте выигранное видео — каждое даёт ключ.": "Brak kluczy. Sprzedaj wygrany film – każdy daje jeden klucz.",
+    "Этот запрос уже использован.": "To żądanie zostało już wykorzystane.",
+    "Этот выбор недоступен.": "Ten wybór jest niedostępny.",
+    "Время выбора вышло: видео уже отправлены в чат.": "Czas na wybór minął: filmy zostały już wysłane na czat.",
+    "Такой карточки в этом выигрыше нет.": "W tej wygranej nie ma takiej karty.",
+    "Видео №{n}": "Film nr {n}",
+    "Выберите пакет звёзд из списка.": "Wybierz pakiet gwiazdek z listy.",
+    "Звёзды для игр: {count}": "Gwiazdki do gier: {count}",
+    "Звёзд на игровом счёте: {count}": "Gwiazdki na saldzie gier: {count}",
+    "Звёзд на счёте: {count}": "Gwiazdki na saldzie: {count}",
+    "Пополнить звёзды можно только в Telegram.": "Gwiazdki można doładować tylko w Telegramie.",
+    "У колеса комнаты от {min} до {max} секторов.": "Koło pokoju ma od {min} do {max} sektorów.",
+    "Звёзды сектора — целое число от 0 до {max}.": "Gwiazdki sektora: liczba całkowita od 0 do {max}.",
+    "Вес сектора — целое число от 0 до {max}.": "Waga sektora: liczba całkowita od 0 do {max}.",
+    "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "Suma wag musi być większa od 0, inaczej nic nie wypadnie.",
+    "Цена прокрута — целое число звёзд от 1 до {max}.": "Cena obrotu: liczba całkowita gwiazdek od 1 do {max}.",
+    "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Pakiety gwiazdek: od 1 do {count} liczb całkowitych od 1 do {max}, rosnąco."
   }
 }

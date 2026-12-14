@@ -12,7 +12,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
+from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.new_game import SWITCH
 from shop_bot.webapp import api
 from shop_bot.webapp.server import build_app
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
@@ -27,6 +29,12 @@ LINKS = [f"https://mega.nz/{n}" for n in range(1, 11)]
 def prize_goes_out_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """A won prize waits for the page to show it; these tests do not wait (test_play checks it)."""
     monkeypatch.setattr(api, "REVEAL_WAIT", 0.0)
+
+
+@pytest.fixture
+def new_game_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The owner has turned the new game on for the players (test_new_game.py checks it off)."""
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "1")
 
 
 def init_data(
@@ -73,6 +81,16 @@ async def web(
 ) -> AsyncIterator[TestClient]:
     async with TestClient(TestServer(build_app(config, sessionmaker, bot))) as client:
         yield client
+
+
+async def make_room(maker: async_sessionmaker) -> None:
+    """Deletes the default pool's «5 видео»: the pool has the wheel's 8 kinds of prizes, and a test
+    that adds a new kind needs a sector free (pool.WHEEL_SECTORS)."""
+    async with maker() as session:
+        uow = Uow(session)
+        prizes = await uow.games.prizes((await uow.games.main_tier()).id)
+        await uow.games.delete_prize(next(p.id for p in prizes if p.videos_count == 5))
+        await uow.commit()
 
 
 async def open_game(

@@ -41,7 +41,8 @@
     "web": "🌐 Webversie\n\nDezelfde bot in je browser, op telefoon en computer. Aankopen, archief en spellen zijn gedeeld met Telegram.\n\nEen inlogcode helpt als Telegram niet opent: bewaar hem.",
     "web_moved": "✅ Je account van de website is overgezet naar Telegram: aankopen, pogingen en prijzen staan nu hier.\n\nOm verder te gaan in de browser, open je de webversie met de knop hieronder — de link werkt één keer.",
     "web_not_moved": "Dit website-account kan niet worden overgezet: er zijn al twee website-accounts naar je Telegram overgezet.\n\nGa hier in Telegram verder: aankopen, spellen en het archief werken op dezelfde manier.",
-    "web_video": "🎬 Je video is klaar!\n\nJe kunt hem bekijken in Telegram: tik op de knop hieronder, de video wacht al op je in de bot.\n\nGaat de bot niet open? Schrijf de manager, die stuurt je de video persoonlijk."
+    "web_video": "🎬 Je video is klaar!\n\nJe kunt hem bekijken in Telegram: tik op de knop hieronder, de video wacht al op je in de bot.\n\nGaat de bot niet open? Schrijf de manager, die stuurt je de video persoonlijk.",
+    "stars_bought": "✅ De sterren zijn bijgeschreven op je spelsaldo!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -297,6 +298,24 @@
     "🌐 Веб-версия": "🌐 Webversie",
     "📨 Отправлено вам в Telegram": "📨 Naar je Telegram gestuurd",
     "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "Dit opent in Telegram. Tik op de knop hieronder: alles wat je op de site hebt gedaan, gaat daarheen mee.",
-    "📲 Открыть в Telegram": "📲 Openen in Telegram"
+    "📲 Открыть в Telegram": "📲 Openen in Telegram",
+    "Не хватает звёзд на попытку. Пополните счёт.": "Niet genoeg sterren voor een poging. Laad je saldo op.",
+    "Нет ключей. Продайте выигранное видео — каждое даёт ключ.": "Geen sleutels. Verkoop een gewonnen video: elke video levert een sleutel op.",
+    "Этот запрос уже использован.": "Dit verzoek is al gebruikt.",
+    "Этот выбор недоступен.": "Deze keuze is niet beschikbaar.",
+    "Время выбора вышло: видео уже отправлены в чат.": "De keuzetijd is voorbij: de video's zijn al naar de chat gestuurd.",
+    "Такой карточки в этом выигрыше нет.": "Deze prijs bevat zo'n kaart niet.",
+    "Видео №{n}": "Video nr. {n}",
+    "Выберите пакет звёзд из списка.": "Kies een sterrenpakket uit de lijst.",
+    "Звёзды для игр: {count}": "Sterren voor spellen: {count}",
+    "Звёзд на игровом счёте: {count}": "Sterren op het spelsaldo: {count}",
+    "Звёзд на счёте: {count}": "Sterren op het saldo: {count}",
+    "Пополнить звёзды можно только в Telegram.": "Sterren kunnen alleen in Telegram worden opgeladen.",
+    "У колеса комнаты от {min} до {max} секторов.": "Het rad van de kamer heeft {min} tot {max} sectoren.",
+    "Звёзды сектора — целое число от 0 до {max}.": "Sterren van een sector: een geheel getal van 0 tot {max}.",
+    "Вес сектора — целое число от 0 до {max}.": "Gewicht van een sector: een geheel getal van 0 tot {max}.",
+    "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "De som van de gewichten moet groter zijn dan 0, anders valt er niets.",
+    "Цена прокрута — целое число звёзд от 1 до {max}.": "Prijs van een draai: een geheel aantal sterren van 1 tot {max}.",
+    "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Sterrenpakketten: 1 tot {count} gehele getallen van 1 tot {max}, oplopend."
   }
 }

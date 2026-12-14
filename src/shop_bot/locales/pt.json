@@ -41,7 +41,8 @@
     "web": "🌐 Versão web\n\nEste mesmo bot no navegador, no telemóvel ou no computador. Compras, arquivo e jogos são os mesmos do Telegram.\n\nO código de acesso ajuda quando o Telegram não abre: guarde-o.",
     "web_moved": "✅ A sua conta do site foi transferida para o Telegram: compras, tentativas e prémios estão agora aqui.\n\nPara continuar no navegador, abra a versão web com o botão abaixo — o link só funciona uma vez.",
     "web_not_moved": "Esta conta do site não pode ser transferida: já foram transferidas duas contas do site para o seu Telegram.\n\nContinue aqui no Telegram: compras, jogos e arquivo funcionam da mesma forma.",
-    "web_video": "🎬 O seu vídeo está pronto!\n\nPode vê-lo no Telegram: toque no botão abaixo, o vídeo já está à sua espera no bot.\n\nO bot não abre? Escreva ao gestor e ele enviará o vídeo pessoalmente."
+    "web_video": "🎬 O seu vídeo está pronto!\n\nPode vê-lo no Telegram: toque no botão abaixo, o vídeo já está à sua espera no bot.\n\nO bot não abre? Escreva ao gestor e ele enviará o vídeo pessoalmente.",
+    "stars_bought": "✅ As estrelas foram creditadas no seu saldo de jogos!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Voltar",
@@ -297,6 +298,24 @@
     "🌐 Веб-версия": "🌐 Versão web",
     "📨 Отправлено вам в Telegram": "📨 Enviado para o seu Telegram",
     "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда.": "Isso abre no Telegram. Toque no botão abaixo: tudo o que você fez no site será transferido para lá.",
-    "📲 Открыть в Telegram": "📲 Abrir no Telegram"
+    "📲 Открыть в Telegram": "📲 Abrir no Telegram",
+    "Не хватает звёзд на попытку. Пополните счёт.": "Estrelas insuficientes para uma tentativa. Recarregue o saldo.",
+    "Нет ключей. Продайте выигранное видео — каждое даёт ключ.": "Sem chaves. Venda um vídeo ganho: cada um dá uma chave.",
+    "Этот запрос уже использован.": "Este pedido já foi usado.",
+    "Этот выбор недоступен.": "Esta opção não está disponível.",
+    "Время выбора вышло: видео уже отправлены в чат.": "O tempo de escolha acabou: os vídeos já foram enviados para o chat.",
+    "Такой карточки в этом выигрыше нет.": "Este prêmio não tem esse cartão.",
+    "Видео №{n}": "Vídeo n.º {n}",
+    "Выберите пакет звёзд из списка.": "Escolha um pacote de estrelas na lista.",
+    "Звёзды для игр: {count}": "Estrelas para jogos: {count}",
+    "Звёзд на игровом счёте: {count}": "Estrelas no saldo de jogos: {count}",
+    "Звёзд на счёте: {count}": "Estrelas no saldo: {count}",
+    "Пополнить звёзды можно только в Telegram.": "As estrelas só podem ser recarregadas no Telegram.",
+    "У колеса комнаты от {min} до {max} секторов.": "A roda da sala tem de {min} a {max} setores.",
+    "Звёзды сектора — целое число от 0 до {max}.": "Estrelas de um setor: um número inteiro de 0 a {max}.",
+    "Вес сектора — целое число от 0 до {max}.": "Peso de um setor: um número inteiro de 0 a {max}.",
+    "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "A soma dos pesos deve ser maior que 0, senão nada sai.",
+    "Цена прокрута — целое число звёзд от 1 до {max}.": "Preço do giro: um número inteiro de estrelas de 1 a {max}.",
+    "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Pacotes de estrelas: de 1 a {count} números inteiros de 1 a {max}, em ordem crescente."
   }
 }

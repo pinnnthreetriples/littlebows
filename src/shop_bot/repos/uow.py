@@ -3,6 +3,7 @@ from collections.abc import Callable
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.admins import AdminRepo
+from shop_bot.repos.deck import DeckRepo
 from shop_bot.repos.discord_users import DiscordUserRepo
 from shop_bot.repos.discounts import DiscountRepo
 from shop_bot.repos.funnel import FunnelRepo
@@ -34,6 +35,7 @@ from shop_bot.repos.video_delivery import VideoDeliveryRepo
 from shop_bot.repos.video_starter import VideoStarterRepo
 from shop_bot.repos.videos import VideoRepo
 from shop_bot.repos.visits import VisitsRepo
+from shop_bot.repos.wallet import WalletRepo
 from shop_bot.repos.web_chat import WebChatRepo
 
 
@@ -61,6 +63,8 @@ class Uow:
         self.repeat = RepeatRepo(session)
         self.games = GameRepo(session)
         self.game_limits = GameLimitsRepo(session)
+        self.deck = DeckRepo(session)
+        self.wallet = WalletRepo(session)
         self.game_streak = GameStreakRepo(session)
         self.scenarios = ScenarioRepo(session)
         self.samples = SampleRepo(session)
