@@ -18,10 +18,10 @@ export const sheetsLook = {
     gap: { funnel: 10, home: 12 },
     dim: { funnel: 0.74, home: 0.72 },
     /** the ribbon: its pivot on the 362 × 140 holder, its top (from the panel's inside) and its size */
-    ribbon: { pivotX: 181, pivotY: 42, top: -114, scale: 1 },
+    ribbon: { pivotX: 181, pivotY: 42, top: -110, scale: 0.96 },
     /** the cross: size, the inner cross, its place from the panel's inside (right, top): over the ribbon's right
      *  shoulder, as in the win window */
-    close: { size: 44, inner: 22, right: -24, top: -106 },
+    close: { size: 44, inner: 22, right: -22, top: -104 },
   },
   motion: {
     /** the panel starts this far below its place (share of its height) */
@@ -49,7 +49,7 @@ export const sheetsLook = {
     tone: { swMin: 2.2, swK: 0.1, swAdd: 1.4, depthMin: 1.5, depthK: 0.1 },
     note: { size: 13, color: "violet1" },
     /** the small gold caption over a number (old .cap2: Unbounded 700 9.5, tracking .04em) */
-    cap2: { size: 9.5, track: 0.4 },
+    cap2: { size: 11, track: 0.3 },
     /** a word set apart inside a line (old .sub b) */
     word: { space: 0.3 },
     /** the colour of a word set apart */
@@ -100,7 +100,7 @@ export const sheetsLook = {
 
   // ---- «almost enough» ----
   almost: {
-    have: { h: 34, gap: 6, star: 30, num: 20 },
+    have: { h: 34, gap: 4, star: 24, num: 20 },
     /** «ДОПЛАТИТЬ» once, over the column of what is left to pay (owner 2026-12-15: it stood in every row) */
     head: { h: 12, gap: 5 },
     rows: { gap: 10 },
@@ -115,14 +115,14 @@ export const sheetsLook = {
     row: {
       border: 12, pad: 24, content: 46, press: 0.98,
       jelly: 6, jellyBorder: 24,
-      ic: { size: 46, left: 0, flow: 46 },
-      gap: 8,
+      ic: { size: 46, left: 0, flow: 44 },
+      gap: 6,
       midH: 39, r1: 20, gapV: 5,
       /** pad: the outline around the letters of the name and of the price (the fit counts letters only) */
-      name: { size: 12.5, fitMin: 272, fitOk: 300, pad: 12 },
+      name: { size: 12, fitMin: 272, fitOk: 280, pad: 11 },
       price: { size: 13, star: 15, gap: 2 },
       pay: { minW: 68, h: 34, inset: 0, num: 15, star: 17, ok: 11, check: 14 },
-      tag: { x: -2, y: -9, h: 22, size: 9.5, turn: 5, tilt: 2, period: time.loop6 },
+      tag: { x: -2, y: -11, h: 24, size: 11, turn: 5, tilt: 2, period: time.loop6 },
       glow: { inset: 8, alpha: 0.9, low: 0.35, period: time.loop2 },
     },
   },
@@ -154,7 +154,7 @@ export const sheetsLook = {
     halo: { size: 300, period: time.loop7, lo: 0.9, hi: 1.06 },
     /** «ВЫИГРЫВАЙ ЗВЁЗДЫ» with a star on top, `pad` under the block's top edge (owner 2026-12-14: on the spacing scale);
      *  the words shrink so that they and the star fit the sheet's inner width */
-    prize: { pad: space[4], size: 30, star: 36, gap: space[2] },
+    prize: { pad: space[4], size: 27, star: 34, gap: space[2], line: 32, squeeze: 0.75 },
     /** the heap of stars `gap` under the words (never under them), bobbing; the block ends `pad` under it */
     heap: { w: 160, gap: space[2], pad: space[1], bob: 4, period: time.loop5 },
     glints: [{ size: 30, x: 0.16, y: 0.2, lag: 0 }, { size: 26, x: 0.84, y: 0.36, lag: -1.1 }, { size: 22, x: 0.74, y: 0.9, lag: -1.9 }],

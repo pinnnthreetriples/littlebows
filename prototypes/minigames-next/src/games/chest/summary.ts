@@ -107,8 +107,8 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       }
     }
 
-    function button(text: string, w: number, y: number, fn: () => void, violet: boolean, dx = 0): LampButton {
-      const b = new LampButton(text, w, { violet, onTap: fn });
+    function button(text: string, w: number, y: number, fn: () => void, violet: boolean, dx = 0, duo = false): LampButton {
+      const b = new LampButton(text, w, { violet, onTap: fn, ...(duo ? { fit: w * L.exit.duo.fit, tone: { ...L.exit.duo.tone } } : {}) });
       b.position.set(cx + dx, y);
       root.addChild(b);
       lamps.push(b);
@@ -123,8 +123,9 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
         return;
       }
       // a video was sold: back to the wheel (violet) or into the room (green), side by side
-      const a = button(tk("deck.toWheel"), L.exit.duoW, env.h - L.exit.y, () => env.run(() => done()), true, -L.exit.duoDx);
-      const b = button(tk("deck.toRoom"), L.exit.duoW, env.h - L.exit.y, () => env.run(() => done(true)), false, L.exit.duoDx);
+      const D = L.exit.duo, dw = Math.min(D.w, (env.w - D.side * 2 - D.gap) / 2), ddx = (dw + D.gap) / 2;
+      const a = button(tk("deck.toWheel"), dw, env.h - L.exit.y, () => env.run(() => done()), true, -ddx, true);
+      const b = button(tk("deck.toRoom"), dw, env.h - L.exit.y, () => env.run(() => done(true)), false, ddx, true);
       // one row, one size of letters (owner 2026-12-14: «К КОЛЕСУ» was bigger than «В КОМНАТУ»)
       sameSize([a.word, b.word]);
     }

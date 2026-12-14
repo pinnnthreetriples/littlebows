@@ -6,7 +6,7 @@
 import { CanvasSource, Container, Sprite, Texture, Graphics } from "pixi.js";
 import type { Prize } from "../../design/catalog";
 import { rigOf, sectorColors, sectorArt, sectorLabel } from "../../design/catalog";
-import { palette, quality as Q, rgba, hex } from "../../design/tokens";
+import { palette, quality as Q, rgba, hex, type ColorName } from "../../design/tokens";
 import { fonts } from "../../design/fonts";
 import { tex } from "../../core/assets";
 import { current as quality } from "../../core/quality";
@@ -96,6 +96,40 @@ let HP: Record<HubK, Part> | null = null;
 let HPN: Record<keyof typeof N.hubParts, Part> | null = null;
 
 /** `pedestal`: the stand under the wheel, with how far it has risen (0 home … 1 game and room); left out = none */
+/** The night cell's volume, drawn into the disc inside the cell's slice (the cell points up): wheelLook.night.volume. */
+function nightVolume(c: CanvasRenderingContext2D, step: number): void {
+  const V = N.volume;
+  const ring = (stops: readonly (readonly [number, ColorName, number])[], op: GlobalCompositeOperation): void => {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, RS);
+    for (const [at, col, a] of stops) g.addColorStop(at, rgba(col, a));
+    c.globalCompositeOperation = op;
+    c.fillStyle = g;
+    c.fillRect(-RS, -RS, RS * 2, RS);
+  };
+  // the shadow round the hub and under the rim
+  ring([[0, V.shade, V.hub.alpha], [V.hub.to, V.shade, 0], [V.rim.from, V.shade, 0], [1, V.shade, V.rim.alpha]], "source-over");
+  // the shadow along both spokes
+  const sw = RS * V.spoke.w;
+  for (const side of [-1, 1]) {
+    c.save();
+    c.rotate((side * step) / 2);
+    const g = c.createLinearGradient(0, 0, -side * sw, 0);
+    g.addColorStop(0, rgba(V.shade, V.spoke.alpha));
+    g.addColorStop(1, rgba(V.shade, 0));
+    c.fillStyle = g;
+    c.fillRect(side > 0 ? -sw : 0, -RS, sw, RS);
+    c.restore();
+  }
+  // the gloss band over the upper glass, the light where the number stands
+  ring([[0, V.gloss.color, 0], [V.gloss.from, V.gloss.color, 0], [V.gloss.peak, V.gloss.color, V.gloss.alpha], [V.gloss.to, V.gloss.color, 0], [1, V.gloss.color, 0]], "lighter");
+  const gl = c.createRadialGradient(0, -RS * V.glow.at, 0, 0, -RS * V.glow.at, RS * V.glow.r);
+  gl.addColorStop(0, rgba(V.glow.color, V.glow.alpha));
+  gl.addColorStop(1, rgba(V.glow.color, 0));
+  c.fillStyle = gl;
+  c.fillRect(-RS, -RS, RS * 2, RS);
+  c.globalCompositeOperation = "source-over";
+}
+
 export interface WheelOpts { night?: boolean; pedestal?: number; onTick?: (speed: number) => void }
 
 export class WheelView {
@@ -200,6 +234,7 @@ export class WheelView {
             c.clip();
           }
           blit(c, artOf(cols[i]), -g.sw / 2, -RS, g.sw, RS);
+          if (night && !pass) nightVolume(c, g.step);
           c.restore();
         }
       }

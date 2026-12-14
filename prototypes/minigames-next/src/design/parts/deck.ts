@@ -12,7 +12,7 @@ export const deckLook = {
     halo: { k: 1.3, alpha: 0.3 },
     /** the colour wash that grows with the drag: violet for sell, blue for keep (old mock-up .tint) */
     tint: { k: 1.1, alpha: 0.45, sell: "violet5", keep: "blue5" },
-    /** the tags in the top corners that grow with the drag: «+1» with a key (sell, left), «В ЧАТ» with a video (keep, right) */
+    /** the tags in the top corners that grow with the drag: «+1» with a key (sell: the card goes left, the tag is in its right corner), «В ЧАТ» with a video (keep: the left corner) — the corner that stays on the screen */
     tag: { h: 40, inset: 16, y: 16, icon: 26, size: 17, sw: 3, depth: 2, padL: 9, padR: 14, gap: 5, rot: 10, fit: 110 },
     clapper: { y: -16, bob: 2.2, turn: 6.2832, period: 3.2, scale: 1.12, loop: 6 },
   },
@@ -39,7 +39,7 @@ export const deckLook = {
     /** the spotlights: left edge x (mirrored on the right), top y; the lens the beam starts at (share of the picture) */
     spot: { w: 70, x: -169, y: 112, lens: { x: 0.77, y: 0.49 } },
     /** the light beams from the spots: size, alpha, angle (degrees, towards the middle), sway and its periods (s) */
-    beam: { w: 260, h: 380, alpha: 0.55, rot: 21, sway: 4, periodL: 3.2, periodR: 2.7 },
+    beam: { w: 330, h: 470, alpha: 0.6, rot: 21, sway: 4, periodL: 3.2, periodR: 2.7 },
     /** the plaque on two chains with the counter «1 / 5» */
     chain: { w: 11, dx: 32, y: 72 },
     plaque: { w: 130, h: 46, y: 132, text: 20, sw: 3, depth: 2, fit: 110, bump: 1.18 },

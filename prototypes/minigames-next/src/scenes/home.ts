@@ -577,7 +577,7 @@ class Home implements Scene {
         const cp = capsule(H.gameCard.clockW, H.gameCard.badgeH);
         const clock = pic("ui_time", H.gameCard.clockSize);
         clock.position.set(H.games.badge.clock.x, H.games.badge.clock.y);
-        const tt = label("05:12:44", "small", "gold3", { shadow: "ink5" });
+        const tt = label("05:12:44", "small", "gold3", { shadow: "ink5", size: H.gameCard.timeSize });
         tt.position.set(H.games.badge.time.x, H.games.badge.time.y);
         badge.addChild(cp, clock, tt);
       }
@@ -610,7 +610,8 @@ class Home implements Scene {
     this.hudTries = a.n;
     this.hudStars = b.n;
     // the two chips end where the stars chip of its design width ends: a longer number grows them to the left
-    const row = () => rowRight([a.c, b.c], H.dome.cap.gap, H.walletCap.w);
+    // stars, then tries: the order of the home's top row
+    const row = () => rowRight([b.c, a.c], H.dome.cap.gap, H.walletCap.w);
     a.n.onResize = b.n.onResize = row;
     row();
     this.hud.addChild(a.c, b.c);
@@ -713,7 +714,7 @@ class Home implements Scene {
     const heroTop = y, heroBot = land ? bottom + H.comp.bottomExtra : oy - H.comp.gap;
     const hw = land ? colW - sideW - 16 : colW, hh = Math.max(land ? H.comp.heroMinLand : H.comp.heroMin, heroBot - heroTop);
     const k = Math.min(hw / H.comp.refW, hh / H.comp.refH);
-    const cx = land ? x0 + hw / 2 : W / 2, compTop = heroTop + (hh - H.comp.refH * k) / 2;
+    const cx = land ? x0 + hw / 2 : W / 2, compTop = heroTop + (hh - H.comp.refH * k) * H.comp.topShare;
     const comp = (px: number, py: number) => ({ x: cx + (px - H.comp.refMidX) * k, y: compTop + py * k });
     const wc = comp(H.comp.wheelX, H.comp.wheelY);
     // measured on the old home at 390×844: its rim spans 355 px (x 17..372) — 0.434 of the wheel units here
@@ -844,6 +845,7 @@ class Home implements Scene {
     this.dome.visible = z < H.life2.domeHideAt;
     this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
     this.turbo.update(S, t, dt, this.L.width, this.L.height);
+    this.gameBack.renderable = !this.turbo.plaqueUp;
     const waiting = this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.win && !this.chestOpen && !this.grab.held && z < playLook.swipe.zMax;
     this.swipeHint.update(t, waiting);
     this.tapHint.update(t, S.z);

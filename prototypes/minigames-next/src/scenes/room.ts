@@ -274,6 +274,7 @@ class Room implements Scene {
     this.turboTop.alpha = this.ui.alpha;
     this.turbo.place(this.wheel.root.x, this.wheel.root.y, this.wheel.ro * this.wheel.root.scale.x, W, this.L.height);
     this.turbo.update(S, t, dt, W, this.L.height);
+    this.backBtn.renderable = !this.turbo.plaqueUp;
     const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
     this.title.update(t);
     this.swipeHint.update(t, waiting);

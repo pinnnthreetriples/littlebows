@@ -204,9 +204,12 @@ export const turboLook = {
       /** over the wheel's crown, this share of the screen's height down: never on the prize under the pointer (owner
        *  2026-12-15) (a scene that does not place the salute: its own spot) */
       y: 0.075,
-      plate: { art: "tb_plate", w: 236, y: 4 },
-      wing: { art: "tb_wing", w: 82, x: 132, y: -6, flap: 0.22, flapSpeed: 9, flapFade: 1.4 },
-      text: { fit: 184, size: 48, sw: 5, depth: 5 },
+      /** the plaque with both wings always fits the screen with `margin` at each side (owner 2026-12-15: the wings
+       *  were cut by the screen's edges); the back arrow is hidden while it is up */
+      margin: 16,
+      plate: { art: "tb_plate", w: 208, y: 4 },
+      wing: { art: "tb_wing", w: 70, x: 116, y: -6, flap: 0.22, flapSpeed: 9, flapFade: 1.4 },
+      text: { fit: 168, size: 40, sw: 4.5, depth: 4.5 },
       pop: [{ k: 0.35, rot: -8, alpha: 0 }, { k: 1.16, rot: 0, alpha: 1, duration: 0.085, ease: ease.out }, { k: 0.95, rot: 1.5, duration: 0.08, ease: ease.inOut }, { k: 1, rot: 0, duration: 0.085, ease: ease.out }] as const,
       shineAt: 0.28,
       /** it flies into the button at this time (from its start), over this long; ends at the button's word size */

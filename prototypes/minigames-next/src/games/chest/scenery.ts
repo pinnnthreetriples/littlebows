@@ -7,7 +7,7 @@ import { Container, Sprite } from "pixi.js";
 import { ease, palette } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
 import { D2R, TAU } from "../../fx/curves";
-import { glow, tensionBeam } from "../../fx/textures";
+import { glow, stageBeam, fadeFoot } from "../../fx/textures";
 import { tex } from "../../core/assets";
 import { Frame } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
@@ -25,7 +25,7 @@ export class Scenery {
   private beams: Sprite[] = [];
   private podGlow: Sprite;
   private bulbs: { list: Bulb[]; period: number }[] = [];
-  private curtains: Sprite[] = [];
+  private curtains: Container[] = [];
   private arch = new Container({ label: "arch" });
 
   /** cx: the middle of the screen; foc: the card's centre; s: the card zone's scale */
@@ -47,7 +47,7 @@ export class Scenery {
       sp.scale.x *= -side;
       sp.position.set(cx + (side < 0 ? S.spot.x : -S.spot.x), S.spot.y);
       spots.push(sp);
-      const bm = new Sprite(tensionBeam());
+      const bm = new Sprite(stageBeam());
       bm.anchor.set(0.5, 0);
       bm.blendMode = "add";
       bm.width = S.beam.w;
@@ -59,8 +59,16 @@ export class Scenery {
     }
     // the curtains
     for (const side of [-1, 1]) {
-      const c = pic("sc_curtain", S.curtain.w, 0, 0);
-      c.scale.x *= -side;
+      // its foot goes into the dark instead of ending on a straight line
+      const c = new Container({ label: "curtain" });
+      const cloth = pic("sc_curtain", S.curtain.w, 0, 0);
+      cloth.scale.x *= -side;
+      const foot = new Sprite(fadeFoot());
+      foot.anchor.set(0.5, 0);
+      foot.width = S.curtain.w * 2;
+      foot.height = cloth.height;
+      cloth.mask = foot;
+      c.addChild(cloth, foot);
       c.position.set(cx + (side < 0 ? S.curtain.x : -S.curtain.x), S.curtain.y);
       this.curtains.push(c);
     }

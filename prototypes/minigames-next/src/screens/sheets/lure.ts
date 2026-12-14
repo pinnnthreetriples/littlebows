@@ -30,23 +30,37 @@ export async function openRoomLure(): Promise<boolean> {
   hero.position.set(0, y);
   const halo = new Sprite(haloNight());
   halo.anchor.set(0.5);
-  // top to bottom: the words, `gap`, the heap, `pad`: the block is as tall as they need, nothing overlaps
-  const P = Y.prize, wordY = P.pad + P.size / 2;
+  // top to bottom: the words, `gap`, the heap, `pad`: the block is as tall as they need, nothing overlaps. Words too
+  // long for one line (squeezed under `squeeze`) go in two, split at the space nearest their middle
+  const P = Y.prize, full = tk("lure.win");
+  const mk = (text: string, fit: number): Sticker => {
+    const w = new Sticker({ text, style: "gold", tone: tone(P.size), letters: true, hot: true });
+    w.setFit(fit);
+    return w;
+  };
+  const starW = P.gap + P.star;
+  let words = [mk(full, cw - starW)];
+  const cuts = [...full].map((ch, k) => (ch === " " ? k : -1)).filter((k) => k > 0);
+  if (words[0].squeeze < P.squeeze && cuts.length) {
+    const at = cuts.reduce((a, b) => (Math.abs(b - full.length / 2) < Math.abs(a - full.length / 2) ? b : a));
+    words[0].destroy();
+    words = [mk(full.slice(0, at), cw), mk(full.slice(at + 1), cw - starW)];
+  }
+  const wordsH = P.line * (words.length - 1) + P.size, lastY = P.pad + wordsH - P.size / 2;
   const heap = pic("st_heap", Y.heap.w);
-  const heapY = wordY + P.size / 2 + Y.heap.gap + heap.height / 2;
+  const heapY = P.pad + wordsH + Y.heap.gap + heap.height / 2;
   const h = heapY + heap.height / 2 + Y.heap.pad;
   halo.position.set(cx, h / 2);
   ticks.push((t) => halo.scale.set((Y.halo.size / halo.texture.width) * (Y.halo.lo + (Y.halo.hi - Y.halo.lo) * wave(t, Y.halo.period))));
   heap.position.set(cx, heapY);
   ticks.push((t) => (heap.y = heapY - Y.heap.bob * wave(t, Y.heap.period)));
-  const word = new Sticker({ text: tk("lure.win"), style: "gold", tone: tone(Y.prize.size), letters: true, hot: true });
-  // the words and the star fit the sheet's inner width together (a long language shrinks the words)
-  word.setFit(cw - Y.prize.gap - Y.prize.star);
-  const star = pic("rb_star", Y.prize.star);
-  const pw = word.textWidth + Y.prize.gap + Y.prize.star;
-  word.position.set(cx - pw / 2 + word.textWidth / 2, wordY);
-  star.position.set(cx + pw / 2 - Y.prize.star / 2, wordY);
-  hero.addChild(halo, heap, word, star);
+  // the star stands after the last line; the lines above it are centred
+  const last = words[words.length - 1], star = pic("rb_star", P.star);
+  const pw = last.textWidth + starW;
+  words.forEach((w, k) => w.position.set(cx, P.pad + P.size / 2 + P.line * k));
+  last.position.set(cx - pw / 2 + last.textWidth / 2, lastY);
+  star.position.set(cx + pw / 2 - P.star / 2, lastY);
+  hero.addChild(halo, heap, ...words, star);
   for (const g of Y.glints) {
     const m = glintMark(g.size, g.lag);
     m.position.set(B + cw * g.x, h * g.y);

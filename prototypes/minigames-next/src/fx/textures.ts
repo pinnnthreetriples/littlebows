@@ -121,6 +121,39 @@ export const streak = () => make("streak", T.streak.w, T.streak.h, (c) => {
   c.fillRect(0, 0, T.streak.w, T.streak.h);
 });
 
+/** A spotlight's cone (the deck's stage): no outline anywhere, the light thins out towards its edge and its far end. */
+export const stageBeam = () => make("stageBeam", T.stageBeam.w, T.stageBeam.h, (c) => {
+  const B = T.stageBeam, rh = B.h / B.rows, mx = B.w / 2;
+  for (let i = 0; i < B.rows; i++) {
+    const u = (i + 0.5) / B.rows, hw = B.w * (B.top + (B.bottom - B.top) * u);
+    let a = 0;
+    for (let k = 1; k < B.along.length; k++) {
+      const [u0, a0] = B.along[k - 1], [u1, a1] = B.along[k];
+      if (u >= u0 && u <= u1) a = a0 + ((a1 - a0) * (u - u0)) / (u1 - u0);
+    }
+    const g = c.createLinearGradient(mx - hw, 0, mx + hw, 0);
+    const half = 0.5, [mAt, mA] = B.mid;
+    g.addColorStop(0, rgba(B.color, 0));
+    g.addColorStop(half - mAt * half, rgba(B.color, a * mA));
+    g.addColorStop(half - B.core * half, rgba(B.color, a));
+    g.addColorStop(half + B.core * half, rgba(B.color, a));
+    g.addColorStop(half + mAt * half, rgba(B.color, a * mA));
+    g.addColorStop(1, rgba(B.color, 0));
+    c.fillStyle = g;
+    c.fillRect(mx - hw, i * rh, hw * 2, rh + 1);
+  }
+});
+
+/** A mask for a picture whose foot fades away (the stage's curtains). */
+export const fadeFoot = () => make("fadeFoot", T.fadeFoot.w, T.fadeFoot.h, (c) => {
+  const g = c.createLinearGradient(0, 0, 0, T.fadeFoot.h);
+  g.addColorStop(0, rgba("white", 1));
+  g.addColorStop(T.fadeFoot.from, rgba("white", 1));
+  g.addColorStop(1, rgba("white", 0));
+  c.fillStyle = g;
+  c.fillRect(0, 0, T.fadeFoot.w, T.fadeFoot.h);
+});
+
 /** Tension beam under the pointer. */
 export const tensionBeam = () => make("tbeam", T.tensionBeam.w, T.tensionBeam.h, (c) => {
   const { w, h, topL, topR } = T.tensionBeam;

@@ -59,6 +59,11 @@ export class TurboFx {
   private bar: TurboButton;
   private rings: { s: Sprite; a: number; v: number; k: number }[] = [];
   private word = new Container({ label: "turboWord" });
+  private wordK = 1;
+  /** the winged plaque is on the screen (the scene hides its back arrow under it meanwhile) */
+  get plaqueUp(): boolean {
+    return this.word.visible;
+  }
   private wordText: Sticker;
   private wings: Sprite[] = [];
   private wingT = -1;
@@ -322,20 +327,23 @@ export class TurboFx {
         w.visible = true;
         this.wingT = 0;
         const [p0, p1, p2, p3] = WD.pop;
+        // never wider than the screen less its margins, even at the top of its bounce
+        const fk = at ? Math.min(1, (at.w - WD.margin * 2) / (wordHost.worldTransform.a || 1) / ((WD.wing.x + WD.wing.w) * 2 * p1.k)) : 1;
+        this.wordK = fk;
         const wt = gsap.timeline();
-        wt.set(w, { alpha: p0.alpha, rotation: p0.rot * D2R }).set(w.scale, { x: p0.k, y: p0.k })
+        wt.set(w, { alpha: p0.alpha, rotation: p0.rot * D2R }).set(w.scale, { x: p0.k * fk, y: p0.k * fk })
           .to(w, { alpha: p1.alpha, rotation: p1.rot * D2R, duration: p1.duration, ease: p1.ease }, 0)
-          .to(w.scale, { x: p1.k, y: p1.k, duration: p1.duration, ease: p1.ease }, 0)
+          .to(w.scale, { x: p1.k * fk, y: p1.k * fk, duration: p1.duration, ease: p1.ease }, 0)
           .to(w, { rotation: p2.rot * D2R, duration: p2.duration, ease: p2.ease }, p1.duration)
-          .to(w.scale, { x: p2.k, y: p2.k, duration: p2.duration, ease: p2.ease }, p1.duration)
+          .to(w.scale, { x: p2.k * fk, y: p2.k * fk, duration: p2.duration, ease: p2.ease }, p1.duration)
           .to(w, { rotation: p3.rot * D2R, duration: p3.duration, ease: p3.ease }, p1.duration + p2.duration)
-          .to(w.scale, { x: p3.k, y: p3.k, duration: p3.duration, ease: p3.ease }, p1.duration + p2.duration);
+          .to(w.scale, { x: p3.k * fk, y: p3.k * fk, duration: p3.duration, ease: p3.ease }, p1.duration + p2.duration);
         slam(this.wordText);
         gsap.delayedCall(WD.shineAt, () => void glint(this.wordText));
         gsap.delayedCall(WD.flyAt, () => {
           const to = wordHost.toLocal(this.bar.word.getGlobalPosition());
           gsap.to(w, { x: to.x, y: to.y, alpha: 0, duration: WD.fly.duration, ease: WD.fly.ease });
-          gsap.to(w.scale, { x: WD.flyK, y: WD.flyK, duration: WD.fly.duration, ease: WD.fly.ease, onComplete: () => {
+          gsap.to(w.scale, { x: WD.flyK * this.wordK, y: WD.flyK * this.wordK, duration: WD.fly.duration, ease: WD.fly.ease, onComplete: () => {
             w.visible = false;
             this.wingT = -1;
             // the plaque's word lands in the button: only now the button says ТУРБО! (one ТУРБО! on the screen at a time)

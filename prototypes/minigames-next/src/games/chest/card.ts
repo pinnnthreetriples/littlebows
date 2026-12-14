@@ -30,9 +30,10 @@ function tag(kind: SwipeKind, icon: ArtName, text: string): Container {
   ic.position.set(T.padL + T.icon / 2, T.h / 2);
   word.position.set(T.padL + T.icon + T.gap, T.h / 2);
   c.addChild(bg, ic, word);
-  c.pivot.set(left ? 0 : w, 0);
-  c.position.set(left ? -CARD_W / 2 + T.inset : CARD_W / 2 - T.inset, -CARD_H / 2 + T.y);
-  c.rotation = (left ? -T.rot : T.rot) * D2R;
+  // each tag sits in the corner the card moves away from, so it never leaves the screen with the card
+  c.pivot.set(left ? w : 0, 0);
+  c.position.set(left ? CARD_W / 2 - T.inset : -CARD_W / 2 + T.inset, -CARD_H / 2 + T.y);
+  c.rotation = (left ? T.rot : -T.rot) * D2R;
   c.alpha = 0;
   return c;
 }

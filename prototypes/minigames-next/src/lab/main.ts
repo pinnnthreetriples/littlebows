@@ -20,6 +20,7 @@ import { LampButton } from "../ui/pixi/lampButton";
 import { TurboButton } from "../games/wheel/turboButton";
 import { TapFx } from "../games/wheel/tapFx";
 import { turboLook } from "../design/parts/turbo";
+import { homeLook } from "../design/parts/home";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { label, pic, pressable } from "../ui/pixi/kit";
 import { shine, live, glint } from "../ui/pixi/letters";
@@ -30,6 +31,7 @@ import { PortalDoor } from "../fx/portal";
 import { Tunnel } from "../fx/tunnel";
 import { portalLook } from "../design/parts/portal";
 import { Bubble } from "../ui/pixi/bubble";
+import { SpinDome } from "../games/wheel/dome";
 import { Scenery } from "../games/chest/scenery";
 import { VideoCard } from "../games/chest/card";
 import { WheelView } from "../games/wheel/view";
@@ -166,6 +168,12 @@ async function main(): Promise<void> {
   const sizes = (Object.keys(cta) as (keyof typeof cta)[]).map((k, i) => lamp(tr("win.open"), Math.min(cta[k].w, W - 40), { ...cta[k], violet: i === 2 }));
   y = row(board, y, "Кнопки по размерам: " + Object.keys(cta).join(" · "), sizes, 12, 100);
   anims.push((t) => sizes.forEach((b) => b.update(t)));
+  // the hub's «КРУТИТЬ» in the game (homeLook.domeAnim): the gold sun and the beaded ring round the green glass, gloss
+  const domeBox = new Container({ label: "dome" }), dome = new SpinDome(() => {});
+  dome.position.set(homeLook.domeAnim.sun.size / 2, homeLook.domeAnim.sun.size / 2);
+  domeBox.addChild(dome);
+  y = row(board, y, "Кнопка «КРУТИТЬ» на ступице: солнце, кольцо, стекло с бликом", [domeBox], 12, 170);
+  anims.push((t) => dome.update(t));
 
   // the turbo button (carnival salute, kind "turbo" of LampButton) in every state: the charge at each stage, the
   // turbo's clock, its last share blinking, the cool-down (sinks away, comes back); press one — a tap / the turbo

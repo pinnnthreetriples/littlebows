@@ -90,6 +90,17 @@ export const wheelLook = {
      *  (owner 2026-12-14). The disc's ground under the glass, and the glass pictures in the slots of the day ones
      *  (catalog.sectorArt) */
     ground: "night5",
+    /** the cells' volume, drawn into the disc by code (owner 2026-12-15: flat next to the rich room and the plump day
+     *  cells): a gloss band across the upper glass, a soft shadow along the spokes, under the rim and round the hub, a
+     *  faint light where the number stands. Radii are shares of the glass's radius; the night's tones stay. */
+    volume: {
+      gloss: { from: 0.5, peak: 0.76, to: 0.9, alpha: 0.3, color: "cyan1" },
+      rim: { from: 0.8, alpha: 0.55 },
+      hub: { to: 0.36, alpha: 0.5 },
+      spoke: { w: 0.12, alpha: 0.5 },
+      glow: { at: 0.5, r: 0.26, alpha: 0.22, color: "night1" },
+      shade: "night5",
+    },
     sectors: ["nw_sector_rose", "nw_sector_teal", "nw_sector_amber", "nw_sector_violet", "nw_sector_emerald", "nw_sector_indigo"],
     /** a gold edge between the cells, from the hub out to the glass's edge, its picture stretched to this width */
     divider: { art: "nw_divider", w: 30.6, from: 26, to: 410 },

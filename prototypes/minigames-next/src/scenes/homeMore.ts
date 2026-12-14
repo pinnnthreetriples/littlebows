@@ -108,15 +108,15 @@ class Card extends Container {
     if (sup) this.buildSuper();
     else this.buildLock();
     if (sup) {
-      this.footA = label("", "small", M.foot.color, { family: "display", size: M.foot.size, upper: true, track: M.foot.track, shadow: M.foot.shadow });
-      this.footB = label("", "small", M.foot.color, { family: "display", size: M.foot.size, upper: true, track: M.foot.track, shadow: M.foot.shadow, align: "right" });
+      this.footA = label("", "small", M.foot.color, { family: M.foot.family, size: M.foot.size, upper: true, track: M.foot.track, shadow: M.foot.shadow });
+      this.footB = label("", "small", M.foot.color, { family: M.foot.family, size: M.foot.size, upper: true, track: M.foot.track, shadow: M.foot.shadow, align: "right" });
       this.footL.addChild(this.footA);
       this.footR.addChild(this.footB);
     } else {
       // the sentence around the number: "накоплено §" → the word before and after the baked number
       const mk = (key: "home.savedOnly" | "home.left") => {
         const [before, after] = tr(key, { n: M.foot.mark }).split(M.foot.mark);
-        const lab = (text: string) => label(text.trim(), "small", M.foot.color, { family: "display", size: M.foot.size, upper: true, track: M.foot.track, shadow: M.foot.shadow });
+        const lab = (text: string) => label(text.trim(), "small", M.foot.color, { family: M.foot.family, size: M.foot.size, upper: true, track: M.foot.track, shadow: M.foot.shadow });
         return [lab(before), lab(after)] as const;
       };
       [this.savedLabel, this.savedAfter] = mk("home.savedOnly");

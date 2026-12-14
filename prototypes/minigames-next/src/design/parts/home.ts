@@ -48,14 +48,15 @@ export const homeLook = {
     textX: 58, l1Y: 21, l2Y: 39, textGap: 5,
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
-    pill: { w: 88, wNarrow: 76, h: 24, gap: 5, padL: 20, padR: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
+    pill: { w: 94, wNarrow: 82, h: 24, gap: 5, padL: 20, padR: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
     watch: { size: 27, over: 4 },
-    time: { size: 12.5, sw: 2.4, depth: 1.5 },
+    time: { size: 11, sw: 2.2, depth: 1.5 },
   },
   games: {
     badge: {
-      free: { x: 48, y: 14 }, clock: { x: 16, y: 14 }, time: { x: 30, y: 14 },
-      scale: 0.82,
+      free: { x: 55, y: 14 }, clock: { x: 16, y: 14 }, time: { x: 30, y: 14 },
+      /** the tags' letters are 11 px on the screen (owner 2026-12-15: nothing smaller anywhere) */
+      scale: 0.9,
     },
     bob: 1.5,
   },
@@ -114,7 +115,7 @@ export const homeLook = {
     back: 0.4,
   },
   dome: {
-    shine: { w: 34, h: 96, alpha: 0.6 },
+    shine: { w: 26, h: 70, alpha: 0.5 },
     hit: { x: -59, y: -59, w: 118, h: 118 },
     /** the game's wallet: two chips (ui/pixi/chip.ts) right-aligned, `gap` apart; the icon's place, where the number's starts */
     cap: { icon: { x: 24, y: 18 }, numL: 44, gap: 8 },
@@ -127,13 +128,13 @@ export const homeLook = {
   },
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 468 hero box, the 390 x 700 game stage */
   comp: {
-    homeK: 0.434, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
+    homeK: 0.405, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
     bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, chipGap: 6, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26, badgeOut: 6, badgeUp: 6,
     chevMinW: 300, offerMidY: 30, offerNarrowW: 320, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
-    refMidX: 195, wheelX: 195, wheelY: 278, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.88, minPx: 9,
-    ribbonW: 362, ribbonDrop: 18, doorX: 34, doorY: 426, doorSize: 15, badgeX: 249, badgeDx: 68, badgeY: 413,
+    refMidX: 195, wheelX: 195, wheelY: 262, topShare: 0.3, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.88, minPx: 9,
+    ribbonW: 362, ribbonDrop: 18, doorX: 34, doorY: 428, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 421,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,
   },
@@ -147,7 +148,7 @@ export const homeLook = {
   offerBar: {
     leftStart: 86381, w: 358, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30, pct: 50,
     /** the title keeps this far from the stopwatch; the line under it is a small white sticker (owner 2026-12-14) */
-    titleSize: 15, sub: { size: 10.5, sw: 2.4, depth: 1.5, track: 0.3 }, btnSize: 12, handAnchorY: 0.86,
+    titleSize: 15, sub: { size: 11, sw: 2.2, depth: 1.5, track: 0 }, btnSize: 12, handAnchorY: 0.86,
     tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
     hopFrac: 0.12, pressScale: 0.98,
   },
@@ -190,7 +191,7 @@ export const homeLook = {
   badge: {
     bodyW: 158, word: { size: 17.5, sw: 3.5, depth: 2.5 }, wordY: -5, textFit: 118, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
     bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
-    tag: { h: 26, minW: 40, padX: 9, x: 0, y: 36, turn: 0, size: 11.5, sw: 2.5, depth: 1.5 },
+    tag: { h: 26, minW: 40, padX: 9, x: 0, y: 36, turn: 0, size: 12.2, sw: 2.5, depth: 1.5 },
   },
   /** keyframes of the ticket hop (k is the 0..1 place in the cycle): times t1.., segment lengths, rotation / squash / jump values */
   hop: {
@@ -204,13 +205,18 @@ export const homeLook = {
   },
   /** a game card: size, the name, the badge (free / clock), the bob and sway */
   gameCard: {
-    w: 173, h: 122, r: 20, nameSize: 15, freeW: 96, badgeH: 28, freeSize: 10.5, freeSw: 2.5, freeDepth: 1.5,
-    clockW: 98, clockSize: 20, pressScale: 0.97, bobPhase: 2.2, swayS: 3.2,
+    w: 173, h: 122, r: 20, nameSize: 15, freeW: 110, badgeH: 28, freeSize: 12.4, timeSize: 12.4, freeSw: 2.5, freeDepth: 1.5,
+    clockW: 100, clockSize: 20, pressScale: 0.97, bobPhase: 2.2, swayS: 3.2,
   },
   /** the green dome in the wheel's centre: sizes, the word, the pulse and the passing shine */
   domeAnim: {
-    size: 118, wordSize: 16.5, wordSw: 3, wordDepth: 2, wordFit: 104, pulseS: 2.4, pulseAmp: 0.04,
-    shinePeriod: 3.6, shineFrom: 0.55, shineTo: 0.85, shineX: 66, shineLen: 0.3,
+    /** the button is the hub dressed for the game (owner 2026-12-15: a bare green ball looked poorer than the rest and
+     *  hid the hub's gold sun): the hub's sun and its beaded ring around the green glass, a gloss on the glass as on
+     *  the green lamp buttons (its width and height as shares of the glass, its centre up from the middle, alpha) */
+    sun: { art: "hb_sun", size: 148 }, ring: { art: "hb_ring", size: 122 },
+    gloss: { w: 0.64, h: 0.3, y: -0.25, alpha: 0.55 }, glint: { size: 20, x: -0.2, y: -0.27, alpha: 0.9 },
+    size: 104, wordSize: 16.5, wordSw: 3, wordDepth: 2, wordFit: 104, pulseS: 2.4, pulseAmp: 0.04,
+    shinePeriod: 3.6, shineFrom: 0.55, shineTo: 0.85, shineX: 46, shineLen: 0.3,
   },
   /** the two wallet capsules (tries, stars) in the game: sizes and their swing */
   walletCap: {
@@ -245,7 +251,7 @@ export const homeLook = {
       stripes: { h: 22, period: 29.8, len: 28, dirX: 0.94, dirY: 0.342, inset: 2, r: 9, alpha: 0.34, stops: [[0, 0], [0.4286, 0], [0.5714, 1], [0.7143, 0], [1, 0]], repeats: [-2, -1, 0, 1, 2], flowS: 1.2 },
     },
     /** footer line: text size, tracking, colour, shadow, row height */
-    foot: { mark: "§", h: 18, size: 9.5, track: 0.38, color: "gold3", shadow: "violet16", gap: 4 },
+    foot: { mark: "§", h: 18, size: 12, track: 0.2, family: "text", color: "gold3", shadow: "violet16", gap: 4 },
     /** the super prize's icon (heap, coin, star, crown, glint) */
     sup: {
       heap: { x: 1, w: 44, period: 2.2, sx: 1.05, sy: 0.95 },

@@ -29,6 +29,9 @@ export const summaryLook = {
     toast: { w: 300, h: 44 },
     retry: { w: 200, y: 62 },
     /** the way on: one button, or two side by side (duoW each, their centres duoDx off the middle) */
-    exit: { w: 220, y: 70, duoW: 168, duoDx: 88 },
+    exit: { w: 220, y: 70,
+      /** two side by side on the grid (margins 16, gutter 8), their words 16 px like every main button (owner
+       *  2026-12-15); on a narrower screen they narrow with it */
+      duo: { w: 175, gap: 8, side: 16, fit: 0.82, tone: { size: 16, sw: 3, depth: 2.5 } } },
   },
 } as const;
