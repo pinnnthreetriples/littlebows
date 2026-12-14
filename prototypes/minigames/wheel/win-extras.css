@@ -1,5 +1,0 @@
-/* Late additions to the win window: the lamp buttons' word, the plain text button. */
-.wb.lb > span {
-  position: absolute;
-  display: flex;
-}

@@ -1,7 +1,0 @@
-/* THE DARK ROOM behind a result (the win window, the chest's drop): a radial pool of colour fading to ink. Defaults are the chest's;
-   a screen sets the variables, never the gradient: --dk-core (a colour channel), --dk-size, --dk-at, --dk-inset. */
-.dark {
-  position: absolute;
-  inset: var(--dk-inset, 0);
-  background: radial-gradient(ellipse var(--dk-size, 90% 60%) at var(--dk-at, 50% 42%), rgb(var(--dk-core, var(--red-10))) 0, rgb(var(--ink-6)) 100%);
-}

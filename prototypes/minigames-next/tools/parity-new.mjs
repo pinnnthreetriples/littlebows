@@ -1,5 +1,5 @@
-// Films the NEW version (vite preview of dist on 5181, demo mode) at 390x844, the same screens as tools/parity-old.mjs.
-// Usage: node tools/parity-new.mjs <step> ...   Pictures: docs/parity/new/<name>.png
+// Films the NEW version (vite preview of dist on 5181, demo mode) at 390x844, the moments of the old game's films
+// (docs/parity/old/, kept from before the old game was removed). Usage: node tools/parity-new.mjs <step> ...   Pictures: docs/parity/new/<name>.png
 import { chromium } from "@playwright/test";
 import { GL_ARGS, printRenderer } from "./gl.mjs";
 const BASE = process.env.NEW_BASE ?? "http://127.0.0.1:5181/";

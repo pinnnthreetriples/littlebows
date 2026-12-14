@@ -1,5 +1,10 @@
 # Parity map: the old game (reference) → the new version
 
+**The old game is removed (2026-12-14, the owner's order).** Its code lives on in git history: branch
+`feature/minigames-prototype` and this branch before the removal commit. What stays as the record: this map, the
+pairs `pairs/*.jpg` and the sheets `pairs-sheet-*.jpg`. The old film script `tools/parity-old.mjs` went with it; its
+pictures are reused, never filmed again.
+
 **Reference = only what `shell/v3.html` reaches** (on the stand: `/proto/<ver>/shell/v3.html?secret=1`). Pictures:
 `old/<name>.png` (filmed by `tools/parity-old.mjs`, demo mode, 390×844), `new/<name>.png` (`tools/parity-new.mjs`),
 side by side in `pairs/<name>.jpg`, contact sheets `pairs-sheet-*.jpg` (`tools/pairs.py`).

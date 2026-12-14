@@ -1,7 +1,0 @@
-/* The waiting bar's slow breath. (Everything that stops for reduced motion is in ds/motion.css.) */
-.spin.idle > i.gl,
-.spin.idle > i.sh,
-.spin.idle > span {
-  animation: pulse var(--t-loop2) var(--e-inout) infinite;
-  --pulse-s: 1.045;
-}

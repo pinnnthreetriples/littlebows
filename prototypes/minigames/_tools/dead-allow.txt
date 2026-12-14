@@ -1,7 +1,0 @@
-# Files that are allowed to be unreferenced (one pattern per line, * allowed, a trailing / means a whole folder). dead.mjs exits 0 only when nothing else is left.
-_tools/
-ds/styleguide*
-ds/check.py
-ds/README.md
-.prettierrc.json
-.prettierignore
