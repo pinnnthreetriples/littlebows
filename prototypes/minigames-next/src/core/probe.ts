@@ -44,6 +44,21 @@ function texts(): TextReport[] {
   return out;
 }
 
+/** Visible letters not drawn on whole screen pixels (tests/e2e/crisp.spec.ts): their text and the class drawing them. */
+function soft(): string[] {
+  const out: string[] = [];
+  const walk = (c: Container, inText: string | null): void => {
+    if (!c.visible || c.alpha <= 0) return;
+    const own = c instanceof Sticker || c instanceof Label ? String((c as { text?: string }).text ?? "") : inText;
+    const name = c.constructor.name;
+    const letters = own !== null && (name === "Sprite" || name === "BitmapText" || name === "Text");
+    if (letters && !(c as Container & { roundPixels?: boolean }).roundPixels) out.push(`${own} (${name})`);
+    for (const k of c.children) walk(k as Container, own);
+  };
+  walk(app.stage, null);
+  return out;
+}
+
 /** What a part of the game reports to the checks (e.g. the deck: cards left, sold, kept), by name. */
 const hooks = new Map<string, () => unknown>();
 export const probeHook = (name: string, fn: (() => unknown) | null): void => void (fn ? hooks.set(name, fn) : hooks.delete(name));
@@ -52,6 +67,7 @@ export function installProbe(): void {
   const heap = () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
   (window as unknown as { __probe: unknown }).__probe = {
     texts,
+    soft,
     go: (id: string) => go(id),
     back: () => back(),
     hook: (name: string) => hooks.get(name)?.(),

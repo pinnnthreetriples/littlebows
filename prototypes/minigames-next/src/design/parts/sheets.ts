@@ -1,7 +1,7 @@
 // The bottom sheets (old ds sheet.css + shell/home/sheets.css + funnel/sheets.css): the shared sheet base, and the look of the
 // five sheets: tries shop, «almost enough», personal discount, «a key is needed», top-up (design system; every value of
 // their look lives here). Sizes are CSS px at the 390 phone; the old CSS numbers are kept as they were.
-import { cta, ease, time } from "../tokens";
+import { cta, ease, space, time } from "../tokens";
 
 export const sheetsLook = {
   /** a scale back to normal */
@@ -141,18 +141,19 @@ export const sheetsLook = {
 
   // ---- the secret room, for one with no key yet (owner 2026-12-14: lure them in, not just «need a key») ----
   lure: {
-    h: 168,
     halo: { size: 300, period: time.loop7, lo: 0.9, hi: 1.06 },
-    /** the heap of stars at the bottom of the block (share of its height), bobbing */
-    heap: { w: 184, y: 0.64, bob: 4, period: time.loop5 },
-    /** «ДО 100» with a star, over the heap (share of the block's height) */
-    prize: { y: 0.22, size: 34, star: 40, gap: 4, fit: 220 },
-    /** the key swings in front of the heap, on the left */
+    /** «ВЫИГРЫВАЙ ЗВЁЗДЫ» with a star on top, `pad` under the block's top edge (owner 2026-12-14: on the spacing scale);
+     *  the words shrink so that they and the star fit the sheet's inner width */
+    prize: { pad: space[4], size: 30, star: 36, gap: space[2] },
+    /** the heap of stars `gap` under the words (never under them), bobbing; the block ends `pad` under it */
+    heap: { w: 160, gap: space[2], pad: space[1], bob: 4, period: time.loop5 },
+    /** the key swings in front of the heap, on the left (share of the block's height) */
     key: { w: 84, x: 0.15, y: 0.66, turn0: -30, turn1: -14, period: time.loop8 },
     glints: [{ size: 30, x: 0.16, y: 0.2, lag: 0 }, { size: 26, x: 0.84, y: 0.36, lag: -1.1 }, { size: 22, x: 0.74, y: 0.9, lag: -1.9 }],
     /** three steps on violet plates with an arrow between: icon, two lines under it */
-    steps: { h: 104, gap: 18, border: 14, icon: 44, iconY: 32, textY: 74, size: 12, arrow: 20, wrap: 80, art: ["ic_video", "nt_key", "rb_star"] },
-    cta: { ...cta.main, top: -4, bottom: -8 },
+    steps: { h: 104, gap: space[4], border: 14, icon: 44, iconY: 32, textY: 74, size: 12, arrow: 20, wrap: 80, art: ["ic_video", "nt_key", "rb_star"] },
+    /** «КРУТИТЬ»: the compact button, as the key sheet's (the main one was too big for this sheet) */
+    cta: { ...cta.compact, top: -4, bottom: -8 },
   },
 
   // ---- top-up ----

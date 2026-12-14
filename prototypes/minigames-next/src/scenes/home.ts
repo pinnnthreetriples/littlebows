@@ -635,7 +635,7 @@ class Home implements Scene {
     const compact = l.mode === "compact" || l.mode === "landscape";
     // top bar
     const [av, stars, tries] = this.top.children as Container[];
-    this.top.position.set(x0, top);
+    this.top.position.set(Math.round(x0), Math.round(top));
     const avS = W < H.comp.narrowW ? H.comp.avNarrow / H.layout.avW : 1;
     av.scale.set(avS);
     av.position.set(H.layout.avX * avS, H.layout.barMidY);
@@ -646,7 +646,7 @@ class Home implements Scene {
     let y = top + H.starsChip.h + H.comp.gap;
     this.tick.visible = !compact && !land;
     if (this.tick.visible) {
-      this.tick.position.set(x0, y);
+      this.tick.position.set(Math.round(x0), Math.round(y));
       const cap = this.tick.children[0] as ReturnType<typeof capsule>;
       cap.resize(colW, H.tickerBar.h);
       this.tickBand = colW;
@@ -676,7 +676,8 @@ class Home implements Scene {
     });
     const oy = gy - H.comp.cardGap - 60;
     const ow = sideW;
-    this.offer.position.set(sideX, oy);
+    // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
+    this.offer.position.set(Math.round(sideX), Math.round(oy));
     const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Sticker; watch: Container; chev: Container; pill: Graphics } }).parts;
     (this.offer.children[0] as ReturnType<typeof capsule>).resize(ow, 60);
     const OP = H.offerPlate, mid = H.comp.offerMidY, P = OP.pill;
@@ -690,7 +691,7 @@ class Home implements Scene {
     const pr = op.chev.visible ? ow - OP.chev.inset - OP.chev.size / 2 - P.gap : ow - P.edge;
     op.pill.clear().roundRect(pr - pw, mid - P.h / 2, pw, P.h, P.h / 2).fill({ color: palette[P.fill], alpha: P.alpha }).stroke({ color: palette[P.stroke], width: P.strokeW });
     this.offerTime.setFit(pw - P.padL - P.padR);
-    this.offerTime.position.set(pr - pw + P.padL + (pw - P.padL - P.padR) / 2, mid);
+    this.offerTime.position.set(Math.round(pr - pw + P.padL + (pw - P.padL - P.padR) / 2), mid);
     op.watch.position.set(pr - pw + OP.watch.over, mid);
     const textRoom = op.watch.x - OP.watch.size / 2 - OP.textGap - OP.textX;
     op.l1.setFit(textRoom);

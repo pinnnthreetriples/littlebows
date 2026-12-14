@@ -205,7 +205,8 @@ export class Sticker extends Container {
       if (cells[i].trim()) {
         const t = new Texture({ source: src, frame: new Rectangle(ox + cx, oy, w, h) });
         this.textures.push(t);
-        const sp = new Sprite(t);
+        // words on whole screen pixels wherever the sticker stands: half a pixel off smears every letter over two
+        const sp = new Sprite({ texture: t, roundPixels: true });
         sp.anchor.set(split ? 0.5 : anchor, 0.5);
         if (split) {
           const adv = measure(cells.slice(0, i).join(""), s.size, 0) + i * s.track;
@@ -217,7 +218,7 @@ export class Sticker extends Container {
         if (rows === 2) {
           const ht = new Texture({ source: src, frame: new Rectangle(ox + cx, oy + h, w, h) });
           this.textures.push(ht);
-          const hs = new Sprite(ht);
+          const hs = new Sprite({ texture: ht, roundPixels: true });
           hs.anchor.copyFrom(sp.anchor);
           hs.position.copyFrom(sp.position);
           hs.alpha = 0;

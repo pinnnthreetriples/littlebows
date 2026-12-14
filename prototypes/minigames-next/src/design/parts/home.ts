@@ -49,7 +49,8 @@ export const homeLook = {
    *  the stopwatch over the pill's left end; the two lines from `textX`, ending `textGap` before the stopwatch */
   offerPlate: {
     textX: 58, l1Y: 21, l2Y: 39, textGap: 5,
-    chev: { size: 36, inset: 23, nudge: 1.5, period: 1.6 },
+    /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
+    chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
     pill: { w: 88, wNarrow: 76, h: 24, gap: 5, padL: 20, padR: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
     watch: { size: 27, over: 4 },
     time: { size: 12.5, sw: 2.4, depth: 1.5 },

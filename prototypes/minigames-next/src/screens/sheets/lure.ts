@@ -1,13 +1,12 @@
 // «СЕКРЕТНАЯ КОМНАТА» for a player with no key yet (owner 2026-12-14): the door on the home leads here instead of the
-// dry «НУЖЕН КЛЮЧ». A heap of stars in the room's night light with «ДО 100 ★» over it (the room wheel's best prize), one
+// dry «НУЖЕН КЛЮЧ». A heap of stars in the room's night light with «ВЫИГРЫВАЙ ЗВЁЗДЫ ★» over it (the call, not a number:
+// owner 2026-12-14), one
 // line on what is behind the door, three steps to get in (win a video → sell it for a key → spin for stars) and one
-// button that takes the player to the game's wheel, where the videos are won.
+// button «КРУТИТЬ» that takes the player to the game's wheel, where the videos are won.
 import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
 import { haloNight } from "../../fx/textures";
-import { getRoom } from "../../services/game";
-import { num } from "../../services/i18n";
 import { label, pic } from "../../ui/pixi/kit";
 import { panel } from "../../ui/pixi/frames";
 import { Sticker } from "../../ui/pixi/sticker";
@@ -27,35 +26,40 @@ export async function openRoomLure(): Promise<boolean> {
   const ticks: ((t: number) => void)[] = [];
   const rows: Container[] = [];
 
-  // the heap of stars in its light, the key swinging in front, «ДО 100 ★» over it
+  // the heap of stars in its light, the key swinging in front, «ВЫИГРЫВАЙ ЗВЁЗДЫ ★» over it
   const hero = new Container({ label: "lure" });
   hero.position.set(0, y);
   const halo = new Sprite(haloNight());
   halo.anchor.set(0.5);
-  halo.position.set(cx, Y.h / 2);
-  ticks.push((t) => halo.scale.set((Y.halo.size / halo.texture.width) * (Y.halo.lo + (Y.halo.hi - Y.halo.lo) * wave(t, Y.halo.period))));
+  // top to bottom: the words, `gap`, the heap, `pad`: the block is as tall as they need, nothing overlaps
+  const P = Y.prize, wordY = P.pad + P.size / 2;
   const heap = pic("st_heap", Y.heap.w);
-  heap.position.set(cx, Y.h * Y.heap.y);
-  ticks.push((t) => (heap.y = Y.h * Y.heap.y - Y.heap.bob * wave(t, Y.heap.period)));
+  const heapY = wordY + P.size / 2 + Y.heap.gap + heap.height / 2;
+  const h = heapY + heap.height / 2 + Y.heap.pad;
+  halo.position.set(cx, h / 2);
+  ticks.push((t) => halo.scale.set((Y.halo.size / halo.texture.width) * (Y.halo.lo + (Y.halo.hi - Y.halo.lo) * wave(t, Y.halo.period))));
+  heap.position.set(cx, heapY);
+  ticks.push((t) => (heap.y = heapY - Y.heap.bob * wave(t, Y.heap.period)));
   const key = pic("nt_key", Y.key.w);
-  key.position.set(B + cw * Y.key.x, Y.h * Y.key.y);
+  key.position.set(B + cw * Y.key.x, h * Y.key.y);
   ticks.push((t) => (key.rotation = (Y.key.turn0 + (Y.key.turn1 - Y.key.turn0) * wave(t, Y.key.period)) * D2R));
-  const best = Math.max(0, ...getRoom().map((p) => p.n));
-  const word = new Sticker({ text: tk("lure.upTo", { n: num(best) }), style: "gold", tone: tone(Y.prize.size), fit: Y.prize.fit, letters: true, hot: true });
+  const word = new Sticker({ text: tk("lure.win"), style: "gold", tone: tone(Y.prize.size), letters: true, hot: true });
+  // the words and the star fit the sheet's inner width together (a long language shrinks the words)
+  word.setFit(cw - Y.prize.gap - Y.prize.star);
   const star = pic("rb_star", Y.prize.star);
   const pw = word.textWidth + Y.prize.gap + Y.prize.star;
-  word.position.set(cx - pw / 2 + word.textWidth / 2, Y.h * Y.prize.y);
-  star.position.set(cx + pw / 2 - Y.prize.star / 2, Y.h * Y.prize.y);
+  word.position.set(cx - pw / 2 + word.textWidth / 2, wordY);
+  star.position.set(cx + pw / 2 - Y.prize.star / 2, wordY);
   hero.addChild(halo, heap, key, word, star);
   for (const g of Y.glints) {
     const m = glintMark(g.size, g.lag);
-    m.position.set(B + cw * g.x, Y.h * g.y);
+    m.position.set(B + cw * g.x, h * g.y);
     hero.addChild(m);
     ticks.push((t) => m.tick(t));
   }
   s.content.addChild(hero);
   rows.push(hero);
-  y += Y.h + s.gap;
+  y += h + s.gap;
 
   // what is behind the door
   const line = note(tk("lure.line"), cw);
@@ -88,7 +92,7 @@ export async function openRoomLure(): Promise<boolean> {
   rows.push(steps);
   y += S.h + s.gap;
 
-  const cta = lamp(tk("room.toWheel"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, onTap: () => {
+  const cta = lamp(tk("wheel.spin"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, onTap: () => {
     go = true;
     s.close();
   } });

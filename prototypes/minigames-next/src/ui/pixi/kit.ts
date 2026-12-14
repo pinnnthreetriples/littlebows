@@ -74,6 +74,8 @@ export class Label extends Container {
     const mk = (fill: number): BitmapText | Text => {
       const t = rtl ? new Text({ text: "", style: { ...style, fill }, resolution: Math.min(2, devicePixelRatio || 1) * uiLook.sticker.dprBoost }) : new BitmapText({ text: "", style });
       if (!rtl) t.tint = fill;
+      // on whole screen pixels, as the stickers
+      t.roundPixels = true;
       t.anchor.set(o.align === "center" ? 0.5 : o.align === "right" ? 1 : 0, 0.5);
       return t;
     };
