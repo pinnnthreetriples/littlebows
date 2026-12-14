@@ -20,7 +20,8 @@ PRIVATE = (
 )
 NO_STORE = ("/api/", "/owner/", "/auth/", "/w/api/")
 # "/proto/" is the test stand's new Mini App: every deploy puts it into a folder named by its commit.
-LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/", "/proto/")
+# "/next/v/<version>/" is the new games Mini App (next_game.py), named by its files.
+LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/", "/proto/", "/next/v/")
 # An emoji's picture (custom or animated) never changes and is the same for everyone.
 LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.
@@ -35,9 +36,9 @@ TELEGRAM_FRAMES = "https://web.telegram.org https://webk.telegram.org https://we
 FONTS = {".woff2": "font/woff2", ".woff": "font/woff", ".webp": "image/webp"}
 
 
-def _csp(html: str) -> str:
+def csp(html: str, connect: str = "'self'") -> str:
     """Inline scripts (the import map, Telegram's loader) are allowed by their hash: any edit of
-    them is followed."""
+    them is followed. `connect`: where the page may fetch from."""
     hashes = " ".join(
         "'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'"
         for body in INLINE_SCRIPT.findall(html)
@@ -50,7 +51,7 @@ def _csp(html: str) -> str:
             "img-src 'self' data: blob:",
             "font-src 'self' data:",
             "media-src 'self' data: blob:",
-            "connect-src 'self'",
+            f"connect-src {connect}",
             "worker-src 'self' blob:",
             "object-src 'none'",
             "base-uri 'none'",
@@ -85,7 +86,7 @@ def page() -> str:
 async def index(_request: web.Request) -> web.Response:
     html = page()
     return web.Response(
-        text=html, content_type="text/html", headers={"Content-Security-Policy": _csp(html)}
+        text=html, content_type="text/html", headers={"Content-Security-Policy": csp(html)}
     )
 
 
@@ -101,7 +102,8 @@ async def add_headers(request: web.Request, response: web.StreamResponse) -> Non
         cache = "no-store"
     elif request.path.startswith(MEDIA):
         cache = "private, max-age=3600"
-    elif request.path.startswith(LONG_CACHE):
+    elif request.path.startswith(LONG_CACHE) and not request.path.endswith("/index.html"):
+        # A page is asked every time: its CSP may change while its files stay the same.
         # Only a file kept for a year: a 404 so marked would stay in Cloudflare after a deploy.
         found = response.status in (200, 304)
         cache = "public, max-age=31536000, immutable" if found else "no-store"

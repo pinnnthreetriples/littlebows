@@ -1,0 +1,105 @@
+// node tools/build-assets.mjs : pictures of src/design/art.ts → public/assets (atlases + manifest.json) with AssetPack.
+// 1. each source picture (art/: the PNG master where one exists, else the WebP/JPG) is scaled to 2× its `max` CSS size
+//    (never up) into raw-assets/<bundle>{m}/… (atlas parts under <bundle>{tps}/);
+// 2. AssetPack packs atlases (2048 max), makes the @2x and @1x resolutions, WebP, cache-busted names and the manifest.
+// The source pictures are only read.
+import fs from "node:fs";
+import path from "node:path";
+import sharp from "sharp";
+import { AssetPack } from "@assetpack/core";
+import { pixiPipes } from "@assetpack/core/pixi";
+import { art, SOURCE_DIR } from "../src/design/art.ts";
+
+const root = path.resolve(import.meta.dirname, "..");
+const raw = path.join(root, "raw-assets");
+const out = path.join(root, "public", "assets");
+const src = path.resolve(root, SOURCE_DIR);
+const trash = path.join(root, "trash", "assets-" + Date.now());
+
+// a fresh raw folder each time (old ones go to trash/, nothing is deleted)
+for (const d of [raw, out, path.join(root, ".assetpack")]) if (fs.existsSync(d)) { fs.mkdirSync(trash, { recursive: true }); fs.renameSync(d, path.join(trash, path.basename(d))); }
+
+const FRAMES = new Set(["bt_frame", "button2", "bt_glass", "gl_pink", "gl_gold", "panel", "rb_band"]);
+let n = 0;
+for (const [name, def] of Object.entries(art)) {
+  const base = def.src.replace(/\.(webp|jpg|png)$/, "");
+  const png = path.join(src, base + ".png");
+  const file = fs.existsSync(png) ? png : path.join(src, def.src);
+  const img = sharp(file);
+  const m = await img.metadata();
+  const want = Math.round(def.max * 2);
+  const long = Math.max(m.width, m.height);
+  const k = Math.min(1, want / long);
+  const w = Math.round(m.width * k), h = Math.round(m.height * k);
+  const isJpg = !def.atlas && /\.jpg$/.test(def.src);
+  // the big 9-slice frames get their own small atlas: the packer gives every page of an atlas the size of the first
+  // one, so three frames spilling onto a second page used to cost a whole 2048 page (15 MiB on the GPU)
+  // a picture with its own `sheet` (art.ts) packs apart too: the turbo's pictures, so the home's wheel pages stay as they were
+  const sheet = def.sheet ?? (def.bundle === "core" && FRAMES.has(name) ? "frames" : def.bundle);
+  const dir = def.atlas ? path.join(raw, `${def.bundle}{m}`, `${sheet}{tps}`) : path.join(raw, `${def.bundle}{m}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const outFile = path.join(dir, `${name}.${isJpg ? "jpg" : "png"}`);
+  let p = img.resize(w, h, { kernel: "lanczos3" });
+  p = isJpg ? p.jpeg({ quality: 92 }) : p.png();
+  await p.toFile(outFile);
+  // the 9-slice insets, scaled the same way, are read by design/catalog.ts from art.ts + this ratio
+  n++;
+}
+console.log(`prepared ${n} pictures`);
+
+const ap = new AssetPack({
+  entry: raw,
+  output: out,
+  cache: false,
+  logLevel: "warn",
+  pipes: pixiPipes({
+    resolutions: { high: 2, default: 1 },
+    compression: { webp: { quality: 90, alphaQuality: 95 }, png: false, jpg: false, avif: false },
+    texturePacker: {
+      texturePacker: { nameStyle: "short", removeFileExtension: true, padding: 2, allowRotation: false, allowTrim: false },
+      resolutionOptions: { maximumTextureSize: 2048 },
+    },
+    manifest: { createShortcuts: true, trimExtensions: true },
+    cacheBust: false,
+  }),
+});
+await ap.run();
+
+// keep only what a phone loads: the manifest's files, the atlas pages they name (and their multi-packs);
+// the PNG/JPG twins that AssetPack leaves beside the WebP go to trash/
+const manifest = JSON.parse(fs.readFileSync(path.join(out, "manifest.json"), "utf8"));
+const keep = new Set(["manifest.json"]);
+// big pictures: the manifest lists the JPG; point it at the WebP twin (smaller, same pixels)
+for (const b of manifest.bundles) for (const asset of b.assets) {
+  asset.src = asset.src.map((s) => {
+    const webp = s.replace(/\.(jpg|png)$/, ".webp");
+    return fs.existsSync(path.join(out, webp)) ? webp : s;
+  });
+}
+fs.writeFileSync(path.join(out, "manifest.json"), JSON.stringify(manifest));
+const queue = manifest.bundles.flatMap((b) => b.assets.flatMap((x) => x.src));
+while (queue.length) {
+  const s = queue.pop();
+  if (keep.has(s)) continue;
+  keep.add(s);
+  if (s.endsWith(".json")) {
+    const j = JSON.parse(fs.readFileSync(path.join(out, s), "utf8"));
+    const dir = path.posix.dirname(s);
+    if (j.meta?.image) queue.push(path.posix.join(dir, j.meta.image));
+    for (const r of j.meta?.related_multi_packs ?? []) queue.push(path.posix.join(dir, r));
+  }
+}
+let kept = 0, bytes = 0, moved = 0;
+const walk = (d, rel) => {
+  for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, f.name), r = rel ? `${rel}/${f.name}` : f.name;
+    if (f.isDirectory()) { walk(p, r); continue; }
+    if (keep.has(r)) { kept++; bytes += fs.statSync(p).size; continue; }
+    const t = path.join(trash, "unused", r);
+    fs.mkdirSync(path.dirname(t), { recursive: true });
+    fs.renameSync(p, t);
+    moved++;
+  }
+};
+walk(out, "");
+console.log(`assets: ${kept} files, ${(bytes / 1048576).toFixed(2)} MiB (unused ${moved} moved to trash)`);

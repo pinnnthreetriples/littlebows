@@ -41,6 +41,16 @@ The Mini App is built from the components in `src/shop_bot/webapp/DESIGN.md` (st
 `mountSelect()` (`static/js/select.js`), never a native `<select>`. A new component is added to
 the CSS and to that file. `tests/architecture/test_miniapp_design.py` checks it.
 
+## The new games Mini App
+
+The PixiJS game's source is `prototypes/minigames-next/` (its own `docs/HANDOFF.md`); the bot serves
+its build from `src/shop_bot/webapp/next/` at `/next/` (`webapp/next_game.py`). The server has no
+Node, so the build is committed: after any change of the game run, in that folder,
+`npm ci && node tools/build-assets.mjs && npm run build:bot` and replace `src/shop_bot/webapp/next/`
+with `dist-bot/`. The `game` CI job fails when the two differ. The source is not deployed
+(`.gitattributes`: `export-ignore`). Players get the new game only after the owner's switch
+«🆕 Новая игра для всех» in «🍀 Зона удачи» (`services/games/new_game.py`).
+
 ## Before you push
 
 ```bash

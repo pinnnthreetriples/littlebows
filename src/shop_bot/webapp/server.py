@@ -17,6 +17,7 @@ from shop_bot.webapp import (
     api,
     api_room,
     login_route,
+    next_game,
     owner_js,
     samples_api,
     static_files,
@@ -59,6 +60,7 @@ def build_app(
     owner_js.add_routes(app)
     if dp is not None:  # before the static files: their route takes every other address
         web_chat.install(app, config, dp, bot)
+    next_game.add_routes(app)
     static_files.add_routes(app)
     app.on_response_prepare.append(static_files.add_headers)
     app.on_cleanup.append(_finish_deliveries)

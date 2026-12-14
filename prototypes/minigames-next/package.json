@@ -1,0 +1,32 @@
+{
+  "name": "littlebows-minigames-next",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5180",
+    "build": "npm run check && tsc --noEmit && vite build",
+    "build:bot": "npm run check && tsc --noEmit && vite build --mode bot --outDir dist-bot",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview --host 127.0.0.1 --port 5181",
+    "e2e": "playwright test budget memory chest-memory long matrix nav deck hints portal shots crisp same-look ribbon",
+    "check": "vitest run tests/unit/design-guard.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/cairo": "5.3.1",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource-variable/unbounded": "5.3.1",
+    "gsap": "3.15.1",
+    "intl-messageformat": "12.2.1",
+    "pixi.js": "8.23.0"
+  },
+  "devDependencies": {
+    "@assetpack/core": "1.7.0",
+    "@playwright/test": "1.66.0",
+    "sharp": "0.34.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "4.1.12"
+  }
+}

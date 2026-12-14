@@ -1,0 +1,192 @@
+// THE single source of the look. Every colour, size, gap, radius, time, curve and layer of the game lives here
+// (pictures: design/art.ts, things built from them: design/catalog.ts, fonts: design/fonts.ts).
+// DOM gets these as CSS variables (design/css.ts), Pixi as text styles and numbers (design/pixi.ts), GSAP as seconds
+// and ease names. A look value written anywhere else fails tests/unit/design-guard.test.ts (run by npm run build).
+
+/** Palette, 1 = lightest step of a family. Values are 0xRRGGBB. Names follow the old game's ds/tokens.css. */
+export const palette = {
+  white: 0xffffff,
+  /** a picture at 70 % brightness (a tint): the old `.spin.off` glass */
+  dim7: 0xb3b3b3,
+  black: 0x000000,
+  gold1: 0xfffbe0, gold2: 0xfffacd, gold3: 0xfff3b8, gold4: 0xffec96, gold5: 0xffe14d, gold6: 0xffd66b,
+  gold7: 0xffbe50, gold8: 0xf4b93a, gold9: 0xffb81c, gold10: 0xe39a17, gold11: 0x8a5600,
+  yellow1: 0xfffff0, yellow2: 0xfffde0, yellow3: 0xffffd2, yellow4: 0xf4ffb0,
+  orange1: 0xffecd6, orange2: 0xffc478, orange3: 0xffaa3c, orange4: 0xff8c50, orange5: 0xff8c14,
+  orange6: 0xff6e14, orange7: 0xa04e00, orange8: 0x6e3200, orange9: 0x3a1a00,
+  red1: 0xfff0f0, red2: 0xff9678, red3: 0xff8aa0, red4: 0xff7878, red5: 0xff5a8c, red6: 0xff3c78,
+  red7: 0xff2d55, red8: 0xd4002f, red9: 0x7a2a10, red10: 0x6e1e3c, red11: 0x8a0a22,
+  pink1: 0xff8cdc, pink2: 0xff5fb8, pink3: 0x7a1848,
+  violet1: 0xeadcff, violet2: 0xd9c4ff, violet3: 0xbfa8ee, violet4: 0xa59cc8, violet5: 0x8a45ee,
+  violet6: 0x6a6190, violet7: 0x8a2cf5, violet8: 0x6b4a9c, violet9: 0x6a35d8, violet10: 0x7a1fb0,
+  violet11: 0x5c1e96, violet12: 0x36295f, violet13: 0x54107a, violet14: 0x3a108a, violet15: 0x2a2446, violet16: 0x320a6e,
+  ink1: 0x501400, ink2: 0x5a0018, ink3: 0x1d1438, ink4: 0x3c0028, ink5: 0x280046, ink6: 0x140028,
+  blue1: 0x5a5284, blue2: 0x0b3d8c, blue3: 0x06224f, blue4: 0x1c1836, blue5: 0x5aa0ff,
+  night1: 0xb78aff, night2: 0x7827bc, night3: 0x351578, night4: 0x191052, night5: 0x09072b,
+  cyan1: 0xc8f7ff, cyan2: 0x63e9ff,
+  green1: 0xf3ffe9, green2: 0xb9ffd2, green3: 0x78ffaa, green4: 0x78ff8c, green5: 0x50e68c, green6: 0x35d97a,
+  green7: 0x18b866, green8: 0x0b9a47, green9: 0x06742f, green10: 0x06512a, green11: 0x003c14,
+  /** the turbo's carnival salute (confetti, energy orbs, screen edges, the button's word): crimson, lilac, turquoise,
+   *  cream. Only the turbo uses them. */
+  crimson1: 0xff3264, lilac1: 0xa44bff, teal1: 0x32e7da, cream1: 0xfff6d7,
+} as const;
+export type ColorName = keyof typeof palette;
+
+/** Roles: what a colour is for. New code uses a role when one fits. */
+export const role = {
+  text: "white",
+  textSoft: "violet2",
+  textDim: "violet4",
+  reward: "gold6",
+  shade: "ink5",
+  shadeDeep: "ink6",
+  danger: "red7",
+  success: "green6",
+  pageBg: "violet13", // first paint and Telegram's bars
+  nightBg: "night5",
+  panelTop: "violet7",
+  panelBottom: "violet14",
+  rim: "gold5",
+  focus: "gold5",
+} as const satisfies Record<string, ColorName>;
+
+/** Grid (SPEC §5): step 4, rhythm 8, 4 columns, margins 16 (12 under 360 wide), gutter 12. */
+export const grid = {
+  step: 4,
+  rhythm: 8,
+  columns: 4,
+  margin: 16,
+  marginNarrow: 12,
+  narrowBelow: 360,
+  gutter: 12,
+  base: { w: 390, h: 844 },
+  tabletFrom: 768,
+  tabletColumn: 560,
+  compactBelow: 640,
+  tallFrom: 820,
+} as const;
+
+/** Spacing scale: multiples of the grid step only. */
+export const space = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64 } as const;
+export type Space = keyof typeof space;
+
+export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999 } as const;
+
+/** Touch: targets at least 48×48, 8 apart. */
+export const touch = { min: 48, gap: 8, pressScale: 0.96 } as const;
+
+/** The lamp button's three standard sizes (owner 2026-12-14: one scale, no size picked per screen): `wide` for a
+ *  purchase, `main` for the one action of a sheet, `compact` for «понятно»-like answers. Width (CSS px), label size, the
+ *  share of the width the label may take. */
+export const cta = {
+  wide: { w: 300, size: 22, fit: 0.62 },
+  main: { w: 250, size: 20, fit: 0.64 },
+  compact: { w: 200, size: 18, fit: 0.66 },
+} as const;
+
+/** Type roles (SPEC §5): size/line in CSS px, family slot, weight. Families come from design/fonts.ts. */
+export const type = {
+  winHuge: { size: 56, line: 60, family: "display", weight: 900 },
+  ribbon: { size: 32, line: 36, family: "display", weight: 900 },
+  screenTitle: { size: 26, line: 32, family: "display", weight: 900 },
+  sheetTitle: { size: 22, line: 28, family: "display", weight: 800 },
+  button: { size: 18, line: 22, family: "display", weight: 800 },
+  balance: { size: 20, line: 24, family: "display", weight: 800 },
+  label: { size: 16, line: 20, family: "display", weight: 800 },
+  body: { size: 16, line: 24, family: "text", weight: 600 },
+  bodyStrong: { size: 16, line: 24, family: "text", weight: 800 },
+  caption: { size: 14, line: 20, family: "text", weight: 700 },
+  small: { size: 12, line: 16, family: "text", weight: 700 },
+  sectorNum: { size: 20, line: 22, family: "display", weight: 900 },
+} as const;
+export type TypeRole = keyof typeof type;
+/** The smallest text anywhere (checked by tests). */
+export const minTextSize = 12;
+
+/** Durations in seconds. Actions take one of sixteen steps; ambient loops are deliberately out of step. */
+export const time = {
+  short1: 0.05, short2: 0.08, short3: 0.12, short4: 0.16,
+  medium1: 0.2, medium2: 0.25, medium3: 0.3, medium4: 0.35,
+  long1: 0.4, long2: 0.45, long3: 0.5, long4: 0.55,
+  xlong1: 0.6, xlong2: 0.7, xlong3: 0.8, xlong4: 1.0,
+  loop1: 1.2, loop2: 1.6, loop3: 1.8, loop4: 2.2, loop5: 2.4, loop6: 2.6, loop7: 2.8, loop8: 3.2,
+  loop9: 3.6, loop10: 4, loop11: 5, loop12: 6, loop13: 2, loop14: 2.1, loop15: 2.3, loop16: 2.7,
+  turn1: 34, turn2: 40, turn3: 50,
+  /** press feedback (SPEC §5): down 80 ms, back 140 ms */
+  pressDown: 0.08, pressUp: 0.14,
+  /** scene change (one shared transition) */
+  sceneOut: 0.25, sceneIn: 0.35,
+  sheetIn: 0.35, sheetOut: 0.25,
+  toast: 2.4,
+} as const;
+export type Time = keyof typeof time;
+
+/** Curves as GSAP ease names. Enter with out, leave with in, loop with wave; pop overshoots, windup pulls back first. */
+export const ease = {
+  out: "power2.out",
+  outStrong: "power3.out",
+  in: "power2.in",
+  inStrong: "power3.in",
+  inOut: "power2.inOut",
+  wave: "sine.inOut",
+  linear: "none",
+  pop: "back.out(1.7)",
+  popStrong: "back.out(2.4)",
+  windup: "back.in(1.7)",
+  spring: "elastic.out(1,0.4)",
+  bounce: "bounce.out",
+} as const;
+export type Ease = keyof typeof ease;
+
+/** Stacking order of the whole page (Pixi layers and DOM overlays share it). */
+export const z = {
+  scene: 0, sceneFx: 10, hud: 20, dim: 30, sheet: 31, modal: 40, flight: 50, toast: 60, flash: 70, tele: 100,
+} as const;
+
+/** Wheel rules shared by the home wheel, the game and the night room. */
+export const wheel = {
+  minSectors: 4,
+  maxSectors: 12,
+  spin: { turns: 6, duration: 5.2, turboDuration: 2.2, settle: 0.45, ease: "power4.out" },
+  lamps: { count: 24, chase: 0.09, idleBlink: 1.2 },
+} as const;
+
+/** Performance budgets per scene kind (SPEC §4). */
+export const budget = {
+  lobby: { drawCalls: 25, fullscreenLayers: 3, filters: 0, jsP95: 4 },
+  spin: { drawCalls: 40, fullscreenLayers: 4, filters: 1, jsP95: 6 },
+  bigWin: { drawCalls: 70, fullscreenLayers: 6, filters: 2, jsP95: 8 },
+  textureMiB: { ultra: 80, high: 80, low: 48, lite: 32 },
+  maxResolution: 2,
+} as const;
+export type BudgetKind = "lobby" | "spin" | "bigWin";
+
+/** Quality levels: what each may spend. Never touches readability, sizes, mechanic timings or results. */
+export const quality = {
+  ultra: { resolution: 2, particles: 1, rays: 1, artRes: 2, lampsLit: 1 },
+  high: { resolution: 2, particles: 0.7, rays: 0.75, artRes: 2, lampsLit: 1 },
+  // Low draws the screen at 2× like High (1.5× smeared every letter on 2.75× Android screens, owner 2026-12-14);
+  // it still saves on pictures, particles and rays
+  low: { resolution: 2, particles: 0.45, rays: 0.5, artRes: 1, lampsLit: 1 },
+  lite: { resolution: 1, particles: 0.25, rays: 0.5, artRes: 1, lampsLit: 1 },
+} as const;
+export type Quality = keyof typeof quality;
+
+/** Telegram haptics per event (SPEC §5). */
+export const haptics = {
+  press: { kind: "impact", style: "light" },
+  spinStart: { kind: "impact", style: "medium" },
+  tick: { kind: "selection" },
+  tap: { kind: "impact", style: "light" },
+  big: { kind: "impact", style: "heavy" },
+  land: { kind: "impact", style: "heavy" },
+  win: { kind: "notification", style: "success" },
+  error: { kind: "notification", style: "error" },
+} as const;
+export type HapticEvent = keyof typeof haptics;
+
+export const hex = (c: ColorName): string => "#" + palette[c].toString(16).padStart(6, "0");
+export const rgba = (c: ColorName, a = 1): string => {
+  const v = palette[c];
+  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`;
+};

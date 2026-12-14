@@ -1,0 +1,227 @@
+// The spin (old wheel/spin.js, tick.js, land.js). The prize is ALREADY decided when this starts; the motion only
+// shows it: launch (wind-back, camera comes in) → cruise at speed → decay on a very long tail onto the decided sector,
+// sometimes hanging on a divider (near miss) → landing. Taps during cruise add speed; 18 taps fill the meter and
+// fire TURBO (old turbo.js): faster, hot light on the glass, speed lines, 2.6 s more cruise. Taps never change the prize.
+import gsap from "gsap";
+import type { WheelState } from "./view";
+import { onFrame } from "../../core/loop";
+import { lock } from "../../core/quality";
+import { haptic } from "../../core/telegram";
+import { clamp01, mod } from "../../fx/curves";
+import { spinLook } from "../../design/parts/spin";
+import { wheelLook } from "../../design/parts/wheel";
+
+const HUB_IN = wheelLook.view.hubIn;
+const LK = spinLook.draw;
+
+const P = spinLook;
+const BASE: number = P.base, CRUISE: number = P.cruise, DECAY_T: number = P.decaySeconds, ZOOM_AT: number = P.zoomAt;
+/** old ds/shows.js TURBO and turbo.js */
+export const TURBO = P.turbo;
+
+// cumulative of exp(-5.4t)·min(1,(1-t)/0.1)^0.6, normalised: the decay ease with a very long tail
+const EASE_N = P.decayCurve.samples;
+const EASE_TAB = (() => {
+  const v = new Float32Array(EASE_N + 1);
+  let acc = 0;
+  for (let i = 0; i <= EASE_N; i++) {
+    const t = i / EASE_N;
+    v[i] = acc;
+    acc += Math.exp(-P.decayCurve.rate * t) * Math.pow(Math.min(1, (1 - t) / P.decayCurve.tail), P.decayCurve.power);
+  }
+  for (let i = 0; i <= EASE_N; i++) v[i] /= v[EASE_N];
+  return v;
+})();
+const decayEase = (u: number) => {
+  const x = clamp01(u) * EASE_N, i = Math.floor(x);
+  return i >= EASE_N ? 1 : EASE_TAB[i] + (EASE_TAB[i + 1] - EASE_TAB[i]) * (x - i);
+};
+/** average slope of the ease at its start (speed matching) */
+const SLOPE = EASE_TAB[1] * EASE_N;
+
+export interface SpinHooks {
+  onPhase?(p: "launch" | "cruise" | "settle" | "decay" | "near" | "landed"): void;
+  onSecond?(): void;
+  /** a tap was taken (stage 0..2 after it) */
+  onTap?(stage: number): void;
+  /** the meter reached a new stage */
+  onStage?(stage: number): void;
+  /** the meter is full: TURBO */
+  onTurbo?(): void;
+}
+export interface Spin { done: Promise<void>; /** a tap on the meter or the wheel; false when taps do nothing now */ tap(): boolean }
+
+/** Runs one spin to sector `index` of `n`; `done` resolves when the wheel stands still on it. `flick`: the speed of the
+ * throw when the finger started it (rad/s), 0 for a press on the button. */
+export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHooks = {}, flick = 0): Spin {
+  const step = (Math.PI * 2) / n;
+  const unlock = lock();
+  let tapFn: () => boolean = () => false;
+  const done = new Promise<void>((resolve) => {
+    S.spinning = true;
+    S.mode = "spin";
+    S.lamps = "spin";
+    S.win = -1;
+    hooks.onPhase?.("launch");
+    haptic("spinStart");
+    const v = { vel: 0 };
+    let phase: "launch" | "cruise" | "decay" = "launch";
+    let cruiseLeft = CRUISE;
+    let lastSec = 0;
+    let prevTheta = S.theta;
+    let turbo = false, sinceTap: number = LK.runSpin.k1, spinT = 0;
+    S.boost = S.energy = S.stage = S.heat = S.shake = S.punch = 0;
+    gsap.killTweensOf(S, "hubIn");
+    S.hubIn = 0;
+    tapFn = () => {
+      if (phase !== "cruise") return false;
+      sinceTap = 0;
+      const max = TURBO.boostMax * (turbo ? P.tap.turboMax : 1);
+      S.boost = Math.min(max, S.boost + TURBO.boost * P.tap.boostShare);
+      // tapping keeps the wheel in cruise a little longer (at most until 9.5 s into the spin)
+      if (spinT < P.tap.keepUntil && cruiseLeft < P.tap.keepLeft) cruiseLeft = P.tap.keepLeft;
+      if (!turbo) {
+        S.energy = Math.min(1, S.energy + 1 / TURBO.taps);
+        const st = S.energy >= TURBO.stages[1] ? 2 : S.energy >= TURBO.stages[0] ? 1 : 0;
+        if (st !== S.stage) {
+          S.stage = st;
+          S.shake = Math.max(S.shake, P.tap.shake * st);
+          gsap.to(S, { shake: 0, ...P.tap.shakeOut, overwrite: "auto" });
+          hooks.onStage?.(st);
+        }
+        if (S.energy >= 1) fire();
+      }
+      S.punch = P.tap.punch.base + P.tap.punch.perStage * S.stage;
+      gsap.to(S, { punch: 0, ...P.tap.punchOut, overwrite: "auto" });
+      S.flashAll = 1;
+      haptic("tap");
+      hooks.onTap?.(S.stage);
+      return true;
+    };
+    const fire = (): void => {
+      turbo = true;
+      S.lamps = "turbo";
+      cruiseLeft = Math.max(cruiseLeft, TURBO.seconds);
+      haptic("big");
+      const F = P.fire;
+      gsap.timeline()
+        .to(S, { punch: F.punch.to, duration: F.punch.duration, ease: F.punch.ease, overwrite: "auto" })
+        .to(S, { punch: 0, ...F.punch.back }, F.hitAt);
+      gsap.fromTo(S, { shake: F.shake.from }, { shake: F.shake.to, duration: F.shake.duration, ease: F.shake.ease, delay: F.hitAt, immediateRender: false });
+      gsap.to(S, { heat: 1, ...F.heat, delay: F.hitAt });
+      hooks.onTurbo?.();
+      // the bar hid the heart of the wheel: once the word ТУРБО! has left, the hub shows in its hole (old turbo.js)
+      gsap.fromTo(S, { hubIn: 0 }, { hubIn: 1, ...HUB_IN.tween, delay: HUB_IN.delay });
+    };
+    const stop = onFrame((dt) => {
+      const d = dt / 1000;
+      spinT += d;
+      if (phase === "cruise") {
+        sinceTap += d;
+        if (!turbo && sinceTap > TURBO.drainAfter) S.energy = Math.max(0, S.energy - TURBO.drain * d);
+        if (!turbo) S.heat += (Math.max(0, S.energy - TURBO.stages[0]) * P.frame.heatGain - S.heat) * Math.min(1, P.frame.heatSpeed * d);
+        S.theta += (v.vel + S.boost) * d;
+        cruiseLeft -= d;
+        lastSec += d;
+        if (lastSec >= 1) {
+          lastSec = 0;
+          S.flashAll = 1;
+          hooks.onSecond?.();
+        }
+        if (cruiseLeft <= 0) decay();
+      }
+      S.omega = d > 0 ? (S.theta - prevTheta) / d : 0;
+      S.blur += (Math.abs(S.theta - prevTheta) - S.blur) * Math.min(1, d * P.frame.blurSpeed);
+      prevTheta = S.theta;
+      // tension: the wheel is slow and close to its stop
+      if (phase === "decay") {
+        const want = clamp01(1 - Math.abs(S.omega) / P.frame.tenseSlow);
+        S.tense += (want - S.tense) * Math.min(1, d * (want > S.tense ? P.frame.tenseUp : P.frame.tenseDown));
+      }
+    });
+    // launch: wind back a little, the camera starts to come in
+    if (flick) gsap.to(S, { theta: S.theta + flick * P.launch.flickTurn, ...P.launch.flickTime, onComplete: cruise });
+    else gsap.to(S, { theta: S.theta - P.launch.windBack, ...P.launch.windBackTime, onComplete: cruise });
+    gsap.timeline({ delay: ZOOM_AT })
+      .to(S, { ...P.launch.zoomIn })
+      .to(S, { ...P.launch.zoomHold })
+      .to(S, { ...P.launch.zoomOut });
+
+    function cruise(): void {
+      phase = "cruise";
+      hooks.onPhase?.("cruise");
+      S.flashAll = 1;
+      gsap.fromTo(v, { vel: flick ? Math.min(BASE, flick) : P.cruiseStart.from }, { vel: BASE, duration: P.cruiseStart.duration, ease: P.cruiseStart.ease });
+    }
+
+    function decay(): void {
+      phase = "decay";
+      hooks.onPhase?.("settle");
+      // settle: the turbo calms down; the decay starts from the speed the wheel really has
+      const vel0 = v.vel + S.boost;
+      v.vel = vel0;
+      S.boost = 0;
+      if (S.lamps === "turbo") S.lamps = "spin";
+      gsap.to(S, { heat: 0, ...P.settle.heat });
+      gsap.to(S, { shake: 0, energy: 0, ...P.settle.shake });
+      S.stage = 0;
+      hooks.onPhase?.("decay");
+      const want = (v.vel * DECAY_T) / SLOPE;
+      // the first whole turn of the decided sector past the distance the wheel wants to roll
+      let I = Math.ceil((S.theta + want) / step) - P.decay.turnsBack;
+      while (mod(I, n) !== index) I++;
+      const r = Math.random();
+      const kind = r < P.decay.odds.back ? "back" : r < P.decay.odds.over ? "over" : "plain";
+      const target = kind === "back" ? I * step + P.decay.back * step : kind === "over" ? I * step + P.decay.over * step : I * step + (Math.random() * P.decay.plain.span + P.decay.plain.offset) * step;
+      const dur = ((target - S.theta) * SLOPE) / v.vel;
+      const from = S.theta;
+      const o = { u: 0 };
+      gsap.to(o, {
+        u: 1, duration: dur, ease: P.decay.ease,
+        onUpdate: () => {
+          S.theta = from + (target - from) * decayEase(o.u);
+        },
+        onComplete: () => {
+          if (kind === "plain") gsap.delayedCall(P.decay.landDelay, land);
+          else {
+            hooks.onPhase?.("near");
+            S.tremble = kind === "back" ? P.decay.tremble.back : P.decay.tremble.over;
+            gsap.delayedCall(P.decay.nearHold, () => {
+              S.tremble = 0;
+              const end = kind === "back" ? I * step + P.decay.end.back * step : I * step + P.decay.end.over * step;
+              gsap.to(S, { theta: end, ...(kind === "back" ? P.decay.endMove.back : P.decay.endMove.over), onComplete: () => void gsap.delayedCall(P.decay.landAfterNear, land) });
+            });
+          }
+        },
+      });
+    }
+
+    function land(): void {
+      stop();
+      S.omega = 0;
+      S.blur = 0;
+      S.spinning = false;
+      gsap.to(S, { tense: 0, ...P.land.tense });
+      hooks.onPhase?.("landed");
+      haptic("land");
+      unlock();
+      resolve();
+    }
+  });
+  return { done, tap: () => tapFn() };
+}
+
+/** After the win window: the wheel squares up on its sector and the camera goes back out. */
+export function settleBack(S: WheelState, n: number): Promise<void> {
+  const step = (Math.PI * 2) / n;
+  return new Promise((resolve) => {
+    gsap.to(S, { dim: 0, glow: 0, pop: 0, ...P.settleBack.dim });
+    gsap.to(S, { theta: Math.round(S.theta / step) * step, ...P.settleBack.turn, onComplete: () => {
+      S.mode = "idle";
+      S.lamps = "idle";
+      S.win = -1;
+      S.taken = false;
+      resolve();
+    } });
+  });
+}

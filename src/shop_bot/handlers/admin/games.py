@@ -26,9 +26,10 @@ from shop_bot.services.games.limits import Moment
 from shop_bot.services.games.reminder import reminder_hour
 from shop_bot.services.games.tries import price
 from shop_bot.services.pricing import usd
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 NO_STATS = GameStats()
+OPEN_NEW = "🎮 Открыть новую игру (проверка)"
 
 
 async def list_panel(ctx: Ctx) -> Rendered:
@@ -57,6 +58,8 @@ async def list_panel(ctx: Ctx) -> Rendered:
         [cb(f"🔥 Попытка за дни подряд: {'вкл' if bonus else 'выкл'}", game_cb("streak"))],
         [cb(f"🆕 Новая игра для всех: {'вкл' if fresh else 'выкл'}", game_cb("new_game"))],
     ]
+    if ctx.config.webapp_url:  # the owner tries it before the players get it
+        rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url))])
     limit_lines, limit_rows = await limits_block(ctx)
     rows += limit_rows
     text = (

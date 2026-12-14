@@ -1,0 +1,22 @@
+{
+  "chest.kept": { "ru": "ОСТАВЛЕНО", "en": "KEPT", "de": "BEHALTEN", "ar": "محفوظ" },
+  "chest.count": {
+    "ru": "{n, plural, one {# ВИДЕО} few {# ВИДЕО} many {# ВИДЕО} other {# ВИДЕО}}",
+    "en": "{n, plural, one {# VIDEO} other {# VIDEOS}}",
+    "de": "{n, plural, one {# VIDEO} other {# VIDEOS}}",
+    "ar": "{n, plural, one {فيديو واحد} two {فيديوان} few {# فيديوهات} other {# فيديو}}"
+  },
+  "chest.tipTitle": { "ru": "ПРОДАЙ ВИДЕО", "en": "SELL A VIDEO", "de": "VIDEO VERKAUFEN", "ar": "بع فيديو" },
+  "chest.tipBody": {
+    "ru": "получишь ключ за каждое видео",
+    "en": "get a key for every video",
+    "de": "für jedes Video gibt es einen Schlüssel",
+    "ar": "تحصل على مفتاح مقابل كل فيديو"
+  },
+  "chest.netError": {
+    "ru": "Нет связи. Попробуй ещё раз",
+    "en": "No connection. Try again",
+    "de": "Keine Verbindung. Versuch es noch einmal",
+    "ar": "لا يوجد اتصال. حاول مرة أخرى"
+  }
+}

@@ -1,0 +1,181 @@
+// One runtime atlas for everything the game draws by code once: prize parts with their shadows, hub and pointer parts,
+// sector numbers, glows and ray fans, static sticker labels, baked card art. Few big canvas pages instead of dozens of
+// small textures, so the renderer keeps them in one batch (a batch holds at most 16 texture sources).
+// Pages are uploaded once per frame at most, only when something new was drawn into them.
+import { CanvasSource, Rectangle, Texture } from "pixi.js";
+import { onFrame } from "../../core/loop";
+import { app } from "../../core/app";
+
+const SIZE = 1024;
+const GAP = 2;
+/** device pixels per CSS px inside the atlas: 2 on Ultra/High, 1 on Low/Lite (a quarter of the memory). Set once at
+ * boot, before the first piece is drawn (setAtlasRes); a live binding for the painters. */
+export let ATLAS_RES = 2;
+export function setAtlasRes(r: number): void {
+  if (pages.length) return; // pieces already drawn keep their pages
+  ATLAS_RES = r;
+}
+
+interface Seg { x: number; y: number; w: number }
+interface Page { res: number; cv: HTMLCanvasElement; c: CanvasRenderingContext2D; source: CanvasSource; sky: Seg[]; dirty: boolean; rects: { x: number; y: number; w: number; h: number }[] }
+const pages: Page[] = [];
+let hooked = false;
+let used = 0;
+const sizes: string[] = [];
+
+function newPage(res: number): Page {
+  const cv = document.createElement("canvas");
+  cv.width = SIZE;
+  cv.height = SIZE;
+  const c = cv.getContext("2d")!;
+  c.imageSmoothingQuality = "high";
+  const p: Page = { res, cv, c, source: new CanvasSource({ resource: cv, resolution: res, autoGenerateMipmaps: true }), sky: [{ x: 0, y: 0, w: SIZE }], dirty: false, rects: [] };
+  pages.push(p);
+  if (!hooked) {
+    hooked = true;
+    onFrame(() => {
+      for (const pg of pages)
+        if (pg.dirty) {
+          pg.dirty = false;
+          flush(pg);
+        }
+    });
+  }
+  return p;
+}
+
+// skyline packing (bottom-left): a piece goes where its top edge ends lowest; the skyline is the page's filled outline
+function fit(p: Page, W: number, H: number): { i: number; x: number; y: number } | null {
+  let best: { i: number; x: number; y: number } | null = null;
+  for (let i = 0; i < p.sky.length; i++) {
+    const x = p.sky[i].x;
+    if (x + W > SIZE) break;
+    let y = 0, left = W, j = i;
+    while (left > 0) {
+      y = Math.max(y, p.sky[j].y);
+      left -= p.sky[j].w;
+      j++;
+    }
+    if (y + H <= SIZE && (!best || y < best.y)) best = { i, x, y };
+  }
+  return best;
+}
+function put(p: Page, at: { i: number; x: number; y: number }, W: number, H: number): void {
+  const seg = { x: at.x, y: at.y + H, w: W };
+  const sky = p.sky;
+  sky.splice(at.i, 0, seg);
+  // trim the segments now under the new one
+  const end = seg.x + seg.w;
+  for (let j = at.i + 1; j < sky.length; ) {
+    const s = sky[j];
+    if (s.x >= end) break;
+    const cut = end - s.x;
+    if (cut >= s.w) sky.splice(j, 1);
+    else {
+      s.x += cut;
+      s.w -= cut;
+      break;
+    }
+  }
+  // merge neighbours of equal height
+  for (let j = 0; j < sky.length - 1; )
+    if (sky[j].y === sky[j + 1].y) {
+      sky[j].w += sky[j + 1].w;
+      sky.splice(j + 1, 1);
+    } else j++;
+}
+// A new piece goes to the GPU alone (texSubImage2D of its rectangle) instead of the whole page: re-sending a
+// 1024² page with its mip levels for one new label took 10–30 ms on a phone. A page not on the GPU yet is skipped:
+// its first use uploads the whole canvas anyway.
+const scratch = document.createElement("canvas");
+function flush(pg: Page): void {
+  const rects = pg.rects;
+  pg.rects = [];
+  type TexSys = { _activateLocation(l: number): void; _setBoundTexture(l: number, s: unknown): void; _premultiplyAlpha?: boolean };
+  const r = app?.renderer as unknown as { uid: number; gl?: WebGL2RenderingContext; texture: TexSys } | undefined;
+  const src = pg.source as unknown as { _gpuData: Record<number, { texture: WebGLTexture } | undefined> };
+  const glTex = r ? src._gpuData[r.uid] : undefined;
+  if (!r || !glTex) return;
+  const gl = r.gl;
+  if (!gl) {
+    pg.source.update();
+    return;
+  }
+  // bind it ourselves on unit 0 (Pixi's bindSource skips the unit switch when its cache says the page is already
+  // there, and the upload would then land in whatever texture the active unit holds); keep Pixi's cache in step
+  r.texture._activateLocation(0);
+  gl.bindTexture(gl.TEXTURE_2D, glTex.texture);
+  r.texture._setBoundTexture(0, pg.source);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  r.texture._premultiplyAlpha = true;
+  if ((gl as unknown) instanceof WebGL2RenderingContext) {
+    // WebGL2 copies the rectangle straight out of the page canvas: reading it back first (getImageData) stalled the
+    // frame for 200 ms when the secret room drew its pieces at the door's tap
+    for (const q of rects) {
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, q.x);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, q.y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, q.x, q.y, q.w, q.h, gl.RGBA, gl.UNSIGNED_BYTE, pg.cv);
+    }
+    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return;
+  }
+  const sc = scratch.getContext("2d")!;
+  for (const q of rects) {
+    // the scratch canvas is made exactly the piece's size and uploaded as a canvas: reading its pixels back
+    // (getImageData) stalled a whole frame by 100–200 ms when the chest's cards were baked
+    if (scratch.width !== q.w || scratch.height !== q.h) {
+      scratch.width = q.w;
+      scratch.height = q.h;
+    } else sc.clearRect(0, 0, q.w, q.h);
+    sc.drawImage(pg.cv, q.x, q.y, q.w, q.h, 0, 0, q.w, q.h);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, q.x, q.y, gl.RGBA, gl.UNSIGNED_BYTE, scratch);
+  }
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+
+function place(W0: number, H0: number, res: number): { p: Page; x: number; y: number } {
+  if (W0 > SIZE || H0 > SIZE) throw new Error(`atlas piece too big ${W0}×${H0}`);
+  const W = Math.min(SIZE, W0 + GAP), H = Math.min(SIZE, H0 + GAP);
+  for (const p of pages) {
+    if (p.res !== res) continue;
+    const at = fit(p, W, H);
+    if (at) {
+      put(p, at, W, H);
+      return { p, x: at.x, y: at.y };
+    }
+  }
+  const p = newPage(res);
+  const at = fit(p, W, H)!;
+  put(p, at, W, H);
+  return { p, x: at.x, y: at.y };
+}
+
+/** Whether a piece w×h (CSS px) fits on an atlas page of `res` device px per CSS px. */
+export const atlasFits = (w: number, h: number, res = ATLAS_RES): boolean => w * res <= SIZE && h * res <= SIZE;
+
+/** Draws a piece w×h (CSS px) into the atlas; `paint` gets a context in CSS px with (0,0) at the piece's corner.
+ *  `res`: device px per CSS px (text asks for the screen's own, which on Low is finer than the art's); pieces of one
+ *  `res` share pages. */
+export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void, res = ATLAS_RES): Texture {
+  const W = Math.max(1, Math.ceil(w * res)), H = Math.max(1, Math.ceil(h * res));
+  const { p, x, y } = place(W, H, res);
+  used += W * H;
+  if (import.meta.env.DEV) sizes.push(`${W}x${H}@${pages.indexOf(p)}`);
+  const c = p.c;
+  c.save();
+  c.beginPath();
+  c.rect(x, y, W, H);
+  c.clip();
+  c.translate(x, y);
+  c.scale(res, res);
+  paint(c);
+  c.restore();
+  p.dirty = true;
+  p.rects.push({ x, y, w: W, h: H });
+  return new Texture({ source: p.source, frame: new Rectangle(x / res, y / res, W / res, H / res) });
+}
+
+/** How many pages (texture sources) the atlas uses, and their GPU size. */
+export const atlasStats = (): { pages: number; mib: number; fill: number; sizes: string[] } => ({ pages: pages.length, mib: (pages.length * SIZE * SIZE * 4 * 1.33) / 1048576, fill: used / Math.max(1, pages.length * SIZE * SIZE), sizes });

@@ -1,0 +1,85 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Как в старой игре — третий круг</title><style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#1b1035;color:#f4eefe;overflow-x:hidden}
+.page{display:none;max-width:1100px;margin:0 auto;padding:24px 20px 90px}.page.on{display:block}
+h2{color:#ffd65a;margin:0 0 10px}p{max-width:760px}li{margin:4px 0}.row{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0}
+figure{margin:0;text-align:center;max-width:100%}figcaption{font-size:13px;opacity:.8;margin-top:4px}
+img{border-radius:12px;box-shadow:0 6px 20px #0008;max-width:100%;height:auto}.half img{width:480px}.third img{width:320px}
+.tag{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700}.ok{background:#2fae5c}.no{background:#c2416b}.mid{background:#b07a1c}
+table{border-collapse:collapse;margin:12px 0;font-size:15px}td,th{border:1px solid #ffffff2a;padding:5px 10px;text-align:left}th{background:#ffffff12}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:10px;padding:12px;background:#140b28ee}
+nav button{font:600 15px system-ui;padding:10px 18px;border-radius:999px;border:0;background:#ffd65a;color:#2a1450;cursor:pointer}nav span{align-self:center;opacity:.8}
+</style></head><body>
+
+<section class="page"><h2>1. Коротко</h2>
+<ul>
+<li><span class="tag ok">как в старой</span> секретная комната: зелёный «КРУТИТЬ» в центре колеса, рука, «ЖМИ!», без нижней кнопки.</li>
+<li><span class="tag ok">как в старой</span> сцена первого ключа и «коридор света» в комнату.</li>
+<li><span class="tag ok">как в старой</span> «НЕ ПОВЕЗЛО», ленты, ошибки в окнах покупки, блик на буквах.</li>
+<li><span class="tag ok">проверено</span> на настоящем сервере стенда: вращение за звёзды, колода, ключ, комната, история.</li>
+<li><span class="tag ok">исправлено</span> сторож дизайна видел не весь код — теперь видит всё.</li>
+</ul>
+<p>Новая версия выложена на тестовый стенд. Старая — по адресу <code>/old/index.html</code>.</p>
+</section>
+
+<section class="page"><h2>2. Секретная комната</h2>
+<p>Слева старая, справа новая. Крутить — зелёной кнопкой в центре или броском пальца по колесу. Рука показывает, как бросить. Во время вращения внизу «ЖМИ!» — тапы разгоняют.</p>
+<div class="row half"><figure><img src="pairs/room.jpg" alt=""><figcaption>Комната до вращения</figcaption></figure>
+<figure><img src="pairs/win-3.jpg" alt=""><figcaption>«НЕ ПОВЕЗЛО»: строка мельче, кнопка ниже — как в старой</figcaption></figure></div>
+</section>
+
+<section class="page"><h2>3. Первый ключ</h2>
+<p>Первая продажа видео без найденной комнаты: ночь, рождается ключ, «СЕКРЕТНАЯ КОМНАТА», поднимается дверь, ключ поворачивается — и коридор света ведёт в комнату.</p>
+<figure><img src="pairs/firstkey-strip.jpg" alt=""><figcaption>Сверху старая, снизу новая (одни и те же моменты; новая стартует чуть позже)</figcaption></figure>
+<p>Конец сцены: раньше дверь открывалась на тёмном фоне, а на миг проглядывала главная. Теперь, как в старой, свет заливает экран и держится, пока комната не готова.</p>
+<figure><img src="pairs/passage-strip.jpg" alt=""><figcaption>Новая: дверь → коридор света → комната</figcaption></figure>
+</section>
+
+<section class="page"><h2>4. Блик на буквах</h2>
+<p>На настоящем стенде заметил: во время блика буквы превращались в белые пятна. Причина — светящийся двойник буквы складывался со светом и не тускнел вместе с буквой. Сделано как в старой. Это касается всех надписей-наклеек.</p>
+<div class="row"><figure><img src="pairs/glint-before.jpg" alt="" style="width:520px"><figcaption>Было</figcaption></figure>
+<figure><img src="pairs/glint-after.jpg" alt="" style="width:520px"><figcaption>Стало</figcaption></figure></div>
+<p>Заодно тени и свечение у надписей и чисел на колесе теперь той же ширины, что в старой (раньше на чётких экранах были вдвое уже).</p>
+</section>
+
+<section class="page"><h2>5. Ошибки в окнах покупки</h2>
+<p>Если оплата не прошла, красная плашка стоит внутри окна над кнопкой, как в старой, а не всплывает строкой.</p>
+<div class="row"><figure><img src="pairs/sheet-errors.jpg" alt="" style="width:560px"><figcaption>«Попытки» и «Пополнить» (снято в демо, без оплаты)</figcaption></figure></div>
+</section>
+
+<section class="page"><h2>6. Настоящий сервер</h2>
+<p>Тестовый аккаунт, новая версия на стенде. После каждого шага сверял числа на экране с сервером.</p>
+<table><tr><th>Шаг</th><th>Что было</th><th>Сходится</th></tr>
+<tr><td>Вращение за звёзды</td><td>99 520 → 99 495 → 99 470 (по −25)</td><td><span class="tag ok">да</span></td></tr>
+<tr><td>Выпало видео → колода</td><td>продал карточку, ключи 10 → 11</td><td><span class="tag ok">да</span></td></tr>
+<tr><td>Комната</td><td>вращение за ключ, «НЕ ПОВЕЗЛО», ключи 11 → 10, звёзды без изменений</td><td><span class="tag ok">да</span></td></tr>
+<tr><td>Профиль, история</td><td>те же записи, что у сервера</td><td><span class="tag ok">да</span></td></tr>
+<tr><td>Покупка попыток</td><td>окно открыл, ничего не нажимал. На стенде: «Оплата временно недоступна»</td><td><span class="tag mid">без оплаты</span></td></tr>
+</table>
+<p>Только в демо: выигрыш в комнате, первый ключ (на аккаунте комната уже найдена), бросок пальцем, ошибки оплаты.</p>
+<figure><img src="pairs/real-stand.jpg" alt=""><figcaption>Кадры со стенда: выигрыш видео, колода, итог, комната, «Не повезло», профиль</figcaption></figure>
+</section>
+
+<section class="page"><h2>7. Запуск и память</h2>
+<p>Сборка со стенда, телефон 390×844, первые 8 секунд на главной. На видеокарте ноутбука (Intel Iris Xe):</p>
+<table><tr><th>Качество</th><th>Готово, с</th><th>Кадров дольше 50 мс</th><th>Худшие кадры, мс</th><th>Картинки в памяти, МБ</th></tr>
+<tr><td>ultra</td><td>9,3</td><td>1</td><td>1534 / 50 / 33</td><td>98 → 103 с окном выигрыша</td></tr>
+<tr><td>high</td><td>6,5</td><td>2</td><td>850 / 67 / 18</td><td>98 → 103</td></tr>
+<tr><td>low</td><td>5,2</td><td>2</td><td>867 / 50 / 33</td><td>41 → 48</td></tr>
+<tr><td>lite</td><td>5,5</td><td>1</td><td>750 / 34 / 18</td><td>37 → 44</td></tr>
+</table>
+<p>Один долгий кадр в начале — это первая отрисовка всех картинок. Дальше кадры ровные. Без видеокарты (программная отрисовка) кадров дольше 50 мс 35–116 за 8 с — это предел способа замера, а не игры.</p>
+</section>
+
+<section class="page"><h2>8. Сторож дизайна</h2>
+<p>Сторож проверяет, что все цвета, размеры и времена лежат в папке дизайна. Он пропускал 385 строк комнаты: комментарий с <code>wheel/*</code> казался ему началом другого комментария, и всё ниже он не читал. Теперь комментарии разбираются правильно, добавлен тест на этот случай. Все 164 спрятанных числа перенесены в дизайн. Нарушений: 0.</p>
+<p>Остальное: переводы новых строк — во всех 12 языках; картинки видов приза в редакторе; бегущие полосы на «СУПЕР-ПРИЗ» уже были как в старой.</p>
+</section>
+
+<nav><button onclick="go(-1)">← Назад</button><span id="n"></span><button onclick="go(1)">Дальше →</button></nav>
+<script>
+const P=[...document.querySelectorAll(".page")];let i=0;
+function show(){P.forEach((p,k)=>p.classList.toggle("on",k===i));document.getElementById("n").textContent=`${i+1} / ${P.length}`;scrollTo(0,0)}
+function go(d){i=Math.max(0,Math.min(P.length-1,i+d));show()}
+addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1)});show();
+</script></body></html>

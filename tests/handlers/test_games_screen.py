@@ -66,6 +66,31 @@ async def test_games_screen_opens_the_mini_app_and_offers_tries(
     assert client.text().startswith("Выберите раздел")
 
 
+async def test_on_the_play_button_opens_the_new_game(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _only_wheel(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set("new_games_enabled", "1")
+        await uow.commit()
+    await client.say("/start")
+    await client.tap("🍀 Зона удачи")
+    assert _web_apps(client) == [("🎮 Играть", f"{URL}/next/")]
+
+
+async def test_the_owner_opens_the_new_game_while_it_is_off(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _only_wheel(sessionmaker)
+    await admin.say("/admin")
+    await admin.press("🍀 Зона удачи")
+    assert ("🎮 Открыть новую игру (проверка)", f"{URL}/next/") in _web_apps(admin)
+    await admin.say("/start")
+    await admin.tap("🍀 Зона удачи")
+    assert _web_apps(admin) == [("🎮 Играть", URL)]
+
+
 async def test_the_games_screen_shows_the_bought_tries(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:

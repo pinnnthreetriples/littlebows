@@ -1,0 +1,72 @@
+// The one Pixi Application of the page, its lifecycle (background/foreground, Telegram activated/deactivated,
+// WebGL context loss) and its resolution, which follows the quality level and never exceeds 2.
+import "pixi.js/prepare";
+import { Application, Container } from "pixi.js";
+import { budget, palette, quality as Q, role } from "../design/tokens";
+import { setContextLost, sleep, startLoop, wake } from "./loop";
+import { current as currentQuality, onQuality } from "./quality";
+import { countContextLoss, installTelemetry, setQualityInfo } from "./telemetry";
+import { on as tgOn } from "./telegram";
+import { layout, onLayout } from "./viewport";
+
+export let app: Application;
+/** Layers of the stage, bottom to top. Scenes draw into `scene`, effects that fly over everything into `flight`. */
+export const layers = { scene: new Container({ label: "scene" }), fx: new Container({ label: "fx" }), flight: new Container({ label: "flight" }) };
+
+const resolutionFor = () => Math.min(devicePixelRatio || 1, Q[currentQuality()].resolution, budget.maxResolution);
+/** The sharpest the screen is drawn in this session (the start level: the adaptive step never goes above it). Text is
+ *  drawn at this many device pixels per CSS px, so it is never scaled up and never squeezed down from a bigger size. */
+export let textRes = 1;
+
+export async function createApp(host: HTMLElement): Promise<Application> {
+  app = new Application();
+  textRes = resolutionFor();
+  const l = layout();
+  await app.init({
+    preference: "webgl",
+    autoStart: false,
+    sharedTicker: false,
+    antialias: false,
+    autoDensity: true,
+    resolution: resolutionFor(),
+    width: l.width,
+    height: l.height,
+    background: palette[role.pageBg],
+    backgroundAlpha: 1,
+    hello: false,
+    // globalMove: the deck card, the wheel grab and the profile scroll follow the finger by globalpointermove
+    eventFeatures: { move: true, globalMove: true, click: true, wheel: false },
+  });
+  app.canvas.id = "stage";
+  host.appendChild(app.canvas);
+  app.stage.addChild(layers.scene, layers.fx, layers.flight);
+  layers.fx.eventMode = "none";
+  layers.flight.eventMode = "none";
+  // passive: a static stage would make every picture under it catch taps and hide the real buttons
+  app.stage.eventMode = "passive";
+  installTelemetry(app);
+  setQualityInfo(currentQuality(), resolutionFor());
+  startLoop(app);
+
+  onLayout((nl) => app.renderer.resize(nl.width, nl.height, resolutionFor()));
+  onQuality((q) => {
+    app.renderer.resize(layout().width, layout().height, resolutionFor());
+    setQualityInfo(q, resolutionFor());
+  });
+
+  // the background: no frames at all (the only pause the owner accepts)
+  const vis = () => (document.hidden ? sleep() : wake());
+  document.addEventListener("visibilitychange", vis);
+  tgOn("deactivated", sleep);
+  tgOn("activated", wake);
+  app.canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    countContextLoss();
+    setContextLost(true);
+  });
+  app.canvas.addEventListener("webglcontextrestored", () => {
+    setContextLost(false);
+    dispatchEvent(new Event("lb:contextrestored"));
+  });
+  return app;
+}

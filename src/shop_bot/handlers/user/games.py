@@ -1,4 +1,5 @@
 from shop_bot.handlers.context import Ctx, view
+from shop_bot.services.games import new_game
 from shop_bot.services.games.buttons import WHEEL_BUTTON, play_slot
 from shop_bot.services.games.pool import any_playable
 from shop_bot.services.i18n import mark, t
@@ -33,6 +34,8 @@ async def games(ctx: Ctx) -> Rendered:
             hide=frozenset({TRIES_BUTTON, WHEEL_BUTTON}),
             admin=ctx.edit_mode,
         )
+    if await new_game.is_open(ctx.uow, False):  # admins open it from «🍀 Зона удачи» until then
+        url = new_game.url(url)
     return await compose(
         ctx.uow,
         "games",

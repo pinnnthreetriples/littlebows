@@ -1,0 +1,273 @@
+// The home screen: top bar chips, ticker, hero ticket badge, offer bar, game cards, the wheel dome and the
+// transitions between home, the game and the win (design system; every value of its look lives here).
+
+export const homeLook = {
+  /** the letter glints of the ribbon, offer, game names and dome word: start delay, rest, per-letter step, lift */
+  shine: {
+    ribbon: { delay: 0.8, rest: 3.4, each: 0.05, lift: 3 },
+    offer: { delay: 1.6, rest: 4.2, each: 0.05, lift: 2 },
+    /** game names: delay = base + card index * step */
+    name: { delay: 3, delayStep: 2.3, rest: 6, each: 0.08, lift: 2 },
+    dome: { delay: 1.2, rest: 2.4, each: 0.05, lift: 2 },
+  },
+  top: {
+    avStar: { x: 18, y: 18 },
+    avHit: { x: -25, y: -25, w: 50, h: 50 },
+    stars: {
+      /** the number's place starts at numL (it grows with the number: ui/pixi/chip.ts) */
+      star: { x: 22, y: 24 }, numL: 40,
+      hit: { x: 0, y: 0, w: 96, h: 48 },
+    },
+    tries: {
+      /** the number's place: from numL to `trail` before the chip's right end (the plus stands there) */
+      tkStar: { x: -7, y: -8 }, ticket: { x: 30, y: 24 }, numL: 54, trail: 29,
+      plus: { x: 102, y: 24 },
+      /** the ticket floats around this y (24 - 1) */
+      ticketY: 23,
+      hit: { x: 0, y: 0, w: 124, h: 48 },
+    },
+  },
+  ticker: {
+    iconH: 20,
+    runX: 18,
+  },
+  hero: {
+    badgeStar: { x: -72, y: -44 },
+    /** the shine band sweeping across the badge */
+    band: { w: 44, h: 104, alpha: 0.5 },
+  },
+  offer: {
+    /** the watch button hops down by this at the start of each second */
+    btnHop: 1.5,
+    btnY: -17,
+  },
+  /** the discount plate's right side and its text (owner 2026-12-14: room for the words, one left edge for both lines):
+   *  the arrow button at the right end (it nudges toward the offer); the clock in a dark pill of its own just left of it,
+   *  the stopwatch over the pill's left end; the two lines from `textX`, ending `textGap` before the stopwatch */
+  offerPlate: {
+    textX: 58, l1Y: 21, l2Y: 39, textGap: 5,
+    /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
+    chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
+    pill: { w: 94, wNarrow: 82, h: 24, gap: 5, padL: 20, padR: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
+    watch: { size: 27, over: 4 },
+    time: { size: 11, sw: 2.2, depth: 1.5 },
+  },
+  games: {
+    badge: {
+      free: { x: 55, y: 14 }, clock: { x: 16, y: 14 }, time: { x: 30, y: 14 },
+      /** the tags' letters are 11 px on the screen (owner 2026-12-15: nothing smaller anywhere) */
+      scale: 0.9,
+    },
+    bob: 1.5,
+  },
+  /** layout numbers of the home composition (the computed expressions stay in the scene) */
+  layout: {
+    barMidY: 24, avX: 25, avW: 50,
+    ticker: { midY: 18, lampX: 3 },
+    offer: { tag: { x: 30, y: 8 } },
+    haloRef: 390, haloK: 1.3,
+    burstSize: 1040,
+  },
+  /** idle life of the home and the game */
+  life: {
+    haloFallback: 1,
+    raysAlpha: 0.55,
+    ray2Phase: 0.157,
+  },
+  /** the counters bump when a number changes */
+  bump: { from: 1.25, to: 1 },
+  timing: {
+    showDelay: 1.5, resumeDelay: 1.2,
+    fade: 0.4, fadeShort: 0.3, dimAlpha: 0.3,
+    deckShade: 0.3,
+    doorPop: { duration: 0.5, delay: 0.4, ease: "back.out(2.4)" },
+    /** the way into the room is fetched this long after the door appears (decoded, not yet on the GPU) */
+    portalAhead: 2,
+  },
+  /** the first appearance of the home */
+  enter: {
+    avatar: { at: 0.1 }, stars: { at: 0.1, slide: 30 }, tries: { at: 0.1, slide: 30 }, ticker: { at: 0.1 },
+    wheel: { at: 0.15 }, ribbon: { at: 0.45 }, badge: { at: 0.7 },
+    offer: { at: 0.5, rise: 30 },
+    cards: { at: 0.6, step: 0.08, rise: 40 },
+  },
+  /** home -> game */
+  toGame: {
+    camIn: { at: 0.11 }, spin: { at: 0.08 },
+    badgeTurn: 1.2,
+    ribbonAt: 0.02, ribbonLift: 210,
+    topAt: 0, topLift: 110,
+    tickAt: 0.07, tickLift: 150,
+    offerAt: 0.04, offerDrop: 320,
+    cards: { at: 0.08, step: 0.07, drop: 340, turn: 0.12 },
+    sparks: { at: 0.56, count: 5, reach: 180, step: 1.26 },
+    uiAt: 0.9,
+    domeFrom: 0.5, domeTo: 1, domeAt: 0.95,
+  },
+  /** game -> home */
+  toHome: {
+    uiOutAt: 0, camOutAt: 0.05, badgeAt: 0.5, haloAt: 0.4, backAt: 0.3,
+  },
+  /** the prize lands */
+  prize: {
+    wheelDim: { duration: 0.5, delay: 0.2 },
+    underOut: { duration: 0.5, delay: 0.3 },
+    back: 0.4,
+  },
+  dome: {
+    shine: { w: 26, h: 70, alpha: 0.5 },
+    hit: { x: -59, y: -59, w: 118, h: 118 },
+    /** the game's wallet: two chips (ui/pixi/chip.ts) right-aligned, `gap` apart; the icon's place, where the number's starts */
+    cap: { icon: { x: 24, y: 18 }, numL: 44, gap: 8 },
+  },
+  // ---- numbers that were inside expressions of the scene (second pass) ----
+  /** the game card picture baked once per size: corner radius, the focus of the cover crop, the dark band under the name */
+  card: {
+    /** inset: the picture sits this far inside the gold frame (old .art inset -8 inside a 20 px border) */
+    inset: 12, radius: 12, focusY: 0.3, shiftY: 8, bandH: 52, bandMidAt: 0.35, bandMidAlpha: 0.6, bandEndAlpha: 0.75,
+  },
+  /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 468 hero box, the 390 x 700 game stage */
+  comp: {
+    homeK: 0.405, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
+    bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, chipGap: 6, gap: 12,
+    lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
+    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26, badgeOut: 6, badgeUp: 6,
+    chevMinW: 300, offerMidY: 30, offerNarrowW: 320, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
+    refMidX: 195, wheelX: 195, wheelY: 262, topShare: 0.3, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.88, minPx: 9,
+    ribbonW: 362, ribbonDrop: 18, doorX: 34, doorY: 428, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 421,
+    badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
+    hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,
+  },
+  /** the winners ticker: size, the demo winners, the fade at both ends, the lamps */
+  tickerBar: {
+    bandFallback: 300, w: 358, h: 36, demoDiscount: 50, iconPic: 26, nameGap: 6, prizeGap: 5, itemGap: 26,
+    lampSize: 18, fadeInsetL: 20, fadeInsetR: 20, fadeFrom: 8, fadeTo: 18, visibleAlpha: 0.01, lampPeriod: 1.6,
+    lampPhase: 0.7,
+  },
+  /** the discount bar: size, its pictures, the little animations */
+  offerBar: {
+    leftStart: 86381, w: 358, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30, pct: 50,
+    /** the title keeps this far from the stopwatch; the line under it is a small white sticker (owner 2026-12-14) */
+    titleSize: 15, sub: { size: 11, sw: 2.2, depth: 1.5, track: 0 }, btnSize: 12, handAnchorY: 0.86,
+    tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
+    hopFrac: 0.12, pressScale: 0.98,
+  },
+  /** idle life: rays, the halo breath, the ribbon sway, the vignette, the dome fade */
+  life2: {
+    ray1Alpha: 0.55, ray2Alpha: 0.3, haloDip: 0.28, haloPeriod: 3.6, doorVisible: 0.99, ribbonDeg: 1.4,
+    minAlpha: 0.01, rays1S: 40, rays2S: 64, vigTense: 0.85, domeFade: 0.3, domeHideAt: 0.3,
+  },
+  /** the avatar photo place baked once: a silhouette (head and body) */
+  photo: {
+    size: 36, mid: 18, headY: 15, headR: 7, bodyY: 30.5, bodyRx: 12, bodyRy: 8,
+  },
+  /** the avatar: the round button's frame (cx_base) as tall as the wallet chips, the silhouette's strength on its glass */
+  avatar: { size: 50, figureAlpha: 0.92 },
+  /** the little star badge on the avatar */
+  avatarStar: {
+    size: 20, swingS: 3.6, swingDeg: 9, scaleBase: 1.02, scaleAmp: 0.06,
+  },
+  /** the stars chip: size, the star and its swing */
+  starsChip: {
+    w: 96, h: 48, starSize: 34, starS: 2.6, starDeg: 7, scaleBase: 1.05, scaleAmp: 0.05,
+  },
+  /** the numbers on the two chips */
+  chipNum: {
+    size: 19, sw: 3.5,
+  },
+  /** the tries chip: size, the ticket, the plus button and the cross that turns now and then */
+  triesChip: {
+    w: 124, ticketSize: 44, starSize: 15, plusSize: 38, crossSize: 20, period: 2.8, starBase: 0.95, starAmp: 0.175,
+    starSwing: 0.17, plusBase: 1.04, plusAmp: 0.04, plusPeriod: 2.2, crossPeriod: 5, crossRest: 0.7, crossTurn: 0.3,
+  },
+  /** the sheen bands on the chips, the ticker and the offer bar: period, first delay, alpha */
+  sheens: {
+    chipPeriod: 6.4, chipDelay: 2.2, chipAlpha: 0.35, tickerPeriod: 7.8, tickerDelay: 0.4, tickerAlpha: 0.3,
+    offerPeriod: 3.8, offerDelay: 1.4, offerAlpha: 0.3,
+  },
+  /** the home's main button, a ticket in the corner under the wheel's rim (owner 2026-12-15): «КРУТИТЬ» big on its glass
+   *  (16 px on the 390 phone), what the spin costs («БЕСПЛАТНО», «×3», «ЗА 20») on a small green tag hanging on its lower edge
+   *  (inside the ticket's own outline: it covers nothing more of the wheel); with nothing to spin with the word is «КУПИТЬ». Sizes and the hop cycle */
+  badge: {
+    bodyW: 158, word: { size: 17.5, sw: 3.5, depth: 2.5 }, wordY: -5, textFit: 118, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
+    bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
+    tag: { h: 26, minW: 40, padX: 9, x: 0, y: 36, turn: 0, size: 12.2, sw: 2.5, depth: 1.5 },
+  },
+  /** keyframes of the ticket hop (k is the 0..1 place in the cycle): times t1.., segment lengths, rotation / squash / jump values */
+  hop: {
+    rotA: 9, t1: 0.3, rotB: 7, len1: 0.3, t2: 0.6, len2: 0.3, t3: 0.66, sqX: 1.05, len3: 0.06, sqY: 0.93, t4: 0.75,
+    stX: 0.98, len4: 0.09, stY: 1.04, jumpY: 8, rotC: 6, t5: 0.85, bounceX: 1.03, len5: 0.1, bounceY: 0.97, t6: 0.92,
+    len6: 0.07,
+  },
+  /** the star on the ticket during the hop: its rotation keyframes (peak at the jump) */
+  hopStar: {
+    rotA: 8, rotB: 6, peak: 36, len3: 0.15, t5: 0.86, rotD: 12, len4: 0.11, len5: 0.14,
+  },
+  /** a game card: size, the name, the badge (free / clock), the bob and sway */
+  gameCard: {
+    w: 173, h: 122, r: 20, nameSize: 15, freeW: 110, badgeH: 28, freeSize: 12.4, timeSize: 12.4, freeSw: 2.5, freeDepth: 1.5,
+    clockW: 100, clockSize: 20, pressScale: 0.97, bobPhase: 2.2, swayS: 3.2,
+  },
+  /** the green dome in the wheel's centre: sizes, the word, the pulse and the passing shine */
+  domeAnim: {
+    /** the button is the hub dressed for the game (owner 2026-12-15: a bare green ball looked poorer than the rest and
+     *  hid the hub's gold sun): the hub's sun and its beaded ring around the green glass, a gloss on the glass as on
+     *  the green lamp buttons (its width and height as shares of the glass, its centre up from the middle, alpha) */
+    sun: { art: "hb_sun", size: 148 }, ring: { art: "hb_ring", size: 122 },
+    gloss: { w: 0.64, h: 0.3, y: -0.25, alpha: 0.55 }, glint: { size: 20, x: -0.2, y: -0.27, alpha: 0.9 },
+    size: 104, wordSize: 16.5, wordSw: 3, wordDepth: 2, wordFit: 104, pulseS: 2.4, pulseAmp: 0.04,
+    shinePeriod: 3.6, shineFrom: 0.55, shineTo: 0.85, shineX: 46, shineLen: 0.3,
+  },
+  /** the two wallet capsules (tries, stars) in the game: sizes and their swing */
+  walletCap: {
+    w: 92, h: 36, numSize: 15, ticketIcon: 36, starIcon: 28, period: 2.8, swingDeg: 4.5, starBase: 1.06,
+    starAmp: 0.06, starPeriod: 2.4,
+  },
+  /** the wheel's camera: the game-mode height range and the tension grow */
+  camera: {
+    y0: 330, y1: 596, tense: 0.055,
+  },
+  /** the screen shake of the wheel: amplitude and frequency per axis */
+  shake: {
+    ampX: 7, freqX: 83, ampY: 5, freqY: 67, phaseY: 1.3,
+  },
+  /** below the fold (old shell/scales.js, home/scales.css): the two scale cards, the page's scroll */
+  more: {
+    /** the page's drag and wheel: px before a touch is a drag, how fast the glide fades, where it stops (px/s), the velocity sample window (s) */
+    scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
+    /** the section: gap above the first card, between cards, below the last, the card's height and frame, the widest column */
+    layout: { top: 4, gap: 14, bottom: 26, cardH: 134, border: 16, maxW: 398, bgUp: 26, bgMask: 30, bgRadialH: 90, bgRadialW: 1.2, /** the ground is only soft gradients: drawn at a quarter of its size */ bgRes: 0.25 },
+    /** the totals the old home used: the super prize, full access, and the demo's drawn numbers */
+    totals: { super: 200, full: 900, demoSuper: 20, demoFull: 240 },
+    /** the header row and the bar row */
+    head: { h: 38, gap: 8, icon: { w: 46, h: 44, dx: -2, dy: -1 }, valueGap: 3, starPic: 20, starS: 2.4 },
+    /** baked-text tone for a size: sw = max(swMin, size * swK + swAdd), depth = max(depthMin, round(size * depthK)) */
+    tone: { swK: 0.1, swAdd: 1.4, swMin: 2.2, depthK: 0.1, depthMin: 1.5 },
+    sizes: { superTitle: 16, fullTitle: 14, value: 15, saved: 13, left: 13 },
+    bar: {
+      h: 30, border: 15, fill: 22, fillInset: 4, fillExtra: 8, minFill: 22, startFrac: { super: 0.1, full: 0.267 },
+      tick: { w: 2, h: 8, alpha: 0.35, color: "gold3", inset: 21, counts: { super: 9, full: 8 } },
+      mark: { w: 30, period: 1.6, deg: 8, lo: 0.94, hi: 1.12 },
+      stripes: { h: 22, period: 29.8, len: 28, dirX: 0.94, dirY: 0.342, inset: 2, r: 9, alpha: 0.34, stops: [[0, 0], [0.4286, 0], [0.5714, 1], [0.7143, 0], [1, 0]], repeats: [-2, -1, 0, 1, 2], flowS: 1.2 },
+    },
+    /** footer line: text size, tracking, colour, shadow, row height */
+    foot: { mark: "§", h: 18, size: 12, track: 0.2, family: "text", color: "gold3", shadow: "violet16", gap: 4 },
+    /** the super prize's icon (heap, coin, star, crown, glint) */
+    sup: {
+      heap: { x: 1, w: 44, period: 2.2, sx: 1.05, sy: 0.95 },
+      coin: { x: 18, y: 8, w: 10, period: 2.2, rise: -16, fall: 2, up: 0.15, flipAt: 0.6 },
+      star: { x: 9, y: 1, w: 26, period: 2.2, deg: 8, lo: 0.94, hi: 1.12 },
+      crown: { x: 26, y: -7, w: 17, period: 2.2, from: 14, to: 22, lift: -3 },
+      glint: { x: -8, y: -4, size: 16 },
+    },
+    /** the lock (full access): parts, the rock, the keyhole pulse, glint */
+    lock: {
+      shackle: { x: 12, y: -3, w: 22 }, body: { x: 6, y: 12, w: 34 }, hole: { x: 16, y: 22, w: 14, period: 2.2, amp: 0.08 },
+      rock: { period: 2.8, deg: 6, pivotY: 0.12 }, glint: { x: 36, y: 0, size: 16, delay: 1.2 },
+    },
+    /** the glint's loop: period, the times of its keys (scale and turn at each) */
+    glint: { period: 2.6, keys: [[0, 0, 0, 0], [0.55, 0, 0, 0], [0.7, 1, 45, 1], [0.85, 0.3, 90, 0.4], [1, 0, 90, 0]] },
+    /** the section's entrance: the cards rise a little and fade (after the game cards) */
+    enter: { at: 0.8, rise: 40, step: 0.08 },
+  },
+} as const;
