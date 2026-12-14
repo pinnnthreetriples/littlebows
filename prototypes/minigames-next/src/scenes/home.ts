@@ -21,7 +21,7 @@ import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
 import { halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
-import { clamp01, lerp, smooth } from "../fx/curves";
+import { clamp01, lerp, smooth, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
@@ -144,6 +144,8 @@ class Home implements Scene {
   private fx = new Emitter(true);
   private front = new Emitter(false);
   private turbo = new TurboFx();
+  /** the turbo button over all of the turbo's light and particles: its word reads in every frame (owner 2026-12-15) */
+  private turboTop = new Container({ label: "turboTop" });
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   private grab!: Grab;
   private swipeHint = new SwipeHint();
@@ -223,8 +225,9 @@ class Home implements Scene {
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow);
     // the back arrow stays over the win windows (old .bk over the window's dark): there Back closes the window
-    this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.winLayer, this.backLayer);
-    this.gameUI.addChild(this.turbo.meter);
+    this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
+    this.turboTop.addChild(this.turbo.meter);
+    this.turboTop.eventMode = "none";
     // the turbo's salute: its sun of rays and fireworks behind the wheel; the wheel springs at its hit and when it cools
     this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
     this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
@@ -454,7 +457,15 @@ class Home implements Scene {
     const bandS = new Sprite(sheenTex());
     bandS.anchor.set(0.5);
     bandS.blendMode = "add";
-    this.badgeText = new Sticker({ text: tr("home.free"), style: "gold", tone: { size: H.badge.textSize, sw: 3, depth: 2 }, fit: H.badge.textFit });
+    // the home's main button (owner 2026-12-15): «КРУТИТЬ» big on the ticket, what it costs on a small tag at its corner
+    this.badgeText = new Sticker({ text: tr("wheel.spin"), style: "gold", tone: { ...H.badge.word }, fit: H.badge.textFit });
+    this.badgeText.y = H.badge.wordY;
+    const TG = H.badge.tag;
+    this.badgeTagText = new Sticker({ text: tr("home.free"), style: "btnGreen", tone: { size: TG.size, sw: TG.sw, depth: TG.depth } });
+    this.badgeTag.addChild(this.badgeTagBg, this.badgeTagText);
+    this.badgeTag.position.set(TG.x, TG.y);
+    this.badgeTag.rotation = TG.turn * D2R;
+    this.layoutTag();
     const star = pic("tk_star", H.badge.starSize);
     star.position.set(H.hero.badgeStar.x, H.hero.badgeStar.y);
     this.homeAnims.push({ el: this.badge, fn: (t) => {
@@ -482,7 +493,7 @@ class Home implements Scene {
       bandS.alpha = H.hero.band.alpha;
     } });
     const inner = new Container();
-    inner.addChild(body, bandS, this.badgeText, star);
+    inner.addChild(body, bandS, this.badgeText, star, this.badgeTag);
     inner.pivot.set(H.badge.bodyW * (H.badge.pivotX - 0.5), H.badge.bodyH * (H.badge.pivotY - 0.5));
     inner.position.copyFrom(inner.pivot);
     this.badgeInner = inner;
@@ -492,6 +503,16 @@ class Home implements Scene {
     this.dome.on("pointerdown", () => this.wheel.press());
   }
   private badgeInner = new Container();
+  private badgeTag = new Container({ label: "badgeTag" });
+  private badgeTagBg = jelly(H.badge.tag.minW, H.badge.tag.h, "green");
+  private badgeTagText!: Sticker;
+  /** the tag is as wide as its words */
+  private layoutTag(): void {
+    const TG = H.badge.tag;
+    const w = Math.max(TG.minW, Math.ceil(this.badgeTagText.textWidth) + TG.padX * 2);
+    this.badgeTagBg.resize(w, TG.h);
+    this.badgeTagBg.position.set(-w / 2, -TG.h / 2);
+  }
 
   // ------------------------------------------------------------------ offer bar
   private buildOffer(): void {
@@ -714,7 +735,8 @@ class Home implements Scene {
     this.placeDoor();
     const bp = comp(H.comp.badgeX + H.comp.badgeDx, H.comp.badgeY + H.comp.badgeDy);
     this.badge.position.set(bp.x, bp.y);
-    this.badge.scale.set(legible(k, this.badgeText.style.size));
+    // its smallest words are the tag's
+    this.badge.scale.set(legible(k, this.badgeTagText.style.size));
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift);
@@ -758,17 +780,14 @@ class Home implements Scene {
     setN(this.hudStars, num(w.stars));
     setN(this.hudTries, num(w.tries));
     const nx = nextSpin();
-    const badgeText = w.free ? tr("home.free") : w.tries > 0 ? tr("home.triesBadge", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesBadge", { n: 0 });
-    if (this.badgeText.text !== badgeText) {
-      this.badgeText.text = badgeText;
-      this.badgeText.setFit(H.badge.textFit);
+    // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken), the tag keeps the count
+    const none = !w.free && nx === "none";
+    this.badgeText.text = none ? tr("win.buy") : tr("wheel.spin");
+    const tag = w.free ? tr("home.free") : w.tries > 0 ? tr("home.triesBadge", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesBadge", { n: 0 });
+    if (this.badgeTagText.text !== tag) {
+      this.badgeTagText.text = tag;
+      this.layoutTag();
     }
-    // the ticket belongs to the home only: in the game (and on the way there or back) its alpha is the transition's
-    if (this.mode === "home" && !this.busy) this.badge.alpha = this.badgeAlpha();
-  }
-  /** the ticket's look on the home: dimmed when no spin is left */
-  private badgeAlpha(): number {
-    return nextSpin() === "none" ? H.badge.dimAlpha : 1;
   }
 
   // ------------------------------------------------------------------ frame
@@ -816,13 +835,15 @@ class Home implements Scene {
     this.burstRays[1].rotation = H.life.ray2Phase - (t / H.life2.rays2S) * Math.PI * 2;
     this.vig.alpha = S.tense * H.life2.vigTense;
     if (this.gameUI.visible) for (const f of this.gameAnims) f(t);
+    this.turboTop.visible = this.gameUI.visible;
+    this.turboTop.alpha = this.gameUI.alpha;
     this.backLayer.visible = this.gameUI.visible && !this.chestOpen;
     this.backLayer.alpha = this.win ? 1 : this.gameUI.alpha;
     this.dome.position.set(this.wheel.root.x, this.wheel.root.y + this.page.y);
     this.dome.scale.set(gs * (1 - smooth(0, H.life2.domeFade, z)) * this.wheel.hubSpring);
     this.dome.visible = z < H.life2.domeHideAt;
     this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
-    this.turbo.update(S, t, dt, this.L.width / 2, this.L.height / 2, gs);
+    this.turbo.update(S, t, dt, this.L.width, this.L.height);
     const waiting = this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.win && !this.chestOpen && !this.grab.held && z < playLook.swipe.zMax;
     this.swipeHint.update(t, waiting);
     this.tapHint.update(t, S.z);
@@ -1096,7 +1117,7 @@ class Home implements Scene {
     tl.to(this.gameUI, { alpha: 0, duration: time.medium2 }, B.uiOutAt);
     tl.to(this.q, { k: 0, duration: time.xlong3, ease: ease.outStrong }, B.camOutAt);
     if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 0, ...P_ST.fall }, P_ST.fallAt);
-    tl.to(this.badge, { alpha: this.badgeAlpha(), rotation: 0, duration: time.long2, ease: ease.pop }, B.badgeAt);
+    tl.to(this.badge, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.badgeAt);
     tl.to(this.heroHalo, { alpha: 1, duration: time.long2 }, B.haloAt);
     const L = this.L;
     tl.call(() => this.layoutAll(L), [], 0);

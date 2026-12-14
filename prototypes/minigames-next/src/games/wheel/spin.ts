@@ -70,7 +70,7 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
     let lastSec = 0;
     let prevTheta = S.theta;
     let turbo = false, sinceTap: number = LK.runSpin.k1, spinT = 0;
-    S.boost = S.energy = S.stage = S.heat = S.warp = S.shake = S.punch = 0;
+    S.boost = S.energy = S.stage = S.heat = S.shake = S.punch = 0;
     gsap.killTweensOf(S, "hubIn");
     S.hubIn = 0;
     tapFn = () => {
@@ -109,7 +109,6 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
         .to(S, { punch: 0, ...F.punch.back }, F.hitAt);
       gsap.fromTo(S, { shake: F.shake.from }, { shake: F.shake.to, duration: F.shake.duration, ease: F.shake.ease, delay: F.hitAt, immediateRender: false });
       gsap.to(S, { heat: 1, ...F.heat, delay: F.hitAt });
-      gsap.to(S, { warp: 1, ...F.warp, delay: F.hitAt });
       hooks.onTurbo?.();
       // the bar hid the heart of the wheel: once the word ТУРБО! has left, the hub shows in its hole (old turbo.js)
       gsap.fromTo(S, { hubIn: 0 }, { hubIn: 1, ...HUB_IN.tween, delay: HUB_IN.delay });
@@ -164,7 +163,6 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
       S.boost = 0;
       if (S.lamps === "turbo") S.lamps = "spin";
       gsap.to(S, { heat: 0, ...P.settle.heat });
-      gsap.to(S, { warp: 0, ...P.settle.warp });
       gsap.to(S, { shake: 0, energy: 0, ...P.settle.shake });
       S.stage = 0;
       hooks.onPhase?.("decay");

@@ -32,9 +32,9 @@ export const homeLook = {
     runX: 18,
   },
   hero: {
-    badgeStar: { x: -62, y: -39 },
+    badgeStar: { x: -72, y: -44 },
     /** the shine band sweeping across the badge */
-    band: { w: 40, h: 90, alpha: 0.5 },
+    band: { w: 44, h: 104, alpha: 0.5 },
   },
   offer: {
     /** the watch button hops down by this at the start of each second */
@@ -114,8 +114,8 @@ export const homeLook = {
     back: 0.4,
   },
   dome: {
-    shine: { w: 26, h: 70, alpha: 0.6 },
-    hit: { x: -48, y: -48, w: 96, h: 96 },
+    shine: { w: 34, h: 96, alpha: 0.6 },
+    hit: { x: -59, y: -59, w: 118, h: 118 },
     /** the game's wallet: two chips (ui/pixi/chip.ts) right-aligned, `gap` apart; the icon's place, where the number's starts */
     cap: { icon: { x: 24, y: 18 }, numL: 44, gap: 8 },
   },
@@ -132,8 +132,8 @@ export const homeLook = {
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26, badgeOut: 6, badgeUp: 6,
     chevMinW: 300, offerMidY: 30, offerNarrowW: 320, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
-    refMidX: 195, wheelX: 195, wheelY: 278, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.74, minPx: 9,
-    ribbonW: 362, ribbonDrop: 18, doorX: 43.5, doorY: 396, doorSize: 15, badgeX: 250, badgeDx: 68, badgeY: 404,
+    refMidX: 195, wheelX: 195, wheelY: 278, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.88, minPx: 9,
+    ribbonW: 362, ribbonDrop: 18, doorX: 34, doorY: 426, doorSize: 15, badgeX: 249, badgeDx: 68, badgeY: 413,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,
   },
@@ -184,10 +184,13 @@ export const homeLook = {
     chipPeriod: 6.4, chipDelay: 2.2, chipAlpha: 0.35, tickerPeriod: 7.8, tickerDelay: 0.4, tickerAlpha: 0.3,
     offerPeriod: 3.8, offerDelay: 1.4, offerAlpha: 0.3,
   },
-  /** the free-try ticket on the wheel rim: sizes and its hop cycle */
+  /** the home's main button, a ticket in the corner under the wheel's rim (owner 2026-12-15): «КРУТИТЬ» big on its glass
+   *  (16 px on the 390 phone), what the spin costs («БЕСПЛАТНО», «×3», «ЗА 20») on a small green tag hanging on its lower edge
+   *  (inside the ticket's own outline: it covers nothing more of the wheel); with nothing to spin with the word is «КУПИТЬ». Sizes and the hop cycle */
   badge: {
-    bodyW: 136, textSize: 13, textFit: 84, starSize: 34, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 90,
-    bandLen: 0.28, pivotX: 0.3, bodyH: 83, pivotY: 0.6, dimAlpha: 0.7,
+    bodyW: 158, word: { size: 17.5, sw: 3.5, depth: 2.5 }, wordY: -5, textFit: 118, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
+    bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
+    tag: { h: 26, minW: 40, padX: 9, x: 0, y: 36, turn: 0, size: 11.5, sw: 2.5, depth: 1.5 },
   },
   /** keyframes of the ticket hop (k is the 0..1 place in the cycle): times t1.., segment lengths, rotation / squash / jump values */
   hop: {
@@ -206,8 +209,8 @@ export const homeLook = {
   },
   /** the green dome in the wheel's centre: sizes, the word, the pulse and the passing shine */
   domeAnim: {
-    size: 88, wordSize: 12.5, wordSw: 2.6, wordDepth: 1.6, wordFit: 66, pulseS: 2.4, pulseAmp: 0.05,
-    shinePeriod: 3.6, shineFrom: 0.55, shineTo: 0.85, shineX: 50, shineLen: 0.3,
+    size: 118, wordSize: 16.5, wordSw: 3, wordDepth: 2, wordFit: 104, pulseS: 2.4, pulseAmp: 0.04,
+    shinePeriod: 3.6, shineFrom: 0.55, shineTo: 0.85, shineX: 66, shineLen: 0.3,
   },
   /** the two wallet capsules (tries, stars) in the game: sizes and their swing */
   walletCap: {

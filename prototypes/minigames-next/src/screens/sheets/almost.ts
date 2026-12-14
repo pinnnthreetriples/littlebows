@@ -1,6 +1,7 @@
 // «ПОЧТИ ХВАТАЕТ» (old funnel/almost.html + sheets.js almost()): opened by a tap on the star balance. «у тебя ★ N — осталось
-// чуть-чуть», then one row per offer (a video, the pack of five «ВЫГОДНО», one try): its picture, its name and price, a
-// bar of how much of the price the player has, and what is left to pay. A row the player can pay for says «ХВАТАЕТ».
+// чуть-чуть», «ДОПЛАТИТЬ» once over the right column, then one row per offer (a video, the pack of five «ВЫГОДНО», one
+// try), all of one layout: its picture, its name and price, a bar of how much of the price the player has, and one plate
+// of what is left to pay. A row the player can pay for says «ХВАТАЕТ».
 // Taps keep the old behaviour: a short row opens the invoice of the smallest top-up that covers it, a pack of tries is an
 // invoice, one try the stars cover just closes the sheet (the spin is the player's next tap).
 import { Container, Rectangle, Sprite } from "pixi.js";
@@ -89,10 +90,33 @@ export async function openAlmost(need: number): Promise<void> {
     }
   };
 
+  // what is left to pay: one plate per row, all one width
+  const P = R.pay;
+  const plate = (o: Offer, w?: number): SmallButton => {
+    const hot = !!o.hot, size = w ? { w } : { minW: P.minW };
+    return enough(o)
+      ? smallButton(tk("almost.enough"), { kind: hot ? "jelly" : "cap", size: P.ok, style: hot ? "btnGreen" : "gold", h: P.h, ...size, icon: { art: "ui_check", w: P.check } })
+      : smallButton(num(o.price - have), { kind: hot ? "jelly" : "cap", size: P.num, style: hot ? "btnGreen" : "gold", h: P.h, ...size, after: { art: "fx_star", w: P.star } });
+  };
+  const firsts = offers.map((o) => plate(o));
+  const payW = Math.max(...firsts.map((b) => b.w));
+  const plates = firsts.map((b, i) => {
+    if (b.w === payW) return b;
+    b.destroy({ children: true });
+    return plate(offers[i], payW);
+  });
+  const right = cw - R.border - P.inset;
+  if (short) {
+    const head = cap2(tk("sheets.payShort"));
+    head.position.set(B + right - payW / 2, y + A.head.h / 2);
+    s.content.addChild(head);
+    rows.push(head);
+    y += A.head.h + A.head.gap;
+  }
+
   offers.forEach((o, i) => {
     const hot = !!o.hot, fine = enough(o);
-    const h = R.content + R.pad + (hot ? R.hotTop : 0);
-    if (hot) y += R.hotMargin;
+    const h = R.content + R.pad;
     const row = new Container({ label: `offer-${o.id}` });
     row.addChild(panel(cw, h, R.border));
     if (hot) {
@@ -112,26 +136,15 @@ export async function openAlmost(need: number): Promise<void> {
         halo.alpha = R.glow.alpha * (R.glow.low + (1 - R.glow.low) * w);
       });
     }
-    const mid = R.border + (hot ? R.hotTop : 0) + R.content / 2;
+    const mid = R.border + R.content / 2;
     // the picture
     const ic = new RigIcon(o.rig, R.ic.size);
     ic.position.set(R.border + R.ic.left + R.ic.size / 2, mid);
     row.addChild(ic);
     ticks.push((t) => ic.tick(t));
-    // what is left to pay
-    const P = R.pay;
-    const btn = fine
-      ? smallButton(tk("almost.enough"), { kind: hot ? "jelly" : "cap", size: P.ok, style: hot ? "btnGreen" : "gold", h: P.h, minW: P.minW, icon: { art: "ui_check", w: P.check } })
-      : smallButton(num(o.price - have), { kind: hot ? "jelly" : "cap", size: P.num, style: hot ? "btnGreen" : "gold", h: P.h, minW: P.minW, after: { art: "fx_star", w: P.star } });
+    const btn = plates[i];
     smalls.push(btn);
-    const lab = fine ? null : cap2(tk("sheets.payShort"));
-    const payW = Math.max(btn.w, lab?.textWidth ?? 0);
-    const right = cw - R.border + P.bleed;
-    const colH = btn.h + (lab ? P.gapV + P.cap : 0);
-    const colTop = mid - colH / 2;
-    btn.position.set(right - payW / 2 - btn.w / 2, colTop + (lab ? P.cap + P.gapV : 0));
-    lab?.position.set(right - payW / 2, colTop + P.cap / 2);
-    if (lab) row.addChild(lab);
+    btn.position.set(right - payW, mid - btn.h / 2);
     row.addChild(btn);
     // the name, the price, the bar
     const left = R.border + R.ic.flow + R.gap;
@@ -151,7 +164,7 @@ export async function openAlmost(need: number): Promise<void> {
     if (hot) {
       const tag = smallButton(tk("almost.best"), { kind: "gold", size: R.tag.size, style: "btnGreen", h: R.tag.h, sheen: false });
       tag.pivot.set(0, 0);
-      tag.position.set(R.border + R.tag.x, R.border + R.tag.y);
+      tag.position.set(R.border + R.tag.x, R.tag.y);
       row.addChild(tag);
       ticks.push((t) => {
         tag.rotation = -(R.tag.turn + R.tag.tilt * Math.sin((t / R.tag.period) * Math.PI * 2)) * D2R;
@@ -160,12 +173,11 @@ export async function openAlmost(need: number): Promise<void> {
     // placed, then pressable (it keeps the scale it has)
     row.pivot.set(cw / 2, h / 2);
     row.position.set(B + cw / 2, y + h / 2);
-    if (hot) row.scale.set(R.hotScale);
     row.hitArea = new Rectangle(0, 0, cw, h);
-    pressable(row, () => void act(o), { scale: R.press * (hot ? R.hotScale : 1) });
+    pressable(row, () => void act(o), { scale: R.press });
     s.content.addChild(row);
     rows.push(row);
-    y += h + (hot ? R.hotMargin : 0);
+    y += h;
     if (i < offers.length - 1) y += A.rows.gap;
   });
 

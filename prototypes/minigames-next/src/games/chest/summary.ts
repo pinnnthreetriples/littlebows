@@ -1,4 +1,5 @@
-// The deck's end (old deck-end.js summary) on the carnival stage: the buttons leave, «ГОТОВО!» and two medals pop in —
+// The deck's end (old deck-end.js summary) on the carnival stage: the buttons leave, «ГОТОВО!» on its ribbon and two
+// medals on the podium pop in —
 // the keys the sales gave (before the room is found: «СЮРПРИЗ ТВОЙ», the key stays a surprise) and the videos that go
 // to the chat. The choice is sent to the server (choose); then the way on: back to the wheel, or (after a sale) into
 // the room. If the server cannot be reached a toast says so and a retry button appears.
@@ -12,6 +13,7 @@ import { capsule } from "../../ui/pixi/frames";
 import { label, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
+import { Ribbon } from "../../ui/pixi/ribbon";
 import { Sticker, sameSize } from "../../ui/pixi/sticker";
 import { spray, tk, type Env } from "./common";
 import type { Deck } from "./deck";
@@ -36,8 +38,11 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     const board = new Container({ label: "board" });
     board.position.set(cx, F.y);
     board.pivot.set(cx, F.y);
-    const title = new Sticker({ text: tk("deck.summary"), style: "gold", tone: { size: L.title.size, sw: L.title.sw, depth: L.title.depth }, fit: L.title.fit, letters: true, hot: true });
-    title.position.set(cx, F.y + L.title.dy * s);
+    const RB = L.ribbon, rk = RB.k * s;
+    const title = new Ribbon(tk("deck.summary"), RB.tone);
+    title.scale.set(rk);
+    title.position.set(cx - (RB.w * rk) / 2, F.y + RB.dy * s - RB.mid * rk);
+    onFrame((t) => title.update(t));
     board.addChild(title);
     const medal = (side: number, icon: "nt_key" | "fx_star" | "ic_video", iw: number, num: string, line: string, at: number): Container => {
       const c = new Container({ label: "medal" }), x = cx + side * L.medal.dx * s;

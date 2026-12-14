@@ -1,13 +1,12 @@
 // The player's taps during the turbo's cruise (carnival salute): every tap shoots an energy orb from the finger along a
 // bowed path into the button's charge (it gulps when the orb lands), the screen's edges glow with the stage and flare at a stage-up; in
-// the turbo they chase in carnival colours and a tap bursts into a small firework at the finger. Screen pixels.
+// the turbo they chase in carnival colours. Screen pixels. `edgeK` dims the edges (the night room).
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { tex } from "../../core/assets";
 import { palette } from "../../design/tokens";
 import { turboLook } from "../../design/parts/turbo";
 import { glow as glowTex } from "../../fx/textures";
-import { salvo, type Emitter } from "../../fx/particles";
 
 const P = turboLook.taps;
 const O = P.orb;
@@ -21,10 +20,8 @@ export class TapFx {
   private orbs: Orb[] = [];
   private edges: Sprite[] = [];
   private flare = { v: 0 };
-  private cores: Sprite[] = [];
-  private coreI = 0;
 
-  constructor() {
+  constructor(private edgeK = 1) {
     this.view.eventMode = "none";
     for (let i = 0; i < 4; i++) {
       const s = new Sprite(glowTex());
@@ -32,13 +29,6 @@ export class TapFx {
       s.blendMode = "add";
       s.visible = false;
       this.edges.push(s);
-    }
-    for (let i = 0; i < 4; i++) {
-      const s = new Sprite(glowTex());
-      s.anchor.set(0.5);
-      s.blendMode = "add";
-      s.visible = false;
-      this.cores.push(s);
     }
     for (let i = 0; i < O.pool; i++) {
       const c = new Container({ label: "orb" });
@@ -60,22 +50,11 @@ export class TapFx {
     }
     this.edgeView.eventMode = "none";
     this.edgeView.addChild(...this.edges);
-    this.view.addChild(...this.orbs.map((o) => o.c), ...this.cores);
+    this.view.addChild(...this.orbs.map((o) => o.c));
   }
 
-  /** a tap at `at` (screen px): an orb flies to `to` (the charge's front) and `onLand` runs when it gets there; in the
-   *  turbo the tap is a firework at the finger instead */
-  tap(at: Pt, to: Pt, stage: number, turbo: boolean, fx: Emitter, onLand: () => void): void {
-    if (turbo) {
-      const col = palette[turboLook.salute.fireworks.colors[Math.floor(Math.random() * turboLook.salute.fireworks.colors.length)]];
-      salvo(fx, at.x, at.y, P.burst.n, col);
-      const c = this.cores[this.coreI++ % this.cores.length];
-      c.visible = true;
-      c.position.set(at.x, at.y);
-      c.tint = col;
-      gsap.fromTo(c, { width: P.burst.core, height: P.burst.core, alpha: P.burst.coreAlpha }, { alpha: 0, duration: P.burst.coreOut, overwrite: true, onComplete: () => void (c.visible = false) });
-      return;
-    }
+  /** a tap at `at` (screen px): an orb flies to `to` (the charge's front) and `onLand` runs when it gets there */
+  tap(at: Pt, to: Pt, stage: number, onLand: () => void): void {
     const o = this.orbs.find((x) => !x.busy) ?? this.orbs[0];
     gsap.killTweensOf(o.p);
     o.busy = true;
@@ -126,7 +105,7 @@ export class TapFx {
     const E = P.edge;
     const pu = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * E.cycle);
     const base = !on ? 0 : turbo ? E.turbo * (1 - E.pulse + E.pulse * pu) : E.alpha[Math.min(2, stage)] * (1 - E.pulse * (1 - pu));
-    const a = base + this.flare.v;
+    const a = (base + this.flare.v) * this.edgeK;
     const step = Math.floor(t * E.cycle * 2);
     const i0 = E.thick * E.inset;
     const place = [[w / 2, i0, w * E.over, E.thick * 2], [w - i0, h / 2, E.thick * 2, h * E.over], [w / 2, h - i0, w * E.over, E.thick * 2], [i0, h / 2, E.thick * 2, h * E.over]];
@@ -145,6 +124,5 @@ export class TapFx {
   dispose(): void {
     for (const o of this.orbs) gsap.killTweensOf(o.p);
     gsap.killTweensOf(this.flare);
-    for (const c of this.cores) gsap.killTweensOf(c);
   }
 }

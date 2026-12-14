@@ -18,9 +18,10 @@ export const sheetsLook = {
     gap: { funnel: 10, home: 12 },
     dim: { funnel: 0.74, home: 0.72 },
     /** the ribbon: its pivot on the 362 × 140 holder, its top (from the panel's inside) and its size */
-    ribbon: { pivotX: 181, pivotY: 42, top: -88, scale: 0.74 },
-    /** the cross: size, the inner cross, its place from the panel's inside (right, top) */
-    close: { size: 44, inner: 22, right: -26, top: -42 },
+    ribbon: { pivotX: 181, pivotY: 42, top: -114, scale: 1 },
+    /** the cross: size, the inner cross, its place from the panel's inside (right, top): over the ribbon's right
+     *  shoulder, as in the win window */
+    close: { size: 44, inner: 22, right: -24, top: -106 },
   },
   motion: {
     /** the panel starts this far below its place (share of its height) */
@@ -61,7 +62,8 @@ export const sheetsLook = {
     sheen: { period: 5, delay: 3, alpha: 0.5 },
   },
   /** a progress bar (old .bar in the almost rows) */
-  bar: { h: 20, fillH: 14, fillInset: 3, fillGrow: 14, edge: 20, at: 0.35, duration: time.xlong3 },
+  /** fillGrow: the shortest piece of the fill, a short even capsule (owner 2026-12-15: at 10 % it was a drop) */
+  bar: { h: 20, fillH: 14, fillInset: 3, fillGrow: 26, edge: 6, at: 0.35, duration: time.xlong3 },
   /** the star mark with a beat (old .stz) */
   star: { turn: 9, lo: 0.96, hi: 1.08, period: time.loop9 },
   /** the old glint (star-glint): keyframes (share of the period, scale, turn in degrees, opacity) */
@@ -99,24 +101,29 @@ export const sheetsLook = {
   // ---- «almost enough» ----
   almost: {
     have: { h: 34, gap: 6, star: 30, num: 20 },
-    rows: { gap: 8 },
+    /** «ДОПЛАТИТЬ» once, over the column of what is left to pay (owner 2026-12-15: it stood in every row) */
+    head: { h: 12, gap: 5 },
+    rows: { gap: 10 },
     /** the video offer's price: the old demo's (the server states none) */
     demoVideo: 60,
     /** the old sheet's own demo prices of one try and the pack of five (funnel/sheets.js DEMO; signed in, both are the
      *  server's: the try price and the 5-pack, as in old) */
     demoTry1: 20, demoTry5: 90,
+    /** one layout for every row (owner 2026-12-15): the picture inside the frame, the name and the price over the bar,
+     *  one plate of what is left to pay, all the plates one width. The best offer differs by its green glass, its glow
+     *  and the «ВЫГОДНО» tag on its corner, not by its size: nothing leaves the sheet's frame */
     row: {
-      border: 12, pad: 24, content: 46, hotTop: 28, hotScale: 1.03, hotMargin: 4, press: 0.98,
+      border: 12, pad: 24, content: 46, press: 0.98,
       jelly: 6, jellyBorder: 24,
-      ic: { size: 54, left: -6, flow: 46 },
+      ic: { size: 46, left: 0, flow: 46 },
       gap: 8,
-      midH: 45, r1: 20, bar: 20, gapV: 5,
+      midH: 39, r1: 20, gapV: 5,
       /** pad: the outline around the letters of the name and of the price (the fit counts letters only) */
       name: { size: 12.5, fitMin: 272, fitOk: 300, pad: 12 },
       price: { size: 13, star: 15, gap: 2 },
-      pay: { minW: 62, h: 34, bleed: 2, cap: 12, gapV: 3, num: 15, star: 17, ok: 11, check: 14 },
-      tag: { x: 4, y: 2, h: 22, size: 9.5, turn: 6, tilt: 2, period: time.loop6 },
-      glow: { inset: 14, alpha: 0.9, low: 0.35, period: time.loop2 },
+      pay: { minW: 68, h: 34, inset: 0, num: 15, star: 17, ok: 11, check: 14 },
+      tag: { x: -2, y: -9, h: 22, size: 9.5, turn: 5, tilt: 2, period: time.loop6 },
+      glow: { inset: 8, alpha: 0.9, low: 0.35, period: time.loop2 },
     },
   },
 
@@ -128,7 +135,8 @@ export const sheetsLook = {
      *  tag's middle and y from its top, as shares of its width and height */
     glints: [{ size: 22, x: -0.36, y: 0.16, lag: 0 }, { size: 18, x: 0.38, y: 0.5, lag: -1.1 }, { size: 16, x: -0.28, y: 0.88, lag: -1.9 }],
     cap: { h: 46, pad: 6, gap: 8, watch: { size: 36, btn: 14.4, btnY: -20.4, btnHop: 1.5, hand: 4.8, handY: 2.4, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12, flameAnchor: 0.9 }, time: { size: 19, sw: 3.5, depth: 3, minW: 118 }, flame: 26, flicker: { lo: 0.92, hi: 1.06, turn: 3, period: time.long3 } },
-    cta: { ...cta.wide, top: -2, bottom: -6 },
+    /** fit: «КУПИТЬ ВИДЕО» is not squeezed under 0.8 of its size (owner 2026-12-15) */
+    cta: { ...cta.wide, fit: 0.72, top: -2, bottom: -6 },
     defaultPct: 50,
   },
 

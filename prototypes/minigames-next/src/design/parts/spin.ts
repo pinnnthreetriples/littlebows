@@ -33,7 +33,6 @@ export const spinLook = {
     punch: { to: -0.035, duration: 0.13, ease: ease.inStrong, back: { duration: 0.12, ease: "power4.out" } },
     shake: { from: 1.35, to: 0.2, duration: 0.6, ease: ease.out },
     heat: { duration: 0.25 },
-    warp: { duration: 0.3 },
   },
   frame: {
     /** heat follows energy above the first stage: gain, speed */
@@ -60,7 +59,6 @@ export const spinLook = {
   cruiseStart: { from: 2.5, duration: time.xlong2, ease: ease.in },
   settle: {
     heat: { duration: 1.1, ease: ease.out },
-    warp: { duration: time.xlong3, ease: ease.out },
     shake: { duration: time.xlong2, ease: ease.out },
   },
   decay: {

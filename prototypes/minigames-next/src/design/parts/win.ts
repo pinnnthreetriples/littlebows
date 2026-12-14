@@ -10,6 +10,9 @@ export const winLook = {
     /** the prize's place on the 390 x 700 stage */
     cx: 195,
     hy: 226,
+    /** short windows stand this much lower, towards the middle (owner 2026-12-15: 150–200 px of nothing between the words
+     *  and the button; the miss's box lay on the ribbon): the prize, its light and its rows; the ribbon and the button stay */
+    drop: { ticket: 44, stars: 44, miss: 70 },
     /** the dark room covers this much (px, from -extent/2... as the old rect) and its alpha */
     darkFrom: -2000,
     darkSize: 4000,
@@ -27,14 +30,16 @@ export const winLook = {
     lineH: 28,
     missH: 64,
     /** the miss (old .k-empty on the 390 × 700 stage): the divider, the line (15.5 px) and the button's centre */
-    miss: { ornY: 421, lineY: 448, size: 15.5, buttonY: 648 },
+    miss: { ornY: 480, lineY: 507, size: 15.5, buttonY: 648 },
     afterLines: 12,
     valueFit: 320,
     nameFit: 330,
     missWrap: 330,
     /** y: every window's main button stands at the same height (old .wb: the column grows down to it), lower only when
      *  the lines run longer */
-    button: { w: 198, fit: 142, y: 648 },
+    /** one button and one letter size in every win window (owner 2026-12-15: «КРУТИТЬ ЕЩЁ» was 14 px next to
+     *  «ОТКРЫТЬ» at 21.5): wide enough for the longest word at `tone.size` */
+    button: { w: 250, fit: 184, y: 648, tone: { size: 18, sw: 3.5, depth: 3 } },
     costDy: 12,
     close: { inset: 10, half: 24, top: 12, base: 48, cross: 22, hit: 48 },
     /** «already on the balance»: drawn smooth (a canvas, not a jagged Graphics), the check and the words centred with
@@ -46,6 +51,9 @@ export const winLook = {
     total: { gap: 6, icon: 24, num: { size: 22, sw: 3.5, depth: 2.5 } },
     /** the hero's drop-in start and floor for a miss */
     missStart: { y: -120, s: 1.25, bounceY: 70 },
+    /** the jackpot's dark pool under «+100 ЗВЁЗД» and «Всего звёзд» (owner 2026-12-15: gold letters on gold light did not
+     *  read): its centre, size, tone and strength; it lies over the rays and under the prize */
+    shade: { y: 432, w: 560, h: 330, tint: "ink6", alpha: 0.82 },
     fountainDy: 20,
     confettiY: 330,
     puffDy: 70,
@@ -218,6 +226,7 @@ export const winLook = {
   draw: {
     WinWindow: {
       k1: 0.6, // private A = { rays: 0, raysS: 0.6, flash: 0, charge: 0, dark: 0 };
+      jackpot: 3, // the tier whose window gets the dark pool under its words
     },
     update: {
       k1: 0.01, // this.core.visible = A.charge > 0.01;

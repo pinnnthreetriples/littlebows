@@ -20,7 +20,7 @@ import { Bubble } from "../../ui/pixi/bubble";
 import { Frame } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
-import { Sticker } from "../../ui/pixi/sticker";
+import { Sticker, sameSize } from "../../ui/pixi/sticker";
 import { spray, tk, type Env } from "./common";
 import { CARD_W, VideoCard } from "./card";
 import { keepInEnvelope } from "./envelope";
@@ -195,6 +195,8 @@ export class Deck {
       s: new LampButton(tk("deck.sell"), C.w, { choice: { glass: "violet", icon: this.found ? "nt_key" : "fx_star", iconSize: this.found ? "key" : "star", sub }, onTap: () => this.env.run(() => this.tapSide("s")) }),
       g: new LampButton(tk("deck.keep"), C.w, { choice: { glass: "blue", icon: "ic_video", iconSize: "video", sub: tk("deck.toChat") }, onTap: () => this.env.run(() => this.tapSide("g")) }),
     };
+    // one row, one size of letters
+    sameSize([this.choice.s.word, this.choice.g.word]);
     (["s", "g"] as const).forEach((k, i) => {
       const b = this.choice[k];
       b.position.set(this.geo.cx + (k === "s" ? -C.dx : C.dx), y);

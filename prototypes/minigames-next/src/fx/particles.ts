@@ -148,17 +148,16 @@ export function puff(e: Emitter, x: number, y: number, n = 10): void {
   }
 }
 
-/** A confetti cannon at (x, y) shooting along `angle` (rad): ribbons that flip and sway, a star every few. */
+/** A confetti cannon at (x, y) shooting along `angle` (rad): ribbons that flip and sway. */
 export function cannon(e: Emitter, x: number, y: number, angle: number, n: number, power = 1): void {
   const C = F.cannon;
   const arts: ArtName[] = ["c0", "c1", "c2", "c3", "c4", "c5"] as ArtName[];
   for (let i = 0, m = many(n); i < m; i++) {
     const a = angle + rnd(-C.spread, C.spread), v = rnd(C.vMin, C.vMax) * power;
-    const star = i % C.starEvery === C.starEvery - 1;
     e.add({
-      art: star ? "fx_star" : arts[i % arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag,
-      size: star ? C.starSize : rnd(C.sizeMin, C.sizeMax) * 0.5, life: C.life, fade: C.fade, vf: star ? 0 : rnd(C.flipMin, C.flipMax), flipY: true,
-      sway: star ? 0 : rnd(C.swayMin, C.swayMax), delay: Math.random() * C.delayMax,
+      art: arts[i % arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag,
+      size: rnd(C.sizeMin, C.sizeMax) * 0.5, life: C.life, fade: C.fade, vf: rnd(C.flipMin, C.flipMax), flipY: true,
+      sway: rnd(C.swayMin, C.swayMax), delay: Math.random() * C.delayMax,
     });
   }
 }

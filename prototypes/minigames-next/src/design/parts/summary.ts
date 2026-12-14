@@ -1,5 +1,6 @@
-// The deck's end summary on the carnival stage (owner's approved mock-up, 2026-12-14): «ГОТОВО!», two medals — the
-// keys the sales gave and the videos that go to the chat — then the way on. Motion and layout (design system; every
+// The deck's end summary on the carnival stage (owner's approved mock-up, 2026-12-14; filled out 2026-12-15): «ГОТОВО!»
+// on the design system's ribbon, two big medals standing on the podium — the keys the sales gave and the videos that go
+// to the chat — their numbers and lines under the podium, then the way on. Motion and layout (design system; every
 // value of its look lives here). Positions from the deck's card centre (scaled with its zone); seconds from the start.
 
 export const summaryLook = {
@@ -17,11 +18,14 @@ export const summaryLook = {
     buttonDelay: 0.5,
   },
   layout: {
-    title: { size: 26, sw: 4, depth: 3, fit: 300, dy: -175 },
-    /** the two medals: centre x (∓), centre y; the icon on each; the number and the line under them */
-    medal: { dx: 79, dy: -89.5, w: 96, key: 72, video: 68, star: 60 },
-    num: { size: 22, sw: 3.5, depth: 3, dy: -21.5 },
-    line: { size: 11, sw: 2.5, depth: 2, fit: 136, dy: 2.5 },
+    /** «ГОТОВО!» on the red ribbon: its 362 box at `k` of the zone's scale, the words `mid` down the box, their centre
+     *  `dy` from the card's centre (between the plaque and the medals) */
+    ribbon: { tone: "legend", w: 362, k: 0.9, mid: 52, dy: -122 },
+    /** the two medals: centre x (∓), centre y (they stand on the podium: its top is 118.5 under the card's centre); the
+     *  icon on each; the number and the line under the podium */
+    medal: { dx: 84, dy: 58, w: 140, key: 104, video: 98, star: 88 },
+    num: { size: 24, sw: 3.5, depth: 3, dy: 198 },
+    line: { size: 12, sw: 2.5, depth: 2, fit: 156, dy: 225 },
     toast: { w: 300, h: 44 },
     retry: { w: 200, y: 62 },
     /** the way on: one button, or two side by side (duoW each, their centres duoDx off the middle) */

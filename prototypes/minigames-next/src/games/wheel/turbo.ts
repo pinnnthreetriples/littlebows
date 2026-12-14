@@ -3,9 +3,13 @@
 // races over the glass. On the 18th tap: the button squashes deep (anticipation), a bolt of energy flies from its
 // medallion into the wheel's heart, and the hit: a flash, two shock rings, warm light over the screen, the wheel springs,
 // confetti cannons fire from the bottom corners, fireworks burst over the wheel, ТУРБО! slams in on its winged plaque
-// and flies into the button, which then counts the turbo down. While it runs: cannon salvos, fireworks, big stars,
-// sparks flying off the rim along its turn, a sun of rays behind the wheel, speed lines. When the turbo is over it cools:
-// the button sinks away, the cannons go, one thin ring leaves the wheel's heart.
+// over the wheel's crown and flies into the button, which says ТУРБО! from then on (the word is on the screen once) and
+// counts the turbo down. While it runs, three kinds of particles and no more (owner 2026-12-15): the cannons' ribbons up
+// the sides, fireworks behind the wheel at the top, sparks off the rim; a sun of rays behind the wheel. The button is
+// drawn over all of this light (the scene puts `meter` on top), so its word reads in every frame. When the turbo is
+// over it cools: the button sinks away, the cannons go, one thin ring leaves the wheel's heart.
+// `night` (the secret room): the flash, the sun, the sweep, the edges and the hot light are dimmer and in the night's
+// tone (turboLook.night), so the night wheel never burns out to white.
 // It only draws what WheelState says; spin.ts decides. The salute around the wheel needs `place()` every frame (the
 // home's game); a scene that does not call it gets the button, the word, the rings and the sparks.
 import gsap from "gsap";
@@ -41,7 +45,7 @@ export class TurboFx {
   readonly meter = new Container({ label: "meter" });
   /** hot streaks over the glass: add it inside the wheel's root (wheel units) */
   readonly streaks = new Graphics();
-  /** speed lines, tap rings, the cannons, the flashes, the big stars: screen pixels, on top */
+  /** tap rings, the cannons, the flashes: screen pixels, over the wheel and under the button */
   readonly screen = new Container({ label: "turboScreen" });
   /** behind the wheel: the sun of rays and the fireworks (screen pixels); a scene that wants them adds it under its wheel */
   readonly back = new Container({ label: "turboBack" });
@@ -53,7 +57,6 @@ export class TurboFx {
   onHit: (() => void) | null = null;
   onCool: (() => void) | null = null;
   private bar: TurboButton;
-  private lines = new Graphics();
   private rings: { s: Sprite; a: number; v: number; k: number }[] = [];
   private word = new Container({ label: "turboWord" });
   private wordText: Sticker;
@@ -71,7 +74,6 @@ export class TurboFx {
   private backFx = new Emitter(true);
   private cores: Sprite[] = [];
   private cannons: Cannon[] = [];
-  private stars: { s: Sprite; t0: number }[] = [];
   private flashC = new Sprite(glowTex());
   private flashS = new Sprite(glowTex());
   private bolt = new Container({ label: "energyBolt" });
@@ -80,7 +82,7 @@ export class TurboFx {
   private nextFw = 0;
   private sparkAcc = 0;
   private fxE: Emitter | null = null;
-  private taps = new TapFx();
+  private taps: TapFx;
   private sweep = new Sprite(glowTex());
   private free: gsap.core.Tween | null = null;
   /** every tween and delayed call of one spin's turbo (made in its methods or their callbacks): killed together when
@@ -88,7 +90,8 @@ export class TurboFx {
   private ctx = gsap.context(() => {});
   private stopWarm: () => void;
 
-  constructor() {
+  constructor(private night = false) {
+    this.taps = new TapFx(night ? T.night.edge : 1);
     this.bar = new TurboButton(tr(WORDS[0]), W, T.meter.word.tone);
     // the button's other words are drawn ahead, one a frame, so no change of its word draws in the frame it shows
     const ahead = ([...WORDS.slice(1), "wheel.turbo", "wheel.luck"] as const).map((k) => tr(k));
@@ -101,7 +104,6 @@ export class TurboFx {
     this.meter.alpha = 0;
     this.meter.visible = false;
     this.streaks.blendMode = "add";
-    this.lines.blendMode = "add";
     // the big word on its winged plaque
     const WD = SA.word;
     const plate = new Sprite(tex(WD.plate.art));
@@ -121,7 +123,7 @@ export class TurboFx {
     this.word.addChild(...this.wings, plate, this.wordText);
     this.word.visible = false;
     // the salute's pieces
-    this.corona = new Sprite(raysTex("turboCorona", SA.corona.color, 1));
+    this.corona = new Sprite(night ? raysTex("turboCoronaNight", T.night.corona.color, 1) : raysTex("turboCorona", SA.corona.color, 1));
     this.corona.anchor.set(0.5);
     this.corona.blendMode = "add";
     this.corona.width = this.corona.height = SA.corona.size;
@@ -150,18 +152,11 @@ export class TurboFx {
       c.visible = false;
       this.cannons.push({ c, body, flash, side, recoil: { v: 0 } });
     }
-    for (let i = 0; i < SA.stars.count; i++) {
-      const s = new Sprite(tex("fx_star"));
-      s.anchor.set(0.5);
-      s.blendMode = "add";
-      s.visible = false;
-      this.stars.push({ s, t0: (i / SA.stars.count) * SA.stars.period });
-    }
     for (const s of [this.flashC, this.flashS]) {
       s.anchor.set(0.5);
       s.blendMode = "add";
       s.visible = false;
-      s.tint = palette[SA.flash.tint];
+      s.tint = palette[night ? T.night.flash.tint : SA.flash.tint];
     }
     const bg = new Sprite(glowTex());
     bg.anchor.set(0.5);
@@ -177,7 +172,7 @@ export class TurboFx {
     this.sweep.anchor.set(0.5);
     this.sweep.blendMode = "add";
     this.sweep.visible = false;
-    this.screen.addChild(this.taps.view, this.lines, this.sweep, ...this.cannons.map((c) => c.c), this.flashS, this.flashC, this.bolt, ...this.stars.map((s) => s.s));
+    this.screen.addChild(this.taps.view, this.sweep, ...this.cannons.map((c) => c.c), this.flashS, this.flashC, this.bolt);
     this.screen.eventMode = "none";
   }
 
@@ -264,9 +259,10 @@ export class TurboFx {
   tap(x: number, y: number, stage: number, fx: Emitter): void {
     this.ctx.add(() => {
       this.ring(x, y, T.tap.ring.k, T.tap.ring.v);
-      sparks(fx, x, y, T.tap.sparks.count + T.tap.sparks.countPerStage * stage, T.tap.sparks.size + T.tap.sparks.sizePerStage * stage);
-      this.taps.tap({ x, y }, this.bar.frontAt(), stage, this.on, fx, () => this.bar.gulp());
+      // in the turbo a tap is only its ring: the salute is the show
       if (this.on) return;
+      sparks(fx, x, y, T.tap.sparks.count + T.tap.sparks.countPerStage * stage, T.tap.sparks.size + T.tap.sparks.sizePerStage * stage);
+      this.taps.tap({ x, y }, this.bar.frontAt(), stage, () => this.bar.gulp());
       if (!this.almostDone && this.S && this.S.energy >= T.button.almost.at && this.S.energy < 1) {
         this.almostDone = true;
         this.bar.almost();
@@ -283,8 +279,6 @@ export class TurboFx {
       this.on = true;
       this.turboT = 0;
       this.bar.fire();
-      // the charge is full: the button says ТУРБО! at once
-      slam(this.bar.say(tr("wheel.turbo")));
       const at = this.at;
       const tl = gsap.timeline();
       // the energy flies from the medallion into the wheel's heart
@@ -307,15 +301,15 @@ export class TurboFx {
         this.ring(cx, cy, SA.rings[0][0], SA.rings[0][1]);
         gsap.delayedCall(SA.ringLag, () => this.ring(cx, cy, SA.rings[1][0], SA.rings[1][1]));
         sparks(fx, cx, cy, T.burst.sparks.count, T.burst.sparks.size);
-        const F = SA.flash;
+        const F = SA.flash, FA = this.night ? T.night.flash : F;
         this.flashC.visible = true;
         this.flashC.position.set(cx, cy);
-        gsap.fromTo(this.flashC, { width: F.from, height: F.from, alpha: F.alpha }, { width: F.to, height: F.to, alpha: 0, duration: F.duration, ease: F.ease, onComplete: () => void (this.flashC.visible = false) });
+        gsap.fromTo(this.flashC, { width: F.from, height: F.from, alpha: FA.alpha }, { width: F.to, height: F.to, alpha: 0, duration: F.duration, ease: F.ease, onComplete: () => void (this.flashC.visible = false) });
         if (at) {
           this.flashS.visible = true;
           this.flashS.position.set(at.w / 2, at.h / 2);
           this.flashS.width = this.flashS.height = Math.max(at.w, at.h) * 2;
-          gsap.fromTo(this.flashS, { alpha: F.screen }, { alpha: 0, duration: F.screenOut, onComplete: () => void (this.flashS.visible = false) });
+          gsap.fromTo(this.flashS, { alpha: FA.screen }, { alpha: 0, duration: F.screenOut, onComplete: () => void (this.flashS.visible = false) });
           this.startMode(front);
         } else confetti(front, screenW, cy - T.burst.confetti.above, T.burst.confetti.count);
       }, [], SA.hitAt);
@@ -344,6 +338,9 @@ export class TurboFx {
           gsap.to(w.scale, { x: WD.flyK, y: WD.flyK, duration: WD.fly.duration, ease: WD.fly.ease, onComplete: () => {
             w.visible = false;
             this.wingT = -1;
+            // the plaque's word lands in the button: only now the button says ТУРБО! (one ТУРБО! on the screen at a time)
+            if (!this.on) return;
+            slam(this.bar.say(tr("wheel.turbo")));
             this.bar.tap();
           } });
         });
@@ -358,7 +355,7 @@ export class TurboFx {
     s.rotation = SW.tilt;
     s.width = SW.h;
     s.height = Math.hypot(w, h);
-    s.alpha = SW.alpha;
+    s.alpha = this.night ? T.night.sweep : SW.alpha;
     gsap.fromTo(s, { x: -SW.h, y: h / 2 }, { x: w + SW.h, duration: SW.duration, ease: SW.ease, delay: SW.at, overwrite: true, onComplete: () => void (s.visible = false) });
   }
 
@@ -441,8 +438,8 @@ export class TurboFx {
     this.rings.push({ s, a: 0, v, k });
   }
 
-  /** every frame: t seconds, dt ms; cx, cy the screen centre for the speed lines */
-  update(S: WheelState, t: number, dt: number, cx: number, cy: number, scr: number): void {
+  /** every frame: t seconds, dt ms; w, h the screen (for a scene that does not place the salute) */
+  update(S: WheelState, t: number, dt: number, w: number, h: number): void {
     this.ctx.add(() => {
       this.S = S;
       const d = dt / 1000;
@@ -461,7 +458,7 @@ export class TurboFx {
         this.wings[1].rotation = -a;
       }
       this.saluteFrame(S, t, d);
-      this.taps.update(t, this.at?.w ?? cx * 2, this.at?.h ?? cy * 2, S.stage, this.on, this.meter.visible && S.spinning);
+      this.taps.update(t, this.at?.w ?? w, this.at?.h ?? h, S.stage, this.on, this.meter.visible && S.spinning);
       // tap rings
       for (let i = this.rings.length - 1; i >= 0; i--) {
         const r = this.rings[i];
@@ -474,36 +471,22 @@ export class TurboFx {
         r.s.width = r.s.height = (T.rings.base + r.a * T.rings.grow) * r.k * T.rings.half;
         r.s.alpha = (1 - r.a) * T.rings.alpha;
       }
-      // heat: 28 arcs of hot light racing over the glass (wheel units)
+      // heat: arcs of hot light racing over the glass (wheel units)
       const g = this.streaks;
       g.clear();
       if (S.heat > LK.update.k1) {
-        const K = T.streaks;
+        const K = T.streaks, colors = this.night ? T.night.streaks.colors : K.colors, alpha = this.night ? T.night.streaks.alpha : K.alpha;
         for (let k = 0; k < K.count; k++) {
           const r = K.r0 + ((k * K.rPrime) % K.rSpan);
           const a0 = S.theta * (K.speedBase + (k % 3) * K.speedStep) + K.drift * t + k * K.golden;
           const len2 = K.len + (k % 4) * K.lenStep;
-          g.arc(0, 0, r, a0, a0 + len2).stroke({ color: palette[K.colors[k % K.colors.length]], width: K.width + (k % 3) * K.widthStep, alpha: K.alpha * S.heat, cap: "round" });
-        }
-      }
-      // warp: speed lines out of the screen centre, kept to the edges
-      const L = this.lines;
-      L.clear();
-      if (S.warp > LK.update.k2) {
-        const K = T.warp;
-        for (let k = 0; k < K.count; k++) {
-          const ph = (t * K.speed + k * K.phase) % 1;
-          const a = k * K.golden;
-          const r0 = (K.r0 + ph * ph * K.r0Reach) * scr, len2 = (K.len + K.lenReach * ph) * scr;
-          const c = Math.cos(a), s = Math.sin(a);
-          L.moveTo(cx + c * r0, cy + s * r0).lineTo(cx + c * (r0 + len2), cy + s * (r0 + len2))
-            .stroke({ color: palette[K.colors[k % K.colors.length]], width: (K.width + (k % 4) * K.widthStep) * scr, alpha: S.warp * Math.sin(Math.PI * ph) * K.alpha });
+          g.arc(0, 0, r, a0, a0 + len2).stroke({ color: palette[colors[k % colors.length]], width: K.width + (k % 3) * K.widthStep, alpha: alpha * S.heat, cap: "round" });
         }
       }
     });
   }
 
-  /** the salute while the turbo runs: cannon salvos, fireworks, stars, sparks off the rim, the corona */
+  /** the salute while the turbo runs: cannon salvos, fireworks, sparks off the rim, the corona */
   private saluteFrame(S: WheelState, t: number, d: number): void {
     this.backFx.step(d * 1000);
     const at = this.at, ma = this.mode.a;
@@ -517,19 +500,7 @@ export class TurboFx {
     if (this.corona.visible) {
       this.corona.position.set(at.x, at.y);
       this.corona.rotation = t * SA.corona.spin;
-      this.corona.alpha = ma * SA.corona.alpha * (1 - SA.corona.pulse + SA.corona.pulse * Math.sin(t * SA.corona.pulseSpeed));
-    }
-    // big stars twinkling around
-    const ST = SA.stars;
-    for (const st of this.stars) {
-      st.s.visible = ma > 0;
-      if (!st.s.visible) continue;
-      const u = ((t + st.t0) % ST.period) / ST.period;
-      if (u < d / ST.period || !st.s.x) st.s.position.set(at.w * rnd(ST.area.x0, ST.area.x1), at.h * rnd(ST.area.y0, ST.area.y1));
-      const k = Math.sin(Math.PI * u);
-      st.s.width = st.s.height = (ST.size + ST.sizeSpan * k) * k;
-      st.s.rotation = u * Math.PI;
-      st.s.alpha = ma * k;
+      this.corona.alpha = ma * (this.night ? T.night.corona.alpha : SA.corona.alpha) * (1 - SA.corona.pulse + SA.corona.pulse * Math.sin(t * SA.corona.pulseSpeed));
     }
     if (!this.on || this.turboT < SA.hitAt) return;
     // the cannons fire one side after the other; fireworks now and then
@@ -556,7 +527,7 @@ export class TurboFx {
       const x = at.x + Math.cos(a) * at.r, y = at.y + Math.sin(a) * at.r;
       if (x < 0 || x > at.w || y < 0 || y > at.h) continue;
       const v = rnd(TG.speed, TG.speed + TG.speedSpan), ta = a + Math.PI / 2 + rnd(-TG.spread, TG.spread);
-      fx.add({ art: Math.random() < 0.5 ? "fx_glint" : "fx_star", x, y, vx: Math.cos(ta) * v + Math.cos(a) * TG.radial, vy: Math.sin(ta) * v + Math.sin(a) * TG.radial, g: TG.g, size: rnd(TG.size, TG.size + TG.sizeSpan), life: TG.life });
+      fx.add({ art: "fx_glint", x, y, vx: Math.cos(ta) * v + Math.cos(a) * TG.radial, vy: Math.sin(ta) * v + Math.sin(a) * TG.radial, g: TG.g, size: rnd(TG.size, TG.size + TG.sizeSpan), life: TG.life });
     }
   }
 

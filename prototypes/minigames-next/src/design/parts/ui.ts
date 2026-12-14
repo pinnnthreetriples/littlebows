@@ -119,12 +119,12 @@ export const uiLook = {
       /** the glass inside the frame: left, top, width, height */
       glass: { violet: [0.0587, 0.1141, 0.8777, 0.7907], blue: [0.0593, 0.1152, 0.8765, 0.7885] },
       /** the medal: left, top, width; the icon on it: its width (key / video) */
-      medal: { x: 0.0806, y: 0.26, w: 0.269 },
-      icon: { key: 0.2366, video: 0.183, star: 0.2 },
-      /** the word and the line under it: centre x, centre y; the box they shrink to fit */
-      word: { x: 0.145, y: -0.096, size: 15, sw: 3, depth: 2 },
-      sub: { x: 0.145, y: 0.101, size: 10.5, sw: 2.5, depth: 2 },
-      fit: 0.516,
+      medal: { x: 0.085, y: 0.235, w: 0.16 },
+      icon: { key: 0.14, video: 0.109, star: 0.119 },
+      /** the word beside the medal and the line under both, across the glass (owner 2026-12-15: the buttons keep the
+       *  grid's margins, both words one size, the line never under 11 px): centre x, centre y, the width each fits */
+      word: { x: 0.1, y: -0.12, size: 15, sw: 3, depth: 2, fit: 0.58 },
+      sub: { x: 0, y: 0.2, size: 11, sw: 2.5, depth: 2, fit: 0.76 },
       /** bulb size = socket × k, at least min (px) */
       lampK: 1.25, lampMin: 9,
       /** the sockets of bt_choice_frame (measured): [x, y, size] as shares of the width/height/width */
@@ -148,13 +148,15 @@ export const uiLook = {
   },
   /** the hint bubble (the deck's «ПРОДАЙ ВИДЕО — ПОЛУЧИШЬ КЛЮЧ»): a capsule with an icon, two lines and a tail under it */
   bubble: {
-    h: 56, padL: 10, padR: 20, gap: 8, icon: 48,
+    /** padR: the words end well inside the gold rim (owner 2026-12-15: the last letter stood on it) */
+    h: 56, padL: 10, padR: 34, gap: 2, icon: 38,
     /** never wider than this: a longer line shrinks */
     maxW: 370,
     l1: { size: 11.5, sw: 3, depth: 2, y: -7.5 },
     l2: { size: 10, sw: 2.5, depth: 2, y: 8 },
-    /** the tail: width, height, its colour; it stays this far inside the capsule's round ends */
-    tail: { w: 18, h: 12, color: "gold6", margin: 30 },
+    /** the tail: width, height, its colour; it stays this far inside the capsule's round ends; it starts `up` px inside
+     *  the capsule's gold rim and lies over it, so it never hangs apart from the plate */
+    tail: { w: 22, h: 10, color: "gold6", margin: 30, up: 4 },
   },
   /** the one back button (ui/pixi/back.ts): the arrow's size and the finger's hit box */
   back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 } },
@@ -175,7 +177,10 @@ export const uiLook = {
     /** the tail picture's drawn width */
     tailW: 86,
     /** the title's arc: parabola a, b, c; centre x; widest title (px) */
-    face: { a: 0.00148, b: -0.527, c: 83, cx: 181, max: 192 },
+    face: { a: 0.00148, b: -0.527, c: 83, cx: 181, max: 252 },
+    /** the title's letters (owner 2026-12-15: a ribbon's word is big): every ribbon writes at this size, so the rarity
+     *  words are one size; only a longer word shrinks, to the face's width (the red face is 269 of the band's 330) */
+    title: { size: 20, track: 0.6 },
     /** the title's height on the band (share of it: the middle of the red face, measured on rb_band 2026-12-14), how much
      *  of the arc's height and tilt the letters follow (they ride the face, so the ends stay in the middle too) */
     titleY: 0.31, arcY: 0.9, arcRot: 0.45,

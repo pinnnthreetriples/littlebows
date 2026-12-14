@@ -41,8 +41,8 @@ export class Bubble extends Container {
     this.l1.position.set(tx, B.h / 2 + B.l1.y);
     this.l2.position.set(tx, B.h / 2 + B.l2.y);
     const T = B.tail, ax = Math.max(x0 + T.margin, Math.min(-x0 - T.margin, this.aim));
-    this.tail.clear().moveTo(ax - T.w / 2, B.h).lineTo(ax + T.w / 2, B.h).lineTo(ax, B.h + T.h).closePath().fill({ color: palette[T.color] });
+    this.tail.clear().moveTo(ax - T.w / 2, B.h - T.up).lineTo(ax + T.w / 2, B.h - T.up).lineTo(ax, B.h + T.h).closePath().fill({ color: palette[T.color] });
     this.removeChildren();
-    this.addChild(this.tail, this.cap, this.icon, this.l1, this.l2);
+    this.addChild(this.cap, this.tail, this.icon, this.l1, this.l2);
   }
 }

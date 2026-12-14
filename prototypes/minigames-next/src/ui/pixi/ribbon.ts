@@ -25,7 +25,8 @@ export class Ribbon extends Container {
   tailK = 1;
   starK = 1;
 
-  constructor(text: string, public tone: RibbonTone = "legend") {
+  /** `size`: the letters' own size where a screen keeps its old one (the profile); else the ribbon's (`uiLook.ribbon.title`) */
+  constructor(text: string, public tone: RibbonTone = "legend", size: number = RB.title.size) {
     super({ label: "ribbon" });
     const T = ribbonTone[tone];
     for (const [name, dir] of [[T.tailL, -1], [T.tailR, 1]] as const) {
@@ -52,7 +53,7 @@ export class Ribbon extends Container {
       gl.blendMode = "add";
       this.glints.push(gl);
     }
-    this.title = new Sticker({ text, style: "title", tone: { stroke: T.stroke, under: T.under }, fit: FACE.max, letters: true, hot: true });
+    this.title = new Sticker({ text, style: "title", tone: { stroke: T.stroke, under: T.under, size, track: RB.title.track }, fit: FACE.max, letters: true, hot: true });
     this.addChild(...this.tails, this.band, ...this.stars, this.title, ...this.starGlow, ...this.glints);
     this.layoutTitle();
   }

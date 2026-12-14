@@ -16,7 +16,7 @@ export const profileLook = {
       pop: { rot: -90 },
     },
     /** the ribbon "ПРОФИЛЬ": box width, scale, top (page y) */
-    ribbon: { w: 362, scale: 0.8, top: -6 },
+    ribbon: { w: 362, scale: 0.8, top: -6, size: 26 },
     /** the cards one under another, `gap` apart (the spacing scale), from the wallet's top */
     gap: space[3],
     /** the wallet: one card (owner 2026-12-14: the two cards and the lamp button were too loud). On top the player

@@ -184,10 +184,10 @@ export class LampButton extends Container {
     star.blendMode = "add";
     star.position.set(w * CH.star.x, h * CH.star.y);
     const W = CH.word, S = CH.sub;
-    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * CH.fit, letters: true, hot: true } as const;
+    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * W.fit, letters: true, hot: true } as const;
     const word = new Sticker({ text, ...wordOpts });
     word.position.set(w * W.x, h * W.y);
-    this.sub = new Sticker({ text: o.sub, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * CH.fit, letters: false });
+    this.sub = new Sticker({ text: o.sub, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * S.fit, letters: false });
     this.sub.position.set(w * S.x, h * S.y);
     this.addChild(fr, glass, ...this.lampsOff, band, fl, ...this.lampsOn, star, medal, icon, word, this.sub);
     return [glass, band, star, word, wordOpts];

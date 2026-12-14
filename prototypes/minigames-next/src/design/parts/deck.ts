@@ -62,8 +62,9 @@ export const deckLook = {
     keys: { x: 67, y: 214, w: 116, h: 42, key: 52, keyX: 34, num: 18, numX: 84, sw: 3, depth: 2 },
     /** the hint bubble: its top from the bottom; the tail points at this x (the sell button) */
     hint: { bottom: 232, aim: -96 },
-    /** the two choice buttons: width, centre x (∓), centre from the bottom */
-    choice: { w: 186, dx: 96, bottom: 94 },
+    /** the two choice buttons on the grid (margins 16, gutter 12 on the 390 phone): width, centre x (∓), centre from the
+     *  bottom */
+    choice: { w: 173, dx: 92.5, bottom: 94 },
     /** the hand that shows the swipe until the first touch (from the card's centre) */
     hand: { size: 55, dx: 22, dy: 38 },
     /** the envelope: width, its top from the card's centre; the seal's width */

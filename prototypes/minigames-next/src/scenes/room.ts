@@ -68,7 +68,9 @@ class Room implements Scene {
   private keysN!: ValueChip;
   private starsN!: ValueChip;
   private title!: Ribbon;
-  private turbo = new TurboFx();
+  private turbo = new TurboFx(true);
+  /** the turbo button over all of the turbo's light and particles (as in the game) */
+  private turboTop = new Container({ label: "turboTop" });
   private grab!: Grab;
   private grabPad = new Container({ label: "grabPad" });
   private swipeHint!: SwipeHint;
@@ -143,7 +145,9 @@ class Room implements Scene {
     // the title; the wheel is spun by a throw of the rim, as the game's wheel (the swipe hint shows how)
     const B = R.bottom;
     this.title = new Ribbon(tr("room.title"), B.ribbon.tone);
-    this.ui.addChild(this.grabPad, this.title, this.turbo.meter, this.tapHint, this.backBtn, this.hud);
+    this.ui.addChild(this.grabPad, this.title, this.tapHint, this.backBtn, this.hud);
+    this.turboTop.addChild(this.turbo.meter);
+    this.turboTop.eventMode = "none";
     // the turbo's salute as in the game: its sun of rays and fireworks behind the wheel, the screen's edges under the UI
     this.burstGlow.texture = haloNight();
     this.burstGlow.anchor.set(0.5);
@@ -159,7 +163,7 @@ class Room implements Scene {
     this.vig.texture = vignette();
     this.vig.anchor.set(0.5);
     this.vig.alpha = 0;
-    this.root.addChild(this.sky, this.clouds[0], this.burst, this.turbo.back, this.wheel.root, this.clouds[1], this.clouds[2], this.vig, this.turbo.edges, this.ui, this.turbo.screen, this.fx, this.front, this.winLayer);
+    this.root.addChild(this.sky, this.clouds[0], this.burst, this.turbo.back, this.wheel.root, this.clouds[1], this.clouds[2], this.vig, this.turbo.edges, this.ui, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer);
     wireTurbo(this.turbo, this.wheel);
     this.stops.push(onLayout((l) => this.place(l)));
     this.place(layout());
@@ -266,8 +270,10 @@ class Room implements Scene {
     this.wheel.update(dt, t);
     // clouds drift
     this.clouds.forEach((c, i) => (c.pivot.x = R.clouds.swing * Math.sin((t / (R.clouds.period - i)) * Math.PI)));
+    this.turboTop.visible = this.ui.visible;
+    this.turboTop.alpha = this.ui.alpha;
     this.turbo.place(this.wheel.root.x, this.wheel.root.y, this.wheel.ro * this.wheel.root.scale.x, W, this.L.height);
-    this.turbo.update(S, t, dt, W / 2, this.L.height / 2, s);
+    this.turbo.update(S, t, dt, W, this.L.height);
     const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
     this.title.update(t);
     this.swipeHint.update(t, waiting);

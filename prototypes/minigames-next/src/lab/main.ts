@@ -198,7 +198,7 @@ async function main(): Promise<void> {
   let tapN = 0;
   pressable(pad, () => {
     const p = app.renderer.events.pointer.global;
-    taps.tap({ x: p.x, y: p.y }, tapBtn.frontAt(), Math.min(2, Math.floor(tapN / 6)), false, front, () => {
+    taps.tap({ x: p.x, y: p.y }, tapBtn.frontAt(), Math.min(2, Math.floor(tapN / 6)), () => {
       tapBtn.gulp();
       if (++tapN % 6 === 0 && tapN <= 12) taps.stageUp();
     });

@@ -121,7 +121,7 @@ class Profile implements Scene {
     this.bd = new Backdrop();
     // header
     this.backBtn = backArrow(() => !this.moved && back());
-    this.ribbon = new Ribbon(tr("profile.title"), "legend");
+    this.ribbon = new Ribbon(tr("profile.title"), "legend", L.ribbon.size);
     this.ribbonWrap.addChild(this.ribbon);
     this.head.addChild(this.backBtn, this.ribbonWrap);
     // the owner's gear: at once if he was the owner last time, then confirmed (or taken away) by the server

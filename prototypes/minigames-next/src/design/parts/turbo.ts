@@ -42,7 +42,7 @@ export const turboLook = {
   },
   /** hot light racing over the glass (wheel units) */
   streaks: {
-    count: 28,
+    count: 16,
     r0: 120,
     rSpan: 280,
     rPrime: 97,
@@ -54,23 +54,18 @@ export const turboLook = {
     lenStep: 0.08,
     width: 3,
     widthStep: 1.8,
-    alpha: 0.55,
+    alpha: 0.4,
     colors: ["gold1", "crimson1", "gold6", "teal1", "cream1", "lilac1"] as const,
   },
-  /** speed lines out of the screen centre */
-  warp: {
-    count: 52,
-    speed: 1.6,
-    phase: 0.618,
-    golden: 2.399,
-    r0: 120,
-    r0Reach: 520,
-    len: 50,
-    lenReach: 230,
-    width: 2,
-    widthStep: 1.7,
-    alpha: 0.8,
-    colors: ["gold1", "crimson1", "gold8", "teal1"] as const,
+  /** the night wheel of the secret room (owner 2026-12-15: «ночной вид не выгорает в белое»): the flash and the sun of
+   *  rays in the night's lilac and weaker, the sweep and the screen's edges dimmer (`edge` multiplies their alpha), the
+   *  hot light on the glass without gold and cream */
+  night: {
+    flash: { tint: "night1", alpha: 0.45, screen: 0.08 },
+    corona: { color: "night1", alpha: 0.24 },
+    sweep: 0.3,
+    edge: 0.4,
+    streaks: { alpha: 0.28, colors: ["night1", "teal1", "lilac1", "cyan2"] as const },
   },
   /** THE TURBO BUTTON (carnival salute, the owner's pick 2026-12-14): the gold lamp frame, red lacquer glass, a glitter
    *  charge under the glass with a bright front, a gloss, a gold medallion with the lightning bolt on the left end, a
@@ -143,8 +138,6 @@ export const turboLook = {
       /** a stage-up flares the edges this high for a moment */
       flare: 0.8, flareOut: { duration: 0.5, ease: ease.out },
     },
-    /** in the turbo a tap bursts into a small firework at the finger */
-    burst: { n: 14, core: 110, coreAlpha: 0.8, coreOut: 0.3 },
   },
   /** THE SALUTE: what happens around the wheel when the turbo fires and while it runs. Times in s from the 18th tap. */
   salute: {
@@ -165,14 +158,14 @@ export const turboLook = {
       /** in the bottom corners, partly off the screen, under the button: they shoot over it */
       w: 96, inX: -0.03, inY: -0.02, from: 150,
       /** the left cannon shoots along this angle (rad, screen: up is −π/2); the right one mirrored */
-      angle: -1.05, slideIn: { duration: 0.16, ease: ease.out },
+      angle: -1.36, slideIn: { duration: 0.16, ease: ease.out },
       /** the muzzle as a share of the picture (from its centre) */
       muzzle: { x: 0.36, y: -0.36 },
       /** a shot: recoil along the barrel (px), the flash at the muzzle */
       recoil: 18, recoilBack: { duration: 0.28, ease: ease.pop },
       flashSize: 120, flashOut: 0.16,
       /** the first shot at the hit, then one side every `every` s while the turbo runs */
-      first: { n: 60, power: 1 }, again: { n: 22, power: 0.85 }, every: 0.62,
+      first: { n: 40, power: 1 }, again: { n: 14, power: 0.85 }, every: 0.62,
       out: { duration: time.long2, ease: ease.windup },
     },
     /** fireworks behind the wheel at the top of the screen: [x share, y share, delay], then one every few tenths */
@@ -183,11 +176,13 @@ export const turboLook = {
       /** a glow at the burst's heart */
       core: { size: 150, alpha: 0.9, duration: 0.45 },
     },
-    /** the big ТУРБО! on its plaque with wings: in big and tilted, a bounce, a shine, then it flies into the button */
+    /** the big ТУРБО! on its plaque with wings: in big and tilted, a bounce, a shine, then it flies into the button, and
+     *  only then the button says ТУРБО! (till then it keeps its last word) */
     word: {
       at: 0.2,
-      /** over the wheel, this share of the screen's height down (a scene that does not place the salute: its own spot) */
-      y: 0.33,
+      /** over the wheel's crown, this share of the screen's height down: never on the prize under the pointer (owner
+       *  2026-12-15) (a scene that does not place the salute: its own spot) */
+      y: 0.075,
       plate: { art: "tb_plate", w: 236, y: 4 },
       wing: { art: "tb_wing", w: 82, x: 132, y: -6, flap: 0.22, flapSpeed: 9, flapFade: 1.4 },
       text: { fit: 184, size: 48, sw: 5, depth: 5 },
@@ -196,9 +191,9 @@ export const turboLook = {
       /** it flies into the button at this time (from its start), over this long; ends at the button's word size */
       flyAt: 1.05, fly: { duration: 0.32, ease: ease.inStrong }, flyK: 0.3,
     },
-    /** while the turbo runs: big stars twinkle around, sparks fly off the rim along its turn */
-    stars: { count: 7, size: 46, sizeSpan: 26, period: 0.9, area: { x0: 0.06, x1: 0.94, y0: 0.08, y1: 0.62 } },
-    tangent: { perSecond: 46, speed: 380, speedSpan: 260, spread: 0.35, radial: 60, size: 22, sizeSpan: 18, life: 0.55, g: 160 },
+    /** while the turbo runs: glints fly off the rim along its turn (the big stars over the middle of the screen are gone:
+     *  owner 2026-12-15, the prizes and their numbers stay in sight) */
+    tangent: { perSecond: 24, speed: 380, speedSpan: 260, spread: 0.35, radial: 60, size: 22, sizeSpan: 18, life: 0.55, g: 160 },
     /** the sun of rays behind the wheel */
     corona: { size: 980, alpha: 0.42, pulse: 0.12, pulseSpeed: 9.6, spin: 0.9, in: { duration: 0.25, ease: ease.out }, out: { duration: time.xlong1, ease: ease.out }, color: "gold3" },
     /** at the hit a band of light sweeps over the whole screen (left → right), tilted */
@@ -210,7 +205,6 @@ export const turboLook = {
   draw: {
     update: {
       k1: 0.01, // if (S.heat > 0.01) {
-      k2: 0.01, // if (S.warp > 0.01) {
     },
   },
 } as const;

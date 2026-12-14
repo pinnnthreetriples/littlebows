@@ -15,10 +15,10 @@ export const roomLook = {
     burst: { ray: "blue2" },
     /** the title over the wheel's crown on the design system's ribbon, blue for the night (`rare`; owner 2026-12-14: as the
      *  home wheel's «КОЛЕСО УДАЧИ», never bare words): the words' centre on the stage, never higher than this far under the
-     *  top row (the wallet and the arrow); the ribbon at `ribbonK` of the stage scale (the home's 0.74), its 362 box
+     *  top row (the wallet and the arrow); the ribbon at `ribbon.k` of the stage scale (1, as in the win window: its long words are 16 px), its 362 box
      *  centred, the words `ribbonMid` down the box */
     bottom: {
-      titleY: 62, titleMin: 64, titleK: 1.05, ribbon: { tone: "rare", w: 362, k: 0.74, mid: 52 },
+      titleY: 62, titleMin: 64, titleK: 1.05, ribbon: { tone: "rare", w: 362, k: 1, mid: 52 },
     },
 
     /** the turbo lamp's place (old #spin at stage 195, 620) and the TURBO word's (the spin itself: playLook.round) */

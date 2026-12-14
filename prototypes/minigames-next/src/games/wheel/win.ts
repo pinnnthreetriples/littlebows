@@ -24,7 +24,7 @@ import { winLook as W } from "../../design/parts/win";
 const LK = W.draw;
 
 export type WinAction = "again" | "open" | "buy" | "close";
-const CX: number = W.layout.cx, HY: number = W.layout.hy;
+const CX: number = W.layout.cx;
 
 /** againCost: what the main button's next spin costs (stars with the balance, or a key with the keys left) */
 export interface WinInfo { prize: Prize; total?: number; againPrice?: number; againCost?: { stars: number; balance: number } | { keys: number } }
@@ -37,6 +37,8 @@ export class WinWindow {
   private rings: { s: Sprite; p: number }[] = [];
   private core = new Sprite();
   private flashS = new Sprite();
+  /** the jackpot: a soft dark pool under the words, so the gold letters read on the gold light */
+  private shade: Sprite | null = null;
   private heroN = new Container({ label: "heroN" });
   private heroG = new Container({ label: "heroG" });
   private hero = new Painter(this.heroN, this.heroG);
@@ -52,7 +54,9 @@ export class WinWindow {
   private loops: gsap.core.Animation[] = [];
   private stops: (() => void)[] = [];
   private A = { rays: 0, raysS: LK.WinWindow.k1, flash: 0, charge: 0, dark: 0 };
-  private H = { x: CX, y: HY, s: 1, sx: 1, sy: 1, rot: 0, float: 0, a: 1 };
+  /** the prize's centre: short windows (tries, stars, a miss) stand lower, towards the middle */
+  private hy: number = W.layout.hy;
+  private H = { x: CX, y: W.layout.hy as number, s: 1, sx: 1, sy: 1, rot: 0, float: 0, a: 1 };
   private t0 = 0;
   private callT = 0;
   private done = false;
@@ -65,6 +69,8 @@ export class WinWindow {
     this.result = new Promise((r) => (this.resolve = r));
     const p = info.prize;
     this.miss = p.kind === "empty";
+    const DR = W.layout.drop;
+    this.hy += this.miss ? DR.miss : p.kind === "ticket" ? DR.ticket : p.kind === "stars" ? DR.stars : 0;
     this.tier = this.miss ? 0 : p.rarity;
     const G = grade[this.tier];
     const tone = toneOf(p);
@@ -78,7 +84,7 @@ export class WinWindow {
       s.texture = roundRays(art);
       s.anchor.set(0.5);
       s.blendMode = "add";
-      s.position.set(CX, HY);
+      s.position.set(CX, this.hy);
       s.alpha = 0;
       s.label = String(a);
     }
@@ -86,22 +92,32 @@ export class WinWindow {
       const s = new Sprite(ringTex());
       s.anchor.set(0.5);
       s.blendMode = "add";
-      s.position.set(CX, HY);
+      s.position.set(CX, this.hy);
       s.visible = false;
       this.rings.push({ s, p: 0 });
     }
     this.core.texture = glow();
     this.core.anchor.set(0.5);
     this.core.blendMode = "add";
-    this.core.position.set(CX, HY);
+    this.core.position.set(CX, this.hy);
     this.core.alpha = 0;
     this.flashS.texture = glow();
     this.flashS.anchor.set(0.5);
     this.flashS.blendMode = "add";
-    this.flashS.position.set(CX, HY);
+    this.flashS.position.set(CX, this.hy);
     this.flashS.width = this.flashS.height = W.layout.flashSize;
     this.flashS.alpha = 0;
     this.front.additive = false;
+    if (this.tier === LK.WinWindow.jackpot) {
+      const SH = W.layout.shade;
+      const s = (this.shade = new Sprite(glow()));
+      s.anchor.set(0.5);
+      s.tint = palette[SH.tint];
+      s.position.set(CX, SH.y + (this.hy - W.layout.hy));
+      s.width = SH.w;
+      s.height = SH.h;
+      s.alpha = 0;
+    }
     // ribbon
     const title = this.miss ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : tr(`rarity.${p.rarity}` as "rarity.0");
     this.ribbon = new Ribbon(title, tone);
@@ -109,7 +125,7 @@ export class WinWindow {
     this.ribbon.alpha = 0;
     // body: value, name, lines, buttons
     this.buildBody();
-    this.root.addChild(this.raysA, this.raysB, ...this.rings.map((r) => r.s), this.core, this.back, this.heroN, this.heroG, this.ribbon, this.body, this.front, this.flashS);
+    this.root.addChild(this.raysA, this.raysB, ...this.rings.map((r) => r.s), this.core, this.back, ...(this.shade ? [this.shade] : []), this.heroN, this.heroG, this.ribbon, this.body, this.front, this.flashS);
     // hero starts where the prize was on the wheel
     this.H.x = from.x;
     this.H.y = from.y;
@@ -119,7 +135,7 @@ export class WinWindow {
 
   private buildBody(): void {
     const p = this.info.prize;
-    let y: number = W.layout.bodyTop;
+    let y: number = W.layout.bodyTop + (this.hy - W.layout.hy);
     const add = <T extends Container>(c: T, h: number): T => {
       c.y = y + h / 2;
       c.x = CX;
@@ -187,7 +203,7 @@ export class WinWindow {
     // buttons
     const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : tr("win.again");
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
-    const b = new LampButton(main, W.layout.button.w, { onTap: () => this.close(act), fit: W.layout.button.fit });
+    const b = new LampButton(main, W.layout.button.w, { onTap: () => this.close(act), fit: W.layout.button.fit, tone: { ...W.layout.button.tone } });
     b.position.set(CX, p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2));
     b.alpha = 0;
     this.buttons.push(b);
@@ -293,11 +309,11 @@ export class WinWindow {
       H.x = CX;
       H.y = Lay.missStart.y;
       H.s = Lay.missStart.s;
-      tl.to(H, { y: HY, duration: K.drop.duration, ease: K.drop.ease }, K.drop.at);
+      tl.to(H, { y: this.hy, duration: K.drop.duration, ease: K.drop.ease }, K.drop.at);
       tl.fromTo(H, { rot: K.tilt.from }, { rot: 0, duration: K.tilt.duration, ease: K.tilt.ease }, K.tilt.at);
       tl.fromTo(H, { sx: K.squash.sx, sy: K.squash.sy }, { sx: 1, sy: 1, duration: K.squash.duration, ease: K.squash.ease }, K.squash.at);
       tl.call(() => {
-        puff(this.front, CX, HY + Lay.puffDy);
+        puff(this.front, CX, this.hy + Lay.puffDy);
         haptic("error");
       }, [], K.puffAt);
       tl.to(H, { float: K.float.value, duration: K.float.duration }, K.float.at);
@@ -312,7 +328,7 @@ export class WinWindow {
       const L = d0 + M.land;
       tl.to(H, { s: H.s * K.squeeze.s, duration: K.squeeze.duration, ease: K.squeeze.ease }, d0);
       tl.to(H, { x: CX, duration: K.toX.duration, ease: K.toX.ease }, d0 + K.toX.at);
-      tl.to(H, { y: HY, duration: K.toY.duration, ease: K.toY.ease }, d0 + K.toY.at);
+      tl.to(H, { y: this.hy, duration: K.toY.duration, ease: K.toY.ease }, d0 + K.toY.at);
       tl.to(H, { s: K.grow.base + K.grow.perTier * tier, duration: K.grow.duration, ease: K.grow.ease }, d0 + K.grow.at);
       tl.fromTo(H, { rot: K.tilt.from }, { rot: 0, duration: K.tilt.duration, ease: K.tilt.ease }, d0 + K.tilt.at);
       tl.to(H, { s: 1, duration: K.settle.duration, ease: K.settle.ease }, d0 + K.settle.at);
@@ -327,13 +343,13 @@ export class WinWindow {
           r.s.visible = true;
           gsap.fromTo(r, { p: 0 }, { p: 1, duration: K.rings.duration + k * K.rings.step, delay: k * K.rings.step, ease: K.rings.ease, onComplete: () => void (r.s.visible = false) });
         });
-        fountain(this.back, CX, HY + Lay.fountainDy, G.coins, tier ? K.coinsK.tier : K.coinsK.plain);
+        fountain(this.back, CX, this.hy + Lay.fountainDy, G.coins, tier ? K.coinsK.tier : K.coinsK.plain);
       }, [], L);
       if (G.confetti) tl.call(() => confetti(this.front, Lay.stageW, Lay.confettiY, G.confetti), [], L + K.confettiAt);
       const S = K.salvo;
       for (let k = 0; k < G.salvo; k++)
         tl.call(() => {
-          fountain(this.back, CX, HY + Lay.fountainDy, S.fountain);
+          fountain(this.back, CX, this.hy + Lay.fountainDy, S.fountain);
           confetti(this.front, Lay.stageW, Lay.confettiY, S.confetti);
           firework(this.front, S.firework.x + Math.random() * S.firework.xSpan, S.firework.y + Math.random() * S.firework.ySpan);
           A.flash = S.flash;
@@ -347,6 +363,7 @@ export class WinWindow {
     const t0 = (this.miss ? RB.at.miss : RB.at.hit) + d0;
     const R = this.ribbon;
     tl.fromTo(R, { alpha: 0 }, { alpha: 1, ...RB.fade }, t0);
+    if (this.shade) tl.to(this.shade, { alpha: Lay.shade.alpha, ...RB.fade }, t0);
     tl.fromTo(R.scale, { ...RB.scaleFrom }, { ...W.rest, ...RB.fade }, t0);
     tl.fromTo(R, { y: Lay.ribbon.y - Lay.ribbon.rise }, { y: Lay.ribbon.y, ...RB.drop }, t0);
     tl.fromTo(R, { tailK: 0 }, { tailK: 1, duration: RB.tail.duration, ease: RB.tail.ease }, t0 + RB.tail.at);
