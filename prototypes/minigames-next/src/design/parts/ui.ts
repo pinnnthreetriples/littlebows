@@ -78,6 +78,8 @@ export const uiLook = {
     minHot: 0.01,
   },
   lampButton: {
+    /** «off» (old .spin.off): the glass at 70 % brightness, no sweep or twinkle, the lamps as embers */
+    off: { tint: "dim7", lampK: 0.35 },
     lamps: 22,
     /** the picture's proportions */
     ratio: { w: 700, h: 261 },
@@ -139,7 +141,7 @@ export const uiLook = {
     /** cloth wave: centre and half width (px); two sines: amplitude, speed, lag */
     wave: { mid: 181, half: 181, a: 6.5, aHz: 2.7, aLag: 4.4, b: 2.6, bHz: 4.6, bLag: 3.1 },
     tail: {
-      anchorY: 0.3, inset: 72, y: 0.76, phase: 1.9,
+      anchorY: 0.5, inset: 72, y: 0.76, phase: 1.9,
       rot: 0.2, rotA: 0.07, rotAHz: 1.9, rotB: 0.03, rotBHz: 4.3,
       skew: 0.1, skewHz: 2.7,
       /** height share while out, how much more it gains, and its breathing */

@@ -83,7 +83,7 @@ export async function openAlmost(need: number): Promise<void> {
         await runTopup(sorted.find((p) => p >= miss) ?? sorted[sorted.length - 1] ?? miss, s);
       }
     } catch (e) {
-      refuse(e);
+      refuse(e, s);
     } finally {
       s.busy(false);
     }
@@ -169,6 +169,7 @@ export async function openAlmost(need: number): Promise<void> {
     if (i < offers.length - 1) y += A.rows.gap;
   });
 
+  s.errorSlot(y);
   s.tick((t) => {
     for (const f of ticks) f(t);
     for (const b of smalls) tickSmall(b, t * 1000);

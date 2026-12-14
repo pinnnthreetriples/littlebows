@@ -59,7 +59,27 @@ const steps = {
     await go("keys=0&owner=1"); await tap(36, 34, 2500); await tap(353, 41, 3500); await shot("editor");
     await page.mouse.move(195, 500); await page.mouse.wheel(0, 3000); await page.waitForTimeout(1200); await shot("editor-bottom");
   },
-  async door() { await go("keys=2&found=1"); await shot("home-door"); await tap(63, 502, 7000); await shot("room"); await tapText("ЖМИ", 10).catch(() => tap(195, 700, 10)); await tap(195, 640, 2500); await shot("room-spin"); await page.waitForTimeout(12000); await shot("room-win"); },
+  async door() {
+    await go("keys=2&secret"); await shot("home-door"); await tap(63, 502, 7000); await shot("room");
+    // the dome in the hub spins (the wheel's centre: stage 195, 72 + 330)
+    await tap(195, 402, 2500); await shot("room-spin"); await page.waitForTimeout(12000); await shot("room-win");
+  },
+  // the first key: the room not found yet, every card of the deck sold, «В КОМНАТУ» → the scene, filmed in beats
+  async firstkey() {
+    await go("keys=0&show=0", 4000); await tap(195, 659, 10000);
+    for (let i = 0; i < 12; i++) {
+      const t = await texts();
+      if (t.some((x) => x.includes("ТВОЙ ВЫБОР"))) break;
+      await tapText("ПРОДАТЬ", 1200);
+    }
+    for (let i = 0; i < 30 && !(await texts()).some((x) => x.includes("В КОМНАТУ")); i++) await page.waitForTimeout(1000);
+    await page.waitForTimeout(1000); await shot("firstkey-0");
+    await tapText("В КОМНАТУ", 10);
+    for (const [n, t] of [[1, 700], [2, 900], [3, 1600], [4, 1900], [5, 1000], [6, 900]]) { await page.waitForTimeout(t); await shot("firstkey-" + n); }
+    for (let i = 0; i < 30 && !(await texts()).some((x) => x.includes("КРУТИТЬ")); i++) await page.waitForTimeout(1000);
+    await page.waitForTimeout(2500); await shot("firstkey-room");
+    console.log("depth", await page.evaluate(() => window.__probe.depth()), (await texts()).slice(0, 8).join(" | "));
+  },
   // any screen: Q = query after "index.html?demo&q=high&", TAPS = "x,y;x,y;…" (390×844 points, 1.8 s apart; "w" = wait
   // 2 s more, "s" = scroll down), N = picture name. Prints the texts on screen.
   async taps() {

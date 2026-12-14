@@ -55,9 +55,24 @@ export class TurboFx {
     this.word.visible = false;
   }
 
-  /** the meter comes up when cruise starts, goes when the wheel settles */
+  /** «УДАЧИ!» (old bar.js setBtn("УДАЧИ!", "off")): the bar stands dim while the wheel launches and while it settles */
+  luck(): void {
+    this.wordLoop?.kill();
+    this.wordLoop = null;
+    this.bar.word.text = tr("wheel.luck");
+    this.bar.setOff(true);
+    this.shown = 0;
+    if (!this.meter.visible) {
+      this.meter.visible = true;
+      gsap.fromTo(this.meter, { alpha: 0 }, { alpha: 1, ...T.meter.in, overwrite: true });
+    }
+    gsap.fromTo(this.bar.scale, { x: T.stage.pop.base, y: T.stage.pop.base }, { ...T.rest, duration: T.stage.pop.duration, ease: T.stage.pop.ease });
+  }
+
+  /** the meter comes up when cruise starts (ЖМИ!), goes when the spin is over */
   show(on: boolean): void {
     if (on) {
+      this.bar.setOff(false);
       this.setStage(0);
       this.meter.visible = true;
       gsap.fromTo(this.meter, { alpha: 0, y: this.meter.y + T.meter.riseFrom }, { alpha: 1, y: this.meter.y, ...T.meter.in, overwrite: true });

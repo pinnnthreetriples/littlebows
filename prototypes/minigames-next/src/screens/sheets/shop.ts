@@ -165,13 +165,14 @@ export async function openShop(): Promise<void> {
         s.close();
       }
     } catch (e) {
-      refuse(e);
+      refuse(e, s);
     } finally {
       running = false;
       s.busy(false);
     }
   };
 
+  const slot = y;
   if (wantStars) {
     cta = lamp(tk("sheets.starsBtn", { stars: num(list[pick].stars) }), SH.cta.w, { size: SH.cta.size, fit: SH.cta.fit, onTap: () => void run("stars") });
     const top = y + SH.cta.top;
@@ -198,6 +199,8 @@ export async function openShop(): Promise<void> {
     s.content.addChild(none);
     y += none.height;
   }
+
+  s.errorSlot(slot, [cta, cap].filter((c): c is Container => !!c));
 
   function choose(i: number): void {
     pick = i;

@@ -43,7 +43,8 @@ function demoSectors(): Sector[] {
   }
   return out;
 }
-const DEMO_ROOM = [100, 0, 5, 20, 2, 0, 10, 50];
+// the room the test stand serves (old room on the stand: 100, 20, 5 and an empty one)
+const DEMO_ROOM = [100, 0, 5, 20];
 
 export async function load(): Promise<void> {
   if (DEMO) {

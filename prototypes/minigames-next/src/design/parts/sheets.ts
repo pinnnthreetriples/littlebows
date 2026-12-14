@@ -36,6 +36,13 @@ export const sheetsLook = {
     flip: { period: time.loop11, frames: [[0, 0, 1], [0.8, 0, 1], [0.86, 90, 1.15], [0.93, 84, 1.15], [1, 0, 1]] },
     busyAlpha: 0.6,
   },
+  /** the server's refusal said inside a sheet between its lines and its button (old ds sheet-notes.css .sheet .err): a red
+   * plaque, white text; no animation, it is there or it is not */
+  err: {
+    /** gap to the panel's inside on both sides, padding, corner, text size */
+    margin: 4, padX: 12, padY: 8, radius: 14, size: 13,
+    fill: "red8", fillAlpha: 0.55, rim: "red3", rimAlpha: 0.8, rimW: 1.5, text: "white", shadow: "ink5",
+  },
   /** texts: the old sprite letters (size → outline width and depth), plain lines */
   text: {
     tone: { swMin: 2.2, swK: 0.1, swAdd: 1.4, depthMin: 1.5, depthK: 0.1 },

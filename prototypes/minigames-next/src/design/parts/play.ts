@@ -1,0 +1,64 @@
+// The finger on the wheel (old wheel/input.js, hints.js, hint.css, swipe.css): the throw, the swipe hint, the tap hint and
+// the round back arrow of the game screens. Sizes in the 390-wide stage's px unless said otherwise.
+import { ease, time } from "../tokens";
+
+export const playLook = {
+  /** grab the rim and throw: where a finger takes the wheel, and what counts as a throw (rad/s, rad) */
+  grab: {
+    /** the finger may land this far outside the rim (stage px), and not inside the hub (stage px from the centre) */
+    rimSlack: 14, hubMin: 50,
+    /** the speed is read over the last 110 ms of the drag (at most 8 samples) */
+    window: 110, samples: 8, minDt: 0.016,
+    /** a throw: faster than `fast`, or turned more than `turn` and faster than `slow` */
+    fast: 1.6, turn: 0.5, slow: 0.3,
+    /** the throw's speed handed to the spin is kept between these */
+    min: 2.5, max: 10.5,
+    /** not a throw: back onto the nearest sector */
+    back: { duration: time.long4, ease: ease.pop },
+  },
+  /** the swipe hint: a hand drags along the rim clockwise while the wheel waits (touch screens only) */
+  swipe: {
+    /** from / to (degrees, 0 = right, clockwise), on this share of the rim radius */
+    a0: -58, a1: 46, radius: 0.7,
+    /** the hand (old .swipe .hd 66 × 130): the fingertip it turns around, its tilt, its press */
+    hand: { w: 66, cuffX: 4, cuffY: 68, cuffW: 64, tipX: 13, tipY: 9, lift: 16, tilt: -20, tiltPerDeg: 0.22, scale: 1.06, pressScale: 0.1 },
+    /** the ring the finger presses (old .swipe u 56 px) and its ring-out */
+    ring: { size: 56, from: 0.4, to: 1.6, at: 0.3, duration: time.xlong1, tint: "gold2" },
+    /** the trail: six strokes, widest and faintest first; each starts 5 % later than the one before */
+    trail: { widths: [36, 29, 23, 17, 12, 6], alphas: [0.16, 0.2, 0.24, 0.3, 0.4, 0.7], cut: 5, tail: 62, color: "white" },
+    /** the loop (old swipeTl) */
+    tl: {
+      repeatDelay: time.xlong1,
+      handIn: { duration: time.medium2, ease: ease.out },
+      pressAt: 0.08, press: { duration: time.medium1, ease: ease.in },
+      moveAt: 0.36, move: { duration: time.xlong3, ease: ease.inOut },
+      tail: { duration: time.xlong2, ease: ease.out },
+      glow: { duration: time.medium1, ease: ease.out },
+      liftAt: 1.13, lift: { duration: time.medium2, ease: ease.out },
+      outAt: 1.2, handOut: { duration: time.medium3, ease: ease.out }, fadeTail: { duration: time.long3, ease: ease.in },
+    },
+    /** first show after this long; after a touch it waits `afterTouch`, after being hidden `afterHide` (s) */
+    firstQuiet: 1.4, afterTouch: 7, afterHide: 2.5,
+    /** shows only with the camera out and the stand up */
+    zMax: 0.02, fade: time.medium3,
+    /** …and once the game's UI has fully come in */
+    fadeIn: 0.99,
+  },
+  /** the tap hint during the cruise: «ТАПАЙ — РАЗГОНЯЙ!», a hand poking a ring (old .hint at stage 195, 400) */
+  tap: {
+    x: 195, y: 400,
+    /** shows when the camera is in this far, nothing was tapped for `quiet` s, and no turbo yet */
+    zMin: 0.97, quiet: 1.6, fade: time.medium3,
+    word: { y: -104, fit: 330, pill: { w: 318, h: 40, r: 20, border: 2, outer: 1.5, outerAlpha: 0.7, alpha: 0.93 } },
+    /** two rings (old 92 px) ripple from the fingertip, the second one 0.31 s later */
+    rings: { size: 92, from: 0.25, to: 1.5, peakAt: 0.4, lag: 0.31 },
+    /** one poke every 0.6 s: the hand rests 14, 18 px off (turned 6°), presses in at 45 % (−4°, 90 %) */
+    poke: { period: time.xlong1, pressAt: 0.45, restX: 14, restY: 18, restRot: 6, pressRot: -4, pressScale: 0.9, tilt: -24 },
+    /** the hand squashes as it presses, the cuff waves */
+    squash: { at1: 0.45, sx1: 1.06, sy1: 0.9, at2: 0.6, sx2: 0.97, sy2: 1.05 },
+    cuff: { rotA: 5, rotB: -7, liftB: 3, at: 0.55 },
+    hand: { w: 66, cuffX: 4, cuffY: 68, cuffW: 64, tipX: 10, tipY: 6 },
+  },
+  /** the round gold back arrow at the top of the game screens (old .back) */
+  back: { size: 44, arrowW: 4, arrowX: 4, arrowY: 9, arrowTip: -5, hit: { x: -24, y: -24, w: 48, h: 48 }, edge: 22, top: 10 },
+} as const;

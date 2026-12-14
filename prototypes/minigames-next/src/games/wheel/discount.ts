@@ -22,6 +22,29 @@ const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 interface Cell { box: Container; w: number; ch: string; cur: Sticker | null }
 interface Chip { n: number; holder: Container; btn: LampButton; lv: Sticker; lg: Sticker; glow: Sprite }
 
+/** The divider: two gold lines fading out from a star (old .orn), drawn into `c`. */
+export function ornament(c: Container): { lines: Sprite[]; star: Sprite } {
+  const O = D.orn;
+  const lineW = (O.w - 2 * O.gap - O.star) / 2;
+  const lines: Sprite[] = [];
+  for (const side of [-1, 1]) {
+    const sp = new Sprite(atlasPiece(lineW, O.lineH, (x) => {
+      const g = x.createLinearGradient(0, 0, lineW, 0);
+      g.addColorStop(0, rgba(O.color, side < 0 ? O.from : O.to));
+      g.addColorStop(1, rgba(O.color, side < 0 ? O.to : O.from));
+      x.fillStyle = g;
+      x.fillRect(0, 0, lineW, O.lineH);
+    }));
+    sp.anchor.set(side < 0 ? 1 : 0, 0.5);
+    sp.x = side * (O.star / 2 + O.gap);
+    lines.push(sp);
+    c.addChild(sp);
+  }
+  const star = pic("fx_star", O.star);
+  c.addChild(star);
+  return { lines, star };
+}
+
 export class DiscountRows {
   /** rows that come in like the other lines of the window */
   readonly lines: Container[] = [];
@@ -51,24 +74,10 @@ export class DiscountRows {
   private alive = true;
 
   constructor(private pct: number) {
-    const O = D.orn;
     this.orn.position.set(CX, D.y.orn);
-    const lineW = (O.w - 2 * O.gap - O.star) / 2;
-    for (const side of [-1, 1]) {
-      const sp = new Sprite(atlasPiece(lineW, O.lineH, (c) => {
-        const g = c.createLinearGradient(0, 0, lineW, 0);
-        g.addColorStop(0, rgba(O.color, side < 0 ? O.from : O.to));
-        g.addColorStop(1, rgba(O.color, side < 0 ? O.to : O.from));
-        c.fillStyle = g;
-        c.fillRect(0, 0, lineW, O.lineH);
-      }));
-      sp.anchor.set(side < 0 ? 1 : 0, 0.5);
-      sp.x = side * (O.star / 2 + O.gap);
-      this.ornLines.push(sp);
-      this.orn.addChild(sp);
-    }
-    this.ornStar = pic("fx_star", O.star);
-    this.orn.addChild(this.ornStar);
+    const o = ornament(this.orn);
+    this.ornLines = o.lines;
+    this.ornStar = o.star;
     this.buildTimer();
     this.buildAsk();
     this.buildChips();

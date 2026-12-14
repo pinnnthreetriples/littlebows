@@ -10,16 +10,14 @@ export const tk = (k: Key, v?: Record<string, string | number>): string => t(k, 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** the server's own message, or the "no connection" line */
 export const msg = (e: unknown): string => (e instanceof ApiError && e.status ? e.message : tk("net.error"));
-/** a refusal stays visible for a while, over the sheet */
-export const refuse = (e: unknown): void => toast(msg(e));
+/** a refusal stands inside the sheet, in red, until the next try (old: the red line between the lines and the button) */
+export const refuse = (e: unknown, sheet: Sheet): void => sheet.showError(msg(e));
 
 /** Opens a Telegram invoice; true when paid. Then re-reads the wallet until `changed` (the server settles late). */
 export async function pay(url: string, changed: () => boolean): Promise<boolean> {
   const status = await openInvoice(url);
-  if (status !== "paid") {
-    if (status === "failed" || status === "unsupported") toast(tk("topup.refused"));
-    return false;
-  }
+  // a closed or failed invoice says nothing (old openPay: it only resolves false)
+  if (status !== "paid") return false;
   const waits = 4, step = 1000;
   for (let i = 0; i < waits; i++) {
     await refresh().catch(() => undefined);
@@ -40,7 +38,7 @@ export async function runTopup(n: number, sheet: Sheet): Promise<void> {
       sheet.close();
     }
   } catch (e) {
-    refuse(e);
+    refuse(e, sheet);
   } finally {
     sheet.busy(false);
   }

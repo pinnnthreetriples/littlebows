@@ -121,7 +121,7 @@ export class Ribbon extends Container {
     // stars
     this.stars.forEach((s, j) => {
       const ST = RB.star;
-      const p = j ? ST.phase : 0, x = j ? ST.xRight : ST.xLeft, y = ST.y;
+      const p = j ? ST.phase : 0, x = j ? ST.xRight : ST.xLeft, y = RPAD + ST.y;
       const pulse = Math.pow(Math.max(0, Math.sin(ST.pulseHz * t + p)), ST.pulsePow);
       const d = ST.size * this.starK * (1 + ST.pulseGrow * pulse);
       s.visible = this.starK > RB.minVisible;

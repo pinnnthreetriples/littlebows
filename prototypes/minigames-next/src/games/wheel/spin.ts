@@ -48,8 +48,9 @@ export interface SpinHooks {
 }
 export interface Spin { done: Promise<void>; /** a tap on the meter or the wheel; false when taps do nothing now */ tap(): boolean }
 
-/** Runs one spin to sector `index` of `n`; `done` resolves when the wheel stands still on it. */
-export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHooks = {}): Spin {
+/** Runs one spin to sector `index` of `n`; `done` resolves when the wheel stands still on it. `flick`: the speed of the
+ * throw when the finger started it (rad/s), 0 for a press on the button. */
+export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHooks = {}, flick = 0): Spin {
   const step = (Math.PI * 2) / n;
   const unlock = lock();
   let tapFn: () => boolean = () => false;
@@ -130,7 +131,8 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
       }
     });
     // launch: wind back a little, the camera starts to come in
-    gsap.to(S, { theta: S.theta - P.launch.windBack, ...P.launch.windBackTime, onComplete: cruise });
+    if (flick) gsap.to(S, { theta: S.theta + flick * P.launch.flickTurn, ...P.launch.flickTime, onComplete: cruise });
+    else gsap.to(S, { theta: S.theta - P.launch.windBack, ...P.launch.windBackTime, onComplete: cruise });
     gsap.timeline({ delay: ZOOM_AT })
       .to(S, { ...P.launch.zoomIn })
       .to(S, { ...P.launch.zoomHold })
@@ -140,7 +142,7 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
       phase = "cruise";
       hooks.onPhase?.("cruise");
       S.flashAll = 1;
-      gsap.fromTo(v, { vel: P.cruiseStart.from }, { vel: BASE, duration: P.cruiseStart.duration, ease: P.cruiseStart.ease });
+      gsap.fromTo(v, { vel: flick ? Math.min(BASE, flick) : P.cruiseStart.from }, { vel: BASE, duration: P.cruiseStart.duration, ease: P.cruiseStart.ease });
     }
 
     function decay(): void {

@@ -146,7 +146,13 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
   await page.waitForTimeout(1200);
   const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В КОМНАТУ")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
-  await expect.poll(() => has("1 ключ = 1 вращение"), { timeout: 40_000 }).toBe(true);
+  // the first time the first-key scene plays (old room/reveal.js), then the room: its scene is up with the «КРУТИТЬ» dome
+  const inRoom = () => page.evaluate(() => {
+    type N = { label?: string; visible: boolean; children?: N[] };
+    const find = (c: N): boolean => (c.label === "room" && c.visible) || (c.children ?? []).some(find);
+    return find((window as unknown as { __probe: { stage(): N } }).__probe.stage());
+  });
+  await expect.poll(async () => (await inRoom()) && (await has("^КРУТИТЬ$")), { timeout: 60_000 }).toBe(true);
   // the room, then the game mode it was opened from: two steps back to the home
   const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
   for (let i = 0; i < 4 && (await depth()) > 1; i++) {

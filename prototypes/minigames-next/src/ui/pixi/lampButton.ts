@@ -105,6 +105,13 @@ export class LampButton extends Container {
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
   }
 
+  private dimmed = false;
+  /** «off» (old .spin.off, the «УДАЧИ!» state): a dim glass, no sweep, the lamps glow low */
+  setOff(on: boolean): void {
+    this.dimmed = on;
+    this.glass.tint = on ? palette[uiLook.lampButton.off.tint] : palette.white;
+  }
+
   /** switches the glass between green and violet (the quantity chips of the discount window) */
   setViolet(on: boolean): void {
     this.glass.texture = on ? violetGlass() : tex("bt_glass");
@@ -116,19 +123,19 @@ export class LampButton extends Container {
     for (let n = 0; n < N; n++) {
       const u = (((tt + ((n % L.phaseMod) / L.phaseMod) * L.phaseSpread) % L.lampPeriod) + L.lampPeriod) % L.lampPeriod / L.lampPeriod;
       const a = u < L.peak ? 1 - u : u < L.dimEnd ? L.dimFrom - ((u - L.peak) / L.dimSpan) * L.dimDrop : L.lampFloor;
-      this.lampsOn[n].alpha = a;
+      this.lampsOn[n].alpha = this.dimmed ? a * uiLook.lampButton.off.lampK : a;
     }
     // sweep band: a slow period, crosses in part of it
     const B = L.sweep;
     const p = ((tt - B.delay) % B.period + B.period) % B.period / B.period;
     const k = p < B.from ? 0 : p > B.to ? 0 : (p - B.from) / B.span;
-    this.band.alpha = k > 0 ? Math.sin(Math.PI * k) * B.alpha : 0;
+    this.band.alpha = k > 0 && !this.dimmed ? Math.sin(Math.PI * k) * B.alpha : 0;
     this.band.visible = this.band.alpha > L.minAlpha;
     // twinkle star: most of the period nothing, then pops and turns
     const S = L.twinkle;
     const q = (tt % S.period) / S.period;
     const sk = q < S.from ? 0 : q < S.peak ? (q - S.from) / S.growSpan : 1 - (q - S.peak) / S.fadeSpan;
-    this.star.visible = sk > L.minAlpha;
+    this.star.visible = sk > L.minAlpha && !this.dimmed;
     this.star.scale.set((sk * this.h * S.size) / this.star.texture.height);
     this.star.rotation = q * 2;
   }

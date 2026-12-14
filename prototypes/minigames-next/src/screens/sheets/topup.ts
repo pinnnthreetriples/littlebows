@@ -84,6 +84,7 @@ export async function openTopup(): Promise<void> {
 
   function choose(i: number, animate: boolean): void {
     pick = i;
+    if (animate) s.showError(null); // old choose(): a new pick takes the last refusal away
     cells.forEach((c, j) => {
       const on = j === i, d = animate ? U.on.duration : 0;
       gsap.to(c.node, { alpha: on ? 1 : U.idle, duration: d, ease: ease.out });
@@ -95,11 +96,13 @@ export async function openTopup(): Promise<void> {
   }
   choose(pick, false);
 
+  const slot = y;
   const cta = lamp(tk("sheets.pay"), U.cta.w, { size: U.cta.size, fit: U.cta.fit, onTap: () => void runTopup(list[pick], s) });
   const top = y + U.cta.top;
   cta.position.set(cx, top + cta.h / 2);
   s.content.addChild(cta);
   y = top + cta.h + U.cta.bottom;
+  s.errorSlot(slot, [cta]);
   void pic;
   s.tick((t) => {
     star.tick(t);

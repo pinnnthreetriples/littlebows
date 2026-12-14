@@ -18,7 +18,7 @@ import { label, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig } from "./rigs";
-import { DiscountRows } from "./discount";
+import { DiscountRows, ornament } from "./discount";
 import { winLook as W } from "../../design/parts/win";
 const LK = W.draw;
 
@@ -171,7 +171,15 @@ export class WinWindow {
         gsap.to(this.A, { flash: 0, duration: W.discount.price.land.flashOut });
       };
     } else {
-      lines.push(add(label(tr("win.missLine"), "sheetTitle", "gold4", { align: "center", wrap: W.layout.missWrap }), W.layout.missH));
+      // the old miss: the divider with its star, one smaller gold line under it, the button low (old .k-empty, .orn + .ln)
+      const M = W.layout.miss;
+      const orn = new Container({ label: "ornament" });
+      ornament(orn);
+      orn.position.set(CX, M.ornY);
+      const ln = label(tr("win.missLine"), "label", "gold4", { align: "center", wrap: W.layout.missWrap, size: M.size });
+      ln.position.set(CX, M.lineY);
+      this.body.addChild(orn, ln);
+      lines.push(orn, ln);
     }
     lines.forEach((l) => (l.alpha = 0));
     y += W.layout.afterLines;
@@ -179,7 +187,7 @@ export class WinWindow {
     const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : tr("win.again");
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
     const b = new LampButton(main, W.layout.button.w, { onTap: () => this.close(act), fit: W.layout.button.fit });
-    b.position.set(CX, p.kind === "discount" ? W.discount.y.button : y + b.h / 2);
+    b.position.set(CX, p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : y + b.h / 2);
     b.alpha = 0;
     this.buttons.push(b);
     this.body.addChild(b);
@@ -188,7 +196,7 @@ export class WinWindow {
     if (act === "again" && c) {
       const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
       const cost = label(text, "caption", "gold3", { align: "center", shadow: "ink6" });
-      cost.position.set(CX, y + b.h + W.layout.costDy);
+      cost.position.set(CX, b.y + b.h / 2 + W.layout.costDy);
       cost.label = "cost";
       cost.alpha = 0;
       this.body.addChild(cost);
@@ -253,7 +261,7 @@ export class WinWindow {
         haptic("error");
       }, [], K.puffAt);
       tl.to(H, { float: K.float.value, duration: K.float.duration }, K.float.at);
-      tl.to(A, { rays: G.rays, raysS: G.raysS, duration: K.rays.duration, ease: K.rays.ease }, K.rays.at);
+      // no light behind the empty box (old reveal.js drop(): the rays stay at 0 for a miss)
     } else {
       const K = M.hit, C = M.charge;
       if (d0 > 0) {

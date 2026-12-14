@@ -15,7 +15,9 @@
 //   num      any other number, on a line no rule above caught. Allowed: 0-4 (indices, halves, quarters), 0.5 and unit
 //            numbers (10, 16, 60, 100, 180, 255, 360, 1000, 1024, 1048576). Logic-only files (NUM_EXEMPT) skip this rule.
 // Comments are ignored. A line that ends with `// not-look: <reason>` is skipped (a value that is not part of the look,
-// e.g. a 1-px texture); keep those rare. src/lab/ (the design lab itself) is outside the rules.
+// e.g. a 1-px texture); keep those rare.
+// Allow-listed: src/lab/ is the design lab, a developer page (lab.html, not shipped in the game) that lays out a specimen
+// board of every part; its rows, gaps and demo timings are the board's own, not the game's look.
 import { describe, expect, it } from "vitest";
 
 const src = import.meta.glob("../../src/**/*.ts", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
@@ -41,15 +43,39 @@ const NUM_EXEMPT = ["src/services/", "src/core/telemetry.ts", "src/core/probe.ts
   "src/core/telegram.ts", "src/core/assets.ts", "src/core/app.ts", "src/ui/pixi/atlas.ts"];
 const STRINGS = /(['"])(?:\\.|(?!\1).)*\1/g;
 
+/** The code with every comment blanked (line ends kept), read in order so that a «/*» inside a line comment or a
+ * string (e.g. `// wheel/*.ts`) does not open a block comment and hide the lines after it. */
+export function stripComments(s: string): string {
+  let out = "", i = 0;
+  while (i < s.length) {
+    const c = s[i], d = s[i + 1];
+    if (c === "/" && d === "/") {
+      while (i < s.length && s[i] !== "\n") i++;
+    } else if (c === "/" && d === "*") {
+      const end = s.indexOf("*/", i + 2), stop = end < 0 ? s.length : end + 2;
+      out += s.slice(i, stop).replace(/[^\n]/g, "");
+      i = stop;
+    } else if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      while (j < s.length && s[j] !== c && !(c !== "`" && s[j] === "\n")) j += s[j] === "\\" ? 2 : 1;
+      out += s.slice(i, j + 1);
+      i = j + 1;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
 /** Every violation as "file:line [rule] text". */
 function violations(): string[] {
   const out: string[] = [];
   for (const [p, s] of outside) {
     // a Windows checkout has CRLF line ends: «.» stops at \r, a comment would not be cut off
-    const text = s.replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, (m) => "\n".repeat(m.split("\n").length - 1));
-    text.split("\n").forEach((line, i) => {
-      if (line.includes("not-look:")) return;
-      const code = line.replace(/\/\/.*$/, "");
+    const raw = s.replace(/\r\n/g, "\n").split("\n");
+    stripComments(raw.join("\n")).split("\n").forEach((code, i) => {
+      if (raw[i].includes("not-look:")) return;
       const file = p.replace("../../", "");
       const before = out.length;
       for (const [rule, re] of Object.entries(RULES)) for (const m of code.matchAll(re)) out.push(`${file}:${i + 1} [${rule}] ${m[0]}`);
@@ -62,6 +88,14 @@ function violations(): string[] {
 
 describe("design system guard", () => {
   it("found the sources", () => expect(outside.length).toBeGreaterThan(20));
+  it("a `/*` inside a line comment or a string hides nothing", () => {
+    // the hole of 2026-12-14: `// …wheel/*` opened a fake block comment and hid 385 lines of the room scene
+    const code = 'a(); // see wheel/*\nb({ duration: 0.4 });\nconst s = "x/*y";\nc({ delay: 1 });';
+    const lines = stripComments(code).split("\n");
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toContain("duration: 0.4");
+    expect(lines[3]).toContain("delay: 1");
+  });
   it("no look values outside design/", () => expect(violations()).toEqual([]));
   it("every not-look exception gives a reason", () => {
     const bad = outside.flatMap(([p, s]) => s.split("\n").filter((l) => /not-look:\s*$/.test(l)).map((l) => `${p}: ${l.trim()}`));

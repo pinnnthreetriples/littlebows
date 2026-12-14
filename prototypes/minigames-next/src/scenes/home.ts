@@ -5,7 +5,7 @@
 import gsap from "gsap";
 import { Container, Graphics, RenderLayer, Sprite, Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
-import { pushOverlay, popOverlay } from "../core/nav";
+import { back, pushOverlay, popOverlay } from "../core/nav";
 import { app } from "../core/app";
 import { onFrame } from "../core/loop";
 import { scrolls } from "../core/probe";
@@ -34,7 +34,11 @@ import { applyWin, getSectors, getWallet, nextSpin, onReturn, onWallet, spin as 
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
-import { K0 } from "../games/wheel/geometry";
+import { K0, RO } from "../games/wheel/geometry";
+import { Grab, SwipeHint, TapHint, backArrow } from "../games/wheel/play";
+import { SpinDome } from "../games/wheel/dome";
+import { firstKey } from "../games/chest/firstKey";
+import { playLook } from "../design/parts/play";
 import { runSpin, settleBack, type Spin } from "../games/wheel/spin";
 import { TurboFx } from "../games/wheel/turbo";
 import { openAlmost, openNoKey, openOffer, openShop } from "../screens/sheets";
@@ -81,6 +85,15 @@ export function homeScene(): Scene {
   return new Home();
 }
 
+/** the player has seen the secret room (its door stands on the home): the first-key scene then does not play again */
+function roomKnown(): boolean {
+  try {
+    return dev("secret") !== null || localStorage.getItem("lbRoom.found") === "1";
+  } catch {
+    return dev("secret") !== null;
+  }
+}
+
 class Home implements Scene {
   id = "home";
   budget = "lobby" as const;
@@ -117,14 +130,19 @@ class Home implements Scene {
   private wheelHolder = new Container({ label: "wheelHolder" });
   // game parts
   private gameUI = new Container({ label: "gameUI" });
-  private dome = new Container({ label: "dome" });
-  private domeWord!: Sticker;
+  private dome = new SpinDome(() => void this.spin());
   private hud = new Container({ label: "hud" });
   private hudTries!: Sticker;
   private hudStars!: Sticker;
   private fx = new Emitter(true);
   private front = new Emitter(false);
   private turbo = new TurboFx();
+  /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
+  private grab!: Grab;
+  private swipeHint = new SwipeHint();
+  private tapHint = new TapHint();
+  private grabPad = new Container({ label: "grabPad" });
+  private gameBack = backArrow(() => back());
   private spinCtl: Spin | null = null;
   private stage = new Container({ label: "stage390" });
   private winLayer = new Container({ label: "winLayer" });
@@ -198,6 +216,21 @@ class Home implements Scene {
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow);
     this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.winLayer);
     this.gameUI.addChild(this.turbo.meter);
+    this.wheel.root.addChild(this.swipeHint);
+    // the pad under the game UI takes a finger on the wheel (the dome and the wallet sit above it)
+    this.grabPad.eventMode = "static";
+    this.gameUI.addChildAt(this.grabPad, 0);
+    this.gameUI.addChild(this.tapHint, this.gameBack);
+    this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
+      can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s }),
+      onThrow: (v) => void this.spin(v),
+      onTouch: () => this.swipeHint.seen(performance.now() / 1000),
+    });
+    this.grabPad.on("pointerdown", (e) => void this.grab.down(e.global.x, e.global.y));
+    this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
+    this.grabPad.on("pointerup", () => this.grab.up());
+    this.grabPad.on("pointerupoutside", () => this.grab.up());
     // during cruise a tap anywhere drives the wheel (the result is already decided; taps only change the show)
     this.root.on("pointerdown", (e) => {
       const sp = this.spinCtl;
@@ -525,26 +558,8 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ game mode parts
   private buildGame(): void {
-    // the green dome in the wheel's centre
-    const g = pic("rd_green", H.domeAnim.size);
-    const shine1 = new Sprite(sheenTex());
-    shine1.anchor.set(0.5);
-    shine1.blendMode = "add";
-    shine1.alpha = 0;
-    this.domeWord = new Sticker({ text: tr("wheel.spin"), style: "btnGreen", tone: { size: H.domeAnim.wordSize, sw: H.domeAnim.wordSw, depth: H.domeAnim.wordDepth }, fit: H.domeAnim.wordFit, letters: true, hot: true });
-    this.dome.addChild(g, shine1, this.domeWord);
-    this.loops.push(shine(this.domeWord, { ...H.shine.dome }));
-    this.gameAnims.push((t) => {
-      const u = 0.5 + 0.5 * Math.sin((t / H.domeAnim.pulseS) * Math.PI * 2);
-      g.scale.set((H.domeAnim.size / g.texture.width) * (1 + H.domeAnim.pulseAmp * u));
-      const k = (t % H.domeAnim.shinePeriod) / H.domeAnim.shinePeriod;
-      shine1.visible = k > H.domeAnim.shineFrom && k < H.domeAnim.shineTo;
-      shine1.x = lerp(-H.domeAnim.shineX, H.domeAnim.shineX, (k - H.domeAnim.shineFrom) / H.domeAnim.shineLen);
-      shine1.width = H.dome.shine.w;
-      shine1.height = H.dome.shine.h;
-      shine1.alpha = H.dome.shine.alpha;
-    });
-    pressable(this.dome, () => void this.spin(), { hit: { ...H.dome.hit } });
+    // the green dome in the wheel's centre (shared with the room)
+    this.gameAnims.push((t) => this.dome.update(t));
     // wallet capsules (top right)
     const mkCap = (art: "tk_body" | "rb_star", w: number) => {
       const c = new Container();
@@ -700,6 +715,12 @@ class Home implements Scene {
     this.vig.width = W * H.comp.vigW;
     this.vig.height = Hh * H.comp.vigH;
     this.hud.position.set(W - l.margin - H.comp.hudInset, l.safe.top + 10);
+    this.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
+    const BK = playLook.back;
+    this.gameBack.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, l.safe.top + BK.top + BK.edge);
+    this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
+    this.tapHint.position.set(this.stageFit.x + playLook.tap.x * s, this.stageFit.y + playLook.tap.y * s);
+    this.tapHint.scale.set(s);
     // the turbo meter: where the old #spin bar stood (stage 195, 620)
     this.turbo.meter.position.set(this.stageFit.x + H.comp.stageMidX * this.stageFit.s, this.stageFit.y + H.comp.meterY * this.stageFit.s);
     this.turbo.meter.scale.set(this.stageFit.s);
@@ -777,6 +798,8 @@ class Home implements Scene {
     this.dome.scale.set(gs * (1 - smooth(0, H.life2.domeFade, z)));
     this.dome.visible = z < H.life2.domeHideAt;
     this.turbo.update(S, t, dt, this.L.width / 2, this.L.height / 2, gs);
+    this.swipeHint.update(t, this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.win && !this.chestOpen && !this.grab.held && z < playLook.swipe.zMax);
+    this.tapHint.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
@@ -851,6 +874,7 @@ class Home implements Scene {
    * shade fills the strips outside that band. */
   private async openDeck(p: Prize): Promise<void> {
     this.chestOpen = true;
+    const known = roomKnown();
     setTeleScene("chest");
     const L = this.L;
     const shade = new Sprite(Texture.WHITE);
@@ -869,7 +893,13 @@ class Home implements Scene {
       const left = new Promise<void>((r) => (leave = r));
       pushOverlay("modal", "deck", () => leave());
       const r = await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, left);
-      // «В КОМНАТУ» on the summary: the room opens once the chest is gone
+      // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
+      // (old deck-end.js → room/reveal.js); later the room opens once the chest is gone
+      if (r?.room && !known && r.from) {
+        await acquire("room", "home", undefined, true);
+        // resolves when the passage of light covers the screen: the chest goes away under it, the room swaps in
+        await firstKey(L.width, L.height, r.from);
+      }
       if (r?.room) queueMicrotask(() => void go("room"));
     } finally {
       popOverlay("deck");
@@ -1049,7 +1079,8 @@ class Home implements Scene {
   }
 
   // ------------------------------------------------------------------ spin
-  async spin(): Promise<void> {
+  /** `flick`: the speed of a throw when the finger started the spin */
+  async spin(flick = 0): Promise<void> {
     if (this.busy || this.wheel.S.spinning || this.win) return;
     this.busy = true;
     try {
@@ -1060,15 +1091,20 @@ class Home implements Scene {
       this.root.eventMode = "static";
       this.root.hitArea = new Rectangle(0, 0, this.L.width, this.L.height);
       let fired = false;
+      // the lamp under the wheel says «УДАЧИ!» while it launches (old spin.js)
+      this.turbo.luck();
+      this.tapHint.start(performance.now() / 1000);
       const sp = runSpin(this.wheel.S, this.wheel.g.n, r.index, {
         onSecond: () => {
           const p = { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y };
           sparks(this.fx, p.x, p.y - H.spinFx.secondLift * this.wheel.root.scale.y, H.spinFx.secondCount, 1);
         },
         onPhase: (ph) => {
-          if (ph === "cruise") this.turbo.show(true);
-          if (ph === "settle" && !fired) this.turbo.show(false);
+                    if (ph === "cruise") this.turbo.show(true);
+          if (ph === "settle" && !fired) this.turbo.luck();
+          this.tapHint.cruise(ph === "cruise");
         },
+        onTap: () => this.tapHint.tapped(performance.now() / 1000),
         onStage: (st) => {
           this.turbo.setStage(st);
           const b = this.turbo.meter.getBounds();
@@ -1077,9 +1113,10 @@ class Home implements Scene {
         },
         onTurbo: () => {
           fired = true;
+          this.tapHint.turboOn();
           this.turbo.burst(this.fx, this.front, this.L.width, this.gameUI, this.stageFit.x + H.comp.stageMidX * gs, this.stageFit.y + H.comp.turboBurstY * gs);
         },
-      });
+      }, flick);
       this.spinCtl = sp;
       await sp.done;
       this.spinCtl = null;
@@ -1087,6 +1124,7 @@ class Home implements Scene {
       this.root.hitArea = null;
       await this.landed(r.index, r);
     } catch (e) {
+      this.turbo.show(false);
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
         haptic("error");
         // no try left and the stars do not cover a spin → «almost enough» with what is missing (old wheel/wallet.js);
@@ -1146,6 +1184,8 @@ class Home implements Scene {
     const w = getWallet();
     await acquire("win", "wheelGame");
     this.wheel.S.taken = true;
+    // the window opens: the «УДАЧИ!» lamp goes
+    this.turbo.show(false);
     const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r?.play ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined, againCost: nextSpin() === "stars" ? { stars: w.price, balance: w.stars } : undefined }, this.L.width, this.L.height, from);
     this.win = win;
     // Back closes the window (as its cross does)
@@ -1182,12 +1222,7 @@ class Home implements Scene {
       this.door.keys = w.keys;
       return;
     }
-    let found = dev("secret") !== null || w.keys > 0;
-    try {
-      found ||= localStorage.getItem("lbRoom.found") === "1";
-    } catch {
-      /* storage off: only keys count */
-    }
+    const found = roomKnown() || w.keys > 0;
     if (!found || this.doorLoading) return;
     this.doorLoading = true;
     void acquire("room", "home", undefined, true).then(() => {
@@ -1241,6 +1276,9 @@ class Home implements Scene {
     this.leave();
     this.layoutStop?.();
     this.loops.forEach((l) => l.kill());
+    this.dome.dispose();
+    this.swipeHint.dispose();
+    this.tapHint.dispose();
     this.wheel.dispose();
     this.root.destroy({ children: true });
   }

@@ -28,6 +28,8 @@ export const editorLook = {
     segFillAlpha: 0.55,
     segOnMid: 55,
     pctMin: 56,
+    /** the picture of a prize's kind at the head of its row (px) */
+    picSize: 40,
     gripAlpha: 0.5,
     cardPad: "var(--sp-3)",
     dockFillTop: 0.97,

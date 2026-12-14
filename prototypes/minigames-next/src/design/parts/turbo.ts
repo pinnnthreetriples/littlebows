@@ -7,7 +7,7 @@ export const turboLook = {
   rest: { x: 1, y: 1 },
   meter: {
     /** the bar's width (px) and the share of it taken by the text fit */
-    w: 300,
+    w: 346,
     fit: 0.6,
     /** the hot fill: its width and height as shares of the bar */
     fillW: 0.8786,

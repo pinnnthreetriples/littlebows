@@ -47,6 +47,9 @@ export const spinLook = {
     /** wind back (rad) */
     windBack: 0.18,
     windBackTime: { duration: 0.38, ease: ease.out },
+    /** a spin thrown by the finger (old spin.js): no wind-back, the wheel goes on the way it was thrown (rad per unit of speed) */
+    flickTurn: 0.1,
+    flickTime: { duration: 0.1, ease: ease.linear },
     zoomIn: { z: -0.035, duration: time.medium1, ease: ease.wave },
     zoomHold: { z: 1.014, duration: time.xlong3, ease: ease.inOut },
     zoomOut: { z: 1, duration: time.long1, ease: ease.wave },

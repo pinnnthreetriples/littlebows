@@ -1,0 +1,290 @@
+// THE FINGER ON THE WHEEL (old wheel/input.js, hints.js, hint.css, swipe.css), shared by the home's game mode and the
+// secret room:
+// - Grab: in the idle state a finger takes the rim and the wheel follows it; let go fast enough clockwise and the spin
+//   starts from that speed (the prize is still the server's); too weak and it swings back onto the nearest sector.
+// - SwipeHint: on touch screens, while the wheel waits untouched, a hand comes down on the upper right of the rim, drags
+//   along it clockwise with a soft trail behind the finger, and lets go; it hides on the first touch.
+// - TapHint: during the cruise, when nobody tapped for a while, «ТАПАЙ — РАЗГОНЯЙ!» and a hand poking a ring.
+// - backArrow: the round gold arrow at the top of the game screens.
+import gsap from "gsap";
+import { Container, Graphics, Sprite } from "pixi.js";
+import { ring as ringTex } from "../../fx/textures";
+import { palette } from "../../design/tokens";
+import { playLook } from "../../design/parts/play";
+import { t as tr } from "../../services/i18n";
+import { haptic } from "../../core/telegram";
+import { Sticker } from "../../ui/pixi/sticker";
+import { surge } from "../../ui/pixi/letters";
+import { pic, pressable } from "../../ui/pixi/kit";
+import { K0, RO } from "./geometry";
+import type { WheelState } from "./view";
+
+const P = playLook;
+const D2R = Math.PI / 180;
+const now = (): number => performance.now();
+export const TOUCH = typeof matchMedia === "function" && (matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0);
+
+/** Where the wheel is on the screen: its centre, its rim radius (screen px) and the stage scale. */
+export interface WheelAt { x: number; y: number; r: number; s: number }
+
+export class Grab {
+  private g: { a: number; th: number; sum: number; hist: [number, number][] } | null = null;
+  constructor(private S: WheelState, private step: () => number, private o: { can(): boolean; at(): WheelAt; onThrow(speed: number): void; onTouch(): void }) {}
+  get held(): boolean {
+    return !!this.g;
+  }
+  /** a finger came down at (x, y) of the screen: true when it took the wheel */
+  down(x: number, y: number): boolean {
+    this.o.onTouch();
+    const c = this.o.at();
+    const rr = Math.hypot(x - c.x, y - c.y);
+    if (!this.o.can() || rr > c.r + P.grab.rimSlack * c.s || rr < P.grab.hubMin * c.s) return false;
+    gsap.killTweensOf(this.S, "theta");
+    this.g = { a: Math.atan2(y - c.y, x - c.x), th: this.S.theta, sum: 0, hist: [[now(), 0]] };
+    return true;
+  }
+  move(x: number, y: number): void {
+    const g = this.g;
+    if (!g) return;
+    const c = this.o.at();
+    const a = Math.atan2(y - c.y, x - c.x);
+    let d = a - g.a;
+    d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
+    g.a = a;
+    g.sum += d;
+    this.S.theta = g.th + g.sum;
+    g.hist.push([now(), g.sum]);
+    if (g.hist.length > P.grab.samples) g.hist.shift();
+  }
+  up(): void {
+    const g = this.g;
+    if (!g) return;
+    this.g = null;
+    const t = now();
+    const from = g.hist.find((p) => t - p[0] < P.grab.window) ?? g.hist[g.hist.length - 1];
+    const dt = Math.max(P.grab.minDt, (t - from[0]) / 1000);
+    const v = (g.sum - from[1]) / dt;
+    if (this.o.can() && (v > P.grab.fast || (g.sum > P.grab.turn && v > P.grab.slow))) {
+      haptic("press");
+      this.o.onThrow(Math.min(P.grab.max, Math.max(P.grab.min, v)));
+    } else {
+      const st = this.step();
+      gsap.to(this.S, { theta: Math.round(this.S.theta / st) * st, ...P.grab.back });
+    }
+  }
+}
+
+/** A hand in parts (old .hd: the hand and its cuff), pivoted on its fingertip. */
+function handParts(H: { w: number; cuffX: number; cuffY: number; cuffW: number; tipX: number; tipY: number }): { c: Container; hn: Sprite; cf: Sprite } {
+  const c = new Container({ label: "hand" });
+  const hn = pic("hd_hand", H.w, 0, 0);
+  const cf = pic("hd_cuff", H.cuffW, 0, 0);
+  cf.position.set(H.cuffX, H.cuffY);
+  c.addChild(hn, cf);
+  c.pivot.set(H.tipX, H.tipY);
+  return { c, hn, cf };
+}
+
+/** The swipe hint, drawn inside the wheel's root (wheel units; the rim radius is RO). */
+export class SwipeHint extends Container {
+  private hand = handParts(P.swipe.hand);
+  private ring = new Sprite(ringTex());
+  private trail = new Graphics();
+  private p = { a: P.swipe.a0 as number, press: 0, tail: 0, glow: 0 };
+  private tl: gsap.core.Timeline;
+  private shownNow = false;
+  private quiet: number = P.swipe.firstQuiet;
+  constructor() {
+    super({ label: "swipeHint" });
+    const W = P.swipe;
+    this.eventMode = "none";
+    this.visible = false;
+    this.alpha = 0;
+    this.ring.anchor.set(0.5);
+    this.ring.blendMode = "add";
+    this.ring.tint = palette[W.ring.tint];
+    this.trail.blendMode = "add";
+    this.addChild(this.trail, this.ring, this.hand.c);
+    const T = W.tl, p = this.p;
+    this.tl = gsap.timeline({ repeat: -1, repeatDelay: T.repeatDelay, paused: true })
+      .set(p, { a: W.a0, press: 0, tail: 0, glow: 0 })
+      .set(this.hand.c, { alpha: 0 })
+      .set(this.ring, { alpha: 0 })
+      .to(this.hand.c, { alpha: 1, ...T.handIn }, 0)
+      .to(p, { press: 1, ...T.press }, T.pressAt)
+      .fromTo(this.ring, { alpha: 1, ringK: W.ring.from }, { alpha: 0, ringK: W.ring.to, duration: W.ring.duration, ease: T.handOut.ease }, W.ring.at)
+      .to(p, { a: W.a1, ...T.move }, T.moveAt)
+      .to(p, { tail: W.trail.tail, ...T.tail }, T.moveAt)
+      .to(p, { glow: 1, ...T.glow }, T.moveAt)
+      .to(p, { press: 0, ...T.lift }, T.liftAt)
+      .to(this.hand.c, { alpha: 0, ...T.handOut }, T.outAt)
+      .to(p, { tail: 0, glow: 0, ...T.fadeTail }, T.outAt);
+  }
+  /** a finger touched the screen: the hint goes and waits a while */
+  seen(t: number): void {
+    this.quiet = t + P.swipe.afterTouch;
+    if (this.shownNow) this.toggle(false, t);
+  }
+  private toggle(on: boolean, t: number): void {
+    this.shownNow = on;
+    if (on) {
+      this.visible = true;
+      this.tl.restart();
+    } else {
+      this.quiet = Math.max(this.quiet, t + P.swipe.afterHide);
+    }
+    gsap.to(this, { alpha: on ? 1 : 0, duration: P.swipe.fade, overwrite: true, onComplete: () => {
+      if (!this.shownNow) {
+        this.visible = false;
+        this.tl.pause();
+      }
+    } });
+  }
+  /** every frame: `waiting` = the wheel is idle, untouched, the camera out */
+  update(t: number, waiting: boolean): void {
+    if (!TOUCH) return;
+    const want = waiting && t > this.quiet;
+    if (want !== this.shownNow) this.toggle(want, t);
+    if (this.visible) this.put();
+  }
+  private put(): void {
+    const W = P.swipe, H = W.hand, p = this.p;
+    const R = RO * W.radius, an = p.a * D2R, u = 1 / K0;
+    const x = R * Math.cos(an), y = R * Math.sin(an);
+    this.hand.c.position.set(x, y + H.lift * u * (1 - p.press));
+    this.hand.c.rotation = (H.tilt + (p.a - W.a0) * H.tiltPerDeg) * D2R;
+    this.hand.c.scale.set(u * (H.scale - H.pressScale * p.press));
+    const rk = (this.ring as Sprite & { ringK?: number }).ringK ?? W.ring.from;
+    this.ring.position.set(x, y);
+    this.ring.width = this.ring.height = W.ring.size * u * rk;
+    const g = this.trail;
+    g.clear();
+    if (p.glow <= 0) return;
+    const span = W.a1 - W.a0, f = ((p.a - W.a0) / span) * 100, t0 = Math.max(0, f - p.tail);
+    W.trail.widths.forEach((w, k) => {
+      const from = t0 + k * W.trail.cut;
+      if (f - from <= 0) return;
+      const a0 = (W.a0 + (span * from) / 100) * D2R, a1 = (W.a0 + (span * f) / 100) * D2R;
+      g.moveTo(R * Math.cos(a0), R * Math.sin(a0)).arc(0, 0, R, a0, a1).stroke({ width: w * u, color: palette[W.trail.color], alpha: W.trail.alphas[k] * p.glow, cap: "round" });
+    });
+  }
+  dispose(): void {
+    this.tl.kill();
+    gsap.killTweensOf(this);
+  }
+}
+
+/** The tap hint, in the 390-wide stage (the scene places it at stage 195, 400 and scales it with the stage). */
+export class TapHint extends Container {
+  private word: Sticker;
+  private wordLoop: gsap.core.Timeline | null = null;
+  private hand = handParts(P.tap.hand);
+  private rings = [new Sprite(ringTex()), new Sprite(ringTex())];
+  private shownNow = false;
+  private lastTap = 0;
+  private cruising = false;
+  private turbo = false;
+  constructor() {
+    super({ label: "tapHint" });
+    const T = P.tap, Pl = T.word.pill;
+    this.eventMode = "none";
+    this.visible = false;
+    this.alpha = 0;
+    const pill = new Graphics()
+      .roundRect(-Pl.w / 2 - Pl.outer, -Pl.h / 2 - Pl.outer, Pl.w + Pl.outer * 2, Pl.h + Pl.outer * 2, Pl.r + Pl.outer).fill({ color: palette.orange8, alpha: Pl.outerAlpha })
+      .roundRect(-Pl.w / 2, -Pl.h / 2, Pl.w, Pl.h, Pl.r).fill({ color: palette.violet11, alpha: Pl.alpha }).stroke({ color: palette.gold7, width: Pl.border });
+    this.word = new Sticker({ text: tr("wheel.tapHint"), style: "hint", fit: T.word.fit, letters: true, hot: true });
+    const w = new Container({ label: "tapWord" });
+    w.addChild(pill, this.word);
+    w.y = T.word.y;
+    for (const r of this.rings) {
+      r.anchor.set(0.5);
+      r.blendMode = "add";
+      r.tint = palette.gold2;
+    }
+    this.addChild(w, ...this.rings, this.hand.c);
+  }
+  /** the spin's start: the quiet time counts from the press (old spin.js) */
+  start(t: number): void {
+    this.lastTap = t;
+    this.turbo = false;
+  }
+  cruise(on: boolean): void {
+    this.cruising = on;
+  }
+  /** a tap: the hint goes and may come back after a quiet while (old turbo.js) */
+  tapped(t: number): void {
+    this.lastTap = t;
+    if (this.shownNow) this.toggle(false);
+  }
+  turboOn(): void {
+    this.turbo = true;
+    if (this.shownNow) this.toggle(false);
+  }
+  update(t: number, z: number): void {
+    const T = P.tap;
+    // it comes once nobody tapped for a while and stays until the wheel settles (old tick.js / settle())
+    if (!this.shownNow && this.cruising && !this.turbo && z > T.zMin && t - this.lastTap > T.quiet) this.toggle(true);
+    else if (this.shownNow && !this.cruising) this.toggle(false);
+    if (!this.visible) return;
+    // the poke: rest → press at 45 % → rest
+    const k = (t % T.poke.period) / T.poke.period;
+    const u = k < T.poke.pressAt ? k / T.poke.pressAt : (1 - k) / (1 - T.poke.pressAt);
+    const e = 0.5 - 0.5 * Math.cos(u * Math.PI);
+    const h = this.hand;
+    h.c.position.set(T.poke.restX * (1 - e), T.poke.restY * (1 - e));
+    h.c.rotation = (T.poke.tilt + T.poke.restRot + (T.poke.pressRot - T.poke.restRot) * e) * D2R;
+    const pk = 1 + (T.poke.pressScale - 1) * e;
+    h.c.scale.set(pk);
+    // the hand squashes, the cuff waves
+    const Q = T.squash;
+    const sq = k < Q.at1 ? k / Q.at1 : k < Q.at2 ? 1 + (k - Q.at1) / (Q.at2 - Q.at1) : 2 + (k - Q.at2) / (1 - Q.at2);
+    const sx = sq < 1 ? 1 + (Q.sx1 - 1) * sq : sq < 2 ? Q.sx1 + (Q.sx2 - Q.sx1) * (sq - 1) : Q.sx2 + (1 - Q.sx2) * (sq - 2);
+    const sy = sq < 1 ? 1 + (Q.sy1 - 1) * sq : sq < 2 ? Q.sy1 + (Q.sy2 - Q.sy1) * (sq - 1) : Q.sy2 + (1 - Q.sy2) * (sq - 2);
+    const hw = h.hn.texture.width, hh = h.hn.texture.height;
+    h.hn.scale.set((T.hand.w / hw) * sx, (T.hand.w / hw) * sy);
+    h.hn.y = (T.hand.w * hh / hw) * (1 - sy);
+    const cw = T.cuff, cu = k < cw.at ? k / cw.at : (1 - k) / (1 - cw.at);
+    const ce = 0.5 - 0.5 * Math.cos(cu * Math.PI);
+    h.cf.rotation = (cw.rotA + (cw.rotB - cw.rotA) * ce) * D2R;
+    h.cf.y = T.hand.cuffY - cw.liftB * ce;
+    // the rings ripple out from the fingertip
+    this.rings.forEach((r, i) => {
+      const R = T.rings;
+      const q = (((t - i * R.lag) % T.poke.period) + T.poke.period) % T.poke.period / T.poke.period;
+      r.width = r.height = R.size * (R.from + (R.to - R.from) * (1 - (1 - q) * (1 - q)));
+      r.alpha = q < R.peakAt ? q / R.peakAt : (1 - q) / (1 - R.peakAt);
+    });
+  }
+  private toggle(on: boolean): void {
+    this.shownNow = on;
+    if (on) {
+      this.visible = true;
+      this.wordLoop?.kill();
+      this.wordLoop = surge(this.word);
+    }
+    gsap.to(this, { alpha: on ? 1 : 0, duration: P.tap.fade, overwrite: true, onComplete: () => {
+      if (!this.shownNow) {
+        this.visible = false;
+        this.wordLoop?.kill();
+        this.wordLoop = null;
+      }
+    } });
+  }
+  dispose(): void {
+    this.wordLoop?.kill();
+    gsap.killTweensOf(this);
+  }
+}
+
+/** The round gold back arrow (old .back): mirrored for right-to-left by the caller (scale.x of its arrow). */
+export function backArrow(onTap: () => void): Container & { arrow: Graphics } {
+  const B = P.back;
+  const c = new Container({ label: "back" }) as Container & { arrow: Graphics };
+  const bk = pic("bt_on", B.size);
+  const arrow = new Graphics().moveTo(B.arrowX, -B.arrowY).lineTo(B.arrowTip, 0).lineTo(B.arrowX, B.arrowY).stroke({ color: palette.orange8, width: B.arrowW, cap: "round", join: "round" });
+  c.addChild(bk, arrow);
+  c.arrow = arrow;
+  pressable(c, onTap, { hit: { ...B.hit } });
+  return c;
+}

@@ -13,8 +13,8 @@ import type { RibbonTone } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease, palette, time, z } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
-import { panel } from "../../ui/pixi/frames";
-import { pic, pressable } from "../../ui/pixi/kit";
+import { Frame, panel } from "../../ui/pixi/frames";
+import { label, pic, pressable } from "../../ui/pixi/kit";
 import { shine } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { keyframes } from "./parts";
@@ -51,6 +51,11 @@ export class Sheet {
   private loops: gsap.core.Animation[] = [];
   private stops: (() => void)[] = [];
   private h = 0;
+  private body: Frame | null = null;
+  private errAt = 0;
+  private errBelow: Container[] = [];
+  private errBox: Container | null = null;
+  private errShift = 0;
   private restY = 0;
   private closed = false;
   private dimA: number;
@@ -90,8 +95,64 @@ export class Sheet {
 
   /** Greys the content out and stops its taps while a request runs. */
   busy(on: boolean): void {
+    if (on) this.showError(null);
     this.content.alpha = on ? M.busyAlpha : 1;
     this.content.interactiveChildren = !on;
+  }
+
+  /** Where the refusal stands (old: between the sheet's lines and its button): `y` is the top of the place, `below` are the
+   * content children under it, which move down when a refusal appears. */
+  errorSlot(y: number, below: Container[] = []): void {
+    this.errAt = y;
+    this.errBelow = below;
+  }
+
+  /** Says the server's refusal inside the sheet, in red (the panel grows); `null` takes it away. */
+  showError(text: string | null): void {
+    const E = K.err;
+    if (this.errBox) {
+      this.errBox.destroy({ children: true });
+      this.errBox = null;
+    }
+    let shift = 0;
+    if (text && this.errAt) {
+      const w = this.inner - E.margin * 2;
+      const line = label(text, "caption", E.text, { align: "center", wrap: w - E.padX * 2, size: E.size, shadow: E.shadow });
+      const h = line.height + E.padY * 2;
+      const box = new Container({ label: "sheetError" });
+      box.addChild(
+        new Graphics()
+          .roundRect(0, 0, w, h, E.radius)
+          .fill({ color: palette[E.fill], alpha: E.fillAlpha })
+          .roundRect(E.rimW / 2, E.rimW / 2, w - E.rimW, h - E.rimW, E.radius)
+          .stroke({ color: palette[E.rim], alpha: E.rimAlpha, width: E.rimW }),
+      );
+      line.position.set(w / 2, h / 2);
+      box.addChild(line);
+      box.position.set(LY.border + E.margin, this.errAt);
+      this.content.addChild(box);
+      this.errBox = box;
+      shift = h + this.gap;
+    }
+    const d = shift - this.errShift;
+    this.errShift = shift;
+    for (const c of this.errBelow) c.y += d;
+    if (d && this.h) this.resize(this.h + d);
+  }
+
+  /** The panel becomes `h` tall (its top moves, the bottom stays on the safe edge). */
+  private resize(h: number): void {
+    this.h = h;
+    if (this.body) {
+      this.box.removeChild(this.body);
+      this.body.destroy();
+      this.body = panel(this.bw, h, LY.border);
+      this.box.addChildAt(this.body, 0);
+    }
+    this.box.hitArea = new Rectangle(0, 0, this.bw, h);
+    gsap.killTweensOf(this.box);
+    this.layoutAll();
+    this.box.y = this.restY;
   }
 
   /** The panel is `h` tall: puts everything in place and plays the entrance. `rows` rise in one after another. */
@@ -111,7 +172,8 @@ export class Sheet {
     this.cross.position.set(this.bw - LY.border - LY.close.right - LY.close.size / 2, LY.border + LY.close.top + LY.close.size / 2);
     const half = LY.close.size / 2;
     pressable(this.cross, () => this.close(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size } });
-    inside.addChild(panel(this.bw, h, LY.border), this.content, this.ribbon, this.cross);
+    this.body = panel(this.bw, h, LY.border);
+    inside.addChild(this.body, this.content, this.ribbon, this.cross);
     this.dim.eventMode = "static";
     this.dim.on("pointertap", () => this.close());
     this.root.addChild(this.dim, this.box);

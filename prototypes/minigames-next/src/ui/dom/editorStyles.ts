@@ -23,6 +23,8 @@ const css = `
 .ed-line{display:flex;align-items:center;gap:var(--sp-2)}
 .ed-line .dm-bar{flex:1;min-inline-size:0}
 .ed-n{flex:none;inline-size:${C.numW};text-align:center;font:var(--fw-label) var(--fs-label)/var(--lh-label) var(--ff-display);color:var(--c-gold5)}
+.ed-pic{flex:none;display:flex;align-items:center;justify-content:center;inline-size:${C.picSize}px;block-size:${C.picSize}px}
+.ed-pic canvas{max-inline-size:100%;max-block-size:100%}
 .ed-pct{flex:none;min-inline-size:${C.pctMin}px;text-align:center;font:var(--fw-label) var(--fs-caption)/var(--lh-label) var(--ff-display);color:var(--c-gold5)}
 .ed-btns{display:flex;gap:var(--sp-1);flex:none}
 .ed-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}

@@ -99,6 +99,8 @@ export const wheelLook = {
       k35: 39, // blit(c, "bulb_off", RB * Math.sin(a) - 39, -RB * Math.cos(a) - 39, 78, 7
     },
     update: {
+      /** the longest step of the frame's physics (s) */
+      maxDt: 0.05,
       k1: 0.98, // const far = S.z < 0.98;
       k2: 0.95, // const hubA = 1 - smooth(0.55, 0.95, S.z);
       k3: 0.55, // const hubA = 1 - smooth(0.55, 0.95, S.z);

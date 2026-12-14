@@ -26,6 +26,8 @@ export const winLook = {
     pillH: 36,
     lineH: 28,
     missH: 64,
+    /** the miss (old .k-empty on the 390 × 700 stage): the divider, the line (15.5 px) and the button's centre */
+    miss: { ornY: 421, lineY: 448, size: 15.5, buttonY: 648 },
     afterLines: 12,
     valueFit: 320,
     nameFit: 330,

@@ -21,7 +21,7 @@ const M = summaryLook.motion, L = summaryLook.layout, A = M.at, U = M.unit;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** room: the player chose «В КОМНАТУ» (old deck-end.js: two ways on once a video was sold) */
-export interface SummaryResult { kept: number; sold: number; keys: number; room?: boolean }
+export interface SummaryResult { kept: number; sold: number; keys: number; room?: boolean; from?: { x: number; y: number } }
 interface Backdrop { veil: { alpha: number }; kray: { alpha: number } }
 
 export function summary(env: Env, deck: Deck, back: Backdrop, onFrame: (fn: (t: number) => void) => void): Promise<SummaryResult> {
@@ -202,7 +202,9 @@ export function summary(env: Env, deck: Deck, back: Backdrop, onFrame: (fn: (t: 
       if (finished) return;
       finished = true;
       tl.kill();
-      resolve({ kept: nKept, sold: nSold, keys: nSold, room });
+      // `from`: where the first key is born if this is the way into a room the player has not seen (the sold pile)
+      const g = root.toGlobal(T.s);
+      resolve({ kept: nKept, sold: nSold, keys: nSold, room, from: { x: g.x, y: g.y } });
     }
   });
 }

@@ -6,6 +6,8 @@
 /** Palette, 1 = lightest step of a family. Values are 0xRRGGBB. Names follow the old game's ds/tokens.css. */
 export const palette = {
   white: 0xffffff,
+  /** a picture at 70 % brightness (a tint): the old `.spin.off` glass */
+  dim7: 0xb3b3b3,
   black: 0x000000,
   gold1: 0xfffbe0, gold2: 0xfffacd, gold3: 0xfff3b8, gold4: 0xffec96, gold5: 0xffe14d, gold6: 0xffd66b,
   gold7: 0xffbe50, gold8: 0xf4b93a, gold9: 0xffb81c, gold10: 0xe39a17, gold11: 0x8a5600,

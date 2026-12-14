@@ -8,6 +8,8 @@ import {
   admin, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PRIZE_KINDS, PRIZES_PATH, WEIGHT, wording,
   type Pool, type Prize, type PrizeKind,
 } from "../../services/admin";
+import { has, tex } from "../../core/assets";
+import type { ArtName } from "../../design/art";
 import { button } from "../../ui/dom/sheet";
 import { toast } from "../../ui/dom/toast";
 import { el, tk } from "../../ui/dom/parts";
@@ -20,11 +22,28 @@ const KINDS: PrizeKind[] = ["videos", "tries", "discount", "empty"];
 const LABEL: Record<PrizeKind, string> = { videos: "editor.kindVideos", tries: "editor.kindTries", discount: "editor.kindDiscount", empty: "editor.kindEmpty" };
 const NOUN: Record<PrizeKind, string> = { videos: "editor.nounVideos", tries: "editor.nounTries", discount: "editor.nounDiscount", empty: "" };
 
+const ICON: Record<PrizeKind, ArtName> = { videos: "ic_video", tries: "ic_ticket", discount: "ic_discount", empty: "ic_empty" };
+
+/** Draws an art picture (an atlas frame) into a canvas for the DOM; an empty canvas when its bundle is not loaded. */
+function artPic(name: ArtName, into: HTMLCanvasElement): void {
+  const ctx = into.getContext("2d");
+  if (!ctx || !has(name)) return;
+  const t = tex(name);
+  const res = t.source.resolution;
+  const f = t.frame;
+  const src = t.source.resource as CanvasImageSource;
+  into.width = Math.round(f.width * res);
+  into.height = Math.round(f.height * res);
+  ctx.clearRect(0, 0, into.width, into.height);
+  ctx.drawImage(src, f.x * res, f.y * res, f.width * res, f.height * res, 0, 0, into.width, into.height);
+}
+
 interface Row {
   el: HTMLElement;
   p: Prize;
   m: ReturnType<typeof meter>;
   kind: PrizeKind | "";
+  pic: HTMLCanvasElement;
   pct: HTMLElement;
   foot: HTMLElement;
   fields: HTMLElement;
@@ -57,12 +76,16 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
   function makeRow(p: Prize): Row {
     const row = el("article", "dm-card ed-row");
     const headLine = el("div", "ed-line");
+    const pic = el("span", "ed-pic");
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    pic.append(canvas);
     const pctText = el("span", "ed-pct dm-num");
     const m = meter(0);
     const foot = el("p", "dm-err");
     foot.hidden = true;
     const fields = el("div", "ed-fields ed-flow");
-    const r = { el: row, p, m, kind: "", pct: pctText, foot, fields } as unknown as Row;
+    const r = { el: row, p, m, kind: "", pic: canvas, pct: pctText, foot, fields } as unknown as Row;
     const clear = (): void => {
       r.foot.hidden = true;
       row.classList.remove("err");
@@ -102,7 +125,7 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
     r.rm.addEventListener("click", () => gone.show(tk("editor.askPrizeText"), () => void send(r, () => admin<{ pool: Pool }>("DELETE", `${PRIZES_PATH}/${r.p.id}`))));
     const buttons = el("div", "ed-btns");
     buttons.append(r.up, r.down, r.rm);
-    headLine.append(pctText, m, buttons);
+    headLine.append(pic, pctText, m, buttons);
     row.append(headLine, r.seg.el, fields, foot);
     r.busy = (on) => {
       row.classList.toggle("ed-busy", on);
@@ -123,6 +146,7 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
     const k = kindOf(p);
     r.el.setAttribute("aria-label", p.title || tk("editor.prizeAria"));
     r.seg.set(k);
+    artPic(ICON[k], r.pic);
     if (r.kind !== k) {
       r.amount?.el.remove();
       r.amount =

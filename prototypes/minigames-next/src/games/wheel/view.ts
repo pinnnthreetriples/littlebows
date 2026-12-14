@@ -85,6 +85,7 @@ export class WheelView {
   private tbeam = new Sprite();
   private nums: (Part | null)[] = [];
   private lastIdx = 0;
+  private lastTheta = 0;
   private twitchAt = 4;
   private opts: WheelOpts;
   private dimFor = -2;
@@ -269,7 +270,8 @@ export class WheelView {
 
   update(dt: number, t: number): void {
     const S = this.S, g = this.g;
-    const dts = dt / 1000;
+    // one step is at most 50 ms (old tick.js): a slow frame must not throw the pointer's spring out of its range
+    const dts = Math.min(LK.update.maxDt, dt / 1000);
     const far = S.z < LK.update.k1;
     const hubA = 1 - smooth(LK.update.k3, LK.update.k2, S.z);
     const beat = Math.exp(-Math.max(0, t - S.tickT) * LK.update.k4);
@@ -279,7 +281,10 @@ export class WheelView {
     const idx = Math.floor(S.theta / g.step - 0.5);
     if (idx !== this.lastIdx) {
       const fast = Math.abs(S.omega) > LK.update.k5;
-      if (fast) S.ptr = -Math.min(0.5, LK.update.k7 + Math.abs(S.omega) * LK.update.k6) * Math.sign(idx - this.lastIdx);
+      if (fast) {
+        S.ptr = -Math.min(0.5, LK.update.k7 + Math.abs(S.omega) * LK.update.k6) * Math.sign(idx - this.lastIdx);
+        S.ptrV = 0;
+      }
       if (S.spinning) {
         S.tickT = t;
         this.opts.onTick?.(Math.min(1, Math.abs(S.omega) / LK.update.k8));
@@ -289,8 +294,12 @@ export class WheelView {
     if (S.tremble > 0) S.ptr = S.tremble + LK.update.k10 * Math.sin(t * LK.update.k9);
     else {
       const u = mod(S.theta / g.step - 0.5, 1);
-      if (S.spinning && Math.abs(S.omega) < LK.update.k15 && u < LK.update.k14) S.ptr += ((u / LK.update.k13) * LK.update.k12 - S.ptr) * Math.min(1, dts * LK.update.k11);
-      else {
+      // a peg pushes the pointer while the wheel turns forward slowly (old tick.js: the same in a spin and under the finger)
+      const forward = S.theta > this.lastTheta;
+      if (Math.abs(S.omega) <= LK.update.k15 && forward && u < LK.update.k14) {
+        S.ptr += ((u / LK.update.k13) * LK.update.k12 - S.ptr) * Math.min(1, dts * LK.update.k11);
+        S.ptrV = 0;
+      } else {
         const soft = Math.abs(S.omega) > LK.update.k18 ? LK.update.k17 : LK.update.k16;
         S.ptrV += (-LK.update.k19 * S.ptr - soft * S.ptrV) * dts;
         S.ptr += S.ptrV * dts;
@@ -300,6 +309,7 @@ export class WheelView {
         this.twitchAt = t + LK.update.k21 + Math.random() * 2;
       }
     }
+    this.lastTheta = S.theta;
 
     // ---- disc and its ghosts
     this.disc.rotation = S.theta;
