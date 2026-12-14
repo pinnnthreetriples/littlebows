@@ -1,7 +1,6 @@
 import type { Messages } from "./ru";
 const tr: Messages = {
   "app.title": "LittleBows",
-  "home.title": "OYUNLAR",
   "home.starsDone": "yıldız toplandı",
   "home.profile": "Profil",
   "home.stars": "Yıldız bakiyesi",
@@ -100,6 +99,11 @@ const tr: Messages = {
   "room.found": "ANAHTAR BULDUN!",
   "room.enter": "GİR",
   "room.back": "Geri",
+  "lure.upTo": "EN FAZLA {n}",
+  "lure.line": "Kapının ardında yalnızca yıldız veren bir çark var.",
+  "lure.step1": "Video kazan",
+  "lure.step2": "Sat: anahtar",
+  "lure.step3": "Çevir, yıldızları al",
   "almost.title": "NEREDEYSE",
   "almost.enough": "YETER",
   "almost.have": "Sende {n} ★ var",
@@ -171,7 +175,6 @@ const tr: Messages = {
   "offer.soon": "Video almak için bot burada açılacak",
   "offer.left": "{time} kaldı",
   "pay.tries": "Mevcut çevirme",
-  "room.cost": "1 anahtar = 1 çevirme",
   "chest.kept": "TUTULDU",
   "chest.count": "{n, plural, one {# VİDEO} other {# VİDEO}}",
   "chest.tipTitle": "VİDEO SAT",

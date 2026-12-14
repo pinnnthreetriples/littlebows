@@ -121,6 +121,48 @@ export const tensionBeam = () => make("tbeam", T.tensionBeam.w, T.tensionBeam.h,
   for (const [o, col, a] of T.tensionBeam.stops) g.addColorStop(o, rgba(col, a));
   c.fillStyle = g;
   c.fill();
+  // the light has no edge: it fades out to both sides and in from the top
+  const { side, top } = T.tensionBeam.soft;
+  c.globalCompositeOperation = "destination-in";
+  const gx = c.createLinearGradient(0, 0, w, 0);
+  for (const [o, a] of [[0, 0], [side, 1], [1 - side, 1], [1, 0]]) gx.addColorStop(o, rgba("white", a));
+  c.fillStyle = gx;
+  c.fillRect(0, 0, w, h);
+  const gy = c.createLinearGradient(0, 0, 0, h);
+  for (const [o, a] of [[0, 0], [top, 1], [1, 1]]) gy.addColorStop(o, rgba("white", a));
+  c.fillStyle = gy;
+  c.fillRect(0, 0, w, h);
+  c.globalCompositeOperation = "source-over";
+});
+
+/** The swipe hint's comet: tail on the left, head on the right (laid along a rope, x runs along the path). */
+export const swipeTrail = () => make("swipeTrail", T.swipeTrail.w, T.swipeTrail.h, (c) => {
+  const { w, h, pad, bend, core, blur, glow, fill } = T.swipeTrail;
+  const m = h / 2;
+  const comet = (half: number): void => {
+    const hx = w - pad - half;
+    c.beginPath();
+    c.moveTo(0, m);
+    c.quadraticCurveTo(w * bend, m - half, hx, m - half);
+    c.arc(hx, m, half, -Math.PI / 2, Math.PI / 2);
+    c.quadraticCurveTo(w * bend, m + half, 0, m);
+    c.closePath();
+  };
+  c.shadowColor = rgba(glow, 1);
+  c.shadowBlur = blur;
+  comet(m - pad);
+  c.fillStyle = rgba(fill, 1);
+  c.fill();
+  c.shadowBlur = 0;
+  comet((m - pad) * core);
+  c.fillStyle = rgba("white", 1);
+  c.fill();
+  c.globalCompositeOperation = "destination-in";
+  const g = c.createLinearGradient(0, 0, w, 0);
+  fadeStops(g, T.swipeTrail.along);
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+  c.globalCompositeOperation = "source-over";
 });
 
 /** A solid white pixel block (tinted for flashes and dims). */

@@ -26,6 +26,9 @@ export const wheelLook = {
     iconMin: 0.58,
     iconNarrow: 0.25,
     numGap: 16,
+    /** every prize the same size: its longer side (wheel units, × the sector's width share), the gap above the numbers,
+     *  the gap under the rim, the share of the sector's width it may take, the passes of the width fit */
+    prize: { size: 160, gap: 6, rim: 10, wide: 0.86, passes: 4 },
     swFrac: 577 / 1100,
     wedgeMax: 420,
     wedgeK: 240,
@@ -175,7 +178,6 @@ export const wheelLook = {
       k51: 9, // const pop = (tau < 9 ? nn : 0) * NUM_POP + won;
       k52: 0.12, // P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? 0.12 : 
       k53: 0.12, // P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? 0.12 : 
-      k54: 20, // P.translate(0, -g.iconR + (p.kind === "empty" ? 20 : 0));
       k55: 0.7, // drawRig(P, rigOf(p), tau, 1, t + i * 0.7);
       k56: 0.01, // this.halo.visible = far && hubA > 0.01;
       k57: 0.01, // if (far && hubA > 0.01) {

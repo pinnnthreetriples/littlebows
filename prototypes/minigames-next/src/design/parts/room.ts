@@ -8,12 +8,11 @@ export const roomLook = {
     /** the 390 × 700 stage the old page was drawn in */
     stage: { w: 390, h: 700 },
     /** the wheel's camera, the same as the game's: idle centre, the centre when the camera is in, the tension pull */
-    camera: { y0: 318, y1: 560, k: 1.06, tense: 0.055 },
-    /** the title, the violet key button under the wheel and the cost line (the look the owner kept, 2026-12-14) */
+    camera: { y0: 350, y1: 560, k: 1.06, tense: 0.055 },
+    /** the title over the wheel's crown (no button: the wheel is thrown, as the game's; owner 2026-12-14): its centre on
+     *  the stage, and never higher than this far under the top row (the wallet and the arrow) */
     bottom: {
-      titleTone: { size: 20, sw: 3.5, depth: 3 }, titleFit: 260, titleY: 76, titleK: 1.05,
-      btnW: 250, btnY: 612, costK: 0.5, costGap: 16, noKeys: 0.6,
-      knock: 6, knockTween: { duration: 0.5, ease: ease.spring },
+      titleTone: { size: 18, sw: 2.6, depth: 2.5, track: 1.4 }, titleFit: 300, titleY: 62, titleMin: 64, titleK: 1.05,
     },
 
     /** the turbo lamp's place (old #spin at stage 195, 620), the TURBO word, the sparks of a passing second / a new stage */

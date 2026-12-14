@@ -1,7 +1,6 @@
 import type { Messages } from "./ru";
 const uk: Messages = {
   "app.title": "LittleBows",
-  "home.title": "ІГРИ",
   "home.starsDone": "зірок зібрано",
   "home.profile": "Профіль",
   "home.stars": "Баланс зірок",
@@ -100,6 +99,11 @@ const uk: Messages = {
   "room.found": "ТИ ЗНАЙШОВ КЛЮЧ!",
   "room.enter": "УВІЙТИ",
   "room.back": "Назад",
+  "lure.upTo": "ДО {n}",
+  "lure.line": "За дверима — колесо, де виграють лише зірки.",
+  "lure.step1": "Виграй відео",
+  "lure.step2": "Продай за ключ",
+  "lure.step3": "Крути за зірки",
   "almost.title": "МАЙЖЕ ВИСТАЧАЄ",
   "almost.enough": "ВИСТАЧАЄ",
   "almost.have": "У тебе {n} ★",
@@ -171,7 +175,6 @@ const uk: Messages = {
   "offer.soon": "Тут відкриється бот із купівлею відео",
   "offer.left": "Залишилось {time}",
   "pay.tries": "Спроб зараз",
-  "room.cost": "1 ключ = 1 обертання",
   "chest.kept": "ЗАЛИШЕНО",
   "chest.count": "{n, plural, one {# ВІДЕО} few {# ВІДЕО} many {# ВІДЕО} other {# ВІДЕО}}",
   "chest.tipTitle": "ПРОДАЙ ВІДЕО",

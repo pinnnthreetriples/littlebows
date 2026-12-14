@@ -54,6 +54,8 @@ export class Painter {
   private m = [1, 0, 0, 1, 0, 0];
   private glowAlpha = 0;
   alpha = 1;
+  /** when set, every normal part's box (without its shadow margin) is added to it: how big a drawing really is */
+  box: { x0: number; y0: number; x1: number; y1: number } | null = null;
   constructor(public normal: Container, public glow: Container) {}
 
   begin(): void {
@@ -125,6 +127,15 @@ export class Painter {
     const A = (m[0] * cs + m[2] * sn) * sx, B = (m[1] * cs + m[3] * sn) * sx;
     const C = (-m[0] * sn + m[2] * cs) * sy, D = (-m[1] * sn + m[3] * cs) * sy;
     s.setFromMatrix(MAT.set(A, B, C, D, tx, ty));
+    const bx = this.box;
+    if (bx && !glow)
+      for (const [u, v] of [[-px, -py], [1 - px, -py], [-px, 1 - py], [1 - px, 1 - py]]) {
+        const x = tx + A * u * p.w + C * v * p.h, y = ty + B * u * p.w + D * v * p.h;
+        bx.x0 = Math.min(bx.x0, x);
+        bx.x1 = Math.max(bx.x1, x);
+        bx.y0 = Math.min(bx.y0, y);
+        bx.y1 = Math.max(bx.y1, y);
+      }
   }
 }
 const MAT = new Matrix();

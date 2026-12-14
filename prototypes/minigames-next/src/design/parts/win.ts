@@ -37,7 +37,11 @@ export const winLook = {
     button: { w: 198, fit: 142, y: 648 },
     costDy: 12,
     close: { inset: 10, half: 24, top: 12, base: 48, cross: 22, hit: 48 },
-    pill: { pad: 24, check: 24, checkExtra: 30, h: 32, r: 16, checkInset: 20, textGap: 18, fillAlpha: 0.45, strokeAlpha: 0.35, strokeW: 1.5 },
+    /** «already on the balance»: drawn smooth (a canvas, not a jagged Graphics), the check and the words centred with
+     *  equal room at both ends (owner 2026-12-14) */
+    pill: { side: 10, check: 24, gap: 8, h: 32, fillAlpha: 0.45, strokeAlpha: 0.5, strokeW: 1.5, fill: "green10", stroke: "green3" },
+    /** «Всего звёзд: 45»: the words, the prize's icon and the number as a gold sticker, centred as one row */
+    total: { gap: 6, icon: 24, num: { size: 22, sw: 3.5, depth: 2.5 } },
     /** the hero's drop-in start and floor for a miss */
     missStart: { y: -120, s: 1.25, bounceY: 70 },
     fountainDy: 20,

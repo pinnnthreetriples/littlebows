@@ -1,7 +1,7 @@
 // The bottom sheets (old ds sheet.css + shell/home/sheets.css + funnel/sheets.css): the shared sheet base, and the look of the
 // five sheets: tries shop, «almost enough», personal discount, «a key is needed», top-up (design system; every value of
 // their look lives here). Sizes are CSS px at the 390 phone; the old CSS numbers are kept as they were.
-import { ease, time } from "../tokens";
+import { cta, ease, time } from "../tokens";
 
 export const sheetsLook = {
   /** a scale back to normal */
@@ -76,7 +76,7 @@ export const sheetsLook = {
 
   // ---- tries shop ----
   shop: {
-    cta: { w: 300, size: 24, fit: 0.6, top: -2, bottom: -6 },
+    cta: { ...cta.wide, top: -2, bottom: -6 },
     note: { size: 13 },
     cols: 3, gap: 8,
     pack: {
@@ -126,7 +126,7 @@ export const sheetsLook = {
     tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 27, fit: 74, y: 56, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
     glints: [{ size: 30, x: 0.22, y: 0.18, lag: 0 }, { size: 30, x: 0.8, y: 0.46, lag: -1.1 }, { size: 30, x: 0.3, y: 0.96, lag: -1.9 }],
     cap: { h: 46, pad: 6, gap: 8, watch: { size: 36, btn: 14.4, btnY: -20.4, btnHop: 1.5, hand: 4.8, handY: 2.4, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12, flameAnchor: 0.9 }, time: { size: 19, sw: 3.5, depth: 3, minW: 118 }, flame: 26, flicker: { lo: 0.92, hi: 1.06, turn: 3, period: time.long3 } },
-    cta: { w: 300, size: 22, fit: 0.62, top: -2, bottom: -6 },
+    cta: { ...cta.wide, top: -2, bottom: -6 },
     defaultPct: 50,
   },
 
@@ -136,7 +136,23 @@ export const sheetsLook = {
     halo: { size: 260, period: time.loop7, lo: 0.9, hi: 1.06 },
     key: { w: 190, turn0: -24, turn1: -15, rise: 9, period: time.loop8, pivotX: 0.3, gem: 0.9, gemPeriod: time.loop3 },
     glints: [{ size: 30, x: 0.2, y: 0.14, lag: 0 }, { size: 30, x: 0.82, y: 0.5, lag: -1.1 }],
-    cta: { w: 250, size: 20, fit: 0.64, top: -4, bottom: -8 },
+    cta: { ...cta.compact, top: -4, bottom: -8 },
+  },
+
+  // ---- the secret room, for one with no key yet (owner 2026-12-14: lure them in, not just «need a key») ----
+  lure: {
+    h: 168,
+    halo: { size: 300, period: time.loop7, lo: 0.9, hi: 1.06 },
+    /** the heap of stars at the bottom of the block (share of its height), bobbing */
+    heap: { w: 184, y: 0.64, bob: 4, period: time.loop5 },
+    /** «ДО 100» with a star, over the heap (share of the block's height) */
+    prize: { y: 0.22, size: 34, star: 40, gap: 4, fit: 220 },
+    /** the key swings in front of the heap, on the left */
+    key: { w: 84, x: 0.15, y: 0.66, turn0: -30, turn1: -14, period: time.loop8 },
+    glints: [{ size: 30, x: 0.16, y: 0.2, lag: 0 }, { size: 26, x: 0.84, y: 0.36, lag: -1.1 }, { size: 22, x: 0.74, y: 0.9, lag: -1.9 }],
+    /** three steps on violet plates with an arrow between: icon, two lines under it */
+    steps: { h: 104, gap: 18, border: 14, icon: 44, iconY: 32, textY: 74, size: 12, arrow: 20, wrap: 80, art: ["ic_video", "nt_key", "rb_star"] },
+    cta: { ...cta.main, top: -4, bottom: -8 },
   },
 
   // ---- top-up ----
@@ -146,7 +162,7 @@ export const sheetsLook = {
     idle: 0.78, on: { scale: 1.07, glowAlpha: 0.9, glowK: 1.3, duration: time.medium2 },
     tick: { size: 22, right: 25, y: 23, duration: time.medium3 },
     sum: { top: 6, bottom: 10, h: 24, gap: 6, num: 20, star: 20, size: 12 },
-    cta: { w: 250, size: 20, fit: 0.64, top: -4, bottom: -8 },
+    cta: { ...cta.main, top: -4, bottom: -8 },
   },
   ease: { pick: ease.spring, pop: ease.pop, out: ease.out },
 } as const;
