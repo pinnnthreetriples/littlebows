@@ -1,7 +1,6 @@
 import type { Messages } from "./ru";
 const pt: Messages = {
   "app.title": "LittleBows",
-  "home.title": "JOGOS",
   "home.starsDone": "estrelas coletadas",
   "home.profile": "Perfil",
   "home.stars": "Saldo de estrelas",
@@ -100,6 +99,11 @@ const pt: Messages = {
   "room.found": "VOCÊ ACHOU UMA CHAVE!",
   "room.enter": "ENTRAR",
   "room.back": "Voltar",
+  "lure.upTo": "ATÉ {n}",
+  "lure.line": "Atrás da porta há uma roda que só dá estrelas.",
+  "lure.step1": "Ganhe um vídeo",
+  "lure.step2": "Venda: uma chave",
+  "lure.step3": "Gire e pegue estrelas",
   "almost.title": "QUASE LÁ",
   "almost.enough": "BASTA",
   "almost.have": "Você tem {n} ★",
@@ -171,7 +175,6 @@ const pt: Messages = {
   "offer.soon": "O bot abrirá aqui para comprar um vídeo",
   "offer.left": "Restam {time}",
   "pay.tries": "Giros agora",
-  "room.cost": "1 chave = 1 giro",
   "chest.kept": "GUARDADOS",
   "chest.count": "{n, plural, one {# VÍDEO} other {# VÍDEOS}}",
   "chest.tipTitle": "VENDA UM VÍDEO",

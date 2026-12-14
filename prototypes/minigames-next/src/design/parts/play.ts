@@ -7,8 +7,11 @@ export const playLook = {
   grab: {
     /** the finger may land this far outside the rim (stage px), and not inside the hub (stage px from the centre) */
     rimSlack: 14, hubMin: 50,
-    /** the speed is read over the last 110 ms of the drag (at most 8 samples) */
-    window: 110, samples: 8, minDt: 0.016,
+    /** the speed is read over the last 110 ms of the drag (at most 16 samples: phones send 120 a second) */
+    window: 110, samples: 16, minDt: 0.016,
+    /** after a throw the wheel keeps turning on its own while the server decides (it froze before): it loses speed down
+     *  to `keep` of it over `time` s; the spin then takes it from the speed it has */
+    coast: { keep: 0.55, time: 1.2, ease: ease.out },
     /** a throw: faster than `fast`, or turned more than `turn` and faster than `slow` */
     fast: 1.6, turn: 0.5, slow: 0.3,
     /** the throw's speed handed to the spin is kept between these */
@@ -24,8 +27,9 @@ export const playLook = {
     hand: { w: 66, cuffX: 4, cuffY: 68, cuffW: 64, tipX: 13, tipY: 9, lift: 16, tilt: -20, tiltPerDeg: 0.22, scale: 1.06, pressScale: 0.1 },
     /** the ring the finger presses (old .swipe u 56 px) and its ring-out */
     ring: { size: 56, from: 0.4, to: 1.6, at: 0.3, duration: time.xlong1, tint: "gold2" },
-    /** the trail: six strokes, widest and faintest first; each starts 5 % later than the one before */
-    trail: { widths: [36, 29, 23, 17, 12, 6], alphas: [0.16, 0.2, 0.24, 0.3, 0.4, 0.7], cut: 5, tail: 62, color: "white" },
+    /** the trail: a comet (fx swipeTrail) along the path, `width` px thick, at most `tail` % of the path long, laid on
+     *  `points` points */
+    trail: { width: 40, alpha: 1, tail: 62, points: 24 },
     /** the loop (old swipeTl) */
     tl: {
       repeatDelay: time.xlong1,
@@ -60,7 +64,9 @@ export const playLook = {
     hand: { w: 66, cuffX: 4, cuffY: 68, cuffW: 64, tipX: 10, tipY: 6 },
   },
   /** the idle hint with a mouse: the poking hand on the spin control (fingertip offset from its centre, stage units) */
-  poke: { dome: { x: 8, y: 10 }, room: { x: 84, y: -4 }, scale: 1 },
+  poke: { dome: { x: 8, y: 10 }, scale: 1 },
   /** the round gold back arrow at the top of the game screens (old .back) */
+  /** the wallet in the corner steps aside while the wheel turns and comes back when the round is over (owner 2026-12-14) */
+  hud: { duration: time.medium3 },
   back: { size: 40, arrowW: 3.5, arrowX: 3, arrowY: 6.5, arrowTip: -3.5, hit: { x: -24, y: -24, w: 48, h: 48 }, edge: 20, top: 10 },
 } as const;

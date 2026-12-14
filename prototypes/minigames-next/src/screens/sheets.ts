@@ -8,3 +8,4 @@ import { openOffer } from "./sheets/offer";
 import { openShop } from "./sheets/shop";
 import { openTopup } from "./sheets/topup";
 export { openAlmost, openNoKey, openOffer, openShop, openTopup };
+export { openRoomLure } from "./sheets/lure";

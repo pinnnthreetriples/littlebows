@@ -2,9 +2,8 @@
 // transitions between home, the game and the win (design system; every value of its look lives here).
 
 export const homeLook = {
-  /** the letter glints of the title, ribbon, offer, game names and dome word: start delay, rest, per-letter step, lift */
+  /** the letter glints of the ribbon, offer, game names and dome word: start delay, rest, per-letter step, lift */
   shine: {
-    title: { delay: 2, rest: 5, each: 0.05, lift: 2.5 },
     ribbon: { delay: 0.8, rest: 3.4, each: 0.05, lift: 3 },
     offer: { delay: 1.6, rest: 4.2, each: 0.05, lift: 2 },
     /** game names: delay = base + card index * step */
@@ -54,9 +53,9 @@ export const homeLook = {
   },
   /** layout numbers of the home composition (the computed expressions stay in the scene) */
   layout: {
-    barMidY: 24, avX: 20, avW: 40, titleGap: 10,
+    barMidY: 24, avX: 20, avW: 40,
     ticker: { midY: 18, lampX: 3 },
-    offer: { tag: { x: 30, y: 8 }, l1: { x: 60, y: 22 }, l2: { x: 60, y: 42 } },
+    offer: { tag: { x: 30, y: 8 }, l1: { x: 60, y: 21 }, l2: { x: 61, y: 38 } },
     haloRef: 390, haloK: 1.3,
     burstSize: 1040,
   },
@@ -76,7 +75,7 @@ export const homeLook = {
   },
   /** the first appearance of the home */
   enter: {
-    avatar: { at: 0.1 }, title: { at: 0.1, slide: 30 }, tries: { at: 0.1, slide: 30 }, ticker: { at: 0.1 },
+    avatar: { at: 0.1 }, stars: { at: 0.1, slide: 30 }, tries: { at: 0.1, slide: 30 }, ticker: { at: 0.1 },
     wheel: { at: 0.15 }, ribbon: { at: 0.45 }, badge: { at: 0.7 },
     offer: { at: 0.5, rise: 30 },
     cards: { at: 0.6, step: 0.08, rise: 40 },
@@ -122,13 +121,13 @@ export const homeLook = {
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 468 hero box, the 390 x 700 game stage */
   comp: {
     homeK: 0.434, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
-    bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 34, chipGap: 6, titleSlack: 8, titleMin: 56, gap: 12,
+    bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 34, chipGap: 6, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26, badgeOut: 6, badgeUp: 6,
     offerTitleSlack: 200, chevMinW: 346, chevInset: 26, offerMidY: 30, offerNarrowW: 320, timeFitNarrow: 74,
     timeFit: 96, timeEdgeChev: 46, timeEdge: 14, timeW: 92, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
-    refMidX: 195, wheelX: 195, wheelY: 262, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.74, minPx: 9,
-    ribbonW: 362, ribbonDrop: 14, doorX: 43.5, doorY: 396, doorSize: 15, badgeX: 250, badgeDx: 68, badgeY: 404,
+    refMidX: 195, wheelX: 195, wheelY: 278, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.74, minPx: 9,
+    ribbonW: 362, ribbonDrop: 18, doorX: 43.5, doorY: 396, doorSize: 15, badgeX: 250, badgeDx: 68, badgeY: 404,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,
   },
@@ -141,7 +140,8 @@ export const homeLook = {
   /** the discount bar: size, its pictures, the little animations */
   offerBar: {
     leftStart: 86381, w: 358, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30, pct: 50,
-    titleSize: 15, subTrack: 0.4, caseSize: 30, btnSize: 12, handAnchorY: 0.86, timeSize: 13, timeSw: 2.5,
+    /** the title keeps this far from the stopwatch; the line under it is a small white sticker (owner 2026-12-14) */
+    titleSize: 15, titleGap: 6, sub: { size: 10.5, sw: 2.4, depth: 1.5, track: 0.3 }, caseSize: 30, btnSize: 12, handAnchorY: 0.86, timeSize: 13, timeSw: 2.5,
     chevSize: 30, arrowH: 6, tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
     hopFrac: 0.12, arrowPeriod: 1.6, pressScale: 0.98,
   },
@@ -170,10 +170,6 @@ export const homeLook = {
   /** the little star badge on the avatar */
   avatarStar: {
     size: 18, swingS: 3.6, swingDeg: 9, scaleBase: 1.02, scaleAmp: 0.06,
-  },
-  /** the home title's text size */
-  titleTone: {
-    size: 24,
   },
   /** the stars chip: size, the star and its swing */
   starsChip: {

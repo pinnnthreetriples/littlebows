@@ -11,7 +11,8 @@ import { glow, ring as ringTex } from "../../fx/textures";
 import { confetti, Emitter, firework, fountain, puff } from "../../fx/particles";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { Sticker, warmStickers } from "../../ui/pixi/sticker";
+import { isRtlText, Sticker, warmStickers } from "../../ui/pixi/sticker";
+import { atlasPiece } from "../../ui/pixi/atlas";
 import { onFrame } from "../../core/loop";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable } from "../../ui/pixi/kit";
@@ -153,10 +154,10 @@ export class WinWindow {
       }
       lines.push(add(this.pill(tr("win.videosWait")), W.layout.pillH));
     } else if (p.kind === "ticket") {
-      lines.push(add(label(tr("win.triesTotal", { n: num(this.info.total ?? p.n) }), "body", "violet1", { align: "center" }), W.layout.lineH));
+      lines.push(add(this.totalRow("win.triesTotal", "tk_body", this.info.total ?? p.n), W.layout.lineH));
       lines.push(add(this.pill(tr("win.triesThere")), W.layout.pillH));
     } else if (p.kind === "stars") {
-      lines.push(add(label(tr("win.starsTotal", { n: num(this.info.total ?? p.n) }), "body", "violet1", { align: "center" }), W.layout.lineH));
+      lines.push(add(this.totalRow("win.starsTotal", "rb_star", this.info.total ?? p.n), W.layout.lineH));
       lines.push(add(this.pill(tr("win.starsThere")), W.layout.pillH));
     } else if (p.kind === "discount") {
       // the old window: «-20%», the divider, «Сгорит через», «СКОЛЬКО ВИДЕО?», 1 / 3 / 5 / 10, the prices, КУПИТЬ
@@ -217,14 +218,52 @@ export class WinWindow {
   }
 
   private pill(text: string): Container {
+    const P = W.layout.pill;
     const c = new Container({ label: "pill" });
     const l = label(text, "caption", "green2");
-    const ck = pic("ui_check", W.layout.pill.check);
-    const w = l.width + W.layout.pill.pad + W.layout.pill.checkExtra;
-    const g = new Graphics().roundRect(-w / 2, -W.layout.pill.r, w, W.layout.pill.h, W.layout.pill.r).fill({ color: palette.green10, alpha: W.layout.pill.fillAlpha }).stroke({ color: palette.green3, alpha: W.layout.pill.strokeAlpha, width: W.layout.pill.strokeW });
-    ck.x = -w / 2 + W.layout.pill.checkInset;
-    l.x = ck.x + W.layout.pill.textGap;
-    c.addChild(g, ck, l);
+    const ck = pic("ui_check", P.check);
+    // [side · check · gap · words · side]: the same room at both ends, the row centred on 0
+    const w = P.side * 2 + P.check + P.gap + l.textWidth;
+    const bg = new Sprite(atlasPiece(w, P.h, (g) => {
+      const half = P.strokeW / 2;
+      g.beginPath();
+      g.roundRect(half, half, w - P.strokeW, P.h - P.strokeW, (P.h - P.strokeW) / 2);
+      g.fillStyle = rgba(P.fill, P.fillAlpha);
+      g.fill();
+      g.lineWidth = P.strokeW;
+      g.strokeStyle = rgba(P.stroke, P.strokeAlpha);
+      g.stroke();
+    }));
+    bg.anchor.set(0.5);
+    ck.x = -w / 2 + P.side + P.check / 2;
+    l.x = ck.x + P.check / 2 + P.gap;
+    c.addChild(bg, ck, l);
+    return c;
+  }
+
+  /** «Всего звёзд: 45» as one centred row: the words, the prize's icon, the number in gold (plain words right to left) */
+  private totalRow(key: "win.starsTotal" | "win.triesTotal", icon: ArtName, n: number): Container {
+    const T = W.layout.total;
+    const c = new Container({ label: "total" });
+    const value = num(n), text = tr(key, { n: value });
+    const at = text.lastIndexOf(value);
+    if (isRtlText(text) || at < 0) {
+      c.addChild(label(text, "body", "violet1", { align: "center" }));
+      return c;
+    }
+    const before = label(text.slice(0, at).trim(), "body", "violet1");
+    const ic = pic(icon, T.icon);
+    const big = new Sticker({ text: value, style: "gold", tone: { ...T.num } });
+    const after = text.slice(at + value.length).trim();
+    const tail = after ? label(after, "body", "violet1") : null;
+    const parts: [Container, number][] = [[before, before.textWidth], [ic, T.icon], [big, big.textWidth], ...(tail ? [[tail, tail.textWidth] as [Container, number]] : [])];
+    let x = -(parts.reduce((a, [, w]) => a + w, 0) + T.gap * (parts.length - 1)) / 2;
+    for (const [p, w] of parts) {
+      // the icon and the sticker are centred on their own middle (a sticker's picture has room for its outline)
+      p.x = p === ic || p === big ? x + w / 2 : x;
+      x += w + T.gap;
+      c.addChild(p);
+    }
     return c;
   }
 
