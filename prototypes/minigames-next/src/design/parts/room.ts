@@ -8,9 +8,13 @@ export const roomLook = {
     /** the 390 × 700 stage the old page was drawn in */
     stage: { w: 390, h: 700 },
     /** the wheel's camera, the same as the game's: idle centre, the centre when the camera is in, the tension pull */
-    camera: { y0: 330, y1: 596, tense: 0.055 },
-    /** the dome fades out as the camera comes in (z) and hides past `hideAt` */
-    dome: { fade: 0.3, hideAt: 0.3 },
+    camera: { y0: 318, y1: 560, k: 1.06, tense: 0.055 },
+    /** the title, the violet key button under the wheel and the cost line (the look the owner kept, 2026-12-14) */
+    bottom: {
+      titleTone: { size: 20, sw: 3.5, depth: 3 }, titleFit: 260, titleY: 76, titleK: 1.05,
+      btnW: 250, btnY: 612, costK: 0.5, costGap: 16, noKeys: 0.6,
+      knock: 6, knockTween: { duration: 0.5, ease: ease.spring },
+    },
     /** the turbo lamp's place (old #spin at stage 195, 620), the TURBO word, the sparks of a passing second / a new stage */
     meterY: 620, turboY: 588,
     fx: { secondLift: 480, secondCount: 8, stageInset: 20, stageCount: 8, stageSpeed: 1.2 },

@@ -4,6 +4,7 @@
 //   starts from that speed (the prize is still the server's); too weak and it swings back onto the nearest sector.
 // - SwipeHint: on touch screens, while the wheel waits untouched, a hand comes down on the upper right of the rim, drags
 //   along it clockwise with a soft trail behind the finger, and lets go; it hides on the first touch.
+// - PokeHint: with a mouse instead (Telegram on a computer), the poking hand presses the spin control while it waits.
 // - TapHint: during the cruise, when nobody tapped for a while, «ТАПАЙ — РАЗГОНЯЙ!» and a hand poking a ring.
 // - backArrow: the round gold arrow at the top of the game screens.
 import gsap from "gsap";
@@ -23,6 +24,27 @@ const P = playLook;
 const D2R = Math.PI / 180;
 const now = (): number => performance.now();
 export const TOUCH = typeof matchMedia === "function" && (matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0);
+
+/** When the idle hint may show (old swipeLoop): first after a quiet while, again a while after a touch or after it hid. */
+class Idle {
+  private quiet: number = P.swipe.firstQuiet;
+  shownNow = false;
+  /** a finger or the mouse pressed: the hint goes and waits a while */
+  seen(t: number): boolean {
+    this.quiet = t + P.swipe.afterTouch;
+    const was = this.shownNow;
+    this.shownNow = false;
+    return was;
+  }
+  /** true / false when the hint should turn on / off now, null when nothing changes */
+  want(t: number, waiting: boolean): boolean | null {
+    const w = waiting && t > this.quiet;
+    if (w === this.shownNow) return null;
+    this.shownNow = w;
+    if (!w) this.quiet = Math.max(this.quiet, t + P.swipe.afterHide);
+    return w;
+  }
+}
 
 /** Where the wheel is on the screen: its centre, its rim radius (screen px) and the stage scale. */
 export interface WheelAt { x: number; y: number; r: number; s: number }
@@ -92,8 +114,7 @@ export class SwipeHint extends Container {
   private trail = new Graphics();
   private p = { a: P.swipe.a0 as number, press: 0, tail: 0, glow: 0 };
   private tl: gsap.core.Timeline;
-  private shownNow = false;
-  private quiet: number = P.swipe.firstQuiet;
+  private idle = new Idle();
   constructor() {
     super({ label: "swipeHint" });
     const W = P.swipe;
@@ -122,30 +143,26 @@ export class SwipeHint extends Container {
   }
   /** a finger touched the screen: the hint goes and waits a while */
   seen(t: number): void {
-    this.quiet = t + P.swipe.afterTouch;
-    if (this.shownNow) this.toggle(false, t);
+    if (this.idle.seen(t)) this.fade(false);
   }
-  private toggle(on: boolean, t: number): void {
-    this.shownNow = on;
+  /** every frame: `waiting` = the wheel is idle, untouched, the camera out (touch screens only) */
+  update(t: number, waiting: boolean): void {
+    if (!TOUCH) return;
+    const w = this.idle.want(t, waiting);
+    if (w !== null) this.fade(w);
+    if (this.visible) this.put();
+  }
+  private fade(on: boolean): void {
     if (on) {
       this.visible = true;
       this.tl.restart();
-    } else {
-      this.quiet = Math.max(this.quiet, t + P.swipe.afterHide);
     }
     gsap.to(this, { alpha: on ? 1 : 0, duration: P.swipe.fade, overwrite: true, onComplete: () => {
-      if (!this.shownNow) {
+      if (!this.idle.shownNow) {
         this.visible = false;
         this.tl.pause();
       }
     } });
-  }
-  /** every frame: `waiting` = the wheel is idle, untouched, the camera out */
-  update(t: number, waiting: boolean): void {
-    if (!TOUCH) return;
-    const want = waiting && t > this.quiet;
-    if (want !== this.shownNow) this.toggle(want, t);
-    if (this.visible) this.put();
   }
   private put(): void {
     const W = P.swipe, H = W.hand, p = this.p;
@@ -172,6 +189,79 @@ export class SwipeHint extends Container {
     this.tl.kill();
     gsap.killTweensOf(this);
   }
+}
+
+/**
+ * The idle hint on a screen with a mouse (Telegram on a computer): the poking hand of the tap hint presses the spin
+ * control while the wheel waits; it hides on a press and comes back after the same quiet time as the swipe hint.
+ * The scene places it on the control (its fingertip presses the hint's (0, 0)).
+ */
+export class PokeHint extends Container {
+  private hand = handParts(P.tap.hand);
+  private rings = [new Sprite(ringTex()), new Sprite(ringTex())];
+  private idle = new Idle();
+  constructor() {
+    super({ label: "pokeHint" });
+    this.eventMode = "none";
+    this.visible = false;
+    this.alpha = 0;
+    for (const r of this.rings) {
+      r.anchor.set(0.5);
+      r.blendMode = "add";
+      r.tint = palette.gold2;
+    }
+    this.addChild(...this.rings, this.hand.c);
+  }
+  seen(t: number): void {
+    if (this.idle.seen(t)) this.fade(false);
+  }
+  update(t: number, waiting: boolean): void {
+    if (TOUCH) return;
+    const w = this.idle.want(t, waiting);
+    if (w !== null) this.fade(w);
+    if (this.visible) pokeFrame(this.hand, this.rings, t);
+  }
+  private fade(on: boolean): void {
+    if (on) this.visible = true;
+    gsap.to(this, { alpha: on ? 1 : 0, duration: P.swipe.fade, overwrite: true, onComplete: () => {
+      if (!this.idle.shownNow) this.visible = false;
+    } });
+  }
+  dispose(): void {
+    gsap.killTweensOf(this);
+  }
+}
+
+/** One frame of the poking hand (old .tap .hd keyframes): it presses the point (0, 0) every period, two rings ripple out. */
+function pokeFrame(h: { c: Container; hn: Sprite; cf: Sprite }, rings: Sprite[], t: number): void {
+  const T = P.tap;
+  // the poke: rest → press at 45 % → rest
+  const k = (t % T.poke.period) / T.poke.period;
+  const u = k < T.poke.pressAt ? k / T.poke.pressAt : (1 - k) / (1 - T.poke.pressAt);
+  const e = 0.5 - 0.5 * Math.cos(u * Math.PI);
+  h.c.position.set(T.poke.restX * (1 - e), T.poke.restY * (1 - e));
+  h.c.rotation = (T.poke.tilt + T.poke.restRot + (T.poke.pressRot - T.poke.restRot) * e) * D2R;
+  const pk = 1 + (T.poke.pressScale - 1) * e;
+  h.c.scale.set(pk);
+  // the hand squashes, the cuff waves
+  const Q = T.squash;
+  const sq = k < Q.at1 ? k / Q.at1 : k < Q.at2 ? 1 + (k - Q.at1) / (Q.at2 - Q.at1) : 2 + (k - Q.at2) / (1 - Q.at2);
+  const sx = sq < 1 ? 1 + (Q.sx1 - 1) * sq : sq < 2 ? Q.sx1 + (Q.sx2 - Q.sx1) * (sq - 1) : Q.sx2 + (1 - Q.sx2) * (sq - 2);
+  const sy = sq < 1 ? 1 + (Q.sy1 - 1) * sq : sq < 2 ? Q.sy1 + (Q.sy2 - Q.sy1) * (sq - 1) : Q.sy2 + (1 - Q.sy2) * (sq - 2);
+  const hw = h.hn.texture.width, hh = h.hn.texture.height;
+  h.hn.scale.set((T.hand.w / hw) * sx, (T.hand.w / hw) * sy);
+  h.hn.y = (T.hand.w * hh / hw) * (1 - sy);
+  const cw = T.cuff, cu = k < cw.at ? k / cw.at : (1 - k) / (1 - cw.at);
+  const ce = 0.5 - 0.5 * Math.cos(cu * Math.PI);
+  h.cf.rotation = (cw.rotA + (cw.rotB - cw.rotA) * ce) * D2R;
+  h.cf.y = T.hand.cuffY - cw.liftB * ce;
+  // the rings ripple out from the fingertip
+  rings.forEach((r, i) => {
+    const R = T.rings;
+    const q = (((t - i * R.lag) % T.poke.period) + T.poke.period) % T.poke.period / T.poke.period;
+    r.width = r.height = R.size * (R.from + (R.to - R.from) * (1 - (1 - q) * (1 - q)));
+    r.alpha = q < R.peakAt ? q / R.peakAt : (1 - q) / (1 - R.peakAt);
+  });
 }
 
 /** The tap hint, in the 390-wide stage (the scene places it at stage 195, 400 and scales it with the stage). */
@@ -227,34 +317,7 @@ export class TapHint extends Container {
     if (!this.shownNow && this.cruising && !this.turbo && z > T.zMin && t - this.lastTap > T.quiet) this.toggle(true);
     else if (this.shownNow && !this.cruising) this.toggle(false);
     if (!this.visible) return;
-    // the poke: rest → press at 45 % → rest
-    const k = (t % T.poke.period) / T.poke.period;
-    const u = k < T.poke.pressAt ? k / T.poke.pressAt : (1 - k) / (1 - T.poke.pressAt);
-    const e = 0.5 - 0.5 * Math.cos(u * Math.PI);
-    const h = this.hand;
-    h.c.position.set(T.poke.restX * (1 - e), T.poke.restY * (1 - e));
-    h.c.rotation = (T.poke.tilt + T.poke.restRot + (T.poke.pressRot - T.poke.restRot) * e) * D2R;
-    const pk = 1 + (T.poke.pressScale - 1) * e;
-    h.c.scale.set(pk);
-    // the hand squashes, the cuff waves
-    const Q = T.squash;
-    const sq = k < Q.at1 ? k / Q.at1 : k < Q.at2 ? 1 + (k - Q.at1) / (Q.at2 - Q.at1) : 2 + (k - Q.at2) / (1 - Q.at2);
-    const sx = sq < 1 ? 1 + (Q.sx1 - 1) * sq : sq < 2 ? Q.sx1 + (Q.sx2 - Q.sx1) * (sq - 1) : Q.sx2 + (1 - Q.sx2) * (sq - 2);
-    const sy = sq < 1 ? 1 + (Q.sy1 - 1) * sq : sq < 2 ? Q.sy1 + (Q.sy2 - Q.sy1) * (sq - 1) : Q.sy2 + (1 - Q.sy2) * (sq - 2);
-    const hw = h.hn.texture.width, hh = h.hn.texture.height;
-    h.hn.scale.set((T.hand.w / hw) * sx, (T.hand.w / hw) * sy);
-    h.hn.y = (T.hand.w * hh / hw) * (1 - sy);
-    const cw = T.cuff, cu = k < cw.at ? k / cw.at : (1 - k) / (1 - cw.at);
-    const ce = 0.5 - 0.5 * Math.cos(cu * Math.PI);
-    h.cf.rotation = (cw.rotA + (cw.rotB - cw.rotA) * ce) * D2R;
-    h.cf.y = T.hand.cuffY - cw.liftB * ce;
-    // the rings ripple out from the fingertip
-    this.rings.forEach((r, i) => {
-      const R = T.rings;
-      const q = (((t - i * R.lag) % T.poke.period) + T.poke.period) % T.poke.period / T.poke.period;
-      r.width = r.height = R.size * (R.from + (R.to - R.from) * (1 - (1 - q) * (1 - q)));
-      r.alpha = q < R.peakAt ? q / R.peakAt : (1 - q) / (1 - R.peakAt);
-    });
+    pokeFrame(this.hand, this.rings, t);
   }
   private toggle(on: boolean): void {
     this.shownNow = on;

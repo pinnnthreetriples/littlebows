@@ -35,7 +35,7 @@ import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
-import { Grab, SwipeHint, TapHint, backArrow } from "../games/wheel/play";
+import { Grab, SwipeHint, TapHint, PokeHint, backArrow } from "../games/wheel/play";
 import { SpinDome } from "../games/wheel/dome";
 import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
@@ -141,6 +141,7 @@ class Home implements Scene {
   private grab!: Grab;
   private swipeHint = new SwipeHint();
   private tapHint = new TapHint();
+  private pokeHint = new PokeHint();
   private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
   private spinCtl: Spin | null = null;
@@ -220,12 +221,15 @@ class Home implements Scene {
     // the pad under the game UI takes a finger on the wheel (the dome and the wallet sit above it)
     this.grabPad.eventMode = "static";
     this.gameUI.addChildAt(this.grabPad, 0);
-    this.gameUI.addChild(this.tapHint, this.gameBack);
+    this.gameUI.addChild(this.tapHint, this.gameBack, this.pokeHint);
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
       at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s }),
       onThrow: (v) => void this.spin(v),
-      onTouch: () => this.swipeHint.seen(performance.now() / 1000),
+      onTouch: () => {
+        this.swipeHint.seen(performance.now() / 1000);
+        this.pokeHint.seen(performance.now() / 1000);
+      },
     });
     this.grabPad.on("pointerdown", (e) => void this.grab.down(e.global.x, e.global.y));
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
@@ -798,7 +802,12 @@ class Home implements Scene {
     this.dome.scale.set(gs * (1 - smooth(0, H.life2.domeFade, z)));
     this.dome.visible = z < H.life2.domeHideAt;
     this.turbo.update(S, t, dt, this.L.width / 2, this.L.height / 2, gs);
-    this.swipeHint.update(t, this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.win && !this.chestOpen && !this.grab.held && z < playLook.swipe.zMax);
+    const waiting = this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.win && !this.chestOpen && !this.grab.held && z < playLook.swipe.zMax;
+    this.swipeHint.update(t, waiting);
+    // with a mouse: the hand presses the centre «КРУТИТЬ»
+    this.pokeHint.position.set(this.dome.x + playLook.poke.dome.x * gs, this.dome.y + playLook.poke.dome.y * gs);
+    this.pokeHint.scale.set(gs * playLook.poke.scale);
+    this.pokeHint.update(t, waiting && this.dome.visible);
     this.tapHint.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
@@ -1279,6 +1288,7 @@ class Home implements Scene {
     this.dome.dispose();
     this.swipeHint.dispose();
     this.tapHint.dispose();
+    this.pokeHint.dispose();
     this.wheel.dispose();
     this.root.destroy({ children: true });
   }
