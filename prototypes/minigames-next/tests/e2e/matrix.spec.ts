@@ -4,10 +4,9 @@
 // screen, never squeezed harder than 0.75); the other languages, not yet reworked for it, to letters of 8.5 px at least
 // (a translation too long for its button, or a window too small).
 import { test, expect } from "./fast";
-import { open, texts } from "./helpers";
+import { open, SIZES, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 
-const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800], [375, 667], [390, 844], [402, 874], [430, 932], [420, 600], [768, 1024], [844, 390]];
 const LANGS = (process.env.PW_LANGS ?? "ru,de,ar").split(",");
 
 for (const lang of LANGS)

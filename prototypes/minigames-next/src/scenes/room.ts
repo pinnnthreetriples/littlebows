@@ -375,9 +375,17 @@ class Room implements Scene {
   }
 }
 
+/** How far under its place the home's door reaches, in its own units: its frame or its key plate, whichever is lower
+ * (the glow around them is light, not a part; its bob only lifts it). */
+export function doorFoot(): number {
+  const L = roomLook.door.layout;
+  return Math.max(L.plate.y + L.plate.h, (L.frame.h - L.pivot.y) * L.restScale);
+}
+
 /** The small door on the home and the flight through it (old shell/door.js). Built once the room bundle is in. */
 export class HomeDoor extends Container implements DoorSpot {
   private glow = new Sprite(haloNight());
+  private frame!: Sprite;
   private box = new Container({ label: "doorBox" });
   /** the door picture in its own pixels (design/parts/portal.ts), scaled into the box's 300 × 374 */
   private art = new Container({ label: "doorArt" });
@@ -437,6 +445,7 @@ export class HomeDoor extends Container implements DoorSpot {
     this.seam.width = L.seam.w / k;
     this.seam.height = O.bottom - O.top;
     const frame = new Sprite(name("dr2_frame"));
+    this.frame = frame;
     frame.width = P.frame.w;
     frame.height = P.frame.h;
     this.holeHalo.anchor.set(0.5);
@@ -467,6 +476,10 @@ export class HomeDoor extends Container implements DoorSpot {
     this.plate.position.set(L.plate.x, L.plate.y);
     this.addChild(this.glow, this.box, this.plate);
     pressable(this, onTap, { scale: L.press.scale, hit: { ...L.press.hit } });
+  }
+  /** the checks (home's `homeRects`): the door's frame and its key plate on the screen, without the glow around them */
+  bodies(): { door: Rectangle; keys: Rectangle } {
+    return { door: this.frame.getBounds().rectangle, keys: (this.plate.children[0] as Container).getBounds().rectangle };
   }
   /** the frame's centre on the screen and its scale (frame picture px → screen px) */
   frameAt(): { x: number; y: number; k: number } {

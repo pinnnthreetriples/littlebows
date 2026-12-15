@@ -139,6 +139,11 @@ export const homeLook = {
     ribbonW: 362, ribbonDrop: 18, doorX: 34, doorY: 428, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 421,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,
+    /** a window too low for the composition as drawn (owner 2026-12-15: the discount plate ran into the ticket, the door,
+     *  the wheel): the gaps give way first — the room over the wheel, the gap between the plate and the cards down to
+     *  `tight.cardGap`, the peek of the section below the cards — then the wheel gets smaller, not under `minK` of the size
+     *  the window's width gives it (the accepted 0.93), and under that only so far as the cards would leave the window */
+    tight: { cardGap: 8 }, minK: 0.93,
   },
   /** the winners ticker: size, the demo winners, the fade at both ends, the lamps */
   tickerBar: {
@@ -148,7 +153,7 @@ export const homeLook = {
   },
   /** the discount bar: size, its pictures, the little animations */
   offerBar: {
-    leftStart: 86381, w: 358, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30, pct: 50,
+    w: 358, h: 60, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30,
     /** the title keeps this far from the stopwatch; the line under it is a small white sticker (owner 2026-12-14) */
     titleSize: 15, sub: { size: 11, sw: 2.2, depth: 1.5, track: 0 }, btnSize: 12, handAnchorY: 0.86,
     tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
@@ -193,7 +198,11 @@ export const homeLook = {
   badge: {
     bodyW: 158, word: { size: 17.5, sw: 3.5, depth: 2.5 }, wordY: -5, textFit: 118, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
     bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
-    tag: { h: 26, minW: 40, padX: 9, x: 0, y: 36, turn: 0, size: 12.2, sw: 2.5, depth: 1.5 },
+    /** inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
+    tag: { h: 26, minW: 40, padX: 9, x: 0, y: 36, turn: 0, size: 12.2, sw: 2.5, depth: 1.5, inset: 0.24 },
+    /** the body's outline for the layout and the checks, measured on tk_body.png (w × h px): where it is drawn (`box`:
+     *  left, top, right, bottom) and its notched corners, empty up to `cut` px in from each corner along both edges */
+    ink: { w: 420, h: 255, box: [2, 2, 418, 253], cut: [53, 57] },
   },
   /** keyframes of the ticket hop (k is the 0..1 place in the cycle): times t1.., segment lengths, rotation / squash / jump values */
   hop: {
@@ -208,7 +217,7 @@ export const homeLook = {
   /** a game card: size, the name, the badge (free / clock), the bob and sway */
   gameCard: {
     w: 173, h: 122, r: 20, nameSize: 15, freeW: 110, badgeH: 28, freeSize: 12.4, timeSize: 12.4, freeSw: 2.5, freeDepth: 1.5,
-    clockW: 100, clockSize: 20, pressScale: 0.97, bobPhase: 2.2, swayS: 3.2,
+    clockW: 100, clockSize: 20, pressScale: 0.97, bobPhase: 2.2, swayS: 3.2, swayDeg: 2,
   },
   /** the green dome in the wheel's centre: sizes, the word, the pulse and the passing shine */
   domeAnim: {
