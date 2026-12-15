@@ -1,7 +1,8 @@
 // A ribbon's title stays on its ribbon however often its screen opens (owner 2026-12-14: «ПРОФИЛЬ» slid along the band
 // and flew off it after a few visits, because every visit laid out the same words again from their arc places).
 import { test, expect } from "./fast";
-import { open, probe } from "./helpers";
+import { open, probe, SIZES, texts } from "./helpers";
+import { grid } from "../../src/design/tokens";
 
 interface TextReport { text: string; x: number; y: number; w: number; off: boolean }
 const title = async (page: Parameters<typeof probe>[0]): Promise<TextReport | undefined> =>
@@ -28,3 +29,40 @@ test("the profile ribbon keeps its title on every visit", async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+
+// The home and the secret room carry no title ribbon over their wheel (owner 2026-12-15: «ленту "колесо удачи" убрать и в
+// секретной комнате тоже»): the room it took is the wheel's. On every window size the pointer clears the ticker (or the
+// top row where there is no ticker) by a grid step and the rim stays inside the grid's side margins; on the 390 × 844 phone
+// the rim is not smaller than it was made (358 px).
+interface Box { x: number; y: number; w: number; h: number }
+const MIN_RIM = 356;
+for (const [w, h] of SIZES)
+  test(`home wheel: no title ribbon, room kept ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const errors = await open(page, "q=low&keys=2");
+    const r = await probe<{ wheel: Box; pointer: Box; ticker: Box | null; top: Box }>(page, "hook", "homeRects");
+    expect((await texts(page)).filter((t) => /КОЛЕСО УДАЧИ/.test(t.text)), "a title ribbon over the home wheel").toEqual([]);
+    const above = r.ticker ?? r.top;
+    expect(r.pointer.y - (above.y + above.h), "the pointer's room under the ticker / the top row").toBeGreaterThanOrEqual(grid.step);
+    const margin = w < grid.narrowBelow ? grid.marginNarrow : grid.margin;
+    // a wide window's column ends at its own width (landscape: the hero's half of it)
+    if (w <= h) {
+      expect(r.wheel.x, "the rim's left").toBeGreaterThanOrEqual(Math.min(margin, (w - 398) / 2 + margin) - 1);
+      expect(r.wheel.x + r.wheel.w, "the rim's right").toBeLessThanOrEqual(w - Math.min(margin, (w - 398) / 2 + margin) + 1);
+    }
+    if (w === 390 && h === 844) expect(r.wheel.w, "the wheel is made smaller").toBeGreaterThanOrEqual(MIN_RIM);
+    expect(errors, "page errors").toEqual([]);
+  });
+
+for (const [w, h] of [[390, 844], [402, 874]] as const)
+  test(`the secret room has no title ribbon ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const errors = await open(page, "q=low&keys=3&secret");
+    const d = (await probe<{ door: Box }>(page, "hook", "homeRects")).door;
+    await page.mouse.click(d.x + d.w / 2, d.y + d.h / 2);
+    await expect.poll(() => probe<number>(page, "depth"), { timeout: 20_000 }).toBe(2);
+    await expect.poll(async () => !!(await probe(page, "hook", "roomHub")), { timeout: 20_000 }).toBe(true);
+    await page.waitForTimeout(3000);
+    expect((await texts(page)).filter((t) => /СЕКРЕТНАЯ КОМНАТА/.test(t.text) && !t.off), "a title ribbon over the room's wheel").toEqual([]);
+    expect(errors, "page errors").toEqual([]);
+  });

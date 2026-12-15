@@ -1,6 +1,6 @@
 // THE HOME and THE WHEEL GAME are one scene with two modes: the wheel on the home screen is the same wheel that flies
 // in and spins, so entering the game is a camera move, never a page or a scene load (old shell/game.js openWheel).
-//   home: top bar, winners ticker, the hero (halo, wheel, ribbon, ticket), the discount bar, the two game cards.
+//   home: top bar, winners ticker, the hero (halo, wheel, ticket), the discount bar, the two game cards.
 //   game: burst glow and rays behind the wheel, the wheel at its game place, the КРУТИТЬ dome, the wallet capsules.
 import gsap from "gsap";
 import { Container, Graphics, RenderLayer, Sprite, Texture } from "pixi.js";
@@ -28,10 +28,8 @@ import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
 import { label, legibleScale, pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { blit } from "../ui/pixi/painter";
-import { Ribbon } from "../ui/pixi/ribbon";
 import { ValueChip, rowRight } from "../ui/pixi/chip";
-import { measure, Sticker } from "../ui/pixi/sticker";
-import { shine } from "../ui/pixi/letters";
+import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
 import { applyWin, getOffer, getSectors, getWallet, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, type Offer } from "../services/game";
 import type { Prize } from "../design/catalog";
@@ -48,15 +46,16 @@ import { wheelLook } from "../design/parts/wheel";
 import { settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
-import { openAlmost, openNoKey, openOffer, openRoomLure, openShop, openTopup } from "../screens/sheets";
+import { openAlmost, openNoKey, openRoomLure, openShop, openTopup } from "../screens/sheets";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { openChest } from "../games/chest/scene";
-import { doorFoot, HomeDoor } from "./room";
+import { doorFoot, HomeDoor } from "./homeDoor";
 import { MoreCards } from "./homeMore";
+import { OfferPlate } from "./offerPlate";
 import { toast } from "../ui/dom/toast";
 
 type Mode = "home" | "game";
@@ -158,11 +157,10 @@ class Home implements Scene {
   private under = { v: 1 };
   private top = new Container({ label: "top" });
   private tick = new Container({ label: "ticker" });
-  private offer = new Container({ label: "offer" });
+  private offer!: OfferPlate;
   private games = new Container({ label: "games" });
   private hero = new Container({ label: "hero" });
   private heroHalo = new Sprite();
-  private ribbon!: Ribbon;
   private badge = new Container({ label: "ticketBadge" });
   private badgeText!: Sticker;
   private heroTap = new Container({ label: "heroTap" });
@@ -196,7 +194,6 @@ class Home implements Scene {
   private starsNum!: ValueChip;
   private triesNum!: ValueChip;
   private topW = 0;
-  private offerTime!: Sticker;
   private mode: Mode = "home";
   private q = { k: 0 }; // 0 home … 1 game placement
   private stops: (() => void)[] = [];
@@ -217,9 +214,6 @@ class Home implements Scene {
   private homePlace = { x: 0, y: 0, s: 1 };
   private stageFit = { x: 0, y: 0, s: 1 };
   private busy = false;
-  /** the discount the plate shows (null: no plate); its percent and what it is for as the plate was built for them */
-  private shown: { pct: number; scope: string | null } | null = null;
-  private offerShine: gsap.core.Animation | null = null;
   private lastSec = 0;
   /** the secret room's door: on the home from the start (locked until the first key) */
   private door: HomeDoor | null = null;
@@ -488,15 +482,12 @@ class Home implements Scene {
     }
   }
 
-  // ------------------------------------------------------------------ hero: halo, ribbon, ticket badge
+  // ------------------------------------------------------------------ hero: halo, ticket badge
   private buildHero(): void {
     this.heroHalo.texture = haloTex();
     this.heroHalo.anchor.set(0.5);
     this.heroHalo.blendMode = "add";
     this.hero.addChild(this.heroHalo);
-    this.ribbon = new Ribbon(tr("home.wheel"), "legend");
-    this.hero.addChild(this.ribbon);
-    this.loops.push(shine(this.ribbon.title, { ...H.shine.ribbon }));
     // the free-try ticket stuck on the rim
     const body = pic("tk_body", H.badge.bodyW);
     const bandS = new Sprite(sheenTex());
@@ -543,7 +534,6 @@ class Home implements Scene {
   }
   private badgeInner = new Container();
   private heroK = 1;
-  private offerW = 0;
   private badgeTag = new Container({ label: "badgeTag" });
   private badgeTagBg = jelly(H.badge.tag.minW, H.badge.tag.h, "green");
   private badgeTagText!: Sticker;
@@ -562,47 +552,9 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ offer bar
   private buildOffer(): void {
-    const cap = capsule(H.offerBar.w, H.offerBar.h);
-    cap.label = "cap";
-    const tag = new Container({ label: "tag" });
-    const tagBody = pic("pt_tag", H.offerBar.tagSize, 0.5, H.offerBar.tagAnchorY);
-    const ringP = pic("pt_ring", H.offerBar.ringSize);
-    ringP.position.set(0, -2);
-    const pct = pic("pt_pct", H.offerBar.pctSize);
-    pct.position.set(0, H.offerBar.pctY);
-    tag.addChild(tagBody, ringP, pct);
-    // the player's own discount (services/game.ts getOffer): the percent and the clock are set by syncOffer
-    const l1 = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), style: "gold", tone: { size: H.offerBar.titleSize, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true, layer: this.uiGlow });
-    // split into letters as the title is, so both lines start at the same ink edge
-    const l2 = new Sticker({ text: tr("home.offerSub").toUpperCase(), style: "name", tone: { ...H.offerBar.sub }, anchor: 0, letters: true });
-    // the line of what it is for goes on in a second line when one would squeeze it (layoutAll splits it)
-    const l2b = new Sticker({ text: " ", style: "name", tone: { ...H.offerBar.sub }, anchor: 0, letters: true });
-    l2b.visible = false;
-    const OP = H.offerPlate;
-    const pill = new Graphics();
-    const watch = new Container({ label: "watch" });
-    const wc = pic("sw_case", OP.watch.size);
-    const wb = pic("sw_btn", H.offerBar.btnSize);
-    wb.position.set(0, -H.offer.btnY);
-    const wh = pic("sw_hand", 4, 0.5, H.offerBar.handAnchorY);
-    wh.position.set(0, 2);
-    watch.addChild(wb, wc, wh);
-    this.offerTime = new Sticker({ text: hms(0), style: "gold", tone: { ...OP.time } });
-    const chev = new Container({ label: "chev" });
-    chev.addChild(pic("bt_next", OP.chev.size));
-    this.offer.addChild(cap, tag, l1, l2, l2b, pill, this.offerTime, watch, chev);
-    this.homeAnims.push({ el: this.offer, fn: (t) => {
-      tag.rotation = ((H.offerBar.tagDeg * Math.PI) / 180) * Math.sin((t / H.offerBar.tagPeriod) * Math.PI * 2);
-      pct.scale.set((H.offerBar.pctSize / pct.texture.width) * (H.offerBar.pctBase + H.offerBar.pctAmp * Math.sin((t / H.offerBar.pctPeriod) * Math.PI * 2)));
-      wh.rotation = (Math.floor((t % 1) * H.offerBar.handSteps) / H.offerBar.handSteps) * Math.PI * 2;
-      wb.y = H.offer.btnY + ((t % 1) < H.offerBar.hopFrac ? H.offer.btnHop : 0);
-      chev.pivot.x = -OP.chev.nudge * Math.sin((t / OP.chev.period) * Math.PI * 2);
-    } });
-    const sh = new Sheen(H.offerBar.w, H.offerBar.h, H.sheens.offerPeriod, H.sheens.offerDelay, H.sheens.offerAlpha);
-    cap.addChild(sh);
-    this.sheens.push(sh);
-    pressable(this.offer, () => void openOffer(), { scale: H.offerBar.pressScale });
-    (this.offer as Container & { parts?: unknown }).parts = { tag, l1, l2, l2b, watch, chev, pill };
+    this.offer = new OfferPlate(this.uiGlow);
+    this.homeAnims.push({ el: this.offer, fn: (t) => this.offer.anim(t) });
+    this.sheens.push(this.offer.sheen);
     this.syncOffer();
   }
 
@@ -611,21 +563,9 @@ class Home implements Scene {
    * plate, and the home closes up the place it took. */
   private syncOffer(): void {
     const o: Offer | null = getOffer();
-    const op = (this.offer as Container & { parts: { l1: Sticker } }).parts;
-    const was = this.shown;
-    this.shown = o && { pct: o.pct, scope: o.scope };
-    this.offer.visible = !!o;
-    if (o) {
-      this.offerTime.text = hms(offerLeft(o));
-      if (o.pct !== was?.pct) {
-        op.l1.text = tr("home.offerTitle", { pct: o.pct });
-        // the letters' glint runs over the new letters
-        this.offerShine?.kill();
-        this.offerShine = shine(op.l1, { ...H.shine.offer });
-      }
-    }
     // the plate came or went, or its words changed: the home lays itself out again (in the game it does so on the way back)
-    if (this.L && (!!o !== !!was || o?.pct !== was?.pct || o?.scope !== was?.scope) && this.mode === "home" && !this.busy) this.layoutAll(this.L);
+    const changed = this.offer.set(o, hms(o ? offerLeft(o) : 0));
+    if (this.L && changed && this.mode === "home" && !this.busy) this.layoutAll(this.L);
   }
 
   // ------------------------------------------------------------------ game cards
@@ -735,7 +675,7 @@ class Home implements Scene {
     }
     // bottom: games and offer (landscape: the right column, offer on top, cards filling the rest); no discount, no plate:
     // the cards take its place
-    const plate = !!this.shown;
+    const plate = this.offer.has;
     const plateRoom = plate ? H.offerBar.h + H.comp.gap : 0;
     const gw = (sideW - H.comp.cardGap) / 2;
     const gh = land ? Math.max(H.comp.landCardMin, Math.min(H.comp.landCardMax, bottom - (y + plateRoom))) : Math.max(Hh < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin, Math.min(H.comp.cardMax, Hh * H.comp.cardShare));
@@ -763,55 +703,9 @@ class Home implements Scene {
       p.nm.position.set(gw / 2, gh - H.comp.nameLift);
       p.soon.position.set(gw - H.card.inset - p.soon.width - H.gameCard.soon.inset, H.card.inset + H.gameCard.soon.inset);
     });
-    const ow = sideW;
-    this.offerW = ow;
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));
-    const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Sticker; l2b: Sticker; watch: Container; chev: Container; pill: Graphics } }).parts;
-    (this.offer.children[0] as ReturnType<typeof capsule>).resize(ow, H.offerBar.h);
-    const OP = H.offerPlate, mid = H.comp.offerMidY, P = OP.pill;
-    op.tag.position.set(H.layout.offer.tag.x, H.layout.offer.tag.y);
-    // right to left: the arrow button, the clock's pill, the stopwatch over its left end, then the words get the rest
-    op.chev.visible = ow >= H.comp.chevMinW;
-    op.chev.position.set(ow - OP.chev.inset, mid);
-    const pw = ow < H.comp.offerNarrowW ? P.wNarrow : P.w;
-    const pr = op.chev.visible ? ow - OP.chev.inset - OP.chev.size / 2 - P.gap : ow - P.edge;
-    op.watch.visible = ow >= H.comp.watchMinW;
-    const padL = op.watch.visible ? P.padL : P.padBare;
-    this.offerTime.setFit(pw - padL - P.padR);
-    this.offerTime.x = Math.round(pr - pw + padL + (pw - padL - P.padR) / 2);
-    op.watch.x = pr - pw + OP.watch.over;
-    const textRoom = (op.watch.visible ? op.watch.x - OP.watch.size / 2 : pr - pw) - OP.textGap - OP.textX;
-    op.l1.setFit(textRoom);
-    // the line of what it is for, only for the regular videos (owner 2026-12-15: «НА ОДНУ ПОКУПКУ ОБЫЧНЫХ ВИДЕО»): one
-    // line while it fits without squeezing under `sub2.squeeze`, else two. The first sits beside the clock, the second
-    // below it and as wide as the plate's words go: the split nearest the middle where both fit unsqueezed (letters
-    // never under legible.px), else the middle one. Without the line the title stands in the plate's middle.
-    const sub = tr("home.offerSub").toUpperCase();
-    const has = this.shown?.scope === "video";
-    op.l2.text = sub;
-    op.l2.setFit(textRoom);
-    const cuts = [...sub].map((ch, i) => (ch === " " ? i : -1)).filter((i) => i > 0);
-    const two = has && op.l2.squeeze < OP.sub2.squeeze && cuts.length > 0;
-    if (two) {
-      const S2 = H.offerBar.sub, wide = pr - OP.textGap - OP.textX;
-      const fits = (at: number) => measure(sub.slice(0, at), S2.size, S2.track) <= textRoom && measure(sub.slice(at + 1), S2.size, S2.track) <= wide;
-      const byMiddle = [...cuts].sort((a, b) => Math.abs(a - sub.length / 2) - Math.abs(b - sub.length / 2));
-      const at = byMiddle.find(fits) ?? byMiddle[0];
-      op.l2.text = sub.slice(0, at);
-      op.l2b.text = sub.slice(at + 1);
-      op.l2.setFit(textRoom);
-      op.l2b.setFit(wide);
-    }
-    op.l2.visible = has;
-    op.l2b.visible = two;
-    // the clock goes up to the title's row when the second line runs under it
-    const cy = two ? OP.sub2.clockY : mid;
-    op.pill.clear().roundRect(pr - pw, cy - P.h / 2, pw, P.h, P.h / 2).fill({ color: palette[P.fill], alpha: P.alpha }).stroke({ color: palette[P.stroke], width: P.strokeW });
-    this.offerTime.y = op.watch.y = cy;
-    op.l1.position.set(OP.textX, !has ? mid : two ? OP.sub2.l1Y : OP.l1Y);
-    op.l2.position.set(OP.textX, two ? OP.sub2.l2Y : OP.l2Y);
-    op.l2b.position.set(OP.textX, OP.sub2.l3Y);
+    this.offer.layout(sideW);
     // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window
     // less 34 px)
     const appBottom = (land ? bottom : gy + gh) + H.comp.bottomInset;
@@ -825,16 +719,11 @@ class Home implements Scene {
     this.heroK = k;
     const comp = (px: number, py: number) => ({ x: cx + (px - H.comp.refMidX) * k, y: compTop + py * k });
     const wc = comp(H.comp.wheelX, H.comp.wheelY);
-    // measured on the old home at 390×844: its rim spans 355 px (x 17..372) — 0.434 of the wheel units here
+    // the rim spans the hero box's whole width (386 px at k = 1: 0.4327 of the wheel units)
     this.homePlace = { x: wc.x, y: wc.y, s: HOME_K * k };
     const hc = comp(H.comp.haloX, H.comp.refH * H.comp.haloY);
     this.heroHalo.position.set(hc.x, hc.y);
     this.heroHalo.width = this.heroHalo.height = H.layout.haloRef * H.layout.haloK * k;
-    // the ribbon's cloth starts 14 px below its own origin (room for the waves)
-    // letters never under legible.px on the screen: on small heroes the ribbon and the ticket grow past their share
-    const rk = legibleScale(H.comp.ribbonK * k, this.ribbon.title.style.size);
-    this.ribbon.position.set(cx - (H.comp.ribbonW * rk) / 2, comp(0, -10).y - H.comp.ribbonDrop * rk);
-    this.ribbon.scale.set(rk);
     const dp = comp(H.comp.doorX, H.comp.doorY);
     this.doorAt = { x: dp.x, y: dp.y, k: legibleScale(k, H.comp.doorSize) };
     this.placeDoor();
@@ -875,7 +764,7 @@ class Home implements Scene {
     return legibleScale(k, this.badgeTagText.style.size * H.hop.stX);
   }
 
-  /** The first screen under the ticker (portrait): the hero (ribbon, wheel, the ticket and the door at its foot), the
+  /** The first screen under the ticker (portrait): the hero (wheel, the ticket and the door at its foot), the
    * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least a grid step under the hero's foot
    * (and no plate: the cards come up to its place). Else the gaps give way first (the room over the wheel, the gap
    * between the plate and the cards, the peek of the section below the cards), then the wheel gets smaller, down to
@@ -1003,13 +892,11 @@ class Home implements Scene {
     // home life
     this.heroHalo.alpha = 1 - H.life2.haloDip * (0.5 - 0.5 * Math.cos((t / H.life2.haloPeriod) * Math.PI * 2));
     this.heroHalo.scale.set((this.heroHalo.texture.width ? this.heroHalo.width / this.heroHalo.texture.width : H.life.haloFallback) * 1);
-    this.ribbon.update(t);
     if (this.door) {
       this.door.alpha = 1 - q;
       this.door.visible = q < H.life2.doorVisible && !this.door.away;
       if (this.door.visible) this.door.update(t);
     }
-    this.ribbon.rotation = ((H.life2.ribbonDeg * Math.PI) / 180) * Math.sin((t / 4) * Math.PI * 2);
     if (this.ui.visible) for (const a of this.homeAnims) a.fn(t);
     if (this.ui.visible) this.more.update(t, -this.page.y, -this.page.y + this.L.height);
     if (this.ui.visible) for (const s of this.sheens) s.tick(now);
@@ -1045,9 +932,9 @@ class Home implements Scene {
     const sec = Math.floor(t);
     if (sec !== this.lastSec) {
       this.lastSec = sec;
-      if (this.ui.visible && this.shown) {
+      if (this.ui.visible && this.offer.has) {
         const o = getOffer();
-        if (o) this.offerTime.text = hms(offerLeft(o));
+        if (o) this.offer.setClock(hms(offerLeft(o)));
         else this.syncOffer();
       }
     }
@@ -1094,7 +981,7 @@ class Home implements Scene {
    * — the discount plate (null without a discount), the ticket (its notched outline) and its tag (a capsule), the door's
    * frame and its key plate (null before the room is found), the wheel's rim (the square round it), the game cards' frames
    * and the demo's badges on them — and the hero's scale `k`. */
-  private rects(): Record<string, { x: number; y: number; w: number; h: number } | number | null> {
+  private rects(): Record<string, { x: number; y: number; w: number; h: number } | Record<string, unknown> | number | null> {
     type P = { x: number; y: number };
     const box = (ps: P[], pad = 0) => {
       const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
@@ -1109,7 +996,7 @@ class Home implements Scene {
     const ends = tag.ends.map((p) => this.badgeInner.toGlobal(p));
     const rx = tag.r * Math.hypot(wt.a, wt.c), ry = tag.r * Math.hypot(wt.b, wt.d);
     return {
-      plate: this.offer.visible ? { x: this.offer.x, y: this.offer.y + this.page.y, w: this.offerW, h: H.offerBar.h } : null,
+      plate: this.offer.visible ? { x: this.offer.x, y: this.offer.y + this.page.y, w: this.offer.w, h: H.offerBar.h } : null,
       ticket: box(this.bodyOutline().map((p) => this.badgeInner.toGlobal(p))),
       tag: box(ends.flatMap((p) => [{ x: p.x - rx, y: p.y - ry }, { x: p.x + rx, y: p.y + ry }])),
       door: d && r(d.door),
@@ -1119,6 +1006,10 @@ class Home implements Scene {
         const b = (c as Container & { p: { fr: Container } }).p.fr.getBounds();
         return [{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y + b.height }];
       })),
+      pointer: { x: this.wheel.root.x - H.comp.pointerUp * this.heroK / 2, y: this.wheel.root.y + this.page.y - (RO * HOME_K + H.comp.pointerUp) * this.heroK, w: H.comp.pointerUp * this.heroK, h: H.comp.pointerUp * this.heroK },
+      plateParts: this.offer.visible ? this.offer.parts() : null,
+      ticker: this.tick.visible ? r(this.tick.getBounds()) : null,
+      top: r(this.top.getBounds()),
       k: this.heroK,
     };
   }
@@ -1210,7 +1101,6 @@ class Home implements Scene {
     tl.from(tries, { x: tries.x + E.tries.slide, alpha: 0, duration: time.long2, ease: ease.pop }, E.tries.at);
     tl.from(this.tick, { alpha: 0, duration: time.long2, ease: ease.pop }, E.ticker.at);
     tl.from(this.wheelHolder, { alpha: 0, duration: time.xlong2, ease: ease.pop }, E.wheel.at);
-    tl.from(this.ribbon, { alpha: 0, duration: time.long3, ease: ease.pop }, E.ribbon.at);
     tl.from(this.badge.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, E.badge.at);
     tl.from(this.offer, { y: this.offer.y + E.offer.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.offer.at);
     this.games.children.forEach((c, i) => tl.from(c, { y: c.y + E.cards.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.cards.at + i * E.cards.step));
@@ -1306,7 +1196,6 @@ class Home implements Scene {
     if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 1, ...P_ST.rise }, P_ST.riseAt);
     tl.to(this.badge, { alpha: 0, duration: time.long1, ease: ease.windup }, 0);
     tl.to(this.badge, { rotation: G.badgeTurn, duration: time.long1, ease: ease.windup }, 0);
-    tl.to(this.ribbon, { y: this.ribbon.y - G.ribbonLift, alpha: 0, duration: time.long1, ease: ease.windup }, G.ribbonAt);
     tl.to(this.heroHalo, { alpha: 0, duration: time.long1 }, 0);
     tl.to(this.top, { y: this.top.y - G.topLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.topAt);
     tl.to(this.tick, { y: this.tick.y - G.tickLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.tickAt);
@@ -1352,7 +1241,7 @@ class Home implements Scene {
     tl.to(this.heroHalo, { alpha: 1, duration: time.long2 }, B.haloAt);
     const L = this.L;
     tl.call(() => this.layoutAll(L), [], 0);
-    for (const c of [this.ribbon, this.top, this.tick, this.offer, ...this.games.children] as Container[]) {
+    for (const c of [this.top, this.tick, this.offer, ...this.games.children] as Container[]) {
       const y = c.y;
       c.y = y;
       tl.to(c, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.backAt);
@@ -1556,7 +1445,6 @@ class Home implements Scene {
     this.leave();
     this.layoutStop?.();
     this.loops.forEach((l) => l.kill());
-    this.offerShine?.kill();
     this.dome.dispose();
     this.swipeHint.dispose();
     this.tapHint.dispose();

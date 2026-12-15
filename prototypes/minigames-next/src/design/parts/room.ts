@@ -13,14 +13,6 @@ export const roomLook = {
     /** the game's life behind and over the wheel, as the main wheel's (homeLook: its sizes, turns, shake and tension
      *  shade); only the light's tone is the night's: the glow and two ray fans in this colour */
     burst: { ray: "blue2" },
-    /** the title over the wheel's crown on the design system's ribbon, blue for the night (`rare`; owner 2026-12-14: as the
-     *  home wheel's «КОЛЕСО УДАЧИ», never bare words): the words' centre on the stage, never higher than this far under the
-     *  top row (the wallet and the arrow); the ribbon at `ribbon.k` of the stage scale (1, as in the win window: its long words are 16 px), its 362 box
-     *  centred, the words `ribbonMid` down the box */
-    bottom: {
-      titleY: 62, titleMin: 64, titleK: 1.05, ribbon: { tone: "rare", w: 362, k: 1, mid: 52 },
-    },
-
     /** the sapphire in the hub is the button (owner 2026-12-15: «где самоцветы? вернуть»): a tap within `tap` stage px of
      *  the centre (never under `tapMin` px on the screen: an 88 px target) spins, a finger that moved more than `slop`
      *  px is no tap; while the wheel waits the stone swells `pulse` every `period` s */

@@ -2,9 +2,8 @@
 // transitions between home, the game and the win (design system; every value of its look lives here).
 
 export const homeLook = {
-  /** the letter glints of the ribbon, offer, game names and dome word: start delay, rest, per-letter step, lift */
+  /** the letter glints of the offer, game names and dome word: start delay, rest, per-letter step, lift */
   shine: {
-    ribbon: { delay: 0.8, rest: 3.4, each: 0.05, lift: 3 },
     offer: { delay: 1.6, rest: 4.2, each: 0.05, lift: 2 },
     /** game names: delay = base + card index * step */
     name: { delay: 3, delayStep: 2.3, rest: 6, each: 0.08, lift: 2 },
@@ -41,20 +40,21 @@ export const homeLook = {
     btnHop: 1.5,
     btnY: -17,
   },
-  /** the discount plate's right side and its text (owner 2026-12-14: room for the words, one left edge for both lines):
-   *  the arrow button at the right end (it nudges toward the offer); the clock in a dark pill of its own just left of it,
-   *  the stopwatch over the pill's left end; the two lines from `textX`, ending `textGap` before the stopwatch */
+  /** the discount plate (owner 2026-12-15: it had gone crooked, two cramped lines): the tag, two lines on the left axis `textX`
+   *  (the title at `titleY`, one plain line of what it is for at `subY`; without it the title stands on the plate's middle),
+   *  the clock in a dark pill of its own just left of the arrow button (it nudges toward the offer), the stopwatch over the
+   *  pill's left end, the words ending `textGap` before the stopwatch. The line is a plain label (no outline, no squeeze):
+   *  `size` while it fits, else `minSize`, in `color`; `dx` takes its first letter's bearing to the title's edge. */
   offerPlate: {
-    textX: 58, l1Y: 21, l2Y: 39, textGap: 5,
-    /** the line of what it is for in two lines when one would squeeze it under `squeeze` (owner 2026-12-15: «НА ОДНУ
-     *  ПОКУПКУ ОБЫЧНЫХ ВИДЕО»): the title and the two lines' middles, the clock's (raised to the title's row: the
-     *  second line runs below it) */
-    sub2: { squeeze: 0.9, l1Y: 14, l2Y: 29, l3Y: 44, clockY: 22 },
+    textX: 58, titleY: 19, subY: 38, textGap: 5,
+    sub: { size: 13, minSize: 12, color: "violet2", dx: 0 },
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
-    pill: { w: 94, wNarrow: 82, h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
+    pill: { h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
     watch: { size: 27, over: 4 },
     time: { size: 11, sw: 2.2, depth: 1.5 },
+    /** the clock's cells: a digit's, a colon's — the widest digit's width and this much more */
+    cell: { pad: 1 },
   },
   games: {
     bob: 1.5,
@@ -63,7 +63,7 @@ export const homeLook = {
   layout: {
     barMidY: 24, avX: 25, avW: 50,
     ticker: { midY: 18, lampX: 3 },
-    offer: { tag: { x: 30, y: 8 } },
+    offer: { tag: { x: 30, y: 9 } },
     haloRef: 390, haloK: 1.3,
     burstSize: 1040,
   },
@@ -86,7 +86,7 @@ export const homeLook = {
   /** the first appearance of the home */
   enter: {
     avatar: { at: 0.1 }, stars: { at: 0.1, slide: 30 }, tries: { at: 0.1, slide: 30 }, ticker: { at: 0.1 },
-    wheel: { at: 0.15 }, ribbon: { at: 0.45 }, badge: { at: 0.7 },
+    wheel: { at: 0.15 }, badge: { at: 0.7 },
     offer: { at: 0.5, rise: 30 },
     cards: { at: 0.6, step: 0.08, rise: 40 },
   },
@@ -94,7 +94,6 @@ export const homeLook = {
   toGame: {
     camIn: { at: 0.11 }, spin: { at: 0.08 },
     badgeTurn: 1.2,
-    ribbonAt: 0.02, ribbonLift: 210,
     topAt: 0, topLift: 110,
     tickAt: 0.07, tickLift: 150,
     offerAt: 0.04, offerDrop: 320,
@@ -125,17 +124,16 @@ export const homeLook = {
     /** inset: the picture sits this far inside the gold frame (old .art inset -8 inside a 20 px border) */
     inset: 12, radius: 12, focusY: 0.3, shiftY: 8, bandH: 52, bandMidAt: 0.35, bandMidAlpha: 0.6, bandEndAlpha: 0.75,
   },
-  /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 468 hero box, the 390 x 700 game stage */
+  /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 496 hero box (no title ribbon over the wheel: the pointer's top, `pointerUp` over the rim's top, is the box's top; the rim is the box's whole width), the 390 x 700 game stage */
   comp: {
-    homeK: 0.405, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
+    homeK: 0.4327, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
     bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, chipGap: 6, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26,
     /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
-     *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the time) */
-    chevMinW: 350, watchMinW: 300, offerMidY: 30, offerNarrowW: 320, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
-    refMidX: 195, wheelX: 195, wheelY: 262, topShare: 0.3, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.88,
-    ribbonW: 362, ribbonDrop: 18, doorX: 34, doorY: 428, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 421,
+     *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock) */
+    chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinLand: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
+    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, haloX: 195, haloY: 0.377, doorX: 34, doorY: 421, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 416,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,
     /** a window too low for the composition as drawn (owner 2026-12-15: the discount plate ran into the ticket, the door,
@@ -156,14 +154,14 @@ export const homeLook = {
   /** the discount bar: size, its pictures, the little animations */
   offerBar: {
     w: 358, h: 60, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30,
-    /** the title keeps this far from the stopwatch; the line under it is a small white sticker (owner 2026-12-14) */
-    titleSize: 15, sub: { size: 11, sw: 2.2, depth: 1.5, track: 0 }, btnSize: 12, handAnchorY: 0.86,
+    /** the title's size */
+    titleSize: 15, btnSize: 12, handAnchorY: 0.86,
     tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
     hopFrac: 0.12, pressScale: 0.98,
   },
-  /** idle life: rays, the halo breath, the ribbon sway, the vignette, the dome fade */
+  /** idle life: rays, the halo breath, the vignette, the dome fade */
   life2: {
-    ray1Alpha: 0.55, ray2Alpha: 0.3, haloDip: 0.28, haloPeriod: 3.6, doorVisible: 0.99, ribbonDeg: 1.4,
+    ray1Alpha: 0.55, ray2Alpha: 0.3, haloDip: 0.28, haloPeriod: 3.6, doorVisible: 0.99,
     minAlpha: 0.01, rays1S: 40, rays2S: 64, vigTense: 0.85, domeFade: 0.3, domeHideAt: 0.3,
   },
   /** the avatar photo place baked once: a silhouette (head and body) */
