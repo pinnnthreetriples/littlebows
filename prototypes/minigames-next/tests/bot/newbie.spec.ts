@@ -19,23 +19,51 @@ interface Box { x: number; y: number; w: number; h: number }
 const rects = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("homeRects")) as Promise<{ door: Box | null; cards: Box }>;
 const tap = (page: Page, b: Box) => page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
 
-test("room: a tap on «КРУТИТЬ» in the wheel's centre spins with a key and spends it", async ({ page }) => {
+const roomHub = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("roomHub")) as Promise<{ x: number; y: number; r: number; btn: Box } | undefined>;
+async function toRoom(page: Page, keys: number) {
   const w = watch(page);
   await installTelegram(page);
-  await mockServer(page, stateBody({ keys: 1 }));
+  await mockServer(page, stateBody({ keys }));
   await openGame(page);
   await home(page);
   await go(page, "room");
+  await expect.poll(async () => !!(await roomHub(page)), { timeout: 20_000 }).toBe(true);
   await seen(page, /^КРУТИТЬ$/);
   await settle(page);
+  return w;
+}
+
+test("room: the sapphire stays in the wheel's centre, and a tap on it spins with a key and spends it", async ({ page }) => {
+  const w = await toRoom(page, 1);
   await shot(page, "room");
-  const dome = (await find(page, /^КРУТИТЬ$/))!;
-  // the button stands on the wheel's hub: the middle of the screen's width
-  expect(Math.abs(dome.x + dome.w / 2 - 195), "«КРУТИТЬ» in the wheel's centre").toBeLessThan(20);
-  await tap(page, dome);
+  const hub = (await roomHub(page))!;
+  // the centre is the stone: no «КРУТИТЬ» over it (the only one is the button under the wheel), an 88 px target
+  const words = (await texts(page)).filter((t) => t.text === "КРУТИТЬ" && !t.off);
+  expect(words.length, "one «КРУТИТЬ»").toBe(1);
+  expect(words[0].y, "«КРУТИТЬ» under the wheel").toBeGreaterThan(hub.y + hub.r);
+  expect(hub.r * 2, "the stone's target").toBeGreaterThanOrEqual(88);
+  // a tap off the middle of the stone, still on it
+  await page.mouse.click(hub.x + hub.r * 0.6, hub.y - hub.r * 0.4);
   await expect.poll(() => w.count("/api/room/spin"), { timeout: 10_000 }).toBe(1);
   // the key is spent: the window of the stars won says what is left (the server's keys: 0)
   await seen(page, /ЗВЁЗД|ЗВЕЗДЫ|ЗВЕЗДА/i, 60_000);
+  expect(w.count("/api/room/spin"), "one tap, one spin").toBe(1);
+});
+
+test("room: «КРУТИТЬ» under the wheel does the same: one spin", async ({ page }) => {
+  const w = await toRoom(page, 1);
+  await tap(page, (await roomHub(page))!.btn);
+  await expect.poll(() => w.count("/api/room/spin"), { timeout: 10_000 }).toBe(1);
+  await seen(page, /ЗВЁЗД|ЗВЕЗДЫ|ЗВЕЗДА/i, 60_000);
+  expect(w.count("/api/room/spin")).toBe(1);
+});
+
+test("room: without a key the stone and the button open «НУЖЕН КЛЮЧ», nothing is asked of the server", async ({ page }) => {
+  const w = await toRoom(page, 0);
+  const hub = (await roomHub(page))!;
+  await page.mouse.click(hub.x, hub.y);
+  await seen(page, /^НУЖЕН КЛЮЧ$/);
+  expect(w.count("/api/room/spin")).toBe(0);
 });
 
 test("door: a newbie's door stands locked on the home; a tap says how to get a key; the found mark waits for one", async ({ page }) => {
@@ -203,11 +231,13 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast l
   await openGame(page);
   await home(page);
   expect((await words(page)).filter((t) => t === "СКОРО"), "a «СКОРО» on each tile").toHaveLength(2);
-  const tile = (await rects(page)).cards;
   await tapText(page, /^КОСТИ$/);
   const t0 = Date.now();
   await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Скоро здесь будет новая игра");
+  // measured once it stands in its place (it rises from shellLook.toast.enterY below), with the tiles at that moment
+  await expect.poll(() => page.locator("[role=status]").evaluate((e) => getComputedStyle(e).transform), { timeout: 3_000 }).toBe("none");
   const box = (await page.locator("[role=status]").boundingBox())!;
+  const tile = (await rects(page)).cards;
   const apart = box.y + box.height <= tile.y || box.y >= tile.y + tile.h;
   expect(apart, `the toast ${JSON.stringify(box)} off the tiles ${JSON.stringify(tile)}`).toBe(true);
   await expect.poll(() => page.locator("[role=status]").evaluate((e) => getComputedStyle(e).opacity), { timeout: 6_000 }).toBe("0");
