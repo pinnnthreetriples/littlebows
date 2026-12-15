@@ -115,13 +115,16 @@ PW_BASE=http://127.0.0.1:5181/ npx playwright test tests/e2e/<спеки зат�
 ## Выкладка на тестовый стенд
 
 ```bash
-bash prototypes/minigames-next/tools/stand/deploy.sh
+bash prototypes/minigames-next/tools/stand/deploy.sh      # код текущей ветки (HEAD, закоммичен)
 ```
 
-Сам делает `npm ci` (если нет `node_modules`), картинки, сборку, коммит-дерево только с `dist`
-(`refs/stand/next`, ваша ветка не трогается) и запускает `scripts/deploy_test.sh` из `origin/feature/test-stand`
-с кодом бота из `origin/feature/stand-build-flex` (обе ветки на GitHub; содержимое `feature/stand-build-flex` не
-менять). Только тестовый стенд, прод никогда.
+Ставит на стенд (`/opt/littlebows-test`, юнит `littlebows-test`, порт 8082, тест-бот) код бота этой ветки как есть:
+игра по `/next/` из закоммиченной сборки (скрипт сначала проверяет, что она совпадает с исходниками), старое
+мини-приложение по `/`. Перед выкладкой копирует базу стенда в `/opt/littlebows-test/backups/`, включает выключатель
+«🆕 Новая игра для всех», после перезапуска проверяет `/next/` и `/api/state`, кнопка меню тест-бота ведёт на `/next/`.
+Любые другие пути и юниты скрипт отказывается трогать. Сам стенд (папка, `.env`, юнит) создаёт
+`scripts/deploy_test.sh` из `origin/feature/test-stand`; ветку `feature/stand-build-flex` больше не использует.
+Только тестовый стенд, прод никогда.
 
 ## Что нужно на ПК (не в git, никогда не коммитить)
 
