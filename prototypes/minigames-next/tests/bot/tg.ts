@@ -13,6 +13,8 @@ export interface TgOptions {
   invoice?: InvoiceOutcome | null;
   /** how old initData's auth_date is, in seconds */
   authAge?: number;
+  /** setHeaderColor throws on a hex colour, as Telegram clients before 6.9 do (only keys like "bg_color" pass) */
+  throwOnHexHeader?: boolean;
 }
 
 /** The query and hash the page is opened with: every move to /next/ or the old app must keep both. */
@@ -21,7 +23,7 @@ export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
 export const INVOICE_URL = "https://t.me/$bottest-invoice";
 
 /** Runs in the page before any of its scripts. Serialised by Playwright: no outer names. */
-function fakeTelegram(o: { version: string; invoice: string | null; authDate: number }): void {
+function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean }): void {
   const w = window as unknown as Record<string, unknown>;
   const calls: unknown[][] = [];
   w.__tgCalls = calls;
@@ -51,7 +53,10 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
       w.__tgReadyAt = { canvas: !!document.querySelector("#app canvas"), call: calls.length };
     },
     expand: fn("expand"),
-    setHeaderColor: fn("setHeaderColor"),
+    setHeaderColor: (c: string) => {
+      rec("setHeaderColor", c);
+      if (o.throwOnHexHeader && /^#/.test(c)) throw new Error("WebAppHeaderColorKeyInvalid");
+    },
     setBackgroundColor: fn("setBackgroundColor"),
     setBottomBarColor: fn("setBottomBarColor"),
     disableVerticalSwipes: fn("disableVerticalSwipes"),
@@ -86,7 +91,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
-  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate });
+  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader });
   // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 }
@@ -193,6 +198,13 @@ export async function openGame(page: Page): Promise<void> {
 
 export const isReady = (page: Page) => page.evaluate(() => document.documentElement.classList.contains("ready"));
 export const downShown = (page: Page) => page.locator(".dm-down").first();
+/** Every request to /next/ from now on (the page reloading itself the way the bot opens it). */
+export function entries(page: Page): string[] {
+  const out: string[] = [];
+  page.on("request", (r) => new URL(r.url()).pathname === "/next/" && out.push(r.url()));
+  return out;
+}
+export const go = (page: Page, id: string) => page.evaluate((id) => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go(id), id);
 export const tgCalls = (page: Page) => page.evaluate(() => (window as unknown as { __tgCalls: unknown[][] }).__tgCalls);
 export const toasts = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts);
 

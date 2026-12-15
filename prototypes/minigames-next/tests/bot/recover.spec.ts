@@ -1,8 +1,9 @@
-// What the page does when its own pieces fail (contract C6, rows "Any startup failure" and "WebGL context lost"):
-// the «no connection» screen whose button reloads through /next/ (query and hash kept), and a reload when the GPU
-// context is lost for good.
+// What the page does when its own pieces fail (contract C6, rows "Any startup failure", "WebGL context lost" and
+// "Lazy chunk fails or a scene's acquire() rejects"): the «no connection» screen whose button reloads through /next/
+// (query and hash kept), a reload when the GPU context is lost for good, and one reload (not a loop) when a piece
+// loaded on the way into a screen fails.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, downShown, home, installTelegram, mockServer, openGame } from "./tg";
+import { HASH, QUERY, downShown, entries, go, home, installTelegram, json, mockServer, openGame, settle, stateBody } from "./tg";
 
 const isEntry = (url: string) => new URL(url).pathname === "/next/";
 
@@ -51,4 +52,55 @@ test("WebGL context lost and never restored: the page reloads via /next/ within 
   expect(lost, "the game's canvas has a WebGL context to lose").toBe(true);
   const req = await reload;
   expect(new URL(req.url()).search).toBe(QUERY);
+});
+
+/** Opens a screen whose piece fails: the first time the page reloads via /next/ (query kept); the second time within
+ * 30 s it shows the «no connection» screen instead of reloading again. */
+async function failsTwice(page: Page, open: () => Promise<void>): Promise<void> {
+  const reloads = entries(page);
+  await open();
+  await expect.poll(() => reloads.length, { timeout: 10_000, message: "a reload via /next/" }).toBe(1);
+  expect(new URL(reloads[0]).search).toBe(QUERY);
+  await page.waitForURL((u) => u.pathname.endsWith("/index.html"), { timeout: 10_000 });
+  expect(new URL(page.url()).hash).toBe(HASH);
+  await home(page);
+  await open();
+  await expect(downShown(page)).toBeVisible({ timeout: 10_000 });
+  // measures that no second reload comes: a fixed wait on purpose
+  await page.waitForTimeout(5_000);
+  expect(reloads.length, "no reload loop").toBe(1);
+}
+
+test("the room's pictures fail when the room is opened (acquire rejects): one reload via /next/, then the screen", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/assets/room/") && asked.push(r.url()));
+  await installTelegram(page);
+  await mockServer(page, stateBody({ keys: 0 }));
+  await openGame(page);
+  await home(page);
+  expect(asked, "the room's pictures were not loaded before the room was opened").toEqual([]);
+  await page.route("**/assets/room/**", (r) => r.abort("failed"));
+  // (the call may fail or lose its page to the reload: what counts is what the page does)
+  await failsTwice(page, () => go(page, "room").catch(() => undefined));
+});
+
+test("the editor's code chunk fails when the owner opens it: one reload via /next/, then the screen", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page);
+  // the owner: the room's admin route answers him (services: isOwner), so the profile shows the gear
+  await page.route("**/api/admin/**", (r) => json(r, { sectors: [] }));
+  let chunkAsked = 0;
+  await page.route("**/assets/editor-*.js", (r) => (chunkAsked++, r.abort("failed")));
+  await openGame(page);
+  await home(page);
+  // the gear has no text: its place on a 390×844 screen (as tests/e2e/nav.spec.ts)
+  const openEditor = async () => {
+    await go(page, "profile");
+    await settle(page);
+    await page.waitForTimeout(1000);
+    const before = chunkAsked;
+    await page.mouse.click(353, 41);
+    await expect.poll(() => chunkAsked, { timeout: 5_000, message: "the gear asked for the editor's chunk" }).toBeGreaterThan(before);
+  };
+  await failsTwice(page, openEditor);
 });

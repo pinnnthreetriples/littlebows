@@ -1,7 +1,8 @@
-// A Stars top-up from the profile (contract C6, rows "Stars purchase (pay())" and "openInvoice → failed, or missing").
+// Paying with Stars (contract C6, rows "Stars purchase (pay())", "openInvoice → failed, or missing" and "Purchase
+// toast": no number in it).
 // No real payment: the invoice link is a fake one and openInvoice is the fake Telegram's.
 import { test, expect, type Page } from "@playwright/test";
-import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, tapText, tgCalls, watch, type TgOptions } from "./tg";
+import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, stateBody, tapText, tgCalls, toasts, watch, type TgOptions } from "./tg";
 
 /** Opens the game, the profile (through the probe), «ПОПОЛНИТЬ», and taps «ОПЛАТИТЬ». */
 async function topUp(page: Page, invoice: TgOptions["invoice"]): Promise<ReturnType<typeof watch>> {
@@ -35,4 +36,38 @@ test("openInvoice reports «pending»: the balance is polled (/api/state several
   const before = w.count("/api/state");
   // ~8 reads over ~15 s while the balance does not change (it never does here)
   await expect.poll(() => w.count("/api/state") - before, { timeout: 16_000 }).toBeGreaterThanOrEqual(5);
+});
+
+test("a paid pack of tries: the purchase toast has no number in it", async ({ page }) => {
+  const w = watch(page);
+  let paid = false;
+  await installTelegram(page, { invoice: "paid" });
+  await mockServer(page);
+  // the server settles the payment: the next state reads give the bought tries
+  await page.route("**/api/state", (r) => json(r, stateBody(paid ? { tries: 7 } : {})));
+  await page.route("**/api/tries/buy", (r) => ((paid = true), json(r, { url: INVOICE_URL, method: "stars" })));
+  await openGame(page);
+  await home(page);
+  // the tries chip (top right; its place on a 390×844 screen, as tests/e2e/nav.spec.ts) → «ПОПЫТКИ»; its pay button
+  // reads «<stars> ЗВЁЗД» for the chosen pack
+  await page.mouse.click(367, 37);
+  await tapText(page, /^\d+ ЗВЁЗД$/);
+  await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
+  await expect.poll(async () => (await toasts(page)).length, { timeout: 15_000, message: "a purchase toast" }).toBeGreaterThan(0);
+  expect((await toasts(page)).filter((t) => /\d/.test(t)), "a number in the purchase toast").toEqual([]);
+});
+
+test("a paid Stars top-up: the purchase toast has no number in it", async ({ page }) => {
+  let paid = false;
+  await installTelegram(page, { invoice: "paid" });
+  await mockServer(page);
+  await page.route("**/api/state", (r) => json(r, stateBody(paid ? { stars: 130 } : {})));
+  await page.route("**/api/wallet/topup", (r) => ((paid = true), json(r, { url: INVOICE_URL })));
+  await openGame(page);
+  await home(page);
+  await page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));
+  await tapText(page, /^ПОПОЛНИТЬ$/);
+  await tapText(page, /^ОПЛАТИТЬ$/);
+  await expect.poll(async () => (await toasts(page)).length, { timeout: 15_000, message: "a purchase toast" }).toBeGreaterThan(0);
+  expect((await toasts(page)).filter((t) => /\d/.test(t)), "a number in the purchase toast").toEqual([]);
 });

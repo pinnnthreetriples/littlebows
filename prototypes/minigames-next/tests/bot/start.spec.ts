@@ -1,5 +1,6 @@
 // The bot build's start (contract C6, rows "Normal start", "/api/state network failure", "No wheel / empty wheel",
-// "HTTP 404 … the owner's switch is off", "Start check of the switch", "HTTP 401 or initData auth_date older than 24 h").
+// "HTTP 404 … the owner's switch is off", "Start check of the switch", "HTTP 401 or initData auth_date older than 24 h",
+// "setHeaderColor on a client < 6.9").
 import { test, expect } from "@playwright/test";
 import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
 
@@ -99,4 +100,13 @@ test("initData older than 24 h: «reopen from the bot» screen even when the ser
   await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
   await expect(downShown(page)).toContainText(/бот/i);
   expect(await isReady(page)).toBe(false);
+});
+
+test("Telegram 6.4 whose setHeaderColor throws on a hex colour: the game still starts, no hex colour is sent", async ({ page }) => {
+  await installTelegram(page, { version: "6.4", throwOnHexHeader: true });
+  await mockServer(page);
+  await openGame(page);
+  await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
+  const hex = (await tgCalls(page)).filter((c) => c[0] === "setHeaderColor" && /^#/.test(String(c[1])));
+  expect(hex, "setHeaderColor with a hex colour on a client < 6.9").toEqual([]);
 });
