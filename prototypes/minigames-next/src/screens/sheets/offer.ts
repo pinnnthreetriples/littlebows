@@ -42,7 +42,7 @@ export async function openOffer(): Promise<void> {
   body.y = -pivot;
   const ring = pic("pt_ring", T.ring.w);
   ring.position.set(T.ring.x + T.ring.w / 2 - T.w / 2, T.ring.y + T.ring.w / 2 - pivot);
-  const pct = text(`-${o.pct}%`, "gold", T.pct.size, { fit: T.pct.fit, sw: T.pct.sw, depth: T.pct.depth });
+  const pct = text(`\u2212${o.pct}%`, "gold", T.pct.size, { fit: T.pct.fit, sw: T.pct.sw, depth: T.pct.depth });
   pct.position.set(0, T.pct.y - pivot);
   tag.addChild(body, ring, pct);
   for (const g of O.glints) {

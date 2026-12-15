@@ -1,6 +1,6 @@
 // The window matrix (SPEC §5): every size × three scripts (Cyrillic, long German, Arabic right-to-left). Each run
 // saves a picture for the report and fails on: page errors, any text off the screen, any text too small to read.
-// Russian is held to the game's own rule on every size (design/tokens.ts `legible`: letters never under 11 px on the
+// Russian is held to the game's own rule on every size (design/tokens.ts `legible`: letters never under 12 px on the
 // screen, never squeezed harder than 0.75); the other languages, not yet reworked for it, to letters of 8.5 px at least
 // (a translation too long for its button, or a window too small).
 import { test, expect } from "./fast";

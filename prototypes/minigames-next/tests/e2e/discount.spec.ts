@@ -111,7 +111,7 @@ for (const pct of [5, 25, 100])
       await tapText(page, /^СКИДКА/);
       await expect.poll(async () => !!find(await texts(page), /^ЛИЧНАЯ СКИДКА$/), { timeout: 10_000 }).toBe(true);
       await page.waitForTimeout(1500);
-      const tag = find(await texts(page), new RegExp(`^-${pct}%$`));
+      const tag = find(await texts(page), new RegExp(`^[\u2212-]${pct}%$`));
       expect(tag, "the sheet's tag").toBeTruthy();
       expect(tag!.squeeze, "the sheet's tag squeezed").toBeGreaterThanOrEqual(0.8);
     });

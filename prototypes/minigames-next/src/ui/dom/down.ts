@@ -6,7 +6,7 @@ import { shellLook } from "../../design/parts/shell";
 import { ready as tgReady } from "../../core/telegram";
 import { ApiError, failKind as downKind, type FailKind } from "../../services/api";
 import { OFF_REDIRECT_MS, reloadNow, reloadOnce, toOldApp } from "../../services/reload";
-import type { Key } from "../../services/i18n";
+import { currentLang, type Key } from "../../services/i18n";
 import { button, ui } from "./sheet";
 import { el, tk } from "./parts";
 import { installDomStyles } from "./styles";
@@ -49,7 +49,7 @@ export function bootSlow(): void {
   installDomStyles();
   const root = el("section", "dm-screen dm-wait");
   root.style.cssText = LOOK;
-  const h = el("h1", "", tk("net.loading"));
+  const h = el("h1", "", tk("net.loading").toLocaleUpperCase(currentLang())); // capitals: lowercase is not set in the display face
   h.style.cssText = TITLE;
   root.append(h);
   ui().appendChild(root);

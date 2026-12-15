@@ -180,7 +180,7 @@ export class Deck {
   /** the two choice buttons: ПРОДАТЬ (violet, a key or a surprise) and ОСТАВИТЬ (blue, the video goes to the chat) */
   private buildButtons(): void {
     const C = L.choice, R = M.ready, y = this.env.h - C.bottom;
-    const sub = this.surprised ? tk("deck.surpriseYours") : tk(this.found ? "deck.plusKey" : "deck.surprise");
+    const sub = this.surprised ? tk("deck.surpriseYours", { n: Math.max(1, this.chosen.s) }) : tk(this.found ? "deck.plusKey" : "deck.surprise");
     this.choice = {
       s: new LampButton(tk("deck.sell"), C.w, { choice: { glass: "violet", icon: this.found ? "nt_key" : "fx_star", iconSize: this.found ? "key" : "star", sub }, onTap: () => this.env.run(() => this.tapSide("s")) }),
       g: new LampButton(tk("deck.keep"), C.w, { choice: { glass: "blue", icon: "ic_video", iconSize: "video", sub: tk("deck.toChat") }, onTap: () => this.env.run(() => this.tapSide("g")) }),
@@ -393,7 +393,7 @@ export class Deck {
     gsap.to(ring, { alpha: 0, duration: S.ring.t, ease: ease.out, onComplete: () => void ring.destroy() });
     // before the room is found the key stays a surprise: the button says the surprise is won
     if (!this.found) {
-      if (!this.surprised) this.choice.s.setSub(tk("deck.surpriseYours"));
+      if (!this.surprised) this.choice.s.setSub(tk("deck.surpriseYours", { n: Math.max(1, this.chosen.s) }));
       this.surprised = true;
     }
     this.fly(at);

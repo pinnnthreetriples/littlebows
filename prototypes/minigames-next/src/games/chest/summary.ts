@@ -105,7 +105,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       }, F2.at);
     }
     nest.dismiss(!!nSold);
-    const keyLine = deck.found ? tk("deck.sumKeys", { n: nSold }) : tk("deck.surpriseYours");
+    const keyLine = deck.found ? tk("deck.sumKeys", { n: nSold }) : tk("deck.surpriseYours", { n: nSold });
     const keyMedal = nSold ? medal(keySide, art, keyIcon, `+${nSold}`, keyLine, A.keys, flyer) : null;
     if (keyMedal) board.addChild(keyMedal);
     if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), tk("deck.sumVideos", { n: nKept }), A.videos));

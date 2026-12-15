@@ -248,9 +248,10 @@ export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise
 /** From the home into the wheel game, then taps on its spin button until the page asks for a play (`asked`): the
  * button takes taps only once the game's entrance has ended, which takes longer on a software-drawn browser. */
 export async function spinOnce(page: Page, asked: () => boolean): Promise<void> {
-  await tapText(page, /КОЛЕСО УДАЧИ/);
-  // the home's own «КРУТИТЬ» goes with the home: wait for the game's
-  await expect.poll(async () => (await texts(page)).some((t) => /КОЛЕСО УДАЧИ/.test(t.text)), { timeout: 15_000 }).toBe(false);
+  // the home has no title ribbon any more: the wheel itself (the middle of a 390 × 844 screen, as tests/e2e/nav.spec.ts) enters the game
+  await page.mouse.click(195, 376);
+  // the home's own «КРУТИТЬ» goes with the home: wait for the game's (the home's «КОСТИ» tile is gone)
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "КОСТИ"), { timeout: 15_000 }).toBe(false);
   for (let i = 0; i < 8 && !asked(); i++) {
     await settle(page);
     const button = (await texts(page)).find((t) => t.text === "КРУТИТЬ");

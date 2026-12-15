@@ -1,6 +1,6 @@
 // «ПОПОЛНИТЬ» (old shell/profile.js sheet({title:"ПОПОЛНИТЬ", tn:"epic"}) + profile/wallet.js + wallet.css): the note, small
-// gold jelly buttons with a star and an amount (the chosen one is bigger, bright, with a green tick), «Выбрано N ★» and the
-// green «ОПЛАТИТЬ» lamp button. The pay flow is the first sheets' one: POST /api/wallet/topup, a Telegram invoice.
+// gold jelly buttons with a star and an amount (the chosen one is bigger, bright, with a green tick) and the green
+// «ОПЛАТИТЬ N ★» lamp button. The pay flow is the first sheets' one: POST /api/wallet/topup, a Telegram invoice.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
@@ -9,11 +9,11 @@ import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
 import { topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
-import { label, pic } from "../../ui/pixi/kit";
+import { pic } from "../../ui/pixi/kit";
 import { ease } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
-import { check, lamp, note, smallButton, starMark, text, tickSmall, type SmallButton } from "./parts";
+import { check, lamp, note, smallButton, tickSmall, type SmallButton } from "./parts";
 
 const K = sheetsLook, U = K.topup, B = K.layout.border;
 
@@ -23,8 +23,8 @@ export async function openTopup(): Promise<void> {
   const cx = s.bw / 2, cw = s.inner;
   let pick = Math.min(1, list.length - 1);
   let y = B + K.layout.padTop;
-  const rSub = new Container({ label: "sub" }), rPacks = new Container({ label: "packs" }), rSum = new Container({ label: "sum" });
-  s.content.addChild(rSub, rPacks, rSum);
+  const rSub = new Container({ label: "sub" }), rPacks = new Container({ label: "packs" });
+  s.content.addChild(rSub, rPacks);
 
   y += U.note.top;
   const nt = note(tk("topup.note"), cw);
@@ -66,22 +66,6 @@ export async function openTopup(): Promise<void> {
   const prow = Math.ceil(list.length / P.cols);
   y += prow * P.h + (prow - 1) * P.gapY + P.padBottom + s.gap;
 
-  // «Выбрано 100 ★»
-  const S = U.sum;
-  y += S.top;
-  const chosen = label(tk("topup.chosen"), "caption", K.text.note.color, { size: S.size, shadow: "ink5", align: "left" });
-  const val = text(num(list[pick]), "gold", S.num);
-  const star = starMark(S.star);
-  const total = chosen.textWidth + S.gap + val.textWidth + S.gap + S.star;
-  let x = (s.bw - total) / 2;
-  chosen.position.set(x, y + S.h / 2);
-  x += chosen.textWidth + S.gap;
-  val.position.set(x + val.textWidth / 2, y + S.h / 2);
-  x += val.textWidth + S.gap;
-  star.position.set(x + S.star / 2, y + S.h / 2);
-  rSum.addChild(chosen, val, star);
-  y += S.h + S.bottom + s.gap;
-
   function choose(i: number, animate: boolean): void {
     pick = i;
     if (animate) s.showError(null); // old choose(): a new pick takes the last refusal away
@@ -92,12 +76,13 @@ export async function openTopup(): Promise<void> {
       gsap.to(c.halo, { alpha: on ? U.on.glowAlpha : 0, duration: d });
       gsap.to(c.tick.scale, { ...(on ? K.rest : { x: 0, y: 0 }), duration: animate ? U.tick.duration : 0, ease: ease.pop });
     });
-    val.text = num(list[i]);
+    cta.word.text = tk("topup.pay", { n: num(list[i]) });
   }
-  choose(pick, false);
 
+  // «ОПЛАТИТЬ 100 ★»: the amount is on the button, so there is no separate «chosen» line
   const slot = y;
-  const cta = lamp(tk("sheets.pay"), U.cta.w, { size: U.cta.size, fit: U.cta.fit, onTap: () => void runTopup(list[pick], s) });
+  const cta = lamp(tk("topup.pay", { n: num(list[pick]) }), U.cta.w, { size: U.cta.size, fit: U.cta.fit, onTap: () => void runTopup(list[pick], s) });
+  choose(pick, false);
   const top = y + U.cta.top;
   cta.position.set(cx, top + cta.h / 2);
   s.content.addChild(cta);
@@ -105,10 +90,9 @@ export async function openTopup(): Promise<void> {
   s.errorSlot(slot, [cta]);
   void pic;
   s.tick((t) => {
-    star.tick(t);
     cta.update(t);
     cells.forEach((c) => tickSmall(c.btn, t * 1000));
   });
-  s.present(y + B, [rSub, rPacks, rSum]);
+  s.present(y + B, [rSub, rPacks]);
   return s.done;
 }

@@ -41,7 +41,7 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
 }
 
 test("tries chip → «ПОПЫТКИ» and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 367, 37)));
-test("stars chip → «ПОЧТИ ХВАТАЕТ» and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 211, 37)));
+test("stars chip → «НЕ ХВАТАЕТ ЗВЁЗД» (15 of 20: under 80 %) and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 211, 37)));
 test("offer card → «ЛИЧНАЯ СКИДКА» and back", ({ page }) => path(page, "keys=0", (p) => tapText(p, /^СКИДКА/)));
 test("profile → «ПОПОЛНИТЬ» sheet, back twice", ({ page }) =>
   path(page, "keys=0", async (p) => {
@@ -55,8 +55,8 @@ test("profile → the owner's gear → the editor, back twice", ({ page }) =>
     expect(await p.evaluate(() => !!document.querySelector(".dm-screen:not([hidden]), [data-screen=editor]"))).toBe(true);
   }, 3));
 test("the wheel → the game mode and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 195, 376, 3500)));
-test("the game with no tries and few stars → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>
-  path(page, "keys=0&tr=0&free=0&bal=10", async (p) => {
+test("the game with no tries and almost enough stars (18 of 20) → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>
+  path(page, "keys=0&tr=0&free=0&bal=18", async (p) => {
     await tap(p, 195, 376, 3500);
     await tap(p, 195, 393, 2500);
     expect((await texts(p)).map((t) => t.text).join(" ")).toMatch(/ПОЧТИ ХВАТАЕТ/);

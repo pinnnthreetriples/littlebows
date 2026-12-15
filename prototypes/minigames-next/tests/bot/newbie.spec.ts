@@ -85,9 +85,11 @@ test("door: a newbie's door stands locked on the home; a tap says how to get a k
   await expect.poll(() => page.evaluate(() => localStorage.getItem("lbRoom.found")), { timeout: 15_000 }).toBe("1");
 });
 
-for (const [name, stars, title, line, head] of [
-  ["0 stars", 0, /^НУЖНЫ ЗВЁЗДЫ$/, /^— НЕ ХВАТАЕТ 25 ★$/, /^НУЖНО$/],
-  ["15 of 25 stars", 15, /^ПОЧТИ ХВАТАЕТ$/, /^— ОСТАЛОСЬ ЧУТЬ-ЧУТЬ$/, /^ДОПЛАТИТЬ$/],
+// «almost» only when the stars cover 80 % of the cheapest offer (design/parts/sheets.ts `near`): 15 of 25 is still «not enough»
+for (const [name, stars, title, line, head, far] of [
+  ["0 stars", 0, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^—\sНЕ\sХВАТАЕТ\s25\s★$/, /^НУЖНО$/, true],
+  ["15 of 25 stars", 15, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^—\sНЕ\sХВАТАЕТ\s10\s★$/, /^НУЖНО$/, true],
+  ["22 of 25 stars", 22, /^ПОЧТИ ХВАТАЕТ$/, /^—\sЕЩЁ\sНЕ\sХВАТАЕТ$/, /^НЕ\sХВАТАЕТ$/, false],
 ] as const)
   test(`«not enough» with ${name}: an honest title and line, «ВЫГОДНО» only for a cheaper try`, async ({ page }) => {
     await installTelegram(page);
@@ -99,15 +101,15 @@ for (const [name, stars, title, line, head] of [
     await spinOnce(page, () => w.count("/api/play") > 0);
     await seen(page, title);
     await settle(page);
-    await shot(page, stars ? "almost-near" : "almost-zero");
+    await shot(page, far ? `almost-far-${stars}` : "almost-near");
     const all = await words(page);
     expect(all.some((t) => line.test(t)), `the line ${line}`).toBe(true);
     expect(all.some((t) => head.test(t)), `the head ${head}`).toBe(true);
     // 5 tries for 125 ★ at 25 ★ a try: nothing cheaper, no «ВЫГОДНО»
     expect(all.filter((t) => /ВЫГОДНО/.test(t))).toEqual([]);
     // far from enough: the free try's time from the state (39954 s: 11:05:54, less the time since); almost: no such line
-    expect(all.some((t) => /^Бесплатная попытка — через 11:0\d:\d\d$/.test(t)), "the free try's time").toBe(!stars);
-    expect(all.some((t) => /чуть-чуть/i.test(t)), "«чуть-чуть» only when it is").toBe(!!stars);
+    expect(all.some((t) => /^Бесплатная\sпопытка\s—\sчерез\s11:0\d:\d\d$/.test(t)), "the free try's time").toBe(far);
+    expect(all.some((t) => /ЕЩЁ\s+НЕ\s+ХВАТАЕТ/.test(t)), "«ещё не хватает» only when it is almost enough").toBe(!far);
   });
 
 test("«ВЫГОДНО» on the pack of five when a try in it costs less than one alone", async ({ page }) => {
@@ -134,10 +136,10 @@ test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async
   await settle(page);
   await shot(page, "win-tries");
   const all = await texts(page);
-  const label = all.find((t) => /^Всего попыток:?$/.test(t.text) && !t.off);
-  expect(label, "«Всего попыток:»").toBeTruthy();
+  const label = all.find((t) => /^Теперь\sпопыток:?$/.test(t.text) && !t.off);
+  expect(label, "«Теперь попыток:»").toBeTruthy();
   const n = all.filter((t) => /^\d+$/.test(t.text) && !t.off && Math.abs(t.y + t.h / 2 - (label!.y + label!.h / 2)) < 16);
-  expect(n.map((t) => t.text), "the number on the «Всего попыток» row").toEqual(["3"]);
+  expect(n.map((t) => t.text), "the number on the «Теперь попыток» row").toEqual(["3"]);
 });
 
 for (const [stars, want, not] of [[120, /^120$/, /\$/], [0, /^\$3\.00$/, /^120$/]] as const)
@@ -233,7 +235,7 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast l
   expect((await words(page)).filter((t) => t === "СКОРО"), "a «СКОРО» on each tile").toHaveLength(2);
   await tapText(page, /^КОСТИ$/);
   const t0 = Date.now();
-  await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Скоро здесь будет новая игра");
+  await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Эта игра скоро откроется");
   // measured once it stands in its place (it rises from shellLook.toast.enterY below), with the tiles at that moment
   await expect.poll(() => page.locator("[role=status]").evaluate((e) => getComputedStyle(e).transform), { timeout: 3_000 }).toBe("none");
   const box = (await page.locator("[role=status]").boundingBox())!;

@@ -49,7 +49,7 @@ export const sheetsLook = {
     tone: { swMin: 2.2, swK: 0.1, swAdd: 1.4, depthMin: 1.5, depthK: 0.1 },
     note: { size: 13, color: "violet1" },
     /** the small gold caption over a number (old .cap2: Unbounded 700 9.5, tracking .04em) */
-    cap2: { size: 11, track: 0.3 },
+    cap2: { size: 12, track: 0.3 },
     /** a word set apart inside a line (old .sub b) */
     word: { space: 0.3 },
     /** the colour of a word set apart */
@@ -101,7 +101,7 @@ export const sheetsLook = {
   // ---- «almost enough» ----
   almost: {
     /** «почти хватает» only when the stars cover this share of the cheapest offer (owner 2026-12-15) */
-    near: 0.5,
+    near: 0.8,
     have: { h: 34, gap: 4, star: 24, num: 20 },
     /** «ДОПЛАТИТЬ» once, over the column of what is left to pay (owner 2026-12-15: it stood in every row) */
     head: { h: 12, gap: 5 },
@@ -127,7 +127,7 @@ export const sheetsLook = {
       price: { size: 13, star: 15, gap: 2 },
       /** enough stars: a round plate with the check alone (owner 2026-12-15: the word «ХВАТАЕТ» left the name no room) */
       pay: { minW: 68, h: 34, inset: 0, num: 15, star: 17, ok: 11, check: 20, okW: 46 },
-      tag: { x: -2, y: -11, h: 24, size: 11, turn: 5, tilt: 2, period: time.loop6 },
+      tag: { x: -2, y: -11, h: 24, size: 12, turn: 5, tilt: 2, period: time.loop6 },
       glow: { inset: 8, alpha: 0.9, low: 0.35, period: time.loop2 },
     },
   },
@@ -136,8 +136,8 @@ export const sheetsLook = {
   offer: {
     off: { h: 150, halo: 300, haloAlpha: 0.85, spin: time.turn2 },
     /** pct: the player's percent (-5 % … -100 %) in the letters a two-digit one had (27 px fitted into 74 px came to 21);
-     *  one digit keeps that size, three are fitted into the same 74 px (not under 0.8 of it) */
-    tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 21.5, fit: 74, y: 80, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
+     *  one digit keeps that size, three are fitted into 78 px (a real minus U+2212 is wider than a hyphen; not under 0.8 of it) */
+    tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 21.5, fit: 78, y: 80, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
     /** the glints sit on the tag and swing with it (owner 2026-12-14: a glint in the empty air looked stray): x from the
      *  tag's middle and y from its top, as shares of its width and height */
     glints: [{ size: 22, x: -0.36, y: 0.16, lag: 0 }, { size: 18, x: 0.38, y: 0.5, lag: -1.1 }, { size: 16, x: -0.28, y: 0.88, lag: -1.9 }],
@@ -176,7 +176,6 @@ export const sheetsLook = {
     packs: { cols: 2, gapX: 6, gapY: 14, padX: 4, padBottom: 6, h: 40, size: 17, star: 24, shift: 8 },
     idle: 0.78, on: { scale: 1.07, glowAlpha: 0.9, glowK: 1.3, duration: time.medium2 },
     tick: { size: 22, right: 25, y: 23, duration: time.medium3 },
-    sum: { top: 6, bottom: 10, h: 24, gap: 6, num: 20, star: 20, size: 12 },
     cta: { ...cta.main, top: -4, bottom: -8 },
   },
   ease: { pick: ease.spring, pop: ease.pop, out: ease.out },

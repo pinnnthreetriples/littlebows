@@ -194,7 +194,7 @@ export function richLine(segments: readonly (readonly [string, boolean])[], w: n
   const node = new Container({ label: "rich" });
   const words: Label[] = [];
   for (const [part, hot] of segments)
-    for (const wd of part.split(/\s+/).filter(Boolean)) words.push(label(wd, "caption", hot ? bold : plain, { size, shadow: "ink5", align: "left" }));
+    for (const wd of part.split(/ +/).filter(Boolean)) words.push(label(wd, "caption", hot ? bold : plain, { size, shadow: "ink5", align: "left" }));
   const sp = size * K.text.word.space;
   const lines: Label[][] = [[]];
   let used = 0;

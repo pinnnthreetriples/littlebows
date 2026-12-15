@@ -102,7 +102,7 @@ export async function openRoomLure(): Promise<boolean> {
   rows.push(steps);
   y += S.h + s.gap;
 
-  const cta = lamp(tk("wheel.spin"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, onTap: () => {
+  const cta = lamp(tk("deck.toWheel"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, onTap: () => {
     go = true;
     s.close();
   } });
