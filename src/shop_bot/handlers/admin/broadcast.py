@@ -30,6 +30,7 @@ from shop_bot.services import link_buttons
 from shop_bot.services.broadcast import message_for
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import new_game
 from shop_bot.services.i18n import BASE, LANGS
 from shop_bot.services.identity import is_discord
 from shop_bot.services.render import Rendered, Rows
@@ -227,8 +228,10 @@ async def _launch(ctx: Ctx, draft: dict[str, Any]) -> None:
         (user_id, message_for(lang, draft["message_id"], variants)) for user_id, lang in people
     ]
     telegram = [t for t in targets if not is_discord(t[0])]
-    # The labels of ready buttons come in each person's language.
-    by_language = link_buttons.per_language(draft.get("buttons", []), ctx.config.webapp_url)
+    # The labels of ready buttons come in each person's language; «Играть» opens the new game
+    # when it is on (new_game.games_url).
+    games = await new_game.games_url(ctx.uow, ctx.config.webapp_url)
+    by_language = link_buttons.per_language(draft.get("buttons", []), games)
     langs = dict(people)
     found = screens(draft, people, ctx.config.webapp_url)
     await ctx.put(broadcast=None)

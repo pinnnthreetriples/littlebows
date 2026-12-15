@@ -7,6 +7,7 @@ from shop_bot.handlers.context import Ctx, view
 from shop_bot.handlers.user.menu import menu_keyboard
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.entities import name_marks
+from shop_bot.services.games import new_game
 from shop_bot.services.games.pool import any_playable
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.identity import shown_name
@@ -35,6 +36,7 @@ async def welcome_view(ctx: Ctx) -> Rendered:
     )
     if url and playable:
         play = SysCb(name=PLAY_BUTTON.partition(":")[2]).pack()
-        rendered.rows = rebind(rendered.rows, play, callback=None, web_app=url)
+        game = await new_game.games_url(ctx.uow, url)
+        rendered.rows = rebind(rendered.rows, play, callback=None, web_app=game)
     rendered.reply_keyboard = await menu_keyboard(ctx)
     return rendered

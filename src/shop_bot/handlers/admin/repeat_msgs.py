@@ -16,6 +16,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services import link_buttons
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import new_game
 from shop_bot.services.i18n import BASE, LANGS
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.repeat import content as texts
@@ -152,9 +153,8 @@ async def send_preview(ctx: Ctx, broadcast: RepeatBroadcast) -> str:
     """Sends the admin every message of the broadcast, as a person sees it; returns the toast."""
     user = await ctx.uow.users.get(ctx.user_id)
     messages = await ctx.uow.repeat.messages(broadcast.id)
-    count = await runner.preview(
-        ctx.bot, ctx.user_id, messages, user.lang if user else None, ctx.config.webapp_url
-    )
+    games = await new_game.games_url(ctx.uow, ctx.config.webapp_url)
+    count = await runner.preview(ctx.bot, ctx.user_id, messages, user.lang if user else None, games)
     return f"Пример отправлен вам отдельным сообщением ({count} шт.)"
 
 

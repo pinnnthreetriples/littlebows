@@ -35,12 +35,10 @@ async def games(ctx: Ctx) -> Rendered:
             admin=ctx.edit_mode,
         )
     # admins open it from «🍀 Зона удачи» until the owner turns it on for everyone
-    if await new_game.is_open(ctx.uow, False) and await new_game.wheel_on(ctx.uow):
-        url = new_game.url(url)
     return await compose(
         ctx.uow,
         "games",
-        slots={"play": play_slot(url)},
+        slots={"play": play_slot(await new_game.games_url(ctx.uow, url))},
         tail=await tries_line(ctx),
         hide=frozenset({WHEEL_BUTTON}),
         admin=ctx.edit_mode,

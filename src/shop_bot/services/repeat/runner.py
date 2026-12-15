@@ -23,6 +23,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import broadcast as pacing
 from shop_bot.services import link_buttons
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import new_game
 from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.live_screen import SLOTS
@@ -146,7 +147,7 @@ async def run(
     webapp_url: str = "",
 ) -> pacing.Report:
     """One send of a broadcast: the message number `index` to the people of `group` (None: all).
-    `webapp_url` is the address the «🎮 Играть» button opens."""
+    `webapp_url` is the Mini App's address: «🎮 Играть» opens `new_game.games_url` of it."""
     async with maker() as session:
         uow = Uow(session)
         broadcast = await uow.repeat.get(broadcast_id)
@@ -177,7 +178,8 @@ async def _send_all(
 ) -> pacing.Report:
     report = pacing.Report()
     last = await uow.repeat.last_messages(broadcast.id) if broadcast.delete_previous else {}
-    keyboard = link_buttons.per_language(message.buttons, webapp_url)
+    # «Играть» opens the new game in Telegram when it is on (new_game.games_url)
+    keyboard = link_buttons.per_language(message.buttons, await new_game.games_url(uow, webapp_url))
     for start in range(0, len(people), CHUNK):
         sent: dict[int, int] = {}
         blocked_before = len(report.blocked)

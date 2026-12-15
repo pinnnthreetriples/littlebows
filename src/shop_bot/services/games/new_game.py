@@ -1,10 +1,10 @@
 """The owner's switch for the new games Mini App (the wheel's deck of won videos, the secret room,
 the star wallet): «🆕 Новая игра» in «🍀 Зона удачи».
 
-It is off until the owner turns it on. While it is off the players see nothing new: «🎮 Играть»
-opens the old Mini App and the new endpoints answer 404; on, «🎮 Играть» opens the new one. Admins
-pass anyway: the owner tries the new game in Telegram (its button is in «🍀 Зона удачи») before
-turning it on for everyone."""
+It is off until the owner turns it on. While it is off the players see nothing new: every
+«Играть» the bot gives in Telegram opens the old Mini App and the new endpoints answer 404; on,
+they open the new one (`games_url`). Admins pass anyway: the owner tries the new game in Telegram (its button is in
+«🍀 Зона удачи») before turning it on for everyone."""
 
 from shop_bot.repos.uow import Uow
 
@@ -30,3 +30,12 @@ async def wheel_on(uow: Uow) -> bool:
     the old one (where the other games are)."""
     wheel = await uow.games.game_by_kind("wheel")
     return wheel is not None and wheel.enabled
+
+
+async def games_url(uow: Uow, webapp_url: str) -> str:
+    """The address a player's «Играть» in Telegram opens (the games screen, the welcome, the
+    reminder, the newbie's messages, a broadcast's button): the new game while it is on for everyone
+    and the wheel is on, else `webapp_url` itself (also when there is no address)."""
+    if webapp_url and await is_open(uow, False) and await wheel_on(uow):
+        return url(webapp_url)
+    return webapp_url

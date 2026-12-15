@@ -59,7 +59,10 @@ async def test_a_play_just_before_the_send_stops_it(
     assert start is not None
     assert await uow.newbie_pings.due("no_luck", now, start) == [NEWBIE]
     await play(uow, now)
-    assert await deliver(Tick(uow, bot, config, now, start), KINDS[0], NEWBIE) == NOT
+    assert (
+        await deliver(Tick(uow, bot, config, now, start, config.webapp_url), KINDS[0], NEWBIE)
+        == NOT
+    )
     assert sent(bot) == [] and await uow.discounts.of(NEWBIE) is None
 
 

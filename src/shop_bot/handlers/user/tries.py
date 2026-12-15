@@ -6,6 +6,7 @@ from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import new_game
 from shop_bot.services.games.reminder import REMINDER_OFF, REMINDER_ON, reminder_screen
 from shop_bot.services.games.tries import KEY, terms
 from shop_bot.services.i18n import t
@@ -61,7 +62,8 @@ async def _switch(ctx: Ctx, wanted: bool) -> Rendered:
     if user is None:
         raise Notice(t("Этот раздел пока не настроен."))
     user.luck_reminder = wanted
-    screen = await reminder_screen(ctx.uow, ctx.config.webapp_url, ctx.edit_mode)
+    url = await new_game.games_url(ctx.uow, ctx.config.webapp_url)
+    screen = await reminder_screen(ctx.uow, url, ctx.edit_mode)
     screen.toast = t(REMINDER_ON if wanted else REMINDER_OFF)
     return screen
 
