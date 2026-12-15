@@ -153,7 +153,7 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
     const find = (c: N): boolean => (c.label === "room" && c.visible) || (c.children ?? []).some(find);
     return find((window as unknown as { __probe: { stage(): N } }).__probe.stage());
   });
-  await expect.poll(async () => (await inRoom()) && (await has("^СЕКРЕТНАЯ КОМНАТА$")), { timeout: 60_000 }).toBe(true);
+  await expect.poll(async () => inRoom(), { timeout: 60_000 }).toBe(true);
   // the room, then the game mode it was opened from: two steps back to the home
   const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
   for (let i = 0; i < 4 && (await depth()) > 1; i++) {

@@ -6,8 +6,10 @@
 // 3. «СЕКРЕТНАЯ КОМНАТА» slams in;
 // 4. the key grows small and steps aside, the name rides up, the door rises out of the dark and lands;
 // 5. light is sucked into the keyhole, the key swings back, flies in and turns;
-// 6. the door's own flight (HomeDoor.flight) opens the leaves and carries the player down the passage of light.
-// A tap plays the rest fast. Resolves when the light covers the screen: the room is then swapped in under it.
+// 6. the door's own flight (HomeDoor.flight) opens the leaves; the blue of the way in (fx/portal.ts `enterBlue`, the one
+//    the home's door opens onto) grows out of the doorway and carries the player to the room.
+// A tap plays the rest fast. Resolves with that way once it is under way: the navigation takes it and the room is swapped
+// in under the blue when it covers the screen.
 import gsap from "gsap";
 import { Container, Graphics, Sprite } from "pixi.js";
 import { layers } from "../../core/app";
@@ -22,16 +24,15 @@ import { Emitter, sparks } from "../../fx/particles";
 import { pic } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { t as tr } from "../../services/i18n";
-import { HomeDoor } from "../../scenes/room";
-import { handOver, Passage } from "../../fx/passage";
-import { passageLook } from "../../design/parts/passage";
+import { HomeDoor } from "../../scenes/homeDoor";
+import { enterBlue, type Way } from "../../fx/portal";
 
 const V = revealLook, T = V.tl, U = V.unit;
 const D2R = Math.PI / 180;
 type P = { x: number; y: number };
 
 /** `from`: where on the screen the key is born (the sold cards) */
-export function firstKey(W: number, H: number, from: P): Promise<void> {
+export function firstKey(W: number, H: number, from: P): Promise<Way> {
   const k = Math.min(V.stage.maxK, W / V.stage.w, H / V.stage.h);
   const HH = H / k, left = (W / k - V.stage.w) / 2;
   const KW = Math.min(HH * V.key.share, V.key.max), SMALL = V.key.small / KW;
@@ -185,7 +186,7 @@ export function firstKey(W: number, H: number, from: P): Promise<void> {
   };
   const stars = (n: number, p: P, power: number): void => sparks(fx, p.x, p.y, n, power);
 
-  return new Promise((resolve) => {
+  return new Promise<Way>((resolve) => {
     const tl = gsap.timeline();
     root.on("pointerdown", () => tl.timeScale(V.fast));
     const S = T.shake;
@@ -325,24 +326,19 @@ export function firstKey(W: number, H: number, from: P): Promise<void> {
       gsap.to(beams[1], { alpha: T.beamsOpen.bAlpha, duration: T.beamsOpen.duration, ease: T.beamsOpen.ease });
       gsap.to(cap, { alpha: 0, duration: T.beamsOpen.duration, ease: T.beamsOpen.ease });
       void door.flight(W, H);
-      // 7. the light of the room grows out of the doorway into the passage of hoops and stars (old room/portal.js);
-      // it stays over everything until the room has drawn its first frames, then the room lets it go
-      const passage = new Passage(W, H, false);
-      gsap.delayedCall(roomLook.door.flight.openAt + passageLook.enter.at, () => {
-        layers.flight.addChild(passage);
-        void passage.enter().then(() => {
-        handOver(passage, W, H);
-        // the light covers the screen: the night of this scene goes (the room is swapped in under the light)
-        root.visible = false;
-        root.eventMode = "none";
-        resolve();
-        gsap.delayedCall(V.cleanup, () => {
-          stopFrame();
-          loops.forEach((l) => l.kill());
-          gsap.killTweensOf(st);
-          root.destroy({ children: true, context: true });
-        });
-        });
+      // 7. the blue grows out of the doorway as the leaves swing; when it covers the screen the night of this scene goes
+      // (the room is swapped in under the blue)
+      gsap.delayedCall(roomLook.door.flight.openAt + T.blueGap, () => {
+        void enterBlue({ width: W, height: H }, door.holeAt(), () => {
+          root.visible = false;
+          root.eventMode = "none";
+          gsap.delayedCall(V.cleanup, () => {
+            stopFrame();
+            loops.forEach((l) => l.kill());
+            gsap.killTweensOf(st);
+            root.destroy({ children: true, context: true });
+          });
+        }).then(resolve);
       });
     }, `turn+=${T.turn.duration + T.keyOut.duration}`);
   });

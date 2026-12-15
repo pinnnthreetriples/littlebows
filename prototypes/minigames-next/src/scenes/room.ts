@@ -4,7 +4,7 @@
 // (games/wheel/round.ts): tap the sapphire in its centre (a hand shows it), press «КРУТИТЬ» under it or grab the rim and
 // throw it; the lamp says «УДАЧИ!», then ЖМИ! → ЕЩЁ! →
 // ДАВАЙ! while taps pump the turbo to its salute. One key = one spin; the prize is stars. It is reached through the door on the home (scenes/homeDoor.ts): the door flies to the centre, its leaves open
-// and a passage of light carries the player in; the room starts under that light and lets it go.
+// and the blue tunnel (fx/portal.ts) carries the player in; the room waits under it.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import type { Scene, Show } from "../core/nav";
@@ -18,9 +18,8 @@ import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
 import { haloNight, rays as raysTex, vignette } from "../fx/textures";
 import { homeLook as HL } from "../design/parts/home";
-import { Passage, takePassage } from "../fx/passage";
 import { backHome, roomSide } from "../fx/portal";
-import { Emitter, sparks } from "../fx/particles";
+import { Emitter } from "../fx/particles";
 import { capsule } from "../ui/pixi/frames";
 import { probeHook } from "../core/probe";
 import { ValueChip, rowRight } from "../ui/pixi/chip";
@@ -42,9 +41,6 @@ import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
 import { toast } from "../ui/dom/toast";
 import { onCancel } from "../core/pointer";
-
-// the door moved to scenes/homeDoor.ts; the first-key scene (games/chest/firstKey.ts) still imports it from here
-export { HomeDoor } from "./homeDoor";
 
 export function roomScene(): Scene {
   return new Room();
@@ -263,19 +259,7 @@ class Room implements Scene {
     // waits under its tunnel, which lets it in
     const incoming = !!(params as { portal?: boolean } | undefined)?.portal;
     this.stops.push(roomSide({ ui: this.ui, wheel: this.wheel.root, arrive: this.arrive, fx: this.fx }, incoming));
-    if (incoming) {
-      this.frame(0, performance.now());
-      return;
-    }
-    // the passage of light lets the player go (old wheel/night.js arrive): the room was under it from the first frame,
-    // its glow sinks into the heart of the wheel
-    const Po = R.portal;
-    const passage = takePassage() ?? this.root.addChild(new Passage(this.L.width, this.L.height, true));
     this.frame(0, performance.now());
-    passage.leave(this.wheel.root.x, this.wheel.root.y);
-    gsap.from(this.ui, { alpha: 0, ...Po.uiIn });
-    gsap.from(this.wheel.root.scale, { x: Po.wheelIn.from, y: Po.wheelIn.from, duration: Po.wheelIn.duration, delay: Po.wheelIn.delay, ease: Po.wheelIn.ease });
-    sparks(this.fx, this.L.width / 2, this.L.height * Po.sparks.y, Po.sparks.n, Po.sparks.k);
   }
 
   /** the way home: back through the portal (once its pictures are in), else the shared transition */

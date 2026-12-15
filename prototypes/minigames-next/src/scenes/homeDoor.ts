@@ -132,8 +132,9 @@ export class HomeDoor extends Container implements DoorSpot {
     const p = this.plateKey.getGlobalPosition();
     return { x: p.x, y: p.y, w: this.plateKey.width * this.plate.worldTransform.a };
   }
-  showKey(v: boolean): void {
-    this.plateKey.visible = v;
+  /** the counter's key goes to an outline while its twin flies to the lock (the number stays: the key is spent in the room) */
+  dimKey(alpha: number): void {
+    this.plateKey.alpha = alpha;
   }
   away = false;
   set keys(n: number) {
@@ -169,7 +170,7 @@ export class HomeDoor extends Container implements DoorSpot {
   }
   /**
    * The flight: a full-size copy of this door comes to the screen centre on the flight layer, the keyhole flares,
-   * the leaves swing open, the door rushes past the camera into a passage of light; resolves when the light covers
+   * the leaves swing open, the door rushes past the camera into the light (the first key's scene); resolves when the light covers
    * the screen (the room then starts under it).
    */
   flight(W: number, H: number): Promise<void> {
@@ -208,7 +209,7 @@ export class HomeDoor extends Container implements DoorSpot {
           this.hole.alpha = 1;
           this.hole.scale.set(F.holeRestScale);
           this.visible = true;
-          // only its own layer goes: a passage of light may still be over it (the first key's scene)
+          // only its own layer goes: the blue of the way in may still be over it (the first key's scene)
           fl.destroy({ children: false });
         }
       } });

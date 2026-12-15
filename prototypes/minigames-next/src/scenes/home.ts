@@ -6,8 +6,7 @@ import gsap from "gsap";
 import { Container, Graphics, RenderLayer, Sprite, Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, pushOverlay, popOverlay } from "../core/nav";
-import { app, layers } from "../core/app";
-import { handOver, Passage } from "../fx/passage";
+import { app } from "../core/app";
 import { onFrame } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
@@ -15,7 +14,7 @@ import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { acquire, fetchAhead, preload, release, tex, upload } from "../core/assets";
-import { enterRoom } from "../fx/portal";
+import { enterBlue, enterRoom } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -1044,6 +1043,7 @@ class Home implements Scene {
     this.chestOpen = true;
     this.lastDeck = p;
     const known = roomKnown();
+    let entered = false;
     setTeleScene("chest");
     const L = this.L;
     const shade = new Sprite(Texture.WHITE);
@@ -1064,22 +1064,19 @@ class Home implements Scene {
       const r = await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, left, known);
       this.deckRetried = false;
       // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
-      // (old deck-end.js → room/reveal.js); later the room opens once the chest is gone
-      if (r?.room && !known && r.from) {
+      // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
+      // the chest, with no door (owner 2026-12-15). Either way the room is taken by the same blue, under it.
+      if (r?.room) {
         await acquire("room", "home", undefined, true);
-        // resolves when the passage of light covers the screen: the chest goes away under it, the room swaps in
-        await firstKey(L.width, L.height, r.from);
+        void ready("room", { portal: true });
+        const way = !known && r.from ? await firstKey(L.width, L.height, r.from) : await enterBlue(L, r.from ?? { x: L.width / 2, y: L.height / 2 });
+        try {
+          await go("room", { portal: true }, way);
+          entered = true;
+        } finally {
+          way.cancel();
+        }
       }
-      // later times: the same passage of light grows over the chest until it is everything (as through the door), the
-      // chest goes under it and the room takes it over (owner 2026-12-14: no flash of the wheel in between)
-      else if (r?.room) {
-        await acquire("room", "home", undefined, true);
-        const passage = new Passage(L.width, L.height, false);
-        layers.flight.addChild(passage);
-        await passage.enter();
-        handOver(passage, L.width, L.height);
-      }
-      if (r?.room) queueMicrotask(() => void go("room"));
     } finally {
       popOverlay("deck");
       host.destroy({ children: true, context: true });
@@ -1087,7 +1084,7 @@ class Home implements Scene {
       release("chest", "chest");
       release("win", "chest");
       this.chestOpen = false;
-      setTeleScene(this.mode === "game" ? "wheel" : "home");
+      if (!entered) setTeleScene(this.mode === "game" ? "wheel" : "home");
     }
   }
 
@@ -1430,7 +1427,13 @@ class Home implements Scene {
     this.busy = true;
     try {
       void ready("room", { portal: true });
-      await go("room", { portal: true }, await enterRoom(d, this.L.width, this.L.height));
+      const way = await enterRoom(d, this.L);
+      try {
+        await go("room", { portal: true }, way);
+      } finally {
+        // the room failed to build, or the navigation refused: the door goes back to its place, nothing is left hanging
+        way.cancel();
+      }
     } finally {
       this.busy = false;
     }

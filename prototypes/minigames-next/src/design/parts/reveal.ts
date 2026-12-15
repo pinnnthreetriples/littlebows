@@ -58,8 +58,10 @@ export const revealLook = {
     give: { k: 0.97, duration: time.short4, ease: ease.out, back: { duration: time.long1, ease: ease.spring } },
     keyOut: { k: 0.2, duration: time.medium2, ease: ease.in },
     beamsOpen: { a: 1.5, b: 1.8, bAlpha: 0.8, duration: time.xlong1, ease: ease.out },
+    /** the blue of the way in starts this long after the leaves begin to swing (s) */
+    blueGap: 0.3,
     pour: { n: 34, r: 320, rSpan: 380, span: 0.55, k: 3, turn: 180, duration: time.xlong2, ease: ease.in },
   },
-  /** after the passage of light covers the screen, the scene is put away (s) */
+  /** after the blue covers the screen, the scene is put away (s) */
   cleanup: 2.4,
 } as const;

@@ -29,13 +29,6 @@ export const roomLook = {
     /** the wallet (keys, stars) at the top right */
     hud: { w: 92, h: 36, keyIcon: 38, starIcon: 28, iconX: 24, numL: 44, cy: 18, num: { size: 15, sw: 3, depth: 2 }, chipGap: 8, gap: 100, right: 92, top: 4 },
     top: 10,
-    /** the passage of light the player arrives in, and the room coming in under it */
-    portal: {
-      // the passage itself: design/parts/passage.ts
-      uiIn: { duration: time.long1, delay: 0.9 },
-      wheelIn: { from: 0.2, duration: time.xlong3, delay: 0.15, ease: ease.pop },
-      sparks: { y: 0.45, n: 24, k: 1.6 },
-    },
     /** the window over the wheel: the wheel dims under it and comes back, the UI steps aside while the wheel turns */
     spin: {
       wheelDim: { alpha: 0.3, duration: time.long3, delay: time.medium1 }, wheelBack: { alpha: 1, duration: time.long1 }, ui: { duration: time.medium3 },
