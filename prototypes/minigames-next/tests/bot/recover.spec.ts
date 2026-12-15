@@ -3,7 +3,7 @@
 // (query and hash kept), a reload when the GPU context is lost for good, and one reload (not a loop) when a piece
 // loaded on the way into a screen fails.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, downShown, entries, home, installTelegram, json, mockServer, openGame, settle, stateBody } from "./tg";
+import { HASH, QUERY, downShown, entries, go, home, installTelegram, json, mockServer, openGame, settle, stateBody } from "./tg";
 
 const isEntry = (url: string) => new URL(url).pathname === "/next/";
 
