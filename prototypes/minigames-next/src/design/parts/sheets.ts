@@ -133,14 +133,15 @@ export const sheetsLook = {
   // ---- personal discount ----
   offer: {
     off: { h: 150, halo: 300, haloAlpha: 0.85, spin: time.turn2 },
-    tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 27, fit: 74, y: 80, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
+    /** pct: the player's percent (-5 % … -100 %) in the letters a two-digit one had (27 px fitted into 74 px came to 21);
+     *  one digit keeps that size, three are fitted into the same 74 px (not under 0.8 of it) */
+    tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 21.5, fit: 74, y: 80, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
     /** the glints sit on the tag and swing with it (owner 2026-12-14: a glint in the empty air looked stray): x from the
      *  tag's middle and y from its top, as shares of its width and height */
     glints: [{ size: 22, x: -0.36, y: 0.16, lag: 0 }, { size: 18, x: 0.38, y: 0.5, lag: -1.1 }, { size: 16, x: -0.28, y: 0.88, lag: -1.9 }],
     cap: { h: 46, pad: 6, gap: 8, watch: { size: 36, btn: 14.4, btnY: -20.4, btnHop: 1.5, hand: 4.8, handY: 2.4, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12, flameAnchor: 0.9 }, time: { size: 19, sw: 3.5, depth: 3, minW: 118 }, flame: 26, flicker: { lo: 0.92, hi: 1.06, turn: 3, period: time.long3 } },
     /** fit: «КУПИТЬ ВИДЕО» is not squeezed under 0.8 of its size (owner 2026-12-15) */
     cta: { ...cta.wide, fit: 0.72, top: -2, bottom: -6 },
-    defaultPct: 50,
   },
 
   // ---- a key is needed ----

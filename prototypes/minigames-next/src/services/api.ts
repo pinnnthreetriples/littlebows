@@ -104,13 +104,21 @@ export interface ServerState {
   admin?: boolean;
   /** the player's language in the bot */
   lang?: string;
+  /** the player's own discount while it lasts (null: none) */
+  offer: ServerOffer | null;
 }
+/** The player's own discount (services/game_discount_offer.py `offer_json`): the one the next purchase gets — the newbie's
+ * or one won in a game, the biggest, of equal ones the one that ends first. `left`: seconds from the answer; `scope`: what
+ * it is for ("video": the regular videos; the new game's field). */
+export interface ServerOffer { percent: number; left: number; scope?: string }
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
   product_name: string; price_cents: number; free: boolean; tries: number; rarity: number; params?: { segment?: number };
   sector: number | null; stars_balance: number; held?: boolean; cards?: { id: number; name: string }[];
   /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */
   chests?: Chests;
+  /** the player's discount after a play that won one (or ended the newbie's scenario); null after any other play */
+  offer: ServerOffer | null;
 }
 export interface Chests { count: number; price: number; left: number }
 /** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */

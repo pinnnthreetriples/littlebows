@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
 
+/** The window sizes every look check runs on (matrix, discount): phones from the smallest to the tallest, a tablet, a
+ * phone turned on its side. */
+export const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800], [375, 667], [390, 844], [402, 874], [430, 932], [420, 600], [768, 1024], [844, 390]];
+
 export interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean }
 
 /** Opens the game in demo mode and waits for the first scene. */
