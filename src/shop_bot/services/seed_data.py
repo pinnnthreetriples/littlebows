@@ -84,6 +84,8 @@ VIDEO_SCREENS: dict[str, dict] = {
         # «Ещё 2 видео — цена» stands only under bought videos (services/videos.py `more_rows`).
         "rows": [[b("Ещё видео", "slot:video_more")], *ARCHIVE_HOME],
     },
+    # Videos won in a game (services/games/deliver.py): a prize, not a purchase.
+    "game_prize": {"title": "Видео: приз из игры", "text": "🎁 Твой приз!", "rows": ARCHIVE_HOME},
     "videos_soon": {
         "title": "Видео: скоро будет",
         "text": "🎬 Купить видео\n\nСкоро будет! Видео пока готовятся — загляните позже.",
@@ -143,7 +145,7 @@ LUCK_SCREENS: dict[str, dict] = {
     },
     "newbie_offer": {
         "title": "Оффер новичку",
-        "text": "Сутки действует скидка 50% на первую покупку видео.",
+        "text": "Сутки действует скидка 50% на одну покупку обычных видео.",
         "rows": [
             [b("🎬 Купить видео −50%", "sys:videos_regular", "success")],
             [b("🎟 5 попыток", "sys:offer_tries")],
@@ -152,7 +154,7 @@ LUCK_SCREENS: dict[str, dict] = {
     # A discount won in a game (services/game_discount_offer.py): {one} and {many} are what it
     # saves on one video and on {count} of them; the line is left out when they cannot be given.
     "game_discount": {
-        "title": "Скидка из рулетки",
+        "title": "Скидка из игры",
         "text": (
             "Действует 24 часа на любое количество обычных видео.\n\n"
             "💡 Скидка одна на всю покупку. На 1 видео она сэкономит {one}, на {count} видео — уже "
@@ -172,7 +174,7 @@ LUCK_SCREENS: dict[str, dict] = {
 # The newbie's timed messages (services/newbie_pings.py): the name goes before the text.
 NEWBIE_PINGS_SINCE = "newbie_pings_since"  # when they began: older accounts get none
 BUY_HALF = b("🎬 Купить видео −50%", "sys:videos_regular", "success")
-PING_DISCOUNT = "дарю тебе личную скидку 50% на первую покупку видео. Она действует сутки."
+PING_DISCOUNT = "дарю тебе личную скидку 50% на одну покупку обычных видео. Она действует сутки."
 PING_SCREENS: dict[str, dict] = {
     "ping_no_luck": {
         "title": "Новичку: скидка (Зону удачи не открывал)",
@@ -210,7 +212,7 @@ SCREENS: dict[str, dict] = {
     "welcome": {
         "title": "Приветствие",
         "text": (
-            "Здесь закрытый архив приватных видео. В рулетке можно выиграть видео бесплатно — "
+            "Здесь закрытый архив приватных видео. В Колесе удачи можно выиграть видео бесплатно — "
             "первая попытка уже твоя."
         ),
         "rows": [

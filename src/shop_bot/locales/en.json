@@ -1,7 +1,7 @@
 {
   "screens": {
     "main": "Choose a section in the menu below.",
-    "welcome": "This is a closed archive of private videos. Spin the roulette to win a video for free – your first try is on us.",
+    "welcome": "This is a closed archive of private videos. Spin the Wheel of Luck to win a video for free – your first try is on us.",
     "games": "🎰 Try your luck\n\nWheel of fortune, dice and minesweeper. Every game has a free attempt, and the prizes are videos from the archive.",
     "videos": "Choose which video you want.",
     "videos_regular": "🎬 Buy videos\n\nOur archive holds 5000+ unique videos.\n\nBought this month: {bought}\nIn stock: {stock}\nDelivery: right after a successful payment\n\nChoose how many:",
@@ -31,10 +31,10 @@
     "premium_owned": "✅ You already have this video: it is in «My archive».",
     "premium_undelivered": "Payment received, but the video could not be sent. Contact support: we will deliver the video or refund you.",
     "premium_duplicate": "You already have this video: it is in «My archive». The repeat payment will be refunded — contact support.",
-    "newbie_offer": "For 24 hours you get 50% off your first video purchase.",
-    "ping_no_luck": "here is your personal 50% off your first video purchase. It lasts 24 hours.",
+    "newbie_offer": "For 24 hours you get 50% off one purchase of regular videos.",
+    "ping_no_luck": "here is your personal 50% off one purchase of regular videos. It lasts 24 hours.",
     "ping_free_try": "a free try is waiting for you 🎁",
-    "ping_luck_discount": "here is your personal 50% off your first video purchase. It lasts 24 hours.",
+    "ping_luck_discount": "here is your personal 50% off one purchase of regular videos. It lasts 24 hours.",
     "ping_left_try": "you still have a try left 🎯",
     "ping_burns": "your 50% discount burns in 3 hours ⏳",
     "game_discount": "Valid for 24 hours on any number of regular videos.\n\n💡 The discount covers one whole purchase. On 1 video it saves {one}, on {count} videos — {many}. Take {count} or more!",
@@ -42,7 +42,8 @@
     "web_moved": "✅ Your account from the website has moved to Telegram: purchases, tries and prizes are here now.\n\nTo continue in the browser, open the web version with the button below — the link works once.",
     "web_not_moved": "This website account can't be moved: two website accounts have already been moved to your Telegram.\n\nContinue here in Telegram: purchases, games and the archive work the same way.",
     "web_video": "🎬 Your video is ready!\n\nYou can watch it in Telegram: tap the button below, the video is already waiting for you in the bot.\n\nThe bot won't open? Write to the manager and they will send the video personally.",
-    "stars_bought": "✅ Stars have been added to your game balance!"
+    "stars_bought": "✅ Stars have been added to your game balance!",
+    "game_prize": "🎁 Your prize!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -320,6 +321,7 @@
     "Игровой счёт не найден.": "The game balance was not found.",
     "Время выбора вышло: первое видео уже отправлено в чат.": "Time to choose is up: the first video has been sent to the chat.",
     "Такого сундука нет.": "There is no such chest.",
-    "Не хватает звёзд. Пополните счёт.": "Not enough stars. Top up your balance."
+    "Не хватает звёзд. Пополните счёт.": "Not enough stars. Top up your balance.",
+    "Твои видео:": "Your videos:"
   }
 }

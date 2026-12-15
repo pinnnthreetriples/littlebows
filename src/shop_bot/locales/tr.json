@@ -1,7 +1,7 @@
 {
   "screens": {
     "main": "Aşağıdaki menüden bir bölüm seçin.",
-    "welcome": "Burası özel videoların kapalı arşivi. Rulette bir videoyu ücretsiz kazanabilirsin: ilk hakkın şimdiden senin.",
+    "welcome": "Burası özel videoların kapalı arşivi. Şans Çarkı'nda bir videoyu ücretsiz kazanabilirsin: ilk hakkın şimdiden senin.",
     "games": "🎰 Şansını dene\n\nŞans çarkı, zar ve mayın tarlası. Her oyunda ücretsiz bir deneme var, ödüller ise arşivden videolar.",
     "videos": "Hangi videoyu istediğinizi seçin.",
     "videos_regular": "🎬 Video satın al\n\nArşivimizde 5000'den fazla benzersiz video var.\n\nBu ay satın alınan: {bought}\nStokta: {stock}\nTeslimat: başarılı ödemeden hemen sonra\n\nAdet seçin:",
@@ -31,10 +31,10 @@
     "premium_owned": "✅ Bu videoya zaten sahipsiniz: «Arşivim» bölümünde.",
     "premium_undelivered": "Ödeme alındı, ancak video gönderilemedi. Destek ekibine yazın: videoyu teslim edeceğiz ya da ödemeyi iade edeceğiz.",
     "premium_duplicate": "Bu videoya zaten sahipsiniz: «Arşivim» bölümünde. Tekrarlanan ödeme iade edilecek, lütfen destek ekibine yazın.",
-    "newbie_offer": "24 saat boyunca ilk video alışverişinde %50 indirim seni bekliyor.",
-    "ping_no_luck": "ilk video alışverişine özel %50 indirim hediyem. 24 saat geçerli.",
+    "newbie_offer": "24 saat boyunca normal videoların tek bir alışverişinde %50 indirim seni bekliyor.",
+    "ping_no_luck": "normal videoların tek bir alışverişine özel %50 indirim hediyem. 24 saat geçerli.",
     "ping_free_try": "seni ücretsiz bir deneme bekliyor 🎁",
-    "ping_luck_discount": "ilk video alışverişine özel %50 indirim hediyem. 24 saat geçerli.",
+    "ping_luck_discount": "normal videoların tek bir alışverişine özel %50 indirim hediyem. 24 saat geçerli.",
     "ping_left_try": "hâlâ bir deneme hakkın var 🎯",
     "ping_burns": "%50 indirimin 3 saat sonra bitiyor ⏳",
     "game_discount": "24 saat boyunca istediğin kadar normal videoda geçerli.\n\n💡 İndirim tek bir alışverişin tamamında geçerli. 1 videoda {one}, {count} videoda ise {many} kazandırır. {count} ve üzeri al!",
@@ -42,7 +42,8 @@
     "web_moved": "✅ Siteden hesabınız Telegram'a taşındı: satın alımlar, denemeler ve ödüller artık burada.\n\nTarayıcıda devam etmek için aşağıdaki düğmeyle web sürümünü açın — bağlantı tek kullanımlıktır.",
     "web_not_moved": "Bu site hesabı taşınamaz: Telegram hesabınıza zaten iki site hesabı taşındı.\n\nBurada, Telegram'da devam edin: satın alımlar, oyunlar ve arşiv aynı şekilde çalışır.",
     "web_video": "🎬 Videonuz hazır!\n\nTelegram'da izleyebilirsiniz: aşağıdaki düğmeye basın, video botta sizi bekliyor.\n\nBot açılmıyor mu? Yöneticiye yazın, videoyu size kişisel olarak gönderir.",
-    "stars_bought": "✅ Yıldızlar oyun bakiyene eklendi!"
+    "stars_bought": "✅ Yıldızlar oyun bakiyene eklendi!",
+    "game_prize": "🎁 Ödülün!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -320,6 +321,7 @@
     "Игровой счёт не найден.": "Oyun hesabı bulunamadı.",
     "Время выбора вышло: первое видео уже отправлено в чат.": "Seçim süresi doldu: ilk video zaten sohbete gönderildi.",
     "Такого сундука нет.": "Böyle bir sandık yok.",
-    "Не хватает звёзд. Пополните счёт.": "Yeterli yıldız yok. Bakiyeni yükle."
+    "Не хватает звёзд. Пополните счёт.": "Yeterli yıldız yok. Bakiyeni yükle.",
+    "Твои видео:": "Videoların:"
   }
 }

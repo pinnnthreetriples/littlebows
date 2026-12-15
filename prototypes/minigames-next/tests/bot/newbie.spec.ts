@@ -1,0 +1,231 @@
+// What four newbies tripped over on their first visit (owner 2026-12-15), in the bot build against the mocked server:
+// the room's «КРУТИТЬ», the newbie's locked door, an honest «not enough» sheet, the tries after a win, the video's price
+// in stars, the profile (name, history of the wheel's wins, what «выиграно» counts), the top counters, the «СКОРО»
+// tiles and their short toast, the ticker's soft ends. NEWBIE_SHOTS=<folder> also saves the screens for the report.
+import { test, expect, type Page } from "@playwright/test";
+import { go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, toasts, watch } from "./tg";
+import type { TextReport } from "../e2e/helpers";
+
+const SHOTS = process.env.NEWBIE_SHOTS;
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+};
+const words = async (page: Page) => (await texts(page)).filter((t) => !t.off).map((t) => t.text.replace(/\s+/g, " "));
+const find = async (page: Page, re: RegExp): Promise<TextReport | undefined> => (await texts(page)).find((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off);
+const seen = (page: Page, re: RegExp, timeout = 20_000) =>
+  expect.poll(async () => (await words(page)).some((t) => re.test(t)), { timeout, message: `a text ${re} on the stage` }).toBe(true);
+const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+interface Box { x: number; y: number; w: number; h: number }
+const rects = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("homeRects")) as Promise<{ door: Box | null; cards: Box }>;
+const tap = (page: Page, b: Box) => page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
+
+test("room: a tap on «КРУТИТЬ» in the wheel's centre spins with a key and spends it", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ keys: 1 }));
+  await openGame(page);
+  await home(page);
+  await go(page, "room");
+  await seen(page, /^КРУТИТЬ$/);
+  await settle(page);
+  await shot(page, "room");
+  const dome = (await find(page, /^КРУТИТЬ$/))!;
+  // the button stands on the wheel's hub: the middle of the screen's width
+  expect(Math.abs(dome.x + dome.w / 2 - 195), "«КРУТИТЬ» in the wheel's centre").toBeLessThan(20);
+  await tap(page, dome);
+  await expect.poll(() => w.count("/api/room/spin"), { timeout: 10_000 }).toBe(1);
+  // the key is spent: the window of the stars won says what is left (the server's keys: 0)
+  await seen(page, /ЗВЁЗД|ЗВЕЗДЫ|ЗВЕЗДА/i, 60_000);
+});
+
+test("door: a newbie's door stands locked on the home; a tap says how to get a key; the found mark waits for one", async ({ page }) => {
+  await installTelegram(page);
+  // with a discount on its plate: «НА ОДНУ ПОКУПКУ ОБЫЧНЫХ ВИДЕО» in the report's picture of the home
+  await mockServer(page, stateBody({ keys: 0, offer: { percent: 25, left: 3600, scope: "video" } }));
+  await openGame(page);
+  await home(page);
+  await expect.poll(async () => !!(await rects(page)).door, { timeout: 15_000, message: "the door on a newbie's home" }).toBe(true);
+  await settle(page);
+  await shot(page, "home");
+  expect(await page.evaluate(() => localStorage.getItem("lbRoom.found")), "no mark without a key").toBeNull();
+  await tap(page, (await rects(page)).door!);
+  await seen(page, /^НУЖЕН КЛЮЧ$/);
+  // the first key writes the mark, as before
+  await page.route("**/api/state", (r) => json(r, stateBody({ keys: 1 })));
+  await page.reload();
+  await home(page);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("lbRoom.found")), { timeout: 15_000 }).toBe("1");
+});
+
+for (const [name, stars, title, line, head] of [
+  ["0 stars", 0, /^НУЖНЫ ЗВЁЗДЫ$/, /^— НЕ ХВАТАЕТ 25 ★$/, /^НУЖНО$/],
+  ["15 of 25 stars", 15, /^ПОЧТИ ХВАТАЕТ$/, /^— ОСТАЛОСЬ ЧУТЬ-ЧУТЬ$/, /^ДОПЛАТИТЬ$/],
+] as const)
+  test(`«not enough» with ${name}: an honest title and line, «ВЫГОДНО» only for a cheaper try`, async ({ page }) => {
+    await installTelegram(page);
+    await mockServer(page, stateBody({ tries: 0, stars, free: false }));
+    await page.route("**/api/play", (r) => json(r, { error: stars ? "no_stars" : "no_tries", message: "Нет попыток" }, 400));
+    const w = watch(page);
+    await openGame(page);
+    await home(page);
+    await spinOnce(page, () => w.count("/api/play") > 0);
+    await seen(page, title);
+    await settle(page);
+    await shot(page, stars ? "almost-near" : "almost-zero");
+    const all = await words(page);
+    expect(all.some((t) => line.test(t)), `the line ${line}`).toBe(true);
+    expect(all.some((t) => head.test(t)), `the head ${head}`).toBe(true);
+    // 5 tries for 125 ★ at 25 ★ a try: nothing cheaper, no «ВЫГОДНО»
+    expect(all.filter((t) => /ВЫГОДНО/.test(t))).toEqual([]);
+    // far from enough: the free try's time from the state (39954 s: 11:05:54, less the time since); almost: no such line
+    expect(all.some((t) => /^Бесплатная попытка — через 11:0\d:\d\d$/.test(t)), "the free try's time").toBe(!stars);
+    expect(all.some((t) => /чуть-чуть/i.test(t)), "«чуть-чуть» only when it is").toBe(!!stars);
+  });
+
+test("«ВЫГОДНО» on the pack of five when a try in it costs less than one alone", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page, stateBody({ tries: 0, stars: 0, free: false, packs: [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 200, stars: 100 }] }));
+  await page.route("**/api/play", (r) => json(r, { error: "no_tries", message: "Нет попыток" }, 400));
+  const w = watch(page);
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  await seen(page, /^ВЫГОДНО$/);
+});
+
+test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page, stateBody({ tries: 0, free: true }));
+  // the free try paid for the spin; the server counts the 3 won: 3 tries after the play
+  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, won_tries: 3, tries: 3, order_id: null, held: false, cards: [], product_name: "3 попытки", price_cents: 0 })));
+  const w = watch(page);
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  await seen(page, /^\+3 ПОПЫТКИ$/, 60_000);
+  await settle(page);
+  await shot(page, "win-tries");
+  const all = await texts(page);
+  const label = all.find((t) => /^Всего попыток:?$/.test(t.text) && !t.off);
+  expect(label, "«Всего попыток:»").toBeTruthy();
+  const n = all.filter((t) => /^\d+$/.test(t.text) && !t.off && Math.abs(t.y + t.h / 2 - (label!.y + label!.h / 2)) < 16);
+  expect(n.map((t) => t.text), "the number on the «Всего попыток» row").toEqual(["3"]);
+});
+
+for (const [stars, want, not] of [[120, /^120$/, /\$/], [0, /^\$3\.00$/, /^120$/]] as const)
+  test(`video won: the shop's price ${stars ? "in stars" : "in dollars without a star price"}`, async ({ page }) => {
+    await installTelegram(page);
+    await mockServer(page);
+    await page.route("**/api/play", (r) => json(r, playBody({ price_stars: stars })));
+    const w = watch(page);
+    await openGame(page);
+    await home(page);
+    await spinOnce(page, () => w.count("/api/play") > 0);
+    await seen(page, /^ЦЕНА В МАГАЗИНЕ$/, 60_000);
+    await settle(page);
+    if (stars) await shot(page, "win-video");
+    const all = await words(page);
+    expect(all.some((t) => want.test(t)), `the price ${want}`).toBe(true);
+    expect(all.filter((t) => not.test(t))).toEqual([]);
+  });
+
+const HISTORY = [
+  { id: "v1", kind: "won_video", amount: 2, at: "2026-12-15T10:00:00Z" },
+  { id: "t1", kind: "won_tries", amount: 3, at: "2026-12-15T09:59:00Z" },
+  { id: "k1", kind: "won_key", amount: 1, at: "2026-12-15T09:58:00Z" },
+  { id: "d1", kind: "won_discount", amount: 20, at: "2026-12-15T09:57:00Z" },
+  { id: 5, kind: "spin", amount: -25, at: "2026-12-15T09:56:00Z" },
+  { id: 6, kind: "topup", amount: 100, at: "2026-12-15T09:55:00Z" },
+];
+for (const [who, tgName, stateName, want] of [
+  ["Telegram's name", "Вика", "Аня", "Вика"],
+  ["the server's name without Telegram's", null, "Аня", "Аня"],
+  ["«Игрок» without either", null, undefined, "Игрок"],
+] as const)
+  test(`profile: ${who}`, async ({ page }) => {
+    await installTelegram(page, { firstName: tgName });
+    await mockServer(page, stateBody({ name: stateName }));
+    await openGame(page);
+    await home(page);
+    await go(page, "profile");
+    await seen(page, new RegExp(`^${want}$`));
+  });
+
+test("profile: the wheel's wins in the history, a cursor sent back as it came, «выиграно» says it counts stars", async ({ page }) => {
+  const asked: string[] = [];
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/wallet/history**", (r) => {
+    const u = new URL(r.request().url());
+    asked.push(u.search);
+    return json(r, u.searchParams.get("before") ? { items: [{ id: 7, kind: "win", amount: 10, at: "2026-12-14T09:00:00Z" }], next: null } : { items: HISTORY, next: "c2|x y" });
+  });
+  await openGame(page);
+  await home(page);
+  await go(page, "profile");
+  for (const re of [/^Выигрыш: видео$/, /^Выигрыш: попытки$/, /^Получен ключ$/, /^Выигрыш: скидка$/, /^−20%$/, /^\+3$/, /^ВЫИГРАНО ★$/]) await seen(page, re);
+  await settle(page);
+  await shot(page, "profile");
+  expect((await words(page)).some((t) => /Пока пусто/.test(t)), "not «empty» with rows").toBe(false);
+  // «ПОКАЗАТЬ ЕЩЁ» past the first page asks the server with its cursor, URL-encoded
+  for (let i = 0; i < 4 && !asked.some((q) => q.includes("before")); i++) {
+    const more = await find(page, /^ПОКАЗАТЬ ЕЩЁ$/);
+    if (!more) {
+      await page.mouse.wheel(0, 600);
+      await page.waitForTimeout(800);
+      continue;
+    }
+    await tap(page, more);
+    await page.waitForTimeout(1000);
+  }
+  expect(asked.find((q) => q.includes("before"))).toBe("?before=c2%7Cx%20y");
+});
+
+test("top counters: the stars top up, the tickets buy tries", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page, stateBody({ stars: 30, tries: 2, free: true }));
+  await openGame(page);
+  await home(page);
+  // the chips of the top row (the cards below the fold say «30» too)
+  const top = async (re: RegExp) => (await texts(page)).filter((t) => re.test(t.text) && !t.off).sort((a, b) => a.y - b.y)[0];
+  await tap(page, await top(/^30$/));
+  await seen(page, /^ПОПОЛНИТЬ$/);
+  await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+  await expect.poll(() => depth(page), { timeout: 10_000 }).toBe(1);
+  await settle(page);
+  await tap(page, await top(/^3$/));
+  await seen(page, /^ПОПЫТКИ$/);
+});
+
+test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast lasts ~2.5 s and keeps off the tile", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  expect((await words(page)).filter((t) => t === "СКОРО"), "a «СКОРО» on each tile").toHaveLength(2);
+  const tile = (await rects(page)).cards;
+  await tapText(page, /^КОСТИ$/);
+  const t0 = Date.now();
+  await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Скоро здесь будет новая игра");
+  const box = (await page.locator("[role=status]").boundingBox())!;
+  const apart = box.y + box.height <= tile.y || box.y >= tile.y + tile.h;
+  expect(apart, `the toast ${JSON.stringify(box)} off the tiles ${JSON.stringify(tile)}`).toBe(true);
+  await expect.poll(() => page.locator("[role=status]").evaluate((e) => getComputedStyle(e).opacity), { timeout: 6_000 }).toBe("0");
+  const lasted = Date.now() - t0;
+  expect(lasted, "gone after ~2.5 s").toBeGreaterThan(2_000);
+  expect(lasted, "gone after ~2.5 s").toBeLessThan(4_000);
+});
+
+test("the ticker's names fade into its ends under a soft mask", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  const masked = await page.evaluate(() => {
+    type Node = { label?: string; mask?: unknown; children?: Node[] };
+    const walk = (n: Node): Node | null => (n.label === "tickRun" ? n : (n.children ?? []).map(walk).find(Boolean) ?? null);
+    const run = walk((window as unknown as { __probe: { stage(): Node } }).__probe.stage());
+    return !!run?.mask;
+  });
+  expect(masked).toBe(true);
+});

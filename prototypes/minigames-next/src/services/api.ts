@@ -104,6 +104,8 @@ export interface ServerState {
   admin?: boolean;
   /** the player's language in the bot */
   lang?: string;
+  /** the player's first name in the bot (may be missing or empty) */
+  name?: string;
   /** the player's own discount while it lasts (null: none) */
   offer: ServerOffer | null;
 }
@@ -113,7 +115,9 @@ export interface ServerState {
 export interface ServerOffer { percent: number; left: number; scope?: string }
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
-  product_name: string; price_cents: number; free: boolean; tries: number; rarity: number; params?: { segment?: number };
+  product_name: string; price_cents: number; free: boolean;
+  /** the videos' shop price in stars (0: none, the dollars are shown); older servers leave it out */
+  price_stars?: number; tries: number; rarity: number; params?: { segment?: number };
   sector: number | null; stars_balance: number; held?: boolean; cards?: { id: number; name: string }[];
   /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */
   chests?: Chests;
@@ -124,4 +128,4 @@ export interface Chests { count: number; price: number; left: number }
 /** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
 export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null }
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
-export interface HistoryItem { id: number; kind: string; amount: number; at: string }
+export interface HistoryItem { id: string | number; kind: string; amount: number; at: string }

@@ -145,5 +145,5 @@ async def test_the_message_speaks_the_users_language(
     clock.at(10)
     await tick(uow, bot, config)
     assert texts(bot) == [
-        "Ann, here is your personal 50% off your first video purchase. It lasts 24 hours."
+        "Ann, here is your personal 50% off one purchase of regular videos. It lasts 24 hours."
     ]

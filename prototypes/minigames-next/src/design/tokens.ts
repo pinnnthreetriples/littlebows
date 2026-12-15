@@ -8,6 +8,8 @@ export const palette = {
   white: 0xffffff,
   /** a picture at 70 % brightness (a tint): the old `.spin.off` glass */
   dim7: 0xb3b3b3,
+  /** a picture at 55 % brightness: the tiles of games still to come */
+  dim5: 0x8c8c8c,
   black: 0x000000,
   gold1: 0xfffbe0, gold2: 0xfffacd, gold3: 0xfff3b8, gold4: 0xffec96, gold5: 0xffe14d, gold6: 0xffd66b,
   gold7: 0xffbe50, gold8: 0xf4b93a, gold9: 0xffb81c, gold10: 0xe39a17, gold11: 0x8a5600,
@@ -122,7 +124,6 @@ export const time = {
   /** scene change (one shared transition) */
   sceneOut: 0.25, sceneIn: 0.35,
   sheetIn: 0.35, sheetOut: 0.25,
-  toast: 2.4,
 } as const;
 export type Time = keyof typeof time;
 

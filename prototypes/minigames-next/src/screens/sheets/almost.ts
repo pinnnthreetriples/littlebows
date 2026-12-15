@@ -1,7 +1,10 @@
-// «ПОЧТИ ХВАТАЕТ» (old funnel/almost.html + sheets.js almost()): opened by a tap on the star balance. «у тебя ★ N — осталось
-// чуть-чуть», «ДОПЛАТИТЬ» once over the right column, then one row per offer (a video, the pack of five «ВЫГОДНО», one
+// «ПОЧТИ ХВАТАЕТ» (old funnel/almost.html + sheets.js almost()): opened when no try is left and the stars do not cover a
+// spin. «у тебя ★ N — осталось чуть-чуть» and «ДОПЛАТИТЬ» only when the stars cover at least `near` of the cheapest
+// offer; with fewer (0 too) an honest «НУЖНЫ ЗВЁЗДЫ», «у тебя ★ N — не хватает M ★», when the free try comes and «НУЖНО»
+// (owner 2026-12-15: «0 ★ — осталось чуть-чуть» read as a lie). Then one row per offer (a video, the pack of five, one
 // try), all of one layout: its picture, its name and price, a bar of how much of the price the player has, and one plate
-// of what is left to pay. A row the player can pay for says «ХВАТАЕТ».
+// of what is left to pay. The pack wears «ВЫГОДНО» only when a try in it costs less than a single one. A row the player
+// can pay for shows a check.
 // Taps keep the old behaviour: a short row opens the invoice of the smallest top-up that covers it, a pack of tries is an
 // invoice, one try the stars cover just closes the sheet (the spin is the player's next tap).
 import { Container, Rectangle, Sprite } from "pixi.js";
@@ -10,8 +13,8 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
-import { buyTries, getWallet, packs, topupPacks } from "../../services/game";
-import { num } from "../../services/i18n";
+import { buyTries, freeLeft, getWallet, packs, topupPacks } from "../../services/game";
+import { num, time as hms } from "../../services/i18n";
 import { layout } from "../../core/viewport";
 import { toast } from "../../ui/dom/toast";
 import { Frame, panel } from "../../ui/pixi/frames";
@@ -19,7 +22,7 @@ import { pic, pressable } from "../../ui/pixi/kit";
 import { palette } from "../../design/tokens";
 import { Sheet } from "./base";
 import { pay, refuse, runTopup, tk } from "./flows";
-import { Bar, cap2, RigIcon, smallButton, text, tickSmall, type SmallButton } from "./parts";
+import { Bar, cap2, note, RigIcon, smallButton, text, tickSmall, type SmallButton } from "./parts";
 
 const K = sheetsLook, A = K.almost, R = A.row, B = K.layout.border;
 interface Offer { id: "video" | "try5" | "try1"; rig: Rig; name: string; price: number; hot?: boolean; count?: number }
@@ -32,26 +35,29 @@ export async function openAlmost(need: number): Promise<void> {
   // the server states no star price of a video: that offer is only in the demo
   const offers: Offer[] = [
     ...(DEMO ? [{ id: "video", rig: "clapper", name: tk("sheets.video"), price: A.demoVideo } as Offer] : []),
-    { id: "try5", rig: "ticketFan", name: tk("almost.try5"), price: five, hot: true, count: K.bigPack },
+    { id: "try5", rig: "ticketFan", name: tk("almost.try5"), price: five, hot: five / K.bigPack < one, count: K.bigPack },
     { id: "try1", rig: "ticket", name: tk("almost.try1"), price: one, count: 1 },
   ];
   const enough = (o: Offer): boolean => have >= o.price;
   const short = offers.some((o) => !enough(o));
-  const s = await Sheet.open({ title: short ? tk("almost.title") : tk("almost.enough"), tone: "legend" });
+  // "almost" only when it is: the stars cover `near` of the cheapest offer at least
+  const cheapest = Math.min(...offers.map((o) => o.price));
+  const near = have >= cheapest * A.near;
+  const s = await Sheet.open({ title: !short ? tk("almost.enough") : near ? tk("almost.title") : tk("almost.noStars"), tone: "legend" });
   const cw = s.inner;
   const rows: Container[] = [];
   const ticks: ((t: number) => void)[] = [];
   const smalls: SmallButton[] = [];
   let y = B + K.layout.padTop;
 
-  // the line "you have (star) N, just a little left"
+  // the line "you have (star) N, just a little left" (or how many are missing)
   const H = A.have;
   const have1 = new Container({ label: "have" });
   const parts: Container[] = [cap2(tk("sheets.youHave"), "left")];
   const star = pic("rb_star", H.star);
   const n = text(num(have), "gold", H.num);
   parts.push(star, n);
-  if (short) parts.push(cap2(tk("sheets.almostLeft"), "left"));
+  if (short && have < cheapest) parts.push(cap2(near ? tk("sheets.almostLeft") : tk("sheets.shortBy", { n: num(cheapest - have) }), "left"));
   const widths = parts.map((p) => (p === n ? n.textWidth : p === star ? H.star : (p as unknown as { textWidth: number }).textWidth));
   const total = widths.reduce((a, b) => a + b, 0) + H.gap * (parts.length - 1);
   let x = (cw - total) / 2;
@@ -64,6 +70,15 @@ export async function openAlmost(need: number): Promise<void> {
   s.content.addChild(have1);
   rows.push(have1);
   y += H.h + s.gap;
+  // far from enough: when the free try comes (its time when the server said it)
+  if (!near) {
+    const left = freeLeft();
+    const free = note(left === null ? tk("almost.freeTomorrow") : tk("almost.freeIn", { time: hms(left) }), cw);
+    free.position.set(s.bw / 2, y + free.height / 2);
+    s.content.addChild(free);
+    rows.push(free);
+    y += free.height + s.gap;
+  }
 
   const fitBase = Math.min(layout().width, K.layout.maxW);
   const pics = cw >= R.ic.minW;
@@ -108,7 +123,7 @@ export async function openAlmost(need: number): Promise<void> {
   });
   const right = cw - R.border - P.inset;
   if (short) {
-    const head = cap2(tk("sheets.payShort"));
+    const head = cap2(near ? tk("sheets.payShort") : tk("almost.need"));
     head.position.set(B + right - payW / 2, y + A.head.h / 2);
     s.content.addChild(head);
     rows.push(head);

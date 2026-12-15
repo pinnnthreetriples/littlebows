@@ -1,7 +1,7 @@
 {
   "screens": {
     "main": "Kies hieronder in het menu een onderdeel.",
-    "welcome": "Hier is een gesloten archief met privévideo's. In de roulette kun je gratis een video winnen: je eerste poging is al van jou.",
+    "welcome": "Hier is een gesloten archief met privévideo's. Met het Rad van fortuin kun je gratis een video winnen: je eerste poging is al van jou.",
     "games": "🎰 Beproef je geluk\n\nRad van fortuin, dobbelstenen en mijnenveger. Elk spel heeft een gratis poging en de prijzen zijn video's uit het archief.",
     "videos": "Kies welke video je wilt.",
     "videos_regular": "🎬 Video's kopen\n\nOns archief bevat meer dan 5000 unieke video's.\n\nDeze maand gekocht: {bought}\nOp voorraad: {stock}\nLevering: direct na een geslaagde betaling\n\nKies het aantal:",
@@ -31,10 +31,10 @@
     "premium_owned": "✅ U heeft deze video al: hij staat in «Mijn archief».",
     "premium_undelivered": "De betaling is ontvangen, maar de video kon niet worden verstuurd. Neem contact op met de support: wij leveren de video alsnog of betalen het geld terug.",
     "premium_duplicate": "U heeft deze video al: hij staat in «Mijn archief». De dubbele betaling wordt terugbetaald, neem contact op met de support.",
-    "newbie_offer": "24 uur lang krijg je 50% korting op je eerste aankoop van video's.",
-    "ping_no_luck": "je krijgt van mij 50% persoonlijke korting op je eerste videoaankoop. Die geldt 24 uur.",
+    "newbie_offer": "24 uur lang krijg je 50% korting op één aankoop van gewone video's.",
+    "ping_no_luck": "je krijgt van mij 50% persoonlijke korting op één aankoop van gewone video's. Die geldt 24 uur.",
     "ping_free_try": "er wacht een gratis poging op je 🎁",
-    "ping_luck_discount": "je krijgt van mij 50% persoonlijke korting op je eerste videoaankoop. Die geldt 24 uur.",
+    "ping_luck_discount": "je krijgt van mij 50% persoonlijke korting op één aankoop van gewone video's. Die geldt 24 uur.",
     "ping_left_try": "je hebt nog een poging over 🎯",
     "ping_burns": "je korting van 50% vervalt over 3 uur ⏳",
     "game_discount": "24 uur geldig op elk aantal gewone video's.\n\n💡 De korting geldt voor één hele aankoop. Op 1 video bespaar je {one}, op {count} video's al {many}. Neem er {count} of meer!",
@@ -42,7 +42,8 @@
     "web_moved": "✅ Je account van de website is overgezet naar Telegram: aankopen, pogingen en prijzen staan nu hier.\n\nOm verder te gaan in de browser, open je de webversie met de knop hieronder — de link werkt één keer.",
     "web_not_moved": "Dit website-account kan niet worden overgezet: er zijn al twee website-accounts naar je Telegram overgezet.\n\nGa hier in Telegram verder: aankopen, spellen en het archief werken op dezelfde manier.",
     "web_video": "🎬 Je video is klaar!\n\nJe kunt hem bekijken in Telegram: tik op de knop hieronder, de video wacht al op je in de bot.\n\nGaat de bot niet open? Schrijf de manager, die stuurt je de video persoonlijk.",
-    "stars_bought": "✅ De sterren zijn bijgeschreven op je spelsaldo!"
+    "stars_bought": "✅ De sterren zijn bijgeschreven op je spelsaldo!",
+    "game_prize": "🎁 Je prijs!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -320,6 +321,7 @@
     "Игровой счёт не найден.": "Het spelsaldo is niet gevonden.",
     "Время выбора вышло: первое видео уже отправлено в чат.": "De keuzetijd is voorbij: de eerste video is al naar de chat gestuurd.",
     "Такого сундука нет.": "Die kist bestaat niet.",
-    "Не хватает звёзд. Пополните счёт.": "Niet genoeg sterren. Waardeer je saldo op."
+    "Не хватает звёзд. Пополните счёт.": "Niet genoeg sterren. Waardeer je saldo op.",
+    "Твои видео:": "Je video's:"
   }
 }

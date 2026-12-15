@@ -26,6 +26,8 @@ export const winLook = {
     nameH: 54,
     priceH: 30,
     priceGap: 10,
+    /** the star after a price in stars, and its gap */
+    priceStar: 18, priceStarGap: 3,
     pillH: 36,
     lineH: 28,
     missH: 64,

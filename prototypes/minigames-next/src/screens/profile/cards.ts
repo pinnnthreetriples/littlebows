@@ -207,8 +207,12 @@ export function tile(kind: "tries" | "keys" | "won", scale = 1): Tile {
 }
 
 // ---- a history row -----------------------------------------------------------------------------------------------
-const KIND_ART: Record<string, ArtName> = { topup: "rb_star", spin: "tk_body", win: "st_coin", chests: "ic_vchest" };
-export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, scale = 1): Part {
+/** the row's picture by the ledger's kind: stars topped up, spent on a spin or on the newbie's chests, won in the room; the wheel's wins */
+const KIND_ART: Record<string, ArtName> = {
+  topup: "rb_star", spin: "tk_body", win: "st_coin", won_video: "ic_video", won_tries: "ic_ticket", won_key: "nt_key", won_discount: "ic_discount", chests: "ic_vchest",
+};
+/** `after`: the small picture after the amount (a star for stars; null: the amount says it all, e.g. a percent) */
+export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, scale = 1, after: ArtName | null = "rb_star"): Part {
   const R = L.hist.row;
   const root = new Container({ label: "row" }), anims: Anim[] = [];
   const bg = new Graphics()
@@ -224,11 +228,14 @@ export function historyRow(kind: string, title: string, date: string, plus: bool
   dd.alpha = R.date.a;
   dd.position.set(R.date.x, R.date.y);
   const am = label(amount, "balance", plus ? R.amt.plus : R.amt.minus, { size: R.amt.size, align: "right", shadow: "violet13" });
-  am.position.set(w - R.amt.right, iconY);
-  const st = pic("rb_star", R.amt.star);
-  st.position.set(w - R.amt.starX, iconY);
-  anims.push(sparkle(st, 0));
-  root.addChild(bg, ic, tt, dd, am, st);
+  am.position.set(w - (after ? R.amt.right : R.amt.starX - R.amt.star / 2), iconY);
+  root.addChild(bg, ic, tt, dd, am);
+  if (after) {
+    const st = pic(after, R.amt.star);
+    st.position.set(w - R.amt.starX, iconY);
+    anims.push(sparkle(st, 0));
+    root.addChild(st);
+  }
   return { root, anims };
 }
 

@@ -3,7 +3,7 @@
 //   - Room: on every window size, with each word on the ticket (free / ×N / buy) and with no discount at all, the plate
 //     (without it: the game cards that take its place) keeps at least a grid step from the wheel's rim, the ticket, its
 //     tag, the door and its key plate, all through the ticket's hop (the home's `homeRects` probe: rectangles round what
-//     is drawn). The demo's badges on the game cards are left out: the bot shows none.
+//     is drawn). The game cards wear their «СКОРО» tag inside their frame.
 //   - Data: the plate, the «ЛИЧНАЯ СКИДКА» sheet and the tag in it show the player's own discount (demo: ?disc=N,
 //     ?disc=0 none, ?disct=N seconds left); one- and three-digit percents fit without squeezing under 0.8; a discount
 //     won on the wheel shows at once if it is the bigger one; the plate goes when the time runs out.
@@ -57,10 +57,11 @@ test("the plate shows the player's discount; none, no plate", async ({ page }) =
   await open(page, "q=low&disc=25");
   const t = await texts(page);
   expect(find(t, /^СКИДКА -25%$/)).toBeTruthy();
-  expect(find(t, /^НА ЛЮБОЕ ВИДЕО$/)).toBeTruthy();
+  // «НА ОДНУ ПОКУПКУ ОБЫЧНЫХ ВИДЕО»: in two lines on the plate, read in order
+  expect(t.filter((x) => /НА ОДНУ|ПОКУПК|ОБЫЧНЫХ/.test(x.text) && !x.off).sort((a, b) => a.y - b.y).map((x) => x.text).join(" ")).toBe("НА ОДНУ ПОКУПКУ ОБЫЧНЫХ ВИДЕО");
   expect(find(t, /-50%/), "no other percent anywhere").toBeFalsy();
   await open(page, "q=low&disc=0");
-  expect((await texts(page)).filter((x) => /СКИДКА|ЛЮБОЕ ВИДЕО/.test(x.text)), "no plate without a discount").toEqual([]);
+  expect((await texts(page)).filter((x) => /СКИДКА|ПОКУПК|ОБЫЧНЫХ/.test(x.text)), "no plate without a discount").toEqual([]);
 });
 
 for (const pct of [5, 25, 100])

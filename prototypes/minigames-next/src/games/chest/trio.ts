@@ -123,7 +123,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         if (e instanceof ApiError && e.code === "no_stars") {
           wantAll = true;
           // at the top: the top-up sheet rises from the bottom right after it
-          toast(tk("trio.needStars", { n: Math.max(1, info.price - getWallet().stars) }), true);
+          toast(tk("trio.needStars", { n: Math.max(1, info.price - getWallet().stars) }), "top");
           busy = false;
           await openTopup();
           if (getWallet().stars >= info.price && !decided) void act("all", null);

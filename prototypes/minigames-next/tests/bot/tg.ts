@@ -15,6 +15,8 @@ export interface TgOptions {
   authAge?: number;
   /** setHeaderColor throws on a hex colour, as Telegram clients before 6.9 do (only keys like "bg_color" pass) */
   throwOnHexHeader?: boolean;
+  /** the player's first name in initDataUnsafe (default "Test"); null: Telegram gives none */
+  firstName?: string | null;
 }
 
 /** The query and hash the page is opened with: every move to /next/ or the old app must keep both. */
@@ -23,7 +25,7 @@ export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
 export const INVOICE_URL = "https://t.me/$bottest-invoice";
 
 /** Runs in the page before any of its scripts. Serialised by Playwright: no outer names. */
-function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean }): void {
+function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null }): void {
   const w = window as unknown as Record<string, unknown>;
   const calls: unknown[][] = [];
   w.__tgCalls = calls;
@@ -37,7 +39,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
   };
   const webApp: Record<string, unknown> = {
     initData: `query_id=AA&user=%7B%22id%22%3A1%7D&auth_date=${o.authDate}&hash=x`,
-    initDataUnsafe: { user: { id: 1, first_name: "Test", language_code: "ru" }, auth_date: o.authDate },
+    initDataUnsafe: { user: { id: 1, language_code: "ru", ...(o.firstName === null ? {} : { first_name: o.firstName }) }, auth_date: o.authDate },
     version: o.version,
     platform: "android",
     colorScheme: "dark",
@@ -91,7 +93,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
-  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader });
+  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, firstName: opts.firstName === undefined ? "Test" : opts.firstName });
   // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 }
@@ -107,7 +109,7 @@ const game = (id: number, kind: string, title: string) => ({ id, kind, title, fr
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; offer?: Record<string, unknown> | null } = {}) {
+export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; offer?: Record<string, unknown> | null; name?: string; packs?: { count: number; cents: number; stars: number }[] } = {}) {
   const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), game(3, "mines", "Сапёр")];
   games[0].free_available = over.free ?? true;
   // «Кости» and «Сапёр»: their free try today (the default), used up, or turned off by the owner (not in the list)
@@ -117,7 +119,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
   if (over.wheel === "empty") games[0].tiers = [];
   return {
     games,
-    tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }], methods: ["stars"] },
+    tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }], methods: ["stars"] },
     keys: over.keys ?? 1,
     stars: over.stars ?? 30,
     won_total: 0,
@@ -129,6 +131,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     offer: over.offer ?? null,
     admin: over.admin ?? false,
     lang: "ru",
+    ...(over.name === undefined ? {} : { name: over.name }),
     ui: {},
   };
 }

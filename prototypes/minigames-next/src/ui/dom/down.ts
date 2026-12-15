@@ -29,21 +29,21 @@ const TITLE = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(-
 /** a short code of where the start is (or failed), small under the text: a player can read it out to us */
 const CODE = "margin:0;font:12px/1.3 ui-monospace,monospace;opacity:.6";
 
-// ---- the start's step: a slow start shows «Загрузка…» with it, a failed one shows it under «Игра не загрузилась» ----
+// ---- the start's step: a failed start shows it under «Игра не загрузилась»; «Загрузка…» shows only the word (a
+// newbie took the code for a fault) ----
 let step = "tg";
-let wait: { root: HTMLElement; c: HTMLElement } | null = null;
+let wait: { root: HTMLElement } | null = null;
 /** The step the start is in now (also a performance mark `lb-<step>`). */
 export function bootStep(name: string): void {
   step = name;
   performance.mark(`lb-${name}`);
-  if (wait) wait.c.textContent = `#${step}`;
 }
 /** The code of a failure: the step, the error's kind and the start of its message (no addresses' query or hash). */
 function failCode(e: unknown): string {
   const what = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   return `#${step} ${what.replace(/[?#]\S*/g, "").slice(0, 60)}`;
 }
-/** The start takes long: «Загрузка…» over the empty page instead of nothing, with the step's code. */
+/** The start takes long: «Загрузка…» over the empty page instead of nothing. */
 export function bootSlow(): void {
   if (wait || screen) return;
   installDomStyles();
@@ -51,11 +51,9 @@ export function bootSlow(): void {
   root.style.cssText = LOOK;
   const h = el("h1", "", tk("net.loading"));
   h.style.cssText = TITLE;
-  const c = el("p", "", `#${step}`);
-  c.style.cssText = CODE;
-  root.append(h, c);
+  root.append(h);
   ui().appendChild(root);
-  wait = { root, c };
+  wait = { root };
 }
 /** The game is up (or a "down" screen takes over): the «Загрузка…» screen goes. */
 export function bootDone(): void {
