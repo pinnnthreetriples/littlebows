@@ -1,6 +1,7 @@
 // The deck's end summary on the carnival stage (owner's approved mock-up, 2026-12-14; filled out 2026-12-15): «ГОТОВО!»
-// on the design system's ribbon, two big medals standing on the podium — the keys the sales gave and the videos that go
-// to the chat — their numbers and lines under the podium, then the way on. Motion and layout (design system; every
+// on the design system's ribbon, two big medals standing on the podium — the keys the sales gave (the key flies up
+// into it out of the deck's key nest) and the videos that go to the chat; with no sale only the videos' medal, in the
+// middle — their numbers and lines under the podium, a line of what comes next, then the way on. Motion and layout (design system; every
 // value of its look lives here). Positions from the deck's card centre (scaled with its zone); seconds from the start.
 
 export const summaryLook = {
@@ -9,8 +10,13 @@ export const summaryLook = {
     /** the buttons and the hint leave */
     controlsLeave: { dy: 20, t: 0.35 },
     /** the board pops in; the medals' numbers come one after another; the choice goes to the server */
-    at: { board: 0.1, keys: 0.35, videos: 0.5, commit: 0.6 },
+    at: { board: 0.1, keys: 0.6, videos: 0.75, commit: 0.6 },
+    /** the key leaves the nest at `at` and flies up into its medal on a curve (its bend sideways `bend`, a turn of
+     *  `wobble` degrees on the way) */
+    fly: { at: 0.08, bend: 70, wobble: 16 },
     boardFrom: 0.7,
+    /** the server refused the choice (no keys came): the keys' medal dims to this */
+    refusedDim: 0.35,
     stars: { n: 24, k: 1.4 },
     bump: 1.25,
     toast: { y: 120, from: 130, hold: 3.2 },
@@ -25,7 +31,10 @@ export const summaryLook = {
      *  icon on each; the number and the line under the podium */
     medal: { dx: 84, dy: 58, w: 140, key: 104, video: 98, star: 88 },
     num: { size: 24, sw: 3.5, depth: 3, dy: 198 },
-    line: { size: 12, sw: 2.5, depth: 2, fit: 156, dy: 225 },
+    /** the line under a medal's number (letters of the text face, no outline), and the line of what comes next
+     *  (`gap` under those lines, at most as low as `up` above the exit button's middle; wraps at `w`) */
+    line: { dy: 225 },
+    note: { gap: 36, up: 64, w: 300, side: 24 },
     toast: { w: 300, h: 44 },
     retry: { w: 200, y: 62 },
     /** the way on: one button, or two side by side (duoW each, their centres duoDx off the middle) */

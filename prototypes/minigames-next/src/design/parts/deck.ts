@@ -1,5 +1,5 @@
 // The deck on its carnival stage (owner's approved mock-up «Карнавальная сцена», 2026-12-14): the video card, the stage
-// around it, the counter plaque, the key counter, the hint bubble, the two choice buttons, the sell burst, the keep
+// around it, the counter plaque, the key nest (with the hint), the two choice buttons, the sell burst, the keep
 // envelope, and the two small openings (one video: the clapper; two to four: the mini fan). Design system: every value of
 // their look lives here. Positions are CSS px of the 390 × 844 mock-up: x from the middle of the screen, y from the top
 // (`bottom` = from the bottom), the card zone from the card's centre; the zone scales down on short screens.
@@ -58,10 +58,19 @@ export const deckLook = {
     show: { curtainDx: 60, archDy: 40 },
   },
   layout: {
-    /** the key counter: left edge x, top y, size; the key and the number in it */
-    keys: { x: 67, y: 214, w: 116, h: 42, key: 52, keyX: 34, num: 18, numX: 84, sw: 3, depth: 2 },
-    /** the hint bubble: its top from the bottom; the tail points at this x (the sell button) */
-    hint: { bottom: 232, aim: -96 },
+    /** the key nest under the podium, above the two buttons: its middle from the bottom, its height, the room kept at
+     *  each side of the screen. A capsule of the game's own kind (violet glass, gold rim): a round socket for the key at
+     *  its left, then the number (`pad`: left, between, right; `rHint` right of the hint's words); before the first sale the same capsule is wider and
+     *  carries the hint's two lines instead of the number. Its hint lines are the old bubble's (uiLook.bubble). */
+    nest: {
+      bottom: 203, h: 52, side: 8,
+      pad: { l: 4, gap: 6, r: 16, rHint: 26 },
+      /** the socket: its width, the rim, the dark hole and the rim's colours, the key's width inside it (a star: its own),
+       *  the empty key's tint and alpha, the glow behind a key, the flash and the ring when a key arrives */
+      socket: { d: 42, rim: 2.5, inner: 2, hole: "violet12", holeAlpha: 1, rimColor: "gold8", innerColor: "ink5", key: 34, star: 26, keyRot: -40, ghost: "ink6", ghostAlpha: 0.8, glow: { w: 60, alpha: 0.55, tint: "gold5" }, flash: { w: 90, tint: "gold3" }, ring: { w: 80 } },
+      /** the number: the room it keeps (the digits grow), the letters, its look while the nest is empty */
+      num: { minW: 14, size: 20, sw: 3, depth: 2, empty: 0.55 },
+    },
     /** the two choice buttons on the grid (margins 16, gutter 12 on the 390 phone): width, centre x (∓), centre from the
      *  bottom */
     choice: { w: 173, dx: 92.5, bottom: 94 },
@@ -70,7 +79,7 @@ export const deckLook = {
     /** the envelope: width, its top from the card's centre; the seal's width */
     envelope: { w: 210, dy: -49.5, seal: 56, flapLap: 6, sealUp: 36 },
     /** the sold card bursts into a key here (from the card's centre); the key's size and the light ring's */
-    burst: { dy: -150, key: 110, ring: 160 },
+    burst: { dy: -150, key: 110, star: 84, ring: 160 },
   },
   motion: {
     /** scale back to normal */
@@ -82,7 +91,7 @@ export const deckLook = {
     deal: { duration: 0.55, gap: 0.08, rot: -90, zBase: 6, readyBase: 0.6 },
     /** the stage fades in with the deal */
     stageIn: 0.5,
-    ready: { hintDelay: 0.4, hintRise: 12, hintFrom: 0.9, bob: 4, bobPeriod: 0.9, bobDelay: 1, buttonsRise: 30, gap: 0.08 },
+    ready: { buttonsRise: 30, gap: 0.08 },
     rest: { y: -5, duration: 1.3 },
     calm: 0.15,
     /** the finger moves the card 1:1 (y by dyK), it tilts rotK degrees per px; tags, wash and the button of that side
@@ -98,14 +107,28 @@ export const deckLook = {
     hand: { delay: 1.2, rest: 2.2, show: 0.25, left: -70, right: 60, cardLeft: -38, cardRight: 34, rot: 5, swing: 0.6, back: 1, out: 0.5, hold: 0.2 },
     /** the decided card is drawn above the stack */
     topZ: 100,
-    /** sell: the card lifts, spins up small and bursts into a key that flies to the key counter */
+    /** sell: the card lifts, spins up small and bursts into a key that flies to the key nest */
     sell: {
       lift: { dx: -20, dy: -8, rot: -6, s: 1.05, t: 0.14 },
       rise: { rot: -160, s: 0.22, t: 0.34 }, fade: 0.08, fadeLap: 0.06,
       stars: { n: 14, k: 1.1 }, glints: { n: 8, k: 0.7 },
       ring: { from: 0.2, to: 2.2, t: 0.6 },
-      key: { from: 0.2, rot: -30, grow: 1.25, tilt: 8, growT: 0.35, settle: 1.1, settleT: 0.2, end: 0.42, flyT: 0.5 },
-      keysIn: { from: 0.4, t: 0.45 }, keysBump: 1.35, arrive: { n: 6, k: 0.4 },
+      /** the key: pops out of the burst, then flies on a curve (its bend sideways `dx`, at `cy` of the way down; every
+       *  second key bends the other way), turning a little (`wobble` degrees) and settling upright into the socket; a
+       *  trail of `n` glints behind it (`size`, `life` s, drifting `drift` px/s) */
+      key: { from: 0.2, rot: -30, grow: 1.15, tilt: 14, growT: 0.22, flyT: 0.55, arc: { dx: 130, cy: 0.1 }, wobble: 18, trail: { n: 5, size: 16, life: 0.4, drift: 40, art: "fx_glint" } },
+      arrive: { n: 6, k: 0.4 },
+      /** the “+1 КЛЮЧ” line under ПРОДАТЬ bumps when its words change (lampButton.setSub) */
+      keysBump: 1.35,
+    },
+    /** a key arrives in the nest: the socket squashes and springs back, the number bumps, the flash and the ring, the key
+     *  lights; the first key says so in the nest (the hint's place), then the nest closes to its small size */
+    nest: {
+      squash: 0.78, bump: 1.4, pop: 1.3, popT: 0.5, flash: { from: 0.3, t: 0.4 }, ring: { from: 0.3, to: 1.4, t: 0.5 },
+      in: { rise: 12, from: 0.9, t: 0.4, delay: 0.4 },
+      /** the first key: the words, held for `hold`, then the nest closes over `close` (the words fade over `fade`) */
+      first: { hold: 2.4, close: 0.35, fade: 0.2, bump: 1.12, t: 0.5 },
+      out: { t: 0.3, dy: 10 },
     },
     /** keep: the envelope rises under the card, the card slides in, the flap closes, the seal stamps, it flies to the button */
     keep: {
@@ -117,8 +140,6 @@ export const deckLook = {
     /** the button of the chosen side flashes */
     press: { flash: 0.45, t: 0.5, from: 1.1, popT: 0.45 },
     advance: { duration: 0.45, gap: 0.04, release: 0.35, reset: 0.3 },
-    /** after the first key the hint says so, then goes */
-    firstKey: { bump: 1.12, t: 0.5, hold: 2.4, out: 0.35, dy: 10 },
     /** the last card's show ends before the summary comes */
     endWait: 1.9,
     /** one video: a golden clapper drops in, claps, shrinks into the card (~1.3 s) */

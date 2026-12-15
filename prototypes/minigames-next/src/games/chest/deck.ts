@@ -1,30 +1,31 @@
 // The deck on its carnival stage (owner's approved mock-up «Карнавальная сцена», 2026-12-14). The won cards stack on a
-// podium under an arch; the player drags the top card LEFT to SELL it (it bursts into a key that flies to the key
-// counter) or RIGHT to KEEP it (it slides into an envelope that flies to the «ОСТАВИТЬ» button), one card at a time.
+// podium under an arch; the player drags the top card LEFT to SELL it (it bursts into a key that flies to the key nest
+// under the podium, nest.ts) or RIGHT to KEEP it (it slides into an envelope that flies to the «ОСТАВИТЬ» button), one card at a time.
 // The card follows the finger 1:1 and tilts; the tag and the colour wash of that side and its button grow with the
 // distance; past the threshold or with a fast flick the choice is made, otherwise the card springs back. A tap on one
-// of the two buttons decides too. A hint bubble says what a sale gives; after the first key it says so, then goes.
+// of the two buttons decides too. The nest says what a sale gives (its hint); after the first key it says so, then closes.
 // Directions keep their meaning in right-to-left languages, as in the old deck.
 // Each choice is reported (onChoice) at once, so the scene can store it; the server gets the whole deck at the end
 // (summary.ts). Cards decided before a reload are counted (their keys too) and not shown.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite, type FederatedPointerEvent } from "pixi.js";
-import { ease, time } from "../../design/tokens";
+import { ease, quality, time } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
+import { uiLook } from "../../design/parts/ui";
 import { release, type SwipeKind } from "./swipe";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import { haptic } from "../../core/telegram";
+import { settings } from "../../core/quality";
 import { probeHook } from "../../core/probe";
 import { onCancel } from "../../core/pointer";
-import { Bubble } from "../../ui/pixi/bubble";
-import { Frame } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
-import { Sticker, sameSize } from "../../ui/pixi/sticker";
-import { spray, tk, type Env } from "./common";
+import { sameSize } from "../../ui/pixi/sticker";
+import { rnd, spray, tk, type Env } from "./common";
 import { CARD_W, VideoCard } from "./card";
 import { keepInEnvelope } from "./envelope";
+import { KeyNest } from "./nest";
 import { Scenery } from "./scenery";
 
 export interface Geo {
@@ -52,9 +53,9 @@ export class Deck {
   readonly geo: Geo;
   readonly cards: VideoCard[];
   readonly fan = new Container({ label: "fan" });
-  /** the ui above the camera: key counter, hint, hand */
+  /** the ui above the camera: the key nest, the flying keys, the hand */
   readonly pui = new Container({ label: "deckUi" });
-  /** the two choice buttons and the hint (the summary fades them) */
+  /** the two choice buttons (the summary fades them) */
   readonly buttons = new Container({ label: "deckButtons" });
   readonly scenery: Scenery;
   order: number[] = [];
@@ -66,11 +67,11 @@ export class Deck {
   private chosen: Record<Kind, number> = { s: 0, g: 0 };
   private readonly early: (readonly [number, Kind])[];
   private choice!: Record<Kind, LampButton>;
-  private hint: Bubble | null = null;
-  private keys: Container;
-  private keysNum: Sticker;
-  /** keys that have reached the counter */
-  private keysShown = 0;
+  /** the one place for the keys (nest.ts); it also carries the hint until the first key */
+  readonly nest: KeyNest;
+  /** keys in the air (the summary waits for them) */
+  private flying = 0;
+  private waiting = false;
   private hand: Sprite | null = null;
   private handTl: gsap.core.Timeline | null = null;
   private drag: { card: VideoCard; x0: number; y0: number; home: { x: number; y: number }; dx: number; hist: { t: number; x: number }[] } | null = null;
@@ -81,7 +82,7 @@ export class Deck {
   readonly soldIds: number[] = [];
 
   /** `decided`: card id -> choice made before a reload (those cards are counted and not shown)
-   *  found: the room is known — a sale gives a key that flies to the counter; before that the key is a surprise
+   *  found: the room is known — a sale gives a key that flies to the nest; before that the key is a surprise
    *  (old deck.js «+ СЮРПРИЗ»), it is shown only by the first-key scene */
   constructor(private env: Env, items: { id: number; name: string }[], private onChoice?: (id: number, kind: Kind) => void, decided: ReadonlyMap<number, Kind> = new Map(), readonly found = true) {
     this.geo = fit(env.w, env.h);
@@ -102,20 +103,14 @@ export class Deck {
       this.fan.addChild(c);
     });
     this.scenery = new Scenery(this.geo.cx, this.geo.foc, this.geo.s);
-    // the key counter (hidden until the first key reaches it)
-    const K = L.keys;
-    this.keys = new Container({ label: "keys" });
-    const pill = new Frame("bt_pill", K.w, K.h, K.h / 2);
-    pill.position.set(-K.w / 2, -K.h / 2);
-    const key = pic("nt_key", K.key);
-    key.x = K.keyX - K.w / 2;
-    this.keysNum = new Sticker({ text: "0", style: "gold", tone: { size: K.num, sw: K.sw, depth: K.depth }, letters: false });
-    this.keysNum.x = K.numX - K.w / 2;
-    this.keys.addChild(pill, key, this.keysNum);
-    this.keys.position.set(this.geo.cx + K.x + K.w / 2, K.y + K.h / 2);
-    this.keys.alpha = 0;
-    this.pui.addChild(this.keys);
-    probeHook("deck", () => ({ left: this.order.length, sold: this.chosen.s, kept: this.chosen.g }));
+    // the key nest: empty or with the keys of cards decided before a reload; the hint until the first sale (it comes in
+    // when the buttons do)
+    const sold = this.early.filter(([, k]) => k === "s").length;
+    this.nest = new KeyNest(found ? "nt_key" : "fx_star", Math.min(uiLook.bubble.maxW, env.w - 2 * L.nest.side), sold ? null : this.hintWords(), sold, env.run);
+    this.nest.position.set(this.geo.cx, env.h - L.nest.bottom);
+    this.nest.alpha = 0;
+    this.pui.addChild(this.nest);
+    probeHook("deck", () => ({ left: this.order.length, sold: this.chosen.s, kept: this.chosen.g, keys: this.nest.count, flying: this.flying, nest: this.nest.frame }));
     this.pui.once("destroyed", () => probeHook("deck", null));
   }
 
@@ -149,7 +144,6 @@ export class Deck {
       if (kind === "s") this.soldIds.push(this.cards[idx].id);
     }
     this.surprised = !this.found && this.chosen.s > 0;
-    this.keysShown = this.found ? this.chosen.s : 0;
     const n = this.order.length, g = this.geo;
     this.fan.zIndex = 1;
     this.scenery.show(M.stageIn);
@@ -177,12 +171,7 @@ export class Deck {
     this.buildButtons();
     this.busy = false;
     for (const i of this.order) this.cards[i].eventMode = "static";
-    if (this.keysShown) {
-      this.keysNum.text = String(this.keysShown);
-      gsap.to(this.keys, { alpha: 1, duration: time.medium3 });
-    }
-    // the hint: what a sale gives, until the first sale
-    if (!this.chosen.s) this.showHint();
+    this.showNest();
     if (!this.early.length) this.showHand();
     if (!this.order.length) this.finishSoon();
     this.rest();
@@ -206,29 +195,16 @@ export class Deck {
     });
   }
 
-  private showHint(): void {
-    const R = M.ready, H = L.hint, b = new Bubble(this.found ? "nt_key" : "fx_star", tk(this.found ? "deck.hintSell" : "deck.hintSurprise"), tk(this.found ? "deck.hintRoom" : "deck.hintSecret"), H.aim);
-    const y = this.env.h - H.bottom;
-    b.position.set(this.geo.cx, y);
-    this.buttons.addChild(b);
-    this.hint = b;
-    gsap.fromTo(b, { alpha: 0, y: y + R.hintRise }, { alpha: 1, y, duration: time.long3, ease: ease.popStrong, delay: R.hintDelay });
-    gsap.fromTo(b.scale, { x: R.hintFrom, y: R.hintFrom }, { ...U, duration: time.long3, ease: ease.popStrong, delay: R.hintDelay });
-    gsap.to(b, { y: y - R.bob, duration: R.bobPeriod, ease: ease.wave, yoyo: true, repeat: -1, delay: R.hintDelay + R.bobDelay });
+  /** the nest's two lines before the first sale: what a sale gives */
+  private hintWords(): { l1: string; l2: string } {
+    return this.found ? { l1: tk("deck.hintSell"), l2: tk("deck.hintRoom") } : { l1: tk("deck.hintSurprise"), l2: tk("deck.hintSecret") };
   }
 
-  /** after the first key reaches the counter: the hint says so, then goes; before the room is found it just goes */
-  private firstKeyHint(): void {
-    const b = this.hint;
-    if (!b) return;
-    this.hint = null;
-    const F = M.firstKey;
-    gsap.killTweensOf(b);
-    if (this.found) {
-      b.set("nt_key", tk("deck.firstKey"), tk("deck.firstKeyRoom"));
-      gsap.fromTo(b.scale, { x: F.bump, y: F.bump }, { ...U, duration: F.t, ease: ease.spring });
-    }
-    gsap.to(b, { alpha: 0, y: b.y + F.dy, duration: F.out, delay: this.found ? F.hold : 0, onComplete: () => void b.destroy({ children: true }) });
+  /** the nest comes in with the buttons: empty (its hint on), or with the keys already won */
+  private showNest(): void {
+    const R = M.nest.in, n = this.nest, y = n.y;
+    gsap.fromTo(n, { alpha: 0, y: y + R.rise }, { alpha: 1, y, duration: time.long3, ease: ease.popStrong, delay: R.delay });
+    gsap.fromTo(n.scale, { x: R.from, y: R.from }, { ...U, duration: time.long3, ease: ease.popStrong, delay: R.delay });
   }
 
   /** a hand shows the swipe (left, then right) until the player touches the deck */
@@ -387,8 +363,9 @@ export class Deck {
     this.advance();
   }
 
-  /** sell: the card lifts, spins up small and bursts; a key comes out of the light and flies to the key counter */
+  /** sell: the card lifts, spins up small and bursts; a key comes out of the light and flies to the key nest */
   private sell(c: VideoCard): void {
+    this.flying++;
     const S = M.sell, g = this.geo, at = { x: g.foc.x, y: g.foc.y + L.burst.dy * g.s }, env = this.env, s0 = c.scale.x;
     const tl = gsap.timeline();
     tl.to(c, { x: c.x + S.lift.dx, y: c.y + S.lift.dy, rotation: S.lift.rot * D2R, duration: S.lift.t, ease: ease.out })
@@ -414,40 +391,57 @@ export class Deck {
     this.pui.addChild(ring);
     gsap.to(ring.scale, { x: rk * S.ring.to, y: rk * S.ring.to, duration: S.ring.t, ease: ease.out });
     gsap.to(ring, { alpha: 0, duration: S.ring.t, ease: ease.out, onComplete: () => void ring.destroy() });
-    // before the room is found the key stays a surprise: only the light, and the button says the surprise is won
+    // before the room is found the key stays a surprise: the button says the surprise is won
     if (!this.found) {
       if (!this.surprised) this.choice.s.setSub(tk("deck.surpriseYours"));
       this.surprised = true;
-      this.firstKeyHint();
-      return;
     }
-    const K = S.key, key = pic("nt_key", L.burst.key * g.s);
-    key.position.copyFrom(at);
-    const k0 = key.scale.x, to = this.keys.position, end = (L.keys.key / (L.burst.key * g.s)) * k0;
-    key.scale.set(k0 * K.from);
-    key.rotation = K.rot * D2R;
-    this.pui.addChild(key);
-    if (!this.keysShown && this.keys.alpha < 1) {
-      gsap.to(this.keys, { alpha: 1, duration: S.keysIn.t });
-      gsap.fromTo(this.keys.scale, { x: S.keysIn.from, y: S.keysIn.from }, { ...U, duration: S.keysIn.t, ease: ease.popStrong });
-    }
+    this.fly(at);
+  }
+
+  /** the key (before the room is found: the surprise's star) comes out of the burst, flies on a curve over the cards into
+   *  the nest's socket and lights it; the trail of glints behind it. It never holds the swipe: the next card is up. */
+  private fly(at: { x: number; y: number }): void {
+    const S = M.sell, K = S.key, env = this.env, g = this.geo, nest = this.nest, art = nest.art;
+    const w0 = (art === "nt_key" ? L.burst.key : L.burst.star) * g.s, sp = pic(art, w0), k0 = sp.scale.x;
+    sp.label = "flyKey";
+    sp.position.copyFrom(at);
+    sp.scale.set(k0 * K.from);
+    sp.rotation = K.rot * D2R;
+    this.pui.addChild(sp);
+    // every second key bends the other way, so keys sold one after another weave
+    const side = this.chosen.s % 2 ? 1 : -1, grown = w0 * K.grow, p = { t: 0 };
+    const trail = Math.max(1, Math.round(K.trail.n * Math.min(1, settings().particles / quality.high.particles)));
+    let sent = 0;
     const tl = gsap.timeline({
-      onComplete: () => this.env.run(() => {
-        key.destroy();
-        this.keysShown++;
-        this.keysNum.text = String(this.keysShown);
+      onComplete: () => env.run(() => {
+        const to = nest.socketAt(this.pui);
+        sp.destroy();
         haptic("press");
         spray(env, S.arrive.n, "fx_glint", to.x, to.y, S.arrive.k);
-        gsap.fromTo(this.keys.scale, { x: S.keysBump, y: S.keysBump }, { ...U, duration: time.long3, ease: ease.spring });
-        if (this.keysShown === 1) this.firstKeyHint();
+        nest.gain(this.found ? { l1: tk("deck.firstKey"), l2: tk("deck.firstKeyRoom") } : undefined);
+        this.flying--;
+        this.tryEnd();
       }),
     });
-    tl.to(key.scale, { x: k0 * K.grow, y: k0 * K.grow, duration: K.growT, ease: ease.popStrong })
-      .to(key, { rotation: K.tilt * D2R, duration: K.growT, ease: ease.popStrong }, M.with)
-      .to(key.scale, { x: k0 * K.settle, y: k0 * K.settle, duration: K.settleT })
-      .to(key, { rotation: 0, duration: K.settleT }, M.with)
-      .to(key, { x: to.x + (L.keys.keyX - L.keys.w / 2), y: to.y, rotation: Math.PI * 2, duration: K.flyT, ease: ease.in })
-      .to(key.scale, { x: end, y: end, duration: K.flyT, ease: ease.in }, M.with);
+    tl.to(sp.scale, { x: k0 * K.grow, y: k0 * K.grow, duration: K.growT, ease: ease.popStrong })
+      .to(sp, { rotation: K.tilt * D2R, duration: K.growT, ease: ease.popStrong }, M.with)
+      .to(p, {
+        t: 1, duration: K.flyT, ease: ease.inOut,
+        onUpdate: () => {
+          const to = nest.socketAt(this.pui), u = p.t, v = 1 - u;
+          // a curve: it leaves sideways and drops into the socket
+          const cx = (at.x + to.x) / 2 + side * K.arc.dx * g.s, cy = at.y + (to.y - at.y) * K.arc.cy;
+          sp.position.set(v * v * at.x + 2 * v * u * cx + u * u * to.x, v * v * at.y + 2 * v * u * cy + u * u * to.y);
+          const w = grown + (nest.keyWidth - grown) * u;
+          sp.scale.set((w / grown) * k0 * K.grow);
+          sp.rotation = (K.tilt * D2R) * v + nest.keyTurn * u + Math.sin(u * Math.PI) * side * K.wobble * D2R;
+          while (sent < trail && u * (trail + 1) > sent + 1) {
+            sent++;
+            env.fx.add({ art: K.trail.art, x: sp.x, y: sp.y, vx: rnd(-K.trail.drift, K.trail.drift), vy: rnd(-K.trail.drift, K.trail.drift), g: 0, size: K.trail.size, life: K.trail.life });
+          }
+        },
+      });
   }
 
   /** keep: into an envelope that flies to the «ОСТАВИТЬ» button */
@@ -464,7 +458,16 @@ export class Deck {
   private finishSoon(): void {
     if (this.ended) return;
     this.ended = true;
-    gsap.delayedCall(M.endWait, () => this.end());
+    gsap.delayedCall(M.endWait, () => this.env.run(() => {
+      this.waiting = true;
+      this.tryEnd();
+    }));
+  }
+  /** the deck is over once the last card's show has played and every key has landed */
+  private tryEnd(): void {
+    if (!this.waiting || this.flying) return;
+    this.waiting = false;
+    this.end();
   }
 
   /** the next card steps up; the stack closes in */
