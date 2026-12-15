@@ -44,7 +44,7 @@ jobs:
   # (src/shop_bot/webapp/next, committed: the server has no Node) is exactly this build.
   game:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: prototypes/minigames-next
@@ -65,6 +65,13 @@ jobs:
         run: |
           diff -r -x '*.br' -x '*.gz' dist-bot ../../src/shop_bot/webapp/next
           node tools/compress.mjs --check ../../src/shop_bot/webapp/next
+      # The bot's own build (no demo) behind the bot's routes, with a fake Telegram and the server
+      # mocked per test: start, failures, retries, payments' fallbacks, lost pieces (tests/bot).
+      - run: npx playwright install --with-deps chromium
+      - name: The bot's build survives the network, the server and Telegram (tests/bot)
+        run: npm run e2e:bot
+        env:
+          PW_SOFT: "1"
 
   # The free plan cannot protect main, so a direct push is caught here instead: main turns red.
   via-pull-request:
