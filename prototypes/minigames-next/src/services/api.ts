@@ -104,6 +104,8 @@ export interface ServerState {
   admin?: boolean;
   /** the player's language in the bot */
   lang?: string;
+  /** the player's first name in the bot (may be missing or empty) */
+  name?: string;
   /** the player's own discount while it lasts (null: none) */
   offer: ServerOffer | null;
 }
@@ -113,7 +115,9 @@ export interface ServerState {
 export interface ServerOffer { percent: number; left: number; scope?: string }
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
-  product_name: string; price_cents: number; free: boolean; tries: number; rarity: number; params?: { segment?: number };
+  product_name: string; price_cents: number; free: boolean;
+  /** the videos' shop price in stars (0: none, the dollars are shown); older servers leave it out */
+  price_stars?: number; tries: number; rarity: number; params?: { segment?: number };
   sector: number | null; stars_balance: number; held?: boolean; cards?: { id: number; name: string }[];
   /** the player's discount after a play that won one (or ended the newbie's scenario); null after any other play */
   offer: ServerOffer | null;

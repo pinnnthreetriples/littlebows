@@ -165,14 +165,20 @@ export class WinWindow {
     const lines: Container[] = [];
     if (p.kind === "video") {
       lines.push(add(new Sticker({ text: p.name ?? tr(`set.${p.rarity}` as "set.0"), style: "name", fit: W.layout.nameFit, letters: true, hot: true }), W.layout.nameH));
-      if (p.priceCents) {
+      // the shop's price in stars, as every other price of the game; dollars only when the server states no star price
+      if (p.priceStars || p.priceCents) {
         const row = new Container();
         const a = label(tr("win.shopPrice"), "small", "violet2", { upper: true, track: 1, size: this.ls(TY.small.size) });
-        const b = new Sticker({ text: `$${(p.priceCents / 100).toFixed(2)}`, style: "price" });
-        const total = a.width + W.layout.priceGap + b.textWidth;
+        const b = new Sticker({ text: p.priceStars ? num(p.priceStars) : `$${((p.priceCents ?? 0) / 100).toFixed(2)}`, style: "price" });
+        const star = p.priceStars ? pic("fx_star", W.layout.priceStar) : null;
+        const total = a.width + W.layout.priceGap + b.textWidth + (star ? W.layout.priceStarGap + W.layout.priceStar : 0);
         a.x = -total / 2;
         b.x = a.x + a.width + W.layout.priceGap + b.textWidth / 2;
         row.addChild(a, b);
+        if (star) {
+          star.x = b.x + b.textWidth / 2 + W.layout.priceStarGap + W.layout.priceStar / 2;
+          row.addChild(star);
+        }
         lines.push(add(row, W.layout.priceH));
       }
       lines.push(add(this.pill(tr("win.videosWait")), W.layout.pillH));

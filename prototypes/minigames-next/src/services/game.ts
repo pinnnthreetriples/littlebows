@@ -125,21 +125,16 @@ export async function load(): Promise<void> {
   await checkHeld();
 }
 
+/** The player's first name in the bot (the server's), if it said one. */
+export const playerName = (): string | undefined => state?.name || undefined;
+
 /** The player's language in the bot (the server's), if it said one. */
 export const serverLang = (): string | undefined => state?.lang || undefined;
-
-/** The badge of the dice and minesweeper tiles: a free try today, or seconds until the next one. Only the demo's look
- * (a free dice, the minesweeper's next free try in 05:12:44): in the bot these games are coming soon, so no badge. */
-export interface SideGame { free: boolean; resetsIn: number }
-export function sideGame(kind: "dice" | "mines"): SideGame | null {
-  if (!DEMO) return null;
-  return kind === "dice" ? { free: true, resetsIn: 0 } : { free: false, resetsIn: 5 * 3600 + 12 * 60 + 44 };
-}
 
 // ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
 let held: Play | null = null;
 const prizeOfPlay = (res: Play): Prize =>
-  prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents });
+  prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents, price_stars: res.price_stars });
 /** Asks the server whether the last play still waits for the deck's choice. Never throws. */
 export async function checkHeld(): Promise<boolean> {
   if (DEMO) {
@@ -185,8 +180,15 @@ export const wasOwner = (): boolean => {
   }
 };
 
+/** When the wheel's next free try comes, on this page's clock (null: it is here, or the server did not say). */
+let freeEnd: number | null = null;
+/** Seconds until the next free try of the wheel (null: unknown, or the try is here). */
+export const freeLeft = (): number | null => (freeEnd === null ? null : Math.max(0, Math.ceil(freeEnd - clock())));
+
 function fromState(s: ServerState, free: boolean): void {
   offer = offerOf(s.offer);
+  const resets = s.games.find((x) => x.kind === "wheel")?.free_resets_in;
+  freeEnd = !free && resets && resets > 0 ? clock() + resets : null;
   wallet.free = !!free;
   wallet.tries = s.tries.balance + (wallet.free ? 1 : 0);
   wallet.stars = s.stars ?? 0;
@@ -308,7 +310,8 @@ export async function spin(): Promise<SpinResult> {
   }
 }
 
-/** The win window is open: numbers the win adds become visible, the server learns the prize was shown. */
+/** The win window opens: numbers the win adds become visible (before the window reads them), the server learns the
+ * prize was shown. */
 export function applyWin(r: SpinResult): void {
   if (r.play) wallet.tries = r.play.tries + (wallet.free ? 1 : 0);
   else if (r.prize.kind === "ticket") wallet.tries += r.prize.n;
@@ -414,12 +417,16 @@ export async function topup(stars: number): Promise<{ url?: string }> {
   return call<{ url: string }>("/api/wallet/topup", { stars });
 }
 
-const AGO: [string, number, number][] = [["topup", 100, 40], ["spin", -25, 95], ["win", 60, 96], ["spin", -25, 400], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
-export async function history(before?: number): Promise<{ items: HistoryItem[]; next: number | null }> {
+const AGO: [string, number, number][] = [["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
+/** A page of the ledger, newest first: stars (topup, spin, win) and the wheel's wins (won_video, won_tries, won_key,
+ * won_discount). `next` is the server's cursor for the page after it, sent back as it came (an opaque string; older
+ * servers give a number). */
+export async function history(before?: string | number): Promise<{ items: HistoryItem[]; next: string | number | null }> {
   if (DEMO) {
     if (dev("empty") !== null) return { items: [], next: null };
     const now = Date.now();
     return { items: AGO.map(([kind, amount, m], i) => ({ id: i + 1, kind, amount, at: new Date(now - m * 60_000).toISOString() })), next: null };
   }
-  return call<{ items: HistoryItem[]; next: number | null }>(`/api/wallet/history${before ? `?before=${before}` : ""}`).catch(() => ({ items: [], next: null }));
+  const q = before !== undefined && before !== "" ? `?before=${encodeURIComponent(String(before))}` : "";
+  return call<{ items: HistoryItem[]; next: string | number | null }>(`/api/wallet/history${q}`).catch(() => ({ items: [], next: null }));
 }
