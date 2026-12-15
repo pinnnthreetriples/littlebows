@@ -7,10 +7,9 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.reminder import REMINDER_OFF, REMINDER_ON, reminder_screen
-from shop_bot.services.games.tries import KEY, terms
+from shop_bot.services.games.tries import KEY, pack_label, terms
 from shop_bot.services.i18n import t
 from shop_bot.services.newbie_offer import PACK, offer_screen
-from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import compose
 
@@ -25,7 +24,7 @@ async def tries_view(ctx: Ctx) -> Rendered:
     rows: Rows = [
         [
             cb(
-                f"🎟 ×{pack['count']} · ⭐ {pack['stars']} · {usd(pack['cents'])}",
+                pack_label(pack),
                 SysCb(name=BUY, arg=pack["count"]).pack(),
             )
         ]

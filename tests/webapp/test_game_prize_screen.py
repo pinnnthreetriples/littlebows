@@ -29,4 +29,5 @@ async def test_a_won_video_is_a_prize_not_a_purchase(
     assert (await web.post("/api/play", headers=auth(), json=body)).status == 200
     [text] = await _sent(web, bot)
     assert "Спасибо за покупку" not in text
-    assert text.startswith("🎁 Твой приз!")
+    assert text.startswith("🎁 Видео твоё — приз колеса удачи. Смотри:")
+    assert "Заказ №" not in text and "Твои видео" not in text  # no purchase head after it

@@ -74,7 +74,7 @@ function draw(el, opts) {
 
 // «Купить видео»: the bot opens the regular videos (/start videos); the Mini App closes.
 function buy() {
-  if (!tg || !tg.initData || !buyUrl) { toast(T('Что-то пошло не так. Попробуйте ещё раз')); return; }
+  if (!tg || !tg.initData || !buyUrl) { toast(T('Что-то пошло не так. Попробуй ещё раз')); return; }
   try { tg.openTelegramLink(buyUrl); } catch (e) { /* older client */ }
   setTimeout(() => { try { tg.close(); } catch (e) { /* not in Telegram */ } }, 300);
 }

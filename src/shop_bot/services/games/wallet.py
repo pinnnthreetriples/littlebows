@@ -19,7 +19,7 @@ from shop_bot.services.screens import compose
 
 KEY = "game_stars"
 PACKS_KEY = "game_star_packs"  # the owner's packs: "50,100,250,500" (room_editor.py)
-BAD_PACK = mark("Выберите пакет звёзд из списка.")
+BAD_PACK = mark("Выбери пакет звёзд из списка.")
 NO_WALLET = mark("Игровой счёт не найден.")
 
 

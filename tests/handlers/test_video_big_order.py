@@ -18,7 +18,7 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 POSTS = [f"https://t.me/c/1234567890/{n}" for n in range(1, 9)]
 CRYPTO = "💲 Оплатить CryptoBot"
-IN_ARCHIVE = "Они в вашем архиве"
+IN_ARCHIVE = "Они в твоём архиве"
 
 
 @pytest.fixture
@@ -55,8 +55,8 @@ async def test_four_videos_wait_in_the_archive_and_open_one_by_one(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     check = await _buy(client, sessionmaker, 4, POSTS)
-    assert "Заказ №1. Ваши видео: 4" in client.text() and IN_ARCHIVE in client.text()
-    assert "📂МОЙ АРХИВ📂" in client.buttons() and "🎬 Ещё 2 видео — 160⭐" in client.buttons()
+    assert "Заказ №1. Твои видео: 4" in client.text() and IN_ARCHIVE in client.text()
+    assert "📂 Мой архив" in client.buttons() and "🎬 Ещё 2 видео — 160⭐" in client.buttons()
     assert not media_calls(client)  # nothing was sent to the chat
     assert await counts(sessionmaker) == (1, 4, 0)  # an order, 4 issued videos, no delivery queue
     async with sessionmaker() as session:
@@ -65,7 +65,7 @@ async def test_four_videos_wait_in_the_archive_and_open_one_by_one(
         issue = await session.scalar(select(VideoIssue.id).order_by(VideoIssue.id))
     await client.press_data(check)  # the screen shown again sends nothing either
     assert not media_calls(client) and await counts(sessionmaker) == (1, 4, 0)
-    await client.tap("📂МОЙ АРХИВ📂")
+    await client.tap("📂 Мой архив")
     assert all(f"Видео №{n}" in client.text() for n in range(1, 5))
     await client.say(f"/start archive_{issue}")
     (sent,) = media_calls(client)

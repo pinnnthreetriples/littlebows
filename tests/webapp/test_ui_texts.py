@@ -94,7 +94,7 @@ async def test_russian_players_get_the_texts_as_written(
     await _player(sessionmaker, "ru")
     body = await _state(web)
     assert body["lang"] == "ru" and all(k == v for k, v in body["ui"].items())
-    assert body["games"][0]["title"] == "Колесо фортуны"
+    assert body["games"][0]["title"] == "Колесо удачи"
 
 
 async def test_a_game_the_owner_renamed_keeps_his_name_in_every_language(
@@ -116,4 +116,4 @@ async def test_a_stored_language_nobody_speaks_reads_as_the_base(
     await _player(sessionmaker, "xx")
     body = await _state(web)
     assert body["lang"] == "ru"
-    assert body["games"][0]["title"] == "Колесо фортуны"
+    assert body["games"][0]["title"] == "Колесо удачи"

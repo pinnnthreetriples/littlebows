@@ -40,7 +40,7 @@ from shop_bot.services.screens import compose
 log = logging.getLogger(__name__)
 
 STALE = mark("Кнопка устарела, откройте меню заново: /start")
-FAILED = mark("Что-то пошло не так, попробуйте ещё раз.")
+FAILED = mark("Что-то пошло не так, попробуй ещё раз.")
 
 
 async def _touch(uow: Uow, who: discord.User | discord.Member, locale: str | None) -> DiscordUser:

@@ -15,9 +15,9 @@ async def selection(uow: Uow, user_id: int, count: int) -> tuple[list[VideoLink]
     links, position = await uow.video_starter.candidate(user_id)
     chosen = links[:count]
     if position < 0 or any(not link.active for link in chosen):
-        raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+        raise Notice(t("Видео пока нет в наличии. Загляни позже."))
     if not verified(links):
-        raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+        raise Notice(t("Видео пока нет в наличии. Загляни позже."))
     return links, min(count, len(chosen))
 
 
@@ -26,10 +26,10 @@ async def available(uow: Uow, user_id: int, count: int) -> None:
     stock = await uow.videos.count(user_id)
     if stock + starter_count < count:
         if not stock + starter_count:
-            raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+            raise Notice(t("Видео пока нет в наличии. Загляни позже."))
         raise Notice(
             t(
-                "В архиве доступно {count} видео. Выберите меньшее количество.",
+                "В архиве доступно {count} видео. Выбери меньшее количество.",
                 count=stock + starter_count,
             )
         )
@@ -42,7 +42,7 @@ async def pick(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
     links, starter_count = await selection(uow, user_id, count)
     ordinary = await uow.videos.pick(user_id, count - starter_count)
     if len(ordinary) + starter_count != count:
-        raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+        raise Notice(t("Видео пока нет в наличии. Загляни позже."))
     await uow.video_starter.reserve(user_id, links, starter_count)
     return links[:starter_count] + ordinary
 

@@ -93,4 +93,4 @@ async def test_an_old_plain_button_lands_on_the_catalog(
 ) -> None:
     await _catalog(client, sessionmaker)
     await client.press_data("s:samples:0")
-    assert "Выберите количество" in client.text()
+    assert "Выбери количество" in client.text()

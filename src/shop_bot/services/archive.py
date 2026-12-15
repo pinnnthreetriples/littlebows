@@ -1,4 +1,4 @@
-"""«📂МОЙ АРХИВ📂»: received video references and purchased external links.
+"""«📂 Мой архив»: received video references and purchased external links.
 
 A source is a function that lists the user's links; the archive merges all of them, newest first.
 Videos (bought, or won in the games) are the first one, with internal Telegram sources hidden.

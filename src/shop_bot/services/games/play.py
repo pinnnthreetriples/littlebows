@@ -43,7 +43,7 @@ from shop_bot.services.i18n import mark, t
 from shop_bot.services.locks import buy_lock
 
 _RNG = secrets.SystemRandom()
-NO_TRIES = mark("Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.")
+NO_TRIES = mark("Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купи ещё.")
 
 
 class NoTries(Notice):
@@ -51,7 +51,7 @@ class NoTries(Notice):
     to buy some (it gets error "no_tries")."""
 
 
-NO_STARS = mark("Не хватает звёзд на попытку. Пополните счёт.")
+NO_STARS = mark("Не хватает звёзд на попытку. Пополни счёт.")
 
 
 class NoStars(Notice):

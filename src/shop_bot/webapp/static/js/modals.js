@@ -131,7 +131,7 @@ export function showBuy({ tries, onPay, count }) {
 
   const label = (m, p) => (m === 'stars' ? `⭐ ${T('Звёзды')} · ${p.stars} ⭐` : `💲 CryptoBot · ${money(p.cents)}`);
   const methodsStep = pack => {
-    sheet(T('Выберите способ оплаты'), methods.map(m => `<button class="btn btn-secondary" data-m="${m}">${esc(label(m, pack))}</button>`).join(''), T('Назад'));
+    sheet(T('Выбери способ оплаты'), methods.map(m => `<button class="btn btn-secondary" data-m="${m}">${esc(label(m, pack))}</button>`).join(''), T('Назад'));
     $('#bx', ov).onclick = packsStep;
     ov.querySelectorAll('[data-m]').forEach(b => {
       b.onclick = async () => {

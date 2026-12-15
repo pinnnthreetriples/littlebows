@@ -66,7 +66,7 @@ async def test_videos_sent_together_show_the_way_once(rig: Rig) -> None:
     await rig.send(ME, SendVideo(chat_id=ME, video="one", protect_content=True))
     copy = CopyMessage(chat_id=ME, from_chat_id=-100, message_id=5, protect_content=True)
     again = await rig.send(ME, copy)
-    assert again["service"] is True and again["text"] == "📨 Отправлено вам в Telegram"
+    assert again["service"] is True and again["text"] == "📨 Отправлено тебе в Telegram"
 
 
 async def test_what_is_not_protected_keeps_the_plain_note(rig: Rig) -> None:

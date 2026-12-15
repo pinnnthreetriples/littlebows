@@ -16,7 +16,7 @@ from shop_bot.services.i18n import mark, t
 
 _RNG = secrets.SystemRandom()
 Sector = tuple[int, int, int]  # (id, stars, weight)
-NO_KEYS = mark("Нет ключей. Продайте выигранное видео — каждое даёт ключ.")
+NO_KEYS = mark("Нет ключей. Продай выигранное видео — каждое даёт ключ.")
 SPIN_TAKEN = mark("Этот запрос уже использован.")
 
 

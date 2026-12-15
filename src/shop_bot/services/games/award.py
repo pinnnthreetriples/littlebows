@@ -14,7 +14,7 @@ SOURCE = "game"
 
 
 def sold_out() -> Notice:
-    return Notice(t("Призы закончились. Загляните позже."))
+    return Notice(t("Призы закончились. Загляни позже."))
 
 
 async def give_videos(

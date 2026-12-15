@@ -4,7 +4,7 @@
 # gives 0.83 videos on average. A bought try draws with the same weights at first (`paid_weight`);
 # the pool keeps an empty prize, the one a play falls back to when the hidden limits take the
 # others out (services/games/policy.py).
-GAMES = (("wheel", "Колесо фортуны"), ("dice", "Кости"), ("mines", "Сапёр"))
+GAMES = (("wheel", "Колесо удачи"), ("dice", "Кости"), ("mines", "Сапёр"))
 TIER_TITLE = "Призы"
 PRIZES: tuple[tuple[int, int], ...] = (
     (0, 50),

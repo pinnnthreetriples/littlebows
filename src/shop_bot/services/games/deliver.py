@@ -10,7 +10,7 @@ from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.award import SOURCE
 from shop_bot.services.goods import goods_screen
-from shop_bot.services.i18n import BASE, mark, t, using
+from shop_bot.services.i18n import BASE, using
 from shop_bot.services.messenger import MessengerError, send_screen
 from shop_bot.services.render import Rendered
 from shop_bot.services.video_delivery import DeliveryPending
@@ -18,7 +18,6 @@ from shop_bot.services.videos import order_screen
 
 logger = logging.getLogger(__name__)
 SCREEN = "game_prize"
-HEAD = mark("Твои видео:")
 
 
 async def send_prize(bot: Bot, maker: async_sessionmaker, order_id: int) -> None:
@@ -36,7 +35,7 @@ async def prize_screen(uow: Uow, bot: Bot, order: Order) -> Rendered:
     admin's gift) is shown as before."""
     if order.source != SOURCE:
         return await order_screen(uow, bot, order)
-    return await goods_screen(uow, bot, order, SCREEN, t(HEAD), admin=False)
+    return await goods_screen(uow, bot, order, SCREEN, "", admin=False)
 
 
 async def _send(bot: Bot, uow: Uow, order_id: int) -> None:

@@ -37,8 +37,8 @@ MORE_LABEL = mark("🎬 Ещё {count} видео — {price}")
 # A bought order of more videos than this is not sent to the chat, where it would bury everything
 # else: the buyer opens the videos in «Мой архив», one tap each.
 CHAT_MAX = 3
-ARCHIVE_HEAD = mark("Заказ №{id}. Ваши видео: {count}")
-IN_ARCHIVE = mark("Они в вашем архиве: нажмите на номер видео, и оно придёт в чат.")
+ARCHIVE_HEAD = mark("Заказ №{id}. Твои видео: {count}")
+IN_ARCHIVE = mark("Они в твоём архиве: нажми на номер видео, и оно придёт в чат.")
 
 
 @dataclass(frozen=True)
@@ -123,7 +123,7 @@ async def deliver(uow: Uow, invoice: Invoice) -> int:
     async with buy_lock:
         links = await pick(uow, invoice.user_id, count)
         if len(links) < count:
-            raise Notice(t("Видео пока нет в наличии. Загляните позже."))
+            raise Notice(t("Видео пока нет в наличии. Загляни позже."))
         order = await uow.orders.add(
             Order(
                 user_id=invoice.user_id,
@@ -168,7 +168,7 @@ async def order_screen(
         head = t(ARCHIVE_HEAD, id=order.id, count=len(_posts(order)))
         tail = f"{head}\n\n📂 {t(IN_ARCHIVE)}"
         return await compose(uow, "video_bought", tail=tail, slots=slots, admin=admin)
-    head = t("Заказ №{id}. Ваши видео:", id=order.id)
+    head = t("Заказ №{id}. Твои видео:", id=order.id)
     return await goods_screen(uow, bot, order, "video_bought", head, admin, slots)
 
 

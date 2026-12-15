@@ -113,7 +113,7 @@ async def test_a_person_who_already_used_the_code_is_told_so(
         await session.commit()
     await open_payment(client)
     await apply_code(client, "SALE")
-    assert "Вы уже использовали этот промокод." in notes(client)[-1]
+    assert "Этот промокод у тебя уже использован." in notes(client)[-1]
 
 
 async def test_after_a_wrong_code_a_right_one_still_works(
@@ -137,7 +137,7 @@ async def test_wrong_codes_in_a_row_lock_the_input_for_a_while(
     for n in range(5):
         await client.say(f"WRONG{n}")
     await client.say("SALE")  # even the right one waits
-    assert "Слишком много неверных попыток. Попробуйте через 10 мин." in notes(client)[-1]
+    assert "Слишком много неверных попыток. Попробуй через 10 мин." in notes(client)[-1]
 
 
 async def test_a_switched_off_code_stops_giving_its_discount(
@@ -168,6 +168,6 @@ async def test_a_menu_key_in_the_middle_of_entering_a_code_leaves_the_step(
     assert client.text().startswith("💎 Полный доступ")
     await client.say("SALE")
     # the text was not taken for the code: the bot only points at the buttons
-    assert notes(client)[-1] == "Пользуйтесь кнопками под сообщениями или нажмите /start."
+    assert notes(client)[-1] == "Пользуйся кнопками под сообщениями или нажми /start."
     async with sessionmaker() as session:
         assert await session.scalar(select(func.count()).select_from(PromoUse)) == 0

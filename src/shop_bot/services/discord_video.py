@@ -80,5 +80,5 @@ async def deliver_issue_to_discord(uow: Uow, user_id: int, issue_id: int) -> str
         await _send(user_id, source.url)
     except MessengerError as error:
         logger.info("Archive video %s not re-sent to %s: %s", issue_id, user_id, error)
-        raise Notice(t("Не удалось отправить сообщение. Попробуйте чуть позже.")) from error
+        raise Notice(t("Не удалось отправить сообщение. Попробуй чуть позже.")) from error
     return t(SENT)

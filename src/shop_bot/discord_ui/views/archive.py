@@ -1,4 +1,4 @@
-"""«📂МОЙ АРХИВ📂»: the buyer's links and videos, paged. A Telegram video is a button here
+"""«📂 Мой архив»: the buyer's links and videos, paged. A Telegram video is a button here
 (`sys:archive_video:<issue_id>`), where Telegram has a deep link; a press sends it to the DMs."""
 
 from aiogram.types import MessageEntity

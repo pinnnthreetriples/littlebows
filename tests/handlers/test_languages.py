@@ -33,8 +33,8 @@ async def test_first_start_asks_the_language_then_speaks_it(
 
     await client.say("Start")  # the choice is kept: the menu comes in German
     assert "🍀 Glückszone" in client.menu()[0]
-    await client.tap("📂MEIN ARCHIV📂")
-    assert client.text().startswith("📂MEIN ARCHIV📂")
+    await client.tap("📂 Mein Archiv")
+    assert client.text().startswith("📂 Mein Archiv")
 
 
 async def test_every_start_asks_the_language_again(client: Chatter) -> None:
@@ -50,7 +50,7 @@ async def test_every_start_asks_the_language_again(client: Chatter) -> None:
 async def test_language_is_changed_from_the_menu(client: Chatter) -> None:
     await client.say("/start")  # picks Russian
     client.auto_lang = None
-    await client.tap("🌐 EN / RU")
+    await client.tap("🌐 Язык")
     await client.press("🇸🇦 العربية")
     assert client.text().startswith("اختر قسمًا")
     assert "🍀 منطقة الحظ" in client.menu()[0]

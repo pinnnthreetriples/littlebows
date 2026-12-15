@@ -67,7 +67,7 @@ async def test_a_pack_costs_one_telegram_star_per_game_star(uow: Uow, count: int
 
 @pytest.mark.parametrize("count", [0, 1, 75, 1000, -50])
 async def test_only_the_packs_can_be_quoted(uow: Uow, count: int) -> None:
-    with pytest.raises(Notice, match="Выберите пакет"):
+    with pytest.raises(Notice, match="Выбери пакет"):
         await quote(uow, count)
 
 

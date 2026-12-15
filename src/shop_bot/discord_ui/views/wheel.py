@@ -1,4 +1,4 @@
-"""«🎡 Колесо фортуны» played inside Discord: one press is one play of services/games/play.py
+"""«🎡 Колесо удачи» played inside Discord: one press is one play of services/games/play.py
 (the same free try, bought tries, hidden limits and prize delivery as in the web app), shown as
 an embed that is edited while the pointer slows down."""
 

@@ -7,7 +7,7 @@ from shop_bot.webapp import discord_login as login
 from shop_bot.webapp.auth import InitDataError
 from shop_bot.webapp.keys import CONFIG, USED_LINKS
 
-LINK_EXPIRED = mark("Ссылка устарела или уже использована. Откройте игры в Discord заново.")
+LINK_EXPIRED = mark("Ссылка устарела или уже использована. Открой игры в Discord заново.")
 
 
 def _refusal() -> web.Response:

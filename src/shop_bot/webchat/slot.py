@@ -1,4 +1,4 @@
-"""A video put into a text message on the page («Готовим ваше видео…», services/video_media.py).
+"""A video put into a text message on the page («Готовим твоё видео…», services/video_media.py).
 
 Telegram lets a bot turn a text message into a video one; the page shows no videos (bot.py sends
 them to Telegram). So that edit becomes the video sent to Telegram, protected as the shop's

@@ -1,5 +1,5 @@
 """«🎮 Игры» of the statistics: every play of the period, one line each:
-«1. 🆓 Колесо фортуны 🎬 2 👤 @ник 🕐 14.11 12:44». «🎟 за попытки» are the plays that spent a try
+«1. 🆓 Колесо удачи 🎬 2 👤 @ник 🕐 14.11 12:44». «🎟 за попытки» are the plays that spent a try
 that was not the day's free one; the data cannot tell whether that try was bought, won or given
 by an admin, so the screen does not say «платные». Money is in «Выручка». The filters are buttons
 that open a choice (the kind of play, the game, the period)."""
@@ -44,7 +44,7 @@ def value_of(period: str, kind: str, game_id: int) -> str:
 
 
 def play_line(row: PlayRow, tz: ZoneInfo) -> str:
-    """«🆓 Колесо фортуны 🎬 2 👤 @ник 🕐 14.11 12:44»."""
+    """«🆓 Колесо удачи 🎬 2 👤 @ник 🕐 14.11 12:44»."""
     mark = "🆓" if row.free else "🎟"
     prize = prize_icons(row.videos, row.tries, row.discount)
     return f"{mark} {row.game or '—'} {prize} 👤 {person(row.who)} {when(row.at, tz)}"

@@ -21,7 +21,7 @@ async def _open_games(admin: Chatter) -> None:
 
 async def _open_wheel(admin: Chatter) -> None:
     await _open_games(admin)
-    await admin.press("✅ Колесо фортуны")
+    await admin.press("✅ Колесо удачи")
 
 
 async def _add_prize(admin: Chatter, videos: str, weight: str) -> None:
@@ -40,7 +40,7 @@ async def _prizes(maker: async_sessionmaker, kind: str = "wheel") -> list:
 
 async def test_list_shows_every_game_the_price_and_the_reminder(admin: Chatter) -> None:
     await _open_games(admin)
-    assert "✅ Колесо фортуны · 0 игр" in admin.buttons()
+    assert "✅ Колесо удачи · 0 игр" in admin.buttons()
     assert "✅ Кости · 0 игр" in admin.buttons() and "✅ Сапёр · 0 игр" in admin.buttons()
     assert "⭐ Цена попытки: 25" in admin.buttons()
     assert "💲 Цена попытки: $0.50" in admin.buttons()
@@ -94,7 +94,7 @@ async def test_the_new_game_is_off_until_the_owner_turns_it_on(
 
 async def test_the_card_shows_the_default_wheel_with_chances(admin: Chatter) -> None:
     await _open_wheel(admin)
-    assert admin.text().startswith("🎮 Колесо фортуны — ✅ включена")
+    assert admin.text().startswith("🎮 Колесо удачи — ✅ включена")
     assert [b for b in admin.buttons() if "вес" in b] == [
         "Пусто · вес 50 · 49.0%",
         "1 видео · вес 22 · 21.6%",
@@ -123,7 +123,7 @@ async def test_a_game_without_prizes_cannot_be_enabled(
             await uow.games.delete_prize(prize.id)
         await uow.commit()
     await _open_games(admin)
-    await admin.press("⛔ Колесо фортуны")
+    await admin.press("⛔ Колесо удачи")
     await admin.press("✅ Включить")
     assert "добавьте хотя бы один приз" in admin.alerts()[-1]
     await _add_prize(admin, "0", "5")  # an empty prize alone is nothing to win

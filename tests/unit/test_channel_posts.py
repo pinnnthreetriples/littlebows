@@ -68,7 +68,7 @@ async def test_goods_screen_copies_channel_posts_with_protection(
         db_session.add(order)
         await db_session.commit()
         rendered = await goods_screen(
-            Uow(db_session), bot, order, "video_bought", "Заказ №77. Ваши видео:", admin=False
+            Uow(db_session), bot, order, "video_bought", "Заказ №77. Твои видео:", admin=False
         )
     copies = [c for c in session.calls if isinstance(c, CopyMessage)]
     assert len(copies) == 2
@@ -82,7 +82,7 @@ async def test_goods_screen_copies_channel_posts_with_protection(
     session.calls.clear()
     async with sessionmaker() as db_session:
         await goods_screen(
-            Uow(db_session), bot, order, "video_bought", "Заказ №77. Ваши видео:", admin=False
+            Uow(db_session), bot, order, "video_bought", "Заказ №77. Твои видео:", admin=False
         )
     assert not any(isinstance(c, CopyMessage) for c in session.calls)
 
@@ -103,6 +103,6 @@ async def test_goods_screen_admin_preview_does_not_copy_posts(
     )
     async with sessionmaker() as db_session:
         await goods_screen(
-            Uow(db_session), bot, order, "video_bought", "Заказ №88. Ваши видео:", admin=True
+            Uow(db_session), bot, order, "video_bought", "Заказ №88. Твои видео:", admin=True
         )
     assert not any(isinstance(c, CopyMessage) for c in session.calls)

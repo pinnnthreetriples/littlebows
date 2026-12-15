@@ -33,9 +33,9 @@ export const TIER_BG = [
 export const tierBg = t => TIER_BG[Math.max(0, Math.min(2, (t.level || 1) - 1))];
 
 export const HINT = {
-  get wheel() { return T('Колесо остановится на вашем призе'); },
+  get wheel() { return T('Колесо остановится на твоём призе'); },
   get dice() { return T('Сумма очков определяет редкость приза'); },
-  get mines() { return T('Нажмите «Играть», затем откройте 3 клетки'); },
+  get mines() { return T('Нажми «Играть», затем открой 3 клетки'); },
 };
 
 export function shade(hex, a) {

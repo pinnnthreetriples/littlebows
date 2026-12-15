@@ -184,7 +184,7 @@ async def test_an_unexpected_failure_is_a_500_notice(
     assert resp.status == 500
     assert await resp.json() == {
         "error": "notice",
-        "message": "Что-то пошло не так, попробуйте ещё раз",
+        "message": "Что-то пошло не так, попробуй ещё раз",
     }
     assert "boom" in caplog.text
 

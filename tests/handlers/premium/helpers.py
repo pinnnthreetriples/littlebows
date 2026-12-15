@@ -11,8 +11,8 @@ from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
 from tests.unit.premium_shop import expire_holds, hold, invoice, pay
 
-EMPTY = "Премиум-видео раскуплены. Ожидайте пополнения эксклюзива."
-CHOOSER = "Выберите, какое видео вы хотите."
+EMPTY = "Премиум-видео раскуплены. Жди пополнения эксклюзива."
+CHOOSER = "Какое видео хочешь?"
 BUY = "💎 Купить"
 
 

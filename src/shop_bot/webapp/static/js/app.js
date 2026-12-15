@@ -140,7 +140,7 @@ function loadEditor() {
 async function openEditor(el, my) {
   if (!S.admin) return;
   let editor;
-  try { editor = await loadEditor(); } catch (e) { toast(T('Что-то пошло не так. Попробуйте ещё раз')); return; }
+  try { editor = await loadEditor(); } catch (e) { toast(T('Что-то пошло не так. Попробуй ещё раз')); return; }
   if (my !== token) return;
   const m = await editor.mount(el, () => api.getState().then(applyState).catch(() => {}));
   if (my !== token) m.destroy(); else mod = m;
@@ -160,7 +160,7 @@ function loadSamplesEditor() {
 async function samplesView(el, my) {
   let owner = null;
   if (S.sedit && S.admin) {
-    try { owner = await loadSamplesEditor(); } catch (e) { toast(T('Что-то пошло не так. Попробуйте ещё раз')); }
+    try { owner = await loadSamplesEditor(); } catch (e) { toast(T('Что-то пошло не так. Попробуй ещё раз')); }
     if (my !== token) return;
   }
   const openId = openSample;
@@ -265,7 +265,7 @@ function startPayment({ url, method }) {
   }
   payWait = before;
   openLink(url);
-  if (method === 'cryptobot') toast(T('Оплатите счёт в CryptoBot — попытки появятся здесь'));
+  if (method === 'cryptobot') toast(T('Оплати счёт в CryptoBot — попытки появятся здесь'));
 }
 
 // Back from the payment outside the page.
@@ -375,8 +375,8 @@ function unbusy() {
 
 function fail(e) {
   haptic.notify('error');
-  if (e instanceof api.NetError) toast(T('Нет связи. Результат сохранится — откройте игру снова'));
-  else toast(e instanceof api.ApiError && e.message && e.error === 'notice' ? e.message : T('Что-то пошло не так. Попробуйте ещё раз'));
+  if (e instanceof api.NetError) toast(T('Нет связи. Результат сохранится — открой игру снова'));
+  else toast(e instanceof api.ApiError && e.message && e.error === 'notice' ? e.message : T('Что-то пошло не так. Попробуй ещё раз'));
   unbusy();
 }
 
@@ -456,7 +456,7 @@ async function load() {
   try {
     applyState(await api.getState());
   } catch (e) {
-    setHtml(el, `<div class="retry"><div class="h1">${esc(T('Нет связи'))}</div><p class="sub">${esc(T('Не удалось загрузить игры. Проверьте интернет и попробуйте снова.'))}</p>`
+    setHtml(el, `<div class="retry"><div class="h1">${esc(T('Нет связи'))}</div><p class="sub">${esc(T('Не удалось загрузить игры. Проверь интернет и попробуй снова.'))}</p>`
       + `<button class="btn btn-primary" id="rt">${esc(T('Повторить'))}</button></div>`);
     $('#rt').onclick = load;
     return;

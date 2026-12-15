@@ -16,6 +16,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import seed_data
 from shop_bot.services.screens import compose
 from tests.unit.test_migrations import _migrate
+from tests.unit.ty_history import before
 
 BEFORE, REVISION = "u1screenmedia", "u2videomenu"
 MIGRATION = ALEMBIC_INI.parent / "alembic" / "versions" / "u2videomenu_video_menu.py"
@@ -153,15 +154,19 @@ def _buttons(db: Path, key: str) -> list[tuple]:
     )
 
 
-def _seeded(key: str) -> tuple[str, str, list[tuple]]:
+def _seeded(key: str, frozen: bool = False) -> tuple[str, str, list[tuple]]:
+    """The seed of `key`; `frozen`: in the words of the migrations before y4typograph."""
     spec = seed_data.SCREENS[key]
-    buttons = [(b["text"], b["action"], b["style"], b.get("icon")) for r in spec["rows"] for b in r]
-    return spec["title"], spec["text"], buttons
+    shown = before if frozen else str
+    buttons = [
+        (shown(b["text"]), b["action"], b["style"], b.get("icon")) for r in spec["rows"] for b in r
+    ]
+    return spec["title"], shown(spec["text"]), buttons
 
 
-def _seeded_then(key: str) -> tuple[str, str, list[tuple]]:
+def _seeded_then(key: str, frozen: bool = False) -> tuple[str, str, list[tuple]]:
     """The seed as it was at this migration: «🎞 Пробники» came later (v3samples adds it)."""
-    title, text, buttons = _seeded(key)
+    title, text, buttons = _seeded(key, frozen)
     return title, text, [b for b in buttons if b[1] != "sys:samples"]
 
 
@@ -174,10 +179,10 @@ def _in_db(db: Path, key: str) -> tuple[str, str, list[tuple]]:
 def test_the_migration_holds_the_seeded_values() -> None:
     module = _module()
     assert [module.CHOOSER[0], module.CHOOSER[1], list(module.CHOOSER[2])] == list(
-        _seeded_then("videos")
+        _seeded_then("videos", frozen=True)
     )
     assert [*module.PREMIUM_EMPTY[:2], list(module.PREMIUM_EMPTY[2])] == list(
-        _seeded("premium_empty")
+        _seeded("premium_empty", frozen=True)
     )
     assert module.REGULAR_TITLE == seed_data.SCREENS["videos_regular"]["title"]
     assert module.OLD_TITLE == seed_data.SCREENS["videos"]["title"]
@@ -211,7 +216,7 @@ async def test_the_owners_edits_move_with_the_screen(tmp_path: Path) -> None:
     ]
     chooser = _screen(db, "videos")
     assert chooser is not None and chooser[0] != 2 and chooser[4] == "{}"
-    assert _in_db(db, "videos") == _seeded_then("videos")
+    assert _in_db(db, "videos") == _seeded_then("videos", frozen=True)
 
 
 async def test_the_untouched_title_follows_and_the_owners_back_button_stays(tmp_path: Path) -> None:
@@ -273,7 +278,7 @@ async def test_a_database_without_the_old_screen_gets_the_chooser_and_loses_it_a
     db = await _factory_db(tmp_path, skip=("videos",))
     await asyncio.to_thread(_migrate, _url(db), REVISION)
     assert _screen(db, "videos_regular") is None  # the start-up seed makes it
-    assert _in_db(db, "videos") == _seeded_then("videos")
+    assert _in_db(db, "videos") == _seeded_then("videos", frozen=True)
     assert _screen(db, "premium_empty") is not None
     await asyncio.to_thread(command.downgrade, _config(db), "-1")
     assert _screen(db, "videos") is None and _screen(db, "premium_empty") is None

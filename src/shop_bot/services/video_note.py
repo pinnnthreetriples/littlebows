@@ -1,4 +1,4 @@
-"""What stands under a video the bot sends: «🎬 Ваше видео», and under a bought one the owner's
+"""What stands under a video the bot sends: «🎬 Твоё видео», and under a bought one the owner's
 screen `video_note` — a line that asks to write to the manager and the button that does it."""
 
 from dataclasses import dataclass, field
@@ -28,9 +28,9 @@ def is_bought(order: Order | None) -> bool:
 
 async def note(uow: Uow, user_id: int, bought: bool) -> Note:
     """The caption, its formatting and the buttons of a video sent to `user_id`. A won or gifted
-    video, and any video while the screen is missing, keeps the plain «🎬 Ваше видео»."""
+    video, and any video while the screen is missing, keeps the plain «🎬 Твоё видео»."""
     if not bought or await uow.screens.get(KEY) is None:
-        return Note(t("🎬 Ваше видео"))
+        return Note(t("🎬 Твоё видео"))
     user = await uow.users.get(user_id)
     with using(user.lang if user is not None and user.lang else BASE):
         shown = await compose(uow, KEY, no_media=True)

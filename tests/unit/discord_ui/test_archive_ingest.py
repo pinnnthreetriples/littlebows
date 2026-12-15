@@ -157,7 +157,7 @@ async def test_a_discord_buyer_is_never_sold_a_telegram_video(
         assert user is not None
         refused = await screen_for(uow, ("sys", "video_confirm", 1), user, CONFIG)
         assert isinstance(refused, Notice) and refused.text == t(
-            "Видео пока нет в наличии. Загляните позже."
+            "Видео пока нет в наличии. Загляни позже."
         )
 
 

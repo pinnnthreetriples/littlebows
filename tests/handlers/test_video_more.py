@@ -19,7 +19,7 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 LINKS = [f"https://mega.nz/file/v{n}#key" for n in range(1, 4)]
 CRYPTO = "💲 Оплатить CryptoBot"
 MORE = "🎬 Ещё 2 видео — 160⭐"
-REST = ["📂МОЙ АРХИВ📂", "🏠 В главное меню"]
+REST = ["📂 Мой архив", "🏠 В главное меню"]
 
 
 @pytest.fixture
@@ -52,7 +52,7 @@ async def _buy_one(client: Chatter, maker: async_sessionmaker, fake: FakeCryptoB
     await client.press(CRYPTO)
     fake.statuses["1"] = "paid"
     await client.press("🔄 Проверить оплату")
-    assert "Ваши видео" in client.text()
+    assert "Твои видео" in client.text()
 
 
 @respx.mock

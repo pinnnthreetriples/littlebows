@@ -9,6 +9,7 @@ from pathlib import Path
 from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.services.seed_data import SCREENS
 from tests.unit.test_migrations import _migrate
+from tests.unit.ty_history import before
 
 BEFORE = "b6e2c9a4d718"
 REVISION = "c3d8f1a5e692"
@@ -73,7 +74,7 @@ def test_the_migration_holds_the_seeded_menu() -> None:
     spec.loader.exec_module(module)
     seeded = [
         # t4supportsimple (later) turned the support key into screen:support
-        (r, p, b["text"], b["action"].replace("screen:support", "sys:support"), b["style"])
+        (r, p, before(b["text"]), b["action"].replace("screen:support", "sys:support"), b["style"])
         for r, row in enumerate(SCREENS["main"]["rows"])
         for p, b in enumerate(row)
     ]

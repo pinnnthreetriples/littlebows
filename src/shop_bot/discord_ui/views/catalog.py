@@ -157,7 +157,7 @@ async def _tries_line(ctx: Ctx) -> str:
 
 @dview("games", "play")
 async def games_view(ctx: Ctx) -> Reply:
-    """«🎡 Колесо фортуны» plays in Discord (views/wheel.py); «Играть» is a one-time login link to
+    """«🎡 Колесо удачи» plays in Discord (views/wheel.py); «Играть» is a one-time login link to
     the web app (webapp/discord_login.py). Without a playable game there is neither button and
     nothing to buy tries for; without the app's address the wheel still plays."""
     config = ctx.config

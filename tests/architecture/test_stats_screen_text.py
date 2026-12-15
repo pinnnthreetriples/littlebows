@@ -46,7 +46,7 @@ def play_lines(tz: ZoneInfo = TZ) -> list[str]:
     return [
         stats_games.play_line(PlayRow(who, AT, game, free, videos, tries, title), tz)
         for who, game, free, (videos, tries, title) in product(
-            WHOS, ["Колесо фортуны", None], [True, False], prizes
+            WHOS, ["Колесо удачи", None], [True, False], prizes
         )
     ]
 

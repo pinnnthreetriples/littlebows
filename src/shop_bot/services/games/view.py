@@ -60,7 +60,7 @@ RECENT_WINS = 20
 REPLAY_WINDOW = timedelta(minutes=10)
 # The shipped names of the games and of their pool: shown in the player's language; a name the
 # owner has changed is shown as he wrote it.
-DEFAULT_NAMES = (mark("Колесо фортуны"), mark("Кости"), mark("Сапёр"), mark("Призы"))
+DEFAULT_NAMES = (mark("Колесо удачи"), mark("Кости"), mark("Сапёр"), mark("Призы"))
 
 
 SETTINGS = (

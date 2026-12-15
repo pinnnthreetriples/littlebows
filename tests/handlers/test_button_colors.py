@@ -22,7 +22,7 @@ async def _open_archive(chatter: Chatter, sessionmaker, entries: int = 16) -> No
     await give_links(
         sessionmaker, chatter.user_id, [f"https://mega.nz/file/{n}#key" for n in range(entries)]
     )
-    await chatter.tap("📂МОЙ АРХИВ📂")
+    await chatter.tap("📂 Мой архив")
 
 
 async def test_screen_still_sent_when_telegram_rejects_icons(client: Chatter, sessionmaker) -> None:
