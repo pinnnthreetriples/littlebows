@@ -117,3 +117,23 @@ test("Telegram 6.4 whose setHeaderColor throws on a hex colour: the game still s
   const hex = (await tgCalls(page)).filter((c) => c[0] === "setHeaderColor" && /^#/.test(String(c[1])));
   expect(hex, "setHeaderColor with a hex colour on a client < 6.9").toEqual([]);
 });
+
+test("a slow start (the pictures take long): Telegram's ready() after ~3 s, «Загрузка…» with the step's code, then the home", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page);
+  // the first atlas answers only after 6 s
+  await page.route("**/assets/core/core*.webp", async (r) => {
+    await new Promise((done) => setTimeout(done, 6_000));
+    await r.continue();
+  });
+  const t0 = Date.now();
+  await openGame(page);
+  await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "ready"), { timeout: 5_000 }).toBe(true);
+  expect(Date.now() - t0, "ready() well before the pictures arrive").toBeLessThan(5_500);
+  const wait = page.locator(".dm-wait");
+  await expect(wait).toContainText("Загрузка…");
+  await expect(wait).toContainText("#pics");
+  await home(page);
+  await expect(wait).toHaveCount(0);
+  await expect(page.locator(".dm-down")).toHaveCount(0);
+});

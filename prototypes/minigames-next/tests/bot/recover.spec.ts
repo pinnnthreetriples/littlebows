@@ -18,6 +18,8 @@ async function brokenPiece(page: Page, pattern: string): Promise<number> {
   await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
   // the start-failure screen (the contract's "Deviations", item 2)
   await expect(downShown(page)).toContainText("Игра не загрузилась");
+  // a short code of where the start failed, for the player to read out (the step, the error's kind)
+  await expect(downShown(page)).toContainText(/#(gl|pics|home) \w+/);
   const firstLoad = asked.length;
   // the gold button reloads the game the way the bot opens it: /next/ + the same query and hash
   const reload = page.waitForRequest((r) => isEntry(r.url()), { timeout: 10_000 });
@@ -60,10 +62,13 @@ test("WebGL context lost and never restored: the page reloads via /next/ within 
  * 30 s it shows the «no connection» screen instead of reloading again. */
 async function failsTwice(page: Page, open: () => Promise<void>): Promise<void> {
   const reloads = entries(page);
+  // the page is on …/index.html already: wait for the NEW load of it, not for the URL (it matches before the reload)
+  const back = page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).pathname.endsWith("/index.html"), { timeout: 20_000 });
   await open();
   await expect.poll(() => reloads.length, { timeout: 10_000, message: "a reload via /next/" }).toBe(1);
   expect(new URL(reloads[0]).search).toBe(QUERY);
-  await page.waitForURL((u) => u.pathname.endsWith("/index.html"), { timeout: 10_000 });
+  await back;
+  await page.waitForLoadState("load");
   expect(new URL(page.url()).hash).toBe(HASH);
   await home(page);
   await open();

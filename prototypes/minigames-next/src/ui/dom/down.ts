@@ -22,24 +22,65 @@ const TEXT: Record<DownKind, [Key, Key | null]> = {
   said: ["down.boot", null],
 };
 
-interface Screen { root: HTMLElement; h: HTMLElement; p: HTMLElement; b: HTMLButtonElement; onRetry: () => void }
+interface Screen { root: HTMLElement; h: HTMLElement; p: HTMLElement; c: HTMLElement; b: HTMLButtonElement; onRetry: () => void }
 let screen: Screen | null = null;
+const LOOK = "display:grid;place-content:center;gap:16px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,var(--c-violet9),var(--c-violet14) 70%)";
+const TITLE = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);color:var(--c-gold5)";
+/** a short code of where the start is (or failed), small under the text: a player can read it out to us */
+const CODE = "margin:0;font:12px/1.3 ui-monospace,monospace;opacity:.6";
+
+// ---- the start's step: a slow start shows «Загрузка…» with it, a failed one shows it under «Игра не загрузилась» ----
+let step = "tg";
+let wait: { root: HTMLElement; c: HTMLElement } | null = null;
+/** The step the start is in now (also a performance mark `lb-<step>`). */
+export function bootStep(name: string): void {
+  step = name;
+  performance.mark(`lb-${name}`);
+  if (wait) wait.c.textContent = `#${step}`;
+}
+/** The code of a failure: the step, the error's kind and the start of its message (no addresses' query or hash). */
+function failCode(e: unknown): string {
+  const what = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  return `#${step} ${what.replace(/[?#]\S*/g, "").slice(0, 60)}`;
+}
+/** The start takes long: «Загрузка…» over the empty page instead of nothing, with the step's code. */
+export function bootSlow(): void {
+  if (wait || screen) return;
+  installDomStyles();
+  const root = el("section", "dm-screen dm-wait");
+  root.style.cssText = LOOK;
+  const h = el("h1", "", tk("net.loading"));
+  h.style.cssText = TITLE;
+  const c = el("p", "", `#${step}`);
+  c.style.cssText = CODE;
+  root.append(h, c);
+  ui().appendChild(root);
+  wait = { root, c };
+}
+/** The game is up (or a "down" screen takes over): the «Загрузка…» screen goes. */
+export function bootDone(): void {
+  wait?.root.remove();
+  wait = null;
+}
 /** what a fatal screen shows now: a later failure does not turn "switched off" into anything else */
 let fatalKind: DownKind | null = null;
 
 function build(): Screen {
   if (screen) return screen;
+  bootDone();
   installDomStyles();
   const root = el("section", "dm-screen dm-down");
-  root.style.cssText = "display:grid;place-content:center;gap:16px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,var(--c-violet9),var(--c-violet14) 70%)";
+  root.style.cssText = LOOK;
   const h = el("h1", "", tk("net.down"));
-  h.style.cssText = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);color:var(--c-gold5)";
+  h.style.cssText = TITLE;
   const p = el("p");
   p.style.cssText = "margin:0 auto;max-inline-size:300px;opacity:.85";
   const b = button(tk("net.retry"), "gold");
-  root.append(h, p, b);
+  const c = el("p");
+  c.style.cssText = CODE;
+  root.append(h, p, b, c);
   ui().appendChild(root);
-  const s: Screen = { root, h, p, b, onRetry: () => {} };
+  const s: Screen = { root, h, p, c, b, onRetry: () => {} };
   b.addEventListener("click", () => s.onRetry());
   screen = s;
   // the page may still be behind Telegram's loader (it gives way only once the game is up)
@@ -52,6 +93,8 @@ function show(s: Screen, kind: DownKind, e?: unknown): void {
   s.h.textContent = tk(title);
   s.p.textContent = kind === "said" && e instanceof ApiError ? e.message : text ? tk(text) : "";
   s.p.hidden = !s.p.textContent;
+  s.c.textContent = kind === "boot" && e !== undefined ? failCode(e) : "";
+  s.c.hidden = !s.c.textContent;
   // retrying does not help a game switched off or a sign-in that is too old
   s.b.style.display = kind === "off" || kind === "auth" ? "none" : "";
 }

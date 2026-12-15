@@ -25,7 +25,8 @@ export const shellLook = {
     barH: { small: 56, regular: 64 },
     bottomH: { small: 72, regular: 96 },
   },
-  down: { retryMs: 5000 },
+  /** slowStartMs: Telegram's loader and an empty page never last longer; then «Загрузка…» with the start's step */
+  down: { retryMs: 5000, slowStartMs: 3000 },
   sheet: {
     /** the close ends by itself if no transitionend arrives */
     closeFallbackMs: 400,
