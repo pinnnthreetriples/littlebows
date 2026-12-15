@@ -1,6 +1,6 @@
 // The first-visit tutorial (ui/intro): the dim with a lit window, the welcome window, the hint card and the stars over the
 // welcome. Every value of its look and motion lives here; the code in ui/intro only reads it.
-import { cta, ease, grid, time } from "../tokens";
+import { cta, ease, time } from "../tokens";
 
 export const introLook = {
   /** seconds after the home's entrance before the tutorial opens */
@@ -17,18 +17,20 @@ export const introLook = {
   },
   /** the hint card beside the lit window: the welcome of a step */
   card: {
-    maxW: 320, minScale: 0.8,
-    padX: 20, padTop: 18, padBottom: 14, border: 20,
+    maxW: 320, minScale: 0.77,
+    /** how near the screen's top and bottom a card may come */
+    edge: 8,
+    padX: 20, padTop: 14, padBottom: 10, border: 20,
     /** words → button, button → bottom edge */
-    gap: 10,
+    gap: 8,
     /** the words: size, line height, the gap of a space as a share of the size; colours */
-    text: { size: 15, line: 21, space: 0.3, color: "violet1", gold: "gold6", shadow: "ink5" },
+    text: { size: 15, line: 19, space: 0.3, color: "violet1", gold: "gold6", shadow: "ink5" },
     /** its button (the lamp button's «main» size, the same everywhere) */
-    button: { ...cta.main, sw: 3.5, depth: 3 },
+    button: { w: 180, size: 21, fit: 0.74, sw: 3.5, depth: 3 },
     /** the tail pointing at the window: width, height, colour, how far it starts inside the card's rim */
     tail: { w: 22, h: 12, color: "gold6", up: 4, margin: 40 },
     /** the space between the window and the card */
-    away: 18,
+    away: 10,
     /** a card fits the room beside the window when this much of a margin is left (share of the screen's margin) */
     fit: 1,
     in: { rise: 14, duration: time.long2, ease: ease.pop },
@@ -42,12 +44,14 @@ export const introLook = {
     padX: 22, padTop: 20, padB: 18,
     stars: { h: 92, overlap: 20 },
     ribbon: { k: 1, panelDrop: 70, below: 8 },
-    big: { size: 27, sw: 4, depth: 3, line: 31, gap: 8, track: 0 },
+    big: { size: 24, sw: 4, depth: 3, line: 28, gap: 8, track: 0 },
     body: { size: 15, line: 21, gap: 12, space: 0.3, color: "violet1", shadow: "ink5" },
     button: { ...cta.main, sw: 3.5, depth: 3, gap: 12 },
     link: { size: 14, gap: 4, color: "violet2", shadow: "ink5", underline: 1, underlineDy: 9, hit: { w: 160, h: 48 } },
     minScale: 0.8,
-    in: { from: 0.86, duration: time.long3, ease: ease.pop, delay: time.short4 },
+    /** a main word (the greeting, the big line, the buttons) is never under this on the screen; passes of the ribbon's fit */
+    mainPx: 16.5, fitPasses: 3,
+    in: { from: 0.86, to: 1, duration: time.long3, ease: ease.pop, delay: time.short4 },
   },
   /** the stars over the welcome: each is one of the game's own star pictures, sways, breathes and twinkles. x, y from the
    *  middle of the cluster's bottom edge (px); `size` the picture's width (never over its art's `max`); `sway` degrees

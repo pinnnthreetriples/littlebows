@@ -45,8 +45,14 @@ export class Card extends Container {
     this.button.position.set(w / 2, C.padTop + text.h + C.gap + this.button.h / 2);
   }
 
+  /** the panel's box on the screen (without the tail, which points into the window on purpose) */
+  panelBox(): Rect | null {
+    const b = this.frame?.getBounds();
+    return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : null;
+  }
+
   /** Puts the card beside `spot` on a `W` × `H` screen between `top` and `bottom`, with `m` of margin at the sides. */
-  place(spot: Rect, W: number, H: number, top: number, bottom: number, m: number): void {
+  place(spot: Rect, W: number, top: number, bottom: number, m: number): void {
     this.build(Math.min(C.maxW, W - m * 2));
     const { cw, ch } = this;
     const room: Record<Side, number> = {

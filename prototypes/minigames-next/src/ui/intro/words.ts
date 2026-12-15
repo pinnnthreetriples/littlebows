@@ -35,8 +35,10 @@ export function wordsOf(src: string): Piece[][] {
   return words;
 }
 
+type Run = { pieces: Label[]; w: number };
+
 export class Words extends Container {
-  private words: { pieces: Label[]; w: number }[] = [];
+  private words: Run[] = [];
   private rtl: boolean;
   constructor(text: string, private look: WordsLook) {
     super({ label: "words" });
@@ -54,8 +56,8 @@ export class Words extends Container {
    *  Returns the block's width and height. */
   layout(maxW: number): { w: number; h: number } {
     const L = this.look, gap = L.size * L.space;
-    const lines: { words: typeof this.words; w: number }[] = [];
-    let cur = { words: [] as typeof this.words, w: 0 };
+    const lines: { words: Run[]; w: number }[] = [];
+    let cur = { words: [] as Run[], w: 0 };
     for (const w of this.words) {
       const next = cur.words.length ? cur.w + gap + w.w : w.w;
       if (cur.words.length && next > maxW) {

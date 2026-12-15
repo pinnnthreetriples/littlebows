@@ -15,6 +15,8 @@ export interface TgOptions {
   authAge?: number;
   /** setHeaderColor throws on a hex colour, as Telegram clients before 6.9 do (only keys like "bg_color" pass) */
   throwOnHexHeader?: boolean;
+  /** leave the first-visit tutorial's «done» flag unset (a newcomer); every other test opens the game as someone who saw it */
+  intro?: boolean;
 }
 
 /** The query and hash the page is opened with: every move to /next/ or the old app must keep both. */
@@ -23,8 +25,13 @@ export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
 export const INVOICE_URL = "https://t.me/$bottest-invoice";
 
 /** Runs in the page before any of its scripts. Serialised by Playwright: no outer names. */
-function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean }): void {
+function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; intro: boolean }): void {
   const w = window as unknown as Record<string, unknown>;
+  if (!o.intro && !sessionStorage.getItem("lbTestSeen")) {
+    // once per tab: a test that reloads keeps what the page itself stored
+    sessionStorage.setItem("lbTestSeen", "1");
+    localStorage.setItem("lbIntro.done", "1");
+  }
   const calls: unknown[][] = [];
   w.__tgCalls = calls;
   (globalThis as Record<string, unknown>).__lbProbe = true;
@@ -91,7 +98,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
-  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader });
+  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro });
   // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 }

@@ -18,7 +18,6 @@ const V = introLook.welcome;
 const RB = uiLook.ribbon;
 /** the ribbon's band on its own box: where its middle and its bottom edge are */
 const BAND_H = (RB.band.w * RB.band.texH) / RB.band.texW;
-const BAND_MID = RB.band.pad + BAND_H / 2;
 const BAND_END = RB.band.pad + BAND_H;
 /** the whole ribbon box's width (band, margins and the tails' reach) */
 const RIBBON_W = RB.band.x * 2 + RB.band.w;
@@ -37,7 +36,8 @@ export class Welcome extends Container {
   private bigLines: Sticker[] = [];
   /** everything laid out at scale 1 sits in here; the window scales and centres it */
   private comp = new Container({ label: "welcomeComp" });
-  private lastKey = "";
+  private panelW = 0;
+  private bottom = 0;
 
   constructor(private text: WelcomeText, onGo: () => void, onSkip: () => void) {
     super({ label: "welcome" });
@@ -54,17 +54,18 @@ export class Welcome extends Container {
   fit(W: number, top: number, bottom: number, m: number): void {
     const availW = W - m * 2, availH = bottom - top;
     const wide = availW > availH * V.wide;
-    const key = `${wide}|${availW}`;
     const comp = this.comp;
-    if (key !== this.lastKey) {
-      this.lastKey = key;
-      this.compose(wide);
+    // the ribbon's greeting is a main word: it never shows under `mainPx` on the screen, so the ribbon grows past its share
+    // when the window shrinks it (a narrow screen crops its cloth, never its words)
+    let rk: number = V.ribbon.k, s = 1;
+    for (let i = 0; i < V.fitPasses; i++) {
+      this.compose(wide, rk);
+      s = Math.max(V.minScale, Math.min(1, availW / this.panelW, availH / this.bottom));
+      rk = Math.max(V.ribbon.k, V.mainPx / (this.ribbon.title.style.size * s));
     }
-    const b = comp.getLocalBounds();
-    const s = Math.max(V.minScale, Math.min(1, availW / b.width, availH / b.height));
     comp.scale.set(s);
-    // the composition's middle (its own box) lands on the middle of the free room
-    comp.position.set(W / 2 - (b.x + b.width / 2) * s, top + (availH - b.height * s) / 2 - b.y * s);
+    // the composition is symmetric about x = 0 and runs from y = 0 to its bottom edge: its middle lands on the free room's
+    comp.position.set(W / 2, top + (availH - this.bottom * s) / 2);
   }
 
   /** the one line of the big words, broken into lines of at most `w` */
@@ -82,7 +83,7 @@ export class Welcome extends Container {
     return out;
   }
 
-  private compose(wide: boolean): void {
+  private compose(wide: boolean, rk: number): void {
     const comp = this.comp;
     comp.removeChildren();
     for (const l of this.bigLines) l.destroy({ children: true });
@@ -91,7 +92,7 @@ export class Welcome extends Container {
     const innerW = colW - V.padX * 2;
     const xL = wide ? -(V.colW + V.colGap) / 2 : 0, xR = wide ? (V.colW + V.colGap) / 2 : 0;
     const panelW = wide ? V.colW * 2 + V.colGap : V.panelW;
-    const rk = V.ribbon.k;
+    this.panelW = panelW;
     const ribbonTop = V.stars.h - V.stars.overlap;
     const panelTop = ribbonTop + V.ribbon.panelDrop * rk;
     // left (or the only) column: stars, ribbon, the big words
@@ -120,6 +121,7 @@ export class Welcome extends Container {
     this.linkLine.clear().moveTo(-lw / 2, V.link.underlineDy).lineTo(lw / 2, V.link.underlineDy).stroke({ width: V.link.underline, color: palette[V.link.color] });
     const rightEnd = ly + V.link.size / 2 + V.link.underlineDy;
     const bottom = Math.max(wide ? leftEnd : 0, rightEnd) + V.padB;
+    this.bottom = bottom;
     this.frame?.destroy({ children: true });
     this.frame = panel(panelW, bottom - panelTop);
     this.frame.position.set(-panelW / 2, panelTop);

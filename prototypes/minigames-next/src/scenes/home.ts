@@ -465,6 +465,7 @@ class Home implements Scene {
     this.loops.push(shine(this.ribbon.title, { ...H.shine.ribbon }));
     // the free-try ticket stuck on the rim
     const body = pic("tk_body", H.badge.bodyW);
+    this.badgeBody = body;
     const bandS = new Sprite(sheenTex());
     bandS.anchor.set(0.5);
     bandS.blendMode = "add";
@@ -514,6 +515,8 @@ class Home implements Scene {
     this.dome.on("pointerdown", () => this.wheel.press());
   }
   private badgeInner = new Container();
+  /** the ticket's picture (the tutorial lights it, not the sheen band around it) */
+  private badgeBody!: Sprite;
   private badgeTag = new Container({ label: "badgeTag" });
   private badgeTagBg = jelly(H.badge.tag.minW, H.badge.tag.h, "green");
   private badgeTagText!: Sticker;
@@ -1361,7 +1364,8 @@ class Home implements Scene {
 
   /** the wheel's rim and its ticket on the screen now (the wheel springs, the ticket hops, the page may be scrolled) */
   private wheelSpot(padRim: number, padTicket: number): Spot {
-    const c = this.wheel.root.getGlobalPosition(), b = this.badge.getBounds();
+    const c = this.wheel.root.getGlobalPosition(), a = this.badgeBody.getBounds(), g = this.badgeTag.getBounds();
+    const x = Math.min(a.x, g.x), y = Math.min(a.y, g.y), b = { x, y, width: Math.max(a.x + a.width, g.x + g.width) - x, height: Math.max(a.y + a.height, g.y + g.height) - y };
     return [ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim), box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
   }
 

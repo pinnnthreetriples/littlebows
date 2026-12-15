@@ -20,7 +20,7 @@ export class Stars extends Container {
   private glints: Glint[] = [];
   private glow = new Sprite();
   private burst = new Emitter(true);
-  private next = S.burst.every;
+  private next: number = S.burst.every;
   /** 0..1: how far the stars are in (the entrance) */
   private k = 0;
 

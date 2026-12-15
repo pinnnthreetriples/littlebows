@@ -8,6 +8,7 @@ import { Container, Rectangle } from "pixi.js";
 import { app } from "../../core/app";
 import { onFrame } from "../../core/loop";
 import { popOverlay, pushOverlay } from "../../core/nav";
+import { probeHook } from "../../core/probe";
 import { haptic } from "../../core/telegram";
 import { layout, onLayout } from "../../core/viewport";
 import { introLook } from "../../design/parts/intro";
@@ -73,10 +74,15 @@ export class Intro {
     this.fit();
     this.stops.push(onFrame(this.frame), onLayout(() => this.fit()));
     this.step = 1;
+    // what the checks read: the step, the lit window's box, the card's box (screen px)
+    probeHook("intro", () => {
+      const spot = this.spot?.() ?? null, c = this.card?.panelBox();
+      return { step: this.step, win: this.v.win, spot: spot && around(spot), card: c, shapes: spot };
+    });
     const W = I.welcome.in;
     this.tl = gsap.timeline();
     this.tl.to(this.v, { dim: 1, duration: I.dim.fade }, 0);
-    this.tl.fromTo(this.welcome.scale, { x: W.from, y: W.from }, { x: 1, y: 1, duration: W.duration, ease: W.ease }, W.delay);
+    this.tl.fromTo(this.welcome.scale, { x: W.from, y: W.from }, { x: W.to, y: W.to, duration: W.duration, ease: W.ease }, W.delay);
     this.tl.to(this.welcome, { alpha: 1, duration: W.duration }, W.delay);
     this.tl.call(() => this.welcome.stars.enter(), [], W.delay);
   }
@@ -108,7 +114,7 @@ export class Intro {
       if (key !== this.placed) {
         this.placed = key;
         const l = layout();
-        card.place(b, l.width, l.height, l.safe.top + l.margin, l.height - l.safe.bottom - l.margin, l.margin);
+        card.place(b, l.width, l.safe.top + I.card.edge, l.height - l.safe.bottom - I.card.edge, l.margin);
       }
     }
   };
@@ -189,6 +195,7 @@ export class Intro {
     this.ended = true;
     for (const s of this.stops) s();
     this.stops = [];
+    probeHook("intro", null);
     this.tl?.kill();
     gsap.killTweensOf([this.root, this.v, this.welcome, this.welcome.scale]);
     this.lit.dispose();
