@@ -21,7 +21,7 @@ from tests.unit.pings_fakes import bot as bot
 from tests.unit.pings_fakes import clock as clock
 from tests.unit.pings_fakes import config as config
 
-DISCOUNT = "Аня, дарю тебе личную скидку 50% на первую покупку видео. Она действует сутки."
+DISCOUNT = "Аня, дарю тебе личную скидку 50% на одну покупку обычных видео. Она действует сутки."
 
 
 async def _prize_order(uow: Uow) -> None:

@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Select, delete, func, select, update
+from sqlalchemy import ColumnElement, Select, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
@@ -213,6 +213,15 @@ class GameRepo:
         """Decks nobody answered: held at `before` or earlier and still without a choice."""
         stmt = select(GamePlay).where(GamePlay.deck_sold.is_(None), GamePlay.held_at <= before)
         return list(await self.session.scalars(stmt.order_by(GamePlay.id).limit(limit)))
+
+    async def wins(self, user_id: int, before: int | None, limit: int) -> list[GamePlay]:
+        """The player's plays that won videos, tries or a discount, older than the play `before`
+        (None: all of them), newest first."""
+        won = or_(GamePlay.videos_count > 0, GamePlay.tries_count > 0, GamePlay.discount_pct > 0)
+        stmt = select(GamePlay).where(GamePlay.user_id == user_id, won)
+        if before is not None:
+            stmt = stmt.where(GamePlay.id < before)
+        return list(await self.session.scalars(stmt.order_by(GamePlay.id.desc()).limit(limit)))
 
     async def recent_wins(self, limit: int) -> list[tuple[str, int]]:
         """(first name, videos won) of the latest plays that won something, newest first."""

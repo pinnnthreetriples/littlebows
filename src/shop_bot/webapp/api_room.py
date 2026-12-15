@@ -1,5 +1,6 @@
 """The JSON API of the secret room and the star wallet (the games' deck of won videos, keys, the
-star wheel, topping up). The contract is in services/games/deck.py, room.py and wallet.py."""
+star wheel, topping up, the history). The contract is in services/games/deck.py, room.py,
+wallet.py and history.py."""
 
 import asyncio
 import logging
@@ -11,8 +12,9 @@ from shop_bot.services.checkout import open_invoice
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import new_game
 from shop_bot.services.games.deck import choose, deliver
+from shop_bot.services.games.history import history_json, parse_cursor
 from shop_bot.services.games.room import NoKeys, spin
-from shop_bot.services.games.wallet import KEY, history_json
+from shop_bot.services.games.wallet import KEY
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
@@ -22,7 +24,6 @@ from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, STARS, TASKS, UOW
 
 logger = logging.getLogger(__name__)
 TOP_UP_IN_TELEGRAM = mark("Пополнить звёзды можно только в Telegram.")
-ID_DIGITS = 18  # a ledger row's id fits SQLite's 64-bit integer: a longer `before` is no id
 
 
 async def _open(request: web.Request) -> None:
@@ -89,13 +90,11 @@ async def post_topup(request: web.Request) -> web.Response:
 
 
 async def get_history(request: web.Request) -> web.Response:
+    """A page of the player's history (services/games/history.py); `before` is the `next` of
+    the page before, as it came."""
     await _open(request)
-    raw = request.query.get("before")
-    if raw is not None and not (raw.isdecimal() and len(raw) <= ID_DIGITS):
-        raise Notice(t(BAD_REQUEST))
-    page: dict[str, Any] = await history_json(
-        request[UOW], request[USER_ID], int(raw) if raw else None
-    )
+    before = parse_cursor(request.query.get("before"), BAD_REQUEST)
+    page: dict[str, Any] = await history_json(request[UOW], request[USER_ID], before)
     return web.json_response(page)
 
 
