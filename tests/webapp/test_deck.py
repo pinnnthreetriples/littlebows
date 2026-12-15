@@ -61,7 +61,11 @@ async def test_a_play_without_deck_is_what_it_was(
 ) -> None:
     game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),))
     body = await (await play(web, game_id, tier_id)).json()
-    assert set(body) == OLD_KEYS | {"stars_balance", "sector"}  # no `held`, no `cards`
+    assert set(body) == OLD_KEYS | {
+        "stars_balance",
+        "sector",
+        "price_stars",
+    }  # no `held`, no `cards`
     [text] = await sent(web, bot)
     assert len(set(LINKS) & set(text.splitlines())) == 2
 
@@ -71,7 +75,10 @@ async def test_deck_true_on_a_prize_without_videos_holds_nothing(
 ) -> None:
     game_id, tier_id = await open_game(sessionmaker, prizes=((0, 10**9), (1, 1)))
     body = await (await play(web, game_id, tier_id, deck=True)).json()
-    assert set(body) == OLD_KEYS | {"stars_balance", "sector"} and body["order_id"] is None
+    assert (
+        set(body) == OLD_KEYS | {"stars_balance", "sector", "price_stars"}
+        and body["order_id"] is None
+    )
 
 
 async def test_a_deck_is_held_and_the_page_cannot_release_it(
