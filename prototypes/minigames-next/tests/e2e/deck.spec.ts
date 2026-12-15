@@ -186,13 +186,13 @@ const tap = async (page: Page, re: RegExp) => {
 };
 const has = (page: Page, re: RegExp) => texts(page).then((all) => all.some((x) => re.test(x.text.replace(/\s+/g, " "))));
 /** the deck of `n` cards (room found, three or four cards come as a fan: no chest to wait for) at a window size */
-async function deckAt(page: Page, w: number, h: number, n: number, extra = "secret"): Promise<void> {
+async function deckAt(page: Page, w: number, h: number, n: number, extra = "secret", openWord = "ОТКРЫТЬ"): Promise<void> {
   await page.setViewportSize({ width: w, height: h });
   await open(page, `q=high&keys=0&show=4&cards=${n}&${extra}`);
-  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ"), null, { timeout: 30_000 });
+  await page.waitForFunction((o) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === o), openWord, { timeout: 30_000 });
   await page.waitForTimeout(1500);
-  await tap(page, /^ОТКРЫТЬ$/);
-  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*\d+$/.test(t.text)), null, { timeout: 30_000 });
+  await tap(page, new RegExp(`^${openWord}$`));
+  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^\p{Nd}+\s*\/\s*\p{Nd}+$/u.test(t.text)), null, { timeout: 30_000 });
   await page.waitForTimeout(2500);
 }
 
@@ -243,13 +243,14 @@ for (const [w, h] of SIZES)
     const s = (await hook<SummaryHook>(page, "summary"))!;
     const all = await texts(page);
     const buttons = all.filter((x) => /^(К КОЛЕСУ|В КОМНАТУ)$/.test(x.text)).map((x): [string, Rect] => [x.text, box(x)]);
-    const key = s.medals.find((m) => m.name === "nt_key")!, video = s.medals.find((m) => m.name === "ic_video")!;
+    const key = s.medals.find((m) => m.name === "nt_key")!;
     expect(key, "the key's medal").toBeTruthy();
+    // everything sold, nothing kept: no «0 videos» medal, the key's medal stands alone
+    expect(s.medals.map((m) => m.name)).toEqual(["nt_key"]);
     // the key itself (the nest's key, risen into its medal) stands clear of the ribbon, the other medal, the line and the buttons
-    for (const [name, r] of [["ribbon", s.ribbon], ["videos' medal", video.ring], ["line", s.note], ...buttons] as [string, Rect][]) expect(meet(key.icon, r, 2), `the key and the ${name}`).toBe(false);
+    for (const [name, r] of [["ribbon", s.ribbon], ["line", s.note], ...buttons] as [string, Rect][]) expect(meet(key.icon, r, 2), `the key and the ${name}`).toBe(false);
     // the medals stand clear of each other, the line and the buttons
-    for (const [name, r] of [["videos' medal", video.ring], ["line", s.note], ...buttons] as [string, Rect][]) expect(meet(key.ring, r, 2), `the key medal and the ${name}`).toBe(false);
-    for (const [name, r] of [["line", s.note], ...buttons] as [string, Rect][]) expect(meet(video.ring, r, 2), `the videos' medal and the ${name}`).toBe(false);
+    for (const [name, r] of [["line", s.note], ...buttons] as [string, Rect][]) expect(meet(key.ring, r, 2), `the key medal and the ${name}`).toBe(false);
     expect(s.flying).toBe(0);
     expect(await strays(page)).toBe(0);
     // the number of keys is told once, by the medal (+3), not again by a counter left on the stage
@@ -280,3 +281,19 @@ test("before the room is found the nest holds a surprise: a star flies, the numb
   await page.waitForTimeout(4500);
   expect(await has(page, /^\?$/)).toBe(true);
 });
+
+// the nest's hint: plain words, at least 12 px at every window size, never squeezed, wholly inside the capsule (ru, de, ar)
+for (const [lang, word] of [["ru", "ОТКРЫТЬ"], ["de", "ÖFFNEN"], ["ar", "افتح"]] as const)
+  for (const [w, h] of SIZES)
+    test(`${lang} ${w}×${h}: the nest's hint reads (12 px and up, not squeezed, inside its capsule)`, async ({ page }) => {
+      await deckAt(page, w, h, 3, `secret&lang=${lang}`, word);
+      const nest = (await hook<DeckHook>(page, "deck"))!.nest;
+      const lines = (await texts(page)).filter((t) => t.y >= nest.y - 1 && t.y + t.h <= nest.y + nest.h + 1 && t.x >= nest.x - 1 && t.x < nest.x + nest.w);
+      expect(lines.length, "the hint's two lines").toBe(2);
+      for (const t of lines) {
+        expect(t.px, t.text).toBeGreaterThanOrEqual(12);
+        expect(t.squeeze, t.text).toBe(1);
+        expect(t.x, t.text).toBeGreaterThanOrEqual(nest.x);
+        expect(t.x + t.w, t.text).toBeLessThanOrEqual(nest.x + nest.w);
+      }
+    });

@@ -83,9 +83,11 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     // the keys' medal (a sale): the key (or the star) rises out of the nest into it, the nest leaves; no sale: the nest
     // just leaves and the videos' medal stands alone in the middle
     const nest = deck.nest, art = nest.art, keyIcon = art === "nt_key" ? L.medal.key : L.medal.star;
+    // two medals side by side; a lone one (no sale, or nothing kept) stands in the middle
+    const keySide = nKept ? -1 : 0;
     let flyer: Sprite | undefined;
     if (nSold) {
-      const from = nest.socketAt(root), to = { x: cx - L.medal.dx * s, y: F.y + L.medal.dy * s }, F2 = M.fly, p = { t: 0 };
+      const from = nest.socketAt(root), to = { x: cx + keySide * L.medal.dx * s, y: F.y + L.medal.dy * s }, F2 = M.fly, p = { t: 0 };
       flyer = pic(art, nest.keyWidth);
       flyer.label = "flyKey";
       flyer.position.copyFrom(from);
@@ -104,9 +106,9 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     }
     nest.dismiss(!!nSold);
     const keyLine = deck.found ? tk("deck.sumKeys", { n: nSold }) : tk("deck.surpriseYours");
-    const keyMedal = nSold ? medal(-1, art, keyIcon, `+${nSold}`, keyLine, A.keys, flyer) : null;
+    const keyMedal = nSold ? medal(keySide, art, keyIcon, `+${nSold}`, keyLine, A.keys, flyer) : null;
     if (keyMedal) board.addChild(keyMedal);
-    board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), tk("deck.sumVideos", { n: nKept }), A.videos));
+    if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), tk("deck.sumVideos", { n: nKept }), A.videos));
     // what comes next, above the way on
     const noteText = !nSold ? tk("deck.sumChat") : deck.found ? tk("deck.sumRoom") : tk("deck.sumSurprise");
     const note = label(noteText, "caption", "white", { align: "center", shadow: "ink5", wrap: Math.min(L.note.w, env.w - 2 * L.note.side) });
@@ -199,7 +201,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       probeHook("summary", null);
       tl.kill();
       // `from`: where the first key is born if this is the way into a room the player has not seen (the keys' medal)
-      const p = root.toGlobal({ x: cx - L.medal.dx * s, y: F.y + L.medal.dy * s });
+      const p = root.toGlobal({ x: cx + keySide * L.medal.dx * s, y: F.y + L.medal.dy * s });
       resolve({ kept: nKept, sold: nSold, keys: nSold, room, from: { x: p.x, y: p.y } });
     }
   });

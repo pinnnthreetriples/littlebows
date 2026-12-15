@@ -1,12 +1,12 @@
 // node tools/polish/deck-shots.mjs <prefix> <query> <WxH> <steps> [port]
-// Film of the deck (demo) into docs/review/polish/06-deck-keys/: steps = comma list of  s (sell by the button)  g (keep)
+// Film of the deck (demo) into trash/polish-06-deck-keys/ (drafts; sheets go to docs via deck-sheet.mjs): steps = comma list of  s (sell by the button)  g (keep)
 // f=<ms> (frames every ~ms for the next step)  w=<ms> (wait).  Example: s,s,g  ->  one snap after each plus a film of the sale.
 import { chromium } from "@playwright/test";
 import path from "node:path";
 import { GL_ARGS } from "../gl.mjs";
 const [prefix = "x", query = "cards=3", size = "390x844", steps = "s", port = "5188"] = process.argv.slice(2);
 const [W, H] = size.split("x").map(Number);
-const out = path.resolve(import.meta.dirname, "..", "..", "docs", "review", "polish", "06-deck-keys");
+const out = path.resolve(import.meta.dirname, "..", "..", "trash", "polish-06-deck-keys");
 const b = await chromium.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", args: GL_ARGS });
 const page = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })).newPage();
 const errs = [];

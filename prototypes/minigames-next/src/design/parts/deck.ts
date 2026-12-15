@@ -63,11 +63,14 @@ export const deckLook = {
      *  its left, then the number (`pad`: left, between, right; `rHint` right of the hint's words); before the first sale the same capsule is wider and
      *  carries the hint's two lines instead of the number. Its hint lines are the old bubble's (uiLook.bubble). */
     nest: {
-      bottom: 203, h: 52, side: 8,
-      pad: { l: 4, gap: 6, r: 16, rHint: 26 },
+      bottom: 197, h: 40, side: 8,
+      pad: { l: 4, gap: 6, r: 14 },
+      /** the hint's words (the text face, no outline, `size` px at every window size): white and bold, then light lilac;
+       *  the capsule grows to their lines (`gap` between, `padY` above and below, `padL` before the socket, `padR` after) */
+      hint: { size: 13, gap: 2, padY: 13, padL: 12, padR: 26, c1: "white", c2: "violet2" },
       /** the socket: its width, the rim, the dark hole and the rim's colours, the key's width inside it (a star: its own),
        *  the empty key's tint and alpha, the glow behind a key, the flash and the ring when a key arrives */
-      socket: { d: 42, rim: 2.5, inner: 2, hole: "violet12", holeAlpha: 1, rimColor: "gold8", innerColor: "ink5", key: 34, star: 26, keyRot: -40, ghost: "ink6", ghostAlpha: 0.8, glow: { w: 60, alpha: 0.55, tint: "gold5" }, flash: { w: 90, tint: "gold3" }, ring: { w: 80 } },
+      socket: { d: 34, rim: 2.5, inner: 2, hole: "violet12", holeAlpha: 1, rimColor: "gold8", innerColor: "ink5", key: 26, star: 20, keyRot: -40, ghost: "ink6", ghostAlpha: 0.8, glow: { w: 48, alpha: 0.55, tint: "gold5" }, flash: { w: 76, tint: "gold3" }, ring: { w: 64 } },
       /** the number: the room it keeps (the digits grow), the letters, its look while the nest is empty */
       num: { minW: 14, size: 20, sw: 3, depth: 2, empty: 0.55 },
     },

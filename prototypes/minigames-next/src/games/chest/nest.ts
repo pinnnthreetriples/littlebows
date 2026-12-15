@@ -9,14 +9,13 @@ import gsap from "gsap";
 import { Container, Graphics, Sprite, type Point } from "pixi.js";
 import { ease, palette, time } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
-import { uiLook } from "../../design/parts/ui";
 import { D2R } from "../../fx/curves";
 import { glow, ring } from "../../fx/textures";
 import { capsule, type Frame } from "../../ui/pixi/frames";
-import { pic } from "../../ui/pixi/kit";
-import { Sticker } from "../../ui/pixi/sticker";
+import { label, pic, type Label } from "../../ui/pixi/kit";
+import { isRtlText, Sticker } from "../../ui/pixi/sticker";
 
-const N = deckLook.layout.nest, S = N.socket, P = N.pad, M = deckLook.motion.nest, U = deckLook.motion.unit, B = uiLook.bubble;
+const N = deckLook.layout.nest, S = N.socket, P = N.pad, M = deckLook.motion.nest, U = deckLook.motion.unit, H = N.hint;
 
 /** what flies and lights: the key, or (before the room is found) the surprise's star */
 export type NestArt = "nt_key" | "fx_star";
@@ -34,13 +33,15 @@ export class KeyNest extends Container {
   private flashSp: Sprite;
   private ringSp: Sprite;
   private num: Sticker;
-  private l1: Sticker | null = null;
-  private l2: Sticker | null = null;
-  /** the capsule's width now (tweened) */
-  private wo = { w: 0 };
+  private l1: Label | null = null;
+  private l2: Label | null = null;
+  private area = 0;
+  /** the capsule's size now (tweened) */
+  private wo = { w: 0, h: 0 };
   private hinting: boolean;
   private compactW = 0;
   private hintW = 0;
+  private hintH = 0;
   private wait: gsap.core.Tween | null = null;
   private k = { gold: 1, flash: 1, ring: 1 };
 
@@ -83,16 +84,19 @@ export class KeyNest extends Container {
     this.num = new Sticker({ text: "0", style: "gold", tone: { size: N.num.size, sw: N.num.sw, depth: N.num.depth }, letters: false });
     this.addChild(this.cap, this.socket, this.num);
     if (hint) {
-      const fit = maxW - (P.l + S.d + P.gap + P.rHint);
-      this.l1 = new Sticker({ text: hint.l1, style: "btnViolet", tone: { size: B.l1.size, sw: B.l1.sw, depth: B.l1.depth, track: B.l1.track }, fit, letters: false, anchor: 0 });
-      this.l2 = new Sticker({ text: hint.l2, style: "gold", tone: { size: B.l2.size, sw: B.l2.sw, depth: B.l2.depth, track: B.l2.track }, fit, letters: false, anchor: 0 });
+      // plain words of the text face, no outline: wrapped at the room the capsule has (never squeezed, never smaller)
+      this.area = maxW - (H.padL + S.d + P.gap + H.padR);
+      const mk = (text: string, role: "bodyStrong" | "body", color: "white" | "violet2") => label(text, role, color, { size: H.size, wrap: this.area, align: isRtlText(text) ? "right" : "left" });
+      this.l1 = mk(hint.l1, "bodyStrong", H.c1);
+      this.l2 = mk(hint.l2, "body", H.c2);
       this.addChild(this.l1, this.l2);
     }
     this.lit(count > 0);
     this.num.text = this.shown();
     this.measure();
     this.wo.w = this.hinting ? this.hintW : this.compactW;
-    this.place(this.wo.w);
+    this.wo.h = this.hinting ? this.hintH : N.h;
+    this.place();
     this.dress();
   }
 
@@ -137,7 +141,7 @@ export class KeyNest extends Container {
     this.l1.text = first.l1;
     this.l2.text = first.l2;
     this.measure();
-    gsap.to(this.wo, { w: this.hintW, duration: time.medium1, ease: ease.out, onUpdate: () => this.place(this.wo.w) });
+    gsap.to(this.wo, { w: this.hintW, h: this.hintH, duration: time.medium1, ease: ease.out, onUpdate: () => this.place() });
     gsap.fromTo(this.scale, { x: M.first.bump, y: M.first.bump }, { ...U, duration: M.first.t, ease: ease.spring });
     this.wait = gsap.delayedCall(M.first.hold, () => this.run(() => this.close()));
   }
@@ -149,7 +153,7 @@ export class KeyNest extends Container {
     const F = M.first;
     gsap.to([this.l1, this.l2].filter(Boolean), { alpha: 0, duration: F.fade, onComplete: () => this.dress() });
     gsap.to(this.num, { alpha: this.count ? 1 : N.num.empty, duration: F.fade, delay: F.fade });
-    gsap.to(this.wo, { w: this.compactW, duration: F.close, ease: ease.inOut, delay: F.fade, onUpdate: () => this.place(this.wo.w) });
+    gsap.to(this.wo, { w: this.compactW, h: N.h, duration: F.close, ease: ease.inOut, delay: F.fade, onUpdate: () => this.place() });
   }
 
   /** the summary takes over: the capsule leaves; `taken`: the key in the socket is flying up (it is drawn there), only the
@@ -177,25 +181,29 @@ export class KeyNest extends Container {
     const before = this.compactW;
     this.measure();
     if (this.hinting || this.compactW === before) return;
-    gsap.to(this.wo, { w: this.compactW, duration: time.medium1, ease: ease.out, onUpdate: () => this.place(this.wo.w) });
+    gsap.to(this.wo, { w: this.compactW, duration: time.medium1, ease: ease.out, onUpdate: () => this.place() });
   }
 
   private measure(): void {
     const lead = P.l + S.d + P.gap;
     this.compactW = Math.ceil(lead + Math.max(N.num.minW, this.num.textWidth) + P.r);
-    const words = this.l1 && this.l2 ? Math.max(this.l1.textWidth, this.l2.textWidth) : 0;
-    this.hintW = Math.max(this.compactW, Math.min(this.maxW, Math.ceil(lead + words + P.rHint)));
+    if (!this.l1 || !this.l2) return void (this.hintW = this.compactW), void (this.hintH = N.h);
+    const words = Math.max(this.l1.textWidth, this.l2.textWidth);
+    this.hintW = Math.max(this.compactW, Math.min(this.maxW, Math.ceil(H.padL + S.d + P.gap + words + H.padR)));
+    this.hintH = Math.max(N.h, Math.ceil(H.padY * 2 + this.l1.height + H.gap + this.l2.height));
   }
 
-  /** the capsule `w` wide, the socket at its left end, the words (or the number) after it */
-  private place(w: number): void {
-    const x0 = -w / 2, tx = x0 + P.l + S.d + P.gap;
-    this.cap.resize(w, N.h);
-    this.cap.position.set(x0, -N.h / 2);
-    this.socket.position.set(x0 + P.l + S.d / 2, 0);
+  /** the capsule (`wo`) with the socket at its left end, the words (or the number) after it */
+  private place(): void {
+    const { w, h } = this.wo, x0 = -w / 2, pl = this.hinting ? H.padL : P.l, tx = x0 + pl + S.d + P.gap;
+    this.cap.resize(w, h);
+    this.cap.position.set(x0, -h / 2);
+    this.socket.position.set(x0 + pl + S.d / 2, 0);
     this.num.position.set(tx + (w - (tx - x0) - P.r) / 2, 0);
-    this.l1?.position.set(tx, B.l1.y);
-    this.l2?.position.set(tx, B.l2.y);
+    if (!this.l1 || !this.l2) return;
+    // two stacked blocks, each as high as its wrapped lines; right-to-left words stand at the right end of their room
+    const room = w - (tx - x0) - H.padR, top = -(this.l1.height + H.gap + this.l2.height) / 2;
+    for (const [l, y] of [[this.l1, top + this.l1.height / 2], [this.l2, top + this.l1.height + H.gap + this.l2.height / 2]] as const) l.position.set(isRtlText(l.text) ? tx + room : tx, y);
   }
 
   /** the words or the number: what the capsule shows in its state */
