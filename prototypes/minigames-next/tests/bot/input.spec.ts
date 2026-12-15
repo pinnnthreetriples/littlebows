@@ -1,6 +1,6 @@
 // Fingers and tiles (contract C6, rows "pointercancel … during a deck swipe" and "«Кости» / «Сапёр» tiles").
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, home, installTelegram, json, mockServer, openGame, playBody, stateBody, tapText, texts } from "./tg";
+import { home, installTelegram, json, mockServer, openGame, playBody, stateBody, tapText, texts, toasts } from "./tg";
 
 /** the facing card of the deck on a 390×844 screen (as tests/e2e/deck.spec.ts) */
 const CARD = { x: 195, y: 425 };
@@ -36,23 +36,22 @@ test("pointercancel during a deck swipe: the drag ends without a decision, later
 });
 
 for (const name of ["КОСТИ", "САПЁР"]) {
-  test(`the «${name}» tile opens the old app, keeping the query and hash`, async ({ page }) => {
+  test(`the «${name}» tile says the game is coming soon and stays in the new game`, async ({ page }) => {
     await installTelegram(page);
     await mockServer(page);
     await openGame(page);
     await home(page);
+    const before = page.url();
     await tapText(page, new RegExp(`^${name}$`));
-    await page.waitForURL((u) => u.pathname === "/", { timeout: 10_000 });
-    await expect(page).toHaveTitle("OLD APP");
-    const u = new URL(page.url());
-    expect([u.search, u.hash]).toEqual([QUERY, HASH]);
+    await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Скоро здесь будет новая игра");
+    await page.waitForTimeout(1500);
+    expect(page.url(), "no jump to the old app").toBe(before);
   });
 }
 
-// «no fake timer, no «бесплатно» badge unless real data»: the badge and the timer follow the game's own entry in
-// /api/state (free_available, free_resets_in), as the old Mini App does
-for (const [side, banned] of [["off", /БЕСПЛАТНО|^\d{1,2}:\d\d(:\d\d)?$/], ["spent", /БЕСПЛАТНО/]] as const) {
-  test(`the «КОСТИ» and «САПЁР» tiles with their games ${side === "off" ? "not in /api/state" : "free try used"}: no made-up badge${side === "off" ? " or timer" : ""}`, async ({ page }) => {
+// the tiles are coming soon in the bot: no «бесплатно» badge and no timer, whatever /api/state says of the old games
+for (const side of ["free", "spent", "off"] as const) {
+  test(`the «КОСТИ» and «САПЁР» tiles (old games ${side} in /api/state): no badge, no timer`, async ({ page }) => {
     await installTelegram(page);
     await mockServer(page, stateBody({ sideGames: side }));
     await openGame(page);
@@ -64,7 +63,7 @@ for (const [side, banned] of [["off", /БЕСПЛАТНО|^\d{1,2}:\d\d(:\d\d)?$
       // the tile: its column, from ~110 px above its title down to just below it
       const cx = title!.x + title!.w / 2;
       const inTile = all.filter((t) => Math.abs(t.x + t.w / 2 - cx) < 95 && t.y > title!.y - 110 && t.y < title!.y + 60 && t !== title);
-      expect(inTile.map((t) => t.text).filter((s) => banned.test(s)), `made-up badge or timer on ${name}`).toEqual([]);
+      expect(inTile.map((t) => t.text).filter((s) => /БЕСПЛАТНО|^\d{1,2}:\d\d(:\d\d)?$/.test(s)), `badge or timer on ${name}`).toEqual([]);
     }
   });
 }

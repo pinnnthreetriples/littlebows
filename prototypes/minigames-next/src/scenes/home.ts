@@ -36,7 +36,7 @@ import { num, t as tr, time as hms } from "../services/i18n";
 import { applyWin, getSectors, getWallet, nextSpin, onReturn, onWallet, resync, sideGame, spin as askSpin, takeHeld, wheelChanged } from "../services/game";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev, wording } from "../services/api";
-import { reloadOnce, toOldApp } from "../services/reload";
+import { reloadOnce } from "../services/reload";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
 import { Grab, SwipeHint, TapHint } from "../games/wheel/play";
@@ -578,8 +578,7 @@ class Home implements Scene {
       const shade = new Graphics();
       const nm = new Sticker({ text: name, style: "name", tone: { size: H.gameCard.nameSize, sw: 2, depth: 2 }, letters: true, hot: true, layer: this.uiGlow });
       this.loops.push(shine(nm, { ...H.shine.name, delay: H.shine.name.delay + k * H.shine.name.delayStep }));
-      // the badge says what the old Mini App says of this game: a free try today, or the time to the next one; nothing
-      // without that data (the game switched off)
+      // the badge: the demo's look (a free try, a timer); the bot's build shows none (the games are coming soon)
       const badge = new Container({ label: "badge" });
       const free = new Container({ label: "free" });
       const j = jelly(H.gameCard.freeW, H.gameCard.badgeH, "green");
@@ -598,8 +597,8 @@ class Home implements Scene {
       this.sideBadges.push({ kind: art === "dice_sq" ? "dice" : "mines", badge, free, wait, time: tt, end: 0 });
       c.addChild(fr, pic0, shade, nm, badge);
       (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, badge };
-      // the dice and the minesweeper are the old Mini App's games: a tap opens it (the demo has none)
-      pressable(c, () => (DEMO ? toast(tr("home.soon")) : toOldApp()), { scale: H.gameCard.pressScale });
+      // the dice and the minesweeper are coming to the new game: a tap says so
+      pressable(c, () => toast(tr("home.soon")), { scale: H.gameCard.pressScale });
       this.homeAnims.push({ el: c, fn: (t) => {
         c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * H.gameCard.bobPhase) / 4) * Math.PI * 2);
         badge.rotation = k === 0 ? ((2 * Math.PI) / 180) * Math.sin((t / H.gameCard.swayS) * Math.PI * 2) : 0;
