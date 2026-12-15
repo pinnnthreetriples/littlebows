@@ -102,13 +102,12 @@ export async function load(): Promise<void> {
 /** The player's language in the bot (the server's), if it said one. */
 export const serverLang = (): string | undefined => state?.lang || undefined;
 
-/** The dice and the minesweeper (they live in the old Mini App): a free try today, or seconds until the next one. */
+/** The badge of the dice and minesweeper tiles: a free try today, or seconds until the next one. Only the demo's look
+ * (a free dice, the minesweeper's next free try in 05:12:44): in the bot these games are coming soon, so no badge. */
 export interface SideGame { free: boolean; resetsIn: number }
 export function sideGame(kind: "dice" | "mines"): SideGame | null {
-  // demo: the look the tiles always had (a free dice, the minesweeper's next free try in 05:12:44)
-  if (DEMO) return kind === "dice" ? { free: true, resetsIn: 0 } : { free: false, resetsIn: 5 * 3600 + 12 * 60 + 44 };
-  const g = state?.games.find((x) => x.kind === kind);
-  return g ? { free: !!g.free_available, resetsIn: g.free_resets_in ?? 0 } : null;
+  if (!DEMO) return null;
+  return kind === "dice" ? { free: true, resetsIn: 0 } : { free: false, resetsIn: 5 * 3600 + 12 * 60 + 44 };
 }
 
 // ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
