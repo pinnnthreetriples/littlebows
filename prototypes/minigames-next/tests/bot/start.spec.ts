@@ -118,7 +118,7 @@ test("Telegram 6.4 whose setHeaderColor throws on a hex colour: the game still s
   expect(hex, "setHeaderColor with a hex colour on a client < 6.9").toEqual([]);
 });
 
-test("a slow start (the pictures take long): Telegram's ready() after ~3 s, «Загрузка…» with the step's code, then the home", async ({ page }) => {
+test("a slow start (the pictures take long): Telegram's ready() after ~3 s, «Загрузка…» without the step's code (only the error screen shows it), then the home", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
   // the first atlas answers only after 6 s
@@ -132,7 +132,7 @@ test("a slow start (the pictures take long): Telegram's ready() after ~3 s, «З
   expect(Date.now() - t0, "ready() well before the pictures arrive").toBeLessThan(5_500);
   const wait = page.locator(".dm-wait");
   await expect(wait).toContainText("Загрузка…");
-  await expect(wait).toContainText("#pics");
+  await expect(wait).not.toContainText("#");
   await home(page);
   await expect(wait).toHaveCount(0);
   await expect(page.locator(".dm-down")).toHaveCount(0);
