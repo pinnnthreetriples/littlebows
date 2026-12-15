@@ -1,5 +1,5 @@
-// The backdrop of the day screens: three pictures that sit one behind another (the far sunset sky, the mid stage with its
-// curtains and podium, the near glow of bokeh), a slow fan of rays and floating dust glints. They loop forever as functions
+// The backdrop of the day screens: pictures that sit one behind another (the far treasury hall, the columns with curtains and
+// chests at both edges, the near glow of bokeh, sparks and coins), an optional slow fan of rays and floating dust glints. They loop forever as functions
 // of time (no timers to restart) and move a little against each other: with the camera (setCamera) and the scroll (setScroll).
 import { Container, Sprite } from "pixi.js";
 import { tex } from "../../core/assets";
@@ -17,8 +17,10 @@ const hash = (n: number) => {
 
 export class Backdrop extends Container {
   readonly far = new Sprite();
-  readonly mid = new Sprite();
-  readonly near = new Sprite();
+  readonly sideL = new Sprite();
+  readonly sideR = new Sprite();
+  readonly nearL = new Sprite();
+  readonly nearR = new Sprite();
   readonly rays = new Sprite();
   private dust: Sprite[] = [];
   private w: number = BD.size.w;
@@ -35,25 +37,32 @@ export class Backdrop extends Container {
     super({ label: "backdrop" });
     this.far.texture = tex("bg_far");
     this.far.anchor.set(0.5, BD.far.anchorY);
-    this.mid.texture = tex("bg_mid");
-    this.mid.anchor.set(0.5, 1);
-    this.mid.alpha = BD.mid.alpha;
-    this.near.texture = tex("bg_near");
-    this.near.anchor.set(0.5);
-    this.near.alpha = BD.near.alpha;
-    this.near.blendMode = "add";
+    this.sideL.texture = tex("bg_side_l");
+    this.sideL.anchor.set(0, 1);
+    this.sideR.texture = tex("bg_side_r");
+    this.sideR.anchor.set(1, 1);
+    this.nearL.texture = tex("bg_near_l");
+    this.nearL.anchor.set(0, 0.5);
+    this.nearR.texture = tex("bg_near_r");
+    this.nearR.anchor.set(1, 0.5);
+    for (const n of [this.nearL, this.nearR]) {
+      n.blendMode = "add";
+      n.alpha = BD.near.alpha;
+    }
     this.rays.texture = rays("day", "gold3", BD.raysTex);
     this.rays.anchor.set(0.5);
     this.rays.alpha = BD.raysAlpha;
     this.rays.blendMode = "add";
+    // `renderable`, not `visible`: a scene that sets visible/alpha every frame cannot switch them on by accident
+    this.rays.renderable = BD.raysOn;
     for (let i = 0; i < dustCount; i++) {
       const d = new Sprite(tex("fx_glint"));
       d.anchor.set(0.5);
       d.blendMode = "add";
       this.dust.push(d);
     }
-    this.addChild(this.far, this.rays, this.mid, this.near, ...this.dust);
-    const lite = (): void => { this.near.visible = current() !== "lite"; };
+    this.addChild(this.far, this.rays, this.sideL, this.sideR, this.nearL, this.nearR, ...this.dust);
+    const lite = (): void => { this.nearL.visible = this.nearR.visible = current() !== "lite"; };
     lite();
     this.offQuality = onQuality(lite);
     this.offFrame = onFrame((_dt, now) => {
@@ -62,7 +71,7 @@ export class Backdrop extends Container {
     });
   }
 
-  /** Cover w×h; the focus (the sun of the far sky) stays at (cx, cy) of the screen as far as the picture reaches. */
+  /** Cover w×h; the focus (the hall's open centre) stays at (cx, cy) of the screen as far as the picture reaches. */
   resize(w: number, h: number, cx = w / 2, cy = h * BD.focusY): void {
     this.w = w;
     this.h = h;
@@ -86,7 +95,7 @@ export class Backdrop extends Container {
     this.place();
   }
 
-  /** Lays the three pictures out for the current size, camera, scroll and time. */
+  /** Lays the pictures out for the current size, camera, scroll and time. */
   private place(): void {
     const { w, h, cx, cy, cam, scroll, now } = this;
     const zoom = (s: Sprite, x: number, y: number, k: number): void => {
@@ -94,7 +103,7 @@ export class Backdrop extends Container {
       s.scale.set(s.scale.x * z);
       s.position.set(cx + (x - cx) * z, cy + (y - cy) * z);
     };
-    // far: cover with room to spare, the sun stays under the wheel
+    // far: cover with room to spare, the open centre stays behind the wheel
     const F = BD.far;
     const ft = this.far.texture;
     const fs = Math.max(w / ft.width, h / ft.height) * F.overscan;
@@ -104,22 +113,30 @@ export class Backdrop extends Container {
     const top = ft.height * fs * F.anchorY, bot = ft.height * fs * F.below;
     const fy = Math.min(top, Math.max(h - bot, cy));
     zoom(this.far, fx + Math.sin((now / F.swayPeriod) * Math.PI * 2) * F.swayX, fy - scroll * F.scrollK, F.camGrow);
-    // mid: its width fits the screen, the podium sits at the bottom and hangs a little below it
-    const M = BD.mid;
-    const mt = this.mid.texture;
-    const ms = w / mt.width;
-    this.mid.scale.set(ms);
-    zoom(this.mid, w / 2, h + mt.height * ms * M.bleed - Math.min(scroll * M.scrollK, M.scrollMax), M.camGrow);
-    // near: cover, floats on slow sways
+    // sides: the strips are as tall as the screen (plus the bleed below); only `inset` of the column shows on a narrow screen
+    const S = BD.side;
+    const st = this.sideL.texture;
+    // as tall as the screen (plus the bleed); on a wide screen it grows (up to `growMax` times) until the column shows its `inset`, the top then leaves the screen
+    const fit = (h * (1 + S.bleed)) / st.height;
+    const ss = Math.min(Math.max(fit, (S.inset * w) / (st.width * S.colShare)), fit * S.growMax);
+    const off = Math.max(0, st.width * S.colShare * ss - S.inset * w);
+    this.sideL.scale.set(ss);
+    this.sideR.scale.set(ss);
+    const sy = h * (1 + S.bleed) - Math.min(scroll * S.scrollK, h * S.bleed);
+    zoom(this.sideL, -off, sy, S.camGrow);
+    zoom(this.sideR, w + off, sy, S.camGrow);
+    // near: the same height, anchored on the middle; floats on a slow sway and twinkles
     const N = BD.near;
-    const nt = this.near.texture;
-    this.near.scale.set(Math.max(w / nt.width, h / nt.height) * N.overscan);
-    zoom(
-      this.near,
-      w / 2 + Math.sin((now / N.swayPeriodX) * Math.PI * 2) * N.swayX,
-      h / 2 + Math.sin((now / N.swayPeriodY) * Math.PI * 2) * N.swayY - scroll * N.scrollK,
-      N.camGrow,
-    );
+    const nt = this.nearL.texture;
+    const ns = (h * N.overscan) / nt.height;
+    this.nearL.scale.set(ns);
+    this.nearR.scale.set(ns);
+    const ny = h / 2 + Math.sin((now / N.swayPeriod) * Math.PI * 2) * N.swayY - scroll * N.scrollK;
+    zoom(this.nearL, 0, ny, N.camGrow);
+    zoom(this.nearR, w, ny, N.camGrow);
+    const a = N.alpha * (1 - N.twinkle * (0.5 - 0.5 * Math.cos((now / N.twinklePeriod) * Math.PI * 2)));
+    this.nearL.alpha = a;
+    this.nearR.alpha = a * (1 - N.twinkle * 0.5 * (0.5 - 0.5 * Math.sin((now / N.twinklePeriod) * Math.PI * 2)));
   }
 
   update(t: number): void {

@@ -100,10 +100,12 @@ export const art = {
   fx_streak: a("fx_streak.webp", "wheel", 90, { sheet: "turbo" }),
   st_base: a("st_base.webp", "core", 560), // with the other stand parts: in "wheel" it alone put that 14 MiB atlas on the GPU
   // ---- home ----
-  // the backdrop's three layers: a soft far sky, the stage (curtains, podium) and a near glow; small on purpose: the home's memory budget
-  bg_far: big("bg_far.jpg", "home", 300),
-  bg_mid: big("bg_mid.png", "home", 420),
-  bg_near: big("bg_near.jpg", "home", 270),
+  // the backdrop: the far hall, the side columns (keyed PNG strips) and the near glow strips (JPG, add blend); sizes are the home's memory budget
+  bg_far: big("bg_far.jpg", "home", 640),
+  bg_side_l: big("bg_side_l.png", "home", 900),
+  bg_side_r: big("bg_side_r.png", "home", 900),
+  bg_near_l: big("bg_near_l.jpg", "home", 450),
+  bg_near_r: big("bg_near_r.jpg", "home", 450),
   dice_sq: big("dice_sq.jpg", "home", 200),
   mines_sq: big("mines_sq.jpg", "home", 200),
   // ---- win window ----
