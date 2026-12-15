@@ -97,5 +97,10 @@ export const shellLook = {
     /** it rises from this offset (px) and leaves toward the leave offset */
     enterY: 12,
     leaveY: 8,
+    /** seconds on the screen, from its start until it is gone (owner 2026-12-15: 2.5 s) */
+    life: 2.5,
+    /** its place: this far over the bottom's safe area; next to a box it avoids, this gap; above one only when it keeps
+     *  this far from the top */
+    bottom: 96, gap: 12, minTop: 56,
   },
 } as const;
