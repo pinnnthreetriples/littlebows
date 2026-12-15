@@ -1,7 +1,7 @@
 // THE SECRET ROOM: the night wheel (its own pictures, wheelLook.night; docs/ROOM-NIGHT.md) on its stand under the
 // night sky with the podium, clouds drifting over the floor, the «СЕКРЕТНАЯ КОМНАТА» title over the crown (owner
 // 2026-12-14). It is the game's wheel in the night's rim, hub, pointer and stand, and it plays exactly as the game does
-// (games/wheel/round.ts): grab the rim and throw it (a hand shows how), the lamp says «УДАЧИ!», then ЖМИ! → ЕЩЁ! →
+// (games/wheel/round.ts): press «КРУТИТЬ» in its centre or grab the rim and throw it (a hand shows how), the lamp says «УДАЧИ!», then ЖМИ! → ЕЩЁ! →
 // ДАВАЙ! while taps pump the turbo to its salute. One key = one spin; the prize is stars. It is reached through the door on the home (HomeDoor below): the door flies to the centre, its leaves open
 // and a passage of light carries the player in; the room starts under that light and lets it go.
 import gsap from "gsap";
@@ -26,6 +26,7 @@ import { Emitter, sparks } from "../fx/particles";
 import { capsule } from "../ui/pixi/frames";
 import { ValueChip, rowRight } from "../ui/pixi/chip";
 import { legibleScale, pic, pressable } from "../ui/pixi/kit";
+import { smooth } from "../fx/curves";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { Ribbon } from "../ui/pixi/ribbon";
@@ -40,6 +41,7 @@ import { wheelLook } from "../design/parts/wheel";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
 import { Grab, SwipeHint, TapHint } from "../games/wheel/play";
+import { SpinDome } from "../games/wheel/dome";
 import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
 import { toast } from "../ui/dom/toast";
@@ -76,6 +78,8 @@ class Room implements Scene {
   private grabPad = new Container({ label: "grabPad" });
   private swipeHint!: SwipeHint;
   private tapHint = new TapHint();
+  /** «КРУТИТЬ» in the wheel's centre, as on the game's wheel (a newbie found the throw alone, without a button) */
+  private dome!: SpinDome;
   private spinCtl: Spin | null = null;
   private fx = new Emitter(true);
   private front = new Emitter(true);
@@ -144,10 +148,17 @@ class Room implements Scene {
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
     this.grabPad.on("pointerup", () => this.grab.up());
     this.grabPad.on("pointerupoutside", () => this.grab.up());
-    // the title; the wheel is spun by a throw of the rim, as the game's wheel (the swipe hint shows how)
+    // the title; the wheel is spun by «КРУТИТЬ» in its centre or a throw of the rim, as the game's wheel (the swipe hint
+    // shows how)
     const B = R.bottom;
     this.title = new Ribbon(tr("room.title"), B.ribbon.tone);
-    this.ui.addChild(this.grabPad, this.title, this.tapHint, this.backBtn, this.hud);
+    this.dome = new SpinDome(() => void this.spin(), true);
+    // a press springs the wheel; during the cruise it pumps the turbo, as a tap anywhere does
+    this.dome.on("pointerdown", (e) => {
+      if (this.spinCtl?.tap()) this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
+      else this.wheel.press();
+    });
+    this.ui.addChild(this.grabPad, this.dome, this.title, this.tapHint, this.backBtn, this.hud);
     this.turboTop.addChild(this.turbo.meter);
     this.turboTop.eventMode = "none";
     // the turbo's salute as in the game: its sun of rays and fireworks behind the wheel, the screen's edges under the UI
@@ -264,6 +275,13 @@ class Room implements Scene {
     const shX = S.shake * SH.ampX * Math.sin(SH.freqX * t) * s, shY = S.shake * SH.ampY * Math.sin(SH.freqY * t + SH.phaseY) * s;
     this.wheel.root.position.set(W / 2 + shX, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s + shY);
     this.wheel.root.scale.set((out + (inK - out) * S.z) * (1 + C.tense * S.tense + S.punch) * this.arrive.k);
+    // the dome sits on the hub at the size the game's has on its wheel, and gives way as the camera comes in; its word
+    // never under legible.px
+    const DL = HL.life2;
+    this.dome.position.copyFrom(this.wheel.root.position);
+    this.dome.scale.set(legibleScale((out + (inK - out) * S.z) / K0, this.dome.word.style.size) * (1 - smooth(0, DL.domeFade, z)) * this.wheel.hubSpring * this.arrive.k);
+    this.dome.visible = z < DL.domeHideAt;
+    this.dome.update(t);
     // the light behind the wheel turns as the main wheel's; the shade grows with the tension
     this.burst.position.set(W / 2, this.wheel.root.y);
     this.burstRays[0].rotation = (t / HL.life2.rays1S) * Math.PI * 2;
@@ -366,6 +384,7 @@ class Room implements Scene {
     for (const s of this.stops) s();
     this.stops = [];
     this.swipeHint.dispose();
+    this.dome.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();
