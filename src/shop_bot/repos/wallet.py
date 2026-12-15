@@ -86,6 +86,23 @@ class WalletRepo:
             await self.session.delete(row)
         await self.session.flush()
 
+    async def spin_wins_since(
+        self, since: datetime, limit: int
+    ) -> list[tuple[str, int, int, datetime]]:
+        """The latest room spins since `since` (UTC) that paid stars, newest first: (first name,
+        stars, id, created_at). Read through the index on `created_at`."""
+        stmt = (
+            select(User.first_name, RoomSpin.stars, RoomSpin.id, RoomSpin.created_at)
+            .join(User, User.id == RoomSpin.user_id)
+            .where(RoomSpin.created_at >= since, RoomSpin.stars > 0)
+            .order_by(RoomSpin.created_at.desc(), RoomSpin.id.desc())
+            .limit(limit)
+        )
+        return [
+            (str(name), int(stars), int(spin), at)
+            for name, stars, spin, at in (await self.session.execute(stmt)).all()
+        ]
+
     async def history(self, user_id: int, before: int | None, limit: int) -> list[StarMove]:
         """The player's moves older than the move `before` (None: all of them), newest first."""
         stmt = select(StarMove).where(StarMove.user_id == user_id)

@@ -234,6 +234,38 @@ class GameRepo:
         )
         return [(str(name), int(won)) for name, won in (await self.session.execute(stmt)).all()]
 
+    async def winners_since(
+        self, since: datetime, limit: int
+    ) -> list[tuple[str, int, int, int, int, int, datetime]]:
+        """The latest plays since `since` (UTC) that won videos, tries or a discount, or sold videos
+        of a deck for keys, newest first: (first name, videos, tries, discount, keys, id, created_at).
+        Read through the index on `created_at`, so a window costs its own rows, not the table."""
+        won = or_(
+            GamePlay.videos_count > 0,
+            GamePlay.tries_count > 0,
+            GamePlay.discount_pct > 0,
+            GamePlay.deck_sold > 0,
+        )
+        stmt = (
+            select(
+                User.first_name,
+                GamePlay.videos_count,
+                GamePlay.tries_count,
+                GamePlay.discount_pct,
+                func.coalesce(GamePlay.deck_sold, 0),
+                GamePlay.id,
+                GamePlay.created_at,
+            )
+            .join(User, User.id == GamePlay.user_id)
+            .where(GamePlay.created_at >= since, won)
+            .order_by(GamePlay.created_at.desc(), GamePlay.id.desc())
+            .limit(limit)
+        )
+        return [
+            (str(name), int(v), int(t), int(d), int(k), int(i), at)
+            for name, v, t, d, k, i, at in (await self.session.execute(stmt)).all()
+        ]
+
     async def has_free_play(self, user_id: int, game_id: int, day: str) -> bool:
         stmt = select(GamePlay.id).where(
             GamePlay.user_id == user_id, GamePlay.game_id == game_id, GamePlay.day == day

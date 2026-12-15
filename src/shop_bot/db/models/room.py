@@ -14,6 +14,7 @@ class RoomSpin(Base):
     on and `stars` what it paid then: an edit of the wheel later does not change a spin made."""
 
     __tablename__ = "room_spins"
+    __table_args__ = (Index("ix_room_spins_created", "created_at"),)  # the winners' feed's window
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))

@@ -19,6 +19,10 @@ The body of `state` (the contract of GET /api/state):
     The new game's fields, only while it is open to the player (new_game.is_open; the old Mini App
     gets exactly the fields above it always had):
     keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
+    wins_feed[]: who, kind, n (the latest real wins of everybody for the running line on top: who is
+                 the first letter of the name and «***», "" when it has none; kind is videos / tries /
+                 discount (percent) / stars (the room) / keys (a sold deck); wins_feed.py; [] when
+                 there are fewer than 5 in the last 3 days)
     name: the player's first name as the bot has it ("" when there is none)
     room: prizes[]: id, stars (the star wheel's sectors in order, room.py; the owner edits them)
     spin_price: what a play costs in game stars (the try's price in Telegram Stars)
@@ -44,6 +48,7 @@ from shop_bot.services.games.room import room_json
 from shop_bot.services.games.streak import days_of
 from shop_bot.services.games.tries import terms_of
 from shop_bot.services.games.wallet import PACKS_KEY, packs_of
+from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
@@ -149,6 +154,7 @@ async def _new_game_json(
         "room": await room_json(uow),
         "spin_price": spin_price,
         "topup": {"packs": packs_of(packs)},
+        "wins_feed": await wins_feed(uow),
     }
 
 

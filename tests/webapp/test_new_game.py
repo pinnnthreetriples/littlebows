@@ -59,7 +59,7 @@ async def test_on_a_player_passes(web: TestClient, sessionmaker: async_sessionma
     assert response.status == 200
 
 
-NEW_STATE = {"name", "keys", "stars", "won_total", "room", "spin_price", "topup"}
+NEW_STATE = {"name", "keys", "stars", "won_total", "room", "spin_price", "topup", "wins_feed"}
 NEW_PLAY = {"sector", "stars_balance", "price_stars"}
 
 
