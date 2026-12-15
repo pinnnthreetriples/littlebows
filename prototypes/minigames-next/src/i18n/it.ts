@@ -268,7 +268,7 @@ const it: Messages = {
   "intro.skip": "Salta",
   "intro.wheel": "Gira la ruota e vinci video. Vendi un video e ricevi una *chiave* per la stanza dove si sorteggiano le *stelle*.",
   "intro.next": "AVANTI",
-  "intro.room": "La stanza segreta. In palio solo *stelle*: *fino a {n}* per giro. Si entra con la chiave.",
-  "intro.play": "GIOCA",
+  "intro.room": "La stanza segreta. In palio solo *stelle*: *fino a {n}* per giro. Si entra con la *chiave*: la ricevi per un video venduto.",
+  "intro.ok": "CAPITO",
 };
 export default it;

@@ -268,7 +268,7 @@ const nl: Messages = {
   "intro.skip": "Overslaan",
   "intro.wheel": "Draai aan het rad en win video's. Verkoop een video en krijg een *sleutel* voor de kamer waar *sterren* worden verloot.",
   "intro.next": "VERDER",
-  "intro.room": "De geheime kamer. Er staan alleen *sterren* op het spel — *tot {n}* per draai. Toegang met een sleutel.",
-  "intro.play": "SPELEN",
+  "intro.room": "De geheime kamer. Er staan alleen *sterren* op het spel — *tot {n}* per draai. Toegang met een *sleutel*: die krijg je voor een verkochte video.",
+  "intro.ok": "BEGREPEN",
 };
 export default nl;

@@ -268,7 +268,7 @@ const fr: Messages = {
   "intro.skip": "Passer",
   "intro.wheel": "Fais tourner la roue pour gagner des vidéos. Vends une vidéo et reçois une *clé* pour la salle où l'on tire des *étoiles*.",
   "intro.next": "SUITE",
-  "intro.room": "La salle secrète. Seules des *étoiles* sont en jeu : *jusqu'à {n}* par tour. On y entre avec une clé.",
-  "intro.play": "JOUER",
+  "intro.room": "La salle secrète. Seules des *étoiles* sont en jeu : *jusqu'à {n}* par tour. On y entre avec une *clé* : on la reçoit pour une vidéo vendue.",
+  "intro.ok": "COMPRIS",
 };
 export default fr;

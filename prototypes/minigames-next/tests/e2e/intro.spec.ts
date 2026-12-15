@@ -19,7 +19,7 @@ async function tap(page: Page, re: RegExp): Promise<void> {
 }
 const flag = (page: Page) => page.evaluate(() => localStorage.getItem("lbIntro.done"));
 
-test("three steps in order, the last button goes into the game and sets the flag", async ({ page }) => {
+test("three steps in order; «ПОНЯТНО» closes it on the home (not the wheel) and sets the flag", async ({ page }) => {
   const errors = await open(page, "lang=ru&intro=1&keys=0");
   await waitText(page, /^ДОБРО ПОЖАЛОВАТЬ$/);
   expect(await has(page, /^Забирай/)).toBe(true);
@@ -29,14 +29,18 @@ test("three steps in order, the last button goes into the game and sets the flag
   expect((await hook(page))?.step).toBe(2);
   expect(await has(page, /^ДОБРО ПОЖАЛОВАТЬ$/)).toBe(false);
   await tap(page, /^ДАЛЬШЕ$/);
-  await waitText(page, /^ИГРАТЬ$/);
+  await waitText(page, /^ПОНЯТНО$/);
   expect((await hook(page))?.step).toBe(3);
-  // N is the room wheel's biggest prize (the demo's room: 100)
+  // N is the room wheel's biggest prize (the demo's room: 100); the step says where a key comes from
   expect(await has(page, /^100$/)).toBe(true);
+  expect(await has(page, /проданное/)).toBe(true);
   expect(await flag(page)).toBeNull();
-  await tap(page, /^ИГРАТЬ$/);
+  await tap(page, /^ПОНЯТНО$/);
   await expect.poll(() => hook(page), { timeout: 10_000 }).toBeUndefined();
   expect(await flag(page)).toBe("1");
+  // the button only closes the tutorial: the player stays on the home, the ordinary wheel does not open
+  await page.waitForTimeout(1500);
+  expect(await has(page, /^КОСТИ$/), "still on the home (its tiles), not in the wheel").toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -72,7 +76,7 @@ test("nothing under the dim answers a tap", async ({ page }) => {
   expect(await has(page, /^ПОЕХАЛИ$/)).toBe(true);
 });
 
-const MAIN = /^(ДОБРО ПОЖАЛОВАТЬ|Забирай видео и|ПОЕХАЛИ|ДАЛЬШЕ|ИГРАТЬ)/;
+const MAIN = /^(ДОБРО ПОЖАЛОВАТЬ|Забирай видео и|ПОЕХАЛИ|ДАЛЬШЕ|ПОНЯТНО)/;
 for (const [w, h] of SIZES)
   test(`steps at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
@@ -115,7 +119,7 @@ for (const [w, h] of SIZES)
     const circle = two.shapes!.find((s) => s.kind === "circle")!;
     expect(Math.hypot(circle.x - wheel!.x, circle.y - wheel!.y), "window on the wheel").toBeLessThan(2);
     await tap(page, /^ДАЛЬШЕ$/);
-    await waitText(page, /^ИГРАТЬ$/);
+    await waitText(page, /^ПОНЯТНО$/);
     await check(3, "door");
     expect(errors).toEqual([]);
   });

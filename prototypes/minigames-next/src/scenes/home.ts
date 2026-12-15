@@ -1546,9 +1546,8 @@ class Home implements Scene {
       wheel: () => this.wheelSpot(W.padWheel, W.pad),
       door: () => this.introDoor(),
       doorSpot: () => (this.door ? [box(this.door.spot(), W.padDoor)] : null),
-      closed: (play) => {
+      closed: () => {
         this.intro = null;
-        if (play) void this.enterGame();
       },
     });
     this.intro.open();

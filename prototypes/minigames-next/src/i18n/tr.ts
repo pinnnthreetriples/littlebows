@@ -268,7 +268,7 @@ const tr: Messages = {
   "intro.skip": "Atla",
   "intro.wheel": "Çarkı çevir, video kazan. Videoyu sat, *yıldızların* çekildiği odanın *anahtarını* al.",
   "intro.next": "İLERİ",
-  "intro.room": "Gizli oda. Tehlikede yalnızca *yıldızlar* var — tek çevirmede *en fazla {n}*. Giriş anahtarla.",
-  "intro.play": "OYNA",
+  "intro.room": "Gizli oda. Tehlikede yalnızca *yıldızlar* var — tek çevirmede *en fazla {n}*. Giriş *anahtarla*: satılan bir video için verilir.",
+  "intro.ok": "ANLADIM",
 };
 export default tr;

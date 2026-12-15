@@ -268,7 +268,7 @@ const pt: Messages = {
   "intro.skip": "Pular",
   "intro.wheel": "Gire a roleta e ganhe vídeos. Venda um vídeo e ganhe uma *chave* para a sala onde se sorteiam *estrelas*.",
   "intro.next": "PRÓXIMO",
-  "intro.room": "A sala secreta. Só há *estrelas* em jogo — *até {n}* por giro. A entrada é com chave.",
-  "intro.play": "JOGAR",
+  "intro.room": "A sala secreta. Só há *estrelas* em jogo — *até {n}* por giro. A entrada é com *chave*: você ganha uma por um vídeo vendido.",
+  "intro.ok": "ENTENDI",
 };
 export default pt;

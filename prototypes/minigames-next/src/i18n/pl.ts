@@ -268,7 +268,7 @@ const pl: Messages = {
   "intro.skip": "Pomiń",
   "intro.wheel": "Kręć kołem i wygrywaj wideo. Sprzedaj wideo i dostań *klucz* do pokoju, w którym losuje się *gwiazdki*.",
   "intro.next": "DALEJ",
-  "intro.room": "Tajny pokój. Do wygrania są tylko *gwiazdki* — *do {n}* za jeden obrót. Wejście na klucz.",
-  "intro.play": "GRAJ",
+  "intro.room": "Tajny pokój. Do wygrania są tylko *gwiazdki* — *do {n}* za jeden obrót. Wejście na *klucz*: dostajesz go za sprzedane wideo.",
+  "intro.ok": "ROZUMIEM",
 };
 export default pl;

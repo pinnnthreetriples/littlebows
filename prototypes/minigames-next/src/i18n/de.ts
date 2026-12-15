@@ -268,7 +268,7 @@ const de: Messages = {
   "intro.skip": "Überspringen",
   "intro.wheel": "Dreh das Rad und gewinne Videos. Verkaufe ein Video und erhalte einen *Schlüssel* für den Raum, in dem *Sterne* verlost werden.",
   "intro.next": "WEITER",
-  "intro.room": "Der geheime Raum. Es stehen nur *Sterne* auf dem Spiel — *bis zu {n}* pro Drehung. Eintritt nur mit Schlüssel.",
-  "intro.play": "SPIELEN",
+  "intro.room": "Der geheime Raum. Es stehen nur *Sterne* auf dem Spiel — *bis zu {n}* pro Drehung. Eintritt mit *Schlüssel*: den gibt es für ein verkauftes Video.",
+  "intro.ok": "VERSTANDEN",
 };
 export default de;

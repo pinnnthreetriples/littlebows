@@ -1,5 +1,5 @@
 // The first-visit tutorial (owner 2026-12-15): three steps over the home, each one tap. 1 — the welcome window; 2 — the
-// wheel with its «КРУТИТЬ» lit and a hint beside it; 3 — the secret room's door lit, with what the room plays for. The dim
+// wheel with its «КРУТИТЬ» lit and a hint beside it; 3 — the secret room's door lit, with what the room plays for and where a key comes from; its «ПОНЯТНО» only closes the tutorial (the player stays on the home). The dim
 // over the home eats every tap (only the tutorial's own buttons answer); «Пропустить», Telegram's Back and finishing the last
 // step set the device's «done» flag. What is lit comes from the home's live objects every frame, so the window follows a
 // resize and the door's bob. All of its look is design/parts/intro.ts.
@@ -29,8 +29,8 @@ export interface IntroHooks {
   /** makes sure the door stands on the home; false when it cannot */
   door(): Promise<boolean>;
   doorSpot(): Spot | null;
-  /** the tutorial is over; `play`: the last button asked to go into the game */
-  closed(play: boolean): void;
+  /** the tutorial is over: the home is free again */
+  closed(): void;
 }
 
 /** the room wheel's biggest star prize, from the data the server sent (0 when the client has none) */
@@ -58,7 +58,7 @@ export class Intro {
     this.welcome = new Welcome(
       { title: tr("intro.welcome"), big: tr("intro.big"), body: tr("intro.text"), go: tr("intro.go"), skip: tr("intro.skip") },
       () => void this.next(),
-      () => void this.end(false),
+      () => void this.end(),
     );
     this.root.eventMode = "static";
     this.root.addChild(this.lit, this.welcome);
@@ -70,7 +70,7 @@ export class Intro {
   open(): void {
     this.hooks.parent.addChild(this.root);
     // Telegram's Back (and the browser's) skips the tutorial, like «Пропустить»
-    pushOverlay("modal", "intro", () => void this.end(false));
+    pushOverlay("modal", "intro", () => void this.end());
     this.fit();
     this.stops.push(onFrame(this.frame), onLayout(() => this.fit()));
     this.step = 1;
@@ -172,14 +172,14 @@ export class Intro {
     const top = roomTop();
     const ok = top > 0 && (await this.hooks.door().catch(() => false));
     // no room's numbers or no door to show: the tutorial ends here, not on a step that has nothing to say
-    if (!ok) return void this.end(false);
+    if (!ok) return void this.end();
     await this.out();
     this.step = 3;
-    await this.into(tr("intro.room", { n: num(top) }), tr("intro.play"), () => void this.end(true), () => this.hooks.doorSpot());
+    await this.into(tr("intro.room", { n: num(top) }), tr("intro.ok"), () => void this.end(), () => this.hooks.doorSpot());
   }
 
   /** closes the tutorial (any step): the flag is set, the dim goes, the home is free again */
-  async end(play: boolean): Promise<void> {
+  async end(): Promise<void> {
     if (this.ended) return;
     this.ended = true;
     markIntroDone();
@@ -188,7 +188,7 @@ export class Intro {
     gsap.to(this.root, { alpha: 0, duration: I.card.out.duration, ease: I.card.out.ease });
     await new Promise<void>((r) => gsap.delayedCall(I.card.out.duration, r));
     this.dispose();
-    this.hooks.closed(play);
+    this.hooks.closed();
   }
 
   dispose(): void {

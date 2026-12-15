@@ -268,7 +268,7 @@ const es: Messages = {
   "intro.skip": "Omitir",
   "intro.wheel": "Gira la rueda y gana vídeos. Vende un vídeo y recibe una *llave* para la sala donde se sortean *estrellas*.",
   "intro.next": "SIGUIENTE",
-  "intro.room": "La sala secreta. Solo hay *estrellas* en juego: *hasta {n}* por giro. Se entra con llave.",
-  "intro.play": "JUGAR",
+  "intro.room": "La sala secreta. Solo hay *estrellas* en juego: *hasta {n}* por giro. Se entra con *llave*: te la dan por un vídeo vendido.",
+  "intro.ok": "ENTENDIDO",
 };
 export default es;
