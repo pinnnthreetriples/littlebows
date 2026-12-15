@@ -30,6 +30,8 @@ from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 NO_STATS = GameStats()
 OPEN_NEW = "🎮 Открыть новую игру (проверка)"
+# the owner's check also shows the newcomer's tutorial, once per device (players never get this)
+LOOK = "?intro=1"
 
 
 async def list_panel(ctx: Ctx) -> Rendered:
@@ -59,7 +61,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
         [cb(f"🆕 Новая игра для всех: {'вкл' if fresh else 'выкл'}", game_cb("new_game"))],
     ]
     if ctx.config.webapp_url:  # the owner tries it before the players get it
-        rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url))])
+        rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url) + LOOK)])
     limit_lines, limit_rows = await limits_block(ctx)
     rows += limit_rows
     text = (

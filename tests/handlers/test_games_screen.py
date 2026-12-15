@@ -123,7 +123,7 @@ async def test_the_owner_opens_the_new_game_while_it_is_off(
     await _only_wheel(sessionmaker)
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
-    assert ("🎮 Открыть новую игру (проверка)", f"{URL}/next/") in _web_apps(admin)
+    assert ("🎮 Открыть новую игру (проверка)", f"{URL}/next/?intro=1") in _web_apps(admin)
     await admin.say("/start")
     await admin.tap("🍀 Зона удачи")
     assert _web_apps(admin) == [("🎮 Играть", URL)]

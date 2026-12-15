@@ -2,7 +2,7 @@
 // step; a player with plays does not; once skipped it does not come back after a reload. Every other bot test opens the game
 // as someone who has seen it (tests/bot/tg.ts, `intro`).
 import { test, expect } from "@playwright/test";
-import { home, installTelegram, json, mockServer, openGame, stateBody, texts } from "./tg";
+import { HASH, home, installTelegram, json, mockServer, openGame, stateBody, texts } from "./tg";
 
 const WELCOME = /^ДОБРО ПОЖАЛОВАТЬ$/;
 const seen = async (page: import("@playwright/test").Page, re: RegExp) => (await texts(page)).some((t) => re.test(t.text));
@@ -54,6 +54,22 @@ test("a player who has the flag in Telegram's CloudStorage does not see it", asy
   });
   await mockServer(page, stateBody({ keys: 0 }));
   await openGame(page);
+  await home(page);
+  await page.waitForTimeout(5_000);
+  expect(await seen(page, WELCOME)).toBe(false);
+});
+
+test("the owner's check button (?intro=1) shows it to a player with plays, once per device", async ({ page }) => {
+  await installTelegram(page, { intro: true });
+  await mockServer(page, stateBody({ keys: 0 }));
+  await page.route("**/api/plays/last", (r) => json(r, { play_id: 5, prize_id: 1, order_id: 1, videos: 0, won_tries: 1, discount: 0, product_name: "", price_cents: 0, free: false, tries: 3, rarity: 0, sector: 1, stars_balance: 30, held: false }));
+  await page.goto(`next/?intro=1${HASH}`);
+  await home(page);
+  await expect.poll(() => seen(page, WELCOME), { timeout: 30_000 }).toBe(true);
+  const skip = (await texts(page)).find((t) => t.text === "Пропустить")!;
+  await page.mouse.click(skip.x + skip.w / 2, skip.y + skip.h / 2);
+  await expect.poll(() => flag(page), { timeout: 10_000 }).toBe("1");
+  await page.reload();
   await home(page);
   await page.waitForTimeout(5_000);
   expect(await seen(page, WELCOME)).toBe(false);
