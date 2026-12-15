@@ -30,7 +30,9 @@ import { blit } from "../ui/pixi/painter";
 import { ValueChip, rowRight } from "../ui/pixi/chip";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, getOffer, getSectors, getWallet, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, type Offer } from "../services/game";
+import { applyWin, getOffer, getSectors, getWallet, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
+import type { ServerWin } from "../services/api";
+import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev, wording } from "../services/api";
 import { reloadOnce } from "../services/reload";
@@ -63,6 +65,10 @@ type Mode = "home" | "game";
 // A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked once per size
 // (instead of a mask and a translucent band on top every frame).
 const cardCache = new Map<string, ReturnType<typeof atlasPiece>>();
+/** The picture of a feed line's prize (videos: by how many, as in the lists). */
+const FEED_ART: Record<ServerWin["kind"], ArtName> = { videos: "ic_video", tries: "ic_ticket", discount: "ic_discount", stars: "rb_star", keys: "nt_key" };
+const feedArt = (w: ServerWin): ArtName => (w.kind === "videos" ? iconOf(prizeOf({ videos: w.n })) : FEED_ART[w.kind]);
+
 function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<typeof atlasPiece> {
   const key = `${art}:${Math.round(w)}x${Math.round(h)}`;
   let t = cardCache.get(key);
@@ -207,6 +213,10 @@ class Home implements Scene {
   /** the names fade softly into the band's ends (owner 2026-12-15: they were cut off there) */
   private tickMask = new Sprite();
   private tickW = 0;
+  /** the ticker's lines (every copy of the feed's cycle) and their widths */
+  private tickItems: { e: Container; w: number }[] = [];
+  /** the feed had enough lines to show the ticker (else it is not built, nor drawn) */
+  private tickOn = false;
   /** the ticker band's width (the capsule's own bounds include its glow) */
   private tickBand: number = H.tickerBar.bandFallback;
   /** the ticker band's distance from the screen's sides */
@@ -433,30 +443,35 @@ class Home implements Scene {
   }
 
   // ------------------------------------------------------------------ winners ticker
+  /** The ticker shows the server's feed of the latest wins (`winsFeed`): fewer than `minItems` lines, or none, and there is no
+   *  ticker at all (the layout gives its place to the hero); nothing in it is made up outside the demo. */
   private buildTicker(): void {
-    const cap = capsule(H.tickerBar.w, H.tickerBar.h);
+    const T = H.tickerBar;
+    const feed = winsFeed().filter((w) => w.n > 0 && w.kind in FEED_ART).slice(0, T.maxItems);
+    if (feed.length < T.minItems) return;
+    this.tickOn = true;
+    const cap = capsule(T.w, T.h);
     cap.label = "cap";
-    const WINS: [string, Parameters<typeof prizeOf>[0]][] = [
-      ["Дима", { videos: 3 }], ["Лера", { discount: H.tickerBar.demoDiscount }], ["Макс", { videos: 2 }], ["Аня", { tries: 3 }], ["Ира", { videos: 10 }], ["Олег", { videos: 1 }],
-    ];
-    let x = 0;
-    for (let rep = 0; rep < 2; rep++)
-      for (const [who, p] of WINS) {
-        const pr = prizeOf(p);
+    // one cycle of the feed; copies follow it until a band of the widest column is covered at any moment of the run
+    const cycle = (x0: number, into: Container): number => {
+      let x = x0;
+      for (const w of feed) {
         const e = new Container();
-        const ic = pic(iconOf(pr), H.tickerBar.iconPic, 0, 0.5);
+        const ic = pic(feedArt(w), T.iconPic, 0, 0.5);
         ic.height = H.ticker.iconH;
         ic.scale.x = ic.scale.y;
-        const a = label(`${who} —`, "small", "violet1", { shadow: "ink5" });
-        const b = label(this.prizeWords(pr), "small", "gold6", { shadow: "ink5" });
-        a.x = ic.width + H.tickerBar.nameGap;
-        b.x = a.x + a.width + H.tickerBar.prizeGap;
-        e.addChild(ic, a, b);
+        const a = label(tr(`feed.${w.kind}`, { who: w.who || tr("feed.player"), n: w.n }), "small", T.textColor, { shadow: "ink5" });
+        a.x = ic.width + T.nameGap;
+        e.addChild(ic, a);
         e.x = x;
-        x += b.x + b.width + H.tickerBar.itemGap;
-        this.tickRun.addChild(e);
+        x += a.x + a.width + T.itemGap;
+        this.tickItems.push({ e, w: a.x + a.width });
+        into.addChild(e);
       }
-    this.tickW = x / 2;
+      return x - x0;
+    };
+    this.tickW = cycle(0, this.tickRun);
+    for (let k = 1; k <= Math.ceil(H.comp.colMax / this.tickW); k++) cycle(k * this.tickW, this.tickRun);
     const lamps: Sprite[] = [];
     for (const side of [0, 1]) {
       const off = pic("bulb_off", H.tickerBar.lampSize);
@@ -471,19 +486,23 @@ class Home implements Scene {
     this.homeAnims.push({ el: this.tick, fn: (t) => {
       const w = this.tickBand;
       const run = this.tickRun;
-      run.x = H.ticker.runX - ((t / time.turn1) * this.tickW) % this.tickW;
-      // the band's mask fades the run into its ends. A piece (icon, name, prize) reaching the screen's edge, past the
-      // band and so under the mask's clear end, also fades itself out before it would be drawn off the screen.
-      const lo = -this.tickX, hi = w + this.tickX, G = H.tickerBar.fade.guard;
-      for (const e of run.children)
+      run.x = H.ticker.runX - (t * T.speed) % this.tickW;
+      // the band's mask fades the run into its ends. A piece (icon, text) reaching the screen's edge, past the band and so
+      // under the mask's clear end, also fades itself out before it would be drawn off the screen.
+      const lo = -this.tickX, hi = w + this.tickX, G = T.fade.guard;
+      for (const { e, w: ew } of this.tickItems) {
+        const ex = run.x + e.x;
+        e.visible = ex < hi + G && ex + ew > lo - G;
+        if (!e.visible) continue;
         for (const p of e.children) {
           // the piece's real left edge (texts are centred on their x); measured once, the texts never change
           const q = p as Container & { lx?: number };
           q.lx ??= q.getLocalBounds().x * q.scale.x;
-          const l = run.x + e.x + p.x + q.lx, r = l + q.width;
+          const l = ex + p.x + q.lx, r = l + q.width;
           p.alpha = Math.min(smooth(lo, lo + G, l), smooth(hi, hi - G, r));
           p.visible = p.alpha > 0;
         }
+      }
       const ph = (tt: number) => 0.5 + 0.5 * Math.cos((tt / H.tickerBar.lampPeriod) * Math.PI * 2);
       lamps[1].alpha = ph(t);
       lamps[3].alpha = ph(t + H.tickerBar.lampPhase);
@@ -491,16 +510,6 @@ class Home implements Scene {
     const sh = new Sheen(H.tickerBar.w, H.tickerBar.h, H.sheens.tickerPeriod, H.sheens.tickerDelay, H.sheens.tickerAlpha);
     cap.addChild(sh);
     this.sheens.push(sh);
-  }
-
-  private prizeWords(p: ReturnType<typeof prizeOf>): string {
-    switch (p.kind) {
-      case "video": return tr("prize.videos", { n: p.n });
-      case "ticket": return tr("prize.tries", { n: p.n });
-      case "discount": return tr("prize.discount", { n: p.n });
-      case "stars": return tr("prize.stars", { n: p.n });
-      default: return tr("prize.empty");
-    }
   }
 
   // ------------------------------------------------------------------ hero: halo, ticket badge
@@ -676,7 +685,7 @@ class Home implements Scene {
     this.placeChips();
     // ticker
     let y = top + H.starsChip.h + H.comp.gap;
-    this.tick.visible = !compact && !land;
+    this.tick.visible = this.tickOn && !compact && !land;
     if (this.tick.visible) {
       this.tick.position.set(Math.round(x0), Math.round(y));
       const cap = this.tick.children[0] as ReturnType<typeof capsule>;
@@ -890,7 +899,7 @@ class Home implements Scene {
     // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken), the tag keeps the count
     const none = !w.free && nx === "none";
     this.badgeText.text = none ? tr("win.buy") : tr("wheel.spin");
-    const tag = w.free ? tr("home.free") : w.tries > 0 ? tr("home.triesBadge", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesBadge", { n: 0 });
+    const tag = w.free ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
     if (this.badgeTagText.text !== tag) {
       this.badgeTagText.text = tag;
       this.layoutTag();

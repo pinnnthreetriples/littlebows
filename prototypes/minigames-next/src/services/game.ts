@@ -1,7 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin } from "./api";
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
@@ -124,6 +124,15 @@ export async function load(): Promise<void> {
   lastWake = Date.now();
   await checkHeld();
 }
+
+/** The demo's winners feed: the same shape the server sends, so the ticker takes both the same way. */
+const DEMO_FEED: ServerWin[] = [
+  { who: "Д***", kind: "videos", n: 3 }, { who: "Л***", kind: "discount", n: 50 }, { who: "М***", kind: "videos", n: 2 }, { who: "А***", kind: "tries", n: 3 },
+  { who: "", kind: "keys", n: 1 }, { who: "И***", kind: "videos", n: 10 }, { who: "О***", kind: "stars", n: 20 },
+];
+/** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (an older
+ * server, the new game off for the player) — the ticker is then not shown. */
+export const winsFeed = (): ServerWin[] => (DEMO ? DEMO_FEED : state?.wins_feed ?? []);
 
 /** The player's first name in the bot (the server's), if it said one. */
 export const playerName = (): string | undefined => state?.name || undefined;

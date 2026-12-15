@@ -56,13 +56,13 @@ export const playLook = {
    *  each glow from `tail` of its size and none at the tail up to its full size at the head (the opacity grows as
    *  (place along the arc)^`along`); the head's own glow (`head`) */
   trail: {
-    width: 40, alpha: 0.5, haze: { width: 120, alpha: 0.45 }, head: { size: 80, alpha: 0.45 }, points: 20, minSpan: 0.01, minStrength: 0.002, tail: 0.45, along: 1.5,
+    width: 26, alpha: 0.95, haze: { width: 64, alpha: 0.6 }, head: { size: 60, alpha: 0.6 }, points: 36, minSpan: 0.01, minStrength: 0.002, tail: 0.15, along: 1,
     colors: { day: { ribbon: "white", haze: "cyan1", head: "white" }, night: { ribbon: "cyan1", haze: "lilac1", head: "night1" } } as const,
   },
   /** the trail of the player's finger on the rim: it follows the angle of the finger from the wheel's centre; its tail is the
    *  path of the last `window` s (it grows with the speed and is cut to `maxSpan` rad); on release a flash at the head
    *  (`flash` × its size) and it goes out over `out` s, pushed on `push` rad in the throw's direction; a cancel goes out in `cancel` s */
-  finger: { window: 0.25, maxSpan: 1.9, flash: 1.5, out: 0.2, push: 0.3, cancel: 0.12 },
+  finger: { window: 0.4, maxSpan: 1.1, flash: 1.5, out: 0.2, push: 0.3, cancel: 0.12 },
   /** the tap hint during the cruise: «ТАПАЙ — РАЗГОНЯЙ!», a hand poking a ring (old .hint at stage 195, 400) */
   tap: {
     x: 195, y: 400,

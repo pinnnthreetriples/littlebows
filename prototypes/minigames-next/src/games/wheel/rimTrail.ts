@@ -1,7 +1,7 @@
 // THE RIM'S TRAIL (owner 2026-12-15: «подсказка не следует за пальцем и выглядит плохо, она должна быть полупрозрачной,
 // нормальная красивая полоса»): a soft half-transparent arc of light on the wheel's lamp row, bright at its head and
 // fading to the tail, with no hard edge or end. It is a string of soft glows laid along the arc (20 of them in two sizes:
-// a milky core in normal blend that reads on the bright cells, a wide haze of added light), each one more opaque and
+// a milky core and a wide tinted haze, both in normal blend: they read on the bright lamps, where added light is lost), each one more opaque and
 // bigger than the one behind it; the glows overlap into one smooth band, and the head has a bigger glow of its own. The
 // pictures are the game's glow, drawn once: no Graphics redrawn per frame, no filter, no baked strips. Drawn inside the
 // wheel's root (wheel units), so it follows its scale and shake.
@@ -36,14 +36,15 @@ export class RimTrail extends Container {
       return s;
     };
     for (let i = 0; i < T.points; i++) {
-      this.haze.push(bead(palette[C.haze], true));
+      this.haze.push(bead(palette[C.haze], false));
       this.core.push(bead(palette[C.ribbon], false));
     }
     this.head.anchor.set(0.5);
     this.head.blendMode = "add";
     this.head.tint = palette[C.head];
-    // order by blend: the hazes (added), then the milky cores (normal), then the head's glow (added)
-    this.addChild(...this.core, ...this.haze, this.head);
+    // the hazes (a tinted veil in normal blend: added light would vanish on the bright lamp row), the milky cores over them,
+    // then the head's glow (added)
+    this.addChild(...this.haze, ...this.core, this.head);
   }
 
   /** Draws the arc through `angles` (rad, 0 = right, clockwise; the oldest first) at strength `k` (0..1). One angle, or a

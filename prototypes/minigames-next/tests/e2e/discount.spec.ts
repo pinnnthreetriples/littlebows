@@ -95,7 +95,8 @@ test("the plate shows the player's discount; none, no plate", async ({ page }) =
   expect(find(t, /^СКИДКА −25%$/)).toBeTruthy();
   // «на покупку видео»: ONE line under the title (the exact condition is in the «ЛИЧНАЯ СКИДКА» sheet)
   expect(t.filter((x) => /покупк/.test(x.text) && !x.off).map((x) => x.text)).toEqual(["на покупку видео"]);
-  expect(find(t, /50%/), "no other percent anywhere").toBeFalsy();
+  // (the winners ticker's «Л***: скидка 50%» is another player's win, not the player's own discount)
+  expect(find(t.filter((x) => !/^[^:]+: /.test(x.text)), /50%/), "no other percent anywhere").toBeFalsy();
   await open(page, "q=low&disc=0");
   expect((await texts(page)).filter((x) => /СКИДКА|покупк/.test(x.text)), "no plate without a discount").toEqual([]);
 });

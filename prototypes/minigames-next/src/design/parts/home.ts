@@ -52,7 +52,7 @@ export const homeLook = {
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
     pill: { h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
     watch: { size: 27, over: 4 },
-    time: { size: 11, sw: 2.2, depth: 1.5 },
+    time: { size: 12, sw: 2.2, depth: 1.5 },
     /** the clock's cells: a digit's, a colon's — the widest digit's width and this much more */
     cell: { pad: 1 },
   },
@@ -152,9 +152,10 @@ export const homeLook = {
      *  the window's width gives it (the accepted 0.93), and under that only so far as the cards would leave the window */
     tight: { cardGap: 8 }, minK: 0.93,
   },
-  /** the winners ticker: size, the demo winners, the fade at both ends, the lamps */
+  /** the winners ticker (the server's feed of the latest wins, shown from `minItems` lines up, at most `maxItems`): size, the
+   *  run's speed (px a second, the same however many lines), the text, the fade at both ends, the lamps */
   tickerBar: {
-    bandFallback: 300, w: 358, h: 36, demoDiscount: 50, iconPic: 26, nameGap: 6, prizeGap: 5, itemGap: 26,
+    bandFallback: 300, w: 358, h: 36, minItems: 5, maxItems: 12, speed: 38, textColor: "gold3", iconPic: 26, nameGap: 6, itemGap: 30,
     lampSize: 18, lampPeriod: 1.6, lampPhase: 0.7,
     /** the soft ends (owner 2026-12-15: names were cut off at the edges): the run is hidden under the end lamps for
      *  `inset` px, then fades in over `len` px (a mask over the band); a piece fades itself out over `guard` px before
