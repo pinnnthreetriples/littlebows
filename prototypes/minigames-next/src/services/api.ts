@@ -123,4 +123,4 @@ export interface Play {
   offer: ServerOffer | null;
 }
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
-export interface HistoryItem { id: number; kind: string; amount: number; at: string }
+export interface HistoryItem { id: string | number; kind: string; amount: number; at: string }
