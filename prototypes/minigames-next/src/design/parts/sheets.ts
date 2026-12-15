@@ -100,6 +100,8 @@ export const sheetsLook = {
 
   // ---- «almost enough» ----
   almost: {
+    /** «почти хватает» only when the stars cover this share of the cheapest offer (owner 2026-12-15) */
+    near: 0.5,
     have: { h: 34, gap: 4, star: 24, num: 20 },
     /** «ДОПЛАТИТЬ» once, over the column of what is left to pay (owner 2026-12-15: it stood in every row) */
     head: { h: 12, gap: 5 },
