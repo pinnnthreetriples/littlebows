@@ -182,6 +182,8 @@ export class WheelView {
   private pressReq = 0;
   /** the hub's press spring this frame: a scene's own centre (the spin dome) follows it */
   hubSpring = 1;
+  /** the hub's own swell on top of its breath (the room's sapphire, the button there, pulses while the wheel waits) */
+  hubPulse = 0;
   /** per-sector moment the idle beam last "called" its prize */
 
   constructor(prizes: Prize[], opts: WheelOpts = {}) {
@@ -603,7 +605,7 @@ export class WheelView {
       // the hub is one piece of the wheel (owner 2026-12-14: the stone turned inside its claws, the spikes on their own):
       // sun, ring, claws and stone turn with the wheel and breathe together; the stone lives by its light only
       const br = Math.sin(t * LK.update.k59);
-      const k = (1 - LK.update.k58 * (1 - shownA)) * HUBK * (hubOn ? HI.k0 : HI.k) * sHub * u * (1 + LK.update.k70 * br + LK.update.k69 * beat);
+      const k = (1 - LK.update.k58 * (1 - shownA)) * HUBK * (hubOn ? HI.k0 : HI.k) * sHub * u * (1 + LK.update.k70 * br + LK.update.k69 * beat) * (1 + this.hubPulse);
       C.scale(k);
       C.alpha = shownA;
       const rr = S.theta, rs = 1;
