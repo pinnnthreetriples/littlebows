@@ -15,8 +15,9 @@ import { ease, time } from "../design/tokens";
 import { D2R } from "../fx/curves";
 import { profileLook } from "../design/parts/profile";
 import type { HistoryItem } from "../services/api";
-import { getWallet, history, isOwner, onWallet, refresh, wasOwner, type Wallet } from "../services/game";
-import { date, num, onLang, t as tr } from "../services/i18n";
+import type { ArtName } from "../design/art";
+import { getWallet, history, isOwner, onWallet, playerName, refresh, wasOwner, type Wallet } from "../services/game";
+import { date, num, onLang, t as tr, type Key } from "../services/i18n";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, type Frame } from "../ui/pixi/frames";
 import { Ribbon } from "../ui/pixi/ribbon";
@@ -36,6 +37,23 @@ const pageK = (l: Layout): number => Math.min(1, l.width / L.designW);
 
 export function profileScene(): Scene {
   return new Profile();
+}
+
+/** What a row of the ledger says: stars topped up, spent on a spin, won in the room (the old kinds), and the wheel's
+ * wins (the new game's kinds): videos, tries, keys, a discount, each with its own unit after the amount (a percent
+ * has none). An unknown kind reads as a win of stars, as before. */
+const ROWS = {
+  topup: { title: "hist.topup", unit: "rb_star" },
+  spin: { title: "hist.spin", unit: "rb_star" },
+  win: { title: "hist.win", unit: "rb_star" },
+  won_video: { title: "hist.wonVideo", unit: "ic_video" },
+  won_tries: { title: "hist.wonTries", unit: "ic_ticket" },
+  won_key: { title: "hist.wonKey", unit: "nt_key" },
+  won_discount: { title: "hist.wonDiscount", unit: null },
+} as const satisfies Record<string, { title: Key; unit: ArtName | null }>;
+function rowOf(it: HistoryItem): { kind: keyof typeof ROWS; title: Key; unit: ArtName | null } {
+  const kind = it.kind in ROWS ? (it.kind as keyof typeof ROWS) : "win";
+  return { kind, ...ROWS[kind] };
 }
 
 /** `at` may be an ISO string or epoch seconds / milliseconds. */
@@ -108,7 +126,8 @@ class Profile implements Scene {
   private get hasMore(): boolean {
     return this.items.length > this.shownN || this.next != null;
   }
-  private next: number | null = null;
+  /** the server's cursor of the next page, sent back as it came (a string; a number from older servers) */
+  private next: string | number | null = null;
   private loading = false;
   private shown = -1;
   private count = { v: 0 };
@@ -232,7 +251,8 @@ class Profile implements Scene {
 
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
-    this.wallet.setName(user()?.first_name || tr("profile.player"), user()?.username);
+    // Telegram's first name, else the bot's (the server's), else «Игрок»
+    this.wallet.setName(user()?.first_name || playerName() || tr("profile.player"), user()?.username);
     // the bot's page allows no pictures from other sites (its CSP): Telegram's photo is not even asked for there
     this.wallet.setPhoto(import.meta.env.MODE === "bot" ? undefined : user()?.photo_url);
     put(this.wallet.caption, tr("profile.stars").toUpperCase());
@@ -286,9 +306,10 @@ class Profile implements Scene {
     }
     const fresh: Container[] = [];
     this.items.slice(from, this.shownN).forEach((it, j) => {
-      const kind = it.kind === "topup" || it.kind === "spin" ? it.kind : "win";
+      const row = rowOf(it);
       const plus = it.amount >= 0;
-      const part = historyRow(kind, tr(`hist.${kind}` as "hist.win"), when(it.at), plus, `${plus ? "+" : "−"}${num(Math.abs(it.amount))}`, w, from + j, this.k);
+      const amount = row.unit === null ? tr("hist.pct", { n: num(Math.abs(it.amount)) }) : `${plus ? "+" : "−"}${num(Math.abs(it.amount))}`;
+      const part = historyRow(row.kind, tr(row.title), when(it.at), plus, amount, w, from + j, this.k, row.unit);
       const wrap = new Container({ label: "rowWrap" });
       const inner = new Container();
       inner.addChild(part.root);
