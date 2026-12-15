@@ -48,7 +48,7 @@ export function chests(lay: TrioLayout, tap: (i: number) => void, pressable: (c:
     light.tint = palette[C.light.tint];
     light.width = light.height = size * C.wK * C.light.k;
     light.alpha = C.light.alpha;
-    const rig = new ChestRig(size);
+    const rig = new ChestRig(size, C.glint);
     slot.addChild(light, rig);
     const w = size * C.wK * C.hitK, top = size * C.topK;
     pressable(slot, () => tap(i), { x: -w / 2, y: -top, w, h: top + size * C.baseK });

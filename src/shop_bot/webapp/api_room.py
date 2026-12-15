@@ -19,7 +19,7 @@ from shop_bot.services.i18n import mark, t
 from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.throttle import cooldown
-from shop_bot.webapp.api import BAD_REQUEST, REQUEST_ID, _int, body_of
+from shop_bot.webapp.api import BAD_REQUEST, REQUEST_ID, _int, _offer, body_of
 from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, STARS, TASKS, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
@@ -75,7 +75,8 @@ async def post_chest(request: web.Request) -> web.Response:
             request,
             deliver(request.app[BOT], request.app[MAKER], request.app[CONFIG].tz, user_id, play_id),
         )
-    return web.json_response(answer)
+    # the scenario ended at the play: the offer as the play's own answer gives it (the lobby's badge)
+    return web.json_response(answer | {"offer": await _offer(request, play_id)})
 
 
 def _later(request: web.Request, job: Coroutine[Any, Any, None]) -> None:

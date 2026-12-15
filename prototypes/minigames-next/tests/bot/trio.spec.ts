@@ -49,3 +49,35 @@ test("«open all» refused for too few stars: the top-up sheet, no retry by itse
   expect(w.count("/api/play/chest")).toBe(1);
   expect((await hook(page))?.outcome ?? null).toBe(null);
 });
+
+// the scenario's offer comes with the choice (webapp/api_room.py post_chest): on the way back the home shows its plate
+// at once, though the state (mocked without an offer) is not asked again
+const NEWBIE = { percent: 50, left: 86_400, scope: "video", pack: { count: 5, stars: 250, cents: 500 }, videos_url: "" };
+const plate = async (page: Page) => (await texts(page)).filter((t) => /СКИДКА|ЛЮБОЕ ВИДЕО/.test(t.text) && !t.off).map((t) => t.text);
+for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], ["sell", "ПРОДАТЬ"]] as const)
+  test(`«${action}»: the newbie's discount plate is on the home right after the choice`, async ({ page }) => {
+    const keys = action === "sell" ? 1 : 0;
+    await page.route("**/api/play/chest", (r) => json(r, { outcome: action, chest: action === "one" ? 1 : null, keys, stars_balance: 30, offer: NEWBIE }));
+    await toTrio(page);
+    expect(await plate(page)).toEqual([]);
+    if (word) {
+      const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ").toUpperCase() === word)!;
+      await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
+    } else {
+      const at = (await hook(page))!.chests[1];
+      await page.mouse.click(at.x, at.y);
+    }
+    await expect.poll(() => has(page, "К КОЛЕСУ"), { timeout: 20_000 }).toBe(true);
+    await page.waitForTimeout(800);
+    const back = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ").toUpperCase() === "К КОЛЕСУ")!;
+    await page.mouse.click(back.x + back.w / 2, back.y + back.h / 2);
+    // from the wheel back to the home
+    const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+    for (let i = 0; i < 4 && (await depth()) > 1; i++) {
+      await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+      await page.waitForTimeout(2000);
+    }
+    await expect.poll(depth).toBe(1);
+    await home(page);
+    expect(await plate(page)).toEqual(["СКИДКА -50%", "НА ЛЮБОЕ ВИДЕО"]);
+  });

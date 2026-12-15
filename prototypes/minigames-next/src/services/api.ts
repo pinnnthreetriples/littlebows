@@ -122,6 +122,6 @@ export interface Play {
 }
 export interface Chests { count: number; price: number; left: number }
 /** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
-export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number }
+export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null }
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
 export interface HistoryItem { id: number; kind: string; amount: number; at: string }

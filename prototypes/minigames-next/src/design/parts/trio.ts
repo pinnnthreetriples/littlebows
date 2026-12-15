@@ -20,10 +20,11 @@ export const trioLook = {
      *  `topK` of the size above the centre, the box's bottom `baseK` below it. The middle one is `mid` times bigger and
      *  stands `forward` px lower; neighbours overlap by `lap` of a side chest's drawn width. Sizes: as big as the grid's
      *  width allows, at most `max` (a side chest's size), at least `min`, at most `hK` of the screen's height. The tap
-     *  box is `hitK` of the drawn width. The light under each. */
+     *  box is `hitK` of the drawn width; the idle glint `glint` of the deck chest's (it covered a neighbour). The light
+     *  under each. */
     chest: {
       wK: 0.8, topK: 0.49, baseK: 0.425, mid: 1.18, forward: 8, lap: 0.04,
-      max: 150, min: 64, hK: 0.17, hitK: 1.05,
+      max: 150, min: 64, hK: 0.17, hitK: 1.05, glint: 0.55,
       light: { k: 1.9, alpha: 0.5, tint: "gold3" },
     },
     /** the deck's podium under the chests: as wide as the row × `wK` (its picture `w` wide at scale 1); the chests'
@@ -46,7 +47,7 @@ export const trioLook = {
      *  (`dx`, `dy`) × the button's half size from the button's centre */
     price: { h: 30, padX: 12, dx: 0.78, dy: -0.92, tilt: -0.08, text: { size: 16, sw: 3, depth: 2 } },
     /** the line under each button (12 px, gold, in colour): its gap under the button; the key picture before «+1 ключ» */
-    caption: { size: 12, sw: 2.6, depth: 2, dy: 12, key: 26, keyGap: 2 },
+    caption: { size: 14, sw: 2.8, depth: 2, dy: 12, key: 28, keyGap: 2 },
     /** after the choice: the line of the outcome, `dy` under the podium */
     result: { size: 16, sw: 3, depth: 2.5, dy: 36 },
     /** after a sale: the big key over the row (the «НУЖЕН КЛЮЧ» sheet's key in its light), its width as a share of the
@@ -62,8 +63,9 @@ export const trioLook = {
     chestIn: { dy: -40, from: 0.6 },
     /** the idle sway, one chest after another: up and down, a tilt (rad), one swing's time, the lag between chests */
     bob: { dy: 5, tilt: 0.05, t: 0.9, lag: 0.3 },
-    /** the rig's own idle loop (a shake and a glint now and then) runs this many seconds apart from chest to chest */
-    idleLag: 0.8,
+    /** the rig's own idle loop (a shake and a glint, time.loop6 long) runs a third of it apart from chest to chest: the
+     *  glints go along the row one after another */
+    idleLag: 0.87,
     hintRise: 10,
     buttonRise: 20,
     /** the chosen chest: it grows to `grow` (never past the grid), frets for `tense` s, the lock flies off (`lock` s),

@@ -137,3 +137,19 @@ async def test_the_choice_is_404_while_the_new_game_is_off(
     body = await to_the_video(web, sessionmaker)
     monkeypatch.setitem(settings.DEFAULTS, "new_games_enabled", "0")
     assert (await pick(web, body["play_id"], "one", 0)).status == 404
+
+
+@pytest.mark.parametrize(("action", "chest"), [("one", 1), ("all", None), ("sell", None)])
+async def test_the_choice_brings_the_newbie_offer_at_once(
+    web: TestClient, sessionmaker: async_sessionmaker, action: str, chest: int | None
+) -> None:
+    """The scenario ended at the play: its answer and the choice's both carry the offer (the
+    lobby's badge right away), the same as the state's."""
+    body = await to_the_video(web, sessionmaker)
+    await give(sessionmaker, stars=200)
+    answer = await (await pick(web, body["play_id"], action, chest)).json()
+    state = await (await web.get("/api/state", headers=auth())).json()
+    assert answer["offer"] is not None and answer["offer"]["percent"] > 0
+    assert answer["offer"]["percent"] == state["offer"]["percent"] == body["offer"]["percent"]
+    again = await (await pick(web, body["play_id"], "sell")).json()  # a repeat: the same offer
+    assert again["offer"]["percent"] == answer["offer"]["percent"]

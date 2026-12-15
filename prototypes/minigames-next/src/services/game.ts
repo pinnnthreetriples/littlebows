@@ -384,6 +384,8 @@ export async function chooseChests(action: "one" | "all" | "sell", chest: number
   const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest });
   wallet.keys = r.keys;
   wallet.stars = r.stars_balance;
+  // the scenario's offer comes with the choice: the lobby's badge is there on the way back
+  if (r.offer) offer = offerOf(r.offer);
   emit();
   return r;
 }
