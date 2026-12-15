@@ -21,7 +21,11 @@ const src = path.resolve(root, SOURCE_DIR);
 const trash = path.join(root, "trash", "assets-" + Date.now());
 
 // a fresh raw folder each time (old ones go to trash/, nothing is deleted)
-for (const d of [raw, out, path.join(root, ".assetpack")]) if (fs.existsSync(d)) { fs.mkdirSync(trash, { recursive: true }); fs.renameSync(d, path.join(trash, path.basename(d))); }
+// (the folder itself stays and its contents move: Windows refuses to rename a folder a dev server is watching)
+for (const d of [raw, out, path.join(root, ".assetpack")]) if (fs.existsSync(d)) {
+  fs.mkdirSync(path.join(trash, path.basename(d)), { recursive: true });
+  for (const f of fs.readdirSync(d)) fs.renameSync(path.join(d, f), path.join(trash, path.basename(d), f));
+}
 
 const FRAMES = new Set(["bt_frame", "button2", "bt_glass", "gl_pink", "gl_gold", "panel", "rb_band"]);
 let n = 0;
