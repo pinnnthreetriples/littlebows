@@ -3,13 +3,14 @@
 // - Grab: in the idle state a finger takes the rim and the wheel follows it; let go fast enough clockwise and the spin
 //   starts from that speed (the prize is still the server's); too weak and it swings back onto the nearest sector.
 // - SwipeHint: while the wheel waits untouched, a hand comes down on the upper right of the rim, drags along it
-//   clockwise with a soft trail behind the finger, and lets go; it hides on the first touch. With a mouse too: the rim
+//   clockwise with a soft half-transparent trail of light on the lamps behind the finger (rimTrail.ts), and lets go; it
+//   hides on the first touch, and the trail then follows the real finger (FingerTrail). With a mouse too: the rim
 //   is thrown by a drag there as well (owner 2026-12-14: the hand shows the swipe, never a press of «КРУТИТЬ»).
 // - TapHint: during the cruise, when nobody tapped for a while, «ТАПАЙ — РАЗГОНЯЙ!» and a hand poking a ring.
 import gsap from "gsap";
-import { Container, MeshRope, Point, Sprite } from "pixi.js";
-import { ring as ringTex, swipeTrail } from "../../fx/textures";
-import { fxLook } from "../../design/parts/fx";
+import { Container, Sprite } from "pixi.js";
+import { ring as ringTex } from "../../fx/textures";
+import { navBusy, top } from "../../core/nav";
 import { onFrame } from "../../core/loop";
 import { palette } from "../../design/tokens";
 import { playLook } from "../../design/parts/play";
@@ -19,12 +20,20 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { shine } from "../../ui/pixi/letters";
 import { capsule } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
-import { K0, RO } from "./geometry";
+import { K0, RB } from "./geometry";
+import { RimTrail, type FingerTrail } from "./rimTrail";
 import type { WheelState } from "./view";
 
 const P = playLook;
 const D2R = Math.PI / 180;
 const now = (): number => performance.now();
+
+/** Something is open over the scene (a sheet, the chest, the win window, a scene change under way) apart from the overlays
+ *  `own` of the scene itself: no hint shows over it. */
+export function overlayOpen(own: readonly string[] = []): boolean {
+  const t = top();
+  return navBusy() || (!!t && t.kind !== "scene" && !own.includes(t.id));
+}
 
 /** When the idle hint may show (old swipeLoop): first after a quiet while, again a while after a touch or after it hid. */
 class Idle {
@@ -53,7 +62,7 @@ export interface WheelAt { x: number; y: number; r: number; s: number }
 export class Grab {
   private g: { a: number; th: number; sum: number; hist: [number, number][] } | null = null;
   private coast: { v: number; stop: () => void } | null = null;
-  constructor(private S: WheelState, private step: () => number, private o: { can(): boolean; at(): WheelAt; onThrow(speed: number): void; onTouch(): void }) {}
+  constructor(private S: WheelState, private step: () => number, private o: { can(): boolean; at(): WheelAt; onThrow(speed: number): void; onTouch(): void; trail?: FingerTrail }) {}
   get held(): boolean {
     return !!this.g;
   }
@@ -70,6 +79,7 @@ export class Grab {
     if (!this.o.can() || rr > c.r + P.grab.rimSlack * c.s || rr < P.grab.hubMin * c.s) return false;
     gsap.killTweensOf(this.S, "theta");
     this.g = { a: Math.atan2(y - c.y, x - c.x), th: this.S.theta, sum: 0, hist: [[now(), 0]] };
+    this.o.trail?.begin(this.g.a, now());
     return true;
   }
   move(x: number, y: number): void {
@@ -82,6 +92,7 @@ export class Grab {
     g.a = a;
     g.sum += d;
     this.S.theta = g.th + g.sum;
+    this.o.trail?.move(a, now());
     g.hist.push([now(), g.sum]);
     if (g.hist.length > P.grab.samples) g.hist.shift();
   }
@@ -93,6 +104,7 @@ export class Grab {
     const from = g.hist.find((p) => t - p[0] < P.grab.window) ?? g.hist[g.hist.length - 1];
     const dt = Math.max(P.grab.minDt, (t - from[0]) / 1000);
     const v = (g.sum - from[1]) / dt;
+    this.o.trail?.release(t, Math.sign(v));
     if (this.o.can() && (v > P.grab.fast || (g.sum > P.grab.turn && v > P.grab.slow))) {
       haptic("press");
       const speed = Math.min(P.grab.max, Math.max(P.grab.min, v));
@@ -123,6 +135,7 @@ export class Grab {
   cancel(): void {
     if (!this.g) return;
     this.g = null;
+    this.o.trail?.cancel(now());
     this.settle();
   }
   /** back onto the nearest sector (a weak drag, or a throw the server refused) */
@@ -143,20 +156,18 @@ function handParts(H: { w: number; cuffX: number; cuffY: number; cuffW: number; 
   return { c, hn, cf };
 }
 
-/** The swipe hint, drawn inside the wheel's root (wheel units; the rim radius is RO). */
+/** The swipe hint, drawn inside the wheel's root (wheel units; the lamp row's radius is RB). */
 export class SwipeHint extends Container {
   private hand: ReturnType<typeof handParts>;
   private ring = new Sprite(ringTex());
-  private pts = Array.from({ length: P.swipe.trail.points }, () => new Point());
-  private rope = new MeshRope({ texture: swipeTrail(), points: this.pts });
-  private trail = new Container({ label: "trail" });
+  /** the arc of light the hand draws on the lamps and leaves fading behind it */
+  private trail = new RimTrail(RB);
   private p = { a: P.swipe.a0 as number, press: 0, tail: 0, glow: 0, ring: P.swipe.ring.from as number };
   private tl: gsap.core.Timeline;
   private idle = new Idle();
-  /** `night`: the night room's wheel (its cuff, and its wider rim of radius `ro`) */
-  constructor(night = false, private ro: number = RO) {
+  constructor() {
     super({ label: "swipeHint" });
-    this.hand = handParts(P.swipe.hand, night ? "nw_cuff" : "hd_cuff");
+    this.hand = handParts(P.swipe.hand);
     const W = P.swipe;
     this.eventMode = "none";
     this.visible = false;
@@ -164,8 +175,6 @@ export class SwipeHint extends Container {
     this.ring.anchor.set(0.5);
     this.ring.blendMode = "add";
     this.ring.tint = palette[W.ring.tint];
-    // drawn over the glass, not added to it: added light vanished on the bright sectors
-    this.trail.addChild(this.rope);
     this.addChild(this.trail, this.ring, this.hand.c);
     const T = W.tl, p = this.p;
     this.tl = gsap.timeline({ repeat: -1, repeatDelay: T.repeatDelay, paused: true })
@@ -187,6 +196,15 @@ export class SwipeHint extends Container {
   seen(t: number): void {
     if (this.idle.seen(t)) this.fade(false);
   }
+  /** something opened over the scene (the chest, the win window, a sheet, a scene change): the hint is gone at once */
+  hold(t: number): void {
+    if (!this.visible) return;
+    this.idle.seen(t);
+    gsap.killTweensOf(this);
+    this.alpha = 0;
+    this.visible = false;
+    this.tl.pause();
+  }
   /** every frame: `waiting` = the wheel is idle, untouched, the camera out */
   update(t: number, waiting: boolean): void {
     const w = this.idle.want(t, waiting);
@@ -207,28 +225,20 @@ export class SwipeHint extends Container {
   }
   private put(): void {
     const W = P.swipe, H = W.hand, p = this.p;
-    const R = this.ro * W.radius, an = p.a * D2R, u = 1 / K0;
-    const x = R * Math.cos(an), y = R * Math.sin(an);
+    const an = p.a * D2R, u = 1 / K0, x = RB * Math.cos(an), y = RB * Math.sin(an);
     this.hand.c.position.set(x, y + H.lift * u * (1 - p.press));
     this.hand.c.rotation = (H.tilt + (p.a - W.a0) * H.tiltPerDeg) * D2R;
     this.hand.c.scale.set(u * (H.scale - H.pressScale * p.press));
     this.ring.position.set(x, y);
     this.ring.width = this.ring.height = W.ring.size * u * p.ring;
-    // the comet: from the tail to the fingertip along the arc, `width` px thick on screen
+    // the arc: from the tail (`tail` % of the path behind the head) to the fingertip, a soft light on the lamps
     const span = W.a1 - W.a0, f = ((p.a - W.a0) / span) * 100, t0 = Math.max(0, f - p.tail);
-    this.trail.visible = p.glow > 0 && f - t0 > 0;
-    if (!this.trail.visible) return;
-    const k = (W.trail.width * u) / fxLook.tex.swipeTrail.h, n = this.pts.length - 1;
-    this.trail.scale.set(k);
-    this.trail.alpha = W.trail.alpha * p.glow;
-    this.pts.forEach((pt, i) => {
-      const at = (W.a0 + (span * (t0 + ((f - t0) * i) / n)) / 100) * D2R;
-      pt.set((R * Math.cos(at)) / k, (R * Math.sin(at)) / k);
-    });
+    this.trail.set([(W.a0 + (span * t0) / 100) * D2R, an], p.glow);
   }
   dispose(): void {
     this.tl.kill();
     gsap.killTweensOf(this);
+    this.trail.destroy({ children: true, context: true });
   }
 }
 
@@ -288,6 +298,14 @@ export class HubHint extends Container {
   /** a finger touched the screen: the hint goes and waits a while */
   seen(t: number): void {
     if (this.idle.seen(t)) this.fade(false);
+  }
+  /** something opened over the scene (a sheet, the win window, a scene change): the hint is gone at once */
+  hold(t: number): void {
+    if (!this.visible) return;
+    this.idle.seen(t);
+    gsap.killTweensOf(this);
+    this.alpha = 0;
+    this.visible = false;
   }
   /** every frame: `waiting` = the wheel is idle, untouched, the camera out */
   update(t: number, waiting: boolean): void {
@@ -356,6 +374,16 @@ export class TapHint extends Container {
   turboOn(): void {
     this.turbo = true;
     if (this.shownNow) this.toggle(false);
+  }
+  /** something opened over the scene (the chest, the win window, a sheet): the hint is gone at once */
+  hold(): void {
+    if (!this.visible) return;
+    gsap.killTweensOf(this);
+    this.shownNow = false;
+    this.alpha = 0;
+    this.visible = false;
+    this.wordLoop?.kill();
+    this.wordLoop = null;
   }
   update(t: number, z: number): void {
     const T = P.tap;

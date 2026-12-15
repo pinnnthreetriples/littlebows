@@ -3,11 +3,10 @@
 import { ease, time } from "../tokens";
 
 export const spinLook = {
-  /** cruise speed (rad/s), cruise seconds, decay seconds, when the camera starts coming in (s) */
+  /** cruise speed (rad/s), cruise seconds, decay seconds */
   base: 10.5,
   cruise: 4.4,
   decaySeconds: 9,
-  zoomAt: 0.8,
   /** old ds/shows.js TURBO and turbo.js: mechanic tuning */
   turbo: { taps: 18, seconds: 2.6, stages: [0.34, 0.67], boost: 2.8, boostMax: 9, drainAfter: 0.45, drain: 0.1 },
   /** the decay ease: cumulative of exp(-rate t) * min(1, (1-t)/tail)^power, normalised */
@@ -31,7 +30,7 @@ export const spinLook = {
      *  shake, the heat and the speed lines start at the hit (the scene springs the wheel then) */
     hitAt: 0.15,
     punch: { to: -0.035, duration: 0.13, ease: ease.inStrong, back: { duration: 0.12, ease: "power4.out" } },
-    shake: { from: 1.35, to: 0.2, duration: 0.6, ease: ease.out },
+    shake: { from: 1, to: 0.2, duration: 0.6, ease: ease.out },
     heat: { duration: 0.25 },
   },
   frame: {
@@ -52,9 +51,18 @@ export const spinLook = {
     /** a spin thrown by the finger (old spin.js): no wind-back, the wheel goes on the way it was thrown (rad per unit of speed) */
     flickTurn: 0.1,
     flickTime: { duration: 0.1, ease: ease.linear },
-    zoomIn: { z: -0.035, duration: time.medium1, ease: ease.wave },
-    zoomHold: { z: 1.014, duration: time.xlong3, ease: ease.inOut },
-    zoomOut: { z: 1, duration: time.long1, ease: ease.wave },
+  },
+  /** THE CAMERA'S LUNGE at the press (owner 2026-12-15: «приближение проработать, сделать более пружинистой, динамичной и
+   *  эффектной»): it starts with the wind-back of the wheel. `prep`: the camera draws back (z below 0, the wheel
+   *  shrinks); `lunge`: a quick throw forward past the target (z over 1, `over` of the way too far); `spring`: it settles
+   *  as a damped spring, z = 1 + over·e^(−decay·t)·cos(2π·t / period) for `duration` s, then rests at 1. From the press to
+   *  rest: prep + lunge + spring.duration ≈ 0.86 s (it was 2.2 s). The player's UI waits for `settled` (the turbo's bar). */
+  camera: {
+    prep: { z: -0.045, duration: 0.1, ease: ease.out },
+    lunge: { z: 1.05, duration: 0.26, ease: ease.inOut },
+    spring: { over: 0.05, period: 0.34, decay: 6.5, duration: 0.5 },
+    /** the flash of light at the throw (`S.lunge`): it rises in `in` and goes out in `out` */
+    accent: { in: { duration: 0.12, ease: ease.out }, out: { duration: 0.34, ease: ease.out } },
   },
   cruiseStart: { from: 2.5, duration: time.xlong2, ease: ease.in },
   settle: {

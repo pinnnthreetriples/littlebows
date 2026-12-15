@@ -52,6 +52,8 @@ export class TurboButton extends Container {
   private medalGone = false;
   /** the turbo is over and the button is going: its charge stays out */
   private cooling = false;
+  /** the button has burst (`explode`): it is gone, with its word, till the next spin's `reset` */
+  private gone = false;
   private words = new Map<string, Sticker>();
   private wordY = 0;
 
@@ -180,6 +182,11 @@ export class TurboButton extends Container {
   reset(): void {
     this.medalGone = false;
     this.cooling = false;
+    this.gone = false;
+    this.body.visible = true;
+    this.glowS.visible = true;
+    this.k.sx = this.k.sy = 1;
+    this.k.y = this.k.flash = this.k.boost = 0;
     gsap.to(this.k, { medal: 1, ...B.medal.back, overwrite: "auto" });
   }
 
@@ -215,7 +222,28 @@ export class TurboButton extends Container {
       .to(k, { sx: 1, sy: 1, bolt: 1, flash: 0, duration: F.settle.duration, ease: F.settle.ease });
   }
 
-  /** the turbo is over: the button sinks away */
+  /** THE BURST at the 18th tap: the button squashes, swells in two or three frames and is gone with its word (`onBlast`
+   *  runs at that moment: the scene throws the flash, the rings and the shards from its face). */
+  explode(onBlast: () => void): void {
+    const X = B.burst, k = this.k;
+    gsap.timeline({ overwrite: true })
+      .to(k, { sx: X.squash.sx, sy: X.squash.sy, y: X.squash.y, bolt: B.almost.boltK, duration: X.squash.duration, ease: X.squash.ease })
+      .to(k, { sx: X.swell.sx, sy: X.swell.sy, y: X.swell.y, flash: X.swell.flash, boost: 1, duration: X.swell.duration, ease: X.swell.ease })
+      .call(() => {
+        this.gone = true;
+        this.body.visible = false;
+        this.glowS.visible = false;
+        onBlast();
+      });
+  }
+
+  /** the button's face on the screen (where the blast comes from) */
+  faceBounds(): { x: number; y: number; w: number; h: number } {
+    const b = this.lamp.getBounds();
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
+  }
+
+  /** the turbo is over: the button sinks away (the lab's button only: in the game it burst) */
   cool(onDone: () => void): void {
     const C = B.cool, k = this.k;
     this.cooling = true;
@@ -250,6 +278,7 @@ export class TurboButton extends Container {
   }
 
   update(t: number, dt: number, S: TurboShow): void {
+    if (this.gone) return;
     const k = this.k;
     const st = Math.min(2, S.stage);
     const per = S.turbo ? B.pulse.periods[2] : B.pulse.periods[st];

@@ -36,13 +36,14 @@ import { ApiError, DEMO, dev, wording } from "../services/api";
 import { reloadOnce } from "../services/reload";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
-import { Grab, SwipeHint, TapHint } from "../games/wheel/play";
+import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
+import { FingerTrail } from "../games/wheel/rimTrail";
 import { backArrow } from "../ui/pixi/back";
 import { SpinDome } from "../games/wheel/dome";
 import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
-import { settleBack, type Spin } from "../games/wheel/spin";
+import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
 import { openAlmost, openNoKey, openRoomLure, openShop, openTopup } from "../screens/sheets";
@@ -51,7 +52,7 @@ import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
-import { openChest } from "../games/chest/scene";
+import { openChest, type ChestEnd } from "../games/chest/scene";
 import { doorFoot, HomeDoor } from "./homeDoor";
 import { MoreCards } from "./homeMore";
 import { OfferPlate } from "./offerPlate";
@@ -180,6 +181,8 @@ class Home implements Scene {
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   private grab!: Grab;
   private swipeHint = new SwipeHint();
+  /** the light on the rim under the player's finger (rimTrail.ts) */
+  private finger!: FingerTrail;
   private tapHint = new TapHint();
   private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
@@ -211,6 +214,23 @@ class Home implements Scene {
   private built = false;
   private L!: Layout;
   private homePlace = { x: 0, y: 0, s: 1 };
+  /** what the backdrop was last told (it is told only when it changes) */
+  private bdCam = -1;
+  private bdScroll = -1;
+  /** the wheel settling in height as the camera comes in (px of the stage) */
+  private land = { v: 0 };
+  /** the wallet's and the arrow's places in the layout (the camera's lunge moves them away from these) */
+  private hudAt = { x: 0, y: 0 };
+  private backAt = { x: 0, y: 0 };
+  /** the spins the server was asked for (the checks) */
+  private asked = 0;
+  private lunging = false;
+  private spread = 0;
+  private placeSpread(): void {
+    const CL = H.camera.lunge, sp = this.spread;
+    this.hud.position.set(this.hudAt.x + CL.spread.hud[0] * sp, this.hudAt.y + CL.spread.hud[1] * sp);
+    this.gameBack.position.set(this.backAt.x + CL.spread.back[0] * sp * (this.L.rtl ? -1 : 1), this.backAt.y + CL.spread.back[1] * sp);
+  }
   private stageFit = { x: 0, y: 0, s: 1 };
   private busy = false;
   private lastSec = 0;
@@ -265,7 +285,8 @@ class Home implements Scene {
     this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
     this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
     wireTurbo(this.turbo, this.wheel);
-    this.wheel.root.addChild(this.swipeHint);
+    this.finger = new FingerTrail(this.wheel.rb);
+    this.wheel.root.addChild(this.swipeHint, this.finger.view);
     // the pad under the game UI takes a finger on the wheel (the dome and the wallet sit above it)
     this.grabPad.eventMode = "static";
     this.gameUI.addChildAt(this.grabPad, 0);
@@ -278,6 +299,7 @@ class Home implements Scene {
       onTouch: () => {
         this.swipeHint.seen(performance.now() / 1000);
       },
+      trail: this.finger,
     });
     // a press on the wheel springs it (a lighter spring when the finger does not take it: spinning, busy)
     this.grabPad.on("pointerdown", (e) => {
@@ -744,10 +766,11 @@ class Home implements Scene {
     this.vig.position.set(W / 2, Hh * H.comp.vigY);
     this.vig.width = W * H.comp.vigW;
     this.vig.height = Hh * H.comp.vigH;
-    this.hud.position.set(W - l.margin - H.comp.hudInset, l.safe.top + 10);
+    this.hudAt = { x: W - l.margin - H.comp.hudInset, y: l.safe.top + 10 };
     this.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
     const BK = playLook.back;
-    this.gameBack.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, l.safe.top + BK.top + BK.edge);
+    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: l.safe.top + BK.top + BK.edge };
+    this.placeSpread();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
     this.tapHint.position.set(this.stageFit.x + playLook.tap.x * s, this.stageFit.y + playLook.tap.y * s);
     this.tapHint.scale.set(s);
@@ -777,11 +800,18 @@ class Home implements Scene {
     const gy0 = bottom - gh, oy0 = gy0 - C.cardGap - H.offerBar.h;
     const hh = Math.max(C.heroMin, oy0 - C.gap - top);
     const k0 = Math.min(kw, hh / C.refH);
-    const ct0 = top + (hh - C.refH * k0) * C.topShare;
+    // the crown stands `heroGap` under the ticker (owner 2026-12-15: an empty strip was left there); the height that frees
+    // goes to the gaps under the hero, which come out equal
+    const ct0 = top + Math.min(C.heroGap, hh - C.refH * k0);
     // the stack under a hero of scale k at compTop, with the gaps t of the way to their least (0: as drawn)
     const place = (k: number, ct: number, t: number) => {
       // pushed down, the plate stands on whole pixels (it is drawn rounded anyway); as drawn, everything stays put
-      const free = ct + this.foot(k) + grid.step;
+      const foot = ct + this.foot(k), free = foot + grid.step;
+      // as drawn with a plate and room to spare: the gaps hero → plate and plate → cards are the same
+      const even = Math.round(foot + (gy0 - foot - H.offerBar.h) / 2);
+      if (plate && t === 0 && even >= free && gy0 - even - H.offerBar.h >= C.cardGap) {
+        return { k, compTop: ct, oy: even, gy: gy0, fits: true };
+      }
       const oy = free > oy0 ? Math.ceil(free) : oy0;
       const gy = plate ? gy0 + (oy - oy0) + lerp(C.cardGap, Math.max(T.cardGap, grid.step), t) - C.cardGap : Math.max(oy0, free + bob);
       return { k, compTop: ct, oy, gy, fits: gy + gh <= bottom + t * C.bottomExtra };
@@ -872,7 +902,8 @@ class Home implements Scene {
     const t = now / 1000;
     this.bd.update(t);
     const S = this.wheel.S;
-    const q = this.q.k;
+    // the camera's move in draws back first (k < 0 for a moment): the wheel's place follows it, everything else stays in 0..1
+    const qm = this.q.k, q = Math.max(0, qm);
     // wheel placement: home ⇄ game camera
     const z = Math.max(0, S.z);
     const gs = this.stageFit.s;
@@ -885,8 +916,12 @@ class Home implements Scene {
     this.stepScroll(dt);
     this.page.y = -this.scroll.y;
     // the wheel lives in the scrolling page: home place in the page's own space, game place on the screen
-    this.wheel.root.position.set(lerp(hp.x, gx, q) + shX, lerp(hp.y, camY - this.page.y, q) + shY);
-    this.wheel.root.scale.set(lerp(hp.s, camK, q) * tense);
+    this.wheel.root.position.set(lerp(hp.x, gx, qm) + shX, lerp(hp.y, camY - this.page.y, qm) + shY + this.land.v * gs);
+    this.wheel.root.scale.set(lerp(hp.s, camK, qm) * tense);
+    // the backdrop's layers move against the wheel: they grow with the camera (the spin's lunge too) and follow the scroll
+    const CL = H.camera.lunge, cam = CL.parallax.game * q + CL.parallax.spin * clamp01(z);
+    if (cam !== this.bdCam) this.bd.setCamera((this.bdCam = cam));
+    if (this.scroll.y !== this.bdScroll) this.bd.setScroll((this.bdScroll = this.scroll.y));
     this.wheel.update(dt, t);
     // home life
     this.heroHalo.alpha = 1 - H.life2.haloDip * (0.5 - 0.5 * Math.cos((t / H.life2.haloPeriod) * Math.PI * 2));
@@ -902,13 +937,29 @@ class Home implements Scene {
     // game life
     // under an open win window the dark cover hides these anyway: switching them off keeps the full-screen layers in budget
     this.burst.alpha = q * this.under.v;
+    // the throw's flash: the light behind the wheel swells and its rays brighten, the screen's edges darken
+    const lg = S.lunge;
+    if (lg > 0 || this.lunging) {
+      this.lunging = lg > 0;
+      const size = H.layout.burstSize * gs * (1 + lg * CL.burst.scale);
+      this.burstGlow.width = this.burstGlow.height = size;
+      this.burstRays.forEach((r, i) => (r.width = r.height = size, (r.alpha = (i ? H.life2.ray2Alpha : H.life2.ray1Alpha) * (1 + lg * CL.burst.rays))));
+    }
+    // the wallet and the arrow step away from the centre as the camera comes in, and come back with it
+    const sp = clamp01(z);
+    if (sp !== this.spread) {
+      this.spread = sp;
+      this.placeSpread();
+    }
     this.burst.visible = this.burst.alpha > H.life2.minAlpha;
-    this.bd.rays.alpha = H.life.raysAlpha * this.under.v;
-    this.bd.rays.visible = this.under.v > H.life2.minAlpha;
+    // the backdrop's fan of rays: its strength is the one number `homeLook.life.raysAlpha` (0 takes them off the screen)
+    const raysA = H.life.raysAlpha * this.under.v;
+    this.bd.rays.alpha = raysA;
+    this.bd.rays.visible = raysA > H.life2.minAlpha;
     this.burst.y = this.stageFit.y + (H.comp.burstY + (1 - clamp01(z)) * H.comp.burstDrop) * gs;
     this.burstRays[0].rotation = (t / H.life2.rays1S) * Math.PI * 2;
     this.burstRays[1].rotation = H.life.ray2Phase - (t / H.life2.rays2S) * Math.PI * 2;
-    this.vig.alpha = S.tense * H.life2.vigTense;
+    this.vig.alpha = Math.min(1, S.tense * H.life2.vigTense + S.lunge * CL.vig);
     if (this.gameUI.visible) for (const f of this.gameAnims) f(t);
     this.turboTop.visible = this.gameUI.visible;
     this.turboTop.alpha = this.gameUI.alpha;
@@ -921,9 +972,16 @@ class Home implements Scene {
     this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
     this.turbo.update(S, t, dt, this.L.width, this.L.height);
     this.gameBack.renderable = !this.turbo.plaqueUp;
-    const waiting = this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.win && !this.chestOpen && !this.grab.held && z < playLook.swipe.zMax;
+    // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
+    const covered = this.chestOpen || !!this.win || overlayOpen(["wheelGame"]);
+    const waiting = !covered && this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.grab.held && z < playLook.swipe.zMax;
+    if (covered) {
+      this.swipeHint.hold(t);
+      this.tapHint.hold();
+    }
     this.swipeHint.update(t, waiting);
-    this.tapHint.update(t, S.z);
+    if (!covered) this.tapHint.update(t, S.z);
+    this.finger.update(now);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
@@ -972,7 +1030,8 @@ class Home implements Scene {
     // the checks open the last video prize's chest again (memory over several chests in a row)
     probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
     probeHook("homeRects", () => this.rects());
-    this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null));
+    probeHook("spinShow", () => this.spinShow());
+    this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null), () => probeHook("spinShow", null));
     back(); // back on the home from the profile or the room
   }
 
@@ -1013,6 +1072,17 @@ class Home implements Scene {
     };
   }
 
+  /** The checks (tests/e2e/spin-show.spec.ts): the camera of the spin, the turbo's bar, the hints, the finger's trail, the
+   *  spins asked of the server. `trailHead`: the angle of the trail's head (rad) and its place on the wheel's centre. */
+  private spinShow(): Record<string, unknown> {
+    const st = this.turbo.state, sh = this.swipeHint, th = this.tapHint;
+    return {
+      camSettled: camera.settled, z: this.wheel.S.z, meterVisible: st.visible, meterAlive: !st.spent, asked: this.asked,
+      hands: [sh, th].some((h) => h.visible && h.alpha > playLook.swipe.shown),
+      trail: this.finger.view.visible, trailHead: this.finger.head, wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
+    };
+  }
+
   private chestOpen = false;
   private againNext = false;
   /** The undecided deck: into the game, the chest straight away, then back to the wheel. */
@@ -1044,6 +1114,7 @@ class Home implements Scene {
     this.lastDeck = p;
     const known = roomKnown();
     let entered = false;
+    let end: ChestEnd | null = null;
     setTeleScene("chest");
     const L = this.L;
     const shade = new Sprite(Texture.WHITE);
@@ -1061,7 +1132,8 @@ class Home implements Scene {
       let leave!: () => void;
       const left = new Promise<void>((r) => (leave = r));
       pushOverlay("modal", "deck", () => leave());
-      const r = await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, left, known);
+      end = await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, left, known);
+      const r = end.result;
       this.deckRetried = false;
       // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
       // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
@@ -1069,7 +1141,8 @@ class Home implements Scene {
       if (r?.room) {
         await acquire("room", "home", undefined, true);
         void ready("room", { portal: true });
-        const way = !known && r.from ? await firstKey(L.width, L.height, r.from) : await enterBlue(L, r.from ?? { x: L.width / 2, y: L.height / 2 });
+        // the first key's scene takes the chest down first; the blue lets the summary stand under it, and takes it down once it covers the screen
+        const way = !known && r.from ? await (end.dispose(), firstKey(L.width, L.height, r.from)) : await enterBlue(L, r.from ?? { x: L.width / 2, y: L.height / 2 }, () => end?.dispose());
         try {
           await go("room", { portal: true }, way);
           entered = true;
@@ -1079,6 +1152,7 @@ class Home implements Scene {
       }
     } finally {
       popOverlay("deck");
+      end?.dispose();
       host.destroy({ children: true, context: true });
       shade.destroy();
       release("chest", "chest");
@@ -1188,7 +1262,15 @@ class Home implements Scene {
     const tl = gsap.timeline();
     const S = this.wheel.S;
     const G = H.toGame;
-    tl.to(this.q, { k: 1, duration: time.xlong3, ease: ease.outStrong }, G.camIn.at);
+    // the camera draws back a little (the wheel squashes), arrives fast, and the wheel settles with a spring in height
+    const C = G.cam;
+    tl.to(this.q, { k: C.prep.k, duration: C.prep.duration, ease: C.prep.ease }, G.camIn.at);
+    tl.to(S, { punch: C.prep.punch, duration: C.prep.duration, ease: C.prep.ease }, G.camIn.at);
+    tl.to(this.q, { k: 1, ...C.arrive }, G.camIn.at + C.prep.duration);
+    tl.to(S, { punch: 0, ...C.arrive }, G.camIn.at + C.prep.duration);
+    tl.fromTo(this.land, { v: C.land.from }, { v: 0, duration: C.land.duration, ease: C.land.ease, immediateRender: false }, G.camIn.at + C.prep.duration + C.arrive.duration * C.land.at);
+    tl.to(S, { lunge: C.accent.to, duration: C.accent.in, ease: ease.out }, G.camIn.at + C.accent.at + C.prep.duration);
+    tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, G.camIn.at + C.accent.at + C.prep.duration + C.accent.in);
     tl.to(S, { theta: S.theta + Math.PI * 2, duration: time.loop1, ease: ease.outStrong }, G.spin.at);
     if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 1, ...P_ST.rise }, P_ST.riseAt);
     tl.to(this.badge, { alpha: 0, duration: time.long1, ease: ease.windup }, 0);
@@ -1259,6 +1341,7 @@ class Home implements Scene {
     this.busy = true;
     try {
       // the result first (server or demo); nothing moves before it is decided
+      this.asked++;
       const r = await askSpin();
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
@@ -1450,6 +1533,7 @@ class Home implements Scene {
     this.loops.forEach((l) => l.kill());
     this.dome.dispose();
     this.swipeHint.dispose();
+    this.finger.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();

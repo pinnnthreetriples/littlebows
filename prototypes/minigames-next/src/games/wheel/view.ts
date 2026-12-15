@@ -81,13 +81,15 @@ export interface WheelState {
   lamps: "idle" | "spin" | "win" | "turbo"; chase: number; winT: number; flashAll: number; heat: number; contactSlow: boolean;
   /** turbo: extra speed from taps, tap energy 0..1 and its stage, speed lines, shake and punch of the whole wheel */
   boost: number; energy: number; stage: number; shake: number; punch: number;
+  /** the camera's lunge at the press: the flash of light behind the wheel and at the screen's edges, 0..1 (spinLook.camera.accent) */
+  lunge: number;
   /** turbo: how far the hub has come out in the place of the burst bar (old S.hubIn) */
   hubIn: number;
 }
 export const freshState = (): WheelState => ({
   theta: 0, omega: 0, z: 0, ptr: 0, ptrV: 0, tremble: 0, tense: 0, blur: 0, tickT: -LK.freshState.k1, mode: "idle", spinning: false, win: -1,
   glow: 0, dim: 0, pop: 0, taken: false, lamps: "idle", chase: 0, winT: 0, flashAll: 0, heat: 0, contactSlow: false,
-  boost: 0, energy: 0, stage: 0, shake: 0, punch: 0, hubIn: 0,
+  boost: 0, energy: 0, stage: 0, shake: 0, punch: 0, lunge: 0, hubIn: 0,
 });
 
 const HUB_PARTS = wheelLook.view.hubParts;
@@ -164,7 +166,8 @@ export class WheelView {
   private stars: Sprite[] = [];
   /** night pictures → wheel units (1 for the day wheel); the lamps' radius and where the first one sits */
   private u: number;
-  private rb: number;
+  /** the radius of the rim's lamp row, wheel units */
+  readonly rb: number;
   private lampAt: number;
   private tbeam = new Sprite();
   private nums: (Part | null)[] = [];

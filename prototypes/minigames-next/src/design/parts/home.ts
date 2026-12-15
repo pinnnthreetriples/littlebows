@@ -93,6 +93,16 @@ export const homeLook = {
   /** home -> game */
   toGame: {
     camIn: { at: 0.11 }, spin: { at: 0.08 },
+    /** the camera's move in (owner 2026-12-15: more spring): it draws back first (`prep`: the wheel squashes by `punch`, the
+     *  move is `k` of the way back), arrives fast (`arrive`), and the wheel settles with a spring in height (`land`: px of
+     *  the stage it starts too low, an elastic ease) — never bigger than its place, the rim keeps inside the screen */
+    cam: {
+      prep: { k: -0.05, punch: -0.04, duration: 0.1, ease: "power2.out" },
+      arrive: { duration: 0.58, ease: "power4.out" },
+      land: { from: 14, duration: 0.55, ease: "elastic.out(1,0.4)", at: 0.5 },
+      /** the flash of light as it lands (`S.lunge`) */
+      accent: { to: 0.6, in: 0.1, out: 0.35, at: 0.16 },
+    },
     badgeTurn: 1.2,
     topAt: 0, topLift: 110,
     tickAt: 0.07, tickLift: 150,
@@ -133,7 +143,7 @@ export const homeLook = {
     /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
      *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock) */
     chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinLand: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
-    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, haloX: 195, haloY: 0.377, doorX: 34, doorY: 421, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 416,
+    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, doorX: 34, doorY: 421, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 416,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,
     /** a window too low for the composition as drawn (owner 2026-12-15: the discount plate ran into the ticket, the door,
@@ -239,6 +249,11 @@ export const homeLook = {
   /** the wheel's camera: the game-mode height range and the tension grow */
   camera: {
     y0: 330, y1: 596, tense: 0.055,
+    /** what rides with the camera's lunge (spinLook.camera): the backdrop's parallax (Backdrop.setCamera, 0..1: `game` at
+     *  the game's rest, `spin` more at the spin's z = 1 — its layers grow by their own, smaller shares of it), the shade
+     *  at the screen's edges and the light behind the wheel at the peak of the flash (`S.lunge`), the wallet and the arrow
+     *  stepping away from the centre (px at z = 1, [dx, dy]) */
+    lunge: { parallax: { game: 0.35, spin: 0.65 }, vig: 0.5, burst: { scale: 0.16, rays: 0.5 }, spread: { hud: [10, -12], back: [-8, -12] } },
   },
   /** the screen shake of the wheel: amplitude and frequency per axis */
   shake: {

@@ -1,13 +1,13 @@
 // Turbo's pictures (carnival salute, the owner's pick 2026-12-14). During the cruise the turbo button rises under the
-// wheel (ЖМИ! → ЕЩЁ! → ДАВАЙ!): taps squash it and fill its glitter charge, tap rings and sparks at the finger, hot light
-// races over the glass. On the 18th tap: the button squashes deep (anticipation), a bolt of energy flies from its
-// medallion into the wheel's heart, and the hit: a flash, two shock rings, warm light over the screen, the wheel springs,
-// confetti cannons fire from the bottom corners, fireworks burst over the wheel, ТУРБО! slams in on its winged plaque
-// over the wheel's crown and flies into the button, which says ТУРБО! from then on (the word is on the screen once) and
-// counts the turbo down. While it runs, three kinds of particles and no more (owner 2026-12-15): the cannons' ribbons up
-// the sides, fireworks behind the wheel at the top, sparks off the rim; a sun of rays behind the wheel. The button is
-// drawn over all of this light (the scene puts `meter` on top), so its word reads in every frame. When the turbo is
-// over it cools: the button sinks away, the cannons go, one thin ring leaves the wheel's heart.
+// wheel once the camera has come in (ЖМИ! → ЕЩЁ! → ДАВАЙ!): taps squash it and fill its glitter charge, tap rings and
+// sparks at the finger, hot light races over the glass. On the 18th tap: the button squashes (anticipation), swells and
+// BURSTS with its word (owner 2026-12-15): a flash, a shock ring, shards of its glass, stars and glints; it is gone till
+// the next spin. At the same hit: a flash in the wheel's heart, two shock rings, warm light over the screen, the wheel
+// springs, confetti cannons fire from the bottom corners, fireworks burst over the wheel, ТУРБО! slams in on its winged
+// plaque over the wheel's crown and leaves. While it runs, three kinds of particles and no more (owner 2026-12-15): the
+// cannons' ribbons up the sides, fireworks behind the wheel at the top, sparks off the rim; a sun of rays behind the
+// wheel. The bar is drawn over all of this light (the scene puts `meter` on top), so its word reads in every frame.
+// When the turbo is over it cools: the cannons go, one thin ring leaves the wheel's heart.
 // `night` (the secret room): the flash, the sun, the sweep, the edges and the hot light are dimmer and in the night's
 // tone (turboLook.night), so the night wheel never burns out to white.
 // It only draws what WheelState says; spin.ts decides. The salute around the wheel needs `place()` every frame (the
@@ -26,6 +26,7 @@ import { glint, slam, surge } from "../../ui/pixi/letters";
 import { glow as glowTex, ring as ringTex, rays as raysTex, repaint } from "../../fx/textures";
 import { cannon, confetti, salvo, sparks, Emitter } from "../../fx/particles";
 import { TurboButton } from "./turboButton";
+import { ButtonBurst } from "./burst";
 import { TapFx } from "./tapFx";
 import { haptic } from "../../core/telegram";
 import type { WheelState } from "./view";
@@ -47,6 +48,8 @@ export class TurboFx {
   readonly streaks = new Graphics();
   /** tap rings, the cannons, the flashes: screen pixels, over the wheel and under the button */
   readonly screen = new Container({ label: "turboScreen" });
+  /** the bar has burst in this spin (it is back for the next one) */
+  private spent = false;
   /** behind the wheel: the sun of rays and the fireworks (screen pixels); a scene that wants them adds it under its wheel */
   readonly back = new Container({ label: "turboBack" });
   /** the screen's edges glowing with the stage: a scene that wants it adds it under its buttons (screen pixels) */
@@ -60,6 +63,10 @@ export class TurboFx {
   private rings: { s: Sprite; a: number; v: number; k: number }[] = [];
   private word = new Container({ label: "turboWord" });
   private wordK = 1;
+  /** the checks (tests/e2e/spin-show.spec.ts): the bar is on the screen; it has burst in this spin */
+  get state(): { visible: boolean; spent: boolean } {
+    return { visible: this.meter.visible && this.meter.alpha > 0.5, spent: this.spent };
+  }
   /** the winged plaque is on the screen (the scene hides its back arrow under it meanwhile) */
   get plaqueUp(): boolean {
     return this.word.visible;
@@ -88,6 +95,9 @@ export class TurboFx {
   private sparkAcc = 0;
   private fxE: Emitter | null = null;
   private taps: TapFx;
+  private shards: ButtonBurst;
+  /** the flash of the button's blast */
+  private flashB = new Sprite(glowTex());
   private sweep = new Sprite(glowTex());
   private free: gsap.core.Tween | null = null;
   /** every tween and delayed call of one spin's turbo (made in its methods or their callbacks): killed together when
@@ -97,9 +107,10 @@ export class TurboFx {
 
   constructor(private night = false) {
     this.taps = new TapFx(night);
+    this.shards = new ButtonBurst(night);
     this.bar = new TurboButton(tr(WORDS[0]), W, T.meter.word.tone, night);
     // the button's other words are drawn ahead, one a frame, so no change of its word draws in the frame it shows
-    const ahead = ([...WORDS.slice(1), "wheel.turbo", "wheel.luck"] as const).map((k) => tr(k));
+    const ahead = ([...WORDS.slice(1), "wheel.luck"] as const).map((k) => tr(k));
     this.stopWarm = onFrame(() => {
       const t = ahead.shift();
       if (t === undefined) this.stopWarm();
@@ -177,7 +188,11 @@ export class TurboFx {
     this.sweep.anchor.set(0.5);
     this.sweep.blendMode = "add";
     this.sweep.visible = false;
-    this.screen.addChild(this.taps.view, this.sweep, ...this.cannons.map((c) => c.c), this.flashS, this.flashC, this.bolt);
+    this.flashB.anchor.set(0.5);
+    this.flashB.blendMode = "add";
+    this.flashB.visible = false;
+    this.flashB.tint = palette[night ? SA.blast.night.flash : SA.blast.flash.tint];
+    this.screen.addChild(this.taps.view, this.sweep, ...this.cannons.map((c) => c.c), this.flashS, this.flashC, this.flashB, this.bolt, this.shards);
     this.screen.eventMode = "none";
   }
 
@@ -186,11 +201,13 @@ export class TurboFx {
     this.at = { x, y, r, w, h };
   }
 
-  /** «УДАЧИ!» (old bar.js setBtn("УДАЧИ!", "off")): the bar stands dim while the wheel launches and while it settles */
-  luck(): void {
+  /** «УДАЧИ!» (old bar.js setBtn("УДАЧИ!", "off")): the bar stands dim while the wheel settles; `show` false: only the
+   *  pictures go up (the spin's start: the bar itself comes once the camera is in, `show(true)`) */
+  luck(show = true): void {
     this.ctx.add(() => {
       this.free?.kill();
       warm(this.gpu());
+      if (!show) return;
       this.wordLoop?.kill();
       this.wordLoop = null;
       this.bar.say(tr("wheel.luck"));
@@ -227,11 +244,13 @@ export class TurboFx {
         this.bar.setOff(false);
         this.bar.reset();
         this.almostDone = false;
-        this.setStage(0);
+        this.spent = false;
+        // taps may have come before the bar did: it shows the stage they reached
+        this.bar.say(tr(WORDS[Math.min(2, this.S?.stage ?? 0)]));
         this.meter.visible = true;
         gsap.fromTo(this.meter, { alpha: 0, y: this.meter.y + T.meter.riseFrom }, { alpha: 1, y: this.meter.y, ...T.meter.in, overwrite: true });
         this.wordLoop?.kill();
-        this.wordLoop = surge(this.bar.word);
+        this.wordLoop = (this.S?.stage ?? 0) === 0 ? surge(this.bar.word) : null;
       } else {
         this.wordLoop?.kill();
         gsap.to(this.meter, { alpha: 0, ...T.meter.out, overwrite: true, onComplete: () => {
@@ -246,7 +265,7 @@ export class TurboFx {
   setStage(st: number): void {
     this.ctx.add(() => {
       if (st > 0) {
-        this.taps.stageUp();
+        if (this.meter.visible) this.taps.stageUp();
         haptic("spinStart");
       }
       // the ЖМИ! surge stops (at rest) once the word changes
@@ -267,6 +286,8 @@ export class TurboFx {
       // in the turbo a tap is only its ring: the salute is the show
       if (this.on) return;
       sparks(fx, x, y, T.tap.sparks.count + T.tap.sparks.countPerStage * stage, T.tap.sparks.size + T.tap.sparks.sizePerStage * stage);
+      // the bar is not up yet (the camera is still coming in): the tap counts, nothing flies to it
+      if (!this.meter.visible) return;
       this.taps.tap({ x, y }, this.bar.frontAt(), stage, () => this.bar.gulp());
       if (!this.almostDone && this.S && this.S.energy >= T.button.almost.at && this.S.energy < 1) {
         this.almostDone = true;
@@ -283,7 +304,13 @@ export class TurboFx {
       this.wordLoop = null;
       this.on = true;
       this.turboT = 0;
-      this.bar.fire();
+      // the bar is not up yet (a very fast fill): it must be, to burst
+      if (!this.meter.visible) {
+        this.meter.visible = true;
+        this.meter.alpha = 1;
+      }
+      this.spent = true;
+      this.bar.explode(() => this.blast());
       const at = this.at;
       const tl = gsap.timeline();
       // the energy flies from the medallion into the wheel's heart
@@ -318,7 +345,7 @@ export class TurboFx {
           this.startMode(front);
         } else confetti(front, screenW, cy - T.burst.confetti.above, T.burst.confetti.count);
       }, [], SA.hitAt);
-      // the big word on its winged plaque: in, a bounce, a shine, then into the button
+      // the big word on its winged plaque: in, a bounce, a shine, then it leaves
       const w = this.word, WD = SA.word;
       tl.call(() => {
         wordHost.addChild(w);
@@ -340,20 +367,33 @@ export class TurboFx {
           .to(w.scale, { x: p3.k * fk, y: p3.k * fk, duration: p3.duration, ease: p3.ease }, p1.duration + p2.duration);
         slam(this.wordText);
         gsap.delayedCall(WD.shineAt, () => void glint(this.wordText));
-        gsap.delayedCall(WD.flyAt, () => {
-          const to = wordHost.toLocal(this.bar.word.getGlobalPosition());
-          gsap.to(w, { x: to.x, y: to.y, alpha: 0, duration: WD.fly.duration, ease: WD.fly.ease });
-          gsap.to(w.scale, { x: WD.flyK * this.wordK, y: WD.flyK * this.wordK, duration: WD.fly.duration, ease: WD.fly.ease, onComplete: () => {
+        gsap.delayedCall(WD.leaveAt, () => {
+          // the button has burst: the plaque, the word's only place, goes up and out
+          const L = WD.leave;
+          gsap.to(w, { y: w.y - L.rise, alpha: 0, duration: L.duration, ease: L.ease, onComplete: () => {
             w.visible = false;
             this.wingT = -1;
-            // the plaque's word lands in the button: only now the button says ТУРБО! (one ТУРБО! on the screen at a time)
-            if (!this.on) return;
-            slam(this.bar.say(tr("wheel.turbo")));
-            this.bar.tap();
           } });
+          gsap.to(w.scale, { x: L.k * this.wordK, y: L.k * this.wordK, duration: L.duration, ease: L.ease });
         });
       }, [], WD.at);
     });
+  }
+
+  /** the button has burst: it is gone with its word; its flash, a shock ring and the spray of shards, stars and glints
+   *  leave its face (the hit of the wheel is the same moment) */
+  private blast(): void {
+    const f = this.bar.faceBounds(), cx = f.x + f.w / 2, cy = f.y + f.h / 2, B = SA.blast;
+    this.meter.visible = false;
+    this.meter.alpha = 0;
+    haptic("big");
+    this.shards.blast(cx, cy, f.w / T.button.burst.swell.sx);
+    this.ring(cx, cy, B.rings[0][0], B.rings[0][1]);
+    gsap.delayedCall(B.ringLag, () => this.ring(cx, cy, B.rings[1][0], B.rings[1][1]));
+    const F = B.flash, s = this.flashB;
+    s.visible = true;
+    s.position.set(cx, cy);
+    gsap.fromTo(s, { width: f.w * F.from, height: F.h * F.from, alpha: this.night ? T.night.flash.alpha : F.alpha }, { width: f.w * F.w, height: F.h, alpha: 0, duration: F.duration, ease: F.ease, onComplete: () => void (s.visible = false) });
   }
 
   /** a band of light sweeps over the whole screen */
@@ -412,21 +452,13 @@ export class TurboFx {
     gsap.fromTo(c, { width: F.core.size, height: F.core.size, alpha: F.core.alpha }, { alpha: 0, duration: F.core.duration, overwrite: true, onComplete: () => void (c.visible = false) });
   }
 
-  /** the turbo is over: the button sinks away, the cannons and the corona go, a ring leaves the heart */
+  /** the turbo is over: the cannons and the corona go, a ring leaves the wheel's heart (the button burst at the start) */
   private cool(): void {
     this.stopMode();
     const at = this.at;
     if (at) for (const [k, v] of [SA.cool.ring]) this.ring(at.x, at.y, k, v);
-    // the button lets the last of its charge go: a ring and sparks out of it
-    const b = this.bar.getBounds();
-    this.ring(b.x + b.width / 2, b.y + b.height / 2, SA.cool.ring[0], SA.cool.ring[1]);
-    if (this.fxE) sparks(this.fxE, b.x + b.width / 2, b.y + b.height / 2, T.burst.sparks.count, T.burst.sparks.size);
     this.onCool?.();
-    this.bar.cool(() => {
-      this.meter.visible = false;
-      this.meter.alpha = 0;
-      this.freeLater();
-    });
+    this.freeLater();
   }
   private stopMode(): void {
     this.on = false;
@@ -466,7 +498,8 @@ export class TurboFx {
         this.wings[1].rotation = -a;
       }
       this.saluteFrame(S, t, d);
-      this.taps.update(t, this.at?.w ?? w, this.at?.h ?? h, S.stage, this.on, this.meter.visible && S.spinning);
+      this.taps.update(t, this.at?.w ?? w, this.at?.h ?? h, S.stage, this.on, (this.meter.visible || this.on) && S.spinning);
+      this.shards.step(dt);
       // tap rings
       for (let i = this.rings.length - 1; i >= 0; i--) {
         const r = this.rings[i];

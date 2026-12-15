@@ -14,6 +14,7 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic } from "../core/telegram";
 import { acquire, isLoaded, release, tex } from "../core/assets";
+import { clamp01 } from "../fx/curves";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
 import { haloNight, rays as raysTex, vignette } from "../fx/textures";
@@ -30,12 +31,13 @@ import { getRoom, getWallet, onWallet, refresh, roomSpin } from "../services/gam
 import { ApiError, wording } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
-import { settleBack, type Spin } from "../games/wheel/spin";
+import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { wheelLook } from "../design/parts/wheel";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
-import { Grab, HubHint, TapHint } from "../games/wheel/play";
+import { Grab, HubHint, overlayOpen, TapHint } from "../games/wheel/play";
+import { FingerTrail } from "../games/wheel/rimTrail";
 import { LampButton } from "../ui/pixi/lampButton";
 import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
@@ -72,6 +74,8 @@ class Room implements Scene {
   private grabPad = new Container({ label: "grabPad" });
   /** the hand that pokes the sapphire (the stone in the hub is the button) */
   private hubHint!: HubHint;
+  /** the light on the rim under the player's finger (rimTrail.ts) */
+  private finger!: FingerTrail;
   private tapHint = new TapHint();
   /** «КРУТИТЬ» under the wheel, with its key badge (a newbie found the throw alone, without a button) */
   private spinBtn!: LampButton;
@@ -87,6 +91,14 @@ class Room implements Scene {
   private L!: Layout;
   private st = { x: 0, y: 0, s: 1 };
   private busy = false;
+  /** the spins the server was asked for (the checks) */
+  private asked = 0;
+  /** the wallet's and the arrow's places (the camera's lunge moves them away from these) */
+  private hudAt = { x: 0, y: 0 };
+  private backAt = { x: 0, y: 0 };
+  private spread = 0;
+  private lunging = false;
+  private skyK = 1;
 
   async prepare(): Promise<void> {
     await acquire("room", "room");
@@ -108,7 +120,8 @@ class Room implements Scene {
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.hubHint = new HubHint();
-    this.wheel.root.addChild(this.hubHint);
+    this.finger = new FingerTrail(this.wheel.rb, true);
+    this.wheel.root.addChild(this.hubHint, this.finger.view);
     // the wallet: keys and stars
     const Hd = R.hud;
     // two chips that grow with their numbers (ui/pixi/chip.ts), ending where the stars chip of its design width ends
@@ -132,6 +145,7 @@ class Room implements Scene {
       at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: this.wheel.ro * this.wheel.root.scale.x, s: this.st.s }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => undefined,
+      trail: this.finger,
     });
     this.grabPad.on("pointerdown", (e) => {
       this.hubHint.seen(performance.now() / 1000);
@@ -207,7 +221,8 @@ class Room implements Scene {
     const s = Math.min(W / R.stage.w, availH / R.stage.h);
     this.st = { x: (W - R.stage.w * s) / 2, y: l.safe.top + (availH - R.stage.h * s) / 2, s };
     const cover = Math.max(W / this.sky.texture.width, H / this.sky.texture.height) * R.sky.cover;
-    this.sky.scale.set(cover);
+    this.skyK = cover;
+    this.sky.scale.set(cover * (1 + R.sky.zoom * clamp01(this.wheel?.S.z ?? 0)));
     this.sky.position.set(W / 2, H * R.sky.y);
     this.burstGlow.width = this.burstGlow.height = HL.layout.burstSize * s;
     this.burstRays.forEach((ray) => (ray.width = ray.height = HL.layout.burstSize * s));
@@ -222,9 +237,10 @@ class Room implements Scene {
     });
     // right-to-left: the arrow on the right, pointing right; the wallet on the left
     const top = l.safe.top + R.top, BK = playLook.back;
-    this.backBtn.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, top + BK.edge);
+    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: top + BK.edge };
+    this.hudAt = { x: l.rtl ? l.margin + R.hud.gap : W - l.margin - R.hud.right, y: top + R.hud.top };
+    this.placeSpread();
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
-    this.hud.position.set(l.rtl ? l.margin + R.hud.gap : W - l.margin - R.hud.right, top + R.hud.top);
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
     this.turbo.meter.scale.set(s);
     this.spinBtn.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.spinBtn.y * s);
@@ -234,6 +250,13 @@ class Room implements Scene {
     this.winLayer.position.set(this.st.x, this.st.y);
     this.winLayer.scale.set(s);
     this.grabPad.hitArea = new Rectangle(0, 0, W, H);
+  }
+
+  /** the wallet and the arrow step away from the centre with the camera's lunge */
+  private placeSpread(): void {
+    const CL = HL.camera.lunge, sp = this.spread, rtl = this.L.rtl ? -1 : 1;
+    this.backBtn.position.set(this.backAt.x + CL.spread.back[0] * sp * rtl, this.backAt.y + CL.spread.back[1] * sp);
+    this.hud.position.set(this.hudAt.x + CL.spread.hud[0] * sp * rtl, this.hudAt.y + CL.spread.hud[1] * sp);
   }
 
   private sync(): void {
@@ -253,7 +276,12 @@ class Room implements Scene {
       const b = this.spinBtn.getBounds();
       return { x: this.wheel.root.x, y: this.wheel.root.y, r: Math.max(R.hub.tap * this.st.s, R.hub.tapMin), btn: { x: b.x, y: b.y, w: b.width, h: b.height } };
     });
-    this.stops.push(() => probeHook("roomHub", null));
+    probeHook("roomSpinShow", () => ({
+      camSettled: camera.settled, z: this.wheel.S.z, meterVisible: this.turbo.state.visible, meterAlive: !this.turbo.state.spent, asked: this.asked,
+      hands: [this.hubHint, this.tapHint].some((h) => h.visible && h.alpha > playLook.swipe.shown),
+      trail: this.finger.view.visible, trailHead: this.finger.head, wheel: { x: this.wheel.root.x, y: this.wheel.root.y },
+    }));
+    this.stops.push(() => probeHook("roomHub", null), () => probeHook("roomSpinShow", null));
     this.wheel.S.z = 0;
     // the portal (fx/portal.ts) borrows the wheel and the UI while the room is shown; coming in through it, the room
     // waits under its tunnel, which lets it in
@@ -287,7 +315,20 @@ class Room implements Scene {
     this.burstRays[0].rotation = (t / HL.life2.rays1S) * Math.PI * 2;
     this.burstRays[1].rotation = HL.life.ray2Phase - (t / HL.life2.rays2S) * Math.PI * 2;
     this.burst.alpha = this.arrive.k;
-    this.vig.alpha = S.tense * HL.life2.vigTense;
+    // the camera's lunge: the shade at the edges, the light behind the wheel swells, the sky grows, the UI steps away
+    const CL = HL.camera.lunge, lg = S.lunge, sp = clamp01(z);
+    this.vig.alpha = Math.min(1, S.tense * HL.life2.vigTense + lg * CL.vig);
+    if (lg > 0 || this.lunging) {
+      this.lunging = lg > 0;
+      const size = HL.layout.burstSize * s * (1 + lg * CL.burst.scale);
+      this.burstGlow.width = this.burstGlow.height = size;
+      this.burstRays.forEach((ray, i) => (ray.width = ray.height = size, (ray.alpha = (i ? HL.life2.ray2Alpha : HL.life2.ray1Alpha) * (1 + lg * CL.burst.rays))));
+    }
+    if (sp !== this.spread) {
+      this.spread = sp;
+      this.placeSpread();
+      this.sky.scale.set(this.skyK * (1 + R.sky.zoom * sp));
+    }
     this.wheel.update(dt, t);
     // clouds drift
     this.clouds.forEach((c, i) => (c.pivot.x = R.clouds.swing * Math.sin((t / (R.clouds.period - i)) * Math.PI)));
@@ -297,10 +338,17 @@ class Room implements Scene {
     this.turbo.update(S, t, dt, W, this.L.height);
     this.backBtn.renderable = !this.turbo.plaqueUp;
     const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
-    this.hubHint.update(t, waiting);
+    // no hint over a sheet, the win window or a scene change
+    const covered = !!this.win || overlayOpen();
+    if (covered) {
+      this.hubHint.hold(t);
+      this.tapHint.hold();
+    }
+    this.hubHint.update(t, waiting && !covered);
+    this.finger.update(now);
     // the sapphire swells while the wheel waits for a tap
     this.wheel.hubPulse = waiting ? R.hub.pulse * (0.5 - 0.5 * Math.cos((t / R.hub.period) * Math.PI * 2)) : 0;
-    this.tapHint.update(t, S.z);
+    if (!covered) this.tapHint.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
@@ -325,6 +373,7 @@ class Room implements Scene {
     let again = false;
     const s = this.st.s, Sp = R.spin;
     try {
+      this.asked++;
       const r = await roomSpin();
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
@@ -391,6 +440,7 @@ class Room implements Scene {
     for (const s of this.stops) s();
     this.stops = [];
     this.hubHint.dispose();
+    this.finger.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();

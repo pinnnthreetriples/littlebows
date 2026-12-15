@@ -23,7 +23,8 @@ export const roomLook = {
     /** the turbo lamp's place (old #spin at stage 195, 620) and the TURBO word's (the spin itself: playLook.round) */
     meterY: 620, turboY: 588,
     /** the night sky (nb_bg, with its podium) covers the screen */
-    sky: { anchorY: 0.3, y: 0.3, cover: 1.05 },
+    /** the sky grows by `zoom` of its size with the camera's lunge (the parallax: the wheel grows much more) */
+    sky: { anchorY: 0.3, y: 0.3, cover: 1.05, zoom: 0.06 },
     /** three clouds over the floor, low enough to leave the podium and the carpet in sight (docs/ROOM-NIGHT.md §1.5а) */
     clouds: { widths: [260, 300, 340], alpha: 0.8, at: [[0.5, 30], [0.15, 0], [0.88, -10]], swing: 12, period: 6 },
     /** the wallet (keys, stars) at the top right */
