@@ -42,7 +42,8 @@
     "web_moved": "✅ Je account van de website is overgezet naar Telegram: aankopen, pogingen en prijzen staan nu hier.\n\nOm verder te gaan in de browser, open je de webversie met de knop hieronder — de link werkt één keer.",
     "web_not_moved": "Dit website-account kan niet worden overgezet: er zijn al twee website-accounts naar je Telegram overgezet.\n\nGa hier in Telegram verder: aankopen, spellen en het archief werken op dezelfde manier.",
     "web_video": "🎬 Je video is klaar!\n\nJe kunt hem bekijken in Telegram: tik op de knop hieronder, de video wacht al op je in de bot.\n\nGaat de bot niet open? Schrijf de manager, die stuurt je de video persoonlijk.",
-    "stars_bought": "✅ De sterren zijn bijgeschreven op je spelsaldo!"
+    "stars_bought": "✅ De sterren zijn bijgeschreven op je spelsaldo!",
+    "game_prize": "🎁 Je prijs!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -317,6 +318,7 @@
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "De som van de gewichten moet groter zijn dan 0, anders valt er niets.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Prijs van een draai: een geheel aantal sterren van 1 tot {max}.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Sterrenpakketten: 1 tot {count} gehele getallen van 1 tot {max}, oplopend.",
-    "Игровой счёт не найден.": "Het spelsaldo is niet gevonden."
+    "Игровой счёт не найден.": "Het spelsaldo is niet gevonden.",
+    "Твои видео:": "Je video's:"
   }
 }

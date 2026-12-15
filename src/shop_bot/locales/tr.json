@@ -42,7 +42,8 @@
     "web_moved": "✅ Siteden hesabınız Telegram'a taşındı: satın alımlar, denemeler ve ödüller artık burada.\n\nTarayıcıda devam etmek için aşağıdaki düğmeyle web sürümünü açın — bağlantı tek kullanımlıktır.",
     "web_not_moved": "Bu site hesabı taşınamaz: Telegram hesabınıza zaten iki site hesabı taşındı.\n\nBurada, Telegram'da devam edin: satın alımlar, oyunlar ve arşiv aynı şekilde çalışır.",
     "web_video": "🎬 Videonuz hazır!\n\nTelegram'da izleyebilirsiniz: aşağıdaki düğmeye basın, video botta sizi bekliyor.\n\nBot açılmıyor mu? Yöneticiye yazın, videoyu size kişisel olarak gönderir.",
-    "stars_bought": "✅ Yıldızlar oyun bakiyene eklendi!"
+    "stars_bought": "✅ Yıldızlar oyun bakiyene eklendi!",
+    "game_prize": "🎁 Ödülün!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -317,6 +318,7 @@
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "Ağırlıkların toplamı 0'dan büyük olmalı, yoksa hiçbir şey çıkmaz.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Çevirme fiyatı: 1 ile {max} arasında tam sayı yıldız.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Yıldız paketleri: 1 ile {max} arasında, artan sırada 1 ila {count} tam sayı.",
-    "Игровой счёт не найден.": "Oyun hesabı bulunamadı."
+    "Игровой счёт не найден.": "Oyun hesabı bulunamadı.",
+    "Твои видео:": "Videoların:"
   }
 }

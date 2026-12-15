@@ -84,6 +84,8 @@ VIDEO_SCREENS: dict[str, dict] = {
         # «Ещё 2 видео — цена» stands only under bought videos (services/videos.py `more_rows`).
         "rows": [[b("Ещё видео", "slot:video_more")], *ARCHIVE_HOME],
     },
+    # Videos won in a game (services/games/deliver.py): a prize, not a purchase.
+    "game_prize": {"title": "Видео: приз из игры", "text": "🎁 Твой приз!", "rows": ARCHIVE_HOME},
     "videos_soon": {
         "title": "Видео: скоро будет",
         "text": "🎬 Купить видео\n\nСкоро будет! Видео пока готовятся — загляните позже.",

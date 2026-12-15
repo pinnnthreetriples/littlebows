@@ -42,7 +42,8 @@
     "web_moved": "✅ Votre compte du site a été transféré sur Telegram : achats, essais et prix sont désormais ici.\n\nPour continuer dans le navigateur, ouvrez la version web avec le bouton ci-dessous — le lien ne fonctionne qu'une fois.",
     "web_not_moved": "Ce compte du site ne peut pas être transféré : deux comptes du site ont déjà été transférés sur votre Telegram.\n\nContinuez ici, sur Telegram : achats, jeux et archives fonctionnent de la même façon.",
     "web_video": "🎬 Votre vidéo est prête !\n\nVous pouvez la regarder dans Telegram : appuyez sur le bouton ci-dessous, la vidéo vous attend déjà dans le bot.\n\nLe bot ne s'ouvre pas ? Écrivez au manager, il vous enverra la vidéo personnellement.",
-    "stars_bought": "✅ Les étoiles ont été créditées sur ton solde de jeu !"
+    "stars_bought": "✅ Les étoiles ont été créditées sur ton solde de jeu !",
+    "game_prize": "🎁 Ton prix !"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Retour",
@@ -317,6 +318,7 @@
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "La somme des poids doit être supérieure à 0, sinon rien ne peut sortir.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Prix d'un tour : un nombre entier d'étoiles de 1 à {max}.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Packs d'étoiles : de 1 à {count} nombres entiers de 1 à {max}, par ordre croissant.",
-    "Игровой счёт не найден.": "Le compte de jeu est introuvable."
+    "Игровой счёт не найден.": "Le compte de jeu est introuvable.",
+    "Твои видео:": "Tes vidéos :"
   }
 }

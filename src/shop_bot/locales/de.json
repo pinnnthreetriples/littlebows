@@ -42,7 +42,8 @@
     "web_moved": "✅ Dein Konto von der Website wurde zu Telegram übertragen: Käufe, Versuche und Preise sind jetzt hier.\n\nUm im Browser weiterzumachen, öffne die Webversion mit der Schaltfläche unten – der Link funktioniert nur einmal.",
     "web_not_moved": "Dieses Website-Konto kann nicht übertragen werden: Zu deinem Telegram wurden bereits zwei Website-Konten übertragen.\n\nMach hier in Telegram weiter: Käufe, Spiele und Archiv funktionieren genauso.",
     "web_video": "🎬 Ihr Video ist fertig!\n\nSie können es in Telegram ansehen: Tippen Sie auf die Schaltfläche unten, das Video wartet bereits im Bot auf Sie.\n\nDer Bot öffnet sich nicht? Schreiben Sie dem Manager, er schickt Ihnen das Video persönlich.",
-    "stars_bought": "✅ Die Sterne wurden deinem Spielguthaben gutgeschrieben!"
+    "stars_bought": "✅ Die Sterne wurden deinem Spielguthaben gutgeschrieben!",
+    "game_prize": "🎁 Dein Gewinn!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Zurück",
@@ -317,6 +318,7 @@
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "Die Summe der Gewichte muss größer als 0 sein, sonst kommt nichts heraus.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Preis einer Drehung: eine ganze Zahl Sterne von 1 bis {max}.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Sternpakete: 1 bis {count} ganze Zahlen von 1 bis {max}, aufsteigend.",
-    "Игровой счёт не найден.": "Das Spielkonto wurde nicht gefunden."
+    "Игровой счёт не найден.": "Das Spielkonto wurde nicht gefunden.",
+    "Твои видео:": "Deine Videos:"
   }
 }
