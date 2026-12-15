@@ -1,17 +1,15 @@
-"""The star wallet: plays paid with stars, topping up, and the ledger's history."""
+"""The star wallet: plays paid with stars and topping up (the history: test_history.py)."""
 
 from collections.abc import AsyncIterator
 
 import pytest
 from aiogram import Bot
 from aiohttp.test_utils import TestClient, TestServer
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.room import StarMove
 from shop_bot.repos.uow import Uow
 from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp.server import build_app
@@ -131,42 +129,3 @@ async def test_only_the_packs_can_be_topped_up(
     await open_game(sessionmaker)
     resp = await paying.post("/api/wallet/topup", headers=auth(), json=body)
     assert resp.status == 400 and (await resp.json())["error"] == "notice"
-
-
-async def _fill(maker: async_sessionmaker, user_id: int, count: int) -> None:
-    async with maker() as session:
-        session.add_all(
-            StarMove(user_id=user_id, amount=n, kind="win", ref=n) for n in range(count)
-        )
-        await session.commit()
-
-
-async def test_the_history_is_paged_newest_first_and_only_the_callers(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    await open_game(sessionmaker)
-    await _fill(sessionmaker, PLAYER, 35)
-    async with sessionmaker() as session:
-        await Uow(session).users.touch(PLAYER + 1, None, "Борис", "webapp")
-        await session.commit()
-    await _fill(sessionmaker, PLAYER + 1, 3)
-    page = await (await web.get("/api/wallet/history", headers=auth())).json()
-    assert len(page["items"]) == 30 and page["next"] == page["items"][-1]["id"]
-    ids = [item["id"] for item in page["items"]]
-    assert ids == sorted(ids, reverse=True)
-    assert set(page["items"][0]) == {"id", "kind", "amount", "at"}
-    assert page["items"][0]["at"].endswith("Z")
-    rest = await (
-        await web.get(f"/api/wallet/history?before={page['next']}", headers=auth())
-    ).json()
-    assert len(rest["items"]) == 5 and rest["next"] is None
-    async with sessionmaker() as session:
-        mine = set(await session.scalars(select(StarMove.id).where(StarMove.user_id == PLAYER)))
-    assert set(ids) | {item["id"] for item in rest["items"]} == mine
-
-
-async def test_a_bad_cursor_is_a_notice(web: TestClient, sessionmaker: async_sessionmaker) -> None:
-    await open_game(sessionmaker)
-    for before in ("abc", "1" * 19, ""):  # 19 digits is past any id
-        resp = await web.get(f"/api/wallet/history?before={before}", headers=auth())
-        assert resp.status == 400, before

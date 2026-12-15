@@ -5,14 +5,11 @@ One Telegram Star bought is one game star. A pack is a payable of its own kind (
 the invoice's delivery credits `invoice.item` stars with a `topup` row of the ledger, once. Only
 Telegram Stars pay for it (the web API opens the invoice with that method)."""
 
-from typing import Any
-
 from aiogram import Bot
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.settings import DEFAULTS
 from shop_bot.repos.uow import Uow
-from shop_bot.repos.wallet import iso
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.tries import price
 from shop_bot.services.i18n import mark, t
@@ -71,11 +68,3 @@ async def bought_screen(uow: Uow, _bot: Bot, invoice: Invoice, admin: bool = Fal
 
 # Code 5: 1-4 are taken (videos, full access, tries, premium); it never changes once buttons carry it.
 KIND = Kind(code=5, key=KEY, quote=quote, deliver=deliver, screen=bought_screen, back="games")
-
-
-async def history_json(uow: Uow, user_id: int, before: int | None) -> dict[str, Any]:
-    moves, after = await uow.wallet.history(user_id, before)
-    items = [
-        {"id": m.id, "kind": m.kind, "amount": m.amount, "at": iso(m.created_at)} for m in moves
-    ]
-    return {"items": items, "next": after}
