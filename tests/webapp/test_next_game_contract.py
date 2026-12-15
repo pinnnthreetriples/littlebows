@@ -1,6 +1,6 @@
 """The new game's client (prototypes/minigames-next) reads the server's JSON through the shapes in
 its `src/services/api.ts`. This test builds the real answers of /api/state, /api/play (a wheel
-play with the deck), /api/plays/last, /api/room/spin and /api/wallet/history, reads those shapes
+play with the deck, a won discount), /api/plays/last, /api/room/spin and /api/wallet/history, reads those shapes
 from the TypeScript file and checks that every field the client counts on (not marked `?`) is in
 the answer, with a JSON type the TypeScript type allows. A field renamed on either side fails
 here, naming it."""
@@ -17,6 +17,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.services.games import room
 from tests.webapp.conftest import auth, open_game
 from tests.webapp.deck_helpers import give, play
+from tests.webapp.test_game_discount_api import _game as discount_game
+from tests.webapp.test_game_discount_api import _play as play_discount
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
@@ -214,6 +216,18 @@ async def test_a_wheel_play_and_the_last_play_fit_play(
     assert body["held"] is True and body["cards"]  # the deck: the client's optional fields too
     last = await web.get("/api/plays/last", headers=auth())
     check(await last.json(), "Play")
+
+
+async def test_a_won_discount_fits_server_offer(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The plate on the home and the «ЛИЧНАЯ СКИДКА» sheet read the play's and the state's `offer`."""
+    body = await play_discount(web, await discount_game(sessionmaker, percent=25))
+    check(body, "Play")
+    state = await (await web.get("/api/state", headers=auth())).json()
+    check(state, "ServerState")
+    offer = state["offer"]
+    assert (offer["percent"], offer["scope"]) == (25, "video") and 0 < offer["left"] <= 86400
 
 
 async def test_a_room_spin_and_the_history_fit_their_shapes(
