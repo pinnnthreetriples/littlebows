@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     String,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -97,6 +98,8 @@ class GamePlay(Base):
         Index("uq_game_plays_free_day", "user_id", "game_id", "day", unique=True),
         Index("ix_game_plays_user_created", "user_id", "created_at"),
         Index("ix_game_plays_created", "created_at"),
+        # The decks still waiting for the choice, as the background tick looks for expired ones.
+        Index("ix_game_plays_open_holds", "held_at", sqlite_where=text("deck_sold IS NULL")),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

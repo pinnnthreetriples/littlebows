@@ -22,6 +22,7 @@ from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, STARS, TASKS, UOW
 
 logger = logging.getLogger(__name__)
 TOP_UP_IN_TELEGRAM = mark("Пополнить звёзды можно только в Telegram.")
+ID_DIGITS = 18  # a ledger row's id fits SQLite's 64-bit integer: a longer `before` is no id
 
 
 async def _open(request: web.Request) -> None:
@@ -90,7 +91,7 @@ async def post_topup(request: web.Request) -> web.Response:
 async def get_history(request: web.Request) -> web.Response:
     await _open(request)
     raw = request.query.get("before")
-    if raw is not None and not raw.isdecimal():
+    if raw is not None and not (raw.isdecimal() and len(raw) <= ID_DIGITS):
         raise Notice(t(BAD_REQUEST))
     page: dict[str, Any] = await history_json(
         request[UOW], request[USER_ID], int(raw) if raw else None

@@ -48,8 +48,7 @@ async def test_a_sector_has_a_weight_for_bought_tries(
     assert all(p["paid_weight"] == p["weight"] for p in game["prizes"])
     assert game["paid_average"] == game["average"]
     path = "/api/admin/prizes"
-    # a second «3 видео»: the pool already has the wheel's 8 kinds
-    added = (await _send(web, "POST", path, {"videos": 3, "weight": 10}))["pool"]["prizes"][-1]
+    added = (await _send(web, "POST", path, {"videos": 4, "weight": 10}))["pool"]["prizes"][-1]
     assert added["paid_weight"] == 10  # without one: the same as the weight
     own = (await _send(web, "POST", path, {"videos": 0, "weight": 5, "paid_weight": 0}))["pool"]
     assert own["prizes"][-1]["paid_weight"] == 0

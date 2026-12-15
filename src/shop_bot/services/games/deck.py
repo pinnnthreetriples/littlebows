@@ -116,21 +116,36 @@ async def deliver(
         await send_offer(bot, maker, user_id, tz)
 
 
+async def _settle_one(uow: Uow, play_id: int, now: datetime) -> int | None:
+    """Settles one deck nobody answered, in full with no keys, and commits: the player's id, or
+    None when it was settled meanwhile. A deck whose order is gone has nothing to deliver: it is
+    settled with nothing kept, so it does not come back on every tick."""
+    play = await uow.games.play_by_id(play_id)
+    if play is None:
+        return None
+    user_id = play.user_id
+    await uow.video_starter.lock(user_id)
+    await uow.refresh(play)
+    if play.deck_sold is not None:
+        await uow.rollback()
+        return None
+    order = await uow.orders.get(play.order_id) if play.order_id else None
+    play.deck_sold, play.deck_kept = 0, play.videos_count if order is not None else 0
+    if order is not None:
+        await _release(uow, order, now)
+    await uow.commit()
+    return user_id
+
+
 async def settle_expired(uow: Uow, bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
-    """The decks nobody answered in HOLD_TIMEOUT are delivered in full, with no keys."""
+    """The decks nobody answered in HOLD_TIMEOUT are delivered in full, with no keys. One that
+    fails is logged and left for the next tick; the others go on."""
     now = utc_now()
     for play_id in [p.id for p in await uow.games.expired_holds(now - HOLD_TIMEOUT)]:
-        play = await uow.games.play_by_id(play_id)
-        if play is None:
-            continue
-        user_id = play.user_id
-        await uow.video_starter.lock(user_id)
-        await uow.refresh(play)
-        order = await uow.orders.get(play.order_id) if play.order_id else None
-        if play.deck_sold is not None or order is None:
+        try:
+            user_id = await _settle_one(uow, play_id, now)
+            if user_id is not None:
+                await deliver(bot, maker, config.tz, user_id, play_id)
+        except Exception:  # one broken deck never stops the others or the tick
             await uow.rollback()
-            continue
-        play.deck_sold, play.deck_kept = 0, play.videos_count
-        await _release(uow, order, now)
-        await uow.commit()
-        await deliver(bot, maker, config.tz, user_id, play_id)
+            logger.exception("The expired deck of play %s was not settled", play_id)

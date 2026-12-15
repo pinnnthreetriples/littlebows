@@ -5,7 +5,9 @@ Only admins get here: api_guard answers 403 to anyone else before a handler runs
 
     GET /api/admin/room  -> room_wheel_json
     PUT /api/admin/room  {sectors: [{stars, weight}] × 4..12 in order (an `id` may come along
-                          and must be the sector's place 1..N), spin_price, packs: [...]}
+                          and must be the sector's place 1..N), packs: [...], spin_price (only
+                          when the owner changed it here: it is the live price of a try, which
+                          the main editor sets too, so a save of the wheel leaves it alone)}
                          -> room_wheel_json as saved; a refusal is {"message"} with 400 and
                             writes nothing"""
 
@@ -17,7 +19,8 @@ from shop_bot.services.i18n import t
 from shop_bot.webapp.api import BAD_REQUEST, body_of
 from shop_bot.webapp.keys import UOW
 
-FIELDS = {"sectors", "spin_price", "packs"}
+FIELDS = {"sectors", "packs"}
+PRICE = "spin_price"
 
 
 async def get_room(request: web.Request) -> web.Response:
@@ -26,10 +29,10 @@ async def get_room(request: web.Request) -> web.Response:
 
 async def put_room(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
-    if set(body) != FIELDS:
+    if set(body) - {PRICE} != FIELDS:
         raise Notice(t(BAD_REQUEST))
     sectors = room_editor.check_sectors(body["sectors"])
-    price = room_editor.check_price(body["spin_price"])
+    price = room_editor.check_price(body[PRICE]) if PRICE in body else None
     packs = room_editor.check_packs(body["packs"])
     await room_editor.save_room_wheel(uow, sectors, price, packs)
     return web.json_response(await room_editor.room_wheel_json(uow))

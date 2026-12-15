@@ -74,7 +74,7 @@ export const admin = {
   settings: body => call('PATCH', '/api/admin/settings', body),
   // The secret room's star wheel: {sectors[{id, stars, weight, chance}], spin_price, packs, limits}.
   room: () => call('GET', '/api/admin/room'),
-  saveRoom: body => call('PUT', '/api/admin/room', body), // {sectors[{stars, weight}] × 8, spin_price, packs}
+  saveRoom: body => call('PUT', '/api/admin/room', body), // {sectors[{stars, weight}] × 4..12, packs, spin_price only if changed}
   addScenario: body => call('POST', '/api/admin/scenarios', body),
   editScenario: (id, body) => call('PATCH', `/api/admin/scenarios/${id}`, body),
   copyScenario: id => call('POST', `/api/admin/scenarios/${id}/copy`),

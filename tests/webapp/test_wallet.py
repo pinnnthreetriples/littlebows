@@ -167,5 +167,6 @@ async def test_the_history_is_paged_newest_first_and_only_the_callers(
 
 async def test_a_bad_cursor_is_a_notice(web: TestClient, sessionmaker: async_sessionmaker) -> None:
     await open_game(sessionmaker)
-    resp = await web.get("/api/wallet/history?before=abc", headers=auth())
-    assert resp.status == 400
+    for before in ("abc", "1" * 19, ""):  # 19 digits is past any id
+        resp = await web.get(f"/api/wallet/history?before={before}", headers=auth())
+        assert resp.status == 400, before

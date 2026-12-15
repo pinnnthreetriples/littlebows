@@ -4,7 +4,7 @@ exactly once, with a ledger row."""
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.invoices import Invoice
@@ -13,6 +13,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import DEFAULTS
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.fulfil import deliver
 from shop_bot.services.games.wallet import KEY, PACKS_KEY, packs_of, quote
 from shop_bot.services.purchases import KINDS
 from shop_bot.services.stars_paid import PAID_REPLY, stars_paid
@@ -112,3 +113,19 @@ async def test_the_ledger_never_lets_a_spend_go_below_zero(uow: Uow) -> None:
     move = await uow.wallet.change(OTHER, -10, "spin", 5)
     user = await uow.users.get(OTHER)
     assert move is not None and move.ref == 5 and user is not None and user.game_stars == 0
+
+
+async def test_stars_for_a_player_who_is_gone_keep_the_invoice_paid(
+    sessionmaker: async_sessionmaker,
+) -> None:
+    invoice_id = await _invoice(sessionmaker, 50)
+    async with sessionmaker() as session:
+        gone = update(Invoice).where(Invoice.id == invoice_id).values(user_id=424242)
+        await session.execute(gone.values(status="paid"))  # paid by a player since deleted
+        await session.commit()
+    async with sessionmaker() as session:
+        with pytest.raises(Notice, match="Игровой счёт не найден"):
+            await deliver(Uow(session), invoice_id)
+    assert (await row(sessionmaker, invoice_id)).status == "paid"  # the owner is told, it retries
+    async with sessionmaker() as session:
+        assert list(await session.scalars(select(StarMove))) == []

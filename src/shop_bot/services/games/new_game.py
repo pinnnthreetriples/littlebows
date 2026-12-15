@@ -10,5 +10,10 @@ from shop_bot.repos.uow import Uow
 SWITCH = "new_games_enabled"
 
 
+def opened(is_admin: bool, switch: str) -> bool:
+    """`is_open` with the switch's setting already read (view.state reads it with the others)."""
+    return is_admin or switch == "1"
+
+
 async def is_open(uow: Uow, is_admin: bool) -> bool:
-    return is_admin or await uow.settings.get_bool(SWITCH)
+    return opened(is_admin, await uow.settings.get(SWITCH))

@@ -23,7 +23,10 @@ async def give_videos(
     """The order with the videos the player gets (None for an empty prize) and its first video. A
     `gift` (the scenario's video) starts with a 🎁 video of the beginners' archive (pick_gift).
     The videos go to the chat once the page has shown the prize; a deck (`hold_until`) waits for
-    the player's choice instead, and its queue rows not before that time (deck.py)."""
+    the player's choice instead, and its queue rows not before that time (deck.py). A held order is
+    not the player's until it is released, so no history counts it as received
+    (video_history.received): enqueue makes it "delivering" when it queues videos; when it queues
+    none (plain links of a buyer with no starter plan) it is made "pending" here."""
     if videos <= 0:
         return None, None
     links = await (pick_gift(uow, user.id, videos) if gift else pick(uow, user.id, videos))
@@ -44,5 +47,5 @@ async def give_videos(
     await uow.videos.issue(user.id, order.id, links)
     await uow.deliveries.enqueue(order, not_before=hold_until or deadline())
     if hold_until is not None and order.status == "delivered":
-        order.status = "pending"  # not the player's yet: no archive lists it until it is released
+        order.status = "pending"  # nothing queued: "delivered" would count it as received
     return order, links[0].id

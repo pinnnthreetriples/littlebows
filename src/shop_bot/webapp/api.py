@@ -69,7 +69,7 @@ async def get_state(request: web.Request) -> web.Response:
     config = request.app[CONFIG]
     uow = request[UOW]
     await uow.visits.mark(request[USER_ID], "games")
-    body = await state(uow, request[USER_ID], local_now(config))
+    body = await state(uow, request[USER_ID], local_now(config), request[IS_ADMIN])
     stars_bot = request.app[STARS].bot
     body["tries"]["methods"] = [
         m for m in PAY_METHODS if await method_is_on(uow, config, m, stars_bot)
@@ -99,7 +99,8 @@ async def _offer(
 
 async def get_last_play(request: web.Request) -> web.Response:
     now = datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
-    body = await last_play_json(request[UOW], request[USER_ID], now)
+    new = await new_game.is_open(request[UOW], request[IS_ADMIN])
+    body = await last_play_json(request[UOW], request[USER_ID], now, new)
     if body is not None:
         body["offer"] = await _offer(request, body["play_id"], body["discount"])
     return web.json_response(body)
@@ -174,7 +175,8 @@ async def post_play(request: web.Request) -> web.Response:
         raise Notice(t(BAD_REQUEST))
     if not isinstance(deck, bool) or pay not in (None, "stars"):
         raise Notice(t(BAD_REQUEST))
-    if (deck or pay) and not await new_game.is_open(uow, request[IS_ADMIN]):
+    new = await new_game.is_open(uow, request[IS_ADMIN])
+    if (deck or pay) and not new:
         raise web.HTTPNotFound()  # the new game's plays wait for the owner's switch
     if not await _is_replay(uow, user_id, request_id):  # a replay is answered, never throttled
         cooldown("web_play", user_id)
@@ -201,7 +203,7 @@ async def post_play(request: web.Request) -> web.Response:
         _deliver_later(request, user_id, result.order_id, result.offer)
     if not result.replayed and result.discount and not is_discord(user_id):
         _announce_later(request, user_id, result.play_id)
-    body = await play_json(uow, result)
+    body = await play_json(uow, result, new_game=new)
     won = result.videos or result.discount
     body["offer"] = await _offer(request, result.play_id, result.discount) if won else None
     return web.json_response(body)

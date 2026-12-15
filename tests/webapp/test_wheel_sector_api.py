@@ -18,6 +18,8 @@ POOL = ((0, 10), (1, 20), (2, 5), (1, 30), (0, 15), (3, 20))
 SECTOR_OF = [0, 1, 2, 1, 0, 3]  # the sector of each prize of POOL
 WHEEL_PRIZES = (0, 1, 1, 2, 2, 3, 5, 10, 0, 0)  # the test database's pool: 8 kinds, 10 prizes
 
+pytestmark = pytest.mark.usefixtures("new_game_on")  # the sectors are the new game's
+
 
 async def _wheel(web: TestClient) -> dict:
     state = await (await web.get("/api/state", headers=auth())).json()

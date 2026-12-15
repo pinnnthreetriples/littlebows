@@ -1,0 +1,126 @@
+"""A held deck and the rest of the delivery: it does not hold back what the player buys, the order
+it waits in is not his yet, and the tick that settles expired decks survives a broken one."""
+
+from datetime import timedelta
+
+import pytest
+from aiogram import Bot
+from aiohttp.test_utils import TestClient
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.config import Settings
+from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.shop import Order
+from shop_bot.db.models.video_delivery import VideoDelivery
+from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
+from shop_bot.db.models.videos import VideoLink
+from shop_bot.repos.uow import Uow
+from shop_bot.services.games import deck
+from shop_bot.services.lifetime import utc_now
+from tests.webapp.conftest import PLAYER, open_game
+from tests.webapp.deck_helpers import age_play, play, sent
+
+pytestmark = pytest.mark.usefixtures("new_game_on")
+POSTS = ["https://t.me/c/1234567890/42", "https://t.me/c/1234567890/43"]
+
+
+async def _deck(web: TestClient, game_id: int, tier_id: int, n: int = 1) -> dict:
+    resp = await play(web, game_id, tier_id, f"deck-queue-{n:04d}", deck=True)
+    body = await resp.json()
+    assert resp.status == 200, body
+    assert body["held"] is True
+    return body
+
+
+async def _starter_buyer(maker: async_sessionmaker) -> None:
+    """The player has a starter plan: his orders go out strictly one after another."""
+    async with maker() as session:
+        link_id = await session.scalar(select(VideoLink.id).limit(1))
+        assert link_id is not None
+        session.add(VideoStarterPlan(user_id=PLAYER))
+        await session.flush()
+        session.add(VideoStarterItem(user_id=PLAYER, position=0, link_id=link_id))
+        await session.commit()
+
+
+async def test_a_held_deck_does_not_hold_back_what_the_player_buys(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, links=0, prizes=((2, 1),))
+    async with sessionmaker() as session:  # channel posts: they go through the queue
+        await Uow(session).videos.add_links(POSTS)
+        await session.commit()
+    held = await _deck(web, game_id, tier_id)
+    await _starter_buyer(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        bought = Order(user_id=PLAYER, product_name="1 видео", price_cents=100, total_cents=100)
+        bought.status, bought.source, bought.content = "delivered", "video", "https://mega.nz/b"
+        await uow.deliveries.enqueue(await uow.orders.add(bought))
+        await uow.commit()
+        rows = list(await session.scalars(select(VideoDelivery).order_by(VideoDelivery.id)))
+        assert [row.order_id for row in rows] == [held["order_id"]] * 2 + [bought.id]
+        assert await uow.deliveries.ids(utc_now() + timedelta(minutes=1)) == [rows[2].id]
+    async with sessionmaker() as session:  # time is up: the deck is the player's
+        await session.execute(update(GamePlay).values(deck_sold=0, deck_kept=2))
+        await session.commit()
+        later = utc_now() + timedelta(minutes=16)
+        assert await Uow(session).deliveries.ids(later) == [rows[0].id]  # in order again
+
+
+async def test_a_held_order_with_nothing_queued_is_not_the_players_yet(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),))
+    held = await _deck(web, game_id, tier_id)  # plain links: nothing goes through the queue
+    async with sessionmaker() as session:
+        order = await session.get(Order, held["order_id"])
+        assert order is not None and order.status == "pending"
+
+
+async def test_a_held_play_whose_order_is_gone_is_settled_with_nothing_kept(
+    web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),))
+    held = await _deck(web, game_id, tier_id)
+    await age_play(sessionmaker, held["play_id"], 16)
+    async with sessionmaker() as session:
+        await session.execute(update(GamePlay).values(order_id=None))
+        await session.commit()
+    async with sessionmaker() as session:
+        await deck.settle_expired(Uow(session), bot, sessionmaker, config)
+        row = await session.get(GamePlay, held["play_id"])
+        assert row is not None and (row.deck_sold, row.deck_kept) == (0, 0)
+        assert await Uow(session).games.expired_holds(utc_now()) == []
+    assert await sent(web, bot) == []
+
+
+async def test_one_broken_deck_does_not_stop_the_others(
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    bot: Bot,
+    config: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),), tries=1)
+    first, second = [await _deck(web, game_id, tier_id, n) for n in (1, 2)]
+    for body in (first, second):
+        await age_play(sessionmaker, body["play_id"], 16)
+    release = deck._release
+
+    async def broken(uow: Uow, order: Order, now) -> None:
+        if order.id == first["order_id"]:
+            raise RuntimeError("broken deck")
+        await release(uow, order, now)
+
+    monkeypatch.setattr(deck, "_release", broken)
+    async with sessionmaker() as session:
+        await deck.settle_expired(Uow(session), bot, sessionmaker, config)
+    async with sessionmaker() as session:
+        settled = {p.id: p.deck_sold for p in await session.scalars(select(GamePlay))}
+    assert settled == {first["play_id"]: None, second["play_id"]: 0}  # the first: next tick
+    assert f"play {first['play_id']} was not settled" in caplog.text
+    [text] = await sent(web, bot)
+    assert len(text.splitlines()) >= 2
