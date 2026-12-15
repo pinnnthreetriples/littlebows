@@ -1,0 +1,48 @@
+"""Puts the database back after a failed deploy, but only when the new code migrated it.
+
+`scripts/deploy.sh` runs this on the server with the bot stopped, before it reinstalls the old code: the old code
+cannot start on a database migrated by newer code (alembic: "Can't locate revision"). If the migration revision did
+not change, the live database stays as it is (nothing is lost). If it did, the live database is first copied next to
+the backup as `<backup>.failed.db`, so orders written in the failed minutes can still be recovered by hand.
+
+Usage: python db_rollback.py <live.db> <backup.db>
+"""
+
+import sqlite3
+import sys
+from contextlib import closing
+from pathlib import Path
+
+
+def revision(path: Path) -> str | None:
+    with closing(sqlite3.connect(path)) as db:
+        try:
+            row = db.execute("SELECT version_num FROM alembic_version").fetchone()
+        except sqlite3.OperationalError:
+            return None
+    return row[0] if row else None
+
+
+def copy(src: Path, dst: Path) -> None:
+    with closing(sqlite3.connect(src)) as a, closing(sqlite3.connect(dst)) as b:
+        a.backup(b)
+
+
+def rollback(live: Path, backup: Path) -> bool:
+    """True when the live database was replaced by the backup."""
+    if revision(live) == revision(backup):
+        return False
+    copy(live, backup.with_suffix(".failed.db"))
+    copy(backup, live)
+    return True
+
+
+if __name__ == "__main__":
+    live, backup = Path(sys.argv[1]), Path(sys.argv[2])
+    if rollback(live, backup):
+        print(
+            f"Database migrated by the failed release: restored {backup}; the failed one kept as "
+            f"{backup.with_suffix('.failed.db')}"
+        )
+    else:
+        print("Database revision unchanged: kept as it is")
