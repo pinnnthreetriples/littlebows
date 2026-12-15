@@ -2,7 +2,8 @@
 // release, a light haptic), plain text in a type role.
 import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Sprite, Text, type ContainerChild } from "pixi.js";
-import { textRes } from "../../core/app";
+import { app, textRes } from "../../core/app";
+import { onFrame } from "../../core/loop";
 import type { ArtName } from "../../design/art";
 import { ease, legible, palette, time, touch, type as T, type ColorName, type TypeRole } from "../../design/tokens";
 import { pixiFamilies, type FontSlot } from "../../design/fonts";
@@ -10,6 +11,66 @@ import { tex } from "../../core/assets";
 import { haptic } from "../../core/telegram";
 import { onCancel } from "../../core/pointer";
 import { uiLook } from "../../design/parts/ui";
+
+// Words on the pixel grid. A word is sharp only when its letters start on a whole device pixel; half a pixel off smears
+// every letter over two. Pixi's own `roundPixels` rounds each letter on its own, on every frame, so a word riding a
+// slowly moving parent (a bobbing tile) stepped in whole pixels while the tile glided, and its letters stepped out of
+// turn with each other (owner 2026-12-15). Instead the letters keep their fractional place while the parent moves
+// (they glide with it, as one piece) and a small offset of the whole word (`face`) sets them on the grid once the
+// parent has stood for a few frames; the offset slides in and out, so nothing clicks. The letters inside a word are
+// laid out on the grid themselves (sticker.ts, and BitmapText rounds its glyphs), so one offset sets all of them.
+interface Snap {
+  owner: Container;
+  /** holds the letters; its position is the offset */
+  face: Container;
+  /** the word's first letter corner in the owner's space (any corner of a letter: all share the grid) */
+  ref: () => { x: number; y: number };
+  a: number; d: number; tx: number; ty: number;
+  still: number;
+}
+const snaps = new Set<Snap>();
+const SN = uiLook.snap;
+
+function stepSnaps(dt: number): void {
+  const res = app.renderer.resolution;
+  // frozen clock (a keyframe): no time passes, the offset jumps
+  const slide = dt > 0 ? (SN.glide * dt) / 1000 : Infinity;
+  for (const e of snaps) {
+    if (!e.owner.visible) continue;
+    const m = e.owner.worldTransform;
+    const moved = Math.abs(m.tx - e.tx) > SN.eps || Math.abs(m.ty - e.ty) > SN.eps || Math.abs(m.a - e.a) > SN.eps || Math.abs(m.d - e.d) > SN.eps;
+    e.tx = m.tx; e.ty = m.ty; e.a = m.a; e.d = m.d;
+    e.still = moved ? 0 : Math.min(e.still + 1, SN.still);
+    let gx = 0, gy = 0;
+    if (e.still >= SN.still && Math.abs(m.b) < SN.eps && Math.abs(m.c) < SN.eps && Math.abs(m.a) > SN.eps && Math.abs(m.d) > SN.eps) {
+      const r = e.ref();
+      const wx = m.tx + m.a * r.x, wy = m.ty + m.d * r.y;
+      gx = (Math.round(wx * res) / res - wx) / m.a;
+      gy = (Math.round(wy * res) / res - wy) / m.d;
+    }
+    const f = e.face;
+    const dx = gx - f.x, dy = gy - f.y;
+    if (dx || dy) f.position.set(f.x + Math.sign(dx) * Math.min(Math.abs(dx), slide), f.y + Math.sign(dy) * Math.min(Math.abs(dy), slide));
+  }
+}
+
+/** Starts keeping the words of `owner` (their container `face`) sharp when standing, smooth when moving. Returns the stop. */
+export function keepSharp(owner: Container, face: Container, ref: () => { x: number; y: number }): () => void {
+  if (!snaps.size) onFrame(stepSnaps);
+  const e: Snap = { owner, face, ref, a: 0, d: 0, tx: 0, ty: 0, still: 0 };
+  snaps.add(e);
+  return () => void snaps.delete(e);
+}
+
+/** What the sharpness check reads: is the word standing, and how far (device pixels) is its first letter from the grid.
+ *  null when the word cannot be set on the grid (turned or sheared by its parents). */
+export function sharpness(owner: Container, face: Container, ref: { x: number; y: number }): { still: boolean; off: number } | null {
+  const m = owner.worldTransform;
+  if (Math.abs(m.b) > SN.eps || Math.abs(m.c) > SN.eps) return null;
+  const res = app.renderer.resolution;
+  const wx = (m.tx + m.a * (ref.x + face.x)) * res, wy = (m.ty + m.d * (ref.y + face.y)) * res;
+  return { still: [...snaps].some((e) => e.owner === owner && e.still >= SN.still), off: Math.max(Math.abs(wx - Math.round(wx)), Math.abs(wy - Math.round(wy))) };
+}
 
 /** A picture `w` CSS px wide (height keeps the art's proportions), anchored at (ax, ay). */
 export function pic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
@@ -45,9 +106,27 @@ export class Label extends Container {
   }
   private under: BitmapText | Text | null = null;
   private value = "";
+  /** the letters live here; `keepSharp` slides it onto the pixel grid while the label stands */
+  readonly face = new Container({ label: "face" });
+  private corner: { x: number; y: number } | null = null;
+  private stop: () => void;
   constructor(text: string, private role: TypeRole, private color: ColorName, private opts: LabelOpts = {}) {
     super({ label: "label" });
+    this.addChild(this.face);
+    this.stop = keepSharp(this, this.face, () => this.letterCorner());
     this.text = text;
+  }
+  /** the first letter's corner (its fraction is every letter's: the glyphs are laid out on whole units) */
+  letterCorner(): { x: number; y: number } {
+    if (!this.corner) {
+      const b = this.main.getLocalBounds();
+      this.corner = { x: b.minX, y: b.minY };
+    }
+    return this.corner;
+  }
+  override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    this.stop();
+    super.destroy(options);
   }
   get text(): string {
     return this.value;
@@ -60,6 +139,7 @@ export class Label extends Container {
     if (!this.main || rtl !== this.main instanceof Text) this.make(rtl);
     this.main.text = v;
     if (this.under) this.under.text = v;
+    this.corner = null;
   }
   /** width of the letters (CSS px) */
   get textWidth(): number {
@@ -85,16 +165,15 @@ export class Label extends Container {
     const mk = (fill: number): BitmapText | Text => {
       const t = rtl ? new Text({ text: "", style: { ...style, fill }, resolution: Math.min(2, devicePixelRatio || 1) * uiLook.sticker.dprBoost }) : new BitmapText({ text: "", style });
       if (!rtl) t.tint = fill;
-      // on whole screen pixels, as the stickers
-      t.roundPixels = true;
       t.anchor.set(o.align === "center" ? 0.5 : o.align === "right" ? 1 : 0, 0.5);
       return t;
     };
     this.under = o.shadow ? mk(palette[o.shadow]) : null;
     if (this.under) this.under.y = uiLook.kit.shadowDy;
     this.main = mk(palette[this.color]);
-    if (this.under) this.addChild(this.under);
-    this.addChild(this.main);
+    if (this.under) this.face.addChild(this.under);
+    this.face.addChild(this.main);
+    this.corner = null;
   }
 }
 

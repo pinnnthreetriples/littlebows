@@ -8,6 +8,7 @@ import { hex, rgba, type ColorName } from "../../design/tokens";
 import { fonts } from "../../design/fonts";
 import { ATLAS_RES, atlasFits, atlasPiece } from "./atlas";
 import { textRes } from "../../core/app";
+import { keepSharp } from "./kit";
 import { uiLook } from "../../design/parts/ui";
 
 const S = uiLook.sticker;
@@ -119,10 +120,17 @@ export class Sticker extends Container {
   }
   private changes = 0;
   private textures: Texture[] = [];
+  /** the letters live here; `keepSharp` slides it onto the pixel grid while the sticker stands */
+  readonly face = new Container({ label: "face" });
+  /** the first letter's corner in the sticker's space (every letter's corner has the same fraction of a pixel) */
+  corner = { x: 0, y: 0 };
+  private stop: () => void;
 
   constructor(opts: StickerOpts) {
     super({ label: "sticker" });
     this.opts = opts;
+    this.addChild(this.face);
+    this.stop = keepSharp(this, this.face, () => this.corner);
     this.build();
   }
 
@@ -208,27 +216,34 @@ export class Sticker extends Container {
     }
     let cx = 0;
     const total = measure(text, s.size, s.track);
-    const yMid = h / 2 - (by - s.size * S.midK);
+    // every letter's top-left corner on a whole device pixel of the sticker's own space: the sticker as a whole is then
+    // set on the screen grid by `keepSharp`, and all its letters are on it
+    const grid = (v: number) => Math.round(v * textRes) / textRes;
+    const yMid = grid(s.size * S.midK - by) + h / 2;
+    let first = true;
     const hots: Sprite[] = [];
     for (let i = 0; i < cells.length; i++) {
       const w = widths[i];
       if (cells[i].trim()) {
         const t = new Texture({ source: src, frame: new Rectangle(ox + cx, oy, w, h) });
         this.textures.push(t);
-        // words on whole screen pixels wherever the sticker stands: half a pixel off smears every letter over two
-        const sp = new Sprite({ texture: t, roundPixels: true });
-        sp.anchor.set(split ? 0.5 : anchor, 0.5);
+        const sp = new Sprite({ texture: t });
+        const ax = split ? 0.5 : anchor;
+        sp.anchor.set(ax, 0.5);
         if (split) {
           const adv = measure(cells.slice(0, i).join(""), s.size, 0) + i * s.track;
           sp.x = -total * anchor + adv + measure(cells[i], s.size, 0) / 2;
         }
+        sp.x = grid(sp.x - ax * w) + ax * w;
         sp.y = yMid;
+        if (first) this.corner = { x: sp.x - ax * w, y: sp.y - h / 2 };
+        first = false;
         this.parts.push(sp);
-        this.addChild(sp);
+        this.face.addChild(sp);
         if (rows === 2) {
           const ht = new Texture({ source: src, frame: new Rectangle(ox + cx, oy + h, w, h) });
           this.textures.push(ht);
-          const hs = new Sprite({ texture: ht, roundPixels: true });
+          const hs = new Sprite({ texture: ht });
           hs.anchor.copyFrom(sp.anchor);
           hs.position.copyFrom(sp.position);
           hs.alpha = 0;
@@ -238,7 +253,7 @@ export class Sticker extends Container {
       }
       cx += w;
     }
-    for (const hs of hots) this.addChild(hs);
+    for (const hs of hots) this.face.addChild(hs);
     if (hots.length && this.opts.layer) this.opts.layer.attach(...hots);
     this.hots = hots;
     this.textWidth = total;
@@ -264,7 +279,7 @@ export class Sticker extends Container {
 
   private clear(): void {
     if (this.hots.length && this.opts.layer) this.opts.layer.detach(...this.hots);
-    this.removeChildren();
+    this.face.removeChildren();
     for (const p of [...this.parts, ...this.hots]) p.destroy();
     for (const t of this.textures) t.destroy(false);
     this.source?.destroy();
@@ -275,6 +290,7 @@ export class Sticker extends Container {
   }
 
   override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    this.stop();
     this.clear();
     super.destroy(options);
   }

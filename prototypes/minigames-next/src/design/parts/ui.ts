@@ -53,6 +53,15 @@ export const uiLook = {
     /** padding of a letter page in the shared bitmap font */
     fontPadding: 6,
   },
+  /** words stand on whole device pixels at rest and glide with their carrier while it moves (ui/pixi/kit.ts keepSharp) */
+  snap: {
+    /** a carrier that moved less than this (CSS px) between frames is standing */
+    eps: 0.001,
+    /** frames a carrier must stand before its words are set on the pixel grid */
+    still: 3,
+    /** how fast the words slide onto (or off) the grid, CSS px per second: a settling word never clicks into place */
+    glide: 2.5,
+  },
   painter: {
     /** the room around a baked part for its shadow (px) */
     margin: 9,

@@ -8,7 +8,7 @@ import { back, go, depth, navBusy } from "./nav";
 import { freezeAt } from "./loop";
 import { atlasStats } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
-import { Label } from "../ui/pixi/kit";
+import { Label, sharpness } from "../ui/pixi/kit";
 
 // A check that records every animation (tests/e2e/same-look.spec.ts) defines this hook before the page loads.
 (globalThis as { __gsapHook?: (g: typeof gsap) => void }).__gsapHook?.(gsap);
@@ -44,18 +44,58 @@ function texts(): TextReport[] {
   return out;
 }
 
-/** Visible letters not drawn on whole screen pixels (tests/e2e/crisp.spec.ts): their text and the class drawing them. */
+/** Words that stand still but whose letters are not on whole device pixels (tests/e2e/crisp.spec.ts): text, class, how far
+ *  off. A word that moves (or is turned) is not checked: it glides on fractions of a pixel by design (keepSharp). */
 function soft(): string[] {
   const out: string[] = [];
-  const walk = (c: Container, inText: string | null): void => {
+  const res = app.renderer.resolution;
+  const off = (v: number) => Math.abs(v * res - Math.round(v * res));
+  const walk = (c: Container): void => {
     if (!c.visible || c.alpha <= 0) return;
-    const own = c instanceof Sticker || c instanceof Label ? String((c as { text?: string }).text ?? "") : inText;
-    const name = c.constructor.name;
-    const letters = own !== null && (name === "Sprite" || name === "BitmapText" || name === "Text");
-    if (letters && !(c as Container & { roundPixels?: boolean }).roundPixels) out.push(`${own} (${name})`);
-    for (const k of c.children) walk(k as Container, own);
+    if (c instanceof Sticker || c instanceof Label) {
+      const text = String((c as { text?: string }).text ?? "");
+      if (!text.trim()) return;
+      const q = sharpness(c, c.face, c instanceof Sticker ? c.corner : c.letterCorner());
+      if (!q?.still) return;
+      let worst = q.off;
+      // letters at the sticker's own scale: every one of them, not just the first
+      const m = c.worldTransform;
+      if (c instanceof Sticker && Math.abs(m.a - 1) < 0.001 && Math.abs(m.d - 1) < 0.001)
+        for (const p of c.parts) {
+          if (!p.visible || p.scale.x !== 1 || p.scale.y !== 1 || p.rotation !== 0 || p.pivot.x !== 0 || p.pivot.y !== 0) continue;
+          const b = p.getBounds();
+          worst = Math.max(worst, off(b.x), off(b.y));
+        }
+      if (worst > 0.02) out.push(`${text} (${c.constructor.name}, ${worst.toFixed(2)} device px off the grid)`);
+      return;
+    }
+    for (const k of c.children) walk(k as Container);
   };
-  walk(app.stage, null);
+  walk(app.stage);
+  return out;
+}
+
+/** Where every visible word's first letter is drawn (`drawn`: as the GPU puts it, so rounded to a device pixel if the letter asks
+ *  for `roundPixels`) and where its carrier alone would put it (`ideal`: without the grid offset of `keepSharp`). `drawn - ideal`
+ *  is the grid's share: it may slide, never step (tests/e2e/jitter.spec.ts). `moving`: the carrier is not standing. */
+function words(): { text: string; ideal: { x: number; y: number }; drawn: { x: number; y: number }; moving: boolean }[] {
+  const out: { text: string; ideal: { x: number; y: number }; drawn: { x: number; y: number }; moving: boolean }[] = [];
+  const walk = (c: Container): void => {
+    if (!c.visible || c.alpha <= 0.01) return;
+    if (c instanceof Sticker || c instanceof Label) {
+      const text = String((c as { text?: string }).text ?? "");
+      const first = c instanceof Sticker ? c.parts.find((p) => p.visible) : c.face.children[c.face.children.length - 1];
+      if (!text.trim() || !first) return;
+      const o = c.toGlobal({ x: 0, y: 0 }), f = c.toGlobal({ x: c.face.x, y: c.face.y });
+      const b = first.getBounds();
+      const res = app.renderer.resolution;
+      const snap = (v: number) => ((first as { roundPixels?: boolean }).roundPixels ? Math.round(v * res) / res : v);
+      out.push({ text, ideal: { x: b.x - (f.x - o.x), y: b.y - (f.y - o.y) }, drawn: { x: snap(b.x), y: snap(b.y) }, moving: !sharpness(c, c.face, c instanceof Sticker ? c.corner : c.letterCorner())?.still });
+      return;
+    }
+    for (const k of c.children) walk(k as Container);
+  };
+  walk(app.stage);
   return out;
 }
 
@@ -68,6 +108,7 @@ export function installProbe(): void {
   (window as unknown as { __probe: unknown }).__probe = {
     texts,
     soft,
+    words,
     go: (id: string) => go(id),
     back: () => back(),
     hook: (name: string) => hooks.get(name)?.(),
@@ -80,6 +121,8 @@ export function installProbe(): void {
       return (sys?.managedTextures ?? []).filter(Boolean).map((t) => ({ w: t.pixelWidth, h: t.pixelHeight, mib: +((t.pixelWidth * t.pixelHeight * 4 * (t.autoGenerateMipmaps ? 4 / 3 : 1)) / 1048576).toFixed(2), label: t.label ?? t.resource?.currentSrc ?? t.resource?.src ?? "" })).sort((a, b) => b.mib - a.mib);
     },
     stage: () => app.stage,
+    // device pixels per CSS px the stage is drawn at
+    res: () => app.renderer.resolution,
     mem: () => ({ heapMiB: +(heap() / 1048576).toFixed(1), atlas: atlasStats(), sprites: count(app.stage) }),
   };
 }
