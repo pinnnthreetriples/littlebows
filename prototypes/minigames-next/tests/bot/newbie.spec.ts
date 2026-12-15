@@ -203,11 +203,13 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast l
   await openGame(page);
   await home(page);
   expect((await words(page)).filter((t) => t === "СКОРО"), "a «СКОРО» on each tile").toHaveLength(2);
-  const tile = (await rects(page)).cards;
   await tapText(page, /^КОСТИ$/);
   const t0 = Date.now();
   await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Скоро здесь будет новая игра");
+  // measured once it stands in its place (it rises from shellLook.toast.enterY below), with the tiles at that moment
+  await expect.poll(() => page.locator("[role=status]").evaluate((e) => getComputedStyle(e).transform), { timeout: 3_000 }).toBe("none");
   const box = (await page.locator("[role=status]").boundingBox())!;
+  const tile = (await rects(page)).cards;
   const apart = box.y + box.height <= tile.y || box.y >= tile.y + tile.h;
   expect(apart, `the toast ${JSON.stringify(box)} off the tiles ${JSON.stringify(tile)}`).toBe(true);
   await expect.poll(() => page.locator("[role=status]").evaluate((e) => getComputedStyle(e).opacity), { timeout: 6_000 }).toBe("0");
