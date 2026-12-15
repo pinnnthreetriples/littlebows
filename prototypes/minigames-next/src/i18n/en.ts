@@ -261,5 +261,14 @@ const en: Messages = {
   "editor.enter": "Enter a number",
   "editor.whole": "Whole numbers only",
   "editor.range": "From {min} to {max}",
+  "intro.welcome": "WELCOME",
+  "intro.big": "Win videos and stars — for free",
+  "intro.text": "Come back every day: your first spin is a gift. Win videos, collect stars on your balance and spend them on new spins and videos.",
+  "intro.go": "LET'S GO",
+  "intro.skip": "Skip",
+  "intro.wheel": "Spin the wheel to win videos. Sell a video to get a *key* to the room where *stars* are drawn.",
+  "intro.next": "NEXT",
+  "intro.room": "The secret room. Only *stars* are at stake — *up to {n}* per spin. Entry is by key.",
+  "intro.play": "PLAY",
 };
 export default en;

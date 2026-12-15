@@ -261,5 +261,14 @@ const de: Messages = {
   "editor.enter": "Zahl eingeben",
   "editor.whole": "Nur ganze Zahlen",
   "editor.range": "Von {min} bis {max}",
+  "intro.welcome": "WILLKOMMEN",
+  "intro.big": "Hol dir Videos und Sterne — gratis",
+  "intro.text": "Komm jeden Tag: der erste Versuch ist ein Geschenk. Gewinne Videos, sammle Sterne auf deinem Guthaben und gib sie für neue Drehungen und Videos aus.",
+  "intro.go": "LOS GEHT'S",
+  "intro.skip": "Überspringen",
+  "intro.wheel": "Dreh das Rad und gewinne Videos. Verkaufe ein Video und erhalte einen *Schlüssel* für den Raum, in dem *Sterne* verlost werden.",
+  "intro.next": "WEITER",
+  "intro.room": "Der geheime Raum. Es stehen nur *Sterne* auf dem Spiel — *bis zu {n}* pro Drehung. Eintritt nur mit Schlüssel.",
+  "intro.play": "SPIELEN",
 };
 export default de;

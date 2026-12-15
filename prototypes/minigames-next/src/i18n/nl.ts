@@ -261,5 +261,14 @@ const nl: Messages = {
   "editor.enter": "Voer een getal in",
   "editor.whole": "Alleen hele getallen",
   "editor.range": "Van {min} tot {max}",
+  "intro.welcome": "WELKOM",
+  "intro.big": "Win video's en sterren — gratis",
+  "intro.text": "Kom elke dag terug: de eerste poging is een cadeau. Win video's, spaar sterren op je saldo en besteed ze aan nieuwe draaibeurten en video's.",
+  "intro.go": "AAN DE SLAG",
+  "intro.skip": "Overslaan",
+  "intro.wheel": "Draai aan het rad en win video's. Verkoop een video en krijg een *sleutel* voor de kamer waar *sterren* worden verloot.",
+  "intro.next": "VERDER",
+  "intro.room": "De geheime kamer. Er staan alleen *sterren* op het spel — *tot {n}* per draai. Toegang met een sleutel.",
+  "intro.play": "SPELEN",
 };
 export default nl;

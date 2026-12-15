@@ -5,7 +5,7 @@
 import gsap from "gsap";
 import { Container, Graphics, RenderLayer, Sprite, Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
-import { back, pushOverlay, popOverlay } from "../core/nav";
+import { activeScene, back, pushOverlay, popOverlay } from "../core/nav";
 import { app, layers } from "../core/app";
 import { handOver, Passage } from "../fx/passage";
 import { onFrame } from "../core/loop";
@@ -58,6 +58,10 @@ import { openChest } from "../games/chest/scene";
 import { HomeDoor } from "./room";
 import { MoreCards } from "./homeMore";
 import { toast } from "../ui/dom/toast";
+import { Intro } from "../ui/intro/intro";
+import { box, ring, type Spot } from "../ui/intro/lit";
+import { introLook } from "../design/parts/intro";
+import { introWanted, markIntroDone } from "../services/intro";
 
 type Mode = "home" | "game";
 
@@ -187,6 +191,9 @@ class Home implements Scene {
   private door: HomeDoor | null = null;
   private doorAt = { x: 0, y: 0, k: 1 };
   private layoutStop: (() => void) | null = null;
+  /** the first-visit tutorial while it is open (the page does not scroll, and nothing else answers a tap) */
+  private intro: Intro | null = null;
+  private introTried = false;
 
   async prepare(): Promise<void> {
     if (!this.built) this.build();
@@ -896,6 +903,7 @@ class Home implements Scene {
     preload("win", 3, ["rays_common"]);
     void upload;
     this.entrance();
+    void this.maybeIntro();
     const show = dev("show");
     if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
@@ -1041,7 +1049,7 @@ class Home implements Scene {
     const S = this.scroll;
     let down: { id: number; y0: number; at0: number; moved: boolean } | null = null;
     const samples: { y: number; t: number }[] = [];
-    const can = () => this.mode === "home" && !this.busy && this.ui.visible && S.max > 0;
+    const can = () => this.mode === "home" && !this.busy && !this.intro && this.ui.visible && S.max > 0;
     const onDown = (e: PointerEvent) => {
       if (!can()) return;
       down = { id: e.pointerId, y0: e.clientY, at0: S.y, moved: false };
@@ -1177,6 +1185,8 @@ class Home implements Scene {
     try {
       // the result first (server or demo); nothing moves before it is decided
       const r = await askSpin();
+      // whoever has spun does not need the tutorial
+      markIntroDone();
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
       setTeleScene("spin");
@@ -1295,21 +1305,24 @@ class Home implements Scene {
   }
 
   // ------------------------------------------------------------------ the secret room's door
-  private maybeDoor(): void {
+  /** `force`: the first-visit tutorial shows the door before the room is found (it is then not marked as found) */
+  private maybeDoor(force = false): Promise<void> {
     const w = getWallet();
     if (this.door) {
       this.door.keys = w.keys;
-      return;
+      return Promise.resolve();
     }
     const found = roomKnown() || w.keys > 0;
-    if (!found || this.doorLoading) return;
+    if (this.doorLoading) return this.doorLoad ?? Promise.resolve();
+    if (!found && !force) return Promise.resolve();
     this.doorLoading = true;
-    void acquire("room", "home", undefined, true).then(() => {
-      try {
-        localStorage.setItem("lbRoom.found", "1");
-      } catch {
-        /* fine */
-      }
+    this.doorLoad = acquire("room", "home", undefined, true).then(() => {
+      if (found)
+        try {
+          localStorage.setItem("lbRoom.found", "1");
+        } catch {
+          /* fine */
+        }
       const d = new HomeDoor(() => void this.openDoor());
       this.door = d;
       // the way in is fetched behind the home's back; it goes to the GPU only at the tap
@@ -1319,8 +1332,49 @@ class Home implements Scene {
       this.placeDoor();
       gsap.from(d.scale, { x: 0, y: 0, ...H.timing.doorPop });
     });
+    return this.doorLoad;
   }
   private doorLoading = false;
+  private doorLoad: Promise<void> | null = null;
+
+  // ------------------------------------------------------------------ the first-visit tutorial
+  /** Opens the tutorial for a newcomer who has not seen it, once the home's entrance has played. */
+  private async maybeIntro(): Promise<void> {
+    if (this.introTried) return;
+    this.introTried = true;
+    if (!(await introWanted().catch(() => false))) return;
+    await new Promise<void>((r) => gsap.delayedCall(introLook.openDelay, r));
+    // a deck waiting, a game under way or another screen: the tutorial stays out of the way (the flag is not set)
+    if (activeScene() !== this || this.mode !== "home" || this.busy || this.win || this.chestOpen || this.resuming || this.intro) return;
+    const W = introLook.window;
+    this.intro = new Intro({
+      parent: this.root,
+      wheel: () => this.wheelSpot(W.padWheel, W.pad),
+      door: () => this.introDoor(),
+      doorSpot: () => (this.door ? [box(this.door.spot(), W.padDoor)] : null),
+      closed: (play) => {
+        this.intro = null;
+        if (play) void this.enterGame();
+      },
+    });
+    this.intro.open();
+  }
+
+  /** the wheel's rim and its ticket on the screen now (the wheel springs, the ticket hops, the page may be scrolled) */
+  private wheelSpot(padRim: number, padTicket: number): Spot {
+    const c = this.wheel.root.getGlobalPosition(), b = this.badge.getBounds();
+    return [ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim), box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
+  }
+
+  /** The door stands on the home for the tutorial's last step, found or not (a newcomer's door is hidden until a key). It
+   * has to be grown before it is lit. */
+  private async introDoor(): Promise<boolean> {
+    const had = !!this.door;
+    await this.maybeDoor(true);
+    if (!this.door) return false;
+    if (!had) await new Promise<void>((r) => gsap.delayedCall(H.timing.doorPop.delay + H.timing.doorPop.duration, r));
+    return true;
+  }
 
   private placeDoor(): void {
     const d = this.door;
@@ -1357,6 +1411,7 @@ class Home implements Scene {
     this.leave();
     this.layoutStop?.();
     this.loops.forEach((l) => l.kill());
+    this.intro?.dispose();
     this.dome.dispose();
     this.swipeHint.dispose();
     this.tapHint.dispose();

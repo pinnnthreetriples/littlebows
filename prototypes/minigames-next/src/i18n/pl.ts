@@ -261,5 +261,14 @@ const pl: Messages = {
   "editor.enter": "Wpisz liczbę",
   "editor.whole": "Tylko liczby całkowite",
   "editor.range": "Od {min} do {max}",
+  "intro.welcome": "WITAJ",
+  "intro.big": "Zgarniaj wideo i gwiazdki — za darmo",
+  "intro.text": "Zaglądaj codziennie: pierwsza próba w prezencie. Wygrywaj wideo, zbieraj gwiazdki na saldzie i wydawaj je na nowe obroty i wideo.",
+  "intro.go": "JEDZIEMY",
+  "intro.skip": "Pomiń",
+  "intro.wheel": "Kręć kołem i wygrywaj wideo. Sprzedaj wideo i dostań *klucz* do pokoju, w którym losuje się *gwiazdki*.",
+  "intro.next": "DALEJ",
+  "intro.room": "Tajny pokój. Do wygrania są tylko *gwiazdki* — *do {n}* za jeden obrót. Wejście na klucz.",
+  "intro.play": "GRAJ",
 };
 export default pl;

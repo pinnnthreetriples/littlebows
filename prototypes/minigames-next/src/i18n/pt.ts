@@ -261,5 +261,14 @@ const pt: Messages = {
   "editor.enter": "Digite um número",
   "editor.whole": "Só números inteiros",
   "editor.range": "De {min} a {max}",
+  "intro.welcome": "BEM-VINDO",
+  "intro.big": "Ganhe vídeos e estrelas — de graça",
+  "intro.text": "Venha todos os dias: a primeira tentativa é de presente. Ganhe vídeos, junte estrelas no saldo e gaste-as em novos giros e vídeos.",
+  "intro.go": "VAMOS LÁ",
+  "intro.skip": "Pular",
+  "intro.wheel": "Gire a roleta e ganhe vídeos. Venda um vídeo e ganhe uma *chave* para a sala onde se sorteiam *estrelas*.",
+  "intro.next": "PRÓXIMO",
+  "intro.room": "A sala secreta. Só há *estrelas* em jogo — *até {n}* por giro. A entrada é com chave.",
+  "intro.play": "JOGAR",
 };
 export default pt;

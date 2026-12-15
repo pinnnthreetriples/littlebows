@@ -29,6 +29,10 @@ interface WebApp {
   openInvoice?(url: string, cb?: (status: string) => void): void;
   openTelegramLink?(url: string): void;
   close?(): void;
+  CloudStorage?: {
+    getItem(key: string, cb: (error: unknown, value?: string) => void): void;
+    setItem(key: string, value: string, cb?: (error: unknown, ok?: boolean) => void): void;
+  };
 }
 
 const w = window as unknown as { Telegram?: { WebApp?: WebApp } };
@@ -140,4 +144,24 @@ export function openLink(url: string): void {
     /* the tab below */
   }
   window.open(url, "_blank", "noopener");
+}
+
+/** Telegram's CloudStorage (the player's own storage that follows him between devices, from 6.9): null when the client has
+ * none, or does not answer. Never throws. */
+export function cloudGet(key: string): Promise<string | null> {
+  return new Promise((res) => {
+    const c = tg?.CloudStorage;
+    if (!c || !at("6.9")) return res(null);
+    try {
+      c.getItem(key, (err, v) => res(err || typeof v !== "string" || v === "" ? null : v));
+    } catch (e) {
+      console.warn("Telegram:", e);
+      res(null);
+    }
+  });
+}
+export function cloudSet(key: string, value: string): void {
+  const c = tg?.CloudStorage;
+  if (!c || !at("6.9")) return;
+  safe(() => c.setItem(key, value));
 }

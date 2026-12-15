@@ -474,6 +474,12 @@ export class HomeDoor extends Container implements DoorSpot {
     const p = this.art.toGlobal({ x: F.w / 2, y: F.h / 2 });
     return { x: p.x, y: p.y, k: this.art.worldTransform.a };
   }
+  /** the door with its key plate on the screen (the tutorial lights this) */
+  spot(): { x: number; y: number; w: number; h: number } {
+    const a = this.box.getBounds(), b = this.plate.getBounds();
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    return { x, y, w: Math.max(a.x + a.width, b.x + b.width) - x, h: Math.max(a.y + a.height, b.y + b.height) - y };
+  }
   keyAt(): { x: number; y: number; w: number } {
     const p = this.plateKey.getGlobalPosition();
     return { x: p.x, y: p.y, w: this.plateKey.width * this.plate.worldTransform.a };

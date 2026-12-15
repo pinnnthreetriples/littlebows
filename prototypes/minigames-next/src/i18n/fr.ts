@@ -261,5 +261,14 @@ const fr: Messages = {
   "editor.enter": "Saisissez un nombre",
   "editor.whole": "Nombres entiers uniquement",
   "editor.range": "De {min} à {max}",
+  "intro.welcome": "BIENVENUE",
+  "intro.big": "Gagne des vidéos et des étoiles, gratuitement",
+  "intro.text": "Reviens chaque jour : le premier essai est offert. Gagne des vidéos, accumule des étoiles sur ton solde et dépense-les en nouveaux tours et en vidéos.",
+  "intro.go": "C'EST PARTI",
+  "intro.skip": "Passer",
+  "intro.wheel": "Fais tourner la roue pour gagner des vidéos. Vends une vidéo et reçois une *clé* pour la salle où l'on tire des *étoiles*.",
+  "intro.next": "SUITE",
+  "intro.room": "La salle secrète. Seules des *étoiles* sont en jeu : *jusqu'à {n}* par tour. On y entre avec une clé.",
+  "intro.play": "JOUER",
 };
 export default fr;

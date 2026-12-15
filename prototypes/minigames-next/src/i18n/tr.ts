@@ -261,5 +261,14 @@ const tr: Messages = {
   "editor.enter": "Bir sayı girin",
   "editor.whole": "Yalnızca tam sayılar",
   "editor.range": "{min} ile {max} arası",
+  "intro.welcome": "HOŞ GELDİN",
+  "intro.big": "Videoları ve yıldızları kap — ücretsiz",
+  "intro.text": "Her gün uğra: ilk deneme hediye. Video kazan, yıldızları bakiyende biriktir ve yeni çevirmelere ve videolara harca.",
+  "intro.go": "HADİ BAŞLA",
+  "intro.skip": "Atla",
+  "intro.wheel": "Çarkı çevir, video kazan. Videoyu sat, *yıldızların* çekildiği odanın *anahtarını* al.",
+  "intro.next": "İLERİ",
+  "intro.room": "Gizli oda. Tehlikede yalnızca *yıldızlar* var — tek çevirmede *en fazla {n}*. Giriş anahtarla.",
+  "intro.play": "OYNA",
 };
 export default tr;

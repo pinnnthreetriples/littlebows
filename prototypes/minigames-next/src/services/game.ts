@@ -18,6 +18,9 @@ let tierId = 1;
 const wallet: Wallet = { tries: 0, stars: 0, keys: 0, won: 0, free: false, price: 25 };
 const listeners = new Set<Listener>();
 let lastPlay: Play | null = null;
+/** What the client can tell of a player's past: the wallet history came back empty, a play was ever seen (the last one, a
+ * spin of this session). The server has no «plays so far» number: a player with none of these has surely not spun. */
+const past = { historyEmpty: false, played: false };
 
 const emit = () => listeners.forEach((f) => f({ ...wallet }));
 export const onWallet = (f: Listener): (() => void) => (listeners.add(f), () => listeners.delete(f));
@@ -79,13 +82,15 @@ export async function load(): Promise<void> {
     return;
   }
   // the owner's switch is asked at once too: its gated endpoint answers 404 while the new game is off for this player
-  const [s] = await Promise.all([
+  const [s, hist] = await Promise.all([
     call<ServerState>("/api/state"),
-    call("/api/wallet/history").catch((e) => {
+    call<{ items?: unknown[]; next?: number | null }>("/api/wallet/history").catch((e) => {
       if (e instanceof ApiError && e.status === 404) throw e;
+      return null;
     }),
   ]);
   state = s;
+  past.historyEmpty = !!hist && Array.isArray(hist.items) && hist.items.length === 0 && !hist.next;
   const w = wheelOf(s);
   gameId = w.gameId;
   tierId = w.tierId;
@@ -97,6 +102,13 @@ export async function load(): Promise<void> {
   remember(s.admin === true);
   lastWake = Date.now();
   await checkHeld();
+}
+
+/** Never played: no spin, no key, no stars won, an empty wallet history (so no paid spin or top-up either). The demo has
+ * no past: it stands in for a newcomer only when asked (`&intro=auto`). */
+export function isNewcomer(demoAsNew = false): boolean {
+  if (DEMO) return demoAsNew && !past.played;
+  return past.historyEmpty && !past.played && wallet.keys === 0 && wallet.won === 0;
 }
 
 /** The player's language in the bot (the server's), if it said one. */
@@ -124,6 +136,7 @@ export async function checkHeld(): Promise<boolean> {
     return !!held;
   }
   const p = await call<Play | null>("/api/plays/last").catch(() => null);
+  if (p) past.played = true;
   held = p?.held && p.cards?.length ? p : null;
   return !!held;
 }
@@ -243,6 +256,7 @@ const samePrize = (a: Prize, b: Prize): boolean => a.kind === b.kind && (a.kind 
 export async function spin(): Promise<SpinResult> {
   if (asking) throw new ApiError("busy", "busy");
   asking = true;
+  past.played = true;
   try {
     const mode = nextSpin();
     if (DEMO) {

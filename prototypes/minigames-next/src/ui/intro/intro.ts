@@ -1,0 +1,197 @@
+// The first-visit tutorial (owner 2026-12-15): three steps over the home, each one tap. 1 — the welcome window; 2 — the
+// wheel with its «КРУТИТЬ» lit and a hint beside it; 3 — the secret room's door lit, with what the room plays for. The dim
+// over the home eats every tap (only the tutorial's own buttons answer); «Пропустить», Telegram's Back and finishing the last
+// step set the device's «done» flag. What is lit comes from the home's live objects every frame, so the window follows a
+// resize and the door's bob. All of its look is design/parts/intro.ts.
+import gsap from "gsap";
+import { Container, Rectangle } from "pixi.js";
+import { app } from "../../core/app";
+import { onFrame } from "../../core/loop";
+import { popOverlay, pushOverlay } from "../../core/nav";
+import { haptic } from "../../core/telegram";
+import { layout, onLayout } from "../../core/viewport";
+import { introLook } from "../../design/parts/intro";
+import { getRoom } from "../../services/game";
+import { markIntroDone } from "../../services/intro";
+import { num, t as tr } from "../../services/i18n";
+import { Card } from "./card";
+import { around, Lit, type Spot } from "./lit";
+import { Welcome } from "./welcome";
+
+const I = introLook;
+
+export interface IntroHooks {
+  /** the container the tutorial goes on top of (the home's root) */
+  parent: Container;
+  /** the wheel with its «КРУТИТЬ» ticket, live on the screen */
+  wheel(): Spot;
+  /** makes sure the door stands on the home; false when it cannot */
+  door(): Promise<boolean>;
+  doorSpot(): Spot | null;
+  /** the tutorial is over; `play`: the last button asked to go into the game */
+  closed(play: boolean): void;
+}
+
+/** the room wheel's biggest star prize, from the data the server sent (0 when the client has none) */
+export function roomTop(): number {
+  return getRoom().reduce((m, p) => (p.kind === "stars" ? Math.max(m, p.n) : m), 0);
+}
+
+export class Intro {
+  readonly root = new Container({ label: "intro" });
+  private lit = new Lit();
+  private welcome: Welcome;
+  private card: Card | null = null;
+  private step = 0;
+  private spot: (() => Spot | null) | null = null;
+  /** the window's openness and the dim's darkness */
+  private v = { win: 0, dim: 0 };
+  private moving = false;
+  private ended = false;
+  private stops: (() => void)[] = [];
+  private tl: gsap.core.Timeline | null = null;
+  private size = { w: 0, h: 0, res: 0 };
+  private placed = "";
+
+  constructor(private hooks: IntroHooks) {
+    this.welcome = new Welcome(
+      { title: tr("intro.welcome"), big: tr("intro.big"), body: tr("intro.text"), go: tr("intro.go"), skip: tr("intro.skip") },
+      () => void this.next(),
+      () => void this.end(false),
+    );
+    this.root.eventMode = "static";
+    this.root.addChild(this.lit, this.welcome);
+    this.welcome.alpha = 0;
+    this.lit.fade = 0;
+  }
+
+  /** shows the first step */
+  open(): void {
+    this.hooks.parent.addChild(this.root);
+    // Telegram's Back (and the browser's) skips the tutorial, like «Пропустить»
+    pushOverlay("modal", "intro", () => void this.end(false));
+    this.fit();
+    this.stops.push(onFrame(this.frame), onLayout(() => this.fit()));
+    this.step = 1;
+    const W = I.welcome.in;
+    this.tl = gsap.timeline();
+    this.tl.to(this.v, { dim: 1, duration: I.dim.fade }, 0);
+    this.tl.fromTo(this.welcome.scale, { x: W.from, y: W.from }, { x: 1, y: 1, duration: W.duration, ease: W.ease }, W.delay);
+    this.tl.to(this.welcome, { alpha: 1, duration: W.duration }, W.delay);
+    this.tl.call(() => this.welcome.stars.enter(), [], W.delay);
+  }
+
+  /** the screen's size or density changed (or the tutorial just opened): the canvas, the hit area and the layouts follow */
+  private fit(): void {
+    const l = layout(), res = app.renderer.resolution;
+    this.size = { w: l.width, h: l.height, res };
+    this.lit.resize(l.width, l.height, res);
+    this.root.hitArea = new Rectangle(0, 0, l.width, l.height);
+    this.welcome.fit(l.width, l.safe.top + l.margin, l.height - l.safe.bottom - l.margin, l.margin);
+    this.placed = "";
+  }
+
+  private frame = (dt: number, now: number): void => {
+    if (this.ended) return;
+    const t = now / 1000;
+    const res = app.renderer.resolution;
+    if (res !== this.size.res) this.fit();
+    this.lit.fade = this.v.dim;
+    const spot = this.spot?.() ?? null;
+    this.lit.draw(spot, this.v.win, t);
+    if (this.welcome.visible) this.welcome.update(dt, t);
+    const card = this.card;
+    if (card && spot) {
+      card.update(t);
+      const b = around(spot);
+      const key = `${Math.round(b.x)}|${Math.round(b.y)}|${Math.round(b.w)}|${Math.round(b.h)}`;
+      if (key !== this.placed) {
+        this.placed = key;
+        const l = layout();
+        card.place(b, l.width, l.height, l.safe.top + l.margin, l.height - l.safe.bottom - l.margin, l.margin);
+      }
+    }
+  };
+
+  private async next(): Promise<void> {
+    if (this.moving || this.ended) return;
+    this.moving = true;
+    haptic("press");
+    try {
+      if (this.step === 1) await this.toWheel();
+      else if (this.step === 2) await this.toDoor();
+    } finally {
+      this.moving = false;
+    }
+  }
+
+  /** the old step's words go (and its window closes), the new step's come */
+  private async out(): Promise<void> {
+    this.placed = "";
+    const tl = (this.tl = gsap.timeline());
+    const old = this.step === 1 ? this.welcome : this.card;
+    if (old) tl.to(old, { alpha: 0, duration: I.card.out.duration, ease: I.card.out.ease }, 0);
+    if (this.step > 1) tl.to(this.v, { win: 0, duration: I.card.out.duration, ease: I.card.out.ease }, 0);
+    await tl;
+    this.welcome.visible = false;
+    this.card?.destroy({ children: true });
+    this.card = null;
+  }
+
+  private async into(text: string, button: string, onTap: () => void, spot: () => Spot | null): Promise<void> {
+    if (this.ended) return;
+    const card = new Card(text, button, onTap);
+    card.alpha = 0;
+    this.card = card;
+    this.root.addChild(card);
+    this.spot = spot;
+    this.placed = "";
+    const C = I.card.in;
+    const tl = (this.tl = gsap.timeline());
+    tl.to(this.v, { win: 1, duration: I.window.open, ease: I.window.openEase }, I.step.gap);
+    tl.to(card, { alpha: 1, duration: C.duration }, I.step.gap);
+    tl.fromTo(card.body, { y: C.rise }, { y: 0, duration: C.duration, ease: C.ease }, I.step.gap);
+    await tl;
+  }
+
+  private async toWheel(): Promise<void> {
+    // the door is got ready while the wheel is read
+    void this.hooks.door().catch(() => false);
+    await this.out();
+    this.step = 2;
+    await this.into(tr("intro.wheel"), tr("intro.next"), () => void this.next(), () => this.hooks.wheel());
+  }
+
+  private async toDoor(): Promise<void> {
+    const top = roomTop();
+    const ok = top > 0 && (await this.hooks.door().catch(() => false));
+    // no room's numbers or no door to show: the tutorial ends here, not on a step that has nothing to say
+    if (!ok) return void this.end(false);
+    await this.out();
+    this.step = 3;
+    await this.into(tr("intro.room", { n: num(top) }), tr("intro.play"), () => void this.end(true), () => this.hooks.doorSpot());
+  }
+
+  /** closes the tutorial (any step): the flag is set, the dim goes, the home is free again */
+  async end(play: boolean): Promise<void> {
+    if (this.ended) return;
+    this.ended = true;
+    markIntroDone();
+    popOverlay("intro");
+    this.tl?.kill();
+    gsap.to(this.root, { alpha: 0, duration: I.card.out.duration, ease: I.card.out.ease });
+    await new Promise<void>((r) => gsap.delayedCall(I.card.out.duration, r));
+    this.dispose();
+    this.hooks.closed(play);
+  }
+
+  dispose(): void {
+    this.ended = true;
+    for (const s of this.stops) s();
+    this.stops = [];
+    this.tl?.kill();
+    gsap.killTweensOf([this.root, this.v, this.welcome, this.welcome.scale]);
+    this.lit.dispose();
+    this.root.destroy({ children: true, context: true });
+  }
+}
