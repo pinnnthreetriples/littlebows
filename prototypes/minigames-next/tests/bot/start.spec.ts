@@ -5,6 +5,10 @@ import { test, expect } from "@playwright/test";
 import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
 
 const NET_CHECK = /Проверьте интернет/;
+// the screens' texts (the contract's "Deviations", item 2)
+const EMPTY = "Сейчас нечего выиграть";
+const OFF = "Игра сейчас недоступна";
+const AUTH = "Откройте игры из бота";
 
 test("normal start: ready after the home is drawn, only our server asked, no errors, nothing refused by the CSP", async ({ page }) => {
   const errs = errors(page);
@@ -54,6 +58,7 @@ for (const wheel of ["none", "empty"] as const) {
     await mockServer(page, stateBody({ wheel }));
     await openGame(page);
     await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+    await expect(downShown(page)).toContainText(EMPTY);
     await expect(downShown(page)).not.toContainText(NET_CHECK);
     const asked = w.count("/api/state");
     // measures that nothing happens: a fixed wait on purpose (the old screen retried every 5 s)
@@ -70,6 +75,8 @@ test("404 from /api/wallet/history at start (the owner's switch is off): off to 
   await mockServer(page);
   await page.route("**/api/wallet/history**", (r) => r.fulfill({ status: 404, contentType: "text/plain", body: "404: Not Found" }));
   await openGame(page);
+  // «game unavailable» for a moment (~1.8 s), then the old app
+  await expect(downShown(page)).toContainText(OFF, { timeout: 15_000 });
   await page.waitForURL((u) => u.pathname === "/", { timeout: 15_000 });
   await expect(page).toHaveTitle("OLD APP");
   const u = new URL(page.url());
@@ -84,7 +91,7 @@ test("401 from the server: «reopen from the bot» screen, no retry loop", async
   for (const p of ["**/api/state", "**/api/plays/last", "**/api/wallet/history**"]) await page.route(p, (r) => json(r, UNAUTHORIZED, 401));
   await openGame(page);
   await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
-  await expect(downShown(page)).toContainText(/бот/i);
+  await expect(downShown(page)).toContainText(AUTH);
   await expect(downShown(page)).not.toContainText(NET_CHECK);
   const asked = w.count("/api/state");
   // measures that nothing happens: a fixed wait on purpose
@@ -98,7 +105,7 @@ test("initData older than 24 h: «reopen from the bot» screen even when the ser
   await mockServer(page);
   await openGame(page);
   await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
-  await expect(downShown(page)).toContainText(/бот/i);
+  await expect(downShown(page)).toContainText(AUTH);
   expect(await isReady(page)).toBe(false);
 });
 

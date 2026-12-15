@@ -16,6 +16,8 @@ async function brokenPiece(page: Page, pattern: string): Promise<number> {
   await page.route(`**/assets/${pattern}`, (r) => r.abort("failed"));
   await openGame(page);
   await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+  // the start-failure screen (the contract's "Deviations", item 2)
+  await expect(downShown(page)).toContainText("Игра не загрузилась");
   const firstLoad = asked.length;
   // the gold button reloads the game the way the bot opens it: /next/ + the same query and hash
   const reload = page.waitForRequest((r) => isEntry(r.url()), { timeout: 10_000 });
@@ -86,8 +88,8 @@ test("the room's pictures fail when the room is opened (acquire rejects): one re
 
 test("the editor's code chunk fails when the owner opens it: one reload via /next/, then the screen", async ({ page }) => {
   await installTelegram(page);
-  await mockServer(page);
-  // the owner: the room's admin route answers him (services: isOwner), so the profile shows the gear
+  // the owner: /api/state says so (`admin`), so the profile shows the gear
+  await mockServer(page, stateBody({ admin: true }));
   await page.route("**/api/admin/**", (r) => json(r, { sectors: [] }));
   let chunkAsked = 0;
   await page.route("**/assets/editor-*.js", (r) => (chunkAsked++, r.abort("failed")));

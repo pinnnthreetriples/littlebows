@@ -1,6 +1,6 @@
 // Fingers and tiles (contract C6, rows "pointercancel … during a deck swipe" and "«Кости» / «Сапёр» tiles").
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, home, installTelegram, json, mockServer, openGame, playBody, tapText, texts } from "./tg";
+import { HASH, QUERY, home, installTelegram, json, mockServer, openGame, playBody, stateBody, tapText, texts } from "./tg";
 
 /** the facing card of the deck on a 390×844 screen (as tests/e2e/deck.spec.ts) */
 const CARD = { x: 195, y: 425 };
@@ -49,18 +49,22 @@ for (const name of ["КОСТИ", "САПЁР"]) {
   });
 }
 
-test("the «КОСТИ» and «САПЁР» tiles show no made-up timer and no «БЕСПЛАТНО» badge", async ({ page }) => {
-  await installTelegram(page);
-  await mockServer(page);
-  await openGame(page);
-  await home(page);
-  const all = await texts(page);
-  for (const name of ["КОСТИ", "САПЁР"]) {
-    const title = all.find((t) => t.text === name);
-    expect(title, `the ${name} tile`).toBeTruthy();
-    // the tile: its column, from ~110 px above its title down to just below it
-    const cx = title!.x + title!.w / 2;
-    const inTile = all.filter((t) => Math.abs(t.x + t.w / 2 - cx) < 95 && t.y > title!.y - 110 && t.y < title!.y + 60 && t !== title);
-    expect(inTile.map((t) => t.text).filter((s) => /БЕСПЛАТНО|^\d{1,2}:\d\d(:\d\d)?$/.test(s)), `fake badge or timer on ${name}`).toEqual([]);
-  }
-});
+// «no fake timer, no «бесплатно» badge unless real data»: the badge and the timer follow the game's own entry in
+// /api/state (free_available, free_resets_in), as the old Mini App does
+for (const [side, banned] of [["off", /БЕСПЛАТНО|^\d{1,2}:\d\d(:\d\d)?$/], ["spent", /БЕСПЛАТНО/]] as const) {
+  test(`the «КОСТИ» and «САПЁР» tiles with their games ${side === "off" ? "not in /api/state" : "free try used"}: no made-up badge${side === "off" ? " or timer" : ""}`, async ({ page }) => {
+    await installTelegram(page);
+    await mockServer(page, stateBody({ sideGames: side }));
+    await openGame(page);
+    await home(page);
+    const all = await texts(page);
+    for (const name of ["КОСТИ", "САПЁР"]) {
+      const title = all.find((t) => t.text === name);
+      expect(title, `the ${name} tile`).toBeTruthy();
+      // the tile: its column, from ~110 px above its title down to just below it
+      const cx = title!.x + title!.w / 2;
+      const inTile = all.filter((t) => Math.abs(t.x + t.w / 2 - cx) < 95 && t.y > title!.y - 110 && t.y < title!.y + 60 && t !== title);
+      expect(inTile.map((t) => t.text).filter((s) => banned.test(s)), `made-up badge or timer on ${name}`).toEqual([]);
+    }
+  });
+}

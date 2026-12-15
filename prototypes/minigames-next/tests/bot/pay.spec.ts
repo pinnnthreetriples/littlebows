@@ -55,6 +55,7 @@ test("a paid pack of tries: the purchase toast has no number in it", async ({ pa
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await expect.poll(async () => (await toasts(page)).length, { timeout: 15_000, message: "a purchase toast" }).toBeGreaterThan(0);
   expect((await toasts(page)).filter((t) => /\d/.test(t)), "a number in the purchase toast").toEqual([]);
+  expect((await toasts(page)).join(" | ")).toContain("Оплачено");
 });
 
 test("a paid Stars top-up: the purchase toast has no number in it", async ({ page }) => {
@@ -70,4 +71,5 @@ test("a paid Stars top-up: the purchase toast has no number in it", async ({ pag
   await tapText(page, /^ОПЛАТИТЬ$/);
   await expect.poll(async () => (await toasts(page)).length, { timeout: 15_000, message: "a purchase toast" }).toBeGreaterThan(0);
   expect((await toasts(page)).filter((t) => /\d/.test(t)), "a number in the purchase toast").toEqual([]);
+  expect((await toasts(page)).join(" | ")).toContain("Оплачено");
 });

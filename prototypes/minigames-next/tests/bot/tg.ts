@@ -107,9 +107,12 @@ const game = (id: number, kind: string, title: string) => ({ id, kind, title, fr
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty" } = {}) {
+export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off" } = {}) {
   const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), game(3, "mines", "Сапёр")];
   games[0].free_available = over.free ?? true;
+  // «Кости» and «Сапёр»: their free try today (the default), used up, or turned off by the owner (not in the list)
+  if (over.sideGames === "spent") games.slice(1).forEach((g) => (g.free_available = false));
+  if (over.sideGames === "off") games.splice(1);
   if (over.wheel === "none") games.shift();
   if (over.wheel === "empty") games[0].tiers = [];
   return {
@@ -124,7 +127,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     reminder: { on: true, enabled: true },
     recent_wins: [],
     offer: null,
-    admin: false,
+    admin: over.admin ?? false,
     lang: "ru",
     ui: {},
   };

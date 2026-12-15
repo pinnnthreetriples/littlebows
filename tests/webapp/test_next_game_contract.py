@@ -101,12 +101,14 @@ class Parser:
         return tuple(out)
 
 
+COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 INTERFACE = re.compile(r"export interface (\w+)(?:\s+extends\s+Omit<(\w+),\s*\"(\w+)\">)?\s*\{")
 
 
 def shapes(source: str) -> dict[str, Type]:
     """Every `export interface` of the file as an object type (`extends Omit<Base, "x">` included)."""
     found: dict[str, Type] = {}
+    source = COMMENT.sub("", source)
     for match in INTERFACE.finditer(source):
         parser = Parser(source[match.end() :])
         own = parser.members()
