@@ -4,11 +4,11 @@
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { winLook } from "../../design/parts/win";
-import { palette, rgba } from "../../design/tokens";
+import { palette, rgba, type as TY } from "../../design/tokens";
 import { glow } from "../../fx/textures";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import { capsule, jelly } from "../../ui/pixi/frames";
-import { label, pic, pressable } from "../../ui/pixi/kit";
+import { label, legibleSize, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { Sticker, measure } from "../../ui/pixi/sticker";
 import { sticker as STYLES } from "../../design/catalog";
@@ -73,7 +73,8 @@ export class DiscountRows {
   onLand: () => void = () => {};
   private alive = true;
 
-  constructor(private pct: number) {
+  /** `stage`: the 390 × 700 stage's scale on the screen (the small lines grow back to legible.px under 1) */
+  constructor(private pct: number, private stage = 1) {
     this.orn.position.set(CX, D.y.orn);
     const o = ornament(this.orn);
     this.ornLines = o.lines;
@@ -102,7 +103,7 @@ export class DiscountRows {
     this.swFlame.position.set(SW.flame.x + SW.flame.w / 2, SW.flame.y + this.swFlame.height * SW.flame.ay);
     w.addChild(cs, this.swBtn, this.swHand, this.swFlame);
     w.pivot.set(SW.w / 2, SW.h * SW.pivotY);
-    const text = label(tr("win.burnsIn"), "body", T.color);
+    const text = label(tr("win.burnsIn"), "body", T.color, { size: legibleSize(TY.body.size, this.stage) });
     // digit cells: as wide as the widest digit
     const S = { ...STYLES.price, ...T.tone };
     this.cellW = Math.max(...[..."0123456789"].map((d) => measure(d, S.size, S.track))) + T.cellPad;
@@ -155,7 +156,7 @@ export class DiscountRows {
 
   // ------------------------------------------------------------------ «СКОЛЬКО ВИДЕО?»
   private buildAsk(): void {
-    const q = label(tr("win.howMany"), "small", D.question.color, { family: "display", upper: true, track: D.question.track, align: "center" });
+    const q = label(tr("win.howMany"), "small", D.question.color, { family: "display", upper: true, track: D.question.track, align: "center", size: legibleSize(TY.small.size, this.stage) });
     q.position.set(CX, D.y.question);
     this.later.push(q);
   }

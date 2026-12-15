@@ -12,7 +12,7 @@ import { choose } from "../../services/game";
 import { isRetryable, wording } from "../../services/api";
 import { toast as domToast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
-import { label, pic } from "../../ui/pixi/kit";
+import { label, legibleScale, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -40,8 +40,10 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     const board = new Container({ label: "board" });
     board.position.set(cx, F.y);
     board.pivot.set(cx, F.y);
-    const RB = L.ribbon, rk = RB.k * s;
+    const RB = L.ribbon;
     const title = new Ribbon(tk("deck.summary"), RB.tone);
+    // its word never under legible.px: in a small card zone the ribbon grows past the zone's scale
+    const rk = legibleScale(RB.k * s, title.title.style.size);
     title.scale.set(rk);
     title.position.set(cx - (RB.w * rk) / 2, F.y + RB.dy * s - RB.mid * rk);
     onFrame((t) => title.update(t));

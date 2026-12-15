@@ -6,7 +6,7 @@ import { palette } from "../../design/tokens";
 import { profileLook } from "../../design/parts/profile";
 import { uiLook } from "../../design/parts/ui";
 import { D2R } from "../../fx/curves";
-import { label, pic, pressable } from "../../ui/pixi/kit";
+import { label, legibleSize, pic, pressable } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { smallButton, type SmallButton } from "../sheets/parts";
 
@@ -82,7 +82,9 @@ export interface WalletCard extends Part {
   name: Sticker; num: Sticker; numHolder: Container; caption: Sticker;
   setName(n: string, handle?: string): void; setPhoto(url?: string): void; setTopup(text: string): void;
 }
-export function walletCard(onTopup: () => void): WalletCard {
+/** `scale`: the page's scale on the screen (under 1 on a window narrower than the 390 design: the small lines grow back to
+ *  legible.px) */
+export function walletCard(onTopup: () => void, scale = 1): WalletCard {
   const C = L.wallet, A = C.av, N = C.name, pad = C.pad, mid = C.split / 2;
   const root = new Container({ label: "wallet" }), anims: Anim[] = [];
   // the player
@@ -94,13 +96,13 @@ export function walletCard(onTopup: () => void): WalletCard {
   av.addChild(frame, letter, photo);
   const nameX = pad + A.size + N.gap;
   const name = new Sticker({ text: " ", style: "name", tone: { size: N.size, sw: N.sw, depth: N.depth }, fit: L.col - nameX - pad, anchor: 0 });
-  const handle = label(" ", "small", "violet1", { size: N.handle });
+  const handle = label(" ", "small", "violet1", { size: legibleSize(N.handle, scale) });
   pins.set(name, nameX);
   handle.x = nameX;
   // the line between the player and the balance
   const line = new Graphics().moveTo(pad, C.split).lineTo(L.col - pad, C.split).stroke({ color: palette[C.line.color], width: C.line.w, alpha: C.line.alpha });
   // the balance
-  const caption = cap(" ", { ...C.cap }, 0);
+  const caption = cap(" ", { ...C.cap, size: legibleSize(C.cap.size, scale) }, 0);
   caption.y = C.cap.y;
   pins.set(caption, pad);
   const star = pic("rb_star", C.star.size);
@@ -162,7 +164,7 @@ export function walletCard(onTopup: () => void): WalletCard {
 
 // ---- the three tiles (попытки / ключи / выиграно) ----------------------------------------------------------------
 export interface Tile extends Part { num: Sticker; cap: Sticker; setW(w: number): void }
-export function tile(kind: "tries" | "keys" | "won"): Tile {
+export function tile(kind: "tries" | "keys" | "won", scale = 1): Tile {
   const T = L.mini;
   const root = new Container({ label: kind }), anims: Anim[] = [];
   const holder = new Container({ label: "icon" });
@@ -190,7 +192,9 @@ export function tile(kind: "tries" | "keys" | "won"): Tile {
     anims.push(beat(s, M.beat.period * M.coinStarPhase), gl.anim, bob(icon, 0, M.float.period, M.float.dy));
   }
   const num = new Sticker({ text: "0", style: "gold", tone: { size: T.num.size, sw: T.num.sw, depth: T.num.depth }, fit: T.num.fit });
-  const c = cap(" ", { ...T.label });
+  // grown back to legible.px on a narrow window, with room to match (not squeezed back under it)
+  const ls = legibleSize(T.label.size, scale);
+  const c = cap(" ", { ...T.label, size: ls, fit: (T.label.fit * ls) / T.label.size });
   root.addChild(holder, num, c);
   return {
     root, anims, num, cap: c,
@@ -204,7 +208,7 @@ export function tile(kind: "tries" | "keys" | "won"): Tile {
 
 // ---- a history row -----------------------------------------------------------------------------------------------
 const KIND_ART: Record<string, ArtName> = { topup: "rb_star", spin: "tk_body", win: "st_coin" };
-export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number): Part {
+export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, scale = 1): Part {
   const R = L.hist.row;
   const root = new Container({ label: "row" }), anims: Anim[] = [];
   const bg = new Graphics()
@@ -214,9 +218,9 @@ export function historyRow(kind: string, title: string, date: string, plus: bool
   const iconY = L.hist.list.rowH / 2;
   ic.position.set(R.icon.x, iconY);
   anims.push((t) => (ic.y = iconY - M.bob.dy * unit(t, M.bob.period, R.icon.bobDelay * k)));
-  const tt = label(title, "bodyStrong", "white", { size: R.title.size });
+  const tt = label(title, "bodyStrong", "white", { size: legibleSize(R.title.size, scale) });
   tt.position.set(R.title.x, R.title.y);
-  const dd = label(date, "small", "violet1", { size: R.date.size });
+  const dd = label(date, "small", "violet1", { size: legibleSize(R.date.size, scale) });
   dd.alpha = R.date.a;
   dd.position.set(R.date.x, R.date.y);
   const am = label(amount, "balance", plus ? R.amt.plus : R.amt.minus, { size: R.amt.size, align: "right", shadow: "violet13" });
@@ -229,7 +233,7 @@ export function historyRow(kind: string, title: string, date: string, plus: bool
 }
 
 // ---- the empty list ----------------------------------------------------------------------------------------------
-export function emptyState(title: string, text: string, w: number): Part {
+export function emptyState(title: string, text: string, w: number, scale = 1): Part {
   const E = L.hist.empty;
   const root = new Container({ label: "empty" }), anims: Anim[] = [];
   const box = pic("eb_box", E.box);
@@ -243,7 +247,7 @@ export function emptyState(title: string, text: string, w: number): Part {
   );
   const tt = label(title, "balance", "gold1", { size: E.title, align: "center", shadow: "violet13" });
   tt.position.set(w / 2, E.titleY);
-  const tx = label(text, "small", "violet1", { size: E.text, align: "center", wrap: E.wrap });
+  const tx = label(text, "small", "violet1", { size: legibleSize(E.text, scale), align: "center", wrap: E.wrap });
   tx.position.set(w / 2, E.textY);
   root.addChild(box, lid, moth, tt, tx);
   return { root, anims };

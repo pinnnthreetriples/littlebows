@@ -102,6 +102,11 @@ export const type = {
 export type TypeRole = keyof typeof type;
 /** The smallest text anywhere (checked by tests). */
 export const minTextSize = 12;
+/** Letters on the screen at every window size (owner 2026-12-15): never under `px` CSS px, never squeezed to fit harder
+ *  than `squeeze`. A part drawn smaller than its 390 × 844 size on a small window (the 390 × 700 game stage, the
+ *  profile's 390 column, the deck's card zone) gets its letters back up to `px` (ui/pixi/kit.ts: legibleSize,
+ *  legibleScale); at 390 × 844 nothing is under it, so nothing changes there. tests/e2e/matrix.spec.ts checks it. */
+export const legible = { px: 11, squeeze: 0.75 } as const;
 
 /** Durations in seconds. Actions take one of sixteen steps; ambient loops are deliberately out of step. */
 export const time = {

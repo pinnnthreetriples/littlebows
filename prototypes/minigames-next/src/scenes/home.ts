@@ -25,7 +25,7 @@ import { clamp01, lerp, smooth, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
-import { label, pic, pressable } from "../ui/pixi/kit";
+import { label, legibleScale, pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { blit } from "../ui/pixi/painter";
 import { Ribbon } from "../ui/pixi/ribbon";
@@ -723,10 +723,12 @@ class Home implements Scene {
     const pw = ow < H.comp.offerNarrowW ? P.wNarrow : P.w;
     const pr = op.chev.visible ? ow - OP.chev.inset - OP.chev.size / 2 - P.gap : ow - P.edge;
     op.pill.clear().roundRect(pr - pw, mid - P.h / 2, pw, P.h, P.h / 2).fill({ color: palette[P.fill], alpha: P.alpha }).stroke({ color: palette[P.stroke], width: P.strokeW });
-    this.offerTime.setFit(pw - P.padL - P.padR);
-    this.offerTime.position.set(Math.round(pr - pw + P.padL + (pw - P.padL - P.padR) / 2), mid);
+    op.watch.visible = ow >= H.comp.watchMinW;
+    const padL = op.watch.visible ? P.padL : P.padBare;
+    this.offerTime.setFit(pw - padL - P.padR);
+    this.offerTime.position.set(Math.round(pr - pw + padL + (pw - padL - P.padR) / 2), mid);
     op.watch.position.set(pr - pw + OP.watch.over, mid);
-    const textRoom = op.watch.x - OP.watch.size / 2 - OP.textGap - OP.textX;
+    const textRoom = (op.watch.visible ? op.watch.x - OP.watch.size / 2 : pr - pw) - OP.textGap - OP.textX;
     op.l1.setFit(textRoom);
     op.l2.setFit(textRoom);
     // below the fold: the two scale cards start where the first screen ends (the window less 34 px)
@@ -752,19 +754,17 @@ class Home implements Scene {
     const rb = comp(H.comp.rbPad + H.comp.rbHalf * (1 - H.comp.ribbonK), -10);
     void rb;
     // the ribbon's cloth starts 14 px below its own origin (room for the waves)
-    // letters never under MIN_PX on the screen: on small heroes the ribbon and the ticket grow past their share
-    const MIN_PX = H.comp.minPx;
-    const legible = (scale: number, size: number) => (size * scale < MIN_PX ? MIN_PX / size : scale);
-    const rk = legible(H.comp.ribbonK * k, this.ribbon.title.style.size);
+    // letters never under legible.px on the screen: on small heroes the ribbon and the ticket grow past their share
+    const rk = legibleScale(H.comp.ribbonK * k, this.ribbon.title.style.size);
     this.ribbon.position.set(cx - (H.comp.ribbonW * rk) / 2, comp(0, -10).y - H.comp.ribbonDrop * rk);
     this.ribbon.scale.set(rk);
     const dp = comp(H.comp.doorX, H.comp.doorY);
-    this.doorAt = { x: dp.x, y: dp.y, k: legible(k, H.comp.doorSize) };
+    this.doorAt = { x: dp.x, y: dp.y, k: legibleScale(k, H.comp.doorSize) };
     this.placeDoor();
     const bp = comp(H.comp.badgeX + H.comp.badgeDx, H.comp.badgeY + H.comp.badgeDy);
     this.badge.position.set(bp.x, bp.y);
-    // its smallest words are the tag's
-    this.badge.scale.set(legible(k, this.badgeTagText.style.size));
+    // its smallest words are the tag's, at their narrowest in the ticket's hop
+    this.badge.scale.set(legibleScale(k, this.badgeTagText.style.size * H.hop.stX));
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift);
@@ -868,7 +868,8 @@ class Home implements Scene {
     this.backLayer.visible = this.gameUI.visible && !this.chestOpen;
     this.backLayer.alpha = this.win ? 1 : this.gameUI.alpha;
     this.dome.position.set(this.wheel.root.x, this.wheel.root.y + this.page.y);
-    this.dome.scale.set(gs * (1 - smooth(0, H.life2.domeFade, z)) * this.wheel.hubSpring);
+    // its word never under legible.px: on a short window the dome grows past the stage's scale
+    this.dome.scale.set(legibleScale(gs, this.dome.word.style.size) * (1 - smooth(0, H.life2.domeFade, z)) * this.wheel.hubSpring);
     this.dome.visible = z < H.life2.domeHideAt;
     this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
     this.turbo.update(S, t, dt, this.L.width, this.L.height);
@@ -1263,7 +1264,7 @@ class Home implements Scene {
     take(this.wheel, p);
     // the window opens: the «УДАЧИ!» lamp goes
     this.turbo.show(false);
-    const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r?.play ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined, againCost: nextSpin() === "stars" ? { stars: w.price, balance: w.stars } : undefined }, this.L.width, this.L.height, from);
+    const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r?.play ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined, againCost: nextSpin() === "stars" ? { stars: w.price, balance: w.stars } : undefined }, this.L.width, this.L.height, from, s.s);
     this.win = win;
     // Back closes the window (as its cross does)
     pushOverlay("modal", "win", () => win.close("close"));

@@ -66,6 +66,7 @@ export async function openAlmost(need: number): Promise<void> {
   y += H.h + s.gap;
 
   const fitBase = Math.min(layout().width, K.layout.maxW);
+  const pics = cw >= R.ic.minW;
   const act = async (o: Offer): Promise<void> => {
     if (o.id === "video") return;
     s.busy(true);
@@ -137,17 +138,20 @@ export async function openAlmost(need: number): Promise<void> {
       });
     }
     const mid = R.border + R.content / 2;
-    // the picture
-    const ic = new RigIcon(o.rig, R.ic.size);
-    ic.position.set(R.border + R.ic.left + R.ic.size / 2, mid);
-    row.addChild(ic);
-    ticks.push((t) => ic.tick(t));
+    // the picture (a narrow sheet leaves it out: the name gets its room)
+    if (pics) {
+      const ic = new RigIcon(o.rig, R.ic.size);
+      ic.position.set(R.border + R.ic.left + R.ic.size / 2, mid);
+      row.addChild(ic);
+      ticks.push((t) => ic.tick(t));
+    }
     const btn = plates[i];
     smalls.push(btn);
     btn.position.set(right - payW, mid - btn.h / 2);
     row.addChild(btn);
     // the name, the price, the bar
-    const left = R.border + R.ic.flow + R.gap;
+    const picW = pics ? R.ic.flow + R.gap : 0;
+    const left = R.border + picW;
     const midW = right - payW - R.gap - left;
     const top = mid - R.midH / 2;
     const pr = text(num(o.price), "price", R.price.size);
@@ -155,7 +159,7 @@ export async function openAlmost(need: number): Promise<void> {
     ps.position.set(left + midW - R.price.star / 2, top + R.r1 / 2);
     pr.position.set(left + midW - R.price.star - R.price.gap - pr.textWidth / 2, top + R.r1 / 2);
     const room = midW - R.price.star - R.price.gap * 2 - pr.textWidth - R.name.pad;
-    const name = text(o.name, hot ? "gold" : "name", R.name.size, { fit: Math.min(fitBase - (fine ? R.name.fitOk : R.name.fitMin), room), anchor: 0 });
+    const name = text(o.name, hot ? "gold" : "name", R.name.size, { fit: Math.min(fitBase - (fine ? R.name.fitOk : R.name.fitMin) + R.ic.flow + R.gap - picW, room), anchor: 0 });
     name.position.set(left, top + R.r1 / 2);
     const bar = new Bar(midW);
     bar.position.set(left, top + R.r1 + R.gapV);

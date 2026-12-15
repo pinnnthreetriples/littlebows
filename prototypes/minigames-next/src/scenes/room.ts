@@ -25,7 +25,7 @@ import { backHome, roomSide, type DoorSpot } from "../fx/portal";
 import { Emitter, sparks } from "../fx/particles";
 import { capsule } from "../ui/pixi/frames";
 import { ValueChip, rowRight } from "../ui/pixi/chip";
-import { pic, pressable } from "../ui/pixi/kit";
+import { legibleScale, pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { Ribbon } from "../ui/pixi/ribbon";
@@ -199,7 +199,8 @@ class Room implements Scene {
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     this.hud.position.set(l.rtl ? l.margin + R.hud.gap : W - l.margin - R.hud.right, top + R.hud.top);
     const B = R.bottom;
-    const rk = B.ribbon.k * Math.min(1, s * B.titleK);
+    // its word never under legible.px: on a short window the ribbon grows past the stage's share
+    const rk = legibleScale(B.ribbon.k * Math.min(1, s * B.titleK), this.title.title.style.size);
     this.title.scale.set(rk);
     this.title.position.set(W / 2 - (B.ribbon.w * rk) / 2, Math.max(this.st.y + B.titleY * s, top + B.titleMin) - B.ribbon.mid * rk);
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
@@ -321,7 +322,7 @@ class Room implements Scene {
       const st = this.st;
       take(this.wheel, r.prize);
       this.turbo.show(false);
-      const win = new WinWindow({ prize: r.prize, total: getWallet().stars, againCost: { keys: getWallet().keys } }, this.L.width, this.L.height, { x: (sx - st.x) / st.s, y: (sy - st.y) / st.s, s: (root.scale.x * this.wheel.g.iconK) / st.s });
+      const win = new WinWindow({ prize: r.prize, total: getWallet().stars, againCost: { keys: getWallet().keys } }, this.L.width, this.L.height, { x: (sx - st.x) / st.s, y: (sy - st.y) / st.s, s: (root.scale.x * this.wheel.g.iconK) / st.s }, st.s);
       this.win = win;
       // Back closes the window (as its cross does), it does not leave the room
       pushOverlay("modal", "roomWin", () => win.close("close"));

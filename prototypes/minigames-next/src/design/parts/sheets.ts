@@ -115,7 +115,9 @@ export const sheetsLook = {
     row: {
       border: 12, pad: 24, content: 46, press: 0.98,
       jelly: 6, jellyBorder: 24,
-      ic: { size: 46, left: 0, flow: 44 },
+      /** the picture; on a sheet narrower inside than `minW` the rows go without it and the name takes its room, so the
+       *  name is not squeezed under legible.px */
+      ic: { size: 46, left: 0, flow: 44, minW: 300 },
       gap: 6,
       midH: 39, r1: 20, gapV: 5,
       /** pad: the outline around the letters of the name and of the price (the fit counts letters only) */

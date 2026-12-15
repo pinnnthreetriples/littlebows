@@ -9,7 +9,7 @@ import { deckLook } from "../../design/parts/deck";
 import type { ArtName } from "../../design/art";
 import { capsule, Frame, panel } from "../../ui/pixi/frames";
 import { Painter } from "../../ui/pixi/painter";
-import { pic } from "../../ui/pixi/kit";
+import { legibleSize, pic } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { drawRig } from "../wheel/rigs";
 import { D2R } from "../../fx/curves";
@@ -21,9 +21,10 @@ const C = deckLook.card;
 export const CARD_W: number = C.size.w, CARD_H: number = C.size.h;
 
 /** a tag: the sell one on the violet capsule, the keep one on the blue pill; icon + word, tilted towards its corner */
-function tag(kind: SwipeKind, icon: ArtName, text: string): Container {
+function tag(kind: SwipeKind, icon: ArtName, text: string, face: number): Container {
   const T = C.tag, c = new Container({ label: "tag" + kind });
-  const word = new Sticker({ text, style: "btnViolet", tone: { size: T.size, sw: T.sw, depth: T.depth }, fit: T.fit, letters: false, anchor: 0 });
+  // the card is drawn at `face`: on a short window the word grows back to legible.px
+  const word = new Sticker({ text, style: "btnViolet", tone: { size: legibleSize(T.size, face), sw: T.sw, depth: T.depth }, fit: T.fit, letters: false, anchor: 0 });
   const w = T.padL + T.icon + T.gap + word.textWidth + T.padR, left = kind === "s";
   const bg = left ? capsule(w, T.h) : new Frame("bt_pill", w, T.h, T.h / 2);
   const ic = pic(icon, T.icon);
@@ -50,8 +51,9 @@ export class VideoCard extends Container {
   private paint = new Painter(this.normal, this.add);
   private phase = Math.random() * C.phaseSpan;
 
-  /** found: the room is known — the sell tag shows a key; before that a star (the key is a surprise) */
-  constructor(readonly id: number, readonly cardName: string, found = true) {
+  /** found: the room is known — the sell tag shows a key; before that a star (the key is a surprise); face: the scale the
+   *  deck draws the card at */
+  constructor(readonly id: number, readonly cardName: string, found = true, face = 1) {
     super({ label: "videoCard" });
     this.halo = new Sprite(glow());
     this.halo.anchor.set(0.5);
@@ -68,7 +70,7 @@ export class VideoCard extends Container {
     this.wash.width = CARD_W * C.tint.k;
     this.wash.height = CARD_H * C.tint.k;
     this.wash.alpha = 0;
-    this.tags = { s: tag("s", found ? "nt_key" : "fx_star", "+1"), g: tag("g", "ic_video", tk("deck.tagChat")) };
+    this.tags = { s: tag("s", found ? "nt_key" : "fx_star", "+1", face), g: tag("g", "ic_video", tk("deck.tagChat"), face) };
     this.body.addChild(this.halo, this.frame, this.normal, this.add, this.wash, this.tags.s, this.tags.g);
     this.addChild(this.body);
     this.draw(0);

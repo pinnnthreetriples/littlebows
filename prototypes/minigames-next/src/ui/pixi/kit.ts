@@ -4,7 +4,7 @@ import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Sprite, Text, type ContainerChild } from "pixi.js";
 import { textRes } from "../../core/app";
 import type { ArtName } from "../../design/art";
-import { ease, palette, time, touch, type as T, type ColorName, type TypeRole } from "../../design/tokens";
+import { ease, legible, palette, time, touch, type as T, type ColorName, type TypeRole } from "../../design/tokens";
 import { pixiFamilies, type FontSlot } from "../../design/fonts";
 import { tex } from "../../core/assets";
 import { haptic } from "../../core/telegram";
@@ -101,6 +101,13 @@ export class Label extends Container {
 export function label(text: string, role: TypeRole, color: ColorName, opts: LabelOpts = {}): Label {
   return new Label(text, role, color, opts);
 }
+
+/** The letter size, in a part's own units, that shows at least `legible.px` on the screen when the part is drawn at
+ *  `scale` (under 1 on a small window); `size` itself when that is enough. */
+export const legibleSize = (size: number, scale: number): number => Math.max(size, legible.px / scale);
+/** The scale for a part whose smallest letters are `size` (own units): `scale`, or more if its letters would show under
+ *  `legible.px` (the part grows past its share on a small window). */
+export const legibleScale = (scale: number, size: number): number => (size * scale < legible.px ? legible.px / size : scale);
 
 /** Makes a container a button: hit area at least 48×48, press scale and haptic, tap → fn. */
 export function pressable(c: Container, fn: () => void, { scale = touch.pressScale, hit }: { scale?: number; hit?: { x: number; y: number; w: number; h: number } } = {}): void {

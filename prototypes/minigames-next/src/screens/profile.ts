@@ -31,6 +31,8 @@ import { lostPiece } from "../ui/dom/down";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 
 const P = profileLook, L = P.layout, M = P.motion;
+/** the page's scale: 1 from the 390 design up, smaller on a narrower window */
+const pageK = (l: Layout): number => Math.min(1, l.width / L.designW);
 
 export function profileScene(): Scene {
   return new Profile();
@@ -132,11 +134,12 @@ class Profile implements Scene {
     void isOwner().then((yes) => (yes ? this.showGear(true) : this.gear?.destroy()));
     // cards
     const wc = card(L.col, L.wallet.h, L.wallet.border);
-    this.wallet = walletCard(() => !this.moved && void openTopup());
+    const k = pageK(layout());
+    this.wallet = walletCard(() => !this.moved && void openTopup(), k);
     wc.inner.addChild(this.wallet.root);
     this.cards.push(wc);
     for (const kind of ["tries", "keys", "won"] as const) {
-      const t = tile(kind), c = card(L.col, L.mini.h, L.mini.border);
+      const t = tile(kind, k), c = card(L.col, L.mini.h, L.mini.border);
       c.inner.addChild(t.root);
       this.tiles.push(t);
       this.cards.push(c);
@@ -169,7 +172,7 @@ class Profile implements Scene {
   private place(l: Layout): void {
     this.L = l;
     const W = l.width, H = l.height;
-    const k = (this.k = Math.min(1, W / L.designW));
+    const k = (this.k = pageK(l));
     this.page.scale.set(k);
     this.colX = (W / k - L.col) / 2;
     this.col.position.set(this.colX, l.safe.top / k);
@@ -285,7 +288,7 @@ class Profile implements Scene {
     this.items.slice(from, this.shownN).forEach((it, j) => {
       const kind = it.kind === "topup" || it.kind === "spin" ? it.kind : "win";
       const plus = it.amount >= 0;
-      const part = historyRow(kind, tr(`hist.${kind}` as "hist.win"), when(it.at), plus, `${plus ? "+" : "−"}${num(Math.abs(it.amount))}`, w, from + j);
+      const part = historyRow(kind, tr(`hist.${kind}` as "hist.win"), when(it.at), plus, `${plus ? "+" : "−"}${num(Math.abs(it.amount))}`, w, from + j, this.k);
       const wrap = new Container({ label: "rowWrap" });
       const inner = new Container();
       inner.addChild(part.root);
@@ -295,7 +298,7 @@ class Profile implements Scene {
       fresh.push(inner);
     });
     if (!this.items.length) {
-      this.emptyPart = emptyState(tr("hist.emptyTitle"), tr("profile.historyEmpty"), w);
+      this.emptyPart = emptyState(tr("hist.emptyTitle"), tr("profile.historyEmpty"), w, this.k);
       this.list.addChild(this.emptyPart.root);
     }
     this.layoutHistory();

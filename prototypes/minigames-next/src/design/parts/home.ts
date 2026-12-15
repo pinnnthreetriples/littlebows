@@ -48,7 +48,7 @@ export const homeLook = {
     textX: 58, l1Y: 21, l2Y: 39, textGap: 5,
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
-    pill: { w: 94, wNarrow: 82, h: 24, gap: 5, padL: 20, padR: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
+    pill: { w: 94, wNarrow: 82, h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
     watch: { size: 27, over: 4 },
     time: { size: 11, sw: 2.2, depth: 1.5 },
   },
@@ -132,8 +132,10 @@ export const homeLook = {
     bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, chipGap: 6, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26, badgeOut: 6, badgeUp: 6,
-    chevMinW: 300, offerMidY: 30, offerNarrowW: 320, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
-    refMidX: 195, wheelX: 195, wheelY: 262, topShare: 0.3, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.88, minPx: 9,
+    /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
+     *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the time) */
+    chevMinW: 350, watchMinW: 300, offerMidY: 30, offerNarrowW: 320, heroMinLand: 160, heroMin: 200, refW: 386, refH: 468,
+    refMidX: 195, wheelX: 195, wheelY: 262, topShare: 0.3, haloX: 195, haloY: 0.44, rbPad: 14, rbHalf: 181, ribbonK: 0.88,
     ribbonW: 362, ribbonDrop: 18, doorX: 34, doorY: 428, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 421,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,

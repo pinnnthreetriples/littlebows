@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { CanvasSource, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { grade, raysArt, rigOf, toneOf, type Prize } from "../../design/catalog";
-import { ease, palette, rgba } from "../../design/tokens";
+import { ease, palette, rgba, type as TY } from "../../design/tokens";
 import { haptic } from "../../core/telegram";
 import { glow, ring as ringTex } from "../../fx/textures";
 import { confetti, Emitter, firework, fountain, puff } from "../../fx/particles";
@@ -15,7 +15,7 @@ import { isRtlText, Sticker, warmStickers } from "../../ui/pixi/sticker";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import { onFrame } from "../../core/loop";
 import { LampButton } from "../../ui/pixi/lampButton";
-import { label, pic, pressable } from "../../ui/pixi/kit";
+import { label, legibleSize, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig } from "./rigs";
@@ -65,7 +65,9 @@ export class WinWindow {
   private tier: number;
   private miss: boolean;
 
-  constructor(private info: WinInfo, private screenW: number, private screenH: number, from: { x: number; y: number; s: number }) {
+  /** `stage`: the scale the 390 × 700 stage is drawn at (under 1 on a small window: the small lines grow back to
+   *  legible.px on the screen) */
+  constructor(private info: WinInfo, private screenW: number, private screenH: number, from: { x: number; y: number; s: number }, private stage = 1) {
     this.result = new Promise((r) => (this.resolve = r));
     const p = info.prize;
     this.miss = p.kind === "empty";
@@ -133,6 +135,11 @@ export class WinWindow {
     this.entrance();
   }
 
+  /** a letter size of the stage that is not under legible.px on the screen */
+  private ls(size: number): number {
+    return legibleSize(size, this.stage);
+  }
+
   private buildBody(): void {
     const p = this.info.prize;
     let y: number = W.layout.bodyTop + (this.hy - W.layout.hy);
@@ -160,7 +167,7 @@ export class WinWindow {
       lines.push(add(new Sticker({ text: p.name ?? tr(`set.${p.rarity}` as "set.0"), style: "name", fit: W.layout.nameFit, letters: true, hot: true }), W.layout.nameH));
       if (p.priceCents) {
         const row = new Container();
-        const a = label(tr("win.shopPrice"), "small", "violet2", { upper: true, track: 1 });
+        const a = label(tr("win.shopPrice"), "small", "violet2", { upper: true, track: 1, size: this.ls(TY.small.size) });
         const b = new Sticker({ text: `$${(p.priceCents / 100).toFixed(2)}`, style: "price" });
         const total = a.width + W.layout.priceGap + b.textWidth;
         a.x = -total / 2;
@@ -177,7 +184,7 @@ export class WinWindow {
       lines.push(add(this.pill(tr("win.starsThere")), W.layout.pillH));
     } else if (p.kind === "discount") {
       // the old window: «-20%», the divider, «Сгорит через», «СКОЛЬКО ВИДЕО?», 1 / 3 / 5 / 10, the prices, КУПИТЬ
-      const d = (this.disc = new DiscountRows(p.n));
+      const d = (this.disc = new DiscountRows(p.n, this.stage));
       const DY = W.discount.y;
       if (this.value) this.value.y = DY.value;
       this.body.addChild(d.orn, ...d.lines, ...d.later);
@@ -193,7 +200,7 @@ export class WinWindow {
       const orn = new Container({ label: "ornament" });
       ornament(orn);
       orn.position.set(CX, M.ornY);
-      const ln = label(tr("win.missLine"), "label", "gold4", { align: "center", wrap: W.layout.missWrap, size: M.size });
+      const ln = label(tr("win.missLine"), "label", "gold4", { align: "center", wrap: W.layout.missWrap, size: this.ls(M.size) });
       ln.position.set(CX, M.lineY);
       this.body.addChild(orn, ln);
       lines.push(orn, ln);
@@ -203,7 +210,9 @@ export class WinWindow {
     // buttons
     const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : tr("win.again");
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
-    const b = new LampButton(main, W.layout.button.w, { onTap: () => this.close(act), fit: W.layout.button.fit, tone: { ...W.layout.button.tone } });
+    // on a small window the button grows with its word (one share of the word to the glass at every size)
+    const BT = W.layout.button, bk = this.ls(BT.tone.size) / BT.tone.size;
+    const b = new LampButton(main, BT.w * bk, { onTap: () => this.close(act), fit: BT.fit * bk, tone: { ...BT.tone, size: BT.tone.size * bk } });
     b.position.set(CX, p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2));
     b.alpha = 0;
     this.buttons.push(b);
@@ -212,7 +221,7 @@ export class WinWindow {
     const c = this.info.againCost;
     if (act === "again" && c) {
       const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
-      const cost = label(text, "caption", "gold3", { align: "center", shadow: "ink6" });
+      const cost = label(text, "caption", "gold3", { align: "center", shadow: "ink6", size: this.ls(TY.caption.size) });
       cost.position.set(CX, b.y + b.h / 2 + W.layout.costDy);
       cost.label = "cost";
       cost.alpha = 0;
@@ -236,7 +245,7 @@ export class WinWindow {
   private pill(text: string): Container {
     const P = W.layout.pill;
     const c = new Container({ label: "pill" });
-    const l = label(text, "caption", "green2");
+    const l = label(text, "caption", "green2", { size: this.ls(TY.caption.size) });
     const ck = pic("ui_check", P.check);
     // [side · check · gap · words · side]: the same room at both ends, the row centred on 0
     const w = P.side * 2 + P.check + P.gap + l.textWidth;
@@ -265,14 +274,14 @@ export class WinWindow {
     const value = num(n), text = tr(key, { n: value });
     const at = text.lastIndexOf(value);
     if (isRtlText(text) || at < 0) {
-      c.addChild(label(text, "body", "violet1", { align: "center" }));
+      c.addChild(label(text, "body", "violet1", { align: "center", size: this.ls(TY.body.size) }));
       return c;
     }
-    const before = label(text.slice(0, at).trim(), "body", "violet1");
+    const before = label(text.slice(0, at).trim(), "body", "violet1", { size: this.ls(TY.body.size) });
     const ic = pic(icon, T.icon);
     const big = new Sticker({ text: value, style: "gold", tone: { ...T.num } });
     const after = text.slice(at + value.length).trim();
-    const tail = after ? label(after, "body", "violet1") : null;
+    const tail = after ? label(after, "body", "violet1", { size: this.ls(TY.body.size) }) : null;
     const parts: [Container, number][] = [[before, before.textWidth], [ic, T.icon], [big, big.textWidth], ...(tail ? [[tail, tail.textWidth] as [Container, number]] : [])];
     let x = -(parts.reduce((a, [, w]) => a + w, 0) + T.gap * (parts.length - 1)) / 2;
     for (const [p, w] of parts) {

@@ -86,7 +86,7 @@ export class Deck {
   constructor(private env: Env, items: { id: number; name: string }[], private onChoice?: (id: number, kind: Kind) => void, decided: ReadonlyMap<number, Kind> = new Map(), readonly found = true) {
     this.geo = fit(env.w, env.h);
     this.fan.sortableChildren = true;
-    this.cards = items.map((it) => new VideoCard(it.id, it.name, found));
+    this.cards = items.map((it) => new VideoCard(it.id, it.name, found, this.geo.face));
     this.order = items.map((_, i) => i).filter((i) => !decided.has(items[i].id));
     this.early = items.map((it, i) => [i, decided.get(it.id)] as const).filter((x): x is readonly [number, Kind] => !!x[1]);
     this.finished = new Promise((r) => (this.end = r));
