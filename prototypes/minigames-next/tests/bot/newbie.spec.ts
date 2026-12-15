@@ -251,7 +251,9 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast l
 
 test("the ticker's names fade into its ends under a soft mask", async ({ page }) => {
   await installTelegram(page);
-  await mockServer(page);
+  // the ticker shows the server's real feed (`wins_feed`) and exists from 5 lines on
+  const feed = ["Зи***", "Кр***", "Бо***", "Ля***", "Ни***"].map((who) => ({ who, kind: "videos", n: 3 }));
+  await mockServer(page, { ...stateBody(), wins_feed: feed } as ReturnType<typeof stateBody>);
   await openGame(page);
   await home(page);
   const masked = await page.evaluate(() => {

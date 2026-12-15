@@ -75,5 +75,5 @@ test("the «КРУТИТЬ» ticket keeps its word through the hop", async ({ pa
 
 test("the discount plate keeps its words (they stand: no step at all)", async ({ page }) => {
   // the plate's words do not move in the idle loop (its tag and its percent pulse): the check is that nothing steps
-  await check(page, "q=high&disc=50", 4200, [["СКИДКА -50%", 0]], 0);
+  await check(page, "q=high&disc=50", 4200, [["СКИДКА −50%", 0]], 0);
 });

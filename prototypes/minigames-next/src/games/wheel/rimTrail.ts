@@ -1,6 +1,6 @@
 // THE RIM'S TRAIL (owner 2026-12-15: «подсказка не следует за пальцем и выглядит плохо, она должна быть полупрозрачной,
 // нормальная красивая полоса»): a soft half-transparent arc of light on the wheel's lamp row, bright at its head and
-// fading to the tail, with no hard edge or end. It is a string of soft glows laid along the arc (20 of them in two sizes:
+// fading to the tail, with no hard edge or end. It is a string of soft glows laid along the arc (`playLook.trail.points`, 36 of them in two sizes:
 // a milky core and a wide tinted haze, both in normal blend: they read on the bright lamps, where added light is lost), each one more opaque and
 // bigger than the one behind it; the glows overlap into one smooth band, and the head has a bigger glow of its own. The
 // pictures are the game's glow, drawn once: no Graphics redrawn per frame, no filter, no baked strips. Drawn inside the

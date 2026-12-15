@@ -53,20 +53,6 @@ export interface Live extends Container {
   tick(t: number): void;
 }
 
-/** The beating star (old .stz): turns and swells. */
-export function starMark(size: number, art: ArtName = "rb_star"): Live {
-  const c = new Container() as Live;
-  const s = pic(art, size);
-  c.addChild(s);
-  const S = K.star;
-  c.tick = (t) => {
-    const w = Math.sin((t / S.period) * Math.PI * 2);
-    s.rotation = w * S.turn * D2R;
-    s.scale.set((size / s.texture.width) * (S.lo + (S.hi - S.lo) * (0.5 + 0.5 * w)));
-  };
-  return c;
-}
-
 /** A twinkling glint (old star-glint), `lag` seconds into its cycle. */
 export function glintMark(size: number, lag = 0): Live {
   const c = new Container() as Live;

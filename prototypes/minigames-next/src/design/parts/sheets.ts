@@ -71,8 +71,6 @@ export const sheetsLook = {
   /** a progress bar (old .bar in the almost rows) */
   /** fillGrow: the shortest piece of the fill, a short even capsule (owner 2026-12-15: at 10 % it was a drop) */
   bar: { h: 20, fillH: 14, fillInset: 3, fillGrow: 26, edge: 6, at: 0.35, duration: time.xlong3 },
-  /** the star mark with a beat (old .stz) */
-  star: { turn: 9, lo: 0.96, hi: 1.08, period: time.loop9 },
   /** the old glint (star-glint): keyframes (share of the period, scale, turn in degrees, opacity) */
   glint: {
     period: time.loop6,
