@@ -261,5 +261,17 @@ const nl: Messages = {
   "editor.enter": "Voer een getal in",
   "editor.whole": "Alleen hele getallen",
   "editor.range": "Van {min} tot {max}",
+  "trio.title": "KIES EEN KIST",
+  "trio.hint1": "TIK OP EEN KIST",
+  "trio.hint2": "De video is van jou",
+  "trio.all": "ALLES OPENEN",
+  "trio.allCost": "Alle 3 video's voor {price} ★",
+  "trio.sell": "VERKOPEN",
+  "trio.sellGain": "+1 sleutel, geen video",
+  "trio.toChat": "De video komt in de chat",
+  "trio.toChatAll": "3 video's komen in de chat",
+  "trio.sold": "+1 sleutel voor de geheime kamer",
+  "trio.needStars": "Je mist {n} ★ — waardeer op",
+  "hist.chests": "Kisten voor nieuwkomers",
 };
 export default nl;

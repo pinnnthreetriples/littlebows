@@ -261,5 +261,17 @@ const es: Messages = {
   "editor.enter": "Introduce un número",
   "editor.whole": "Solo números enteros",
   "editor.range": "De {min} a {max}",
+  "trio.title": "ELIGE UN COFRE",
+  "trio.hint1": "TOCA UN COFRE",
+  "trio.hint2": "El vídeo es tuyo",
+  "trio.all": "ABRIR TODOS",
+  "trio.allCost": "Los 3 vídeos por {price} ★",
+  "trio.sell": "VENDER",
+  "trio.sellGain": "+1 llave, sin vídeo",
+  "trio.toChat": "El vídeo llegará al chat",
+  "trio.toChatAll": "3 vídeos llegarán al chat",
+  "trio.sold": "+1 llave para la sala secreta",
+  "trio.needStars": "Faltan {n} ★: recarga tu saldo",
+  "hist.chests": "Cofres de novato",
 };
 export default es;

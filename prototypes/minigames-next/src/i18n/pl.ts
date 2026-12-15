@@ -261,5 +261,17 @@ const pl: Messages = {
   "editor.enter": "Wpisz liczbę",
   "editor.whole": "Tylko liczby całkowite",
   "editor.range": "Od {min} do {max}",
+  "trio.title": "WYBIERZ SKRZYNIĘ",
+  "trio.hint1": "DOTKNIJ SKRZYNI",
+  "trio.hint2": "Film jest twój",
+  "trio.all": "OTWÓRZ WSZYSTKIE",
+  "trio.allCost": "Wszystkie 3 filmy za {price} ★",
+  "trio.sell": "SPRZEDAJ",
+  "trio.sellGain": "+1 klucz, bez filmu",
+  "trio.toChat": "Film przyjdzie na czat",
+  "trio.toChatAll": "3 filmy przyjdą na czat",
+  "trio.sold": "+1 klucz do tajnego pokoju",
+  "trio.needStars": "Brakuje {n} ★ — doładuj saldo",
+  "hist.chests": "Skrzynie nowicjusza",
 };
 export default pl;

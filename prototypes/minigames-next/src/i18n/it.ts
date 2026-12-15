@@ -261,5 +261,17 @@ const it: Messages = {
   "editor.enter": "Inserisci un numero",
   "editor.whole": "Solo numeri interi",
   "editor.range": "Da {min} a {max}",
+  "trio.title": "SCEGLI UN FORZIERE",
+  "trio.hint1": "TOCCA UN FORZIERE",
+  "trio.hint2": "Il video è tuo",
+  "trio.all": "APRI TUTTI",
+  "trio.allCost": "Tutti e 3 i video per {price} ★",
+  "trio.sell": "VENDI",
+  "trio.sellGain": "+1 chiave, niente video",
+  "trio.toChat": "Il video arriverà in chat",
+  "trio.toChatAll": "3 video arriveranno in chat",
+  "trio.sold": "+1 chiave per la stanza segreta",
+  "trio.needStars": "Mancano {n} ★: ricarica il saldo",
+  "hist.chests": "Forzieri del principiante",
 };
 export default it;

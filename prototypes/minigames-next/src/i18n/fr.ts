@@ -261,5 +261,17 @@ const fr: Messages = {
   "editor.enter": "Saisissez un nombre",
   "editor.whole": "Nombres entiers uniquement",
   "editor.range": "De {min} à {max}",
+  "trio.title": "CHOISIS UN COFFRE",
+  "trio.hint1": "TOUCHE UN COFFRE",
+  "trio.hint2": "La vidéo est à toi",
+  "trio.all": "TOUT OUVRIR",
+  "trio.allCost": "Les 3 vidéos pour {price} ★",
+  "trio.sell": "VENDRE",
+  "trio.sellGain": "+1 clé, sans vidéo",
+  "trio.toChat": "La vidéo arrivera dans le chat",
+  "trio.toChatAll": "3 vidéos arriveront dans le chat",
+  "trio.sold": "+1 clé pour la salle secrète",
+  "trio.needStars": "Il manque {n} ★ — recharge ton solde",
+  "hist.chests": "Coffres du débutant",
 };
 export default fr;

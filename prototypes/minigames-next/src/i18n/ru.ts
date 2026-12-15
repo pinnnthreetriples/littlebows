@@ -261,6 +261,18 @@ export const ru = {
   "editor.enter": "Введите число",
   "editor.whole": "Только целые числа",
   "editor.range": "От {min} до {max}",
+  "trio.title": "ВЫБЕРИ СУНДУК",
+  "trio.hint1": "НАЖМИ НА СУНДУК",
+  "trio.hint2": "Видео твоё",
+  "trio.all": "ОТКРЫТЬ ВСЕ",
+  "trio.allCost": "Все 3 видео за {price} ★",
+  "trio.sell": "ПРОДАТЬ",
+  "trio.sellGain": "+1 ключ, без видео",
+  "trio.toChat": "Видео придёт в чат",
+  "trio.toChatAll": "3 видео придут в чат",
+  "trio.sold": "+1 ключ для секретной комнаты",
+  "trio.needStars": "Не хватает {n} ★ — пополни счёт",
+  "hist.chests": "Сундуки новичка",
 } as const;
 
 export type Messages = { [K in keyof typeof ru]: string };

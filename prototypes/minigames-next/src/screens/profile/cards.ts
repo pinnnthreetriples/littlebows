@@ -207,7 +207,7 @@ export function tile(kind: "tries" | "keys" | "won", scale = 1): Tile {
 }
 
 // ---- a history row -----------------------------------------------------------------------------------------------
-const KIND_ART: Record<string, ArtName> = { topup: "rb_star", spin: "tk_body", win: "st_coin" };
+const KIND_ART: Record<string, ArtName> = { topup: "rb_star", spin: "tk_body", win: "st_coin", chests: "ic_vchest" };
 export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, scale = 1): Part {
   const R = L.hist.row;
   const root = new Container({ label: "row" }), anims: Anim[] = [];

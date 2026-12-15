@@ -261,5 +261,17 @@ const pt: Messages = {
   "editor.enter": "Digite um número",
   "editor.whole": "Só números inteiros",
   "editor.range": "De {min} a {max}",
+  "trio.title": "ESCOLHE UM BAÚ",
+  "trio.hint1": "TOCA NUM BAÚ",
+  "trio.hint2": "O vídeo é teu",
+  "trio.all": "ABRIR TODOS",
+  "trio.allCost": "Os 3 vídeos por {price} ★",
+  "trio.sell": "VENDER",
+  "trio.sellGain": "+1 chave, sem vídeo",
+  "trio.toChat": "O vídeo chegará ao chat",
+  "trio.toChatAll": "3 vídeos chegarão ao chat",
+  "trio.sold": "+1 chave para a sala secreta",
+  "trio.needStars": "Faltam {n} ★ — recarrega o saldo",
+  "hist.chests": "Baús de novato",
 };
 export default pt;

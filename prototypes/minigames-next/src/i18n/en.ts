@@ -261,5 +261,17 @@ const en: Messages = {
   "editor.enter": "Enter a number",
   "editor.whole": "Whole numbers only",
   "editor.range": "From {min} to {max}",
+  "trio.title": "PICK A CHEST",
+  "trio.hint1": "TAP A CHEST",
+  "trio.hint2": "The video is yours",
+  "trio.all": "OPEN ALL",
+  "trio.allCost": "All 3 videos for {price} ★",
+  "trio.sell": "SELL",
+  "trio.sellGain": "+1 key, no video",
+  "trio.toChat": "The video will come to the chat",
+  "trio.toChatAll": "3 videos will come to the chat",
+  "trio.sold": "+1 key for the secret room",
+  "trio.needStars": "{n} ★ short — top up your balance",
+  "hist.chests": "Newbie chests",
 };
 export default en;

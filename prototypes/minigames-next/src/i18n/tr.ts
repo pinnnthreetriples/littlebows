@@ -261,5 +261,17 @@ const tr: Messages = {
   "editor.enter": "Bir sayı girin",
   "editor.whole": "Yalnızca tam sayılar",
   "editor.range": "{min} ile {max} arası",
+  "trio.title": "BİR SANDIK SEÇ",
+  "trio.hint1": "BİR SANDIĞA DOKUN",
+  "trio.hint2": "Video senin",
+  "trio.all": "HEPSİNİ AÇ",
+  "trio.allCost": "3 videonun hepsi {price} ★",
+  "trio.sell": "SAT",
+  "trio.sellGain": "+1 anahtar, video yok",
+  "trio.toChat": "Video sohbete gelecek",
+  "trio.toChatAll": "3 video sohbete gelecek",
+  "trio.sold": "Gizli oda için +1 anahtar",
+  "trio.needStars": "{n} ★ eksik — bakiyeni yükle",
+  "hist.chests": "Yeni oyuncu sandıkları",
 };
 export default tr;

@@ -261,5 +261,17 @@ const ar: Messages = {
   "editor.enter": "أدخل رقمًا",
   "editor.whole": "أعداد صحيحة فقط",
   "editor.range": "من {min} إلى {max}",
+  "trio.title": "اختر صندوقًا",
+  "trio.hint1": "المس صندوقًا",
+  "trio.hint2": "الفيديو لك",
+  "trio.all": "افتح الكل",
+  "trio.allCost": "كل الفيديوهات الثلاثة مقابل {price} ★",
+  "trio.sell": "بِع",
+  "trio.sellGain": "+1 مفتاح، بدون فيديو",
+  "trio.toChat": "سيصل الفيديو إلى الدردشة",
+  "trio.toChatAll": "ستصل 3 فيديوهات إلى الدردشة",
+  "trio.sold": "+1 مفتاح للغرفة السرية",
+  "trio.needStars": "ينقصك {n} ★ — اشحن رصيدك",
+  "hist.chests": "صناديق المبتدئ",
 };
 export default ar;

@@ -261,5 +261,17 @@ const uk: Messages = {
   "editor.enter": "Введіть число",
   "editor.whole": "Лише цілі числа",
   "editor.range": "Від {min} до {max}",
+  "trio.title": "ОБЕРИ СКРИНЮ",
+  "trio.hint1": "НАТИСНИ НА СКРИНЮ",
+  "trio.hint2": "Відео твоє",
+  "trio.all": "ВІДКРИТИ ВСІ",
+  "trio.allCost": "Усі 3 відео за {price} ★",
+  "trio.sell": "ПРОДАТИ",
+  "trio.sellGain": "+1 ключ, без відео",
+  "trio.toChat": "Відео прийде в чат",
+  "trio.toChatAll": "3 відео прийдуть у чат",
+  "trio.sold": "+1 ключ для таємної кімнати",
+  "trio.needStars": "Бракує {n} ★ — поповни рахунок",
+  "hist.chests": "Скрині новачка",
 };
 export default uk;

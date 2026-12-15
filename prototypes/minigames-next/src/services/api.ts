@@ -109,6 +109,11 @@ export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
   product_name: string; price_cents: number; free: boolean; tries: number; rarity: number; params?: { segment?: number };
   sector: number | null; stars_balance: number; held?: boolean; cards?: { id: number; name: string }[];
+  /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */
+  chests?: Chests;
 }
+export interface Chests { count: number; price: number; left: number }
+/** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
+export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number }
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
 export interface HistoryItem { id: number; kind: string; amount: number; at: string }

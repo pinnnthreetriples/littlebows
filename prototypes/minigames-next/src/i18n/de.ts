@@ -261,5 +261,17 @@ const de: Messages = {
   "editor.enter": "Zahl eingeben",
   "editor.whole": "Nur ganze Zahlen",
   "editor.range": "Von {min} bis {max}",
+  "trio.title": "WÄHLE EINE TRUHE",
+  "trio.hint1": "TIPPE AUF EINE TRUHE",
+  "trio.hint2": "Das Video gehört dir",
+  "trio.all": "ALLE ÖFFNEN",
+  "trio.allCost": "Alle 3 Videos für {price} ★",
+  "trio.sell": "VERKAUFEN",
+  "trio.sellGain": "+1 Schlüssel, kein Video",
+  "trio.toChat": "Das Video kommt in den Chat",
+  "trio.toChatAll": "3 Videos kommen in den Chat",
+  "trio.sold": "+1 Schlüssel für den geheimen Raum",
+  "trio.needStars": "Es fehlen {n} ★ — lade auf",
+  "hist.chests": "Truhen für Neue",
 };
 export default de;

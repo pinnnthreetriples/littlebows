@@ -286,7 +286,7 @@ class Profile implements Scene {
     }
     const fresh: Container[] = [];
     this.items.slice(from, this.shownN).forEach((it, j) => {
-      const kind = it.kind === "topup" || it.kind === "spin" ? it.kind : "win";
+      const kind = it.kind === "topup" || it.kind === "spin" || it.kind === "chests" ? it.kind : "win";
       const plus = it.amount >= 0;
       const part = historyRow(kind, tr(`hist.${kind}` as "hist.win"), when(it.at), plus, `${plus ? "+" : "−"}${num(Math.abs(it.amount))}`, w, from + j, this.k);
       const wrap = new Container({ label: "rowWrap" });
