@@ -1,7 +1,6 @@
 // The owner's calls (/api/admin/*): the same sign-in header, timeout and errors as api.ts `call`, which already knows every method.
 // Here: the paths, the rules of a prize and what to tell the owner about a failed call. In the demo a transport can stand in for the server.
 import { ApiError, call } from "./api";
-import { t } from "./i18n";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type Transport = <T>(method: Method, path: string, body?: unknown) => Promise<T>;
@@ -22,7 +21,7 @@ export function admin<T>(method: Method, path: string, body?: unknown): Promise<
 }
 
 /** The owner is told the server's own words (its refusals are in Russian), or that there is no connection. */
-export const wording = (e: unknown): string => (e instanceof ApiError && e.status ? e.message : t("net.error"));
+export { wording } from "./api";
 
 /** 401 and 403 are «not the owner». */
 export const notOwner = (e: unknown): boolean => e instanceof ApiError && (e.status === 401 || e.status === 403);

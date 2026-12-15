@@ -62,19 +62,34 @@ export function lock(): () => void {
   };
 }
 
+/** The share of janky frames in a window of frame intervals (ms). A frame is janky when it took half again as long as
+ * the window's usual frame (the median), and never below 25 ms: a phone capped at 30 fps draws every frame in 33 ms,
+ * which is its steady pace, not jank (at 60 Hz the line stays at 25 ms, as before). */
+export function jankShare(dts: ArrayLike<number>): number {
+  const n = dts.length;
+  if (!n) return 0;
+  const sorted = Array.from(dts).sort((a, b) => a - b);
+  const median = sorted[Math.floor(n / 2)];
+  const line = Math.max(1000 / 60, median) * 1.5;
+  let slow = 0;
+  for (let i = 0; i < n; i++) if (dts[i] > line) slow++;
+  return slow / n;
+}
+
 /** Adaptive step: 3 s windows; two bad windows in a row step down, ten good ones step up (not above the start). */
 export function startAdaptive(start: Quality): void {
   level = start;
   if (fixed) return;
   const ceiling = ORDER.indexOf(start);
-  let acc = 0, n = 0, slow = 0, bad = 0, good = 0;
+  let acc = 0, bad = 0, good = 0;
+  const win: number[] = [];
   onFrame((dt) => {
     acc += dt;
-    n++;
-    if (dt > 25) slow++;
+    win.push(dt);
     if (acc < 3000) return;
-    const share = slow / n;
-    acc = 0; n = 0; slow = 0;
+    const share = jankShare(win);
+    acc = 0;
+    win.length = 0;
     if (locks > 0 || document.hidden) return;
     if (share > 0.1) {
       good = 0;

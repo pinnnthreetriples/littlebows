@@ -8,6 +8,7 @@ import { ease, palette, time, touch, type as T, type ColorName, type TypeRole } 
 import { pixiFamilies, type FontSlot } from "../../design/fonts";
 import { tex } from "../../core/assets";
 import { haptic } from "../../core/telegram";
+import { onCancel } from "../../core/pointer";
 import { uiLook } from "../../design/parts/ui";
 
 /** A picture `w` CSS px wide (height keeps the art's proportions), anchored at (ax, ay). */
@@ -111,8 +112,9 @@ export function pressable(c: Container, fn: () => void, { scale = touch.pressSca
   }
   const base = { x: c.scale.x, y: c.scale.y };
   let down = false;
-  c.on("pointerdown", () => {
+  c.on("pointerdown", (e) => {
     down = true;
+    onCancel(e.pointerId, up);
     haptic("press");
     gsap.to(c.scale, { x: base.x * scale, y: base.y * scale, duration: time.pressDown, ease: ease.out, overwrite: true });
   });
@@ -123,7 +125,6 @@ export function pressable(c: Container, fn: () => void, { scale = touch.pressSca
   };
   c.on("pointerup", up);
   c.on("pointerupoutside", up);
-  c.on("pointercancel", up);
   c.on("pointertap", fn);
 }
 

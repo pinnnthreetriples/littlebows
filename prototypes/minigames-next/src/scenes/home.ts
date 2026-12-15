@@ -33,9 +33,10 @@ import { ValueChip, rowRight } from "../ui/pixi/chip";
 import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, getSectors, getWallet, nextSpin, onReturn, onWallet, spin as askSpin, takeHeld } from "../services/game";
+import { applyWin, getSectors, getWallet, nextSpin, onReturn, onWallet, resync, sideGame, spin as askSpin, takeHeld, wheelChanged } from "../services/game";
 import type { Prize } from "../design/catalog";
-import { ApiError, DEMO, dev } from "../services/api";
+import { ApiError, DEMO, dev, wording } from "../services/api";
+import { reloadOnce, toOldApp } from "../services/reload";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
 import { Grab, SwipeHint, TapHint } from "../games/wheel/play";
@@ -52,6 +53,7 @@ import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
+import { onCancel } from "../core/pointer";
 import { openChest } from "../games/chest/scene";
 import { HomeDoor } from "./room";
 import { MoreCards } from "./homeMore";
@@ -248,13 +250,14 @@ class Home implements Scene {
     });
     // a press on the wheel springs it (a lighter spring when the finger does not take it: spinning, busy)
     this.grabPad.on("pointerdown", (e) => {
-      if (this.grab.down(e.global.x, e.global.y)) this.wheel.press();
-      else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
+      if (this.grab.down(e.global.x, e.global.y)) {
+        this.wheel.press();
+        onCancel(e.pointerId, () => this.grab.cancel());
+      } else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
     });
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
     this.grabPad.on("pointerup", () => this.grab.up());
     this.grabPad.on("pointerupoutside", () => this.grab.up());
-    this.grabPad.on("pointercancel", () => this.grab.up());
     // during cruise a tap anywhere drives the wheel (the result is already decided; taps only change the show)
     this.root.on("pointerdown", (e) => {
       const sp = this.spinCtl;
@@ -265,6 +268,7 @@ class Home implements Scene {
     this.layoutAll(layout());
     onWallet(() => {
       this.syncNumbers(true);
+      this.syncSide();
       this.more.setStars(DEMO ? null : getWallet().stars);
       this.maybeDoor();
     });
@@ -567,24 +571,28 @@ class Home implements Scene {
       const shade = new Graphics();
       const nm = new Sticker({ text: name, style: "name", tone: { size: H.gameCard.nameSize, sw: 2, depth: 2 }, letters: true, hot: true, layer: this.uiGlow });
       this.loops.push(shine(nm, { ...H.shine.name, delay: H.shine.name.delay + k * H.shine.name.delayStep }));
+      // the badge says what the old Mini App says of this game: a free try today, or the time to the next one; nothing
+      // without that data (the game switched off)
       const badge = new Container({ label: "badge" });
-      if (k === 0) {
-        const j = jelly(H.gameCard.freeW, H.gameCard.badgeH, "green");
-        const bt = new Sticker({ text: tr("home.free"), style: "btnGreen", tone: { size: H.gameCard.freeSize, sw: H.gameCard.freeSw, depth: H.gameCard.freeDepth } });
-        bt.position.set(H.games.badge.free.x, H.games.badge.free.y);
-        badge.addChild(j, bt);
-      } else {
-        const cp = capsule(H.gameCard.clockW, H.gameCard.badgeH);
-        const clock = pic("ui_time", H.gameCard.clockSize);
-        clock.position.set(H.games.badge.clock.x, H.games.badge.clock.y);
-        const tt = label("05:12:44", "small", "gold3", { shadow: "ink5", size: H.gameCard.timeSize });
-        tt.position.set(H.games.badge.time.x, H.games.badge.time.y);
-        badge.addChild(cp, clock, tt);
-      }
+      const free = new Container({ label: "free" });
+      const j = jelly(H.gameCard.freeW, H.gameCard.badgeH, "green");
+      const bt = new Sticker({ text: tr("home.free"), style: "btnGreen", tone: { size: H.gameCard.freeSize, sw: H.gameCard.freeSw, depth: H.gameCard.freeDepth } });
+      bt.position.set(H.games.badge.free.x, H.games.badge.free.y);
+      free.addChild(j, bt);
+      const wait = new Container({ label: "wait" });
+      const cp = capsule(H.gameCard.clockW, H.gameCard.badgeH);
+      const clock = pic("ui_time", H.gameCard.clockSize);
+      clock.position.set(H.games.badge.clock.x, H.games.badge.clock.y);
+      const tt = label(hms(0), "small", "gold3", { shadow: "ink5", size: H.gameCard.timeSize });
+      tt.position.set(H.games.badge.time.x, H.games.badge.time.y);
+      wait.addChild(cp, clock, tt);
+      badge.addChild(free, wait);
       badge.scale.set(H.games.badge.scale);
+      this.sideBadges.push({ kind: art === "dice_sq" ? "dice" : "mines", badge, free, wait, time: tt, end: 0 });
       c.addChild(fr, pic0, shade, nm, badge);
       (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, badge };
-      pressable(c, () => toast(tr("home.soon")), { scale: H.gameCard.pressScale });
+      // the dice and the minesweeper are the old Mini App's games: a tap opens it (the demo has none)
+      pressable(c, () => (DEMO ? toast(tr("home.soon")) : toOldApp()), { scale: H.gameCard.pressScale });
       this.homeAnims.push({ el: c, fn: (t) => {
         c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * H.gameCard.bobPhase) / 4) * Math.PI * 2);
         badge.rotation = k === 0 ? ((2 * Math.PI) / 180) * Math.sin((t / H.gameCard.swayS) * Math.PI * 2) : 0;
@@ -592,6 +600,25 @@ class Home implements Scene {
       return c;
     };
     this.games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1));
+    this.syncSide();
+  }
+
+  /** The game cards' badges from the server's data (on every reading of it). */
+  private sideBadges: { kind: "dice" | "mines"; badge: Container; free: Container; wait: Container; time: { text: string }; end: number }[] = [];
+  private syncSide(): void {
+    for (const b of this.sideBadges) {
+      const g = sideGame(b.kind);
+      b.badge.visible = !!g;
+      b.free.visible = !!g?.free;
+      b.wait.visible = !!g && !g.free;
+      b.end = g && !g.free ? performance.now() / 1000 + g.resetsIn : 0;
+    }
+    this.tickSide();
+  }
+  /** the clocks of the game cards (once a second) */
+  private tickSide(): void {
+    const now = performance.now() / 1000;
+    for (const b of this.sideBadges) if (b.wait.visible) b.time.text = hms(Math.max(0, b.end - now));
   }
 
   // ------------------------------------------------------------------ game mode parts
@@ -858,6 +885,7 @@ class Home implements Scene {
       this.lastSec = sec;
       this.offerLeft = Math.max(0, this.offerLeft - 1);
       if (this.ui.visible) this.offerTime.text = hms(this.offerLeft);
+      if (this.ui.visible) this.tickSide();
     }
   };
 
@@ -884,6 +912,8 @@ class Home implements Scene {
       void onReturn(() => this.busy || this.wheel.S.spinning || !!this.win || this.chestOpen || this.resuming).then((yes) => {
         const h = yes ? takeHeld() : null;
         if (h) void this.resumeDeck(h.prize);
+        // the owner edited the wheel since this one was built: on the idle home the page starts over with the new one
+        else if (wheelChanged() && this.mode === "home" && !this.busy && !this.chestOpen && !this.win && !this.resuming) reloadOnce();
       });
     };
     document.addEventListener("visibilitychange", back);
@@ -913,7 +943,7 @@ class Home implements Scene {
     await this.enterGame();
     gsap.to(this.wheel.root, { alpha: H.timing.dimAlpha, duration: H.timing.fade });
     this.gameUI.alpha = 0;
-    await this.openDeck(p).catch((e) => console.error(e));
+    await this.openDeck(p).catch((e) => this.deckFailed(e));
     gsap.to(this.wheel.root, { alpha: 1, duration: H.timing.fade });
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
   }
@@ -943,6 +973,7 @@ class Home implements Scene {
       const left = new Promise<void>((r) => (leave = r));
       pushOverlay("modal", "deck", () => leave());
       const r = await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, left, known);
+      this.deckRetried = false;
       // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
       // (old deck-end.js → room/reveal.js); later the room opens once the chest is gone
       if (r?.room && !known && r.from) {
@@ -1173,11 +1204,12 @@ class Home implements Scene {
         // the server out of step with the wallet (it says no tries, the wallet still shows one) → the pack shop
         if (e.code === "no_stars" || nextSpin() === "none") void openAlmost(getWallet().price);
         else this.openShop();
-      } else if (e instanceof ApiError && e.code !== "busy") toast(e.message === "network" ? tr("net.error") : e.message);
-      else if (!(e instanceof ApiError)) {
-        console.error(e);
-        toast(tr("net.error"));
+      } else if (!(e instanceof ApiError && e.code === "busy")) {
+        if (!(e instanceof ApiError)) console.error(e);
+        toast(wording(e));
       }
+      // the server may have spun and only the answer was lost: the numbers are read again, and a deck it holds opens
+      if (e instanceof ApiError && e.code !== "busy") void this.afterFail();
     } finally {
       gsap.to(this.hud, { alpha: 1, ...playLook.hud });
       this.busy = false;
@@ -1189,6 +1221,23 @@ class Home implements Scene {
       this.againNext = false;
       void this.spin();
     }
+  }
+
+  /** After a failed spin or chest: the wallet and the last play are read again; a deck still waiting opens. */
+  private async afterFail(): Promise<void> {
+    if (!(await resync())) return;
+    const h = takeHeld();
+    if (h) gsap.delayedCall(H.timing.resumeDelay, () => void this.resumeDeck(h.prize));
+  }
+  /** The chest could not open (its pictures, the deck): the deck still waits on the server and comes back once by
+   * itself; after that the return check (back to the page, every 45 s) brings it. */
+  private deckRetried = false;
+  private deckFailed(e: unknown): void {
+    console.error(e);
+    toast(wording(e));
+    if (this.deckRetried) return;
+    this.deckRetried = true;
+    void this.afterFail();
   }
 
   private async landed(index: number, r: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
@@ -1232,7 +1281,7 @@ class Home implements Scene {
     setTeleScene("wheel");
     giveBack(this.wheel);
     // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys)
-    if (act === "open" && p.kind === "video") await this.openDeck(p).catch((e) => console.error(e));
+    if (act === "open" && p.kind === "video") await this.openDeck(p).catch((e) => this.deckFailed(e));
     gsap.to(this.wheel.root, { alpha: 1, duration: P.back });
     gsap.to(this.under, { v: 1, duration: P.back, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);

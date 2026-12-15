@@ -1,7 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, once, requestId, type HistoryItem, type Play, type RoomSpin, type ServerState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type HistoryItem, type Play, type RoomSpin, type ServerState } from "./api";
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
@@ -46,6 +46,26 @@ function demoSectors(): Sector[] {
 // the room the test stand serves (old room on the stand: 100, 20, 5 and an empty one)
 const DEMO_ROOM = [100, 0, 5, 20];
 
+/** The wheel of `s`: its game, tier and sectors. Throws ApiError "empty" when there is nothing to win now (the server
+ * leaves out a tier with nothing drawable for this player, and the whole wheel when it is switched off). */
+function wheelOf(s: ServerState): { gameId: number; tierId: number; sectors: Sector[] } {
+  const g = s.games.find((x) => x.kind === "wheel");
+  const tier = g?.tiers[0];
+  if (!g || !tier) throw new ApiError("no wheel", "empty");
+  const ss = [...tier.sectors].sort((a, b) => a.index - b.index);
+  const out = ss.length >= 4 && ss.length <= 12
+    ? ss.map((x) => ({ prize: prizeOf(x), ids: x.prize_ids, index: x.index }))
+    : tier.prizes.map((x) => ({ prize: prizeOf(x), ids: [x.id] }));
+  if (!out.length || out.length > 12) throw new ApiError("bad wheel", "empty");
+  return { gameId: g.id, tierId: tier.id, sectors: out };
+}
+/** What the wheel on the screen shows, sector by sector: a change means the wheel was edited since it was built. */
+const lookOf = (ss: Sector[]): string => ss.map((x) => `${x.prize.kind}:${x.prize.n}`).join("|");
+let wheelLook = "";
+let wheelStale = false;
+/** The server's wheel is no longer the one on the screen (the owner edited it): the page starts over when idle. */
+export const wheelChanged = (): boolean => wheelStale;
+
 export async function load(): Promise<void> {
   if (DEMO) {
     sectors = demoSectors();
@@ -58,21 +78,37 @@ export async function load(): Promise<void> {
     await checkHeld();
     return;
   }
-  state = await call<ServerState>("/api/state");
-  const g = state.games.find((x) => x.kind === "wheel");
-  const tier = g?.tiers[0];
-  if (!g || !tier) throw new ApiError("no wheel", "notice");
-  gameId = g.id;
-  tierId = tier.id;
-  const ss = [...tier.sectors].sort((a, b) => a.index - b.index);
-  sectors = ss.length >= 4 && ss.length <= 12
-    ? ss.map((s) => ({ prize: prizeOf(s), ids: s.prize_ids, index: s.index }))
-    : tier.prizes.map((p) => ({ prize: prizeOf(p), ids: [p.id] }));
-  if (!sectors.length || sectors.length > 12) throw new ApiError("bad wheel", "notice");
-  roomSectors = state.room.prizes.map((p) => prizeOf({ stars: p.stars }));
-  fromState(state, g.free_available);
+  // the owner's switch is asked at once too: its gated endpoint answers 404 while the new game is off for this player
+  const [s] = await Promise.all([
+    call<ServerState>("/api/state"),
+    call("/api/wallet/history").catch((e) => {
+      if (e instanceof ApiError && e.status === 404) throw e;
+    }),
+  ]);
+  state = s;
+  const w = wheelOf(s);
+  gameId = w.gameId;
+  tierId = w.tierId;
+  sectors = w.sectors;
+  wheelLook = lookOf(sectors);
+  wheelStale = false;
+  roomSectors = s.room.prizes.map((p) => prizeOf({ stars: p.stars }));
+  fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
+  remember(s.admin === true);
   lastWake = Date.now();
   await checkHeld();
+}
+
+/** The player's language in the bot (the server's), if it said one. */
+export const serverLang = (): string | undefined => state?.lang || undefined;
+
+/** The dice and the minesweeper (they live in the old Mini App): a free try today, or seconds until the next one. */
+export interface SideGame { free: boolean; resetsIn: number }
+export function sideGame(kind: "dice" | "mines"): SideGame | null {
+  // demo: the look the tiles always had (a free dice, the minesweeper's next free try in 05:12:44)
+  if (DEMO) return kind === "dice" ? { free: true, resetsIn: 0 } : { free: false, resetsIn: 5 * 3600 + 12 * 60 + 44 };
+  const g = state?.games.find((x) => x.kind === kind);
+  return g ? { free: !!g.free_available, resetsIn: g.free_resets_in ?? 0 } : null;
 }
 
 // ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
@@ -104,21 +140,17 @@ export function takeHeld(): { play: Play; prize: Prize } | null {
   return { play: p, prize: prizeOfPlay(p) };
 }
 
-// ---- the owner sees the editor's gear (the room's admin route answers 200 only to him) ----
+// ---- the owner sees the editor's gear (/api/state says `admin` to him alone) ----
+function remember(owner: boolean): void {
+  try {
+    localStorage.setItem("lbOwner", owner ? "1" : "0");
+  } catch {
+    /* storage off */
+  }
+}
 export async function isOwner(): Promise<boolean> {
   if (DEMO) return dev("owner") !== null;
-  try {
-    await call("/api/admin/room");
-    localStorage.setItem("lbOwner", "1");
-    return true;
-  } catch {
-    try {
-      localStorage.setItem("lbOwner", "0");
-    } catch {
-      /* storage off */
-    }
-    return false;
-  }
+  return state?.admin === true;
 }
 export const wasOwner = (): boolean => {
   try {
@@ -143,6 +175,33 @@ export async function refresh(): Promise<void> {
   const s = await call<ServerState>("/api/state");
   state = s;
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
+  remember(s.admin === true);
+  // the wheel itself, while no spin is asked: an edited (or emptied) wheel is noted; the idle home starts the page over
+  if (!asking) {
+    try {
+      if (lookOf(wheelOf(s).sectors) !== wheelLook) wheelStale = true;
+    } catch {
+      wheelStale = true;
+    }
+  }
+}
+
+/** After a failed action: the confirmed numbers and an undecided deck are read again (the server may have done it all
+ * and only the answer was lost). Never throws; true when a deck waits. */
+export async function resync(): Promise<boolean> {
+  if (DEMO) return checkHeld();
+  await refresh().catch(() => undefined);
+  return checkHeld();
+}
+
+/** Re-reads the wallet until `changed` (the server settles a payment late): 8 times over ~15 s (old watchBalance). */
+export async function watchWallet(changed: () => boolean): Promise<boolean> {
+  for (let i = 0; i < 8; i++) {
+    await new Promise<void>((r) => setTimeout(r, i ? 2000 : 800));
+    await refresh().catch(() => undefined);
+    if (changed()) return true;
+  }
+  return false;
 }
 
 /** Back from the background, back on the home, or every 45 s there: the confirmed numbers are read again (another
@@ -163,6 +222,23 @@ export function nextSpin(): "try" | "stars" | "none" {
 }
 
 let asking = false;
+/** A paid request whose answer never came: the next tap sends it again as it was (same request_id, so the server
+ * answers a repeat with what it already decided), until an answer or a refusal ends it. */
+const pending = new Map<string, Record<string, unknown>>();
+async function paid<T>(path: string, fresh: () => Record<string, unknown>): Promise<T> {
+  const body = pending.get(path) ?? fresh();
+  pending.set(path, body);
+  try {
+    const res = await once<T>(path, body);
+    pending.delete(path);
+    return res;
+  } catch (e) {
+    if (!isRetryable(e)) pending.delete(path);
+    throw e;
+  }
+}
+const samePrize = (a: Prize, b: Prize): boolean => a.kind === b.kind && (a.kind === "empty" || a.n === b.n);
+
 /** Asks for a spin. Resolves with the decided sector BEFORE any animation. Throws ApiError no_tries/no_stars. */
 export async function spin(): Promise<SpinResult> {
   if (asking) throw new ApiError("busy", "busy");
@@ -182,18 +258,24 @@ export async function spin(): Promise<SpinResult> {
       emit();
       return { index, prize, play: null, paid: mode === "stars", wallet: { ...wallet } };
     }
-    const body: Record<string, unknown> = { game_id: gameId, tier_id: tierId, request_id: requestId(), deck: true };
-    if (mode === "stars") body.pay = "stars";
-    const res = await once<Play>("/api/play", body);
+    const res = await paid<Play>("/api/play", () => ({ game_id: gameId, tier_id: tierId, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars" } : {}) }));
     lastPlay = res;
+    const prize = prizeOfPlay(res);
     let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
     if (index < 0) index = res.params?.segment ?? 0;
+    // the server's sector of a wheel edited since this one was built: the wheel lands on a sector that shows the prize
+    // won (the win window always shows the play's own prize), and the edited wheel is read for the next start
+    if (!sectors[index] || !samePrize(sectors[index].prize, prize)) {
+      const same = sectors.findIndex((s) => samePrize(s.prize, prize));
+      if (same >= 0) index = same;
+      index = Math.max(0, Math.min(sectors.length - 1, index));
+      wheelStale = true;
+    }
     if (res.free) wallet.free = false;
     // the try is spent now; won tries arrive with the landing (applyWin)
     wallet.tries = res.tries - res.won_tries + (wallet.free ? 1 : 0);
     wallet.stars = res.stars_balance;
     emit();
-    const prize = prizeOfPlay(res);
     return { index, prize, play: res, paid: mode === "stars", wallet: { ...wallet } };
   } finally {
     asking = false;
@@ -217,7 +299,7 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
     emit();
     return { index, prize: roomSectors[index], res: null };
   }
-  const res = await once<RoomSpin>("/api/room/spin", { request_id: requestId() });
+  const res = await paid<RoomSpin>("/api/room/spin", () => ({ request_id: requestId() }));
   wallet.keys = res.keys;
   wallet.stars = res.stars_balance;
   emit();
@@ -259,8 +341,20 @@ export async function choose(sell: number[]): Promise<number> {
     emit();
     return wallet.keys;
   }
-  const r = await call<{ keys: number }>("/api/play/choose", { play_id: lastPlay.play_id, sell });
-  localStorage.removeItem(deckKey(lastPlay.play_id));
+  const playId = lastPlay.play_id;
+  let r: { keys: number };
+  try {
+    r = await call<{ keys: number }>("/api/play/choose", { play_id: playId, sell });
+  } catch (e) {
+    // a refusal is final (the time to choose ran out, the deck went to the chat): the stored choices go, the numbers are
+    // read again
+    if (!isRetryable(e)) {
+      localStorage.removeItem(deckKey(playId));
+      void refresh().catch(() => undefined);
+    }
+    throw e;
+  }
+  localStorage.removeItem(deckKey(playId));
   wallet.keys = r.keys;
   emit();
   return r.keys;

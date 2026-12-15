@@ -17,6 +17,9 @@ const resolutionFor = () => Math.min(devicePixelRatio || 1, Q[currentQuality()].
 /** The sharpest the screen is drawn in this session (the start level: the adaptive step never goes above it). Text is
  *  drawn at this many device pixels per CSS px, so it is never scaled up and never squeezed down from a bigger size. */
 export let textRes = 1;
+/** What happens when the drawing context is gone for good (main.ts: the page starts over). */
+let onContextGone: (() => void) | null = null;
+export const onGpuGone = (fn: () => void): void => void (onContextGone = fn);
 
 export async function createApp(host: HTMLElement): Promise<Application> {
   app = new Application();
@@ -59,12 +62,25 @@ export async function createApp(host: HTMLElement): Promise<Application> {
   document.addEventListener("visibilitychange", vis);
   tgOn("deactivated", sleep);
   tgOn("activated", wake);
+  // a lost drawing context the browser does not give back within 3 s of the page being in view: the game would stay
+  // frozen, so the page starts over (once in 30 s; then the "down" screen)
+  let lost = false;
+  let giveUp = 0;
+  const watchLost = (): void => {
+    clearTimeout(giveUp);
+    if (lost && !document.hidden) giveUp = window.setTimeout(() => lost && !document.hidden && onContextGone?.(), 3000);
+  };
+  document.addEventListener("visibilitychange", watchLost);
   app.canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     countContextLoss();
     setContextLost(true);
+    lost = true;
+    watchLost();
   });
   app.canvas.addEventListener("webglcontextrestored", () => {
+    lost = false;
+    clearTimeout(giveUp);
     setContextLost(false);
     dispatchEvent(new Event("lb:contextrestored"));
   });

@@ -119,6 +119,12 @@ export class Grab {
     c.stop();
     return c.v;
   }
+  /** the browser took the finger away (pointercancel): the wheel goes back as after a weak drag, nothing is thrown */
+  cancel(): void {
+    if (!this.g) return;
+    this.g = null;
+    this.settle();
+  }
   /** back onto the nearest sector (a weak drag, or a throw the server refused) */
   settle(): void {
     const st = this.step();

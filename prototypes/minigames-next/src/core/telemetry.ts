@@ -1,5 +1,7 @@
-// Built-in telemetry (SPEC §4). Always measuring (cheap: a few numbers per frame); the panel shows with ?tele=1 or
-// five taps in the top-left corner. Playwright reads window.__tele.snapshot() to check the budgets.
+// Built-in telemetry (SPEC §4). The panel shows with ?tele=1 or five taps in the top-left corner. Playwright reads
+// window.__tele.snapshot() to check the budgets. In the bot's build (the players' game) nothing is measured until the
+// panel is shown, and window.__tele exists only for the bot build's own checks (globalThis.__lbProbe set before load);
+// nothing is ever sent anywhere.
 import { Container, type Application, type Renderer, type WebGLRenderer } from "pixi.js";
 import { setProbe } from "./loop";
 import { shellLook } from "../design/parts/shell";
@@ -119,8 +121,10 @@ function measureTextures(r: Renderer): void {
 }
 
 let panel: HTMLDivElement | null = null;
+let startMeasuring: (() => void) | null = null;
 function showPanel(): void {
   if (panel) return;
+  startMeasuring?.();
   panel = document.createElement("div");
   panel.style.cssText = `position:fixed;left:4px;top:calc(4px + env(safe-area-inset-top));z-index:${z.tele};pointer-events:none;font:11px/1.35 ui-monospace,monospace;color:${hex("white")};background:${rgba("black", 0.72)};padding:6px 8px;border-radius:6px;white-space:pre`;
   document.body.appendChild(panel);
@@ -144,7 +148,35 @@ function paintPanel(): void {
     `ctx lost ${s.contextLosses}  ${s.sessionS}s`;
 }
 
+const BOT = import.meta.env.MODE === "bot";
 export function installTelemetry(app: Application): void {
+  let measuring = false;
+  startMeasuring = () => {
+    if (measuring) return;
+    measuring = true;
+    measure(app);
+  };
+  if (!BOT) startMeasuring();
+  if (new URLSearchParams(location.search).has("tele")) showPanel();
+  // five taps in the top-left corner (48×48) within two seconds
+  let taps: number[] = [];
+  addEventListener("pointerdown", (e) => {
+    if (e.clientX > 48 || e.clientY > 48 + (window.visualViewport?.offsetTop ?? 0) + 40) return;
+    const t = performance.now();
+    taps = taps.filter((x) => t - x < 2000);
+    taps.push(t);
+    if (taps.length >= 5) {
+      taps = [];
+      togglePanel();
+    }
+  }, { capture: true, passive: true });
+  if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) {
+    (window as unknown as { __tele: unknown }).__tele = { snapshot, reset, setScene, counts: () => ({ rafs, renders }) };
+  }
+}
+
+/** The measuring itself: draw calls counted, every frame timed, textures and full-screen layers scanned. */
+function measure(app: Application): void {
   const r = app.renderer as WebGLRenderer;
   if (r.gl) wrapGl(r.gl);
   setProbe({
@@ -171,18 +203,4 @@ export function installTelemetry(app: Application): void {
     measureTextures(app.renderer);
     paintPanel();
   }, shellLook.telemetry.panelEveryMs);
-  if (new URLSearchParams(location.search).has("tele")) showPanel();
-  // five taps in the top-left corner (48×48) within two seconds
-  let taps: number[] = [];
-  addEventListener("pointerdown", (e) => {
-    if (e.clientX > 48 || e.clientY > 48 + (window.visualViewport?.offsetTop ?? 0) + 40) return;
-    const t = performance.now();
-    taps = taps.filter((x) => t - x < 2000);
-    taps.push(t);
-    if (taps.length >= 5) {
-      taps = [];
-      togglePanel();
-    }
-  }, { capture: true, passive: true });
-  (window as unknown as { __tele: unknown }).__tele = { snapshot, reset, setScene, counts: () => ({ rafs, renders }) };
 }

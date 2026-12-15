@@ -26,6 +26,8 @@ import { type WalletCard, gearButton, emptyState, historyRow, walletCard, put, t
 import { openTopup } from "./sheets";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { pressable } from "../ui/pixi/kit";
+import { onCancel } from "../core/pointer";
+import { lostPiece } from "../ui/dom/down";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 
 const P = profileLook, L = P.layout, M = P.motion;
@@ -63,7 +65,8 @@ class Profile implements Scene {
   /** the wheels' editor: a screen of the app (loaded when first opened), in the app's own history */
   private showGear(pop: boolean): void {
     if (this.gear && !this.gear.destroyed) return;
-    const g = gearButton(() => void (!this.moved && import("./editor").then((m) => m.openEditor())));
+    // a chunk of a build the server no longer has (a deploy since the page opened): the page starts over
+    const g = gearButton(() => void (!this.moved && import("./editor").then((m) => m.openEditor(), lostPiece)));
     this.gear = g;
     g.x = this.L?.rtl ? L.col - L.gear.x : L.gear.x;
     this.head.addChild(g);
@@ -158,7 +161,6 @@ class Profile implements Scene {
     this.root.on("globalpointermove", this.move);
     this.root.on("pointerup", this.up);
     this.root.on("pointerupoutside", this.up);
-    this.root.on("pointercancel", this.up);
     this.stops.push(onLayout((l) => this.place(l)));
     this.place(layout());
   }
@@ -228,7 +230,8 @@ class Profile implements Scene {
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
     this.wallet.setName(user()?.first_name || tr("profile.player"), user()?.username);
-    this.wallet.setPhoto(user()?.photo_url);
+    // the bot's page allows no pictures from other sites (its CSP): Telegram's photo is not even asked for there
+    this.wallet.setPhoto(import.meta.env.MODE === "bot" ? undefined : user()?.photo_url);
     put(this.wallet.caption, tr("profile.stars").toUpperCase());
     this.wallet.setTopup(tr("profile.topup").toUpperCase());
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
@@ -327,6 +330,12 @@ class Profile implements Scene {
   private down = (e: FederatedPointerEvent): void => {
     this.dragging = true;
     this.moved = false;
+    this.stopCancel?.();
+    // the browser took the finger away: the page stays where it is, without a fling
+    this.stopCancel = onCancel(e.pointerId, () => {
+      this.vel = 0;
+      this.up();
+    });
     this.target = null;
     this.vel = 0;
     this.dragY = this.lastY = e.global.y;
@@ -348,6 +357,7 @@ class Profile implements Scene {
   private up = (): void => {
     this.dragging = false;
   };
+  private stopCancel: (() => void) | null = null;
   private wheel = (e: WheelEvent): void => {
     if (top()?.id !== this.id) return;
     const unit = e.deltaMode === 1 ? M.scroll.unit.line : M.scroll.unit.px;

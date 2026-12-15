@@ -1,10 +1,36 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+// The pieces of the renderer Pixi imports by itself once the app starts (the WebGL renderer and the browser's
+// extensions, with what they import): named in the page as modulepreload, so the browser fetches them alongside the
+// main script instead of one after another behind it, while the screen is still empty.
+function preloadRenderer(): Plugin {
+  return {
+    name: "lb-preload-renderer",
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, ctx) {
+        const bundle = ctx.bundle;
+        if (!bundle) return [];
+        const want = new Set<string>();
+        const add = (file: string): void => {
+          const c = bundle[file];
+          if (want.has(file) || !c || c.type !== "chunk" || c.isEntry) return;
+          want.add(file);
+          c.imports.forEach(add);
+        };
+        for (const c of Object.values(bundle)) if (c.type === "chunk" && (c.name === "WebGLRenderer" || c.name === "browserAll")) add(c.fileName);
+        return [...want].sort().map((f) => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: `./${f}` }, injectTo: "head" as const }));
+      },
+    },
+  };
+}
 
 // base "./": the stand serves the build under /proto/<hash>/next/, so every address is relative.
 // target: old Android WebView (Chrome 79) and iOS 14 WKWebView; checked on the owner's Huawei.
 // mode "bot" (`npm run build:bot`): the game page only, without the lab and fx tool pages.
 export default defineConfig(({ mode }) => ({
   base: "./",
+  plugins: [preloadRenderer()],
   build: {
     target: ["chrome79", "safari14"],
     outDir: "dist",

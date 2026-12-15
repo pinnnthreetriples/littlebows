@@ -2,10 +2,15 @@
 // timeout; a spin is re-sent with the same request_id on a network error (the server answers a repeat with the
 // original). Errors carry `.code` (no_tries, no_stars, no_keys, notice, unauthorized…) and `.status`.
 import { initData } from "../core/telegram";
+import { t } from "./i18n";
+import { retryable, withRetry } from "./retry";
 
 export class ApiError extends Error {
+  /** the message is the server's own words (not a stand-in for a missing one) */
+  said: boolean;
   constructor(message: string, public code?: string, public status?: number) {
     super(message);
+    this.said = status !== undefined && message !== "network";
   }
 }
 
@@ -22,6 +27,12 @@ export const dev = (name: string): string | null => (DEMO ? params.get(name) : n
 /** Where the API lives: the old game's address on the same site. */
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/";
 
+/** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401). The owner's
+ * editor (/api/admin/) answers these for its own reasons and is left out. */
+export type Fatal = "off" | "auth";
+let onFatal: ((kind: Fatal) => void) | null = null;
+export const setFatalHandler = (fn: (kind: Fatal) => void): void => void (onFatal = fn);
+
 export async function call<T>(path: string, body?: unknown, method?: string): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 10_000);
@@ -33,7 +44,14 @@ export async function call<T>(path: string, body?: unknown, method?: string): Pr
       signal: ctl.signal,
     });
     const data = await r.json().catch(() => null);
-    if (!r.ok) throw new ApiError(data?.message || `Error ${r.status}`, data?.error, r.status);
+    if (!r.ok) {
+      // no message of the server's own (a proxy's page, a crash): the player is told about the connection, never «Error 502»
+      const said = typeof data?.message === "string" && data.message ? data.message : "";
+      const e = new ApiError(said || "network", data?.error ?? (said ? undefined : "network"), r.status);
+      e.said = !!said;
+      if (!path.startsWith("/api/admin/") && (r.status === 404 || r.status === 401)) onFatal?.(r.status === 404 ? "off" : "auth");
+      throw e;
+    }
     return data as T;
   } catch (e) {
     if (e instanceof ApiError) throw e;
@@ -43,15 +61,30 @@ export async function call<T>(path: string, body?: unknown, method?: string): Pr
   }
 }
 
-/** A paid action: up to 3 tries with the SAME body on a network error; a server answer is final. */
-export async function once<T>(path: string, body: unknown): Promise<T> {
-  for (let n = 0; ; n++) {
-    try {
-      return await call<T>(path, body);
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== undefined || n >= 2) throw e;
-    }
-  }
+/** A failure the same request may be sent again for: no answer, or 502/503/504 from the proxy. */
+export const isRetryable = (e: unknown): boolean => e instanceof ApiError && e.code !== "busy" && retryable(e.status);
+
+/** Why a failure stops the game (ui/dom/down.ts says it): no connection, nothing to win now, the game switched off,
+ * the sign-in gone, a refusal in the server's words, or anything else that broke the start. */
+export type FailKind = "net" | "empty" | "off" | "auth" | "boot" | "said";
+export function failKind(e: unknown): FailKind {
+  if (!(e instanceof ApiError)) return "boot";
+  if (e.code === "empty") return "empty";
+  if (e.status === 401) return "auth";
+  if (e.status === 404) return "off";
+  if (isRetryable(e) || (e.status !== undefined && e.status >= 500)) return "net";
+  return e.said ? "said" : "boot";
+}
+
+/** What the player reads about a failure: the server's own words (a refusal), else the "no connection" line. */
+export function wording(e: unknown): string {
+  return e instanceof ApiError && e.said && !isRetryable(e) ? e.message : t("net.error");
+}
+
+/** A paid action: the SAME body is sent again after ~1.5 s and ~3.5 s while there is no answer (or 502/503/504);
+ * any other answer of the server is final. */
+export function once<T>(path: string, body: unknown): Promise<T> {
+  return withRetry(() => call<T>(path, body), isRetryable);
 }
 
 export const requestId = (): string =>
@@ -61,12 +94,16 @@ export const requestId = (): string =>
 export interface ServerPrize { id: number; videos: number; tries: number; discount: number; name: string; price_cents: number; chance?: number; rarity: number }
 export interface ServerSector extends Omit<ServerPrize, "id"> { index: number; prize_ids: number[] }
 export interface ServerState {
-  games: { id: number; kind: string; free_available: boolean; tiers: { id: number; prizes: ServerPrize[]; sectors: ServerSector[] }[] }[];
+  games: { id: number; kind: string; free_available: boolean; free_resets_in?: number; tiers: { id: number; prizes: ServerPrize[]; sectors: ServerSector[] }[] }[];
   tries: { balance: number; price_stars?: number; packs: { count: number; cents: number; stars: number }[]; methods: string[] };
   keys: number; stars: number; won_total: number;
   room: { prizes: { id: number; stars: number }[] };
   spin_price?: number;
   topup: { packs: number[] };
+  /** the editor's switch: the player is the owner */
+  admin?: boolean;
+  /** the player's language in the bot */
+  lang?: string;
 }
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;

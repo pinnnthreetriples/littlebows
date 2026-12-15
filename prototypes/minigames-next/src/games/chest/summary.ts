@@ -9,6 +9,8 @@ import { haptic } from "../../core/telegram";
 import { ease, time } from "../../design/tokens";
 import { summaryLook } from "../../design/parts/summary";
 import { choose } from "../../services/game";
+import { isRetryable, wording } from "../../services/api";
+import { toast as domToast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
 import { label, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
@@ -97,7 +99,15 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
         if (retry) gsap.to(retry, { alpha: 0, duration: time.medium1, onComplete: () => void retry?.destroy() });
         retry = null;
         env.run(() => exits());
-      } catch {
+      } catch (e) {
+        // a refusal of the server (the time to choose ran out…): its words, and the way back; sending again cannot help
+        if (!isRetryable(e)) {
+          if (retry) gsap.to(retry, { alpha: 0, duration: time.medium1, onComplete: () => void retry?.destroy() });
+          retry = null;
+          domToast(wording(e));
+          env.run(() => exits(true));
+          return;
+        }
         sending = false;
         env.run(() => {
           toast(tk("chest.netError"));
@@ -116,9 +126,10 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       return b;
     }
 
-    function exits(): void {
-      haptic("win");
-      if (nSold === 0) {
+    /** `refused`: the server did not take the choice (no keys came): back to the wheel only */
+    function exits(refused = false): void {
+      haptic(refused ? "error" : "win");
+      if (nSold === 0 || refused) {
         button(tk("deck.toWheel"), L.exit.w, env.h - L.exit.y, () => env.run(() => done()), false);
         return;
       }

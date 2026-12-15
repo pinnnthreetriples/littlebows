@@ -143,13 +143,11 @@ export async function openShop(): Promise<void> {
     try {
       const r = await buyTries(p.count, method);
       if (!r.url) {
-        toast(tk("shop.done", { n: getWallet().tries })); // demo: the wallet already changed
+        toast(tk("shop.paid")); // demo: the wallet already changed
         s.close();
       } else if (method === "stars") {
-        if (await pay(r.url, () => getWallet().tries !== was)) {
-          toast(tk("shop.done", { n: getWallet().tries }));
-          s.close();
-        }
+        // no number in the toast: the server may not have counted the payment yet
+        if (await pay(r.url, () => getWallet().tries !== was, tk("shop.paid"))) s.close();
       } else {
         // CryptoBot: paid out of sight; the numbers are re-read when the player returns
         if (/^https:\/\/t\.me\//.test(r.url) && tg?.openTelegramLink) tg.openTelegramLink(r.url);

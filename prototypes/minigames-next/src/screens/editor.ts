@@ -37,7 +37,8 @@ export function openEditor(): Promise<void> {
 async function run(): Promise<void> {
   installDomStyles();
   installEditorStyles();
-  if (DEMO) useTransport((await import("./editor/demo")).demoCall);
+  // the bot's build has no demo: the mode test lets the build leave the demo's chunk out
+  if (import.meta.env.MODE !== "bot" && DEMO) useTransport((await import("./editor/demo")).demoCall);
   const id = "editor";
   const screen = el("section", "dm-screen ed-screen");
   screen.setAttribute("role", "dialog");

@@ -15,9 +15,27 @@ const offGpu = new Set<string>();
 const order: string[] = []; // least recently released first
 let manifest: Manifest;
 
+/** The list of bundles; asked twice before the start gives up (a lost packet must not stop the game). */
+async function fetchManifest(url: string): Promise<Manifest> {
+  for (let n = 0; ; n++) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`manifest: ${r.status}`);
+      return (await r.json()) as Manifest;
+    } catch (e) {
+      if (n >= 1) throw e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+}
+
+/** What happens when a bundle a scene asked for cannot be loaded once the game runs (the start reports its own). */
+let onLost: ((e: unknown) => void) | null = null;
+export const onBundleLost = (fn: (e: unknown) => void): void => void (onLost = fn);
+
 export async function initAssets(): Promise<void> {
   const base = new URL("assets/", document.baseURI).href;
-  manifest = (await (await fetch(base + "manifest.json")).json()) as Manifest;
+  manifest = await fetchManifest(base + "manifest.json");
   await Assets.init({
     basePath: base,
     manifest,
@@ -36,14 +54,20 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
   set.add(owner);
   const i = order.indexOf(bundle);
   if (i >= 0) order.splice(i, 1);
-  if (!loaded.has(bundle)) {
-    const res = (await Assets.loadBundle(bundle, onProgress)) as Record<string, unknown>;
-    loaded.add(bundle);
-    offGpu.delete(bundle);
-    if (spread) await spreadUpload(res);
-  } else if (spread && offGpu.has(bundle)) {
-    offGpu.delete(bundle);
-    await spreadUpload((await Assets.loadBundle(bundle)) as Record<string, unknown>);
+  try {
+    if (!loaded.has(bundle)) {
+      const res = (await Assets.loadBundle(bundle, onProgress)) as Record<string, unknown>;
+      loaded.add(bundle);
+      offGpu.delete(bundle);
+      if (spread) await spreadUpload(res);
+    } else if (spread && offGpu.has(bundle)) {
+      offGpu.delete(bundle);
+      await spreadUpload((await Assets.loadBundle(bundle)) as Record<string, unknown>);
+    }
+  } catch (e) {
+    set.delete(owner);
+    onLost?.(e);
+    throw e;
   }
 }
 

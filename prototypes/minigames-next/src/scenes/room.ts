@@ -30,8 +30,8 @@ import { atlasPiece } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { num, t as tr } from "../services/i18n";
-import { getRoom, getWallet, onWallet, roomSpin } from "../services/game";
-import { ApiError } from "../services/api";
+import { getRoom, getWallet, onWallet, refresh, roomSpin } from "../services/game";
+import { ApiError, wording } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
 import { settleBack, type Spin } from "../games/wheel/spin";
@@ -43,6 +43,7 @@ import { Grab, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
 import { toast } from "../ui/dom/toast";
+import { onCancel } from "../core/pointer";
 
 export function roomScene(): Scene {
   return new Room();
@@ -135,13 +136,14 @@ class Room implements Scene {
       // during the cruise a tap anywhere pumps the turbo (the prize is decided already); else a press on the wheel
       // springs it (lighter when the finger does not take it), as in the game
       if (this.spinCtl?.tap()) this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
-      else if (this.grab.down(e.global.x, e.global.y)) this.wheel.press();
-      else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
+      else if (this.grab.down(e.global.x, e.global.y)) {
+        this.wheel.press();
+        onCancel(e.pointerId, () => this.grab.cancel());
+      } else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
     });
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
     this.grabPad.on("pointerup", () => this.grab.up());
     this.grabPad.on("pointerupoutside", () => this.grab.up());
-    this.grabPad.on("pointercancel", () => this.grab.up());
     // the title; the wheel is spun by a throw of the rim, as the game's wheel (the swipe hint shows how)
     const B = R.bottom;
     this.title = new Ribbon(tr("room.title"), B.ribbon.tone);
@@ -337,7 +339,12 @@ class Room implements Scene {
       if (this.grab.release()) this.grab.settle();
       this.turbo.show(false);
       if (e instanceof ApiError && e.code === "no_keys") void openNoKey();
-      else toast(tr("net.error"));
+      else if (!(e instanceof ApiError && e.code === "busy")) {
+        if (!(e instanceof ApiError)) console.error(e);
+        toast(wording(e));
+        // the server may have spun and only the answer was lost: the keys and stars are read again
+        void refresh().catch(() => undefined);
+      }
     } finally {
       this.spinCtl = null;
       gsap.to([this.backBtn, this.title, this.hud], { alpha: 1, ...Sp.ui });

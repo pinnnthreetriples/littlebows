@@ -1,30 +1,43 @@
 // Boot: tokens → fonts → language → viewport → quality → the one Pixi app → pictures → data → the home scene.
-// Everything after this is scene changes inside this page; nothing ever reloads it.
+// Everything after this is scene changes inside this page; only a lost piece of it (a chunk or pictures of a build the
+// server no longer has, a drawing context that never comes back) starts it over, through /next/ (ui/dom/down.ts).
 // The bot serves the page with a CSP without 'unsafe-eval' (webapp/static_files.py): Pixi then needs its no-eval
 // shaders and uploads, which this module installs before any renderer exists.
 import "pixi.js/unsafe-eval";
 import { installCss, loadFonts } from "./design/css";
 import { hex, role } from "./design/tokens";
-import { boot as tgBoot, userLanguage } from "./core/telegram";
+import { boot as tgBoot, initData, ready as tgReady, userLanguage } from "./core/telegram";
 import { initViewport, setRtl } from "./core/viewport";
 import { initialQuality, settings, startAdaptive } from "./core/quality";
-import { app, createApp } from "./core/app";
+import { app, createApp, onGpuGone } from "./core/app";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
 import { installProbe } from "./core/probe";
-import { acquire, initAssets } from "./core/assets";
+import { acquire, initAssets, onBundleLost } from "./core/assets";
 import { register, root } from "./core/nav";
-import { isRtl, pickLang, setLang } from "./services/i18n";
-import { load } from "./services/game";
-import { untilUp } from "./ui/dom/down";
+import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
+import { DEMO, setFatalHandler } from "./services/api";
+import { initDataStale } from "./services/retry";
+import { load, serverLang } from "./services/game";
+import { fatal, lostPiece, untilUp } from "./ui/dom/down";
 import { homeScene } from "./scenes/home";
 import { profileScene } from "./screens/profile";
 import { roomScene } from "./scenes/room";
 
+const BOT = import.meta.env.MODE === "bot";
+/** Letters every language's first screen uses; Arabic's own face (Cairo) is fetched only when Arabic is shown. */
+const LATIN_CYRILLIC = "АаЯяAaZz0123456789";
+
 async function main(): Promise<void> {
   installCss();
+  // a lazy piece of the page that the server no longer has (a deploy since the page opened): start over through /next/
+  addEventListener("vite:preloadError", (e) => lostPiece((e as Event & { payload?: unknown }).payload));
+  // the owner's switch turned off (404), or the sign-in gone (401): the game says so and stops
+  setFatalHandler((kind) => fatal(kind));
   tgBoot(hex(role.pageBg));
   const params = new URLSearchParams(location.search);
   await setLang(pickLang(params.get("lang") ?? userLanguage()));
+  // Telegram's sign-in older than the server takes (24 h, e.g. a tab kept open): only the bot can give a new one
+  if (!DEMO && initDataStale(initData(), Date.now())) return fatal("auth");
   // the server is asked at once, while the pictures and fonts load
   const loaded = untilUp(load);
   initViewport();
@@ -32,21 +45,35 @@ async function main(): Promise<void> {
   const q = initialQuality();
   // never finer than the screen: on a 1× screen pieces drawn at 2× were squeezed back down, and their letters smeared
   setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
-  await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
+  await Promise.all([loadFonts(isRtl() ? undefined : LATIN_CYRILLIC), createApp(document.getElementById("app")!)]);
   if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
   await initAssets();
   await Promise.all([acquire("core", "app"), acquire("wheel", "app"), acquire("home", "home"), loaded]);
+  // the player's language in the bot wins over Telegram's (an explicit ?lang still wins over both)
+  const theirs = serverLang();
+  if (theirs && !params.has("lang") && pickLang(theirs) !== currentLang()) {
+    await setLang(pickLang(theirs));
+    setRtl(isRtl());
+    if (isRtl()) await loadFonts();
+  }
   register(homeScene());
   register(profileScene());
   register(roomScene());
   await root("home");
   startAdaptive(q);
-  installProbe();
+  // from here a missing bundle or a lost drawing context starts the page over (once in 30 s)
+  onBundleLost(lostPiece);
+  onGpuGone(() => lostPiece());
+  // the hooks of the checks: in the bot's build only for its own tests (they set the flag before the page loads)
+  if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) installProbe();
   document.documentElement.classList.add("ready");
+  // Telegram's loader gives way only now: the player never sees an empty page
+  tgReady();
   performance.mark("lb-ready");
 }
 
 main().catch((e) => {
   console.error(e);
   document.body.dataset.error = String(e?.message ?? e);
+  fatal("boot", e);
 });

@@ -34,7 +34,16 @@ interface WebApp {
 const w = window as unknown as { Telegram?: { WebApp?: WebApp } };
 // the script defines WebApp in any browser; it is Telegram only when a client is there (platform is "unknown" outside)
 export const tg: WebApp | null = w.Telegram?.WebApp && (w.Telegram.WebApp as { platform?: string }).platform !== "unknown" ? w.Telegram.WebApp : null;
-const at = (v: string) => !!tg?.isVersionAtLeast?.(v);
+/** Every call into Telegram goes through here: an old or odd client that throws never stops the game. */
+function safe<T>(f: () => T): T | undefined {
+  try {
+    return f();
+  } catch (e) {
+    console.warn("Telegram:", e);
+    return undefined;
+  }
+}
+const at = (v: string) => !!safe(() => tg?.isVersionAtLeast?.(v));
 
 /** Telegram's signed sign-in string ("" outside Telegram). Kept for the tab, like the old game did. */
 export function initData(): string {
@@ -53,46 +62,56 @@ export const user = () => tg?.initDataUnsafe?.user;
 
 export function boot(bg: string): void {
   if (!tg) return;
-  tg.ready();
-  tg.expand();
-  if (at("7.7")) tg.disableVerticalSwipes?.();
+  safe(() => tg.expand());
+  if (at("7.7")) safe(() => tg.disableVerticalSwipes?.());
   colors(bg);
 }
 
-/** Only the bars follow the game; the theme of Telegram never recolours the game itself (SPEC §5). */
+/** Tells Telegram the page is ready: its own loader gives way to the game. Called once the first scene is up (or the
+ * "down" screen is), not at the start, so the player never sees an empty page in between. */
+export function ready(): void {
+  if (tg) safe(() => tg.ready());
+}
+
+/** Only the bars follow the game; the theme of Telegram never recolours the game itself (SPEC §5). A colour as
+ * #rrggbb is taken by the header only from 6.9 (older clients throw on it). */
 export function colors(bg: string): void {
   if (!tg || !at("6.1")) return;
-  tg.setHeaderColor?.(bg);
-  tg.setBackgroundColor?.(bg);
-  if (at("7.10")) tg.setBottomBarColor?.(bg);
+  if (at("6.9")) safe(() => tg.setHeaderColor?.(bg));
+  safe(() => tg.setBackgroundColor?.(bg));
+  if (at("7.10")) safe(() => tg.setBottomBarColor?.(bg));
 }
 
 export function haptic(ev: HapticEvent): void {
   const h = tg?.HapticFeedback;
   if (!h || !at("6.1")) return;
   const d = haptics[ev] as { kind: string; style?: string };
-  if (d.kind === "impact") h.impactOccurred(d.style ?? "light");
-  else if (d.kind === "notification") h.notificationOccurred(d.style ?? "success");
-  else h.selectionChanged();
+  safe(() => {
+    if (d.kind === "impact") h.impactOccurred(d.style ?? "light");
+    else if (d.kind === "notification") h.notificationOccurred(d.style ?? "success");
+    else h.selectionChanged();
+  });
 }
 
 let backFn: (() => void) | null = null;
 export function backButton(show: boolean, fn?: () => void): void {
   const b = tg?.BackButton;
   if (!b || !at("6.1")) return;
-  if (backFn) b.offClick(backFn);
-  backFn = null;
-  if (show && fn) {
-    backFn = fn;
-    b.onClick(fn);
-    b.show();
-  } else b.hide();
+  safe(() => {
+    if (backFn) b.offClick(backFn);
+    backFn = null;
+    if (show && fn) {
+      backFn = fn;
+      b.onClick(fn);
+      b.show();
+    } else b.hide();
+  });
 }
 
 export function on(event: string, fn: (...a: unknown[]) => void): () => void {
   if (!tg) return () => {};
-  tg.onEvent(event, fn);
-  return () => tg.offEvent(event, fn);
+  safe(() => tg.onEvent(event, fn));
+  return () => void safe(() => tg.offEvent(event, fn));
 }
 
 export function insets(): { safe: Insets; content: Insets } {
@@ -100,9 +119,25 @@ export function insets(): { safe: Insets; content: Insets } {
   return { safe: { ...z, ...(tg?.safeAreaInset ?? {}) }, content: { ...z, ...(tg?.contentSafeAreaInset ?? {}) } };
 }
 
+/** A Telegram invoice: "paid", "pending", "cancelled", "failed", or "unsupported" (no openInvoice, or it threw). */
 export function openInvoice(url: string): Promise<string> {
   return new Promise((res) => {
     if (!tg?.openInvoice) return res("unsupported");
-    tg.openInvoice(url, (s) => res(s));
+    try {
+      tg.openInvoice(url, (s) => res(s));
+    } catch {
+      res("unsupported");
+    }
   });
+}
+
+/** Opens a link in Telegram (an invoice of the stars bot, a CryptoBot check: t.me links); a browser tab when Telegram
+ * cannot (old app's openLink). */
+export function openLink(url: string): void {
+  try {
+    if (tg?.openTelegramLink) return tg.openTelegramLink(url);
+  } catch {
+    /* the tab below */
+  }
+  window.open(url, "_blank", "noopener");
 }

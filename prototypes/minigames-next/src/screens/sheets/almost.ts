@@ -74,10 +74,10 @@ export async function openAlmost(need: number): Promise<void> {
         if (o.count === 1) return s.close();
         const was = getWallet().tries;
         const r = await buyTries(o.count ?? 1, "stars");
-        if (!r.url || (await pay(r.url, () => getWallet().tries !== was))) {
-          toast(tk("shop.done", { n: getWallet().tries }));
+        if (!r.url) {
+          toast(tk("shop.paid"));
           s.close();
-        }
+        } else if (await pay(r.url, () => getWallet().tries !== was, tk("shop.paid"))) s.close();
       } else {
         const sorted = [...topupPacks()].sort((a, b) => a - b);
         const miss = o.price - have;
