@@ -7,7 +7,7 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { ease, rgba, type ColorName } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
-import { capsule, jelly, Sheen } from "../../ui/pixi/frames";
+import { capsule, jelly, Sheen, type Frame } from "../../ui/pixi/frames";
 import { label, pic, type Label } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { blit, Painter } from "../../ui/pixi/painter";
@@ -163,6 +163,49 @@ export function lamp(value: string, w: number, o: { size: number; fit: number; v
   old.destroy();
   b.addChildAt(word, i);
   b.word = word;
+  return b;
+}
+
+/** The tag on a pay button's lower edge: a dark capsule with the price (a star before it) or a percent in gold letters. */
+export class PriceTag extends Container {
+  readonly h: number = K.tag.h;
+  private frame: Frame = capsule(K.tag.h, K.tag.h);
+  private num: Sticker;
+  private star: Sprite | null;
+  constructor(value: string, star = false) {
+    super({ label: "priceTag" });
+    this.num = text(value, "gold", K.tag.size);
+    this.star = star ? pic("rb_star", K.tag.star) : null;
+    this.addChild(this.frame, ...(this.star ? [this.star] : []), this.num);
+    this.set(value);
+  }
+  /** a new value: the tag grows or shrinks around its middle */
+  set(value: string): void {
+    const T = K.tag;
+    this.num.text = value;
+    const w = T.pad * 2 + (this.star ? T.star + T.gap : 0) + this.num.textWidth;
+    this.frame.resize(w, T.h);
+    this.frame.position.set(-w / 2, -T.h / 2);
+    let x = -w / 2 + T.pad;
+    if (this.star) {
+      this.star.position.set(x + T.star / 2, 0);
+      x += T.star + T.gap;
+    }
+    this.num.position.set(x + this.num.textWidth / 2, 0);
+  }
+}
+
+/** A lamp button with a tag on its lower edge: the word is the verb («ОПЛАТИТЬ»), the price or percent is the tag, so
+ *  the word keeps its full size. */
+export interface TaggedLamp extends LampButton {
+  readonly tag: PriceTag;
+}
+export function taggedLamp(value: string, w: number, o: { size: number; fit: number; tag: string; star?: boolean; onTap?: () => void }): TaggedLamp {
+  const b = lamp(value, w, o) as TaggedLamp;
+  const tag = new PriceTag(o.tag, o.star);
+  tag.position.set(0, b.h / 2 + K.tag.dy);
+  b.addChild(tag);
+  Object.defineProperty(b, "tag", { value: tag });
   return b;
 }
 

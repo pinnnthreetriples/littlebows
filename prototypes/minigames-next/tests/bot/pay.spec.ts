@@ -4,10 +4,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, stateBody, tapText, tgCalls, toasts, watch, type TgOptions } from "./tg";
 
-/** the top-up's pay button: «ПЛАТИТЬ 100 ★» (the chosen pack's amount is on it) */
-const PAY = /^ПЛАТИТЬ\s[\d\s]+★$/;
+/** the top-up's pay button: the word «ОПЛАТИТЬ» (the chosen pack's amount hangs on a tag under it) */
+const PAY = /^ОПЛАТИТЬ$/;
 
-/** Opens the game, the profile (through the probe), «ПОПОЛНИТЬ», and taps «ПЛАТИТЬ N ★». */
+/** Opens the game, the profile (through the probe), «ПОПОЛНИТЬ», and taps «ОПЛАТИТЬ». */
 async function topUp(page: Page, invoice: TgOptions["invoice"]): Promise<ReturnType<typeof watch>> {
   const w = watch(page);
   await installTelegram(page, { invoice });
@@ -52,9 +52,9 @@ test("a paid pack of tries: the purchase toast has no number in it", async ({ pa
   await openGame(page);
   await home(page);
   // the tries chip (top right; its place on a 390×844 screen, as tests/e2e/nav.spec.ts) → «ПОПЫТКИ»; its pay button
-  // reads «ПЛАТИТЬ <stars> ★» for the chosen pack
+  // reads «ОПЛАТИТЬ» (the chosen pack's stars on a tag under it)
   await page.mouse.click(367, 37);
-  await tapText(page, /^ПЛАТИТЬ\s[\d\s]+★$/);
+  await tapText(page, PAY);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await expect.poll(async () => (await toasts(page)).length, { timeout: 15_000, message: "a purchase toast" }).toBeGreaterThan(0);
   expect((await toasts(page)).filter((t) => /\d/.test(t)), "a number in the purchase toast").toEqual([]);

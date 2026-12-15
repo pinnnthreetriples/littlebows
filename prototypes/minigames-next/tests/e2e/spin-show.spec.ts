@@ -107,13 +107,13 @@ test("no hint hand over the win window or the chest", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "q=low&keys=0&show=4");
-  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ СУНДУК"), null, { timeout: 30_000 });
   // over the window the hands stay away, however long it stands (the hint's first quiet time is 1.4 s)
   for (let i = 0; i < 6; i++) {
     await page.waitForTimeout(1200);
     expect((await show(page)).hands, "no hand over the win window").toBe(false);
   }
-  const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ")!;
+  const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*\d+$/.test(t.text)), null, { timeout: 30_000 });
   for (let i = 0; i < 6; i++) {

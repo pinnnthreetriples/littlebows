@@ -74,9 +74,9 @@ export const deckLook = {
       /** the number: the room it keeps (the digits grow), the letters, its look while the nest is empty */
       num: { minW: 14, size: 20, sw: 3, depth: 2, empty: 0.55 },
     },
-    /** the two choice buttons on the grid (margins 16, gutter 12 on the 390 phone): width, centre x (∓), centre from the
-     *  bottom */
-    choice: { w: 173, dx: 92.5, bottom: 94 },
+    /** the two choice buttons on the grid: the width they have on the 390 phone (narrower on a narrower screen, so that
+     *  both stand inside the margins `side` with `gutter` between), centre from the bottom */
+    choice: { w: 173, side: 16, gutter: 12, bottom: 94 },
     /** the hand that shows the swipe until the first touch (from the card's centre) */
     hand: { size: 55, dx: 22, dy: 38 },
     /** the envelope: width, its top from the card's centre; the seal's width */

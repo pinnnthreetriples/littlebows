@@ -1,7 +1,6 @@
 // The design lab (lab.html): every token and every component of the games in one place, live, in any language,
 // quality and width. A change in design/ shows up here first. It uses the same boot as the game (one Pixi app).
 // Top bar: language (ru/en/de/ar — Arabic flips to right-to-left), quality, column width, "tokens" panel.
-import gsap from "gsap";
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
 import { installCss, loadFonts } from "../design/css";
 import { cta, ease, grid, palette, quality as QT, space, time, touch, type, type ColorName, type Quality, type TypeRole } from "../design/tokens";
@@ -175,43 +174,37 @@ async function main(): Promise<void> {
   y = row(board, y, "Кнопка «КРУТИТЬ» на ступице: солнце, кольцо, стекло с бликом", [domeBox], 12, 170);
   anims.push((t) => dome.update(t));
 
-  // the turbo button (carnival salute, kind "turbo" of LampButton) in every state: the charge at each stage, the
-  // turbo's clock, its last share blinking, the cool-down (sinks away, comes back); press one — a tap / the turbo
+  // the turbo button (carnival salute, kind "turbo" of LampButton) at each stage of its charge; press one — a tap
   const tw = Math.min(260, (W - 32) / turboLook.button.glow.w);
   const states = [
-    { k: "wheel.press", energy: 0.2, stage: 0, turbo: false, left: () => 1 },
-    { k: "wheel.more", energy: 0.5, stage: 1, turbo: false, left: () => 1 },
-    { k: "wheel.go", energy: 0.9, stage: 2, turbo: false, left: () => 1 },
-    { k: "wheel.turbo", energy: 1, stage: 2, turbo: true, left: (t: number) => 1 - ((t / 2.6) % 1) },
-    { k: "wheel.turbo", energy: 1, stage: 2, turbo: true, left: (t: number) => 0.1 + 0.18 * (1 - ((t / 1.3) % 1)) },
-    { k: "wheel.turbo", energy: 1, stage: 2, turbo: true, left: () => 0.1 },
+    { k: "wheel.press", energy: 0.2, stage: 0 },
+    { k: "wheel.more", energy: 0.5, stage: 1 },
+    { k: "wheel.go", energy: 0.9, stage: 2 },
+    { k: "wheel.turbo", energy: 1, stage: 2 },
   ] as const;
   const tbs = states.map((st) => {
     const b = new TurboButton(tr(st.k), tw, turboLook.meter.word.tone);
-    pressable(b, () => (st.turbo ? b.fire() : b.tap()), { scale: 1 });
+    pressable(b, () => b.tap(), { scale: 1 });
     // as in the game: the first tap takes the medallion away (the charging look: the empty glass dark)
     b.tap();
     return b;
   });
-  y = row(board, y, "Турбо-кнопка: ЖМИ! · ЕЩЁ! · ДАВАЙ! · ТУРБО! · мигание в конце · уход (жми — тап / включение)", tbs, 12, 130);
-  // the last one goes away and comes back every 2.6 s
-  const leave = () => tbs[5].cool(() => gsap.delayedCall(1, () => { tbs[5].reset(); tbs[5].tap(); gsap.delayedCall(1, leave); }));
-  gsap.delayedCall(1, leave);
-  anims.push((t) => tbs.forEach((b, i) => b.update(t, 16, { energy: states[i].energy, stage: states[i].stage, turbo: states[i].turbo, turboLeft: states[i].left(t) })));
+  y = row(board, y, "Турбо-кнопка: ЖМИ! · ЕЩЁ! · ДАВАЙ! · ТУРБО! (жми — тап)", tbs, 12, 130);
+  anims.push((t) => tbs.forEach((b, i) => b.update(t, 16, { energy: states[i].energy, stage: states[i].stage })));
   // the night turbo of the secret room (turboLook.night): the same button with sapphire glass, a turquoise charge and
   // the night's word; the plaque with ТУРБО! and a cannon, their red lacquer repainted (fx/textures.ts `repaint`)
   const nightRest = new TurboButton(tr("wheel.press"), tw, turboLook.meter.word.tone, true);
   nightRest.reset();
   const nbs = states.slice(0, 4).map((st) => {
     const b = new TurboButton(tr(st.k), tw, turboLook.meter.word.tone, true);
-    pressable(b, () => (st.turbo ? b.fire() : b.tap()), { scale: 1 });
+    pressable(b, () => b.tap(), { scale: 1 });
     b.tap();
     return b;
   });
   y = row(board, y, "Ночное турбо комнаты: покой · ЖМИ! · ЕЩЁ! · ДАВАЙ! · ТУРБО!", [nightRest, ...nbs], 12, 130);
   anims.push((t) => {
-    nightRest.update(t, 16, { energy: 0, stage: 0, turbo: false, turboLeft: 1 });
-    nbs.forEach((b, i) => b.update(t, 16, { energy: states[i].energy, stage: states[i].stage, turbo: states[i].turbo, turboLeft: states[i].left(t) }));
+    nightRest.update(t, 16, { energy: 0, stage: 0 });
+    nbs.forEach((b, i) => b.update(t, 16, { energy: states[i].energy, stage: states[i].stage }));
   });
   const NW = turboLook.salute.word, plaque = new Container({ label: "nightPlaque" });
   const plate = new Sprite(repaint(NW.plate.art));
@@ -246,7 +239,7 @@ async function main(): Promise<void> {
   scene.addChild(taps.edgeView, taps.view);
   anims.push((t) => {
     const l = layout(), e = Math.min(1, (tapN % 18) / 18);
-    tapBtn.update(t, 16, { energy: e, stage: Math.min(2, Math.floor(tapN / 6) % 3), turbo: false, turboLeft: 1 });
+    tapBtn.update(t, 16, { energy: e, stage: Math.min(2, Math.floor(tapN / 6) % 3) });
     taps.update(t, l.width, l.height, Math.min(2, Math.floor(tapN / 6) % 3), false, tapN % 18 > 0);
   });
   // the salute's particles: a cannon from each side and three fireworks

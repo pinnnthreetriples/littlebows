@@ -22,7 +22,14 @@ export const sheetsLook = {
     /** the cross: size, the inner cross, its place from the panel's inside (right, top): over the ribbon's right
      *  shoulder, as in the win window */
     close: { size: 44, inner: 22, right: -22, top: -104 },
+    /** how far the ribbon and the cross stand above the panel's top edge: the panel is never taller than the screen
+     *  less this (on 320 × 480 the ribbon's word was cut off at the top) */
+    hang: 92,
   },
+  /** the price (or percent) tag on a pay button's lower edge: its height, letters, star, gap and side padding, how far
+   *  its middle is under the button's lower edge, the room it takes under the button, the least the picture block of the
+   *  discount sheet shrinks to on a short screen */
+  tag: { h: 30, size: 17, star: 18, gap: 4, pad: 14, dy: 4, hang: 29, offMin: 0.6 },
   motion: {
     /** the panel starts this far below its place (share of its height) */
     hideK: 1.05,
@@ -175,7 +182,7 @@ export const sheetsLook = {
     note: { top: 1 },
     packs: { cols: 2, gapX: 6, gapY: 14, padX: 4, padBottom: 6, h: 40, size: 17, star: 24, shift: 8 },
     idle: 0.78, on: { scale: 1.07, glowAlpha: 0.9, glowK: 1.3, duration: time.medium2 },
-    tick: { size: 22, right: 25, y: 23, duration: time.medium3 },
+    tick: { size: 22, right: 8, y: 4, duration: time.medium3 },
     cta: { ...cta.main, top: -4, bottom: -8 },
   },
   ease: { pick: ease.spring, pop: ease.pop, out: ease.out },

@@ -125,16 +125,6 @@ export const turboLook = {
     almost: { at: 17 / 18, k: 1.055, boltK: 0.88, duration: time.short4 },
     /** the stage change: the word drops in with a bounce, a light runs over the frame */
     stage: { from: -14, duration: 0.18, ease: ease.pop },
-    /** the turbo itself: anticipation (squash before the hit), the hit, then the button is the turbo's clock */
-    fire: {
-      squash: { sx: 1.06, sy: 0.83, y: 5, duration: 0.13, ease: ease.inStrong },
-      hit: { k: 1.08, duration: 0.1, ease: "power4.out" },
-      settle: { duration: 0.35, ease: "back.out(2.1)" },
-      /** in turbo the lamps chase this much faster */
-      lampsK: 2.6,
-      /** the glow and the front at their brightest */
-      glow: 1,
-    },
     /** THE BURST (owner 2026-12-15: «кнопка должна эффектно взорваться, когда доходит до заполнения, текст пропадает, кнопка
      *  тоже»): the button squashes (the anticipation), swells in two or three frames, and is gone with its word; it does not
      *  come back till the next spin. The squash and the swell last `spinLook.fire.hitAt` s together: the blast is the hit. */
@@ -142,12 +132,8 @@ export const turboLook = {
       squash: { sx: 1.08, sy: 0.8, y: 5, duration: 0.1, ease: ease.inStrong },
       swell: { sx: 1.34, sy: 1.2, y: -2, duration: 0.05, ease: ease.out, flash: 1 },
     },
-    /** the turbo is over: the button pops (the last of the charge flashes out), then sinks away (the lab's button only) */
-    cool: { pop: { k: 1.1, duration: 0.12, ease: "back.out(2.4)" }, drop: 46, duration: time.long2, ease: ease.in, flash: 0.25 },
     /** the last stage before the turbo: the button beats like a heart (lub-dub; centres and width as shares of the period) */
     heart: { period: 0.62, amp: 0.045, lub: 0.08, dub: 0.3, width: 0.07, dubK: 0.6 },
-    /** the turbo's last share: the glass blinks, faster and faster */
-    ending: { left: 0.28, alpha: 0.5, speed: 26, floor: 0.1 },
     /** an energy orb lands in the charge: the front flares, the button gulps */
     gulp: { k: 1.03, duration: 0.05, back: 0.14, flash: 0 },
   },

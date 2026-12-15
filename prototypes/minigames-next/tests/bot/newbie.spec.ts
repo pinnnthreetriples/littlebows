@@ -142,8 +142,8 @@ test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async
   expect(n.map((t) => t.text), "the number on the «Теперь попыток» row").toEqual(["3"]);
 });
 
-for (const [stars, want, not] of [[120, /^120$/, /\$/], [0, /^\$3\.00$/, /^120$/]] as const)
-  test(`video won: the shop's price ${stars ? "in stars" : "in dollars without a star price"}`, async ({ page }) => {
+for (const [stars, want] of [[120, /^В\sмагазине\s—\s120\s★$/], [0, null]] as const)
+  test(`video won: the shop's price ${stars ? "in stars" : "is not shown without a star price (no dollars)"}`, async ({ page }) => {
     await installTelegram(page);
     await mockServer(page);
     await page.route("**/api/play", (r) => json(r, playBody({ price_stars: stars })));
@@ -151,12 +151,13 @@ for (const [stars, want, not] of [[120, /^120$/, /\$/], [0, /^\$3\.00$/, /^120$/
     await openGame(page);
     await home(page);
     await spinOnce(page, () => w.count("/api/play") > 0);
-    await seen(page, /^ЦЕНА В МАГАЗИНЕ$/, 60_000);
+    await seen(page, /^ОТКРЫТЬ\sСУНДУК$/, 60_000);
     await settle(page);
     if (stars) await shot(page, "win-video");
     const all = await words(page);
-    expect(all.some((t) => want.test(t)), `the price ${want}`).toBe(true);
-    expect(all.filter((t) => not.test(t))).toEqual([]);
+    if (want) expect(all.some((t) => want.test(t)), `the price ${want}`).toBe(true);
+    else expect(all.filter((t) => /^В\sмагазине|\$/.test(t)), "no price line, no dollars").toEqual([]);
+    expect(all.filter((t) => /\$/.test(t))).toEqual([]);
   });
 
 const HISTORY = [

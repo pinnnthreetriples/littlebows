@@ -199,9 +199,9 @@ test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, n
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=low&keys=0&show=4&secret&cards=2");
   const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
-  await expect.poll(() => has("^ОТКРЫТЬ$"), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => has("^ОТКРЫТЬ СУНДУК$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);
-  const open1 = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ")!;
+  const open1 = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
   await page.mouse.click(open1.x + open1.w / 2, open1.y + open1.h / 2);
   await expect.poll(() => has("^1 / \\d+$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);

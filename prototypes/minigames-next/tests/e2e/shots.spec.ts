@@ -31,7 +31,7 @@ test("chest and deck", async ({ page }) => {
   const errors = await open(page, "q=high&show=0");
   await page.waitForTimeout(3000);
   await shot(page, "win-video");
-  await tap(page, 195, 720); // «ОТКРЫТЬ» (stage 648 + 72 at 844)
+  await tap(page, 195, 720); // «ОТКРЫТЬ СУНДУК» (stage 648 + 72 at 844)
   await page.waitForTimeout(3200);
   await shot(page, "chest-open");
   await page.waitForTimeout(6000);

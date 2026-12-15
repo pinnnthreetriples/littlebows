@@ -483,10 +483,9 @@ export class TurboFx {
     this.ctx.add(() => {
       this.S = S;
       const d = dt / 1000;
-      // the button: the charge, or the turbo's clock
+      // the button: the charge
       if (this.on) this.turboT += d;
-      const len: number = spinLook.turbo.seconds;
-      this.bar.update(t, dt, { energy: S.energy, stage: S.stage, turbo: this.on, turboLeft: Math.max(T.button.ending.floor, 1 - Math.max(0, this.turboT - SA.hitAt) / len) });
+      this.bar.update(t, dt, { energy: S.energy, stage: S.stage });
       this.bar.x = S.stage >= 2 && !this.on ? T.fill.tremble.amp * Math.sin(t * T.fill.tremble.speed) : 0;
       // the turbo ends when the spin leaves it (spin.ts turns the lamps back from "turbo")
       if (this.on && this.turboT > SA.hitAt && S.lamps !== "turbo") this.cool();

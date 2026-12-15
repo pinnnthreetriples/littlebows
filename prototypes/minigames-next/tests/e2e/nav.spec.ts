@@ -66,7 +66,7 @@ test("a win window → back to the home", ({ page }) => path(page, "keys=0&show=
 test("the deck (chest opened from a win) → back to the home", ({ page }) =>
   path(page, "keys=0&show=4", async (p) => {
     // the window's button comes at the end of its entrance (slow in the software-drawn test browser)
-    await expect.poll(async () => (await texts(p)).some((t) => t.text === "ОТКРЫТЬ"), { timeout: 30_000 }).toBe(true);
+    await expect.poll(async () => (await texts(p)).some((t) => t.text === "ОТКРЫТЬ СУНДУК"), { timeout: 30_000 }).toBe(true);
     await p.waitForTimeout(1000);
-    await tapText(p, /^ОТКРЫТЬ$/, 14000);
+    await tapText(p, /^ОТКРЫТЬ СУНДУК$/, 14000);
   }));

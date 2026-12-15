@@ -2,7 +2,7 @@
 // its own layers, each moving by itself: the glitter charge (shown up to the energy, its bright front pulsing),
 // sparkles drifting in the charge, the gloss, the gold medallion with the lightning bolt on the left end, a star on the
 // right end, the glow under it all. It breathes at rest, squashes and bounces on every tap, swells on the last tap before
-// the turbo, squashes deep and hits when the turbo fires, then counts the turbo down as its charge drains.
+// the turbo, and bursts when the charge is full (`explode`).
 import gsap from "gsap";
 import { Container, Sprite, Texture, type TextureSource } from "pixi.js";
 import { tex } from "../../core/assets";
@@ -23,8 +23,8 @@ const mix = (a: number, b: number, u: number): number => {
 };
 const LB = uiLook.lampButton;
 
-/** what the button shows: the charge (0..1) and its stage, or the turbo's clock (share of the turbo left) */
-export interface TurboShow { energy: number; stage: number; turboLeft: number; turbo: boolean }
+/** what the button shows: the charge (0..1) and its stage */
+export interface TurboShow { energy: number; stage: number }
 
 export class TurboButton extends Container {
   readonly lamp: LampButton;
@@ -50,8 +50,6 @@ export class TurboButton extends Container {
   private glassBox: { x: number; y: number; w: number; h: number };
   private frontH = 0;
   private medalGone = false;
-  /** the turbo is over and the button is going: its charge stays out */
-  private cooling = false;
   /** the button has burst (`explode`): it is gone, with its word, till the next spin's `reset` */
   private gone = false;
   private words = new Map<string, Sticker>();
@@ -181,7 +179,6 @@ export class TurboButton extends Container {
   /** a new spin: the medallion is back, the glass bright */
   reset(): void {
     this.medalGone = false;
-    this.cooling = false;
     this.gone = false;
     this.body.visible = true;
     this.glowS.visible = true;
@@ -213,15 +210,6 @@ export class TurboButton extends Container {
     gsap.to(this.k, { sx: A.k, sy: A.k, bolt: A.boltK, boost: 1, duration: A.duration, overwrite: true });
   }
 
-  /** the turbo fires: a deep squash (the anticipation), then the hit; `hitAt` s later the light */
-  fire(): void {
-    const F = B.fire, k = this.k;
-    gsap.timeline({ overwrite: true })
-      .to(k, { sx: F.squash.sx, sy: F.squash.sy, y: F.squash.y, bolt: B.almost.boltK, duration: F.squash.duration, ease: F.squash.ease })
-      .to(k, { sx: F.hit.k, sy: F.hit.k, y: 0, bolt: B.tap.bolt.k, flash: B.tap.flash.alpha, boost: F.glow, duration: F.hit.duration, ease: F.hit.ease })
-      .to(k, { sx: 1, sy: 1, bolt: 1, flash: 0, duration: F.settle.duration, ease: F.settle.ease });
-  }
-
   /** THE BURST at the 18th tap: the button squashes, swells in two or three frames and is gone with its word (`onBlast`
    *  runs at that moment: the scene throws the flash, the rings and the shards from its face). */
   explode(onBlast: () => void): void {
@@ -241,21 +229,6 @@ export class TurboButton extends Container {
   faceBounds(): { x: number; y: number; w: number; h: number } {
     const b = this.lamp.getBounds();
     return { x: b.x, y: b.y, w: b.width, h: b.height };
-  }
-
-  /** the turbo is over: the button sinks away (the lab's button only: in the game it burst) */
-  cool(onDone: () => void): void {
-    const C = B.cool, k = this.k;
-    this.cooling = true;
-    gsap.timeline()
-      .to(k, { sx: C.pop.k, sy: C.pop.k, flash: C.flash, duration: C.pop.duration, ease: C.pop.ease, overwrite: "auto" })
-      .to(k, { sx: 1, sy: 1, flash: 0, duration: C.duration, ease: C.ease });
-    gsap.to(this.body, { y: C.drop, alpha: 0, duration: C.duration, ease: C.ease, delay: C.pop.duration, onComplete: () => {
-      this.body.y = 0;
-      this.body.alpha = 1;
-      this.k.boost = 0;
-      onDone();
-    } });
   }
 
   /** an energy orb landed in the charge: the front flares, the button gulps */
@@ -281,20 +254,20 @@ export class TurboButton extends Container {
     if (this.gone) return;
     const k = this.k;
     const st = Math.min(2, S.stage);
-    const per = S.turbo ? B.pulse.periods[2] : B.pulse.periods[st];
+    const per = B.pulse.periods[st];
     const pu = 0.5 + 0.5 * Math.sin((t / per) * Math.PI * 2);
     // breathing and the tap squash
     let br = (1 + B.breathe.amp * Math.sin((t / B.breathe.period) * Math.PI * 2)) * k.gs;
     // the last stage: a heartbeat
-    if (st >= 2 && !S.turbo && !this.dim) {
+    if (st >= 2 && !this.dim) {
       const H = B.heart, u = (t % H.period) / H.period;
       const bump = (c: number) => Math.exp(-(((u - c) / H.width) ** 2));
       br *= 1 + H.amp * (bump(H.lub) + H.dubK * bump(H.dub));
     }
     this.body.scale.set(k.sx * br, k.sy * br);
     this.body.y = k.y;
-    // the charge follows the energy (or the turbo's clock), cut to its width
-    const want = this.dim || this.cooling ? 0 : S.turbo ? S.turboLeft : S.energy;
+    // the charge follows the energy, cut to its width
+    const want = this.dim ? 0 : S.energy;
     k.shown += (want - k.shown) * Math.min(1, (dt / 1000) * B.fill.frontSpeed);
     const share = Math.max(0, Math.min(1, k.shown));
     const fw = Math.max(1, this.fillW * share);
@@ -308,21 +281,16 @@ export class TurboButton extends Container {
     this.front.x = fx;
     this.front.alpha = Math.min(1, B.fill.frontAlpha * (1 - B.fill.frontPulse + B.fill.frontPulse * pu) + k.front);
     this.front.height = this.frontH * (1 + k.front);
-    // the turbo's last share: what is left of the charge blinks, faster as it runs out (the glass stays dark)
-    const E = B.ending;
-    const end = S.turbo && S.turboLeft < E.left ? (1 - S.turboLeft / E.left) : 0;
-    const blink = end > 0 ? E.alpha * end * (0.5 + 0.5 * Math.sin(t * E.speed * (1 + end))) : 0;
-    this.fill.alpha = B.fill.alphaRest * (1 - blink);
-    if (end > 0) this.front.alpha = Math.min(1, this.front.alpha + blink);
+    this.fill.alpha = B.fill.alphaRest;
     this.flash.alpha = Math.max(k.flash, k.front * B.gulp.flash);
     // sparkles drifting inside the charge
-    const n = this.dim ? 0 : S.turbo ? B.sparkles.max : Math.min(B.sparkles.max, Math.round(B.sparkles.count[st] * Math.max(settings().particles, B.sparkles.count[0] / B.sparkles.max)));
+    const n = this.dim ? 0 : Math.min(B.sparkles.max, Math.round(B.sparkles.count[st] * Math.max(settings().particles, B.sparkles.count[0] / B.sparkles.max)));
     const d = dt / 1000, gb = this.glassBox;
     this.sparkles.forEach((p, i) => {
       const on = i < n && share > 0;
       p.s.visible = on;
       if (!on) return;
-      p.x += (p.vx * B.sparkles.speed * d) / gb.w * (S.turbo ? B.fire.lampsK : 1);
+      p.x += (p.vx * B.sparkles.speed * d) / gb.w;
       p.y += (p.vy * B.sparkles.speed * d) / gb.h;
       if (p.x < 0 || p.x > 1) p.vx = -p.vx;
       if (p.y < 0 || p.y > 1) p.vy = -p.vy;
@@ -330,7 +298,7 @@ export class TurboButton extends Container {
       p.y = Math.max(0, Math.min(1, p.y));
       p.s.position.set(gb.x + gb.w * share * p.x, gb.y + gb.h * (0.5 + (p.y - 0.5) * B.sparkles.band));
       const tw = Math.max(0, Math.sin(t * B.sparkles.twinkle + p.ph));
-      p.s.width = p.s.height = (B.sparkles.size + B.sparkles.sizeSpan * tw) * (S.turbo ? B.fire.hit.k : 1);
+      p.s.width = p.s.height = (B.sparkles.size + B.sparkles.sizeSpan * tw);
       p.s.alpha = tw;
     });
     // the medallion (gone while charging), the word between it and the middle, the empty glass dark while charging
@@ -350,11 +318,10 @@ export class TurboButton extends Container {
     this.star.rotation = t * B.star.spin;
     // the glow under it: brighter with the charge, colour by stage
     const G = B.glow;
-    this.glowS.tint = palette[(this.night ? NB.glow : G.colors)[S.turbo ? 2 : st]];
+    this.glowS.tint = palette[(this.night ? NB.glow : G.colors)[st]];
     this.glowS.alpha = this.dim ? 0 : G.alpha + G.gain * Math.max(share, k.boost) + G.pulse * pu;
     this.glowS.visible = this.glowS.alpha > LB.minAlpha;
-    // the lamps chase faster in the turbo
-    this.lamp.update(S.turbo ? t * B.fire.lampsK : t);
+    this.lamp.update(t);
   }
 
   dispose(): void {

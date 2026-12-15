@@ -16,7 +16,7 @@ import { pic, pressable } from "../../ui/pixi/kit";
 import { DEMO } from "../../services/api";
 import { Sheet } from "./base";
 import { pay, refuse, tk } from "./flows";
-import { check, lamp, note, text } from "./parts";
+import { check, note, taggedLamp, text, type TaggedLamp } from "./parts";
 
 const K = sheetsLook, SH = K.shop, P = SH.pack, B = K.layout.border;
 type Pack = { count: number; stars: number; cents: number };
@@ -130,7 +130,7 @@ export async function openShop(): Promise<void> {
   y += rows * P.h + (rows - 1) * SH.gap + s.gap;
 
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
-  let cta: ReturnType<typeof lamp> | null = null;
+  let cta: TaggedLamp | null = null;
   let cap: Container | null = null;
   let capWord: ReturnType<typeof text> | null = null;
   let running = false;
@@ -172,11 +172,11 @@ export async function openShop(): Promise<void> {
 
   const slot = y;
   if (wantStars) {
-    cta = lamp(tk("sheets.starsBtn", { stars: num(list[pick].stars) }), SH.cta.w, { size: SH.cta.size, fit: SH.cta.fit, onTap: () => void run("stars") });
+    cta = taggedLamp(tk("sheets.starsBtn"), SH.cta.w, { size: SH.cta.size, fit: SH.cta.fit, tag: num(list[pick].stars), star: true, onTap: () => void run("stars") });
     const top = y + SH.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);
-    y = top + cta.h + SH.cta.bottom + s.gap;
+    y = top + cta.h + SH.cta.bottom + K.tag.hang + s.gap;
   }
   if (wantCrypto) {
     const C = SH.crypto;
@@ -203,7 +203,7 @@ export async function openShop(): Promise<void> {
   function choose(i: number): void {
     pick = i;
     cards.forEach((c, j) => c.choose(j === i, true));
-    if (cta) cta.word.text = tk("sheets.starsBtn", { stars: num(list[i].stars) });
+    if (cta) cta.tag.set(num(list[i].stars));
     if (capWord) capWord.text = tk("sheets.cryptoCap", { usd: usd(list[i].cents) });
   }
   cards.forEach((c, j) => c.choose(j === pick, false));

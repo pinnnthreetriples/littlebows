@@ -23,19 +23,14 @@ export const winLook = {
     bodyTop: 330,
     rowGap: 4,
     valueH: 78,
-    nameH: 54,
     priceH: 30,
-    priceGap: 10,
-    /** the star after a price in stars, and its gap */
-    priceStar: 18, priceStarGap: 3,
     pillH: 36,
     lineH: 28,
     missH: 64,
     /** the miss (old .k-empty on the 390 × 700 stage): the divider, the line (15.5 px) and the button's centre */
-    miss: { ornY: 480, lineY: 507, size: 15.5, buttonY: 648 },
+    miss: { ornY: 480, lineY: 507, leftY: 540, size: 15.5, buttonY: 648 },
     afterLines: 12,
     valueFit: 320,
-    nameFit: 330,
     missWrap: 330,
     /** y: every window's main button stands at the same height (old .wb: the column grows down to it), lower only when
      *  the lines run longer */
@@ -165,7 +160,7 @@ export const winLook = {
     /** «Сгорит через» line: the stopwatch box, gaps, the text colour and the digits' tone */
     timer: {
       sw: { w: 34, h: 44, dy: -2, pivotY: 0.7, caseX: 0, btn: { x: 10, w: 14 }, hand: { x: 14.4, bottom: 13.2, w: 5.2, ay: 0.82 }, flame: { x: 21, y: 15, w: 17, ay: 0.9 } },
-      gap: 7, digitsGap: 8, color: "white",
+      gap: 12, digitsGap: 8, color: "white",
       tone: { size: 20, sw: 3, depth: 2 },
       /** a cell is the widest digit + this wide; a colon is this share of it */
       cellPad: 1, colonK: 0.5,

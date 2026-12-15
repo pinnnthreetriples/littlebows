@@ -578,7 +578,7 @@ export class WheelView {
         const tn = tau - LK.update.k46;
         const nn = tn < 0 ? 0 : tn < LK.update.k50 ? outBack(tn / LK.update.k49) : Math.exp(-LK.update.k48 * (tn - LK.update.k47));
         const pop = (tau < LK.update.k51 ? nn : 0) * NUM_POP + won;
-        P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? LK.update.k53 : -LK.update.k52) * nn, 1 + pop, 1 + pop);
+        P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? LK.update.k53 : -LK.update.k52) * nn + numberTurn(S.theta - i * g.step), 1 + pop, 1 + pop);
       }
       const p = this.prizes[i], f = this.fit[i];
       P.save();
@@ -794,6 +794,13 @@ function bakeCanvas(size: number, res: number, paint: (c: CanvasRenderingContext
   paint(c);
   return new Texture({ source: new CanvasSource({ resource: cv, resolution: res, autoGenerateMipmaps: true }) });
 }
+
+/** How far a sector's number turns back from its sector's own angle, so no number is ever upside down: the number
+ *  leans with its sector near the top, and comes upright towards the bottom (a smooth curve, no flip while spinning). */
+const numberTurn = (alpha: number): number => {
+  const a = Math.atan2(Math.sin(alpha), Math.cos(alpha));
+  return a * Math.cos(a / 2) ** 2 - a;
+};
 
 /** The gold number of a sector (old wheel/labels.js recipe): unit small, digits big, fitted to the sector's width. */
 function numberPiece(l: { main: string; unit: string; unitFirst: boolean }, g: Geo) {

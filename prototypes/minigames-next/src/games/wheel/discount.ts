@@ -156,7 +156,7 @@ export class DiscountRows {
 
   // ------------------------------------------------------------------ «СКОЛЬКО ВИДЕО?»
   private buildAsk(): void {
-    const q = label(tr("win.howMany"), "small", D.question.color, { family: "display", upper: true, track: D.question.track, align: "center", size: legibleSize(TY.small.size, this.stage) });
+    const q = label(tr("win.howMany"), "caption", D.question.color, { family: "display", upper: true, track: D.question.track, align: "center", size: legibleSize(TY.caption.size, this.stage) });
     q.position.set(CX, D.y.question);
     this.later.push(q);
   }

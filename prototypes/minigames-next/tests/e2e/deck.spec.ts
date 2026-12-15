@@ -8,9 +8,9 @@ const CARD = { x: 195, y: 425 };
 async function toDeck(page: Page, q = "high"): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, `q=${q}&keys=0&show=4&tele=1`);
-  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ СУНДУК"), null, { timeout: 30_000 });
   await page.waitForTimeout(1500);
-  const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ")!;
+  const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   // the chest falls, opens by itself when nobody taps, and deals; the deck takes the finger once the buttons are up
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*\d+$/.test(t.text)), null, { timeout: 30_000 });
@@ -166,7 +166,7 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
 
 // ---- the key nest (src/games/chest/nest.ts): the one place for the keys, at every window size ----
 interface Rect { x: number; y: number; w: number; h: number }
-interface DeckHook { left: number; sold: number; kept: number; keys: number; flying: number; nest: Rect }
+interface DeckHook { left: number; sold: number; kept: number; keys: number; flying: number; nest: Rect; buttons: { s: Rect; g: Rect } | null }
 interface SummaryHook { ribbon: Rect; note: Rect; medals: { name: string; ring: Rect; icon: Rect }[]; flying: number }
 const hook = <T,>(page: Page, name: string) => page.evaluate((n) => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook(n), name) as Promise<T | undefined>;
 /** boxes that overlap by more than a hair (a gold rim's soft edge) */
@@ -186,7 +186,7 @@ const tap = async (page: Page, re: RegExp) => {
 };
 const has = (page: Page, re: RegExp) => texts(page).then((all) => all.some((x) => re.test(x.text.replace(/\s+/g, " "))));
 /** the deck of `n` cards (room found, three or four cards come as a fan: no chest to wait for) at a window size */
-async function deckAt(page: Page, w: number, h: number, n: number, extra = "secret", openWord = "ОТКРЫТЬ"): Promise<void> {
+async function deckAt(page: Page, w: number, h: number, n: number, extra = "secret", openWord = "ОТКРЫТЬ СУНДУК"): Promise<void> {
   await page.setViewportSize({ width: w, height: h });
   await open(page, `q=high&keys=0&show=4&cards=${n}&${extra}`);
   await page.waitForFunction((o) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === o), openWord, { timeout: 30_000 });
@@ -282,8 +282,23 @@ test("before the room is found the nest holds a surprise: a star flies, the numb
   expect(await has(page, /^\?$/)).toBe(true);
 });
 
+// the two buttons (ПРОДАТЬ, ОСТАВИТЬ) stand whole inside the screen, apart from each other, on every window size
+// (on 320 × 480 their frames went over the edges)
+for (const [w, h] of SIZES)
+  test(`${w}×${h}: the deck's two buttons are wholly on the screen, one beside the other`, async ({ page }) => {
+    await deckAt(page, w, h, 3);
+    const b = (await hook<DeckHook>(page, "deck"))!.buttons!;
+    expect(b, "the buttons").toBeTruthy();
+    for (const k of ["s", "g"] as const) {
+      expect(b[k].x, `${k}: left edge`).toBeGreaterThanOrEqual(0);
+      expect(b[k].x + b[k].w, `${k}: right edge`).toBeLessThanOrEqual(w);
+      expect(b[k].y + b[k].h, `${k}: bottom edge`).toBeLessThanOrEqual(h);
+    }
+    expect(b.s.x + b.s.w, "the buttons do not overlap").toBeLessThanOrEqual(b.g.x + 1);
+  });
+
 // the nest's hint: plain words, at least 12 px at every window size, never squeezed, wholly inside the capsule (ru, de, ar)
-for (const [lang, word] of [["ru", "ОТКРЫТЬ"], ["de", "ÖFFNEN"], ["ar", "افتح"]] as const)
+for (const [lang, word] of [["ru", "ОТКРЫТЬ СУНДУК"], ["de", "TRUHE ÖFFNEN"], ["ar", "افتح الصندوق"]] as const)
   for (const [w, h] of SIZES)
     test(`${lang} ${w}×${h}: the nest's hint reads (12 px and up, not squeezed, inside its capsule)`, async ({ page }) => {
       await deckAt(page, w, h, 3, `secret&lang=${lang}`, word);

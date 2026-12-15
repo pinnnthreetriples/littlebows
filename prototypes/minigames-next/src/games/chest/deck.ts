@@ -110,7 +110,7 @@ export class Deck {
     this.nest.position.set(this.geo.cx, env.h - L.nest.bottom);
     this.nest.alpha = 0;
     this.pui.addChild(this.nest);
-    probeHook("deck", () => ({ left: this.order.length, sold: this.chosen.s, kept: this.chosen.g, keys: this.nest.count, flying: this.flying, nest: this.nest.frame }));
+    probeHook("deck", () => ({ left: this.order.length, sold: this.chosen.s, kept: this.chosen.g, keys: this.nest.count, flying: this.flying, nest: this.nest.frame, buttons: this.choice ? { s: rectOf(this.choice.s), g: rectOf(this.choice.g) } : null }));
     this.pui.once("destroyed", () => probeHook("deck", null));
   }
 
@@ -180,16 +180,18 @@ export class Deck {
   /** the two choice buttons: ПРОДАТЬ (violet, a key or a surprise) and ОСТАВИТЬ (blue, the video goes to the chat) */
   private buildButtons(): void {
     const C = L.choice, R = M.ready, y = this.env.h - C.bottom;
+    // on a screen narrower than the 390 phone both buttons shrink to stay inside the margins
+    const bw = Math.min(C.w, (this.env.w - C.side * 2 - C.gutter) / 2), dx = (bw + C.gutter) / 2;
     const sub = this.surprised ? tk("deck.surpriseYours", { n: Math.max(1, this.chosen.s) }) : tk(this.found ? "deck.plusKey" : "deck.surprise");
     this.choice = {
-      s: new LampButton(tk("deck.sell"), C.w, { choice: { glass: "violet", icon: this.found ? "nt_key" : "fx_star", iconSize: this.found ? "key" : "star", sub }, onTap: () => this.env.run(() => this.tapSide("s")) }),
-      g: new LampButton(tk("deck.keep"), C.w, { choice: { glass: "blue", icon: "ic_video", iconSize: "video", sub: tk("deck.toChat") }, onTap: () => this.env.run(() => this.tapSide("g")) }),
+      s: new LampButton(tk("deck.sell"), bw, { choice: { glass: "violet", icon: this.found ? "nt_key" : "fx_star", iconSize: this.found ? "key" : "star", sub }, onTap: () => this.env.run(() => this.tapSide("s")) }),
+      g: new LampButton(tk("deck.keep"), bw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video", sub: tk("deck.toChat") }, onTap: () => this.env.run(() => this.tapSide("g")) }),
     };
     // one row, one size of letters
     sameSize([this.choice.s.word, this.choice.g.word]);
     (["s", "g"] as const).forEach((k, i) => {
       const b = this.choice[k];
-      b.position.set(this.geo.cx + (k === "s" ? -C.dx : C.dx), y);
+      b.position.set(this.geo.cx + (k === "s" ? -dx : dx), y);
       this.buttons.addChild(b);
       gsap.fromTo(b, { y: y + R.buttonsRise, alpha: 0 }, { y, alpha: 1, duration: time.long1, ease: ease.pop, delay: i * R.gap });
     });
@@ -502,4 +504,10 @@ export class Deck {
   get kept(): number {
     return this.chosen.g;
   }
+}
+
+/** a part's box on the screen (the checks keep the buttons inside the screen) */
+function rectOf(c: Container): { x: number; y: number; w: number; h: number } {
+  const b = c.getBounds();
+  return { x: b.x, y: b.y, w: b.width, h: b.height };
 }
