@@ -264,6 +264,48 @@ function pokeFrame(h: { c: Container; hn: Sprite; cf: Sprite }, rings: Sprite[],
   });
 }
 
+/** The hub hint (the secret room, where the stone in the centre is the button): the hand pokes the hub, two rings ripple
+ *  from it. Drawn inside the wheel's root at its centre (one stage px = 1 / K0 wheel units); it comes after a quiet while
+ *  and goes at a touch, as the swipe hint does. */
+export class HubHint extends Container {
+  private hand = handParts(P.tap.hand, "nw_cuff");
+  private rings = [new Sprite(ringTex()), new Sprite(ringTex())];
+  private idle = new Idle();
+  constructor() {
+    super({ label: "hubHint" });
+    this.eventMode = "none";
+    this.visible = false;
+    this.alpha = 0;
+    const u = 1 / K0;
+    this.scale.set(u);
+    for (const r of this.rings) {
+      r.anchor.set(0.5);
+      r.blendMode = "add";
+      r.tint = palette.gold2;
+    }
+    this.addChild(...this.rings, this.hand.c);
+  }
+  /** a finger touched the screen: the hint goes and waits a while */
+  seen(t: number): void {
+    if (this.idle.seen(t)) this.fade(false);
+  }
+  /** every frame: `waiting` = the wheel is idle, untouched, the camera out */
+  update(t: number, waiting: boolean): void {
+    const w = this.idle.want(t, waiting);
+    if (w !== null) this.fade(w);
+    if (this.visible) pokeFrame(this.hand, this.rings, t);
+  }
+  private fade(on: boolean): void {
+    if (on) this.visible = true;
+    gsap.to(this, { alpha: on ? 1 : 0, duration: P.swipe.fade, overwrite: true, onComplete: () => {
+      if (!this.idle.shownNow) this.visible = false;
+    } });
+  }
+  dispose(): void {
+    gsap.killTweensOf(this);
+  }
+}
+
 /** The tap hint, in the 390-wide stage (the scene places it at stage 195, 400 and scales it with the stage). */
 export class TapHint extends Container {
   private word: Sticker;

@@ -1,7 +1,8 @@
 // THE SECRET ROOM: the night wheel (its own pictures, wheelLook.night; docs/ROOM-NIGHT.md) on its stand under the
 // night sky with the podium, clouds drifting over the floor, the «СЕКРЕТНАЯ КОМНАТА» title over the crown (owner
 // 2026-12-14). It is the game's wheel in the night's rim, hub, pointer and stand, and it plays exactly as the game does
-// (games/wheel/round.ts): press «КРУТИТЬ» in its centre or grab the rim and throw it (a hand shows how), the lamp says «УДАЧИ!», then ЖМИ! → ЕЩЁ! →
+// (games/wheel/round.ts): tap the sapphire in its centre (a hand shows it), press «КРУТИТЬ» under it or grab the rim and
+// throw it; the lamp says «УДАЧИ!», then ЖМИ! → ЕЩЁ! →
 // ДАВАЙ! while taps pump the turbo to its salute. One key = one spin; the prize is stars. It is reached through the door on the home (HomeDoor below): the door flies to the centre, its leaves open
 // and a passage of light carries the player in; the room starts under that light and lets it go.
 import gsap from "gsap";
@@ -24,9 +25,9 @@ import { portalLook } from "../design/parts/portal";
 import { backHome, roomSide, type DoorSpot } from "../fx/portal";
 import { Emitter, sparks } from "../fx/particles";
 import { capsule } from "../ui/pixi/frames";
+import { probeHook } from "../core/probe";
 import { ValueChip, rowRight } from "../ui/pixi/chip";
 import { legibleScale, pic, pressable } from "../ui/pixi/kit";
-import { smooth } from "../fx/curves";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { Ribbon } from "../ui/pixi/ribbon";
@@ -40,8 +41,8 @@ import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/w
 import { wheelLook } from "../design/parts/wheel";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
-import { Grab, SwipeHint, TapHint } from "../games/wheel/play";
-import { SpinDome } from "../games/wheel/dome";
+import { Grab, HubHint, TapHint } from "../games/wheel/play";
+import { LampButton } from "../ui/pixi/lampButton";
 import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
 import { toast } from "../ui/dom/toast";
@@ -76,10 +77,13 @@ class Room implements Scene {
   private turboTop = new Container({ label: "turboTop" });
   private grab!: Grab;
   private grabPad = new Container({ label: "grabPad" });
-  private swipeHint!: SwipeHint;
+  /** the hand that pokes the sapphire (the stone in the hub is the button) */
+  private hubHint!: HubHint;
   private tapHint = new TapHint();
-  /** «КРУТИТЬ» in the wheel's centre, as on the game's wheel (a newbie found the throw alone, without a button) */
-  private dome!: SpinDome;
+  /** «КРУТИТЬ» under the wheel, with its key badge (a newbie found the throw alone, without a button) */
+  private spinBtn!: LampButton;
+  /** a finger that came down on the hub: where, to tell a tap from a drag */
+  private hubDown: { x: number; y: number } | null = null;
   private spinCtl: Spin | null = null;
   private fx = new Emitter(true);
   private front = new Emitter(true);
@@ -109,9 +113,9 @@ class Room implements Scene {
     }
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
-    this.swipeHint = new SwipeHint(true, this.wheel.ro);
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
-    this.wheel.root.addChild(this.swipeHint);
+    this.hubHint = new HubHint();
+    this.wheel.root.addChild(this.hubHint);
     // the wallet: keys and stars
     const Hd = R.hud;
     // two chips that grow with their numbers (ui/pixi/chip.ts), ending where the stars chip of its design width ends
@@ -134,31 +138,52 @@ class Room implements Scene {
       can: () => !this.busy && !this.wheel.S.spinning && !this.win && this.wheel.S.z < playLook.swipe.zMax,
       at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: this.wheel.ro * this.wheel.root.scale.x, s: this.st.s }),
       onThrow: (v) => void this.spin(v),
-      onTouch: () => this.swipeHint.seen(performance.now() / 1000),
+      onTouch: () => undefined,
     });
     this.grabPad.on("pointerdown", (e) => {
-      // during the cruise a tap anywhere pumps the turbo (the prize is decided already); else a press on the wheel
-      // springs it (lighter when the finger does not take it), as in the game
+      this.hubHint.seen(performance.now() / 1000);
+      // during the cruise a tap anywhere pumps the turbo (the prize is decided already); a press on the sapphire springs
+      // the wheel and spins it when the finger lifts there; else a press on the wheel springs it (lighter when the
+      // finger does not take it), as in the game
       if (this.spinCtl?.tap()) this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
-      else if (this.grab.down(e.global.x, e.global.y)) {
+      else if (this.onHub(e.global.x, e.global.y)) {
+        this.wheel.press();
+        this.hubDown = { x: e.global.x, y: e.global.y };
+      } else if (this.grab.down(e.global.x, e.global.y)) {
         this.wheel.press();
         onCancel(e.pointerId, () => this.grab.cancel());
       } else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
     });
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
-    this.grabPad.on("pointerup", () => this.grab.up());
-    this.grabPad.on("pointerupoutside", () => this.grab.up());
-    // the title; the wheel is spun by «КРУТИТЬ» in its centre or a throw of the rim, as the game's wheel (the swipe hint
-    // shows how)
+    this.grabPad.on("pointerup", (e) => {
+      const d = this.hubDown;
+      this.hubDown = null;
+      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= R.hub.slop && this.onHub(e.global.x, e.global.y)) void this.spin();
+      this.grab.up();
+    });
+    this.grabPad.on("pointerupoutside", () => {
+      this.hubDown = null;
+      this.grab.up();
+    });
+    // the title; the wheel is spun by a tap on the sapphire in its centre, «КРУТИТЬ» under it or a throw of the rim
     const B = R.bottom;
     this.title = new Ribbon(tr("room.title"), B.ribbon.tone);
-    this.dome = new SpinDome(() => void this.spin(), true);
-    // a press springs the wheel; during the cruise it pumps the turbo, as a tap anywhere does
-    this.dome.on("pointerdown", (e) => {
-      if (this.spinCtl?.tap()) this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
-      else this.wheel.press();
-    });
-    this.ui.addChild(this.grabPad, this.dome, this.title, this.tapHint, this.backBtn, this.hud);
+    const SB = R.spinBtn, BG = SB.badge;
+    this.spinBtn = new LampButton(tr("wheel.spin"), SB.w, { violet: true, onTap: () => void this.spin() });
+    this.spinBtn.label = "roomSpin";
+    // one spin costs one key: a key and «×1» on the button's shoulder
+    const badge = new Container({ label: "cost" });
+    const plate = capsule(BG.w, BG.h);
+    plate.position.set(-BG.w / 2, -BG.h / 2);
+    const key = pic("nt_key", BG.key);
+    key.position.set(BG.keyX - BG.w / 2, 0);
+    const one = new Sticker({ text: "×1", style: "num", tone: { ...BG.num } });
+    one.position.set(BG.numX - BG.w / 2, 0);
+    badge.addChild(plate, key, one);
+    badge.position.set(BG.x, BG.y);
+    badge.eventMode = "none";
+    this.spinBtn.addChild(badge);
+    this.ui.addChild(this.grabPad, this.title, this.spinBtn, this.tapHint, this.backBtn, this.hud);
     this.turboTop.addChild(this.turbo.meter);
     this.turboTop.eventMode = "none";
     // the turbo's salute as in the game: its sun of rays and fireworks behind the wheel, the screen's edges under the UI
@@ -216,6 +241,8 @@ class Room implements Scene {
     this.title.position.set(W / 2 - (B.ribbon.w * rk) / 2, Math.max(this.st.y + B.titleY * s, top + B.titleMin) - B.ribbon.mid * rk);
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
     this.turbo.meter.scale.set(s);
+    this.spinBtn.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.spinBtn.y * s);
+    this.spinBtn.scale.set(legibleScale(s, this.spinBtn.word.style.size));
     this.tapHint.position.set(this.st.x + playLook.tap.x * s, this.st.y + playLook.tap.y * s);
     this.tapHint.scale.set(s);
     this.winLayer.position.set(this.st.x, this.st.y);
@@ -235,6 +262,12 @@ class Room implements Scene {
 
   enter(params?: unknown): void {
     this.stops.push(onFrame(this.frame));
+    // the checks: where the sapphire (its tap radius) and the button under the wheel are
+    probeHook("roomHub", () => {
+      const b = this.spinBtn.getBounds();
+      return { x: this.wheel.root.x, y: this.wheel.root.y, r: Math.max(R.hub.tap * this.st.s, R.hub.tapMin), btn: { x: b.x, y: b.y, w: b.width, h: b.height } };
+    });
+    this.stops.push(() => probeHook("roomHub", null));
     this.wheel.S.z = 0;
     // the portal (fx/portal.ts) borrows the wheel and the UI while the room is shown; coming in through it, the room
     // waits under its tunnel, which lets it in
@@ -275,13 +308,6 @@ class Room implements Scene {
     const shX = S.shake * SH.ampX * Math.sin(SH.freqX * t) * s, shY = S.shake * SH.ampY * Math.sin(SH.freqY * t + SH.phaseY) * s;
     this.wheel.root.position.set(W / 2 + shX, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s + shY);
     this.wheel.root.scale.set((out + (inK - out) * S.z) * (1 + C.tense * S.tense + S.punch) * this.arrive.k);
-    // the dome sits on the hub at the size the game's has on its wheel, and gives way as the camera comes in; its word
-    // never under legible.px
-    const DL = HL.life2;
-    this.dome.position.copyFrom(this.wheel.root.position);
-    this.dome.scale.set(legibleScale((out + (inK - out) * S.z) / K0, this.dome.word.style.size) * (1 - smooth(0, DL.domeFade, z)) * this.wheel.hubSpring * this.arrive.k);
-    this.dome.visible = z < DL.domeHideAt;
-    this.dome.update(t);
     // the light behind the wheel turns as the main wheel's; the shade grows with the tension
     this.burst.position.set(W / 2, this.wheel.root.y);
     this.burstRays[0].rotation = (t / HL.life2.rays1S) * Math.PI * 2;
@@ -298,12 +324,20 @@ class Room implements Scene {
     this.backBtn.renderable = !this.turbo.plaqueUp;
     const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
     this.title.update(t);
-    this.swipeHint.update(t, waiting);
+    this.hubHint.update(t, waiting);
+    // the sapphire swells while the wheel waits for a tap
+    this.wheel.hubPulse = waiting ? R.hub.pulse * (0.5 - 0.5 * Math.cos((t / R.hub.period) * Math.PI * 2)) : 0;
     this.tapHint.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
   };
+
+  /** (x, y) of the screen is on the sapphire in the hub (at least an 88 px target) */
+  private onHub(x: number, y: number): boolean {
+    const r = Math.max(R.hub.tapMin, R.hub.tap * this.st.s);
+    return this.wheel.S.z < playLook.swipe.zMax && Math.hypot(x - this.wheel.root.x, y - this.wheel.root.y) <= r;
+  }
 
   /** a press on the button or a throw of the rim (`flick`: its speed) */
   private async spin(flick = 0): Promise<void> {
@@ -322,8 +356,8 @@ class Room implements Scene {
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
       // the title, the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
-      gsap.to([this.backBtn, this.title, this.hud], { alpha: 0, ...Sp.ui });
-      this.backBtn.eventMode = "none";
+      gsap.to([this.backBtn, this.title, this.hud, this.spinBtn], { alpha: 0, ...Sp.ui });
+      this.backBtn.eventMode = this.spinBtn.eventMode = "none";
       const sp = startSpin(this.wheel, this.turbo, this.tapHint, this.fx, this.front, {
         hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y }),
         burst: () => ({ x: this.st.x + (R.stage.w / 2) * s, y: this.st.y + R.turboY * s }),
@@ -366,8 +400,8 @@ class Room implements Scene {
       }
     } finally {
       this.spinCtl = null;
-      gsap.to([this.backBtn, this.title, this.hud], { alpha: 1, ...Sp.ui });
-      this.backBtn.eventMode = "static";
+      gsap.to([this.backBtn, this.title, this.hud, this.spinBtn], { alpha: 1, ...Sp.ui });
+      this.backBtn.eventMode = this.spinBtn.eventMode = "static";
       this.sync();
       this.busy = false;
     }
@@ -383,8 +417,7 @@ class Room implements Scene {
   dispose(): void {
     for (const s of this.stops) s();
     this.stops = [];
-    this.swipeHint.dispose();
-    this.dome.dispose();
+    this.hubHint.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();

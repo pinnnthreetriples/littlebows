@@ -232,13 +232,6 @@ export const homeLook = {
     gloss: { w: 0.64, h: 0.3, y: -0.25, alpha: 0.55 }, glint: { size: 20, x: -0.2, y: -0.27, alpha: 0.9 },
     size: 104, wordSize: 16.5, wordSw: 3, wordDepth: 2, wordFit: 104, pulseS: 2.4, pulseAmp: 0.04,
     shinePeriod: 3.6, shineFrom: 0.55, shineTo: 0.85, shineX: 46, shineLen: 0.3,
-    /** the secret room's dome (owner 2026-12-15: «КРУТИТЬ» in the room wheel's centre too): the night hub's sun and ring at
-     *  the day's sizes, the green glass turned whole to sapphire (every hue by `turn`°, as the night turbo's repaint),
-     *  the word in the night's letters */
-    night: {
-      sun: { art: "nw_hub_sun", size: 148 }, ring: { art: "nw_hub_ring", size: 122 },
-      glass: { from: 180, soft: 0, turn: 95, saturate: 0.9, brightness: 0.9 }, word: "btnNight",
-    },
   },
   /** the two wallet capsules (tries, stars) in the game: sizes and their swing */
   walletCap: {

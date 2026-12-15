@@ -1,10 +1,8 @@
 // The green dome in the wheel's centre with «КРУТИТЬ» (old .go) in the hub's own gold sun and beaded ring: it breathes,
-// a gloss lies on its glass, a light band crosses it now and then, its word shines; a press spins. Shared by the home's
-// game mode and the secret room (old index.html, both sets); the room's (`night`) wears the night hub's sun and ring, its
-// glass turned sapphire and its word in the night's letters (owner 2026-12-15: a newbie found no way to spin there).
+// a gloss lies on its glass, a light band crosses it now and then, its word shines; a press spins. Shared by the home's game mode and the secret room (old index.html, both sets).
 import { Container, Sprite } from "pixi.js";
 import { homeLook } from "../../design/parts/home";
-import { glow, repaint, sheen as sheenTex } from "../../fx/textures";
+import { glow, sheen as sheenTex } from "../../fx/textures";
 import { lerp } from "../../fx/curves";
 import { t as tr } from "../../services/i18n";
 import { pic, pressable } from "../../ui/pixi/kit";
@@ -18,12 +16,11 @@ export class SpinDome extends Container {
   private glass: Sprite;
   private band = new Sprite(sheenTex());
   private loop: ReturnType<typeof shine>;
-  constructor(onTap: () => void, night = false) {
+  constructor(onTap: () => void) {
     super({ label: "dome" });
-    const A = H.domeAnim, N = A.night;
-    const sun = night ? pic(N.sun.art, N.sun.size) : pic(A.sun.art, A.sun.size), ring = night ? pic(N.ring.art, N.ring.size) : pic(A.ring.art, A.ring.size);
+    const A = H.domeAnim;
+    const sun = pic(A.sun.art, A.sun.size), ring = pic(A.ring.art, A.ring.size);
     this.glass = pic("rd_green", A.size);
-    if (night) this.glass.texture = repaint("rd_green", N.glass);
     const gloss = new Sprite(glow());
     gloss.anchor.set(0.5);
     gloss.blendMode = "add";
@@ -38,7 +35,7 @@ export class SpinDome extends Container {
     this.band.anchor.set(0.5);
     this.band.blendMode = "add";
     this.band.alpha = 0;
-    this.word = new Sticker({ text: tr("wheel.spin"), style: night ? N.word : "btnGreen", tone: { size: A.wordSize, sw: A.wordSw, depth: A.wordDepth }, fit: A.wordFit, letters: true, hot: true });
+    this.word = new Sticker({ text: tr("wheel.spin"), style: "btnGreen", tone: { size: A.wordSize, sw: A.wordSw, depth: A.wordDepth }, fit: A.wordFit, letters: true, hot: true });
     this.addChild(sun, ring, this.glass, gloss, glint, this.band, this.word);
     this.loop = shine(this.word, { ...H.shine.dome });
     pressable(this, onTap, { hit: { ...H.dome.hit } });
