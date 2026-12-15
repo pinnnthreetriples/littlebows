@@ -79,6 +79,44 @@ async def test_on_the_play_button_opens_the_new_game(
     assert _web_apps(client) == [("🎮 Играть", f"{URL}/next/")]
 
 
+async def test_with_the_wheel_off_the_play_button_keeps_the_old_game(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    """The new Mini App is the wheel only: another enabled game is played in the old one."""
+    await _only_wheel(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set("new_games_enabled", "1")
+        for game in await uow.games.games():
+            game.enabled = game.kind != "wheel"
+        await uow.commit()
+    await client.say("/start")
+    await client.tap("🍀 Зона удачи")
+    assert _web_apps(client) == [("🎮 Играть", URL)]
+
+
+async def test_a_player_keeps_the_old_game_while_the_switch_is_off(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _only_wheel(sessionmaker)
+    async with sessionmaker() as session:
+        assert not await Uow(session).settings.get_bool("new_games_enabled")
+    await client.say("/start")
+    await client.tap("🍀 Зона удачи")
+    assert _web_apps(client) == [("🎮 Играть", URL)]
+
+
+async def test_without_an_address_the_owner_has_no_new_game_button(
+    admin: Chatter, config: Settings, sessionmaker: async_sessionmaker
+) -> None:
+    config.webapp_url = ""
+    await _only_wheel(sessionmaker)
+    await admin.say("/admin")
+    await admin.press("🍀 Зона удачи")
+    assert "🎮 Открыть новую игру (проверка)" not in admin.buttons()
+    assert _web_apps(admin) == []
+
+
 async def test_the_owner_opens_the_new_game_while_it_is_off(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:

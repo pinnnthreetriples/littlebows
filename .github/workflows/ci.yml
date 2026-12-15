@@ -52,18 +52,19 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 24
+          # the exact Node the committed build was made with: the comparison below is byte for byte
+          node-version-file: prototypes/minigames-next/.nvmrc
       - run: npm ci --no-audit --no-fund
       - run: node tools/build-assets.mjs
       - run: npm run build:bot
       - run: npx vitest run
-      # The code, the page, the manifest and the fonts must be byte for byte the same. The atlas
-      # packer orders pictures of equal size differently on Windows and Linux, so an atlas (.webp
-      # and its .webp.json) is compared by its name only.
+      # Every file byte for byte, the atlases too (tools/build-assets.mjs packs them the same on
+      # Windows and Linux): a picture changed without a rebuild turns this red. The .br/.gz copies
+      # are unpacked and compared with their file instead (zlib may pack differently elsewhere).
       - name: The bot serves this build (rebuild with `npm run build:bot` and copy dist-bot/)
         run: |
-          diff <(cd dist-bot && find . -type f | sort) <(cd ../../src/shop_bot/webapp/next && find . -type f | sort)
-          diff -r -x '*.webp' -x '*.webp.json' dist-bot ../../src/shop_bot/webapp/next
+          diff -r -x '*.br' -x '*.gz' dist-bot ../../src/shop_bot/webapp/next
+          node tools/compress.mjs --check ../../src/shop_bot/webapp/next
 
   # The free plan cannot protect main, so a direct push is caught here instead: main turns red.
   via-pull-request:

@@ -2,13 +2,17 @@
 // 1. each source picture (art/: the PNG master where one exists, else the WebP/JPG) is scaled to 2× its `max` CSS size
 //    (never up) into raw-assets/<bundle>{m}/… (atlas parts under <bundle>{tps}/);
 // 2. AssetPack packs atlases (2048 max), makes the @2x and @1x resolutions, WebP, cache-busted names and the manifest.
-// The source pictures are only read.
+// The source pictures are only read. The result is the same file for file on Windows and Linux (CI compares the bot's
+// copy byte for byte): AssetPack's file lists are sorted (tools/glob-hook.mjs).
 import fs from "node:fs";
+import { register } from "node:module";
 import path from "node:path";
 import sharp from "sharp";
-import { AssetPack } from "@assetpack/core";
-import { pixiPipes } from "@assetpack/core/pixi";
 import { art, SOURCE_DIR } from "../src/design/art.ts";
+
+register("./glob-hook.mjs", import.meta.url);
+const { AssetPack } = await import("@assetpack/core");
+const { pixiPipes } = await import("@assetpack/core/pixi");
 
 const root = path.resolve(import.meta.dirname, "..");
 const raw = path.join(root, "raw-assets");

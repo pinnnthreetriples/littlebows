@@ -34,7 +34,8 @@ async def games(ctx: Ctx) -> Rendered:
             hide=frozenset({TRIES_BUTTON, WHEEL_BUTTON}),
             admin=ctx.edit_mode,
         )
-    if await new_game.is_open(ctx.uow, False):  # admins open it from «🍀 Зона удачи» until then
+    # admins open it from «🍀 Зона удачи» until the owner turns it on for everyone
+    if await new_game.is_open(ctx.uow, False) and await new_game.wheel_on(ctx.uow):
         url = new_game.url(url)
     return await compose(
         ctx.uow,

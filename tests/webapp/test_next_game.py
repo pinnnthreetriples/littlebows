@@ -50,6 +50,19 @@ async def test_the_pictures_and_fonts_have_their_types(web: TestClient) -> None:
         assert response.headers["Content-Type"] == kind
 
 
+async def test_the_scripts_go_out_packed_when_the_phone_accepts_it(web: TestClient) -> None:
+    root = next_game.NEXT / "assets"
+    main = next(root.glob("main-*.js")).name
+    url = f"/next/v/{next_game.VERSION}/assets/{main}"
+    for accepted, encoding in (("br, gzip", "br"), ("gzip", "gzip")):
+        response = await web.get(url, headers={"Accept-Encoding": accepted}, auto_decompress=False)
+        assert response.headers["Content-Encoding"] == encoding
+        assert response.headers["Vary"] == "Accept-Encoding"
+    plain = await web.get(url, headers={"Accept-Encoding": "identity"})
+    assert "Content-Encoding" not in plain.headers
+    assert await plain.read() == (root / main).read_bytes()
+
+
 async def test_nothing_outside_the_build_and_no_old_version(web: TestClient) -> None:
     home = f"/next/v/{next_game.VERSION}/"
     for path in (
@@ -62,12 +75,31 @@ async def test_nothing_outside_the_build_and_no_old_version(web: TestClient) -> 
         assert response.headers["Cache-Control"] != "public, max-age=31536000, immutable"
 
 
+async def test_a_page_of_an_earlier_deploy_gets_the_files_the_new_build_still_has(
+    web: TestClient,
+) -> None:
+    """A page opened before a deploy loads its scenes later from its own (old) version."""
+    root = next_game.NEXT / "assets"
+    name = next(p for p in root.glob("*.js")).name
+    old = "/next/v/000000000000/assets/"
+    response = await web.get(old + name, allow_redirects=False)
+    assert response.status == 302
+    assert response.headers["Location"] == f"/next/v/{next_game.VERSION}/assets/{name}"
+    assert response.headers["Cache-Control"] == "no-store"
+    for path in (old + "missing.js", old + "..%2F..%2Fnext_game.py"):
+        response = await web.get(path, allow_redirects=False)
+        assert response.status == 404, path
+        assert response.headers["Cache-Control"] == "no-store"
+
+
 def test_the_committed_build_is_the_bots_one() -> None:
-    """`npm run build:bot`: no demo in it, and none of the tool pages (lab, fx)."""
+    """`npm run build:bot`: no demo in it (neither the demo world nor the editor's demo module),
+    and none of the tool pages (lab, fx)."""
     files = {p.relative_to(next_game.NEXT).as_posix() for p in next_game.NEXT.rglob("*")}
     assert "index.html" in files
     assert not any(name.endswith((".html",)) and name != "index.html" for name in files)
+    assert not [name for name in files if name.startswith("assets/demo-")]
     scripts = "".join(
         p.read_text(encoding="utf-8") for p in (next_game.NEXT / "assets").glob("*.js")
     )
-    assert "lbDemo" not in scripts
+    assert "demoCall" not in scripts

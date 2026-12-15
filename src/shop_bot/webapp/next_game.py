@@ -6,7 +6,11 @@ always talks to /api/ with Telegram's initData.
 
 /next/ is a small page that moves to /next/v/<version>/index.html, keeping the query and Telegram's
 #tgWebAppData. Every file under /next/v/<version>/ is kept for a year: a deploy that changes any of
-them changes the version, so no browser or Cloudflare cache hands out an old one."""
+them changes the version, so no browser or Cloudflare cache hands out an old one.
+
+A page opened before a deploy still loads its scenes' files later from its own version: such a file
+that the new build has too (Vite names files by their content) is sent on to the current version
+(a 302, never cached); one the new build lacks is a 404, and the game then reloads through /next/."""
 
 import hashlib
 import json
@@ -53,12 +57,23 @@ async def page(_request: web.Request) -> web.Response:
     return _html((NEXT / "index.html").read_text(encoding="utf-8"))
 
 
-async def asset(request: web.Request) -> web.FileResponse:
+def _file(name: str) -> Path:
     root = (NEXT / "assets").resolve()
-    path = (root / request.match_info["name"]).resolve()
+    path = (root / name).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise web.HTTPNotFound
-    return file_response(path)
+    return path
+
+
+async def asset(request: web.Request) -> web.FileResponse:
+    return file_response(_file(request.match_info["name"]))
+
+
+async def old_asset(request: web.Request) -> web.Response:
+    """A file asked by a page of an earlier deploy (see the module's doc)."""
+    name = request.match_info["name"]
+    _file(name)
+    raise web.HTTPFound(f"{HOME}assets/{name}")
 
 
 def add_routes(app: web.Application) -> None:
@@ -67,3 +82,4 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get("/next/", entry)
     app.router.add_get(f"{HOME}index.html", page)
     app.router.add_get(f"{HOME}assets/{{name:.+}}", asset)
+    app.router.add_get("/next/v/{version}/assets/{name:.+}", old_asset)

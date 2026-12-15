@@ -18,3 +18,10 @@ def url(webapp_url: str) -> str:
 
 async def is_open(uow: Uow, is_admin: bool) -> bool:
     return is_admin or await uow.settings.get_bool(SWITCH)
+
+
+async def wheel_on(uow: Uow) -> bool:
+    """The new Mini App is the wheel only: while the wheel itself is off, «🎮 Играть» keeps opening
+    the old one (where the other games are)."""
+    wheel = await uow.games.game_by_kind("wheel")
+    return wheel is not None and wheel.enabled

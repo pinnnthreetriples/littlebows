@@ -22,6 +22,8 @@ NO_STORE = ("/api/", "/owner/", "/auth/", "/w/api/")
 # "/proto/" is the test stand's new Mini App: every deploy puts it into a folder named by its commit.
 # "/next/v/<version>/" is the new games Mini App (next_game.py), named by its files.
 LONG_CACHE = ("/vendor/", "/fonts/", "/v/", "/w/v/", "/proto/", "/next/v/")
+# Files with .br/.gz copies beside them (prototypes/minigames-next/tools/compress.mjs).
+PACKED = "/next/v/"
 # An emoji's picture (custom or animated) never changes and is the same for everyone.
 LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.
@@ -107,6 +109,9 @@ async def add_headers(request: web.Request, response: web.StreamResponse) -> Non
         # Only a file kept for a year: a 404 so marked would stay in Cloudflare after a deploy.
         found = response.status in (200, 304)
         cache = "public, max-age=31536000, immutable" if found else "no-store"
+        if request.path.startswith(PACKED):
+            # the games' files go out packed when the phone accepts it (their .br/.gz copies)
+            response.headers["Vary"] = "Accept-Encoding"
     else:
         cache = "no-cache"
     response.headers["Cache-Control"] = cache
