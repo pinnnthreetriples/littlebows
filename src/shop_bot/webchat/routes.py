@@ -215,6 +215,8 @@ async def play(request: web.Request) -> web.Response:
         _token(request), discord_login.WEB, request[WHO].id, seconds, version=access.version
     )
     page = url.split("#", 1)[0]
+    if page.startswith(f"{base}/next/"):  # the new game knows only Telegram's sign-in: the old one
+        page = f"{base}/"
     return web.json_response({"url": f"{page}#{discord_login.SESSION_FRAGMENT}={games}"})
 
 

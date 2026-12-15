@@ -131,6 +131,9 @@ async def test_games_open_signed_in_only_on_the_shop_site(
     headers = await _signed_in(site, sessionmaker)
     resp = await site.post("/w/api/play", headers=headers, json={"url": f"{SITE}/?p=wheel"})
     assert (await resp.json())["url"].startswith(f"{SITE}/?p=wheel#dc=")
+    # the new game takes only Telegram's sign-in: the site's chat opens the old one signed in
+    resp = await site.post("/w/api/play", headers=headers, json={"url": f"{SITE}/next/"})
+    assert (await resp.json())["url"].startswith(f"{SITE}/#dc=")
     elsewhere = {"url": "https://games.test.evil.com/"}
     assert (await site.post("/w/api/play", headers=headers, json=elsewhere)).status == 400
 
