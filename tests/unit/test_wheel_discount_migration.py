@@ -76,6 +76,7 @@ async def test_a_seeded_base_keeps_every_prize_and_setting_and_gets_the_screen(
     assert _rows(db, PRIZES) == prizes  # the owner's wheel as it was: no sector added or reweighed
     assert _rows(db, "SELECT * FROM settings ORDER BY 1") == settings
     assert _rows(db, "SELECT DISTINCT discount_pct FROM game_prizes") == [(0,)]
+    await asyncio.to_thread(_migrate, _url(db), "head")  # y2wording renames its title
     spec = seed_data.SCREENS["game_discount"]
     wanted = [
         (spec["title"], spec["text"], button["text"], button["action"])

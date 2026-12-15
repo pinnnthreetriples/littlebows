@@ -19,6 +19,7 @@ The body of `state` (the contract of GET /api/state):
     The new game's fields, only while it is open to the player (new_game.is_open; the old Mini App
     gets exactly the fields above it always had):
     keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
+    name: the player's first name as the bot has it ("" when there is none)
     room: prizes[]: id, stars (the star wheel's sectors in order, room.py; the owner edits them)
     spin_price: what a play costs in game stars (the try's price in Telegram Stars)
     topup: packs[] (the stars that can be bought, wallet.py; the owner's setting)"""
@@ -37,13 +38,14 @@ from shop_bot.services.games.deck import cards_json
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.play import PlayResult, result_of
 from shop_bot.services.games.pool import Pool, kind_of, pool_of, sector_groups
-from shop_bot.services.games.prize import label_of, prize_label, prize_name
+from shop_bot.services.games.prize import label_of, prize_label, prize_name, prize_value_stars
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.streak import days_of
 from shop_bot.services.games.tries import terms_of
 from shop_bot.services.games.wallet import PACKS_KEY, packs_of
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_starter import capacity
 
@@ -140,6 +142,7 @@ async def _new_game_json(
 ) -> dict[str, Any]:
     """The state's fields of the new game (the room, the star wallet)."""
     return {
+        "name": shown_name(user.first_name) if user else "",
         "keys": user.game_keys if user else 0,
         "stars": user.game_stars if user else 0,
         "won_total": await uow.wallet.won_total(user_id),
@@ -218,8 +221,9 @@ async def play_json(
     uow: Uow, result: PlayResult, now: datetime | None = None, new_game: bool = False
 ) -> dict[str, Any]:
     """The API body of a play; the same for the play itself and for every replay of it. Only while
-    the new game is open to the player (`new_game`) it adds `sector` and `stars_balance`, and a
-    deck still waiting for the player's choice (`now` is UTC) adds `held` and its `cards`."""
+    the new game is open to the player (`new_game`) it adds `sector`, `stars_balance` and
+    `price_stars`, and a deck still waiting for the player's choice (`now` is UTC) adds `held`
+    and its `cards`."""
     play = await uow.games.play_by_id(result.play_id)
     if play is None:
         raise LookupError(f"play {result.play_id} is gone")
@@ -249,6 +253,8 @@ async def play_json(
         return body
     body["sector"] = await _sector_of(uow, play)  # the new wheel stops here; null: not a wheel
     body["stars_balance"] = user.game_stars if user else 0
+    # price_cents in Stars, as the bot sells videos; 0: Stars do not pay, the page shows dollars
+    body["price_stars"] = await prize_value_stars(uow, play.user_id, result.videos)
     if waiting(play, now or utc_now()):
         body["held"], body["cards"] = True, await cards_json(uow, play)
     return body

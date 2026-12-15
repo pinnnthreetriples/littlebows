@@ -1,7 +1,7 @@
 {
   "screens": {
     "main": "Wähle unten im Menü einen Bereich.",
-    "welcome": "Hier ist ein geschlossenes Archiv privater Videos. Im Roulette kannst du ein Video gratis gewinnen – dein erster Versuch gehört schon dir.",
+    "welcome": "Hier ist ein geschlossenes Archiv privater Videos. Am Glücksrad kannst du ein Video gratis gewinnen – dein erster Versuch gehört schon dir.",
     "games": "🎰 Probiere dein Glück\n\nGlücksrad, Würfel und Minesweeper. In jedem Spiel gibt es einen kostenlosen Versuch, die Preise sind Videos aus dem Archiv.",
     "videos": "Wählen Sie, welches Video Sie möchten.",
     "videos_regular": "🎬 Videos kaufen\n\nIn unserem Archiv sind über 5000 einzigartige Videos.\n\nDiesen Monat gekauft: {bought}\nVerfügbar: {stock}\nLieferung: sofort nach erfolgreicher Zahlung\n\nWählen Sie die Anzahl:",
@@ -31,10 +31,10 @@
     "premium_owned": "✅ Sie haben dieses Video bereits: Es befindet sich in «Mein Archiv».",
     "premium_undelivered": "Die Zahlung ist eingegangen, aber das Video konnte nicht gesendet werden. Wenden Sie sich an den Support: Wir liefern das Video nach oder erstatten Ihnen das Geld.",
     "premium_duplicate": "Sie haben dieses Video bereits: Es befindet sich in «Mein Archiv». Die zweite Zahlung wird erstattet, bitte wenden Sie sich an den Support.",
-    "newbie_offer": "24 Stunden lang gilt 50 % Rabatt auf deinen ersten Videokauf.",
-    "ping_no_luck": "ich schenke dir 50 % Rabatt auf deinen ersten Videokauf. Er gilt 24 Stunden.",
+    "newbie_offer": "24 Stunden lang gilt 50 % Rabatt auf einen Kauf normaler Videos.",
+    "ping_no_luck": "ich schenke dir 50 % Rabatt auf einen Kauf normaler Videos. Er gilt 24 Stunden.",
     "ping_free_try": "ein Gratisversuch wartet auf dich 🎁",
-    "ping_luck_discount": "ich schenke dir 50 % Rabatt auf deinen ersten Videokauf. Er gilt 24 Stunden.",
+    "ping_luck_discount": "ich schenke dir 50 % Rabatt auf einen Kauf normaler Videos. Er gilt 24 Stunden.",
     "ping_left_try": "du hast noch einen Versuch 🎯",
     "ping_burns": "der 50 %-Rabatt verfällt in 3 Stunden ⏳",
     "game_discount": "Gilt 24 Stunden für beliebig viele normale Videos.\n\n💡 Der Rabatt gilt für einen ganzen Kauf. Bei 1 Video sparst du {one}, bei {count} Videos schon {many}. Nimm {count} oder mehr!",
@@ -42,7 +42,8 @@
     "web_moved": "✅ Dein Konto von der Website wurde zu Telegram übertragen: Käufe, Versuche und Preise sind jetzt hier.\n\nUm im Browser weiterzumachen, öffne die Webversion mit der Schaltfläche unten – der Link funktioniert nur einmal.",
     "web_not_moved": "Dieses Website-Konto kann nicht übertragen werden: Zu deinem Telegram wurden bereits zwei Website-Konten übertragen.\n\nMach hier in Telegram weiter: Käufe, Spiele und Archiv funktionieren genauso.",
     "web_video": "🎬 Ihr Video ist fertig!\n\nSie können es in Telegram ansehen: Tippen Sie auf die Schaltfläche unten, das Video wartet bereits im Bot auf Sie.\n\nDer Bot öffnet sich nicht? Schreiben Sie dem Manager, er schickt Ihnen das Video persönlich.",
-    "stars_bought": "✅ Die Sterne wurden deinem Spielguthaben gutgeschrieben!"
+    "stars_bought": "✅ Die Sterne wurden deinem Spielguthaben gutgeschrieben!",
+    "game_prize": "🎁 Dein Gewinn!"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Zurück",
@@ -317,6 +318,7 @@
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "Die Summe der Gewichte muss größer als 0 sein, sonst kommt nichts heraus.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Preis einer Drehung: eine ganze Zahl Sterne von 1 bis {max}.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Sternpakete: 1 bis {count} ganze Zahlen von 1 bis {max}, aufsteigend.",
-    "Игровой счёт не найден.": "Das Spielkonto wurde nicht gefunden."
+    "Игровой счёт не найден.": "Das Spielkonto wurde nicht gefunden.",
+    "Твои видео:": "Deine Videos:"
   }
 }

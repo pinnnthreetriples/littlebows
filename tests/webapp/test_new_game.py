@@ -59,8 +59,8 @@ async def test_on_a_player_passes(web: TestClient, sessionmaker: async_sessionma
     assert response.status == 200
 
 
-NEW_STATE = {"keys", "stars", "won_total", "room", "spin_price", "topup"}
-NEW_PLAY = {"sector", "stars_balance"}
+NEW_STATE = {"name", "keys", "stars", "won_total", "room", "spin_price", "topup"}
+NEW_PLAY = {"sector", "stars_balance", "price_stars"}
 
 
 async def _seen(web: TestClient, maker: async_sessionmaker, user_id: int) -> tuple[dict, dict]:

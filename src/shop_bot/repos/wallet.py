@@ -6,8 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.room import RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
 
-HISTORY_PAGE = 30
-
 
 class WalletRepo:
     """The player's keys and stars of the secret room. Every change of the star balance goes
@@ -88,16 +86,12 @@ class WalletRepo:
             await self.session.delete(row)
         await self.session.flush()
 
-    async def history(self, user_id: int, before: int | None) -> tuple[list[StarMove], int | None]:
-        """A page of the player's moves, newest first, and the cursor of the next page."""
+    async def history(self, user_id: int, before: int | None, limit: int) -> list[StarMove]:
+        """The player's moves older than the move `before` (None: all of them), newest first."""
         stmt = select(StarMove).where(StarMove.user_id == user_id)
         if before is not None:
             stmt = stmt.where(StarMove.id < before)
-        rows = list(
-            await self.session.scalars(stmt.order_by(StarMove.id.desc()).limit(HISTORY_PAGE + 1))
-        )
-        page = rows[:HISTORY_PAGE]
-        return page, (page[-1].id if len(rows) > HISTORY_PAGE else None)
+        return list(await self.session.scalars(stmt.order_by(StarMove.id.desc()).limit(limit)))
 
     async def won_total(self, user_id: int) -> int:
         stmt = select(func.coalesce(func.sum(StarMove.amount), 0)).where(

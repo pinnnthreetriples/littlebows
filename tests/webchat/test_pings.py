@@ -18,7 +18,7 @@ from tests.unit.pings_fakes import clock as clock
 from tests.webchat.conftest import WEB_USER, Web
 
 GUEST = GUEST_MIN + 7
-PING = "Аня, дарю тебе личную скидку 50% на первую покупку видео. Она действует сутки."
+PING = "Аня, дарю тебе личную скидку 50% на одну покупку обычных видео. Она действует сутки."
 
 
 def _shop_bot(web: Web) -> Bot:
