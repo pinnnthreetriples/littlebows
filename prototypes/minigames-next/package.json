@@ -11,7 +11,8 @@
     "test": "vitest run",
     "preview": "vite preview --host 127.0.0.1 --port 5181",
     "e2e": "playwright test budget memory chest-memory long matrix nav deck hints portal shots crisp same-look ribbon",
-    "check": "vitest run tests/unit/design-guard.test.ts"
+    "check": "vitest run tests/unit/design-guard.test.ts",
+    "e2e:bot": "playwright test -c playwright.bot.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/cairo": "5.3.1",

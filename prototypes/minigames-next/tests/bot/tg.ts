@@ -1,0 +1,243 @@
+// The world around the bot build in the tests: a fake Telegram.WebApp (installed before the page's own scripts),
+// the server's answers (page.route; the bodies copy what src/shop_bot/services/games/view.py and webapp/api*.py
+// really return, tests/webapp/test_next_game_contract.py keeps the shapes honest), and small helpers to watch what
+// the page asks and shows. The contract: the side-session note "bot-build-contract.md" (C6).
+import { expect, type Page, type Request, type Route } from "@playwright/test";
+import type { TextReport } from "../e2e/helpers";
+
+export type InvoiceOutcome = "paid" | "pending" | "failed" | "cancelled";
+export interface TgOptions {
+  /** Telegram client version (Telegram.WebApp.version) */
+  version?: string;
+  /** what openInvoice reports; null = the client has no openInvoice at all */
+  invoice?: InvoiceOutcome | null;
+  /** how old initData's auth_date is, in seconds */
+  authAge?: number;
+}
+
+/** The query and hash the page is opened with: every move to /next/ or the old app must keep both. */
+export const QUERY = "?tgWebAppStartParam=bottest";
+export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
+export const INVOICE_URL = "https://t.me/$bottest-invoice";
+
+/** Runs in the page before any of its scripts. Serialised by Playwright: no outer names. */
+function fakeTelegram(o: { version: string; invoice: string | null; authDate: number }): void {
+  const w = window as unknown as Record<string, unknown>;
+  const calls: unknown[][] = [];
+  w.__tgCalls = calls;
+  (globalThis as Record<string, unknown>).__lbProbe = true;
+  const rec = (name: string, ...a: unknown[]) => void calls.push([name, ...a]);
+  const fn = (name: string) => (...a: unknown[]) => rec(name, ...a);
+  const cmp = (a: string, b: string) => {
+    const x = a.split(".").map(Number), y = b.split(".").map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+    return 0;
+  };
+  const webApp: Record<string, unknown> = {
+    initData: `query_id=AA&user=%7B%22id%22%3A1%7D&auth_date=${o.authDate}&hash=x`,
+    initDataUnsafe: { user: { id: 1, first_name: "Test", language_code: "ru" }, auth_date: o.authDate },
+    version: o.version,
+    platform: "android",
+    colorScheme: "dark",
+    viewportHeight: innerHeight,
+    viewportStableHeight: innerHeight,
+    isExpanded: true,
+    safeAreaInset: { top: 0, bottom: 0, left: 0, right: 0 },
+    contentSafeAreaInset: { top: 0, bottom: 0, left: 0, right: 0 },
+    isVersionAtLeast: (v: string) => cmp(o.version, v) >= 0,
+    ready: () => {
+      rec("ready");
+      // when it came: after the game was drawn (a canvas in #app), not as the very first thing
+      w.__tgReadyAt = { canvas: !!document.querySelector("#app canvas"), call: calls.length };
+    },
+    expand: fn("expand"),
+    setHeaderColor: fn("setHeaderColor"),
+    setBackgroundColor: fn("setBackgroundColor"),
+    setBottomBarColor: fn("setBottomBarColor"),
+    disableVerticalSwipes: fn("disableVerticalSwipes"),
+    enableClosingConfirmation: fn("enableClosingConfirmation"),
+    onEvent: fn("onEvent"),
+    offEvent: fn("offEvent"),
+    openTelegramLink: fn("openTelegramLink"),
+    openLink: fn("openLink"),
+    close: fn("close"),
+    BackButton: { show: fn("BackButton.show"), hide: fn("BackButton.hide"), onClick: fn("BackButton.onClick"), offClick: fn("BackButton.offClick") },
+    HapticFeedback: { impactOccurred: fn("impactOccurred"), notificationOccurred: fn("notificationOccurred"), selectionChanged: fn("selectionChanged") },
+  };
+  if (o.invoice !== null) {
+    webApp.openInvoice = (url: string, cb?: (s: string) => void) => {
+      rec("openInvoice", url);
+      setTimeout(() => cb?.(o.invoice as string), 300);
+    };
+  }
+  w.Telegram = { WebApp: webApp };
+  // what the page shows in its toast ([role=status]) and what the CSP refused
+  const toasts: string[] = [];
+  w.__toasts = toasts;
+  const csp: string[] = [];
+  w.__csp = csp;
+  addEventListener("securitypolicyviolation", (e) => csp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  new MutationObserver(() => {
+    const t = document.querySelector("[role=status]")?.textContent ?? "";
+    if (t && toasts[toasts.length - 1] !== t) toasts.push(t);
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+}
+
+/** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
+export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
+  const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
+  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate });
+  // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
+  await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+}
+
+// ---- the server's answers ----
+const sector = (index: number, videos: number, rarity: number, chance: number) => ({
+  index, videos, tries: 0, discount: 0, name: `${videos} видео`, price_cents: videos * 100, chance, rarity, prize_ids: [index + 1],
+});
+const WEIGHTS = [30, 20, 15, 10, 8, 6, 4, 2];
+const SECTORS = WEIGHTS.map((w, i) => sector(i, i + 1, Math.floor(i / 2), w / 95));
+const TIER = { id: 1, level: 1, title: "Обычный", prizes: SECTORS.map(({ index, prize_ids: _ids, ...p }) => ({ id: index + 1, ...p })), sectors: SECTORS };
+const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [TIER] });
+
+/** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
+ * wheel, the top-up packs; not the owner. */
+export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty" } = {}) {
+  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), game(3, "mines", "Сапёр")];
+  games[0].free_available = over.free ?? true;
+  if (over.wheel === "none") games.shift();
+  if (over.wheel === "empty") games[0].tiers = [];
+  return {
+    games,
+    tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }], methods: ["stars"] },
+    keys: over.keys ?? 1,
+    stars: over.stars ?? 30,
+    won_total: 0,
+    room: { prizes: [100, 0, 5, 20, 2, 30, 10, 50].map((stars, i) => ({ id: i + 1, stars })) },
+    spin_price: 25,
+    topup: { packs: [50, 100, 250, 500] },
+    reminder: { on: true, enabled: true },
+    recent_wins: [],
+    offer: null,
+    admin: false,
+    lang: "ru",
+    ui: {},
+  };
+}
+
+/** POST /api/play (a wheel play with the deck): 3 videos on sector 2, held for the deck's choice. */
+export function playBody(over: Record<string, unknown> = {}) {
+  return {
+    play_id: 41, prize_id: 3, order_id: 17, game_id: 1, tier_id: 1, videos: 3, won_tries: 0, discount: 0,
+    product_name: "3 видео", price_cents: 300, free: true, tries: 2, rarity: 1, params: { segment: 2 }, sector: 2,
+    streak_bonus: 0, streak_days: 0, stars_balance: 30, held: true,
+    cards: [{ id: 1, name: "Видео №1" }, { id: 2, name: "Видео №2" }, { id: 3, name: "Видео №3" }], offer: null,
+    ...over,
+  };
+}
+
+/** POST /api/room/spin: the key paid sector 6 (10 stars). */
+export const roomSpinBody = { spin_id: 1, prize_id: 7, index: 6, stars: 10, keys: 0, stars_balance: 40 };
+/** What middleware.api_guard answers to a bad or missing initData. */
+export const UNAUTHORIZED = { error: "unauthorized", message: "Откройте игры из бота." };
+/** The cooldown of services/throttle.py (a Notice: HTTP 400, error "notice"). */
+export const TOO_OFTEN = { error: "notice", message: "Слишком часто. Подождите пару секунд и нажмите ещё раз." };
+
+export const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+/** The usual server (the owner's switch on): state, no last play, an empty history, plays, the room. A test overrides
+ * one endpoint by routing it again AFTER this (Playwright asks the newest route first). */
+export async function mockServer(page: Page, state: ReturnType<typeof stateBody> = stateBody()): Promise<void> {
+  await page.route("**/api/state", (r) => json(r, state));
+  await page.route("**/api/plays/last", (r) => json(r, null));
+  await page.route("**/api/wallet/history**", (r) => json(r, { items: [], next: null }));
+  await page.route("**/api/play", (r) => json(r, playBody()));
+  await page.route("**/api/play/shown", (r) => json(r, { ok: true }));
+  await page.route("**/api/room/spin", (r) => json(r, roomSpinBody));
+  await page.route("**/api/admin/**", (r) => json(r, { error: "forbidden", message: "Это доступно только администраторам." }, 403));
+}
+
+// ---- watching the page ----
+export interface Hit { path: string; method: string; body: Record<string, unknown> | null; at: number }
+/** Every request the page makes, in order (the API's with their JSON bodies). */
+export function watch(page: Page): { all: Request[]; api: Hit[]; count(path: string): number; of(path: string): Hit[] } {
+  const all: Request[] = [];
+  const api: Hit[] = [];
+  page.on("request", (r) => {
+    all.push(r);
+    const u = new URL(r.url());
+    if (!u.pathname.startsWith("/api/")) return;
+    let body: Record<string, unknown> | null = null;
+    try {
+      body = r.postDataJSON() as Record<string, unknown> | null;
+    } catch {
+      body = null;
+    }
+    api.push({ path: u.pathname, method: r.method(), body, at: Date.now() });
+  });
+  return { all, api, count: (p) => api.filter((h) => h.path === p).length, of: (p) => api.filter((h) => h.path === p) };
+}
+
+/** Errors of the page: thrown ones and console errors (failed loads are counted by the tests themselves). */
+export function errors(page: Page): string[] {
+  const out: string[] = [];
+  page.on("pageerror", (e) => out.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && out.push(m.text()));
+  return out;
+}
+
+/** Opens the game the way the bot's button does (/next/ + query + Telegram's hash). */
+export async function openGame(page: Page): Promise<void> {
+  await page.goto(`next/${QUERY}${HASH}`);
+}
+
+export const isReady = (page: Page) => page.evaluate(() => document.documentElement.classList.contains("ready"));
+export const downShown = (page: Page) => page.locator(".dm-down").first();
+export const tgCalls = (page: Page) => page.evaluate(() => (window as unknown as { __tgCalls: unknown[][] }).__tgCalls);
+export const toasts = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts);
+
+/** Waits for the home: html.ready, then the texts stop moving. */
+export async function home(page: Page): Promise<void> {
+  await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
+  await settle(page);
+}
+
+/** The game's texts on the canvas (the probe: the bot build has it only with __lbProbe set before the load). */
+export const texts = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { texts(): TextReport[] } }).__probe.texts());
+
+export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
+  const look = async () => JSON.stringify((await texts(page)).map((t) => [t.text, Math.round(t.x), Math.round(t.y)]));
+  const end = Date.now() + max;
+  let last = await look();
+  while (Date.now() < end) {
+    await page.waitForTimeout(gap);
+    const now = await look();
+    if (now === last) return;
+    last = now;
+  }
+}
+
+/** Taps the middle of the first canvas text matching `re` (the canvas has no DOM to click). */
+export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise<void> {
+  let hit: TextReport | undefined;
+  await expect.poll(async () => {
+    hit = (await texts(page)).find((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off);
+    return !!hit;
+  }, { timeout, message: `a text ${re} on the stage` }).toBe(true);
+  await page.mouse.click(hit!.x + hit!.w / 2, hit!.y + hit!.h / 2);
+}
+
+/** From the home into the wheel game, then taps on its spin button until the page asks for a play (`asked`): the
+ * button takes taps only once the game's entrance has ended, which takes longer on a software-drawn browser. */
+export async function spinOnce(page: Page, asked: () => boolean): Promise<void> {
+  await tapText(page, /КОЛЕСО УДАЧИ/);
+  // the home's own «КРУТИТЬ» goes with the home: wait for the game's
+  await expect.poll(async () => (await texts(page)).some((t) => /КОЛЕСО УДАЧИ/.test(t.text)), { timeout: 15_000 }).toBe(false);
+  for (let i = 0; i < 8 && !asked(); i++) {
+    await settle(page);
+    const button = (await texts(page)).find((t) => t.text === "КРУТИТЬ");
+    if (button) await page.mouse.click(button.x + button.w / 2, button.y + button.h / 2);
+    await expect.poll(asked, { timeout: 2_000 }).toBe(true).catch(() => undefined);
+  }
+  expect(asked(), "the spin button asked the server for a play").toBe(true);
+}

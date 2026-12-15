@@ -1,0 +1,102 @@
+// The bot build's start (contract C6, rows "Normal start", "/api/state network failure", "No wheel / empty wheel",
+// "HTTP 404 … the owner's switch is off", "Start check of the switch", "HTTP 401 or initData auth_date older than 24 h").
+import { test, expect } from "@playwright/test";
+import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
+
+const NET_CHECK = /Проверьте интернет/;
+
+test("normal start: ready after the home is drawn, only our server asked, no errors, nothing refused by the CSP", async ({ page }) => {
+  const errs = errors(page);
+  const w = watch(page);
+  const failed: string[] = [];
+  page.on("response", (r) => r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`));
+  page.on("requestfailed", (r) => failed.push(`failed ${r.url()}`));
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  // soft: every broken promise of the start is reported, not only the first
+  const calls = await tgCalls(page);
+  expect.soft(calls.map((c) => c[0])).toContain("ready");
+  const at = await page.evaluate(() => (window as unknown as { __tgReadyAt?: { canvas: boolean; call: number } }).__tgReadyAt);
+  // Telegram's ready() comes once the game is up, not as the first thing the page does
+  expect.soft(at?.canvas, "a canvas was in #app when ready() was called").toBe(true);
+  expect.soft(at?.call, "ready() was not the first Telegram call").toBeGreaterThan(1);
+  const origin = new URL(page.url()).origin;
+  const away = w.all.map((r) => r.url()).filter((u) => !u.startsWith(origin) && !u.startsWith("data:") && !u.startsWith("blob:") && u !== "https://telegram.org/js/telegram-web-app.js");
+  expect.soft(away, "requests off the bot's own site").toEqual([]);
+  expect.soft(w.all.map((r) => new URL(r.url()).pathname).filter((p) => /demo/i.test(p)), "the demo is not in the bot build").toEqual([]);
+  expect.soft(w.count("/api/state")).toBe(1);
+  expect.soft(errs).toEqual([]);
+  expect.soft(failed).toEqual([]);
+  expect.soft(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+});
+
+test("/api/state unreachable: «no connection» screen, then it recovers by itself when the server answers", async ({ page }) => {
+  let down = true;
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/state", (r) => (down ? r.abort("internetdisconnected") : json(r, stateBody())));
+  await openGame(page);
+  await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+  await expect(downShown(page)).toContainText(NET_CHECK);
+  down = false;
+  // the screen retries every 5 s by itself
+  await expect.poll(() => isReady(page), { timeout: 15_000 }).toBe(true);
+  await expect(page.locator(".dm-down")).toHaveCount(0);
+});
+
+for (const wheel of ["none", "empty"] as const) {
+  test(`no wheel to play (${wheel}): «nothing to win» screen, no automatic retry, the button still retries`, async ({ page }) => {
+    const w = watch(page);
+    await installTelegram(page);
+    await mockServer(page, stateBody({ wheel }));
+    await openGame(page);
+    await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+    await expect(downShown(page)).not.toContainText(NET_CHECK);
+    const asked = w.count("/api/state");
+    // measures that nothing happens: a fixed wait on purpose (the old screen retried every 5 s)
+    await page.waitForTimeout(7_000);
+    expect(w.count("/api/state"), "no retry timer for an empty wheel").toBe(asked);
+    await downShown(page).locator("button").first().click();
+    await expect.poll(() => w.count("/api/state"), { timeout: 5_000 }).toBe(asked + 1);
+  });
+}
+
+test("404 from /api/wallet/history at start (the owner's switch is off): off to the old app, query and hash kept", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/wallet/history**", (r) => r.fulfill({ status: 404, contentType: "text/plain", body: "404: Not Found" }));
+  await openGame(page);
+  await page.waitForURL((u) => u.pathname === "/", { timeout: 15_000 });
+  await expect(page).toHaveTitle("OLD APP");
+  const u = new URL(page.url());
+  expect([u.search, u.hash]).toEqual([QUERY, HASH]);
+  expect(w.count("/api/wallet/history")).toBeGreaterThanOrEqual(1);
+});
+
+test("401 from the server: «reopen from the bot» screen, no retry loop", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page);
+  for (const p of ["**/api/state", "**/api/plays/last", "**/api/wallet/history**"]) await page.route(p, (r) => json(r, UNAUTHORIZED, 401));
+  await openGame(page);
+  await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+  await expect(downShown(page)).toContainText(/бот/i);
+  await expect(downShown(page)).not.toContainText(NET_CHECK);
+  const asked = w.count("/api/state");
+  // measures that nothing happens: a fixed wait on purpose
+  await page.waitForTimeout(7_000);
+  expect(w.count("/api/state"), "no retry loop after 401").toBe(asked);
+  expect(new URL(page.url()).pathname).not.toBe("/");
+});
+
+test("initData older than 24 h: «reopen from the bot» screen even when the server would answer", async ({ page }) => {
+  await installTelegram(page, { authAge: 25 * 3600 });
+  await mockServer(page);
+  await openGame(page);
+  await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+  await expect(downShown(page)).toContainText(/бот/i);
+  expect(await isReady(page)).toBe(false);
+});
