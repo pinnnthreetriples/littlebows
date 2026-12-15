@@ -6,6 +6,7 @@
 import "pixi.js/unsafe-eval";
 import { installCss, loadFonts } from "./design/css";
 import { hex, role } from "./design/tokens";
+import { shellLook } from "./design/parts/shell";
 import { boot as tgBoot, initData, ready as tgReady, userLanguage } from "./core/telegram";
 import { initViewport, setRtl } from "./core/viewport";
 import { initialQuality, settings, startAdaptive } from "./core/quality";
@@ -18,7 +19,7 @@ import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, setFatalHandler } from "./services/api";
 import { initDataStale } from "./services/retry";
 import { load, serverLang } from "./services/game";
-import { fatal, lostPiece, untilUp } from "./ui/dom/down";
+import { bootDone, bootSlow, bootStep, fatal, lostPiece, untilUp } from "./ui/dom/down";
 import { homeScene } from "./scenes/home";
 import { profileScene } from "./screens/profile";
 import { roomScene } from "./scenes/room";
@@ -29,26 +30,34 @@ const LATIN_CYRILLIC = "АаЯяAaZz0123456789";
 
 async function main(): Promise<void> {
   installCss();
+  const slow = setTimeout(() => {
+    tgReady();
+    bootSlow();
+  }, shellLook.down.slowStartMs);
   // a lazy piece of the page that the server no longer has (a deploy since the page opened): start over through /next/
   addEventListener("vite:preloadError", (e) => lostPiece((e as Event & { payload?: unknown }).payload));
   // the owner's switch turned off (404), or the sign-in gone (401): the game says so and stops
   setFatalHandler((kind) => fatal(kind));
   tgBoot(hex(role.pageBg));
+  bootStep("lang");
   const params = new URLSearchParams(location.search);
   await setLang(pickLang(params.get("lang") ?? userLanguage()));
   // Telegram's sign-in older than the server takes (24 h, e.g. a tab kept open): only the bot can give a new one
   if (!DEMO && initDataStale(initData(), Date.now())) return fatal("auth");
   // the server is asked at once, while the pictures and fonts load
   const loaded = untilUp(load);
+  bootStep("gl");
   initViewport();
   setRtl(isRtl());
   const q = initialQuality();
   // never finer than the screen: on a 1× screen pieces drawn at 2× were squeezed back down, and their letters smeared
   setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
   await Promise.all([loadFonts(isRtl() ? undefined : LATIN_CYRILLIC), createApp(document.getElementById("app")!)]);
+  bootStep("pics");
   if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
   await initAssets();
   await Promise.all([acquire("core", "app"), acquire("wheel", "app"), acquire("home", "home"), loaded]);
+  bootStep("home");
   // the player's language in the bot wins over Telegram's (an explicit ?lang still wins over both)
   const theirs = serverLang();
   if (theirs && !params.has("lang") && pickLang(theirs) !== currentLang()) {
@@ -67,7 +76,9 @@ async function main(): Promise<void> {
   // the hooks of the checks: in the bot's build only for its own tests (they set the flag before the page loads)
   if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) installProbe();
   document.documentElement.classList.add("ready");
-  // Telegram's loader gives way only now: the player never sees an empty page
+  // Telegram's loader gives way now (or after shellLook.down.slowStartMs, to «Загрузка…»): the player never sees an empty page
+  clearTimeout(slow);
+  bootDone();
   tgReady();
   performance.mark("lb-ready");
 }
