@@ -1,18 +1,23 @@
 // The home's discount plate in the bot build: it shows the player's own discount from /api/state (its percent, its
-// time, «НА ЛЮБОЕ ВИДЕО» only for regular videos), none without one, and the one a play won once the player is home.
+// time, «НА ОДНУ ПОКУПКУ ОБЫЧНЫХ ВИДЕО» only for regular videos, in two lines when one would squeeze it), none without one, and the one a play won once the player is home.
 import { test, expect, type Page } from "@playwright/test";
 import { home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, texts, watch } from "./tg";
 
 /** a discount won in a game, as services/game_discount_offer.py sends it to the new game */
 const won = (percent: number, left = 3600) => ({ percent, left, scope: "video", won: true, options: [], tip: null, videos_url: "" });
-const plate = async (page: Page) => (await texts(page)).filter((t) => /СКИДКА|ЛЮБОЕ ВИДЕО/.test(t.text) && !t.off).map((t) => t.text);
+/** the plate's title, then its line of what it is for (one or two lines on the screen, read as one) */
+const plate = async (page: Page) => {
+  const all = (await texts(page)).filter((t) => /СКИДКА|НА ОДНУ|ПОКУПК|ОБЫЧНЫХ ВИДЕО/.test(t.text) && !t.off).map((t) => t.text);
+  return all.length > 1 ? [all[0], all.slice(1).join(" ")] : all;
+};
+const SUB = "НА ОДНУ ПОКУПКУ ОБЫЧНЫХ ВИДЕО";
 
-test("the plate shows the server's discount: -25 % for any video, its own time", async ({ page }) => {
+test("the plate shows the server's discount: -25 % on one purchase of regular videos, its own time", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page, stateBody({ offer: won(25, 3725) }));
   await openGame(page);
   await home(page);
-  expect(await plate(page)).toEqual(["СКИДКА -25%", "НА ЛЮБОЕ ВИДЕО"]);
+  expect(await plate(page)).toEqual(["СКИДКА -25%", SUB]);
   // the clock counts down from what the server said (1:02:05), not from a day
   const clock = (await texts(page)).find((t) => /^\d\d:\d\d:\d\d$/.test(t.text) && t.text.startsWith("01:0"));
   expect(clock, "the plate's clock near 01:02:05").toBeTruthy();
@@ -50,5 +55,5 @@ test("a discount won on the wheel shows on the plate once the player is back hom
   }
   await expect.poll(depth).toBe(1);
   await home(page);
-  expect(await plate(page)).toEqual(["СКИДКА -30%", "НА ЛЮБОЕ ВИДЕО"]);
+  expect(await plate(page)).toEqual(["СКИДКА -30%", SUB]);
 });

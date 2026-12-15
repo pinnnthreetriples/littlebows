@@ -62,7 +62,18 @@ export function initData(): string {
 
 export const inTelegram = (): boolean => !!initData();
 export const userLanguage = (): string | undefined => tg?.initDataUnsafe?.user?.language_code;
-export const user = () => tg?.initDataUnsafe?.user;
+type TgUser = NonNullable<NonNullable<WebApp["initDataUnsafe"]>["user"]>;
+/** The player as Telegram signed him in: its parsed copy, else the `user` of the sign-in string itself (a page that
+ *  got it only in the address). */
+export const user = (): TgUser | undefined => tg?.initDataUnsafe?.user ?? signedUser();
+function signedUser(): TgUser | undefined {
+  try {
+    const u = new URLSearchParams(initData()).get("user");
+    return u ? (JSON.parse(u) as TgUser) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function boot(bg: string): void {
   if (!tg) return;

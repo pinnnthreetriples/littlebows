@@ -92,6 +92,21 @@ export const band = () => make("band", T.band.w, T.band.h, (c) => {
   c.fillRect(0, 0, w, h);
 });
 
+/** A band `w` wide that fades in from both ends (alpha 0 for `inset`, then up to 1 over `len`): the ticker's soft edges,
+ *  as a mask read by its alpha. One per width. */
+export const edgeFade = (w: number, h: number, inset: number, len: number) => make(`edgeFade:${w}:${h}`, w, h, (c) => {
+  const g = c.createLinearGradient(0, 0, w, 0);
+  const a = Math.min(0.5, inset / w), b = Math.min(0.5, (inset + len) / w);
+  g.addColorStop(0, rgba("white", 0));
+  g.addColorStop(a, rgba("white", 0));
+  g.addColorStop(b, rgba("white", 1));
+  g.addColorStop(1 - b, rgba("white", 1));
+  g.addColorStop(1 - a, rgba("white", 0));
+  g.addColorStop(1, rgba("white", 0));
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+});
+
 /** The rotating light beams of the idle wheel: a thin wedge, bright in the middle, faded at the hub and the rim. */
 export const beam = () => make("beam", T.beam.w, T.beam.h, (c) => {
   const { w, h } = T.beam;
@@ -215,10 +230,11 @@ export const swipeTrail = () => make("swipeTrail", T.swipeTrail.w, T.swipeTrail.
 export const white = () => Texture.WHITE;
 
 /** A picture with its red lacquer repainted in the night's tone (turboLook.night.repaint): red pixels are turned round
- *  the colour wheel, gold and the rest stay. Baked once per picture. */
+ *  the colour wheel, gold and the rest stay. Baked once per picture and recipe. */
 const repainted = new Map<string, Texture>();
 export function repaint(name: ArtName, R: { from: number; soft: number; turn: number; saturate: number; brightness: number } = turboLook.night.repaint): Texture {
-  const had = repainted.get(name);
+  const key = `${name}:${R.from}:${R.soft}:${R.turn}:${R.saturate}:${R.brightness}`;
+  const had = repainted.get(key);
   if (had) return had;
   const g = tex(name), r = g.source.resolution;
   const w = Math.round(g.frame.width * r), h = Math.round(g.frame.height * r);
@@ -249,6 +265,6 @@ export function repaint(name: ArtName, R: { from: number; soft: number; turn: nu
   }
   c.putImageData(img, 0, 0);
   const made = new Texture({ source: new CanvasSource({ resource: cv, resolution: r }) });
-  repainted.set(name, made);
+  repainted.set(key, made);
   return made;
 }
