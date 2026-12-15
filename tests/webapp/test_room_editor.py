@@ -90,6 +90,18 @@ async def test_a_save_answers_the_wheel_and_the_players_see_it(
     assert state["topup"] == {"packs": [10, 60, 2500]}
 
 
+async def test_a_save_without_a_price_leaves_the_live_price_alone(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:  # changed meanwhile in the main editor
+        await Uow(session).settings.set("game_try_price_stars", "33")
+        await session.commit()
+    wheel_only = {k: v for k, v in _body().items() if k != "spin_price"}
+    saved = await (await _put(web, wheel_only)).json()
+    assert saved["spin_price"] == 33 and saved["packs"] == [10, 60, 2500]
+    assert (await (await _put(web, _body(price=40))).json())["spin_price"] == 40
+
+
 async def test_a_spin_draws_from_the_edited_wheel_and_old_spins_keep_their_stars(
     web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:

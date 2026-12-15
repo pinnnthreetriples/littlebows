@@ -316,6 +316,7 @@
     "Вес сектора — целое число от 0 до {max}.": "Peso de um setor: um número inteiro de 0 a {max}.",
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "A soma dos pesos deve ser maior que 0, senão nada sai.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Preço do giro: um número inteiro de estrelas de 1 a {max}.",
-    "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Pacotes de estrelas: de 1 a {count} números inteiros de 1 a {max}, em ordem crescente."
+    "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Pacotes de estrelas: de 1 a {count} números inteiros de 1 a {max}, em ordem crescente.",
+    "Игровой счёт не найден.": "A conta de jogo não foi encontrada."
   }
 }

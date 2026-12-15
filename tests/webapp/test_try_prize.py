@@ -13,7 +13,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
-from tests.webapp.conftest import PLAYER, auth, make_room, open_game
+from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.test_admin import _error, _fill_archive, _pool, _send
 
 
@@ -102,10 +102,7 @@ async def test_a_prize_never_gives_videos_and_a_try_at_once(web: TestClient) -> 
     assert (await _pool(web))["prizes"] == game["prizes"]  # nothing changed
 
 
-async def test_the_owner_sets_how_many_tries_a_prize_gives(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    await make_room(sessionmaker)  # 100 tries is a new kind of prize: it needs a sector
+async def test_the_owner_sets_how_many_tries_a_prize_gives(web: TestClient) -> None:
     path = "/api/admin/prizes"
     added = (await _send(web, "POST", path, {"videos": 0, "tries": 3, "weight": 10}))["pool"]
     three = added["prizes"][-1]

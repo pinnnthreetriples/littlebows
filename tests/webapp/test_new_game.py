@@ -57,3 +57,46 @@ async def test_on_a_player_passes(web: TestClient, sessionmaker: async_sessionma
         await uow.commit()
     response = await _call(web, "GET", "/api/wallet/history", None, PLAYER)
     assert response.status == 200
+
+
+NEW_STATE = {"keys", "stars", "won_total", "room", "spin_price", "topup"}
+NEW_PLAY = {"sector", "stars_balance"}
+
+
+async def _seen(web: TestClient, maker: async_sessionmaker, user_id: int) -> tuple[dict, dict]:
+    """The state, and a play answered as it is made and as /api/plays/last repeats it."""
+    game_id, tier_id = await open_game(maker, tries=1)
+    state = await (await web.get("/api/state", headers=auth(user_id))).json()
+    played = await (await play(web, game_id, tier_id, user_id=user_id)).json()
+    last = await (await web.get("/api/plays/last", headers=auth(user_id))).json()
+    assert set(played) == set(last)
+    return state, played
+
+
+def _tiers(state: dict) -> list[dict]:
+    return [tier for game in state["games"] for tier in game["tiers"]]
+
+
+async def test_off_a_player_gets_the_old_state_and_play(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    state, played = await _seen(web, sessionmaker, PLAYER)
+    assert not NEW_STATE & set(state) and not NEW_PLAY & set(played)
+    assert all(set(tier) == {"id", "level", "title", "prizes"} for tier in _tiers(state))
+
+
+async def test_off_an_admin_gets_the_new_fields(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    state, played = await _seen(web, sessionmaker, ADMIN)
+    assert NEW_STATE <= set(state) and NEW_PLAY <= set(played)
+    assert all("sectors" in tier for tier in _tiers(state))
+
+
+@pytest.mark.usefixtures("new_game_on")
+async def test_on_a_player_gets_the_new_fields(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    state, played = await _seen(web, sessionmaker, PLAYER)
+    assert NEW_STATE <= set(state) and NEW_PLAY <= set(played)
+    assert all("sectors" in tier for tier in _tiers(state))

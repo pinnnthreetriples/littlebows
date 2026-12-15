@@ -212,7 +212,7 @@ function roomCall(method, b) {
   if (!Array.isArray(b.sectors) || b.sectors.length < LIMITS.sectors_min || b.sectors.length > LIMITS.sectors_max) throw bad('У колеса комнаты от 4 до 12 секторов.');
   const sectors = b.sectors.map(x => [range(x.stars, 0, LIMITS.stars_max, 'Звёзды сектора'), range(x.weight, 0, LIMITS.weight_max, 'Вес сектора')]);
   if (!sectors.some(([, w]) => w > 0)) throw bad('Сумма весов должна быть больше 0, иначе ничего не выпадет.');
-  const price = range(b.spin_price, 1, LIMITS.price_max, 'Цена прокрута');
+  const price = b.spin_price === undefined ? M.stars : range(b.spin_price, 1, LIMITS.price_max, 'Цена прокрута');
   const packs = Array.isArray(b.packs) ? b.packs : [];
   if (!packs.length || packs.length > LIMITS.packs_max || packs.some((n, i) => !Number.isInteger(n) || n < 1 || n > LIMITS.pack_max || (i && n <= packs[i - 1]))) {
     throw bad(`Пакеты звёзд: от 1 до ${LIMITS.packs_max} целых чисел от 1 до ${LIMITS.pack_max}, по возрастанию.`);

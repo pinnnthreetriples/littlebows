@@ -16,8 +16,13 @@ def url(webapp_url: str) -> str:
     return webapp_url.rstrip("/") + "/next/"
 
 
+def opened(is_admin: bool, switch: str) -> bool:
+    """`is_open` with the switch's setting already read (view.state reads it with the others)."""
+    return is_admin or switch == "1"
+
+
 async def is_open(uow: Uow, is_admin: bool) -> bool:
-    return is_admin or await uow.settings.get_bool(SWITCH)
+    return opened(is_admin, await uow.settings.get(SWITCH))
 
 
 async def wheel_on(uow: Uow) -> bool:

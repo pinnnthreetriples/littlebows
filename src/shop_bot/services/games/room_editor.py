@@ -7,8 +7,10 @@ stars a player can buy.
 
 The spin price is the setting `game_try_price_stars`: one play costs that many game stars and a
 bought try that many Telegram Stars (tries.py), so the main editor's «Цена в ⭐ Stars» is the same
-number. The packs are `game_star_packs` (wallet.py). A save checks everything before it writes
-anything; the request's unit of work commits it.
+number. A save writes it only when it brings one (the owner changed it here) that differs from the
+one stored, so saving the wheel never puts back a price changed meanwhile in the main editor. The
+packs are `game_star_packs` (wallet.py). A save checks everything before it writes anything; the
+request's unit of work commits it.
 
 The body of `room_wheel_json` (and of the save's answer):
 
@@ -113,11 +115,12 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
 
 
 async def save_room_wheel(
-    uow: Uow, sectors: list[tuple[int, int]], price: int, pack_list: list[int]
+    uow: Uow, sectors: list[tuple[int, int]], price: int | None, pack_list: list[int]
 ) -> None:
     """Writes checked values (check_*): the sectors in order (ids 1..N: rows past N go, missing
-    ones come), the price and the packs."""
+    ones come), the price when it is given and changed, and the packs."""
     await uow.wallet.set_sectors(sectors)
-    await uow.settings.set(PRICE_KEY, str(price))
+    if price is not None and price != await uow.settings.get_int(PRICE_KEY):
+        await uow.settings.set(PRICE_KEY, str(price))
     await uow.settings.set(PACKS_KEY, ",".join(map(str, pack_list)))
     await uow.flush()

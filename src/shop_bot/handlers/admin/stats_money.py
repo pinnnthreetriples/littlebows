@@ -32,9 +32,29 @@ from shop_bot.repos.stats import Money
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 SECTION = "st_cash"
-SIGNS = {"video": "🎬", "full_access": "💎", "game_tries": "🍀", "premium": "💎"}
-KINDS = {"a": None, "v": "video", "f": "full_access", "t": "game_tries", "p": "premium"}
-TABS = {"a": "Все", "v": "🎬 Видео", "f": "💎 Доступ", "t": "🍀 Попытки", "p": "💎 Премиум"}
+SIGNS = {
+    "video": "🎬",
+    "full_access": "💎",
+    "game_tries": "🍀",
+    "premium": "💎",
+    "game_stars": "🌟",
+}
+KINDS = {
+    "a": None,
+    "v": "video",
+    "f": "full_access",
+    "t": "game_tries",
+    "p": "premium",
+    "s": "game_stars",
+}
+TABS = {
+    "a": "Все",
+    "v": "🎬 Видео",
+    "f": "💎 Доступ",
+    "t": "🍀 Попытки",
+    "p": "💎 Премиум",
+    "s": "🌟 Звёзды игр",
+}
 
 
 def pay_line(row: PayRow, tz: ZoneInfo) -> str:

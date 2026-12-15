@@ -23,6 +23,7 @@ from shop_bot.services.screens import compose
 KEY = "game_stars"
 PACKS_KEY = "game_star_packs"  # the owner's packs: "50,100,250,500" (room_editor.py)
 BAD_PACK = mark("Выберите пакет звёзд из списка.")
+NO_WALLET = mark("Игровой счёт не найден.")
 
 
 def packs_of(value: str) -> list[int]:
@@ -56,8 +57,10 @@ async def quote(uow: Uow, count: int) -> Payable:
 
 
 async def deliver(uow: Uow, invoice: Invoice) -> None:
-    """Credits the bought stars; no order is made."""
-    await uow.wallet.change(invoice.user_id, invoice.item, "topup", invoice.id)
+    """Credits the bought stars; no order is made. With no player to credit nothing is written
+    and a Notice keeps the invoice "paid": the owner is told (services/fulfil.py)."""
+    if await uow.wallet.change(invoice.user_id, invoice.item, "topup", invoice.id) is None:
+        raise Notice(t(NO_WALLET))
 
 
 async def bought_screen(uow: Uow, _bot: Bot, invoice: Invoice, admin: bool = False) -> Rendered:

@@ -8,7 +8,7 @@ The body of `state` (the contract of GET /api/state):
              then videos is 0), discount (the percent off regular videos it gives; 0: none), name (owner's own name in the player's language, else «Пусто» /
              «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»), price_cents (0 for a try), chance (0..1), rarity (0..3)
              (the drawable prizes; params.segment of a play is an index in this list),
-             sectors[]: index, videos, tries, discount, name, price_cents, chance, rarity,
+             sectors[] (new game only): index, videos, tries, discount, name, price_cents, chance, rarity,
              prize_ids (the new wheel of up to pool.WHEEL_SECTORS sectors: the prizes that give the
              same are one sector, its chance their sum; every prize of the tier is in one, an
              undrawable one with chance 0; name and rarity are the first prize's; a play's
@@ -16,6 +16,8 @@ The body of `state` (the contract of GET /api/state):
     tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name
+    The new game's fields, only while it is open to the player (new_game.is_open; the old Mini App
+    gets exactly the fields above it always had):
     keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
     room: prizes[]: id, stars (the star wheel's sectors in order, room.py; the owner edits them)
     spin_price: what a play costs in game stars (the try's price in Telegram Stars)
@@ -26,8 +28,10 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games import new_game as switch
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.deck import cards_json
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
@@ -58,6 +62,7 @@ SETTINGS = (
     "game_try_price_stars",
     "luck_reminder_enabled",
     PACKS_KEY,
+    switch.SWITCH,
 )
 
 
@@ -70,6 +75,7 @@ class _Day:
     resets_in: int
     stock: int
     video_cents: int
+    new_game: bool  # the new game is open to the player: its fields are added
 
 
 def _prize_json(prize: GamePrize, pool: Pool, video_cents: int, chance: float) -> dict[str, Any]:
@@ -84,13 +90,16 @@ def _prize_json(prize: GamePrize, pool: Pool, video_cents: int, chance: float) -
     }
 
 
-def _tier_json(tier: GameTier, pool: Pool, video_cents: int) -> dict[str, Any]:
+def _tier_json(tier: GameTier, pool: Pool, video_cents: int, new_game: bool) -> dict[str, Any]:
     total = sum(max(p.weight, 0) for p in pool.drawable)
     chances = {p.id: max(p.weight, 0) / total if total else 0.0 for p in pool.drawable}
     prizes = [
         {"id": p.id, **_prize_json(p, pool, video_cents, chances[p.id])} for p in pool.drawable
     ]
-    sectors = [
+    found = {"id": tier.id, "level": tier.level, "title": t(tier.title), "prizes": prizes}
+    if not new_game:
+        return found
+    found["sectors"] = [
         {
             "index": index,
             **_prize_json(group[0], pool, video_cents, sum(chances.get(p.id, 0.0) for p in group)),
@@ -98,13 +107,7 @@ def _tier_json(tier: GameTier, pool: Pool, video_cents: int) -> dict[str, Any]:
         }
         for index, group in enumerate(pool.sectors())
     ]
-    return {
-        "id": tier.id,
-        "level": tier.level,
-        "title": t(tier.title),
-        "prizes": prizes,
-        "sectors": sectors,
-    }
+    return found
 
 
 def _game_json(
@@ -117,7 +120,7 @@ def _game_json(
     for tier in tiers_of[game.id]:
         pool = pool_of(prizes_of[tier.id], day.stock)
         if pool.worth_playing():  # a tier with nothing to win is not offered
-            tiers.append(_tier_json(tier, pool, day.video_cents))
+            tiers.append(_tier_json(tier, pool, day.video_cents, day.new_game))
     return {
         "id": game.id,
         "kind": game.kind,
@@ -132,13 +135,31 @@ def mask(first_name: str) -> str:
     return f"{first_name.strip()[:1] or 'И'}***"
 
 
-async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
+async def _new_game_json(
+    uow: Uow, user: User | None, user_id: int, spin_price: int, packs: str
+) -> dict[str, Any]:
+    """The state's fields of the new game (the room, the star wallet)."""
+    return {
+        "keys": user.game_keys if user else 0,
+        "stars": user.game_stars if user else 0,
+        "won_total": await uow.wallet.won_total(user_id),
+        "room": await room_json(uow),
+        "spin_price": spin_price,
+        "topup": {"packs": packs_of(packs)},
+    }
+
+
+async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -> dict[str, Any]:
+    """The body of GET /api/state; the new game's fields only while it is open to the player
+    (new_game.py: the owner's switch, or `is_admin`)."""
     cfg = await uow.settings.many(SETTINGS)  # read once, not by every prize and price
+    new_game = switch.opened(is_admin, cfg[switch.SWITCH])
     day = _Day(
         await uow.games.free_games(user_id, day_of(now)),
         resets_in(now),
         await capacity(uow, user_id),
         int_of("video_price_cents", cfg["video_price_cents"]),  # as prize_value_cents(uow, 1)
+        new_game,
     )
     # The games, their tiers and prizes: three queries however many there are.
     listed = await uow.games.games(only_enabled=True)
@@ -151,21 +172,18 @@ async def state(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
         int_of("game_try_price_cents", cfg["game_try_price_cents"]),
         int_of("game_try_price_stars", cfg["game_try_price_stars"]),
     )
-    return {
+    body = {
         "games": games,
         "tries": {"balance": user.tries_balance if user else 0, **terms_of(*prices)},
-        "keys": user.game_keys if user else 0,
-        "stars": user.game_stars if user else 0,
-        "won_total": await uow.wallet.won_total(user_id),
-        "room": await room_json(uow),
-        "spin_price": prices[1],
-        "topup": {"packs": packs_of(cfg[PACKS_KEY])},
         "reminder": {
             "on": bool(user and user.luck_reminder),
             "enabled": cfg["luck_reminder_enabled"] == "1",
         },
         "recent_wins": [{"who": mask(who), "product_name": prize_name(n)} for who, n in wins],
     }
+    if new_game:
+        body |= await _new_game_json(uow, user, user_id, prices[1], cfg[PACKS_KEY])
+    return body
 
 
 async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
@@ -196,9 +214,12 @@ async def _sector_of(uow: Uow, play: GamePlay) -> int | None:
     return next((i for i, group in enumerate(groups) if kind_of(group[0]) == won), None)
 
 
-async def play_json(uow: Uow, result: PlayResult, now: datetime | None = None) -> dict[str, Any]:
-    """The API body of a play; the same for the play itself and for every replay of it. A deck
-    still waiting for the player's choice (`now` is UTC) adds `held` and its `cards`."""
+async def play_json(
+    uow: Uow, result: PlayResult, now: datetime | None = None, new_game: bool = False
+) -> dict[str, Any]:
+    """The API body of a play; the same for the play itself and for every replay of it. Only while
+    the new game is open to the player (`new_game`) it adds `sector` and `stars_balance`, and a
+    deck still waiting for the player's choice (`now` is UTC) adds `held` and its `cards`."""
     play = await uow.games.play_by_id(result.play_id)
     if play is None:
         raise LookupError(f"play {result.play_id} is gone")
@@ -221,21 +242,26 @@ async def play_json(uow: Uow, result: PlayResult, now: datetime | None = None) -
         "tries": user.tries_balance if user else 0,
         "rarity": rarity,
         "params": dict(result.params),
-        "sector": await _sector_of(uow, play),  # the new wheel stops here; null: not a wheel
         "streak_bonus": result.streak,  # bonus tries the daily streak gave; 0: none
         "streak_days": streak_days,  # the streak that gave them
-        "stars_balance": user.game_stars if user else 0,
     }
+    if not new_game:
+        return body
+    body["sector"] = await _sector_of(uow, play)  # the new wheel stops here; null: not a wheel
+    body["stars_balance"] = user.game_stars if user else 0
     if waiting(play, now or utc_now()):
         body["held"], body["cards"] = True, await cards_json(uow, play)
     return body
 
 
-async def last_play_json(uow: Uow, user_id: int, now: datetime) -> dict[str, Any] | None:
-    """The player's latest play if it is fresh (`now` and `created_at` are UTC), else None. A deck
-    still waiting for the choice is returned however old (it lasts HOLD_TIMEOUT)."""
-    play = await uow.games.waiting_play(user_id, now - HOLD_TIMEOUT)
+async def last_play_json(
+    uow: Uow, user_id: int, now: datetime, new_game: bool = False
+) -> dict[str, Any] | None:
+    """The player's latest play if it is fresh (`now` and `created_at` are UTC), else None. In the
+    new game a deck still waiting for the choice is returned however old (it lasts HOLD_TIMEOUT)."""
+    play = await uow.games.waiting_play(user_id, now - HOLD_TIMEOUT) if new_game else None
     play = play or await uow.games.last_play(user_id)
-    if play is None or (not waiting(play, now) and now - play.created_at > REPLAY_WINDOW):
+    held = new_game and play is not None and waiting(play, now)
+    if play is None or (not held and now - play.created_at > REPLAY_WINDOW):
         return None
-    return await play_json(uow, await result_of(uow, play), now)
+    return await play_json(uow, await result_of(uow, play), now, new_game)

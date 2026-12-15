@@ -316,6 +316,7 @@
     "Вес сектора — целое число от 0 до {max}.": "Gewicht eines Sektors: eine ganze Zahl von 0 bis {max}.",
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "Die Summe der Gewichte muss größer als 0 sein, sonst kommt nichts heraus.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Preis einer Drehung: eine ganze Zahl Sterne von 1 bis {max}.",
-    "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Sternpakete: 1 bis {count} ganze Zahlen von 1 bis {max}, aufsteigend."
+    "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Sternpakete: 1 bis {count} ganze Zahlen von 1 bis {max}, aufsteigend.",
+    "Игровой счёт не найден.": "Das Spielkonto wurde nicht gefunden."
   }
 }

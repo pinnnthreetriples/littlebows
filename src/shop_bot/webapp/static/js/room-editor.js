@@ -1,8 +1,9 @@
-// «Колесо комнаты» of the owner's editor: the secret room's star wheel. Always 8 sectors in a fixed
-// order: the owner sets each one's stars (0 is «пусто») and weight; the chance is the weight's
-// share of all the weights and is shown live while typing. Below: the spin price and the packs of
-// stars a player can buy. One «Сохранить» sends everything to PUT /api/admin/room
-// (services/games/room_editor.py), which checks it and answers with the wheel as saved.
+// «Колесо комнаты» of the owner's editor: the secret room's star wheel, its sectors (as many as the
+// server has, 4 to 12) in a fixed order: the owner sets each one's stars (0 is «пусто») and weight;
+// the chance is the weight's share of all the weights and is shown live while typing. Below: the
+// spin price and the packs of stars a player can buy. One «Сохранить» sends them to PUT
+// /api/admin/room (services/games/room_editor.py), which checks them and answers with the wheel as
+// saved; the spin price goes only when it was changed here (it is the live price of a try).
 // Texts are Russian: it is the owner's.
 import * as api from './api.js';
 import { $, esc, setHtml } from './ui.js';
@@ -22,7 +23,7 @@ const sectorRow = (s, i) => `<div class="two" data-s="${i}">`
   + `<input data-w type="number" inputmode="numeric" min="0" step="1" value="${s.weight}"></label></div>`;
 
 const card = R => '<div class="eh"><h3>🗝 Колесо комнаты</h3></div>'
-  + '<p class="hint nx">Звёздное колесо секретной комнаты: 8 секторов по порядку. Звёзды 0 — «пусто». Шанс сектора — его вес от суммы весов. Уже сделанные прокруты не меняются.</p>'
+  + '<p class="hint nx">Звёздное колесо секретной комнаты: сектора по порядку. Звёзды 0 — «пусто». Шанс сектора — его вес от суммы весов. Уже сделанные прокруты не меняются.</p>'
   + `<p class="em" data-sum>Сумма весов: <b>${R.sectors.reduce((a, s) => a + s.weight, 0)}</b></p>`
   + R.sectors.map(sectorRow).join('')
   + '<label class="fld">Цена прокрута, ⭐ (она же цена попытки в Stars)'
@@ -40,12 +41,14 @@ function liveChances(el) {
   setHtml($('[data-sum]', el), `Сумма весов: <b>${total}</b>${total ? '' : ' — ничего не выпадет'}`);
 }
 
-// The body of PUT /api/admin/room from the fields.
-export function bodyOf(el) {
+// The body of PUT /api/admin/room from the fields; `price` is the spin price the card was drawn with.
+export function bodyOf(el, price) {
   const sectors = [...el.querySelectorAll('[data-s]')].map(r => ({
     stars: Number($('[data-st]', r).value), weight: Number($('[data-w]', r).value),
   }));
-  return { sectors, spin_price: num(el, '#rw-price'), packs: parsePacks($('#rw-packs', el).value) };
+  const body = { sectors, packs: parsePacks($('#rw-packs', el).value) };
+  const typed = num(el, '#rw-price');
+  return typed === price ? body : { ...body, spin_price: typed };
 }
 
 // The card's controller: `render(section, price)` draws it (the editor redraws the page often, so
@@ -64,7 +67,7 @@ export function roomWheel({ fail, onChange }) {
     },
     click(e) {
       if (!el || !e.target.closest('#rw-save')) return false;
-      api.admin.saveRoom(bodyOf(el)).then(answer => {
+      api.admin.saveRoom(bodyOf(el, R.spin_price)).then(answer => {
         R = answer;
         toast('Колесо комнаты сохранено');
         onChange(answer);
