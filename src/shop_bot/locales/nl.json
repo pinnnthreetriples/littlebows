@@ -1,7 +1,7 @@
 {
   "screens": {
     "main": "Kies hieronder in het menu een onderdeel.",
-    "welcome": "Hier is een gesloten archief met privévideo's. In de roulette kun je gratis een video winnen: je eerste poging is al van jou.",
+    "welcome": "Hier is een gesloten archief met privévideo's. Met het Rad van fortuin kun je gratis een video winnen: je eerste poging is al van jou.",
     "games": "🎰 Beproef je geluk\n\nRad van fortuin, dobbelstenen en mijnenveger. Elk spel heeft een gratis poging en de prijzen zijn video's uit het archief.",
     "videos": "Kies welke video je wilt.",
     "videos_regular": "🎬 Video's kopen\n\nOns archief bevat meer dan 5000 unieke video's.\n\nDeze maand gekocht: {bought}\nOp voorraad: {stock}\nLevering: direct na een geslaagde betaling\n\nKies het aantal:",
@@ -31,10 +31,10 @@
     "premium_owned": "✅ U heeft deze video al: hij staat in «Mijn archief».",
     "premium_undelivered": "De betaling is ontvangen, maar de video kon niet worden verstuurd. Neem contact op met de support: wij leveren de video alsnog of betalen het geld terug.",
     "premium_duplicate": "U heeft deze video al: hij staat in «Mijn archief». De dubbele betaling wordt terugbetaald, neem contact op met de support.",
-    "newbie_offer": "24 uur lang krijg je 50% korting op je eerste aankoop van video's.",
-    "ping_no_luck": "je krijgt van mij 50% persoonlijke korting op je eerste videoaankoop. Die geldt 24 uur.",
+    "newbie_offer": "24 uur lang krijg je 50% korting op één aankoop van gewone video's.",
+    "ping_no_luck": "je krijgt van mij 50% persoonlijke korting op één aankoop van gewone video's. Die geldt 24 uur.",
     "ping_free_try": "er wacht een gratis poging op je 🎁",
-    "ping_luck_discount": "je krijgt van mij 50% persoonlijke korting op je eerste videoaankoop. Die geldt 24 uur.",
+    "ping_luck_discount": "je krijgt van mij 50% persoonlijke korting op één aankoop van gewone video's. Die geldt 24 uur.",
     "ping_left_try": "je hebt nog een poging over 🎯",
     "ping_burns": "je korting van 50% vervalt over 3 uur ⏳",
     "game_discount": "24 uur geldig op elk aantal gewone video's.\n\n💡 De korting geldt voor één hele aankoop. Op 1 video bespaar je {one}, op {count} video's al {many}. Neem er {count} of meer!",

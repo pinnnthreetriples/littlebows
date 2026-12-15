@@ -1,7 +1,7 @@
 {
   "screens": {
     "main": "Elige una sección en el menú de abajo.",
-    "welcome": "Aquí hay un archivo cerrado de vídeos privados. En la ruleta puedes ganar un vídeo gratis: tu primer intento ya es tuyo.",
+    "welcome": "Aquí hay un archivo cerrado de vídeos privados. En la Rueda de la suerte puedes ganar un vídeo gratis: tu primer intento ya es tuyo.",
     "games": "🎰 Prueba tu suerte\n\nRuleta de la fortuna, dados y buscaminas. Cada juego tiene un intento gratis, y los premios son vídeos del archivo.",
     "videos": "Elige qué vídeo quieres.",
     "videos_regular": "🎬 Comprar vídeos\n\nNuestro archivo tiene más de 5000 vídeos únicos.\n\nComprados este mes: {bought}\nDisponibles: {stock}\nEntrega: justo después de un pago correcto\n\nElige la cantidad:",
@@ -31,10 +31,10 @@
     "premium_owned": "✅ Ya tienes este vídeo: está en «Mi archivo».",
     "premium_undelivered": "Hemos recibido el pago, pero no se pudo enviar el vídeo. Escribe a soporte: te lo entregaremos o te devolveremos el dinero.",
     "premium_duplicate": "Ya tienes este vídeo: está en «Mi archivo». El pago repetido se te devolverá; escribe a soporte.",
-    "newbie_offer": "Durante 24 horas tienes un 50 % de descuento en tu primera compra de vídeos.",
-    "ping_no_luck": "te regalo un descuento personal del 50 % en tu primera compra de vídeos. Dura 24 horas.",
+    "newbie_offer": "Durante 24 horas tienes un 50 % de descuento en una compra de vídeos normales.",
+    "ping_no_luck": "te regalo un descuento personal del 50 % en una compra de vídeos normales. Dura 24 horas.",
     "ping_free_try": "te espera un intento gratis 🎁",
-    "ping_luck_discount": "te regalo un descuento personal del 50 % en tu primera compra de vídeos. Dura 24 horas.",
+    "ping_luck_discount": "te regalo un descuento personal del 50 % en una compra de vídeos normales. Dura 24 horas.",
     "ping_left_try": "aún te queda un intento 🎯",
     "ping_burns": "el descuento del 50 % se acaba en 3 horas ⏳",
     "game_discount": "Válido 24 horas para cualquier cantidad de vídeos normales.\n\n💡 El descuento vale para toda una compra. En 1 vídeo ahorras {one}, en {count} vídeos ya {many}. ¡Llévate {count} o más!",
