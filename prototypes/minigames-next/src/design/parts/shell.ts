@@ -33,7 +33,6 @@ export const shellLook = {
     /** a drag down closes the sheet when faster than flingSpeed and longer than flingMin (px) */
     flingSpeed: 0.6, flingMin: 24,
   },
-  offer: { defaultSeconds: 24 * 3600 - 19, defaultPct: 50 },
   telemetry: {
     panelEveryMs: 500,
   },

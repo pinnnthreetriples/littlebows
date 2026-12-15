@@ -16,7 +16,7 @@ import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { acquire, fetchAhead, preload, release, tex, upload } from "../core/assets";
 import { enterRoom } from "../fx/portal";
-import { ease, hex, palette, rgba, time } from "../design/tokens";
+import { ease, grid, hex, palette, rgba, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
@@ -33,7 +33,7 @@ import { ValueChip, rowRight } from "../ui/pixi/chip";
 import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, getSectors, getWallet, nextSpin, onReturn, onWallet, resync, sideGame, spin as askSpin, takeHeld, wheelChanged } from "../services/game";
+import { applyWin, getOffer, getSectors, getWallet, nextSpin, offerLeft, onReturn, onWallet, resync, sideGame, spin as askSpin, takeHeld, wheelChanged, type Offer } from "../services/game";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev, wording } from "../services/api";
 import { reloadOnce } from "../services/reload";
@@ -55,7 +55,7 @@ import { WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { openChest } from "../games/chest/scene";
-import { HomeDoor } from "./room";
+import { doorFoot, HomeDoor } from "./room";
 import { MoreCards } from "./homeMore";
 import { toast } from "../ui/dom/toast";
 import { Intro } from "../ui/intro/intro";
@@ -91,6 +91,28 @@ function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<
   return t;
 }
 const HOME_K = H.comp.homeK;
+/** The ticket's hop at `k` (its 0..1 place in the cycle): turn (degrees), squash and jump. */
+function hopAt(k: number): { rot: number; sx: number; sy: number; ty: number } {
+  let rot = -H.hop.rotA, ty = 0, sx = 1, sy = 1;
+  if (k < H.hop.t1) rot = lerp(-H.hop.rotA, -H.hop.rotB, k / H.hop.len1);
+  else if (k < H.hop.t2) rot = lerp(-H.hop.rotB, -H.hop.rotA, (k - H.hop.t1) / H.hop.len2);
+  else if (k < H.hop.t3) [sx, sy, ty] = [lerp(1, H.hop.sqX, (k - H.hop.t2) / H.hop.len3), lerp(1, H.hop.sqY, (k - H.hop.t2) / H.hop.len3), lerp(0, 2, (k - H.hop.t2) / H.hop.len3)];
+  else if (k < H.hop.t4) [sx, sy, ty, rot] = [lerp(H.hop.sqX, H.hop.stX, (k - H.hop.t3) / H.hop.len4), lerp(H.hop.sqY, H.hop.stY, (k - H.hop.t3) / H.hop.len4), lerp(2, -H.hop.jumpY, (k - H.hop.t3) / H.hop.len4), lerp(-H.hop.rotA, -H.hop.rotC, (k - H.hop.t3) / H.hop.len4)];
+  else if (k < H.hop.t5) [sx, sy, ty, rot] = [lerp(H.hop.stX, H.hop.bounceX, (k - H.hop.t4) / H.hop.len5), lerp(H.hop.stY, H.hop.bounceY, (k - H.hop.t4) / H.hop.len5), lerp(-H.hop.jumpY, 0, (k - H.hop.t4) / H.hop.len5), lerp(-H.hop.rotC, -H.hop.rotA, (k - H.hop.t4) / H.hop.len5)];
+  else if (k < H.hop.t6) [sx, sy] = [lerp(H.hop.bounceX, 1, (k - H.hop.t5) / H.hop.len6), lerp(H.hop.bounceY, 1, (k - H.hop.t5) / H.hop.len6)];
+  return { rot, sx, sy, ty };
+}
+
+/** The edge between lo and hi where `ok` changes, by halving: the least value that is ok (`least`; ok at hi), else the
+ * most (ok at lo). */
+function search(lo: number, hi: number, ok: (v: number) => boolean, least: boolean): number {
+  for (let i = 0; i < 16; i++) {
+    const m = (lo + hi) / 2;
+    if (ok(m) === least) hi = m;
+    else lo = m;
+  }
+  return least ? hi : lo;
+}
 const P_ST = pedestalLook.motion;
 const SC = H.more.scroll;
 
@@ -185,7 +207,9 @@ class Home implements Scene {
   private homePlace = { x: 0, y: 0, s: 1 };
   private stageFit = { x: 0, y: 0, s: 1 };
   private busy = false;
-  private offerLeft: number = H.offerBar.leftStart;
+  /** the discount the plate shows (null: no plate); its percent and what it is for as the plate was built for them */
+  private shown: { pct: number; scope: string | null } | null = null;
+  private offerShine: gsap.core.Animation | null = null;
   private lastSec = 0;
   /** the secret room's door: only once the room is found (a key, or ?secret) */
   private door: HomeDoor | null = null;
@@ -274,6 +298,7 @@ class Home implements Scene {
     this.layoutStop = onLayout((l) => this.layoutAll(l));
     this.layoutAll(layout());
     onWallet(() => {
+      this.syncOffer();
       this.syncNumbers(true);
       this.syncSide();
       this.more.setStars(DEMO ? null : getWallet().stars);
@@ -483,13 +508,7 @@ class Home implements Scene {
     this.homeAnims.push({ el: this.badge, fn: (t) => {
       // hop once per 3.6 s
       const k = (t % H.badge.hopPeriod) / H.badge.hopPeriod;
-      let rot = -H.hop.rotA, ty = 0, sx = 1, sy = 1;
-      if (k < H.hop.t1) rot = lerp(-H.hop.rotA, -H.hop.rotB, k / H.hop.len1);
-      else if (k < H.hop.t2) rot = lerp(-H.hop.rotB, -H.hop.rotA, (k - H.hop.t1) / H.hop.len2);
-      else if (k < H.hop.t3) [sx, sy, ty] = [lerp(1, H.hop.sqX, (k - H.hop.t2) / H.hop.len3), lerp(1, H.hop.sqY, (k - H.hop.t2) / H.hop.len3), lerp(0, 2, (k - H.hop.t2) / H.hop.len3)];
-      else if (k < H.hop.t4) [sx, sy, ty, rot] = [lerp(H.hop.sqX, H.hop.stX, (k - H.hop.t3) / H.hop.len4), lerp(H.hop.sqY, H.hop.stY, (k - H.hop.t3) / H.hop.len4), lerp(2, -H.hop.jumpY, (k - H.hop.t3) / H.hop.len4), lerp(-H.hop.rotA, -H.hop.rotC, (k - H.hop.t3) / H.hop.len4)];
-      else if (k < H.hop.t5) [sx, sy, ty, rot] = [lerp(H.hop.stX, H.hop.bounceX, (k - H.hop.t4) / H.hop.len5), lerp(H.hop.stY, H.hop.bounceY, (k - H.hop.t4) / H.hop.len5), lerp(-H.hop.jumpY, 0, (k - H.hop.t4) / H.hop.len5), lerp(-H.hop.rotC, -H.hop.rotA, (k - H.hop.t4) / H.hop.len5)];
-      else if (k < H.hop.t6) [sx, sy] = [lerp(H.hop.bounceX, 1, (k - H.hop.t5) / H.hop.len6), lerp(H.hop.bounceY, 1, (k - H.hop.t5) / H.hop.len6)];
+      const { rot, sx, sy, ty } = hopAt(k);
       body.parent!.rotation = 0;
       body.rotation = this.badgeText.rotation = 0;
       this.badgeInner.rotation = (rot * Math.PI) / 180;
@@ -517,6 +536,8 @@ class Home implements Scene {
   private badgeInner = new Container();
   /** the ticket's picture (the tutorial lights it, not the sheen band around it) */
   private badgeBody!: Sprite;
+  private heroK = 1;
+  private offerW = 0;
   private badgeTag = new Container({ label: "badgeTag" });
   private badgeTagBg = jelly(H.badge.tag.minW, H.badge.tag.h, "green");
   private badgeTagText!: Sticker;
@@ -524,13 +545,18 @@ class Home implements Scene {
   private layoutTag(): void {
     const TG = H.badge.tag;
     const w = Math.max(TG.minW, Math.ceil(this.badgeTagText.textWidth) + TG.padX * 2);
+    const grew = !!this.L && w !== this.tagW;
+    this.tagW = w;
     this.badgeTagBg.resize(w, TG.h);
     this.badgeTagBg.position.set(-w / 2, -TG.h / 2);
+    // a wider tag reaches lower on the tilted ticket: the home keeps the plate clear of it
+    if (grew && this.mode === "home" && !this.busy) this.layoutAll(this.L);
   }
+  private tagW = 0;
 
   // ------------------------------------------------------------------ offer bar
   private buildOffer(): void {
-    const cap = capsule(H.offerBar.w, 60);
+    const cap = capsule(H.offerBar.w, H.offerBar.h);
     cap.label = "cap";
     const tag = new Container({ label: "tag" });
     const tagBody = pic("pt_tag", H.offerBar.tagSize, 0.5, H.offerBar.tagAnchorY);
@@ -539,8 +565,8 @@ class Home implements Scene {
     const pct = pic("pt_pct", H.offerBar.pctSize);
     pct.position.set(0, H.offerBar.pctY);
     tag.addChild(tagBody, ringP, pct);
-    const l1 = new Sticker({ text: tr("home.offerTitle", { pct: H.offerBar.pct }), style: "gold", tone: { size: H.offerBar.titleSize, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true, layer: this.uiGlow });
-    this.loops.push(shine(l1, { ...H.shine.offer }));
+    // the player's own discount (services/game.ts getOffer): the percent and the clock are set by syncOffer
+    const l1 = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), style: "gold", tone: { size: H.offerBar.titleSize, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true, layer: this.uiGlow });
     // split into letters as the title is, so both lines start at the same ink edge
     const l2 = new Sticker({ text: tr("home.offerSub").toUpperCase(), style: "name", tone: { ...H.offerBar.sub }, anchor: 0, letters: true });
     const OP = H.offerPlate;
@@ -552,7 +578,7 @@ class Home implements Scene {
     const wh = pic("sw_hand", 4, 0.5, H.offerBar.handAnchorY);
     wh.position.set(0, 2);
     watch.addChild(wb, wc, wh);
-    this.offerTime = new Sticker({ text: hms(this.offerLeft), style: "gold", tone: { ...OP.time } });
+    this.offerTime = new Sticker({ text: hms(0), style: "gold", tone: { ...OP.time } });
     const chev = new Container({ label: "chev" });
     chev.addChild(pic("bt_next", OP.chev.size));
     this.offer.addChild(cap, tag, l1, l2, pill, this.offerTime, watch, chev);
@@ -563,11 +589,35 @@ class Home implements Scene {
       wb.y = H.offer.btnY + ((t % 1) < H.offerBar.hopFrac ? H.offer.btnHop : 0);
       chev.pivot.x = -OP.chev.nudge * Math.sin((t / OP.chev.period) * Math.PI * 2);
     } });
-    const sh = new Sheen(H.offerBar.w, 60, H.sheens.offerPeriod, H.sheens.offerDelay, H.sheens.offerAlpha);
+    const sh = new Sheen(H.offerBar.w, H.offerBar.h, H.sheens.offerPeriod, H.sheens.offerDelay, H.sheens.offerAlpha);
     cap.addChild(sh);
     this.sheens.push(sh);
-    pressable(this.offer, () => void openOffer({ seconds: this.offerLeft }), { scale: H.offerBar.pressScale });
+    pressable(this.offer, () => void openOffer(), { scale: H.offerBar.pressScale });
     (this.offer as Container & { parts?: unknown }).parts = { tag, l1, l2, watch, chev, pill };
+    this.syncOffer();
+  }
+
+  /** The plate follows the player's discount (on every reading of the server's data, and when its time runs out): its
+   * percent, its clock, the line of what it is for (only for the regular videos, the scope "video"); no discount, no
+   * plate, and the home closes up the place it took. */
+  private syncOffer(): void {
+    const o: Offer | null = getOffer();
+    const op = (this.offer as Container & { parts: { l1: Sticker; l2: Sticker } }).parts;
+    const was = this.shown;
+    this.shown = o && { pct: o.pct, scope: o.scope };
+    this.offer.visible = !!o;
+    if (o) {
+      this.offerTime.text = hms(offerLeft(o));
+      if (o.pct !== was?.pct) {
+        op.l1.text = tr("home.offerTitle", { pct: o.pct });
+        // the letters' glint runs over the new letters
+        this.offerShine?.kill();
+        this.offerShine = shine(op.l1, { ...H.shine.offer });
+      }
+      op.l2.visible = o.scope === "video";
+    }
+    // the plate came or went, or its words changed: the home lays itself out again (in the game it does so on the way back)
+    if (this.L && (!!o !== !!was || o?.pct !== was?.pct || o?.scope !== was?.scope) && this.mode === "home" && !this.busy) this.layoutAll(this.L);
   }
 
   // ------------------------------------------------------------------ game cards
@@ -604,7 +654,7 @@ class Home implements Scene {
       pressable(c, () => toast(tr("home.soon")), { scale: H.gameCard.pressScale });
       this.homeAnims.push({ el: c, fn: (t) => {
         c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * H.gameCard.bobPhase) / 4) * Math.PI * 2);
-        badge.rotation = k === 0 ? ((2 * Math.PI) / 180) * Math.sin((t / H.gameCard.swayS) * Math.PI * 2) : 0;
+        badge.rotation = k === 0 ? H.gameCard.swayDeg * D2R * Math.sin((t / H.gameCard.swayS) * Math.PI * 2) : 0;
       } });
       return c;
     };
@@ -700,10 +750,24 @@ class Home implements Scene {
       ron.position.copyFrom(ro.position);
       y += H.tickerBar.h + H.comp.gap;
     }
-    // bottom: games and offer (landscape: the right column, offer on top, cards filling the rest)
+    // bottom: games and offer (landscape: the right column, offer on top, cards filling the rest); no discount, no plate:
+    // the cards take its place
+    const plate = !!this.shown;
+    const plateRoom = plate ? H.offerBar.h + H.comp.gap : 0;
     const gw = (sideW - H.comp.cardGap) / 2;
-    const gh = land ? Math.max(H.comp.landCardMin, Math.min(H.comp.landCardMax, bottom - (y + 60 + H.comp.gap))) : Math.max(Hh < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin, Math.min(H.comp.cardMax, Hh * H.comp.cardShare));
-    const gy = land ? Math.min(bottom - gh, y + 60 + H.comp.gap) : bottom - gh;
+    const gh = land ? Math.max(H.comp.landCardMin, Math.min(H.comp.landCardMax, bottom - (y + plateRoom))) : Math.max(Hh < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin, Math.min(H.comp.cardMax, Hh * H.comp.cardShare));
+    const heroTop = y;
+    const hw = land ? colW - sideW - 16 : colW;
+    const cx = land ? x0 + hw / 2 : W / 2;
+    let k: number, compTop: number, oy: number, gy: number;
+    if (land) {
+      gy = Math.min(bottom - gh, y + plateRoom);
+      oy = gy - H.comp.cardGap - H.offerBar.h;
+      const hh = Math.max(H.comp.heroMinLand, bottom + H.comp.bottomExtra - heroTop);
+      k = Math.min(hw / H.comp.refW, hh / H.comp.refH);
+      compTop = heroTop + (hh - H.comp.refH * k) * H.comp.topShare;
+    } else ({ k, compTop, oy, gy } = this.stack(heroTop, bottom, gh, hw / H.comp.refW, plate));
+    const heroBot = land ? bottom + H.comp.bottomExtra : (plate ? oy : gy) - H.comp.gap;
     this.games.children.forEach((c, i) => {
       const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; shade: Graphics; nm: Sticker; badge: Container } };
       card.position.set(sideX + i * (gw + H.comp.gap), gy);
@@ -716,15 +780,16 @@ class Home implements Scene {
       p.nm.position.set(gw / 2, gh - H.comp.nameLift);
       p.badge.position.set(gw - (p.badge.width) + H.comp.badgeOut, -H.comp.badgeUp);
     });
-    const oy = gy - H.comp.cardGap - 60;
     const ow = sideW;
+    this.offerW = ow;
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));
     const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Sticker; watch: Container; chev: Container; pill: Graphics } }).parts;
-    (this.offer.children[0] as ReturnType<typeof capsule>).resize(ow, 60);
+    (this.offer.children[0] as ReturnType<typeof capsule>).resize(ow, H.offerBar.h);
     const OP = H.offerPlate, mid = H.comp.offerMidY, P = OP.pill;
     op.tag.position.set(H.layout.offer.tag.x, H.layout.offer.tag.y);
-    op.l1.position.set(OP.textX, OP.l1Y);
+    // without the line of what it is for, the title stands in the plate's middle
+    op.l1.position.set(OP.textX, op.l2.visible ? OP.l1Y : mid);
     op.l2.position.set(OP.textX, OP.l2Y);
     // right to left: the arrow button, the clock's pill, the stopwatch over its left end, then the words get the rest
     op.chev.visible = ow >= H.comp.chevMinW;
@@ -740,8 +805,9 @@ class Home implements Scene {
     const textRoom = (op.watch.visible ? op.watch.x - OP.watch.size / 2 : pr - pw) - OP.textGap - OP.textX;
     op.l1.setFit(textRoom);
     op.l2.setFit(textRoom);
-    // below the fold: the two scale cards start where the first screen ends (the window less 34 px)
-    const appBottom = bottom + H.comp.bottomInset;
+    // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window
+    // less 34 px)
+    const appBottom = (land ? bottom : gy + gh) + H.comp.bottomInset;
     const moreW = Math.min(W - 2 * l.margin, H.more.layout.maxW);
     this.more.position.set((W - moreW) / 2, appBottom);
     const sectionH = this.more.layout(moreW);
@@ -749,10 +815,7 @@ class Home implements Scene {
     this.scroll.max = Math.max(0, appBottom + sectionH + l.safe.bottom - Hh);
     this.scroll.y = Math.min(this.scroll.y, this.scroll.max);
     // hero between
-    const heroTop = y, heroBot = land ? bottom + H.comp.bottomExtra : oy - H.comp.gap;
-    const hw = land ? colW - sideW - 16 : colW, hh = Math.max(land ? H.comp.heroMinLand : H.comp.heroMin, heroBot - heroTop);
-    const k = Math.min(hw / H.comp.refW, hh / H.comp.refH);
-    const cx = land ? x0 + hw / 2 : W / 2, compTop = heroTop + (hh - H.comp.refH * k) * H.comp.topShare;
+    this.heroK = k;
     const comp = (px: number, py: number) => ({ x: cx + (px - H.comp.refMidX) * k, y: compTop + py * k });
     const wc = comp(H.comp.wheelX, H.comp.wheelY);
     // measured on the old home at 390×844: its rim spans 355 px (x 17..372) — 0.434 of the wheel units here
@@ -760,8 +823,6 @@ class Home implements Scene {
     const hc = comp(H.comp.haloX, H.comp.refH * H.comp.haloY);
     this.heroHalo.position.set(hc.x, hc.y);
     this.heroHalo.width = this.heroHalo.height = H.layout.haloRef * H.layout.haloK * k;
-    const rb = comp(H.comp.rbPad + H.comp.rbHalf * (1 - H.comp.ribbonK), -10);
-    void rb;
     // the ribbon's cloth starts 14 px below its own origin (room for the waves)
     // letters never under legible.px on the screen: on small heroes the ribbon and the ticket grow past their share
     const rk = legibleScale(H.comp.ribbonK * k, this.ribbon.title.style.size);
@@ -772,8 +833,7 @@ class Home implements Scene {
     this.placeDoor();
     const bp = comp(H.comp.badgeX + H.comp.badgeDx, H.comp.badgeY + H.comp.badgeDy);
     this.badge.position.set(bp.x, bp.y);
-    // its smallest words are the tag's, at their narrowest in the ticket's hop
-    this.badge.scale.set(legibleScale(k, this.badgeTagText.style.size * H.hop.stX));
+    this.badge.scale.set(this.badgeK(k));
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift);
@@ -801,6 +861,97 @@ class Home implements Scene {
     this.turbo.meter.scale.set(this.stageFit.s);
     this.winLayer.position.set(this.stageFit.x, this.stageFit.y);
     this.winLayer.scale.set(s);
+  }
+
+  /** The ticket's scale at hero scale k: its smallest words are the tag's, at their narrowest in the ticket's hop. */
+  private badgeK(k: number): number {
+    return legibleScale(k, this.badgeTagText.style.size * H.hop.stX);
+  }
+
+  /** The first screen under the ticker (portrait): the hero (ribbon, wheel, the ticket and the door at its foot), the
+   * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least a grid step under the hero's foot
+   * (and no plate: the cards come up to its place). Else the gaps give way first (the room over the wheel, the gap
+   * between the plate and the cards, the peek of the section below the cards), then the wheel gets smaller, down to
+   * comp.minK of the size the window's width gives it, and under that only as far as the cards would leave the window.
+   * Nothing overlaps: the plate always starts a grid step under the hero's foot. */
+  private stack(top: number, bottom: number, gh: number, kw: number, plate: boolean): { k: number; compTop: number; oy: number; gy: number } {
+    const C = H.comp, T = C.tight;
+    // the demo's badges on the cards stand out over their top edge
+    const rise = Math.max(0, ...this.sideBadges.filter((b) => b.badge.visible).map((b) => {
+      // the first card's badge sways about its corner: its far end rises
+      const lb = b.badge.getLocalBounds(), s = b.badge.scale.y, a = H.gameCard.swayDeg * D2R;
+      return C.badgeUp - lb.minY * s + Math.max(0, lb.maxX * s * Math.sin(a));
+    }));
+    // the cards bob up this much
+    const bob = 2 * H.games.bob;
+    // as drawn for 390 × 844: the cards at the bottom, the plate over them, the hero in the rest
+    const gy0 = bottom - gh, oy0 = gy0 - C.cardGap - H.offerBar.h;
+    const hh = Math.max(C.heroMin, oy0 - C.gap - top);
+    const k0 = Math.min(kw, hh / C.refH);
+    const ct0 = top + (hh - C.refH * k0) * C.topShare;
+    // the stack under a hero of scale k at compTop, with the gaps t of the way to their least (0: as drawn)
+    const place = (k: number, ct: number, t: number) => {
+      // pushed down, the plate stands on whole pixels (it is drawn rounded anyway); as drawn, everything stays put
+      const free = ct + this.foot(k) + grid.step;
+      const oy = free > oy0 ? Math.ceil(free) : oy0;
+      const gy = plate ? gy0 + (oy - oy0) + lerp(C.cardGap, Math.max(T.cardGap, rise + grid.step), t) - C.cardGap : Math.max(oy0, free + bob + rise);
+      return { k, compTop: ct, oy, gy, fits: gy + gh <= bottom + t * C.bottomExtra };
+    };
+    const first = place(k0, ct0, 0);
+    if (first.fits) return first;
+    // the gaps give way, as little as needed
+    const gaps = (t: number) => place(k0, lerp(ct0, top, t), t);
+    if (gaps(1).fits) return gaps(search(0, 1, (t) => gaps(t).fits, true));
+    // then the wheel: down to minK of its width's size, under that only to keep the cards on the screen
+    const wheel = (k: number) => place(k, top, 1);
+    const kMin = Math.min(k0, C.minK * kw);
+    if (wheel(kMin).fits) return wheel(search(kMin, k0, (k) => wheel(k).fits, false));
+    const low = search(0, kMin, (k) => wheel(k).fits, false);
+    return wheel(wheel(low).fits ? low : kMin);
+  }
+
+  /** How far under the hero's top its lowest part reaches at hero scale k: the ticket (its notched corners and its tag, at
+   * the hop's most tilted rest), the door with its key plate (shown or not yet), the wheel's rim. */
+  private foot(k: number): number {
+    const C = H.comp;
+    const ticket = (C.badgeY + C.badgeDy) * k + this.badgeK(k) * this.badgeLow();
+    const door = C.doorY * k + legibleScale(k, C.doorSize) * doorFoot();
+    const rim = C.wheelY * k + RO * HOME_K * k;
+    return Math.max(ticket, door, rim);
+  }
+
+  /** The ticket's body in its own units (the hop turns it): a rectangle with its corners cut off (the art's notches leave
+   * them empty). */
+  private bodyOutline(): { x: number; y: number }[] {
+    const B = H.badge, I = B.ink, kx = B.bodyW / I.w, ky = B.bodyH / I.h;
+    const [l, t, r, b] = I.box.map((v, i) => (i % 2 ? (v - I.h / 2) * ky : (v - I.w / 2) * kx));
+    const cx = I.cut[0] * kx, cy = I.cut[1] * ky;
+    return [[l + cx, t], [r - cx, t], [r, t + cy], [r, b - cy], [r - cx, b], [l + cx, b], [l, b - cy], [l, t + cy]].map(([x, y]) => ({ x, y }));
+  }
+
+  /** The ticket's lowest point in the badge's units over its whole hop (the hop turns, squashes and lifts it about its
+   * pivot; the tag's capsule ends are half circles). */
+  private badgeLow(): number {
+    const B = H.badge;
+    const { ends, r } = this.tagEnds();
+    const px = B.bodyW * (B.pivotX - 0.5), py = B.bodyH * (B.pivotY - 0.5);
+    let low = -Infinity;
+    for (let i = 0; i < 60; i++) {
+      const h = hopAt(i / 60), sn = Math.sin(h.rot * D2R), cs = Math.cos(h.rot * D2R);
+      // as the hop sets it: the inner turned and squashed about the pivot, standing at x = px and y = its jump; a round
+      // end becomes an ellipse as tall as r·|(sx·sin, sy·cos)|
+      const y = (p: { x: number; y: number }) => h.ty + (p.x - px) * h.sx * sn + (p.y - py) * h.sy * cs;
+      low = Math.max(low, ...this.bodyOutline().map(y), ...ends.map((p) => y(p) + r * Math.hypot(h.sx * sn, h.sy * cs)));
+    }
+    return low;
+  }
+
+  /** The tag's capsule in the ticket's units: the middles of its round ends and their radius (drawn `inset` inside its
+   * frame). */
+  private tagEnds(): { ends: { x: number; y: number }[]; r: number } {
+    const TG = H.badge.tag;
+    const r = TG.h / 2 - TG.inset, e = Math.max(0, this.tagW / 2 - TG.h / 2), tc = Math.cos(TG.turn * D2R), ts = Math.sin(TG.turn * D2R);
+    return { ends: [-1, 1].map((sx) => ({ x: TG.x + sx * e * tc, y: TG.y + sx * e * ts })), r };
   }
 
   // ------------------------------------------------------------------ numbers
@@ -893,8 +1044,11 @@ class Home implements Scene {
     const sec = Math.floor(t);
     if (sec !== this.lastSec) {
       this.lastSec = sec;
-      this.offerLeft = Math.max(0, this.offerLeft - 1);
-      if (this.ui.visible) this.offerTime.text = hms(this.offerLeft);
+      if (this.ui.visible && this.shown) {
+        const o = getOffer();
+        if (o) this.offerTime.text = hms(offerLeft(o));
+        else this.syncOffer();
+      }
       if (this.ui.visible) this.tickSide();
     }
   };
@@ -932,8 +1086,46 @@ class Home implements Scene {
     this.stops.push(() => document.removeEventListener("visibilitychange", back), tgOn("activated", back), () => clearInterval(idle));
     // the checks open the last video prize's chest again (memory over several chests in a row)
     probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
-    this.stops.push(() => probeHook("chestAgain", null));
+    probeHook("homeRects", () => this.rects());
+    this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null));
     back(); // back on the home from the profile or the room
+  }
+
+  /** The checks (tests/e2e/discount.spec.ts): where the home's parts are on the screen, as rectangles round what is drawn
+   * — the discount plate (null without a discount), the ticket (its notched outline) and its tag (a capsule), the door's
+   * frame and its key plate (null before the room is found), the wheel's rim (the square round it), the game cards' frames
+   * and the demo's badges on them — and the hero's scale `k`. */
+  private rects(): Record<string, { x: number; y: number; w: number; h: number } | number | null> {
+    type P = { x: number; y: number };
+    const box = (ps: P[], pad = 0) => {
+      const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+      const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
+      return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
+    };
+    const r = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x, y: b.y, w: b.width, h: b.height });
+    const d = this.door?.visible ? this.door.bodies() : null;
+    const rim = RO * this.wheel.root.scale.x;
+    const tag = this.tagEnds(), wt = this.badgeInner.worldTransform;
+    // the round ends: circles under the ticket's turn and squash (half extents r·|(a, c)| and r·|(b, d)|)
+    const ends = tag.ends.map((p) => this.badgeInner.toGlobal(p));
+    const rx = tag.r * Math.hypot(wt.a, wt.c), ry = tag.r * Math.hypot(wt.b, wt.d);
+    return {
+      plate: this.offer.visible ? { x: this.offer.x, y: this.offer.y + this.page.y, w: this.offerW, h: H.offerBar.h } : null,
+      ticket: box(this.bodyOutline().map((p) => this.badgeInner.toGlobal(p))),
+      tag: box(ends.flatMap((p) => [{ x: p.x - rx, y: p.y - ry }, { x: p.x + rx, y: p.y + ry }])),
+      door: d && r(d.door),
+      keys: d && r(d.keys),
+      wheel: { x: this.wheel.root.x - rim, y: this.wheel.root.y + this.page.y - rim, w: rim * 2, h: rim * 2 },
+      cards: box(this.games.children.flatMap((c) => {
+        const b = (c as Container & { p: { fr: Container } }).p.fr.getBounds();
+        return [{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y + b.height }];
+      })),
+      badges: this.sideBadges.some((b) => b.badge.visible) ? box(this.sideBadges.filter((b) => b.badge.visible).flatMap((sb) => {
+        const b = sb.badge.getBounds();
+        return [{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y + b.height }];
+      })) : null,
+      k: this.heroK,
+    };
   }
 
   private chestOpen = false;
@@ -1415,6 +1607,7 @@ class Home implements Scene {
     this.layoutStop?.();
     this.loops.forEach((l) => l.kill());
     this.intro?.dispose();
+    this.offerShine?.kill();
     this.dome.dispose();
     this.swipeHint.dispose();
     this.tapHint.dispose();

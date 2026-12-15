@@ -1,7 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type HistoryItem, type Play, type RoomSpin, type ServerState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState } from "./api";
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
@@ -32,7 +32,32 @@ export const packs = () => state?.tries.packs ?? DEMO_PACKS;
 export const topupPacks = () => state?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
 export const methods = () => state?.tries.methods ?? ["stars"];
 
+// ---- the player's own discount ----
+/** The discount the player's next purchase of videos gets, as the server chose it (game_discount_offer.offer_json): its
+ * percent, its end on this page's clock (performance.now() in seconds) and what it is for (`scope`, "video": the regular
+ * videos; null when the server did not say). One source for the home's plate and the «ЛИЧНАЯ СКИДКА» sheet. */
+export interface Offer { pct: number; end: number; scope: string | null }
+let offer: Offer | null = null;
+const clock = (): number => performance.now() / 1000;
+const offerOf = (o: ServerOffer | null | undefined): Offer | null =>
+  o && o.percent > 0 && o.left > 0 ? { pct: o.percent, end: clock() + o.left, scope: o.scope ?? null } : null;
+/** The discount while it lasts (null: none, or its time ran out). */
+export const getOffer = (): Offer | null => (offer && offer.end > clock() ? { ...offer } : null);
+/** Seconds the discount has left (0: none). */
+export const offerLeft = (o: Offer): number => Math.max(0, Math.ceil(o.end - clock()));
+/** The demo's own copy of the server's rule (services/game_discount.py `best`): the bigger discount, of equal ones the one
+ * that ends first. */
+const better = (a: Offer | null, b: Offer): Offer => (!a || b.pct > a.pct || (b.pct === a.pct && b.end < a.end) ? b : a);
+
 // ---- demo world (old game's demo values) ----
+/** the demo's discount: ?disc=25 (any percent), ?disc=0 for none, ?disct=5 seconds left; without the flags 50 % with
+ * 23:59:41 left; a discount won on the demo's wheel lasts DEMO_HOURS */
+const DEMO_OFFER = { pct: 50, left: 86381 };
+const DEMO_HOURS = 24;
+function demoOffer(): Offer | null {
+  const pct = Number(dev("disc") ?? DEMO_OFFER.pct);
+  return pct > 0 ? { pct, end: clock() + Number(dev("disct") ?? DEMO_OFFER.left), scope: "video" } : null;
+}
 const DEMO_PACKS = [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }];
 function demoSectors(): Sector[] {
   const set: Parameters<typeof prizeOf>[0][] = [
@@ -77,6 +102,7 @@ export async function load(): Promise<void> {
       tries: Number(dev("tr") ?? 2), stars: Number(dev("bal") ?? 15), keys: Number(dev("keys") ?? 0), won: 340,
       free: dev("free") !== "0", price: 25,
     });
+    offer = demoOffer();
     emit();
     await checkHeld();
     return;
@@ -173,6 +199,7 @@ export const wasOwner = (): boolean => {
 };
 
 function fromState(s: ServerState, free: boolean): void {
+  offer = offerOf(s.offer);
   wallet.free = !!free;
   wallet.tries = s.tries.balance + (wallet.free ? 1 : 0);
   wallet.stars = s.stars ?? 0;
@@ -299,6 +326,9 @@ export async function spin(): Promise<SpinResult> {
 export function applyWin(r: SpinResult): void {
   if (r.play) wallet.tries = r.play.tries + (wallet.free ? 1 : 0);
   else if (r.prize.kind === "ticket") wallet.tries += r.prize.n;
+  // a play that won a discount says which one the player has now (it may be a bigger one he had before)
+  if (r.play?.offer) offer = offerOf(r.play.offer);
+  else if (!r.play && r.prize.kind === "discount") offer = better(getOffer(), { pct: r.prize.n, end: clock() + DEMO_HOURS * 3600, scope: "video" });
   emit();
   if (r.play && !r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
 }

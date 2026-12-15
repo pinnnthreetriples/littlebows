@@ -25,6 +25,7 @@ from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import made_by, send_offer
+from shop_bot.services.personal_discount import SCOPE
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.keys import (
     BOT,
@@ -84,7 +85,9 @@ async def _offer(
 ) -> dict[str, Any] | None:
     """The player's own discount while it lasts: the newbie's offer or a discount won in a game
     (services/game_discount_offer.py). With `play_id`, only if that play made it — it ended the
-    newbie's scenario or won a `discount`: the page shows it with that win."""
+    newbie's scenario or won a `discount`: the page shows it with that win. The new game also gets
+    its `scope`: `own` counts only discounts on regular videos, so its plate says «на любое
+    видео»."""
     uow, user_id = request[UOW], request[USER_ID]
     if play_id is not None and not discount and not await made_by(uow, play_id, user_id):
         return None
@@ -94,7 +97,10 @@ async def _offer(
             name = (await request.app[BOT].me()).username or ""
         except (TelegramAPIError, OSError):
             pass
-    return await offer_json(uow, user_id, utc_now(), name)
+    offer = await offer_json(uow, user_id, utc_now(), name)
+    if offer is not None and await new_game.is_open(uow, request[IS_ADMIN]):
+        offer["scope"] = SCOPE
+    return offer
 
 
 async def get_last_play(request: web.Request) -> web.Response:

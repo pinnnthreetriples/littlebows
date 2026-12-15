@@ -1,10 +1,11 @@
 // «ЛИЧНАЯ СКИДКА» (old shell/v3.html #offerSheet, home.js, home/sheets.css): turning rays, a swinging price tag with the
 // percent, the timer capsule (stopwatch, countdown, flame), the note and the green «КУПИТЬ ВИДЕО» lamp button. The button
-// is the placeholder it was: a toast and the sheet closes.
+// is the placeholder it was: a toast and the sheet closes. The percent and the time are the player's own discount
+// (services/game.ts `getOffer`, the same the home's plate shows).
 import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
-import { shellLook } from "../../design/parts/shell";
 import { D2R } from "../../fx/curves";
+import { getOffer, offerLeft } from "../../services/game";
 import { time } from "../../services/i18n";
 import { toast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
@@ -15,8 +16,10 @@ import { glintMark, lamp, note, picH, roundRays, text } from "./parts";
 
 const K = sheetsLook, O = K.offer, B = K.layout.border;
 
-export async function openOffer(opts: { pct?: number; seconds?: number } = {}): Promise<void> {
-  let left = opts.seconds ?? shellLook.offer.defaultSeconds;
+/** Opens the sheet of the player's discount; nothing without one. */
+export async function openOffer(): Promise<void> {
+  const o = getOffer();
+  if (!o) return;
   const s = await Sheet.open({ title: tk("offer.title"), tone: "legend", home: true });
   const cx = s.bw / 2, cw = s.inner;
   let y = B + K.layout.padTop;
@@ -39,7 +42,7 @@ export async function openOffer(opts: { pct?: number; seconds?: number } = {}): 
   body.y = -pivot;
   const ring = pic("pt_ring", T.ring.w);
   ring.position.set(T.ring.x + T.ring.w / 2 - T.w / 2, T.ring.y + T.ring.w / 2 - pivot);
-  const pct = text(`-${opts.pct ?? O.defaultPct}%`, "gold", T.pct.size, { fit: T.pct.fit, sw: T.pct.sw, depth: T.pct.depth });
+  const pct = text(`-${o.pct}%`, "gold", T.pct.size, { fit: T.pct.fit, sw: T.pct.sw, depth: T.pct.depth });
   pct.position.set(0, T.pct.y - pivot);
   tag.addChild(body, ring, pct);
   for (const g of O.glints) {
@@ -59,7 +62,7 @@ export async function openOffer(opts: { pct?: number; seconds?: number } = {}): 
 
   // the timer: stopwatch, the countdown, a flickering flame
   const C = O.cap, W = C.watch;
-  const clock = text(time(left), "gold", C.time.size, { sw: C.time.sw, depth: C.time.depth });
+  const clock = text(time(offerLeft(o)), "gold", C.time.size, { sw: C.time.sw, depth: C.time.depth });
   const fl = picH("sw_flame", C.flame);
   const content = W.size + C.gap + C.time.minW + C.gap + fl.width;
   const capW = content + C.h - C.pad * 2;
@@ -109,18 +112,8 @@ export async function openOffer(opts: { pct?: number; seconds?: number } = {}): 
   y = top + cta.h + O.cta.bottom;
   ticks.push((t) => cta.update(t));
 
-  // the countdown runs while the sheet is open
-  let acc = 0, last = -1;
-  ticks.push((t) => {
-    if (last < 0) last = t;
-    acc += t - last;
-    last = t;
-    if (acc >= 1) {
-      left = Math.max(0, left - Math.floor(acc));
-      acc -= Math.floor(acc);
-      clock.text = time(left);
-    }
-  });
+  // the countdown runs while the sheet is open, to the discount's end
+  ticks.push(() => (clock.text = time(offerLeft(o))));
   s.tick((t) => ticks.forEach((f) => f(t)));
   s.present(y + B);
   return s.done;
