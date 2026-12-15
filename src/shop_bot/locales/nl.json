@@ -317,6 +317,9 @@
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "De som van de gewichten moet groter zijn dan 0, anders valt er niets.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Prijs van een draai: een geheel aantal sterren van 1 tot {max}.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Sterrenpakketten: 1 tot {count} gehele getallen van 1 tot {max}, oplopend.",
-    "Игровой счёт не найден.": "Het spelsaldo is niet gevonden."
+    "Игровой счёт не найден.": "Het spelsaldo is niet gevonden.",
+    "Время выбора вышло: первое видео уже отправлено в чат.": "De keuzetijd is voorbij: de eerste video is al naar de chat gestuurd.",
+    "Такого сундука нет.": "Die kist bestaat niet.",
+    "Не хватает звёзд. Пополните счёт.": "Niet genoeg sterren. Waardeer je saldo op."
   }
 }

@@ -14,6 +14,8 @@ from shop_bot.handlers.admin.game_ask import (
     prize_cb,
     prize_line,
 )
+from shop_bot.handlers.admin.game_chests import ACTIONS as CHEST_ACTIONS
+from shop_bot.handlers.admin.game_chests import chests_action, chests_block
 from shop_bot.handlers.admin.game_limits import ask_cap, limits_block
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
@@ -60,8 +62,9 @@ async def list_panel(ctx: Ctx) -> Rendered:
     ]
     if ctx.config.webapp_url:  # the owner tries it before the players get it
         rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url))])
+    chest_line, chest_rows = await chests_block(ctx)
     limit_lines, limit_rows = await limits_block(ctx)
-    rows += limit_rows
+    rows += chest_rows + limit_rows
     text = (
         "🍀 Зона удачи. В каждой игре у игрока одна бесплатная попытка в день — она "
         "обновляется в 00:00 по Москве; дальше он покупает попытки, цена одна на все игры. "
@@ -72,6 +75,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
         "его у себя. Текст напоминания — в «🎨 Тексты и кнопки».\n"
         "🆕 Новая игра (колода видео, секретная комната, звёзды): пока выключена, игроки её не "
         "видят, а администраторы могут открыть и проверить.\n"
+        f"{chest_line}\n"
     )
     return panel(text + await _streak_line(ctx) + "\n\n" + "\n".join(limit_lines), rows)
 
@@ -248,6 +252,8 @@ async def _settings_action(ctx: Ctx, action: str) -> Rendered | None:
 async def games_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action == "list":
         return await list_panel(ctx)
+    if data.action in CHEST_ACTIONS:
+        return await chests_action(ctx, data) or await list_panel(ctx)
     own = await _settings_action(ctx, data.action)
     if own is not None:
         return own

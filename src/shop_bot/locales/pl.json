@@ -317,6 +317,9 @@
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "Suma wag musi być większa od 0, inaczej nic nie wypadnie.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Cena obrotu: liczba całkowita gwiazdek od 1 do {max}.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Pakiety gwiazdek: od 1 do {count} liczb całkowitych od 1 do {max}, rosnąco.",
-    "Игровой счёт не найден.": "Nie znaleziono konta gry."
+    "Игровой счёт не найден.": "Nie znaleziono konta gry.",
+    "Время выбора вышло: первое видео уже отправлено в чат.": "Czas na wybór minął: pierwszy film został już wysłany na czat.",
+    "Такого сундука нет.": "Nie ma takiej skrzyni.",
+    "Не хватает звёзд. Пополните счёт.": "Za mało gwiazdek. Doładuj saldo."
   }
 }

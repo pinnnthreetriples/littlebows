@@ -317,6 +317,9 @@
     "Сумма весов должна быть больше 0, иначе ничего не выпадет.": "The weights must add up to more than 0, or nothing can come out.",
     "Цена прокрута — целое число звёзд от 1 до {max}.": "The spin price: a whole number of stars from 1 to {max}.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Star packs: 1 to {count} whole numbers from 1 to {max}, in ascending order.",
-    "Игровой счёт не найден.": "The game balance was not found."
+    "Игровой счёт не найден.": "The game balance was not found.",
+    "Время выбора вышло: первое видео уже отправлено в чат.": "Time to choose is up: the first video has been sent to the chat.",
+    "Такого сундука нет.": "There is no such chest.",
+    "Не хватает звёзд. Пополните счёт.": "Not enough stars. Top up your balance."
   }
 }

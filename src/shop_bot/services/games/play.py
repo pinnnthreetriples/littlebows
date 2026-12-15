@@ -28,6 +28,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
+from shop_bot.services.games import chests
 from shop_bot.services.games.award import give_videos, sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import HOLD_TIMEOUT
@@ -251,9 +252,10 @@ async def _settle(
     uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Spent, step: Scripted | None
 ) -> PlayResult:
     """Gives the prize and records the play with the try it spent (and the scenario's step)."""
+    trio = await chests.pick(uow, user.id, step, spent.deck, draw.prize)
     hold = spent.at + HOLD_TIMEOUT if spent.deck and draw.prize.videos_count > 0 else None
     order, first_video = await give_videos(
-        uow, user, draw.prize.videos_count, step is not None, hold
+        uow, user, draw.prize.videos_count, step is not None, hold, trio
     )
     streak = await award(uow, user.id, spent.free_day) if spent.free_day else 0
     if draw.prize.tries_count > 0:
@@ -283,6 +285,8 @@ async def _settle(
     await uow.flush()
     if spent.paid is not None:
         spent.paid.ref = row.id
+    if trio:
+        await chests.hold(uow, row)
     if row.discount_pct > 0:
         await grant(uow, row, row.discount_pct, spent.at)
     offer = step is not None and await played(uow, step, row, first_video)

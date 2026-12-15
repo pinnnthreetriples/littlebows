@@ -120,13 +120,15 @@ async def scenarios_section(ctx: Ctx, data: AdmCb) -> Rendered:
         await ctx.uow.commit()
     now = datetime.now(UTC)
     frame = frame_of(period, now, ctx.config.tz)
-    repo = ctx.uow.scenarios
+    repo, repo_chests = ctx.uow.scenarios, ctx.uow.chests
     runs, offers = await repo.runs(frame.span), await repo.offers(frame.span)
     scenarios = await repo.scenarios()
     naive = now.replace(tzinfo=None)
     look = await look_of(ctx, data)
     screen = panel(
-        scenarios_text(period, scenarios, runs, offers, naive),
+        scenarios_text(
+            period, scenarios, runs, offers, naive, await repo_chests.totals(frame.span)
+        ),
         scenarios_rows(period, scenarios, look.button),
     )
 

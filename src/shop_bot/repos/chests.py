@@ -1,0 +1,45 @@
+"""The newbie's three chests (db/models/scenarios.py `NewbieChest`). Times are naive UTC."""
+
+from dataclasses import dataclass
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from shop_bot.db.models.scenarios import NewbieChest
+from shop_bot.repos.span import Span
+
+
+@dataclass(frozen=True)
+class ChestTotals:
+    """The chests given in a span: how each ended (None: still waiting) and the stars «open all»
+    took."""
+
+    outcomes: dict[str | None, int]
+    stars: int
+
+    @property
+    def given(self) -> int:
+        return sum(self.outcomes.values())
+
+
+class ChestRepo:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def of_play(self, play_id: int) -> NewbieChest | None:
+        return await self.session.get(NewbieChest, play_id, populate_existing=True)
+
+    async def add(self, chest: NewbieChest) -> None:
+        self.session.add(chest)
+        await self.session.flush()
+
+    async def totals(self, span: Span) -> ChestTotals:
+        stmt = (
+            select(NewbieChest.outcome, func.count(), func.coalesce(func.sum(NewbieChest.paid), 0))
+            .where(*span.bounds(NewbieChest.created_at))
+            .group_by(NewbieChest.outcome)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return ChestTotals(
+            {outcome: int(n) for outcome, n, _ in rows}, sum(int(s) for *_, s in rows)
+        )

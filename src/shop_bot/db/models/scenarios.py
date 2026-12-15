@@ -44,3 +44,29 @@ class NewbieRun(Base):
     )
     # When the newbie's offer was made (the personal discount given): None when it was not.
     offer_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+
+
+CHEST_OUTCOMES = ("one", "all", "sell", "late")
+
+
+class NewbieChest(Base):
+    """The three closed chests a newbie gets instead of the scenario's one video
+    (services/games/chests.py). The play's order holds the three videos while the newbie chooses;
+    chest n is the order's n-th video. `price` is what «open all» costs, as it was at the play.
+    `outcome`: None while waiting; «one» (a chest opened for free, `chest` is which), «all» (all
+    three for `paid` game stars), «sell» (no video, one key), «late» (time ran out: the first)."""
+
+    __tablename__ = "newbie_chests"
+
+    play_id: Mapped[int] = mapped_column(
+        ForeignKey("game_plays.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    price: Mapped[int] = mapped_column(Integer)
+    outcome: Mapped[str | None] = mapped_column(String(8), default=None)
+    chest: Mapped[int | None] = mapped_column(Integer, default=None)
+    paid: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)

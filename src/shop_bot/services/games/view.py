@@ -32,6 +32,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import new_game as switch
+from shop_bot.services.games.chests import chests_json
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.deck import cards_json
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
@@ -219,7 +220,8 @@ async def play_json(
 ) -> dict[str, Any]:
     """The API body of a play; the same for the play itself and for every replay of it. Only while
     the new game is open to the player (`new_game`) it adds `sector` and `stars_balance`, and a
-    deck still waiting for the player's choice (`now` is UTC) adds `held` and its `cards`."""
+    deck still waiting for the player's choice (`now` is UTC) adds `held` and its `cards` — or,
+    for the newbie's chests (chests.py), `chests` (count, price, left) and no cards."""
     play = await uow.games.play_by_id(result.play_id)
     if play is None:
         raise LookupError(f"play {result.play_id} is gone")
@@ -249,8 +251,14 @@ async def play_json(
         return body
     body["sector"] = await _sector_of(uow, play)  # the new wheel stops here; null: not a wheel
     body["stars_balance"] = user.game_stars if user else 0
-    if waiting(play, now or utc_now()):
-        body["held"], body["cards"] = True, await cards_json(uow, play)
+    now = now or utc_now()
+    if waiting(play, now):
+        chest = await uow.chests.of_play(play.id)
+        body["held"] = True
+        if chest is not None:  # the newbie's chests: what they hold stays unknown to the page
+            body["chests"] = chests_json(chest, play, now)
+        else:
+            body["cards"] = await cards_json(uow, play)
     return body
 
 

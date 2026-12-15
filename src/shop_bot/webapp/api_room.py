@@ -1,15 +1,17 @@
-"""The JSON API of the secret room and the star wallet (the games' deck of won videos, keys, the
-star wheel, topping up). The contract is in services/games/deck.py, room.py and wallet.py."""
+"""The JSON API of the secret room and the star wallet (the games' deck of won videos, the newbie's
+chests, keys, the star wheel, topping up). The contract is in services/games/deck.py, chests.py,
+room.py and wallet.py."""
 
 import asyncio
 import logging
+from collections.abc import Coroutine
 from typing import Any
 
 from aiohttp import web
 
 from shop_bot.services.checkout import open_invoice
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import new_game
+from shop_bot.services.games import chests, new_game
 from shop_bot.services.games.deck import choose, deliver
 from shop_bot.services.games.room import NoKeys, spin
 from shop_bot.services.games.wallet import KEY, history_json
@@ -54,6 +56,34 @@ async def post_choose(request: web.Request) -> web.Response:
         task.add_done_callback(app[TASKS].discard)
         task.add_done_callback(_report)
     return web.json_response(answer)
+
+
+async def post_chest(request: web.Request) -> web.Response:
+    """The newbie's choice of the chests: `action` «one» (with `chest` 0..2), «all» or «sell»."""
+    await _open(request)
+    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
+    play_id, action = _int(body.get("play_id")), body.get("action")
+    opened = _int(body.get("chest"), nullable=True)
+    if play_id is None or action not in chests.ACTIONS:
+        raise Notice(t(BAD_REQUEST))
+    try:
+        answer, fresh = await chests.choose(uow, user_id, play_id, action, opened, utc_now())
+    except chests.NoStars as notice:  # the page offers to top up and asks again
+        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
+    if fresh:  # the kept videos go to the chat, then the newbie's offer
+        _later(
+            request,
+            deliver(request.app[BOT], request.app[MAKER], request.app[CONFIG].tz, user_id, play_id),
+        )
+    return web.json_response(answer)
+
+
+def _later(request: web.Request, job: Coroutine[Any, Any, None]) -> None:
+    app = request.app
+    task = asyncio.create_task(job)
+    app[TASKS].add(task)
+    task.add_done_callback(app[TASKS].discard)
+    task.add_done_callback(_report)
 
 
 async def post_spin(request: web.Request) -> web.Response:
@@ -101,6 +131,7 @@ async def get_history(request: web.Request) -> web.Response:
 
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/api/play/choose", post_choose)
+    app.router.add_post("/api/play/chest", post_chest)
     app.router.add_post("/api/room/spin", post_spin)
     app.router.add_post("/api/wallet/topup", post_topup)
     app.router.add_get("/api/wallet/history", get_history)

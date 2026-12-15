@@ -14,6 +14,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games import chests
 from shop_bot.services.games.new_game import SWITCH
 from shop_bot.webapp import api
 from shop_bot.webapp.server import build_app
@@ -35,6 +36,12 @@ def prize_goes_out_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
 def new_game_on(monkeypatch: pytest.MonkeyPatch) -> None:
     """The owner has turned the new game on for the players (test_new_game.py checks it off)."""
     monkeypatch.setitem(settings.DEFAULTS, SWITCH, "1")
+
+
+@pytest.fixture
+def chests_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The owner has turned the newbie's three chests on (services/games/chests.py)."""
+    monkeypatch.setitem(settings.DEFAULTS, chests.SWITCH, "1")
 
 
 def init_data(
