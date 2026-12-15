@@ -2,6 +2,7 @@
 
 import importlib.util
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -13,7 +14,7 @@ _SPEC.loader.exec_module(db_rollback)
 
 
 def make(path: Path, revision: str, orders: int) -> Path:
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE alembic_version (version_num TEXT)")
         db.execute("INSERT INTO alembic_version VALUES (?)", (revision,))
         db.execute("CREATE TABLE orders (id INTEGER)")
@@ -22,7 +23,7 @@ def make(path: Path, revision: str, orders: int) -> Path:
 
 
 def orders(path: Path) -> int:
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db:
         return db.execute("SELECT count(*) FROM orders").fetchone()[0]
 
 
