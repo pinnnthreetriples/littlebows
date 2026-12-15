@@ -56,6 +56,7 @@ async def test_the_scripts_go_out_packed_when_the_phone_accepts_it(web: TestClie
     url = f"/next/v/{next_game.VERSION}/assets/{main}"
     for accepted, encoding in (("br, gzip", "br"), ("gzip", "gzip")):
         response = await web.get(url, headers={"Accept-Encoding": accepted}, auto_decompress=False)
+        await response.read()
         assert response.headers["Content-Encoding"] == encoding
         assert response.headers["Vary"] == "Accept-Encoding"
     plain = await web.get(url, headers={"Accept-Encoding": "identity"})
@@ -83,11 +84,13 @@ async def test_a_page_of_an_earlier_deploy_gets_the_files_the_new_build_still_ha
     name = next(p for p in root.glob("*.js")).name
     old = "/next/v/000000000000/assets/"
     response = await web.get(old + name, allow_redirects=False)
+    await response.read()
     assert response.status == 302
     assert response.headers["Location"] == f"/next/v/{next_game.VERSION}/assets/{name}"
     assert response.headers["Cache-Control"] == "no-store"
     for path in (old + "missing.js", old + "..%2F..%2Fnext_game.py"):
         response = await web.get(path, allow_redirects=False)
+        await response.read()
         assert response.status == 404, path
         assert response.headers["Cache-Control"] == "no-store"
 
