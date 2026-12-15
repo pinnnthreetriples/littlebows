@@ -146,6 +146,6 @@ async def settle_expired(uow: Uow, bot: Bot, maker: async_sessionmaker, config: 
             user_id = await _settle_one(uow, play_id, now)
             if user_id is not None:
                 await deliver(bot, maker, config.tz, user_id, play_id)
-        except Exception:  # one broken deck never stops the others or the tick
+        except Exception as error:  # one broken deck never stops the others or the tick
             await uow.rollback()
-            logger.exception("The expired deck of play %s was not settled", play_id)
+            logger.exception("The expired deck of play %s was not settled: %s", play_id, error)
