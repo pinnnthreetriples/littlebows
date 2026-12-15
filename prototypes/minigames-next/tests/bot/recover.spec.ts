@@ -3,7 +3,7 @@
 // (query and hash kept), a reload when the GPU context is lost for good, and one reload (not a loop) when a piece
 // loaded on the way into a screen fails.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, downShown, entries, go, home, installTelegram, json, mockServer, openGame, settle, stateBody } from "./tg";
+import { HASH, QUERY, downShown, entries, home, installTelegram, json, mockServer, openGame, settle, stateBody } from "./tg";
 
 const isEntry = (url: string) => new URL(url).pathname === "/next/";
 
@@ -78,17 +78,22 @@ async function failsTwice(page: Page, open: () => Promise<void>): Promise<void> 
   expect(reloads.length, "no reload loop").toBe(1);
 }
 
-test("the room's pictures fail when the room is opened (acquire rejects): one reload via /next/, then the screen", async ({ page }) => {
-  const asked: string[] = [];
-  page.on("request", (r) => r.url().includes("/assets/room/") && asked.push(r.url()));
+test("the room's pictures fail when the home's door asks for them (acquire rejects): one reload via /next/, then the screen", async ({ page }) => {
+  // the door stands on every home, a newbie's too (owner 2026-12-15): its pictures (the room's) come behind the home
   await installTelegram(page);
   await mockServer(page, stateBody({ keys: 0 }));
-  await openGame(page);
-  await home(page);
-  expect(asked, "the room's pictures were not loaded before the room was opened").toEqual([]);
   await page.route("**/assets/room/**", (r) => r.abort("failed"));
-  // (the call may fail or lose its page to the reload: what counts is what the page does)
-  await failsTwice(page, () => go(page, "room").catch(() => undefined));
+  const reloads = entries(page);
+  await openGame(page);
+  // the first load (the bot's own /next/), then the page reloads itself once the same way, query and hash kept
+  await expect.poll(() => reloads.length, { timeout: 30_000, message: "a reload via /next/" }).toBe(2);
+  expect(new URL(reloads[1]).search).toBe(QUERY);
+  // the second time within 30 s: the «no connection» screen, not another reload
+  await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+  expect(new URL(page.url()).hash).toBe(HASH);
+  // measures that no second reload comes: a fixed wait on purpose
+  await page.waitForTimeout(5_000);
+  expect(reloads.length, "no reload loop").toBe(2);
 });
 
 test("the editor's code chunk fails when the owner opens it: one reload via /next/, then the screen", async ({ page }) => {
