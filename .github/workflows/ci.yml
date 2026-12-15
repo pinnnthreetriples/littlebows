@@ -72,6 +72,8 @@ jobs:
         run: npm run e2e:bot
         env:
           PW_SOFT: "1"
+          # one browser at a time: two software-drawn games on the runner starve each other and miss taps
+          PW_WORKERS: "1"
 
   # The free plan cannot protect main, so a direct push is caught here instead: main turns red.
   via-pull-request:
