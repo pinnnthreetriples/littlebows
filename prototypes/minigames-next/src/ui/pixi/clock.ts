@@ -10,18 +10,22 @@ import { measure, Sticker } from "./sticker";
 /** the digits that set the width of a cell: every one but the narrow «1» */
 const WIDE = [..."023456789"];
 
-/** The widths of a digit's cell and a colon's cell for a clock set in a role. */
-export function clockCells(role: TextRole): { digit: number; colon: number } {
-  return { digit: WIDE.reduce((a, d) => a + measure(d, role), 0) / WIDE.length, colon: measure(":", role) + typeSet[role].size * uiLook.sticker.dressed.sw };
+/** The widths of a digit's cell and a colon's cell for a clock set in a role (at its size or at `size`). */
+export function clockCells(role: TextRole, size: number = typeSet[role].size): { digit: number; colon: number } {
+  return { digit: WIDE.reduce((a, d) => a + measure(d, role, size), 0) / WIDE.length, colon: measure(":", role, size) + size * uiLook.sticker.dressed.sw };
 }
 
 export class DigitClock extends Container {
   private cells: Sticker[] = [];
   private value = "";
+  private size: number;
   private widths: { digit: number; colon: number };
-  constructor(private role: TextRole) {
+  constructor(private role: TextRole, fit = Infinity) {
     super({ label: "clock" });
-    this.widths = clockCells(role);
+    this.size = typeSet[role].size;
+    this.widths = clockCells(role, this.size);
+    // too wide for its plate: smaller by the common rule (sticker.ts), all the cells together
+    while (this.size > uiLook.sticker.minSize && this.span > fit) this.widths = clockCells(role, (this.size -= 0.5));
   }
   /** the width of the cells in all (a colon's cell is narrower than a digit's) */
   get span(): number {
@@ -33,6 +37,7 @@ export class DigitClock extends Container {
     this.value = v;
     while (this.cells.length < now.length) {
       const c = new Sticker({ text: now[this.cells.length], role: this.role });
+      c.shrinkTo(this.size);
       this.cells.push(c);
       this.addChild(c);
     }

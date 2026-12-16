@@ -56,20 +56,6 @@ const bob = (c: Container, base: number, period: number, dy: number, delay = 0):
   c.y = base - dy * unit(t, period, delay);
 };
 
-const pins = new WeakMap<Sticker, number>();
-/** a left-anchored sticker whose letters (not its padding) start at x */
-export function pin(s: Sticker, x: number): void {
-  pins.set(s, x);
-  const w = s.parts[0]?.width ?? 0;
-  s.x = x - (w - s.textWidth) / 2;
-}
-/** sets the text of a pinned sticker and keeps its letters where they were */
-export function put(s: Sticker, text: string): void {
-  s.text = text;
-  const x = pins.get(s);
-  if (x !== undefined) pin(s, x);
-}
-
 // ---- the wallet ------------------------------------------------------------------------------------------------
 // One card (owner 2026-12-14): on top the player (the avatar in the frame of the game's round buttons, as on the home;
 // the photo or the initial on its glass; the name and the @username), a thin gold line, under it the balance (caption,
@@ -93,24 +79,22 @@ export function walletCard(onTopup: () => void, scale = 1): WalletCard {
   const nameX = pad + A.size + N.gap;
   const name = new Sticker({ text: " ", role: "name", shown: scale, fit: L.col - nameX - pad, anchor: 0 });
   const handle = label(" ", "line", { shown: scale });
-  pins.set(name, nameX);
-  handle.x = nameX;
+  name.x = handle.x = nameX;
   // the line between the player and the balance
   const line = new Graphics().moveTo(pad, C.split).lineTo(L.col - pad, C.split).stroke({ color: palette[C.line.color], width: C.line.w, alpha: C.line.alpha });
   // the balance
   const caption = new Sticker({ text: " ", role: "cap", shown: scale, fit: L.col - 2 * pad, anchor: 0 });
   caption.y = C.cap.y;
-  pins.set(caption, pad);
+  caption.x = pad;
   const star = pic("rb_star", C.star.size);
   anims.push(sparkle(star));
   const numHolder = new Container({ label: "number" });
   numHolder.position.set(pad, C.row);
   const num = new Sticker({ text: "0", role: "big", fit: C.num.fit, anchor: 0 });
   numHolder.addChild(num, star);
-  pins.set(num, 0);
   // the star stands after the number, however long it is
   const setNum = (text: string): void => {
-    put(num, text);
+    num.text = text;
     star.x = num.textWidth + C.star.gap + C.star.size / 2;
   };
   root.addChild(av, name, handle, line, caption, numHolder);
@@ -119,7 +103,7 @@ export function walletCard(onTopup: () => void, scale = 1): WalletCard {
   return {
     root, anims, name, num, numHolder, caption, setNum,
     setName(n, h) {
-      put(name, n);
+      name.text = n;
       letter.text = (n || "?").trim().charAt(0).toUpperCase() || "?";
       handle.text = h ? "@" + h : " ";
       handle.visible = !!h;

@@ -19,6 +19,7 @@
 // Allow-listed: src/lab/ is the design lab, a developer page (lab.html, not shipped in the game) that lays out a specimen
 // board of every part; its rows, gaps and demo timings are the board's own, not the game's look.
 import { describe, expect, it } from "vitest";
+import { stripComments } from "./source";
 
 const src = import.meta.glob("../../src/**/*.ts", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
 const outside = Object.entries(src).filter(([p]) => !p.includes("/src/design/") && !p.includes("/src/lab/"));
@@ -42,31 +43,6 @@ const NUM_OK = new Set([0, 1, 2, 3, 4, 0.5, 10, 16, 60, 100, 180, 255, 360, 1000
 const NUM_EXEMPT = ["src/services/", "src/core/telemetry.ts", "src/core/probe.ts", "src/core/quality.ts", "src/core/loop.ts",
   "src/core/telegram.ts", "src/core/assets.ts", "src/core/app.ts", "src/ui/pixi/atlas.ts"];
 const STRINGS = /(['"])(?:\\.|(?!\1).)*\1/g;
-
-/** The code with every comment blanked (line ends kept), read in order so that a «/*» inside a line comment or a
- * string (e.g. `// wheel/*.ts`) does not open a block comment and hide the lines after it. */
-export function stripComments(s: string): string {
-  let out = "", i = 0;
-  while (i < s.length) {
-    const c = s[i], d = s[i + 1];
-    if (c === "/" && d === "/") {
-      while (i < s.length && s[i] !== "\n") i++;
-    } else if (c === "/" && d === "*") {
-      const end = s.indexOf("*/", i + 2), stop = end < 0 ? s.length : end + 2;
-      out += s.slice(i, stop).replace(/[^\n]/g, "");
-      i = stop;
-    } else if (c === '"' || c === "'" || c === "`") {
-      let j = i + 1;
-      while (j < s.length && s[j] !== c && !(c !== "`" && s[j] === "\n")) j += s[j] === "\\" ? 2 : 1;
-      out += s.slice(i, j + 1);
-      i = j + 1;
-    } else {
-      out += c;
-      i++;
-    }
-  }
-  return out;
-}
 
 /** Every violation as "file:line [rule] text". */
 function violations(): string[] {

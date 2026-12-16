@@ -49,6 +49,8 @@ export const homeLook = {
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
     pill: { h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
     watch: { size: 27, over: 4 },
+    /** the clock is at most this wide: the title beside it keeps its size */
+    clockFit: 80,
   },
   games: {
     bob: 1.5,

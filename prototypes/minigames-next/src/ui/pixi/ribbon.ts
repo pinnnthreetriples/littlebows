@@ -55,7 +55,7 @@ export class Ribbon extends Container {
       gl.blendMode = "add";
       this.glints.push(gl);
     }
-    this.title = new Sticker({ text, role: "ribbon", ink: { stroke: T.stroke, under: T.under }, zoom: 1 / k, fit: FACE.max, letters: true, hot: true });
+    this.title = new Sticker({ text, role: "ribbon", ink: T, zoom: 1 / k, fit: FACE.max, letters: true, hot: true });
     this.addChild(...this.tails, this.band, ...this.stars, this.title, ...this.starGlow, ...this.glints);
     this.layoutTitle();
   }

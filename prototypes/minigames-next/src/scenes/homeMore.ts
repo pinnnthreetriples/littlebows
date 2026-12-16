@@ -2,7 +2,6 @@
 // two panels with an icon that plays, the value, a progress bar with a running light and a marker, a footer line.
 import { Container, Graphics, Sprite, Texture, TilingSprite, CanvasSource } from "pixi.js";
 import { homeLook } from "../design/parts/home";
-import { uiLook } from "../design/parts/ui";
 import { palette, rgba } from "../design/tokens";
 import { t as tr } from "../services/i18n";
 import { capsule, jelly, panel } from "../ui/pixi/frames";
@@ -180,10 +179,6 @@ class Card extends Container {
     this.layoutWords();
   }
 
-  private pad(s: Sticker): number {
-    return Math.ceil(s.style.sw + s.style.depth + uiLook.sticker.padExtra);
-  }
-
   /** the header row and the captions: their places depend on the numbers' widths */
   private layoutWords(): void {
     const H = M.head, x0 = H.icon.dx + H.icon.w + H.gap, room = this.iw - x0 - H.gap - H.valueGap - H.starPic;
@@ -191,9 +186,8 @@ class Card extends Container {
     this.value.shrinkTo(null);
     this.title.setFit(room - this.value.textWidth);
     this.value.shrinkTo(this.title.style.size);
-    // a baked text has a pad around its letters: the letters start at x, so the sprite starts a pad before it
-    this.title.position.set(x0 - this.pad(this.title), H.h / 2);
-    this.value.position.set(this.iw - H.starPic - H.valueGap + this.pad(this.value), H.h / 2);
+    this.title.position.set(x0, H.h / 2);
+    this.value.position.set(this.iw - H.starPic - H.valueGap, H.h / 2);
     // two long captions do not stand in one row of a narrow card: what is saved goes, what is left stands in the middle
     const both = this.saved.textWidth + this.left.textWidth + H.gap <= this.iw;
     this.saved.visible = both;

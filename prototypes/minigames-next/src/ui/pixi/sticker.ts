@@ -325,6 +325,8 @@ export class Sticker extends Container {
           const adv = width(cells.slice(0, i).join(""), s.size, 0, s) + i * s.track;
           sp.x = -total * anchor + adv + width(cells[i], s.size, 0, s) / 2;
         }
+        // the letters' edge stands on the origin, not their picture's, which has room for the outline (anchor 0 or 1)
+        else sp.x = (ax - 0.5) * 2 * pad;
         sp.x = grid(sp.x - ax * w) + ax * w;
         sp.y = yMid;
         if (first) this.corner = { x: sp.x - ax * w, y: sp.y - h / 2 };
