@@ -157,7 +157,6 @@ const nl: Messages = {
   "sheets.viaCrypto": "MET CRYPTO",
   "sheets.viaStars": "MET STERREN",
   "sheets.payWith": "BETALEN",
-  "sheets.back": "TERUG",
   "sheets.youHave": "je hebt",
   "sheets.almostLeft": "— nog niet genoeg",
   "sheets.shortBy": "— {n}\u00A0★ te weinig",

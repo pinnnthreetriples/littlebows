@@ -26,11 +26,20 @@ const linkedCheck = async (page: Page) => expect.poll(() => linked(page), { time
 const linked = async (page: Page) => (await tgCalls(page)).some((c) => c[0] === "openTelegramLink" && c[1] === INVOICE_URL);
 
 const BOTH = ["stars", "cryptobot"];
-const WORDS = { stars: /^ЗВЁЗДАМИ$/, crypto: /^КРИПТОВАЛЮТОЙ$/, back: /^НАЗАД$/ };
+const WORDS = { stars: /^ЗВЁЗДАМИ$/, crypto: /^КРИПТО$/ };
 const shown = async (page: Page) => (await texts(page)).filter((t) => !t.off).map((t) => t.text.replace(/\s+/g, " "));
 const visible = async (page: Page, re: RegExp) => (await shown(page)).some((t) => re.test(t));
 const goProfile = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));
 const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+
+/** where the open sheet's cross stands; null when it is not shown */
+const cross = (page: Page) => page.evaluate(() => {
+  type Node = { label?: string; visible: boolean; children?: Node[]; getGlobalPosition(): { x: number; y: number } };
+  const walk = (n: Node, l: string): Node | null => (!n.visible ? null : n.label === l ? n : (n.children ?? []).map((c) => walk(c, l)).find(Boolean) ?? null);
+  const sheets = walk((window as unknown as { __probe: { stage(): Node } }).__probe.stage(), "sheets");
+  const p = sheets && walk(sheets, "sheetClose")?.getGlobalPosition();
+  return p ? { x: p.x, y: p.y } : null;
+});
 
 /** the two screens that pay: «ПОПОЛНИТЬ» of the profile (its request and the amount it asks for) and «ПОПЫТКИ» of the tries chip */
 const SCREENS = {
@@ -72,7 +81,9 @@ for (const screen of ["topup", "shop"] as const) {
     const w = await payScreen(page, screen);
     await expect.poll(() => visible(page, WORDS.crypto), { timeout: 10_000 }).toBe(true);
     expect(await visible(page, WORDS.stars)).toBe(true);
-    expect(await visible(page, WORDS.back)).toBe(true);
+    // the cross is the way back, there is no «НАЗАД» button (owner 2026-12-16)
+    expect(await cross(page)).not.toBeNull();
+    expect(await visible(page, /^НАЗАД$/)).toBe(false);
     // stars only: no sum in money on the window
     expect((await shown(page)).filter((t) => /[₽$€]/.test(t))).toEqual([]);
     expect(w.count(S.path)).toBe(0);
@@ -91,18 +102,19 @@ for (const screen of ["topup", "shop"] as const) {
       expect(w.of(S.path).map((h) => h.body?.method)).toEqual([method]);
     });
 
-  for (const how of ["НАЗАД button", "Telegram's Back"] as const)
+  for (const how of ["the cross", "Telegram's Back"] as const)
     test(`${screen}: ${how} returns to the same sheet with the pack still picked, and sends nothing`, async ({ page }) => {
       const w = await payScreen(page, screen, BOTH, true);
-      await expect.poll(() => visible(page, WORDS.back), { timeout: 10_000 }).toBe(true);
-      if (how === "НАЗАД button") {
-        // the window's own button is the lowest «НАЗАД» (the profile's back arrow lies under the sheet)
-        const b = (await texts(page)).filter((t) => WORDS.back.test(t.text) && !t.off).sort((p, q) => q.y - p.y)[0];
-        await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
+      await expect.poll(() => visible(page, WORDS.crypto), { timeout: 10_000 }).toBe(true);
+      if (how === "the cross") {
+        await settle(page);
+        const b = (await cross(page))!;
+        await page.mouse.click(b.x, b.y);
       } else await back(page);
       // the sheet's own button is on the screen again and the window is gone
       await expect.poll(() => visible(page, PAY), { timeout: 10_000 }).toBe(true);
       expect(await visible(page, WORDS.crypto)).toBe(false);
+      expect(await cross(page), "the sheet has its cross").not.toBeNull();
       expect(w.count(S.path), "nothing is sent by going back").toBe(0);
       // the pack picked before the trip is the one asked for after it
       await tapText(page, PAY);

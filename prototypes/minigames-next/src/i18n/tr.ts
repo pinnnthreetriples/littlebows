@@ -157,7 +157,6 @@ const tr: Messages = {
   "sheets.viaCrypto": "KRİPTO İLE",
   "sheets.viaStars": "YILDIZLA",
   "sheets.payWith": "ÖDEME",
-  "sheets.back": "GERİ",
   "sheets.youHave": "sende",
   "sheets.almostLeft": "— henüz yetmiyor",
   "sheets.shortBy": "— {n}\u00A0★ eksik",

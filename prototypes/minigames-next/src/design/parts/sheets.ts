@@ -183,11 +183,11 @@ export const sheetsLook = {
     tick: { size: 22, right: 8, y: 4, duration: time.medium3 },
     cta: { ...cta.main, top: -4, bottom: -8 },
   },
-  /** the window «чем платишь» inside the pay sheet: two equal rows (the coin or the star, the word), `gap` between them, the
-   *  «НАЗАД» button under them (`backGap` away); the picture stands `pad` from the row's end, the word `gap` after it */
+  /** the window «чем платишь» inside the pay sheet: two equal rows (the coin or the star, the word), `gap` between them,
+   *  `top` over them (the ribbon's stars hang there), `bottom` under them; the picture stands `pad` from the row's end, the word `gap` after it */
   payChoice: {
     row: { h: 62, gap: 12, icon: 40, pad: 16, wordGap: 8, slack: 10, eps: 0.01, press: 0.97 },
-    back: { w: 132, h: 40, gap: 14, bottom: 4 },
+    top: 34, bottom: 8,
     /** the rows come in one after another */
     in: { rise: 14, step: 0.06, duration: time.medium3 },
   },

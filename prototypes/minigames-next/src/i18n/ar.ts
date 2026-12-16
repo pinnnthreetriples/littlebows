@@ -157,7 +157,6 @@ const ar: Messages = {
   "sheets.viaCrypto": "بالعملة الرقمية",
   "sheets.viaStars": "بالنجوم",
   "sheets.payWith": "الدفع",
-  "sheets.back": "رجوع",
   "sheets.youHave": "لديك",
   "sheets.almostLeft": "— لا يكفي بعد",
   "sheets.shortBy": "— ينقص {n}\u00A0★",

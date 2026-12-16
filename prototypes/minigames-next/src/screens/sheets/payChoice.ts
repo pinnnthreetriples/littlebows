@@ -1,6 +1,6 @@
 // «ОПЛАТИТЬ» of the tries' shop and of the top-up (one code for both): with one way to pay on, the button goes straight
-// to it; with two, the panel turns to a second page «ОПЛАТА» with two equal rows, «ЗВЁЗДАМИ» and «КРИПТОВАЛЮТОЙ». The page
-// keeps the sheet and its chosen pack (it is the same sheet): «НАЗАД», the cross, Telegram's Back bring the first page back as it was.
+// to it; with two, the panel turns to a second page «ОПЛАТА» with two equal rows, «ЗВЁЗДАМИ» and «КРИПТО». The page
+// keeps the sheet and its chosen pack (it is the same sheet): the cross, Telegram's Back bring the first page back as it was.
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
@@ -8,8 +8,7 @@ import { ease } from "../../design/tokens";
 import type { ArtName } from "../../design/art";
 import type { Sheet } from "./base";
 import { tk } from "./flows";
-import { payRow, smallButton } from "./parts";
-import { pressable } from "../../ui/pixi/kit";
+import { payRow } from "./parts";
 
 const K = sheetsLook, C = K.payChoice;
 export type PayMethod = "stars" | "cryptobot";
@@ -40,16 +39,13 @@ function openChoice(s: Sheet, run: (method: PayMethod) => void): void {
     r.destroy({ children: true });
     return payRow(ways[i][0], ways[i][1], w, () => take(ways[i][2]), size);
   });
-  let y = s.top;
+  // the window is short on any screen: the full room under the ribbon's stars, never the tight one of a low screen
+  let y = K.layout.border + C.top;
   rows.forEach((r, i) => {
     r.position.set(K.layout.border + w / 2, y + R.h / 2);
     page.addChild(r);
     y += R.h + R.gap;
     gsap.from(r, { y: r.y + C.in.rise, alpha: 0, duration: C.in.duration, delay: i * C.in.step, ease: ease.out });
   });
-  const B = C.back, back = smallButton(tk("sheets.back"), { kind: "cap", role: "btnS", w: B.w, h: B.h, sheen: false });
-  back.position.set(K.layout.border + (w - B.w) / 2, y - R.gap + B.gap);
-  pressable(back, () => s.leavePage(), { hit: { x: 0, y: 0, w: B.w, h: B.h } });
-  page.addChild(back);
-  s.page(page, back.y + B.h + B.bottom + K.layout.border, tk("sheets.payWith"));
+  s.page(page, y - R.gap + C.bottom + K.layout.border, tk("sheets.payWith"));
 }

@@ -157,7 +157,6 @@ const es: Messages = {
   "sheets.viaCrypto": "CON CRIPTO",
   "sheets.viaStars": "CON ESTRELLAS",
   "sheets.payWith": "PAGO",
-  "sheets.back": "ATRÁS",
   "sheets.youHave": "tienes",
   "sheets.almostLeft": "— aún no alcanza",
   "sheets.shortBy": "— faltan {n}\u00A0★",
