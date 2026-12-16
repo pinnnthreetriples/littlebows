@@ -23,9 +23,10 @@ export class Tip extends Container {
   private cap: Frame | null = null;
   private tail = new Graphics();
   private line: Sticker;
-  constructor(text: string, private aim = 0) {
+  /** `maxW`: the widest the capsule may be (a narrow window: its words shrink) */
+  constructor(text: string, maxW: number = B.maxW, private aim = 0) {
     super({ label: "tip" });
-    this.line = new Sticker({ text, role: "head", fit: B.maxW - 2 * B.tip.padX });
+    this.line = new Sticker({ text, role: "head", fit: maxW - 2 * B.tip.padX });
     this.set(text);
   }
   set(text: string): void {
