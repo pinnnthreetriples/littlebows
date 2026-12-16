@@ -1,13 +1,15 @@
-// The backdrop of the day screens: the midnight-blue big top. Pictures one behind another (the far tent, the wheel's shadow, a
-// soft gold glow round the wheel, the frame of poles, valance and ring band), the bulbs' glows and a few gold motes. They
+// The backdrop of the day screens. On the home: the foyer, a closed curtain in a gold portal with two spotlights; as the
+// camera moves in on the wheel (setCamera) the curtain's halves part, the portal passes by and behind them is the
+// midnight-blue big top (the far tent, the frame of poles, valance and ring band). Over them the wheel's shadow, a soft
+// gold glow round the wheel, the bulbs' glows and a few gold motes. They
 // loop forever as functions of time (no timers to restart) and move a little against each other: with the camera
 // (setCamera) and the scroll (setScroll). Still on the lite quality / with reduced motion: the pictures stay, the motion
 // goes (the twinkle and the motes only on high and ultra).
-import { Container, Sprite } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { onFrame } from "../../core/loop";
 import { current } from "../../core/quality";
-import { clamp01 } from "../../fx/curves";
+import { clamp01, smooth } from "../../fx/curves";
 import { palette } from "../../design/tokens";
 import { backdropLook as BD } from "../../design/parts/backdrop";
 
@@ -26,8 +28,14 @@ export class Backdrop extends Container {
   readonly frame = new Sprite();
   readonly halo = glow(BD.halo.color);
   readonly shadow = new Sprite();
-  /** the bulbs' glows, all drawn together over the frame (one additive batch) */
+  /** the home's foyer: the curtain's two halves, the portal, its spotlights */
+  readonly curtainL = new Sprite();
+  readonly curtainR = new Sprite();
+  readonly portal = new Sprite();
+  private spots: Sprite[] = BD.spots.at.map(() => glow(BD.spots.color));
+  /** the big top's bulbs' glows (under the curtain) and the portal's (over it) */
   private bulbs: Sprite[] = BD.bulbs.map(() => glow(BD.bulb.color));
+  private pBulbs: Sprite[] = BD.portalBulbs.map(() => glow(BD.bulb.color));
   private flies: Sprite[] = BD.fireflies.map((f) => {
     const s = glow(f.color);
     s.width = s.height = f.size;
@@ -54,7 +62,15 @@ export class Backdrop extends Container {
     this.shadow.texture = tex("bg_glow");
     this.shadow.anchor.set(0.5);
     this.shadow.tint = palette[BD.shadow.color];
-    this.addChild(this.far, this.shadow, this.halo, this.frame, ...this.bulbs, ...this.flies);
+    const c = tex("bg_curtain"), half = c.frame.width / 2;
+    this.curtainL.texture = new Texture({ source: c.source, frame: new Rectangle(c.frame.x, c.frame.y, half, c.frame.height) });
+    this.curtainR.texture = new Texture({ source: c.source, frame: new Rectangle(c.frame.x + half, c.frame.y, half, c.frame.height) });
+    this.curtainL.anchor.set(1, BD.stage.anchorY);
+    this.curtainR.anchor.set(0, BD.stage.anchorY);
+    this.portal.texture = tex("bg_portal");
+    this.portal.anchor.set(0.5, BD.stage.anchorY);
+    for (const s of this.spots) s.anchor.set(0.5, BD.spots.hang);
+    this.addChild(this.far, this.frame, ...this.bulbs, this.curtainL, this.curtainR, ...this.spots, this.shadow, this.halo, this.portal, ...this.pBulbs, ...this.flies);
     this.offFrame = onFrame((_dt, now) => {
       this.now = now / 1000;
       this.place();
@@ -111,6 +127,40 @@ export class Backdrop extends Container {
     const rt = this.frame.texture;
     this.frame.scale.set((fs * ft.width) / rt.width);
     zoom(this.frame, fx, Math.max(h - bot, fy - scroll * BD.frame.scrollK), BD.frame.camGrow);
+    // the foyer: the curtain and the portal, one picture size, the opening's middle on the wheel; the curtain parts with the camera
+    const St = BD.stage, ct = this.portal.texture;
+    const ss = Math.max(w / ct.width, h / ct.height) * St.overscan;
+    const sTop = ct.height * ss * St.anchorY, sBot = ct.height * ss * St.below;
+    const sy = Math.max(h - sBot, Math.min(sTop, Math.max(h - sBot, cy)) - scroll * St.scrollK);
+    const open = smooth(St.open[0], St.open[1], cam);
+    const tentOn = open > 0;
+    this.far.visible = this.frame.visible = tentOn;
+    for (const b of this.bulbs) b.visible = tentOn;
+    const curtainOn = open < 1;
+    this.curtainL.visible = this.curtainR.visible = curtainOn;
+    const sway = Math.sin((now / St.swayPeriod) * TAU) * St.swayX;
+    const cz = 1 + St.camGrow * cam, cs = ss * cz, travel = (ct.width / 2) * cs * St.travel * open;
+    [this.curtainL, this.curtainR].forEach((half, i) => {
+      const dir = i * 2 - 1; // the left half goes left, the right one right
+      half.scale.set(cs);
+      half.position.set(cx + (dir * sway) / 2 + dir * travel, cy + (sy - cy) * cz);
+    });
+    const pz = 1 + St.portalGrow * cam;
+    this.portal.scale.set(ss * pz);
+    this.portal.position.set(cx, cy + (sy - cy) * pz);
+    this.portal.alpha = 1 - smooth(0, St.portalGone, cam);
+    this.portal.visible = this.portal.alpha > 0;
+    // the spotlights hang under the arch and swing slowly; they go as the curtain parts
+    const P = BD.spots, ps = this.portal.scale.x, base = Math.min(ct.width * ps, h * P.capH);
+    this.spots.forEach((g, i) => {
+      const [u, v] = P.at[i], side = u < 0.5 ? 1 : -1;
+      g.width = base * P.w;
+      g.height = base * P.h;
+      g.position.set(this.portal.x + (u - 0.5) * ct.width * ps, this.portal.y + (v - St.anchorY) * ct.height * ps);
+      g.rotation = -side * P.tilt + Math.sin((now / P.period + i / 2) * TAU) * P.swing;
+      g.alpha = P.alpha * (1 - open);
+      g.visible = g.alpha > 0;
+    });
     // the wheel's shadow, under the rim; it goes as the camera moves in (the wheel leaves the backdrop's scale)
     const S = BD.shadow, rim = S.rimAt1 * this.k;
     this.shadow.width = this.shadow.height = rim * S.size;
@@ -124,12 +174,18 @@ export class Backdrop extends Container {
     // bulbs: each on its picture, twinkling (two waves multiplied) on high and ultra
     const B = BD.bulb;
     const twinkle = move && (lvl === "high" || lvl === "ultra");
-    BD.bulbs.forEach((b, i) => {
-      const pic = b.on === "frame" ? this.frame : this.far, t = pic.texture, g = this.bulbs[i];
+    const light = (b: { on: "frame" | "far" | "portal"; u: number; v: number; phase: number }, g: Sprite, fade: number): void => {
+      const pic = b.on === "frame" ? this.frame : b.on === "far" ? this.far : this.portal, t = pic.texture;
       g.width = g.height = t.width * pic.scale.x * B.width;
-      g.position.set(pic.x + (b.u - 0.5) * t.width * pic.scale.x, pic.y + (b.v - F.anchorY) * t.height * pic.scale.y);
+      g.position.set(pic.x + (b.u - 0.5) * t.width * pic.scale.x, pic.y + (b.v - pic.anchor.y) * t.height * pic.scale.y);
       const a = (now / B.period + b.phase * B.phaseSpread) * TAU;
-      g.alpha = B.alpha * (twinkle ? 1 - B.twinkle * (0.5 - 0.5 * Math.sin(a) * Math.sin(a * B.fastK)) : 1);
+      g.alpha = fade * B.alpha * (twinkle ? 1 - B.twinkle * (0.5 - 0.5 * Math.sin(a) * Math.sin(a * B.fastK)) : 1);
+    };
+    const lit = 1; // the big top's bulbs: full when shown (the curtain covers them)
+    if (tentOn) BD.bulbs.forEach((b, i) => light(b, this.bulbs[i], lit));
+    BD.portalBulbs.forEach((b, i) => {
+      light(b, this.pBulbs[i], this.portal.alpha);
+      this.pBulbs[i].visible = this.portal.visible;
     });
   }
 

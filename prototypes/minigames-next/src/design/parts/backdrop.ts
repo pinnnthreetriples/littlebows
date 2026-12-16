@@ -1,5 +1,8 @@
-// The backdrop of the day screens (ui/pixi/backdrop.ts): the midnight-blue big top (owner 2026-12-16, round 6: the circus
-// tent in midnight navy and ivory with gold, under indigo-violet plates; the emerald one before it was not his pick). Layers, back to front: the far tent (striped walls, a
+// The backdrop of the day screens (ui/pixi/backdrop.ts). On the home: the foyer before the closed curtain (owner 2026-12-16,
+// «7» of docs/review/look3/06-home-bg: the curtain, the gold portal with its bulb pillars and the starred stage, two
+// spotlights). When the camera moves in on the wheel the curtain parts, the portal passes by, and behind it is the
+// midnight-blue big top (owner 2026-12-16, round 6: the circus tent in midnight navy and ivory with gold; he likes it only
+// for the spin). The big top's layers, back to front: the far tent (striped walls, a
 // spotlight, the railing with its lamps, the shiny ring floor), the soft gold glow round the wheel, the wheel's shadow, the
 // frame (the two striped poles, the top valance with its bulbs and bunting, the ring's front band; a keyed PNG of the same
 // size as the far picture, laid on it), the bulbs' glows and a few gold motes in the spotlight. Glossy cast-toy look,
@@ -54,6 +57,41 @@ export const backdropLook = {
     /** the twinkle: alpha share, seconds per twinkle, a second wave this many times faster, the phases spread by this */
     twinkle: 0.45, period: 2.4, fastK: 2.3, phaseSpread: 3.1,
   },
+  /**
+   * The home's foyer. Its two pictures are of one size: the closed curtain (split in two halves that part) and the keyed
+   * portal laid on it. Placed like the far tent (cover × overscan, the opening's middle on the wheel).
+   */
+  stage: {
+    anchorY: 0.42, below: 0.58, overscan: 1.04,
+    scrollK: 0.06,
+    /** the curtain: the camera's share (0..1) over which it parts, each half's travel as a share of its own width, its growth */
+    open: [0.05, 0.85], travel: 1.04, camGrow: 0.06,
+    /** the portal passes by the camera: its growth over the camera and the camera's share by which it has faded out */
+    portalGrow: 0.7, portalGone: 0.8,
+    /** the curtain's slow breath: px each way, seconds */
+    swayX: 3, swayPeriod: 9,
+  },
+  /** two spotlights from under the portal's arch: the glow picture stretched down, swinging slowly, gone as the curtain parts */
+  spots: {
+    color: "gold5", alpha: 0.24,
+    /** where they hang on the portal (u, v), their width and height as shares of the portal picture's width, never more
+     *  than `capH` of the screen's height (a wide window draws the portal big) */
+    at: [[0.29, 0.2], [0.71, 0.2]], w: 0.3, h: 0.9, capH: 0.7,
+    /** the light hangs from this point of the glow picture (share of its height) */
+    hang: 0.08,
+    /** tilt toward the middle and the swing (radians), seconds per swing */
+    tilt: 0.32, swing: 0.1, period: 8,
+  },
+  /**
+   * The portal's bulbs: the arch's row and the two pillars, the pillars' lights running upward (their phases step along).
+   */
+  portalBulbs: [
+    { on: "portal", u: 0.042, v: 0.099, phase: 0.1 }, { on: "portal", u: 0.117, v: 0.102, phase: 0.6 }, { on: "portal", u: 0.2, v: 0.1, phase: 0.3 }, { on: "portal", u: 0.282, v: 0.09, phase: 0.85 }, { on: "portal", u: 0.362, v: 0.074, phase: 0.45 }, { on: "portal", u: 0.438, v: 0.059, phase: 0.05 }, { on: "portal", u: 0.572, v: 0.059, phase: 0.7 }, { on: "portal", u: 0.64, v: 0.074, phase: 0.25 }, { on: "portal", u: 0.704, v: 0.088, phase: 0.55 }, { on: "portal", u: 0.791, v: 0.1, phase: 0.15 }, { on: "portal", u: 0.874, v: 0.103, phase: 0.9 }, { on: "portal", u: 0.953, v: 0.1, phase: 0.35 }, { on: "portal", u: 0.192, v: 0.166, phase: 0.4 }, { on: "portal", u: 0.803, v: 0.168, phase: 0.8 }, { on: "portal", u: 0.296, v: 0.2, phase: 0.2 }, { on: "portal", u: 0.703, v: 0.2, phase: 0.65 },
+    { on: "portal", u: 0.104, v: 0.34, phase: 0.0 }, { on: "portal", u: 0.104, v: 0.368, phase: 0.083 }, { on: "portal", u: 0.104, v: 0.412, phase: 0.166 }, { on: "portal", u: 0.104, v: 0.456, phase: 0.249 }, { on: "portal", u: 0.104, v: 0.489, phase: 0.332 }, { on: "portal", u: 0.104, v: 0.527, phase: 0.415 }, { on: "portal", u: 0.104, v: 0.572, phase: 0.498 }, { on: "portal", u: 0.104, v: 0.625, phase: 0.581 },
+    { on: "portal", u: 0.894, v: 0.34, phase: 0.0 }, { on: "portal", u: 0.894, v: 0.368, phase: 0.083 }, { on: "portal", u: 0.894, v: 0.412, phase: 0.166 }, { on: "portal", u: 0.894, v: 0.456, phase: 0.249 }, { on: "portal", u: 0.894, v: 0.489, phase: 0.332 }, { on: "portal", u: 0.894, v: 0.527, phase: 0.415 }, { on: "portal", u: 0.894, v: 0.572, phase: 0.498 }, { on: "portal", u: 0.894, v: 0.625, phase: 0.581 },
+    { on: "portal", u: 0.013, v: 0.361, phase: 0.04 }, { on: "portal", u: 0.013, v: 0.402, phase: 0.123 }, { on: "portal", u: 0.013, v: 0.432, phase: 0.206 }, { on: "portal", u: 0.013, v: 0.462, phase: 0.289 }, { on: "portal", u: 0.013, v: 0.488, phase: 0.372 }, { on: "portal", u: 0.013, v: 0.522, phase: 0.455 }, { on: "portal", u: 0.013, v: 0.546, phase: 0.538 }, { on: "portal", u: 0.013, v: 0.577, phase: 0.621 }, { on: "portal", u: 0.013, v: 0.607, phase: 0.704 }, { on: "portal", u: 0.013, v: 0.642, phase: 0.787 },
+    { on: "portal", u: 0.984, v: 0.361, phase: 0.04 }, { on: "portal", u: 0.984, v: 0.402, phase: 0.123 }, { on: "portal", u: 0.984, v: 0.432, phase: 0.206 }, { on: "portal", u: 0.984, v: 0.462, phase: 0.289 }, { on: "portal", u: 0.984, v: 0.488, phase: 0.372 }, { on: "portal", u: 0.984, v: 0.522, phase: 0.455 }, { on: "portal", u: 0.984, v: 0.546, phase: 0.538 }, { on: "portal", u: 0.984, v: 0.577, phase: 0.621 }, { on: "portal", u: 0.984, v: 0.607, phase: 0.704 }, { on: "portal", u: 0.984, v: 0.642, phase: 0.787 },
+  ],
   /** gold motes drifting in the spotlight (only on the high and ultra quality, never with reduced motion) */
   fireflies: [
     { x: 0.16, y: 0.34, rx: 18, ry: 26, period: 11, size: 12, color: "gold5", phase: 0.1 },
