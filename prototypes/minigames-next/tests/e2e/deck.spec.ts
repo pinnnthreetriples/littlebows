@@ -2,6 +2,7 @@
 // real touch (CDP touch events), a spring-back, a fast flick, a tap on a side label, and the frame budget during a drag.
 import { test, expect, K, type Page } from "./fast";
 import { open, SIZES, texts, type TextReport } from "./helpers";
+import { MESSAGES, type Lang } from "./langs";
 
 const CARD = { x: 195, y: 425 };
 /** opens the 5-video win window, the chest, and waits for the deck */
@@ -186,13 +187,17 @@ const tap = async (page: Page, re: RegExp) => {
 };
 const has = (page: Page, re: RegExp) => texts(page).then((all) => all.some((x) => re.test(x.text.replace(/\s+/g, " "))));
 /** the deck of `n` cards (room found, three or four cards come as a fan: no chest to wait for) at a window size */
-async function deckAt(page: Page, w: number, h: number, n: number, extra = "secret", openWord = "ОТКРЫТЬ СУНДУК"): Promise<void> {
+async function deckAt(page: Page, w: number, h: number, n: number, extra = "secret", lang: Lang = "ru"): Promise<void> {
+  // the win window's button says the short word where the full one does not fit (320 × 480)
+  const openWords = [MESSAGES[lang]["win.open"], MESSAGES[lang]["win.open.short"]];
   await page.setViewportSize({ width: w, height: h });
   await open(page, `q=high&keys=0&show=4&cards=${n}&${extra}`);
-  await page.waitForFunction((o) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === o), openWord, { timeout: 30_000 });
+  await page.waitForFunction((o) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => o.includes(t.text)), openWords, { timeout: 30_000 });
   await page.waitForTimeout(1500);
-  await tap(page, new RegExp(`^${openWord}$`));
+  await tap(page, new RegExp(`^(${openWords.join("|")})$`));
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^\p{Nd}+\s*\/\s*\p{Nd}+$/u.test(t.text)), null, { timeout: 30_000 });
+  // the buttons and the nest come in after the last card has landed (on a slow machine later than a fixed wait)
+  await expect.poll(async () => !!(await hook<DeckHook>(page, "deck"))?.buttons, { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(2500);
 }
 
@@ -298,10 +303,10 @@ for (const [w, h] of SIZES)
   });
 
 // the nest's hint: plain words, at least 12 px at every window size, never squeezed, wholly inside the capsule (ru, de, ar)
-for (const [lang, word] of [["ru", "ОТКРЫТЬ СУНДУК"], ["de", "TRUHE ÖFFNEN"], ["ar", "افتح الصندوق"]] as const)
+for (const lang of ["ru", "de", "ar"] as const)
   for (const [w, h] of SIZES)
     test(`${lang} ${w}×${h}: the nest's hint reads (12 px and up, not squeezed, inside its capsule)`, async ({ page }) => {
-      await deckAt(page, w, h, 3, `secret&lang=${lang}`, word);
+      await deckAt(page, w, h, 3, `secret&lang=${lang}`, lang);
       const nest = (await hook<DeckHook>(page, "deck"))!.nest;
       const lines = (await texts(page)).filter((t) => t.y >= nest.y - 1 && t.y + t.h <= nest.y + nest.h + 1 && t.x >= nest.x - 1 && t.x < nest.x + nest.w);
       expect(lines.length, "the hint's two lines").toBe(2);

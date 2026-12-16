@@ -102,12 +102,12 @@ export class Deck {
       c.on("pointerupoutside", (e) => env.run(() => this.up(i, e)));
       this.fan.addChild(c);
     });
-    this.scenery = new Scenery(this.geo.cx, this.geo.foc, this.geo.s);
     // the key nest: empty or with the keys of cards decided before a reload; the hint until the first sale (it comes in
     // when the buttons do)
     const sold = this.early.filter(([, k]) => k === "s").length;
     this.nest = new KeyNest(found ? "nt_key" : "fx_star", Math.min(uiLook.bubble.maxW, env.w - 2 * L.nest.side), sold ? null : this.hintWords(), sold, env.run);
     this.nest.position.set(this.geo.cx, env.h - L.nest.bottom);
+    this.scenery = new Scenery(this.geo.cx, this.geo.foc, this.geo.s, this.nest.frame.y - L.nest.pad.gap);
     this.nest.alpha = 0;
     this.pui.addChild(this.nest);
     probeHook("deck", () => ({ left: this.order.length, sold: this.chosen.s, kept: this.chosen.g, keys: this.nest.count, flying: this.flying, nest: this.nest.frame, buttons: this.choice ? { s: rectOf(this.choice.s), g: rectOf(this.choice.g) } : null }));

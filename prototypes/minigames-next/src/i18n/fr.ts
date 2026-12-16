@@ -93,7 +93,7 @@ const fr: Messages = {
   "lure.win": "GAGNE DES ÉTOILES",
   "lure.line": "Derrière la porte\u00A0: une roue où l'on peut gagner des étoiles.",
   "lure.step1": "Gagne une vidéo",
-  "lure.step2": "Vends-la\u00A0: une clé",
+  "lure.step2": "Vends-la pour une clé",
   "lure.step3": "Gagne des étoiles",
   "almost.title": "PRESQUE\u00A0!",
   "almost.enough": "ASSEZ",
