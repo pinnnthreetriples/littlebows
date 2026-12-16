@@ -314,7 +314,7 @@ for (const [w, h] of SIZES)
   });
 
 // the nest's hint: plain words, at least 12 px at every window size, never squeezed, wholly inside the capsule (ru, de, ar)
-for (const lang of ["ru", "de", "ar"] as const)
+for (const lang of (process.env.PW_LANGS ?? "ru,de,ar").split(",") as Lang[])
   for (const [w, h] of SIZES)
     test(`${lang} ${w}×${h}: the nest's hint reads (12 px and up, not squeezed, inside its capsule)`, async ({ page }) => {
       await deckAt(page, w, h, 3, `secret&lang=${lang}`, lang);

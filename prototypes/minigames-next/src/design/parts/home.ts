@@ -44,13 +44,13 @@ export const homeLook = {
    *  the clock in a dark pill of its own just left of the arrow button (it nudges toward the offer), the stopwatch over the
    *  pill's left end, the words ending `textGap` before the stopwatch. The line is the set's small type. */
   offerPlate: {
-    textX: 58, titleY: 19, subY: 38, textGap: 5,
+    textX: 58, titleY: 19, subY: 38, textGap: 4,
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
-    pill: { h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
+    pill: { h: 24, gap: 3, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 10 },
     watch: { size: 27, over: 4 },
     /** the clock is at most this wide: the title beside it keeps its size */
-    clockFit: 77,
+    clockFit: 73,
   },
   games: {
     bob: 1.5,
