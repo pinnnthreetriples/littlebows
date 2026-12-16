@@ -1,7 +1,7 @@
 // Hooks for the automatic checks (Playwright reads window.__probe): texts that left the screen or were squeezed to
 // fit, scene switching without taps, a frozen clock for keyframe snapshots, memory numbers. Cheap and inert until
 // called; nothing here runs per frame.
-import type { Container } from "pixi.js";
+import { Rectangle, type Container } from "pixi.js";
 import gsap from "gsap";
 import { app } from "./app";
 import { back, go, depth, navBusy } from "./nav";
@@ -13,7 +13,9 @@ import { Label, sharpness } from "../ui/pixi/kit";
 // A check that records every animation (tests/e2e/same-look.spec.ts) defines this hook before the page loads.
 (globalThis as { __gsapHook?: (g: typeof gsap) => void }).__gsapHook?.(gsap);
 
-interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean }
+interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean;
+  /** CSS px the letters stick out of the width they were given (0: they stand in it); the letters' own box; the part of the stage it is in */
+  over: number; box: { x: number; y: number; w: number; h: number }; layer: number }
 
 const scrolling = new WeakSet<Container>();
 /** A container the player scrolls: what is in it may be below the screen (the checks only look at its sides). */
@@ -23,6 +25,7 @@ function texts(): TextReport[] {
   const out: TextReport[] = [];
   const W = app.screen.width, H = app.screen.height;
   // a page that scrolls (the home below the fold): its texts may lie below the screen, never past its sides
+  let layer = 0;
   const walk = (c: Container, scrolled = false): void => {
     if (!c.visible || c.alpha < 0.05) return;
     scrolled ||= scrolling.has(c);
@@ -34,13 +37,19 @@ function texts(): TextReport[] {
         // letters' size on the screen in CSS px: own size × the world scale
         const k = Math.hypot(c.worldTransform.a, c.worldTransform.b);
         const own = c instanceof Sticker ? c.style.size : c.fontPx;
-        out.push({ text, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), squeeze: c instanceof Sticker ? +c.squeeze.toFixed(2) : 1, px: +(own * k).toFixed(1), off });
+        const own0 = c instanceof Sticker ? c.letters : c.getLocalBounds().rectangle;
+        const m = c.worldTransform, p = m.apply({ x: own0.x, y: own0.y }), q = m.apply({ x: own0.right, y: own0.bottom });
+        const box = new Rectangle(Math.min(p.x, q.x), Math.min(p.y, q.y), Math.abs(q.x - p.x), Math.abs(q.y - p.y));
+        out.push({ text, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), squeeze: c instanceof Sticker ? +c.squeeze.toFixed(2) : 1, px: +(own * k).toFixed(1), off, over: c instanceof Sticker ? +(c.over * k).toFixed(1) : 0, box: { x: box.x, y: box.y, w: box.width, h: box.height }, layer });
       }
       return;
     }
     for (const k of c.children) walk(k as Container, scrolled);
   };
-  walk(app.stage);
+  app.stage.children.forEach((c, i) => {
+    layer = i;
+    walk(c as Container);
+  });
   return out;
 }
 

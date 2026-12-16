@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
  * phone turned on its side. */
 export const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800], [375, 667], [390, 844], [402, 874], [430, 932], [420, 600], [768, 1024], [844, 390]];
 
-export interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean }
+export interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean; over: number; box: { x: number; y: number; w: number; h: number }; layer: number }
 
 /** Opens the game in demo mode and waits for the first scene. */
 export async function open(page: Page, query: string): Promise<string[]> {
@@ -39,3 +39,14 @@ export async function settle(page: Page, gap = 300, max = 3500): Promise<void> {
 export const texts = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { texts(): TextReport[] } }).__probe.texts());
 export const probe = <T>(page: Page, fn: string, ...args: unknown[]) =>
   page.evaluate(([f, a]) => (window as unknown as { __probe: Record<string, (...x: unknown[]) => unknown> }).__probe[f as string](...(a as unknown[])), [fn, args] as const) as Promise<T>;
+
+/** pairs of texts whose letters lie on each other (not a clock's digits: they stand shoulder to shoulder in their cells) */
+export function clashes(t: TextReport[]): string[] {
+  const out: string[] = [];
+  t.forEach((a, i) => t.slice(i + 1).forEach((b) => {
+    const w = Math.min(a.box.x + a.box.w, b.box.x + b.box.w) - Math.max(a.box.x, b.box.x), h = Math.min(a.box.y + a.box.h, b.box.y + b.box.h) - Math.max(a.box.y, b.box.y);
+    // a label's box is its line height: two lines of one block may share a few px of it
+    if (w > 1 && h > 5 && a.text.length + b.text.length > 2 && !a.off && !b.off) out.push(`«${a.text}» on «${b.text}» by ${w.toFixed(0)}×${h.toFixed(0)} px`);
+  }));
+  return out;
+}

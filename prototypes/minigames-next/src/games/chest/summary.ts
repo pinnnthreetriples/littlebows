@@ -16,7 +16,7 @@ import { toast as domToast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
 import { probeHook } from "../../core/probe";
 import { D2R } from "../../fx/curves";
-import { label, legibleScale, pic } from "../../ui/pixi/kit";
+import { label, legibleScale, pic, type Label } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -47,24 +47,29 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     board.position.set(cx, F.y);
     board.pivot.set(cx, F.y);
     const RB = L.ribbon;
-    const title = new Ribbon(tk("deck.summary"), RB.tone);
+    const title = new Ribbon(tk("deck.summary"), RB.tone, RB.size);
     // its word never under legible.px: in a small card zone the ribbon grows past the zone's scale
     const rk = legibleScale(RB.k * s, title.title.style.size);
     title.scale.set(rk);
     title.position.set(cx - (RB.w * rk) / 2, F.y + RB.dy * s - RB.mid * rk);
     onFrame((t) => title.update(t));
     board.addChild(title);
+    // the numbers and their lines under the podium: the same steps on every window (scaled with a small card zone they ran
+    // into each other). Two long lines side by side: each wraps in its half of the screen, and the columns part if needed
+    const pair = nSold > 0 && nKept > 0, numY = F.y + L.podium * s + L.num.gap + L.num.size / 2, lineTop = numY + L.num.size / 2 + L.line.gap;
+    const half = (env.w - 2 * L.line.side - L.line.apart) / 2;
+    const words = (text: string) => label(text, "small", "white", { align: "center", shadow: "ink5", wrap: pair ? half : env.w - 2 * L.line.side });
+    let linesEnd = lineTop, textDx = L.medal.dx * s;
     /** `flyer`: the icon is not there until the key from the nest arrives (and bumps) */
-    const medal = (side: number, icon: "nt_key" | "fx_star" | "ic_video", iw: number, num: string, line: string, at: number, flyer?: Sprite): Container => {
-      const c = new Container({ label: "medal" }), x = cx + side * L.medal.dx * s;
+    const medal = (side: number, icon: "nt_key" | "fx_star" | "ic_video", iw: number, num: string, l: Label, at: number, flyer?: Sprite): Container => {
+      const c = new Container({ label: "medal" }), x = cx + side * L.medal.dx * s, tx = cx + side * textDx;
       const m = pic("bt_medal", L.medal.w * s);
       m.position.set(x, F.y + L.medal.dy * s);
       const ic = pic(icon, iw * s);
       ic.position.copyFrom(m.position);
       const n = new Sticker({ text: num, style: "btnViolet", tone: { size: L.num.size, sw: L.num.sw, depth: L.num.depth }, letters: true, hot: true });
-      n.position.set(x, F.y + L.num.dy * s);
-      const l = label(line, "small", "gold6", { align: "center", shadow: "ink5" });
-      l.position.set(x, F.y + L.line.dy * s);
+      n.position.set(tx, numY);
+      l.position.set(tx, lineTop + l.height / 2);
       n.alpha = l.alpha = 0;
       c.addChild(m, ic, n, l);
       if (flyer) ic.alpha = 0;
@@ -105,14 +110,17 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       }, F2.at);
     }
     nest.dismiss(!!nSold);
-    const keyLine = deck.found ? tk("deck.sumKeys", { n: nSold }) : tk("deck.surpriseYours", { n: nSold });
+    const keyLine = words(deck.found ? tk("deck.sumKeys", { n: nSold }) : tk("deck.surpriseYours", { n: nSold }));
+    const videoLine = words(tk("deck.sumVideos", { n: nKept }));
+    if (pair) textDx = Math.max(textDx, ((keyLine.textWidth + videoLine.textWidth) / 2 + L.line.apart) / 2);
+    linesEnd += Math.max(nSold ? keyLine.height : 0, nKept || !nSold ? videoLine.height : 0);
     const keyMedal = nSold ? medal(keySide, art, keyIcon, `+${nSold}`, keyLine, A.keys, flyer) : null;
     if (keyMedal) board.addChild(keyMedal);
-    if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), tk("deck.sumVideos", { n: nKept }), A.videos));
+    if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), videoLine, A.videos));
     // what comes next, above the way on
     const noteText = !nSold ? tk("deck.sumChat") : deck.found ? tk("deck.sumRoom") : tk("deck.sumSurprise");
     const note = label(noteText, "caption", "white", { align: "center", shadow: "ink5", wrap: Math.min(L.note.w, env.w - 2 * L.note.side) });
-    note.position.set(cx, Math.min(F.y + L.line.dy * s + L.note.gap, env.h - L.exit.y - L.note.up));
+    note.position.set(cx, Math.min(linesEnd + L.note.gap + note.height / 2, env.h - L.exit.y - L.note.up));
     note.alpha = 0;
     root.addChild(note);
     tl.to(note, { alpha: 1, duration: time.long1, ease: ease.out }, A.videos);
@@ -171,8 +179,8 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       }
     }
 
-    function button(text: string, w: number, y: number, fn: () => void, violet: boolean, dx = 0, duo = false): LampButton {
-      const b = new LampButton(text, w, { violet, onTap: fn, ...(duo ? { fit: w * L.exit.duo.fit, tone: { ...L.exit.duo.tone } } : {}) });
+    function button(text: string, w: number, y: number, fn: () => void, violet: boolean, dx = 0, duo = false, short?: string): LampButton {
+      const b = new LampButton(text, w, { violet, onTap: fn, short, ...(duo ? { fit: w * L.exit.duo.fit, tone: { ...L.exit.duo.tone } } : {}) });
       b.position.set(cx + dx, y);
       root.addChild(b);
       lamps.push(b);
@@ -189,8 +197,8 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       }
       // a video was sold: back to the wheel (violet) or into the room (green), side by side
       const D = L.exit.duo, dw = Math.min(D.w, (env.w - D.side * 2 - D.gap) / 2), ddx = (dw + D.gap) / 2;
-      const a = button(tk("deck.toWheel"), dw, env.h - L.exit.y, () => env.run(() => done()), true, -ddx, true);
-      const b = button(tk("deck.toRoom"), dw, env.h - L.exit.y, () => env.run(() => done(true)), false, ddx, true);
+      const a = button(tk("deck.toWheel"), dw, env.h - L.exit.y, () => env.run(() => done()), true, -ddx, true, tk("deck.toWheel.short"));
+      const b = button(tk("deck.toRoom"), dw, env.h - L.exit.y, () => env.run(() => done(true)), false, ddx, true, tk("deck.toRoom.short"));
       // one row, one size of letters (owner 2026-12-14: «К КОЛЕСУ» was bigger than «В КОМНАТУ»)
       sameSize([a.word, b.word]);
     }

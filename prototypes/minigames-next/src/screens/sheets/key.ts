@@ -16,7 +16,7 @@ const K = sheetsLook, Y = K.key, B = K.layout.border;
 export async function openNoKey(): Promise<void> {
   const s = await Sheet.open({ title: tk("room.needKey"), tone: "epic", bundles: ["room"] });
   const cx = s.bw / 2, cw = s.inner;
-  let y = B + K.layout.padTop;
+  let y = s.top;
   const ticks: ((t: number) => void)[] = [];
   const rows: Container[] = [];
 
@@ -65,7 +65,7 @@ export async function openNoKey(): Promise<void> {
   rows.push(sub);
   y += n1.height + rich.h + s.gap;
 
-  const cta = lamp(tk("room.ok"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, violet: true, onTap: () => s.close() });
+  const cta = lamp(tk("room.ok"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, short: tk("deck.toWheel.short"), violet: true, onTap: () => s.close() });
   const top = y + Y.cta.top;
   cta.position.set(cx, top + cta.h / 2);
   s.content.addChild(cta);

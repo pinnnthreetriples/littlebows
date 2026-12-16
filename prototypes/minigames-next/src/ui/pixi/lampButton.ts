@@ -21,7 +21,7 @@ const L = uiLook.lampButton;
 const CH = L.choice;
 
 /** the «choice» variant: which glass, the icon on the medal (and its width key), the line under the word */
-export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; sub: string }
+export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; sub: string; subShort?: string; short?: string }
 
 /** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
  *  (a tint only darkens green). */
@@ -72,7 +72,7 @@ export class LampButton extends Container {
   private under: Sprite | null = null;
   private gw = 0;
   private gh = 0;
-  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number }; choice?: ChoiceOpts; kind?: keyof typeof L.kinds; h?: number } = {}) {
+  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number }; choice?: ChoiceOpts; kind?: keyof typeof L.kinds; h?: number; short?: string; shown?: number } = {}) {
     super({ label: "lampButton" });
     this.w = w;
     if (opts.choice) {
@@ -121,7 +121,8 @@ export class LampButton extends Container {
     if (this.under) this.under.boundsArea = new Rectangle(0, 0, 0, 0);
     this.addGlints(w / 2 - fh * FR.star.x, y0 + fh * FR.star.y, fh * L.glint.size);
     this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: Math.min(opts.fit ?? w * L.fitK, this.glass.width * FR.word), letters: true, hot: true, dressed: true, own: kind?.own } as const;
-    this.word = new Sticker({ text, ...this.wordOpts });
+    // `short`, `shown`: the word's shorter wording where the full one does not fit (sticker.ts)
+    this.word = new Sticker({ text, ...this.wordOpts, short: opts.short, shown: opts.shown });
     this.word.y = this.glass.y - 1;
     this.art.addChild(this.glass, this.band, fr);
     this.addChild(this.art, ...this.glints, this.word);
@@ -161,11 +162,12 @@ export class LampButton extends Container {
     this.corner = { x: fr.x - fr.texture.width / 2, y: fr.y - fr.texture.height / 2 };
     fr.boundsArea = new Rectangle((-cw * L.rimBox.w) / 2, (-ch * L.rimBox.h) / 2, cw * L.rimBox.w, ch * L.rimBox.h);
     this.addGlints(cw * L.rimBox.w * CH.glint.x, glass.y + ch * CH.glint.y, h * CH.glint.size, glass.x);
-    const W = CH.word, S = CH.sub;
-    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * W.fit, letters: true, hot: true, dressed: true } as const;
-    const word = new Sticker({ text, ...wordOpts });
-    word.position.set(w * W.x, h * W.y);
-    this.sub = new Sticker({ text: o.sub, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * S.fit, letters: false });
+    const W = CH.word, S = CH.sub, bare = w < W.bareUnder;
+    medal.visible = icon.visible = !bare;
+    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * (bare ? W.bareFit : W.fit), letters: true, hot: true, dressed: true } as const;
+    const word = new Sticker({ text, ...wordOpts, short: o.short });
+    word.position.set(bare ? 0 : w * W.x, h * W.y);
+    this.sub = new Sticker({ text: o.sub, short: o.subShort, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * S.fit, letters: false });
     this.sub.position.set(w * S.x, h * S.y);
     this.art.addChild(glass, band, fr);
     this.addChild(this.art, fl, ...this.glints, medal, icon, word, this.sub);
@@ -186,9 +188,9 @@ export class LampButton extends Container {
   }
 
   /** choice variant: a new line under the word (e.g. after the first sale) */
-  setSub(text: string): void {
+  setSub(text: string, short?: string): void {
     if (!this.sub) return;
-    this.sub.text = text;
+    this.sub.say(text, short);
     gsap.fromTo(this.sub.scale, { x: deckLook.motion.sell.keysBump, y: deckLook.motion.sell.keysBump }, { ...deckLook.motion.unit, duration: time.long3, ease: ease.spring });
   }
 

@@ -182,10 +182,12 @@ export class Deck {
     const C = L.choice, R = M.ready, y = this.env.h - C.bottom;
     // on a screen narrower than the 390 phone both buttons shrink to stay inside the margins
     const bw = Math.min(C.w, (this.env.w - C.side * 2 - C.gutter) / 2), dx = (bw + C.gutter) / 2;
-    const sub = this.surprised ? tk("deck.surpriseYours", { n: Math.max(1, this.chosen.s) }) : tk(this.found ? "deck.plusKey" : "deck.surprise");
+    const n = Math.max(1, this.chosen.s);
+    const sub = this.surprised ? tk("deck.surpriseYours", { n }) : tk(this.found ? "deck.plusKey" : "deck.surprise");
+    const subShort = this.surprised ? tk("deck.surpriseYours.short", { n }) : this.found ? undefined : tk("deck.surprise.short");
     this.choice = {
-      s: new LampButton(tk("deck.sell"), bw, { choice: { glass: "violet", icon: this.found ? "nt_key" : "fx_star", iconSize: this.found ? "key" : "star", sub }, onTap: () => this.env.run(() => this.tapSide("s")) }),
-      g: new LampButton(tk("deck.keep"), bw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video", sub: tk("deck.toChat") }, onTap: () => this.env.run(() => this.tapSide("g")) }),
+      s: new LampButton(tk("deck.sell"), bw, { choice: { glass: "violet", icon: this.found ? "nt_key" : "fx_star", iconSize: this.found ? "key" : "star", sub, subShort, short: tk("deck.sell.short") }, onTap: () => this.env.run(() => this.tapSide("s")) }),
+      g: new LampButton(tk("deck.keep"), bw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video", sub: tk("deck.toChat"), subShort: tk("deck.toChat.short") }, onTap: () => this.env.run(() => this.tapSide("g")) }),
     };
     // one row, one size of letters
     sameSize([this.choice.s.word, this.choice.g.word]);
@@ -395,7 +397,7 @@ export class Deck {
     gsap.to(ring, { alpha: 0, duration: S.ring.t, ease: ease.out, onComplete: () => void ring.destroy() });
     // before the room is found the key stays a surprise: the button says the surprise is won
     if (!this.found) {
-      if (!this.surprised) this.choice.s.setSub(tk("deck.surpriseYours", { n: Math.max(1, this.chosen.s) }));
+      if (!this.surprised) this.choice.s.setSub(tk("deck.surpriseYours", { n: Math.max(1, this.chosen.s) }), tk("deck.surpriseYours.short", { n: Math.max(1, this.chosen.s) }));
       this.surprised = true;
     }
     this.fly(at);

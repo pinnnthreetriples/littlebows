@@ -23,7 +23,7 @@ export async function openOffer(): Promise<void> {
   if (!o) return;
   const s = await Sheet.open({ title: tk("offer.title"), tone: "legend", home: true });
   const cx = s.bw / 2, cw = s.inner;
-  let y = B + K.layout.padTop;
+  let y = s.top;
   const ticks: ((t: number) => void)[] = [];
 
   // the note and the button are laid out first: on a short screen the picture block gives up the height they need (on
@@ -32,13 +32,14 @@ export async function openOffer(): Promise<void> {
   const cta = taggedLamp(tk("offer.cta"), Math.min(O.cta.w, cw), {
     size: O.cta.size,
     fit: O.cta.fit,
+    short: tk("offer.cta.short"),
     tag: `\u2212${o.pct}%`,
     onTap: () => {
       toast(tk("offer.soon"));
       s.close();
     },
   });
-  const rest = B + K.layout.padTop + s.gap * 3 + O.cap.h + nt.height + O.cta.top + cta.h + O.cta.bottom + K.tag.hang + B;
+  const rest = s.top + s.gap * 3 + O.cap.h + nt.height + O.cta.top + cta.h + O.cta.bottom + K.tag.hang + B;
   const k = Math.max(K.tag.offMin, Math.min(1, (s.maxH - rest) / O.off.h));
 
   // the picture block: rays, the tag on its string with its glints

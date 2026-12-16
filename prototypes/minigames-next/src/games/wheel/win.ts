@@ -202,7 +202,8 @@ export class WinWindow {
       const keys = this.info.againCost && "keys" in this.info.againCost;
       if (!keys) {
         const left = label(tr("win.triesLeft", { n: num(getWallet().tries) }), "body", "violet1", { align: "center", size: this.ls(TY.body.size) });
-        left.position.set(CX, M.leftY);
+        // a long line above (two rows) moves it down
+        left.position.set(CX, Math.max(M.leftY, M.lineY + (ln.height + left.height) / 2 + M.gap));
         this.body.addChild(left);
         lines.push(left);
       }
@@ -214,7 +215,7 @@ export class WinWindow {
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
     // on a small window the button grows with its word (one share of the word to the glass at every size)
     const BT = W.layout.button, bk = this.ls(BT.tone.size) / BT.tone.size;
-    const b = new LampButton(main, BT.w * bk, { onTap: () => this.close(act), fit: BT.fit * bk, tone: { ...BT.tone, size: BT.tone.size * bk } });
+    const b = new LampButton(main, BT.w * bk, { onTap: () => this.close(act), fit: BT.fit * bk, short: p.kind === "video" ? tr("win.open.short") : undefined, shown: this.stage, tone: { ...BT.tone, size: BT.tone.size * bk } });
     b.position.set(CX, p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2));
     b.alpha = 0;
     this.buttons.push(b);

@@ -40,6 +40,8 @@ export class Sheet {
   readonly content = new Container({ label: "sheetContent" });
   readonly done: Promise<void>;
   readonly gap: number;
+  /** where the first line starts (the panel's border and the room above the line) */
+  readonly top: number;
   private finish!: () => void;
   private root = new Container({ label: "sheet" });
   private dim = new Graphics();
@@ -65,7 +67,9 @@ export class Sheet {
   private constructor(o: SheetOpts, private id: string) {
     const l = layout();
     this.bw = Math.min(l.width, LY.maxW) - LY.side * 2;
-    this.gap = o.home ? LY.gap.home : LY.gap.funnel;
+    const tight = l.height < LY.tight.under;
+    this.gap = tight ? LY.tight.gap : o.home ? LY.gap.home : LY.gap.funnel;
+    this.top = LY.border + (tight ? LY.tight.padTop : LY.padTop);
     this.dimA = o.home ? LY.dim.home : LY.dim.funnel;
     this.bundles = ["win", ...(o.bundles ?? [])];
     this.done = new Promise<void>((r) => (this.finish = r));

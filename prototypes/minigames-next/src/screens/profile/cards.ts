@@ -6,7 +6,7 @@ import { palette } from "../../design/tokens";
 import { profileLook } from "../../design/parts/profile";
 import { uiLook } from "../../design/parts/ui";
 import { D2R } from "../../fx/curves";
-import { label, legibleSize, pic, pressable } from "../../ui/pixi/kit";
+import { label, legibleSize, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { smallButton, type SmallButton } from "../sheets/parts";
 
@@ -102,7 +102,7 @@ export function walletCard(onTopup: () => void, scale = 1): WalletCard {
   // the line between the player and the balance
   const line = new Graphics().moveTo(pad, C.split).lineTo(L.col - pad, C.split).stroke({ color: palette[C.line.color], width: C.line.w, alpha: C.line.alpha });
   // the balance
-  const caption = cap(" ", { ...C.cap, size: legibleSize(C.cap.size, scale) }, 0);
+  const caption = cap(" ", { ...C.cap, size: legibleSize(C.cap.size, scale), fit: L.col - 2 * pad }, 0);
   caption.y = C.cap.y;
   pins.set(caption, pad);
   const star = pic("rb_star", C.star.size);
@@ -152,7 +152,7 @@ export function walletCard(onTopup: () => void, scale = 1): WalletCard {
     },
     setTopup(text) {
       btn?.destroy({ children: true });
-      btn = smallButton(text, { kind: "cap", style: "gold", size: C.btn.size, h: C.btn.h, minW: C.btn.minW });
+      btn = smallButton(text, { kind: "cap", style: "gold", size: legibleSize(C.btn.size, scale), h: C.btn.h, minW: C.btn.minW });
       btn.position.set(L.col - pad - btn.w, C.row - btn.h / 2);
       // the number never runs under the button: it shrinks to the room left of it
       num.setFit(btn.x - C.star.gap - numHolder.x);
@@ -163,7 +163,7 @@ export function walletCard(onTopup: () => void, scale = 1): WalletCard {
 }
 
 // ---- the three tiles (попытки / ключи / выиграно) ----------------------------------------------------------------
-export interface Tile extends Part { num: Sticker; cap: Sticker; setW(w: number): void }
+export interface Tile extends Part { num: Sticker; cap: Label; setW(w: number): void; say(text: string, short: string): void }
 export function tile(kind: "tries" | "keys" | "won", scale = 1): Tile {
   const T = L.mini;
   const root = new Container({ label: kind }), anims: Anim[] = [];
@@ -192,13 +192,19 @@ export function tile(kind: "tries" | "keys" | "won", scale = 1): Tile {
     anims.push(beat(s, M.beat.period * M.coinStarPhase), gl.anim, bob(icon, 0, M.float.period, M.float.dy));
   }
   const num = new Sticker({ text: "0", style: "gold", tone: { size: T.num.size, sw: T.num.sw, depth: T.num.depth }, fit: T.num.fit });
-  // grown back to legible.px on a narrow window, with room to match (not squeezed back under it)
-  const ls = legibleSize(T.label.size, scale);
-  const c = cap(" ", { ...T.label, size: ls, fit: (T.label.fit * ls) / T.label.size });
+  // the caption in the text face: the wide display letters of «ВЫИГРАНО ★» stood on the tile's gold frame
+  const c = label(" ", "bodyStrong", T.label.color, { upper: true, align: "center", shadow: T.label.shadow, size: legibleSize(T.label.size, scale) });
   root.addChild(holder, num, c);
+  let width = Infinity;
   return {
     root, anims, num, cap: c,
+    /** the caption, or its short wording where the tile has no room for the full one */
+    say(text, short) {
+      c.text = text;
+      if (c.textWidth > width - 2 * T.label.side) c.text = short;
+    },
     setW(w) {
+      width = w;
       holder.position.set(w / 2, T.iconY);
       num.position.set(w / 2, T.numY);
       c.position.set(w / 2, T.labelY);

@@ -4,7 +4,7 @@
 // for the stamp/glint/live letter motions; Arabic stays one piece (its letters join).
 import { CanvasSource, Container, Rectangle, Sprite, Texture, type RenderLayer } from "pixi.js";
 import { sticker as STYLES, type StickerName, type StickerStyle } from "../../design/catalog";
-import { hex, rgba, type ColorName } from "../../design/tokens";
+import { hex, legible, rgba, type ColorName } from "../../design/tokens";
 import { fonts } from "../../design/fonts";
 import { ATLAS_RES, atlasFits, atlasPiece } from "./atlas";
 import { textRes } from "../../core/app";
@@ -35,6 +35,11 @@ export interface StickerOpts {
   tone?: Partial<StickerStyle>;
   /** shrink the size until the whole text is at most this wide (CSS px) */
   fit?: number;
+  /** a shorter wording of the same text (its `*.short` key): drawn when the full one would break the game's rule for
+   *  letters in `fit` (design/tokens.ts `legible`: under 12 px on the screen, or squeezed too hard) */
+  short?: string;
+  /** the scale its part is drawn at on the screen (under 1 on a small window), for that rule */
+  shown?: number;
   /** one sprite per letter (ignored for right-to-left scripts) */
   letters?: boolean;
   /** also bake the glowing twin for flashes */
@@ -84,6 +89,12 @@ export function fitSize(text: string, s: StickerStyle, fit: number, lower = isLo
   let size = s.size;
   while (size > S.minSize && measure(text, size, s.track, lower) > fit) size = Math.floor((size - 0.5) * 10) / 10;
   return size;
+}
+
+/** does the whole text stand in `fit` by the game's rule for letters (design/tokens.ts `legible`)? */
+function fits(text: string, s: StickerStyle, fit: number, shown: number): boolean {
+  const size = fitSize(text, s, fit);
+  return size * shown >= legible.px && size >= s.size * legible.squeeze && measure(text, size, s.track) <= fit;
 }
 
 /** fills or strokes the line word by word at the wider word gap */
@@ -176,12 +187,18 @@ export class Sticker extends Container {
     this.build();
   }
 
+  /** the words as drawn (the short wording where the full one does not fit) */
   get text(): string {
-    return this.opts.text;
+    return this.drawn;
   }
   set text(v: string) {
-    if (v === this.opts.text) return;
-    this.opts = { ...this.opts, text: v };
+    this.say(v);
+  }
+  private drawn = "";
+  /** new words, with their shorter wording if they have one */
+  say(text: string, short?: string): void {
+    if (text === this.opts.text && short === this.opts.short) return;
+    this.opts = { ...this.opts, text, short };
     this.changes++;
     this.build();
   }
@@ -200,14 +217,23 @@ export class Sticker extends Container {
 
   /** how much fitting shrank the letters (1 = not at all); the overflow check flags texts squeezed too far */
   squeeze = 1;
+  /** how far (its own px) the letters stick out of `fit` at the smallest size: 0 = they stand in it (for the checks) */
+  get over(): number {
+    return this.opts.fit ? Math.max(0, this.textWidth - this.opts.fit) : 0;
+  }
+  /** the letters' own box, without the room their picture keeps for outline and shadow (for the checks) */
+  get letters(): Rectangle {
+    return new Rectangle(-this.textWidth * (this.opts.anchor ?? 0.5), -this.textHeight * S.midK, this.textWidth, this.textHeight * S.midK * 2);
+  }
 
   private build(): void {
     this.clear();
     const base = STYLES[this.opts.style] as StickerStyle;
     let s: StickerStyle = { ...base, ...this.opts.tone };
-    const text = this.opts.text;
+    const { fit, short, shown = 1 } = this.opts;
+    const text = (this.drawn = short && fit && !fits(this.opts.text, s, fit, shown) ? short : this.opts.text);
     const lower = isLowerText(text);
-    if (this.opts.fit) s = { ...s, size: fitSize(text, s, this.opts.fit, lower) };
+    if (fit) s = { ...s, size: fitSize(text, s, fit, lower) };
     this.squeeze = s.size / ({ ...base, ...this.opts.tone }.size || 1);
     // small text is not dressed: an outline of 2-3 px closes the counters of 11-15 px letters
     // …except a button's word (`dressed`): it keeps its gold dress at every size, the outline and depth thinner with

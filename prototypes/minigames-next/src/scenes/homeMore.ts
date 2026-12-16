@@ -93,7 +93,7 @@ class Card extends Container {
     super({ label: kind === "super" ? "superPrize" : "fullAccess" });
     this.kind = kind;
     const sup = kind === "super";
-    this.title = new Sticker({ text: tr(sup ? "home.superPrize" : "home.fullAccess"), style: "gold", tone: tone(sup ? M.sizes.superTitle : M.sizes.fullTitle), anchor: 0 });
+    this.title = new Sticker({ text: tr(sup ? "home.superPrize" : "home.fullAccess"), short: sup ? tr("home.superPrize.short") : undefined, style: "gold", tone: tone(sup ? M.sizes.superTitle : M.sizes.fullTitle), anchor: 0 });
     this.value = new Sticker({ text: "0", style: "gold", tone: tone(M.sizes.value), anchor: 1 });
     this.valueStar = pic("fx_star", M.head.starPic);
     this.fill = jelly(10, M.bar.fill, sup ? "gold" : "green");
@@ -216,11 +216,17 @@ class Card extends Container {
   }
 
   private layoutFoot(): void {
+    const H = M.head, g = M.foot.gap;
+    // the title never reaches the number on the other side
+    this.title.setFit(this.iw - H.icon.dx - H.icon.w - H.gap * 2 - this.value.textWidth - H.valueGap - H.starPic);
     if (this.kind === "super") {
-      this.footB.x = 0;
+      // two long lines do not stand in one row of a narrow card: «накоплено 20 из 200» goes (the number above says it),
+      // what is left to the draw stands in the middle
+      const wb = this.footB.textWidth, both = this.footA.textWidth + wb + H.gap <= this.iw;
+      this.footA.visible = both;
+      this.footB.x = both ? 0 : (wb - this.iw) / 2;
       return;
     }
-    const g = M.foot.gap;
     const ps = this.pad(this.savedNum), pl = this.pad(this.leftNum);
     this.savedNum.x = this.savedLabel.textWidth + (this.savedLabel.text ? g : 0) - ps;
     this.savedAfter.x = this.savedNum.x + ps + this.savedNum.textWidth + g;

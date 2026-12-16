@@ -26,7 +26,8 @@ import { shine } from "../ui/pixi/letters";
 import { type WalletCard, gearButton, emptyState, historyRow, walletCard, put, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { openTopup } from "./sheets";
 import { smallButton, type SmallButton } from "./sheets/parts";
-import { pressable } from "../ui/pixi/kit";
+import { legibleSize, pressable } from "../ui/pixi/kit";
+import { scrolls } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { lostPiece } from "../ui/dom/down";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
@@ -77,7 +78,7 @@ class Profile implements Scene {
   budget = "lobby" as const;
   root = new Container({ label: "profile" });
   private bd!: Backdrop;
-  private page = new Container({ label: "page" });
+  private page = ((c: Container) => (scrolls(c), c))(new Container({ label: "page" }));
   private col = new Container({ label: "column" });
   private head = new Container({ label: "header" });
   private backBtn!: BackArrow;
@@ -168,7 +169,7 @@ class Profile implements Scene {
     this.histTitle.position.set(L.col / 2, L.hist.title.y);
     this.list.position.set(L.hist.list.x, L.hist.list.y);
     const Mo = L.hist.more;
-    this.moreBtn = smallButton(tr("profile.more"), { kind: "cap", style: "gold", size: Mo.size, h: Mo.h, minW: Mo.minW });
+    this.moreBtn = smallButton(tr("profile.more"), { kind: "cap", style: "gold", size: legibleSize(Mo.size, k), h: Mo.h, minW: Mo.minW });
     pressable(this.moreBtn, () => !this.moved && void this.showMore());
     this.moreBtn.visible = false;
     this.histCard.inner.addChild(this.histTitle, this.list, this.moreBtn);
@@ -258,7 +259,7 @@ class Profile implements Scene {
     put(this.wallet.caption, tr("profile.stars").toUpperCase());
     this.wallet.setTopup(tr("profile.topup").toUpperCase());
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
-    this.tiles.forEach((t, i) => (t.cap.text = labels[i].toUpperCase()));
+    this.tiles.forEach((t, i) => t.say(labels[i], i === 2 ? tr("profile.won.short") : labels[i]));
     this.histTitle.text = tr("profile.history").toUpperCase();
     this.ribbon.setText(tr("profile.title"));
     this.show(getWallet(), false);
