@@ -32,8 +32,9 @@ test("three steps in order; «ПОНЯТНО» closes it on the home (not the wh
   await tap(page, /^ДАЛЬШЕ$/);
   await waitText(page, /^ПОНЯТНО$/);
   expect((await hook(page))?.step).toBe(3);
-  // N is the room wheel's biggest prize (the demo's room: 100); the step says where a key comes from
-  expect(await has(page, /^100$/)).toBe(true);
+  // the step says what is at stake and where a key comes from; no number of stars (owner 2026-12-16: «до 100 за одно вращение» removed)
+  expect(await has(page, /Секретная комната/)).toBe(true);
+  expect(await has(page, /до 100|за одно вращение/)).toBe(false);
   expect(await has(page, /проданное/)).toBe(true);
   expect(await flag(page)).toBeNull();
   await tap(page, /^ПОНЯТНО$/);

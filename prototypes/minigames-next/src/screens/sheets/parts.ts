@@ -14,7 +14,7 @@ import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
 import { smooth } from "../../ui/pixi/smooth";
 import { uiLook } from "../../design/parts/ui";
 import { blit, Painter } from "../../ui/pixi/painter";
-import { Sticker } from "../../ui/pixi/sticker";
+import { measure, Sticker } from "../../ui/pixi/sticker";
 
 const K = sheetsLook;
 
@@ -250,9 +250,13 @@ export function roundRays(name: ArtName): Texture {
 
 /** One row of the pay window: a glass pill with the method's picture and its word (left-aligned, so the two rows read as a
  * column). Origin: its centre. */
-export function payRow(art: ArtName, word: string, w: number, onTap: () => void): Container {
-  const R = K.payChoice.row, row = new Container({ label: "payRow" });
-  const label = new Sticker({ text: word, role: "btn", fit: w - 2 * R.pad - R.icon - R.wordGap, anchor: 0 });
+export interface PayRow extends Container { word: Sticker }
+/** `size`: draw the word no bigger than this (the other row's word had to shrink: both words of the window stand at one size) */
+export function payRow(art: ArtName, word: string, w: number, onTap: () => void, size?: number): PayRow {
+  const R = K.payChoice.row, row = new Container({ label: "payRow" }) as PayRow;
+  const room = w - 2 * R.pad - R.icon - R.wordGap - R.slack;
+  const label = new Sticker({ text: word, role: "btn", fit: size ? Math.min(room, measure(word, "btn", size) + R.eps) : room, anchor: 0 });
+  row.word = label;
   const icon = pic(art, R.icon);
   icon.position.set(R.pad + R.icon / 2, R.h / 2);
   label.position.set(R.pad + R.icon + R.wordGap, R.h / 2);

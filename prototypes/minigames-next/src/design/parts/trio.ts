@@ -45,7 +45,7 @@ export const trioLook = {
     /** the badge on each button's upper corner (uiLook.tag's height and padding): «120 ★» on the green one (right), «+1» and a key
      *  on the violet one (left), tilted outward; its centre `dx` × the button's half width from the middle (kept inside the
      *  button), `gap` px above the word (trioLayout.badgeDy); the key is `key.w` wide, `key.gap` after the «+1» */
-    badge: { dx: 0.78, tilt: 0.08, gap: 3, key: { w: 38, gap: 3 } },
+    badge: { dx: 0.78, tilt: 0.08, gap: 3, key: { w: 46, gap: 2 } },
     /** after the choice: the line of the outcome, its height, `dy` under the podium */
     result: { h: 16, dy: 36 },
     /** after a sale: the big key over the row (the «НУЖЕН КЛЮЧ» sheet's key in its light), its width as a share of the

@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { Container } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease } from "../../design/tokens";
+import type { ArtName } from "../../design/art";
 import type { Sheet } from "./base";
 import { tk } from "./flows";
 import { payRow, smallButton } from "./parts";
@@ -30,7 +31,15 @@ function openChoice(s: Sheet, run: (method: PayMethod) => void): void {
     s.leavePage();
     run(m);
   };
-  const rows = [payRow("rb_star", tk("sheets.viaStars"), w, () => take("stars")), payRow("ic_crypto", tk("sheets.viaCrypto"), w, () => take("cryptobot"))];
+  const ways: [ArtName, string, PayMethod][] = [["rb_star", tk("sheets.viaStars"), "stars"], ["ic_crypto", tk("sheets.viaCrypto"), "cryptobot"]];
+  let rows = ways.map(([art, word, m]) => payRow(art, word, w, () => take(m)));
+  // a narrow window shrinks the longer word: the other one comes down to the same size, the rows stay equal
+  const size = Math.min(...rows.map((r) => r.word.style.size));
+  rows = rows.map((r, i) => {
+    if (r.word.style.size <= size) return r;
+    r.destroy({ children: true });
+    return payRow(ways[i][0], ways[i][1], w, () => take(ways[i][2]), size);
+  });
   let y = s.top;
   rows.forEach((r, i) => {
     r.position.set(K.layout.border + w / 2, y + R.h / 2);
