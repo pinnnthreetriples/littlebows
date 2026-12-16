@@ -40,7 +40,7 @@
   }
   function creep() {
     var t = (Date.now() - since) / 1000;
-    light(from + (to - from) * Math.max(share, D.creep.share * (1 - Math.exp(-t / D.creep.tau))));
+    light(from + (to - from) * D.creep.share * Math.max(share, 1 - Math.exp(-t / D.creep.tau)));
   }
   var timer = setInterval(creep, D.creep.everyMs), ended = 0;
   creep();

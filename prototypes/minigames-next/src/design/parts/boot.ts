@@ -12,8 +12,9 @@ export const bootLook = {
   focusY: { portrait: 0.4, landscape: 0.5 },
   /** the light's way, as shares of the loading: where each step of the start stands, what is lit before anything came */
   steps: { start: 0.06, lang: 0.4, gl: 0.48, pics: 0.54, home: 1 },
-  /** between two steps it creeps on toward the next: this share of the way at most, with this time constant (s) */
-  creep: { share: 0.85, tau: 3.2, everyMs: 120 },
+  /** between two steps it goes on toward the next, with the pictures that have come or by itself with this time constant (s): this
+   *  share of the way at most, so the last bulbs wait for the last picture (the way from `pics` ends short of them) */
+  creep: { share: 0.7, tau: 3.2, everyMs: 120 },
   /** the dark: its colour and depth, the edge's softness and where the edge stands at 0 and at 1 (shares of the picture) */
   shade: { color: "night5", alpha: 0.8, soft: 0.34, from: 1.06, to: -0.02, moveS: 0.7 },
   /** a bulb comes on when the light is this far past it; the garland (above `garlandV`) goes to its middle over this span */
