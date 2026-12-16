@@ -12,6 +12,7 @@ import { Sticker, type StickerOpts } from "./sticker";
 import { keepSharp, pic, pressable } from "./kit";
 import { smooth } from "./smooth";
 import { ease, palette, time } from "../../design/tokens";
+import { brandPixel } from "../../design/brand";
 import { uiLook } from "../../design/parts/ui";
 import { glow } from "../../fx/textures";
 import { deckLook } from "../../design/parts/deck";
@@ -22,7 +23,8 @@ const CH = L.choice;
 /** the «choice» variant: which glass, the icon on the medal (and its width key), the line under the word */
 export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; sub: string }
 
-/** The violet glass: the green glass picture with its hues turned, baked once (a tint only darkens green). */
+/** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
+ *  (a tint only darkens green). */
 let violetTex: Texture | null = null;
 export function violetGlass(): Texture {
   if (violetTex) return violetTex;
@@ -40,7 +42,8 @@ export function violetGlass(): Texture {
     const rgb = [d[i], d[i + 1], d[i + 2]];
     const out = [0, 1, 2].map((k) => [0, 1, 2].reduce((sum, j) => sum + (V.base[k][j] + cs * V.byCos[k][j] + sn * V.bySin[k][j]) * rgb[j], 0));
     const grey = out[0] * V.luma[0] + out[1] * V.luma[1] + out[2] * V.luma[2];
-    for (let k = 0; k < 3; k++) d[i + k] = Math.max(0, Math.min(255, (grey + (out[k] - grey) * s) * b));
+    const v = out.map((o) => Math.max(0, Math.min(255, (grey + (o - grey) * s) * b)));
+    [d[i], d[i + 1], d[i + 2]] = brandPixel(v[0], v[1], v[2]);
   }
   c.putImageData(img, 0, 0);
   violetTex = new Texture({ source: new CanvasSource({ resource: cv }) });
