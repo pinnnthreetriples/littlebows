@@ -10,7 +10,8 @@ const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800
 const MAIN = ["ВЫБЕРИ СУНДУК", "ОТКРЫТЬ ВСЕ", "ПРОДАТЬ"];
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toUpperCase();
 type Box = { x: number; y: number; w: number; h: number };
-type Hook = { chests: { x: number; y: number }[]; buttons: { sell: { x: number; y: number }; all: { x: number; y: number } }; boxes: Box[]; hint: Box; outcome: string | null; title: string };
+type Box2 = { x: number; y: number; w: number; h: number };
+type Hook = { chests: { x: number; y: number }[]; buttons: { sell: Box2; all: Box2 }; boxes: Box[]; hint: Box; outcome: string | null; title: string };
 const hook = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio") as Hook | undefined);
 
 async function toTrio(page: Page, query = ""): Promise<string[]> {
@@ -49,7 +50,12 @@ for (const lang of LANGS)
       // the price is on the green button, as big as its word (its star is a picture, as everywhere)
       const price = t.find((x) => /^\d+$/.test(x.text.trim()));
       expect(price?.px ?? 0, "the price on the button").toBeGreaterThanOrEqual(16);
-      // the badges (the price «120» with its star, the reward «+1» with the key) stand clear of both buttons' words, and nothing is written under the buttons
+      // each button says inside what it costs or gives: the price «120» with its star, the reward «+1» with the key, on a line clear of
+      // its word; the buttons are at least 44 px tall, and stand clear of the chests and the podium
+      const bt = (await hook(page))!.buttons;
+      expect(Math.min(bt.sell.h, bt.all.h), "a button under 44 px").toBeGreaterThanOrEqual(44);
+      const wide = Math.max(...(await hook(page))!.boxes.map((c) => c.y + c.h));
+      expect(Math.min(bt.sell.y - bt.sell.h / 2, bt.all.y - bt.all.h / 2), "the buttons on the chests").toBeGreaterThanOrEqual(wide);
       const words = t.filter((x) => ["ПРОДАТЬ", "ОТКРЫТЬ ВСЕ"].includes(norm(x.text)));
       const badges = t.filter((x) => /^\d+$/.test(x.text.trim()) || x.text.trim() === "+1");
       expect(badges.length, "the price and the reward").toBe(2);

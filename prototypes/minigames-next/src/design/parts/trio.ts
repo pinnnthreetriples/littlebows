@@ -33,21 +33,20 @@ export const trioLook = {
     /** the light behind the row: the rays picture (its key, colour, alpha, a ray of `on` degrees every `period`,
      *  texture size), its size as a share of the row's width, one turn in `turn` s, its alpha */
     rays: { key: "trio-rays", color: "gold3", alpha: 0.95, on: 4, period: 24, tex: 512, k: 1.5, turn: 40, shown: 0.45 },
-    /** the two buttons, one height (`h`, `hK` of a short screen's height, at least `hMin`), the row at most `rowMax`
-     *  wide. Side by side when the
-     *  row holds both words: the green one gets `greenK` of the row (never less than its word needs); else stacked, both
-     *  the grid's width up to `stackW`, the green one above, `stackGap` between the line under one and the next button.
-     *  The lower button's centre `bottom` px above the screen's bottom (`bottomK` of the height on a short screen, never
-     *  under `bottomMin`). */
-    buttons: {
-      h: 58, hMin: 46, hK: 0.1, rowMax: 358, gap: 8, greenK: 0.6, stackW: 320, stackGap: 16, bottom: 60, bottomK: 0.08, bottomMin: 48,
-    },
-    /** the badge on each button's upper corner (uiLook.tag's height and padding): «120 ★» on the green one (right), «+1» and a key
-     *  on the violet one (left), tilted outward; its centre `dx` × the button's half width from the middle (kept inside the
-     *  button), `gap` px above the word (trioLayout.badgeDy); the key is `key.w` wide, `key.gap` after the «+1» */
-    badge: { dx: 0.78, tilt: 0.08, gap: 3, key: { w: 46, gap: 2 } },
-    /** after the choice: the line of the outcome, its height, `dy` under the podium */
-    result: { h: 16, dy: 36 },
+    /** the block of the two choices under the chests (owner 2026-12-16: «ужасно, полностью переделай»): two lamp buttons one above the
+     *  other, the main one (green «ОТКРЫТЬ ВСЕ») `w` wide at most the grid and `h` tall (`hK` of the screen's height, at least `hMin`),
+     *  the other (violet «ПРОДАТЬ») `subK` of that tall (at least `subMin`) and `subW` of its width; `gap` between them, `edge` px from
+     *  the screen's bottom (`edgeK` of a short screen's height, never under `edgeMin`). What each costs or gives is in the button itself,
+     *  in a pocket at the end of its glass (`pocket`), the word centred in what is left. */
+    buttons: { w: 320, h: 64, hMin: 48, hK: 0.11, subK: 0.82, subMin: 44, subW: 0.82, gap: 10, edge: 30, edgeK: 0.06, edgeMin: 18 },
+    /** the pocket: a dark capsule with a fine gold rim inside the glass; the room `pad` around it and from the glass's end */
+    pocket: { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5, pad: 8 },
+    /** the way on after the choice («К КОЛЕСУ», «В КОМНАТУ»): lamp buttons stacked on the block's place, `w` wide at most, `h` tall */
+    exits: { w: 320, h: 46, gap: 8 },
+    /** the line the outcome's words need between the podium and the buttons */
+    result: { h: 16, reserve: 40 },
+    /** the line under a choice's word: the key's width and the gap after «+1» */
+    line: { key: { w: 46, gap: 2 } },
     /** after a sale: the big key over the row (the «НУЖЕН КЛЮЧ» sheet's key in its light), its width as a share of the
      *  row's width, at most `max`; «+1» beside it (at `numDx`, `numDy` × the key's width from the key's middle) */
     key: { k: 0.6, max: 220, numDx: 0.52, numDy: -0.2 },

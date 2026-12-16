@@ -46,7 +46,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     const root = new Container({ label: "trio" }), fx = new Emitter();
     const env: Env = { w: W, h: H, cx, world: root, ui: root, fx, run, ctx };
     host.addChild(root, fx);
-    const lay = trioLayout(W, H, tk("trio.sell"), tk("trio.all"));
+    const lay = trioLayout(W, H);
 
     // ---- the stage, the ribbon, the bubble, the chests on the podium, the buttons ----
     const { scenery, rays } = stage(lay, cx);
@@ -109,7 +109,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         return { x: p.x - w / 2, y: p.y - c.size * L.chest.topK * k, w, h: c.size * (L.chest.topK + L.chest.baseK) * k };
       };
       const at = (c: Container) => c.getGlobalPosition();
-      return { chests: row.map((c) => c.slot.getGlobalPosition()), buttons: { sell: at(btn.sell), all: at(btn.all) }, boxes: row.map(drawn), hint: box(hint), outcome: last?.outcome ?? null, title: title.title.text };
+      return { chests: row.map((c) => c.slot.getGlobalPosition()), buttons: { sell: { ...at(btn.sell), w: btn.sell.w, h: btn.sell.h }, all: { ...at(btn.all), w: btn.all.w, h: btn.all.h } }, boxes: row.map(drawn), hint: box(hint), outcome: last?.outcome ?? null, title: title.title.text };
     });
 
     async function act(action: Action, chest: number | null): Promise<void> {
@@ -233,7 +233,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
 
     /** the way on: back to the wheel; after a sale also into the room (green) */
     function exits(sold: boolean): void {
-      const { ways, lamps: more } = makeExits(lay, cx, sold, () => finish(false), () => finish(true));
+      const { ways, lamps: more } = makeExits(lay, sold, () => finish(false), () => finish(true));
       root.addChild(ways);
       lamps.push(...more);
       gsap.fromTo(ways, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop });

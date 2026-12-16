@@ -1,7 +1,7 @@
 // The pieces of the three chests' screen (games/chest/trio.ts), each from the design system: the deck's stage with its
 // podium, the chests in their light, the two lamp buttons of one height with the price on the green one and a line under
 // each, and the big key of a sale (the «НУЖЕН КЛЮЧ» sheet's key in its light, drifting, its gem pulsing, with glints).
-import { Container, Sprite } from "pixi.js";
+import { Container, Graphics, Sprite } from "pixi.js";
 import { has } from "../../core/assets";
 import { sheetsLook } from "../../design/parts/sheets";
 import { trioLook } from "../../design/parts/trio";
@@ -9,9 +9,8 @@ import { deckLook } from "../../design/parts/deck";
 import { palette } from "../../design/tokens";
 import { D2R, TAU } from "../../fx/curves";
 import { glow, haloNight, rays } from "../../fx/textures";
-import { glintMark } from "../../screens/sheets/parts";
-import { Frame } from "../../ui/pixi/frames";
 import { uiLook } from "../../design/parts/ui";
+import { glintMark } from "../../screens/sheets/parts";
 import { num } from "../../services/i18n";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
@@ -20,7 +19,7 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { tk } from "./common";
 import { ChestRig } from "./rig";
 import { Scenery } from "./scenery";
-import { badgeDy, type Spot, type TrioLayout } from "./trioLayout";
+import type { Box, TrioLayout } from "./trioLayout";
 
 const L = trioLook.layout, C = L.chest, Y = sheetsLook.key;
 type Tick = (t: number) => void;
@@ -59,65 +58,65 @@ export function chests(lay: TrioLayout, tap: (i: number) => void, pressable: (c:
   });
 }
 
-/** a gold pill on a button's upper corner (`side` -1 left, 1 right), tilted away from the word, carrying `inner` (`innerW` wide):
- * «120 ★» on the green button, «+1 ключ» on the violet one. Both stand at the same height and clear of the button's word (trioLayout.badgeDy) */
-function badge(inner: Container, innerW: number, b: LampButton, side: 1 | -1): Container {
-  const P = L.badge, tag = uiLook.tag, w = innerW + 2 * tag.pad, c = new Container({ label: "badge" });
-  const pill = new Frame("bt_pill", w, tag.h, tag.h / 2);
-  pill.position.set(-w / 2, -tag.h / 2);
-  c.addChild(pill, inner);
-  c.position.set(side * Math.min((P.dx * b.w) / 2, b.w / 2 - w / 2), badgeDy());
-  c.rotation = side * P.tilt;
-  return c;
-}
+const PK = L.pocket, KEY = L.line;
 
-/** the price: «120» and the star */
-function price(value: number, b: LampButton): Container {
+/** what a choice gives or costs, as a line of its own: the price «120» with the star (the common Price) or «+1» and the key.
+ *  Origin: its middle; `w` its width */
+interface Line { node: Container; w: number }
+function priceLine(value: number): Line {
   const p = new Price(num(value));
-  return badge(p, p.textWidth, b, 1);
+  return { node: p, w: p.textWidth };
 }
-
-/** the reward of a sale: «+1» and the key, big enough to tell at a glance */
-function reward(b: LampButton): Container {
-  const R = L.badge.key, n = new Sticker({ text: "+1", role: "numS" }), k = pic("nt_key", R.w), w = n.textWidth + R.gap + R.w, c = new Container({ label: "reward" });
+function keyLine(): Line {
+  const n = new Sticker({ text: "+1", role: "numS" }), k = pic("nt_key", KEY.key.w), w = n.textWidth + KEY.key.gap + KEY.key.w, c = new Container({ label: "reward" });
   n.x = -w / 2 + n.textWidth / 2;
-  k.x = w / 2 - R.w / 2;
+  k.x = w / 2 - KEY.key.w / 2;
   c.addChild(n, k);
-  return badge(c, w, b, -1);
+  return { node: c, w };
 }
 
 export interface Buttons { bar: Container; lamps: LampButton[]; sell: LampButton; all: LampButton }
-/** «ПРОДАТЬ» (violet, «+1» and the key on its corner) and «ОТКРЫТЬ ВСЕ» (green, its price on its corner): each says the act and what it costs or gives */
-export function buttons(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => void): Buttons {
-  const bar = new Container({ label: "trioButtons" }), h = lay.h;
-  const make = (text: string, at: Spot, violet: boolean, fn: () => void) => {
-    const b = new LampButton(text, at.w, { violet, onTap: fn, h });
-    b.position.set(at.x, at.y);
-    bar.addChild(b);
+
+/** the green main button and the violet other one (lamp buttons): what each costs or gives stands in a pocket at the end of its
+ *  glass, the word in the middle of what is left */
+function lamp(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => void): LampButton[] {
+  const F = uiLook.lampButton.frame;
+  const make = (text: string, box: Box, violet: boolean, line: Line, fn: () => void) => {
+    const gw = box.w - 2 * F.glassX * F.h * box.h, pw = line.w + 2 * uiLook.tag.pad;
+    const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: gw - pw - 3 * PK.pad });
+    b.position.set(box.x, box.y);
+    const gy = b.glass.y, ph = Math.min(uiLook.tag.h, b.glass.height - PK.pad), px = gw / 2 - PK.pad - pw / 2, pocket = new Container({ label: "pocket" });
+    pocket.addChild(new Graphics().roundRect(-pw / 2, -ph / 2, pw, ph, ph / 2).fill({ color: palette[PK.fill], alpha: PK.alpha }).stroke({ color: palette[PK.rim], width: PK.rimW }));
+    pocket.position.set(px, gy);
+    line.node.position.set(px, gy);
+    b.addChild(pocket, line.node);
+    b.word.x = -(PK.pad + pw) / 2;
     return b;
   };
-  const sell = make(tk("trio.sell"), lay.sell, true, onSell), all = make(tk("trio.all"), lay.all, false, onAll);
-  sell.addChild(reward(sell));
-  all.addChild(price(cost, all));
+  return [make(tk("trio.sell"), lay.sell, true, keyLine(), onSell), make(tk("trio.all"), lay.all, false, priceLine(cost), onAll)];
+}
+
+/** «ОТКРЫТЬ ВСЕ» (the main one, its price in it) and «ПРОДАТЬ» (what it gives, in it) */
+export function buttons(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => void): Buttons {
+  const bar = new Container({ label: "trioButtons" });
+  const [sell, all] = lamp(lay, cost, onSell, onAll);
+  bar.addChild(sell, all);
   return { bar, lamps: [sell, all], sell, all };
 }
 
-/** the way on after the choice: «К КОЛЕСУ», or after a sale also «В КОМНАТУ» (green), one height, where the buttons were */
-export function exits(lay: TrioLayout, cx: number, sold: boolean, onWheel: () => void, onRoom: () => void): { ways: Container; lamps: LampButton[] } {
-  const ways = new Container({ label: "trioExits" }), h = lay.h, lamps: LampButton[] = [];
-  const add = (text: string, at: Spot, violet: boolean, fn: () => void) => {
-    const b = new LampButton(text, at.w, { violet, onTap: fn, h });
+/** the way on after the choice: «К КОЛЕСУ», or after a sale also «В КОМНАТУ» (green, above), stacked on the block's place */
+export function exits(lay: TrioLayout, sold: boolean, onWheel: () => void, onRoom: () => void): { ways: Container; lamps: LampButton[] } {
+  const ways = new Container({ label: "trioExits" }), lamps: LampButton[] = [];
+  const add = (text: string, at: Box, violet: boolean, fn: () => void) => {
+    const b = new LampButton(text, at.w, { violet, onTap: fn, h: at.h });
     b.position.set(at.x, at.y);
     ways.addChild(b);
     lamps.push(b);
   };
-  if (!sold) add(tk("deck.toWheel"), { x: cx, y: lay.sell.y, w: lay.stacked ? lay.sell.w : lay.all.w }, false, onWheel);
-  else if (lay.stacked) {
-    add(tk("deck.toRoom"), lay.all, false, onRoom);
-    add(tk("deck.toWheel"), lay.sell, true, onWheel);
-  } else {
-    add(tk("deck.toWheel"), lay.sell, true, onWheel);
-    add(tk("deck.toRoom"), lay.all, false, onRoom);
+  if (!sold) add(tk("deck.toWheel"), lay.exits.lower, false, onWheel);
+  else {
+    add(tk("deck.toRoom"), lay.exits.upper, false, onRoom);
+    add(tk("deck.toWheel"), lay.exits.lower, true, onWheel);
   }
   return { ways, lamps };
 }
