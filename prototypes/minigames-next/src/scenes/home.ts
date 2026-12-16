@@ -1020,7 +1020,11 @@ class Home implements Scene {
     // the win pictures come in the background while the player looks at the home
     preload("win", 3, ["rays_common"]);
     void upload;
-    this.entrance();
+    // the parts arrive one by one only when the game opens. Back from the profile or the room the home is already whole:
+    // the scenes' own cross-fade shows it (played again, the entrance left it half empty under that fade, its plates
+    // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
+    if (!this.entered) this.entrance();
+    this.entered = true;
     void this.maybeIntro();
     const show = dev("show");
     if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
@@ -1183,6 +1187,7 @@ class Home implements Scene {
     }
   }
 
+  private entered = false;
   private entrance(): void {
     const tl = gsap.timeline();
     const [av, stars, tries] = this.top.children as Container[];
