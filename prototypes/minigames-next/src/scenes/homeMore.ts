@@ -2,45 +2,17 @@
 // two panels with an icon that plays, the value, a progress bar with a running light and a marker, a footer line.
 import { Container, Graphics, Sprite, Texture, TilingSprite, CanvasSource } from "pixi.js";
 import { homeLook } from "../design/parts/home";
-import { uiLook } from "../design/parts/ui";
 import { palette, rgba } from "../design/tokens";
 import { t as tr } from "../services/i18n";
 import { capsule, jelly, panel } from "../ui/pixi/frames";
-import { label, pic } from "../ui/pixi/kit";
-import { isRtlText, Sticker } from "../ui/pixi/sticker";
+import { pic } from "../ui/pixi/kit";
+import { StarLine } from "../ui/pixi/starLine";
+import { Sticker } from "../ui/pixi/sticker";
 import { lerp } from "../fx/curves";
 
 const M = homeLook.more;
 const TAU = Math.PI * 2;
 const rad = (deg: number): number => (deg * Math.PI) / 180;
-const { heading: HD, caption: CP } = uiLook.role;
-
-/** A caption under the bar: plain white capitals; the star in it is the drawn one, as beside every other number. */
-class Caption extends Container {
-  private words = [0, 1].map(() => label("", CP.type, CP.color, { upper: true, shadow: CP.shadow }));
-  private star = pic("fx_star", CP.star);
-  w = 0;
-  constructor() {
-    super({ label: "caption" });
-    this.star.y = CP.starDy;
-    this.addChild(...this.words, this.star);
-  }
-  set text(v: string) {
-    const [before, after] = v.split("★"), [a, b] = this.words;
-    a.text = before.trim();
-    b.text = after?.trim() ?? "";
-    this.star.visible = after !== undefined;
-    const row: [Container, number, number][] = [[a, a.text ? a.textWidth : 0, 0], [this.star, after === undefined ? 0 : CP.star, 0.5], [b, b.text ? b.textWidth : 0, 0]];
-    let x = 0;
-    for (const [c, w, anchor] of isRtlText(v) ? row.reverse() : row) {
-      if (!w) continue;
-      if (x) x += CP.gap;
-      c.x = x + w * anchor;
-      x += w;
-    }
-    this.w = x;
-  }
-}
 
 /** the bar's moving stripes: one tile, tilted like the old repeating gradient (110deg) */
 let stripeTex: Texture | null = null;
@@ -103,8 +75,8 @@ class Card extends Container {
   private mark: Sprite;
   private icon = new Container({ label: "icon" });
   private glints: Sprite[] = [];
-  private saved = new Caption();
-  private left = new Caption();
+  private saved = new StarLine("", "cap");
+  private left = new StarLine("", "cap");
   private p = 0;
   private anim: (t: number) => void = () => {};
 
@@ -112,8 +84,8 @@ class Card extends Container {
     super({ label: kind === "super" ? "superPrize" : "fullAccess" });
     this.kind = kind;
     const sup = kind === "super";
-    this.title = new Sticker({ text: tr(sup ? "home.superPrize" : "home.fullAccess"), short: sup ? tr("home.superPrize.short") : undefined, ...HD, tone: { size: HD.size }, anchor: 0 });
-    this.value = new Sticker({ text: "0", ...HD, tone: { size: HD.size }, anchor: 1 });
+    this.title = new Sticker({ text: tr(sup ? "home.superPrize" : "home.fullAccess"), short: sup ? tr("home.superPrize.short") : undefined, role: "head", anchor: 0 });
+    this.value = new Sticker({ text: "0", role: "numS", anchor: 1 });
     this.valueStar = pic("fx_star", M.head.starPic);
     this.fill = jelly(10, M.bar.fill, sup ? "gold" : "green");
     this.flow = new TilingSprite({ texture: stripes() });
@@ -207,24 +179,19 @@ class Card extends Container {
     this.layoutWords();
   }
 
-  private pad(s: Sticker): number {
-    return Math.ceil(s.style.sw + s.style.depth + uiLook.sticker.padExtra);
-  }
-
   /** the header row and the captions: their places depend on the numbers' widths */
   private layoutWords(): void {
     const H = M.head, x0 = H.icon.dx + H.icon.w + H.gap, room = this.iw - x0 - H.gap - H.valueGap - H.starPic;
     // the name and the number are one size; the name never reaches the number on the other side
-    this.value.setLetterSize(HD.size);
+    this.value.shrinkTo(null);
     this.title.setFit(room - this.value.textWidth);
-    this.value.setLetterSize(this.title.style.size);
-    // a baked text has a pad around its letters: the letters start at x, so the sprite starts a pad before it
-    this.title.position.set(x0 - this.pad(this.title), H.h / 2);
-    this.value.position.set(this.iw - H.starPic - H.valueGap + this.pad(this.value), H.h / 2);
+    this.value.shrinkTo(this.title.style.size);
+    this.title.position.set(x0, H.h / 2);
+    this.value.position.set(this.iw - H.starPic - H.valueGap, H.h / 2);
     // two long captions do not stand in one row of a narrow card: what is saved goes, what is left stands in the middle
-    const both = this.saved.w + this.left.w + H.gap <= this.iw;
+    const both = this.saved.textWidth + this.left.textWidth + H.gap <= this.iw;
     this.saved.visible = both;
-    this.left.x = both ? this.iw - this.left.w : (this.iw - this.left.w) / 2;
+    this.left.x = both ? this.iw - this.left.textWidth : (this.iw - this.left.textWidth) / 2;
   }
 
   private setProgress(p: number): void {

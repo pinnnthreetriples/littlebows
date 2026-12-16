@@ -22,9 +22,9 @@ const flag = (page: Page) => page.evaluate(() => localStorage.getItem("lbIntro.d
 test("three steps in order; «ПОНЯТНО» closes it on the home (not the wheel) and sets the flag", async ({ page }) => {
   const errors = await open(page, "lang=ru&intro=1&keys=0");
   await waitText(page, /^ДОБРО ПОЖАЛОВАТЬ$/);
-  expect(await has(page, /^Забирай/)).toBe(true);
-  // the big line breaks by the window's width: «бесплатно» ends one of its lines
-  expect(await has(page, /бесплатно$/)).toBe(true);
+  expect(await has(page, /^ЗАБИРАЙ/)).toBe(true);
+  // the big line breaks by the window's width: «БЕСПЛАТНО» ends one of its lines
+  expect(await has(page, /БЕСПЛАТНО$/)).toBe(true);
   await tap(page, /^ПОЕХАЛИ$/);
   await waitText(page, /^ДАЛЬШЕ$/);
   expect((await hook(page))?.step).toBe(2);
@@ -32,8 +32,9 @@ test("three steps in order; «ПОНЯТНО» closes it on the home (not the wh
   await tap(page, /^ДАЛЬШЕ$/);
   await waitText(page, /^ПОНЯТНО$/);
   expect((await hook(page))?.step).toBe(3);
-  // N is the room wheel's biggest prize (the demo's room: 100); the step says where a key comes from
-  expect(await has(page, /^100$/)).toBe(true);
+  // the step says what is at stake and where a key comes from; no number of stars (owner 2026-12-16: «до 100 за одно вращение» removed)
+  expect(await has(page, /Секретная комната/)).toBe(true);
+  expect(await has(page, /до 100|за одно вращение/)).toBe(false);
   expect(await has(page, /проданное/)).toBe(true);
   expect(await flag(page)).toBeNull();
   await tap(page, /^ПОНЯТНО$/);
@@ -77,7 +78,7 @@ test("nothing under the dim answers a tap", async ({ page }) => {
   expect(await has(page, /^ПОЕХАЛИ$/)).toBe(true);
 });
 
-const MAIN = /^(ДОБРО ПОЖАЛОВАТЬ|Забирай видео и|ПОЕХАЛИ|ДАЛЬШЕ|ПОНЯТНО)/;
+const MAIN = /^(ДОБРО ПОЖАЛОВАТЬ|ЗАБИРАЙ ВИДЕО И|ПОЕХАЛИ|ДАЛЬШЕ|ПОНЯТНО)/;
 for (const [w, h] of SIZES)
   test(`steps at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
@@ -124,3 +125,17 @@ for (const [w, h] of SIZES)
     await check(3, "door");
     expect(errors).toEqual([]);
   });
+
+test("the room step: what is at stake and where a key comes from, no number of stars", async ({ page }) => {
+  await open(page, "lang=ru&intro=1&keys=0");
+  await tap(page, /^ПОЕХАЛИ$/);
+  await tap(page, /^ДАЛЬШЕ$/);
+  await waitText(page, /^ПОНЯТНО$/);
+  expect((await hook(page))?.step).toBe(3);
+  const all = (await texts(page)).filter((t) => !t.off).map((t) => t.text.replace(/\s+/g, " "));
+  // the line comes in pieces (the emphasised words are their own): joined
+  const line = all.join(" ");
+  expect(line).toContain("Секретная комната");
+  expect(line).toContain("проданное видео");
+  expect(all.filter((t) => /до 100|за одно вращение|^100$/.test(t)), "no «до 100 за одно вращение»").toEqual([]);
+});

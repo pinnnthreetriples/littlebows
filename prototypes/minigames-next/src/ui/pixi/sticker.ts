@@ -3,13 +3,14 @@
 // script works (Cyrillic, Latin, Arabic with joined letters). Latin/Cyrillic can be split into one sprite per letter
 // for the stamp/glint/live letter motions; Arabic stays one piece (its letters join).
 import { CanvasSource, Container, Rectangle, Sprite, Texture, type RenderLayer } from "pixi.js";
-import { sticker as STYLES, type StickerName, type StickerStyle } from "../../design/catalog";
+import { typeSet, type TextLook, type TextRole } from "../../design/type-set";
 import { hex, legible, rgba, type ColorName } from "../../design/tokens";
 import { fonts } from "../../design/fonts";
 import { ATLAS_RES, atlasFits, atlasPiece } from "./atlas";
 import { textRes } from "../../core/app";
 import { keepSharp } from "./kit";
 import { uiLook } from "../../design/parts/ui";
+import { currentLang } from "../../services/i18n";
 
 const S = uiLook.sticker;
 
@@ -23,29 +24,45 @@ export const isRtlText = (s: string): boolean => RTL_RE.test(s);
 const DPR = () => Math.min(2, Math.max(1, devicePixelRatio || 1)) * S.dprBoost;
 const FAMILY = `${fonts.display}, ${fonts.arabic}, sans-serif`;
 const TEXT_FAMILY = `${fonts.text}, ${fonts.arabic}, sans-serif`;
-const LOWER_RE = /\p{Ll}/u;
 const SPACE_RE = /[ \u00A0]/;
-/** a line with lowercase letters is not set in the display face (its lowercase is odd: «д» looks like a g) but in the text face */
-export const isLowerText = (s: string): boolean => LOWER_RE.test(s);
+/** the words as a role writes them: in capitals where it has only capitals (by the language's own rule: Turkish «i» → «İ») */
+export const inCase = (text: string, caps: boolean): string => (caps ? text.toLocaleUpperCase(currentLang()) : text);
 
+/** a role of the set (design/type-set.ts) as it is drawn: at its size after fitting, its outline and side in px */
+export interface StickerStyle extends Omit<TextLook, "style" | "caps" | "hand"> { sw: number; depth: number; soft: boolean }
+/** Every outline and side is the same share of the letters' size: 2-3 px on a small word closed its counters, and a soft
+ *  dark halo smeared an 18-20 px one (owner 2026-12-16: «сам текст какой-то замыленный»), so the shadow is tight. */
+function dress(look: TextLook, size: number, ink?: RibbonInk): StickerStyle {
+  const D = S.dressed, h = look.hand;
+  return {
+    face: look.face, weight: look.weight, size, fill: look.fill, shade: look.shade, track: look.track,
+    stroke: ink?.stroke ?? look.stroke, under: ink?.under ?? look.under,
+    sw: h?.sw ?? (look.stroke ? size * D.sw : 0), depth: h?.depth ?? (look.stroke ? Math.max(1, Math.round(size * D.depth)) : 0), soft: !!h,
+  };
+}
+
+/** a ribbon's title takes its outline from the ribbon's cloth (design/catalog.ts ribbonTone) */
+export interface RibbonInk { stroke: ColorName; under: ColorName }
 export interface StickerOpts {
   text: string;
-  style: StickerName;
-  /** overrides of the style (a smaller size, a thinner outline, another tone) */
-  tone?: Partial<StickerStyle>;
+  /** what it is in the game (design/type-set.ts): its face, size, colours and outline follow */
+  role: TextRole;
+  /** a ribbon's title only: the outline in the cloth's colour */
+  ink?: RibbonInk;
   /** shrink the size until the whole text is at most this wide (CSS px) */
   fit?: number;
   /** a shorter wording of the same text (its `*.short` key): drawn when the full one would break the game's rule for
    *  letters in `fit` (design/tokens.ts `legible`: under 12 px on the screen, or squeezed too hard) */
   short?: string;
-  /** the scale its part is drawn at on the screen (under 1 on a small window), for that rule */
+  /** the scale its part is drawn at on the screen (under 1 on a small window): for that rule, and the letters grow back
+   *  to it when their role's own size would show smaller */
   shown?: number;
+  /** a ribbon's title only: its part is drawn smaller than 1 by design, and the letters make up for it */
+  zoom?: number;
   /** one sprite per letter (ignored for right-to-left scripts) */
   letters?: boolean;
   /** also bake the glowing twin for flashes */
   hot?: boolean;
-  /** a button's word: never plain, its outline and depth shrink with the letters instead */
-  dressed?: boolean;
   /** horizontal anchor 0..1 (0.5 = centred) */
   anchor?: number;
   /** a layer that draws all glowing twins of a screen together (so they do not split the screen's batches) */
@@ -60,13 +77,14 @@ function ctx2d(): CanvasRenderingContext2D {
   if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d")!;
   return measureCtx;
 }
-const font = (size: number, lower: boolean) => (lower ? `${S.textWeight} ${size}px ${TEXT_FAMILY}` : `${S.weight} ${size}px ${FAMILY}`);
+type Face = Pick<TextLook, "face" | "weight">;
+const font = (size: number, f: Face) => `${f.weight} ${size}px ${f.face === "text" ? TEXT_FAMILY : FAMILY}`;
 
 /** A line in whole words: the words and where each starts, the line's width. A space is never narrower than `S.wordGap` of
  *  the size (the outline of a stamped letter would eat a plain one: «ВИДЕОВЧАТ»); right-to-left text is one piece. */
-function runs(text: string, size: number, track: number, lower: boolean): { out: { str: string; x: number }[]; width: number } {
+function runs(text: string, size: number, track: number, face: Face): { out: { str: string; x: number }[]; width: number } {
   const c = ctx2d();
-  c.font = font(size, lower);
+  c.font = font(size, face);
   if (!SPACE_RE.test(text) || isRtlText(text)) return { out: [{ str: text, x: 0 }], width: c.measureText(text).width + Math.max(0, [...text].length - 1) * track };
   const gap = Math.max(c.measureText(" ").width, S.wordGap * size);
   const out: { str: string; x: number }[] = [];
@@ -81,30 +99,34 @@ function runs(text: string, size: number, track: number, lower: boolean): { out:
   }
   return { out, width: x - track };
 }
-/** the width of a line; `lower`: whether it is set in the text face (by default: when the line has lowercase letters) */
-export function measure(text: string, size: number, track: number, lower = isLowerText(text)): number {
-  return runs(text, size, track, lower).width;
+const width = (text: string, size: number, track: number, face: Face): number => runs(text, size, track, face).width;
+/** the width of a line in a role of the set, at its size or at `size` */
+export function measure(text: string, role: TextRole, size: number = typeSet[role].size): number {
+  const L: TextLook = typeSet[role];
+  return width(inCase(text, L.caps), size, L.track, L);
 }
-export function fitSize(text: string, s: StickerStyle, fit: number, lower = isLowerText(text)): number {
-  let size = s.size;
-  while (size > S.minSize && measure(text, size, s.track, lower) > fit) size = Math.floor((size - 0.5) * 10) / 10;
+/** a role's letters on a part drawn at the scale `shown`: its size, or what still shows `legible.px` on the screen */
+export const letterSize = (role: TextRole, shown = 1): number => Math.max(typeSet[role].size, legible.px / shown);
+/** THE rule for a text that does not fit, the same for every role: half a pixel smaller until it does, not under the smallest */
+function fitSize(text: string, size: number, L: TextLook, fit: number): number {
+  while (size > S.minSize && width(text, size, L.track, L) > fit) size = Math.floor((size - 0.5) * 10) / 10;
   return size;
 }
 
 /** does the whole text stand in `fit` by the game's rule for letters (design/tokens.ts `legible`)? */
-function fits(text: string, s: StickerStyle, fit: number, shown: number): boolean {
-  const size = fitSize(text, s, fit);
-  return size * shown >= legible.px && size >= s.size * legible.squeeze && measure(text, size, s.track) <= fit;
+function fits(text: string, full: number, L: TextLook, fit: number, shown: number): boolean {
+  const size = fitSize(text, full, L, fit);
+  return size * shown >= legible.px && size >= full * legible.squeeze && width(text, size, L.track, L) <= fit;
 }
 
 /** fills or strokes the line word by word at the wider word gap */
-function put(c: CanvasRenderingContext2D, fn: "fillText" | "strokeText", text: string, s: StickerStyle, x: number, y: number, rtl: boolean, lower: boolean): void {
+function put(c: CanvasRenderingContext2D, fn: "fillText" | "strokeText", text: string, s: StickerStyle, x: number, y: number, rtl: boolean): void {
   if (rtl || !SPACE_RE.test(text)) return c[fn](text, x, y);
-  for (const r of runs(text, s.size, s.track, lower).out) c[fn](r.str, x + r.x, y);
+  for (const r of runs(text, s.size, s.track, s).out) c[fn](r.str, x + r.x, y);
 }
 
-function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: number, by: number, hot: boolean, rtl: boolean, lower: boolean): void {
-  c.font = font(s.size, lower);
+function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: number, by: number, hot: boolean, rtl: boolean): void {
+  c.font = font(s.size, s);
   c.textBaseline = "alphabetic";
   c.lineJoin = "round";
   c.direction = rtl ? "rtl" : "ltr";
@@ -118,41 +140,41 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
     c.shadowBlur = S.hot.blur * k;
     c.lineWidth = s.sw * S.hot.stroke;
     c.strokeStyle = hex("gold3");
-    if (s.sw) put(c, "strokeText", text, s, x, by, rtl, lower);
+    if (s.sw) put(c, "strokeText", text, s, x, by, rtl);
     c.shadowBlur = 0;
     c.fillStyle = hex("white");
-    put(c, "fillText", text, s, x, by, rtl, lower);
+    put(c, "fillText", text, s, x, by, rtl);
     c.restore();
     return;
   }
-  if (!s.sw && !s.depth) {
-    // small text (see `S.plainMax`): plain letters in the style's lightest colour, one fine shadow; no outline, no depth
+  if (!s.stroke || !s.under) {
+    // plain letters: one colour, one fine shadow
     c.fillStyle = hex(s.fill[0]);
-    c.shadowColor = rgba("ink6", S.plain.alpha);
-    c.shadowOffsetY = S.plain.dy * k;
-    put(c, "fillText", text, s, x, by, rtl, lower);
+    c.shadowColor = hex(s.shade);
+    c.shadowOffsetY = uiLook.kit.shadowDy * k;
+    put(c, "fillText", text, s, x, by, rtl);
     c.restore();
     return;
   }
   c.lineWidth = s.sw;
   c.strokeStyle = hex(s.under);
   c.fillStyle = hex(s.under);
-  const sh = s.crisp ? S.dressed.shadow : S.shadow;
+  const sh = s.soft ? S.shadow : S.dressed.shadow;
   c.shadowColor = rgba("ink6", sh.alpha);
   c.shadowBlur = sh.blur * k;
   c.shadowOffsetY = sh.dy * k;
-  put(c, "strokeText", text, s, x, by + s.depth, rtl, lower);
+  put(c, "strokeText", text, s, x, by + s.depth, rtl);
   c.shadowColor = "transparent";
   for (let d = s.depth; d >= 1; d--) {
-    put(c, "strokeText", text, s, x, by + d, rtl, lower);
-    put(c, "fillText", text, s, x, by + d, rtl, lower);
+    put(c, "strokeText", text, s, x, by + d, rtl);
+    put(c, "fillText", text, s, x, by + d, rtl);
   }
   c.strokeStyle = hex(s.stroke);
-  put(c, "strokeText", text, s, x, by, rtl, lower);
+  put(c, "strokeText", text, s, x, by, rtl);
   const g = c.createLinearGradient(0, by - s.size * S.fillTop, 0, by + s.size * S.fillBottom);
   s.fill.forEach((f: ColorName, i: number) => g.addColorStop(s.fill.length === 1 ? 0 : i / (s.fill.length - 1), hex(f)));
   c.fillStyle = g;
-  put(c, "fillText", text, s, x, by, rtl, lower);
+  put(c, "fillText", text, s, x, by, rtl);
   c.restore();
 }
 
@@ -208,10 +230,11 @@ export class Sticker extends Container {
     this.build();
   }
 
-  /** draws the letters at `size` at most (fitting may still shrink them) */
-  setLetterSize(size: number): void {
-    if (size === this.style.size) return;
-    this.opts = { ...this.opts, tone: { ...this.opts.tone, size } };
+  /** the letters are at most this big: words side by side share the size of the tightest (`sameSize`); null: their own */
+  private cap: number | null = null;
+  shrinkTo(size: number | null): void {
+    if (size === this.cap) return;
+    this.cap = size;
     this.build();
   }
 
@@ -228,21 +251,13 @@ export class Sticker extends Container {
 
   private build(): void {
     this.clear();
-    const base = STYLES[this.opts.style] as StickerStyle;
-    let s: StickerStyle = { ...base, ...this.opts.tone };
-    const { fit, short, shown = 1 } = this.opts;
-    const text = (this.drawn = short && fit && !fits(this.opts.text, s, fit, shown) ? short : this.opts.text);
-    const lower = isLowerText(text);
-    if (fit) s = { ...s, size: fitSize(text, s, fit, lower) };
-    this.squeeze = s.size / ({ ...base, ...this.opts.tone }.size || 1);
-    // small text is not dressed: an outline of 2-3 px closes the counters of 11-15 px letters
-    // …except a button's word (`dressed`): it keeps its gold dress at every size, the outline and depth thinner with
-    // the letters (owner 2026-12-16: «почему стиль текста разный? где КРУТИТЬ ЕЩЁ мне нравится больше»)
-    // Its outline and depth are shares of the letters' size and its shadow is tight: a 3.5 px outline with a soft dark
-    // halo closed the letters of an 18-20 px word (owner 2026-12-16: «сам текст какой-то замыленный»)
-    if (this.opts.dressed) s = { ...s, sw: Math.min(s.sw, s.size * S.dressed.sw), depth: Math.min(s.depth, Math.max(1, Math.round(s.size * S.dressed.depth))), crisp: true };
-    else if (s.size <= S.plainMax) s = { ...s, sw: 0, depth: 0 };
-    this.style = s;
+    const look: TextLook = typeSet[this.opts.role];
+    const { fit, shown = 1, zoom = 1 } = this.opts;
+    const full = letterSize(this.opts.role, shown) * zoom, max = Math.min(full, this.cap ?? full);
+    const long = inCase(this.opts.text, look.caps), short = this.opts.short && inCase(this.opts.short, look.caps);
+    const text = (this.drawn = short && fit && !fits(long, full, look, fit, shown) ? short : long);
+    const s = (this.style = dress(look, fit ? fitSize(text, max, look, fit) : max, this.opts.ink));
+    this.squeeze = s.size / full;
     const anchor = this.opts.anchor ?? 0.5;
     const rtl = isRtlText(text);
     const split = !!this.opts.letters && !rtl && [...text].length > 1;
@@ -250,7 +265,7 @@ export class Sticker extends Container {
     const pad = Math.ceil(s.sw + s.depth + S.padExtra);
     const h = Math.ceil(s.size * S.heightK + pad * 2);
     const by = pad + s.size * S.baselineK;
-    const widths = cells.map((ch) => Math.ceil(measure(ch, s.size, split ? 0 : s.track, lower)) + pad * 2);
+    const widths = cells.map((ch) => Math.ceil(width(ch, s.size, split ? 0 : s.track, s)) + pad * 2);
     const W = widths.reduce((a, b) => a + b, 0);
     const rows = this.opts.hot ? 2 : 1;
     const draw = (c: CanvasRenderingContext2D) => {
@@ -258,8 +273,8 @@ export class Sticker extends Container {
       for (let i = 0; i < cells.length; i++) {
         if (cells[i].trim()) {
           const x = rtl ? x0 + widths[i] - pad : x0 + pad;
-          paint(c, cells[i], s, x, by, false, rtl, lower);
-          if (rows === 2) paint(c, cells[i], s, x, by + h, true, rtl, lower);
+          paint(c, cells[i], s, x, by, false, rtl);
+          if (rows === 2) paint(c, cells[i], s, x, by + h, true, rtl);
         }
         x0 += widths[i];
       }
@@ -291,7 +306,7 @@ export class Sticker extends Container {
       src = this.source = new CanvasSource({ resource: cv, resolution: dpr });
     }
     let cx = 0;
-    const total = measure(text, s.size, s.track, lower);
+    const total = width(text, s.size, s.track, s);
     // every letter's top-left corner on a whole device pixel of the sticker's own space: the sticker as a whole is then
     // set on the screen grid by `keepSharp`, and all its letters are on it
     const grid = (v: number) => Math.round(v * textRes) / textRes;
@@ -307,9 +322,11 @@ export class Sticker extends Container {
         const ax = split ? 0.5 : anchor;
         sp.anchor.set(ax, 0.5);
         if (split) {
-          const adv = measure(cells.slice(0, i).join(""), s.size, 0, lower) + i * s.track;
-          sp.x = -total * anchor + adv + measure(cells[i], s.size, 0, lower) / 2;
+          const adv = width(cells.slice(0, i).join(""), s.size, 0, s) + i * s.track;
+          sp.x = -total * anchor + adv + width(cells[i], s.size, 0, s) / 2;
         }
+        // the letters' edge stands on the origin, not their picture's, which has room for the outline (anchor 0 or 1)
+        else sp.x = (ax - 0.5) * 2 * pad;
         sp.x = grid(sp.x - ax * w) + ax * w;
         sp.y = yMid;
         if (first) this.corner = { x: sp.x - ax * w, y: sp.y - h / 2 };
@@ -389,5 +406,5 @@ export function warmStickers(opts: Omit<StickerOpts, "text">, texts: string[], e
 /** Words side by side (two buttons of one row) drawn at one size: the size the tightest of them fits at. */
 export function sameSize(words: Sticker[]): void {
   const size = Math.min(...words.map((w) => w.style.size));
-  for (const w of words) w.setLetterSize(size);
+  for (const w of words) w.shrinkTo(size);
 }

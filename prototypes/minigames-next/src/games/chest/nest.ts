@@ -81,14 +81,14 @@ export class KeyNest extends Container {
     this.ghost.rotation = this.gold.rotation = rot;
     this.gold.alpha = 0;
     this.socket.addChild(hole, this.ghost, this.halo, this.gold, this.flashSp, this.ringSp);
-    this.num = new Sticker({ text: "0", style: "gold", tone: { size: N.num.size, sw: N.num.sw, depth: N.num.depth }, letters: false });
+    this.num = new Sticker({ text: "0", role: "num" });
     this.addChild(this.cap, this.socket, this.num);
     if (hint) {
       // plain words of the text face, no outline: wrapped at the room the capsule has (never squeezed, never smaller)
       this.area = maxW - (H.padL + S.d + P.gap + H.padR);
-      const mk = (text: string, role: "bodyStrong" | "body", color: "white" | "violet2") => label(text, role, color, { size: H.size, wrap: this.area, align: isRtlText(text) ? "right" : "left" });
-      this.l1 = mk(hint.l1, "bodyStrong", H.c1);
-      this.l2 = mk(hint.l2, "body", H.c2);
+      const mk = (text: string, role: "row" | "text") => label(text, role, { wrap: this.area, align: isRtlText(text) ? "right" : "left" });
+      this.l1 = mk(hint.l1, "row");
+      this.l2 = mk(hint.l2, "text");
       this.addChild(this.l1, this.l2);
     }
     this.lit(count > 0);

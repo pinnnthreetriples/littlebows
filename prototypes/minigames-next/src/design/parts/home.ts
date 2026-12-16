@@ -42,16 +42,15 @@ export const homeLook = {
   /** the discount plate (owner 2026-12-15: it had gone crooked, two cramped lines): the tag, two lines on the left axis `textX`
    *  (the title at `titleY`, one plain line of what it is for at `subY`; without it the title stands on the plate's middle),
    *  the clock in a dark pill of its own just left of the arrow button (it nudges toward the offer), the stopwatch over the
-   *  pill's left end, the words ending `textGap` before the stopwatch. The line is a plain label (no outline, no squeeze):
-   *  `size` while it fits, else `minSize`, in `color`; `dx` takes its first letter's bearing to the title's edge. */
+   *  pill's left end, the words ending `textGap` before the stopwatch. The line is the set's small type. */
   offerPlate: {
-    textX: 58, titleY: 19, subY: 38, textGap: 5,
-    sub: { size: 13, minSize: 12, color: "violet1", dx: 0 },
+    textX: 57, titleY: 19, subY: 38, textGap: 3,
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
-    pill: { h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
+    pill: { h: 24, gap: 2, padL: 20, padR: 6, padBare: 5, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 10 },
     watch: { size: 27, over: 4 },
-    time: { size: 12, sw: 2.2, depth: 1.5 },
+    /** the clock is at most this wide: the title beside it keeps its size */
+    clockFit: 72,
   },
   games: {
     bob: 1.5,
@@ -166,7 +165,7 @@ export const homeLook = {
   /** the winners ticker (the server's feed of the latest wins, shown from `minItems` lines up, at most `maxItems`): size, the
    *  run's speed (px a second, the same however many lines), the text, the fade at both ends, the lamps */
   tickerBar: {
-    bandFallback: 300, w: 358, h: 36, minItems: 5, maxItems: 12, speed: 38, textColor: "gold3", iconPic: 26, nameGap: 6, itemGap: 30,
+    bandFallback: 300, w: 358, h: 36, minItems: 5, maxItems: 12, speed: 38, iconPic: 26, nameGap: 6, itemGap: 30,
     lampSize: 18, lampPeriod: 1.6, lampPhase: 0.7,
     /** the soft ends (owner 2026-12-15: names were cut off at the edges): the run is hidden under the end lamps for
      *  `inset` px, then fades in over `len` px (a mask over the band); a piece fades itself out over `guard` px before
@@ -176,8 +175,7 @@ export const homeLook = {
   /** the discount bar: size, its pictures, the little animations */
   offerBar: {
     w: 358, h: 60, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30,
-    /** the title's size: a step under the headings' 16, the words share the plate with the clock */
-    titleSize: 15, btnSize: 12, handAnchorY: 0.86,
+    btnSize: 12, handAnchorY: 0.86,
     tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
     hopFrac: 0.12, pressScale: 0.98,
   },
@@ -200,10 +198,6 @@ export const homeLook = {
   starsChip: {
     w: 96, h: 48, starSize: 34, starS: 2.6, starDeg: 7, scaleBase: 1.05, scaleAmp: 0.05,
   },
-  /** the numbers on the two chips */
-  chipNum: {
-    size: 19, sw: 3.5,
-  },
   /** the tries chip: size, the ticket, the plus button and the cross that turns now and then */
   triesChip: {
     w: 124, ticketSize: 44, starSize: 15, plusSize: 38, crossSize: 20, period: 2.8, starBase: 0.95, starAmp: 0.175,
@@ -214,14 +208,14 @@ export const homeLook = {
     chipPeriod: 6.4, chipDelay: 2.2, chipAlpha: 0.35, tickerPeriod: 7.8, tickerDelay: 0.4, tickerAlpha: 0.3,
     offerPeriod: 3.8, offerDelay: 1.4, offerAlpha: 0.3,
   },
-  /** the home's main button, a ticket in the corner under the wheel's rim (owner 2026-12-15): «КРУТИТЬ» big on its glass
-   *  (16 px on the 390 phone), what the spin costs («БЕСПЛАТНО», «×3», «ЗА 20») on a small green tag hanging on its lower edge
+  /** the home's main button, a ticket in the corner under the wheel's rim (owner 2026-12-15): «КРУТИТЬ» big on its glass,
+   *  what the spin costs («БЕСПЛАТНО», «×3», «ЗА 20») on a small green tag hanging on its lower edge
    *  (inside the ticket's own outline: it covers nothing more of the wheel); with nothing to spin with the word is «КУПИТЬ». Sizes and the hop cycle */
   badge: {
-    bodyW: 158, word: { size: 17.5, sw: 3.5, depth: 2.5 }, wordY: -5, textFit: 118, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
+    bodyW: 158, wordY: -5, textFit: 107, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
     bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
     /** inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
-    tag: { h: 26, minW: 40, padX: 9, x: 0, y: 36, turn: 0, size: 12.2, sw: 2.5, depth: 1.5, inset: 0.24 },
+    tag: { minW: 40, x: 0, y: 36, turn: 0, inset: 0.24 },
     /** the body's outline for the layout and the checks, measured on tk_body.png (w × h px): where it is drawn (`box`:
      *  left, top, right, bottom) and its notched corners, empty up to `cut` px in from each corner along both edges */
     ink: { w: 420, h: 255, box: [2, 2, 418, 253], cut: [53, 57] },
@@ -241,11 +235,11 @@ export const homeLook = {
     w: 173, h: 122, r: 20, pressScale: 0.97, bobPhase: 2.2,
     /** «Кости» and «Сапёр» are not in the new game yet (owner 2026-12-15): the picture dimmed by a tint, the name
      *  fainter, a «СКОРО» capsule `inset` inside the picture's top right corner, as wide as its word (at least minW) */
-    soon: { tint: "dim5", nameAlpha: 0.75, h: 26, minW: 64, padX: 10, size: 12, sw: 2.5, depth: 1.5, inset: 6 },
+    soon: { tint: "dim5", nameAlpha: 0.75, minW: 64, inset: 6 },
   },
   /** the two wallet capsules (tries, stars) in the game: sizes and their swing */
   walletCap: {
-    w: 92, h: 36, numSize: 15, ticketIcon: 36, starIcon: 28, period: 2.8, swingDeg: 4.5, starBase: 1.06,
+    w: 92, h: 36, ticketIcon: 36, starIcon: 28, period: 2.8, swingDeg: 4.5, starBase: 1.06,
     starAmp: 0.06, starPeriod: 2.4,
   },
   /** the wheel's camera: the game-mode height range and the tension grow */

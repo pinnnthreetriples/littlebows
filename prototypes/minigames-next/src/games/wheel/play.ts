@@ -18,7 +18,7 @@ import { t as tr } from "../../services/i18n";
 import { haptic } from "../../core/telegram";
 import { Sticker } from "../../ui/pixi/sticker";
 import { shine } from "../../ui/pixi/letters";
-import { capsule } from "../../ui/pixi/frames";
+import { hintPlate } from "../../ui/pixi/hintPlate";
 import { pic } from "../../ui/pixi/kit";
 import { K0, RS } from "./geometry";
 import { TrailLine } from "./trailLine";
@@ -289,14 +289,8 @@ export class TapHint extends Container {
     this.eventMode = "none";
     this.visible = false;
     this.alpha = 0;
-    // the word on the game's capsule plate (as the wallet's), the plate as wide as the word and its side room
-    this.word = new Sticker({ text: tr("wheel.tapHint"), style: "hint", letters: true, hot: true });
-    this.word.setFit(Wd.maxW - Wd.padX * 2);
-    const pw = this.word.textWidth + Wd.padX * 2;
-    const plate = capsule(pw, Wd.h);
-    plate.position.set(-pw / 2, -Wd.h / 2);
     const w = this.plate;
-    w.addChild(plate, this.word);
+    this.word = hintPlate(w, tr("wheel.tapHint"), { letters: true, hot: true });
     w.y = Wd.y;
     for (const r of this.rings) {
       r.anchor.set(0.5);

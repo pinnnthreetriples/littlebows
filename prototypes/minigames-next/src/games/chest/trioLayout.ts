@@ -1,13 +1,12 @@
 // Where everything of the three chests' screen stands (games/chest/trio.ts), for any window: the column «ribbon → bubble
 // → chests on the podium → buttons» at equal steps, the chests as big as the grid allows. Pure numbers, no drawing.
-import { sticker } from "../../design/catalog";
 import { trioLook } from "../../design/parts/trio";
 import { uiLook } from "../../design/parts/ui";
-import { measure } from "../../ui/pixi/sticker";
 
 const L = trioLook.layout, C = L.chest, D = L.buttons, P = L.podium, B = uiLook.bubble;
 
-export interface Spot { x: number; y: number; w: number }
+/** a part's middle and size */
+export interface Box { x: number; y: number; w: number; h: number }
 export interface TrioLayout {
   /** the ribbon's scale and top; the bubble's top */
   rk: number; ribbonY: number; hintY: number;
@@ -15,29 +14,18 @@ export interface TrioLayout {
   sizes: number[]; at: { x: number; y: number }[]; base: number; rowW: number;
   /** the podium's centre and scale */
   podium: { x: number; y: number; k: number };
-  /** the buttons: «ПРОДАТЬ», «ОТКРЫТЬ ВСЕ», their height; stacked or side by side; the line of the outcome */
-  sell: Spot; all: Spot; h: number; stacked: boolean; resultY: number;
+  /** the two choices («ПРОДАТЬ», «ОТКРЫТЬ ВСЕ»), the way on after them (the upper one, the lower one), the line of the outcome */
+  sell: Box; all: Box; exits: { upper: Box; lower: Box }; resultY: number;
 }
 
-const wordW = (text: string) => measure(text, D.tone.size, sticker.btnGreen.track);
-
-/** the buttons and the top edge of their block (the price pill sticks out above the green one) */
-function buttons(W: number, H: number, sellText: string, allText: string) {
-  const grid = W - 2 * L.side, h = Math.min(D.h, Math.max(D.hMin, H * D.hK));
-  // a button's word lies on its glass, between the gold frame's star ends, at most `word` of the glass's width
-  const F = uiLook.lampButton.frame, ends = 2 * F.glassX * F.h * h;
-  const need = [wordW(sellText), wordW(allText)].map((w) => w / F.word + ends);
-  const y = H - Math.max(D.bottomMin, Math.min(D.bottom, H * D.bottomK));
-  const under = L.caption.dy + L.caption.size;
-  // the price pill's top on the green button's corner
-  const pill = (cy: number) => Math.min(cy - h / 2, cy + (L.price.dy * h) / 2 - L.price.h / 2);
-  const row = Math.min(grid, D.rowMax) - D.gap;
-  if (need[0] + need[1] <= row) {
-    const wa = Math.min(row - need[0], Math.max(need[1], row * D.greenK)), ws = row - wa, x0 = W / 2 - (row + D.gap) / 2;
-    return { h, stacked: false, sell: { x: x0 + ws / 2, y, w: ws }, all: { x: x0 + ws + D.gap + wa / 2, y, w: wa }, top: pill(y) };
-  }
-  const w = Math.min(grid, D.stackW), up = y - h - under - D.stackGap;
-  return { h, stacked: true, sell: { x: W / 2, y, w }, all: { x: W / 2, y: up, w }, top: pill(up) };
+/** the choices, the way on, and the top edge of the block */
+function buttons(W: number, H: number) {
+  const grid = W - 2 * L.side, edge = Math.max(D.edgeMin, Math.min(D.edge, H * D.edgeK)), bottom = H - edge;
+  const w = Math.min(grid, D.w), hm = Math.min(D.h, Math.max(D.hMin, H * D.hK)), hs = Math.max(D.subMin, Math.round(hm * D.subK));
+  const sell = { x: W / 2, y: bottom - hs / 2, w: w * D.subW, h: hs }, all = { x: W / 2, y: bottom - hs - D.gap - hm / 2, w, h: hm };
+  // the way on after the choice: the same two places, both at the main one's width
+  const exits = { upper: all, lower: { ...sell, w } };
+  return { sell, all, exits, top: all.y - hm / 2 };
 }
 
 /** the row of chests for a side chest of size `c`: sizes, x offsets, drawn width, height from the crown to the podium */
@@ -47,15 +35,16 @@ function row(c: number) {
   return { sizes: [c, m, c], dx: [-dx, 0, dx], rowW, pk, h: m * (C.topK + C.baseK) - C.forward + P.below * pk };
 }
 
-export function trioLayout(W: number, H: number, sellText: string, allText: string): TrioLayout {
-  const btn = buttons(W, H, sellText, allText), cx = W / 2;
-  const minK = L.ribbon.minPx / uiLook.ribbon.title.size, hintH = B.h + B.tail.h;
-  const rk = Math.max(minK, Math.min(L.ribbon.k, (W - L.side) / L.ribbon.w));
+export function trioLayout(W: number, H: number): TrioLayout {
+  const btn = buttons(W, H), cx = W / 2;
+  const blockTop = btn.top;
+  const hintH = B.tip.h + B.tail.h;
+  const rk = Math.max(L.ribbon.minK, Math.min(L.ribbon.k, (W - L.side) / L.ribbon.w));
   const rh = L.ribbon.h * rk, unit = row(1);
   const cWide = (W - 2 * L.side) / unit.rowW;
   // a roomy screen keeps the arch's crown clear and steps of `stepMin` at least; a short one packs tight
   const fit = (top: number, step: number) => {
-    const room = btn.top - top - rh - hintH - 3 * step;
+    const room = blockTop - L.result.reserve - top - rh - hintH - 3 * step;
     const cTall = (room + C.forward) / (unit.h + C.forward);
     return { top, c: Math.min(C.max, cWide, H * C.hK, cTall) };
   };
@@ -64,13 +53,13 @@ export function trioLayout(W: number, H: number, sellText: string, allText: stri
   const r = row(f.c);
   // the steps: equal; a roomy screen gives the arch above the ribbon one step too (no hole over the column), up to
   // stepMax each, and what is still left goes above as well
-  const spare = btn.top - f.top - rh - hintH - r.h;
+  const spare = blockTop - L.result.reserve - f.top - rh - hintH - r.h;
   const step = Math.max(L.tightStep, Math.min(L.stepMax, Math.max(Math.min(spare / 3, L.stepMin), spare / 4)));
   const y0 = f.top + spare - 3 * step;
   const hintY = y0 + rh + step, midTop = hintY + hintH + step;
   const base = midTop + r.sizes[1] * (C.topK + C.baseK) - C.forward;
   const at = r.dx.map((dx, i) => ({ x: cx + dx, y: base + (i === 1 ? C.forward : 0) - r.sizes[i] * C.baseK }));
   const podium = { x: cx, y: base + P.stand * r.pk, k: r.pk };
-  const resultY = Math.min(base + P.below * r.pk + L.result.dy, btn.sell.y - btn.h / 2 - L.result.size);
-  return { rk, ribbonY: y0, hintY, sizes: r.sizes, at, base, rowW: r.rowW, podium, sell: btn.sell, all: btn.all, h: btn.h, stacked: btn.stacked, resultY };
+  const resultY = blockTop - L.result.reserve / 2;
+  return { rk, ribbonY: y0, hintY, sizes: r.sizes, at, base, rowW: r.rowW, podium, sell: btn.sell, all: btn.all, exits: btn.exits, resultY };
 }

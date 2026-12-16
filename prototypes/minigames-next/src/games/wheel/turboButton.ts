@@ -56,10 +56,10 @@ export class TurboButton extends Container {
   private wordY = 0;
 
   /** `night`: the secret room's button, sapphire glass and a turquoise charge (turboLook.night.button) */
-  constructor(text: string, w: number, tone: { size: number; sw: number; depth: number }, private night = false) {
+  constructor(text: string, w: number, private night = false) {
     super({ label: "turboButton" });
     this.w = w;
-    this.lamp = new LampButton(text, w, { fit: w * B.word.fit, tone, kind: night ? NB.kind : "turbo" });
+    this.lamp = new LampButton(text, w, { fit: w * B.word.fit, kind: night ? NB.kind : "turbo" });
     this.h = this.lamp.h;
     const g = this.lamp.glass;
     if (night) g.texture = smooth(repaint(B.glass), g.width, g.height);

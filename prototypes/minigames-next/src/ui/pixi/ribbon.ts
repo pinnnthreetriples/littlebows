@@ -25,9 +25,11 @@ export class Ribbon extends Container {
   tailK = 1;
   starK = 1;
 
-  /** `size`: the letters' own size where a screen keeps its old one (the profile); else the ribbon's (`uiLook.ribbon.title`) */
-  constructor(text: string, public tone: RibbonTone = "legend", size: number = RB.title.size) {
+  private said: string;
+  /** `k`: the scale the ribbon is drawn at: its title is the same size on the screen on a big ribbon and on a small one */
+  constructor(text: string, public tone: RibbonTone = "legend", k = 1) {
     super({ label: "ribbon" });
+    this.said = text;
     const T = ribbonTone[tone];
     for (const [name, dir] of [[T.tailL, -1], [T.tailR, 1]] as const) {
       const s = new Sprite(tex(name));
@@ -53,7 +55,7 @@ export class Ribbon extends Container {
       gl.blendMode = "add";
       this.glints.push(gl);
     }
-    this.title = new Sticker({ text, style: "title", tone: { stroke: T.stroke, under: T.under, size, track: RB.title.track }, fit: FACE.max, letters: true, hot: true });
+    this.title = new Sticker({ text, role: "ribbon", ink: T, zoom: 1 / k, fit: FACE.max, letters: true, hot: true });
     this.addChild(...this.tails, this.band, ...this.stars, this.title, ...this.starGlow, ...this.glints);
     this.layoutTitle();
   }
@@ -62,7 +64,8 @@ export class Ribbon extends Container {
     // the same words: the letters keep their places on the arc. Laying them out again would read the arc places as the
     // rest ones and push the title along the band on every call (owner 2026-12-14: «ПРОФИЛЬ» flew off the ribbon after
     // a few visits to the profile)
-    if (text === this.title.text) return;
+    if (text === this.said) return;
+    this.said = text;
     this.title.text = text;
     this.layoutTitle();
   }

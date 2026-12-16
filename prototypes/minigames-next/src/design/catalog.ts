@@ -1,31 +1,7 @@
 // The catalogue: every visible THING built from tokens and pictures. One prize record is used by the wheel sector,
-// the win window, the deck, the history and the editor; one sticker style by every title that wears it.
+// the win window, the deck, the history and the editor. Lettering: design/type-set.ts.
 import type { ArtName } from "./art";
-import type { ColorName, TypeRole } from "./tokens";
-
-/** "Sticker" text (the old ds/text.js recipe): extruded outline + gradient face + top light + soft shadow. */
-export interface StickerStyle {
-  size: number; fill: ColorName[]; stroke: ColorName; sw: number; depth: number; under: ColorName; track: number;
-  /** a button's word: a tight shadow in place of the soft one (uiLook.sticker.dressed) */
-  crisp?: boolean;
-}
-export const sticker = {
-  gold: { size: 46, fill: ["gold1", "gold5", "gold9", "orange5"], stroke: "orange7", sw: 5, depth: 5, under: "violet14", track: 0 },
-  btnGreen: { size: 22, fill: ["yellow3", "gold5", "gold9"], stroke: "gold11", sw: 3.5, depth: 3, under: "green10", track: 0.5 },
-  /** the turbo button's red lacquer glass and the big ТУРБО! on its plaque (carnival salute) */
-  btnRed: { size: 22, fill: ["cream1", "gold4", "gold9"], stroke: "red11", sw: 3.5, depth: 3, under: "ink2", track: 0.5 },
-  turbo: { size: 60, fill: ["cream1", "gold4", "gold9", "orange5"], stroke: "red11", sw: 6, depth: 6, under: "ink2", track: 1 },
-  /** the night turbo of the secret room: the button's word and the plaque's ТУРБО! (star gold on sapphire) */
-  btnNight: { size: 22, fill: ["white", "cyan1", "night1"], stroke: "night4", sw: 3.5, depth: 3, under: "night5", track: 0.5 },
-  turboNight: { size: 60, fill: ["cream1", "gold4", "gold9", "orange5"], stroke: "night4", sw: 6, depth: 6, under: "night5", track: 1 },
-  btnViolet: { size: 20, fill: ["white", "violet1", "violet2"], stroke: "violet14", sw: 3.5, depth: 3, under: "ink5", track: 0.5 },
-  hint: { size: 21, fill: ["white", "gold3", "gold6"], stroke: "orange8", sw: 4, depth: 3, under: "violet16", track: 0.5 },
-  name: { size: 21, fill: ["white", "violet1", "violet2"], stroke: "violet14", sw: 4, depth: 2, under: "ink5", track: 0.3 },
-  price: { size: 23, fill: ["gold1", "gold5", "gold9", "orange5"], stroke: "orange7", sw: 3.5, depth: 3, under: "violet14", track: 0 },
-  title: { size: 26, fill: ["white", "gold1", "gold3"], stroke: "red11", sw: 5, depth: 3, under: "ink4", track: 1.2 },
-  num: { size: 54, fill: ["yellow2", "gold5", "gold9"], stroke: "orange7", sw: 5, depth: 0, under: "violet16", track: 0 },
-} as const satisfies Record<string, StickerStyle>;
-export type StickerName = keyof typeof sticker;
+import type { ColorName } from "./tokens";
 
 /** Ribbon cloth tones: band/tails pictures and the title's stroke and extrusion colours. */
 export const ribbonTone = {
@@ -117,11 +93,4 @@ export const grade = [
 ] as const;
 export const raysArt: Record<RibbonTone, ArtName> = {
   legend: "winrays", common: "winrays", rare: "rays_rare", epic: "rays_epic", empty: "rays_common",
-};
-
-/** DOM text roles used by the Pixi labels that are not stickers. */
-export const label: Record<string, { role: TypeRole; color: ColorName }> = {
-  ticker: { role: "small", color: "violet1" },
-  tickerPrize: { role: "small", color: "gold6" },
-  caption: { role: "caption", color: "gold3" },
 };

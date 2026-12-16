@@ -17,7 +17,7 @@ import { openTopup } from "../../screens/sheets";
 import { ApiError, isRetryable, wording, type ChestAnswer, type Chests } from "../../services/api";
 import { chooseChests, getWallet, onWallet } from "../../services/game";
 import { toast } from "../../ui/dom/toast";
-import { Bubble } from "../../ui/pixi/bubble";
+import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
@@ -46,14 +46,14 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     const root = new Container({ label: "trio" }), fx = new Emitter();
     const env: Env = { w: W, h: H, cx, world: root, ui: root, fx, run, ctx };
     host.addChild(root, fx);
-    const lay = trioLayout(W, H, tk("trio.sell"), tk("trio.all"));
+    const lay = trioLayout(W, H);
 
     // ---- the stage, the ribbon, the bubble, the chests on the podium, the buttons ----
     const { scenery, rays } = stage(lay, cx);
-    const title = new Ribbon(tk("trio.title"), L.ribbon.tone);
+    const title = new Ribbon(tk("trio.title"), L.ribbon.tone, lay.rk);
     title.scale.set(lay.rk);
     title.position.set(cx - (L.ribbon.w * lay.rk) / 2, lay.ribbonY);
-    const hint = new Bubble("ic_video", tk("trio.hint1"), tk("trio.hint2"));
+    const hint = new Tip(tk("trio.hint"), W - 2 * L.side);
     hint.position.set(cx, lay.hintY);
     const row = makeChests(lay, (i) => void act("one", i), (c, fn, hit) => pressable(c, fn, { hit }));
     const btn = buttons(lay, info.price, () => void act("sell", null), () => void act("all", null));
@@ -76,9 +76,10 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
 
     // ---- the entrance ----
     const sways: gsap.core.Tween[] = [];
+    let entrance: gsap.core.Timeline | null = null;
     run(() => {
       scenery.show(M.stageIn);
-      const tl = gsap.timeline();
+      const tl = entrance = gsap.timeline();
       tl.to(rays, { alpha: L.rays.shown, duration: time.long3 }, 0);
       tl.from(title.scale, { x: lay.rk * M.chestIn.from, y: lay.rk * M.chestIn.from, duration: time.long2, ease: ease.popStrong }, M.at.ribbon);
       [0, 2, 1].forEach((i, n) => {
@@ -107,7 +108,8 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         const k = c.slot.scale.x, w = c.size * L.chest.wK * (c.rig.s.open ? O.openW : 1) * k, p = c.slot.getGlobalPosition();
         return { x: p.x - w / 2, y: p.y - c.size * L.chest.topK * k, w, h: c.size * (L.chest.topK + L.chest.baseK) * k };
       };
-      return { chests: row.map((c) => c.slot.getGlobalPosition()), boxes: row.map(drawn), hint: box(hint), outcome: last?.outcome ?? null, title: title.title.text };
+      const at = (c: Container) => c.getGlobalPosition();
+      return { chests: row.map((c) => c.slot.getGlobalPosition()), buttons: { sell: { ...at(btn.sell), w: btn.sell.w, h: btn.sell.h }, all: { ...at(btn.all), w: btn.all.w, h: btn.all.h } }, boxes: row.map(drawn), hint: box(hint), outcome: last?.outcome ?? null, title: title.title.text };
     });
 
     async function act(action: Action, chest: number | null): Promise<void> {
@@ -184,6 +186,14 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
 
     function reveal(r: ChestAnswer): void {
       const tl = gsap.timeline(), all = r.outcome === "all", sold = r.outcome === "sell";
+      // a choice made while the entrance still plays: the entrance ends where it was going (every part at its place) and is
+      // gone, or it goes on raising the hint and the buttons that this reveal fades (they stayed over the outcome); what was
+      // not yet shown stays unseen and fades from there
+      const seen = { hint: hint.alpha, bar: btn.bar.alpha };
+      entrance?.progress(1).kill();
+      entrance = null;
+      hint.alpha = seen.hint;
+      btn.bar.alpha = seen.bar;
       tl.to([btn.bar, hint], { alpha: 0, duration: time.medium3, ease: ease.in }, 0);
       retitle(tk(TITLE[r.outcome] ?? "trio.doneOne"), tl);
       if (all) {
@@ -198,7 +208,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         const chosen = r.chest ?? 0;
         row.forEach((c, i) => (i === chosen ? open(i, 0, tl, Math.min(O.grow, fits(c, c.slot.x))) : dim(i, tl)));
       }
-      const res = new Sticker({ text: tk(RESULT[r.outcome] ?? "trio.toChat"), style: "gold", tone: { size: L.result.size, sw: L.result.sw, depth: L.result.depth }, fit: W - 2 * L.side, letters: false });
+      const res = new Sticker({ text: tk(RESULT[r.outcome] ?? "trio.toChat"), role: "hot", fit: W - 2 * L.side });
       res.position.set(cx, lay.resultY);
       res.alpha = 0;
       root.addChild(res);
@@ -223,7 +233,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
 
     /** the way on: back to the wheel; after a sale also into the room (green) */
     function exits(sold: boolean): void {
-      const { ways, lamps: more } = makeExits(lay, cx, sold, () => finish(false), () => finish(true));
+      const { ways, lamps: more } = makeExits(lay, sold, () => finish(false), () => finish(true));
       root.addChild(ways);
       lamps.push(...more);
       gsap.fromTo(ways, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop });

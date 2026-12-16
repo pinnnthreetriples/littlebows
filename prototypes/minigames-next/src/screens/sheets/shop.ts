@@ -12,12 +12,16 @@ import { buyTries, getWallet, methods, packs } from "../../services/game";
 import { num } from "../../services/i18n";
 import { toast } from "../../ui/dom/toast";
 import { Frame, panel } from "../../ui/pixi/frames";
+import { uiLook } from "../../design/parts/ui";
 import { pic } from "../../ui/pixi/kit";
+import { LampButton } from "../../ui/pixi/lampButton";
+import { Price } from "../../ui/pixi/starLine";
+import { Sticker } from "../../ui/pixi/sticker";
 import { DEMO } from "../../services/api";
 import { Sheet } from "./base";
 import { pay, payCrypto, refuse, tk } from "./flows";
-import { check, cryptoCap, lamp, note, text } from "./parts";
-import type { LampButton } from "../../ui/pixi/lampButton";
+import { payTap } from "./payChoice";
+import { check, note } from "./parts";
 
 const K = sheetsLook, SH = K.shop, P = SH.pack, B = K.layout.border;
 type Pack = { count: number; stars: number; cents: number };
@@ -60,7 +64,7 @@ class PackCard extends Container {
     }
     this.stack.addChild(this.stackIn);
     this.stack.position.set(w / 2, P.stackY);
-    const n = text(tk("home.triesBadge", { n: num(pack.count) }), "gold", P.count.size);
+    const n = new Sticker({ text: tk("home.triesBadge", { n: num(pack.count) }), role: "num" });
     n.position.set(w / 2, P.countY);
     const pill = this.pill();
     pill.position.set(w / 2, P.priceY);
@@ -71,14 +75,8 @@ class PackCard extends Container {
     this.addChild(this.lift);
   }
   private pill(): Container {
-    const L = P.pill, c = new Container();
-    const star = pic("fx_star", L.star);
-    const price = text(num(this.pack.stars), "price", L.size);
-    const pw = L.pad * 2 + L.star + L.gap + price.textWidth;
-    c.addChild(new Graphics().roundRect(-pw / 2, -L.h / 2, pw, L.h, L.h / 2).fill({ color: palette.ink5, alpha: L.alpha }));
-    star.position.set(-pw / 2 + L.pad + L.star / 2, 0);
-    price.position.set(-pw / 2 + L.pad + L.star + L.gap + price.textWidth / 2, 0);
-    c.addChild(star, price);
+    const { h, pad } = uiLook.tag, c = new Container(), price = new Price(num(this.pack.stars)), pw = pad * 2 + price.textWidth;
+    c.addChild(new Graphics().roundRect(-pw / 2, -h / 2, pw, h, h / 2).fill({ color: palette.ink5, alpha: P.pillAlpha }), price);
     return c;
   }
   choose(on: boolean, animate: boolean): void {
@@ -156,7 +154,6 @@ export async function openShop(): Promise<void> {
 
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
   let cta: LampButton | null = null;
-  let cap: Container | null = null;
   let running = false;
   const run = async (method: "stars" | "cryptobot"): Promise<void> => {
     if (running) return;
@@ -185,19 +182,14 @@ export async function openShop(): Promise<void> {
   };
 
   const slot = y;
-  if (wantStars) {
-    // no price tag under it (owner 2026-12-16: «125 звёзд убери»): the chosen pack's card says its price
-    cta = lamp(tk("sheets.starsBtn"), SH.cta.w, { size: SH.cta.size, fit: SH.cta.fit, onTap: () => void run("stars") });
+  if (wantStars || wantCrypto) {
+    // one button; with both ways on it opens the pay window (payChoice.ts). No price tag under it (owner 2026-12-16: «125 звёзд
+    // убери»): the chosen pack's card says its price
+    cta = new LampButton(tk("sheets.starsBtn"), SH.cta.w, { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void run(m)) });
     const top = y + SH.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);
-    y = top + cta.h + SH.cta.bottom + s.gap;
-  }
-  if (wantCrypto) {
-    cap = cryptoCap(() => void run("cryptobot"));
-    cap.position.set(cx, y + SH.crypto.h / 2);
-    s.content.addChild(cap);
-    y += SH.crypto.h;
+    y = top + cta.h + SH.cta.bottom;
   }
   if (!wantStars && !wantCrypto) {
     const none = note(tk("shop.none"), cw);
@@ -206,7 +198,7 @@ export async function openShop(): Promise<void> {
     y += none.height;
   }
 
-  s.errorSlot(slot, [cta, cap].filter((c): c is Container => !!c));
+  s.errorSlot(slot, cta ? [cta] : []);
 
   function choose(i: number): void {
     pick = i;

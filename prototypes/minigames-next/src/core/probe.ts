@@ -9,6 +9,7 @@ import { freezeAt } from "./loop";
 import { atlasStats } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { Label, sharpness } from "../ui/pixi/kit";
+import { StarLine } from "../ui/pixi/starLine";
 
 // A check that records every animation (tests/e2e/same-look.spec.ts) defines this hook before the page loads.
 (globalThis as { __gsapHook?: (g: typeof gsap) => void }).__gsapHook?.(gsap);
@@ -29,9 +30,10 @@ function texts(): TextReport[] {
   const walk = (c: Container, scrolled = false): void => {
     if (!c.visible || c.alpha < 0.05) return;
     scrolled ||= scrolling.has(c);
-    if (c instanceof Sticker || c instanceof Label) {
+    // a line with drawn stars is one text: its words and its «★»
+    if (c instanceof Sticker || c instanceof Label || c instanceof StarLine) {
       const b = c.getBounds();
-      const text = String((c as { text?: string }).text ?? "");
+      const text = c instanceof StarLine ? c.drawn : String((c as { text?: string }).text ?? "");
       if (text.trim() && b.width > 0) {
         const off = b.x < -2 || b.x + b.width > W + 2 || (!scrolled && (b.y < -2 || b.y + b.height > H + 2));
         // letters' size on the screen in CSS px: own size × the world scale

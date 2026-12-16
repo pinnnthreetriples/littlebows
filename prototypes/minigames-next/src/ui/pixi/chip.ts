@@ -4,13 +4,14 @@
 import { Container } from "pixi.js";
 import { uiLook } from "../../design/parts/ui";
 import { capsule, type Frame } from "./frames";
-import { Sticker, type StickerOpts } from "./sticker";
+import { Sticker } from "./sticker";
 
 const C = uiLook.chip;
 
 /** `numL`: where the number's place starts (after the icon); `trail`: room kept at the right end for a button there;
- *  `minW`: the chip's width for a short number (its design width) */
-export interface ChipOpts { h: number; minW: number; numL: number; trail?: number; tone: StickerOpts["tone"] }
+ *  `minW`: the chip's width for a short number (its design width); `role`: its number, `num` on the home's tall chips, `numS`
+ *  on the low ones */
+export interface ChipOpts { h: number; minW: number; numL: number; trail?: number; role: "num" | "numS" }
 
 export class ValueChip extends Container {
   readonly cap: Frame;
@@ -23,7 +24,7 @@ export class ValueChip extends Container {
     super({ label: "chip" });
     this.w = o.minW;
     this.cap = capsule(o.minW, o.h);
-    this.num = new Sticker({ text: "0", style: "gold", tone: o.tone });
+    this.num = new Sticker({ text: "0", role: o.role });
     this.num.y = o.h / 2;
     this.addChild(this.cap, this.num);
     this.fit();
