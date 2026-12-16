@@ -1,5 +1,6 @@
-// «ПОПОЛНИТЬ» (old shell/profile.js sheet({title:"ПОПОЛНИТЬ", tn:"epic"}) + profile/wallet.js + wallet.css): the note, small
-// gold jelly buttons with a star and an amount (the chosen one is bigger, bright, with a green tick) and the green
+// «ПОПОЛНИТЬ» (old shell/profile.js sheet({title:"ПОПОЛНИТЬ", tn:"epic"}) + profile/wallet.js + wallet.css): the note, the
+// amounts as glass pills with a star (violet at rest, the chosen one green with a tick, as the discount's quantity
+// chips are; owner 2026-12-16: gold words on gold glass could not be read, the pills «моргают и лагают») and the green
 // «ОПЛАТИТЬ» lamp button with the amount on a tag. The pay flow is the first sheets' one: POST /api/wallet/topup, a Telegram invoice.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
@@ -13,7 +14,7 @@ import { pic } from "../../ui/pixi/kit";
 import { ease } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
-import { check, lamp, note, smallButton, tickSmall, type SmallButton } from "./parts";
+import { check, lamp, note, smallButton, type SmallButton } from "./parts";
 
 const K = sheetsLook, U = K.topup, B = K.layout.border;
 
@@ -35,22 +36,26 @@ export async function openTopup(): Promise<void> {
   // the packs: two columns of small jelly buttons
   const P = U.packs;
   const colW = (cw - P.padX * 2 - P.gapX * (P.cols - 1)) / P.cols;
-  const cells: { node: Container; btn: SmallButton; tick: Sprite; halo: Sprite }[] = [];
+  const cells: { node: Container; on: SmallButton; tick: Sprite; halo: Sprite }[] = [];
   list.forEach((n, i) => {
     const node = new Container({ label: `pack-${n}` });
     const halo = new Sprite(glow());
     halo.anchor.set(0.5);
     halo.blendMode = "add";
-    halo.tint = palette.gold3;
+    halo.tint = palette[U.on.glow];
     halo.width = colW * U.on.glowK;
     halo.height = P.h * U.on.glowK;
     halo.position.set(colW / 2, P.h / 2);
     halo.alpha = 0;
-    const btn = smallButton(num(n), { kind: "gold", size: P.size, w: colW, h: P.h, icon: { art: "rb_star", w: P.star }, shift: P.shift });
+    // two pills in one place, the green one shown over the violet when picked. No sheen on them: four bands crossing at
+    // their own moments read as blinking, and each needs a mask
+    const pillOf = (kind: "cap" | "jelly"): SmallButton => smallButton(num(n), { kind, size: P.size, w: colW, h: P.h, icon: { art: "rb_star", w: P.star }, shift: P.shift, sheen: false });
+    const rest = pillOf("cap"), on = pillOf("jelly");
+    on.alpha = 0;
     const tick = check(U.tick.size);
     tick.position.set(colW - U.tick.right, U.tick.y);
     tick.scale.set(0);
-    node.addChild(halo, btn, tick);
+    node.addChild(halo, rest, on, tick);
     node.pivot.set(colW / 2, P.h / 2);
     node.position.set(B + P.padX + (i % P.cols) * (colW + P.gapX) + colW / 2, y + Math.floor(i / P.cols) * (P.h + P.gapY) + P.h / 2);
     node.hitArea = new Rectangle(0, 0, colW, P.h);
@@ -61,7 +66,7 @@ export async function openTopup(): Promise<void> {
       choose(i, true);
     });
     rPacks.addChild(node);
-    cells.push({ node, btn, tick, halo });
+    cells.push({ node, on, tick, halo });
   });
   const prow = Math.ceil(list.length / P.cols);
   y += prow * P.h + (prow - 1) * P.gapY + P.padBottom + s.gap;
@@ -71,8 +76,11 @@ export async function openTopup(): Promise<void> {
     if (animate) s.showError(null); // old choose(): a new pick takes the last refusal away
     cells.forEach((c, j) => {
       const on = j === i, d = animate ? U.on.duration : 0;
-      gsap.to(c.node, { alpha: on ? 1 : U.idle, duration: d, ease: ease.out });
-      gsap.to(c.node.scale, { x: on ? U.on.scale : K.rest.x, y: on ? U.on.scale : K.rest.y, duration: d, ease: ease.pop });
+      gsap.to(c.on, { alpha: on ? 1 : 0, duration: d, ease: ease.out });
+      // the picked one pops and comes back to its own size: standing bigger, it was drawn between pixels (soft)
+      gsap.killTweensOf(c.node.scale);
+      c.node.scale.set(K.rest.x, K.rest.y);
+      if (on && animate) gsap.fromTo(c.node.scale, { x: U.on.pop, y: U.on.pop }, { ...K.rest, duration: d, ease: ease.pop });
       gsap.to(c.halo, { alpha: on ? U.on.glowAlpha : 0, duration: d });
       gsap.to(c.tick.scale, { ...(on ? K.rest : { x: 0, y: 0 }), duration: animate ? U.tick.duration : 0, ease: ease.pop });
     });
@@ -88,10 +96,7 @@ export async function openTopup(): Promise<void> {
   y = top + cta.h + U.cta.bottom;
   s.errorSlot(slot, [cta]);
   void pic;
-  s.tick((t) => {
-    cta.update(t);
-    cells.forEach((c) => tickSmall(c.btn, t * 1000));
-  });
+  s.tick((t) => cta.update(t));
   s.present(y + B, [rSub, rPacks]);
   return s.done;
 }

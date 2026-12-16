@@ -179,7 +179,8 @@ export const sheetsLook = {
   topup: {
     note: { top: 1 },
     packs: { cols: 2, gapX: 6, gapY: 14, padX: 4, padBottom: 6, h: 40, size: 17, star: 24, shift: 8 },
-    idle: 0.78, on: { scale: 1.07, glowAlpha: 0.9, glowK: 1.3, duration: time.medium2 },
+    /** the picked amount: it pops from this size back to its own; the soft light under it */
+    on: { pop: 1.07, glow: "green5", glowAlpha: 0.55, glowK: 1.3, duration: time.medium2 },
     tick: { size: 22, right: 8, y: 4, duration: time.medium3 },
     cta: { ...cta.main, top: -4, bottom: -8 },
   },
