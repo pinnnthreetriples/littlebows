@@ -37,15 +37,15 @@ export const trioLook = {
      *  other, the main one (green «ОТКРЫТЬ ВСЕ») `w` wide at most the grid and `h` tall (`hK` of the screen's height, at least `hMin`),
      *  the other (violet «ПРОДАТЬ») `subK` of that tall (at least `subMin`) and `subW` of its width; `gap` between them, `edge` px from
      *  the screen's bottom (`edgeK` of a short screen's height, never under `edgeMin`). What each costs or gives is in the button itself,
-     *  in a pocket at the end of its glass (`pocket`), the word centred in what is left. */
-    buttons: { w: 320, h: 64, hMin: 48, hK: 0.11, subK: 0.82, subMin: 44, subW: 0.82, gap: 10, edge: 30, edgeK: 0.06, edgeMin: 18 },
-    /** the pocket: a dark capsule with a fine gold rim inside the glass; the room `pad` around it and from the glass's end */
-    pocket: { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5, pad: 8 },
-    /** the way on after the choice («К КОЛЕСУ», «В КОМНАТУ»): lamp buttons stacked on the block's place, `w` wide at most, `h` tall */
-    exits: { w: 320, h: 46, gap: 8 },
-    /** the line the outcome's words need between the podium and the buttons */
-    result: { h: 16, reserve: 40 },
-    /** the line under a choice's word: the key's width and the gap after «+1» */
+     *  in a pocket at the end of its glass (`pocket`), the word centred in what is left. A lamp button's gold frame is lower than its
+     *  box (uiLook.lampButton.frame.h), so the boxes stand nearly end to end. The way on after the choice takes the same two places. */
+    buttons: { w: 350, h: 76, hMin: 56, hK: 0.11, subK: 0.86, subMin: 48, subW: 0.88, gap: 2, edge: 26, edgeK: 0.035, edgeMin: 10 },
+    /** the pocket: a dark capsule with a fine gold rim inside the glass; the room around it up and down (`pad`), to the frame's star (`end`), to
+     *  the word (`gap`), and from the other star to the word (`start`) */
+    pocket: { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5, pad: 8, end: 16, gap: 8, start: 12 },
+    /** the room the line of the outcome needs between the podium and the buttons */
+    result: { reserve: 28 },
+    /** what a sale gives, in its pocket: the key's width and the gap after «+1» */
     line: { key: { w: 46, gap: 2 } },
     /** after a sale: the big key over the row (the «НУЖЕН КЛЮЧ» sheet's key in its light), its width as a share of the
      *  row's width, at most `max`; «+1» beside it (at `numDx`, `numDy` × the key's width from the key's middle) */

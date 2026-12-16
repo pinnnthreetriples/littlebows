@@ -14,17 +14,17 @@ export interface TrioLayout {
   sizes: number[]; at: { x: number; y: number }[]; base: number; rowW: number;
   /** the podium's centre and scale */
   podium: { x: number; y: number; k: number };
-  /** the two choices («ПРОДАТЬ», «ОТКРЫТЬ ВСЕ»), the way on after them (the upper one, the lower one), the look of the block, the line of the outcome */
+  /** the two choices («ПРОДАТЬ», «ОТКРЫТЬ ВСЕ»), the way on after them (the upper one, the lower one), the line of the outcome */
   sell: Box; all: Box; exits: { upper: Box; lower: Box }; resultY: number;
 }
 
 /** the choices, the way on, and the top edge of the block */
 function buttons(W: number, H: number) {
   const grid = W - 2 * L.side, edge = Math.max(D.edgeMin, Math.min(D.edge, H * D.edgeK)), bottom = H - edge;
-  const X = L.exits, ew = Math.min(grid, X.w);
-  const exits = { lower: { x: W / 2, y: bottom - X.h / 2, w: ew, h: X.h }, upper: { x: W / 2, y: bottom - X.h - X.gap - X.h / 2, w: ew, h: X.h } };
   const w = Math.min(grid, D.w), hm = Math.min(D.h, Math.max(D.hMin, H * D.hK)), hs = Math.max(D.subMin, Math.round(hm * D.subK));
   const sell = { x: W / 2, y: bottom - hs / 2, w: w * D.subW, h: hs }, all = { x: W / 2, y: bottom - hs - D.gap - hm / 2, w, h: hm };
+  // the way on after the choice: the same two places, both at the main one's width
+  const exits = { upper: all, lower: { ...sell, w } };
   return { sell, all, exits, top: all.y - hm / 2 };
 }
 
@@ -37,8 +37,7 @@ function row(c: number) {
 
 export function trioLayout(W: number, H: number): TrioLayout {
   const btn = buttons(W, H), cx = W / 2;
-  // the way on stands on the block's place, higher when it is taller: the line of the outcome keeps above both
-  const blockTop = Math.min(btn.top, btn.exits.upper.y - btn.exits.upper.h / 2);
+  const blockTop = btn.top;
   const hintH = B.tip.h + B.tail.h;
   const rk = Math.max(L.ribbon.minK, Math.min(L.ribbon.k, (W - L.side) / L.ribbon.w));
   const rh = L.ribbon.h * rk, unit = row(1);

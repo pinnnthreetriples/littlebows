@@ -1,6 +1,6 @@
 // The pieces of the three chests' screen (games/chest/trio.ts), each from the design system: the deck's stage with its
-// podium, the chests in their light, the two lamp buttons of one height with the price on the green one and a line under
-// each, and the big key of a sale (the «НУЖЕН КЛЮЧ» sheet's key in its light, drifting, its gem pulsing, with glints).
+// podium, the chests in their light, the two lamp buttons with what each costs or gives
+// inside, and the big key of a sale (the «НУЖЕН КЛЮЧ» sheet's key in its light, drifting, its gem pulsing, with glints).
 import { Container, Graphics, Sprite } from "pixi.js";
 import { has } from "../../core/assets";
 import { sheetsLook } from "../../design/parts/sheets";
@@ -83,14 +83,14 @@ function lamp(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => vo
   const F = uiLook.lampButton.frame;
   const make = (text: string, box: Box, violet: boolean, line: Line, fn: () => void) => {
     const gw = box.w - 2 * F.glassX * F.h * box.h, pw = line.w + 2 * uiLook.tag.pad;
-    const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: gw - pw - 3 * PK.pad });
+    const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: gw - pw - PK.end - PK.gap - PK.start });
     b.position.set(box.x, box.y);
-    const gy = b.glass.y, ph = Math.min(uiLook.tag.h, b.glass.height - PK.pad), px = gw / 2 - PK.pad - pw / 2, pocket = new Container({ label: "pocket" });
+    const gy = b.glass.y, ph = Math.min(uiLook.tag.h, b.glass.height - PK.pad), px = gw / 2 - PK.end - pw / 2, pocket = new Container({ label: "pocket" });
     pocket.addChild(new Graphics().roundRect(-pw / 2, -ph / 2, pw, ph, ph / 2).fill({ color: palette[PK.fill], alpha: PK.alpha }).stroke({ color: palette[PK.rim], width: PK.rimW }));
     pocket.position.set(px, gy);
     line.node.position.set(px, gy);
     b.addChild(pocket, line.node);
-    b.word.x = -(PK.pad + pw) / 2;
+    b.word.x = (PK.start - PK.gap - pw - PK.end) / 2;
     return b;
   };
   return [make(tk("trio.sell"), lay.sell, true, keyLine(), onSell), make(tk("trio.all"), lay.all, false, priceLine(cost), onAll)];
