@@ -1,4 +1,4 @@
-// The game's button (owner's pick 2026-12-16, variant 1: «стекло с тонким золотым кантом», no lamps): a thin gold rim,
+// The game's button (owner's pick 2026-12-16, round 2, variant C; no lamps): a bevelled gold frame with a star at each end,
 // green (or violet, red) glass, a light band sweeping over the glass, a twinkle, the label in sticker text. Origin at its
 // centre; its box (w, h) is the old lamp frame's, so nothing around it moved.
 // Variant «choice» (the deck's ПРОДАТЬ / ОСТАВИТЬ): the same rim as a rounded box, a violet or blue glass,
@@ -10,6 +10,7 @@ import { tex } from "../../core/assets";
 import type { ArtName } from "../../design/art";
 import { Sticker, type StickerOpts } from "./sticker";
 import { pic, pressable } from "./kit";
+import { Frame } from "./frames";
 import { ease, palette, time } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
 import { glow } from "../../fx/textures";
@@ -69,20 +70,18 @@ export class LampButton extends Container {
       return;
     }
     this.h = (w * L.ratio.h) / L.ratio.w;
+    // the gold frame with its stars takes the box's width; the glass lies under it
+    const FR = L.frame, fh = this.h * FR.h, y0 = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
     this.glass = new Sprite(tex("bt_glass"));
     this.glass.anchor.set(0.5);
-    this.glass.width = w * L.glass.w;
-    this.glass.height = this.h * L.glass.h;
-    this.glass.y = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
+    this.glass.width = w - 2 * FR.glassX * fh;
+    this.glass.height = fh * FR.glassH;
+    this.glass.y = y0;
     if (opts.violet) this.glass.texture = violetGlass();
     const kind = opts.kind ? L.kinds[opts.kind] : null;
     if (kind) this.glass.texture = tex(kind.glass);
-    // the thin gold rim: the glass sits in its hole
-    const fr = new Sprite(tex("bt_rim"));
-    fr.anchor.set(0.5);
-    fr.width = this.glass.width * L.rim.w;
-    fr.height = this.glass.height * L.rim.h;
-    fr.y = this.glass.y;
+    const fr = new Frame("bt_frame", w, fh, fh * FR.cap);
+    fr.position.set(-w / 2, y0 - fh / 2);
     this.band = new Sprite(tex("bt_glass"));
     this.band.anchor.set(0.5);
     this.band.blendMode = "add";
@@ -95,7 +94,7 @@ export class LampButton extends Container {
     this.star.anchor.set(0.5);
     this.star.blendMode = "add";
     this.star.position.set(w * (0.5 - L.star.dx) - this.h * L.star.dxK * 0, -this.h * 0.5 + this.h * L.star.top + this.h * L.star.drop);
-    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w * L.fitK, letters: true, hot: true, dressed: true, own: kind?.own } as const;
+    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: Math.min(opts.fit ?? w * L.fitK, this.glass.width * FR.word), letters: true, hot: true, dressed: true, own: kind?.own } as const;
     this.word = new Sticker({ text, ...this.wordOpts });
     this.word.y = this.glass.y - 1;
     this.addChild(fr, this.glass, this.band, this.star, this.word);

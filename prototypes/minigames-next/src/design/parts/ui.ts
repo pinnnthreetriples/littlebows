@@ -83,13 +83,15 @@ export const uiLook = {
     ratio: { w: 700, h: 261 },
     /** the glass: width and height as shares of the button, top edge share of the height */
     glass: { w: 0.8786, h: 0.6973, top: 0.1456 },
-    /** the thin gold rim around the glass (bt_rim: the glass sits in its hole): its size as a multiple of the glass's */
-    rim: { w: 1.0787, h: 1.2661 },
+    /** the gold frame with a star at each end (bt_frame; owner's pick 2026-12-16, round 2, variant C): its height as a
+     *  share of the button's box; an end (star and scroll, it does not stretch) as a share of the frame's height; the glass
+     *  under it: its inset from each end and its height (shares of the frame's height); the word fits this share of the glass */
+    frame: { h: 1, cap: 0.8251, glassX: 0.3536, glassH: 0.7564, word: 0.84 },
     /** the same rim on a small button of height h (sheets/parts.ts): the glass's height, the rim picture's height (its
      *  shadow hangs outside the box) as shares of h */
     rimSmall: { glass: 0.879, art: 1.1129 },
-    /** the rounded-box rim of the «choice» buttons (bt_rim_box): its size as a multiple of the glass's */
-    rimBox: { w: 1.0966, h: 1.1961 },
+    /** the rounded-box frame of the «choice» buttons (bt_rim_box, stars on its sides): its size as a multiple of the glass's */
+    rimBox: { w: 1.1399, h: 1.1919 },
     /** the star: shift left of the middle (share of the width), its (unused) height share, drop and top (shares of the height) */
     star: { dx: 0.09, dxK: 0.2, top: 0.06, drop: 0.2 },
     /** the label fits this share of the width */
