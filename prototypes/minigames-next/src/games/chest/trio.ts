@@ -17,7 +17,7 @@ import { openTopup } from "../../screens/sheets";
 import { ApiError, isRetryable, wording, type ChestAnswer, type Chests } from "../../services/api";
 import { chooseChests, getWallet, onWallet } from "../../services/game";
 import { toast } from "../../ui/dom/toast";
-import { Bubble } from "../../ui/pixi/bubble";
+import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
@@ -53,7 +53,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     const title = new Ribbon(tk("trio.title"), L.ribbon.tone, lay.rk);
     title.scale.set(lay.rk);
     title.position.set(cx - (L.ribbon.w * lay.rk) / 2, lay.ribbonY);
-    const hint = new Bubble("ic_video", tk("trio.hint1"), tk("trio.hint2"));
+    const hint = new Tip(tk("trio.hint"));
     hint.position.set(cx, lay.hintY);
     const row = makeChests(lay, (i) => void act("one", i), (c, fn, hit) => pressable(c, fn, { hit }));
     const btn = buttons(lay, info.price, () => void act("sell", null), () => void act("all", null));

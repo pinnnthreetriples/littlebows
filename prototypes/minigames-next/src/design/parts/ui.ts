@@ -161,6 +161,8 @@ export const uiLook = {
     /** the tail: width, height, its colour; it stays this far inside the capsule's round ends; it starts `up` px inside
      *  the capsule's gold rim and lies over it, so it never hangs apart from the plate */
     tail: { w: 22, h: 10, color: "gold6", margin: 30, up: 4 },
+    /** the light variant (`Tip`: one short line, no icon, the same capsule and tail): its height, the room from the words to the capsule's end */
+    tip: { h: 34, padX: 22 },
   },
   /** the one back button (ui/pixi/back.ts): the arrow's size and the finger's hit box */
   back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 } },

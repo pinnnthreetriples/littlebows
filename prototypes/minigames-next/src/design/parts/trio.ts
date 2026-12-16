@@ -40,13 +40,12 @@ export const trioLook = {
      *  The lower button's centre `bottom` px above the screen's bottom (`bottomK` of the height on a short screen, never
      *  under `bottomMin`). */
     buttons: {
-      h: 58, hMin: 46, hK: 0.1, rowMax: 358, gap: 8, greenK: 0.6, stackW: 320, stackGap: 10, bottom: 84, bottomK: 0.1, bottomMin: 66,
+      h: 58, hMin: 46, hK: 0.1, rowMax: 358, gap: 8, greenK: 0.6, stackW: 320, stackGap: 16, bottom: 60, bottomK: 0.08, bottomMin: 48,
     },
-    /** the price on the green button: a gold pill astride its top right corner, «120» and the star (uiLook.tag), tilted; its centre at
-     *  (`dx`, `dy`) × the button's half size from the button's centre */
-    price: { dx: 0.78, dy: -0.92, tilt: -0.08 },
-    /** the line under each button: its middle under the button's edge, its height; the key picture before «+1 ключ» */
-    caption: { h: 14, dy: 12, key: 28, keyGap: 2 },
+    /** the badge on each button's upper corner (uiLook.tag's height and padding): «120 ★» on the green one (right), «+1» and a key
+     *  on the violet one (left), tilted outward; its centre `dx` × the button's half width from the middle (kept inside the
+     *  button), `gap` px above the word (trioLayout.badgeDy); the key is `key.w` wide, `key.gap` after the «+1» */
+    badge: { dx: 0.78, tilt: 0.08, gap: 3, key: { w: 38, gap: 3 } },
     /** after the choice: the line of the outcome, its height, `dy` under the podium */
     result: { h: 16, dy: 36 },
     /** after a sale: the big key over the row (the «НУЖЕН КЛЮЧ» sheet's key in its light), its width as a share of the

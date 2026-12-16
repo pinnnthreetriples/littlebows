@@ -20,7 +20,8 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { DEMO } from "../../services/api";
 import { Sheet } from "./base";
 import { pay, payCrypto, refuse, tk } from "./flows";
-import { check, cryptoCap, note } from "./parts";
+import { payTap } from "./payChoice";
+import { check, note } from "./parts";
 
 const K = sheetsLook, SH = K.shop, P = SH.pack, B = K.layout.border;
 type Pack = { count: number; stars: number; cents: number };
@@ -153,7 +154,6 @@ export async function openShop(): Promise<void> {
 
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
   let cta: LampButton | null = null;
-  let cap: Container | null = null;
   let running = false;
   const run = async (method: "stars" | "cryptobot"): Promise<void> => {
     if (running) return;
@@ -182,19 +182,14 @@ export async function openShop(): Promise<void> {
   };
 
   const slot = y;
-  if (wantStars) {
-    // no price tag under it (owner 2026-12-16: «125 звёзд убери»): the chosen pack's card says its price
-    cta = new LampButton(tk("sheets.starsBtn"), SH.cta.w, { onTap: () => void run("stars") });
+  if (wantStars || wantCrypto) {
+    // one button; with both ways on it opens the pay window (payChoice.ts). No price tag under it (owner 2026-12-16: «125 звёзд
+    // убери»): the chosen pack's card says its price
+    cta = new LampButton(tk("sheets.starsBtn"), SH.cta.w, { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void run(m)) });
     const top = y + SH.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);
-    y = top + cta.h + SH.cta.bottom + s.gap;
-  }
-  if (wantCrypto) {
-    cap = cryptoCap(() => void run("cryptobot"));
-    cap.position.set(cx, y + SH.crypto.h / 2);
-    s.content.addChild(cap);
-    y += SH.crypto.h;
+    y = top + cta.h + SH.cta.bottom;
   }
   if (!wantStars && !wantCrypto) {
     const none = note(tk("shop.none"), cw);
@@ -203,7 +198,7 @@ export async function openShop(): Promise<void> {
     y += none.height;
   }
 
-  s.errorSlot(slot, [cta, cap].filter((c): c is Container => !!c));
+  s.errorSlot(slot, cta ? [cta] : []);
 
   function choose(i: number): void {
     pick = i;

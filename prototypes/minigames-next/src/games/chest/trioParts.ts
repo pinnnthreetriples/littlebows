@@ -20,7 +20,7 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { tk } from "./common";
 import { ChestRig } from "./rig";
 import { Scenery } from "./scenery";
-import type { Spot, TrioLayout } from "./trioLayout";
+import { badgeDy, type Spot, type TrioLayout } from "./trioLayout";
 
 const L = trioLook.layout, C = L.chest, Y = sheetsLook.key;
 type Tick = (t: number) => void;
@@ -59,34 +59,35 @@ export function chests(lay: TrioLayout, tap: (i: number) => void, pressable: (c:
   });
 }
 
-/** a line under a button; `icon`: a picture before it */
-function caption(text: string, at: Spot, h: number, icon?: "nt_key"): Container {
-  const c = new Container({ label: "caption" }), s = new Sticker({ text, role: "cap", fit: icon ? at.w - L.caption.key - L.caption.keyGap : at.w });
-  c.addChild(s);
-  if (icon) {
-    const k = pic(icon, L.caption.key), half = (L.caption.key + L.caption.keyGap + s.textWidth) / 2;
-    k.x = -half + L.caption.key / 2;
-    s.x = k.x + L.caption.key / 2 + L.caption.keyGap + s.textWidth / 2;
-    c.addChild(k);
-  }
-  c.position.set(at.x, at.y + h / 2 + L.caption.dy);
+/** a gold pill on a button's upper corner (`side` -1 left, 1 right), tilted away from the word, carrying `inner` (`innerW` wide):
+ * «120 ★» on the green button, «+1 ключ» on the violet one. Both stand at the same height and clear of the button's word (trioLayout.badgeDy) */
+function badge(inner: Container, innerW: number, b: LampButton, side: 1 | -1): Container {
+  const P = L.badge, tag = uiLook.tag, w = innerW + 2 * tag.pad, c = new Container({ label: "badge" });
+  const pill = new Frame("bt_pill", w, tag.h, tag.h / 2);
+  pill.position.set(-w / 2, -tag.h / 2);
+  c.addChild(pill, inner);
+  c.position.set(side * Math.min((P.dx * b.w) / 2, b.w / 2 - w / 2), badgeDy());
+  c.rotation = side * P.tilt;
   return c;
 }
 
-/** the price on the green button's corner: a gold pill with «120» and the star */
+/** the price: «120» and the star */
 function price(value: number, b: LampButton): Container {
-  const P = L.price, tag = uiLook.tag, p = new Price(num(value));
-  const w = p.textWidth + 2 * tag.pad, c = new Container({ label: "price" });
-  const pill = new Frame("bt_pill", w, tag.h, tag.h / 2);
-  pill.position.set(-w / 2, -tag.h / 2);
-  c.addChild(pill, p);
-  c.position.set(Math.min((P.dx * b.w) / 2, b.w / 2 - w / 2), (P.dy * b.h) / 2);
-  c.rotation = P.tilt;
-  return c;
+  const p = new Price(num(value));
+  return badge(p, p.textWidth, b, 1);
+}
+
+/** the reward of a sale: «+1» and the key, big enough to tell at a glance */
+function reward(b: LampButton): Container {
+  const R = L.badge.key, n = new Sticker({ text: "+1", role: "numS" }), k = pic("nt_key", R.w), w = n.textWidth + R.gap + R.w, c = new Container({ label: "reward" });
+  n.x = -w / 2 + n.textWidth / 2;
+  k.x = w / 2 - R.w / 2;
+  c.addChild(n, k);
+  return badge(c, w, b, -1);
 }
 
 export interface Buttons { bar: Container; lamps: LampButton[]; sell: LampButton; all: LampButton }
-/** «ПРОДАТЬ» (violet, «+1 ключ» with a key under it) and «ОТКРЫТЬ ВСЕ» (green, its price on it, «все 3 видео» under it) */
+/** «ПРОДАТЬ» (violet, «+1» and the key on its corner) and «ОТКРЫТЬ ВСЕ» (green, its price on its corner): each says the act and what it costs or gives */
 export function buttons(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => void): Buttons {
   const bar = new Container({ label: "trioButtons" }), h = lay.h;
   const make = (text: string, at: Spot, violet: boolean, fn: () => void) => {
@@ -96,8 +97,8 @@ export function buttons(lay: TrioLayout, cost: number, onSell: () => void, onAll
     return b;
   };
   const sell = make(tk("trio.sell"), lay.sell, true, onSell), all = make(tk("trio.all"), lay.all, false, onAll);
+  sell.addChild(reward(sell));
   all.addChild(price(cost, all));
-  bar.addChild(caption(tk("trio.sellSub"), lay.sell, h, "nt_key"), caption(tk("trio.allSub"), lay.all, h));
   return { bar, lamps: [sell, all], sell, all };
 }
 

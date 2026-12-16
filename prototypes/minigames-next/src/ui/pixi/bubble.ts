@@ -11,6 +11,36 @@ import { Sticker } from "./sticker";
 
 const B = uiLook.bubble;
 
+/** the tail under a capsule `h` tall, pointing `aim` from its middle (kept `T.margin` inside the capsule `w` wide) */
+function drawTail(g: Graphics, w: number, h: number, aim: number): void {
+  const T = B.tail, ax = Math.max(-w / 2 + T.margin, Math.min(w / 2 - T.margin, aim));
+  g.clear().moveTo(ax - T.w / 2, h - T.up).lineTo(ax + T.w / 2, h - T.up).lineTo(ax, h + T.h).closePath().fill({ color: palette[T.color] });
+}
+
+/** The light variant of the bubble: one short line of gold words in the same capsule with the same tail, no icon and no second
+ *  line (the chests' «Один сундук — бесплатно»). As wide as its words. Origin: the middle of its top edge. */
+export class Tip extends Container {
+  private cap: Frame | null = null;
+  private tail = new Graphics();
+  private line: Sticker;
+  constructor(text: string, private aim = 0) {
+    super({ label: "tip" });
+    this.line = new Sticker({ text, role: "head", fit: B.maxW - 2 * B.tip.padX });
+    this.set(text);
+  }
+  set(text: string): void {
+    this.line.text = text;
+    const w = this.line.textWidth + 2 * B.tip.padX;
+    this.cap?.destroy({ children: true });
+    this.cap = capsule(w, B.tip.h);
+    this.cap.position.set(-w / 2, 0);
+    this.line.position.set(0, B.tip.h / 2);
+    drawTail(this.tail, w, B.tip.h, this.aim);
+    this.removeChildren();
+    this.addChild(this.cap, this.tail, this.line);
+  }
+}
+
 export class Bubble extends Container {
   private cap: Frame | null = null;
   private tail = new Graphics();
@@ -40,8 +70,7 @@ export class Bubble extends Container {
     const tx = x0 + B.padL + B.icon + B.gap;
     this.l1.position.set(tx, B.h / 2 + B.l1.y);
     this.l2.position.set(tx, B.h / 2 + B.l2.y);
-    const T = B.tail, ax = Math.max(x0 + T.margin, Math.min(-x0 - T.margin, this.aim));
-    this.tail.clear().moveTo(ax - T.w / 2, B.h - T.up).lineTo(ax + T.w / 2, B.h - T.up).lineTo(ax, B.h + T.h).closePath().fill({ color: palette[T.color] });
+    drawTail(this.tail, w, B.h, this.aim);
     this.removeChildren();
     this.addChild(this.cap, this.tail, this.icon, this.l1, this.l2);
   }

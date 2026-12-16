@@ -118,6 +118,7 @@ export const art = {
   ic_vstack: a("ic_vstack.webp", "core", 130),
   ic_vchest: a("ic_vchest.webp", "core", 130),
   ic_ticket: a("ic_ticket.webp", "core", 130),
+  ic_crypto: a("ic_crypto.webp", "win", 120), // the crypto coin of the pay window (ChatGPT, keyed from green; in the style of the star and the key)
   ic_discount: a("ic_discount.webp", "core", 130),
   ic_empty: a("ic_empty.webp", "core", 130),
   rb_band: a("rb_band.webp", "core", 340),

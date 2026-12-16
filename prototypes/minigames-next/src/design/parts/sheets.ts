@@ -99,7 +99,6 @@ export const sheetsLook = {
       /** the tickets hop: from this size (inside the card: at 1.3 they went over its frame), turn, time */
       pick: { from: 1.14, turn: -6, duration: time.medium4 },
     },
-    crypto: { w: 280, h: 48, fit: 210, press: 0.97 },
   },
 
   // ---- «almost enough» ----
@@ -183,8 +182,14 @@ export const sheetsLook = {
     on: { pop: 1.07, glow: "green5", glowAlpha: 0.55, glowK: 1.3, duration: time.medium2 },
     tick: { size: 22, right: 8, y: 4, duration: time.medium3 },
     cta: { ...cta.main, top: -4, bottom: -8 },
-    /** the «КРИПТОЙ» capsule under the pay button: the gap over it and under it */
-    crypto: { top: 14, bottom: 0 },
+  },
+  /** the window «чем платишь» inside the pay sheet: two equal rows (the coin or the star, the word), `gap` between them, the
+   *  «НАЗАД» button under them (`backGap` away); the picture stands `pad` from the row's end, the word `gap` after it */
+  payChoice: {
+    row: { h: 62, gap: 12, icon: 42, pad: 20, wordGap: 10, press: 0.97 },
+    back: { w: 132, h: 40, gap: 14, bottom: 4 },
+    /** the rows come in one after another */
+    in: { rise: 14, step: 0.06, duration: time.medium3 },
   },
   ease: { pick: ease.spring, pop: ease.pop, out: ease.out },
 } as const;

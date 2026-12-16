@@ -58,6 +58,11 @@ export class Sheet {
   private errBelow: Container[] = [];
   private errBox: Container | null = null;
   private errShift = 0;
+  /** a second page shown in the same panel (the pay window): what is on it, the panel's height and the ribbon's words before it, what Back does */
+  private pageNode: Container | null = null;
+  private pageWas: { h: number; title: string } | null = null;
+  private pageId = "";
+  private title = "";
   private restY = 0;
   private closed = false;
   private dimA: number;
@@ -74,6 +79,7 @@ export class Sheet {
     this.bundles = ["win", ...(o.bundles ?? [])];
     this.done = new Promise<void>((r) => (this.finish = r));
     this.ribbon = new Ribbon(o.title, o.tone);
+    this.title = o.title;
     this.dom = !!activeScene()?.dom;
   }
 
@@ -181,11 +187,11 @@ export class Sheet {
     this.cross.addChild(base, this.flip);
     this.cross.position.set(this.bw - LY.border - LY.close.right - LY.close.size / 2, LY.border + LY.close.top + LY.close.size / 2);
     const half = LY.close.size / 2;
-    pressable(this.cross, () => this.close(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size } });
+    pressable(this.cross, () => this.dismiss(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size } });
     this.body = panel(this.bw, h, LY.border);
     inside.addChild(this.body, this.content, this.ribbon, this.cross);
     this.dim.eventMode = "static";
-    this.dim.on("pointertap", () => this.close());
+    this.dim.on("pointertap", () => this.dismiss());
     this.root.addChild(this.dim, this.box);
     this.layoutAll();
     this.root.eventMode = "passive";
@@ -197,6 +203,7 @@ export class Sheet {
     if (this.dom) this.overDom(true);
 
     pushOverlay("sheet", this.id, () => this.close());
+    this.pageId = `${this.id}-page`;
     document.addEventListener("keydown", this.onKey, true);
     this.stops.push(onLayout(() => this.layoutAll()));
     this.stops.push(onFrame((_dt, now) => this.frame(now / 1000)));
@@ -224,8 +231,49 @@ export class Sheet {
   private onKey = (e: KeyboardEvent): void => {
     if (e.key !== "Escape") return;
     e.stopPropagation();
-    this.close();
+    this.dismiss();
   };
+
+  /** The cross, the dim, Escape: from a second page one step back to the first, from the first the sheet closes. */
+  private dismiss(): void {
+    if (this.pageNode) this.leavePage();
+    else this.close();
+  }
+
+  /** The panel shows `node` (origin: the panel's top-left) with `title` on its ribbon, `h` tall, instead of the sheet's lines;
+   * Back (Telegram's, the browser's, Escape, the cross, the dim) and `leavePage` bring the lines back, as they were. */
+  page(node: Container, h: number, title: string): void {
+    if (this.pageNode || this.closed) return;
+    this.pageNode = node;
+    this.pageWas = { h: this.h, title: this.title };
+    this.content.visible = false;
+    this.box.addChildAt(node, this.box.getChildIndex(this.content) + 1);
+    this.setTitle(title);
+    this.resize(h);
+    pushOverlay("sheet", this.pageId, () => this.leavePage());
+  }
+
+  leavePage(): void {
+    const node = this.pageNode, was = this.pageWas;
+    if (!node || !was) return;
+    this.pageNode = this.pageWas = null;
+    popOverlay(this.pageId);
+    gsap.killTweensOf(node);
+    node.destroy({ children: true });
+    this.content.visible = true;
+    this.setTitle(was.title);
+    this.resize(was.h);
+  }
+
+  /** the second page is on screen */
+  get onPage(): boolean {
+    return !!this.pageNode;
+  }
+
+  private setTitle(text: string): void {
+    this.title = text;
+    this.ribbon.setText(text);
+  }
 
   private frame(t: number): void {
     const S = M.sway;
@@ -264,6 +312,7 @@ export class Sheet {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    if (this.pageNode) popOverlay(this.pageId);
     popOverlay(this.id);
     document.removeEventListener("keydown", this.onKey, true);
     this.root.interactiveChildren = false;

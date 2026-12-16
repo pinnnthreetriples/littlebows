@@ -9,7 +9,6 @@ import { ease, rgba } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
 import { capsule, jelly, Sheen } from "../../ui/pixi/frames";
-import { t } from "../../services/i18n";
 import { label, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
 import { smooth } from "../../ui/pixi/smooth";
@@ -249,14 +248,16 @@ export function roundRays(name: ArtName): Texture {
   return t;
 }
 
-/** The «КРИПТОЙ» capsule under the pay button of the shop and of the top-up (no sum on it: the Mini App shows stars
- * only). Origin: its centre. */
-export function cryptoCap(onTap: () => void): Container {
-  const C = K.shop.crypto, cap = new Container({ label: "payCrypto" });
-  const word = new Sticker({ text: t("sheets.cryptoCap"), role: "btnS", fit: C.fit });
-  word.position.set(C.w / 2, C.h / 2);
-  cap.addChild(pill(C.w, C.h, "cap"), word);
-  cap.pivot.set(C.w / 2, C.h / 2);
-  pressable(cap, onTap, { scale: C.press, hit: { x: 0, y: 0, w: C.w, h: C.h } });
-  return cap;
+/** One row of the pay window: a glass pill with the method's picture and its word (left-aligned, so the two rows read as a
+ * column). Origin: its centre. */
+export function payRow(art: ArtName, word: string, w: number, onTap: () => void): Container {
+  const R = K.payChoice.row, row = new Container({ label: "payRow" });
+  const label = new Sticker({ text: word, role: "btn", fit: w - 2 * R.pad - R.icon - R.wordGap, anchor: 0 });
+  const icon = pic(art, R.icon);
+  icon.position.set(R.pad + R.icon / 2, R.h / 2);
+  label.position.set(R.pad + R.icon + R.wordGap, R.h / 2);
+  row.addChild(pill(w, R.h, "cap"), icon, label);
+  row.pivot.set(w / 2, R.h / 2);
+  pressable(row, onTap, { scale: R.press, hit: { x: 0, y: 0, w, h: R.h } });
+  return row;
 }
