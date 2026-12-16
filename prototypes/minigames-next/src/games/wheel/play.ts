@@ -2,8 +2,8 @@
 // secret room:
 // - Grab: in the idle state a finger takes the rim and the wheel follows it; let go fast enough clockwise and the spin
 //   starts from that speed (the prize is still the server's); too weak and it swings back onto the nearest sector.
-// - SwipeHint: while the wheel waits untouched, a hand comes down on the upper right of the rim, drags along it
-//   clockwise with a soft half-transparent trail of light on the lamps behind the finger (rimTrail.ts), and lets go; it
+// - SwipeHint: while the wheel waits untouched, a hand comes down on the cells of the upper left, drags along an arc
+//   through the middle of the cells to the upper right with a white see-through line behind the finger (trailLine.ts), and lets go; it
 //   hides on the first touch, and the trail then follows the real finger (FingerTrail). With a mouse too: the rim
 //   is thrown by a drag there as well (owner 2026-12-14: the hand shows the swipe, never a press of «КРУТИТЬ»).
 // - TapHint: during the cruise, when nobody tapped for a while, «ТАПАЙ — РАЗГОНЯЙ!» and a hand poking a ring.
@@ -20,8 +20,8 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { shine } from "../../ui/pixi/letters";
 import { capsule } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
-import { K0, RB } from "./geometry";
-import { RimTrail, type FingerTrail } from "./rimTrail";
+import { K0, RS } from "./geometry";
+import { TrailLine, type FingerTrail } from "./trailLine";
 import type { WheelState } from "./view";
 
 const P = playLook;
@@ -56,8 +56,9 @@ class Idle {
   }
 }
 
-/** Where the wheel is on the screen: its centre, its rim radius (screen px) and the stage scale. */
-export interface WheelAt { x: number; y: number; r: number; s: number }
+/** Where the wheel is on the screen: its centre, its rim radius (screen px), the stage scale and the wheel's own scale
+ *  (screen px per wheel unit: the finger's trail lies right under the finger, in wheel units). */
+export interface WheelAt { x: number; y: number; r: number; s: number; u: number }
 
 export class Grab {
   private g: { a: number; th: number; sum: number; hist: [number, number][] } | null = null;
@@ -79,7 +80,7 @@ export class Grab {
     if (!this.o.can() || rr > c.r + P.grab.rimSlack * c.s || rr < P.grab.hubMin * c.s) return false;
     gsap.killTweensOf(this.S, "theta");
     this.g = { a: Math.atan2(y - c.y, x - c.x), th: this.S.theta, sum: 0, hist: [[now(), 0]] };
-    this.o.trail?.begin(this.g.a, now());
+    this.o.trail?.begin(this.g.a, rr / c.u, now());
     return true;
   }
   move(x: number, y: number): void {
@@ -92,7 +93,7 @@ export class Grab {
     g.a = a;
     g.sum += d;
     this.S.theta = g.th + g.sum;
-    this.o.trail?.move(a, now());
+    this.o.trail?.move(a, Math.hypot(x - c.x, y - c.y) / c.u, now());
     g.hist.push([now(), g.sum]);
     if (g.hist.length > P.grab.samples) g.hist.shift();
   }
@@ -156,18 +157,19 @@ function handParts(H: { w: number; cuffX: number; cuffY: number; cuffW: number; 
   return { c, hn, cf };
 }
 
-/** The swipe hint, drawn inside the wheel's root (wheel units; the lamp row's radius is RB). */
+/** The swipe hint, drawn inside the wheel's root (wheel units; the hand goes along an arc through the middle of the cells). */
 export class SwipeHint extends Container {
   private hand: ReturnType<typeof handParts>;
   private ring = new Sprite(ringTex());
-  /** the arc of light the hand draws on the lamps and leaves fading behind it */
-  private trail = new RimTrail(RB);
-  private p = { a: P.swipe.a0 as number, press: 0, tail: 0, glow: 0, ring: P.swipe.ring.from as number };
+  /** the white line the hand draws over the cells and leaves fading behind it */
+  private trail = new TrailLine(RS * P.swipe.r);
+  private p = { a: P.swipe.a0 as number, press: 0, tail: 0, line: 0, ring: P.swipe.ring.from as number };
   private tl: gsap.core.Timeline;
   private idle = new Idle();
-  constructor() {
+  /** `cuff`: the hand's sleeve (the room's night one there) */
+  constructor(cuff: "hd_cuff" | "nw_cuff" = "hd_cuff") {
     super({ label: "swipeHint" });
-    this.hand = handParts(P.swipe.hand);
+    this.hand = handParts(P.swipe.hand, cuff);
     const W = P.swipe;
     this.eventMode = "none";
     this.visible = false;
@@ -178,7 +180,7 @@ export class SwipeHint extends Container {
     this.addChild(this.trail, this.ring, this.hand.c);
     const T = W.tl, p = this.p;
     this.tl = gsap.timeline({ repeat: -1, repeatDelay: T.repeatDelay, paused: true })
-      .set(p, { a: W.a0, press: 0, tail: 0, glow: 0 })
+      .set(p, { a: W.a0, press: 0, tail: 0, line: 0 })
       .set(this.hand.c, { alpha: 0 })
       .set(this.ring, { alpha: 0 })
       .to(this.hand.c, { alpha: 1, ...T.handIn }, 0)
@@ -187,10 +189,10 @@ export class SwipeHint extends Container {
       .fromTo(p, { ring: W.ring.from }, { ring: W.ring.to, duration: W.ring.duration, ease: T.handOut.ease }, W.ring.at)
       .to(p, { a: W.a1, ...T.move }, T.moveAt)
       .to(p, { tail: W.trail.tail, ...T.tail }, T.moveAt)
-      .to(p, { glow: 1, ...T.glow }, T.moveAt)
+      .to(p, { line: 1, ...T.lineIn }, T.moveAt)
       .to(p, { press: 0, ...T.lift }, T.liftAt)
       .to(this.hand.c, { alpha: 0, ...T.handOut }, T.outAt)
-      .to(p, { tail: 0, glow: 0, ...T.fadeTail }, T.outAt);
+      .to(p, { tail: 0, line: 0, ...T.fadeTail }, T.outAt);
   }
   /** a finger touched the screen: the hint goes and waits a while */
   seen(t: number): void {
@@ -225,15 +227,15 @@ export class SwipeHint extends Container {
   }
   private put(): void {
     const W = P.swipe, H = W.hand, p = this.p;
-    const an = p.a * D2R, u = 1 / K0, x = RB * Math.cos(an), y = RB * Math.sin(an);
+    const an = p.a * D2R, u = 1 / K0, R = RS * W.r, x = R * Math.cos(an), y = R * Math.sin(an);
     this.hand.c.position.set(x, y + H.lift * u * (1 - p.press));
     this.hand.c.rotation = (H.tilt + (p.a - W.a0) * H.tiltPerDeg) * D2R;
     this.hand.c.scale.set(u * (H.scale - H.pressScale * p.press));
     this.ring.position.set(x, y);
     this.ring.width = this.ring.height = W.ring.size * u * p.ring;
-    // the arc: from the tail (`tail` % of the path behind the head) to the fingertip, a soft light on the lamps
+    // the arc: from the tail (`tail` % of the path behind the fingertip) to the fingertip, over the cells
     const span = W.a1 - W.a0, f = ((p.a - W.a0) / span) * 100, t0 = Math.max(0, f - p.tail);
-    this.trail.set([(W.a0 + (span * t0) / 100) * D2R, an], p.glow);
+    this.trail.set([(W.a0 + (span * t0) / 100) * D2R, an], p.line);
   }
   dispose(): void {
     this.tl.kill();
@@ -272,56 +274,6 @@ function pokeFrame(h: { c: Container; hn: Sprite; cf: Sprite }, rings: Sprite[],
     r.width = r.height = R.size * (R.from + (R.to - R.from) * (1 - (1 - q) * (1 - q)));
     r.alpha = q < R.peakAt ? q / R.peakAt : (1 - q) / (1 - R.peakAt);
   });
-}
-
-/** The hub hint (the secret room, where the stone in the centre is the button): the hand pokes the hub, two rings ripple
- *  from it. Drawn inside the wheel's root at its centre (one stage px = 1 / K0 wheel units); it comes after a quiet while
- *  and goes at a touch, as the swipe hint does. */
-export class HubHint extends Container {
-  private hand = handParts(P.tap.hand, "nw_cuff");
-  private rings = [new Sprite(ringTex()), new Sprite(ringTex())];
-  private idle = new Idle();
-  constructor() {
-    super({ label: "hubHint" });
-    this.eventMode = "none";
-    this.visible = false;
-    this.alpha = 0;
-    const u = 1 / K0;
-    this.scale.set(u);
-    for (const r of this.rings) {
-      r.anchor.set(0.5);
-      r.blendMode = "add";
-      r.tint = palette.gold2;
-    }
-    this.addChild(...this.rings, this.hand.c);
-  }
-  /** a finger touched the screen: the hint goes and waits a while */
-  seen(t: number): void {
-    if (this.idle.seen(t)) this.fade(false);
-  }
-  /** something opened over the scene (a sheet, the win window, a scene change): the hint is gone at once */
-  hold(t: number): void {
-    if (!this.visible) return;
-    this.idle.seen(t);
-    gsap.killTweensOf(this);
-    this.alpha = 0;
-    this.visible = false;
-  }
-  /** every frame: `waiting` = the wheel is idle, untouched, the camera out */
-  update(t: number, waiting: boolean): void {
-    const w = this.idle.want(t, waiting);
-    if (w !== null) this.fade(w);
-    if (this.visible) pokeFrame(this.hand, this.rings, t);
-  }
-  private fade(on: boolean): void {
-    if (on) this.visible = true;
-    gsap.to(this, { alpha: on ? 1 : 0, duration: P.swipe.fade, overwrite: true, onComplete: () => {
-      if (!this.idle.shownNow) this.visible = false;
-    } });
-  }
-  dispose(): void {
-    gsap.killTweensOf(this);
-  }
 }
 
 /** The tap hint, in the 390-wide stage (the scene places it at stage 195, 400 and scales it with the stage). */

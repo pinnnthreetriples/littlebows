@@ -1,5 +1,5 @@
 // The spin (old wheel/spin.js, tick.js, land.js). The prize is ALREADY decided when this starts; the motion only
-// shows it: launch (wind-back, the camera draws back and lunges in, overshoots and springs to rest in ~0.9 s) → cruise at speed → decay on a very long tail onto the decided sector,
+// shows it: launch (wind-back, the camera draws back, moves in, overshoots a little and settles in ~1.4 s) → cruise at speed → decay on a very long tail onto the decided sector,
 // sometimes hanging on a divider (near miss) → landing. Taps during cruise add speed; 18 taps fill the meter and
 // fire TURBO (old turbo.js): faster, hot light on the glass, speed lines, 2.6 s more cruise. Taps never change the prize.
 import gsap from "gsap";
@@ -7,7 +7,7 @@ import type { WheelState } from "./view";
 import { onFrame } from "../../core/loop";
 import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
-import { clamp01, mod } from "../../fx/curves";
+import { clamp01, keyed, mod } from "../../fx/curves";
 import { spinLook } from "../../design/parts/spin";
 import { ease } from "../../design/tokens";
 import { wheelLook } from "../../design/parts/wheel";
@@ -150,28 +150,26 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
     else gsap.to(S, { theta: S.theta - P.launch.windBack, ...P.launch.windBackTime, onComplete: cruise });
     lunge();
 
-    /** the camera: draws back with the wheel's wind-back, lunges in past the target, springs to rest (spinLook.camera) */
+    /** the camera: draws back with the wheel's wind-back, moves in smoothly, overshoots a little and settles (spinLook.camera) */
     function lunge(): void {
-      const C = P.camera, sp = C.spring, o = { t: 0 };
+      const C = P.camera, K = C.keys, end = K[K.length - 1][0], o = { t: 0 };
       camera.settled = false;
       gsap.killTweensOf(S, "z");
       gsap.timeline()
-        .to(S, { ...C.prep, overwrite: "auto" })
-        .to(S, { ...C.lunge })
         .call(() => {
-          // the throw lands: the light flashes, the lamps flash with it
+          // the move lands: the light flashes, the lamps flash with it
           S.flashAll = 1;
           gsap.fromTo(S, { lunge: 0 }, { lunge: 1, ...C.accent.in, onComplete: () => void gsap.to(S, { lunge: 0, ...C.accent.out }) });
-        }, [], C.prep.duration)
+        }, [], C.accent.at)
         .to(o, {
-          t: sp.duration, duration: sp.duration, ease: ease.linear,
-          onUpdate: () => void (S.z = 1 + sp.over * Math.exp(-sp.decay * o.t) * Math.cos((Math.PI * 2 * o.t) / sp.period)),
+          t: end, duration: end, ease: ease.linear,
+          onUpdate: () => void (S.z = keyed(K, o.t)),
           onComplete: () => {
             S.z = 1;
             camera.settled = true;
             hooks.onCamera?.();
           },
-        });
+        }, 0);
     }
 
     function cruise(): void {

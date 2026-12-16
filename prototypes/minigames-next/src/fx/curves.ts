@@ -25,3 +25,12 @@ export const bell = (u: number): number => Math.sin(Math.PI * clamp01(u));
 export const flash = (phase: number, power: number): number => Math.pow(Math.max(0, Math.sin(phase)), power);
 /** Ease toward a target at a rate per second, frame-rate independent. */
 export const approach = (v: number, to: number, rate: number, dt: number): number => v + (to - v) * Math.min(1, rate * dt);
+
+/** A value at `t` through `keys` ([time, value], times rising): eased in and out between two keys, so it stands still at
+ *  each key (no jump of the speed anywhere); before the first key the first value, after the last the last. */
+export function keyed(keys: readonly (readonly [number, number])[], t: number): number {
+  let i = 0;
+  while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+  const [t0, v0] = keys[i], [t1, v1] = keys[i + 1], u = clamp01((t - t0) / (t1 - t0));
+  return v0 + (v1 - v0) * u * u * (3 - 2 * u);
+}

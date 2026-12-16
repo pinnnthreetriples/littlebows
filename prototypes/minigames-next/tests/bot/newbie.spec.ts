@@ -1,5 +1,5 @@
 // What four newbies tripped over on their first visit (owner 2026-12-15), in the bot build against the mocked server:
-// the room's «КРУТИТЬ», the newbie's locked door, an honest «not enough» sheet, the tries after a win, the video's price
+// the room's spin (now the sapphire and a swipe, no «КРУТИТЬ»), the newbie's locked door, an honest «not enough» sheet, the tries after a win, the video's price
 // in stars, the profile (name, history of the wheel's wins, what «выиграно» counts), the top counters, the «СКОРО»
 // tiles and their short toast, the ticker's soft ends. NEWBIE_SHOTS=<folder> also saves the screens for the report.
 import { test, expect, type Page } from "@playwright/test";
@@ -19,7 +19,7 @@ interface Box { x: number; y: number; w: number; h: number }
 const rects = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("homeRects")) as Promise<{ door: Box | null; cards: Box }>;
 const tap = (page: Page, b: Box) => page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
 
-const roomHub = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("roomHub")) as Promise<{ x: number; y: number; r: number; btn: Box } | undefined>;
+const roomHub = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("roomHub")) as Promise<{ x: number; y: number; r: number } | undefined>;
 async function toRoom(page: Page, keys: number) {
   const w = watch(page);
   await installTelegram(page);
@@ -28,7 +28,6 @@ async function toRoom(page: Page, keys: number) {
   await home(page);
   await go(page, "room");
   await expect.poll(async () => !!(await roomHub(page)), { timeout: 20_000 }).toBe(true);
-  await seen(page, /^КРУТИТЬ$/);
   await settle(page);
   return w;
 }
@@ -37,10 +36,8 @@ test("room: the sapphire stays in the wheel's centre, and a tap on it spins with
   const w = await toRoom(page, 1);
   await shot(page, "room");
   const hub = (await roomHub(page))!;
-  // the centre is the stone: no «КРУТИТЬ» over it (the only one is the button under the wheel), an 88 px target
-  const words = (await texts(page)).filter((t) => t.text === "КРУТИТЬ" && !t.off);
-  expect(words.length, "one «КРУТИТЬ»").toBe(1);
-  expect(words[0].y, "«КРУТИТЬ» under the wheel").toBeGreaterThan(hub.y + hub.r);
+  // the centre is the stone, an 88 px target; no «КРУТИТЬ» anywhere in the room (owner 2026-12-16: the button is gone)
+  expect((await texts(page)).filter((t) => t.text === "КРУТИТЬ" && !t.off), "no «КРУТИТЬ»").toEqual([]);
   expect(hub.r * 2, "the stone's target").toBeGreaterThanOrEqual(88);
   // a tap off the middle of the stone, still on it
   await page.mouse.click(hub.x + hub.r * 0.6, hub.y - hub.r * 0.4);
@@ -50,15 +47,7 @@ test("room: the sapphire stays in the wheel's centre, and a tap on it spins with
   expect(w.count("/api/room/spin"), "one tap, one spin").toBe(1);
 });
 
-test("room: «КРУТИТЬ» under the wheel does the same: one spin", async ({ page }) => {
-  const w = await toRoom(page, 1);
-  await tap(page, (await roomHub(page))!.btn);
-  await expect.poll(() => w.count("/api/room/spin"), { timeout: 10_000 }).toBe(1);
-  await seen(page, /ЗВЁЗД|ЗВЕЗДЫ|ЗВЕЗДА/i, 60_000);
-  expect(w.count("/api/room/spin")).toBe(1);
-});
-
-test("room: without a key the stone and the button open «НУЖЕН КЛЮЧ», nothing is asked of the server", async ({ page }) => {
+test("room: without a key the stone opens «НУЖЕН КЛЮЧ», nothing is asked of the server", async ({ page }) => {
   const w = await toRoom(page, 0);
   const hub = (await roomHub(page))!;
   await page.mouse.click(hub.x, hub.y);

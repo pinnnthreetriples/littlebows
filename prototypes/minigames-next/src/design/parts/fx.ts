@@ -48,13 +48,6 @@ export const fxLook = {
        *  each side, the share of the height that fades in at the top */
       soft: { side: 0.38, top: 0.22 },
     },
-    /** the swipe hint's trail (owner 2026-12-14: the white strokes looked cheap): a comet laid along the finger's path,
-     *  thin and clear at its tail, a round hot head under the fingertip. `bend` = where the outline reaches full width
-     *  (share of the length), `core` = the white core's share of the thickness, `along` = the fade from tail to head */
-    swipeTrail: {
-      w: 256, h: 64, pad: 12, bend: 0.55, core: 0.5, blur: 14, glow: "orange8", fill: "gold1",
-      along: [[0, 0], [0.3, 0.45], [0.75, 1], [1, 1]],
-    },
     /** a thin bright bar for falling stars (the first key's night): white head fading to cyan */
     streak: { w: 130, h: 4, midAt: 0.3, midAlpha: 0.7 },
   },

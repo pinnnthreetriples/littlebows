@@ -183,7 +183,7 @@ export class WheelView {
   private pressAt = -1;
   private pressK = 0;
   private pressReq = 0;
-  /** the hub's press spring this frame: a scene's own centre (the spin dome) follows it */
+  /** the hub's press spring this frame: a scene's own centre follows it */
   hubSpring = 1;
   /** the hub's own swell on top of its breath (the room's sapphire, the button there, pulses while the wheel waits) */
   hubPulse = 0;
