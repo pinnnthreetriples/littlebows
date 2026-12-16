@@ -14,7 +14,7 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 URL = "https://games.test"
 GREETING = "👋 Привет, Тест!"
 BODY = "Здесь закрытый архив приватных видео. В Колесе удачи можно выиграть видео бесплатно"
-MAIN = "Выберите раздел в меню внизу."
+MAIN = "Выбери раздел в меню внизу."
 PLAY, TO_MENU = "🎁 Крутить бесплатно", "В меню"
 
 
@@ -128,7 +128,7 @@ async def test_it_is_shown_once_in_the_account_life(
     await client.say("/start")  # picks the language again
     await client.press("🇷🇺 Русский")
     assert client.text() == MAIN
-    await client.tap("🌐 EN / RU")
+    await client.tap("🌐 Язык")
     await client.press("🇷🇺 Русский")
     assert client.text() == MAIN
     assert _welcomes(client) == 1

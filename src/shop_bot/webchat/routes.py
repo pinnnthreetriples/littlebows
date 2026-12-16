@@ -21,7 +21,7 @@ from shop_bot.webchat import files, human
 from shop_bot.webchat.auth import WHO, Attempts, address, refusal, signed_in
 from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 
-STALE = mark("Эта кнопка устарела. Нажмите /start.")
+STALE = mark("Эта кнопка устарела. Нажми /start.")
 MAX_DATA = 64  # Telegram's limit for a button's data
 MAX_ID = 2**63  # a message's number is a signed 64-bit integer in the store
 

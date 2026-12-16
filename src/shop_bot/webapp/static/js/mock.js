@@ -89,7 +89,7 @@ function mockPlay(b) {
   const game = M.games.find(x => x.id === b.game_id);
   if (!game) throw bad('Игра не найдена');
   const free = game.free;
-  if (!free && M.tries <= 0) throw new ApiError(400, { error: 'no_tries', message: 'Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё.' });
+  if (!free && M.tries <= 0) throw new ApiError(400, { error: 'no_tries', message: 'Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купи ещё.' });
   if (free) game.free = false; else M.tries--;
   let r = Math.random() * total(game), idx = game.prizes.findIndex(p => (r -= p.weight) < 0);
   if (idx < 0) idx = 0;

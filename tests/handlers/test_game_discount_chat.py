@@ -105,7 +105,7 @@ async def test_the_owner_adds_a_discount_prize_and_reads_it(
 ) -> None:
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
-    await admin.press("✅ Колесо фортуны")
+    await admin.press("✅ Колесо удачи")
     await admin.press("➕ Приз")
     assert "«скидка 25»" in admin.text()
     await admin.say("скидка 95")
@@ -135,18 +135,18 @@ async def test_the_games_card_counts_the_discounts_it_gave(
 ) -> None:
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
-    await admin.press("✅ Колесо фортуны")
+    await admin.press("✅ Колесо удачи")
     assert "Скидок выиграно" not in admin.text()  # nothing to say yet: no line
     await _won(sessionmaker)
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
-    await admin.press("✅ Колесо фортуны")
+    await admin.press("✅ Колесо удачи")
     assert "Скидок выиграно: 1, использовано при покупке: 0." in admin.text()
 
 
 def test_a_play_that_won_a_discount_is_not_listed_as_empty() -> None:
     at = datetime(2026, 11, 14, 9, 44, tzinfo=UTC).replace(tzinfo=None)
-    row = PlayRow(Who(1, "nick", "Имя"), at, "Колесо фортуны", True, 0, 0, None, 25)
+    row = PlayRow(Who(1, "nick", "Имя"), at, "Колесо удачи", True, 0, 0, None, 25)
     line = stats_games.play_line(row, ZoneInfo("Europe/Moscow"))
-    assert line == "🆓 Колесо фортуны 🏷 25% 👤 @nick 🕐 14.11 12:44"
+    assert line == "🆓 Колесо удачи 🏷 25% 👤 @nick 🕐 14.11 12:44"
     assert "🏷 скидка" in stats_games.LEGEND

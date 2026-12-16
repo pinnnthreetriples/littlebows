@@ -64,7 +64,8 @@ async def _old_db(
 
 
 def test_the_new_text_is_the_seed_one_and_the_old_translations_are_the_shipped_ones() -> None:
-    assert seed_data.SCREENS["videos_regular"]["text"] == MODULE.NEW
+    # y4typograph then made the last line «Выбери количество:»
+    assert seed_data.SCREENS["videos_regular"]["text"] == MODULE.NEW.replace("Выберите", "Выбери")
     for lang, old in MODULE.OLD_TRANSLATIONS.items():
         new = catalog(lang)["screens"]["videos_regular"]
         assert new != old and "{bought}" in new and "{stock}" in new, lang

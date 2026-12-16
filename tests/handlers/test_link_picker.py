@@ -158,12 +158,12 @@ async def test_a_press_under_the_broadcast_opens_the_screen_as_usual(
     videos, support, menu = (r[0].callback_data for r in copy.reply_markup.inline_keyboard)
     assert videos and support and menu
     await client.press_data(videos)
-    assert client.text() == "Выберите, какое видео вы хотите."
+    assert client.text() == "Какое видео хочешь?"
     await client.press_data(support)
-    assert "Напишите нашему менеджеру" in client.text()
+    assert "Напиши нашему менеджеру" in client.text()
     assert "Назад" in client.buttons()
     await client.press_data(menu)
-    assert "Выберите раздел" in client.text()
+    assert "Выбери раздел" in client.text()
 
 
 async def _message_card(admin: Chatter, sessionmaker: async_sessionmaker, **fields) -> None:

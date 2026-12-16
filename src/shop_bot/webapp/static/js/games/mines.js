@@ -75,7 +75,7 @@ export function mount(stage, ctx) {
         ctx.hint(T('Осталось открыть: {n}', { n: 3 }));
         ctx.cta.disabled = false;
         ctx.cta.className = 'btn btn-secondary';
-        ctx.cta.textContent = T('Выбирайте клетки на поле');
+        ctx.cta.textContent = T('Выбирай клетки на поле');
         if (!RM) g.fromTo(mg.querySelectorAll('.f'), { filter: 'brightness(1.6)' }, { filter: 'brightness(1)', stagger: { each: .02, from: 'random' }, duration: .5 });
       });
     },

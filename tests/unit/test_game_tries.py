@@ -63,7 +63,7 @@ async def test_a_pack_costs_the_try_price_times_the_count(uow: Uow) -> None:
 
 @pytest.mark.parametrize("count", [0, 2, 3, 11, -1])
 async def test_only_the_packs_can_be_quoted(uow: Uow, count: int) -> None:
-    with pytest.raises(Notice, match="Выберите пакет"):
+    with pytest.raises(Notice, match="Выбери пакет"):
         await quote(uow, count)
 
 

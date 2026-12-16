@@ -1,6 +1,6 @@
 """What stands under a bought video by default: the seeded screen `video_note`."""
 
-NOTE = "🎬 Ваше видео\n\nНе понравилось видео? Напиши менеджеру"
+NOTE = "🎬 Твоё видео\n\nНе понравилось видео? Напиши менеджеру"
 MANAGER = ("✉️ Написать менеджеру", "https://t.me/lbwssupport")
 
 

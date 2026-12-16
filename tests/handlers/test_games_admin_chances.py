@@ -39,7 +39,7 @@ async def test_the_card_shows_the_players_chances_and_marks_the_hidden_prizes(
     await _stock(sessionmaker)
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
-    await admin.press("✅ Колесо фортуны")
+    await admin.press("✅ Колесо удачи")
     chances, buttons = await _players_chances(sessionmaker), admin.buttons()
     lines = [b for b in buttons if " · вес " in b]  # one per prize, in their order
     prizes = await _prizes(sessionmaker)
@@ -62,7 +62,7 @@ async def test_the_prize_panel_shows_the_players_chance_or_marks_it_hidden(
     hidden = next(p for p in await _prizes(sessionmaker) if p.videos_count > STOCK)
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
-    await admin.press("✅ Колесо фортуны")
+    await admin.press("✅ Колесо удачи")
     await admin.press_data(admin.callback_for(next(b for b in admin.buttons() if "2 видео" in b)))
     assert f"{chances[shown.id] * 100:.1f}%" in admin.text()
     await admin.press("⬅️ К игре")

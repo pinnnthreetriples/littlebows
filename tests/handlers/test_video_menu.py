@@ -5,11 +5,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
 
-CHOOSER = "Выберите, какое видео вы хотите."
-EMPTY = "Премиум-видео раскуплены. Ожидайте пополнения эксклюзива."
+CHOOSER = "Какое видео хочешь?"
+EMPTY = "Премиум-видео раскуплены. Жди пополнения эксклюзива."
 CATALOG = (
     "🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.\n\n"
-    "Выдача: сразу после успешной оплаты\n\nВыберите количество:"
+    "Выдача: сразу после успешной оплаты\n\nВыбери количество:"
 )  # «Купили за месяц» and «В наличии» stay out until the owner sets them
 
 
@@ -31,7 +31,7 @@ async def test_the_chooser_offers_regular_and_premium_and_a_way_home(client: Cha
     styles = [button.style for row in client.markup().inline_keyboard for button in row]
     assert styles == [None, "success", "danger"]
     await client.press("Назад")
-    assert client.text().startswith("Выберите раздел в меню внизу.")
+    assert client.text().startswith("Выбери раздел в меню внизу.")
 
 
 async def test_the_chooser_is_there_even_with_an_empty_archive(client: Chatter) -> None:

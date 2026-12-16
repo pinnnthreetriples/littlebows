@@ -98,7 +98,7 @@ async def test_only_starter_stock_can_be_bought_and_quote_does_not_freeze_a_plan
         uow = Uow(session)
         await uow.users.touch(BUYER, None, "Buyer", None)
         assert (await quote_for(uow, BUYER, "video", 5)).item == 5
-        with pytest.raises(Notice, match="Выберите меньшее количество"):
+        with pytest.raises(Notice, match="Выбери меньшее количество"):
             await quote_for(uow, BUYER, "video", 6)
         assert await session.scalar(select(func.count()).select_from(VideoStarterPlan)) == 0
     assert await buy(sessionmaker, count=5) == STARTER[:5]

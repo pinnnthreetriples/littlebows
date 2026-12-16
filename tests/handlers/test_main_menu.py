@@ -24,16 +24,16 @@ async def test_full_access_is_a_placeholder_with_a_way_back(client: Chatter) -> 
 async def test_luck_zone_opens_the_games_screen(client: Chatter) -> None:
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
-    assert client.text().startswith("🎰 Испытай удачу")
+    assert client.text().startswith("🎡 Колесо удачи")
 
 
 async def test_language_key_opens_the_picker_and_the_menu_returns(client: Chatter) -> None:
     await client.say("/start")
     client.auto_lang = None
-    await client.tap("🌐 EN / RU")
+    await client.tap("🌐 Язык")
     assert "🇬🇧 English" in client.buttons() and "🇷🇺 Русский" in client.buttons()
     await client.press("🇷🇺 Русский")
-    assert client.menu()[2] == ["🌐 EN / RU", "💬 Поддержка"]
+    assert client.menu()[2] == ["🌐 Язык", "💬 Поддержка"]
 
 
 async def test_the_key_of_another_language_still_works(client: Chatter) -> None:
@@ -55,8 +55,8 @@ async def test_the_admin_gets_the_panel_key_and_a_client_does_not(
 
 async def test_the_archive_is_empty_before_a_video(client: Chatter) -> None:
     await client.say("/start")
-    await client.tap("📂МОЙ АРХИВ📂")
-    assert client.text() == f"📂МОЙ АРХИВ📂\n\n{EMPTY}"
+    await client.tap("📂 Мой архив")
+    assert client.text() == f"📂 Мой архив\n\n{EMPTY}"
     assert client.buttons() == ["🔄 Обновить", "Назад"]
 
 
@@ -65,9 +65,9 @@ async def test_the_archive_lists_the_links_newest_first(
 ) -> None:
     await client.say("/start")
     await give_links(sessionmaker, USER_ID, ["https://mega.nz/file/a", "https://mega.nz/file/b"])
-    await client.tap("📂МОЙ АРХИВ📂")
+    await client.tap("📂 Мой архив")
     assert client.text() == (
-        "📂МОЙ АРХИВ📂\n\nВидео получено: 2\n\n2. https://mega.nz/file/b\n1. https://mega.nz/file/a"
+        "📂 Мой архив\n\nВидео получено: 2\n\n2. https://mega.nz/file/b\n1. https://mega.nz/file/a"
     )
     assert client.buttons() == ["🔄 Обновить", "Назад"]  # one page: no pager
     await give_links(sessionmaker, USER_ID, ["https://mega.nz/file/c"])
@@ -81,7 +81,7 @@ async def test_a_long_archive_is_paged_and_refresh_keeps_the_page(
     await client.say("/start")
     links = [f"https://mega.nz/file/{n:03d}" for n in range(1, PER_PAGE + 4)]
     await give_links(sessionmaker, USER_ID, links)
-    await client.tap("📂МОЙ АРХИВ📂")
+    await client.tap("📂 Мой архив")
     total = len(links)
     lines = client.text().splitlines()
     assert lines[2] == f"Видео получено: {total}"
@@ -100,7 +100,7 @@ async def test_a_long_archive_is_paged_and_refresh_keeps_the_page(
 async def test_support_is_a_link_to_the_manager_with_a_way_back(client: Chatter) -> None:
     await client.say("/start")
     await client.tap("💬 Поддержка")
-    assert client.text() == "💬 Поддержка\n\nЕсть вопрос или проблема? Напишите нашему менеджеру."
+    assert client.text() == "💬 Поддержка\n\nЕсть вопрос или проблема? Напиши нашему менеджеру."
     assert client.buttons() == ["✉️ Написать менеджеру", "Назад"]
     assert client.markup().inline_keyboard[0][0].url == MANAGER
     await client.press("Назад")
@@ -111,7 +111,7 @@ async def test_a_message_sent_to_support_is_not_taken_for_a_question(client: Cha
     await client.say("/start")
     await client.tap("💬 Поддержка")
     await client.say("Не пришло видео")
-    assert client.text() == "Пользуйтесь кнопками под сообщениями или нажмите /start."
+    assert client.text() == "Пользуйся кнопками под сообщениями или нажми /start."
 
 
 async def test_old_support_buttons_open_the_manager_screen_instead_of_an_alert(

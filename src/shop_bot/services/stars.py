@@ -26,9 +26,9 @@ logger = logging.getLogger(__name__)
 # Telegram waits 10 seconds for the pre-checkout answer: a slow database is refused well before.
 CHECKOUT_SECONDS = 5.0
 TITLE_MAX = 32  # Telegram's limit for an invoice title
-CHECK_FAILED = mark("Не удалось проверить счёт. Попробуйте ещё раз через минуту.")
+CHECK_FAILED = mark("Не удалось проверить счёт. Попробуй ещё раз через минуту.")
 DISABLED = mark("Оплата звёздами временно недоступна.")
-EXPIRED = mark("Срок счёта истёк. Создайте новый в магазине.")
+EXPIRED = mark("Срок счёта истёк. Создай новый в магазине.")
 
 
 async def open_stars_invoice(bot: Bot, invoice: Invoice, payable: Payable) -> str:
@@ -58,13 +58,13 @@ async def checkout_error(
         return DISABLED
     invoice = await stars_invoice(uow, payload)
     if invoice is None or invoice.user_id != payer_id:
-        return mark("Счёт не найден. Создайте новый в магазине.")
+        return mark("Счёт не найден. Создай новый в магазине.")
     if invoice.status != "pending":
-        return mark("Этот счёт уже оплачен или закрыт. Создайте новый в магазине.")
+        return mark("Этот счёт уже оплачен или закрыт. Создай новый в магазине.")
     if time_left(invoice, await uow.settings.get_int("invoice_minutes")) <= timedelta(0):
         return EXPIRED
     if currency != STARS or total != invoice.stars:
-        return mark("Сумма счёта не совпадает. Создайте новый в магазине.")
+        return mark("Сумма счёта не совпадает. Создай новый в магазине.")
     if invoice.promo_code:  # the code may have run out or been switched off since the invoice
         promo = await uow.promos.by_code(invoice.promo_code)
         why = await refusal(uow, promo, payer_id, invoice.kind, utc_now())

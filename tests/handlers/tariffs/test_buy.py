@@ -46,7 +46,7 @@ async def test_the_list_hides_paused_and_incomplete_tariffs(
     await sell(sessionmaker, 4, price_stars=0)  # no price in Stars
     await sell(sessionmaker, 5, price_cents=0)  # no price in dollars
     await _open(client)
-    assert client.text().startswith("💎 Полный доступ\n\nВыберите тариф:")
+    assert client.text().startswith("💎 Полный доступ\n\nВыбери тариф:")
     assert client.buttons() == ["Тариф 1", "Назад"]
     await sell(sessionmaker, 2)  # back on sale: listed in its place
     await client.say("/start")
@@ -61,7 +61,7 @@ async def test_a_tariff_screen_shows_its_text_prices_and_ways_to_pay(
     await _open(client)
     await client.press("Тариф 1")
     assert client.text().startswith(
-        "Тариф 1\n⭐ 100 · 💲 $5\n\nВсё включено\n\nВыберите способ оплаты."
+        "Тариф 1\n⭐ 100 · 💲 $5\n\nВсё включено\n\nВыбери способ оплаты."
     )
     assert client.buttons() == [STARS, CRYPTO, "🏷 Ввести промокод", "Назад"]
     assert LINK not in client.text()
@@ -102,7 +102,7 @@ async def test_stars_payment_sends_the_link_once_and_the_tariff_is_marked_bought
     await payer.pay_stars("inv-1", 100, "charge-1")  # Telegram re-sent the update
     sent = [text for text in _replies(client) if LINK in text]
     assert len(sent) == 1
-    assert sent[0].startswith("Тариф 1\n\n✅ Спасибо за покупку! Ваша ссылка на архив:\n\n")
+    assert sent[0].startswith("Тариф 1\n\n✅ Спасибо за покупку! Твоя ссылка на архив:\n\n")
     (bought,) = await purchases(sessionmaker)
     assert (bought.user_id, bought.tariff_id, bought.url, bought.method) == (
         USER_ID,
@@ -115,9 +115,9 @@ async def test_stars_payment_sends_the_link_once_and_the_tariff_is_marked_bought
     await client.say("/start")
     await client.tap(OPEN)
     await client.press("Тариф 1")
-    assert client.text() == f"Тариф 1\n\n✅ Уже куплено. Ваша ссылка на архив:\n\n{LINK}"
-    assert client.buttons() == ["📂МОЙ АРХИВ📂", "Назад"]
-    await client.press("📂МОЙ АРХИВ📂")
+    assert client.text() == f"Тариф 1\n\n✅ Уже куплено. Твоя ссылка на архив:\n\n{LINK}"
+    assert client.buttons() == ["📂 Мой архив", "Назад"]
+    await client.press("📂 Мой архив")
     assert client.text().endswith(f"1. 💎 Тариф 1: {LINK}")
     assert len(await purchases(sessionmaker)) == 1
 

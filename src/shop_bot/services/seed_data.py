@@ -12,12 +12,12 @@ BACK_MAIN = back("⬅️ Назад", "screen:main")
 
 BACK_VIDEOS = back("⬅️ Назад", "sys:videos")
 BACK_VIDEOS_REGULAR = back("⬅️ Назад", "sys:videos_regular")
-ARCHIVE_HOME = [[b("📂МОЙ АРХИВ📂", "sys:archive")], [b("🏠 В главное меню", "screen:main")]]
+ARCHIVE_HOME = [[b("📂 Мой архив", "sys:archive")], [b("🏠 В главное меню", "screen:main")]]
 SAMPLES = b("🎞 Пробники", "sys:samples")  # the bot hides it while no sample is shown
 VIDEO_SCREENS: dict[str, dict] = {
     "videos": {
         "title": "Купить видео",
-        "text": "Выберите, какое видео вы хотите.",
+        "text": "Какое видео хочешь?",
         "rows": [
             [b("Обычное видео", "sys:videos_regular")],
             [b("Премиум видео", "sys:videos_premium", "success")],
@@ -32,7 +32,7 @@ VIDEO_SCREENS: dict[str, dict] = {
         "text": (
             "🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.\n\n"
             "Купили за месяц: {bought}\nВ наличии: {stock}\nВыдача: сразу после успешной оплаты"
-            "\n\nВыберите количество:"
+            "\n\nВыбери количество:"
         ),
         "rows": [
             [b("Количество", "slot:video_options")],
@@ -43,17 +43,17 @@ VIDEO_SCREENS: dict[str, dict] = {
     },
     "premium_empty": {
         "title": "Видео: премиум раскуплен",
-        "text": "Премиум-видео раскуплены. Ожидайте пополнения эксклюзива.",
+        "text": "Премиум-видео раскуплены. Жди пополнения эксклюзива.",
         "rows": [[BACK_VIDEOS]],
     },
     "video_count": {
         "title": "Видео: своё количество",
-        "text": "✍️ Отправьте количество видео сообщением.",
+        "text": "✍️ Отправь количество видео сообщением.",
         "rows": [[BACK_VIDEOS_REGULAR]],
     },
     "pay": {
         "title": "Оплата",
-        "text": "Выберите способ оплаты. После оплаты выдача начнётся автоматически.",
+        "text": "Выбери способ оплаты. После оплаты выдача начнётся автоматически.",
         "rows": [
             [b("⭐ Оплатить звёздами", "sys:pay_stars", "success")],
             [b("💲 Оплатить CryptoBot", "sys:pay_crypto", "primary")],
@@ -66,12 +66,12 @@ VIDEO_SCREENS: dict[str, dict] = {
     },
     "promo_ask": {
         "title": "Ввод промокода",
-        "text": "🏷 Отправьте промокод сообщением.",
+        "text": "🏷 Отправь промокод сообщением.",
         "rows": [[back("⬅️ Назад", "sys:pay_methods")]],
     },
     "pay_invoice": {
         "title": "Счёт на оплату",
-        "text": "Нажмите «Перейти к оплате» — после оплаты заказ придёт сюда автоматически.",
+        "text": "Нажми «Перейти к оплате» — после оплаты заказ придёт сюда автоматически.",
         "rows": [
             [b("💳 Перейти к оплате", "sys:pay_go", "success")],  # the bot puts the link in
             [b("🔄 Проверить оплату", "sys:pay_check")],
@@ -85,10 +85,14 @@ VIDEO_SCREENS: dict[str, dict] = {
         "rows": [[b("Ещё видео", "slot:video_more")], *ARCHIVE_HOME],
     },
     # Videos won in a game (services/games/deliver.py): a prize, not a purchase.
-    "game_prize": {"title": "Видео: приз из игры", "text": "🎁 Твой приз!", "rows": ARCHIVE_HOME},
+    "game_prize": {
+        "title": "Видео: приз из игры",
+        "text": "🎁 Видео твоё — приз колеса удачи. Смотри:",
+        "rows": ARCHIVE_HOME,
+    },
     "videos_soon": {
         "title": "Видео: скоро будет",
-        "text": "🎬 Купить видео\n\nСкоро будет! Видео пока готовятся — загляните позже.",
+        "text": "🎬 Купить видео\n\nСкоро будет! Видео пока готовятся — загляни позже.",
         "rows": [[BACK_VIDEOS]],
     },
 }
@@ -97,7 +101,7 @@ BACK_FULL_ACCESS = back("⬅️ Назад", "sys:full_access")
 FULL_ACCESS_SCREENS: dict[str, dict] = {
     "full_access": {
         "title": "Полный доступ",
-        "text": "💎 Полный доступ\n\nВыберите тариф:",
+        "text": "💎 Полный доступ\n\nВыбери тариф:",
         "rows": [[b("Тарифы", "slot:tariffs")], [BACK_MAIN]],
     },
     "full_access_soon": {
@@ -107,12 +111,12 @@ FULL_ACCESS_SCREENS: dict[str, dict] = {
     },
     "full_access_owned": {
         "title": "Полный доступ: уже куплено",
-        "text": "✅ Уже куплено. Ваша ссылка на архив:",
-        "rows": [[b("📂МОЙ АРХИВ📂", "sys:archive")], [BACK_FULL_ACCESS]],
+        "text": "✅ Уже куплено. Твоя ссылка на архив:",
+        "rows": [[b("📂 Мой архив", "sys:archive")], [BACK_FULL_ACCESS]],
     },
     "full_access_bought": {
         "title": "Полный доступ: выдан",
-        "text": "✅ Спасибо за покупку! Ваша ссылка на архив:",
+        "text": "✅ Спасибо за покупку! Твоя ссылка на архив:",
         "rows": [*ARCHIVE_HOME],
     },
 }
@@ -206,7 +210,7 @@ PING_SCREENS: dict[str, dict] = {
 SCREENS: dict[str, dict] = {
     "language": {
         "title": "Выбор языка",
-        "text": "🌐 Choose your language\nВыберите язык",
+        "text": "🌐 Choose your language\nВыбери язык",
         "rows": [[b("Языки", "slot:langs")]],
     },
     "welcome": {
@@ -222,7 +226,7 @@ SCREENS: dict[str, dict] = {
     },
     "main": {
         "title": "Главное меню",
-        "text": "Выберите раздел в меню внизу.",
+        "text": "Выбери раздел в меню внизу.",
         # The rows are the reply keyboard under the chat (handlers/user/menu.py).
         "rows": [
             [
@@ -230,29 +234,29 @@ SCREENS: dict[str, dict] = {
                 b("🍀 Зона удачи", "sys:games", "success"),
             ],
             [
-                b("📂МОЙ АРХИВ📂", "sys:archive"),
+                b("📂 Мой архив", "sys:archive"),
                 b("💎 Полный доступ", "sys:full_access", "primary"),
             ],
-            [b("🌐 EN / RU", "sys:language"), b("💬 Поддержка", "screen:support")],
+            [b("🌐 Язык", "sys:language"), b("💬 Поддержка", "screen:support")],
         ],
     },
     "games": {
         "title": "Игры",
         "text": (
-            "🎰 Испытай удачу\n\n"
-            "Колесо фортуны, кости и сапёр. В каждой игре — бесплатная попытка, "
-            "а призы — видео из архива."
+            "🎡 Колесо удачи\n\n"
+            "Каждый день — одна бесплатная попытка, призы — видео из архива. "
+            "Скоро — кости и сапёр."
         ),
         "rows": [
             [b("Играть", "slot:play")],
-            [b("🎡 Колесо фортуны", "sys:wheel", "success")],  # Discord only
+            [b("🎡 Колесо удачи", "sys:wheel", "success")],  # Discord only
             [b("🎟 Купить попытки", "sys:tries")],
             [BACK_MAIN],
         ],
     },
     "wheel_spin": {
-        "title": "Колесо фортуны",
-        "text": "🎡 Колесо фортуны",
+        "title": "Колесо удачи",
+        "text": "🎡 Колесо удачи",
         "rows": [
             [b("🔄 Крутить ещё", "sys:wheel", "success")],  # only while a try is left
             [b("🎟 Купить попытки", "sys:tries")],
@@ -269,7 +273,7 @@ SCREENS: dict[str, dict] = {
     **FULL_ACCESS_SCREENS,
     "archive": {
         "title": "Мой архив",
-        "text": "📂МОЙ АРХИВ📂",
+        "text": "📂 Мой архив",
         "rows": [
             [b("Листание", "slot:archive_pages")],
             [b("🔄 Обновить", "sys:archive")],
@@ -280,7 +284,7 @@ SCREENS: dict[str, dict] = {
     # кнопки»); a button with an empty link stays hidden.
     "support": {
         "title": "Поддержка",
-        "text": "💬 Поддержка\n\nЕсть вопрос или проблема? Напишите нашему менеджеру.",
+        "text": "💬 Поддержка\n\nЕсть вопрос или проблема? Напиши нашему менеджеру.",
         "rows": [[b("✉️ Написать менеджеру", "url:https://t.me/lbwssupport")], [BACK_MAIN]],
     },
 }
