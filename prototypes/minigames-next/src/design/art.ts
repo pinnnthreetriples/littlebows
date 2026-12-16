@@ -24,7 +24,6 @@ export const art = {
   bt_next: a("bt_next.webp", "core", 60),
   bt_back: a("bt_back.webp", "core", 60), // the discount plate's arrow button (made to match the close and plus buttons)
   bt_off: a("bt_off.webp", "core", 24),
-  bt_star: a("bt_star.webp", "core", 40),
   bt_frame: a("bt_frame.webp", "core", 360, { slice: [420, 0, 420, 0], srcW: 1000 }), // the button's gold frame with stars (tools/make-frames.mjs)
   bt_rim: a("bt_rim.webp", "core", 360, { slice: [138, 0, 138, 0], srcW: 795 }), // the small buttons' thin gold rim (tools/make-rim.mjs)
   bt_glass: a("bt_glass.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),

@@ -6,6 +6,8 @@ import type { ColorName, TypeRole } from "./tokens";
 /** "Sticker" text (the old ds/text.js recipe): extruded outline + gradient face + top light + soft shadow. */
 export interface StickerStyle {
   size: number; fill: ColorName[]; stroke: ColorName; sw: number; depth: number; under: ColorName; track: number;
+  /** a button's word: a tight shadow in place of the soft one (uiLook.sticker.dressed) */
+  crisp?: boolean;
 }
 export const sticker = {
   gold: { size: 46, fill: ["gold1", "gold5", "gold9", "orange5"], stroke: "orange7", sw: 5, depth: 5, under: "violet14", track: 0 },

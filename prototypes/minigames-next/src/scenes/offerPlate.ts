@@ -8,7 +8,7 @@ import { Container, Graphics } from "pixi.js";
 import { palette } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { capsule, Sheen } from "../ui/pixi/frames";
-import { Label, label, pic, pressable } from "../ui/pixi/kit";
+import { Label, label, pic, pressable, sharpPic } from "../ui/pixi/kit";
 import { measure, Sticker } from "../ui/pixi/sticker";
 import { DigitClock } from "../ui/pixi/clock";
 import { shine } from "../ui/pixi/letters";
@@ -54,7 +54,7 @@ export class OfferPlate extends Container {
     this.watchHand = pic("sw_hand", 4, 0.5, OB.handAnchorY);
     this.watchHand.position.set(0, 2);
     this.watch.addChild(this.watchBtn, wc, this.watchHand);
-    this.chev.addChild(pic("bt_next", OP.chev.size));
+    this.chev.addChild(sharpPic("bt_next", OP.chev.size));
     this.cap.addChild(this.sheen);
     this.addChild(this.cap, this.tag, this.title, this.pill, this.clock, this.watch, this.chev);
     pressable(this, () => void openOffer(), { scale: OB.pressScale });

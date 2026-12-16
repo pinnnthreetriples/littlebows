@@ -46,6 +46,8 @@ export const uiLook = {
     /** a part fainter than this is not drawn */
     minAlpha: 0.004,
   },
+  /** pictures drawn at their on-screen size (ui/pixi/smooth.ts): how much edge contrast is put back after shrinking */
+  smooth: { sharpen: 0.7 },
   sticker: {
     /** sharpness boost over the device pixel ratio for baked text */
     dprBoost: 1.25,
@@ -63,6 +65,8 @@ export const uiLook = {
     /** the glowing twin: glow alpha and blur, outline as a share of the style's outline */
     hot: { glowAlpha: 0.95, blur: 9, stroke: 0.6 },
     shadow: { alpha: 0.6, blur: 5, dy: 3 },
+    /** a button's word: outline and depth as shares of the letters' size, and its tight shadow */
+    dressed: { sw: 0.105, depth: 0.09, shadow: { alpha: 0.55, blur: 1.5, dy: 1.5 } },
     /** the fill gradient runs from this far above the baseline to this far below (shares of the size) */
     fillTop: 0.78, fillBottom: 0.04,
     /** cell padding on top of the outline and depth; cell height and baseline as shares of the size */
@@ -77,23 +81,29 @@ export const uiLook = {
      *  lacquer glass, cream-and-gold word on its own canvas (its words are big and show only around a spin: in the
      *  shared atlas they would push the home's pieces onto a new page) */
     kinds: { turbo: { glass: "tb_glass", style: "btnRed", own: true }, turboNight: { glass: "tb_glass", style: "btnNight", own: true } },
-    /** «off» (old .spin.off): the glass at 70 % brightness, no sweep or twinkle */
+    /** «off» (old .spin.off): the glass at 70 % brightness, no sweep or glints */
     off: { tint: "dim7" },
     /** the picture's proportions */
     ratio: { w: 700, h: 261 },
     /** the glass: width and height as shares of the button, top edge share of the height */
     glass: { w: 0.8786, h: 0.6973, top: 0.1456 },
     /** the gold frame with a star at each end (bt_frame; owner's pick 2026-12-16, round 2, variant C): its height as a
-     *  share of the button's box; an end (star and scroll, it does not stretch) as a share of the frame's height; the glass
-     *  under it: its inset from each end and its height (shares of the frame's height); the word fits this share of the glass */
-    frame: { h: 1, cap: 0.8251, glassX: 0.3536, glassH: 0.7564, word: 0.84 },
+     *  share of the button's box (its ends, star and scroll, never stretch); the glass
+     *  under it: its inset from each end and its height (shares of the frame's height); the word fits this share of the glass;
+     *  `star`: the middle of an end's star, from the end and from the middle line (shares of the frame's height) */
+    frame: { h: 0.74, glassX: 0.29, glassH: 0.83, word: 0.84, star: { x: 0.226, y: 0 } },
+    /** the soft shadow under a button's gold frame, and the room it needs around (the small rim has its own in the art) */
+    shadow: { color: "ink6", alpha: 0.5, blur: 5, dy: 3, pad: 10 },
+    /** the coloured light under the button: its size (shares of the width and of the frame's height), how far below the
+     *  middle it sits, its strength and colour by glass */
+    glow: { w: 1.12, h: 1.7, dy: 0.12, alpha: 0.42, green: "green6", violet: "violet7" },
+    /** an end of the glass picture as a share of its width (the violet glass is that picture repainted) */
+    glassEnd: 0.1479,
     /** the same rim on a small button of height h (sheets/parts.ts): the glass's height, the rim picture's height (its
      *  shadow hangs outside the box) as shares of h */
     rimSmall: { glass: 0.879, art: 1.1129 },
     /** the rounded-box frame of the «choice» buttons (bt_rim_box, stars on its sides): its size as a multiple of the glass's */
     rimBox: { w: 1.1399, h: 1.1919 },
-    /** the star: shift left of the middle (share of the width), its (unused) height share, drop and top (shares of the height) */
-    star: { dx: 0.09, dxK: 0.2, top: 0.06, drop: 0.2 },
     /** the label fits this share of the width */
     fitK: 0.72,
     pressScale: 0.94,
@@ -101,9 +111,10 @@ export const uiLook = {
     phaseSpan: 10,
     /** the light band: period, delay, crosses between `from` and `to` (span apart), peak alpha */
     sweep: { period: 3.6, delay: 1.2, from: 0.55, to: 0.85, span: 0.3, alpha: 0.35 },
-    /** the twinkle star: period, silent until `from`, pops until `peak`, fades over the rest; size as a share of the height */
-    twinkle: { period: 3.6, from: 0.8, peak: 0.86, growSpan: 0.06, fadeSpan: 0.14, size: 0.4 },
-    /** below this alpha the band and the star are hidden */
+    /** the glint on a star of the frame (owner 2026-12-16: the popping yellow star «очень плохо сделана»): when in the
+     *  sweep's period the left and the right one open, for how long, its size (share of the frame's height), turn, colour */
+    glint: { at: [0.42, 0.8], span: 0.14, size: 0.8, turn: 0.5, tint: "gold1" },
+    /** below this alpha the band and the glints are hidden */
     minAlpha: 0.01,
     /** the «choice» variant (the deck's ПРОДАТЬ / ОСТАВИТЬ): the thin gold rim as a rounded box, a violet or blue glass, a
      *  medal with an icon on the left, the word and a line under it on the right. Shares of the width (x) and height (y). */
@@ -122,8 +133,9 @@ export const uiLook = {
       flash: { k: 1.1, lean: 0.22, tint: "gold3" },
       /** leaning (the card dragged towards it): the button grows by this */
       leanGrow: 0.08,
-      /** the star twinkles at this point of the glass (shares of the button) */
-      star: { x: 0.36, y: -0.26 },
+      /** the glints on the frame's side stars: from the middle (share of the frame's width), from the glass's middle
+       *  (share of its height), size (share of the button's height) */
+      glint: { x: 0.47, y: 0.02, size: 0.5 },
     },
     /** the violet glass is the green one turned (old CSS: hue-rotate(150deg) saturate(1.15) brightness(.95)) */
     violet: {

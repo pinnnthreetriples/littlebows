@@ -3,7 +3,7 @@
 // button) the wheels' editor. tests/unit/back-button.test.ts keeps it the only one.
 import { Container } from "pixi.js";
 import { uiLook } from "../../design/parts/ui";
-import { pic, pressable } from "./kit";
+import { pressable, sharpPic } from "./kit";
 
 export type BackArrow = Container & { arrow: Container };
 
@@ -13,7 +13,7 @@ export function backArrow(onTap?: () => void): BackArrow {
   const B = uiLook.back;
   const c = new Container({ label: "back" }) as BackArrow;
   const arrow = new Container();
-  arrow.addChild(pic("bt_back", B.size));
+  arrow.addChild(sharpPic("bt_back", B.size));
   c.addChild(arrow);
   c.arrow = arrow;
   if (onTap) pressable(c, onTap, { hit: { ...B.hit } });

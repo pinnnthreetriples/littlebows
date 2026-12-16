@@ -126,9 +126,10 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   c.lineWidth = s.sw;
   c.strokeStyle = hex(s.under);
   c.fillStyle = hex(s.under);
-  c.shadowColor = rgba("ink6", S.shadow.alpha);
-  c.shadowBlur = S.shadow.blur * k;
-  c.shadowOffsetY = S.shadow.dy * k;
+  const sh = s.crisp ? S.dressed.shadow : S.shadow;
+  c.shadowColor = rgba("ink6", sh.alpha);
+  c.shadowBlur = sh.blur * k;
+  c.shadowOffsetY = sh.dy * k;
   put(c, "strokeText", text, s, x, by + s.depth, rtl, lower);
   c.shadowColor = "transparent";
   for (let d = s.depth; d >= 1; d--) {
@@ -211,7 +212,9 @@ export class Sticker extends Container {
     // small text is not dressed: an outline of 2-3 px closes the counters of 11-15 px letters
     // …except a button's word (`dressed`): it keeps its gold dress at every size, the outline and depth thinner with
     // the letters (owner 2026-12-16: «почему стиль текста разный? где КРУТИТЬ ЕЩЁ мне нравится больше»)
-    if (this.opts.dressed) s = { ...s, sw: s.sw * Math.min(1, this.squeeze), depth: s.depth * Math.min(1, this.squeeze) };
+    // Its outline and depth are shares of the letters' size and its shadow is tight: a 3.5 px outline with a soft dark
+    // halo closed the letters of an 18-20 px word (owner 2026-12-16: «сам текст какой-то замыленный»)
+    if (this.opts.dressed) s = { ...s, sw: Math.min(s.sw, s.size * S.dressed.sw), depth: Math.min(s.depth, Math.max(1, Math.round(s.size * S.dressed.depth))), crisp: true };
     else if (s.size <= S.plainMax) s = { ...s, sw: 0, depth: 0 };
     this.style = s;
     const anchor = this.opts.anchor ?? 0.5;

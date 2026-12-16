@@ -10,6 +10,7 @@ import { D2R } from "../../fx/curves";
 import { capsule, Frame, jelly, Sheen } from "../../ui/pixi/frames";
 import { label, pic, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
+import { smooth } from "../../ui/pixi/smooth";
 import { uiLook } from "../../design/parts/ui";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { Sticker } from "../../ui/pixi/sticker";
@@ -102,9 +103,10 @@ export interface SmallButton extends Container {
  *  thin gold rim of the big button; the rim's outer edge is the box (w, h). Origin: its top-left. */
 export function pill(w: number, h: number, kind: "jelly" | "gold" | "cap"): Container {
   const R = uiLook.lampButton.rimSmall, gh = h * R.glass, e = (h - gh) / 2, rh = h * R.art, o2 = (rh - h) / 2;
-  const glass = kind === "cap" ? new Frame("bt_glass", w - 2 * e, gh, gh / 2, violetGlass()) : jelly(w - 2 * e, gh, kind === "gold" ? "gold" : "green");
+  const L = uiLook.lampButton, gw = w - 2 * e;
+  const glass = new Sprite(kind === "cap" ? smooth(violetGlass(), gw, gh, { end: L.glassEnd }) : smooth(kind === "gold" ? "gl_gold" : "bt_glass", gw, gh));
   glass.position.set(e, e);
-  const rim = new Frame("bt_rim", w + 2 * o2, rh, rh / 2);
+  const rim = new Sprite(smooth("bt_rim", w + 2 * o2, rh));
   rim.position.set(-o2, -o2);
   const c = new Container({ label: "pill" });
   c.addChild(rim, glass);
