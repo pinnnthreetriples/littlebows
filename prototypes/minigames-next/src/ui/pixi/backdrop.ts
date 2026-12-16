@@ -23,6 +23,10 @@ const glow = (color: keyof typeof palette): Sprite => {
   return s;
 };
 
+/** Where the foyer's portal is on the screen now (the loading screen shows the same scene and slides onto it). */
+let foyer: { x: number; y: number; w: number } | undefined;
+export const foyerAt = (): typeof foyer => foyer;
+
 export class Backdrop extends Container {
   readonly far = new Sprite();
   readonly frame = new Sprite();
@@ -132,6 +136,8 @@ export class Backdrop extends Container {
     const ss = Math.max(w / ct.width, h / ct.height) * St.overscan;
     const sTop = ct.height * ss * St.anchorY, sBot = ct.height * ss * St.below;
     const sy = Math.max(h - sBot, Math.min(sTop, Math.max(h - sBot, cy)) - scroll * St.scrollK);
+    // a wide window hangs the wheel off the middle: the picture stays over the whole screen all the same
+    const shw = (ct.width * ss) / 2, sx = Math.min(shw, Math.max(w - shw, cx));
     const open = smooth(St.open[0], St.open[1], cam);
     const tentOn = open > 0;
     this.far.visible = this.frame.visible = tentOn;
@@ -143,11 +149,12 @@ export class Backdrop extends Container {
     [this.curtainL, this.curtainR].forEach((half, i) => {
       const dir = i * 2 - 1; // the left half goes left, the right one right
       half.scale.set(cs);
-      half.position.set(cx + (dir * sway) / 2 + dir * travel, cy + (sy - cy) * cz);
+      half.position.set(cx + (sx - cx) * cz + (dir * sway) / 2 + dir * travel, cy + (sy - cy) * cz);
     });
     const pz = 1 + St.portalGrow * cam;
     this.portal.scale.set(ss * pz);
-    this.portal.position.set(cx, cy + (sy - cy) * pz);
+    this.portal.position.set(cx + (sx - cx) * pz, cy + (sy - cy) * pz);
+    if (!cam) foyer = { x: sx - shw, y: sy - ct.height * ss * St.anchorY, w: ct.width * ss };
     this.portal.alpha = 1 - smooth(0, St.portalGone, cam);
     this.portal.visible = this.portal.alpha > 0;
     // the spotlights hang under the arch and swing slowly; they go as the curtain parts
