@@ -39,6 +39,8 @@ export interface StickerOpts {
   letters?: boolean;
   /** also bake the glowing twin for flashes */
   hot?: boolean;
+  /** a button's word: never plain, its outline and depth shrink with the letters instead */
+  dressed?: boolean;
   /** horizontal anchor 0..1 (0.5 = centred) */
   anchor?: number;
   /** a layer that draws all glowing twins of a screen together (so they do not split the screen's batches) */
@@ -124,9 +126,10 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   c.lineWidth = s.sw;
   c.strokeStyle = hex(s.under);
   c.fillStyle = hex(s.under);
-  c.shadowColor = rgba("ink6", S.shadow.alpha);
-  c.shadowBlur = S.shadow.blur * k;
-  c.shadowOffsetY = S.shadow.dy * k;
+  const sh = s.crisp ? S.dressed.shadow : S.shadow;
+  c.shadowColor = rgba("ink6", sh.alpha);
+  c.shadowBlur = sh.blur * k;
+  c.shadowOffsetY = sh.dy * k;
   put(c, "strokeText", text, s, x, by + s.depth, rtl, lower);
   c.shadowColor = "transparent";
   for (let d = s.depth; d >= 1; d--) {
@@ -207,7 +210,12 @@ export class Sticker extends Container {
     if (this.opts.fit) s = { ...s, size: fitSize(text, s, this.opts.fit, lower) };
     this.squeeze = s.size / ({ ...base, ...this.opts.tone }.size || 1);
     // small text is not dressed: an outline of 2-3 px closes the counters of 11-15 px letters
-    if (s.size <= S.plainMax) s = { ...s, sw: 0, depth: 0 };
+    // …except a button's word (`dressed`): it keeps its gold dress at every size, the outline and depth thinner with
+    // the letters (owner 2026-12-16: «почему стиль текста разный? где КРУТИТЬ ЕЩЁ мне нравится больше»)
+    // Its outline and depth are shares of the letters' size and its shadow is tight: a 3.5 px outline with a soft dark
+    // halo closed the letters of an 18-20 px word (owner 2026-12-16: «сам текст какой-то замыленный»)
+    if (this.opts.dressed) s = { ...s, sw: Math.min(s.sw, s.size * S.dressed.sw), depth: Math.min(s.depth, Math.max(1, Math.round(s.size * S.dressed.depth))), crisp: true };
+    else if (s.size <= S.plainMax) s = { ...s, sw: 0, depth: 0 };
     this.style = s;
     const anchor = this.opts.anchor ?? 0.5;
     const rtl = isRtlText(text);

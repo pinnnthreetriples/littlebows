@@ -1,31 +1,32 @@
-// The lamp button (old ds/fx.js layerBtn): gold frame, green (or violet) glass, a light band sweeping over the glass,
-// a ring of lamps with a running light, the label in sticker text. Origin at its centre.
-// Variant «choice» (the deck's ПРОДАТЬ / ОСТАВИТЬ): its own frame with the lamps in its sockets, a violet or blue glass,
+// The game's button (owner's pick 2026-12-16, round 2, variant C; no lamps): a bevelled gold frame with a star at each end,
+// green (or violet, red) glass, a light passing over the glass, a glint on each star of the frame, the label in sticker text. Origin at its
+// centre; its box (w, h) is the old lamp frame's, so nothing around it moved.
+// Variant «choice» (the deck's ПРОДАТЬ / ОСТАВИТЬ): the same rim as a rounded box, a violet or blue glass,
 // a medal with an icon on the left, the word and a line under it; it leans (grows, lights up) while the card is dragged
 // towards it and flashes when its side is chosen.
-// `h`: a longer button of a given height (two buttons of one height side by side): the frame and the glass stretch
-// between their round ends, the lamp ring runs along the longer stadium with more lamps.
 import gsap from "gsap";
-import { CanvasSource, Container, NineSliceSprite, Sprite, Texture } from "pixi.js";
+import { CanvasSource, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import type { ArtName } from "../../design/art";
 import { Sticker, type StickerOpts } from "./sticker";
-import { pic, pressable } from "./kit";
+import { keepSharp, pic, pressable } from "./kit";
+import { smooth } from "./smooth";
 import { ease, palette, time } from "../../design/tokens";
+import { brandPixel } from "../../design/brand";
 import { uiLook } from "../../design/parts/ui";
 import { glow } from "../../fx/textures";
 import { deckLook } from "../../design/parts/deck";
 
 const L = uiLook.lampButton;
-const N = L.lamps;
 const CH = L.choice;
 
 /** the «choice» variant: which glass, the icon on the medal (and its width key), the line under the word */
 export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; sub: string }
 
-/** The violet glass: the green glass picture with its hues turned, baked once (a tint only darkens green). */
+/** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
+ *  (a tint only darkens green). */
 let violetTex: Texture | null = null;
-function violetGlass(): Texture {
+export function violetGlass(): Texture {
   if (violetTex) return violetTex;
   const g = tex("bt_glass"), r = g.source.resolution;
   const w = Math.round(g.frame.width * r), h = Math.round(g.frame.height * r);
@@ -41,7 +42,8 @@ function violetGlass(): Texture {
     const rgb = [d[i], d[i + 1], d[i + 2]];
     const out = [0, 1, 2].map((k) => [0, 1, 2].reduce((sum, j) => sum + (V.base[k][j] + cs * V.byCos[k][j] + sn * V.bySin[k][j]) * rgb[j], 0));
     const grey = out[0] * V.luma[0] + out[1] * V.luma[1] + out[2] * V.luma[2];
-    for (let k = 0; k < 3; k++) d[i + k] = Math.max(0, Math.min(255, (grey + (out[k] - grey) * s) * b));
+    const v = out.map((o) => Math.max(0, Math.min(255, (grey + (o - grey) * s) * b)));
+    [d[i], d[i + 1], d[i + 2]] = brandPixel(v[0], v[1], v[2]);
   }
   c.putImageData(img, 0, 0);
   violetTex = new Texture({ source: new CanvasSource({ resource: cv }) });
@@ -51,11 +53,15 @@ export class LampButton extends Container {
   readonly w: number;
   readonly h: number;
   /** the glass (other layers go just above it) */
-  readonly glass: Sprite | NineSliceSprite;
-  private band: Sprite | NineSliceSprite;
-  private lampsOff: Sprite[] = [];
-  private lampsOn: Sprite[] = [];
-  private star: Sprite;
+  readonly glass: Sprite;
+  private band: Sprite;
+  /** the glass, its light and the gold frame: set on whole device pixels while the button stands (keepSharp) */
+  private art = new Container({ label: "art" });
+  private corner = { x: 0, y: 0 };
+  private stop: () => void;
+  /** a glint on each star of the frame */
+  private glints: Sprite[] = [];
+  private glintSize = 0;
   word: Sticker;
   /** how its word is drawn (to draw its other words ahead with warmStickers) */
   readonly wordOpts: Omit<StickerOpts, "text">;
@@ -63,122 +69,82 @@ export class LampButton extends Container {
   /** the line under the word (choice variant) */
   sub: Sticker | null = null;
   private flashSp: Sprite | null = null;
-  private leanK = 0;
+  private under: Sprite | null = null;
+  private gw = 0;
+  private gh = 0;
   constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number }; choice?: ChoiceOpts; kind?: keyof typeof L.kinds; h?: number } = {}) {
     super({ label: "lampButton" });
     this.w = w;
     if (opts.choice) {
       this.h = (w * CH.ratio.h) / CH.ratio.w;
-      [this.glass, this.band, this.star, this.word, this.wordOpts] = this.buildChoice(text, opts.choice);
+      [this.glass, this.band, this.word, this.wordOpts] = this.buildChoice(text, opts.choice);
+      this.stop = keepSharp(this, this.art, () => this.corner);
       if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
       return;
     }
-    // b: the width of a button of this height in the picture's own proportions (= w unless `h` makes it longer)
+    // `h`: a longer button of this height (two buttons of one height side by side, the newbie's chests); smooth() keeps
+    // the frame's and the glass's ends in shape and stretches only their middle
     this.h = Math.min(opts.h ?? Infinity, (w * L.ratio.h) / L.ratio.w);
-    const b = (this.h * L.ratio.w) / L.ratio.h, gw = w - b * (1 - L.glass.w), gh = this.h * L.glass.h;
+    // the gold frame with its stars takes the box's width; the glass lies under it
+    const FR = L.frame, fh = this.h * FR.h, y0 = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
+    const gw = (this.gw = w - 2 * FR.glassX * fh), gh = (this.gh = fh * FR.glassH);
     const kind = opts.kind ? L.kinds[opts.kind] : null;
-    const glassTex = opts.violet ? violetGlass() : kind ? tex(kind.glass) : tex("bt_glass");
-    const fr = this.piece(tex("bt_frame"), w, this.h, b);
-    this.glass = this.piece(glassTex, gw, gh, b * L.glass.w);
-    this.glass.y = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
-    this.band = this.piece(tex("bt_glass"), gw, gh, b * L.glass.w);
+    const glassT = kind ? smooth(kind.glass, gw, gh) : this.glassTex(!!opts.violet);
+    this.glass = new Sprite(glassT);
+    this.glass.anchor.set(0.5);
+    this.glass.y = y0;
+    const fr = new Sprite(smooth("bt_frame", w, fh, { shadow: L.shadow }));
+    fr.anchor.set(0.5);
+    fr.y = y0;
+    // the coloured light under the button (not under a named kind: the turbo button has its own)
+    if (!kind) {
+      const G = L.glow;
+      this.under = new Sprite(glow());
+      this.under.anchor.set(0.5);
+      this.under.blendMode = "add";
+      this.under.tint = palette[opts.violet ? G.violet : G.green];
+      this.under.alpha = G.alpha;
+      this.under.width = w * G.w;
+      this.under.height = fh * G.h;
+      this.under.y = y0 + fh * G.dy;
+      this.addChild(this.under);
+    }
+    this.band = new Sprite(glassT);
+    this.band.anchor.set(0.5);
     this.band.blendMode = "add";
     this.band.tint = palette.white;
     this.band.alpha = 0;
     this.band.y = this.glass.y;
-    const bs = L.lampSize * b;
-    // lamp ring: a stadium around the glass (a longer one carries more lamps, as far apart)
-    const R = L.ring.r * b, X0 = L.ring.x0 * b, LL = w - 2 * X0, YC = L.ring.yc * b;
-    const per = 2 * LL + 2 * Math.PI * R, n0 = Math.round((N * per) / (2 * (b - 2 * X0) + 2 * Math.PI * R));
-    for (let n = 0; n < n0; n++) {
-      const s = ((n + 0.5) / n0) * per;
-      let x: number, y: number;
-      if (s < LL) [x, y] = [X0 + s, YC - R];
-      else if (s < LL + Math.PI * R) {
-        const a = (s - LL) / R - Math.PI / 2;
-        [x, y] = [X0 + LL + R * Math.cos(a), YC + R * Math.sin(a)];
-      } else if (s < 2 * LL + Math.PI * R) [x, y] = [X0 + LL - (s - LL - Math.PI * R), YC + R];
-      else {
-        const a = (s - 2 * LL - Math.PI * R) / R + Math.PI / 2;
-        [x, y] = [X0 + R * Math.cos(a), YC + R * Math.sin(a)];
-      }
-      const off = new Sprite(tex("bt_off"));
-      off.anchor.set(0.5);
-      off.width = off.height = bs;
-      off.position.set(x - w / 2, y - this.h / 2 + (this.h - 2 * YC) / 2 * 0);
-      off.y = y - this.h / 2;
-      const on = new Sprite(tex("bt_on"));
-      on.anchor.set(0.5);
-      on.width = on.height = bs * L.onK;
-      on.position.copyFrom(off.position);
-      on.blendMode = "add";
-      this.lampsOff.push(off);
-      this.lampsOn.push(on);
-    }
-    this.star = new Sprite(tex("bt_star"));
-    this.star.anchor.set(0.5);
-    this.star.blendMode = "add";
-    this.star.position.set(w / 2 - b * L.star.dx - this.h * L.star.dxK * 0, -this.h * 0.5 + this.h * L.star.top + this.h * L.star.drop);
-    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w - b * (1 - L.fitK), letters: true, hot: true, own: kind?.own } as const;
+    this.corner = { x: -fr.texture.width / 2, y: y0 - fr.texture.height / 2 };
+    // the button's box is its gold frame: the shadow and the light under it are not part of it
+    fr.boundsArea = new Rectangle(-w / 2, -fh / 2, w, fh);
+    if (this.under) this.under.boundsArea = new Rectangle(0, 0, 0, 0);
+    this.addGlints(w / 2 - fh * FR.star.x, y0 + fh * FR.star.y, fh * L.glint.size);
+    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: Math.min(opts.fit ?? w * L.fitK, this.glass.width * FR.word), letters: true, hot: true, dressed: true, own: kind?.own } as const;
     this.word = new Sticker({ text, ...this.wordOpts });
     this.word.y = this.glass.y - 1;
-    this.addChild(fr, this.glass, ...this.lampsOff, this.band, ...this.lampsOn, this.star, this.word);
+    this.art.addChild(this.glass, this.band, fr);
+    this.addChild(this.art, ...this.glints, this.word);
+    this.stop = keepSharp(this, this.art, () => this.corner);
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
   }
 
-  /** a picture of the button `w` × `h`; longer than its own proportions (`b` wide at this height): stretched between
-   * its round ends, which keep their shape */
-  private piece(t: Texture, w: number, h: number, b: number): Sprite | NineSliceSprite {
-    if (w <= b + 1) {
-      const sp = new Sprite(t);
-      sp.anchor.set(0.5);
-      sp.width = w;
-      sp.height = h;
-      return sp;
-    }
-    // the halves keep the picture's own scale; only its middle column is drawn longer
-    const cap = t.width / 2 - 1, sx = b / t.width;
-    const sp = new NineSliceSprite({ texture: t, leftWidth: cap, rightWidth: cap, topHeight: 0, bottomHeight: 0 });
-    sp.scale.set(sx, h / t.height);
-    sp.setSize(w / sx, t.height);
-    sp.pivot.set(w / sx / 2, t.height / 2);
-    return sp;
-  }
-
-  /** the choice variant: frame, glass, lamps in the sockets, medal + icon, word + line, the gold light */
-  private buildChoice(text: string, o: ChoiceOpts): [Sprite, Sprite, Sprite, Sticker, Omit<StickerOpts, "text">] {
+  /** the choice variant: rim, glass, medal + icon, word + line, the gold light */
+  private buildChoice(text: string, o: ChoiceOpts): [Sprite, Sprite, Sticker, Omit<StickerOpts, "text">] {
     const w = this.w, h = this.h;
-    const fr = new Sprite(tex("bt_choice_frame"));
-    fr.anchor.set(0.5);
-    fr.width = w;
-    fr.height = h;
     const gb = CH.glass[o.glass], name = o.glass === "violet" ? "bt_choice_violet" : "bt_choice_blue";
-    const glass = new Sprite(tex(name));
+    const cw = w * gb[2], ch = h * gb[3], glassT = smooth(name, cw, ch);
+    const glass = new Sprite(glassT);
     glass.anchor.set(0.5);
-    glass.width = w * gb[2];
-    glass.height = h * gb[3];
     glass.position.set(w * (gb[0] + gb[2] / 2) - w / 2, h * (gb[1] + gb[3] / 2) - h / 2);
-    const band = new Sprite(tex(name));
+    const band = new Sprite(glassT);
     band.anchor.set(0.5);
     band.blendMode = "add";
     band.alpha = 0;
-    band.width = glass.width;
-    band.height = glass.height;
     band.position.copyFrom(glass.position);
-    for (const [x, y, sz] of CH.sockets) {
-      const d = Math.max(CH.lampMin, sz * w * CH.lampK);
-      const off = new Sprite(tex("bt_off"));
-      off.anchor.set(0.5);
-      off.width = off.height = d;
-      off.position.set(x * w - w / 2, y * h - h / 2);
-      const on = new Sprite(tex("bt_on"));
-      on.anchor.set(0.5);
-      on.width = on.height = d * L.onK;
-      on.position.copyFrom(off.position);
-      on.blendMode = "add";
-      this.lampsOff.push(off);
-      this.lampsOn.push(on);
-    }
+    const fr = new Sprite(smooth("bt_rim_box", cw * L.rimBox.w, ch * L.rimBox.h, { shadow: L.shadow }));
+    fr.anchor.set(0.5);
+    fr.position.copyFrom(glass.position);
     const M = CH.medal, medal = pic("bt_medal", w * M.w, 0, 0);
     medal.position.set(w * M.x - w / 2, h * M.y - h / 2);
     const icon = pic(o.icon, w * CH.icon[o.iconSize]);
@@ -187,28 +153,27 @@ export class LampButton extends Container {
     fl.anchor.set(0.5);
     fl.blendMode = "add";
     fl.tint = palette[CH.flash.tint];
-    fl.width = glass.width * CH.flash.k;
-    fl.height = glass.height * CH.flash.k;
+    fl.width = cw * CH.flash.k;
+    fl.height = ch * CH.flash.k;
     fl.position.copyFrom(glass.position);
     fl.alpha = 0;
     this.flashSp = fl;
-    const star = new Sprite(tex("bt_star"));
-    star.anchor.set(0.5);
-    star.blendMode = "add";
-    star.position.set(w * CH.star.x, h * CH.star.y);
+    this.corner = { x: fr.x - fr.texture.width / 2, y: fr.y - fr.texture.height / 2 };
+    fr.boundsArea = new Rectangle((-cw * L.rimBox.w) / 2, (-ch * L.rimBox.h) / 2, cw * L.rimBox.w, ch * L.rimBox.h);
+    this.addGlints(cw * L.rimBox.w * CH.glint.x, glass.y + ch * CH.glint.y, h * CH.glint.size, glass.x);
     const W = CH.word, S = CH.sub;
-    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * W.fit, letters: true, hot: true } as const;
+    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * W.fit, letters: true, hot: true, dressed: true } as const;
     const word = new Sticker({ text, ...wordOpts });
     word.position.set(w * W.x, h * W.y);
     this.sub = new Sticker({ text: o.sub, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * S.fit, letters: false });
     this.sub.position.set(w * S.x, h * S.y);
-    this.addChild(fr, glass, ...this.lampsOff, band, fl, ...this.lampsOn, star, medal, icon, word, this.sub);
-    return [glass, band, star, word, wordOpts];
+    this.art.addChild(glass, band, fr);
+    this.addChild(this.art, fl, ...this.glints, medal, icon, word, this.sub);
+    return [glass, band, word, wordOpts];
   }
 
-  /** choice variant: the card is dragged towards this button, `k` 0..1 (it grows, its light and lamps come up) */
+  /** choice variant: the card is dragged towards this button, `k` 0..1 (it grows, its light comes up) */
   lean(k: number): void {
-    this.leanK = k;
     this.scale.set(deckLook.motion.unit.x + k * CH.leanGrow);
     if (this.flashSp) this.flashSp.alpha = k * CH.flash.lean;
   }
@@ -228,38 +193,61 @@ export class LampButton extends Container {
   }
 
   private dimmed = false;
-  /** «off» (old .spin.off, the «УДАЧИ!» state): a dim glass, no sweep, the lamps glow low */
+  /** «off» (old .spin.off, the «УДАЧИ!» state): a dim glass, no sweep */
   setOff(on: boolean): void {
     this.dimmed = on;
     this.glass.tint = on ? palette[uiLook.lampButton.off.tint] : palette.white;
+    if (this.under) this.under.visible = !on;
   }
 
   /** switches the glass between green and violet (the quantity chips of the discount window) */
   setViolet(on: boolean): void {
-    this.glass.texture = on ? violetGlass() : tex("bt_glass");
+    this.glass.texture = this.glassTex(on);
+    if (this.under) this.under.tint = palette[on ? L.glow.violet : L.glow.green];
+  }
+
+  /** the green or violet glass at this button's size */
+  private glassTex(violet: boolean): Texture {
+    return violet ? smooth(violetGlass(), this.gw, this.gh, { end: L.glassEnd }) : smooth("bt_glass", this.gw, this.gh);
+  }
+
+  /** a glint over the star at each end: `dx` from the middle `cx`, at height `y` */
+  private addGlints(dx: number, y: number, size: number, cx = 0): void {
+    this.glintSize = size;
+    for (const side of [-1, 1]) {
+      const g = new Sprite(tex("fx_glint"));
+      g.anchor.set(0.5);
+      g.blendMode = "add";
+      g.tint = palette[L.glint.tint];
+      g.position.set(cx + side * dx, y);
+      g.visible = false;
+      g.boundsArea = new Rectangle(0, 0, 0, 0); // a flash of light is not part of the button's box
+      this.glints.push(g);
+    }
+  }
+
+  override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    this.stop();
+    super.destroy(options);
   }
 
   update(t: number): void {
     const tt = t + this.t0;
-    // running light: each lamp bright then dims over one cycle, phase by index
-    const low = this.sub ? CH.lampLow + (1 - CH.lampLow) * this.leanK : 0;
-    for (let n = 0; n < this.lampsOn.length; n++) {
-      const u = (((tt + ((n % L.phaseMod) / L.phaseMod) * L.phaseSpread) % L.lampPeriod) + L.lampPeriod) % L.lampPeriod / L.lampPeriod;
-      const a = Math.max(low, u < L.peak ? 1 - u : u < L.dimEnd ? L.dimFrom - ((u - L.peak) / L.dimSpan) * L.dimDrop : L.lampFloor);
-      this.lampsOn[n].alpha = this.dimmed ? a * uiLook.lampButton.off.lampK : a;
-    }
     // sweep band: a slow period, crosses in part of it
     const B = L.sweep;
     const p = ((tt - B.delay) % B.period + B.period) % B.period / B.period;
     const k = p < B.from ? 0 : p > B.to ? 0 : (p - B.from) / B.span;
     this.band.alpha = k > 0 && !this.dimmed ? Math.sin(Math.PI * k) * B.alpha : 0;
     this.band.visible = this.band.alpha > L.minAlpha;
-    // twinkle star: most of the period nothing, then pops and turns
-    const S = L.twinkle;
-    const q = (tt % S.period) / S.period;
-    const sk = q < S.from ? 0 : q < S.peak ? (q - S.from) / S.growSpan : 1 - (q - S.peak) / S.fadeSpan;
-    this.star.visible = sk > L.minAlpha && !this.dimmed;
-    this.star.scale.set((sk * this.h * S.size) / this.star.texture.height);
-    this.star.rotation = q * 2;
+    // the frame's stars catch the light one after the other: a fine four-ray glint opens, turns a little and closes
+    const G = L.glint;
+    this.glints.forEach((g, i) => {
+      const q = (((tt - B.delay) / B.period - G.at[i]) % 1 + 1) % 1;
+      const gk = q < G.span && !this.dimmed ? Math.sin((Math.PI * q) / G.span) : 0;
+      g.visible = gk > L.minAlpha;
+      g.alpha = gk;
+      g.scale.set((gk * this.glintSize) / g.texture.height);
+      g.rotation = (G.turn * q) / G.span;
+    });
   }
 }

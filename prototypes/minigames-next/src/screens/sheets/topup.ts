@@ -13,7 +13,7 @@ import { pic } from "../../ui/pixi/kit";
 import { ease } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
-import { check, note, smallButton, taggedLamp, tickSmall, type SmallButton } from "./parts";
+import { check, lamp, note, smallButton, tickSmall, type SmallButton } from "./parts";
 
 const K = sheetsLook, U = K.topup, B = K.layout.border;
 
@@ -76,17 +76,16 @@ export async function openTopup(): Promise<void> {
       gsap.to(c.halo, { alpha: on ? U.on.glowAlpha : 0, duration: d });
       gsap.to(c.tick.scale, { ...(on ? K.rest : { x: 0, y: 0 }), duration: animate ? U.tick.duration : 0, ease: ease.pop });
     });
-    cta.tag.set(num(list[i]));
   }
 
-  // «ОПЛАТИТЬ» with the amount on a tag under it, so there is no separate «chosen» line and the word keeps its size
+  // «ОПЛАТИТЬ»; no price tag under it (owner 2026-12-16): the chosen amount is the marked button above
   const slot = y;
-  const cta = taggedLamp(tk("topup.pay"), U.cta.w, { size: U.cta.size, fit: U.cta.fit, tag: num(list[pick]), star: true, onTap: () => void runTopup(list[pick], s) });
+  const cta = lamp(tk("topup.pay"), U.cta.w, { size: U.cta.size, fit: U.cta.fit, onTap: () => void runTopup(list[pick], s) });
   choose(pick, false);
   const top = y + U.cta.top;
   cta.position.set(cx, top + cta.h / 2);
   s.content.addChild(cta);
-  y = top + cta.h + U.cta.bottom + K.tag.hang;
+  y = top + cta.h + U.cta.bottom;
   s.errorSlot(slot, [cta]);
   void pic;
   s.tick((t) => {

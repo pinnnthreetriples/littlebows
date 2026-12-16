@@ -62,7 +62,7 @@ export const introLook = {
       { art: "rb_star", x: -92, y: -34, size: 70, turn: -16, sway: 7, period: 2.9, breathe: 0.07, phase: 1.1 },
       { art: "tk_star", x: 92, y: -32, size: 50, turn: 15, sway: 8, period: 3.1, breathe: 0.08, phase: 2.2 },
       { art: "fx_star", x: -138, y: -10, size: 46, turn: -22, sway: 9, period: 2.6, breathe: 0.09, phase: 0.6 },
-      { art: "bt_star", x: 136, y: -8, size: 38, turn: 20, sway: 9, period: 2.8, breathe: 0.09, phase: 1.7 },
+      { art: "tk_star", x: 136, y: -8, size: 38, turn: 20, sway: 9, period: 2.8, breathe: 0.09, phase: 1.7 },
     ],
     /** the glints and sparkles between them: picture, place, size, period, the share of the period they are lit, phase */
     glints: [

@@ -15,7 +15,7 @@ import { isRtlText, Sticker, warmStickers } from "../../ui/pixi/sticker";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import { onFrame } from "../../core/loop";
 import { LampButton } from "../../ui/pixi/lampButton";
-import { label, legibleSize, pic, pressable } from "../../ui/pixi/kit";
+import { label, legibleSize, pic, pressable, sharpPic } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { getWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
@@ -232,8 +232,8 @@ export class WinWindow {
     // close cross (top right of the stage)
     if (p.kind !== "video") {
       const x = new Container({ label: "close" });
-      const base = pic("cx_base", W.layout.close.base);
-      const cross = pic("cx_x", W.layout.close.cross);
+      const base = sharpPic("cx_base", W.layout.close.base);
+      const cross = sharpPic("cx_x", W.layout.close.cross);
       x.addChild(base, cross);
       x.position.set(W.layout.stageW - W.layout.close.inset - W.layout.close.half, W.layout.close.top + W.layout.close.half);
       x.alpha = 0;
