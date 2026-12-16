@@ -322,7 +322,6 @@
     "Время выбора вышло: первое видео уже отправлено в чат.": "Seçim süresi doldu: ilk video zaten sohbete gönderildi.",
     "Такого сундука нет.": "Böyle bir sandık yok.",
     "Не хватает звёзд. Пополните счёт.": "Yeterli yıldız yok. Bakiyeni yükle.",
-    "Твои видео:": "Videoların:",
     "{count} попытка — {stars} ⭐ ({price})": "{count} hak — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} hak — {stars} ⭐ ({price})"
   }

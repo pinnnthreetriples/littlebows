@@ -322,7 +322,6 @@
     "Время выбора вышло: первое видео уже отправлено в чат.": "Time to choose is up: the first video has been sent to the chat.",
     "Такого сундука нет.": "There is no such chest.",
     "Не хватает звёзд. Пополните счёт.": "Not enough stars. Top up your balance.",
-    "Твои видео:": "Your videos:",
     "{count} попытка — {stars} ⭐ ({price})": "{count} try — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} tries — {stars} ⭐ ({price})"
   }

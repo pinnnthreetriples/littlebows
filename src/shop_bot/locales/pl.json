@@ -322,7 +322,6 @@
     "Время выбора вышло: первое видео уже отправлено в чат.": "Czas na wybór minął: pierwszy film został już wysłany na czat.",
     "Такого сундука нет.": "Nie ma takiej skrzyni.",
     "Не хватает звёзд. Пополните счёт.": "Za mało gwiazdek. Doładuj saldo.",
-    "Твои видео:": "Twoje filmy:",
     "{count} попытка — {stars} ⭐ ({price})": "{count} próba — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} prób — {stars} ⭐ ({price})"
   }

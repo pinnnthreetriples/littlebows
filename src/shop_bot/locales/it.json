@@ -322,7 +322,6 @@
     "Время выбора вышло: первое видео уже отправлено в чат.": "Il tempo per scegliere è scaduto: il primo video è già stato inviato in chat.",
     "Такого сундука нет.": "Questo forziere non esiste.",
     "Не хватает звёзд. Пополните счёт.": "Stelle insufficienti. Ricarica il saldo.",
-    "Твои видео:": "I tuoi video:",
     "{count} попытка — {stars} ⭐ ({price})": "{count} tentativo — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} tentativi — {stars} ⭐ ({price})"
   }
