@@ -6,7 +6,7 @@ import { shellLook } from "../../design/parts/shell";
 import { ready as tgReady } from "../../core/telegram";
 import { ApiError, failKind as downKind, type FailKind } from "../../services/api";
 import { OFF_REDIRECT_MS, reloadNow, reloadOnce, toOldApp } from "../../services/reload";
-import { currentLang, type Key } from "../../services/i18n";
+import { type Key } from "../../services/i18n";
 import { button, ui } from "./sheet";
 import { el, tk } from "./parts";
 import { installDomStyles } from "./styles";
@@ -29,43 +29,32 @@ const TITLE = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(-
 /** a short code of where the start is (or failed), small under the text: a player can read it out to us */
 const CODE = "margin:0;font:12px/1.3 ui-monospace,monospace;opacity:.6";
 
-// ---- the start's step: a failed start shows it under «Игра не загрузилась»; «Загрузка…» shows only the word (a
-// newbie took the code for a fault) ----
+// ---- the start's step: a failed start shows it under «Игра не загрузилась»; the loading screen (in the page itself:
+// src/boot/loader.js) turns it into light and shows no code (a newbie took it for a fault) ----
+interface Boot { step(name: string, part?: number): void; done(at?: { x: number; y: number; w: number }): void; hide(): void; show(): void }
+const bootScreen = (): Boot | undefined => (window as unknown as { lbBoot?: Boot }).lbBoot;
 let step = "tg";
-let wait: { root: HTMLElement } | null = null;
-/** The step the start is in now (also a performance mark `lb-<step>`). */
-export function bootStep(name: string): void {
-  step = name;
-  performance.mark(`lb-${name}`);
+/** The step the start is in now (also a performance mark `lb-<step>`); `part`: how much of it is done (0..1). */
+export function bootStep(name: string, part?: number): void {
+  if (part === undefined) {
+    step = name;
+    performance.mark(`lb-${name}`);
+  }
+  bootScreen()?.step(name, part);
 }
 /** The code of a failure: the step, the error's kind and the start of its message (no addresses' query or hash). */
 function failCode(e: unknown): string {
   const what = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   return `#${step} ${what.replace(/[?#]\S*/g, "").slice(0, 60)}`;
 }
-/** The start takes long: «Загрузка…» over the empty page instead of nothing. */
-export function bootSlow(): void {
-  if (wait || screen) return;
-  installDomStyles();
-  const root = el("section", "dm-screen dm-wait");
-  root.style.cssText = LOOK;
-  const h = el("h1", "", tk("net.loading").toLocaleUpperCase(currentLang())); // capitals: lowercase is not set in the display face
-  h.style.cssText = TITLE;
-  root.append(h);
-  ui().appendChild(root);
-  wait = { root };
-}
-/** The game is up (or a "down" screen takes over): the «Загрузка…» screen goes. */
-export function bootDone(): void {
-  wait?.root.remove();
-  wait = null;
-}
+/** The game is up: the loading screen moves onto the home's own foyer (`at`: its place on the screen) and fades. */
+export const bootDone = (at?: { x: number; y: number; w: number }): void => bootScreen()?.done(at);
 /** what a fatal screen shows now: a later failure does not turn "switched off" into anything else */
 let fatalKind: DownKind | null = null;
 
 function build(): Screen {
   if (screen) return screen;
-  bootDone();
+  bootScreen()?.hide();
   installDomStyles();
   const root = el("section", "dm-screen dm-down");
   root.style.cssText = LOOK;
@@ -150,6 +139,7 @@ export async function untilUp<T>(job: () => Promise<T>): Promise<T> {
           auto(false);
           s.root.remove();
           screen = null;
+          bootScreen()?.show(); // the rest of the start still goes on
           resolve(v);
         } catch (e) {
           say(e);

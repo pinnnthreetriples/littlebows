@@ -26,8 +26,8 @@ export class Card extends Container {
 
   constructor(text: string, button: string, onTap: () => void) {
     super({ label: "introCard" });
-    this.words = new Words(text, { ...C.text });
-    this.button = new LampButton(button, C.button.w, { onTap, fit: C.button.w * C.button.fit, tone: { size: C.button.size, sw: C.button.sw, depth: C.button.depth } });
+    this.words = new Words(text);
+    this.button = new LampButton(button, C.button.w, { onTap });
     this.body.addChild(this.words, this.button, this.tail);
     this.addChild(this.body);
   }

@@ -58,8 +58,8 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     isVersionAtLeast: (v: string) => cmp(o.version, v) >= 0,
     ready: () => {
       rec("ready");
-      // when it came: after the game was drawn (a canvas in #app), not as the very first thing
-      w.__tgReadyAt = { canvas: !!document.querySelector("#app canvas"), call: calls.length };
+      // when it first came: with the loading screen's scene in the page, not as the very first thing
+      w.__tgReadyAt ??= { scene: !!document.querySelector("#lb-boot .shade"), call: calls.length };
     },
     expand: fn("expand"),
     setHeaderColor: (c: string) => {

@@ -113,7 +113,7 @@ test("deciding every card ends in the summary", async ({ page }) => {
     await drag(page, i % 2 ? 150 : -150, 300);
     await page.waitForTimeout(500);
   }
-  await expect.poll(async () => (await texts(page)).map((t) => t.text.replace(/\s+/g, " ")).join(" | "), { timeout: 60_000 }).toMatch(/ГОТОВО!/);
+  await expect.poll(async () => (await texts(page)).map((t) => t.text.replace(/\s+/g, " ")).join(" | "), { timeout: 60_000 }).toMatch(/ГОТОВО/);
 });
 
 test("a reload in the middle of the deck keeps the decided cards counted", async ({ page }) => {
@@ -153,7 +153,7 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
   }
   const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
   await expect.poll(() => has("^В КОМНАТУ$"), { timeout: 60_000 }).toBe(true);
-  expect(await has("^ГОТОВО!$")).toBe(true);
+  expect(await has("^ГОТОВО$")).toBe(true);
   expect(await has("^К КОЛЕСУ$")).toBe(true);
   await page.waitForTimeout(1200);
   const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В КОМНАТУ")!;
@@ -314,7 +314,7 @@ for (const [w, h] of SIZES)
   });
 
 // the nest's hint: plain words, at least 12 px at every window size, never squeezed, wholly inside the capsule (ru, de, ar)
-for (const lang of ["ru", "de", "ar"] as const)
+for (const lang of (process.env.PW_LANGS ?? "ru,de,ar").split(",") as Lang[])
   for (const [w, h] of SIZES)
     test(`${lang} ${w}×${h}: the nest's hint reads (12 px and up, not squeezed, inside its capsule)`, async ({ page }) => {
       await deckAt(page, w, h, 3, `secret&lang=${lang}`, lang);

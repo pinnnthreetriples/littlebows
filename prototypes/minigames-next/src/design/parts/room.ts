@@ -25,7 +25,7 @@ export const roomLook = {
     /** three clouds over the floor, low enough to leave the podium and the carpet in sight (docs/ROOM-NIGHT.md §1.5а) */
     clouds: { widths: [260, 300, 340], alpha: 0.8, at: [[0.5, 30], [0.15, 0], [0.88, -10]], swing: 12, period: 6 },
     /** the wallet (keys, stars) at the top right */
-    hud: { w: 92, h: 36, keyIcon: 38, starIcon: 28, iconX: 24, numL: 44, cy: 18, num: { size: 15, sw: 3, depth: 2 }, chipGap: 8, gap: 100, right: 92, top: 4 },
+    hud: { w: 92, h: 36, keyIcon: 38, starIcon: 28, iconX: 24, numL: 44, cy: 18, chipGap: 8, gap: 100, right: 92, top: 4 },
     top: 10,
     /** the window over the wheel: the wheel dims under it and comes back, the UI steps aside while the wheel turns */
     spin: {
@@ -45,7 +45,6 @@ export const roomLook = {
       restScale: 0.29,
       glowSize: 150,
       plate: { w: 70, h: 26, keyPic: 34, keyX: 20, keyY: 13, countX: 50, countY: 13, x: -8, y: 36 },
-      countTone: { size: 15, sw: 3, depth: 2 },
       press: { scale: 0.95, hit: { x: -52, y: -62, w: 104, h: 124 } },
     },
     idle: {

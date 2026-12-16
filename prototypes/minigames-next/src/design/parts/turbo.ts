@@ -9,8 +9,6 @@ export const turboLook = {
   meter: {
     /** the bar's width (px) */
     w: 346,
-    /** the word (ЖМИ! / ЕЩЁ! / ДАВАЙ!): old wheel/bar.js, size 34 in a 236 px fit */
-    word: { fit: 236, tone: { size: 34, sw: 4.5, depth: 4 } },
     /** it comes up from this far below (px), once the camera has come in (owner 2026-12-15) */
     riseFrom: 150,
     in: { duration: time.long3, ease: ease.pop },
@@ -77,8 +75,6 @@ export const turboLook = {
     /** the button: turquoise charge under sapphire glass (the charge keeps its repainted colours: `fill` white), the
      *  empty glass night-dark, the glow under it by stage; the medallion's red disc is repainted too */
     button: { kind: "turboNight", fill: "white", empty: "night4", front: "cyan1", glow: ["teal1", "lilac1", "night1"] as const },
-    /** the plaque's ТУРБО! */
-    word: "turboNight",
     /** the taps' orbs by stage, the screen's edges (in the turbo, by stage) */
     orb: ["teal1", "lilac1", "night1"] as const,
     edgeColors: ["night1", "teal1", "lilac1", "blue5"] as const, edgeStage: ["teal1", "lilac1", "night1"] as const,
@@ -201,7 +197,7 @@ export const turboLook = {
       margin: 16,
       plate: { art: "tb_plate", w: 208, y: 4 },
       wing: { art: "tb_wing", w: 70, x: 116, y: -6, flap: 0.22, flapSpeed: 9, flapFade: 1.4 },
-      text: { fit: 168, size: 40, sw: 4.5, depth: 4.5 },
+      text: { fit: 168 },
       pop: [{ k: 0.35, rot: -8, alpha: 0 }, { k: 1.16, rot: 0, alpha: 1, duration: 0.085, ease: ease.out }, { k: 0.95, rot: 1.5, duration: 0.08, ease: ease.inOut }, { k: 1, rot: 0, duration: 0.085, ease: ease.out }] as const,
       shineAt: 0.28,
       /** it leaves at this time (from its start): up a little, a touch bigger, fading */

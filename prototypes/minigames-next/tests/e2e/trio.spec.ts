@@ -10,14 +10,15 @@ const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800
 const MAIN = ["ВЫБЕРИ СУНДУК", "ОТКРЫТЬ ВСЕ", "ПРОДАТЬ"];
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toUpperCase();
 type Box = { x: number; y: number; w: number; h: number };
-type Hook = { chests: { x: number; y: number }[]; boxes: Box[]; hint: Box; outcome: string | null; title: string };
+type Box2 = { x: number; y: number; w: number; h: number };
+type Hook = { chests: { x: number; y: number }[]; buttons: { sell: Box2; all: Box2 }; boxes: Box[]; hint: Box; outcome: string | null; title: string };
 const hook = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio") as Hook | undefined);
 
 async function toTrio(page: Page, query = ""): Promise<string[]> {
   const errors = await open(page, `q=high&trio=1${query}`);
   await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
   // the buttons come in last, with the price on the green one (on a busy machine later than a fixed wait)
-  await expect.poll(async () => (await texts(page)).some((t) => !t.off && /^\p{Nd}+\s*★$/u.test(t.text.trim())), { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => (await texts(page)).some((t) => !t.off && /^\p{Nd}+$/u.test(t.text.trim())), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(2500);
   await settle(page);
   return errors;
@@ -46,9 +47,21 @@ for (const lang of LANGS)
       const main = t.filter((x) => MAIN.includes(norm(x.text)));
       expect(main.map((x) => norm(x.text)).sort(), "the main words").toEqual([...MAIN].sort());
       expect(main.filter((x) => x.px < 16).map((x) => `${x.text} ${x.px}px`), "main words under 16 px").toEqual([]);
-      // the price is on the green button, as big as its word
-      const price = t.find((x) => /^\d+\s*★$/.test(x.text.trim()));
+      // the price is on the green button, as big as its word (its star is a picture, as everywhere)
+      const price = t.find((x) => /^\d+$/.test(x.text.trim()));
       expect(price?.px ?? 0, "the price on the button").toBeGreaterThanOrEqual(16);
+      // each button says inside what it costs or gives: the price «120» with its star, the reward «+1» with the key, on a line clear of
+      // its word; the buttons are at least 44 px tall, and stand clear of the chests and the podium
+      const bt = (await hook(page))!.buttons;
+      expect(Math.min(bt.sell.h, bt.all.h), "a button under 44 px").toBeGreaterThanOrEqual(44);
+      const wide = Math.max(...(await hook(page))!.boxes.map((c) => c.y + c.h));
+      expect(Math.min(bt.sell.y - bt.sell.h / 2, bt.all.y - bt.all.h / 2), "the buttons on the chests").toBeGreaterThanOrEqual(wide);
+      const words = t.filter((x) => ["ПРОДАТЬ", "ОТКРЫТЬ ВСЕ"].includes(norm(x.text)));
+      const badges = t.filter((x) => /^\d+$/.test(x.text.trim()) || x.text.trim() === "+1");
+      expect(badges.length, "the price and the reward").toBe(2);
+      const hit = (a: { box: Box }, b: { box: Box }) => Math.min(a.box.x + a.box.w, b.box.x + b.box.w) - Math.max(a.box.x, b.box.x) > 0 && Math.min(a.box.y + a.box.h, b.box.y + b.box.h) - Math.max(a.box.y, b.box.y) > 0;
+      expect(badges.flatMap((b) => words.filter((w) => hit(b, w)).map((w) => `${b.text} on ${w.text}`)), "a badge over a word").toEqual([]);
+      expect(t.filter((x) => /^все 3 видео$|^\+1 ключ$/i.test(x.text.trim())), "the old lines under the buttons").toEqual([]);
       // the bubble stands above the chests, clear of their crowns
       const hk = (await hook(page))!;
       const crowns = Math.min(...hk.boxes.map((b) => b.y));
@@ -107,4 +120,27 @@ test.describe("the three ways", () => {
     await shot(page, "6-sold");
     expect(errors).toEqual([]);
   });
+});
+
+// A choice made while the entrance still plays (the owner's sale, twice: «НАЖМИ НА СУНДУК», «120», and the lines under the buttons stayed
+// over the outcome): the entrance tween raised the hint and the buttons again after the reveal had faded them.
+test.describe("a choice right after the screen comes", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  for (const [action, bal] of [["sell", ""], ["all", "&bal=500"], ["one", ""]] as const)
+    test(`${action}: no hint, price or reward is left over the outcome`, async ({ page }) => {
+      await open(page, `q=high&trio=1${action === "sell" ? "&keys=0" : ""}${bal}`);
+      await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"));
+      // at once: the hook exists from the first frame of the entrance, the buttons are still coming in
+      const hk = (await hook(page))!;
+      const at = action === "sell" ? hk.buttons.sell : action === "all" ? hk.buttons.all : hk.chests[1];
+      await page.mouse.click(at.x, at.y);
+      await expect.poll(async () => (await hook(page))?.outcome, { timeout: 15_000 }).toBe(action);
+      await page.waitForTimeout(3500);
+      const t = (await texts(page)).map((x) => norm(x.text));
+      expect(t.filter((x) => /БЕСПЛАТНО|НАЖМИ/.test(x)), "the hint").toEqual([]);
+      expect(t.filter((x) => /^\d+$/.test(x)), "the price").toEqual([]);
+      expect(t.filter((x) => x === "ПРОДАТЬ" || x === "ОТКРЫТЬ ВСЕ"), "the two buttons").toEqual([]);
+      // «+1» is the big one beside the key after a sale, never the small one on a button
+      expect(t.filter((x) => x === "+1").length, "the reward").toBe(action === "sell" ? 1 : 0);
+    });
 });

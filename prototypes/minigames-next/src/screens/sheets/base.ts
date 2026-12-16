@@ -24,6 +24,13 @@ let host: Container | null = null;
 let current: Sheet | null = null;
 let seq = 0;
 
+/** the tweens of a part and of everything in it end before it is destroyed (a tween that writes to a destroyed part throws on every frame, and the whole game's clock stops with it) */
+function stopTree(c: Container): void {
+  gsap.killTweensOf(c);
+  gsap.killTweensOf(c.scale);
+  for (const k of c.children) stopTree(k as Container);
+}
+
 export interface SheetOpts {
   title: string;
   tone: RibbonTone;
@@ -58,6 +65,14 @@ export class Sheet {
   private errBelow: Container[] = [];
   private errBox: Container | null = null;
   private errShift = 0;
+  /** a second page shown in the same panel (the pay window): what is on it, the panel's height and the ribbon's words before it, what Back does */
+  private pageNode: Container | null = null;
+  private pageWas: { h: number } | null = null;
+  /** the second page's own ribbon (the first one's words are never changed: a ribbon re-laid with new words drifts along its band) and its shine */
+  private pageRibbon: Ribbon | null = null;
+  private pageShine: gsap.core.Animation | null = null;
+  private pageId = "";
+  private tone: RibbonTone;
   private restY = 0;
   private closed = false;
   private dimA: number;
@@ -74,6 +89,7 @@ export class Sheet {
     this.bundles = ["win", ...(o.bundles ?? [])];
     this.done = new Promise<void>((r) => (this.finish = r));
     this.ribbon = new Ribbon(o.title, o.tone);
+    this.tone = o.tone;
     this.dom = !!activeScene()?.dom;
   }
 
@@ -127,7 +143,7 @@ export class Sheet {
     let shift = 0;
     if (text && this.errAt) {
       const w = this.inner - E.margin * 2;
-      const line = label(text, "caption", E.text, { align: "center", wrap: w - E.padX * 2, size: E.size, shadow: E.shadow });
+      const line = label(text, "row", { align: "center", wrap: w - E.padX * 2 });
       const h = line.height + E.padY * 2;
       const box = new Container({ label: "sheetError" });
       box.addChild(
@@ -181,11 +197,11 @@ export class Sheet {
     this.cross.addChild(base, this.flip);
     this.cross.position.set(this.bw - LY.border - LY.close.right - LY.close.size / 2, LY.border + LY.close.top + LY.close.size / 2);
     const half = LY.close.size / 2;
-    pressable(this.cross, () => this.close(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size } });
+    pressable(this.cross, () => this.dismiss(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size } });
     this.body = panel(this.bw, h, LY.border);
     inside.addChild(this.body, this.content, this.ribbon, this.cross);
     this.dim.eventMode = "static";
-    this.dim.on("pointertap", () => this.close());
+    this.dim.on("pointertap", () => this.dismiss());
     this.root.addChild(this.dim, this.box);
     this.layoutAll();
     this.root.eventMode = "passive";
@@ -197,6 +213,7 @@ export class Sheet {
     if (this.dom) this.overDom(true);
 
     pushOverlay("sheet", this.id, () => this.close());
+    this.pageId = `${this.id}-page`;
     document.addEventListener("keydown", this.onKey, true);
     this.stops.push(onLayout(() => this.layoutAll()));
     this.stops.push(onFrame((_dt, now) => this.frame(now / 1000)));
@@ -224,14 +241,67 @@ export class Sheet {
   private onKey = (e: KeyboardEvent): void => {
     if (e.key !== "Escape") return;
     e.stopPropagation();
-    this.close();
+    this.dismiss();
   };
+
+  /** The cross, the dim, Escape: from a second page one step back to the first, from the first the sheet closes. */
+  private dismiss(): void {
+    if (this.pageNode) this.leavePage();
+    else this.close();
+  }
+
+  /** The panel shows `node` (origin: the panel's top-left) with `title` on its ribbon, `h` tall, instead of the sheet's lines;
+   * Back (Telegram's, the browser's, Escape, the cross, the dim) and `leavePage` bring the lines back, as they were. */
+  page(node: Container, h: number, title: string): void {
+    if (this.pageNode || this.closed) return;
+    this.pageNode = node;
+    this.pageWas = { h: this.h };
+    this.content.visible = false;
+    this.box.addChildAt(node, this.box.getChildIndex(this.content) + 1);
+    const r = (this.pageRibbon = new Ribbon(title, this.tone));
+    r.pivot.copyFrom(this.ribbon.pivot);
+    r.position.copyFrom(this.ribbon.position);
+    r.scale.copyFrom(this.ribbon.scale);
+    this.ribbon.visible = false;
+    this.box.addChildAt(r, this.box.getChildIndex(this.cross));
+    this.pageShine = shine(r.title, { ...M.shine });
+    this.resize(h);
+    pushOverlay("sheet", this.pageId, () => this.leavePage());
+  }
+
+  leavePage(): void {
+    const node = this.pageNode, was = this.pageWas;
+    if (!node || !was) return;
+    this.pageNode = this.pageWas = null;
+    popOverlay(this.pageId);
+    stopTree(node);
+    node.destroy({ children: true });
+    this.content.visible = true;
+    this.pageShine?.kill();
+    this.pageShine = null;
+    if (this.pageRibbon) stopTree(this.pageRibbon);
+    this.pageRibbon?.destroy({ children: true });
+    this.pageRibbon = null;
+    this.ribbon.visible = true;
+    this.resize(was.h);
+  }
+
+  /** the second page is on screen */
+  get onPage(): boolean {
+    return !!this.pageNode;
+  }
+
+
 
   private frame(t: number): void {
     const S = M.sway;
     const w = Math.sin((t / S.period) * Math.PI * 2);
     this.ribbon.rotation = w * S.deg * D2R;
     this.ribbon.update(t);
+    if (this.pageRibbon) {
+      this.pageRibbon.rotation = this.ribbon.rotation;
+      this.pageRibbon.update(t);
+    }
     const u = (t % M.flip.period) / M.flip.period;
     const [turn, k] = keyframes(u, M.flip.frames);
     this.flip.rotation = turn * D2R;
@@ -264,6 +334,7 @@ export class Sheet {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    if (this.pageNode) popOverlay(this.pageId);
     popOverlay(this.id);
     document.removeEventListener("keydown", this.onKey, true);
     this.root.interactiveChildren = false;
@@ -275,6 +346,8 @@ export class Sheet {
   private dispose(): void {
     for (const s of this.stops) s();
     for (const a of this.loops) a.kill();
+    this.pageShine?.kill();
+    if (this.pageNode) stopTree(this.pageNode);
     gsap.killTweensOf([this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale]);
     this.root.destroy({ children: true, context: true });
     if (this.dom) this.overDom(false);

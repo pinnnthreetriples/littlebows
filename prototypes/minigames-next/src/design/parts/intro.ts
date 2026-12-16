@@ -5,6 +5,8 @@ import { cta, ease, time } from "../tokens";
 export const introLook = {
   /** seconds after the home's entrance before the tutorial opens */
   openDelay: 2.2,
+  /** the space between the words of the texts, a share of the letters' size */
+  words: { space: 0.3 },
   /** the dim over the home: its colour, how dark, how long it takes to come */
   dim: { color: "ink6", alpha: 0.82, fade: time.medium3 },
   /** the lit window cut out of the dim: its room around the object (px on the screen), the corner, the rim */
@@ -17,16 +19,14 @@ export const introLook = {
   },
   /** the hint card beside the lit window: the welcome of a step */
   card: {
-    maxW: 320, minScale: 0.77,
+    maxW: 320, minScale: 0.86,
     /** how near the screen's top and bottom a card may come */
     edge: 8,
     padX: 20, padTop: 14, padBottom: 10, border: 20,
     /** words → button, button → bottom edge */
     gap: 8,
-    /** the words: size, line height, the gap of a space as a share of the size; colours */
-    text: { size: 15, line: 19, space: 0.3, color: "violet1", gold: "gold6", shadow: "ink5" },
     /** its button (the lamp button's «main» size, the same everywhere) */
-    button: { w: 180, size: 21, fit: 0.74, sw: 3.5, depth: 3 },
+    button: { w: 200 },
     /** the tail pointing at the window: width, height, colour, how far it starts inside the card's rim */
     tail: { w: 22, h: 12, color: "gold6", up: 4, margin: 40 },
     /** the space between the window and the card */
@@ -44,12 +44,12 @@ export const introLook = {
     padX: 22, padTop: 20, padB: 18,
     stars: { h: 92, overlap: 20 },
     ribbon: { k: 1, panelDrop: 70, below: 8 },
-    big: { size: 24, sw: 4, depth: 3, line: 28, gap: 8, track: 0 },
-    body: { size: 15, line: 21, gap: 12, space: 0.3, color: "violet1", shadow: "ink5" },
-    button: { ...cta.main, sw: 3.5, depth: 3, gap: 12 },
-    // 15: at the smallest scale (minScale) it is still the game's smallest readable size
-    link: { size: 15, gap: 4, color: "violet2", shadow: "ink5", underline: 1, underlineDy: 9, hit: { w: 160, h: 48 } },
-    minScale: 0.8,
+    big: { line: 22, gap: 8 },
+    body: { gap: 12 },
+    button: { ...cta.main, gap: 12 },
+    link: { h: 14, gap: 4, color: "violet1", underline: 1, underlineDy: 9, hit: { w: 160, h: 48 } },
+    /** at the smallest scale the words (the set's 14) are still the game's smallest readable size */
+    minScale: 0.86,
     /** a main word (the greeting, the big line, the buttons) is never under this on the screen; passes of the ribbon's fit */
     mainPx: 16.5, fitPasses: 3,
     in: { from: 0.86, to: 1, duration: time.long3, ease: ease.pop, delay: time.short4 },

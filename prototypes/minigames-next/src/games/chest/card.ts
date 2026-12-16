@@ -9,7 +9,7 @@ import { deckLook } from "../../design/parts/deck";
 import type { ArtName } from "../../design/art";
 import { capsule, Frame, panel } from "../../ui/pixi/frames";
 import { Painter } from "../../ui/pixi/painter";
-import { legibleSize, pic } from "../../ui/pixi/kit";
+import { pic } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { drawRig } from "../wheel/rigs";
 import { D2R } from "../../fx/curves";
@@ -24,7 +24,7 @@ export const CARD_W: number = C.size.w, CARD_H: number = C.size.h;
 function tag(kind: SwipeKind, icon: ArtName, text: string, face: number): Container {
   const T = C.tag, c = new Container({ label: "tag" + kind });
   // the card is drawn at `face`: on a short window the word grows back to legible.px
-  const word = new Sticker({ text, style: "btnViolet", tone: { size: legibleSize(T.size, face), sw: T.sw, depth: T.depth }, fit: T.fit, letters: false, anchor: 0 });
+  const word = new Sticker({ text, role: "btn", shown: face, fit: T.fit, anchor: 0 });
   const w = T.padL + T.icon + T.gap + word.textWidth + T.padR, left = kind === "s";
   const bg = left ? capsule(w, T.h) : new Frame("bt_pill", w, T.h, T.h / 2);
   const ic = pic(icon, T.icon);

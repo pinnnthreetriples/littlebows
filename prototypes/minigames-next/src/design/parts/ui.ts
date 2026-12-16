@@ -51,21 +51,15 @@ export const uiLook = {
   sticker: {
     /** sharpness boost over the device pixel ratio for baked text */
     dprBoost: 1.25,
-    weight: 900,
-    /** a line with lowercase letters is set in the text face (display lowercase is odd: «д» looks like a g) at this weight */
-    textWeight: 800,
     /** a label is never shrunk below the smallest text of the game (tokens.minTextSize) */
     minSize: minTextSize,
-    /** text this small or smaller is plain (typographer's review 2026-12-15): no outline, no depth, its style's lightest
-     *  colour and one fine shadow (`plain`): an outline of 2-3 px closes the counters of 11-15 px letters */
-    plainMax: 15,
-    plain: { alpha: 0.5, dy: 1 },
     /** the gap between two words, never less than this share of the size (the outline of a stamped letter ate a plain space) */
     wordGap: 0.3,
     /** the glowing twin: glow alpha and blur, outline as a share of the style's outline */
     hot: { glowAlpha: 0.95, blur: 9, stroke: 0.6 },
+    /** the soft shadow of lettering drawn by hand (design/type-set.ts `hand`) */
     shadow: { alpha: 0.6, blur: 5, dy: 3 },
-    /** a button's word: outline and depth as shares of the letters' size, and its tight shadow */
+    /** gold lettering: outline and depth as shares of the letters' size, and its tight shadow */
     dressed: { sw: 0.105, depth: 0.09, shadow: { alpha: 0.55, blur: 1.5, dy: 1.5 } },
     /** the fill gradient runs from this far above the baseline to this far below (shares of the size) */
     fillTop: 0.78, fillBottom: 0.04,
@@ -76,19 +70,19 @@ export const uiLook = {
     /** below this alpha a glowing twin is hidden */
     minHot: 0.01,
   },
-  /** ONE look for one role on every screen (owner 2026-12-16: «написано везде по разному нет единого стиля»).
-   *  heading: the name of a panel, a plate or a tile: gold display capitals with the outline, at every size (smaller only
-   *  where it does not fit). caption: the word under a number or a bar: plain white capitals; a star in it is the drawn one,
-   *  `star` px, `gap` after the word */
-  role: {
-    heading: { style: "gold", size: 16, dressed: true },
-    caption: { type: "small", color: "white", shadow: "ink5", star: 13, gap: 2, starDy: 1 },
-  },
+  /** words with the drawn star among them, and a price (ui/pixi/starLine.ts): the star as a share of the letters' size, the gap
+   *  beside it as a share of the star (`numGap`: after a gold number, whose outline takes some of it), its drop among words */
+  starLine: { star: 1.08, gap: 0.16, numGap: 0.24, dy: 0.5 },
+  /** a small plate around a word or a price («СКОРО», «ВЫГОДНО», «2 ПОПЫТКИ», a pack's price): its height and the room from its
+   *  end to the first letter, the same on every one of them */
+  tag: { h: 26, pad: 11 },
+  /** the plate of a «tap here» hint (ui/pixi/hintPlate.ts): its height, the room from its end to the first letter, its widest */
+  hint: { h: 46, pad: 20, maxW: 330 },
   lampButton: {
     /** named kinds of the button besides the green one (and `violet`): `turbo` is the wheel's turbo button, red
-     *  lacquer glass, cream-and-gold word on its own canvas (its words are big and show only around a spin: in the
-     *  shared atlas they would push the home's pieces onto a new page) */
-    kinds: { turbo: { glass: "tb_glass", style: "btnRed", own: true }, turboNight: { glass: "tb_glass", style: "btnNight", own: true } },
+     *  lacquer glass, a large gold word on its own canvas (its words are big and show only around a spin: in the
+     *  shared atlas they would push the home's pieces onto a new page); `turboNight` the secret room's, with its own word */
+    kinds: { turbo: { glass: "tb_glass", role: "big", own: true }, turboNight: { glass: "tb_glass", role: "nightBtn", own: true } },
     /** «off» (old .spin.off): the glass at 70 % brightness, no sweep or glints */
     off: { tint: "dim7" },
     /** the picture's proportions */
@@ -97,7 +91,8 @@ export const uiLook = {
     glass: { w: 0.8786, h: 0.6973, top: 0.1456 },
     /** the gold frame with a star at each end (bt_frame; owner's pick 2026-12-16, round 2, variant C): its height as a
      *  share of the button's box (its ends, star and scroll, never stretch); the glass
-     *  under it: its inset from each end and its height (shares of the frame's height); the word fits this share of the glass;
+     *  under it: its inset from each end and its height (shares of the frame's height); the word fits this share of the glass,
+     *  on every button (no screen gives its word another room);
      *  `star`: the middle of an end's star, from the end and from the middle line (shares of the frame's height) */
     frame: { h: 0.74, glassX: 0.29, glassH: 0.83, word: 0.84, star: { x: 0.226, y: 0 } },
     /** the soft shadow under a button's gold frame, and the room it needs around (the small rim has its own in the art) */
@@ -112,8 +107,6 @@ export const uiLook = {
     rimSmall: { glass: 0.879, art: 1.1129 },
     /** the rounded-box frame of the «choice» buttons (bt_rim_box, stars on its sides): its size as a multiple of the glass's */
     rimBox: { w: 1.1399, h: 1.1919 },
-    /** the label fits this share of the width */
-    fitK: 0.72,
     pressScale: 0.94,
     /** each button starts its loops at a random second up to this */
     phaseSpan: 10,
@@ -135,10 +128,10 @@ export const uiLook = {
       icon: { key: 0.14, video: 0.109, star: 0.119 },
       /** the word beside the medal and the line under both, across the glass (owner 2026-12-15: the buttons keep the
        *  grid's margins, both words one size, the line never under 12 px): centre x, centre y, the width each fits */
-      word: { x: 0.095, y: -0.12, size: 15, sw: 3, depth: 2, fit: 0.59,
+      word: { x: 0.095, y: -0.12, fit: 0.59,
         /** a button narrower than `bareUnder` has no room for a medal: the word stands in the middle, as wide as `bareFit` */
         bareUnder: 162, bareFit: 0.76 },
-      sub: { x: 0, y: 0.2, size: 12, sw: 2.5, depth: 2, fit: 0.76 },
+      sub: { x: 0, y: 0.2, fit: 0.76 },
       /** the soft gold light over the glass: its size (share of the glass), its alpha while leaning (× lean) and on a press */
       flash: { k: 1.1, lean: 0.22, tint: "gold3" },
       /** leaning (the card dragged towards it): the button grows by this */
@@ -162,14 +155,16 @@ export const uiLook = {
     /** padR: the words end well inside the gold rim (owner 2026-12-15: the last letter stood on it; then: at least 12 px
      *  of glass each side of the words). gap is negative: a sticker keeps room for its outline left of its letters */
     h: 58, padL: 10, padR: 34, gap: -5, icon: 22,
-    /** never wider than this (the 390 phone less the grid's half margin each side): a longer line shrinks. Both lines
-     *  are 12 px and never squeezed under 0.9 (owner 2026-12-15): hence the small icon and no tracking */
+    /** never wider than this (the 390 phone less the grid's half margin each side): a longer line shrinks. The two lines'
+     *  middles from the capsule's */
     maxW: 382,
-    l1: { size: 12, sw: 2.6, depth: 2, y: -8.5, track: 0 },
-    l2: { size: 12, sw: 2.6, depth: 2, y: 8.5, track: 0 },
+    l1: { y: -9 },
+    l2: { y: 10 },
     /** the tail: width, height, its colour; it stays this far inside the capsule's round ends; it starts `up` px inside
      *  the capsule's gold rim and lies over it, so it never hangs apart from the plate */
     tail: { w: 22, h: 10, color: "gold6", margin: 30, up: 4 },
+    /** the light variant (`Tip`: one short line, no icon, the same capsule and tail): its height, the room from the words to the capsule's end */
+    tip: { h: 34, padX: 22 },
   },
   /** the one back button (ui/pixi/back.ts): the arrow's size and the finger's hit box */
   back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 } },
@@ -191,9 +186,8 @@ export const uiLook = {
     tailW: 86,
     /** the title's arc: parabola a, b, c; centre x; widest title (px) */
     face: { a: 0.00148, b: -0.527, c: 83, cx: 181, max: 266 },
-    /** the title's letters (owner 2026-12-15: a ribbon's word is big): every ribbon writes at this size, so the rarity
-     *  words are one size; only a longer word shrinks, to the face's width (the red face is 269 of the band's 330) */
-    title: { size: 20, track: 0.6 },
+    // the title's letters are the set's `ribbon` role (design/type-set.ts), the same size on the screen whatever scale the ribbon
+    // is drawn at; only a longer word shrinks, to the face's width (the red face is 269 of the band's 330)
     /** the title's height on the band (share of it: the middle of the red face, measured on rb_band 2026-12-14), how much
      *  of the arc's height and tilt the letters follow (they ride the face, so the ends stay in the middle too) */
     titleY: 0.31, arcY: 0.9, arcRot: 0.45,
