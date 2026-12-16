@@ -79,15 +79,14 @@ export const uiLook = {
     kinds: { turbo: { glass: "tb_glass", style: "btnRed", own: true }, turboNight: { glass: "tb_glass", style: "btnNight", own: true } },
     /** «off» (old .spin.off): the glass at 70 % brightness, no sweep or twinkle, the lamps as embers */
     off: { tint: "dim7", lampK: 0.35 },
-    lamps: 22,
     /** the picture's proportions */
     ratio: { w: 700, h: 261 },
     /** the glass: width and height as shares of the button, top edge share of the height */
     glass: { w: 0.8786, h: 0.6973, top: 0.1456 },
-    /** lamp size as a share of the width; the lit lamp is this much bigger */
-    lampSize: 0.055, onK: 1.6,
-    /** the stadium the lamps run on: radius, left edge, centre line (shares of the width) */
-    ring: { r: 0.154, x0: 0.1864, yc: 0.1857 },
+    /** the thin gold rim around the glass (bt_rim: the glass sits in its hole): its size as a multiple of the glass's */
+    rim: { w: 1.0787, h: 1.2661 },
+    /** a lit lamp of the «choice» frame is this much bigger than its socket */
+    onK: 1.6,
     /** the star: shift left of the middle (share of the width), its (unused) height share, drop and top (shares of the height) */
     star: { dx: 0.09, dxK: 0.2, top: 0.06, drop: 0.2 },
     /** the label fits this share of the width */

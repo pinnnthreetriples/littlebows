@@ -1,5 +1,6 @@
-// The lamp button (old ds/fx.js layerBtn): gold frame, green (or violet) glass, a light band sweeping over the glass,
-// a ring of lamps with a running light, the label in sticker text. Origin at its centre.
+// The game's button (owner's pick 2026-12-16, variant 1: «стекло с тонким золотым кантом», no lamps): a thin gold rim,
+// green (or violet, red) glass, a light band sweeping over the glass, a twinkle, the label in sticker text. Origin at its
+// centre; its box (w, h) is the old lamp frame's, so nothing around it moved.
 // Variant «choice» (the deck's ПРОДАТЬ / ОСТАВИТЬ): its own frame with the lamps in its sockets, a violet or blue glass,
 // a medal with an icon on the left, the word and a line under it; it leans (grows, lights up) while the card is dragged
 // towards it and flashes when its side is chosen.
@@ -15,7 +16,6 @@ import { glow } from "../../fx/textures";
 import { deckLook } from "../../design/parts/deck";
 
 const L = uiLook.lampButton;
-const N = L.lamps;
 const CH = L.choice;
 
 /** the «choice» variant: which glass, the icon on the medal (and its width key), the line under the word */
@@ -72,10 +72,6 @@ export class LampButton extends Container {
       return;
     }
     this.h = (w * L.ratio.h) / L.ratio.w;
-    const fr = new Sprite(tex("bt_frame"));
-    fr.anchor.set(0.5);
-    fr.width = w;
-    fr.height = this.h;
     this.glass = new Sprite(tex("bt_glass"));
     this.glass.anchor.set(0.5);
     this.glass.width = w * L.glass.w;
@@ -84,6 +80,12 @@ export class LampButton extends Container {
     if (opts.violet) this.glass.texture = violetGlass();
     const kind = opts.kind ? L.kinds[opts.kind] : null;
     if (kind) this.glass.texture = tex(kind.glass);
+    // the thin gold rim: the glass sits in its hole
+    const fr = new Sprite(tex("bt_rim"));
+    fr.anchor.set(0.5);
+    fr.width = this.glass.width * L.rim.w;
+    fr.height = this.glass.height * L.rim.h;
+    fr.y = this.glass.y;
     this.band = new Sprite(tex("bt_glass"));
     this.band.anchor.set(0.5);
     this.band.blendMode = "add";
@@ -92,35 +94,6 @@ export class LampButton extends Container {
     this.band.width = this.glass.width;
     this.band.height = this.glass.height;
     this.band.y = this.glass.y;
-    const bs = L.lampSize * w;
-    // lamp ring: a stadium around the glass
-    const R = L.ring.r * w, X0 = L.ring.x0 * w, LL = w - 2 * X0, YC = L.ring.yc * w;
-    const per = 2 * LL + 2 * Math.PI * R;
-    for (let n = 0; n < N; n++) {
-      const s = ((n + 0.5) / N) * per;
-      let x: number, y: number;
-      if (s < LL) [x, y] = [X0 + s, YC - R];
-      else if (s < LL + Math.PI * R) {
-        const a = (s - LL) / R - Math.PI / 2;
-        [x, y] = [X0 + LL + R * Math.cos(a), YC + R * Math.sin(a)];
-      } else if (s < 2 * LL + Math.PI * R) [x, y] = [X0 + LL - (s - LL - Math.PI * R), YC + R];
-      else {
-        const a = (s - 2 * LL - Math.PI * R) / R + Math.PI / 2;
-        [x, y] = [X0 + R * Math.cos(a), YC + R * Math.sin(a)];
-      }
-      const off = new Sprite(tex("bt_off"));
-      off.anchor.set(0.5);
-      off.width = off.height = bs;
-      off.position.set(x - w / 2, y - this.h / 2 + (this.h - 2 * YC) / 2 * 0);
-      off.y = y - this.h / 2;
-      const on = new Sprite(tex("bt_on"));
-      on.anchor.set(0.5);
-      on.width = on.height = bs * L.onK;
-      on.position.copyFrom(off.position);
-      on.blendMode = "add";
-      this.lampsOff.push(off);
-      this.lampsOn.push(on);
-    }
     this.star = new Sprite(tex("bt_star"));
     this.star.anchor.set(0.5);
     this.star.blendMode = "add";
@@ -128,7 +101,7 @@ export class LampButton extends Container {
     this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w * L.fitK, letters: true, hot: true, own: kind?.own } as const;
     this.word = new Sticker({ text, ...this.wordOpts });
     this.word.y = this.glass.y - 1;
-    this.addChild(fr, this.glass, ...this.lampsOff, this.band, ...this.lampsOn, this.star, this.word);
+    this.addChild(fr, this.glass, this.band, this.star, this.word);
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
   }
 

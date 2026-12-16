@@ -27,7 +27,7 @@ for (const d of [raw, out, path.join(root, ".assetpack")]) if (fs.existsSync(d))
   for (const f of fs.readdirSync(d)) fs.renameSync(path.join(d, f), path.join(trash, path.basename(d), f));
 }
 
-const FRAMES = new Set(["bt_frame", "button2", "bt_glass", "gl_pink", "gl_gold", "panel", "rb_band"]);
+const FRAMES = new Set(["bt_rim", "button2", "bt_glass", "gl_pink", "gl_gold", "panel", "rb_band"]);
 let n = 0;
 for (const [name, def] of Object.entries(art)) {
   const base = def.src.replace(/\.(webp|jpg|png)$/, "");
