@@ -173,7 +173,7 @@ export class Label extends Container {
       return this.main.height;
     };
     const h = set(wrap);
-    const w = h < this.main.style.lineHeight * 1.5 ? wrap : narrowest(wrap, (x) => set(x) <= h + 0.5);
+    const w = Math.round(h / this.main.style.lineHeight) < 2 ? wrap : narrowest(wrap, (x) => set(x) <= h + 0.5);
     set(w);
     if (this.under) this.under.style.wordWrapWidth = w;
   }
