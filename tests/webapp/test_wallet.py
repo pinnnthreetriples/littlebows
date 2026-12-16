@@ -122,8 +122,18 @@ async def test_topping_up_opens_a_stars_invoice_for_that_many_stars(
     assert isinstance(invoice, Invoice)
 
 
-@pytest.mark.parametrize("body", [{"stars": 75}, {"stars": 0}, {"stars": "50"}, {}])
-async def test_only_the_packs_can_be_topped_up(
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"stars": 75},
+        {"stars": 0},
+        {"stars": "50"},
+        {},
+        {"stars": 100, "method": "heleket"},
+        {"stars": 100, "method": 1},
+    ],
+)
+async def test_only_the_packs_can_be_topped_up_and_only_by_a_method_of_the_page(
     paying: TestClient, sessionmaker: async_sessionmaker, body: dict
 ) -> None:
     await open_game(sessionmaker)

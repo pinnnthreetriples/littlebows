@@ -471,14 +471,14 @@ export async function buyTries(count: number, method: string): Promise<{ url?: s
   }
   return call<{ url: string }>("/api/tries/buy", { count, method });
 }
-export async function topup(stars: number): Promise<{ url?: string }> {
+export async function topup(stars: number, method: string): Promise<{ url?: string }> {
   if (DEMO) {
     demoRefuse();
     wallet.stars += stars;
     emit();
     return {};
   }
-  return call<{ url: string }>("/api/wallet/topup", { stars });
+  return call<{ url: string }>("/api/wallet/topup", { stars, method });
 }
 
 const AGO: [string, number, number][] = [["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
