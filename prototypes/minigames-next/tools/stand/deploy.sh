@@ -93,6 +93,9 @@ from contextlib import closing
 with closing(sqlite3.connect(sys.argv[1])) as db, db:
     db.execute("INSERT INTO settings (key, value) VALUES ('new_games_enabled', '1') "
                "ON CONFLICT (key) DO UPDATE SET value = '1'")
+    # this stand-only branch also carries the newbie's chests (#199): their switch on
+    db.execute("INSERT INTO settings (key, value) VALUES ('newbie_chests_enabled', '1') "
+               "ON CONFLICT (key) DO UPDATE SET value = '1'")
 PY
 
 since=$(date "+%Y-%m-%d %H:%M:%S")
