@@ -22,6 +22,7 @@ import { deckChoices, last, saveDeckChoice } from "../../services/game";
 import { dev } from "../../services/api";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { pic } from "../../ui/pixi/kit";
+import { hintPlate } from "../../ui/pixi/hintPlate";
 import { Sticker } from "../../ui/pixi/sticker";
 import { slam } from "../../ui/pixi/letters";
 import { drawRig, rigBox } from "../wheel/rigs";
@@ -178,7 +179,8 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     const counter = new Sticker({ text: tk("chest.count", { n: N }), role: "win", fit: L.counter.fit, letters: true, hot: true });
     counter.position.set(X, Y + chestSize * L.counter.dyK + L.counter.dy);
     counter.alpha = 0;
-    const tap = new Sticker({ text: tk("chest.tapToOpen"), role: "head", fit: L.tap.fit });
+    const tap = new Container({ label: "tapHint" });
+    hintPlate(tap, tk("chest.tapToOpen"));
     tap.position.set(X, Y + chestSize * L.tap.dyK + L.tap.dy);
     tap.alpha = 0;
     const glints: Sprite[] = [];

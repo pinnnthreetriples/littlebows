@@ -26,7 +26,7 @@ export const introLook = {
     /** words → button, button → bottom edge */
     gap: 8,
     /** its button (the lamp button's «main» size, the same everywhere) */
-    button: { w: 180 },
+    button: { w: 200 },
     /** the tail pointing at the window: width, height, colour, how far it starts inside the card's rim */
     tail: { w: 22, h: 12, color: "gold6", up: 4, margin: 40 },
     /** the space between the window and the card */

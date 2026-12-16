@@ -4,6 +4,7 @@ import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { palette } from "../../design/tokens";
 import { profileLook } from "../../design/parts/profile";
+import { lineOf } from "../../design/type-set";
 import { uiLook } from "../../design/parts/ui";
 import { D2R } from "../../fx/curves";
 import { label, pic, pressable } from "../../ui/pixi/kit";
@@ -244,7 +245,8 @@ export function emptyState(title: string, text: string, w: number, scale = 1): P
   const tt = new Sticker({ text: title, role: "head", shown: scale, fit: w });
   tt.position.set(w / 2, E.titleY);
   const tx = label(text, "text", { shown: scale, align: "center", wrap: E.wrap });
-  tx.position.set(w / 2, E.textY);
+  // the first line stands at textY, the next ones under it
+  tx.position.set(w / 2, E.textY + (tx.height - lineOf(tx.fontPx)) / 2);
   root.addChild(box, lid, moth, tt, tx);
   return { root, anims };
 }
