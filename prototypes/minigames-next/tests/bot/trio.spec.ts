@@ -83,5 +83,6 @@ for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], [
     }
     await expect.poll(depth).toBe(1);
     await home(page);
-    expect(await plate(page)).toEqual(["СКИДКА −50%", "на покупку видео"]);
+    // the home comes back with its camera keys: the plate shows once that return has played (slow on CI)
+    await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["СКИДКА −50%", "на покупку видео"]);
   });
