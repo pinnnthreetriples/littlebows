@@ -116,7 +116,8 @@ for (const screen of ["topup", "shop"] as const) {
       expect(await visible(page, WORDS.crypto)).toBe(false);
       expect(await cross(page), "the sheet has its cross").not.toBeNull();
       expect(w.count(S.path), "nothing is sent by going back").toBe(0);
-      // the pack picked before the trip is the one asked for after it
+      // the pack picked before the trip is the one asked for after it; the sheet grows back to its height first, its button moving with it
+      await settle(page);
       await tapText(page, PAY);
       // the window's rows come in one after another: tapped once both words stand still
       await expect.poll(() => visible(page, WORDS.crypto), { timeout: 20_000 }).toBe(true);

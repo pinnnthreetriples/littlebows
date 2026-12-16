@@ -33,7 +33,9 @@ test("three steps in order; «ПОНЯТНО» closes it on the home (not the wh
   await waitText(page, /^ПОНЯТНО$/);
   expect((await hook(page))?.step).toBe(3);
   // the step says what is at stake and where a key comes from; no number of stars (owner 2026-12-16: «до 100 за одно вращение» removed)
-  expect(await has(page, /Секретная комната/)).toBe(true);
+  // (the line comes in pieces and breaks by the window's width: read joined)
+  const room = (await texts(page)).filter((t) => !t.off).map((t) => t.text).join(" ").replace(/\s+/g, " ");
+  expect(room).toContain("Секретная комната");
   expect(await has(page, /до 100|за одно вращение/)).toBe(false);
   expect(await has(page, /проданное/)).toBe(true);
   expect(await flag(page)).toBeNull();
