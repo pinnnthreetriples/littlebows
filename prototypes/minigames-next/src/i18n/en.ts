@@ -144,7 +144,7 @@ const en: Messages = {
   "win.costStars": "Spin for {price}\u00A0★ · balance {balance}\u00A0★",
   "win.costKey": "Spin for 1 key · keys: {n}",
   "sheets.starsBtn": "PAY",
-  "sheets.cryptoCap": "WITH CRYPTO ${usd}",
+  "sheets.cryptoCap": "WITH CRYPTO",
   "sheets.youHave": "you have",
   "sheets.almostLeft": "— still short",
   "sheets.shortBy": "— {n}\u00A0★ short",

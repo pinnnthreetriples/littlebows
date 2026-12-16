@@ -7,6 +7,7 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
 import { getOffer, offerLeft } from "../../services/game";
 import { time } from "../../services/i18n";
+import { DigitClock } from "../../ui/pixi/clock";
 import { toast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
@@ -78,7 +79,9 @@ export async function openOffer(): Promise<void> {
 
   // the timer: stopwatch, the countdown, a flickering flame
   const C = O.cap, W = C.watch;
-  const clock = text(time(offerLeft(o)), "gold", C.time.size, { sw: C.time.sw, depth: C.time.depth });
+  // the characters in cells of fixed widths: a second ticking over moves nothing
+  const clock = new DigitClock("gold", { size: C.time.size, sw: C.time.sw, depth: C.time.depth });
+  clock.text = time(offerLeft(o));
   const fl = picH("sw_flame", C.flame);
   const content = W.size + C.gap + C.time.minW + C.gap + fl.width;
   const capW = content + C.h - C.pad * 2;

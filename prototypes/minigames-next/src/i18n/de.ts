@@ -144,7 +144,7 @@ const de: Messages = {
   "win.costStars": "Dreh für {price}\u00A0★ · Guthaben {balance}\u00A0★",
   "win.costKey": "Dreh für 1 Schlüssel · Schlüssel: {n}",
   "sheets.starsBtn": "ZAHLEN",
-  "sheets.cryptoCap": "MIT KRYPTO ${usd}",
+  "sheets.cryptoCap": "MIT KRYPTO",
   "sheets.youHave": "du hast",
   "sheets.almostLeft": "— noch nicht genug",
   "sheets.shortBy": "— es fehlen {n}\u00A0★",

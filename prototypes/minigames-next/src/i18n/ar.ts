@@ -144,7 +144,7 @@ const ar: Messages = {
   "win.costStars": "دورة مقابل {price}\u00A0★ · رصيدك {balance}\u00A0★",
   "win.costKey": "دورة مقابل مفتاح واحد · المفاتيح: {n}",
   "sheets.starsBtn": "ادفع",
-  "sheets.cryptoCap": "بالعملة الرقمية ${usd}",
+  "sheets.cryptoCap": "بالعملة الرقمية",
   "sheets.youHave": "لديك",
   "sheets.almostLeft": "— لا يكفي بعد",
   "sheets.shortBy": "— ينقص {n}\u00A0★",

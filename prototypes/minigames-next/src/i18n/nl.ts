@@ -144,7 +144,7 @@ const nl: Messages = {
   "win.costStars": "Draai voor {price}\u00A0★ · saldo {balance}\u00A0★",
   "win.costKey": "Draai voor 1 sleutel · sleutels: {n}",
   "sheets.starsBtn": "BETAAL",
-  "sheets.cryptoCap": "MET CRYPTO ${usd}",
+  "sheets.cryptoCap": "MET CRYPTO",
   "sheets.youHave": "je hebt",
   "sheets.almostLeft": "— nog niet genoeg",
   "sheets.shortBy": "— {n}\u00A0★ te weinig",

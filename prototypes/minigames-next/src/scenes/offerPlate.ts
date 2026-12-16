@@ -1,8 +1,8 @@
 // THE DISCOUNT PLATE on the home (owner 2026-12-15: «плашка скидка снова поехала и стала кривой»): from the left a tag with
 // «%», then two lines on one left axis — the gold title «СКИДКА −50%» and ONE plain line of what it is for — and at the
-// right the clock in a dark pill (its digits in cells of one width, so the pill never breathes) and the arrow button. The
-// tag, the words' block, the pill and the arrow share one horizontal axis (`mid`); without the line (a discount that is
-// not for the regular videos) the title stands on that axis alone. Values: design/parts/home.ts (offerBar, offerPlate).
+// right the clock in a dark pill (its characters in cells of fixed widths, so the pill never breathes) and the arrow button. The
+// tag, the words' block, the pill and the arrow share one horizontal axis (`mid`); without the line (a scope the server names
+// as something else than the regular videos) the title stands on that axis alone. Values: design/parts/home.ts (offerBar, offerPlate).
 import type { RenderLayer } from "pixi.js";
 import { Container, Graphics } from "pixi.js";
 import { palette } from "../design/tokens";
@@ -10,50 +10,13 @@ import { homeLook as H } from "../design/parts/home";
 import { capsule, Sheen } from "../ui/pixi/frames";
 import { Label, label, pic, pressable } from "../ui/pixi/kit";
 import { measure, Sticker } from "../ui/pixi/sticker";
+import { DigitClock } from "../ui/pixi/clock";
 import { shine } from "../ui/pixi/letters";
 import { t as tr } from "../services/i18n";
 import type { Offer } from "../services/game";
 import { openOffer } from "../screens/sheets";
 
 const OB = H.offerBar, OP = H.offerPlate;
-
-/** «23:59:36» with every digit in a cell as wide as the widest digit and the colons in narrower ones */
-class Clock extends Container {
-  private cells: Sticker[] = [];
-  private dw: number;
-  private cw: number;
-  private value = "";
-  constructor() {
-    super({ label: "clock" });
-    this.dw = Math.max(...[..."0123456789"].map((d) => measure(d, OP.time.size, 0))) + OP.cell.pad;
-    this.cw = measure(":", OP.time.size, 0) + OP.cell.pad;
-  }
-  /** the width of the cells in all (8 characters: two colons and six digits) */
-  get span(): number {
-    return [...(this.value || "00:00:00")].reduce((w, ch) => w + (ch === ":" ? this.cw : this.dw), 0);
-  }
-  set text(v: string) {
-    if (v === this.value) return;
-    const was = [...this.value], now = [...v];
-    this.value = v;
-    while (this.cells.length < now.length) {
-      const c = new Sticker({ text: now[this.cells.length], style: "gold", tone: { ...OP.time } });
-      this.cells.push(c);
-      this.addChild(c);
-    }
-    while (this.cells.length > now.length) this.cells.pop()!.destroy({ children: true });
-    let x = -this.span / 2;
-    now.forEach((ch, i) => {
-      const w = ch === ":" ? this.cw : this.dw;
-      if (ch !== was[i]) this.cells[i].text = ch;
-      this.cells[i].position.set(x + w / 2, 0);
-      x += w;
-    });
-  }
-  get text(): string {
-    return this.value;
-  }
-}
 
 export class OfferPlate extends Container {
   private cap = capsule(OB.w, OB.h);
@@ -64,7 +27,7 @@ export class OfferPlate extends Container {
   private subText = "";
   private subSize = 0;
   private pill = new Graphics();
-  private clock = new Clock();
+  private clock = new DigitClock("gold", { ...OP.time });
   private watch = new Container({ label: "watch" });
   private chev = new Container({ label: "chev" });
   private watchBtn;
@@ -160,8 +123,9 @@ export class OfferPlate extends Container {
     this.pill.clear().roundRect(pr - pw, mid - P.h / 2, pw, P.h, P.h / 2).fill({ color: palette[P.fill], alpha: P.alpha }).stroke({ color: palette[P.stroke], width: P.strokeW });
     const room = (this.watch.visible ? this.watch.x - OP.watch.size / 2 : pr - pw) - OP.textGap - OP.textX;
     this.title.setFit(room);
-    // the line of what it is for only for the regular videos; without it the title is alone on the axis
-    const has = this.shown?.scope === "video";
+    // the line of what it is for is always there (the discount is for one purchase of regular videos: the server's rule, and
+    // the player must read it); only a scope the server names as another thing leaves the title alone on the axis
+    const has = !!this.shown && (this.shown.scope === null || this.shown.scope === "video");
     if (has) this.setSub(tr("home.offerSub"), room);
     if (this.sub) this.sub.visible = has;
     this.title.position.set(OP.textX, has ? OP.titleY : mid);

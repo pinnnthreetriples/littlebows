@@ -144,7 +144,7 @@ const fr: Messages = {
   "win.costStars": "Tour pour {price}\u00A0★ · solde {balance}\u00A0★",
   "win.costKey": "Tour pour 1 clé · clés\u00A0: {n}",
   "sheets.starsBtn": "PAYER",
-  "sheets.cryptoCap": "EN CRYPTO ${usd}",
+  "sheets.cryptoCap": "EN CRYPTO",
   "sheets.youHave": "tu as",
   "sheets.almostLeft": "— pas encore assez",
   "sheets.shortBy": "— il manque {n}\u00A0★",

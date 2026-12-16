@@ -144,7 +144,7 @@ const uk: Messages = {
   "win.costStars": "Оберт за {price}\u00A0★ · на\u00A0рахунку {balance}\u00A0★",
   "win.costKey": "Оберт за 1 ключ · ключів: {n}",
   "sheets.starsBtn": "ОПЛАТИТИ",
-  "sheets.cryptoCap": "КРИПТОЮ\u00A0— ${usd}",
+  "sheets.cryptoCap": "КРИПТОЮ",
   "sheets.youHave": "у\u00A0тебе",
   "sheets.almostLeft": "— ще не\u00A0вистачає",
   "sheets.shortBy": "— бракує {n}\u00A0★",

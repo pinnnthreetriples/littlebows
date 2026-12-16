@@ -53,8 +53,6 @@ export const homeLook = {
     pill: { h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
     watch: { size: 27, over: 4 },
     time: { size: 12, sw: 2.2, depth: 1.5 },
-    /** the clock's cells: a digit's, a colon's — the widest digit's width and this much more */
-    cell: { pad: 1 },
   },
   games: {
     bob: 1.5,

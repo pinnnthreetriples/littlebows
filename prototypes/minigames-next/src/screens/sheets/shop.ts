@@ -1,5 +1,5 @@
 // «ПОПЫТКИ» (old shell/v3.html #shop + buy.js + home/sheets.css): a ribbon, the note, three packs of tickets with their
-// prices, the big green «N ЗВЁЗД» lamp button and the «CRYPTOBOT · $x» capsule. What is bought and how it is paid is the
+// prices, the big green «N ЗВЁЗД» lamp button and the «WITH CRYPTO» capsule (no sum: the Mini App shows stars only). What is bought and how it is paid is the
 // first sheets' logic: POST /api/tries/buy, a Telegram invoice (stars), CryptoBot out of sight.
 import gsap from "gsap";
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
@@ -100,7 +100,6 @@ class PackCard extends Container {
   }
 }
 
-const usd = (c: number): string => (c / 100).toFixed(2).replace(/\.00$/, "");
 
 export async function openShop(): Promise<void> {
   const list: Pack[] = packs();
@@ -132,7 +131,6 @@ export async function openShop(): Promise<void> {
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
   let cta: TaggedLamp | null = null;
   let cap: Container | null = null;
-  let capWord: ReturnType<typeof text> | null = null;
   let running = false;
   const run = async (method: "stars" | "cryptobot"): Promise<void> => {
     if (running) return;
@@ -182,9 +180,9 @@ export async function openShop(): Promise<void> {
     const C = SH.crypto;
     cap = new Container({ label: "payCrypto" });
     const frame = capsule(C.w, C.h);
-    capWord = text(tk("sheets.cryptoCap", { usd: usd(list[pick].cents) }), "btnViolet", C.size, { fit: C.fit });
-    capWord.position.set(C.w / 2, C.h / 2);
-    cap.addChild(frame, capWord);
+    const word = text(tk("sheets.cryptoCap"), "btnViolet", C.size, { fit: C.fit });
+    word.position.set(C.w / 2, C.h / 2);
+    cap.addChild(frame, word);
     cap.pivot.set(C.w / 2, C.h / 2);
     cap.position.set(cx, y + C.h / 2);
     pressable(cap, () => void run("cryptobot"), { scale: C.press, hit: { x: 0, y: 0, w: C.w, h: C.h } });
@@ -204,7 +202,6 @@ export async function openShop(): Promise<void> {
     pick = i;
     cards.forEach((c, j) => c.choose(j === i, true));
     if (cta) cta.tag.set(num(list[i].stars));
-    if (capWord) capWord.text = tk("sheets.cryptoCap", { usd: usd(list[i].cents) });
   }
   cards.forEach((c, j) => c.choose(j === pick, false));
   s.tick((t) => {

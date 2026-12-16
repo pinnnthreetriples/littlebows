@@ -118,7 +118,8 @@ export const winLook = {
       done: { flash: 0.1, flashOut: time.long1 },
       /** the lines wait for the count: at + count + tail - drop */
       wait: { tail: 0.12, drop: 0.5 },
-      shine: { delay: 0.9, rest: 1.3, each: 0.06, lift: 6, at: 0.6 },
+      /** the glint lifts each letter by `lift` px: at 6 px a long word read as capital + small letters (owner 2026-12-16), so 2.5 */
+      shine: { delay: 0.9, rest: 1.3, each: 0.06, lift: 2.5, at: 0.6 },
     },
     lines: {
       at: 0.62,
@@ -162,8 +163,6 @@ export const winLook = {
       sw: { w: 34, h: 44, dy: -2, pivotY: 0.7, caseX: 0, btn: { x: 10, w: 14 }, hand: { x: 14.4, bottom: 13.2, w: 5.2, ay: 0.82 }, flame: { x: 21, y: 15, w: 17, ay: 0.9 } },
       gap: 12, digitsGap: 8, color: "white",
       tone: { size: 20, sw: 3, depth: 2 },
-      /** a cell is the widest digit + this wide; a colon is this share of it */
-      cellPad: 1, colonK: 0.5,
       /** the countdown starts here (seconds) */
       start: 86399,
     },
@@ -179,9 +178,9 @@ export const winLook = {
     question: { color: "violet2", track: 1 },
     /** the quantity chips: values, the picked one, size, pitch, label tone, how the picked one stands out */
     chip: { values: [1, 3, 5, 10], pick: 3, w: 80, h: 46, pitch: 90, tone: { size: 23 }, restAlpha: 0.82, up: { scale: 1.1, y: -2 }, move: { duration: time.medium4, ease: ease.popStrong }, glow: { w: 120, h: 70, alpha: 0.7, tint: "gold5" } },
-    /** prices: cents per video, the struck one (tone, shrink, aside share), the new one, gaps, the strike line */
+    /** prices in stars (the shop's, as the pay button's tag): the star beside a price (size, gap), the struck one (tone, shrink, aside share), the new one, gaps, the strike line */
     price: {
-      unitCents: 399, gap: 4, marginR: 6, shrink: 0.84, aside: 0.16, strikeY: -1, strikeOver: 3, strikeH: 2,
+      star: 22, starGap: 6, gap: 4, marginR: 6, shrink: 0.84, aside: 0.16, strikeY: -1, strikeOver: 3, strikeH: 2,
       oldTone: { size: 25, fill: ["white", "violet1", "violet3"], stroke: "violet14", under: "ink5" },
       newTone: { size: 27 },
       strike: { from: "red3", mid: "red7", to: "red8", midAt: 0.4, outline: "ink2", outlineAlpha: 0.85, glow: "red7", glowAlpha: 0.7, glowBlur: 6 },

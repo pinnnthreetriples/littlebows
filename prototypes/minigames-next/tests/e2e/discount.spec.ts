@@ -11,8 +11,21 @@
 //     ?disc=0 none, ?disct=N seconds left); one- and three-digit percents fit without squeezing under 0.8; a discount
 //     won on the wheel shows at once if it is the bigger one; the plate goes when the time runs out.
 import { test, expect, type Page } from "./fast";
-import { open, probe, SIZES, texts, type TextReport } from "./helpers";
+import { HASH, QUERY, installTelegram, mockServer, stateBody } from "../bot/tg";
+import { open, probe, settle, SIZES, texts, type TextReport } from "./helpers";
 import { grid } from "../../src/design/tokens";
+import ar from "../../src/i18n/ar";
+import de from "../../src/i18n/de";
+import en from "../../src/i18n/en";
+import es from "../../src/i18n/es";
+import fr from "../../src/i18n/fr";
+import it from "../../src/i18n/it";
+import nl from "../../src/i18n/nl";
+import pl from "../../src/i18n/pl";
+import pt from "../../src/i18n/pt";
+import { ru } from "../../src/i18n/ru";
+import tr from "../../src/i18n/tr";
+import uk from "../../src/i18n/uk";
 import { homeLook } from "../../src/design/parts/home";
 
 const OP = homeLook.offerPlate;
@@ -77,6 +90,71 @@ for (const [w, h] of SIZES)
     await page.waitForTimeout(400);
     expect(Math.abs((await rects(page)).plateParts!.pill!.w - before), "the pill breathes").toBeLessThanOrEqual(0.5);
     expect(errors, "page errors").toEqual([]);
+  });
+
+// The line «на покупку видео» (home.offerSub) is the honesty of the plate (the discount is for one purchase of the regular
+// videos): on every window size, with the winners ticker and without it, and whatever the server said of
+// the scope, it is on the plate, at least 12 px and never squeezed; the second test is the same line in all twelve languages.
+const SERVED_FEED = [
+  { who: "Зи***", kind: "videos", n: 3 }, { who: "Кр***", kind: "discount", n: 20 }, { who: "", kind: "tries", n: 2 },
+  { who: "Бо***", kind: "keys", n: 1 }, { who: "Ля***", kind: "stars", n: 50 }, { who: "Ни***", kind: "videos", n: 10 },
+];
+const OFFER = { percent: 20, left: 5000, scope: "video", won: true, options: [], tip: null, videos_url: "" };
+const { scope: _scope, ...BARE } = OFFER;
+const WAYS: [string, Record<string, unknown> | null, Record<string, unknown> | null][] = [
+  ["demo, with the ticker", null, null],
+  ["served, with the ticker", OFFER, { wins_feed: SERVED_FEED }],
+  ["served, no ticker", OFFER, {}],
+  ["served, no scope, no ticker", BARE, {}],
+  ["served, no scope, with the ticker", BARE, { wins_feed: SERVED_FEED }],
+];
+for (const [w, h] of SIZES)
+  for (const [name, offer, extra] of WAYS)
+    test(`the plate's line «на покупку видео» ${w}x${h} ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      let errors: string[] = [];
+      if (!offer) errors = await open(page, "q=low&disc=20&disct=5000");
+      else {
+        page.on("pageerror", (e) => errors.push(String(e)));
+        await installTelegram(page);
+        await mockServer(page, { ...stateBody({ offer }), ...extra } as ReturnType<typeof stateBody>);
+        await page.goto(`index.html${QUERY}${HASH}`);
+        await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60_000 });
+        await settle(page);
+      }
+      const t = await texts(page);
+      expect(find(t, /^СКИДКА −20%$/), "the plate's title").toBeTruthy();
+      const line = find(t, /^на покупку видео$/);
+      expect(line, "the line of what the discount is for").toBeTruthy();
+      expect(line!.px, "the line's size on the screen").toBeGreaterThanOrEqual(12);
+      expect(line!.squeeze, "the line squeezed").toBe(1);
+      expect(errors, "page errors").toEqual([]);
+    });
+
+const SUBS: Record<string, string> = Object.fromEntries(Object.entries({ ru, en, de, es, fr, it, nl, pl, pt, tr, uk, ar }).map(([l, m]) => [l, (m as Record<string, string>)["home.offerSub"]]));
+for (const [w, h] of [[320, 480], [390, 844]] as const)
+  for (const [lang, sub] of Object.entries(SUBS))
+    test(`the plate's line is there in ${lang} ${w}x${h}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      expect(await open(page, `q=low&disc=20&lang=${lang}`)).toEqual([]);
+      const flat = (x: string) => x.replace(/\u00A0/g, " ");
+      const line = (await texts(page)).find((x) => flat(x.text) === flat(sub) && !x.off);
+      expect(line, `«${sub}» on the plate`).toBeTruthy();
+      expect(line!.px, "the line's size on the screen").toBeGreaterThanOrEqual(12);
+    });
+
+// Prices in the Mini App are in stars (owner 2026-12-16): the window of a won discount shows the shop's price of the picked
+// count (the demo's 80 ★ a video, 3 picked) struck out and with the discount taken off, and no dollar sign anywhere.
+for (const [w, h] of [[320, 480], [390, 844]] as const)
+  test(`the discount window's prices are in stars ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    expect(await open(page, "q=low&show=2&to=2")).toEqual([]);
+    await expect.poll(async () => !!find(await texts(page), /^КУПИТЬ$/), { timeout: 30_000 }).toBe(true);
+    await page.waitForTimeout(3500);
+    const t = (await texts(page)).filter((x) => !x.off);
+    expect(find(t, /^240$/), "the old price, 3 × 80").toBeTruthy();
+    expect(find(t, /^192$/), "the new price, 20 % off").toBeTruthy();
+    expect(t.filter((x) => /[$€£]|USD/.test(x.text)).map((x) => x.text), "no currency but stars").toEqual([]);
   });
 
 const find = (t: TextReport[], re: RegExp) => t.find((x) => re.test(x.text) && !x.off);

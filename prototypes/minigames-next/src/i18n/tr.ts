@@ -144,7 +144,7 @@ const tr: Messages = {
   "win.costStars": "{price}\u00A0★ ile çevir · bakiye {balance}\u00A0★",
   "win.costKey": "1 anahtarla çevir · anahtar: {n}",
   "sheets.starsBtn": "ÖDE",
-  "sheets.cryptoCap": "KRİPTO İLE ${usd}",
+  "sheets.cryptoCap": "KRİPTO İLE",
   "sheets.youHave": "sende",
   "sheets.almostLeft": "— henüz yetmiyor",
   "sheets.shortBy": "— {n}\u00A0★ eksik",

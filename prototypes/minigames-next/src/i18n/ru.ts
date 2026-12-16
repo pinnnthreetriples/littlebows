@@ -144,7 +144,7 @@ export const ru = {
   "win.costStars": "Вращение за\u00A0{price}\u00A0★ · на\u00A0счёте {balance}\u00A0★",
   "win.costKey": "Вращение за\u00A01 ключ · ключей: {n}",
   "sheets.starsBtn": "ОПЛАТИТЬ",
-  "sheets.cryptoCap": "КРИПТОЙ\u00A0— ${usd}",
+  "sheets.cryptoCap": "КРИПТОЙ",
   "sheets.youHave": "у\u00A0тебя",
   "sheets.almostLeft": "— ещё не\u00A0хватает",
   "sheets.shortBy": "— не\u00A0хватает {n}\u00A0★",

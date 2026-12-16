@@ -1,5 +1,5 @@
 // The home's discount plate in the bot build: it shows the player's own discount from /api/state (its percent, its
-// time, «на покупку видео» only for regular videos, one line under the title), none without one, and the one a play won once the player is home.
+// time, «на покупку видео» always, one line under the title), none without one, and the one a play won once the player is home.
 import { test, expect, type Page } from "@playwright/test";
 import { home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, texts, watch } from "./tg";
 
@@ -24,7 +24,7 @@ test("the plate shows the server's discount: -25 % on one purchase of regular vi
   expect(cells, "the plate's clock near 01:02:05").toMatch(/01:0\d:\d\d/);
 });
 
-test("no discount, no plate; a discount without a scope says nothing of what it is for", async ({ page }) => {
+test("no discount, no plate; a discount without a scope still says what it is for (always, on every screen)", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
@@ -34,7 +34,7 @@ test("no discount, no plate; a discount without a scope says nothing of what it 
   await page.route("**/api/state", (r) => json(r, stateBody({ offer: bare })));
   await page.reload();
   await home(page);
-  expect(await plate(page)).toEqual(["СКИДКА −10%"]);
+  expect(await plate(page)).toEqual(["СКИДКА −10%", SUB]);
 });
 
 test("a discount won on the wheel shows on the plate once the player is back home", async ({ page }) => {

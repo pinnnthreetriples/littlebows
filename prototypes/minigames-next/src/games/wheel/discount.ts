@@ -10,14 +10,14 @@ import { atlasPiece } from "../../ui/pixi/atlas";
 import { capsule, jelly } from "../../ui/pixi/frames";
 import { label, legibleSize, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
-import { Sticker, measure } from "../../ui/pixi/sticker";
-import { sticker as STYLES } from "../../design/catalog";
-import { t as tr, time as hms } from "../../services/i18n";
+import { clockCells } from "../../ui/pixi/clock";
+import { Sticker } from "../../ui/pixi/sticker";
+import { getOffer } from "../../services/game";
+import { num, t as tr, time as hms } from "../../services/i18n";
 
 const D = winLook.discount;
 const CX: number = winLook.layout.cx;
 const clock = hms;
-const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
 interface Cell { box: Container; w: number; ch: string; cur: Sticker | null }
 interface Chip { n: number; holder: Container; rest: Container; on: Container; lv: Sticker; lg: Sticker; glow: Sprite }
@@ -65,10 +65,16 @@ export class DiscountRows {
   private tot = new Container({ label: "prices" });
   private oldBox = new Container({ label: "oldPrice" });
   private oldS!: Sticker;
+  private oldStar!: Sprite;
   private newS!: Sticker;
+  private newBox = new Container({ label: "newPrice" });
+  private newStar!: Sprite;
+  /** the shop's price of one video in stars (0: the server stated none: there is no price row, never dollars) */
+  private unit = getOffer()?.unit ?? 0;
   private strike!: Sprite;
   private priceTl: gsap.core.Timeline | null = null;
   private cellW = 0;
+  private colonW = 0;
   /** the window's flash, lit when the new price lands */
   onLand: () => void = () => {};
   private alive = true;
@@ -105,10 +111,11 @@ export class DiscountRows {
     w.pivot.set(SW.w / 2, SW.h * SW.pivotY);
     const text = label(tr("win.burnsIn"), "body", T.color, { size: legibleSize(TY.body.size, this.stage) });
     // digit cells: as wide as the widest digit
-    const S = { ...STYLES.price, ...T.tone };
-    this.cellW = Math.max(...[..."0123456789"].map((d) => measure(d, S.size, S.track))) + T.cellPad;
+    const cells = clockCells("price", T.tone);
+    this.cellW = cells.digit;
+    this.colonW = cells.colon;
     const chars = [...clock(this.left)];
-    const digitsW = chars.reduce((a, ch) => a + (ch === ":" ? this.cellW * T.colonK : this.cellW), 0);
+    const digitsW = chars.reduce((a, ch) => a + (ch === ":" ? this.colonW : this.cellW), 0);
     const total = SW.w + T.gap + text.width + T.gap + T.digitsGap - T.gap + digitsW;
     let x = -total / 2;
     w.position.set(x + SW.w / 2, SW.dy + SW.h * SW.pivotY - SW.h / 2);
@@ -117,7 +124,7 @@ export class DiscountRows {
     x += text.width + T.digitsGap;
     row.addChild(w, text);
     for (const ch of chars) {
-      const cw = ch === ":" ? this.cellW * T.colonK : this.cellW;
+      const cw = ch === ":" ? this.colonW : this.cellW;
       const box = new Container({ label: "cell" });
       box.x = x + cw / 2;
       row.addChild(box);
@@ -208,24 +215,30 @@ export class DiscountRows {
     this.priceSeq(live);
   }
 
-  // ------------------------------------------------------------------ $11.97 → $9.58
+  // ------------------------------------------------------------------ 400 ★ → 320 ★
   private buildPrices(): void {
     this.tot.position.set(CX, D.y.price);
     this.oldS = new Sticker({ text: " ", style: "price", tone: { ...D.price.oldTone, fill: [...D.price.oldTone.fill] }, letters: true, hot: true });
     this.newS = new Sticker({ text: " ", style: "price", tone: D.price.newTone, letters: true, hot: true });
-    this.oldBox.addChild(this.oldS);
-    this.tot.addChild(this.oldBox, this.newS);
-    this.later.push(this.tot);
+    this.oldStar = pic("rb_star", D.price.star);
+    this.newStar = pic("rb_star", D.price.star);
+    this.oldBox.addChild(this.oldS, this.oldStar);
+    this.newBox.addChild(this.newS, this.newStar);
+    this.tot.addChild(this.oldBox, this.newBox);
+    if (this.unit > 0) this.later.push(this.tot);
   }
 
   private priceSeq(live: 0 | 1): void {
     const P = D.price, n = this.pick;
+    if (this.unit <= 0) return;
     this.priceTl?.kill();
     this.strike?.destroy();
     this.oldBox.scale.set(winLook.rest.x, winLook.rest.y);
-    this.oldS.text = money(P.unitCents * n);
-    this.newS.text = money(P.unitCents * (1 - this.pct / 100) * n);
-    const wo = this.oldS.textWidth;
+    // the server's rule for a discount: the total less its percent, the cut rounded down (services/payables.py take_off)
+    const total = this.unit * n;
+    this.oldS.text = num(total);
+    this.newS.text = num(total - Math.floor((total * this.pct) / 100));
+    const wo = this.oldW();
     // the struck line: red gradient, a dark outline and a soft red glow
     const sw = wo + 2 * P.strikeOver, sh = P.strikeH;
     const pad = P.strike.glowBlur;
@@ -245,8 +258,9 @@ export class DiscountRows {
     this.strike.anchor.set(0, 0.5);
     this.strike.position.set(-wo - P.strikeOver - pad, P.strikeY);
     this.oldBox.addChild(this.strike);
-    this.oldS.x = -wo / 2;
-    this.newS.visible = false;
+    this.oldS.x = -wo + this.oldS.textWidth / 2;
+    this.oldStar.position.set(-P.star / 2, 0);
+    this.newBox.visible = false;
     this.oldBox.x = wo / 2;
     this.oldS.parts.forEach((p) => (p.alpha = 0));
     this.strike.scale.x = 0;
@@ -256,23 +270,26 @@ export class DiscountRows {
 
   /** the price scene: the old price stamps in, a red line strikes it out, it steps aside and the new price lands */
   playPrice(): void {
+    if (this.unit <= 0) return;
     const P = D.price;
-    const wo = this.oldS.textWidth, wn = this.newS.textWidth;
+    const wo = this.oldW(), wn = this.newW();
     const total = P.shrink * wo + P.marginR + P.gap + wn;
     const finalRight = -total / 2 + P.shrink * wo;
-    this.newS.x = finalRight + P.marginR + P.gap + wn / 2;
+    this.newBox.x = finalRight + P.marginR + P.gap + wn / 2;
+    this.newS.x = -wn / 2 + this.newS.textWidth / 2;
+    this.newStar.position.set(wn / 2 - P.star / 2, 0);
     const tl = gsap.timeline();
     this.priceTl = tl;
     this.oldBox.x = wo / 2;
     this.oldS.parts.forEach((p) => (p.alpha = 0));
     this.strike.scale.x = 0;
-    this.newS.visible = false;
+    this.newBox.visible = false;
     tl.add(stamp(this.oldS, P.stamp), 0);
     tl.fromTo(this.strike.scale, { x: 0 }, { ...winLook.rest, duration: P.line.duration, ease: P.line.ease }, P.line.at);
     tl.fromTo(this.oldBox.scale, { ...winLook.rest }, { x: P.hop.scale, y: P.hop.scale, duration: P.hop.duration, yoyo: true, repeat: 1 }, P.hop.at);
     tl.call(() => {
       if (!this.alive) return;
-      this.newS.visible = true;
+      this.newBox.visible = true;
       gsap.fromTo(this.oldBox, { x: wo / 2 }, { x: finalRight, ...P.land.move });
       gsap.to(this.oldBox.scale, { x: P.shrink, y: P.shrink, ...P.land.move });
       slam(this.newS);
@@ -281,6 +298,10 @@ export class DiscountRows {
     }, [], P.land.at);
     this.loops.push(tl);
   }
+
+  /** a price's width: its figures, a gap and the star */
+  private oldW = (): number => this.oldS.textWidth + D.price.starGap + D.price.star;
+  private newW = (): number => this.newS.textWidth + D.price.starGap + D.price.star;
 
   /** the window plays the price scene on its cue; until then the old price waits hidden */
   cue(): void {
