@@ -110,7 +110,7 @@ export class Deck {
     this.scenery = new Scenery(this.geo.cx, this.geo.foc, this.geo.s, this.nest.frame.y - L.nest.pad.gap);
     this.nest.alpha = 0;
     this.pui.addChild(this.nest);
-    probeHook("deck", () => ({ left: this.order.length, sold: this.chosen.s, kept: this.chosen.g, keys: this.nest.count, flying: this.flying, nest: this.nest.frame, buttons: this.choice ? { s: rectOf(this.choice.s), g: rectOf(this.choice.g) } : null }));
+    probeHook("deck", () => ({ left: this.order.length, sold: this.chosen.s, kept: this.chosen.g, keys: this.nest.count, flying: this.flying, busy: this.busy, nest: this.nest.frame, buttons: this.choice ? { s: rectOf(this.choice.s), g: rectOf(this.choice.g) } : null }));
     this.pui.once("destroyed", () => probeHook("deck", null));
   }
 

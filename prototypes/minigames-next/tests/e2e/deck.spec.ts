@@ -15,8 +15,12 @@ async function toDeck(page: Page, q = "high"): Promise<void> {
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   // the chest falls, opens by itself when nobody taps, and deals; the deck takes the finger once the buttons are up
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*\d+$/.test(t.text)), null, { timeout: 30_000 });
+  await buttonsUp(page);
   await page.waitForTimeout(1500);
 }
+/** the deck takes the finger once its buttons are in (on a busy machine later than a fixed wait) */
+const buttonsUp = (page: Page) =>
+  expect.poll(() => page.evaluate(() => !!(window as unknown as { __probe: { hook(n: string): { buttons: unknown } | undefined } }).__probe.hook("deck")?.buttons), { timeout: 30_000 }).toBe(true);
 const counter = async (page: Page) => (await texts(page)).map((t) => t.text.replace(/\s+/g, " ")).find((t) => /^\d+ \/ \d+$/.test(t)) ?? "";
 /** how many cards were sold ("s") or kept ("g") — the deck reports it to the checks */
 const pile = (page: Page, side: "s" | "g") =>
@@ -24,6 +28,9 @@ const pile = (page: Page, side: "s" | "g") =>
     const d = (window as unknown as { __probe: { hook(n: string): { sold: number; kept: number } | undefined } }).__probe.hook("deck");
     return d ? (side === "s" ? d.sold : d.kept) : -1;
   }, side);
+/** the next card has come up and can be taken (on a busy machine later than a fixed wait) */
+const cardUp = (page: Page) =>
+  expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { busy: boolean } | undefined } }).__probe.hook("deck")?.busy), { timeout: 10_000 }).toBe(false);
 async function drag(page: Page, dx: number, ms: number, steps = 12): Promise<void> {
   await page.mouse.move(CARD.x, CARD.y);
   await page.mouse.down();
@@ -45,6 +52,7 @@ test("swipe left sells, swipe right keeps, a short drag springs back", async ({ 
   await page.waitForTimeout(1600);
   expect(await counter(page)).toBe("2 / 5");
   expect(await pile(page, "s")).toBe(1);
+  await cardUp(page);
   await drag(page, 150, 500);
   await page.waitForTimeout(1800);
   expect(await counter(page)).toBe("3 / 5");
@@ -114,9 +122,11 @@ test("a reload in the middle of the deck keeps the decided cards counted", async
   await page.evaluate(() => localStorage.clear());
   await open(page, "q=high&keys=0&held=5");
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*5$/.test(t.text)), null, { timeout: 40_000 });
+  await buttonsUp(page);
   await page.waitForTimeout(1500);
   await drag(page, -150, 300);
   await page.waitForTimeout(1600);
+  await cardUp(page);
   await drag(page, 150, 300);
   await page.waitForTimeout(400);
   expect(await counter(page)).toBe("3 / 5");
@@ -125,6 +135,7 @@ test("a reload in the middle of the deck keeps the decided cards counted", async
   expect(JSON.parse(saved ?? "{}")).toEqual({ "1": "s", "2": "g" });
   await page.reload();
   await page.waitForFunction(() => (window as unknown as { __probe?: { texts(): { text: string }[] } }).__probe?.texts().some((t) => /^3\s*\/\s*5$/.test(t.text)), null, { timeout: 40_000 });
+  await buttonsUp(page);
   expect([await pile(page, "s"), await pile(page, "g")]).toEqual([1, 1]);
   for (let i = 0; i < 3; i++) {
     await page.waitForTimeout(900);
@@ -197,7 +208,7 @@ async function deckAt(page: Page, w: number, h: number, n: number, extra = "secr
   await tap(page, new RegExp(`^(${openWords.join("|")})$`));
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^\p{Nd}+\s*\/\s*\p{Nd}+$/u.test(t.text)), null, { timeout: 30_000 });
   // the buttons and the nest come in after the last card has landed (on a slow machine later than a fixed wait)
-  await expect.poll(async () => !!(await hook<DeckHook>(page, "deck"))?.buttons, { timeout: 30_000 }).toBe(true);
+  await buttonsUp(page);
   await page.waitForTimeout(2500);
 }
 

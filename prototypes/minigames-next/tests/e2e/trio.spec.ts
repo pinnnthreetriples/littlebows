@@ -16,6 +16,8 @@ const hook = (page: Page) => page.evaluate(() => (window as unknown as { __probe
 async function toTrio(page: Page, query = ""): Promise<string[]> {
   const errors = await open(page, `q=high&trio=1${query}`);
   await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
+  // the buttons come in last, with the price on the green one (on a busy machine later than a fixed wait)
+  await expect.poll(async () => (await texts(page)).some((t) => !t.off && /^\p{Nd}+\s*★$/u.test(t.text.trim())), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(2500);
   await settle(page);
   return errors;
