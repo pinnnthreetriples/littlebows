@@ -284,7 +284,7 @@ class Home implements Scene {
     this.more.setStars(DEMO ? null : getWallet().stars);
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow);
-    // the back arrow stays over the win windows (old .bk over the window's dark): there Back closes the window
+    // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
     this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
     this.turboTop.addChild(this.turbo.meter);
     this.turboTop.eventMode = "none";
@@ -1375,7 +1375,10 @@ class Home implements Scene {
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
       setTeleScene("spin");
-      gsap.to(this.hud, { alpha: 0, ...playLook.hud });
+      // the wallet and the arrow step aside while the wheel turns and over the win window (owner 2026-12-16: «убери когда
+      // идёт прокрутка»); the window has its own cross, and Telegram's Back still closes it
+      gsap.to([this.hud, this.gameBack], { alpha: 0, ...playLook.hud });
+      this.gameBack.eventMode = "none";
       const gs = this.stageFit.s;
       this.root.eventMode = "static";
       this.root.hitArea = new Rectangle(0, 0, this.L.width, this.L.height);
@@ -1407,7 +1410,8 @@ class Home implements Scene {
       // the server may have spun and only the answer was lost: the numbers are read again, and a deck it holds opens
       if (e instanceof ApiError && e.code !== "busy") void this.afterFail();
     } finally {
-      gsap.to(this.hud, { alpha: 1, ...playLook.hud });
+      gsap.to([this.hud, this.gameBack], { alpha: 1, ...playLook.hud });
+      this.gameBack.eventMode = "static";
       this.busy = false;
       this.spinCtl = null;
       this.root.eventMode = "passive";
