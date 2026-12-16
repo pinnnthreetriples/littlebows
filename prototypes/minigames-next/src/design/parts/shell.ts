@@ -102,5 +102,7 @@ export const shellLook = {
     /** its place: this far over the bottom's safe area; next to a box it avoids, this gap; above one only when it keeps
      *  this far from the top */
     bottom: 96, gap: 12, minTop: 56,
+    /** "top": this far under the top's safe area (over a sheet rising from the bottom) */
+    top: 96,
   },
 } as const;

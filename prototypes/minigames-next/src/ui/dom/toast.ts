@@ -1,6 +1,7 @@
 // A short message (DOM: real text, any script, read by screen readers). One at a time. It lives `shellLook.toast.life`
 // seconds by the wall clock (CSS transitions and a timer, not GSAP: a slow page whose frames GSAP stretches kept it
-// over the tiles for more than 10 s). At the bottom; `avoid` (screen px, e.g. the tapped tile) moves it off that box.
+// over the tiles for more than 10 s). At the bottom; `avoid` (screen px, e.g. the tapped tile) moves it off that box;
+// "top": at the top instead, for a message that comes with a sheet rising from the bottom (it would cover its button).
 import { shellLook } from "../../design/parts/shell";
 import { cssEase } from "../../design/css";
 import { time } from "../../design/tokens";
@@ -11,7 +12,7 @@ let hide = 0;
 let gone = 0;
 const MOVE = `opacity ${time.medium2}s ${cssEase.out},transform ${time.medium2}s ${cssEase.out}`;
 
-export function toast(text: string, avoid?: { y: number; height: number }): void {
+export function toast(text: string, avoid?: { y: number; height: number } | "top"): void {
   if (!el) {
     el = document.createElement("div");
     el.setAttribute("role", "status");
@@ -30,6 +31,7 @@ export function toast(text: string, avoid?: { y: number; height: number }): void
   box.style.top = box.style.bottom = "";
   const bottom = `calc(var(--safe-bottom,0px) + ${T.bottom}px)`;
   if (!avoid) box.style.bottom = bottom;
+  else if (avoid === "top") box.style.top = `calc(var(--safe-top,0px) + ${T.top}px)`;
   else if (avoid.y - T.gap - box.offsetHeight > T.minTop) box.style.bottom = `${innerHeight - avoid.y + T.gap}px`;
   else box.style.top = `${avoid.y + avoid.height + T.gap}px`;
   // from below into its place, then away

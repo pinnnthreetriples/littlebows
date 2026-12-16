@@ -8,7 +8,8 @@ for any video never sent) and gives ONE key (`users.game_keys`, spent in room.py
 are released to the chat. An order whose videos were all sold is «cancelled»: it counts as no
 delivered order, and as no revenue (it never had a price). A deck nobody answered within
 HOLD_TIMEOUT is delivered in full with no keys by `settle_expired`, a step of the background tick
-(services/jobs.py); its queue rows were made not before that moment, so they never leave early."""
+(services/jobs.py); its queue rows were made not before that moment, so they never leave early.
+The newbie's three chests are a held play too, settled by chests.py (late: the first video)."""
 
 import logging
 from datetime import datetime
@@ -23,6 +24,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.chests import settle_late
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.i18n import mark, t
@@ -64,7 +66,13 @@ async def choose(
         await uow.video_starter.lock(user_id)  # the writer lock first: two taps settle once
         play = await uow.games.play_by_id(play_id)
         user = await uow.users.get(user_id)
-        if play is None or user is None or play.user_id != user_id or play.held_at is None:
+        if (
+            play is None
+            or user is None
+            or play.user_id != user_id
+            or play.held_at is None
+            or await uow.chests.of_play(play.id) is not None  # the newbie's chests: chests.py
+        ):
             raise Notice(t(NOT_HELD))
         await uow.refresh(play)
         await uow.refresh(user)
@@ -129,6 +137,9 @@ async def _settle_one(uow: Uow, play_id: int, now: datetime) -> int | None:
     if play.deck_sold is not None:
         await uow.rollback()
         return None
+    if await settle_late(uow, play, now):  # the newbie's chests: the first video
+        await uow.commit()
+        return user_id
     order = await uow.orders.get(play.order_id) if play.order_id else None
     play.deck_sold, play.deck_kept = 0, play.videos_count if order is not None else 0
     if order is not None:

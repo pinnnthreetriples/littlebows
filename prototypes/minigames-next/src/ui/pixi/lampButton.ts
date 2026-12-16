@@ -3,8 +3,10 @@
 // Variant «choice» (the deck's ПРОДАТЬ / ОСТАВИТЬ): its own frame with the lamps in its sockets, a violet or blue glass,
 // a medal with an icon on the left, the word and a line under it; it leans (grows, lights up) while the card is dragged
 // towards it and flashes when its side is chosen.
+// `h`: a longer button of a given height (two buttons of one height side by side): the frame and the glass stretch
+// between their round ends, the lamp ring runs along the longer stadium with more lamps.
 import gsap from "gsap";
-import { CanvasSource, Container, Sprite, Texture } from "pixi.js";
+import { CanvasSource, Container, NineSliceSprite, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import type { ArtName } from "../../design/art";
 import { Sticker, type StickerOpts } from "./sticker";
@@ -49,8 +51,8 @@ export class LampButton extends Container {
   readonly w: number;
   readonly h: number;
   /** the glass (other layers go just above it) */
-  readonly glass: Sprite;
-  private band: Sprite;
+  readonly glass: Sprite | NineSliceSprite;
+  private band: Sprite | NineSliceSprite;
   private lampsOff: Sprite[] = [];
   private lampsOn: Sprite[] = [];
   private star: Sprite;
@@ -62,7 +64,7 @@ export class LampButton extends Container {
   sub: Sticker | null = null;
   private flashSp: Sprite | null = null;
   private leanK = 0;
-  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number }; choice?: ChoiceOpts; kind?: keyof typeof L.kinds } = {}) {
+  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number }; choice?: ChoiceOpts; kind?: keyof typeof L.kinds; h?: number } = {}) {
     super({ label: "lampButton" });
     this.w = w;
     if (opts.choice) {
@@ -71,33 +73,25 @@ export class LampButton extends Container {
       if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
       return;
     }
-    this.h = (w * L.ratio.h) / L.ratio.w;
-    const fr = new Sprite(tex("bt_frame"));
-    fr.anchor.set(0.5);
-    fr.width = w;
-    fr.height = this.h;
-    this.glass = new Sprite(tex("bt_glass"));
-    this.glass.anchor.set(0.5);
-    this.glass.width = w * L.glass.w;
-    this.glass.height = this.h * L.glass.h;
-    this.glass.y = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
-    if (opts.violet) this.glass.texture = violetGlass();
+    // b: the width of a button of this height in the picture's own proportions (= w unless `h` makes it longer)
+    this.h = Math.min(opts.h ?? Infinity, (w * L.ratio.h) / L.ratio.w);
+    const b = (this.h * L.ratio.w) / L.ratio.h, gw = w - b * (1 - L.glass.w), gh = this.h * L.glass.h;
     const kind = opts.kind ? L.kinds[opts.kind] : null;
-    if (kind) this.glass.texture = tex(kind.glass);
-    this.band = new Sprite(tex("bt_glass"));
-    this.band.anchor.set(0.5);
+    const glassTex = opts.violet ? violetGlass() : kind ? tex(kind.glass) : tex("bt_glass");
+    const fr = this.piece(tex("bt_frame"), w, this.h, b);
+    this.glass = this.piece(glassTex, gw, gh, b * L.glass.w);
+    this.glass.y = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
+    this.band = this.piece(tex("bt_glass"), gw, gh, b * L.glass.w);
     this.band.blendMode = "add";
     this.band.tint = palette.white;
     this.band.alpha = 0;
-    this.band.width = this.glass.width;
-    this.band.height = this.glass.height;
     this.band.y = this.glass.y;
-    const bs = L.lampSize * w;
-    // lamp ring: a stadium around the glass
-    const R = L.ring.r * w, X0 = L.ring.x0 * w, LL = w - 2 * X0, YC = L.ring.yc * w;
-    const per = 2 * LL + 2 * Math.PI * R;
-    for (let n = 0; n < N; n++) {
-      const s = ((n + 0.5) / N) * per;
+    const bs = L.lampSize * b;
+    // lamp ring: a stadium around the glass (a longer one carries more lamps, as far apart)
+    const R = L.ring.r * b, X0 = L.ring.x0 * b, LL = w - 2 * X0, YC = L.ring.yc * b;
+    const per = 2 * LL + 2 * Math.PI * R, n0 = Math.round((N * per) / (2 * (b - 2 * X0) + 2 * Math.PI * R));
+    for (let n = 0; n < n0; n++) {
+      const s = ((n + 0.5) / n0) * per;
       let x: number, y: number;
       if (s < LL) [x, y] = [X0 + s, YC - R];
       else if (s < LL + Math.PI * R) {
@@ -124,12 +118,31 @@ export class LampButton extends Container {
     this.star = new Sprite(tex("bt_star"));
     this.star.anchor.set(0.5);
     this.star.blendMode = "add";
-    this.star.position.set(w * (0.5 - L.star.dx) - this.h * L.star.dxK * 0, -this.h * 0.5 + this.h * L.star.top + this.h * L.star.drop);
-    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w * L.fitK, letters: true, hot: true, own: kind?.own } as const;
+    this.star.position.set(w / 2 - b * L.star.dx - this.h * L.star.dxK * 0, -this.h * 0.5 + this.h * L.star.top + this.h * L.star.drop);
+    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w - b * (1 - L.fitK), letters: true, hot: true, own: kind?.own } as const;
     this.word = new Sticker({ text, ...this.wordOpts });
     this.word.y = this.glass.y - 1;
     this.addChild(fr, this.glass, ...this.lampsOff, this.band, ...this.lampsOn, this.star, this.word);
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
+  }
+
+  /** a picture of the button `w` × `h`; longer than its own proportions (`b` wide at this height): stretched between
+   * its round ends, which keep their shape */
+  private piece(t: Texture, w: number, h: number, b: number): Sprite | NineSliceSprite {
+    if (w <= b + 1) {
+      const sp = new Sprite(t);
+      sp.anchor.set(0.5);
+      sp.width = w;
+      sp.height = h;
+      return sp;
+    }
+    // the halves keep the picture's own scale; only its middle column is drawn longer
+    const cap = t.width / 2 - 1, sx = b / t.width;
+    const sp = new NineSliceSprite({ texture: t, leftWidth: cap, rightWidth: cap, topHeight: 0, bottomHeight: 0 });
+    sp.scale.set(sx, h / t.height);
+    sp.setSize(w / sx, t.height);
+    sp.pivot.set(w / sx / 2, t.height / 2);
+    return sp;
   }
 
   /** the choice variant: frame, glass, lamps in the sockets, medal + icon, word + line, the gold light */

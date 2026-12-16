@@ -33,7 +33,7 @@ import { ValueChip, rowRight } from "../ui/pixi/chip";
 import { measure, Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, getOffer, getSectors, getWallet, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, type Offer } from "../services/game";
+import { applyWin, chestsOf, getOffer, getSectors, getWallet, last, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, type Offer } from "../services/game";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev, wording } from "../services/api";
 import { reloadOnce } from "../services/reload";
@@ -55,6 +55,7 @@ import { WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { openChest } from "../games/chest/scene";
+import { openTrio } from "../games/chest/trio";
 import { doorFoot, HomeDoor } from "./room";
 import { MoreCards } from "./homeMore";
 import { toast } from "../ui/dom/toast";
@@ -1181,7 +1182,9 @@ class Home implements Scene {
       let leave!: () => void;
       const left = new Promise<void>((r) => (leave = r));
       pushOverlay("modal", "deck", () => leave());
-      const r = await openChest(host, p, { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, left, known);
+      // a newbie's scenario video comes as three closed chests (games/chest/trio.ts), else the deck's chest
+      const size = { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, trio = chestsOf(last(), p);
+      const r = trio ? await openTrio(host, trio, size, left) : await openChest(host, p, size, left, known);
       this.deckRetried = false;
       // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
       // (old deck-end.js → room/reveal.js); later the room opens once the chest is gone

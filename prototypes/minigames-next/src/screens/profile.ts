@@ -39,7 +39,7 @@ export function profileScene(): Scene {
   return new Profile();
 }
 
-/** What a row of the ledger says: stars topped up, spent on a spin, won in the room (the old kinds), and the wheel's
+/** What a row of the ledger says: stars topped up, spent on a spin or on the newbie's chests, won in the room (the old kinds), and the wheel's
  * wins (the new game's kinds): videos, tries, keys, a discount, each with its own unit after the amount (a percent
  * has none). An unknown kind reads as a win of stars, as before. */
 const ROWS = {

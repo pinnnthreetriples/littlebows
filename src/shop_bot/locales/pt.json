@@ -319,6 +319,9 @@
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Preço do giro: um número inteiro de estrelas de 1 a {max}.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Pacotes de estrelas: de 1 a {count} números inteiros de 1 a {max}, em ordem crescente.",
     "Игровой счёт не найден.": "A conta de jogo não foi encontrada.",
+    "Время выбора вышло: первое видео уже отправлено в чат.": "O tempo de escolha acabou: o primeiro vídeo já foi enviado para o chat.",
+    "Такого сундука нет.": "Esse baú não existe.",
+    "Не хватает звёзд. Пополните счёт.": "Estrelas insuficientes. Recarregue o saldo.",
     "Твои видео:": "Seus vídeos:"
   }
 }

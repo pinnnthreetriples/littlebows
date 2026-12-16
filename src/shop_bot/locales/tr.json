@@ -319,6 +319,9 @@
     "Цена прокрута — целое число звёзд от 1 до {max}.": "Çevirme fiyatı: 1 ile {max} arasında tam sayı yıldız.",
     "Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.": "Yıldız paketleri: 1 ile {max} arasında, artan sırada 1 ila {count} tam sayı.",
     "Игровой счёт не найден.": "Oyun hesabı bulunamadı.",
+    "Время выбора вышло: первое видео уже отправлено в чат.": "Seçim süresi doldu: ilk video zaten sohbete gönderildi.",
+    "Такого сундука нет.": "Böyle bir sandık yok.",
+    "Не хватает звёзд. Пополните счёт.": "Yeterli yıldız yok. Bakiyeni yükle.",
     "Твои видео:": "Videoların:"
   }
 }

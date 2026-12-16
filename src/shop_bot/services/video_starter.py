@@ -52,18 +52,42 @@ async def pick_gift(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
     the player has not got (nor has waiting in their plan), then the rest as `pick` gives them.
     A player still on the beginners' offer gets their plan with the 🎁 video first, so the offer
     goes on after it. Nothing marked, or every marked video theirs already: just `pick`."""
-    await uow.video_starter.lock(user_id)
-    taken = await uow.video_starter.taken_ids(user_id)
-    gifts = [g for g in await uow.video_starter.gifts() if g.id not in taken and verified([g])]
+    gifts = await _gifts_left(uow, user_id)
     if is_discord(user_id) or not gifts:
         return await pick(uow, user_id, count)
     gift = secrets.choice(gifts)
-    links, position = await uow.video_starter.candidate(user_id)
-    if position == 0 and links and not await uow.video_starter.has_plan(user_id):
-        queue = [gift, *(link for link in links if link.id != gift.id)][: len(links)]
-        await uow.video_starter.reserve(user_id, queue, 1)
+    await _gift_first(uow, user_id, gift, {gift.id})
     rest = await pick(uow, user_id, count - 1) if count > 1 else []
     return [gift, *rest]
+
+
+async def pick_gifts(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
+    """`count` different 🎁 videos the player has not got (the newbie's chests,
+    games/chests.py), the first of them taken as `pick_gift` takes its one; none (an empty list,
+    nothing reserved) when the beginners' archive has fewer."""
+    gifts = [] if is_discord(user_id) else await _gifts_left(uow, user_id)
+    if len(gifts) < count:
+        return []
+    chosen = secrets.SystemRandom().sample(gifts, count)
+    if not verified(chosen):  # two marks on the same file: not three different videos
+        return []
+    await _gift_first(uow, user_id, chosen[0], {link.id for link in chosen})
+    return chosen
+
+
+async def _gifts_left(uow: Uow, user_id: int) -> list[VideoLink]:
+    await uow.video_starter.lock(user_id)
+    taken = await uow.video_starter.taken_ids(user_id)
+    return [g for g in await uow.video_starter.gifts() if g.id not in taken and verified([g])]
+
+
+async def _gift_first(uow: Uow, user_id: int, gift: VideoLink, skip: set[int]) -> None:
+    """A player still on the beginners' offer gets their plan with `gift` first and without the
+    `skip` videos, so the offer goes on after it and never repeats them."""
+    links, position = await uow.video_starter.candidate(user_id)
+    if position == 0 and links and not await uow.video_starter.has_plan(user_id):
+        queue = [gift, *(link for link in links if link.id not in skip)][: len(links)]
+        await uow.video_starter.reserve(user_id, queue, 1)
 
 
 def verified(links: list[VideoLink]) -> bool:

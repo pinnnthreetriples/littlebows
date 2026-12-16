@@ -18,6 +18,8 @@ OWNERS = {"repos/video_roles.py", "db/models/videos.py"}
 # Discord rows (always ordinary): none of them picks videos for a pool. `premium_publish` only checks
 # that the one video of an offer the owner opens has a file and is not archived.
 # `repos/deck.py` reads only the links of one order already given to the player.
+# `services/games/award.py` and `services/games/chests.py` only pass on the newbie's gift videos that
+# `services/video_starter.py` (reviewed above) picked from the starter pool, and the cards of one order.
 ROLE_AGNOSTIC = {
     "repos/deck.py",
     "repos/order_card.py",
@@ -26,6 +28,8 @@ ROLE_AGNOSTIC = {
     "repos/video_discord.py",
     "repos/video_removal.py",
     "repos/video_source_index.py",
+    "services/games/award.py",
+    "services/games/chests.py",
     "services/premium_publish.py",
     "services/video_media.py",
     "services/video_peek.py",

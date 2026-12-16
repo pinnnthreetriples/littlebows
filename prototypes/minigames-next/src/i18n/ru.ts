@@ -280,6 +280,22 @@ export const ru = {
   "intro.next": "ДАЛЬШЕ",
   "intro.room": "Секретная комната. На кону только *звёзды* — *до {n}* за одно вращение. Вход — по *ключу*: его дают за проданное видео.",
   "intro.ok": "ПОНЯТНО",
+  "trio.title": "ВЫБЕРИ СУНДУК",
+  "trio.hint1": "НАЖМИ НА СУНДУК",
+  "trio.hint2": "Видео твоё",
+  "trio.all": "ОТКРЫТЬ ВСЕ",
+  "trio.sell": "ПРОДАТЬ",
+  "trio.toChat": "Видео придёт в чат",
+  "trio.toChatAll": "3 видео придут в чат",
+  "trio.sold": "+1 ключ для секретной комнаты",
+  "trio.needStars": "Не хватает {n} ★ — пополни счёт",
+  "trio.price": "{price} ★",
+  "trio.allSub": "все 3 видео",
+  "trio.sellSub": "+1 ключ",
+  "trio.doneOne": "ТВОЁ ВИДЕО",
+  "trio.doneAll": "ВСЕ ТВОИ",
+  "trio.doneKey": "КЛЮЧ ТВОЙ",
+  "hist.chests": "Сундуки новичка",
 } as const;
 
 export type Messages = { [K in keyof typeof ru]: string };

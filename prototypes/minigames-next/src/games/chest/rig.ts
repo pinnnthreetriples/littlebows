@@ -64,7 +64,8 @@ export class ChestRig extends Container {
   private seam: Sprite;
   private ruby: Sprite;
 
-  constructor(size: number) {
+  /** `glint`: the closed chest's glint at this share of its size (the three newbie chests stand close together) */
+  constructor(size: number, private glint = 1) {
     super({ label: "chestRig" });
     this.k = size / R.box;
     this.base = R.base * this.k;
@@ -111,7 +112,7 @@ export class ChestRig extends Container {
     const ga = kf(u, KEYS.glA);
     if (ga > C.glint.min) {
       c.glowOn(ga);
-      P(p.spark, 0, C.glint.y, kf(u, KEYS.glSpin) * D2R, kf(u, KEYS.glS));
+      P(p.spark, 0, C.glint.y, kf(u, KEYS.glSpin) * D2R, kf(u, KEYS.glS) * this.glint);
       c.glowOff();
     }
     const bx = kf(u, KEYS.sqX), by = kf(u, KEYS.sqY);

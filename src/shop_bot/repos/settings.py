@@ -33,6 +33,8 @@ DEFAULTS: dict[str, str] = {
     "game_try_price_stars": "25",  # also what a play costs in game stars (the room's spin_price)
     "game_star_packs": "50,100,250,500",  # the game stars a player can buy (games/wallet.py)
     "new_games_enabled": "0",  # the new games Mini App for the players (games/new_game.py)
+    "newbie_chests_enabled": "0",  # the newbie's three chests (games/chests.py)
+    "newbie_chests_price": "120",  # «open all» of the chests, in game stars
     "luck_reminder_enabled": "1",
     # The newbie's timed messages (services/newbie_pings.py), each switched on its own.
     "newbie_ping_no_luck": "1",

@@ -1,7 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState } from "./api";
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
@@ -153,11 +153,13 @@ export async function checkHeld(): Promise<boolean> {
     // ?demo&held=N: a held deck of N videos (to try a reload in the middle of the deck without the server)
     const n = Number(dev("held") ?? 0);
     held = n > 0 && localStorage.getItem("lbDemoHeldDone") !== "1" ? demoHeld(n) : null;
+    // ?demo&trio=1: the newbie's three chests wait (they open at the start, as after a reload)
+    if (!held && demoTrio()) held = { ...demoHeld(1), cards: [], chests: DEMO_CHESTS };
     return !!held;
   }
   const p = await call<Play | null>("/api/plays/last").catch(() => null);
   if (p) past.played = true;
-  held = p?.held && p.cards?.length ? p : null;
+  held = p?.held && (p.cards?.length || p.chests) ? p : null;
   return !!held;
 }
 function demoHeld(n: number): Play {
@@ -374,6 +376,35 @@ export function saveDeckChoice(playId: number | undefined, cardId: number, kind:
   } catch {
     /* private mode: the deck just starts over after a reload */
   }
+}
+
+// ---- the newbie's three chests (server: services/games/chests.py) ----
+const DEMO_CHESTS: Chests = { count: 3, price: 120, left: 900 };
+const demoTrio = (): boolean => dev("trio") !== null && sessionStorage.getItem("lbDemoTrioDone") !== "1";
+/** The chests of this play (a video won by a newbie), or null: the cards as usual. Demo: ?trio=1 on a one-video win. */
+export function chestsOf(play: Play | null, prize: Prize): Chests | null {
+  if (DEMO) return demoTrio() && prize.kind === "video" && prize.n === 1 ? DEMO_CHESTS : null;
+  return play?.chests ?? null;
+}
+
+/** The newbie's choice of the chests. Throws ApiError no_stars when «all» costs more than the balance (the page offers
+ * a top-up and asks again); a repeat is answered with the choice already made, so the answer may differ from the ask. */
+export async function chooseChests(action: "one" | "all" | "sell", chest: number | null): Promise<ChestAnswer> {
+  if (DEMO || !lastPlay) {
+    if (action === "all" && wallet.stars < DEMO_CHESTS.price) throw new ApiError(t("trio.needStars", { n: DEMO_CHESTS.price - wallet.stars }), "no_stars", 400);
+    if (action === "all") wallet.stars -= DEMO_CHESTS.price;
+    if (action === "sell") wallet.keys += 1;
+    sessionStorage.setItem("lbDemoTrioDone", "1");
+    emit();
+    return { outcome: action, chest, keys: wallet.keys, stars_balance: wallet.stars };
+  }
+  const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest });
+  wallet.keys = r.keys;
+  wallet.stars = r.stars_balance;
+  // the scenario's offer comes with the choice: the lobby's badge is there on the way back
+  if (r.offer) offer = offerOf(r.offer);
+  emit();
+  return r;
 }
 
 /** Deck decision: sold cards give keys. */

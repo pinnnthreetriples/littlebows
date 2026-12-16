@@ -10,6 +10,7 @@ from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.handlers.admin.common import adm
 from shop_bot.handlers.admin.stats import PERIODS, money, period_rows
 from shop_bot.keyboards.builder import cb
+from shop_bot.repos.chests import ChestTotals
 from shop_bot.repos.scenarios import OfferRow, RunRow
 from shop_bot.repos.stats import Money
 from shop_bot.services.games.scenarios import LABELS
@@ -80,6 +81,20 @@ def block(n: int, scenario: NewbieScenario, found: Progress) -> list[str]:
     return lines
 
 
+def chest_lines(found: ChestTotals) -> list[str]:
+    """The newbie's chests of the period (services/games/chests.py): how they ended, and the
+    stars «open all» took."""
+    if not found.given:
+        return []
+    n = found.outcomes
+    return [
+        f"🧰 Сундуки новичка {found.given}",
+        f"1️⃣ Выбрали один {n.get('one', 0)} · ⏳ Время вышло {n.get('late', 0)}",
+        f"🎁 Открыли все {n.get('all', 0)} · ⭐ {found.stars}",
+        f"🔑 Продали за ключ {n.get('sell', 0)} · ⌛ Ждут выбора {n.get(None, 0)}",
+    ]
+
+
 def switch_row(scenario: NewbieScenario, period: str) -> list[BtnSpec]:
     action = "off" if scenario.enabled else "on"
     label = f"{'⏸ Выключить' if scenario.enabled else '▶️ Включить'} {scenario.title}"
@@ -99,8 +114,10 @@ def scenarios_text(
     runs: list[RunRow],
     offers: list[OfferRow],
     now: datetime,
+    chests: ChestTotals | None = None,
 ) -> str:
-    """The screen's text: a block per scenario; `now` is naive UTC, like the runs' times."""
+    """The screen's text: a block per scenario, then the chests; `now` is naive UTC, like the
+    runs' times."""
     blocks = [[head(period)]]
     for n, scenario in enumerate(scenarios):
         mine = [r for r in runs if r.scenario_id == scenario.id]
@@ -108,6 +125,8 @@ def scenarios_text(
         if mine:
             lines += offer_lines([o for o in offers if o.scenario_id == scenario.id])
         blocks.append(lines)
+    if chests is not None and chests.given:
+        blocks.append(chest_lines(chests))
     return "\n\n".join("\n".join(lines) for lines in blocks)
 
 
