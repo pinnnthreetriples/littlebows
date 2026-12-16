@@ -12,22 +12,15 @@ import { backdropLook as BD } from "../../design/parts/backdrop";
 
 const TAU = Math.PI * 2;
 
-/** One hanging lantern: pivot at the start of its cord (it swings from there), the lit glow on its body. */
+/** One hanging lantern: pivot at the start of its cord (it swings from there). Its glow is not a child: all the glows are drawn together
+ * (one additive batch) behind all the bodies (one normal batch), not glow, body, glow, body...: that is a draw call less for every lantern. */
 class Lantern extends Container {
   readonly body: Sprite;
-  readonly glow: Sprite;
   constructor(readonly spec: (typeof BD.lanterns)[number]) {
     super({ label: "lantern" });
     this.body = new Sprite(tex(spec.art));
     this.body.anchor.set(0.5, 0);
-    this.glow = new Sprite(tex("bg_glow"));
-    this.glow.anchor.set(0.5);
-    this.glow.blendMode = "add";
-    const L = BD.lantern;
-    this.glow.tint = palette[spec.art.includes("_t") ? L.glow.tealColor : L.glow.lilacColor];
-    this.glow.position.set(0, this.body.height * L.bodyY);
-    this.glow.width = this.glow.height = this.body.width * L.glow.width;
-    this.addChild(this.glow, this.body);
+    this.addChild(this.body);
   }
 }
 
@@ -37,6 +30,14 @@ export class Backdrop extends Container {
   readonly sideL = new Sprite();
   readonly sideR = new Sprite();
   private lanterns: Lantern[] = BD.lanterns.map((s) => new Lantern(s));
+  /** the lanterns' glows (same order), the pictures' own layer: see Lantern */
+  private glows: Sprite[] = BD.lanterns.map((spec) => {
+    const g = new Sprite(tex("bg_glow"));
+    g.anchor.set(0.5);
+    g.blendMode = "add";
+    g.tint = palette[spec.art.includes("_t") ? BD.lantern.glow.tealColor : BD.lantern.glow.lilacColor];
+    return g;
+  });
   private flies: Sprite[] = BD.fireflies.map((f) => {
     const s = new Sprite(tex("bg_glow"));
     s.anchor.set(0.5);
@@ -67,7 +68,7 @@ export class Backdrop extends Container {
     this.sideL.anchor.set(0, 1);
     this.sideR.texture = tex("bg_side_r");
     this.sideR.anchor.set(1, 1);
-    this.addChild(this.far, this.halo, this.sideL, this.sideR, ...this.lanterns, ...this.flies);
+    this.addChild(this.far, this.halo, this.sideL, this.sideR, ...this.glows, ...this.flies, ...this.lanterns);
     this.offFrame = onFrame((_dt, now) => {
       this.now = now / 1000;
       this.place();
@@ -139,8 +140,8 @@ export class Backdrop extends Container {
     const Ln = BD.lantern;
     const flicker = move && (lvl === "high" || lvl === "ultra");
     const swing = move && lvl !== "lite";
-    for (const l of this.lanterns) {
-      const p = l.spec;
+    this.lanterns.forEach((l, i) => {
+      const p = l.spec, glow = this.glows[i];
       const x = p.side === "l" ? -off + p.u * sw : w + off - p.u * sw;
       const y = sy - sh + p.v * sh;
       // none hangs in the header (profile, currency): on a short screen the top ones are left out
@@ -149,9 +150,14 @@ export class Backdrop extends Container {
       const per = Ln.period * (1 + (p.phase - 0.5) * Ln.periodSpread);
       l.scale.set(k);
       l.rotation = swing ? ((Math.sin((now / per + p.phase) * TAU) * Ln.swayDeg) / 180) * Math.PI : 0;
-      l.glow.alpha = Ln.glow.alpha * (flicker ? 1 - Ln.glow.flicker * (0.5 - 0.5 * Math.sin((now / Ln.glow.flickerPeriod + p.phase * Ln.glow.phaseSpread) * TAU) * Math.sin(((now * Ln.glow.fastK) / Ln.glow.flickerPeriod + p.phase) * TAU)) : 1);
+      glow.alpha = Ln.glow.alpha * (flicker ? 1 - Ln.glow.flicker * (0.5 - 0.5 * Math.sin((now / Ln.glow.flickerPeriod + p.phase * Ln.glow.phaseSpread) * TAU) * Math.sin(((now * Ln.glow.fastK) / Ln.glow.flickerPeriod + p.phase) * TAU)) : 1);
       zoom(l, x, y, Ln.camGrow);
-    }
+      // the glow sits on the body (down the cord from the pivot, turned with the swing)
+      const d = l.body.height * Ln.bodyY * l.scale.x;
+      glow.visible = l.visible;
+      glow.width = glow.height = l.body.width * Ln.glow.width * l.scale.x;
+      glow.position.set(l.x - d * Math.sin(l.rotation), l.y + d * Math.cos(l.rotation));
+    });
   }
 
   /** Fireflies on slow loops of the scene's clock (hidden below the high quality and with reduced motion). */

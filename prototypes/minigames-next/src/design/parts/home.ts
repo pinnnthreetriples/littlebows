@@ -68,7 +68,6 @@ export const homeLook = {
   /** idle life of the home and the game */
   life: {
     haloFallback: 1,
-    raysAlpha: 0.55,
     ray2Phase: 0.157,
   },
   /** the counters bump when a number changes */
