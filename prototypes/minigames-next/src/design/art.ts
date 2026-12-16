@@ -99,12 +99,14 @@ export const art = {
   fx_streak: a("fx_streak.webp", "wheel", 90, { sheet: "turbo" }),
   st_base: a("st_base.webp", "core", 560), // with the other stand parts: in "wheel" it alone put that 14 MiB atlas on the GPU
   // ---- home ----
-  // the backdrop: the far hall, the side columns (keyed PNG strips) and the near glow strips (JPG, add blend); sizes are the home's memory budget
+  // the backdrop (night garden): the far garden, the foliage frame (keyed PNG strips), hanging lanterns (t turquoise, p pink-lilac;
+  // 1 large .. 3 small) and a soft white glow that code tints and adds; sizes are the home's memory budget
   bg_far: big("bg_far.jpg", "home", 640),
   bg_side_l: big("bg_side_l.png", "home", 900),
   bg_side_r: big("bg_side_r.png", "home", 900),
-  bg_near_l: big("bg_near_l.jpg", "home", 450),
-  bg_near_r: big("bg_near_r.jpg", "home", 450),
+  bg_lan_t1: a("bg_lan_t1.png", "home", 110), bg_lan_t2: a("bg_lan_t2.png", "home", 90), bg_lan_t3: a("bg_lan_t3.png", "home", 70),
+  bg_lan_p1: a("bg_lan_p1.png", "home", 110), bg_lan_p2: a("bg_lan_p2.png", "home", 90), bg_lan_p3: a("bg_lan_p3.png", "home", 70),
+  bg_glow: a("bg_glow.png", "home", 64),
   dice_sq: big("dice_sq.jpg", "home", 200),
   mines_sq: big("mines_sq.jpg", "home", 200),
   // ---- win window ----

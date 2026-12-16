@@ -285,7 +285,7 @@ export class MoreCards extends Container {
     this.cards[0].show(stars ?? M.totals.demoSuper);
     this.cards[1].show(stars ?? M.totals.demoFull);
   }
-  /** the ground: a red glow at the top fading into violet, transparent at its very top edge (old `.more::before`) */
+  /** the ground: a violet glow at the top fading into deeper violet, transparent at its very top edge (old `.more::before`) */
   layoutGround(W: number, x: number, sectionH: number): void {
     const G = M.layout;
     const h = G.bgUp + sectionH;
@@ -295,7 +295,7 @@ export class MoreCards extends Container {
     const c = cv.getContext("2d")!;
     c.scale(cv.width / W, cv.height / h);
     const lin = c.createLinearGradient(0, 0, 0, h);
-    lin.addColorStop(0, rgba("red6", 1));
+    lin.addColorStop(0, rgba("violet9", 1));
     lin.addColorStop(0.5, rgba("violet10", 1));
     lin.addColorStop(1, rgba("violet13", 1));
     c.fillStyle = lin;
@@ -304,8 +304,8 @@ export class MoreCards extends Container {
     c.translate(W / 2, 0);
     c.scale(W * G.bgRadialW, G.bgRadialH);
     const rad = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    rad.addColorStop(0, rgba("red4", 1));
-    rad.addColorStop(1, rgba("red4", 0));
+    rad.addColorStop(0, rgba("violet5", 1));
+    rad.addColorStop(1, rgba("violet5", 0));
     c.fillStyle = rad;
     c.fillRect(-1, 0, 2, 1);
     c.restore();

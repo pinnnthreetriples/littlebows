@@ -961,10 +961,6 @@ class Home implements Scene {
       this.placeSpread();
     }
     this.burst.visible = this.burst.alpha > H.life2.minAlpha;
-    // the backdrop's fan of rays: its strength is the one number `homeLook.life.raysAlpha` (0 takes them off the screen)
-    const raysA = H.life.raysAlpha * this.under.v;
-    this.bd.rays.alpha = raysA;
-    this.bd.rays.visible = raysA > H.life2.minAlpha;
     this.burst.y = this.stageFit.y + (H.comp.burstY + (1 - clamp01(z)) * H.comp.burstDrop) * gs;
     this.burstRays[0].rotation = (t / H.life2.rays1S) * Math.PI * 2;
     this.burstRays[1].rotation = H.life.ray2Phase - (t / H.life2.rays2S) * Math.PI * 2;

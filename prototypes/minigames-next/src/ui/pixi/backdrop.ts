@@ -1,28 +1,50 @@
-// The backdrop of the day screens: pictures that sit one behind another (the far treasury hall, the columns with curtains and
-// chests at both edges, the near glow of bokeh, sparks and coins), an optional slow fan of rays and floating dust glints. They loop forever as functions
-// of time (no timers to restart) and move a little against each other: with the camera (setCamera) and the scroll (setScroll).
+// The backdrop of the day screens: the night garden. Pictures that sit one behind another (the far garden, a soft glow round the wheel,
+// hanging lanterns that sway and flicker, the foliage frame at both edges) and a few fireflies. They loop forever as functions of
+// time (no timers to restart) and move a little against each other: with the camera (setCamera) and the scroll (setScroll).
+// Still on the lite quality / with reduced motion: the pictures stay, the motion goes (the flicker and the fireflies only on high and ultra).
 import { Container, Sprite } from "pixi.js";
 import { tex } from "../../core/assets";
 import { onFrame } from "../../core/loop";
-import { current, onQuality } from "../../core/quality";
-import { rays } from "../../fx/textures";
-import { clamp01, inCubic, outQuad } from "../../fx/curves";
-import { time } from "../../design/tokens";
+import { current } from "../../core/quality";
+import { clamp01 } from "../../fx/curves";
+import { palette } from "../../design/tokens";
 import { backdropLook as BD } from "../../design/parts/backdrop";
 
-const hash = (n: number) => {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; // not-look: hash constants of a noise function
-  return x - Math.floor(x);
-};
+const TAU = Math.PI * 2;
+
+/** One hanging lantern: pivot at the start of its cord (it swings from there), the lit glow on its body. */
+class Lantern extends Container {
+  readonly body: Sprite;
+  readonly glow: Sprite;
+  constructor(readonly spec: (typeof BD.lanterns)[number]) {
+    super({ label: "lantern" });
+    this.body = new Sprite(tex(spec.art));
+    this.body.anchor.set(0.5, 0);
+    this.glow = new Sprite(tex("bg_glow"));
+    this.glow.anchor.set(0.5);
+    this.glow.blendMode = "add";
+    const L = BD.lantern;
+    this.glow.tint = palette[spec.art.includes("_t") ? L.glow.tealColor : L.glow.lilacColor];
+    this.glow.position.set(0, this.body.height * L.bodyY);
+    this.glow.width = this.glow.height = this.body.width * L.glow.width;
+    this.addChild(this.glow, this.body);
+  }
+}
 
 export class Backdrop extends Container {
   readonly far = new Sprite();
+  readonly halo = new Sprite();
   readonly sideL = new Sprite();
   readonly sideR = new Sprite();
-  readonly nearL = new Sprite();
-  readonly nearR = new Sprite();
-  readonly rays = new Sprite();
-  private dust: Sprite[] = [];
+  private lanterns: Lantern[] = BD.lanterns.map((s) => new Lantern(s));
+  private flies: Sprite[] = BD.fireflies.map((f) => {
+    const s = new Sprite(tex("bg_glow"));
+    s.anchor.set(0.5);
+    s.blendMode = "add";
+    s.tint = palette[f.color];
+    s.width = s.height = f.size;
+    return s;
+  });
   private w: number = BD.size.w;
   private h: number = BD.size.h;
   private cx = BD.size.w / 2;
@@ -30,56 +52,34 @@ export class Backdrop extends Container {
   private cam = 0;
   private scroll = 0;
   private now = 0;
+  private still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   private offFrame: () => void;
-  private offQuality: () => void;
 
-  constructor(dustCount: number = BD.dustCount) {
+  constructor() {
     super({ label: "backdrop" });
     this.far.texture = tex("bg_far");
     this.far.anchor.set(0.5, BD.far.anchorY);
+    this.halo.texture = tex("bg_glow");
+    this.halo.anchor.set(0.5);
+    this.halo.blendMode = "add";
+    this.halo.tint = palette[BD.halo.color];
     this.sideL.texture = tex("bg_side_l");
     this.sideL.anchor.set(0, 1);
     this.sideR.texture = tex("bg_side_r");
     this.sideR.anchor.set(1, 1);
-    this.nearL.texture = tex("bg_near_l");
-    this.nearL.anchor.set(0, 0.5);
-    this.nearR.texture = tex("bg_near_r");
-    this.nearR.anchor.set(1, 0.5);
-    for (const n of [this.nearL, this.nearR]) {
-      n.blendMode = "add";
-      n.alpha = BD.near.alpha;
-    }
-    this.rays.texture = rays("day", "gold3", BD.raysTex);
-    this.rays.anchor.set(0.5);
-    this.rays.alpha = BD.raysAlpha;
-    this.rays.blendMode = "add";
-    // `renderable`, not `visible`: a scene that sets visible/alpha every frame cannot switch them on by accident
-    this.rays.renderable = BD.raysOn;
-    for (let i = 0; i < dustCount; i++) {
-      const d = new Sprite(tex("fx_glint"));
-      d.anchor.set(0.5);
-      d.blendMode = "add";
-      this.dust.push(d);
-    }
-    this.addChild(this.far, this.rays, this.sideL, this.sideR, this.nearL, this.nearR, ...this.dust);
-    const lite = (): void => { this.nearL.visible = this.nearR.visible = current() !== "lite"; };
-    lite();
-    this.offQuality = onQuality(lite);
+    this.addChild(this.far, this.halo, this.sideL, this.sideR, ...this.lanterns, ...this.flies);
     this.offFrame = onFrame((_dt, now) => {
       this.now = now / 1000;
       this.place();
     });
   }
 
-  /** Cover w×h; the focus (the hall's open centre) stays at (cx, cy) of the screen as far as the picture reaches. */
+  /** Cover w×h; the focus (the open centre) stays at (cx, cy) of the screen as far as the picture reaches. */
   resize(w: number, h: number, cx = w / 2, cy = h * BD.focusY): void {
     this.w = w;
     this.h = h;
     this.cx = cx;
     this.cy = cy;
-    const R = (Math.max(w, h) * 2) / 3;
-    this.rays.position.set(w / 2, h * BD.raysY);
-    this.rays.width = this.rays.height = R * 3;
     this.place();
   }
 
@@ -97,8 +97,11 @@ export class Backdrop extends Container {
 
   /** Lays the pictures out for the current size, camera, scroll and time. */
   private place(): void {
-    const { w, h, cx, cy, cam, scroll, now } = this;
-    const zoom = (s: Sprite, x: number, y: number, k: number): void => {
+    const { w, h, cx, cy, cam, scroll } = this;
+    const lvl = current();
+    const move = !this.still;
+    const now = move ? this.now : 0;
+    const zoom = (s: Container, x: number, y: number, k: number): void => {
       const z = 1 + k * cam;
       s.scale.set(s.scale.x * z);
       s.position.set(cx + (x - cx) * z, cy + (y - cy) * z);
@@ -109,14 +112,20 @@ export class Backdrop extends Container {
     const fs = Math.max(w / ft.width, h / ft.height) * F.overscan;
     this.far.scale.set(fs);
     const fhw = (ft.width * fs) / 2;
-    const fx = Math.min(fhw, Math.max(w - fhw, cx));
+    // the sway (swayX each way) must never show the picture's edge
+    const fx = Math.min(fhw - F.swayX, Math.max(w - fhw + F.swayX, cx));
     const top = ft.height * fs * F.anchorY, bot = ft.height * fs * F.below;
     const fy = Math.min(top, Math.max(h - bot, cy));
-    zoom(this.far, fx + Math.sin((now / F.swayPeriod) * Math.PI * 2) * F.swayX, fy - scroll * F.scrollK, F.camGrow);
-    // sides: the strips are as tall as the screen (plus the bleed below); only `inset` of the column shows on a narrow screen
+    zoom(this.far, fx + Math.sin((now / F.swayPeriod) * TAU) * F.swayX, fy - scroll * F.scrollK, F.camGrow);
+    // the glow round the wheel's rim: a soft round picture, breathing slowly
+    const H = BD.halo;
+    this.halo.width = this.halo.height = w * H.width;
+    this.halo.alpha = H.alpha * (1 - H.breath * (0.5 - 0.5 * Math.cos((now / H.breathPeriod) * TAU)));
+    zoom(this.halo, cx, cy, H.camGrow);
+    // sides: the strips are as tall as the screen (plus the bleed below); only `inset` of the leaves shows on a narrow screen
     const S = BD.side;
     const st = this.sideL.texture;
-    // as tall as the screen (plus the bleed); on a wide screen it grows (up to `growMax` times) until the column shows its `inset`, the top then leaves the screen
+    // as tall as the screen (plus the bleed); on a wide screen it grows (up to `growMax` times) until the leaves show their `inset`, the top then leaves the screen
     const fit = (h * (1 + S.bleed)) / st.height;
     const ss = Math.min(Math.max(fit, (S.inset * w) / (st.width * S.colShare)), fit * S.growMax);
     const off = Math.max(0, st.width * S.colShare * ss - S.inset * w);
@@ -125,47 +134,43 @@ export class Backdrop extends Container {
     const sy = h * (1 + S.bleed) - Math.min(scroll * S.scrollK, h * S.bleed);
     zoom(this.sideL, -off, sy, S.camGrow);
     zoom(this.sideR, w + off, sy, S.camGrow);
-    // near: the same height, anchored on the middle; floats on a slow sway and twinkles
-    const N = BD.near;
-    const nt = this.nearL.texture;
-    const ns = (h * N.overscan) / nt.height;
-    this.nearL.scale.set(ns);
-    this.nearR.scale.set(ns);
-    const ny = h / 2 + Math.sin((now / N.swayPeriod) * Math.PI * 2) * N.swayY - scroll * N.scrollK;
-    zoom(this.nearL, 0, ny, N.camGrow);
-    zoom(this.nearR, w, ny, N.camGrow);
-    const a = N.alpha * (1 - N.twinkle * (0.5 - 0.5 * Math.cos((now / N.twinklePeriod) * Math.PI * 2)));
-    this.nearL.alpha = a;
-    this.nearR.alpha = a * (1 - N.twinkle * 0.5 * (0.5 - 0.5 * Math.sin((now / N.twinklePeriod) * Math.PI * 2)));
+    // lanterns: pinned to their strip (same scale, same parallax), each swinging on its own period
+    const sw = st.width * ss, sh = st.height * ss;
+    const Ln = BD.lantern;
+    const flicker = move && (lvl === "high" || lvl === "ultra");
+    const swing = move && lvl !== "lite";
+    for (const l of this.lanterns) {
+      const p = l.spec;
+      const x = p.side === "l" ? -off + p.u * sw : w + off - p.u * sw;
+      const y = sy - sh + p.v * sh;
+      // none hangs in the header (profile, currency): on a short screen the top ones are left out
+      l.visible = y >= Ln.headerY;
+      const k = (p.size * sh) / l.body.texture.height;
+      const per = Ln.period * (1 + (p.phase - 0.5) * Ln.periodSpread);
+      l.scale.set(k);
+      l.rotation = swing ? ((Math.sin((now / per + p.phase) * TAU) * Ln.swayDeg) / 180) * Math.PI : 0;
+      l.glow.alpha = Ln.glow.alpha * (flicker ? 1 - Ln.glow.flicker * (0.5 - 0.5 * Math.sin((now / Ln.glow.flickerPeriod + p.phase * Ln.glow.phaseSpread) * TAU) * Math.sin(((now * Ln.glow.fastK) / Ln.glow.flickerPeriod + p.phase) * TAU)) : 1);
+      zoom(l, x, y, Ln.camGrow);
+    }
   }
 
+  /** Fireflies on slow loops of the scene's clock (hidden below the high quality and with reduced motion). */
   update(t: number): void {
-    this.rays.rotation = (t / BD.raysTurn) * Math.PI * 2;
-    const P = BD.dust.period;
-    const D = BD.dust;
-    this.dust.forEach((d, i) => {
-      const off = hash(i) * D.offSpan;
-      const k = Math.floor((t + off) / P);
-      const u = ((t + off) % P) / P;
-      const seed = i * D.seedStep + k;
-      const size = D.sizeMin + hash(seed) * D.sizeSpan;
-      const x = hash(seed + D.seedX) * this.w, y0 = (D.yMin + hash(seed + D.seedY) * D.ySpan) * this.h;
-      const s = u * P; // seconds into this cycle
-      const a = s < D.inEnd ? outQuad(s / D.inEnd) * D.alpha : s < D.holdEnd ? D.alpha : D.alpha * (1 - inCubic(clamp01((s - D.holdEnd) / D.outSpan)));
-      const sc = s < D.inEnd ? D.scaleFrom + D.scaleGrow * outQuad(s / D.inEnd) : s < D.holdEnd ? 1 : 1 - D.scaleShrink * clamp01((s - D.holdEnd) / D.outSpan);
-      const rise = D.riseMin + hash(seed + D.seedRise) * D.riseSpan;
-      const m = clamp01(s / time.loop6);
-      d.position.set(x, y0 - rise * (0.5 - 0.5 * Math.cos(Math.PI * m)));
-      d.rotation = (Math.PI / 2) * m;
-      d.alpha = a;
-      d.width = d.height = size * sc;
-      d.visible = a > D.minAlpha;
+    const lvl = current();
+    const on = !this.still && (lvl === "high" || lvl === "ultra");
+    const F = BD.firefly;
+    this.flies.forEach((s, i) => {
+      s.visible = on;
+      if (!on) return;
+      const f = BD.fireflies[i];
+      const a = (t / f.period + f.phase) * TAU;
+      s.position.set(f.x * this.w + Math.sin(a) * f.rx, f.y * this.h + Math.sin(a * F.wobbleK + F.wobbleShift) * f.ry);
+      s.alpha = F.alpha * (1 - F.twinkle * (0.5 - 0.5 * Math.cos((t / F.twinklePeriod + f.phase * 2) * TAU)));
     });
   }
 
   override destroy(options?: Parameters<Container["destroy"]>[0]): void {
     this.offFrame();
-    this.offQuality();
     super.destroy(options);
   }
 }
