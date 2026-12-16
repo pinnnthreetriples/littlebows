@@ -1,7 +1,7 @@
 // The game's button (owner's pick 2026-12-16, variant 1: «стекло с тонким золотым кантом», no lamps): a thin gold rim,
 // green (or violet, red) glass, a light band sweeping over the glass, a twinkle, the label in sticker text. Origin at its
 // centre; its box (w, h) is the old lamp frame's, so nothing around it moved.
-// Variant «choice» (the deck's ПРОДАТЬ / ОСТАВИТЬ): its own frame with the lamps in its sockets, a violet or blue glass,
+// Variant «choice» (the deck's ПРОДАТЬ / ОСТАВИТЬ): the same rim as a rounded box, a violet or blue glass,
 // a medal with an icon on the left, the word and a line under it; it leans (grows, lights up) while the card is dragged
 // towards it and flashes when its side is chosen.
 import gsap from "gsap";
@@ -23,7 +23,7 @@ export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize:
 
 /** The violet glass: the green glass picture with its hues turned, baked once (a tint only darkens green). */
 let violetTex: Texture | null = null;
-function violetGlass(): Texture {
+export function violetGlass(): Texture {
   if (violetTex) return violetTex;
   const g = tex("bt_glass"), r = g.source.resolution;
   const w = Math.round(g.frame.width * r), h = Math.round(g.frame.height * r);
@@ -51,8 +51,6 @@ export class LampButton extends Container {
   /** the glass (other layers go just above it) */
   readonly glass: Sprite;
   private band: Sprite;
-  private lampsOff: Sprite[] = [];
-  private lampsOn: Sprite[] = [];
   private star: Sprite;
   word: Sticker;
   /** how its word is drawn (to draw its other words ahead with warmStickers) */
@@ -61,7 +59,6 @@ export class LampButton extends Container {
   /** the line under the word (choice variant) */
   sub: Sticker | null = null;
   private flashSp: Sprite | null = null;
-  private leanK = 0;
   constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number }; choice?: ChoiceOpts; kind?: keyof typeof L.kinds } = {}) {
     super({ label: "lampButton" });
     this.w = w;
@@ -105,13 +102,9 @@ export class LampButton extends Container {
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
   }
 
-  /** the choice variant: frame, glass, lamps in the sockets, medal + icon, word + line, the gold light */
+  /** the choice variant: rim, glass, medal + icon, word + line, the gold light */
   private buildChoice(text: string, o: ChoiceOpts): [Sprite, Sprite, Sprite, Sticker, Omit<StickerOpts, "text">] {
     const w = this.w, h = this.h;
-    const fr = new Sprite(tex("bt_choice_frame"));
-    fr.anchor.set(0.5);
-    fr.width = w;
-    fr.height = h;
     const gb = CH.glass[o.glass], name = o.glass === "violet" ? "bt_choice_violet" : "bt_choice_blue";
     const glass = new Sprite(tex(name));
     glass.anchor.set(0.5);
@@ -125,20 +118,11 @@ export class LampButton extends Container {
     band.width = glass.width;
     band.height = glass.height;
     band.position.copyFrom(glass.position);
-    for (const [x, y, sz] of CH.sockets) {
-      const d = Math.max(CH.lampMin, sz * w * CH.lampK);
-      const off = new Sprite(tex("bt_off"));
-      off.anchor.set(0.5);
-      off.width = off.height = d;
-      off.position.set(x * w - w / 2, y * h - h / 2);
-      const on = new Sprite(tex("bt_on"));
-      on.anchor.set(0.5);
-      on.width = on.height = d * L.onK;
-      on.position.copyFrom(off.position);
-      on.blendMode = "add";
-      this.lampsOff.push(off);
-      this.lampsOn.push(on);
-    }
+    const fr = new Sprite(tex("bt_rim_box"));
+    fr.anchor.set(0.5);
+    fr.width = glass.width * L.rimBox.w;
+    fr.height = glass.height * L.rimBox.h;
+    fr.position.copyFrom(glass.position);
     const M = CH.medal, medal = pic("bt_medal", w * M.w, 0, 0);
     medal.position.set(w * M.x - w / 2, h * M.y - h / 2);
     const icon = pic(o.icon, w * CH.icon[o.iconSize]);
@@ -162,13 +146,12 @@ export class LampButton extends Container {
     word.position.set(w * W.x, h * W.y);
     this.sub = new Sticker({ text: o.sub, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * S.fit, letters: false });
     this.sub.position.set(w * S.x, h * S.y);
-    this.addChild(fr, glass, ...this.lampsOff, band, fl, ...this.lampsOn, star, medal, icon, word, this.sub);
+    this.addChild(fr, glass, band, fl, star, medal, icon, word, this.sub);
     return [glass, band, star, word, wordOpts];
   }
 
-  /** choice variant: the card is dragged towards this button, `k` 0..1 (it grows, its light and lamps come up) */
+  /** choice variant: the card is dragged towards this button, `k` 0..1 (it grows, its light comes up) */
   lean(k: number): void {
-    this.leanK = k;
     this.scale.set(deckLook.motion.unit.x + k * CH.leanGrow);
     if (this.flashSp) this.flashSp.alpha = k * CH.flash.lean;
   }
@@ -188,7 +171,7 @@ export class LampButton extends Container {
   }
 
   private dimmed = false;
-  /** «off» (old .spin.off, the «УДАЧИ!» state): a dim glass, no sweep, the lamps glow low */
+  /** «off» (old .spin.off, the «УДАЧИ!» state): a dim glass, no sweep */
   setOff(on: boolean): void {
     this.dimmed = on;
     this.glass.tint = on ? palette[uiLook.lampButton.off.tint] : palette.white;
@@ -201,13 +184,6 @@ export class LampButton extends Container {
 
   update(t: number): void {
     const tt = t + this.t0;
-    // running light: each lamp bright then dims over one cycle, phase by index
-    const low = this.sub ? CH.lampLow + (1 - CH.lampLow) * this.leanK : 0;
-    for (let n = 0; n < this.lampsOn.length; n++) {
-      const u = (((tt + ((n % L.phaseMod) / L.phaseMod) * L.phaseSpread) % L.lampPeriod) + L.lampPeriod) % L.lampPeriod / L.lampPeriod;
-      const a = Math.max(low, u < L.peak ? 1 - u : u < L.dimEnd ? L.dimFrom - ((u - L.peak) / L.dimSpan) * L.dimDrop : L.lampFloor);
-      this.lampsOn[n].alpha = this.dimmed ? a * uiLook.lampButton.off.lampK : a;
-    }
     // sweep band: a slow period, crosses in part of it
     const B = L.sweep;
     const p = ((tt - B.delay) % B.period + B.period) % B.period / B.period;

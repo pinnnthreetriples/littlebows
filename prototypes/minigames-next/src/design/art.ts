@@ -25,7 +25,7 @@ export const art = {
   bt_back: a("bt_back.webp", "core", 60), // the discount plate's arrow button (made to match the close and plus buttons)
   bt_off: a("bt_off.webp", "core", 24),
   bt_star: a("bt_star.webp", "core", 40),
-  bt_rim: a("bt_rim.webp", "core", 360), // the button's thin gold rim (tools/make-rim.mjs)
+  bt_rim: a("bt_rim.webp", "core", 360, { slice: [138, 0, 138, 0], srcW: 795 }), // the button's thin gold rim (tools/make-rim.mjs)
   bt_glass: a("bt_glass.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),
   gl_gold: a("gl_gold.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),
   gl_pink: a("gl_pink.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),
@@ -142,7 +142,7 @@ export const art = {
   sc_spot: a("sc_spot.webp", "chest", 115),
   sc_chain: a("sc_chain.webp", "chest", 80),
   sc_podium: a("sc_podium.webp", "chest", 350),
-  bt_choice_frame: a("bt_choice_frame.webp", "chest", 200),
+  bt_rim_box: a("bt_rim_box.webp", "chest", 200), // the thin gold rim of ПРОДАТЬ / ОСТАВИТЬ (tools/make-rim.mjs)
   bt_choice_violet: a("bt_choice_violet.webp", "chest", 180),
   bt_choice_blue: a("bt_choice_blue.webp", "chest", 180),
   bt_medal: a("bt_medal.webp", "chest", 100),

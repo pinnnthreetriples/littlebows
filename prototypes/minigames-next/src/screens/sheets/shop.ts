@@ -11,12 +11,13 @@ import { glow } from "../../fx/textures";
 import { buyTries, getWallet, methods, packs, refresh } from "../../services/game";
 import { num } from "../../services/i18n";
 import { toast } from "../../ui/dom/toast";
-import { capsule, Frame, panel } from "../../ui/pixi/frames";
+import { Frame, panel } from "../../ui/pixi/frames";
 import { pic, pressable } from "../../ui/pixi/kit";
 import { DEMO } from "../../services/api";
 import { Sheet } from "./base";
 import { pay, refuse, tk } from "./flows";
-import { check, note, taggedLamp, text, type TaggedLamp } from "./parts";
+import { check, lamp, note, pill, text } from "./parts";
+import type { LampButton } from "../../ui/pixi/lampButton";
 
 const K = sheetsLook, SH = K.shop, P = SH.pack, B = K.layout.border;
 type Pack = { count: number; stars: number; cents: number };
@@ -129,7 +130,7 @@ export async function openShop(): Promise<void> {
   y += rows * P.h + (rows - 1) * SH.gap + s.gap;
 
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
-  let cta: TaggedLamp | null = null;
+  let cta: LampButton | null = null;
   let cap: Container | null = null;
   let running = false;
   const run = async (method: "stars" | "cryptobot"): Promise<void> => {
@@ -170,16 +171,17 @@ export async function openShop(): Promise<void> {
 
   const slot = y;
   if (wantStars) {
-    cta = taggedLamp(tk("sheets.starsBtn"), SH.cta.w, { size: SH.cta.size, fit: SH.cta.fit, tag: num(list[pick].stars), star: true, onTap: () => void run("stars") });
+    // no price tag under it (owner 2026-12-16: «125 звёзд убери»): the chosen pack's card says its price
+    cta = lamp(tk("sheets.starsBtn"), SH.cta.w, { size: SH.cta.size, fit: SH.cta.fit, onTap: () => void run("stars") });
     const top = y + SH.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);
-    y = top + cta.h + SH.cta.bottom + K.tag.hang + s.gap;
+    y = top + cta.h + SH.cta.bottom + s.gap;
   }
   if (wantCrypto) {
     const C = SH.crypto;
     cap = new Container({ label: "payCrypto" });
-    const frame = capsule(C.w, C.h);
+    const frame = pill(C.w, C.h, "cap");
     const word = text(tk("sheets.cryptoCap"), "btnViolet", C.size, { fit: C.fit });
     word.position.set(C.w / 2, C.h / 2);
     cap.addChild(frame, word);
@@ -201,7 +203,6 @@ export async function openShop(): Promise<void> {
   function choose(i: number): void {
     pick = i;
     cards.forEach((c, j) => c.choose(j === i, true));
-    if (cta) cta.tag.set(num(list[i].stars));
   }
   cards.forEach((c, j) => c.choose(j === pick, false));
   s.tick((t) => {
