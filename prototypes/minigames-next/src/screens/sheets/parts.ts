@@ -8,7 +8,8 @@ import { ease, rgba, type ColorName } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
 import { capsule, Frame, jelly, Sheen } from "../../ui/pixi/frames";
-import { label, pic, type Label } from "../../ui/pixi/kit";
+import { t } from "../../services/i18n";
+import { label, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
 import { smooth } from "../../ui/pixi/smooth";
 import { uiLook } from "../../design/parts/ui";
@@ -293,4 +294,16 @@ export function roundRays(name: ArtName): Texture {
   t = new Texture({ source: new CanvasSource({ resource: cv }) });
   rayCache.set(name, t);
   return t;
+}
+
+/** The «КРИПТОЙ» capsule under the pay button of the shop and of the top-up (no sum on it: the Mini App shows stars
+ * only). Origin: its centre. */
+export function cryptoCap(onTap: () => void): Container {
+  const C = K.shop.crypto, cap = new Container({ label: "payCrypto" });
+  const word = text(t("sheets.cryptoCap"), "btnViolet", C.size, { fit: C.fit });
+  word.position.set(C.w / 2, C.h / 2);
+  cap.addChild(pill(C.w, C.h, "cap"), word);
+  cap.pivot.set(C.w / 2, C.h / 2);
+  pressable(cap, onTap, { scale: C.press, hit: { x: 0, y: 0, w: C.w, h: C.h } });
+  return cap;
 }

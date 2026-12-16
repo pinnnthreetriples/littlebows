@@ -2,8 +2,8 @@
 payment flow, spent on plays (play.py) and won in the secret room (room.py).
 
 One Telegram Star bought is one game star. A pack is a payable of its own kind (services/payables.py):
-the invoice's delivery credits `invoice.item` stars with a `topup` row of the ledger, once. Only
-Telegram Stars pay for it (the web API opens the invoice with that method)."""
+the invoice's delivery credits `invoice.item` stars with a `topup` row of the ledger, once. It is
+paid with Telegram Stars or CryptoBot, as the page asks (webapp/api_room.py)."""
 
 from aiogram import Bot
 
@@ -40,8 +40,8 @@ async def quote(uow: Uow, count: int) -> Payable:
     if count not in await packs(uow):
         raise Notice(t(BAD_PACK))
     cents, stars = await price(uow)
-    # The dollar price only keeps the payable valid (CryptoBot is never offered for it): the
-    # try's price in dollars per star it costs.
+    # The dollar price (CryptoBot's): a game star costs what a star of the try's price does, so
+    # a try bought through topped-up stars costs the same as one bought with CryptoBot directly.
     dollars = cents * count // stars if stars > 0 else count
     return Payable(
         kind=KEY,

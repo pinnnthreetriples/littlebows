@@ -123,6 +123,7 @@ const uk: Messages = {
   "topup.title": "ПОПОВНИТИ",
   "topup.pay": "ОПЛАТИТИ",
   "topup.paid": "Оплачено! Зірки нараховано",
+  "topup.cryptoLater": "Зірки прийдуть після\u00A0оплати",
   "net.down": "Немає зв'язку",
   "net.check": "Перевір інтернет і\u00A0спробуй ще\u00A0раз",
   "net.retry": "ПОВТОРИТИ",
