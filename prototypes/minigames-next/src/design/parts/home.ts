@@ -176,7 +176,8 @@ export const homeLook = {
   /** the discount bar: size, its pictures, the little animations */
   offerBar: {
     w: 358, h: 60, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30,
-    btnSize: 12, handAnchorY: 0.86,
+    /** the title's size: a step under the headings' 16, the words share the plate with the clock */
+    titleSize: 15, btnSize: 12, handAnchorY: 0.86,
     tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
     hopFrac: 0.12, pressScale: 0.98,
   },
