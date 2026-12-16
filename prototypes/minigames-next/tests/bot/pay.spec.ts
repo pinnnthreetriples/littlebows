@@ -2,7 +2,7 @@
 // toast": no number in it).
 // No real payment: the invoice link is a fake one and openInvoice is the fake Telegram's.
 import { test, expect, type Page } from "@playwright/test";
-import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, stateBody, tapText, texts, tgCalls, toasts, watch, type TgOptions } from "./tg";
+import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch, type TgOptions } from "./tg";
 
 /** the top-up's pay button: the word «ОПЛАТИТЬ» (the chosen pack's amount hangs on a tag under it) */
 const PAY = /^ОПЛАТИТЬ$/;
@@ -47,7 +47,7 @@ const SCREENS = {
     path: "/api/tries/buy",
     reply: { url: INVOICE_URL, method: "stars" },
     open: (page: Page) => page.mouse.click(367, 37),
-    pickOther: (page: Page) => tapText(page, /^10 /),
+    pickOther: (page: Page) => tapText(page, /^\u00d7\s?10$/),
   },
 } as const;
 
@@ -95,14 +95,20 @@ for (const screen of ["topup", "shop"] as const) {
     test(`${screen}: ${how} returns to the same sheet with the pack still picked, and sends nothing`, async ({ page }) => {
       const w = await payScreen(page, screen, BOTH, true);
       await expect.poll(() => visible(page, WORDS.back), { timeout: 10_000 }).toBe(true);
-      if (how === "НАЗАД button") await tapText(page, WORDS.back);
-      else await back(page);
+      if (how === "НАЗАД button") {
+        // the window's own button is the lowest «НАЗАД» (the profile's back arrow lies under the sheet)
+        const b = (await texts(page)).filter((t) => WORDS.back.test(t.text) && !t.off).sort((p, q) => q.y - p.y)[0];
+        await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
+      } else await back(page);
       // the sheet's own button is on the screen again and the window is gone
       await expect.poll(() => visible(page, PAY), { timeout: 10_000 }).toBe(true);
       expect(await visible(page, WORDS.crypto)).toBe(false);
       expect(w.count(S.path), "nothing is sent by going back").toBe(0);
       // the pack picked before the trip is the one asked for after it
       await tapText(page, PAY);
+      // the window's rows come in one after another: tapped once both words stand still
+      await expect.poll(() => visible(page, WORDS.crypto), { timeout: 20_000 }).toBe(true);
+      await settle(page);
       await tapText(page, WORDS.stars);
       await expect.poll(() => w.count(S.path), { timeout: 10_000 }).toBe(1);
       expect(Object.values(w.of(S.path)[0].body ?? {})).toContain(screen === "topup" ? 500 : 10);

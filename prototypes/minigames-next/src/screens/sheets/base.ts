@@ -24,6 +24,13 @@ let host: Container | null = null;
 let current: Sheet | null = null;
 let seq = 0;
 
+/** the tweens of a part and of everything in it end before it is destroyed (a tween that writes to a destroyed part throws on every frame, and the whole game's clock stops with it) */
+function stopTree(c: Container): void {
+  gsap.killTweensOf(c);
+  gsap.killTweensOf(c.scale);
+  for (const k of c.children) stopTree(k as Container);
+}
+
 export interface SheetOpts {
   title: string;
   tone: RibbonTone;
@@ -60,9 +67,12 @@ export class Sheet {
   private errShift = 0;
   /** a second page shown in the same panel (the pay window): what is on it, the panel's height and the ribbon's words before it, what Back does */
   private pageNode: Container | null = null;
-  private pageWas: { h: number; title: string } | null = null;
+  private pageWas: { h: number } | null = null;
+  /** the second page's own ribbon (the first one's words are never changed: a ribbon re-laid with new words drifts along its band) and its shine */
+  private pageRibbon: Ribbon | null = null;
+  private pageShine: gsap.core.Animation | null = null;
   private pageId = "";
-  private title = "";
+  private tone: RibbonTone;
   private restY = 0;
   private closed = false;
   private dimA: number;
@@ -79,7 +89,7 @@ export class Sheet {
     this.bundles = ["win", ...(o.bundles ?? [])];
     this.done = new Promise<void>((r) => (this.finish = r));
     this.ribbon = new Ribbon(o.title, o.tone);
-    this.title = o.title;
+    this.tone = o.tone;
     this.dom = !!activeScene()?.dom;
   }
 
@@ -245,10 +255,16 @@ export class Sheet {
   page(node: Container, h: number, title: string): void {
     if (this.pageNode || this.closed) return;
     this.pageNode = node;
-    this.pageWas = { h: this.h, title: this.title };
+    this.pageWas = { h: this.h };
     this.content.visible = false;
     this.box.addChildAt(node, this.box.getChildIndex(this.content) + 1);
-    this.setTitle(title);
+    const r = (this.pageRibbon = new Ribbon(title, this.tone));
+    r.pivot.copyFrom(this.ribbon.pivot);
+    r.position.copyFrom(this.ribbon.position);
+    r.scale.copyFrom(this.ribbon.scale);
+    this.ribbon.visible = false;
+    this.box.addChildAt(r, this.box.getChildIndex(this.cross));
+    this.pageShine = shine(r.title, { ...M.shine });
     this.resize(h);
     pushOverlay("sheet", this.pageId, () => this.leavePage());
   }
@@ -258,10 +274,15 @@ export class Sheet {
     if (!node || !was) return;
     this.pageNode = this.pageWas = null;
     popOverlay(this.pageId);
-    gsap.killTweensOf(node);
+    stopTree(node);
     node.destroy({ children: true });
     this.content.visible = true;
-    this.setTitle(was.title);
+    this.pageShine?.kill();
+    this.pageShine = null;
+    if (this.pageRibbon) stopTree(this.pageRibbon);
+    this.pageRibbon?.destroy({ children: true });
+    this.pageRibbon = null;
+    this.ribbon.visible = true;
     this.resize(was.h);
   }
 
@@ -270,16 +291,17 @@ export class Sheet {
     return !!this.pageNode;
   }
 
-  private setTitle(text: string): void {
-    this.title = text;
-    this.ribbon.setText(text);
-  }
+
 
   private frame(t: number): void {
     const S = M.sway;
     const w = Math.sin((t / S.period) * Math.PI * 2);
     this.ribbon.rotation = w * S.deg * D2R;
     this.ribbon.update(t);
+    if (this.pageRibbon) {
+      this.pageRibbon.rotation = this.ribbon.rotation;
+      this.pageRibbon.update(t);
+    }
     const u = (t % M.flip.period) / M.flip.period;
     const [turn, k] = keyframes(u, M.flip.frames);
     this.flip.rotation = turn * D2R;
@@ -324,6 +346,8 @@ export class Sheet {
   private dispose(): void {
     for (const s of this.stops) s();
     for (const a of this.loops) a.kill();
+    this.pageShine?.kill();
+    if (this.pageNode) stopTree(this.pageNode);
     gsap.killTweensOf([this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale]);
     this.root.destroy({ children: true, context: true });
     if (this.dom) this.overDom(false);
