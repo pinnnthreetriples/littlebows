@@ -194,6 +194,8 @@ export const sheetsLook = {
     on: { pop: 1.07, glow: "green5", glowAlpha: 0.55, glowK: 1.3, duration: time.medium2 },
     tick: { size: 22, right: 8, y: 4, duration: time.medium3 },
     cta: { ...cta.main, top: -4, bottom: -8 },
+    /** the «КРИПТОЙ» capsule under the pay button: the gap over it and under it */
+    crypto: { top: 14, bottom: 0 },
   },
   ease: { pick: ease.spring, pop: ease.pop, out: ease.out },
 } as const;

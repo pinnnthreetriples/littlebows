@@ -3,20 +3,20 @@
 // first sheets' logic: POST /api/tries/buy, a Telegram invoice (stars), CryptoBot out of sight.
 import gsap from "gsap";
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
-import { haptic, tg } from "../../core/telegram";
+import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease, palette } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
-import { buyTries, getWallet, methods, packs, refresh } from "../../services/game";
+import { buyTries, getWallet, methods, packs } from "../../services/game";
 import { num } from "../../services/i18n";
 import { toast } from "../../ui/dom/toast";
 import { Frame, panel } from "../../ui/pixi/frames";
-import { pic, pressable } from "../../ui/pixi/kit";
+import { pic } from "../../ui/pixi/kit";
 import { DEMO } from "../../services/api";
 import { Sheet } from "./base";
-import { pay, refuse, tk } from "./flows";
-import { check, lamp, note, pill, text } from "./parts";
+import { pay, payCrypto, refuse, tk } from "./flows";
+import { check, cryptoCap, lamp, note, text } from "./parts";
 import type { LampButton } from "../../ui/pixi/lampButton";
 
 const K = sheetsLook, SH = K.shop, P = SH.pack, B = K.layout.border;
@@ -173,17 +173,7 @@ export async function openShop(): Promise<void> {
         // no number in the toast: the server may not have counted the payment yet
         if (await pay(r.url, () => getWallet().tries !== was, tk("shop.paid"))) s.close();
       } else {
-        // CryptoBot: paid out of sight; the numbers are re-read when the player returns
-        if (/^https:\/\/t\.me\//.test(r.url) && tg?.openTelegramLink) tg.openTelegramLink(r.url);
-        else window.open(r.url, "_blank", "noopener");
-        toast(tk("shop.cryptoLater"));
-        const back = (): void => {
-          if (document.visibilityState === "visible") {
-            document.removeEventListener("visibilitychange", back);
-            void refresh().catch(() => undefined);
-          }
-        };
-        document.addEventListener("visibilitychange", back);
+        payCrypto(r.url, tk("shop.cryptoLater"));
         s.close();
       }
     } catch (e) {
@@ -204,17 +194,10 @@ export async function openShop(): Promise<void> {
     y = top + cta.h + SH.cta.bottom + s.gap;
   }
   if (wantCrypto) {
-    const C = SH.crypto;
-    cap = new Container({ label: "payCrypto" });
-    const frame = pill(C.w, C.h, "cap");
-    const word = text(tk("sheets.cryptoCap"), "btnViolet", C.size, { fit: C.fit });
-    word.position.set(C.w / 2, C.h / 2);
-    cap.addChild(frame, word);
-    cap.pivot.set(C.w / 2, C.h / 2);
-    cap.position.set(cx, y + C.h / 2);
-    pressable(cap, () => void run("cryptobot"), { scale: C.press, hit: { x: 0, y: 0, w: C.w, h: C.h } });
+    cap = cryptoCap(() => void run("cryptobot"));
+    cap.position.set(cx, y + SH.crypto.h / 2);
     s.content.addChild(cap);
-    y += C.h;
+    y += SH.crypto.h;
   }
   if (!wantStars && !wantCrypto) {
     const none = note(tk("shop.none"), cw);

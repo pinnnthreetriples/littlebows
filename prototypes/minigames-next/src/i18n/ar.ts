@@ -133,6 +133,7 @@ const ar: Messages = {
   "topup.title": "اشحن",
   "topup.pay": "ادفع",
   "topup.paid": "تم الدفع! أُضيفت النجوم",
+  "topup.cryptoLater": "ستصل النجوم بعد الدفع",
   "net.down": "لا يوجد اتصال",
   "net.check": "تحقق من الإنترنت وحاول مرة أخرى",
   "net.retry": "أعد المحاولة",

@@ -133,6 +133,7 @@ export const ru = {
   "topup.title": "ПОПОЛНИТЬ",
   "topup.pay": "ОПЛАТИТЬ",
   "topup.paid": "Оплачено! Звёзды начислены",
+  "topup.cryptoLater": "Звёзды придут после\u00A0оплаты",
   "net.down": "Нет связи",
   "net.check": "Проверь интернет и\u00A0попробуй ещё\u00A0раз",
   "net.retry": "ПОВТОРИТЬ",

@@ -1,7 +1,7 @@
 // What the sheets do with the server (kept from the first sheets): an invoice, the wait for the wallet, the top-up.
-import { openInvoice, openLink } from "../../core/telegram";
+import { openInvoice, openLink, tg } from "../../core/telegram";
 import { wording } from "../../services/api";
-import { getWallet, topup, watchWallet as watch } from "../../services/game";
+import { getWallet, refresh, topup, watchWallet as watch } from "../../services/game";
 import { t, type Key } from "../../services/i18n";
 import { toast } from "../../ui/dom/toast";
 import type { Sheet } from "./base";
@@ -60,14 +60,33 @@ export async function pay(url: string, changed: () => boolean, done: string): Pr
   return false;
 }
 
-/** The pay flow of a top-up of `n` stars on an open sheet; the sheet closes when it is paid. */
-export async function runTopup(n: number, sheet: Sheet): Promise<void> {
+/** CryptoBot: paid out of sight. Its link opens in Telegram, the toast `later` says what comes after the payment, and
+ * the numbers are read again when the player is back on the page. */
+export function payCrypto(url: string, later: string): void {
+  if (/^https:\/\/t\.me\//.test(url) && tg?.openTelegramLink) tg.openTelegramLink(url);
+  else window.open(url, "_blank", "noopener");
+  toast(later);
+  const back = (): void => {
+    if (document.visibilityState === "visible") {
+      document.removeEventListener("visibilitychange", back);
+      void refresh().catch(() => undefined);
+    }
+  };
+  document.addEventListener("visibilitychange", back);
+}
+
+/** The pay flow of a top-up of `n` stars by `method` on an open sheet; the sheet closes when it is paid (CryptoBot:
+ * when its invoice is opened). */
+export async function runTopup(n: number, sheet: Sheet, method: "stars" | "cryptobot" = "stars"): Promise<void> {
   sheet.busy(true);
   const was = getWallet().stars;
   try {
-    const r = await topup(n);
+    const r = await topup(n, method);
     if (!r.url) {
       toast(tk("topup.paid"));
+      sheet.close();
+    } else if (method === "cryptobot") {
+      payCrypto(r.url, tk("topup.cryptoLater"));
       sheet.close();
     } else if (await pay(r.url, () => getWallet().stars !== was, tk("topup.paid"))) sheet.close();
   } catch (e) {

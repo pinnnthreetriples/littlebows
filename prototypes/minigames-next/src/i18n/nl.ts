@@ -133,6 +133,7 @@ const nl: Messages = {
   "topup.title": "OPWAARDEREN",
   "topup.pay": "BETAAL",
   "topup.paid": "Betaald! Sterren toegevoegd",
+  "topup.cryptoLater": "De sterren komen na betaling",
   "net.down": "Geen verbinding",
   "net.check": "Controleer je internet en probeer opnieuw",
   "net.retry": "OPNIEUW",
