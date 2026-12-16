@@ -245,17 +245,18 @@ export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise
   await page.mouse.click(hit!.x + hit!.w / 2, hit!.y + hit!.h / 2);
 }
 
-/** From the home into the wheel game, then taps on its spin button until the page asks for a play (`asked`): the
- * button takes taps only once the game's entrance has ended, which takes longer on a software-drawn browser. */
+/** From the home into the wheel game, then taps on the ruby in its hub (the spin button, owner 2026-12-16: no «КРУТИТЬ»
+ * over it) until the page asks for a play (`asked`): a tap during the game's entrance waits for it, which takes longer on a
+ * software-drawn browser. */
 export async function spinOnce(page: Page, asked: () => boolean): Promise<void> {
   // the home has no title ribbon any more: the wheel itself (the middle of a 390 × 844 screen, as tests/e2e/nav.spec.ts) enters the game
   await page.mouse.click(195, 376);
-  // the home's own «КРУТИТЬ» goes with the home: wait for the game's (the home's «КОСТИ» tile is gone)
+  // wait for the home to go (its «КОСТИ» tile is gone)
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "КОСТИ"), { timeout: 15_000 }).toBe(false);
   for (let i = 0; i < 8 && !asked(); i++) {
     await settle(page);
-    const button = (await texts(page)).find((t) => t.text === "КРУТИТЬ");
-    if (button) await page.mouse.click(button.x + button.w / 2, button.y + button.h / 2);
+    const hub = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { wheel: { x: number; y: number } } | undefined } }).__probe.hook("spinShow")?.wheel);
+    if (hub) await page.mouse.click(hub.x, hub.y);
     await expect.poll(asked, { timeout: 2_000 }).toBe(true).catch(() => undefined);
   }
   expect(asked(), "the spin button asked the server for a play").toBe(true);

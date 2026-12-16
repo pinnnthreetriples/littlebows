@@ -166,9 +166,10 @@ export class SwipeHint extends Container {
   private p = { a: P.swipe.a0 as number, press: 0, tail: 0, line: 0, ring: P.swipe.ring.from as number };
   private tl: gsap.core.Timeline;
   private idle = new Idle();
-  constructor() {
+  /** `cuff`: the hand's sleeve (the room's night one there) */
+  constructor(cuff: "hd_cuff" | "nw_cuff" = "hd_cuff") {
     super({ label: "swipeHint" });
-    this.hand = handParts(P.swipe.hand);
+    this.hand = handParts(P.swipe.hand, cuff);
     const W = P.swipe;
     this.eventMode = "none";
     this.visible = false;
@@ -273,56 +274,6 @@ function pokeFrame(h: { c: Container; hn: Sprite; cf: Sprite }, rings: Sprite[],
     r.width = r.height = R.size * (R.from + (R.to - R.from) * (1 - (1 - q) * (1 - q)));
     r.alpha = q < R.peakAt ? q / R.peakAt : (1 - q) / (1 - R.peakAt);
   });
-}
-
-/** The hub hint (the secret room, where the stone in the centre is the button): the hand pokes the hub, two rings ripple
- *  from it. Drawn inside the wheel's root at its centre (one stage px = 1 / K0 wheel units); it comes after a quiet while
- *  and goes at a touch, as the swipe hint does. */
-export class HubHint extends Container {
-  private hand = handParts(P.tap.hand, "nw_cuff");
-  private rings = [new Sprite(ringTex()), new Sprite(ringTex())];
-  private idle = new Idle();
-  constructor() {
-    super({ label: "hubHint" });
-    this.eventMode = "none";
-    this.visible = false;
-    this.alpha = 0;
-    const u = 1 / K0;
-    this.scale.set(u);
-    for (const r of this.rings) {
-      r.anchor.set(0.5);
-      r.blendMode = "add";
-      r.tint = palette.gold2;
-    }
-    this.addChild(...this.rings, this.hand.c);
-  }
-  /** a finger touched the screen: the hint goes and waits a while */
-  seen(t: number): void {
-    if (this.idle.seen(t)) this.fade(false);
-  }
-  /** something opened over the scene (a sheet, the win window, a scene change): the hint is gone at once */
-  hold(t: number): void {
-    if (!this.visible) return;
-    this.idle.seen(t);
-    gsap.killTweensOf(this);
-    this.alpha = 0;
-    this.visible = false;
-  }
-  /** every frame: `waiting` = the wheel is idle, untouched, the camera out */
-  update(t: number, waiting: boolean): void {
-    const w = this.idle.want(t, waiting);
-    if (w !== null) this.fade(w);
-    if (this.visible) pokeFrame(this.hand, this.rings, t);
-  }
-  private fade(on: boolean): void {
-    if (on) this.visible = true;
-    gsap.to(this, { alpha: on ? 1 : 0, duration: P.swipe.fade, overwrite: true, onComplete: () => {
-      if (!this.idle.shownNow) this.visible = false;
-    } });
-  }
-  dispose(): void {
-    gsap.killTweensOf(this);
-  }
 }
 
 /** The tap hint, in the 390-wide stage (the scene places it at stage 195, 400 and scales it with the stage). */

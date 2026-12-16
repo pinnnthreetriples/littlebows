@@ -16,7 +16,7 @@ const TAU = Math.PI * 2;
 export class TrailLine extends Graphics {
   /** transparent at 0, opaque from `fade` on; aimed from the tail to the head every frame (its transform) */
   private grad = new FillGradient({
-    start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, textureSpace: "global", textureSize: T.gradSize,
+    start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, textureSpace: "global", textureSize: T.gradSize, // not-look: a unit gradient, aimed by its transform every frame
     colorStops: [{ offset: 0, color: rgba("white", 0) }, { offset: T.fade, color: rgba("white", 1) }, { offset: 1, color: rgba("white", 1) }],
   });
 
