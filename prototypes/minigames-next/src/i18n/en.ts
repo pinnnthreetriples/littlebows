@@ -123,6 +123,7 @@ const en: Messages = {
   "topup.title": "TOP UP",
   "topup.pay": "PAY",
   "topup.paid": "Paid! Stars added",
+  "topup.cryptoLater": "Stars arrive after the payment",
   "net.down": "No connection",
   "net.check": "Check the internet and try again",
   "net.retry": "RETRY",

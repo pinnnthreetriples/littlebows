@@ -2,7 +2,7 @@
 // toast": no number in it).
 // No real payment: the invoice link is a fake one and openInvoice is the fake Telegram's.
 import { test, expect, type Page } from "@playwright/test";
-import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, stateBody, tapText, tgCalls, toasts, watch, type TgOptions } from "./tg";
+import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, stateBody, tapText, texts, tgCalls, toasts, watch, type TgOptions } from "./tg";
 
 /** the top-up's pay button: the word «ОПЛАТИТЬ» (the chosen pack's amount hangs on a tag under it) */
 const PAY = /^ОПЛАТИТЬ$/;
@@ -23,6 +23,36 @@ async function topUp(page: Page, invoice: TgOptions["invoice"]): Promise<ReturnT
 }
 
 const linked = async (page: Page) => (await tgCalls(page)).some((c) => c[0] === "openTelegramLink" && c[1] === INVOICE_URL);
+
+test("«КРИПТОЙ» in the top-up (the bot has CryptoBot on): the invoice is asked for by that method and opened as a Telegram link", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page, { invoice: "paid" });
+  const state = stateBody();
+  state.tries.methods = ["stars", "cryptobot"];
+  await mockServer(page, state);
+  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL }));
+  await openGame(page);
+  await home(page);
+  await page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));
+  await tapText(page, /^ПОПОЛНИТЬ$/);
+  await tapText(page, /^КРИПТОЙ$/);
+  await expect.poll(() => w.of("/api/wallet/topup").map((h) => h.body?.method), { timeout: 10_000 }).toEqual(["cryptobot"]);
+  await expect.poll(() => linked(page), { timeout: 10_000 }).toBe(true);
+  // CryptoBot's invoice is not Telegram's own: openInvoice is not used for it
+  expect((await tgCalls(page)).some((c) => c[0] === "openInvoice")).toBe(false);
+});
+
+test("no «КРИПТОЙ» in the top-up while the bot offers Stars only", async ({ page }) => {
+  await installTelegram(page, { invoice: "paid" });
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  await page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));
+  await tapText(page, /^ПОПОЛНИТЬ$/);
+  const words = async () => (await texts(page)).filter((t) => !t.off).map((t) => t.text);
+  await expect.poll(words, { timeout: 20_000 }).toContain("ОПЛАТИТЬ");
+  expect(await words()).not.toContain("КРИПТОЙ");
+});
 
 test("openInvoice reports «failed»: the invoice is opened as a Telegram link instead", async ({ page }) => {
   await topUp(page, "failed");

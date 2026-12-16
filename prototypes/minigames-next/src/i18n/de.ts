@@ -123,6 +123,7 @@ const de: Messages = {
   "topup.title": "AUFLADEN",
   "topup.pay": "ZAHLEN",
   "topup.paid": "Bezahlt! Sterne gutgeschrieben",
+  "topup.cryptoLater": "Sterne kommen nach der Zahlung",
   "net.down": "Keine Verbindung",
   "net.check": "Prüfe das Internet und versuch es nochmal",
   "net.retry": "NOCHMAL",

@@ -123,6 +123,7 @@ const tr: Messages = {
   "topup.title": "YÜKLE",
   "topup.pay": "ÖDE",
   "topup.paid": "Ödendi! Yıldızlar eklendi",
+  "topup.cryptoLater": "Yıldızlar ödemeden sonra gelir",
   "net.down": "Bağlantı yok",
   "net.check": "İnterneti kontrol et ve tekrar dene",
   "net.retry": "TEKRAR",

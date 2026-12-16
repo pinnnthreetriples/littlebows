@@ -123,6 +123,7 @@ const pl: Messages = {
   "topup.title": "DOŁADUJ",
   "topup.pay": "ZAPŁAĆ",
   "topup.paid": "Zapłacono! Gwiazdki dodane",
+  "topup.cryptoLater": "Gwiazdki pojawią się po płatności",
   "net.down": "Brak połączenia",
   "net.check": "Sprawdź internet i spróbuj ponownie",
   "net.retry": "POWTÓRZ",
