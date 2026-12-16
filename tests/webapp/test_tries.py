@@ -101,6 +101,23 @@ async def test_buying_with_cryptobot_answers_with_the_cryptobot_link(
     assert (invoice.item, invoice.method) == (1, "cryptobot")
 
 
+@respx.mock
+@pytest.mark.usefixtures("new_game_on")  # the wallet's API is the new game's
+async def test_topping_up_with_cryptobot_answers_with_the_cryptobot_link(
+    both: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    fake = FakeCryptoBot()
+    await open_game(sessionmaker)
+    resp = await both.post(
+        "/api/wallet/topup", headers=auth(), json={"stars": 100, "method": "cryptobot"}
+    )
+    assert resp.status == 200
+    assert await resp.json() == {"url": "https://t.me/CryptoBot?start=IV1"}
+    assert fake.create.call_count == 1
+    (invoice,) = await _invoices(sessionmaker)
+    assert (invoice.kind, invoice.item, invoice.method) == ("game_stars", 100, "cryptobot")
+
+
 @pytest.mark.parametrize(
     "body",
     [

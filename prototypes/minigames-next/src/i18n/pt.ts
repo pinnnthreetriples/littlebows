@@ -131,6 +131,7 @@ const pt: Messages = {
   "topup.title": "RECARREGAR",
   "topup.pay": "PAGAR",
   "topup.paid": "Pago! Estrelas adicionadas",
+  "topup.cryptoLater": "As estrelas chegam após o pagamento",
   "net.down": "Sem conexão",
   "net.check": "Verifique a internet e tente de novo",
   "net.retry": "REPETIR",

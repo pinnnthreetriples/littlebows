@@ -8,15 +8,16 @@ import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
-import { topupPacks } from "../../services/game";
+import { DEMO } from "../../services/api";
+import { methods, topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
-import { pic } from "../../ui/pixi/kit";
+import type { LampButton } from "../../ui/pixi/lampButton";
 import { ease } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
-import { check, lamp, note, smallButton, type SmallButton } from "./parts";
+import { check, cryptoCap, lamp, note, smallButton, type SmallButton } from "./parts";
 
-const K = sheetsLook, U = K.topup, B = K.layout.border;
+const K = sheetsLook, U = K.topup, SH = K.shop, B = K.layout.border;
 
 export async function openTopup(): Promise<void> {
   const list = topupPacks();
@@ -89,17 +90,35 @@ export async function openTopup(): Promise<void> {
     });
   }
 
-  // «ОПЛАТИТЬ»; no price tag under it (owner 2026-12-16): the chosen amount is the marked button above
+  // «ОПЛАТИТЬ» (Telegram Stars; no price tag under it, owner 2026-12-16: the chosen amount is the marked button above)
+  // and «КРИПТОЙ» under it, as the tries' shop has them (owner 2026-12-16): each one when the bot has its method on
+  const ms = methods();
+  const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
   const slot = y;
-  const cta = lamp(tk("topup.pay"), U.cta.w, { size: U.cta.size, fit: U.cta.fit, onTap: () => void runTopup(list[pick], s) });
+  let cta: LampButton | null = null, cap: Container | null = null;
   choose(pick, false);
-  const top = y + U.cta.top;
-  cta.position.set(cx, top + cta.h / 2);
-  s.content.addChild(cta);
-  y = top + cta.h + U.cta.bottom;
-  s.errorSlot(slot, [cta]);
-  void pic;
-  s.tick((t) => cta.update(t));
+  if (wantStars) {
+    cta = lamp(tk("topup.pay"), U.cta.w, { size: U.cta.size, fit: U.cta.fit, onTap: () => void runTopup(list[pick], s) });
+    const top = y + U.cta.top;
+    cta.position.set(cx, top + cta.h / 2);
+    s.content.addChild(cta);
+    y = top + cta.h + U.cta.bottom;
+  }
+  if (wantCrypto) {
+    if (wantStars) y += U.crypto.top;
+    cap = cryptoCap(() => void runTopup(list[pick], s, "cryptobot"));
+    cap.position.set(cx, y + SH.crypto.h / 2);
+    s.content.addChild(cap);
+    y += SH.crypto.h + U.crypto.bottom;
+  }
+  if (!wantStars && !wantCrypto) {
+    const none = note(tk("shop.none"), cw);
+    none.position.set(cx, y + none.height / 2);
+    s.content.addChild(none);
+    y += none.height;
+  }
+  s.errorSlot(slot, [cta, cap].filter((c): c is Container => !!c));
+  s.tick((t) => cta?.update(t));
   s.present(y + B, [rSub, rPacks]);
   return s.done;
 }
