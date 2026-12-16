@@ -24,7 +24,9 @@ const wordW = (text: string) => measure(text, D.tone.size, sticker.btnGreen.trac
 /** the buttons and the top edge of their block (the price pill sticks out above the green one) */
 function buttons(W: number, H: number, sellText: string, allText: string) {
   const grid = W - 2 * L.side, h = Math.min(D.h, Math.max(D.hMin, H * D.hK));
-  const need = [wordW(sellText), wordW(allText)].map((w) => w + D.caps * h);
+  // a button's word lies on its glass, between the gold frame's star ends, at most `word` of the glass's width
+  const F = uiLook.lampButton.frame, ends = 2 * F.glassX * F.h * h;
+  const need = [wordW(sellText), wordW(allText)].map((w) => w / F.word + ends);
   const y = H - Math.max(D.bottomMin, Math.min(D.bottom, H * D.bottomK));
   const under = L.caption.dy + L.caption.size;
   // the price pill's top on the green button's corner
