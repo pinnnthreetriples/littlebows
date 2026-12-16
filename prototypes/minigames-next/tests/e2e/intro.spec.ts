@@ -23,7 +23,8 @@ test("three steps in order; «ПОНЯТНО» closes it on the home (not the wh
   const errors = await open(page, "lang=ru&intro=1&keys=0");
   await waitText(page, /^ДОБРО ПОЖАЛОВАТЬ$/);
   expect(await has(page, /^Забирай/)).toBe(true);
-  expect(await has(page, /^бесплатно$/)).toBe(true);
+  // the big line breaks by the window's width: «бесплатно» ends one of its lines
+  expect(await has(page, /бесплатно$/)).toBe(true);
   await tap(page, /^ПОЕХАЛИ$/);
   await waitText(page, /^ДАЛЬШЕ$/);
   expect((await hook(page))?.step).toBe(2);

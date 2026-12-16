@@ -47,7 +47,8 @@ export const introLook = {
     big: { size: 24, sw: 4, depth: 3, line: 28, gap: 8, track: 0 },
     body: { size: 15, line: 21, gap: 12, space: 0.3, color: "violet1", shadow: "ink5" },
     button: { ...cta.main, sw: 3.5, depth: 3, gap: 12 },
-    link: { size: 14, gap: 4, color: "violet2", shadow: "ink5", underline: 1, underlineDy: 9, hit: { w: 160, h: 48 } },
+    // 15: at the smallest scale (minScale) it is still the game's smallest readable size
+    link: { size: 15, gap: 4, color: "violet2", shadow: "ink5", underline: 1, underlineDy: 9, hit: { w: 160, h: 48 } },
     minScale: 0.8,
     /** a main word (the greeting, the big line, the buttons) is never under this on the screen; passes of the ribbon's fit */
     mainPx: 16.5, fitPasses: 3,
