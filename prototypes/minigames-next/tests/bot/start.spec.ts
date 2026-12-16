@@ -10,7 +10,7 @@ const EMPTY = "Сейчас нечего выиграть";
 const OFF = "Игра сейчас недоступна";
 const AUTH = "Открой игру из бота";
 
-test("normal start: ready after the home is drawn, only our server asked, no errors, nothing refused by the CSP", async ({ page }) => {
+test("normal start: Telegram's loader gives way to the loading screen, only our server asked, no errors, nothing refused by the CSP", async ({ page }) => {
   const errs = errors(page);
   const w = watch(page);
   const failed: string[] = [];
@@ -23,9 +23,9 @@ test("normal start: ready after the home is drawn, only our server asked, no err
   // soft: every broken promise of the start is reported, not only the first
   const calls = await tgCalls(page);
   expect.soft(calls.map((c) => c[0])).toContain("ready");
-  const at = await page.evaluate(() => (window as unknown as { __tgReadyAt?: { canvas: boolean; call: number } }).__tgReadyAt);
-  // Telegram's ready() comes once the game is up, not as the first thing the page does
-  expect.soft(at?.canvas, "a canvas was in #app when ready() was called").toBe(true);
+  const at = await page.evaluate(() => (window as unknown as { __tgReadyAt?: { scene: boolean; call: number } }).__tgReadyAt);
+  // Telegram's ready() comes once the loading screen is there: the player never sees an empty page
+  expect.soft(at?.scene, "the loading screen was in the page when ready() was called").toBe(true);
   expect.soft(at?.call, "ready() was not the first Telegram call").toBeGreaterThan(1);
   const origin = new URL(page.url()).origin;
   const away = w.all.map((r) => r.url()).filter((u) => !u.startsWith(origin) && !u.startsWith("data:") && !u.startsWith("blob:") && u !== "https://telegram.org/js/telegram-web-app.js");
@@ -35,6 +35,10 @@ test("normal start: ready after the home is drawn, only our server asked, no err
   expect.soft(errs).toEqual([]);
   expect.soft(failed).toEqual([]);
   expect.soft(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+  // the loading screen shows the home's own pictures: the same files, not a second size of them
+  const scene = new Set(w.all.map((r) => new URL(r.url()).pathname).filter((p) => /bg_(curtain|portal)/.test(p)));
+  expect.soft([...scene], "one file of the curtain and one of the portal").toHaveLength(2);
+  await expect(page.locator("#lb-boot")).toHaveCount(0);
 });
 
 test("/api/state unreachable: «no connection» screen, then it recovers by itself when the server answers", async ({ page }) => {
@@ -45,6 +49,7 @@ test("/api/state unreachable: «no connection» screen, then it recovers by itse
   await openGame(page);
   await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
   await expect(downShown(page)).toContainText(NET_CHECK);
+  await expect(page.locator("#lb-boot"), "the loading screen makes room for it").toBeHidden();
   down = false;
   // the screen retries every 5 s by itself
   await expect.poll(() => isReady(page), { timeout: 15_000 }).toBe(true);
@@ -118,7 +123,7 @@ test("Telegram 6.4 whose setHeaderColor throws on a hex colour: the game still s
   expect(hex, "setHeaderColor with a hex colour on a client < 6.9").toEqual([]);
 });
 
-test("a slow start (the pictures take long): Telegram's ready() after ~3 s, «Загрузка…» without the step's code (only the error screen shows it), then the home", async ({ page }) => {
+test("a slow start (the pictures take long): the loading screen at once, its bulbs come on as the game loads, no words on it, then the home", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
   // the first atlas answers only after 6 s
@@ -126,14 +131,17 @@ test("a slow start (the pictures take long): Telegram's ready() after ~3 s, «З
     await new Promise((done) => setTimeout(done, 6_000));
     await r.continue();
   });
-  const t0 = Date.now();
   await openGame(page);
   await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "ready"), { timeout: 5_000 }).toBe(true);
-  expect(Date.now() - t0, "ready() well before the pictures arrive").toBeLessThan(5_500);
-  const wait = page.locator(".dm-wait");
-  await expect(wait).toContainText("ЗАГРУЗКА…");
-  await expect(wait).not.toContainText("#");
+  const boot = page.locator("#lb-boot");
+  await expect(boot).toBeVisible();
+  expect((await boot.innerText()).trim(), "no words, no step's code").toBe("");
+  const lit = () => boot.locator(".b.on").count();
+  const first = await lit();
+  await expect.poll(lit, { timeout: 5_000 }).toBeGreaterThan(first);
+  expect(await lit(), "not all of them before the pictures are here").toBeLessThan(await boot.locator(".b").count());
+  expect(await isReady(page)).toBe(false);
   await home(page);
-  await expect(wait).toHaveCount(0);
+  await expect(boot).toHaveCount(0);
   await expect(page.locator(".dm-down")).toHaveCount(0);
 });
