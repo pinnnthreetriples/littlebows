@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "y1newbiechests"
-down_revision = "x8openholds"
+down_revision = "y4typograph"
 branch_labels = None
 depends_on = None
 

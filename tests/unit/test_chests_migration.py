@@ -11,7 +11,7 @@ from alembic.config import Config
 
 from shop_bot.db.migrate import ALEMBIC_INI
 
-BEFORE, THIS = "x8openholds", "y1newbiechests"
+BEFORE, THIS = "y4typograph", "y1newbiechests"
 TABLE = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'newbie_chests'"
 
 
