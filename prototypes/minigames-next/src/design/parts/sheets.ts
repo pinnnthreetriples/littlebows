@@ -126,8 +126,8 @@ export const sheetsLook = {
       ic: { size: 46, left: 0, flow: 44, minW: 300 },
       gap: 6,
       midH: 39, r1: 20, gapV: 5,
-      /** gap: from the name to the price */
-      name: { gap: 8 },
+      /** x: the name in from the bar's end (clear of the green glass's round edge); gap: from the name to the price */
+      name: { x: 7, gap: 8 },
       /** enough stars: a round plate with the check alone (owner 2026-12-15: the word «ХВАТАЕТ» left the name no room) */
       pay: { minW: 68, h: 34, inset: 0, star: 17, check: 20, okW: 46 },
       tag: { x: -2, y: -11, turn: 5, tilt: 2, period: time.loop6 },
