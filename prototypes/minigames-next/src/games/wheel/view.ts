@@ -598,11 +598,10 @@ export class WheelView {
     this.halo.visible = far && hubA > LK.update.k56;
     this.halo.rotation = t * wheelLook.view.haloSpin;
     this.halo.alpha = wheelLook.view.haloAlpha * hubA;
-    // after turbo the camera is in and the hub stands, smaller, in the hole the burst bar left (old frame.js drawHub(.., 0.72))
-    const HI = wheelLook.view.hubIn;
-    const inA = S.hubIn > LK.update.k57 ? S.hubIn * smooth(HI.z0, HI.z1, S.z) : 0;
-    const hubOn = far && hubA > LK.update.k57;
-    const shownA = hubOn ? hubA : inA;
+    // the hub never leaves the wheel (owner 2026-12-16: «иногда изумруд по середине пропадает что на главной рулетке что в
+    // секретной комнате»): it used to fade out as the camera came in and come back, smaller, a while after the turbo's
+    // burst — between the two the wheel's centre stood bare
+    const HI = wheelLook.view.hubIn, hubOn = true, shownA = 1;
     if (shownA > LK.update.k57) {
       C.save();
       // the hub is one piece of the wheel (owner 2026-12-14: the stone turned inside its claws, the spikes on their own):
@@ -666,16 +665,18 @@ export class WheelView {
     const lampsVisible = far || true;
     for (let k = 0; k < LAMPS; k++) {
       const b = this.bulbs[k];
-      b.visible = lampsVisible && this.lv[k] > LK.update.k101;
-      b.alpha = Math.min(1, this.lv[k]);
       const an = (k + this.lampAt) * BSTEP;
+      // the night lamp behind the pointer gives no light: it shone through the sapphire
+      const hidden = night && Math.abs(Math.atan2(Math.sin(an), Math.cos(an))) < N.lamps.underPointer;
+      b.visible = lampsVisible && !hidden && this.lv[k] > LK.update.k101;
+      b.alpha = Math.min(1, this.lv[k]);
       b.position.set(this.rb * sRim * Math.sin(an), -this.rb * sRim * Math.cos(an));
       b.width = b.height = (night ? N.lamps.w * u : wheelLook.view.bulbSize) * (sLamp + sRim - 1);
       // night: a soft halo in the upper half of the lamp's level (stronger and the rim goes white)
       const h = this.halos[k];
       if (h) {
         const a = Math.max(0, this.lv[k] - N.lamps.halo.from) * N.lamps.halo.k;
-        h.visible = a > LK.update.k101;
+        h.visible = !hidden && a > LK.update.k101;
         h.alpha = a;
         h.position.copyFrom(b.position);
         h.width = h.height = N.lamps.halo.w * u * (sLamp + sRim - 1);

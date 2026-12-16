@@ -44,9 +44,28 @@ export class TrailLine extends Graphics {
     };
     const [x0, y0] = at(0), [x1, y1] = at(1);
     this.grad.transform = new Matrix().scale(Math.hypot(x1 - x0, y1 - y0) / T.gradSize, 1).rotate(Math.atan2(y1 - y0, x1 - x0)).translate(x0, y0);
-    this.clear().moveTo(x0, y0);
-    for (let i = 1; i < n; i++) this.lineTo(...at(i / (n - 1)));
-    this.stroke({ fill: this.grad, width: T.width * u, alpha: T.alpha * k, cap: "round", join: "round" });
+    const pts: [number, number][] = [];
+    for (let i = 0; i < n; i++) pts.push(at(i / (n - 1)));
+    this.clear();
+    // a comet, not a flat band: a wide soft glow, the body, a bright thin core, each a ribbon that tapers to nothing at
+    // the tail, and a small bright head under the finger
+    this.ribbon(pts, T.width * T.glow.k * u, T.glow.alpha * k);
+    this.ribbon(pts, T.width * u, T.alpha * k);
+    this.ribbon(pts, T.width * T.core.k * u, T.core.alpha * k);
+    this.circle(x1, y1, (T.width * T.head.k * u) / 2).fill({ color: rgba("white", 1), alpha: T.head.alpha * k });
+  }
+
+  /** One tapering ribbon along `pts`: no width at the tail, `w` wide at the head (grown by `T.taper`), a round head. */
+  private ribbon(pts: readonly [number, number][], w: number, alpha: number): void {
+    const n = pts.length, left: number[] = [], right: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(n - 1, i + 1)], d = Math.hypot(bx - ax, by - ay) || 1;
+      const h = (w / 2) * Math.pow(i / (n - 1), T.taper), nx = (-(by - ay) / d) * h, ny = ((bx - ax) / d) * h;
+      left.push(pts[i][0] + nx, pts[i][1] + ny);
+      right.unshift(pts[i][0] - nx, pts[i][1] - ny);
+    }
+    const [hx, hy] = pts[n - 1];
+    this.poly([...left, ...right]).circle(hx, hy, w / 2).fill({ fill: this.grad, alpha });
   }
 
   override destroy(o?: Parameters<Graphics["destroy"]>[0]): void {
@@ -123,7 +142,9 @@ export class FingerTrail {
     let from = 0;
     while (from < h.length - 1 && h[from].t < keep) from++;
     while (from < h.length - 1 && Math.abs(h[h.length - 1].a - h[from].a) > F.maxSpan) from++;
-    const pts = h.slice(from), angles = pts.map((p) => p.a), radii = pts.map((p) => p.r);
+    // the line is an arc at the finger's own distance from the centre: its freehand path (every wobble of the hand
+    // towards and away from the centre) looked like paint smeared over the wheel (owner 2026-12-16)
+    const pts = h.slice(from), angles = pts.map((p) => p.a), rr = h[h.length - 1].r, radii = pts.map(() => rr);
     if (this.state === "drag") {
       this.view.set(angles, 1, radii);
       return;

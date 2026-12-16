@@ -55,12 +55,15 @@ export const playLook = {
    *  полоса полупрозрачная белого цвета», «не прямой а дугой», «нужна обычная без всякой», «хвост чтобы исчезал»): one
    *  ordinary see-through white line, `width` screen px wide, `alpha` opaque; the tail melts away over the oldest `fade` of
    *  its length (a gradient picture `gradSize` px long). Laid through `points` points; `minSpan` rad of path before it
-   *  shows, hidden below the strength `minStrength`. */
-  trail: { points: 48, width: 20, alpha: 0.5, fade: 0.6, gradSize: 256, minSpan: 0.01, minStrength: 0.002 },
+   *  shows, hidden below the strength `minStrength`.
+   *  Not flat (owner 2026-12-16: «более красивее но также минималистичным, сейчас слишком плоский»): the line is a comet —
+   *  it tapers from nothing at the tail to `width` at the head (by the power `taper`), under it a soft `glow` (`k` times
+   *  wider), in it a bright thin `core`, and a small bright `head` right under the finger. All white. */
+  trail: { points: 40, width: 16, alpha: 0.46, fade: 0.55, gradSize: 256, minSpan: 0.01, minStrength: 0.002, taper: 0.75, glow: { k: 2.3, alpha: 0.17 }, core: { k: 0.34, alpha: 0.85 }, head: { k: 0.62, alpha: 0.9 } },
   /** the trail of the player's finger on the wheel: its end is under the finger; its length is the path of the last `window`
    *  s (it grows with the speed and is cut to `maxSpan` rad); on release it goes out over `out` s, pushed on `push` rad in the
    *  throw's direction; a cancel goes out in `cancel` s */
-  finger: { window: 0.9, maxSpan: 2.6, out: 0.2, push: 0.3, cancel: 0.12 },
+  finger: { window: 0.8, maxSpan: 1.7, out: 0.2, push: 0.3, cancel: 0.12 },
   /** the tap hint during the cruise: «ТАПАЙ — РАЗГОНЯЙ!», a hand poking a ring (old .hint at stage 195, 400) */
   tap: {
     x: 195, y: 400,
