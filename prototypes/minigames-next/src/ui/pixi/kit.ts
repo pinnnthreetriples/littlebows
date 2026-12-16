@@ -110,6 +110,17 @@ function letterFont(family: string[], weight: string, size: number): string {
   return name;
 }
 
+/** The narrowest width (not under half of `w`) at which a paragraph still `keeps` its number of lines. */
+export function narrowest(w: number, keeps: (x: number) => boolean): number {
+  let lo = w / 2, hi = w;
+  while (hi - lo > 2) {
+    const x = (lo + hi) / 2;
+    if (keeps(x)) hi = x;
+    else lo = x;
+  }
+  return hi;
+}
+
 /** Plain text in a role of the set (names, lines, captions). Origin: vertical middle, `align` horizontally. */
 export class Label extends Container {
   private main!: BitmapText | Text;
@@ -152,7 +163,19 @@ export class Label extends Container {
     if (!this.main || rtl !== this.main instanceof Text) this.make(rtl);
     this.main.text = v;
     if (this.under) this.under.text = v;
+    if (this.opts.wrap && this.opts.align === "center") this.balance(this.opts.wrap);
     this.corner = null;
+  }
+  /** Centred lines of about one length: the narrowest column that keeps their number, so no word is left alone under them. */
+  private balance(wrap: number): void {
+    const set = (w: number): number => {
+      this.main.style.wordWrapWidth = w;
+      return this.main.height;
+    };
+    const h = set(wrap);
+    const w = Math.round(h / this.main.style.lineHeight) < 2 ? wrap : narrowest(wrap, (x) => set(x) <= h + 0.5);
+    set(w);
+    if (this.under) this.under.style.wordWrapWidth = w;
   }
   /** width of the letters (CSS px) */
   get textWidth(): number {

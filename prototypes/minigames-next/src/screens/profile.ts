@@ -23,7 +23,7 @@ import { panel, type Frame } from "../ui/pixi/frames";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
-import { type WalletCard, gearButton, emptyState, historyRow, walletCard, put, tile, type Anim, type Part, type Tile } from "./profile/cards";
+import { type WalletCard, gearButton, emptyState, historyRow, walletCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { openTopup } from "./sheets";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { pressable } from "../ui/pixi/kit";
@@ -256,7 +256,7 @@ class Profile implements Scene {
     this.wallet.setName(user()?.first_name || playerName() || tr("profile.player"), user()?.username);
     // the bot's page allows no pictures from other sites (its CSP): Telegram's photo is not even asked for there
     this.wallet.setPhoto(import.meta.env.MODE === "bot" ? undefined : user()?.photo_url);
-    put(this.wallet.caption, tr("profile.stars"));
+    this.wallet.caption.text = tr("profile.stars");
     this.wallet.setTopup(tr("profile.topup"));
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
     this.tiles.forEach((t, i) => t.say(labels[i], i === 2 ? tr("profile.won.short") : labels[i]));

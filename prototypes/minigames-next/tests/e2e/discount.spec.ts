@@ -133,7 +133,7 @@ for (const [w, h] of SIZES)
 
 const SUBS: Record<string, string> = Object.fromEntries(Object.entries({ ru, en, de, es, fr, it, nl, pl, pt, tr, uk, ar }).map(([l, m]) => [l, (m as Record<string, string>)["home.offerSub"]]));
 for (const [w, h] of [[320, 480], [390, 844]] as const)
-  for (const [lang, sub] of Object.entries(SUBS))
+  for (const [lang, sub] of Object.entries(SUBS).filter(([l]) => !process.env.PW_LANGS || process.env.PW_LANGS.split(",").includes(l)))
     test(`the plate's line is there in ${lang} ${w}x${h}`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       expect(await open(page, `q=low&disc=20&lang=${lang}`)).toEqual([]);

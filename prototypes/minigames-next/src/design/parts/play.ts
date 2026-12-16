@@ -1,6 +1,6 @@
 // The finger on the wheel (old wheel/input.js, hints.js, hint.css, swipe.css): the throw, the swipe hint, the tap hint and
 // the round back arrow of the game screens. Sizes in the 390-wide stage's px unless said otherwise.
-import { ease, space, time } from "../tokens";
+import { ease, time } from "../tokens";
 
 export const playLook = {
   /** grab the rim and throw: where a finger takes the wheel, and what counts as a throw (rad/s, rad) */
@@ -64,10 +64,10 @@ export const playLook = {
     x: 195, y: 400,
     /** shows when the camera is in this far, nothing was tapped for `quiet` s, and no turbo yet */
     zMin: 0.97, quiet: 1.6, fade: time.medium3,
-    /** the word on the capsule plate: its place over the hand, the plate's height, its side room and widest size; the plate
+    /** the words on their plate (uiLook.hint): their place over the hand; the plate
      *  beats `beat` with each press of the hand, a glint runs over the letters every `rest` s (owner 2026-12-14: the
      *  letters no longer jump out of their plate) */
-    word: { y: -104, h: 46, padX: space[5], maxW: 330, beat: 0.04, shine: { delay: 0.2, rest: 1.1 } },
+    word: { y: -104, beat: 0.04, shine: { delay: 0.2, rest: 1.1 } },
     /** two rings (old 92 px) ripple from the fingertip, the second one 0.31 s later */
     rings: { size: 92, from: 0.25, to: 1.5, peakAt: 0.4, lag: 0.31 },
     /** one poke every 0.6 s: the hand rests 14, 18 px off (turned 6°), presses in at 45 % (−4°, 90 %) */

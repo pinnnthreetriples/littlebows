@@ -12,7 +12,7 @@ import { label, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { clockCells } from "../../ui/pixi/clock";
 import { Price } from "../../ui/pixi/starLine";
-import { Sticker } from "../../ui/pixi/sticker";
+import { letterSize, Sticker } from "../../ui/pixi/sticker";
 import { getOffer } from "../../services/game";
 import { num, t as tr, time as hms } from "../../services/i18n";
 
@@ -108,7 +108,7 @@ export class DiscountRows {
     w.pivot.set(SW.w / 2, SW.h * SW.pivotY);
     const text = label(tr("win.burnsIn"), "text", { shown: this.stage });
     // digit cells: as wide as the widest digit
-    const cells = clockCells("numS");
+    const cells = clockCells("numS", letterSize("numS", this.stage));
     this.cellW = cells.digit;
     this.colonW = cells.colon;
     const chars = [...clock(this.left)];
@@ -145,7 +145,7 @@ export class DiscountRows {
   /** a digit changes: the old one drops out, the new one lands with a flash */
   private put(cell: Cell, ch: string, live: boolean): void {
     const K = D.digit;
-    const s = new Sticker({ text: ch, role: "numS", hot: true });
+    const s = new Sticker({ text: ch, role: "numS", hot: true, shown: this.stage });
     const old = cell.cur;
     cell.cur = s;
     cell.ch = ch;

@@ -175,8 +175,8 @@ export async function openAlmost(need: number): Promise<void> {
     const top = mid - R.midH / 2;
     const pr = new Price(num(o.price));
     pr.position.set(left + midW - pr.textWidth / 2, top + R.r1 / 2);
-    const name = new Sticker({ text: o.name, role: "row", short: o.short, fit: midW - pr.textWidth - R.name.gap, anchor: 0 });
-    name.position.set(left, top + R.r1 / 2);
+    const name = new Sticker({ text: o.name, role: "row", short: o.short, fit: midW - R.name.x - pr.textWidth - R.name.gap, anchor: 0 });
+    name.position.set(left + R.name.x, top + R.r1 / 2);
     const bar = new Bar(midW);
     bar.position.set(left, top + R.r1 + R.gapV);
     bar.grow(Math.min(1, have / o.price));

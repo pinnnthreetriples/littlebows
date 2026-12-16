@@ -57,7 +57,7 @@ export const profileLook = {
         /** the sum (income in green, spending in a calm light violet: owner 2026-12-15) and its star */
         amt: { right: 33, starX: 20, star: 16 },
       },
-      empty: { y: 62, box: 96, boxY: 48, lid: { w: 88, y: -22 }, moth: { w: 30, r: 34 }, titleY: 120, textY: 146, wrap: 270, h: 176 },
+      empty: { y: 62, box: 96, boxY: 48, lid: { w: 88, y: -22 }, moth: { w: 30, r: 34 }, titleY: 120, textY: 146, wrap: 306, h: 176 },
     },
   },
   motion: {

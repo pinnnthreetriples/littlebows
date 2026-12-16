@@ -26,7 +26,7 @@ export class OfferPlate extends Container {
   private sub: Label | null = null;
   private subText = "";
   private pill = new Graphics();
-  private clock = new DigitClock("numS");
+  private clock = new DigitClock("numS", OP.clockFit);
   private watch = new Container({ label: "watch" });
   private chev = new Container({ label: "chev" });
   private watchBtn;

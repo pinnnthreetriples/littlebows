@@ -9,7 +9,7 @@ import { panel, type Frame } from "../pixi/frames";
 import { LampButton } from "../pixi/lampButton";
 import { label, pressable, type Label } from "../pixi/kit";
 import { Ribbon } from "../pixi/ribbon";
-import { Sticker, measure } from "../pixi/sticker";
+import { letterSize, measure, Sticker } from "../pixi/sticker";
 import { Stars } from "./stars";
 import { Words } from "./words";
 
@@ -54,13 +54,14 @@ export class Welcome extends Container {
     const availW = W - m * 2, availH = bottom - top;
     const wide = availW > availH * V.wide;
     const comp = this.comp;
-    // the ribbon's greeting is a main word: it never shows under `mainPx` on the screen, so the ribbon grows past its share
+    // the greeting and the big line are main words: they never show under `mainPx` on the screen, so they grow past their share
     // when the window shrinks it (a narrow screen crops its cloth, never its words)
-    let rk: number = V.ribbon.k, s = 1;
+    let rk: number = V.ribbon.k, bk = 1, s = 1;
     for (let i = 0; i < V.fitPasses; i++) {
-      this.compose(wide, rk);
+      this.compose(wide, rk, bk);
       s = Math.max(V.minScale, Math.min(1, availW / this.panelW, availH / this.bottom));
       rk = Math.max(V.ribbon.k, V.mainPx / (this.ribbon.title.style.size * s));
+      bk = Math.max(1, V.mainPx / (letterSize("head") * s));
     }
     comp.scale.set(s);
     // the composition is symmetric about x = 0 and runs from y = 0 to its bottom edge: its middle lands on the free room's
@@ -82,7 +83,7 @@ export class Welcome extends Container {
     return out;
   }
 
-  private compose(wide: boolean, rk: number): void {
+  private compose(wide: boolean, rk: number, bk: number): void {
     const comp = this.comp;
     comp.removeChildren();
     for (const l of this.bigLines) l.destroy({ children: true });
@@ -99,13 +100,14 @@ export class Welcome extends Container {
     this.ribbon.scale.set(rk);
     this.ribbon.position.set(xL - (RIBBON_W * rk) / 2, ribbonTop);
     let y = ribbonTop + BAND_END * rk + V.ribbon.below;
-    const bigLines = this.lines(innerW).map((t, i) => {
-      const st = new Sticker({ text: t, role: "head", fit: innerW });
-      st.position.set(xL, y + (i + 0.5) * V.big.line);
+    const bigLines = this.lines(innerW / bk).map((t, i) => {
+      const st = new Sticker({ text: t, role: "head", fit: innerW / bk });
+      st.scale.set(bk);
+      st.position.set(xL, y + (i + 0.5) * V.big.line * bk);
       this.bigLines.push(st);
       return st;
     });
-    const leftEnd = y + bigLines.length * V.big.line;
+    const leftEnd = y + bigLines.length * V.big.line * bk;
     // right (or the same) column: the words, the button, the link
     y = wide ? panelTop + V.padTop : leftEnd + V.big.gap;
     const text = this.body.layout(innerW);

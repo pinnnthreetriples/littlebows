@@ -9,7 +9,7 @@ import { ease, rgba } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
 import { capsule, jelly, Sheen } from "../../ui/pixi/frames";
-import { label, pic, pressable, type Label } from "../../ui/pixi/kit";
+import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
 import { smooth } from "../../ui/pixi/smooth";
 import { uiLook } from "../../design/parts/ui";
@@ -192,17 +192,22 @@ export function richLine(segments: readonly (readonly [string, boolean])[], w: n
   for (const [part, hot] of segments)
     for (const wd of part.split(/ +/).filter(Boolean)) words.push(label(wd, hot ? "hot" : "text"));
   const sp = typeSet.text.size * K.text.word.space;
-  const lines: Label[][] = [[]];
-  let used = 0;
-  for (const l of words) {
-    const ww = l.textWidth;
-    if (used > 0 && used + sp + ww > w) {
-      lines.push([]);
-      used = 0;
+  const split = (max: number): Label[][] => {
+    const out: Label[][] = [[]];
+    let used = 0;
+    for (const l of words) {
+      const ww = l.textWidth;
+      if (used > 0 && used + sp + ww > max) {
+        out.push([]);
+        used = 0;
+      }
+      out[out.length - 1].push(l);
+      used += (used > 0 ? sp : 0) + ww;
     }
-    lines[lines.length - 1].push(l);
-    used += (used > 0 ? sp : 0) + ww;
-  }
+    return out;
+  };
+  // lines of about one length, as every centred text (kit.ts Label)
+  const count = split(w).length, lines = split(count > 1 ? narrowest(w, (x) => split(x).length === count) : w);
   const lh = words[0]?.height ?? 0;
   lines.forEach((ln, i) => {
     const total = ln.reduce((a, l, j) => a + l.textWidth + (j ? sp : 0), 0);

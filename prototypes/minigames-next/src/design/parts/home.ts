@@ -44,11 +44,13 @@ export const homeLook = {
    *  the clock in a dark pill of its own just left of the arrow button (it nudges toward the offer), the stopwatch over the
    *  pill's left end, the words ending `textGap` before the stopwatch. The line is the set's small type. */
   offerPlate: {
-    textX: 58, titleY: 19, subY: 38, textGap: 5,
+    textX: 57, titleY: 19, subY: 38, textGap: 3,
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
-    pill: { h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
+    pill: { h: 24, gap: 2, padL: 20, padR: 6, padBare: 5, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 10 },
     watch: { size: 27, over: 4 },
+    /** the clock is at most this wide: the title beside it keeps its size */
+    clockFit: 72,
   },
   games: {
     bob: 1.5,
@@ -210,7 +212,7 @@ export const homeLook = {
    *  what the spin costs («БЕСПЛАТНО», «×3», «ЗА 20») on a small green tag hanging on its lower edge
    *  (inside the ticket's own outline: it covers nothing more of the wheel); with nothing to spin with the word is «КУПИТЬ». Sizes and the hop cycle */
   badge: {
-    bodyW: 158, wordY: -5, textFit: 118, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
+    bodyW: 158, wordY: -5, textFit: 107, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
     bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
     /** inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
     tag: { minW: 40, x: 0, y: 36, turn: 0, inset: 0.24 },

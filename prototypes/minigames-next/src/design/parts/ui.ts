@@ -76,6 +76,8 @@ export const uiLook = {
   /** a small plate around a word or a price («СКОРО», «ВЫГОДНО», «2 ПОПЫТКИ», a pack's price): its height and the room from its
    *  end to the first letter, the same on every one of them */
   tag: { h: 26, pad: 11 },
+  /** the plate of a «tap here» hint (ui/pixi/hintPlate.ts): its height, the room from its end to the first letter, its widest */
+  hint: { h: 46, pad: 20, maxW: 330 },
   lampButton: {
     /** named kinds of the button besides the green one (and `violet`): `turbo` is the wheel's turbo button, red
      *  lacquer glass, a large gold word on its own canvas (its words are big and show only around a spin: in the

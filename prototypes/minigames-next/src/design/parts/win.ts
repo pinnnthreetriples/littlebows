@@ -155,7 +155,7 @@ export const winLook = {
   },
   /** the discount window's rows under «-20%» (old win/discount.js, wheel/win-rows.css); y = row middle on the 390 x 700 stage */
   discount: {
-    y: { value: 356, orn: 397, timer: 434, question: 478, chips: 517, price: 573, button: 648 },
+    y: { value: 356, orn: 397, timer: 434, question: 474, chips: 517, price: 573, button: 648 },
     /** the gold divider: width, gap to the star, star size, line height; line fades outwards */
     orn: { w: 250, gap: 8, star: 18, lineH: 2, from: 0, to: 1, color: "gold6" },
     /** «Сгорит через» line: the stopwatch box, gaps */

@@ -53,7 +53,7 @@ export async function openRoomLure(): Promise<boolean> {
     s.close();
   } });
   const S = Y.steps, pw3 = (cw - S.gap * 2) / 3;
-  const says = (["lure.step1", "lure.step2", "lure.step3"] as const).map((k) => label(tk(k), "row", { align: "center", wrap: pw3 - 2 * S.side }));
+  const says = (["lure.step1", "lure.step2", "lure.step3"] as const).map((k) => label(tk(k), "line", { align: "center", wrap: pw3 - 2 * S.side }));
   const more = Math.max(0, ...says.map((x) => x.height - S.textH)), stepsH = S.h + more;
   const rest = y + P.pad + wordsH + Y.heap.gap + Y.heap.pad + line.height + stepsH + s.gap * 3 + Y.cta.top + cta.h + Y.cta.bottom + B;
   const heap = pic("st_heap", Y.heap.w), hk = Math.min(1, (s.maxH - rest) / heap.height), bare = hk < Y.heap.min;

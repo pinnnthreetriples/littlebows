@@ -46,7 +46,7 @@ for (const lang of LANGS)
       const main = t.filter((x) => MAIN.includes(norm(x.text)));
       expect(main.map((x) => norm(x.text)).sort(), "the main words").toEqual([...MAIN].sort());
       expect(main.filter((x) => x.px < 16).map((x) => `${x.text} ${x.px}px`), "main words under 16 px").toEqual([]);
-      // the price is on the green button, as big as its word
+      // the price is on the green button, as big as its word (its star is a picture, as everywhere)
       const price = t.find((x) => /^\d+$/.test(x.text.trim()));
       expect(price?.px ?? 0, "the price on the button").toBeGreaterThanOrEqual(16);
       // the badges (the price «120» with its star, the reward «+1» with the key) stand clear of both buttons' words, and nothing is written under the buttons
