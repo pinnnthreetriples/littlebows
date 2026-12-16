@@ -125,3 +125,17 @@ for (const [w, h] of SIZES)
     await check(3, "door");
     expect(errors).toEqual([]);
   });
+
+test("the room step: what is at stake and where a key comes from, no number of stars", async ({ page }) => {
+  await open(page, "lang=ru&intro=1&keys=0");
+  await tap(page, /^ПОЕХАЛИ$/);
+  await tap(page, /^ДАЛЬШЕ$/);
+  await waitText(page, /^ПОНЯТНО$/);
+  expect((await hook(page))?.step).toBe(3);
+  const all = (await texts(page)).filter((t) => !t.off).map((t) => t.text.replace(/\s+/g, " "));
+  // the line comes in pieces (the emphasised words are their own): joined
+  const line = all.join(" ");
+  expect(line).toContain("Секретная комната");
+  expect(line).toContain("проданное видео");
+  expect(all.filter((t) => /до 100|за одно вращение|^100$/.test(t)), "no «до 100 за одно вращение»").toEqual([]);
+});
