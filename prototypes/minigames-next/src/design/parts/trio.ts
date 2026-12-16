@@ -42,7 +42,7 @@ export const trioLook = {
     buttons: { w: 350, h: 76, hMin: 56, hK: 0.11, subK: 0.86, subMin: 48, subW: 0.88, gap: 2, edge: 26, edgeK: 0.035, edgeMin: 10 },
     /** the pocket: a dark capsule with a fine gold rim inside the glass; the room around it up and down (`pad`), to the frame's star (`end`), to
      *  the word (`gap`), and from the other star to the word (`start`) */
-    pocket: { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5, pad: 8, end: 16, gap: 8, start: 12 },
+    pocket: { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5, pad: 8, end: 13, gap: 8, start: 9 },
     /** the room the line of the outcome needs between the podium and the buttons */
     result: { reserve: 28 },
     /** what a sale gives, in its pocket: the key's width and the gap after «+1» */
