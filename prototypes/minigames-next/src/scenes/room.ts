@@ -36,7 +36,6 @@ import { wheelLook } from "../design/parts/wheel";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
-import { FingerTrail } from "../games/wheel/trailLine";
 import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
 import { toast } from "../ui/dom/toast";
@@ -72,8 +71,6 @@ class Room implements Scene {
   private grabPad = new Container({ label: "grabPad" });
   /** the swipe hint, as on the game's wheel: a hand drags a white line along an arc through the cells */
   private swipeHint!: SwipeHint;
-  /** the white line behind the player's finger on the wheel (trailLine.ts) */
-  private finger!: FingerTrail;
   private tapHint = new TapHint();
   /** a finger that came down on the hub: where, to tell a tap from a drag */
   private hubDown: { x: number; y: number } | null = null;
@@ -116,8 +113,7 @@ class Room implements Scene {
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.swipeHint = new SwipeHint("nw_cuff");
-    this.finger = new FingerTrail(this.wheel.rb);
-    this.wheel.root.addChild(this.swipeHint, this.finger.view);
+    this.wheel.root.addChild(this.swipeHint);
     // the wallet: keys and stars
     const Hd = R.hud;
     // two chips that grow with their numbers (ui/pixi/chip.ts), ending where the stars chip of its design width ends
@@ -138,10 +134,9 @@ class Room implements Scene {
     this.grabPad.eventMode = "static";
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => !this.busy && !this.wheel.S.spinning && !this.win && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: this.wheel.ro * this.wheel.root.scale.x, s: this.st.s, u: this.wheel.root.scale.x }),
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: this.wheel.ro * this.wheel.root.scale.x, s: this.st.s }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => undefined,
-      trail: this.finger,
     });
     this.grabPad.on("pointerdown", (e) => {
       this.swipeHint.seen(performance.now() / 1000);
@@ -254,7 +249,7 @@ class Room implements Scene {
     probeHook("roomSpinShow", () => ({
       camSettled: camera.settled, z: this.wheel.S.z, meterVisible: this.turbo.state.visible, meterAlive: !this.turbo.state.spent, asked: this.asked,
       hands: [this.swipeHint, this.tapHint].some((h) => h.visible && h.alpha > playLook.swipe.shown),
-      trail: this.finger.view.visible, trailHead: this.finger.head, wheel: { x: this.wheel.root.x, y: this.wheel.root.y },
+      wheel: { x: this.wheel.root.x, y: this.wheel.root.y },
     }));
     this.stops.push(() => probeHook("roomHub", null), () => probeHook("roomSpinShow", null));
     this.wheel.S.z = 0;
@@ -320,7 +315,6 @@ class Room implements Scene {
       this.tapHint.hold();
     }
     this.swipeHint.update(t, waiting && !covered);
-    this.finger.update(now);
     // the sapphire swells while the wheel waits for a tap
     this.wheel.hubPulse = waiting ? R.hub.pulse * (0.5 - 0.5 * Math.cos((t / R.hub.period) * Math.PI * 2)) : 0;
     if (!covered) this.tapHint.update(t, S.z);
@@ -415,7 +409,6 @@ class Room implements Scene {
     for (const s of this.stops) s();
     this.stops = [];
     this.swipeHint.dispose();
-    this.finger.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();

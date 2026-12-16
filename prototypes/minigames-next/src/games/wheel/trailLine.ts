@@ -1,17 +1,15 @@
-// THE LINE ON THE WHEEL behind the swipe hint's hand and the player's finger (owner 2026-12-16: «нейтральная полоса
+// THE LINE ON THE WHEEL behind the swipe hint's hand (owner 2026-12-16: «нейтральная полоса
 // полупрозрачная белого цвета», «не прямой а дугой», «нужна обычная без всякой», «хвост чтобы исчезал»): one ordinary
 // see-through white line of one width, one stroke. Its tail melts away through a gradient laid each frame from the tail
 // to the head (one picture made once; no pieces, so no seams). Drawn inside the wheel's root (wheel units), so it follows
 // its scale and shake; its width is in screen px (`playLook.trail`).
-//   TrailLine   draws the line through the points it is given (the hint gives an arc, the finger its path);
-//   FingerTrail follows a finger: the line's head right under it (its angle and its distance from the wheel's centre), its
-//               length the path of the last `finger.window` s, a fade-out on release (`playLook.finger`).
+// Only the hint draws it: under the player's own finger there is no line (owner 2026-12-16: «я по-прежнему могу
+// рисовать, свайп просто должен подсказывать человеку что можно свайпнуть»).
 import { FillGradient, Graphics, Matrix } from "pixi.js";
 import { rgba } from "../../design/tokens";
 import { playLook } from "../../design/parts/play";
 
-const T = playLook.trail, F = playLook.finger;
-const TAU = Math.PI * 2;
+const T = playLook.trail;
 
 export class TrailLine extends Graphics {
   /** transparent at 0, opaque from `fade` on; aimed from the tail to the head every frame (its transform) */
@@ -30,13 +28,13 @@ export class TrailLine extends Graphics {
 
   /** Draws the line through `angles` (rad, 0 = right, clockwise; the oldest first), each at the radius `radii[i]` (wheel
    *  units; `r` when left out), at strength `k` (0..1). Hidden at strength 0 and while the path has not moved. */
-  set(angles: readonly number[], k: number, radii?: readonly number[]): void {
+  set(angles: readonly number[], k: number): void {
     const last = angles.length - 1;
     this.visible = k > T.minStrength && last > 0 && Math.abs(angles[last] - angles[0]) > T.minSpan;
     if (!this.visible) return;
     // one screen px in wheel units, from the root's own scale (the camera, the stage)
     const wt = this.parent?.worldTransform, u = 1 / ((wt && Math.hypot(wt.a, wt.b)) || 1);
-    const R = (i: number) => radii?.[i] ?? this.r, n = T.points;
+    const R = (_i: number) => this.r, n = T.points;
     const at = (f: number): [number, number] => {
       const x = f * last, j = Math.min(last - 1, Math.floor(x)), d = x - j;
       const a = angles[j] + (angles[j + 1] - angles[j]) * d, rr = R(j) + (R(j + 1) - R(j)) * d;
@@ -44,6 +42,8 @@ export class TrailLine extends Graphics {
     };
     const [x0, y0] = at(0), [x1, y1] = at(1);
     this.grad.transform = new Matrix().scale(Math.hypot(x1 - x0, y1 - y0) / T.gradSize, 1).rotate(Math.atan2(y1 - y0, x1 - x0)).translate(x0, y0);
+    // one plain see-through band of one width; its tail melts away through the gradient (owner 2026-12-16: «шире и
+    // полупрозрачным и чтобы хвост исчезал, эффект кометы убери»)
     this.clear().moveTo(x0, y0);
     for (let i = 1; i < n; i++) this.lineTo(...at(i / (n - 1)));
     this.stroke({ fill: this.grad, width: T.width * u, alpha: T.alpha * k, cap: "round", join: "round" });
@@ -52,94 +52,5 @@ export class TrailLine extends Graphics {
   override destroy(o?: Parameters<Graphics["destroy"]>[0]): void {
     this.grad.destroy();
     super.destroy(o);
-  }
-}
-
-/** The trail of a finger on the wheel: the head right under the finger (its angle round the wheel's centre and its distance
- *  from it, wheel units), the tail the path of the last `finger.window` s. `begin` / `move` / `release` / `cancel` are the
- *  finger's; `update` runs every frame. Times in ms. */
-export class FingerTrail {
-  readonly view: TrailLine;
-  private hist: { t: number; a: number; r: number }[] = [];
-  /** the finger's angle, unwrapped over turns */
-  private cur = 0;
-  private raw = 0;
-  private state: "off" | "drag" | "out" = "off";
-  private out: { t0: number; dir: number; len: number } = { t0: 0, dir: 0, len: 1 };
-
-  constructor(r: number) {
-    this.view = new TrailLine(r);
-  }
-
-  private unwrap(a: number): void {
-    let d = a - this.raw;
-    d -= Math.round(d / TAU) * TAU;
-    this.raw = a;
-    this.cur += d;
-  }
-
-  /** a finger came down at angle `a` (rad), `r` from the wheel's centre (wheel units) */
-  begin(a: number, r: number, t: number): void {
-    this.raw = this.cur = a;
-    this.hist = [{ t, a, r }];
-    this.state = "drag";
-    this.view.set([a], 1, [r]);
-  }
-
-  move(a: number, r: number, t: number): void {
-    if (this.state !== "drag") return;
-    this.unwrap(a);
-    this.hist.push({ t, a: this.cur, r });
-  }
-
-  /** the finger lifted (`dir`: +1 clockwise, −1 against, 0 none): it goes out pushed on */
-  release(t: number, dir: number): void {
-    if (this.state !== "drag") return;
-    this.state = "out";
-    this.out = { t0: t, dir, len: F.out * 1000 };
-  }
-
-  /** the browser took the finger away: it goes out quickly, where it is */
-  cancel(t: number): void {
-    if (this.state !== "drag") return;
-    this.state = "out";
-    this.out = { t0: t, dir: 0, len: F.cancel * 1000 };
-  }
-
-  /** the angle of the line's head (where the finger is), or null when there is no trail */
-  get head(): number | null {
-    return this.state === "off" ? null : this.cur;
-  }
-
-  /** every frame; `t` ms on the frame's clock */
-  update(t: number): void {
-    if (this.state === "off") {
-      if (this.view.visible) this.view.set([], 0);
-      return;
-    }
-    const h = this.hist, keep = t - F.window * 1000;
-    while (h.length > 2 && h[1].t < keep) h.shift();
-    // the line is the path of the last window; a finger that stopped long ago leaves none
-    let from = 0;
-    while (from < h.length - 1 && h[from].t < keep) from++;
-    while (from < h.length - 1 && Math.abs(h[h.length - 1].a - h[from].a) > F.maxSpan) from++;
-    const pts = h.slice(from), angles = pts.map((p) => p.a), radii = pts.map((p) => p.r);
-    if (this.state === "drag") {
-      this.view.set(angles, 1, radii);
-      return;
-    }
-    const u = Math.min(1, (t - this.out.t0) / this.out.len);
-    if (u >= 1) {
-      this.state = "off";
-      this.view.set([], 0);
-      return;
-    }
-    // out: the whole line slides on in the throw's direction and fades
-    const push = this.out.dir * F.push * (1 - (1 - u) * (1 - u));
-    this.view.set(angles.map((a) => a + push), 1 - u, radii);
-  }
-
-  dispose(): void {
-    this.view.destroy({ children: true, context: true });
   }
 }

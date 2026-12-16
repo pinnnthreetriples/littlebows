@@ -1,7 +1,8 @@
-// The backdrop of the day screens: the night garden. Pictures that sit one behind another (the far garden, a soft glow round the wheel,
-// hanging lanterns that sway and flicker, the foliage frame at both edges) and a few fireflies. They loop forever as functions of
-// time (no timers to restart) and move a little against each other: with the camera (setCamera) and the scroll (setScroll).
-// Still on the lite quality / with reduced motion: the pictures stay, the motion goes (the flicker and the fireflies only on high and ultra).
+// The backdrop of the day screens: the midnight-blue big top. Pictures one behind another (the far tent, the wheel's shadow, a
+// soft gold glow round the wheel, the frame of poles, valance and ring band), the bulbs' glows and a few gold motes. They
+// loop forever as functions of time (no timers to restart) and move a little against each other: with the camera
+// (setCamera) and the scroll (setScroll). Still on the lite quality / with reduced motion: the pictures stay, the motion
+// goes (the twinkle and the motes only on high and ultra).
 import { Container, Sprite } from "pixi.js";
 import { tex } from "../../core/assets";
 import { onFrame } from "../../core/loop";
@@ -12,37 +13,23 @@ import { backdropLook as BD } from "../../design/parts/backdrop";
 
 const TAU = Math.PI * 2;
 
-/** One hanging lantern: pivot at the start of its cord (it swings from there). Its glow is not a child: all the glows are drawn together
- * (one additive batch) behind all the bodies (one normal batch), not glow, body, glow, body...: that is a draw call less for every lantern. */
-class Lantern extends Container {
-  readonly body: Sprite;
-  constructor(readonly spec: (typeof BD.lanterns)[number]) {
-    super({ label: "lantern" });
-    this.body = new Sprite(tex(spec.art));
-    this.body.anchor.set(0.5, 0);
-    this.addChild(this.body);
-  }
-}
+const glow = (color: keyof typeof palette): Sprite => {
+  const s = new Sprite(tex("bg_glow"));
+  s.anchor.set(0.5);
+  s.blendMode = "add";
+  s.tint = palette[color];
+  return s;
+};
 
 export class Backdrop extends Container {
   readonly far = new Sprite();
-  readonly halo = new Sprite();
-  readonly sideL = new Sprite();
-  readonly sideR = new Sprite();
-  private lanterns: Lantern[] = BD.lanterns.map((s) => new Lantern(s));
-  /** the lanterns' glows (same order), the pictures' own layer: see Lantern */
-  private glows: Sprite[] = BD.lanterns.map((spec) => {
-    const g = new Sprite(tex("bg_glow"));
-    g.anchor.set(0.5);
-    g.blendMode = "add";
-    g.tint = palette[spec.art.includes("_t") ? BD.lantern.glow.tealColor : BD.lantern.glow.lilacColor];
-    return g;
-  });
+  readonly frame = new Sprite();
+  readonly halo = glow(BD.halo.color);
+  readonly shadow = new Sprite();
+  /** the bulbs' glows, all drawn together over the frame (one additive batch) */
+  private bulbs: Sprite[] = BD.bulbs.map(() => glow(BD.bulb.color));
   private flies: Sprite[] = BD.fireflies.map((f) => {
-    const s = new Sprite(tex("bg_glow"));
-    s.anchor.set(0.5);
-    s.blendMode = "add";
-    s.tint = palette[f.color];
+    const s = glow(f.color);
     s.width = s.height = f.size;
     return s;
   });
@@ -50,6 +37,8 @@ export class Backdrop extends Container {
   private h: number = BD.size.h;
   private cx = BD.size.w / 2;
   private cy = BD.size.h * BD.focusY;
+  /** the home's scale (the wheel's rim is BD.shadow.rimAt1 × k) */
+  private k = 1;
   private cam = 0;
   private scroll = 0;
   private now = 0;
@@ -60,27 +49,25 @@ export class Backdrop extends Container {
     super({ label: "backdrop" });
     this.far.texture = tex("bg_far");
     this.far.anchor.set(0.5, BD.far.anchorY);
-    this.halo.texture = tex("bg_glow");
-    this.halo.anchor.set(0.5);
-    this.halo.blendMode = "add";
-    this.halo.tint = palette[BD.halo.color];
-    this.sideL.texture = tex("bg_side_l");
-    this.sideL.anchor.set(0, 1);
-    this.sideR.texture = tex("bg_side_r");
-    this.sideR.anchor.set(1, 1);
-    this.addChild(this.far, this.halo, this.sideL, this.sideR, ...this.glows, ...this.flies, ...this.lanterns);
+    this.frame.texture = tex("bg_frame");
+    this.frame.anchor.set(0.5, BD.far.anchorY);
+    this.shadow.texture = tex("bg_glow");
+    this.shadow.anchor.set(0.5);
+    this.shadow.tint = palette[BD.shadow.color];
+    this.addChild(this.far, this.shadow, this.halo, this.frame, ...this.bulbs, ...this.flies);
     this.offFrame = onFrame((_dt, now) => {
       this.now = now / 1000;
       this.place();
     });
   }
 
-  /** Cover w×h; the focus (the open centre) stays at (cx, cy) of the screen as far as the picture reaches. */
-  resize(w: number, h: number, cx = w / 2, cy = h * BD.focusY): void {
+  /** Cover w×h; the focus (the open centre) stays at (cx, cy) of the screen as far as the picture reaches; k = the home's scale. */
+  resize(w: number, h: number, cx = w / 2, cy = h * BD.focusY, k = 1): void {
     this.w = w;
     this.h = h;
     this.cx = cx;
     this.cy = cy;
+    this.k = k;
     this.place();
   }
 
@@ -117,50 +104,36 @@ export class Backdrop extends Container {
     const fx = Math.min(fhw - F.swayX, Math.max(w - fhw + F.swayX, cx));
     const top = ft.height * fs * F.anchorY, bot = ft.height * fs * F.below;
     const fy = Math.min(top, Math.max(h - bot, cy));
-    zoom(this.far, fx + Math.sin((now / F.swayPeriod) * TAU) * F.swayX, fy - scroll * F.scrollK, F.camGrow);
+    // the scroll lifts it a little, never past its bottom edge: the page's end lies on the tent too
+    const fyS = Math.max(h - bot, fy - scroll * F.scrollK);
+    zoom(this.far, fx + Math.sin((now / F.swayPeriod) * TAU) * F.swayX, fyS, F.camGrow);
+    // frame: the far picture's size and place (no sway), nearer
+    const rt = this.frame.texture;
+    this.frame.scale.set((fs * ft.width) / rt.width);
+    zoom(this.frame, fx, Math.max(h - bot, fy - scroll * BD.frame.scrollK), BD.frame.camGrow);
+    // the wheel's shadow, under the rim; it goes as the camera moves in (the wheel leaves the backdrop's scale)
+    const S = BD.shadow, rim = S.rimAt1 * this.k;
+    this.shadow.width = this.shadow.height = rim * S.size;
+    this.shadow.alpha = S.alpha * (1 - cam);
+    this.shadow.position.set(cx, cy + rim * S.drop - scroll);
     // the glow round the wheel's rim: a soft round picture, breathing slowly
     const H = BD.halo;
     this.halo.width = this.halo.height = w * H.width;
     this.halo.alpha = H.alpha * (1 - H.breath * (0.5 - 0.5 * Math.cos((now / H.breathPeriod) * TAU)));
     zoom(this.halo, cx, cy, H.camGrow);
-    // sides: the strips are as tall as the screen (plus the bleed below); only `inset` of the leaves shows on a narrow screen
-    const S = BD.side;
-    const st = this.sideL.texture;
-    // as tall as the screen (plus the bleed); on a wide screen it grows (up to `growMax` times) until the leaves show their `inset`, the top then leaves the screen
-    const fit = (h * (1 + S.bleed)) / st.height;
-    const ss = Math.min(Math.max(fit, (S.inset * w) / (st.width * S.colShare)), fit * S.growMax);
-    const off = Math.max(0, st.width * S.colShare * ss - S.inset * w);
-    this.sideL.scale.set(ss);
-    this.sideR.scale.set(ss);
-    const sy = h * (1 + S.bleed) - Math.min(scroll * S.scrollK, h * S.bleed);
-    zoom(this.sideL, -off, sy, S.camGrow);
-    zoom(this.sideR, w + off, sy, S.camGrow);
-    // lanterns: pinned to their strip (same scale, same parallax), each swinging on its own period
-    const sw = st.width * ss, sh = st.height * ss;
-    const Ln = BD.lantern;
-    const flicker = move && (lvl === "high" || lvl === "ultra");
-    const swing = move && lvl !== "lite";
-    this.lanterns.forEach((l, i) => {
-      const p = l.spec, glow = this.glows[i];
-      const x = p.side === "l" ? -off + p.u * sw : w + off - p.u * sw;
-      const y = sy - sh + p.v * sh;
-      // none hangs in the header (profile, currency): on a short screen the top ones are left out
-      l.visible = y >= Ln.headerY;
-      const k = (p.size * sh) / l.body.texture.height;
-      const per = Ln.period * (1 + (p.phase - 0.5) * Ln.periodSpread);
-      l.scale.set(k);
-      l.rotation = swing ? ((Math.sin((now / per + p.phase) * TAU) * Ln.swayDeg) / 180) * Math.PI : 0;
-      glow.alpha = Ln.glow.alpha * (flicker ? 1 - Ln.glow.flicker * (0.5 - 0.5 * Math.sin((now / Ln.glow.flickerPeriod + p.phase * Ln.glow.phaseSpread) * TAU) * Math.sin(((now * Ln.glow.fastK) / Ln.glow.flickerPeriod + p.phase) * TAU)) : 1);
-      zoom(l, x, y, Ln.camGrow);
-      // the glow sits on the body (down the cord from the pivot, turned with the swing)
-      const d = l.body.height * Ln.bodyY * l.scale.x;
-      glow.visible = l.visible;
-      glow.width = glow.height = l.body.width * Ln.glow.width * l.scale.x;
-      glow.position.set(l.x - d * Math.sin(l.rotation), l.y + d * Math.cos(l.rotation));
+    // bulbs: each on its picture, twinkling (two waves multiplied) on high and ultra
+    const B = BD.bulb;
+    const twinkle = move && (lvl === "high" || lvl === "ultra");
+    BD.bulbs.forEach((b, i) => {
+      const pic = b.on === "frame" ? this.frame : this.far, t = pic.texture, g = this.bulbs[i];
+      g.width = g.height = t.width * pic.scale.x * B.width;
+      g.position.set(pic.x + (b.u - 0.5) * t.width * pic.scale.x, pic.y + (b.v - F.anchorY) * t.height * pic.scale.y);
+      const a = (now / B.period + b.phase * B.phaseSpread) * TAU;
+      g.alpha = B.alpha * (twinkle ? 1 - B.twinkle * (0.5 - 0.5 * Math.sin(a) * Math.sin(a * B.fastK)) : 1);
     });
   }
 
-  /** Fireflies on slow loops of the scene's clock (hidden below the high quality and with reduced motion). */
+  /** Gold motes on slow loops of the scene's clock (hidden below the high quality and with reduced motion). */
   update(t: number): void {
     const lvl = current();
     const on = !this.still && (lvl === "high" || lvl === "ultra");

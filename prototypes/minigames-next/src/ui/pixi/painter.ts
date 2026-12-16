@@ -140,12 +140,26 @@ export class Painter {
 }
 const MAT = new Matrix();
 
-/** Draws a picture from a loaded atlas onto a 2D canvas (for one-time bakes). */
+/** the picture alone, cut out of its atlas page, before it is drawn smaller */
+const cut = document.createElement("canvas");
+
+/** Draws a picture from a loaded atlas onto a 2D canvas (for one-time bakes). The picture is first copied out of its page
+ *  as it is, pixel for pixel, and only then drawn at its new size: drawn smaller straight from the page, a phone's browser
+ *  (WebKit) mixes in the pixels of the pictures packed next to it, which gave dark lines along a picture's edges (owner
+ *  2026-12-16: «на телефоне в ячейке я видел черные полосы у бабочки и у коробки»). */
 export function blit(c: CanvasRenderingContext2D, name: ArtName, x: number, y: number, w: number, h: number): void {
   const t = tex(name);
   const r = t.source.resolution;
   const f = t.frame;
-  c.drawImage(t.source.resource as CanvasImageSource, f.x * r, f.y * r, f.width * r, f.height * r, x, y, w, h);
+  const sw = Math.round(f.width * r), sh = Math.round(f.height * r);
+  if (cut.width !== sw || cut.height !== sh) {
+    cut.width = sw;
+    cut.height = sh;
+  }
+  const k = cut.getContext("2d")!;
+  k.clearRect(0, 0, sw, sh);
+  k.drawImage(t.source.resource as CanvasImageSource, Math.round(f.x * r), Math.round(f.y * r), sw, sh, 0, 0, sw, sh);
+  c.drawImage(cut, x, y, w, h);
 }
 
 /** Bakes canvas-drawn pieces (numbers, labels) into the shared atlas, like bakeParts. `draw` paints in CSS px at (0,0)..(w,h). */

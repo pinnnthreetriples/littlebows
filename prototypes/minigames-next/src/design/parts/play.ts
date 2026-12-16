@@ -51,16 +51,14 @@ export const playLook = {
     /** …and once the game's UI has fully come in */
     fadeIn: 0.99,
   },
-  /** THE LINE on the wheel behind the hint's hand and the player's finger (trailLine.ts; owner 2026-12-16: «нейтральная
+  /** THE LINE on the wheel behind the hint's hand (trailLine.ts; owner 2026-12-16: «нейтральная
    *  полоса полупрозрачная белого цвета», «не прямой а дугой», «нужна обычная без всякой», «хвост чтобы исчезал»): one
    *  ordinary see-through white line, `width` screen px wide, `alpha` opaque; the tail melts away over the oldest `fade` of
    *  its length (a gradient picture `gradSize` px long). Laid through `points` points; `minSpan` rad of path before it
-   *  shows, hidden below the strength `minStrength`. */
-  trail: { points: 48, width: 20, alpha: 0.5, fade: 0.6, gradSize: 256, minSpan: 0.01, minStrength: 0.002 },
-  /** the trail of the player's finger on the wheel: its end is under the finger; its length is the path of the last `window`
-   *  s (it grows with the speed and is cut to `maxSpan` rad); on release it goes out over `out` s, pushed on `push` rad in the
-   *  throw's direction; a cancel goes out in `cancel` s */
-  finger: { window: 0.9, maxSpan: 2.6, out: 0.2, push: 0.3, cancel: 0.12 },
+   *  shows, hidden below the strength `minStrength`.
+   *  Owner 2026-12-16, after a tapering «comet» try: «шире и полупрозрачным и чтобы хвост исчезал, эффект кометы убери» —
+   *  so it is one band, wider than before. */
+  trail: { points: 48, width: 30, alpha: 0.42, fade: 0.7, gradSize: 256, minSpan: 0.01, minStrength: 0.002 },
   /** the tap hint during the cruise: «ТАПАЙ — РАЗГОНЯЙ!», a hand poking a ring (old .hint at stage 195, 400) */
   tap: {
     x: 195, y: 400,

@@ -152,15 +152,31 @@ export function puff(e: Emitter, x: number, y: number, n = 10): void {
  *  colours instead of the pictures' own (the night turbo). */
 export function cannon(e: Emitter, x: number, y: number, angle: number, n: number, power = 1, tints?: number[]): void {
   const C = F.cannon;
-  const arts: ArtName[] = ["c0", "c1", "c2", "c3", "c4", "c5"] as ArtName[];
   for (let i = 0, m = many(n); i < m; i++) {
     const a = angle + rnd(-C.spread, C.spread), v = rnd(C.vMin, C.vMax) * power;
-    e.add({
-      art: arts[i % arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag,
-      size: rnd(C.sizeMin, C.sizeMax) * 0.5, life: C.life, fade: C.fade, vf: rnd(C.flipMin, C.flipMax), flipY: true,
-      sway: rnd(C.swayMin, C.swayMax), delay: Math.random() * C.delayMax, ...(tints ? { tint: tints[i % tints.length] } : {}),
-    });
+    paper(e, C, i, x, y, a, v, tints);
   }
+}
+/** A popper: paper and gold stars thrown up in a wide fan from a line `w` wide with its middle at (x, y). */
+export function popper(e: Emitter, x: number, y: number, w: number, n: number, tints?: number[]): void {
+  const C = F.popper;
+  for (let i = 0, m = many(n); i < m; i++) {
+    const u = Math.random(), a = C.aMin + (C.aMax - C.aMin) * u;
+    // a piece leaves the line where its direction points: the left ones from the left end
+    paper(e, C, i, x + (u - 0.5) * w, y + rnd(-C.yJitter, C.yJitter), a, rnd(C.vMin, C.vMax), tints);
+  }
+}
+type Paper = Readonly<{ g: number; drag: number; sizeMin: number; sizeMax: number; life: number; fade: number; flipMin: number; flipMax: number; swayMin: number; swayMax: number; delayMax: number; starEvery: number; starMin: number; starMax: number; starTint: keyof typeof palette }>;
+const RIBBONS: ArtName[] = ["c0", "c1", "c2", "c3", "c4", "c5"] as ArtName[];
+/** one piece of a paper shot: a ribbon that flips and sways, or (every `starEvery`-th) a gold star */
+function paper(e: Emitter, C: Paper, i: number, x: number, y: number, a: number, v: number, tints?: number[]): void {
+  const delay = Math.random() * C.delayMax, vx = Math.cos(a) * v, vy = Math.sin(a) * v;
+  if (i % C.starEvery === C.starEvery - 1) e.add({ art: "fx_star", x, y, vx, vy, g: C.g, drag: C.drag, size: rnd(C.starMin, C.starMax), life: C.life * 0.5, fade: C.fade * 2, delay, tint: tints ? tints[i % tints.length] : palette[C.starTint] });
+  else
+    e.add({
+      art: RIBBONS[i % RIBBONS.length], x, y, vx, vy, g: C.g, drag: C.drag, size: rnd(C.sizeMin, C.sizeMax) * 0.5, life: C.life, fade: C.fade,
+      vf: rnd(C.flipMin, C.flipMax), flipY: true, sway: rnd(C.swayMin, C.swayMax), delay, ...(tints ? { tint: tints[i % tints.length] } : {}),
+    });
 }
 /** A coloured firework at (x, y): streaks of `color` that point where they fly, white glints between them. */
 export function salvo(e: Emitter, x: number, y: number, n: number, color: number): void {

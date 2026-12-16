@@ -4,7 +4,7 @@
 //   starts from that speed (the prize is still the server's); too weak and it swings back onto the nearest sector.
 // - SwipeHint: while the wheel waits untouched, a hand comes down on the cells of the upper left, drags along an arc
 //   through the middle of the cells to the upper right with a white see-through line behind the finger (trailLine.ts), and lets go; it
-//   hides on the first touch, and the trail then follows the real finger (FingerTrail). With a mouse too: the rim
+//   hides on the first touch (the player's own finger draws no line). With a mouse too: the rim
 //   is thrown by a drag there as well (owner 2026-12-14: the hand shows the swipe, never a press of «КРУТИТЬ»).
 // - TapHint: during the cruise, when nobody tapped for a while, «ТАПАЙ — РАЗГОНЯЙ!» and a hand poking a ring.
 import gsap from "gsap";
@@ -21,7 +21,7 @@ import { shine } from "../../ui/pixi/letters";
 import { capsule } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
 import { K0, RS } from "./geometry";
-import { TrailLine, type FingerTrail } from "./trailLine";
+import { TrailLine } from "./trailLine";
 import type { WheelState } from "./view";
 
 const P = playLook;
@@ -56,14 +56,13 @@ class Idle {
   }
 }
 
-/** Where the wheel is on the screen: its centre, its rim radius (screen px), the stage scale and the wheel's own scale
- *  (screen px per wheel unit: the finger's trail lies right under the finger, in wheel units). */
-export interface WheelAt { x: number; y: number; r: number; s: number; u: number }
+/** Where the wheel is on the screen: its centre, its rim radius (screen px), the stage scale. */
+export interface WheelAt { x: number; y: number; r: number; s: number }
 
 export class Grab {
   private g: { a: number; th: number; sum: number; hist: [number, number][] } | null = null;
   private coast: { v: number; stop: () => void } | null = null;
-  constructor(private S: WheelState, private step: () => number, private o: { can(): boolean; at(): WheelAt; onThrow(speed: number): void; onTouch(): void; trail?: FingerTrail }) {}
+  constructor(private S: WheelState, private step: () => number, private o: { can(): boolean; at(): WheelAt; onThrow(speed: number): void; onTouch(): void }) {}
   get held(): boolean {
     return !!this.g;
   }
@@ -80,7 +79,6 @@ export class Grab {
     if (!this.o.can() || rr > c.r + P.grab.rimSlack * c.s || rr < P.grab.hubMin * c.s) return false;
     gsap.killTweensOf(this.S, "theta");
     this.g = { a: Math.atan2(y - c.y, x - c.x), th: this.S.theta, sum: 0, hist: [[now(), 0]] };
-    this.o.trail?.begin(this.g.a, rr / c.u, now());
     return true;
   }
   move(x: number, y: number): void {
@@ -93,7 +91,6 @@ export class Grab {
     g.a = a;
     g.sum += d;
     this.S.theta = g.th + g.sum;
-    this.o.trail?.move(a, Math.hypot(x - c.x, y - c.y) / c.u, now());
     g.hist.push([now(), g.sum]);
     if (g.hist.length > P.grab.samples) g.hist.shift();
   }
@@ -105,7 +102,6 @@ export class Grab {
     const from = g.hist.find((p) => t - p[0] < P.grab.window) ?? g.hist[g.hist.length - 1];
     const dt = Math.max(P.grab.minDt, (t - from[0]) / 1000);
     const v = (g.sum - from[1]) / dt;
-    this.o.trail?.release(t, Math.sign(v));
     if (this.o.can() && (v > P.grab.fast || (g.sum > P.grab.turn && v > P.grab.slow))) {
       haptic("press");
       const speed = Math.min(P.grab.max, Math.max(P.grab.min, v));
@@ -136,7 +132,6 @@ export class Grab {
   cancel(): void {
     if (!this.g) return;
     this.g = null;
-    this.o.trail?.cancel(now());
     this.settle();
   }
   /** back onto the nearest sector (a weak drag, or a throw the server refused) */

@@ -20,7 +20,7 @@ import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
 import { edgeFade, halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
-import { clamp01, keyed, lerp, smooth, D2R } from "../fx/curves";
+import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
@@ -39,7 +39,6 @@ import { reloadOnce } from "../services/reload";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
-import { FingerTrail } from "../games/wheel/trailLine";
 import { backArrow } from "../ui/pixi/back";
 import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
@@ -194,8 +193,6 @@ class Home implements Scene {
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   private grab!: Grab;
   private swipeHint = new SwipeHint();
-  /** the white line behind the player's finger on the wheel (trailLine.ts) */
-  private finger!: FingerTrail;
   private tapHint = new TapHint();
   private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
@@ -295,7 +292,7 @@ class Home implements Scene {
     this.more.setStars(DEMO ? null : getWallet().stars);
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow);
-    // the back arrow stays over the win windows (old .bk over the window's dark): there Back closes the window
+    // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
     this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
     this.turboTop.addChild(this.turbo.meter);
     this.turboTop.eventMode = "none";
@@ -303,8 +300,7 @@ class Home implements Scene {
     this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
     this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
     wireTurbo(this.turbo, this.wheel);
-    this.finger = new FingerTrail(this.wheel.rb);
-    this.wheel.root.addChild(this.swipeHint, this.finger.view);
+    this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
     this.gameUI.addChildAt(this.grabPad, 0);
@@ -312,12 +308,11 @@ class Home implements Scene {
     this.backLayer.addChild(this.gameBack);
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s, u: this.wheel.root.scale.x }),
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => {
         this.swipeHint.seen(performance.now() / 1000);
       },
-      trail: this.finger,
     });
     // a press on the wheel springs it (a lighter spring when the finger does not take it: spinning, busy)
     this.grabPad.on("pointerdown", (e) => {
@@ -762,7 +757,6 @@ class Home implements Scene {
     const moreW = Math.min(W - 2 * l.margin, H.more.layout.maxW);
     this.more.position.set((W - moreW) / 2, appBottom);
     const sectionH = this.more.layout(moreW);
-    this.more.layoutGround(W, this.more.x, sectionH);
     this.scroll.max = Math.max(0, appBottom + sectionH + l.safe.bottom - Hh);
     this.scroll.y = Math.min(this.scroll.y, this.scroll.max);
     // hero between
@@ -782,7 +776,7 @@ class Home implements Scene {
     this.badge.scale.set(this.badgeK(k));
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
-    this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift);
+    this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift, k);
     // game stage 390 × 700 fitted in the safe area
     const availH = Hh - l.safe.top - l.safe.bottom;
     const s = Math.min(W / H.comp.stageW, availH / H.comp.stageH);
@@ -948,7 +942,9 @@ class Home implements Scene {
     this.wheel.root.position.set(lerp(hp.x, gx, qm) + shX, lerp(hp.y, camY - this.page.y, qm) + shY);
     this.wheel.root.scale.set(lerp(hp.s, camK, qm) * tense);
     // the backdrop's layers move against the wheel: they grow with the camera (the spin's lunge too) and follow the scroll
-    const CL = H.camera.lunge, cam = CL.parallax.game * q + CL.parallax.spin * clamp01(z);
+    // …with a lag: the far layers arrive a moment after the wheel, which gives the move its depth
+    const CL = H.camera.lunge, want = CL.parallax.game * q + CL.parallax.spin * clamp01(z);
+    const cam = Math.abs(want - this.bdCam) < CL.parallax.still ? want : approach(this.bdCam, want, CL.parallax.lag, dt);
     if (cam !== this.bdCam) this.bd.setCamera((this.bdCam = cam));
     if (this.scroll.y !== this.bdScroll) this.bd.setScroll((this.bdScroll = this.scroll.y));
     this.wheel.update(dt, t);
@@ -1004,7 +1000,6 @@ class Home implements Scene {
     // the ruby, the spin button, swells softly while the wheel waits for the player
     this.wheel.hubPulse = waiting ? H.hub.pulse * (0.5 - 0.5 * Math.cos((t / H.hub.period) * Math.PI * 2)) : 0;
     if (!covered) this.tapHint.update(t, S.z);
-    this.finger.update(now);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
@@ -1096,14 +1091,14 @@ class Home implements Scene {
     };
   }
 
-  /** The checks (tests/e2e/spin-show.spec.ts): the camera of the spin, the turbo's bar, the hints, the finger's trail, the
-   *  spins asked of the server. `trailHead`: the angle of the trail's head (rad) and its place on the wheel's centre. */
+  /** The checks (tests/e2e/spin-show.spec.ts): the camera of the spin, the turbo's bar, the hints, the
+   *  spins asked of the server, the wheel's centre. */
   private spinShow(): Record<string, unknown> {
     const st = this.turbo.state, sh = this.swipeHint, th = this.tapHint;
     return {
       camSettled: camera.settled, z: this.wheel.S.z, meterVisible: st.visible, meterAlive: !st.spent, asked: this.asked,
       hands: [sh, th].some((h) => h.visible && h.alpha > playLook.swipe.shown),
-      trail: this.finger.view.visible, trailHead: this.finger.head, wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
+      wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
     };
   }
 
@@ -1288,11 +1283,14 @@ class Home implements Scene {
     const tl = gsap.timeline();
     const S = this.wheel.S;
     const G = H.toGame;
-    // the camera draws back a little, moves in smoothly, overshoots a hair and settles (homeLook.toGame.cam)
-    const C = G.cam, end = C.keys[C.keys.length - 1][0], cam = { t: 0 };
-    tl.to(cam, { t: end, duration: end, ease: ease.linear, onUpdate: () => void (this.q.k = keyed(C.keys, cam.t)) }, G.camIn.at);
-    tl.to(S, { lunge: C.accent.to, duration: C.accent.in, ease: ease.out }, G.camIn.at + C.accent.at);
-    tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, G.camIn.at + C.accent.at + C.accent.in);
+    // the tap presses the wheel in; the camera draws back with it, then flies in on a spring: one clear overshoot, a swing
+    // back and rest (homeLook.toGame.cam). The wheel pops out of the press on its own, livelier spring.
+    const C = G.cam, M = C.spring, end = sprungRest(M), peak = G.camIn.at + sprungPeak(M), cam = { t: 0 };
+    tl.to(cam, { t: end, duration: end, ease: ease.linear, onUpdate: () => void (this.q.k = sprung(M, cam.t)), onComplete: () => void (this.q.k = 1) }, G.camIn.at);
+    tl.to(S, { punch: G.press.to, duration: G.press.duration, ease: G.press.ease }, 0);
+    tl.to(S, { punch: 0, ...G.pop }, G.camIn.at + M.backT);
+    tl.to(S, { lunge: C.accent.to, duration: C.accent.in, ease: ease.out }, peak - C.accent.in);
+    tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, peak);
     tl.to(S, { theta: S.theta + Math.PI * 2, duration: time.loop1, ease: ease.outStrong }, G.spin.at);
     if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 1, ...P_ST.rise }, P_ST.riseAt);
     tl.to(this.badge, { alpha: 0, duration: time.long1, ease: ease.windup }, 0);
@@ -1301,15 +1299,21 @@ class Home implements Scene {
     tl.to(this.top, { y: this.top.y - G.topLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.topAt);
     tl.to(this.tick, { y: this.tick.y - G.tickLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.tickAt);
     tl.to(this.offer, { y: this.offer.y + G.offerDrop, alpha: 0, duration: time.long1, ease: ease.windup }, G.offerAt);
+    // the section under the fold leaves with the offer: a tall screen shows its top edge under the wheel (owner 2026-12-16)
+    tl.to(this.more, { y: this.more.y + G.offerDrop, alpha: 0, duration: time.long1, ease: ease.windup }, G.offerAt);
     this.games.children.forEach((c, i) => {
       tl.to(c, { y: c.y + G.cards.drop, rotation: i ? G.cards.turn : -G.cards.turn, alpha: 0, duration: time.long1, ease: ease.windup }, G.cards.at + i * G.cards.step);
     });
     tl.call(() => {
       const p = { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y };
       for (let i = 0; i < G.sparks.count; i++) sparks(this.fx, p.x + Math.cos(i * G.sparks.step) * G.sparks.reach, p.y + Math.sin(i * G.sparks.step) * G.sparks.reach, 2, 1);
-    }, [], G.sparks.at);
+    }, [], peak);
     this.gameUI.visible = true;
-    tl.to(this.gameUI, { alpha: 1, duration: time.long1 }, G.uiAt);
+    // the game's UI comes right after the overshoot: the wallet drops in from above on a soft bounce, the arrow pops
+    tl.to(this.gameUI, { alpha: 1, duration: time.medium3 }, peak + G.uiLag);
+    tl.fromTo(this.hud.pivot, { y: G.hudDrop }, { y: 0, ...G.hudIn }, peak + G.uiLag);
+    const arrow = { k: 0 };
+    tl.to(arrow, { k: 1, ...G.hudIn, onUpdate: () => void this.gameBack.scale.set(arrow.k) }, peak + G.uiLag);
     await tl;
     this.ui.visible = false;
     this.busy = false;
@@ -1347,7 +1351,7 @@ class Home implements Scene {
     tl.to(this.heroHalo, { alpha: 1, duration: time.long2 }, B.haloAt);
     const L = this.L;
     tl.call(() => this.layoutAll(L), [], 0);
-    for (const c of [this.top, this.tick, this.offer, ...this.games.children] as Container[]) {
+    for (const c of [this.top, this.tick, this.offer, this.more, ...this.games.children] as Container[]) {
       const y = c.y;
       c.y = y;
       tl.to(c, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.backAt);
@@ -1388,7 +1392,10 @@ class Home implements Scene {
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
       setTeleScene("spin");
-      gsap.to(this.hud, { alpha: 0, ...playLook.hud });
+      // the wallet and the arrow step aside while the wheel turns and over the win window (owner 2026-12-16: «убери когда
+      // идёт прокрутка»); the window has its own cross, and Telegram's Back still closes it
+      gsap.to([this.hud, this.gameBack], { alpha: 0, ...playLook.hud });
+      this.gameBack.eventMode = "none";
       const gs = this.stageFit.s;
       this.root.eventMode = "static";
       this.root.hitArea = new Rectangle(0, 0, this.L.width, this.L.height);
@@ -1420,7 +1427,8 @@ class Home implements Scene {
       // the server may have spun and only the answer was lost: the numbers are read again, and a deck it holds opens
       if (e instanceof ApiError && e.code !== "busy") void this.afterFail();
     } finally {
-      gsap.to(this.hud, { alpha: 1, ...playLook.hud });
+      gsap.to([this.hud, this.gameBack], { alpha: 1, ...playLook.hud });
+      this.gameBack.eventMode = "static";
       this.busy = false;
       this.spinCtl = null;
       this.root.eventMode = "passive";
@@ -1617,7 +1625,6 @@ class Home implements Scene {
     this.loops.forEach((l) => l.kill());
     this.intro?.dispose();
     this.swipeHint.dispose();
-    this.finger.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();

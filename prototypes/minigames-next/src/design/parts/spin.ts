@@ -60,8 +60,12 @@ export const spinLook = {
    *  at the start or the end. Press to rest: the last key's time (1.36 s). The player's UI waits for `settled` (the turbo's
    *  bar). `accent`: the flash of light (`S.lunge`) peaks `at` s, as the camera reaches its overshoot. */
   camera: {
-    keys: [[0, 0], [0.22, -0.05], [0.88, 1.035], [1.14, 0.993], [1.36, 1]] as const,
-    accent: { at: 0.72, in: { duration: 0.16, ease: ease.out }, out: { duration: 0.4, ease: ease.out } },
+    /** the spring (fx/curves.ts `sprung`; owner 2026-12-16: «динамичную эффект пружинки»): the wheel draws back `back` of the
+     *  way over `backT` s, then flies in on a spring of `freq` rad/s that rings out with `damp`: one clear overshoot (about a
+     *  tenth past the target), a small swing back and rest about 1.2 s after the press */
+    spring: { back: 0.06, backT: 0.2, freq: 9.5, damp: 0.56 },
+    /** the flash of light (`S.lunge`) peaks with the spring's first overshoot: it starts `in.duration` before it */
+    accent: { in: { duration: 0.14, ease: ease.out }, out: { duration: 0.45, ease: ease.out } },
   },
   cruiseStart: { from: 2.5, duration: time.xlong2, ease: ease.in },
   settle: {

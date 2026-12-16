@@ -24,7 +24,7 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { onFrame } from "../../core/loop";
 import { glint, slam, surge } from "../../ui/pixi/letters";
 import { glow as glowTex, ring as ringTex, rays as raysTex, repaint } from "../../fx/textures";
-import { cannon, confetti, salvo, sparks, Emitter } from "../../fx/particles";
+import { cannon, confetti, popper, salvo, sparks, Emitter } from "../../fx/particles";
 import { TurboButton } from "./turboButton";
 import { ButtonBurst } from "./burst";
 import { TapFx } from "./tapFx";
@@ -300,6 +300,7 @@ export class TurboFx {
   burst(fx: Emitter, front: Emitter, screenW: number, wordHost: Container, wx: number, wy: number): void {
     this.ctx.add(() => {
       this.fxE = fx;
+      this.front = front;
       this.wordLoop?.kill();
       this.wordLoop = null;
       this.on = true;
@@ -388,6 +389,8 @@ export class TurboFx {
     this.meter.alpha = 0;
     haptic("big");
     this.shards.blast(cx, cy, f.w / T.button.burst.swell.sx);
+    // a popper of paper and gold stars out of the button itself
+    if (this.front) popper(this.front, cx, cy, f.w * B.popper.spreadW, B.popper.n, this.night ? T.night.ribbons.map((c) => palette[c]) : undefined);
     this.ring(cx, cy, B.rings[0][0], B.rings[0][1]);
     gsap.delayedCall(B.ringLag, () => this.ring(cx, cy, B.rings[1][0], B.rings[1][1]));
     const F = B.flash, s = this.flashB;

@@ -95,18 +95,27 @@ export const homeLook = {
      *  short and the rest at 1 — eased in and out between keys, so no jerk and no jump of the scale at either end. The
      *  overshoot is small enough for the rim to stay on the screen. From the tap to rest ≈ 1.36 s. */
     cam: {
-      keys: [[0, 0], [0.18, -0.04], [0.82, 1.012], [1.06, 0.997], [1.25, 1]] as const,
-      /** the flash of light as it lands (`S.lunge`), `at` s after the move starts */
-      accent: { to: 0.6, in: 0.12, out: 0.4, at: 0.66 },
+      /** the spring (fx/curves.ts `sprung`; owner 2026-12-16: «детализированную качественную проработанную и профессиональную
+       *  анимацию приближения динамичную эффект пружинки»): a draw back, a flight in, one clear overshoot, a swing back, rest */
+      spring: { back: 0.08, backT: 0.16, freq: 10.5, damp: 0.5 },
+      /** the flash of light (`S.lunge`) peaks with the first overshoot: it starts `in` s before it */
+      accent: { to: 0.7, in: 0.12, out: 0.45 },
     },
+    /** the wheel itself answers the tap: it is pressed in (`press.to` of its size) while the camera draws back, then pops
+     *  out on its own, livelier spring (`pop`) as the camera flies in */
+    press: { to: -0.07, duration: 0.13, ease: "power2.out" },
+    pop: { duration: 1.05, ease: "elastic.out(1.2,0.36)" },
+    /** the game's wallet drops in from above the screen's edge (`hudDrop` px) on a soft bounce, the back arrow pops */
+    hudDrop: 54, hudIn: { duration: 0.5, ease: "back.out(2.2)" },
     badgeTurn: 1.2,
     topAt: 0, topLift: 110,
     tickAt: 0.07, tickLift: 150,
     offerAt: 0.04, offerDrop: 320,
     cards: { at: 0.08, step: 0.07, drop: 340, turn: 0.12 },
-    sparks: { at: 0.56, count: 5, reach: 180, step: 1.26 },
-    /** the game's UI comes in a wave after the camera: from `uiAt` s, as it overshoots */
-    uiAt: 0.85,
+    /** sparks fly off the rim at the first overshoot, in a ring of `count` */
+    sparks: { count: 10, reach: 178, step: 0.6283 },
+    /** the game's UI comes in a wave `uiLag` s after the first overshoot */
+    uiLag: 0.06,
   },
   /** game -> home */
   toHome: {
@@ -243,7 +252,7 @@ export const homeLook = {
      *  the game's rest, `spin` more at the spin's z = 1 — its layers grow by their own, smaller shares of it), the shade
      *  at the screen's edges and the light behind the wheel at the peak of the flash (`S.lunge`), the wallet and the arrow
      *  stepping away from the centre (px at z = 1, [dx, dy]) */
-    lunge: { parallax: { game: 0.35, spin: 0.65 }, vig: 0.5, burst: { scale: 0.16, rays: 0.5 }, spread: { hud: [10, -12], back: [-8, -12] } },
+    lunge: { parallax: { game: 0.35, spin: 0.65, /** the backdrop follows the camera with a lag (rate per s): the far layers arrive after the wheel */ lag: 7, still: 0.0015 }, vig: 0.5, burst: { scale: 0.16, rays: 0.5 }, spread: { hud: [10, -12], back: [-8, -12] } },
   },
   /** the screen shake of the wheel: amplitude and frequency per axis */
   shake: {
@@ -254,7 +263,7 @@ export const homeLook = {
     /** the page's drag and wheel: px before a touch is a drag, how fast the glide fades, where it stops (px/s), the velocity sample window (s) */
     scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
     /** the section: gap above the first card, between cards, below the last, the card's height and frame, the widest column */
-    layout: { top: 4, gap: 14, bottom: 26, cardH: 134, border: 16, maxW: 398, bgUp: 26, bgMask: 30, bgRadialH: 90, bgRadialW: 1.2, /** the ground is only soft gradients: drawn at a quarter of its size */ bgRes: 0.25 },
+    layout: { top: 4, gap: 14, bottom: 26, cardH: 134, border: 16, maxW: 398 },
     /** the totals the old home used: the super prize, full access, and the demo's drawn numbers */
     totals: { super: 200, full: 900, demoSuper: 20, demoFull: 240 },
     /** the header row and the bar row */

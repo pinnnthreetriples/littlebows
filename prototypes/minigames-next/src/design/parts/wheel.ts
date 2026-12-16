@@ -115,7 +115,9 @@ export const wheelLook = {
     rim: { art: "nw_rim", w: 945.3, outer: 470, inner: 389 },
     /** the lamps sit in the sockets (k · 12° from the top, not between them as on the day rim), with a soft halo that
      *  only shows in the upper half of a lamp's level */
-    lamps: { r: 429, off: "nw_bulb_off", on: "nw_bulb_on", w: 54, halo: { art: "nw_bulb_halo", w: 102.6, from: 0.5, k: 0.7 } },
+    /** `underPointer` (rad from the top): a lamp there is behind the pointer, and its light, drawn over everything, made the
+     *  sapphire look see-through with a lamp inside (owner 2026-12-16) — such a lamp gives no light */
+    lamps: { r: 429, off: "nw_bulb_off", on: "nw_bulb_on", w: 54, underPointer: 0.14, halo: { art: "nw_bulb_halo", w: 102.6, from: 0.5, k: 0.7 } },
     /** the hub and the pointer: the day parts' places and sizes (view.hubParts), these pictures; the prong is ONE claw
      *  put four times on its radius (hub units), at 45° + k · 90°, its open side to the centre */
     hubParts: {
@@ -372,6 +374,8 @@ export const wheelLook = {
     },
   },
   curves: {
+    /** a spring counts as still once what is left of its swing is under this share of the way (fx/curves.ts sprungRest) */
+    springEps: 0.004,
     outBack: {
       k1: 1.9, // export const outBack = (u: number, c = 1.9): number => {
     },
