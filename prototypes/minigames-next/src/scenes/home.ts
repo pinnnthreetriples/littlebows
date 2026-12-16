@@ -1286,6 +1286,8 @@ class Home implements Scene {
     tl.to(this.top, { y: this.top.y - G.topLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.topAt);
     tl.to(this.tick, { y: this.tick.y - G.tickLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.tickAt);
     tl.to(this.offer, { y: this.offer.y + G.offerDrop, alpha: 0, duration: time.long1, ease: ease.windup }, G.offerAt);
+    // the section under the fold leaves with the offer: a tall screen shows its top edge under the wheel (owner 2026-12-16)
+    tl.to(this.more, { y: this.more.y + G.offerDrop, alpha: 0, duration: time.long1, ease: ease.windup }, G.offerAt);
     this.games.children.forEach((c, i) => {
       tl.to(c, { y: c.y + G.cards.drop, rotation: i ? G.cards.turn : -G.cards.turn, alpha: 0, duration: time.long1, ease: ease.windup }, G.cards.at + i * G.cards.step);
     });
@@ -1336,7 +1338,7 @@ class Home implements Scene {
     tl.to(this.heroHalo, { alpha: 1, duration: time.long2 }, B.haloAt);
     const L = this.L;
     tl.call(() => this.layoutAll(L), [], 0);
-    for (const c of [this.top, this.tick, this.offer, ...this.games.children] as Container[]) {
+    for (const c of [this.top, this.tick, this.offer, this.more, ...this.games.children] as Container[]) {
       const y = c.y;
       c.y = y;
       tl.to(c, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.backAt);
