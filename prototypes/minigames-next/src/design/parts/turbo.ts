@@ -102,7 +102,6 @@ export const turboLook = {
     medal: { art: "tb_medal", x: -0.385, y: 0.02, size: 0.98, bolt: "tb_bolt", boltK: 0.7, glowK: 1.7, glowAlpha: 0.55,
       /** at the first tap it pops away (shrinks, turns) and the word slides to the middle; it is back for the next spin */
       out: { duration: 0.24, ease: "back.in(2.2)" }, back: { duration: 0.3, ease: "back.out(2)" }, turn: -0.8 },
-    star: { art: "fx_star", x: 0.4, y: 0.02, size: 0.42, spin: 0.5 },
     /** the word fits this share of the width, a little right of the middle (it leaves room for the medallion) */
     word: { fit: 0.58, x: 0.045 },
     /** the glow under the button: size (shares of w, h), alpha at rest and per unit of energy, its pulse */

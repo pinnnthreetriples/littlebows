@@ -1,7 +1,7 @@
-// The turbo button (carnival salute): the lamp button's gold frame and lamps around red lacquer glass, and over the glass
+// The turbo button (carnival salute): the game button's gold frame with stars around red lacquer glass, and over the glass
 // its own layers, each moving by itself: the glitter charge (shown up to the energy, its bright front pulsing),
-// sparkles drifting in the charge, the gloss, the gold medallion with the lightning bolt on the left end, a star on the
-// right end, the glow under it all. It breathes at rest, squashes and bounces on every tap, swells on the last tap before
+// sparkles drifting in the charge, the gloss, the gold medallion with the lightning bolt on the left end,
+// the glow under it all. It breathes at rest, squashes and bounces on every tap, swells on the last tap before
 // the turbo, and bursts when the charge is full (`explode`).
 import gsap from "gsap";
 import { Container, Sprite, Texture, type TextureSource } from "pixi.js";
@@ -10,6 +10,7 @@ import { palette } from "../../design/tokens";
 import { turboLook } from "../../design/parts/turbo";
 import { uiLook } from "../../design/parts/ui";
 import { LampButton } from "../../ui/pixi/lampButton";
+import { smooth } from "../../ui/pixi/smooth";
 import { Sticker } from "../../ui/pixi/sticker";
 import { glow as glowTex, repaint } from "../../fx/textures";
 import { settings } from "../../core/quality";
@@ -42,7 +43,6 @@ export class TurboButton extends Container {
   private medal = new Container({ label: "medal" });
   private bolt: Sprite;
   private boltGlow = new Sprite(glowTex());
-  private star: Sprite;
   private sparkles: { s: Sprite; x: number; y: number; vx: number; vy: number; ph: number }[] = [];
   /** tweened: squash (sx, sy, y), the bolt's pulse, the glass flash, the glow boost, the shown charge */
   readonly k = { sx: 1, sy: 1, y: 0, bolt: 1, flash: 0, boost: 0, shown: 0, gs: 1, front: 0, medal: 1 };
@@ -62,7 +62,7 @@ export class TurboButton extends Container {
     this.lamp = new LampButton(text, w, { fit: w * B.word.fit, tone, kind: night ? NB.kind : "turbo" });
     this.h = this.lamp.h;
     const g = this.lamp.glass;
-    if (night) g.texture = repaint(B.glass);
+    if (night) g.texture = smooth(repaint(B.glass), g.width, g.height);
     // the charge's box: the glass end to end
     const x0 = g.x - g.width / 2 + g.width * B.fill.inset, x1 = g.x + g.width / 2 - g.width * B.fill.inset, fh = g.height * B.fill.h;
     this.glassBox = { x: x0, y: g.y - fh / 2, w: x1 - x0, h: fh };
@@ -109,7 +109,7 @@ export class TurboButton extends Container {
       s.visible = false;
       this.sparkles.push({ s, x: Math.random(), y: Math.random(), vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5), ph: Math.random() * Math.PI * 2 });
     }
-    // the medallion with the bolt (left end) and the star (right end)
+    // the medallion with the bolt (left end); the star of the right end is the frame's own
     const md = new Sprite(night ? repaint(B.medal.art) : tex(B.medal.art));
     md.anchor.set(0.5);
     md.width = md.height = this.h * B.medal.size;
@@ -120,20 +120,17 @@ export class TurboButton extends Container {
     this.boltGlow.width = this.boltGlow.height = this.h * B.medal.size * B.medal.glowK;
     this.medal.addChild(this.boltGlow, md, this.bolt);
     this.medal.position.set(w * B.medal.x, this.h * B.medal.y);
-    this.star = new Sprite(tex(B.star.art));
-    this.star.anchor.set(0.5);
-    this.star.position.set(w * B.star.x, this.h * B.star.y);
     this.lamp.word.x = w * B.word.x;
     this.wordY = this.lamp.word.y;
     this.words.set(text, this.lamp.word);
     // layers: the charge, its front, the flash and the gloss lie on the glass, under the lamps and the word
-    const at = this.lamp.getChildIndex(g) + 1;
-    this.lamp.addChildAt(this.fill, at);
-    this.lamp.addChildAt(this.front, at + 1);
-    this.lamp.addChildAt(this.flash, at + 2);
-    this.sparkles.forEach((p, i) => this.lamp.addChildAt(p.s, at + 3 + i));
-    this.lamp.addChildAt(this.gloss, at + 3 + this.sparkles.length);
-    this.lamp.addChild(this.star, this.medal);
+    const host = g.parent!, at = host.getChildIndex(g) + 1;
+    host.addChildAt(this.fill, at);
+    host.addChildAt(this.front, at + 1);
+    host.addChildAt(this.flash, at + 2);
+    this.sparkles.forEach((p, i) => host.addChildAt(p.s, at + 3 + i));
+    host.addChildAt(this.gloss, at + 3 + this.sparkles.length);
+    this.lamp.addChild(this.medal);
     this.body.addChild(this.lamp);
     this.addChild(this.glowS, this.body);
   }
@@ -308,14 +305,11 @@ export class TurboButton extends Container {
     this.medal.rotation = (1 - mk) * B.medal.turn;
     this.lamp.word.x = this.w * B.word.x * Math.max(0, mk);
     if (!this.dim) this.lamp.glass.tint = mix(palette[this.night ? NB.empty : B.fill.empty], palette.white, Math.min(1, Math.max(0, mk)));
-    // the bolt and its glow, the star turning
+    // the bolt and its glow
     const bk = k.bolt * (1 + B.pulse.boltAmp * pu * (this.dim ? 0 : 1));
     const bs = this.h * B.medal.size * B.medal.boltK;
     this.bolt.scale.set((bs / this.bolt.texture.height) * bk);
     this.boltGlow.alpha = this.dim ? 0 : B.medal.glowAlpha * (pu * 0.5 + 0.5) * (0.5 + 0.5 * Math.max(share, k.boost));
-    const ss = this.h * B.star.size;
-    this.star.scale.set((ss / this.star.texture.height) * (1 + B.pulse.boltAmp * (1 - pu)));
-    this.star.rotation = t * B.star.spin;
     // the glow under it: brighter with the charge, colour by stage
     const G = B.glow;
     this.glowS.tint = palette[(this.night ? NB.glow : G.colors)[st]];

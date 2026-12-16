@@ -1,26 +1,37 @@
 // Stretchable frames cut from the art (the old CSS border-image recipes): capsule (button2), panel, jelly fills.
 // A frame grows in width and height; its corners keep the size the design gives (border = h/2 for a capsule).
-import { Container, Graphics, NineSliceSprite, Sprite } from "pixi.js";
+import { Container, Graphics, NineSliceSprite, Sprite, type Texture } from "pixi.js";
 import { art, type ArtName } from "../../design/art";
 import { tex } from "../../core/assets";
 import { band } from "../../fx/textures";
 import { uiLook } from "../../design/parts/ui";
 import { palette } from "../../design/tokens";
+import { smooth } from "./smooth";
 
 /** A 9-slice of an art piece. `border` = the on-screen width of the slice edge in CSS px. */
 export class Frame extends Container {
   readonly nine: NineSliceSprite;
   private k = 1;
   private bw: number;
-  constructor(name: ArtName, w: number, h: number, border: number) {
+  /** `skin`: another texture cut as `name` is (the violet glass is the green one repainted) */
+  constructor(name: ArtName, w: number, h: number, border: number, skin?: Texture) {
     super({ label: name });
     const def = art[name] as { slice?: number[]; srcW?: number };
-    const t = tex(name);
+    const t = skin ?? tex(name);
     const ratio = t.width / (def.srcW ?? t.width);
     const sl = (def.slice ?? [0, 0, 0, 0]).map((v) => v * ratio);
-    this.nine = new NineSliceSprite({ texture: t, leftWidth: sl[0], topHeight: sl[1], rightWidth: sl[2], bottomHeight: sl[3] });
     this.bw = border;
-    this.k = sl[0] > 0 ? border / sl[0] : 1;
+    const k = sl[0] > 0 ? border / sl[0] : 1;
+    if (k < 1) {
+      // the picture is shown smaller than it is drawn: it is shrunk once, smoothly, to the size its corners have on
+      // screen (ui/pixi/smooth.ts), and the frame is cut from that; shrunk by the GPU, its gold edge came out in steps
+      const small = smooth(t, t.width * k, t.height * k, { end: 0 });
+      const kx = small.width / t.width, ky = small.height / t.height;
+      this.nine = new NineSliceSprite({ texture: small, leftWidth: sl[0] * kx, topHeight: sl[1] * ky, rightWidth: sl[2] * kx, bottomHeight: sl[3] * ky });
+    } else {
+      this.k = k;
+      this.nine = new NineSliceSprite({ texture: t, leftWidth: sl[0], topHeight: sl[1], rightWidth: sl[2], bottomHeight: sl[3] });
+    }
     this.addChild(this.nine);
     this.resize(w, h);
   }

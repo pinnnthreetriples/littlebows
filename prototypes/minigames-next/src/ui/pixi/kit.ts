@@ -11,6 +11,7 @@ import { tex } from "../../core/assets";
 import { haptic } from "../../core/telegram";
 import { onCancel } from "../../core/pointer";
 import { uiLook } from "../../design/parts/ui";
+import { smooth } from "./smooth";
 
 // Words on the pixel grid. A word is sharp only when its letters start on a whole device pixel; half a pixel off smears
 // every letter over two. Pixi's own `roundPixels` rounds each letter on its own, on every frame, so a word riding a
@@ -70,6 +71,15 @@ export function sharpness(owner: Container, face: Container, ref: { x: number; y
   const res = app.renderer.resolution;
   const wx = (m.tx + m.a * (ref.x + face.x)) * res, wy = (m.ty + m.d * (ref.y + face.y)) * res;
   return { still: [...snaps].some((e) => e.owner === owner && e.still >= SN.still), off: Math.max(Math.abs(wx - Math.round(wx)), Math.abs(wy - Math.round(wy))) };
+}
+
+/** A small picture that stands still at one size (a round button, its cross or arrow), drawn once at that size
+ *  (ui/pixi/smooth.ts): its scale is 1. For a picture that keeps changing size use `pic`. */
+export function sharpPic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
+  const t = tex(name);
+  const s = new Sprite(smooth(name, w, (w * t.height) / t.width, { end: 0 }));
+  s.anchor.set(ax, ay);
+  return s;
 }
 
 /** A picture `w` CSS px wide (height keeps the art's proportions), anchored at (ax, ay). */

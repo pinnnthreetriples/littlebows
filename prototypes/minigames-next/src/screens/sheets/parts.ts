@@ -7,9 +7,11 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { ease, rgba, type ColorName } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
-import { capsule, jelly, Sheen, type Frame } from "../../ui/pixi/frames";
+import { capsule, Frame, jelly, Sheen } from "../../ui/pixi/frames";
 import { label, pic, type Label } from "../../ui/pixi/kit";
-import { LampButton } from "../../ui/pixi/lampButton";
+import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
+import { smooth } from "../../ui/pixi/smooth";
+import { uiLook } from "../../design/parts/ui";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { Sticker } from "../../ui/pixi/sticker";
 
@@ -97,6 +99,19 @@ export interface SmallButton extends Container {
   /** the label (sticker) */
   word: Sticker;
 }
+/** The body of a button, one shape in the game (owner 2026-12-16): a glass pill (green, gold, or violet for `cap`) in the
+ *  thin gold rim of the big button; the rim's outer edge is the box (w, h). Origin: its top-left. */
+export function pill(w: number, h: number, kind: "jelly" | "gold" | "cap"): Container {
+  const R = uiLook.lampButton.rimSmall, gh = h * R.glass, e = (h - gh) / 2, rh = h * R.art, o2 = (rh - h) / 2;
+  const L = uiLook.lampButton, gw = w - 2 * e;
+  const glass = new Sprite(kind === "cap" ? smooth(violetGlass(), gw, gh, { end: L.glassEnd }) : smooth(kind === "gold" ? "gl_gold" : "bt_glass", gw, gh));
+  glass.position.set(e, e);
+  const rim = new Sprite(smooth("bt_rim", w + 2 * o2, rh));
+  rim.position.set(-o2, -o2);
+  const c = new Container({ label: "pill" });
+  c.addChild(rim, glass);
+  return c;
+}
 /**
  * The small button (old .sb): a jelly (green or gold) or a capsule with a sticker label and an optional picture before
  * it. `w` stays the content's width plus the padding unless a minimum or a fixed width is given. Origin: its top-left.
@@ -114,8 +129,7 @@ export function smallButton(
   const content = (icon ? o.icon!.w : 0) + word.textWidth + (after ? o.after!.w : 0) + S.gap * (parts - 1);
   const w = o.w ?? Math.max(o.minW ?? 0, content + S.pad * 2);
   const c = new Container({ label: "smallButton" }) as SmallButton;
-  const frame = o.kind === "cap" ? capsule(w, h) : jelly(w, h, o.kind === "gold" ? "gold" : "green");
-  c.addChild(frame);
+  c.addChild(pill(w, h, o.kind));
   let x = (w - content) / 2 - (o.shift ?? 0);
   const put = (n: Container, nw: number): void => {
     n.position.set(x + nw / 2, h / 2);
@@ -142,7 +156,7 @@ export function tickSmall(b: SmallButton, now: number): void {
 export function lamp(value: string, w: number, o: { size: number; fit: number; violet?: boolean; onTap?: () => void }): LampButton {
   const b = new LampButton(value, w, { violet: o.violet, onTap: o.onTap });
   const old = b.word;
-  const word = new Sticker({ text: value, style: o.violet ? "btnViolet" : "btnGreen", tone: tone(o.size), fit: w * o.fit, letters: true, hot: true });
+  const word = new Sticker({ text: value, style: o.violet ? "btnViolet" : "btnGreen", tone: tone(o.size), fit: w * o.fit, dressed: true, letters: true, hot: true });
   word.position.copyFrom(old.position);
   const i = b.getChildIndex(old);
   b.removeChild(old);
