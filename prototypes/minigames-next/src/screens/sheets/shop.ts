@@ -45,7 +45,9 @@ class PackCard extends Container {
     this.halo.position.set(w / 2, h / 2);
     const frame = panel(w, h, P.border);
     this.jel = new Frame("bt_glass", w - P.on.jelly * 2, h - P.on.jelly * 2, P.on.border);
-    this.jel.position.set(P.on.jelly, P.on.jelly);
+    // it grows from its middle when the card is picked
+    this.jel.pivot.set(w / 2 - P.on.jelly, h / 2 - P.on.jelly);
+    this.jel.position.set(w / 2, h / 2);
     this.jel.alpha = 0;
     // the stack of tickets: 1, 3 or 5 of them, fanned
     const [k1, k3, k5] = P.tickets.counts, k = pack.count <= P.tickets.one ? k1 : pack.count <= P.tickets.few ? k3 : k5;
@@ -82,17 +84,40 @@ class PackCard extends Container {
   choose(on: boolean, animate: boolean): void {
     if (on === this.picked && animate) {
       // tapped again: the tickets jump
-      gsap.fromTo(this.stackIn.scale, { x: P.pick.from, y: P.pick.from }, { ...K.rest, duration: P.pick.duration, ease: ease.spring });
-      gsap.fromTo(this.stackIn, { rotation: P.pick.turn * D2R }, { rotation: 0, duration: P.pick.duration, ease: ease.spring });
+      gsap.killTweensOf([this.stackIn.scale, this.stackIn]);
+      gsap.fromTo(this.stackIn.scale, { x: P.pick.from, y: P.pick.from }, { ...K.rest, duration: P.pick.duration, ease: ease.pop });
+      gsap.fromTo(this.stackIn, { rotation: P.pick.turn * D2R }, { rotation: 0, duration: P.pick.duration, ease: ease.pop });
       return;
     }
     this.picked = on;
-    const d = animate ? P.on.duration : 0;
-    gsap.to(this.lift, { y: on ? -P.on.lift : 0, duration: d, ease: ease.out });
-    gsap.to(this.jel, { alpha: on ? 1 : 0, duration: d });
-    gsap.to(this.halo, { alpha: on ? P.on.glowAlpha : 0, duration: d });
-    gsap.to(this.ok.scale, { ...(on ? K.rest : { x: 0, y: 0 }), duration: animate ? P.ok.duration : 0, ease: ease.pop });
-    if (on && animate) gsap.fromTo(this.stackIn.scale, { x: P.pick.from, y: P.pick.from }, { ...K.rest, duration: P.pick.duration, ease: ease.spring });
+    // a new pick ends whatever the last one was still doing (two picks in a row left the cards between two states)
+    gsap.killTweensOf([this.lift, this.jel, this.jel.scale, this.halo, this.ok.scale, this.stackIn.scale, this.stackIn]);
+    this.jel.scale.set(K.rest.x, K.rest.y);
+    this.stackIn.scale.set(K.rest.x, K.rest.y);
+    this.stackIn.rotation = 0;
+    const O = P.on;
+    if (!animate) {
+      this.lift.y = on ? -O.lift : 0;
+      this.jel.alpha = on ? 1 : 0;
+      this.halo.alpha = on ? O.glowAlpha : 0;
+      this.ok.scale.set(on ? K.rest.x : 0, on ? K.rest.y : 0);
+      return;
+    }
+    if (on) {
+      // picked: the green glass opens from the middle at once, the card hops up, then the tick lands
+      gsap.to(this.jel, { alpha: 1, duration: O.inT, ease: ease.out });
+      gsap.fromTo(this.jel.scale, { x: O.from, y: O.from }, { ...K.rest, duration: O.duration, ease: ease.pop });
+      gsap.to(this.lift, { y: -O.lift, duration: O.duration, ease: ease.pop });
+      gsap.to(this.halo, { alpha: O.glowAlpha, duration: O.duration, ease: ease.out });
+      gsap.to(this.ok.scale, { ...K.rest, duration: P.ok.duration, delay: O.inT, ease: ease.pop });
+      gsap.fromTo(this.stackIn.scale, { x: P.pick.from, y: P.pick.from }, { ...K.rest, duration: P.pick.duration, ease: ease.pop });
+    } else {
+      // left: it settles quickly, before the new one has opened (two cards half green at once looked muddy)
+      gsap.to(this.jel, { alpha: 0, duration: O.outT, ease: ease.out });
+      gsap.to(this.lift, { y: 0, duration: O.duration, ease: ease.out });
+      gsap.to(this.halo, { alpha: 0, duration: O.outT, ease: ease.out });
+      gsap.to(this.ok.scale, { x: 0, y: 0, duration: O.outT, ease: ease.in });
+    }
   }
   tick(t: number): void {
     const w = this.picked ? 0.5 - 0.5 * Math.cos((t / P.stack.bobPeriod) * Math.PI * 2) : 0;

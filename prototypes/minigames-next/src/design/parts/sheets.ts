@@ -95,10 +95,12 @@ export const sheetsLook = {
       stack: { w: 56, spread: 6, rise: 1.2, turn: 9, bob: 3, bobTurn: 4, bobPeriod: time.loop5 },
       count: { size: 20 },
       pill: { h: 22, pad: 10, gap: 4, star: 14, size: 13, alpha: 0.8 },
-      /** the chosen one: lift, the green jelly inset, the glow behind */
-      on: { lift: 5, jelly: 7, border: 24, glowAlpha: 0.85, glowK: 1.5, duration: time.medium1 },
+      /** the chosen one: lift, the green jelly inset, the glow behind; the glass opens from `from` of its size in `inT`
+       *  and the card it left clears in `outT`; the hop and the settling take `duration` */
+      on: { lift: 5, jelly: 7, border: 24, glowAlpha: 0.85, glowK: 1.5, from: 0.86, inT: time.short3, outT: time.short3, duration: time.medium3 },
       ok: { size: 26, right: 7, top: 5, duration: time.medium2 },
-      pick: { from: 1.3, turn: -8, duration: time.long4 },
+      /** the tickets hop: from this size (inside the card: at 1.3 they went over its frame), turn, time */
+      pick: { from: 1.14, turn: -6, duration: time.medium4 },
     },
     crypto: { w: 280, h: 48, size: 13, fit: 210, press: 0.97 },
   },
