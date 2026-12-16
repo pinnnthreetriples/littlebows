@@ -1,5 +1,5 @@
-// The backdrop of the day screens (ui/pixi/backdrop.ts): the emerald big top (owner 2026-12-16: the circus tent of the
-// second round in emerald and ivory, under indigo-violet plates). Layers, back to front: the far tent (striped walls, a
+// The backdrop of the day screens (ui/pixi/backdrop.ts): the midnight-blue big top (owner 2026-12-16, round 6: the circus
+// tent in midnight navy and ivory with gold, under indigo-violet plates; the emerald one before it was not his pick). Layers, back to front: the far tent (striped walls, a
 // spotlight, the railing with its lamps, the shiny ring floor), the soft gold glow round the wheel, the wheel's shadow, the
 // frame (the two striped poles, the top valance with its bulbs and bunting, the ring's front band; a keyed PNG of the same
 // size as the far picture, laid on it), the bulbs' glows and a few gold motes in the spotlight. Glossy cast-toy look,
@@ -40,12 +40,13 @@ export const backdropLook = {
    * its width and height (measured on the pictures), each twinkling on its own phase.
    */
   bulbs: [
-    { on: "frame", u: 0.04, v: 0.094, phase: 0.1 }, { on: "frame", u: 0.12, v: 0.093, phase: 0.6 },
-    { on: "frame", u: 0.202, v: 0.089, phase: 0.3 }, { on: "frame", u: 0.286, v: 0.077, phase: 0.85 },
-    { on: "frame", u: 0.71, v: 0.077, phase: 0.45 }, { on: "frame", u: 0.793, v: 0.088, phase: 0.05 },
-    { on: "frame", u: 0.875, v: 0.093, phase: 0.7 }, { on: "frame", u: 0.958, v: 0.094, phase: 0.25 },
-    { on: "far", u: 0.224, v: 0.56, phase: 0.4 }, { on: "far", u: 0.499, v: 0.571, phase: 0.9 },
-    { on: "far", u: 0.774, v: 0.56, phase: 0.15 },
+    { on: "frame", u: 0.038, v: 0.1, phase: 0.1 }, { on: "frame", u: 0.118, v: 0.1, phase: 0.6 },
+    { on: "frame", u: 0.2, v: 0.096, phase: 0.3 }, { on: "frame", u: 0.284, v: 0.082, phase: 0.85 },
+    { on: "frame", u: 0.713, v: 0.082, phase: 0.45 }, { on: "frame", u: 0.798, v: 0.096, phase: 0.05 },
+    { on: "frame", u: 0.879, v: 0.1, phase: 0.7 }, { on: "frame", u: 0.96, v: 0.1, phase: 0.25 },
+    { on: "far", u: 0.037, v: 0.594, phase: 0.4 }, { on: "far", u: 0.22, v: 0.594, phase: 0.9 },
+    { on: "far", u: 0.5, v: 0.602, phase: 0.15 }, { on: "far", u: 0.777, v: 0.594, phase: 0.65 },
+    { on: "far", u: 0.962, v: 0.594, phase: 0.35 },
   ],
   bulb: {
     /** the glow's width as a share of the picture's width, its colour and alpha */

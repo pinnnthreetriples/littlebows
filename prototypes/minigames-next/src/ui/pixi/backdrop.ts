@@ -1,4 +1,4 @@
-// The backdrop of the day screens: the emerald big top. Pictures one behind another (the far tent, the wheel's shadow, a
+// The backdrop of the day screens: the midnight-blue big top. Pictures one behind another (the far tent, the wheel's shadow, a
 // soft gold glow round the wheel, the frame of poles, valance and ring band), the bulbs' glows and a few gold motes. They
 // loop forever as functions of time (no timers to restart) and move a little against each other: with the camera
 // (setCamera) and the scroll (setScroll). Still on the lite quality / with reduced motion: the pictures stay, the motion

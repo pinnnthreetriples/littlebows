@@ -100,7 +100,7 @@ export const art = {
   fx_streak: a("fx_streak.webp", "wheel", 90, { sheet: "turbo" }),
   st_base: a("st_base.webp", "core", 560), // with the other stand parts: in "wheel" it alone put that 14 MiB atlas on the GPU
   // ---- home ----
-  // the backdrop (the emerald big top): the far tent and its frame (poles, valance, ring band; a keyed PNG of the far
+  // the backdrop (the midnight-blue big top): the far tent and its frame (poles, valance, ring band; a keyed PNG of the far
   // picture's size, laid on it), and a soft white glow that code tints and adds; sizes are the home's memory budget
   bg_far: big("bg_far.jpg", "home", 640),
   bg_frame: big("bg_frame.png", "home", 640),
