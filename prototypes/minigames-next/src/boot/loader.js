@@ -12,9 +12,10 @@
   cls = cls && cls.toUpperCase();
   var want = q.get("q"), weak = cls === "LOW" || cls === "AVERAGE" || mem <= 4;
   var sharp = want ? want === "high" || want === "ultra" : !weak && (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH" || !/Android/.test(ua));
+  if (sharp) root.dataset.sharp = "1"; // the act (act.js) takes the same size
   var left = 2; // the curtain and the portal show together
   [].forEach.call(root.querySelectorAll(".full"), function (im) {
-    im.onload = function () { if (!--left) root.classList.add("art"); };
+    im.onload = function () { if (--left) return; root.classList.add("art"); root.dispatchEvent(new Event("art")); };
     im.setAttribute("fetchpriority", "high");
     im.src = D.art + im.dataset.p + (sharp ? "@2x" : "") + ".webp";
   });

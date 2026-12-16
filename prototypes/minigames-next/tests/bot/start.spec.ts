@@ -141,6 +141,12 @@ test("a slow start (the pictures take long): the loading screen at once, its bul
   await expect.poll(lit, { timeout: 5_000 }).toBeGreaterThan(first);
   expect(await lit(), "not all of them before the pictures are here").toBeLessThan(await boot.locator(".b").count());
   expect(await isReady(page)).toBe(false);
+  // the looped act: its pictures are here and the browser itself plays it (the star does not wait for the game's script)
+  await expect(page.locator("#lb-boot.acting .act")).toBeVisible({ timeout: 5_000 });
+  const star = () => page.locator("#lb-boot .act .sg").evaluate((el) => ({ place: getComputedStyle(el).transform, runs: el.getAnimations().map((x) => x.playState) }));
+  const before = await star();
+  expect(before.runs).toEqual(["running"]);
+  await expect.poll(async () => (await star()).place, { timeout: 3_000 }).not.toBe(before.place);
   await home(page);
   await expect(boot).toHaveCount(0);
   await expect(page.locator(".dm-down")).toHaveCount(0);

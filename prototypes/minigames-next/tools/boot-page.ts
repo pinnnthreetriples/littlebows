@@ -1,5 +1,5 @@
 // Writes the loading screen into index.html (dev and build): its CSS and markup (src/design/boot-css.ts) and its
-// script (src/boot/loader.js) with the numbers of src/design/parts/boot.ts. Inline, so the first
+// scripts (src/boot/loader.js, then the looped act: src/boot/act.js) with the numbers of src/design/parts/boot.ts. Inline, so the first
 // thing the phone draws is the scene and not an empty page; the bot allows the script by its hash (webapp/static_files.py).
 import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
@@ -14,10 +14,10 @@ export function bootPage(): Plugin {
       art: "./assets/home/", w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
       steps: B.steps, creep: B.creep, from: B.shade.from, to: B.shade.to, bulbs: bootBulbs.map((b) => b.at), holdMs: B.end.holdMs, fadeMs: B.end.fadeS * 1000,
     };
-    const js = readFileSync(new URL("../src/boot/loader.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     // the comments and the indents stay here: the page carries only the code
-    const code = js.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//")).join("\n");
-    return code.replace("__BOOT__", () => JSON.stringify(data));
+    const code = (file: string): string => readFileSync(new URL(`../src/boot/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n")
+      .split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//")).join("\n");
+    return `${code("loader.js").replace("__BOOT__", () => JSON.stringify(data))}\n${code("act.js").replace("__ACT__", () => JSON.stringify({ art: "./assets/boot/", ...B.act.play }))}`;
   };
   return {
     name: "lb-boot-page",

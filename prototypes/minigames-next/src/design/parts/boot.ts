@@ -26,8 +26,29 @@ export const bootLook = {
   glints: [[0.33, 0.36, 0.03, 3.4, 0.2], [0.64, 0.31, 0.036, 4.1, 1.5], [0.42, 0.56, 0.026, 3.1, 2.2], [0.69, 0.5, 0.03, 3.7, 0.9], [0.3, 0.66, 0.024, 4.4, 2.9]],
   /** the curtain's slow breath: how much it widens, seconds */
   curtain: { grow: 1.014, s: 7 },
-  /** the middle of the scene: where the looped act plays (shares of the picture) */
-  act: { u: 0.2, v: 0.27, w: 0.6, h: 0.46 },
+  /** the middle of the scene: where the looped act plays (shares of the picture): two spotlights chase a runaway star */
+  act: {
+    u: 0.2, v: 0.27, w: 0.6, h: 0.46, inS: 0.5,
+    /** the parts' sizes: width and height, shares of the act's (a picture keeps its own height) */
+    size: { star: 0.34, starH: 0.235, beam: 0.3, lamp: 0.17, pool: [0.46, 0.07], shadow: [0.24, 0.045], spark: [0.08, 0.0582] },
+    /** on the star (shares of its box): the six rubies (x, y, width), the light under it, the glint */
+    gems: [[0.501, 0.239, 0.108], [0.218, 0.457, 0.108], [0.783, 0.456, 0.108], [0.308, 0.783, 0.108], [0.694, 0.783, 0.108], [0.501, 0.541, 0.21]],
+    gemPulse: { to: 1.12, s: 1.2 }, glow: 1.5, glint: 0.26,
+    /** the end: the lamps go out, the star flies into the ruby over the arch (its height over the act, a share of the act's) and melts there */
+    exit: { lampsS: 0.22, flyS: 0.4, ruby: -0.213, to: 0.15 },
+    /** what src/boot/act.js plays (hundredths of the act's width; seconds; `at`: shares of a beat) */
+    play: {
+      fps: 24, beat: 1.9, still: 0.4, star: 34, y: 45,
+      /** where the star stands and how high it jumps from there; its lean and crouch; the moments of a beat */
+      places: [[26, 98], [74, 94], [50, 88]], hops: [40, 54, 34], lean: 9, crouch: 0.28,
+      at: { glint: 0.1, lean: 0.14, crouch: 0.3, jump: 0.38, land: 0.62 }, glintU: 0.2,
+      /** the lamps: where they hang, how late each follows, the glass from the hook (x, y), the lamp's own turn in its picture */
+      lamps: [8, 92], lampY: -6, late: [0.2, 0.34], glass: [1.77, 13], lampTurn: 28, beamLen: 60,
+      trail: 10, burst: 7, burstS: 0.55,
+      /** a low wide window: the floor is nearer, everything is a little smaller */
+      low: { flat: 0.52, y: 18.5, size: 0.85 },
+    },
+  },
   /** the end: at least this long between the last bulb's signal and the fade (ms), the fade (s), the slide to the home's place */
   end: { holdMs: 260, fadeS: 0.4, slideS: 0.3 },
   /** the two pictures together, 48 px wide: what the first moment shows, blurred (px), until both have come */
