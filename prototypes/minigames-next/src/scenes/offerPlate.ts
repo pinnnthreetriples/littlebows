@@ -48,7 +48,7 @@ export class OfferPlate extends Container {
     this.pct = pic("pt_pct", OB.pctSize);
     this.pct.position.set(0, OB.pctY);
     this.tag.addChild(tagBody, ring, this.pct);
-    this.title = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), ...uiLook.role.heading, tone: { size: uiLook.role.heading.size }, anchor: 0, letters: true, hot: true, layer: glow });
+    this.title = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), ...uiLook.role.heading, tone: { size: OB.titleSize }, anchor: 0, letters: true, hot: true, layer: glow });
     const wc = pic("sw_case", OP.watch.size);
     this.watchBtn = pic("sw_btn", OB.btnSize);
     this.watchBtn.position.set(0, -H.offer.btnY);

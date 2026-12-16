@@ -104,6 +104,8 @@ export const art = {
   // picture's size, laid on it), and a soft white glow that code tints and adds; sizes are the home's memory budget
   bg_far: big("bg_far.jpg", "home", 640),
   bg_frame: big("bg_frame.png", "home", 640),
+  bg_curtain: big("bg_curtain.jpg", "home", 640), // the home's closed curtain (tools/polish/bg-key-stage.py)
+  bg_portal: big("bg_portal.png", "home", 640), // the home's gold portal, pillars and stage, keyed
   bg_glow: a("bg_glow.png", "home", 64),
   dice_sq: big("dice_sq.jpg", "home", 200),
   mines_sq: { ...big("mines_sq.jpg", "home", 200), brand: true }, // its squares are drawn in the UI violet
