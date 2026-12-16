@@ -372,6 +372,8 @@ export const wheelLook = {
     },
   },
   curves: {
+    /** a spring counts as still once what is left of its swing is under this share of the way (fx/curves.ts sprungRest) */
+    springEps: 0.004,
     outBack: {
       k1: 1.9, // export const outBack = (u: number, c = 1.9): number => {
     },

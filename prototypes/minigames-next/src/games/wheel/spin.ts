@@ -7,7 +7,7 @@ import type { WheelState } from "./view";
 import { onFrame } from "../../core/loop";
 import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
-import { clamp01, keyed, mod } from "../../fx/curves";
+import { clamp01, mod, sprung, sprungPeak, sprungRest } from "../../fx/curves";
 import { spinLook } from "../../design/parts/spin";
 import { ease } from "../../design/tokens";
 import { wheelLook } from "../../design/parts/wheel";
@@ -152,18 +152,18 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
 
     /** the camera: draws back with the wheel's wind-back, moves in smoothly, overshoots a little and settles (spinLook.camera) */
     function lunge(): void {
-      const C = P.camera, K = C.keys, end = K[K.length - 1][0], o = { t: 0 };
+      const C = P.camera, M = C.spring, end = sprungRest(M), o = { t: 0 };
       camera.settled = false;
       gsap.killTweensOf(S, "z");
       gsap.timeline()
         .call(() => {
-          // the move lands: the light flashes, the lamps flash with it
+          // the first overshoot: the light flashes, the lamps flash with it
           S.flashAll = 1;
           gsap.fromTo(S, { lunge: 0 }, { lunge: 1, ...C.accent.in, onComplete: () => void gsap.to(S, { lunge: 0, ...C.accent.out }) });
-        }, [], C.accent.at)
+        }, [], Math.max(0, sprungPeak(M) - C.accent.in.duration))
         .to(o, {
           t: end, duration: end, ease: ease.linear,
-          onUpdate: () => void (S.z = keyed(K, o.t)),
+          onUpdate: () => void (S.z = sprung(M, o.t)),
           onComplete: () => {
             S.z = 1;
             camera.settled = true;

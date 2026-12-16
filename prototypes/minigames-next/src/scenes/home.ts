@@ -20,7 +20,7 @@ import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
 import { edgeFade, halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
-import { clamp01, keyed, lerp, smooth, D2R } from "../fx/curves";
+import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
@@ -937,7 +937,9 @@ class Home implements Scene {
     this.wheel.root.position.set(lerp(hp.x, gx, qm) + shX, lerp(hp.y, camY - this.page.y, qm) + shY);
     this.wheel.root.scale.set(lerp(hp.s, camK, qm) * tense);
     // the backdrop's layers move against the wheel: they grow with the camera (the spin's lunge too) and follow the scroll
-    const CL = H.camera.lunge, cam = CL.parallax.game * q + CL.parallax.spin * clamp01(z);
+    // …with a lag: the far layers arrive a moment after the wheel, which gives the move its depth
+    const CL = H.camera.lunge, want = CL.parallax.game * q + CL.parallax.spin * clamp01(z);
+    const cam = Math.abs(want - this.bdCam) < CL.parallax.still ? want : approach(this.bdCam, want, CL.parallax.lag, dt);
     if (cam !== this.bdCam) this.bd.setCamera((this.bdCam = cam));
     if (this.scroll.y !== this.bdScroll) this.bd.setScroll((this.bdScroll = this.scroll.y));
     this.wheel.update(dt, t);
@@ -1274,11 +1276,14 @@ class Home implements Scene {
     const tl = gsap.timeline();
     const S = this.wheel.S;
     const G = H.toGame;
-    // the camera draws back a little, moves in smoothly, overshoots a hair and settles (homeLook.toGame.cam)
-    const C = G.cam, end = C.keys[C.keys.length - 1][0], cam = { t: 0 };
-    tl.to(cam, { t: end, duration: end, ease: ease.linear, onUpdate: () => void (this.q.k = keyed(C.keys, cam.t)) }, G.camIn.at);
-    tl.to(S, { lunge: C.accent.to, duration: C.accent.in, ease: ease.out }, G.camIn.at + C.accent.at);
-    tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, G.camIn.at + C.accent.at + C.accent.in);
+    // the tap presses the wheel in; the camera draws back with it, then flies in on a spring: one clear overshoot, a swing
+    // back and rest (homeLook.toGame.cam). The wheel pops out of the press on its own, livelier spring.
+    const C = G.cam, M = C.spring, end = sprungRest(M), peak = G.camIn.at + sprungPeak(M), cam = { t: 0 };
+    tl.to(cam, { t: end, duration: end, ease: ease.linear, onUpdate: () => void (this.q.k = sprung(M, cam.t)), onComplete: () => void (this.q.k = 1) }, G.camIn.at);
+    tl.to(S, { punch: G.press.to, duration: G.press.duration, ease: G.press.ease }, 0);
+    tl.to(S, { punch: 0, ...G.pop }, G.camIn.at + M.backT);
+    tl.to(S, { lunge: C.accent.to, duration: C.accent.in, ease: ease.out }, peak - C.accent.in);
+    tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, peak);
     tl.to(S, { theta: S.theta + Math.PI * 2, duration: time.loop1, ease: ease.outStrong }, G.spin.at);
     if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 1, ...P_ST.rise }, P_ST.riseAt);
     tl.to(this.badge, { alpha: 0, duration: time.long1, ease: ease.windup }, 0);
@@ -1293,9 +1298,13 @@ class Home implements Scene {
     tl.call(() => {
       const p = { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y };
       for (let i = 0; i < G.sparks.count; i++) sparks(this.fx, p.x + Math.cos(i * G.sparks.step) * G.sparks.reach, p.y + Math.sin(i * G.sparks.step) * G.sparks.reach, 2, 1);
-    }, [], G.sparks.at);
+    }, [], peak);
     this.gameUI.visible = true;
-    tl.to(this.gameUI, { alpha: 1, duration: time.long1 }, G.uiAt);
+    // the game's UI comes right after the overshoot: the wallet drops in from above on a soft bounce, the arrow pops
+    tl.to(this.gameUI, { alpha: 1, duration: time.medium3 }, peak + G.uiLag);
+    tl.fromTo(this.hud.pivot, { y: G.hudDrop }, { y: 0, ...G.hudIn }, peak + G.uiLag);
+    const arrow = { k: 0 };
+    tl.to(arrow, { k: 1, ...G.hudIn, onUpdate: () => void this.gameBack.scale.set(arrow.k) }, peak + G.uiLag);
     await tl;
     this.ui.visible = false;
     this.busy = false;
