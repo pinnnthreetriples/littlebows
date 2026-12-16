@@ -1,6 +1,6 @@
 // The newbie's three chests (?demo&trio=1: the chests wait at the start, as after a reload). Every window size of the
-// matrix × ru, de, ar: no text off the screen, Russian letters never under the game's rule (legible), its main words
-// 16 px at least; and the three ways: a tap on a chest, «ОТКРЫТЬ ВСЕ» (too few stars → the top-up sheet; enough → all three),
+// matrix × ru, de, ar (the other languages on two sizes: lengths.spec.ts): no text off the screen, letters never under the
+// game's rule (legible), the Russian main words 16 px at least; and the three ways: a tap on a chest, «ОТКРЫТЬ ВСЕ» (too few stars → the top-up sheet; enough → all three),
 // «ПРОДАТЬ» (a key, and the way into the room). TRIO_SHOTS=1 also saves density-3 pictures for the owner's review.
 import { test, expect, type Page } from "./fast";
 import { open, settle, texts } from "./helpers";
@@ -16,6 +16,8 @@ const hook = (page: Page) => page.evaluate(() => (window as unknown as { __probe
 async function toTrio(page: Page, query = ""): Promise<string[]> {
   const errors = await open(page, `q=high&trio=1${query}`);
   await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
+  // the buttons come in last, with the price on the green one (on a busy machine later than a fixed wait)
+  await expect.poll(async () => (await texts(page)).some((t) => !t.off && /^\p{Nd}+\s*★$/u.test(t.text.trim())), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(2500);
   await settle(page);
   return errors;
@@ -35,8 +37,7 @@ for (const lang of LANGS)
       await page.screenshot({ path: `docs/shots/trio/${lang}-${w}x${h}.png` });
       const t = await texts(page);
       const off = t.filter((x) => x.off).map((x) => `${x.text} @${x.x},${x.y}`);
-      // Russian: the game's own rule; the other languages, not yet reworked for it, 8.5 px at least (as matrix.spec.ts)
-      const tiny = lang === "ru" ? (x: (typeof t)[number]) => x.px < legible.px || x.squeeze < legible.squeeze : (x: (typeof t)[number]) => x.px < 8.5;
+      const tiny = (x: (typeof t)[number]) => x.px < legible.px || x.squeeze < legible.squeeze || x.over > 0.5;
       const small = t.filter(tiny).map((x) => `${x.text} ${x.px}px ×${x.squeeze}`);
       expect(errors, "page errors").toEqual([]);
       expect(off, "texts off the screen").toEqual([]);

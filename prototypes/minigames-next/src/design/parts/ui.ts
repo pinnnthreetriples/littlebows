@@ -127,7 +127,9 @@ export const uiLook = {
       icon: { key: 0.14, video: 0.109, star: 0.119 },
       /** the word beside the medal and the line under both, across the glass (owner 2026-12-15: the buttons keep the
        *  grid's margins, both words one size, the line never under 12 px): centre x, centre y, the width each fits */
-      word: { x: 0.1, y: -0.12, size: 15, sw: 3, depth: 2, fit: 0.58 },
+      word: { x: 0.095, y: -0.12, size: 15, sw: 3, depth: 2, fit: 0.59,
+        /** a button narrower than `bareUnder` has no room for a medal: the word stands in the middle, as wide as `bareFit` */
+        bareUnder: 162, bareFit: 0.76 },
       sub: { x: 0, y: 0.2, size: 12, sw: 2.5, depth: 2, fit: 0.76 },
       /** the soft gold light over the glass: its size (share of the glass), its alpha while leaning (× lean) and on a press */
       flash: { k: 1.1, lean: 0.22, tint: "gold3" },

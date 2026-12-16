@@ -1,10 +1,15 @@
 // One app, one history: every screen, sheet and entry point opens inside the page (the address never changes, no frame
 // is ever made), and Back — Telegram's (the app's own back()) and the browser's — walks back to the home.
 import { test, expect, type Page } from "./fast";
-import { open, texts } from "./helpers";
+import { open, settle, texts } from "./helpers";
 
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
 const tgBack = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+/** a screen `d` deep is open and stands still: its parts come in one by one, and on a busy machine later than a fixed wait */
+const stands = async (page: Page, d: number) => {
+  await expect.poll(async () => (await depth(page)) >= d && !(await page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy())), { timeout: 20_000 }).toBe(true);
+  await settle(page);
+};
 const tap = async (page: Page, x: number, y: number, wait = 2000) => {
   await page.mouse.click(x, y);
   await page.waitForTimeout(wait);
@@ -22,8 +27,12 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
   page.on("framenavigated", (f) => f === page.mainFrame() && paths.push(new URL(f.url()).pathname));
   await open(page, `q=high&${query}`);
   const start = await page.evaluate(() => location.pathname);
+  if (!/show=/.test(query)) {
+    await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/СКИДКА/);
+    await stands(page, 1);
+  }
   await walk(page);
-  expect(await depth(page)).toBeGreaterThanOrEqual(minDepth);
+  await expect.poll(() => depth(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(minDepth);
   for (let i = 0; i < 8 && (await depth(page)) > 1; i++) {
     if (i % 2) await page.goBack();
     else await tgBack(page);
@@ -46,13 +55,15 @@ test("offer card → «ЛИЧНАЯ СКИДКА» and back", ({ page }) => path
 test("profile → «ПОПОЛНИТЬ» sheet, back twice", ({ page }) =>
   path(page, "keys=0", async (p) => {
     await tap(p, 36, 34, 3000);
+    await stands(p, 2);
     await tapText(p, /^ПОПОЛНИТЬ$/);
   }, 3));
 test("profile → the owner's gear → the editor, back twice", ({ page }) =>
   path(page, "keys=0&owner=1", async (p) => {
     await tap(p, 36, 34, 3000);
+    await stands(p, 2);
     await tap(p, 353, 41, 3000);
-    expect(await p.evaluate(() => !!document.querySelector(".dm-screen:not([hidden]), [data-screen=editor]"))).toBe(true);
+    await expect.poll(() => p.evaluate(() => !!document.querySelector(".dm-screen:not([hidden]), [data-screen=editor]")), { timeout: 10_000 }).toBe(true);
   }, 3));
 test("the wheel → the game mode and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 195, 376, 3500)));
 test("the game with no tries and almost enough stars (18 of 20) → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>

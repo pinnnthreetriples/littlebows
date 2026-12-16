@@ -20,7 +20,7 @@ const wave = (t: number, period: number): number => 0.5 - 0.5 * Math.cos((t / pe
 export async function openRoomLure(): Promise<boolean> {
   const s = await Sheet.open({ title: tk("room.title"), tone: "epic" });
   const cx = s.bw / 2, cw = s.inner;
-  let y = B + K.layout.padTop;
+  let y = s.top;
   let go = false;
   const ticks: ((t: number) => void)[] = [];
   const rows: Container[] = [];
@@ -47,9 +47,21 @@ export async function openRoomLure(): Promise<boolean> {
     words = [mk(full.slice(0, at), cw), mk(full.slice(at + 1), cw - starW)];
   }
   const wordsH = P.line * (words.length - 1) + P.size, lastY = P.pad + wordsH - P.size / 2;
-  const heap = pic("st_heap", Y.heap.w);
+  // the rest of the sheet first: the heap gets the height they leave on this screen
+  const line = note(tk("lure.line"), cw);
+  const cta = lamp(tk("deck.toWheel"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, short: tk("deck.toWheel.short"), onTap: () => {
+    go = true;
+    s.close();
+  } });
+  const S = Y.steps, pw3 = (cw - S.gap * 2) / 3;
+  const says = (["lure.step1", "lure.step2", "lure.step3"] as const).map((k) => label(tk(k), "caption", "white", { align: "center", wrap: pw3 - 2 * S.side, size: S.size, shadow: "ink5" }));
+  const more = Math.max(0, ...says.map((x) => x.height - S.textH)), stepsH = S.h + more;
+  const rest = y + P.pad + wordsH + Y.heap.gap + Y.heap.pad + line.height + stepsH + s.gap * 3 + Y.cta.top + cta.h + Y.cta.bottom + B;
+  const heap = pic("st_heap", Y.heap.w), hk = Math.min(1, (s.maxH - rest) / heap.height), bare = hk < Y.heap.min;
+  heap.scale.set(heap.scale.x * hk);
+  heap.visible = !bare;
   const heapY = P.pad + wordsH + Y.heap.gap + heap.height / 2;
-  const h = heapY + heap.height / 2 + Y.heap.pad;
+  const h = bare ? P.pad + wordsH : heapY + heap.height / 2 + Y.heap.pad;
   halo.position.set(cx, h / 2);
   ticks.push((t) => halo.scale.set((Y.halo.size / halo.texture.width) * (Y.halo.lo + (Y.halo.hi - Y.halo.lo) * wave(t, Y.halo.period))));
   heap.position.set(cx, heapY);
@@ -72,40 +84,32 @@ export async function openRoomLure(): Promise<boolean> {
   y += h + s.gap;
 
   // what is behind the door
-  const line = note(tk("lure.line"), cw);
   line.position.set(cx, y + line.height / 2);
   s.content.addChild(line);
   rows.push(line);
   y += line.height + s.gap;
 
   // three steps: win a video → sell it for a key → spin for stars
-  const S = Y.steps;
   const steps = new Container({ label: "steps" });
-  const pw3 = (cw - S.gap * 2) / 3;
-  (["lure.step1", "lure.step2", "lure.step3"] as const).forEach((k, i) => {
+  says.forEach((tx, i) => {
     const x = B + i * (pw3 + S.gap);
-    const plate = panel(pw3, S.h, S.border);
+    const plate = panel(pw3, stepsH, S.border);
     plate.position.set(x, 0);
     const ic = pic(S.art[i], S.icon);
     ic.position.set(x + pw3 / 2, S.iconY);
-    const tx = label(tk(k), "caption", "white", { align: "center", wrap: S.wrap, size: S.size, shadow: "ink5" });
-    tx.position.set(x + pw3 / 2, S.textY);
+    tx.position.set(x + pw3 / 2, S.textY + more / 2);
     steps.addChild(plate, ic, tx);
     if (i < 2) {
       const ar = new Sticker({ text: "›", style: "gold", tone: tone(S.arrow) });
-      ar.position.set(x + pw3 + S.gap / 2, S.h / 2);
+      ar.position.set(x + pw3 + S.gap / 2, stepsH / 2);
       steps.addChild(ar);
     }
   });
   steps.position.set(0, y);
   s.content.addChild(steps);
   rows.push(steps);
-  y += S.h + s.gap;
+  y += stepsH + s.gap;
 
-  const cta = lamp(tk("deck.toWheel"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, onTap: () => {
-    go = true;
-    s.close();
-  } });
   const top = y + Y.cta.top;
   cta.position.set(cx, top + cta.h / 2);
   s.content.addChild(cta);

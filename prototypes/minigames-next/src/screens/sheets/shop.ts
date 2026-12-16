@@ -133,12 +133,12 @@ export async function openShop(): Promise<void> {
   const s = await Sheet.open({ title: tk("shop.title"), tone: "legend", home: true });
   const cx = s.bw / 2, cw = s.inner;
   let pick = Math.min(1, list.length - 1);
-  let y = B + K.layout.padTop;
+  let y = s.top;
 
   const nt = note(tk("shop.note"), cw);
   nt.position.set(cx, y + nt.height / 2);
   s.content.addChild(nt);
-  y += nt.height + s.gap;
+  y += nt.height + Math.max(s.gap, SH.note.gap);
 
   const colW = (cw - SH.gap * (SH.cols - 1)) / SH.cols;
   const cards = list.map((p, i) => {

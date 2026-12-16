@@ -147,7 +147,11 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const rs = L.rays / rayTex.width;
 
   /** the deal: the light goes down, the veil comes, the stage and the cards come in */
+  let dealtOut = false;
   const dealOut = () => {
+    // once: the timeline may call it on two frames running, and the deck then stood on two pairs of buttons
+    if (dealtOut) return;
+    dealtOut = true;
     deck.deal();
     gsap.to([shadow, beams, pillar, dust], { alpha: 0, duration: time.long1 });
     gsap.to(ry, { alpha: M.dealRays, duration: time.xlong1 });

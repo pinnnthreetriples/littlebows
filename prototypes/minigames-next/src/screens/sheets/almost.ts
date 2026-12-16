@@ -25,7 +25,7 @@ import { pay, refuse, runTopup, tk } from "./flows";
 import { Bar, cap2, note, RigIcon, smallButton, text, tickSmall, type SmallButton } from "./parts";
 
 const K = sheetsLook, A = K.almost, R = A.row, B = K.layout.border;
-interface Offer { id: "video" | "try5" | "try1"; rig: Rig; name: string; price: number; hot?: boolean; count?: number }
+interface Offer { id: "video" | "try5" | "try1"; rig: Rig; name: string; short?: string; price: number; hot?: boolean; count?: number }
 
 export async function openAlmost(need: number): Promise<void> {
   const wallet = getWallet();
@@ -35,7 +35,7 @@ export async function openAlmost(need: number): Promise<void> {
   // the server states no star price of a video: that offer is only in the demo
   const offers: Offer[] = [
     ...(DEMO ? [{ id: "video", rig: "clapper", name: tk("sheets.video"), price: A.demoVideo } as Offer] : []),
-    { id: "try5", rig: "ticketFan", name: tk("almost.try5"), price: five, hot: five / K.bigPack < one, count: K.bigPack },
+    { id: "try5", rig: "ticketFan", name: tk("almost.try5"), short: tk("almost.try5.short"), price: five, hot: five / K.bigPack < one, count: K.bigPack },
     { id: "try1", rig: "ticket", name: tk("almost.try1"), price: one, count: 1 },
   ];
   const enough = (o: Offer): boolean => have >= o.price;
@@ -48,7 +48,7 @@ export async function openAlmost(need: number): Promise<void> {
   const rows: Container[] = [];
   const ticks: ((t: number) => void)[] = [];
   const smalls: SmallButton[] = [];
-  let y = B + K.layout.padTop;
+  let y = s.top;
 
   // the line "you have (star) N, just a little left" (or how many are missing)
   const H = A.have;
@@ -58,8 +58,11 @@ export async function openAlmost(need: number): Promise<void> {
   const n = text(num(have), "gold", H.num);
   parts.push(star, n);
   if (short && have < cheapest) parts.push(cap2(near ? tk("sheets.almostLeft") : tk("sheets.shortBy", { n: num(cheapest - have) }), "left"));
-  const widths = parts.map((p) => (p === n ? n.textWidth : p === star ? H.star : (p as unknown as { textWidth: number }).textWidth));
-  const total = widths.reduce((a, b) => a + b, 0) + H.gap * (parts.length - 1);
+  const widthOf = (p: Container): number => (p === n ? n.textWidth : p === star ? H.star : (p as unknown as { textWidth: number }).textWidth);
+  const wide = () => parts.reduce((a, p) => a + widthOf(p), 0) + H.gap * (parts.length - 1);
+  // too long for a narrow sheet: the words after the number go (the ribbon and the plates say the same)
+  if (parts.length > 3 && wide() > cw) parts.pop()!.destroy({ children: true });
+  const widths = parts.map(widthOf), total = wide();
   let x = (cw - total) / 2;
   parts.forEach((p, i) => {
     p.position.set(x + (p === star || p === n ? widths[i] / 2 : 0), 0);
@@ -111,8 +114,8 @@ export async function openAlmost(need: number): Promise<void> {
   const plate = (o: Offer, w?: number): SmallButton => {
     const hot = !!o.hot, size = w ? { w } : { minW: P.minW };
     return enough(o)
-      ? smallButton("", { kind: hot ? "jelly" : "cap", size: P.ok, h: P.h, ...(w ? { w } : { minW: P.okW }), icon: { art: "ui_check", w: P.check } })
-      : smallButton(num(o.price - have), { kind: hot ? "jelly" : "cap", size: P.num, style: hot ? "btnGreen" : "gold", h: P.h, ...size, after: { art: "fx_star", w: P.star } });
+      ? smallButton("", { tight: true, kind: hot ? "jelly" : "cap", size: P.ok, h: P.h, ...(w ? { w } : { minW: P.okW }), icon: { art: "ui_check", w: P.check } })
+      : smallButton(num(o.price - have), { tight: true, kind: hot ? "jelly" : "cap", size: P.num, style: hot ? "btnGreen" : "gold", h: P.h, ...size, after: { art: "fx_star", w: P.star } });
   };
   const firsts = offers.map((o) => plate(o));
   const payW = Math.max(...firsts.map((b) => b.w));
@@ -174,14 +177,14 @@ export async function openAlmost(need: number): Promise<void> {
     ps.position.set(left + midW - R.price.star / 2, top + R.r1 / 2);
     pr.position.set(left + midW - R.price.star - R.price.gap - pr.textWidth / 2, top + R.r1 / 2);
     const room = midW - R.price.star - R.price.gap * 2 - pr.textWidth - R.name.pad;
-    const name = text(o.name, hot ? "gold" : "name", R.name.size, { fit: Math.min(fitBase - (fine ? R.name.fitOk : R.name.fitMin) + R.ic.flow + R.gap - picW, room), anchor: 0 });
+    const name = text(o.name, hot ? "gold" : "name", R.name.size, { short: o.short, fit: Math.min(fitBase - (fine ? R.name.fitOk : R.name.fitMin) + R.ic.flow + R.gap - picW, room), anchor: 0 });
     name.position.set(left, top + R.r1 / 2);
     const bar = new Bar(midW);
     bar.position.set(left, top + R.r1 + R.gapV);
     bar.grow(Math.min(1, have / o.price));
     row.addChild(name, pr, ps, bar);
     if (hot) {
-      const tag = smallButton(tk("almost.best"), { kind: "gold", size: R.tag.size, style: "btnGreen", h: R.tag.h, sheen: false });
+      const tag = smallButton(tk("almost.best"), { tight: true, kind: "gold", size: R.tag.size, style: "btnGreen", h: R.tag.h, sheen: false });
       tag.pivot.set(0, 0);
       tag.position.set(R.border + R.tag.x, R.tag.y);
       row.addChild(tag);

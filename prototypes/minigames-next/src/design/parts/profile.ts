@@ -28,7 +28,7 @@ export const profileLook = {
       split: 84, line: { w: 1.5, color: "gold5", alpha: 0.35 },
       av: { size: 60, glass: 0.72, letter: 26, sw: 4, depth: 2 },
       name: { gap: space[3], pair: 11, size: 21, sw: 4, depth: 2, handle: 13 },
-      cap: { y: 108, size: 12, sw: 3, depth: 1, fit: 200 },
+      cap: { y: 108, size: 12, sw: 3, depth: 1 },
       row: 138,
       star: { size: 34, gap: space[2] },
       num: { size: 32, fit: 170, sw: 4.5, depth: 3 },
@@ -36,7 +36,7 @@ export const profileLook = {
     },
     mini: {
       h: 133, border: 14, gap: 8,
-      iconY: 37, numY: 83, num: { size: 20, fit: 66, sw: 3.5, depth: 2 }, labelY: 111, label: { size: 12, sw: 2.6, depth: 1, fit: 100 },
+      iconY: 37, numY: 83, num: { size: 20, fit: 66, sw: 3.5, depth: 2 }, labelY: 111, label: { size: 12, color: "white", shadow: "ink5", side: 14 },
       ticket: { w: 48, x: 0, y: 1 }, tstar: { w: 16, x: 0, y: 0 },
       key: { w: 60, x: 0, y: 1 }, kglint: { w: 20, x: 18, y: -13, delay: -0.8 },
       coin: { w: 38, x: -3, y: 4 }, cstar: { w: 26, x: 13, y: 6 }, cglint: { w: 20, x: 20, y: -14, delay: -1.5 },

@@ -28,8 +28,9 @@ export class Scenery {
   private curtains: Container[] = [];
   private arch = new Container({ label: "arch" });
 
-  /** cx: the middle of the screen; foc: the card's centre; s: the card zone's scale */
-  constructor(cx: number, foc: { x: number; y: number }, s: number) {
+  /** cx: the middle of the screen; foc: the card's centre; s: the card zone's scale; low: the plaque ends above this
+   *  (on a low screen its chains are drawn up under the arch) */
+  constructor(cx: number, foc: { x: number; y: number }, s: number, low = Infinity) {
     const lit = new Container(), bulbOff = new Container(), bulbOn = new Container();
     // the warm light behind the card
     const g = new Sprite(glow());
@@ -100,7 +101,7 @@ export class Scenery {
     this.count.position.set(cx, P.y + P.h / 2);
     this.plaque.addChild(pl, this.count);
     this.plaque.pivot.set(cx, P.y + P.h / 2);
-    this.plaque.position.copyFrom(this.plaque.pivot);
+    this.plaque.position.set(cx, Math.min(P.y, low - P.h) + P.h / 2);
     this.back.addChild(g, lit, ...this.curtains, this.arch, ...spots, this.plaque, bulbOff, bulbOn);
     // the podium, its light and bulbs
     const pod = pic("sc_podium", S.podium.w * s);

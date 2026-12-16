@@ -37,8 +37,8 @@ export function tone(size: number, extra: { sw?: number; depth?: number } = {}):
 }
 
 /** The old sprite letters: a sticker of a style at a size. */
-export function text(value: string, style: StickerName, size: number, o: { fit?: number; anchor?: number; sw?: number; depth?: number } = {}): Sticker {
-  return new Sticker({ text: value, style, tone: tone(size, o), fit: o.fit, anchor: o.anchor });
+export function text(value: string, style: StickerName, size: number, o: { fit?: number; short?: string; anchor?: number; sw?: number; depth?: number } = {}): Sticker {
+  return new Sticker({ text: value, style, tone: tone(size, o), fit: o.fit, short: o.short, anchor: o.anchor });
 }
 
 /** A line of plain text under the sheet's note style, wrapped to `w`; origin: middle of the first line's block. */
@@ -115,11 +115,11 @@ export function pill(w: number, h: number, kind: "jelly" | "gold" | "cap"): Cont
 }
 /**
  * The small button (old .sb): a jelly (green or gold) or a capsule with a sticker label and an optional picture before
- * it. `w` stays the content's width plus the padding unless a minimum or a fixed width is given. Origin: its top-left.
+ * it. `w` stays the content's width plus the padding (`tight`: the small one, for tags and plates) unless a minimum or a fixed width is given. Origin: its top-left.
  */
 export function smallButton(
   value: string,
-  o: { kind: "jelly" | "gold" | "cap"; size: number; style?: StickerName; h?: number; w?: number; minW?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; shift?: number },
+  o: { kind: "jelly" | "gold" | "cap"; size: number; style?: StickerName; h?: number; w?: number; minW?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; shift?: number; tight?: boolean },
 ): SmallButton {
   const S = K.small, h = o.h ?? S.h;
   const style: StickerName = o.style ?? (o.kind === "cap" ? "btnViolet" : "btnGreen");
@@ -128,7 +128,7 @@ export function smallButton(
   const after = o.after ? pic(o.after.art, o.after.w) : null;
   const parts = [icon, value ? word : null, after].filter(Boolean).length;
   const content = (icon ? o.icon!.w : 0) + word.textWidth + (after ? o.after!.w : 0) + S.gap * (parts - 1);
-  const w = o.w ?? Math.max(o.minW ?? 0, content + S.pad * 2);
+  const w = o.w ?? Math.max(o.minW ?? 0, content + (o.tight ? S.padTight : S.pad) * 2);
   const c = new Container({ label: "smallButton" }) as SmallButton;
   c.addChild(pill(w, h, o.kind));
   let x = (w - content) / 2 - (o.shift ?? 0);
@@ -154,10 +154,10 @@ export function tickSmall(b: SmallButton, now: number): void {
 }
 
 /** The lamp button with the old label (btnGreen, or btnViolet on the violet one) at its own size. Origin: its centre. */
-export function lamp(value: string, w: number, o: { size: number; fit: number; violet?: boolean; onTap?: () => void }): LampButton {
+export function lamp(value: string, w: number, o: { size: number; fit: number; short?: string; violet?: boolean; onTap?: () => void }): LampButton {
   const b = new LampButton(value, w, { violet: o.violet, onTap: o.onTap });
   const old = b.word;
-  const word = new Sticker({ text: value, style: o.violet ? "btnViolet" : "btnGreen", tone: tone(o.size), fit: w * o.fit, dressed: true, letters: true, hot: true });
+  const word = new Sticker({ text: value, style: o.violet ? "btnViolet" : "btnGreen", tone: tone(o.size), fit: w * o.fit, short: o.short, dressed: true, letters: true, hot: true });
   word.position.copyFrom(old.position);
   const i = b.getChildIndex(old);
   b.removeChild(old);
@@ -201,7 +201,7 @@ export class PriceTag extends Container {
 export interface TaggedLamp extends LampButton {
   readonly tag: PriceTag;
 }
-export function taggedLamp(value: string, w: number, o: { size: number; fit: number; tag: string; star?: boolean; onTap?: () => void }): TaggedLamp {
+export function taggedLamp(value: string, w: number, o: { size: number; fit: number; short?: string; tag: string; star?: boolean; onTap?: () => void }): TaggedLamp {
   const b = lamp(value, w, o) as TaggedLamp;
   const tag = new PriceTag(o.tag, o.star);
   tag.position.set(0, b.h / 2 + K.tag.dy);

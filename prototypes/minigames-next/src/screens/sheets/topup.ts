@@ -32,12 +32,12 @@ export async function openTopup(): Promise<void> {
   const nt = note(tk("topup.note"), cw);
   nt.position.set(cx, y + nt.height / 2);
   rSub.addChild(nt);
-  y += nt.height + s.gap;
+  y += nt.height + Math.max(s.gap, U.note.gap);
 
   // the packs: two columns of small jelly buttons
   const P = U.packs;
   const colW = (cw - P.padX * 2 - P.gapX * (P.cols - 1)) / P.cols;
-  const cells: { node: Container; on: SmallButton; tick: Sprite; halo: Sprite }[] = [];
+  const cells: { node: Container; rest: SmallButton; on: SmallButton; tick: Sprite; halo: Sprite }[] = [];
   list.forEach((n, i) => {
     const node = new Container({ label: `pack-${n}` });
     const halo = new Sprite(glow());
@@ -67,7 +67,7 @@ export async function openTopup(): Promise<void> {
       choose(i, true);
     });
     rPacks.addChild(node);
-    cells.push({ node, on, tick, halo });
+    cells.push({ node, rest, on, tick, halo });
   });
   const prow = Math.ceil(list.length / P.cols);
   y += prow * P.h + (prow - 1) * P.gapY + P.padBottom + s.gap;
@@ -77,7 +77,10 @@ export async function openTopup(): Promise<void> {
     if (animate) s.showError(null); // old choose(): a new pick takes the last refusal away
     cells.forEach((c, j) => {
       const on = j === i, d = animate ? U.on.duration : 0;
-      gsap.to(c.on, { alpha: on ? 1 : 0, duration: d, ease: ease.out });
+      // the violet pill leaves once the green one covers it: left under it, its amount showed as a second number
+      gsap.killTweensOf(c.on);
+      c.rest.visible = true;
+      gsap.to(c.on, { alpha: on ? 1 : 0, duration: d, ease: ease.out, onComplete: () => void (c.rest.visible = !on) });
       // the picked one pops and comes back to its own size: standing bigger, it was drawn between pixels (soft)
       gsap.killTweensOf(c.node.scale);
       c.node.scale.set(K.rest.x, K.rest.y);

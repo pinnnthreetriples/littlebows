@@ -16,6 +16,8 @@ export const sheetsLook = {
     border: 28, padTop: 30,
     /** gap between the lines of a sheet: the funnel sheets, the home sheets */
     gap: { funnel: 10, home: 12 },
+    /** on a screen lower than `under` the lines stand closer: the same room above the first line and between them */
+    tight: { under: 560, padTop: space[3], gap: 6 },
     dim: { funnel: 0.74, home: 0.72 },
     /** the ribbon: its pivot on the 362 × 140 holder, its top (from the panel's inside) and its size */
     ribbon: { pivotX: 181, pivotY: 42, top: -110, scale: 0.96 },
@@ -63,8 +65,10 @@ export const sheetsLook = {
     hot: "gold5",
   },
   /** small buttons (old .sb: a jelly or capsule with a label) */
+  /** pad: from the button's edge to its first letter: the gold rim, 12 px of glass, the letters' outline. padTight: the
+   *  same for a tag and for a price plate in a row, which have no such room */
   small: {
-    h: 40, pad: 8, gap: 4,
+    h: 40, pad: 20, padTight: 8, gap: 4,
     /** a button with its own height: the half of the border the content hangs out over */
     sheen: { period: 5, delay: 3, alpha: 0.5 },
   },
@@ -83,8 +87,9 @@ export const sheetsLook = {
 
   // ---- tries shop ----
   shop: {
-    cta: { ...cta.wide, top: -2, bottom: -6 },
-    note: { size: 13 },
+    cta: { ...cta.wide, top: -6, bottom: -6 },
+    /** gap: from the note to the packs: the chosen one is lifted, its tick stands over its corner */
+    note: { size: 13, gap: 16 },
     cols: 3, gap: 8,
     pack: {
       border: 14, h: 129,
@@ -130,7 +135,7 @@ export const sheetsLook = {
       gap: 6,
       midH: 39, r1: 20, gapV: 5,
       /** pad: the outline around the letters of the name and of the price (the fit counts letters only) */
-      name: { size: 12.5, fitMin: 272, fitOk: 240, pad: 18 },
+      name: { size: 12.5, fitMin: 272, fitOk: 240, pad: 12 },
       price: { size: 13, star: 15, gap: 2 },
       /** enough stars: a round plate with the check alone (owner 2026-12-15: the word «ХВАТАЕТ» left the name no room) */
       pay: { minW: 68, h: 34, inset: 0, num: 15, star: 17, ok: 11, check: 20, okW: 46 },
@@ -143,8 +148,8 @@ export const sheetsLook = {
   offer: {
     off: { h: 150, halo: 300, haloAlpha: 0.85, spin: time.turn2 },
     /** pct: the player's percent (-5 % … -100 %) in the letters a two-digit one had (27 px fitted into 74 px came to 21);
-     *  one digit keeps that size, three are fitted into 78 px (a real minus U+2212 is wider than a hyphen; not under 0.8 of it) */
-    tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 21.5, fit: 78, y: 80, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
+     *  one digit keeps that size, three are fitted into 82 px (a real minus U+2212 is wider than a hyphen; not under 0.8 of it) */
+    tag: { w: 96, h: 134, ring: { w: 44, x: 27, y: -22 }, pct: { size: 21.5, fit: 82, y: 80, sw: 4, depth: 3, base: 1, amp: 0.06, period: time.loop2 }, swing: 7, period: time.loop7, pivotY: 0.02 },
     /** the glints sit on the tag and swing with it (owner 2026-12-14: a glint in the empty air looked stray): x from the
      *  tag's middle and y from its top, as shares of its width and height */
     glints: [{ size: 22, x: -0.36, y: 0.16, lag: 0 }, { size: 18, x: 0.38, y: 0.5, lag: -1.1 }, { size: 16, x: -0.28, y: 0.88, lag: -1.9 }],
@@ -169,17 +174,21 @@ export const sheetsLook = {
      *  the words shrink so that they and the star fit the sheet's inner width */
     prize: { pad: space[4], size: 27, star: 34, gap: space[2], line: 32, squeeze: 0.75 },
     /** the heap of stars `gap` under the words (never under them), bobbing; the block ends `pad` under it */
-    heap: { w: 160, gap: space[2], pad: space[1], bob: 4, period: time.loop5 },
+    heap: { w: 160, gap: space[2], pad: space[1], bob: 4, period: time.loop5,
+      /** on a short screen the heap gives up its height down to `min` of its size; with even less room it goes */
+      min: 0.45 },
     glints: [{ size: 30, x: 0.16, y: 0.2, lag: 0 }, { size: 26, x: 0.84, y: 0.36, lag: -1.1 }, { size: 22, x: 0.74, y: 0.9, lag: -1.9 }],
-    /** three steps on violet plates with an arrow between: icon, two lines under it */
-    steps: { h: 104, gap: space[4], border: 14, icon: 44, iconY: 32, textY: 74, size: 12, arrow: 20, wrap: 80, art: ["ic_video", "nt_key", "rb_star"] },
+    /** three steps on violet plates with an arrow between: icon, two lines under it (`textH`; a longer text makes all
+     *  three plates taller), `side` off the plate's edges */
+    steps: { h: 104, gap: space[4], border: 14, icon: 44, iconY: 32, textY: 74, textH: 35, size: 12, arrow: 20, side: 8, art: ["ic_video", "nt_key", "rb_star"] },
     /** «КРУТИТЬ»: the compact button, as the key sheet's (the main one was too big for this sheet) */
     cta: { ...cta.compact, top: -4, bottom: -8 },
   },
 
   // ---- top-up ----
   topup: {
-    note: { top: 1 },
+    /** gap: from the note to the amounts: the picked one's tick stands over its corner (as the shop's) */
+    note: { top: 1, gap: 16 },
     packs: { cols: 2, gapX: 6, gapY: 14, padX: 4, padBottom: 6, h: 40, size: 17, star: 24, shift: 8 },
     /** the picked amount: it pops from this size back to its own; the soft light under it */
     on: { pop: 1.07, glow: "green5", glowAlpha: 0.55, glowK: 1.3, duration: time.medium2 },
