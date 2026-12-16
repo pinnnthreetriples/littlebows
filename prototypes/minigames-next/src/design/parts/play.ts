@@ -7,9 +7,6 @@ export const playLook = {
   grab: {
     /** the finger may land this far outside the rim (stage px), and not inside the hub (stage px from the centre) */
     rimSlack: 14, hubMin: 50,
-    /** the finger's trail never leaves the wheel (owner 2026-12-16: «почему я могу рисовать?» — a finger dragged off the
-     *  wheel drew its line over the backdrop): it stays within this share of the rim's radius, and outside the hub */
-    trailMax: 0.9,
     /** the speed is read over the last 110 ms of the drag (at most 16 samples: phones send 120 a second) */
     window: 110, samples: 16, minDt: 0.016,
     /** after a throw the wheel keeps turning on its own while the server decides (it froze before): it loses speed down
@@ -54,7 +51,7 @@ export const playLook = {
     /** …and once the game's UI has fully come in */
     fadeIn: 0.99,
   },
-  /** THE LINE on the wheel behind the hint's hand and the player's finger (trailLine.ts; owner 2026-12-16: «нейтральная
+  /** THE LINE on the wheel behind the hint's hand (trailLine.ts; owner 2026-12-16: «нейтральная
    *  полоса полупрозрачная белого цвета», «не прямой а дугой», «нужна обычная без всякой», «хвост чтобы исчезал»): one
    *  ordinary see-through white line, `width` screen px wide, `alpha` opaque; the tail melts away over the oldest `fade` of
    *  its length (a gradient picture `gradSize` px long). Laid through `points` points; `minSpan` rad of path before it
@@ -62,10 +59,6 @@ export const playLook = {
    *  Owner 2026-12-16, after a tapering «comet» try: «шире и полупрозрачным и чтобы хвост исчезал, эффект кометы убери» —
    *  so it is one band, wider than before. */
   trail: { points: 48, width: 30, alpha: 0.42, fade: 0.7, gradSize: 256, minSpan: 0.01, minStrength: 0.002 },
-  /** the trail of the player's finger on the wheel: its end is under the finger; its length is the path of the last `window`
-   *  s (it grows with the speed and is cut to `maxSpan` rad); on release it goes out over `out` s, pushed on `push` rad in the
-   *  throw's direction; a cancel goes out in `cancel` s */
-  finger: { window: 0.8, maxSpan: 1.7, out: 0.2, push: 0.3, cancel: 0.12 },
   /** the tap hint during the cruise: «ТАПАЙ — РАЗГОНЯЙ!», a hand poking a ring (old .hint at stage 195, 400) */
   tap: {
     x: 195, y: 400,

@@ -39,7 +39,6 @@ import { reloadOnce } from "../services/reload";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
-import { FingerTrail } from "../games/wheel/trailLine";
 import { backArrow } from "../ui/pixi/back";
 import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
@@ -189,8 +188,6 @@ class Home implements Scene {
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   private grab!: Grab;
   private swipeHint = new SwipeHint();
-  /** the white line behind the player's finger on the wheel (trailLine.ts) */
-  private finger!: FingerTrail;
   private tapHint = new TapHint();
   private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
@@ -295,8 +292,7 @@ class Home implements Scene {
     this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
     this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
     wireTurbo(this.turbo, this.wheel);
-    this.finger = new FingerTrail(this.wheel.rb);
-    this.wheel.root.addChild(this.swipeHint, this.finger.view);
+    this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
     this.gameUI.addChildAt(this.grabPad, 0);
@@ -304,12 +300,11 @@ class Home implements Scene {
     this.backLayer.addChild(this.gameBack);
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s, u: this.wheel.root.scale.x }),
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => {
         this.swipeHint.seen(performance.now() / 1000);
       },
-      trail: this.finger,
     });
     // a press on the wheel springs it (a lighter spring when the finger does not take it: spinning, busy)
     this.grabPad.on("pointerdown", (e) => {
@@ -995,7 +990,6 @@ class Home implements Scene {
     // the ruby, the spin button, swells softly while the wheel waits for the player
     this.wheel.hubPulse = waiting ? H.hub.pulse * (0.5 - 0.5 * Math.cos((t / H.hub.period) * Math.PI * 2)) : 0;
     if (!covered) this.tapHint.update(t, S.z);
-    this.finger.update(now);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
@@ -1086,14 +1080,14 @@ class Home implements Scene {
     };
   }
 
-  /** The checks (tests/e2e/spin-show.spec.ts): the camera of the spin, the turbo's bar, the hints, the finger's trail, the
-   *  spins asked of the server. `trailHead`: the angle of the trail's head (rad) and its place on the wheel's centre. */
+  /** The checks (tests/e2e/spin-show.spec.ts): the camera of the spin, the turbo's bar, the hints, the
+   *  spins asked of the server, the wheel's centre. */
   private spinShow(): Record<string, unknown> {
     const st = this.turbo.state, sh = this.swipeHint, th = this.tapHint;
     return {
       camSettled: camera.settled, z: this.wheel.S.z, meterVisible: st.visible, meterAlive: !st.spent, asked: this.asked,
       hands: [sh, th].some((h) => h.visible && h.alpha > playLook.swipe.shown),
-      trail: this.finger.view.visible, trailHead: this.finger.head, wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
+      wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
     };
   }
 
@@ -1567,7 +1561,6 @@ class Home implements Scene {
     this.layoutStop?.();
     this.loops.forEach((l) => l.kill());
     this.swipeHint.dispose();
-    this.finger.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();

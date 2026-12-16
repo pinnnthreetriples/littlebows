@@ -5,7 +5,7 @@
 import { test, expect, type Page } from "./fast";
 import { open, texts } from "./helpers";
 
-interface Show { camSettled: boolean; z: number; meterVisible: boolean; meterAlive: boolean; asked: number; hands: boolean; trail: boolean; trailHead: number | null; wheel: { x: number; y: number } }
+interface Show { camSettled: boolean; z: number; meterVisible: boolean; meterAlive: boolean; asked: number; hands: boolean; wheel: { x: number; y: number } }
 /** the home's hook, or the room's (`roomSpinShow`): they are two scenes, each with its own */
 const show = (page: Page, room = false) => page.evaluate((n) => (window as unknown as { __probe: { hook(n: string): Show } }).__probe.hook(n), room ? "roomSpinShow" : "spinShow");
 
@@ -62,46 +62,6 @@ test("the turbo's bar rises after the camera is in; full, it bursts and stays aw
   expect((await show(page)).camSettled).toBe(true);
   expect((await show(page)).asked, "one request for each spin").toBe(2);
 });
-
-/** drags the finger round the wheel by hand in small steps (slowly: no throw) and compares the trail's head with its angle */
-async function followed(page: Page, room: boolean): Promise<number[]> {
-  const c = (await show(page, room)).wheel, R = 140;
-  const at = (a: number): [number, number] => [c.x + R * Math.cos(a), c.y + R * Math.sin(a)];
-  let a = -Math.PI / 2;
-  await page.mouse.move(...at(a));
-  await page.mouse.down();
-  const off: number[] = [];
-  for (let i = 0; i < 5; i++) {
-    for (let j = 0; j < 3; j++) {
-      a += 0.03;
-      await page.mouse.move(...at(a));
-      await page.waitForTimeout(60);
-    }
-    await page.waitForTimeout(80);
-    const s = await show(page, room);
-    expect(s.trail, "the trail is there").toBe(true);
-    let d = ((s.trailHead as number) - a) % (Math.PI * 2);
-    d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
-    off.push(Math.abs(d) * (180 / Math.PI));
-  }
-  await page.mouse.up();
-  return off;
-}
-
-for (const room of [false, true])
-  test(`${room ? "the room" : "the home"}: the light on the rim follows the finger (head within 5°) and is gone 400 ms after release`, async ({ page }) => {
-    if (room) {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await open(page, "q=low&keys=3&secret&to=2");
-      await page.evaluate(() => (window as unknown as { __probe: { go(id: string): void } }).__probe.go("room"));
-      await page.waitForFunction(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("roomSpinShow") !== undefined);
-      await page.waitForTimeout(3500);
-    } else await toGame(page, "q=low&keys=3&to=2");
-    expect((await show(page, room)).trail, "no trail before a touch").toBe(false);
-    for (const d of await followed(page, room)) expect(d).toBeLessThan(5);
-    await page.waitForTimeout(400);
-    expect((await show(page, room)).trail, "the trail is gone after release").toBe(false);
-  });
 
 test("no hint hand over the win window or the chest", async ({ page }) => {
   test.setTimeout(120_000);
