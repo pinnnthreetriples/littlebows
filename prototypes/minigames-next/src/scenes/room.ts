@@ -37,7 +37,7 @@ import { wheelLook } from "../design/parts/wheel";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
 import { Grab, HubHint, overlayOpen, TapHint } from "../games/wheel/play";
-import { FingerTrail } from "../games/wheel/rimTrail";
+import { FingerTrail } from "../games/wheel/trailLine";
 import { LampButton } from "../ui/pixi/lampButton";
 import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
@@ -74,7 +74,7 @@ class Room implements Scene {
   private grabPad = new Container({ label: "grabPad" });
   /** the hand that pokes the sapphire (the stone in the hub is the button) */
   private hubHint!: HubHint;
-  /** the light on the rim under the player's finger (rimTrail.ts) */
+  /** the white line behind the player's finger on the wheel (trailLine.ts) */
   private finger!: FingerTrail;
   private tapHint = new TapHint();
   /** «КРУТИТЬ» under the wheel, with its key badge (a newbie found the throw alone, without a button) */
@@ -120,7 +120,7 @@ class Room implements Scene {
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.hubHint = new HubHint();
-    this.finger = new FingerTrail(this.wheel.rb, true);
+    this.finger = new FingerTrail(this.wheel.rb);
     this.wheel.root.addChild(this.hubHint, this.finger.view);
     // the wallet: keys and stars
     const Hd = R.hud;
@@ -138,11 +138,11 @@ class Room implements Scene {
     this.keysN.onResize = this.starsN.onResize = row;
     row();
     this.hud.addChild(this.keysN, this.starsN);
-    // a finger on the wheel: the pad under the UI takes it (the dome, the wallet and the arrow sit above)
+    // a finger on the wheel: the pad under the UI takes it (the wallet and the arrow sit above)
     this.grabPad.eventMode = "static";
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => !this.busy && !this.wheel.S.spinning && !this.win && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: this.wheel.ro * this.wheel.root.scale.x, s: this.st.s }),
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: this.wheel.ro * this.wheel.root.scale.x, s: this.st.s, u: this.wheel.root.scale.x }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => undefined,
       trail: this.finger,

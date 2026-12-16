@@ -1,7 +1,7 @@
 // THE HOME and THE WHEEL GAME are one scene with two modes: the wheel on the home screen is the same wheel that flies
 // in and spins, so entering the game is a camera move, never a page or a scene load (old shell/game.js openWheel).
 //   home: top bar, winners ticker, the hero (halo, wheel, ticket), the discount bar, the two game cards.
-//   game: burst glow and rays behind the wheel, the wheel at its game place, the КРУТИТЬ dome, the wallet capsules.
+//   game: burst glow and rays behind the wheel, the wheel at its game place (the ruby in its hub spins), the wallet capsules.
 import gsap from "gsap";
 import { Container, Graphics, RenderLayer, Sprite, Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
@@ -39,9 +39,8 @@ import { reloadOnce } from "../services/reload";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
-import { FingerTrail } from "../games/wheel/rimTrail";
+import { FingerTrail } from "../games/wheel/trailLine";
 import { backArrow } from "../ui/pixi/back";
-import { SpinDome } from "../games/wheel/dome";
 import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
@@ -175,7 +174,10 @@ class Home implements Scene {
   private wheelHolder = new Container({ label: "wheelHolder" });
   // game parts
   private gameUI = new Container({ label: "gameUI" });
-  private dome = new SpinDome(() => void this.spin());
+  /** a press on the ruby in the hub (it is the spin button, owner 2026-12-16: no «КРУТИТЬ» over it), and a tap that came while
+   *  the camera was still coming in: it spins once the wheel can */
+  private hubDown: { x: number; y: number } | null = null;
+  private spinQueued = false;
   private hud = new Container({ label: "hud" });
   private hudTries!: ValueChip;
   private hudStars!: ValueChip;
@@ -187,7 +189,7 @@ class Home implements Scene {
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   private grab!: Grab;
   private swipeHint = new SwipeHint();
-  /** the light on the rim under the player's finger (rimTrail.ts) */
+  /** the white line behind the player's finger on the wheel (trailLine.ts) */
   private finger!: FingerTrail;
   private tapHint = new TapHint();
   private grabPad = new Container({ label: "grabPad" });
@@ -297,14 +299,14 @@ class Home implements Scene {
     wireTurbo(this.turbo, this.wheel);
     this.finger = new FingerTrail(this.wheel.rb);
     this.wheel.root.addChild(this.swipeHint, this.finger.view);
-    // the pad under the game UI takes a finger on the wheel (the dome and the wallet sit above it)
+    // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
     this.gameUI.addChildAt(this.grabPad, 0);
     this.gameUI.addChild(this.tapHint);
     this.backLayer.addChild(this.gameBack);
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s }),
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s, u: this.wheel.root.scale.x }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => {
         this.swipeHint.seen(performance.now() / 1000);
@@ -313,14 +315,26 @@ class Home implements Scene {
     });
     // a press on the wheel springs it (a lighter spring when the finger does not take it: spinning, busy)
     this.grabPad.on("pointerdown", (e) => {
-      if (this.grab.down(e.global.x, e.global.y)) {
+      if (this.onHub(e.global.x, e.global.y)) {
+        this.swipeHint.seen(performance.now() / 1000);
+        this.wheel.press();
+        this.hubDown = { x: e.global.x, y: e.global.y };
+      } else if (this.grab.down(e.global.x, e.global.y)) {
         this.wheel.press();
         onCancel(e.pointerId, () => this.grab.cancel());
       } else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
     });
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
-    this.grabPad.on("pointerup", () => this.grab.up());
-    this.grabPad.on("pointerupoutside", () => this.grab.up());
+    this.grabPad.on("pointerup", (e) => {
+      const d = this.hubDown;
+      this.hubDown = null;
+      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= H.hub.slop && this.onHub(e.global.x, e.global.y)) this.hubTap();
+      this.grab.up();
+    });
+    this.grabPad.on("pointerupoutside", () => {
+      this.hubDown = null;
+      this.grab.up();
+    });
     // during cruise a tap anywhere drives the wheel (the result is already decided; taps only change the show)
     this.root.on("pointerdown", (e) => {
       const sp = this.spinCtl;
@@ -560,7 +574,6 @@ class Home implements Scene {
     this.badge.addChild(inner);
     pressable(this.heroTap, () => this.enterGame());
     this.heroTap.on("pointerdown", () => this.wheel.press());
-    this.dome.on("pointerdown", () => this.wheel.press());
   }
   private badgeInner = new Container();
   private heroK = 1;
@@ -631,13 +644,11 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ game mode parts
   private buildGame(): void {
-    // the green dome in the wheel's centre (shared with the room)
-    this.gameAnims.push((t) => this.dome.update(t));
     // wallet capsules (top right)
     const mkCap = (art: "tk_body" | "rb_star", w: number) => {
-      const n = new ValueChip({ h: H.walletCap.h, minW: H.walletCap.w, numL: H.dome.cap.numL, tone: { size: H.walletCap.numSize, sw: 3, depth: 2 } });
+      const n = new ValueChip({ h: H.walletCap.h, minW: H.walletCap.w, numL: H.walletRow.numL, tone: { size: H.walletCap.numSize, sw: 3, depth: 2 } });
       const ic = pic(art, w);
-      ic.position.set(H.dome.cap.icon.x, H.dome.cap.icon.y);
+      ic.position.set(H.walletRow.icon.x, H.walletRow.icon.y);
       n.addChild(ic);
       return { c: n, n, ic };
     };
@@ -646,7 +657,7 @@ class Home implements Scene {
     this.hudStars = b.n;
     // the two chips end where the stars chip of its design width ends: a longer number grows them to the left
     // stars, then tries: the order of the home's top row
-    const row = () => rowRight([b.c, a.c], H.dome.cap.gap, H.walletCap.w);
+    const row = () => rowRight([b.c, a.c], H.walletRow.gap, H.walletCap.w);
     a.n.onResize = b.n.onResize = row;
     row();
     this.hud.addChild(a.c, b.c);
@@ -656,7 +667,7 @@ class Home implements Scene {
       b.ic.scale.set((H.walletCap.starIcon / b.ic.texture.width) * (H.walletCap.starBase + H.walletCap.starAmp * Math.sin((t / H.walletCap.starPeriod) * Math.PI * 2)));
     });
     // back to home: Telegram's BackButton, plus a small arrow on screen outside Telegram
-    this.gameUI.addChild(this.dome, this.hud);
+    this.gameUI.addChild(this.hud);
     this.gameUI.alpha = 0;
     this.gameUI.visible = false;
   }
@@ -970,10 +981,6 @@ class Home implements Scene {
     this.turboTop.alpha = this.gameUI.alpha;
     this.backLayer.visible = this.gameUI.visible && !this.chestOpen;
     this.backLayer.alpha = this.win ? 1 : this.gameUI.alpha;
-    this.dome.position.set(this.wheel.root.x, this.wheel.root.y + this.page.y);
-    // its word never under legible.px: on a short window the dome grows past the stage's scale
-    this.dome.scale.set(legibleScale(gs, this.dome.word.style.size) * (1 - smooth(0, H.life2.domeFade, z)) * this.wheel.hubSpring);
-    this.dome.visible = z < H.life2.domeHideAt;
     this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
     this.turbo.update(S, t, dt, this.L.width, this.L.height);
     this.gameBack.renderable = !this.turbo.plaqueUp;
@@ -985,6 +992,8 @@ class Home implements Scene {
       this.tapHint.hold();
     }
     this.swipeHint.update(t, waiting);
+    // the ruby, the spin button, swells softly while the wheel waits for the player
+    this.wheel.hubPulse = waiting ? H.hub.pulse * (0.5 - 0.5 * Math.cos((t / H.hub.period) * Math.PI * 2)) : 0;
     if (!covered) this.tapHint.update(t, S.z);
     this.finger.update(now);
     this.fx.step(dt);
@@ -1293,10 +1302,14 @@ class Home implements Scene {
     }, [], G.sparks.at);
     this.gameUI.visible = true;
     tl.to(this.gameUI, { alpha: 1, duration: time.long1 }, G.uiAt);
-    tl.fromTo(this.dome.scale, { x: G.domeFrom, y: G.domeFrom }, { x: G.domeTo, y: G.domeTo, duration: time.xlong1, ease: ease.pop }, G.domeAt);
     await tl;
     this.ui.visible = false;
     this.busy = false;
+    // a tap on the ruby while the camera came in
+    if (this.spinQueued) {
+      this.spinQueued = false;
+      void this.spin();
+    }
   }
 
   /** Back in the game: it leaves unless the wheel is still turning (then the step stays in the history) */
@@ -1341,6 +1354,19 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ spin
   /** `flick`: the speed of a throw when the finger started the spin */
+  /** (x, y) of the screen is on the ruby in the hub of the game's wheel (at least a `hub.tapMin` px target) */
+  private onHub(x: number, y: number): boolean {
+    const r = Math.max(H.hub.tapMin, H.hub.tap * this.stageFit.s);
+    return this.mode === "game" && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax
+      && Math.hypot(x - this.wheel.root.x, y - this.wheel.root.y - this.page.y) <= r;
+  }
+
+  /** a tap on the ruby spins; while the camera is still coming in it waits for it */
+  private hubTap(): void {
+    if (this.busy && !this.wheel.S.spinning && !this.win && this.mode === "game" && !this.spinCtl) this.spinQueued = true;
+    else void this.spin();
+  }
+
   async spin(flick = 0): Promise<void> {
     if (this.busy || this.wheel.S.spinning || this.win) return;
     this.busy = true;
@@ -1536,7 +1562,6 @@ class Home implements Scene {
     this.leave();
     this.layoutStop?.();
     this.loops.forEach((l) => l.kill());
-    this.dome.dispose();
     this.swipeHint.dispose();
     this.finger.dispose();
     this.tapHint.dispose();

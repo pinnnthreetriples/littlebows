@@ -52,17 +52,16 @@ export const spinLook = {
     flickTurn: 0.1,
     flickTime: { duration: 0.1, ease: ease.linear },
   },
-  /** THE CAMERA'S LUNGE at the press (owner 2026-12-15: «приближение проработать, сделать более пружинистой, динамичной и
-   *  эффектной»): it starts with the wind-back of the wheel. `prep`: the camera draws back (z below 0, the wheel
-   *  shrinks); `lunge`: a quick throw forward past the target (z over 1, `over` of the way too far); `spring`: it settles
-   *  as a damped spring, z = 1 + over·e^(−decay·t)·cos(2π·t / period) for `duration` s, then rests at 1. From the press to
-   *  rest: prep + lunge + spring.duration ≈ 0.86 s (it was 2.2 s). The player's UI waits for `settled` (the turbo's bar). */
+  /** THE CAMERA'S MOVE IN at the press (owner 2026-12-16: «слишком быстрое приближение, сделать пружинистое плавное
+   *  приближение качественное проработанное»; 2.2 s was limp, 0.86 s too fast): it starts with the wheel's wind-back. The
+   *  camera's z runs through `keys` ([time s, z]): a short draw back (the wheel shrinks a little), a confident smooth move
+   *  in, a small overshoot past the target, a soft settle a hair under it and the rest at 1. Between two keys the move eases
+   *  in and out (smoothstep): it stands still at every key, so there is no jump of the speed anywhere, and none of the scale
+   *  at the start or the end. Press to rest: the last key's time (1.36 s). The player's UI waits for `settled` (the turbo's
+   *  bar). `accent`: the flash of light (`S.lunge`) peaks `at` s, as the camera reaches its overshoot. */
   camera: {
-    prep: { z: -0.045, duration: 0.1, ease: ease.out },
-    lunge: { z: 1.05, duration: 0.26, ease: ease.inOut },
-    spring: { over: 0.05, period: 0.34, decay: 6.5, duration: 0.5 },
-    /** the flash of light at the throw (`S.lunge`): it rises in `in` and goes out in `out` */
-    accent: { in: { duration: 0.12, ease: ease.out }, out: { duration: 0.34, ease: ease.out } },
+    keys: [[0, 0], [0.22, -0.05], [0.88, 1.035], [1.14, 0.993], [1.36, 1]] as const,
+    accent: { at: 0.72, in: { duration: 0.16, ease: ease.out }, out: { duration: 0.4, ease: ease.out } },
   },
   cruiseStart: { from: 2.5, duration: time.xlong2, ease: ease.in },
   settle: {

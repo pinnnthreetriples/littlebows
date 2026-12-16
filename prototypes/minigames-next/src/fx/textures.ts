@@ -192,36 +192,6 @@ export const tensionBeam = () => make("tbeam", T.tensionBeam.w, T.tensionBeam.h,
   c.globalCompositeOperation = "source-over";
 });
 
-/** The swipe hint's comet: tail on the left, head on the right (laid along a rope, x runs along the path). */
-export const swipeTrail = () => make("swipeTrail", T.swipeTrail.w, T.swipeTrail.h, (c) => {
-  const { w, h, pad, bend, core, blur, glow, fill } = T.swipeTrail;
-  const m = h / 2;
-  const comet = (half: number): void => {
-    const hx = w - pad - half;
-    c.beginPath();
-    c.moveTo(0, m);
-    c.quadraticCurveTo(w * bend, m - half, hx, m - half);
-    c.arc(hx, m, half, -Math.PI / 2, Math.PI / 2);
-    c.quadraticCurveTo(w * bend, m + half, 0, m);
-    c.closePath();
-  };
-  c.shadowColor = rgba(glow, 1);
-  c.shadowBlur = blur;
-  comet(m - pad);
-  c.fillStyle = rgba(fill, 1);
-  c.fill();
-  c.shadowBlur = 0;
-  comet((m - pad) * core);
-  c.fillStyle = rgba("white", 1);
-  c.fill();
-  c.globalCompositeOperation = "destination-in";
-  const g = c.createLinearGradient(0, 0, w, 0);
-  fadeStops(g, T.swipeTrail.along);
-  c.fillStyle = g;
-  c.fillRect(0, 0, w, h);
-  c.globalCompositeOperation = "source-over";
-});
-
 /** A solid white pixel block (tinted for flashes and dims). */
 export const white = () => Texture.WHITE;
 

@@ -1,13 +1,12 @@
-// The home screen: top bar chips, ticker, hero ticket badge, offer bar, game cards, the wheel dome and the
+// The home screen: top bar chips, ticker, hero ticket badge, offer bar, game cards, the wheel's hub button and the
 // transitions between home, the game and the win (design system; every value of its look lives here).
 
 export const homeLook = {
-  /** the letter glints of the offer, game names and dome word: start delay, rest, per-letter step, lift */
+  /** the letter glints of the offer, game names: start delay, rest, per-letter step, lift */
   shine: {
     offer: { delay: 1.6, rest: 4.2, each: 0.05, lift: 2 },
     /** game names: delay = base + card index * step */
     name: { delay: 3, delayStep: 2.3, rest: 6, each: 0.08, lift: 2 },
-    dome: { delay: 1.2, rest: 2.4, each: 0.05, lift: 2 },
   },
   top: {
     avStar: { x: 18, y: 18 },
@@ -107,7 +106,6 @@ export const homeLook = {
     cards: { at: 0.08, step: 0.07, drop: 340, turn: 0.12 },
     sparks: { at: 0.56, count: 5, reach: 180, step: 1.26 },
     uiAt: 0.9,
-    domeFrom: 0.5, domeTo: 1, domeAt: 0.95,
   },
   /** game -> home */
   toHome: {
@@ -119,12 +117,12 @@ export const homeLook = {
     underOut: { duration: 0.5, delay: 0.3 },
     back: 0.4,
   },
-  dome: {
-    shine: { w: 26, h: 70, alpha: 0.5 },
-    hit: { x: -59, y: -59, w: 118, h: 118 },
-    /** the game's wallet: two chips (ui/pixi/chip.ts) right-aligned, `gap` apart; the icon's place, where the number's starts */
-    cap: { icon: { x: 24, y: 18 }, numL: 44, gap: 8 },
-  },
+  /** the ruby in the hub of the game's wheel is the spin button (owner 2026-12-16: «на колесе надпись "крутить" с зеленым фоном
+   *  убрать»): a tap within `tap` stage px of the centre (at least `tapMin` screen px) that moved at most `slop` px spins;
+   *  while the wheel waits the stone swells by `pulse` every `period` s */
+  hub: { tap: 56, tapMin: 44, slop: 18, pulse: 0.04, period: 1.6 },
+  /** the game's wallet: two chips (ui/pixi/chip.ts) right-aligned, `gap` apart; the icon's place, where the number's starts */
+  walletRow: { icon: { x: 24, y: 18 }, numL: 44, gap: 8 },
   // ---- numbers that were inside expressions of the scene (second pass) ----
   /** the game card picture baked once per size: corner radius, the focus of the cover crop, the dark band under the name */
   card: {
@@ -167,10 +165,10 @@ export const homeLook = {
     tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
     hopFrac: 0.12, pressScale: 0.98,
   },
-  /** idle life: rays, the halo breath, the vignette, the dome fade */
+  /** idle life: rays, the halo breath, the vignette */
   life2: {
     ray1Alpha: 0.55, ray2Alpha: 0.3, haloDip: 0.28, haloPeriod: 3.6, doorVisible: 0.99,
-    minAlpha: 0.01, rays1S: 40, rays2S: 64, vigTense: 0.85, domeFade: 0.3, domeHideAt: 0.3,
+    minAlpha: 0.01, rays1S: 40, rays2S: 64, vigTense: 0.85,
   },
   /** the avatar photo place baked once: a silhouette (head and body) */
   photo: {
@@ -228,16 +226,6 @@ export const homeLook = {
     /** «Кости» and «Сапёр» are not in the new game yet (owner 2026-12-15): the picture dimmed by a tint, the name
      *  fainter, a «СКОРО» capsule `inset` inside the picture's top right corner, as wide as its word (at least minW) */
     soon: { tint: "dim5", nameAlpha: 0.75, h: 26, minW: 64, padX: 10, size: 12, sw: 2.5, depth: 1.5, inset: 6 },
-  },
-  /** the green dome in the wheel's centre: sizes, the word, the pulse and the passing shine */
-  domeAnim: {
-    /** the button is the hub dressed for the game (owner 2026-12-15: a bare green ball looked poorer than the rest and
-     *  hid the hub's gold sun): the hub's sun and its beaded ring around the green glass, a gloss on the glass as on
-     *  the green lamp buttons (its width and height as shares of the glass, its centre up from the middle, alpha) */
-    sun: { art: "hb_sun", size: 148 }, ring: { art: "hb_ring", size: 122 },
-    gloss: { w: 0.64, h: 0.3, y: -0.25, alpha: 0.55 }, glint: { size: 20, x: -0.2, y: -0.27, alpha: 0.9 },
-    size: 104, wordSize: 16.5, wordSw: 3, wordDepth: 2, wordFit: 104, pulseS: 2.4, pulseAmp: 0.04,
-    shinePeriod: 3.6, shineFrom: 0.55, shineTo: 0.85, shineX: 46, shineLen: 0.3,
   },
   /** the two wallet capsules (tries, stars) in the game: sizes and their swing */
   walletCap: {
