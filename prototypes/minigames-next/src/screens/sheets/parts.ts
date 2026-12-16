@@ -142,7 +142,7 @@ export function tickSmall(b: SmallButton, now: number): void {
 export function lamp(value: string, w: number, o: { size: number; fit: number; violet?: boolean; onTap?: () => void }): LampButton {
   const b = new LampButton(value, w, { violet: o.violet, onTap: o.onTap });
   const old = b.word;
-  const word = new Sticker({ text: value, style: o.violet ? "btnViolet" : "btnGreen", tone: tone(o.size), fit: w * o.fit, letters: true, hot: true });
+  const word = new Sticker({ text: value, style: o.violet ? "btnViolet" : "btnGreen", tone: tone(o.size), fit: w * o.fit, dressed: true, letters: true, hot: true });
   word.position.copyFrom(old.position);
   const i = b.getChildIndex(old);
   b.removeChild(old);

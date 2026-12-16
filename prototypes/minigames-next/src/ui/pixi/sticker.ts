@@ -39,6 +39,8 @@ export interface StickerOpts {
   letters?: boolean;
   /** also bake the glowing twin for flashes */
   hot?: boolean;
+  /** a button's word: never plain, its outline and depth shrink with the letters instead */
+  dressed?: boolean;
   /** horizontal anchor 0..1 (0.5 = centred) */
   anchor?: number;
   /** a layer that draws all glowing twins of a screen together (so they do not split the screen's batches) */
@@ -207,7 +209,10 @@ export class Sticker extends Container {
     if (this.opts.fit) s = { ...s, size: fitSize(text, s, this.opts.fit, lower) };
     this.squeeze = s.size / ({ ...base, ...this.opts.tone }.size || 1);
     // small text is not dressed: an outline of 2-3 px closes the counters of 11-15 px letters
-    if (s.size <= S.plainMax) s = { ...s, sw: 0, depth: 0 };
+    // …except a button's word (`dressed`): it keeps its gold dress at every size, the outline and depth thinner with
+    // the letters (owner 2026-12-16: «почему стиль текста разный? где КРУТИТЬ ЕЩЁ мне нравится больше»)
+    if (this.opts.dressed) s = { ...s, sw: s.sw * Math.min(1, this.squeeze), depth: s.depth * Math.min(1, this.squeeze) };
+    else if (s.size <= S.plainMax) s = { ...s, sw: 0, depth: 0 };
     this.style = s;
     const anchor = this.opts.anchor ?? 0.5;
     const rtl = isRtlText(text);

@@ -36,7 +36,7 @@ export const winLook = {
      *  the lines run longer */
     /** one button and one letter size in every win window (owner 2026-12-15: «КРУТИТЬ ЕЩЁ» was 14 px next to
      *  «ОТКРЫТЬ» at 21.5): wide enough for the longest word at `tone.size` */
-    button: { w: 250, fit: 184, y: 648, tone: { size: 18, sw: 3.5, depth: 3 } },
+    button: { w: 250, fit: 190, y: 648, tone: { size: 18, sw: 3.5, depth: 3 } },
     costDy: 12,
     close: { inset: 10, half: 24, top: 12, base: 48, cross: 22, hit: 48 },
     /** «already on the balance»: drawn smooth (a canvas, not a jagged Graphics), the check and the words centred with

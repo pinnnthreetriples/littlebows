@@ -98,7 +98,7 @@ export class LampButton extends Container {
     this.star.anchor.set(0.5);
     this.star.blendMode = "add";
     this.star.position.set(w * (0.5 - L.star.dx) - this.h * L.star.dxK * 0, -this.h * 0.5 + this.h * L.star.top + this.h * L.star.drop);
-    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w * L.fitK, letters: true, hot: true, own: kind?.own } as const;
+    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: opts.fit ?? w * L.fitK, letters: true, hot: true, dressed: true, own: kind?.own } as const;
     this.word = new Sticker({ text, ...this.wordOpts });
     this.word.y = this.glass.y - 1;
     this.addChild(fr, this.glass, this.band, this.star, this.word);
@@ -157,7 +157,7 @@ export class LampButton extends Container {
     star.blendMode = "add";
     star.position.set(w * CH.star.x, h * CH.star.y);
     const W = CH.word, S = CH.sub;
-    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * W.fit, letters: true, hot: true } as const;
+    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * W.fit, letters: true, hot: true, dressed: true } as const;
     const word = new Sticker({ text, ...wordOpts });
     word.position.set(w * W.x, h * W.y);
     this.sub = new Sticker({ text: o.sub, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * S.fit, letters: false });
