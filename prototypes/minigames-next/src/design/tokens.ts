@@ -3,8 +3,11 @@
 // DOM gets these as CSS variables (design/css.ts), Pixi as text styles and numbers (design/pixi.ts), GSAP as seconds
 // and ease names. A look value written anywhere else fails tests/unit/design-guard.test.ts (run by npm run build).
 
-/** Palette, 1 = lightest step of a family. Values are 0xRRGGBB. Names follow the old game's ds/tokens.css. */
-export const palette = {
+import { toBrand } from "./brand";
+
+/** Palette as drawn, 1 = lightest step of a family. Values are 0xRRGGBB. Names follow the old game's ds/tokens.css.
+ *  The game uses `palette` below: the same colours with every violet moved to the brand (design/brand.ts). */
+const drawn = {
   white: 0xffffff,
   /** a picture at 70 % brightness (a tint): the old `.spin.off` glass */
   dim7: 0xb3b3b3,
@@ -32,6 +35,12 @@ export const palette = {
    *  cream. Only the turbo uses them. */
   crimson1: 0xff3264, lilac1: 0xa44bff, teal1: 0x32e7da, cream1: 0xfff6d7,
 } as const;
+
+/** The secret room's night sky and the turbo's salute keep their own violets: they are their scenes' colours, not the UI's. */
+const OWN_VIOLET = /^(night|lilac)/;
+export const palette = Object.fromEntries(
+  Object.entries(drawn).map(([k, c]) => [k, OWN_VIOLET.test(k) ? c : toBrand(c)]),
+) as { readonly [K in keyof typeof drawn]: number };
 export type ColorName = keyof typeof palette;
 
 /** Roles: what a colour is for. New code uses a role when one fits. */

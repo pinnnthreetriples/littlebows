@@ -254,7 +254,7 @@ export const homeLook = {
     /** the page's drag and wheel: px before a touch is a drag, how fast the glide fades, where it stops (px/s), the velocity sample window (s) */
     scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
     /** the section: gap above the first card, between cards, below the last, the card's height and frame, the widest column */
-    layout: { top: 4, gap: 14, bottom: 26, cardH: 134, border: 16, maxW: 398, bgUp: 26, bgMask: 30, bgRadialH: 90, bgRadialW: 1.2, /** the ground is only soft gradients: drawn at a quarter of its size */ bgRes: 0.25 },
+    layout: { top: 4, gap: 14, bottom: 26, cardH: 134, border: 16, maxW: 398 },
     /** the totals the old home used: the super prize, full access, and the demo's drawn numbers */
     totals: { super: 200, full: 900, demoSuper: 20, demoFull: 240 },
     /** the header row and the bar row */

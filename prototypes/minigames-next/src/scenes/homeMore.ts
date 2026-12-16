@@ -274,54 +274,15 @@ class Card extends Container {
 /** The section: two cards under the first screen, laid out in a column. */
 export class MoreCards extends Container {
   readonly cards = [new Card("super"), new Card("full")];
-  /** the soft red-to-violet ground behind the cards */
-  readonly ground = new Sprite();
   constructor() {
     super({ label: "more" });
-    this.addChild(this.ground, ...this.cards);
+    this.addChild(...this.cards);
   }
   /** demo: the drawn numbers; otherwise the player's stars */
   setStars(stars: number | null): void {
     this.cards[0].show(stars ?? M.totals.demoSuper);
     this.cards[1].show(stars ?? M.totals.demoFull);
   }
-  /** the ground: a violet glow at the top fading into deeper violet, transparent at its very top edge (old `.more::before`) */
-  layoutGround(W: number, x: number, sectionH: number): void {
-    const G = M.layout;
-    const h = G.bgUp + sectionH;
-    const cv = document.createElement("canvas");
-    cv.width = Math.ceil(W * G.bgRes);
-    cv.height = Math.ceil(h * G.bgRes);
-    const c = cv.getContext("2d")!;
-    c.scale(cv.width / W, cv.height / h);
-    const lin = c.createLinearGradient(0, 0, 0, h);
-    lin.addColorStop(0, rgba("violet9", 1));
-    lin.addColorStop(0.5, rgba("violet10", 1));
-    lin.addColorStop(1, rgba("violet13", 1));
-    c.fillStyle = lin;
-    c.fillRect(0, 0, W, h);
-    c.save();
-    c.translate(W / 2, 0);
-    c.scale(W * G.bgRadialW, G.bgRadialH);
-    const rad = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    rad.addColorStop(0, rgba("violet5", 1));
-    rad.addColorStop(1, rgba("violet5", 0));
-    c.fillStyle = rad;
-    c.fillRect(-1, 0, 2, 1);
-    c.restore();
-    c.globalCompositeOperation = "destination-in";
-    const mask = c.createLinearGradient(0, 0, 0, h);
-    mask.addColorStop(0, rgba("black", 0));
-    mask.addColorStop(G.bgMask / h, rgba("black", 1));
-    mask.addColorStop(1, rgba("black", 1));
-    c.fillStyle = mask;
-    c.fillRect(0, 0, W, h);
-    if (this.ground.texture !== Texture.EMPTY) this.ground.texture.destroy(true);
-    this.ground.texture = new Texture({ source: new CanvasSource({ resource: cv }) });
-    this.ground.scale.set(W / cv.width, h / cv.height);
-    this.ground.position.set(-x, -G.bgUp);
-  }
-
   /** places the cards in a column `w` wide; the height of the whole section (top gap to bottom padding) */
   layout(w: number): number {
     this.cards.forEach((c, i) => {

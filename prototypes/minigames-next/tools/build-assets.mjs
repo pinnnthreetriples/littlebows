@@ -9,6 +9,7 @@ import { register } from "node:module";
 import path from "node:path";
 import sharp from "sharp";
 import { art, SOURCE_DIR } from "../src/design/art.ts";
+import { brandPixel } from "../src/design/brand.ts";
 
 register("./glob-hook.mjs", import.meta.url);
 const { AssetPack } = await import("@assetpack/core");
@@ -48,6 +49,12 @@ for (const [name, def] of Object.entries(art)) {
   fs.mkdirSync(dir, { recursive: true });
   const outFile = path.join(dir, `${name}.${isJpg ? "jpg" : "png"}`);
   let p = img.resize(w, h, { kernel: "lanczos3" });
+  if (def.brand) {
+    // a UI picture drawn in the old violet: every pixel moved to the brand (design/brand.ts), alpha kept
+    const { data, info } = await p.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let i = 0; i < data.length; i += 4) [data[i], data[i + 1], data[i + 2]] = brandPixel(data[i], data[i + 1], data[i + 2]);
+    p = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } });
+  }
   p = isJpg ? p.jpeg({ quality: 92 }) : p.png();
   await p.toFile(outFile);
   // the 9-slice insets, scaled the same way, are read by design/catalog.ts from art.ts + this ratio

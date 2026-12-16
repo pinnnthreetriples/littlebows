@@ -751,7 +751,6 @@ class Home implements Scene {
     const moreW = Math.min(W - 2 * l.margin, H.more.layout.maxW);
     this.more.position.set((W - moreW) / 2, appBottom);
     const sectionH = this.more.layout(moreW);
-    this.more.layoutGround(W, this.more.x, sectionH);
     this.scroll.max = Math.max(0, appBottom + sectionH + l.safe.bottom - Hh);
     this.scroll.y = Math.min(this.scroll.y, this.scroll.max);
     // hero between
@@ -771,7 +770,7 @@ class Home implements Scene {
     this.badge.scale.set(this.badgeK(k));
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
-    this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift);
+    this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift, k);
     // game stage 390 × 700 fitted in the safe area
     const availH = Hh - l.safe.top - l.safe.bottom;
     const s = Math.min(W / H.comp.stageW, availH / H.comp.stageH);

@@ -3,9 +3,10 @@
 // The asset build (tools/build-assets.mjs) makes it 2× that (render resolution cap) and 1× for weak phones, packs
 // small ones into 2048 atlases and writes the manifest. To change a prize picture: change `src` here and rebuild.
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
+// `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
 export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night";
-export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string }
+export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
 const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle, max, atlas: false });
@@ -29,16 +30,16 @@ export const art = {
   bt_glass: a("bt_glass.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),
   gl_gold: a("gl_gold.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),
   gl_pink: a("gl_pink.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),
-  button2: a("button2.webp", "core", 300, { slice: [204, 204, 204, 204], srcW: 1000 }),
-  panel: a("panel.webp", "core", 300, { slice: [150, 150, 150, 150], srcW: 1100 }),
-  cx_base: a("cx_base.webp", "core", 56),
+  button2: a("button2.webp", "core", 300, { slice: [204, 204, 204, 204], srcW: 1000, brand: true }),
+  panel: a("panel.webp", "core", 300, { slice: [150, 150, 150, 150], srcW: 1100, brand: true }),
+  cx_base: a("cx_base.webp", "core", 56, { brand: true }),
   cx_x: a("cx_x.webp", "core", 44),
   rd_green: a("rd_green.webp", "core", 100),
   tk_body: a("tk_body.webp", "core", 180),
   tk_star: a("tk_star.webp", "core", 50),
   tk_cross: a("tk_cross.webp", "core", 30),
   tk_arrow: a("tk_arrow.webp", "core", 80),
-  tks_body: a("tks_body.webp", "core", 180),
+  tks_body: a("tks_body.webp", "core", 180, { brand: true }),
   ui_check: a("ui_check.webp", "core", 34),
   sw_case: a("sw_case.webp", "core", 40),
   sw_btn: a("sw_btn.webp", "core", 16),
@@ -68,7 +69,7 @@ export const art = {
   eb_puff: a("eb_puff.webp", "core", 110),
   eb_moth: a("eb_moth.webp", "core", 100),
   hd_hand: a("hd_hand.webp", "core", 70),
-  hd_cuff: a("hd_cuff.webp", "core", 66),
+  hd_cuff: a("hd_cuff.webp", "core", 66, { brand: true }),
   // ---- the wheel (home hero, the game, the night room) ----
   sector_pink: a("sector_pink.webp", "wheel", 430),
   sector_cyan: a("sector_cyan.webp", "wheel", 430),
@@ -99,21 +100,18 @@ export const art = {
   fx_streak: a("fx_streak.webp", "wheel", 90, { sheet: "turbo" }),
   st_base: a("st_base.webp", "core", 560), // with the other stand parts: in "wheel" it alone put that 14 MiB atlas on the GPU
   // ---- home ----
-  // the backdrop (night garden): the far garden, the foliage frame (keyed PNG strips), hanging lanterns (t turquoise, p pink-lilac;
-  // 1 large .. 3 small) and a soft white glow that code tints and adds; sizes are the home's memory budget
+  // the backdrop (the emerald big top): the far tent and its frame (poles, valance, ring band; a keyed PNG of the far
+  // picture's size, laid on it), and a soft white glow that code tints and adds; sizes are the home's memory budget
   bg_far: big("bg_far.jpg", "home", 640),
-  bg_side_l: big("bg_side_l.png", "home", 900),
-  bg_side_r: big("bg_side_r.png", "home", 900),
-  bg_lan_t1: a("bg_lan_t1.png", "home", 110), bg_lan_t2: a("bg_lan_t2.png", "home", 90), bg_lan_t3: a("bg_lan_t3.png", "home", 70),
-  bg_lan_p1: a("bg_lan_p1.png", "home", 110), bg_lan_p2: a("bg_lan_p2.png", "home", 90), bg_lan_p3: a("bg_lan_p3.png", "home", 70),
+  bg_frame: big("bg_frame.png", "home", 640),
   bg_glow: a("bg_glow.png", "home", 64),
   dice_sq: big("dice_sq.jpg", "home", 200),
-  mines_sq: big("mines_sq.jpg", "home", 200),
+  mines_sq: { ...big("mines_sq.jpg", "home", 200), brand: true }, // its squares are drawn in the UI violet
   // ---- win window ----
   winrays: big("winrays.jpg", "win", 360),
   rays_common: big("rays_common.jpg", "win", 360),
   rays_rare: big("rays_rare.jpg", "win", 360),
-  rays_epic: big("rays_epic.jpg", "win", 360),
+  rays_epic: { ...big("rays_epic.jpg", "win", 360), brand: true },
   ic_video: a("ic_video.webp", "core", 130),
   ic_vstack: a("ic_vstack.webp", "core", 130),
   ic_vchest: a("ic_vchest.webp", "core", 130),
@@ -123,18 +121,18 @@ export const art = {
   rb_band: a("rb_band.webp", "core", 340),
   rb_band_common: a("rb_band_common.webp", "win", 340),
   rb_band_rare: a("rb_band_rare.webp", "win", 340),
-  rb_band_epic: a("rb_band_epic.webp", "win", 340),
-  rb_band_empty: a("rb_band_empty.webp", "win", 340),
+  rb_band_epic: a("rb_band_epic.webp", "win", 340, { brand: true }),
+  rb_band_empty: a("rb_band_empty.webp", "win", 340, { brand: true }),
   rb_tail_l: a("rb_tail_l.webp", "core", 90),
   rb_tail_r: a("rb_tail_r.webp", "core", 90),
   rb_tail_l_common: a("rb_tail_l_common.webp", "win", 90),
   rb_tail_r_common: a("rb_tail_r_common.webp", "win", 90),
   rb_tail_l_rare: a("rb_tail_l_rare.webp", "win", 90),
   rb_tail_r_rare: a("rb_tail_r_rare.webp", "win", 90),
-  rb_tail_l_epic: a("rb_tail_l_epic.webp", "win", 90),
-  rb_tail_r_epic: a("rb_tail_r_epic.webp", "win", 90),
-  rb_tail_l_empty: a("rb_tail_l_empty.webp", "win", 90),
-  rb_tail_r_empty: a("rb_tail_r_empty.webp", "win", 90),
+  rb_tail_l_epic: a("rb_tail_l_epic.webp", "win", 90, { brand: true }),
+  rb_tail_r_epic: a("rb_tail_r_epic.webp", "win", 90, { brand: true }),
+  rb_tail_l_empty: a("rb_tail_l_empty.webp", "win", 90, { brand: true }),
+  rb_tail_r_empty: a("rb_tail_r_empty.webp", "win", 90, { brand: true }),
   // ---- the deck's carnival stage (games/chest/scenery.ts), its choice buttons, key counter and envelope ----
   sc_arch: a("sc_arch.webp", "chest", 210), // the left half; the right half is the same picture mirrored
   sc_crown: a("pp_crown.webp", "chest", 90), // the wheel's crown picture at the stage size (the wheel's own is 48)
