@@ -68,8 +68,15 @@ export const fxLook = {
     puff: { vMin: 40, vMax: 160, g: -30, drag: 2.5, sizeMin: 10, sizeMax: 22, life: 0.9, fade: 2 },
     /** a confetti cannon: paper ribbons shot from a point along an angle */
     cannon: {
-      spread: 0.2, vMin: 1050, vMax: 1750, g: 560, drag: 1.25, sizeMin: 46, sizeMax: 76, life: 3.2, fade: 1.6,
-      flipMin: 8, flipMax: 15, swayMin: 20, swayMax: 60, delayMax: 0.1,
+      spread: 0.24, vMin: 1050, vMax: 1800, g: 560, drag: 1.25, sizeMin: 62, sizeMax: 112, life: 3.4, fade: 1.6,
+      flipMin: 7, flipMax: 14, swayMin: 20, swayMax: 60, delayMax: 0.12,
+      /** every `starEvery`-th piece is a gold star instead of paper: it glitters among the ribbons */
+      starEvery: 5, starMin: 20, starMax: 34, starTint: "gold5",
+    },
+    /** a popper: paper and gold stars thrown up in a wide fan from a line `w` wide (the turbo button's burst) */
+    popper: {
+      aMin: -2.75, aMax: -0.39, vMin: 520, vMax: 1250, g: 620, drag: 1.5, sizeMin: 60, sizeMax: 104, life: 2.6, fade: 1.8,
+      flipMin: 7, flipMax: 14, swayMin: 20, swayMax: 70, delayMax: 0.06, yJitter: 16, starEvery: 4, starMin: 22, starMax: 38, starTint: "gold5",
     },
     /** a coloured firework: streaks that point where they fly, glints between them */
     salvo: { vMin: 150, vMax: 390, g: 150, drag: 2.1, sizeMin: 44, sizeMax: 80, life: 1.15, fade: 2.2, jitter: 0.25, glintEvery: 3, glintSize: 28 },

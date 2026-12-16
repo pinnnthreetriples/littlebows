@@ -34,3 +34,22 @@ export function keyed(keys: readonly (readonly [number, number])[], t: number): 
   const [t0, v0] = keys[i], [t1, v1] = keys[i + 1], u = clamp01((t - t0) / (t1 - t0));
   return v0 + (v1 - v0) * u * u * (3 - 2 * u);
 }
+
+/** A spring's move: a short draw back first, then 0 → 1 on a damped spring that overshoots and rings to rest. `back` is how
+ *  far it draws back (a share of the whole way) over `backT` s; `freq` (rad/s) is the spring's own speed, `damp` (0..1) how
+ *  fast it rings out (lower = more bounces). A pure function of time: it stands still at 0 and at the bottom of the draw
+ *  back, so the speed never jumps, and a slow frame only lands further along the same curve. */
+export interface Spring { back: number; backT: number; freq: number; damp: number }
+export function sprung(m: Spring, t: number): number {
+  if (t <= 0) return 0;
+  if (t < m.backT) {
+    const u = t / m.backT;
+    return -m.back * u * u * (3 - 2 * u);
+  }
+  const u = t - m.backT, wd = m.freq * Math.sqrt(1 - m.damp * m.damp), k = m.damp * m.freq;
+  return 1 - (1 + m.back) * Math.exp(-k * u) * (Math.cos(wd * u) + (k / wd) * Math.sin(wd * u));
+}
+/** When the spring's first overshoot peaks (s from its start). */
+export const sprungPeak = (m: Spring): number => m.backT + Math.PI / (m.freq * Math.sqrt(1 - m.damp * m.damp));
+/** When the spring is as good as still: what is left of its swing is under `eps` of the way (s from its start). */
+export const sprungRest = (m: Spring, eps = LK.springEps): number => m.backT + Math.log((1 + m.back) / eps) / (m.damp * m.freq);

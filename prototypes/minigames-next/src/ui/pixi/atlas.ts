@@ -7,7 +7,9 @@ import { onFrame } from "../../core/loop";
 import { app } from "../../core/app";
 
 const SIZE = 1024;
-const GAP = 2;
+// between two pieces: the page has smaller copies of itself (mip levels) for pieces drawn small, and in the third one
+// 8 px are one — with less, a piece drawn small took a line of its neighbour's colour along its edge
+const GAP = 8;
 /** device pixels per CSS px inside the atlas: 2 on Ultra/High, 1 on Low/Lite (a quarter of the memory). Set once at
  * boot, before the first piece is drawn (setAtlasRes); a live binding for the painters. */
 export let ATLAS_RES = 2;

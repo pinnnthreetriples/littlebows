@@ -179,16 +179,16 @@ export const turboLook = {
       recoil: 18, recoilBack: { duration: 0.28, ease: ease.pop },
       flashSize: 120, flashOut: 0.16,
       /** the first shot at the hit, then one side every `every` s while the turbo runs */
-      first: { n: 40, power: 1 }, again: { n: 14, power: 0.85 }, every: 0.62,
+      first: { n: 64, power: 1 }, again: { n: 24, power: 0.9 }, every: 0.5,
       out: { duration: time.long2, ease: ease.windup },
     },
     /** fireworks behind the wheel at the top of the screen: [x share, y share, delay], then one every few tenths */
     fireworks: {
       first: [[0.2, 0.11, 0.035], [0.8, 0.09, 0.15], [0.5, 0.05, 0.27]] as const,
       every: [0.65, 0.9] as const, area: { x0: 0.12, x1: 0.88, y0: 0.04, y1: 0.16 },
-      n: 26, colors: ["crimson1", "lilac1", "teal1", "gold5", "cream1"] as const,
+      n: 36, colors: ["crimson1", "lilac1", "teal1", "gold5", "cream1"] as const,
       /** a glow at the burst's heart */
-      core: { size: 150, alpha: 0.9, duration: 0.45 },
+      core: { size: 190, alpha: 0.95, duration: 0.5 },
     },
     /** the big ТУРБО! on its plaque with wings: in big and tilted, a bounce, a shine, then it leaves (the button has
      *  burst: the word is on the screen once) */
@@ -215,10 +215,13 @@ export const turboLook = {
     blast: {
       flash: { w: 1.7, h: 300, from: 0.35, alpha: 0.9, duration: 0.3, ease: "expo.out", tint: "gold3" },
       rings: [[5.6, 4.2], [3.8, 3.2]] as const, ringLag: 0.05,
-      shards: { n: 14, v: [300, 760], lift: 220, g: 1100, drag: 1.2, size: [30, 52], life: [0.6, 1], spin: 14 },
-      stars: { n: 9, v: [220, 620], lift: 200, g: 500, drag: 1.6, size: [22, 40], life: [0.5, 0.9], spin: 6, tint: "gold5" },
-      glints: { n: 11, v: [160, 520], lift: 120, g: 160, drag: 2.2, size: [24, 46], life: [0.4, 0.8], spin: 3, tint: "cream1" },
-      pool: 34,
+      shards: { n: 22, v: [340, 900], lift: 260, g: 1100, drag: 1.1, size: [36, 68], life: [0.7, 1.15], spin: 14 },
+      stars: { n: 16, v: [260, 760], lift: 240, g: 520, drag: 1.5, size: [26, 50], life: [0.6, 1.05], spin: 6, tint: "gold5" },
+      glints: { n: 16, v: [180, 600], lift: 140, g: 160, drag: 2.1, size: [28, 54], life: [0.45, 0.9], spin: 3, tint: "cream1" },
+      pool: 54,
+      /** a popper of paper bursts out of the button with it (owner 2026-12-16: «когда кнопка пропадает конфети очень слабые
+       *  … прокачай»): `n` big ribbons and gold stars thrown up in a wide fan from along the button's face */
+      popper: { n: 56, spreadW: 0.7 },
       /** where a piece starts: this share of the button's width across, this many px up or down; its direction is turned by up to this many rad */
       spread: { w: 0.8, y: 30, angle: 0.9 },
       night: { flash: "night1", star: "teal1", glint: "lilac1" },
