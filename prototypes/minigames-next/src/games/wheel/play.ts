@@ -80,8 +80,12 @@ export class Grab {
     if (!this.o.can() || rr > c.r + P.grab.rimSlack * c.s || rr < P.grab.hubMin * c.s) return false;
     gsap.killTweensOf(this.S, "theta");
     this.g = { a: Math.atan2(y - c.y, x - c.x), th: this.S.theta, sum: 0, hist: [[now(), 0]] };
-    this.o.trail?.begin(this.g.a, rr / c.u, now());
+    this.o.trail?.begin(this.g.a, this.onWheel(rr, c), now());
     return true;
+  }
+  /** the trail's distance from the centre (wheel units) for a finger `rr` screen px from it: kept on the wheel's glass */
+  private onWheel(rr: number, c: WheelAt): number {
+    return Math.min(c.r * P.grab.trailMax, Math.max(P.grab.hubMin * c.s, rr)) / c.u;
   }
   move(x: number, y: number): void {
     const g = this.g;
@@ -93,7 +97,7 @@ export class Grab {
     g.a = a;
     g.sum += d;
     this.S.theta = g.th + g.sum;
-    this.o.trail?.move(a, Math.hypot(x - c.x, y - c.y) / c.u, now());
+    this.o.trail?.move(a, this.onWheel(Math.hypot(x - c.x, y - c.y), c), now());
     g.hist.push([now(), g.sum]);
     if (g.hist.length > P.grab.samples) g.hist.shift();
   }

@@ -7,6 +7,9 @@ export const playLook = {
   grab: {
     /** the finger may land this far outside the rim (stage px), and not inside the hub (stage px from the centre) */
     rimSlack: 14, hubMin: 50,
+    /** the finger's trail never leaves the wheel (owner 2026-12-16: «почему я могу рисовать?» — a finger dragged off the
+     *  wheel drew its line over the backdrop): it stays within this share of the rim's radius, and outside the hub */
+    trailMax: 0.9,
     /** the speed is read over the last 110 ms of the drag (at most 16 samples: phones send 120 a second) */
     window: 110, samples: 16, minDt: 0.016,
     /** after a throw the wheel keeps turning on its own while the server decides (it froze before): it loses speed down
@@ -56,10 +59,9 @@ export const playLook = {
    *  ordinary see-through white line, `width` screen px wide, `alpha` opaque; the tail melts away over the oldest `fade` of
    *  its length (a gradient picture `gradSize` px long). Laid through `points` points; `minSpan` rad of path before it
    *  shows, hidden below the strength `minStrength`.
-   *  Not flat (owner 2026-12-16: «более красивее но также минималистичным, сейчас слишком плоский»): the line is a comet —
-   *  it tapers from nothing at the tail to `width` at the head (by the power `taper`), under it a soft `glow` (`k` times
-   *  wider), in it a bright thin `core`, and a small bright `head` right under the finger. All white. */
-  trail: { points: 40, width: 16, alpha: 0.46, fade: 0.55, gradSize: 256, minSpan: 0.01, minStrength: 0.002, taper: 0.75, glow: { k: 2.3, alpha: 0.17 }, core: { k: 0.34, alpha: 0.85 }, head: { k: 0.62, alpha: 0.9 } },
+   *  Owner 2026-12-16, after a tapering «comet» try: «шире и полупрозрачным и чтобы хвост исчезал, эффект кометы убери» —
+   *  so it is one band, wider than before. */
+  trail: { points: 48, width: 30, alpha: 0.42, fade: 0.7, gradSize: 256, minSpan: 0.01, minStrength: 0.002 },
   /** the trail of the player's finger on the wheel: its end is under the finger; its length is the path of the last `window`
    *  s (it grows with the speed and is cut to `maxSpan` rad); on release it goes out over `out` s, pushed on `push` rad in the
    *  throw's direction; a cancel goes out in `cancel` s */
