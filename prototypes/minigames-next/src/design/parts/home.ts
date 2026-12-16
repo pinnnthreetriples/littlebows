@@ -89,15 +89,15 @@ export const homeLook = {
   /** home -> game */
   toGame: {
     camIn: { at: 0.11 }, spin: { at: 0.08 },
-    /** the camera's move in (owner 2026-12-15: more spring): it draws back first (`prep`: the wheel squashes by `punch`, the
-     *  move is `k` of the way back), arrives fast (`arrive`), and the wheel settles with a spring in height (`land`: px of
-     *  the stage it starts too low, an elastic ease) — never bigger than its place, the rim keeps inside the screen */
+    /** the camera's move in (owner 2026-12-16: «когда нажимаю на колесо чтобы крутить слишком быстрое приближение сделать
+     *  пружинистое плавное приближение качественное проработанное»): from `camIn.at` the camera's place (0 home … 1 game)
+     *  runs through `keys` ([s, k]): a short draw back, a confident smooth move, a small overshoot, a soft settle a hair
+     *  short and the rest at 1 — eased in and out between keys, so no jerk and no jump of the scale at either end. The
+     *  overshoot is small enough for the rim to stay on the screen. From the tap to rest ≈ 1.36 s. */
     cam: {
-      prep: { k: -0.05, punch: -0.04, duration: 0.1, ease: "power2.out" },
-      arrive: { duration: 0.58, ease: "power4.out" },
-      land: { from: 14, duration: 0.55, ease: "elastic.out(1,0.4)", at: 0.5 },
-      /** the flash of light as it lands (`S.lunge`) */
-      accent: { to: 0.6, in: 0.1, out: 0.35, at: 0.16 },
+      keys: [[0, 0], [0.18, -0.04], [0.82, 1.012], [1.06, 0.997], [1.25, 1]] as const,
+      /** the flash of light as it lands (`S.lunge`), `at` s after the move starts */
+      accent: { to: 0.6, in: 0.12, out: 0.4, at: 0.66 },
     },
     badgeTurn: 1.2,
     topAt: 0, topLift: 110,
@@ -105,10 +105,14 @@ export const homeLook = {
     offerAt: 0.04, offerDrop: 320,
     cards: { at: 0.08, step: 0.07, drop: 340, turn: 0.12 },
     sparks: { at: 0.56, count: 5, reach: 180, step: 1.26 },
-    uiAt: 0.9,
+    /** the game's UI comes in a wave after the camera: from `uiAt` s, as it overshoots */
+    uiAt: 0.85,
   },
   /** game -> home */
   toHome: {
+    /** the camera goes back the way it came, shorter: a hair in, a smooth move out, a soft stop past home and the rest
+     *  ([s, k], eased in and out between keys) */
+    cam: [[0, 1], [0.12, 1.01], [0.62, -0.012], [0.8, 0]] as const,
     uiOutAt: 0, camOutAt: 0.05, badgeAt: 0.5, haloAt: 0.4, backAt: 0.3,
   },
   /** the prize lands */

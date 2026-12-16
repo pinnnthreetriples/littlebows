@@ -7,7 +7,7 @@ import type { WheelState } from "./view";
 import { onFrame } from "../../core/loop";
 import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
-import { clamp01, mod } from "../../fx/curves";
+import { clamp01, keyed, mod } from "../../fx/curves";
 import { spinLook } from "../../design/parts/spin";
 import { ease } from "../../design/tokens";
 import { wheelLook } from "../../design/parts/wheel";
@@ -53,15 +53,6 @@ export interface SpinHooks {
   onTurbo?(): void;
 }
 export interface Spin { done: Promise<void>; /** a tap on the meter or the wheel; false when taps do nothing now */ tap(): boolean }
-
-/** The camera's z at `t` s after the press: through `spinLook.camera.keys`, eased in and out between two keys. */
-export function cameraZ(t: number): number {
-  const K = P.camera.keys;
-  let i = 0;
-  while (i < K.length - 2 && t > K[i + 1][0]) i++;
-  const [t0, z0] = K[i], [t1, z1] = K[i + 1], u = clamp01((t - t0) / (t1 - t0));
-  return z0 + (z1 - z0) * u * u * (3 - 2 * u);
-}
 
 /** The checks (`__probe.hook("spinShow")`): whether the camera of the spin in play has come to rest. */
 export const camera = { settled: true };
@@ -172,7 +163,7 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
         }, [], C.accent.at)
         .to(o, {
           t: end, duration: end, ease: ease.linear,
-          onUpdate: () => void (S.z = cameraZ(o.t)),
+          onUpdate: () => void (S.z = keyed(K, o.t)),
           onComplete: () => {
             S.z = 1;
             camera.settled = true;

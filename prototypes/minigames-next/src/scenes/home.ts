@@ -20,7 +20,7 @@ import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
 import { edgeFade, halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
-import { clamp01, lerp, smooth, D2R } from "../fx/curves";
+import { clamp01, keyed, lerp, smooth, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
@@ -229,8 +229,6 @@ class Home implements Scene {
   /** what the backdrop was last told (it is told only when it changes) */
   private bdCam = -1;
   private bdScroll = -1;
-  /** the wheel settling in height as the camera comes in (px of the stage) */
-  private land = { v: 0 };
   /** the wallet's and the arrow's places in the layout (the camera's lunge moves them away from these) */
   private hudAt = { x: 0, y: 0 };
   private backAt = { x: 0, y: 0 };
@@ -936,7 +934,7 @@ class Home implements Scene {
     this.stepScroll(dt);
     this.page.y = -this.scroll.y;
     // the wheel lives in the scrolling page: home place in the page's own space, game place on the screen
-    this.wheel.root.position.set(lerp(hp.x, gx, qm) + shX, lerp(hp.y, camY - this.page.y, qm) + shY + this.land.v * gs);
+    this.wheel.root.position.set(lerp(hp.x, gx, qm) + shX, lerp(hp.y, camY - this.page.y, qm) + shY);
     this.wheel.root.scale.set(lerp(hp.s, camK, qm) * tense);
     // the backdrop's layers move against the wheel: they grow with the camera (the spin's lunge too) and follow the scroll
     const CL = H.camera.lunge, cam = CL.parallax.game * q + CL.parallax.spin * clamp01(z);
@@ -1276,15 +1274,11 @@ class Home implements Scene {
     const tl = gsap.timeline();
     const S = this.wheel.S;
     const G = H.toGame;
-    // the camera draws back a little (the wheel squashes), arrives fast, and the wheel settles with a spring in height
-    const C = G.cam;
-    tl.to(this.q, { k: C.prep.k, duration: C.prep.duration, ease: C.prep.ease }, G.camIn.at);
-    tl.to(S, { punch: C.prep.punch, duration: C.prep.duration, ease: C.prep.ease }, G.camIn.at);
-    tl.to(this.q, { k: 1, ...C.arrive }, G.camIn.at + C.prep.duration);
-    tl.to(S, { punch: 0, ...C.arrive }, G.camIn.at + C.prep.duration);
-    tl.fromTo(this.land, { v: C.land.from }, { v: 0, duration: C.land.duration, ease: C.land.ease, immediateRender: false }, G.camIn.at + C.prep.duration + C.arrive.duration * C.land.at);
-    tl.to(S, { lunge: C.accent.to, duration: C.accent.in, ease: ease.out }, G.camIn.at + C.accent.at + C.prep.duration);
-    tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, G.camIn.at + C.accent.at + C.prep.duration + C.accent.in);
+    // the camera draws back a little, moves in smoothly, overshoots a hair and settles (homeLook.toGame.cam)
+    const C = G.cam, end = C.keys[C.keys.length - 1][0], cam = { t: 0 };
+    tl.to(cam, { t: end, duration: end, ease: ease.linear, onUpdate: () => void (this.q.k = keyed(C.keys, cam.t)) }, G.camIn.at);
+    tl.to(S, { lunge: C.accent.to, duration: C.accent.in, ease: ease.out }, G.camIn.at + C.accent.at);
+    tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, G.camIn.at + C.accent.at + C.accent.in);
     tl.to(S, { theta: S.theta + Math.PI * 2, duration: time.loop1, ease: ease.outStrong }, G.spin.at);
     if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 1, ...P_ST.rise }, P_ST.riseAt);
     tl.to(this.badge, { alpha: 0, duration: time.long1, ease: ease.windup }, 0);
@@ -1332,7 +1326,8 @@ class Home implements Scene {
     const tl = gsap.timeline();
     const B = H.toHome;
     tl.to(this.gameUI, { alpha: 0, duration: time.medium2 }, B.uiOutAt);
-    tl.to(this.q, { k: 0, duration: time.xlong3, ease: ease.outStrong }, B.camOutAt);
+    const back = { t: 0 }, end = B.cam[B.cam.length - 1][0];
+    tl.to(back, { t: end, duration: end, ease: ease.linear, onUpdate: () => void (this.q.k = keyed(B.cam, back.t)) }, B.camOutAt);
     if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 0, ...P_ST.fall }, P_ST.fallAt);
     tl.to(this.badge, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.badgeAt);
     tl.to(this.heroHalo, { alpha: 1, duration: time.long2 }, B.haloAt);
