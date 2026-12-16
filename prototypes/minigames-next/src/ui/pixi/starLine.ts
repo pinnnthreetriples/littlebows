@@ -21,6 +21,13 @@ export class StarLine extends Container {
   get text(): string {
     return this.v;
   }
+  /** the line as it is drawn (capitals as drawn, a «★» where a star is) and its letters' size, for the checks (core/probe.ts) */
+  get drawn(): string {
+    return this.v.split("★").map((_, i) => (this.words[i].visible ? this.words[i].text : "")).join(" ★ ").trim();
+  }
+  get fontPx(): number {
+    return this.words[0].fontPx;
+  }
   set text(v: string) {
     this.v = v;
     const parts = v.split("★"), size = letterSize(this.role, this.o.shown) * L.star, gap = size * L.gap;

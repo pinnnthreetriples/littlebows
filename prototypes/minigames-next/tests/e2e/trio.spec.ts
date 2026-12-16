@@ -17,7 +17,7 @@ async function toTrio(page: Page, query = ""): Promise<string[]> {
   const errors = await open(page, `q=high&trio=1${query}`);
   await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
   // the buttons come in last, with the price on the green one (on a busy machine later than a fixed wait)
-  await expect.poll(async () => (await texts(page)).some((t) => !t.off && /^\p{Nd}+\s*★$/u.test(t.text.trim())), { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => (await texts(page)).some((t) => !t.off && /^\p{Nd}+$/u.test(t.text.trim())), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(2500);
   await settle(page);
   return errors;
@@ -46,8 +46,8 @@ for (const lang of LANGS)
       const main = t.filter((x) => MAIN.includes(norm(x.text)));
       expect(main.map((x) => norm(x.text)).sort(), "the main words").toEqual([...MAIN].sort());
       expect(main.filter((x) => x.px < 16).map((x) => `${x.text} ${x.px}px`), "main words under 16 px").toEqual([]);
-      // the price is on the green button, as big as its word
-      const price = t.find((x) => /^\d+\s*★$/.test(x.text.trim()));
+      // the price is on the green button, as big as its word (its star is a picture, as everywhere)
+      const price = t.find((x) => /^\d+$/.test(x.text.trim()));
       expect(price?.px ?? 0, "the price on the button").toBeGreaterThanOrEqual(16);
       // the bubble stands above the chests, clear of their crowns
       const hk = (await hook(page))!;

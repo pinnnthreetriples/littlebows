@@ -50,7 +50,7 @@ export const homeLook = {
     pill: { h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
     watch: { size: 27, over: 4 },
     /** the clock is at most this wide: the title beside it keeps its size */
-    clockFit: 80,
+    clockFit: 77,
   },
   games: {
     bob: 1.5,
@@ -212,7 +212,7 @@ export const homeLook = {
    *  what the spin costs («БЕСПЛАТНО», «×3», «ЗА 20») on a small green tag hanging on its lower edge
    *  (inside the ticket's own outline: it covers nothing more of the wheel); with nothing to spin with the word is «КУПИТЬ». Sizes and the hop cycle */
   badge: {
-    bodyW: 158, wordY: -5, textFit: 118, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
+    bodyW: 158, wordY: -5, textFit: 107, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
     bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
     /** inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
     tag: { minW: 40, x: 0, y: 36, turn: 0, inset: 0.24 },
