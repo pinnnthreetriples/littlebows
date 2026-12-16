@@ -21,8 +21,6 @@ const pt: Messages = {
   "home.superPrize": "SUPERPRÊMIO",
   "home.superPrize.short": "PRÊMIO",
   "home.fullAccess": "ACESSO TOTAL",
-  "home.saved": "{a} de {b}\u00A0★ acumulados",
-  "home.toDraw": "{n}\u00A0★ para o sorteio",
   "home.savedOnly": "{n}\u00A0★ acumulados",
   "home.left": "restam {n}\u00A0★",
   "wheel.spin": "GIRAR",

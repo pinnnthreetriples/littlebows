@@ -111,7 +111,7 @@ export class HomeDoor extends Container implements DoorSpot {
     const cp = capsule(L.plate.w, L.plate.h);
     this.plateKey = pic("nt_key", L.plate.keyPic);
     this.plateKey.position.set(L.plate.keyX, L.plate.keyY);
-    this.count = new Sticker({ text: "0", style: "gold", tone: { ...L.countTone } });
+    this.count = new Sticker({ text: "0", style: "gold", tone: { ...L.countTone }, dressed: true });
     this.count.position.set(L.plate.countX, L.plate.countY);
     this.plate.addChild(cp, this.plateKey, this.count);
     this.plate.position.set(L.plate.x, L.plate.y);

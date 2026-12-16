@@ -21,8 +21,6 @@ export const ru = {
   "home.superPrize": "СУПЕР-ПРИЗ",
   "home.superPrize.short": "СУПЕР-ПРИЗ",
   "home.fullAccess": "ПОЛНЫЙ ДОСТУП",
-  "home.saved": "накоплено {a} из\u00A0{b}\u00A0★",
-  "home.toDraw": "до\u00A0розыгрыша {n}\u00A0★",
   "home.savedOnly": "накоплено {n}\u00A0★",
   "home.left": "осталось {n}\u00A0★",
   "wheel.spin": "КРУТИТЬ",

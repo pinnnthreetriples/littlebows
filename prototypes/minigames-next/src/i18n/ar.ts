@@ -21,8 +21,6 @@ const ar: Messages = {
   "home.superPrize": "الجائزة الكبرى",
   "home.superPrize.short": "الجائزة الكبرى",
   "home.fullAccess": "وصول كامل",
-  "home.saved": "تم جمع {a} من {b}\u00A0★",
-  "home.toDraw": "{n}\u00A0★ حتى السحب",
   "home.savedOnly": "تم جمع {n}\u00A0★",
   "home.left": "بقي {n}\u00A0★",
   "wheel.spin": "أدِر",

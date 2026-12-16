@@ -21,8 +21,6 @@ const pl: Messages = {
   "home.superPrize": "SUPERNAGRODA",
   "home.superPrize.short": "NAGRODA",
   "home.fullAccess": "PEŁEN DOSTĘP",
-  "home.saved": "uzbierano {a} z {b}\u00A0★",
-  "home.toDraw": "{n}\u00A0★ do losowania",
   "home.savedOnly": "uzbierano {n}\u00A0★",
   "home.left": "zostało {n}\u00A0★",
   "wheel.spin": "KRĘĆ",

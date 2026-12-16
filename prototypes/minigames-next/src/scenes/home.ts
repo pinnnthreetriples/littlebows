@@ -17,6 +17,7 @@ import { acquire, fetchAhead, preload, release, tex, upload } from "../core/asse
 import { enterBlue, enterRoom } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
+import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
 import { edgeFade, halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
@@ -628,7 +629,7 @@ class Home implements Scene {
       pic0.label = art;
       pic0.tint = palette[SN.tint];
       const shade = new Graphics();
-      const nm = new Sticker({ text: name, style: "name", tone: { size: GC.nameSize, sw: 2, depth: 2 }, letters: true, hot: true, layer: this.uiGlow });
+      const nm = new Sticker({ text: name, ...uiLook.role.heading, tone: { size: uiLook.role.heading.size }, letters: true, hot: true, layer: this.uiGlow });
       nm.alpha = SN.nameAlpha;
       const soon = new Container({ label: "soon" });
       const st = new Sticker({ text: tr("home.soonTag"), style: "gold", tone: { size: SN.size, sw: SN.sw, depth: SN.depth } });
@@ -745,15 +746,16 @@ class Home implements Scene {
       p.pic0.position.set(H.card.inset, H.card.inset);
       p.shade.clear();
       p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);
-      p.nm.position.set(gw / 2, gh - H.comp.nameLift);
-      p.soon.position.set(gw - H.card.inset - p.soon.width - H.gameCard.soon.inset, H.card.inset + H.gameCard.soon.inset);
+      const inset = H.card.inset + (gh < H.comp.lowH ? H.comp.soonLow : H.gameCard.soon.inset);
+      p.nm.position.set(gw / 2, gh - H.comp.nameLift + (gh < H.comp.lowH ? H.comp.nameLow : 0));
+      p.soon.position.set(gw - p.soon.width - inset, inset);
     });
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));
     this.offer.layout(sideW);
     // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window
     // less 34 px)
-    const appBottom = (land ? bottom : gy + gh) + H.comp.bottomInset;
+    const appBottom = land ? bottom + H.comp.bottomInset : gy + gh;
     const moreW = Math.min(W - 2 * l.margin, H.more.layout.maxW);
     this.more.position.set((W - moreW) / 2, appBottom);
     const sectionH = this.more.layout(moreW);

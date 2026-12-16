@@ -7,6 +7,7 @@ import type { RenderLayer } from "pixi.js";
 import { Container, Graphics } from "pixi.js";
 import { palette } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
+import { uiLook } from "../design/parts/ui";
 import { capsule, Sheen } from "../ui/pixi/frames";
 import { Label, label, pic, pressable, sharpPic } from "../ui/pixi/kit";
 import { measure, Sticker } from "../ui/pixi/sticker";
@@ -47,7 +48,7 @@ export class OfferPlate extends Container {
     this.pct = pic("pt_pct", OB.pctSize);
     this.pct.position.set(0, OB.pctY);
     this.tag.addChild(tagBody, ring, this.pct);
-    this.title = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), style: "gold", tone: { size: OB.titleSize, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true, layer: glow });
+    this.title = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), ...uiLook.role.heading, tone: { size: uiLook.role.heading.size }, anchor: 0, letters: true, hot: true, layer: glow });
     const wc = pic("sw_case", OP.watch.size);
     this.watchBtn = pic("sw_btn", OB.btnSize);
     this.watchBtn.position.set(0, -H.offer.btnY);

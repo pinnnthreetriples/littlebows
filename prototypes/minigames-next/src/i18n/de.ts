@@ -21,8 +21,6 @@ const de: Messages = {
   "home.superPrize": "SUPERPREIS",
   "home.superPrize.short": "SUPERPREIS",
   "home.fullAccess": "VOLLZUGANG",
-  "home.saved": "gesammelt {a} von {b}\u00A0★",
-  "home.toDraw": "noch {n}\u00A0★ bis zur Ziehung",
   "home.savedOnly": "gesammelt {n}\u00A0★",
   "home.left": "noch {n}\u00A0★",
   "wheel.spin": "DREHEN",

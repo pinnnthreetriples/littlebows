@@ -21,8 +21,6 @@ const en: Messages = {
   "home.superPrize": "SUPER PRIZE",
   "home.superPrize.short": "SUPER PRIZE",
   "home.fullAccess": "FULL ACCESS",
-  "home.saved": "saved {a} of {b}\u00A0★",
-  "home.toDraw": "{n}\u00A0★ to the draw",
   "home.savedOnly": "saved {n}\u00A0★",
   "home.left": "{n}\u00A0★ left",
   "wheel.spin": "SPIN",

@@ -76,6 +76,14 @@ export const uiLook = {
     /** below this alpha a glowing twin is hidden */
     minHot: 0.01,
   },
+  /** ONE look for one role on every screen (owner 2026-12-16: «написано везде по разному нет единого стиля»).
+   *  heading: the name of a panel, a plate or a tile: gold display capitals with the outline, at every size (smaller only
+   *  where it does not fit). caption: the word under a number or a bar: plain white capitals; a star in it is the drawn one,
+   *  `star` px, `gap` after the word */
+  role: {
+    heading: { style: "gold", size: 16, dressed: true },
+    caption: { type: "small", color: "white", shadow: "ink5", star: 13, gap: 2, starDy: 1 },
+  },
   lampButton: {
     /** named kinds of the button besides the green one (and `violet`): `turbo` is the wheel's turbo button, red
      *  lacquer glass, cream-and-gold word on its own canvas (its words are big and show only around a spin: in the

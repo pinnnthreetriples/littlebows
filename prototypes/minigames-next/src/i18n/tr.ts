@@ -21,8 +21,6 @@ const tr: Messages = {
   "home.superPrize": "SÜPER ÖDÜL",
   "home.superPrize.short": "SÜPER ÖDÜL",
   "home.fullAccess": "TAM ERİŞİM",
-  "home.saved": "{a}/{b}\u00A0★ biriktirildi",
-  "home.toDraw": "çekilişe {n}\u00A0★ kaldı",
   "home.savedOnly": "{n}\u00A0★ biriktirildi",
   "home.left": "{n}\u00A0★ kaldı",
   "wheel.spin": "ÇEVİR",

@@ -21,8 +21,6 @@ const fr: Messages = {
   "home.superPrize": "SUPER LOT",
   "home.superPrize.short": "SUPER LOT",
   "home.fullAccess": "ACCÈS TOTAL",
-  "home.saved": "{a} sur {b}\u00A0★ cumulés",
-  "home.toDraw": "{n}\u00A0★ avant le tirage",
   "home.savedOnly": "{n}\u00A0★ cumulés",
   "home.left": "reste {n}\u00A0★",
   "wheel.spin": "TOURNER",

@@ -21,8 +21,6 @@ const nl: Messages = {
   "home.superPrize": "SUPERPRIJS",
   "home.superPrize.short": "SUPERPRIJS",
   "home.fullAccess": "VOLLEDIGE TOEGANG",
-  "home.saved": "{a} van {b}\u00A0★ gespaard",
-  "home.toDraw": "{n}\u00A0★ tot de trekking",
   "home.savedOnly": "{n}\u00A0★ gespaard",
   "home.left": "nog {n}\u00A0★",
   "wheel.spin": "DRAAI",

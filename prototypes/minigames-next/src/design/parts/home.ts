@@ -46,7 +46,7 @@ export const homeLook = {
    *  `size` while it fits, else `minSize`, in `color`; `dx` takes its first letter's bearing to the title's edge. */
   offerPlate: {
     textX: 58, titleY: 19, subY: 38, textGap: 5,
-    sub: { size: 13, minSize: 12, color: "violet2", dx: 0 },
+    sub: { size: 13, minSize: 12, color: "violet1", dx: 0 },
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
     pill: { h: 24, gap: 5, padL: 20, padR: 7, padBare: 7, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 12 },
@@ -148,6 +148,9 @@ export const homeLook = {
     bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, chipGap: 6, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26,
+    /** on a tile lower than `lowH` the «СКОРО» capsule stands this far inside the picture's corner (with the usual inset it
+     *  covered the dots of «Ё») */
+    lowH: 90, soonLow: 1, nameLow: 3,
     /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
      *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock) */
     chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinLand: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
@@ -173,8 +176,7 @@ export const homeLook = {
   /** the discount bar: size, its pictures, the little animations */
   offerBar: {
     w: 358, h: 60, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30,
-    /** the title's size */
-    titleSize: 15, btnSize: 12, handAnchorY: 0.86,
+    btnSize: 12, handAnchorY: 0.86,
     tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
     hopFrac: 0.12, pressScale: 0.98,
   },
@@ -235,7 +237,7 @@ export const homeLook = {
   },
   /** a game card: size, the name, the badge (free / clock), the bob and sway */
   gameCard: {
-    w: 173, h: 122, r: 20, nameSize: 15, pressScale: 0.97, bobPhase: 2.2,
+    w: 173, h: 122, r: 20, pressScale: 0.97, bobPhase: 2.2,
     /** «Кости» and «Сапёр» are not in the new game yet (owner 2026-12-15): the picture dimmed by a tint, the name
      *  fainter, a «СКОРО» capsule `inset` inside the picture's top right corner, as wide as its word (at least minW) */
     soon: { tint: "dim5", nameAlpha: 0.75, h: 26, minW: 64, padX: 10, size: 12, sw: 2.5, depth: 1.5, inset: 6 },
@@ -263,22 +265,19 @@ export const homeLook = {
     /** the page's drag and wheel: px before a touch is a drag, how fast the glide fades, where it stops (px/s), the velocity sample window (s) */
     scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
     /** the section: gap above the first card, between cards, below the last, the card's height and frame, the widest column */
-    layout: { top: 4, gap: 14, bottom: 26, cardH: 134, border: 16, maxW: 398 },
+    layout: { top: 12, gap: 12, bottom: 26, cardH: 134, border: 16, maxW: 398 },
     /** the totals the old home used: the super prize, full access, and the demo's drawn numbers */
     totals: { super: 200, full: 900, demoSuper: 20, demoFull: 240 },
     /** the header row and the bar row */
     head: { h: 38, gap: 8, icon: { w: 46, h: 44, dx: -2, dy: -1 }, valueGap: 3, starPic: 20, starS: 2.4 },
-    /** baked-text tone for a size: sw = max(swMin, size * swK + swAdd), depth = max(depthMin, round(size * depthK)) */
-    tone: { swK: 0.1, swAdd: 1.4, swMin: 2.2, depthK: 0.1, depthMin: 1.5 },
-    sizes: { superTitle: 16, fullTitle: 14, value: 15, saved: 13, left: 13 },
     bar: {
       h: 30, border: 15, fill: 22, fillInset: 4, fillExtra: 8, minFill: 22, startFrac: { super: 0.1, full: 0.267 },
       tick: { w: 2, h: 8, alpha: 0.35, color: "gold3", inset: 21, counts: { super: 9, full: 8 } },
       mark: { w: 30, period: 1.6, deg: 8, lo: 0.94, hi: 1.12 },
       stripes: { h: 22, period: 29.8, len: 28, dirX: 0.94, dirY: 0.342, inset: 2, r: 9, alpha: 0.34, stops: [[0, 0], [0.4286, 0], [0.5714, 1], [0.7143, 0], [1, 0]], repeats: [-2, -1, 0, 1, 2], flowS: 1.2 },
     },
-    /** footer line: text size, tracking, colour, shadow, row height */
-    foot: { mark: "§", h: 18, size: 12, track: 0.2, family: "text", color: "gold3", shadow: "violet16", gap: 4 },
+    /** the row of captions under the bar: its height */
+    foot: { h: 18 },
     /** the super prize's icon (heap, coin, star, crown, glint) */
     sup: {
       heap: { x: 1, w: 44, period: 2.2, sx: 1.05, sy: 0.95 },

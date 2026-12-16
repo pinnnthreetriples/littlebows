@@ -21,8 +21,6 @@ const uk: Messages = {
   "home.superPrize": "СУПЕРПРИЗ",
   "home.superPrize.short": "СУПЕРПРИЗ",
   "home.fullAccess": "ПОВНИЙ ДОСТУП",
-  "home.saved": "накопичено {a} з\u00A0{b}\u00A0★",
-  "home.toDraw": "до\u00A0розіграшу {n}\u00A0★",
   "home.savedOnly": "накопичено {n}\u00A0★",
   "home.left": "залишилось {n}\u00A0★",
   "wheel.spin": "КРУТИТИ",

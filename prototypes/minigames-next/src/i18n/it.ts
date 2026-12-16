@@ -21,8 +21,6 @@ const it: Messages = {
   "home.superPrize": "SUPERPREMIO",
   "home.superPrize.short": "PREMIO",
   "home.fullAccess": "ACCESSO TOTALE",
-  "home.saved": "accumulati {a} su {b}\u00A0★",
-  "home.toDraw": "{n}\u00A0★ all'estrazione",
   "home.savedOnly": "accumulati {n}\u00A0★",
   "home.left": "restano {n}\u00A0★",
   "wheel.spin": "GIRA",
