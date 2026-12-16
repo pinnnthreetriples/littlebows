@@ -1,5 +1,5 @@
 // «ПОПЫТКИ» (old shell/v3.html #shop + buy.js + home/sheets.css): a ribbon, the note, three packs of tickets with their
-// prices, the big green «N ЗВЁЗД» lamp button and the «CRYPTOBOT · $x» capsule. What is bought and how it is paid is the
+// prices, the big green «N ЗВЁЗД» lamp button and the «WITH CRYPTO» capsule (no sum: the Mini App shows stars only). What is bought and how it is paid is the
 // first sheets' logic: POST /api/tries/buy, a Telegram invoice (stars), CryptoBot out of sight.
 import gsap from "gsap";
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
@@ -16,7 +16,7 @@ import { pic, pressable } from "../../ui/pixi/kit";
 import { DEMO } from "../../services/api";
 import { Sheet } from "./base";
 import { pay, refuse, tk } from "./flows";
-import { check, lamp, note, text } from "./parts";
+import { check, note, taggedLamp, text, type TaggedLamp } from "./parts";
 
 const K = sheetsLook, SH = K.shop, P = SH.pack, B = K.layout.border;
 type Pack = { count: number; stars: number; cents: number };
@@ -100,7 +100,6 @@ class PackCard extends Container {
   }
 }
 
-const usd = (c: number): string => (c / 100).toFixed(2).replace(/\.00$/, "");
 
 export async function openShop(): Promise<void> {
   const list: Pack[] = packs();
@@ -130,9 +129,8 @@ export async function openShop(): Promise<void> {
   y += rows * P.h + (rows - 1) * SH.gap + s.gap;
 
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
-  let cta: ReturnType<typeof lamp> | null = null;
+  let cta: TaggedLamp | null = null;
   let cap: Container | null = null;
-  let capWord: ReturnType<typeof text> | null = null;
   let running = false;
   const run = async (method: "stars" | "cryptobot"): Promise<void> => {
     if (running) return;
@@ -172,19 +170,19 @@ export async function openShop(): Promise<void> {
 
   const slot = y;
   if (wantStars) {
-    cta = lamp(tk("sheets.starsBtn", { stars: num(list[pick].stars) }), SH.cta.w, { size: SH.cta.size, fit: SH.cta.fit, onTap: () => void run("stars") });
+    cta = taggedLamp(tk("sheets.starsBtn"), SH.cta.w, { size: SH.cta.size, fit: SH.cta.fit, tag: num(list[pick].stars), star: true, onTap: () => void run("stars") });
     const top = y + SH.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);
-    y = top + cta.h + SH.cta.bottom + s.gap;
+    y = top + cta.h + SH.cta.bottom + K.tag.hang + s.gap;
   }
   if (wantCrypto) {
     const C = SH.crypto;
     cap = new Container({ label: "payCrypto" });
     const frame = capsule(C.w, C.h);
-    capWord = text(tk("sheets.cryptoCap", { usd: usd(list[pick].cents) }), "btnViolet", C.size, { fit: C.fit });
-    capWord.position.set(C.w / 2, C.h / 2);
-    cap.addChild(frame, capWord);
+    const word = text(tk("sheets.cryptoCap"), "btnViolet", C.size, { fit: C.fit });
+    word.position.set(C.w / 2, C.h / 2);
+    cap.addChild(frame, word);
     cap.pivot.set(C.w / 2, C.h / 2);
     cap.position.set(cx, y + C.h / 2);
     pressable(cap, () => void run("cryptobot"), { scale: C.press, hit: { x: 0, y: 0, w: C.w, h: C.h } });
@@ -203,8 +201,7 @@ export async function openShop(): Promise<void> {
   function choose(i: number): void {
     pick = i;
     cards.forEach((c, j) => c.choose(j === i, true));
-    if (cta) cta.word.text = tk("sheets.starsBtn", { stars: num(list[i].stars) });
-    if (capWord) capWord.text = tk("sheets.cryptoCap", { usd: usd(list[i].cents) });
+    if (cta) cta.tag.set(num(list[i].stars));
   }
   cards.forEach((c, j) => c.choose(j === pick, false));
   s.tick((t) => {

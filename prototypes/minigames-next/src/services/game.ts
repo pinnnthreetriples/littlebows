@@ -1,7 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin } from "./api";
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
@@ -36,11 +36,20 @@ export const methods = () => state?.tries.methods ?? ["stars"];
 /** The discount the player's next purchase of videos gets, as the server chose it (game_discount_offer.offer_json): its
  * percent, its end on this page's clock (performance.now() in seconds) and what it is for (`scope`, "video": the regular
  * videos; null when the server did not say). One source for the home's plate and the «ЛИЧНАЯ СКИДКА» sheet. */
-export interface Offer { pct: number; end: number; scope: string | null }
+export interface Offer { pct: number; end: number; scope: string | null; unit: number | null }
+/** The price of one video in stars, as the server states it in the won offer's counts (`was` is "<stars>⭐" for `count`
+ * videos); null when it says none (dollars, no counts, no bot name). */
+const unitOf = (o: ServerOffer): number | null => {
+  for (const x of o.options ?? []) {
+    const m = /^(\d+)\s*⭐/u.exec(x.was);
+    if (m && x.count > 0 && Number(m[1]) > 0) return Number(m[1]) / x.count;
+  }
+  return null;
+};
 let offer: Offer | null = null;
 const clock = (): number => performance.now() / 1000;
 const offerOf = (o: ServerOffer | null | undefined): Offer | null =>
-  o && o.percent > 0 && o.left > 0 ? { pct: o.percent, end: clock() + o.left, scope: o.scope ?? null } : null;
+  o && o.percent > 0 && o.left > 0 ? { pct: o.percent, end: clock() + o.left, scope: o.scope ?? null, unit: unitOf(o) } : null;
 /** The discount while it lasts (null: none, or its time ran out). */
 export const getOffer = (): Offer | null => (offer && offer.end > clock() ? { ...offer } : null);
 /** Seconds the discount has left (0: none). */
@@ -53,10 +62,12 @@ const better = (a: Offer | null, b: Offer): Offer => (!a || b.pct > a.pct || (b.
 /** the demo's discount: ?disc=25 (any percent), ?disc=0 for none, ?disct=5 seconds left; without the flags 50 % with
  * 23:59:41 left; a discount won on the demo's wheel lasts DEMO_HOURS */
 const DEMO_OFFER = { pct: 50, left: 86381 };
+/** the demo's price of a video in stars (the server's default `video_price_stars`) */
+const DEMO_VIDEO_STARS = 80;
 const DEMO_HOURS = 24;
 function demoOffer(): Offer | null {
   const pct = Number(dev("disc") ?? DEMO_OFFER.pct);
-  return pct > 0 ? { pct, end: clock() + Number(dev("disct") ?? DEMO_OFFER.left), scope: "video" } : null;
+  return pct > 0 ? { pct, end: clock() + Number(dev("disct") ?? DEMO_OFFER.left), scope: "video", unit: DEMO_VIDEO_STARS } : null;
 }
 const DEMO_PACKS = [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }];
 function demoSectors(): Sector[] {
@@ -136,6 +147,14 @@ export function isNewcomer(demoAsNew = false): boolean {
   if (DEMO) return demoAsNew && !past.played;
   return past.historyEmpty && !past.played && wallet.keys === 0 && wallet.won === 0;
 }
+/** The demo's winners feed: the same shape the server sends, so the ticker takes both the same way. */
+const DEMO_FEED: ServerWin[] = [
+  { who: "Д***", kind: "videos", n: 3 }, { who: "Л***", kind: "discount", n: 50 }, { who: "М***", kind: "videos", n: 2 }, { who: "А***", kind: "tries", n: 3 },
+  { who: "", kind: "keys", n: 1 }, { who: "И***", kind: "videos", n: 10 }, { who: "О***", kind: "stars", n: 20 },
+];
+/** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (an older
+ * server, the new game off for the player) — the ticker is then not shown. */
+export const winsFeed = (): ServerWin[] => (DEMO ? DEMO_FEED : state?.wins_feed ?? []);
 
 /** The player's first name in the bot (the server's), if it said one. */
 export const playerName = (): string | undefined => state?.name || undefined;
@@ -333,7 +352,7 @@ export function applyWin(r: SpinResult): void {
   else if (r.prize.kind === "ticket") wallet.tries += r.prize.n;
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
   if (r.play?.offer) offer = offerOf(r.play.offer);
-  else if (!r.play && r.prize.kind === "discount") offer = better(getOffer(), { pct: r.prize.n, end: clock() + DEMO_HOURS * 3600, scope: "video" });
+  else if (!r.play && r.prize.kind === "discount") offer = better(getOffer(), { pct: r.prize.n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: DEMO_VIDEO_STARS });
   emit();
   if (r.play && !r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
 }

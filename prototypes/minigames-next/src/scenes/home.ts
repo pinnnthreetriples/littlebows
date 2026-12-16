@@ -1,13 +1,12 @@
 // THE HOME and THE WHEEL GAME are one scene with two modes: the wheel on the home screen is the same wheel that flies
 // in and spins, so entering the game is a camera move, never a page or a scene load (old shell/game.js openWheel).
-//   home: top bar, winners ticker, the hero (halo, wheel, ribbon, ticket), the discount bar, the two game cards.
+//   home: top bar, winners ticker, the hero (halo, wheel, ticket), the discount bar, the two game cards.
 //   game: burst glow and rays behind the wheel, the wheel at its game place, the КРУТИТЬ dome, the wallet capsules.
 import gsap from "gsap";
 import { Container, Graphics, RenderLayer, Sprite, Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { activeScene, back, pushOverlay, popOverlay } from "../core/nav";
-import { app, layers } from "../core/app";
-import { handOver, Passage } from "../fx/passage";
+import { app } from "../core/app";
 import { onFrame } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
@@ -15,7 +14,7 @@ import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { acquire, fetchAhead, preload, release, tex, upload } from "../core/assets";
-import { enterRoom } from "../fx/portal";
+import { enterBlue, enterRoom } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -28,36 +27,38 @@ import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
 import { label, legibleScale, pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { blit } from "../ui/pixi/painter";
-import { Ribbon } from "../ui/pixi/ribbon";
 import { ValueChip, rowRight } from "../ui/pixi/chip";
-import { measure, Sticker } from "../ui/pixi/sticker";
-import { shine } from "../ui/pixi/letters";
+import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chestsOf, getOffer, getSectors, getWallet, last, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, type Offer } from "../services/game";
+import { applyWin, chestsOf, getOffer, getSectors, getWallet, last, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
+import type { ServerWin } from "../services/api";
+import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev, wording } from "../services/api";
 import { reloadOnce } from "../services/reload";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
-import { Grab, SwipeHint, TapHint } from "../games/wheel/play";
+import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
+import { FingerTrail } from "../games/wheel/rimTrail";
 import { backArrow } from "../ui/pixi/back";
 import { SpinDome } from "../games/wheel/dome";
 import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
-import { settleBack, type Spin } from "../games/wheel/spin";
+import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
-import { openAlmost, openNoKey, openOffer, openRoomLure, openShop, openTopup } from "../screens/sheets";
+import { openAlmost, openNoKey, openRoomLure, openShop, openTopup } from "../screens/sheets";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
-import { openChest } from "../games/chest/scene";
+import { openChest, type ChestEnd } from "../games/chest/scene";
 import { openTrio } from "../games/chest/trio";
-import { doorFoot, HomeDoor } from "./room";
+import { doorFoot, HomeDoor } from "./homeDoor";
 import { MoreCards } from "./homeMore";
+import { OfferPlate } from "./offerPlate";
 import { toast } from "../ui/dom/toast";
 import { Intro } from "../ui/intro/intro";
 import { box, ring, type Spot } from "../ui/intro/lit";
@@ -69,6 +70,10 @@ type Mode = "home" | "game";
 // A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked once per size
 // (instead of a mask and a translucent band on top every frame).
 const cardCache = new Map<string, ReturnType<typeof atlasPiece>>();
+/** The picture of a feed line's prize (videos: by how many, as in the lists). */
+const FEED_ART: Record<ServerWin["kind"], ArtName> = { videos: "ic_video", tries: "ic_ticket", discount: "ic_discount", stars: "rb_star", keys: "nt_key" };
+const feedArt = (w: ServerWin): ArtName => (w.kind === "videos" ? iconOf(prizeOf({ videos: w.n })) : FEED_ART[w.kind]);
+
 function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<typeof atlasPiece> {
   const key = `${art}:${Math.round(w)}x${Math.round(h)}`;
   let t = cardCache.get(key);
@@ -163,11 +168,10 @@ class Home implements Scene {
   private under = { v: 1 };
   private top = new Container({ label: "top" });
   private tick = new Container({ label: "ticker" });
-  private offer = new Container({ label: "offer" });
+  private offer!: OfferPlate;
   private games = new Container({ label: "games" });
   private hero = new Container({ label: "hero" });
   private heroHalo = new Sprite();
-  private ribbon!: Ribbon;
   private badge = new Container({ label: "ticketBadge" });
   private badgeText!: Sticker;
   private heroTap = new Container({ label: "heroTap" });
@@ -188,6 +192,8 @@ class Home implements Scene {
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   private grab!: Grab;
   private swipeHint = new SwipeHint();
+  /** the light on the rim under the player's finger (rimTrail.ts) */
+  private finger!: FingerTrail;
   private tapHint = new TapHint();
   private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
@@ -201,7 +207,6 @@ class Home implements Scene {
   private starsNum!: ValueChip;
   private triesNum!: ValueChip;
   private topW = 0;
-  private offerTime!: Sticker;
   private mode: Mode = "home";
   private q = { k: 0 }; // 0 home … 1 game placement
   private stops: (() => void)[] = [];
@@ -213,6 +218,10 @@ class Home implements Scene {
   /** the names fade softly into the band's ends (owner 2026-12-15: they were cut off there) */
   private tickMask = new Sprite();
   private tickW = 0;
+  /** the ticker's lines (every copy of the feed's cycle) and their widths */
+  private tickItems: { e: Container; w: number }[] = [];
+  /** the feed had enough lines to show the ticker (else it is not built, nor drawn) */
+  private tickOn = false;
   /** the ticker band's width (the capsule's own bounds include its glow) */
   private tickBand: number = H.tickerBar.bandFallback;
   /** the ticker band's distance from the screen's sides */
@@ -220,11 +229,25 @@ class Home implements Scene {
   private built = false;
   private L!: Layout;
   private homePlace = { x: 0, y: 0, s: 1 };
+  /** what the backdrop was last told (it is told only when it changes) */
+  private bdCam = -1;
+  private bdScroll = -1;
+  /** the wheel settling in height as the camera comes in (px of the stage) */
+  private land = { v: 0 };
+  /** the wallet's and the arrow's places in the layout (the camera's lunge moves them away from these) */
+  private hudAt = { x: 0, y: 0 };
+  private backAt = { x: 0, y: 0 };
+  /** the spins the server was asked for (the checks) */
+  private asked = 0;
+  private lunging = false;
+  private spread = 0;
+  private placeSpread(): void {
+    const CL = H.camera.lunge, sp = this.spread;
+    this.hud.position.set(this.hudAt.x + CL.spread.hud[0] * sp, this.hudAt.y + CL.spread.hud[1] * sp);
+    this.gameBack.position.set(this.backAt.x + CL.spread.back[0] * sp * (this.L.rtl ? -1 : 1), this.backAt.y + CL.spread.back[1] * sp);
+  }
   private stageFit = { x: 0, y: 0, s: 1 };
   private busy = false;
-  /** the discount the plate shows (null: no plate); its percent and what it is for as the plate was built for them */
-  private shown: { pct: number; scope: string | null } | null = null;
-  private offerShine: gsap.core.Animation | null = null;
   private lastSec = 0;
   /** the secret room's door: on the home from the start (locked until the first key) */
   private door: HomeDoor | null = null;
@@ -280,7 +303,8 @@ class Home implements Scene {
     this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
     this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
     wireTurbo(this.turbo, this.wheel);
-    this.wheel.root.addChild(this.swipeHint);
+    this.finger = new FingerTrail(this.wheel.rb);
+    this.wheel.root.addChild(this.swipeHint, this.finger.view);
     // the pad under the game UI takes a finger on the wheel (the dome and the wallet sit above it)
     this.grabPad.eventMode = "static";
     this.gameUI.addChildAt(this.grabPad, 0);
@@ -293,6 +317,7 @@ class Home implements Scene {
       onTouch: () => {
         this.swipeHint.seen(performance.now() / 1000);
       },
+      trail: this.finger,
     });
     // a press on the wheel springs it (a lighter spring when the finger does not take it: spinning, busy)
     this.grabPad.on("pointerdown", (e) => {
@@ -426,30 +451,35 @@ class Home implements Scene {
   }
 
   // ------------------------------------------------------------------ winners ticker
+  /** The ticker shows the server's feed of the latest wins (`winsFeed`): fewer than `minItems` lines, or none, and there is no
+   *  ticker at all (the layout gives its place to the hero); nothing in it is made up outside the demo. */
   private buildTicker(): void {
-    const cap = capsule(H.tickerBar.w, H.tickerBar.h);
+    const T = H.tickerBar;
+    const feed = winsFeed().filter((w) => w.n > 0 && w.kind in FEED_ART).slice(0, T.maxItems);
+    if (feed.length < T.minItems) return;
+    this.tickOn = true;
+    const cap = capsule(T.w, T.h);
     cap.label = "cap";
-    const WINS: [string, Parameters<typeof prizeOf>[0]][] = [
-      ["Дима", { videos: 3 }], ["Лера", { discount: H.tickerBar.demoDiscount }], ["Макс", { videos: 2 }], ["Аня", { tries: 3 }], ["Ира", { videos: 10 }], ["Олег", { videos: 1 }],
-    ];
-    let x = 0;
-    for (let rep = 0; rep < 2; rep++)
-      for (const [who, p] of WINS) {
-        const pr = prizeOf(p);
+    // one cycle of the feed; copies follow it until a band of the widest column is covered at any moment of the run
+    const cycle = (x0: number, into: Container): number => {
+      let x = x0;
+      for (const w of feed) {
         const e = new Container();
-        const ic = pic(iconOf(pr), H.tickerBar.iconPic, 0, 0.5);
+        const ic = pic(feedArt(w), T.iconPic, 0, 0.5);
         ic.height = H.ticker.iconH;
         ic.scale.x = ic.scale.y;
-        const a = label(`${who} —`, "small", "violet1", { shadow: "ink5" });
-        const b = label(this.prizeWords(pr), "small", "gold6", { shadow: "ink5" });
-        a.x = ic.width + H.tickerBar.nameGap;
-        b.x = a.x + a.width + H.tickerBar.prizeGap;
-        e.addChild(ic, a, b);
+        const a = label(tr(`feed.${w.kind}`, { who: w.who || tr("feed.player"), n: w.n }), "small", T.textColor, { shadow: "ink5" });
+        a.x = ic.width + T.nameGap;
+        e.addChild(ic, a);
         e.x = x;
-        x += b.x + b.width + H.tickerBar.itemGap;
-        this.tickRun.addChild(e);
+        x += a.x + a.width + T.itemGap;
+        this.tickItems.push({ e, w: a.x + a.width });
+        into.addChild(e);
       }
-    this.tickW = x / 2;
+      return x - x0;
+    };
+    this.tickW = cycle(0, this.tickRun);
+    for (let k = 1; k <= Math.ceil(H.comp.colMax / this.tickW); k++) cycle(k * this.tickW, this.tickRun);
     const lamps: Sprite[] = [];
     for (const side of [0, 1]) {
       const off = pic("bulb_off", H.tickerBar.lampSize);
@@ -464,19 +494,23 @@ class Home implements Scene {
     this.homeAnims.push({ el: this.tick, fn: (t) => {
       const w = this.tickBand;
       const run = this.tickRun;
-      run.x = H.ticker.runX - ((t / time.turn1) * this.tickW) % this.tickW;
-      // the band's mask fades the run into its ends. A piece (icon, name, prize) reaching the screen's edge, past the
-      // band and so under the mask's clear end, also fades itself out before it would be drawn off the screen.
-      const lo = -this.tickX, hi = w + this.tickX, G = H.tickerBar.fade.guard;
-      for (const e of run.children)
+      run.x = H.ticker.runX - (t * T.speed) % this.tickW;
+      // the band's mask fades the run into its ends. A piece (icon, text) reaching the screen's edge, past the band and so
+      // under the mask's clear end, also fades itself out before it would be drawn off the screen.
+      const lo = -this.tickX, hi = w + this.tickX, G = T.fade.guard;
+      for (const { e, w: ew } of this.tickItems) {
+        const ex = run.x + e.x;
+        e.visible = ex < hi + G && ex + ew > lo - G;
+        if (!e.visible) continue;
         for (const p of e.children) {
           // the piece's real left edge (texts are centred on their x); measured once, the texts never change
           const q = p as Container & { lx?: number };
           q.lx ??= q.getLocalBounds().x * q.scale.x;
-          const l = run.x + e.x + p.x + q.lx, r = l + q.width;
+          const l = ex + p.x + q.lx, r = l + q.width;
           p.alpha = Math.min(smooth(lo, lo + G, l), smooth(hi, hi - G, r));
           p.visible = p.alpha > 0;
         }
+      }
       const ph = (tt: number) => 0.5 + 0.5 * Math.cos((tt / H.tickerBar.lampPeriod) * Math.PI * 2);
       lamps[1].alpha = ph(t);
       lamps[3].alpha = ph(t + H.tickerBar.lampPhase);
@@ -486,25 +520,12 @@ class Home implements Scene {
     this.sheens.push(sh);
   }
 
-  private prizeWords(p: ReturnType<typeof prizeOf>): string {
-    switch (p.kind) {
-      case "video": return tr("prize.videos", { n: p.n });
-      case "ticket": return tr("prize.tries", { n: p.n });
-      case "discount": return tr("prize.discount", { n: p.n });
-      case "stars": return tr("prize.stars", { n: p.n });
-      default: return tr("prize.empty");
-    }
-  }
-
-  // ------------------------------------------------------------------ hero: halo, ribbon, ticket badge
+  // ------------------------------------------------------------------ hero: halo, ticket badge
   private buildHero(): void {
     this.heroHalo.texture = haloTex();
     this.heroHalo.anchor.set(0.5);
     this.heroHalo.blendMode = "add";
     this.hero.addChild(this.heroHalo);
-    this.ribbon = new Ribbon(tr("home.wheel"), "legend");
-    this.hero.addChild(this.ribbon);
-    this.loops.push(shine(this.ribbon.title, { ...H.shine.ribbon }));
     // the free-try ticket stuck on the rim
     const body = pic("tk_body", H.badge.bodyW);
     this.badgeBody = body;
@@ -554,7 +575,6 @@ class Home implements Scene {
   /** the ticket's picture (the tutorial lights it, not the sheen band around it) */
   private badgeBody!: Sprite;
   private heroK = 1;
-  private offerW = 0;
   private badgeTag = new Container({ label: "badgeTag" });
   private badgeTagBg = jelly(H.badge.tag.minW, H.badge.tag.h, "green");
   private badgeTagText!: Sticker;
@@ -573,47 +593,9 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ offer bar
   private buildOffer(): void {
-    const cap = capsule(H.offerBar.w, H.offerBar.h);
-    cap.label = "cap";
-    const tag = new Container({ label: "tag" });
-    const tagBody = pic("pt_tag", H.offerBar.tagSize, 0.5, H.offerBar.tagAnchorY);
-    const ringP = pic("pt_ring", H.offerBar.ringSize);
-    ringP.position.set(0, -2);
-    const pct = pic("pt_pct", H.offerBar.pctSize);
-    pct.position.set(0, H.offerBar.pctY);
-    tag.addChild(tagBody, ringP, pct);
-    // the player's own discount (services/game.ts getOffer): the percent and the clock are set by syncOffer
-    const l1 = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), style: "gold", tone: { size: H.offerBar.titleSize, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true, layer: this.uiGlow });
-    // split into letters as the title is, so both lines start at the same ink edge
-    const l2 = new Sticker({ text: tr("home.offerSub").toUpperCase(), style: "name", tone: { ...H.offerBar.sub }, anchor: 0, letters: true });
-    // the line of what it is for goes on in a second line when one would squeeze it (layoutAll splits it)
-    const l2b = new Sticker({ text: " ", style: "name", tone: { ...H.offerBar.sub }, anchor: 0, letters: true });
-    l2b.visible = false;
-    const OP = H.offerPlate;
-    const pill = new Graphics();
-    const watch = new Container({ label: "watch" });
-    const wc = pic("sw_case", OP.watch.size);
-    const wb = pic("sw_btn", H.offerBar.btnSize);
-    wb.position.set(0, -H.offer.btnY);
-    const wh = pic("sw_hand", 4, 0.5, H.offerBar.handAnchorY);
-    wh.position.set(0, 2);
-    watch.addChild(wb, wc, wh);
-    this.offerTime = new Sticker({ text: hms(0), style: "gold", tone: { ...OP.time } });
-    const chev = new Container({ label: "chev" });
-    chev.addChild(pic("bt_next", OP.chev.size));
-    this.offer.addChild(cap, tag, l1, l2, l2b, pill, this.offerTime, watch, chev);
-    this.homeAnims.push({ el: this.offer, fn: (t) => {
-      tag.rotation = ((H.offerBar.tagDeg * Math.PI) / 180) * Math.sin((t / H.offerBar.tagPeriod) * Math.PI * 2);
-      pct.scale.set((H.offerBar.pctSize / pct.texture.width) * (H.offerBar.pctBase + H.offerBar.pctAmp * Math.sin((t / H.offerBar.pctPeriod) * Math.PI * 2)));
-      wh.rotation = (Math.floor((t % 1) * H.offerBar.handSteps) / H.offerBar.handSteps) * Math.PI * 2;
-      wb.y = H.offer.btnY + ((t % 1) < H.offerBar.hopFrac ? H.offer.btnHop : 0);
-      chev.pivot.x = -OP.chev.nudge * Math.sin((t / OP.chev.period) * Math.PI * 2);
-    } });
-    const sh = new Sheen(H.offerBar.w, H.offerBar.h, H.sheens.offerPeriod, H.sheens.offerDelay, H.sheens.offerAlpha);
-    cap.addChild(sh);
-    this.sheens.push(sh);
-    pressable(this.offer, () => void openOffer(), { scale: H.offerBar.pressScale });
-    (this.offer as Container & { parts?: unknown }).parts = { tag, l1, l2, l2b, watch, chev, pill };
+    this.offer = new OfferPlate(this.uiGlow);
+    this.homeAnims.push({ el: this.offer, fn: (t) => this.offer.anim(t) });
+    this.sheens.push(this.offer.sheen);
     this.syncOffer();
   }
 
@@ -622,21 +604,9 @@ class Home implements Scene {
    * plate, and the home closes up the place it took. */
   private syncOffer(): void {
     const o: Offer | null = getOffer();
-    const op = (this.offer as Container & { parts: { l1: Sticker } }).parts;
-    const was = this.shown;
-    this.shown = o && { pct: o.pct, scope: o.scope };
-    this.offer.visible = !!o;
-    if (o) {
-      this.offerTime.text = hms(offerLeft(o));
-      if (o.pct !== was?.pct) {
-        op.l1.text = tr("home.offerTitle", { pct: o.pct });
-        // the letters' glint runs over the new letters
-        this.offerShine?.kill();
-        this.offerShine = shine(op.l1, { ...H.shine.offer });
-      }
-    }
     // the plate came or went, or its words changed: the home lays itself out again (in the game it does so on the way back)
-    if (this.L && (!!o !== !!was || o?.pct !== was?.pct || o?.scope !== was?.scope) && this.mode === "home" && !this.busy) this.layoutAll(this.L);
+    const changed = this.offer.set(o, hms(o ? offerLeft(o) : 0));
+    if (this.L && changed && this.mode === "home" && !this.busy) this.layoutAll(this.L);
   }
 
   // ------------------------------------------------------------------ game cards
@@ -726,7 +696,7 @@ class Home implements Scene {
     this.placeChips();
     // ticker
     let y = top + H.starsChip.h + H.comp.gap;
-    this.tick.visible = !compact && !land;
+    this.tick.visible = this.tickOn && !compact && !land;
     if (this.tick.visible) {
       this.tick.position.set(Math.round(x0), Math.round(y));
       const cap = this.tick.children[0] as ReturnType<typeof capsule>;
@@ -746,7 +716,7 @@ class Home implements Scene {
     }
     // bottom: games and offer (landscape: the right column, offer on top, cards filling the rest); no discount, no plate:
     // the cards take its place
-    const plate = !!this.shown;
+    const plate = this.offer.has;
     const plateRoom = plate ? H.offerBar.h + H.comp.gap : 0;
     const gw = (sideW - H.comp.cardGap) / 2;
     const gh = land ? Math.max(H.comp.landCardMin, Math.min(H.comp.landCardMax, bottom - (y + plateRoom))) : Math.max(Hh < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin, Math.min(H.comp.cardMax, Hh * H.comp.cardShare));
@@ -774,55 +744,9 @@ class Home implements Scene {
       p.nm.position.set(gw / 2, gh - H.comp.nameLift);
       p.soon.position.set(gw - H.card.inset - p.soon.width - H.gameCard.soon.inset, H.card.inset + H.gameCard.soon.inset);
     });
-    const ow = sideW;
-    this.offerW = ow;
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));
-    const op = (this.offer as Container & { parts: { tag: Container; l1: Sticker; l2: Sticker; l2b: Sticker; watch: Container; chev: Container; pill: Graphics } }).parts;
-    (this.offer.children[0] as ReturnType<typeof capsule>).resize(ow, H.offerBar.h);
-    const OP = H.offerPlate, mid = H.comp.offerMidY, P = OP.pill;
-    op.tag.position.set(H.layout.offer.tag.x, H.layout.offer.tag.y);
-    // right to left: the arrow button, the clock's pill, the stopwatch over its left end, then the words get the rest
-    op.chev.visible = ow >= H.comp.chevMinW;
-    op.chev.position.set(ow - OP.chev.inset, mid);
-    const pw = ow < H.comp.offerNarrowW ? P.wNarrow : P.w;
-    const pr = op.chev.visible ? ow - OP.chev.inset - OP.chev.size / 2 - P.gap : ow - P.edge;
-    op.watch.visible = ow >= H.comp.watchMinW;
-    const padL = op.watch.visible ? P.padL : P.padBare;
-    this.offerTime.setFit(pw - padL - P.padR);
-    this.offerTime.x = Math.round(pr - pw + padL + (pw - padL - P.padR) / 2);
-    op.watch.x = pr - pw + OP.watch.over;
-    const textRoom = (op.watch.visible ? op.watch.x - OP.watch.size / 2 : pr - pw) - OP.textGap - OP.textX;
-    op.l1.setFit(textRoom);
-    // the line of what it is for, only for the regular videos (owner 2026-12-15: «НА ОДНУ ПОКУПКУ ОБЫЧНЫХ ВИДЕО»): one
-    // line while it fits without squeezing under `sub2.squeeze`, else two. The first sits beside the clock, the second
-    // below it and as wide as the plate's words go: the split nearest the middle where both fit unsqueezed (letters
-    // never under legible.px), else the middle one. Without the line the title stands in the plate's middle.
-    const sub = tr("home.offerSub").toUpperCase();
-    const has = this.shown?.scope === "video";
-    op.l2.text = sub;
-    op.l2.setFit(textRoom);
-    const cuts = [...sub].map((ch, i) => (ch === " " ? i : -1)).filter((i) => i > 0);
-    const two = has && op.l2.squeeze < OP.sub2.squeeze && cuts.length > 0;
-    if (two) {
-      const S2 = H.offerBar.sub, wide = pr - OP.textGap - OP.textX;
-      const fits = (at: number) => measure(sub.slice(0, at), S2.size, S2.track) <= textRoom && measure(sub.slice(at + 1), S2.size, S2.track) <= wide;
-      const byMiddle = [...cuts].sort((a, b) => Math.abs(a - sub.length / 2) - Math.abs(b - sub.length / 2));
-      const at = byMiddle.find(fits) ?? byMiddle[0];
-      op.l2.text = sub.slice(0, at);
-      op.l2b.text = sub.slice(at + 1);
-      op.l2.setFit(textRoom);
-      op.l2b.setFit(wide);
-    }
-    op.l2.visible = has;
-    op.l2b.visible = two;
-    // the clock goes up to the title's row when the second line runs under it
-    const cy = two ? OP.sub2.clockY : mid;
-    op.pill.clear().roundRect(pr - pw, cy - P.h / 2, pw, P.h, P.h / 2).fill({ color: palette[P.fill], alpha: P.alpha }).stroke({ color: palette[P.stroke], width: P.strokeW });
-    this.offerTime.y = op.watch.y = cy;
-    op.l1.position.set(OP.textX, !has ? mid : two ? OP.sub2.l1Y : OP.l1Y);
-    op.l2.position.set(OP.textX, two ? OP.sub2.l2Y : OP.l2Y);
-    op.l2b.position.set(OP.textX, OP.sub2.l3Y);
+    this.offer.layout(sideW);
     // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window
     // less 34 px)
     const appBottom = (land ? bottom : gy + gh) + H.comp.bottomInset;
@@ -836,16 +760,11 @@ class Home implements Scene {
     this.heroK = k;
     const comp = (px: number, py: number) => ({ x: cx + (px - H.comp.refMidX) * k, y: compTop + py * k });
     const wc = comp(H.comp.wheelX, H.comp.wheelY);
-    // measured on the old home at 390×844: its rim spans 355 px (x 17..372) — 0.434 of the wheel units here
+    // the rim spans the hero box's whole width (386 px at k = 1: 0.4327 of the wheel units)
     this.homePlace = { x: wc.x, y: wc.y, s: HOME_K * k };
     const hc = comp(H.comp.haloX, H.comp.refH * H.comp.haloY);
     this.heroHalo.position.set(hc.x, hc.y);
     this.heroHalo.width = this.heroHalo.height = H.layout.haloRef * H.layout.haloK * k;
-    // the ribbon's cloth starts 14 px below its own origin (room for the waves)
-    // letters never under legible.px on the screen: on small heroes the ribbon and the ticket grow past their share
-    const rk = legibleScale(H.comp.ribbonK * k, this.ribbon.title.style.size);
-    this.ribbon.position.set(cx - (H.comp.ribbonW * rk) / 2, comp(0, -10).y - H.comp.ribbonDrop * rk);
-    this.ribbon.scale.set(rk);
     const dp = comp(H.comp.doorX, H.comp.doorY);
     this.doorAt = { x: dp.x, y: dp.y, k: legibleScale(k, H.comp.doorSize) };
     this.placeDoor();
@@ -867,10 +786,11 @@ class Home implements Scene {
     this.vig.position.set(W / 2, Hh * H.comp.vigY);
     this.vig.width = W * H.comp.vigW;
     this.vig.height = Hh * H.comp.vigH;
-    this.hud.position.set(W - l.margin - H.comp.hudInset, l.safe.top + 10);
+    this.hudAt = { x: W - l.margin - H.comp.hudInset, y: l.safe.top + 10 };
     this.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
     const BK = playLook.back;
-    this.gameBack.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, l.safe.top + BK.top + BK.edge);
+    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: l.safe.top + BK.top + BK.edge };
+    this.placeSpread();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
     this.tapHint.position.set(this.stageFit.x + playLook.tap.x * s, this.stageFit.y + playLook.tap.y * s);
     this.tapHint.scale.set(s);
@@ -886,7 +806,7 @@ class Home implements Scene {
     return legibleScale(k, this.badgeTagText.style.size * H.hop.stX);
   }
 
-  /** The first screen under the ticker (portrait): the hero (ribbon, wheel, the ticket and the door at its foot), the
+  /** The first screen under the ticker (portrait): the hero (wheel, the ticket and the door at its foot), the
    * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least a grid step under the hero's foot
    * (and no plate: the cards come up to its place). Else the gaps give way first (the room over the wheel, the gap
    * between the plate and the cards, the peek of the section below the cards), then the wheel gets smaller, down to
@@ -900,11 +820,18 @@ class Home implements Scene {
     const gy0 = bottom - gh, oy0 = gy0 - C.cardGap - H.offerBar.h;
     const hh = Math.max(C.heroMin, oy0 - C.gap - top);
     const k0 = Math.min(kw, hh / C.refH);
-    const ct0 = top + (hh - C.refH * k0) * C.topShare;
+    // the crown stands `heroGap` under the ticker (owner 2026-12-15: an empty strip was left there); the height that frees
+    // goes to the gaps under the hero, which come out equal
+    const ct0 = top + Math.min(C.heroGap, hh - C.refH * k0);
     // the stack under a hero of scale k at compTop, with the gaps t of the way to their least (0: as drawn)
     const place = (k: number, ct: number, t: number) => {
       // pushed down, the plate stands on whole pixels (it is drawn rounded anyway); as drawn, everything stays put
-      const free = ct + this.foot(k) + grid.step;
+      const foot = ct + this.foot(k), free = foot + grid.step;
+      // as drawn with a plate and room to spare: the gaps hero → plate and plate → cards are the same
+      const even = Math.round(foot + (gy0 - foot - H.offerBar.h) / 2);
+      if (plate && t === 0 && even >= free && gy0 - even - H.offerBar.h >= C.cardGap) {
+        return { k, compTop: ct, oy: even, gy: gy0, fits: true };
+      }
       const oy = free > oy0 ? Math.ceil(free) : oy0;
       const gy = plate ? gy0 + (oy - oy0) + lerp(C.cardGap, Math.max(T.cardGap, grid.step), t) - C.cardGap : Math.max(oy0, free + bob);
       return { k, compTop: ct, oy, gy, fits: gy + gh <= bottom + t * C.bottomExtra };
@@ -983,7 +910,7 @@ class Home implements Scene {
     // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken), the tag keeps the count
     const none = !w.free && nx === "none";
     this.badgeText.text = none ? tr("win.buy") : tr("wheel.spin");
-    const tag = w.free ? tr("home.free") : w.tries > 0 ? tr("home.triesBadge", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesBadge", { n: 0 });
+    const tag = w.free ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
     if (this.badgeTagText.text !== tag) {
       this.badgeTagText.text = tag;
       this.layoutTag();
@@ -995,7 +922,8 @@ class Home implements Scene {
     const t = now / 1000;
     this.bd.update(t);
     const S = this.wheel.S;
-    const q = this.q.k;
+    // the camera's move in draws back first (k < 0 for a moment): the wheel's place follows it, everything else stays in 0..1
+    const qm = this.q.k, q = Math.max(0, qm);
     // wheel placement: home ⇄ game camera
     const z = Math.max(0, S.z);
     const gs = this.stageFit.s;
@@ -1008,32 +936,46 @@ class Home implements Scene {
     this.stepScroll(dt);
     this.page.y = -this.scroll.y;
     // the wheel lives in the scrolling page: home place in the page's own space, game place on the screen
-    this.wheel.root.position.set(lerp(hp.x, gx, q) + shX, lerp(hp.y, camY - this.page.y, q) + shY);
-    this.wheel.root.scale.set(lerp(hp.s, camK, q) * tense);
+    this.wheel.root.position.set(lerp(hp.x, gx, qm) + shX, lerp(hp.y, camY - this.page.y, qm) + shY + this.land.v * gs);
+    this.wheel.root.scale.set(lerp(hp.s, camK, qm) * tense);
+    // the backdrop's layers move against the wheel: they grow with the camera (the spin's lunge too) and follow the scroll
+    const CL = H.camera.lunge, cam = CL.parallax.game * q + CL.parallax.spin * clamp01(z);
+    if (cam !== this.bdCam) this.bd.setCamera((this.bdCam = cam));
+    if (this.scroll.y !== this.bdScroll) this.bd.setScroll((this.bdScroll = this.scroll.y));
     this.wheel.update(dt, t);
     // home life
     this.heroHalo.alpha = 1 - H.life2.haloDip * (0.5 - 0.5 * Math.cos((t / H.life2.haloPeriod) * Math.PI * 2));
     this.heroHalo.scale.set((this.heroHalo.texture.width ? this.heroHalo.width / this.heroHalo.texture.width : H.life.haloFallback) * 1);
-    this.ribbon.update(t);
     if (this.door) {
       this.door.alpha = 1 - q;
       this.door.visible = q < H.life2.doorVisible && !this.door.away;
       if (this.door.visible) this.door.update(t);
     }
-    this.ribbon.rotation = ((H.life2.ribbonDeg * Math.PI) / 180) * Math.sin((t / 4) * Math.PI * 2);
     if (this.ui.visible) for (const a of this.homeAnims) a.fn(t);
     if (this.ui.visible) this.more.update(t, -this.page.y, -this.page.y + this.L.height);
     if (this.ui.visible) for (const s of this.sheens) s.tick(now);
     // game life
     // under an open win window the dark cover hides these anyway: switching them off keeps the full-screen layers in budget
     this.burst.alpha = q * this.under.v;
+    // the throw's flash: the light behind the wheel swells and its rays brighten, the screen's edges darken
+    const lg = S.lunge;
+    if (lg > 0 || this.lunging) {
+      this.lunging = lg > 0;
+      const size = H.layout.burstSize * gs * (1 + lg * CL.burst.scale);
+      this.burstGlow.width = this.burstGlow.height = size;
+      this.burstRays.forEach((r, i) => (r.width = r.height = size, (r.alpha = (i ? H.life2.ray2Alpha : H.life2.ray1Alpha) * (1 + lg * CL.burst.rays))));
+    }
+    // the wallet and the arrow step away from the centre as the camera comes in, and come back with it
+    const sp = clamp01(z);
+    if (sp !== this.spread) {
+      this.spread = sp;
+      this.placeSpread();
+    }
     this.burst.visible = this.burst.alpha > H.life2.minAlpha;
-    this.bd.rays.alpha = H.life.raysAlpha * this.under.v;
-    this.bd.rays.visible = this.under.v > H.life2.minAlpha;
     this.burst.y = this.stageFit.y + (H.comp.burstY + (1 - clamp01(z)) * H.comp.burstDrop) * gs;
     this.burstRays[0].rotation = (t / H.life2.rays1S) * Math.PI * 2;
     this.burstRays[1].rotation = H.life.ray2Phase - (t / H.life2.rays2S) * Math.PI * 2;
-    this.vig.alpha = S.tense * H.life2.vigTense;
+    this.vig.alpha = Math.min(1, S.tense * H.life2.vigTense + S.lunge * CL.vig);
     if (this.gameUI.visible) for (const f of this.gameAnims) f(t);
     this.turboTop.visible = this.gameUI.visible;
     this.turboTop.alpha = this.gameUI.alpha;
@@ -1046,9 +988,16 @@ class Home implements Scene {
     this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
     this.turbo.update(S, t, dt, this.L.width, this.L.height);
     this.gameBack.renderable = !this.turbo.plaqueUp;
-    const waiting = this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.win && !this.chestOpen && !this.grab.held && z < playLook.swipe.zMax;
+    // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
+    const covered = this.chestOpen || !!this.win || overlayOpen(["wheelGame"]);
+    const waiting = !covered && this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.grab.held && z < playLook.swipe.zMax;
+    if (covered) {
+      this.swipeHint.hold(t);
+      this.tapHint.hold();
+    }
     this.swipeHint.update(t, waiting);
-    this.tapHint.update(t, S.z);
+    if (!covered) this.tapHint.update(t, S.z);
+    this.finger.update(now);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
@@ -1056,9 +1005,9 @@ class Home implements Scene {
     const sec = Math.floor(t);
     if (sec !== this.lastSec) {
       this.lastSec = sec;
-      if (this.ui.visible && this.shown) {
+      if (this.ui.visible && this.offer.has) {
         const o = getOffer();
-        if (o) this.offerTime.text = hms(offerLeft(o));
+        if (o) this.offer.setClock(hms(offerLeft(o)));
         else this.syncOffer();
       }
     }
@@ -1098,7 +1047,8 @@ class Home implements Scene {
     // the checks open the last video prize's chest again (memory over several chests in a row)
     probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
     probeHook("homeRects", () => this.rects());
-    this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null));
+    probeHook("spinShow", () => this.spinShow());
+    this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null), () => probeHook("spinShow", null));
     back(); // back on the home from the profile or the room
   }
 
@@ -1106,7 +1056,7 @@ class Home implements Scene {
    * — the discount plate (null without a discount), the ticket (its notched outline) and its tag (a capsule), the door's
    * frame and its key plate (null before the room is found), the wheel's rim (the square round it), the game cards' frames
    * and the demo's badges on them — and the hero's scale `k`. */
-  private rects(): Record<string, { x: number; y: number; w: number; h: number } | number | null> {
+  private rects(): Record<string, { x: number; y: number; w: number; h: number } | Record<string, unknown> | number | null> {
     type P = { x: number; y: number };
     const box = (ps: P[], pad = 0) => {
       const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
@@ -1121,7 +1071,7 @@ class Home implements Scene {
     const ends = tag.ends.map((p) => this.badgeInner.toGlobal(p));
     const rx = tag.r * Math.hypot(wt.a, wt.c), ry = tag.r * Math.hypot(wt.b, wt.d);
     return {
-      plate: this.offer.visible ? { x: this.offer.x, y: this.offer.y + this.page.y, w: this.offerW, h: H.offerBar.h } : null,
+      plate: this.offer.visible ? { x: this.offer.x, y: this.offer.y + this.page.y, w: this.offer.w, h: H.offerBar.h } : null,
       ticket: box(this.bodyOutline().map((p) => this.badgeInner.toGlobal(p))),
       tag: box(ends.flatMap((p) => [{ x: p.x - rx, y: p.y - ry }, { x: p.x + rx, y: p.y + ry }])),
       door: d && r(d.door),
@@ -1131,7 +1081,22 @@ class Home implements Scene {
         const b = (c as Container & { p: { fr: Container } }).p.fr.getBounds();
         return [{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y + b.height }];
       })),
+      pointer: { x: this.wheel.root.x - H.comp.pointerUp * this.heroK / 2, y: this.wheel.root.y + this.page.y - (RO * HOME_K + H.comp.pointerUp) * this.heroK, w: H.comp.pointerUp * this.heroK, h: H.comp.pointerUp * this.heroK },
+      plateParts: this.offer.visible ? this.offer.parts() : null,
+      ticker: this.tick.visible ? r(this.tick.getBounds()) : null,
+      top: r(this.top.getBounds()),
       k: this.heroK,
+    };
+  }
+
+  /** The checks (tests/e2e/spin-show.spec.ts): the camera of the spin, the turbo's bar, the hints, the finger's trail, the
+   *  spins asked of the server. `trailHead`: the angle of the trail's head (rad) and its place on the wheel's centre. */
+  private spinShow(): Record<string, unknown> {
+    const st = this.turbo.state, sh = this.swipeHint, th = this.tapHint;
+    return {
+      camSettled: camera.settled, z: this.wheel.S.z, meterVisible: st.visible, meterAlive: !st.spent, asked: this.asked,
+      hands: [sh, th].some((h) => h.visible && h.alpha > playLook.swipe.shown),
+      trail: this.finger.view.visible, trailHead: this.finger.head, wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
     };
   }
 
@@ -1165,6 +1130,8 @@ class Home implements Scene {
     this.chestOpen = true;
     this.lastDeck = p;
     const known = roomKnown();
+    let entered = false;
+    let end: ChestEnd | null = null;
     setTeleScene("chest");
     const L = this.L;
     const shade = new Sprite(Texture.WHITE);
@@ -1182,35 +1149,35 @@ class Home implements Scene {
       let leave!: () => void;
       const left = new Promise<void>((r) => (leave = r));
       pushOverlay("modal", "deck", () => leave());
-      // a newbie's scenario video comes as three closed chests (games/chest/trio.ts), else the deck's chest
+      // a newbie's scenario video comes as three closed chests (games/chest/trio.ts; it takes itself down), else the deck's chest
       const size = { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, trio = chestsOf(last(), p);
-      const r = trio ? await openTrio(host, trio, size, left) : await openChest(host, p, size, left, known);
+      end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left, known);
+      const r = end.result;
       this.deckRetried = false;
       // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
-      // (old deck-end.js → room/reveal.js); later the room opens once the chest is gone
-      if (r?.room && !known && r.from) {
+      // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
+      // the chest, with no door (owner 2026-12-15). Either way the room is taken by the same blue, under it.
+      if (r?.room) {
         await acquire("room", "home", undefined, true);
-        // resolves when the passage of light covers the screen: the chest goes away under it, the room swaps in
-        await firstKey(L.width, L.height, r.from);
+        void ready("room", { portal: true });
+        // the first key's scene takes the chest down first; the blue lets the summary stand under it, and takes it down once it covers the screen
+        const way = !known && r.from ? await (end.dispose(), firstKey(L.width, L.height, r.from)) : await enterBlue(L, r.from ?? { x: L.width / 2, y: L.height / 2 }, () => end?.dispose());
+        try {
+          await go("room", { portal: true }, way);
+          entered = true;
+        } finally {
+          way.cancel();
+        }
       }
-      // later times: the same passage of light grows over the chest until it is everything (as through the door), the
-      // chest goes under it and the room takes it over (owner 2026-12-14: no flash of the wheel in between)
-      else if (r?.room) {
-        await acquire("room", "home", undefined, true);
-        const passage = new Passage(L.width, L.height, false);
-        layers.flight.addChild(passage);
-        await passage.enter();
-        handOver(passage, L.width, L.height);
-      }
-      if (r?.room) queueMicrotask(() => void go("room"));
     } finally {
       popOverlay("deck");
+      end?.dispose();
       host.destroy({ children: true, context: true });
       shade.destroy();
       release("chest", "chest");
       release("win", "chest");
       this.chestOpen = false;
-      setTeleScene(this.mode === "game" ? "wheel" : "home");
+      if (!entered) setTeleScene(this.mode === "game" ? "wheel" : "home");
     }
   }
 
@@ -1224,7 +1191,6 @@ class Home implements Scene {
     tl.from(tries, { x: tries.x + E.tries.slide, alpha: 0, duration: time.long2, ease: ease.pop }, E.tries.at);
     tl.from(this.tick, { alpha: 0, duration: time.long2, ease: ease.pop }, E.ticker.at);
     tl.from(this.wheelHolder, { alpha: 0, duration: time.xlong2, ease: ease.pop }, E.wheel.at);
-    tl.from(this.ribbon, { alpha: 0, duration: time.long3, ease: ease.pop }, E.ribbon.at);
     tl.from(this.badge.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, E.badge.at);
     tl.from(this.offer, { y: this.offer.y + E.offer.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.offer.at);
     this.games.children.forEach((c, i) => tl.from(c, { y: c.y + E.cards.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.cards.at + i * E.cards.step));
@@ -1315,12 +1281,19 @@ class Home implements Scene {
     const tl = gsap.timeline();
     const S = this.wheel.S;
     const G = H.toGame;
-    tl.to(this.q, { k: 1, duration: time.xlong3, ease: ease.outStrong }, G.camIn.at);
+    // the camera draws back a little (the wheel squashes), arrives fast, and the wheel settles with a spring in height
+    const C = G.cam;
+    tl.to(this.q, { k: C.prep.k, duration: C.prep.duration, ease: C.prep.ease }, G.camIn.at);
+    tl.to(S, { punch: C.prep.punch, duration: C.prep.duration, ease: C.prep.ease }, G.camIn.at);
+    tl.to(this.q, { k: 1, ...C.arrive }, G.camIn.at + C.prep.duration);
+    tl.to(S, { punch: 0, ...C.arrive }, G.camIn.at + C.prep.duration);
+    tl.fromTo(this.land, { v: C.land.from }, { v: 0, duration: C.land.duration, ease: C.land.ease, immediateRender: false }, G.camIn.at + C.prep.duration + C.arrive.duration * C.land.at);
+    tl.to(S, { lunge: C.accent.to, duration: C.accent.in, ease: ease.out }, G.camIn.at + C.accent.at + C.prep.duration);
+    tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, G.camIn.at + C.accent.at + C.prep.duration + C.accent.in);
     tl.to(S, { theta: S.theta + Math.PI * 2, duration: time.loop1, ease: ease.outStrong }, G.spin.at);
     if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 1, ...P_ST.rise }, P_ST.riseAt);
     tl.to(this.badge, { alpha: 0, duration: time.long1, ease: ease.windup }, 0);
     tl.to(this.badge, { rotation: G.badgeTurn, duration: time.long1, ease: ease.windup }, 0);
-    tl.to(this.ribbon, { y: this.ribbon.y - G.ribbonLift, alpha: 0, duration: time.long1, ease: ease.windup }, G.ribbonAt);
     tl.to(this.heroHalo, { alpha: 0, duration: time.long1 }, 0);
     tl.to(this.top, { y: this.top.y - G.topLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.topAt);
     tl.to(this.tick, { y: this.tick.y - G.tickLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.tickAt);
@@ -1366,7 +1339,7 @@ class Home implements Scene {
     tl.to(this.heroHalo, { alpha: 1, duration: time.long2 }, B.haloAt);
     const L = this.L;
     tl.call(() => this.layoutAll(L), [], 0);
-    for (const c of [this.ribbon, this.top, this.tick, this.offer, ...this.games.children] as Container[]) {
+    for (const c of [this.top, this.tick, this.offer, ...this.games.children] as Container[]) {
       const y = c.y;
       c.y = y;
       tl.to(c, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.backAt);
@@ -1387,6 +1360,7 @@ class Home implements Scene {
     this.busy = true;
     try {
       // the result first (server or demo); nothing moves before it is decided
+      this.asked++;
       const r = await askSpin();
       // whoever has spun does not need the tutorial
       markIntroDone();
@@ -1599,7 +1573,13 @@ class Home implements Scene {
     this.busy = true;
     try {
       void ready("room", { portal: true });
-      await go("room", { portal: true }, await enterRoom(d, this.L.width, this.L.height));
+      const way = await enterRoom(d, this.L);
+      try {
+        await go("room", { portal: true }, way);
+      } finally {
+        // the room failed to build, or the navigation refused: the door goes back to its place, nothing is left hanging
+        way.cancel();
+      }
     } finally {
       this.busy = false;
     }
@@ -1615,9 +1595,9 @@ class Home implements Scene {
     this.layoutStop?.();
     this.loops.forEach((l) => l.kill());
     this.intro?.dispose();
-    this.offerShine?.kill();
     this.dome.dispose();
     this.swipeHint.dispose();
+    this.finger.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();

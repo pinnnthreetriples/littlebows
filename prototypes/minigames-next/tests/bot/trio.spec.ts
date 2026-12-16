@@ -53,9 +53,9 @@ test("«open all» refused for too few stars: the top-up sheet, no retry by itse
 // the scenario's offer comes with the choice (webapp/api_room.py post_chest): on the way back the home shows its plate
 // at once, though the state (mocked without an offer) is not asked again
 const NEWBIE = { percent: 50, left: 86_400, scope: "video", pack: { count: 5, stars: 250, cents: 500 }, videos_url: "" };
-// the plate's lines as offer.spec reads them (its second line may wrap)
+// the plate as #202 draws it: the title and its line (the line may come in pieces: joined)
 const plate = async (page: Page) => {
-  const all = (await texts(page)).filter((t) => /СКИДКА|НА ОДНУ|ПОКУПК|ОБЫЧНЫХ ВИДЕО/.test(t.text) && !t.off).map((t) => t.text);
+  const all = (await texts(page)).filter((t) => /СКИДКА|покупк/.test(t.text) && !t.off).map((t) => t.text);
   return all.length > 1 ? [all[0], all.slice(1).join(" ")] : all;
 };
 for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], ["sell", "ПРОДАТЬ"]] as const)
@@ -83,5 +83,5 @@ for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], [
     }
     await expect.poll(depth).toBe(1);
     await home(page);
-    expect(await plate(page)).toEqual(["СКИДКА -50%", "НА ОДНУ ПОКУПКУ ОБЫЧНЫХ ВИДЕО"]);
+    expect(await plate(page)).toEqual(["СКИДКА −50%", "на покупку видео"]);
   });

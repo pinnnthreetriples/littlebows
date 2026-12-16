@@ -13,14 +13,6 @@ export const roomLook = {
     /** the game's life behind and over the wheel, as the main wheel's (homeLook: its sizes, turns, shake and tension
      *  shade); only the light's tone is the night's: the glow and two ray fans in this colour */
     burst: { ray: "blue2" },
-    /** the title over the wheel's crown on the design system's ribbon, blue for the night (`rare`; owner 2026-12-14: as the
-     *  home wheel's «КОЛЕСО УДАЧИ», never bare words): the words' centre on the stage, never higher than this far under the
-     *  top row (the wallet and the arrow); the ribbon at `ribbon.k` of the stage scale (1, as in the win window: its long words are 16 px), its 362 box
-     *  centred, the words `ribbonMid` down the box */
-    bottom: {
-      titleY: 62, titleMin: 64, titleK: 1.05, ribbon: { tone: "rare", w: 362, k: 1, mid: 52 },
-    },
-
     /** the sapphire in the hub is the button (owner 2026-12-15: «где самоцветы? вернуть»): a tap within `tap` stage px of
      *  the centre (never under `tapMin` px on the screen: an 88 px target) spins, a finger that moved more than `slop`
      *  px is no tap; while the wheel waits the stone swells `pulse` every `period` s */
@@ -31,19 +23,13 @@ export const roomLook = {
     /** the turbo lamp's place (old #spin at stage 195, 620) and the TURBO word's (the spin itself: playLook.round) */
     meterY: 620, turboY: 588,
     /** the night sky (nb_bg, with its podium) covers the screen */
-    sky: { anchorY: 0.3, y: 0.3, cover: 1.05 },
+    /** the sky grows by `zoom` of its size with the camera's lunge (the parallax: the wheel grows much more) */
+    sky: { anchorY: 0.3, y: 0.3, cover: 1.05, zoom: 0.06 },
     /** three clouds over the floor, low enough to leave the podium and the carpet in sight (docs/ROOM-NIGHT.md §1.5а) */
     clouds: { widths: [260, 300, 340], alpha: 0.8, at: [[0.5, 30], [0.15, 0], [0.88, -10]], swing: 12, period: 6 },
     /** the wallet (keys, stars) at the top right */
     hud: { w: 92, h: 36, keyIcon: 38, starIcon: 28, iconX: 24, numL: 44, cy: 18, num: { size: 15, sw: 3, depth: 2 }, chipGap: 8, gap: 100, right: 92, top: 4 },
     top: 10,
-    /** the passage of light the player arrives in, and the room coming in under it */
-    portal: {
-      // the passage itself: design/parts/passage.ts
-      uiIn: { duration: time.long1, delay: 0.9 },
-      wheelIn: { from: 0.2, duration: time.xlong3, delay: 0.15, ease: ease.pop },
-      sparks: { y: 0.45, n: 24, k: 1.6 },
-    },
     /** the window over the wheel: the wheel dims under it and comes back, the UI steps aside while the wheel turns */
     spin: {
       wheelDim: { alpha: 0.3, duration: time.long3, delay: time.medium1 }, wheelBack: { alpha: 1, duration: time.long1 }, ui: { duration: time.medium3 },

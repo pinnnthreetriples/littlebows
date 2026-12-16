@@ -1,7 +1,8 @@
 // ONE SPIN, played the same wherever there is a wheel: the game on the home and the secret room (owner 2026-12-14:
-// "точно такое же, как основное колесо, просто визуал другой"). The lamp says «УДАЧИ!» while the wheel launches, taps
-// pump the turbo through its stages to its salute (the sun of rays behind the wheel, the screen's edges, the wheel
-// springing at the hit and as it cools), the landed prize glows and pops while the others dim; a miss stays quiet and
+// "точно такое же, как основное колесо, просто визуал другой"). The camera lunges in and springs to rest, and only
+// then the turbo's bar rises (it says «УДАЧИ!» again while the wheel settles); taps pump the turbo through its stages
+// to its salute (the bar bursts, the sun of rays behind the wheel, the screen's edges, the wheel springing at the hit
+// and as it cools), the landed prize glows and pops while the others dim; a miss stays quiet and
 // its box stays in its cell (its window drops a box of its own). The scene only says where things are on its screen.
 import gsap from "gsap";
 import type { Container } from "pixi.js";
@@ -36,10 +37,14 @@ export function wireTurbo(turbo: TurboFx, wheel: WheelView): void {
 
 /** Starts the spin to `index` (the prize is decided already): `flick` is the speed of a throw that started it. */
 export function startSpin(wheel: WheelView, turbo: TurboFx, tapHint: TapHint, fx: Emitter, front: Emitter, st: RoundStage, index: number, flick: number): Spin {
-  let fired = false;
+  let fired = false, cruising = false, settled = false;
   const F = R.fx;
-  // the lamp under the wheel says «УДАЧИ!» while it launches (old spin.js)
-  turbo.luck();
+  // the turbo's pictures go up now, but the bar itself rises only once the camera has come in AND the cruise has begun
+  // (owner 2026-12-15: «появление снизу кнопки турбо должно быть после приближения к колесу»): the later of the two
+  const bar = (): void => {
+    if (cruising && settled) turbo.show(true);
+  };
+  turbo.luck(false);
   tapHint.start(performance.now() / 1000);
   return runSpin(wheel.S, wheel.g.n, index, {
     onSecond: () => {
@@ -47,9 +52,16 @@ export function startSpin(wheel: WheelView, turbo: TurboFx, tapHint: TapHint, fx
       sparks(fx, p.x, p.y - F.secondLift * wheel.root.scale.y, F.secondCount, 1);
     },
     onPhase: (ph) => {
-      if (ph === "cruise") turbo.show(true);
+      if (ph === "cruise") {
+        cruising = true;
+        bar();
+      }
       if (ph === "settle" && !fired) turbo.luck();
       tapHint.cruise(ph === "cruise");
+    },
+    onCamera: () => {
+      settled = true;
+      bar();
     },
     onTap: () => tapHint.tapped(performance.now() / 1000),
     onStage: (s) => {

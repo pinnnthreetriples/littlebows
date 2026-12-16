@@ -10,3 +10,4 @@ trash/
 docs/shots/
 docs/parity/old/
 docs/parity/new/
+dist-*/

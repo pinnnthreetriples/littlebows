@@ -1,0 +1,34 @@
+«КОСТИ» tile on the home, 12 frames about 80 ms of game time apart (game clock at 1/40), shot at x3, page 390x844, renderer resolution 2 (old probe)
+geometry reported by the page (CSS px). letterDrawn = where the GPU puts the first letter's top (rounded to a device pixel when the letter has roundPixels)
+  #  t_ms  tileTop    letterIdeal letterDrawn  drawn-tile  roundPixels
+  1     0  673.089   748.869    749.000    75.911   true
+  2    83  672.932   748.712    748.500    75.568   true
+  3   160  672.774   748.554    748.500    75.726   true
+  4   241  672.597   748.377    748.500    75.903   true
+  5   320  672.417   748.197    748.000    75.583   true
+  6   404  672.223   748.003    748.000    75.777   true
+  7   482  672.036   747.816    748.000    75.964   true
+  8   560  671.856   747.636    747.500    75.644   true
+  9   640  671.670   747.450    747.500    75.830   true
+ 10   720  671.496   747.276    747.500    76.004   true
+ 11   800  671.331   747.111    747.000    75.669   true
+ 12   881  671.175   746.955    747.000    75.825   true
+
+from the pixels (centre of mass of the words alone, page CSS px): wordsY and (wordsY - tileTop), wordsX
+  #   wordsY       wordsY-tileTop   wordsX
+  1  770.277    97.187    101.824
+  2  769.766    96.834    101.825
+  3  769.766    96.992    101.825
+  4  769.766    97.169    101.825
+  5  769.276    96.859    101.824
+  6  769.276    97.053    101.824
+  7  769.276    97.240    101.824
+  8  768.766    96.910    101.825
+  9  768.766    97.096    101.825
+ 10  768.766    97.270    101.825
+ 11  768.276    96.945    101.824
+ 12  768.276    97.101    101.824
+
+spread of (words - tile) over the 12 frames: reported 0.436 px, from pixels 0.436 px
+biggest change between neighbouring frames: reported 0.343 px, from pixels 0.353 px
+tile moved 1.914 px in those frames

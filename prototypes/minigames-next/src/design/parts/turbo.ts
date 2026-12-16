@@ -11,7 +11,7 @@ export const turboLook = {
     w: 346,
     /** the word (ЖМИ! / ЕЩЁ! / ДАВАЙ!): old wheel/bar.js, size 34 in a 236 px fit */
     word: { fit: 236, tone: { size: 34, sw: 4.5, depth: 4 } },
-    /** it comes up from this far below (px) */
+    /** it comes up from this far below (px), once the camera has come in (owner 2026-12-15) */
     riseFrom: 150,
     in: { duration: time.long3, ease: ease.pop },
     out: { duration: time.medium3 },
@@ -125,22 +125,15 @@ export const turboLook = {
     almost: { at: 17 / 18, k: 1.055, boltK: 0.88, duration: time.short4 },
     /** the stage change: the word drops in with a bounce, a light runs over the frame */
     stage: { from: -14, duration: 0.18, ease: ease.pop },
-    /** the turbo itself: anticipation (squash before the hit), the hit, then the button is the turbo's clock */
-    fire: {
-      squash: { sx: 1.06, sy: 0.83, y: 5, duration: 0.13, ease: ease.inStrong },
-      hit: { k: 1.08, duration: 0.1, ease: "power4.out" },
-      settle: { duration: 0.35, ease: "back.out(2.1)" },
-      /** in turbo the lamps chase this much faster */
-      lampsK: 2.6,
-      /** the glow and the front at their brightest */
-      glow: 1,
+    /** THE BURST (owner 2026-12-15: «кнопка должна эффектно взорваться, когда доходит до заполнения, текст пропадает, кнопка
+     *  тоже»): the button squashes (the anticipation), swells in two or three frames, and is gone with its word; it does not
+     *  come back till the next spin. The squash and the swell last `spinLook.fire.hitAt` s together: the blast is the hit. */
+    burst: {
+      squash: { sx: 1.08, sy: 0.8, y: 5, duration: 0.1, ease: ease.inStrong },
+      swell: { sx: 1.34, sy: 1.2, y: -2, duration: 0.05, ease: ease.out, flash: 1 },
     },
-    /** the turbo is over: the button pops (the last of the charge flashes out), then sinks away */
-    cool: { pop: { k: 1.1, duration: 0.12, ease: "back.out(2.4)" }, drop: 46, duration: time.long2, ease: ease.in, flash: 0.25 },
     /** the last stage before the turbo: the button beats like a heart (lub-dub; centres and width as shares of the period) */
     heart: { period: 0.62, amp: 0.045, lub: 0.08, dub: 0.3, width: 0.07, dubK: 0.6 },
-    /** the turbo's last share: the glass blinks, faster and faster */
-    ending: { left: 0.28, alpha: 0.5, speed: 26, floor: 0.1 },
     /** an energy orb lands in the charge: the front flares, the button gulps */
     gulp: { k: 1.03, duration: 0.05, back: 0.14, flash: 0 },
   },
@@ -197,8 +190,8 @@ export const turboLook = {
       /** a glow at the burst's heart */
       core: { size: 150, alpha: 0.9, duration: 0.45 },
     },
-    /** the big ТУРБО! on its plaque with wings: in big and tilted, a bounce, a shine, then it flies into the button, and
-     *  only then the button says ТУРБО! (till then it keeps its last word) */
+    /** the big ТУРБО! on its plaque with wings: in big and tilted, a bounce, a shine, then it leaves (the button has
+     *  burst: the word is on the screen once) */
     word: {
       at: 0.2,
       /** over the wheel's crown, this share of the screen's height down: never on the prize under the pointer (owner
@@ -212,8 +205,23 @@ export const turboLook = {
       text: { fit: 168, size: 40, sw: 4.5, depth: 4.5 },
       pop: [{ k: 0.35, rot: -8, alpha: 0 }, { k: 1.16, rot: 0, alpha: 1, duration: 0.085, ease: ease.out }, { k: 0.95, rot: 1.5, duration: 0.08, ease: ease.inOut }, { k: 1, rot: 0, duration: 0.085, ease: ease.out }] as const,
       shineAt: 0.28,
-      /** it flies into the button at this time (from its start), over this long; ends at the button's word size */
-      flyAt: 1.05, fly: { duration: 0.32, ease: ease.inStrong }, flyK: 0.3,
+      /** it leaves at this time (from its start): up a little, a touch bigger, fading */
+      leaveAt: 1.05, leave: { duration: 0.3, ease: ease.in, rise: 28, k: 1.12 },
+    },
+    /** THE BUTTON'S BLAST at its face: a flash (width as a share of the button's, height px), two shock rings [size k, speed
+     *  v], a spray of shards of its glass, stars and glints (counts at full quality; `pool` is the most there are on
+     *  screen, quality scales them), thrown up and out: speed px/s, size px, life s, gravity. The day colours are the
+     *  button's red glass and gold, the night's its sapphire glass, turquoise and lilac. */
+    blast: {
+      flash: { w: 1.7, h: 300, from: 0.35, alpha: 0.9, duration: 0.3, ease: "expo.out", tint: "gold3" },
+      rings: [[5.6, 4.2], [3.8, 3.2]] as const, ringLag: 0.05,
+      shards: { n: 14, v: [300, 760], lift: 220, g: 1100, drag: 1.2, size: [30, 52], life: [0.6, 1], spin: 14 },
+      stars: { n: 9, v: [220, 620], lift: 200, g: 500, drag: 1.6, size: [22, 40], life: [0.5, 0.9], spin: 6, tint: "gold5" },
+      glints: { n: 11, v: [160, 520], lift: 120, g: 160, drag: 2.2, size: [24, 46], life: [0.4, 0.8], spin: 3, tint: "cream1" },
+      pool: 34,
+      /** where a piece starts: this share of the button's width across, this many px up or down; its direction is turned by up to this many rad */
+      spread: { w: 0.8, y: 30, angle: 0.9 },
+      night: { flash: "night1", star: "teal1", glint: "lilac1" },
     },
     /** while the turbo runs: glints fly off the rim along its turn (the big stars over the middle of the screen are gone:
      *  owner 2026-12-15, the prizes and their numbers stay in sight) */

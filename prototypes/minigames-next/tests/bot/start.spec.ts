@@ -4,11 +4,11 @@
 import { test, expect } from "@playwright/test";
 import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
 
-const NET_CHECK = /Проверьте интернет/;
+const NET_CHECK = /Проверь интернет/;
 // the screens' texts (the contract's "Deviations", item 2)
 const EMPTY = "Сейчас нечего выиграть";
 const OFF = "Игра сейчас недоступна";
-const AUTH = "Откройте игры из бота";
+const AUTH = "Открой игру из бота";
 
 test("normal start: ready after the home is drawn, only our server asked, no errors, nothing refused by the CSP", async ({ page }) => {
   const errs = errors(page);
@@ -131,7 +131,7 @@ test("a slow start (the pictures take long): Telegram's ready() after ~3 s, «З
   await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "ready"), { timeout: 5_000 }).toBe(true);
   expect(Date.now() - t0, "ready() well before the pictures arrive").toBeLessThan(5_500);
   const wait = page.locator(".dm-wait");
-  await expect(wait).toContainText("Загрузка…");
+  await expect(wait).toContainText("ЗАГРУЗКА…");
   await expect(wait).not.toContainText("#");
   await home(page);
   await expect(wait).toHaveCount(0);

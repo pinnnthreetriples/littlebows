@@ -57,9 +57,15 @@ const add = (s: Sprite, w: number, h = w): Sprite => {
   return s;
 };
 
+/** What the chest ends with: the summary's result (null when the player went Back) and `dispose`, which takes the chest down
+ *  (its tweens, its pictures). It has run already unless the player chose «В КОМНАТУ»: the summary then stays on the screen
+ *  under the blue that carries him on, and the caller disposes once that blue covers the screen (owner 2026-12-15: the
+ *  summary vanished at once and the blue grew over an empty background). */
+export interface ChestEnd { result: SummaryResult | null; dispose(): void }
+
 /** `leave`: resolves when the player goes Back: the chest closes at once (choices made so far stay stored, the server
  *  still holds the deck, it opens again later); the result is then null. */
-export async function openChest(host: Container, prize: Prize, size: { w: number; h: number }, leave: Promise<void> = new Promise(() => {}), found = true): Promise<SummaryResult | null> {
+export async function openChest(host: Container, prize: Prize, size: { w: number; h: number }, leave: Promise<void> = new Promise(() => {}), found = true): Promise<ChestEnd> {
   const W = size.w, H = size.h, cx = W / 2, X = cx, Y = H / 2, chestSize = Math.min(L.chestMax, H * L.chestFrac);
   const ctx = gsap.context(() => undefined);
   const run = <T,>(fn: () => T): T => {
@@ -375,13 +381,19 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const dealt = await Promise.race([deck.finished.then(() => true), left]);
   const result = dealt ? await Promise.race([summary(env, deck, (fn) => void tickers.push(fn)), left]) : null;
 
-  // ---- clean up ----
-  off();
-  tl.kill();
-  ctx.kill();
-  killDeep(host, gsap);
-  gsap.killTweensOf([cam, shake]);
-  host.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
-  rayTex.destroy(true);
-  return result;
+  // ---- clean up (the way into the room waits: its summary stays on the screen under the blue) ----
+  let gone = false;
+  const dispose = (): void => {
+    if (gone) return;
+    gone = true;
+    off();
+    tl.kill();
+    ctx.kill();
+    killDeep(host, gsap);
+    gsap.killTweensOf([cam, shake]);
+    host.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
+    rayTex.destroy(true);
+  };
+  if (!result?.room) dispose();
+  return { result, dispose };
 }

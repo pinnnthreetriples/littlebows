@@ -1,47 +1,43 @@
 // THE SECRET ROOM: the night wheel (its own pictures, wheelLook.night; docs/ROOM-NIGHT.md) on its stand under the
-// night sky with the podium, clouds drifting over the floor, the «СЕКРЕТНАЯ КОМНАТА» title over the crown (owner
-// 2026-12-14). It is the game's wheel in the night's rim, hub, pointer and stand, and it plays exactly as the game does
+// night sky with the podium and clouds drifting over the floor (no title ribbon: the wheel has its room; owner
+// 2026-12-15). It is the game's wheel in the night's rim, hub, pointer and stand, and it plays exactly as the game does
 // (games/wheel/round.ts): tap the sapphire in its centre (a hand shows it), press «КРУТИТЬ» under it or grab the rim and
 // throw it; the lamp says «УДАЧИ!», then ЖМИ! → ЕЩЁ! →
-// ДАВАЙ! while taps pump the turbo to its salute. One key = one spin; the prize is stars. It is reached through the door on the home (HomeDoor below): the door flies to the centre, its leaves open
-// and a passage of light carries the player in; the room starts under that light and lets it go.
+// ДАВАЙ! while taps pump the turbo to its salute. One key = one spin; the prize is stars. It is reached through the door on the home (scenes/homeDoor.ts): the door flies to the centre, its leaves open
+// and the blue tunnel (fx/portal.ts) carries the player in; the room waits under it.
 import gsap from "gsap";
-import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { Container, Rectangle, Sprite } from "pixi.js";
 import type { Scene, Show } from "../core/nav";
 import { back, popOverlay, pushOverlay } from "../core/nav";
-import { layers } from "../core/app";
 import { onFrame } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic } from "../core/telegram";
 import { acquire, isLoaded, release, tex } from "../core/assets";
-import { ease, palette } from "../design/tokens";
+import { clamp01 } from "../fx/curves";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
-import { haloNight, glow as glowTex, rays as raysTex, vignette } from "../fx/textures";
+import { haloNight, rays as raysTex, vignette } from "../fx/textures";
 import { homeLook as HL } from "../design/parts/home";
-import { Passage, takePassage } from "../fx/passage";
-import { portalLook } from "../design/parts/portal";
-import { backHome, roomSide, type DoorSpot } from "../fx/portal";
-import { Emitter, sparks } from "../fx/particles";
+import { backHome, roomSide } from "../fx/portal";
+import { Emitter } from "../fx/particles";
 import { capsule } from "../ui/pixi/frames";
 import { probeHook } from "../core/probe";
 import { ValueChip, rowRight } from "../ui/pixi/chip";
-import { legibleScale, pic, pressable } from "../ui/pixi/kit";
-import { atlasPiece } from "../ui/pixi/atlas";
+import { legibleScale, pic } from "../ui/pixi/kit";
 import { Sticker } from "../ui/pixi/sticker";
-import { Ribbon } from "../ui/pixi/ribbon";
 import { num, t as tr } from "../services/i18n";
 import { getRoom, getWallet, onWallet, refresh, roomSpin } from "../services/game";
 import { ApiError, wording } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
-import { settleBack, type Spin } from "../games/wheel/spin";
+import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { wheelLook } from "../design/parts/wheel";
 import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
-import { Grab, HubHint, TapHint } from "../games/wheel/play";
+import { Grab, HubHint, overlayOpen, TapHint } from "../games/wheel/play";
+import { FingerTrail } from "../games/wheel/rimTrail";
 import { LampButton } from "../ui/pixi/lampButton";
 import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
@@ -71,7 +67,6 @@ class Room implements Scene {
   private hud = new Container({ label: "hud" });
   private keysN!: ValueChip;
   private starsN!: ValueChip;
-  private title!: Ribbon;
   private turbo = new TurboFx(true);
   /** the turbo button over all of the turbo's light and particles (as in the game) */
   private turboTop = new Container({ label: "turboTop" });
@@ -79,6 +74,8 @@ class Room implements Scene {
   private grabPad = new Container({ label: "grabPad" });
   /** the hand that pokes the sapphire (the stone in the hub is the button) */
   private hubHint!: HubHint;
+  /** the light on the rim under the player's finger (rimTrail.ts) */
+  private finger!: FingerTrail;
   private tapHint = new TapHint();
   /** «КРУТИТЬ» under the wheel, with its key badge (a newbie found the throw alone, without a button) */
   private spinBtn!: LampButton;
@@ -94,6 +91,14 @@ class Room implements Scene {
   private L!: Layout;
   private st = { x: 0, y: 0, s: 1 };
   private busy = false;
+  /** the spins the server was asked for (the checks) */
+  private asked = 0;
+  /** the wallet's and the arrow's places (the camera's lunge moves them away from these) */
+  private hudAt = { x: 0, y: 0 };
+  private backAt = { x: 0, y: 0 };
+  private spread = 0;
+  private lunging = false;
+  private skyK = 1;
 
   async prepare(): Promise<void> {
     await acquire("room", "room");
@@ -115,7 +120,8 @@ class Room implements Scene {
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.hubHint = new HubHint();
-    this.wheel.root.addChild(this.hubHint);
+    this.finger = new FingerTrail(this.wheel.rb, true);
+    this.wheel.root.addChild(this.hubHint, this.finger.view);
     // the wallet: keys and stars
     const Hd = R.hud;
     // two chips that grow with their numbers (ui/pixi/chip.ts), ending where the stars chip of its design width ends
@@ -139,6 +145,7 @@ class Room implements Scene {
       at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: this.wheel.ro * this.wheel.root.scale.x, s: this.st.s }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => undefined,
+      trail: this.finger,
     });
     this.grabPad.on("pointerdown", (e) => {
       this.hubHint.seen(performance.now() / 1000);
@@ -165,9 +172,7 @@ class Room implements Scene {
       this.hubDown = null;
       this.grab.up();
     });
-    // the title; the wheel is spun by a tap on the sapphire in its centre, «КРУТИТЬ» under it or a throw of the rim
-    const B = R.bottom;
-    this.title = new Ribbon(tr("room.title"), B.ribbon.tone);
+    // the wheel is spun by a tap on the sapphire in its centre, «КРУТИТЬ» under it or a throw of the rim
     const SB = R.spinBtn, BG = SB.badge;
     this.spinBtn = new LampButton(tr("wheel.spin"), SB.w, { violet: true, onTap: () => void this.spin() });
     this.spinBtn.label = "roomSpin";
@@ -183,7 +188,7 @@ class Room implements Scene {
     badge.position.set(BG.x, BG.y);
     badge.eventMode = "none";
     this.spinBtn.addChild(badge);
-    this.ui.addChild(this.grabPad, this.title, this.spinBtn, this.tapHint, this.backBtn, this.hud);
+    this.ui.addChild(this.grabPad, this.spinBtn, this.tapHint, this.backBtn, this.hud);
     this.turboTop.addChild(this.turbo.meter);
     this.turboTop.eventMode = "none";
     // the turbo's salute as in the game: its sun of rays and fireworks behind the wheel, the screen's edges under the UI
@@ -216,7 +221,8 @@ class Room implements Scene {
     const s = Math.min(W / R.stage.w, availH / R.stage.h);
     this.st = { x: (W - R.stage.w * s) / 2, y: l.safe.top + (availH - R.stage.h * s) / 2, s };
     const cover = Math.max(W / this.sky.texture.width, H / this.sky.texture.height) * R.sky.cover;
-    this.sky.scale.set(cover);
+    this.skyK = cover;
+    this.sky.scale.set(cover * (1 + R.sky.zoom * clamp01(this.wheel?.S.z ?? 0)));
     this.sky.position.set(W / 2, H * R.sky.y);
     this.burstGlow.width = this.burstGlow.height = HL.layout.burstSize * s;
     this.burstRays.forEach((ray) => (ray.width = ray.height = HL.layout.burstSize * s));
@@ -231,14 +237,10 @@ class Room implements Scene {
     });
     // right-to-left: the arrow on the right, pointing right; the wallet on the left
     const top = l.safe.top + R.top, BK = playLook.back;
-    this.backBtn.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, top + BK.edge);
+    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: top + BK.edge };
+    this.hudAt = { x: l.rtl ? l.margin + R.hud.gap : W - l.margin - R.hud.right, y: top + R.hud.top };
+    this.placeSpread();
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
-    this.hud.position.set(l.rtl ? l.margin + R.hud.gap : W - l.margin - R.hud.right, top + R.hud.top);
-    const B = R.bottom;
-    // its word never under legible.px: on a short window the ribbon grows past the stage's share
-    const rk = legibleScale(B.ribbon.k * Math.min(1, s * B.titleK), this.title.title.style.size);
-    this.title.scale.set(rk);
-    this.title.position.set(W / 2 - (B.ribbon.w * rk) / 2, Math.max(this.st.y + B.titleY * s, top + B.titleMin) - B.ribbon.mid * rk);
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
     this.turbo.meter.scale.set(s);
     this.spinBtn.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.spinBtn.y * s);
@@ -248,6 +250,13 @@ class Room implements Scene {
     this.winLayer.position.set(this.st.x, this.st.y);
     this.winLayer.scale.set(s);
     this.grabPad.hitArea = new Rectangle(0, 0, W, H);
+  }
+
+  /** the wallet and the arrow step away from the centre with the camera's lunge */
+  private placeSpread(): void {
+    const CL = HL.camera.lunge, sp = this.spread, rtl = this.L.rtl ? -1 : 1;
+    this.backBtn.position.set(this.backAt.x + CL.spread.back[0] * sp * rtl, this.backAt.y + CL.spread.back[1] * sp);
+    this.hud.position.set(this.hudAt.x + CL.spread.hud[0] * sp * rtl, this.hudAt.y + CL.spread.hud[1] * sp);
   }
 
   private sync(): void {
@@ -267,25 +276,18 @@ class Room implements Scene {
       const b = this.spinBtn.getBounds();
       return { x: this.wheel.root.x, y: this.wheel.root.y, r: Math.max(R.hub.tap * this.st.s, R.hub.tapMin), btn: { x: b.x, y: b.y, w: b.width, h: b.height } };
     });
-    this.stops.push(() => probeHook("roomHub", null));
+    probeHook("roomSpinShow", () => ({
+      camSettled: camera.settled, z: this.wheel.S.z, meterVisible: this.turbo.state.visible, meterAlive: !this.turbo.state.spent, asked: this.asked,
+      hands: [this.hubHint, this.tapHint].some((h) => h.visible && h.alpha > playLook.swipe.shown),
+      trail: this.finger.view.visible, trailHead: this.finger.head, wheel: { x: this.wheel.root.x, y: this.wheel.root.y },
+    }));
+    this.stops.push(() => probeHook("roomHub", null), () => probeHook("roomSpinShow", null));
     this.wheel.S.z = 0;
     // the portal (fx/portal.ts) borrows the wheel and the UI while the room is shown; coming in through it, the room
     // waits under its tunnel, which lets it in
     const incoming = !!(params as { portal?: boolean } | undefined)?.portal;
     this.stops.push(roomSide({ ui: this.ui, wheel: this.wheel.root, arrive: this.arrive, fx: this.fx }, incoming));
-    if (incoming) {
-      this.frame(0, performance.now());
-      return;
-    }
-    // the passage of light lets the player go (old wheel/night.js arrive): the room was under it from the first frame,
-    // its glow sinks into the heart of the wheel
-    const Po = R.portal;
-    const passage = takePassage() ?? this.root.addChild(new Passage(this.L.width, this.L.height, true));
     this.frame(0, performance.now());
-    passage.leave(this.wheel.root.x, this.wheel.root.y);
-    gsap.from(this.ui, { alpha: 0, ...Po.uiIn });
-    gsap.from(this.wheel.root.scale, { x: Po.wheelIn.from, y: Po.wheelIn.from, duration: Po.wheelIn.duration, delay: Po.wheelIn.delay, ease: Po.wheelIn.ease });
-    sparks(this.fx, this.L.width / 2, this.L.height * Po.sparks.y, Po.sparks.n, Po.sparks.k);
   }
 
   /** the way home: back through the portal (once its pictures are in), else the shared transition */
@@ -313,7 +315,20 @@ class Room implements Scene {
     this.burstRays[0].rotation = (t / HL.life2.rays1S) * Math.PI * 2;
     this.burstRays[1].rotation = HL.life.ray2Phase - (t / HL.life2.rays2S) * Math.PI * 2;
     this.burst.alpha = this.arrive.k;
-    this.vig.alpha = S.tense * HL.life2.vigTense;
+    // the camera's lunge: the shade at the edges, the light behind the wheel swells, the sky grows, the UI steps away
+    const CL = HL.camera.lunge, lg = S.lunge, sp = clamp01(z);
+    this.vig.alpha = Math.min(1, S.tense * HL.life2.vigTense + lg * CL.vig);
+    if (lg > 0 || this.lunging) {
+      this.lunging = lg > 0;
+      const size = HL.layout.burstSize * s * (1 + lg * CL.burst.scale);
+      this.burstGlow.width = this.burstGlow.height = size;
+      this.burstRays.forEach((ray, i) => (ray.width = ray.height = size, (ray.alpha = (i ? HL.life2.ray2Alpha : HL.life2.ray1Alpha) * (1 + lg * CL.burst.rays))));
+    }
+    if (sp !== this.spread) {
+      this.spread = sp;
+      this.placeSpread();
+      this.sky.scale.set(this.skyK * (1 + R.sky.zoom * sp));
+    }
     this.wheel.update(dt, t);
     // clouds drift
     this.clouds.forEach((c, i) => (c.pivot.x = R.clouds.swing * Math.sin((t / (R.clouds.period - i)) * Math.PI)));
@@ -323,11 +338,17 @@ class Room implements Scene {
     this.turbo.update(S, t, dt, W, this.L.height);
     this.backBtn.renderable = !this.turbo.plaqueUp;
     const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
-    this.title.update(t);
-    this.hubHint.update(t, waiting);
+    // no hint over a sheet, the win window or a scene change
+    const covered = !!this.win || overlayOpen();
+    if (covered) {
+      this.hubHint.hold(t);
+      this.tapHint.hold();
+    }
+    this.hubHint.update(t, waiting && !covered);
+    this.finger.update(now);
     // the sapphire swells while the wheel waits for a tap
     this.wheel.hubPulse = waiting ? R.hub.pulse * (0.5 - 0.5 * Math.cos((t / R.hub.period) * Math.PI * 2)) : 0;
-    this.tapHint.update(t, S.z);
+    if (!covered) this.tapHint.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
@@ -352,11 +373,12 @@ class Room implements Scene {
     let again = false;
     const s = this.st.s, Sp = R.spin;
     try {
+      this.asked++;
       const r = await roomSpin();
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
-      // the title, the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
-      gsap.to([this.backBtn, this.title, this.hud, this.spinBtn], { alpha: 0, ...Sp.ui });
+      // the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
+      gsap.to([this.backBtn, this.hud, this.spinBtn], { alpha: 0, ...Sp.ui });
       this.backBtn.eventMode = this.spinBtn.eventMode = "none";
       const sp = startSpin(this.wheel, this.turbo, this.tapHint, this.fx, this.front, {
         hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y }),
@@ -400,7 +422,7 @@ class Room implements Scene {
       }
     } finally {
       this.spinCtl = null;
-      gsap.to([this.backBtn, this.title, this.hud, this.spinBtn], { alpha: 1, ...Sp.ui });
+      gsap.to([this.backBtn, this.hud, this.spinBtn], { alpha: 1, ...Sp.ui });
       this.backBtn.eventMode = this.spinBtn.eventMode = "static";
       this.sync();
       this.busy = false;
@@ -418,235 +440,12 @@ class Room implements Scene {
     for (const s of this.stops) s();
     this.stops = [];
     this.hubHint.dispose();
+    this.finger.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
     this.wheel.dispose();
     release("night", "room");
     release("room", "room");
     this.root.destroy({ children: true, context: true });
-  }
-}
-
-/** How far under its place the home's door reaches, in its own units: its frame or its key plate, whichever is lower
- * (the glow around them is light, not a part; its bob only lifts it). */
-export function doorFoot(): number {
-  const L = roomLook.door.layout;
-  return Math.max(L.plate.y + L.plate.h, (L.frame.h - L.pivot.y) * L.restScale);
-}
-
-/** The small door on the home and the flight through it (old shell/door.js). Built once the room bundle is in. */
-export class HomeDoor extends Container implements DoorSpot {
-  private glow = new Sprite(haloNight());
-  private frame!: Sprite;
-  private box = new Container({ label: "doorBox" });
-  /** the door picture in its own pixels (design/parts/portal.ts), scaled into the box's 300 × 374 */
-  private art = new Container({ label: "doorArt" });
-  private leaves: Sprite[] = [];
-  /** a leaf's own width scale (shut) */
-  private leafK = 1;
-  private hole = new Container({ label: "hole" });
-  private holeHalo = new Sprite(haloNight());
-  private seam = new Sprite(glowTex());
-  private plate = new Container({ label: "keyPlate" });
-  private plateKey: Sprite;
-  private count: Sticker;
-  /** big: the pictures for a door shown large (the first-key scene); the home's own door is small */
-  constructor(onTap: () => void, big = false) {
-    super({ label: "door" });
-    const D = roomLook.door;
-    const L = D.layout;
-    const P = portalLook.door, O = P.opening;
-    const name = (n: "dr2_frame" | "dr2_leaf" | "dr2_lock_ring" | "dr2_lock_star") => tex(big ? n : (`${n}_s` as const));
-    const k = L.frame.w / P.frame.w;
-    this.art.scale.set(k);
-    // the night through the doorway (baked with its arched top), under the two leaves
-    const iw = (O.x1 - O.x0) * k, ih = (O.bottom - O.top) * k, ir = O.r * k;
-    const inner = atlasPiece(iw, ih, (c) => {
-      c.beginPath();
-      c.moveTo(0, ih);
-      c.lineTo(0, ir);
-      c.arc(ir, ir, ir, Math.PI, 0);
-      c.lineTo(iw, ih);
-      c.closePath();
-      c.clip();
-      const sky = tex("nb_bg").source.resource as CanvasImageSource & { width: number; height: number };
-      const s = Math.max(iw / sky.width, ih / sky.height);
-      const sw = sky.width * s, sh = sky.height * s;
-      c.drawImage(sky, (iw - sw) / 2, (ih - sh) * L.skyShiftY, sw, sh);
-    });
-    const sky = new Sprite(inner);
-    sky.position.set(O.x0, O.top);
-    sky.scale.set(k ** -1);
-    this.art.addChild(sky);
-    const ov = P.leafOver;
-    for (const side of [0, 1]) {
-      const lf = new Sprite(name("dr2_leaf"));
-      lf.anchor.set(0, 0);
-      lf.width = O.cx - O.x0 + ov;
-      lf.height = O.bottom - O.top + ov * 2;
-      this.leafK = lf.scale.x;
-      if (side) lf.scale.x *= -1;
-      lf.position.set(side ? O.x1 + ov : O.x0 - ov, O.top - ov);
-      this.leaves.push(lf);
-      this.art.addChild(lf);
-    }
-    this.seam.anchor.set(0.5);
-    this.seam.tint = palette.cyan1;
-    this.seam.blendMode = "add";
-    this.seam.position.set(O.cx, (O.top + O.bottom) / 2);
-    this.seam.width = L.seam.w / k;
-    this.seam.height = O.bottom - O.top;
-    const frame = new Sprite(name("dr2_frame"));
-    this.frame = frame;
-    frame.width = P.frame.w;
-    frame.height = P.frame.h;
-    this.holeHalo.anchor.set(0.5);
-    this.holeHalo.width = this.holeHalo.height = L.hole.halo / k;
-    this.holeHalo.blendMode = "add";
-    const ring = new Sprite(name("dr2_lock_ring"));
-    const star = new Sprite(name("dr2_lock_star"));
-    for (const [s, w] of [[ring, P.lock.ring], [star, P.lock.star]] as const) {
-      s.anchor.set(0.5);
-      s.width = s.height = w;
-    }
-    this.hole.addChild(this.holeHalo, ring, star);
-    this.hole.position.set(P.lock.x, P.lock.y);
-    this.art.addChild(this.seam, this.hole, frame);
-    this.box.addChild(this.art);
-    this.box.pivot.set(L.pivot.x, L.pivot.y);
-    this.box.scale.set(L.restScale);
-    this.glow.anchor.set(0.5);
-    this.glow.width = this.glow.height = L.glowSize;
-    this.glow.blendMode = "add";
-    // key count plate
-    const cp = capsule(L.plate.w, L.plate.h);
-    this.plateKey = pic("nt_key", L.plate.keyPic);
-    this.plateKey.position.set(L.plate.keyX, L.plate.keyY);
-    this.count = new Sticker({ text: "0", style: "gold", tone: { ...L.countTone } });
-    this.count.position.set(L.plate.countX, L.plate.countY);
-    this.plate.addChild(cp, this.plateKey, this.count);
-    this.plate.position.set(L.plate.x, L.plate.y);
-    this.addChild(this.glow, this.box, this.plate);
-    pressable(this, onTap, { scale: L.press.scale, hit: { ...L.press.hit } });
-  }
-  /** the checks (home's `homeRects`): the door's frame and its key plate on the screen, without the glow around them */
-  bodies(): { door: Rectangle; keys: Rectangle } {
-    return { door: this.frame.getBounds().rectangle, keys: (this.plate.children[0] as Container).getBounds().rectangle };
-  }
-  /** the frame's centre on the screen and its scale (frame picture px → screen px) */
-  frameAt(): { x: number; y: number; k: number } {
-    const F = portalLook.door.frame;
-    const p = this.art.toGlobal({ x: F.w / 2, y: F.h / 2 });
-    return { x: p.x, y: p.y, k: this.art.worldTransform.a };
-  }
-  /** the door with its key plate on the screen (the tutorial lights this) */
-  spot(): { x: number; y: number; w: number; h: number } {
-    const a = this.box.getBounds(), b = this.plate.getBounds();
-    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
-    return { x, y, w: Math.max(a.x + a.width, b.x + b.width) - x, h: Math.max(a.y + a.height, b.y + b.height) - y };
-  }
-  keyAt(): { x: number; y: number; w: number } {
-    const p = this.plateKey.getGlobalPosition();
-    return { x: p.x, y: p.y, w: this.plateKey.width * this.plate.worldTransform.a };
-  }
-  showKey(v: boolean): void {
-    this.plateKey.visible = v;
-  }
-  away = false;
-  set keys(n: number) {
-    this.count.text = num(n);
-  }
-  /** the first-key scene: the door without its key plate, and where its keyhole is on the screen */
-  bare(): void {
-    this.plate.visible = false;
-    this.eventMode = "none";
-  }
-  holeAt(): { x: number; y: number } {
-    return this.hole.getGlobalPosition();
-  }
-  /** the keyhole flares as the key turns */
-  flare(k: number, duration: number): void {
-    gsap.to(this.holeHalo, { alpha: 1, duration, ease: ease.linear });
-    gsap.fromTo(this.holeHalo.scale, { x: this.holeHalo.scale.x, y: this.holeHalo.scale.y }, { x: this.holeHalo.scale.x * k, y: this.holeHalo.scale.y * k, duration });
-  }
-  update(t: number): void {
-    const I = roomLook.door.idle;
-    this.y = this.baseY - I.bobAmp * (0.5 - 0.5 * Math.cos((t / I.bobPeriod) * Math.PI * 2));
-    this.glow.scale.set((roomLook.door.layout.glowSize / this.glow.texture.width) * (1 + I.glowSwell * (0.5 - 0.5 * Math.cos((t / I.glowPeriod) * Math.PI * 2))));
-    this.seam.alpha = I.seamAlphaBase + I.seamAlphaAmp * (0.5 + 0.5 * Math.sin(t * I.seamSpeed));
-    this.seam.scale.x = (roomLook.door.layout.seam.w / this.art.scale.x / this.seam.texture.width) * (I.seamWidthBase + I.seamWidthAmp * (0.5 + 0.5 * Math.sin(t * I.seamSpeed)));
-    this.hole.rotation = I.holeTurn * Math.sin(t * I.holeTurnSpeed);
-    this.holeHalo.alpha = I.haloAlphaBase + I.haloAlphaAmp * Math.sin(t * I.haloSpeed);
-  }
-  baseY = 0;
-  /** no key: the door shakes */
-  knock(): void {
-    const K = roomLook.door.knock;
-    gsap.fromTo(this.box, { x: K.fromX }, { x: 0, duration: K.duration, ease: K.ease });
-  }
-  /**
-   * The flight: a full-size copy of this door comes to the screen centre on the flight layer, the keyhole flares,
-   * the leaves swing open, the door rushes past the camera into a passage of light; resolves when the light covers
-   * the screen (the room then starts under it).
-   */
-  flight(W: number, H: number): Promise<void> {
-    const F = roomLook.door.flight;
-    const g = this.box.getGlobalPosition();
-    const k0 = this.box.worldTransform.a;
-    const fl = new Container({ label: "flight" });
-    const bg = new Sprite(Texture.WHITE);
-    bg.tint = palette.night5;
-    bg.width = W;
-    bg.height = H;
-    bg.alpha = 0;
-    const light = new Sprite(haloNight());
-    light.anchor.set(0.5);
-    light.position.set(W / 2, H * F.lightY);
-    light.width = light.height = Math.hypot(W, H) * F.lightSize;
-    light.alpha = 0;
-    fl.addChild(bg, light);
-    layers.flight.addChild(fl);
-    // the real door goes up to the flight layer for the trip
-    const box = this.box;
-    const parent = box.parent!;
-    fl.addChild(box);
-    box.position.set(g.x, g.y);
-    box.scale.set(k0);
-    this.visible = false;
-    const k = Math.min(F.maxK, W / F.refW, H / F.refH) * F.margin;
-    return new Promise((resolve) => {
-      const tl = gsap.timeline({ onComplete: () => {
-        {
-          parent.addChild(box);
-          box.position.set(0, 0);
-          box.scale.set(F.restScale);
-          box.alpha = 1;
-          this.leaves.forEach((l, i) => (l.scale.x = this.leafK * (i ? -1 : 1)));
-          this.hole.alpha = 1;
-          this.hole.scale.set(F.holeRestScale);
-          this.visible = true;
-          // only its own layer goes: a passage of light may still be over it (the first key's scene)
-          fl.destroy({ children: false });
-        }
-      } });
-      tl.to(bg, { alpha: 1, duration: F.bgIn.duration, ease: F.bgIn.ease }, F.bgIn.at);
-      tl.to(box, { x: W / 2, y: H * F.landY + F.landDrop * k, duration: F.landPos.duration, ease: F.landPos.ease }, F.landPos.at);
-      tl.to(box.scale, { x: k, y: k, duration: F.landScale.duration, ease: F.landScale.ease }, F.landScale.at);
-      tl.to(this.holeHalo.scale, { x: this.holeHalo.scale.x * F.haloFlare.scale, y: this.holeHalo.scale.y * F.haloFlare.scale, duration: F.haloFlare.duration, ease: F.haloFlare.ease }, F.haloFlare.at);
-      tl.add("open", F.openAt);
-      tl.to(this.hole.scale, { x: F.holeShrink.to, y: F.holeShrink.to, duration: F.holeShrink.duration, ease: F.holeShrink.ease }, F.holeShrink.at);
-      tl.to(this.hole, { alpha: 0, duration: F.holeFade.duration, ease: F.holeFade.ease }, F.holeFade.at);
-      tl.to(this.seam.scale, { x: this.seam.scale.x * F.seamWiden.scale, duration: F.seamWiden.duration, ease: F.seamWiden.ease }, F.seamWiden.at);
-      // a leaf turning on its hinge, seen from the front, is its width shrinking to the hinge
-      tl.to(this.leaves[0].scale, { x: this.leafK * F.leafTurn.to, duration: F.leafTurn.duration, ease: F.leafTurn.ease }, "open");
-      tl.to(this.leaves[1].scale, { x: -this.leafK * F.leafTurn.to, duration: F.leafTurn.duration, ease: F.leafTurn.ease }, "open");
-      tl.to(light, { alpha: 1, duration: F.lightIn.duration, ease: F.lightIn.ease }, "open");
-      tl.to(box.scale, { x: k * F.rush.scale, y: k * F.rush.scale, duration: F.rush.duration, ease: F.rush.ease }, `open+=${F.rush.gap}`);
-      tl.to(box, { alpha: 0, duration: F.rush.duration, ease: F.rush.ease }, `open+=${F.rush.gap}`);
-      tl.call(() => haptic("big"), [], `open+=${F.hapticGap}`);
-      // the light covers the screen: the room is swapped in under it, then the light lets go
-      tl.call(resolve, [], `open+=${F.coverGap}`);
-      tl.to(fl, { alpha: 0, duration: F.lightOut.duration, ease: F.lightOut.ease }, `open+=${F.lightOut.gap}`);
-    });
   }
 }

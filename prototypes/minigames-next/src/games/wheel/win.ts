@@ -17,6 +17,7 @@ import { onFrame } from "../../core/loop";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { label, legibleSize, pic, pressable } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
+import { getWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig } from "./rigs";
 import { DiscountRows, ornament } from "./discount";
@@ -121,7 +122,8 @@ export class WinWindow {
       s.alpha = 0;
     }
     // ribbon
-    const title = this.miss ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : tr(`rarity.${p.rarity}` as "rarity.0");
+    // the ribbon says what was won (not how rare it is)
+    const title = this.miss ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
     this.ribbon = new Ribbon(title, tone);
     this.ribbon.position.set(W.layout.ribbon.x, W.layout.ribbon.y);
     this.ribbon.alpha = 0;
@@ -164,30 +166,16 @@ export class WinWindow {
     }
     const lines: Container[] = [];
     if (p.kind === "video") {
-      lines.push(add(new Sticker({ text: p.name ?? tr(`set.${p.rarity}` as "set.0"), style: "name", fit: W.layout.nameFit, letters: true, hot: true }), W.layout.nameH));
-      // the shop's price in stars, as every other price of the game; dollars only when the server states no star price
-      if (p.priceStars || p.priceCents) {
-        const row = new Container();
-        const a = label(tr("win.shopPrice"), "small", "violet2", { upper: true, track: 1, size: this.ls(TY.small.size) });
-        const b = new Sticker({ text: p.priceStars ? num(p.priceStars) : `$${((p.priceCents ?? 0) / 100).toFixed(2)}`, style: "price" });
-        const star = p.priceStars ? pic("fx_star", W.layout.priceStar) : null;
-        const total = a.width + W.layout.priceGap + b.textWidth + (star ? W.layout.priceStarGap + W.layout.priceStar : 0);
-        a.x = -total / 2;
-        b.x = a.x + a.width + W.layout.priceGap + b.textWidth / 2;
-        row.addChild(a, b);
-        if (star) {
-          star.x = b.x + b.textWidth / 2 + W.layout.priceStarGap + W.layout.priceStar / 2;
-          row.addChild(star);
-        }
-        lines.push(add(row, W.layout.priceH));
+      // the shop's price in stars, as every other price of the game; with no star price there is no line (not dollars)
+      if (p.priceStars) {
+        const price = label(tr("win.shopPrice", { price: num(p.priceStars) }), "caption", "violet1", { align: "center", shadow: "ink6", size: this.ls(TY.caption.size) });
+        lines.push(add(price, W.layout.priceH));
       }
       lines.push(add(this.pill(tr("win.videosWait")), W.layout.pillH));
     } else if (p.kind === "ticket") {
       lines.push(add(this.totalRow("win.triesTotal", "tk_body", this.info.total ?? p.n), W.layout.lineH));
-      lines.push(add(this.pill(tr("win.triesThere")), W.layout.pillH));
     } else if (p.kind === "stars") {
       lines.push(add(this.totalRow("win.starsTotal", "rb_star", this.info.total ?? p.n), W.layout.lineH));
-      lines.push(add(this.pill(tr("win.starsThere")), W.layout.pillH));
     } else if (p.kind === "discount") {
       // the old window: «-20%», the divider, «Сгорит через», «СКОЛЬКО ВИДЕО?», 1 / 3 / 5 / 10, the prices, КУПИТЬ
       const d = (this.disc = new DiscountRows(p.n, this.stage));
@@ -210,6 +198,14 @@ export class WinWindow {
       ln.position.set(CX, M.lineY);
       this.body.addChild(orn, ln);
       lines.push(orn, ln);
+      // how many spins are left (the room's miss says its keys under the button instead)
+      const keys = this.info.againCost && "keys" in this.info.againCost;
+      if (!keys) {
+        const left = label(tr("win.triesLeft", { n: num(getWallet().tries) }), "body", "violet1", { align: "center", size: this.ls(TY.body.size) });
+        left.position.set(CX, M.leftY);
+        this.body.addChild(left);
+        lines.push(left);
+      }
     }
     lines.forEach((l) => (l.alpha = 0));
     y += W.layout.afterLines;

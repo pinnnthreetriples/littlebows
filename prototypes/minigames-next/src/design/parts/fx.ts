@@ -9,10 +9,6 @@ export const fxLook = {
     glow: { size: 256, stops: [[0, "gold1", 1], [0.25, "gold4", 0.75], [0.6, "gold7", 0.22], [1, "orange3", 0]] },
     /** home halo behind the wheel */
     halo: { size: 256, stops: [[0, "gold3", 0.75], [0.3, "gold6", 0.38], [0.62, "red2", 0], [1, "red2", 0]] },
-    /** the passage of light into the secret room (old room/portal.css .bg and .core); radii = the farthest corner */
-    passageBase: { size: 512, stops: [[0, "white", 1], [0.09, "cyan1", 1], [0.24, "cyan2", 1], [0.52, "night1", 1], [1, "night1", 1]] },
-    passageEdge: { size: 512, stops: [[0, "night2", 0], [0.22, "night2", 0], [0.78, "night2", 1], [1, "night2", 1]] },
-    passageCore: { size: 256, stops: [[0, "white", 1], [0.22, "white", 0.7], [0.68, "cyan1", 0], [1, "cyan1", 0]] },
     haloNight: { size: 256, stops: [[0, "cyan1", 0.85], [0.16, "night1", 0.5], [0.36, "night2", 0.22], [0.56, "night2", 0], [1, "night2", 0]] },
     /** shock / tap ring */
     ring: { size: 256, stops: [[0, "gold3", 0], [0.55, "gold3", 0], [0.62, "gold3", 0.95], [0.8, "gold6", 0.45], [1, "orange3", 0]] },

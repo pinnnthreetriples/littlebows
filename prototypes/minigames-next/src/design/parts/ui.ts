@@ -1,32 +1,8 @@
-// Shared Pixi pieces: backdrop, frames (sheen), text kit, ribbon, sticker, painter, lamp button (design system; every
+// Shared Pixi pieces: frames (sheen), text kit, ribbon, sticker, painter, lamp button (design system; every
 // value of their look lives here).
+import { minTextSize } from "../tokens";
+
 export const uiLook = {
-  backdrop: {
-    /** the slow fan of rays */
-    raysAlpha: 0.55,
-    /** the screen size before the first resize */
-    size: { w: 390, h: 844 },
-    dustCount: 9,
-    /** the picture's focus: how far down it the anchor sits, and the share of it below the focus */
-    bgAnchorY: 0.3, bgBelow: 0.7,
-    /** where the focus lands on the screen by default, and where the ray fan is centred (fractions of the height) */
-    focusY: 0.3, raysY: 0.4,
-    /** alpha of the ray picture's wedges, seconds per full turn */
-    raysTex: 0.15, raysTurn: 80,
-    /** floating glints: one cycle is `period` s; in (grow) until inEnd, hold until holdEnd, then fade over outSpan */
-    dust: {
-      period: 3.4, offSpan: 3, seedStep: 31,
-      sizeMin: 8, sizeSpan: 12,
-      /** noise seeds that pick x, y and the rise */
-      seedX: 0.5, seedY: 0.7, seedRise: 0.9,
-      yMin: 0.2, ySpan: 0.75,
-      inEnd: 0.6, holdEnd: 1.8, outSpan: 0.8,
-      alpha: 0.9, scaleFrom: 0.3, scaleGrow: 0.7, scaleShrink: 0.8,
-      riseMin: 40, riseSpan: 40,
-      /** below this alpha a glint is hidden */
-      minAlpha: 0.01,
-    },
-  },
   /** a wallet chip (ui/pixi/chip.ts): the room after its number, and its widest (past that the number gets smaller) */
   chip: { padR: 12, maxW: 150 },
   sheen: {
@@ -53,6 +29,15 @@ export const uiLook = {
     /** padding of a letter page in the shared bitmap font */
     fontPadding: 6,
   },
+  /** words stand on whole device pixels at rest and glide with their carrier while it moves (ui/pixi/kit.ts keepSharp) */
+  snap: {
+    /** a carrier that moved less than this (CSS px) between frames is standing */
+    eps: 0.001,
+    /** frames a carrier must stand before its words are set on the pixel grid */
+    still: 3,
+    /** how fast the words slide onto (or off) the grid, CSS px per second: a settling word never clicks into place */
+    glide: 2.5,
+  },
   painter: {
     /** the room around a baked part for its shadow (px) */
     margin: 9,
@@ -65,8 +50,16 @@ export const uiLook = {
     /** sharpness boost over the device pixel ratio for baked text */
     dprBoost: 1.25,
     weight: 900,
-    /** a label is never shrunk below this size */
-    minSize: 8,
+    /** a line with lowercase letters is set in the text face (display lowercase is odd: «д» looks like a g) at this weight */
+    textWeight: 800,
+    /** a label is never shrunk below the smallest text of the game (tokens.minTextSize) */
+    minSize: minTextSize,
+    /** text this small or smaller is plain (typographer's review 2026-12-15): no outline, no depth, its style's lightest
+     *  colour and one fine shadow (`plain`): an outline of 2-3 px closes the counters of 11-15 px letters */
+    plainMax: 15,
+    plain: { alpha: 0.5, dy: 1 },
+    /** the gap between two words, never less than this share of the size (the outline of a stamped letter ate a plain space) */
+    wordGap: 0.3,
     /** the glowing twin: glow alpha and blur, outline as a share of the style's outline */
     hot: { glowAlpha: 0.95, blur: 9, stroke: 0.6 },
     shadow: { alpha: 0.6, blur: 5, dy: 3 },
@@ -122,9 +115,9 @@ export const uiLook = {
       medal: { x: 0.085, y: 0.235, w: 0.16 },
       icon: { key: 0.14, video: 0.109, star: 0.119 },
       /** the word beside the medal and the line under both, across the glass (owner 2026-12-15: the buttons keep the
-       *  grid's margins, both words one size, the line never under 11 px): centre x, centre y, the width each fits */
+       *  grid's margins, both words one size, the line never under 12 px): centre x, centre y, the width each fits */
       word: { x: 0.1, y: -0.12, size: 15, sw: 3, depth: 2, fit: 0.58 },
-      sub: { x: 0, y: 0.2, size: 11, sw: 2.5, depth: 2, fit: 0.76 },
+      sub: { x: 0, y: 0.2, size: 12, sw: 2.5, depth: 2, fit: 0.76 },
       /** bulb size = socket × k, at least min (px) */
       lampK: 1.25, lampMin: 9,
       /** the sockets of bt_choice_frame (measured): [x, y, size] as shares of the width/height/width */
@@ -152,10 +145,10 @@ export const uiLook = {
      *  of glass each side of the words). gap is negative: a sticker keeps room for its outline left of its letters */
     h: 58, padL: 10, padR: 34, gap: -5, icon: 22,
     /** never wider than this (the 390 phone less the grid's half margin each side): a longer line shrinks. Both lines
-     *  are 11 px and never squeezed under 0.9 (owner 2026-12-15): hence the small icon and no tracking */
+     *  are 12 px and never squeezed under 0.9 (owner 2026-12-15): hence the small icon and no tracking */
     maxW: 382,
-    l1: { size: 11, sw: 2.6, depth: 2, y: -8.5, track: -0.3 },
-    l2: { size: 11, sw: 2.6, depth: 2, y: 8.5, track: -0.3 },
+    l1: { size: 12, sw: 2.6, depth: 2, y: -8.5, track: 0 },
+    l2: { size: 12, sw: 2.6, depth: 2, y: 8.5, track: 0 },
     /** the tail: width, height, its colour; it stays this far inside the capsule's round ends; it starts `up` px inside
      *  the capsule's gold rim and lies over it, so it never hangs apart from the plate */
     tail: { w: 22, h: 10, color: "gold6", margin: 30, up: 4 },

@@ -108,11 +108,20 @@ export interface ServerState {
   name?: string;
   /** the player's own discount while it lasts (null: none) */
   offer: ServerOffer | null;
+  /** the latest wins of other players, newest first (the home's ticker); older servers and the game switched off leave it out */
+  wins_feed?: ServerWin[];
 }
+/** One line of the winners feed: `who` is masked by the server ("А***", or empty), `n` is the amount of `kind`. */
+export interface ServerWin { who: string; kind: "videos" | "tries" | "discount" | "stars" | "keys"; n: number }
 /** The player's own discount (services/game_discount_offer.py `offer_json`): the one the next purchase gets — the newbie's
  * or one won in a game, the biggest, of equal ones the one that ends first. `left`: seconds from the answer; `scope`: what
  * it is for ("video": the regular videos; the new game's field). */
-export interface ServerOffer { percent: number; left: number; scope?: string }
+export interface ServerOffer {
+  percent: number; left: number; scope?: string;
+  /** a won discount's counts with their prices as strings: "400⭐" for `was` (the price before the discount) in stars, "$3.99" where
+   * Stars do not pay; the only place the server states a video's price in stars to the game */
+  options?: { count: number; price: string; was: string; hot?: boolean }[];
+}
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
   product_name: string; price_cents: number; free: boolean;

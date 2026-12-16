@@ -17,9 +17,9 @@ async function tapChest(page: Page): Promise<void> {
 test("five chests in a row", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=low&keys=0&show=4&tele=1");
-  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ СУНДУК"), null, { timeout: 30_000 });
   await page.waitForTimeout(1500);
-  const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ")!;
+  const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   const round = async () => {
     await tapChest(page);

@@ -21,15 +21,14 @@ export const playLook = {
   },
   /** the swipe hint: a hand drags along the rim clockwise while the wheel waits (touch screens only) */
   swipe: {
-    /** from / to (degrees, 0 = right, clockwise), on this share of the rim radius */
-    a0: -58, a1: 46, radius: 0.7,
+    /** from / to (degrees, 0 = right, clockwise), on the row of lamps */
+    a0: -58, a1: 46,
     /** the hand (old .swipe .hd 66 × 130): the fingertip it turns around, its tilt, its press */
     hand: { w: 66, cuffX: 4, cuffY: 68, cuffW: 64, tipX: 13, tipY: 9, lift: 16, tilt: -20, tiltPerDeg: 0.22, scale: 1.06, pressScale: 0.1 },
     /** the ring the finger presses (old .swipe u 56 px) and its ring-out */
     ring: { size: 56, from: 0.4, to: 1.6, at: 0.3, duration: time.xlong1, tint: "gold2" },
-    /** the trail: a comet (fx swipeTrail) along the path, `width` px thick, at most `tail` % of the path long, laid on
-     *  `points` points */
-    trail: { width: 40, alpha: 1, tail: 62, points: 24 },
+    /** the trail: the rim's light (rimTrail.ts) drawn behind the hand, at most `tail` % of the path long */
+    trail: { tail: 62 },
     /** the loop (old swipeTl) */
     tl: {
       repeatDelay: time.xlong1,
@@ -45,9 +44,25 @@ export const playLook = {
     firstQuiet: 1.4, afterTouch: 7, afterHide: 2.5,
     /** shows only with the camera out and the stand up */
     zMax: 0.02, fade: time.medium3,
+    /** a hand counts as on the screen above this opacity (the checks) */
+    shown: 0.02,
     /** …and once the game's UI has fully come in */
     fadeIn: 0.99,
   },
+  /** THE RIM'S TRAIL (owner 2026-12-15: «подсказка не следует за пальцем и выглядит плохо, она должна быть полупрозрачной,
+   *  нормальная красивая полоса»): a soft half-transparent arc of light on the wheel's lamp row, in the direction of the
+   *  turn, bright at the head and fading to the tail with no hard edge or end. A string of `points` soft glows in two
+   *  sizes: the milky core (`width` px on the screen, normal blend, at most `alpha`) and the haze of added light (`haze`),
+   *  each glow from `tail` of its size and none at the tail up to its full size at the head (the opacity grows as
+   *  (place along the arc)^`along`); the head's own glow (`head`) */
+  trail: {
+    width: 26, alpha: 0.95, haze: { width: 64, alpha: 0.6 }, head: { size: 60, alpha: 0.6 }, points: 36, minSpan: 0.01, minStrength: 0.002, tail: 0.15, along: 1,
+    colors: { day: { ribbon: "white", haze: "cyan1", head: "white" }, night: { ribbon: "cyan1", haze: "lilac1", head: "night1" } } as const,
+  },
+  /** the trail of the player's finger on the rim: it follows the angle of the finger from the wheel's centre; its tail is the
+   *  path of the last `window` s (it grows with the speed and is cut to `maxSpan` rad); on release a flash at the head
+   *  (`flash` × its size) and it goes out over `out` s, pushed on `push` rad in the throw's direction; a cancel goes out in `cancel` s */
+  finger: { window: 0.4, maxSpan: 1.1, flash: 1.5, out: 0.2, push: 0.3, cancel: 0.12 },
   /** the tap hint during the cruise: «ТАПАЙ — РАЗГОНЯЙ!», a hand poking a ring (old .hint at stage 195, 400) */
   tap: {
     x: 195, y: 400,

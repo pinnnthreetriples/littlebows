@@ -81,6 +81,12 @@ export class Sheet {
     return new Sheet(o, id);
   }
 
+  /** the tallest the panel can be on this screen with its ribbon and cross still in view */
+  get maxH(): number {
+    const l = layout();
+    return l.height - l.safe.bottom - LY.bottom - LY.hang;
+  }
+
   /** the width of what lies inside the panel's border */
   get inner(): number {
     return this.bw - LY.border * 2;

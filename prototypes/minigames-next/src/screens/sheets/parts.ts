@@ -7,7 +7,7 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { ease, rgba, type ColorName } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
-import { capsule, jelly, Sheen } from "../../ui/pixi/frames";
+import { capsule, jelly, Sheen, type Frame } from "../../ui/pixi/frames";
 import { label, pic, type Label } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { blit, Painter } from "../../ui/pixi/painter";
@@ -51,20 +51,6 @@ export function cap2(value: string, align: "left" | "center" = "center"): Label 
 /** A node that moves by the clock. */
 export interface Live extends Container {
   tick(t: number): void;
-}
-
-/** The beating star (old .stz): turns and swells. */
-export function starMark(size: number, art: ArtName = "rb_star"): Live {
-  const c = new Container() as Live;
-  const s = pic(art, size);
-  c.addChild(s);
-  const S = K.star;
-  c.tick = (t) => {
-    const w = Math.sin((t / S.period) * Math.PI * 2);
-    s.rotation = w * S.turn * D2R;
-    s.scale.set((size / s.texture.width) * (S.lo + (S.hi - S.lo) * (0.5 + 0.5 * w)));
-  };
-  return c;
 }
 
 /** A twinkling glint (old star-glint), `lag` seconds into its cycle. */
@@ -166,6 +152,49 @@ export function lamp(value: string, w: number, o: { size: number; fit: number; v
   return b;
 }
 
+/** The tag on a pay button's lower edge: a dark capsule with the price (a star before it) or a percent in gold letters. */
+export class PriceTag extends Container {
+  readonly h: number = K.tag.h;
+  private frame: Frame = capsule(K.tag.h, K.tag.h);
+  private num: Sticker;
+  private star: Sprite | null;
+  constructor(value: string, star = false) {
+    super({ label: "priceTag" });
+    this.num = text(value, "gold", K.tag.size);
+    this.star = star ? pic("rb_star", K.tag.star) : null;
+    this.addChild(this.frame, ...(this.star ? [this.star] : []), this.num);
+    this.set(value);
+  }
+  /** a new value: the tag grows or shrinks around its middle */
+  set(value: string): void {
+    const T = K.tag;
+    this.num.text = value;
+    const w = T.pad * 2 + (this.star ? T.star + T.gap : 0) + this.num.textWidth;
+    this.frame.resize(w, T.h);
+    this.frame.position.set(-w / 2, -T.h / 2);
+    let x = -w / 2 + T.pad;
+    if (this.star) {
+      this.star.position.set(x + T.star / 2, 0);
+      x += T.star + T.gap;
+    }
+    this.num.position.set(x + this.num.textWidth / 2, 0);
+  }
+}
+
+/** A lamp button with a tag on its lower edge: the word is the verb («ОПЛАТИТЬ»), the price or percent is the tag, so
+ *  the word keeps its full size. */
+export interface TaggedLamp extends LampButton {
+  readonly tag: PriceTag;
+}
+export function taggedLamp(value: string, w: number, o: { size: number; fit: number; tag: string; star?: boolean; onTap?: () => void }): TaggedLamp {
+  const b = lamp(value, w, o) as TaggedLamp;
+  const tag = new PriceTag(o.tag, o.star);
+  tag.position.set(0, b.h / 2 + K.tag.dy);
+  b.addChild(tag);
+  Object.defineProperty(b, "tag", { value: tag });
+  return b;
+}
+
 /** The progress bar (old .bar in the almost rows): a dark capsule and a gold jelly that grows to `p` after a moment. */
 export class Bar extends Container {
   private fill;
@@ -194,7 +223,7 @@ export function richLine(segments: readonly (readonly [string, boolean])[], w: n
   const node = new Container({ label: "rich" });
   const words: Label[] = [];
   for (const [part, hot] of segments)
-    for (const wd of part.split(/\s+/).filter(Boolean)) words.push(label(wd, "caption", hot ? bold : plain, { size, shadow: "ink5", align: "left" }));
+    for (const wd of part.split(/ +/).filter(Boolean)) words.push(label(wd, "caption", hot ? bold : plain, { size, shadow: "ink5", align: "left" }));
   const sp = size * K.text.word.space;
   const lines: Label[][] = [[]];
   let used = 0;

@@ -2,7 +2,8 @@
 // the tunnel carries the player to the room; back, the tunnel carries them home. Five round trips: no errors, each
 // scene arrives, and the memory comes back to where it was (the portal's pictures leave the GPU after every trip).
 import { test, expect, type Page } from "./fast";
-import { open, probe } from "./helpers";
+import { open, probe, SIZES, texts } from "./helpers";
+import { grid } from "../../src/design/tokens";
 
 interface Mem { heapMiB: number; atlas: { pages: number; mib: number }; sprites: number }
 type Win = { __tele: { snapshot(): { scene: string; textureMiB: number } }; __probe: { stage(): unknown; busy(): boolean }; __gaps: number[] };
@@ -26,7 +27,12 @@ async function arrived(page: Page, id: string): Promise<void> {
   await expect.poll(() => scene(page), { timeout: 20_000 }).toBe(id);
   await expect.poll(() => busy(page), { timeout: 20_000 }).toBe(false);
   await expect.poll(() => find(page, "portal"), { timeout: 20_000 }).toBeNull();
+  // nothing of the trip is left on the stage: no tunnel, no door, no probe of its frame
+  expect(await find(page, "tunnel")).toBeNull();
+  expect(await find(page, "portalDoor")).toBeNull();
+  expect(await hookOf(page, "portalFrame")).toBeFalsy();
 }
+const hookOf = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook(n), name);
 
 test("door → room → back, five times", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -108,6 +114,115 @@ test("a tap on the door while the way back still plays is ignored", async ({ pag
   expect(await scene(page)).toBe("home");
   const again = await find(page, "door");
   await page.mouse.click(again!.x, again!.y);
+  await arrived(page, "room");
+  expect(errors).toEqual([]);
+});
+
+// ---- the door's frame stays whole on the screen until the dive (the owner's note 8: it ran past the edges on a 402 × 874
+// phone) ----
+for (const [w, h] of [...SIZES, [402, 780]] as [number, number][])
+  test(`${w}×${h}: the door's frame is whole inside the grid margin until the dive`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const errors = await open(page, "q=low&keys=3&secret");
+    await page.waitForTimeout(3000);
+    // every frame of the trip until the dive: the frame's rectangle on the screen
+    await page.evaluate(() => {
+      const hook = (window as unknown as { __probe: { hook(n: string): { x: number; y: number; w: number; h: number; diving: boolean } | undefined } }).__probe.hook;
+      const w = window as unknown as { __frames: { x: number; y: number; w: number; h: number }[]; __seen: boolean };
+      w.__frames = [];
+      const tick = () => {
+        const r = hook("portalFrame");
+        if (r) {
+          w.__seen = true;
+          if (!r.diving) w.__frames.push(r);
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    const door = await find(page, "door");
+    expect(door).not.toBeNull();
+    await page.mouse.click(door!.x, door!.y);
+    await arrived(page, "room");
+    const frames = await page.evaluate(() => (window as unknown as { __frames: { x: number; y: number; w: number; h: number }[] }).__frames);
+    expect(frames.length).toBeGreaterThan(5);
+    const m = w < grid.narrowBelow ? grid.marginNarrow : grid.margin;
+    // on its way from the home's small place (the tap's rebound may touch the edge there) it is on the screen; once it has come to its size it is inside the margin
+    const widest = Math.max(...frames.map((r) => r.w));
+    expect(widest).toBeGreaterThan(w / 3);
+    for (const r of frames) {
+      expect(r.x).toBeGreaterThanOrEqual(-2);
+      expect(r.x + r.w).toBeLessThanOrEqual(w + 2);
+    }
+    const settled = frames.filter((r) => r.w > widest * 0.97);
+    expect(settled.length).toBeGreaterThan(3);
+    for (const r of settled) {
+      expect(r.x).toBeGreaterThanOrEqual(m - 0.5);
+      expect(r.y).toBeGreaterThanOrEqual(m - 0.5);
+      expect(r.x + r.w).toBeLessThanOrEqual(w - m + 0.5);
+      expect(r.y + r.h).toBeLessThanOrEqual(h - m + 0.5);
+    }
+    expect(errors).toEqual([]);
+  });
+
+test("the key counter does not drop when the door opens: the key is spent in the room", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=low&keys=3&secret");
+  await page.waitForTimeout(3000);
+  // the number on the door's key counter, found by where it is (inside the door's box)
+  const counter = () =>
+    page.evaluate(() => {
+      type C = { label?: string; visible: boolean; children?: C[]; getBounds(): { x: number; y: number; width: number; height: number } };
+      const f = (c: C): C | undefined => (c.label === "door" && c.visible ? c : (c.children ?? []).map(f).find(Boolean));
+      const w = window as unknown as { __probe: { stage(): C; texts(): { text: string; x: number; y: number }[] } };
+      const d = f(w.__probe.stage());
+      if (!d) return null;
+      const r = d.getBounds();
+      return w.__probe.texts().filter((t) => t.x >= r.x && t.x <= r.x + r.width && t.y >= r.y && t.y <= r.y + r.height).map((t) => t.text);
+    });
+  expect(await counter()).toEqual(["3"]);
+  const door = await find(page, "door");
+  await page.mouse.click(door!.x, door!.y);
+  await arrived(page, "room");
+  // the room's own counter says the same three
+  const inRoom = (await texts(page)).map((t) => t.text);
+  expect(inRoom).toContain("3");
+  expect(inRoom).not.toContain("2");
+  await probe(page, "back");
+  await arrived(page, "home");
+  await expect.poll(counter, { timeout: 10_000 }).toEqual(["3"]);
+  expect(errors).toEqual([]);
+});
+
+// ---- the way in without a door: the deck's «В КОМНАТУ» (the owner's note 7) ----
+test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, no leaves, and nothing is left behind", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=low&keys=0&show=4&secret&cards=2");
+  const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
+  await expect.poll(() => has("^ОТКРЫТЬ СУНДУК$"), { timeout: 30_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  const open1 = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
+  await page.mouse.click(open1.x + open1.w / 2, open1.y + open1.h / 2);
+  await expect.poll(() => has("^1 / \\d+$"), { timeout: 30_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < 2; i++) {
+    await page.mouse.move(195, 425);
+    await page.mouse.down();
+    for (let j = 1; j <= 12; j++) await page.mouse.move(195 - (150 * j) / 12, 425 + j);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+  }
+  await expect.poll(() => has("^В КОМНАТУ$"), { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(1200);
+  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В КОМНАТУ")!;
+  await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
+  // the blue is on the screen, the door and its leaves are not
+  await expect.poll(() => find(page, "portal"), { timeout: 20_000 }).not.toBeNull();
+  for (let i = 0; i < 6; i++) {
+    expect(await find(page, "portalDoor")).toBeNull();
+    expect(await find(page, "portalHold")).toBeNull();
+    await page.waitForTimeout(150);
+  }
   await arrived(page, "room");
   expect(errors).toEqual([]);
 });

@@ -8,6 +8,7 @@ import { hex, rgba, type ColorName } from "../../design/tokens";
 import { fonts } from "../../design/fonts";
 import { ATLAS_RES, atlasFits, atlasPiece } from "./atlas";
 import { textRes } from "../../core/app";
+import { keepSharp } from "./kit";
 import { uiLook } from "../../design/parts/ui";
 
 const S = uiLook.sticker;
@@ -21,6 +22,11 @@ const RTL_RE = /[֐-ࣿיִ-ﻼ]/;
 export const isRtlText = (s: string): boolean => RTL_RE.test(s);
 const DPR = () => Math.min(2, Math.max(1, devicePixelRatio || 1)) * S.dprBoost;
 const FAMILY = `${fonts.display}, ${fonts.arabic}, sans-serif`;
+const TEXT_FAMILY = `${fonts.text}, ${fonts.arabic}, sans-serif`;
+const LOWER_RE = /\p{Ll}/u;
+const SPACE_RE = /[ \u00A0]/;
+/** a line with lowercase letters is not set in the display face (its lowercase is odd: «д» looks like a g) but in the text face */
+export const isLowerText = (s: string): boolean => LOWER_RE.test(s);
 
 export interface StickerOpts {
   text: string;
@@ -47,20 +53,45 @@ function ctx2d(): CanvasRenderingContext2D {
   if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d")!;
   return measureCtx;
 }
-const font = (size: number) => `${S.weight} ${size}px ${FAMILY}`;
-export function measure(text: string, size: number, track: number): number {
+const font = (size: number, lower: boolean) => (lower ? `${S.textWeight} ${size}px ${TEXT_FAMILY}` : `${S.weight} ${size}px ${FAMILY}`);
+
+/** A line in whole words: the words and where each starts, the line's width. A space is never narrower than `S.wordGap` of
+ *  the size (the outline of a stamped letter would eat a plain one: «ВИДЕОВЧАТ»); right-to-left text is one piece. */
+function runs(text: string, size: number, track: number, lower: boolean): { out: { str: string; x: number }[]; width: number } {
   const c = ctx2d();
-  c.font = font(size);
-  return c.measureText(text).width + Math.max(0, [...text].length - 1) * track;
+  c.font = font(size, lower);
+  if (!SPACE_RE.test(text) || isRtlText(text)) return { out: [{ str: text, x: 0 }], width: c.measureText(text).width + Math.max(0, [...text].length - 1) * track };
+  const gap = Math.max(c.measureText(" ").width, S.wordGap * size);
+  const out: { str: string; x: number }[] = [];
+  let x = 0;
+  for (const part of text.split(/([ \u00A0]+)/)) {
+    if (!part) continue;
+    if (SPACE_RE.test(part[0])) x += part.length * (gap + track);
+    else {
+      out.push({ str: part, x });
+      x += c.measureText(part).width + [...part].length * track;
+    }
+  }
+  return { out, width: x - track };
 }
-export function fitSize(text: string, s: StickerStyle, fit: number): number {
+/** the width of a line; `lower`: whether it is set in the text face (by default: when the line has lowercase letters) */
+export function measure(text: string, size: number, track: number, lower = isLowerText(text)): number {
+  return runs(text, size, track, lower).width;
+}
+export function fitSize(text: string, s: StickerStyle, fit: number, lower = isLowerText(text)): number {
   let size = s.size;
-  while (size > S.minSize && measure(text, size, s.track) > fit) size = Math.floor((size - 0.5) * 10) / 10;
+  while (size > S.minSize && measure(text, size, s.track, lower) > fit) size = Math.floor((size - 0.5) * 10) / 10;
   return size;
 }
 
-function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: number, by: number, hot: boolean, rtl: boolean): void {
-  c.font = font(s.size);
+/** fills or strokes the line word by word at the wider word gap */
+function put(c: CanvasRenderingContext2D, fn: "fillText" | "strokeText", text: string, s: StickerStyle, x: number, y: number, rtl: boolean, lower: boolean): void {
+  if (rtl || !SPACE_RE.test(text)) return c[fn](text, x, y);
+  for (const r of runs(text, s.size, s.track, lower).out) c[fn](r.str, x + r.x, y);
+}
+
+function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: number, by: number, hot: boolean, rtl: boolean, lower: boolean): void {
+  c.font = font(s.size, lower);
   c.textBaseline = "alphabetic";
   c.lineJoin = "round";
   c.direction = rtl ? "rtl" : "ltr";
@@ -74,10 +105,19 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
     c.shadowBlur = S.hot.blur * k;
     c.lineWidth = s.sw * S.hot.stroke;
     c.strokeStyle = hex("gold3");
-    c.strokeText(text, x, by);
+    if (s.sw) put(c, "strokeText", text, s, x, by, rtl, lower);
     c.shadowBlur = 0;
     c.fillStyle = hex("white");
-    c.fillText(text, x, by);
+    put(c, "fillText", text, s, x, by, rtl, lower);
+    c.restore();
+    return;
+  }
+  if (!s.sw && !s.depth) {
+    // small text (see `S.plainMax`): plain letters in the style's lightest colour, one fine shadow; no outline, no depth
+    c.fillStyle = hex(s.fill[0]);
+    c.shadowColor = rgba("ink6", S.plain.alpha);
+    c.shadowOffsetY = S.plain.dy * k;
+    put(c, "fillText", text, s, x, by, rtl, lower);
     c.restore();
     return;
   }
@@ -87,18 +127,18 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   c.shadowColor = rgba("ink6", S.shadow.alpha);
   c.shadowBlur = S.shadow.blur * k;
   c.shadowOffsetY = S.shadow.dy * k;
-  c.strokeText(text, x, by + s.depth);
+  put(c, "strokeText", text, s, x, by + s.depth, rtl, lower);
   c.shadowColor = "transparent";
   for (let d = s.depth; d >= 1; d--) {
-    c.strokeText(text, x, by + d);
-    c.fillText(text, x, by + d);
+    put(c, "strokeText", text, s, x, by + d, rtl, lower);
+    put(c, "fillText", text, s, x, by + d, rtl, lower);
   }
   c.strokeStyle = hex(s.stroke);
-  c.strokeText(text, x, by);
+  put(c, "strokeText", text, s, x, by, rtl, lower);
   const g = c.createLinearGradient(0, by - s.size * S.fillTop, 0, by + s.size * S.fillBottom);
   s.fill.forEach((f: ColorName, i: number) => g.addColorStop(s.fill.length === 1 ? 0 : i / (s.fill.length - 1), hex(f)));
   c.fillStyle = g;
-  c.fillText(text, x, by);
+  put(c, "fillText", text, s, x, by, rtl, lower);
   c.restore();
 }
 
@@ -119,10 +159,17 @@ export class Sticker extends Container {
   }
   private changes = 0;
   private textures: Texture[] = [];
+  /** the letters live here; `keepSharp` slides it onto the pixel grid while the sticker stands */
+  readonly face = new Container({ label: "face" });
+  /** the first letter's corner in the sticker's space (every letter's corner has the same fraction of a pixel) */
+  corner = { x: 0, y: 0 };
+  private stop: () => void;
 
   constructor(opts: StickerOpts) {
     super({ label: "sticker" });
     this.opts = opts;
+    this.addChild(this.face);
+    this.stop = keepSharp(this, this.face, () => this.corner);
     this.build();
   }
 
@@ -156,8 +203,11 @@ export class Sticker extends Container {
     const base = STYLES[this.opts.style] as StickerStyle;
     let s: StickerStyle = { ...base, ...this.opts.tone };
     const text = this.opts.text;
-    if (this.opts.fit) s = { ...s, size: fitSize(text, s, this.opts.fit) };
+    const lower = isLowerText(text);
+    if (this.opts.fit) s = { ...s, size: fitSize(text, s, this.opts.fit, lower) };
     this.squeeze = s.size / ({ ...base, ...this.opts.tone }.size || 1);
+    // small text is not dressed: an outline of 2-3 px closes the counters of 11-15 px letters
+    if (s.size <= S.plainMax) s = { ...s, sw: 0, depth: 0 };
     this.style = s;
     const anchor = this.opts.anchor ?? 0.5;
     const rtl = isRtlText(text);
@@ -166,7 +216,7 @@ export class Sticker extends Container {
     const pad = Math.ceil(s.sw + s.depth + S.padExtra);
     const h = Math.ceil(s.size * S.heightK + pad * 2);
     const by = pad + s.size * S.baselineK;
-    const widths = cells.map((ch) => Math.ceil(measure(ch, s.size, split ? 0 : s.track)) + pad * 2);
+    const widths = cells.map((ch) => Math.ceil(measure(ch, s.size, split ? 0 : s.track, lower)) + pad * 2);
     const W = widths.reduce((a, b) => a + b, 0);
     const rows = this.opts.hot ? 2 : 1;
     const draw = (c: CanvasRenderingContext2D) => {
@@ -174,8 +224,8 @@ export class Sticker extends Container {
       for (let i = 0; i < cells.length; i++) {
         if (cells[i].trim()) {
           const x = rtl ? x0 + widths[i] - pad : x0 + pad;
-          paint(c, cells[i], s, x, by, false, rtl);
-          if (rows === 2) paint(c, cells[i], s, x, by + h, true, rtl);
+          paint(c, cells[i], s, x, by, false, rtl, lower);
+          if (rows === 2) paint(c, cells[i], s, x, by + h, true, rtl, lower);
         }
         x0 += widths[i];
       }
@@ -207,28 +257,35 @@ export class Sticker extends Container {
       src = this.source = new CanvasSource({ resource: cv, resolution: dpr });
     }
     let cx = 0;
-    const total = measure(text, s.size, s.track);
-    const yMid = h / 2 - (by - s.size * S.midK);
+    const total = measure(text, s.size, s.track, lower);
+    // every letter's top-left corner on a whole device pixel of the sticker's own space: the sticker as a whole is then
+    // set on the screen grid by `keepSharp`, and all its letters are on it
+    const grid = (v: number) => Math.round(v * textRes) / textRes;
+    const yMid = grid(s.size * S.midK - by) + h / 2;
+    let first = true;
     const hots: Sprite[] = [];
     for (let i = 0; i < cells.length; i++) {
       const w = widths[i];
       if (cells[i].trim()) {
         const t = new Texture({ source: src, frame: new Rectangle(ox + cx, oy, w, h) });
         this.textures.push(t);
-        // words on whole screen pixels wherever the sticker stands: half a pixel off smears every letter over two
-        const sp = new Sprite({ texture: t, roundPixels: true });
-        sp.anchor.set(split ? 0.5 : anchor, 0.5);
+        const sp = new Sprite({ texture: t });
+        const ax = split ? 0.5 : anchor;
+        sp.anchor.set(ax, 0.5);
         if (split) {
-          const adv = measure(cells.slice(0, i).join(""), s.size, 0) + i * s.track;
-          sp.x = -total * anchor + adv + measure(cells[i], s.size, 0) / 2;
+          const adv = measure(cells.slice(0, i).join(""), s.size, 0, lower) + i * s.track;
+          sp.x = -total * anchor + adv + measure(cells[i], s.size, 0, lower) / 2;
         }
+        sp.x = grid(sp.x - ax * w) + ax * w;
         sp.y = yMid;
+        if (first) this.corner = { x: sp.x - ax * w, y: sp.y - h / 2 };
+        first = false;
         this.parts.push(sp);
-        this.addChild(sp);
+        this.face.addChild(sp);
         if (rows === 2) {
           const ht = new Texture({ source: src, frame: new Rectangle(ox + cx, oy + h, w, h) });
           this.textures.push(ht);
-          const hs = new Sprite({ texture: ht, roundPixels: true });
+          const hs = new Sprite({ texture: ht });
           hs.anchor.copyFrom(sp.anchor);
           hs.position.copyFrom(sp.position);
           hs.alpha = 0;
@@ -238,7 +295,7 @@ export class Sticker extends Container {
       }
       cx += w;
     }
-    for (const hs of hots) this.addChild(hs);
+    for (const hs of hots) this.face.addChild(hs);
     if (hots.length && this.opts.layer) this.opts.layer.attach(...hots);
     this.hots = hots;
     this.textWidth = total;
@@ -264,7 +321,7 @@ export class Sticker extends Container {
 
   private clear(): void {
     if (this.hots.length && this.opts.layer) this.opts.layer.detach(...this.hots);
-    this.removeChildren();
+    this.face.removeChildren();
     for (const p of [...this.parts, ...this.hots]) p.destroy();
     for (const t of this.textures) t.destroy(false);
     this.source?.destroy();
@@ -275,6 +332,7 @@ export class Sticker extends Container {
   }
 
   override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    this.stop();
     this.clear();
     super.destroy(options);
   }

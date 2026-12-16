@@ -1,5 +1,5 @@
 // The spin (old wheel/spin.js, tick.js, land.js). The prize is ALREADY decided when this starts; the motion only
-// shows it: launch (wind-back, camera comes in) → cruise at speed → decay on a very long tail onto the decided sector,
+// shows it: launch (wind-back, the camera draws back and lunges in, overshoots and springs to rest in ~0.9 s) → cruise at speed → decay on a very long tail onto the decided sector,
 // sometimes hanging on a divider (near miss) → landing. Taps during cruise add speed; 18 taps fill the meter and
 // fire TURBO (old turbo.js): faster, hot light on the glass, speed lines, 2.6 s more cruise. Taps never change the prize.
 import gsap from "gsap";
@@ -9,13 +9,14 @@ import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { clamp01, mod } from "../../fx/curves";
 import { spinLook } from "../../design/parts/spin";
+import { ease } from "../../design/tokens";
 import { wheelLook } from "../../design/parts/wheel";
 
 const HUB_IN = wheelLook.view.hubIn;
 const LK = spinLook.draw;
 
 const P = spinLook;
-const BASE: number = P.base, CRUISE: number = P.cruise, DECAY_T: number = P.decaySeconds, ZOOM_AT: number = P.zoomAt;
+const BASE: number = P.base, CRUISE: number = P.cruise, DECAY_T: number = P.decaySeconds;
 /** old ds/shows.js TURBO and turbo.js */
 export const TURBO = P.turbo;
 
@@ -46,10 +47,15 @@ export interface SpinHooks {
   onTap?(stage: number): void;
   /** the meter reached a new stage */
   onStage?(stage: number): void;
+  /** the camera has come in and stands still (the player's UI that waits for it may come now) */
+  onCamera?(): void;
   /** the meter is full: TURBO */
   onTurbo?(): void;
 }
 export interface Spin { done: Promise<void>; /** a tap on the meter or the wheel; false when taps do nothing now */ tap(): boolean }
+
+/** The checks (`__probe.hook("spinShow")`): whether the camera of the spin in play has come to rest. */
+export const camera = { settled: true };
 
 /** Runs one spin to sector `index` of `n`; `done` resolves when the wheel stands still on it. `flick`: the speed of the
  * throw when the finger started it (rad/s), 0 for a press on the button. */
@@ -70,7 +76,7 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
     let lastSec = 0;
     let prevTheta = S.theta;
     let turbo = false, sinceTap: number = LK.runSpin.k1, spinT = 0;
-    S.boost = S.energy = S.stage = S.heat = S.shake = S.punch = 0;
+    S.boost = S.energy = S.stage = S.heat = S.shake = S.punch = S.lunge = 0;
     gsap.killTweensOf(S, "hubIn");
     S.hubIn = 0;
     tapFn = () => {
@@ -142,10 +148,31 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
     // launch: wind back a little, the camera starts to come in
     if (flick) gsap.to(S, { theta: S.theta + flick * P.launch.flickTurn, ...P.launch.flickTime, onComplete: cruise });
     else gsap.to(S, { theta: S.theta - P.launch.windBack, ...P.launch.windBackTime, onComplete: cruise });
-    gsap.timeline({ delay: ZOOM_AT })
-      .to(S, { ...P.launch.zoomIn })
-      .to(S, { ...P.launch.zoomHold })
-      .to(S, { ...P.launch.zoomOut });
+    lunge();
+
+    /** the camera: draws back with the wheel's wind-back, lunges in past the target, springs to rest (spinLook.camera) */
+    function lunge(): void {
+      const C = P.camera, sp = C.spring, o = { t: 0 };
+      camera.settled = false;
+      gsap.killTweensOf(S, "z");
+      gsap.timeline()
+        .to(S, { ...C.prep, overwrite: "auto" })
+        .to(S, { ...C.lunge })
+        .call(() => {
+          // the throw lands: the light flashes, the lamps flash with it
+          S.flashAll = 1;
+          gsap.fromTo(S, { lunge: 0 }, { lunge: 1, ...C.accent.in, onComplete: () => void gsap.to(S, { lunge: 0, ...C.accent.out }) });
+        }, [], C.prep.duration)
+        .to(o, {
+          t: sp.duration, duration: sp.duration, ease: ease.linear,
+          onUpdate: () => void (S.z = 1 + sp.over * Math.exp(-sp.decay * o.t) * Math.cos((Math.PI * 2 * o.t) / sp.period)),
+          onComplete: () => {
+            S.z = 1;
+            camera.settled = true;
+            hooks.onCamera?.();
+          },
+        });
+    }
 
     function cruise(): void {
       phase = "cruise";

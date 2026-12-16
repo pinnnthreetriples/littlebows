@@ -1,10 +1,12 @@
 // The deck's end (old deck-end.js summary) on the carnival stage: the buttons leave, «ГОТОВО!» on its ribbon and two
 // medals on the podium pop in —
-// the keys the sales gave (before the room is found: «СЮРПРИЗ ТВОЙ», the key stays a surprise) and the videos that go
-// to the chat. The choice is sent to the server (choose); then the way on: back to the wheel, or (after a sale) into
-// the room. If the server cannot be reached a toast says so and a retry button appears.
+// the keys the sales gave (the key flies up into its medal out of the deck's key nest, which leaves; before the room is
+// found: «СЮРПРИЗ ТВОЙ», the key stays a surprise, a star flies) and the videos that go to the chat (with no sale: that
+// medal alone, in the middle); a line says what comes next. The choice is sent to the server (choose); then the way on:
+// back to the wheel, or (after a sale) into the room. If the server cannot be reached a toast says so and a retry button
+// appears.
 import gsap from "gsap";
-import { Container } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ease, time } from "../../design/tokens";
 import { summaryLook } from "../../design/parts/summary";
@@ -12,6 +14,8 @@ import { choose } from "../../services/game";
 import { isRetryable, wording } from "../../services/api";
 import { toast as domToast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
+import { probeHook } from "../../core/probe";
+import { D2R } from "../../fx/curves";
 import { label, legibleScale, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
@@ -34,8 +38,10 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     onFrame((t) => lamps.forEach((l) => l.update(t)));
     const tl = gsap.timeline();
 
-    // the buttons and the hint leave
+    // the buttons leave
     tl.to(deck.buttons, { y: M.controlsLeave.dy, alpha: 0, duration: M.controlsLeave.t, ease: ease.in }, 0);
+    // the counter «3 / 3» of a deck that is over leaves too (on a small window the ribbon and medals stand over it)
+    tl.to(deck.scenery.plaque, { alpha: 0, duration: M.controlsLeave.t, ease: ease.in }, 0);
     // the board: title and two medals
     const board = new Container({ label: "board" });
     board.position.set(cx, F.y);
@@ -48,7 +54,8 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     title.position.set(cx - (RB.w * rk) / 2, F.y + RB.dy * s - RB.mid * rk);
     onFrame((t) => title.update(t));
     board.addChild(title);
-    const medal = (side: number, icon: "nt_key" | "fx_star" | "ic_video", iw: number, num: string, line: string, at: number): Container => {
+    /** `flyer`: the icon is not there until the key from the nest arrives (and bumps) */
+    const medal = (side: number, icon: "nt_key" | "fx_star" | "ic_video", iw: number, num: string, line: string, at: number, flyer?: Sprite): Container => {
       const c = new Container({ label: "medal" }), x = cx + side * L.medal.dx * s;
       const m = pic("bt_medal", L.medal.w * s);
       m.position.set(x, F.y + L.medal.dy * s);
@@ -56,23 +63,63 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       ic.position.copyFrom(m.position);
       const n = new Sticker({ text: num, style: "btnViolet", tone: { size: L.num.size, sw: L.num.sw, depth: L.num.depth }, letters: true, hot: true });
       n.position.set(x, F.y + L.num.dy * s);
-      const l = new Sticker({ text: line, style: "gold", tone: { size: L.line.size, sw: L.line.sw, depth: L.line.depth }, fit: L.line.fit, letters: false });
+      const l = label(line, "small", "gold6", { align: "center", shadow: "ink5" });
       l.position.set(x, F.y + L.line.dy * s);
       n.alpha = l.alpha = 0;
       c.addChild(m, ic, n, l);
+      if (flyer) ic.alpha = 0;
       tl.set([n, l], { alpha: 1 }, at);
       tl.add(() => env.run(() => {
+        flyer?.destroy();
+        ic.alpha = 1;
         slam(n);
         haptic("land");
         gsap.fromTo(ic.scale, { x: ic.scale.x * M.bump, y: ic.scale.y * M.bump }, { x: ic.scale.x, y: ic.scale.y, duration: time.long1, ease: ease.spring });
       }), at);
+      medals.push({ name: icon, ring: m, icon: ic });
       return c;
     };
-    const keyLine = !nSold ? tk("deck.noSales") : deck.found ? tk("deck.sumKeys", { n: nSold }) : tk("deck.surpriseYours");
-    board.addChild(
-      medal(-1, deck.found || !nSold ? "nt_key" : "fx_star", deck.found || !nSold ? L.medal.key : L.medal.star, nSold ? `+${nSold}` : "0", keyLine, A.keys),
-      medal(1, "ic_video", L.medal.video, String(nKept), tk("deck.sumVideos", { n: nKept }), A.videos),
-    );
+    const medals: { name: string; ring: Container; icon: Container }[] = [];
+    // the keys' medal (a sale): the key (or the star) rises out of the nest into it, the nest leaves; no sale: the nest
+    // just leaves and the videos' medal stands alone in the middle
+    const nest = deck.nest, art = nest.art, keyIcon = art === "nt_key" ? L.medal.key : L.medal.star;
+    // two medals side by side; a lone one (no sale, or nothing kept) stands in the middle
+    const keySide = nKept ? -1 : 0;
+    let flyer: Sprite | undefined;
+    if (nSold) {
+      const from = nest.socketAt(root), to = { x: cx + keySide * L.medal.dx * s, y: F.y + L.medal.dy * s }, F2 = M.fly, p = { t: 0 };
+      flyer = pic(art, nest.keyWidth);
+      flyer.label = "flyKey";
+      flyer.position.copyFrom(from);
+      flyer.rotation = nest.keyTurn;
+      root.addChild(flyer);
+      const sp = flyer, w1 = keyIcon * s, w0 = nest.keyWidth, ctrl = { x: (from.x + to.x) / 2 + F2.bend * s, y: (from.y + to.y) / 2 };
+      tl.to(p, {
+        t: 1, duration: A.keys - F2.at, ease: ease.inOut,
+        onUpdate: () => {
+          const u = p.t, v = 1 - u;
+          sp.position.set(v * v * from.x + 2 * v * u * ctrl.x + u * u * to.x, v * v * from.y + 2 * v * u * ctrl.y + u * u * to.y);
+          sp.scale.set(((w0 + (w1 - w0) * u) / sp.texture.width));
+          sp.rotation = nest.keyTurn * v + Math.sin(u * Math.PI) * F2.wobble * D2R;
+        },
+      }, F2.at);
+    }
+    nest.dismiss(!!nSold);
+    const keyLine = deck.found ? tk("deck.sumKeys", { n: nSold }) : tk("deck.surpriseYours", { n: nSold });
+    const keyMedal = nSold ? medal(keySide, art, keyIcon, `+${nSold}`, keyLine, A.keys, flyer) : null;
+    if (keyMedal) board.addChild(keyMedal);
+    if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), tk("deck.sumVideos", { n: nKept }), A.videos));
+    // what comes next, above the way on
+    const noteText = !nSold ? tk("deck.sumChat") : deck.found ? tk("deck.sumRoom") : tk("deck.sumSurprise");
+    const note = label(noteText, "caption", "white", { align: "center", shadow: "ink5", wrap: Math.min(L.note.w, env.w - 2 * L.note.side) });
+    note.position.set(cx, Math.min(F.y + L.line.dy * s + L.note.gap, env.h - L.exit.y - L.note.up));
+    note.alpha = 0;
+    root.addChild(note);
+    tl.to(note, { alpha: 1, duration: time.long1, ease: ease.out }, A.videos);
+    probeHook("summary", () => {
+      const r = (c: Container) => { const b = c.getBounds(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+      return { ribbon: r(title), note: r(note), medals: medals.map((m) => ({ name: m.name, ring: r(m.ring), icon: r(m.icon) })), flying: root.children.filter((c) => c.label === "flyKey").length };
+    });
     board.alpha = 0;
     root.addChild(board);
     tl.fromTo(board, { alpha: 0 }, { alpha: 1, duration: time.long3, ease: ease.out, immediateRender: false }, A.board);
@@ -107,7 +154,12 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
           if (retry) gsap.to(retry, { alpha: 0, duration: time.medium1, onComplete: () => void retry?.destroy() });
           retry = null;
           domToast(wording(e));
-          env.run(() => exits(true));
+          // the server gave no keys: the medal dims, the line says where the videos went
+          env.run(() => {
+            if (keyMedal) gsap.to(keyMedal, { alpha: M.refusedDim, duration: time.long1 });
+            note.text = tk("deck.sumChat");
+            exits(true);
+          });
           return;
         }
         sending = false;
@@ -146,9 +198,10 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     function done(room = false): void {
       if (finished) return;
       finished = true;
+      probeHook("summary", null);
       tl.kill();
       // `from`: where the first key is born if this is the way into a room the player has not seen (the keys' medal)
-      const p = root.toGlobal({ x: cx - L.medal.dx * s, y: F.y + L.medal.dy * s });
+      const p = root.toGlobal({ x: cx + keySide * L.medal.dx * s, y: F.y + L.medal.dy * s });
       resolve({ kept: nKept, sold: nSold, keys: nSold, room, from: { x: p.x, y: p.y } });
     }
   });

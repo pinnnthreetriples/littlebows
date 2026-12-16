@@ -31,7 +31,8 @@ test("pointercancel during a deck swipe: the drag ends without a decision, later
   for (let i = 1; i <= 10; i++) await page.mouse.move(CARD.x - 40 - i * 20, CARD.y);
   await page.mouse.up();
   await page.waitForTimeout(1500);
-  expect(await deck(page)).toEqual({ left: 3, sold: 0, kept: 0 });
+  // (the probe also reports the key nest and flights: the deck's three counts are what must not move)
+  expect(await deck(page)).toMatchObject({ left: 3, sold: 0, kept: 0 });
   expect((await texts(page)).some((t) => /^1\s*\/\s*3$/.test(t.text))).toBe(true);
 });
 
@@ -43,7 +44,7 @@ for (const name of ["КОСТИ", "САПЁР"]) {
     await home(page);
     const before = page.url();
     await tapText(page, new RegExp(`^${name}$`));
-    await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Скоро здесь будет новая игра");
+    await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Эта игра скоро откроется");
     await page.waitForTimeout(1500);
     expect(page.url(), "no jump to the old app").toBe(before);
   });

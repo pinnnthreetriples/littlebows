@@ -7,12 +7,13 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
 import { getOffer, offerLeft } from "../../services/game";
 import { time } from "../../services/i18n";
+import { DigitClock } from "../../ui/pixi/clock";
 import { toast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, lamp, note, picH, roundRays, text } from "./parts";
+import { glintMark, note, picH, roundRays, taggedLamp, text } from "./parts";
 
 const K = sheetsLook, O = K.offer, B = K.layout.border;
 
@@ -25,9 +26,25 @@ export async function openOffer(): Promise<void> {
   let y = B + K.layout.padTop;
   const ticks: ((t: number) => void)[] = [];
 
+  // the note and the button are laid out first: on a short screen the picture block gives up the height they need (on
+  // 320 × 480 the ribbon's word was cut off at the top)
+  const nt = note(tk("offer.note"), cw);
+  const cta = taggedLamp(tk("offer.cta"), Math.min(O.cta.w, cw), {
+    size: O.cta.size,
+    fit: O.cta.fit,
+    tag: `\u2212${o.pct}%`,
+    onTap: () => {
+      toast(tk("offer.soon"));
+      s.close();
+    },
+  });
+  const rest = B + K.layout.padTop + s.gap * 3 + O.cap.h + nt.height + O.cta.top + cta.h + O.cta.bottom + K.tag.hang + B;
+  const k = Math.max(K.tag.offMin, Math.min(1, (s.maxH - rest) / O.off.h));
+
   // the picture block: rays, the tag on its string with its glints
   const off = new Container({ label: "off" });
-  off.position.set(0, y);
+  off.position.set(cx * (1 - k), y);
+  off.scale.set(k);
   const rays = new Sprite(roundRays("winrays"));
   rays.anchor.set(0.5);
   rays.blendMode = "add";
@@ -42,7 +59,7 @@ export async function openOffer(): Promise<void> {
   body.y = -pivot;
   const ring = pic("pt_ring", T.ring.w);
   ring.position.set(T.ring.x + T.ring.w / 2 - T.w / 2, T.ring.y + T.ring.w / 2 - pivot);
-  const pct = text(`-${o.pct}%`, "gold", T.pct.size, { fit: T.pct.fit, sw: T.pct.sw, depth: T.pct.depth });
+  const pct = text(`\u2212${o.pct}%`, "gold", T.pct.size, { fit: T.pct.fit, sw: T.pct.sw, depth: T.pct.depth });
   pct.position.set(0, T.pct.y - pivot);
   tag.addChild(body, ring, pct);
   for (const g of O.glints) {
@@ -58,11 +75,13 @@ export async function openOffer(): Promise<void> {
   });
   off.addChild(rays, tag);
   s.content.addChild(off);
-  y += O.off.h + s.gap;
+  y += O.off.h * k + s.gap;
 
   // the timer: stopwatch, the countdown, a flickering flame
   const C = O.cap, W = C.watch;
-  const clock = text(time(offerLeft(o)), "gold", C.time.size, { sw: C.time.sw, depth: C.time.depth });
+  // the characters in cells of fixed widths: a second ticking over moves nothing
+  const clock = new DigitClock("gold", { size: C.time.size, sw: C.time.sw, depth: C.time.depth });
+  clock.text = time(offerLeft(o));
   const fl = picH("sw_flame", C.flame);
   const content = W.size + C.gap + C.time.minW + C.gap + fl.width;
   const capW = content + C.h - C.pad * 2;
@@ -93,23 +112,14 @@ export async function openOffer(): Promise<void> {
   });
   y += C.h + s.gap;
 
-  const nt = note(tk("offer.note"), cw);
   nt.position.set(cx, y + nt.height / 2);
   s.content.addChild(nt);
   y += nt.height + s.gap;
 
-  const cta = lamp(tk("offer.cta"), O.cta.w, {
-    size: O.cta.size,
-    fit: O.cta.fit,
-    onTap: () => {
-      toast(tk("offer.soon"));
-      s.close();
-    },
-  });
   const top = y + O.cta.top;
   cta.position.set(cx, top + cta.h / 2);
   s.content.addChild(cta);
-  y = top + cta.h + O.cta.bottom;
+  y = top + cta.h + O.cta.bottom + K.tag.hang;
   ticks.push((t) => cta.update(t));
 
   // the countdown runs while the sheet is open, to the discount's end
