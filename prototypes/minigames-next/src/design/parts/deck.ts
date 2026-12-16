@@ -13,7 +13,7 @@ export const deckLook = {
     /** the colour wash that grows with the drag: violet for sell, blue for keep (old mock-up .tint) */
     tint: { k: 1.1, alpha: 0.45, sell: "violet5", keep: "blue5" },
     /** the tags in the top corners that grow with the drag: «+1» with a key (sell: the card goes left, the tag is in its right corner), «В ЧАТ» with a video (keep: the left corner) — the corner that stays on the screen */
-    tag: { h: 40, inset: 16, y: 16, icon: 26, size: 17, sw: 3, depth: 2, padL: 9, padR: 14, gap: 5, rot: 10, fit: 110 },
+    tag: { h: 40, inset: 16, y: 16, icon: 26, padL: 9, padR: 14, gap: 5, rot: 10, fit: 110 },
     clapper: { y: -16, bob: 2.2, turn: 6.2832, period: 3.2, scale: 1.12, loop: 6 },
   },
   geo: {
@@ -42,7 +42,7 @@ export const deckLook = {
     beam: { w: 330, h: 470, alpha: 0.6, rot: 21, sway: 4, periodL: 3.2, periodR: 2.7 },
     /** the plaque on two chains with the counter «1 / 5» */
     chain: { w: 11, dx: 32, y: 72 },
-    plaque: { w: 130, h: 46, y: 132, text: 20, sw: 3, depth: 2, fit: 110, bump: 1.18 },
+    plaque: { w: 130, h: 46, y: 132, fit: 110, bump: 1.18 },
     /** the podium under the card (its centre below the card's centre) and the light on it */
     podium: { w: 350, dy: 118.5 },
     podGlow: { dy: 103.5, w: 300, h: 90, alpha: 0.7, low: 0.6, period: 1.4 },
@@ -65,14 +65,14 @@ export const deckLook = {
     nest: {
       bottom: 197, h: 40, side: 8,
       pad: { l: 4, gap: 6, r: 14 },
-      /** the hint's words (the text face, no outline, `size` px at every window size): white and bold, then light lilac;
+      /** the hint's words : what it is, then what it gives;
        *  the capsule grows to their lines (`gap` between, `padY` above and below, `padL` before the socket, `padR` after) */
-      hint: { size: 13, gap: 2, padY: 13, padL: 12, padR: 26, c1: "white", c2: "violet2" },
+      hint: { gap: 2, padY: 13, padL: 12, padR: 26 },
       /** the socket: its width, the rim, the dark hole and the rim's colours, the key's width inside it (a star: its own),
        *  the empty key's tint and alpha, the glow behind a key, the flash and the ring when a key arrives */
       socket: { d: 34, rim: 2.5, inner: 2, hole: "violet12", holeAlpha: 1, rimColor: "gold8", innerColor: "ink5", key: 26, star: 20, keyRot: -40, ghost: "ink6", ghostAlpha: 0.8, glow: { w: 48, alpha: 0.55, tint: "gold5" }, flash: { w: 76, tint: "gold3" }, ring: { w: 64 } },
-      /** the number: the room it keeps (the digits grow), the letters, its look while the nest is empty */
-      num: { minW: 14, size: 20, sw: 3, depth: 2, empty: 0.55 },
+      /** the number: the room it keeps (the digits grow), its look while the nest is empty */
+      num: { minW: 14, empty: 0.55 },
     },
     /** the two choice buttons on the grid: the width they have on the 390 phone (narrower on a narrower screen, so that
      *  both stand inside the margins `side` with `gutter` between), centre from the bottom */

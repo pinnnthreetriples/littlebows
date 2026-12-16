@@ -1,12 +1,14 @@
 // Small building blocks every Pixi screen uses: a picture at a width, press feedback (SPEC press feedback: a quick press, a slower
-// release, a light haptic), plain text in a type role.
+// release, a light haptic), plain text in a role of the set (design/type-set.ts).
 import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Sprite, Text, type ContainerChild } from "pixi.js";
 import { app, textRes } from "../../core/app";
 import { onFrame } from "../../core/loop";
 import type { ArtName } from "../../design/art";
-import { ease, legible, palette, time, touch, type as T, type ColorName, type TypeRole } from "../../design/tokens";
-import { pixiFamilies, type FontSlot } from "../../design/fonts";
+import { ease, legible, palette, time, touch } from "../../design/tokens";
+import { lineOf, typeSet, type PlainRole, type TextLook } from "../../design/type-set";
+import { pixiFamilies } from "../../design/fonts";
+import { currentLang } from "../../services/i18n";
 import { tex } from "../../core/assets";
 import { haptic } from "../../core/telegram";
 import { onCancel } from "../../core/pointer";
@@ -90,7 +92,8 @@ export function pic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
   return s;
 }
 
-type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; upper?: boolean; track?: number; shadow?: ColorName; family?: FontSlot; size?: number };
+/** `shown`: the scale its part is drawn at on the screen; the letters grow back to legible.px under 1 */
+type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: number };
 
 // One letter page per family+weight+size for every label in the game (letters drawn white, coloured by tint), so
 // labels of any colour batch together with the art. The letters are drawn at the size they are shown, at the screen's
@@ -107,12 +110,12 @@ function letterFont(family: string[], weight: string, size: number): string {
   return name;
 }
 
-/** Plain text in a type role (DOM-like text: names, lines, captions). Origin: vertical middle, `align` horizontally. */
+/** Plain text in a role of the set (names, lines, captions). Origin: vertical middle, `align` horizontally. */
 export class Label extends Container {
   private main!: BitmapText | Text;
   /** the letters' size in its own units (the overflow check multiplies it by the world scale) */
   get fontPx(): number {
-    return this.opts.size ?? T[this.role].size;
+    return Math.max(typeSet[this.role].size, legible.px / (this.opts.shown ?? 1));
   }
   private under: BitmapText | Text | null = null;
   private value = "";
@@ -120,7 +123,7 @@ export class Label extends Container {
   readonly face = new Container({ label: "face" });
   private corner: { x: number; y: number } | null = null;
   private stop: () => void;
-  constructor(text: string, private role: TypeRole, private color: ColorName, private opts: LabelOpts = {}) {
+  constructor(text: string, private role: PlainRole, private opts: LabelOpts = {}) {
     super({ label: "label" });
     this.addChild(this.face);
     this.stop = keepSharp(this, this.face, () => this.letterCorner());
@@ -142,7 +145,7 @@ export class Label extends Container {
     return this.value;
   }
   set text(v: string) {
-    if (this.opts.upper) v = v.toUpperCase();
+    if (typeSet[this.role].caps) v = v.toLocaleUpperCase(currentLang());
     if (v === this.value && this.main) return;
     this.value = v;
     const rtl = RTL_RE.test(v);
@@ -158,17 +161,18 @@ export class Label extends Container {
   private make(rtl: boolean): void {
     this.main?.destroy();
     this.under?.destroy();
-    const r = T[this.role];
+    const r: TextLook = typeSet[this.role];
     const o = this.opts;
-    const family = pixiFamilies(o.family ?? (r.family as FontSlot)), size = o.size ?? r.size, weight = String(r.weight) as "800";
+    const family = pixiFamilies(r.face), size = this.fontPx, weight = String(r.weight) as "800";
+    const color = palette[r.fill[0]];
     const style = {
       fontFamily: rtl ? family : letterFont(family, weight, size),
       fontSize: size,
       fontWeight: weight,
-      lineHeight: o.size ? o.size * (r.line / r.size) : r.line,
-      fill: rtl ? palette[this.color] : palette.white,
+      lineHeight: (size * lineOf(r.size)) / r.size,
+      fill: rtl ? color : palette.white,
       align: o.align ?? "left",
-      letterSpacing: o.track ?? 0,
+      letterSpacing: r.track,
       wordWrap: !!o.wrap,
       wordWrapWidth: o.wrap ?? 0,
     } as const;
@@ -178,22 +182,18 @@ export class Label extends Container {
       t.anchor.set(o.align === "center" ? 0.5 : o.align === "right" ? 1 : 0, 0.5);
       return t;
     };
-    this.under = o.shadow ? mk(palette[o.shadow]) : null;
-    if (this.under) this.under.y = uiLook.kit.shadowDy;
-    this.main = mk(palette[this.color]);
-    if (this.under) this.face.addChild(this.under);
-    this.face.addChild(this.main);
+    this.under = mk(palette[r.shade]);
+    this.under.y = uiLook.kit.shadowDy;
+    this.main = mk(color);
+    this.face.addChild(this.under, this.main);
     this.corner = null;
   }
 }
 
-export function label(text: string, role: TypeRole, color: ColorName, opts: LabelOpts = {}): Label {
-  return new Label(text, role, color, opts);
+export function label(text: string, role: PlainRole, opts: LabelOpts = {}): Label {
+  return new Label(text, role, opts);
 }
 
-/** The letter size, in a part's own units, that shows at least `legible.px` on the screen when the part is drawn at
- *  `scale` (under 1 on a small window); `size` itself when that is enough. */
-export const legibleSize = (size: number, scale: number): number => Math.max(size, legible.px / scale);
 /** The scale for a part whose smallest letters are `size` (own units): `scale`, or more if its letters would show under
  *  `legible.px` (the part grows past its share on a small window). */
 export const legibleScale = (scale: number, size: number): number => (size * scale < legible.px ? legible.px / size : scale);

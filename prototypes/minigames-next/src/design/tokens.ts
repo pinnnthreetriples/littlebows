@@ -86,16 +86,13 @@ export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999
 /** Touch: targets at least 48×48, 8 apart. */
 export const touch = { min: 48, gap: 8, pressScale: 0.96 } as const;
 
-/** The lamp button's three standard sizes (owner 2026-12-14: one scale, no size picked per screen): `wide` for a
- *  purchase, `main` for the one action of a sheet, `compact` for «понятно»-like answers. Width (CSS px), label size, the
- *  share of the width the label may take. */
-export const cta = {
-  wide: { w: 300, size: 22, fit: 0.62 },
-  main: { w: 250, size: 20, fit: 0.64 },
-  compact: { w: 200, size: 18, fit: 0.66 },
-} as const;
+/** The lamp button's three standard widths, CSS px (owner 2026-12-14: one scale, no size picked per screen): `wide` for a
+ *  purchase, `main` for the one action of a sheet, `compact` for «понятно»-like answers. Its word is one size on all of them
+ *  (design/type-set.ts `btn`) and has the same room on the glass (uiLook.lampButton.frame.word). */
+export const cta = { wide: { w: 300 }, main: { w: 250 }, compact: { w: 200 } } as const;
 
-/** Type roles (SPEC §5): size/line in CSS px, family slot, weight. Families come from design/fonts.ts. */
+/** Type roles of the DOM pages (the owner's wheels editor, «no connection», the toast) as CSS variables: size/line in CSS px,
+ *  family slot, weight. Everything drawn in Pixi takes its lettering from design/type-set.ts instead. */
 export const type = {
   winHuge: { size: 56, line: 60, family: "display", weight: 900 },
   ribbon: { size: 32, line: 36, family: "display", weight: 900 },
@@ -108,15 +105,14 @@ export const type = {
   bodyStrong: { size: 16, line: 24, family: "text", weight: 800 },
   caption: { size: 14, line: 20, family: "text", weight: 700 },
   small: { size: 12, line: 16, family: "text", weight: 700 },
-  sectorNum: { size: 20, line: 22, family: "display", weight: 900 },
 } as const;
 export type TypeRole = keyof typeof type;
 /** The smallest text anywhere: the one place of the minimum (legible.px and the sticker's minSize read it). */
 export const minTextSize = 12;
 /** Letters on the screen at every window size (owner 2026-12-15): never under `px` CSS px, never squeezed to fit harder
  *  than `squeeze`. A part drawn smaller than its 390 × 844 size on a small window (the 390 × 700 game stage, the
- *  profile's 390 column, the deck's card zone) gets its letters back up to `px` (ui/pixi/kit.ts: legibleSize,
- *  legibleScale); at 390 × 844 nothing is under it, so nothing changes there. tests/e2e/matrix.spec.ts checks it. */
+ *  profile's 390 column, the deck's card zone) gets its letters back up to `px` (ui/pixi/sticker.ts letterSize,
+ *  kit.ts legibleScale); at 390 × 844 nothing is under it, so nothing changes there. tests/e2e/matrix.spec.ts checks it. */
 export const legible = { px: minTextSize, squeeze: 0.75 } as const;
 
 /** Durations in seconds. Actions take one of sixteen steps; ambient loops are deliberately out of step. */

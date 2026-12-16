@@ -5,17 +5,18 @@ import gsap from "gsap";
 import { CanvasSource, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { grade, raysArt, rigOf, toneOf, type Prize } from "../../design/catalog";
-import { ease, palette, rgba, type as TY } from "../../design/tokens";
+import { ease, palette, rgba } from "../../design/tokens";
 import { haptic } from "../../core/telegram";
 import { glow, ring as ringTex } from "../../fx/textures";
 import { confetti, Emitter, firework, fountain, puff } from "../../fx/particles";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { isRtlText, Sticker, warmStickers } from "../../ui/pixi/sticker";
+import { StarLine } from "../../ui/pixi/starLine";
+import { isRtlText, letterSize, Sticker, warmStickers } from "../../ui/pixi/sticker";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import { onFrame } from "../../core/loop";
 import { LampButton } from "../../ui/pixi/lampButton";
-import { label, legibleSize, pic, pressable, sharpPic } from "../../ui/pixi/kit";
+import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { getWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
@@ -137,11 +138,6 @@ export class WinWindow {
     this.entrance();
   }
 
-  /** a letter size of the stage that is not under legible.px on the screen */
-  private ls(size: number): number {
-    return legibleSize(size, this.stage);
-  }
-
   private buildBody(): void {
     const p = this.info.prize;
     let y: number = W.layout.bodyTop + (this.hy - W.layout.hy);
@@ -155,7 +151,7 @@ export class WinWindow {
     // value
     if (!this.miss) {
       const text = this.valueText(p.kind === "discount" ? p.n : 0);
-      const vo = { style: "gold", fit: W.layout.valueFit, letters: true, hot: true } as const;
+      const vo = { role: "win", fit: W.layout.valueFit, letters: true, hot: true } as const;
       this.value = add(new Sticker({ text, ...vo }), W.layout.valueH);
       this.value.alpha = 0;
       // the count-up's numbers are drawn ahead, one per frame, while the window charges
@@ -168,7 +164,7 @@ export class WinWindow {
     if (p.kind === "video") {
       // the shop's price in stars, as every other price of the game; with no star price there is no line (not dollars)
       if (p.priceStars) {
-        const price = label(tr("win.shopPrice", { price: num(p.priceStars) }), "caption", "violet1", { align: "center", shadow: "ink6", size: this.ls(TY.caption.size) });
+        const price = new StarLine(tr("win.shopPrice", { price: num(p.priceStars) }), "text", { align: 0.5, shown: this.stage });
         lines.push(add(price, W.layout.priceH));
       }
       lines.push(add(this.pill(tr("win.videosWait")), W.layout.pillH));
@@ -194,14 +190,14 @@ export class WinWindow {
       const orn = new Container({ label: "ornament" });
       ornament(orn);
       orn.position.set(CX, M.ornY);
-      const ln = label(tr("win.missLine"), "label", "gold4", { align: "center", wrap: W.layout.missWrap, size: this.ls(M.size) });
+      const ln = label(tr("win.missLine"), "hot", { align: "center", wrap: W.layout.missWrap, shown: this.stage });
       ln.position.set(CX, M.lineY);
       this.body.addChild(orn, ln);
       lines.push(orn, ln);
       // how many spins are left (the room's miss says its keys under the button instead)
       const keys = this.info.againCost && "keys" in this.info.againCost;
       if (!keys) {
-        const left = label(tr("win.triesLeft", { n: num(getWallet().tries) }), "body", "violet1", { align: "center", size: this.ls(TY.body.size) });
+        const left = label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: this.stage });
         // a long line above (two rows) moves it down
         left.position.set(CX, Math.max(M.leftY, M.lineY + (ln.height + left.height) / 2 + M.gap));
         this.body.addChild(left);
@@ -214,8 +210,8 @@ export class WinWindow {
     const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : tr("win.again");
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
     // on a small window the button grows with its word (one share of the word to the glass at every size)
-    const BT = W.layout.button, bk = this.ls(BT.tone.size) / BT.tone.size;
-    const b = new LampButton(main, BT.w * bk, { onTap: () => this.close(act), fit: BT.fit * bk, short: p.kind === "video" ? tr("win.open.short") : undefined, shown: this.stage, tone: { ...BT.tone, size: BT.tone.size * bk } });
+    const BT = W.layout.button, bk = letterSize("btn", this.stage) / letterSize("btn");
+    const b = new LampButton(main, BT.w * bk, { onTap: () => this.close(act), short: p.kind === "video" ? tr("win.open.short") : undefined, shown: this.stage });
     b.position.set(CX, p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2));
     b.alpha = 0;
     this.buttons.push(b);
@@ -224,7 +220,7 @@ export class WinWindow {
     const c = this.info.againCost;
     if (act === "again" && c) {
       const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
-      const cost = label(text, "caption", "gold3", { align: "center", shadow: "ink6", size: this.ls(TY.caption.size) });
+      const cost = new StarLine(text, "text", { align: 0.5, shown: this.stage });
       cost.position.set(CX, b.y + b.h / 2 + W.layout.costDy);
       cost.label = "cost";
       cost.alpha = 0;
@@ -248,7 +244,7 @@ export class WinWindow {
   private pill(text: string): Container {
     const P = W.layout.pill;
     const c = new Container({ label: "pill" });
-    const l = label(text, "caption", "green2", { size: this.ls(TY.caption.size) });
+    const l = label(text, "good", { shown: this.stage });
     const ck = pic("ui_check", P.check);
     // [side · check · gap · words · side]: the same room at both ends, the row centred on 0
     const w = P.side * 2 + P.check + P.gap + l.textWidth;
@@ -270,22 +266,22 @@ export class WinWindow {
     return c;
   }
 
-  /** «Всего звёзд: 45» as one centred row: the words, the prize's icon, the number in gold (plain words right to left) */
+  /** «Всего звёзд: 45» as one centred row: the words, the number in gold, the prize's icon after it (plain words right to left) */
   private totalRow(key: "win.starsTotal" | "win.triesTotal", icon: ArtName, n: number): Container {
     const T = W.layout.total;
     const c = new Container({ label: "total" });
     const value = num(n), text = tr(key, { n: value });
     const at = text.lastIndexOf(value);
     if (isRtlText(text) || at < 0) {
-      c.addChild(label(text, "body", "violet1", { align: "center", size: this.ls(TY.body.size) }));
+      c.addChild(label(text, "text", { align: "center", shown: this.stage }));
       return c;
     }
-    const before = label(text.slice(0, at).trim(), "body", "violet1", { size: this.ls(TY.body.size) });
+    const before = label(text.slice(0, at).trim(), "text", { shown: this.stage });
     const ic = pic(icon, T.icon);
-    const big = new Sticker({ text: value, style: "gold", tone: { ...T.num } });
+    const big = new Sticker({ text: value, role: "numS", shown: this.stage });
     const after = text.slice(at + value.length).trim();
-    const tail = after ? label(after, "body", "violet1", { size: this.ls(TY.body.size) }) : null;
-    const parts: [Container, number][] = [[before, before.textWidth], [ic, T.icon], [big, big.textWidth], ...(tail ? [[tail, tail.textWidth] as [Container, number]] : [])];
+    const tail = after ? label(after, "text", { shown: this.stage }) : null;
+    const parts: [Container, number][] = [[before, before.textWidth], [big, big.textWidth], [ic, T.icon], ...(tail ? [[tail, tail.textWidth] as [Container, number]] : [])];
     let x = -(parts.reduce((a, [, w]) => a + w, 0) + T.gap * (parts.length - 1)) / 2;
     for (const [p, w] of parts) {
       // the icon and the sticker are centred on their own middle (a sticker's picture has room for its outline)

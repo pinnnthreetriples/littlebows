@@ -1,5 +1,5 @@
 // The hint bubble (the deck's «ПРОДАЙ ВИДЕО — ПОЛУЧИШЬ КЛЮЧ»): the gold-framed violet capsule, an icon on the left, two
-// lines of sticker text (white, then gold), a gold tail under it pointing at what it speaks of. As wide as its text.
+// lines (what to do in gold, then what it gives), a gold tail under it pointing at what it speaks of. As wide as its text.
 // Origin: the middle of its top edge.
 import { Container, Graphics, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
@@ -21,8 +21,8 @@ export class Bubble extends Container {
   constructor(icon: ArtName, line1: string, line2: string, private aim = 0) {
     super({ label: "bubble" });
     const fit = B.maxW - B.padL - B.icon - B.gap - B.padR;
-    this.l1 = new Sticker({ text: line1, style: "btnViolet", tone: { size: B.l1.size, sw: B.l1.sw, depth: B.l1.depth, track: B.l1.track }, fit, letters: false, anchor: 0 });
-    this.l2 = new Sticker({ text: line2, style: "gold", tone: { size: B.l2.size, sw: B.l2.sw, depth: B.l2.depth, track: B.l2.track }, fit, letters: false, anchor: 0 });
+    this.l1 = new Sticker({ text: line1, role: "head", fit, anchor: 0 });
+    this.l2 = new Sticker({ text: line2, role: "text", fit, anchor: 0 });
     this.set(icon, line1, line2);
   }
 

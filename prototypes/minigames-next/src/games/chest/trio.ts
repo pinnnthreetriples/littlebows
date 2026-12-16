@@ -50,7 +50,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
 
     // ---- the stage, the ribbon, the bubble, the chests on the podium, the buttons ----
     const { scenery, rays } = stage(lay, cx);
-    const title = new Ribbon(tk("trio.title"), L.ribbon.tone);
+    const title = new Ribbon(tk("trio.title"), L.ribbon.tone, lay.rk);
     title.scale.set(lay.rk);
     title.position.set(cx - (L.ribbon.w * lay.rk) / 2, lay.ribbonY);
     const hint = new Bubble("ic_video", tk("trio.hint1"), tk("trio.hint2"));
@@ -198,7 +198,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         const chosen = r.chest ?? 0;
         row.forEach((c, i) => (i === chosen ? open(i, 0, tl, Math.min(O.grow, fits(c, c.slot.x))) : dim(i, tl)));
       }
-      const res = new Sticker({ text: tk(RESULT[r.outcome] ?? "trio.toChat"), style: "gold", tone: { size: L.result.size, sw: L.result.sw, depth: L.result.depth }, fit: W - 2 * L.side, letters: false });
+      const res = new Sticker({ text: tk(RESULT[r.outcome] ?? "trio.toChat"), role: "hot", fit: W - 2 * L.side });
       res.position.set(cx, lay.resultY);
       res.alpha = 0;
       root.addChild(res);

@@ -7,11 +7,12 @@ import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
 import { haloNight } from "../../fx/textures";
 import { label, pic } from "../../ui/pixi/kit";
+import { LampButton } from "../../ui/pixi/lampButton";
 import { panel } from "../../ui/pixi/frames";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, lamp, note, tone } from "./parts";
+import { glintMark, note } from "./parts";
 
 const K = sheetsLook, Y = K.lure, B = K.layout.border;
 const wave = (t: number, period: number): number => 0.5 - 0.5 * Math.cos((t / period) * Math.PI * 2);
@@ -34,9 +35,7 @@ export async function openRoomLure(): Promise<boolean> {
   // long for one line (squeezed under `squeeze`) go in two, split at the space nearest their middle
   const P = Y.prize, full = tk("lure.win");
   const mk = (text: string, fit: number): Sticker => {
-    const w = new Sticker({ text, style: "gold", tone: tone(P.size), letters: true, hot: true });
-    w.setFit(fit);
-    return w;
+    return new Sticker({ text, role: "big", fit, letters: true, hot: true });
   };
   const starW = P.gap + P.star;
   let words = [mk(full, cw - starW)];
@@ -46,15 +45,15 @@ export async function openRoomLure(): Promise<boolean> {
     words[0].destroy();
     words = [mk(full.slice(0, at), cw), mk(full.slice(at + 1), cw - starW)];
   }
-  const wordsH = P.line * (words.length - 1) + P.size, lastY = P.pad + wordsH - P.size / 2;
+  const wordsH = P.line * (words.length - 1) + P.h, lastY = P.pad + wordsH - P.h / 2;
   // the rest of the sheet first: the heap gets the height they leave on this screen
   const line = note(tk("lure.line"), cw);
-  const cta = lamp(tk("deck.toWheel"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, short: tk("deck.toWheel.short"), onTap: () => {
+  const cta = new LampButton(tk("deck.toWheel"), Y.cta.w, { short: tk("deck.toWheel.short"), onTap: () => {
     go = true;
     s.close();
   } });
   const S = Y.steps, pw3 = (cw - S.gap * 2) / 3;
-  const says = (["lure.step1", "lure.step2", "lure.step3"] as const).map((k) => label(tk(k), "caption", "white", { align: "center", wrap: pw3 - 2 * S.side, size: S.size, shadow: "ink5" }));
+  const says = (["lure.step1", "lure.step2", "lure.step3"] as const).map((k) => label(tk(k), "row", { align: "center", wrap: pw3 - 2 * S.side }));
   const more = Math.max(0, ...says.map((x) => x.height - S.textH)), stepsH = S.h + more;
   const rest = y + P.pad + wordsH + Y.heap.gap + Y.heap.pad + line.height + stepsH + s.gap * 3 + Y.cta.top + cta.h + Y.cta.bottom + B;
   const heap = pic("st_heap", Y.heap.w), hk = Math.min(1, (s.maxH - rest) / heap.height), bare = hk < Y.heap.min;
@@ -69,7 +68,7 @@ export async function openRoomLure(): Promise<boolean> {
   // the star stands after the last line; the lines above it are centred
   const last = words[words.length - 1], star = pic("rb_star", P.star);
   const pw = last.textWidth + starW;
-  words.forEach((w, k) => w.position.set(cx, P.pad + P.size / 2 + P.line * k));
+  words.forEach((w, k) => w.position.set(cx, P.pad + P.h / 2 + P.line * k));
   last.position.set(cx - pw / 2 + last.textWidth / 2, lastY);
   star.position.set(cx + pw / 2 - P.star / 2, lastY);
   hero.addChild(halo, heap, ...words, star);
@@ -100,7 +99,7 @@ export async function openRoomLure(): Promise<boolean> {
     tx.position.set(x + pw3 / 2, S.textY + more / 2);
     steps.addChild(plate, ic, tx);
     if (i < 2) {
-      const ar = new Sticker({ text: "›", style: "gold", tone: tone(S.arrow) });
+      const ar = new Sticker({ text: "›", role: "num" });
       ar.position.set(x + pw3 + S.gap / 2, stepsH / 2);
       steps.addChild(ar);
     }

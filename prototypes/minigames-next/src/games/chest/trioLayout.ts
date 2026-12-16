@@ -1,6 +1,5 @@
 // Where everything of the three chests' screen stands (games/chest/trio.ts), for any window: the column «ribbon → bubble
 // → chests on the podium → buttons» at equal steps, the chests as big as the grid allows. Pure numbers, no drawing.
-import { sticker } from "../../design/catalog";
 import { trioLook } from "../../design/parts/trio";
 import { uiLook } from "../../design/parts/ui";
 import { measure } from "../../ui/pixi/sticker";
@@ -19,7 +18,7 @@ export interface TrioLayout {
   sell: Spot; all: Spot; h: number; stacked: boolean; resultY: number;
 }
 
-const wordW = (text: string) => measure(text, D.tone.size, sticker.btnGreen.track);
+const wordW = (text: string) => measure(text, "btn");
 
 /** the buttons and the top edge of their block (the price pill sticks out above the green one) */
 function buttons(W: number, H: number, sellText: string, allText: string) {
@@ -28,9 +27,9 @@ function buttons(W: number, H: number, sellText: string, allText: string) {
   const F = uiLook.lampButton.frame, ends = 2 * F.glassX * F.h * h;
   const need = [wordW(sellText), wordW(allText)].map((w) => w / F.word + ends);
   const y = H - Math.max(D.bottomMin, Math.min(D.bottom, H * D.bottomK));
-  const under = L.caption.dy + L.caption.size;
+  const under = L.caption.dy + L.caption.h;
   // the price pill's top on the green button's corner
-  const pill = (cy: number) => Math.min(cy - h / 2, cy + (L.price.dy * h) / 2 - L.price.h / 2);
+  const pill = (cy: number) => Math.min(cy - h / 2, cy + (L.price.dy * h) / 2 - uiLook.tag.h / 2);
   const row = Math.min(grid, D.rowMax) - D.gap;
   if (need[0] + need[1] <= row) {
     const wa = Math.min(row - need[0], Math.max(need[1], row * D.greenK)), ws = row - wa, x0 = W / 2 - (row + D.gap) / 2;
@@ -49,8 +48,8 @@ function row(c: number) {
 
 export function trioLayout(W: number, H: number, sellText: string, allText: string): TrioLayout {
   const btn = buttons(W, H, sellText, allText), cx = W / 2;
-  const minK = L.ribbon.minPx / uiLook.ribbon.title.size, hintH = B.h + B.tail.h;
-  const rk = Math.max(minK, Math.min(L.ribbon.k, (W - L.side) / L.ribbon.w));
+  const hintH = B.h + B.tail.h;
+  const rk = Math.max(L.ribbon.minK, Math.min(L.ribbon.k, (W - L.side) / L.ribbon.w));
   const rh = L.ribbon.h * rk, unit = row(1);
   const cWide = (W - 2 * L.side) / unit.rowW;
   // a roomy screen keeps the arch's crown clear and steps of `stepMin` at least; a short one packs tight
@@ -71,6 +70,6 @@ export function trioLayout(W: number, H: number, sellText: string, allText: stri
   const base = midTop + r.sizes[1] * (C.topK + C.baseK) - C.forward;
   const at = r.dx.map((dx, i) => ({ x: cx + dx, y: base + (i === 1 ? C.forward : 0) - r.sizes[i] * C.baseK }));
   const podium = { x: cx, y: base + P.stand * r.pk, k: r.pk };
-  const resultY = Math.min(base + P.below * r.pk + L.result.dy, btn.sell.y - btn.h / 2 - L.result.size);
+  const resultY = Math.min(base + P.below * r.pk + L.result.dy, btn.sell.y - btn.h / 2 - L.result.h);
   return { rk, ribbonY: y0, hintY, sizes: r.sizes, at, base, rowW: r.rowW, podium, sell: btn.sell, all: btn.all, h: btn.h, stacked: btn.stacked, resultY };
 }

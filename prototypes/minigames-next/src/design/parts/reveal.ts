@@ -17,7 +17,7 @@ export const revealLook = {
   rune: { r: 150, dash: 36, dashOn: 0.55, width: 2, inner: 14, innerW: 1.5, innerAlpha: 0.6, dots: 30, dotR: 1.6, dotsIn: 30, color: "cyan1", dotColor: "night1", alpha: 0.9, turn: time.loop12 },
   orbit: { n: 9, size: 28, k: 0.5, turn: time.loop10 },
   mist: { y: 150, rise: 40, a: { w: 520, x: -160, drift: 40, period: time.loop12 }, b: { w: 460, x: 60, drift: -50, period: time.loop11 }, alpha: 0.9 },
-  cap: { size: 27, fit: 356 },
+  cap: { fit: 356 },
   gather: { n: 22, nHole: 16, r: 150, rSpan: 170, span: 0.3, spanHole: 0.25, size: 14, sizeSpan: 16, scale: 1.3, end: 0.2, turn: 260, off: 10,
     move: { duration: time.long2, ease: ease.in }, sink: { duration: time.long2, ease: ease.inStrong } },
   /** a tap plays the rest this much faster */

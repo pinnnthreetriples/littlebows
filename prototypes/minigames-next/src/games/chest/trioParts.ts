@@ -11,15 +11,18 @@ import { D2R, TAU } from "../../fx/curves";
 import { glow, haloNight, rays } from "../../fx/textures";
 import { glintMark } from "../../screens/sheets/parts";
 import { Frame } from "../../ui/pixi/frames";
+import { uiLook } from "../../design/parts/ui";
+import { num } from "../../services/i18n";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
+import { Price } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 import { tk } from "./common";
 import { ChestRig } from "./rig";
 import { Scenery } from "./scenery";
 import type { Spot, TrioLayout } from "./trioLayout";
 
-const L = trioLook.layout, C = L.chest, D = L.buttons, Y = sheetsLook.key;
+const L = trioLook.layout, C = L.chest, Y = sheetsLook.key;
 type Tick = (t: number) => void;
 
 /** the deck's stage: arch, curtains, spotlights and the podium under the row (no counter plaque); the rays behind */
@@ -56,13 +59,9 @@ export function chests(lay: TrioLayout, tap: (i: number) => void, pressable: (c:
   });
 }
 
-const line = (text: string, size: number) =>
-  new Sticker({ text, style: "gold", tone: { size, sw: L.caption.sw, depth: L.caption.depth }, letters: false });
-
 /** a line under a button; `icon`: a picture before it */
 function caption(text: string, at: Spot, h: number, icon?: "nt_key"): Container {
-  const c = new Container({ label: "caption" }), s = line(text, L.caption.size);
-  s.setFit(at.w);
+  const c = new Container({ label: "caption" }), s = new Sticker({ text, role: "cap", fit: icon ? at.w - L.caption.key - L.caption.keyGap : at.w });
   c.addChild(s);
   if (icon) {
     const k = pic(icon, L.caption.key), half = (L.caption.key + L.caption.keyGap + s.textWidth) / 2;
@@ -74,13 +73,13 @@ function caption(text: string, at: Spot, h: number, icon?: "nt_key"): Container 
   return c;
 }
 
-/** the price on the green button's corner: a gold pill with «120 ★» */
-function price(text: string, b: LampButton): Container {
-  const P = L.price, s = new Sticker({ text, style: "price", tone: { ...P.text }, letters: false });
-  const w = s.textWidth + 2 * P.padX, c = new Container({ label: "price" });
-  const pill = new Frame("bt_pill", w, P.h, P.h / 2);
-  pill.position.set(-w / 2, -P.h / 2);
-  c.addChild(pill, s);
+/** the price on the green button's corner: a gold pill with «120» and the star */
+function price(value: number, b: LampButton): Container {
+  const P = L.price, tag = uiLook.tag, p = new Price(num(value));
+  const w = p.textWidth + 2 * tag.pad, c = new Container({ label: "price" });
+  const pill = new Frame("bt_pill", w, tag.h, tag.h / 2);
+  pill.position.set(-w / 2, -tag.h / 2);
+  c.addChild(pill, p);
   c.position.set(Math.min((P.dx * b.w) / 2, b.w / 2 - w / 2), (P.dy * b.h) / 2);
   c.rotation = P.tilt;
   return c;
@@ -91,13 +90,13 @@ export interface Buttons { bar: Container; lamps: LampButton[]; sell: LampButton
 export function buttons(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => void): Buttons {
   const bar = new Container({ label: "trioButtons" }), h = lay.h;
   const make = (text: string, at: Spot, violet: boolean, fn: () => void) => {
-    const b = new LampButton(text, at.w, { violet, onTap: fn, h, fit: at.w - D.caps * h, tone: { ...D.tone } });
+    const b = new LampButton(text, at.w, { violet, onTap: fn, h });
     b.position.set(at.x, at.y);
     bar.addChild(b);
     return b;
   };
   const sell = make(tk("trio.sell"), lay.sell, true, onSell), all = make(tk("trio.all"), lay.all, false, onAll);
-  all.addChild(price(tk("trio.price", { price: cost }), all));
+  all.addChild(price(cost, all));
   bar.addChild(caption(tk("trio.sellSub"), lay.sell, h, "nt_key"), caption(tk("trio.allSub"), lay.all, h));
   return { bar, lamps: [sell, all], sell, all };
 }
@@ -106,7 +105,7 @@ export function buttons(lay: TrioLayout, cost: number, onSell: () => void, onAll
 export function exits(lay: TrioLayout, cx: number, sold: boolean, onWheel: () => void, onRoom: () => void): { ways: Container; lamps: LampButton[] } {
   const ways = new Container({ label: "trioExits" }), h = lay.h, lamps: LampButton[] = [];
   const add = (text: string, at: Spot, violet: boolean, fn: () => void) => {
-    const b = new LampButton(text, at.w, { violet, onTap: fn, h, fit: at.w - D.caps * h, tone: { ...D.tone } });
+    const b = new LampButton(text, at.w, { violet, onTap: fn, h });
     b.position.set(at.x, at.y);
     ways.addChild(b);
     lamps.push(b);
@@ -143,7 +142,7 @@ export function bigKey(lay: TrioLayout, cx: number): { key: Container; plus: Sti
   });
   key.addChild(halo, fl, ...glints);
   key.position.set(cx, y);
-  const plus = new Sticker({ text: "+1", style: "btnViolet", tone: { ...K.num }, letters: true, hot: true });
+  const plus = new Sticker({ text: "+1", role: "big", letters: true, hot: true });
   plus.position.set(cx + w * K.numDx, y + w * K.numDy);
   const wave = (t: number, p: number) => 0.5 - 0.5 * Math.cos((t / p) * TAU);
   const tick = (t: number) => {

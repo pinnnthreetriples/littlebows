@@ -72,9 +72,9 @@ export const chestLook = {
     dust: { rx: 125, ry: 27, dyK: 0.42, stroke: 7, alpha: 0.85 },
     ring: 200,
     fallStartK: -1.4, fallRot: -16, fallScale: { x: 0.9, y: 1.2 },
-    counter: { size: 38, fit: 300, dyK: 0.5, dy: 34 },
+    counter: { fit: 300, dyK: 0.5, dy: 34 },
     /** «Нажми, чтобы открыть» under the waiting chest */
-    tap: { size: 18, sw: 3.5, depth: 3, fit: 300, dyK: 0.5, dy: 40 },
+    tap: { fit: 300, dyK: 0.5, dy: 40 },
     glint: { size: 40, count: 22, min: 6 },
     flash: 1500,
     roundRays: { size: 512, stop1: 0.55, stop2: 0.97 },

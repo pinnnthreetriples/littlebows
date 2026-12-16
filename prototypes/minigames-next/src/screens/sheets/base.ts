@@ -127,7 +127,7 @@ export class Sheet {
     let shift = 0;
     if (text && this.errAt) {
       const w = this.inner - E.margin * 2;
-      const line = label(text, "caption", E.text, { align: "center", wrap: w - E.padX * 2, size: E.size, shadow: E.shadow });
+      const line = label(text, "row", { align: "center", wrap: w - E.padX * 2 });
       const h = line.height + E.padY * 2;
       const box = new Container({ label: "sheetError" });
       box.addChild(

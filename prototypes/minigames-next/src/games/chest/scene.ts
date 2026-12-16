@@ -175,10 +175,10 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     cw.position.set(X, cwY(chestSize * L.fallStartK));
     cw.rotation = L.fallRot * D2R;
     cw.scale.set(L.fallScale.x, L.fallScale.y);
-    const counter = new Sticker({ text: tk("chest.count", { n: N }), style: "gold", tone: { size: L.counter.size }, fit: L.counter.fit, letters: true, hot: true });
+    const counter = new Sticker({ text: tk("chest.count", { n: N }), role: "win", fit: L.counter.fit, letters: true, hot: true });
     counter.position.set(X, Y + chestSize * L.counter.dyK + L.counter.dy);
     counter.alpha = 0;
-    const tap = new Sticker({ text: tk("chest.tapToOpen").toUpperCase(), style: "hint", tone: { size: L.tap.size, sw: L.tap.sw, depth: L.tap.depth }, fit: L.tap.fit, letters: false });
+    const tap = new Sticker({ text: tk("chest.tapToOpen"), role: "head", fit: L.tap.fit });
     tap.position.set(X, Y + chestSize * L.tap.dyK + L.tap.dy);
     tap.alpha = 0;
     const glints: Sprite[] = [];

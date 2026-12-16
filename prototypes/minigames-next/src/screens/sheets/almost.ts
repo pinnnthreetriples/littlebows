@@ -15,14 +15,16 @@ import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
 import { buyTries, freeLeft, getWallet, packs, topupPacks } from "../../services/game";
 import { num, time as hms } from "../../services/i18n";
-import { layout } from "../../core/viewport";
 import { toast } from "../../ui/dom/toast";
 import { Frame, panel } from "../../ui/pixi/frames";
-import { pic, pressable } from "../../ui/pixi/kit";
+import { uiLook } from "../../design/parts/ui";
+import { label, pic, pressable } from "../../ui/pixi/kit";
+import { Price, StarLine } from "../../ui/pixi/starLine";
+import { Sticker } from "../../ui/pixi/sticker";
 import { palette } from "../../design/tokens";
 import { Sheet } from "./base";
 import { pay, refuse, runTopup, tk } from "./flows";
-import { Bar, cap2, note, RigIcon, smallButton, text, tickSmall, type SmallButton } from "./parts";
+import { Bar, note, RigIcon, smallButton, tickSmall, type SmallButton } from "./parts";
 
 const K = sheetsLook, A = K.almost, R = A.row, B = K.layout.border;
 interface Offer { id: "video" | "try5" | "try1"; rig: Rig; name: string; short?: string; price: number; hot?: boolean; count?: number }
@@ -53,11 +55,11 @@ export async function openAlmost(need: number): Promise<void> {
   // the line "you have (star) N, just a little left" (or how many are missing)
   const H = A.have;
   const have1 = new Container({ label: "have" });
-  const parts: Container[] = [cap2(tk("sheets.youHave"), "left")];
+  const parts: Container[] = [label(tk("sheets.youHave"), "cap")];
   const star = pic("rb_star", H.star);
-  const n = text(num(have), "gold", H.num);
-  parts.push(star, n);
-  if (short && have < cheapest) parts.push(cap2(near ? tk("sheets.almostLeft") : tk("sheets.shortBy", { n: num(cheapest - have) }), "left"));
+  const n = new Sticker({ text: num(have), role: "num" });
+  parts.push(n, star);
+  if (short && have < cheapest) parts.push(new StarLine(near ? tk("sheets.almostLeft") : tk("sheets.shortBy", { n: num(cheapest - have) }), "cap"));
   const widthOf = (p: Container): number => (p === n ? n.textWidth : p === star ? H.star : (p as unknown as { textWidth: number }).textWidth);
   const wide = () => parts.reduce((a, p) => a + widthOf(p), 0) + H.gap * (parts.length - 1);
   // too long for a narrow sheet: the words after the number go (the ribbon and the plates say the same)
@@ -83,7 +85,6 @@ export async function openAlmost(need: number): Promise<void> {
     y += free.height + s.gap;
   }
 
-  const fitBase = Math.min(layout().width, K.layout.maxW);
   const pics = cw >= R.ic.minW;
   const act = async (o: Offer): Promise<void> => {
     if (o.id === "video") return;
@@ -114,8 +115,8 @@ export async function openAlmost(need: number): Promise<void> {
   const plate = (o: Offer, w?: number): SmallButton => {
     const hot = !!o.hot, size = w ? { w } : { minW: P.minW };
     return enough(o)
-      ? smallButton("", { tight: true, kind: hot ? "jelly" : "cap", size: P.ok, h: P.h, ...(w ? { w } : { minW: P.okW }), icon: { art: "ui_check", w: P.check } })
-      : smallButton(num(o.price - have), { tight: true, kind: hot ? "jelly" : "cap", size: P.num, style: hot ? "btnGreen" : "gold", h: P.h, ...size, after: { art: "fx_star", w: P.star } });
+      ? smallButton("", { tight: true, kind: hot ? "jelly" : "cap", h: P.h, ...(w ? { w } : { minW: P.okW }), icon: { art: "ui_check", w: P.check } })
+      : smallButton(num(o.price - have), { tight: true, kind: hot ? "jelly" : "cap", role: "numS", h: P.h, ...size, after: { art: "rb_star", w: P.star } });
   };
   const firsts = offers.map((o) => plate(o));
   const payW = Math.max(...firsts.map((b) => b.w));
@@ -126,7 +127,7 @@ export async function openAlmost(need: number): Promise<void> {
   });
   const right = cw - R.border - P.inset;
   if (short) {
-    const head = cap2(near ? tk("sheets.payShort") : tk("almost.need"));
+    const head = label(near ? tk("sheets.payShort") : tk("almost.need"), "cap", { align: "center" });
     head.position.set(B + right - payW / 2, y + A.head.h / 2);
     s.content.addChild(head);
     rows.push(head);
@@ -134,7 +135,7 @@ export async function openAlmost(need: number): Promise<void> {
   }
 
   offers.forEach((o, i) => {
-    const hot = !!o.hot, fine = enough(o);
+    const hot = !!o.hot;
     const h = R.content + R.pad;
     const row = new Container({ label: `offer-${o.id}` });
     row.addChild(panel(cw, h, R.border));
@@ -172,19 +173,16 @@ export async function openAlmost(need: number): Promise<void> {
     const left = R.border + picW;
     const midW = right - payW - R.gap - left;
     const top = mid - R.midH / 2;
-    const pr = text(num(o.price), "price", R.price.size);
-    const ps = pic("fx_star", R.price.star);
-    ps.position.set(left + midW - R.price.star / 2, top + R.r1 / 2);
-    pr.position.set(left + midW - R.price.star - R.price.gap - pr.textWidth / 2, top + R.r1 / 2);
-    const room = midW - R.price.star - R.price.gap * 2 - pr.textWidth - R.name.pad;
-    const name = text(o.name, hot ? "gold" : "name", R.name.size, { short: o.short, fit: Math.min(fitBase - (fine ? R.name.fitOk : R.name.fitMin) + R.ic.flow + R.gap - picW, room), anchor: 0 });
+    const pr = new Price(num(o.price));
+    pr.position.set(left + midW - pr.textWidth / 2, top + R.r1 / 2);
+    const name = new Sticker({ text: o.name, role: "row", short: o.short, fit: midW - pr.textWidth - R.name.gap, anchor: 0 });
     name.position.set(left, top + R.r1 / 2);
     const bar = new Bar(midW);
     bar.position.set(left, top + R.r1 + R.gapV);
     bar.grow(Math.min(1, have / o.price));
-    row.addChild(name, pr, ps, bar);
+    row.addChild(name, pr, bar);
     if (hot) {
-      const tag = smallButton(tk("almost.best"), { tight: true, kind: "gold", size: R.tag.size, style: "btnGreen", h: R.tag.h, sheen: false });
+      const tag = smallButton(tk("almost.best"), { tight: true, kind: "jelly", h: uiLook.tag.h, sheen: false });
       tag.pivot.set(0, 0);
       tag.position.set(R.border + R.tag.x, R.tag.y);
       row.addChild(tag);

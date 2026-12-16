@@ -2,12 +2,13 @@
 import gsap from "gsap";
 import { CanvasSource, Container, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
-import type { Rig, StickerName } from "../../design/catalog";
+import type { Rig } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
-import { ease, rgba, type ColorName } from "../../design/tokens";
+import { typeSet } from "../../design/type-set";
+import { ease, rgba } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
-import { capsule, Frame, jelly, Sheen } from "../../ui/pixi/frames";
+import { capsule, jelly, Sheen } from "../../ui/pixi/frames";
 import { t } from "../../services/i18n";
 import { label, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
@@ -30,25 +31,9 @@ export function keyframes(u: number, frames: readonly (readonly number[])[]): nu
   return frames[frames.length - 1].slice(1) as number[];
 }
 
-/** Outline width and depth of a sticker at `size` (old funnel tone(size)). */
-export function tone(size: number, extra: { sw?: number; depth?: number } = {}): { size: number; sw: number; depth: number } {
-  const T = K.text.tone;
-  return { size, sw: extra.sw ?? Math.max(T.swMin, size * T.swK + T.swAdd), depth: extra.depth ?? Math.max(T.depthMin, Math.round(size * T.depthK)) };
-}
-
-/** The old sprite letters: a sticker of a style at a size. */
-export function text(value: string, style: StickerName, size: number, o: { fit?: number; short?: string; anchor?: number; sw?: number; depth?: number } = {}): Sticker {
-  return new Sticker({ text: value, style, tone: tone(size, o), fit: o.fit, short: o.short, anchor: o.anchor });
-}
-
-/** A line of plain text under the sheet's note style, wrapped to `w`; origin: middle of the first line's block. */
+/** A line of plain text of a sheet, wrapped to `w`; origin: middle of the first line's block. */
 export function note(value: string, w: number): Label {
-  return label(value, "caption", K.text.note.color, { align: "center", wrap: w, size: K.text.note.size, shadow: "ink5" });
-}
-
-/** The small gold caption over a number (old .cap2). */
-export function cap2(value: string, align: "left" | "center" = "center"): Label {
-  return label(value, "label", "gold3", { align, upper: true, track: K.text.cap2.track, size: K.text.cap2.size, shadow: "violet16" });
+  return label(value, "text", { align: "center", wrap: w });
 }
 
 /** A node that moves by the clock. */
@@ -114,24 +99,23 @@ export function pill(w: number, h: number, kind: "jelly" | "gold" | "cap"): Cont
   return c;
 }
 /**
- * The small button (old .sb): a jelly (green or gold) or a capsule with a sticker label and an optional picture before
- * it. `w` stays the content's width plus the padding (`tight`: the small one, for tags and plates) unless a minimum or a fixed width is given. Origin: its top-left.
+ * The small button (old .sb): a jelly (green or gold) or a capsule with a word or a number (`role`) and an optional picture before
+ * or after it. `w` stays the content's width plus the padding (`tight`: a tag's) unless a minimum or a fixed width is given. Origin: its top-left.
  */
 export function smallButton(
   value: string,
-  o: { kind: "jelly" | "gold" | "cap"; size: number; style?: StickerName; h?: number; w?: number; minW?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; shift?: number; tight?: boolean },
+  o: { kind: "jelly" | "gold" | "cap"; role?: "btnS" | "num" | "numS"; shown?: number; h?: number; w?: number; minW?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; tight?: boolean },
 ): SmallButton {
   const S = K.small, h = o.h ?? S.h;
-  const style: StickerName = o.style ?? (o.kind === "cap" ? "btnViolet" : "btnGreen");
-  const word = text(value, style, o.size);
+  const word = new Sticker({ text: value, role: o.role ?? "btnS", shown: o.shown });
   const icon = o.icon ? pic(o.icon.art, o.icon.w) : null;
   const after = o.after ? pic(o.after.art, o.after.w) : null;
   const parts = [icon, value ? word : null, after].filter(Boolean).length;
   const content = (icon ? o.icon!.w : 0) + word.textWidth + (after ? o.after!.w : 0) + S.gap * (parts - 1);
-  const w = o.w ?? Math.max(o.minW ?? 0, content + (o.tight ? S.padTight : S.pad) * 2);
+  const w = o.w ?? Math.max(o.minW ?? 0, content + (o.tight ? uiLook.tag.pad : S.pad) * 2);
   const c = new Container({ label: "smallButton" }) as SmallButton;
   c.addChild(pill(w, h, o.kind));
-  let x = (w - content) / 2 - (o.shift ?? 0);
+  let x = (w - content) / 2;
   const put = (n: Container, nw: number): void => {
     n.position.set(x + nw / 2, h / 2);
     c.addChild(n);
@@ -153,57 +137,26 @@ export function tickSmall(b: SmallButton, now: number): void {
   (b as unknown as { sheen?: Sheen }).sheen?.tick(now);
 }
 
-/** The lamp button with the old label (btnGreen, or btnViolet on the violet one) at its own size. Origin: its centre. */
-export function lamp(value: string, w: number, o: { size: number; fit: number; short?: string; violet?: boolean; onTap?: () => void }): LampButton {
-  const b = new LampButton(value, w, { violet: o.violet, onTap: o.onTap });
-  const old = b.word;
-  const word = new Sticker({ text: value, style: o.violet ? "btnViolet" : "btnGreen", tone: tone(o.size), fit: w * o.fit, short: o.short, dressed: true, letters: true, hot: true });
-  word.position.copyFrom(old.position);
-  const i = b.getChildIndex(old);
-  b.removeChild(old);
-  old.destroy();
-  b.addChildAt(word, i);
-  b.word = word;
-  return b;
-}
-
-/** The tag on a pay button's lower edge: a dark capsule with the price (a star before it) or a percent in gold letters. */
+/** The tag on a pay button's lower edge: a dark capsule with the percent in gold. */
 export class PriceTag extends Container {
-  readonly h: number = K.tag.h;
-  private frame: Frame = capsule(K.tag.h, K.tag.h);
-  private num: Sticker;
-  private star: Sprite | null;
-  constructor(value: string, star = false) {
+  readonly h: number = uiLook.tag.h;
+  constructor(value: string) {
     super({ label: "priceTag" });
-    this.num = text(value, "gold", K.tag.size);
-    this.star = star ? pic("rb_star", K.tag.star) : null;
-    this.addChild(this.frame, ...(this.star ? [this.star] : []), this.num);
-    this.set(value);
-  }
-  /** a new value: the tag grows or shrinks around its middle */
-  set(value: string): void {
-    const T = K.tag;
-    this.num.text = value;
-    const w = T.pad * 2 + (this.star ? T.star + T.gap : 0) + this.num.textWidth;
-    this.frame.resize(w, T.h);
-    this.frame.position.set(-w / 2, -T.h / 2);
-    let x = -w / 2 + T.pad;
-    if (this.star) {
-      this.star.position.set(x + T.star / 2, 0);
-      x += T.star + T.gap;
-    }
-    this.num.position.set(x + this.num.textWidth / 2, 0);
+    const num = new Sticker({ text: value, role: "numS" }), w = uiLook.tag.pad * 2 + num.textWidth;
+    const frame = capsule(w, this.h);
+    frame.position.set(-w / 2, -this.h / 2);
+    this.addChild(frame, num);
   }
 }
 
-/** A lamp button with a tag on its lower edge: the word is the verb («ОПЛАТИТЬ»), the price or percent is the tag, so
- *  the word keeps its full size. */
+/** A lamp button with a tag on its lower edge: the word is the verb, the percent is the tag, so the word keeps its full
+ *  size. */
 export interface TaggedLamp extends LampButton {
   readonly tag: PriceTag;
 }
-export function taggedLamp(value: string, w: number, o: { size: number; fit: number; short?: string; tag: string; star?: boolean; onTap?: () => void }): TaggedLamp {
-  const b = lamp(value, w, o) as TaggedLamp;
-  const tag = new PriceTag(o.tag, o.star);
+export function taggedLamp(value: string, w: number, o: { short?: string; tag: string; onTap?: () => void }): TaggedLamp {
+  const b = new LampButton(value, w, { short: o.short, onTap: o.onTap }) as TaggedLamp;
+  const tag = new PriceTag(o.tag);
   tag.position.set(0, b.h / 2 + K.tag.dy);
   b.addChild(tag);
   Object.defineProperty(b, "tag", { value: tag });
@@ -234,12 +187,12 @@ export class Bar extends Container {
 }
 
 /** A centred line made of words, some of them set apart (`hot`), wrapped to `w`; returns its height. */
-export function richLine(segments: readonly (readonly [string, boolean])[], w: number, size: number, plain: ColorName, bold: ColorName): { node: Container; h: number } {
+export function richLine(segments: readonly (readonly [string, boolean])[], w: number): { node: Container; h: number } {
   const node = new Container({ label: "rich" });
   const words: Label[] = [];
   for (const [part, hot] of segments)
-    for (const wd of part.split(/ +/).filter(Boolean)) words.push(label(wd, "caption", hot ? bold : plain, { size, shadow: "ink5", align: "left" }));
-  const sp = size * K.text.word.space;
+    for (const wd of part.split(/ +/).filter(Boolean)) words.push(label(wd, hot ? "hot" : "text"));
+  const sp = typeSet.text.size * K.text.word.space;
   const lines: Label[][] = [[]];
   let used = 0;
   for (const l of words) {
@@ -300,7 +253,7 @@ export function roundRays(name: ArtName): Texture {
  * only). Origin: its centre. */
 export function cryptoCap(onTap: () => void): Container {
   const C = K.shop.crypto, cap = new Container({ label: "payCrypto" });
-  const word = text(t("sheets.cryptoCap"), "btnViolet", C.size, { fit: C.fit });
+  const word = new Sticker({ text: t("sheets.cryptoCap"), role: "btnS", fit: C.fit });
   word.position.set(C.w / 2, C.h / 2);
   cap.addChild(pill(C.w, C.h, "cap"), word);
   cap.pivot.set(C.w / 2, C.h / 2);

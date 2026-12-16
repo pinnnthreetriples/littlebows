@@ -97,7 +97,7 @@ export class Scenery {
     }
     const P = S.plaque, pl = new Frame("bt_pill", P.w, P.h, P.h / 2);
     pl.position.set(cx - P.w / 2, P.y);
-    this.count = new Sticker({ text: " ", style: "gold", tone: { size: P.text, sw: P.sw, depth: P.depth }, fit: P.fit, letters: false });
+    this.count = new Sticker({ text: " ", role: "num", fit: P.fit });
     this.count.position.set(cx, P.y + P.h / 2);
     this.plaque.addChild(pl, this.count);
     this.plaque.pivot.set(cx, P.y + P.h / 2);

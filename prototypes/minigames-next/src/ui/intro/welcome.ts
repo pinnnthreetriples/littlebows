@@ -10,7 +10,6 @@ import { LampButton } from "../pixi/lampButton";
 import { label, pressable, type Label } from "../pixi/kit";
 import { Ribbon } from "../pixi/ribbon";
 import { Sticker, measure } from "../pixi/sticker";
-import { sticker as STYLES } from "../../design/catalog";
 import { Stars } from "./stars";
 import { Words } from "./words";
 
@@ -42,9 +41,9 @@ export class Welcome extends Container {
   constructor(private text: WelcomeText, onGo: () => void, onSkip: () => void) {
     super({ label: "welcome" });
     this.ribbon = new Ribbon(text.title, "legend");
-    this.body = new Words(text.body, { size: V.body.size, line: V.body.line, space: V.body.space, color: V.body.color, gold: V.body.color, shadow: V.body.shadow });
-    this.button = new LampButton(text.go, V.button.w, { onTap: onGo, fit: V.button.w * V.button.fit, tone: { size: V.button.size, sw: V.button.sw, depth: V.button.depth } });
-    this.linkText = label(text.skip, "bodyStrong", V.link.color, { size: V.link.size, shadow: V.link.shadow, align: "center" });
+    this.body = new Words(text.body);
+    this.button = new LampButton(text.go, V.button.w, { onTap: onGo });
+    this.linkText = label(text.skip, "text", { align: "center" });
     this.link.addChild(this.linkLine, this.linkText);
     pressable(this.link, onSkip, { hit: { x: -V.link.hit.w / 2, y: -V.link.hit.h / 2, w: V.link.hit.w, h: V.link.hit.h } });
     this.addChild(this.comp);
@@ -70,11 +69,11 @@ export class Welcome extends Container {
 
   /** the one line of the big words, broken into lines of at most `w` */
   private lines(w: number): string[] {
-    const st = STYLES.gold, size = V.big.size, out: string[] = [];
+    const out: string[] = [];
     let cur = "";
     for (const word of this.text.big.split(/\s+/)) {
       const next = cur ? `${cur} ${word}` : word;
-      if (cur && measure(next, size, st.track) > w) {
+      if (cur && measure(next, "head") > w) {
         out.push(cur);
         cur = word;
       } else cur = next;
@@ -101,7 +100,7 @@ export class Welcome extends Container {
     this.ribbon.position.set(xL - (RIBBON_W * rk) / 2, ribbonTop);
     let y = ribbonTop + BAND_END * rk + V.ribbon.below;
     const bigLines = this.lines(innerW).map((t, i) => {
-      const st = new Sticker({ text: t, style: "gold", tone: { size: V.big.size, sw: V.big.sw, depth: V.big.depth, track: V.big.track }, fit: innerW, letters: false });
+      const st = new Sticker({ text: t, role: "head", fit: innerW });
       st.position.set(xL, y + (i + 0.5) * V.big.line);
       this.bigLines.push(st);
       return st;
@@ -114,12 +113,12 @@ export class Welcome extends Container {
     y += text.h + V.body.gap;
     this.button.position.set(xR, y + this.button.h / 2);
     y += this.button.h + V.button.gap;
-    const ly = y + V.link.size / 2;
+    const ly = y + V.link.h / 2;
     this.link.position.set(xR, ly);
     this.linkText.position.set(0, 0);
     const lw = this.linkText.textWidth;
     this.linkLine.clear().moveTo(-lw / 2, V.link.underlineDy).lineTo(lw / 2, V.link.underlineDy).stroke({ width: V.link.underline, color: palette[V.link.color] });
-    const rightEnd = ly + V.link.size / 2 + V.link.underlineDy;
+    const rightEnd = ly + V.link.h / 2 + V.link.underlineDy;
     const bottom = Math.max(wide ? leftEnd : 0, rightEnd) + V.padB;
     this.bottom = bottom;
     this.frame?.destroy({ children: true });

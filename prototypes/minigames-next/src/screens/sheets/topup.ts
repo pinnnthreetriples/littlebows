@@ -11,11 +11,11 @@ import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
 import { methods, topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
-import type { LampButton } from "../../ui/pixi/lampButton";
+import { LampButton } from "../../ui/pixi/lampButton";
 import { ease } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
-import { check, cryptoCap, lamp, note, smallButton, type SmallButton } from "./parts";
+import { check, cryptoCap, note, smallButton, type SmallButton } from "./parts";
 
 const K = sheetsLook, U = K.topup, SH = K.shop, B = K.layout.border;
 
@@ -50,7 +50,7 @@ export async function openTopup(): Promise<void> {
     halo.alpha = 0;
     // two pills in one place, the green one shown over the violet when picked. No sheen on them: four bands crossing at
     // their own moments read as blinking, and each needs a mask
-    const pillOf = (kind: "cap" | "jelly"): SmallButton => smallButton(num(n), { kind, size: P.size, w: colW, h: P.h, icon: { art: "rb_star", w: P.star }, shift: P.shift, sheen: false });
+    const pillOf = (kind: "cap" | "jelly"): SmallButton => smallButton(num(n), { kind, role: "num", w: colW, h: P.h, after: { art: "rb_star", w: P.star }, sheen: false });
     const rest = pillOf("cap"), on = pillOf("jelly");
     on.alpha = 0;
     const tick = check(U.tick.size);
@@ -98,7 +98,7 @@ export async function openTopup(): Promise<void> {
   let cta: LampButton | null = null, cap: Container | null = null;
   choose(pick, false);
   if (wantStars) {
-    cta = lamp(tk("topup.pay"), U.cta.w, { size: U.cta.size, fit: U.cta.fit, onTap: () => void runTopup(list[pick], s) });
+    cta = new LampButton(tk("topup.pay"), U.cta.w, { onTap: () => void runTopup(list[pick], s) });
     const top = y + U.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);

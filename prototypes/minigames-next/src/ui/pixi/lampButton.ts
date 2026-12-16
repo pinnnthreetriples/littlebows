@@ -23,6 +23,11 @@ const CH = L.choice;
 /** the «choice» variant: which glass, the icon on the medal (and its width key), the line under the word */
 export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; sub: string; subShort?: string; short?: string }
 
+/** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something
+ *  (the turbo's medallion), else the glass gives it; `h`: a longer button of this height; `short`, `shown`: the word's shorter
+ *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts) */
+export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; choice?: ChoiceOpts; kind?: keyof typeof L.kinds; h?: number; short?: string; shown?: number }
+
 /** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
  *  (a tint only darkens green). */
 let violetTex: Texture | null = null;
@@ -72,7 +77,7 @@ export class LampButton extends Container {
   private under: Sprite | null = null;
   private gw = 0;
   private gh = 0;
-  constructor(text: string, w: number, opts: { violet?: boolean; onTap?: () => void; fit?: number; tone?: { size: number; sw: number; depth: number }; choice?: ChoiceOpts; kind?: keyof typeof L.kinds; h?: number; short?: string; shown?: number } = {}) {
+  constructor(text: string, w: number, opts: LampOpts = {}) {
     super({ label: "lampButton" });
     this.w = w;
     if (opts.choice) {
@@ -120,9 +125,8 @@ export class LampButton extends Container {
     fr.boundsArea = new Rectangle(-w / 2, -fh / 2, w, fh);
     if (this.under) this.under.boundsArea = new Rectangle(0, 0, 0, 0);
     this.addGlints(w / 2 - fh * FR.star.x, y0 + fh * FR.star.y, fh * L.glint.size);
-    this.wordOpts = { style: kind?.style ?? "btnGreen", ...(opts.tone ? { tone: { ...opts.tone } } : {}), fit: Math.min(opts.fit ?? w * L.fitK, this.glass.width * FR.word), letters: true, hot: true, dressed: true, own: kind?.own } as const;
-    // `short`, `shown`: the word's shorter wording where the full one does not fit (sticker.ts)
-    this.word = new Sticker({ text, ...this.wordOpts, short: opts.short, shown: opts.shown });
+    this.wordOpts = { role: kind?.role ?? (opts.small ? "btnS" : "btn"), fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word), letters: true, hot: true, own: kind?.own, shown: opts.shown } as const;
+    this.word = new Sticker({ text, ...this.wordOpts, short: opts.short });
     this.word.y = this.glass.y - 1;
     this.art.addChild(this.glass, this.band, fr);
     this.addChild(this.art, ...this.glints, this.word);
@@ -164,10 +168,10 @@ export class LampButton extends Container {
     this.addGlints(cw * L.rimBox.w * CH.glint.x, glass.y + ch * CH.glint.y, h * CH.glint.size, glass.x);
     const W = CH.word, S = CH.sub, bare = w < W.bareUnder;
     medal.visible = icon.visible = !bare;
-    const wordOpts = { style: "btnViolet", tone: { size: W.size, sw: W.sw, depth: W.depth }, fit: w * (bare ? W.bareFit : W.fit), letters: true, hot: true, dressed: true } as const;
+    const wordOpts = { role: "btnS", fit: w * (bare ? W.bareFit : W.fit), letters: true, hot: true } as const;
     const word = new Sticker({ text, ...wordOpts, short: o.short });
     word.position.set(bare ? 0 : w * W.x, h * W.y);
-    this.sub = new Sticker({ text: o.sub, short: o.subShort, style: "gold", tone: { size: S.size, sw: S.sw, depth: S.depth }, fit: w * S.fit, letters: false });
+    this.sub = new Sticker({ text: o.sub, short: o.subShort, role: "cap", fit: w * S.fit });
     this.sub.position.set(w * S.x, h * S.y);
     this.art.addChild(glass, band, fr);
     this.addChild(this.art, fl, ...this.glints, medal, icon, word, this.sub);

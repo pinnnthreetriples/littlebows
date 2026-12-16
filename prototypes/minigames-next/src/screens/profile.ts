@@ -26,7 +26,7 @@ import { shine } from "../ui/pixi/letters";
 import { type WalletCard, gearButton, emptyState, historyRow, walletCard, put, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { openTopup } from "./sheets";
 import { smallButton, type SmallButton } from "./sheets/parts";
-import { legibleSize, pressable } from "../ui/pixi/kit";
+import { pressable } from "../ui/pixi/kit";
 import { scrolls } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { lostPiece } from "../ui/dom/down";
@@ -146,7 +146,7 @@ class Profile implements Scene {
     this.bd = new Backdrop();
     // header
     this.backBtn = backArrow(() => !this.moved && back());
-    this.ribbon = new Ribbon(tr("profile.title"), "legend", L.ribbon.size);
+    this.ribbon = new Ribbon(tr("profile.title"), "legend", L.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
     this.head.addChild(this.backBtn, this.ribbonWrap);
     // the owner's gear: at once if he was the owner last time, then confirmed (or taken away) by the server
@@ -165,11 +165,11 @@ class Profile implements Scene {
       this.cards.push(c);
     }
     this.histCard = card(L.col, L.mini.h, L.hist.border);
-    this.histTitle = new Sticker({ text: " ", style: "gold", tone: { size: L.hist.title.size, sw: L.hist.title.sw, depth: L.hist.title.depth }, fit: L.col });
+    this.histTitle = new Sticker({ text: " ", role: "head", shown: k, fit: L.col });
     this.histTitle.position.set(L.col / 2, L.hist.title.y);
     this.list.position.set(L.hist.list.x, L.hist.list.y);
     const Mo = L.hist.more;
-    this.moreBtn = smallButton(tr("profile.more"), { kind: "cap", style: "gold", size: legibleSize(Mo.size, k), h: Mo.h, minW: Mo.minW });
+    this.moreBtn = smallButton(tr("profile.more"), { kind: "cap", shown: k, h: Mo.h, minW: Mo.minW });
     pressable(this.moreBtn, () => !this.moved && void this.showMore());
     this.moreBtn.visible = false;
     this.histCard.inner.addChild(this.histTitle, this.list, this.moreBtn);
@@ -256,11 +256,11 @@ class Profile implements Scene {
     this.wallet.setName(user()?.first_name || playerName() || tr("profile.player"), user()?.username);
     // the bot's page allows no pictures from other sites (its CSP): Telegram's photo is not even asked for there
     this.wallet.setPhoto(import.meta.env.MODE === "bot" ? undefined : user()?.photo_url);
-    put(this.wallet.caption, tr("profile.stars").toUpperCase());
-    this.wallet.setTopup(tr("profile.topup").toUpperCase());
+    put(this.wallet.caption, tr("profile.stars"));
+    this.wallet.setTopup(tr("profile.topup"));
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
     this.tiles.forEach((t, i) => t.say(labels[i], i === 2 ? tr("profile.won.short") : labels[i]));
-    this.histTitle.text = tr("profile.history").toUpperCase();
+    this.histTitle.text = tr("profile.history");
     this.ribbon.setText(tr("profile.title"));
     this.show(getWallet(), false);
     this.renderRows(false);
@@ -273,7 +273,7 @@ class Profile implements Scene {
     this.tiles[2].num.text = num(w.won);
     if (this.shown < 0 || !bump) {
       this.count.v = w.stars;
-      put(M2.num, num(w.stars));
+      M2.setNum(num(w.stars));
     } else if (w.stars !== this.shown) {
       gsap.killTweensOf(this.count);
       let last = -1;
@@ -281,7 +281,7 @@ class Profile implements Scene {
         v: w.stars, duration: M.count.duration, ease: ease.out,
         onUpdate: () => {
           const v = Math.round(this.count.v);
-          if (v !== last) put(M2.num, num((last = v)));
+          if (v !== last) M2.setNum(num((last = v)));
         },
       });
       gsap.fromTo(M2.numHolder.scale, { x: M.count.bump, y: M.count.bump }, { ...M.unit, duration: M.count.bumpDuration, ease: ease.popStrong, overwrite: true });

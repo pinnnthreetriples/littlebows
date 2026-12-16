@@ -147,7 +147,7 @@ export function firstKey(W: number, H: number, from: P): Promise<Way> {
   orbit.addChild(turn);
   orbit.position.set(mid.x, mid.y);
   orbit.alpha = 0;
-  const cap = new Sticker({ text: tr("room.title"), style: "gold", tone: { size: V.cap.size }, fit: V.cap.fit, letters: true, hot: true });
+  const cap = new Sticker({ text: tr("room.title"), role: "big", fit: V.cap.fit, letters: true, hot: true });
   const capY = Math.min(HH - A.capBottom, mid.y + KW / 2 + A.capGap);
   cap.position.set(V.stage.w / 2, capY);
   cap.alpha = 0;

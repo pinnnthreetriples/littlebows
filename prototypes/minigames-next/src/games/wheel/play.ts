@@ -290,7 +290,7 @@ export class TapHint extends Container {
     this.visible = false;
     this.alpha = 0;
     // the word on the game's capsule plate (as the wallet's), the plate as wide as the word and its side room
-    this.word = new Sticker({ text: tr("wheel.tapHint"), style: "hint", letters: true, hot: true });
+    this.word = new Sticker({ text: tr("wheel.tapHint"), role: "head", letters: true, hot: true });
     this.word.setFit(Wd.maxW - Wd.padX * 2);
     const pw = this.word.textWidth + Wd.padX * 2;
     const plate = capsule(pw, Wd.h);

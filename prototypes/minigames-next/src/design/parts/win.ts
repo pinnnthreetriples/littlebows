@@ -27,16 +27,16 @@ export const winLook = {
     pillH: 36,
     lineH: 28,
     missH: 64,
-    /** the miss (old .k-empty on the 390 × 700 stage): the divider, the line (15.5 px) and the button's centre */
-    miss: { ornY: 480, lineY: 507, leftY: 540, gap: 6, size: 15.5, buttonY: 648 },
+    /** the miss (old .k-empty on the 390 × 700 stage): the divider, the line and the button's centre */
+    miss: { ornY: 480, lineY: 507, leftY: 540, gap: 6, buttonY: 648 },
     afterLines: 12,
     valueFit: 320,
     missWrap: 330,
     /** y: every window's main button stands at the same height (old .wb: the column grows down to it), lower only when
      *  the lines run longer */
-    /** one button and one letter size in every win window (owner 2026-12-15: «КРУТИТЬ ЕЩЁ» was 14 px next to
-     *  «ОТКРЫТЬ» at 21.5): wide enough for the longest word at `tone.size` */
-    button: { w: 300, fit: 230, y: 648, tone: { size: 20, sw: 3.5, depth: 3 } },
+    /** one button in every win window (owner 2026-12-15: «КРУТИТЬ ЕЩЁ» was smaller than «ОТКРЫТЬ»): wide enough for the
+     *  longest word */
+    button: { w: 300, y: 648 },
     costDy: 12,
     close: { inset: 10, half: 24, top: 12, base: 48, cross: 22, hit: 48 },
     /** «already on the balance»: drawn smooth (a canvas, not a jagged Graphics), the check and the words centred with
@@ -44,8 +44,8 @@ export const winLook = {
     /** the note under the price: its words sit on the plate's middle by their capitals (a line's box is centred with its
      *  descenders, which put the words `textDy` too low: owner 2026-12-14, «выровни текст») */
     pill: { side: 10, check: 24, gap: 8, h: 32, textDy: -1.5, fillAlpha: 0.45, strokeAlpha: 0.5, strokeW: 1.5, fill: "green10", stroke: "green3" },
-    /** «Всего звёзд: 45»: the words, the prize's icon and the number as a gold sticker, centred as one row */
-    total: { gap: 6, icon: 24, num: { size: 22, sw: 3.5, depth: 2.5 } },
+    /** «Всего звёзд: 45»: the words, the number in gold and the prize's icon, centred as one row */
+    total: { gap: 6, icon: 22 },
     /** the hero's drop-in start and floor for a miss */
     missStart: { y: -120, s: 1.25, bounceY: 70 },
     /** the jackpot's dark pool under «+100 ЗВЁЗД» and «Всего звёзд» (owner 2026-12-15: gold letters on gold light did not
@@ -158,11 +158,10 @@ export const winLook = {
     y: { value: 356, orn: 397, timer: 434, question: 478, chips: 517, price: 573, button: 648 },
     /** the gold divider: width, gap to the star, star size, line height; line fades outwards */
     orn: { w: 250, gap: 8, star: 18, lineH: 2, from: 0, to: 1, color: "gold6" },
-    /** «Сгорит через» line: the stopwatch box, gaps, the text colour and the digits' tone */
+    /** «Сгорит через» line: the stopwatch box, gaps */
     timer: {
       sw: { w: 34, h: 44, dy: -2, pivotY: 0.7, caseX: 0, btn: { x: 10, w: 14 }, hand: { x: 14.4, bottom: 13.2, w: 5.2, ay: 0.82 }, flame: { x: 21, y: 15, w: 17, ay: 0.9 } },
-      gap: 12, digitsGap: 8, color: "white",
-      tone: { size: 20, sw: 3, depth: 2 },
+      gap: 12, digitsGap: 8,
       /** the countdown starts here (seconds) */
       start: 86399,
     },
@@ -175,14 +174,11 @@ export const winLook = {
     },
     /** a digit that changes: the old one drops out, the new one lands with a flash */
     digit: { out: { y: 13, duration: time.medium1, ease: ease.in }, in: { y: -15, duration: time.medium4, ease: ease.popStrong }, flash: { from: 0.9, duration: time.long1 }, colon: { alpha: 0.45, duration: time.long3, ease: ease.wave }, tick: { duration: time.xlong4 } },
-    question: { color: "violet2", track: 1 },
-    /** the quantity chips: values, the picked one, size, pitch, label tone, how the picked one stands out */
-    chip: { values: [1, 3, 5, 10], pick: 3, w: 80, h: 46, pitch: 90, tone: { size: 23 }, restAlpha: 0.82, up: { scale: 1.1, y: -2 }, move: { duration: time.medium4, ease: ease.popStrong }, glow: { w: 120, h: 70, alpha: 0.7, tint: "gold5" } },
-    /** prices in stars (the shop's, as the pay button's tag): the star beside a price (size, gap), the struck one (tone, shrink, aside share), the new one, gaps, the strike line */
+    /** the quantity chips: values, the picked one, size, pitch, how the picked one stands out */
+    chip: { values: [1, 3, 5, 10], pick: 3, w: 80, h: 46, pitch: 90, restAlpha: 0.82, up: { scale: 1.1, y: -2 }, move: { duration: time.medium4, ease: ease.popStrong }, glow: { w: 120, h: 70, alpha: 0.7, tint: "gold5" } },
+    /** prices in stars (the shop's, as the pay button's tag): the gap from the struck one to the new one, the strike line */
     price: {
-      star: 22, starGap: 6, gap: 4, marginR: 6, shrink: 0.84, aside: 0.16, strikeY: -1, strikeOver: 3, strikeH: 2,
-      oldTone: { size: 25, fill: ["white", "violet1", "violet3"], stroke: "violet14", under: "ink5" },
-      newTone: { size: 27 },
+      gap: 14, strikeY: -1, strikeOver: 3, strikeH: 2,
       strike: { from: "red3", mid: "red7", to: "red8", midAt: 0.4, outline: "ink2", outlineAlpha: 0.85, glow: "red7", glowAlpha: 0.7, glowBlur: 6 },
       stamp: { each: 0.04, from: 2.2 },
       line: { at: 0.55, duration: time.medium3, ease: ease.inOut },
