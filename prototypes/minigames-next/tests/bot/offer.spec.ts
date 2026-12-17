@@ -45,7 +45,11 @@ test("a discount won on the wheel shows on the plate once the player is back hom
   const state = structuredClone(stateBody({ offer: won(10) }));
   for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 30, name: "Скидка 30%" });
   await mockServer(page, state);
-  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], discount: 30, product_name: "Скидка 30%", offer: won(30, 86400) })));
+  // once it is won the server's state has it too: the home reads the state again every 45 s
+  await page.route("**/api/play", (r) => {
+    state.offer = won(30, 86400);
+    return json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], discount: 30, product_name: "Скидка 30%", offer: state.offer }));
+  });
   await openGame(page);
   await home(page);
   expect(await plate(page)).toContain("СКИДКА −10%");
