@@ -25,10 +25,16 @@ export interface TgOptions {
 export const QUERY = "?tgWebAppStartParam=bottest";
 export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
 export const INVOICE_URL = "https://t.me/$bottest-invoice";
+/** Without a GPU (CI) the processor draws every frame. A frame over 250 ms makes the game slow its own clock
+ * (core/loop.ts, lagSmoothing), so on a slightly slower machine a spin took several times longer and the waits ran out:
+ * there the checks of behaviour run on the game's lightest drawing level. */
+const LIGHT = !!process.env.PW_SOFT;
 
 /** Runs in the page before any of its scripts. Serialised by Playwright: no outer names. */
-function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null; intro: boolean }): void {
+function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null; intro: boolean; light: boolean }): void {
   const w = window as unknown as Record<string, unknown>;
+  // a phone with little memory: the game starts on its lightest level (core/quality.ts)
+  if (o.light) Object.defineProperty(navigator, "deviceMemory", { get: () => 2, configurable: true });
   if (!o.intro && !sessionStorage.getItem("lbTestSeen")) {
     // once per tab: a test that reloads keeps what the page itself stored
     sessionStorage.setItem("lbTestSeen", "1");
@@ -100,7 +106,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
-  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, firstName: opts.firstName === undefined ? "Test" : opts.firstName });
+  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, firstName: opts.firstName === undefined ? "Test" : opts.firstName, light: LIGHT });
   // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 }
@@ -121,14 +127,17 @@ const sector = (index: number, videos: number, rarity: number, chance: number) =
 const WEIGHTS = [30, 20, 15, 10, 8, 6, 4, 2];
 const SECTORS = WEIGHTS.map((w, i) => sector(i, i + 1, Math.floor(i / 2), w / 95));
 const TIER = { id: 1, level: 1, title: "Обычный", prizes: SECTORS.map(({ index, prize_ids: _ids, ...p }) => ({ id: index + 1, ...p })), sectors: SECTORS };
+/** what the hats of «Сапёр» can show: 3 videos, 2 tries, 20 %, the bomb's «Пусто» */
+const HATS = [{ ...sector(0, 3, 1, 0.3) }, { ...sector(1, 0, 0, 0.3), tries: 2 }, { ...sector(2, 0, 1, 0.2), discount: 20 }, sector(3, 0, 0, 0.2)];
 const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [TIER] });
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; offer?: Record<string, unknown> | null; name?: string; packs?: { count: number; cents: number; stars: number }[] } = {}) {
-  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), game(3, "mines", "Сапёр")];
+export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; packs?: { count: number; cents: number; stars: number }[] } = {}) {
+  // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
+  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [{ ...TIER, id: 3, sectors: HATS }] }] : [])];
   games[0].free_available = over.free ?? true;
-  // «Кости» and «Сапёр»: their free try today (the default), used up, or turned off by the owner (not in the list)
+  // «Кости»: its free try today (the default), used up, or turned off by the owner (not in the list)
   if (over.sideGames === "spent") games.slice(1).forEach((g) => (g.free_available = false));
   if (over.sideGames === "off") games.splice(1);
   if (over.wheel === "none") games.shift();

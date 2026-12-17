@@ -197,6 +197,7 @@ async def post_play(request: web.Request) -> web.Response:
             tier_id=tier_id,
             deck=deck,
             pay=pay,
+            admin=request[IS_ADMIN],
         )
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)

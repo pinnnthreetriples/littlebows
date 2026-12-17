@@ -86,6 +86,8 @@ export interface Settings {
   reminder_enabled: boolean;
   reminder_hour: number;
   streak_enabled: boolean;
+  /** «Сапёр» is open to the players (the owner sees it always) */
+  sapper_enabled: boolean;
   limits: Record<Limit, number>;
 }
 export const CAP_MAX = 10_000;

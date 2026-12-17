@@ -1,4 +1,4 @@
-// The tab «НАСТРОЙКИ»: the wheel for the players (on or off, what its free tries really gave), the price of a try in dollars, the
+// The tab «НАСТРОЙКИ»: the wheel for the players (on or off, what its free tries really gave), «Сапёр» for them, the price of a try in dollars, the
 // reminder, the bonus for days in a row and the hidden limits of the free game. Every field saves itself when it is settled.
 import {
   admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, LIMITS, SETTINGS_PATH, wording,
@@ -56,6 +56,9 @@ export function buildSettings(state: EditorState): { el: HTMLElement } {
   const send = (card: Block, patch: Record<string, number | boolean>): void =>
     void save(card, async () => void (now = await admin<Settings>("PATCH", SETTINGS_PATH, patch)), paint);
 
+  const open = onOff({ aria: tk("editor.setSapper"), value: now.sapper_enabled, onChange: (on) => send(sapper, { sapper_enabled: on }) });
+  const sapper = block(tk("editor.setSapper"), el("p", "dm-note", tk("editor.sapperNote")), open.el);
+
   const cents: NumberField = numberField({
     label: tk("editor.cents"), min: 1, max: CENTS_MAX, aria: tk("editor.setTries"),
     onInput: (n) => cents.setHint(n === null ? "" : dollars(n)),
@@ -78,6 +81,7 @@ export function buildSettings(state: EditorState): { el: HTMLElement } {
     if (document.activeElement !== f.input || f.get() === null) f.set(v);
   };
   function paint(): void {
+    open.set(now.sapper_enabled);
     sync(cents, now.tries.price_cents);
     cents.setHint(dollars(now.tries.price_cents));
     remind.set(now.reminder_enabled);
@@ -86,6 +90,6 @@ export function buildSettings(state: EditorState): { el: HTMLElement } {
     for (const c of caps) sync(c.field, now.limits[c.k]);
   }
   paint();
-  root.append(wheelCard(state), price.el, reminder.el, streak.el, limits.el);
+  root.append(wheelCard(state), sapper.el, price.el, reminder.el, streak.el, limits.el);
   return { el: root };
 }

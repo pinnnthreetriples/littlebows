@@ -76,6 +76,8 @@ const es: OwnerMessages = {
   "editor.on": "SÍ",
   "editor.off": "NO",
   "editor.setWheel": "RUEDA PARA JUGADORES",
+  "editor.setSapper": "MINAS PARA LOS JUGADORES",
+  "editor.sapperNote": "Tú siempre ves el juego; los jugadores, cuando está activado. Los intentos, el precio y los premios son los de la ruleta.",
   "editor.week": "Gratis en 7 días: {v} vídeos, partidas: {p}",
   "editor.weekNone": "Sin partidas gratis en 7 días",
   "editor.setTries": "PRECIO DEL INTENTO",

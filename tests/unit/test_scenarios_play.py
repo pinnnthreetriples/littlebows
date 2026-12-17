@@ -15,6 +15,7 @@ from shop_bot.services.games import play as play_module
 from shop_bot.services.games.limits import Moment, play_odds
 from shop_bot.services.games.play import NoTries, PlayResult, play
 from shop_bot.services.games.scenarios import set_enabled
+from tests.sapper_on import sapper_on
 from tests.unit.test_games_roll import seeded
 
 NOW = datetime(2026, 11, 6, 12, 0)
@@ -36,6 +37,7 @@ async def setup(uow: Uow, only: tuple[str, ...] = ("Сценарий А",), trie
         game = await uow.games.game_by_kind(kind)
         assert game is not None
         game.enabled = True
+    await sapper_on(uow)
     for scenario in await uow.scenarios.scenarios():
         await set_enabled(uow, scenario.id, scenario.title in only)
     await uow.commit()
@@ -83,11 +85,11 @@ async def test_scenario_b_plays_exactly_its_steps(uow: Uow) -> None:
 
 async def test_the_steps_go_on_across_the_games(uow: Uow) -> None:
     await setup(uow)
-    kinds = ["wheel", "mines", "mines", "wheel", "mines"]  # free, free, won, won, won
+    kinds = ["wheel", "mines", "mines", "wheel", "mines"]  # free, then the won ones
     got = [outcome(await spin(uow, kind, f"r{n}")) for n, kind in enumerate(kinds)]
     assert got == ["try1", "try3", "empty", "empty", "video"]
     plays = list(await uow.session.scalars(select(GamePlay).order_by(GamePlay.id)))
-    assert [p.source for p in plays] == ["free", "free", "bonus", "bonus", "bonus"]
+    assert [p.source for p in plays] == ["free", "bonus", "bonus", "bonus", "bonus"]
     assert len({p.scenario_run_id for p in plays}) == 1 and plays[0].scenario_run_id
 
 

@@ -14,6 +14,8 @@ interface P {
   flip: number; vf: number; flipY: boolean; life: number; max: number; delay: number; sway: number; phase: number; fade: number; size: number;
   /** the sprite's colour (white = as drawn); `align`: the sprite points where it flies */
   tint: number; align: boolean;
+  /** how opaque it is at most; how much it has grown by its end (smoke: shares of its size) */
+  alpha: number; grow: number;
 }
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -41,7 +43,7 @@ export class Emitter extends Container {
     this.live.push({
       s, x: o.x, y: o.y, vx: o.vx ?? 0, vy: o.vy ?? 0, g: o.g ?? F.base.g, drag: o.drag ?? 0, rot: o.rot ?? Math.random() * F.base.turn, vr: o.vr ?? rnd(F.base.spinMin, F.base.spinMax),
       flip: o.flip ?? 0, vf: o.vf ?? 0, flipY: o.flipY ?? false, life: o.life ?? 1, max: o.life ?? 1, delay: o.delay ?? 0, sway: o.sway ?? 0,
-      phase: o.phase ?? Math.random() * F.base.turn, fade: o.fade ?? F.base.fade, size: o.size, tint: o.tint ?? palette.white, align: o.align ?? false,
+      phase: o.phase ?? Math.random() * F.base.turn, fade: o.fade ?? F.base.fade, size: o.size, tint: o.tint ?? palette.white, align: o.align ?? false, alpha: o.alpha ?? 1, grow: o.grow ?? 0,
     });
     s.tint = o.tint ?? palette.white;
     s.visible = false;
@@ -77,10 +79,10 @@ export class Emitter extends Container {
       s.visible = true;
       s.position.set(p.x, p.y);
       s.rotation = p.align ? Math.atan2(p.vy, p.vx) : p.rot;
-      const k = p.size / s.texture.width;
+      const k = ((p.grow ? 1 + p.grow * (1 - p.life / p.max) : 1) * p.size) / s.texture.width;
       const f = p.vf ? Math.cos(p.flip) : 1;
       s.scale.set(p.flipY ? k : k * f, p.flipY ? k * f : k);
-      s.alpha = Math.min(1, p.life * p.fade);
+      s.alpha = Math.min(1, p.life * p.fade) * p.alpha;
     }
   }
   clear(): void {
@@ -97,6 +99,18 @@ let boost = 1;
 export const setParticleBoost = (k: number): void => void (boost = k);
 const many = (n: number) => Math.max(1, Math.round(n * settings().particles * boost));
 
+/** A handful of small lights by a recipe of the scene's own look: which pictures, how fast, how long, where (the whole circle
+ *  without `aMin`, `aMax`). `exact`: this many whatever the quality level (a trail of four must not become one). */
+export interface Flight {
+  readonly arts: readonly ArtName[]; readonly vMin: number; readonly vMax: number; readonly sizeMin: number; readonly sizeMax: number; readonly lifeMin: number; readonly lifeMax: number;
+  readonly fade: number; readonly g: number; readonly drag: number; readonly aMin?: number; readonly aMax?: number;
+}
+export function fly(e: Emitter, C: Flight, x: number, y: number, n: number, o: { exact?: boolean; delay?: number } = {}): void {
+  for (let i = 0, m = o.exact ? n : many(n); i < m; i++) {
+    const a = rnd(C.aMin ?? 0, C.aMax ?? Math.PI * 2), v = rnd(C.vMin, C.vMax);
+    e.add({ art: C.arts[i % C.arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: rnd(C.sizeMin, C.sizeMax), life: rnd(C.lifeMin, C.lifeMax), fade: C.fade, delay: o.delay ?? 0 });
+  }
+}
 /** Sparks from a point: glints and stars thrown in all directions. */
 export function sparks(e: Emitter, x: number, y: number, n = 10, power = 1): void {
   const C = F.sparks;

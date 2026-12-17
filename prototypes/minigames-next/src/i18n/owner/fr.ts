@@ -76,6 +76,8 @@ const fr: OwnerMessages = {
   "editor.on": "OUI",
   "editor.off": "NON",
   "editor.setWheel": "ROUE POUR LES JOUEURS",
+  "editor.setSapper": "MINES POUR LES JOUEURS",
+  "editor.sapperNote": "Tu vois toujours le jeu, les joueurs seulement s’il est activé. Essais, prix et lots sont communs avec la roue.",
   "editor.week": "Gratuit en 7 jours : {v} vidéos, parties : {p}",
   "editor.weekNone": "Aucune partie gratuite en 7 jours",
   "editor.setTries": "PRIX D’UN ESSAI",
