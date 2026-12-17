@@ -36,7 +36,7 @@ async def save(ctx: Ctx, raw: str, *, confirm: bool = False) -> Rendered:
         await set_channel(ctx, raw, PREMIUM_CHANNEL, confirm=confirm)
     except PromotionRequired as found:
         return promotion_confirm(await channel_info(ctx, found.channel), found)
-    await ctx.uow.flush()
+    await ctx.uow.commit()  # the screen asks Telegram about the channel
     return await premium_screen(ctx, "✅ Сохранено.\n\n")
 
 
@@ -58,4 +58,4 @@ async def apply_channel(ctx: Ctx, data: AdmCb) -> Rendered:
 async def on_premium_value(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
     screen = await save(ctx, channel_input(message))
     await finish_input(ctx)
-    await show(message, screen, ctx.bot)
+    await show(message, screen, ctx)

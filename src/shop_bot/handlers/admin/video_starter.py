@@ -259,7 +259,7 @@ async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
                 f"Добавлено: {added}. Пришлите ещё или нажмите «Готово».",
                 [[cb("✅ Готово", route("channel_videos"))]],
             ),
-            ctx.bot,
+            ctx,
         )
         return
     handler = INPUT_HANDLERS.get(action)
@@ -268,4 +268,4 @@ async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     await handler(ctx, await read_input(ctx, message, action))
     await ctx.uow.commit()
     await finish_input(ctx)
-    await show(message, await card(ctx, "✅ Сохранено."), ctx.bot)
+    await show(message, await card(ctx, "✅ Сохранено."), ctx)

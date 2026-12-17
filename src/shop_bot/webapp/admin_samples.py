@@ -43,6 +43,7 @@ async def wait_file(request: web.Request) -> web.Response:
     title = (await sample_of(uow, _int_id(body["id"]))).title if kind != "new" else ""
     sample_id = _int_id(body["id"]) if kind != "new" else 0
     await sample_intake.set_wait(uow, user_id, kind, sample_id, time.time())
+    await uow.commit()  # the file may come before Telegram confirms the request for it
     cancel = InlineKeyboardButton(text="Отмена", callback_data=CANCEL)
     try:
         await request.app[BOT].send_message(

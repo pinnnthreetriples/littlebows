@@ -1,6 +1,7 @@
 """A screen with a photo, a GIF or a video: how it is sent, edited in place and degraded."""
 
 from datetime import datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -9,6 +10,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import Animation, CallbackQuery, Chat, Message, PhotoSize, User, Video
 
 from shop_bot.handlers.ui import _edit, show
+from shop_bot.repos.uow import Uow
 from shop_bot.services.messages import edit_by_id, has_media, send
 from shop_bot.services.render import BtnSpec, Media, Rendered
 from tests.handlers.harness import RecordingSession
@@ -158,6 +160,11 @@ async def test_a_refused_edit_lets_the_caller_resend(bot: Bot) -> None:
     assert not await edit_by_id(bot, 5, 7, _screen("video"))
 
 
+def _ctx(bot: Bot, uow: Uow) -> Any:
+    """What `show` needs of a handler's context."""
+    return SimpleNamespace(bot=bot, uow=uow)
+
+
 def _press(bot: Bot, message: Message) -> CallbackQuery:
     user = User(id=5, is_bot=False, first_name="Тест")
     query = CallbackQuery(id="q", from_user=user, chat_instance="c", data="x", message=message)
@@ -169,17 +176,17 @@ def _press(bot: Bot, message: Message) -> CallbackQuery:
     [("text", "video"), ("text", "animation"), ("photo", "text"), ("video", "text")],
 )
 async def test_a_button_between_text_and_media_sends_a_new_message(
-    bot: Bot, old: str, new: str
+    bot: Bot, uow: Uow, old: str, new: str
 ) -> None:
     screen = Rendered(text="Новый") if new == "text" else _screen(new)
-    await show(_press(bot, _message(bot, **_with(old))), screen, bot)
+    await show(_press(bot, _message(bot, **_with(old))), screen, _ctx(bot, uow))
     names = [type(c).__name__ for c in _calls(bot)]
     assert "EditMessageMedia" not in names and "EditMessageText" not in names
     assert names.count("DeleteMessage") == 1  # the old message goes away
     assert any(n.startswith("Send") for n in names)
 
 
-async def test_a_button_between_two_media_edits_in_place(bot: Bot) -> None:
-    await show(_press(bot, _message(bot, **_with("photo"))), _screen("video"), bot)
+async def test_a_button_between_two_media_edits_in_place(bot: Bot, uow: Uow) -> None:
+    await show(_press(bot, _message(bot, **_with("photo"))), _screen("video"), _ctx(bot, uow))
     names = [type(c).__name__ for c in _calls(bot)]
     assert "EditMessageMedia" in names and "DeleteMessage" not in names

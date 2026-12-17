@@ -13,7 +13,6 @@ from shop_bot.services.mailru_cloud import LOGIN_KEY, PASSWORD_KEY, CloudError, 
 VIDEO_SUFFIXES = frozenset(
     {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg", ".3gp"}
 )
-SAVE_EVERY = 50  # links committed in batches: a stop halfway keeps what is done
 GIVE_UP_AFTER = 5  # failures in a row: the Cloud is down or refuses, no point in going on
 
 
@@ -65,9 +64,7 @@ async def import_folder(maker: async_sessionmaker, cloud: MailruCloud, folder: s
     todo = [path for path in videos if path not in known]
     report = ImportReport(skipped=len(files) - len(videos), known=len(videos) - len(todo))
     async with maker() as session:
-        uow = Uow(session)
-        await _publish_all(uow, cloud, todo, report)
-        await uow.commit()
+        await _publish_all(Uow(session), cloud, todo, report)
     return report
 
 
@@ -75,7 +72,7 @@ async def _publish_all(
     uow: Uow, cloud: MailruCloud, paths: list[str], report: ImportReport
 ) -> None:
     in_a_row = 0
-    for number, path in enumerate(paths, 1):
+    for path in paths:
         try:
             url = await cloud.publish(path)
         except CloudError as error:
@@ -87,5 +84,6 @@ async def _publish_all(
             continue
         in_a_row = 0
         report.added += await uow.videos.add_cloud(path, url)
-        if number % SAVE_EVERY == 0:
-            await uow.commit()
+        # Each link at once: a stop halfway keeps what is done, and SQLite's writer lock is not
+        # held while the Cloud answers about the next file.
+        await uow.commit()

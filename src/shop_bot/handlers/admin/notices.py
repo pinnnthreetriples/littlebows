@@ -263,4 +263,4 @@ async def on_notice_field(message: Message, ctx: Ctx, payload: dict[str, Any]) -
         if field.attr in rules.LINES
         else await item_panel(ctx, notice)
     )
-    await show(message, screen, ctx.bot)
+    await show(message, screen, ctx)

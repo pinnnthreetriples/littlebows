@@ -98,6 +98,9 @@ async def deliver(
             return False
     shown = state(notice, entry, promo, sent_at)
     screen = await render(uow, notice, promo, shown, user_id)
+    # The code works before its message is read, and no SQLite lock is held while Telegram
+    # answers. A message that does not arrive voids the code (`_failed`).
+    await uow.commit()
     message_id: int | None = None
     try:
         if is_discord(user_id):
@@ -142,6 +145,7 @@ async def refresh_timers(uow: Uow, bot: Bot, now: datetime) -> None:
         notice = await uow.notices.get(row.notice_id)
         if notice is None or row.message_id is None:
             row.status = "done"
+            await uow.commit()  # not held while Telegram answers about the next one
             continue
         if ticking(notice, row, now):
             continue

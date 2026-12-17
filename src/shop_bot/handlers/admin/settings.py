@@ -258,7 +258,7 @@ async def on_setting(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
     elif option.key == "bot_short_description":
         await ctx.bot.set_my_short_description(short_description=value)
     await finish_input(ctx)
-    await show(message, await group_panel(ctx, GROUP_OF[option.key]), ctx.bot)
+    await show(message, await group_panel(ctx, GROUP_OF[option.key]), ctx)
 
 
 @on_input("stars_token")
@@ -281,4 +281,4 @@ async def on_stars_token(message: Message, ctx: Ctx, payload: dict[str, Any]) ->
     await stars_pool.remove(ctx.uow, bot.id)  # it takes payments now: no longer a spare
     await finish_input(ctx)
     note = f"✅ Бот для оплаты звёздами подключён.\n\n{warning}"
-    await show(message, await group_panel(ctx, "pay", note), ctx.bot)
+    await show(message, await group_panel(ctx, "pay", note), ctx)

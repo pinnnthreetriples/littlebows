@@ -7,7 +7,7 @@ from shop_bot.db.models.content import Button, Screen
 from shop_bot.handlers.admin.common import adm, expect, finish_input, panel
 from shop_bot.handlers.admin.screen_pending import screen_or_fail
 from shop_bot.handlers.context import Ctx, make_ctx
-from shop_bot.handlers.ui import show
+from shop_bot.handlers.ui import refuse, show
 from shop_bot.keyboards.builder import LEADING_EMOJI, PLAIN, cb
 from shop_bot.keyboards.callbacks import EditCb, NoopCb
 from shop_bot.services import layout
@@ -291,9 +291,9 @@ async def on_buttons(query: CallbackQuery, callback_data: EditCb, **data: Any) -
             return
         rendered = await _route(ctx, screen, callback_data)
     except Notice as notice:
-        await query.answer(str(notice), show_alert=True)
+        await refuse(query, ctx, notice)
         return
-    await show(query, rendered, ctx.bot)
+    await show(query, rendered, ctx)
 
 
 def register(router: Router) -> None:

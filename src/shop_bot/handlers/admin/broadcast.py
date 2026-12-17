@@ -257,7 +257,7 @@ async def on_message(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
     }
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
-    await show(message, await draft_panel(ctx, draft), ctx.bot, keep_input=True)
+    await show(message, await draft_panel(ctx, draft), ctx, keep_input=True)
 
 
 @on_input("broadcast_variant")
@@ -272,7 +272,7 @@ async def on_variant(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
     if old is not None:  # a replaced variant is the admin's message too
         with suppress(TelegramAPIError):
             await ctx.bot.delete_message(draft["chat_id"], old)
-    await show(message, await draft_panel(ctx, draft), ctx.bot, keep_input=True)
+    await show(message, await draft_panel(ctx, draft), ctx, keep_input=True)
 
 
 @on_input("broadcast_links")
@@ -283,4 +283,4 @@ async def on_links(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     draft["buttons"] = link_buttons.with_links(draft.get("buttons", []), added)
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
-    await show(message, await _links(ctx, draft, AdmCb(section="broadcast")), ctx.bot)
+    await show(message, await _links(ctx, draft, AdmCb(section="broadcast")), ctx)

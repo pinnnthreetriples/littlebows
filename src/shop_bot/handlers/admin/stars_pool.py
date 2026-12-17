@@ -129,7 +129,7 @@ async def on_limit(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
         raise Notice(f"Нужно целое число звёзд от 0 до {LIMIT_MAX}.")
     await ctx.uow.settings.set(stars_pool.LIMIT, str(int(raw)))
     await finish_input(ctx)
-    await show(message, await pool_panel(ctx, "✅ Лимит сохранён.\n\n"), ctx.bot)
+    await show(message, await pool_panel(ctx, "✅ Лимит сохранён.\n\n"), ctx)
 
 
 @on_input("stars_pool_token")
@@ -147,4 +147,4 @@ async def on_token(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
         raise Notice(f"{warning}{notice}") from notice
     await finish_input(ctx)
     note = f"✅ @{spare.name or spare.bot_id} добавлен в обойму.\n\n{warning}"
-    await show(message, await pool_panel(ctx, note), ctx.bot)
+    await show(message, await pool_panel(ctx, note), ctx)

@@ -97,6 +97,11 @@ class Uow:
     async def flush(self) -> None:
         await self.session.flush()
 
+    async def save(self) -> None:
+        """Commits, and leaves the `after_commit` actions to the next `commit`: for what must not
+        wait for Telegram's answer while the background work should still start after it."""
+        await self.session.commit()
+
     async def commit(self) -> None:
         await self.session.commit()
         actions, self._after_commit = self._after_commit, []
