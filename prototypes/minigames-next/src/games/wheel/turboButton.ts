@@ -49,11 +49,14 @@ export class TurboButton extends Container {
   private dim = false;
   private glassBox: { x: number; y: number; w: number; h: number };
   private frontH = 0;
+  private medalSize = 0;
   private medalGone = false;
   /** the button has burst (`explode`): it is gone, with its word, till the next spin's `reset` */
   private gone = false;
   private words = new Map<string, Sticker>();
   private wordY = 0;
+  /** the word's middle while the medallion is there */
+  private wordX = 0;
 
   /** `night`: the secret room's button, sapphire glass and a turquoise charge (turboLook.night.button) */
   constructor(text: string, w: number, private night = false) {
@@ -112,15 +115,18 @@ export class TurboButton extends Container {
     // the medallion with the bolt (left end); the star of the right end is the frame's own
     const md = new Sprite(night ? repaint(B.medal.art) : tex(B.medal.art));
     md.anchor.set(0.5);
-    md.width = md.height = this.h * B.medal.size;
+    const ms = (this.medalSize = g.height * B.medal.size);
+    md.width = md.height = ms;
     this.bolt = new Sprite(tex(B.medal.bolt));
     this.bolt.anchor.set(0.5);
     this.boltGlow.anchor.set(0.5);
     this.boltGlow.blendMode = "add";
-    this.boltGlow.width = this.boltGlow.height = this.h * B.medal.size * B.medal.glowK;
+    this.boltGlow.width = this.boltGlow.height = ms * B.medal.glowK;
     this.medal.addChild(this.boltGlow, md, this.bolt);
-    this.medal.position.set(w * B.medal.x, this.h * B.medal.y);
-    this.lamp.word.x = w * B.word.x;
+    // it lies in the glass's round left end, whatever the frame's shape; the word in the middle of the glass that is left
+    const left = g.x - g.width / 2, right = g.x + g.width / 2;
+    this.medal.position.set(left + g.height * (0.5 + B.medal.x), g.y + g.height * B.medal.y);
+    this.lamp.word.x = this.wordX = (this.medal.x + ms / 2 + right) / 2;
     this.wordY = this.lamp.word.y;
     this.words.set(text, this.lamp.word);
     // layers: the charge, its front, the flash and the gloss lie on the glass, under the lamps and the word
@@ -303,11 +309,11 @@ export class TurboButton extends Container {
     this.medal.visible = mk > LB.minAlpha;
     this.medal.scale.set(Math.max(0, mk));
     this.medal.rotation = (1 - mk) * B.medal.turn;
-    this.lamp.word.x = this.w * B.word.x * Math.max(0, mk);
+    this.lamp.word.x = this.wordX * Math.max(0, mk);
     if (!this.dim) this.lamp.glass.tint = mix(palette[this.night ? NB.empty : B.fill.empty], palette.white, Math.min(1, Math.max(0, mk)));
     // the bolt and its glow
     const bk = k.bolt * (1 + B.pulse.boltAmp * pu * (this.dim ? 0 : 1));
-    const bs = this.h * B.medal.size * B.medal.boltK;
+    const bs = this.medalSize * B.medal.boltK;
     this.bolt.scale.set((bs / this.bolt.texture.height) * bk);
     this.boltGlow.alpha = this.dim ? 0 : B.medal.glowAlpha * (pu * 0.5 + 0.5) * (0.5 + 0.5 * Math.max(share, k.boost));
     // the glow under it: brighter with the charge, colour by stage

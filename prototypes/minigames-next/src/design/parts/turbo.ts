@@ -94,12 +94,13 @@ export const turboLook = {
     fill: { art: "tb_glitter", inset: 0.035, h: 0.8, alphaRest: 1, color: "gold5", empty: "red10", frontW: 0.11, frontH: 1.5, frontAlpha: 0.85, frontPulse: 0.25, frontSpeed: 18, tint: "gold3" },
     /** the gloss over the top of the glass: its width and height as shares of the glass, its top as a share of the glass height */
     gloss: { art: "tb_gloss", w: 0.9, h: 0.34, top: 0.06, alpha: 0.85 },
-    /** the medallion on the left end: centre x as a share of the width from the middle, size as a share of the height */
-    medal: { art: "tb_medal", x: -0.385, y: 0.02, size: 0.98, bolt: "tb_bolt", boltK: 0.7, glowK: 1.7, glowAlpha: 0.55,
+    /** the medallion in the glass's left end, inside the gold frame (owner 2026-12-17: it stuck out past the button's left
+     *  side): its size as a share of the glass's height, its middle moved off the middle of the round end (same shares) */
+    medal: { art: "tb_medal", x: 0.09, y: 0, size: 0.92, bolt: "tb_bolt", boltK: 0.7, glowK: 1.7, glowAlpha: 0.55,
       /** at the first tap it pops away (shrinks, turns) and the word slides to the middle; it is back for the next spin */
       out: { duration: 0.24, ease: "back.in(2.2)" }, back: { duration: 0.3, ease: "back.out(2)" }, turn: -0.8 },
-    /** the word fits this share of the width, a little right of the middle (it leaves room for the medallion) */
-    word: { fit: 0.58, x: 0.045 },
+    /** the word fits this share of the width; at rest it stands in the middle of the glass right of the medallion */
+    word: { fit: 0.56 },
     /** the glow under the button: size (shares of w, h), alpha at rest and per unit of energy, its pulse */
     glow: { w: 1.45, h: 2.3, alpha: 0.16, gain: 0.6, pulse: 0.08, colors: ["crimson1", "orange5", "gold5"] as const },
     /** life at rest (seconds per cycle): breathing, the glow's pulse, the bolt's pulse; per stage the pulse gets faster */
