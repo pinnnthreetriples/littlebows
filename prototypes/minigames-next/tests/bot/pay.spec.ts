@@ -70,11 +70,12 @@ async function payScreen(page: Page, screen: keyof typeof SCREENS, methods: stri
   await openGame(page);
   await home(page);
   await S.open(page);
+  // the sheet comes up first: its packs and its button stand still before one is tapped
+  await page.waitForTimeout(300);
+  await settle(page);
   if (other) {
-    // the sheet comes up first: its packs stand still before one is tapped
-    await page.waitForTimeout(300);
-    await settle(page);
     await S.pickOther(page);
+    await settle(page);
   }
   await tapText(page, PAY);
   return w;
