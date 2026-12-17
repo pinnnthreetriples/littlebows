@@ -223,8 +223,16 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast l
   await openGame(page);
   await home(page);
   expect((await words(page)).filter((t) => t === "СКОРО"), "a «СКОРО» on each tile").toHaveLength(2);
+  // its time is taken in the page, from its first fade to the end of its last: polled from here it came out up to a
+  // poll's step (1 s) and a slow machine's answer longer than the toast really stood
+  await page.evaluate(() => {
+    const at: { from?: number; ends: number[] } = { ends: [] };
+    (window as unknown as { __toastAt: typeof at }).__toastAt = at;
+    const mine = (e: TransitionEvent) => e.propertyName === "opacity" && (e.target as Element).getAttribute("role") === "status";
+    document.addEventListener("transitionrun", (e) => void (mine(e) && (at.from ??= performance.now())));
+    document.addEventListener("transitionend", (e) => void (mine(e) && at.ends.push(performance.now())));
+  });
   await tapText(page, /^КОСТИ$/);
-  const t0 = Date.now();
   await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Эта игра скоро откроется");
   // measured once it stands in its place (it rises from shellLook.toast.enterY below), with the tiles at that moment
   await expect.poll(() => page.locator("[role=status]").evaluate((e) => getComputedStyle(e).transform), { timeout: 3_000 }).toBe("none");
@@ -233,7 +241,10 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast l
   const apart = box.y + box.height <= tile.y || box.y >= tile.y + tile.h;
   expect(apart, `the toast ${JSON.stringify(box)} off the tiles ${JSON.stringify(tile)}`).toBe(true);
   await expect.poll(() => page.locator("[role=status]").evaluate((e) => getComputedStyle(e).opacity), { timeout: 6_000 }).toBe("0");
-  const lasted = Date.now() - t0;
+  const times = () => page.evaluate(() => (window as unknown as { __toastAt: { from?: number; ends: number[] } }).__toastAt);
+  await expect.poll(async () => (await times()).ends.length, { timeout: 3_000, message: "one fade in, one fade out" }).toBe(2);
+  const at = await times();
+  const lasted = at.ends[1] - at.from!;
   expect(lasted, "gone after ~2.5 s").toBeGreaterThan(2_000);
   expect(lasted, "gone after ~2.5 s").toBeLessThan(4_000);
 });
