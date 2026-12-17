@@ -76,6 +76,8 @@ const it: OwnerMessages = {
   "editor.on": "SÌ",
   "editor.off": "NO",
   "editor.setWheel": "RUOTA PER I GIOCATORI",
+  "editor.setSapper": "MINE PER I GIOCATORI",
+  "editor.sapperNote": "Tu vedi sempre il gioco, i giocatori solo se è attivo. Tentativi, prezzo e premi sono gli stessi della ruota.",
   "editor.week": "Gratis in 7 giorni: {v} video, partite: {p}",
   "editor.weekNone": "Nessuna partita gratis in 7 giorni",
   "editor.setTries": "PREZZO DI UN TENTATIVO",

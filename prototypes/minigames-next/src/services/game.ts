@@ -1,6 +1,6 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
-import { prizeOf, type Prize } from "../design/catalog";
+import { prizeOf, samePrize, type Prize } from "../design/catalog";
 import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin } from "./api";
 import { t } from "./i18n";
 
@@ -26,6 +26,8 @@ const emit = () => listeners.forEach((f) => f({ ...wallet }));
 export const onWallet = (f: Listener): (() => void) => (listeners.add(f), () => listeners.delete(f));
 export const getWallet = (): Wallet => ({ ...wallet });
 export const getSectors = (): Sector[] => sectors;
+/** A game of the state by its kind; null while it is closed for this player. */
+export const gameOf = (kind: string): ServerState["games"][number] | null => state?.games.find((g) => g.kind === kind) ?? null;
 export const getRoom = (): Prize[] => roomSectors;
 export const last = (): Play | null => lastPlay;
 export const packs = () => state?.tries.packs ?? DEMO_PACKS;
@@ -185,6 +187,10 @@ function demoHeld(n: number): Play {
   const cards = Array.from({ length: n }, (_, i) => ({ id: i + 1, name: t("deck.video", { n: i + 1 }) }));
   return { play_id: 1, prize_id: 0, order_id: null, videos: n, won_tries: 0, discount: 0, sector: null, stars_balance: wallet.stars, held: true, cards } as unknown as Play;
 }
+/** A game left before its win window: the deck it won waits for the home, which opens it as after a reload. */
+export function keepHeld(r: SpinResult): void {
+  if (r.play ? r.play.held : r.prize.kind === "video") held = r.play ?? demoHeld(r.prize.n);
+}
 /** The undecided deck, once: it becomes the last play (choose() answers for it). */
 export function takeHeld(): { play: Play; prize: Prize } | null {
   const p = held;
@@ -287,22 +293,23 @@ let asking = false;
 /** A paid request whose answer never came: the next tap sends it again as it was (same request_id, so the server
  * answers a repeat with what it already decided), until an answer or a refusal ends it. */
 const pending = new Map<string, Record<string, unknown>>();
-async function paid<T>(path: string, fresh: () => Record<string, unknown>): Promise<T> {
-  const body = pending.get(path) ?? fresh();
-  pending.set(path, body);
+async function paid<T>(path: string, fresh: () => Record<string, unknown>, key = path): Promise<T> {
+  const body = pending.get(key) ?? fresh();
+  pending.set(key, body);
   try {
     const res = await once<T>(path, body);
-    pending.delete(path);
+    pending.delete(key);
     return res;
   } catch (e) {
-    if (!isRetryable(e)) pending.delete(path);
+    if (!isRetryable(e)) pending.delete(key);
     throw e;
   }
 }
-const samePrize = (a: Prize, b: Prize): boolean => a.kind === b.kind && (a.kind === "empty" || a.n === b.n);
 
-/** Asks for a spin. Resolves with the decided sector BEFORE any animation. Throws ApiError no_tries/no_stars. */
-export async function spin(): Promise<SpinResult> {
+/** One play of a game: a try or stars are spent, the server decides. Every game goes through here, so the wallet, the last
+ *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws
+ *  ApiError no_tries/no_stars. */
+export async function askPlay(game: number, tier: number): Promise<{ play: Play | null; prize: Prize | null; paid: boolean }> {
   if (asking) throw new ApiError("busy", "busy");
   asking = true;
   past.played = true;
@@ -310,39 +317,46 @@ export async function spin(): Promise<SpinResult> {
     const mode = nextSpin();
     if (DEMO) {
       if (mode === "none") throw new ApiError("no tries", "no_tries", 400);
-      const forced = dev("to");
-      const index = forced !== null ? Math.max(0, Math.min(sectors.length - 1, Number(forced))) : Math.floor(Math.random() * sectors.length);
       if (mode === "try") {
         wallet.tries -= 1;
         wallet.free = false;
       } else wallet.stars -= wallet.price;
-      const prize = sectors[index].prize;
       lastPlay = null;
       emit();
-      return { index, prize, play: null, paid: mode === "stars", wallet: { ...wallet } };
+      return { play: null, prize: null, paid: mode === "stars" };
     }
-    const res = await paid<Play>("/api/play", () => ({ game_id: gameId, tier_id: tierId, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars" } : {}) }));
+    const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars" } : {}) }), `/api/play:${game}`);
     lastPlay = res;
-    const prize = prizeOfPlay(res);
-    let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
-    if (index < 0) index = res.params?.segment ?? 0;
-    // the server's sector of a wheel edited since this one was built: the wheel lands on a sector that shows the prize
-    // won (the win window always shows the play's own prize), and the edited wheel is read for the next start
-    if (!sectors[index] || !samePrize(sectors[index].prize, prize)) {
-      const same = sectors.findIndex((s) => samePrize(s.prize, prize));
-      if (same >= 0) index = same;
-      index = Math.max(0, Math.min(sectors.length - 1, index));
-      wheelStale = true;
-    }
     if (res.free) wallet.free = false;
-    // the try is spent now; won tries arrive with the landing (applyWin)
+    // the try is spent now; won tries arrive with the win window (applyWin)
     wallet.tries = res.tries - res.won_tries + (wallet.free ? 1 : 0);
     wallet.stars = res.stars_balance;
     emit();
-    return { index, prize, play: res, paid: mode === "stars", wallet: { ...wallet } };
+    return { play: res, prize: prizeOfPlay(res), paid: mode === "stars" };
   } finally {
     asking = false;
   }
+}
+
+/** Asks for a spin. Resolves with the decided sector BEFORE any animation. Throws ApiError no_tries/no_stars. */
+export async function spin(): Promise<SpinResult> {
+  const { play: res, prize, paid } = await askPlay(gameId, tierId);
+  if (!res || !prize) {
+    const forced = dev("to");
+    const index = forced !== null ? Math.max(0, Math.min(sectors.length - 1, Number(forced))) : Math.floor(Math.random() * sectors.length);
+    return { index, prize: sectors[index].prize, play: null, paid, wallet: { ...wallet } };
+  }
+  let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
+  if (index < 0) index = res.params?.segment ?? 0;
+  // the server's sector of a wheel edited since this one was built: the wheel lands on a sector that shows the prize
+  // won (the win window always shows the play's own prize), and the edited wheel is read for the next start
+  if (!sectors[index] || !samePrize(sectors[index].prize, prize)) {
+    const same = sectors.findIndex((s) => samePrize(s.prize, prize));
+    if (same >= 0) index = same;
+    index = Math.max(0, Math.min(sectors.length - 1, index));
+    wheelStale = true;
+  }
+  return { index, prize, play: res, paid, wallet: { ...wallet } };
 }
 
 /** The win window opens: numbers the win adds become visible (before the window reads them), the server learns the

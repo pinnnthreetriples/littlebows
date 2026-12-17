@@ -76,6 +76,8 @@ const en: OwnerMessages = {
   "editor.on": "ON",
   "editor.off": "OFF",
   "editor.setWheel": "WHEEL FOR PLAYERS",
+  "editor.setSapper": "MINES FOR PLAYERS",
+  "editor.sapperNote": "You always see the game, players only when it is on. Tries, price and prizes are shared with the wheel.",
   "editor.week": "Free in 7 days: {v} videos, plays: {p}",
   "editor.weekNone": "No free plays in 7 days",
   "editor.setTries": "PRICE OF A TRY",

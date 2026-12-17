@@ -54,6 +54,7 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
   set.add(owner);
   const i = order.indexOf(bundle);
   if (i >= 0) order.splice(i, 1);
+  await going.get(bundle);
   try {
     if (!loaded.has(bundle)) {
       const res = (await Assets.loadBundle(bundle, onProgress)) as Record<string, unknown>;
@@ -84,6 +85,18 @@ export function release(bundle: string, owner: string, offGpuNow = false): void 
     offGpu.add(bundle);
   }
 }
+
+/** A scene's own pictures, when it closes: off the GPU and out of the memory (they come back from the browser's cache). */
+export function drop(bundle: string, owner: string): void {
+  release(bundle, owner, true);
+  if (owners.get(bundle)?.size || !loaded.has(bundle)) return;
+  order.splice(order.indexOf(bundle), 1);
+  loaded.delete(bundle);
+  offGpu.delete(bundle);
+  going.set(bundle, Assets.unloadBundle(bundle).catch(() => undefined).then(() => void going.delete(bundle)));
+}
+/** bundles on their way out: who wants one back waits for that */
+const going = new Map<string, Promise<void>>();
 
 /** Frees bundles nobody owns, oldest first, until `keep` of them remain. */
 export async function trim(keep = 2): Promise<void> {

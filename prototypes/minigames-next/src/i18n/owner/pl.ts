@@ -76,6 +76,8 @@ const pl: OwnerMessages = {
   "editor.on": "WŁ.",
   "editor.off": "WYŁ.",
   "editor.setWheel": "KOŁO DLA GRACZY",
+  "editor.setSapper": "SAPER DLA GRACZY",
+  "editor.sapperNote": "Ty widzisz grę zawsze, gracze — gdy jest włączona. Próby, cena i nagrody są wspólne z kołem.",
   "editor.week": "Za darmo w 7 dni: {v} filmów, gier: {p}",
   "editor.weekNone": "Brak darmowych gier w 7 dni",
   "editor.setTries": "CENA PRÓBY",

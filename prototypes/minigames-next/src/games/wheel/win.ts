@@ -29,7 +29,8 @@ export type WinAction = "again" | "open" | "buy" | "close";
 const CX: number = W.layout.cx;
 
 /** againCost: what the main button's next spin costs (stars with the balance, or a key with the keys left) */
-export interface WinInfo { prize: Prize; total?: number; againPrice?: number; againCost?: { stars: number; balance: number } | { keys: number } }
+/** `words`: another game's own words for playing again (the wheel's say «spin») */
+export interface WinInfo { prize: Prize; total?: number; againPrice?: number; againCost?: { stars: number; balance: number } | { keys: number }; words?: { again: string; cost: string } }
 
 export class WinWindow {
   readonly dark = new Graphics();
@@ -207,7 +208,7 @@ export class WinWindow {
     lines.forEach((l) => (l.alpha = 0));
     y += W.layout.afterLines;
     // buttons
-    const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : tr("win.again");
+    const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : this.info.words?.again ?? tr("win.again");
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
     // on a small window the button grows with its word (one share of the word to the glass at every size)
     const BT = W.layout.button, bk = letterSize("btn", this.stage) / letterSize("btn");
@@ -219,7 +220,7 @@ export class WinWindow {
     // a paid spin says what it costs and what is left, right under its button
     const c = this.info.againCost;
     if (act === "again" && c) {
-      const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
+      const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : this.info.words?.cost ?? tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
       const cost = new StarLine(text, "text", { align: 0.5, shown: this.stage });
       cost.position.set(CX, b.y + b.h / 2 + W.layout.costDy);
       cost.label = "cost";

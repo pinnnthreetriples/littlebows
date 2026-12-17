@@ -128,7 +128,7 @@ export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
   product_name: string; price_cents: number; free: boolean;
   /** the videos' shop price in stars (0: none, the dollars are shown); older servers leave it out */
-  price_stars?: number; tries: number; rarity: number; params?: { segment?: number };
+  price_stars?: number; tries: number; rarity: number; params?: { segment?: number; /** «Сапёр»: the sectors the hats show, in order (the last of a bomb is its «Пусто») */ reveal?: number[]; bomb?: boolean };
   sector: number | null; stars_balance: number; held?: boolean; cards?: { id: number; name: string }[];
   /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */
   chests?: Chests;

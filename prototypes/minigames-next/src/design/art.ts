@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night" | "boot";
+export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "boot";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -216,6 +216,27 @@ export const art = {
   pt_nebula: a("pt_nebula.webp", "portal", 360),
   pt_streak: a("pt_streak.webp", "portal", 200),
   pt_mist: a("pt_mist.webp", "portal", 300),
+  // ---- «Сапёр» (scenes/sapper.ts): the hats «Шатёр» in layers (a standing one, the drawn views of its somersault, an overturned
+  // one), their podium, the wand, the bomb, the blast and its smoke. Where a layer lies on its drawing: design/parts/sapperArt.ts.
+  // To change the drawings swap the files in art/ and that table. The bundle is loaded on the way in and taken off on the way out ----
+  sp_u_brim_back: a("sp_u_brim_back.webp", "sapper", 105), sp_u_crown: a("sp_u_crown.webp", "sapper", 81), sp_u_top: a("sp_u_top.webp", "sapper", 86), sp_u_band: a("sp_u_band.webp", "sapper", 71),
+  sp_u_brim_front: a("sp_u_brim_front.webp", "sapper", 117), sp_u_gold: a("sp_u_gold.webp", "sapper", 122), sp_u_f1: a("sp_u_f1.webp", "sapper", 12), sp_u_f2: a("sp_u_f2.webp", "sapper", 15),
+  sp_u_f3: a("sp_u_f3.webp", "sapper", 16), sp_u_f4: a("sp_u_f4.webp", "sapper", 17), sp_u_f5: a("sp_u_f5.webp", "sapper", 17), sp_u_f6: a("sp_u_f6.webp", "sapper", 17),
+  sp_u_f7: a("sp_u_f7.webp", "sapper", 17), sp_u_f8: a("sp_u_f8.webp", "sapper", 15), sp_u_trim: a("sp_u_trim.webp", "sapper", 69), sp_u_ruby: a("sp_u_ruby.webp", "sapper", 28),
+  sp_d_interior: a("sp_d_interior.webp", "sapper", 85), sp_d_felt_back: a("sp_d_felt_back.webp", "sapper", 118), sp_d_gold_back: a("sp_d_gold_back.webp", "sapper", 126), sp_d_crown: a("sp_d_crown.webp", "sapper", 75),
+  sp_d_rim: a("sp_d_rim.webp", "sapper", 73), sp_d_band: a("sp_d_band.webp", "sapper", 78), sp_d_f1: a("sp_d_f1.webp", "sapper", 14), sp_d_f2: a("sp_d_f2.webp", "sapper", 16),
+  sp_d_f3: a("sp_d_f3.webp", "sapper", 16), sp_d_f4: a("sp_d_f4.webp", "sapper", 16), sp_d_f5: a("sp_d_f5.webp", "sapper", 15), sp_d_f6: a("sp_d_f6.webp", "sapper", 14),
+  sp_d_trim_top: a("sp_d_trim_top.webp", "sapper", 77), sp_d_trim_low: a("sp_d_trim_low.webp", "sapper", 75), sp_d_ruby: a("sp_d_ruby.webp", "sapper", 26), sp_d_felt_front: a("sp_d_felt_front.webp", "sapper", 126),
+  sp_d_gold_front: a("sp_d_gold_front.webp", "sapper", 125),
+  sp_d_soot: a("sp_d_soot.webp", "sapper", 126),
+  sp_flip1: a("sp_flip1.webp", "sapper", 115), sp_flip2: a("sp_flip2.webp", "sapper", 119), sp_flip3: a("sp_flip3.webp", "sapper", 129), sp_flip4: a("sp_flip4.webp", "sapper", 123), sp_flip5: a("sp_flip5.webp", "sapper", 119),
+  sp_podium: a("sp_podium.webp", "sapper", 120),
+  sp_bomb_body: a("sp_bomb_body.webp", "sapper", 68), sp_bomb_belt: a("sp_bomb_belt.webp", "sapper", 64), sp_bomb_ruby: a("sp_bomb_ruby.webp", "sapper", 29), sp_bomb_collar: a("sp_bomb_collar.webp", "sapper", 26),
+  sp_bomb_fuse4: a("sp_bomb_fuse4.webp", "sapper", 17), sp_bomb_fuse3: a("sp_bomb_fuse3.webp", "sapper", 12), sp_bomb_fuse2: a("sp_bomb_fuse2.webp", "sapper", 12), sp_bomb_fuse1: a("sp_bomb_fuse1.webp", "sapper", 12),
+  sp_bomb_flame: a("sp_bomb_flame.webp", "sapper", 34), sp_wand_tip: a("sp_wand_tip.webp", "sapper", 42), sp_wand_shaft: a("sp_wand_shaft.webp", "sapper", 68), sp_wand_base: a("sp_wand_base.webp", "sapper", 30),
+  sp_blast_rays: a("sp_blast_rays.webp", "sapper", 160), sp_blast_dark: a("sp_blast_dark.webp", "sapper", 128), sp_blast_orange: a("sp_blast_orange.webp", "sapper", 128),
+  sp_blast_yellow: a("sp_blast_yellow.webp", "sapper", 110), sp_blast_core: a("sp_blast_core.webp", "sapper", 90),
+  sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110),
 } satisfies Record<string, ArtDef>;
 
 export type ArtName = keyof typeof art;

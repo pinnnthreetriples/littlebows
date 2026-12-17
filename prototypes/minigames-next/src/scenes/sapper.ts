@@ -1,0 +1,366 @@
+// «САПЁР»: nine hats «Шатёр», three of one prize win it, the bomb ends the game. The scene holds the room round the field
+// (the still foyer, the shade, the words, the wallet, the arrow) and the windows; the field itself is games/sapper/board.ts, the
+// order of the turns games/sapper/turns.ts, every number of the look design/parts/sapper.ts, the pictures sapperArt.ts.
+// It is built when the player comes in and taken down, with its pictures, when he goes.
+import gsap from "gsap";
+import { Container, Sprite, Texture } from "pixi.js";
+import { acquire, drop, release } from "../core/assets";
+import type { Layout } from "../core/layout";
+import { onFrame, setRest } from "../core/loop";
+import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
+import { probeHook } from "../core/probe";
+import { haptic, on as tgOn } from "../core/telegram";
+import { setScene as setTeleScene } from "../core/telemetry";
+import { layout, onLayout } from "../core/viewport";
+import { homeLook } from "../design/parts/home";
+import { playLook } from "../design/parts/play";
+import { sapperLook } from "../design/parts/sapper";
+import { ease, palette } from "../design/tokens";
+import type { Prize } from "../design/catalog";
+import { vignette } from "../fx/textures";
+import { openDeck } from "../games/chest/open";
+import { Board } from "../games/sapper/board";
+import type { Hat } from "../games/sapper/hat";
+import { Body, play as motion } from "../games/sapper/parts";
+import { Turns, type Line } from "../games/sapper/turns";
+import { WinWindow, type WinAction } from "../games/wheel/win";
+import { openAlmost, openShop } from "../screens/sheets";
+import { ApiError, wording } from "../services/api";
+import { applyWin, getWallet, keepHeld, nextSpin, onReturn, onWallet, resync, takeHeld } from "../services/game";
+import { num, t as tr } from "../services/i18n";
+import { markIntroDone } from "../services/intro";
+import { sapperPlay, type SapperPlay } from "../services/sapper";
+import { toast } from "../ui/dom/toast";
+import { backArrow } from "../ui/pixi/back";
+import { Backdrop } from "../ui/pixi/backdrop";
+import { HintPlate } from "../ui/pixi/hintPlate";
+import { WalletRow } from "../ui/pixi/walletRow";
+
+const L = sapperLook, ID = "sapper", WIN = homeLook.comp;
+
+/** The shade over the field: dark edges and an even veil, one number for both. */
+class Shade extends Container {
+  private edge = new Sprite(vignette());
+  private veil = new Sprite(Texture.WHITE);
+  private v = 0;
+  constructor() {
+    super({ label: "shade" });
+    this.veil.tint = palette[L.room.tint];
+    this.edge.anchor.set(0.5);
+    this.addChild(this.veil, this.edge);
+    this.power = 0;
+    this.eventMode = "none";
+  }
+  get power(): number {
+    return this.v;
+  }
+  set power(v: number) {
+    this.v = v;
+    this.visible = v > 0;
+    this.edge.alpha = v;
+    this.veil.alpha = v * L.room.flat;
+  }
+  resize(w: number, h: number): void {
+    this.veil.width = w;
+    this.veil.height = h;
+    this.edge.position.set(w / 2, h / 2);
+    this.edge.width = w * L.room.edge;
+    this.edge.height = h * L.room.edge;
+  }
+}
+
+class Sapper implements Scene {
+  id = ID;
+  budget = "spin" as const;
+  root = new Container({ label: ID });
+  private bd!: Backdrop;
+  private shade!: Shade;
+  /** the stage under the shade (the field) and over it (nests, words, lights) */
+  private under!: Container;
+  private over!: Container;
+  private hud!: Container;
+  private wallet!: WalletRow;
+  private arrow!: ReturnType<typeof backArrow>;
+  private hint!: HintPlate;
+  private word!: Body;
+  private winLayer!: Container;
+  private board!: Board;
+  private turns!: Turns<Hat>;
+  private win: WinWindow | null = null;
+  private deck = false;
+  /** the prize of the game under way is counted in and its window was shown */
+  private settled = false;
+  private line: Line | "bomb" = "start";
+  private built = false;
+  private left = false;
+  private L!: Layout;
+  private s = 1;
+  private stops: (() => void)[] = [];
+  /** when something was last touched or changed outside the field, ms */
+  private stirred = 0;
+
+  async prepare(): Promise<void> {
+    await acquire("sapper", ID, undefined, true);
+    this.tearDown(); // he came back before the last visit was cleared (a deck stood open then)
+    this.build();
+  }
+
+  private build(): void {
+    this.built = true;
+    this.left = false;
+    this.line = "start";
+    this.bd = new Backdrop({ still: true });
+    this.bd.light = L.room.lights.rest;
+    this.shade = new Shade();
+    this.under = new Container({ label: "stageUnder" });
+    this.over = new Container({ label: "stageOver" });
+    this.winLayer = new Container({ label: "winLayer" });
+    this.board = new Board({ shown: () => Math.min(1, this.s), shade: this.dim, boom: () => this.say("bomb"), still: matchMedia("(prefers-reduced-motion: reduce)").matches }, (h) => {
+      this.stir();
+      void this.turns.tap(h);
+    });
+    this.turns = new Turns<Hat>(this.board, {
+      can: () => !this.win && !this.deck && !navBusy() && top()?.id === ID,
+      afford: () => nextSpin() !== "none", ask: this.ask, say: (l) => this.say(l),
+      broke: () => void openAlmost(getWallet().price), failed: (e) => this.failed(e),
+      over: (p) => this.finish(p), late: (p) => this.settle(p),
+    });
+    this.wallet = new WalletRow();
+    this.arrow = backArrow(() => back());
+    this.hud = new Container({ label: "hud" });
+    this.hud.addChild(this.arrow, this.wallet);
+    this.L = layout();
+    this.fit(this.L);
+    this.hint = new HintPlate(Math.min(1, this.s));
+    this.word = new Body().stand(L.stage.w / 2, L.hint.y);
+    this.word.addChild(this.hint);
+    this.under.addChild(this.board.field);
+    this.over.addChild(this.word, this.board.top);
+    this.root.addChild(this.bd, this.under, this.shade, this.over, this.hud, this.winLayer);
+    this.root.eventMode = "passive";
+    this.sync();
+    this.place(this.L);
+  }
+
+  enter(): void {
+    this.stops.push(onFrame(this.frame), onLayout((l) => this.place(l)), onWallet(() => this.sync()));
+    const back = () => void this.returned();
+    document.addEventListener("visibilitychange", back);
+    addEventListener("pointerdown", this.stir);
+    this.stops.push(() => document.removeEventListener("visibilitychange", back), () => removeEventListener("pointerdown", this.stir), tgOn("activated", back));
+    setRest(this.still);
+    this.stops.push(() => setRest(null));
+    probeHook("sapper", () => this.report());
+    this.stops.push(() => probeHook("sapper", null));
+    this.stir();
+    this.board.enter();
+  }
+
+  /** On the way out: a game begun and not finished is over, its prize is the player's; a deck it won opens at the home. */
+  outro(): Show | null {
+    const p = this.turns.play;
+    if (p && !this.settled) this.settle(p);
+    return null;
+  }
+  leave(): void {
+    this.left = true;
+    for (const s of this.stops) s();
+    this.stops = [];
+    this.turns.dispose();
+    // the deck's way into the room still stands on this scene: it goes when that is over (showDeck)
+    if (!this.deck) this.tearDown();
+  }
+  private tearDown(): void {
+    if (!this.built) return;
+    this.built = false;
+    this.win?.dispose();
+    this.win = null;
+    this.board.dispose();
+    for (const c of this.root.removeChildren()) c.destroy({ children: true, context: true });
+    release("win", ID);
+    drop("sapper", ID);
+  }
+
+  // ---- the room ----
+  /** The stage: all of it fits between the wallet and the bottom, its middle on the screen's. */
+  private fit(l: Layout): { x: number; y: number } {
+    const K = L.keep, from = l.safe.top + K.under, room = l.height - l.safe.bottom - K.over - from, tall = K.bottom - K.top;
+    this.s = Math.min(l.width / L.stage.w, room / tall, K.most);
+    return { x: (l.width - L.stage.w * this.s) / 2, y: from + (room - tall * this.s) / 2 - K.top * this.s };
+  }
+  private place(l: Layout): void {
+    this.L = l;
+    this.stir();
+    const { x, y } = this.fit(l), W = l.width, H = l.height;
+    for (const c of [this.under, this.over]) {
+      c.position.set(x, y);
+      c.scale.set(this.s);
+    }
+    this.bd.resize(W, H, W / 2, y + (L.frame.y + L.frame.h * L.room.focusY) * this.s);
+    this.shade.resize(W, H);
+    const BK = playLook.back;
+    this.arrow.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, l.safe.top + BK.top + BK.edge);
+    this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
+    this.placeWallet();
+    const w = this.winFit();
+    this.winLayer.position.set(w.x, w.y);
+    this.winLayer.scale.set(w.s);
+  }
+  /** the wallet ends at the margin across from the arrow */
+  private placeWallet(): void {
+    const l = this.L, row = this.wallet, C = homeLook.walletCap;
+    row.position.set(l.rtl ? l.margin - Math.min(row.stars.x, row.tries.x) : l.width - l.margin - C.w, l.safe.top + L.hud.top);
+  }
+  /** the win window's own stage (390 × 700), as the wheel's */
+  private winFit(): { x: number; y: number; s: number } {
+    const l = this.L, availH = l.height - l.safe.top - l.safe.bottom, s = Math.min(l.width / WIN.stageW, availH / WIN.stageH);
+    return { x: (l.width - WIN.stageW * s) / 2, y: l.safe.top + (availH - WIN.stageH * s) / 2, s };
+  }
+  private sync(): void {
+    this.stir();
+    const w = getWallet();
+    this.wallet.stars.text = num(w.stars);
+    this.wallet.tries.text = num(w.tries);
+    if (this.L) this.placeWallet();
+    if (this.line === "start") this.write();
+  }
+  private dim = (tl: gsap.core.Timeline, at: number, to: number, time: number): void => {
+    const R = L.room;
+    tl.to(this.shade, { power: to, duration: time, ease: ease.out, overwrite: "auto" }, at);
+    tl.to(this.bd, { light: to > R.shade.pair ? R.lights.hush : to > 0 ? R.lights.pair : R.lights.rest, duration: time, ease: ease.out, overwrite: "auto" }, at);
+  };
+
+  // ---- the words ----
+  private say(line: Line | "bomb"): void {
+    if (this.line === line) return;
+    this.line = line;
+    const tl = gsap.timeline();
+    motion(tl, this.word, L.hint.change);
+    tl.call(() => this.write(), [], L.hint.change[0][1]);
+    this.stir();
+  }
+  private write(): void {
+    if (!this.built) return;
+    // a new game for stars says its price before the first hat
+    const paid = !this.turns.play && nextSpin() === "stars";
+    this.hint.text = this.line === "start" ? (paid ? tr("sapper.price", { price: num(getWallet().price) }) : tr("sapper.start")) : tr(`sapper.${this.line}`);
+  }
+
+  // ---- the game ----
+  private ask = async (): Promise<SapperPlay> => {
+    this.settled = false;
+    const p = await sapperPlay();
+    markIntroDone(); // whoever has played does not need the tutorial
+    return p;
+  };
+  /** The prize is counted in, the server learns it was shown. */
+  private settle(p: SapperPlay): void {
+    this.settled = true;
+    applyWin(p.result);
+    keepHeld(p.result);
+  }
+  private failed(e: unknown): void {
+    if (this.left) return;
+    const code = e instanceof ApiError ? e.code : undefined;
+    this.write();
+    if (code === "no_tries" || code === "no_stars") {
+      haptic("error");
+      // the server out of step with the wallet (it says no tries, the wallet still shows one): the pack shop
+      if (code === "no_stars" || nextSpin() === "none") void openAlmost(getWallet().price);
+      else void openShop();
+    } else if (code !== "busy") {
+      if (!(e instanceof ApiError)) console.error(e);
+      toast(wording(e));
+    }
+    // the server may have decided and only the answer was lost: the numbers are read again, and a deck it holds opens
+    if (e instanceof ApiError && code !== "busy") void resync().then((waits) => (waits ? this.resume() : undefined));
+  }
+  private async returned(): Promise<void> {
+    if (document.hidden) return;
+    if (await onReturn(() => this.turns.busy || !!this.turns.play || !!this.win || this.deck)) await this.resume();
+  }
+  /** a deck left undecided */
+  private async resume(): Promise<void> {
+    if (this.left || this.deck || this.win) return;
+    const h = takeHeld();
+    if (h) await this.showDeck(h.prize);
+  }
+
+  private async finish(p: SapperPlay): Promise<void> {
+    const at = p.bomb ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish(p.result.prize);
+    const act = await this.showWin(p, at);
+    if (act === "open") await this.showDeck(p.result.prize);
+    if (this.left) return;
+    this.turns.play = null;
+    this.say("start");
+    gsap.to(this.hud, { alpha: 1, ...playLook.hud });
+    await this.board.fresh();
+    this.write();
+    if (act === "again" && nextSpin() === "none") void openAlmost(getWallet().price);
+  }
+  private async showWin(p: SapperPlay, at: { x: number; y: number }): Promise<WinAction> {
+    await acquire("win", ID, undefined, true);
+    applyWin(p.result);
+    this.settled = true;
+    const w = getWallet(), f = this.winFit(), prize = p.result.prize, stars = nextSpin() === "stars";
+    const from = { x: (this.over.x + at.x * this.s - f.x) / f.s, y: (this.over.y + at.y * this.s - f.y) / f.s, s: (L.win.heroK * this.s) / f.s };
+    const win = (this.win = new WinWindow({
+      prize, total: prize.kind === "ticket" ? w.tries : w.stars, againPrice: stars ? w.price : undefined, againCost: stars ? { stars: w.price, balance: w.stars } : undefined,
+      words: { again: tr("sapper.again"), cost: tr("sapper.cost", { price: num(w.price), balance: num(w.stars) }) },
+    }, this.L.width, this.L.height, from, f.s));
+    pushOverlay("modal", "win", () => win.close("close"));
+    setTeleScene("win");
+    this.winLayer.addChild(win.dark, win.root);
+    this.board.taken();
+    this.shade.power = L.room.shade.window;
+    gsap.to(this.hud, { alpha: 0, ...playLook.hud });
+    const act = await win.result;
+    popOverlay("win");
+    win.dispose();
+    this.win = null;
+    setTeleScene(ID);
+    return act;
+  }
+  private async showDeck(p: Prize): Promise<void> {
+    if (p.kind !== "video") return;
+    this.deck = true;
+    let gone = false;
+    try {
+      gone = await openDeck(this.root, this.L, p);
+    } catch (e) {
+      // the deck still waits on the server: the home, or the next look at it, opens it again
+      console.error(e);
+      toast(wording(e));
+    } finally {
+      this.deck = false;
+      if (!gone) setTeleScene(ID);
+      if (this.left) this.tearDown();
+      this.stir();
+    }
+  }
+
+  // ---- every frame ----
+  private stir = (): void => {
+    this.stirred = performance.now();
+  };
+  /** nothing on the screen moves: the picture may stand (core/loop.ts setRest) */
+  private still = (): boolean => !this.win && !this.deck && !navBusy() && this.board.quiet && performance.now() - this.stirred > L.idle.awake * 1000;
+  private frame = (dt: number, now: number): void => {
+    this.board.step(dt);
+    this.win?.update(dt, now);
+  };
+  /** for the checks (tests/e2e/sapper.spec.ts) */
+  private report(): Record<string, unknown> {
+    return {
+      s: this.s, line: this.line, text: this.hint.text, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), win: !!this.win, deck: this.deck,
+      hats: this.board.hats.map((h) => ({ x: this.under.x + h.x * this.s, y: this.under.y + (h.y + L.grid.turnY) * this.s, state: h.state })),
+    };
+  }
+}
+
+let scene: Sapper | null = null;
+/** Into the game from the home (its scene is a piece of the page of its own, fetched at the first visit). */
+export async function goSapper(): Promise<void> {
+  if (!scene) register((scene = new Sapper()));
+  await go(ID);
+}

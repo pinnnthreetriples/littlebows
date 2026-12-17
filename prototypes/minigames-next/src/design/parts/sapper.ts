@@ -1,0 +1,205 @@
+// The look of «Сапёр» (scenes/sapper.ts, games/sapper/): nine hats «Шатёр» on their podiums in a gold frame, the wand, the
+// somersault, the prize, the nests, the bomb and the win. Sizes in px of the 390 × 844 stage, times in seconds, turns in
+// degrees. The drawings themselves and where their layers lie: sapperArt.ts.
+import { ease } from "../tokens";
+
+/** One step of a motion: when it starts, how long it takes (0: at once), where the values go, the curve. Values are added to
+ *  where the thing stands: dx, dy px; deg; sx, sy, k (both) in shares of its size; alpha as it is. Played by `play()` (games/sapper/parts.ts). */
+export type Key = readonly [at: number, duration: number, to: Readonly<Partial<Record<"dx" | "dy" | "deg" | "sx" | "sy" | "k" | "alpha", number>>>, ease?: string];
+export type Track = readonly Key[];
+
+const out = ease.out, sharp = ease.outStrong, into = ease.in, wave = ease.wave;
+
+export const sapperLook = {
+  stage: { w: 390, h: 844 },
+  /** what of the stage is kept on every screen (from the hint's top to the nests' foot) and the room round it on the screen: under the wallet, over the bottom */
+  keep: { top: 60, bottom: 814, under: 54, over: 6, most: 1.35 },
+  /** the arrow and the wallet stand this far from the top; the wallet's right end this far inside the margin */
+  hud: { top: 10 },
+  /** the words over the field: the plate's middle, its small jump when they change */
+  hint: { y: 84, change: [[0, 0.08, { k: 0.94 }, out], [0.08, 0.3, { k: 1 }, "back.out(2.4)"]] as Track },
+  /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
+  room: { focusY: 0.47, lights: { rest: 0.55, pair: 0.2, hush: 0.14 }, shade: { pair: 0.5, rest: 0.28, hush: 0.62, win: 0.62, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
+
+  // ---- the field ----
+  frame: {
+    x: 5, y: 108, w: 380, h: 636, border: 36,
+    /** the velvet on the panel's glass: this far inside the frame, its corners, its picture at `res` of the size (soft light) */
+    velvet: {
+      inset: 16, radius: 18, res: 1, glow: { x: 0.5, y: 0.38, r: 0.62, stops: [[0, "velvet1"], [0.6, "velvet2"], [1, "velvet3"]] },
+      dots: { step: 22, r: 1.1, color: "gold3", alpha: 0.16 }, line: { w: 2, color: "violet7", alpha: 0.75 }, shade: { w: 16, color: "ink6", alpha: 0.5 },
+    },
+    /** the lamps round the frame: how many, how far inside its edge, their light at rest */
+    lamps: { n: 46, inset: 10, size: 17, rest: 0.6, color: "gold4" },
+  },
+  grid: {
+    n: 9, cols: 3, x: 27, y: 133, w: 112, h: 197.3,
+    /** in a cell: the podium's width and how far its foot is over the cell's, where the hat stands, its shadow, the light from above, the podium's ring of light */
+    podium: { w: 100, lift: 4 }, stand: 165,
+    shadow: { w: 92, h: 24, alpha: 0.62, color: "ink6" },
+    beam: { w: 104, h: 160, y: 86, alpha: 0.2, color: "gold7" },
+    ring: { w: 84, h: 28 },
+    /** the hat turns in the air round a point this high over its foot */
+    turnY: -48,
+    /** the finger's place: the whole cell; a hat taken already shakes its head, not oftener than this */
+    again: 0.14,
+  },
+  /** the prize over the hat: its icon, how high over the mouth it stands, the plate with its number */
+  prize: { size: 60, over: 56, below: 10, plate: { x: 27, y: -30, h: 26, pad: 11, minW: 40 } },
+  /** the nests under the field: one for every hat a play may open */
+  nests: { n: 5, y: 781, step: 66, size: 58, hole: { r: 18, color: "ink6", alpha: 0.82 }, icon: 34, ring: 66, plate: { y: 20 } },
+
+  // ---- a hat is picked: it answers the finger at once, the wand flies in and touches it ----
+  press: {
+    hat: [[0, 0.08, { sx: 1.05, sy: 0.93 }, out], [0.08, 0.3, { sx: 1, sy: 1 }, "back.out(2.4)"]] as Track,
+    top: [[0, 0.08, { dy: 2.5 }, out], [0.08, 0.34, { dy: 0 }, "back.out(3.2)"]] as Track,
+    ruby: [[0, 0.1, { dy: 1.5 }, out], [0.1, 0.36, { dy: 0 }, "back.out(3)"]] as Track,
+  },
+  wand: {
+    /** where it touches the hat (from its foot; mirrored for the right column), its turn there, where it comes from */
+    touch: { x: 33, y: -68 }, deg: -172, from: { x: 60, y: -70, deg: -95 },
+    /** the touch comes this long after the tap */
+    contact: 0.47,
+    fly: [[0, 0.3, { dx: 6, deg: -150 }, out], [0.3, 0.1, { dx: 2, dy: -26, deg: -192 }, "power1.out"], [0.4, 0.07, { dx: 0, dy: 0, deg: -172 }, ease.inStrong], [0.47, 0.16, { dx: 12, dy: -14, deg: -158 }, out], [0.54, 0.16, { dx: 30, dy: -40, deg: -150, alpha: 0 }, "power1.in"]] as Track,
+    rise: [[0, 0.3, { dy: -18 }, "power3.inOut"], [0, 0.09, { alpha: 1 }, "power1.out"]] as Track,
+    tip: [[0.3, 0.1, { deg: -5 }, "power1.out"], [0.4, 0.07, { deg: 0 }, ease.inStrong], [0.47, 0.04, { deg: 7 }, out], [0.51, 0.2, { deg: 0 }, ease.spring]] as Track,
+    glow: { size: 46, track: [[0, 0, { alpha: 0, k: 0.6 }], [0.3, 0.12, { alpha: 0.7, k: 1 }, "power1.out"], [0.46, 0.05, { alpha: 1, k: 1.9 }, out], [0.51, 0.22, { alpha: 0, k: 1.1 }, "power1.in"]] as Track },
+    glint: { size: 34, track: [[0, 0, { alpha: 0, k: 0.4, deg: 0 }], [0.44, 0.09, { alpha: 1, k: 1.5, deg: 50 }, out], [0.53, 0.2, { alpha: 0, k: 0.5, deg: 90 }, "power1.in"]] as Track },
+    trail: { n: 5, from: 0.4, time: 0.07, bow: 10 },
+    touched: [[0, 0.03, { sx: 1.03, sy: 0.95 }, out], [0.03, 0.22, { sx: 1, sy: 1 }, "back.out(2.4)"]] as Track,
+  },
+  /** the answer is still on its way: the touched hat trembles */
+  tremble: { deg: 1.4, period: 0.09, rest: 0.25 },
+  /** a tap the hat cannot take (the game is busy with another one) and the jolt of the neighbours of a landing */
+  nudge: { light: [[0, 0.07, { dy: -2.2, sx: 1.015, sy: 0.99 }, out], [0.07, 0.2, { dy: 0, sx: 1, sy: 1 }, ease.bounce]] as Track, heavy: [[0, 0.07, { dy: -3, sx: 1.015, sy: 0.99 }, out], [0.07, 0.2, { dy: 0, sx: 1, sy: 1 }, ease.bounce]] as Track, lag: 0.015 },
+
+  // ---- the somersault ----
+  flip: {
+    /** from the touch to the crouch; while a pair waits for its third the light holds its breath this much longer */
+    after: 0.03, hold: 0.5,
+    /** `crouch`, `up`, `down`: how long; `high` px; the squash of the crouch and of the landing; the sway in the air; the dust */
+    light: { crouch: 0.13, up: 0.3, down: 0.34, high: 62, squat: { sx: 1.11, sy: 0.8 }, land: { sx: 1.16, sy: 0.8 }, sway: [-9, 6, -4], dust: 8, dustK: 1, hop: 0 },
+    heavy: { crouch: 0.18, up: 0.34, down: 0.5, high: 46, squat: { sx: 1.15, sy: 0.74 }, land: { sx: 1.22, sy: 0.74 }, sway: [-7, 5, -3], dust: 12, dustK: 1.35, hop: 5 },
+    /** the crouch of the parts: each sinks by this, the flags turn this way and that */
+    sink: { top: { dy: 4.5, lag: 0 }, band: { dy: 2.2, lag: 0.03 }, ruby: { dy: 3, lag: 0.04 }, trim: { dy: 2, lag: 0.04 } }, flagSink: { deg: 8, dy: 1.5, lag: 0.02, step: 0.01 },
+    /** the push off: the parts are left behind, the flags stream */
+    push: { top: { dy: -5, time: 0.08 }, band: { dy: -3, time: 0.09 }, ruby: { dy: -5.5, time: 0.1 }, trim: { dy: -3.5, time: 0.1 } }, flagPush: { deg: 24, more: 4, dy: -3, step: 0.01, time: 0.07 },
+    stretch: { sx: 0.93, sy: 1.13, time: 0.07 }, glide: { sx: 1, sy: 1.04 }, fall: { sx: 0.93, sy: 1.1, time: 0.14 },
+    settle: [[0.1, 0.1, { sx: 0.97, sy: 1.05 }, out], [0.2, 0.16, { sx: 1, sy: 1 }, wave]] as Track, landTime: 0.06,
+    hop: { at: 0.2, up: 0.08, down: 0.14 },
+    podium: { squat: 0.96, push: 1.02, land: { sx: 1.02, sy: 0.93 }, landTime: 0.05, back: 0.28 },
+    shadow: { squat: 1.1, high: { sx: 0.58, alpha: 0.4 }, down: { sx: 1.15, alpha: 0.9 } },
+    /** the share of the flight by which the hat has turned over, and the sway's steps in it */
+    swayAt: { first: 0.5, second: 0.4, third: 0.22, still: 0.06 },
+    smear: { w: 52, h: 150, y: -55, alpha: 0.4, color: "gold4" },
+    /** the light parts of the overturned hat catch up: flags, stones and ribbons swing down with it and spring after the landing */
+    catch: { flag: { from: 34, to: -22, time: 0.8, ease: "elastic.out(1,.3)" }, ruby: { from: -8, to: 5, ease: "back.out(3)" }, band: { from: -5, to: 3.5, ease: "back.out(2.4)" }, trim: { from: -6, to: 4, ease: "back.out(2.4)" }, trimTop: { from: -4, to: 3, ease: "back.out(2.4)" }, time: 0.55 },
+    crown: [[0, 0.06, { sy: 0.97 }, out], [0.06, 0.25, { sy: 1 }, "back.out(3)"]] as Track,
+    ring: [[0, 0, { alpha: 0.9, k: 0.7 }], [0, 0.38, { alpha: 0, k: 1.45 }, out]] as Track,
+    /** stars thrown off at these views of the somersault */
+    stars: { at: [0.18, 0.4, 0.64], n: 4 },
+    /** without motion: the two hats change over */
+    still: { at: 0.05, time: 0.2 },
+  },
+  /** the pair waits for its third: all but the picked hat go dim, its light widens, the nests breathe */
+  hush: {
+    others: 0.55, down: 0.3, until: 0.62, up: 0.4, beam: { sx: 1.6, sy: 1.25 }, beats: [0, 0.3], nest: { k: 1.12, in: 0.14, out: 0.16, lag: 0.05, alpha: 0.55 },
+    ring: [[0, 0, { alpha: 0.8, k: 0.8 }], [0, 0.32, { alpha: 0, k: 1.35 }, out]] as Track,
+  },
+
+  // ---- the prize ----
+  rise: {
+    /** light from the depth of the hat */
+    glow: { w: 88, h: 32, track: [[0.04, 0, { alpha: 0, k: 0.5 }], [0.04, 0.16, { alpha: 0.95, k: 1.2 }, out], [0.5, 0.5, { alpha: 0.3 }, wave]] as Track },
+    rays: { w: 80, h: 92, color: "gold4", track: [[0.07, 0, { alpha: 0, sy: 0.2 }], [0.07, 0.24, { alpha: 0.75, sy: 1 }, out], [0.4, 0.6, { alpha: 0.2 }, wave]] as Track },
+    /** out of the mouth, over its place and down to it */
+    out: { at: 0.14, from: { k: 0.42, deg: -12 }, show: 0.06, over: 17, k: 1.14, deg: 7, time: 0.3, settle: 0.28 },
+    plate: [[0.6, 0, { alpha: 1, sx: 0.2 }], [0.6, 0.24, { sx: 1 }, "back.out(1.8)"]] as Track,
+    still: { at: 0.05, from: 14, time: 0.28, plate: 0.3 },
+    sparks: { at: 0.17, n: 8 },
+    /** the copy leaves for its nest */
+    leave: 0.74,
+  },
+  /** the prize's copy flies to its nest: up by `lift`, then down into it */
+  toNest: { time: 0.55, up: 0.2, down: 0.35, lift: 48, k: 0.62, deg: 22, trail: 4, pop: [[0, 0, { k: 0.1, deg: -18, alpha: 1 }], [0, 0.34, { k: 1, deg: 0 }, "back.out(2.6)"]] as Track, ring: [[0, 0, { alpha: 1 }], [0, 0.45, { alpha: 0 }, out]] as Track, nest: [[0, 0.1, { k: 1.18 }, out], [0.1, 0.3, { k: 1 }, "back.out(3)"]] as Track, sparks: 5 },
+  /** two of a kind: their nests call to each other, some closed hats hop */
+  pair: {
+    beats: [[0, 0], [0.15, 1], [0.5, 0], [0.65, 1]], nest: [[0, 0.12, { k: 1.16 }, out], [0.12, 0.2, { k: 1 }, wave]] as Track, ring: [[0, 0, { alpha: 0.9 }], [0, 0.34, { alpha: 0 }, out]] as Track,
+    hats: 3, hatAt: 0.35, hatStep: 0.3, hat: [[0, 0.12, { dy: -6, sx: 0.98, sy: 1.04 }, out], [0.12, 0.3, { dy: 0, sx: 1, sy: 1 }, ease.bounce]] as Track, shadeBack: 1.4,
+  },
+
+  // ---- three of a kind ----
+  win: {
+    /** the lamps run round the frame twice */
+    lamps: { step: 0.02, k: 1.7, in: 0.09, out: 0.25, again: 0.9, againStep: 0.016, rest: 0.75 },
+    hats: { at: 0.12, step: 0.15, track: [[0, 0.15, { dy: -24, sx: 0.96, sy: 1.07 }, out], [0.15, 0.22, { dy: 0, sx: 1, sy: 1 }, into], [0.37, 0.05, { sx: 1.1, sy: 0.9 }, out], [0.42, 0.18, { sx: 1, sy: 1 }, "back.out(3)"]] as Track, land: 0.37, still: [[0, 0.14, { dy: -8 }, out], [0.14, 0.2, { dy: 0 }, into]] as Track },
+    confetti: 46,
+    /** the three prizes fly into one, which the win window takes over */
+    meet: { x: 195, y: 338, at: 0.6, step: 0.07, time: 0.5, k: 1.5, deg: 40 }, sparks: 16,
+    /** the window's prize starts at this size (its own scale) */
+    heroK: 0.9,
+  },
+
+  // ---- the bomb ----
+  bomb: {
+    /** the touched hat shakes harder and harder, its foot glows hot, smoke comes from under the brim; then the heavy somersault */
+    shake: { n: 12, step: 0.04, deg: 1.2, more: 0.22, dx: 0.5, at: 0.04 }, wait: 0.48,
+    heat: { w: 112, h: 40, color: "orange4", alpha: 0.65, in: 0.5, out: 0.5 },
+    smoke: { n: 7, step: 0.07, at: 0.06, x: 34, jitter: 12, y: -16 },
+    /** out of the mouth, down in front of the hat, two bounces, a whole turn */
+    out: { at: 0.16, from: 0.4, over: 60, up: 0.24, fall: 0.3, rest: -4, turn: 0.9, bounces: [[0.54, 0.12, { dy: -14 }, out], [0.66, 0.11, { dy: 0 }, into], [0.77, 0.07, { dy: -5 }, out], [0.84, 0.07, { dy: 0 }, into]] as Track, squash: [[0.54, 0.04, { sx: 1.1, sy: 0.9 }, out], [0.58, 0.2, { sx: 1, sy: 1 }, "back.out(3)"]] as Track, front: 0.2 },
+    /** the fuse burns from its tip to its root; the flame flickers, the bomb swells with each beat */
+    fuse: { at: 0.22, time: 1.25, still: 0.5, flicker: 0.07, tall: 1.2, low: 0.8, linkOut: 0.3, beat: 0.3, beatK: 0.03, sparks: 9, sparksEach: 3 },
+    hush: { time: 0.38, swell: 1.08, lamps: 0.2 },
+    blast: {
+      /** [picture, size, scale it grows to, how long it grows, when it starts to go, how long it goes, its turn] back to front: a list of any length */
+      layers: [
+        { art: "sp_blast_rays", w: 250, k: 1.1, grow: 0.32, goAt: 0.12, go: 0.22, deg: 24 },
+        { art: "sp_blast_dark", w: 150, k: 2, grow: 0.4, goAt: 0.2, go: 0.52, deg: -20 },
+        { art: "sp_blast_orange", w: 130, k: 1.9, grow: 0.28, goAt: 0.14, go: 0.36, deg: 25 },
+        { art: "sp_blast_yellow", w: 104, k: 1.7, grow: 0.22, goAt: 0.15, go: 0.27, deg: -35 },
+        { art: "sp_blast_core", w: 84, k: 1.8, grow: 0.12, goAt: 0.08, go: 0.11, deg: 0 },
+      ], from: 0.25,
+      dy: -8, flash: { size: 620, alpha: 0.34, time: 0.09 },
+      rings: [{ size: 60, k: 3.6, time: 0.5, at: 0 }, { size: 60, k: 2.5, time: 0.42, at: 0.07 }],
+      shake: { step: 0.06, at: [[-9, 4], [8, -5], [-6, 5], [5, -3], [-3, 2], [2, -2], [-1, 1], [0, 0]] },
+      sparks: 18, paper: { n: 16, vMin: 90, vMax: 230, lift: -90, g: 420, size: 13, life: 1 },
+      warm: { size: 130, color: "orange4", alpha: 0.7, time: 0.32 },
+      /** the cloud: [size, rise, drift, life, delay, growth] */
+      cloud: [[78, -80, -52, 1.2, 0, 2.3], [104, -110, 48, 1.6, 0.03, 2.6], [70, -60, -90, 1, 0.05, 2], [96, -96, 88, 1.5, 0.08, 2.4], [120, -140, 4, 1.9, 0.12, 2.9], [84, -70, -24, 1.4, 0.18, 2.2]],
+      /** the hat after it: sooty, one flag bent, a jolt */
+      soot: 0.25, flag: { i: 3, deg: 40, sy: 0.78, time: 0.12 }, jolt: [[0, 0.1, { deg: 9, dx: 3 }, sharp], [0.1, 0.5, { deg: 3, dx: 0 }, "elastic.out(1,.4)"]] as Track, jump: [[0, 0.1, { dy: -9 }, out], [0.1, 0.3, { dy: 0 }, ease.bounce]] as Track,
+      /** the light comes back; then the hat sneezes a last puff and sags */
+      lightBack: 0.5, sneezeAt: 1, sneeze: [[0, 0.16, { sx: 1.03, sy: 0.96 }, out], [0.16, 0.08, { sx: 0.98, sy: 1.04, dy: -4 }, out], [0.24, 0.3, { sx: 1.02, sy: 0.95, dy: 2 }, ease.inOut]] as Track, sneezePuff: 0.17,
+      nestAt: 0.5,
+      /** the window «не повезло» comes */
+      end: 1.75, stillEnd: 1.1,
+    },
+  },
+
+  // ---- between games and at rest ----
+  /** the opened hats turn back and the nests empty for a new game */
+  fresh: { hat: [[0, 0.12, { sx: 1.06, sy: 0.7 }, into], [0.12, 0.34, { sx: 1, sy: 1 }, "back.out(2.2)"]] as Track, swapAt: 0.12, step: 0.05, nest: [[0, 0.18, { k: 0.2, alpha: 0 }, into]] as Track },
+  /** the field comes up with the scene: rows one after another */
+  enter: { drop: -22, step: 0.035, hat: [[0, 0.42, { dy: 0, alpha: 1 }, "back.out(1.6)"]] as Track },
+  /** at rest one closed hat now and then flutters its flags, or a light runs over its ruby and along its gold edge */
+  idle: {
+    first: 1.2, min: 1.8, max: 4.4, keep: 3,
+    flags: { step: 0.04, deg: 4, more: 3, out: 0.07, back: 0.7, ease: "elastic.out(1,.3)" },
+    ruby: { x: -4, y: -30, size: 26, track: [[0, 0, { alpha: 0, k: 0.2, deg: 0 }], [0, 0.18, { alpha: 1, k: 1.1, deg: 35 }, out], [0.18, 0.34, { alpha: 0, k: 0.4, deg: 70 }, "power1.in"]] as Track },
+    edge: { size: 20, at: 0.3, leg: 0.22, points: [[-46, -9], [-25, 3], [-2, 7], [21, 2], [45, -18]], in: 0.2, out: 0.35, alpha: 0.9 },
+    /** the screen is drawn again for this long after anything moved or was touched */
+    awake: 0.8,
+  },
+  /** sparks and dust of the field, smaller than the wheel's (fx/particles.ts `fly`) */
+  fx: {
+    stars: { arts: ["fx_star", "fx_glint"], vMin: 50, vMax: 130, sizeMin: 8, sizeMax: 16, lifeMin: 0.45, lifeMax: 0.8, fade: 3, g: 60, drag: 1.5 },
+    up: { arts: ["fx_star", "fx_glint"], vMin: 60, vMax: 150, sizeMin: 7, sizeMax: 15, lifeMin: 0.5, lifeMax: 0.95, fade: 3, g: 120, drag: 1, aMin: -2.7, aMax: -0.44 },
+    big: { arts: ["fx_star", "fx_glint"], vMin: 120, vMax: 330, sizeMin: 9, sizeMax: 18, lifeMin: 0.5, lifeMax: 1, fade: 2.5, g: 120, drag: 1.8 },
+    trail: { arts: ["fx_glint"], vMin: 4, vMax: 14, sizeMin: 8, sizeMax: 13, lifeMin: 0.25, lifeMax: 0.4, fade: 4, g: 30, drag: 1 },
+    dust: { x: 32, jitter: 12, v: 60, vy: -14, w: 22, life: 0.5, grow: 1.6, alpha: 0.6, tint: "gold4" },
+    puff: { alpha: 0.85, rise: -36, size: 34, life: 0.95, grow: 1.1, drift: 10, jitter: 8 },
+    /** tiles of the paper after the blast */
+    paper: ["c0", "c1", "c2", "c3", "c4", "c5"],
+  },
+} as const;
