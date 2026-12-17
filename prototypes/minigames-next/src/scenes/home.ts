@@ -1046,7 +1046,9 @@ class Home implements Scene {
     probeHook("homeRects", () => this.rects());
     probeHook("spinShow", () => this.spinShow());
     this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null), () => probeHook("spinShow", null));
-    back(); // back on the home from the profile or the room
+    // back on the home from the profile or the room; the first time the numbers have only just come with the start
+    if (this.visited) back();
+    this.visited = true;
   }
 
   /** The checks (tests/e2e/discount.spec.ts): where the home's parts are on the screen, as rectangles round what is drawn
@@ -1099,6 +1101,8 @@ class Home implements Scene {
 
   private chestOpen = false;
   private againNext = false;
+  /** the home has been on the screen before */
+  private visited = false;
   /** The undecided deck: into the game, the chest straight away, then back to the wheel. */
   private resuming = false;
   private async resumeDeck(p: Prize): Promise<void> {
