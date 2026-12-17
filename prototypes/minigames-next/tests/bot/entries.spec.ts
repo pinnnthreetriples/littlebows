@@ -136,7 +136,7 @@ test("the editor: its file comes by the signed address; a scenario and a setting
   expect(errs).toEqual([]);
 });
 
-test("an empty wheel: the owner opens the editor from the «nothing to win» screen, a player is not offered it", async ({ page }) => {
+test("an empty wheel: the owner opens the editor from the «nothing to win» screen", async ({ page }) => {
   await adminServer(page, stateBody({ admin: true, wheel: "none" }));
   await openGame(page);
   await expect(downShown(page)).toContainText("Сейчас нечего выиграть", { timeout: 30_000 });

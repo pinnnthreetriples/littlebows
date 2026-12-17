@@ -30,8 +30,11 @@ function preloadRenderer(): Plugin {
 // base "./": the stand serves the build under /proto/<hash>/next/, so every address is relative.
 // target: old Android WebView (Chrome 79) and iOS 14 WKWebView; checked on the owner's Huawei.
 // mode "bot" (`npm run build:bot`): the game page only, without the lab and fx tool pages; the owner's part apart (owner-chunk).
+// preserveSymlinks: a worktree's node_modules is often a junction to another worktree's; followed, its path gets into the
+// names of the files, and the same source gives other names than on CI.
 export default defineConfig(({ mode }) => ({
   base: "./",
+  resolve: { preserveSymlinks: true },
   plugins: [preloadRenderer(), bootPage(), ...(mode === "bot" ? [ownerChunk()] : [])],
   build: {
     target: ["chrome79", "safari14"],
