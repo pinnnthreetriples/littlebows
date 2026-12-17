@@ -33,7 +33,7 @@ async def _shown(message: Message, ctx: Ctx, offer: PremiumOffer, note: str = ""
     await finish_input(ctx)
     await ctx.uow.flush()
     await ctx.uow.refresh(offer)
-    await show(message, await card_panel(ctx, offer, note), ctx.bot)
+    await show(message, await card_panel(ctx, offer, note), ctx)
 
 
 async def _offer_of(ctx: Ctx, payload: dict[str, Any]) -> PremiumOffer:

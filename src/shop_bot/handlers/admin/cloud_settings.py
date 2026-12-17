@@ -81,7 +81,7 @@ async def on_login(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None
         raise Notice("Нужен полный адрес почты, например shop@mail.ru.")
     await ctx.uow.settings.set(LOGIN_KEY, login)
     await finish_input(ctx)
-    await show(message, await cloud_panel(ctx, "✅ Логин сохранён.\n\n"), ctx.bot)
+    await show(message, await cloud_panel(ctx, "✅ Логин сохранён.\n\n"), ctx)
 
 
 @on_input("cloud_password")
@@ -97,4 +97,4 @@ async def on_password(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> N
         raise Notice(f"{warning}Пароль — от 1 до {PASSWORD_MAX} символов.")
     await ctx.uow.settings.set(PASSWORD_KEY, password)
     await finish_input(ctx)
-    await show(message, await cloud_panel(ctx, f"✅ Пароль сохранён.\n\n{warning}"), ctx.bot)
+    await show(message, await cloud_panel(ctx, f"✅ Пароль сохранён.\n\n{warning}"), ctx)

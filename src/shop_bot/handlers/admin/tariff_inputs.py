@@ -25,7 +25,7 @@ async def _shown(message: Message, ctx: Ctx, tariff_id: int) -> None:
     """Closes the input and shows the tariff's card: the typed message is consumed."""
     await finish_input(ctx)
     await ctx.uow.flush()
-    await show(message, await card_panel(ctx, await get_tariff(ctx, tariff_id)), ctx.bot)
+    await show(message, await card_panel(ctx, await get_tariff(ctx, tariff_id)), ctx)
 
 
 @on_input("tariff_new")

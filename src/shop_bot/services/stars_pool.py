@@ -197,4 +197,5 @@ async def _warn_empty(
         "в обойме нет свободного бота. Оплата продолжает идти на него.\n"
         "Добавьте бота: ⚙️ Настройки → 💳 Оплата → 🔄 Обойма ботов."
     )
+    await uow.commit()  # no SQLite lock is held while Telegram answers
     await to_admins(uow, shop, config, text)

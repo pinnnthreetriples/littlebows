@@ -26,7 +26,7 @@ async def _target(ctx: Ctx, payload: dict[str, Any]):
 async def _done(message: Message, ctx: Ctx, screen, button) -> None:
     await finish_input(ctx)
     await ctx.uow.flush()
-    await show(message, await card(ctx, screen, button), ctx.bot)
+    await show(message, await card(ctx, screen, button), ctx)
 
 
 @on_input("button_text")

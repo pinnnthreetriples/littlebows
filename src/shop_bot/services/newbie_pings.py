@@ -149,6 +149,7 @@ async def deliver(tick: Tick, kind: Kind, user_id: int, row: NewbiePing | None =
     try:
         user = await uow.users.get(user_id)
         await clear(uow, tick.bot, user_id)  # the one before goes: at most one is seen
+        await uow.commit()  # no SQLite lock is held while Telegram answers
         with using(user.lang if user is not None and user.lang else BASE):
             screen = await ping_screen(uow, kind, user_id, tick.url)
             row.message_id = await send_screen(tick.bot, user_id, screen)

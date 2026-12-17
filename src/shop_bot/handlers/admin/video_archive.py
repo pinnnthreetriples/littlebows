@@ -187,4 +187,4 @@ async def on_delete(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> Non
 async def _more(message: Message, ctx: Ctx, note: str) -> None:
     """The input stays open: the admin sends the next batch or presses «Готово»."""
     screen = panel(f"{note}\nПришлите ещё или нажмите «Готово».", [[cb("✅ Готово", archive_cb())]])
-    await show(message, screen, ctx.bot)
+    await show(message, screen, ctx)

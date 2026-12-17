@@ -40,7 +40,7 @@ async def on_screen_text(message: Message, ctx: Ctx, payload: dict[str, Any]) ->
     pending = pending_from(screen) | {"text": text, "entities": dump_entities(entities)}
     await finish_input(ctx)
     await ctx.put(pending=pending)
-    await show(message, await preview(ctx, screen, pending), ctx.bot)
+    await show(message, await preview(ctx, screen, pending), ctx)
 
 
 async def hub_panel(ctx: Ctx, screen: Screen) -> Rendered:
@@ -104,11 +104,11 @@ async def on_edit(query: CallbackQuery, callback_data: EditCb, **data: Any) -> N
         await ask_media(query, ctx, screen, back)
         return
     if action == "hub":
-        await show(query, await hub_panel(ctx, screen), ctx.bot)
+        await show(query, await hub_panel(ctx, screen), ctx)
         return
     note = await _apply_action(ctx, screen, action)
     view = await hub_panel(ctx, screen) if action == "undo" else await live_view(ctx, screen)
-    await show(query, view, ctx.bot, toast=note)
+    await show(query, view, ctx, toast=note)
 
 
 async def _apply_action(ctx: Ctx, screen: Screen, action: str) -> str:

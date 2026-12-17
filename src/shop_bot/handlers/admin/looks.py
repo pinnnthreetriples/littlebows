@@ -105,7 +105,7 @@ async def on_look_icon(message: Message, ctx: Ctx, payload: dict[str, Any]) -> N
         raise Notice("Это не премиум-эмодзи. Пришлите эмодзи из набора Telegram Premium.")
     await ctx.uow.settings.set(icon_key(key), emoji_id)
     await finish_input(ctx)
-    await show(message, await item_panel(ctx, key, int(payload.get("screen_id") or 0)), ctx.bot)
+    await show(message, await item_panel(ctx, key, int(payload.get("screen_id") or 0)), ctx)
 
 
 @on_input("look_text")
@@ -118,4 +118,4 @@ async def on_look_text(message: Message, ctx: Ctx, payload: dict[str, Any]) -> N
         raise Notice(problem)
     await ctx.uow.settings.set(text_key(key), text)
     await finish_input(ctx)
-    await show(message, await item_panel(ctx, key, int(payload.get("screen_id") or 0)), ctx.bot)
+    await show(message, await item_panel(ctx, key, int(payload.get("screen_id") or 0)), ctx)

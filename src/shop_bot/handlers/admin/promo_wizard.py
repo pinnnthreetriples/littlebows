@@ -120,7 +120,7 @@ async def on_field(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     field, value = await typed(ctx, str(payload["field"]), message.text or "")
     await _store(ctx, item_id, **{field: value})
     await finish_input(ctx)
-    await show(message, await _after(ctx, field, item_id), ctx.bot)
+    await show(message, await _after(ctx, field, item_id), ctx)
 
 
 async def _start(ctx: Ctx, _data: AdmCb) -> Rendered:
