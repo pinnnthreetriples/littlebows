@@ -2,21 +2,26 @@
 stars, or a key; held like a deck, settled once, the first video when time runs out."""
 
 import json
+from datetime import timedelta
 
 import pytest
 from aiogram import Bot
 from aiohttp.test_utils import TestClient
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import chests
 from shop_bot.services.games.deck import settle_expired
-from tests.unit.starter_fakes import STARTER
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.video_dispatch import dispatch
+from tests.unit.starter_fakes import STARTER, setup
 from tests.webapp.chest_helpers import chest_row, owned, pick, to_the_video
-from tests.webapp.conftest import auth
-from tests.webapp.deck_helpers import age_play, choose, give, moves, sent, user_row
+from tests.webapp.conftest import auth, open_game
+from tests.webapp.deck_helpers import age_play, choose, give, moves, play, sent, user_row
 
 pytestmark = pytest.mark.usefixtures("new_game_on", "chests_on")
 OFFER = "🎉 Анна, видео твоё!"
@@ -153,3 +158,90 @@ async def test_the_choice_brings_the_newbie_offer_at_once(
     assert answer["offer"]["percent"] == state["offer"]["percent"] == body["offer"]["percent"]
     again = await (await pick(web, body["play_id"], "sell")).json()  # a repeat: the same offer
     assert again["offer"]["percent"] == answer["offer"]["percent"]
+
+
+async def _hold_ends(maker: async_sessionmaker, body: dict) -> None:
+    """The 15 minutes are over: the queue's rows fall due the moment the hold ends."""
+    await age_play(maker, body["play_id"], 16)
+    async with maker() as session:
+        await session.execute(
+            update(VideoDelivery)
+            .where(VideoDelivery.order_id == body["order_id"])
+            .values(next_attempt_at=utc_now() - timedelta(seconds=1))
+        )
+        await session.commit()
+
+
+async def _rows(maker: async_sessionmaker, order_id: int) -> tuple[int, int, int]:
+    """The order's queue: (taken by the dispatcher, back in the archive, all rows). Taken is sent
+    or tried (the test's bot answers the video later, so a taken row may be waiting to retry)."""
+    async with maker() as session:
+        stmt = select(VideoDelivery).where(VideoDelivery.order_id == order_id)
+        rows = list(await session.scalars(stmt))
+    taken = sum(row.status == "sent" or row.attempts > 0 for row in rows)
+    return taken, sum(row.status == "cancelled" for row in rows), len(rows)
+
+
+async def test_the_dispatcher_before_the_tick_sends_nothing_until_the_choice(
+    web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
+) -> None:
+    body = await to_the_video(web, sessionmaker)
+    await _hold_ends(sessionmaker, body)
+    for _ in range(2):
+        assert await dispatch(bot, sessionmaker) == 0
+    assert await _rows(sessionmaker, body["order_id"]) == (0, 0, 3)
+    async with sessionmaker() as session:
+        deliveries = Uow(session).deliveries
+        assert await deliveries.ids(utc_now()) == []
+        assert not await deliveries.claim(1, utc_now(), "direct")  # not even by hand
+    async with sessionmaker() as session:
+        await settle_expired(Uow(session), bot, sessionmaker, config)
+    await sent(web, bot)
+    await dispatch(bot, sessionmaker)  # the settling woke it: whatever is left is due at once
+    assert await _rows(sessionmaker, body["order_id"]) == (1, 0, 1)  # one video, two back
+    _, _, mine = await owned(sessionmaker, body["order_id"])
+    assert mine == 1
+
+
+async def test_the_tick_before_the_dispatcher_sends_exactly_one(
+    web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
+) -> None:
+    body = await to_the_video(web, sessionmaker)
+    await _hold_ends(sessionmaker, body)
+    async with sessionmaker() as session:
+        await settle_expired(Uow(session), bot, sessionmaker, config)
+    await sent(web, bot)
+    for _ in range(3):
+        await dispatch(bot, sessionmaker)
+    assert await _rows(sessionmaker, body["order_id"]) == (1, 0, 1)
+
+
+@pytest.mark.parametrize(("action", "chest", "taken"), [("one", 2, 1), ("all", None, 1)])
+async def test_a_choice_sends_its_videos_at_once(
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    bot: Bot,
+    action: str,
+    chest: int | None,
+    taken: int,
+) -> None:
+    body = await to_the_video(web, sessionmaker)
+    await give(sessionmaker, stars=300)
+    assert (await pick(web, body["play_id"], action, chest)).status == 200
+    await sent(web, bot)
+    done, _, total = await _rows(sessionmaker, body["order_id"])
+    assert done >= taken and total == (1 if action == "one" else 3)
+
+
+async def test_an_ordinary_deck_leaves_in_full_after_its_hold(
+    web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, prizes=((3, 1),))
+    await setup(sessionmaker)  # a starter buyer: his videos go through the queue
+    body = await (await play(web, game_id, tier_id, deck=True)).json()
+    await _hold_ends(sessionmaker, body)
+    async with sessionmaker() as session:  # no chests: due, the next ones follow in order
+        assert len(await Uow(session).deliveries.ids(utc_now())) == 1
+    await dispatch(bot, sessionmaker)
+    taken, _, total = await _rows(sessionmaker, body["order_id"])
+    assert taken >= 1 and total == 3

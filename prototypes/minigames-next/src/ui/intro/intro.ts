@@ -14,7 +14,7 @@ import { layout, onLayout } from "../../core/viewport";
 import { introLook } from "../../design/parts/intro";
 import { getRoom } from "../../services/game";
 import { markIntroDone } from "../../services/intro";
-import { num, t as tr } from "../../services/i18n";
+import { t as tr } from "../../services/i18n";
 import { Card } from "./card";
 import { around, Lit, type Spot } from "./lit";
 import { Welcome } from "./welcome";
@@ -175,7 +175,7 @@ export class Intro {
     if (!ok) return void this.end();
     await this.out();
     this.step = 3;
-    await this.into(tr("intro.room", { n: num(top) }), tr("intro.ok"), () => void this.end(), () => this.hooks.doorSpot());
+    await this.into(tr("intro.room"), tr("intro.ok"), () => void this.end(), () => this.hooks.doorSpot());
   }
 
   /** closes the tutorial (any step): the flag is set, the dim goes, the home is free again */

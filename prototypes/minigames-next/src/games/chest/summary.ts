@@ -1,4 +1,4 @@
-// The deck's end (old deck-end.js summary) on the carnival stage: the buttons leave, «ГОТОВО!» on its ribbon and two
+// The deck's end (old deck-end.js summary) on the carnival stage: the buttons leave, «ГОТОВО» on its ribbon and two
 // medals on the podium pop in —
 // the keys the sales gave (the key flies up into its medal out of the deck's key nest, which leaves; before the room is
 // found: «СЮРПРИЗ ТВОЙ», the key stays a surprise, a star flies) and the videos that go to the chat (with no sale: that
@@ -16,7 +16,7 @@ import { toast as domToast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
 import { probeHook } from "../../core/probe";
 import { D2R } from "../../fx/curves";
-import { label, legibleScale, pic, type Label } from "../../ui/pixi/kit";
+import { label, pic, type Label } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -47,18 +47,16 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     board.position.set(cx, F.y);
     board.pivot.set(cx, F.y);
     const RB = L.ribbon;
-    const title = new Ribbon(tk("deck.summary"), RB.tone, RB.size);
-    // its word never under legible.px: in a small card zone the ribbon grows past the zone's scale
-    const rk = legibleScale(RB.k * s, title.title.style.size);
+    const rk = RB.k * s, title = new Ribbon(tk("deck.summary"), RB.tone, rk);
     title.scale.set(rk);
     title.position.set(cx - (RB.w * rk) / 2, F.y + RB.dy * s - RB.mid * rk);
     onFrame((t) => title.update(t));
     board.addChild(title);
     // the numbers and their lines under the podium: the same steps on every window (scaled with a small card zone they ran
     // into each other). Two long lines side by side: each wraps in its half of the screen, and the columns part if needed
-    const pair = nSold > 0 && nKept > 0, numY = F.y + L.podium * s + L.num.gap + L.num.size / 2, lineTop = numY + L.num.size / 2 + L.line.gap;
+    const pair = nSold > 0 && nKept > 0, numY = F.y + L.podium * s + L.num.gap + L.num.h / 2, lineTop = numY + L.num.h / 2 + L.line.gap;
     const half = (env.w - 2 * L.line.side - L.line.apart) / 2;
-    const words = (text: string) => label(text, "small", "white", { align: "center", shadow: "ink5", wrap: pair ? half : env.w - 2 * L.line.side });
+    const words = (text: string) => label(text, "cap", { align: "center", wrap: pair ? half : env.w - 2 * L.line.side });
     let linesEnd = lineTop, textDx = L.medal.dx * s;
     /** `flyer`: the icon is not there until the key from the nest arrives (and bumps) */
     const medal = (side: number, icon: "nt_key" | "fx_star" | "ic_video", iw: number, num: string, l: Label, at: number, flyer?: Sprite): Container => {
@@ -67,7 +65,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       m.position.set(x, F.y + L.medal.dy * s);
       const ic = pic(icon, iw * s);
       ic.position.copyFrom(m.position);
-      const n = new Sticker({ text: num, style: "btnViolet", tone: { size: L.num.size, sw: L.num.sw, depth: L.num.depth }, letters: true, hot: true });
+      const n = new Sticker({ text: num, role: "big", letters: true, hot: true });
       n.position.set(tx, numY);
       l.position.set(tx, lineTop + l.height / 2);
       n.alpha = l.alpha = 0;
@@ -119,7 +117,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), videoLine, A.videos));
     // what comes next, above the way on
     const noteText = !nSold ? tk("deck.sumChat") : deck.found ? tk("deck.sumRoom") : tk("deck.sumSurprise");
-    const note = label(noteText, "caption", "white", { align: "center", shadow: "ink5", wrap: Math.min(L.note.w, env.w - 2 * L.note.side) });
+    const note = label(noteText, "text", { align: "center", wrap: Math.min(L.note.w, env.w - 2 * L.note.side) });
     note.position.set(cx, Math.min(linesEnd + L.note.gap + note.height / 2, env.h - L.exit.y - L.note.up));
     note.alpha = 0;
     root.addChild(note);
@@ -139,7 +137,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     let sending = false;
     let retry: LampButton | null = null;
     const toast = (text: string): void => {
-      const cap = capsule(L.toast.w, L.toast.h), l = label(text, "caption", "white", { align: "center", shadow: "ink5" });
+      const cap = capsule(L.toast.w, L.toast.h), l = label(text, "row", { align: "center" });
       const c = new Container();
       cap.position.set(-L.toast.w / 2, -L.toast.h / 2);
       c.addChild(cap, l);
@@ -180,7 +178,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     }
 
     function button(text: string, w: number, y: number, fn: () => void, violet: boolean, dx = 0, duo = false, short?: string): LampButton {
-      const b = new LampButton(text, w, { violet, onTap: fn, short, ...(duo ? { fit: w * L.exit.duo.fit, tone: { ...L.exit.duo.tone } } : {}) });
+      const b = new LampButton(text, w, { violet, onTap: fn, short, small: duo });
       b.position.set(cx + dx, y);
       root.addChild(b);
       lamps.push(b);

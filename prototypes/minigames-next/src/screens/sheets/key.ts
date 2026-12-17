@@ -7,9 +7,10 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
 import { haloNight } from "../../fx/textures";
 import { pic } from "../../ui/pixi/kit";
+import { LampButton } from "../../ui/pixi/lampButton";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, lamp, note, richLine } from "./parts";
+import { glintMark, note, richLine } from "./parts";
 
 const K = sheetsLook, Y = K.key, B = K.layout.border;
 
@@ -58,14 +59,14 @@ export async function openNoKey(): Promise<void> {
   const sub = new Container({ label: "sub" });
   const n1 = note(tk("room.keyOpens"), cw);
   n1.position.set(cx, y + n1.height / 2);
-  const rich = richLine([[tk("sheets.keyHot1"), true], [tk("sheets.keyRest"), false], [tk("sheets.keyHot2"), true]], cw, K.text.note.size, K.text.note.color, K.text.hot);
+  const rich = richLine([[tk("sheets.keyHot1"), true], [tk("sheets.keyRest"), false], [tk("sheets.keyHot2"), true]], cw);
   rich.node.position.set(B, y + n1.height);
   sub.addChild(n1, rich.node);
   s.content.addChild(sub);
   rows.push(sub);
   y += n1.height + rich.h + s.gap;
 
-  const cta = lamp(tk("room.ok"), Y.cta.w, { size: Y.cta.size, fit: Y.cta.fit, short: tk("deck.toWheel.short"), violet: true, onTap: () => s.close() });
+  const cta = new LampButton(tk("room.ok"), Y.cta.w, { short: tk("deck.toWheel.short"), violet: true, onTap: () => s.close() });
   const top = y + Y.cta.top;
   cta.position.set(cx, top + cta.h / 2);
   s.content.addChild(cta);

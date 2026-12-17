@@ -9,8 +9,6 @@ export const turboLook = {
   meter: {
     /** the bar's width (px) */
     w: 346,
-    /** the word (ЖМИ! / ЕЩЁ! / ДАВАЙ!): old wheel/bar.js, size 34 in a 236 px fit */
-    word: { fit: 236, tone: { size: 34, sw: 4.5, depth: 4 } },
     /** it comes up from this far below (px), once the camera has come in (owner 2026-12-15) */
     riseFrom: 150,
     in: { duration: time.long3, ease: ease.pop },
@@ -77,8 +75,6 @@ export const turboLook = {
     /** the button: turquoise charge under sapphire glass (the charge keeps its repainted colours: `fill` white), the
      *  empty glass night-dark, the glow under it by stage; the medallion's red disc is repainted too */
     button: { kind: "turboNight", fill: "white", empty: "night4", front: "cyan1", glow: ["teal1", "lilac1", "night1"] as const },
-    /** the plaque's ТУРБО! */
-    word: "turboNight",
     /** the taps' orbs by stage, the screen's edges (in the turbo, by stage) */
     orb: ["teal1", "lilac1", "night1"] as const,
     edgeColors: ["night1", "teal1", "lilac1", "blue5"] as const, edgeStage: ["teal1", "lilac1", "night1"] as const,
@@ -98,12 +94,13 @@ export const turboLook = {
     fill: { art: "tb_glitter", inset: 0.035, h: 0.8, alphaRest: 1, color: "gold5", empty: "red10", frontW: 0.11, frontH: 1.5, frontAlpha: 0.85, frontPulse: 0.25, frontSpeed: 18, tint: "gold3" },
     /** the gloss over the top of the glass: its width and height as shares of the glass, its top as a share of the glass height */
     gloss: { art: "tb_gloss", w: 0.9, h: 0.34, top: 0.06, alpha: 0.85 },
-    /** the medallion on the left end: centre x as a share of the width from the middle, size as a share of the height */
-    medal: { art: "tb_medal", x: -0.385, y: 0.02, size: 0.98, bolt: "tb_bolt", boltK: 0.7, glowK: 1.7, glowAlpha: 0.55,
+    /** the medallion in the glass's left end, inside the gold frame (owner 2026-12-17: it stuck out past the button's left
+     *  side): its size as a share of the glass's height, its middle moved off the middle of the round end (same shares) */
+    medal: { art: "tb_medal", x: 0.09, y: 0, size: 0.92, bolt: "tb_bolt", boltK: 0.7, glowK: 1.7, glowAlpha: 0.55,
       /** at the first tap it pops away (shrinks, turns) and the word slides to the middle; it is back for the next spin */
       out: { duration: 0.24, ease: "back.in(2.2)" }, back: { duration: 0.3, ease: "back.out(2)" }, turn: -0.8 },
-    /** the word fits this share of the width, a little right of the middle (it leaves room for the medallion) */
-    word: { fit: 0.58, x: 0.045 },
+    /** the word fits this share of the width; at rest it stands in the middle of the glass right of the medallion */
+    word: { fit: 0.56 },
     /** the glow under the button: size (shares of w, h), alpha at rest and per unit of energy, its pulse */
     glow: { w: 1.45, h: 2.3, alpha: 0.16, gain: 0.6, pulse: 0.08, colors: ["crimson1", "orange5", "gold5"] as const },
     /** life at rest (seconds per cycle): breathing, the glow's pulse, the bolt's pulse; per stage the pulse gets faster */
@@ -201,7 +198,7 @@ export const turboLook = {
       margin: 16,
       plate: { art: "tb_plate", w: 208, y: 4 },
       wing: { art: "tb_wing", w: 70, x: 116, y: -6, flap: 0.22, flapSpeed: 9, flapFade: 1.4 },
-      text: { fit: 168, size: 40, sw: 4.5, depth: 4.5 },
+      text: { fit: 168 },
       pop: [{ k: 0.35, rot: -8, alpha: 0 }, { k: 1.16, rot: 0, alpha: 1, duration: 0.085, ease: ease.out }, { k: 0.95, rot: 1.5, duration: 0.08, ease: ease.inOut }, { k: 1, rot: 0, duration: 0.085, ease: ease.out }] as const,
       shineAt: 0.28,
       /** it leaves at this time (from its start): up a little, a touch bigger, fading */

@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
+import { bootPage } from "./tools/boot-page";
 
 // The pieces of the renderer Pixi imports by itself once the app starts (the WebGL renderer and the browser's
 // extensions, with what they import): named in the page as modulepreload, so the browser fetches them alongside the
@@ -30,7 +31,7 @@ function preloadRenderer(): Plugin {
 // mode "bot" (`npm run build:bot`): the game page only, without the lab and fx tool pages.
 export default defineConfig(({ mode }) => ({
   base: "./",
-  plugins: [preloadRenderer()],
+  plugins: [preloadRenderer(), bootPage()],
   build: {
     target: ["chrome79", "safari14"],
     outDir: "dist",

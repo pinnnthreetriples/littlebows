@@ -17,6 +17,7 @@ import { acquire, fetchAhead, preload, release, tex, upload } from "../core/asse
 import { enterBlue, enterRoom } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
+import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
 import { edgeFade, halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
@@ -387,8 +388,7 @@ class Home implements Scene {
     av.label = "avatar";
     // stars chip
     const stars = new Container({ label: "starsChip" });
-    const chipTone = { size: H.chipNum.size, sw: H.chipNum.sw, depth: 3 };
-    this.starsNum = new ValueChip({ h: H.starsChip.h, minW: H.starsChip.w, numL: H.top.stars.numL, tone: chipTone });
+    this.starsNum = new ValueChip({ h: H.starsChip.h, minW: H.starsChip.w, numL: H.top.stars.numL, role: "num" });
     const sCap = this.starsNum.cap;
     const sStar = pic("rb_star", H.starsChip.starSize);
     stars.addChild(this.starsNum, sStar);
@@ -404,7 +404,7 @@ class Home implements Scene {
     // tries chip
     const tries = new Container({ label: "triesChip" });
     const plusR = H.triesChip.w - H.top.tries.plus.x;
-    this.triesNum = new ValueChip({ h: H.starsChip.h, minW: H.triesChip.w, numL: H.top.tries.numL, trail: H.top.tries.trail, tone: chipTone });
+    this.triesNum = new ValueChip({ h: H.starsChip.h, minW: H.triesChip.w, numL: H.top.tries.numL, trail: H.top.tries.trail, role: "num" });
     const tCap = this.triesNum.cap;
     const ticket = new Container();
     const tk = pic("tk_body", H.triesChip.ticketSize);
@@ -475,7 +475,7 @@ class Home implements Scene {
         const ic = pic(feedArt(w), T.iconPic, 0, 0.5);
         ic.height = H.ticker.iconH;
         ic.scale.x = ic.scale.y;
-        const a = label(tr(`feed.${w.kind}`, { who: w.who || tr("feed.player"), n: w.n }), "small", T.textColor, { shadow: "ink5" });
+        const a = label(tr(`feed.${w.kind}`, { who: w.who || tr("feed.player"), n: w.n }), "line");
         a.x = ic.width + T.nameGap;
         e.addChild(ic, a);
         e.x = x;
@@ -540,10 +540,10 @@ class Home implements Scene {
     bandS.anchor.set(0.5);
     bandS.blendMode = "add";
     // the home's main button (owner 2026-12-15): «КРУТИТЬ» big on the ticket, what it costs on a small tag at its corner
-    this.badgeText = new Sticker({ text: tr("wheel.spin"), style: "gold", tone: { ...H.badge.word }, fit: H.badge.textFit });
+    this.badgeText = new Sticker({ text: tr("wheel.spin"), role: "btn", fit: H.badge.textFit });
     this.badgeText.y = H.badge.wordY;
     const TG = H.badge.tag;
-    this.badgeTagText = new Sticker({ text: tr("home.free"), style: "btnGreen", tone: { size: TG.size, sw: TG.sw, depth: TG.depth } });
+    this.badgeTagText = new Sticker({ text: tr("home.free"), role: "btnS" });
     this.badgeTag.addChild(this.badgeTagBg, this.badgeTagText);
     this.badgeTag.position.set(TG.x, TG.y);
     this.badgeTag.rotation = TG.turn * D2R;
@@ -582,16 +582,16 @@ class Home implements Scene {
   private badgeBody!: Sprite;
   private heroK = 1;
   private badgeTag = new Container({ label: "badgeTag" });
-  private badgeTagBg = jelly(H.badge.tag.minW, H.badge.tag.h, "green");
+  private badgeTagBg = jelly(H.badge.tag.minW, uiLook.tag.h, "green");
   private badgeTagText!: Sticker;
   /** the tag is as wide as its words */
   private layoutTag(): void {
     const TG = H.badge.tag;
-    const w = Math.max(TG.minW, Math.ceil(this.badgeTagText.textWidth) + TG.padX * 2);
+    const w = Math.max(TG.minW, Math.ceil(this.badgeTagText.textWidth) + uiLook.tag.pad * 2);
     const grew = !!this.L && w !== this.tagW;
     this.tagW = w;
-    this.badgeTagBg.resize(w, TG.h);
-    this.badgeTagBg.position.set(-w / 2, -TG.h / 2);
+    this.badgeTagBg.resize(w, uiLook.tag.h);
+    this.badgeTagBg.position.set(-w / 2, -uiLook.tag.h / 2);
     // a wider tag reaches lower on the tilted ticket: the home keeps the plate clear of it
     if (grew && this.mode === "home" && !this.busy) this.layoutAll(this.L);
   }
@@ -628,13 +628,13 @@ class Home implements Scene {
       pic0.label = art;
       pic0.tint = palette[SN.tint];
       const shade = new Graphics();
-      const nm = new Sticker({ text: name, style: "name", tone: { size: GC.nameSize, sw: 2, depth: 2 }, letters: true, hot: true, layer: this.uiGlow });
+      const nm = new Sticker({ text: name, role: "head", letters: true, hot: true, layer: this.uiGlow });
       nm.alpha = SN.nameAlpha;
       const soon = new Container({ label: "soon" });
-      const st = new Sticker({ text: tr("home.soonTag"), style: "gold", tone: { size: SN.size, sw: SN.sw, depth: SN.depth } });
-      const sw = Math.max(SN.minW, Math.ceil(st.textWidth) + SN.padX * 2);
-      st.position.set(sw / 2, SN.h / 2);
-      soon.addChild(capsule(sw, SN.h), st);
+      const st = new Sticker({ text: tr("home.soonTag"), role: "btnS" });
+      const sw = Math.max(SN.minW, Math.ceil(st.textWidth) + uiLook.tag.pad * 2);
+      st.position.set(sw / 2, uiLook.tag.h / 2);
+      soon.addChild(capsule(sw, uiLook.tag.h), st);
       c.addChild(fr, pic0, shade, nm, soon);
       (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon };
       pressable(c, () => toast(tr("home.soon"), c.getBounds()), { scale: GC.pressScale });
@@ -650,7 +650,7 @@ class Home implements Scene {
   private buildGame(): void {
     // wallet capsules (top right)
     const mkCap = (art: "tk_body" | "rb_star", w: number) => {
-      const n = new ValueChip({ h: H.walletCap.h, minW: H.walletCap.w, numL: H.walletRow.numL, tone: { size: H.walletCap.numSize, sw: 3, depth: 2 } });
+      const n = new ValueChip({ h: H.walletCap.h, minW: H.walletCap.w, numL: H.walletRow.numL, role: "numS" });
       const ic = pic(art, w);
       ic.position.set(H.walletRow.icon.x, H.walletRow.icon.y);
       n.addChild(ic);
@@ -745,15 +745,16 @@ class Home implements Scene {
       p.pic0.position.set(H.card.inset, H.card.inset);
       p.shade.clear();
       p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);
-      p.nm.position.set(gw / 2, gh - H.comp.nameLift);
-      p.soon.position.set(gw - H.card.inset - p.soon.width - H.gameCard.soon.inset, H.card.inset + H.gameCard.soon.inset);
+      const inset = H.card.inset + (gh < H.comp.lowH ? H.comp.soonLow : H.gameCard.soon.inset);
+      p.nm.position.set(gw / 2, gh - H.comp.nameLift + (gh < H.comp.lowH ? H.comp.nameLow : 0));
+      p.soon.position.set(gw - p.soon.width - inset, inset);
     });
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));
     this.offer.layout(sideW);
     // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window
     // less 34 px)
-    const appBottom = (land ? bottom : gy + gh) + H.comp.bottomInset;
+    const appBottom = land ? bottom + H.comp.bottomInset : gy + gh;
     const moreW = Math.min(W - 2 * l.margin, H.more.layout.maxW);
     this.more.position.set((W - moreW) / 2, appBottom);
     const sectionH = this.more.layout(moreW);
@@ -892,7 +893,7 @@ class Home implements Scene {
    * frame). */
   private tagEnds(): { ends: { x: number; y: number }[]; r: number } {
     const TG = H.badge.tag;
-    const r = TG.h / 2 - TG.inset, e = Math.max(0, this.tagW / 2 - TG.h / 2), tc = Math.cos(TG.turn * D2R), ts = Math.sin(TG.turn * D2R);
+    const r = uiLook.tag.h / 2 - TG.inset, e = Math.max(0, this.tagW / 2 - uiLook.tag.h / 2), tc = Math.cos(TG.turn * D2R), ts = Math.sin(TG.turn * D2R);
     return { ends: [-1, 1].map((sx) => ({ x: TG.x + sx * e * tc, y: TG.y + sx * e * ts })), r };
   }
 

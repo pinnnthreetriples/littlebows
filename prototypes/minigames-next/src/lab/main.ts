@@ -3,9 +3,9 @@
 // Top bar: language (ru/en/de/ar — Arabic flips to right-to-left), quality, column width, "tokens" panel.
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
 import { installCss, loadFonts } from "../design/css";
-import { cta, ease, grid, palette, quality as QT, space, time, touch, type, type ColorName, type Quality, type TypeRole } from "../design/tokens";
-import { lamp } from "../screens/sheets/parts";
-import { sticker as STICKERS, ribbonTone, sectorArt, iconOf, prizeOf, type RibbonTone, type StickerName } from "../design/catalog";
+import { cta, ease, grid, palette, quality as QT, space, time, touch, type, type Quality, type TypeRole } from "../design/tokens";
+import { setRoles, typeSet, type PlainRole } from "../design/type-set";
+import { ribbonTone, sectorArt, iconOf, prizeOf, type RibbonTone } from "../design/catalog";
 import { toggleCatalogue } from "./catalogue";
 import { initViewport, setRtl, layout, onLayout } from "../core/viewport";
 import { initialQuality, setQuality, current as currentQuality } from "../core/quality";
@@ -88,7 +88,7 @@ const tokens = {
 
 /** One section of the board: a caption, then the things flowing left to right, wrapping inside the column. */
 function row(board: Container, y: number, caption: string, items: Container[], gap = 16, _h = 0): number {
-  const cap = label(caption, "caption", "gold3", { wrap: W - 32 });
+  const cap = label(caption, "line", { wrap: W - 32 });
   cap.position.set(16, y + 12);
   board.addChild(cap);
   let x = 16, top = y + 30, lineH = 0;
@@ -129,17 +129,16 @@ async function main(): Promise<void> {
   const sheens: Sheen[] = [];
 
   let y = 96;
-  // stickers: every style, with letters and the glow twin
-  const styles = Object.keys(STICKERS) as StickerName[];
-  const st = styles.map((s) => {
-    const k = new Sticker({ text: s === "num" ? "10" : tr("home.wheel").split(" ")[0], style: s, tone: { size: Math.min(28, STICKERS[s].size) }, letters: true, hot: true });
+  // the set of lettering (design/type-set.ts): every gold role, with letters and the glow twin
+  const st = setRoles.filter((r) => typeSet[r].face === "display").map((role) => {
+    const k = new Sticker({ text: role.startsWith("num") ? "10" : tr("home.wheel").split(" ")[0], role, letters: true, hot: true });
     shine(k, { delay: 1, rest: 3 });
     return k;
   });
-  y = row(board, y, "Sticker · " + styles.join(" · "), st, 14, 56);
-  const lv = new Sticker({ text: tr("wheel.turbo"), style: "gold", tone: { size: 30 }, letters: true, hot: true });
+  y = row(board, y, "Набор · " + setRoles.filter((r) => typeSet[r].face === "display").join(" · "), st, 14, 56);
+  const lv = new Sticker({ text: tr("wheel.turbo"), role: "big", letters: true, hot: true });
   live(lv);
-  const gl = new Sticker({ text: tr("win.jackpot"), style: "price", tone: { size: 26 }, letters: true, hot: true });
+  const gl = new Sticker({ text: tr("win.jackpot"), role: "big", letters: true, hot: true });
   anims.push((t) => { if (t % 3 < 0.02) glint(gl); });
   y = row(board, y, "Буквы: live · glint", [lv, gl], 24, 56);
 
@@ -162,7 +161,7 @@ async function main(): Promise<void> {
   y = row(board, y, "Кнопки: обычная · фиолетовая · выключена (жми — искры)", [b1, b2, b3], 12, 210);
   anims.push((t) => { b1.update(t); b2.update(t); b3.update(t); });
   // the three standard sizes every sheet takes its button from (tokens.ts → cta)
-  const sizes = (Object.keys(cta) as (keyof typeof cta)[]).map((k, i) => lamp(tr("win.open"), Math.min(cta[k].w, W - 40), { ...cta[k], violet: i === 2 }));
+  const sizes = (Object.keys(cta) as (keyof typeof cta)[]).map((k, i) => new LampButton(tr("win.open"), Math.min(cta[k].w, W - 40), { violet: i === 2 }));
   y = row(board, y, "Кнопки по размерам: " + Object.keys(cta).join(" · "), sizes, 12, 100);
   anims.push((t) => sizes.forEach((b) => b.update(t)));
 
@@ -175,7 +174,7 @@ async function main(): Promise<void> {
     { k: "wheel.turbo", energy: 1, stage: 2 },
   ] as const;
   const tbs = states.map((st) => {
-    const b = new TurboButton(tr(st.k), tw, turboLook.meter.word.tone);
+    const b = new TurboButton(tr(st.k), tw);
     pressable(b, () => b.tap(), { scale: 1 });
     // as in the game: the first tap takes the medallion away (the charging look: the empty glass dark)
     b.tap();
@@ -185,10 +184,10 @@ async function main(): Promise<void> {
   anims.push((t) => tbs.forEach((b, i) => b.update(t, 16, { energy: states[i].energy, stage: states[i].stage })));
   // the night turbo of the secret room (turboLook.night): the same button with sapphire glass, a turquoise charge and
   // the night's word; the plaque with ТУРБО! and a cannon, their red lacquer repainted (fx/textures.ts `repaint`)
-  const nightRest = new TurboButton(tr("wheel.press"), tw, turboLook.meter.word.tone, true);
+  const nightRest = new TurboButton(tr("wheel.press"), tw, true);
   nightRest.reset();
   const nbs = states.slice(0, 4).map((st) => {
-    const b = new TurboButton(tr(st.k), tw, turboLook.meter.word.tone, true);
+    const b = new TurboButton(tr(st.k), tw, true);
     pressable(b, () => b.tap(), { scale: 1 });
     b.tap();
     return b;
@@ -202,7 +201,7 @@ async function main(): Promise<void> {
   const plate = new Sprite(repaint(NW.plate.art));
   plate.anchor.set(0.5);
   plate.scale.set(NW.plate.w / plate.texture.width);
-  const nword = new Sticker({ text: tr("wheel.turbo"), style: turboLook.night.word, tone: { size: NW.text.size, sw: NW.text.sw, depth: NW.text.depth }, fit: NW.text.fit, letters: true, hot: true });
+  const nword = new Sticker({ text: tr("wheel.turbo"), role: "nightTurbo", fit: NW.text.fit, letters: true, hot: true });
   plaque.addChild(plate, nword);
   const ncan = new Sprite(repaint(turboLook.salute.cannon.art));
   ncan.anchor.set(0.5);
@@ -215,7 +214,7 @@ async function main(): Promise<void> {
   // the taps' energy orbs: tap the strip — an orb flies from the finger into the charge, the button gulps; the screen
   // edges glow by stage (each landing moves the stage up)
   const taps = new TapFx();
-  const tapBtn = new TurboButton(tr("wheel.press"), tw, turboLook.meter.word.tone);
+  const tapBtn = new TurboButton(tr("wheel.press"), tw);
   tapBtn.reset();
   const pad = new Graphics().rect(0, 0, W - 32, 90).fill({ color: palette.violet14, alpha: 0.35 });
   let tapN = 0;
@@ -256,8 +255,8 @@ async function main(): Promise<void> {
   for (const r of rbs) y = row(board, y, "Лента · " + r.tone, [r], 0, 120);
 
   // labels in every role
-  const roles = (Object.keys(type) as TypeRole[]).filter((r) => type[r].size <= 32);
-  y = row(board, y, "Текст по ролям", roles.map((r) => label(`${r} ${tr("home.offerSub")}`, r, "white" as ColorName)), 8, roles.length * 24 + 40);
+  const roles = setRoles.filter((r): r is PlainRole & typeof r => typeSet[r].face === "text");
+  y = row(board, y, "Текст по ролям", roles.map((r) => label(`${r} ${tr("home.offerSub")}`, r)), 8, roles.length * 24 + 40);
 
   // pictures
   const pics = (["rd_green", "bt_on", "bt_next", "bt_back", "cx_base", "tk_body", "ch_box", "pt_tag", "ic_video", "fx_star"] as const).map((n) => {
@@ -268,7 +267,7 @@ async function main(): Promise<void> {
   y = row(board, y, "Картинки (жми — конфетти)", pics, 12, 80);
   // the wallet chip grows with its number (ui/pixi/chip.ts): a short number keeps the design width
   const chips = ["15", num(2000), num(999999), num(123456789)].map((v) => {
-    const c = new ValueChip({ h: 48, minW: 96, numL: 40, tone: { size: 19, sw: 3.5, depth: 3 } });
+    const c = new ValueChip({ h: 48, minW: 96, numL: 40, role: "num" });
     c.text = v;
     const st = pic("rb_star", 34);
     st.position.set(22, 24);

@@ -108,7 +108,7 @@ export class TurboFx {
   constructor(private night = false) {
     this.taps = new TapFx(night);
     this.shards = new ButtonBurst(night);
-    this.bar = new TurboButton(tr(WORDS[0]), W, T.meter.word.tone, night);
+    this.bar = new TurboButton(tr(WORDS[0]), W, night);
     // the button's other words are drawn ahead, one a frame, so no change of its word draws in the frame it shows
     const ahead = ([...WORDS.slice(1), "wheel.luck"] as const).map((k) => tr(k));
     this.stopWarm = onFrame(() => {
@@ -135,7 +135,7 @@ export class TurboFx {
       w.position.set(side * WD.wing.x, WD.wing.y);
       this.wings.push(w);
     }
-    this.wordText = new Sticker({ text: tr("wheel.turbo"), style: night ? T.night.word : "turbo", tone: { size: WD.text.size, sw: WD.text.sw, depth: WD.text.depth }, fit: WD.text.fit, letters: true, hot: true, own: true });
+    this.wordText = new Sticker({ text: tr("wheel.turbo"), role: night ? "nightTurbo" : "big", fit: WD.text.fit, letters: true, hot: true, own: true });
     this.word.addChild(...this.wings, plate, this.wordText);
     this.word.visible = false;
     // the salute's pieces

@@ -11,13 +11,14 @@ import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
 import { methods, topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
-import type { LampButton } from "../../ui/pixi/lampButton";
+import { LampButton } from "../../ui/pixi/lampButton";
 import { ease } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
-import { check, cryptoCap, lamp, note, smallButton, type SmallButton } from "./parts";
+import { payTap } from "./payChoice";
+import { check, note, smallButton, type SmallButton } from "./parts";
 
-const K = sheetsLook, U = K.topup, SH = K.shop, B = K.layout.border;
+const K = sheetsLook, U = K.topup, B = K.layout.border;
 
 export async function openTopup(): Promise<void> {
   const list = topupPacks();
@@ -50,7 +51,7 @@ export async function openTopup(): Promise<void> {
     halo.alpha = 0;
     // two pills in one place, the green one shown over the violet when picked. No sheen on them: four bands crossing at
     // their own moments read as blinking, and each needs a mask
-    const pillOf = (kind: "cap" | "jelly"): SmallButton => smallButton(num(n), { kind, size: P.size, w: colW, h: P.h, icon: { art: "rb_star", w: P.star }, shift: P.shift, sheen: false });
+    const pillOf = (kind: "cap" | "jelly"): SmallButton => smallButton(num(n), { kind, role: "num", w: colW, h: P.h, after: { art: "rb_star", w: P.star }, sheen: false });
     const rest = pillOf("cap"), on = pillOf("jelly");
     on.alpha = 0;
     const tick = check(U.tick.size);
@@ -90,26 +91,19 @@ export async function openTopup(): Promise<void> {
     });
   }
 
-  // «ОПЛАТИТЬ» (Telegram Stars; no price tag under it, owner 2026-12-16: the chosen amount is the marked button above)
-  // and «КРИПТОЙ» under it, as the tries' shop has them (owner 2026-12-16): each one when the bot has its method on
+  // «ОПЛАТИТЬ»: one button (no price tag under it, owner 2026-12-16: the chosen amount is the marked button above); with both
+  // ways on (the bot's methods) it opens the pay window (payChoice.ts), with one it goes to it
   const ms = methods();
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
   const slot = y;
-  let cta: LampButton | null = null, cap: Container | null = null;
+  let cta: LampButton | null = null;
   choose(pick, false);
-  if (wantStars) {
-    cta = lamp(tk("topup.pay"), U.cta.w, { size: U.cta.size, fit: U.cta.fit, onTap: () => void runTopup(list[pick], s) });
+  if (wantStars || wantCrypto) {
+    cta = new LampButton(tk("topup.pay"), U.cta.w, { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(list[pick], s, m)) });
     const top = y + U.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);
     y = top + cta.h + U.cta.bottom;
-  }
-  if (wantCrypto) {
-    if (wantStars) y += U.crypto.top;
-    cap = cryptoCap(() => void runTopup(list[pick], s, "cryptobot"));
-    cap.position.set(cx, y + SH.crypto.h / 2);
-    s.content.addChild(cap);
-    y += SH.crypto.h + U.crypto.bottom;
   }
   if (!wantStars && !wantCrypto) {
     const none = note(tk("shop.none"), cw);
@@ -117,7 +111,7 @@ export async function openTopup(): Promise<void> {
     s.content.addChild(none);
     y += none.height;
   }
-  s.errorSlot(slot, [cta, cap].filter((c): c is Container => !!c));
+  s.errorSlot(slot, cta ? [cta] : []);
   s.tick((t) => cta?.update(t));
   s.present(y + B, [rSub, rPacks]);
   return s.done;

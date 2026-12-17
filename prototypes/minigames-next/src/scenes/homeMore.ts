@@ -2,18 +2,17 @@
 // two panels with an icon that plays, the value, a progress bar with a running light and a marker, a footer line.
 import { Container, Graphics, Sprite, Texture, TilingSprite, CanvasSource } from "pixi.js";
 import { homeLook } from "../design/parts/home";
-import { uiLook } from "../design/parts/ui";
 import { palette, rgba } from "../design/tokens";
 import { t as tr } from "../services/i18n";
 import { capsule, jelly, panel } from "../ui/pixi/frames";
-import { label, pic, type Label } from "../ui/pixi/kit";
+import { pic } from "../ui/pixi/kit";
+import { StarLine } from "../ui/pixi/starLine";
 import { Sticker } from "../ui/pixi/sticker";
 import { lerp } from "../fx/curves";
 
 const M = homeLook.more;
 const TAU = Math.PI * 2;
 const rad = (deg: number): number => (deg * Math.PI) / 180;
-const tone = (size: number) => ({ size, sw: Math.max(M.tone.swMin, size * M.tone.swK + M.tone.swAdd), depth: Math.max(M.tone.depthMin, Math.round(size * M.tone.depthK)) });
 
 /** the bar's moving stripes: one tile, tilted like the old repeating gradient (110deg) */
 let stripeTex: Texture | null = null;
@@ -76,16 +75,8 @@ class Card extends Container {
   private mark: Sprite;
   private icon = new Container({ label: "icon" });
   private glints: Sprite[] = [];
-  private footL = new Container();
-  private footR = new Container();
-  private savedLabel!: Label;
-  private savedAfter!: Label;
-  private leftAfter!: Label;
-  private savedNum!: Sticker;
-  private leftLabel!: Label;
-  private leftNum!: Sticker;
-  private footA!: Label;
-  private footB!: Label;
+  private saved = new StarLine("", "cap");
+  private left = new StarLine("", "cap");
   private p = 0;
   private anim: (t: number) => void = () => {};
 
@@ -93,8 +84,8 @@ class Card extends Container {
     super({ label: kind === "super" ? "superPrize" : "fullAccess" });
     this.kind = kind;
     const sup = kind === "super";
-    this.title = new Sticker({ text: tr(sup ? "home.superPrize" : "home.fullAccess"), short: sup ? tr("home.superPrize.short") : undefined, style: "gold", tone: tone(sup ? M.sizes.superTitle : M.sizes.fullTitle), anchor: 0 });
-    this.value = new Sticker({ text: "0", style: "gold", tone: tone(M.sizes.value), anchor: 1 });
+    this.title = new Sticker({ text: tr(sup ? "home.superPrize" : "home.fullAccess"), short: sup ? tr("home.superPrize.short") : undefined, role: "head", anchor: 0 });
+    this.value = new Sticker({ text: "0", role: "numS", anchor: 1 });
     this.valueStar = pic("fx_star", M.head.starPic);
     this.fill = jelly(10, M.bar.fill, sup ? "gold" : "green");
     this.flow = new TilingSprite({ texture: stripes() });
@@ -102,30 +93,11 @@ class Card extends Container {
     this.bar.addChild(this.cap, this.fill, this.flow, this.ticks, this.mark);
     this.flow.mask = this.clip;
     this.bar.addChild(this.clip);
-    this.inner.addChild(this.icon, this.title, this.value, this.valueStar, this.bar, this.footL, this.footR);
+    this.inner.addChild(this.icon, this.title, this.value, this.valueStar, this.bar, this.saved, this.left);
     this.addChild(this.frame, this.inner);
     this.inner.position.set(M.layout.border, M.layout.border);
     if (sup) this.buildSuper();
     else this.buildLock();
-    if (sup) {
-      this.footA = label("", "small", M.foot.color, { family: M.foot.family, size: M.foot.size, upper: true, track: M.foot.track, shadow: M.foot.shadow });
-      this.footB = label("", "small", M.foot.color, { family: M.foot.family, size: M.foot.size, upper: true, track: M.foot.track, shadow: M.foot.shadow, align: "right" });
-      this.footL.addChild(this.footA);
-      this.footR.addChild(this.footB);
-    } else {
-      // the sentence around the number: "накоплено §" → the word before and after the baked number
-      const mk = (key: "home.savedOnly" | "home.left") => {
-        const [before, after] = tr(key, { n: M.foot.mark }).split(M.foot.mark);
-        const lab = (text: string) => label(text.trim(), "small", M.foot.color, { family: M.foot.family, size: M.foot.size, upper: true, track: M.foot.track, shadow: M.foot.shadow });
-        return [lab(before), lab(after)] as const;
-      };
-      [this.savedLabel, this.savedAfter] = mk("home.savedOnly");
-      [this.leftLabel, this.leftAfter] = mk("home.left");
-      this.savedNum = new Sticker({ text: "0", style: "btnGreen", tone: tone(M.sizes.saved), anchor: 0 });
-      this.leftNum = new Sticker({ text: "0", style: "gold", tone: tone(M.sizes.left), anchor: 0 });
-      this.footL.addChild(this.savedLabel, this.savedNum, this.savedAfter);
-      this.footR.addChild(this.leftLabel, this.leftNum, this.leftAfter);
-    }
   }
 
   private spr(name: "st_heap2" | "st_coin" | "rb_star" | "ch_crown" | "lk_shackle" | "lk_body" | "lk_hole" | "fx_glint", w: number, ax: number, ay: number, x: number, y: number): Sprite {
@@ -194,47 +166,32 @@ class Card extends Container {
     this.frame.resize(w, M.layout.cardH);
     const H = M.head;
     this.icon.position.set(H.icon.dx, H.icon.dy);
-    // a baked text has a pad around its letters: the letters start at x, so the sprite starts a pad before it
-    this.title.position.set(H.icon.dx + H.icon.w + H.gap - this.pad(this.title), H.h / 2);
     this.valueStar.position.set(this.iw - H.starPic / 2, H.h / 2);
-    this.value.position.set(this.iw - H.starPic - H.valueGap + this.pad(this.value), H.h / 2);
     this.bar.position.set(0, H.h + H.gap);
     const Bar = M.bar;
     this.cap.resize(this.iw, Bar.h);
-    this.footL.position.set(0, H.h + H.gap + Bar.h + H.gap + M.foot.h / 2);
-    this.footR.position.set(this.iw, this.footL.y);
+    this.saved.y = this.left.y = H.h + H.gap + Bar.h + H.gap + M.foot.h / 2;
     // ticks: evenly spaced (space-evenly) between the inset on both sides
     const n = Bar.tick.counts[this.kind], span = this.iw - 2 * Bar.tick.inset, gap = (span - n * Bar.tick.w) / (n + 1);
     this.ticks.clear();
     for (let k = 0; k < n; k++) this.ticks.rect(Bar.tick.inset + gap * (k + 1) + Bar.tick.w * k, Bar.h / 2 - Bar.tick.h / 2, Bar.tick.w, Bar.tick.h).fill({ color: palette[Bar.tick.color], alpha: Bar.tick.alpha });
     this.setProgress(this.p);
-    this.layoutFoot();
+    this.layoutWords();
   }
 
-  private pad(s: Sticker): number {
-    return Math.ceil(s.style.sw + s.style.depth + uiLook.sticker.padExtra);
-  }
-
-  private layoutFoot(): void {
-    const H = M.head, g = M.foot.gap;
-    // the title never reaches the number on the other side
-    this.title.setFit(this.iw - H.icon.dx - H.icon.w - H.gap * 2 - this.value.textWidth - H.valueGap - H.starPic);
-    if (this.kind === "super") {
-      // two long lines do not stand in one row of a narrow card: «накоплено 20 из 200» goes (the number above says it),
-      // what is left to the draw stands in the middle
-      const wb = this.footB.textWidth, both = this.footA.textWidth + wb + H.gap <= this.iw;
-      this.footA.visible = both;
-      this.footB.x = both ? 0 : (wb - this.iw) / 2;
-      return;
-    }
-    const ps = this.pad(this.savedNum), pl = this.pad(this.leftNum);
-    this.savedNum.x = this.savedLabel.textWidth + (this.savedLabel.text ? g : 0) - ps;
-    this.savedAfter.x = this.savedNum.x + ps + this.savedNum.textWidth + g;
-    // the right end is fixed: whatever follows the number ends at the edge
-    const tail = this.leftAfter.text ? this.leftAfter.textWidth + g : 0;
-    this.leftAfter.x = -this.leftAfter.textWidth;
-    this.leftNum.x = -tail - this.leftNum.textWidth - pl;
-    this.leftLabel.x = this.leftNum.x + pl - (this.leftLabel.text ? g + this.leftLabel.textWidth : 0);
+  /** the header row and the captions: their places depend on the numbers' widths */
+  private layoutWords(): void {
+    const H = M.head, x0 = H.icon.dx + H.icon.w + H.gap, room = this.iw - x0 - H.gap - H.valueGap - H.starPic;
+    // the name and the number are one size; the name never reaches the number on the other side
+    this.value.shrinkTo(null);
+    this.title.setFit(room - this.value.textWidth);
+    this.value.shrinkTo(this.title.style.size);
+    this.title.position.set(x0, H.h / 2);
+    this.value.position.set(this.iw - H.starPic - H.valueGap, H.h / 2);
+    // two long captions do not stand in one row of a narrow card: what is saved goes, what is left stands in the middle
+    const both = this.saved.textWidth + this.left.textWidth + H.gap <= this.iw;
+    this.saved.visible = both;
+    this.left.x = both ? this.iw - this.left.textWidth : (this.iw - this.left.textWidth) / 2;
   }
 
   private setProgress(p: number): void {
@@ -256,16 +213,10 @@ class Card extends Container {
     const T = this.kind === "super" ? M.totals.super : M.totals.full;
     const a = Math.min(T, have);
     this.setProgress(a / T);
-    if (this.kind === "super") {
-      this.value.text = `${a}/${T}`;
-      this.footA.text = tr("home.saved", { a, b: T });
-      this.footB.text = a < T ? tr("home.toDraw", { n: T - a }) : tr("home.starsDone");
-    } else {
-      this.value.text = String(T);
-      this.savedNum.text = String(a);
-      this.leftNum.text = String(T - a);
-    }
-    this.layoutFoot();
+    this.value.text = String(T);
+    this.saved.text = tr("home.savedOnly", { n: a });
+    this.left.text = this.kind === "super" && a >= T ? tr("home.starsDone") : tr("home.left", { n: T - a });
+    this.layoutWords();
   }
 
   update(t: number): void {

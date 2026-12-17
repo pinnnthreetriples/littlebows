@@ -9,7 +9,7 @@ import { palette } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { capsule, Sheen } from "../ui/pixi/frames";
 import { Label, label, pic, pressable, sharpPic } from "../ui/pixi/kit";
-import { measure, Sticker } from "../ui/pixi/sticker";
+import { Sticker } from "../ui/pixi/sticker";
 import { DigitClock } from "../ui/pixi/clock";
 import { shine } from "../ui/pixi/letters";
 import { t as tr } from "../services/i18n";
@@ -25,9 +25,8 @@ export class OfferPlate extends Container {
   private title: Sticker;
   private sub: Label | null = null;
   private subText = "";
-  private subSize = 0;
   private pill = new Graphics();
-  private clock = new DigitClock("gold", { ...OP.time });
+  private clock = new DigitClock("numS", OP.clockFit);
   private watch = new Container({ label: "watch" });
   private chev = new Container({ label: "chev" });
   private watchBtn;
@@ -47,7 +46,7 @@ export class OfferPlate extends Container {
     this.pct = pic("pt_pct", OB.pctSize);
     this.pct.position.set(0, OB.pctY);
     this.tag.addChild(tagBody, ring, this.pct);
-    this.title = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), style: "gold", tone: { size: OB.titleSize, sw: 3, depth: 2 }, anchor: 0, letters: true, hot: true, layer: glow });
+    this.title = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), role: "head", anchor: 0, letters: true, hot: true, layer: glow });
     const wc = pic("sw_case", OP.watch.size);
     this.watchBtn = pic("sw_btn", OB.btnSize);
     this.watchBtn.position.set(0, -H.offer.btnY);
@@ -92,15 +91,12 @@ export class OfferPlate extends Container {
     this.clock.text = v;
   }
 
-  /** The line of what it is for, one line in the plain small type: the larger size while it fits, else the smaller. */
-  private setSub(text: string, room: number): void {
-    const S = OP.sub;
-    const size = measure(text, S.size, 0) <= room ? S.size : S.minSize;
-    if (this.sub && this.subText === text && this.subSize === size) return;
+  /** The line of what it is for, one line in the set's small type. */
+  private setSub(text: string): void {
+    if (this.sub && this.subText === text) return;
     this.sub?.destroy();
-    this.sub = label(text, "small", S.color, { size });
+    this.sub = label(text, "line");
     this.subText = text;
-    this.subSize = size;
     this.addChild(this.sub);
   }
 
@@ -126,10 +122,10 @@ export class OfferPlate extends Container {
     // the line of what it is for is always there (the discount is for one purchase of regular videos: the server's rule, and
     // the player must read it); only a scope the server names as another thing leaves the title alone on the axis
     const has = !!this.shown && (this.shown.scope === null || this.shown.scope === "video");
-    if (has) this.setSub(tr("home.offerSub"), room);
+    if (has) this.setSub(tr("home.offerSub"));
     if (this.sub) this.sub.visible = has;
     this.title.position.set(OP.textX, has ? OP.titleY : mid);
-    this.sub?.position.set(OP.textX + OP.sub.dx, OP.subY);
+    this.sub?.position.set(OP.textX, OP.subY);
   }
 
   /** the checks (home's `homeRects`): where the parts are on the screen (null: not shown), and where the two lines' origins are

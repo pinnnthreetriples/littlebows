@@ -2,11 +2,12 @@
 // words out in centred lines of at most a width, in the reading direction of the script (right to left for Arabic).
 // One label per run of a word, so every language's own letters and the screen's pixel density work as everywhere else.
 import { Container } from "pixi.js";
-import type { ColorName } from "../../design/tokens";
+import { introLook } from "../../design/parts/intro";
+import { lineOf, typeSet } from "../../design/type-set";
 import { label, type Label } from "../pixi/kit";
 import { isRtlText } from "../pixi/sticker";
 
-export interface WordsLook { size: number; line: number; space: number; color: ColorName; gold: ColorName; shadow: ColorName }
+const SIZE = typeSet.text.size, LINE = lineOf(SIZE), GAP = SIZE * introLook.words.space;
 
 interface Piece { text: string; gold: boolean }
 /** a text split into words, each word into runs of one colour: "a *b*c d" → [[a], [b gold, c], [d]] */
@@ -40,13 +41,11 @@ type Run = { pieces: Label[]; w: number };
 export class Words extends Container {
   private words: Run[] = [];
   private rtl: boolean;
-  constructor(text: string, private look: WordsLook) {
+  constructor(text: string) {
     super({ label: "words" });
     this.rtl = isRtlText(text);
     for (const w of wordsOf(text)) {
-      const pieces = w.map((p) =>
-        label(p.text, p.gold ? "bodyStrong" : "body", p.gold ? look.gold : look.color, { size: look.size, shadow: look.shadow }),
-      );
+      const pieces = w.map((p) => label(p.text, p.gold ? "hot" : "text"));
       this.words.push({ pieces, w: pieces.reduce((s, l) => s + l.textWidth, 0) });
       this.addChild(...pieces);
     }
@@ -55,7 +54,7 @@ export class Words extends Container {
   /** Lays the words in lines of at most `maxW`, each centred on x = 0, the first line's middle at y = line / 2.
    *  Returns the block's width and height. */
   layout(maxW: number): { w: number; h: number } {
-    const L = this.look, gap = L.size * L.space;
+    const gap = GAP;
     const lines: { words: Run[]; w: number }[] = [];
     let cur = { words: [] as Run[], w: 0 };
     for (const w of this.words) {
@@ -78,12 +77,12 @@ export class Words extends Container {
         let px = x;
         for (const p of w.pieces) {
           if (this.rtl) px -= p.textWidth;
-          p.position.set(px, (i + 0.5) * L.line);
+          p.position.set(px, (i + 0.5) * LINE);
           if (!this.rtl) px += p.textWidth;
         }
         x = this.rtl ? x - w.w - gap : x + w.w + gap;
       }
     });
-    return { w: widest, h: lines.length * L.line };
+    return { w: widest, h: lines.length * LINE };
   }
 }

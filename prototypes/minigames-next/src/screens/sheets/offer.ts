@@ -11,9 +11,10 @@ import { DigitClock } from "../../ui/pixi/clock";
 import { toast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
+import { Sticker } from "../../ui/pixi/sticker";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, note, picH, roundRays, taggedLamp, text } from "./parts";
+import { glintMark, note, picH, roundRays, taggedLamp } from "./parts";
 
 const K = sheetsLook, O = K.offer, B = K.layout.border;
 
@@ -30,8 +31,6 @@ export async function openOffer(): Promise<void> {
   // 320 × 480 the ribbon's word was cut off at the top)
   const nt = note(tk("offer.note"), cw);
   const cta = taggedLamp(tk("offer.cta"), Math.min(O.cta.w, cw), {
-    size: O.cta.size,
-    fit: O.cta.fit,
     short: tk("offer.cta.short"),
     tag: `\u2212${o.pct}%`,
     onTap: () => {
@@ -60,7 +59,7 @@ export async function openOffer(): Promise<void> {
   body.y = -pivot;
   const ring = pic("pt_ring", T.ring.w);
   ring.position.set(T.ring.x + T.ring.w / 2 - T.w / 2, T.ring.y + T.ring.w / 2 - pivot);
-  const pct = text(`\u2212${o.pct}%`, "gold", T.pct.size, { fit: T.pct.fit, sw: T.pct.sw, depth: T.pct.depth });
+  const pct = new Sticker({ text: `\u2212${o.pct}%`, role: "num", fit: T.pct.fit });
   pct.position.set(0, T.pct.y - pivot);
   tag.addChild(body, ring, pct);
   for (const g of O.glints) {
@@ -81,7 +80,7 @@ export async function openOffer(): Promise<void> {
   // the timer: stopwatch, the countdown, a flickering flame
   const C = O.cap, W = C.watch;
   // the characters in cells of fixed widths: a second ticking over moves nothing
-  const clock = new DigitClock("gold", { size: C.time.size, sw: C.time.sw, depth: C.time.depth });
+  const clock = new DigitClock("num");
   clock.text = time(offerLeft(o));
   const fl = picH("sw_flame", C.flame);
   const content = W.size + C.gap + C.time.minW + C.gap + fl.width;

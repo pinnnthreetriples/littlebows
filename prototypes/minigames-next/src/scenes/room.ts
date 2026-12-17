@@ -118,7 +118,7 @@ class Room implements Scene {
     const Hd = R.hud;
     // two chips that grow with their numbers (ui/pixi/chip.ts), ending where the stars chip of its design width ends
     const mkCap = (art: "nt_key" | "nw_star_big", w: number) => {
-      const n = new ValueChip({ h: Hd.h, minW: Hd.w, numL: Hd.numL, tone: { ...Hd.num } });
+      const n = new ValueChip({ h: Hd.h, minW: Hd.w, numL: Hd.numL, role: "numS" });
       const ic = pic(art, w);
       ic.position.set(Hd.iconX, Hd.cy);
       n.addChild(ic);
