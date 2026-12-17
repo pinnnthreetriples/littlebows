@@ -13,6 +13,7 @@ from shop_bot.services.games import editor
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.play import play
 from shop_bot.services.games.view import state
+from tests.sapper_on import sapper_on
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 
 KINDS = ("wheel", "mines", "dice")
@@ -29,7 +30,8 @@ async def _game_ids(uow: Uow) -> dict[str, int]:
 
 
 async def test_a_prize_added_to_the_pool_shows_and_is_won_in_every_game(uow: Uow) -> None:
-    _, tier_id = await _setup(uow, prizes=((1, 1), (0, 1)))
+    _, tier_id = await _setup(uow, prizes=((1, 1), (0, 1)), tries=2)
+    await sapper_on(uow)
     added = await editor.add_prize(uow, 0, 100, discount=25)
     await uow.games.update_prize(added.id, weight=10**6, paid_weight=10**6)  # it always comes out
     await uow.commit()
@@ -40,19 +42,20 @@ async def test_a_prize_added_to_the_pool_shows_and_is_won_in_every_game(uow: Uow
         assert tier["id"] == tier_id, kind
         assert [p["discount"] for p in tier["prizes"]] == [0, 0, 25], kind
     ids = await _game_ids(uow)
-    for kind in KINDS:
+    for n, kind in enumerate(KINDS):
         won = await play(uow, USER, ids[kind], f"won-{kind}", NOW, _rng(), tz=UTC)
-        assert (won.free, won.discount, won.prize_id) == (True, 25, added.id), kind
+        assert (won.free, won.discount, won.prize_id) == (n == 0, 25, added.id), kind
         row = await uow.games.play_by_id(won.play_id)
         assert row is not None and row.tier_id == tier_id, kind
 
 
 async def test_a_mines_play_with_the_pools_tier_is_accepted(uow: Uow) -> None:
     _, tier_id = await _setup(uow, kind="mines", prizes=((2, 1),))
+    await sapper_on(uow)
     mines = (await _game_ids(uow))["mines"]
     res = await play(uow, USER, mines, "m1", NOW, _rng(), tz=UTC, tier_id=tier_id)
     assert (res.videos, res.free) == (2, True)
-    assert set(res.params) == {"gems"}
+    assert res.params == {"reveal": [0, 0, 0], "bomb": False}
     pool = await uow.games.main_tier()
     wheel = await uow.games.game_by_kind("wheel")
     assert wheel is not None and pool.id == tier_id and pool.game_id == wheel.id

@@ -1,4 +1,5 @@
 import asyncio
+from typing import TYPE_CHECKING
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
@@ -6,10 +7,14 @@ from aiogram.types import CallbackQuery, Message
 
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.services import uploads
+from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.live_screen import SLOTS, hint, take_over
 from shop_bot.services.messages import edit_by_id, has_media, input_media, preview_of, send
 from shop_bot.services.render import Rendered
+
+if TYPE_CHECKING:  # context.py imports this module
+    from shop_bot.handlers.context import Ctx
 
 __all__ = ["MENU_NOTE", "edit_by_id", "send", "show"]
 
@@ -93,12 +98,36 @@ def event_bot(event: Message | CallbackQuery) -> Bot:
 async def show(
     event: Message | CallbackQuery,
     screen: Rendered,
-    bot: Bot,
+    ctx: "Ctx",
     toast: str | None = None,
     keep_input: bool = False,
 ) -> None:
     """The next screen. A typed message is consumed: it is deleted unless `keep_input`
-    (a broadcast draft is copied from the admin's own message later, so it must stay)."""
+    (a broadcast draft is copied from the admin's own message later, so it must stay).
+
+    What the handler wrote is committed before Telegram is asked: an open write holds SQLite's
+    one writer lock, and everyone else would wait for Telegram's answer to this person. The
+    background work of that write (a translation, a broadcast) starts after the screen."""
+    await ctx.uow.save()
+    try:
+        await _show(event, screen, ctx.bot, toast, keep_input)
+    finally:
+        await ctx.uow.commit()
+
+
+async def refuse(query: CallbackQuery, ctx: "Ctx", notice: Notice) -> None:
+    """A press that cannot be done, said in an alert; committed first, as in `show`."""
+    await ctx.uow.commit()
+    await query.answer(str(notice), show_alert=True)
+
+
+async def _show(
+    event: Message | CallbackQuery,
+    screen: Rendered,
+    bot: Bot,
+    toast: str | None,
+    keep_input: bool,
+) -> None:
     # A keyboard can only be set on a new message, so the screen that carries it is sent anew.
     screen.fresh = screen.fresh or (screen.reply_keyboard is not None and not screen.rows)
     if isinstance(event, CallbackQuery):

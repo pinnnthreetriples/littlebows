@@ -54,6 +54,7 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
   set.add(owner);
   const i = order.indexOf(bundle);
   if (i >= 0) order.splice(i, 1);
+  await going.get(bundle);
   try {
     if (!loaded.has(bundle)) {
       const res = (await Assets.loadBundle(bundle, onProgress)) as Record<string, unknown>;
@@ -84,6 +85,18 @@ export function release(bundle: string, owner: string, offGpuNow = false): void 
     offGpu.add(bundle);
   }
 }
+
+/** A scene's own pictures, when it closes: off the GPU and out of the memory (they come back from the browser's cache). */
+export function drop(bundle: string, owner: string): void {
+  release(bundle, owner, true);
+  if (owners.get(bundle)?.size || !loaded.has(bundle)) return;
+  order.splice(order.indexOf(bundle), 1);
+  loaded.delete(bundle);
+  offGpu.delete(bundle);
+  going.set(bundle, Assets.unloadBundle(bundle).catch(() => undefined).then(() => void going.delete(bundle)));
+}
+/** bundles on their way out: who wants one back waits for that */
+const going = new Map<string, Promise<void>>();
 
 /** Frees bundles nobody owns, oldest first, until `keep` of them remain. */
 export async function trim(keep = 2): Promise<void> {
@@ -156,7 +169,34 @@ export async function upload(root: Container): Promise<void> {
     for (const k of c.children) walk(k as Container);
   };
   walk(root);
-  for (const src of seen) putOnGpu(src);
+  for (const src of seen) {
+    // what was parked goes back one per frame: the screen before it still stands and must not stop
+    if (parked.has(src)) await nextFrame();
+    putOnGpu(src);
+  }
+  parked.clear();
+}
+/** pictures of the screen under the present one, off the GPU until that screen comes back (`upload`) */
+const parked = new Set<TextureSource>();
+const PARK_PX = 512 * 512;
+/** A screen that stands over another built one (the game over the home) takes the GPU for itself: the big pictures that
+ *  neither it nor `keep` (sources it is going to show, whole bundles by name) needs go off it. Their pixels stay in the memory. */
+export function park(root: Container, keep: { sources?: TextureSource[]; bundles?: string[] } = {}): void {
+  const stay = new Set<TextureSource>(keep.sources);
+  for (const b of keep.bundles ?? []) if (loaded.has(b)) for (const s of sourcesOf(Assets.get(bundleAliases(b)) as Record<string, unknown>)) stay.add(s);
+  const walk = (c: Container): void => {
+    const src = (c as { texture?: Texture }).texture?.source;
+    if (src) stay.add(src);
+    for (const k of c.children) walk(k as Container);
+  };
+  walk(root);
+  const all = (app.renderer.texture as unknown as { managedTextures?: readonly TextureSource[] }).managedTextures ?? [];
+  // a picture without a resource was drawn on the GPU itself: it would not come back
+  const off = [...all].filter((s) => s && !stay.has(s) && s.resource && s.pixelWidth * s.pixelHeight >= PARK_PX);
+  for (const s of off) {
+    parked.add(s);
+    s.unload();
+  }
 }
 // Pictures go to the GPU at once, here and now (not through Pixi's prepare queue: that one waits for its own frame
 // ticker, which a hidden page does not run, and could later touch a picture the scene had already destroyed).

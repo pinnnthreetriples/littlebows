@@ -1,10 +1,10 @@
 """One play of a game: the server draws the prize and gives the videos (or a try, or a discount).
 
-A play uses the game's free try of the day first (one per game per shop day, see daily.py); with
+A play uses the free try of the day first (one per shop day for all the games, daily.py); with
 that spent it takes a won try (`users.bonus_tries`, any game), then a bought one
 (`users.game_tries`). With none it raises NoTries and nothing happens. The play records which it
-spent (`source`). A free play is told apart by its `day`: the unique index lets a user have one
-per game per day, so a double tap or a second tab cannot take two. A prize that is a try is added
+spent (`source`). A free play is told apart by its `day`; a user's plays go one by one (the
+locks of `play`), so a double tap, a second tab or another game cannot take a second one. A prize that is a try is added
 to `users.bonus_tries` in the same transaction: no order, no message in the chat. The day's first
 free play may also give the daily streak's bonus try (streak.py), in the same transaction too.
 A prize that is a discount gives the player its personal code there as well (game_discount.py).
@@ -28,7 +28,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
-from shop_bot.services.games import chests
+from shop_bot.services.games import chests, sapper
 from shop_bot.services.games.award import give_videos, sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import HOLD_TIMEOUT
@@ -48,7 +48,7 @@ NO_TRIES = mark("Попытки закончились. Бесплатная о�
 
 
 class NoTries(Notice):
-    """The free try of this game is spent today and no bought try is left: the Mini App offers
+    """The free try of the day is spent and no bought try is left: the Mini App offers
     to buy some (it gets error "no_tries")."""
 
 
@@ -113,6 +113,7 @@ class _Request:
     tz: tzinfo
     deck: bool = False
     pay: str | None = None
+    admin: bool = False
 
 
 def _unavailable() -> Notice:
@@ -149,14 +150,17 @@ async def _tier(uow: Uow, tier_id: int | None, user_id: int) -> tuple[GameTier, 
 
 
 def _draw(
-    game: Game, tier: GameTier, pool: Pool, weights: tuple[int, ...], rng: random.Random
+    game: Game, tier: GameTier, pool: Pool, odds: Odds, usual: Odds, rng: random.Random
 ) -> _Draw:
-    """The prize by `weights` (one per drawable prize, policy.py). The list itself never changes,
-    so the sector index is the same as the players' wheel shows."""
+    """The prize by `odds` (a weight per drawable prize, policy.py). The list itself never changes,
+    so the sector index is the same as the players' wheel shows. `usual`: the odds without the
+    newbie's scenario, whose prizes may come out of the hats on the way (sapper.py)."""
     try:
-        prize = pick_prize(pool.drawable, rng, weights)
+        prize = pick_prize(pool.drawable, rng, odds.weights)
     except ValueError:  # every weight 0 and no empty prize: the editor does not allow it
         raise sold_out() from None
+    if game.kind == sapper.KIND:
+        return _Draw(game, tier, prize, sapper.reveal(pool, prize, usual.weights, rng))
     index = pool.drawable.index(prize)  # the wheel stops on this sector
     params = animation(game.kind, *pool.place(prize), rng, index)
     return _Draw(game, tier, prize, params)
@@ -191,19 +195,21 @@ async def play(
     tier_id: int | None = None,
     deck: bool = False,
     pay: str | None = None,
+    admin: bool = False,
 ) -> PlayResult:
-    """One play: the free try of the game for `now`'s day (shop time in `tz`, the shop's own
+    """One play: the free try of `now`'s day (shop time in `tz`, the shop's own
     zone: it has no default, so no caller can count the limits' days in UTC), else a won try,
     else a bought one. `tier_id` None: the game's first pool with something to win. A repeated
     `request_id` returns the play it already made. The try is spent and the prize given in one
     transaction; when anything fails neither happens. `deck`: a prize of videos is held for the
-    player's choice (deck.py). `pay` "stars": with no try left the play costs game stars."""
+    player's choice (deck.py). `pay` "stars": with no try left the play costs game stars.
+    `admin`: «Сапёр» is playable before the players get it (sapper.py)."""
     try:
         await uow.video_starter.lock(user_id)
         async with buy_lock:
             result = await _play_locked(
                 uow,
-                _Request(user_id, game_id, tier_id, request_id, now, tz, deck, pay),
+                _Request(user_id, game_id, tier_id, request_id, now, tz, deck, pay, admin),
                 rng or _RNG,
             )
             if result.replayed:
@@ -222,20 +228,19 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
         return replace(await result_of(uow, known), replayed=True)
     game = await uow.games.game(request.game_id)
     user = await uow.users.get(request.user_id)
-    if game is None or not game.enabled or user is None:
+    if game is None or user is None or not await sapper.playable(uow, game, request.admin):
         raise _unavailable()
     await uow.refresh(user)
     tier, pool = await _tier(uow, request.tier_id, request.user_id)
     day = day_of(request.now)
-    free = not await uow.games.has_free_play(user.id, game.id, day)
+    free = not await uow.games.has_free_play(user.id, day)
     source, stars = await _source(uow, user, free, request.pay)
     moment = Moment.of(request.now, request.tz)
     step = await scripted(uow, user.id, source, pool.drawable, moment.utc, rng)
+    odds = usual = await play_odds(uow, pool.drawable, user.id, source, moment)
     if step is not None:  # a newbie's scenario: exactly its prize, no hidden limits
         odds = Odds(tuple(int(p is step.prize) for p in pool.drawable))
-    else:
-        odds = await play_odds(uow, pool.drawable, user.id, source, moment)
-    draw = _draw(game, tier, pool, odds.weights, rng)
+    draw = _draw(game, tier, pool, odds, usual, rng)
     paid = None
     if stars:
         paid = await uow.wallet.change(user.id, -stars, "spin")

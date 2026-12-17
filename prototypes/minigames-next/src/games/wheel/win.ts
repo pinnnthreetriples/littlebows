@@ -29,7 +29,8 @@ export type WinAction = "again" | "open" | "buy" | "close";
 const CX: number = W.layout.cx;
 
 /** againCost: what the main button's next spin costs (stars with the balance, or a key with the keys left) */
-export interface WinInfo { prize: Prize; total?: number; againPrice?: number; againCost?: { stars: number; balance: number } | { keys: number } }
+/** `words`: another game's own words for playing again (the wheel's say «spin») */
+export interface WinInfo { prize: Prize; total?: number; againPrice?: number; againCost?: { stars: number; balance: number } | { keys: number }; words?: { again: string; cost: string } }
 
 export class WinWindow {
   readonly dark = new Graphics();
@@ -124,8 +125,7 @@ export class WinWindow {
     }
     // ribbon
     // the ribbon says what was won (not how rare it is)
-    const title = this.miss ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
-    this.ribbon = new Ribbon(title, tone);
+    this.ribbon = new Ribbon(titleOf(p), tone);
     this.ribbon.position.set(W.layout.ribbon.x, W.layout.ribbon.y);
     this.ribbon.alpha = 0;
     // body: value, name, lines, buttons
@@ -207,11 +207,9 @@ export class WinWindow {
     lines.forEach((l) => (l.alpha = 0));
     y += W.layout.afterLines;
     // buttons
-    const main = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : this.info.againPrice ? tr("win.againFor", { price: num(this.info.againPrice) }) : tr("win.again");
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
     // on a small window the button grows with its word (one share of the word to the glass at every size)
-    const BT = W.layout.button, bk = letterSize("btn", this.stage) / letterSize("btn");
-    const b = new LampButton(main, BT.w * bk, { onTap: () => this.close(act), short: p.kind === "video" ? tr("win.open.short") : undefined, shown: this.stage });
+    const b = mainButton(this.info, this.stage, () => this.close(act));
     b.position.set(CX, p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2));
     b.alpha = 0;
     this.buttons.push(b);
@@ -219,7 +217,7 @@ export class WinWindow {
     // a paid spin says what it costs and what is left, right under its button
     const c = this.info.againCost;
     if (act === "again" && c) {
-      const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
+      const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : this.info.words?.cost ?? tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
       const cost = new StarLine(text, "text", { align: 0.5, shown: this.stage });
       cost.position.set(CX, b.y + b.h / 2 + W.layout.costDy);
       cost.label = "cost";
@@ -517,6 +515,27 @@ export class WinWindow {
   get size(): { w: number; h: number } {
     return { w: this.screenW, h: this.screenH };
   }
+}
+
+/** the ribbon's word */
+const titleOf = (p: Prize): string => p.kind === "empty" ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
+/** the lit button under the prize; on a small window it grows with its word (one share of the word to the glass at every size) */
+function mainButton(info: WinInfo, stage: number, onTap: () => void): LampButton {
+  const p = info.prize, BT = W.layout.button, bk = letterSize("btn", stage) / letterSize("btn");
+  const word = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : info.againPrice ? tr("win.againFor", { price: num(info.againPrice) }) : info.words?.again ?? tr("win.again");
+  return new LampButton(word, BT.w * bk, { onTap, short: p.kind === "video" ? tr("win.open.short") : undefined, shown: stage });
+}
+/** The window's costly pieces (its letters, its glass, its rays), each drawn once and kept: a game that knows its end early
+ *  makes them one by one while nothing moves, so the window itself opens without a pause. Needs the win bundle. */
+export function winAhead(info: WinInfo, stage: number): (() => void)[] {
+  const p = info.prize, gone = (c: Container) => c.destroy({ children: true, context: true });
+  return [
+    () => void roundRays(raysArt[toneOf(p)]), () => void roundRays("winrays"),
+    () => gone(new Ribbon(titleOf(p), toneOf(p))),
+    ...(p.kind === "video" ? [() => gone(label(tr("win.videosWait"), "good", { shown: stage }))] : []),
+    ...(p.kind === "empty" ? [() => gone(label(tr("win.missLine"), "hot", { align: "center", wrap: W.layout.missWrap, shown: stage })), () => gone(label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: stage }))] : []),
+    () => gone(mainButton(info, stage, () => {})),
+  ];
 }
 
 /** The numbers a count-up to n shows: every one up to 12, then 12 even steps (so a big prize counts as fast). */

@@ -26,11 +26,14 @@ class Report:
     failed: int = 0
 
     def text(self) -> str:
-        blocked = len(self.blocked)
-        return (
-            f"Рассылка завершена. Доставлено: {self.delivered}, "
-            f"заблокировали бота: {blocked}, ошибок: {self.failed}."
-        )
+        return report_text(self.delivered, len(self.blocked), self.failed)
+
+
+def report_text(delivered: int, blocked: int, failed: int) -> str:
+    return (
+        f"Рассылка завершена. Доставлено: {delivered}, "
+        f"заблокировали бота: {blocked}, ошибок: {failed}."
+    )
 
 
 def parse_link_buttons(text: str) -> Rows:

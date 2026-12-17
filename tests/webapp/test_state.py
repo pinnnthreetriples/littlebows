@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.webapp import api
+from tests.sapper_on import sapper_on
 from tests.webapp.conftest import LINKS, PLAYER, auth, open_game
 
 
@@ -39,7 +40,7 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
     }
     assert body["admin"] is False and body["lang"] == "ru" and body["offer"] is None
     assert body["recent_wins"] == []
-    assert len(body["games"]) == 3  # wheel, dice and mines come on with their default prizes
+    assert [g["kind"] for g in body["games"]] == ["wheel", "dice"]  # «Сапёр» has a switch
     game = next(g for g in body["games"] if g["kind"] == "wheel")
     assert game["free_available"] is True and 0 < game["free_resets_in"] <= 86400
     (tier,) = game["tiers"]
@@ -68,6 +69,7 @@ async def test_every_game_shows_the_default_pool_with_rare_ten_videos_and_rare_t
     async with sessionmaker() as session:  # the seeded prizes, untouched
         uow = Uow(session)
         await uow.videos.add_links(LINKS)
+        await sapper_on(uow)
         await uow.commit()
     body = await _state(web)
     assert [g["kind"] for g in body["games"]] == ["wheel", "dice", "mines"]
@@ -165,7 +167,7 @@ async def test_free_available_flips_after_the_free_play_and_comes_back(
     assert (await web.post("/api/play", headers=auth(), json=body)).status == 200
     state = await _state(web)
     assert wheel(state)["free_available"] is False
-    assert [g["free_available"] for g in state["games"]].count(True) == 2  # the other games
+    assert not any(g["free_available"] for g in state["games"])  # one try for all the games
     assert state["recent_wins"] == [{"who": "А***", "product_name": "3 видео"}]
     monkeypatch.setattr(api, "local_now", lambda _config: datetime(2026, 11, 7, 0, 1, 0))
     assert wheel(await _state(web))["free_available"] is True

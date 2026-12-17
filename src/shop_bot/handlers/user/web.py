@@ -64,7 +64,9 @@ async def send_sign_in(ctx: Ctx) -> None:
     this one-time link, which only the account's owner sees. A message of its own under the menu:
     the menu stays the chat's screen."""
     if ctx.config.webapp_url:
-        await send(ctx.bot, ctx.user_id, await _screen(ctx, key=MOVED))
+        screen = await _screen(ctx, key=MOVED)
+        await ctx.uow.commit()  # no SQLite lock is held while Telegram answers
+        await send(ctx.bot, ctx.user_id, screen)
 
 
 async def on_web(message: Message, **data: object) -> None:

@@ -23,10 +23,10 @@ const CH = L.choice;
 /** the «choice» variant: which glass, the icon on the medal (and its width key), the line under the word */
 export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; short?: string }
 
-/** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something
- *  (the turbo's medallion), else the glass gives it; `h`: a longer button of this height; `short`, `shown`: the word's shorter
+/** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something,
+ *  else the glass gives it; `h`: a longer button of this height; `short`, `shown`: the word's shorter
  *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts) */
-export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; choice?: ChoiceOpts; kind?: keyof typeof L.kinds; h?: number; short?: string; shown?: number }
+export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number }
 
 /** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
  *  (a tint only darkens green). */
@@ -74,6 +74,7 @@ export class LampButton extends Container {
   /** the line under the word (choice variant) */
   private flashSp: Sprite | null = null;
   private under: Sprite | null = null;
+  /** the glass's size (px) */
   private gw = 0;
   private gh = 0;
   constructor(text: string, w: number, opts: LampOpts = {}) {
@@ -91,28 +92,26 @@ export class LampButton extends Container {
     this.h = Math.min(opts.h ?? Infinity, (w * L.ratio.h) / L.ratio.w);
     // the gold frame with its stars takes the box's width; the glass lies under it
     const FR = L.frame, fh = this.h * FR.h, y0 = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
-    const gw = (this.gw = w - 2 * FR.glassX * fh), gh = (this.gh = fh * FR.glassH);
-    const kind = opts.kind ? L.kinds[opts.kind] : null;
-    const glassT = kind ? smooth(kind.glass, gw, gh) : this.glassTex(!!opts.violet);
+    this.gw = w - 2 * FR.glassX * fh;
+    this.gh = fh * FR.glassH;
+    const glassT = this.glassTex(!!opts.violet);
     this.glass = new Sprite(glassT);
     this.glass.anchor.set(0.5);
     this.glass.y = y0;
     const fr = new Sprite(smooth("bt_frame", w, fh, { shadow: L.shadow }));
     fr.anchor.set(0.5);
     fr.y = y0;
-    // the coloured light under the button (not under a named kind: the turbo button has its own)
-    if (!kind) {
-      const G = L.glow;
-      this.under = new Sprite(glow());
-      this.under.anchor.set(0.5);
-      this.under.blendMode = "add";
-      this.under.tint = palette[opts.violet ? G.violet : G.green];
-      this.under.alpha = G.alpha;
-      this.under.width = w * G.w;
-      this.under.height = fh * G.h;
-      this.under.y = y0 + fh * G.dy;
-      this.addChild(this.under);
-    }
+    // the coloured light under the button
+    const G = L.glow;
+    this.under = new Sprite(glow());
+    this.under.anchor.set(0.5);
+    this.under.blendMode = "add";
+    this.under.tint = palette[opts.violet ? G.violet : G.green];
+    this.under.alpha = G.alpha;
+    this.under.width = w * G.w;
+    this.under.height = fh * G.h;
+    this.under.y = y0 + fh * G.dy;
+    this.addChild(this.under);
     this.band = new Sprite(glassT);
     this.band.anchor.set(0.5);
     this.band.blendMode = "add";
@@ -122,9 +121,9 @@ export class LampButton extends Container {
     this.corner = { x: -fr.texture.width / 2, y: y0 - fr.texture.height / 2 };
     // the button's box is its gold frame: the shadow and the light under it are not part of it
     fr.boundsArea = new Rectangle(-w / 2, -fh / 2, w, fh);
-    if (this.under) this.under.boundsArea = new Rectangle(0, 0, 0, 0);
+    this.under.boundsArea = new Rectangle(0, 0, 0, 0);
     this.addGlints(w / 2 - fh * FR.star.x, y0 + fh * FR.star.y, fh * L.glint.size);
-    this.wordOpts = { role: kind?.role ?? (opts.small ? "btnS" : "btn"), fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word), letters: true, hot: true, own: kind?.own, shown: opts.shown } as const;
+    this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word), letters: true, hot: true, shown: opts.shown } as const;
     this.word = new Sticker({ text, ...this.wordOpts, short: opts.short });
     this.word.y = this.glass.y - 1;
     this.art.addChild(this.glass, this.band, fr);

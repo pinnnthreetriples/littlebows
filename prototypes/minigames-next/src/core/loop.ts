@@ -13,6 +13,10 @@ let probe: Probe | null = null;
 let sleeping = false;
 let lost = false;
 let renderPaused = false;
+/** a scene where nothing moves for seconds (setRest) is drawn only so often then, ms */
+const REST_MS = 250;
+let resting: (() => boolean) | null = null;
+let drawnAt = 0;
 /** tests: a frozen clock (every system sees the same moment, no time passes) for keyframe snapshots */
 let frozen: number | null = null;
 export function freezeAt(ms: number | null): void {
@@ -42,7 +46,10 @@ function tick(_time: number, deltaMs: number): void {
   Ticker.system.update(now);
   Ticker.shared.update(now);
   for (let i = 0; i < systems.length; i++) systems[i](dt, now);
-  if (!renderPaused) app.render();
+  if (!renderPaused && !(resting?.() && now - drawnAt < REST_MS)) {
+    drawnAt = now;
+    app.render();
+  }
   probe?.frameEnd(performance.now());
 }
 
@@ -75,6 +82,12 @@ export function setContextLost(v: boolean): void {
 export function setRenderPaused(v: boolean): void {
   renderPaused = v;
 }
+/** While `still` says so, the picture on the screen is the one to draw again: the systems keep their clocks, the GPU rests
+ *  (but for a few frames a second, so nothing can stay unseen). null: every frame is drawn. */
+export function setRest(still: (() => boolean) | null): void {
+  resting = still;
+}
+export const isSleeping = (): boolean => sleeping;
 
 /** Waits for the next frame, or 50 ms when no frame comes (a hidden page has none): spreads work over frames without
  * ever stalling. */

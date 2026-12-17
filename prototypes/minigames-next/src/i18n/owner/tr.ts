@@ -76,6 +76,8 @@ const tr: OwnerMessages = {
   "editor.on": "AÇIK",
   "editor.off": "KAPALI",
   "editor.setWheel": "OYUNCULAR İÇİN ÇARK",
+  "editor.setSapper": "OYUNCULAR İÇİN MAYIN",
+  "editor.sapperNote": "Oyunu sen her zaman görürsün, oyuncular açıkken. Haklar, fiyat ve ödüller çarkla ortaktır.",
   "editor.week": "7 günde ücretsiz: {v} video, oyun: {p}",
   "editor.weekNone": "7 günde ücretsiz oyun olmadı",
   "editor.setTries": "HAK FİYATI",

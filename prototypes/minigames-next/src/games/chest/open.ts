@@ -1,0 +1,91 @@
+// A deck of won videos on the screen of any game: the night shade, the chest (or a newbie's three), Back, and the way from its
+// summary into the secret room. The wheel's home and «Сапёр» open it here; what stood behind it is theirs.
+import gsap from "gsap";
+import { Container, Sprite, Texture } from "pixi.js";
+import { acquire, release } from "../../core/assets";
+import type { Layout } from "../../core/layout";
+import { go, popOverlay, pushOverlay, ready } from "../../core/nav";
+import { setScene as setTeleScene } from "../../core/telemetry";
+import { onLayout } from "../../core/viewport";
+import type { Prize } from "../../design/catalog";
+import { homeLook } from "../../design/parts/home";
+import { palette } from "../../design/tokens";
+import { enterBlue } from "../../fx/portal";
+import { dev } from "../../services/api";
+import { chestsOf, last } from "../../services/game";
+import { firstKey } from "./firstKey";
+import { openChest, type ChestEnd } from "./scene";
+import { openTrio } from "./trio";
+
+/** the player has found the secret room (he had a key): the first-key scene then does not play again, the deck's key is
+ *  no surprise any more, the door's tap without a key shows what the room gives */
+export function roomKnown(): boolean {
+  try {
+    return dev("secret") !== null || localStorage.getItem("lbRoom.found") === "1";
+  } catch {
+    return dev("secret") !== null;
+  }
+}
+
+/** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
+ * shade fills the strips outside that band. Resolves when it is over: true when the player went on into the room. */
+export async function openDeck(root: Container, L: Layout, p: Prize): Promise<boolean> {
+  const known = roomKnown();
+  let entered = false;
+  let end: ChestEnd | null = null;
+  let stopFit: (() => void) | null = null;
+  setTeleScene("chest");
+  const shade = new Sprite(Texture.WHITE);
+  shade.tint = palette.night5;
+  shade.width = L.width;
+  shade.height = L.height;
+  const host = new Container({ label: "chestHost" });
+  host.y = L.safe.top;
+  root.addChild(shade, host);
+  gsap.from(shade, { alpha: 0, duration: homeLook.timing.deckShade });
+  try {
+    // the chest draws with the win pictures too (after a reload they are not loaded yet)
+    await Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
+    // Back closes the chest (the deck waits on the server and in the stored choices, and opens again later)
+    let leave!: () => void;
+    const left = new Promise<void>((r) => (leave = r));
+    pushOverlay("modal", "deck", () => leave());
+    // a newbie's scenario video comes as three closed chests (trio.ts; it takes itself down), else the deck's chest
+    const size = { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, trio = chestsOf(last(), p);
+    // the chest is laid out once, for the window it opened in: a window that changes size later (Telegram's window
+    // dragged on a computer, a phone turned) gets it scaled to fit and centred, the shade over all of it
+    stopFit = onLayout((l) => {
+      shade.width = l.width;
+      shade.height = l.height;
+      const h = l.height - l.safe.top - l.safe.bottom, k = Math.min(l.width / size.w, h / size.h);
+      host.scale.set(k);
+      host.position.set((l.width - size.w * k) / 2, l.safe.top + (h - size.h * k) / 2);
+    });
+    end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left, known);
+    const r = end.result;
+    // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
+    // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
+    // the chest, with no door (owner 2026-12-15). Either way the room is taken by the same blue, under it.
+    if (r?.room) {
+      await acquire("room", "home", undefined, true);
+      void ready("room", { portal: true });
+      // the first key's scene takes the chest down first; the blue lets the summary stand under it, and takes it down once it covers the screen
+      const way = !known && r.from ? await (end.dispose(), firstKey(L.width, L.height, r.from)) : await enterBlue(L, r.from ?? { x: L.width / 2, y: L.height / 2 }, () => end?.dispose());
+      try {
+        await go("room", { portal: true }, way);
+        entered = true;
+      } finally {
+        way.cancel();
+      }
+    }
+    return entered;
+  } finally {
+    stopFit?.();
+    popOverlay("deck");
+    end?.dispose();
+    host.destroy({ children: true, context: true });
+    shade.destroy();
+    release("chest", "chest");
+    release("win", "chest");
+  }
+}

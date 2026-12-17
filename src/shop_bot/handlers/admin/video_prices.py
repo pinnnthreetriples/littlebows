@@ -98,4 +98,4 @@ async def on_setting(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
     await ctx.uow.settings.set(key, await _parse(ctx, key, (message.text or "").strip()))
     await finish_input(ctx)
     await ctx.uow.flush()
-    await show(message, await prices_panel(ctx), ctx.bot)
+    await show(message, await prices_panel(ctx), ctx)

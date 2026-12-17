@@ -5,9 +5,12 @@ providers call `mark_paid`), so a payment is never lost. `deliver` then moves it
 with another one in the same transaction that gives the goods: a second caller - the poller, the
 stars job, a double tap on «Проверить оплату», another process - finds nothing to claim, and a
 crash in between rolls both back so the next try starts again. The buyer's message is sent after
-the commit and remembered (`notified_at`); a lost one is sent again by the background job."""
+the commit and remembered (`notified_at`); a lost one is sent again by the background job. While
+one is on its way nobody else sends it (`telling`): the bot is one process."""
 
 import logging
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import timedelta
 
 from aiogram import Bot
@@ -31,6 +34,7 @@ logger = logging.getLogger(__name__)
 ANNOUNCE_WINDOW = timedelta(hours=1)  # a message that cannot be sent is retried this long
 _told: set[int] = set()  # invoices whose buyer heard "paid, not given yet"
 _alerted: set[int] = set()
+_telling: set[int] = set()  # invoices whose buyer is being told right now
 
 
 async def mark_paid(uow: Uow, invoice_id: int, charge_id: str | None = None) -> bool:
@@ -74,11 +78,35 @@ async def deliver(uow: Uow, invoice_id: int) -> Invoice | None:
     return invoice
 
 
+@contextmanager
+def telling(invoice_id: int) -> Generator[bool]:
+    """Around telling the buyer about the goods, up to the commit of `notified_at`. False when
+    someone else is at it: the background job comes every 30 seconds, also in the middle of a
+    send, and the invoice is not marked yet."""
+    if invoice_id in _telling:
+        yield False
+        return
+    _telling.add(invoice_id)
+    try:
+        yield True
+    finally:
+        _telling.discard(invoice_id)
+
+
 async def announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     """Sends the buyer the goods' screen, once; a send that failed for a passing reason is tried
-    again by `resend`."""
+    again by `deliver_paid`."""
+    with telling(invoice_id) as mine:
+        if mine:
+            await _announce(uow, bot, invoice_id)
+
+
+async def _announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     invoice = await uow.invoices.get(invoice_id)
-    if invoice is None or invoice.notified_at is not None:
+    if invoice is None:
+        return
+    await uow.refresh(invoice)  # loaded before another send ended, it would look untold
+    if invoice.notified_at is not None:
         return
     user = await uow.users.get(invoice.user_id)
     lang = user.lang if user is not None and user.lang else BASE

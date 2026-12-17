@@ -73,6 +73,8 @@ export function toneOf(p: Prize): RibbonTone {
   if (p.kind === "discount") return "legend";
   return (["common", "rare", "epic", "legend"] as const)[p.rarity];
 }
+/** The same prize to the player: its kind and how much of it. */
+export const samePrize = (a: Prize, b: Prize): boolean => a.kind === b.kind && (a.kind === "empty" || a.n === b.n);
 /** Picture for lists (ticker, history, editor). */
 export function iconOf(p: Prize): ArtName {
   switch (p.kind) {

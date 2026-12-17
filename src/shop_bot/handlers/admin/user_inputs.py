@@ -23,7 +23,7 @@ async def on_find(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     if user is None:
         raise Notice("Не нашёл такого пользователя. Он должен хотя бы раз нажать /start.")
     await finish_input(ctx)
-    await show(message, await card_panel(ctx, user), ctx.bot)
+    await show(message, await card_panel(ctx, user), ctx)
 
 
 @on_input("user_videos")
@@ -36,7 +36,7 @@ async def on_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None
         await send_prize(ctx.bot, ctx.maker, order.id)
     await finish_input(ctx)
     note = f"🎬 Выдано видео: {len(order.content.splitlines())}. Они отправлены в чат."
-    await show(message, await card_panel(ctx, user, note), ctx.bot)
+    await show(message, await card_panel(ctx, user, note), ctx)
 
 
 @on_input("user_tries")
@@ -46,7 +46,8 @@ async def on_tries(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     if not raw.isdigit() or not 1 <= int(raw) <= TRIES_MAX:
         raise Notice(f"Нужно целое число попыток от 1 до {TRIES_MAX}.")
     total = await give_tries(ctx.uow, user.id, int(raw))
+    await ctx.uow.commit()  # the tries are the user's before they are told
     await to_client(ctx.bot, ctx.uow, user.id, "🍀 Попыток в подарок: {count}", count=int(raw))
     await finish_input(ctx)
     note = f"🍀 Выдано попыток: {raw}. Теперь на счёте: {total}."
-    await show(message, await card_panel(ctx, user, note), ctx.bot)
+    await show(message, await card_panel(ctx, user, note), ctx)

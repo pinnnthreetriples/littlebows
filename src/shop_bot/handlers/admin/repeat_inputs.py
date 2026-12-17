@@ -23,7 +23,7 @@ from shop_bot.services.repeat import manage, schedule
 
 async def _finish(message: Message, ctx: Ctx, screen: Rendered) -> None:
     await finish_input(ctx)
-    await show(message, screen, ctx.bot)
+    await show(message, screen, ctx)
 
 
 async def _store(

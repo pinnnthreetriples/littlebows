@@ -22,6 +22,7 @@ from shop_bot.services.stars_bot import SECRET_KEYS
 logger = logging.getLogger(__name__)
 MANIFEST = "manifest.json"
 DB_NAME = "bot.db"
+_HAS_BROADCASTS = "SELECT 1 FROM sqlite_master WHERE name = 'one_off_broadcasts'"
 
 
 def sqlite_path(database_url: str) -> Path:
@@ -38,6 +39,9 @@ def _snapshot(source: Path) -> bytes:
         secrets = (*SECRET_KEYS, PASSWORD_KEY)
         marks = ", ".join("?" * len(secrets))
         target.execute(f"DELETE FROM settings WHERE key IN ({marks})", secrets)  # noqa: S608
+        # A broadcast half sent by then would be sent again by the restored bot.
+        if target.execute(_HAS_BROADCASTS).fetchone():
+            target.execute("DELETE FROM one_off_broadcasts")
         target.commit()
         return bytes(target.serialize())
 

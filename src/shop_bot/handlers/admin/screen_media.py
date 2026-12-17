@@ -95,7 +95,7 @@ async def on_screen_media(message: Message, ctx: Ctx, payload: dict[str, Any]) -
     pending = pending_from(screen) | {"photo": media.file_id, "kind": media.kind}
     await finish_input(ctx)
     await ctx.put(pending=pending)
-    await show(message, await preview(ctx, screen, pending), ctx.bot)
+    await show(message, await preview(ctx, screen, pending), ctx)
     for warning in _warning(screen):
         await hint(ctx.bot, ctx.user_id, warning)
 

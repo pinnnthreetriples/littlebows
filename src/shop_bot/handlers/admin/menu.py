@@ -15,7 +15,7 @@ from shop_bot.handlers.admin.common import (
     section,
 )
 from shop_bot.handlers.context import Ctx, make_ctx
-from shop_bot.handlers.ui import show
+from shop_bot.handlers.ui import refuse, show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb
 from shop_bot.repos.span import ALL_TIME
@@ -77,7 +77,7 @@ async def on_admin(message: Message, **data: Any) -> None:
     await finish_input(ctx)
     screen = await main_menu(ctx, AdmCb(section="menu"))
     screen.fresh = True  # see _restart in user/start.py
-    await show(message, screen, ctx.bot)
+    await show(message, screen, ctx)
 
 
 async def on_section(query: CallbackQuery, callback_data: AdmCb, **data: Any) -> None:
@@ -90,9 +90,9 @@ async def on_section(query: CallbackQuery, callback_data: AdmCb, **data: Any) ->
     try:
         screen = await handler(ctx, callback_data)
     except Notice as notice:
-        await query.answer(str(notice), show_alert=True)
+        await refuse(query, ctx, notice)
         return
-    await show(query, screen, ctx.bot)
+    await show(query, screen, ctx)
     await attach_copy(ctx)
 
 

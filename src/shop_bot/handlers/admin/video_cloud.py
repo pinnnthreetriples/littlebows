@@ -88,4 +88,4 @@ async def on_folder(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> Non
     await ctx.uow.settings.set(FOLDER_KEY, folder)
     await finish_input(ctx)
     await ctx.uow.flush()
-    await show(message, screen, ctx.bot)
+    await show(message, screen, ctx)

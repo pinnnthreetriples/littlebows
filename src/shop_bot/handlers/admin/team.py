@@ -76,6 +76,7 @@ async def team_section(ctx: Ctx, data: AdmCb) -> Rendered:
         return await _confirm(ctx, data.item_id)
     if data.action == "delok":
         await admins.remove(ctx.uow, ctx.config, ctx.user_id, data.item_id)
+        await ctx.uow.commit()  # no SQLite lock is held through the calls to Telegram
         await take_admin_commands(ctx.bot, data.item_id)
         return await list_panel(ctx, "🗑 Админ убран: у него больше нет доступа к админке.")
     return await list_panel(ctx)
@@ -100,6 +101,7 @@ async def on_add(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     admins.require_main(ctx.config, ctx.user_id)
     user = await _target(ctx, message)
     await admins.add(ctx.uow, ctx.config, ctx.user_id, user.id)
+    await ctx.uow.commit()  # no SQLite lock is held through the calls to Telegram
     await finish_input(ctx)
     await give_admin_commands(ctx.bot, user.id)
     try:
@@ -107,4 +109,4 @@ async def on_add(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     except TelegramAPIError as error:
         logger.info("The new admin %s was not told: %s", user.id, error)
     note = f"✅ {_name(user, user.id)} теперь админ."
-    await show(message, await list_panel(ctx, note), ctx.bot)
+    await show(message, await list_panel(ctx, note), ctx)

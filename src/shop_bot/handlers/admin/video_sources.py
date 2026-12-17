@@ -129,14 +129,14 @@ async def clean_screen(ctx: Ctx) -> Rendered:
 async def clean_apply(ctx: Ctx, value: str) -> Rendered:
     main, _, _ = await clean_check(ctx, value)
     removed = await ctx.uow.video_channels.retire_others(main)
-    await ctx.uow.flush()
+    await ctx.uow.commit()  # the screen asks Telegram about the channels
     return await main_screen(ctx, f"✅ Из выдачи убрано: {videos_word(removed)}.\n\n")
 
 
 async def replace_apply(ctx: Ctx, value: str) -> Rendered:
     await set_channel(ctx, value, CHANNEL_KEY)
     removed = await ctx.uow.video_channels.retire_others(value)
-    await ctx.uow.flush()
+    await ctx.uow.commit()  # both changes at once, then the screen asks Telegram
     note = f"✅ Канал заменён. Из выдачи убрано: {videos_word(removed)}.\n\n"
     return await main_screen(ctx, note)
 
@@ -154,7 +154,7 @@ async def swap_apply(ctx: Ctx, value: str) -> Rendered:
         current, (first[0], second[0]), usernames=(first[1], second[1])
     ):
         raise Notice("Каналы изменились или совпадают. Откройте обмен заново.")
-    await ctx.uow.flush()
+    await ctx.uow.commit()  # the screen asks Telegram about the channels
     return await card(ctx, "✅ Каналы поменялись местами.\n\n")
 
 
@@ -218,9 +218,9 @@ async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     if payload.get("mode") == "replace":
         screen = await replace_confirmation(ctx, raw)
         await finish_input(ctx)
-        await show(message, screen, ctx.bot)
+        await show(message, screen, ctx)
         return
     await set_channel(ctx, raw, str(payload["key"]))
     await finish_input(ctx)
-    await ctx.uow.flush()
-    await show(message, await card(ctx, "✅ Сохранено.\n\n"), ctx.bot)
+    await ctx.uow.commit()  # the screen asks Telegram about the channels
+    await show(message, await card(ctx, "✅ Сохранено.\n\n"), ctx)

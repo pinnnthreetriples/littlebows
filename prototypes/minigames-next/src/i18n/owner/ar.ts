@@ -76,6 +76,8 @@ const ar: OwnerMessages = {
   "editor.on": "تشغيل",
   "editor.off": "إيقاف",
   "editor.setWheel": "العجلة للاعبين",
+  "editor.setSapper": "الألغام للاعبين",
+  "editor.sapperNote": "أنت ترى اللعبة دائمًا، واللاعبون حين تكون مفعّلة. المحاولات والسعر والجوائز مشتركة مع العجلة.",
   "editor.week": "مجانًا في 7 أيام: {v} فيديو، الألعاب: {p}",
   "editor.weekNone": "لا ألعاب مجانية في 7 أيام",
   "editor.setTries": "سعر المحاولة",

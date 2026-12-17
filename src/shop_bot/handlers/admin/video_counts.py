@@ -43,4 +43,4 @@ async def on_count(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     await ctx.uow.settings.set(KEYS[name], _parse((message.text or "").strip()))
     await finish_input(ctx)
     await ctx.uow.flush()
-    await show(message, await card_panel(ctx), ctx.bot)
+    await show(message, await card_panel(ctx), ctx)

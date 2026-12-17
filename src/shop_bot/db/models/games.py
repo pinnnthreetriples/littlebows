@@ -84,8 +84,8 @@ def _source_of(context: Any) -> str:
 
 class GamePlay(Base):
     """One play. `request_id` makes a retried request return the same play. A free play carries
-    `day` (the shop-time date whose free try it used); the unique index lets a user have one
-    free play per game per day, any other play has no day. `source` is the try it spent:
+    `day` (the shop-time date whose free try it used); a user has one free
+    play a day whatever the game (play.py), any other play has no day. `source` is the try it spent:
     «free» (the day's), «bonus» (won or gifted) or «bought». `capped` lists the hidden limits that
     took prizes out of its draw (services/games/policy.py), comma-separated; only the owner sees
     it. `streak_tries` are the bonus tries the daily streak gave with this free play
@@ -118,7 +118,9 @@ class GamePlay(Base):
     source: Mapped[str] = mapped_column(String(8), default=_source_of, server_default="bonus")
     day: Mapped[str | None] = mapped_column(String(10))
     request_id: Mapped[str] = mapped_column(String(64), unique=True)
-    result: Mapped[dict] = mapped_column(JSON, default=dict)  # animation parameters
+    result: Mapped[dict] = mapped_column(
+        JSON, default=dict
+    )  # animation parameters: roll.py, sapper.py
     capped: Mapped[str] = mapped_column(String(64), default="", server_default="")
     # The newbie's scenario run this play was a step of (services/games/scenarios.py); None: an
     # ordinary play. Such a play is outside the player's hidden limits.

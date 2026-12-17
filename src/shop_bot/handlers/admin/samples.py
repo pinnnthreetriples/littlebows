@@ -72,6 +72,7 @@ async def on_file(message: Message, sample_wait: sample_intake.Wait, **data: Any
         url = page_url(config.webapp_url, edit=outcome.sample_id)
         button = InlineKeyboardButton(text=OPEN_EDITOR, web_app=WebAppInfo(url=url))
         markup = InlineKeyboardMarkup(inline_keyboard=[[button]])
+    await data["uow"].commit()  # no SQLite lock is held while Telegram answers
     await message.answer(outcome.text, reply_markup=markup)
 
 

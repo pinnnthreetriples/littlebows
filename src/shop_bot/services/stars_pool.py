@@ -9,6 +9,8 @@ cut in the middle. With the limit 0 nothing is replaced."""
 import asyncio
 import json
 import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
@@ -28,7 +30,8 @@ LIMIT = "stars_bot_limit"
 WARNED = "stars_bot_pool_warned"  # the SINCE of the bot the «pool is empty» alert was sent for
 HOLD = timedelta(days=21)
 ME_SECONDS = 5
-_lock = asyncio.Lock()  # two payments at once replace the bot once
+# Two payments at once replace the bot once; an admin's change of the pool waits for a rotation.
+_lock = asyncio.Lock()
 
 
 @dataclass(frozen=True)
@@ -103,6 +106,17 @@ async def username(bot: Bot) -> str:
         return ""
 
 
+@asynccontextmanager
+async def _changing(uow: Uow) -> AsyncGenerator[None]:
+    """Around a change of the pool, from its reading to its commit: a rotation reads the pool, asks
+    Telegram and writes it back whole, so a change made meanwhile would be lost. What the caller
+    wrote is committed first: an open write would keep the rotation from saving."""
+    await uow.commit()
+    async with _lock:
+        yield
+        await uow.commit()
+
+
 async def add(uow: Uow, stars: StarsBot, shop: Bot, token: str) -> Spare:
     """Puts a bot into the pool once Telegram has confirmed its token; a Notice says what is
     wrong. A bot already in the pool gets the new token and keeps its place."""
@@ -111,19 +125,21 @@ async def add(uow: Uow, stars: StarsBot, shop: Bot, token: str) -> Spare:
         name = await username(bot)
     finally:
         await bot.session.close()
-    if stars.bot is not None and bot.id == stars.bot.id:  # the same bot under a reissued token
-        raise Notice("Этот бот сейчас принимает оплату: в обойму добавляют других ботов.")
-    pool = await spares(uow)
-    known = next((s for s in pool if s.bot_id == bot.id), None)
-    spare = replace(known, token=token, name=name) if known else Spare(token, name)
-    pool = [spare if s is known else s for s in pool] if known else [*pool, spare]
-    await uow.settings.set(POOL, dump(pool))
+    async with _changing(uow):
+        if stars.bot is not None and bot.id == stars.bot.id:  # the same bot, a reissued token
+            raise Notice("Этот бот сейчас принимает оплату: в обойму добавляют других ботов.")
+        pool = await spares(uow)
+        known = next((s for s in pool if s.bot_id == bot.id), None)
+        spare = replace(known, token=token, name=name) if known else Spare(token, name)
+        pool = [spare if s is known else s for s in pool] if known else [*pool, spare]
+        await uow.settings.set(POOL, dump(pool))
     return spare
 
 
 async def remove(uow: Uow, spare_id: int) -> None:
-    pool = await spares(uow)
-    await uow.settings.set(POOL, dump([s for s in pool if s.bot_id != spare_id]))
+    async with _changing(uow):
+        pool = await spares(uow)
+        await uow.settings.set(POOL, dump([s for s in pool if s.bot_id != spare_id]))
 
 
 async def rotate(uow: Uow, stars: StarsBot, shop: Bot, config: Settings) -> None:
@@ -197,4 +213,5 @@ async def _warn_empty(
         "в обойме нет свободного бота. Оплата продолжает идти на него.\n"
         "Добавьте бота: ⚙️ Настройки → 💳 Оплата → 🔄 Обойма ботов."
     )
+    await uow.commit()  # no SQLite lock is held while Telegram answers
     await to_admins(uow, shop, config, text)

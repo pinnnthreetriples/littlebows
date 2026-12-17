@@ -76,6 +76,8 @@ const nl: OwnerMessages = {
   "editor.on": "AAN",
   "editor.off": "UIT",
   "editor.setWheel": "RAD VOOR SPELERS",
+  "editor.setSapper": "MIJNEN VOOR SPELERS",
+  "editor.sapperNote": "Jij ziet het spel altijd, spelers alleen als het aan staat. Pogingen, prijs en prijzen deelt het met het rad.",
   "editor.week": "Gratis in 7 dagen: {v} video’s, potjes: {p}",
   "editor.weekNone": "Geen gratis potjes in 7 dagen",
   "editor.setTries": "PRIJS PER POGING",

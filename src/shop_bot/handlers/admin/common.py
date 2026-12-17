@@ -98,7 +98,7 @@ async def expect(
     await ctx.put(admin_input={"kind": kind, "cancel": cancel, **payload})
     screen = panel(prompt, [*(extra or []), [cb("Отмена", cancel)]])
     await send_copy(ctx, screen, current)
-    await show(event, screen, ctx.bot)
+    await show(event, screen, ctx)
     await attach_copy(ctx)
 
 
@@ -132,19 +132,25 @@ async def handle_input(message: Message, **data: Any) -> None:
     try:
         await handler(message, ctx, payload)
     except Notice as notice:
-        await reply_hint(message, f"{notice}\nПопробуйте ещё раз или нажмите «Отмена».")
+        await _hint(message, ctx, f"{notice}\nПопробуйте ещё раз или нажмите «Отмена».")
         return
     except ValueError:
-        await reply_hint(message, "Не получилось разобрать значение. Попробуйте ещё раз.")
+        await _hint(message, ctx, "Не получилось разобрать значение. Попробуйте ещё раз.")
         return
     except TelegramAPIError as error:
         logger.warning("Admin input %s failed: %s", payload.get("kind"), error)
         await finish_input(ctx)
-        await reply_hint(
+        await _hint(
             message,
+            ctx,
             f"Изменение сохранено, но Telegram не принял ответ: {error.message}\n"
             "Откройте /admin, чтобы продолжить.",
         )
+
+
+async def _hint(message: Message, ctx: Ctx, text: str) -> None:
+    await ctx.uow.commit()  # before Telegram is asked, as in `show`
+    await reply_hint(message, text)
 
 
 async def finish_input(ctx: Ctx) -> None:
@@ -157,4 +163,4 @@ async def finish_input(ctx: Ctx) -> None:
 
 
 async def reply_panel(message: Message, ctx: Ctx, screen: Rendered) -> None:
-    await show(message, screen, ctx.bot)
+    await show(message, screen, ctx)

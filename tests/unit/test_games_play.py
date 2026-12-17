@@ -14,6 +14,7 @@ from shop_bot.services.games import play as play_module
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.play import NoTries, PlayResult, play
 from tests.limits_off import limits_off
+from tests.sapper_on import sapper_on
 from tests.unit.test_games_roll import seeded
 
 NOW = datetime(2026, 11, 6, 12, 0)
@@ -111,15 +112,14 @@ def test_the_day_and_the_time_to_the_next_free_try() -> None:
     assert resets_in(datetime(2026, 11, 6, 21, 30, 0)) == 2 * 3600 + 30 * 60
 
 
-async def test_every_game_has_its_own_free_try(uow: Uow) -> None:
+async def test_another_game_gives_no_second_free_try(uow: Uow) -> None:
     wheel, _ = await _setup(uow, links=10)
     dice = await uow.games.game_by_kind("dice")
     assert dice is not None
-    first = await play(uow, USER, wheel, "w", NOW, _rng(), tz=UTC)
-    second = await play(uow, USER, dice.id, "d", NOW, _rng(), tz=UTC)  # default pool, enabled
-    assert (first.free, second.free) == (True, True)
-    with pytest.raises(NoTries):
-        await play(uow, USER, wheel, "w2", NOW, _rng(), tz=UTC)
+    assert (await play(uow, USER, wheel, "w", NOW, _rng(), tz=UTC)).free
+    for n, game_id in enumerate((dice.id, wheel)):
+        with pytest.raises(NoTries):
+            await play(uow, USER, game_id, f"again-{n}", NOW, _rng(), tz=UTC)
     assert await _tries(uow) == 0
 
 
@@ -138,14 +138,16 @@ async def test_a_bought_try_is_used_only_after_the_free_one(uow: Uow) -> None:
     assert await _counts(uow) == (3, 3)
 
 
-async def test_a_bought_try_works_in_any_game(uow: Uow) -> None:
+async def test_there_is_one_free_try_a_day_for_all_the_games(uow: Uow) -> None:
     wheel, _ = await _setup(uow, tries=1)
     mines = await uow.games.game_by_kind("mines")
     assert mines is not None
     await play(uow, USER, wheel, "a", NOW, _rng(), tz=UTC)  # the wheel's free try
-    await play(uow, USER, mines.id, "b", NOW, _rng(), tz=UTC)  # the mines' free try
-    paid = await play(uow, USER, mines.id, "c", NOW, _rng(), tz=UTC)
+    await sapper_on(uow)
+    paid = await play(uow, USER, mines.id, "b", NOW, _rng(), tz=UTC)  # a bought one, in any game
     assert (paid.free, await _tries(uow)) == (False, 0)
+    with pytest.raises(NoTries):
+        await play(uow, USER, mines.id, "c", NOW, _rng(), tz=UTC)
 
 
 async def test_a_paid_play_that_cannot_give_its_prize_keeps_the_try(uow: Uow) -> None:
@@ -159,7 +161,7 @@ async def test_a_paid_play_that_cannot_give_its_prize_keeps_the_try(uow: Uow) ->
 
 
 async def test_the_next_game_gives_videos_the_player_has_not_had(uow: Uow) -> None:
-    game_id, _ = await _setup(uow, links=3)
+    game_id, _ = await _setup(uow, links=3, tries=1)
     other = await uow.games.game_by_kind("dice")
     assert other is not None
     tier = await uow.games.main_tier()

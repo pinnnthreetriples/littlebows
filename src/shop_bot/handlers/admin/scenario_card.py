@@ -181,4 +181,4 @@ async def on_title(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     else:
         screen = await _start_picker(ctx, 0, title)
     await finish_input(ctx)
-    await show(message, screen, ctx.bot)
+    await show(message, screen, ctx)

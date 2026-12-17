@@ -78,6 +78,8 @@ export const ru = {
   "editor.on": "ВКЛ",
   "editor.off": "ВЫКЛ",
   "editor.setWheel": "КОЛЕСО ДЛЯ ИГРОКОВ",
+  "editor.setSapper": "САПЁР ДЛЯ ИГРОКОВ",
+  "editor.sapperNote": "Ты видишь игру всегда, игроки — когда она включена. Попытки, цена и призы общие с колесом.",
   "editor.week": "За 7 дней бесплатно: {v} видео, игр: {p}",
   "editor.weekNone": "За 7 дней бесплатных игр не было",
   "editor.setTries": "ЦЕНА ПОПЫТКИ",

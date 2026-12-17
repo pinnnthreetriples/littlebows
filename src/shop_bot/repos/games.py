@@ -266,16 +266,10 @@ class GameRepo:
             for name, v, t, d, k, i, at in (await self.session.execute(stmt)).all()
         ]
 
-    async def has_free_play(self, user_id: int, game_id: int, day: str) -> bool:
-        stmt = select(GamePlay.id).where(
-            GamePlay.user_id == user_id, GamePlay.game_id == game_id, GamePlay.day == day
-        )
+    async def has_free_play(self, user_id: int, day: str) -> bool:
+        """The user has used the free try of `day`: there is one for all the games."""
+        stmt = select(GamePlay.id).where(GamePlay.user_id == user_id, GamePlay.day == day)
         return await self.session.scalar(stmt.limit(1)) is not None
-
-    async def free_games(self, user_id: int, day: str) -> set[int]:
-        """The games whose free try the user has used on `day`."""
-        stmt = select(GamePlay.game_id).where(GamePlay.user_id == user_id, GamePlay.day == day)
-        return set((await self.session.scalars(stmt)).all())
 
     async def last_play(self, user_id: int, game_id: int | None = None) -> GamePlay | None:
         stmt = select(GamePlay).where(GamePlay.user_id == user_id)

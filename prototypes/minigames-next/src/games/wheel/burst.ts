@@ -22,7 +22,7 @@ export class ButtonBurst extends Container {
     super({ label: "buttonBurst" });
     this.eventMode = "none";
     // the glass first (drawn normally), then the added light: one change of blend for the whole spray
-    const glass: Texture = night ? repaint(turboLook.button.glass) : tex(turboLook.button.glass);
+    const glass: Texture = night ? repaint(B.shards.art) : tex(B.shards.art);
     const add = (kind: Kind, art: Texture, n: number, blend: boolean): void => {
       for (let i = 0; i < n; i++) {
         const s = new Sprite(art);

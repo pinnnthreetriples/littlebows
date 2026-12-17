@@ -27,7 +27,7 @@ const POOL = {
   prizes: [prize(1, 1, 0, 0, 30), prize(2, 0, 1, 0, 25), prize(3, 0, 0, 10, 20), prize(4, 5, 0, 0, 5, false), prize(5, 0, 0, 0, 20)],
 };
 const SETTINGS = {
-  tries: { price_stars: 25, price_cents: 50 }, reminder_enabled: true, reminder_hour: 18, streak_enabled: false,
+  tries: { price_stars: 25, price_cents: 50 }, reminder_enabled: true, reminder_hour: 18, streak_enabled: false, sapper_enabled: false,
   limits: { week_video_cap: 3, day_bonus_cap: 5, week_video_budget: 200 },
 };
 const SCENARIOS = [

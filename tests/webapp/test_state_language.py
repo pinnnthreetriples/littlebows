@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
+from tests.sapper_on import sapper_on
 from tests.webapp.conftest import PLAYER, auth
 
 
@@ -24,6 +25,9 @@ async def test_the_games_are_named_in_the_players_language(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _player(sessionmaker, "de")
+    async with sessionmaker() as session:
+        await sapper_on(Uow(session))
+        await session.commit()
     body = await _state(web)
     assert body["lang"] == "de"
     assert {g["kind"]: g["title"] for g in body["games"]} == {
