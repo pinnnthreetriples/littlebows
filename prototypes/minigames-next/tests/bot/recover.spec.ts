@@ -96,13 +96,13 @@ test("the room's pictures fail when the home's door asks for them (acquire rejec
   expect(reloads.length, "no reload loop").toBe(2);
 });
 
-test("the editor's code chunk fails when the owner opens it: one reload via /next/, then the screen", async ({ page }) => {
+test("the owner's file fails when the owner opens it: one reload via /next/, then the screen", async ({ page }) => {
   await installTelegram(page);
   // the owner: /api/state says so (`admin`), so the profile shows the gear
   await mockServer(page, stateBody({ admin: true }));
-  await page.route("**/api/admin/**", (r) => json(r, { sectors: [] }));
+  await page.route("**/api/admin/**", (r) => json(r, r.request().url().endsWith("/module") ? { key: "test-key" } : { sectors: [] }));
   let chunkAsked = 0;
-  await page.route("**/assets/editor-*.js", (r) => (chunkAsked++, r.abort("failed")));
+  await page.route("**/owner/owner-*.js**", (r) => (chunkAsked++, r.abort("failed")));
   await openGame(page);
   await home(page);
   // the gear has no text: its place on a 390×844 screen (as tests/e2e/nav.spec.ts)

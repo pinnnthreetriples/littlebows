@@ -16,6 +16,7 @@ async function toDeck(page: Page, q = "high"): Promise<void> {
   // the chest falls, opens by itself when nobody taps, and deals; the deck takes the finger once the buttons are up
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*\d+$/.test(t.text)), null, { timeout: 30_000 });
   await buttonsUp(page);
+  await cardUp(page);
   await page.waitForTimeout(1500);
 }
 /** the deck takes the finger once its buttons are in (on a busy machine later than a fixed wait) */
@@ -75,10 +76,12 @@ test("a fast flick decides, a tap on a side button decides, the next card can be
   expect(await counter(page)).toBe("2 / 5");
   expect(await pile(page, "g")).toBe(1);
   // the next card right away (before the kept one has landed)
+  await cardUp(page);
   await drag(page, -150, 300);
   await page.waitForTimeout(400);
   expect(await counter(page)).toBe("3 / 5");
   await page.waitForTimeout(1500);
+  await cardUp(page); // a tap while the last card still flies is not taken (deck.ts tapSide)
   await page.mouse.click(99, 771);
   await page.waitForTimeout(1800);
   expect(await counter(page)).toBe("4 / 5");
@@ -110,6 +113,7 @@ test("a real touch drag sells; frames stay smooth while dragging", async ({ page
 test("deciding every card ends in the summary", async ({ page }) => {
   await toDeck(page);
   for (let i = 0; i < 5; i++) {
+    await cardUp(page);
     await drag(page, i % 2 ? 150 : -150, 300);
     await page.waitForTimeout(500);
   }
@@ -139,6 +143,7 @@ test("a reload in the middle of the deck keeps the decided cards counted", async
   expect([await pile(page, "s"), await pile(page, "g")]).toEqual([1, 1]);
   for (let i = 0; i < 3; i++) {
     await page.waitForTimeout(900);
+    await cardUp(page);
     await drag(page, -150, 300);
   }
   // the summary sends the whole deck to the server; then the stored choices go
@@ -148,6 +153,7 @@ test("a reload in the middle of the deck keeps the decided cards counted", async
 test("after a sale the summary leads to the room (old deck-end.js), and Back comes home", async ({ page }) => {
   await toDeck(page);
   for (let i = 0; i < 5; i++) {
+    await cardUp(page);
     await drag(page, -150, 300);
     await page.waitForTimeout(500);
   }
@@ -168,9 +174,13 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
   await expect.poll(async () => inRoom(), { timeout: 60_000 }).toBe(true);
   // the room, then the game mode it was opened from: two steps back to the home
   const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+  // each step once the change of scenes before it is over (a Back asked for during one is only taken after it)
+  const still = () => expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy()), { timeout: 30_000 }).toBe(false);
+  await still();
   for (let i = 0; i < 4 && (await depth()) > 1; i++) {
     await page.goBack();
     await page.waitForTimeout(3000);
+    await still();
   }
   expect(await depth()).toBe(1);
   await expect.poll(() => has("СКИДКА"), { timeout: 30_000 }).toBe(true);
@@ -178,7 +188,7 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
 
 // ---- the key nest (src/games/chest/nest.ts): the one place for the keys, at every window size ----
 interface Rect { x: number; y: number; w: number; h: number }
-interface DeckHook { left: number; sold: number; kept: number; keys: number; flying: number; nest: Rect; buttons: { s: Rect; g: Rect } | null }
+interface DeckHook { left: number; busy: boolean; sold: number; kept: number; keys: number; flying: number; nest: Rect; buttons: { s: Rect; g: Rect } | null }
 interface SummaryHook { ribbon: Rect; note: Rect; medals: { name: string; ring: Rect; icon: Rect }[]; flying: number }
 const hook = <T,>(page: Page, name: string) => page.evaluate((n) => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook(n), name) as Promise<T | undefined>;
 /** boxes that overlap by more than a hair (a gold rim's soft edge) */
@@ -197,6 +207,9 @@ const tap = async (page: Page, re: RegExp) => {
   await page.mouse.click(t!.x + t!.w / 2, t!.y + t!.h / 2);
 };
 const has = (page: Page, re: RegExp) => texts(page).then((all) => all.some((x) => re.test(x.text.replace(/\s+/g, " "))));
+/** `left` cards are left and the top one takes a tap (the sold one has flown off, the next has come forward) */
+const nextCard = (page: Page, left: number) =>
+  expect.poll(async () => { const d = await hook<DeckHook>(page, "deck"); return d && [d.left, d.busy]; }, { timeout: 15_000 }).toEqual([left, false]);
 /** the deck of `n` cards (room found, three or four cards come as a fan: no chest to wait for) at a window size */
 async function deckAt(page: Page, w: number, h: number, n: number, extra = "secret", lang: Lang = "ru"): Promise<void> {
   // the win window's button says the short word where the full one does not fit (320 × 480)
@@ -217,7 +230,7 @@ test("the nest counts every sale, quick ones too, and none is lost in the air", 
   expect((await hook<DeckHook>(page, "deck"))?.keys).toBe(0);
   // three sales one after another, each as soon as the next card takes the finger; one keep between
   for (const [i, dx] of [-150, -150, 150, -150].entries()) {
-    await expect.poll(async () => (await hook<DeckHook>(page, "deck"))?.left, { timeout: 10_000 }).toBe(5 - i);
+    await nextCard(page, 5 - i);
     await drag(page, dx, 200);
     await page.waitForTimeout(450);
   }
@@ -245,7 +258,7 @@ for (const [w, h] of SIZES)
     };
     await quiet();
     for (let i = 0; i < 3; i++) {
-      await expect.poll(async () => (await hook<DeckHook>(page, "deck"))?.left, { timeout: 15_000 }).toBe(3 - i);
+      await nextCard(page, 3 - i);
       await page.waitForTimeout(600);
       await tap(page, /^ПРОДАТЬ$/);
       await page.waitForTimeout(700);
@@ -276,7 +289,7 @@ for (const [w, h] of SIZES)
 test("no sale: the summary has no key medal, the line says the videos come to the chat, the way on is the wheel", async ({ page }) => {
   await deckAt(page, 390, 844, 3);
   for (let i = 0; i < 3; i++) {
-    await expect.poll(async () => (await hook<DeckHook>(page, "deck"))?.left, { timeout: 15_000 }).toBe(3 - i);
+    await nextCard(page, 3 - i);
     await page.waitForTimeout(600);
     await tap(page, /^ОСТАВИТЬ$/);
     await page.waitForTimeout(700);

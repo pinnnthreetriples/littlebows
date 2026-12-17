@@ -9,10 +9,10 @@ from shop_bot.services.games.new_game import SWITCH
 URL = "https://games.test"
 NEW = f"{URL}/next/"
 
-# (switch, wheel, what «Играть» opens)
+# (switch, wheel, what «Играть» opens: "" is the bot's own screen «Игра скоро откроется»)
 STATES = pytest.mark.parametrize(
     ("switch", "wheel", "expected"),
-    [(False, True, URL), (True, True, NEW), (True, False, URL)],
+    [(False, True, ""), (True, True, NEW), (True, False, "")],
     ids=["switch-off", "switch-and-wheel-on", "wheel-off"],
 )
 

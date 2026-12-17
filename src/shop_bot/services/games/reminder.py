@@ -90,15 +90,18 @@ async def _stock(uow: Uow) -> int:
 
 async def send_reminders(uow: Uow, bot: Bot, config: Settings) -> int:
     """Sends the reminders that are due now; returns how many were handled (sent, or given up on for today)."""
-    if not config.webapp_url or not await uow.settings.get_bool("luck_reminder_enabled"):
+    if not await uow.settings.get_bool("luck_reminder_enabled"):
         return 0
     now = local_now(config)
     if now.hour < await reminder_hour(uow):
         return 0
+    url = await new_game.games_url(uow, config.webapp_url)
+    if not url:  # closed to the players: there is no try to remind of
+        return 0
     tiers = await enabled_prizes(uow)
     if not tiers or not any_worth_playing(tiers, await _stock(uow)):
         return 0
-    tick = _Tick(tiers, await new_game.games_url(uow, config.webapp_url))
+    tick = _Tick(tiers, url)
     day = day_of(now)
     sent = 0
     for user_id, lang in await uow.users.luck_reminder_due(day, REMINDERS_PER_TICK):

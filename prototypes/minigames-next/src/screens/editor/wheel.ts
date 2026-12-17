@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { editorLook } from "../../design/parts/editor";
 import { ease, time } from "../../design/tokens";
 import {
-  admin, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PRIZE_KINDS, PRIZES_PATH, WEIGHT, wording,
+  admin, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PRIZE_KINDS, PRIZE_TITLE_MAX, PRIZES_PATH, WEIGHT, wording,
   type Pool, type Prize, type PrizeKind,
 } from "../../services/admin";
 import { has, tex } from "../../core/assets";
@@ -13,9 +13,10 @@ import type { ArtName } from "../../design/art";
 import { button } from "../../ui/dom/sheet";
 import { toast } from "../../ui/dom/toast";
 import { el, tk } from "../../ui/dom/parts";
+import { textField, type TextField } from "./block";
 import { ask } from "./confirm";
 import { iconBtn, meter, numberField, segmented, type NumberField, type Segmented } from "./fields";
-import { pct, richText } from "./fmt";
+import { pct, richText, two } from "./fmt";
 
 const M = editorLook.motion;
 const KINDS: PrizeKind[] = ["videos", "tries", "discount", "empty"];
@@ -46,6 +47,9 @@ interface Row {
   pic: HTMLCanvasElement;
   pct: HTMLElement;
   foot: HTMLElement;
+  /** «does not drop: too few videos in the archive» */
+  idle: HTMLElement;
+  title: TextField;
   fields: HTMLElement;
   seg: Segmented<PrizeKind>;
   amount: NumberField | null;
@@ -65,10 +69,11 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
   const count = el("p", "dm-note ed-count");
   const list = el("div", "ed-list");
   const addBox = el("div", "ed-add");
+  const sums = el("section", "dm-card ed-sums");
   const note = el("p", "dm-err");
   note.setAttribute("role", "alert");
   note.hidden = true;
-  root.append(head, count, list, addBox, note);
+  root.append(head, sums, count, list, addBox, note);
   const rows = new Map<number, Row>();
   const gone = ask({ title: tk("editor.askPrizeTitle"), no: tk("editor.cancel"), yes: tk("editor.remove") });
   let pool = first;
@@ -85,7 +90,9 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
     const foot = el("p", "dm-err");
     foot.hidden = true;
     const fields = el("div", "ed-fields ed-flow");
-    const r = { el: row, p, m, kind: "", pic: canvas, pct: pctText, foot, fields } as unknown as Row;
+    const idle = el("p", "dm-note ed-warn", tk("editor.inactive"));
+    const r = { el: row, p, m, kind: "", pic: canvas, pct: pctText, foot, idle, fields } as unknown as Row;
+    r.title = textField({ label: tk("editor.name"), value: p.title ?? "", max: PRIZE_TITLE_MAX, onCommit: (v) => void commit(r, { title: v }) });
     const clear = (): void => {
       r.foot.hidden = true;
       row.classList.remove("err");
@@ -126,7 +133,7 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
     const buttons = el("div", "ed-btns");
     buttons.append(r.up, r.down, r.rm);
     headLine.append(pic, pctText, m, buttons);
-    row.append(headLine, r.seg.el, fields, foot);
+    row.append(headLine, idle, r.seg.el, fields, r.title.el, foot);
     r.busy = (on) => {
       row.classList.toggle("ed-busy", on);
       for (const b of [r.up, r.down, r.rm]) b.disabled = on;
@@ -176,6 +183,8 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
     sync(r.weight, p.weight);
     sync(r.paid, p.paid_weight);
     r.paid.setHint(p.paid_weight === 0 ? tk("editor.none") : "");
+    if (document.activeElement !== r.title.input) r.title.input.value = p.title ?? "";
+    r.idle.hidden = p.active;
     r.el.classList.toggle("off", !p.active);
   }
 
@@ -192,9 +201,27 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
     richText(count, "editor.sectorsOf", { n: sectors }, { max: pool.sectors_max });
   }
 
+  /** what the prizes cost: the videos a try gives on average, and the archive they come from */
+  function sum(p: Pool): void {
+    const lines: [string, number][] = [["editor.avgFree", p.average], ["editor.avgPaid", p.paid_average]];
+    if (!p.endless && p.tries_per_play > 0 && p.per_free_try !== null) lines.push(["editor.avgChain", p.per_free_try]);
+    const out = lines.map(([key, n]) => {
+      const line = el("p", "dm-note");
+      richText(line, key, { n: two(n) });
+      return line;
+    });
+    const stock = el("p", "dm-note");
+    richText(stock, "editor.stock", { n: p.stock });
+    out.push(stock);
+    if (p.endless) out.push(el("p", "dm-note ed-warn", tk("editor.endless")));
+    if (!p.playable) out.push(el("p", "dm-note ed-warn", tk("editor.notPlayable")));
+    sums.replaceChildren(...out);
+  }
+
   /** takes the pool the server answered with: rows are added, removed, reordered and repainted to match it */
   function apply(next: Pool): Row[] {
     pool = next;
+    sum(next);
     const ids = new Set(next.prizes.map((p) => p.id));
     const fresh: Row[] = [];
     for (const [id, r] of rows) {
@@ -241,7 +268,7 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
     }
     if (ok) toast(tk("editor.saved"));
   }
-  const commit = (r: Row, patch: Record<string, number>): Promise<void> => send(r, () => admin<{ pool: Pool }>("PATCH", `${PRIZES_PATH}/${r.p.id}`, patch));
+  const commit = (r: Row, patch: Record<string, number | string>): Promise<void> => send(r, () => admin<{ pool: Pool }>("PATCH", `${PRIZES_PATH}/${r.p.id}`, patch));
   async function move(r: Row, direction: "up" | "down"): Promise<void> {
     await send(r, () => admin<{ pool: Pool }>("POST", `${PRIZES_PATH}/${r.p.id}/move`, { direction }));
     r.el.scrollIntoView({ block: "nearest", behavior: "smooth" });

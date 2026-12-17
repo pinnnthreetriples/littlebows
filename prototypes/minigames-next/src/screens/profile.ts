@@ -29,7 +29,7 @@ import { smallButton, type SmallButton } from "./sheets/parts";
 import { pressable } from "../ui/pixi/kit";
 import { scrolls } from "../core/probe";
 import { onCancel } from "../core/pointer";
-import { lostPiece } from "../ui/dom/down";
+import { openEditor } from "../services/owner";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 
 const P = profileLook, L = P.layout, M = P.motion;
@@ -83,11 +83,10 @@ class Profile implements Scene {
   private head = new Container({ label: "header" });
   private backBtn!: BackArrow;
   private gear: Container | null = null;
-  /** the wheels' editor: a screen of the app (loaded when first opened), in the app's own history */
+  /** the owner's editor: a screen of the app (its file is asked for when first opened), in the app's own history */
   private showGear(pop: boolean): void {
     if (this.gear && !this.gear.destroyed) return;
-    // a chunk of a build the server no longer has (a deploy since the page opened): the page starts over
-    const g = gearButton(() => void (!this.moved && import("./editor").then((m) => m.openEditor(), lostPiece)));
+    const g = gearButton(() => void (!this.moved && openEditor()));
     this.gear = g;
     g.x = this.L?.rtl ? L.col - L.gear.x : L.gear.x;
     this.head.addChild(g);

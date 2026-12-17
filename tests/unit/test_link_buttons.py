@@ -16,7 +16,8 @@ OLD = {"text": "Сайт", "url": "https://example.com"}  # the only kind a row 
 def test_play_opens_the_mini_app_and_needs_its_address() -> None:
     (row,) = lb.rows([{"preset": "play"}], URL)
     assert row == [BtnSpec("🎮 Играть", web_app=URL, style="success")]
-    assert lb.rows([{"preset": "play"}], "") == []
+    closed = BtnSpec("🎮 Играть", callback=SysCb(name="games").pack(), style="success")
+    assert lb.rows([{"preset": "play"}], "") == [[closed]]  # a press shows «Игра скоро откроется»
     assert "play" in [p.key for p in lb.available(URL)]
     assert "play" not in [p.key for p in lb.available("")]
 

@@ -2,15 +2,21 @@
 // ?lock in the address makes it answer 403 (the «Только для владельца» plate); ?down makes the first answers fail (the retry screen).
 import { ApiError, dev } from "../../services/api";
 import { editorLook } from "../../design/parts/editor";
-import type { Method, Pool, Prize, RoomState } from "../../services/admin";
+import type { EditorState, Limit, Method, Pool, Prize, RoomState } from "../../services/admin";
+import { samplesPage } from "../../services/samples";
+import { noTriesAt, type Scenario } from "../../services/scenarios";
 
 // demo data: a string holds the numbers (they are a fixture, not a look)
 const POOL = JSON.parse(
-  '{"sectors_max":8,"min_sectors":4,"prizes":[{"id":1,"videos":1,"tries":0,"discount":0,"weight":30,"paid_weight":20,"active":true},{"id":2,"videos":0,"tries":1,"discount":0,"weight":25,"paid_weight":0,"active":true},{"id":3,"videos":0,"tries":0,"discount":10,"weight":20,"paid_weight":15,"active":true},{"id":4,"videos":2,"tries":0,"discount":0,"weight":5,"paid_weight":10,"active":true},{"id":5,"videos":0,"tries":0,"discount":0,"weight":20,"paid_weight":0,"active":true}]}',
+  '{"sectors_max":8,"min_sectors":4,"average":0.4,"paid_average":0.89,"per_free_try":0.53,"tries_per_play":0.25,"endless":false,"stock":37,"playable":true,"prizes":[{"id":1,"videos":1,"tries":0,"discount":0,"weight":30,"paid_weight":20,"active":true,"title":"Приз дня"},{"id":2,"videos":0,"tries":1,"discount":0,"weight":25,"paid_weight":0,"active":true},{"id":3,"videos":0,"tries":0,"discount":10,"weight":20,"paid_weight":15,"active":true},{"id":4,"videos":2,"tries":0,"discount":0,"weight":5,"paid_weight":10,"active":false},{"id":5,"videos":0,"tries":0,"discount":0,"weight":20,"paid_weight":0,"active":true}]}',
 ) as Pool;
 const ROOM = JSON.parse(
   '{"sectors":[{"stars":0,"weight":40},{"stars":5,"weight":30},{"stars":10,"weight":20},{"stars":50,"weight":8},{"stars":200,"weight":2}],"spin_price":25,"packs":[50,100,250,500],"limits":{"stars_max":10000,"weight_max":1000,"price_max":1000,"pack_max":5000,"packs_max":6,"sectors_min":3,"sectors_max":8}}',
 ) as RoomState;
+
+const REST = JSON.parse(
+  '{"games":[{"id":1,"kind":"wheel","enabled":true,"week_plays":412,"week_videos":96}],"tries":{"price_stars":25,"price_cents":50},"reminder_enabled":true,"reminder_hour":18,"streak_enabled":false,"limits":{"week_video_cap":3,"day_bonus_cap":5,"week_video_budget":200},"scenarios":[{"id":1,"title":"Первый день","enabled":true,"locked":true,"steps":["try1","try3","empty","video"],"started":184,"finished":121},{"id":2,"title":"Короткий","enabled":false,"locked":false,"steps":["try1","video"],"started":0,"finished":0}]}',
+) as Omit<EditorState, "pool">;
 
 const refuse = (message: string): never => {
   throw new ApiError(message, "notice", 400); // not-look: HTTP status
@@ -27,6 +33,36 @@ function keep(next: Pool): { pool: Pool } {
   return { pool: copy(POOL) };
 }
 
+function scenarios(method: Method, path: string, b: Partial<Scenario>): { scenarios: Scenario[] } {
+  const all = REST.scenarios;
+  const id = Number(path.split("/")[4]);
+  const at = all.findIndex((s) => s.id === id);
+  const fresh = (title: string, steps: Scenario["steps"]): Scenario => ({ id: Math.max(0, ...all.map((s) => s.id)) + 1, title, enabled: false, locked: false, steps: [...steps], started: 0, finished: 0 });
+  if (method === "PATCH" && b.steps && noTriesAt(b.steps)) refuse("Не останется попыток");
+  if (method === "PATCH") Object.assign(all[at], b);
+  else if (method === "DELETE") all.splice(at, 1);
+  else if (path.endsWith("/copy")) all.push(fresh(`${all[at].title} (копия)`, all[at].steps));
+  else all.push(fresh(b.title ?? "", b.steps ?? []));
+  return { scenarios: copy(all) };
+}
+function samples(method: Method, path: string, b: Record<string, unknown>): unknown {
+  if (path.endsWith("/wait")) return { ok: true };
+  const all = [...samplesPage().samples];
+  const at = all.findIndex((s) => s.id === Number(path.split("/")[4]));
+  if (method === "DELETE") all.splice(at, 1);
+  else if (method === "PATCH") all[at] = { ...all[at], ...b };
+  else all.splice(at + (b.direction === "up" ? -1 : 1), 0, ...all.splice(at, 1));
+  return { samples: all };
+}
+function settings(b: Record<string, number | boolean>): unknown {
+  for (const [k, v] of Object.entries(b)) {
+    if (k in REST.limits) REST.limits[k as Limit] = v as number;
+    else if (k === "price_cents") REST.tries.price_cents = v as number;
+    else Object.assign(REST, { [k]: v });
+  }
+  return copy(REST);
+}
+
 export async function demoCall<T>(method: Method, path: string, body?: unknown): Promise<T> {
   await new Promise((go) => setTimeout(go, editorLook.demoMs));
   if (failures > 0 && method === "GET") {
@@ -36,7 +72,11 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   if (dev("lock") !== null) throw new ApiError("forbidden", "forbidden", 403); // not-look: HTTP status
   const b = (body ?? {}) as Record<string, number>;
   if (method === "GET" && path.endsWith("/room")) return copy(ROOM) as T;
-  if (method === "GET" && path.endsWith("/editor")) return { pool: copy(POOL) } as T;
+  if (method === "GET" && path.endsWith("/editor")) return { pool: copy(POOL), ...copy(REST) } as T;
+  if (path.includes("/scenarios")) return scenarios(method, path, body as Partial<Scenario>) as T;
+  if (path.includes("/samples")) return samples(method, path, (body ?? {}) as Record<string, unknown>) as T;
+  if (path.endsWith("/settings")) return settings(b) as T;
+  if (path.includes("/games/")) return { game: copy(Object.assign(REST.games[0], b)) } as T;
   if (method === "PUT" && path.endsWith("/room")) {
     if (new Set(ROOM.packs).size !== ROOM.packs.length) refuse("Пакеты повторяются");
     const next = body as RoomState;

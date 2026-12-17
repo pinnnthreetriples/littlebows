@@ -34,22 +34,22 @@ action listed in `SYS_LABELS`. Back/cancel buttons default to style `danger` and
 icon `5249324237650414347` (`back()` in seed_data). `tests/architecture/test_editable_screens.py`
 enforces this for `handlers/user`; its allowlist of older hardcoded screens only shrinks.
 
-## Mini App look
+## The Mini App
 
-The Mini App is built from the components in `src/shop_bot/webapp/DESIGN.md` (styles in
-`static/css/components.css`). Use them; do not restyle a control in place. A list to pick from is
-`mountSelect()` (`static/js/select.js`), never a native `<select>`. A new component is added to
-the CSS and to that file. `tests/architecture/test_miniapp_design.py` checks it.
-
-## The new games Mini App
-
-The PixiJS game's source is `prototypes/minigames-next/` (its own `docs/HANDOFF.md`); the bot serves
-its build from `src/shop_bot/webapp/next/` at `/next/` (`webapp/next_game.py`). The server has no
-Node, so the build is committed: after any change of the game run, in that folder,
+The only Mini App is the PixiJS game: source `prototypes/minigames-next/` (its own `docs/HANDOFF.md`),
+its build in `src/shop_bot/webapp/next/`, served at `/next/` (`webapp/next_game.py`; `/` and
+`/index.html`, the address of the one before it, lead there too). The server has no Node, so the
+build is committed: after any change of the game run, in that folder,
 `npm ci && node tools/build-assets.mjs && npm run build:bot` and replace `src/shop_bot/webapp/next/`
 with `dist-bot/`. The `game` CI job fails when the two differ. The source is not deployed
-(`.gitattributes`: `export-ignore`). Players get the new game only after the owner's switch
-«🆕 Новая игра для всех» in «🍀 Зона удачи» (`services/games/new_game.py`).
+(`.gitattributes`: `export-ignore`).
+
+Look values live only in its `src/design/` (`tests/unit/design-guard.test.ts`). «🎞 Пробники» are the
+page `/next/?p=samples`. The owner's editor and everything that names hidden settings go into
+`src/screens/owner.ts`: the build puts it into `next/owner/`, and the server gives it only to an
+admin (`webapp/owner_js.py`); its texts are in `src/i18n/owner/`. Players get the game only after
+the owner's switch «🎡 Игра для всех» in «🍀 Зона удачи» (`services/games/new_game.py`); until then
+the bot answers with the screen `game_soon`.
 
 ## Before you push
 

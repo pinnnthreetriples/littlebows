@@ -10,9 +10,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.new_game import SWITCH
 from shop_bot.webapp import samples_api, signed
 from tests.handlers.harness import TEST_TOKEN
-from tests.webapp.conftest import ADMIN, PLAYER, auth
+from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.samples_helpers import VIDEO_BYTES, add_sample
 
 
@@ -50,6 +51,25 @@ async def test_a_player_sees_the_visible_samples_in_order_and_an_admin_sees_all(
         ("first", True),
         ("second", True),
     ]
+
+
+async def test_the_page_learns_the_language_the_admin_and_whether_there_is_a_game_to_go_back_to(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The page opens without /api/state, also while the game is closed to the players."""
+    await open_game(sessionmaker)
+    async with sessionmaker() as session:
+        await Uow(session).settings.set(SWITCH, "0")
+        await session.commit()
+    player, admin = await _list(web), await _list(web, ADMIN)
+    assert [(b["lang"], b["admin"], b["game"]) for b in (player, admin)] == [
+        ("ru", False, False),
+        ("ru", True, True),
+    ]
+    async with sessionmaker() as session:
+        await Uow(session).settings.set(SWITCH, "1")
+        await session.commit()
+    assert (await _list(web))["game"] is True
 
 
 async def test_the_title_is_in_the_players_language_with_russian_as_the_fallback(

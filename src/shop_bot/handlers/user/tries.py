@@ -2,6 +2,7 @@
 (handlers/user/pay.py); and the switch of the «🍀 Бесплатная попытка снова доступна» reminder."""
 
 from shop_bot.handlers.context import Ctx, view
+from shop_bot.handlers.user.games import soon_screen
 from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
@@ -19,8 +20,12 @@ BUY = "tries_buy"
 
 @view("tries")
 async def tries_view(ctx: Ctx) -> Rendered:
-    """The packs, each a button with its price; the screen's own text says how tries work."""
+    """The packs, each a button with its price; the screen's own text says how tries work. None
+    are sold while the game they are spent in is closed."""
     await ctx.state.set_state(None)
+    url = ctx.config.webapp_url
+    if url and not await new_game.games_url(ctx.uow, url, ctx.is_admin):
+        return await soon_screen(ctx)
     current = await terms(ctx.uow)
     rows: Rows = [
         [
@@ -61,7 +66,7 @@ async def _switch(ctx: Ctx, wanted: bool) -> Rendered:
     if user is None:
         raise Notice(t("Этот раздел пока не настроен."))
     user.luck_reminder = wanted
-    url = await new_game.games_url(ctx.uow, ctx.config.webapp_url)
+    url = await new_game.games_url(ctx.uow, ctx.config.webapp_url, ctx.is_admin)
     screen = await reminder_screen(ctx.uow, url, ctx.edit_mode)
     screen.toast = t(REMINDER_ON if wanted else REMINDER_OFF)
     return screen

@@ -15,18 +15,19 @@ from shop_bot.db.models.samples import TEXT_MAX, TITLE_MAX, Sample
 from shop_bot.repos.uow import Uow
 from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import new_game
 from shop_bot.services.sample_texts import text_of, title_of
 
 # The address of one file of a sample (webapp/samples_api.py signs it for the asking user).
 FileUrl = Callable[[Sample, str], str]
-PAGE = "samples"  # the Mini App opens the samples' page at <webapp_url>?p=samples
+PAGE = "samples"  # the Mini App opens the samples' page at /next/?p=samples
 NOT_FOUND = "Пробник не найден, обновите страницу."
 EMPTY_TITLE = "Название не может быть пустым."
 
 
 def page_url(base: str, edit: int = 0) -> str:
     """The Mini App's address that opens the samples' page; `edit` opens that sample's editor."""
-    url = f"{base}{'&' if '?' in base else '?'}p={PAGE}"
+    url = f"{new_game.url(base)}?p={PAGE}"
     return f"{url}&edit={edit}" if edit else url
 
 

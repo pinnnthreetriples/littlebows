@@ -12,6 +12,8 @@ const css = `
 .dm-top{display:flex;align-items:center;gap:var(--sp-2);min-block-size:var(--tap)}
 .dm-top h1{flex:1;margin:0;text-align:center;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);
   color:var(--c-gold5);text-shadow:0 2px 0 var(--c-violet13);overflow-wrap:anywhere}
+.dm-rib{flex:1;block-size:${shellLook.pageHead.box.h * shellLook.pageHead.scale}px;margin-block:calc(var(--sp-3) * -1) calc(var(--sp-2) * -1)}
+.dm-top .dm-vh{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(${shellLook.css.hideClip});white-space:nowrap}
 .dm-slot{inline-size:var(--tap);block-size:var(--tap);flex:none}
 .dm-card{border-radius:var(--r-xl);padding:var(--sp-4);display:grid;gap:var(--sp-2);
   background:linear-gradient(rgb(var(--rgb-violet7) / ${shellLook.css.cardFillTop}),rgb(var(--rgb-violet14) / ${shellLook.css.cardFillBottom}));

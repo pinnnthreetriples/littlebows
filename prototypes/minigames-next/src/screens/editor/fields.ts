@@ -12,6 +12,7 @@ const ICONS = {
   up: "M6 15l6-6 6 6",
   down: "M6 9l6 6 6-6",
   rm: "M6 6l12 12M18 6L6 18",
+  edit: "M5 19l1-4L15 6l3 3-9 9z",
 } as const;
 export type IconKind = keyof typeof ICONS;
 
@@ -26,7 +27,7 @@ export function iconBtn(kind: IconKind, o: { gold?: boolean; label?: string } = 
 }
 
 /** The back button: an empty tap place; the game's one back arrow (ui/pixi/back.ts) is drawn under it on the canvas
- *  (editor/head.ts), so the editor goes back with the same arrow as every other screen. */
+ *  (ui/dom/pageHead.ts), so the editor goes back with the same arrow as every other screen. */
 export function backBtn(label: string): HTMLButtonElement {
   const b = el("button", "dm-back");
   b.type = "button";

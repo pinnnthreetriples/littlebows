@@ -1,8 +1,9 @@
 # Card fonts
 
-Static TTFs for the pictures `services/cards/draw.py` makes. They are cut from the Mini App's own
-web fonts (`webapp/static/fonts/*.woff2`): the latin and cyrillic subsets merged, the variable
-weight fixed.
+Static TTFs for the pictures `services/cards/draw.py` makes. They are cut from the web
+fonts of the Mini App before the game (removed from the repository; the same families are the
+game's `@fontsource-variable/manrope` and `@fontsource-variable/unbounded`): the latin and cyrillic
+subsets merged, the variable weight fixed.
 
 | File | From | Weight |
 |---|---|---|
@@ -16,13 +17,15 @@ bundled and modified; the fonts here keep their names and are not sold on their 
 
 ## Rebuilding
 
+Run `npm ci` in `prototypes/minigames-next` first: the sources are its font packages.
+
 ```python
 # uv run --no-project --with fonttools --with brotli python build.py
 from fontTools.merge import Merger
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-SRC = "src/shop_bot/webapp/static/fonts"
+SRC = "prototypes/minigames-next/node_modules/@fontsource-variable"
 OUT = "src/shop_bot/services/cards/fonts"
 for family, weight, name in [
     ("manrope", 600, "manrope-semibold"),
@@ -31,7 +34,7 @@ for family, weight, name in [
 ]:
     parts = []
     for subset in ("latin", "cyrillic"):
-        font = TTFont(f"{SRC}/{family}-{subset}.woff2")
+        font = TTFont(f"{SRC}/{family}/files/{family}-{subset}-wght-normal.woff2")
         font.flavor = None
         font = instantiateVariableFont(font, {"wght": weight})
         path = f"{OUT}/{name}-{subset}.tmp.ttf"

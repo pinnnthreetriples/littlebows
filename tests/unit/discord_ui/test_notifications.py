@@ -174,6 +174,7 @@ async def test_luck_reminder_goes_to_discord_and_blocks_on_closed_dms(
     await _add_users(sessionmaker, DC)
     async with sessionmaker() as session:
         uow = Uow(session)
+        await uow.settings.set("new_games_enabled", "1")  # the game is open to the players
         for n in range(2):
             link = VideoLink(url=f"https://discord.com/channels/1/2/{n + 1}")
             session.add(link)

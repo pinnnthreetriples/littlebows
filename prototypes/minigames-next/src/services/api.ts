@@ -1,9 +1,10 @@
-// The server link: same endpoints, header and rules as the old game (docs/old-api.md). Every call has a 10 s
+// The server link: the endpoints are in docs/old-api.md, the sign-in header in session.ts. Every call has a 10 s
 // timeout; a spin is re-sent with the same request_id on a network error (the server answers a repeat with the
 // original). Errors carry `.code` (no_tries, no_stars, no_keys, notice, unauthorized…) and `.status`.
 import { initData } from "../core/telegram";
 import { t } from "./i18n";
 import { retryable, withRetry } from "./retry";
+import { authorization, endSession, session } from "./session";
 
 export class ApiError extends Error {
   /** the message is the server's own words (not a stand-in for a missing one) */
@@ -20,11 +21,11 @@ if (params.has("demo") && import.meta.env.MODE !== "bot") sessionStorage.setItem
 /** The bot's own build (`npm run build:bot`, mode "bot") has no demo at all: it always talks to the server. */
 const NO_DEMO = import.meta.env.MODE === "bot";
 /** Demo: no server at all. Asked with ?demo, or a local page without Telegram data. */
-export const DEMO = !NO_DEMO && (params.has("demo") || (!initData() && (LOCAL || sessionStorage.getItem("lbDemo") === "1")));
+export const DEMO = !NO_DEMO && (params.has("demo") || (!initData() && !session() && (LOCAL || sessionStorage.getItem("lbDemo") === "1")));
 /** Developer switches, only in demo (?to=3 lands on sector 3, ?show=2 opens its window, ?n=12 sectors…). */
 export const dev = (name: string): string | null => (DEMO ? params.get(name) : null);
 
-/** Where the API lives: the old game's address on the same site. */
+/** Where the API lives: the same site. */
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/";
 
 /** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401). The owner's
@@ -39,7 +40,7 @@ export async function call<T>(path: string, body?: unknown, method?: string): Pr
   try {
     const r = await fetch(BASE.replace(/\/$/, "") + path, {
       method: method ?? (body === undefined ? "GET" : "POST"),
-      headers: { Authorization: `tma ${initData()}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { Authorization: authorization(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctl.signal,
     });
@@ -49,6 +50,7 @@ export async function call<T>(path: string, body?: unknown, method?: string): Pr
       const said = typeof data?.message === "string" && data.message ? data.message : "";
       const e = new ApiError(said || "network", data?.error ?? (said ? undefined : "network"), r.status);
       e.said = !!said;
+      if (r.status === 401) endSession();
       if (!path.startsWith("/api/admin/") && (r.status === 404 || r.status === 401)) onFatal?.(r.status === 404 ? "off" : "auth");
       throw e;
     }
