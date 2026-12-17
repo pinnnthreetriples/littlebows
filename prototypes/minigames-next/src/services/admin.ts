@@ -1,6 +1,7 @@
 // The owner's calls (/api/admin/*): the same sign-in header, timeout and errors as api.ts `call`, which already knows every method.
 // Here: the paths, the rules of a prize and what to tell the owner about a failed call. In the demo a transport can stand in for the server.
 import { ApiError, call } from "./api";
+import type { Scenario } from "./scenarios";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type Transport = <T>(method: Method, path: string, body?: unknown) => Promise<T>;
@@ -8,6 +9,10 @@ export type Transport = <T>(method: Method, path: string, body?: unknown) => Pro
 export const ROOM_PATH = "/api/admin/room";
 export const EDITOR_PATH = "/api/admin/editor";
 export const PRIZES_PATH = "/api/admin/prizes";
+export const GAMES_PATH = "/api/admin/games";
+export const SETTINGS_PATH = "/api/admin/settings";
+export const SCENARIOS_PATH = "/api/admin/scenarios";
+export const SAMPLES_PATH = "/api/admin/samples";
 
 let transport: Transport | null = null;
 /** Demo only: answers instead of the server. */
@@ -36,6 +41,7 @@ export const PRIZE_KINDS: Record<PrizeKind, { def: number; max: number }> = {
 };
 export const WEIGHT = { min: 1, max: 100 };
 export const PAID_WEIGHT = { min: 0, max: 100 };
+export const PRIZE_TITLE_MAX = 40;
 /** What «+ ПРИЗ» creates. */
 export const NEW_PRIZE = { videos: 1, weight: 10 };
 /** What «+ СЕКТОР» creates. */
@@ -48,13 +54,47 @@ export interface Prize {
   discount: number;
   weight: number;
   paid_weight: number;
+  /** false: the archive has too few videos to pay it out, so the players' wheel hides it */
   active: boolean;
-  title?: string;
+  title?: string | null;
 }
 export interface Pool {
   prizes: Prize[];
   sectors_max: number;
   min_sectors: number;
+  /** videos one try gives on average: a free one, a bought one, a free one with the tries it wins (null: `endless`) */
+  average: number;
+  paid_average: number;
+  per_free_try: number | null;
+  tries_per_play: number;
+  endless: boolean;
+  /** videos in the archive, and whether they are enough for the players to see the wheel */
+  stock: number;
+  playable: boolean;
+}
+export interface GameInfo {
+  id: number;
+  kind: string;
+  enabled: boolean;
+  week_plays: number;
+  week_videos: number;
+}
+export const LIMITS = ["week_video_cap", "day_bonus_cap", "week_video_budget"] as const;
+export type Limit = (typeof LIMITS)[number];
+export interface Settings {
+  tries: { price_stars: number; price_cents: number };
+  reminder_enabled: boolean;
+  reminder_hour: number;
+  streak_enabled: boolean;
+  limits: Record<Limit, number>;
+}
+export const CAP_MAX = 10_000;
+export const CENTS_MAX = 10_000_000;
+export const HOUR_MAX = 23;
+export interface EditorState extends Settings {
+  pool: Pool;
+  games: GameInfo[];
+  scenarios: Scenario[];
 }
 export interface RoomLimits {
   stars_max: number;

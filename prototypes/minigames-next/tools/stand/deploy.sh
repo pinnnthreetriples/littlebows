@@ -8,9 +8,9 @@
 # Steps here: the committed build (src/shop_bot/webapp/next) must be the build of the source (npm run build:bot,
 # as CI checks), then the commit's tree is pushed to the stand's own git copy (only new files travel).
 # Steps on the server: a backup of the stand's database, the release copied into the stand's app folder (its .env
-# and data/ stay), uv sync, the owner's switch «🆕 Новая игра для всех» on, a restart of littlebows-test, a check
-# that /next/ and /api/ answer, the test bot's menu button → /next/. The old Mini App stays at / (the dice and
-# minesweeper tiles of the new game open it).
+# and data/ stay), uv sync, the owner's switch «🎡 Игра для всех» on, a restart of littlebows-test, a check
+# that /next/ and /api/ answer, the test bot's menu button → /next/. The old address / leads there
+# too.
 #
 # Needs on the machine (never in git): SSH key access to root@144.31.102.56 (SHOPBOT_KEY=/path/to/key).
 # The stand must already exist (created by scripts/deploy_test.sh of origin/feature/test-stand, with its .env).
@@ -86,7 +86,7 @@ rsync -a --delete --exclude=/.env --exclude=/data/ --exclude=/.venv/ --exclude=/
 chown -R littlebows:littlebows "$app"
 (cd "$app" && runuser -u littlebows -- env HOME=$root /usr/local/bin/uv sync --frozen --no-dev --inexact -q)
 
-# the owner's switch «🆕 Новая игра для всех»: on for the stand (the bot reads it from its settings table)
+# the owner's switch «🎡 Игра для всех»: on for the stand (the bot reads it from its settings table)
 "$app/.venv/bin/python" - "$app/data/bot.db" <<'PY'
 import sqlite3, sys
 from contextlib import closing

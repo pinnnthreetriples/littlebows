@@ -21,7 +21,7 @@ export interface TgOptions {
   firstName?: string | null;
 }
 
-/** The query and hash the page is opened with: every move to /next/ or the old app must keep both. */
+/** The query and hash the page is opened with: every move to /next/ must keep both. */
 export const QUERY = "?tgWebAppStartParam=bottest";
 export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
 export const INVOICE_URL = "https://t.me/$bottest-invoice";
@@ -105,6 +105,15 @@ export async function installTelegram(page: Page, opts: TgOptions = {}): Promise
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 }
 
+/** A plain browser: no Telegram around the page (the web version, the login link). */
+export async function installBrowser(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.assign(globalThis, { __lbProbe: true, __tgCalls: [], __toasts: [] });
+    localStorage.setItem("lbIntro.done", "1");
+  });
+  await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+}
+
 // ---- the server's answers ----
 const sector = (index: number, videos: number, rarity: number, chance: number) => ({
   index, videos, tries: 0, discount: 0, name: `${videos} видео`, price_cents: videos * 100, chance, rarity, prize_ids: [index + 1],
@@ -139,7 +148,6 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     admin: over.admin ?? false,
     lang: "ru",
     ...(over.name === undefined ? {} : { name: over.name }),
-    ui: {},
   };
 }
 

@@ -49,7 +49,7 @@ function safe<T>(f: () => T): T | undefined {
 }
 const at = (v: string) => !!safe(() => tg?.isVersionAtLeast?.(v));
 
-/** Telegram's signed sign-in string ("" outside Telegram). Kept for the tab, like the old game did. */
+/** Telegram's signed sign-in string ("" outside Telegram). Kept for the tab. */
 export function initData(): string {
   const fromTg = tg?.initData || new URLSearchParams(location.hash.slice(1)).get("tgWebAppData") || "";
   try {
@@ -60,7 +60,19 @@ export function initData(): string {
   }
 }
 
-export const inTelegram = (): boolean => !!initData();
+/** A login link opened the page in a tab that remembers Telegram's sign-in: the link wins (services/session.ts). */
+export function forgetInitData(): void {
+  try {
+    sessionStorage.removeItem("lbTma");
+  } catch {
+    /* storage off */
+  }
+}
+
+/** A Telegram client is around the page (false: a browser). */
+export const inClient = (): boolean => !!tg?.initData;
+/** Closes the Mini App: the player is back in the chat. Nothing happens in a browser. */
+export const closeApp = (): void => void safe(() => tg?.close?.());
 export const userLanguage = (): string | undefined => tg?.initDataUnsafe?.user?.language_code;
 type TgUser = NonNullable<NonNullable<WebApp["initDataUnsafe"]>["user"]>;
 /** The player as Telegram signed him in: its parsed copy, else the `user` of the sign-in string itself (a page that
@@ -147,7 +159,7 @@ export function openInvoice(url: string): Promise<string> {
 }
 
 /** Opens a link in Telegram (an invoice of the stars bot, a CryptoBot check: t.me links); a browser tab when Telegram
- * cannot (old app's openLink). */
+ * cannot. */
 export function openLink(url: string): void {
   try {
     if (tg?.openTelegramLink) return tg.openTelegramLink(url);

@@ -2,12 +2,12 @@
 // "HTTP 404 … the owner's switch is off", "Start check of the switch", "HTTP 401 or initData auth_date older than 24 h",
 // "setHeaderColor on a client < 6.9").
 import { test, expect } from "@playwright/test";
-import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
+import { UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
 
 const NET_CHECK = /Проверь интернет/;
 // the screens' texts (the contract's "Deviations", item 2)
 const EMPTY = "Сейчас нечего выиграть";
-const OFF = "Игра сейчас недоступна";
+const OFF = "Игра скоро откроется";
 const AUTH = "Открой игру из бота";
 
 test("normal start: Telegram's loader gives way to the loading screen, only our server asked, no errors, nothing refused by the CSP", async ({ page }) => {
@@ -74,19 +74,18 @@ for (const wheel of ["none", "empty"] as const) {
   });
 }
 
-test("404 from /api/wallet/history at start (the owner's switch is off): off to the old app, query and hash kept", async ({ page }) => {
+test("404 from /api/wallet/history at start (the owner's switch is off): «the game opens soon», nowhere else to go, no retry", async ({ page }) => {
   const w = watch(page);
   await installTelegram(page);
   await mockServer(page);
   await page.route("**/api/wallet/history**", (r) => r.fulfill({ status: 404, contentType: "text/plain", body: "404: Not Found" }));
   await openGame(page);
-  // «game unavailable» for a moment (~1.8 s), then the old app
   await expect(downShown(page)).toContainText(OFF, { timeout: 15_000 });
-  await page.waitForURL((u) => u.pathname === "/", { timeout: 15_000 });
-  await expect(page).toHaveTitle("OLD APP");
-  const u = new URL(page.url());
-  expect([u.search, u.hash]).toEqual([QUERY, HASH]);
-  expect(w.count("/api/wallet/history")).toBeGreaterThanOrEqual(1);
+  await expect(downShown(page).locator("button:visible")).toHaveCount(0);
+  const before = page.url(), asked = w.count("/api/state");
+  // measures that nothing happens: a fixed wait on purpose
+  await page.waitForTimeout(7_000);
+  expect([page.url(), w.count("/api/state")]).toEqual([before, asked]);
 });
 
 test("401 from the server: «reopen from the bot» screen, no retry loop", async ({ page }) => {

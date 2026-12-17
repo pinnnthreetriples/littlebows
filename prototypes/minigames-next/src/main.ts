@@ -17,8 +17,12 @@ import { register, root } from "./core/nav";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, setFatalHandler } from "./services/api";
 import { initDataStale } from "./services/retry";
-import { load, serverLang } from "./services/game";
-import { bootDone, bootStep, fatal, lostPiece, untilUp } from "./ui/dom/down";
+import { isOwner, load, serverLang } from "./services/game";
+import { openEditor } from "./services/owner";
+import { isSamplesPage, loadSamples, samplesPage } from "./services/samples";
+import { reloadNow } from "./services/reload";
+import { session } from "./services/session";
+import { bootDone, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { profileScene } from "./screens/profile";
@@ -39,9 +43,11 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   await setLang(pickLang(params.get("lang") ?? userLanguage()));
   // Telegram's sign-in older than the server takes (24 h, e.g. a tab kept open): only the bot can give a new one
-  if (!DEMO && initDataStale(initData(), Date.now())) return fatal("auth");
+  if (!DEMO && !session() && initDataStale(initData(), Date.now())) return fatal("auth");
+  // the previews are a page of their own: it needs neither the game's state nor the game to be open
+  const samples = isSamplesPage() ? import("./screens/samples") : null;
   // the server is asked at once, while the pictures and fonts load
-  const loaded = untilUp(load);
+  const loaded = untilUp(samples ? loadSamples : load);
   bootStep("gl");
   initViewport();
   setRtl(isRtl());
@@ -53,24 +59,40 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
   await initAssets();
   // the loading screen's light follows the pictures as they come
-  const got: Record<string, number> = { core: 0, wheel: 0, home: 0 };
+  const bundles = samples ? ["core", "home"] : ["core", "wheel", "home"];
+  const got: Record<string, number> = Object.fromEntries(bundles.map((b) => [b, 0]));
   const take = (b: string, owner: string) => acquire(b, owner, (p) => {
     got[b] = p;
     bootStep("pics", Object.values(got).reduce((a, x) => a + x, 0) / Object.keys(got).length);
   });
-  await Promise.all([take("core", "app"), take("wheel", "app"), take("home", "home"), loaded]);
+  const pictures = Promise.all(bundles.map((b) => take(b, b === "home" ? "home" : "app")));
+  // an empty wheel stops the start, but not the owner: the editor opens over it, and the game then starts again
+  setEditorDoor({
+    may: isOwner,
+    open: async () => {
+      await pictures;
+      await openEditor();
+      reloadNow();
+    },
+  });
+  await Promise.all([pictures, loaded]);
   bootStep("home");
   // the player's language in the bot wins over Telegram's (an explicit ?lang still wins over both)
-  const theirs = serverLang();
+  const theirs = samples ? samplesPage().lang : serverLang();
   if (theirs && !params.has("lang") && pickLang(theirs) !== currentLang()) {
     await setLang(pickLang(theirs));
     setRtl(isRtl());
     if (isRtl()) await loadFonts();
   }
-  register(homeScene());
-  register(profileScene());
-  register(roomScene());
-  await root("home");
+  if (samples) {
+    register((await samples).samplesScene());
+    await root("samples");
+  } else {
+    register(homeScene());
+    register(profileScene());
+    register(roomScene());
+    await root("home");
+  }
   startAdaptive(q);
   // from here a missing bundle or a lost drawing context starts the page over (once in 30 s)
   onBundleLost(lostPiece);
@@ -79,7 +101,7 @@ async function main(): Promise<void> {
   if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) installProbe();
   document.documentElement.classList.add("ready");
   // the loading screen (it took over from Telegram's one as the page opened) fades onto the same scene
-  bootDone(foyerAt());
+  bootDone(samples ? undefined : foyerAt());
   tgReady();
   performance.mark("lb-ready");
 }
