@@ -70,11 +70,14 @@ export const turboLook = {
      *  `from`° of red, fading out over `soft`°) is turned by `turn`° to sapphire-amethyst, a little darker; their gold
      *  stays gold */
     repaint: { from: 20, soft: 14, turn: 262, saturate: 0.92, brightness: 0.82 },
+    /** the button's long glass: no gold in it, so every hue turns (its pink top would stay pink) */
+    pane: { from: 180, soft: 0, turn: 262, saturate: 0.92, brightness: 0.82 },
     /** the gold glitter of the charge turned whole to turquoise (every hue, by `turn`°) */
-    glitter: { from: 180, soft: 0, turn: 168, saturate: 0.95, brightness: 0.8 },
+    glitter: { from: 180, soft: 0, turn: 186, saturate: 0.95, brightness: 0.8 },
     /** the button: turquoise charge under sapphire glass (the charge keeps its repainted colours: `fill` white), the
-     *  empty glass night-dark, the glow under it by stage; the medallion's red disc is repainted too */
-    button: { kind: "turboNight", fill: "white", empty: "night4", front: "cyan1", glow: ["teal1", "lilac1", "night1"] as const },
+     *  empty glass night-dark, the glow under it by stage; the reactor's disc and the rubies are repainted too, the arcs are
+     *  `arc`, the rubies' light `ruby` */
+    button: { role: "nightBtn", fill: "white", empty: "night4", front: "cyan1", glow: ["teal1", "lilac1", "night1"] as const, arc: "cyan1", ruby: "night1" },
     /** the taps' orbs by stage, the screen's edges (in the turbo, by stage) */
     orb: ["teal1", "lilac1", "night1"] as const,
     edgeColors: ["night1", "teal1", "lilac1", "blue5"] as const, edgeStage: ["teal1", "lilac1", "night1"] as const,
@@ -82,27 +85,68 @@ export const turboLook = {
     fireworks: ["night1", "teal1", "lilac1", "cyan2", "gold4"] as const,
     ribbons: ["night1", "teal1", "lilac1", "cyan2", "blue5", "gold4"] as const,
   },
-  /** THE TURBO BUTTON (carnival salute, the owner's pick 2026-12-14): the gold lamp frame, red lacquer glass, a glitter
-   *  charge under the glass with a bright front, a gloss, a gold medallion with the lightning bolt on the left end, a
-   *  star on the right end, a glow under it all. Sizes are shares of the button's width / height unless said. */
+  /** THE TURBO BUTTON (owner 2026-12-17: «сделай её качественной и детализированной»): its own gold frame with a round
+   *  reactor as the left end (nothing sticks out of the button's outline), 22 bulbs that run and fill up with the charge,
+   *  ten rubies round the reactor, a ruby star on the right end, a crimson glass. The layers are cut by tools/make-turbo.py,
+   *  which prints the places below: x and y from the button's middle as shares of its width and height. */
   button: {
-    /** the red lacquer glass (the lamp button's `turbo` kind) */
+    /** the button's proportions (the frame picture) */
+    ratio: { w: 1508, h: 497 },
+    frame: "tb_frame",
+    /** the soft shadow under the frame */
+    shadow: { color: "ink6", alpha: 0.55, blur: 6, dy: 4, pad: 12 },
+    /** «УДАЧИ!»: the whole button a little darker, its lamps low */
+    off: { tint: "dim7", lamp: 0.1 },
+    /** the long glass: its picture's box (it goes a little under the frame) */
     glass: "tb_glass",
-    /** the charge picture is shown from its left edge up to the energy (cropped, not squeezed); it fills the glass end
-     *  to end (`inset` of the glass's width in from each end, `h` of its height). While charging the empty glass goes
-     *  dark (`empty`) so the bright charge reads at a glance. */
-    fill: { art: "tb_glitter", inset: 0.035, h: 0.8, alphaRest: 1, color: "gold5", empty: "red10", frontW: 0.11, frontH: 1.5, frontAlpha: 0.85, frontPulse: 0.25, frontSpeed: 18, tint: "gold3" },
-    /** the gloss over the top of the glass: its width and height as shares of the glass, its top as a share of the glass height */
-    gloss: { art: "tb_gloss", w: 0.9, h: 0.34, top: 0.06, alpha: 0.85 },
-    /** the medallion in the glass's left end, inside the gold frame (owner 2026-12-17: it stuck out past the button's left
-     *  side): its size as a share of the glass's height, its middle moved off the middle of the round end (same shares) */
-    medal: { art: "tb_medal", x: 0.09, y: 0, size: 0.92, bolt: "tb_bolt", boltK: 0.7, glowK: 1.7, glowAlpha: 0.55,
-      /** at the first tap it pops away (shrinks, turns) and the word slides to the middle; it is back for the next spin */
-      out: { duration: 0.24, ease: "back.in(2.2)" }, back: { duration: 0.3, ease: "back.out(2)" }, turn: -0.8 },
-    /** the word fits this share of the width; at rest it stands in the middle of the glass right of the medallion */
-    word: { fit: 0.56 },
+    shine: "tb_shine",
+    pane: { x: -0.2003, y: -0.3068, w: 0.6433, h: 0.5895 },
+    /** the part of the glass that fills up, its edge under the frame (a mask's edge is not smooth); it begins under the reactor's edge (`from`: where the player sees it begin) */
+    well: { x: -0.245, y: -0.2968, w: 0.684, h: 0.5674, from: 0.101 },
+    /** the charge picture is shown from its left edge up to the energy (cropped, not squeezed). While charging the empty
+     *  glass goes darker (`empty`, by `emptyK`) so the bright charge reads at a glance. */
+    fill: { art: "tb_glitter", color: "gold5", empty: "red10", emptyK: 0.62, darken: { duration: 0.3, ease: ease.out }, frontArt: "tb_front", frontW: 0.14, frontH: 1.12, frontAlpha: 1, frontPulse: 0.25, frontSpeed: 18, tint: "gold3" },
+    /** a band of light passes over the glass: every `period` s, in `span` of it, its width (share of the button's), tilt */
+    sheen: { period: 2.8, span: 0.34, w: 0.16, h: 2.4, tilt: 0.42, alpha: 0.5 },
+    /** the reactor: the disc's middle and size (share of the width), the bolt's height and its glow as shares of the disc */
+    core: { x: -0.3379, y: -0.0241, size: 0.2206, art: "tb_disc", bolt: "tb_bolt", boltK: 0.8, glowK: 1.5, glowAlpha: 0.75,
+      /** the bolt rocks a little (rad, seconds) */
+      rock: 0.045, rockPeriod: 2.3 },
+    /** the word on the glass: its middle, the share of the width it fits */
+    word: { x: 0.128, y: -0.012, fit: 0.56,
+      /** a soft dark patch behind it, so the gold letters read on the gold charge: size (shares of the glass), alpha when full */
+      back: { color: "red11", night: "night5", w: 1.02, h: 1.25, alpha: 0.85 } },
+    /** THE BULBS, clockwise from the reactor along the top. Each shows its lit picture (size: share of the width) over the
+     *  switched-off one of the frame, and a halo. `run`: lights that run round all the time (how many, seconds a round,
+     *  the tail as a share of the gap between them, the dimmest). `lit`: a bulb the charge has reached, from the reactor to
+     *  the star on both rails at once; its glimmer. `last`: at the last stage every other bulb in turn (times a second). */
+    bulbs: {
+      art: "tb_bulb", size: 0.0351, halo: 0.092, haloAlpha: 0.5, haloTint: "gold3",
+      run: { n: 3, period: 2.2, tail: 0.75, low: 0.06, charging: 0.7 },
+      lit: { base: 0.86, amp: 0.14, speed: 9 },
+      last: { hz: 3.4, low: 0.3 },
+      at: [[-0.1403, -0.3934], [-0.0759, -0.3934], [-0.0119, -0.3934], [0.0524, -0.3934], [0.116, -0.3934], [0.18, -0.3934],
+        [0.244, -0.3934], [0.3077, -0.3934], [0.3704, -0.3934], [0.4287, -0.3149], [0.4619, -0.164], [0.4595, 0.16],
+        [0.4281, 0.2867], [0.3704, 0.3612], [0.3077, 0.3612], [0.244, 0.3612], [0.18, 0.3612], [0.116, 0.3612],
+        [0.0524, 0.3612], [-0.0119, 0.3612], [-0.0759, 0.3612], [-0.1406, 0.3612]] as const,
+    },
+    /** THE RUBIES round the reactor: a light goes round them (seconds a round, faster by stage; the tail's sharpness) */
+    rubies: {
+      art: "tb_ruby", size: 0.0272, halo: 0.07, haloAlpha: 0.75, tint: "crimson1", periods: [1.8, 1.1, 0.6] as const, sharp: 5, low: 0.04,
+      at: [[-0.3389, -0.4266], [-0.2546, -0.33], [-0.2109, -0.1429], [-0.2109, 0.1066], [-0.2546, 0.2918], [-0.3389, 0.3863],
+        [-0.4237, 0.2928], [-0.4668, 0.1066], [-0.4662, -0.1429], [-0.4234, -0.33]] as const,
+    },
+    /** the ruby of the star on the right end: it glows up and down, a four-ray glint opens on it */
+    gem: { art: "tb_gem", x: 0.4612, y: 0.008, size: 0.0617, alpha: 0.55, period: 1.5, glint: { period: 2.8, at: 0.55, span: 0.2, size: 0.13, turn: 0.7, tint: "gold1" } },
+    /** ELECTRIC ARCS (additive). In the reactor: from the bolt to the ring, a new one every `gap` s or so for `life` s.
+     *  In the charge: from the reactor to its front, the more the higher the stage; `min`: no arc in a shorter charge. */
+    arcs: {
+      art: ["tb_arc1", "tb_arc2", "tb_arc3"] as const, tint: "gold1",
+      core: { n: 2, len: 0.62, h: 0.42, gap: [[0.25, 0.9], [0.12, 0.45], [0.04, 0.16]] as const, life: [0.09, 0.2] as const, alpha: 1 },
+      charge: { n: 3, h: 1.05, gap: [[0.5, 1.2], [0.2, 0.6], [0.05, 0.22]] as const, life: [0.06, 0.13] as const, alpha: 0.9, min: 0.14 },
+    },
     /** the glow under the button: size (shares of w, h), alpha at rest and per unit of energy, its pulse */
-    glow: { w: 1.45, h: 2.3, alpha: 0.16, gain: 0.6, pulse: 0.08, colors: ["crimson1", "orange5", "gold5"] as const },
+    glow: { w: 1.4, h: 2.1, alpha: 0.2, gain: 0.6, pulse: 0.1, colors: ["crimson1", "orange5", "gold5"] as const },
     /** life at rest (seconds per cycle): breathing, the glow's pulse, the bolt's pulse; per stage the pulse gets faster */
     breathe: { amp: 0.018, period: 1.8 },
     pulse: { periods: [1.2, 0.75, 0.38] as const, boltAmp: 0.09 },
@@ -114,8 +158,8 @@ export const turboLook = {
       over: { k: 1.045, duration: 0.065, ease: ease.out },
       back: { duration: 0.09, ease: "sine.out" },
       bolt: { k: 1.16, duration: 0.07, ease: "back.out(1.8)", back: 0.18 },
-      /** the glass lights up inside for a moment */
-      flash: { alpha: 0.14, duration: 0.045, out: 0.16 },
+      /** the glass lights up inside for a moment, every bulb and ruby with it (`lamps`) */
+      lamps: 1, flash: { alpha: 0.3, duration: 0.045, out: 0.16 },
     },
     /** the last tap before the turbo: the button swells, the bolt shrinks white-hot */
     almost: { at: 17 / 18, k: 1.055, boltK: 0.88, duration: time.short4 },
@@ -126,7 +170,7 @@ export const turboLook = {
      *  come back till the next spin. The squash and the swell last `spinLook.fire.hitAt` s together: the blast is the hit. */
     burst: {
       squash: { sx: 1.08, sy: 0.8, y: 5, duration: 0.1, ease: ease.inStrong },
-      swell: { sx: 1.34, sy: 1.2, y: -2, duration: 0.05, ease: ease.out, flash: 1 },
+      swell: { sx: 1.13, sy: 1.22, y: -2, duration: 0.05, ease: ease.out, flash: 1 },
     },
     /** the last stage before the turbo: the button beats like a heart (lub-dub; centres and width as shares of the period) */
     heart: { period: 0.62, amp: 0.045, lub: 0.08, dub: 0.3, width: 0.07, dubK: 0.6 },
@@ -211,7 +255,7 @@ export const turboLook = {
     blast: {
       flash: { w: 1.7, h: 300, from: 0.35, alpha: 0.9, duration: 0.3, ease: "expo.out", tint: "gold3" },
       rings: [[5.6, 4.2], [3.8, 3.2]] as const, ringLag: 0.05,
-      shards: { n: 22, v: [340, 900], lift: 260, g: 1100, drag: 1.1, size: [36, 68], life: [0.7, 1.15], spin: 14 },
+      shards: { art: "tb_shard", n: 22, v: [340, 900], lift: 260, g: 1100, drag: 1.1, size: [20, 46], life: [0.7, 1.15], spin: 14 },
       stars: { n: 16, v: [260, 760], lift: 240, g: 520, drag: 1.5, size: [26, 50], life: [0.6, 1.05], spin: 6, tint: "gold5" },
       glints: { n: 16, v: [180, 600], lift: 140, g: 160, drag: 2.1, size: [28, 54], life: [0.45, 0.9], spin: 3, tint: "cream1" },
       pool: 54,

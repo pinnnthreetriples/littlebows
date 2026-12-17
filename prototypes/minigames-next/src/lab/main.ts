@@ -165,7 +165,7 @@ async function main(): Promise<void> {
   y = row(board, y, "Кнопки по размерам: " + Object.keys(cta).join(" · "), sizes, 12, 100);
   anims.push((t) => sizes.forEach((b) => b.update(t)));
 
-  // the turbo button (carnival salute, kind "turbo" of LampButton) at each stage of its charge; press one — a tap
+  // the turbo button at each stage of its charge; press one — a tap
   const tw = Math.min(260, (W - 32) / turboLook.button.glow.w);
   const states = [
     { k: "wheel.press", energy: 0.2, stage: 0 },
@@ -176,7 +176,7 @@ async function main(): Promise<void> {
   const tbs = states.map((st) => {
     const b = new TurboButton(tr(st.k), tw);
     pressable(b, () => b.tap(), { scale: 1 });
-    // as in the game: the first tap takes the medallion away (the charging look: the empty glass dark)
+    // as in the game: the first tap starts the charging look (the empty glass dark)
     b.tap();
     return b;
   });
@@ -241,7 +241,7 @@ async function main(): Promise<void> {
     cannon(front, W - b.x, b.y + b.height, -Math.PI + 1.05, 40);
     [palette.crimson1, palette.teal1, palette.lilac1].forEach((c, i) => salvo(back, W * (0.25 + i * 0.25), b.y - 120, 26, c));
   });
-  y = row(board, y, "Салют: пушки конфетти и фейерверки (жми)", [sal, pic("tb_plate", 150), pic("tb_wing", 70), pic("tb_medal", 56), pic("tb_bolt", 44), pic("fx_streak", 80)], 12, 110);
+  y = row(board, y, "Салют: пушки конфетти и фейерверки (жми)", [sal, pic("tb_plate", 150), pic("tb_wing", 70), pic("tb_disc", 56), pic("tb_bolt", 44), pic("fx_streak", 80)], 12, 110);
 
   // ribbons: every tone
   const tones = Object.keys(ribbonTone) as RibbonTone[];
