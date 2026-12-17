@@ -1,5 +1,6 @@
 // «ЛИЧНАЯ СКИДКА» (old shell/v3.html #offerSheet, home.js, home/sheets.css): turning rays, a swinging price tag with the
-// percent, the timer capsule (stopwatch, countdown, flame), the note and the green «КУПИТЬ ВИДЕО» lamp button. The button
+// percent, the timer capsule (stopwatch and countdown; no flame: owner 2026-12-17), the note and the green «КУПИТЬ ВИДЕО»
+// lamp button with the percent on its corner. The button
 // is the placeholder it was: a toast and the sheet closes. The percent and the time are the player's own discount
 // (services/game.ts `getOffer`, the same the home's plate shows).
 import { Container, Sprite } from "pixi.js";
@@ -11,10 +12,11 @@ import { DigitClock } from "../../ui/pixi/clock";
 import { toast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
+import { Stopwatch } from "../../ui/pixi/stopwatch";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, note, picH, roundRays, taggedLamp } from "./parts";
+import { glintMark, note, roundRays, taggedLamp } from "./parts";
 
 const K = sheetsLook, O = K.offer, B = K.layout.border;
 
@@ -38,7 +40,7 @@ export async function openOffer(): Promise<void> {
       s.close();
     },
   });
-  const rest = s.top + s.gap * 3 + O.cap.h + nt.height + O.cta.top + cta.h + O.cta.bottom + K.tag.hang + B;
+  const rest = s.top + s.gap * 3 + O.cap.h + nt.height + cta.above + O.cta.top + cta.h + O.cta.bottom + B;
   const k = Math.max(K.tag.offMin, Math.min(1, (s.maxH - rest) / O.off.h));
 
   // the picture block: rays, the tag on its string with its glints
@@ -77,50 +79,37 @@ export async function openOffer(): Promise<void> {
   s.content.addChild(off);
   y += O.off.h * k + s.gap;
 
-  // the timer: stopwatch, the countdown, a flickering flame
+  // the timer: stopwatch and the countdown
   const C = O.cap, W = C.watch;
   // the characters in cells of fixed widths: a second ticking over moves nothing
   const clock = new DigitClock("num");
   clock.text = time(offerLeft(o));
-  const fl = picH("sw_flame", C.flame);
-  const content = W.size + C.gap + C.time.minW + C.gap + fl.width;
+  const content = W.size + C.gap + C.time.minW;
   const capW = content + C.h - C.pad * 2;
   const bar = new Container({ label: "timer" });
   bar.addChild(capsule(capW, C.h));
   const x0 = (capW - content) / 2;
-  const watch = new Container({ label: "watch" });
-  const wc = pic("sw_case", W.size);
-  const wb = pic("sw_btn", W.btn);
-  wb.position.set(0, W.btnY);
-  const wh = pic("sw_hand", W.hand, 0.5, W.handAnchor);
-  wh.position.set(0, W.handY);
-  watch.addChild(wb, wc, wh);
+  const watch = new Stopwatch(W);
   watch.position.set(x0 + W.size / 2, C.h / 2);
   clock.position.set(x0 + W.size + C.gap + C.time.minW / 2, C.h / 2);
-  fl.anchor.set(0.5, W.flameAnchor);
-  fl.position.set(x0 + content - fl.width / 2, C.h / 2 + C.flame * (W.flameAnchor - 0.5));
-  bar.addChild(watch, clock, fl);
+  bar.addChild(watch, clock);
   bar.position.set(cx - capW / 2, y);
   s.content.addChild(bar);
-  const fk = fl.scale.x;
-  ticks.push((t) => {
-    wh.rotation = (Math.floor((t % 1) * W.steps) / W.steps) * Math.PI * 2;
-    wb.y = W.btnY + (t % 1 < W.hopFrac ? W.hop : 0);
-    const f = 0.5 - 0.5 * Math.cos((t / C.flicker.period) * Math.PI);
-    fl.scale.set(fk * (C.flicker.lo + (C.flicker.hi - C.flicker.lo) * (1 - f)), fk * (C.flicker.hi - (C.flicker.hi - C.flicker.lo) * (1 - f)));
-    fl.rotation = C.flicker.turn * D2R * (f * 2 - 1);
-  });
+  ticks.push((t) => watch.tick(t));
   y += C.h + s.gap;
 
   nt.position.set(cx, y + nt.height / 2);
   s.content.addChild(nt);
   y += nt.height + s.gap;
 
-  const top = y + O.cta.top;
+  const top = y + cta.above + O.cta.top;
   cta.position.set(cx, top + cta.h / 2);
   s.content.addChild(cta);
-  y = top + cta.h + O.cta.bottom + K.tag.hang;
-  ticks.push((t) => cta.update(t));
+  y = top + cta.h + O.cta.bottom;
+  ticks.push((t) => {
+    cta.update(t);
+    cta.tag.tick(t);
+  });
 
   // the countdown runs while the sheet is open, to the discount's end
   ticks.push(() => (clock.text = time(offerLeft(o))));

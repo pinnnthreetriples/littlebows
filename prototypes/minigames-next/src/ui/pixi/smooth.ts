@@ -55,7 +55,14 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
   oc.imageSmoothingQuality = "high";
   // an end keeps the picture's proportions at this height
   const c0 = Math.round(cv.width * end), capD = Math.min(Math.floor(W / 2), Math.round((c0 * H) / cv.height));
-  if (c0 > 0 && W > capD * 2) {
+  // a piece shorter than the picture at this height: its left and right parts at their own scale, met in the middle,
+  // the rest of the middle cut out (the pictures are mirror-like, so the halves meet without a seam); squeezed, the
+  // middle's highlights blurred into a vertical band on a short button (owner 2026-12-17)
+  const half = Math.round((W / 2) * (cv.height / H));
+  if (c0 > 0 && half * 2 < cv.width) {
+    oc.drawImage(cv, 0, 0, half, cv.height, 0, 0, Math.ceil(W / 2), H);
+    oc.drawImage(cv, cv.width - half, 0, half, cv.height, Math.floor(W / 2), 0, W - Math.floor(W / 2), H);
+  } else if (c0 > 0 && W > capD * 2) {
     // the middle first, a pixel under each end, then the ends on whole pixels: no seam where they meet
     oc.drawImage(cv, c0, 0, cv.width - 2 * c0, cv.height, capD - 1, 0, W - 2 * capD + 2, H);
     oc.drawImage(cv, 0, 0, c0, cv.height, 0, 0, capD, H);

@@ -64,8 +64,9 @@ export class ChestRig extends Container {
   private seam: Sprite;
   private ruby: Sprite;
 
-  /** `glint`: the closed chest's glint at this share of its size (the three newbie chests stand close together) */
-  constructor(size: number, private glint = 1) {
+  /** `glint`: the closed chest's glint at this share of its size (the three chests stand close together); `over`:
+   *  it twinkles there over the lid (rig units) instead of behind it, where a small one only peeked out cut off */
+  constructor(size: number, private glint = 1, private over: { x: number; y: number } | null = null) {
     super({ label: "chestRig" });
     this.k = size / R.box;
     this.base = R.base * this.k;
@@ -110,11 +111,13 @@ export class ChestRig extends Container {
     const s = this.s, p = this.p, K = this.k, C = R.closed;
     const T = s.tense ? C.tense : time.loop6, u = (t % T) / T;
     const ga = kf(u, KEYS.glA);
-    if (ga > C.glint.min) {
+    const glint = (x: number, y: number) => {
+      if (ga <= C.glint.min) return;
       c.glowOn(ga);
-      P(p.spark, 0, C.glint.y, kf(u, KEYS.glSpin) * D2R, kf(u, KEYS.glS) * this.glint);
+      P(p.spark, x, y, kf(u, KEYS.glSpin) * D2R, kf(u, KEYS.glS) * this.glint);
       c.glowOff();
-    }
+    };
+    if (!this.over) glint(0, C.glint.y);
     const bx = kf(u, KEYS.sqX), by = kf(u, KEYS.sqY);
     P(p.box, 0, R.base, 0, bx, by, 0.5, 1);
     P(p.lid, C.lid.x, C.lid.y + kf(u, KEYS.lidY), kf(u, KEYS.lidR) * D2R, 1, 1, C.lid.px, C.lid.py);
@@ -136,6 +139,7 @@ export class ChestRig extends Container {
       P(p.lkh, 0, LK.hole, 0, 1, 1, 0.5, 0, a);
       c.restore();
     }
+    if (this.over) glint(this.over.x, this.over.y);
     // seam light and the ruby's glow
     const sa = kf(u, KEYS.seamA);
     this.seam.alpha = sa;

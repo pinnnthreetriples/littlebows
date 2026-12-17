@@ -2,7 +2,7 @@
 // prices, the big green «N ЗВЁЗД» lamp button and the «WITH CRYPTO» capsule (no sum: the Mini App shows stars only). What is bought and how it is paid is the
 // first sheets' logic: POST /api/tries/buy, a Telegram invoice (stars), CryptoBot out of sight.
 import gsap from "gsap";
-import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
+import { Container, Rectangle, Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease, palette } from "../../design/tokens";
@@ -11,7 +11,7 @@ import { glow } from "../../fx/textures";
 import { buyTries, getWallet, methods, packs } from "../../services/game";
 import { num } from "../../services/i18n";
 import { toast } from "../../ui/dom/toast";
-import { Frame, panel } from "../../ui/pixi/frames";
+import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { uiLook } from "../../design/parts/ui";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
@@ -76,7 +76,9 @@ class PackCard extends Container {
   }
   private pill(): Container {
     const { h, pad } = uiLook.tag, c = new Container(), price = new Price(num(this.pack.stars)), pw = pad * 2 + price.textWidth;
-    c.addChild(new Graphics().roundRect(-pw / 2, -h / 2, pw, h, h / 2).fill({ color: palette.ink5, alpha: P.pillAlpha }), price);
+    const bg = plate(pw, h, { fill: "ink5", alpha: P.pillAlpha });
+    bg.position.set(-pw / 2, -h / 2);
+    c.addChild(bg, price);
     return c;
   }
   choose(on: boolean, animate: boolean): void {

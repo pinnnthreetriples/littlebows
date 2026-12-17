@@ -3,6 +3,7 @@
 // move: the browser's compositor keeps them going while the game's script works. No `inset`, no `aspect-ratio`: Chrome 79.
 import { backdropLook } from "./parts/backdrop";
 import { bootLook as B } from "./parts/boot";
+import { spotlightLook } from "./parts/spotlight";
 import { hex, rgba } from "./tokens";
 
 const pc = (x: number): string => `${+(x * 100).toFixed(2)}%`;
@@ -29,6 +30,8 @@ export function bootCss(): string {
 @keyframes lbs${i}{0%,100%{transform:rotate(${side * P.tilt[0]}deg)}50%{transform:rotate(${side * P.tilt[1]}deg)}}`;
   }).join("");
   const Z = A.size, box = ([w, h]: readonly number[]): string => `width:${pc(w)};height:${pc(h)};margin:${pc(-(h * A.h) / (A.w * ratio) / 2)} 0 0 ${pc(-w / 2)}`;
+  const PS = spotlightLook.pool.stops;
+  const pool = `border-radius:50%;background:radial-gradient(closest-side,${PS.map(([at, c, a]) => `${rgba(c, a)} ${at * 100}%`).join(",")})`;
   const light = (inner: string, mid: string, out: string): string => `border-radius:50%;background:radial-gradient(closest-side,${inner},${mid} 55%,${out})`;
   return `#lb-boot{position:fixed;left:0;top:0;right:0;bottom:0;z-index:90;overflow:hidden;background:${hex(S.color)};transition:opacity ${B.end.fadeS}s ease-in;-webkit-tap-highlight-color:transparent}
 #lb-boot.out{opacity:0;pointer-events:none}
@@ -64,7 +67,7 @@ ${spotCss}
 #lb-boot .act img{height:auto}
 #lb-boot .act .bm{width:${pc(Z.beam)};margin-left:${pc(-Z.beam / 2)};transform-origin:50% 0}
 #lb-boot .act .lp{width:${pc(Z.lamp)};margin:${pc(-Z.lamp * LAMP.y * LAMP.ratio)} 0 0 ${pc(-Z.lamp * LAMP.x)};transform-origin:${pc(LAMP.x)} ${pc(LAMP.y)}}
-#lb-boot .act .pl{${box(Z.pool)};${light(rgba("gold6", 1), rgba("gold7", 0.4), rgba("gold7", 0))}}
+#lb-boot .act .pl{${box(Z.pool)};${pool}}
 #lb-boot .act .sh{${box(Z.shadow)};${light(rgba("night5", 0.8), rgba("night5", 0.4), rgba("night5", 0))}}
 #lb-boot .act .sp{${box(Z.spark)};${light(hex("white"), hex("gold5"), rgba("gold7", 0))}}
 #lb-boot .act .sg{width:${pc(Z.star)};height:${pc(Z.starH)};margin:${pc(-Z.star * 0.51)} 0 0 ${pc(-Z.star / 2)};transform-origin:50% 54%}
@@ -85,7 +88,7 @@ function actHtml(): string {
   const two = (s: string): string => s + s, A = B.act;
   const gems = A.gems.map(([x, y, w], i) => img("gm", "boot_gem", `left:${pc(x - w / 2)};top:${pc(y - w / 2)};width:${pc(w)};animation-delay:${((-i * A.gemPulse.s) / A.gems.length).toFixed(2)}s`)).join("");
   return `<div class="lay set">${two(img("o bm", "boot_beam"))}${two(`<i class="o pl"></i>`)}${two(img("o lp", "boot_lamp"))}<i class="o sh"></i></div>`
-    + `<div class="lay fly">${`<i class="o sp"></i>`.repeat(A.play.trail + A.play.burst)}<div class="o sg"><i class="o gw"></i>${img("bd", "boot_star")}${gems}<i class="o gt"></i></div></div>`;
+    + `<div class="lay fly">${`<i class="o sp"></i>`.repeat(A.play.sparks + A.play.bursts)}<div class="o sg"><i class="o gw"></i>${img("bd", "boot_star")}${gems}<i class="o gt"></i></div></div>`;
 }
 
 /** The screen's elements: back to front, the dark between the pictures and the lights. */

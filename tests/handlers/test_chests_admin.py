@@ -11,7 +11,7 @@ from shop_bot.services.games import chests
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import ago, assert_short
 
-OFF, PRICE = "🧰 Сундуки новичка: выкл", "🧰 Открыть все сундуки: ⭐ 120"
+OFF, PRICE = "🧰 Сундуки за 1 видео: выкл", "🧰 Открыть все сундуки: ⭐ 120"
 
 
 async def test_the_owner_switches_the_chests_and_picks_their_price(
@@ -20,9 +20,9 @@ async def test_the_owner_switches_the_chests_and_picks_their_price(
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
     assert OFF in admin.buttons() and PRICE in admin.buttons()
-    assert "🧰 Сундуки новичка (в новой игре)" in admin.text()
+    assert "🧰 Сундуки (в новой игре)" in admin.text()
     await admin.press(OFF)
-    assert "🧰 Сундуки новичка: вкл" in admin.buttons()
+    assert "🧰 Сундуки за 1 видео: вкл" in admin.buttons()
     await admin.press(PRICE)
     assert "✅ ⭐ 120" in admin.buttons() and "⭐ 300" in admin.buttons()
     await admin.press("⭐ 150")
@@ -66,7 +66,7 @@ async def test_the_statistics_show_how_the_chests_ended(
     await admin.press("📊 Статистика")
     await admin.press("🎬 Сценарии")
     assert (
-        "🧰 Сундуки новичка 5\n"
+        "🧰 Сундуки 5\n"
         "1️⃣ Выбрали один 2 · ⏳ Время вышло 0\n"
         "🎁 Открыли все 1 · ⭐ 120\n"
         "🔑 Продали за ключ 1 · ⌛ Ждут выбора 1"

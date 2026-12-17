@@ -1,4 +1,4 @@
-// The first-visit tutorial (src/ui/intro): three steps in order, «Пропустить» closes it and sets the device flag, a second
+// The first-visit tutorial (src/ui/intro): three steps in order, Back closes it and sets the device flag, a second
 // visit shows nothing, and at every window size of the matrix the letters are readable, the lit window sits on the live
 // object and nothing is off the screen. `&intro=1` forces it in the demo; `&intro=auto` is the demo as a newcomer.
 import { test, expect } from "./fast";
@@ -22,9 +22,12 @@ const flag = (page: Page) => page.evaluate(() => localStorage.getItem("lbIntro.d
 test("three steps in order; «ПОНЯТНО» closes it on the home (not the wheel) and sets the flag", async ({ page }) => {
   const errors = await open(page, "lang=ru&intro=1&keys=0");
   await waitText(page, /^ДОБРО ПОЖАЛОВАТЬ$/);
-  expect(await has(page, /^ЗАБИРАЙ/)).toBe(true);
-  // the big line breaks by the window's width: «БЕСПЛАТНО» ends one of its lines
-  expect(await has(page, /БЕСПЛАТНО$/)).toBe(true);
+  expect(await has(page, /^ВЫИГРЫВАЙ ВИДЕО/)).toBe(true);
+  // the big line breaks by the window's width: «ЗВЁЗДЫ» ends one of its lines
+  expect(await has(page, /ЗВЁЗДЫ$/)).toBe(true);
+  // the welcome is the list of five points, and has no «skip» link (owner 2026-12-17)
+  for (const n of ["1.", "2.", "3.", "4.", "5."]) expect(await has(page, new RegExp(`^${n.replace(".", "\\.")}$`)), n).toBe(true);
+  expect(await has(page, /^Пропустить$/)).toBe(false);
   await tap(page, /^ПОЕХАЛИ$/);
   await waitText(page, /^ДАЛЬШЕ$/);
   expect((await hook(page))?.step).toBe(2);
@@ -48,9 +51,11 @@ test("three steps in order; «ПОНЯТНО» closes it on the home (not the wh
   expect(errors).toEqual([]);
 });
 
-test("«Пропустить» closes it and sets the flag; a second visit has no tutorial", async ({ page }) => {
+test("Back closes it and sets the flag; a second visit has no tutorial", async ({ page }) => {
   await open(page, "lang=ru&intro=auto");
-  await tap(page, /^Пропустить$/);
+  await waitText(page, /^ПОЕХАЛИ$/);
+  await settle(page);
+  await page.goBack();
   await expect.poll(() => hook(page), { timeout: 10_000 }).toBeUndefined();
   expect(await flag(page)).toBe("1");
   await page.reload();
@@ -80,7 +85,7 @@ test("nothing under the dim answers a tap", async ({ page }) => {
   expect(await has(page, /^ПОЕХАЛИ$/)).toBe(true);
 });
 
-const MAIN = /^(ДОБРО ПОЖАЛОВАТЬ|ЗАБИРАЙ ВИДЕО И|ПОЕХАЛИ|ДАЛЬШЕ|ПОНЯТНО)/;
+const MAIN = /^(ДОБРО ПОЖАЛОВАТЬ|ВЫИГРЫВАЙ ВИДЕО|ПОЕХАЛИ|ДАЛЬШЕ|ПОНЯТНО)/;
 for (const [w, h] of SIZES)
   test(`steps at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });

@@ -6,14 +6,14 @@
 // the thing that flies and lights, the number is a «?».
 // It lives in the deck's ui layer, above the cards (a dragged card passes under it) and under the flying key.
 import gsap from "gsap";
-import { Container, Graphics, Sprite, type Point } from "pixi.js";
+import { Container, Sprite, type Point } from "pixi.js";
 import { ease, palette, time } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
 import { D2R } from "../../fx/curves";
 import { glow, ring } from "../../fx/textures";
-import { capsule, type Frame } from "../../ui/pixi/frames";
-import { label, pic, type Label } from "../../ui/pixi/kit";
-import { isRtlText, Sticker } from "../../ui/pixi/sticker";
+import { capsule, plate, type Frame } from "../../ui/pixi/frames";
+import { label, sharpPic, type Label } from "../../ui/pixi/kit";
+import { Sticker } from "../../ui/pixi/sticker";
 
 const N = deckLook.layout.nest, S = N.socket, P = N.pad, M = deckLook.motion.nest, U = deckLook.motion.unit, H = N.hint;
 
@@ -51,16 +51,19 @@ export class KeyNest extends Container {
     this.count = count;
     this.hinting = !!hint;
     this.cap = capsule(1, N.h);
-    // the socket: a dark hole in a gold rim, the key's outline in it, the lit key over it
-    const hole = new Graphics()
-      .circle(0, 0, S.d / 2).fill({ color: palette[S.hole], alpha: S.holeAlpha })
-      .circle(0, 0, S.d / 2 - S.inner).stroke({ color: palette[S.innerColor], width: S.inner })
-      .circle(0, 0, S.d / 2).stroke({ color: palette[S.rimColor], width: S.rim });
+    // the socket: a dark hole in a gold rim with a dark ring inside it, painted smooth (frames.ts plate: circles drawn by
+    // Graphics came out stepped, owner 2026-12-18), the key's outline in it, the lit key over it; the keys drawn sharp
+    const hole = new Container({ label: "hole" });
+    const outer = plate(S.d, S.d, { fill: S.hole, alpha: S.holeAlpha, rim: S.rimColor, rimW: S.rim });
+    const di = S.d - 2 * S.rim, inner = plate(di, di, { fill: S.hole, alpha: 0, rim: S.innerColor, rimW: S.inner });
+    outer.anchor.set(0.5);
+    inner.anchor.set(0.5);
+    hole.addChild(outer, inner);
     const w = art === "nt_key" ? S.key : S.star, rot = art === "nt_key" ? S.keyRot * D2R : 0;
-    this.ghost = pic(art, w);
+    this.ghost = sharpPic(art, w);
     this.ghost.tint = palette[S.ghost];
     this.ghost.alpha = S.ghostAlpha;
-    this.gold = pic(art, w);
+    this.gold = sharpPic(art, w);
     this.halo = new Sprite(glow());
     this.halo.anchor.set(0.5);
     this.halo.blendMode = "add";
@@ -85,10 +88,12 @@ export class KeyNest extends Container {
     this.addChild(this.cap, this.socket, this.num);
     if (hint) {
       // plain words of the text face, no outline: wrapped at the room the capsule has (never squeezed, never smaller)
-      this.area = maxW - (H.padL + S.d + P.gap + H.padR);
-      const mk = (text: string, role: "row" | "text") => label(text, role, { wrap: this.area, align: isRtlText(text) ? "right" : "left" });
-      this.l1 = mk(hint.l1, "row");
-      this.l2 = mk(hint.l2, "text");
+      this.area = maxW - (2 * H.padX + S.d + H.gapX);
+      const mk = (text: string, role: "name" | "line") => label(text, role, { wrap: this.area, align: "left" });
+      // a title and its caption: what to do one step bigger (name, 16), what it gives one step smaller in lilac (line, 12)
+      // (owner 2026-12-18: «заголовок больше а подпись меньше»; the gold capitals did not fit the grid's width)
+      this.l1 = mk(hint.l1, "name");
+      this.l2 = mk(hint.l2, "line");
       this.addChild(this.l1, this.l2);
     }
     this.lit(count > 0);
@@ -188,22 +193,25 @@ export class KeyNest extends Container {
     const lead = P.l + S.d + P.gap;
     this.compactW = Math.ceil(lead + Math.max(N.num.minW, this.num.textWidth) + P.r);
     if (!this.l1 || !this.l2) return void (this.hintW = this.compactW), void (this.hintH = N.h);
-    const words = Math.max(this.l1.textWidth, this.l2.textWidth);
-    this.hintW = Math.max(this.compactW, Math.min(this.maxW, Math.ceil(H.padL + S.d + P.gap + words + H.padR)));
-    this.hintH = Math.max(N.h, Math.ceil(H.padY * 2 + this.l1.height + H.gap + this.l2.height));
+    // the hint stands on the buttons' grid: as wide as their row, whatever its words (owner 2026-12-18)
+    this.hintW = Math.max(this.compactW, this.maxW);
+    this.hintH = Math.max(N.h, Math.ceil(H.padY * 2 + this.l1.height + this.l2.height));
   }
 
   /** the capsule (`wo`) with the socket at its left end, the words (or the number) after it */
   private place(): void {
-    const { w, h } = this.wo, x0 = -w / 2, pl = this.hinting ? H.padL : P.l, tx = x0 + pl + S.d + P.gap;
+    // the hint: the key `padX` from the left end, its words `gapX` after it; the number: right after the socket
+    const { w, h } = this.wo, x0 = -w / 2, hint = this.hinting && !!this.l1;
+    const pl = hint ? H.padX : P.l, tx = x0 + pl + S.d + (hint ? H.gapX : P.gap);
     this.cap.resize(w, h);
     this.cap.position.set(x0, -h / 2);
     this.socket.position.set(x0 + pl + S.d / 2, 0);
     this.num.position.set(tx + (w - (tx - x0) - P.r) / 2, 0);
     if (!this.l1 || !this.l2) return;
-    // two stacked blocks, each as high as its wrapped lines; right-to-left words stand at the right end of their room
-    const room = w - (tx - x0) - H.padR, top = -(this.l1.height + H.gap + this.l2.height) / 2;
-    for (const [l, y] of [[this.l1, top + this.l1.height / 2], [this.l2, top + this.l1.height + H.gap + this.l2.height / 2]] as const) l.position.set(isRtlText(l.text) ? tx + room : tx, y);
+    // two stacked blocks, each as high as its wrapped lines, from the left edge after the key, the pair's middle on the
+    // key's middle (owner 2026-12-18: «по левому, текст по центру относительно иконки»)
+    const h1 = this.l1.height, top = -(h1 + this.l2.height) / 2 - H.lift;
+    for (const [l, y] of [[this.l1, top + h1 / 2], [this.l2, top + h1 + this.l2.height / 2]] as const) l.position.set(tx, y);
   }
 
   /** the words or the number: what the capsule shows in its state */

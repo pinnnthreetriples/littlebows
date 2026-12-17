@@ -25,10 +25,11 @@ const TEXT: Record<DownKind, [Key, Key | null]> = {
 
 interface Screen { root: HTMLElement; h: HTMLElement; p: HTMLElement; c: HTMLElement; b: HTMLButtonElement; ed: HTMLButtonElement; onRetry: () => void }
 let screen: Screen | null = null;
-const LOOK = "display:grid;place-content:center;gap:16px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,var(--c-violet9),var(--c-violet14) 70%)";
+const DP = shellLook.downPage;
+const LOOK = `display:grid;place-content:center;gap:${DP.gap}px;text-align:center;padding:${DP.pad}px;background:radial-gradient(circle at ${DP.glowAt[0]}% ${DP.glowAt[1]}%,var(--c-violet9),var(--c-violet14) ${DP.glowEnd}%)`;
 const TITLE = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);color:var(--c-gold5)";
 /** a short code of where the start is (or failed), small under the text: a player can read it out to us */
-const CODE = "margin:0;font:12px/1.3 ui-monospace,monospace;opacity:.6";
+const CODE = `margin:0;font:${DP.code.size}px/${DP.code.line} ui-monospace,monospace;opacity:${DP.code.alpha}`;
 
 // ---- the start's step: a failed start shows it under «Игра не загрузилась»; the loading screen (in the page itself:
 // src/boot/loader.js) turns it into light and shows no code (a newbie took it for a fault) ----
@@ -66,7 +67,7 @@ function build(): Screen {
   const h = el("h1", "", tk("net.down"));
   h.style.cssText = TITLE;
   const p = el("p");
-  p.style.cssText = "margin:0 auto;max-inline-size:300px;opacity:.85";
+  p.style.cssText = `margin:0 auto;max-inline-size:${DP.textW}px;opacity:${DP.textAlpha}`;
   const b = button(tk("net.retry"), "gold");
   const c = el("p");
   c.style.cssText = CODE;

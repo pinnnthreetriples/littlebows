@@ -5,6 +5,9 @@ import { minTextSize } from "../tokens";
 export const uiLook = {
   /** a wallet chip (ui/pixi/chip.ts): the room after its number, and its widest (past that the number gets smaller) */
   chip: { padR: 12, maxW: 150 },
+  /** the running light stripes over a progress bar's fill (frames.ts Stripes): one tile, tilted like the old repeating
+   *  gradient (110deg), `inset` inside the fill, a period every `flowS` seconds */
+  stripes: { h: 22, period: 29.8, len: 28, dirX: 0.94, dirY: 0.342, inset: 2, alpha: 0.34, stops: [[0, 0], [0.4286, 0], [0.5714, 1], [0.7143, 0], [1, 0]], repeats: [-2, -1, 0, 1, 2], flowS: 1.2 },
   sheen: {
     /** seconds between sweeps */
     period: 5,
@@ -114,20 +117,20 @@ export const uiLook = {
     /** below this alpha the band and the glints are hidden */
     minAlpha: 0.01,
     /** the «choice» variant (the deck's ПРОДАТЬ / ОСТАВИТЬ): the thin gold rim as a rounded box, a violet or blue glass, a
-     *  medal with an icon on the left, the word and a line under it on the right. Shares of the width (x) and height (y). */
+     *  medal with an icon on the left, the word on the right, both on the glass's middle line. Shares of the width (x) and height (y). */
     choice: {
-      ratio: { w: 1652, h: 903 },
+      /** owner 2026-12-18: «сделай меньше по высоте» (was 903, the art's own) */
+      ratio: { w: 1652, h: 660 },
       /** the glass inside the frame: left, top, width, height */
       glass: { violet: [0.0587, 0.1141, 0.8777, 0.7907], blue: [0.0593, 0.1152, 0.8765, 0.7885] },
-      /** the medal: left, top, width; the icon on it: its width (key / video) */
-      medal: { x: 0.085, y: 0.235, w: 0.16 },
+      /** the medal: left, width; the icon on it: its width (key / video) */
+      medal: { x: 0.085, w: 0.16 },
       icon: { key: 0.14, video: 0.109, star: 0.119 },
-      /** the word beside the medal and the line under both, across the glass (owner 2026-12-15: the buttons keep the
-       *  grid's margins, both words one size, the line never under 12 px): centre x, centre y, the width each fits */
-      word: { x: 0.095, y: -0.12, fit: 0.59,
+      /** the word beside the medal (owner 2026-12-15: the buttons keep the grid's margins, both words one size): centre x,
+       *  the width it fits */
+      word: { x: 0.095, fit: 0.59,
         /** a button narrower than `bareUnder` has no room for a medal: the word stands in the middle, as wide as `bareFit` */
         bareUnder: 162, bareFit: 0.76 },
-      sub: { x: 0, y: 0.2, fit: 0.76 },
       /** the soft gold light over the glass: its size (share of the glass), its alpha while leaning (× lean) and on a press */
       flash: { k: 1.1, lean: 0.22, tint: "gold3" },
       /** leaning (the card dragged towards it): the button grows by this */
@@ -146,21 +149,12 @@ export const uiLook = {
       luma: [0.213, 0.715, 0.072],
     },
   },
-  /** the hint bubble (the deck's «ПРОДАЙ ВИДЕО — ПОЛУЧИШЬ КЛЮЧ»): a capsule with an icon, two lines and a tail under it */
+  /** the tip (ui/pixi/bubble.ts: the chests' one calm line in the capsule) and the deck's hint nest: never wider than
+   *  `maxW` (the 390 phone less the grid's half margin each side); the tip's height, the room from its words to the
+   *  capsule's end and the room kept under it */
   bubble: {
-    /** padR: the words end well inside the gold rim (owner 2026-12-15: the last letter stood on it; then: at least 12 px
-     *  of glass each side of the words). gap is negative: a sticker keeps room for its outline left of its letters */
-    h: 58, padL: 10, padR: 34, gap: -5, icon: 22,
-    /** never wider than this (the 390 phone less the grid's half margin each side): a longer line shrinks. The two lines'
-     *  middles from the capsule's */
     maxW: 382,
-    l1: { y: -9 },
-    l2: { y: 10 },
-    /** the tail: width, height, its colour; it stays this far inside the capsule's round ends; it starts `up` px inside
-     *  the capsule's gold rim and lies over it, so it never hangs apart from the plate */
-    tail: { w: 22, h: 10, color: "gold6", margin: 30, up: 4 },
-    /** the light variant (`Tip`: one short line, no icon, the same capsule and tail): its height, the room from the words to the capsule's end */
-    tip: { h: 34, padX: 22 },
+    tip: { h: 34, padX: 22, below: 10 },
   },
   /** the one back button (ui/pixi/back.ts): the arrow's size and the finger's hit box */
   back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 } },

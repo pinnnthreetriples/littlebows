@@ -16,7 +16,7 @@ import { D2R } from "../fx/curves";
 import { profileLook } from "../design/parts/profile";
 import type { HistoryItem } from "../services/api";
 import type { ArtName } from "../design/art";
-import { getWallet, history, isOwner, onWallet, playerName, refresh, wasOwner, type Wallet } from "../services/game";
+import { getWallet, history, isOwner, onWallet, playerName, playerPhoto, refresh, wasOwner, type Wallet } from "../services/game";
 import { date, num, onLang, t as tr, type Key } from "../services/i18n";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, type Frame } from "../ui/pixi/frames";
@@ -33,8 +33,6 @@ import { openEditor } from "../services/owner";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 
 const P = profileLook, L = P.layout, M = P.motion;
-/** the page's scale: 1 from the 390 design up, smaller on a narrower window */
-const pageK = (l: Layout): number => Math.min(1, l.width / L.designW);
 
 export function profileScene(): Scene {
   return new Profile();
@@ -47,6 +45,7 @@ const ROWS = {
   topup: { title: "hist.topup", unit: "rb_star" },
   spin: { title: "hist.spin", unit: "rb_star" },
   win: { title: "hist.win", unit: "rb_star" },
+  chests: { title: "hist.chests", unit: "rb_star" },
   won_video: { title: "hist.wonVideo", unit: "ic_video" },
   won_tries: { title: "hist.wonTries", unit: "ic_ticket" },
   won_key: { title: "hist.wonKey", unit: "nt_key" },
@@ -88,7 +87,7 @@ class Profile implements Scene {
     if (this.gear && !this.gear.destroyed) return;
     const g = gearButton(() => void (!this.moved && openEditor()));
     this.gear = g;
-    g.x = this.L?.rtl ? L.col - L.gear.x : L.gear.x;
+    g.x = this.L?.rtl ? L.back.x : this.cw - L.back.x;
     this.head.addChild(g);
     if (pop) gsap.from(g, { rotation: L.gear.pop.rot * D2R, alpha: 0, duration: time.long1, ease: ease.pop });
   }
@@ -105,8 +104,8 @@ class Profile implements Scene {
   private anims: Anim[] = [];
   private built = false;
   private L!: Layout;
-  private k = 1;
-  private colX = 0;
+  /** the width of the grid's column the page stands in */
+  private cw = 0;
   private contentH = 0;
   // scrolling
   private scroll = 0;
@@ -152,23 +151,24 @@ class Profile implements Scene {
     if (wasOwner()) this.showGear(false);
     void isOwner().then((yes) => (yes ? this.showGear(true) : this.gear?.destroy()));
     // cards
-    const wc = card(L.col, L.wallet.h, L.wallet.border);
-    const k = pageK(layout());
-    this.wallet = walletCard(() => !this.moved && void openTopup(), k);
+    const wc = card(0, L.wallet.h, L.wallet.border);
+    this.wallet = walletCard(() => !this.moved && void openTopup());
+    // the player's Telegram photo comes from the bot's server once (the initial stands until then, or for good)
+    void playerPhoto().then((img) => this.wallet.setPhoto(img));
     wc.inner.addChild(this.wallet.root);
     this.cards.push(wc);
     for (const kind of ["tries", "keys", "won"] as const) {
-      const t = tile(kind, k), c = card(L.col, L.mini.h, L.mini.border);
+      const t = tile(kind), c = card(0, L.mini.h, L.mini.border);
       c.inner.addChild(t.root);
       this.tiles.push(t);
       this.cards.push(c);
     }
-    this.histCard = card(L.col, L.mini.h, L.hist.border);
-    this.histTitle = new Sticker({ text: " ", role: "head", shown: k, fit: L.col });
-    this.histTitle.position.set(L.col / 2, L.hist.title.y);
+    this.histCard = card(0, L.mini.h, L.hist.border);
+    this.histTitle = new Sticker({ text: " ", role: "head" });
+    this.histTitle.y = L.hist.title.y;
     this.list.position.set(L.hist.list.x, L.hist.list.y);
     const Mo = L.hist.more;
-    this.moreBtn = smallButton(tr("profile.more"), { kind: "cap", shown: k, h: Mo.h, minW: Mo.minW });
+    this.moreBtn = smallButton(tr("profile.more"), { kind: "cap", h: Mo.h, minW: Mo.minW });
     pressable(this.moreBtn, () => !this.moved && void this.showMore());
     this.moreBtn.visible = false;
     this.histCard.inner.addChild(this.histTitle, this.list, this.moreBtn);
@@ -191,28 +191,33 @@ class Profile implements Scene {
   private place(l: Layout): void {
     this.L = l;
     const W = l.width, H = l.height;
-    const k = (this.k = pageK(l));
-    this.page.scale.set(k);
-    this.colX = (W / k - L.col) / 2;
-    this.col.position.set(this.colX, l.safe.top / k);
+    // the page stands in the column of the game's grid (its margins and gutter, as on the home), at its own size
+    const was = this.cw, cw = (this.cw = l.column.w);
+    this.col.position.set(l.column.x, l.safe.top);
     this.bd.resize(W, H);
     this.root.hitArea = new Rectangle(0, 0, W, H);
-    const tw = (L.col - 2 * L.mini.gap) / 3;
+    const tw = (cw - 2 * l.gutter) / 3;
     const [wc, a, b, c] = this.cards;
     wc.wrap.y = L.wallet.y;
+    wc.frame.resize(cw, L.wallet.h);
+    this.wallet.setW(cw);
     [a, b, c].forEach((t, i) => {
       t.frame.resize(tw, L.mini.h);
-      t.wrap.position.set(i * (tw + L.mini.gap), this.miniY);
+      t.wrap.position.set(i * (tw + l.gutter), this.miniY);
       this.tiles[i].setW(tw);
     });
+    this.histTitle.setFit(cw);
+    this.histTitle.x = cw / 2;
     this.head.y = L.topPad;
     // the arrow on the start side, the gear on the other; right-to-left swaps them and turns the arrow
-    this.backBtn.position.set(l.rtl ? L.col - L.back.x : L.back.x, L.back.y);
+    this.backBtn.position.set(l.rtl ? cw - L.back.x : L.back.x, L.back.y);
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
-    if (this.gear) this.gear.x = l.rtl ? L.col - L.gear.x : L.gear.x;
+    if (this.gear) this.gear.x = l.rtl ? L.back.x : cw - L.back.x;
     this.ribbon.scale.set(L.ribbon.scale);
-    this.ribbonWrap.position.set(L.col / 2 - (L.ribbon.w * L.ribbon.scale) / 2, L.ribbon.top - L.topPad);
-    this.layoutHistory();
+    this.ribbonWrap.position.set(cw / 2 - (L.ribbon.w * L.ribbon.scale) / 2, L.ribbon.top - L.topPad);
+    // the rows are as wide as the column: a new width draws them again
+    if (was && was !== cw) this.renderRows(false);
+    else this.layoutHistory();
   }
 
   /** the cards one under another, `gap` apart */
@@ -223,7 +228,6 @@ class Profile implements Scene {
     const H = L.hist;
     this.histCard.wrap.y = this.histY;
     let y = 0;
-    const w = L.col - 2 * H.list.x;
     this.rowParts.forEach((r) => {
       r.y = y;
       r.wrap.y = y;
@@ -235,26 +239,23 @@ class Profile implements Scene {
     if (more) {
       more.visible = this.hasMore;
       if (more.visible) {
-        more.position.set((L.col - more.w) / 2, H.list.y + body + H.more.gap);
+        more.position.set((this.cw - more.w) / 2, H.list.y + body + H.more.gap);
         body += H.more.gap + more.h;
       }
     }
-    this.histCard.frame.resize(L.col, H.list.y + body + H.padB);
+    this.histCard.frame.resize(this.cw, H.list.y + body + H.padB);
     if (this.emptyPart) this.emptyPart.root.x = 0;
-    void w;
-    this.contentH = this.histY + H.list.y + body + H.padB + L.bottomPad + (this.L?.safe.bottom ?? 0) / this.k + (this.L?.safe.top ?? 0) / this.k;
+    this.contentH = this.histY + H.list.y + body + H.padB + L.bottomPad + (this.L?.safe.bottom ?? 0) + (this.L?.safe.top ?? 0);
   }
 
   private get maxScroll(): number {
-    return Math.max(0, this.contentH * this.k - (this.L?.height ?? 0));
+    return Math.max(0, this.contentH - (this.L?.height ?? 0));
   }
 
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
     // Telegram's first name, else the bot's (the server's), else «Игрок»
     this.wallet.setName(user()?.first_name || playerName() || tr("profile.player"), user()?.username);
-    // the bot's page allows no pictures from other sites (its CSP): Telegram's photo is not even asked for there
-    this.wallet.setPhoto(import.meta.env.MODE === "bot" ? undefined : user()?.photo_url);
     this.wallet.caption.text = tr("profile.stars");
     this.wallet.setTopup(tr("profile.topup"));
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
@@ -292,7 +293,7 @@ class Profile implements Scene {
   /** draws the rows from `from` on; from the top (0) the old rows go first, animated or not (a reset used to add the
    *  whole history again under the old one on every visit) */
   private renderRows(animate: boolean, from = 0): void {
-    const w = L.col - 2 * L.hist.list.x;
+    const w = this.cw - 2 * L.hist.list.x;
     if (!animate) from = 0;
     if (from === 0) {
       this.emptyPart = null;
@@ -309,7 +310,7 @@ class Profile implements Scene {
       const row = rowOf(it);
       const plus = it.amount >= 0;
       const amount = row.unit === null ? tr("hist.pct", { n: num(Math.abs(it.amount)) }) : `${plus ? "+" : "−"}${num(Math.abs(it.amount))}`;
-      const part = historyRow(row.kind, tr(row.title), when(it.at), plus, amount, w, from + j, this.k, row.unit);
+      const part = historyRow(row.kind, tr(row.title), when(it.at), plus, amount, w, from + j, row.unit);
       const wrap = new Container({ label: "rowWrap" });
       const inner = new Container();
       inner.addChild(part.root);
@@ -319,7 +320,7 @@ class Profile implements Scene {
       fresh.push(inner);
     });
     if (!this.items.length) {
-      this.emptyPart = emptyState(tr("hist.emptyTitle"), tr("profile.historyEmpty"), w, this.k);
+      this.emptyPart = emptyState(tr("hist.emptyTitle"), tr("profile.historyEmpty"), w);
       this.list.addChild(this.emptyPart.root);
     }
     this.layoutHistory();
@@ -335,9 +336,15 @@ class Profile implements Scene {
       if (reset) this.shownN = L.hist.page;
       this.items = reset ? r.items : [...this.items, ...r.items];
       this.next = r.next;
-      this.renderRows(!reset || from === 0, from);
+      // rows already on the card (from the last visit) are only refreshed: they do not vanish and rise again; a card
+      // still waiting comes in with them
+      const waiting = !this.histCard.wrap.visible;
+      this.renderRows(!waiting && (!reset || !this.rowParts.length), from);
+      if (waiting) this.histIn();
     } finally {
       this.loading = false;
+      // the history did not come: the card still comes in, empty
+      if (!this.histCard.wrap.visible && this.id === top()?.id) this.histIn();
     }
   }
 
@@ -410,13 +417,13 @@ class Profile implements Scene {
     this.ribbon.update(t);
     for (const a of this.anims) a(t, now);
     // rows far off the screen are not drawn nor animated
-    const H = this.L.height, k = this.k;
-    const base = (this.col.y + this.histCard.wrap.y + L.hist.list.y) * k;
+    const H = this.L.height;
+    const base = this.col.y + this.histCard.wrap.y + L.hist.list.y;
     const rowAnims = this.rowParts;
     for (let i = 0; i < rowAnims.length; i++) {
       const r = rowAnims[i];
-      const y = base + r.y * k - this.scroll;
-      const vis = y > -L.hist.cull - L.hist.list.rowH * k && y < H + L.hist.cull;
+      const y = base + r.y - this.scroll;
+      const vis = y > -L.hist.cull - L.hist.list.rowH && y < H + L.hist.cull;
       r.wrap.visible = vis;
       if (vis) for (const a of r.part.anims) a(t, now);
     }
@@ -429,7 +436,17 @@ class Profile implements Scene {
     const tl = (this.tl = gsap.timeline());
     const E = M.head, C = M.cards;
     [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
-    this.cards.forEach((c, i) => tl.from(c.inner, { y: C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
+    // the history waits for its rows when there are none yet (an empty card first, then a jump as they came)
+    const wait = !this.items.length;
+    this.histCard.wrap.visible = !wait;
+    this.cards.forEach((c, i) => (c !== this.histCard || !wait) && tl.from(c.inner, { y: C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
+  }
+
+  /** the history card comes in with its rows, as the other cards did */
+  private histIn(): void {
+    const C = M.cards, c = this.histCard;
+    c.wrap.visible = true;
+    gsap.from(c.inner, { y: C.dy, alpha: 0, duration: C.duration, ease: ease.pop });
   }
 
   enter(): void {

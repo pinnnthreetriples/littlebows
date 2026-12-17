@@ -1,5 +1,5 @@
 // The first-visit tutorial in the bot's build (src/ui/intro): a newcomer (no plays, no keys, an empty history) sees its first
-// step; a player with plays does not; once skipped it does not come back after a reload. Every other bot test opens the game
+// step; a player with plays does not; once closed it does not come back after a reload. Every other bot test opens the game
 // as someone who has seen it (tests/bot/tg.ts, `intro`).
 import { test, expect } from "@playwright/test";
 import { HASH, home, installTelegram, json, mockServer, openGame, stateBody, texts } from "./tg";
@@ -8,14 +8,15 @@ const WELCOME = /^ДОБРО ПОЖАЛОВАТЬ$/;
 const seen = async (page: import("@playwright/test").Page, re: RegExp) => (await texts(page)).some((t) => re.test(t.text));
 const flag = (page: import("@playwright/test").Page) => page.evaluate(() => localStorage.getItem("lbIntro.done"));
 
-test("a newcomer sees step 1; «Пропустить» closes it, sets the flag, and a reload shows nothing", async ({ page }) => {
+test("a newcomer sees step 1; Back closes it, sets the flag, and a reload shows nothing", async ({ page }) => {
   await installTelegram(page, { intro: true });
   await mockServer(page, stateBody({ keys: 0 }));
   await openGame(page);
   await home(page);
   await expect.poll(() => seen(page, WELCOME), { timeout: 30_000 }).toBe(true);
-  const skip = (await texts(page)).find((t) => t.text === "Пропустить")!;
-  await page.mouse.click(skip.x + skip.w / 2, skip.y + skip.h / 2);
+  // the welcome has no «skip» link (owner 2026-12-17): Telegram's Back closes it
+  expect(await seen(page, /^Пропустить$/)).toBe(false);
+  await page.goBack();
   await expect.poll(() => seen(page, WELCOME), { timeout: 10_000 }).toBe(false);
   expect(await flag(page)).toBe("1");
   await page.reload();
@@ -66,8 +67,9 @@ test("the owner's check button (?intro=1) shows it to a player with plays, once 
   await page.goto(`next/?intro=1${HASH}`);
   await home(page);
   await expect.poll(() => seen(page, WELCOME), { timeout: 30_000 }).toBe(true);
-  const skip = (await texts(page)).find((t) => t.text === "Пропустить")!;
-  await page.mouse.click(skip.x + skip.w / 2, skip.y + skip.h / 2);
+  // the welcome has no «skip» link (owner 2026-12-17): Telegram's Back closes it
+  expect(await seen(page, /^Пропустить$/)).toBe(false);
+  await page.goBack();
   await expect.poll(() => flag(page), { timeout: 10_000 }).toBe("1");
   await page.reload();
   await home(page);

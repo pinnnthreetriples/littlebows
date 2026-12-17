@@ -13,7 +13,6 @@ export const wheelLook = {
     hubK: 1.18,
     /** the pointer's pivot above the hub */
     pointerY: 112 - 596,
-    seg: { w: 540, h: 200, y: 20 },
     /** per sector count: [icon radius, number radius] */
     layout: {
       4: [292, 184], 5: [292, 186], 6: [292, 190], 7: [290, 195], 8: [286, 198], 9: [298, 207], 10: [310, 216], 11: [322, 226], 12: [334, 236],

@@ -1,5 +1,8 @@
-// Words with some of them in gold. A text marks its gold words with asterisks («получи *ключ* в комнату»); this lays the
-// words out in centred lines of at most a width, in the reading direction of the script (right to left for Arabic).
+// Words with some of them in gold. A text marks its gold words with asterisks («получи *ключ* в комнату»); a new line
+// starts a paragraph, and a paragraph that starts with a number («1. …») is a list item: its number hangs before its lines.
+// A no-break space glues two words so a line never breaks between them («видео ×1»). This lays the words out in lines of at
+// most a width, every line from the block's reading edge (left, right for Arabic), with the same space between all words;
+// the block sits in the middle, so the room at its two sides is the same.
 // One label per run of a word, so every language's own letters and the screen's pixel density work as everywhere else.
 import { Container } from "pixi.js";
 import { introLook } from "../../design/parts/intro";
@@ -7,82 +10,126 @@ import { lineOf, typeSet } from "../../design/type-set";
 import { label, type Label } from "../pixi/kit";
 import { isRtlText } from "../pixi/sticker";
 
-const SIZE = typeSet.text.size, LINE = lineOf(SIZE), GAP = SIZE * introLook.words.space;
+const L = introLook.words;
+const SIZE = typeSet.text.size, LINE = lineOf(SIZE), GAP = SIZE * L.space;
+const NUM = /^(\d+[.)])\s+/;
+const GLUE = "\u00a0";
 
 interface Piece { text: string; gold: boolean }
-/** a text split into words, each word into runs of one colour: "a *b*c d" → [[a], [b gold, c], [d]] */
-export function wordsOf(src: string): Piece[][] {
-  const words: Piece[][] = [];
-  let gold = false;
+interface Word { pieces: Piece[]; glued: boolean }
+/** a text split into words, each word into runs of one colour: "a *b*c d" → [[a], [b gold, c], [d]]; a word after a
+ *  no-break space is glued to the one before it */
+export function wordsOf(src: string): Word[] {
+  const words: Word[] = [];
+  let gold = false, glue = false;
   let cur: Piece[] = [];
   let buf = "";
   const flush = (): void => {
     if (buf) cur.push({ text: buf, gold });
     buf = "";
   };
-  const end = (): void => {
+  const end = (next: boolean): void => {
     flush();
-    if (cur.length) words.push(cur);
+    if (cur.length) words.push({ pieces: cur, glued: glue });
     cur = [];
+    glue = next;
   };
   for (const ch of src) {
     if (ch === "*") {
       flush();
       gold = !gold;
-    } else if (/\s/.test(ch)) end();
+    } else if (ch === GLUE) end(true);
+    else if (/\s/.test(ch)) end(false);
     else buf += ch;
   }
-  end();
+  end(false);
   return words;
 }
 
-type Run = { pieces: Label[]; w: number };
+type Run = { pieces: Label[]; w: number; glued: boolean };
+type Para = { num: Label | null; words: Run[] };
+type Line = { words: Run[]; w: number };
 
 export class Words extends Container {
-  private words: Run[] = [];
+  private paras: Para[] = [];
   private rtl: boolean;
   constructor(text: string) {
     super({ label: "words" });
     this.rtl = isRtlText(text);
-    for (const w of wordsOf(text)) {
-      const pieces = w.map((p) => label(p.text, p.gold ? "hot" : "text"));
-      this.words.push({ pieces, w: pieces.reduce((s, l) => s + l.textWidth, 0) });
-      this.addChild(...pieces);
+    for (const src of text.split("\n")) {
+      const m = NUM.exec(src);
+      const num = m ? label(m[1], "hot") : null;
+      if (num) this.addChild(num);
+      const words: Run[] = [];
+      for (const w of wordsOf(m ? src.slice(m[0].length) : src)) {
+        const pieces = w.pieces.map((p) => label(p.text, p.gold ? "hot" : "text"));
+        words.push({ pieces, w: pieces.reduce((s, l) => s + l.textWidth, 0), glued: w.glued });
+        this.addChild(...pieces);
+      }
+      if (words.length) this.paras.push({ num, words });
     }
   }
 
-  /** Lays the words in lines of at most `maxW`, each centred on x = 0, the first line's middle at y = line / 2.
-   *  Returns the block's width and height. */
-  layout(maxW: number): { w: number; h: number } {
-    const gap = GAP;
-    const lines: { words: Run[]; w: number }[] = [];
-    let cur = { words: [] as Run[], w: 0 };
-    for (const w of this.words) {
-      const next = cur.words.length ? cur.w + gap + w.w : w.w;
+  /** the words in lines of at most `maxW`; glued words go to a line together */
+  private wrap(words: Run[], maxW: number): Line[] {
+    const groups: Run[][] = [];
+    for (const w of words) {
+      if (w.glued && groups.length) groups[groups.length - 1].push(w);
+      else groups.push([w]);
+    }
+    const lines: Line[] = [];
+    let cur: Line = { words: [], w: 0 };
+    for (const g of groups) {
+      const gw = g.reduce((s, w) => s + w.w, 0) + GAP * (g.length - 1);
+      const next = cur.words.length ? cur.w + GAP + gw : gw;
       if (cur.words.length && next > maxW) {
         lines.push(cur);
-        cur = { words: [w], w: w.w };
+        cur = { words: [...g], w: gw };
       } else {
-        cur.words.push(w);
+        cur.words.push(...g);
         cur.w = next;
       }
     }
     if (cur.words.length) lines.push(cur);
-    let widest = 0;
-    lines.forEach((ln, i) => {
-      widest = Math.max(widest, ln.w);
-      // the cursor runs from the line's reading start; a piece's origin is its left edge
-      let x = this.rtl ? ln.w / 2 : -ln.w / 2;
-      for (const w of ln.words) {
-        let px = x;
-        for (const p of w.pieces) {
-          if (this.rtl) px -= p.textWidth;
-          p.position.set(px, (i + 0.5) * LINE);
-          if (!this.rtl) px += p.textWidth;
-        }
-        x = this.rtl ? x - w.w - gap : x + w.w + gap;
+    return lines;
+  }
+
+  /** puts a line's words from `x` (its reading start) on the line whose middle is `y` */
+  private put(ln: Line, x: number, y: number): void {
+    for (const w of ln.words) {
+      let px = x;
+      for (const p of w.pieces) {
+        if (this.rtl) px -= p.textWidth;
+        p.position.set(px, y);
+        if (!this.rtl) px += p.textWidth;
+      }
+      x = this.rtl ? x - w.w - GAP : x + w.w + GAP;
+    }
+  }
+
+  /** Lays the words in lines of at most `maxW`, every line from the block's reading edge; the block is as wide as its widest
+   *  line and centred on x = 0 (so the room at its two sides is the same), the first line's middle at y = line / 2.
+   *  Returns the block's width and height. */
+  layout(maxW: number): { w: number; h: number } {
+    const dir = this.rtl ? -1 : 1;
+    // every number of a list hangs in one column as wide as the widest of them
+    const numW = Math.max(0, ...this.paras.map((p) => p.num?.textWidth ?? 0));
+    const indent = numW ? numW + SIZE * L.numGap : 0;
+    const laid = this.paras.map((p) => {
+      const ind = p.num ? indent : 0;
+      return { p, ind, lines: this.wrap(p.words, maxW - ind) };
+    });
+    const widest = Math.max(0, ...laid.flatMap(({ ind, lines }) => lines.map((l) => ind + l.w)));
+    const start = (-dir * widest) / 2;
+    let y = 0;
+    laid.forEach(({ p, ind, lines }, i) => {
+      if (i) y += LINE * L.para;
+      if (p.num) p.num.position.set(this.rtl ? start - p.num.textWidth : start, y + LINE / 2);
+      for (const ln of lines) {
+        this.put(ln, start + dir * ind, y + LINE / 2);
+        y += LINE;
       }
     });
-    return { w: widest, h: lines.length * LINE };
+    return { w: widest, h: y };
   }
 }

@@ -1,7 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin } from "./api";
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
@@ -174,7 +174,7 @@ export async function checkHeld(): Promise<boolean> {
     // ?demo&held=N: a held deck of N videos (to try a reload in the middle of the deck without the server)
     const n = Number(dev("held") ?? 0);
     held = n > 0 && localStorage.getItem("lbDemoHeldDone") !== "1" ? demoHeld(n) : null;
-    // ?demo&trio=1: the newbie's three chests wait (they open at the start, as after a reload)
+    // ?demo&trio=1: the three chests of a won video wait (they open at the start, as after a reload)
     if (!held && demoTrio()) held = { ...demoHeld(1), cards: [], chests: DEMO_CHESTS };
     return !!held;
   }
@@ -414,9 +414,10 @@ export function saveDeckChoice(playId: number | undefined, cardId: number, kind:
 // ---- the newbie's three chests (server: services/games/chests.py) ----
 const DEMO_CHESTS: Chests = { count: 3, price: 120, left: 900 };
 const demoTrio = (): boolean => dev("trio") !== null && sessionStorage.getItem("lbDemoTrioDone") !== "1";
-/** The chests of this play (a video won by a newbie), or null: the cards as usual. Demo: ?trio=1 on a one-video win. */
+/** The chests of this play (a win of one video, every time: owner 2026-12-17), or null: the cards as usual. */
 export function chestsOf(play: Play | null, prize: Prize): Chests | null {
-  if (DEMO) return demoTrio() && prize.kind === "video" && prize.n === 1 ? DEMO_CHESTS : null;
+  // demo: `&cards=N` asks for a deck of N cards instead
+  if (DEMO) return prize.kind === "video" && prize.n === 1 && dev("cards") === null ? DEMO_CHESTS : null;
   return play?.chests ?? null;
 }
 
@@ -495,7 +496,10 @@ export async function topup(stars: number, method: string): Promise<{ url?: stri
   return call<{ url: string }>("/api/wallet/topup", { stars, method });
 }
 
-const AGO: [string, number, number][] = [["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
+const AGO: [string, number, number][] = [["chests", -120, 30], ["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
+/** The player's Telegram photo for the profile (the demo has none: its player shows the initial). */
+export const playerPhoto = (): Promise<ImageBitmap | null> => (DEMO ? Promise.resolve(null) : photo());
+
 /** A page of the ledger, newest first: stars (topup, spin, win) and the wheel's wins (won_video, won_tries, won_key,
  * won_discount). `next` is the server's cursor for the page after it, sent back as it came (an opaque string; older
  * servers give a number). */

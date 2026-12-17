@@ -14,7 +14,6 @@ export const K0 = G.k0;
 export const HUBK = G.hubK;
 /** the pointer's pivot above the hub */
 export const POINTER_Y = G.pointerY;
-export const SEG = G.seg;
 const LAYOUT = G.layout;
 
 export interface Geo {

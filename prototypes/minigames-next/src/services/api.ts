@@ -63,6 +63,17 @@ export async function call<T>(path: string, body?: unknown, method?: string): Pr
   }
 }
 
+/** The player's own Telegram photo, which the server fetches through the bot (webapp/photo.py: the page may show no
+ *  pictures from other sites); null when there is none or it did not come. Not through `call`: its 404 would end the game. */
+export async function photo(): Promise<ImageBitmap | null> {
+  try {
+    const r = await fetch(BASE.replace(/\/$/, "") + "/api/photo", { headers: { Authorization: authorization() } });
+    return r.status === 200 ? await createImageBitmap(await r.blob()) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A failure the same request may be sent again for: no answer, or 502/503/504 from the proxy. */
 export const isRetryable = (e: unknown): boolean => e instanceof ApiError && e.code !== "busy" && retryable(e.status);
 

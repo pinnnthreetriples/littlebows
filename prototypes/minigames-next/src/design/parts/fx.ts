@@ -34,10 +34,6 @@ export const fxLook = {
       stops: [[0, "white", 0], [0.42, "gold1", 0.5], [0.5, "white", 1], [0.58, "gold1", 0.5], [1, "white", 0]],
       along: [[0, 0], [0.18, 1], [0.86, 1], [1, 0]],
     },
-    /** a spotlight's cone on the deck's stage (owner 2026-12-15: the beams were flat triangles with a hard edge): `rows`
-     *  thin rows, each brightest on the cone's axis and fading out to nothing at its edge; the cone's half width at the
-     *  lens and at the far end (shares of the picture's width), its brightness along the way, how sharp the fall to the edge */
-    stageBeam: { w: 192, h: 256, rows: 128, top: 0.05, bottom: 0.5, color: "cream1", along: [[0, 0], [0.05, 1], [0.35, 0.6], [0.7, 0.22], [1, 0]], core: 0.12, mid: [0.5, 0.42] },
     /** a mask that lets a picture's foot fade away: solid down to `from` of its height, nothing at the bottom */
     fadeFoot: { w: 4, h: 128, from: 0.55 },
     /** tension beam under the pointer */

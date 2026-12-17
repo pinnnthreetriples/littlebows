@@ -13,7 +13,7 @@ import type { RibbonTone } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease, palette, time, z } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
-import { Frame, panel } from "../../ui/pixi/frames";
+import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { label, pressable, sharpPic } from "../../ui/pixi/kit";
 import { shine } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -146,13 +146,7 @@ export class Sheet {
       const line = label(text, "row", { align: "center", wrap: w - E.padX * 2 });
       const h = line.height + E.padY * 2;
       const box = new Container({ label: "sheetError" });
-      box.addChild(
-        new Graphics()
-          .roundRect(0, 0, w, h, E.radius)
-          .fill({ color: palette[E.fill], alpha: E.fillAlpha })
-          .roundRect(E.rimW / 2, E.rimW / 2, w - E.rimW, h - E.rimW, E.radius)
-          .stroke({ color: palette[E.rim], alpha: E.rimAlpha, width: E.rimW }),
-      );
+      box.addChild(plate(w, h, { r: E.radius, fill: E.fill, alpha: E.fillAlpha, rim: E.rim, rimAlpha: E.rimAlpha, rimW: E.rimW }));
       line.position.set(w / 2, h / 2);
       box.addChild(line);
       box.position.set(LY.border + E.margin, this.errAt);

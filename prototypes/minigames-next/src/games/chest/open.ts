@@ -6,6 +6,7 @@ import { acquire, release } from "../../core/assets";
 import type { Layout } from "../../core/layout";
 import { go, popOverlay, pushOverlay, ready } from "../../core/nav";
 import { setScene as setTeleScene } from "../../core/telemetry";
+import { onLayout } from "../../core/viewport";
 import type { Prize } from "../../design/catalog";
 import { homeLook } from "../../design/parts/home";
 import { palette } from "../../design/tokens";
@@ -32,6 +33,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize): Promise<bo
   const known = roomKnown();
   let entered = false;
   let end: ChestEnd | null = null;
+  let stopFit: (() => void) | null = null;
   setTeleScene("chest");
   const shade = new Sprite(Texture.WHITE);
   shade.tint = palette.night5;
@@ -50,6 +52,15 @@ export async function openDeck(root: Container, L: Layout, p: Prize): Promise<bo
     pushOverlay("modal", "deck", () => leave());
     // a newbie's scenario video comes as three closed chests (trio.ts; it takes itself down), else the deck's chest
     const size = { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, trio = chestsOf(last(), p);
+    // the chest is laid out once, for the window it opened in: a window that changes size later (Telegram's window
+    // dragged on a computer, a phone turned) gets it scaled to fit and centred, the shade over all of it
+    stopFit = onLayout((l) => {
+      shade.width = l.width;
+      shade.height = l.height;
+      const h = l.height - l.safe.top - l.safe.bottom, k = Math.min(l.width / size.w, h / size.h);
+      host.scale.set(k);
+      host.position.set((l.width - size.w * k) / 2, l.safe.top + (h - size.h * k) / 2);
+    });
     end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left, known);
     const r = end.result;
     // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
@@ -69,6 +80,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize): Promise<bo
     }
     return entered;
   } finally {
+    stopFit?.();
     popOverlay("deck");
     end?.dispose();
     host.destroy({ children: true, context: true });

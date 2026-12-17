@@ -1,5 +1,6 @@
-"""The newbie's three chests: the scenario's video as a choice of one free chest, all three for
-stars, or a key; held like a deck, settled once, the first video when time runs out."""
+"""The three chests: a one-video win (the newbie's scenario video and any other) as a choice of one
+free chest, all three for stars, or a key; held like a deck, settled once, the first video when
+time runs out."""
 
 import json
 from datetime import timedelta
@@ -16,6 +17,7 @@ from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import chests
 from shop_bot.services.games.deck import settle_expired
+from shop_bot.services.games.scenarios import set_enabled
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_dispatch import dispatch
 from tests.unit.starter_fakes import STARTER, setup
@@ -121,11 +123,54 @@ async def test_a_chest_is_not_a_deck_and_a_bad_chest_is_refused(
     assert (await chest_row(sessionmaker, body["play_id"])).outcome is None
 
 
-async def test_fewer_than_three_gifts_give_the_video_as_before(
+async def test_fewer_than_three_gifts_give_three_videos_as_a_purchase_would(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     body = await to_the_video(web, sessionmaker, gifts=2)
+    assert body["chests"]["count"] == 3 and "cards" not in body
+    lines, _, _ = await owned(sessionmaker, body["order_id"])
+    assert len(set(lines)) == 3
+
+
+async def _no_scenarios(maker: async_sessionmaker) -> None:
+    async with maker() as session:
+        uow = Uow(session)
+        for scenario in await uow.scenarios.scenarios():
+            await set_enabled(uow, scenario.id, False)
+        await uow.commit()
+
+
+async def test_every_one_video_win_comes_as_chests(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """Not only the newbie's scenario video (owner 2026-12-17): any player, every time."""
+    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),), tries=1)
+    await _no_scenarios(sessionmaker)
+    for n in range(2):
+        resp = await play(web, game_id, tier_id, request_id=f"every-req-{n:04d}", deck=True)
+        body = await resp.json()
+        assert resp.status == 200 and body["chests"]["count"] == 3, body
+        lines, _, _ = await owned(sessionmaker, body["order_id"])
+        assert len(set(lines)) == 3
+        assert (await pick(web, body["play_id"], "one", 2)).status == 200
+
+
+async def test_fewer_than_three_videos_give_the_video_as_before(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),), links=2)
+    await _no_scenarios(sessionmaker)
+    body = await (await play(web, game_id, tier_id, deck=True)).json()
     assert "chests" not in body and len(body["cards"]) == 1
+
+
+async def test_a_bigger_win_is_a_deck_not_chests(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),))
+    await _no_scenarios(sessionmaker)
+    body = await (await play(web, game_id, tier_id, deck=True)).json()
+    assert "chests" not in body and len(body["cards"]) == 2
 
 
 async def test_the_switch_off_gives_the_video_as_before(

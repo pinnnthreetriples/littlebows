@@ -17,10 +17,10 @@ export function toast(text: string, avoid?: { y: number; height: number } | "top
     el = document.createElement("div");
     el.setAttribute("role", "status");
     el.style.cssText =
-      "position:fixed;left:0;right:0;margin-inline:auto;width:fit-content;max-width:calc(100% - 48px);" +
+      `position:fixed;left:0;right:0;margin-inline:auto;width:fit-content;max-width:calc(100% - ${T.side}px);` +
       "padding:var(--sp-3) var(--sp-5);border-radius:var(--r-pill);background:var(--c-violet16);color:var(--c-white);" +
       "font:var(--fw-caption) var(--fs-caption)/var(--lh-caption) var(--ff-text);text-align:center;" +
-      "box-shadow:0 0 0 1.5px var(--c-gold6),0 6px 14px rgb(var(--rgb-ink6) / .55);z-index:var(--z-toast);pointer-events:none;opacity:0";
+      `box-shadow:0 0 0 ${T.rim}px var(--c-gold6),0 ${T.drop[0]}px ${T.drop[1]}px rgb(var(--rgb-ink6) / ${T.dropAlpha});z-index:var(--z-toast);pointer-events:none;opacity:0`;
     document.getElementById("ui")!.appendChild(el);
   }
   const box = el;

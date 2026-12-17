@@ -1,4 +1,4 @@
-"""The newbie's three chests in «🍀 Зона удачи» (services/games/chests.py): the switch and the
+"""The three chests of a one-video win in «🍀 Зона удачи» (services/games/chests.py): the switch and the
 price of «open all», picked from a short list."""
 
 from shop_bot.handlers.admin.common import panel
@@ -11,8 +11,8 @@ from shop_bot.services.render import Rendered, Rows
 
 ACTIONS = ("chests", "chests_price", "chests_set")
 ABOUT = (
-    "🧰 Сундуки новичка (в новой игре): вместо видео сценария — 3 закрытых сундука. Один "
-    "открывается бесплатно, все три — за звёзды с игрового счёта, или новичок продаёт их за 1 🔑."
+    "🧰 Сундуки (в новой игре): выигрыш 1 видео приходит как 3 закрытых сундука. Один "
+    "открывается бесплатно, все три — за звёзды с игрового счёта, или игрок продаёт их за 1 🔑."
 )
 
 
@@ -20,7 +20,7 @@ async def chests_block(ctx: Ctx) -> tuple[str, Rows]:
     on = await ctx.uow.settings.get_bool(chests.SWITCH)
     price = await chests.price(ctx.uow)
     rows: Rows = [
-        [cb(f"🧰 Сундуки новичка: {'вкл' if on else 'выкл'}", game_cb("chests"))],
+        [cb(f"🧰 Сундуки за 1 видео: {'вкл' if on else 'выкл'}", game_cb("chests"))],
         [cb(f"🧰 Открыть все сундуки: ⭐ {price}", game_cb("chests_price"))],
     ]
     return ABOUT, rows

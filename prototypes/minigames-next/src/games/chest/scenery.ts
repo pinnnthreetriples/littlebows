@@ -7,7 +7,8 @@ import { Container, Sprite } from "pixi.js";
 import { ease, palette } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
 import { D2R, TAU } from "../../fx/curves";
-import { glow, stageBeam, fadeFoot } from "../../fx/textures";
+import { glow, fadeFoot, spotPool } from "../../fx/textures";
+import { spotlightLook as SL } from "../../design/parts/spotlight";
 import { tex } from "../../core/assets";
 import { Frame } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
@@ -22,16 +23,27 @@ export class Scenery {
   readonly floor = new Container({ label: "stageFloor" });
   private count: Sticker;
   readonly plaque = new Container({ label: "plaque" });
+  /** the spotlights' beams (in `back`; a screen may lift them over its own parts: the three chests' ribbon) */
+  readonly light = new Container({ label: "stageLight" });
   private beams: Sprite[] = [];
+  /** the spotlights and where their glass is from the mount, unturned */
+  private lamps: { lamp: Sprite; dx: number; dy: number }[] = [];
+  /** the pools of light where the beams fall */
+  private pools: Sprite[] = [];
   private podGlow: Sprite;
   private bulbs: { list: Bulb[]; period: number }[] = [];
   private curtains: Container[] = [];
   private arch = new Container({ label: "arch" });
 
+  /** where the left and the right lamp point */
+  private aims: { x: number; y: number }[];
+
   /** cx: the middle of the screen; foc: the card's centre; s: the card zone's scale; low: the plaque ends above this
-   *  (on a low screen its chains are drawn up under the arch) */
-  constructor(cx: number, foc: { x: number; y: number }, s: number, low = Infinity) {
-    const lit = new Container(), bulbOff = new Container(), bulbOn = new Container();
+   *  (on a low screen its chains are drawn up under the arch); aims: where the lamps point (else the podium) */
+  constructor(cx: number, foc: { x: number; y: number }, s: number, low = Infinity, aims?: { x: number; y: number }[]) {
+    const floor = { x: foc.x, y: foc.y + S.podium.dy * s };
+    this.aims = aims ?? [floor, floor];
+    const lit = this.light, bulbOff = new Container(), bulbOn = new Container();
     // the warm light behind the card
     const g = new Sprite(glow());
     g.anchor.set(0.5);
@@ -42,21 +54,31 @@ export class Scenery {
     g.alpha = S.glow.alpha;
     g.position.set(foc.x, foc.y + S.glow.dy * s);
     // the spots and their beams (the beam starts at the lens)
-    const spots: Sprite[] = [];
+    const spots: Sprite[] = [], mounts: Sprite[] = [];
+    const SP = S.spot;
     for (const side of [-1, 1]) {
-      const sp = pic("sc_spot", S.spot.w, 0, 0);
+      // the clamp holds still on the arch; the lamp turns on the bolt under it, the glass's offset from the bolt (mirrored
+      // on the right) turning with it
+      const sp = pic("sc_spot_lamp", SP.w, SP.pivot.x, SP.pivot.y);
+      const mt = pic("sc_spot_mount", SP.w * SP.mount.w, SP.mount.at.x, SP.mount.at.y);
       sp.scale.x *= -side;
-      sp.position.set(cx + (side < 0 ? S.spot.x : -S.spot.x), S.spot.y);
+      mt.scale.x *= -side;
+      const bolt = { x: cx - side * SP.x, y: SP.y + mt.height * SP.mount.at.y };
+      sp.position.set(bolt.x, bolt.y);
+      mt.position.set(bolt.x, bolt.y);
       spots.push(sp);
-      const bm = new Sprite(stageBeam());
-      bm.anchor.set(0.5, 0);
+      mounts.push(mt);
+      this.lamps.push({ lamp: sp, dx: -side * SP.w * (SP.lens.x - SP.pivot.x), dy: sp.height * (SP.lens.y - SP.pivot.y) });
+      const bm = pic("sc_beam", tex("sc_beam").width, 0.5, 0);
       bm.blendMode = "add";
-      bm.width = S.beam.w;
-      bm.height = S.beam.h;
-      bm.alpha = S.beam.alpha;
-      bm.position.set(cx + side * (-S.spot.x - S.spot.w * S.spot.lens.x), S.spot.y + sp.height * S.spot.lens.y);
+      bm.alpha = SL.beam.alpha;
+      const pool = new Sprite(spotPool());
+      pool.anchor.set(0.5);
+      pool.blendMode = "add";
+      pool.alpha = SL.pool.lit;
       this.beams.push(bm);
-      lit.addChild(bm);
+      this.pools.push(pool);
+      lit.addChild(pool, bm);
     }
     // the curtains
     for (const side of [-1, 1]) {
@@ -102,7 +124,8 @@ export class Scenery {
     this.plaque.addChild(pl, this.count);
     this.plaque.pivot.set(cx, P.y + P.h / 2);
     this.plaque.position.set(cx, Math.min(P.y, low - P.h) + P.h / 2);
-    this.back.addChild(g, lit, ...this.curtains, this.arch, ...spots, this.plaque, bulbOff, bulbOn);
+    // the clamps' rails go behind the arch: the lamps hang from it
+    this.back.addChild(g, lit, ...this.curtains, ...mounts, this.arch, ...spots, this.plaque, bulbOff, bulbOn);
     // the podium, its light and bulbs
     const pod = pic("sc_podium", S.podium.w * s);
     pod.position.set(foc.x, foc.y + S.podium.dy * s);
@@ -148,6 +171,7 @@ export class Scenery {
   /** the stage comes in: everything fades in, the curtains slide in, the arch drops */
   show(t: number): void {
     gsap.to([this.back, this.floor], { alpha: 1, duration: t, ease: ease.out });
+    if (this.light.parent !== this.back) gsap.fromTo(this.light, { alpha: 0 }, { alpha: 1, duration: t, ease: ease.out });
     this.curtains.forEach((c, i) => gsap.from(c, { x: c.x + (i ? S.show.curtainDx : -S.show.curtainDx), duration: t * 2, ease: ease.out }));
     gsap.from(this.arch, { y: -S.show.archDy, duration: t * 2, ease: ease.out });
     gsap.from(this.plaque, { y: this.plaque.y - S.show.archDy, duration: t * 2, ease: ease.pop });
@@ -156,8 +180,27 @@ export class Scenery {
   update(t: number): void {
     const W = S.beam;
     this.beams.forEach((b, i) => {
-      const side = i ? 1 : -1, per = i ? W.periodR : W.periodL;
-      b.rotation = side * (W.rot + W.sway * Math.sin((t / per) * TAU * 0.5)) * D2R;
+      const side = i ? 1 : -1, per = i ? W.periodR : W.periodL, { lamp, dx, dy } = this.lamps[i], aim = this.aims[i];
+      // as on the loading page: the lamp turns to its aim (swaying a little), the beam leaves the middle of its glass
+      // and reaches past the aim, a pool of light lies where it falls; the glass moves as the lamp turns, so a few rounds
+      const swing = side * W.sway * Math.sin((t / per) * TAU * 0.5) * D2R;
+      let r = 0, x = 0, y = 0, ph = 0, d = 0;
+      for (let k = 0; k < 3; k++) {
+        const c = Math.cos(r), s = Math.sin(r);
+        x = lamp.x + dx * c - dy * s;
+        y = lamp.y + dx * s + dy * c;
+        d = Math.hypot(aim.x - x, aim.y - y);
+        ph = -Math.atan2(aim.x - x, aim.y - y) + swing;
+        r = ph - side * W.rot * D2R;
+      }
+      lamp.rotation = r;
+      b.position.set(x, y);
+      b.rotation = ph;
+      b.scale.set((d * SL.beam.len) / b.texture.height);
+      const p = this.pools[i], fx = x - Math.sin(ph) * d, fy = y + Math.cos(ph) * d;
+      p.position.set(fx, fy);
+      p.width = d * SL.beam.len * SL.pool.w;
+      p.height = d * SL.beam.len * SL.pool.h;
     });
     const P = S.podGlow;
     this.podGlow.alpha = P.alpha * (P.low + (1 - P.low) * (0.5 + 0.5 * Math.cos((t / P.period) * TAU * 0.5)));

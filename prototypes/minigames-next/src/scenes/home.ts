@@ -30,13 +30,13 @@ import { atlasPiece } from "../ui/pixi/atlas";
 import { blit } from "../ui/pixi/painter";
 import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
-import { Sticker } from "../ui/pixi/sticker";
+import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
 import { applyWin, getOffer, getSectors, getWallet, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
-import { ApiError, DEMO, dev, wording } from "../services/api";
+import { ApiError, dev, wording } from "../services/api";
 import { reloadOnce } from "../services/reload";
 import { sapperOpen } from "../services/sapper";
 import { WheelView } from "../games/wheel/view";
@@ -281,7 +281,7 @@ class Home implements Scene {
     this.buildGames();
     this.buildGame();
     this.ui.addChild(this.more, this.tick, this.offer, this.games, this.top);
-    this.more.setStars(DEMO ? null : getWallet().stars);
+    this.more.setStars(getWallet().stars);
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.ui, this.uiGlow);
     // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
@@ -339,7 +339,7 @@ class Home implements Scene {
     onWallet(() => {
       this.syncOffer();
       this.syncNumbers(true);
-      this.more.setStars(DEMO ? null : getWallet().stars);
+      this.more.setStars(getWallet().stars);
       this.maybeDoor();
     });
     this.maybeDoor();
@@ -462,16 +462,31 @@ class Home implements Scene {
     const cycle = (x0: number, into: Container): number => {
       let x = x0;
       for (const w of feed) {
-        const e = new Container();
+        const e = new Container({ label: "feedLine" });
         const ic = pic(feedArt(w), T.iconPic, 0, 0.5);
         ic.height = H.ticker.iconH;
         ic.scale.x = ic.scale.y;
-        const a = label(tr(`feed.${w.kind}`, { who: w.who || tr("feed.player"), n: w.n }), "line");
-        a.x = ic.width + T.nameGap;
-        e.addChild(ic, a);
+        // the winner's name in white (the server hides it: «М***»), what was won in gold, in the reading order of the script.
+        // The letters' middle (between the capitals' top and the line) stands on the icon's middle; the hiding asterisks,
+        // which the font draws at the capitals' top, come down to that middle too
+        const who = w.who || tr("feed.player");
+        const hid = /^(.*?)(\*+)$/.exec(who);
+        const name = label(hid ? hid[1] : who, "row");
+        const stars = hid ? label(hid[2], "row") : null;
+        const prize = label(tr(`feed.${w.kind}`, { n: w.n }), "hot");
+        const pieces: Container[] = stars ? [name, stars, prize] : [name, prize];
+        if (isRtlText(prize.text)) pieces.reverse();
+        let px = ic.width + T.nameGap;
+        pieces.forEach((p, i) => {
+          if (i) px += [p, pieces[i - 1]].includes(name) && [p, pieces[i - 1]].includes(stars as Container) ? T.starsGap : T.prizeGap;
+          p.position.set(px, T.textDy + (p === stars ? T.starsDy : 0));
+          px += p.width;
+        });
+        const ew = px;
+        e.addChild(ic, ...pieces);
         e.x = x;
-        x += a.x + a.width + T.itemGap;
-        this.tickItems.push({ e, w: a.x + a.width });
+        x += ew + T.itemGap;
+        this.tickItems.push({ e, w: ew });
         into.addChild(e);
       }
       return x - x0;

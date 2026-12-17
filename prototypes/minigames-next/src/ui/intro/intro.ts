@@ -1,6 +1,6 @@
 // The first-visit tutorial (owner 2026-12-15): three steps over the home, each one tap. 1 — the welcome window; 2 — the
 // wheel with its «КРУТИТЬ» lit and a hint beside it; 3 — the secret room's door lit, with what the room plays for and where a key comes from; its «ПОНЯТНО» only closes the tutorial (the player stays on the home). The dim
-// over the home eats every tap (only the tutorial's own buttons answer); «Пропустить», Telegram's Back and finishing the last
+// over the home eats every tap (only the tutorial's own buttons answer); Telegram's Back and finishing the last
 // step set the device's «done» flag. What is lit comes from the home's live objects every frame, so the window follows a
 // resize and the door's bob. All of its look is design/parts/intro.ts.
 import gsap from "gsap";
@@ -56,9 +56,8 @@ export class Intro {
 
   constructor(private hooks: IntroHooks) {
     this.welcome = new Welcome(
-      { title: tr("intro.welcome"), big: tr("intro.big"), body: tr("intro.text"), go: tr("intro.go"), skip: tr("intro.skip") },
+      { title: tr("intro.welcome"), big: tr("intro.big"), body: tr("intro.text"), go: tr("intro.go") },
       () => void this.next(),
-      () => void this.end(),
     );
     this.root.eventMode = "static";
     this.root.addChild(this.lit, this.welcome);
@@ -69,7 +68,7 @@ export class Intro {
   /** shows the first step */
   open(): void {
     this.hooks.parent.addChild(this.root);
-    // Telegram's Back (and the browser's) skips the tutorial, like «Пропустить»
+    // Telegram's Back (and the browser's) closes the tutorial
     pushOverlay("modal", "intro", () => void this.end());
     this.fit();
     this.stops.push(onFrame(this.frame), onLayout(() => this.fit()));

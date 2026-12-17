@@ -5,9 +5,38 @@ import { HASH, QUERY, installTelegram, mockServer, stateBody } from "../bot/tg";
 import { open, settle, texts } from "./helpers";
 
 type Win = { who: string; kind: string; n: number };
-/** a line of the ticker: «who: what» of any prize kind (the player's other texts on the home have no colon) */
-const LINE = /^.+: .*(видео|попыт|скидка|ключ|★)/;
-const lines = async (page: Page) => (await texts(page)).filter((t) => LINE.test(t.text) && !t.off);
+/** the ticker's lines on the screen: each is its own labels (the name, the hiding asterisks, the prize) read in a row,
+ *  the asterisks glued to the name, the prize after a space; with the size of its letters on the screen */
+const lines = async (page: Page): Promise<{ text: string; px: number }[]> => {
+  // read in one go: the ticker moves between two reads
+  const { rows, shown } = await page.evaluate(() => {
+    type Node = { label?: string; text?: string; visible: boolean; children?: Node[]; getBounds: () => { x: number; y: number } };
+    type Probe = { stage(): Node; texts(): { text: string; x: number; y: number; px: number; off: boolean }[] };
+    const probe = (window as unknown as { __probe: Probe }).__probe;
+    const out: { text: string; x: number; y: number }[][] = [];
+    const walk = (c: Node): void => {
+      if (!c.visible) return;
+      if (c.label === "feedLine") {
+        out.push((c.children ?? []).filter((k) => typeof k.text === "string").map((k) => {
+          const b = k.getBounds();
+          return { text: k.text as string, x: Math.round(b.x), y: Math.round(b.y) };
+        }));
+        return;
+      }
+      (c.children ?? []).forEach(walk);
+    };
+    walk(probe.stage());
+    return { rows: out, shown: probe.texts().filter((t) => !t.off) };
+  });
+  return rows
+    .map((parts) => {
+      const on = parts.map((p) => shown.find((t) => t.text === p.text && Math.abs(t.x - p.x) <= 2 && Math.abs(t.y - p.y) <= 2));
+      if (on.some((t) => !t)) return null;
+      const text = parts.map((p, i) => (i && !/^\*+$/.test(p.text) ? " " : "") + p.text).join("");
+      return { text, px: Math.min(...on.map((t) => t?.px ?? 0)) };
+    })
+    .filter((l): l is { text: string; px: number } => l !== null);
+};
 
 const FEED: Win[] = [
   { who: "Зи***", kind: "videos", n: 3 }, { who: "Кр***", kind: "discount", n: 20 }, { who: "", kind: "tries", n: 2 },
@@ -47,7 +76,7 @@ test("5 lines or more: the ticker's texts are only the feed's", async ({ page })
     await page.waitForTimeout(700);
   }
   expect(seen.size, "lines seen").toBeGreaterThan(0);
-  const allowed = [/^Зи\*\*\*: 3 видео$/, /^Кр\*\*\*: скидка 20%$/, /^Игрок: 2 попытки$/, /^Бо\*\*\*: 1 ключ$/, /^Ля\*\*\*: \+50 ★ в секретной комнате$/, /^Ни\*\*\*: 10 видео$/];
+  const allowed = [/^Зи\*\*\* \+3 видео$/, /^Кр\*\*\* скидка 20%$/, /^Игрок \+2 попытки$/, /^Бо\*\*\* \+1 ключ$/, /^Ля\*\*\* \+50 ★$/, /^Ни\*\*\* \+10 видео$/];
   for (const s of seen) expect(allowed.some((re) => re.test(s.replace(/\u00A0/g, " "))), `a made-up line: ${s}`).toBe(true);
 });
 

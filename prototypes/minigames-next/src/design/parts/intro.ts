@@ -6,7 +6,11 @@ export const introLook = {
   /** seconds after the home's entrance before the tutorial opens */
   openDelay: 2.2,
   /** the space between the words of the texts, a share of the letters' size */
-  words: { space: 0.3 },
+  words: {
+    space: 0.3,
+    /** the extra space between two paragraphs (a share of the line); a list's number and the gap after it (share of the size) */
+    para: 0.35, numGap: 0.35,
+  },
   /** the dim over the home: its colour, how dark, how long it takes to come */
   dim: { color: "ink6", alpha: 0.82, fade: time.medium3 },
   /** the lit window cut out of the dim: its room around the object (px on the screen), the corner, the rim */
@@ -22,7 +26,7 @@ export const introLook = {
     maxW: 320, minScale: 0.86,
     /** how near the screen's top and bottom a card may come */
     edge: 8,
-    padX: 20, padTop: 14, padBottom: 10, border: 20,
+    padX: 20, padTop: 24, padBottom: 14, border: 20,
     /** words → button, button → bottom edge */
     gap: 8,
     /** its button (the lamp button's «main» size, the same everywhere) */
@@ -46,8 +50,7 @@ export const introLook = {
     ribbon: { k: 1, panelDrop: 70, below: 8 },
     big: { line: 22, gap: 8 },
     body: { gap: 12 },
-    button: { ...cta.main, gap: 12 },
-    link: { h: 14, gap: 4, color: "violet1", underline: 1, underlineDy: 9, hit: { w: 160, h: 48 } },
+    button: cta.main,
     /** at the smallest scale the words (the set's 14) are still the game's smallest readable size */
     minScale: 0.86,
     /** a main word (the greeting, the big line, the buttons) is never under this on the screen; passes of the ribbon's fit */

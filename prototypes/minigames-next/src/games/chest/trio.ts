@@ -59,7 +59,8 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     const btn = buttons(lay, info.price, () => void act("sell", null), () => void act("all", null));
     const lamps: LampButton[] = [...btn.lamps];
     // the middle chest stands in front of the side ones
-    root.addChild(scenery.back, rays, scenery.floor, row[0].slot, row[2].slot, row[1].slot, hint, title, btn.bar);
+    // the beams fall on the chests, behind the ribbon and the bubble: they never touch their words (owner 2026-12-17)
+    root.addChild(scenery.back, rays, scenery.floor, row[0].slot, row[2].slot, row[1].slot, scenery.light, title, hint, btn.bar);
     hint.alpha = btn.bar.alpha = 0;
     const ticks: ((t: number) => void)[] = [];
 

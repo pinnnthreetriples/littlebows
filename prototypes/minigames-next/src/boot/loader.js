@@ -35,7 +35,7 @@
   function light(v) {
     if (v <= p) return;
     p = v;
-    shade.style.transform = "translateY(" + -(1 - (D.from + (D.to - D.from) * p)) * 50 + "%)";
+    shade.style.transform = "translateY(" + -(1 - (D.from + (D.to - D.from) * p)) * 50 + "%)"; // not-look: 50 % of the shade = one picture (the shade is 200 % tall: design/boot-css.ts)
     for (var i = 0; i < bulbs.length; i++) if (D.bulbs[i] <= p) bulbs[i].classList.add("on");
   }
   function creep() {

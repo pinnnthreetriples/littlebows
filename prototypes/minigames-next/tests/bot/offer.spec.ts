@@ -1,5 +1,5 @@
 // The home's discount plate in the bot build: it shows the player's own discount from /api/state (its percent, its
-// time, «на покупку видео» always, one line under the title), none without one, and the one a play won once the player is home.
+// time, the title alone), none without one, and the one a play won once the player is home.
 import { test, expect, type Page } from "@playwright/test";
 import { home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, texts, watch } from "./tg";
 
@@ -10,14 +10,13 @@ const plate = async (page: Page) => {
   const all = (await texts(page)).filter((t) => /СКИДКА|покупк/.test(t.text) && !t.off).map((t) => t.text);
   return all.length > 1 ? [all[0], all.slice(1).join(" ")] : all;
 };
-const SUB = "на покупку видео";
 
 test("the plate shows the server's discount: -25 % on one purchase of regular videos, its own time", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page, stateBody({ offer: won(25, 3725) }));
   await openGame(page);
   await home(page);
-  expect(await plate(page)).toEqual(["СКИДКА −25%", SUB]);
+  expect(await plate(page)).toEqual(["СКИДКА −25%"]);
   // the clock counts down from what the server said (1:02:05), not from a day
   // (every character of the clock is its own cell: read them in the order they stand)
   const cells = (await texts(page)).filter((t) => /^[\d:]$/.test(t.text) && !t.off).map((t) => t.text).join("");
@@ -34,7 +33,7 @@ test("no discount, no plate; a discount without a scope still says what it is fo
   await page.route("**/api/state", (r) => json(r, stateBody({ offer: bare })));
   await page.reload();
   await home(page);
-  expect(await plate(page)).toEqual(["СКИДКА −10%", SUB]);
+  expect(await plate(page)).toEqual(["СКИДКА −10%"]);
 });
 
 test("a discount won on the wheel shows on the plate once the player is back home", async ({ page }) => {
@@ -64,5 +63,5 @@ test("a discount won on the wheel shows on the plate once the player is back hom
   }
   await expect.poll(depth).toBe(1);
   await home(page);
-  expect(await plate(page)).toEqual(["СКИДКА −30%", SUB]);
+  expect(await plate(page)).toEqual(["СКИДКА −30%"]);
 });

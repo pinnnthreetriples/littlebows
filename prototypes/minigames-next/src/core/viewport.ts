@@ -82,7 +82,6 @@ export function initViewport(): Layout {
 }
 
 export const layout = (): Layout => current;
-export const keyboardOpen = (): boolean => keyboard;
 export function onLayout(fn: Listener): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -91,8 +90,4 @@ export function setRtl(v: boolean): void {
   rtl = v;
   const m = measure();
   if (m) apply(m);
-}
-/** Forces a geometry (design lab, tests). */
-export function forceLayout(l: Layout): void {
-  apply(l);
 }

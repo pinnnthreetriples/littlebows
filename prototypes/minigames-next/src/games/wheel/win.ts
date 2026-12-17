@@ -13,7 +13,7 @@ import { blit, Painter } from "../../ui/pixi/painter";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { StarLine } from "../../ui/pixi/starLine";
 import { isRtlText, letterSize, Sticker, warmStickers } from "../../ui/pixi/sticker";
-import { atlasPiece } from "../../ui/pixi/atlas";
+import { plate } from "../../ui/pixi/frames";
 import { onFrame } from "../../core/loop";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
@@ -246,16 +246,8 @@ export class WinWindow {
     const ck = pic("ui_check", P.check);
     // [side · check · gap · words · side]: the same room at both ends, the row centred on 0
     const w = P.side * 2 + P.check + P.gap + l.textWidth;
-    const bg = new Sprite(atlasPiece(w, P.h, (g) => {
-      const half = P.strokeW / 2;
-      g.beginPath();
-      g.roundRect(half, half, w - P.strokeW, P.h - P.strokeW, (P.h - P.strokeW) / 2);
-      g.fillStyle = rgba(P.fill, P.fillAlpha);
-      g.fill();
-      g.lineWidth = P.strokeW;
-      g.strokeStyle = rgba(P.stroke, P.strokeAlpha);
-      g.stroke();
-    }));
+    // the game's one plain plate (ui/pixi/frames.ts plate), green with its rim
+    const bg = plate(w, P.h, { fill: P.fill, alpha: P.fillAlpha, rim: P.stroke, rimAlpha: P.strokeAlpha, rimW: P.strokeW });
     bg.anchor.set(0.5);
     ck.x = -w / 2 + P.side + P.check / 2;
     l.x = ck.x + P.check / 2 + P.gap;

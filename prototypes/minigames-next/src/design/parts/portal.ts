@@ -39,9 +39,6 @@ export const portalLook = {
     perspective: { far: 0.17, grid: 16, maxDeg: 84, brightTo: 0.52 },
   },
 
-  /** the small door on the home: frame width on the screen and the key plate under it (in the door's own pixels) */
-  home: { frameW: 87 },
-
   /** the star tunnel between the two scenes (fx/tunnel.ts) */
   tunnel: {
     cold: { base: "night5", halo: "night2", core: "cyan1", nebula: ["violet7", "blue2", "night2"], streak: ["cyan1", "white", "violet2"] },

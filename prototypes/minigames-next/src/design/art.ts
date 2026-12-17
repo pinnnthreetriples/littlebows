@@ -41,10 +41,10 @@ export const art = {
   tk_arrow: a("tk_arrow.webp", "core", 80),
   tks_body: a("tks_body.webp", "core", 180, { brand: true }),
   ui_check: a("ui_check.webp", "core", 34),
-  sw_case: a("sw_case.webp", "core", 40),
+  // the stopwatch at 36 px in «ЛИЧНАЯ СКИДКА»: 80 px of art came out soft and stepped there (owner 2026-12-17)
+  sw_case: a("sw_case.webp", "core", 56),
   sw_btn: a("sw_btn.webp", "core", 16),
   sw_hand: a("sw_hand.webp", "core", 16),
-  sw_flame: a("sw_flame.webp", "core", 20),
   pt_tag: a("pt_tag.webp", "core", 130),
   pt_ring: a("pt_ring.webp", "core", 70),
   pt_pct: a("pt_pct.webp", "core", 70),
@@ -152,7 +152,9 @@ export const art = {
   sc_arch: a("sc_arch.webp", "chest", 210), // the left half; the right half is the same picture mirrored
   sc_crown: a("pp_crown.webp", "chest", 90), // the wheel's crown picture at the stage size (the wheel's own is 48)
   sc_curtain: a("sc_curtain.webp", "chest", 410),
-  sc_spot: a("sc_spot.webp", "chest", 115),
+  sc_spot_lamp: a("sc_spot_lamp.webp", "chest", 90), // the spotlight in two parts: the lamp, which turns on its bolt,
+  sc_spot_mount: a("sc_spot_mount.webp", "chest", 72), // and its clamp on a piece of rail, which holds still
+  sc_beam: a("boot_beam.webp", "chest", 128), // the loading page's beam, for the stage's spotlights
   sc_chain: a("sc_chain.webp", "chest", 80),
   sc_podium: a("sc_podium.webp", "chest", 350),
   bt_rim_box: a("bt_rim_box.webp", "chest", 200), // the gold frame of ПРОДАТЬ / ОСТАВИТЬ (tools/make-frames.mjs)
