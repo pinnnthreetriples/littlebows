@@ -7,7 +7,7 @@ import { UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, 
 const NET_CHECK = /Проверь интернет/;
 // the screens' texts (the contract's "Deviations", item 2)
 const EMPTY = "Сейчас нечего выиграть";
-const OFF = "Игра скоро откроется";
+const OFF = "Идут технические работы";
 const AUTH = "Открой игру из бота";
 
 test("normal start: Telegram's loader gives way to the loading screen, only our server asked, no errors, nothing refused by the CSP", async ({ page }) => {
@@ -75,7 +75,7 @@ for (const wheel of ["none", "empty"] as const) {
   });
 }
 
-test("404 from /api/wallet/history at start (the owner's switch is off): «the game opens soon», nowhere else to go, no retry", async ({ page }) => {
+test("404 from /api/wallet/history at start (the owner's switch is off): «maintenance», nowhere else to go, no retry", async ({ page }) => {
   const w = watch(page);
   await installTelegram(page);
   await mockServer(page);

@@ -28,7 +28,7 @@ async def soon_screen(ctx: Ctx) -> Rendered:
 @view("games")
 async def games(ctx: Ctx) -> Rendered:
     """The «Играть» button opens the Mini App; without its address or a game there is none (and
-    nothing to buy tries for). Closed to this person: «Игра скоро откроется»."""
+    nothing to buy tries for). Closed to this person: «Идут технические работы»."""
     await ctx.uow.visits.mark(ctx.user_id, "games")
     url = ctx.config.webapp_url
     if not url or not await any_playable(ctx.uow, ctx.user_id):

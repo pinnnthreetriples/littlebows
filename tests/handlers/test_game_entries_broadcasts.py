@@ -1,5 +1,5 @@
 """«🎮 Играть» under a broadcast (services/link_buttons.py) opens the game while the owner's switch and
-the wheel are on; otherwise a press shows «Игра скоро откроется». The admin's own link stays as
+the wheel are on; otherwise a press shows «Идут технические работы». The admin's own link stays as
 typed."""
 
 import asyncio

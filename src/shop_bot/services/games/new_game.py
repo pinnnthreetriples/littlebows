@@ -2,7 +2,7 @@
 
 It is off until the owner turns it on. While it is off, or the wheel itself is off, the game is
 closed to the players: every «Играть» the bot gives in Telegram shows the bot's own screen
-«Игра скоро откроется» (handlers/user/games.py, `game_soon`) instead of opening the game
+«Идут технические работы» (handlers/user/games.py, `game_soon`) instead of opening the game
 (`games_url` is empty), and with the switch off the game's endpoints answer 404. Admins pass
 anyway: the owner tries the game (its button is in «🍀 Зона удачи») before opening it."""
 
