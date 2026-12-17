@@ -25,10 +25,16 @@ export interface TgOptions {
 export const QUERY = "?tgWebAppStartParam=bottest";
 export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
 export const INVOICE_URL = "https://t.me/$bottest-invoice";
+/** Without a GPU (CI) the processor draws every frame. A frame over 250 ms makes the game slow its own clock
+ * (core/loop.ts, lagSmoothing), so on a slightly slower machine a spin took several times longer and the waits ran out:
+ * there the checks of behaviour run on the game's lightest drawing level. */
+const LIGHT = !!process.env.PW_SOFT;
 
 /** Runs in the page before any of its scripts. Serialised by Playwright: no outer names. */
-function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null; intro: boolean }): void {
+function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null; intro: boolean; light: boolean }): void {
   const w = window as unknown as Record<string, unknown>;
+  // a phone with little memory: the game starts on its lightest level (core/quality.ts)
+  if (o.light) Object.defineProperty(navigator, "deviceMemory", { get: () => 2, configurable: true });
   if (!o.intro && !sessionStorage.getItem("lbTestSeen")) {
     // once per tab: a test that reloads keeps what the page itself stored
     sessionStorage.setItem("lbTestSeen", "1");
@@ -100,7 +106,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
-  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, firstName: opts.firstName === undefined ? "Test" : opts.firstName });
+  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, firstName: opts.firstName === undefined ? "Test" : opts.firstName, light: LIGHT });
   // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 }
