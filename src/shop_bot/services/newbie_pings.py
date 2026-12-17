@@ -28,6 +28,7 @@ from shop_bot.repos.newbie_pings import BURNS, FREE_TRY, LEFT_TRY, LUCK_DISCOUNT
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.entities import name_marks
+from shop_bot.services.games import new_game
 from shop_bot.services.games.buttons import play_slot
 from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.identity import shown_name
@@ -81,14 +82,13 @@ async def since(uow: Uow) -> datetime | None:
         return None
 
 
-async def ping_screen(
-    uow: Uow, kind: Kind, user_id: int, config: Settings, named: bool = True
-) -> Rendered:
-    """`named`: with the person's name above the owner's text, as it is sent."""
+async def ping_screen(uow: Uow, kind: Kind, user_id: int, url: str, named: bool = True) -> Rendered:
+    """`url`: the address «Играть» opens (none: no such button). `named`: with the person's name
+    above the owner's text, as it is sent."""
     user = await uow.users.get(user_id) if named else None
     name = shown_name(user.first_name) if user is not None else ""
     head = f"{t(HELLO, name=name)} " if name else ""
-    slots = {"play": play_slot(config.webapp_url)} if config.webapp_url else {}
+    slots = {"play": play_slot(url)} if url else {}
     return await compose(
         uow, screen_key(kind.key), head=head, head_entities=name_marks(head, name), slots=slots
     )
@@ -103,13 +103,17 @@ class Tick:
     config: Settings
     now: datetime  # naive UTC
     start: datetime  # NEWBIE_PINGS_SINCE
+    # what «Играть» opens (new_game.games_url, read once a tick); "": the game is closed and the
+    # messages about a try waiting in it are not sent
+    url: str
 
 
 async def run_pings(uow: Uow, bot: Bot, config: Settings) -> None:
     start = await since(uow)
     if start is None:
         return  # not started yet: nobody is new
-    tick = Tick(uow, bot, config, utc_now(), start)
+    url = await new_game.games_url(uow, config.webapp_url)
+    tick = Tick(uow, bot, config, utc_now(), start, url)
     budget = PER_TICK
     for row in await uow.newbie_pings.retries(budget):  # Telegram asked to wait: theirs first
         budget -= 1
@@ -130,7 +134,7 @@ async def _switched_on(tick: Tick) -> list[Kind]:
         kind
         for kind in KINDS
         if await tick.uow.settings.get_bool(switch_key(kind.key))
-        and (tick.config.webapp_url or not kind.mini_app)
+        and (tick.url or not kind.mini_app)
     ]
 
 
@@ -146,7 +150,7 @@ async def deliver(tick: Tick, kind: Kind, user_id: int, row: NewbiePing | None =
         user = await uow.users.get(user_id)
         await clear(uow, tick.bot, user_id)  # the one before goes: at most one is seen
         with using(user.lang if user is not None and user.lang else BASE):
-            screen = await ping_screen(uow, kind, user_id, tick.config)
+            screen = await ping_screen(uow, kind, user_id, tick.url)
             row.message_id = await send_screen(tick.bot, user_id, screen)
         row.on_site = on_site(user_id)
     except RetryLater:
@@ -187,6 +191,7 @@ async def _again(tick: Tick, kind: Kind, row: NewbiePing) -> NewbiePing:
     uow, now = tick.uow, tick.now
     due = await uow.newbie_pings.due(kind.key, now, tick.start, user_id=row.user_id, again=True)
     about_discount = kind.discount or kind.key == BURNS
-    if not due or (about_discount and await active(uow, row.user_id, now) is None):
+    closed = kind.mini_app and not tick.url
+    if not due or closed or (about_discount and await active(uow, row.user_id, now) is None):
         row.status = "skipped"
     return row

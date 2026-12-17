@@ -27,6 +27,7 @@ GOODS = (
     ("full_access", "💎 Полный доступ"),
     ("game_tries", "🍀 Попытки"),
     ("premium", "💎 Премиум"),
+    ("game_stars", "🌟 Звёзды игр"),  # the game wallet's top-ups (services/games/wallet.py)
 )
 SOURCES_SHOWN = 5
 LEGEND = "🆕 новые"

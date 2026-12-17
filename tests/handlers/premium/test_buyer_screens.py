@@ -10,7 +10,7 @@ from tests.unit.premium_shop import hold, invoice, offer, pay, purchases
 
 OTHER = 777
 PAYING = "Все оставшиеся копии сейчас оплачивают."
-HELD = "Копия зарезервирована за вами"
+HELD = "Копия зарезервирована за тобой"
 STARS = "⭐ Оплатить звёздами"
 
 
@@ -69,7 +69,7 @@ async def test_several_offers_make_a_list_and_each_card_goes_back_to_it(
     await offer(sessionmaker, number=2, stock=5, stars=300)
     await offer(sessionmaker, number=3, status="draft")
     await open_premium(client)
-    assert client.text() == "💎 Премиум-видео\n\nВыберите выпуск:"
+    assert client.text() == "💎 Премиум-видео\n\nВыбери выпуск:"
     assert client.buttons() == [
         "Эксклюзив 1 · ⭐ 160 · осталось 3",
         "Эксклюзив 2 · ⭐ 300 · осталось 5",
@@ -137,10 +137,10 @@ async def test_a_buyer_who_owns_the_video_sees_it_is_theirs(
     offer_id = await offer(sessionmaker, number=1, stock=3)
     await _bought(sessionmaker, offer_id, USER_ID)
     await open_premium(client)
-    assert client.text().startswith("Эксклюзив 1\n\n✅ Это видео уже у вас")
-    assert client.buttons() == ["📂МОЙ АРХИВ📂", "Назад"]
+    assert client.text().startswith("Эксклюзив 1\n\n✅ Это видео уже у тебя")
+    assert client.buttons() == ["📂 Мой архив", "Назад"]
     await client.press_data("s:premium_buy:1")
-    assert "уже у вас" in client.alerts()[-1]
+    assert "уже у тебя" in client.alerts()[-1]
 
 
 async def test_buying_goes_through_the_payment_screen_to_a_stars_invoice_and_back(
@@ -149,7 +149,7 @@ async def test_buying_goes_through_the_payment_screen_to_a_stars_invoice_and_bac
     offer_id = await offer(sessionmaker, number=1, stock=3)
     await open_premium(client)
     await client.press(BUY)
-    assert client.text().startswith("Эксклюзив 1\n⭐ 160 · 💲 $2\n\nВыберите способ оплаты.")
+    assert client.text().startswith("Эксклюзив 1\n⭐ 160 · 💲 $2\n\nВыбери способ оплаты.")
     assert client.buttons() == [STARS, "💲 Оплатить CryptoBot", "Назад"]  # no promo codes
     await client.press("Назад")
     assert client.text().startswith("Эксклюзив 1\n⭐ 160")  # back to the card

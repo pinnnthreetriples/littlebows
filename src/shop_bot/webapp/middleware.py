@@ -16,9 +16,9 @@ logger = logging.getLogger(__name__)
 
 SCHEME = "tma "
 ADMIN_PATH = "/api/admin/"
-UNAUTHORIZED = mark("Откройте игры из бота.")
+UNAUTHORIZED = mark("Открой игры из бота.")
 FORBIDDEN = mark("Это доступно только администраторам.")
-FAILED = mark("Что-то пошло не так, попробуйте ещё раз")
+FAILED = mark("Что-то пошло не так, попробуй ещё раз")
 
 
 def _notice(message: str, status: int = 400) -> web.Response:

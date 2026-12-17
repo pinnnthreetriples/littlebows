@@ -24,15 +24,15 @@ from shop_bot.services.screens import compose, rebind
 PAY = "pay"
 INVOICE = "pay_invoice"
 PAY_GO = "pay_go"
-NO_METHODS = mark("Оплата сейчас недоступна. Загляните позже.")
+NO_METHODS = mark("Оплата сейчас недоступна. Загляни позже.")
 STARS_BUTTON, CRYPTO_BUTTON, CHECK_BUTTON = "sys:pay_stars", "sys:pay_crypto", "sys:pay_check"
 FREE_BUTTON, PROMO_BUTTON, CLEAR_BUTTON = "sys:pay_free", "sys:promo_enter", "sys:promo_clear"
 HELEKET_BUTTON = "sys:pay_heleket"
-NOT_YET = mark("Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.")
-CLOSED = mark("Срок счёта истёк. Выберите способ оплаты ещё раз.")
-SILENT = mark("Платёжная система не отвечает. Проверьте чуть позже.")
-NOT_FOUND = mark("Счёт не найден. Создайте новый.")
-OUTSIDE = mark("Эта кнопка работает только на экране счёта. Откройте оплату заново.")
+NOT_YET = mark("Оплата ещё не поступила. Если оплата уже прошла, подожди пару минут.")
+CLOSED = mark("Срок счёта истёк. Выбери способ оплаты ещё раз.")
+SILENT = mark("Платёжная система не отвечает. Проверь чуть позже.")
+NOT_FOUND = mark("Счёт не найден. Создай новый.")
+OUTSIDE = mark("Эта кнопка работает только на экране счёта. Открой оплату заново.")
 
 
 async def payment_screen(

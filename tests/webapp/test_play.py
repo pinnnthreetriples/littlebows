@@ -184,7 +184,7 @@ async def test_an_unexpected_failure_is_a_500_notice(
     assert resp.status == 500
     assert await resp.json() == {
         "error": "notice",
-        "message": "Что-то пошло не так, попробуйте ещё раз",
+        "message": "Что-то пошло не так, попробуй ещё раз",
     }
     assert "boom" in caplog.text
 
@@ -207,19 +207,3 @@ async def test_an_old_play_is_not_offered_again_on_entry(
     async with sessionmaker() as session, session.begin():
         await session.execute(update(GamePlay).values(created_at=datetime(2026, 1, 1)))
     assert await (await web.get("/api/plays/last", headers=auth())).json() is None
-
-
-async def test_static_index_and_headers(web: TestClient) -> None:
-    index = await web.get("/")
-    assert index.status == 200 and "LittleBows" in await index.text()
-    assert index.headers["Cache-Control"] == "no-cache"
-    csp = index.headers["Content-Security-Policy"]
-    assert "script-src 'self' https://telegram.org 'sha256-" in csp
-    assert index.headers["X-Content-Type-Options"] == "nosniff"
-    assert index.headers["Referrer-Policy"] == "no-referrer"
-    font = await web.get("/fonts/manrope-latin.woff2")
-    assert font.status == 200 and "immutable" in font.headers["Cache-Control"]
-    assert font.headers["Content-Type"] == "font/woff2"  # not application/octet-stream
-    script = await web.get("/js/api.js")
-    assert script.status == 200 and script.headers["Cache-Control"] == "no-cache"
-    assert (await web.get("/nope.txt")).status == 404

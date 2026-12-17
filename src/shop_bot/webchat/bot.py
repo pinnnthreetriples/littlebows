@@ -57,9 +57,9 @@ from shop_bot.webchat.files import ref_of
 from shop_bot.webchat.slot import as_send
 from shop_bot.webchat.updates import CALLBACK_PREFIX
 
-SENT_TO_TELEGRAM = mark("📨 Отправлено вам в Telegram")
+SENT_TO_TELEGRAM = mark("📨 Отправлено тебе в Telegram")
 IN_TELEGRAM = mark(
-    "Это откроется в Telegram. Нажмите кнопку ниже: всё, что вы сделали на сайте, перенесётся туда."
+    "Это откроется в Telegram. Нажми кнопку ниже: всё, что сделано на сайте, перенесётся туда."
 )
 OPEN_TELEGRAM = web_video.OPEN_TELEGRAM
 WAY_SECONDS = 60  # several videos sent at once: the way to them is shown once

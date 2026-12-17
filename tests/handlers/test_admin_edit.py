@@ -20,7 +20,7 @@ async def _open_main(admin: Chatter) -> None:
 async def test_client_cannot_open_admin(client: Chatter) -> None:
     await client.say("/admin")
     assert "🧾 Заказы" not in client.buttons()
-    assert "нажмите /start" in client.text()
+    assert "нажми /start" in client.text()
 
 
 async def test_text_edit_keeps_premium_emoji_after_preview(
@@ -181,7 +181,7 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
     await admin.press("🏠 Админка")
     assert admin.text().startswith("⚙️ Админка магазина")
     await admin.press("🏠 Открыть магазин")
-    assert admin.text().startswith("Выберите раздел") and "✏️ Текст" in admin.buttons()
+    assert admin.text().startswith("Выбери раздел") and "✏️ Текст" in admin.buttons()
 
 
 async def test_screen_hub_groups_text_photo_and_buttons(admin: Chatter) -> None:

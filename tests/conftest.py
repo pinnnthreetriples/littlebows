@@ -13,6 +13,7 @@ from shop_bot.db.base import Base
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle, translate
+from shop_bot.services.games import wins_feed
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.repeat import runner as repeat_runner
 from shop_bot.services.seed import seed
@@ -24,6 +25,12 @@ SLOW_MACHINE = 60  # seconds a file database waits for a write lock
 def fresh_screens() -> None:
     """Each test starts with no remembered screens: chat ids repeat between tests."""
     SLOTS.bind(MemoryStorage(), 0)
+
+
+@pytest.fixture(autouse=True)
+def no_built_wins_feed() -> None:
+    """No test sees the winners' feed another test built: it is kept for the whole process."""
+    wins_feed.reset()
 
 
 @pytest.fixture(autouse=True)

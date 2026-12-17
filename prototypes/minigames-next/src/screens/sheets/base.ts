@@ -1,0 +1,359 @@
+// The sheet base (old ds sheet.css + funnel kit.js sheet()): a dim, a panel that rises from the bottom, the ribbon title
+// (with its tone) on the panel's top edge, the round cross in its corner. Pixi, on its own layer above every scene. One
+// sheet at a time; Back, Escape, the cross and a tap on the dim close it.
+import gsap from "gsap";
+import { Container, Graphics, Rectangle } from "pixi.js";
+import { app } from "../../core/app";
+import { acquire, release } from "../../core/assets";
+import { onFrame, setRenderPaused } from "../../core/loop";
+import { activeScene, popOverlay, pushOverlay } from "../../core/nav";
+import { haptic } from "../../core/telegram";
+import { layout, onLayout } from "../../core/viewport";
+import type { RibbonTone } from "../../design/catalog";
+import { sheetsLook } from "../../design/parts/sheets";
+import { ease, palette, time, z } from "../../design/tokens";
+import { D2R } from "../../fx/curves";
+import { Frame, panel } from "../../ui/pixi/frames";
+import { label, pressable, sharpPic } from "../../ui/pixi/kit";
+import { shine } from "../../ui/pixi/letters";
+import { Ribbon } from "../../ui/pixi/ribbon";
+import { keyframes } from "./parts";
+
+const K = sheetsLook, LY = K.layout, M = K.motion;
+let host: Container | null = null;
+let current: Sheet | null = null;
+let seq = 0;
+
+/** the tweens of a part and of everything in it end before it is destroyed (a tween that writes to a destroyed part throws on every frame, and the whole game's clock stops with it) */
+function stopTree(c: Container): void {
+  gsap.killTweensOf(c);
+  gsap.killTweensOf(c.scale);
+  for (const k of c.children) stopTree(k as Container);
+}
+
+export interface SheetOpts {
+  title: string;
+  tone: RibbonTone;
+  /** a home sheet (gap 12, dim .72) rather than a funnel one (gap 10, dim .74) */
+  home?: boolean;
+  /** picture bundles the sheet needs besides the ribbon's (released when it closes) */
+  bundles?: string[];
+}
+
+export class Sheet {
+  /** the panel's width; the content is laid out inside the border */
+  readonly bw: number;
+  /** the lines of the sheet: its origin is the panel's top-left */
+  readonly content = new Container({ label: "sheetContent" });
+  readonly done: Promise<void>;
+  readonly gap: number;
+  /** where the first line starts (the panel's border and the room above the line) */
+  readonly top: number;
+  private finish!: () => void;
+  private root = new Container({ label: "sheet" });
+  private dim = new Graphics();
+  private box = new Container({ label: "sheetBox" });
+  private ribbon: Ribbon;
+  private cross = new Container({ label: "sheetClose" });
+  private flip = new Container({ label: "closeX" });
+  private ticks: ((t: number) => void)[] = [];
+  private loops: gsap.core.Animation[] = [];
+  private stops: (() => void)[] = [];
+  private h = 0;
+  private body: Frame | null = null;
+  private errAt = 0;
+  private errBelow: Container[] = [];
+  private errBox: Container | null = null;
+  private errShift = 0;
+  /** a second page shown in the same panel (the pay window): what is on it, the panel's height and the ribbon's words before it, what Back does */
+  private pageNode: Container | null = null;
+  private pageWas: { h: number } | null = null;
+  /** the second page's own ribbon (the first one's words are never changed: a ribbon re-laid with new words drifts along its band) and its shine */
+  private pageRibbon: Ribbon | null = null;
+  private pageShine: gsap.core.Animation | null = null;
+  private pageId = "";
+  private tone: RibbonTone;
+  private restY = 0;
+  private closed = false;
+  private dimA: number;
+  private dom: boolean;
+  private bundles: string[];
+
+  private constructor(o: SheetOpts, private id: string) {
+    const l = layout();
+    this.bw = Math.min(l.width, LY.maxW) - LY.side * 2;
+    const tight = l.height < LY.tight.under;
+    this.gap = tight ? LY.tight.gap : o.home ? LY.gap.home : LY.gap.funnel;
+    this.top = LY.border + (tight ? LY.tight.padTop : LY.padTop);
+    this.dimA = o.home ? LY.dim.home : LY.dim.funnel;
+    this.bundles = ["win", ...(o.bundles ?? [])];
+    this.done = new Promise<void>((r) => (this.finish = r));
+    this.ribbon = new Ribbon(o.title, o.tone);
+    this.tone = o.tone;
+    this.dom = !!activeScene()?.dom;
+  }
+
+  /** Loads what the sheet draws, then builds it (the caller fills `content` and calls `present`). */
+  static async open(o: SheetOpts): Promise<Sheet> {
+    current?.close();
+    const id = `sheet-${++seq}`;
+    await Promise.all(["win", ...(o.bundles ?? [])].map((b) => acquire(b, id)));
+    return new Sheet(o, id);
+  }
+
+  /** the tallest the panel can be on this screen with its ribbon and cross still in view */
+  get maxH(): number {
+    const l = layout();
+    return l.height - l.safe.bottom - LY.bottom - LY.hang;
+  }
+
+  /** the width of what lies inside the panel's border */
+  get inner(): number {
+    return this.bw - LY.border * 2;
+  }
+
+  tick(fn: (t: number) => void): void {
+    this.ticks.push(fn);
+  }
+  loop(a: gsap.core.Animation): void {
+    this.loops.push(a);
+  }
+
+  /** Greys the content out and stops its taps while a request runs. */
+  busy(on: boolean): void {
+    if (on) this.showError(null);
+    this.content.alpha = on ? M.busyAlpha : 1;
+    this.content.interactiveChildren = !on;
+  }
+
+  /** Where the refusal stands (old: between the sheet's lines and its button): `y` is the top of the place, `below` are the
+   * content children under it, which move down when a refusal appears. */
+  errorSlot(y: number, below: Container[] = []): void {
+    this.errAt = y;
+    this.errBelow = below;
+  }
+
+  /** Says the server's refusal inside the sheet, in red (the panel grows); `null` takes it away. */
+  showError(text: string | null): void {
+    const E = K.err;
+    if (this.errBox) {
+      this.errBox.destroy({ children: true, context: true });
+      this.errBox = null;
+    }
+    let shift = 0;
+    if (text && this.errAt) {
+      const w = this.inner - E.margin * 2;
+      const line = label(text, "row", { align: "center", wrap: w - E.padX * 2 });
+      const h = line.height + E.padY * 2;
+      const box = new Container({ label: "sheetError" });
+      box.addChild(
+        new Graphics()
+          .roundRect(0, 0, w, h, E.radius)
+          .fill({ color: palette[E.fill], alpha: E.fillAlpha })
+          .roundRect(E.rimW / 2, E.rimW / 2, w - E.rimW, h - E.rimW, E.radius)
+          .stroke({ color: palette[E.rim], alpha: E.rimAlpha, width: E.rimW }),
+      );
+      line.position.set(w / 2, h / 2);
+      box.addChild(line);
+      box.position.set(LY.border + E.margin, this.errAt);
+      this.content.addChild(box);
+      this.errBox = box;
+      shift = h + this.gap;
+    }
+    const d = shift - this.errShift;
+    this.errShift = shift;
+    for (const c of this.errBelow) c.y += d;
+    if (d && this.h) this.resize(this.h + d);
+  }
+
+  /** The panel becomes `h` tall (its top moves, the bottom stays on the safe edge). */
+  private resize(h: number): void {
+    this.h = h;
+    if (this.body) {
+      this.box.removeChild(this.body);
+      this.body.destroy();
+      this.body = panel(this.bw, h, LY.border);
+      this.box.addChildAt(this.body, 0);
+    }
+    this.box.hitArea = new Rectangle(0, 0, this.bw, h);
+    gsap.killTweensOf(this.box);
+    this.layoutAll();
+    this.box.y = this.restY;
+  }
+
+  /** The panel is `h` tall: puts everything in place and plays the entrance. `rows` rise in one after another. */
+  present(h: number, rows: Container[] = []): void {
+    current = this;
+    this.h = h;
+    const inside = this.box;
+    this.box.hitArea = new Rectangle(0, 0, this.bw, h);
+    this.box.eventMode = "static";
+    this.ribbon.pivot.set(LY.ribbon.pivotX, LY.ribbon.pivotY);
+    this.ribbon.position.set(this.bw / 2, LY.border + LY.ribbon.top + LY.ribbon.pivotY);
+    this.ribbon.scale.set(LY.ribbon.scale);
+    const base = sharpPic("cx_base", LY.close.size);
+    const x = sharpPic("cx_x", LY.close.inner);
+    this.flip.addChild(x);
+    this.cross.addChild(base, this.flip);
+    this.cross.position.set(this.bw - LY.border - LY.close.right - LY.close.size / 2, LY.border + LY.close.top + LY.close.size / 2);
+    const half = LY.close.size / 2;
+    pressable(this.cross, () => this.dismiss(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size } });
+    this.body = panel(this.bw, h, LY.border);
+    inside.addChild(this.body, this.content, this.ribbon, this.cross);
+    this.dim.eventMode = "static";
+    this.dim.on("pointertap", () => this.dismiss());
+    this.root.addChild(this.dim, this.box);
+    this.layoutAll();
+    this.root.eventMode = "passive";
+    if (!host) {
+      host = new Container({ label: "sheets" });
+      app.stage.addChild(host);
+    }
+    host.addChild(this.root);
+    if (this.dom) this.overDom(true);
+
+    pushOverlay("sheet", this.id, () => this.close());
+    this.pageId = `${this.id}-page`;
+    document.addEventListener("keydown", this.onKey, true);
+    this.stops.push(onLayout(() => this.layoutAll()));
+    this.stops.push(onFrame((_dt, now) => this.frame(now / 1000)));
+    this.loops.push(shine(this.ribbon.title, { ...M.shine }));
+    haptic("press");
+
+    // in: the panel rises with a pop, the ribbon and the cross pop in after it, the lines rise one by one
+    this.box.y = this.restY + h * M.hideK;
+    this.dim.alpha = 0;
+    const tl = gsap.timeline();
+    tl.to(this.dim, { alpha: this.dimA, duration: time.medium2 }, 0);
+    tl.to(this.box, { y: this.restY, duration: time.long2, ease: ease.pop }, 0);
+    const ry = this.ribbon.y, rs = LY.ribbon.scale;
+    tl.fromTo(this.ribbon, { y: ry + M.ribbon.dy }, { y: ry, duration: time.long3, ease: ease.popStrong }, M.ribbon.at);
+    tl.fromTo(this.ribbon.scale, { x: M.ribbon.from, y: M.ribbon.from }, { x: rs, y: rs, duration: time.long3, ease: ease.popStrong }, M.ribbon.at);
+    tl.fromTo(this.cross.scale, { x: 0, y: 0 }, { ...K.rest, duration: time.long1, ease: ease.pop }, M.cross.at);
+    tl.fromTo(this.cross, { rotation: M.cross.turn * D2R }, { rotation: 0, duration: time.long1, ease: ease.pop }, M.cross.at);
+    rows.forEach((r, i) => {
+      const y = r.y;
+      tl.fromTo(r, { y: y + M.rows.rise, alpha: 0 }, { y, alpha: 1, duration: time.medium4, ease: ease.pop }, M.rows.at + i * M.rows.step);
+    });
+    this.loops.push(tl);
+  }
+
+  private onKey = (e: KeyboardEvent): void => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    this.dismiss();
+  };
+
+  /** The cross, the dim, Escape: from a second page one step back to the first, from the first the sheet closes. */
+  private dismiss(): void {
+    if (this.pageNode) this.leavePage();
+    else this.close();
+  }
+
+  /** The panel shows `node` (origin: the panel's top-left) with `title` on its ribbon, `h` tall, instead of the sheet's lines;
+   * Back (Telegram's, the browser's, Escape, the cross, the dim) and `leavePage` bring the lines back, as they were. */
+  page(node: Container, h: number, title: string): void {
+    if (this.pageNode || this.closed) return;
+    this.pageNode = node;
+    this.pageWas = { h: this.h };
+    this.content.visible = false;
+    this.box.addChildAt(node, this.box.getChildIndex(this.content) + 1);
+    const r = (this.pageRibbon = new Ribbon(title, this.tone));
+    r.pivot.copyFrom(this.ribbon.pivot);
+    r.position.copyFrom(this.ribbon.position);
+    r.scale.copyFrom(this.ribbon.scale);
+    this.ribbon.visible = false;
+    this.box.addChildAt(r, this.box.getChildIndex(this.cross));
+    this.pageShine = shine(r.title, { ...M.shine });
+    this.resize(h);
+    pushOverlay("sheet", this.pageId, () => this.leavePage());
+  }
+
+  leavePage(): void {
+    const node = this.pageNode, was = this.pageWas;
+    if (!node || !was) return;
+    this.pageNode = this.pageWas = null;
+    popOverlay(this.pageId);
+    stopTree(node);
+    node.destroy({ children: true });
+    this.content.visible = true;
+    this.pageShine?.kill();
+    this.pageShine = null;
+    if (this.pageRibbon) stopTree(this.pageRibbon);
+    this.pageRibbon?.destroy({ children: true });
+    this.pageRibbon = null;
+    this.ribbon.visible = true;
+    this.resize(was.h);
+  }
+
+  /** the second page is on screen */
+  get onPage(): boolean {
+    return !!this.pageNode;
+  }
+
+
+
+  private frame(t: number): void {
+    const S = M.sway;
+    const w = Math.sin((t / S.period) * Math.PI * 2);
+    this.ribbon.rotation = w * S.deg * D2R;
+    this.ribbon.update(t);
+    if (this.pageRibbon) {
+      this.pageRibbon.rotation = this.ribbon.rotation;
+      this.pageRibbon.update(t);
+    }
+    const u = (t % M.flip.period) / M.flip.period;
+    const [turn, k] = keyframes(u, M.flip.frames);
+    this.flip.rotation = turn * D2R;
+    this.flip.scale.set(k);
+    for (const fn of this.ticks) fn(t);
+  }
+
+  private layoutAll(): void {
+    const l = layout();
+    this.dim.clear().rect(0, 0, l.width, l.height).fill(palette.ink6);
+    this.box.x = (l.width - this.bw) / 2;
+    this.restY = l.height - l.safe.bottom - LY.bottom - this.h;
+    if (!this.closed && !gsap.isTweening(this.box)) this.box.y = this.restY;
+  }
+
+  /** A DOM screen (the profile) covers the canvas and the canvas rests: for the sheet's time the canvas lies over it,
+   * transparent, and draws only the sheet. */
+  private overDom(on: boolean): void {
+    const canvas = app.canvas;
+    const hostEl = canvas.parentElement;
+    if (hostEl) hostEl.style.zIndex = on ? String(z.sheet) : "";
+    app.renderer.background.alpha = on ? 0 : 1;
+    if (on) setRenderPaused(false);
+    else {
+      const s = activeScene();
+      setRenderPaused(!!s?.dom && !s.root);
+    }
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.pageNode) popOverlay(this.pageId);
+    popOverlay(this.id);
+    document.removeEventListener("keydown", this.onKey, true);
+    this.root.interactiveChildren = false;
+    const tl = gsap.timeline({ onComplete: () => this.dispose() });
+    tl.to(this.box, { y: this.restY + this.h * M.hideK, duration: time.sheetOut, ease: ease.in }, 0);
+    tl.to(this.dim, { alpha: 0, duration: time.sheetOut }, 0);
+  }
+
+  private dispose(): void {
+    for (const s of this.stops) s();
+    for (const a of this.loops) a.kill();
+    this.pageShine?.kill();
+    if (this.pageNode) stopTree(this.pageNode);
+    gsap.killTweensOf([this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale]);
+    this.root.destroy({ children: true, context: true });
+    if (this.dom) this.overDom(false);
+    for (const b of this.bundles) release(b, this.id);
+    if (current === this) current = null;
+    this.finish();
+  }
+}
+

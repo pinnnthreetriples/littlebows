@@ -107,13 +107,16 @@ async def test_the_owners_edits_of_the_support_screen_are_replaced(tmp_path: Pat
     with closing(sqlite3.connect(path)) as db:
         assert _rows(db, "SELECT id FROM screens WHERE key = 'support'") == [(sid,)]
         screen = db.execute("SELECT title, text, texts FROM screens WHERE id = ?", (sid,))
-        assert screen.fetchall() == [
-            (
-                "Поддержка",
-                "💬 Поддержка\n\nЕсть вопрос или проблема? Напишите нашему менеджеру.",
-                "{}",
-            )
-        ]
+        assert (
+            screen.fetchall()
+            == [
+                (
+                    "Поддержка",
+                    "💬 Поддержка\n\nЕсть вопрос или проблема? Напиши нашему менеджеру.",  # y4typograph, run by upgrade
+                    "{}",
+                )
+            ]
+        )
         assert _support_rows(db) == NEW_BUTTONS
         versions = db.execute("SELECT id FROM screen_versions WHERE screen_id = ?", (sid,))
         assert not versions.fetchall()

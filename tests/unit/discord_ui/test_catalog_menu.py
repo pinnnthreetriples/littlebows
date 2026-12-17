@@ -11,7 +11,7 @@ from shop_bot.services.render import Rendered
 from shop_bot.services.videos import KIND
 from tests.unit.discord_ui.test_catalog import callbacks, labels, make_user, sell_videos
 
-CHOOSER_TEXT = "Выберите, какое видео вы хотите."
+CHOOSER_TEXT = "Какое видео хочешь?"
 HOME = NavCb(key="main").pack()
 
 

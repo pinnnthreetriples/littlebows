@@ -61,7 +61,7 @@ async def test_a_purchase_from_payment_to_the_message_in_the_dms(
     pending = await press(sessionmaker, check)
     with using("ru"):
         assert pending == Notice(
-            t("Оплата ещё не поступила. Если вы уже оплатили, подождите пару минут.")
+            t("Оплата ещё не поступила. Если оплата уже прошла, подожди пару минут.")
         )
 
     provider.status = "paid"
@@ -120,7 +120,7 @@ async def test_an_expired_invoice_is_closed_and_the_buyer_is_told(
     invoice, _ = await open_invoice_screen(sessionmaker)
     provider.status = "failed"
     answer = await press(sessionmaker, button(invoice, "pay_check"))
-    assert answer == Notice(t("Срок счёта истёк. Выберите способ оплаты ещё раз."))
+    assert answer == Notice(t("Срок счёта истёк. Выбери способ оплаты ещё раз."))
     assert (await row(sessionmaker, 1)).status == "expired"
 
 
@@ -155,7 +155,7 @@ async def test_someone_elses_invoice_is_not_found(
         user = await uow.discord_users.get(BUYER + 1)
         assert user is not None
         stolen = await screen_for(uow, check, user, CONFIG)
-    assert stolen == Notice(t("Счёт не найден. Создайте новый."))
+    assert stolen == Notice(t("Счёт не найден. Создай новый."))
 
 
 async def add_code(maker: async_sessionmaker, percent: int, code: str = "FREE") -> None:

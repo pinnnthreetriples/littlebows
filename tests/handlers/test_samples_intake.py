@@ -73,7 +73,7 @@ async def test_a_video_makes_a_hidden_draft_with_its_thumbnail(
     reply = _reply(admin)
     assert "Пробник добавлен как черновик" in reply.text
     button = reply.reply_markup.inline_keyboard[0][0]
-    assert button.web_app.url == f"{URL}?p=samples&edit={sample.id}"
+    assert button.web_app.url == f"{URL}/next/?p=samples&edit={sample.id}"
     async with sessionmaker() as session:
         assert await sample_intake.get_wait(Uow(session), ADMIN_ID) is None
 

@@ -50,7 +50,7 @@ async def test_an_admin_sees_the_shop_as_a_buyer_on_the_web(web: Web) -> None:
     ops = await web.driver.say(admin, "/admin")
     shown = [str(op["body"]) for op in _messages(ops)]
     assert len(shown) > 1  # the typed /admin and the bot's answer to a buyer
-    assert not any("Выберите раздел." in body for body in shown), shown
+    assert not any("Выбери раздел." in body for body in shown), shown
 
 
 async def test_a_failing_handler_ends_in_a_toast(web: Web, monkeypatch) -> None:
@@ -61,7 +61,7 @@ async def test_a_failing_handler_ends_in_a_toast(web: Web, monkeypatch) -> None:
     ops = await web.driver.say(web.user(), "привет")
     assert ops[-1] == {
         "op": "toast",
-        "text": "Что-то пошло не так, попробуйте ещё раз",
+        "text": "Что-то пошло не так, попробуй ещё раз",
         "alert": False,
     }
     assert await web.driver.say(web.user(), "   ") == []

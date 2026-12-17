@@ -69,6 +69,7 @@ async def test_every_existing_user_counts_as_welcomed(tmp_path: Path) -> None:
 async def test_the_welcome_screen_is_added_exactly_as_the_seed_has_it(tmp_path: Path) -> None:
     db = await _old_db(tmp_path)
     await asyncio.to_thread(_migrate, _url(db), REVISION)
+    await asyncio.to_thread(_migrate, _url(db), "head")  # y2wording renames the game in it
     spec = seed_data.SCREENS["welcome"]
     assert _rows(db, "SELECT title, text, texts FROM screens WHERE \"key\" = 'welcome'") == [
         (spec["title"], spec["text"], "{}")

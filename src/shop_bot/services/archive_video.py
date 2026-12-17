@@ -35,7 +35,7 @@ async def send(uow: Uow, bot: Bot, user_id: int, issue_id: int) -> None:
     try:
         await _send(bot, user_id, source, under)
     except (TelegramAPIError, TimeoutError, OSError) as error:
-        raise Notice(t("Не удалось отправить сообщение. Попробуйте чуть позже.")) from error
+        raise Notice(t("Не удалось отправить сообщение. Попробуй чуть позже.")) from error
 
 
 async def _send(bot: Bot, user_id: int, source: ArchiveVideo, under: Note) -> None:

@@ -1,5 +1,5 @@
 """What stands under a video the bot sends: the owner's screen `video_note` under a bought one,
-the plain «🎬 Ваше видео» under a won or gifted one."""
+the plain «🎬 Твоё видео» under a won or gifted one."""
 
 from sqlalchemy import select
 
@@ -14,7 +14,7 @@ from tests.unit.test_archive_video import USER, _receipt
 from tests.unit.video_delivery_fakes import FlakySession, bot_with
 from tests.unit.video_note_expect import MANAGER, NOTE, buttons
 
-PLAIN = "🎬 Ваше видео"
+PLAIN = "🎬 Твоё видео"
 
 
 def test_bought_means_an_order_of_the_video_shop() -> None:

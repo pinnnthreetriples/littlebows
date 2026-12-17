@@ -13,7 +13,7 @@ from shop_bot.discord_ui.ctx import Env
 from shop_bot.repos.uow import Uow
 from tests.unit.discord_ui.admin.helpers import GUEST, OWNER, adm, config
 
-HINT = "Пользуйтесь кнопками под сообщениями или нажмите /start."
+HINT = "Пользуйся кнопками под сообщениями или нажми /start."
 
 
 def interaction(

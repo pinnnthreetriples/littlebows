@@ -6,7 +6,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 
 COOLDOWN_SECONDS = 3.0
-TOO_OFTEN = mark("Слишком часто. Подождите пару секунд и нажмите ещё раз.")
+TOO_OFTEN = mark("Слишком часто. Подожди пару секунд и нажми ещё раз.")
 
 _last_call: dict[tuple[str, int], float] = {}
 _failures: dict[tuple[str, int], tuple[int, float]] = {}

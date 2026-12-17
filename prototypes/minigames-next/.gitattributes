@@ -1,0 +1,5 @@
+# shell scripts keep LF on Windows checkouts too (Git Bash fails on CRLF)
+*.sh text eol=lf
+# the pages keep LF on Windows checkouts too: vite copies their lines into dist, which CI compares
+# with the copy the bot serves (src/shop_bot/webapp/next)
+*.html text eol=lf

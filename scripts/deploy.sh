@@ -75,6 +75,12 @@ if install "/opt/littlebows/releases/$sha"; then
 else
   echo "The bot did not come up on $sha; restoring $backup" >&2
   journalctl -u littlebows -n 40 --no-pager >&2 || true
+  # The old code cannot start on a database the new code migrated ("Can't locate revision"):
+  # with the bot stopped, put the database back if its migration revision changed (the failed one
+  # is kept as $backup.failed.db).
+  systemctl stop littlebows || true
+  "$app/.venv/bin/python" "/opt/littlebows/releases/$sha/scripts/db_rollback.py" \
+    "$app/data/bot.db" "$backup.db" >&2 || true
   install "$backup" || true
   exit 1
 fi

@@ -15,13 +15,13 @@ from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.throttle import TOO_OFTEN
 from shop_bot.services.web_access import LINK, BadToken
-from shop_bot.webapp import discord_login
+from shop_bot.webapp import discord_login, next_game
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
 from shop_bot.webchat import files, human
 from shop_bot.webchat.auth import WHO, Attempts, address, refusal, signed_in
 from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 
-STALE = mark("Эта кнопка устарела. Нажмите /start.")
+STALE = mark("Эта кнопка устарела. Нажми /start.")
 MAX_DATA = 64  # Telegram's limit for a button's data
 MAX_ID = 2**63  # a message's number is a signed 64-bit integer in the store
 
@@ -214,7 +214,7 @@ async def play(request: web.Request) -> web.Response:
     games = discord_login.issue(
         _token(request), discord_login.WEB, request[WHO].id, seconds, version=access.version
     )
-    page = url.split("#", 1)[0]
+    page = next_game.page_url(base, url)
     return web.json_response({"url": f"{page}#{discord_login.SESSION_FRAGMENT}={games}"})
 
 

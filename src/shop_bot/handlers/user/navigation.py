@@ -17,7 +17,7 @@ ADMIN_HINT = (
     "Не понял, к чему относится это сообщение. Чтобы что-то изменить, сначала нажмите "
     "нужную кнопку (например «😀 Иконка» или «✏️ Текст»), а потом присылайте. Админка: кнопка «⚙️ Админка» внизу или /admin"
 )
-CLIENT_HINT = mark("Пользуйтесь кнопками под сообщениями или нажмите /start.")
+CLIENT_HINT = mark("Пользуйся кнопками под сообщениями или нажми /start.")
 
 
 # Buttons under old support messages: the conversation is gone, the manager's link is not.
@@ -61,7 +61,7 @@ async def on_unknown_message(message: Message, state: FSMContext, **data: Any) -
 
 
 async def on_unknown_callback(query: CallbackQuery) -> None:
-    await query.answer(t("Эта кнопка устарела. Нажмите /start."), show_alert=True)
+    await query.answer(t("Эта кнопка устарела. Нажми /start."), show_alert=True)
 
 
 def register(router: Router) -> None:

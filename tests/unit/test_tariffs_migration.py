@@ -12,6 +12,7 @@ from alembic.config import Config
 from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.services import seed_data
 from tests.unit.test_migrations import _migrate
+from tests.unit.ty_history import before
 
 BEFORE = "c4a7d9e2b815"
 REVISION = "d8f3a1c6e425"
@@ -56,7 +57,7 @@ def test_the_migration_holds_the_seeded_values() -> None:
     spec.loader.exec_module(module)
     assert module.TARIFFS == seed_data.TARIFFS
     assert module.TARIFF_DESCRIPTION == seed_data.TARIFF_DESCRIPTION
-    assert module.NEW_TEXT == seed_data.SCREENS["full_access"]["text"]
+    assert module.NEW_TEXT == before(seed_data.SCREENS["full_access"]["text"])
     assert module.OLD_TEXT == seed_data.SCREENS["full_access_soon"]["text"] == OLD_TEXT
     assert module.SLOT == ("Тарифы", "slot:tariffs")
 
@@ -86,7 +87,7 @@ async def test_the_screen_becomes_the_list_while_its_text_is_the_factory_one(
 ) -> None:
     db = await _upgraded(tmp_path)
     text, texts = _rows(db, "SELECT text, texts FROM screens WHERE key = 'full_access'")[0]
-    assert text == seed_data.SCREENS["full_access"]["text"] and texts == "{}"
+    assert text == before(seed_data.SCREENS["full_access"]["text"]) and texts == "{}"
     buttons = _rows(db, "SELECT row, pos, text, action FROM buttons WHERE screen_id = 1 ORDER BY 1")
     assert buttons == [(0, 0, "Тарифы", "slot:tariffs"), (1, 0, "⬅️ Назад", "screen:main")]
 

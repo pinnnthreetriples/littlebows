@@ -68,7 +68,9 @@ async def _player(
 
 
 async def _links(uow: Uow) -> None:
+    """Something to win, and the game open to the players."""
     await uow.videos.add_links(["https://mega.nz/1", "https://mega.nz/2"])
+    await uow.settings.set("new_games_enabled", "1")
     await uow.commit()
 
 
@@ -89,7 +91,7 @@ async def test_a_player_gets_one_reminder_a_day(
     assert message.chat_id == 1 and message.text == TEXT
     buttons = [b for row in message.reply_markup.inline_keyboard for b in row]
     assert [b.text for b in buttons] == ["🎮 Играть"]
-    assert buttons[0].web_app.url == "https://games.test"
+    assert buttons[0].web_app.url == "https://games.test/next/"
     _at(monkeypatch, DAY_TWO)
     assert await send_reminders(uow, bot, config) == 1  # the next day: again
     assert len(_sent_to(bot)) == 2

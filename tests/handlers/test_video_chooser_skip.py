@@ -9,7 +9,7 @@ from shop_bot.repos.uow import Uow
 from tests.handlers.harness import USER_ID, Chatter
 from tests.handlers.test_video_menu import CATALOG, CHOOSER, _menu, _stock
 
-HOME = "Выберите раздел в меню внизу."
+HOME = "Выбери раздел в меню внизу."
 
 
 async def _sales(maker: async_sessionmaker, on: bool) -> None:

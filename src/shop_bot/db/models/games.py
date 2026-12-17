@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     String,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -97,6 +98,8 @@ class GamePlay(Base):
         Index("uq_game_plays_free_day", "user_id", "game_id", "day", unique=True),
         Index("ix_game_plays_user_created", "user_id", "created_at"),
         Index("ix_game_plays_created", "created_at"),
+        # The decks still waiting for the choice, as the background tick looks for expired ones.
+        Index("ix_game_plays_open_holds", "held_at", sqlite_where=text("deck_sold IS NULL")),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -124,4 +127,10 @@ class GamePlay(Base):
     )
     # Played on the site (the web version's games session), not in Telegram or Discord.
     site: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # A deck play (services/games/deck.py): its videos wait for the player's choice of «Продать» /
+    # «Оставить» from `held_at` (UTC) on; `deck_sold` and `deck_kept` are the choice, None while
+    # none is made (a hold nobody answered is delivered in full, with 0 sold).
+    held_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    deck_sold: Mapped[int | None] = mapped_column(Integer, default=None)
+    deck_kept: Mapped[int | None] = mapped_column(Integer, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

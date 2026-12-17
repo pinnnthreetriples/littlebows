@@ -93,7 +93,7 @@ async def test_a_game_prize_says_the_game_the_try_and_the_prize(
         paid = await add_order(s, 1, "game", await add_links(s, 1), ago(minutes=1))
         await add_play(s, 1, ago(minutes=1), game_id=2, free=False, videos=1, order=paid)
         await s.commit()
-    assert "\n🎮 Колесо фортуны 🆓 2 видео («Джекпот»)\n" in await card(admin, free.id)
+    assert "\n🎮 Колесо удачи 🆓 2 видео («Джекпот»)\n" in await card(admin, free.id)
     text = await card(admin, paid.id)
     assert "\n🎮 Кости 🎟 1 видео\n" in text and "(«" not in text  # no title: none shown
 

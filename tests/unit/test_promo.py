@@ -155,5 +155,5 @@ async def test_wrong_codes_in_a_row_lock_the_input(uow: Uow) -> None:
     for _ in range(promo.MAX_WRONG):
         with pytest.raises(Notice, match="нет"):
             await promo.apply(uow, 5, "NOPE", "video", NOW)
-    with pytest.raises(Notice, match="Слишком много неверных попыток. Попробуйте через 10 мин."):
+    with pytest.raises(Notice, match="Слишком много неверных попыток. Попробуй через 10 мин."):
         await promo.apply(uow, 5, "NOPE", "video", NOW)

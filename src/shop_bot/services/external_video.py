@@ -20,7 +20,7 @@ async def send(bot: Bot, uow: Uow, row: VideoDelivery, user_id: int) -> int | No
     if uses_slot(row):
         if row.slot_message_id is None:
             message = await bot.send_message(
-                user_id, t("Готовим ваше видео…"), protect_content=True, request_timeout=30
+                user_id, t("Готовим твоё видео…"), protect_content=True, request_timeout=30
             )
             row.slot_message_id = message.message_id
             await uow.commit()

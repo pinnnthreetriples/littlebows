@@ -49,6 +49,7 @@ KINDS = {
     "full_access": "💎 доступ",
     "game_tries": "🍀 попытки",
     "premium": "💎 премиум",
+    "game_stars": "🌟 звёзды",
 }
 NO_ARROW = ("block",)  # a state as of now, not a thing done: nothing to compare
 COMPARED = {"today": "к вчера", "yday": "к позавчера", "d7": "к прошлым 7 дням"}

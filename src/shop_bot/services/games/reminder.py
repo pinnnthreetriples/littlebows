@@ -19,6 +19,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.settings import DEFAULTS
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games import new_game
 from shop_bot.services.games.buttons import play_slot
 from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.editor import HOURS, REMINDER_HOUR
@@ -55,21 +56,21 @@ async def reminder_screen(uow: Uow, url: str, admin: bool = False, balance: int 
 
 @dataclass(frozen=True)
 class _Tick:
-    """What every reminder of one tick shares: the config and the prizes of the enabled games."""
+    """What every reminder of one tick shares: the prizes of the enabled games and the address
+    «Играть» opens (new_game.games_url, read once a tick)."""
 
-    config: Settings
     tiers: list[list[GamePrize]]
+    url: str
 
 
 async def _deliver(uow: Uow, bot: Bot, tick: _Tick, user_id: int, lang: str | None) -> bool:
     """Sends one reminder. False when Telegram asked to slow down: stop for this tick."""
     if not any_worth_playing(tick.tiers, await capacity(uow, user_id)):
         return True
-    config = tick.config
     user = await uow.users.get(user_id)
     balance = user.tries_balance if user else 0
     with using(lang or BASE):
-        screen = await reminder_screen(uow, config.webapp_url, balance=balance)
+        screen = await reminder_screen(uow, tick.url, balance=balance)
     try:
         await send_screen(bot, user_id, screen)
     except RetryLater as error:
@@ -89,15 +90,18 @@ async def _stock(uow: Uow) -> int:
 
 async def send_reminders(uow: Uow, bot: Bot, config: Settings) -> int:
     """Sends the reminders that are due now; returns how many were handled (sent, or given up on for today)."""
-    if not config.webapp_url or not await uow.settings.get_bool("luck_reminder_enabled"):
+    if not await uow.settings.get_bool("luck_reminder_enabled"):
         return 0
     now = local_now(config)
     if now.hour < await reminder_hour(uow):
         return 0
+    url = await new_game.games_url(uow, config.webapp_url)
+    if not url:  # closed to the players: there is no try to remind of
+        return 0
     tiers = await enabled_prizes(uow)
     if not tiers or not any_worth_playing(tiers, await _stock(uow)):
         return 0
-    tick = _Tick(config, tiers)
+    tick = _Tick(tiers, url)
     day = day_of(now)
     sent = 0
     for user_id, lang in await uow.users.luck_reminder_due(day, REMINDERS_PER_TICK):

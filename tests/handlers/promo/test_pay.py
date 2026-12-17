@@ -63,7 +63,7 @@ async def test_a_stars_invoice_carries_the_discount_and_the_use_counts_only_when
     await client.press("1 видео")
     assert client.text().startswith("Видео: 1\n⭐ 80 · 💲 $1\n\n")  # full price again
     await apply_code(client, "SALE")
-    assert "Вы уже использовали этот промокод." in notes(client)[-1]
+    assert "Этот промокод у тебя уже использован." in notes(client)[-1]
 
 
 async def test_an_applied_but_unpaid_code_uses_nothing_and_can_be_dropped(
@@ -127,7 +127,7 @@ async def test_a_hundred_percent_code_gives_the_goods_free_once(
     assert client.buttons() == [FREE, REMOVE, "Назад"]  # nothing to pay
     free = client.callback_for(FREE)
     await client.press_data(free)
-    assert "Ваши видео" in client.text() and any(link in client.text() for link in LINKS)
+    assert "Твои видео" in client.text() and any(link in client.text() for link in LINKS)
     await client.press_data(free)  # a second tap on the old button gives nothing
     assert "не бесплатный" in client.alerts()[-1]
     assert not [c for c in payer.session.calls if isinstance(c, CreateInvoiceLink)]
@@ -203,7 +203,7 @@ async def test_a_first_invoice_the_provider_keeps_blocks_a_second_discounted_one
     fake = FakeCryptoBot()
     fake.delete_fails = True
     await _two_crypto_invoices_with_one_code(client, sessionmaker)
-    assert client.alerts()[-1] == "Не удалось создать счёт. Попробуйте через минуту."
+    assert client.alerts()[-1] == "Не удалось создать счёт. Попробуй через минуту."
     assert fake.create.call_count == 1  # no second invoice at the discount
     assert [i.status for i in await invoices(sessionmaker)] == ["cancelled"]
     fake.statuses["1"] = "paid"  # it is still payable at the provider, so a payment is honoured

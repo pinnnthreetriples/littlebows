@@ -14,21 +14,26 @@ from shop_bot.handlers.admin.game_ask import (
     prize_cb,
     prize_line,
 )
+from shop_bot.handlers.admin.game_chests import ACTIONS as CHEST_ACTIONS
+from shop_bot.handlers.admin.game_chests import chests_action, chests_block
 from shop_bot.handlers.admin.game_limits import ask_cap, limits_block
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.games import GameStats
-from shop_bot.services.games import editor, streak
+from shop_bot.services.games import editor, new_game, streak
 from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.economics import economics
 from shop_bot.services.games.limits import Moment
 from shop_bot.services.games.reminder import reminder_hour
 from shop_bot.services.games.tries import price
 from shop_bot.services.pricing import usd
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 NO_STATS = GameStats()
+OPEN_NEW = "🎮 Открыть игру (проверка)"
+# the owner's check also shows the newcomer's tutorial, once per device (players never get this)
+LOOK = "?intro=1"
 
 
 async def list_panel(ctx: Ctx) -> Rendered:
@@ -48,23 +53,32 @@ async def list_panel(ctx: Ctx) -> Rendered:
     on = await ctx.uow.settings.get_bool(editor.REMINDER)
     hour = await reminder_hour(ctx.uow)
     bonus = await ctx.uow.settings.get_bool(editor.STREAK)
+    fresh = await ctx.uow.settings.get_bool(new_game.SWITCH)
     rows += [
         [cb(f"⭐ Цена попытки: {stars}", game_cb("price_stars"))],
         [cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))],
         [cb(f"🔔 Напоминание о бесплатной попытке: {'вкл' if on else 'выкл'}", game_cb("remind"))],
         [cb(f"🕚 Время напоминания: с {hour}:00", game_cb("remind_hour"))],
         [cb(f"🔥 Попытка за дни подряд: {'вкл' if bonus else 'выкл'}", game_cb("streak"))],
+        [cb(f"🎡 Игра для всех: {'вкл' if fresh else 'выкл'}", game_cb("new_game"))],
     ]
+    if ctx.config.webapp_url:  # the owner tries it before the players get it
+        rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url) + LOOK)])
+    chest_line, chest_rows = await chests_block(ctx)
     limit_lines, limit_rows = await limits_block(ctx)
-    rows += limit_rows
+    rows += chest_rows + limit_rows
     text = (
-        "🍀 Зона удачи. В каждой игре у игрока одна бесплатная попытка в день — она "
-        "обновляется в 00:00 по Москве; дальше он покупает попытки, цена одна на все игры. "
+        "🍀 Зона удачи. У игрока одна бесплатная попытка в день — она обновляется в 00:00 по "
+        "Москве; дальше он покупает попытки. "
         "Приз — число видео из архива или 🎟 дополнительная попытка.\n\n"
         f"Попытка: ⭐ {stars} · {usd(cents)}. Покупают пакетами по 1, 5 и 10.\n"
         f"Напоминание «🍀 Бесплатная попытка снова доступна» приходит один раз в день, с {hour}:00 "
         "по Москве, тем, кто уже играл и сегодня ещё не играл бесплатно; каждый может отключить "
         "его у себя. Текст напоминания — в «🎨 Тексты и кнопки».\n"
+        "🎡 Игра для всех: пока выключена она или само колесо, кнопка «Играть» показывает игрокам "
+        "экран «Идут технические работы» (его текст — в «🎨 Тексты и кнопки»). Администраторы "
+        "открывают игру всегда.\n"
+        f"{chest_line}\n"
     )
     return panel(text + await _streak_line(ctx) + "\n\n" + "\n".join(limit_lines), rows)
 
@@ -199,7 +213,7 @@ async def get_game(ctx: Ctx, game_id: int) -> Game:
 
 
 # The owner's switches on the «🍀 Зона удачи» screen: action -> the setting it turns on and off.
-SWITCHES = {"remind": editor.REMINDER, "streak": editor.STREAK}
+SWITCHES = {"remind": editor.REMINDER, "streak": editor.STREAK, "new_game": new_game.SWITCH}
 
 
 async def _questions(ctx: Ctx) -> dict[str, tuple[str, str]]:
@@ -241,6 +255,8 @@ async def _settings_action(ctx: Ctx, action: str) -> Rendered | None:
 async def games_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action == "list":
         return await list_panel(ctx)
+    if data.action in CHEST_ACTIONS:
+        return await chests_action(ctx, data) or await list_panel(ctx)
     own = await _settings_action(ctx, data.action)
     if own is not None:
         return own

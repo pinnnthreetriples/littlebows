@@ -14,9 +14,10 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import method_is_on, open_invoice
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount_offer import offer_json, send_discount
+from shop_bot.services.games import new_game
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
-from shop_bot.services.games.play import NoTries, play
+from shop_bot.services.games.play import NoStars, NoTries, play
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
@@ -24,6 +25,7 @@ from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import made_by, send_offer
+from shop_bot.services.personal_discount import SCOPE
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.keys import (
     BOT,
@@ -37,7 +39,6 @@ from shop_bot.webapp.keys import (
     UOW,
     USER_ID,
 )
-from shop_bot.webapp.ui_texts import ui_texts
 
 logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
@@ -68,14 +69,14 @@ async def get_state(request: web.Request) -> web.Response:
     config = request.app[CONFIG]
     uow = request[UOW]
     await uow.visits.mark(request[USER_ID], "games")
-    body = await state(uow, request[USER_ID], local_now(config))
+    body = await state(uow, request[USER_ID], local_now(config), request[IS_ADMIN])
     stars_bot = request.app[STARS].bot
     body["tries"]["methods"] = [
         m for m in PAY_METHODS if await method_is_on(uow, config, m, stars_bot)
     ]
     body["offer"] = await _offer(request)
     admin = request[IS_ADMIN]  # the editor's switch; the endpoints check too
-    return web.json_response({**body, "admin": admin, "lang": current(), "ui": ui_texts()})
+    return web.json_response({**body, "admin": admin, "lang": current()})
 
 
 async def _offer(
@@ -83,7 +84,9 @@ async def _offer(
 ) -> dict[str, Any] | None:
     """The player's own discount while it lasts: the newbie's offer or a discount won in a game
     (services/game_discount_offer.py). With `play_id`, only if that play made it — it ended the
-    newbie's scenario or won a `discount`: the page shows it with that win."""
+    newbie's scenario or won a `discount`: the page shows it with that win. The new game also gets
+    its `scope`: `own` counts only discounts on regular videos, so its plate says «на любое
+    видео»."""
     uow, user_id = request[UOW], request[USER_ID]
     if play_id is not None and not discount and not await made_by(uow, play_id, user_id):
         return None
@@ -93,12 +96,16 @@ async def _offer(
             name = (await request.app[BOT].me()).username or ""
         except (TelegramAPIError, OSError):
             pass
-    return await offer_json(uow, user_id, utc_now(), name)
+    offer = await offer_json(uow, user_id, utc_now(), name)
+    if offer is not None and await new_game.is_open(uow, request[IS_ADMIN]):
+        offer["scope"] = SCOPE
+    return offer
 
 
 async def get_last_play(request: web.Request) -> web.Response:
     now = datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
-    body = await last_play_json(request[UOW], request[USER_ID], now)
+    new = await new_game.is_open(request[UOW], request[IS_ADMIN])
+    body = await last_play_json(request[UOW], request[USER_ID], now, new)
     if body is not None:
         body["offer"] = await _offer(request, body["play_id"], body["discount"])
     return web.json_response(body)
@@ -168,24 +175,40 @@ async def post_play(request: web.Request) -> web.Response:
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     game_id, tier_id = _int(body.get("game_id")), _int(body.get("tier_id"), nullable=True)
     request_id = body.get("request_id")
+    deck, pay = body.get("deck", False), body.get("pay")
     if game_id is None or not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
         raise Notice(t(BAD_REQUEST))
+    if not isinstance(deck, bool) or pay not in (None, "stars"):
+        raise Notice(t(BAD_REQUEST))
+    new = await new_game.is_open(uow, request[IS_ADMIN])
+    if (deck or pay) and not new:
+        raise web.HTTPNotFound()  # the new game's plays wait for the owner's switch
     if not await _is_replay(uow, user_id, request_id):  # a replay is answered, never throttled
         cooldown("web_play", user_id)
     now = local_now(request.app[CONFIG])
     try:
         result = await play(
-            uow, user_id, game_id, request_id, now, tz=request.app[CONFIG].tz, tier_id=tier_id
+            uow,
+            user_id,
+            game_id,
+            request_id,
+            now,
+            tz=request.app[CONFIG].tz,
+            tier_id=tier_id,
+            deck=deck,
+            pay=pay,
         )
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
+    except NoStars as notice:  # the page offers to top up the stars
+        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
     if not result.replayed and request[ON_SITE]:
         await uow.site.mark_played(result.play_id)
-    if not result.replayed and result.order_id is not None:
+    if not result.replayed and result.order_id is not None and not result.held:
         _deliver_later(request, user_id, result.order_id, result.offer)
     if not result.replayed and result.discount and not is_discord(user_id):
         _announce_later(request, user_id, result.play_id)
-    body = await play_json(uow, result)
+    body = await play_json(uow, result, new_game=new)
     won = result.videos or result.discount
     body["offer"] = await _offer(request, result.play_id, result.discount) if won else None
     return web.json_response(body)

@@ -8,7 +8,10 @@ least), while a game is enabled it keeps a prize with videos and an empty prize 
 hidden limits take every other prize out falls back to it, services/games/policy.py), the name of a prize is translated by itself once it is saved, a prize gives videos, a
 try or a discount on regular videos, never two of them, and a prize of weight 0 (0% on the players' wheel) has weight 0 for bought tries
 too (a sector shown at 0% never comes out). While a newbies' scenario is on, the pool keeps its
-prizes of the tries the scenarios give (+1, +3: services/games/scenarios.py).
+prizes of the tries the scenarios give (+1, +3: services/games/scenarios.py). The wheel has
+pool.WHEEL_SECTORS sectors, so the pool gets no more different prizes than that (a second prize
+of a kind already there shares its sector); a pool that has more from before stays as it is and
+may only shrink back.
 Ranges of typed values belong to the screen that takes them."""
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -19,6 +22,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import scenarios
+from shop_bot.services.games.pool import WHEEL_SECTORS, Kind, kind_of, sectors_over
 from shop_bot.services.games.prize import prize_name
 
 MIN_SECTORS = {"wheel": 2}
@@ -47,6 +51,11 @@ NEEDS_EMPTY = "Нельзя: в включённой игре должен ос�
 NEEDS_SCENARIO = (
     "Нельзя: приз «{name}» нужен сценариям новичков. Сначала выключите их: "
     "«📊 Статистика → 🎬 Сценарии»."
+)
+TOO_MANY_SECTORS = (
+    "Нельзя: на колесе {count} секторов, разных призов больше не поместится. Такой же приз, "
+    "как уже есть, добавить можно — он встанет в его сектор. Для нового сначала удалите "
+    "или измените другой."
 )
 ZERO_SHOWN = (
     "Нельзя: у приза вес 0 — игроки видят шанс 0%, поэтому и вес для купленных попыток должен "
@@ -80,18 +89,24 @@ async def prize_of(uow: Uow, prize_id: int) -> GamePrize:
     return prize
 
 
-Kind = tuple[int, int, int]  # what a prize gives: (videos, tries, discount percent)
-
-
-def _kind_of(prize: GamePrize) -> Kind:
-    return prize.videos_count, prize.tries_count, prize.discount_pct or 0
-
-
 def _one_kind(kind: Kind) -> None:
     if sum(value > 0 for value in kind) > 1:
         raise Notice(ONE_KIND)
     if kind[2] and not DISCOUNT_MIN <= kind[2] <= DISCOUNT_MAX:
         raise Notice(DISCOUNT_RANGE)
+
+
+async def _fits_wheel(uow: Uow, prize: GamePrize | None, after: Kind) -> None:
+    """Refuses a change after which the pool has more different prizes than the wheel has
+    sectors (`prize` None: a new prize). A pool over the limit from before may keep its prizes
+    and change them in any way that does not add one more."""
+    prizes = await uow.games.prizes((await uow.games.main_tier()).id)
+    before = [kind_of(p) for p in prizes]
+    now = [after if prize is not None and p.id == prize.id else kind_of(p) for p in prizes]
+    if prize is None:
+        now.append(after)
+    if sectors_over(now) and len(set(now)) > len(set(before)):
+        raise Notice(TOO_MANY_SECTORS.format(count=WHEEL_SECTORS))
 
 
 async def _check_after(uow: Uow, prize: GamePrize, after: Kind | None) -> None:
@@ -103,7 +118,7 @@ async def _check_after(uow: Uow, prize: GamePrize, after: Kind | None) -> None:
     kinds: list[Kind] = []
     for tier in await uow.games.tiers(only_enabled=True):
         for p in await uow.games.prizes(tier.id):
-            kind = after if p.id == prize.id else _kind_of(p)
+            kind = after if p.id == prize.id else kind_of(p)
             if kind is not None:
                 kinds.append(kind)
     if not any(kind[0] > 0 for kind in kinds):
@@ -122,7 +137,7 @@ async def _keep_scenario_tries(uow: Uow, prize: GamePrize, after: Kind | None) -
     same = [
         p
         for p in await uow.games.prizes(prize.tier_id)
-        if p.id != prize.id and _kind_of(p) == (0, tries, 0)
+        if p.id != prize.id and kind_of(p) == (0, tries, 0)
     ]
     if not same:
         raise Notice(NEEDS_SCENARIO.format(name=prize_name(0, tries)))
@@ -137,7 +152,7 @@ def _kind_after(
     turns = any(asked)  # a positive value makes the prize of its kind
     new = [
         (0 if turns else now) if value is None else value
-        for value, now in zip(asked, _kind_of(prize), strict=True)
+        for value, now in zip(asked, kind_of(prize), strict=True)
     ]
     return new[0], new[1], new[2]
 
@@ -154,6 +169,7 @@ async def add_prize(
     """A new prize of every game; without `paid_weight` a bought try draws it with `weight`."""
     _one_kind((videos, tries, discount))
     _shown_weight_rule(weight, weight if paid_weight is None else paid_weight)
+    await _fits_wheel(uow, None, (videos, tries, discount))
     tier = await uow.games.main_tier()
     return await uow.games.add_prize(tier.id, videos, weight, title, tries, paid_weight, discount)
 
@@ -191,6 +207,7 @@ async def edit_prize(
         prize.paid_weight if paid_weight is None else paid_weight,
     )
     await _keep_scenario_tries(uow, prize, kind)
+    await _fits_wheel(uow, prize, kind)
     await _check_after(uow, prize, kind)  # refused before anything is written
     prize.videos_count, prize.tries_count, prize.discount_pct = kind
     if weight is not None:

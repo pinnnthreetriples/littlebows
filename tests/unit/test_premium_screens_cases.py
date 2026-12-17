@@ -110,7 +110,7 @@ async def test_a_second_payment_of_a_buyer_who_has_the_copy_says_so_to_them_and_
     again = await invoice(sessionmaker, A, offer_id, method="cryptobot", minutes=15)
     assert await pay(sessionmaker, again) is not None  # the invoice was paid at the provider
     assert (A, "refund_due") in await purchases(sessionmaker, offer_id)
-    assert (await _screen(sessionmaker, again)).startswith("Это видео у вас уже есть")
+    assert (await _screen(sessionmaker, again)).startswith("Это видео у тебя уже есть")
     bot = recording_bot()
     async with sessionmaker() as session:
         await announce(Uow(session), bot, CONFIG)

@@ -1,0 +1,142 @@
+// The server link: the endpoints are in docs/old-api.md, the sign-in header in session.ts. Every call has a 10 s
+// timeout; a spin is re-sent with the same request_id on a network error (the server answers a repeat with the
+// original). Errors carry `.code` (no_tries, no_stars, no_keys, notice, unauthorized…) and `.status`.
+import { initData } from "../core/telegram";
+import { t } from "./i18n";
+import { retryable, withRetry } from "./retry";
+import { authorization, endSession, session } from "./session";
+
+export class ApiError extends Error {
+  /** the message is the server's own words (not a stand-in for a missing one) */
+  said: boolean;
+  constructor(message: string, public code?: string, public status?: number) {
+    super(message);
+    this.said = status !== undefined && message !== "network";
+  }
+}
+
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.hostname.endsWith(".localhost");
+const params = new URLSearchParams(location.search);
+if (params.has("demo") && import.meta.env.MODE !== "bot") sessionStorage.setItem("lbDemo", "1");
+/** The bot's own build (`npm run build:bot`, mode "bot") has no demo at all: it always talks to the server. */
+const NO_DEMO = import.meta.env.MODE === "bot";
+/** Demo: no server at all. Asked with ?demo, or a local page without Telegram data. */
+export const DEMO = !NO_DEMO && (params.has("demo") || (!initData() && !session() && (LOCAL || sessionStorage.getItem("lbDemo") === "1")));
+/** Developer switches, only in demo (?to=3 lands on sector 3, ?show=2 opens its window, ?n=12 sectors…). */
+export const dev = (name: string): string | null => (DEMO ? params.get(name) : null);
+
+/** Where the API lives: the same site. */
+const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/";
+
+/** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401). The owner's
+ * editor (/api/admin/) answers these for its own reasons and is left out. */
+export type Fatal = "off" | "auth";
+let onFatal: ((kind: Fatal) => void) | null = null;
+export const setFatalHandler = (fn: (kind: Fatal) => void): void => void (onFatal = fn);
+
+export async function call<T>(path: string, body?: unknown, method?: string): Promise<T> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 10_000);
+  try {
+    const r = await fetch(BASE.replace(/\/$/, "") + path, {
+      method: method ?? (body === undefined ? "GET" : "POST"),
+      headers: { Authorization: authorization(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: ctl.signal,
+    });
+    const data = await r.json().catch(() => null);
+    if (!r.ok) {
+      // no message of the server's own (a proxy's page, a crash): the player is told about the connection, never «Error 502»
+      const said = typeof data?.message === "string" && data.message ? data.message : "";
+      const e = new ApiError(said || "network", data?.error ?? (said ? undefined : "network"), r.status);
+      e.said = !!said;
+      if (r.status === 401) endSession();
+      if (!path.startsWith("/api/admin/") && (r.status === 404 || r.status === 401)) onFatal?.(r.status === 404 ? "off" : "auth");
+      throw e;
+    }
+    return data as T;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError("network", "network");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A failure the same request may be sent again for: no answer, or 502/503/504 from the proxy. */
+export const isRetryable = (e: unknown): boolean => e instanceof ApiError && e.code !== "busy" && retryable(e.status);
+
+/** Why a failure stops the game (ui/dom/down.ts says it): no connection, nothing to win now, the game switched off,
+ * the sign-in gone, a refusal in the server's words, or anything else that broke the start. */
+export type FailKind = "net" | "empty" | "off" | "auth" | "boot" | "said";
+export function failKind(e: unknown): FailKind {
+  if (!(e instanceof ApiError)) return "boot";
+  if (e.code === "empty") return "empty";
+  if (e.status === 401) return "auth";
+  if (e.status === 404) return "off";
+  if (isRetryable(e) || (e.status !== undefined && e.status >= 500)) return "net";
+  return e.said ? "said" : "boot";
+}
+
+/** What the player reads about a failure: the server's own words (a refusal), else the "no connection" line. */
+export function wording(e: unknown): string {
+  return e instanceof ApiError && e.said && !isRetryable(e) ? e.message : t("net.error");
+}
+
+/** A paid action: the SAME body is sent again after ~1.5 s and ~3.5 s while there is no answer (or 502/503/504);
+ * any other answer of the server is final. */
+export function once<T>(path: string, body: unknown): Promise<T> {
+  return withRetry(() => call<T>(path, body), isRetryable);
+}
+
+export const requestId = (): string =>
+  crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+
+// ---- shapes ----
+export interface ServerPrize { id: number; videos: number; tries: number; discount: number; name: string; price_cents: number; chance?: number; rarity: number }
+export interface ServerSector extends Omit<ServerPrize, "id"> { index: number; prize_ids: number[] }
+export interface ServerState {
+  games: { id: number; kind: string; free_available: boolean; free_resets_in?: number; tiers: { id: number; prizes: ServerPrize[]; sectors: ServerSector[] }[] }[];
+  tries: { balance: number; price_stars?: number; packs: { count: number; cents: number; stars: number }[]; methods: string[] };
+  keys: number; stars: number; won_total: number;
+  room: { prizes: { id: number; stars: number }[] };
+  spin_price?: number;
+  topup: { packs: number[] };
+  /** the editor's switch: the player is the owner */
+  admin?: boolean;
+  /** the player's language in the bot */
+  lang?: string;
+  /** the player's first name in the bot (may be missing or empty) */
+  name?: string;
+  /** the player's own discount while it lasts (null: none) */
+  offer: ServerOffer | null;
+  /** the latest wins of other players, newest first (the home's ticker); older servers and the game switched off leave it out */
+  wins_feed?: ServerWin[];
+}
+/** One line of the winners feed: `who` is masked by the server ("А***", or empty), `n` is the amount of `kind`. */
+export interface ServerWin { who: string; kind: "videos" | "tries" | "discount" | "stars" | "keys"; n: number }
+/** The player's own discount (services/game_discount_offer.py `offer_json`): the one the next purchase gets — the newbie's
+ * or one won in a game, the biggest, of equal ones the one that ends first. `left`: seconds from the answer; `scope`: what
+ * it is for ("video": the regular videos; the new game's field). */
+export interface ServerOffer {
+  percent: number; left: number; scope?: string;
+  /** a won discount's counts with their prices as strings: "400⭐" for `was` (the price before the discount) in stars, "$3.99" where
+   * Stars do not pay; the only place the server states a video's price in stars to the game */
+  options?: { count: number; price: string; was: string; hot?: boolean }[];
+}
+export interface Play {
+  play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
+  product_name: string; price_cents: number; free: boolean;
+  /** the videos' shop price in stars (0: none, the dollars are shown); older servers leave it out */
+  price_stars?: number; tries: number; rarity: number; params?: { segment?: number };
+  sector: number | null; stars_balance: number; held?: boolean; cards?: { id: number; name: string }[];
+  /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */
+  chests?: Chests;
+  /** the player's discount after a play that won one (or ended the newbie's scenario); null after any other play */
+  offer: ServerOffer | null;
+}
+export interface Chests { count: number; price: number; left: number }
+/** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
+export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null }
+export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
+export interface HistoryItem { id: string | number; kind: string; amount: number; at: string }

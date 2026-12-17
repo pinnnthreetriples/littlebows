@@ -11,10 +11,13 @@ from shop_bot.config import Settings
 from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp import (
     admin_api,
+    admin_room,
     admin_samples,
     admin_scenarios,
     api,
+    api_room,
     login_route,
+    next_game,
     owner_js,
     samples_api,
     static_files,
@@ -47,15 +50,17 @@ def build_app(
     app[USED_LINKS] = UsedLinks()
     app[STARS] = stars or StarsBot()
     api.add_routes(app)
+    api_room.add_routes(app)
     admin_api.add_routes(app)
+    admin_room.add_routes(app)
     admin_scenarios.add_routes(app)
     samples_api.add_routes(app)
     admin_samples.add_routes(app)
     login_route.add_routes(app)
     owner_js.add_routes(app)
-    if dp is not None:  # before the static files: their route takes every other address
+    if dp is not None:
         web_chat.install(app, config, dp, bot)
-    static_files.add_routes(app)
+    next_game.add_routes(app)
     app.on_response_prepare.append(static_files.add_headers)
     app.on_cleanup.append(_finish_deliveries)
     return app

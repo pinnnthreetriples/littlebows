@@ -12,7 +12,7 @@ from tests.handlers.harness import USER_ID
 async def test_channel_archive_replaces_source_with_a_link_to_one_owned_issue(client, sessionmaker):
     issue_id = await issued(sessionmaker, file_id="cached-file")
     await client.say("/start")
-    await client.tap("📂МОЙ АРХИВ📂")
+    await client.tap("📂 Мой архив")
     screen = next(
         call
         for call in reversed(client.session.calls)
@@ -37,8 +37,8 @@ async def test_deep_link_delivers_the_same_cached_file_without_choosing_language
     assert isinstance(sent, method)
     assert getattr(sent, kind) == "owned-file"
     assert sent.protect_content is True
-    assert sent.caption == "🎬 Ваше видео" and not sent.caption_entities
-    assert "📂МОЙ АРХИВ📂" in client.text()
+    assert sent.caption == "🎬 Твоё видео" and not sent.caption_entities
+    assert "📂 Мой архив" in client.text()
     assert "🇷🇺 Русский" not in client.buttons()
     async with sessionmaker() as session:
         user = await session.get(User, USER_ID)
@@ -80,7 +80,7 @@ async def test_legacy_uncached_post_is_copied_without_its_caption_or_source_butt
     (sent,) = media_calls(client)
     assert isinstance(sent, CopyMessage)
     assert (sent.from_chat_id, sent.message_id) == (-1001234567890, 42)
-    assert sent.caption == "🎬 Ваше видео" and sent.caption_entities == []
+    assert sent.caption == "🎬 Твоё видео" and sent.caption_entities == []
     assert sent.protect_content is True
     assert sent.reply_markup is None or sent.reply_markup.inline_keyboard == []
     assert POST not in client.text()
@@ -111,7 +111,7 @@ async def test_repeated_immediate_opening_is_rate_limited_without_another_telegr
     await client.say(f"/start archive_{issue_id}")
     await client.say(f"/start archive_{issue_id}")
     assert len(media_calls(client)) == 1
-    assert "📂МОЙ АРХИВ📂" not in client.text()  # a useful retry notice replaces the screen
+    assert "📂 Мой архив" not in client.text()  # a useful retry notice replaces the screen
 
 
 async def test_cached_delivery_snapshot_is_used_after_source_changes_and_is_deactivated(
@@ -141,7 +141,7 @@ async def test_an_unreceived_video_is_neither_listed_nor_opened_by_its_id(
         delivery_status=status,
     )
     await client.say("/start")
-    await client.tap("📂МОЙ АРХИВ📂")
+    await client.tap("📂 Мой архив")
     assert "Видео №" not in client.text() and "Купи первое видео" in client.text()
     await client.say(f"/start archive_{issue_id}")
     assert not media_calls(client)
@@ -166,7 +166,7 @@ async def test_an_external_file_link_keeps_its_existing_archive_representation(
     url = "https://mega.nz/file/bought-video#key"
     await issued(sessionmaker, url=url)
     await client.say("/start")
-    await client.tap("📂МОЙ АРХИВ📂")
+    await client.tap("📂 Мой архив")
     assert client.text().endswith(f"1. {url}")
     assert not media_calls(client)
     async with sessionmaker() as session:

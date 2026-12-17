@@ -71,7 +71,8 @@ async def _find(uow: Uow, config: Settings, row: NewbiePing, shown: list[Body]) 
         return None
     user = await uow.users.get(row.user_id)
     with using(user.lang if user is not None and user.lang else BASE):
-        screen = await ping_screen(uow, kind, row.user_id, config, named=False)
+        # these were sent before the new game: their «Играть» has the old address
+        screen = await ping_screen(uow, kind, row.user_id, config.webapp_url, named=False)
     return next((m["id"] for m in near if _same(m["body"], screen)), None)
 
 
