@@ -10,7 +10,7 @@ from shop_bot.payments.errors import PaymentError
 from shop_bot.services import throttle
 from shop_bot.services.checkout import open_free, open_invoice, provider
 from shop_bot.services.errors import Notice
-from shop_bot.services.fulfil import check_crypto, deliver
+from shop_bot.services.fulfil import check_crypto, deliver, telling
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.pay_screen import (
@@ -70,9 +70,11 @@ async def free_view(ctx: Ctx) -> Rendered:
     code, item = unpack_arg(ctx.arg)
     throttle.cooldown("pay_new", ctx.user_id)
     invoice = await open_free(ctx.uow, ctx.user_id, kind_by_code(code).key, item)
-    await deliver(ctx.uow, invoice.id)  # a Notice here reaches the buyer; the job gives it later
-    await ctx.uow.refresh(invoice)
-    return await _goods(ctx, invoice)
+    with telling(invoice.id):  # shown here: the job does not send it meanwhile
+        # A Notice here reaches the buyer; the job gives it later.
+        await deliver(ctx.uow, invoice.id)
+        await ctx.uow.refresh(invoice)
+        return await _goods(ctx, invoice)
 
 
 @view("pay_stars")
@@ -119,11 +121,12 @@ async def check_view(ctx: Ctx) -> Rendered:
         if done in (None, "unknown"):
             raise Notice(t(NOT_YET))
     await ctx.uow.refresh(invoice)
-    if invoice.status == "paid":
-        await deliver(ctx.uow, invoice.id)  # a Notice here reaches the buyer as an alert
-        await ctx.uow.refresh(invoice)
-    if invoice.status in ("delivered", "delivering"):
-        return await _goods(ctx, invoice)
+    with telling(invoice.id):  # shown here: the job does not send it meanwhile
+        if invoice.status == "paid":
+            await deliver(ctx.uow, invoice.id)  # a Notice here reaches the buyer as an alert
+            await ctx.uow.refresh(invoice)
+        if invoice.status in ("delivered", "delivering"):
+            return await _goods(ctx, invoice)
     return await _reopen(ctx, invoice)
 
 
