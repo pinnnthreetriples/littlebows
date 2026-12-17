@@ -15,7 +15,7 @@ const ROOM = JSON.parse(
 ) as RoomState;
 
 const REST = JSON.parse(
-  '{"games":[{"id":1,"kind":"wheel","enabled":true,"week_plays":412,"week_videos":96}],"tries":{"price_stars":25,"price_cents":50},"reminder_enabled":true,"reminder_hour":18,"streak_enabled":false,"limits":{"week_video_cap":3,"day_bonus_cap":5,"week_video_budget":200},"scenarios":[{"id":1,"title":"Первый день","enabled":true,"locked":true,"steps":["try1","try3","empty","video"],"started":184,"finished":121},{"id":2,"title":"Короткий","enabled":false,"locked":false,"steps":["try1","video"],"started":0,"finished":0}]}',
+  '{"games":[{"id":1,"kind":"wheel","enabled":true,"week_plays":412,"week_videos":96}],"tries":{"price_stars":25,"price_cents":50},"reminder_enabled":true,"reminder_hour":18,"streak_enabled":false,"sapper_enabled":false,"limits":{"week_video_cap":3,"day_bonus_cap":5,"week_video_budget":200},"scenarios":[{"id":1,"title":"Первый день","enabled":true,"locked":true,"steps":["try1","try3","empty","video"],"started":184,"finished":121},{"id":2,"title":"Короткий","enabled":false,"locked":false,"steps":["try1","video"],"started":0,"finished":0}]}',
 ) as Omit<EditorState, "pool">;
 
 const refuse = (message: string): never => {

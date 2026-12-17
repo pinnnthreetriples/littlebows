@@ -16,6 +16,7 @@ from shop_bot.services.games.play import play
 from shop_bot.services.games.pool import Pool, any_playable, drawable_prizes
 from shop_bot.services.games.prize import label_of, prize_label, prize_name
 from shop_bot.services.i18n import using
+from tests.sapper_on import sapper_on
 from tests.unit.test_games_play import LINKS, NOW, USER, _counts, _rng, _setup, _tries
 
 
@@ -61,9 +62,9 @@ async def test_the_won_try_can_be_played_in_another_game_on_the_same_day(uow: Uo
     mines = await uow.games.game_by_kind("mines")
     assert mines is not None
     await play(uow, USER, game_id, "t1", NOW, _rng(), tz=UTC)
-    await play(uow, USER, mines.id, "m1", NOW, _rng(), tz=UTC)  # mines' own free try: +1 too
-    paid = await play(uow, USER, mines.id, "m2", NOW, _rng(), tz=UTC)  # a won try: -1, +1
-    assert (paid.free, await _tries(uow)) == (False, 2)  # the mines draw from the same pool
+    await sapper_on(uow)
+    paid = await play(uow, USER, mines.id, "m1", NOW, _rng(), tz=UTC)  # a won try: -1, +1
+    assert (paid.free, await _tries(uow)) == (False, 1)  # the mines draw from the same pool
 
 
 async def test_a_paid_play_that_wins_a_try_gets_it_back(uow: Uow) -> None:

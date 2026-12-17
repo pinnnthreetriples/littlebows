@@ -53,20 +53,19 @@ def dice_pair(rank: int, n_ranks: int, rng: random.Random) -> tuple[int, int]:
 
 
 def gems(rank: int, n_ranks: int) -> int:
-    """Gems found on the mines field, 0 to 3, rising with the rank in four price buckets."""
+    """The rarity of a prize, 0 to 3, rising with the rank in four price buckets (the gems the
+    mines field once showed, hence the name)."""
     return min(GEM_BUCKETS - 1, int(_share(rank, n_ranks) * GEM_BUCKETS))
 
 
 def animation(
     kind: str, rank: int, n_ranks: int, rng: random.Random, index: int = 0
 ) -> dict[str, Any]:
-    """JSON parameters of the animation. `rank` is the prize's place by value (videos) among the
+    """JSON parameters of the animation («Сапёр» has its own, sapper.py). `rank` is the prize's place by value (videos) among the
     tier's `n_ranks` prizes (0 the cheapest); `index` is its place in the tier's list (the
     wheel stops on that segment)."""
     if kind == "wheel":
         return {"segment": index}
     if kind == "dice":
         return {"dice": list(dice_pair(rank, n_ranks, rng))}
-    if kind == "mines":
-        return {"gems": gems(rank, n_ranks)}
     raise ValueError(f"unknown game kind {kind!r}")

@@ -77,7 +77,7 @@ export const uiLook = {
    *  end to the first letter, the same on every one of them */
   tag: { h: 26, pad: 11 },
   /** the plate of a «tap here» hint (ui/pixi/hintPlate.ts): its height, the room from its end to the first letter, its widest */
-  hint: { h: 46, pad: 20, maxW: 330 },
+  hint: { h: 46, pad: 20, maxW: 330, star: 22, starGap: 5 },
   lampButton: {
     /** «off» (old .spin.off): the glass at 70 % brightness, no sweep or glints */
     off: { tint: "dim7" },

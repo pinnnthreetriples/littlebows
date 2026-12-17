@@ -21,7 +21,7 @@ from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import scenarios
+from shop_bot.services.games import sapper, scenarios
 from shop_bot.services.games.pool import WHEEL_SECTORS, Kind, kind_of, sectors_over
 from shop_bot.services.games.prize import prize_name
 
@@ -248,6 +248,21 @@ async def set_enabled(uow: Uow, game: Game, enabled: bool) -> None:
     if enabled and not await uow.games.has_empty_prize():
         raise Notice("Нельзя включить: добавьте пустой приз («Пусто»).")
     game.enabled = enabled
+
+
+async def set_sapper(uow: Uow, enabled: bool) -> None:
+    """«Сапёр для игроков» (sapper.py). Turning it on turns the game itself on too, by the rules
+    of any game; turning it off leaves the game for the admins."""
+    game = await uow.games.game_by_kind(sapper.KIND)
+    if enabled and game is not None:
+        await set_enabled(uow, game, True)
+    await uow.settings.set(sapper.SWITCH, "1" if enabled else "0")
+
+
+async def sapper_on(uow: Uow) -> bool:
+    """Whether both of its switches let the players in (the whole game's one is apart)."""
+    game = await uow.games.game_by_kind(sapper.KIND)
+    return game is not None and game.enabled and await uow.settings.get_bool(sapper.SWITCH)
 
 
 async def set_try_price(uow: Uow, stars: int | None = None, cents: int | None = None) -> None:

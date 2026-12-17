@@ -55,9 +55,12 @@ export class Backdrop extends Container {
   private scroll = 0;
   private now = 0;
   private still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  private offFrame: () => void;
+  private offFrame: () => void = () => undefined;
+  /** the bulbs' light, 0 … 1 (`light`) */
+  private lit = 1;
 
-  constructor() {
+  /** `still`: the foyer stands still behind a game of its own (no sway, no motes, no wheel's shadow and glow) */
+  constructor(o: { still?: boolean } = {}) {
     super({ label: "backdrop" });
     this.far.texture = tex("bg_far");
     this.far.anchor.set(0.5, BD.far.anchorY);
@@ -75,7 +78,10 @@ export class Backdrop extends Container {
     this.portal.anchor.set(0.5, BD.stage.anchorY);
     for (const s of this.spots) s.anchor.set(0.5, BD.spots.hang);
     this.addChild(this.far, this.frame, ...this.bulbs, this.curtainL, this.curtainR, ...this.spots, this.shadow, this.halo, this.portal, ...this.pBulbs, ...this.flies);
-    this.offFrame = onFrame((_dt, now) => {
+    if (o.still) {
+      this.still = true;
+      for (const s of [this.shadow, this.halo, ...this.flies]) s.visible = false;
+    } else this.offFrame = onFrame((_dt, now) => {
       this.now = now / 1000;
       this.place();
     });
@@ -94,6 +100,15 @@ export class Backdrop extends Container {
   /** 0 on the home, 1 when the camera has moved in on the wheel: the layers grow by different amounts. */
   setCamera(k: number): void {
     this.cam = clamp01(k);
+    this.place();
+  }
+
+  /** How bright the bulbs burn (a game dims them for its tense moments). */
+  get light(): number {
+    return this.lit;
+  }
+  set light(k: number) {
+    this.lit = k;
     this.place();
   }
 
@@ -181,17 +196,17 @@ export class Backdrop extends Container {
     // bulbs: each on its picture, twinkling (two waves multiplied) on high and ultra
     const B = BD.bulb;
     const twinkle = move && (lvl === "high" || lvl === "ultra");
-    const light = (b: { on: "frame" | "far" | "portal"; u: number; v: number; phase: number }, g: Sprite, fade: number): void => {
+    const burn = (b: { on: "frame" | "far" | "portal"; u: number; v: number; phase: number }, g: Sprite, fade: number): void => {
       const pic = b.on === "frame" ? this.frame : b.on === "far" ? this.far : this.portal, t = pic.texture;
       g.width = g.height = t.width * pic.scale.x * B.width;
       g.position.set(pic.x + (b.u - 0.5) * t.width * pic.scale.x, pic.y + (b.v - pic.anchor.y) * t.height * pic.scale.y);
       const a = (now / B.period + b.phase * B.phaseSpread) * TAU;
       g.alpha = fade * B.alpha * (twinkle ? 1 - B.twinkle * (0.5 - 0.5 * Math.sin(a) * Math.sin(a * B.fastK)) : 1);
     };
-    const lit = 1; // the big top's bulbs: full when shown (the curtain covers them)
-    if (tentOn) BD.bulbs.forEach((b, i) => light(b, this.bulbs[i], lit));
+    // the big top's bulbs: full when shown (the curtain covers them)
+    if (tentOn) BD.bulbs.forEach((b, i) => burn(b, this.bulbs[i], this.lit));
     BD.portalBulbs.forEach((b, i) => {
-      light(b, this.pBulbs[i], this.portal.alpha);
+      burn(b, this.pBulbs[i], this.portal.alpha * this.lit);
       this.pBulbs[i].visible = this.portal.visible;
     });
   }

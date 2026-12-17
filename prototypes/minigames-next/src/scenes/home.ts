@@ -3,9 +3,9 @@
 //   home: top bar, winners ticker, the hero (halo, wheel, ticket), the discount bar, the two game cards.
 //   game: burst glow and rays behind the wheel, the wheel at its game place (the ruby in its hub spins), the wallet capsules.
 import gsap from "gsap";
-import { Container, Graphics, RenderLayer, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
-import { activeScene, back, pushOverlay, popOverlay } from "../core/nav";
+import { activeScene, back, navBusy, pushOverlay, popOverlay } from "../core/nav";
 import { app } from "../core/app";
 import { onFrame } from "../core/loop";
 import { scrolls } from "../core/probe";
@@ -13,8 +13,8 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { acquire, fetchAhead, preload, release, tex, upload } from "../core/assets";
-import { enterBlue, enterRoom } from "../fx/portal";
+import { acquire, fetchAhead, preload, tex, upload } from "../core/assets";
+import { enterRoom } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
@@ -28,20 +28,21 @@ import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
 import { label, legibleScale, pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { blit } from "../ui/pixi/painter";
-import { ValueChip, rowRight } from "../ui/pixi/chip";
+import { ValueChip } from "../ui/pixi/chip";
+import { WalletRow } from "../ui/pixi/walletRow";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chestsOf, getOffer, getSectors, getWallet, last, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, getOffer, getSectors, getWallet, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev, wording } from "../services/api";
 import { reloadOnce } from "../services/reload";
+import { sapperOpen } from "../services/sapper";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
-import { firstKey } from "../games/chest/firstKey";
 import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
@@ -53,8 +54,7 @@ import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
-import { openChest, type ChestEnd } from "../games/chest/scene";
-import { openTrio } from "../games/chest/trio";
+import { openDeck, roomKnown } from "../games/chest/open";
 import { doorFoot, HomeDoor } from "./homeDoor";
 import { MoreCards } from "./homeMore";
 import { OfferPlate } from "./offerPlate";
@@ -125,15 +125,6 @@ export function homeScene(): Scene {
   return new Home();
 }
 
-/** the player has found the secret room (he had a key): the first-key scene then does not play again, the deck's key is
- *  no surprise any more, the door's tap without a key shows what the room gives */
-function roomKnown(): boolean {
-  try {
-    return dev("secret") !== null || localStorage.getItem("lbRoom.found") === "1";
-  } catch {
-    return dev("secret") !== null;
-  }
-}
 /** the room is found with the first key (written as it always was: once the wallet has one, or the room is known) */
 function markFound(): void {
   if (getWallet().keys <= 0 && !roomKnown()) return;
@@ -616,60 +607,59 @@ class Home implements Scene {
   }
 
   // ------------------------------------------------------------------ game cards
-  /** «Кости» and «Сапёр» are coming to the new game: their tiles are dimmed with a «СКОРО» tag in the corner (a newbie
-   *  took them for games to play), and a tap says so in a toast off the tile. */
+  /** A tile of a game still to come is dimmed with a «СКОРО» tag in the corner (a newbie took it for a game to play), and a
+   *  tap says so in a toast off the tile. A game that is open to this player is bright and opens. */
   private buildGames(): void {
     const GC = H.gameCard, SN = GC.soon;
-    const mk = (art: "dice_sq" | "mines_sq", name: string, k: number) => {
+    const mk = (art: "dice_sq" | "mines_sq", name: string, k: number, open?: () => void) => {
       const c = new Container({ label: art });
       const fr = panel(GC.w, GC.h, GC.r);
       fr.label = "frame";
       const pic0 = new Sprite();
       pic0.label = art;
-      pic0.tint = palette[SN.tint];
+      if (!open) pic0.tint = palette[SN.tint];
       const shade = new Graphics();
       const nm = new Sticker({ text: name, role: "head", letters: true, hot: true, layer: this.uiGlow });
-      nm.alpha = SN.nameAlpha;
+      if (!open) nm.alpha = SN.nameAlpha;
       const soon = new Container({ label: "soon" });
       const st = new Sticker({ text: tr("home.soonTag"), role: "btnS" });
       const sw = Math.max(SN.minW, Math.ceil(st.textWidth) + uiLook.tag.pad * 2);
       st.position.set(sw / 2, uiLook.tag.h / 2);
       soon.addChild(capsule(sw, uiLook.tag.h), st);
+      soon.visible = !open;
       c.addChild(fr, pic0, shade, nm, soon);
       (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon };
-      pressable(c, () => toast(tr("home.soon"), c.getBounds()), { scale: GC.pressScale });
+      pressable(c, open ?? (() => toast(tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
       this.homeAnims.push({ el: c, fn: (t) => {
         c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * GC.bobPhase) / 4) * Math.PI * 2);
       } });
       return c;
     };
-    this.games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1));
+    this.games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? () => void this.openSapper() : undefined));
+  }
+
+  /** «Сапёр» is a scene of its own, fetched at the first tap. */
+  private async openSapper(): Promise<void> {
+    if (this.busy || this.mode !== "home" || navBusy()) return;
+    this.busy = true;
+    try {
+      await (await import("./sapper")).goSapper();
+    } catch (e) {
+      console.error(e);
+      toast(wording(e));
+    } finally {
+      this.busy = false;
+    }
   }
 
   // ------------------------------------------------------------------ game mode parts
   private buildGame(): void {
     // wallet capsules (top right)
-    const mkCap = (art: "tk_body" | "rb_star", w: number) => {
-      const n = new ValueChip({ h: H.walletCap.h, minW: H.walletCap.w, numL: H.walletRow.numL, role: "numS" });
-      const ic = pic(art, w);
-      ic.position.set(H.walletRow.icon.x, H.walletRow.icon.y);
-      n.addChild(ic);
-      return { c: n, n, ic };
-    };
-    const a = mkCap("tk_body", H.walletCap.ticketIcon), b = mkCap("rb_star", H.walletCap.starIcon);
-    this.hudTries = a.n;
-    this.hudStars = b.n;
-    // the two chips end where the stars chip of its design width ends: a longer number grows them to the left
-    // stars, then tries: the order of the home's top row
-    const row = () => rowRight([b.c, a.c], H.walletRow.gap, H.walletCap.w);
-    a.n.onResize = b.n.onResize = row;
-    row();
-    this.hud.addChild(a.c, b.c);
-    this.gameAnims.push((t) => {
-      const u = Math.sin((t / H.walletCap.period) * Math.PI * 2);
-      a.ic.rotation = ((u * H.walletCap.swingDeg - 0.5) * Math.PI) / 180;
-      b.ic.scale.set((H.walletCap.starIcon / b.ic.texture.width) * (H.walletCap.starBase + H.walletCap.starAmp * Math.sin((t / H.walletCap.starPeriod) * Math.PI * 2)));
-    });
+    const row = new WalletRow();
+    this.hudTries = row.tries;
+    this.hudStars = row.stars;
+    this.hud.addChild(row);
+    this.gameAnims.push((t) => row.live(t));
     // back to home: Telegram's BackButton, plus a small arrow on screen outside Telegram
     this.gameUI.addChild(this.hud);
     this.gameUI.alpha = 0;
@@ -1134,59 +1124,16 @@ class Home implements Scene {
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
   }
 
-  /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
-   * shade fills the strips outside that band. */
   private lastDeck: Prize | null = null;
+  /** The chest with the won videos (games/chest/open.ts) over the home. */
   private async openDeck(p: Prize): Promise<void> {
     this.chestOpen = true;
     this.lastDeck = p;
-    const known = roomKnown();
     let entered = false;
-    let end: ChestEnd | null = null;
-    setTeleScene("chest");
-    const L = this.L;
-    const shade = new Sprite(Texture.WHITE);
-    shade.tint = palette.night5;
-    shade.width = L.width;
-    shade.height = L.height;
-    const host = new Container({ label: "chestHost" });
-    host.y = L.safe.top;
-    this.root.addChild(shade, host);
-    gsap.from(shade, { alpha: 0, duration: H.timing.deckShade });
     try {
-      // the chest draws with the win pictures too (after a reload they are not loaded yet)
-      await Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
-      // Back closes the chest (the deck waits on the server and in the stored choices, and opens again later)
-      let leave!: () => void;
-      const left = new Promise<void>((r) => (leave = r));
-      pushOverlay("modal", "deck", () => leave());
-      // a newbie's scenario video comes as three closed chests (games/chest/trio.ts; it takes itself down), else the deck's chest
-      const size = { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, trio = chestsOf(last(), p);
-      end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left, known);
-      const r = end.result;
+      entered = await openDeck(this.root, this.L, p);
       this.deckRetried = false;
-      // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
-      // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
-      // the chest, with no door (owner 2026-12-15). Either way the room is taken by the same blue, under it.
-      if (r?.room) {
-        await acquire("room", "home", undefined, true);
-        void ready("room", { portal: true });
-        // the first key's scene takes the chest down first; the blue lets the summary stand under it, and takes it down once it covers the screen
-        const way = !known && r.from ? await (end.dispose(), firstKey(L.width, L.height, r.from)) : await enterBlue(L, r.from ?? { x: L.width / 2, y: L.height / 2 }, () => end?.dispose());
-        try {
-          await go("room", { portal: true }, way);
-          entered = true;
-        } finally {
-          way.cancel();
-        }
-      }
     } finally {
-      popOverlay("deck");
-      end?.dispose();
-      host.destroy({ children: true, context: true });
-      shade.destroy();
-      release("chest", "chest");
-      release("win", "chest");
       this.chestOpen = false;
       if (!entered) setTeleScene(this.mode === "game" ? "wheel" : "home");
     }

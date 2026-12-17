@@ -76,6 +76,8 @@ const uk: OwnerMessages = {
   "editor.on": "УВІМК",
   "editor.off": "ВИМК",
   "editor.setWheel": "КОЛЕСО ДЛЯ ГРАВЦІВ",
+  "editor.setSapper": "САПЕР ДЛЯ ГРАВЦІВ",
+  "editor.sapperNote": "Ти бачиш гру завжди, гравці — коли її увімкнено. Спроби, ціна й призи спільні з колесом.",
   "editor.week": "За 7 днів безкоштовно: {v} відео, ігор: {p}",
   "editor.weekNone": "За 7 днів безкоштовних ігор не було",
   "editor.setTries": "ЦІНА СПРОБИ",

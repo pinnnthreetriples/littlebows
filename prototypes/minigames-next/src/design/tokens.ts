@@ -28,6 +28,8 @@ const drawn = {
   ink1: 0x501400, ink2: 0x5a0018, ink3: 0x1d1438, ink4: 0x3c0028, ink5: 0x280046, ink6: 0x140028,
   blue1: 0x5a5284, blue2: 0x0b3d8c, blue3: 0x06224f, blue4: 0x1c1836, blue5: 0x5aa0ff,
   night1: 0xb78aff, night2: 0x7827bc, night3: 0x351578, night4: 0x191052, night5: 0x09072b,
+  /** the velvet behind the hats of «Сапёр» */
+  velvet1: 0x2c2a82, velvet2: 0x171654, velvet3: 0x0c0b34,
   cyan1: 0xc8f7ff, cyan2: 0x63e9ff,
   green1: 0xf3ffe9, green2: 0xb9ffd2, green3: 0x78ffaa, green4: 0x78ff8c, green5: 0x50e68c, green6: 0x35d97a,
   green7: 0x18b866, green8: 0x0b9a47, green9: 0x06742f, green10: 0x06512a, green11: 0x003c14,
@@ -36,8 +38,8 @@ const drawn = {
   crimson1: 0xff3264, lilac1: 0xa44bff, teal1: 0x32e7da, cream1: 0xfff6d7,
 } as const;
 
-/** The secret room's night sky and the turbo's salute keep their own violets: they are their scenes' colours, not the UI's. */
-const OWN_VIOLET = /^(night|lilac)/;
+/** The secret room's night sky, the turbo's salute and the hats' velvet keep their own violets: they are their scenes' colours, not the UI's. */
+const OWN_VIOLET = /^(night|lilac|velvet)/;
 export const palette = Object.fromEntries(
   Object.entries(drawn).map(([k, c]) => [k, OWN_VIOLET.test(k) ? c : toBrand(c)]),
 ) as { readonly [K in keyof typeof drawn]: number };

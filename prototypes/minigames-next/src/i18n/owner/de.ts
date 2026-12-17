@@ -76,6 +76,8 @@ const de: OwnerMessages = {
   "editor.on": "AN",
   "editor.off": "AUS",
   "editor.setWheel": "RAD FÜR SPIELER",
+  "editor.setSapper": "MINEN FÜR SPIELER",
+  "editor.sapperNote": "Du siehst das Spiel immer, die Spieler nur, wenn es an ist. Versuche, Preis und Gewinne teilt es mit dem Rad.",
   "editor.week": "Gratis in 7 Tagen: {v} Videos, Spiele: {p}",
   "editor.weekNone": "Keine Gratisspiele in 7 Tagen",
   "editor.setTries": "PREIS PRO VERSUCH",
