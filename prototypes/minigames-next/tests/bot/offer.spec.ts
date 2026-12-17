@@ -40,8 +40,16 @@ test("no discount, no plate; a discount without a scope still says what it is fo
 test("a discount won on the wheel shows on the plate once the player is back home", async ({ page }) => {
   const w = watch(page);
   await installTelegram(page);
-  await mockServer(page, stateBody({ offer: won(10) }));
-  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], discount: 30, product_name: "Скидка 30%", offer: won(30, 86400) })));
+  // the discount stands on the wheel, in the sector the play names: a prize the wheel does not have means an edited
+  // wheel, and the idle home then rightly starts the page over (in the middle of this test)
+  const state = structuredClone(stateBody({ offer: won(10) }));
+  for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 30, name: "Скидка 30%" });
+  await mockServer(page, state);
+  // once it is won the server's state has it too: the home reads the state again every 45 s
+  await page.route("**/api/play", (r) => {
+    state.offer = won(30, 86400);
+    return json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], discount: 30, product_name: "Скидка 30%", offer: state.offer }));
+  });
   await openGame(page);
   await home(page);
   expect(await plate(page)).toContain("СКИДКА −10%");
