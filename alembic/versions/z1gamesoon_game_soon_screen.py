@@ -1,4 +1,4 @@
-"""The screen «Игра скоро откроется»: what «Играть» shows a player while the owner keeps the game
+"""The screen «Идут технические работы»: what «Играть» shows a player while the owner keeps the game
 closed (services/games/new_game.py).
 
 ADDS ONLY. The screen «game_soon» with its back button is inserted when the database is seeded and
@@ -16,8 +16,8 @@ branch_labels = None
 depends_on = None
 
 # Frozen copy of services/seed_data.py «game_soon».
-TITLE = "Игра скоро откроется"
-TEXT = "🎡 Игра скоро откроется\n\nЗагляни чуть позже."
+TITLE = "Идут технические работы"
+TEXT = "🛠 Идут технические работы\n\nСкоро вернёмся. Твои попытки сохранятся."
 LABEL, ACTION = "⬅️ Назад", "screen:main"
 STYLE, ICON = "danger", "5249324237650414347"
 

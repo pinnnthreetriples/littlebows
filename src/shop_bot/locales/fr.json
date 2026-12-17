@@ -3,7 +3,7 @@
     "main": "Choisissez une section dans le menu ci-dessous.",
     "welcome": "Voici une archive fermée de vidéos privées. À la Roue de la chance, tu peux gagner une vidéo gratuitement : ton premier essai est déjà à toi.",
     "games": "🎡 Roue de la chance\n\nChaque jour, un essai gratuit ; les prix sont des vidéos de l'archive. Bientôt : dés et démineur.",
-    "game_soon": "🎡 Le jeu ouvre bientôt\n\nReviens un peu plus tard.",
+    "game_soon": "🛠 Maintenance en cours\n\nOn revient bientôt. Tes essais sont conservés.",
     "videos": "Choisissez la vidéo que vous souhaitez.",
     "videos_regular": "🎬 Acheter des vidéos\n\nNotre archive compte plus de 5000 vidéos uniques.\n\nAchetées ce mois-ci : {bought}\nEn stock : {stock}\nLivraison : dès que le paiement est validé\n\nChoisissez la quantité :",
     "premium_empty": "Les vidéos premium sont épuisées. Patientez jusqu'à l'arrivée de nouveaux contenus exclusifs.",
