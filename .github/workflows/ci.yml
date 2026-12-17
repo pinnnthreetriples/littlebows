@@ -67,7 +67,7 @@ jobs:
       - run: uv run ty check --error-on-warning
       - run: uv run deptry .
 
-  # Every test runs, on three machines. Each part is «all but» something, so a new file or
+  # Every test runs, on four machines. Each part is «all but» something, so a new file or
   # folder is never left out (at worst it runs twice).
   python:
     needs: changes
@@ -81,7 +81,10 @@ jobs:
           - part: unit-1
             tests: tests/unit --ignore-glob=*unit?test_[m-z]*
           - part: unit-2
-            tests: tests/unit --ignore-glob=*unit?test_[a-l]* --ignore=tests/unit/discord_ui
+            tests: tests/unit --ignore-glob=*unit?test_[a-l]* --ignore=tests/unit/discord_ui --ignore=tests/unit/test_video_dispatch.py
+          # a thousand customers in one test: 4 minutes alone, so the others do not wait for it
+          - part: dispatch
+            tests: tests/unit/test_video_dispatch.py
           - part: rest
             tests: tests --ignore=tests/unit
     steps:
@@ -90,8 +93,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --frozen
-      # the tests' databases are files: in memory (/dev/shm) their locks are not held by a slow disk
-      - run: uv run pytest ${{ matrix.tests }} -n auto --basetemp=/dev/shm/pytest --durations=5 --cov=shop_bot --cov-report=
+      - run: uv run pytest ${{ matrix.tests }} -n auto --durations=5 --cov=shop_bot --cov-report=
         env:
           COVERAGE_FILE: .coverage.${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -117,7 +119,7 @@ jobs:
           pattern: coverage-*
           merge-multiple: true
       # all the parts or nothing: the floor is for the whole suite
-      - run: test -f .coverage.unit-1 && test -f .coverage.unit-2 && test -f .coverage.rest
+      - run: test -f .coverage.unit-1 && test -f .coverage.unit-2 && test -f .coverage.dispatch && test -f .coverage.rest
       - run: uv run coverage combine
       # Coverage only goes up: raise the floor when it grows, never lower it.
       - run: uv run coverage report --fail-under=79
