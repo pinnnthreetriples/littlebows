@@ -172,9 +172,13 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
   await expect.poll(async () => inRoom(), { timeout: 60_000 }).toBe(true);
   // the room, then the game mode it was opened from: two steps back to the home
   const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+  // each step once the change of scenes before it is over (a Back asked for during one is only taken after it)
+  const still = () => expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy()), { timeout: 30_000 }).toBe(false);
+  await still();
   for (let i = 0; i < 4 && (await depth()) > 1; i++) {
     await page.goBack();
     await page.waitForTimeout(3000);
+    await still();
   }
   expect(await depth()).toBe(1);
   await expect.poll(() => has("СКИДКА"), { timeout: 30_000 }).toBe(true);
