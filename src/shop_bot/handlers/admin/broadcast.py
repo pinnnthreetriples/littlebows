@@ -1,4 +1,3 @@
-import asyncio
 from contextlib import suppress
 from typing import Any
 
@@ -9,7 +8,7 @@ from shop_bot.handlers.admin.broadcast_send import (
     content_of,
     forget,
     run,
-    screens,
+    spawn,
     translated,
     with_variant,
 )
@@ -27,16 +26,13 @@ from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services import link_buttons
-from shop_bot.services.broadcast import message_for
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import new_game
 from shop_bot.services.i18n import BASE, LANGS
-from shop_bot.services.identity import is_discord
+from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.translate import TranslateError, translate_all
 
-_tasks: set[asyncio.Task] = set()
 ONE_OFF_HINT = (
     "📨 Разовая рассылка\n\n"
     "Что это: одно сообщение уходит всем пользователям бота прямо сейчас, один раз.\n"
@@ -222,24 +218,11 @@ async def broadcast_section(ctx: Ctx, data: AdmCb) -> Rendered:
 
 
 async def _launch(ctx: Ctx, draft: dict[str, Any]) -> None:
-    variants = draft["variants"]
-    people = await ctx.uow.users.audience_langs()
-    targets = [
-        (user_id, message_for(lang, draft["message_id"], variants)) for user_id, lang in people
-    ]
-    telegram = [t for t in targets if not is_discord(t[0])]
-    # The labels of ready buttons come in each person's language; «Играть» opens the game while
-    # it is open to the players (new_game.games_url).
-    games = await new_game.games_url(ctx.uow, ctx.config.webapp_url)
-    by_language = link_buttons.per_language(draft.get("buttons", []), games)
-    langs = dict(people)
-    found = screens(draft, people, ctx.config.webapp_url)
+    broadcast_id = await ctx.uow.one_off.start(draft, utc_now())
+    await ctx.uow.commit()  # saved before the first message: a restart continues it
     await ctx.put(broadcast=None)
-    task = asyncio.create_task(
-        run(ctx, draft, telegram, lambda uid: by_language(langs.get(uid)), found)
-    )
-    _tasks.add(task)
-    task.add_done_callback(_tasks.discard)
+    if broadcast_id is not None:  # None: the second of two quick taps
+        spawn(run(ctx.bot, ctx.maker, ctx.config, broadcast_id))
 
 
 @on_input("broadcast_msg")

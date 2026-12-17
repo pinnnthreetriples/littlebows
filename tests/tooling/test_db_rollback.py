@@ -40,6 +40,20 @@ def test_a_migrated_database_is_put_back_and_the_failed_one_kept(tmp_path: Path)
     assert orders(failed) == 5
 
 
+def test_a_broadcast_half_sent_is_not_continued_from_the_backup(tmp_path: Path) -> None:
+    """The backup does not know who got it since: they would get it twice."""
+    live = make(tmp_path / "bot.db", "new_head", orders=1)
+    backup = make(tmp_path / "app-1.db", "old_head", orders=1)
+    with closing(sqlite3.connect(backup)) as db, db:
+        db.execute("CREATE TABLE one_off_broadcasts (cursor INTEGER)")
+        db.execute("INSERT INTO one_off_broadcasts VALUES (102)")
+
+    assert db_rollback.rollback(live, backup)
+
+    with closing(sqlite3.connect(live)) as db:
+        assert db.execute("SELECT * FROM one_off_broadcasts").fetchall() == []
+
+
 def test_an_unmigrated_database_is_left_alone(tmp_path: Path) -> None:
     live = make(tmp_path / "bot.db", "same", orders=5)
     backup = make(tmp_path / "app-1.db", "same", orders=3)
