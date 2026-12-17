@@ -254,6 +254,11 @@ SCREENS: dict[str, dict] = {
             [BACK_MAIN],
         ],
     },
+    "game_soon": {
+        "title": "Игра скоро откроется",
+        "text": "🎡 Игра скоро откроется\n\nЗагляни чуть позже.",
+        "rows": [[BACK_MAIN]],
+    },
     "wheel_spin": {
         "title": "Колесо удачи",
         "text": "🎡 Колесо удачи",

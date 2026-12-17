@@ -12,6 +12,8 @@ from aiohttp import web
 from shop_bot.db.models.samples import Sample
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins, sample_files
+from shop_bot.services.games.new_game import games_url
+from shop_bot.services.i18n import current
 from shop_bot.services.newbie_offer import START
 from shop_bot.services.samples import samples_json
 from shop_bot.webapp import signed
@@ -45,8 +47,17 @@ async def _buy_url(request: web.Request) -> str:
 
 
 async def get_samples(request: web.Request) -> web.Response:
-    body = await list_json(request)
-    return web.json_response({**body, "buy_url": await _buy_url(request)})
+    """The page opens on its own, without the game's state, so the answer also says the player's
+    language, whether an admin asks and whether there is a game to go back to."""
+    admin, url = request[IS_ADMIN], request.app[CONFIG].webapp_url
+    body = {
+        **await list_json(request),
+        "buy_url": await _buy_url(request),
+        "lang": current(),
+        "admin": admin,
+        "game": bool(await games_url(request[UOW], url, admin)),
+    }
+    return web.json_response(body)
 
 
 async def _may_watch(uow: Uow, request: web.Request, user_id: int, sample: Sample) -> bool:

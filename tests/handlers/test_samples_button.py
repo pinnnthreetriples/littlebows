@@ -14,7 +14,7 @@ from tests.handlers.test_video_menu import _menu, _stock
 from tests.webapp.samples_helpers import add_sample
 
 URL = "https://games.test"
-PAGE = f"{URL}?p=samples"
+PAGE = f"{URL}/next/?p=samples"
 LABEL = "🎞 Пробники"
 
 

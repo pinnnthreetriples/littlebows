@@ -12,13 +12,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.repeat import RepeatMessage
 from shop_bot.keyboards.callbacks import SysCb
+from shop_bot.repos.uow import Uow
 from shop_bot.services import broadcast as pacing
+from shop_bot.services.games.new_game import SWITCH
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.repeat import runner
 from tests.handlers.harness import USER_ID, Chatter
 from tests.unit.repeat_helpers import CONFIG, calls, make, sent_ids, switch_on, tick, users
 
-WEBAPP = CONFIG.webapp_url
+WEBAPP = f"{CONFIG.webapp_url}/next/"
 READY = [
     "🎮 Играть",
     "🎬 Купить видео",
@@ -35,6 +37,14 @@ async def quiet(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
     runner.RUNNING.clear()
     yield
     await runner.drain()
+
+
+@pytest.fixture(autouse=True)
+async def game_open(sessionmaker: async_sessionmaker) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set(SWITCH, "1")
+        await uow.commit()
 
 
 async def _draft(admin: Chatter) -> None:

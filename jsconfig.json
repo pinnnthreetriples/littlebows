@@ -1,8 +1,0 @@
-{
-  // The old Mini App (src/shop_bot/webapp/static) has no bundler and no package.json: "three" is an
-  // entry of its page's import map (static/index.html). Editors and linters resolve it here.
-  "compilerOptions": {
-    "paths": { "three": ["./src/shop_bot/webapp/static/vendor/three.module.min.js"] }
-  },
-  "include": ["src/shop_bot/webapp/static/js/**/*.js"]
-}

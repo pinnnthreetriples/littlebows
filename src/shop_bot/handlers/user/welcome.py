@@ -1,7 +1,7 @@
 """The welcome of a new account: shown once, right after the first language pick.
 
-«🎁 Крутить бесплатно» opens the games Mini App; without it (no address, nothing to win) only
-«В меню» is left. The menu under the chat rides along, so it is there if the user never taps it."""
+«🎁 Крутить бесплатно» opens the games Mini App; without it (no address, nothing to win, the game
+closed to the players) only «В меню» is left. The menu under the chat rides along, so it is there if the user never taps it."""
 
 from shop_bot.handlers.context import Ctx, view
 from shop_bot.handlers.user.menu import menu_keyboard
@@ -24,8 +24,8 @@ async def welcome_view(ctx: Ctx) -> Rendered:
     user = await ctx.uow.users.get(ctx.user_id)
     name = shown_name(user.first_name) if user else ""
     head = t(GREETING, name=name) if name else t(GREETING_ANON)
-    url = ctx.config.webapp_url
-    playable = bool(url) and await any_playable(ctx.uow, ctx.user_id)
+    game = await new_game.games_url(ctx.uow, ctx.config.webapp_url, ctx.is_admin)
+    playable = bool(game) and await any_playable(ctx.uow, ctx.user_id)
     rendered = await compose(
         ctx.uow,
         "welcome",
@@ -34,9 +34,8 @@ async def welcome_view(ctx: Ctx) -> Rendered:
         hide=frozenset() if playable else frozenset({PLAY_BUTTON}),
         admin=ctx.edit_mode,
     )
-    if url and playable:
+    if playable:
         play = SysCb(name=PLAY_BUTTON.partition(":")[2]).pack()
-        game = await new_game.games_url(ctx.uow, url)
         rendered.rows = rebind(rendered.rows, play, callback=None, web_app=game)
     rendered.reply_keyboard = await menu_keyboard(ctx)
     return rendered

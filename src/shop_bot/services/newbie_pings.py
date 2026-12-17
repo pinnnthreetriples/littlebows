@@ -103,7 +103,9 @@ class Tick:
     config: Settings
     now: datetime  # naive UTC
     start: datetime  # NEWBIE_PINGS_SINCE
-    url: str  # what «Играть» opens: new_game.games_url, read once a tick
+    # what «Играть» opens (new_game.games_url, read once a tick); "": the game is closed and the
+    # messages about a try waiting in it are not sent
+    url: str
 
 
 async def run_pings(uow: Uow, bot: Bot, config: Settings) -> None:
@@ -132,7 +134,7 @@ async def _switched_on(tick: Tick) -> list[Kind]:
         kind
         for kind in KINDS
         if await tick.uow.settings.get_bool(switch_key(kind.key))
-        and (tick.config.webapp_url or not kind.mini_app)
+        and (tick.url or not kind.mini_app)
     ]
 
 
@@ -189,6 +191,7 @@ async def _again(tick: Tick, kind: Kind, row: NewbiePing) -> NewbiePing:
     uow, now = tick.uow, tick.now
     due = await uow.newbie_pings.due(kind.key, now, tick.start, user_id=row.user_id, again=True)
     about_discount = kind.discount or kind.key == BURNS
-    if not due or (about_discount and await active(uow, row.user_id, now) is None):
+    closed = kind.mini_app and not tick.url
+    if not due or closed or (about_discount and await active(uow, row.user_id, now) is None):
         row.status = "skipped"
     return row

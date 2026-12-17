@@ -16,8 +16,7 @@ The body of `state` (the contract of GET /api/state):
     tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name
-    The new game's fields, only while it is open to the player (new_game.is_open; the old Mini App
-    gets exactly the fields above it always had):
+    The new game's fields, only while it is open to the player (new_game.is_open):
     keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
     wins_feed[]: who, kind, n (the latest real wins of everybody for the running line on top: who is
                  the first letter of the name and «***», "" when it has none; kind is videos / tries /

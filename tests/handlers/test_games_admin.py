@@ -86,8 +86,8 @@ async def test_the_new_game_is_off_until_the_owner_turns_it_on(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _open_games(admin)
-    await admin.press("🆕 Новая игра для всех: выкл")
-    assert "🆕 Новая игра для всех: вкл" in admin.buttons()
+    await admin.press("🎡 Игра для всех: выкл")
+    assert "🎡 Игра для всех: вкл" in admin.buttons()
     async with sessionmaker() as session:
         assert await Uow(session).settings.get("new_games_enabled") == "1"
 

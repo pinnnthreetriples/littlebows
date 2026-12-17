@@ -31,7 +31,7 @@ from shop_bot.services.pricing import usd
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 NO_STATS = GameStats()
-OPEN_NEW = "🎮 Открыть новую игру (проверка)"
+OPEN_NEW = "🎮 Открыть игру (проверка)"
 # the owner's check also shows the newcomer's tutorial, once per device (players never get this)
 LOOK = "?intro=1"
 
@@ -60,7 +60,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
         [cb(f"🔔 Напоминание о бесплатной попытке: {'вкл' if on else 'выкл'}", game_cb("remind"))],
         [cb(f"🕚 Время напоминания: с {hour}:00", game_cb("remind_hour"))],
         [cb(f"🔥 Попытка за дни подряд: {'вкл' if bonus else 'выкл'}", game_cb("streak"))],
-        [cb(f"🆕 Новая игра для всех: {'вкл' if fresh else 'выкл'}", game_cb("new_game"))],
+        [cb(f"🎡 Игра для всех: {'вкл' if fresh else 'выкл'}", game_cb("new_game"))],
     ]
     if ctx.config.webapp_url:  # the owner tries it before the players get it
         rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url) + LOOK)])
@@ -68,15 +68,16 @@ async def list_panel(ctx: Ctx) -> Rendered:
     limit_lines, limit_rows = await limits_block(ctx)
     rows += chest_rows + limit_rows
     text = (
-        "🍀 Зона удачи. В каждой игре у игрока одна бесплатная попытка в день — она "
-        "обновляется в 00:00 по Москве; дальше он покупает попытки, цена одна на все игры. "
+        "🍀 Зона удачи. У игрока одна бесплатная попытка в день — она обновляется в 00:00 по "
+        "Москве; дальше он покупает попытки. "
         "Приз — число видео из архива или 🎟 дополнительная попытка.\n\n"
         f"Попытка: ⭐ {stars} · {usd(cents)}. Покупают пакетами по 1, 5 и 10.\n"
         f"Напоминание «🍀 Бесплатная попытка снова доступна» приходит один раз в день, с {hour}:00 "
         "по Москве, тем, кто уже играл и сегодня ещё не играл бесплатно; каждый может отключить "
         "его у себя. Текст напоминания — в «🎨 Тексты и кнопки».\n"
-        "🆕 Новая игра (колода видео, секретная комната, звёзды): пока выключена, игроки её не "
-        "видят, а администраторы могут открыть и проверить.\n"
+        "🎡 Игра для всех: пока выключена она или само колесо, кнопка «Играть» показывает игрокам "
+        "экран «Игра скоро откроется» (его текст — в «🎨 Тексты и кнопки»). Администраторы "
+        "открывают игру всегда.\n"
         f"{chest_line}\n"
     )
     return panel(text + await _streak_line(ctx) + "\n\n" + "\n".join(limit_lines), rows)

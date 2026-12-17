@@ -42,6 +42,7 @@ async def _make_playable(maker: async_sessionmaker) -> None:
         for old in await uow.games.prizes(tier.id):
             await uow.games.delete_prize(old.id)
         await uow.games.add_prize(tier.id, 1)
+        await uow.settings.set("new_games_enabled", "1")
         await uow.commit()
 
 
@@ -67,7 +68,7 @@ async def test_a_new_user_sees_the_welcome_with_their_name_after_the_language(
     await _start(client)
     assert client.text().startswith(f"{GREETING}\n\n{BODY}")
     assert client.buttons() == [PLAY, TO_MENU]
-    assert _web_apps(client) == [(PLAY, URL)]
+    assert _web_apps(client) == [(PLAY, f"{URL}/next/")]
     assert _welcomes(client) == 1
 
 

@@ -39,7 +39,6 @@ from shop_bot.webapp.keys import (
     UOW,
     USER_ID,
 )
-from shop_bot.webapp.ui_texts import ui_texts
 
 logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
@@ -77,7 +76,7 @@ async def get_state(request: web.Request) -> web.Response:
     ]
     body["offer"] = await _offer(request)
     admin = request[IS_ADMIN]  # the editor's switch; the endpoints check too
-    return web.json_response({**body, "admin": admin, "lang": current(), "ui": ui_texts()})
+    return web.json_response({**body, "admin": admin, "lang": current()})
 
 
 async def _offer(

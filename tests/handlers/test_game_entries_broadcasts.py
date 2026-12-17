@@ -1,5 +1,6 @@
-"""«🎮 Играть» under a broadcast (services/link_buttons.py) opens the new game while the owner's
-switch and the wheel are on, the old one otherwise. The admin's own link stays as typed."""
+"""«🎮 Играть» under a broadcast (services/link_buttons.py) opens the game while the owner's switch and
+the wheel are on; otherwise a press shows «Игра скоро откроется». The admin's own link stays as
+typed."""
 
 import asyncio
 from collections.abc import AsyncIterator
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.repeat import RepeatMessage
+from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services import broadcast as pacing
 from shop_bot.services.repeat import runner
@@ -20,6 +22,7 @@ from tests.game_entries_state import STATES, URL, set_games
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 from tests.unit.repeat_helpers import calls, make, users
 
+SOON = SysCb(name="games").pack()  # the bot's games screen: closed, it says so
 PLAY = [{"preset": "play"}, {"text": "Сайт", "url": f"{URL}/"}]
 
 
@@ -43,7 +46,8 @@ async def _games(maker: async_sessionmaker, switch: bool, wheel: bool) -> None:
 
 def _targets(markup: object) -> list[str | None]:
     assert isinstance(markup, InlineKeyboardMarkup)
-    return [b.web_app.url if b.web_app else b.url for row in markup.inline_keyboard for b in row]
+    buttons = [b for row in markup.inline_keyboard for b in row]
+    return [b.web_app.url if b.web_app else b.url or b.callback_data for b in buttons]
 
 
 async def _report(admin: Chatter) -> None:
@@ -79,7 +83,7 @@ async def test_a_one_off_broadcast(
     (copy,) = [
         c for c in admin.session.calls if isinstance(c, CopyMessage) and c.chat_id == USER_ID
     ]
-    assert _targets(copy.reply_markup) == [expected, f"{URL}/"]
+    assert _targets(copy.reply_markup) == [expected or SOON, f"{URL}/"]
 
 
 @STATES
@@ -100,4 +104,4 @@ async def test_a_repeating_broadcast(
         await session.commit()
     await runner.run(sessionmaker, bot, bid, None, 0, URL)
     (sent,) = [c for c in calls(bot, SendMessage) if c.chat_id == USER_ID]
-    assert _targets(sent.reply_markup) == [expected, f"{URL}/"]
+    assert _targets(sent.reply_markup) == [expected or SOON, f"{URL}/"]

@@ -58,10 +58,9 @@ def build_app(
     admin_samples.add_routes(app)
     login_route.add_routes(app)
     owner_js.add_routes(app)
-    if dp is not None:  # before the static files: their route takes every other address
+    if dp is not None:
         web_chat.install(app, config, dp, bot)
     next_game.add_routes(app)
-    static_files.add_routes(app)
     app.on_response_prepare.append(static_files.add_headers)
     app.on_cleanup.append(_finish_deliveries)
     return app
