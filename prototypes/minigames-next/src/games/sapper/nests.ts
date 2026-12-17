@@ -15,7 +15,7 @@ const L = sapperLook, N = L.nests, T = L.toNest;
 
 class Nest extends Body {
   readonly ringS = light(ring(), N.ring, N.ring);
-  readonly prize = new PrizeView(N.icon, { x: 0, y: N.plate.y });
+  readonly prize = new PrizeView(N.icon, { x: 0, y: N.plate.y }).stand(0, -N.up);
   /** the smoke of a bomb in place of a prize */
   readonly smoke = new Part(tex(sapperArt.smoke[0]), 0, 0, N.icon, N.icon);
   constructor() {

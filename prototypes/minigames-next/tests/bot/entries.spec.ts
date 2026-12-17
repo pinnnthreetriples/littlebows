@@ -133,6 +133,11 @@ test("the editor: its file comes by the signed address; a scenario and a setting
   await hour.fill("20");
   await hour.blur();
   await expect.poll(() => w.of("/api/admin/settings").map((h) => h.body)).toEqual([{ reminder_hour: 20 }]);
+  const open = editor.getByRole("radiogroup", { name: "САПЁР ДЛЯ ИГРОКОВ" }).getByRole("radio").first();
+  await expect(open).not.toBeChecked();
+  await open.click();
+  await expect.poll(() => w.of("/api/admin/settings").map((h) => h.body)).toEqual([{ reminder_hour: 20 }, { sapper_enabled: true }]);
+  await expect(open).toBeChecked();
   expect(errs).toEqual([]);
 });
 

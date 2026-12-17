@@ -1,0 +1,87 @@
+// «Сапёр» against the server (services/games/sapper.py): the tile opens only when the state has the game, the hats show what
+// the play said in its order, a lost answer is asked again with the same request_id, a deck left half-way opens at the home.
+import { test, expect, type Page } from "@playwright/test";
+import { TOO_OFTEN, errors, home, installTelegram, json, mockServer, openGame, playBody, stateBody, tapText, texts, toasts, watch } from "./tg";
+
+interface State { busy: boolean; playing: boolean; win: boolean; hats: { x: number; y: number; state: string }[] }
+const state = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): State | undefined } }).__probe.hook("sapper"));
+async function start(page: Page): Promise<ReturnType<typeof watch>> {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ sapper: true }));
+  return w;
+}
+async function enter(page: Page): Promise<void> {
+  await openGame(page);
+  await home(page);
+  await tapText(page, /^САПЁР$/);
+  await expect.poll(async () => !!(await state(page)), { timeout: 20_000 }).toBe(true);
+  await page.waitForTimeout(1000);
+}
+async function tap(page: Page, i: number): Promise<void> {
+  const h = (await state(page))!.hats[i];
+  await page.mouse.click(h.x, h.y);
+}
+async function open(page: Page, i: number): Promise<State> {
+  await tap(page, i);
+  await expect.poll(async () => ((s) => s.hats[i].state === "open" && (!s.busy || s.win))((await state(page))!), { timeout: 20_000 }).toBe(true);
+  return (await state(page))!;
+}
+const mines = (reveal: number[], over: Record<string, unknown> = {}) => playBody({ game_id: 3, tier_id: 3, sector: reveal[reveal.length - 1], params: { reveal, bomb: reveal[reveal.length - 1] === 3 }, ...over });
+
+test("a won game: one request, the hats in the server's order, the window with the prize, then the deck", async ({ page }) => {
+  const errs = errors(page);
+  const w = await start(page);
+  await page.route("**/api/play", (r) => json(r, mines([0, 1, 0, 0])));
+  await enter(page);
+  for (const i of [8, 3, 0]) expect((await open(page, i)).win).toBe(false);
+  expect((await open(page, 4)).win).toBe(true);
+  expect(w.of("/api/play").map((h) => ({ ...h.body, request_id: !!h.body?.request_id }))).toEqual([{ game_id: 3, tier_id: 3, request_id: true, deck: true }]);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "+3 ВИДЕО"), { timeout: 10_000 }).toBe(true);
+  await tapText(page, /^ОТКРЫТЬ/);
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth()), { timeout: 20_000 }).toBeGreaterThan(2);
+  expect(errs).toEqual([]);
+});
+
+test("the bomb: the window «не повезло», the server learns it was shown", async ({ page }) => {
+  const w = await start(page);
+  await page.route("**/api/play", (r) => json(r, mines([1, 3], { videos: 0, held: false, cards: [], product_name: "Пусто", order_id: null })));
+  await enter(page);
+  expect((await open(page, 4)).win).toBe(false);
+  expect((await open(page, 5)).win).toBe(true);
+  await expect.poll(() => w.count("/api/play/shown")).toBe(1);
+  await tapText(page, /^ИГРАТЬ ЕЩЁ$/);
+  await expect.poll(async () => (await state(page))!.hats.every((h) => h.state === "closed"), { timeout: 10_000 }).toBe(true);
+  expect(w.count("/api/play"), "the next game is asked for at its first hat").toBe(1);
+});
+
+test("the network drops twice: the same request_id again, then the hat opens", async ({ page }) => {
+  const w = await start(page);
+  let n = 0;
+  await page.route("**/api/play", (r) => (++n <= 2 ? r.abort("internetdisconnected") : json(r, mines([2, 0, 2, 2]))));
+  await enter(page);
+  await open(page, 4);
+  expect(w.count("/api/play")).toBe(3);
+  expect(new Set(w.of("/api/play").map((h) => h.body?.request_id)).size).toBe(1);
+});
+
+test("a refusal: its words in the toast, the hat is closed again", async ({ page }) => {
+  const w = await start(page);
+  await page.route("**/api/play", (r) => json(r, TOO_OFTEN, 400));
+  await enter(page);
+  await tap(page, 4);
+  await expect.poll(async () => (await toasts(page)).join(" | "), { timeout: 10_000 }).toContain(TOO_OFTEN.message);
+  expect(await state(page)).toMatchObject({ busy: false, playing: false });
+  expect((await state(page))!.hats[4].state).toBe("closed");
+  expect(w.count("/api/play")).toBe(1);
+});
+
+test("left after the first hat: the prize is the player's, its deck opens at the home", async ({ page }) => {
+  await start(page);
+  await page.route("**/api/play", (r) => json(r, mines([0, 0, 1, 0])));
+  await enter(page);
+  await open(page, 4);
+  await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+  await expect.poll(async () => await state(page), { timeout: 10_000 }).toBeUndefined();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth()), { timeout: 20_000 }).toBeGreaterThan(2);
+});

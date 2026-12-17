@@ -13,11 +13,11 @@ const out = ease.out, sharp = ease.outStrong, into = ease.in, wave = ease.wave;
 export const sapperLook = {
   stage: { w: 390, h: 844 },
   /** what of the stage is kept on every screen (from the hint's top to the nests' foot) and the room round it on the screen: under the wallet, over the bottom */
-  keep: { top: 60, bottom: 814, under: 54, over: 6, most: 1.35 },
+  keep: { top: 56, bottom: 814, under: 54, over: 6, most: 1.35 },
   /** the arrow and the wallet stand this far from the top; the wallet's right end this far inside the margin */
   hud: { top: 10 },
   /** the words over the field: the plate's middle, its small jump when they change */
-  hint: { y: 84, change: [[0, 0.08, { k: 0.94 }, out], [0.08, 0.3, { k: 1 }, "back.out(2.4)"]] as Track },
+  hint: { y: 80, change: [[0, 0.08, { k: 0.94 }, out], [0.08, 0.3, { k: 1 }, "back.out(2.4)"]] as Track },
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
   room: { focusY: 0.47, lights: { rest: 0.55, pair: 0.2, hush: 0.14 }, shade: { pair: 0.5, rest: 0.28, hush: 0.62, win: 0.62, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
 
@@ -47,7 +47,7 @@ export const sapperLook = {
   /** the prize over the hat: its icon, how high over the mouth it stands, the plate with its number */
   prize: { size: 60, over: 56, below: 10, plate: { x: 27, y: -30, h: 26, pad: 11, minW: 40 } },
   /** the nests under the field: one for every hat a play may open */
-  nests: { n: 5, y: 781, step: 66, size: 58, hole: { r: 18, color: "ink6", alpha: 0.82 }, icon: 34, ring: 66, plate: { y: 20 } },
+  nests: { n: 5, y: 781, step: 66, size: 58, hole: { r: 18, color: "ink6", alpha: 0.82 }, icon: 34, up: 5, ring: 66, plate: { y: 24 } },
 
   // ---- a hat is picked: it answers the finger at once, the wand flies in and touches it ----
   press: {

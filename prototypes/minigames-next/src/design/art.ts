@@ -108,7 +108,7 @@ export const art = {
   bg_portal: big("bg_portal.png", "home", 640), // the home's gold portal, pillars and stage, keyed
   bg_glow: a("bg_glow.png", "home", 64),
   dice_sq: big("dice_sq.jpg", "home", 200),
-  mines_sq: { ...big("mines_sq.jpg", "home", 200), brand: true }, // its squares are drawn in the UI violet
+  mines_sq: big("mines_sq.jpg", "home", 200), // the hats of «Сапёр», composed by tools/polish/sapper-tile.py
   // ---- boot: the loading screen's looped act (design/parts/boot.ts). The page itself shows them as plain pictures; the game never loads this bundle ----
   boot_star: big("boot_star.webp", "boot", 165), boot_gem: big("boot_gem.webp", "boot", 37),
   boot_lamp: big("boot_lamp.webp", "boot", 90), boot_beam: big("boot_beam.webp", "boot", 128),
