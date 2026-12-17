@@ -85,10 +85,10 @@ async def test_closed_a_player_reads_that_the_game_opens_soon(
             await uow.commit()
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
-    assert client.text() == "🎡 Игра скоро откроется\n\nЗагляни чуть позже."
+    assert client.text() == "🛠 Идут технические работы\n\nСкоро вернёмся. Твои попытки сохранятся."
     assert client.buttons() == ["Назад"] and _web_apps(client) == []
     await client.press_data("s:tries:0")  # a button of an older message
-    assert client.text().startswith("🎡 Игра скоро откроется")
+    assert client.text().startswith("🛠 Идут технические работы")
     await client.press("Назад")
     assert client.text().startswith("Выбери раздел")
 

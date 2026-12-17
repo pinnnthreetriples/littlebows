@@ -1,7 +1,7 @@
 // The "down" screen: the game cannot go on, and says why. "No connection": the game does not start without the server's
 // numbers (it never shows guessed ones); the screen waits for a tap on RETRY, and tries by itself every 5 s and when the
 // phone comes back online. Other reasons do not retry by themselves: nothing to win now (the owner can open the editor
-// from there: an empty or a switched off wheel is put right in it), the game switched off (it opens soon), the sign-in too
+// from there: an empty or a switched off wheel is put right in it), the game switched off (maintenance), the sign-in too
 // old (the game is opened from the bot again), or the start failed.
 import { shellLook } from "../../design/parts/shell";
 import { ready as tgReady } from "../../core/telegram";
