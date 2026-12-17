@@ -7,10 +7,10 @@ import { D2R } from "../../fx/curves";
 import type { ArtName } from "../../design/art";
 import { ease as curve } from "../../design/tokens";
 import type { Track } from "../../design/parts/sapper";
-import type { Layer, LayerPart } from "../../design/parts/sapperArt";
+import type { Frame, Layer, LayerPart } from "../../design/parts/sapperArt";
 
 /** What a `Track` moves. */
-export interface Movable { dx: number; dy: number; deg: number; sx: number; sy: number; k: number; alpha: number }
+export interface Movable { dx: number; dy: number; deg: number; sx: number; sy: number; k: number; alpha: number; roll?: number }
 
 /** A container that remembers where it stands (`stand`) and is moved from there. */
 export class Body extends Container implements Movable {
@@ -35,6 +35,13 @@ export class Body extends Container implements Movable {
   set sy(v: number) { this.scale.y = v; }
   get k(): number { return this.scale.x; }
   set k(v: number) { this.scale.set(v); }
+  private turned = 0;
+  /** turned round its upright axis, degrees: the picture is flat, so it gets narrow and shows its back */
+  get roll(): number { return this.turned; }
+  set roll(v: number) {
+    this.turned = v;
+    this.scale.x = Math.cos(v * D2R);
+  }
   /** back where it stands, as it was made */
   rest(): void {
     this.dx = this.dy = this.deg = 0;
@@ -66,6 +73,15 @@ export class Part extends Sprite implements Movable {
     this.texture = t;
     this.kx = this.ky = size / Math.max(t.width, t.height);
     this.scale.set(this.kx, this.ky);
+  }
+  /** a frame of a drawn motion: `k` px of the stage in one px of its size */
+  frame(f: Frame, k: number): void {
+    const t = tex(f.art), s = this.k;
+    this.texture = t;
+    this.anchor.set(f.mid[0], f.mid[1]);
+    this.kx = (f.size[0] * k) / t.width;
+    this.ky = (f.size[1] * k) / t.height;
+    this.k = s;
   }
   get dx(): number { return this.x - this.ox; }
   set dx(v: number) { this.x = this.ox + v; }

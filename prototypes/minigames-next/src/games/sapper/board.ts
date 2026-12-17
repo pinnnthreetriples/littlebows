@@ -6,16 +6,17 @@ import { Container } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { confetti, Emitter } from "../../fx/particles";
 import { tex } from "../../core/assets";
-import { iconOf, samePrize, type Prize } from "../../design/catalog";
+import { samePrize, type Prize } from "../../design/catalog";
 import { ease } from "../../design/tokens";
 import { sapperLook } from "../../design/parts/sapper";
 import { Bomb, type Room } from "./bomb";
 import { stars, type Field } from "./field";
-import { Hat, Views } from "./hat";
+import { Hat, Pose } from "./hat";
 import { Frame } from "./lamps";
 import { Nests } from "./nests";
 import { Opened, OVER } from "./opened";
 import { Body, glint, move, Part, play } from "./parts";
+import { flatOf } from "./prize";
 import type { Opening } from "./round";
 import { Wand } from "./wand";
 
@@ -34,7 +35,7 @@ export class Board {
   private mist = new Emitter();
   private paper = new Emitter();
   private f: Field;
-  private views = new Views();
+  private pose = new Pose();
   private spare: Opened[] = [];
   private wand: Wand;
   private nests: Nests;
@@ -67,7 +68,7 @@ export class Board {
       this.three.push(p);
     }
     this.field.addChild(this.frame, ...this.hats);
-    this.top.addChild(this.nests, this.bomb.blast, this.mist, this.wand, this.nests.above, ...this.three, this.paper, this.lights);
+    this.top.addChild(this.nests, this.bomb.blast, this.mist, this.bomb.fire, this.wand, this.nests.above, ...this.three, this.paper, this.lights);
     this.top.eventMode = "none";
     this.room = {
       jolt: (tl, at, hat, heavy) => this.jolt(tl, at, hat, heavy), near: (hat) => this.near(hat), body: this.field,
@@ -130,7 +131,7 @@ export class Board {
     const tl = this.timeline(), F = L.flip, opened = this.spare.pop()!;
     if (o.bomb) return this.blow(tl, h, opened, o.nest);
     if (hush && !this.f.still) this.hush(tl, 0, h);
-    const land = h.flip(tl, F.after + (hush ? F.hold : 0), this.views, opened);
+    const land = h.flip(tl, F.after + (hush ? F.hold : 0), this.pose, opened);
     this.jolt(tl, land, h, false);
     tl.call(() => haptic("tap"), [], land);
     // the rest is put together as the hat lands, so the jump starts without a pause
@@ -165,7 +166,7 @@ export class Board {
   }
   private async blow(tl: gsap.core.Timeline, h: Hat, opened: Opened, nest: number): Promise<void> {
     this.bomb.simmer(tl, 0, h);
-    const land = h.flip(tl, L.flip.after + (this.f.still ? 0 : L.bomb.wait), this.views, opened, true);
+    const land = h.flip(tl, L.flip.after + (this.f.still ? 0 : L.bomb.wait), this.pose, opened, true);
     this.jolt(tl, land, h, true);
     tl.call(() => {
       h.state = "open";
@@ -203,7 +204,7 @@ export class Board {
       const c = this.three[i], t = M.at + i * M.step, view = h.opened!.prize;
       if (!c) return;
       tl.call(() => {
-        c.show(tex(iconOf(p)), L.prize.size);
+        c.show(tex(flatOf(p)), L.prize.size);
         c.rest();
         c.stand(h.x + OVER.x, h.y + OVER.y);
         c.visible = true;
@@ -234,7 +235,7 @@ export class Board {
       o.removeFromParent();
       this.spare.push(o);
     }));
-    this.views.hide();
+    this.pose.visible = false;
     await tl;
     this.wake();
   }

@@ -2,16 +2,15 @@
 // layers, after which the hat stands sooty and sneezes. One for the field.
 import { Container } from "pixi.js";
 import { tex } from "../../core/assets";
-import { settings } from "../../core/quality";
 import { haptic } from "../../core/telegram";
-import { glow, ring } from "../../fx/textures";
+import { glow } from "../../fx/textures";
 import { ease, palette } from "../../design/tokens";
 import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
-import { paper, puff, stars, type Field } from "./field";
+import { puff, ribbons, stars, type Field } from "./field";
 import type { Hat } from "./hat";
 import { MOUTH, type Opened } from "./opened";
-import { Body, light, move, Part, play, Rig } from "./parts";
+import { Body, glint, light, move, Part, play, Rig } from "./parts";
 
 const L = sapperLook, B = L.bomb, X = B.blast, A = sapperArt.bomb, K = A.w / A.size[0];
 /** a point of the drawing from its middle */
@@ -46,12 +45,9 @@ export class Bomb {
   private heat = light(glow(), B.heat.w, B.heat.h, palette[B.heat.color]);
   /** the blast, over the whole field */
   readonly blast = new Container({ label: "blast" });
-  private fire = X.layers.map((l) => {
-    const t = tex(l.art), p = new Part(t, 0, 0, l.w, (l.w * t.height) / t.width);
-    p.visible = false;
-    return p;
-  });
-  private rings = X.rings.map((r) => light(ring(), r.size, r.size));
+  /** its fire, over its smoke */
+  readonly fire = new Part(tex(sapperArt.fire[0].art), 0, 0, 1, 1);
+  private rings = X.rings.map((r, i) => glint(sapperArt.rings[i], r.size));
   private flash = light(glow(), X.flash.size, X.flash.size);
   private warm: Part[] = [];
 
@@ -59,7 +55,7 @@ export class Bomb {
     this.rig.addChild(this.flame);
     this.body.addChild(this.rig);
     for (let i = 0; i < L.grid.n - 1; i++) this.warm.push(light(glow(), X.warm.size, X.warm.size, palette[X.warm.color]));
-    this.blast.addChild(...this.warm, ...this.fire, ...this.rings, this.flash);
+    this.blast.addChild(...this.warm, ...this.rings, this.flash);
     this.reset();
   }
   reset(): void {
@@ -69,7 +65,7 @@ export class Bomb {
     this.rig.rest();
     this.flame.rest();
     this.flame.alpha = 0;
-    for (const f of this.fire) f.visible = false;
+    this.fire.visible = false;
   }
 
   /** Before the somersault: the hat shakes harder and harder, smoke and heat come from under it. */
@@ -138,6 +134,20 @@ export class Bomb {
     return end + B.hush.time;
   }
 
+  /** the fire itself: drawn frames, each stands until the next */
+  private burst(tl: gsap.core.Timeline, at: number, x: number, y: number): void {
+    const f = this.fire;
+    sapperArt.fire.forEach((v, i) => tl.call(() => {
+      f.frame(v, 1);
+      f.stand(x, y);
+      f.visible = true;
+    }, [], at + X.fire.at[i]));
+    tl.call(() => {
+      f.deg = (Math.random() * 2 - 1) * X.fire.deg;
+    }, [], at);
+    tl.set(f, { visible: false }, at + X.fire.at[sapperArt.fire.length]);
+  }
+
   private explode(tl: gsap.core.Timeline, at: number, hat: Hat, opened: Opened, room: Room): void {
     const x = hat.x, y = hat.y + B.out.rest + X.dy, still = this.field.still;
     tl.call(() => {
@@ -153,25 +163,12 @@ export class Bomb {
       tl.call(() => cloud(2), [], at);
       return;
     }
-    X.layers.forEach((l, i) => {
-      // the weak phones do without the rays behind the fire
-      if (!i && settings().rays <= 0.5) return;
-      const p = this.fire[i];
-      tl.call(() => {
-        p.rest();
-        p.stand(x, y);
-        p.k = X.from;
-        p.visible = true;
-      }, [], at);
-      move(tl, p, at, l.grow, { k: l.k, deg: l.deg }, ease.outStrong);
-      move(tl, p, at + l.goAt, l.go, { alpha: 0 }, ease.in);
-      tl.set(p, { visible: false }, at + l.goAt + l.go);
-    });
+    this.burst(tl, at, x, y);
     this.rings.forEach((r, i) => {
       const R = X.rings[i];
       tl.call(() => {
         r.stand(x, y);
-        r.k = X.from;
+        r.k = R.from;
         r.alpha = 1;
       }, [], at + R.at);
       move(tl, r, at + R.at, R.time, { k: R.k, alpha: 0 }, ease.out);
@@ -187,8 +184,8 @@ export class Bomb {
       move(tl, w, at, X.warm.time, { alpha: 0 }, ease.out);
     });
     tl.call(() => {
-      stars(this.field, x, y, X.sparks, "big");
-      paper(this.field, x, y);
+      stars(this.field, x, y, X.sparks, "hot");
+      ribbons(this.field, x, y);
       cloud(X.cloud.length);
     }, [], at);
     play(tl, hat.turn, X.jolt, at);

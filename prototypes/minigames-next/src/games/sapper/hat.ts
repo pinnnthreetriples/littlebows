@@ -3,10 +3,10 @@
 import { Color, Container, Rectangle } from "pixi.js";
 import { tex } from "../../core/assets";
 import { glow, ring, sheen } from "../../fx/textures";
-import { clamp01, lerp } from "../../fx/curves";
+import { lerp, TAU } from "../../fx/curves";
 import { ease, palette } from "../../design/tokens";
 import { sapperLook } from "../../design/parts/sapper";
-import { sapperArt, type View } from "../../design/parts/sapperArt";
+import { sapperArt } from "../../design/parts/sapperArt";
 import { dust, stars, type Field } from "./field";
 import { Body, light, move, Part, play, Rig } from "./parts";
 import type { Opened } from "./opened";
@@ -16,24 +16,36 @@ type Weight = (typeof F)["light"] | (typeof F)["heavy"];
 
 /** where the hat's middle is from its foot, and how big it is drawn: standing and overturned */
 const middle = (d: { size: readonly number[]; mid: readonly number[] }) => ({ x: (d.mid[0] - 0.5) * d.size[0] * A.k, y: (d.mid[1] - 1) * d.size[1] * A.k });
-const UP = middle(A.up), DOWN = middle(A.down);
+const UP = middle(A.up), DOWN = middle(A.down), ZERO = { x: 0, y: 0 };
 /** the way of the hat's middle through the somersault (0: standing, 1: over) and the scale that keeps a view at one size */
 const pathX = (p: number): number => lerp(UP.x, DOWN.x, p), pathY = (p: number): number => lerp(UP.y, DOWN.y, p);
 const sizeAt = (p: number, span: number): number => lerp(A.up.span, A.down.span, p) / span;
 
-/** The drawn views of a hat in the air: one set for the field, it goes to the hat that jumps. */
-export class Views extends Container {
-  readonly parts = (A.flip.views as readonly View[]).map((v) => {
-    const p = new Part(tex(v.art), 0, 0, v.size[0] * A.k, v.size[1] * A.k, v.mid[0], v.mid[1]);
-    p.visible = false;
-    return p;
+/** When the views change, in shares of the turn: the hat turns slower at its ends, every view stands as long as its share. */
+const EDGES = (() => {
+  const n = A.flip.length + 1, slow = F.turn.slow;
+  return Array.from({ length: n }, (_, i) => {
+    let lo = 0, hi = 1;
+    for (let s = 0; s < 24; s++) { // not-look: halvings, enough for a share of a frame
+      const m = (lo + hi) / 2;
+      if (m - (slow * Math.sin(TAU * m)) / TAU < (i + 0.5) / n) lo = m;
+      else hi = m;
+    }
+    return lo;
   });
+})();
+
+/** The hat in the air: one picture that changes as it turns. One for the field, it goes to the hat that jumps. */
+export class Pose extends Part {
+  private now = -1;
   constructor() {
-    super({ label: "views" });
-    this.addChild(...this.parts);
+    const v = A.flip[0];
+    super(tex(v.art), 0, 0, v.size[0] * A.k, v.size[1] * A.k);
+    this.visible = false;
   }
-  hide(): void {
-    for (const p of this.parts) p.visible = false;
+  turn(i: number): void {
+    if (this.now !== i) this.frame(A.flip[(this.now = i)], A.k);
+    this.visible = true;
   }
 }
 
@@ -105,11 +117,11 @@ export class Hat extends Container {
   }
 
   /** The somersault from `at` on: the hat crouches, jumps and comes down overturned. Returns when it lands. */
-  flip(tl: gsap.core.Timeline, at: number, views: Views, opened: Opened, heavy = false): number {
+  flip(tl: gsap.core.Timeline, at: number, pose: Pose, opened: Opened, heavy = false): number {
     const W: Weight = heavy ? F.heavy : F.light, body = this.body;
     this.opened = opened;
     opened.clear();
-    this.turn.addChild(views, opened);
+    this.turn.addChild(pose, opened);
     if (this.field.still) return this.swap(tl, at + F.still.at, opened);
     const launch = at + W.crouch, top = launch + W.up, land = top + W.down, flight = land - launch;
     this.crouch(tl, at, W);
@@ -124,7 +136,7 @@ export class Hat extends Container {
     move(tl, this.shadow, land, F.podium.back, { sx: 1, alpha: G.shadow.alpha }, ease.out);
     move(tl, this.smear, launch, W.up / 2, { alpha: F.smear.alpha, sy: 1 }, ease.out);
     move(tl, this.smear, land - F.fall.time, F.fall.time, { alpha: 0 }, ease.in);
-    const turned = this.views(tl, launch, flight, views, opened);
+    const turned = this.somersault(tl, launch, flight * F.turn.share, pose, opened);
     this.sway(tl, launch, flight, W);
     opened.fall(tl, turned, land);
     this.touchDown(tl, land, W);
@@ -162,29 +174,35 @@ export class Hat extends Container {
   }
   /** The views change at once, never through each other: they share one way and one size, so the eye sees one hat turn. Returns
    *  when the overturned one is there. */
-  private views(tl: gsap.core.Timeline, launch: number, flight: number, views: Views, opened: Opened): number {
-    const list = A.flip.views as readonly View[], end = A.flip.downFrom, when = (u: number) => launch + flight * u;
-    const go = (el: Part | Rig, o: { x: number; y: number }, span: number, u0: number, u1: number) => {
-      const p0 = clamp01(u0 / end), p1 = clamp01(u1 / end);
-      tl.fromTo(el, { dx: pathX(p0) - o.x, dy: pathY(p0) - o.y, k: sizeAt(p0, span) }, { dx: pathX(p1) - o.x, dy: pathY(p1) - o.y, k: sizeAt(p1, span), duration: flight * (u1 - u0), ease: ease.linear, immediateRender: false }, when(u0));
+  private somersault(tl: gsap.core.Timeline, at: number, time: number, pose: Pose, opened: Opened): number {
+    const run = { u: 0 }, last = EDGES.length - 1;
+    const put = (p: Part | Rig, o: { x: number; y: number }, span: number) => {
+      p.dx = pathX(run.u) - o.x;
+      p.dy = pathY(run.u) - o.y;
+      p.k = sizeAt(run.u, span);
     };
-    const first = list[0]?.from ?? end;
-    go(this.up, UP, A.up.span, 0, first);
-    tl.set(this.up, { visible: false }, when(first));
-    list.forEach((v, i) => {
-      const next = list[i + 1]?.from ?? end, p = views.parts[i];
-      tl.set(p, { visible: true }, when(v.from));
-      go(p, { x: 0, y: 0 }, v.span, v.from, next);
-      tl.set(p, { visible: false }, when(next));
-    });
-    tl.set(opened, { visible: true, alpha: 1 }, when(end));
-    return when(end);
+    tl.to(run, {
+      u: 1, duration: time, ease: ease.linear,
+      onUpdate: () => {
+        let i = 0;
+        while (i <= last && run.u >= EDGES[i]) i++;
+        this.up.visible = i === 0;
+        pose.visible = i > 0 && i <= last;
+        opened.visible = i > last;
+        if (i === 0) put(this.up, UP, A.up.span);
+        else if (i <= last) {
+          pose.turn(i - 1);
+          put(pose, ZERO, A.flip[i - 1].span);
+        }
+      },
+    }, at);
+    return at + time * EDGES[last];
   }
   private sway(tl: gsap.core.Timeline, launch: number, flight: number, W: Weight): void {
     const S = F.swayAt, first = W.up * S.first;
     move(tl, this.turn, launch, first, { deg: W.sway[0] }, ease.out);
     move(tl, this.turn, launch + first, flight * S.second, { deg: W.sway[1] }, ease.wave);
-    move(tl, this.turn, launch + flight * A.flip.downFrom, flight * S.third, { deg: W.sway[2] }, ease.wave);
+    move(tl, this.turn, launch + flight * F.turn.share, flight * S.third, { deg: W.sway[2] }, ease.wave);
     move(tl, this.turn, launch + flight - S.still, S.still, { deg: 0 }, ease.out);
   }
   private touchDown(tl: gsap.core.Timeline, land: number, W: Weight): void {

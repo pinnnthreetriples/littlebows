@@ -5,7 +5,7 @@ import { ease } from "../tokens";
 
 /** One step of a motion: when it starts, how long it takes (0: at once), where the values go, the curve. Values are added to
  *  where the thing stands: dx, dy px; deg; sx, sy, k (both) in shares of its size; alpha as it is. Played by `play()` (games/sapper/parts.ts). */
-export type Key = readonly [at: number, duration: number, to: Readonly<Partial<Record<"dx" | "dy" | "deg" | "sx" | "sy" | "k" | "alpha", number>>>, ease?: string];
+export type Key = readonly [at: number, duration: number, to: Readonly<Partial<Record<"dx" | "dy" | "deg" | "sx" | "sy" | "k" | "alpha" | "roll", number>>>, ease?: string];
 export type Track = readonly Key[];
 
 const out = ease.out, sharp = ease.outStrong, into = ease.in, wave = ease.wave;
@@ -89,7 +89,9 @@ export const sapperLook = {
     hop: { at: 0.2, up: 0.08, down: 0.14 },
     podium: { squat: 0.96, push: 1.02, land: { sx: 1.02, sy: 0.93 }, landTime: 0.05, back: 0.28 },
     shadow: { squat: 1.1, high: { sx: 0.58, alpha: 0.4 }, down: { sx: 1.15, alpha: 0.9 } },
-    /** the share of the flight by which the hat has turned over, and the sway's steps in it */
+    /** the hat has turned over by this share of the flight; the turn starts and ends slower than its middle (0: even, under 1) */
+    turn: { share: 0.82, slow: 0.5 },
+    /** the sway's steps in the flight */
     swayAt: { first: 0.5, second: 0.4, third: 0.22, still: 0.06 },
     smear: { w: 52, h: 150, y: -55, alpha: 0.4, color: "gold4" },
     /** the light parts of the overturned hat catch up: flags, stones and ribbons swing down with it and spring after the landing */
@@ -97,7 +99,7 @@ export const sapperLook = {
     crown: [[0, 0.06, { sy: 0.97 }, out], [0.06, 0.25, { sy: 1 }, "back.out(3)"]] as Track,
     ring: [[0, 0, { alpha: 0.9, k: 0.7 }], [0, 0.38, { alpha: 0, k: 1.45 }, out]] as Track,
     /** stars thrown off at these views of the somersault */
-    stars: { at: [0.18, 0.4, 0.64], n: 4 },
+    stars: { at: [0.23, 0.41, 0.59], n: 4 },
     /** without motion: the two hats change over */
     still: { at: 0.05, time: 0.2 },
   },
@@ -118,7 +120,31 @@ export const sapperLook = {
     still: { at: 0.05, from: 14, time: 0.28, plate: 0.3 },
     sparks: { at: 0.17, n: 8 },
     /** the copy leaves for its nest */
-    leave: 0.74,
+    leave: 0.9,
+  },
+  /** the prizes' own motions, from the moment they leave the hat (games/sapper/figure.ts); each ends as its flat icon */
+  figure: {
+    /** the clapper opens wide and claps: at these moments */
+    clap: {
+      wide: [[0, 0.3, { deg: -34 }, out]] as Track, at: [0.56, 0.98],
+      stick: [[-0.16, 0.12, { deg: -46 }, out], [0, 0.04, { deg: 19 }, "power4.in"], [0.075, 0.07, { deg: -15 }, out], [0.145, 0.4, { deg: 0 }, "elastic.out(1,.35)"]] as Track,
+      body: [[0, 0.04, { sx: 1.03, sy: 0.92 }, out], [0.075, 0.3, { sx: 1, sy: 1 }, "back.out(3)"]] as Track,
+      flash: { size: 44, at: 0.03, track: [[0, 0, { alpha: 0.4, k: 0.4, deg: 0 }], [0, 0.07, { alpha: 1, k: 1.1, deg: 30 }, out], [0.07, 0.13, { alpha: 0, k: 0.5, deg: 60 }, "power1.in"]] as Track },
+    },
+    /** three of them open like a fan, then clap one after another */
+    fan: { from: { deg: 0.12, x: 0.1, y: 0.1 }, open: 0.46, ease: "back.out(1.5)", wide: [[0, 0.3, { deg: -14 }, out]] as Track, at: [0.62, 0.82, 0.72] },
+    /** the ticket spins round, its arrow with it */
+    ticket: {
+      spin: [[0.02, 0, { roll: 0 }], [0.02, 1, { roll: 720 }, sharp]] as Track, arrow: [[0.02, 1, { deg: -1080 }, sharp]] as Track,
+      size: [[0.02, 0, { k: 0.92 }], [0.02, 0.4, { k: 1.06 }, wave], [0.42, 0.5, { k: 1 }, ease.inOut]] as Track,
+    },
+    /** the tag swings on its cord and comes to rest; the cord goes */
+    tag: {
+      swing: [[0, 0.04, { deg: 28 }, out], [0.04, 0.2, { deg: 28 }], [0.24, 0.24, { deg: -19 }, wave], [0.48, 0.24, { deg: 12 }, wave], [0.72, 0.22, { deg: -7 }, wave], [0.94, 0.2, { deg: 3.5 }, wave], [1.14, 0.18, { deg: 0 }, wave]] as Track,
+      number: [[0.24, 0.24, { deg: 4.2 }, wave], [0.48, 0.24, { deg: -2.6 }, wave], [0.72, 0.22, { deg: 1.5 }, wave], [0.94, 0.2, { deg: -0.8 }, wave], [1.14, 0.18, { deg: 0 }, wave]] as Track,
+      cord: [[1.1, 0.3, { alpha: 0 }, into]] as Track,
+    },
+    glint: { size: 22, x: { ticket: -8, tag: 6, flat: -8 }, y: { ticket: -12, tag: -4, flat: -10 }, at: { ticket: 0.9, tag: 0.5, flat: 0.45 }, track: [[0, 0, { alpha: 0, k: 0.3, deg: 0 }], [0, 0.14, { alpha: 1, k: 1.1, deg: 40 }, out], [0.14, 0.2, { alpha: 0, k: 0.3, deg: 90 }, "power1.in"]] as Track },
   },
   /** the prize's copy flies to its nest: up by `lift`, then down into it */
   toNest: { time: 0.55, up: 0.2, down: 0.35, lift: 48, k: 0.62, deg: 22, trail: 4, pop: [[0, 0, { k: 0.1, deg: -18, alpha: 1 }], [0, 0.34, { k: 1, deg: 0 }, "back.out(2.6)"]] as Track, ring: [[0, 0, { alpha: 1 }], [0, 0.45, { alpha: 0 }, out]] as Track, nest: [[0, 0.1, { k: 1.18 }, out], [0.1, 0.3, { k: 1 }, "back.out(3)"]] as Track, sparks: 5 },
@@ -152,23 +178,17 @@ export const sapperLook = {
     fuse: { at: 0.22, time: 1.25, still: 0.5, flicker: 0.07, tall: 1.2, low: 0.8, linkOut: 0.3, beat: 0.3, beatK: 0.03, sparks: 9, sparksEach: 3 },
     hush: { time: 0.38, swell: 1.08, lamps: 0.2 },
     blast: {
-      /** [picture, size, scale it grows to, how long it grows, when it starts to go, how long it goes, its turn] back to front: a list of any length */
-      layers: [
-        { art: "sp_blast_rays", w: 250, k: 1.1, grow: 0.32, goAt: 0.12, go: 0.22, deg: 24 },
-        { art: "sp_blast_dark", w: 150, k: 2, grow: 0.4, goAt: 0.2, go: 0.52, deg: -20 },
-        { art: "sp_blast_orange", w: 130, k: 1.9, grow: 0.28, goAt: 0.14, go: 0.36, deg: 25 },
-        { art: "sp_blast_yellow", w: 104, k: 1.7, grow: 0.22, goAt: 0.15, go: 0.27, deg: -35 },
-        { art: "sp_blast_core", w: 84, k: 1.8, grow: 0.12, goAt: 0.08, go: 0.11, deg: 0 },
-      ], from: 0.25,
+      /** the drawn frames of the fire change at these moments (one more than the frames: the last one is their end), its turn */
+      fire: { at: [0, 0.025, 0.05, 0.08, 0.11, 0.15, 0.2, 0.26, 0.34, 0.43, 0.53, 0.65, 0.78], deg: 6 },
       dy: -8, flash: { size: 620, alpha: 0.34, time: 0.09 },
-      rings: [{ size: 60, k: 3.6, time: 0.5, at: 0 }, { size: 60, k: 2.5, time: 0.42, at: 0.07 }],
+      rings: [{ size: 150, from: 0.2, k: 1.7, time: 0.42, at: 0.02 }, { size: 150, from: 0.3, k: 2.1, time: 0.5, at: 0.1 }],
       shake: { step: 0.06, at: [[-9, 4], [8, -5], [-6, 5], [5, -3], [-3, 2], [2, -2], [-1, 1], [0, 0]] },
-      sparks: 18, paper: { n: 16, vMin: 90, vMax: 230, lift: -90, g: 420, size: 13, life: 1 },
+      sparks: 22, ribbons: { n: 16, vMin: 90, vMax: 230, lift: -90, g: 420, sizeMin: 14, sizeMax: 22, life: 0.95 },
       warm: { size: 130, color: "orange4", alpha: 0.7, time: 0.32 },
       /** the cloud: [size, rise, drift, life, delay, growth] */
-      cloud: [[78, -80, -52, 1.2, 0, 2.3], [104, -110, 48, 1.6, 0.03, 2.6], [70, -60, -90, 1, 0.05, 2], [96, -96, 88, 1.5, 0.08, 2.4], [120, -140, 4, 1.9, 0.12, 2.9], [84, -70, -24, 1.4, 0.18, 2.2]],
-      /** the hat after it: sooty, one flag bent, a jolt */
-      soot: 0.25, flag: { i: 3, deg: 40, sy: 0.78, time: 0.12 }, jolt: [[0, 0.1, { deg: 9, dx: 3 }, sharp], [0.1, 0.5, { deg: 3, dx: 0 }, "elastic.out(1,.4)"]] as Track, jump: [[0, 0.1, { dy: -9 }, out], [0.1, 0.3, { dy: 0 }, ease.bounce]] as Track,
+      cloud: [[58, -80, -52, 1.1, 0, 2.2], [74, -110, 48, 1.35, 0.03, 2.4], [52, -60, -90, 1, 0.05, 2], [68, -96, 88, 1.3, 0.08, 2.3], [80, -140, 4, 1.5, 0.12, 2.6], [62, -70, -24, 1.2, 0.18, 2.1]],
+      /** the hat after it: sooty, its flags bent, a jolt */
+      soot: [[0, 0.25, { alpha: 1 }, out]] as Track, bent: [[[0, 0, { alpha: 1, deg: -40, sy: 0.75 }], [0, 0.7, { deg: 26, sy: 1.05 }, "elastic.out(1,.4)"]], [[0, 0, { alpha: 1, deg: 40, sy: 0.75 }], [0, 0.7, { deg: -26, sy: 1.05 }, "elastic.out(1,.4)"]]] as readonly Track[], jolt: [[0, 0.1, { deg: 9, dx: 3 }, sharp], [0.1, 0.5, { deg: 3, dx: 0 }, "elastic.out(1,.4)"]] as Track, jump: [[0, 0.1, { dy: -9 }, out], [0.1, 0.3, { dy: 0 }, ease.bounce]] as Track,
       /** the light comes back; then the hat sneezes a last puff and sags */
       lightBack: 0.5, sneezeAt: 1, sneeze: [[0, 0.16, { sx: 1.03, sy: 0.96 }, out], [0.16, 0.08, { sx: 0.98, sy: 1.04, dy: -4 }, out], [0.24, 0.3, { sx: 1.02, sy: 0.95, dy: 2 }, ease.inOut]] as Track, sneezePuff: 0.17,
       nestAt: 0.5,
@@ -199,7 +219,8 @@ export const sapperLook = {
     trail: { arts: ["fx_glint"], vMin: 4, vMax: 14, sizeMin: 8, sizeMax: 13, lifeMin: 0.25, lifeMax: 0.4, fade: 4, g: 30, drag: 1 },
     dust: { x: 32, jitter: 12, v: 60, vy: -14, w: 22, life: 0.5, grow: 1.6, alpha: 0.6, tint: "gold4" },
     puff: { alpha: 0.85, rise: -36, size: 34, life: 0.95, grow: 1.1, drift: 10, jitter: 8 },
-    /** tiles of the paper after the blast */
-    paper: ["c0", "c1", "c2", "c3", "c4", "c5"],
+    /** after the blast: sparks and drops of fire, ribbons of paper */
+    hot: { arts: ["sp_spark1", "sp_spark2", "sp_spark3", "sp_spark4"], vMin: 120, vMax: 330, sizeMin: 9, sizeMax: 18, lifeMin: 0.5, lifeMax: 1, fade: 2.5, g: 160, drag: 1.8 },
+    ribbons: ["sp_ribbon1", "sp_ribbon2", "sp_ribbon3", "sp_ribbon4"],
   },
 } as const;

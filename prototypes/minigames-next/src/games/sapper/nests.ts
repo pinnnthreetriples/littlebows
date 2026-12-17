@@ -3,13 +3,13 @@
 import { Container, Graphics } from "pixi.js";
 import { tex } from "../../core/assets";
 import { ring } from "../../fx/textures";
-import { iconOf, type Prize } from "../../design/catalog";
+import type { Prize } from "../../design/catalog";
 import { ease, palette } from "../../design/tokens";
 import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
 import { mote, stars, type Field } from "./field";
 import { Body, light, move, Part, play } from "./parts";
-import { PrizeView } from "./prize";
+import { flatOf, PrizeView } from "./prize";
 
 const L = sapperLook, N = L.nests, T = L.toNest;
 
@@ -22,7 +22,7 @@ class Nest extends Body {
     super({ label: "nest" });
     const hole = new Graphics().circle(0, 0, N.hole.r).fill({ color: palette[N.hole.color], alpha: N.hole.alpha });
     this.smoke.visible = false;
-    this.addChild(new Part(tex("hb_ring"), 0, 0, N.size, N.size), hole, this.ringS, this.smoke, this.prize);
+    this.addChild(new Part(tex(sapperArt.nest), 0, 0, N.size, N.size), hole, this.ringS, this.smoke, this.prize);
   }
 }
 
@@ -49,7 +49,7 @@ export class Nests extends Container {
       return at + T.up;
     }
     tl.call(() => {
-      f.show(tex(p ? iconOf(p) : sapperArt.smoke[i % sapperArt.smoke.length]), L.prize.size);
+      f.show(tex(p ? flatOf(p) : sapperArt.smoke[i % sapperArt.smoke.length]), L.prize.size);
       f.rest();
       f.stand(from.x, from.y);
       f.visible = true;

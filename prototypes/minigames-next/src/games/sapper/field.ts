@@ -1,4 +1,4 @@
-// What the parts of «Сапёр» share: the layers of small lights, smoke and paper (pools, fx/particles.ts), the scale the stage is
+// What the parts of «Сапёр» share: the layers of small lights, smoke and ribbons (pools, fx/particles.ts), the scale the stage is
 // drawn at, whether the player asked for less motion, and the timelines (the scene counts them: while none runs nothing is
 // drawn anew).
 import { sapperLook } from "../../design/parts/sapper";
@@ -10,7 +10,7 @@ import { Emitter, fly } from "../../fx/particles";
 const F = sapperLook.fx;
 
 export interface Field {
-  /** lights over everything (added), and smoke, dust and paper under them */
+  /** lights over everything (added), and smoke, dust and ribbons under them */
   lights: Emitter;
   mist: Emitter;
   /** less motion: no flashes, no flights, the hats change over instead of turning */
@@ -22,7 +22,7 @@ export interface Field {
 
 const jitter = (v: number): number => (Math.random() * 2 - 1) * v;
 
-export const stars = (f: Field, x: number, y: number, n: number, kind: "stars" | "up" | "big" = "stars"): void => {
+export const stars = (f: Field, x: number, y: number, n: number, kind: "stars" | "up" | "big" | "hot" = "stars"): void => {
   if (!f.still) fly(f.lights, F[kind], x, y, n);
 };
 /** one light of a trail (a trail keeps its number on every quality level) */
@@ -48,11 +48,11 @@ export function puff(f: Field, x: number, y: number, o: Puff = {}): void {
     size: o.size ?? P.size, life, fade: 2 / life, grow: o.grow ?? P.grow, alpha: P.alpha, delay: o.delay ?? 0, vr: jitter(0.5),
   });
 }
-/** Paper thrown about by the blast. */
-export function paper(f: Field, x: number, y: number): void {
-  const B = sapperLook.bomb.blast.paper;
+/** Ribbons of paper thrown about by the blast. */
+export function ribbons(f: Field, x: number, y: number): void {
+  const B = sapperLook.bomb.blast.ribbons;
   for (let i = 0, m = Math.ceil(B.n * settings().particles); i < m; i++) {
     const a = Math.random() * Math.PI * 2, v = B.vMin + Math.random() * (B.vMax - B.vMin);
-    f.mist.add({ art: F.paper[i % F.paper.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + B.lift, g: B.g, drag: 1, size: B.size, life: B.life, fade: 3, vf: 10, flipY: true });
+    f.mist.add({ art: F.ribbons[i % F.ribbons.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + B.lift, g: B.g, drag: 1, size: B.sizeMin + Math.random() * (B.sizeMax - B.sizeMin), life: B.life, fade: 3, vf: 10, flipY: true });
   }
 }

@@ -1,14 +1,13 @@
 // An overturned hat: it stands on its crown, its mouth up. The prize comes out between its back and its front rim, with the
 // light of its depth behind it; after the blast it is sooty. The field keeps a few of them and gives one to each hat that opens.
 import { Container } from "pixi.js";
-import { tex } from "../../core/assets";
 import { beam, glow } from "../../fx/textures";
 import { settings } from "../../core/quality";
 import { ease, palette } from "../../design/tokens";
 import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
 import type { Prize } from "../../design/catalog";
-import { light, move, Part, play, Rig } from "./parts";
+import { light, move, play, Rig } from "./parts";
 import { PrizeView } from "./prize";
 
 const A = sapperArt.down, K = sapperArt.k, [W, H] = A.size;
@@ -23,22 +22,25 @@ export class Opened extends Container {
   private front = new Rig(A.layers.slice(A.behind), K, W / 2, H);
   private glow = light(glow(), R.glow.w, R.glow.h);
   private rays = light(beam(), R.rays.w, R.rays.h, palette[R.rays.color]);
-  readonly prize = new PrizeView(L.prize.size, L.prize.plate);
+  readonly prize = new PrizeView(L.prize.size, L.prize.plate, true);
   /** what flies out from between the rims (the bomb, until it is in front of the hat) */
   readonly inside = new Container();
-  readonly soot = new Part(tex(A.soot), 0, -(H * K) / 2, W * K, H * K);
+  /** after the blast: the soot and the bent flags */
+  private soot = new Rig(A.soot, K, W / 2, H);
+  private bent = new Rig(A.bent.layers, K, W / 2, H);
   constructor() {
     super({ label: "opened" });
     this.glow.stand(MOUTH.x, MOUTH.y);
     this.rays.anchor.set(0.5, 1);
     this.rays.stand(MOUTH.x, MOUTH.y);
-    this.addChild(this.behind, this.glow, this.rays, this.prize, this.inside, this.front, this.soot);
+    this.addChild(this.behind, this.glow, this.rays, this.prize, this.inside, this.front, this.bent, this.soot);
     this.clear();
   }
   /** as new, hidden, for the next hat */
   clear(): void {
     this.visible = false;
-    this.soot.alpha = this.glow.alpha = this.rays.alpha = 0;
+    this.soot.visible = this.bent.visible = false;
+    this.glow.alpha = this.rays.alpha = 0;
     this.prize.hide();
     this.behind.rest();
     this.front.rest();
@@ -86,13 +88,19 @@ export class Opened extends Container {
     move(tl, z, at + O.at, O.show, { alpha: 1 });
     move(tl, z, at + O.at, O.time, { dx: 0, dy: -O.over, k: O.k, deg: O.deg }, ease.out);
     move(tl, z, at + O.at + O.time, O.settle, { dy: 0, k: 1, deg: 0 }, ease.wave);
+    z.act(tl, at + O.at);
     play(tl, z.plate ?? undefined, R.plate, at);
   }
 
-  /** The blast next to it: sooty, one flag bent. */
+  /** The blast next to it: sooty, some of its flags bent. */
   burn(tl: gsap.core.Timeline, at: number): void {
-    const B = L.bomb.blast;
-    move(tl, this.soot, at, B.soot, { alpha: 1 }, ease.out);
-    move(tl, this.front.all("flag")[B.flag.i], at, B.flag.time, { deg: B.flag.deg, sy: B.flag.sy }, ease.out);
+    const B = L.bomb.blast, flags = this.front.all("flag");
+    tl.call(() => {
+      this.soot.alpha = 0;
+      this.soot.visible = this.bent.visible = true;
+      for (const i of A.bent.flags) flags[i].alpha = 0;
+    }, [], at);
+    play(tl, this.soot, B.soot, at);
+    this.bent.parts.forEach((b, i) => play(tl, b, B.bent[i % B.bent.length], at));
   }
 }

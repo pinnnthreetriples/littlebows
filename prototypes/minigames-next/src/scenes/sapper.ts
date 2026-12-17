@@ -4,7 +4,7 @@
 // It is built when the player comes in and taken down, with its pictures, when he goes.
 import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
-import { acquire, drop, release } from "../core/assets";
+import { acquire, drop, park, release } from "../core/assets";
 import type { Layout } from "../core/layout";
 import { onFrame, setRest } from "../core/loop";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
@@ -23,7 +23,7 @@ import { Board } from "../games/sapper/board";
 import type { Hat } from "../games/sapper/hat";
 import { Body, play as motion } from "../games/sapper/parts";
 import { Turns, type Line } from "../games/sapper/turns";
-import { WinWindow, type WinAction } from "../games/wheel/win";
+import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
 import { openAlmost, openShop } from "../screens/sheets";
 import { ApiError, wording } from "../services/api";
 import { applyWin, getWallet, keepHeld, nextSpin, onReturn, onWallet, resync, takeHeld } from "../services/game";
@@ -31,6 +31,7 @@ import { num, t as tr } from "../services/i18n";
 import { markIntroDone } from "../services/intro";
 import { sapperPlay, type SapperPlay } from "../services/sapper";
 import { toast } from "../ui/dom/toast";
+import { openPages } from "../ui/pixi/atlas";
 import { backArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { HintPlate } from "../ui/pixi/hintPlate";
@@ -88,11 +89,15 @@ class Sapper implements Scene {
   private turns!: Turns<Hat>;
   private win: WinWindow | null = null;
   private deck = false;
+  /** pieces of the window of the game under way, made one by one while the field stands (games/wheel/win.ts winAhead) */
+  private ahead: (() => void)[] = [];
   /** the prize of the game under way is counted in and its window was shown */
   private settled = false;
   private line: Line | "bomb" = "start";
   private built = false;
   private left = false;
+  /** the home under the game has given the GPU back */
+  private alone = false;
   private L!: Layout;
   private s = 1;
   private stops: (() => void)[] = [];
@@ -107,7 +112,7 @@ class Sapper implements Scene {
 
   private build(): void {
     this.built = true;
-    this.left = false;
+    this.left = this.alone = false;
     this.line = "start";
     this.bd = new Backdrop({ still: true });
     this.bd.light = L.room.lights.rest;
@@ -131,7 +136,7 @@ class Sapper implements Scene {
     this.hud.addChild(this.arrow, this.wallet);
     this.L = layout();
     this.fit(this.L);
-    this.hint = new HintPlate(Math.min(1, this.s));
+    this.hint = new HintPlate(Math.min(1, this.s), (this.L.width - this.L.margin * 2) / this.s);
     this.word = new Body().stand(L.stage.w / 2, L.hint.y);
     this.word.addChild(this.hint);
     this.under.addChild(this.board.field);
@@ -166,6 +171,7 @@ class Sapper implements Scene {
     this.left = true;
     for (const s of this.stops) s();
     this.stops = [];
+    this.ahead = [];
     this.turns.dispose();
     // the deck's way into the room still stands on this scene: it goes when that is over (showDeck)
     if (!this.deck) this.tearDown();
@@ -251,6 +257,9 @@ class Sapper implements Scene {
     this.settled = false;
     const p = await sapperPlay();
     markIntroDone(); // whoever has played does not need the tutorial
+    void acquire("win", ID, undefined, true).then(() => {
+      if (!this.left) this.ahead = winAhead(this.winInfo(p), this.winFit().s);
+    }, () => undefined); // the window asks for it again and says what is wrong
     return p;
   };
   /** The prize is counted in, the server learns it was shown. */
@@ -298,16 +307,22 @@ class Sapper implements Scene {
     this.write();
     if (act === "again" && nextSpin() === "none") void openAlmost(getWallet().price);
   }
+  /** what the window says, by the wallet as it is now */
+  private winInfo(p: SapperPlay): WinInfo {
+    const w = getWallet(), prize = p.result.prize, stars = nextSpin() === "stars";
+    return {
+      prize, total: prize.kind === "ticket" ? w.tries : w.stars, againPrice: stars ? w.price : undefined, againCost: stars ? { stars: w.price, balance: w.stars } : undefined,
+      words: { again: tr("sapper.again"), cost: tr("sapper.cost", { price: num(w.price), balance: num(w.stars) }) },
+    };
+  }
   private async showWin(p: SapperPlay, at: { x: number; y: number }): Promise<WinAction> {
     await acquire("win", ID, undefined, true);
     applyWin(p.result);
     this.settled = true;
-    const w = getWallet(), f = this.winFit(), prize = p.result.prize, stars = nextSpin() === "stars";
+    this.ahead = [];
+    const f = this.winFit();
     const from = { x: (this.over.x + at.x * this.s - f.x) / f.s, y: (this.over.y + at.y * this.s - f.y) / f.s, s: (L.win.heroK * this.s) / f.s };
-    const win = (this.win = new WinWindow({
-      prize, total: prize.kind === "ticket" ? w.tries : w.stars, againPrice: stars ? w.price : undefined, againCost: stars ? { stars: w.price, balance: w.stars } : undefined,
-      words: { again: tr("sapper.again"), cost: tr("sapper.cost", { price: num(w.price), balance: num(w.stars) }) },
-    }, this.L.width, this.L.height, from, f.s));
+    const win = (this.win = new WinWindow(this.winInfo(p), this.L.width, this.L.height, from, f.s));
     pushOverlay("modal", "win", () => win.close("close"));
     setTeleScene("win");
     this.winLayer.addChild(win.dark, win.root);
@@ -347,12 +362,17 @@ class Sapper implements Scene {
   private still = (): boolean => !this.win && !this.deck && !navBusy() && this.board.quiet && performance.now() - this.stirred > L.idle.awake * 1000;
   private frame = (dt: number, now: number): void => {
     this.board.step(dt);
+    if (this.ahead.length && this.board.quiet) this.ahead.shift()!();
     this.win?.update(dt, now);
+    if (!this.alone && !navBusy()) {
+      this.alone = true;
+      park(this.root, { bundles: ["win"], sources: openPages() });
+    }
   };
   /** for the checks (tests/e2e/sapper.spec.ts) */
   private report(): Record<string, unknown> {
     return {
-      s: this.s, line: this.line, text: this.hint.text, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), win: !!this.win, deck: this.deck,
+      s: this.s, line: this.line, text: this.hint.text, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
       hats: this.board.hats.map((h) => ({ x: this.under.x + h.x * this.s, y: this.under.y + (h.y + L.grid.turnY) * this.s, state: h.state })),
     };
   }

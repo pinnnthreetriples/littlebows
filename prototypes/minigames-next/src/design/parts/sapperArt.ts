@@ -2,14 +2,17 @@
 // of the file in art/) and what it turns around. The scene (games/sapper/) knows the layers by these tables only: new
 // drawings are new files in art/ and new numbers here, the code stays. The somersault takes any number of views.
 import type { ArtName } from "../art";
+import { fireSheet, flipSheet } from "./sapperSheets";
 
 /** a layer: its picture, its box [x, y, w, h] on the drawing, the point it turns around (without one: its middle) and what it
  *  is to the motion (a part without a name stays with the whole) */
 export interface Layer { art: ArtName; at: readonly number[]; pivot?: readonly number[]; part?: LayerPart }
-export type LayerPart = "top" | "band" | "trim" | "trimTop" | "ruby" | "flag" | "crown" | "tip";
-/** a drawn view of the hat in the air: shown from this share of the flight; `mid`: the hat's middle on the drawing (shares
- *  of its size), `span`: how big the hat is drawn (the root of its area) — the views follow one path at one size by these two */
-export interface View { art: ArtName; from: number; size: readonly number[]; mid: readonly number[]; span: number }
+export type LayerPart = "top" | "band" | "trim" | "trimTop" | "ruby" | "flag" | "bent" | "crown" | "tip" | "body" | "stick" | "arrow" | "number" | "cord" | "soot";
+/** a frame of a drawn motion: its size and the point of it (shares of the size) that stays on the motion's way */
+export interface Frame { art: ArtName; size: readonly number[]; mid: readonly number[] }
+/** a drawn view of the hat in the air; `span`: how big the hat is drawn (the root of its area) — by `mid` and `span` the
+ *  views follow one path at one size */
+export interface View extends Frame { span: number }
 
 export const sapperArt = {
   /** stage px in one px of the hats' drawing: the hat is 102 px wide on the 390 px stage */
@@ -36,17 +39,8 @@ export const sapperArt = {
       { art: "sp_u_ruby", at: [428, 561, 209, 260], part: "ruby" },
     ],
   },
-  /** the somersault's drawn views, in order; from `downFrom` of the flight on it is the overturned hat */
-  flip: {
-    downFrom: 0.64,
-    views: [
-      { art: "sp_flip1", from: 0.08, size: [1090, 1071], mid: [0.5649, 0.5258], span: 869.7 },
-      { art: "sp_flip2", from: 0.18, size: [1074, 1129], mid: [0.531, 0.4962], span: 890.6 },
-      { art: "sp_flip3", from: 0.28, size: [1146, 1222], mid: [0.4999, 0.5091], span: 969.7 },
-      { art: "sp_flip4", from: 0.4, size: [1074, 1166], mid: [0.5375, 0.4834], span: 894.7 },
-      { art: "sp_flip5", from: 0.52, size: [1066, 1126], mid: [0.536, 0.469], span: 886.4 },
-    ],
-  },
+  /** the somersault's drawn views, in order: any number of them (how fast they go by: sapperLook.flip.turn) */
+  flip: flipSheet,
   /** the overturned hat, back to front: the prize comes up between the first `behind` layers and the rest; `mouth`: the
    *  middle of its opening */
   down: {
@@ -70,8 +64,20 @@ export const sapperArt = {
       { art: "sp_d_felt_front", at: [3, 299, 1192, 371] },
       { art: "sp_d_gold_front", at: [5, 299, 1188, 371] },
     ],
-    /** the soot over the whole hat after the blast */
-    soot: "sp_d_soot",
+    /** after the blast: the soot over the hat, and the bent flags in place of the flags `flags` */
+    soot: [
+      { art: "sp_d_soot_low", at: [225, 558, 742, 547] },
+      { art: "sp_d_soot", at: [11, 19, 1183, 825] },
+    ],
+    bent: {
+      flags: [1, 2, 3, 4],
+      layers: [
+        { art: "sp_d_bent2", at: [312, 662, 150, 131], pivot: [364, 665] },
+        { art: "sp_d_bent3", at: [399, 699, 169, 131], pivot: [456, 702] },
+        { art: "sp_d_bent4", at: [678, 696, 183, 133], pivot: [732, 699] },
+        { art: "sp_d_bent5", at: [778, 666, 183, 125], pivot: [827, 669] },
+      ],
+    },
   },
   podium: { art: "sp_podium", size: [1198, 819] },
   /** the bomb: `w` stage px wide; the fuse burns along `path` (from its root to its tip), its links go in the order of `links` */
@@ -100,12 +106,48 @@ export const sapperArt = {
       { art: "sp_wand_tip", at: [0, 0, 124, 198], pivot: [62, 198], part: "tip" },
     ],
   },
-  smoke: ["sp_smoke1", "sp_smoke2", "sp_smoke3", "sp_smoke4", "sp_smoke5"],
+  /** the ring of a nest */
+  nest: "sp_nest",
+  smoke: ["sp_smoke1", "sp_smoke2", "sp_smoke3", "sp_smoke4", "sp_smoke5", "sp_smoke6"],
+  /** the blast's fire, frame after frame, and its two rings of light */
+  fire: fireSheet, rings: ["sp_ring_thick", "sp_ring_thin"],
+  /** the prizes that move by themselves as they come out (games/sapper/figure.ts): drawn as their flat icons, in layers */
+  prizes: {
+    clap: {
+      /** the bar claps shut against the body: there it flashes */
+      size: [617, 606], hit: [540, 190],
+      layers: [
+        { art: "sp_clap_body", at: [59, 158, 512, 398], pivot: [314, 556], part: "body" },
+        { art: "sp_clap_stick", at: [91, 27, 453, 208], pivot: [150, 188], part: "stick" },
+      ],
+    },
+    ticket: {
+      size: [610, 610],
+      layers: [
+        { art: "sp_tix_body", at: [30, 48, 563, 488], part: "body" },
+        { art: "sp_tix_arrow", at: [178, 167, 253, 253], pivot: [305, 290], part: "arrow" },
+      ],
+    },
+    /** it swings on its cord: `hang` is where the cord is tied */
+    tag: {
+      size: [596, 618], hang: [462, -214],
+      layers: [
+        { art: "sp_tag_cord", at: [443, -214, 38, 296], part: "cord" },
+        { art: "sp_tag_body", at: [49, 30, 463, 567], part: "body" },
+        { art: "sp_tag_pct", at: [158, 240, 245, 261], part: "number" },
+      ],
+    },
+    /** several videos: three clappers in a fan, back to front: their turn, and their place in shares of the icon */
+    fan: { k: 0.614, foot: 0.432, items: [{ deg: -14, x: -0.185, y: 0.03 }, { deg: 14, x: 0.159, y: 0.03 }, { deg: 0, x: -0.013, y: -0.044 }], icon: "sp_vfan" },
+  },
 } as const satisfies {
-  k: number; up: Drawing; flip: { downFrom: number; views: readonly View[] }; down: Drawing & { behind: number; mouth: readonly number[]; soot: ArtName };
+  k: number; up: Drawing; flip: readonly View[]; down: Drawing & { behind: number; mouth: readonly number[]; soot: readonly Layer[]; bent: { flags: readonly number[]; layers: readonly Layer[] } };
   podium: { art: ArtName; size: readonly number[] };
   bomb: { size: readonly number[]; w: number; layers: readonly Layer[]; path: readonly (readonly number[])[]; links: readonly ArtName[]; flame: { art: ArtName; w: number } };
   wand: { k: number; size: readonly number[]; grip: number; star: number; layers: readonly Layer[] };
-  smoke: readonly ArtName[];
+  nest: ArtName; smoke: readonly ArtName[]; fire: readonly Frame[]; rings: readonly ArtName[];
+  prizes: { clap: Cut & { hit: readonly number[] }; ticket: Cut; tag: Cut & { hang: readonly number[] }; fan: { k: number; foot: number; items: readonly { deg: number; x: number; y: number }[]; icon: ArtName } };
 };
-interface Drawing { size: readonly number[]; mid: readonly number[]; span: number; layers: readonly Layer[] }
+/** a drawing in layers, and one that also stands on a hat's way through the air */
+interface Cut { size: readonly number[]; layers: readonly Layer[] }
+interface Drawing extends Cut { mid: readonly number[]; span: number }

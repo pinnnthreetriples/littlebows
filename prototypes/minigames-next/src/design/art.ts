@@ -228,15 +228,33 @@ export const art = {
   sp_d_f3: a("sp_d_f3.webp", "sapper", 16), sp_d_f4: a("sp_d_f4.webp", "sapper", 16), sp_d_f5: a("sp_d_f5.webp", "sapper", 15), sp_d_f6: a("sp_d_f6.webp", "sapper", 14),
   sp_d_trim_top: a("sp_d_trim_top.webp", "sapper", 77), sp_d_trim_low: a("sp_d_trim_low.webp", "sapper", 75), sp_d_ruby: a("sp_d_ruby.webp", "sapper", 26), sp_d_felt_front: a("sp_d_felt_front.webp", "sapper", 126),
   sp_d_gold_front: a("sp_d_gold_front.webp", "sapper", 125),
-  sp_d_soot: a("sp_d_soot.webp", "sapper", 126),
-  sp_flip1: a("sp_flip1.webp", "sapper", 115), sp_flip2: a("sp_flip2.webp", "sapper", 119), sp_flip3: a("sp_flip3.webp", "sapper", 129), sp_flip4: a("sp_flip4.webp", "sapper", 123), sp_flip5: a("sp_flip5.webp", "sapper", 119),
+  sp_d_soot: a("sp_d_soot.webp", "sapper", 110), sp_d_soot_low: a("sp_d_soot_low.webp", "sapper", 70),
+  sp_d_bent2: a("sp_d_bent2.webp", "sapper", 12), sp_d_bent3: a("sp_d_bent3.webp", "sapper", 13), sp_d_bent4: a("sp_d_bent4.webp", "sapper", 14), sp_d_bent5: a("sp_d_bent5.webp", "sapper", 14),
+  // sapper sheets: the frames of the somersault and of the fire (tools/polish/sapper-sheets.py)
+  sp_flip01: a("sp_flip01.webp", "sapper", 101), sp_flip02: a("sp_flip02.webp", "sapper", 101), sp_flip03: a("sp_flip03.webp", "sapper", 98), sp_flip04: a("sp_flip04.webp", "sapper", 97),
+  sp_flip05: a("sp_flip05.webp", "sapper", 96), sp_flip06: a("sp_flip06.webp", "sapper", 96), sp_flip07: a("sp_flip07.webp", "sapper", 96), sp_flip08: a("sp_flip08.webp", "sapper", 96),
+  sp_flip09: a("sp_flip09.webp", "sapper", 96), sp_flip10: a("sp_flip10.webp", "sapper", 98), sp_flip11: a("sp_flip11.webp", "sapper", 99), sp_flip12: a("sp_flip12.webp", "sapper", 95),
+  sp_flip13: a("sp_flip13.webp", "sapper", 96), sp_flip14: a("sp_flip14.webp", "sapper", 98), sp_flip15: a("sp_flip15.webp", "sapper", 101), sp_flip16: a("sp_flip16.webp", "sapper", 106),
+  sp_flip17: a("sp_flip17.webp", "sapper", 105), sp_flip18: a("sp_flip18.webp", "sapper", 101), sp_flip19: a("sp_flip19.webp", "sapper", 100), sp_flip20: a("sp_flip20.webp", "sapper", 100),
+  sp_flip21: a("sp_flip21.webp", "sapper", 97), sp_flip22: a("sp_flip22.webp", "sapper", 96), sp_flip23: a("sp_flip23.webp", "sapper", 97), sp_flip24: a("sp_flip24.webp", "sapper", 99),
+  sp_flip25: a("sp_flip25.webp", "sapper", 100), sp_flip26: a("sp_flip26.webp", "sapper", 101), sp_flip27: a("sp_flip27.webp", "sapper", 102), sp_flip28: a("sp_flip28.webp", "sapper", 103),
+  sp_flip29: a("sp_flip29.webp", "sapper", 102), sp_flip30: a("sp_flip30.webp", "sapper", 102), sp_flip31: a("sp_flip31.webp", "sapper", 100), sp_flip32: a("sp_flip32.webp", "sapper", 99),
+  sp_flip33: a("sp_flip33.webp", "sapper", 99), sp_flip34: a("sp_flip34.webp", "sapper", 105), sp_fire01: a("sp_fire01.webp", "sapper", 68), sp_fire02: a("sp_fire02.webp", "sapper", 84),
+  sp_fire03: a("sp_fire03.webp", "sapper", 124), sp_fire04: a("sp_fire04.webp", "sapper", 170), sp_fire05: a("sp_fire05.webp", "sapper", 186), sp_fire06: a("sp_fire06.webp", "sapper", 211),
+  sp_fire07: a("sp_fire07.webp", "sapper", 212), sp_fire08: a("sp_fire08.webp", "sapper", 206), sp_fire09: a("sp_fire09.webp", "sapper", 194), sp_fire10: a("sp_fire10.webp", "sapper", 164),
+  sp_fire11: a("sp_fire11.webp", "sapper", 156), sp_fire12: a("sp_fire12.webp", "sapper", 144),
+  // end of the sapper sheets
+  sp_clap_body: a("sp_clap_body.webp", "sapper", 58), sp_clap_stick: a("sp_clap_stick.webp", "sapper", 52), sp_vfan: a("sp_vfan.webp", "sapper", 60),
+  sp_tix_body: a("sp_tix_body.webp", "sapper", 64), sp_tix_arrow: a("sp_tix_arrow.webp", "sapper", 30), sp_tag_body: a("sp_tag_body.webp", "sapper", 64), sp_tag_pct: a("sp_tag_pct.webp", "sapper", 30), sp_tag_cord: a("sp_tag_cord.webp", "sapper", 32),
+  sp_nest: a("hb_ring.webp", "sapper", 64), // the wheel's gold ring, small: the wheel's own sheet stays off the GPU here
   sp_podium: a("sp_podium.webp", "sapper", 120),
   sp_bomb_body: a("sp_bomb_body.webp", "sapper", 68), sp_bomb_belt: a("sp_bomb_belt.webp", "sapper", 64), sp_bomb_ruby: a("sp_bomb_ruby.webp", "sapper", 29), sp_bomb_collar: a("sp_bomb_collar.webp", "sapper", 26),
   sp_bomb_fuse4: a("sp_bomb_fuse4.webp", "sapper", 17), sp_bomb_fuse3: a("sp_bomb_fuse3.webp", "sapper", 12), sp_bomb_fuse2: a("sp_bomb_fuse2.webp", "sapper", 12), sp_bomb_fuse1: a("sp_bomb_fuse1.webp", "sapper", 12),
   sp_bomb_flame: a("sp_bomb_flame.webp", "sapper", 34), sp_wand_tip: a("sp_wand_tip.webp", "sapper", 42), sp_wand_shaft: a("sp_wand_shaft.webp", "sapper", 68), sp_wand_base: a("sp_wand_base.webp", "sapper", 30),
-  sp_blast_rays: a("sp_blast_rays.webp", "sapper", 160), sp_blast_dark: a("sp_blast_dark.webp", "sapper", 128), sp_blast_orange: a("sp_blast_orange.webp", "sapper", 128),
-  sp_blast_yellow: a("sp_blast_yellow.webp", "sapper", 110), sp_blast_core: a("sp_blast_core.webp", "sapper", 90),
-  sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110),
+  sp_ring_thick: a("sp_ring_thick.webp", "sapper", 120), sp_ring_thin: a("sp_ring_thin.webp", "sapper", 120),
+  sp_spark1: a("sp_spark1.webp", "sapper", 16), sp_spark2: a("sp_spark2.webp", "sapper", 12), sp_spark3: a("sp_spark3.webp", "sapper", 14), sp_spark4: a("sp_spark4.webp", "sapper", 16),
+  sp_ribbon1: a("sp_ribbon1.webp", "sapper", 20), sp_ribbon2: a("sp_ribbon2.webp", "sapper", 20), sp_ribbon3: a("sp_ribbon3.webp", "sapper", 20), sp_ribbon4: a("sp_ribbon4.webp", "sapper", 20),
+  sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110), sp_smoke6: a("sp_smoke6.webp", "sapper", 90),
 } satisfies Record<string, ArtDef>;
 
 export type ArtName = keyof typeof art;

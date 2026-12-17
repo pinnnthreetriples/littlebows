@@ -5,7 +5,7 @@ import { clashes, open, probe, SIZES, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 import { sapperLook } from "../../src/design/parts/sapper";
 
-interface State { text: string; line: string; busy: boolean; playing: boolean; still: boolean; win: boolean; deck: boolean; hats: { x: number; y: number; state: string }[] }
+interface State { text: string; line: string; busy: boolean; playing: boolean; still: boolean; quiet: boolean; win: boolean; deck: boolean; hats: { x: number; y: number; state: string }[] }
 type Win = { __probe: { hook(n: string): State | undefined; stage(): Node }; __tele: { snapshot(): { textureMiB: number; drawCalls: number } } };
 interface Node { label?: string; visible: boolean; children: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 
@@ -30,10 +30,10 @@ async function tap(page: Page, i: number): Promise<State> {
   await free(page);
   return (await state(page))!;
 }
-async function press(page: Page, text: string): Promise<void> {
-  await page.waitForFunction((v) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === v), text, { timeout: 30_000 });
+async function press(page: Page, ...words: string[]): Promise<void> {
+  await page.waitForFunction((v) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => v.includes(t.text)), words, { timeout: 30_000 });
   await page.waitForTimeout(1200);
-  const b = (await texts(page)).find((t) => t.text === text)!;
+  const b = (await texts(page)).find((t) => words.includes(t.text))!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
 }
 async function readable(page: Page, where: string): Promise<void> {
@@ -60,11 +60,13 @@ for (const [w, h] of SIZES)
     await readable(page, "start");
     for (const i of [4, 0, 8, 2]) {
       await tap(page, i);
+      // the next hat may be opened while the prize still flies to its nest: the words are read when it has come
+      await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.quiet, null, { timeout: 30_000 });
       await readable(page, `hat ${i}`);
     }
     expect((await state(page))!.line).toBe("pair");
     expect((await tap(page, 6)).win).toBe(true);
-    await press(page, "ОТКРЫТЬ СУНДУК");
+    await press(page, "ОТКРЫТЬ СУНДУК", "ОТКРЫТЬ"); // a small window has the short word
     await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.deck, null, { timeout: 30_000 });
     await page.waitForTimeout(1500);
     await probe(page, "back");
@@ -98,7 +100,7 @@ test("nothing to pay with: the sheet opens, the hats stay", async ({ page }) => 
   await enter(page);
   const h = (await state(page))!.hats[4];
   await page.mouse.click(h.x, h.y);
-  await expect(page.locator(".dm-sheet, [role=dialog]").first()).toBeVisible({ timeout: 10_000 });
+  await expect.poll(async () => (await texts(page)).some((t) => t.text.startsWith("Бесплатная попытка")), { timeout: 10_000 }).toBe(true);
   expect((await state(page))!.hats[4].state).toBe("closed");
 });
 
@@ -122,7 +124,7 @@ for (const q of ["ultra", "high", "low", "lite"])
     await page.waitForTimeout(3500);
     const home = (await tele(page)).textureMiB;
     const most: number[] = [];
-    const sprites: number[] = [];
+    const sprites: number[] = [], left: number[] = [];
     for (let n = 0; n < 3; n++) {
       await enter(page);
       for (const i of [4, 0, 8, 2, 6]) most.push((await tap(page, i), await tele(page)).textureMiB);
@@ -133,12 +135,14 @@ for (const q of ["ultra", "high", "low", "lite"])
       await probe(page, "back");
       await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper") === undefined, null, { timeout: 20_000 });
       await page.waitForTimeout(2500);
+      left.push((await tele(page)).textureMiB);
       sprites.push((await probe<{ sprites: number }>(page, "mem")).sprites);
     }
-    const after = (await tele(page)).textureMiB;
-    console.log(`sapper ${q}: home ${home}, game ${Math.max(...most)}, home again ${after} MiB; sprites ${sprites.join(" ")}`);
+    console.log(`sapper ${q}: home ${home}, game ${Math.max(...most)}, home again ${left.join(" ")} MiB; sprites ${sprites.join(" ")}`);
     expect(Math.max(...most)).toBeLessThanOrEqual(LIMIT[q]);
-    expect(after).toBeLessThanOrEqual(home + 6);
+    // the window's pictures and a page of its letters stay for the next win, as after the wheel; every game after that adds nothing
+    expect(left[0]).toBeLessThanOrEqual(home + 8);
+    expect(left[2]).toBeLessThanOrEqual(left[0] + 0.5);
     expect(sprites[2]).toBeLessThanOrEqual(sprites[0] + 10);
     expect(errors).toEqual([]);
   });

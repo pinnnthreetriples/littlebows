@@ -14,7 +14,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.play import NoTries, play, result_of
 from shop_bot.services.games.pool import load_pool
-from shop_bot.services.games.sapper import KIND, SWITCHES, opening
+from shop_bot.services.games.sapper import KIND, SWITCH, SWITCHES, opening
 from shop_bot.services.games.view import play_json
 from tests.sapper_on import sapper_on
 from tests.unit.test_games_play import NOW, USER, _rng, _tries
@@ -120,6 +120,20 @@ async def test_no_order_of_games_gives_a_second_free_try(uow: Uow, order: tuple[
             await play(uow, USER, ids[kind], f"again-{kind}", NOW, _rng(), tz=UTC)
     tomorrow = NOW + timedelta(days=1)
     assert (await play(uow, USER, ids[order[1]], "two", tomorrow, _rng(), tz=UTC)).free
+
+
+async def test_the_free_try_is_one_a_day_while_the_game_is_closed(uow: Uow) -> None:
+    """As it is shipped: «Сапёр» is off, the wheel alone gives its try once a day, every day."""
+    wheel, _ = await _wheel_setup(uow, "wheel", prizes=((2, 1),))
+    mines = (await _ids(uow))[KIND]
+    assert not await uow.settings.get_bool(SWITCH)
+    for day in range(2):  # the third day of a streak gives a bonus try (streak.py)
+        now = NOW + timedelta(days=day)
+        with pytest.raises(Notice, match="недоступна"):
+            await play(uow, USER, mines, f"mines-{day}", now, _rng(), tz=UTC)
+        assert (await play(uow, USER, wheel, f"wheel-{day}", now, _rng(), tz=UTC)).free
+        with pytest.raises(NoTries):
+            await play(uow, USER, wheel, f"more-{day}", now, _rng(), tz=UTC)
 
 
 async def test_a_repeated_request_returns_the_same_order(uow: Uow) -> None:

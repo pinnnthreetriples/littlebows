@@ -23,7 +23,8 @@ export class HintPlate extends Container {
   private word: Sticker;
   private star: Sprite = pic("rb_star", H.star);
   private v = "";
-  constructor(shown: number) {
+  /** `shown`: the plate's scale on the screen; `room`: the width it may take (a small window draws it small, its words keep their size) */
+  constructor(shown: number, private room: number = H.maxW) {
     super({ label: "hintPlate" });
     this.word = new Sticker({ text: "", role: "head", shown });
     this.addChild(this.plate, this.word, this.star);
@@ -35,7 +36,7 @@ export class HintPlate extends Container {
     if (v === this.v) return;
     this.v = v;
     const price = v.endsWith("★"), tail = price ? H.starGap + H.star : 0;
-    this.word.setFit(H.maxW - H.pad * 2 - tail);
+    this.word.setFit(this.room - H.pad * 2 - tail);
     this.word.text = price ? v.slice(0, -1).trim() : v;
     const w = this.word.textWidth + tail, dir = isRtlText(v) ? -1 : 1;
     this.star.visible = price;
