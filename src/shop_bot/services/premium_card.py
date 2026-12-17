@@ -26,9 +26,9 @@ from shop_bot.services.screens import compose
 CARD, SOLD_OUT, OWNED = "premium_card", "premium_sold_out", "premium_owned"
 BUY = "sys:premium_buy"
 OPEN = "premium_card"
-HELD_NOTE = mark("Копия зарезервирована за вами: оплатите счёт, пока резерв не закончился.")
+HELD_NOTE = mark("Копия зарезервирована за тобой: оплати счёт, пока резерв не закончился.")
 PAYING_NOTE = mark(
-    "Все оставшиеся копии сейчас оплачивают. Загляните позже: если оплата не пройдёт, "
+    "Все оставшиеся копии сейчас оплачивают. Загляни позже: если оплата не пройдёт, "
     "копия вернётся в продажу."
 )
 

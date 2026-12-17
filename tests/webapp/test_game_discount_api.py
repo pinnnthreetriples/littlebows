@@ -75,6 +75,25 @@ async def test_the_wheel_shows_the_sector_and_the_play_answers_with_the_deal(
     assert again["offer"]["percent"] == 25  # the lobby's badge
 
 
+async def test_the_old_game_gets_the_offer_without_its_scope(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _play(web, await _game(sessionmaker))
+    state = await (await web.get("/api/state", headers=auth())).json()
+    assert "scope" not in body["offer"] and "scope" not in state["offer"]
+
+
+@pytest.mark.usefixtures("new_game_on")
+async def test_the_new_game_learns_the_discount_is_for_regular_videos(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _play(web, await _game(sessionmaker))
+    assert body["offer"]["scope"] == "video"  # services/personal_discount.py SCOPE
+    state = await (await web.get("/api/state", headers=auth())).json()
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
+    assert (state["offer"]["scope"], last["offer"]["scope"]) == ("video", "video")
+
+
 async def test_the_chat_gets_the_screen_once_and_a_replay_sends_nothing(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:

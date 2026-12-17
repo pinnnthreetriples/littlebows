@@ -1,0 +1,166 @@
+// The "down" screen: the game cannot go on, and says why. "No connection": the game does not start without the server's
+// numbers (it never shows guessed ones); the screen waits for a tap on RETRY, and tries by itself every 5 s and when the
+// phone comes back online. Other reasons do not retry by themselves: nothing to win now (the owner can open the editor
+// from there: an empty or a switched off wheel is put right in it), the game switched off (maintenance), the sign-in too
+// old (the game is opened from the bot again), or the start failed.
+import { shellLook } from "../../design/parts/shell";
+import { ready as tgReady } from "../../core/telegram";
+import { ApiError, failKind as downKind, type FailKind } from "../../services/api";
+import { reloadNow, reloadOnce } from "../../services/reload";
+import { type Key } from "../../services/i18n";
+import { button, ui } from "./sheet";
+import { el, tk } from "./parts";
+import { installDomStyles } from "./styles";
+
+export type DownKind = FailKind;
+
+const TEXT: Record<DownKind, [Key, Key | null]> = {
+  net: ["net.down", "net.check"],
+  empty: ["down.empty", "down.emptyText"],
+  off: ["down.off", "down.offText"],
+  auth: ["down.auth", null],
+  boot: ["down.boot", "net.check"],
+  said: ["down.boot", null],
+};
+
+interface Screen { root: HTMLElement; h: HTMLElement; p: HTMLElement; c: HTMLElement; b: HTMLButtonElement; ed: HTMLButtonElement; onRetry: () => void }
+let screen: Screen | null = null;
+const LOOK = "display:grid;place-content:center;gap:16px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,var(--c-violet9),var(--c-violet14) 70%)";
+const TITLE = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);color:var(--c-gold5)";
+/** a short code of where the start is (or failed), small under the text: a player can read it out to us */
+const CODE = "margin:0;font:12px/1.3 ui-monospace,monospace;opacity:.6";
+
+// ---- the start's step: a failed start shows it under «Игра не загрузилась»; the loading screen (in the page itself:
+// src/boot/loader.js) turns it into light and shows no code (a newbie took it for a fault) ----
+interface Boot { step(name: string, part?: number): void; done(at?: { x: number; y: number; w: number }): void; hide(): void; show(): void }
+const bootScreen = (): Boot | undefined => (window as unknown as { lbBoot?: Boot }).lbBoot;
+let step = "tg";
+/** The step the start is in now (also a performance mark `lb-<step>`); `part`: how much of it is done (0..1). */
+export function bootStep(name: string, part?: number): void {
+  if (part === undefined) {
+    step = name;
+    performance.mark(`lb-${name}`);
+  }
+  bootScreen()?.step(name, part);
+}
+/** The code of a failure: the step, the error's kind and the start of its message (no addresses' query or hash). */
+function failCode(e: unknown): string {
+  const what = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  return `#${step} ${what.replace(/[?#]\S*/g, "").slice(0, 60)}`;
+}
+/** The game is up: the loading screen moves onto the home's own foyer (`at`: its place on the screen) and fades. */
+export const bootDone = (at?: { x: number; y: number; w: number }): void => bootScreen()?.done(at);
+/** what a fatal screen shows now: a later failure does not turn "switched off" into anything else */
+let fatalKind: DownKind | null = null;
+
+/** The owner's way out of an empty wheel: whether this player has the editor, and what opens it (main.ts). */
+let door: { may(): Promise<boolean>; open(): Promise<void> } | null = null;
+export const setEditorDoor = (d: typeof door): void => void (door = d);
+
+function build(): Screen {
+  if (screen) return screen;
+  bootScreen()?.hide();
+  installDomStyles();
+  const root = el("section", "dm-screen dm-down");
+  root.style.cssText = LOOK;
+  const h = el("h1", "", tk("net.down"));
+  h.style.cssText = TITLE;
+  const p = el("p");
+  p.style.cssText = "margin:0 auto;max-inline-size:300px;opacity:.85";
+  const b = button(tk("net.retry"), "gold");
+  const c = el("p");
+  c.style.cssText = CODE;
+  const ed = button(tk("down.editor"), "violet");
+  ed.style.display = "none";
+  ed.addEventListener("click", async () => {
+    root.style.display = "none"; // the editor is drawn on the canvas under this screen; after it the page starts over
+    await door?.open();
+  });
+  root.append(h, p, b, ed, c);
+  ui().appendChild(root);
+  const s: Screen = { root, h, p, c, b, ed, onRetry: () => {} };
+  b.addEventListener("click", () => s.onRetry());
+  screen = s;
+  // the page may still be behind Telegram's loader (it gives way only once the game is up)
+  tgReady();
+  return s;
+}
+
+function show(s: Screen, kind: DownKind, e?: unknown): void {
+  const [title, text] = TEXT[kind];
+  s.h.textContent = tk(title);
+  s.p.textContent = kind === "said" && e instanceof ApiError ? e.message : text ? tk(text) : "";
+  s.p.hidden = !s.p.textContent;
+  s.c.textContent = kind === "boot" && e !== undefined ? failCode(e) : "";
+  s.c.hidden = !s.c.textContent;
+  // retrying does not help a game switched off or a sign-in that is too old
+  s.b.style.display = kind === "off" || kind === "auth" ? "none" : "";
+  s.ed.style.display = "none";
+  if (kind === "empty") void door?.may().then((yes) => yes && (s.ed.style.display = ""));
+}
+
+/** The game cannot go on: the screen stays until the page is left. "boot": RETRY starts the page over. */
+export function fatal(kind: DownKind, e?: unknown): void {
+  if (fatalKind === "off" || fatalKind === "auth") return;
+  fatalKind = kind;
+  const s = build();
+  show(s, kind, e);
+  s.onRetry = () => reloadNow();
+}
+
+/** A piece of the page did not arrive (a lazy chunk, a bundle of pictures): the page starts over through /next/, once
+ * in 30 s; a page that keeps failing shows the "down" screen with RETRY instead. */
+export function lostPiece(e?: unknown): void {
+  if (e) console.error(e);
+  if (!reloadOnce()) fatal("boot");
+}
+
+/** Runs `job` until it succeeds; while it fails, the screen says why and offers to retry. Only "no connection" retries
+ * by itself (every 5 s and when the phone is back online). */
+export async function untilUp<T>(job: () => Promise<T>): Promise<T> {
+  try {
+    return await job();
+  } catch (first) {
+    const s = build();
+    return await new Promise<T>((resolve) => {
+      let busy = false;
+      let timer = 0;
+      const auto = (on: boolean): void => {
+        clearInterval(timer);
+        removeEventListener("online", go);
+        if (!on) return;
+        timer = window.setInterval(() => void go(), shellLook.down.retryMs);
+        addEventListener("online", go);
+      };
+      const say = (e: unknown): void => {
+        const kind = downKind(e);
+        if (kind === "off" || kind === "auth") {
+          auto(false);
+          return fatal(kind, e);
+        }
+        if (!fatalKind) show(s, kind, e);
+        auto(kind === "net");
+      };
+      async function go(): Promise<void> {
+        if (busy || fatalKind) return;
+        busy = true;
+        s.b.disabled = true;
+        try {
+          const v = await job();
+          auto(false);
+          s.root.remove();
+          screen = null;
+          bootScreen()?.show(); // the rest of the start still goes on
+          resolve(v);
+        } catch (e) {
+          say(e);
+        } finally {
+          busy = false;
+          s.b.disabled = false;
+        }
+      }
+      s.onRetry = () => void go();
+      say(first);
+    });
+  }
+}

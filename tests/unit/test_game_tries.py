@@ -43,7 +43,7 @@ async def _tries(uow: Uow) -> int:
 
 
 def test_tries_are_a_payable_kind_with_the_promo_scope() -> None:
-    assert KINDS[KEY].key == "game_tries" and KINDS[KEY].back == "games"
+    assert KINDS[KEY].key == "game_tries" and KINDS[KEY].back == "tries"
     assert PACKS == (1, 5, 10)
 
 
@@ -63,7 +63,7 @@ async def test_a_pack_costs_the_try_price_times_the_count(uow: Uow) -> None:
 
 @pytest.mark.parametrize("count", [0, 2, 3, 11, -1])
 async def test_only_the_packs_can_be_quoted(uow: Uow, count: int) -> None:
-    with pytest.raises(Notice, match="Выберите пакет"):
+    with pytest.raises(Notice, match="Выбери пакет"):
         await quote(uow, count)
 
 

@@ -51,17 +51,21 @@ async def test_the_bot_in_telegram_takes_the_guests_account(
         assert guest is not None
         guest.game_tries = 4
         await uow.commit()
-    seen: list[tuple[int, int, str]] = []
+    seen: list[tuple[int, int]] = []
 
     class Side:
-        async def adopted(self, _bot: Bot, guest: int, user: int, session: str) -> None:
-            seen.append((guest, user, session))
+        async def adopted(self, _bot: Bot, guest: int, user: int) -> None:
+            seen.append((guest, user))
 
     monkeypatch.setattr(web_guests, "_web", Side())
     link = web_guests.adopt_link("shop_test_bot", TEST_TOKEN, guest_id)
     await client.say(f"/start {link.split('?start=', 1)[1]}")
 
-    assert [(g, u) for g, u, _ in seen] == [(guest_id, USER_ID)]
+    assert seen == [(guest_id, USER_ID)]
+    # The site gets nothing of this account: its owner signs in there with the bot's link.
+    assert client.text().startswith("✅ Аккаунт с сайта перенесён")
+    url = client.markup().inline_keyboard[0][0].url
+    assert url and url.startswith("https://games.noxxshop.com/w/#login=")
     async with sessionmaker() as session:
         user = await session.get(User, USER_ID)
         assert user is not None and user.game_tries == 4

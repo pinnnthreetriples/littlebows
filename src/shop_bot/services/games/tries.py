@@ -15,12 +15,16 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.payables import Kind, Payable
+from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 KEY = "game_tries"  # the promo scope too (services/promo.py SCOPES)
 PACKS = (1, 5, 10)
-BAD_PACK = mark("Выберите пакет: 1, 5 или 10 попыток.")
+BAD_PACK = mark("Выбери пакет: 1, 5 или 10 попыток.")
+# A pack's button; the packs are 1, 5 and 10, so Russian needs only these two forms.
+PACK_ONE = mark("{count} попытка — {stars} ⭐ ({price})")
+PACK_MANY = mark("{count} попыток — {stars} ⭐ ({price})")
 
 
 async def price(uow: Uow) -> tuple[int, int]:
@@ -43,6 +47,12 @@ def terms_of(cents: int, stars: int) -> dict[str, Any]:
         "price_stars": stars,
         "packs": [{"count": n, "cents": n * cents, "stars": n * stars} for n in PACKS],
     }
+
+
+def pack_label(pack: dict[str, int]) -> str:
+    """«1 попытка — 25 ⭐ ($0.50)»: the pack's button in the bot."""
+    form = PACK_ONE if pack["count"] == 1 else PACK_MANY
+    return t(form, count=pack["count"], stars=pack["stars"], price=usd(pack["cents"]))
 
 
 async def quote(uow: Uow, count: int) -> Payable:
@@ -71,4 +81,4 @@ async def bought_screen(uow: Uow, _bot: Bot, invoice: Invoice, admin: bool = Fal
 
 
 # Code 3: 2 is kept for «💎 Полный доступ». The code never changes once buttons carry it.
-KIND = Kind(code=3, key=KEY, quote=quote, deliver=deliver, screen=bought_screen, back="games")
+KIND = Kind(code=3, key=KEY, quote=quote, deliver=deliver, screen=bought_screen, back="tries")

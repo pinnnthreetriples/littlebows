@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.13"
       - run: uv lock --check
@@ -34,11 +34,66 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
       - run: npx --yes aislop@0.13.1 ci
+
+  # The new games Mini App: its source builds, its own tests pass, and the build the bot serves
+  # (src/shop_bot/webapp/next, committed: the server has no Node) is exactly this build.
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: prototypes/minigames-next
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          # the exact Node the committed build was made with: the comparison below is byte for byte
+          node-version-file: prototypes/minigames-next/.nvmrc
+      - run: npm ci --no-audit --no-fund
+      - run: node tools/build-assets.mjs
+      - run: npm run build:bot
+      - run: npx vitest run
+      # Every file byte for byte, the atlases too (tools/build-assets.mjs packs them the same on
+      # Windows and Linux): a picture changed without a rebuild turns this red. The .br/.gz copies
+      # are unpacked and compared with their file instead (zlib may pack differently elsewhere).
+      - name: The bot serves this build (rebuild with `npm run build:bot` and copy dist-bot/)
+        run: |
+          diff -r -x '*.br' -x '*.gz' dist-bot ../../src/shop_bot/webapp/next
+          node tools/compress.mjs --check ../../src/shop_bot/webapp/next
+
+  # The bot's own build (no demo) behind the bot's routes, with a fake Telegram and the server mocked
+  # per test: start, failures, retries, payments' fallbacks, lost pieces (tests/bot). Every test runs,
+  # split over three machines: on one they took 19-26 minutes and a slow runner hit the limit.
+  game-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: prototypes/minigames-next
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: prototypes/minigames-next/.nvmrc
+      - run: npm ci --no-audit --no-fund
+      - run: node tools/build-assets.mjs
+      - run: npm run build:bot
+      - run: npx playwright install --with-deps chromium
+      - name: The bot's build survives the network, the server and Telegram (tests/bot)
+        run: npm run e2e:bot -- --shard=${{ matrix.shard }}/3
+        env:
+          PW_SOFT: "1"
+          # one browser at a time: two software-drawn games on the runner starve each other and miss taps
+          PW_WORKERS: "1"
 
   # The free plan cannot protect main, so a direct push is caught here instead: main turns red.
   via-pull-request:

@@ -73,7 +73,7 @@ async def open_payment(client: Chatter, count: str = "1 видео") -> None:
 
 async def apply_code(client: Chatter, code: str) -> None:
     await client.press(ENTER)
-    assert client.text() == "🏷 Отправьте промокод сообщением."
+    assert client.text() == "🏷 Отправь промокод сообщением."
     await client.say(code)
 
 

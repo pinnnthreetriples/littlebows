@@ -1,10 +1,15 @@
-"""The owner's editor code, served only to admins.
+"""The code of the game's owner editor, served only to admins.
 
-editor.js, sheet.js, scenarios.js and samples-edit.js describe the game settings players must not see, so they are not public
-files (static_files.PRIVATE). A module import cannot carry the initData header, so an admin first
-asks /api/admin/module (api_guard checks the admin) for a short-lived signed address, and app.js
-imports the editor from there. The address names its admin and is checked again when the file is
-fetched; an expired, forged or no longer admin address answers 404."""
+It describes the settings players must not see (the hidden limits, the newbies' scenarios), so the
+build keeps it apart from the public files (next/owner/, prototypes/minigames-next/tools/owner-chunk.ts).
+A module import cannot carry an Authorization header, so an admin first asks /api/admin/module
+(api_guard checks the admin) for a short-lived signed key and imports
+/next/v/<version>/owner/<file>?k=<key>. The key names its admin, who is checked again when the file
+is fetched; an expired, forged or no longer admin key answers 404.
+
+The file sits under the page's own version, so its relative imports (../assets/…) are the very
+modules the page runs. A page of an earlier deploy asks under its own version: the file is named by
+its content, so it is the same one or, when it changed, a 404, and the page reloads itself."""
 
 import re
 
@@ -14,16 +19,12 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.webapp import signed
 from shop_bot.webapp.keys import CONFIG, MAKER, USER_ID
-from shop_bot.webapp.static_files import PREFIX, STATIC
+from shop_bot.webapp.next_game import NEXT
+from shop_bot.webapp.static_files import file_response
 
-PATH = "/owner/"
-FILES = ("editor.js", "sheet.js", "scenarios.js", "samples-edit.js")  # the owner's code
-TTL = 600  # seconds the address stays valid: enough to import the editor once
-# A relative import of a public module points at its versioned public file, so the editor shares
-# the page's own module instances (i18n texts, the api client); the owner files stay here.
-LOCAL = re.compile(r"""(\bfrom\s*['"])\./(?!(?:editor|sheet|scenarios)\.js['"])""")
-
-
+FILES = NEXT / "owner"
+NAME = re.compile(r"[\w-]+\.js")
+TTL = 600  # seconds the key stays valid: enough to import the editor once
 PURPOSE = b"owner-js:"
 
 
@@ -31,30 +32,24 @@ def sign(token: str, user_id: int, now: float | None = None) -> str:
     return signed.sign(PURPOSE, token, user_id, TTL, now)
 
 
-def _user(token: str, address: str) -> int | None:
-    """The admin the address was signed for, if it is genuine and still valid."""
-    return signed.verify(PURPOSE, token, address)
-
-
-async def module_url(request: web.Request) -> web.Response:
-    """/api/admin/module: where this admin imports the editor from."""
+async def module_key(request: web.Request) -> web.Response:
+    """/api/admin/module: the key this admin imports the editor with."""
     token = request.app[CONFIG].bot_token.get_secret_value()
-    return web.json_response({"url": f"{PATH}{sign(token, request[USER_ID])}/editor.js"})
+    return web.json_response({"key": sign(token, request[USER_ID])})
 
 
-async def owner_file(request: web.Request) -> web.Response:
+async def owner_file(request: web.Request) -> web.StreamResponse:
     name, app = request.match_info["name"], request.app
-    user_id = _user(app[CONFIG].bot_token.get_secret_value(), request.match_info["signed"])
-    if name not in FILES or user_id is None:
+    token = app[CONFIG].bot_token.get_secret_value()
+    user_id = signed.verify(PURPOSE, token, request.query.get("k", ""))
+    if user_id is None or not NAME.fullmatch(name) or not (FILES / name).is_file():
         raise web.HTTPNotFound
     async with app[MAKER]() as session:
         if not await admins.is_admin(Uow(session), app[CONFIG], user_id):
             raise web.HTTPNotFound
-    code = (STATIC / "js" / name).read_text(encoding="utf-8")
-    code = LOCAL.sub(rf"\g<1>/{PREFIX}js/", code)
-    return web.Response(text=code, content_type="text/javascript")
+    return file_response(FILES / name)
 
 
 def add_routes(app: web.Application) -> None:
-    app.router.add_get("/api/admin/module", module_url)
-    app.router.add_get(PATH + "{signed}/{name}", owner_file)
+    app.router.add_get("/api/admin/module", module_key)
+    app.router.add_get("/next/v/{version:[0-9a-f]+}/owner/{name}", owner_file)

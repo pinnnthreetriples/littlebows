@@ -81,7 +81,7 @@ async def test_verified_legacy_source_cannot_supply_a_sixth_starter_video(legacy
         await uow.commit()
         assert await uow.videos.count() == 0
         assert len(await uow.video_starter.inventory()) == 6
-        with pytest.raises(Notice, match="Выберите меньшее количество"):
+        with pytest.raises(Notice, match="Выбери меньшее количество"):
             await available(uow, 6789, 6)
     assert await buy(legacy_maker, user_id=6789, count=2) == PREFIX[:2]
     async with legacy_maker() as session:

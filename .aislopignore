@@ -3,3 +3,7 @@ __pycache__
 .pytest_cache
 alembic/versions
 data
+# The new game: a separate TypeScript project with its own checks (the `game` CI job: design
+# guard, tsc, vitest, the build is the committed one) and its minified build.
+prototypes
+src/shop_bot/webapp/next

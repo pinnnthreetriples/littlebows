@@ -8,12 +8,13 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.ui import MENU_NOTE
 from shop_bot.repos.uow import Uow
+from shop_bot.services.entities import utf16_len
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 URL = "https://games.test"
 GREETING = "👋 Привет, Тест!"
-BODY = "Здесь закрытый архив приватных видео. В рулетке можно выиграть видео бесплатно"
-MAIN = "Выберите раздел в меню внизу."
+BODY = "Здесь закрытый архив приватных видео. В Колесе удачи можно выиграть видео бесплатно"
+MAIN = "Выбери раздел в меню внизу."
 PLAY, TO_MENU = "🎁 Крутить бесплатно", "В меню"
 
 
@@ -41,6 +42,7 @@ async def _make_playable(maker: async_sessionmaker) -> None:
         for old in await uow.games.prizes(tier.id):
             await uow.games.delete_prize(old.id)
         await uow.games.add_prize(tier.id, 1)
+        await uow.settings.set("new_games_enabled", "1")
         await uow.commit()
 
 
@@ -66,8 +68,21 @@ async def test_a_new_user_sees_the_welcome_with_their_name_after_the_language(
     await _start(client)
     assert client.text().startswith(f"{GREETING}\n\n{BODY}")
     assert client.buttons() == [PLAY, TO_MENU]
-    assert _web_apps(client) == [(PLAY, URL)]
+    assert _web_apps(client) == [(PLAY, f"{URL}/next/")]
     assert _welcomes(client) == 1
+
+
+async def test_the_name_in_the_greeting_is_bold_italic(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _make_playable(sessionmaker)
+    await _start(client)
+    welcome = next(
+        c for c in client.session.calls if (getattr(c, "text", None) or "").startswith(GREETING)
+    )
+    marks = {(e.type, e.offset, e.length) for e in welcome.entities or []}
+    at = utf16_len("👋 Привет, ")
+    assert {("bold", at, 4), ("italic", at, 4)} <= marks  # «Тест»
 
 
 async def test_the_menu_keyboard_follows_the_welcome_without_a_second_welcome(
@@ -114,7 +129,7 @@ async def test_it_is_shown_once_in_the_account_life(
     await client.say("/start")  # picks the language again
     await client.press("🇷🇺 Русский")
     assert client.text() == MAIN
-    await client.tap("🌐 EN / RU")
+    await client.tap("🌐 Язык")
     await client.press("🇷🇺 Русский")
     assert client.text() == MAIN
     assert _welcomes(client) == 1

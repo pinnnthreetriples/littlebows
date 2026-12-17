@@ -26,7 +26,7 @@ async def game_ids(maker: async_sessionmaker) -> dict[str, int]:
 async def seed_plays(maker: async_sessionmaker) -> dict[str, int]:
     """Five plays today (two free, three on tries) and one free play three days ago."""
     games = await game_ids(maker)
-    wheel, dice, mines = games["Колесо фортуны"], games["Кости"], games["Сапёр"]
+    wheel, dice, mines = games["Колесо удачи"], games["Кости"], games["Сапёр"]
     async with maker() as s:
         add_user(s, 1, "p1")
         add_user(s, 2, None, "Игрок два")
@@ -93,11 +93,11 @@ async def test_a_line_is_the_kind_the_game_the_prize_the_name_and_the_time(
     await seed_plays(sessionmaker)
     await open_games(admin)
     text = admin.text()
-    assert "🆓 Колесо фортуны ❌ 👤 @p1 🕐 " in text
+    assert "🆓 Колесо удачи ❌ 👤 @p1 🕐 " in text
     assert "🆓 Кости 🎬 2 👤 Игрок два 🕐 " in text
-    assert "🎟 Колесо фортуны 🍀 1 👤 @p1 🕐 " in text
+    assert "🎟 Колесо удачи 🍀 1 👤 @p1 🕐 " in text
     assert "🎟 Сапёр 🎬 1 👤 — 🕐 " in text  # the prize and the user's row are gone
-    assert "🎟 Колесо фортуны 🎬 3 👤 @p1 🕐 " in text
+    assert "🎟 Колесо удачи 🎬 3 👤 @p1 🕐 " in text
     assert "Джекпот" not in text and "приз" not in text  # no prize title, no word
     assert "🏆" not in text and " · " not in text and "(1)" not in text
     assert text.endswith("🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка 🏷 скидка ❌ пусто")
@@ -117,12 +117,12 @@ async def test_the_filters_are_buttons_that_open_a_choice_with_the_current_one_t
         "🏠 Админка",
     ]
     await admin.press("🎮 Игра")
-    assert "✅ Все" in admin.buttons() and "Колесо фортуны" in admin.buttons()
-    await admin.press("Колесо фортуны")
-    assert "🎮 Игра: Колесо фортуны" in admin.buttons() and "🎛 Тип: Все" in admin.buttons()
+    assert "✅ Все" in admin.buttons() and "Колесо удачи" in admin.buttons()
+    await admin.press("Колесо удачи")
+    assert "🎮 Игра: Колесо удачи" in admin.buttons() and "🎛 Тип: Все" in admin.buttons()
     assert "3 игры 👥 1 игрок" in admin.text() and line_count(admin) == 3
     await pick(admin, "🎛 Тип", "🎟 За попытки")  # the game stays chosen
-    assert "🎮 Игра: Колесо фортуны" in admin.buttons() and line_count(admin) == 2
+    assert "🎮 Игра: Колесо удачи" in admin.buttons() and line_count(admin) == 2
     await admin.press("🎛 Тип")
     assert count_on(admin, "🆓 Бесплатные") == 1 and count_on(admin, "🎟 За попытки") == 2
     assert ticked(admin, "🎟 За попытки")

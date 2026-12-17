@@ -53,8 +53,16 @@ install() {
   local since
   since=$(date "+%Y-%m-%d %H:%M:%S")
   systemctl restart littlebows || return 1
-  sleep 20
-  # Up for 20 seconds without systemd seeing the process die (Restart=always hides a crash loop).
+  # Up once the bot's own web server answers with the games page (it listens after the
+  # migrations, the seed and the dispatcher; the page asks Telegram nothing), waited for at most
+  # 90 seconds; then 5 more seconds without systemd seeing the process die (Restart=always hides
+  # a crash loop).
+  local deadline=$((SECONDS + 90))
+  until curl -fs -o /dev/null --max-time 3 http://127.0.0.1:8081/; do
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep 1
+  done
+  sleep 5
   systemctl is-active -q littlebows \
     && ! journalctl -u littlebows --since "$since" --no-pager | grep -q "Main process exited"
 }
@@ -67,6 +75,12 @@ if install "/opt/littlebows/releases/$sha"; then
 else
   echo "The bot did not come up on $sha; restoring $backup" >&2
   journalctl -u littlebows -n 40 --no-pager >&2 || true
+  # The old code cannot start on a database the new code migrated ("Can't locate revision"):
+  # with the bot stopped, put the database back if its migration revision changed (the failed one
+  # is kept as $backup.failed.db).
+  systemctl stop littlebows || true
+  "$app/.venv/bin/python" "/opt/littlebows/releases/$sha/scripts/db_rollback.py" \
+    "$app/data/bot.db" "$backup.db" >&2 || true
   install "$backup" || true
   exit 1
 fi

@@ -154,7 +154,7 @@ async def _close_promo_rivals(
         await uow.invoices.release(rival.id)
     await uow.commit()
     if await _delete_at_provider(uow, config, rivals):
-        raise Notice(t("Не удалось создать счёт. Попробуйте через минуту."))
+        raise Notice(t("Не удалось создать счёт. Попробуй через минуту."))
 
 
 async def _open_at_provider(
@@ -207,7 +207,7 @@ async def open_invoice(
     client = await ensure_available(uow, config, method, stars_bot)
     price = await price_of(uow, user_id, payable)
     if price.cents <= 0 or (price.stars <= 0 and method != "heleket"):  # Stars: Telegram only
-        raise Notice(t("Для этого товара цена не задана. Напишите менеджеру."))
+        raise Notice(t("Для этого товара цена не задана. Напиши менеджеру."))
     twin = await _twin(uow, kind, user_id, item, method, price)
     if price.discount.code is not None:
         await _close_promo_rivals(
@@ -225,7 +225,7 @@ async def open_invoice(
         )
     except PaymentError as error:
         await fail(uow, invoice)
-        raise Notice(t("Не удалось создать счёт. Попробуйте через минуту.")) from error
+        raise Notice(t("Не удалось создать счёт. Попробуй через минуту.")) from error
     await uow.commit()
     await _delete_at_provider(uow, config, released)  # best effort: a failure keeps them polled
     return invoice
@@ -238,7 +238,7 @@ async def open_free(uow: Uow, user_id: int, kind: str, item: int) -> Invoice:
     payable = await quote_for(uow, user_id, kind, item)
     price = await price_of(uow, user_id, payable)
     code = price.discount.code
-    not_free = t("Этот заказ не бесплатный: выберите способ оплаты.")
+    not_free = t("Этот заказ не бесплатный: выбери способ оплаты.")
     if code is None or not price.free:
         raise Notice(not_free)
     await uow.rollback()  # a fresh transaction whose first statement takes the write lock

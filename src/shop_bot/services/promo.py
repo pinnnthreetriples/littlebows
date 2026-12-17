@@ -40,7 +40,7 @@ OFF = mark("Промокод выключен.")
 EXPIRED = mark("Срок действия промокода истёк.")
 USED_UP = mark("Промокод закончился.")
 WRONG_SECTION = mark("Этот промокод не действует для этого раздела.")
-ALREADY_USED = mark("Вы уже использовали этот промокод.")
+ALREADY_USED = mark("Этот промокод у тебя уже использован.")
 
 
 def normalize(raw: str) -> str:
@@ -100,7 +100,7 @@ async def apply(uow: Uow, user_id: int, raw: str, scope: str, now: datetime) -> 
     if left:
         raise Notice(
             t(
-                "Слишком много неверных попыток. Попробуйте через {minutes} мин.",
+                "Слишком много неверных попыток. Попробуй через {minutes} мин.",
                 minutes=math.ceil(left / 60),
             )
         )
@@ -111,7 +111,7 @@ async def apply(uow: Uow, user_id: int, raw: str, scope: str, now: datetime) -> 
         raise Notice(t(why or NOT_FOUND))
     user = await uow.users.get(user_id)
     if user is None:
-        raise Notice(t("Нажмите /start, чтобы начать."))
+        raise Notice(t("Нажми /start, чтобы начать."))
     throttle.succeeded("promo", user_id)
     user.promo_code = promo.code
     await uow.commit()

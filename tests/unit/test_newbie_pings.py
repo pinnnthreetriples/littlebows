@@ -20,7 +20,7 @@ from tests.unit.pings_fakes import bot as bot
 from tests.unit.pings_fakes import clock as clock
 from tests.unit.pings_fakes import config as config
 
-DISCOUNT = "Аня, дарю тебе личную скидку 50% на первую покупку видео. Она действует сутки."
+DISCOUNT = "Аня, дарю тебе личную скидку 50% на одну покупку обычных видео. Она действует сутки."
 
 
 async def _rows(uow: Uow) -> list[tuple[str, str]]:
@@ -68,7 +68,9 @@ async def test_who_opened_it_and_did_not_play_gets_the_free_try_then_the_discoun
     await tick(uow, bot, config)
     assert texts(bot) == ["Аня, тебя ждёт бесплатная попытка 🎁"]
     play_button = first_button(bot, 0)
-    assert play_button.web_app is not None and play_button.web_app.url == config.webapp_url
+    assert (
+        play_button.web_app is not None and play_button.web_app.url == f"{config.webapp_url}/next/"
+    )
     clock.at(12.9)
     await tick(uow, bot, config)
     assert len(sent(bot)) == 1

@@ -49,6 +49,11 @@ class Settings(BaseSettings):
 
     stars_bot_token: SecretStr | None = None
 
+    # «Я не робот» of the web chat's sign-in (Cloudflare Turnstile, webchat/human.py): the
+    # widget's public key and its secret. Either empty: the check is off.
+    turnstile_site_key: str = ""
+    turnstile_secret: SecretStr | None = None
+
     # Games Mini App: the public https address of the page (empty: the games are off) and where
     # the local web server listens. The Cloudflare tunnel `littlebows` on the VPS forwards
     # games.noxxshop.com to this port.
@@ -85,6 +90,7 @@ class Settings(BaseSettings):
         "heleket_merchant_id",
         "heleket_api_key",
         "stars_bot_token",
+        "turnstile_secret",
         mode="before",
     )
     @classmethod

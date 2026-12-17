@@ -124,7 +124,7 @@ async def test_the_payment_screen_shows_both_prices_and_both_ways_to_pay(
     await _archive(sessionmaker, LINKS)
     await _open(client)
     await client.press("1 видео")
-    assert client.text().startswith("Видео: 1\n⭐ 80 · 💲 $1\n\nВыберите способ оплаты.")
+    assert client.text().startswith("Видео: 1\n⭐ 80 · 💲 $1\n\nВыбери способ оплаты.")
     assert client.buttons() == [STARS, CRYPTO, PROMO, "Назад"]
     styles = [button.style for rw in client.markup().inline_keyboard for button in rw]
     assert styles == ["success", "primary", None, "danger"]
@@ -172,6 +172,10 @@ async def test_a_custom_count_outside_the_limits_is_refused(
     assert "числом" in _replies(client)[-1]
     await client.say("51")
     assert "от 1 до 50 видео" in _replies(client)[-1]
+    await client.say("0")
+    assert "от 1 до 50 видео" in _replies(client)[-1]
+    await client.say("3")  # the input stays open after a refused number
+    assert client.text().startswith("Видео: 3\n⭐ 240 · 💲 $3")
 
 
 async def test_stars_payment_delivers_the_videos_by_itself(
@@ -194,12 +198,12 @@ async def test_stars_payment_delivers_the_videos_by_itself(
     await payer.pre_checkout("inv-1", 160)
     await payer.pay_stars("inv-1", 160, "charge-1")
     await payer.pay_stars("inv-1", 160, "charge-1")  # Telegram re-sent the update
-    delivered = [text for text in _replies(client) if "Ваши видео" in text]
+    delivered = [text for text in _replies(client) if "Твои видео" in text]
     assert len(delivered) == 1 and len(_links_in(delivered[0])) == 2
     assert len(await orders(sessionmaker, USER_ID)) == 1
     assert (await row(sessionmaker, 1)).status == "delivered"
     await client.say("/start")
-    await client.tap("📂МОЙ АРХИВ📂")
+    await client.tap("📂 Мой архив")
     archive = client.text().splitlines()[-2:]
     assert [line[:3] for line in archive] == ["2. ", "1. "]
     assert {line[3:] for line in archive} == set(_links_in(delivered[0]))
@@ -223,7 +227,7 @@ async def test_cryptobot_payment_is_checked_and_delivers_once(
     check = client.callback_for("🔄 Проверить оплату")
     await client.press_data(check)
     got = _links_in(client.text())
-    assert "Ваши видео" in client.text() and len(got) == 1
+    assert "Твои видео" in client.text() and len(got) == 1
     await client.press_data(check)  # an old button pressed again gives nothing twice
     await tick(bot, sessionmaker, config)
     assert len(await orders(sessionmaker, USER_ID)) == 1

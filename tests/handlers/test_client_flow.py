@@ -17,8 +17,8 @@ async def test_start_shows_main_menu(client: Chatter) -> None:
     await client.say("/start")
     assert client.menu() == [
         ["🎬 Купить видео", "🍀 Зона удачи"],
-        ["📂МОЙ АРХИВ📂", "💎 Полный доступ"],
-        ["🌐 EN / RU", "💬 Поддержка"],
+        ["📂 Мой архив", "💎 Полный доступ"],
+        ["🌐 Язык", "💬 Поддержка"],
     ]
     assert client.buttons() == []  # the menu is under the chat, not under the message
 
@@ -52,7 +52,7 @@ async def test_commands_menu_differs_for_admins(bot, config) -> None:
 
 async def test_unknown_message_gets_hint(client: Chatter, admin: Chatter) -> None:
     await client.say("привет")
-    assert any("нажмите /start" in t for t in _sent_to(client, USER_ID))
+    assert any("нажми /start" in t for t in _sent_to(client, USER_ID))
     await admin.say("🔥")
     assert any("Админка" in t for t in _sent_to(admin, ADMIN_ID))
 

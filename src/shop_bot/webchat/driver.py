@@ -15,7 +15,7 @@ from shop_bot.webchat.chat import WebChat
 from shop_bot.webchat.hub import Op
 
 logger = logging.getLogger(__name__)
-FAILED = mark("Что-то пошло не так, попробуйте ещё раз")
+FAILED = mark("Что-то пошло не так, попробуй ещё раз")
 MAX_TEXT = 4096
 
 

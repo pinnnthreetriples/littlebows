@@ -14,6 +14,7 @@ dependencies = [
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
     "python-dotenv>=1.0",
+    "rlottie-python>=1.3",
     "sqlalchemy[asyncio]>=2.0.30",
     "tzdata>=2024.1",
 ]
@@ -43,7 +44,11 @@ packages = ["src/shop_bot"]
 DEP002 = ["aiosqlite", "tzdata", "python-dotenv"]
 
 [tool.ty.src]
-exclude = ["tests", "alembic"]
+# prototypes/: the games Mini App's source and its own Node/Python tools (checked by the CI job
+# `game`), never imported by the bot.
+exclude = ["tests", "alembic", "prototypes"]
 
 [tool.deptry]
 known_first_party = ["shop_bot", "tests"]
+# prototypes/: see [tool.ty.src]; its tools' imports are not the bot's dependencies.
+extend_exclude = ["prototypes"]

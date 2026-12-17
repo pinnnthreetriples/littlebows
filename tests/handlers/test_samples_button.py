@@ -14,7 +14,7 @@ from tests.handlers.test_video_menu import _menu, _stock
 from tests.webapp.samples_helpers import add_sample
 
 URL = "https://games.test"
-PAGE = f"{URL}?p=samples"
+PAGE = f"{URL}/next/?p=samples"
 LABEL = "🎞 Пробники"
 
 
@@ -93,4 +93,4 @@ async def test_an_old_plain_button_lands_on_the_catalog(
 ) -> None:
     await _catalog(client, sessionmaker)
     await client.press_data("s:samples:0")
-    assert "Выберите количество" in client.text()
+    assert "Выбери количество" in client.text()

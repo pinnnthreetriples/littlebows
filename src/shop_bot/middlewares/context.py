@@ -58,7 +58,9 @@ class ContextMiddleware(BaseMiddleware):
             # The web chat is a shop window: an admin sees it as a buyer does (webchat/).
             web = in_web()
             is_admin = not web and await admins.is_admin(uow, self.config, user_id)
-            editing = is_admin and await uow.settings.get_bool(f"edit_mode:{user_id}")
+            mode, edit_lang = f"edit_mode:{user_id}", edit_lang_key(user_id)
+            own = await uow.settings.many([mode, edit_lang]) if is_admin else {}  # one read
+            editing = own.get(mode) == "1"
             data["uow"] = uow
             data["sessionmaker"] = self.sessionmaker
             data["is_admin"] = is_admin
@@ -69,7 +71,7 @@ class ContextMiddleware(BaseMiddleware):
                 await uow.commit()
             lang = record.lang if record is not None else None
             if is_admin:  # «🌐 Язык правки» wins for the admin's own screens, not for notices
-                lang = await uow.settings.get(edit_lang_key(user_id)) or lang
+                lang = own[edit_lang] or lang
             with using(lang or guess(user.language_code if user is not None else None)):
                 if record is not None and record.banned and not is_admin:
                     if not _settles_payment(event):

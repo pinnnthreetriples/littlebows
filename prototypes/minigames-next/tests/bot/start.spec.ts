@@ -1,0 +1,153 @@
+// The bot build's start (contract C6, rows "Normal start", "/api/state network failure", "No wheel / empty wheel",
+// "HTTP 404 … the owner's switch is off", "Start check of the switch", "HTTP 401 or initData auth_date older than 24 h",
+// "setHeaderColor on a client < 6.9").
+import { test, expect } from "@playwright/test";
+import { UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
+
+const NET_CHECK = /Проверь интернет/;
+// the screens' texts (the contract's "Deviations", item 2)
+const EMPTY = "Сейчас нечего выиграть";
+const OFF = "Идут технические работы";
+const AUTH = "Открой игру из бота";
+
+test("normal start: Telegram's loader gives way to the loading screen, only our server asked, no errors, nothing refused by the CSP", async ({ page }) => {
+  const errs = errors(page);
+  const w = watch(page);
+  const failed: string[] = [];
+  page.on("response", (r) => r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`));
+  page.on("requestfailed", (r) => failed.push(`failed ${r.url()}`));
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  // soft: every broken promise of the start is reported, not only the first
+  const calls = await tgCalls(page);
+  expect.soft(calls.map((c) => c[0])).toContain("ready");
+  const at = await page.evaluate(() => (window as unknown as { __tgReadyAt?: { scene: boolean; call: number } }).__tgReadyAt);
+  // Telegram's ready() comes once the loading screen is there: the player never sees an empty page
+  expect.soft(at?.scene, "the loading screen was in the page when ready() was called").toBe(true);
+  expect.soft(at?.call, "ready() was not the first Telegram call").toBeGreaterThan(1);
+  const origin = new URL(page.url()).origin;
+  const away = w.all.map((r) => r.url()).filter((u) => !u.startsWith(origin) && !u.startsWith("data:") && !u.startsWith("blob:") && u !== "https://telegram.org/js/telegram-web-app.js");
+  expect.soft(away, "requests off the bot's own site").toEqual([]);
+  expect.soft(w.all.map((r) => new URL(r.url()).pathname).filter((p) => /demo/i.test(p)), "the demo is not in the bot build").toEqual([]);
+  expect.soft(w.count("/api/state")).toBe(1);
+  expect.soft(errs).toEqual([]);
+  expect.soft(failed).toEqual([]);
+  expect.soft(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+  // the loading screen shows the home's own pictures: the same files, not a second size of them
+  const scene = new Set(w.all.map((r) => new URL(r.url()).pathname).filter((p) => /bg_(curtain|portal)/.test(p)));
+  expect.soft([...scene], "one file of the curtain and one of the portal").toHaveLength(2);
+  await expect(page.locator("#lb-boot")).toHaveCount(0);
+});
+
+test("/api/state unreachable: «no connection» screen, then it recovers by itself when the server answers", async ({ page }) => {
+  let down = true;
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/state", (r) => (down ? r.abort("internetdisconnected") : json(r, stateBody())));
+  await openGame(page);
+  await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+  await expect(downShown(page)).toContainText(NET_CHECK);
+  await expect(page.locator("#lb-boot"), "the loading screen makes room for it").toBeHidden();
+  down = false;
+  // the screen retries every 5 s by itself
+  await expect.poll(() => isReady(page), { timeout: 15_000 }).toBe(true);
+  await expect(page.locator(".dm-down")).toHaveCount(0);
+});
+
+for (const wheel of ["none", "empty"] as const) {
+  test(`no wheel to play (${wheel}): «nothing to win» screen, no automatic retry, the button still retries`, async ({ page }) => {
+    const w = watch(page);
+    await installTelegram(page);
+    await mockServer(page, stateBody({ wheel }));
+    await openGame(page);
+    await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+    await expect(downShown(page)).toContainText(EMPTY);
+    await expect(downShown(page)).not.toContainText(NET_CHECK);
+    await expect(downShown(page).getByRole("button", { name: "РЕДАКТОР" }), "a player is not offered the editor").toBeHidden();
+    const asked = w.count("/api/state");
+    // measures that nothing happens: a fixed wait on purpose (the old screen retried every 5 s)
+    await page.waitForTimeout(7_000);
+    expect(w.count("/api/state"), "no retry timer for an empty wheel").toBe(asked);
+    await downShown(page).locator("button").first().click();
+    await expect.poll(() => w.count("/api/state"), { timeout: 5_000 }).toBe(asked + 1);
+  });
+}
+
+test("404 from /api/wallet/history at start (the owner's switch is off): «maintenance», nowhere else to go, no retry", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/wallet/history**", (r) => r.fulfill({ status: 404, contentType: "text/plain", body: "404: Not Found" }));
+  await openGame(page);
+  await expect(downShown(page)).toContainText(OFF, { timeout: 15_000 });
+  await expect(downShown(page).locator("button:visible")).toHaveCount(0);
+  const before = page.url(), asked = w.count("/api/state");
+  // measures that nothing happens: a fixed wait on purpose
+  await page.waitForTimeout(7_000);
+  expect([page.url(), w.count("/api/state")]).toEqual([before, asked]);
+});
+
+test("401 from the server: «reopen from the bot» screen, no retry loop", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page);
+  for (const p of ["**/api/state", "**/api/plays/last", "**/api/wallet/history**"]) await page.route(p, (r) => json(r, UNAUTHORIZED, 401));
+  await openGame(page);
+  await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+  await expect(downShown(page)).toContainText(AUTH);
+  await expect(downShown(page)).not.toContainText(NET_CHECK);
+  const asked = w.count("/api/state");
+  // measures that nothing happens: a fixed wait on purpose
+  await page.waitForTimeout(7_000);
+  expect(w.count("/api/state"), "no retry loop after 401").toBe(asked);
+  expect(new URL(page.url()).pathname).not.toBe("/");
+});
+
+test("initData older than 24 h: «reopen from the bot» screen even when the server would answer", async ({ page }) => {
+  await installTelegram(page, { authAge: 25 * 3600 });
+  await mockServer(page);
+  await openGame(page);
+  await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+  await expect(downShown(page)).toContainText(AUTH);
+  expect(await isReady(page)).toBe(false);
+});
+
+test("Telegram 6.4 whose setHeaderColor throws on a hex colour: the game still starts, no hex colour is sent", async ({ page }) => {
+  await installTelegram(page, { version: "6.4", throwOnHexHeader: true });
+  await mockServer(page);
+  await openGame(page);
+  await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
+  const hex = (await tgCalls(page)).filter((c) => c[0] === "setHeaderColor" && /^#/.test(String(c[1])));
+  expect(hex, "setHeaderColor with a hex colour on a client < 6.9").toEqual([]);
+});
+
+test("a slow start (the pictures take long): the loading screen at once, its bulbs come on as the game loads, no words on it, then the home", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page);
+  // the first atlas answers only after 6 s
+  await page.route("**/assets/core/core*.webp", async (r) => {
+    await new Promise((done) => setTimeout(done, 6_000));
+    await r.continue();
+  });
+  await openGame(page);
+  await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "ready"), { timeout: 5_000 }).toBe(true);
+  const boot = page.locator("#lb-boot");
+  await expect(boot).toBeVisible();
+  expect((await boot.innerText()).trim(), "no words, no step's code").toBe("");
+  const lit = () => boot.locator(".b.on").count();
+  const first = await lit();
+  await expect.poll(lit, { timeout: 5_000 }).toBeGreaterThan(first);
+  expect(await lit(), "not all of them before the pictures are here").toBeLessThan(await boot.locator(".b").count());
+  expect(await isReady(page)).toBe(false);
+  // the looped act: its pictures are here and the browser itself plays it (the star does not wait for the game's script)
+  await expect(page.locator("#lb-boot.acting .act")).toBeVisible({ timeout: 5_000 });
+  const star = () => page.locator("#lb-boot .act .sg").evaluate((el) => ({ place: getComputedStyle(el).transform, runs: el.getAnimations().map((x) => x.playState) }));
+  const before = await star();
+  expect(before.runs).toEqual(["running"]);
+  await expect.poll(async () => (await star()).place, { timeout: 3_000 }).not.toBe(before.place);
+  await home(page);
+  await expect(boot).toHaveCount(0);
+  await expect(page.locator(".dm-down")).toHaveCount(0);
+});

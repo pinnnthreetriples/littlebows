@@ -10,19 +10,20 @@ from typing import Any
 from aiohttp import web
 
 from shop_bot.repos.uow import Uow
-from shop_bot.services import web_access, web_guests
+from shop_bot.services import site_visits, web_access, web_guests
 from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
+from shop_bot.services.throttle import TOO_OFTEN
 from shop_bot.services.web_access import LINK, BadToken
-from shop_bot.webapp import discord_login
+from shop_bot.webapp import discord_login, next_game
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
-from shop_bot.webchat import emoji as stickers
-from shop_bot.webchat import files
-from shop_bot.webchat.auth import WHO, address, refusal, signed_in
-from shop_bot.webchat.keys import ATTEMPTS, CHAT, DRIVER, EMOJI, EMOJI_ASKS, GUESTS, USED
+from shop_bot.webchat import files, human
+from shop_bot.webchat.auth import WHO, Attempts, address, refusal, signed_in
+from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 
-STALE = mark("Эта кнопка устарела. Нажмите /start.")
+STALE = mark("Эта кнопка устарела. Нажми /start.")
 MAX_DATA = 64  # Telegram's limit for a button's data
+MAX_ID = 2**63  # a message's number is a signed 64-bit integer in the store
 
 
 async def _json(request: web.Request) -> dict[str, Any]:
@@ -45,11 +46,31 @@ async def _session_for(request: web.Request, user_id: int) -> web.Response:
     return web.json_response({"session": token})
 
 
+async def _human(request: web.Request, body: dict[str, Any]) -> bool:
+    token, why = str(body.get("check") or ""), str(body.get("why") or "")
+    return await human.passed(request.app[CONFIG], token, address(request), why)
+
+
+async def _checked(
+    request: web.Request, attempts: Attempts, body: dict[str, Any]
+) -> web.Response | None:
+    """The refusal of a sign-in too often or by a robot. The robot check comes before the limits
+    of the network and of everyone: a try that fails it spends only its own address's tries."""
+    if not attempts.mine(address(request)):
+        return refusal(429, "slow")
+    if not await _human(request, body):
+        return refusal(403, "check")
+    if not attempts.shared(address(request)):
+        return refusal(429, "slow")
+    return None
+
+
 async def login(request: web.Request) -> web.Response:
     """A code typed on the page."""
-    if not request.app[ATTEMPTS].allow(address(request)):
-        return refusal(429, "slow")
-    code = str((await _json(request)).get("code") or "")[:32]
+    body = await _json(request)
+    if refused := await _checked(request, request.app[ATTEMPTS], body):
+        return refused
+    code = str(body.get("code") or "")[:32]
     async with request.app[MAKER]() as session:
         user_id = await web_access.user_of_code(Uow(session), code)
     if user_id is None:
@@ -59,8 +80,8 @@ async def login(request: web.Request) -> web.Response:
 
 async def guest(request: web.Request) -> web.Response:
     """«Начать»: a new guest, at home on the site until the bot is opened in Telegram."""
-    if not request.app[GUESTS].allow(address(request)):
-        return refusal(429, "slow")
+    if refused := await _checked(request, request.app[GUESTS], await _json(request)):
+        return refused
     async with request.app[MAKER]() as session:
         uow = Uow(session)
         guest_id = await web_guests.new_guest(uow)
@@ -83,9 +104,13 @@ async def link(request: web.Request) -> web.Response:
 
 
 async def hello(request: web.Request) -> web.Response:
-    """The bot's name for the sign-in page: where to get a code."""
+    """The bot's name for the sign-in page: where to get a code. The page asks it whenever it
+    loads, so it is also where the site's openings are counted (services/site_visits.py)."""
+    agent = request.headers.get("User-Agent", "")
+    await site_visits.opened(request.app[MAKER], address(request), agent, request.app[CONFIG].tz)
     bot = await request.app[BOT].me()
-    return web.json_response({"bot": bot.username or "", "title": bot.first_name})
+    check = human.site_key(request.app[CONFIG])
+    return web.json_response({"bot": bot.username or "", "title": bot.first_name, "check": check})
 
 
 @signed_in
@@ -119,18 +144,33 @@ async def _answered(request: web.Request, ops: list) -> web.Response:
     return web.json_response({"ops": ops, "lang": record.lang if record else None})
 
 
+def _too_often(request: web.Request) -> web.Response | None:
+    """The refusal for a user who sends or presses more than a person would."""
+    who = request[WHO]
+    if request.app[ACTIONS].act(who.id, address(request), guest=is_web_guest(who.id)):
+        return None
+    with using(request[WHO].language_code or guess(None)):
+        return refusal(429, "slow", t(TOO_OFTEN))
+
+
 @signed_in
 async def send(request: web.Request) -> web.Response:
+    if refused := _too_often(request):
+        return refused
     text = str((await _json(request)).get("text") or "")
     return await _answered(request, await request.app[DRIVER].say(request[WHO], text))
 
 
 @signed_in
 async def press(request: web.Request) -> web.Response:
+    if refused := _too_often(request):
+        return refused
     body = await _json(request)
     data = str(body.get("data") or "")[:MAX_DATA]
     message_id = body.get("id")
-    if not isinstance(message_id, int):
+    if isinstance(message_id, bool) or not isinstance(message_id, int):
+        return refusal(400, "bad")
+    if not 0 < message_id < MAX_ID:
         return refusal(400, "bad")
     ops = await request.app[DRIVER].press(request[WHO], message_id, data)
     if ops is None:
@@ -154,21 +194,28 @@ async def log_out_all(request: web.Request) -> web.Response:
         uow = Uow(session)
         await web_access.log_out_all(uow, request[WHO].id)
         await uow.commit()
+    await request.app[CHAT].hub.drop(request[WHO].id)  # the open pages end with their sessions
     return web.json_response({})
 
 
 @signed_in
 async def play(request: web.Request) -> web.Response:
-    """A Mini App button: the games page, signed in as this user (as from Discord)."""
+    """A Mini App button: the games page, signed in as this user (as from Discord). Its session
+    ends with the site's sessions and never has an admin's rights (webapp/middleware.py)."""
     url = str((await _json(request)).get("url") or "")
     base = request.app[CONFIG].webapp_url.rstrip("/")
     if not base or not (url == base or url.startswith((base + "/", base + "?", base + "#"))):
         return refusal(400, "bad")
-    session = discord_login.issue(
-        _token(request), discord_login.SESSION, request[WHO].id, discord_login.SESSION_SECONDS
+    async with request.app[MAKER]() as session:
+        access = await Uow(session).web_chat.access(request[WHO].id)
+    if access is None:
+        return refusal(401, "session")
+    seconds = discord_login.SESSION_SECONDS
+    games = discord_login.issue(
+        _token(request), discord_login.WEB, request[WHO].id, seconds, version=access.version
     )
-    page = url.split("#", 1)[0]
-    return web.json_response({"url": f"{page}#{discord_login.SESSION_FRAGMENT}={session}"})
+    page = next_game.page_url(base, url)
+    return web.json_response({"url": f"{page}#{discord_login.SESSION_FRAGMENT}={games}"})
 
 
 async def file(request: web.Request) -> web.StreamResponse:
@@ -178,24 +225,6 @@ async def file(request: web.Request) -> web.StreamResponse:
     except files.Missing as error:
         raise web.HTTPNotFound from error
     return web.FileResponse(path, headers={"Content-Type": files.TYPES.get(kind, "")})
-
-
-@signed_in
-async def emoji(request: web.Request) -> web.StreamResponse:
-    """A custom emoji's file, by its id; 404 when Telegram does not give it (the page keeps the
-    plain emoji)."""
-    emoji_id = request.match_info["id"]
-    if not stickers.valid(emoji_id):
-        raise web.HTTPNotFound
-    path = stickers.cached(emoji_id)
-    if path is None:
-        if not request.app[EMOJI_ASKS].allow(str(request[WHO].id)):
-            return refusal(429, "slow")
-        try:
-            path = await request.app[EMOJI].path(emoji_id)
-        except files.Missing as error:
-            raise web.HTTPNotFound from error
-    return web.FileResponse(path, headers={"Content-Type": stickers.TYPES[path.suffix]})
 
 
 def add_routes(app: web.Application) -> None:
@@ -209,5 +238,4 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/w/api/code", new_code)
     app.router.add_post("/w/api/logout", log_out_all)
     app.router.add_post("/w/api/play", play)
-    app.router.add_get("/w/api/emoji/{id}", emoji)
     app.router.add_get("/w/file/{token}", file)

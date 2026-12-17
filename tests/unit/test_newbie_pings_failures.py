@@ -21,7 +21,7 @@ from tests.unit.pings_fakes import bot as bot
 from tests.unit.pings_fakes import clock as clock
 from tests.unit.pings_fakes import config as config
 
-DISCOUNT = "Аня, дарю тебе личную скидку 50% на первую покупку видео. Она действует сутки."
+DISCOUNT = "Аня, дарю тебе личную скидку 50% на одну покупку обычных видео. Она действует сутки."
 
 
 async def _prize_order(uow: Uow) -> None:
@@ -31,6 +31,18 @@ async def _prize_order(uow: Uow) -> None:
               status="delivered", source="game")
     )  # fmt: skip
     await uow.commit()
+
+
+async def _try_left(uow: Uow) -> None:
+    """The newbie stopped in the middle of the scenario with a try."""
+    scenario = (await uow.scenarios.scenarios())[0]
+    user = await uow.users.get(NEWBIE)
+    assert user is not None
+    user.bonus_tries = 1
+    uow.add(SectionVisit(user_id=NEWBIE, section="games", first_at=T0))
+    uow.add(
+        NewbieRun(user_id=NEWBIE, scenario_id=scenario.id, step=2, started_at=T0, last_play_at=T0)
+    )
 
 
 async def test_a_game_prize_is_no_purchase_the_discount_is_still_reminded(
@@ -50,14 +62,7 @@ async def test_a_game_prize_is_no_purchase_a_try_left_is_reminded(
     uow: Uow, bot: Bot, config: Settings, clock: Clock
 ) -> None:
     await newbie(uow)
-    scenario = (await uow.scenarios.scenarios())[0]
-    user = await uow.users.get(NEWBIE)
-    assert user is not None
-    user.bonus_tries = 1
-    uow.add(SectionVisit(user_id=NEWBIE, section="games", first_at=T0))
-    uow.add(
-        NewbieRun(user_id=NEWBIE, scenario_id=scenario.id, step=2, started_at=T0, last_play_at=T0)
-    )
+    await _try_left(uow)
     await play(uow, T0)
     await _prize_order(uow)
     clock.at(10)
@@ -120,6 +125,28 @@ async def test_a_message_made_to_wait_is_dropped_if_they_played_meanwhile(
     clock.at(11)
     await tick(uow, bot, config)
     assert sent(bot) == [] and (await uow.newbie_pings.counts())["no_luck"] == {"skipped": 1}
+
+
+async def test_a_try_message_made_to_wait_is_dropped_if_the_game_closed_meanwhile(
+    uow: Uow, bot: Bot, config: Settings, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await newbie(uow)
+    await _try_left(uow)
+    await play(uow, T0)
+
+    async def slow(*_args: object, **_kwargs: object) -> None:
+        raise TelegramRetryAfter(method=SendMessage(chat_id=1, text="x"), message="", retry_after=3)
+
+    real = messenger.send
+    monkeypatch.setattr(messenger, "send", slow)
+    clock.at(10)
+    await tick(uow, bot, config)
+    (kind,) = [k for k, v in (await uow.newbie_pings.counts()).items() if v == {"retry": 1}]
+    monkeypatch.setattr(messenger, "send", real)
+    await uow.settings.set("new_games_enabled", "0")
+    clock.at(11)
+    await tick(uow, bot, config)
+    assert sent(bot) == [] and (await uow.newbie_pings.counts())[kind] == {"skipped": 1}
 
 
 async def test_an_unexpected_error_fails_one_message_and_the_tick_goes_on(

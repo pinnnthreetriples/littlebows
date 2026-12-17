@@ -1,170 +1,182 @@
-// Telegram Premium's custom emoji: a button's icon, an emoji in a text. The server gives the
-// sticker (/w/api/emoji/<id>): a WebP picture, a WEBM video or a Lottie animation (a TGS,
-// unzipped). Until it is drawn, and if it cannot be, the plain emoji stays.
+// Emoji drawn by Telegram's stickers: Premium's custom emoji (a button's icon, an emoji in a
+// text) and every ordinary emoji, animated as Telegram moves an emoji sent alone (animated.py).
+// Each is a small picture the server drew once (/w/emoji/..., render.py): the browser plays it
+// off the main thread and keeps it, so after a reload it is there at the first paint. Its box
+// has its size from the start; the plain emoji shows in it until the picture loads, and stays
+// if there is none. A few custom emoji are WEBM videos.
 
 import { session } from "./api.js";
 
-// lottie-web 5.13.0 (MIT, vendor/lottie-web.LICENSE.txt): build/player/lottie_light.min.js of its
-// npm tarball, loaded only when an animated emoji is on the page.
-const LOTTIE = new URL("./vendor/lottie_light.min.js", import.meta.url).href;
 const ID = /^\d{1,20}$/;
+// A grapheme that may be an emoji (Telegram draws 🏵 as one even without U+FE0F); only those the
+// server knows an animation of are drawn, so © or ™ stay letters.
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u;
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const SIZE = 48; // px: the pictures' size (render.py)
+const DRAWN = "/w/emoji/v2"; // render.py's VERSION: new pictures, new addresses
+const KEYS_RETRY = 60000; // ms before the list of animated emoji is asked again after it failed
+const KEYS_SAVED = "wc-anim-keys"; // the last list: after a reload the emoji are drawn at once
+const VIDEOS_SAVED = "wc-video-emoji"; // the addresses that turned out to be videos
+const VIDEOS_KEEP = 200;
 
-const found = new Map(); // id → Promise of {kind, url | data} or null: one request per id
-const players = new Map(); // element → what moves it: {play(), pause(), stop(), visible}
-const still = matchMedia("(prefers-reduced-motion: reduce)");
-let lottiePlayer = null;
-
-async function fetchEmoji(id) {
+function savedList(name) {
   try {
-    const response = await fetch(`/w/api/emoji/${id}`, {
-      headers: { Authorization: `wcs ${session.get()}` },
-    });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(String(response.status));
-    const type = response.headers.get("Content-Type") || "";
-    if (type.startsWith("application/json")) return { kind: "lottie", data: await response.json() };
-    const url = URL.createObjectURL(await response.blob());
-    return { kind: type.startsWith("video/") ? "video" : "image", url };
+    const list = JSON.parse(localStorage.getItem(name) || "null");
+    return Array.isArray(list) ? list : null;
   } catch {
-    found.delete(id); // too often or offline: the next drawing asks again
     return null;
   }
 }
 
-function sticker(id) {
-  if (!found.has(id)) found.set(id, fetchEmoji(id));
-  return found.get(id);
+const videos = new Set(savedList(VIDEOS_SAVED) || []);
+
+function glyph(text) {
+  const span = document.createElement("span");
+  span.className = "g";
+  span.textContent = text;
+  return span;
 }
 
-function loadLottie() {
-  lottiePlayer ??= new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = LOTTIE;
-    script.onload = () => resolve(window.lottie);
-    script.onerror = () => {
-      lottiePlayer = null;
-      reject(new Error("lottie"));
-    };
-    document.head.append(script);
-  });
-  return lottiePlayer;
-}
+// The picture is in: it shows and the plain emoji goes (a fade, unless it was there at once).
+const shown = (box) => box.classList.add("drawn");
 
-function sync(player) {
-  if (player.visible && !still.matches) player.play();
-  else player.pause();
-}
-
-const watcher = new IntersectionObserver((entries) => {
-  for (const entry of entries) {
-    const player = players.get(entry.target);
-    if (!player) continue;
-    player.visible = entry.isIntersecting;
-    sync(player);
-  }
-});
-
-// Players of emoji no longer on the page are let go.
-function sweep() {
-  for (const [element, player] of players) {
-    if (element.isConnected) continue;
-    watcher.unobserve(element);
-    player.stop();
-    players.delete(element);
-  }
-}
-
-function moving(element, controls) {
-  sweep();
-  const player = { visible: false, ...controls };
-  players.set(element, player);
-  watcher.observe(element);
-  sync(player);
-}
-
-still.addEventListener("change", () => {
-  for (const player of players.values()) sync(player);
-});
-
-function shown(box, element) {
-  const plain = box.textContent;
-  if (plain) {
-    box.setAttribute("role", "img");
-    box.setAttribute("aria-label", plain);
-  }
-  box.replaceChildren(element);
-  box.classList.add("drawn");
-}
-
-function drawImage(box, url) {
-  const img = document.createElement("img");
-  img.alt = "";
-  img.draggable = false;
-  img.onload = () => shown(box, img);
-  img.src = url;
+// No picture at all: the plain emoji stays; an icon, which has none, goes with its box.
+function gone(box, element) {
+  element.remove();
+  if (box.classList.contains("bi")) box.remove();
 }
 
 function drawVideo(box, url) {
   const video = document.createElement("video");
+  video.className = "pic";
   video.muted = true;
   video.loop = true;
+  video.autoplay = true;
   video.playsInline = true;
-  video.preload = "auto"; // its first frame shows even when it does not move
   video.disablePictureInPicture = true;
+  video.setAttribute("aria-hidden", "true");
   video.onloadeddata = () => {
-    shown(box, video);
-    moving(box, {
-      play: () => video.play().catch(() => {}),
-      pause() {
-        video.pause();
-        if (still.matches) video.currentTime = 0;
-      },
-      stop: () => video.removeAttribute("src"),
-    });
+    shown(box);
+    if (videos.has(url)) return;
+    videos.add(url);
+    localStorage.setItem(VIDEOS_SAVED, JSON.stringify([...videos].slice(-VIDEOS_KEEP)));
   };
+  video.onerror = () => gone(box, video);
   video.src = url;
+  box.append(video);
 }
 
-async function drawLottie(box, data) {
-  let lottie;
-  try {
-    lottie = await loadLottie();
-  } catch {
-    return;
-  }
-  if (!box.isConnected) return;
-  const plain = box.textContent;
-  box.replaceChildren();
-  const animation = lottie.loadAnimation({
-    container: box,
-    renderer: "svg",
-    loop: true,
-    autoplay: false,
-    animationData: structuredClone(data), // the player changes what it is given
-  });
-  if (plain) {
-    box.setAttribute("role", "img");
-    box.setAttribute("aria-label", plain);
-  }
-  box.classList.add("drawn");
-  moving(box, {
-    play: () => animation.play(),
-    pause: () => (still.matches ? animation.goToAndStop(0, true) : animation.pause()),
-    stop: () => animation.destroy(),
-  });
+// Whether the server refused `url` (no picture at all, the plain emoji stays): then it is not
+// asked again as a video. Where the browser does not tell the status (Safari), it is.
+function refused(url) {
+  const entry = performance.getEntriesByName(url, "resource").at(-1);
+  return (entry?.responseStatus ?? 0) >= 400;
 }
 
-// An element for the custom emoji `id`, of class `className`; what is put in it (the plain
-// emoji) shows until the sticker is drawn in its place. Null for an id that is no id.
-export function customEmoji(id, className) {
+function drawImage(box, url) {
+  const img = new Image(SIZE, SIZE);
+  img.className = "pic";
+  img.alt = "";
+  img.draggable = false;
+  img.decoding = "async";
+  img.loading = "lazy"; // a long chat's emoji far from sight are not fetched
+  img.onload = () => shown(box);
+  img.onerror = () => {
+    if (refused(img.src)) return gone(box, img);
+    img.remove();
+    drawVideo(box, url); // a WEBM is no picture
+  };
+  img.src = url;
+  if (img.complete && img.naturalWidth) shown(box); // already on the page: no fade
+  box.append(img);
+}
+
+function draw(box, url) {
+  if (videos.has(url)) drawVideo(box, url);
+  else drawImage(box, url);
+}
+
+// An element for the custom emoji `id`, of class `className`, showing `plain` (its emoji) until
+// the sticker is drawn. Null for an id that is no id.
+export function customEmoji(id, className, plain = "") {
   if (!ID.test(String(id || ""))) return null;
   const box = document.createElement("span");
   box.className = className;
-  sticker(id).then((got) => {
-    if (!got) return;
-    if (got.kind === "image") drawImage(box, got.url);
-    else if (got.kind === "video") drawVideo(box, got.url);
-    else drawLottie(box, got.data);
-  });
+  if (plain) box.append(glyph(plain));
+  draw(box, `${DRAWN}/custom/${id}.webp`);
   return box;
+}
+
+// Ordinary emoji. The server says which have an animation; the list this browser got last is
+// used at once and the server's is asked meanwhile: the emoji it adds are drawn when it comes.
+let known = new Set(savedList(KEYS_SAVED) || []);
+let asking = false;
+let keysUntil = 0; // when a failed list may be asked again
+
+const keyOf = (emoji) => [...emoji].filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
+
+function animate(box, key) {
+  box.classList.add("sized");
+  draw(box, `${DRAWN}/anim/${key}.webp`);
+}
+
+async function askKeys() {
+  asking = true;
+  try {
+    const response = await fetch("/w/api/anim", { headers: { Authorization: `wcs ${session.get()}` } });
+    if (!response.ok) throw new Error(String(response.status)); // 503: Telegram gave none
+    const list = (await response.json()).keys;
+    known = new Set(list);
+    keysUntil = Infinity;
+    localStorage.setItem(KEYS_SAVED, JSON.stringify(list));
+    for (const box of document.querySelectorAll(".ae:not(.sized)")) {
+      const key = keyOf(box.textContent);
+      if (known.has(key)) animate(box, key);
+    }
+  } catch {
+    keysUntil = Date.now() + KEYS_RETRY;
+  }
+  asking = false;
+}
+
+function emojiBox(segment) {
+  const box = document.createElement("span");
+  box.className = "ae";
+  box.append(glyph(segment));
+  const key = keyOf(segment);
+  if (known.has(key)) animate(box, key);
+  return box;
+}
+
+// `text` with each emoji in a box of its own, where its animation is drawn: nodes to append.
+export function emojified(text) {
+  if (!EMOJI.test(text)) return [text];
+  if (!asking && Date.now() > keysUntil && session.get()) askKeys();
+  const out = [];
+  let plain = "";
+  for (const { segment } of GRAPHEMES.segment(text)) {
+    if (!EMOJI.test(segment)) {
+      plain += segment;
+      continue;
+    }
+    if (plain) out.push(plain);
+    plain = "";
+    out.push(emojiBox(segment));
+  }
+  if (plain) out.push(plain);
+  return out;
+}
+
+// Resolves when the pictures of `root` that are in sight have loaded (or failed), or after
+// `wait` ms: what a reveal waits for, so it shows them drawn.
+export function pictures(root, wait) {
+  const height = innerHeight;
+  const pending = [...root.querySelectorAll("img")].filter((img) => {
+    if (img.complete) return false;
+    const { top, bottom } = img.getBoundingClientRect();
+    return bottom > 0 && top < height;
+  });
+  if (!pending.length) return Promise.resolve();
+  const loaded = pending.map((img) => img.decode().catch(() => {}));
+  return Promise.race([Promise.all(loaded), new Promise((done) => setTimeout(done, wait))]);
 }

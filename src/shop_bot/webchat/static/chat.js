@@ -1,25 +1,32 @@
 // The web chat page: signing in, then the chat with the bot.
 
 import { Live, call, session } from "./api.js";
-import { Feed, labelled } from "./feed.js";
+import { emojified, pictures } from "./emoji.js";
+import { Feed } from "./feed.js";
+import { keyboard, restoreKeyboard, setKeyboard, toggleKeyboard } from "./keyboard.js";
+import { hide, motion, show, toggle } from "./motion.js";
+import * as snapshot from "./snapshot.js";
 import { setLang, t } from "./i18n.js";
 import { safeUrl } from "./text.js";
-import { initGate, showGate } from "./gate.js";
+import { greeting, initGate, showGate, showMoved } from "./gate.js";
 import { initSheet, openSheet } from "./sheet.js";
+import { animateAvatar } from "./avatar.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { bot: "", name: "", lang: null, telegram: "", guest: false, keyboard: null, keyboardOpen: true, connected: false };
+const state = { me: null, bot: "", name: "", lang: null, telegram: "", guest: false, connected: false };
+const REVEAL_WAIT = 200; // ms the chat may wait for the emoji pictures in sight before it shows
 
 const feed = new Feed($("feed"), {
   onUnread(count, atBottom) {
-    $("jump").classList.toggle("hidden", atBottom && count === 0);
+    toggle($("jump"), !atBottom || count > 0);
     $("jump-n").classList.toggle("hidden", count === 0);
     $("jump-n").textContent = String(count);
   },
+  onChange: remember,
 });
 
 const live = new Live({
-  onOp: apply,
+  onOp: (op) => applyAll([op], null, false),
   onState(on) {
     status(on ? "" : t("connecting"));
     if (on && state.connected) refresh(); // back after a drop: what came meanwhile
@@ -30,14 +37,14 @@ const live = new Live({
 
 export function toast(text, alert = false) {
   if (alert) {
-    $("alert-text").textContent = text;
-    $("ov-alert").classList.remove("hidden");
+    $("alert-text").replaceChildren(...emojified(text));
+    show($("ov-alert"));
     $("alert-ok").focus();
     return;
   }
   const item = document.createElement("div");
   item.className = "toast";
-  item.textContent = text;
+  item.append(...emojified(text));
   $("toasts").append(item);
   setTimeout(() => item.classList.add("out"), 2600);
   setTimeout(() => item.remove(), 3000);
@@ -49,15 +56,15 @@ function status(text, lively = false) {
   $("state").classList.toggle("live", lively);
 }
 
-function apply(op, swap = false) {
-  if (op.op === "msg") feed.put(op.id, op.body, swap);
+function apply(op) {
+  if (op.op === "msg") feed.put(op.id, op.body);
   else if (op.op === "del") feed.remove(op.id);
-  else if (op.op === "kb") setKeyboard(op.rows);
-  else if (op.op === "toast") toast(op.text, op.alert);
-  else if (op.op === "moved") {
-    session.set(op.session); // the guest opened the bot in Telegram: the account is that one now
-    location.reload();
+  else if (op.op === "kb") {
+    setKeyboard(op.rows);
+    remember();
   }
+  else if (op.op === "toast") toast(op.text, op.alert);
+  else if (op.op === "moved") moved();
   else if (op.op === "typing") {
     status(t("typing"), true);
     clearTimeout(typingTimer);
@@ -66,51 +73,34 @@ function apply(op, swap = false) {
   if (op.op === "msg" || op.op === "del") empty();
 }
 
-function applyAll(ops) {
-  clearTimeout(typingTimer);
-  status("");
-  const swap = (ops || []).some((op) => op.op === "del"); // one screen becomes another
-  for (const op of ops || []) apply(op, swap);
+// The ops of an answer (`answered`) or one the bot sent on its own. What changes the messages is
+// one motion (feed.change); `gone` is the user's pending message the answer replaces. Resolves
+// once the page shows them.
+function applyAll(ops, gone = null, answered = true) {
+  if (answered) {
+    clearTimeout(typingTimer);
+    status("");
+  }
+  const list = ops || [];
+  const draw = () => {
+    gone?.remove();
+    for (const op of list) apply(op);
+  };
+  if (!list.some((op) => op.op === "msg" || op.op === "del")) return draw();
+  return feed.change(list, draw, gone);
 }
 
 function empty() {
-  $("empty").classList.toggle("hidden", feed.size > 0);
+  toggle($("empty"), feed.size === 0);
 }
 
-function setKeyboard(rows) {
-  state.keyboard = rows && rows.length ? rows : null;
-  state.keyboardOpen = Boolean(state.keyboard);
-  drawKeyboard();
-}
-
-function drawKeyboard() {
-  const box = $("keyboard");
-  const rows = state.keyboard;
-  $("btn-kb").classList.toggle("hidden", !rows);
-  $("btn-kb").classList.toggle("on", Boolean(rows) && state.keyboardOpen);
-  box.classList.toggle("hidden", !rows || !state.keyboardOpen);
-  box.replaceChildren(...(rows || []).map((row) => {
-    const line = document.createElement("div");
-    line.className = "krow";
-    for (const spec of row) {
-      const key = document.createElement("button");
-      key.type = "button";
-      key.className = `key${spec.style ? ` ${spec.style}` : ""}`;
-      key.append(...labelled(spec));
-      key.dataset.say = spec.text;
-      line.append(key);
-    }
-    return line;
-  }));
-}
-
-async function answer(request) {
+async function answer(request, pending = null) {
   const { status: code, data } = await request;
-  if (code === 401) return signOut(t("ended"));
+  if (code === 401) return ended(data);
   if (code === 0) return toast(t("offline"));
-  if (code === 409 || code === 403) return toast(data.message || t("offline"));
+  if (code === 409 || code === 403 || code === 429) return toast(data.message || t("offline"));
   if (code !== 200) return toast(t("offline"));
-  applyAll(data.ops);
+  await applyAll(data.ops, pending);
   if (data.lang && data.lang !== state.lang) await refresh(); // a language picked in the bot
   return true;
 }
@@ -120,8 +110,8 @@ export async function say(text, typed = true) {
   const clean = text.trim();
   if (!clean) return;
   const shown = typed ? feed.pending(clean) : null;
-  $("empty").classList.add("hidden");
-  const done = await answer(call("send", { text: clean }));
+  hide($("empty"));
+  const done = await answer(call("send", { text: clean }), shown);
   shown?.remove();
   empty();
   if (typed && done !== true && !$("text").value) {
@@ -130,38 +120,53 @@ export async function say(text, typed = true) {
   }
 }
 
-async function press(button) {
-  const item = button.closest(".msg");
-  button.classList.add("busy");
-  await answer(call("press", { id: Number(item.dataset.id), data: button.dataset.data }));
-  button.classList.remove("busy");
+// A pressed button takes no second press until the answer; it shows it waits only when the
+// answer is slow, so a quick one does not flash.
+async function waiting(button, work) {
+  button.classList.add("pressed");
+  const slow = setTimeout(() => button.classList.add("busy"), 400);
+  try {
+    return await work;
+  } finally {
+    clearTimeout(slow);
+    button.classList.remove("pressed", "busy");
+  }
 }
 
-// A link to this very bot (t.me/<bot>?start=X) starts it here, as Telegram would.
+async function press(button) {
+  const item = button.closest(".msg");
+  const sent = call("press", { id: Number(item.dataset.id), data: button.dataset.data });
+  await waiting(button, answer(sent));
+}
+
+// A link to this very bot (t.me/<bot>?start=X) starts it here, as Telegram would. Not a guest's
+// «open in Telegram» link (start=web_…, services/web_guests.py): that one must reach Telegram.
 function ownStart(url) {
   const found = /^(?:https?:\/\/)?(?:t|telegram)\.me\/([\w]+)\/?(?:\?start=([\w-]+))?$/i.exec(url);
   if (!found || found[1].toLowerCase() !== state.bot.toLowerCase()) return null;
+  if (found[2]?.startsWith("web_")) return null;
   return found[2] ? `/start ${found[2]}` : "/start";
 }
 
 function openUrl(url) {
   const own = ownStart(url);
   if (own) return say(own);
-  const safe = safeUrl(url);
+  // A guest's «open in Telegram» link lasts a day (an old message keeps an old one): the page's
+  // own link is fresh.
+  const adopt = state.guest && state.telegram && /[?&]start=web_/.test(url);
+  const safe = safeUrl(adopt ? state.telegram : url);
   if (safe) window.open(safe, "_blank", "noopener,noreferrer");
 }
 
 async function openApp(button) {
   const tab = window.open("", "_blank");
-  button.classList.add("busy");
-  const { status: code, data } = await call("play", { url: button.dataset.app });
-  button.classList.remove("busy");
+  const { status: code, data } = await waiting(button, call("play", { url: button.dataset.app }));
   if (code === 200 && data.url && tab) {
     tab.opener = null;
     tab.location.href = data.url;
   } else {
     tab?.close();
-    if (code === 401) signOut(t("ended"));
+    if (code === 401) ended(data);
     else toast(t("offline"));
   }
 }
@@ -200,7 +205,7 @@ function unveil(box) {
 
 function zoom(src) {
   $("lightbox-img").src = src;
-  $("lightbox").classList.remove("hidden");
+  show($("lightbox"));
 }
 
 function initComposer() {
@@ -227,52 +232,117 @@ function initComposer() {
     say(value);
   });
   $("btn-kb").addEventListener("click", () => {
-    state.keyboardOpen = !state.keyboardOpen;
-    drawKeyboard();
+    toggleKeyboard();
+    remember();
   });
   $("keyboard").addEventListener("click", (event) => {
     const key = event.target.closest(".key");
-    if (key) say(key.dataset.say, false);
+    if (key) waiting(key, say(key.dataset.say, false));
   });
   const cmds = $("cmds");
-  const toggle = (open) => {
-    cmds.classList.toggle("hidden", !open);
+  const menu = (open) => {
+    toggle(cmds, open);
     $("btn-cmd").setAttribute("aria-expanded", String(open));
   };
   $("btn-cmd").addEventListener("click", (event) => {
     event.stopPropagation();
-    toggle(cmds.classList.contains("hidden"));
+    menu($("btn-cmd").getAttribute("aria-expanded") !== "true");
   });
   cmds.addEventListener("click", (event) => {
     const item = event.target.closest(".cmd");
-    toggle(false);
+    menu(false);
     if (item) say(item.dataset.cmd);
   });
-  document.addEventListener("click", () => toggle(false));
+  document.addEventListener("click", () => menu(false));
   grow();
+}
+
+// What the page shows of the user and the bot: from the server, or from the last visit.
+function applyMe(me) {
+  const title = state.me?.title;
+  state.me = me;
+  state.bot = me.bot;
+  state.name = me.name || t("guest");
+  state.lang = me.lang;
+  state.telegram = me.telegram;
+  state.guest = me.guest;
+  setLang(me.lang);
+  document.title = me.title;
+  if (me.title === title) return;
+  $("title").replaceChildren(...emojified(me.title));
+  $("empty-title").replaceChildren(...emojified(me.title));
 }
 
 async function refresh() {
   const { status: code, data } = await call("me");
-  if (code === 401 || code === 403) return signOut(code === 403 ? data.message : t("ended"));
+  if (code === 401) return ended(data);
+  if (code === 403) return signOut(data.message);
   if (code !== 200) return null;
-  state.bot = data.bot;
-  state.name = data.name || t("guest");
-  state.lang = data.lang;
-  state.telegram = data.telegram;
-  state.guest = data.guest;
-  setLang(data.lang);
-  document.title = data.title;
-  $("title").textContent = data.title;
-  $("empty-title").textContent = data.title;
-  feed.reset(data.messages);
-  setKeyboard(data.keyboard);
+  const { messages, keyboard: rows, ...me } = data;
+  applyMe(me);
+  feed.sync(messages);
+  setKeyboard(rows, false);
   empty();
   return data;
 }
 
+// The chat is kept for the next reload a moment after it changes, and as the page goes.
+let keeping = 0;
+function remember() {
+  clearTimeout(keeping);
+  keeping = setTimeout(keep, 300);
+}
+
+function keep() {
+  clearTimeout(keeping);
+  if (!state.me || !session.get() || $("app").classList.contains("hidden")) return;
+  const messages = feed.messages(snapshot.KEEP);
+  snapshot.save({ me: state.me, messages, keyboard: keyboard.rows, open: keyboard.open, from: feed.fromBottom() });
+}
+
+// The last visit's chat, drawn before anything is asked; the server's then corrects it.
+function paint(kept) {
+  applyMe(kept.me);
+  feed.reset(kept.messages, kept.from || 0);
+  restoreKeyboard(kept.keyboard, kept.open);
+  empty();
+}
+
+// The chat laid out while unseen (opacity, not display: its header, composer and fonts are laid
+// out while the server is asked); it takes no taps until it shows.
+function veil() {
+  const app = $("app");
+  if (!app.classList.contains("hidden")) return;
+  app.classList.add("veiled");
+  app.classList.remove("hidden");
+}
+
+// The chat appears once, whole: laid out and scrolled while unseen, with the emoji pictures in
+// sight drawn (they come from the browser's cache in a moment), then one short fade.
+let revealed = false; // reveal() has begun: once a sign-in
+async function reveal() {
+  if (revealed) return;
+  revealed = true;
+  const app = $("app");
+  $("gate").classList.add("hidden");
+  veil();
+  feed.settle();
+  await pictures(app, REVEAL_WAIT);
+  feed.settle();
+  $("boot").classList.add("hidden");
+  app.classList.remove("veiled");
+  motion.on = true; // from now on what changes moves (motion.js)
+}
+
 let offlineSaid = false;
 export async function enter() {
+  const kept = revealed ? null : snapshot.load();
+  if (kept) {
+    paint(kept);
+    reveal();
+  } else {
+    veil();
+  }
   const data = await refresh();
   if (!data) {
     if (!session.get()) return; // signed out
@@ -282,18 +352,35 @@ export async function enter() {
     return;
   }
   offlineSaid = false;
-  $("gate").classList.add("hidden");
-  $("app").classList.remove("hidden");
-  $("boot").classList.add("hidden");
+  reveal();
   live.start();
   if (matchMedia("(hover: hover)").matches) $("text").focus();
 }
 
+// A session the server refused: a guest's account that went to Telegram says so, the rest sign in again.
+function ended(data) {
+  if (data.error === "moved") return moved();
+  return signOut(t("ended"));
+}
+
+// The guest's account was opened in Telegram (by its owner or by anyone the link reached): the
+// page gets no session for that account, it shows where the account went. The bot sends the
+// account's owner a link to sign in here.
+function moved() {
+  signOut();
+  showMoved();
+}
+
 export function signOut(message = "") {
   live.stop();
+  motion.on = false;
+  revealed = false;
   state.connected = false;
+  state.me = null;
+  snapshot.forget();
   session.drop();
   $("app").classList.add("hidden");
+  $("app").classList.remove("veiled");
   $("ov-sheet").classList.add("hidden");
   feed.reset([]);
   showGate(message);
@@ -308,16 +395,19 @@ function init() {
   $("jump").addEventListener("click", () => feed.toBottom(true));
   $("btn-start").addEventListener("click", () => say("/start"));
   $("btn-menu").addEventListener("click", openSheet);
-  $("alert-ok").addEventListener("click", () => $("ov-alert").classList.add("hidden"));
-  $("lightbox").addEventListener("click", () => $("lightbox").classList.add("hidden"));
+  $("alert-ok").addEventListener("click", () => hide($("ov-alert")));
+  $("lightbox").addEventListener("click", () => hide($("lightbox")));
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    for (const id of ["lightbox", "ov-alert", "ov-sheet", "cmds"]) $(id).classList.add("hidden");
+    for (const id of ["lightbox", "ov-alert", "ov-sheet", "cmds"]) hide($(id));
     $("btn-cmd").setAttribute("aria-expanded", "false");
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) live.wake();
+    if (document.hidden) keep();
+    else live.wake();
   });
+  addEventListener("pagehide", keep);
+  animateAvatar(greeting());
 }
 
 init();

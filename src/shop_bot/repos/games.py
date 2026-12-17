@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
-from sqlalchemy import ColumnElement, Select, delete, func, select, update
+from sqlalchemy import ColumnElement, Select, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
@@ -195,6 +196,33 @@ class GameRepo:
     async def play_by_id(self, play_id: int) -> GamePlay | None:
         return await self.session.get(GamePlay, play_id)
 
+    async def play_of_order(self, order_id: int) -> GamePlay | None:
+        stmt = select(GamePlay).where(GamePlay.order_id == order_id)
+        return await self.session.scalar(stmt)
+
+    async def waiting_play(self, user_id: int, since: datetime) -> GamePlay | None:
+        """The player's play whose deck still waits for the choice (held after `since`)."""
+        stmt = select(GamePlay).where(
+            GamePlay.user_id == user_id,
+            GamePlay.deck_sold.is_(None),
+            GamePlay.held_at > since,
+        )
+        return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
+
+    async def expired_holds(self, before: datetime, limit: int = 50) -> list[GamePlay]:
+        """Decks nobody answered: held at `before` or earlier and still without a choice."""
+        stmt = select(GamePlay).where(GamePlay.deck_sold.is_(None), GamePlay.held_at <= before)
+        return list(await self.session.scalars(stmt.order_by(GamePlay.id).limit(limit)))
+
+    async def wins(self, user_id: int, before: int | None, limit: int) -> list[GamePlay]:
+        """The player's plays that won videos, tries or a discount, older than the play `before`
+        (None: all of them), newest first."""
+        won = or_(GamePlay.videos_count > 0, GamePlay.tries_count > 0, GamePlay.discount_pct > 0)
+        stmt = select(GamePlay).where(GamePlay.user_id == user_id, won)
+        if before is not None:
+            stmt = stmt.where(GamePlay.id < before)
+        return list(await self.session.scalars(stmt.order_by(GamePlay.id.desc()).limit(limit)))
+
     async def recent_wins(self, limit: int) -> list[tuple[str, int]]:
         """(first name, videos won) of the latest plays that won something, newest first."""
         stmt = (
@@ -205,6 +233,38 @@ class GameRepo:
             .limit(limit)
         )
         return [(str(name), int(won)) for name, won in (await self.session.execute(stmt)).all()]
+
+    async def winners_since(
+        self, since: datetime, limit: int
+    ) -> list[tuple[str, int, int, int, int, int, datetime]]:
+        """The latest plays since `since` (UTC) that won videos, tries or a discount, or sold videos
+        of a deck for keys, newest first: (first name, videos, tries, discount, keys, id, created_at).
+        Read through the index on `created_at`, so a window costs its own rows, not the table."""
+        won = or_(
+            GamePlay.videos_count > 0,
+            GamePlay.tries_count > 0,
+            GamePlay.discount_pct > 0,
+            GamePlay.deck_sold > 0,
+        )
+        stmt = (
+            select(
+                User.first_name,
+                GamePlay.videos_count,
+                GamePlay.tries_count,
+                GamePlay.discount_pct,
+                func.coalesce(GamePlay.deck_sold, 0),
+                GamePlay.id,
+                GamePlay.created_at,
+            )
+            .join(User, User.id == GamePlay.user_id)
+            .where(GamePlay.created_at >= since, won)
+            .order_by(GamePlay.created_at.desc(), GamePlay.id.desc())
+            .limit(limit)
+        )
+        return [
+            (str(name), int(v), int(t), int(d), int(k), int(i), at)
+            for name, v, t, d, k, i, at in (await self.session.execute(stmt)).all()
+        ]
 
     async def has_free_play(self, user_id: int, game_id: int, day: str) -> bool:
         stmt = select(GamePlay.id).where(

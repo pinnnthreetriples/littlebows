@@ -1,0 +1,30 @@
+// Playwright: the PRODUCTION build (`npm run build:bot` → dist-bot/, no demo) behind the bot's routes
+// (tests/bot/serve.mjs), with a fake Telegram and the server mocked per test (tests/bot/tg.ts). Real time (no fast
+// clock): several checks are about retry delays. Same GPU flags as playwright.config.ts (PW_SOFT=1: software).
+import { defineConfig } from "@playwright/test";
+// @ts-expect-error a plain .mjs module shared with the film scripts
+import { GL_ARGS } from "./tools/gl.mjs";
+
+const GL: string[] = GL_ARGS;
+const PORT = Number(process.env.BOT_PORT) || 5185;
+
+export default defineConfig({
+  testDir: "tests/bot",
+  timeout: 120_000,
+  fullyParallel: true,
+  workers: Number(process.env.PW_WORKERS) || 2,
+  reporter: [["list"]],
+  webServer: {
+    command: "node tests/bot/serve.mjs",
+    url: `http://127.0.0.1:${PORT}/`,
+    reuseExistingServer: false,
+    env: { BOT_PORT: String(PORT) },
+    stdout: "pipe",
+  },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}/`,
+    launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: [...GL, "--enable-precise-memory-info", "--js-flags=--expose-gc"] },
+    deviceScaleFactor: 1,
+    viewport: { width: 390, height: 844 },
+  },
+});

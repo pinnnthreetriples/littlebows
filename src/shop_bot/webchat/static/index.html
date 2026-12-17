@@ -8,10 +8,35 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17212b" media="(prefers-color-scheme: dark)">
-<title>Чат</title>
+<title>LittleBows</title>
+<meta name="description" content="LittleBows: видео и игры прямо в браузере.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LittleBows">
+<meta property="og:title" content="LittleBows">
+<meta property="og:description" content="Видео и игры — прямо в браузере">
+<meta property="og:url" content="{{origin}}/w/">
+<meta property="og:image" content="{{origin}}{{v}}og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{{v}}icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{v}}chat.css">
+<link rel="preload" href="{{v}}vendor/TwemojiCountryFlags-languages.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{v}}avatar-still.webp" as="image" type="image/webp">
 <script type="module" src="{{v}}chat.js"></script>
+<link rel="modulepreload" href="{{v}}api.js">
+<link rel="modulepreload" href="{{v}}emoji.js">
+<link rel="modulepreload" href="{{v}}bubble.js">
+<link rel="modulepreload" href="{{v}}feed.js">
+<link rel="modulepreload" href="{{v}}keyboard.js">
+<link rel="modulepreload" href="{{v}}motion.js">
+<link rel="modulepreload" href="{{v}}snapshot.js">
+<link rel="modulepreload" href="{{v}}i18n.js">
+<link rel="modulepreload" href="{{v}}text.js">
+<link rel="modulepreload" href="{{v}}gate.js">
+<link rel="modulepreload" href="{{v}}check.js">
+<link rel="modulepreload" href="{{v}}sheet.js">
+<link rel="modulepreload" href="{{v}}avatar.js">
 </head>
 <body>
 <div class="wall" aria-hidden="true"></div>
@@ -20,18 +45,29 @@
 
 <main id="gate" class="gate hidden">
   <form class="card" id="gate-form" autocomplete="off" novalidate>
-    <img class="logo" src="{{v}}icon.svg" alt="" width="76" height="76">
+    <div class="logo ava bot" aria-hidden="true"></div>
     <h1 id="gate-title" data-t="gate_title">Веб-версия</h1>
-    <button class="btn primary start" id="gate-start" type="button" data-t="start">Начать</button>
     <label class="field hidden" id="by-code">
       <span class="sr" data-t="code">Код</span>
       <input id="code" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="XXXX-XXXX-XXXX" aria-describedby="gate-err">
     </label>
     <p class="err" id="gate-err" role="alert"></p>
+    <div class="check" id="gate-check"></div>
+    <button class="btn primary start" id="gate-start" type="button" data-t="start">Начать</button>
     <button class="btn primary hidden" id="gate-go" type="submit" data-t="enter">Войти</button>
-    <button class="btn flat" id="gate-has-code" type="button" data-t="have_code">У меня есть код</button>
+    <button class="btn secondary" id="gate-has-code" type="button" data-t="have_code">У меня есть код</button>
     <a class="link" id="gate-bot" target="_blank" rel="noopener noreferrer" data-t="bot_link" hidden>Открыть бота в Telegram</a>
   </form>
+</main>
+
+<main id="moved" class="gate hidden">
+  <div class="card">
+    <div class="logo ava bot" aria-hidden="true"></div>
+    <h1 data-t="moved_title">Аккаунт перенесён в Telegram</h1>
+    <p class="sub" data-t="moved_text">Откройте сайт по ссылке от бота: он уже прислал её в Telegram.</p>
+    <button class="btn primary" id="moved-bot" type="button" data-t="bot_link">Открыть бота в Telegram</button>
+    <button class="btn secondary" id="moved-enter" type="button" data-t="enter">Войти</button>
+  </div>
 </main>
 
 <div id="app" class="app hidden">
@@ -91,6 +127,17 @@
       <button class="row" id="btn-out" type="button"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg><span data-t="log_out">Выйти</span></button>
       <button class="row danger" id="btn-out-all" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><span data-t="log_out_all">Выйти на всех устройствах</span></button>
     </div>
+  </section>
+</div>
+
+<div class="ov hidden" id="ov-switch">
+  <section class="sheet ask" role="alertdialog" aria-modal="true" aria-labelledby="switch-title" aria-describedby="switch-note">
+    <div class="grip" aria-hidden="true"></div>
+    <h2 id="switch-title" data-t="switch_title">Войти в другой аккаунт?</h2>
+    <p class="sub" id="switch-note" data-t="switch_note">Текущий сеанс будет закрыт.</p>
+    <p class="err hidden" id="switch-guest" data-t="switch_guest">Вы сейчас гость: аккаунт гостя со всеми покупками и попытками будет потерян.</p>
+    <button class="btn primary" id="switch-keep" type="button" data-t="switch_keep">Остаться в текущем</button>
+    <button class="btn flat" id="switch-go" type="button" data-t="switch_go">Войти в другой</button>
   </section>
 </div>
 

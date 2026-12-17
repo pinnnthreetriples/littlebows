@@ -40,6 +40,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     stats_people,
     stats_scenarios,
     stats_scenarios_card,
+    stats_site,
     stats_videos,
     tariff_inputs,
     tariffs,

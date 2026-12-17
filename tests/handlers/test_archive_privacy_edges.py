@@ -44,7 +44,7 @@ async def test_mixed_archive_pagination_keeps_owned_video_targets_and_utf16_enti
         )
         records.append((number, issue_id, url, telegram))
     await client.say("/start")
-    await client.tap("📂МОЙ АРХИВ📂")
+    await client.tap("📂 Мой архив")
     expected = [
         (f"🎬 Видео №{number}", f"https://t.me/shop_test_bot?start=archive_{issue_id}")
         for number, issue_id, _, telegram in reversed(records[-PER_PAGE:])
@@ -80,7 +80,7 @@ async def test_all_telegram_source_addresses_are_hidden_including_unsupported_le
 ):
     issue_id = await issued(sessionmaker, url=source)
     await client.say("/start")
-    await client.tap("📂МОЙ АРХИВ📂")
+    await client.tap("📂 Мой архив")
     screen = screen_call(client)
     assert linked_text(screen) == [
         ("🎬 Видео №1", f"https://t.me/shop_test_bot?start=archive_{issue_id}")

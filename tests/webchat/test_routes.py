@@ -1,51 +1,21 @@
 """The web chat's site: signing in by code and by link, the chat through the API, the socket."""
 
-from collections.abc import AsyncIterator
+import logging
 
 import pytest
-from aiogram import Bot
 from aiogram.types import BufferedInputFile
-from aiohttp.test_utils import TestClient, TestServer
+from aiohttp.test_utils import TestClient
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.db.fsm_storage import DbStorage
 from shop_bot.db.models.shop import User
-from shop_bot.main import build_dispatcher
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access, web_guests
-from shop_bot.webapp.server import build_app
-from shop_bot.webchat import auth, files, setup
-from shop_bot.webchat.keys import CHAT
-from tests.handlers.harness import TEST_TOKEN, RecordingSession
-
-BUYER = 6006
-SITE = "https://games.test"
-
-
-@pytest.fixture
-def site_config() -> Settings:
-    return Settings(bot_token=TEST_TOKEN, webapp_url=SITE, admin_ids=frozenset({1}))
-
-
-@pytest.fixture
-async def site(
-    site_config: Settings,
-    sessionmaker: async_sessionmaker,
-    tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> AsyncIterator[TestClient]:
-    monkeypatch.setattr(setup, "STORE_URL", f"sqlite+aiosqlite:///{tmp_path / 'web.db'}")
-    async with sessionmaker() as session:
-        session.add(User(id=BUYER, first_name="Вера", username="vera", lang="ru"))
-        await session.commit()
-    storage = DbStorage(f"sqlite+aiosqlite:///{tmp_path / 'fsm.db'}")
-    dp = build_dispatcher(site_config, sessionmaker, storage=storage)
-    bot = Bot(TEST_TOKEN, session=RecordingSession())
-    app = build_app(site_config, sessionmaker, bot, None, dp)
-    async with TestClient(TestServer(app)) as client:
-        yield client
-    await storage.close()
+from shop_bot.webchat import auth, files, human
+from shop_bot.webchat.keys import ACTIONS, CHAT
+from tests.handlers.harness import TEST_TOKEN
+from tests.webchat.conftest import BUYER, SITE
 
 
 async def _code(maker: async_sessionmaker, user_id: int = BUYER) -> str:
@@ -72,6 +42,9 @@ async def test_the_page_comes_with_its_own_strict_policy(site: TestClient) -> No
     assert (await site.get(asset)).status == 200
     assert (await site.get(asset.replace("chat.js", "../setup.py"))).status == 404
     assert (await site.get("/w", allow_redirects=False)).headers["Location"] == "/w/"
+    for missing in ("/w/v/000000000000/nope.js", "/w/v/000000000000/chat.js"):
+        found = await site.get(missing)  # another version's: a rollback must not keep new files
+        assert found.status == 404 and found.headers["Cache-Control"] == "no-store", missing
 
 
 async def test_a_code_signs_in_and_a_wrong_one_does_not(
@@ -157,7 +130,9 @@ async def test_games_open_signed_in_only_on_the_shop_site(
 ) -> None:
     headers = await _signed_in(site, sessionmaker)
     resp = await site.post("/w/api/play", headers=headers, json={"url": f"{SITE}/?p=wheel"})
-    assert (await resp.json())["url"].startswith(f"{SITE}/?p=wheel#dc=")
+    assert (await resp.json())["url"].startswith(f"{SITE}/next/?p=wheel#dc=")
+    resp = await site.post("/w/api/play", headers=headers, json={"url": f"{SITE}/next/"})
+    assert (await resp.json())["url"].startswith(f"{SITE}/next/#dc=")
     elsewhere = {"url": "https://games.test.evil.com/"}
     assert (await site.post("/w/api/play", headers=headers, json=elsewhere)).status == 400
 
@@ -206,9 +181,8 @@ async def test_start_makes_a_guest_who_can_move_to_telegram(
         await uow.commit()
     moved = await site.get("/w/api/me", headers=guest)
     assert moved.status == 401
-    body = await moved.json()
-    assert body["error"] == "moved"
-    buyer = {"Authorization": f"wcs {body['session']}"}
+    assert await moved.json() == {"error": "moved", "message": ""}  # and no session
+    buyer = await _signed_in(site, sessionmaker)  # the account's owner signs in by the bot's way
     me = await (await site.get("/w/api/me", headers=buyer)).json()
     assert me["guest"] is False and me["name"] == "Вера"
     assert me["telegram"] == "https://t.me/shop_test_bot"
@@ -219,3 +193,66 @@ async def test_new_guests_from_one_address_are_limited(site: TestClient) -> None
     for _ in range(auth.GUESTS_PER_ADDRESS):
         assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 200
     assert (await site.post("/w/api/guest", json={}, headers=headers)).status == 429
+
+
+async def test_signing_in_asks_for_the_robot_check_when_it_is_set(
+    site: TestClient,
+    site_config: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    assert (await (await site.get("/w/api/hello")).json())["check"] == ""
+    monkeypatch.setattr(site_config, "turnstile_site_key", "site-key")
+    monkeypatch.setattr(site_config, "turnstile_secret", SecretStr("secret"))
+    asked: list[tuple[str, str, str]] = []
+
+    async def ask(secret: str, answer: str, address: str) -> dict:
+        asked.append((secret, answer, address))
+        found = {"success": answer == "good", "hostname": "games.test"}
+        return {**found, "error-codes": ["invalid-input-response"]}
+
+    monkeypatch.setattr(human, "_ask", ask)
+    assert (await (await site.get("/w/api/hello")).json())["check"] == "site-key"
+    headers = {"CF-Connecting-IP": "10.2.2.2"}
+    no_token = {"check": "", "why": "error 600010"}
+    assert (await site.post("/w/api/guest", json=no_token, headers=headers)).status == 403
+    assert (await site.post("/w/api/guest", json={"check": "bad"}, headers=headers)).status == 403
+    assert (await site.post("/w/api/guest", json={"check": "good"}, headers=headers)).status == 200
+    assert (await site.post("/w/api/login", json={"code": "x"}, headers=headers)).status == 403
+    wrong_code = {"code": "x", "check": "good"}
+    assert (await site.post("/w/api/login", json=wrong_code, headers=headers)).status == 401
+    assert asked[0] == ("secret", "bad", "10.2.2.2")
+    refusals = [r.getMessage() for r in caplog.records if "Turnstile" in r.getMessage()]
+    assert any("error 600010" in line for line in refusals)
+    assert any("invalid-input-response" in line for line in refusals)
+
+
+async def test_cloudflare_out_of_reach_does_not_close_the_shop(
+    site: TestClient,
+    site_config: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(site_config, "turnstile_site_key", "site-key")
+    monkeypatch.setattr(site_config, "turnstile_secret", SecretStr("secret"))
+
+    async def ask(secret: str, token: str, address: str) -> dict:
+        raise TimeoutError
+
+    monkeypatch.setattr(human, "_ask", ask)
+    with caplog.at_level(logging.WARNING):
+        assert (await site.post("/w/api/guest", json={"check": "any"})).status == 200
+    assert any("Turnstile not reached" in r.getMessage() for r in caplog.records)
+
+
+async def test_a_user_who_floods_is_slowed_down(
+    site: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    headers = await _signed_in(site, sessionmaker)
+    assert (await site.post("/w/api/send", headers=headers, json={"text": "hi"})).status == 200
+    for _ in range(auth.ACTIONS_PER_USER - 1):
+        site.app[ACTIONS].act(BUYER, "127.0.0.1", guest=False)
+    refused = await site.post("/w/api/send", headers=headers, json={"text": "hi"})
+    assert refused.status == 429 and (await refused.json())["message"]
+    pressed = await site.post("/w/api/press", headers=headers, json={"id": 1, "data": "x"})
+    assert pressed.status == 429

@@ -1,0 +1,306 @@
+// Prize rigs: every prize is assembled from separately drawn parts and each part has its own motion (old ds/rigs/*).
+// draw(p, rig, tau, a, t): tau = seconds since the prize was "called" (99 = at rest), a = 0..1 life, t = running time.
+// The prize is drawn around (0,0) in a box of about 160 px.
+import type { Rig } from "../../design/catalog";
+import { rigScale } from "../../design/catalog";
+import { Container } from "pixi.js";
+import { bakeParts, Painter, type Part } from "../../ui/pixi/painter";
+import { rigsLook } from "../../design/parts/rigs";
+import { bell, clamp01, D2R, inCubic, outBack, outCubic, ring, TAU } from "../../fx/curves";
+const LK = rigsLook;
+
+const LIST = rigsLook.parts;
+type K = keyof typeof LIST;
+let P: Record<K, Part> | null = null;
+/** Bakes the parts once (needs the core bundle). */
+export function rigParts(): Record<K, Part> {
+  if (!P) P = bakeParts(LIST as unknown as Record<K, [import("../../design/art").ArtName, number]>);
+  return P;
+}
+
+type Fn = (c: Painter, tau: number, a: number, t: number) => void;
+
+function twinkles(c: Painter, a: number, t: number, pts: readonly (readonly number[])[]): void {
+  const p = P!;
+  if (a)
+    for (const [sx, sy, ph] of pts) {
+      const tw = Math.pow(Math.max(0, Math.sin(t * LK.if.k2 + ph)), LK.if.k1);
+      if (tw > LK.if.k3) {
+        c.glowOn(tw);
+        c.put(p.spark, sx, sy, t, LK.if.k4 * tw);
+        c.glowOff();
+      }
+    }
+}
+
+function clapper(c: Painter, tau: number, a: number, t: number, ph = 0): void {
+  const p = P!;
+  const HIT = LK.clapper.k1, x0 = -p.body.w / 2, by = 16, top = by - p.body.h / 2;
+  let ang = -LK.clapper.k2;
+  if (a && tau < 3)
+    ang = tau < LK.if.k16 ? -LK.if.k15 - LK.if.k14 * outCubic(tau / LK.if.k13) : tau < HIT ? -LK.if.k12 + LK.if.k11 * inCubic((tau - LK.if.k10) / (HIT - LK.if.k9)) : -LK.if.k8 + LK.if.k7 * ring(tau - HIT, LK.if.k6, LK.if.k5);
+  else if (a) ang += LK.if.k18 * Math.sin(t * LK.if.k17 + ph);
+  const hit = a && tau >= HIT ? ring(tau - HIT, LK.if.k20, LK.if.k19) : 0;
+  c.save();
+  c.translate(0, 4 * hit * a);
+  c.put(p.body, 0, by + p.body.h / 2, 0, 1 + LK.if.k22 * hit * a, 1 - LK.if.k21 * hit * a, 0.5, 1);
+  const pop = a && tau >= HIT ? Math.exp(-(tau - HIT) * LK.if.k24) * Math.abs(Math.cos((tau - HIT) * LK.if.k23)) : 0;
+  const idle = a ? LK.if.k26 * Math.sin(t * LK.if.k25 + ph) : 0;
+  c.put(p.play, 3, by + p.body.h * LK.if.k30, LK.if.k29 * ring(tau - HIT, 16, LK.if.k28) * a, 1 + idle + LK.if.k27 * pop * a);
+  if (pop > LK.if.k31) {
+    c.glowOn(pop * LK.if.k32 * a);
+    c.put(p.play, 3, by + p.body.h * LK.if.k34, 0, 1 + LK.if.k33 * pop);
+    c.glowOff();
+  }
+  c.put(p.stick, x0 + p.body.w * LK.if.k37, top - LK.if.k36, ang * D2R, 1, 1, LK.if.k35, 0.5);
+  c.restore();
+  if (a && tau >= HIT - LK.if.k39 && tau < HIT + LK.if.k38) {
+    const u = (tau - HIT + LK.if.k41) / LK.if.k40;
+    c.glowOn(bell(u));
+    c.put(p.spark, x0 + p.body.w * LK.if.k46, top - LK.if.k45 - LK.if.k44 * u, u * LK.if.k43, LK.if.k42 * bell(u));
+    c.glowOff();
+  } else if (a) {
+    const tw = Math.pow(Math.max(0, Math.sin(t * LK.if.k48 + ph * 3)), LK.if.k47);
+    if (tw > LK.if.k49) {
+      c.glowOn(tw);
+      c.put(p.spark, x0 + p.body.w * LK.if.k51, by + 4, t, LK.if.k50 * tw);
+      c.glowOff();
+    }
+  }
+}
+
+function tag(c: Painter, tau: number, a: number, t: number, big: boolean): void {
+  const p = P!;
+  const px = 4, py = -LK.tag.k2, live = a && tau < LK.tag.k1;
+  const sw = live ? (big ? LK.tag.k8 : 0.5) * Math.sin(tau * (big ? LK.tag.k7 : LK.tag.k6) + (big ? 0.5 : 0)) * Math.exp(-tau * (big ? LK.tag.k5 : LK.tag.k4)) * clamp01(tau * LK.tag.k3) : 0;
+  const ang = LK.tag.k11 * D2R + sw * a + (a ? LK.tag.k10 * Math.sin(t * LK.tag.k9 + (big ? 2 : 0)) : 0);
+  const hop = big && live ? LK.tag.k13 * bell(tau / LK.tag.k12) * a : 0;
+  c.save();
+  c.translate(0, -hop);
+  c.put(p.ringp, px + LK.tag.k15, py - 16, -sw * LK.tag.k14 * a);
+  c.save();
+  c.translate(px, py);
+  c.rotate(ang);
+  c.put(p.tag, 0, 0, 0, 1, 1, 0.5, LK.tag.k16);
+  const pop = live ? ring(tau - LK.tag.k21, LK.tag.k20, LK.tag.k19) * clamp01((tau - LK.tag.k18) * LK.tag.k17) : 0;
+  c.put(p.pct, 0, p.tag.h * LK.tag.k26, -LK.tag.k25 + LK.tag.k24 * pop * a, 1 + (big ? LK.tag.k23 : LK.tag.k22) * Math.abs(pop) * a);
+  if (a && Math.abs(pop) > LK.if.k52) {
+    c.glowOn(Math.abs(pop) * LK.if.k53 * a);
+    c.put(p.pct, 0, p.tag.h * LK.if.k57, -LK.if.k56 + LK.if.k55 * pop, 1 + LK.if.k54 * Math.abs(pop));
+    c.glowOff();
+  }
+  c.restore();
+  if (big && live && tau < LK.if.k58)
+    for (let n = 0; n < 3; n++) {
+      const u = clamp01((tau - n * LK.if.k60) / LK.if.k59), dir = n - 1;
+      if (u <= 0 || u >= 1) continue;
+      c.put(p.coin, px + dir * LK.if.k69 * u, py + LK.if.k68 - LK.if.k67 * u + LK.if.k66 * u * u, u * LK.if.k65 * (dir || 1), (0.5 + 0.5 * bell(u)) * Math.abs(Math.cos(u * LK.if.k64 + n)) * LK.if.k63 + LK.if.k62, LK.if.k61, 0.5, 0.5, 1 - inCubic(u));
+    }
+  c.restore();
+  if (a) {
+    const tw = Math.pow(Math.max(0, Math.sin(t * LK.if.k71 + (big ? 1 : 4))), LK.if.k70);
+    if (tw > LK.if.k72) {
+      c.glowOn(tw);
+      c.put(p.spark, px - LK.if.k75, py + LK.if.k74, t * LK.if.k73, 0.5 * tw);
+      c.glowOff();
+    }
+  }
+}
+
+function ticket(c: Painter, tau: number, a: number, t: number, three: boolean): void {
+  const p = P!;
+  const live = a && tau < LK.ticket.k3, snap = live ? ring(tau, LK.ticket.k2, 4) * clamp01(tau * 10) : 0, base = -LK.ticket.k1 * D2R;
+  if (three) {
+    const fan = LK.if.k81 + (live ? LK.if.k80 * Math.exp(-tau * LK.if.k79) * Math.abs(Math.sin(tau * LK.if.k78)) * a : 0) + (a ? LK.if.k77 * Math.sin(t * LK.if.k76) : 0);
+    for (const dir of [-1, 1]) c.put(p.ticket, dir * 10, -2, base + dir * LK.if.k85 * fan * D2R, LK.if.k84, LK.if.k83, 0.5, LK.if.k82);
+  }
+  c.save();
+  c.translate(0, three ? 10 : 2);
+  c.rotate(base + LK.if.k86 * snap * a);
+  c.scale(1 + LK.if.k87 * snap * a);
+  c.put(p.ticket, 0, 0);
+  const spin = (a ? t * LK.if.k90 : 0) + (live ? TAU * outBack(tau / LK.if.k89, LK.if.k88) * a : 0);
+  c.put(p.arrow, 0, -1, spin, 1 + LK.if.k91 * Math.abs(snap) * a);
+  if (live && tau < LK.if.k92) {
+    c.glowOn(bell(tau / LK.if.k94) * LK.if.k93 * a);
+    c.put(p.arrow, 0, -1, spin, LK.if.k95);
+    c.glowOff();
+  }
+  const sp = live ? outBack((tau - LK.if.k98) / LK.if.k97, 3) * Math.exp(-Math.max(0, tau - 0.5) * LK.if.k96) : 0;
+  const tw = a ? LK.if.k102 + LK.if.k101 * Math.sin(t * LK.if.k100) : LK.if.k99;
+  c.put(p.star, p.ticket.w * LK.if.k109, -p.ticket.h * LK.if.k108, (a ? LK.if.k107 * Math.sin(t * LK.if.k106) : 0) + sp * LK.if.k105, tw + LK.if.k104 * sp * a + (a ? 0 : LK.if.k103));
+  c.restore();
+}
+
+function stack(c: Painter, tau: number, a: number, t: number): void {
+  const lift = a && tau < 3 ? LK.stack.k1 * bell(tau / 0.5) * a : 0;
+  for (const [x, y, rot, sc, d, ph] of rigsLook.tables.stack.items) {
+    c.save();
+    c.translate(x * (1 + lift * LK.for.k4), y - lift * (sc < LK.for.k3 ? LK.for.k2 : LK.for.k1));
+    c.rotate((rot + (a ? LK.for.k6 * Math.sin(t * LK.for.k5 + ph) : 0)) * D2R);
+    c.scale(sc);
+    clapper(c, a ? (tau - d < 0 ? LK.for.k8 : tau - d) : LK.for.k7, a, t, ph);
+    c.restore();
+  }
+}
+
+function chest(c: Painter, tau: number, a: number, t: number): void {
+  const p = P!;
+  const live = a && tau < LK.chest.k4, land = live ? ring(tau, LK.chest.k3, LK.chest.k2) * clamp01(tau * LK.chest.k1) : 0;
+  const jump = live ? Math.abs(Math.sin(tau * LK.chest.k6)) * Math.exp(-tau * 2) * clamp01(tau * LK.chest.k5) : 0;
+  const k = a ? (t % LK.chest.k8) / LK.chest.k7 : 1;
+  const kn = a && k < LK.chest.k12 ? Math.sin((k / LK.chest.k11) * Math.PI * LK.chest.k10) * (1 - k / LK.chest.k9) : 0;
+  const gap = a ? Math.max(0, kn) * LK.chest.k13 + 4 * Math.abs(land) : 0;
+  const br = a ? Math.sin(t * LK.chest.k14) : 0;
+  const bot = 60, top = bot - p.box.h, sq = LK.chest.k16 * land * a + LK.chest.k15 * br;
+  c.save();
+  c.translate(LK.chest.k18 * kn, -LK.chest.k17 * jump * a);
+  c.rotate(LK.chest.k19 * kn);
+  c.put(p.box, 0, bot, 0, 1 + sq, 1 - sq, 0.5, 1);
+  if (gap > LK.if.k110) {
+    c.glowOn(Math.min(1, gap / 4));
+    c.put(p.spark, 0, top + LK.if.k113, 0, LK.if.k112, 0.5 + gap * LK.if.k111);
+    c.put(p.spark, 0, top + LK.if.k117, t * LK.if.k116, LK.if.k115 + gap * LK.if.k114);
+    c.glowOff();
+  }
+  const ly = top + LK.if.k120 - gap - 3 * sq * p.box.h * LK.if.k119, la = (-LK.if.k118 * Math.max(0, kn) - 2 * land * a) * D2R * 3;
+  c.put(p.lid, -p.lid.w * LK.if.k123, ly, la, 1 + sq * LK.if.k122, 1, LK.if.k121, 1);
+  const k2 = a ? ((t - LK.if.k126) % LK.if.k125) / LK.if.k124 : 1;
+  const ch = a && k2 > 0 && k2 < LK.if.k129 ? Math.abs(Math.sin((k2 / LK.if.k128) * Math.PI * 3)) * (1 - k2 / LK.if.k127) : 0;
+  const cj = live ? bell(tau / LK.if.k130) : 0;
+  c.put(p.crown, 1, top - LK.if.k138 - gap - LK.if.k137 * ch - LK.if.k136 * cj * a - (a ? LK.if.k135 * br : 0), (live ? TAU * outCubic(tau / LK.if.k134) : 0) * a + LK.if.k133 * kn, 1 + LK.if.k132 * cj * a, 1 + LK.if.k131 * cj * a, 0.5, 1);
+  const sw = a ? 0.5 * kn + LK.if.k140 * Math.sin(t * LK.if.k139) + 0.5 * land : 0;
+  c.save();
+  c.translate(0, top + LK.if.k141 - gap * 0.5);
+  c.rotate(sw);
+  c.put(p.lks, 0, 0, 0, 1, 1, 0.5, 0);
+  c.put(p.lkb, 0, LK.if.k142, 0, 1, 1, 0.5, 0);
+  c.put(p.lkh, 0, LK.if.k143, 0, 1, 1, 0.5, 0);
+  c.restore();
+  c.restore();
+  twinkles(c, a, t, rigsLook.tables.chest.twinkles);
+}
+
+function emptybox(c: Painter, tau: number, a: number, t: number): void {
+  const p = P!;
+  const live = a && tau < LK.emptybox.k4, hop = live ? ring(tau, 10, LK.emptybox.k3) * clamp01(tau * LK.emptybox.k2) : 0, by = LK.emptybox.k1;
+  const lift = live ? bell(tau / LK.emptybox.k5) : 0;
+  const lidY = by - p.ebox.h * LK.emptybox.k9 - LK.emptybox.k8 - LK.emptybox.k7 * lift * a - (a ? 3 * Math.sin(t * LK.emptybox.k6) : 0);
+  if (live && tau > LK.if.k145 && tau < LK.if.k144) {
+    const u = (tau - LK.if.k147) / LK.if.k146;
+    c.put(p.puff, -LK.if.k156 + 16 * u, by - p.ebox.h * LK.if.k155 - LK.if.k154 * outCubic(u), -LK.if.k153 * u, LK.if.k152 + LK.if.k151 * outCubic(u), LK.if.k150 + LK.if.k149 * outCubic(u), 0.5, 0.5, LK.if.k148 * (1 - inCubic(u)));
+  }
+  c.put(p.ebox, 0, by, 0, 1 + LK.if.k158 * hop * a, 1 - LK.if.k157 * hop * a, 0.5, 1);
+  if (a) {
+    const m = live ? clamp01((tau - LK.if.k162) / LK.if.k161) : 1, out = live ? outCubic(m * LK.if.k160) : 1, an = t * LK.if.k159;
+    const flap = LK.if.k165 + LK.if.k164 * Math.abs(Math.sin(t * LK.if.k163));
+    const mx = LK.if.k169 * Math.sin(an) * out, my = by - p.ebox.h * LK.if.k168 - LK.if.k167 * out + LK.if.k166 * Math.sin(an * 2) * out;
+    if (!live || tau > LK.if.k175) c.put(p.moth, mx, my, LK.if.k174 * Math.cos(an), flap * (LK.if.k173 + LK.if.k172 * out), LK.if.k171 + LK.if.k170 * out);
+  }
+  c.put(p.elid, LK.if.k180 * lift * a, lidY, -LK.if.k179 - 0.5 * lift * a + (a ? LK.if.k178 * Math.sin(t * LK.if.k177) : 0), 1, 1, 0.5, LK.if.k176);
+}
+
+function bigstar(c: Painter, x: number, y: number, tau: number, a: number, t: number, sc = 1, ph = 0): void {
+  const p = P!;
+  const live = a && tau < 4, j = live ? bell(tau / LK.bigstar.k5) : 0, k = live ? ring(tau - LK.bigstar.k4, LK.bigstar.k3, 4) * clamp01((tau - LK.bigstar.k2) * LK.bigstar.k1) : 0;
+  const rot = (a ? LK.bigstar.k8 * Math.sin(t * LK.bigstar.k7 + ph) : 0) + (live ? TAU * outCubic(tau / LK.bigstar.k6) * a : 0);
+  const s = sc * (1 + (a ? LK.bigstar.k12 * Math.sin(t * LK.bigstar.k11 + ph) : 0) + LK.bigstar.k10 * j * a + LK.bigstar.k9 * k * a);
+  c.put(p.bstar, x, y - LK.bigstar.k13 * j * a, rot, s);
+  if (a) {
+    c.glowOn(LK.if.k183 + LK.if.k182 * Math.sin(t * LK.if.k181 + ph) + 0.5 * j);
+    c.put(p.bstar, x, y - LK.if.k184 * j * a, rot, s);
+    c.glowOff();
+  }
+}
+function starticket(c: Painter, tau: number, a: number, t: number): void {
+  const p = P!;
+  const live = a && tau < LK.starticket.k2, snap = live ? ring(tau, LK.starticket.k1, 4) * clamp01(tau * 10) : 0;
+  c.save();
+  c.translate(0, 4);
+  c.rotate(-LK.starticket.k4 * D2R + LK.starticket.k3 * snap * a);
+  c.scale(1 + LK.starticket.k5 * snap * a);
+  c.put(p.sticket, 0, 0);
+  bigstar(c, 0, -2, tau, a, t, LK.bigstar.k14);
+  const sp = live ? outBack((tau - LK.bigstar.k17) / LK.bigstar.k16, 3) * Math.exp(-Math.max(0, tau - 0.5) * LK.bigstar.k15) : 0;
+  c.put(p.star, p.sticket.w * LK.bigstar.k27, -p.sticket.h * LK.bigstar.k26, (a ? LK.bigstar.k25 * Math.sin(t * LK.bigstar.k24) : 0) + sp * LK.bigstar.k23, LK.bigstar.k22 + (a ? LK.bigstar.k21 * Math.sin(t * LK.bigstar.k20) : LK.bigstar.k19) + LK.bigstar.k18 * sp * a);
+  c.restore();
+  twinkles(c, a, t, rigsLook.tables.starTicket.twinkles);
+}
+function star1(c: Painter, tau: number, a: number, t: number): void {
+  bigstar(c, 0, LK.bigstar.k29, tau, a, t, LK.bigstar.k28);
+  twinkles(c, a, t, rigsLook.tables.star.twinkles);
+}
+function star3(c: Painter, tau: number, a: number, t: number): void {
+  for (const [x, y, sc, d, ph] of rigsLook.tables.stars3.items) bigstar(c, x, y, a && tau - d >= 0 ? tau - d : LK.for.k9, a, t, sc, ph);
+  bigstar(c, 0, 16, tau, a, t, LK.bigstar.k30);
+  twinkles(c, a, t, rigsLook.tables.stars3.twinkles);
+}
+function heap(c: Painter, tau: number, a: number, t: number, jack: boolean): void {
+  const p = P!;
+  const live = a && tau < LK.heap.k3, jump = live ? Math.abs(Math.sin(tau * LK.heap.k2)) * Math.exp(-tau * 2) * clamp01(tau * LK.heap.k1) : 0;
+  const hp = jack ? p.sheap2 : p.sheap, by = LK.heap.k4;
+  if (a) {
+    c.glowOn(LK.if.k188 + LK.if.k187 * Math.sin(t * LK.if.k186) + LK.if.k185 * jump);
+    c.put(p.spark, 0, 0, t * 0.5, 2 + 0.5 * jump);
+    c.glowOff();
+  }
+  c.put(hp, 0, by - LK.if.k191 * jump * a, 0, 1 + LK.if.k190 * jump * a, 1 + LK.if.k189 * jump * a, 0.5, 1);
+  bigstar(c, 0, by - hp.h * LK.bigstar.k33, tau, a, t, jack ? LK.bigstar.k32 : LK.bigstar.k31);
+  if (jack) {
+    const cj = live ? bell(tau / LK.if.k192) : 0;
+    c.put(p.crown, LK.if.k199, by - hp.h * LK.if.k198 - LK.if.k197 * cj * a - (a ? 2 * Math.sin(t * LK.if.k196) : 0), LK.if.k195 + (live ? TAU * outCubic(tau / LK.if.k194) : 0) * a, 1 + LK.if.k193 * cj * a);
+  }
+  if (live && tau < LK.if.k200)
+    for (let n = 0; n < (jack ? LK.if.k201 : 4); n++) {
+      const u = clamp01((tau - n * LK.if.k204) / LK.if.k203), dir = (n - (jack ? 3 : LK.if.k202)) / 2;
+      if (u <= 0 || u >= 1) continue;
+      c.put(p.scoin, dir * 60 * u, by - LK.if.k211 - LK.if.k210 * u + LK.if.k209 * u * u, u * LK.if.k208 + n, LK.if.k207, LK.if.k206 * Math.abs(Math.cos(u * 10 + n)) + LK.if.k205, 0.5, 0.5, 1 - inCubic(u));
+    }
+  twinkles(c, a, t, rigsLook.tables.heap.twinkles);
+}
+
+const RIGS: Record<Rig, Fn> = {
+  clapper: (c, u, a, t) => clapper(c, u, a, t),
+  ticketFan: (c, u, a, t) => ticket(c, u, a, t, true),
+  tag: (c, u, a, t) => tag(c, u, a, t, false),
+  emptyBox: emptybox,
+  stack,
+  ticket: (c, u, a, t) => ticket(c, u, a, t, false),
+  tagBig: (c, u, a, t) => tag(c, u, a, t, true),
+  chest,
+  starTicket: starticket,
+  star: star1,
+  stars3: star3,
+  heap: (c, u, a, t) => heap(c, u, a, t, false),
+  jackpot: (c, u, a, t) => heap(c, u, a, t, true),
+};
+
+/** Draws one prize rig at the painter's current origin. */
+export function drawRig(c: Painter, rig: Rig, tau: number, a: number, t: number): void {
+  rigParts();
+  c.save();
+  if (rig === "chest") c.translate(0, -LK.if.k212);
+  if (rig === "emptyBox") c.translate(0, -LK.if.k213);
+  c.scale(rigScale[rig]);
+  RIGS[rig](c, tau, a, t);
+  c.restore();
+}
+
+/** The box a rig really covers at rest (its parts without their shadows), in the units it is drawn in. Measured once. */
+const boxes = new Map<Rig, { x: number; y: number; w: number; h: number }>();
+export function rigBox(rig: Rig): { x: number; y: number; w: number; h: number } {
+  let b = boxes.get(rig);
+  if (!b) {
+    const n = new Container(), g = new Container();
+    const p = new Painter(n, g);
+    p.box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    p.begin();
+    drawRig(p, rig, LK.rest, 1, 0);
+    const k = p.box;
+    b = { x: k.x0, y: k.y0, w: k.x1 - k.x0, h: k.y1 - k.y0 };
+    boxes.set(rig, b);
+    n.destroy({ children: true });
+    g.destroy({ children: true });
+  }
+  return b;
+}

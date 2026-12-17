@@ -2,18 +2,50 @@ from shop_bot.services.seed_buttons import b, back
 
 # The web version of the bot (webchat/): the one-time link is the slot's button, a new code
 # comes under the text (handlers/user/web.py). The start-up seed adds it to every database.
+VIDEO_KEY = "web_video"  # in place of a video the site cannot play (services/web_video.py)
 WEB_SCREENS: dict[str, dict] = {
+    VIDEO_KEY: {
+        "title": "Веб-версия: видео ждёт в Telegram",
+        "text": (
+            "🎬 Видео готово!\n\nСмотреть его можно в Telegram: нажми кнопку ниже, видео уже "
+            "ждёт тебя в боте.\n\nБот не открывается? Напиши менеджеру — он пришлёт видео лично."
+        ),
+        "rows": [
+            [b("Открыть", "slot:web_video_open")],
+            [b("✉️ Написать менеджеру", "url:https://t.me/lbwssupport")],
+        ],
+    },
     "web": {
         "title": "Веб-версия",
         "text": (
             "🌐 Веб-версия\n\nЭтот же бот в браузере — на телефоне и на компьютере. Покупки, "
             "архив и игры общие с Telegram.\n\nКод для входа пригодится, если Telegram не "
-            "открывается: сохраните его."
+            "открывается: сохрани его."
         ),
         "rows": [
             [b("Открыть", "slot:web_open")],
             [b("🔑 Код для входа", "sys:web_code")],
             [back("⬅️ Назад", "screen:main")],
         ],
+    },
+    # After a guest of the site opened the bot here: the site is opened again with the one-time
+    # link of the slot, the guest's old page only says where the account went.
+    "web_moved": {
+        "title": "Веб-версия: аккаунт с сайта перенесён",
+        "text": (
+            "✅ Аккаунт с сайта перенесён в Telegram: покупки, попытки и призы теперь здесь.\n\n"
+            "Чтобы продолжить в браузере, открой веб-версию кнопкой ниже — ссылка одноразовая."
+        ),
+        "rows": [[b("Открыть", "slot:web_open")]],
+    },
+    # A guest's link opened in an account that took two guests already (web_guests.MAX_GUESTS):
+    # the guest is not moved and stays on the site.
+    "web_not_moved": {
+        "title": "Веб-версия: аккаунт с сайта не перенесён",
+        "text": (
+            "Этот аккаунт с сайта нельзя перенести: в твой Telegram уже перенесены два аккаунта "
+            "с сайта.\n\nПродолжай здесь, в Telegram: покупки, игры и архив работают так же."
+        ),
+        "rows": [[b("🏠 В главное меню", "screen:main")]],
     },
 }

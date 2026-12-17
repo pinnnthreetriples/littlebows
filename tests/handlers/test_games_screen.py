@@ -12,6 +12,7 @@ from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 URL = "https://games.test"
+GAME = f"{URL}/next/"
 BUY = "🎟 Купить попытки"
 
 
@@ -26,8 +27,11 @@ def config() -> Settings:
     )
 
 
-async def _only_wheel(maker: async_sessionmaker, prize: bool = True, links: int = 3) -> None:
-    """Only the wheel is on, with one prize of one video (or none) and `links` videos."""
+async def _only_wheel(
+    maker: async_sessionmaker, prize: bool = True, links: int = 3, switch: bool = True
+) -> None:
+    """Only the wheel is on, with one prize of one video (or none) and `links` videos; `switch`: the
+    game is open to the players."""
     async with maker() as session:
         uow = Uow(session)
         await uow.videos.add_links([f"https://mega.nz/{n}" for n in range(links)])
@@ -40,6 +44,7 @@ async def _only_wheel(maker: async_sessionmaker, prize: bool = True, links: int 
             await uow.games.delete_prize(old.id)
         if prize:
             await uow.games.add_prize(tier.id, 1)
+        await uow.settings.set("new_games_enabled", "1" if switch else "0")
         await uow.commit()
 
 
@@ -58,12 +63,57 @@ async def test_games_screen_opens_the_mini_app_and_offers_tries(
     await _only_wheel(sessionmaker)
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
-    assert client.text().startswith("🎰 Испытай удачу")
+    assert client.text().startswith("🎡 Колесо удачи")
     assert "Игры скоро" not in client.text() and "Попыток на счёте" not in client.text()
-    assert _web_apps(client) == [("🎮 Играть", URL)]
+    assert _web_apps(client) == [("🎮 Играть", GAME)]
     assert client.buttons() == ["🎮 Играть", BUY, "Назад"]
     await client.press("Назад")
-    assert client.text().startswith("Выберите раздел")
+    assert client.text().startswith("Выбери раздел")
+
+
+@pytest.mark.parametrize("off", ["switch", "wheel"])
+async def test_closed_a_player_reads_that_the_game_opens_soon(
+    client: Chatter, sessionmaker: async_sessionmaker, off: str
+) -> None:
+    """Nobody lands on an empty page: «Играть» opens nothing and no tries are sold meanwhile."""
+    await _only_wheel(sessionmaker, switch=off != "switch")
+    if off == "wheel":  # another enabled game changes nothing: the Mini App is the wheel only
+        async with sessionmaker() as session:
+            uow = Uow(session)
+            for game in await uow.games.games():
+                game.enabled = game.kind != "wheel"
+            await uow.commit()
+    await client.say("/start")
+    await client.tap("🍀 Зона удачи")
+    assert client.text() == "🛠 Идут технические работы\n\nСкоро вернёмся. Твои попытки сохранятся."
+    assert client.buttons() == ["Назад"] and _web_apps(client) == []
+    await client.press_data("s:tries:0")  # a button of an older message
+    assert client.text().startswith("🛠 Идут технические работы")
+    await client.press("Назад")
+    assert client.text().startswith("Выбери раздел")
+
+
+async def test_without_an_address_the_owner_has_no_game_button(
+    admin: Chatter, config: Settings, sessionmaker: async_sessionmaker
+) -> None:
+    config.webapp_url = ""
+    await _only_wheel(sessionmaker)
+    await admin.say("/admin")
+    await admin.press("🍀 Зона удачи")
+    assert "🎮 Открыть игру (проверка)" not in admin.buttons()
+    assert _web_apps(admin) == []
+
+
+async def test_the_owner_opens_the_game_while_it_is_off(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _only_wheel(sessionmaker, switch=False)
+    await admin.say("/admin")
+    await admin.press("🍀 Зона удачи")
+    assert ("🎮 Открыть игру (проверка)", f"{URL}/next/?intro=1") in _web_apps(admin)
+    await admin.say("/start")
+    await admin.tap("🍀 Зона удачи")
+    assert _web_apps(admin) == [("🎮 Играть", GAME)]
 
 
 async def test_the_games_screen_shows_the_bought_tries(
@@ -116,16 +166,19 @@ async def test_buying_tries_in_the_bot_goes_through_the_common_payment_screen(
     await client.press(BUY)
     assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")
     assert client.buttons() == [
-        "🎟 ×1 · ⭐ 25 · $0.50",
-        "🎟 ×5 · ⭐ 125 · $2.50",
-        "🎟 ×10 · ⭐ 250 · $5",
+        "1 попытка — 25 ⭐ ($0.50)",
+        "5 попыток — 125 ⭐ ($2.50)",
+        "10 попыток — 250 ⭐ ($5)",
         "Назад",
     ]
-    await client.press("🎟 ×5")
-    assert client.text().startswith("Попытки в играх: 5\n⭐ 125 · 💲 $2.50\n\nВыберите способ")
+    await client.press("5 попыток")
+    assert client.text().startswith("Попытки в играх: 5\n⭐ 125 · 💲 $2.50\n\nВыбери способ")
     assert "💲 Оплатить CryptoBot" in client.buttons() and "🏷 Ввести промокод" in client.buttons()
-    await client.press("Назад")  # back from the payment screen to the games screen
-    assert client.text().startswith("🎰 Испытай удачу")
+    await client.press("Назад")  # back from the payment screen to the packs, as with videos
+    assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")
+    assert client.buttons()[0] == "1 попытка — 25 ⭐ ($0.50)"
+    await client.press("Назад")
+    assert client.text().startswith("🎡 Колесо удачи")
 
 
 async def test_a_stale_pack_button_is_refused(
@@ -134,7 +187,7 @@ async def test_a_stale_pack_button_is_refused(
     await _only_wheel(sessionmaker)
     await client.say("/start")
     await client.press_data("s:tries_buy:7")
-    assert "Выберите пакет" in client.alerts()[-1]
+    assert "Выбери пакет" in client.alerts()[-1]
 
 
 async def test_the_reminder_has_only_play_and_legacy_callbacks_still_work(

@@ -11,6 +11,7 @@ from alembic.config import Config
 from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.services import seed_data
 from tests.unit.test_migrations import _migrate
+from tests.unit.ty_history import before
 
 BEFORE, REVISION = "u4premium", "u5premiumscreens"
 COLUMNS = {"media_spoiler", "media_caption_above"}
@@ -84,11 +85,11 @@ async def test_it_adds_the_columns_and_the_screens_exactly_as_the_seed_has_them(
     for key in KEYS:
         spec = seed_data.SCREENS[key]
         buttons = tuple(
-            (b["text"], b["action"], b.get("style"), b.get("icon"))
+            (before(b["text"]), b["action"], b.get("style"), b.get("icon"))
             for row in spec["rows"]
             for b in row
         )
-        assert found[key] == (spec["title"], spec["text"], buttons)
+        assert found[key] == (spec["title"], before(spec["text"]), buttons)
 
 
 async def test_a_second_run_and_a_downgrade_with_data_leave_nothing_behind(tmp_path: Path) -> None:

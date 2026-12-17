@@ -33,7 +33,7 @@ PAYS = [
     PayInfo("video", 1, "cryptobot", 0, 250, None, False),
     PayInfo("video", 1, "promo", 0, 0, "FREE", False),
 ]
-PLAYS = [PlayInfo("Кости", True, 2, 0, "Джекпот"), PlayInfo("Колесо фортуны", False, 0, 1, None)]
+PLAYS = [PlayInfo("Кости", True, 2, 0, "Джекпот"), PlayInfo("Колесо удачи", False, 0, 1, None)]
 ITEMS = tuple(
     VideoItem(link_id or None, f"https://mega.nz/file/{n}#key", status, 3, "ошибка", AT)
     for n, (link_id, status) in enumerate(product((589, 0), [*STATES, None]), start=1)

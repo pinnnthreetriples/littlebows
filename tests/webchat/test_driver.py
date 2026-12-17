@@ -1,5 +1,7 @@
 from typing import Any
 
+from shop_bot.services.identity import GUEST_MIN
+from shop_bot.webchat.updates import person
 from tests.handlers.harness import ADMIN_ID
 from tests.webchat.conftest import WEB_USER, Web
 
@@ -48,7 +50,7 @@ async def test_an_admin_sees_the_shop_as_a_buyer_on_the_web(web: Web) -> None:
     ops = await web.driver.say(admin, "/admin")
     shown = [str(op["body"]) for op in _messages(ops)]
     assert len(shown) > 1  # the typed /admin and the bot's answer to a buyer
-    assert not any("Выберите раздел." in body for body in shown), shown
+    assert not any("Выбери раздел." in body for body in shown), shown
 
 
 async def test_a_failing_handler_ends_in_a_toast(web: Web, monkeypatch) -> None:
@@ -59,7 +61,30 @@ async def test_a_failing_handler_ends_in_a_toast(web: Web, monkeypatch) -> None:
     ops = await web.driver.say(web.user(), "привет")
     assert ops[-1] == {
         "op": "toast",
-        "text": "Что-то пошло не так, попробуйте ещё раз",
+        "text": "Что-то пошло не так, попробуй ещё раз",
         "alert": False,
     }
     assert await web.driver.say(web.user(), "   ") == []
+
+
+async def test_a_site_guest_is_called_anon_from_the_site(web: Web) -> None:
+    """A site guest has no name: texts call them «Анон с сайта», never «·»."""
+    guest = person(GUEST_MIN + 7, "", None, "ru")
+    assert guest.first_name == "Анон с сайта"
+    ops = await web.driver.say(guest, "/start")
+    message_id, data = _button(ops, "🇷🇺 Русский")
+    after = await web.driver.press(guest, message_id, data) or []
+    texts = [op["body"]["text"] for op in _messages(after)]
+    assert any(text.startswith("👋 Привет, Анон с сайта!") for text in texts), texts
+    assert not any("·" in text for text in texts), texts
+
+
+async def test_a_site_guest_reads_their_name_and_the_menu_note_in_their_language(web: Web) -> None:
+    guest = person(GUEST_MIN + 8, "", None, "en")
+    ops = await web.driver.say(guest, "/start")
+    message_id, data = _button(ops, "🇬🇧 English")
+    after = await web.driver.press(guest, message_id, data) or []
+    texts = [op["body"]["text"] for op in _messages(after)]
+    assert any(text.startswith("👋 Hi, Anon from the site!") for text in texts), texts
+    assert "⌨️ Menu — use the buttons below." in texts, texts
+    assert not any("Анон" in text or "Меню" in text for text in texts), texts

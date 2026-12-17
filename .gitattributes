@@ -1,0 +1,5 @@
+# The game's source and pictures (prototypes/minigames-next) live in git but are not deployed:
+# scripts/deploy.sh ships `git archive`, and the bot serves only the built game in
+# src/shop_bot/webapp/next/.
+prototypes/** export-ignore
+src/shop_bot/webapp/next/** -text

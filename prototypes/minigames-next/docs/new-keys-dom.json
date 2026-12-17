@@ -1,0 +1,31 @@
+{
+  "sheet.close": { "ru": "Закрыть", "en": "Close", "de": "Schließen", "ar": "إغلاق" },
+  "pay.get": { "ru": "Вы получите", "en": "You get", "de": "Du bekommst", "ar": "ستحصل على" },
+  "pay.price": { "ru": "Цена", "en": "Price", "de": "Preis", "ar": "السعر" },
+  "pay.balance": { "ru": "На счёте", "en": "Balance", "de": "Guthaben", "ar": "رصيدك" },
+  "pay.short": { "ru": "Не хватает {n} ★", "en": "{n} ★ short", "de": "Es fehlen {n} ★", "ar": "ينقصك {n} ★" },
+  "profile.wallet": { "ru": "твой кошелёк", "en": "your wallet", "de": "dein Konto", "ar": "محفظتك" },
+  "hist.emptyTitle": { "ru": "Пока пусто", "en": "Nothing yet", "de": "Noch leer", "ar": "لا شيء بعد" },
+  "shop.choose": { "ru": "Выбери пакет попыток", "en": "Pick a pack of tries", "de": "Wähle ein Versuchspaket", "ar": "اختر حزمة محاولات" },
+  "shop.packAria": { "ru": "{pack}, {stars} звёзд", "en": "{pack}, {stars} stars", "de": "{pack}, {stars} Sterne", "ar": "{pack}، {stars} نجمة" },
+  "topup.note": {
+    "ru": "Звёзды придут на счёт сразу после оплаты в Telegram.",
+    "en": "Stars arrive in your account right after you pay in Telegram.",
+    "de": "Die Sterne landen direkt nach der Zahlung in Telegram auf deinem Konto.",
+    "ar": "تصل النجوم إلى حسابك مباشرة بعد الدفع في تيليجرام."
+  },
+  "topup.chosen": { "ru": "Выбрано", "en": "Selected", "de": "Ausgewählt", "ar": "المحدد" },
+  "topup.packAria": {
+    "ru": "{n, plural, one {# звезда} few {# звезды} many {# звёзд} other {# звезды}} на счёт",
+    "en": "{n, plural, one {# star} other {# stars}} for your account",
+    "de": "{n, plural, one {# Stern} other {# Sterne}} aufs Konto",
+    "ar": "{n} نجمة لحسابك"
+  },
+  "almost.short": { "ru": "Не хватает {n} ★", "en": "Missing {n} ★", "de": "Es fehlen {n} ★", "ar": "ينقصك {n} ★" },
+  "almost.left": { "ru": "Осталось чуть-чуть", "en": "Just a little more", "de": "Nur noch ein kleines Stück", "ar": "بقي القليل فقط" },
+  "almost.of": { "ru": "{have} из {need} ★", "en": "{have} of {need} ★", "de": "{have} von {need} ★", "ar": "{have} من {need} ★" },
+  "almost.need": { "ru": "Нужно", "en": "Needed", "de": "Benötigt", "ar": "المطلوب" },
+  "offer.cta": { "ru": "КУПИТЬ ВИДЕО", "en": "BUY A VIDEO", "de": "VIDEO KAUFEN", "ar": "اشترِ فيديو" },
+  "offer.soon": { "ru": "Здесь откроется бот с покупкой видео", "en": "The bot opens here to buy a video", "de": "Hier öffnet sich der Bot zum Videokauf", "ar": "سيُفتح البوت هنا لشراء الفيديو" },
+  "offer.left": { "ru": "Осталось {time}", "en": "{time} left", "de": "Noch {time}", "ar": "متبقي {time}" }
+}

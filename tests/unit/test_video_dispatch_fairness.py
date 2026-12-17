@@ -1,4 +1,6 @@
 import asyncio
+from datetime import datetime, timedelta
+from itertools import pairwise
 
 import pytest
 from aiogram.exceptions import TelegramRetryAfter
@@ -7,6 +9,8 @@ from sqlalchemy import select
 
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
+from shop_bot.repos import video_delivery as video_delivery_repo
+from shop_bot.repos import video_rate as rate
 from shop_bot.repos.uow import Uow
 from shop_bot.services import video_dispatch
 from shop_bot.services.lifetime import utc_now
@@ -151,7 +155,19 @@ async def test_cancellation_closes_workers_and_keeps_durable_claims(filedb):
         await asyncio.gather(task, return_exceptions=True)
 
 
-async def test_live_scheduler_preserves_global_and_buyer_budgets(filedb):
+async def test_live_scheduler_preserves_global_and_buyer_budgets(filedb, monkeypatch):
+    # The budgets are kept when a send is claimed (repos/video_rate.reserve), so that is where it
+    # is timed: the HTTP request follows a claim after a delay that a loaded CI machine stretches
+    # unevenly, and timing it there made this test fail now and then by a few milliseconds.
+    granted: list[tuple[int, datetime]] = []
+
+    async def timed(session, user_id, now):
+        ready = await rate.reserve(session, user_id, now)
+        if ready == now:
+            granted.append((user_id, now))
+        return ready
+
+    monkeypatch.setattr(video_delivery_repo, "reserve", timed)
     buyers = [1, 1, 1, *range(2, 25)]
     await prepare(filedb, buyers)
     transport = ControlledTelegram(expected=len(buyers))
@@ -160,14 +176,16 @@ async def test_live_scheduler_preserves_global_and_buyer_budgets(filedb):
         await asyncio.wait_for(transport.reached.wait(), PATIENCE)
     finally:
         await close(stop, task, transport)
-    times = [when for _, when in transport.requests]
-    assert times[-1] - times[0] >= (len(times) - 1) * 0.05
-    assert all(times[index + 20] - when >= 0.99 for index, when in enumerate(times[:-20]))
-    same_buyer = [when for buyer, when in transport.requests if buyer == 1]
-    assert len(same_buyer) == 3
+    assert sorted(buyer for buyer, _ in transport.requests) == sorted(buyers)
+    assert sorted(buyer for buyer, _ in granted) == sorted(buyers)
+    times = [when for _, when in granted]
+    assert all(later - earlier >= timedelta(seconds=0.05) for earlier, later in pairwise(times))
     assert all(
-        later - earlier >= 0.98 for earlier, later in zip(same_buyer, same_buyer[1:], strict=False)
+        times[index + 20] - when >= timedelta(seconds=1) for index, when in enumerate(times[:-20])
     )
+    same_buyer = [when for buyer, when in granted if buyer == 1]
+    assert len(same_buyer) == 3
+    assert all(later - earlier >= timedelta(seconds=1) for earlier, later in pairwise(same_buyer))
 
 
 async def test_retry_wait_and_failure_do_not_stop_other_sessions(filedb):

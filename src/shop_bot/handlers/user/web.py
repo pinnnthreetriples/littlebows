@@ -6,6 +6,7 @@ from aiogram.filters import Command
 from aiogram.types import Message, MessageEntity
 
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
+from shop_bot.handlers.ui import send
 from shop_bot.services.entities import utf16_len
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
@@ -14,16 +15,18 @@ from shop_bot.services.screens import compose
 from shop_bot.services.web_access import login_link, new_code
 
 SCREEN = "web"
+MOVED = "web_moved"  # after a guest of the site moved into this account (start.py)
+NOT_MOVED = "web_not_moved"  # a guest refused: the account took web_guests.MAX_GUESTS already
 OPEN = mark("🌐 Открыть веб-версию")
 CODE = mark(
-    "🔑 Код для входа: {code}\n\nСохраните его. Прежний код больше не действует, а этот "
+    "🔑 Код для входа: {code}\n\nСохрани его. Прежний код больше не действует, а этот "
     "открывает веб-версию на любом устройстве."
 )
 NOT_SET_UP = mark("Этот раздел пока не настроен.")
 
 
 async def _screen(
-    ctx: Ctx, tail: str = "", entities: list[MessageEntity] | None = None
+    ctx: Ctx, tail: str = "", entities: list[MessageEntity] | None = None, key: str = SCREEN
 ) -> Rendered:
     await ctx.state.set_state(None)
     if not ctx.config.webapp_url:
@@ -33,7 +36,7 @@ async def _screen(
     button = BtnSpec(t(OPEN), url=link, style="success")
     return await compose(
         ctx.uow,
-        SCREEN,
+        key,
         slots={"web_open": [[button]]},
         tail=tail,
         tail_entities=entities,
@@ -54,6 +57,14 @@ async def code_view(ctx: Ctx) -> Rendered:
     start = text.find(code)
     mono = [MessageEntity(type="code", offset=utf16_len(text[:start]), length=len(code))]
     return await _screen(ctx, text, mono)
+
+
+async def send_sign_in(ctx: Ctx) -> None:
+    """After a guest of the site moved into this account (start.py): the site is opened again with
+    this one-time link, which only the account's owner sees. A message of its own under the menu:
+    the menu stays the chat's screen."""
+    if ctx.config.webapp_url:
+        await send(ctx.bot, ctx.user_id, await _screen(ctx, key=MOVED))
 
 
 async def on_web(message: Message, **data: object) -> None:

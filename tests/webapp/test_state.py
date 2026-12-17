@@ -35,7 +35,6 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
         "recent_wins",
         "admin",
         "lang",
-        "ui",
         "offer",
     }
     assert body["admin"] is False and body["lang"] == "ru" and body["offer"] is None

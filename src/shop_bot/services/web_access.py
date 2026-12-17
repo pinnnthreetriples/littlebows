@@ -3,24 +3,27 @@
 A Telegram user gets in two ways:
 
 - a one-time link from the bot (`login_link`): it works once and for a few minutes;
-- a code `XXXX-XXXX-XXXX` (`new_code`), kept by the user for a day when Telegram does not open.
-  Only its hash is stored; a new code replaces the old one.
+- a code `XXXX-XXXX-XXXX` (`new_code`), kept by the user for a day when Telegram does not open:
+  it works for CODE_SECONDS after it was given. Only its hash is stored; a new code replaces the
+  old one.
 
 Either gives a session (`session_for`): a signed token the page keeps and sends with every
 request. It carries the account's `version`, so «Выйти на всех устройствах» (`log_out_all`)
-ends every session at once."""
+ends every session at once, and the code with them."""
 
 import hashlib
 import hmac
 import secrets
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from shop_bot.repos.uow import Uow
 
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L: a code is read aloud and retyped
 GROUPS, GROUP = 3, 4
 LINK_SECONDS = 600
+CODE_SECONDS = 24 * 3600
 SESSION_SECONDS = 90 * 24 * 3600
 LINK, SESSION = "wl", "ws"
 PATH = "/w/"
@@ -57,21 +60,33 @@ async def new_code(uow: Uow, user_id: int) -> str:
     """A new code for the account; the previous one stops working. Shown once, never stored."""
     access = await uow.web_chat.ensure(user_id)
     code = _fresh_code()
-    access.code_hash = code_hash(code)
+    access.code_hash, access.code_at = code_hash(code), _now()
     return code
 
 
-async def user_of_code(uow: Uow, code: str) -> int | None:
+def _now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+async def user_of_code(uow: Uow, code: str, now: datetime | None = None) -> int | None:
+    """The account of a code given less than CODE_SECONDS ago. A code without its time (given
+    before codes had one) no longer works: the bot gives a new one."""
     plain = normalize(code)
     if len(plain) != GROUPS * GROUP:
         return None
     access = await uow.web_chat.by_code(code_hash(plain))
-    return access.user_id if access is not None else None
+    if access is None or access.code_at is None:
+        return None
+    if (now or _now()) - access.code_at > timedelta(seconds=CODE_SECONDS):
+        return None
+    return access.user_id
 
 
 async def log_out_all(uow: Uow, user_id: int) -> None:
+    """Ends every session, the games' too (webapp/middleware.py), and the code."""
     access = await uow.web_chat.ensure(user_id)
     access.version += 1
+    access.code_hash = access.code_at = None
 
 
 def _key(bot_token: str) -> bytes:

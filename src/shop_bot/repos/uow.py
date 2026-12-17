@@ -3,6 +3,8 @@ from collections.abc import Callable
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.admins import AdminRepo
+from shop_bot.repos.chests import ChestRepo
+from shop_bot.repos.deck import DeckRepo
 from shop_bot.repos.discord_users import DiscordUserRepo
 from shop_bot.repos.discounts import DiscountRepo
 from shop_bot.repos.drawn import DrawnFileRepo
@@ -23,6 +25,7 @@ from shop_bot.repos.samples import SampleRepo
 from shop_bot.repos.scenarios import ScenarioRepo
 from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
+from shop_bot.repos.site_funnel import SiteFunnelRepo
 from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
 from shop_bot.repos.stats_daily import DailyRepo
@@ -34,6 +37,7 @@ from shop_bot.repos.video_delivery import VideoDeliveryRepo
 from shop_bot.repos.video_starter import VideoStarterRepo
 from shop_bot.repos.videos import VideoRepo
 from shop_bot.repos.visits import VisitsRepo
+from shop_bot.repos.wallet import WalletRepo
 from shop_bot.repos.web_chat import WebChatRepo
 
 
@@ -61,6 +65,9 @@ class Uow:
         self.repeat = RepeatRepo(session)
         self.games = GameRepo(session)
         self.game_limits = GameLimitsRepo(session)
+        self.deck = DeckRepo(session)
+        self.chests = ChestRepo(session)
+        self.wallet = WalletRepo(session)
         self.game_streak = GameStreakRepo(session)
         self.scenarios = ScenarioRepo(session)
         self.samples = SampleRepo(session)
@@ -73,6 +80,7 @@ class Uow:
         self.visits = VisitsRepo(session)
         self.drawn = DrawnFileRepo(session)
         self.web_chat = WebChatRepo(session)
+        self.site = SiteFunnelRepo(session)
         self._after_commit: list[Callable[[], None]] = []
 
     def after_commit(self, action: Callable[[], None]) -> None:

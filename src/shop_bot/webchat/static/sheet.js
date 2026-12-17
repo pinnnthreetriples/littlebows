@@ -2,6 +2,7 @@
 
 import { call } from "./api.js";
 import { t } from "./i18n.js";
+import { hide, show } from "./motion.js";
 
 const $ = (id) => document.getElementById(id);
 const THEME = "lb.web.theme";
@@ -25,7 +26,7 @@ function applyTheme(name) {
 }
 
 function close() {
-  $("ov-sheet").classList.add("hidden");
+  hide($("ov-sheet"));
 }
 
 export function openSheet() {
@@ -37,7 +38,7 @@ export function openSheet() {
   for (const id of ["btn-code", "sign-out"]) $(id).classList.toggle("hidden", hooks.guest());
   $("btn-tg").href = hooks.telegram() || "https://t.me/";
   applyTheme(theme());
-  $("ov-sheet").classList.remove("hidden");
+  show($("ov-sheet"));
 }
 
 async function newCode() {
