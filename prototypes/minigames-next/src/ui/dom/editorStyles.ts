@@ -5,10 +5,10 @@ import { editorLook } from "../../design/parts/editor";
 const C = editorLook.css;
 const css = `
 .ed-screen{outline:0;background:none}
-.ed-rib{flex:1;block-size:${editorLook.head.box.h * editorLook.head.scale}px;margin-block:calc(var(--sp-3) * -1) calc(var(--sp-2) * -1)}
-.ed-vh{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(${C.hideClip});white-space:nowrap}
 .ed-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}
 .ed-tabs .dm-btn{inline-size:100%}
+/* two buttons in a row of a narrow phone: the longest word stays whole */
+.ed-tabs .dm-btn,.ed-pair .dm-btn{padding-inline:var(--sp-2);font-size:var(--fs-caption)}
 .ed-sec{display:grid;gap:var(--sp-3)}
 .ed-sec[hidden]{display:none}
 .ed-in{animation:ed-in var(--t-long1) var(--e-out)}
@@ -47,6 +47,8 @@ input.ed-in{flex:1;min-inline-size:0;inline-size:100%;border:0;border-radius:0;b
   font:var(--fw-balance) var(--fs-balance)/var(--lh-balance) var(--ff-display);appearance:textfield;-moz-appearance:textfield}
 input.ed-in::-webkit-inner-spin-button,input.ed-in::-webkit-outer-spin-button{appearance:none;margin:0}
 input.ed-in::placeholder{color:var(--c-violet2);opacity:${C.hintAlpha}}
+.ed-tx{flex:1;min-inline-size:0;inline-size:100%;min-block-size:var(--tap);box-sizing:border-box;border:0;background:transparent;color:var(--c-white);outline:0;resize:none;
+  padding:var(--sp-2) var(--sp-3);font:var(--fw-body) var(--fs-body)/var(--lh-body) var(--ff-text)}
 input.ed-in:read-only{opacity:${C.busyOpacity}}
 .ed-fe{margin:0;font:var(--fw-small) var(--fs-small)/var(--lh-small) var(--ff-text);color:var(--c-red1)}
 .ed-fe[hidden]{display:none}
@@ -57,6 +59,22 @@ input.ed-in:read-only{opacity:${C.busyOpacity}}
   font:var(--fw-label) var(--fs-small)/var(--lh-small) var(--ff-display);overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent;
   transition:background var(--t-medium2) var(--e-out),color var(--t-medium2) var(--e-out)}
 .ed-so[aria-checked=true]{background:linear-gradient(var(--c-gold4),var(--c-gold9) ${C.segOnMid}%,var(--c-gold10));color:var(--c-orange9)}
+.ed-seg.ed-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ed-seg.ed-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ed-block{gap:var(--sp-3)}
+.ed-block[hidden]{display:none}
+.ed-busy.ed-block,.ed-wait{opacity:${C.busyOpacity};pointer-events:none}
+.ed-sums{gap:var(--sp-1);padding:${C.cardPad}}
+.ed-sums b{color:var(--c-gold5)}
+.ed-warn{color:var(--c-red1)}
+.ed-warn[hidden]{display:none}
+.ed-steps{display:grid;gap:var(--sp-3)}
+.ed-step{display:grid;gap:var(--sp-1)}
+.ed-grow{flex:1}
+.ed-way{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-1) var(--sp-2);color:var(--c-white)}
+.ed-way bdi+bdi::before{content:"→";margin-inline-end:var(--sp-2);color:var(--c-gold5)}
+[dir=rtl] .ed-way bdi+bdi::before{content:"←"}
+.ed-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(${C.flowMin}px,1fr));gap:var(--sp-2)}
 .ed-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-2)}
 .ed-chip{display:inline-flex;align-items:center;gap:var(--sp-1);padding-inline:var(--sp-3) var(--sp-1);border-radius:var(--r-pill);min-block-size:var(--tap);
   background:rgb(var(--rgb-ink5) / ${C.fieldFillAlpha});box-shadow:inset 0 0 0 ${C.fieldRing}px rgb(var(--rgb-gold5) / ${C.fieldRingAlpha});

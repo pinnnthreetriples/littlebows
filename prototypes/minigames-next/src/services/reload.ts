@@ -6,8 +6,6 @@ const BOT = import.meta.env.MODE === "bot";
 const KEY = "lbReloadAt";
 /** at most one automatic reload in this many ms (a page that keeps failing shows the "down" screen instead) */
 export const RELOAD_GAP_MS = 30_000;
-/** how long "game unavailable" stays on the screen before the old Mini App opens */
-export const OFF_REDIRECT_MS = 1800;
 
 /** Where a reload goes: /next/ in the bot, this very page elsewhere (the demo and the stand have no /next/ route). */
 export const reloadUrl = (): string => (BOT ? "/next/" + location.search + location.hash : location.href);
@@ -41,9 +39,11 @@ export function reloadOnce(): boolean {
   return true;
 }
 
-/** The old Mini App (the bot's main page): the dice and minesweeper live there, and it is where a switched-off game goes. */
-export function toOldApp(replace = false): void {
-  const url = "/" + location.search + location.hash;
-  if (replace) location.replace(url);
-  else location.href = url;
+/** From a page of its own (`?p=…`: services/samples.ts) into the game: the same address without the page's own query. */
+export function toGame(): void {
+  const q = new URLSearchParams(location.search);
+  q.delete("p");
+  q.delete("edit");
+  const search = q.toString();
+  location.replace((BOT ? "/next/" : location.pathname) + (search ? `?${search}` : "") + location.hash);
 }

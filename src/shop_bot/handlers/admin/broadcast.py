@@ -228,8 +228,8 @@ async def _launch(ctx: Ctx, draft: dict[str, Any]) -> None:
         (user_id, message_for(lang, draft["message_id"], variants)) for user_id, lang in people
     ]
     telegram = [t for t in targets if not is_discord(t[0])]
-    # The labels of ready buttons come in each person's language; «Играть» opens the new game
-    # when it is on (new_game.games_url).
+    # The labels of ready buttons come in each person's language; «Играть» opens the game while
+    # it is open to the players (new_game.games_url).
     games = await new_game.games_url(ctx.uow, ctx.config.webapp_url)
     by_language = link_buttons.per_language(draft.get("buttons", []), games)
     langs = dict(people)

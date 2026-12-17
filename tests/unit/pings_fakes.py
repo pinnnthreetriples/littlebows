@@ -52,6 +52,7 @@ def config() -> Settings:
 
 async def newbie(uow: Uow, user_id: int = NEWBIE, created: datetime = T0, **fields: Any) -> None:
     await uow.settings.set(NEWBIE_PINGS_SINCE, SINCE.isoformat())
+    await uow.settings.set("new_games_enabled", "1")  # the game is open to the players
     uow.add(User(id=user_id, first_name="Аня", lang="ru", created_at=created, **fields))
     await uow.commit()
 

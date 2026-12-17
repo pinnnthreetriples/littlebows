@@ -1,4 +1,4 @@
-"""The new games Mini App at /next/: the entry page, the build's own page and files, the caching,
+"""The games Mini App at /next/: the entry page, the build's own page and files, the caching,
 and that the committed build is the bot's one (no demo)."""
 
 import re
@@ -11,16 +11,36 @@ PAGE = f"/next/v/{next_game.VERSION}/index.html"
 LINKED = re.compile(r'(?:src|href)="\./(assets/[^"]+)"')
 
 
-async def test_the_entry_moves_to_the_versioned_page_keeping_telegrams_data(
+async def test_the_entry_moves_to_the_versioned_page_keeping_the_query_and_the_hash(
     web: TestClient,
 ) -> None:
-    for path in ("/next", "/next/"):
+    """Also from the address of the Mini App before this one: old buttons, bookmarks, links."""
+    for path in ("/next", "/next/", "/", "/index.html", "/?p=samples&edit=3"):
         response = await web.get(path)
         html = await response.text()
         assert response.status == 200
         assert f'location.replace("{PAGE}" + location.search + location.hash)' in html
         assert "sha256-" in response.headers["Content-Security-Policy"]
         assert response.headers["Cache-Control"] == "no-cache"
+        assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert response.headers["Referrer-Policy"] == "no-referrer"
+
+
+async def test_the_files_of_the_mini_app_before_are_gone(web: TestClient) -> None:
+    for path in ("/js/app.js", "/v/000000000000/js/app.js", "/owner/x/editor.js", "/nope.txt"):
+        assert (await web.get(path)).status == 404, path
+
+
+def test_a_buttons_address_for_the_site_is_the_games_one() -> None:
+    base = "https://games.test"
+    for url, page in (
+        (base, "/next/"),
+        (f"{base}/", "/next/"),
+        (f"{base}/index.html#x=1", "/next/"),
+        (f"{base}?p=samples&edit=2", "/next/?p=samples&edit=2"),
+        (f"{base}/next/?p=samples#old", "/next/?p=samples"),
+    ):
+        assert next_game.page_url(base, url) == base + page
 
 
 async def test_the_page_and_every_file_it_links_are_served_and_kept(web: TestClient) -> None:

@@ -1,4 +1,4 @@
-"""The page a Discord «Играть» link opens: it trades the one-time link for a session."""
+"""The page a Discord «Играть» link opens: it trades the one-time link for a session of the game."""
 
 from aiohttp import web
 
@@ -25,7 +25,7 @@ async def discord_login(request: web.Request) -> web.StreamResponse:
     if not app[USED_LINKS].take(claims):
         return _refusal()
     session = login.issue(token, login.SESSION, claims.user_id, login.SESSION_SECONDS)
-    raise web.HTTPFound(f"/#{login.SESSION_FRAGMENT}={session}")
+    raise web.HTTPFound(f"/next/#{login.SESSION_FRAGMENT}={session}")
 
 
 def add_routes(app: web.Application) -> None:

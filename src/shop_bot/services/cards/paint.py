@@ -1,6 +1,6 @@
-"""The Mini App's look in Pillow: its tokens (webapp/static/css/tokens.css) and the few effects
-the cards are made of — the violet glow of the page, the still starfield, glass panels, lit
-game-card backgrounds with their dot grid. Sizes are the Mini App's CSS pixels times `S`."""
+"""The cards' look in Pillow: the colours (those of the Mini App before the game) and the few
+effects the cards are made of — the violet glow of the page, the still starfield, glass panels, lit
+game-card backgrounds with their dot grid. Sizes are a phone's CSS pixels times `S`."""
 
 from functools import cache
 from pathlib import Path

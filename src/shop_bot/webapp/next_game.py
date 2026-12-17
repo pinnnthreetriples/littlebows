@@ -1,11 +1,12 @@
-"""The new games Mini App (PixiJS) at /next/: the build of prototypes/minigames-next.
+"""The games Mini App (PixiJS) at /next/: the build of prototypes/minigames-next.
 
 The server has no Node, so the build is committed in webapp/next/ (`npm run build:bot` there,
 then copy dist-bot/; CI checks the copy is the build of the source). That build has no demo: it
-always talks to /api/ with Telegram's initData.
+always talks to /api/ with Telegram's initData or the session of a login link.
 
-/next/ is a small page that moves to /next/v/<version>/index.html, keeping the query and Telegram's
-#tgWebAppData. Every file under /next/v/<version>/ is kept for a year: a deploy that changes any of
+/next/ is a small page that moves to /next/v/<version>/index.html, keeping the query and the #…
+(Telegram's data, a login link's session). So do / and /index.html, where the Mini App before this one
+lived: old buttons, bookmarks and links lead here. Every file under /next/v/<version>/ is kept for a year: a deploy that changes any of
 them changes the version, so no browser or Cloudflare cache hands out an old one.
 
 A page opened before a deploy still loads its scenes' files later from its own version: such a file
@@ -77,9 +78,17 @@ async def old_asset(request: web.Request) -> web.Response:
 
 
 def add_routes(app: web.Application) -> None:
-    """Before static_files: its last route takes every other address."""
-    app.router.add_get("/next", entry)
-    app.router.add_get("/next/", entry)
+    for path in ("/", "/index.html", "/next", "/next/"):
+        app.router.add_get(path, entry)
     app.router.add_get(f"{HOME}index.html", page)
     app.router.add_get(f"{HOME}assets/{{name:.+}}", asset)
     app.router.add_get("/next/v/{version}/assets/{name:.+}", old_asset)
+
+
+def page_url(base: str, url: str) -> str:
+    """The game's address for a Mini App button's `url` on our site `base`: an old button's root
+    address becomes /next/, the query is kept and the #… is dropped."""
+    path, mark, query = url.split("#", 1)[0][len(base) :].partition("?")
+    if path in ("", "/", "/index.html"):
+        path = "/next/"
+    return f"{base}{path}{mark}{query}"

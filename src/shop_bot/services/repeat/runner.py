@@ -178,7 +178,7 @@ async def _send_all(
 ) -> pacing.Report:
     report = pacing.Report()
     last = await uow.repeat.last_messages(broadcast.id) if broadcast.delete_previous else {}
-    # «Играть» opens the new game in Telegram when it is on (new_game.games_url)
+    # «Играть» opens the game in Telegram while it is open to the players (new_game.games_url)
     keyboard = link_buttons.per_language(message.buttons, await new_game.games_url(uow, webapp_url))
     for start in range(0, len(people), CHUNK):
         sent: dict[int, int] = {}

@@ -1,60 +1,79 @@
-"""The owner's editor code is not a public file: only an admin gets it, from a signed address."""
+"""The owner's editor code is not a public file: only an admin gets it, with a signed key."""
 
+import re
 import time
 
-import pytest
+from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient
 
-from shop_bot.webapp import owner_js, static_files
+from shop_bot.webapp import next_game, owner_js
 from tests.handlers.harness import TEST_TOKEN
 from tests.webapp.conftest import ADMIN, PLAYER, auth
 
-LIMIT_WORDS = ("week_video_cap", "day_bonus_cap", "week_video_budget", "paid_weight", "лимит")
+# what only the owner's code may name: the hidden limits, the weights of bought tries, the scenarios
+SECRETS = ("week_video_cap", "day_bonus_cap", "week_video_budget", "paid_weight", "scenarios")
+HOME = f"/next/v/{next_game.VERSION}/"
+IMPORTS = re.compile(r"""\bfrom\s*["']([^"']+)["']""")
 
 
-async def _no_secret(answer) -> None:
+def _name() -> str:
+    (path,) = owner_js.FILES.glob("*.js")  # one file: a second could not carry the key
+    return path.name
+
+
+async def _no_secret(answer: ClientResponse) -> None:
     body = await answer.text()
-    assert not any(word in body for word in LIMIT_WORDS), body[:200]
+    assert not any(word in body for word in SECRETS), body[:200]
 
 
-@pytest.mark.parametrize("name", ["editor.js", "sheet.js", "samples-edit.js", "mock.js"])
-async def test_the_owner_files_are_not_public(web: TestClient, name: str) -> None:
-    for url in (f"/js/{name}", f"/{static_files.PREFIX}js/{name}", f"/js/games/../{name}"):
+def test_no_public_file_of_the_game_names_the_owners_settings() -> None:
+    for path in (next_game.NEXT / "assets").rglob("*"):
+        if path.suffix in (".js", ".json", ".css"):
+            text = path.read_text(encoding="utf-8")
+            assert not [word for word in SECRETS if word in text], path.name
+
+
+async def test_the_owners_file_is_not_public(web: TestClient) -> None:
+    name = _name()
+    for url in (f"{HOME}owner/{name}", f"{HOME}assets/..%2Fowner%2F{name}", f"{HOME}{name}"):
         answer = await web.get(url)
         assert answer.status == 404, url
+        assert "immutable" not in answer.headers["Cache-Control"], url
         await _no_secret(answer)
-    assert (await web.get("/js/app.js")).status == 200  # the public files still are
 
 
-async def test_a_player_gets_no_editor_address(web: TestClient) -> None:
+async def test_a_player_gets_no_key(web: TestClient) -> None:
     answer = await web.get("/api/admin/module", headers=auth(PLAYER))
     assert answer.status == 403
     assert (await web.get("/api/admin/module")).status == 401
 
 
-async def test_an_admin_imports_the_editor_from_a_signed_address(web: TestClient) -> None:
-    answer = await web.get("/api/admin/module", headers=auth(ADMIN))
-    url = (await answer.json())["url"]
-    assert url.startswith("/owner/") and url.endswith("/editor.js")
-    editor = await web.get(url)
-    assert editor.status == 200 and "no-store" in editor.headers["Cache-Control"]
+async def test_an_admin_imports_the_editor_with_the_signed_key(web: TestClient) -> None:
+    key = (await (await web.get("/api/admin/module", headers=auth(ADMIN))).json())["key"]
+    editor = await web.get(f"{HOME}owner/{_name()}", params={"k": key})
+    assert editor.status == 200 and editor.headers["Cache-Control"] == "no-store"
+    assert "javascript" in editor.headers["Content-Type"]
     code = await editor.text()
-    assert "week_video_cap" in code and "export async function mount" in code
-    assert f"from '/{static_files.PREFIX}js/api.js'" in code  # the page's own api client
-    assert "from './sheet.js'" in code  # the owner's sheet, from the same signed address
-    sheet = await web.get(url.replace("/editor.js", "/sheet.js"))
-    assert sheet.status == 200 and "paid_weight" in await sheet.text()
-    samples = await web.get(url.replace("/editor.js", "/samples-edit.js"))
-    assert samples.status == 200 and "export function open" in await samples.text()
-    assert (await web.get(url.replace("/editor.js", "/mock.js"))).status == 404
+    assert all(word in code for word in SECRETS)
+    # it runs inside the page: what it imports are the page's own public files
+    shared = IMPORTS.findall(code)
+    assert shared and all(name.startswith("../assets/") for name in shared), shared
+    for name in shared:
+        assert (await web.get(HOME + name.removeprefix("../"))).status == 200, name
+    # a page of an earlier deploy asks under its own version; a file it does not have is a 404
+    old = "/next/v/000000000000/owner/"
+    assert (await web.get(old + _name(), params={"k": key})).status == 200
+    for missing in (f"{old}owner-gone.js", f"{HOME}owner/..%2Findex.html"):
+        answer = await web.get(missing, params={"k": key})
+        assert answer.status == 404 and answer.headers["Cache-Control"] == "no-store", missing
 
 
-async def test_a_forged_expired_or_player_address_gets_nothing(web: TestClient) -> None:
+async def test_a_forged_expired_or_player_key_gets_nothing(web: TestClient) -> None:
     signed = owner_js.sign(TEST_TOKEN, ADMIN)
     forged = signed[:-1] + ("0" if signed[-1] != "0" else "1")
     expired = owner_js.sign(TEST_TOKEN, ADMIN, now=time.time() - 2 * owner_js.TTL)
     player = owner_js.sign(TEST_TOKEN, PLAYER)  # signed, but the user is not an admin
-    for bad in (forged, expired, player, "x", f"{ADMIN}.1.2"):
-        answer = await web.get(f"/owner/{bad}/editor.js")
+    for bad in (forged, expired, player, "x", f"{ADMIN}.1.2", ""):
+        answer = await web.get(f"{HOME}owner/{_name()}", params={"k": bad})
         assert answer.status == 404, bad
         await _no_secret(answer)

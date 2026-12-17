@@ -1,5 +1,5 @@
-"""The owner's switch for the new game: off, a player gets 404 from its endpoints and the old game
-plays as before; an admin passes; on, everyone passes."""
+"""The owner's switch for the new game: off, a player gets 404 from its endpoints
+(the bot says «Идут технические работы»); an admin passes; on, everyone passes."""
 
 import pytest
 from aiohttp.test_utils import TestClient

@@ -1,6 +1,6 @@
-"""Every «Играть» a player gets from the bot in Telegram opens the new game while the owner's switch
-is on and the wheel is on, the old one otherwise: the welcome, the reminder and its switches in
-the chat (the games screen: test_games_screen.py)."""
+"""Every «Играть» a player gets from the bot in Telegram opens the game while the owner's switch is on
+and the wheel is on; otherwise there is none: the welcome, the reminder and its switches in the chat
+(the games screen: test_games_screen.py)."""
 
 import pytest
 from aiogram import Bot
@@ -27,6 +27,8 @@ async def _games(maker: async_sessionmaker, switch: bool, wheel: bool) -> None:
 
 
 def _web_apps(client: Chatter) -> list[tuple[str, str]]:
+    if client.last is None or client.last.reply_markup is None:  # no button at all
+        return []
     return [
         (b.text, b.web_app.url)
         for row in client.markup().inline_keyboard
@@ -43,7 +45,8 @@ async def test_the_welcome(
     client.auto_lang = None  # the welcome comes right after the language picked by hand
     await client.say("/start")
     await client.press("🇷🇺 Русский")
-    assert _web_apps(client) == [("🎁 Крутить бесплатно", expected)]
+    assert _web_apps(client) == ([("🎁 Крутить бесплатно", expected)] if expected else [])
+    assert client.buttons() == (["🎁 Крутить бесплатно"] if expected else []) + ["В меню"]
 
 
 @STATES
@@ -53,7 +56,7 @@ async def test_the_reminder_switch_in_the_chat(
     await _games(sessionmaker, switch, wheel)
     await client.say("/start")
     await client.press_data("s:luck_remind_off:0")  # a button of an old reminder
-    assert _web_apps(client) == [("🎮 Играть", expected)]
+    assert _web_apps(client) == ([("🎮 Играть", expected)] if expected else [])
 
 
 @STATES
@@ -78,7 +81,9 @@ async def test_the_reminder(
         )
         await uow.settings.set("luck_reminder_hour", "0")  # due at any time of the real day
         await session.commit()
-        assert await send_reminders(uow, bot, config) == 1
+        assert await send_reminders(uow, bot, config) == (1 if expected else 0)
+    if not expected:
+        return
     sent = [c for c in client.session.calls if isinstance(c, SendMessage)][-1]
     client.last = client.session._message_for(sent)
     assert client.text() == "🍀 Бесплатная попытка снова доступна"

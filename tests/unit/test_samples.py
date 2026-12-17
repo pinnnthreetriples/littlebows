@@ -42,8 +42,8 @@ async def test_telegram_refusing_a_big_file_is_too_big(tmp_path: Path) -> None:
 
 
 def test_the_page_address_keeps_the_mini_apps_own_query() -> None:
-    assert page_url("https://games.test") == "https://games.test?p=samples"
-    assert page_url("https://g.test/?a=1", edit=5) == "https://g.test/?a=1&p=samples&edit=5"
+    assert page_url("https://games.test") == "https://games.test/next/?p=samples"
+    assert page_url("https://g.test/", edit=5) == "https://g.test/next/?p=samples&edit=5"
 
 
 async def test_changed_texts_are_translated_and_shown_in_the_players_language(

@@ -115,7 +115,7 @@ export function openSheet(o: SheetOptions): SheetHandle {
       e.stopPropagation();
       close();
     } else if (e.key === "Tab") {
-      const f = [...sheet.querySelectorAll<HTMLElement>("button:not([disabled]),[tabindex='0'],a[href],input")].filter((n) => n.offsetParent !== null);
+      const f = [...sheet.querySelectorAll<HTMLElement>("button:not([disabled]),[tabindex='0'],a[href],input,textarea,video")].filter((n) => n.offsetParent !== null);
       if (!f.length) return;
       const first = f[0], last = f[f.length - 1];
       if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet)) (e.preventDefault(), last.focus());

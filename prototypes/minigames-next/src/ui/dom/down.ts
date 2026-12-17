@@ -1,11 +1,12 @@
 // The "down" screen: the game cannot go on, and says why. "No connection": the game does not start without the server's
 // numbers (it never shows guessed ones); the screen waits for a tap on RETRY, and tries by itself every 5 s and when the
-// phone comes back online. Other reasons do not retry by themselves: nothing to win now, the game switched off (the
-// old Mini App opens instead), the sign-in too old (the game is opened from the bot again), or the start failed.
+// phone comes back online. Other reasons do not retry by themselves: nothing to win now (the owner can open the editor
+// from there: an empty or a switched off wheel is put right in it), the game switched off (maintenance), the sign-in too
+// old (the game is opened from the bot again), or the start failed.
 import { shellLook } from "../../design/parts/shell";
 import { ready as tgReady } from "../../core/telegram";
 import { ApiError, failKind as downKind, type FailKind } from "../../services/api";
-import { OFF_REDIRECT_MS, reloadNow, reloadOnce, toOldApp } from "../../services/reload";
+import { reloadNow, reloadOnce } from "../../services/reload";
 import { type Key } from "../../services/i18n";
 import { button, ui } from "./sheet";
 import { el, tk } from "./parts";
@@ -16,13 +17,13 @@ export type DownKind = FailKind;
 const TEXT: Record<DownKind, [Key, Key | null]> = {
   net: ["net.down", "net.check"],
   empty: ["down.empty", "down.emptyText"],
-  off: ["down.off", null],
+  off: ["down.off", "down.offText"],
   auth: ["down.auth", null],
   boot: ["down.boot", "net.check"],
   said: ["down.boot", null],
 };
 
-interface Screen { root: HTMLElement; h: HTMLElement; p: HTMLElement; c: HTMLElement; b: HTMLButtonElement; onRetry: () => void }
+interface Screen { root: HTMLElement; h: HTMLElement; p: HTMLElement; c: HTMLElement; b: HTMLButtonElement; ed: HTMLButtonElement; onRetry: () => void }
 let screen: Screen | null = null;
 const LOOK = "display:grid;place-content:center;gap:16px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,var(--c-violet9),var(--c-violet14) 70%)";
 const TITLE = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);color:var(--c-gold5)";
@@ -52,6 +53,10 @@ export const bootDone = (at?: { x: number; y: number; w: number }): void => boot
 /** what a fatal screen shows now: a later failure does not turn "switched off" into anything else */
 let fatalKind: DownKind | null = null;
 
+/** The owner's way out of an empty wheel: whether this player has the editor, and what opens it (main.ts). */
+let door: { may(): Promise<boolean>; open(): Promise<void> } | null = null;
+export const setEditorDoor = (d: typeof door): void => void (door = d);
+
 function build(): Screen {
   if (screen) return screen;
   bootScreen()?.hide();
@@ -65,9 +70,15 @@ function build(): Screen {
   const b = button(tk("net.retry"), "gold");
   const c = el("p");
   c.style.cssText = CODE;
-  root.append(h, p, b, c);
+  const ed = button(tk("down.editor"), "violet");
+  ed.style.display = "none";
+  ed.addEventListener("click", async () => {
+    root.style.display = "none"; // the editor is drawn on the canvas under this screen; after it the page starts over
+    await door?.open();
+  });
+  root.append(h, p, b, ed, c);
   ui().appendChild(root);
-  const s: Screen = { root, h, p, c, b, onRetry: () => {} };
+  const s: Screen = { root, h, p, c, b, ed, onRetry: () => {} };
   b.addEventListener("click", () => s.onRetry());
   screen = s;
   // the page may still be behind Telegram's loader (it gives way only once the game is up)
@@ -84,17 +95,17 @@ function show(s: Screen, kind: DownKind, e?: unknown): void {
   s.c.hidden = !s.c.textContent;
   // retrying does not help a game switched off or a sign-in that is too old
   s.b.style.display = kind === "off" || kind === "auth" ? "none" : "";
+  s.ed.style.display = "none";
+  if (kind === "empty") void door?.may().then((yes) => yes && (s.ed.style.display = ""));
 }
 
-/** The game cannot go on: the screen stays until the page is left. "boot": RETRY starts the page over; "off": the old
- * Mini App opens by itself after a moment. */
+/** The game cannot go on: the screen stays until the page is left. "boot": RETRY starts the page over. */
 export function fatal(kind: DownKind, e?: unknown): void {
   if (fatalKind === "off" || fatalKind === "auth") return;
   fatalKind = kind;
   const s = build();
   show(s, kind, e);
   s.onRetry = () => reloadNow();
-  if (kind === "off") setTimeout(() => toOldApp(true), OFF_REDIRECT_MS);
 }
 
 /** A piece of the page did not arrive (a lazy chunk, a bundle of pictures): the page starts over through /next/, once

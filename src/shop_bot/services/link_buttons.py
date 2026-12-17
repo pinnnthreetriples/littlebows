@@ -36,7 +36,14 @@ class Preset:
 PRESETS: dict[str, Preset] = {
     p.key: p
     for p in (
-        Preset("play", PLAY, "открывает игры", web_app=True, style="success"),
+        Preset(
+            "play",
+            PLAY,
+            "открывает игру",
+            SysCb(name="games").pack(),  # while the game is closed
+            web_app=True,
+            style="success",
+        ),
         Preset(
             "videos",
             "🎬 Купить видео",
@@ -81,7 +88,7 @@ def _say(label: str, lang: str | None) -> str:
 
 def _spec(preset: Preset, webapp_url: str, lang: str | None, preview: bool) -> BtnSpec:
     text = _say(preset.label, lang)
-    if preset.web_app:
+    if preset.web_app and webapp_url:
         return BtnSpec(text, web_app=webapp_url, style=preset.style)
     # A preview goes to the admin, who must not be taken away from the draft: its button is idle.
     return BtnSpec(text, callback=None if preview else preset.callback, style=preset.style)
@@ -90,11 +97,13 @@ def _spec(preset: Preset, webapp_url: str, lang: str | None, preview: bool) -> B
 def rows(
     buttons: list[Stored], webapp_url: str, lang: str | None = None, preview: bool = False
 ) -> Rows:
-    """The keyboard rows for stored buttons, one button to a row, labels in `lang`."""
+    """The keyboard rows for stored buttons, one button to a row, labels in `lang`. `webapp_url`
+    is what «Играть» opens; "" (the game is closed: new_game.games_url) and a press shows the
+    bot's games screen."""
     found: Rows = []
     for button in buttons:
         preset = PRESETS.get(button.get("preset", ""))
-        if preset is not None and (webapp_url or not preset.web_app):
+        if preset is not None:
             found.append([_spec(preset, webapp_url, lang, preview)])
         elif "url" in button:
             found.append([BtnSpec(text=button["text"], url=button["url"])])

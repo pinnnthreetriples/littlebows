@@ -37,8 +37,8 @@ async def _session(web: TestClient, user_id: int = DISCORD_ID) -> str:
     resp = await web.get(_link_path(user_id), allow_redirects=False)
     assert resp.status == 302
     location = resp.headers["Location"]
-    assert location.startswith("/#dc=")
-    return location.removeprefix("/#dc=")
+    assert location.startswith("/next/#dc=")
+    return location.removeprefix("/next/#dc=")
 
 
 def _auth(session: str) -> dict[str, str]:
