@@ -16,6 +16,7 @@ async function toDeck(page: Page, q = "high"): Promise<void> {
   // the chest falls, opens by itself when nobody taps, and deals; the deck takes the finger once the buttons are up
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*\d+$/.test(t.text)), null, { timeout: 30_000 });
   await buttonsUp(page);
+  await cardUp(page);
   await page.waitForTimeout(1500);
 }
 /** the deck takes the finger once its buttons are in (on a busy machine later than a fixed wait) */
@@ -80,6 +81,7 @@ test("a fast flick decides, a tap on a side button decides, the next card can be
   await page.waitForTimeout(400);
   expect(await counter(page)).toBe("3 / 5");
   await page.waitForTimeout(1500);
+  await cardUp(page); // a tap while the last card still flies is not taken (deck.ts tapSide)
   await page.mouse.click(99, 771);
   await page.waitForTimeout(1800);
   expect(await counter(page)).toBe("4 / 5");
