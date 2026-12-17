@@ -67,7 +67,8 @@ jobs:
       - run: uv run ty check --error-on-warning
       - run: uv run deptry .
 
-  # Every test runs, on two machines: `rest` is all of tests/ but tests/unit, so a new folder is never left out.
+  # Every test runs, on three machines. Each part is «all but» something, so a new file or
+  # folder is never left out (at worst it runs twice).
   python:
     needs: changes
     if: needs.changes.outputs.bot != 'false'
@@ -77,8 +78,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: unit
-            tests: tests/unit
+          - part: unit-1
+            tests: tests/unit --ignore-glob=*unit?test_[m-z]*
+          - part: unit-2
+            tests: tests/unit --ignore-glob=*unit?test_[a-l]* --ignore=tests/unit/discord_ui
           - part: rest
             tests: tests --ignore=tests/unit
     steps:
@@ -112,8 +115,8 @@ jobs:
         with:
           pattern: coverage-*
           merge-multiple: true
-      # both halves or nothing: the floor is for the whole suite
-      - run: test -f .coverage.unit && test -f .coverage.rest
+      # all the parts or nothing: the floor is for the whole suite
+      - run: test -f .coverage.unit-1 && test -f .coverage.unit-2 && test -f .coverage.rest
       - run: uv run coverage combine
       # Coverage only goes up: raise the floor when it grows, never lower it.
       - run: uv run coverage report --fail-under=79
