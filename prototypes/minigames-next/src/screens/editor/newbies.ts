@@ -32,7 +32,9 @@ export function buildNewbies(first: Scenario[]): { el: HTMLElement; dirty(): boo
   const addBox = el("div", "ed-add");
   const add = button(tk("editor.scAdd"), "gold", false);
   addBox.append(add);
-  root.append(el("h2", "dm-h ed-hd", tk("editor.scTitle")), el("p", "dm-note", tk("editor.scNote")), list, addBox);
+  const about = el("section", "dm-card ed-sums");
+  about.append(el("p", "dm-note", tk("editor.scNote")));
+  root.append(el("h2", "dm-h ed-hd", tk("editor.scTitle")), about, list, addBox);
 
   let all = first;
   /** the changes not saved yet, by the scenario's id: they stay when another one is saved */

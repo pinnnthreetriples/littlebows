@@ -4,6 +4,7 @@ import { samplesLook } from "../../design/parts/samples";
 
 const T = samplesLook.tile;
 const css = `
+.sm-hint{justify-self:center;padding:var(--sp-1) var(--sp-4);border-radius:var(--r-pill);background:rgb(var(--rgb-ink6) / ${samplesLook.tagAlpha});color:var(--c-white)}
 .sm-list{display:grid;gap:var(--sp-3)}
 .sm-item{display:grid;gap:var(--sp-2)}
 .sm-tile{appearance:none;border:0;padding:0;cursor:pointer;position:relative;overflow:hidden;inline-size:100%;aspect-ratio:${T.aspect};border-radius:var(--r-xl);color:var(--c-white);

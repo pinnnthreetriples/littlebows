@@ -69,11 +69,11 @@ export function buildWheel(first: Pool): { el: HTMLElement } {
   const count = el("p", "dm-note ed-count");
   const list = el("div", "ed-list");
   const addBox = el("div", "ed-add");
-  const sums = el("div", "ed-sums");
+  const sums = el("section", "dm-card ed-sums");
   const note = el("p", "dm-err");
   note.setAttribute("role", "alert");
   note.hidden = true;
-  root.append(head, count, sums, list, addBox, note);
+  root.append(head, sums, count, list, addBox, note);
   const rows = new Map<number, Row>();
   const gone = ask({ title: tk("editor.askPrizeTitle"), no: tk("editor.cancel"), yes: tk("editor.remove") });
   let pool = first;

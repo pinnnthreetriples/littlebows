@@ -92,7 +92,7 @@ export function samplesScene(): Scene {
   const back = el("button", "dm-back");
   const rib = el("div", "dm-rib");
   const addBox = el("div");
-  const hint = el("p", "dm-note");
+  const hint = el("p", "dm-note sm-hint");
   const list = el("ul", "dm-list sm-list");
   let tools: SampleTools | null = null;
 

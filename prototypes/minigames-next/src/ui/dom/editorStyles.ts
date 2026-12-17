@@ -7,6 +7,8 @@ const css = `
 .ed-screen{outline:0;background:none}
 .ed-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}
 .ed-tabs .dm-btn{inline-size:100%}
+/* two buttons in a row of a narrow phone: the longest word stays whole */
+.ed-tabs .dm-btn,.ed-pair .dm-btn{padding-inline:var(--sp-2);font-size:var(--fs-caption)}
 .ed-sec{display:grid;gap:var(--sp-3)}
 .ed-sec[hidden]{display:none}
 .ed-in{animation:ed-in var(--t-long1) var(--e-out)}
@@ -62,7 +64,7 @@ input.ed-in:read-only{opacity:${C.busyOpacity}}
 .ed-block{gap:var(--sp-3)}
 .ed-block[hidden]{display:none}
 .ed-busy.ed-block,.ed-wait{opacity:${C.busyOpacity};pointer-events:none}
-.ed-sums{display:grid;gap:var(--sp-1)}
+.ed-sums{gap:var(--sp-1);padding:${C.cardPad}}
 .ed-sums b{color:var(--c-gold5)}
 .ed-warn{color:var(--c-red1)}
 .ed-warn[hidden]{display:none}
