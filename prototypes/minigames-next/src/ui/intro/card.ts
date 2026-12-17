@@ -53,17 +53,24 @@ export class Card extends Container {
 
   /** Puts the card beside `spot` on a `W` × `H` screen between `top` and `bottom`, with `m` of margin at the sides. */
   place(spot: Rect, W: number, top: number, bottom: number, m: number): void {
-    this.build(Math.min(C.maxW, W - m * 2));
+    // a card shrunk under its size above or below the window grows as wide as the screen lets it, so its words take fewer lines
+    let side: Side = "below", s = 1;
+    for (let bw = Math.min(C.maxW, W - m * 2), pass = 0; pass < 2; pass++) {
+      this.build(bw);
+      const { cw, ch } = this;
+      const room: Record<Side, number> = {
+        below: (bottom - (spot.y + spot.h) - C.away) / ch,
+        above: (spot.y - C.away - top) / ch,
+        right: Math.min((W - m - (spot.x + spot.w) - C.away) / cw, (bottom - top) / ch),
+        left: Math.min((spot.x - C.away - m) / cw, (bottom - top) / ch),
+      };
+      side = "below";
+      for (const k of ["above", "right", "left"] as const) if (room[k] > room[side]) side = k;
+      s = Math.max(C.minScale, Math.min(1, room[side], (W - m * 2) / cw));
+      if (s >= 1 || side === "left" || side === "right") break;
+      bw = Math.max(bw, (W - m * 2) / s);
+    }
     const { cw, ch } = this;
-    const room: Record<Side, number> = {
-      below: (bottom - (spot.y + spot.h) - C.away) / ch,
-      above: (spot.y - C.away - top) / ch,
-      right: Math.min((W - m - (spot.x + spot.w) - C.away) / cw, (bottom - top) / ch),
-      left: Math.min((spot.x - C.away - m) / cw, (bottom - top) / ch),
-    };
-    let side: Side = "below";
-    for (const s of ["above", "right", "left"] as const) if (room[s] > room[side]) side = s;
-    const s = Math.max(C.minScale, Math.min(1, room[side]));
     const w = cw * s, h = ch * s;
     const cx = spot.x + spot.w / 2, cy = spot.y + spot.h / 2;
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(Math.max(lo, hi), v));

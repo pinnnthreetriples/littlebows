@@ -38,7 +38,7 @@ function row(c: number) {
 export function trioLayout(W: number, H: number): TrioLayout {
   const btn = buttons(W, H), cx = W / 2;
   const blockTop = btn.top;
-  const hintH = B.tip.h + B.tail.h;
+  const hintH = B.tip.h + B.tip.below;
   const rk = Math.max(L.ribbon.minK, Math.min(L.ribbon.k, (W - L.side) / L.ribbon.w));
   const rh = L.ribbon.h * rk, unit = row(1);
   const cWide = (W - 2 * L.side) / unit.rowW;

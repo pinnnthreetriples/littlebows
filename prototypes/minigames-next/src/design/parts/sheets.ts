@@ -28,9 +28,9 @@ export const sheetsLook = {
      *  less this (on 320 × 480 the ribbon's word was cut off at the top) */
     hang: 92,
   },
-  /** the percent tag (uiLook.tag) on a pay button's lower edge: how far its middle is under the button's lower edge, the room it takes under the button, the least the picture block of the
-   *  discount sheet shrinks to on a short screen */
-  tag: { dy: 4, hang: 27, offMin: 0.6 },
+  /** the least the picture block of the discount sheet shrinks to on a short screen; `corner`: the percent on the corner of
+   *  its button (sheets/parts.ts PriceTag): height, padding, lean (degrees), its breath, the glint on its right end */
+  tag: { offMin: 0.6, corner: { h: 32, pad: 13, turn: -6, pulse: { base: 1, amp: 0.06, period: time.loop2 }, glint: { size: 18, in: 6, lag: -0.7 } } },
   motion: {
     /** the panel starts this far below its place (share of its height) */
     hideK: 1.05,
@@ -142,7 +142,7 @@ export const sheetsLook = {
     /** the glints sit on the tag and swing with it (owner 2026-12-14: a glint in the empty air looked stray): x from the
      *  tag's middle and y from its top, as shares of its width and height */
     glints: [{ size: 22, x: -0.36, y: 0.16, lag: 0 }, { size: 18, x: 0.38, y: 0.5, lag: -1.1 }, { size: 16, x: -0.28, y: 0.88, lag: -1.9 }],
-    cap: { h: 46, pad: 6, gap: 8, watch: { size: 36, btn: 14.4, btnY: -20.4, btnHop: 1.5, hand: 4.8, handY: 2.4, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12, flameAnchor: 0.9 }, time: { minW: 122 }, flame: 26, flicker: { lo: 0.92, hi: 1.06, turn: 3, period: time.long3 } },
+    cap: { h: 46, pad: 6, gap: 8, watch: { size: 36, btn: 14.4, btnY: -20.4, hand: 4.8, handY: 2.4, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 }, time: { minW: 122 } },
     cta: { ...cta.wide, top: -2, bottom: -6 },
   },
 

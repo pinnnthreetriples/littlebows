@@ -8,7 +8,7 @@ import { typeSet } from "../../design/type-set";
 import { ease, rgba } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
-import { capsule, jelly, Sheen } from "../../ui/pixi/frames";
+import { capsule, jelly, Sheen, Stripes } from "../../ui/pixi/frames";
 import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
 import { smooth } from "../../ui/pixi/smooth";
@@ -84,12 +84,12 @@ export interface SmallButton extends Container {
   /** the label (sticker) */
   word: Sticker;
 }
-/** The body of a button, one shape in the game (owner 2026-12-16): a glass pill (green, gold, or violet for `cap`) in the
- *  thin gold rim of the big button; the rim's outer edge is the box (w, h). Origin: its top-left. */
-export function pill(w: number, h: number, kind: "jelly" | "gold" | "cap"): Container {
+/** The body of a button, one shape in the game (owner 2026-12-16): a glass pill (green, gold, pink, or violet for `cap`) in
+ *  the thin gold rim of the big button; the rim's outer edge is the box (w, h). Origin: its top-left. */
+export function pill(w: number, h: number, kind: "jelly" | "gold" | "pink" | "cap"): Container {
   const R = uiLook.lampButton.rimSmall, gh = h * R.glass, e = (h - gh) / 2, rh = h * R.art, o2 = (rh - h) / 2;
   const L = uiLook.lampButton, gw = w - 2 * e;
-  const glass = new Sprite(kind === "cap" ? smooth(violetGlass(), gw, gh, { end: L.glassEnd }) : smooth(kind === "gold" ? "gl_gold" : "bt_glass", gw, gh));
+  const glass = new Sprite(kind === "cap" ? smooth(violetGlass(), gw, gh, { end: L.glassEnd }) : smooth(kind === "gold" ? "gl_gold" : kind === "pink" ? "gl_pink" : "bt_glass", gw, gh));
   glass.position.set(e, e);
   const rim = new Sprite(smooth("bt_rim", w + 2 * o2, rh));
   rim.position.set(-o2, -o2);
@@ -136,35 +136,60 @@ export function tickSmall(b: SmallButton, now: number): void {
   (b as unknown as { sheen?: Sheen }).sheen?.tick(now);
 }
 
-/** The tag on a pay button's lower edge: a dark capsule with the percent in gold. */
+/** The percent on a button's corner (owner 2026-12-17: «−50 на кнопке сделай интереснее красивее»): the small button's
+ *  pink glass in its gold rim, the number in gold, leaning a little; it breathes, a light band passes over it and a glint
+ *  twinkles on its end (`tick`). Origin: its middle. */
 export class PriceTag extends Container {
-  readonly h: number = uiLook.tag.h;
+  readonly h: number;
+  readonly w: number;
+  private body = new Container();
+  private sheen: Sheen;
+  private glint: Live;
   constructor(value: string) {
     super({ label: "priceTag" });
-    const num = new Sticker({ text: value, role: "numS" }), w = uiLook.tag.pad * 2 + num.textWidth;
-    const frame = capsule(w, this.h);
-    frame.position.set(-w / 2, -this.h / 2);
-    this.addChild(frame, num);
+    const T = K.tag.corner;
+    this.h = T.h;
+    const num = new Sticker({ text: value, role: "numS" });
+    this.w = T.pad * 2 + num.textWidth;
+    const frame = pill(this.w, this.h, "pink");
+    this.sheen = new Sheen(this.w, this.h, K.small.sheen.period, K.small.sheen.delay, K.small.sheen.alpha);
+    frame.addChild(this.sheen);
+    frame.position.set(-this.w / 2, -this.h / 2);
+    this.glint = glintMark(T.glint.size, T.glint.lag);
+    this.glint.position.set(this.w / 2 - T.glint.in, -this.h / 2 + T.glint.in);
+    this.body.addChild(frame, num, this.glint);
+    this.body.rotation = T.turn * D2R;
+    this.addChild(this.body);
+  }
+  tick(t: number): void {
+    const P = K.tag.corner.pulse;
+    this.body.scale.set(P.base + P.amp * (0.5 - 0.5 * Math.cos((t / P.period) * Math.PI * 2)));
+    this.sheen.tick(t);
+    this.glint.tick(t);
   }
 }
 
-/** A lamp button with a tag on its lower edge: the word is the verb, the percent is the tag, so the word keeps its full
- *  size. */
+/** A lamp button with the percent on its top right corner (owner 2026-12-17: «скидку −50 перенеси на кнопку»): the tag's
+ *  middle on the gold frame's top edge, its right end over the glass's end, so the word keeps its full size and the stars at
+ *  the ends stay free. `above`: how far the tag rises over the button's box. */
 export interface TaggedLamp extends LampButton {
   readonly tag: PriceTag;
+  readonly above: number;
 }
 export function taggedLamp(value: string, w: number, o: { short?: string; tag: string; onTap?: () => void }): TaggedLamp {
   const b = new LampButton(value, w, { short: o.short, onTap: o.onTap }) as TaggedLamp;
-  const tag = new PriceTag(o.tag);
-  tag.position.set(0, b.h / 2 + K.tag.dy);
+  const tag = new PriceTag(o.tag), F = uiLook.lampButton.frame, fh = b.h * F.h;
+  tag.position.set(b.w / 2 - fh * F.glassX - tag.w / 2, -fh / 2);
   b.addChild(tag);
-  Object.defineProperty(b, "tag", { value: tag });
+  Object.defineProperties(b, { tag: { value: tag }, above: { value: Math.max(0, tag.h / 2 - (b.h - fh) / 2) } });
   return b;
 }
 
-/** The progress bar (old .bar in the almost rows): a dark capsule and a gold jelly that grows to `p` after a moment. */
+/** The progress bar (old .bar in the almost rows): a dark capsule and a gold jelly that grows to `p` after a moment, the
+ *  game's running stripes over it (frames.ts Stripes, as on the home cards); `tick` runs them. */
 export class Bar extends Container {
   private fill;
+  private flow = new Stripes("gold", K.bar.fillH);
   private v = { p: 0 };
   constructor(private w: number) {
     super({ label: "bar" });
@@ -172,12 +197,16 @@ export class Bar extends Container {
     this.addChild(capsule(w, B.h));
     this.fill = jelly(B.fillGrow, B.fillH, "gold");
     this.fill.position.set(B.fillInset, B.fillInset);
-    this.addChild(this.fill);
+    this.addChild(this.fill, this.flow);
     this.set(0);
   }
   private set(p: number): void {
-    const B = K.bar;
-    this.fill.resize(Math.max(B.fillGrow, (this.w - B.edge + B.fillGrow) * p), B.fillH);
+    const B = K.bar, w = Math.max(B.fillGrow, (this.w - B.edge + B.fillGrow) * p);
+    this.fill.resize(w, B.fillH);
+    this.flow.fit(B.fillInset, B.fillInset, w, B.fillH);
+  }
+  tick(t: number): void {
+    this.flow.tick(t);
   }
   /** grows to p (0..1) after the old half-second */
   grow(p: number): gsap.core.Tween {
@@ -223,13 +252,6 @@ export function richLine(segments: readonly (readonly [string, boolean])[], w: n
 
 /** The round tick of a chosen pack (old .ok / .tick). */
 export const check = (w: number): Sprite => pic("ui_check", w);
-
-/** A picture `h` px high (width keeps its proportions), centred. */
-export function picH(name: ArtName, h: number): Sprite {
-  const s = pic(name, 1);
-  s.scale.set(h / s.texture.height);
-  return s;
-}
 
 // the ray picture is square: its corners fade out once (old: a radial mask, solid to the first stop, clear at the second)
 const rayCache = new Map<string, Texture>();

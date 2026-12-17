@@ -82,13 +82,13 @@ def block(n: int, scenario: NewbieScenario, found: Progress) -> list[str]:
 
 
 def chest_lines(found: ChestTotals) -> list[str]:
-    """The newbie's chests of the period (services/games/chests.py): how they ended, and the
+    """The chests of the period (services/games/chests.py): how they ended, and the
     stars «open all» took."""
     if not found.given:
         return []
     n = found.outcomes
     return [
-        f"🧰 Сундуки новичка {found.given}",
+        f"🧰 Сундуки {found.given}",
         f"1️⃣ Выбрали один {n.get('one', 0)} · ⏳ Время вышло {n.get('late', 0)}",
         f"🎁 Открыли все {n.get('all', 0)} · ⭐ {found.stars}",
         f"🔑 Продали за ключ {n.get('sell', 0)} · ⌛ Ждут выбора {n.get(None, 0)}",

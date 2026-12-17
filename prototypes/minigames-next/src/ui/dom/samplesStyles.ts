@@ -1,6 +1,7 @@
 // Styles of the previews' page (src/screens/samples.ts), injected once with it. Only the design system's variables and samplesLook;
 // logical properties, so dir="rtl" mirrors everything.
 import { samplesLook } from "../../design/parts/samples";
+import { shellLook } from "../../design/parts/shell";
 
 const T = samplesLook.tile;
 const css = `
@@ -12,7 +13,7 @@ const css = `
 .sm-tile:active{transform:scale(${T.pressScale})}
 .sm-tile::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 ${T.ring}px var(--c-gold5);pointer-events:none;
   background:linear-gradient(transparent ${T.shadeFrom}%,rgb(var(--rgb-ink6) / ${T.shadeAlpha}))}
-.sm-tile:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.sm-tile:focus-visible{outline:${shellLook.css.focus}px solid var(--focus);outline-offset:${shellLook.css.focus}px}
 .sm-tile img{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover}
 .sm-item.off .sm-tile{opacity:${T.offOpacity}}
 .sm-mark{position:absolute;inset:0;margin:auto;z-index:1;inline-size:${T.mark}px;block-size:${T.mark}px;border-radius:var(--r-pill);display:grid;place-items:center;color:var(--c-orange9);

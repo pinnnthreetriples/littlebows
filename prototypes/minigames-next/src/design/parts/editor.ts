@@ -44,7 +44,6 @@ export const editorLook = {
     stepIcon: 22,
     stepStroke: 3,
     numW: "var(--sp-6)",
-    counterGap: "var(--sp-1)",
     reducedMs: 1,
   },
 } as const;

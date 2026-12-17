@@ -1,12 +1,13 @@
 // The pieces of the three chests' screen (games/chest/trio.ts), each from the design system: the deck's stage with its
 // podium, the chests in their light, the two lamp buttons with what each costs or gives
 // inside, and the big key of a sale (the «НУЖЕН КЛЮЧ» sheet's key in its light, drifting, its gem pulsing, with glints).
-import { Container, Graphics, Sprite } from "pixi.js";
+import { Container, Sprite } from "pixi.js";
 import { has } from "../../core/assets";
 import { sheetsLook } from "../../design/parts/sheets";
 import { trioLook } from "../../design/parts/trio";
 import { deckLook } from "../../design/parts/deck";
 import { palette } from "../../design/tokens";
+import { plate } from "../../ui/pixi/frames";
 import { D2R, TAU } from "../../fx/curves";
 import { glow, haloNight, rays } from "../../fx/textures";
 import { uiLook } from "../../design/parts/ui";
@@ -27,7 +28,9 @@ type Tick = (t: number) => void;
 /** the deck's stage: arch, curtains, spotlights and the podium under the row (no counter plaque); the rays behind */
 export function stage(lay: TrioLayout, cx: number): { scenery: Scenery; rays: Sprite } {
   const k = lay.podium.k, S = deckLook.stage;
-  const scenery = new Scenery(cx, { x: cx, y: lay.podium.y - S.podium.dy * k }, k);
+  // each lamp aims from its side chest `aim` of the way towards the middle one
+  const toMid = (p: { x: number; y: number }) => ({ x: p.x + (lay.at[1].x - p.x) * C.aim, y: p.y + (lay.at[1].y - p.y) * C.aim });
+  const scenery = new Scenery(cx, { x: cx, y: lay.podium.y - S.podium.dy * k }, k, Infinity, [toMid(lay.at[0]), toMid(lay.at[2])]);
   scenery.plaque.visible = false;
   const R = L.rays, ry = new Sprite(rays(R.key, R.color, R.alpha, R.on, R.period, R.tex));
   ry.anchor.set(0.5);
@@ -50,7 +53,7 @@ export function chests(lay: TrioLayout, tap: (i: number) => void, pressable: (c:
     light.tint = palette[C.light.tint];
     light.width = light.height = size * C.wK * C.light.k;
     light.alpha = C.light.alpha;
-    const rig = new ChestRig(size, C.glint);
+    const rig = new ChestRig(size, C.glint, C.glintAt);
     slot.addChild(light, rig);
     const w = size * C.wK * C.hitK, top = size * C.topK;
     pressable(slot, () => tap(i), { x: -w / 2, y: -top, w, h: top + size * C.baseK });
@@ -86,7 +89,10 @@ function lamp(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => vo
     const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: gw - pw - PK.end - PK.gap - PK.start });
     b.position.set(box.x, box.y);
     const gy = b.glass.y, ph = Math.min(uiLook.tag.h, b.glass.height - PK.pad), px = gw / 2 - PK.end - pw / 2, pocket = new Container({ label: "pocket" });
-    pocket.addChild(new Graphics().roundRect(-pw / 2, -ph / 2, pw, ph, ph / 2).fill({ color: palette[PK.fill], alpha: PK.alpha }).stroke({ color: palette[PK.rim], width: PK.rimW }));
+    // the rim lies on the box's edge, half of it outside: the plate is that much bigger
+    const bw = pw + PK.rimW, bh = ph + PK.rimW, bg = plate(bw, bh, { fill: PK.fill, alpha: PK.alpha, rim: PK.rim, rimW: PK.rimW });
+    bg.position.set(-bw / 2, -bh / 2);
+    pocket.addChild(bg);
     pocket.position.set(px, gy);
     line.node.position.set(px, gy);
     b.addChild(pocket, line.node);

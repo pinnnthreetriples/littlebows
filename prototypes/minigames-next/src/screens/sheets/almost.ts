@@ -180,6 +180,7 @@ export async function openAlmost(need: number): Promise<void> {
     const bar = new Bar(midW);
     bar.position.set(left, top + R.r1 + R.gapV);
     bar.grow(Math.min(1, have / o.price));
+    ticks.push((t) => bar.tick(t));
     row.addChild(name, pr, bar);
     if (hot) {
       const tag = smallButton(tk("almost.best"), { tight: true, kind: "jelly", h: uiLook.tag.h, sheen: false });

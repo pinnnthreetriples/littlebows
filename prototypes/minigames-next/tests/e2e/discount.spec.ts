@@ -14,24 +14,10 @@ import { test, expect, type Page } from "./fast";
 import { HASH, QUERY, installTelegram, mockServer, stateBody } from "../bot/tg";
 import { open, probe, settle, SIZES, texts, type TextReport } from "./helpers";
 import { grid } from "../../src/design/tokens";
-import ar from "../../src/i18n/ar";
-import de from "../../src/i18n/de";
-import en from "../../src/i18n/en";
-import es from "../../src/i18n/es";
-import fr from "../../src/i18n/fr";
-import it from "../../src/i18n/it";
-import nl from "../../src/i18n/nl";
-import pl from "../../src/i18n/pl";
-import pt from "../../src/i18n/pt";
-import { ru } from "../../src/i18n/ru";
-import tr from "../../src/i18n/tr";
-import uk from "../../src/i18n/uk";
-import { homeLook } from "../../src/design/parts/home";
 
-const OP = homeLook.offerPlate;
 
 interface Box { x: number; y: number; w: number; h: number }
-type Rects = Record<"wheel" | "ticket" | "tag" | "cards", Box> & Record<"plate" | "door" | "keys", Box | null> & { k: number; plateParts: (Record<"tag" | "title" | "sub" | "pill" | "chev", Box | null> & { origin: unknown }) | null };
+type Rects = Record<"wheel" | "ticket" | "tag" | "cards", Box> & Record<"plate" | "door" | "keys", Box | null> & { k: number; plateParts: (Record<"tag" | "title" | "pill" | "chev", Box | null> & { origin: unknown }) | null };
 /** the room between two boxes (negative: they overlap) */
 const gap = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
 const rects = (page: Page) => probe<Rects>(page, "hook", "homeRects");
@@ -70,19 +56,12 @@ for (const [w, h] of SIZES)
     const r = await rects(page);
     const p = r.plateParts!;
     expect(p, "the plate's parts").toBeTruthy();
-    // the tag, the clock's pill and (where there is room) the arrow on one horizontal axis
-    const axis = [p.tag!, p.pill!, ...(p.chev ? [p.chev] : [])].map(mid);
-    expect(Math.max(...axis) - Math.min(...axis), `centres of the tag, the pill and the arrow: ${axis.map((a) => a.toFixed(1))}`).toBeLessThanOrEqual(1);
-    // one left edge for both lines (their origins; the bounds carry the pictures' own padding), a constant step between them
-    const o = p.origin as unknown as Record<"title" | "sub", { x: number; y: number }>;
-    expect(Math.abs(o.title.x - o.sub.x), "left edges of the title and its line").toBeLessThanOrEqual(1);
-    expect(Math.abs(o.sub.y - o.title.y - (OP.subY - OP.titleY)), "the step between the title and its line").toBeLessThanOrEqual(1);
-    // one plain line: 12 px at least, never squeezed
+    // the tag, the title (its origin is the line's middle; the bounds carry the picture's own padding), the clock's pill and
+    // (where there is room) the arrow on one horizontal axis
+    const o = p.origin as unknown as { title: { x: number; y: number } };
+    const axis = [...[p.tag!, p.pill!, ...(p.chev ? [p.chev] : [])].map(mid), o.title.y];
+    expect(Math.max(...axis) - Math.min(...axis), `centres of the tag, the pill, the arrow and the title: ${axis.map((a) => a.toFixed(1))}`).toBeLessThanOrEqual(1);
     const t = await texts(page);
-    const line = find(t, /^на покупку видео$/);
-    expect(line, "the line of what it is for").toBeTruthy();
-    expect(line!.px, "the line's size on the screen").toBeGreaterThanOrEqual(12);
-    expect(line!.squeeze, "the line squeezed").toBe(1);
     expect(find(t, /^СКИДКА/)!.squeeze, "the title squeezed").toBeGreaterThanOrEqual(0.8);
     // the clock's pill keeps its width as the digits change
     const before = p.pill!.w;
@@ -92,9 +71,8 @@ for (const [w, h] of SIZES)
     expect(errors, "page errors").toEqual([]);
   });
 
-// The line «на покупку видео» (home.offerSub) is the honesty of the plate (the discount is for one purchase of the regular
-// videos): on every window size, with the winners ticker and without it, and whatever the server said of
-// the scope, it is on the plate, at least 12 px and never squeezed; the second test is the same line in all twelve languages.
+// The plate is the title alone (owner 2026-12-17: «"на покупку видео" удали»; the «ЛИЧНАЯ СКИДКА» window says what it is
+// for): on every window size, with the winners ticker and without it, and whatever the server said of the scope.
 const SERVED_FEED = [
   { who: "Зи***", kind: "videos", n: 3 }, { who: "Кр***", kind: "discount", n: 20 }, { who: "", kind: "tries", n: 2 },
   { who: "Бо***", kind: "keys", n: 1 }, { who: "Ля***", kind: "stars", n: 50 }, { who: "Ни***", kind: "videos", n: 10 },
@@ -110,7 +88,7 @@ const WAYS: [string, Record<string, unknown> | null, Record<string, unknown> | n
 ];
 for (const [w, h] of SIZES)
   for (const [name, offer, extra] of WAYS)
-    test(`the plate's line «на покупку видео» ${w}x${h} ${name}`, async ({ page }) => {
+    test(`the plate is its title alone ${w}x${h} ${name}`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       let errors: string[] = [];
       if (!offer) errors = await open(page, "q=low&disc=20&disct=5000");
@@ -124,23 +102,8 @@ for (const [w, h] of SIZES)
       }
       const t = await texts(page);
       expect(find(t, /^СКИДКА −20%$/), "the plate's title").toBeTruthy();
-      const line = find(t, /^на покупку видео$/);
-      expect(line, "the line of what the discount is for").toBeTruthy();
-      expect(line!.px, "the line's size on the screen").toBeGreaterThanOrEqual(12);
-      expect(line!.squeeze, "the line squeezed").toBe(1);
+      expect(find(t, /покупк/), "no second line").toBeFalsy();
       expect(errors, "page errors").toEqual([]);
-    });
-
-const SUBS: Record<string, string> = Object.fromEntries(Object.entries({ ru, en, de, es, fr, it, nl, pl, pt, tr, uk, ar }).map(([l, m]) => [l, (m as Record<string, string>)["home.offerSub"]]));
-for (const [w, h] of [[320, 480], [390, 844]] as const)
-  for (const [lang, sub] of Object.entries(SUBS).filter(([l]) => !process.env.PW_LANGS || process.env.PW_LANGS.split(",").includes(l)))
-    test(`the plate's line is there in ${lang} ${w}x${h}`, async ({ page }) => {
-      await page.setViewportSize({ width: w, height: h });
-      expect(await open(page, `q=low&disc=20&lang=${lang}`)).toEqual([]);
-      const flat = (x: string) => x.replace(/\u00A0/g, " ");
-      const line = (await texts(page)).find((x) => flat(x.text) === flat(sub) && !x.off);
-      expect(line, `«${sub}» on the plate`).toBeTruthy();
-      expect(line!.px, "the line's size on the screen").toBeGreaterThanOrEqual(12);
     });
 
 // Prices in the Mini App are in stars (owner 2026-12-16): the window of a won discount shows the shop's price of the picked
@@ -171,10 +134,10 @@ test("the plate shows the player's discount; none, no plate", async ({ page }) =
   await open(page, "q=low&disc=25");
   const t = await texts(page);
   expect(find(t, /^СКИДКА −25%$/)).toBeTruthy();
-  // «на покупку видео»: ONE line under the title (the exact condition is in the «ЛИЧНАЯ СКИДКА» sheet)
-  expect(t.filter((x) => /покупк/.test(x.text) && !x.off).map((x) => x.text)).toEqual(["на покупку видео"]);
-  // (the winners ticker's «Л***: скидка 50%» is another player's win, not the player's own discount)
-  expect(find(t.filter((x) => !/^[^:]+: /.test(x.text)), /50%/), "no other percent anywhere").toBeFalsy();
+  // the title alone (the exact condition is in the «ЛИЧНАЯ СКИДКА» sheet)
+  expect(t.filter((x) => /покупк/.test(x.text) && !x.off).map((x) => x.text)).toEqual([]);
+  // (the winners ticker's «скидка 50%», its win apart from the name, is another player's win, not the player's own discount)
+  expect(find(t.filter((x) => !/^скидка\s\d+%$/.test(x.text)), /50%/), "no other percent anywhere").toBeFalsy();
   await open(page, "q=low&disc=0");
   expect((await texts(page)).filter((x) => /СКИДКА|покупк/.test(x.text)), "no plate without a discount").toEqual([]);
 });

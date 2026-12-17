@@ -23,7 +23,6 @@ export const tk = (k: string, v?: Record<string, string | number>): string => {
 };
 
 export const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
-export const sleepMs = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export interface Env {
   /** layout stage: 390 wide, `h` tall, centre x = cx */

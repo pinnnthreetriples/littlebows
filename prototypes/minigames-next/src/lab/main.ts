@@ -14,7 +14,7 @@ import { onFrame } from "../core/loop";
 import { acquire, initAssets } from "../core/assets";
 import { isRtl, pickLang, setLang, t as tr, currentLang, num } from "../services/i18n";
 import { Sticker } from "../ui/pixi/sticker";
-import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
+import { capsule, jelly, panel, plate, Sheen } from "../ui/pixi/frames";
 import { LampButton } from "../ui/pixi/lampButton";
 import { TurboButton } from "../games/wheel/turboButton";
 import { TapFx } from "../games/wheel/tapFx";
@@ -28,11 +28,23 @@ import { repaint } from "../fx/textures";
 import { PortalDoor } from "../fx/portal";
 import { Tunnel } from "../fx/tunnel";
 import { portalLook } from "../design/parts/portal";
-import { Bubble } from "../ui/pixi/bubble";
+import { KeyNest } from "../games/chest/nest";
 import { Scenery } from "../games/chest/scenery";
 import { VideoCard } from "../games/chest/card";
 import { WheelView } from "../games/wheel/view";
 import { ValueChip } from "../ui/pixi/chip";
+import { Bar, glintMark, pill, PriceTag, smallButton, taggedLamp, tickSmall } from "../screens/sheets/parts";
+import { Price, StarLine } from "../ui/pixi/starLine";
+import { DigitClock } from "../ui/pixi/clock";
+import { Stopwatch } from "../ui/pixi/stopwatch";
+import { MoreCards } from "../scenes/homeMore";
+import { DiscountRows } from "../games/wheel/discount";
+import { homeLook } from "../design/parts/home";
+import { sheetsLook } from "../design/parts/sheets";
+import { uiLook } from "../design/parts/ui";
+import { spotlightLook } from "../design/parts/spotlight";
+import { spotPool } from "../fx/textures";
+import { load as loadGame } from "../services/game";
 
 const params = new URLSearchParams(location.search);
 const W = Math.max(320, Math.min(560, Number(params.get("w")) || 390));
@@ -117,6 +129,8 @@ async function main(): Promise<void> {
   setQuality(q);
   await initAssets();
   await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab"), acquire("chest", "lab"), acquire("room", "lab"), acquire("night", "lab")]);
+  // the demo world (services/game.ts: the lab runs on localhost, so in demo): a discount for the price rows below
+  await loadGame();
   bar();
 
   const scene = new Container({ label: "lab" });
@@ -165,6 +179,93 @@ async function main(): Promise<void> {
   y = row(board, y, "Кнопки по размерам: " + Object.keys(cta).join(" · "), sizes, 12, 100);
   anims.push((t) => sizes.forEach((b) => b.update(t)));
 
+  // the small parts every sheet and plate takes (screens/sheets/parts.ts): the pill in its four glasses, the small button
+  // (a word, a number with a star, a tick), the corner percent and the lamp button that carries it, the glint
+  const pills = (["jelly", "gold", "pink", "cap"] as const).map((k) => pill(96, uiLook.tag.h, k));
+  y = row(board, y, "pill: jelly · gold · pink · cap (счётчики — только цифры)", pills, 10, 40);
+  const smalls = [
+    smallButton(tr("profile.more"), { kind: "cap" }),
+    smallButton(num(25), { kind: "jelly", role: "numS", tight: true, after: { art: "rb_star", w: 18 } }),
+    smallButton(num(3), { kind: "cap", role: "numS", tight: true }),
+    smallButton("", { kind: "jelly", tight: true, minW: 48, icon: { art: "ui_check", w: 22 } }),
+  ];
+  anims.push((t) => smalls.forEach((b) => tickSmall(b, t * 1000)));
+  y = row(board, y, "smallButton: слово · цена · счётчик · галочка", smalls, 10, 50);
+  const tag = new PriceTag("−50%");
+  const tl = taggedLamp(tr("offer.cta"), Math.min(cta.wide.w, W - 40), { tag: "−50%" });
+  const gm = glintMark(28);
+  anims.push((t) => { tag.tick(t); tl.update(t); tl.tag.tick(t); gm.tick(t); });
+  y = row(board, y, "PriceTag · taggedLamp (−50% на углу КУПИТЬ) · glintMark", [tag, tl, gm], 16, 90);
+
+  // plates painted by code with smooth edges (frames.ts plate): the dark plate under a price, a button's pocket, a row
+  const pr = new Price(num(150));
+  const pricePlate = new Container();
+  const ppw = uiLook.tag.pad * 2 + pr.textWidth;
+  const ppb = plate(ppw, uiLook.tag.h, { fill: "ink5", alpha: sheetsLook.shop.pack.pillAlpha });
+  ppb.position.set(-ppw / 2, -uiLook.tag.h / 2);
+  pricePlate.addChild(ppb, pr);
+  const pocket = plate(84, 30, { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5 });
+  const rowPlate = plate(Math.min(240, W - 40), 52, { r: 14, fill: "violet14", alpha: 0.6, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 });
+  y = row(board, y, "plate: под ценой · карман кнопки · строка истории", [pricePlate, pocket, rowPlate], 12, 60);
+
+  // prices: always the drawn star (ui/pixi/starLine.ts)
+  const prices = [new Price(num(150), "big"), new Price(num(150), "num"), new Price(num(150)), new StarLine(tr("win.shopPrice", { price: num(150) }), "text")];
+  y = row(board, y, "Цены со звездой: Price big · num · numS · StarLine", prices, 16, 50);
+
+  // progress: the sheets' bar and the home's cards (no halo, no goal icon, the fill never under minFill)
+  const pbar = new Bar(Math.min(240, W - 40));
+  pbar.grow(0.6);
+  anims.push((t) => pbar.tick(t));
+  y = row(board, y, "Прогресс: Bar листов", [pbar], 12, 30);
+  const more = new MoreCards();
+  more.layout(W - 32);
+  more.setStars(40);
+  anims.push((t) => more.cards.forEach((c) => c.update(t)));
+  y = row(board, y, "Прогресс: карточки дома (СУПЕР-ПРИЗ · ПОЛНЫЙ ДОСТУП)", [more], 0, 300);
+
+  // the countdown: the one stopwatch (ui/pixi/stopwatch.ts) at the home plate's and the sheet's sizes, the digits in cells
+  const watches = [new Stopwatch(homeLook.offerPlate.watch), new Stopwatch(sheetsLook.offer.cap.watch)];
+  const clockS = new DigitClock("numS"), clockN = new DigitClock("num");
+  clockS.text = clockN.text = "23:59:59";
+  anims.push((t) => {
+    watches.forEach((w) => w.tick(t));
+    const left = Math.max(0, 86399 - Math.floor(t)), hh = String(Math.floor(left / 3600)).padStart(2, "0");
+    const v = `${hh}:${String(Math.floor(left / 60) % 60).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+    clockS.text = clockN.text = v;
+  });
+  y = row(board, y, "Таймер: секундомер (плашка · лист) · DigitClock numS · num", [...watches, clockS, clockN], 16, 50);
+
+  // the discount window's rows: the timer, the chips, the struck price (a thin diagonal lilac bar) and the new one
+  const disc = new DiscountRows(50);
+  const discIn = new Container(), dk = Math.min(1, (W - 32) / 390);
+  discIn.addChild(disc.orn, ...disc.lines, ...disc.later);
+  const db = discIn.getLocalBounds(), dTop = 24;
+  discIn.scale.set(dk);
+  discIn.position.set(-db.minX * dk, (dTop - db.minY) * dk);
+  const discBox = new Container({ boundsArea: new Rectangle(0, 0, db.width * dk, (db.height + dTop) * dk) });
+  discBox.addChild(discIn);
+  disc.playPrice();
+  pressable(discBox, () => disc.playPrice(), { scale: 1 });
+  anims.push((t) => disc.update(t));
+  y = row(board, y, "Окно скидки: таймер, СКОЛЬКО ВИДЕО?, фишки, старая цена зачёркнута, новая (жми — ещё раз)", [discBox], 0, 300);
+
+  // the one spotlight light (design/parts/spotlight.ts): the lamp on its clamp, the beam, the pool where it falls
+  const spot = new Container();
+  const mount = pic("sc_spot_mount", 40), lamp = pic("sc_spot_lamp", 56);
+  const beam = pic("sc_beam", 60, 0.5, 0);
+  beam.alpha = spotlightLook.beam.alpha;
+  beam.blendMode = "add";
+  beam.position.set(0, 20);
+  const pool = new Sprite(spotPool());
+  pool.anchor.set(0.5);
+  pool.width = 140;
+  pool.height = 30;
+  pool.alpha = spotlightLook.pool.lit;
+  pool.blendMode = "add";
+  pool.position.set(0, 20 + beam.height);
+  spot.addChild(beam, pool, mount, lamp);
+  y = row(board, y, "Прожектор: лампа, крепление, луч, пятно света (один свет: загрузка и сцена колоды)", [spot], 0, 220);
+
   // the turbo button (carnival salute, kind "turbo" of LampButton) at each stage of its charge; press one — a tap
   const tw = Math.min(260, (W - 32) / turboLook.button.glow.w);
   const states = [
@@ -198,11 +299,11 @@ async function main(): Promise<void> {
     nbs.forEach((b, i) => b.update(t, 16, { energy: states[i].energy, stage: states[i].stage }));
   });
   const NW = turboLook.salute.word, plaque = new Container({ label: "nightPlaque" });
-  const plate = new Sprite(repaint(NW.plate.art));
-  plate.anchor.set(0.5);
-  plate.scale.set(NW.plate.w / plate.texture.width);
+  const nplate = new Sprite(repaint(NW.plate.art));
+  nplate.anchor.set(0.5);
+  nplate.scale.set(NW.plate.w / nplate.texture.width);
   const nword = new Sticker({ text: tr("wheel.turbo"), role: "nightTurbo", fit: NW.text.fit, letters: true, hot: true });
-  plaque.addChild(plate, nword);
+  plaque.addChild(nplate, nword);
   const ncan = new Sprite(repaint(turboLook.salute.cannon.art));
   ncan.anchor.set(0.5);
   ncan.scale.set(turboLook.salute.cannon.w / ncan.texture.width);
@@ -256,7 +357,7 @@ async function main(): Promise<void> {
 
   // labels in every role
   const roles = setRoles.filter((r): r is PlainRole & typeof r => typeSet[r].face === "text");
-  y = row(board, y, "Текст по ролям", roles.map((r) => label(`${r} ${tr("home.offerSub")}`, r)), 8, roles.length * 24 + 40);
+  y = row(board, y, "Текст по ролям", roles.map((r) => label(`${r} ${tr("offer.note")}`, r)), 8, roles.length * 24 + 40);
 
   // pictures
   const pics = (["rd_green", "bt_on", "bt_next", "bt_back", "cx_base", "tk_body", "ch_box", "pt_tag", "ic_video", "fx_star"] as const).map((n) => {
@@ -313,10 +414,10 @@ async function main(): Promise<void> {
     return box;
   });
   y = row(board, y, "Туннель полёта · туда и обратно", tunnels, 16, tH + 40);
-  // the deck on the carnival stage (deckLook, uiLook.lampButton.choice, uiLook.bubble)
+  // the deck on the carnival stage (deckLook, uiLook.lampButton.choice)
   const cw = Math.min(186, (W - 44) / 2);
-  const sell = new LampButton(tr("deck.sell"), cw, { choice: { glass: "violet", icon: "nt_key", iconSize: "key", sub: tr("deck.plusKey") }, onTap: () => sell.flash() });
-  const keep = new LampButton(tr("deck.keep"), cw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video", sub: tr("deck.toChat") }, onTap: () => keep.flash() });
+  const sell = new LampButton(tr("deck.sell"), cw, { choice: { glass: "violet", icon: "nt_key", iconSize: "key" }, onTap: () => sell.flash() });
+  const keep = new LampButton(tr("deck.keep"), cw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video" }, onTap: () => keep.flash() });
   y = row(board, y, "Колода · кнопки ПРОДАТЬ / ОСТАВИТЬ (жми — вспышка; качаются — карту тянут к ним)", [sell, keep], 12, 80);
   anims.push((t) => {
     const k = Math.max(0, Math.sin(t * 1.5));
@@ -325,12 +426,9 @@ async function main(): Promise<void> {
     sell.update(t);
     keep.update(t);
   });
-  const hint = new Bubble("nt_key", tr("deck.hintSell"), tr("deck.hintRoom"), -60);
-  const hint2 = new Bubble("fx_star", tr("deck.hintSurprise"), tr("deck.hintSecret"));
-  const hw = new Container(), hw2 = new Container();
-  hw.addChild(hint);
-  hw2.addChild(hint2);
-  y = row(board, y, "Колода · подсказка Bubble (ключ · сюрприз)", [hw, hw2], 12, 70);
+  // the hint: the key nest before the first sale (games/chest/nest.ts), the one hint of the deck
+  const nest = new KeyNest("nt_key", Math.min(uiLook.bubble.maxW, W - 32), { l1: tr("deck.hintSell"), l2: tr("deck.hintRoom") }, 0, (fn) => fn());
+  y = row(board, y, "Колода · подсказка: гнездо ключа до первой продажи", [nest], 12, 70);
   // the stage: a small copy, a card on the podium leaning to a side with its tag
   const stage = new Container();
   const sw = 390, sh = 520, foc = { x: sw / 2, y: 300 };

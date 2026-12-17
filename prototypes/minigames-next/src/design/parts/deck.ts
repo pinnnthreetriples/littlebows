@@ -4,6 +4,8 @@
 // their look lives here. Positions are CSS px of the 390 × 844 mock-up: x from the middle of the screen, y from the top
 // (`bottom` = from the bottom), the card zone from the card's centre; the zone scales down on short screens.
 
+import { space } from "../tokens";
+
 export const deckLook = {
   card: {
     /** the card box (px), seconds of random breathing phase */
@@ -36,10 +38,15 @@ export const deckLook = {
     crown: { w: 85, y: -6 },
     /** the curtains: left edge x (the right one mirrored), top y */
     curtain: { w: 110, x: -213, y: 14 },
-    /** the spotlights: left edge x (mirrored on the right), top y; the lens the beam starts at (share of the picture) */
-    spot: { w: 70, x: -169, y: 112, lens: { x: 0.77, y: 0.49 } },
-    /** the light beams from the spots: size, alpha, angle (degrees, towards the middle), sway and its periods (s) */
-    beam: { w: 330, h: 470, alpha: 0.6, rot: 21, sway: 4, periodL: 3.2, periodR: 2.7 },
+    /** the spotlights hang on the arch (owner 2026-12-17: they hung on nothing): the clamp's rail lies `y` down, the bolt
+     *  the lamp turns on `x` from the middle (mirrored on the right); the lamp `w` wide, its bolt and the middle of its
+     *  glass, where the beam starts (shares of its picture); the clamp as wide as `mount.w` of the lamp, its bolt at
+     *  `mount.at` (shares of its picture: the bolt is under it). The clamp holds still, the lamp turns to its aim */
+    spot: { w: 72, x: -134, y: 64, pivot: { x: 0.443, y: 0.1 }, lens: { x: 0.561, y: 0.78 }, mount: { w: 0.795, at: { x: 0.469, y: 1.341 } } },
+    /** the spots' light is the game's one spotlight (design/parts/spotlight.ts), aimed at the podium (on the three chests'
+     *  screen between the chests): the lamp's own tilt in its picture (degrees: it turns by the rest), the sway (degrees)
+     *  and its periods (s) */
+    beam: { rot: 28, sway: 4, periodL: 3.2, periodR: 2.7 },
     /** the plaque on two chains with the counter «1 / 5» */
     chain: { w: 11, dx: 32, y: 72 },
     plaque: { w: 130, h: 46, y: 132, fit: 110, bump: 1.18 },
@@ -49,28 +56,32 @@ export const deckLook = {
     /** the bulbs in the sockets of the arch and the podium: size = socket × k (at least min), lit size × onK; the
      *  chase: a bulb flares for `flare` s, one after another `step` s apart, around every `period` s; `idle` = its rest */
     bulbs: { k: 1.25, min: 9, onK: 2.2, idle: 0.35, flare: 0.24, arch: { period: 1.6, step: 0.09 }, podium: { period: 1.4, step: 0.1 } },
-    /** the bulb sockets, measured on the pictures: [x, y, size] as shares of the picture's width/height/width */
+    /** the bulb sockets, measured on the pictures: [x, y, size] as shares of the picture's width/height/width (the
+     *  podium's rim curves: its end sockets stand higher, owner 2026-12-17) */
     sockets: {
-      arch: [[0.08, 0.8665, 0.0286], [0.1929, 0.6914, 0.0286], [0.33, 0.5668, 0.0286], [0.48, 0.4926, 0.0286], [0.6329, 0.4451, 0.0286], [0.79, 0.4155, 0.0286], [0.95, 0.4125, 0.0286]],
-      podium: [[0.0429, 0.7016, 0.0243], [0.1057, 0.7016, 0.0243], [0.1786, 0.7016, 0.0243], [0.2571, 0.7016, 0.0243], [0.3357, 0.7016, 0.0243], [0.4157, 0.7016, 0.0243], [0.4986, 0.7016, 0.0243], [0.58, 0.7016, 0.0243], [0.6629, 0.7016, 0.0243], [0.7429, 0.7016, 0.0243], [0.8214, 0.7016, 0.0243], [0.8929, 0.7016, 0.0243], [0.9557, 0.7016, 0.0243]],
+      // the two sockets nearest the middle are under the crown: no bulbs there (owner 2026-12-17: they rode onto it)
+      arch: [[0.08, 0.8665, 0.0286], [0.1929, 0.6914, 0.0286], [0.33, 0.5668, 0.0286], [0.48, 0.4926, 0.0286], [0.6329, 0.4451, 0.0286]],
+      podium: [[0.045, 0.657, 0.0243], [0.1057, 0.703, 0.0243], [0.1786, 0.733, 0.0243], [0.2571, 0.758, 0.0243], [0.3357, 0.773, 0.0243], [0.4157, 0.779, 0.0243], [0.4986, 0.779, 0.0243], [0.58, 0.779, 0.0243], [0.6629, 0.773, 0.0243], [0.7429, 0.758, 0.0243], [0.8214, 0.733, 0.0243], [0.8929, 0.703, 0.0243], [0.955, 0.657, 0.0243]],
     },
     /** the stage comes in: curtains slide in from the sides, the arch drops */
     show: { curtainDx: 60, archDy: 40 },
   },
   layout: {
-    /** the key nest under the podium, above the two buttons: its middle from the bottom, its height, the room kept at
-     *  each side of the screen. A capsule of the game's own kind (violet glass, gold rim): a round socket for the key at
+    /** the key nest under the podium, `gap` above the two buttons and as wide as their row (choice.side), its height. A capsule of the game's own kind (violet glass, gold rim): a round socket for the key at
      *  its left, then the number (`pad`: left, between, right; `rHint` right of the hint's words); before the first sale the same capsule is wider and
-     *  carries the hint's two lines instead of the number. Its hint lines are the old bubble's (uiLook.bubble). */
+     *  carries the hint's two lines instead of the number, never wider than uiLook.bubble.maxW. */
     nest: {
-      bottom: 197, h: 40, side: 8,
+      gap: 12, h: 46,
       pad: { l: 4, gap: 6, r: 14 },
-      /** the hint's words : what it is, then what it gives;
-       *  the capsule grows to their lines (`gap` between, `padY` above and below, `padL` before the socket, `padR` after) */
-      hint: { gap: 2, padY: 13, padL: 12, padR: 26 },
+      /** the hint: the key at the left, its two lines (what to do, what it gives; their own line height apart) from the
+       *  left edge after it, their middle on the key's, on the 4 px grid (owner 2026-12-18): `padY` above and below, `padX` at the ends, `gapX` from
+       *  the key to the words */
+      // `lift`: the letters sit low in their line boxes (room for accents above), so the pair is raised to look centred
+      // (owner 2026-12-18: «снизу маленький отступ а сверху большой»; measured: ink 4 px under the boxes' middle)
+      hint: { padY: space[3], padX: space[4], gapX: space[2], lift: space[1] },
       /** the socket: its width, the rim, the dark hole and the rim's colours, the key's width inside it (a star: its own),
        *  the empty key's tint and alpha, the glow behind a key, the flash and the ring when a key arrives */
-      socket: { d: 34, rim: 2.5, inner: 2, hole: "violet12", holeAlpha: 1, rimColor: "gold8", innerColor: "ink5", key: 26, star: 20, keyRot: -40, ghost: "ink6", ghostAlpha: 0.8, glow: { w: 48, alpha: 0.55, tint: "gold5" }, flash: { w: 76, tint: "gold3" }, ring: { w: 64 } },
+      socket: { d: 40, rim: 2.5, inner: 2, hole: "violet12", holeAlpha: 1, rimColor: "gold8", innerColor: "ink5", key: 32, star: 24, keyRot: -40, ghost: "white", ghostAlpha: 0.85, glow: { w: 56, alpha: 0.55, tint: "gold5" }, flash: { w: 76, tint: "gold3" }, ring: { w: 64 } },
       /** the number: the room it keeps (the digits grow), its look while the nest is empty */
       num: { minW: 14, empty: 0.55 },
     },
@@ -121,8 +132,6 @@ export const deckLook = {
        *  trail of `n` glints behind it (`size`, `life` s, drifting `drift` px/s) */
       key: { from: 0.2, rot: -30, grow: 1.15, tilt: 14, growT: 0.22, flyT: 0.55, arc: { dx: 130, cy: 0.1 }, wobble: 18, trail: { n: 5, size: 16, life: 0.4, drift: 40, art: "fx_glint" } },
       arrive: { n: 6, k: 0.4 },
-      /** the “+1 КЛЮЧ” line under ПРОДАТЬ bumps when its words change (lampButton.setSub) */
-      keysBump: 1.35,
     },
     /** a key arrives in the nest: the socket squashes and springs back, the number bumps, the flash and the ring, the key
      *  lights; the first key says so in the nest (the hint's place), then the nest closes to its small size */

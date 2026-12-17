@@ -126,7 +126,8 @@ function showPanel(): void {
   if (panel) return;
   startMeasuring?.();
   panel = document.createElement("div");
-  panel.style.cssText = `position:fixed;left:4px;top:calc(4px + env(safe-area-inset-top));z-index:${z.tele};pointer-events:none;font:11px/1.35 ui-monospace,monospace;color:${hex("white")};background:${rgba("black", 0.72)};padding:6px 8px;border-radius:6px;white-space:pre`;
+  const P = shellLook.telemetry.panel;
+  panel.style.cssText = `position:fixed;left:${P.inset}px;top:calc(${P.inset}px + env(safe-area-inset-top));z-index:${z.tele};pointer-events:none;font:${P.font}px/${P.line} ui-monospace,monospace;color:${hex("white")};background:${rgba("black", P.bgAlpha)};padding:${P.padY}px ${P.padX}px;border-radius:${P.radius}px;white-space:pre`;
   document.body.appendChild(panel);
 }
 export function togglePanel(): void {
@@ -141,7 +142,7 @@ function paintPanel(): void {
   panel.textContent =
     `${s.scene}  q:${s.quality} res:${s.resolution}\n` +
     `fps ${s.rendersPerS}  p50 ${s.p50} p95 ${s.p95} p99 ${s.p99}\n` +
-    `>25ms ${s.over25}%  >50ms ${s.over50}%\n` +
+    `>25ms ${s.over25}%  >50ms ${s.over50}%\n` + // not-look: the names of the frame-time buckets (over25, over50)
     `js p50 ${s.jsP50} p95 ${s.jsP95} ms\n` +
     `draws ${s.drawCalls} (max ${s.drawCallsMax})  tex ${s.textureMiB} MiB\n` +
     `fs layers ${s.fullscreenLayers} filters ${s.fullscreenFilters}\n` +

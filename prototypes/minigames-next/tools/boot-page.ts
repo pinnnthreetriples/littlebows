@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
 import { bootBulbs, bootCss, bootHtml } from "../src/design/boot-css";
 import { bootLook as B } from "../src/design/parts/boot";
+import { spotlightLook } from "../src/design/parts/spotlight";
 import { backdropLook } from "../src/design/parts/backdrop";
 
 export function bootPage(): Plugin {
@@ -17,7 +18,7 @@ export function bootPage(): Plugin {
     // the comments and the indents stay here: the page carries only the code
     const code = (file: string): string => readFileSync(new URL(`../src/boot/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n")
       .split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//")).join("\n");
-    return `${code("loader.js").replace("__BOOT__", () => JSON.stringify(data))}\n${code("act.js").replace("__ACT__", () => JSON.stringify({ art: "./assets/boot/", ...B.act.play }))}`;
+    return `${code("loader.js").replace("__BOOT__", () => JSON.stringify(data))}\n${code("act.js").replace("__ACT__", () => JSON.stringify({ art: "./assets/boot/", ...B.act.play, light: spotlightLook }))}`;
   };
   return {
     name: "lb-boot-page",

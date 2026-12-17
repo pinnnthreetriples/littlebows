@@ -4,14 +4,16 @@ import { space, time } from "../tokens";
 
 export const profileLook = {
   layout: {
-    /** the column: width, side margin, page top padding, bottom padding */
-    col: 358, side: 16, topPad: 12, bottomPad: 28, designW: 390,
-    /** the back arrow (ui/pixi/back.ts) and the owner's gear stand at y, x from the column's sides (mirrored in RTL) */
+    /** the page stands in the column of the game's grid (core/layout: its margins, the gutter between the tiles); its
+     *  top and bottom padding */
+    topPad: 12, bottomPad: 28,
+    /** the back arrow (ui/pixi/back.ts) stands at y, x from the column's start side; the owner's gear as far from its
+     *  other side (mirrored in RTL) */
     back: { x: 21, y: 53 },
     /** the owner's gold gear (old .ib.gold.gear): mirror of the back button; the glyph = eight teeth (old clip-path, % of
      *  the glyph box) with a hole; it pops in (rotation in degrees) */
     gear: {
-      x: 337, glyph: 24, hole: 0.16,
+      glyph: 24, hole: 0.16,
       teeth: [41.8, 17, 42.2, 0.6, 57.8, 0.6, 58.2, 17, 67.5, 20.9, 79.4, 9.5, 90.5, 20.6, 79.1, 32.5, 83, 41.8, 99.4, 42.2, 99.4, 57.8, 83, 58.2, 79.1, 67.5, 90.5, 79.4, 79.4, 90.5, 67.5, 79.1, 58.2, 83, 57.8, 99.4, 42.2, 99.4, 41.8, 83, 32.5, 79.1, 20.6, 90.5, 9.5, 79.4, 20.9, 67.5, 17, 58.2, 0.6, 57.8, 0.6, 42.2, 17, 41.8, 20.9, 32.5, 9.5, 20.6, 20.6, 9.5, 32.5, 20.9],
       pop: { rot: -90 },
     },
@@ -19,23 +21,22 @@ export const profileLook = {
     ribbon: { w: 362, scale: 0.8, top: -6 },
     /** the cards one under another, `gap` apart (the spacing scale), from the wallet's top */
     gap: space[3],
-    /** the wallet: one card (owner 2026-12-14: the two cards and the lamp button were too loud). On top the player
-     *  (the avatar in the round buttons' frame, the name and the @username `pair` around the middle of the top part),
-     *  a thin gold line at `split`, under it the balance on the start side and a quiet gold «ПОПОЛНИТЬ» on the other
-     *  (no price of a spin here: owner 2026-12-14). */
+    /** the wallet: the player's card (owner 2026-12-14: one card, a quiet «ПОПОЛНИТЬ», no price of a spin; 2026-12-17:
+     *  rebuilt on one axis, with the player's own Telegram photo). Everything stands on the card's middle, top down
+     *  (middles, px from the card's top): the avatar (the round buttons' frame, the photo or the initial on its glass),
+     *  the name with the @username `pair` around `name.y`, the balance (the star `gap` before the number), its caption,
+     *  and «ПОПОЛНИТЬ» as wide as the card's inside, its top at `btn.y`. */
     wallet: {
-      y: 108, h: 168, border: 16, pad: space[5],
-      split: 84, line: { w: 1.5, color: "gold5", alpha: 0.35 },
-      av: { size: 60, glass: 0.72 },
-      name: { gap: space[3], pair: 10 },
-      cap: { y: 108 },
-      row: 138,
-      star: { size: 30, gap: space[2] },
-      num: { fit: 170 },
-      btn: { h: 40, minW: 150 },
+      y: 108, h: 296, border: 16, pad: space[5],
+      av: { size: 88, y: 64, glass: 0.72 },
+      name: { y: 132, pair: 11 },
+      bal: { y: 186, star: 34, gap: space[2] },
+      cap: { y: 214 },
+      btn: { y: 232, h: 44 },
+      num: { fit: 220 },
     },
     mini: {
-      h: 133, border: 14, gap: 8,
+      h: 133, border: 14,
       iconY: 37, numY: 83, num: { fit: 66 }, labelY: 111, label: { side: 14 },
       ticket: { w: 48, x: 0, y: 1 }, tstar: { w: 16, x: 0, y: 0 },
       key: { w: 60, x: 0, y: 1 }, kglint: { w: 20, x: 18, y: -13, delay: -0.8 },
@@ -54,8 +55,9 @@ export const profileLook = {
         r: 16, fill: "violet13", fillA: 0.6, stroke: "gold5", strokeA: 0.55, strokeW: 1.5,
         icon: { x: 25, size: 34, bobDelay: -0.4 },
         title: { x: 54, y: 16 }, date: { x: 54, y: 33 },
-        /** the sum (income in green, spending in a calm light violet: owner 2026-12-15) and its star */
-        amt: { right: 33, starX: 20, star: 16 },
+        /** the sum (income in green, spending in a calm light violet: owner 2026-12-15), its right edge from the row's;
+         *  its unit in a `star` px square, its middle `starX` from the edge (owner 2026-12-17: even, still) */
+        amt: { right: 35, starX: 21, star: 18 },
       },
       empty: { y: 62, box: 96, boxY: 48, lid: { w: 88, y: -22 }, moth: { w: 30, r: 34 }, titleY: 120, textY: 146, wrap: 306, h: 176 },
     },

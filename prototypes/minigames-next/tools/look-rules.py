@@ -11,6 +11,10 @@ R = {
     "set": r"\.(position|scale)\.set\(\s*-?(?!0(?![.\d]))\d",
     "assign": r"\.(x|y|width|height|rotation)\s*=\s*-?(?!0(?![.\d]))\d",
     "alpha": r"\balpha\s*[:=]\s*0?\.\d",
+    "set2": r"\.(position|scale|pivot)\.set\([^,()]*,\s*-?(?!0(?![.\d]))\d",
+    "pic": r"\b(pic|sharpPic)\(\s*[\"'`][^\"'`]+[\"'`]\s*,\s*-?(?!0(?![.\d]))\d",
+    "unit": r"(?<![\w.#-])(?!0(?![.\d]))\d*\.?\d+(px|ms|deg|dvh|vh|vw|em)\b",
+    "cssAlpha": r"(opacity\s*:\s*|\)\s*/\s*)0?\.\d",
 }
 # "num": any other number. Allowed everywhere: 0-4 (indices, halves, quarters), 0.5, and unit numbers (10, 16, 60,
 # 100, 180, 255, 360, 1000, 1024, 1048576). Logic-only files (no look in them) are exempt from this one rule.
@@ -21,7 +25,7 @@ NUM_EXEMPT = ("src/services/", "src/core/telemetry.ts", "src/core/probe.ts", "sr
 STRINGS = re.compile(r"(['\"])(?:\\.|(?!\1).)*\1")
 verbose = "-v" in sys.argv
 total = collections.Counter()
-for f in sorted(glob.glob("src/**/*.ts", recursive=True)):
+for f in sorted(glob.glob("src/**/*.ts", recursive=True) + glob.glob("src/boot/*.js")):
     f = f.replace("\\", "/")
     if f.startswith("src/design/") or f.startswith("src/lab/"):
         continue

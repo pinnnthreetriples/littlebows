@@ -5,7 +5,8 @@
 
 import { toBrand } from "./brand";
 
-/** Palette as drawn, 1 = lightest step of a family. Values are 0xRRGGBB. Names follow the old game's ds/tokens.css.
+/** Palette as drawn, 1 = lightest step of a family. Values are 0xRRGGBB. Names follow the old game's ds/tokens.css; a step
+ *  nothing uses any more is taken out (2026-12-17), so a family may skip numbers.
  *  The game uses `palette` below: the same colours with every violet moved to the brand (design/brand.ts). */
 const drawn = {
   white: 0xffffff,
@@ -15,22 +16,22 @@ const drawn = {
   dim5: 0x8c8c8c,
   black: 0x000000,
   gold1: 0xfffbe0, gold2: 0xfffacd, gold3: 0xfff3b8, gold4: 0xffec96, gold5: 0xffe14d, gold6: 0xffd66b,
-  gold7: 0xffbe50, gold8: 0xf4b93a, gold9: 0xffb81c, gold10: 0xe39a17, gold11: 0x8a5600,
-  yellow1: 0xfffff0, yellow2: 0xfffde0, yellow3: 0xffffd2, yellow4: 0xf4ffb0,
+  gold7: 0xffbe50, gold8: 0xf4b93a, gold9: 0xffb81c, gold10: 0xe39a17,
+  yellow2: 0xfffde0,
   orange1: 0xffecd6, orange2: 0xffc478, orange3: 0xffaa3c, orange4: 0xff8c50, orange5: 0xff8c14,
-  orange6: 0xff6e14, orange7: 0xa04e00, orange8: 0x6e3200, orange9: 0x3a1a00,
-  red1: 0xfff0f0, red2: 0xff9678, red3: 0xff8aa0, red4: 0xff7878, red5: 0xff5a8c, red6: 0xff3c78,
+  orange7: 0xa04e00, orange8: 0x6e3200, orange9: 0x3a1a00,
+  red1: 0xfff0f0, red2: 0xff9678, red3: 0xff8aa0, red5: 0xff5a8c, red6: 0xff3c78,
   red7: 0xff2d55, red8: 0xd4002f, red9: 0x7a2a10, red10: 0x6e1e3c, red11: 0x8a0a22,
-  pink1: 0xff8cdc, pink2: 0xff5fb8, pink3: 0x7a1848,
+  pink3: 0x7a1848,
   violet1: 0xeadcff, violet2: 0xd9c4ff, violet3: 0xbfa8ee, violet4: 0xa59cc8, violet5: 0x8a45ee,
-  violet6: 0x6a6190, violet7: 0x8a2cf5, violet8: 0x6b4a9c, violet9: 0x6a35d8, violet10: 0x7a1fb0,
-  violet11: 0x5c1e96, violet12: 0x36295f, violet13: 0x54107a, violet14: 0x3a108a, violet15: 0x2a2446, violet16: 0x320a6e,
-  ink1: 0x501400, ink2: 0x5a0018, ink3: 0x1d1438, ink4: 0x3c0028, ink5: 0x280046, ink6: 0x140028,
-  blue1: 0x5a5284, blue2: 0x0b3d8c, blue3: 0x06224f, blue4: 0x1c1836, blue5: 0x5aa0ff,
-  night1: 0xb78aff, night2: 0x7827bc, night3: 0x351578, night4: 0x191052, night5: 0x09072b,
+  violet7: 0x8a2cf5, violet9: 0x6a35d8,
+  violet12: 0x36295f, violet13: 0x54107a, violet14: 0x3a108a, violet16: 0x320a6e,
+  ink2: 0x5a0018, ink3: 0x1d1438, ink4: 0x3c0028, ink5: 0x280046, ink6: 0x140028,
+  blue2: 0x0b3d8c, blue3: 0x06224f, blue5: 0x5aa0ff,
+  night1: 0xb78aff, night2: 0x7827bc, night4: 0x191052, night5: 0x09072b,
   cyan1: 0xc8f7ff, cyan2: 0x63e9ff,
-  green1: 0xf3ffe9, green2: 0xb9ffd2, green3: 0x78ffaa, green4: 0x78ff8c, green5: 0x50e68c, green6: 0x35d97a,
-  green7: 0x18b866, green8: 0x0b9a47, green9: 0x06742f, green10: 0x06512a, green11: 0x003c14,
+  green2: 0xb9ffd2, green3: 0x78ffaa, green4: 0x78ff8c, green5: 0x50e68c, green6: 0x35d97a,
+  green8: 0x0b9a47, green10: 0x06512a, green11: 0x003c14,
   /** the turbo's carnival salute (confetti, energy orbs, screen edges, the button's word): crimson, lilac, turquoise,
    *  cream. Only the turbo uses them. */
   crimson1: 0xff3264, lilac1: 0xa44bff, teal1: 0x32e7da, cream1: 0xfff6d7,
@@ -45,19 +46,7 @@ export type ColorName = keyof typeof palette;
 
 /** Roles: what a colour is for. New code uses a role when one fits. */
 export const role = {
-  text: "white",
-  textSoft: "violet2",
-  textDim: "violet4",
-  reward: "gold6",
-  shade: "ink5",
-  shadeDeep: "ink6",
-  danger: "red7",
-  success: "green6",
   pageBg: "violet13", // first paint and Telegram's bars
-  nightBg: "night5",
-  panelTop: "violet7",
-  panelBottom: "violet14",
-  rim: "gold5",
   focus: "gold5",
 } as const satisfies Record<string, ColorName>;
 
@@ -79,7 +68,6 @@ export const grid = {
 
 /** Spacing scale: multiples of the grid step only. */
 export const space = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64 } as const;
-export type Space = keyof typeof space;
 
 export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999 } as const;
 
@@ -122,7 +110,7 @@ export const time = {
   long1: 0.4, long2: 0.45, long3: 0.5, long4: 0.55,
   xlong1: 0.6, xlong2: 0.7, xlong3: 0.8, xlong4: 1.0,
   loop1: 1.2, loop2: 1.6, loop3: 1.8, loop4: 2.2, loop5: 2.4, loop6: 2.6, loop7: 2.8, loop8: 3.2,
-  loop9: 3.6, loop10: 4, loop11: 5, loop12: 6, loop13: 2, loop14: 2.1, loop15: 2.3, loop16: 2.7,
+  loop9: 3.6, loop10: 4, loop11: 5, loop12: 6,
   turn1: 34, turn2: 40, turn3: 50,
   /** press feedback (SPEC §5): down 80 ms, back 140 ms */
   pressDown: 0.08, pressUp: 0.14,
@@ -152,14 +140,6 @@ export type Ease = keyof typeof ease;
 /** Stacking order of the whole page (Pixi layers and DOM overlays share it). */
 export const z = {
   scene: 0, sceneFx: 10, hud: 20, dim: 30, sheet: 31, modal: 40, flight: 50, toast: 60, flash: 70, tele: 100,
-} as const;
-
-/** Wheel rules shared by the home wheel, the game and the night room. */
-export const wheel = {
-  minSectors: 4,
-  maxSectors: 12,
-  spin: { turns: 6, duration: 5.2, turboDuration: 2.2, settle: 0.45, ease: "power4.out" },
-  lamps: { count: 24, chase: 0.09, idleBlink: 1.2 },
 } as const;
 
 /** Performance budgets per scene kind (SPEC §4). */

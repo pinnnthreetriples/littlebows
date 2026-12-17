@@ -88,6 +88,4 @@ export function contain(r: Rect, aspect = 1, fill = 1): Rect {
   }
   return { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h };
 }
-/** Scale so a picture of (pw, ph) covers (w, h). */
-export const coverScale = (pw: number, ph: number, w: number, h: number): number => Math.max(w / pw, h / ph);
 export { snap };

@@ -75,7 +75,6 @@ export function setContextLost(v: boolean): void {
 export function setRenderPaused(v: boolean): void {
   renderPaused = v;
 }
-export const isSleeping = (): boolean => sleeping;
 
 /** Waits for the next frame, or 50 ms when no frame comes (a hidden page has none): spreads work over frames without
  * ever stalling. */

@@ -3,6 +3,7 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { palette } from "../../design/tokens";
+import { plate } from "../../ui/pixi/frames";
 import { profileLook } from "../../design/parts/profile";
 import { lineOf } from "../../design/type-set";
 import { uiLook } from "../../design/parts/ui";
@@ -63,94 +64,95 @@ const bob = (c: Container, base: number, period: number, dy: number, delay = 0):
 // the number and the star) on the start side and the quiet «ПОПОЛНИТЬ» capsule on the other.
 export interface WalletCard extends Part {
   name: Sticker; num: Sticker; numHolder: Container; caption: Sticker;
-  setName(n: string, handle?: string): void; setNum(text: string): void; setPhoto(url?: string): void; setTopup(text: string): void;
+  setName(n: string, handle?: string): void; setNum(text: string): void; setTopup(text: string): void;
+  /** the player's Telegram photo on the avatar's glass (none: the initial stays) */
+  setPhoto(img: ImageBitmap | null): void;
+  /** the card's width: the column of the screen's grid */
+  setW(w: number): void;
 }
-/** `scale`: the page's scale on the screen (under 1 on a window narrower than the 390 design: the small lines grow back to
- *  legible.px) */
-export function walletCard(onTopup: () => void, scale = 1): WalletCard {
-  const C = L.wallet, A = C.av, N = C.name, pad = C.pad, mid = C.split / 2;
+export function walletCard(onTopup: () => void): WalletCard {
+  const C = L.wallet, A = C.av, N = C.name, B = C.bal, pad = C.pad;
+  let W = 0;
   const root = new Container({ label: "wallet" }), anims: Anim[] = [];
-  // the player
+  // the player: the avatar, the name and the @username under it
   const av = new Container({ label: "avatar" });
-  av.position.set(pad + A.size / 2, mid);
   const frame = pic("cx_base", A.size);
   const letter = new Sticker({ text: "?", role: "big" });
   const photo = new Container({ label: "photo" });
   av.addChild(frame, letter, photo);
-  const nameX = pad + A.size + N.gap;
-  const name = new Sticker({ text: " ", role: "name", shown: scale, fit: L.col - nameX - pad, anchor: 0 });
-  const handle = label(" ", "line", { shown: scale });
-  name.x = handle.x = nameX;
-  // the line between the player and the balance
-  const line = new Graphics().moveTo(pad, C.split).lineTo(L.col - pad, C.split).stroke({ color: palette[C.line.color], width: C.line.w, alpha: C.line.alpha });
-  // the balance
-  const caption = new Sticker({ text: " ", role: "cap", shown: scale, fit: L.col - 2 * pad, anchor: 0 });
-  caption.y = C.cap.y;
-  caption.x = pad;
-  const star = pic("rb_star", C.star.size);
+  const name = new Sticker({ text: " ", role: "name" });
+  const handle = label(" ", "line", { align: "center" });
+  // the balance: the star and the number as one group on the middle, the caption under it
+  const balance = new Container({ label: "balance" });
+  const star = pic("rb_star", B.star);
   anims.push(sparkle(star));
   const numHolder = new Container({ label: "number" });
-  numHolder.position.set(pad, C.row);
   const num = new Sticker({ text: "0", role: "big", fit: C.num.fit, anchor: 0 });
-  numHolder.addChild(num, star);
-  // the star stands after the number, however long it is
+  numHolder.addChild(num);
+  balance.addChild(star, numHolder);
+  const caption = new Sticker({ text: " ", role: "line" });
+  root.addChild(av, name, handle, balance, caption);
   const setNum = (text: string): void => {
     num.text = text;
-    star.x = num.textWidth + C.star.gap + C.star.size / 2;
+    const w = B.star + B.gap + num.textWidth;
+    star.position.set(-w / 2 + B.star / 2, 0);
+    numHolder.position.set(-w / 2 + B.star + B.gap, 0);
   };
-  root.addChild(av, name, handle, line, caption, numHolder);
-  // «ПОПОЛНИТЬ»: the capsule of «ПОКАЗАТЬ ЕЩЁ», on the other side of the balance (made again for a language)
-  let btn: SmallButton | null = null;
+  // «ПОПОЛНИТЬ»: the capsule of «ПОКАЗАТЬ ЕЩЁ», as wide as the card's inside (made again for a language or a width)
+  let btn: SmallButton | null = null, btnText = "";
+  const makeBtn = (): void => {
+    btn?.destroy({ children: true });
+    btn = null;
+    if (!btnText || !W) return;
+    btn = smallButton(btnText, { kind: "cap", h: C.btn.h, w: W - 2 * pad });
+    btn.position.set(pad, C.btn.y);
+    pressable(btn, onTopup);
+    root.addChild(btn);
+  };
   return {
-    root, anims, name, num, numHolder, caption, setNum,
+    // the count-up's bump swells the star and the number together, about their middle
+    root, anims, name, num, numHolder: balance, caption, setNum,
     setName(n, h) {
       name.text = n;
       letter.text = (n || "?").trim().charAt(0).toUpperCase() || "?";
       handle.text = h ? "@" + h : " ";
       handle.visible = !!h;
-      // with a handle the two lines share the middle of the top part; alone the name stands on it
-      name.y = h ? mid - N.pair : mid;
-      handle.y = mid + N.pair;
+      // with a handle the two lines share their place; alone the name stands on it
+      name.y = h ? N.y - N.pair : N.y;
+      handle.y = N.y + N.pair;
     },
-    setPhoto(url) {
-      photo.removeChildren().forEach((c) => c.destroy());
-      letter.visible = true;
-      if (!url) return;
-      const img = new Image();
-      img.referrerPolicy = "no-referrer";
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const sp = new Sprite(Texture.from(img));
-          const d = A.size * A.glass;
-          sp.anchor.set(0.5);
-          sp.scale.set(d / Math.min(sp.texture.width, sp.texture.height));
-          const m = new Graphics().circle(0, 0, d / 2).fill(palette.white);
-          photo.addChild(sp, m);
-          sp.mask = m;
-          letter.visible = false;
-        } catch {
-          /* a picture the page may not read: the letter stays */
-        }
-      };
-      img.src = url;
+    setPhoto(img) {
+      photo.removeChildren().forEach((c) => c.destroy({ texture: true }));
+      letter.visible = !img;
+      if (!img) return;
+      const sp = new Sprite(Texture.from(img));
+      const d = A.size * A.glass;
+      sp.anchor.set(0.5);
+      sp.scale.set(d / Math.min(sp.texture.width, sp.texture.height));
+      const m = new Graphics().circle(0, 0, d / 2).fill(palette.white);
+      photo.addChild(sp, m);
+      sp.mask = m;
     },
     setTopup(text) {
-      btn?.destroy({ children: true });
-      btn = smallButton(text, { kind: "cap", shown: scale, h: C.btn.h, minW: C.btn.minW });
-      btn.position.set(L.col - pad - btn.w, C.row - btn.h / 2);
-      // the number never runs under the button: it shrinks to the room left of it
-      num.setFit(btn.x - 2 * C.star.gap - C.star.size - numHolder.x);
-      setNum(num.text);
-      pressable(btn, onTopup);
-      root.addChild(btn);
+      btnText = text;
+      makeBtn();
+    },
+    setW(w) {
+      W = w;
+      av.position.set(W / 2, A.y);
+      name.x = handle.x = balance.x = caption.x = W / 2;
+      name.setFit(W - 2 * pad);
+      caption.setFit(W - 2 * pad);
+      balance.y = B.y;
+      caption.y = C.cap.y;
+      makeBtn();
     },
   };
 }
 
 // ---- the three tiles (попытки / ключи / выиграно) ----------------------------------------------------------------
 export interface Tile extends Part { num: Sticker; cap: StarLine; setW(w: number): void; say(text: string, short: string): void }
-export function tile(kind: "tries" | "keys" | "won", scale = 1): Tile {
+export function tile(kind: "tries" | "keys" | "won"): Tile {
   const T = L.mini;
   const root = new Container({ label: kind }), anims: Anim[] = [];
   const holder = new Container({ label: "icon" });
@@ -178,7 +180,7 @@ export function tile(kind: "tries" | "keys" | "won", scale = 1): Tile {
     anims.push(beat(s, M.beat.period * M.coinStarPhase), gl.anim, bob(icon, 0, M.float.period, M.float.dy));
   }
   const num = new Sticker({ text: "0", role: "num", fit: T.num.fit });
-  const c = new StarLine(" ", "cap", { align: 0.5, shown: scale });
+  const c = new StarLine(" ", "cap", { align: 0.5 });
   root.addChild(holder, num, c);
   let width = Infinity;
   return {
@@ -203,34 +205,33 @@ const KIND_ART: Record<string, ArtName> = {
   topup: "rb_star", spin: "tk_body", win: "st_coin", won_video: "ic_video", won_tries: "ic_ticket", won_key: "nt_key", won_discount: "ic_discount", chests: "ic_vchest",
 };
 /** `after`: the small picture after the amount (a star for stars; null: the amount says it all, e.g. a percent) */
-export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, scale = 1, after: ArtName | null = "rb_star"): Part {
+export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, after: ArtName | null = "rb_star"): Part {
   const R = L.hist.row;
   const root = new Container({ label: "row" }), anims: Anim[] = [];
-  const bg = new Graphics()
-    .roundRect(0, 0, w, L.hist.list.rowH, R.r).fill({ color: palette[R.fill], alpha: R.fillA })
-    .roundRect(R.strokeW / 2, R.strokeW / 2, w - R.strokeW, L.hist.list.rowH - R.strokeW, R.r - R.strokeW / 2).stroke({ color: palette[R.stroke], alpha: R.strokeA, width: R.strokeW });
+  const bg = plate(w, L.hist.list.rowH, { r: R.r, fill: R.fill, alpha: R.fillA, rim: R.stroke, rimAlpha: R.strokeA, rimW: R.strokeW });
   const ic = pic(KIND_ART[kind] ?? "st_coin", R.icon.size);
   const iconY = L.hist.list.rowH / 2;
   ic.position.set(R.icon.x, iconY);
   anims.push((t) => (ic.y = iconY - M.bob.dy * unit(t, M.bob.period, R.icon.bobDelay * k)));
-  const tt = label(title, "row", { shown: scale });
+  const tt = label(title, "row");
   tt.position.set(R.title.x, R.title.y);
-  const dd = label(date, "line", { shown: scale });
+  const dd = label(date, "line");
   dd.position.set(R.date.x, R.date.y);
   const am = label(amount, plus ? "sumIn" : "sumOut", { align: "right" });
   am.position.set(w - (after ? R.amt.right : R.amt.starX - R.amt.star / 2), iconY);
   root.addChild(bg, ic, tt, dd, am);
   if (after) {
+    // every unit (a star, a ticket, a video) fills the same square and holds still: the column of sums stays even
     const st = pic(after, R.amt.star);
+    if (st.height > R.amt.star) st.scale.set((st.scale.x * R.amt.star) / st.height);
     st.position.set(w - R.amt.starX, iconY);
-    anims.push(sparkle(st, 0));
     root.addChild(st);
   }
   return { root, anims };
 }
 
 // ---- the empty list ----------------------------------------------------------------------------------------------
-export function emptyState(title: string, text: string, w: number, scale = 1): Part {
+export function emptyState(title: string, text: string, w: number): Part {
   const E = L.hist.empty;
   const root = new Container({ label: "empty" }), anims: Anim[] = [];
   const box = pic("eb_box", E.box);
@@ -242,9 +243,9 @@ export function emptyState(title: string, text: string, w: number, scale = 1): P
     (t) => (lid.y = E.boxY + E.lid.y - M.lidDrift.dy * unit(t, M.lidDrift.period)),
     (t) => moth.position.set(w / 2 + E.moth.r * Math.cos((t / M.moth.period) * TAU), E.boxY - E.moth.r * M.moth.bounce + E.moth.r * M.moth.bounce * Math.sin((t / M.moth.period) * TAU)),
   );
-  const tt = new Sticker({ text: title, role: "head", shown: scale, fit: w });
+  const tt = new Sticker({ text: title, role: "head", fit: w });
   tt.position.set(w / 2, E.titleY);
-  const tx = label(text, "text", { shown: scale, align: "center", wrap: E.wrap });
+  const tx = label(text, "text", { align: "center", wrap: E.wrap });
   // the first line stands at textY, the next ones under it
   tx.position.set(w / 2, E.textY + (tx.height - lineOf(tx.fontPx)) / 2);
   root.addChild(box, lid, moth, tt, tx);

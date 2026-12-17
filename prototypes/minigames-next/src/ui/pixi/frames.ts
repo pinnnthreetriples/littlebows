@@ -1,11 +1,13 @@
-// Stretchable frames cut from the art (the old CSS border-image recipes): capsule (button2), panel, jelly fills.
-// A frame grows in width and height; its corners keep the size the design gives (border = h/2 for a capsule).
-import { Container, Graphics, NineSliceSprite, Sprite, type Texture } from "pixi.js";
+// Stretchable frames cut from the art (the old CSS border-image recipes): capsule (button2), panel, jelly fills; and the
+// plain plate painted by code (plate). A frame grows in width and height; its corners keep the size the design gives
+// (border = h/2 for a capsule).
+import { CanvasSource, Container, Graphics, NineSliceSprite, Sprite, Texture, TilingSprite } from "pixi.js";
 import { art, type ArtName } from "../../design/art";
 import { tex } from "../../core/assets";
 import { band } from "../../fx/textures";
 import { uiLook } from "../../design/parts/ui";
-import { palette } from "../../design/tokens";
+import { palette, rgba, type ColorName } from "../../design/tokens";
+import { atlasPiece } from "./atlas";
 import { smooth } from "./smooth";
 
 /** A 9-slice of an art piece. `border` = the on-screen width of the slice edge in CSS px. */
@@ -53,6 +55,35 @@ export const panel = (w: number, h: number, border: number = uiLook.frames.panel
 export const jelly = (w: number, h: number, tone: "green" | "gold" | "pink" = "green"): Frame =>
   new Frame(tone === "green" ? "bt_glass" : tone === "gold" ? "gl_gold" : "gl_pink", w, h, h / 2);
 
+/** A plain plate: a rounded box in one colour of the palette (`r`: its corners, h/2 = a capsule) and, if `rim` is given, a
+ *  thin line of `rimW` just inside its edge. */
+export interface PlateLook { fill: ColorName; alpha: number; r?: number; rim?: ColorName; rimAlpha?: number; rimW?: number }
+const plates = new Map<string, Texture>();
+/** A plain plate (the dark plate under a price, the pocket on a button, a history row, a sheet's error box). Painted once
+ *  into the atlas by the canvas, whose edges are smooth: a Graphics shape comes out in steps (the game runs with
+ *  antialias off). One texture per size and look. Origin: its top-left. */
+export function plate(w: number, h: number, o: PlateLook): Sprite {
+  const r = o.r ?? h / 2, key = [w, h, r, o.fill, o.alpha, o.rim, o.rimAlpha, o.rimW].join(":");
+  let t = plates.get(key);
+  if (!t) {
+    t = atlasPiece(w, h, (c) => {
+      c.beginPath();
+      c.roundRect(0, 0, w, h, r);
+      c.fillStyle = rgba(o.fill, o.alpha);
+      c.fill();
+      if (!o.rim || !o.rimW) return;
+      const e = o.rimW / 2;
+      c.beginPath();
+      c.roundRect(e, e, w - o.rimW, h - o.rimW, Math.max(0, r - e));
+      c.lineWidth = o.rimW;
+      c.strokeStyle = rgba(o.rim, o.rimAlpha ?? 1);
+      c.stroke();
+    });
+    plates.set(key, t);
+  }
+  return new Sprite(t);
+}
+
 /** A light band that sweeps across a box every `period` seconds (old `.sheen`). It is cut to its box with round ends
  *  (the capsule and jelly frames, radius h/2): the band never passes outside the button or plate (owner 2026-12-14). */
 export class Sheen extends Container {
@@ -86,5 +117,49 @@ export class Sheen extends Container {
     const x = -this.w * SH.startK + p * this.w * SH.travelK;
     this.sp.x = x;
     this.sp.visible = p > 0 && p < 1;
+  }
+}
+
+let stripeTex: Texture | null = null;
+function stripeTile(): Texture {
+  if (stripeTex) return stripeTex;
+  const S = uiLook.stripes;
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil(S.period);
+  cv.height = S.h;
+  const c = cv.getContext("2d")!;
+  for (const i of S.repeats) {
+    const x0 = i * S.len * S.dirX, y0 = i * S.len * S.dirY;
+    const g = c.createLinearGradient(x0, y0, x0 + S.len * S.dirX, y0 + S.len * S.dirY);
+    for (const [at, a] of S.stops) g.addColorStop(at, rgba("white", a * S.alpha));
+    c.fillStyle = g;
+    c.fillRect(0, 0, cv.width, cv.height);
+  }
+  stripeTex = new Texture({ source: new CanvasSource({ resource: cv }) });
+  return stripeTex;
+}
+
+/** The light stripes that run over a progress bar's fill, cut by the fill's own jelly picture (a mask drawn by code came
+ *  out in steps). One for every bar of the game: the home cards and the sheets' Bar. `fit` takes the fill's box. */
+export class Stripes extends Container {
+  private flow = new TilingSprite({ texture: stripeTile() });
+  private clip: ReturnType<typeof jelly>;
+  constructor(tone: Parameters<typeof jelly>[2], h: number) {
+    super({ label: "stripes" });
+    this.clip = jelly(10, h, tone);
+    this.flow.mask = this.clip;
+    this.addChild(this.flow, this.clip);
+  }
+  fit(x: number, y: number, w: number, h: number): void {
+    const I = uiLook.stripes.inset;
+    this.flow.width = Math.max(1, w - 2 * I);
+    this.flow.height = h - 2 * I;
+    this.flow.position.set(x + I, y + I);
+    this.clip.resize(this.flow.width, this.flow.height);
+    this.clip.position.set(this.flow.x, this.flow.y);
+  }
+  /** `t`: seconds of the clock */
+  tick(t: number): void {
+    this.flow.tilePosition.x = (t / uiLook.stripes.flowS) * uiLook.stripes.period;
   }
 }

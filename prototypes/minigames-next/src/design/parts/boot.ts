@@ -43,11 +43,31 @@ export const bootLook = {
       /** where the star stands and how high it jumps from there; its lean and crouch; the moments of a beat */
       places: [[26, 98], [74, 94], [50, 88]], hops: [40, 54, 34], lean: 9, crouch: 0.28,
       at: { glint: 0.1, lean: 0.14, crouch: 0.3, jump: 0.38, land: 0.62 }, glintU: 0.2,
-      /** the lamps: where they hang, how late each follows, the glass from the hook (x, y), the lamp's own turn in its picture */
-      lamps: [8, 92], lampY: -6, late: [0.2, 0.34], glass: [1.77, 13], lampTurn: 28, beamLen: 60,
-      trail: 10, burst: 7, burstS: 0.55,
-      /** a low wide window: the floor is nearer, everything is a little smaller */
-      low: { flat: 0.52, y: 18.5, size: 0.85 },
+      /** the lamps: where they hang, how late each follows, the glass from the hook (x, y), the lamp's own turn in its picture, the beam
+       *  picture's length at scale 1 and how far past the aim it reaches (hundredths of the act's width; the light itself: parts/spotlight.ts) */
+      lamps: [8, 92], lampY: -6, late: [0.2, 0.34], glass: [1.77, 13], lampTurn: 28, beamLen: 60, beamReach: 5,
+      sparks: 10, bursts: 7, burstS: 0.55,
+      /** a low wide window (wider than `ratio` × its height): the floor is nearer, everything is a little smaller */
+      low: { ratio: 1.2, flat: 0.52, y: 18.5, size: 0.85 },
+      /** the star's body (shares of a beat; sizes as shares of its own): it leans back over `leanIn` and straightens in
+       *  `leanOut` before the crouch; crouching it widens by `widen` of the squash and keeps `turnK` of the lean, as at the
+       *  take-off; in the air it stretches (`stretch`: taller, narrower); landed it rings out (`squash`: lower, wider; `damp`,
+       *  `freq`); a crouch takes it down by `sink` (hundredths at full squash) */
+      body: { leanIn: 0.1, leanOut: 0.03, widen: 0.7, turnK: 0.5, stretch: [0.25, 0.12], squash: [0.3, 0.2], damp: 9, freq: 22, sink: 13 },
+      /** a lamp lights the star fully within `near` hundredths; the pool and the shadow lie `floorDy` under its feet */
+      near: 15, floorDy: 12,
+      /** the shadow: smaller by `shrink` and fainter by `fade` in the air, from `alpha` */
+      shadow: { shrink: 0.35, alpha: 0.55, fade: 0.25 },
+      /** the sparks behind it in the air: `step` s apart, each smaller by `shrink`, `jitter` and `drop` hundredths apart */
+      trail: { step: 0.03, shrink: 0.06, jitter: 2, drop: 0.3 },
+      /** the sparks of a landing: a fan of `arc` degrees from `from`, size `size[0]` × life + `size[1]`; they fly `reach`
+       *  hundredths (x, y) from `dy` over the floor and fall `fall` */
+      burst: { arc: 156, from: -168, size: [1.7, 0.2], reach: [28, 36], dy: 11, fall: 60 },
+      /** the glint over the star: its way over the star's box (x, y: from, by; shares of its size), its turn (degrees), its
+       *  size (from, by) */
+      glintPath: { x: [0.15, 0.7], y: [0.17, 0.55], turn: 90, size: [0.7, 1.5] },
+      /** the glow behind the star: alpha from, by the lamps' light */
+      glow: [0.1, 0.5],
     },
   },
   /** the end: at least this long between the last bulb's signal and the fade (ms), the fade (s), the slide to the home's place */

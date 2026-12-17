@@ -1,13 +1,11 @@
 // The welcome window of the tutorial's first step: the stars on top, the ribbon with the greeting laid over the top edge of
-// the gold panel, the big line, the words, the button and a small «skip» link. On a wide, low window it goes in two columns.
+// the gold panel, the big line, the words and the button. On a wide, low window it goes in two columns.
 // It lays itself out for the screen it is given and shrinks to fit (never under its own minimum scale).
-import { Container, Graphics } from "pixi.js";
+import { Container } from "pixi.js";
 import { introLook } from "../../design/parts/intro";
-import { palette } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
 import { panel, type Frame } from "../pixi/frames";
 import { LampButton } from "../pixi/lampButton";
-import { label, pressable, type Label } from "../pixi/kit";
 import { Ribbon } from "../pixi/ribbon";
 import { letterSize, measure, Sticker } from "../pixi/sticker";
 import { Stars } from "./stars";
@@ -21,7 +19,7 @@ const BAND_END = RB.band.pad + BAND_H;
 /** the whole ribbon box's width (band, margins and the tails' reach) */
 const RIBBON_W = RB.band.x * 2 + RB.band.w;
 
-export interface WelcomeText { title: string; big: string; body: string; go: string; skip: string }
+export interface WelcomeText { title: string; big: string; body: string; go: string }
 
 export class Welcome extends Container {
   readonly stars = new Stars();
@@ -29,23 +27,17 @@ export class Welcome extends Container {
   private frame: Frame | null = null;
   private body: Words;
   private button: LampButton;
-  private link = new Container({ label: "skip" });
-  private linkText: Label;
-  private linkLine = new Graphics();
   private bigLines: Sticker[] = [];
   /** everything laid out at scale 1 sits in here; the window scales and centres it */
   private comp = new Container({ label: "welcomeComp" });
   private panelW = 0;
   private bottom = 0;
 
-  constructor(private text: WelcomeText, onGo: () => void, onSkip: () => void) {
+  constructor(private text: WelcomeText, onGo: () => void) {
     super({ label: "welcome" });
     this.ribbon = new Ribbon(text.title, "legend");
     this.body = new Words(text.body);
     this.button = new LampButton(text.go, V.button.w, { onTap: onGo });
-    this.linkText = label(text.skip, "text", { align: "center" });
-    this.link.addChild(this.linkLine, this.linkText);
-    pressable(this.link, onSkip, { hit: { x: -V.link.hit.w / 2, y: -V.link.hit.h / 2, w: V.link.hit.w, h: V.link.hit.h } });
     this.addChild(this.comp);
   }
 
@@ -56,12 +48,22 @@ export class Welcome extends Container {
     const comp = this.comp;
     // the greeting and the big line are main words: they never show under `mainPx` on the screen, so they grow past their share
     // when the window shrinks it (a narrow screen crops its cloth, never its words)
+    // a window shrunk under its own size grows as wide as the screen lets it, so its words take fewer lines; a screen too
+    // short for the whole window even at its smallest scale leaves out the stars over the ribbon, then the big line (the
+    // list under it says the same)
     let rk: number = V.ribbon.k, bk = 1, s = 1;
-    for (let i = 0; i < V.fitPasses; i++) {
-      this.compose(wide, rk, bk);
-      s = Math.max(V.minScale, Math.min(1, availW / this.panelW, availH / this.bottom));
-      rk = Math.max(V.ribbon.k, V.mainPx / (this.ribbon.title.style.size * s));
-      bk = Math.max(1, V.mainPx / (letterSize("head") * s));
+    for (let drop = 0; ; drop++) {
+      let colW: number = V.panelW;
+      rk = V.ribbon.k;
+      bk = 1;
+      for (let i = 0; i < V.fitPasses; i++) {
+        this.compose(wide, rk, bk, drop, colW);
+        s = Math.max(V.minScale, Math.min(1, availW / this.panelW, availH / this.bottom));
+        if (!wide && s < 1) colW = Math.max(V.panelW, availW / s);
+        rk = Math.max(V.ribbon.k, V.mainPx / (this.ribbon.title.style.size * s));
+        bk = Math.max(1, V.mainPx / (letterSize("head") * s));
+      }
+      if (this.bottom * s <= availH || drop === 2) break;
     }
     comp.scale.set(s);
     // the composition is symmetric about x = 0 and runs from y = 0 to its bottom edge: its middle lands on the free room's
@@ -83,24 +85,26 @@ export class Welcome extends Container {
     return out;
   }
 
-  private compose(wide: boolean, rk: number, bk: number): void {
+  /** drop: 0 all of it, 1 without the stars, 2 also without the big line */
+  private compose(wide: boolean, rk: number, bk: number, drop: number, oneW: number): void {
     const comp = this.comp;
     comp.removeChildren();
     for (const l of this.bigLines) l.destroy({ children: true });
     this.bigLines = [];
-    const colW = wide ? V.colW : V.panelW;
+    const colW = wide ? V.colW : oneW;
     const innerW = colW - V.padX * 2;
     const xL = wide ? -(V.colW + V.colGap) / 2 : 0, xR = wide ? (V.colW + V.colGap) / 2 : 0;
-    const panelW = wide ? V.colW * 2 + V.colGap : V.panelW;
+    const panelW = wide ? V.colW * 2 + V.colGap : oneW;
     this.panelW = panelW;
-    const ribbonTop = V.stars.h - V.stars.overlap;
+    const ribbonTop = drop ? 0 : V.stars.h - V.stars.overlap;
+    this.stars.visible = !drop;
     const panelTop = ribbonTop + V.ribbon.panelDrop * rk;
     // left (or the only) column: stars, ribbon, the big words
     this.stars.position.set(xL, V.stars.h);
     this.ribbon.scale.set(rk);
     this.ribbon.position.set(xL - (RIBBON_W * rk) / 2, ribbonTop);
     let y = ribbonTop + BAND_END * rk + V.ribbon.below;
-    const bigLines = this.lines(innerW / bk).map((t, i) => {
+    const bigLines = (drop > 1 ? [] : this.lines(innerW / bk)).map((t, i) => {
       const st = new Sticker({ text: t, role: "head", fit: innerW / bk });
       st.scale.set(bk);
       st.position.set(xL, y + (i + 0.5) * V.big.line * bk);
@@ -108,25 +112,19 @@ export class Welcome extends Container {
       return st;
     });
     const leftEnd = y + bigLines.length * V.big.line * bk;
-    // right (or the same) column: the words, the button, the link
-    y = wide ? panelTop + V.padTop : leftEnd + V.big.gap;
+    // right (or the same) column: the words, the button
+    y = wide ? panelTop + V.padTop : leftEnd + (bigLines.length ? V.big.gap : 0);
     const text = this.body.layout(innerW);
     this.body.position.set(xR, y);
     y += text.h + V.body.gap;
     this.button.position.set(xR, y + this.button.h / 2);
-    y += this.button.h + V.button.gap;
-    const ly = y + V.link.h / 2;
-    this.link.position.set(xR, ly);
-    this.linkText.position.set(0, 0);
-    const lw = this.linkText.textWidth;
-    this.linkLine.clear().moveTo(-lw / 2, V.link.underlineDy).lineTo(lw / 2, V.link.underlineDy).stroke({ width: V.link.underline, color: palette[V.link.color] });
-    const rightEnd = ly + V.link.h / 2 + V.link.underlineDy;
+    const rightEnd = y + this.button.h;
     const bottom = Math.max(wide ? leftEnd : 0, rightEnd) + V.padB;
     this.bottom = bottom;
     this.frame?.destroy({ children: true });
     this.frame = panel(panelW, bottom - panelTop);
     this.frame.position.set(-panelW / 2, panelTop);
-    comp.addChild(this.frame, this.stars, this.ribbon, ...bigLines, this.body, this.button, this.link);
+    comp.addChild(this.frame, this.stars, this.ribbon, ...bigLines, this.body, this.button);
   }
 
   update(dt: number, t: number): void {

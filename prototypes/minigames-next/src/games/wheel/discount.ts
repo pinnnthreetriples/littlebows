@@ -4,11 +4,13 @@
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { winLook } from "../../design/parts/win";
-import { palette, rgba } from "../../design/tokens";
-import { glow } from "../../fx/textures";
+import { rgba } from "../../design/tokens";
+import { D2R } from "../../fx/curves";
 import { atlasPiece } from "../../ui/pixi/atlas";
-import { capsule, jelly } from "../../ui/pixi/frames";
-import { label, pic, pressable } from "../../ui/pixi/kit";
+import { Sheen } from "../../ui/pixi/frames";
+import { pill } from "../../screens/sheets/parts";
+import { pic, pressable } from "../../ui/pixi/kit";
+import { Stopwatch } from "../../ui/pixi/stopwatch";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { clockCells } from "../../ui/pixi/clock";
 import { Price } from "../../ui/pixi/starLine";
@@ -21,7 +23,7 @@ const CX: number = winLook.layout.cx;
 const clock = hms;
 
 interface Cell { box: Container; w: number; ch: string; cur: Sticker | null }
-interface Chip { n: number; holder: Container; rest: Container; on: Container; glow: Sprite }
+interface Chip { n: number; holder: Container; rest: Container; on: Container; sheen: Sheen }
 
 /** The divider: two gold lines fading out from a star (old .orn), drawn into `c`. */
 export function ornament(c: Container): { lines: Sprite[]; star: Sprite } {
@@ -56,9 +58,7 @@ export class DiscountRows {
   private ornLines: Sprite[] = [];
   private ornStar: Sprite;
   private watch = new Container({ label: "stopwatch" });
-  private swBtn!: Sprite;
-  private swHand!: Sprite;
-  private swFlame!: Sprite;
+  private sw = new Stopwatch(D.timer.sw.look);
   private cells: Cell[] = [];
   private left: number = D.timer.start;
   private chips: Chip[] = [];
@@ -69,6 +69,9 @@ export class DiscountRows {
   /** the shop's price of one video in stars (0: the server stated none: there is no price row, never dollars) */
   private unit = getOffer()?.unit ?? 0;
   private strike!: Sprite;
+  /** the glint on the new price's star; the star sways once it has popped in */
+  private starGlint = pic("fx_glint", D.price.star.glint.size);
+  private starLive = false;
   private priceTl: gsap.core.Timeline | null = null;
   private cellW = 0;
   private colonW = 0;
@@ -94,32 +97,23 @@ export class DiscountRows {
     const T = D.timer, SW = T.sw;
     const row = new Container({ label: "burnRow" });
     row.position.set(CX, D.y.timer);
-    // the stopwatch (34 x 44): case, crown button, spinning hand, flame
+    // the game's one stopwatch (ui/pixi/stopwatch.ts) in a box SW.w x SW.h, its case on the box's bottom; the box shakes
     const w = this.watch;
-    const cs = pic("sw_case", SW.w, 0, 1);
-    cs.position.set(SW.caseX, SW.h);
-    this.swBtn = pic("sw_btn", SW.btn.w, 0, 0);
-    this.swBtn.position.set(SW.btn.x, 0);
-    this.swHand = pic("sw_hand", SW.hand.w, 0.5, SW.hand.ay);
-    this.swHand.position.set(SW.hand.x + SW.hand.w / 2, SW.h - SW.hand.bottom - this.swHand.height * (1 - SW.hand.ay));
-    this.swFlame = pic("sw_flame", SW.flame.w, 0.5, SW.flame.ay);
-    this.swFlame.position.set(SW.flame.x + SW.flame.w / 2, SW.flame.y + this.swFlame.height * SW.flame.ay);
-    w.addChild(cs, this.swBtn, this.swHand, this.swFlame);
+    this.sw.position.set(SW.w / 2, SW.h - this.sw.getLocalBounds().maxY);
+    w.addChild(this.sw);
     w.pivot.set(SW.w / 2, SW.h * SW.pivotY);
-    const text = label(tr("win.burnsIn"), "text", { shown: this.stage });
     // digit cells: as wide as the widest digit
     const cells = clockCells("numS", letterSize("numS", this.stage));
     this.cellW = cells.digit;
     this.colonW = cells.colon;
     const chars = [...clock(this.left)];
     const digitsW = chars.reduce((a, ch) => a + (ch === ":" ? this.colonW : this.cellW), 0);
-    const total = SW.w + T.gap + text.width + T.gap + T.digitsGap - T.gap + digitsW;
+    // the stopwatch and the countdown alone (owner 2026-12-17: «"действует еще" убери вообще»)
+    const total = SW.w + T.digitsGap + digitsW;
     let x = -total / 2;
     w.position.set(x + SW.w / 2, SW.dy + SW.h * SW.pivotY - SW.h / 2);
-    x += SW.w + T.gap;
-    text.x = x;
-    x += text.width + T.digitsGap;
-    row.addChild(w, text);
+    x += SW.w + T.digitsGap;
+    row.addChild(w);
     for (const ch of chars) {
       const cw = ch === ":" ? this.colonW : this.cellW;
       const box = new Container({ label: "cell" });
@@ -171,23 +165,16 @@ export class DiscountRows {
     C.values.forEach((n, i) => {
       const holder = new Container({ label: `chip${n}` });
       holder.position.set(CX + (i - (C.values.length - 1) / 2) * C.pitch, D.y.chips);
-      const g = new Sprite(glow());
-      g.anchor.set(0.5);
-      g.blendMode = "add";
-            g.tint = palette[C.glow.tint];
-      g.width = C.glow.w;
-      g.height = C.glow.h;
-      g.alpha = 0;
-      // a tall plate: violet at rest, green glass when picked (owner 2026-12-15: the thin lamp buttons were small and pale)
-      const rest = capsule(C.w, C.h), on = jelly(C.w, C.h, "green");
-      rest.position.set(-C.w / 2, -C.h / 2);
-      on.position.set(-C.w / 2, -C.h / 2);
+      // the game's button body: violet at rest, green when picked, both in the gold rim
+      const rest = pill(C.w, C.h, "cap"), on = pill(C.w, C.h, "jelly");
+      const sheen = new Sheen(C.w, C.h, C.sheen.period, C.sheen.delay, C.sheen.alpha);
+      on.addChild(sheen);
       const btn = new Container({ label: "plate" });
       btn.addChild(rest, on);
+      btn.position.set(-C.w / 2, -C.h / 2);
       pressable(holder, () => this.setQty(n, 1), { hit: { x: -C.pitch / 2, y: -C.h / 2, w: C.pitch, h: C.h } });
-      // the number is gold on both plates: the green plate says which one is picked (owner 2026-12-16)
-      holder.addChild(g, btn, new Sticker({ text: String(n), role: "num" }));
-      this.chips.push({ n, holder, rest, on, glow: g });
+      holder.addChild(btn, new Sticker({ text: String(n), role: "num" }));
+      this.chips.push({ n, holder, rest, on, sheen });
       this.later.push(holder);
     });
   }
@@ -199,8 +186,6 @@ export class DiscountRows {
       const on = c.n === n;
       c.rest.visible = !on;
       c.on.visible = on;
-      c.holder.alpha = on ? 1 : C.restAlpha;
-      c.glow.alpha = on ? C.glow.alpha : 0;
       if (live) gsap.to(c.holder, { y: D.y.chips + (on ? C.up.y : 0), duration: C.move.duration, ease: C.move.ease });
       else c.holder.y = D.y.chips + (on ? C.up.y : 0);
       if (live) gsap.to(c.holder.scale, { x: on ? C.up.scale : 1, y: on ? C.up.scale : 1, duration: C.move.duration, ease: C.move.ease });
@@ -213,6 +198,11 @@ export class DiscountRows {
   private buildPrices(): void {
     this.tot.position.set(CX, D.y.price);
     this.tot.addChild(this.oldP, this.newP);
+    const G = D.price.star.glint, s = this.newP.star;
+    this.starGlint.blendMode = "add";
+    this.starGlint.alpha = 0;
+    this.starGlint.position.set(s.x + s.width * G.x, s.y + s.height * G.y);
+    this.newP.addChild(this.starGlint);
     if (this.unit > 0) this.later.push(this.tot);
   }
 
@@ -227,29 +217,38 @@ export class DiscountRows {
     this.oldP.text = num(total);
     this.newP.text = num(total - Math.floor((total * this.pct) / 100));
     const wo = this.oldP.textWidth;
-    // the struck line: red gradient, a dark outline and a soft red glow
-    const sw = wo + 2 * P.strikeOver, sh = P.strikeH;
-    const pad = P.strike.glowBlur;
-    this.strike = new Sprite(atlasPiece(sw + 2 * pad, sh + 2 * pad, (c) => {
-      c.shadowColor = rgba(P.strike.glow, P.strike.glowAlpha);
-      c.shadowBlur = pad * c.getTransform().d; // the blur ignores the canvas scale
-      c.fillStyle = rgba(P.strike.outline, P.strike.outlineAlpha);
-      c.fillRect(pad - 1, pad - 1, sw + 2, sh + 2);
-      c.shadowBlur = 0;
-      const g = c.createLinearGradient(pad, 0, pad + sw, 0);
-      g.addColorStop(0, rgba(P.strike.from, 1));
-      g.addColorStop(P.strike.midAt, rgba(P.strike.mid, 1));
-      g.addColorStop(1, rgba(P.strike.to, 1));
+    // the struck line: a small shaded bar with round ends and a dark edge, a light line along its top
+    const S = P.strike, sw = wo + 2 * P.strikeOver, e = S.edge, H = S.h + 2 * e, W = sw + 2 * e;
+    this.strike = new Sprite(atlasPiece(W, H, (c) => {
+      c.beginPath();
+      c.roundRect(0, 0, W, H, H / 2);
+      c.fillStyle = rgba(S.outline, 1);
+      c.fill();
+      const g = c.createLinearGradient(0, e, 0, e + S.h);
+      for (const [at, col] of S.shade) g.addColorStop(at, rgba(col, 1));
+      c.beginPath();
+      c.roundRect(e, e, sw, S.h, S.h / 2);
       c.fillStyle = g;
-      c.fillRect(pad, pad, sw, sh);
+      c.fill();
+      c.beginPath();
+      c.moveTo(e + S.h / 2, e + S.gloss.inset);
+      c.lineTo(e + sw - S.h / 2, e + S.gloss.inset);
+      c.lineCap = "round";
+      c.lineWidth = S.gloss.w;
+      c.strokeStyle = rgba("white", S.gloss.alpha);
+      c.stroke();
     }));
+    // it grows from its lower left end, leaning across the price's middle
+    const turn = S.turn * D2R;
     this.strike.anchor.set(0, 0.5);
-    this.strike.position.set(-wo / 2 - P.strikeOver - pad, P.strikeY);
+    this.strike.rotation = turn;
+    this.strike.position.set((-W / 2) * Math.cos(turn), P.strikeY - (W / 2) * Math.sin(turn));
     this.oldP.addChild(this.strike);
     this.newP.visible = false;
     this.oldP.x = 0;
     this.oldP.num.parts.forEach((p) => (p.alpha = 0));
     this.strike.scale.x = 0;
+    this.resetStar();
     if (!live) return;
     this.playPrice();
   }
@@ -267,18 +266,35 @@ export class DiscountRows {
     this.oldP.num.parts.forEach((p) => (p.alpha = 0));
     this.strike.scale.x = 0;
     this.newP.visible = false;
+    this.resetStar();
     tl.add(stamp(this.oldP.num, P.stamp), 0);
     tl.fromTo(this.strike.scale, { x: 0 }, { ...winLook.rest, duration: P.line.duration, ease: P.line.ease }, P.line.at);
+    // the old price dims under its line; the line stays bright
+    tl.to([this.oldP.num, this.oldP.star], { alpha: P.strike.dim, duration: P.strike.dimFor }, P.line.at + P.line.duration);
     tl.fromTo(this.oldP.scale, { ...winLook.rest }, { x: P.hop.scale, y: P.hop.scale, duration: P.hop.duration, yoyo: true, repeat: 1 }, P.hop.at);
     tl.call(() => {
       if (!this.alive) return;
       this.newP.visible = true;
       gsap.fromTo(this.oldP, { x: 0 }, { x: -(wn + P.gap) / 2, ...P.land.move });
       slam(this.newP.num);
+      const SP = P.star.pop, star = this.newP.star;
+      gsap.fromTo(star.scale, { x: SP.from, y: SP.from }, { ...winLook.rest, duration: SP.duration, ease: SP.ease, onComplete: () => (this.starLive = true) });
+      gsap.fromTo(star, { rotation: SP.turn * D2R }, { rotation: 0, duration: SP.duration, ease: SP.turnEase });
       this.onLand();
       this.loops.push(shine(this.newP.num, P.shine));
     }, [], P.land.at);
     this.loops.push(tl);
+  }
+
+  /** the new price's star before it pops in: hidden at rest, no glint; the old price undimmed */
+  private resetStar(): void {
+    const star = this.newP.star;
+    gsap.killTweensOf([star, star.scale, this.oldP.num, this.oldP.star]);
+    this.starLive = false;
+    star.rotation = 0;
+    star.scale.set(winLook.rest.x, winLook.rest.y);
+    this.starGlint.alpha = 0;
+    this.oldP.num.alpha = this.oldP.star.alpha = 1;
   }
 
   /** the window plays the price scene on its cue; until then the old price waits hidden */
@@ -287,8 +303,17 @@ export class DiscountRows {
   }
 
   update(t: number): void {
+    for (const c of this.chips) if (c.on.visible) c.sheen.tick(t);
+    if (this.starLive) {
+      const S = D.price.star, star = this.newP.star;
+      star.rotation = S.sway.deg * D2R * Math.sin((t / S.sway.period) * Math.PI * 2);
+      star.scale.set(S.breath.base + S.breath.amp * Math.sin((t / S.breath.period) * Math.PI * 2));
+      const g = Math.max(0, Math.sin((t / S.glint.period) * Math.PI * 2));
+      this.starGlint.alpha = S.glint.peak * g * g;
+      this.starGlint.rotation = t;
+    }
     const W = D.watch;
-    // stopwatch: tiny shakes near the end of each period, the crown button presses, the hand ticks, the flame flickers
+    // stopwatch: tiny shakes near the end of each period, the crown button presses, the hand ticks
     const k = (t % W.shake.period) / W.shake.period;
     let rot = 0, sc = 1;
     for (let i = 1; i < W.shake.keys.length; i++) {
@@ -301,13 +326,7 @@ export class DiscountRows {
     }
     this.watch.rotation = (rot * Math.PI) / 180;
     this.watch.scale.set(sc);
-    const q = (t % W.press.period) / W.press.period;
-    this.swBtn.y = q > W.press.from && q < W.press.to ? W.press.drop * (q < W.press.at ? (q - W.press.from) / (W.press.at - W.press.from) : (W.press.to - q) / (W.press.to - W.press.at)) : 0;
-    this.swHand.rotation = (Math.floor(((t % W.hand.period) / W.hand.period) * W.hand.steps) / W.hand.steps) * Math.PI * 2;
-    const f = 0.5 + 0.5 * Math.sin((t / W.flame.period) * Math.PI);
-    const F = W.flame;
-    this.swFlame.scale.set((F.from.x + (F.to.x - F.from.x) * f) * (D.timer.sw.flame.w / this.swFlame.texture.width), (F.from.y + (F.to.y - F.from.y) * f) * (D.timer.sw.flame.w / this.swFlame.texture.width));
-    this.swFlame.rotation = ((F.from.deg + (F.to.deg - F.from.deg) * f) * Math.PI) / 180;
+    this.sw.tick(t);
   }
 
   /** the divider draws itself: lines out from the star, the star turns in */

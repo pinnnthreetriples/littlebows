@@ -1,55 +1,20 @@
 // Below the fold of the home (old shell/scales.js + home/scales.css): the super prize and the credit towards full access,
 // two panels with an icon that plays, the value, a progress bar with a running light and a marker, a footer line.
-import { Container, Graphics, Sprite, Texture, TilingSprite, CanvasSource } from "pixi.js";
+import { Container, Graphics, Sprite } from "pixi.js";
 import { homeLook } from "../design/parts/home";
-import { palette, rgba } from "../design/tokens";
+import { palette } from "../design/tokens";
 import { t as tr } from "../services/i18n";
-import { capsule, jelly, panel } from "../ui/pixi/frames";
+import { capsule, jelly, panel, Stripes } from "../ui/pixi/frames";
 import { pic } from "../ui/pixi/kit";
 import { StarLine } from "../ui/pixi/starLine";
 import { Sticker } from "../ui/pixi/sticker";
 import { lerp } from "../fx/curves";
+import { glintMark } from "../screens/sheets/parts";
 
 const M = homeLook.more;
 const TAU = Math.PI * 2;
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 
-/** the bar's moving stripes: one tile, tilted like the old repeating gradient (110deg) */
-let stripeTex: Texture | null = null;
-function stripes(): Texture {
-  if (stripeTex) return stripeTex;
-  const S = M.bar.stripes;
-  const cv = document.createElement("canvas");
-  cv.width = Math.ceil(S.period);
-  cv.height = S.h;
-  const c = cv.getContext("2d")!;
-  for (const i of S.repeats) {
-    const x0 = i * S.len * S.dirX, y0 = i * S.len * S.dirY;
-    const g = c.createLinearGradient(x0, y0, x0 + S.len * S.dirX, y0 + S.len * S.dirY);
-    for (const [at, a] of S.stops) g.addColorStop(at, rgba("white", a * S.alpha));
-    c.fillStyle = g;
-    c.fillRect(0, 0, cv.width, cv.height);
-  }
-  stripeTex = new Texture({ source: new CanvasSource({ resource: cv }) });
-  return stripeTex;
-}
-
-/** the little star that wanders: scale, turn and alpha along the glint's keys (old `star-glint`) */
-function glintAt(s: Sprite, t: number, delay = 0): void {
-  const G = M.glint;
-  const u = (((t + delay) % G.period) + G.period) % G.period / G.period;
-  for (let i = 1; i < G.keys.length; i++) {
-    const [a, sa, ra, aa] = G.keys[i - 1], [b, sb, rb, ab] = G.keys[i];
-    if (u >= a && u <= b) {
-      const k = (u - a) / (b - a);
-      const sc = lerp(sa, sb, k);
-      s.scale.set((M.sup.glint.size / s.texture.width) * sc);
-      s.rotation = rad(lerp(ra, rb, k));
-      s.alpha = lerp(aa, ab, k);
-      return;
-    }
-  }
-}
 const beat = (s: Sprite, t: number, w: number, period: number, deg: number, lo: number, hi: number): void => {
   const u = Math.sin((t / period) * TAU);
   s.rotation = rad(deg * u);
@@ -69,14 +34,13 @@ class Card extends Container {
   private bar = new Container({ label: "bar" });
   private cap = capsule(10, M.bar.h);
   private fill = jelly(10, M.bar.fill, "green");
-  private clip = new Graphics();
-  private flow: TilingSprite;
+  private flow: Stripes;
   private ticks = new Graphics();
   private mark: Sprite;
   private icon = new Container({ label: "icon" });
-  private glints: Sprite[] = [];
-  private saved = new StarLine("", "cap");
-  private left = new StarLine("", "cap");
+  // the letters of the winners ticker's lines, not capitals (owner 2026-12-17)
+  private saved = new StarLine("", "row");
+  private left = new StarLine("", "row");
   private p = 0;
   private anim: (t: number) => void = () => {};
 
@@ -88,11 +52,9 @@ class Card extends Container {
     this.value = new Sticker({ text: "0", role: "numS", anchor: 1 });
     this.valueStar = pic("fx_star", M.head.starPic);
     this.fill = jelly(10, M.bar.fill, sup ? "gold" : "green");
-    this.flow = new TilingSprite({ texture: stripes() });
+    this.flow = new Stripes(sup ? "gold" : "green", M.bar.fill);
     this.mark = pic(sup ? "rb_star" : "ui_check", M.bar.mark.w);
-    this.bar.addChild(this.cap, this.fill, this.flow, this.ticks, this.mark);
-    this.flow.mask = this.clip;
-    this.bar.addChild(this.clip);
+    this.bar.addChild(this.cap, this.ticks, this.fill, this.flow, this.mark);
     this.inner.addChild(this.icon, this.title, this.value, this.valueStar, this.bar, this.saved, this.left);
     this.addChild(this.frame, this.inner);
     this.inner.position.set(M.layout.border, M.layout.border);
@@ -100,7 +62,7 @@ class Card extends Container {
     else this.buildLock();
   }
 
-  private spr(name: "st_heap2" | "st_coin" | "rb_star" | "ch_crown" | "lk_shackle" | "lk_body" | "lk_hole" | "fx_glint", w: number, ax: number, ay: number, x: number, y: number): Sprite {
+  private spr(name: "st_heap2" | "st_coin" | "rb_star" | "ch_crown" | "lk_shackle" | "lk_body" | "lk_hole", w: number, ax: number, ay: number, x: number, y: number): Sprite {
     const s = pic(name, w, ax, ay);
     s.position.set(x, y);
     this.icon.addChild(s);
@@ -112,9 +74,11 @@ class Card extends Container {
     const heap = this.spr("st_heap2", S.heap.w, 0.5, 1, S.heap.x + S.heap.w / 2, I.h);
     const coin = this.spr("st_coin", S.coin.w, 0.5, 0.5, S.coin.x + S.coin.w / 2, S.coin.y + S.coin.w / 2);
     const star = this.spr("rb_star", S.star.w, 0.5, 0.5, S.star.x + S.star.w / 2, S.star.y);
-    const crown = this.spr("ch_crown", S.crown.w, 0.5, 0.5, S.crown.x + S.crown.w / 2, S.crown.y + 0);
-    const gl = this.spr("fx_glint", S.glint.size, 0.5, 0.5, S.glint.x + S.glint.size / 2, S.glint.y + S.glint.size / 2);
-    this.glints.push(gl);
+    const crown = this.spr("ch_crown", S.crown.w, 0.5, 0.5, S.crown.x + S.crown.w / 2, S.crown.y);
+    // the little star that wanders: the game's one glint (screens/sheets/parts.ts glintMark)
+    const gl = glintMark(S.glint.size);
+    gl.position.set(S.glint.x + S.glint.size / 2, S.glint.y + S.glint.size / 2);
+    this.icon.addChild(gl);
     crown.y = S.crown.y + crown.height / 2;
     star.y = S.star.y + star.height / 2;
     const base = { hx: heap.scale.x, hy: heap.scale.y, cy: coin.y, cw: coin.scale.x, ky: crown.y };
@@ -131,7 +95,7 @@ class Card extends Container {
       const c = 0.5 - 0.5 * Math.cos((t / S.crown.period) * TAU);
       crown.rotation = rad(lerp(S.crown.from, S.crown.to, c));
       crown.y = base.ky + lerp(0, S.crown.lift, c);
-      glintAt(gl, t);
+      gl.tick(t);
     };
   }
 
@@ -139,12 +103,12 @@ class Card extends Container {
     const Lk = M.lock;
     this.spr("lk_shackle", Lk.shackle.w, 0, 0, Lk.shackle.x, Lk.shackle.y);
     this.spr("lk_body", Lk.body.w, 0, 0, Lk.body.x, Lk.body.y);
-    const hole = this.spr("lk_hole", Lk.hole.w, 0.5, 0.5, Lk.hole.x + Lk.hole.w / 2, Lk.hole.y + 0);
+    const hole = this.spr("lk_hole", Lk.hole.w, 0.5, 0.5, Lk.hole.x + Lk.hole.w / 2, Lk.hole.y);
     hole.y = Lk.hole.y + hole.height / 2;
-    const gl = this.spr("fx_glint", Lk.glint.size, 0.5, 0.5, Lk.glint.x + Lk.glint.size / 2, Lk.glint.y + Lk.glint.size / 2);
-    this.glints.push(gl);
+    const gl = glintMark(Lk.glint.size, Lk.glint.delay);
+    gl.position.set(Lk.glint.x + Lk.glint.size / 2, Lk.glint.y + Lk.glint.size / 2);
     // the whole lock rocks about a point near its top; the glint stays out of it
-    const parts = this.icon.children.filter((c) => c !== gl) as Sprite[];
+    const parts = [...this.icon.children] as Sprite[];
     const rock = new Container({ label: "rock" });
     this.icon.addChild(rock);
     rock.pivot.set(M.head.icon.w / 2, M.head.icon.h * Lk.rock.pivotY);
@@ -155,7 +119,7 @@ class Card extends Container {
     this.anim = (t) => {
       rock.rotation = rad(Lk.rock.deg * Math.sin((t / Lk.rock.period) * TAU));
       hole.scale.set(hw * (1 + Lk.hole.amp * Math.sin((t / Lk.hole.period) * TAU)));
-      glintAt(gl, t, Lk.glint.delay);
+      gl.tick(t);
     };
   }
 
@@ -171,10 +135,10 @@ class Card extends Container {
     const Bar = M.bar;
     this.cap.resize(this.iw, Bar.h);
     this.saved.y = this.left.y = H.h + H.gap + Bar.h + H.gap + M.foot.h / 2;
-    // ticks: evenly spaced (space-evenly) between the inset on both sides
-    const n = Bar.tick.counts[this.kind], span = this.iw - 2 * Bar.tick.inset, gap = (span - n * Bar.tick.w) / (n + 1);
+    // ticks: evenly spaced (space-evenly) between the inset on both sides, on whole pixels (no blurred or uneven sticks)
+    const T = Bar.tick, n = T.counts[this.kind], span = this.iw - 2 * T.inset, gap = (span - n * T.w) / (n + 1);
     this.ticks.clear();
-    for (let k = 0; k < n; k++) this.ticks.rect(Bar.tick.inset + gap * (k + 1) + Bar.tick.w * k, Bar.h / 2 - Bar.tick.h / 2, Bar.tick.w, Bar.tick.h).fill({ color: palette[Bar.tick.color], alpha: Bar.tick.alpha });
+    for (let k = 0; k < n; k++) this.ticks.rect(Math.round(T.inset + gap * (k + 1) + T.w * k), Math.round(Bar.h / 2 - T.h / 2), T.w, T.h).fill({ color: palette[T.color], alpha: T.alpha });
     this.setProgress(this.p);
     this.layoutWords();
   }
@@ -200,12 +164,9 @@ class Card extends Container {
     const w = Math.max(Bar.minFill, (this.iw - Bar.fillExtra) * p);
     this.fill.resize(w, Bar.fill);
     this.fill.position.set(Bar.fillInset, c - Bar.fill / 2);
-    const S = Bar.stripes;
-    this.flow.width = Math.max(1, w - 2 * S.inset);
-    this.flow.height = Bar.fill - 2 * S.inset;
-    this.flow.position.set(Bar.fillInset + S.inset, c - Bar.fill / 2 + S.inset);
-    this.clip.clear().roundRect(this.flow.x, this.flow.y, this.flow.width, this.flow.height, S.r).fill(palette.white);
-    this.mark.position.set(Bar.fillInset + (this.iw - Bar.fillExtra) * p, c);
+    this.flow.fit(Bar.fillInset, c - Bar.fill / 2, w, Bar.fill);
+    const head = Bar.fillInset + w - Bar.fill / 2;
+    this.mark.position.set(head, c);
   }
 
   /** the numbers: `have` towards `total` */
@@ -221,10 +182,10 @@ class Card extends Container {
 
   update(t: number): void {
     this.anim(t);
-    this.flow.tilePosition.x = (t / M.bar.stripes.flowS) * M.bar.stripes.period;
+    this.flow.tick(t);
     const mk = M.bar.mark;
     beat(this.mark, t, mk.w, mk.period, mk.deg, mk.lo, mk.hi);
-    this.valueStar.rotation = Math.sin((t / M.head.starS) * TAU) * rad(10);
+    this.valueStar.rotation = Math.sin((t / M.head.starS) * TAU) * rad(M.head.starDeg);
   }
 }
 
@@ -235,10 +196,10 @@ export class MoreCards extends Container {
     super({ label: "more" });
     this.addChild(...this.cards);
   }
-  /** demo: the drawn numbers; otherwise the player's stars */
-  setStars(stars: number | null): void {
-    this.cards[0].show(stars ?? M.totals.demoSuper);
-    this.cards[1].show(stars ?? M.totals.demoFull);
+  /** both cards count the player's stars (the demo's too) */
+  setStars(stars: number): void {
+    this.cards[0].show(stars);
+    this.cards[1].show(stars);
   }
   /** places the cards in a column `w` wide; the height of the whole section (top gap to bottom padding) */
   layout(w: number): number {

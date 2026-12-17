@@ -2,11 +2,9 @@
 // transitions between home, the game and the win (design system; every value of its look lives here).
 
 export const homeLook = {
-  /** the letter glints of the offer, game names: start delay, rest, per-letter step, lift */
+  /** the letter glint of the offer plate's title: start delay, rest, per-letter step, lift */
   shine: {
     offer: { delay: 1.6, rest: 4.2, each: 0.05, lift: 2 },
-    /** game names: delay = base + card index * step */
-    name: { delay: 3, delayStep: 2.3, rest: 6, each: 0.08, lift: 2 },
   },
   top: {
     avStar: { x: 18, y: 18 },
@@ -34,21 +32,16 @@ export const homeLook = {
     /** the shine band sweeping across the badge */
     band: { w: 44, h: 104, alpha: 0.5 },
   },
-  offer: {
-    /** the watch button hops down by this at the start of each second */
-    btnHop: 1.5,
-    btnY: -17,
-  },
-  /** the discount plate (owner 2026-12-15: it had gone crooked, two cramped lines): the tag, two lines on the left axis `textX`
-   *  (the title at `titleY`, one plain line of what it is for at `subY`; without it the title stands on the plate's middle),
-   *  the clock in a dark pill of its own just left of the arrow button (it nudges toward the offer), the stopwatch over the
-   *  pill's left end, the words ending `textGap` before the stopwatch. The line is the set's small type. */
+  /** the discount plate (owner 2026-12-15: it had gone crooked, two cramped lines; 2026-12-17: the title alone): the tag, the
+   *  title on the left axis `textX` and the plate's middle, the clock in a dark pill of its own just left of the arrow button (it nudges toward the offer), the stopwatch over the
+   *  pill's left end, the title ending `textGap` before the stopwatch. */
   offerPlate: {
-    textX: 57, titleY: 19, subY: 38, textGap: 3,
+    textX: 57, textGap: 3,
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
-    pill: { h: 24, gap: 2, padL: 20, padR: 6, padBare: 5, fill: "ink6", alpha: 0.45, stroke: "gold6", strokeW: 1, edge: 10 },
-    watch: { size: 27, over: 4 },
+    pill: { h: 24, gap: 2, padL: 20, padR: 6, padBare: 5, edge: 10 },
+    /** the stopwatch (ui/pixi/stopwatch.ts) and how far it stands into the pill */
+    watch: { size: 27, btn: 12, btnY: -17, hand: 4, handY: 2, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12, over: 4 },
     /** the clock is at most this wide: the title beside it keeps its size */
     clockFit: 72,
   },
@@ -165,7 +158,10 @@ export const homeLook = {
   /** the winners ticker (the server's feed of the latest wins, shown from `minItems` lines up, at most `maxItems`): size, the
    *  run's speed (px a second, the same however many lines), the text, the fade at both ends, the lamps */
   tickerBar: {
-    bandFallback: 300, w: 358, h: 36, minItems: 5, maxItems: 12, speed: 38, iconPic: 26, nameGap: 6, itemGap: 30,
+    bandFallback: 300, w: 358, h: 36, minItems: 5, maxItems: 12, speed: 38, iconPic: 26, nameGap: 6, prizeGap: 5, itemGap: 30,
+    /** the line's letters stand this much higher, so their middle meets the icon's; the name's hiding asterisks this much
+     *  lower than the letters (the font draws them at the capitals' top) and this close to them */
+    textDy: -3.5, starsDy: 2.5, starsGap: 0,
     lampSize: 18, lampPeriod: 1.6, lampPhase: 0.7,
     /** the soft ends (owner 2026-12-15: names were cut off at the edges): the run is hidden under the end lamps for
      *  `inset` px, then fades in over `len` px (a mask over the band); a piece fades itself out over `guard` px before
@@ -174,10 +170,8 @@ export const homeLook = {
   },
   /** the discount bar: size, its pictures, the little animations */
   offerBar: {
-    w: 358, h: 60, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, pctSize: 22, pctY: 30,
-    btnSize: 12, handAnchorY: 0.86,
-    tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, handSteps: 8,
-    hopFrac: 0.12, pressScale: 0.98,
+    w: 358, h: 60, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, ringY: -2, pctSize: 22, pctY: 30,
+    tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, pressScale: 0.98,
   },
   /** idle life: rays, the halo breath, the vignette */
   life2: {
@@ -261,15 +255,19 @@ export const homeLook = {
     scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
     /** the section: gap above the first card, between cards, below the last, the card's height and frame, the widest column */
     layout: { top: 12, gap: 12, bottom: 26, cardH: 134, border: 16, maxW: 398 },
-    /** the totals the old home used: the super prize, full access, and the demo's drawn numbers */
-    totals: { super: 200, full: 900, demoSuper: 20, demoFull: 240 },
+    /** the totals the old home used: the super prize, full access */
+    totals: { super: 200, full: 900 },
     /** the header row and the bar row */
-    head: { h: 38, gap: 8, icon: { w: 46, h: 44, dx: -2, dy: -1 }, valueGap: 3, starPic: 20, starS: 2.4 },
+    head: { h: 38, gap: 8, icon: { w: 46, h: 44, dx: -2, dy: -1 }, valueGap: 3, starPic: 20, starS: 2.4, starDeg: 10 },
+    /** the progress bar (owner 2026-12-17: «детализированными, красивыми, качественными»): the capsule track; the ticks under
+     *  the fill (the fill covers the ones passed), whole pixels; the fill never shorter than `minFill`, so a piece of it shows
+     *  before the marker; the marker on the fill's round head (its middle `fill/2` in from the end; owner 2026-12-17: no light
+     *  under it, it looked like a stain; nor a dimmed goal at the right end); the running stripes
+     *  cut by the fill's own picture (a mask drawn by code came out in steps) */
     bar: {
-      h: 30, border: 15, fill: 22, fillInset: 4, fillExtra: 8, minFill: 22, startFrac: { super: 0.1, full: 0.267 },
-      tick: { w: 2, h: 8, alpha: 0.35, color: "gold3", inset: 21, counts: { super: 9, full: 8 } },
-      mark: { w: 30, period: 1.6, deg: 8, lo: 0.94, hi: 1.12 },
-      stripes: { h: 22, period: 29.8, len: 28, dirX: 0.94, dirY: 0.342, inset: 2, r: 9, alpha: 0.34, stops: [[0, 0], [0.4286, 0], [0.5714, 1], [0.7143, 0], [1, 0]], repeats: [-2, -1, 0, 1, 2], flowS: 1.2 },
+      h: 30, border: 15, fill: 22, fillInset: 4, fillExtra: 8, minFill: 44,
+      tick: { w: 2, h: 10, alpha: 0.5, color: "gold3", inset: 21, counts: { super: 9, full: 8 } },
+      mark: { w: 26, period: 1.6, deg: 8, lo: 0.94, hi: 1.12 },
     },
     /** the row of captions under the bar: its height */
     foot: { h: 18 },
@@ -286,8 +284,6 @@ export const homeLook = {
       shackle: { x: 12, y: -3, w: 22 }, body: { x: 6, y: 12, w: 34 }, hole: { x: 16, y: 22, w: 14, period: 2.2, amp: 0.08 },
       rock: { period: 2.8, deg: 6, pivotY: 0.12 }, glint: { x: 36, y: 0, size: 16, delay: 1.2 },
     },
-    /** the glint's loop: period, the times of its keys (scale and turn at each) */
-    glint: { period: 2.6, keys: [[0, 0, 0, 0], [0.55, 0, 0, 0], [0.7, 1, 45, 1], [0.85, 0.3, 90, 0.4], [1, 0, 90, 0]] },
     /** the section's entrance: the cards rise a little and fade (after the game cards) */
     enter: { at: 0.8, rise: 40, step: 0.08 },
   },

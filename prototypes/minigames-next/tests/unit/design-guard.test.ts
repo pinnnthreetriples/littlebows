@@ -12,16 +12,21 @@
 //   set      .position.set(<number> / .scale.set(<number>
 //   assign   .x | .y | .width | .height | .rotation = <non-zero number>
 //   alpha    alpha: 0.x / alpha = 0.x
+//   set2     a number as the second argument of .position / .scale / .pivot .set(…)
+//   pic      a number as the size of pic( / sharpPic(
+//   unit     a CSS length, time or angle: 12px, 300ms, 90deg, 92dvh, 1.1em
+//   cssAlpha a CSS opacity: opacity:.6, rgb(… / .5)
 //   num      any other number, on a line no rule above caught. Allowed: 0-4 (indices, halves, quarters), 0.5 and unit
 //            numbers (10, 16, 60, 100, 180, 255, 360, 1000, 1024, 1048576). Logic-only files (NUM_EXEMPT) skip this rule.
 // Comments are ignored. A line that ends with `// not-look: <reason>` is skipped (a value that is not part of the look,
 // e.g. a 1-px texture); keep those rare.
+// The loading page's scripts (src/boot/*.js, plain JavaScript written into index.html) are checked as the .ts files are.
 // Allow-listed: src/lab/ is the design lab, a developer page (lab.html, not shipped in the game) that lays out a specimen
 // board of every part; its rows, gaps and demo timings are the board's own, not the game's look.
 import { describe, expect, it } from "vitest";
 import { stripComments } from "./source";
 
-const src = import.meta.glob("../../src/**/*.ts", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
+const src = import.meta.glob(["../../src/**/*.ts", "../../src/boot/*.js"], { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
 const outside = Object.entries(src).filter(([p]) => !p.includes("/src/design/") && !p.includes("/src/lab/"));
 const NZ = String.raw`(?!0(?![.\d]))\d*\.?\d+`;
 const RULES: Record<string, RegExp> = {
@@ -36,6 +41,10 @@ const RULES: Record<string, RegExp> = {
   set: /\.(position|scale)\.set\(\s*-?(?!0(?![.\d]))\d/g,
   assign: new RegExp(String.raw`\.(x|y|width|height|rotation)\s*=\s*-?${NZ}`, "g"),
   alpha: /\balpha\s*[:=]\s*0?\.\d/g,
+  set2: /\.(position|scale|pivot)\.set\([^,()]*,\s*-?(?!0(?![.\d]))\d/g,
+  pic: /\b(pic|sharpPic)\(\s*["'`][^"'`]+["'`]\s*,\s*-?(?!0(?![.\d]))\d/g,
+  unit: /(?<![\w.#-])(?!0(?![.\d]))\d*\.?\d+(px|ms|deg|dvh|vh|vw|em)\b/g,
+  cssAlpha: /(opacity\s*:\s*|\)\s*\/\s*)0?\.\d/g,
 };
 
 const NUM = /(?<![\w.$#])(\d+\.\d+|\.\d+|\d+)(?![\w.])/g;

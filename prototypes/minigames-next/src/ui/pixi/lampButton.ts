@@ -11,7 +11,7 @@ import type { ArtName } from "../../design/art";
 import { Sticker, type StickerOpts } from "./sticker";
 import { keepSharp, pic, pressable } from "./kit";
 import { smooth } from "./smooth";
-import { ease, palette, time } from "../../design/tokens";
+import { ease, palette } from "../../design/tokens";
 import { brandPixel } from "../../design/brand";
 import { uiLook } from "../../design/parts/ui";
 import { glow } from "../../fx/textures";
@@ -21,7 +21,7 @@ const L = uiLook.lampButton;
 const CH = L.choice;
 
 /** the «choice» variant: which glass, the icon on the medal (and its width key), the line under the word */
-export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; sub: string; subShort?: string; short?: string }
+export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; short?: string }
 
 /** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something
  *  (the turbo's medallion), else the glass gives it; `h`: a longer button of this height; `short`, `shown`: the word's shorter
@@ -72,7 +72,6 @@ export class LampButton extends Container {
   readonly wordOpts: Omit<StickerOpts, "text">;
   private t0 = Math.random() * L.phaseSpan;
   /** the line under the word (choice variant) */
-  sub: Sticker | null = null;
   private flashSp: Sprite | null = null;
   private under: Sprite | null = null;
   private gw = 0;
@@ -134,7 +133,8 @@ export class LampButton extends Container {
     if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
   }
 
-  /** the choice variant: rim, glass, medal + icon, word + line, the gold light */
+  /** the choice variant: rim, glass, medal + icon and the word on the glass's middle line (owner 2026-12-18: no line
+   *  under the word), the gold light */
   private buildChoice(text: string, o: ChoiceOpts): [Sprite, Sprite, Sticker, Omit<StickerOpts, "text">] {
     const w = this.w, h = this.h;
     const gb = CH.glass[o.glass], name = o.glass === "violet" ? "bt_choice_violet" : "bt_choice_blue";
@@ -151,7 +151,7 @@ export class LampButton extends Container {
     fr.anchor.set(0.5);
     fr.position.copyFrom(glass.position);
     const M = CH.medal, medal = pic("bt_medal", w * M.w, 0, 0);
-    medal.position.set(w * M.x - w / 2, h * M.y - h / 2);
+    medal.position.set(w * M.x - w / 2, glass.y - medal.height / 2);
     const icon = pic(o.icon, w * CH.icon[o.iconSize]);
     icon.position.set(medal.x + medal.width / 2, medal.y + medal.height / 2);
     const fl = new Sprite(glow());
@@ -166,15 +166,13 @@ export class LampButton extends Container {
     this.corner = { x: fr.x - fr.texture.width / 2, y: fr.y - fr.texture.height / 2 };
     fr.boundsArea = new Rectangle((-cw * L.rimBox.w) / 2, (-ch * L.rimBox.h) / 2, cw * L.rimBox.w, ch * L.rimBox.h);
     this.addGlints(cw * L.rimBox.w * CH.glint.x, glass.y + ch * CH.glint.y, h * CH.glint.size, glass.x);
-    const W = CH.word, S = CH.sub, bare = w < W.bareUnder;
+    const W = CH.word, bare = w < W.bareUnder;
     medal.visible = icon.visible = !bare;
     const wordOpts = { role: "btnS", fit: w * (bare ? W.bareFit : W.fit), letters: true, hot: true } as const;
     const word = new Sticker({ text, ...wordOpts, short: o.short });
-    word.position.set(bare ? 0 : w * W.x, h * W.y);
-    this.sub = new Sticker({ text: o.sub, short: o.subShort, role: "cap", fit: w * S.fit });
-    this.sub.position.set(w * S.x, h * S.y);
+    word.position.set(bare ? 0 : w * W.x, glass.y);
     this.art.addChild(glass, band, fr);
-    this.addChild(this.art, fl, ...this.glints, medal, icon, word, this.sub);
+    this.addChild(this.art, fl, ...this.glints, medal, icon, word);
     return [glass, band, word, wordOpts];
   }
 
@@ -191,12 +189,6 @@ export class LampButton extends Container {
     gsap.fromTo(this.scale, { x: P.from, y: P.from }, { ...deckLook.motion.unit, duration: P.popT, ease: ease.popStrong });
   }
 
-  /** choice variant: a new line under the word (e.g. after the first sale) */
-  setSub(text: string, short?: string): void {
-    if (!this.sub) return;
-    this.sub.say(text, short);
-    gsap.fromTo(this.sub.scale, { x: deckLook.motion.sell.keysBump, y: deckLook.motion.sell.keysBump }, { ...deckLook.motion.unit, duration: time.long3, ease: ease.spring });
-  }
 
   private dimmed = false;
   /** «off» (old .spin.off, the «УДАЧИ!» state): a dim glass, no sweep */

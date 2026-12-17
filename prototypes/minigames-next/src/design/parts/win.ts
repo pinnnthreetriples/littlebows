@@ -26,7 +26,6 @@ export const winLook = {
     priceH: 30,
     pillH: 36,
     lineH: 28,
-    missH: 64,
     /** the miss (old .k-empty on the 390 × 700 stage): the divider, the line and the button's centre */
     miss: { ornY: 480, lineY: 507, leftY: 540, gap: 6, buttonY: 648 },
     afterLines: 12,
@@ -43,7 +42,7 @@ export const winLook = {
      *  equal room at both ends (owner 2026-12-14) */
     /** the note under the price: its words sit on the plate's middle by their capitals (a line's box is centred with its
      *  descenders, which put the words `textDy` too low: owner 2026-12-14, «выровни текст») */
-    pill: { side: 10, check: 24, gap: 8, h: 32, textDy: -1.5, fillAlpha: 0.45, strokeAlpha: 0.5, strokeW: 1.5, fill: "green10", stroke: "green3" },
+    pill: { side: 10, check: 24, gap: 8, h: 32, textDy: -4.5, fillAlpha: 0.45, strokeAlpha: 0.5, strokeW: 1.5, fill: "green10", stroke: "green3" },
     /** «Всего звёзд: 45»: the words, the number in gold and the prize's icon, centred as one row */
     total: { gap: 6, icon: 22 },
     /** the hero's drop-in start and floor for a miss */
@@ -158,28 +157,34 @@ export const winLook = {
     y: { value: 356, orn: 397, timer: 434, question: 474, chips: 517, price: 573, button: 648 },
     /** the gold divider: width, gap to the star, star size, line height; line fades outwards */
     orn: { w: 250, gap: 8, star: 18, lineH: 2, from: 0, to: 1, color: "gold6" },
-    /** «Сгорит через» line: the stopwatch box, gaps */
+    /** the timer line: the stopwatch box and the gap to the digits */
     timer: {
-      sw: { w: 34, h: 44, dy: -2, pivotY: 0.7, caseX: 0, btn: { x: 10, w: 14 }, hand: { x: 14.4, bottom: 13.2, w: 5.2, ay: 0.82 }, flame: { x: 21, y: 15, w: 17, ay: 0.9 } },
-      gap: 12, digitsGap: 8,
+      sw: { w: 34, h: 44, dy: -2, pivotY: 0.7, look: { size: 34, btn: 13.6, btnY: -19.3, hand: 4.5, handY: 2.3, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 } },
+      digitsGap: 8,
       /** the countdown starts here (seconds) */
       start: 86399,
     },
     /** the stopwatch: shake table [share of the period, degrees, scale] */
     watch: {
       shake: { period: time.loop10, keys: [[0.9, 0, 1], [0.92, -9, 1.08], [0.94, 8, 1.08], [0.96, -5, 1], [0.98, 3, 1], [1, 0, 1]] },
-      press: { period: time.loop10, from: 0.88, at: 0.93, to: 1, drop: 3 },
-      hand: { period: time.loop12, steps: 12 },
-      flame: { period: time.long3, from: { x: 0.9, y: 1, deg: -4 }, to: { x: 1.08, y: 1.18, deg: 5 } },
     },
     /** a digit that changes: the old one drops out, the new one lands with a flash */
     digit: { out: { y: 13, duration: time.medium1, ease: ease.in }, in: { y: -15, duration: time.medium4, ease: ease.popStrong }, flash: { from: 0.9, duration: time.long1 }, colon: { alpha: 0.45, duration: time.long3, ease: ease.wave }, tick: { duration: time.xlong4 } },
     /** the quantity chips: values, the picked one, size, pitch, how the picked one stands out */
-    chip: { values: [1, 3, 5, 10], pick: 3, w: 80, h: 46, pitch: 90, restAlpha: 0.82, up: { scale: 1.1, y: -2 }, move: { duration: time.medium4, ease: ease.popStrong }, glow: { w: 120, h: 70, alpha: 0.7, tint: "gold5" } },
+    /** the count chips (owner 2026-12-17: «кнопки переработай»): the game's one button body (sheets/parts.ts pill, glass in the
+     *  gold rim), violet at rest and green when picked; the number alone (owner 2026-12-17: no video icon); the picked one lifts,
+     *  grows and a light band passes over it (no glow under it, no dimmed rest) */
+    chip: { values: [1, 3, 5, 10], pick: 3, w: 80, h: 46, pitch: 90, up: { scale: 1.1, y: -3 }, move: { duration: time.medium4, ease: ease.popStrong }, sheen: { period: 3, delay: 1, alpha: 0.5 } },
     /** prices in stars (the shop's, as the pay button's tag): the gap from the struck one to the new one, the strike line */
     price: {
-      gap: 14, strikeY: -1, strikeOver: 3, strikeH: 2,
-      strike: { from: "red3", mid: "red7", to: "red8", midAt: 0.4, outline: "ink2", outlineAlpha: 0.85, glow: "red7", glowAlpha: 0.7, glowBlur: 6 },
+      /** the struck line (owner 2026-12-17: the blurred red gradient looked awful; no red; then «сделай чёткой красивой
+       *  проработанной»; «слишком толстая, сделай наискосок»): a thin bar with round ends leaning `turn` degrees across the
+       *  old price, rising to the right — a dark edge `edge` wide, its body `h` high shaded top to bottom (`shade` stops), a
+       *  thin light line `gloss` along its top; the old price dims to `dim` */
+      gap: 14, strikeY: -1, strikeOver: 4,
+      strike: { h: 2.5, edge: 1, turn: -16, outline: "ink2", shade: [[0, "white"], [0.5, "violet1"], [1, "violet3"]], gloss: { w: 0.6, inset: 0.7, alpha: 0.8 }, dim: 0.5, dimFor: time.medium3 },
+      /** the new price's star: it pops in with the number, then sways and breathes, a glint winks on its tip */
+      star: { pop: { from: 0, turn: -120, duration: time.long1, ease: ease.popStrong, turnEase: ease.outStrong }, sway: { deg: 7, period: 2.4 }, breath: { base: 1, amp: 0.06, period: 1.6 }, glint: { size: 22, x: 0.32, y: -0.34, period: 2.4, peak: 0.9 } },
       stamp: { each: 0.04, from: 2.2 },
       line: { at: 0.55, duration: time.medium3, ease: ease.inOut },
       hop: { at: 0.87, scale: 1.08, duration: time.short3 },

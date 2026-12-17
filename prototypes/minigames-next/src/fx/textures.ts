@@ -4,6 +4,7 @@ import { CanvasSource, Texture } from "pixi.js";
 import { rgba, type ColorName } from "../design/tokens";
 import type { ArtName } from "../design/art";
 import { fxLook } from "../design/parts/fx";
+import { spotlightLook } from "../design/parts/spotlight";
 import { turboLook } from "../design/parts/turbo";
 import { tex } from "../core/assets";
 import { current } from "../core/quality";
@@ -37,6 +38,8 @@ function radial(c: CanvasRenderingContext2D, s: number, stops: readonly Stop[]) 
 
 /** Soft round glow (hot core of a win, halos). */
 export const glow = () => make("glow", T.glow.size, T.glow.size, (c) => radial(c, T.glow.size, T.glow.stops));
+/** The pool of light where a spotlight's beam falls (design/parts/spotlight.ts, as on the loading page). */
+export const spotPool = () => make("spotPool", spotlightLook.pool.size, spotlightLook.pool.size, (c) => radial(c, spotlightLook.pool.size, spotlightLook.pool.stops));
 /** Home halo behind the wheel. */
 export const halo = () => make("halo", T.halo.size, T.halo.size, (c) => radial(c, T.halo.size, T.halo.stops));
 /** Night halo. */
@@ -132,28 +135,6 @@ export const streak = () => make("streak", T.streak.w, T.streak.h, (c) => {
   c.fillRect(0, 0, T.streak.w, T.streak.h);
 });
 
-/** A spotlight's cone (the deck's stage): no outline anywhere, the light thins out towards its edge and its far end. */
-export const stageBeam = () => make("stageBeam", T.stageBeam.w, T.stageBeam.h, (c) => {
-  const B = T.stageBeam, rh = B.h / B.rows, mx = B.w / 2;
-  for (let i = 0; i < B.rows; i++) {
-    const u = (i + 0.5) / B.rows, hw = B.w * (B.top + (B.bottom - B.top) * u);
-    let a = 0;
-    for (let k = 1; k < B.along.length; k++) {
-      const [u0, a0] = B.along[k - 1], [u1, a1] = B.along[k];
-      if (u >= u0 && u <= u1) a = a0 + ((a1 - a0) * (u - u0)) / (u1 - u0);
-    }
-    const g = c.createLinearGradient(mx - hw, 0, mx + hw, 0);
-    const half = 0.5, [mAt, mA] = B.mid;
-    g.addColorStop(0, rgba(B.color, 0));
-    g.addColorStop(half - mAt * half, rgba(B.color, a * mA));
-    g.addColorStop(half - B.core * half, rgba(B.color, a));
-    g.addColorStop(half + B.core * half, rgba(B.color, a));
-    g.addColorStop(half + mAt * half, rgba(B.color, a * mA));
-    g.addColorStop(1, rgba(B.color, 0));
-    c.fillStyle = g;
-    c.fillRect(mx - hw, i * rh, hw * 2, rh + 1);
-  }
-});
 
 /** A mask for a picture whose foot fades away (the stage's curtains). */
 export const fadeFoot = () => make("fadeFoot", T.fadeFoot.w, T.fadeFoot.h, (c) => {

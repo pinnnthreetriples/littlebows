@@ -1,10 +1,13 @@
-"""The newbie's three chests: the scenario's video (scenarios.py) given as a choice of three.
+"""The three chests: a win of one video given as a choice of three (owner 2026-12-17: every time,
+not only the newbie's scenario video).
 
-While the owner's switch `newbie_chests_enabled` is on, a newbie's video step played in the new
-game (a deck play, play.py) whose prize is one video gives three different 🎁 videos of the
-beginners' archive (video_starter.pick_gifts) in one held order (hold.py), with a `newbie_chests`
-row; the page shows three closed chests and learns nothing of the videos before the choice.
-With fewer than three such videos the step gives its one video as before.
+While the owner's switch `newbie_chests_enabled` is on, every play in the new game (a deck play,
+play.py) whose prize is one video gives three different videos in one held order (hold.py), with a
+`newbie_chests` row; the page shows three closed chests and learns nothing of the videos before the
+choice. A newbie's video step (scenarios.py) takes three 🎁 videos of the beginners' archive
+(video_starter.pick_gifts); any other play, or a step with fewer than three of them, takes three
+videos as a purchase would (video_starter.pick). With fewer than three videos to give at all the
+play gives its one video as before.
 
 `choose` settles the choice in one transaction, once (a repeat returns the answer given):
 «one» — the chest's video is the player's for free, the two others go back to the archive;
@@ -28,7 +31,8 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.scenarios import VIDEO, Scripted
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.video_starter import pick_gifts
+from shop_bot.services.video_starter import available, pick_gifts
+from shop_bot.services.video_starter import pick as pick_videos
 from shop_bot.services.videos import order_name
 
 SWITCH = "newbie_chests_enabled"
@@ -57,11 +61,15 @@ async def pick(
     uow: Uow, user_id: int, step: Scripted | None, deck: bool, prize: GamePrize
 ) -> list[VideoLink] | None:
     """The three videos of the chests, when this play gives them; None: the play as before."""
-    if step is None or step.step != VIDEO or not deck or prize.videos_count != 1:
+    if not deck or prize.videos_count != 1 or not await uow.settings.get_bool(SWITCH):
         return None
-    if not await uow.settings.get_bool(SWITCH):
+    if step is not None and step.step == VIDEO and (gifts := await pick_gifts(uow, user_id, COUNT)):
+        return gifts
+    try:
+        await available(uow, user_id, COUNT)  # writes nothing: fewer than three, the one video
+    except Notice:
         return None
-    return await pick_gifts(uow, user_id, COUNT) or None
+    return await pick_videos(uow, user_id, COUNT)
 
 
 async def hold(uow: Uow, play: GamePlay) -> None:

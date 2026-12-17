@@ -8,9 +8,10 @@
 export const trioLook = {
   layout: {
     /** the grid's margin at both sides; the column (ribbon, bubble, chests on the podium, buttons) starts `top` px down
-     *  (under the arch's crown; `topK` of the height on a short screen); the chests take what the grid allows, the rest
-     *  is shared out as equal steps between the parts and one more above the ribbon (each `stepMin`..`stepMax`) */
-    side: 16, top: 58, topK: 0.07, stepMin: 8, stepMax: 80,
+     *  (under the stage's spotlights, so the ribbon never covers their lit lenses: owner 2026-12-17; `topK` of the height
+     *  on a short screen); the chests take what the grid allows, the rest is shared out as equal steps between the parts
+     *  and one more above the ribbon (each `stepMin`..`stepMax`) */
+    side: 16, top: 190, topK: 0.23, stepMin: 8, stepMax: 80,
     /** a screen too short for chests of `chest.min` that way: the column starts `tightTop` down, steps of `tightStep` */
     tightTop: 4, tightStep: 4,
     /** «ВЫБЕРИ СУНДУК» on the red ribbon: its 362 × 140 box at `k`, narrower on a narrow screen, never under
@@ -20,11 +21,13 @@ export const trioLook = {
      *  `topK` of the size above the centre, the box's bottom `baseK` below it. The middle one is `mid` times bigger and
      *  stands `forward` px lower; neighbours overlap by `lap` of a side chest's drawn width. Sizes: as big as the grid's
      *  width allows, at most `max` (a side chest's size), at least `min`, at most `hK` of the screen's height. The tap
-     *  box is `hitK` of the drawn width; the idle glint `glint` of the deck chest's (it covered a neighbour). The light
-     *  under each. */
+     *  box is `hitK` of the drawn width; the idle glint `glint` of the deck chest's (it covered a neighbour), twinkling
+     *  over the lid's corner at `glintAt` (rig units; behind the lid it peeked out cut off: owner 2026-12-17). The light
+     *  under each. The stage's lamps aim from the side chests `aim` of the way towards the middle one (owner 2026-12-17:
+     *  closer to the middle). */
     chest: {
       wK: 0.8, topK: 0.49, baseK: 0.425, mid: 1.18, forward: 8, lap: 0.04,
-      max: 150, min: 64, hK: 0.17, hitK: 1.05, glint: 0.55,
+      max: 150, min: 64, hK: 0.17, hitK: 1.05, glint: 0.4, glintAt: { x: -42, y: -30 }, aim: 0.5,
       light: { k: 1.9, alpha: 0.5, tint: "gold3" },
     },
     /** the deck's podium under the chests: as wide as the row × `wK` (its picture `w` wide at scale 1); the chests'
@@ -35,11 +38,11 @@ export const trioLook = {
     rays: { key: "trio-rays", color: "gold3", alpha: 0.95, on: 4, period: 24, tex: 512, k: 1.5, turn: 40, shown: 0.45 },
     /** the block of the two choices under the chests (owner 2026-12-16: «ужасно, полностью переделай»): two lamp buttons one above the
      *  other, the main one (green «ОТКРЫТЬ ВСЕ») `w` wide at most the grid and `h` tall (`hK` of the screen's height, at least `hMin`),
-     *  the other (violet «ПРОДАТЬ») `subK` of that tall (at least `subMin`) and `subW` of its width; `gap` between them, `edge` px from
+     *  the other (violet «ПРОДАТЬ») `subK` of that tall (at least `subMin`) and `subW` of its width (both the same: owner 2026-12-17); `gap` between them, `edge` px from
      *  the screen's bottom (`edgeK` of a short screen's height, never under `edgeMin`). What each costs or gives is in the button itself,
      *  in a pocket at the end of its glass (`pocket`), the word centred in what is left. A lamp button's gold frame is lower than its
      *  box (uiLook.lampButton.frame.h), so the boxes stand nearly end to end. The way on after the choice takes the same two places. */
-    buttons: { w: 350, h: 76, hMin: 56, hK: 0.11, subK: 0.86, subMin: 48, subW: 0.88, gap: 2, edge: 26, edgeK: 0.035, edgeMin: 10 },
+    buttons: { w: 350, h: 76, hMin: 56, hK: 0.11, subK: 1, subMin: 56, subW: 1, gap: -8, edge: 26, edgeK: 0.035, edgeMin: 10 },
     /** the pocket: a dark capsule with a fine gold rim inside the glass; the room around it up and down (`pad`), to the frame's star (`end`), to
      *  the word (`gap`), and from the other star to the word (`start`) */
     pocket: { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5, pad: 8, end: 13, gap: 8, start: 9 },

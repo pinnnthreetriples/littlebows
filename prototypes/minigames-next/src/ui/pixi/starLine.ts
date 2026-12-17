@@ -3,7 +3,7 @@
 import { Container, type Sprite } from "pixi.js";
 import type { PlainRole } from "../../design/type-set";
 import { uiLook } from "../../design/parts/ui";
-import { label, pic, type Label } from "./kit";
+import { label, pic, sharpPic, type Label } from "./kit";
 import { isRtlText, letterSize, Sticker } from "./sticker";
 
 const L = uiLook.starLine;
@@ -66,7 +66,8 @@ export class Price extends Container {
     super({ label: "price" });
     this.num = new Sticker({ text: value, role, shown: o.shown, letters: o.live, hot: o.live });
     this.size = letterSize(role, o.shown) * L.star;
-    this.star = pic("rb_star", this.size);
+    // drawn once at its size (kit.ts sharpPic): the big picture shrunk by the GPU came out grainy (owner 2026-12-17)
+    this.star = sharpPic("rb_star", this.size);
     this.addChild(this.num, this.star);
     this.text = value;
   }

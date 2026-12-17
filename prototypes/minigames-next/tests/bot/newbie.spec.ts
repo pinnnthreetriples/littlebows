@@ -171,7 +171,7 @@ for (const [who, tgName, stateName, want] of [
     await seen(page, new RegExp(`^${want}$`));
   });
 
-test("profile: the wheel's wins in the history, a cursor sent back as it came, «выиграно» says it counts stars", async ({ page }) => {
+test("profile: the wheel's wins in the history, a cursor sent back as it came, «выиграно» under the stars won", async ({ page }) => {
   const asked: string[] = [];
   await installTelegram(page);
   await mockServer(page);
@@ -183,14 +183,15 @@ test("profile: the wheel's wins in the history, a cursor sent back as it came, �
   await openGame(page);
   await home(page);
   await go(page, "profile");
-  for (const re of [/^Выигрыш: видео$/, /^Выигрыш: попытки$/, /^Получен ключ$/, /^Выигрыш: скидка$/, /^−20%$/, /^\+3$/, /^ВЫИГРАНО ★$/]) await seen(page, re);
+  for (const re of [/^Выигрыш: видео$/, /^Выигрыш: попытки$/, /^Получен ключ$/, /^Выигрыш: скидка$/, /^−20%$/, /^\+3$/, /^ВЫИГРАНО$/]) await seen(page, re);
   await settle(page);
   await shot(page, "profile");
   expect((await words(page)).some((t) => /Пока пусто/.test(t)), "not «empty» with rows").toBe(false);
   // «ПОКАЗАТЬ ЕЩЁ» past the first page asks the server with its cursor, URL-encoded
   for (let i = 0; i < 4 && !asked.some((q) => q.includes("before")); i++) {
     const more = await find(page, /^ПОКАЗАТЬ ЕЩЁ$/);
-    if (!more) {
+    // under the screen's lower edge it is scrolled up to first
+    if (!more || more.y + more.h > (page.viewportSize()?.height ?? 0)) {
       await page.mouse.wheel(0, 600);
       await page.waitForTimeout(800);
       continue;

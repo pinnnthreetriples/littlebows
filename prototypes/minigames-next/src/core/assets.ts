@@ -186,5 +186,4 @@ export function tex(alias: string): Texture {
   return t;
 }
 export const has = (alias: string): boolean => !!Assets.get(alias);
-export const ownersOf = (b: string): number => owners.get(b)?.size ?? 0;
 export const isLoaded = (b: string): boolean => loaded.has(b);

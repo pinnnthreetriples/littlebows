@@ -9,6 +9,7 @@ import { setScene } from "./telemetry";
 import { backButton, haptic } from "./telegram";
 import { nextFrame, setRenderPaused } from "./loop";
 import { upload } from "./assets";
+import { layout } from "./viewport";
 
 export interface Scene {
   id: string;
@@ -132,7 +133,12 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
     const tl = gsap.timeline();
     if (from?.root) tl.to(from.root, { alpha: 0, duration: time.sceneOut, ease: ease.in }, 0);
     if (from?.dom) tl.to(from.dom, { opacity: 0, duration: time.sceneOut, ease: ease.in }, 0);
-    if (to.root) tl.fromTo(to.root.scale, { x: S.sceneInScale, y: S.sceneInScale }, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
+    if (to.root) {
+      // the scene settles about the screen's middle (about its corner the whole page slid up and left as it came)
+      const r = to.root, l = layout();
+      const centre = (): void => void r.position.set((l.width / 2) * (1 - r.scale.x), (l.height / 2) * (1 - r.scale.y));
+      tl.fromTo(r.scale, { x: S.sceneInScale, y: S.sceneInScale }, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out, onStart: centre, onUpdate: centre }, time.sceneOut * S.inAtK);
+    }
     if (to.root) tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
     if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
     await tl;
