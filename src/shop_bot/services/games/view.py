@@ -3,7 +3,8 @@ and bought ones, the reminder switch and a play's result.
 
 The body of `state` (the contract of GET /api/state):
 
-    games[]: id, kind, title (in the player's language), free_available, free_resets_in (seconds to 00:00 shop time),
+    games[]: id, kind, title (in the player's language), free_available (one free try a day for all
+             the games), free_resets_in (seconds to 00:00 shop time),
              tiers[]: id, level, title, prizes[]: id, videos, tries (how many tries the prize adds,
              then videos is 0), discount (the percent off regular videos it gives; 0: none), name (owner's own name in the player's language, else «Пусто» /
              «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»), price_cents (0 for a try), chance (0..1), rarity (0..3)
@@ -36,6 +37,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import new_game as switch
+from shop_bot.services.games import sapper
 from shop_bot.services.games.chests import chests_json
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.deck import cards_json
@@ -55,6 +57,7 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_starter import capacity
 
 RECENT_WINS = 20
+SECTOR_GAMES = ("wheel", sapper.KIND)  # they show a prize by its sector
 # A play the page may not have shown (the connection dropped) is offered again only this long;
 # an older one was shown or is not worth a pop-up on entry.
 REPLAY_WINDOW = timedelta(minutes=10)
@@ -69,16 +72,16 @@ SETTINGS = (
     "game_try_price_stars",
     "luck_reminder_enabled",
     PACKS_KEY,
-    switch.SWITCH,
+    *sapper.SWITCHES,  # with the new game's
 )
 
 
 @dataclass(frozen=True)
 class _Day:
-    """What one state request shares: which games' free try the player used today, when it comes
+    """What one state request shares: whether today's free try is used, when it comes
     back, the videos the archive can give him and the price of a video (read once, not per prize)."""
 
-    spent: set[int]
+    spent: bool
     resets_in: int
     stock: int
     video_cents: int
@@ -132,7 +135,7 @@ def _game_json(
         "id": game.id,
         "kind": game.kind,
         "title": t(game.title),
-        "free_available": game.id not in day.spent,
+        "free_available": not day.spent,
         "free_resets_in": day.resets_in,
         "tiers": tiers,
     }
@@ -164,14 +167,14 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     cfg = await uow.settings.many(SETTINGS)  # read once, not by every prize and price
     new_game = switch.opened(is_admin, cfg[switch.SWITCH])
     day = _Day(
-        await uow.games.free_games(user_id, day_of(now)),
+        await uow.games.has_free_play(user_id, day_of(now)),
         resets_in(now),
         await capacity(uow, user_id),
         int_of("video_price_cents", cfg["video_price_cents"]),  # as prize_value_cents(uow, 1)
         new_game,
     )
     # The games, their tiers and prizes: three queries however many there are.
-    listed = await uow.games.games(only_enabled=True)
+    listed = [g for g in await uow.games.games() if sapper.available(g, is_admin, cfg)]
     tiers_of = await uow.games.tiers_of([g.id for g in listed], only_enabled=True)
     prizes_of = await uow.games.prizes_of([t.id for ts in tiers_of.values() for t in ts])
     games = [_game_json(g, tiers_of, prizes_of, day) for g in listed]
@@ -212,11 +215,11 @@ async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
 
 
 async def _sector_of(uow: Uow, play: GamePlay) -> int | None:
-    """The new wheel's sector (state's sectors[].index) of what a wheel play won: the sector of
-    the prizes that give the same as the play did. None for the other games, and when the owner
+    """The sector (state's sectors[].index) of what a play of the wheel or of «Сапёр» won: the
+    one of the prizes that give the same as the play did. None for the dice, and when the owner
     has since edited that prize away."""
     game = await uow.games.game(play.game_id)
-    if game is None or game.kind != "wheel" or play.tier_id is None:
+    if game is None or game.kind not in SECTOR_GAMES or play.tier_id is None:
         return None
     won = (play.videos_count, play.tries_count, play.discount_pct or 0)
     groups = sector_groups(await uow.games.prizes(play.tier_id))
@@ -258,7 +261,7 @@ async def play_json(
     }
     if not new_game:
         return body
-    body["sector"] = await _sector_of(uow, play)  # the new wheel stops here; null: not a wheel
+    body["sector"] = await _sector_of(uow, play)  # SECTOR_GAMES; null: the dice
     body["stars_balance"] = user.game_stars if user else 0
     # price_cents in Stars, as the bot sells videos; 0: Stars do not pay, the page shows dollars
     body["price_stars"] = await prize_value_stars(uow, play.user_id, result.videos)

@@ -103,8 +103,9 @@ async def test_only_the_first_free_play_of_the_day_counts(uow: Uow) -> None:
     await uow.commit()
     await _played_before(uow, game_id, 1, 2)
     assert (await _free_play(uow, game_id, "wheel")).streak == 1
-    assert (await _free_play(uow, dice.id, "dice")).streak == 0
-    assert await _bonus(uow) == 1
+    second = await play(uow, USER, dice.id, "dice", NOW, _rng(), tz=UTC)
+    assert (second.free, second.streak) == (False, 0)  # it spends the try the streak gave
+    assert await _bonus(uow) == 0
 
 
 async def test_the_owner_can_switch_it_off(uow: Uow) -> None:

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.play import play
 from tests.limits_off import limits_off
+from tests.sapper_on import sapper_on
 from tests.unit.starter_fakes import BUYER, STARTER
 from tests.unit.test_games_roll import seeded
 
@@ -21,6 +22,7 @@ async def game(maker, count=1, kind="wheel", user_id=BUYER, tries=20):
         user = await uow.users.get(user_id)
         user.game_tries = tries
         await limits_off(uow)
+        await sapper_on(uow)
         game = await uow.games.game_by_kind(kind)
         game.enabled = True
         tier = await uow.games.main_tier()

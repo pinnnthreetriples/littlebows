@@ -57,6 +57,6 @@ def test_animation_params_per_kind() -> None:
     assert animation("wheel", 0, 3, rng, index=2) == {"segment": 2}
     assert set(animation("dice", 2, 3, rng)) == {"dice"}
     assert 11 <= sum(animation("dice", 2, 3, rng)["dice"]) <= 12
-    assert animation("mines", 2, 3, rng) == {"gems": 3}
-    with pytest.raises(ValueError, match="darts"):
-        animation("darts", 0, 1, rng)
+    for kind in ("mines", "darts"):  # «Сапёр» has its own (test_sapper.py)
+        with pytest.raises(ValueError, match=kind):
+            animation(kind, 0, 1, rng)

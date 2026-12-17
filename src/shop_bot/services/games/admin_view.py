@@ -28,7 +28,8 @@ The body of `editor_state` (GET /api/admin/editor):
              rarity (0..3)
     tries: price_stars, price_cents
     reminder_enabled, reminder_hour (0..23, Moscow time: the reminders go out from it),
-    streak_enabled (the daily streak's bonus try, services/games/streak.py)
+    streak_enabled (the daily streak's bonus try, services/games/streak.py),
+    sapper_enabled («Сапёр» is open to the players, services/games/sapper.py)
     limits: week_video_cap, day_bonus_cap, week_video_budget (the hidden limits of the free
             tries, services/games/policy.py; 0 is no limit)
     scenarios[]: the newbies' scenarios (scenario_rules.scenarios_json)"""
@@ -40,7 +41,7 @@ from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import tries
 from shop_bot.services.games.economics import economics
-from shop_bot.services.games.editor import REMINDER, STREAK, min_sectors
+from shop_bot.services.games.editor import REMINDER, STREAK, min_sectors, sapper_on
 from shop_bot.services.games.limits import WEEK, caps
 from shop_bot.services.games.pool import WHEEL_SECTORS, Pool, kind_of, sectors_over, within_stock
 from shop_bot.services.games.prize import label_of
@@ -110,6 +111,7 @@ async def settings_json(uow: Uow) -> dict[str, Any]:
         "reminder_enabled": await uow.settings.get_bool(REMINDER),
         "reminder_hour": await reminder_hour(uow),
         "streak_enabled": await uow.settings.get_bool(STREAK),
+        "sapper_enabled": await sapper_on(uow),
         "limits": {
             "week_video_cap": limits.week_videos,
             "day_bonus_cap": limits.day_tries,

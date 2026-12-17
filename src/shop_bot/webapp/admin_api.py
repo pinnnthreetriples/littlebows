@@ -41,7 +41,11 @@ CENTS = (1, 10_000_000)
 MOVES = {"up": -1, "down": 1}
 HOUR = (0, 23)  # the reminder's hour, Moscow time
 # The owner's switches as the API names them.
-SWITCHES = {"reminder_enabled": editor.set_reminder, "streak_enabled": editor.set_streak}
+SWITCHES = {
+    "reminder_enabled": editor.set_reminder,
+    "streak_enabled": editor.set_streak,
+    "sapper_enabled": editor.set_sapper,
+}
 BAD = "Некорректный запрос."
 ID_DIGITS = 18  # a longer id does not fit SQLite's integer: it is no row of ours
 

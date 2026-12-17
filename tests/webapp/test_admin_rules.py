@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from tests.limits_off import scenarios_off
-from tests.webapp.conftest import ADMIN, auth
+from tests.webapp.conftest import ADMIN, PLAYER, auth
 
 
 async def _editor(web: TestClient) -> dict:
@@ -96,8 +96,9 @@ async def test_a_game_goes_off_and_on_but_only_with_a_prize_to_win(
     for game in games.values():
         off = await _send(web, "PATCH", f"/api/admin/games/{game['id']}", {"enabled": False})
         assert off["game"]["enabled"] is False
-    state = await (await web.get("/api/state", headers=auth(ADMIN))).json()
-    assert state["games"] == []  # the players do not see them
+    for user, seen in ((PLAYER, []), (ADMIN, ["mines"])):  # admins always have «Сапёр»
+        state = await (await web.get("/api/state", headers=auth(user))).json()
+        assert [g["kind"] for g in state["games"]] == seen
     prizes = (await _editor(web))["pool"]["prizes"]
     for prize in prizes[2:]:  # with every game off, nothing has to stay but two sectors
         await _send(web, "DELETE", f"/api/admin/prizes/{prize['id']}", None)
@@ -125,6 +126,7 @@ async def test_the_price_of_a_try_and_the_reminder_are_set(
         "reminder_enabled": True,
         "reminder_hour": 11,
         "streak_enabled": True,
+        "sapper_enabled": False,
         "limits": {"week_video_cap": 1, "day_bonus_cap": 3, "week_video_budget": 20},
     }
     body = await _send(web, "PATCH", "/api/admin/settings", {"reminder_enabled": False})
