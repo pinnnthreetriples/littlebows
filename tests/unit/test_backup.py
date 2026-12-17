@@ -2,6 +2,7 @@ import json
 import sqlite3
 import zipfile
 from contextlib import closing
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -33,6 +34,8 @@ async def test_archive_contains_database_and_images(tmp_path: Path) -> None:
         screen = await uow.screens.get("main")
         assert screen is not None
         screen.photo_file_id = "AAA"
+        draft = {"chat_id": 1, "message_id": 2}
+        await uow.one_off.start(draft, datetime(2026, 12, 17))
         await uow.commit()
         data, saved, total = await build_archive(FakeBot(), uow, url)  # type: ignore[arg-type]
     await engine.dispose()
@@ -45,6 +48,8 @@ async def test_archive_contains_database_and_images(tmp_path: Path) -> None:
     rewrite_ids(restored, {"AAA": "BBB"})
     with closing(sqlite3.connect(restored)) as conn:
         row = conn.execute("SELECT photo_file_id FROM screens WHERE key='main'").fetchone()
+        # A broadcast being sent then is not sent again by a restored bot.
+        assert conn.execute("SELECT * FROM one_off_broadcasts").fetchall() == []
     assert row == ("BBB",)
 
 

@@ -10,7 +10,7 @@ Usage: python db_rollback.py <live.db> <backup.db>
 
 import sqlite3
 import sys
-from contextlib import closing
+from contextlib import closing, suppress
 from pathlib import Path
 
 
@@ -28,12 +28,20 @@ def copy(src: Path, dst: Path) -> None:
         a.backup(b)
 
 
+def drop_broadcasts(path: Path) -> None:
+    """The backup knows less about a broadcast being sent than the people who already got it: the old code must not
+    continue it from there and write to them twice."""
+    with closing(sqlite3.connect(path)) as db, db, suppress(sqlite3.OperationalError):  # no such table yet
+        db.execute("DELETE FROM one_off_broadcasts")
+
+
 def rollback(live: Path, backup: Path) -> bool:
     """True when the live database was replaced by the backup."""
     if revision(live) == revision(backup):
         return False
     copy(live, backup.with_suffix(".failed.db"))
     copy(backup, live)
+    drop_broadcasts(live)
     return True
 
 
