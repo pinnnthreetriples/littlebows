@@ -89,11 +89,20 @@ export const art = {
   // the turbo (carnival salute, 2026-12-14): the button's layers, the big word's plaque and wing, the confetti cannon,
   // the firework streak; in "wheel" but on their own atlas sheet: it goes to the GPU only when the turbo is drawn, the
   // home's wheel pages (and memory budget) stay as they were
-  tb_glass: a("tb_glass.webp", "wheel", 320, { sheet: "turbo" }),
+  tb_frame: a("tb_frame.webp", "wheel", 346, { sheet: "turbo" }), // the turbo button in layers (tools/make-turbo.py)
+  tb_glass: a("tb_glass.webp", "wheel", 224, { sheet: "turbo" }),
   tb_glitter: a("tb_glitter.webp", "wheel", 320, { sheet: "turbo" }),
-  tb_gloss: a("tb_gloss.webp", "wheel", 300, { sheet: "turbo" }),
-  tb_medal: a("tb_medal.webp", "wheel", 100, { sheet: "turbo" }),
+  tb_shine: a("tb_shine.webp", "wheel", 224, { sheet: "turbo" }),
+  tb_front: a("tb_front.webp", "wheel", 50, { sheet: "turbo" }),
+  tb_shard: a("tb_shard.webp", "wheel", 64, { sheet: "turbo" }),
+  tb_disc: a("tb_disc.webp", "wheel", 80, { sheet: "turbo" }),
   tb_bolt: a("tb_bolt.webp", "wheel", 80, { sheet: "turbo" }),
+  tb_bulb: a("tb_bulb.webp", "wheel", 14, { sheet: "turbo" }),
+  tb_ruby: a("tb_ruby.webp", "wheel", 11, { sheet: "turbo" }),
+  tb_gem: a("tb_gem.webp", "wheel", 24, { sheet: "turbo" }),
+  tb_arc1: a("tb_arc1.webp", "wheel", 220, { sheet: "turbo" }),
+  tb_arc2: a("tb_arc2.webp", "wheel", 220, { sheet: "turbo" }),
+  tb_arc3: a("tb_arc3.webp", "wheel", 220, { sheet: "turbo" }),
   tb_plate: a("tb_plate.webp", "wheel", 370, { sheet: "turbo" }),
   tb_wing: a("tb_wing.webp", "wheel", 130, { sheet: "turbo" }),
   tb_cannon: a("tb_cannon.webp", "wheel", 150, { sheet: "turbo" }),
