@@ -23,8 +23,8 @@ const CH = L.choice;
 /** the «choice» variant: which glass, the icon on the medal (and its width key), the line under the word */
 export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; sub: string; subShort?: string; short?: string }
 
-/** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something
- *  (the turbo's medallion), else the glass gives it; `h`: a longer button of this height; `short`, `shown`: the word's shorter
+/** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something,
+ *  else the glass gives it; `h`: a longer button of this height; `short`, `shown`: the word's shorter
  *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts) */
 export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number }
 
@@ -75,6 +75,7 @@ export class LampButton extends Container {
   sub: Sticker | null = null;
   private flashSp: Sprite | null = null;
   private under: Sprite | null = null;
+  /** the glass's size (px) */
   private gw = 0;
   private gh = 0;
   constructor(text: string, w: number, opts: LampOpts = {}) {
@@ -92,6 +93,8 @@ export class LampButton extends Container {
     this.h = Math.min(opts.h ?? Infinity, (w * L.ratio.h) / L.ratio.w);
     // the gold frame with its stars takes the box's width; the glass lies under it
     const FR = L.frame, fh = this.h * FR.h, y0 = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
+    this.gw = w - 2 * FR.glassX * fh;
+    this.gh = fh * FR.glassH;
     const glassT = this.glassTex(!!opts.violet);
     this.glass = new Sprite(glassT);
     this.glass.anchor.set(0.5);
