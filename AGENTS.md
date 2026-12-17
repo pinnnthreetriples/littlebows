@@ -12,6 +12,7 @@ There is no other way in.
 2. One pull request per change. Its description says what the user sees and how it was tested.
 3. Merge only when every CI check is green: `gh pr checks <n>` exits 0. Never merge red,
    never skip a check, never use `--admin`.
+   CI checks only the parts a change touches (`scripts/ci_parts.py`), so «skipped» on the others is normal.
 4. Do not weaken CI to make it pass. That includes lowering `--cov-fail-under`, adding a
    `noqa`, `ty: ignore` or a deptry exception without a comment saying why, raising the size
    limits in `tests/architecture/test_slop.py`, and deleting or skipping tests. Fix the code.

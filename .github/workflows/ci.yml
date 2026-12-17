@@ -13,9 +13,48 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  python:
+  # Which parts the change touches (scripts/ci_parts.py): only those are checked, anything unknown means all.
+  # A pull request is compared with main. A commit on main is compared with the last main commit whose CI was
+  # green, not with its parent: a part left red there is checked again and cannot be deployed unchecked.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      bot: ${{ steps.parts.outputs.bot }}
+      game: ${{ steps.parts.outputs.game }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 2
+      - id: parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        # pipefail: a crash of the script is a red job, never "nothing to check"
+        run: |
+          set -o pipefail
+          if [ "$EVENT" = "pull_request" ]; then
+            base=$(git rev-parse HEAD^1)
+          else
+            base=$(gh run list -R "$GITHUB_REPOSITORY" --workflow CI --branch main --event push \
+              --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+            [ -n "$base" ] && git fetch -q --depth 1 origin "$base" || base=""
+          fi
+          echo "compared with: ${base:-nothing, everything is checked}"
+          if [ -n "$base" ]; then
+            git diff --name-only --no-renames -z "$base" HEAD | python3 scripts/ci_parts.py | tee -a "$GITHUB_OUTPUT"
+          else
+            python3 scripts/ci_parts.py --all < /dev/null | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  python-lint:
+    needs: changes
+    if: needs.changes.outputs.bot != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
@@ -27,8 +66,71 @@ jobs:
       - run: uv run ruff check src tests .claude/hooks
       - run: uv run ty check --error-on-warning
       - run: uv run deptry .
+
+  # Every test runs, on two machines: `rest` is all of tests/ but tests/unit, so a new folder is never left out.
+  python:
+    needs: changes
+    if: needs.changes.outputs.bot != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: unit
+            tests: tests/unit
+          - part: rest
+            tests: tests --ignore=tests/unit
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - run: uv run pytest ${{ matrix.tests }} -n auto --cov=shop_bot --cov-report=
+        env:
+          COVERAGE_FILE: .coverage.${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.part }}
+          path: .coverage.${{ matrix.part }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  python-coverage:
+    needs: python
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+      # both halves or nothing: the floor is for the whole suite
+      - run: test -f .coverage.unit && test -f .coverage.rest
+      - run: uv run coverage combine
       # Coverage only goes up: raise the floor when it grows, never lower it.
-      - run: uv run pytest -n auto --cov=shop_bot --cov-report=term --cov-fail-under=79
+      - run: uv run coverage report --fail-under=79
+
+  # Only the game changed: the bot's tests that read its build and its source (the API contract, the routes).
+  python-game:
+    needs: changes
+    if: needs.changes.outputs.bot == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - run: uv run pytest tests/webapp tests/architecture tests/tooling -n auto
 
   aislop:
     runs-on: ubuntu-latest
@@ -43,6 +145,8 @@ jobs:
   # The new games Mini App: its source builds, its own tests pass, and the build the bot serves
   # (src/shop_bot/webapp/next, committed: the server has no Node) is exactly this build.
   game:
+    needs: changes
+    if: needs.changes.outputs.game != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -68,14 +172,16 @@ jobs:
 
   # The bot's own build (no demo) behind the bot's routes, with a fake Telegram and the server mocked
   # per test: start, failures, retries, payments' fallbacks, lost pieces (tests/bot). Every test runs,
-  # split over three machines: on one they took 19-26 minutes and a slow runner hit the limit.
+  # split over nine machines (one browser on each, see PW_WORKERS): about 29 minutes of tests in all.
   game-bot:
+    needs: changes
+    if: needs.changes.outputs.game != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     defaults:
       run:
         working-directory: prototypes/minigames-next
@@ -89,7 +195,7 @@ jobs:
       - run: npm run build:bot
       - run: npx playwright install --with-deps chromium
       - name: The bot's build survives the network, the server and Telegram (tests/bot)
-        run: npm run e2e:bot -- --shard=${{ matrix.shard }}/3
+        run: npm run e2e:bot -- --shard=${{ matrix.shard }}/9
         env:
           PW_SOFT: "1"
           # one browser at a time: two software-drawn games on the runner starve each other and miss taps
