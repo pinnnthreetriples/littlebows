@@ -75,6 +75,7 @@ test("a fast flick decides, a tap on a side button decides, the next card can be
   expect(await counter(page)).toBe("2 / 5");
   expect(await pile(page, "g")).toBe(1);
   // the next card right away (before the kept one has landed)
+  await cardUp(page);
   await drag(page, -150, 300);
   await page.waitForTimeout(400);
   expect(await counter(page)).toBe("3 / 5");
@@ -110,6 +111,7 @@ test("a real touch drag sells; frames stay smooth while dragging", async ({ page
 test("deciding every card ends in the summary", async ({ page }) => {
   await toDeck(page);
   for (let i = 0; i < 5; i++) {
+    await cardUp(page);
     await drag(page, i % 2 ? 150 : -150, 300);
     await page.waitForTimeout(500);
   }
@@ -139,6 +141,7 @@ test("a reload in the middle of the deck keeps the decided cards counted", async
   expect([await pile(page, "s"), await pile(page, "g")]).toEqual([1, 1]);
   for (let i = 0; i < 3; i++) {
     await page.waitForTimeout(900);
+    await cardUp(page);
     await drag(page, -150, 300);
   }
   // the summary sends the whole deck to the server; then the stored choices go
@@ -148,6 +151,7 @@ test("a reload in the middle of the deck keeps the decided cards counted", async
 test("after a sale the summary leads to the room (old deck-end.js), and Back comes home", async ({ page }) => {
   await toDeck(page);
   for (let i = 0; i < 5; i++) {
+    await cardUp(page);
     await drag(page, -150, 300);
     await page.waitForTimeout(500);
   }
