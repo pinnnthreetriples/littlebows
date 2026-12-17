@@ -46,6 +46,17 @@ async function main(): Promise<void> {
   if (!DEMO && !session() && initDataStale(initData(), Date.now())) return fatal("auth");
   // the previews are a page of their own: it needs neither the game's state nor the game to be open
   const samples = isSamplesPage() ? import("./screens/samples") : null;
+  let picturesCome!: (all: Promise<unknown>) => void;
+  const pictures = new Promise<unknown>((come) => (picturesCome = come));
+  // an empty wheel stops the start, but not the owner: the editor opens over it, and the game then starts again
+  setEditorDoor({
+    may: isOwner,
+    open: async () => {
+      await pictures;
+      await openEditor();
+      reloadNow();
+    },
+  });
   // the server is asked at once, while the pictures and fonts load
   const loaded = untilUp(samples ? loadSamples : load);
   bootStep("gl");
@@ -65,16 +76,7 @@ async function main(): Promise<void> {
     got[b] = p;
     bootStep("pics", Object.values(got).reduce((a, x) => a + x, 0) / Object.keys(got).length);
   });
-  const pictures = Promise.all(bundles.map((b) => take(b, b === "home" ? "home" : "app")));
-  // an empty wheel stops the start, but not the owner: the editor opens over it, and the game then starts again
-  setEditorDoor({
-    may: isOwner,
-    open: async () => {
-      await pictures;
-      await openEditor();
-      reloadNow();
-    },
-  });
+  picturesCome(Promise.all(bundles.map((b) => take(b, b === "home" ? "home" : "app"))));
   await Promise.all([pictures, loaded]);
   bootStep("home");
   // the player's language in the bot wins over Telegram's (an explicit ?lang still wins over both)
