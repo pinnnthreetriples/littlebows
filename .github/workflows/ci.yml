@@ -90,7 +90,8 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --frozen
-      - run: uv run pytest ${{ matrix.tests }} -n auto --cov=shop_bot --cov-report=
+      # the tests' databases are files: in memory (/dev/shm) their locks are not held by a slow disk
+      - run: uv run pytest ${{ matrix.tests }} -n auto --basetemp=/dev/shm/pytest --durations=5 --cov=shop_bot --cov-report=
         env:
           COVERAGE_FILE: .coverage.${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -196,7 +197,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node tools/build-assets.mjs
       - run: npm run build:bot
-      - run: npx playwright install --with-deps chromium
+      # No --with-deps: the runner has the libraries already, and once apt took 8 minutes to bring fonts the
+      # game does not use (it has its own). The browser itself is kept between the runs.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
+      - run: npx playwright install chromium
       - name: The bot's build survives the network, the server and Telegram (tests/bot)
         run: npm run e2e:bot -- --shard=${{ matrix.shard }}/9
         env:
