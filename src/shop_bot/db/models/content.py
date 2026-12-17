@@ -53,7 +53,8 @@ class Button(Base):
     row: Mapped[int] = mapped_column(Integer, default=0)
     pos: Mapped[int] = mapped_column(Integer, default=0)
     text: Mapped[str] = mapped_column(String(64))
-    texts: Mapped[dict[str, str]] = mapped_column(JSON, default=dict, server_default="{}")
+    # A plain label, or {"text", "manual", "src"} for the owner's own (i18n.label_text reads both).
+    texts: Mapped[dict[str, str | dict]] = mapped_column(JSON, default=dict, server_default="{}")
     icon_emoji_id: Mapped[str | None] = mapped_column(String(64))
     style: Mapped[str | None] = mapped_column(String(16))
     action: Mapped[str] = mapped_column(String(512))

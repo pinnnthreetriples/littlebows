@@ -26,6 +26,15 @@ def test_the_emoji_of_a_text_are_found_the_longest_first() -> None:
     assert warm.emoji_keys("Привет, мир! 123 #1", KNOWN) == []
 
 
+def test_a_label_the_owner_translated_is_read_too() -> None:
+    """It is stored as {"text", "manual", "src"}, an automatic one as a plain string."""
+    own = {"text": "👑 Plans", "manual": True, "src": "5d5436e145a0"}
+    button = Button(text="Тарифы", texts={"en": own, "de": "👍 Tarife"}, action="noop")
+    screen = Screen(key="x", text="", texts={}, entities=[], buttons=[button])
+    assert warm.texts(screen) == ["", "Тарифы", "👑 Plans", "👍 Tarife"]
+    assert warm.wanted([screen], {"1f451", "1f44d"})[0] == ["1f451", "1f44d"]
+
+
 @pytest.fixture
 async def site(
     sessionmaker: async_sessionmaker, tmp_path, monkeypatch: pytest.MonkeyPatch
