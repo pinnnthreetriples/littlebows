@@ -1,4 +1,4 @@
-// The head and the ground of a DOM page (the owner's editor, the previews): its name on the ribbon over the sunset, drawn by the app's one canvas
+// The head and the ground of a DOM page (the previews): its name on the ribbon over the sunset, drawn by the app's one canvas
 // under the see-through DOM screen: the day backdrop with its rays and dust, and the ribbon that waves. The ribbon stands
 // in an empty slot of the DOM header and follows it as the screen scrolls (the header scrolls away, as in the old page);
 // the game's one back arrow (ui/pixi/back.ts) stands the same way under the header's empty back button.

@@ -1,6 +1,7 @@
 """The newbie's three chests (db/models/scenarios.py `NewbieChest`). Times are naive UTC."""
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +29,14 @@ class ChestRepo:
 
     async def of_play(self, play_id: int) -> NewbieChest | None:
         return await self.session.get(NewbieChest, play_id, populate_existing=True)
+
+    async def rests_over(self, before: datetime) -> list[int]:
+        """The plays whose «Забрать оба» is still offered though the chest was opened before
+        `before`."""
+        stmt = select(NewbieChest.play_id).where(
+            NewbieChest.rest == "held", NewbieChest.settled_at < before
+        )
+        return list(await self.session.scalars(stmt))
 
     async def add(self, chest: NewbieChest) -> None:
         self.session.add(chest)

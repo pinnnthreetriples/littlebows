@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,3 +50,29 @@ class DeckRepo:
                 await self.session.delete(row)
             await self.session.flush()  # one by one: (order, position) is unique
         return [line for index, line in enumerate(lines) if index in moved]
+
+    async def split_off(
+        self, order: Order, rest: Order, moved: list[tuple[VideoIssue, VideoLink]], until: datetime
+    ) -> None:
+        """The `moved` videos leave `order` for `rest` (an order added just before): their issues
+        (the player still holds them) and their places in the queue, which wait until `until`. The
+        videos that stay move up, as in `take_out`."""
+        urls = {link.url for _, link in moved}
+        for issue, _ in moved:
+            issue.order_id = rest.id
+        lines = order.content.splitlines()
+        rows = await self.session.scalars(
+            select(VideoDelivery)
+            .where(VideoDelivery.order_id == order.id)
+            .order_by(VideoDelivery.position)
+        )
+        kept = gone = 0
+        for row in list(rows):
+            if row.position < len(lines) and lines[row.position].strip() in urls:
+                row.order_id, row.position, row.next_attempt_at = rest.id, gone, until
+                gone += 1
+            else:
+                row.position, kept = kept, kept + 1
+            await self.session.flush()  # one by one: (order, position) is unique
+        order.content = "\n".join(line for line in lines if line.strip() not in urls)
+        rest.content = "\n".join(line for line in lines if line.strip() in urls)

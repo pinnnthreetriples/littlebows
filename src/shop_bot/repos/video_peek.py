@@ -33,6 +33,20 @@ class VideoPeekRepo:
         )
         return await self.session.scalar(stmt)
 
+    async def tokens(self, link_ids: list[int]) -> dict[int, str]:
+        """The names of the made pieces of these videos, by video."""
+        stmt = select(VideoPeek.link_id, VideoPeek.token).where(
+            VideoPeek.link_id.in_(link_ids), VideoPeek.state == "ready"
+        )
+        return {
+            link_id: token for link_id, token in (await self.session.execute(stmt)).all() if token
+        }
+
+    async def shown(self, token: str) -> bool:
+        """The piece of this name is made and not taken away."""
+        stmt = select(VideoPeek.link_id).where(VideoPeek.token == token, VideoPeek.state == "ready")
+        return await self.session.scalar(stmt) is not None
+
     async def keep(self, link_id: int) -> VideoPeek:
         """The video's row, made (and added to the session) when it has none yet."""
         row = await self.get(link_id)

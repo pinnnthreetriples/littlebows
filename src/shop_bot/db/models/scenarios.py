@@ -54,7 +54,10 @@ class NewbieChest(Base):
     (services/games/chests.py). The play's order holds the three videos while the newbie chooses;
     chest n is the order's n-th video. `price` is what «open all» costs, as it was at the play.
     `outcome`: None while waiting; «one» (a chest opened for free, `chest` is which), «all» (all
-    three for `paid` game stars), «sell» (no video, one key), «late» (time ran out: the first)."""
+    three for `paid` game stars), «sell» (no video, one key), «late» (time ran out: the first).
+    With the video preview on, «one» keeps the two other videos in an order of their own,
+    `rest_order_id`, for «Забрать оба» (services/games/chest_rest.py): `rest` «held» while offered,
+    «taken» (bought for `price` more stars, added to `paid`) or «gone» (back to the archive)."""
 
     __tablename__ = "newbie_chests"
 
@@ -70,3 +73,7 @@ class NewbieChest(Base):
     paid: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     settled_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    rest_order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("orders.id", ondelete="SET NULL"), default=None
+    )
+    rest: Mapped[str | None] = mapped_column(String(8), default=None, index=True)

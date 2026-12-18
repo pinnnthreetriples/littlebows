@@ -77,6 +77,7 @@ async def _piece(bot: Bot, config: Settings, source: Source) -> str:
 
 
 async def _make(bot: Bot, config: Settings, link: VideoLink, row: VideoPeek) -> None:
+    row.error = ""  # an error is written only when this fails
     source = await _source(bot, config, link, row)
     if source is None:
         row.state = "none"
@@ -92,7 +93,7 @@ async def _make(bot: Bot, config: Settings, link: VideoLink, row: VideoPeek) -> 
             raise
         row.state = "big"  # Telegram did not say the size, and it is over the limit
         return
-    row.state, row.error = "ready", ""
+    row.state = "ready"
 
 
 async def step(bot: Bot, maker: async_sessionmaker, config: Settings) -> bool:

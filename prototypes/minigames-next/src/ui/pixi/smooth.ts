@@ -18,6 +18,9 @@ export interface SmoothOpts {
   shadow?: SmoothShadow;
 }
 const made = new Map<string, Texture>();
+/** The canvases here are only steps on the way to a piece of the atlas, and the last one is read back (sharpen): in the main
+ *  memory, not on the graphics card, where a read waits for the card and took 10–35 ms a picture. */
+const READ: CanvasRenderingContext2DSettings = { willReadFrequently: true };
 
 /** `src` at w × h CSS px (plus the shadow's pad on every side). */
 export function smooth(src: ArtName | Texture, w0: number, h0: number, o: SmoothOpts = {}): Texture {
@@ -35,7 +38,7 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
   let cv = document.createElement("canvas");
   cv.width = sw;
   cv.height = sh;
-  cv.getContext("2d")!.drawImage(t.source.resource as CanvasImageSource, Math.round(f.x * r), Math.round(f.y * r), sw, sh, 0, 0, sw, sh);
+  cv.getContext("2d", READ)!.drawImage(t.source.resource as CanvasImageSource, Math.round(f.x * r), Math.round(f.y * r), sw, sh, 0, 0, sw, sh);
   // halve while it is still at least twice too tall (and, scaled whole, too wide)
   let k = 1;
   while (sh * k * 0.5 >= H && (end > 0 || sw * k * 0.5 >= W)) {
@@ -43,7 +46,7 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
     const half = document.createElement("canvas");
     half.width = Math.max(1, Math.round(sw * k));
     half.height = Math.max(1, Math.round(sh * k));
-    const hc = half.getContext("2d")!;
+    const hc = half.getContext("2d", READ)!;
     hc.imageSmoothingQuality = "high";
     hc.drawImage(cv, 0, 0, half.width, half.height);
     cv = half;
@@ -51,7 +54,7 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
   const one = document.createElement("canvas");
   one.width = W;
   one.height = H;
-  const oc = one.getContext("2d")!;
+  const oc = one.getContext("2d", READ)!;
   oc.imageSmoothingQuality = "high";
   // an end keeps the picture's proportions at this height
   const c0 = Math.round(cv.width * end), capD = Math.min(Math.floor(W / 2), Math.round((c0 * H) / cv.height));

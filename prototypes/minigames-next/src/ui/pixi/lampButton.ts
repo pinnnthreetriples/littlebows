@@ -12,7 +12,7 @@ import { Sticker, type StickerOpts } from "./sticker";
 import { keepSharp, pic, pressable } from "./kit";
 import { smooth } from "./smooth";
 import { ease, palette } from "../../design/tokens";
-import { brandPixel } from "../../design/brand";
+import { brandInto } from "../../design/brand";
 import { uiLook } from "../../design/parts/ui";
 import { glow } from "../../fx/textures";
 import { deckLook } from "../../design/parts/deck";
@@ -31,28 +31,47 @@ export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => voi
 /** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
  *  (a tint only darkens green). */
 let violetTex: Texture | null = null;
-export function violetGlass(): Texture {
-  if (violetTex) return violetTex;
+/** The violet glass in pieces of a few milliseconds each (a scene that draws ahead runs one piece a frame); the last one bakes it. */
+export function violetGlassSteps(): (() => void)[] {
+  if (violetTex) return [];
   const g = tex("bt_glass"), r = g.source.resolution;
   const w = Math.round(g.frame.width * r), h = Math.round(g.frame.height * r);
   const cv = document.createElement("canvas");
   cv.width = w;
   cv.height = h;
   const c = cv.getContext("2d")!;
-  c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
-  const img = c.getImageData(0, 0, w, h), d = img.data;
+  let img: ImageData | null = null;
   const a = (L.violet.deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), s = L.violet.saturate, b = L.violet.brightness;
   const V = L.violet;
-  for (let i = 0; i < d.length; i += 4) {
-    const rgb = [d[i], d[i + 1], d[i + 2]];
-    const out = [0, 1, 2].map((k) => [0, 1, 2].reduce((sum, j) => sum + (V.base[k][j] + cs * V.byCos[k][j] + sn * V.bySin[k][j]) * rgb[j], 0));
-    const grey = out[0] * V.luma[0] + out[1] * V.luma[1] + out[2] * V.luma[2];
-    const v = out.map((o) => Math.max(0, Math.min(255, (grey + (o - grey) * s) * b)));
-    [d[i], d[i + 1], d[i + 2]] = brandPixel(v[0], v[1], v[2]);
-  }
-  c.putImageData(img, 0, 0);
-  violetTex = new Texture({ source: new CanvasSource({ resource: cv }) });
-  return violetTex;
+  // the hue turn as one matrix (its numbers made once, in the order they were summed), then every pixel without a single array made
+  const m = [0, 1, 2].map((k) => [0, 1, 2].map((j) => V.base[k][j] + cs * V.byCos[k][j] + sn * V.bySin[k][j]));
+  const [m00, m01, m02] = m[0], [m10, m11, m12] = m[1], [m20, m21, m22] = m[2], [l0, l1, l2] = V.luma;
+  const rows = (from: number, to: number): void => {
+    const d = img!.data;
+    for (let i = from * w * 4, end = to * w * 4; i < end; i += 4) {
+      const pr = d[i], pg = d[i + 1], pb = d[i + 2];
+      const o0 = 0 + m00 * pr + m01 * pg + m02 * pb, o1 = 0 + m10 * pr + m11 * pg + m12 * pb, o2 = 0 + m20 * pr + m21 * pg + m22 * pb;
+      const grey = o0 * l0 + o1 * l1 + o2 * l2;
+      brandInto(Math.max(0, Math.min(255, (grey + (o0 - grey) * s) * b)), Math.max(0, Math.min(255, (grey + (o1 - grey) * s) * b)), Math.max(0, Math.min(255, (grey + (o2 - grey) * s) * b)), d, i);
+    }
+  };
+  const parts = 8 /* not-look: pieces of the picture */, steps: (() => void)[] = [
+    () => {
+      c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
+      img = c.getImageData(0, 0, w, h);
+    },
+  ];
+  for (let i = 0; i < parts; i++) steps.push(() => rows(Math.floor((h * i) / parts), Math.floor((h * (i + 1)) / parts)));
+  steps.push(() => {
+    c.putImageData(img!, 0, 0);
+    violetTex = new Texture({ source: new CanvasSource({ resource: cv }) });
+  });
+  return steps;
+}
+export function violetGlass(): Texture {
+  if (violetTex) return violetTex;
+  for (const step of violetGlassSteps()) step();
+  return violetTex!;
 }
 export class LampButton extends Container {
   readonly w: number;

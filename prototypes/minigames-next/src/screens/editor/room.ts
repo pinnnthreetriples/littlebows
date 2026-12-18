@@ -1,252 +1,158 @@
-// The tab «КОМНАТА»: the star wheel of the secret room. The owner edits the sectors (stars and weight), the price of a spin and the
-// star packs and the stars withdrawal (window in days, least balance), sees the chance of every sector and the average win of a key, and saves everything at once (PUT /api/admin/room).
-import gsap from "gsap";
+// The tab «КОМНАТА»: the star wheel of the secret room. The owner edits the sectors (a table: stars, weight, the chance it makes),
+// the price of a spin, the star packs and the stars withdrawal (window in days, least balance), sees the average win of a key, and
+// saves everything at once with «СОХРАНИТЬ» (PUT /api/admin/room). Until then the changes live in the tab only.
+import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
-import { ease, time } from "../../design/tokens";
 import { admin, NEW_SECTOR, ROOM_PATH, wording, type RoomState } from "../../services/admin";
-import { button } from "../../ui/dom/sheet";
 import { toast } from "../../ui/dom/toast";
-import { el, tk } from "../../ui/dom/parts";
-import { ask } from "./confirm";
-import { chip, iconBtn, meter, numberField, type NumberField } from "./fields";
-import { one, pct, richText } from "./fmt";
+import { label } from "../../ui/pixi/kit";
+import { askNumber, askSure } from "./ask";
+import { one, pct } from "./fmt";
+import { errorBlock, infoRow, lines, roundButton, signButton, textButton, tk, valueBox, type Block } from "./kit";
+import { Page, type Column, type Host, type Tab } from "./page";
 
-const M = editorLook.motion;
+const E = editorLook.px;
 
-interface Row {
-  el: HTMLElement;
-  m: ReturnType<typeof meter>;
-  n: HTMLElement;
-  pct: HTMLElement;
-  stars: NumberField;
-  weight: NumberField;
-  rm: HTMLButtonElement;
-}
-interface Snapshot {
-  sectors: { stars: number | null; weight: number | null }[];
-  spin_price: number | null;
+interface Draft {
+  sectors: { stars: number; weight: number }[];
+  spin_price: number;
   packs: number[];
-  withdraw_days: number | null;
-  withdraw_min: number | null;
+  withdraw_days: number;
+  withdraw_min: number;
 }
+const draftOf = (r: RoomState): Draft => ({
+  sectors: r.sectors.map((s) => ({ stars: s.stars, weight: s.weight })), spin_price: r.spin_price, packs: [...r.packs], withdraw_days: r.withdraw_days, withdraw_min: r.withdraw_min,
+});
 
 /** Builds the tab from the server's answer ({ sectors, spin_price, packs, withdraw_days, withdraw_min, limits }). */
-export function buildRoom(state: RoomState): { el: HTMLElement; dirty(): boolean } {
+export function buildRoom(state: RoomState, width: number, host: Host): Tab {
   const L = state.limits;
-  const root = el("section", "ed-sec ed-room");
-  const heads = [tk("editor.roomSectors"), tk("editor.roomSpin"), tk("editor.roomPacks"), tk("editor.roomWithdraw")].map((t) => el("h2", "dm-h ed-hd", t));
-  const count = el("p", "dm-note ed-count");
-  const list = el("div", "ed-list");
-  const addBox = el("div", "ed-add");
-  const priceCard = el("section", "dm-card");
-  const packsCard = el("section", "dm-card");
-  const withdrawCard = el("section", "dm-card");
-  const chips = el("div", "ed-chips");
-  const addRow = el("div", "ed-addrow");
-  const dock = el("section", "dm-card ed-dock");
-  const avg = el("p", "dm-note");
-  const note = el("p", "dm-err");
-  note.setAttribute("role", "alert");
-  note.hidden = true;
-  const save = button(tk("editor.save"));
-  dock.append(avg, note, save);
-  packsCard.append(heads[2], chips, addRow);
-  priceCard.append(heads[1]);
-  withdrawCard.append(heads[3]);
-  root.append(heads[0], count, list, addBox, priceCard, packsCard, withdrawCard, dock);
+  let saved = JSON.stringify(draftOf(state));
+  let d = draftOf(state);
+  let err: string | null = null;
+  /** why a pack was not added */
+  let packErr: string | null = null;
+  const dirty = (): boolean => JSON.stringify(d) !== saved;
+  const page = new Page(width, host, draw, dirty);
+  const { tap, again, render } = page;
+  const total = (): number => d.sectors.reduce((a, s) => a + s.weight, 0);
 
-  let saved = "";
-  let saving = false;
-  let packs = [...state.packs];
-  const rows: Row[] = [];
-  const cut = ask({ title: tk("editor.askSectorTitle"), no: tk("editor.cancel"), yes: tk("editor.remove") });
-
-  // ---- the sectors ------------------------------------------------------------------------------------------------------
-  function makeRow(s: { stars: number; weight: number }): Row {
-    const row = el("article", "dm-card ed-row");
-    const headLine = el("div", "ed-line");
-    const n = el("span", "ed-n dm-num");
-    const pctText = el("span", "ed-pct dm-num");
-    const m = meter(0);
-    const onInput = (): void => void update();
-    const stars = numberField({
-      label: tk("editor.stars"),
-      hint: s.stars === 0 ? tk("editor.empty") : "",
-      min: 0,
-      max: L.stars_max,
-      value: s.stars,
-      aria: tk("editor.starsAria"),
-      onInput,
-    });
-    const weight = numberField({ label: tk("editor.weight"), min: 0, max: L.weight_max, value: s.weight, aria: tk("editor.sectorWeightAria"), onInput });
-    const rm = iconBtn("rm", { label: tk("editor.removeSector") });
-    const r: Row = { el: row, m, n, pct: pctText, stars, weight, rm };
-    rm.addEventListener("click", () => {
-      const have = stars.get();
-      if (have) cut.show(tk("editor.askSectorText", { n: have }), () => remove(r)); // an empty sector goes without asking
-      else remove(r);
-    });
-    const fields = el("div", "ed-fields");
-    fields.append(stars.el, weight.el);
-    const btns = el("div", "ed-btns");
-    btns.append(rm);
-    headLine.append(n, pctText, m, btns);
-    row.append(headLine, fields);
-    return r;
+  async function ask(title: string, value: number, min: number, max: number, set: (n: number) => void): Promise<void> {
+    const n = await askNumber({ title, value, min, max });
+    if (n === null || n === value) return;
+    set(n);
+    render();
   }
-  function remove(r: Row): void {
-    if (rows.length <= L.sectors_min) return;
-    rows.splice(rows.indexOf(r), 1);
-    gsap.to(r.el, { opacity: 0, scale: M.goneScale, duration: time.medium1, ease: ease.in, onComplete: () => r.el.remove() });
-    update();
+  async function removeSector(i: number): Promise<void> {
+    const have = d.sectors[i].stars; // an empty sector goes without asking
+    if (have && !(await askSure({ title: tk("editor.askSectorTitle"), text: tk("editor.askSectorText", { n: have }), no: tk("editor.cancel"), yes: tk("editor.remove") }))) return;
+    d.sectors.splice(i, 1);
+    render();
   }
-  const add = button(tk("editor.addSector"), "gold", false);
-  addBox.append(add);
-  add.addEventListener("click", () => {
-    if (rows.length >= L.sectors_max) return;
-    const r = makeRow(NEW_SECTOR);
-    rows.push(r);
-    list.append(r.el);
-    gsap.from(r.el, { y: M.rowEnterY, opacity: 0, scale: M.rowEnterScale, duration: time.long1, ease: ease.pop });
-    update();
-    r.el.scrollIntoView({ block: "center", behavior: "smooth" });
-  });
-  for (const s of state.sectors) {
-    const r = makeRow(s);
-    rows.push(r);
-    list.append(r.el);
+  async function addPack(): Promise<void> {
+    const n = await askNumber({ title: tk("editor.packNew"), value: L.pack_max > 100 ? 100 : 1, min: 1, max: L.pack_max });
+    if (n === null) return;
+    packErr = d.packs.includes(n) ? tk("editor.packDup") : null;
+    if (!packErr) d.packs = [...d.packs, n].sort((a, b) => a - b);
+    render();
   }
-
-  // ---- the price of a spin ----------------------------------------------------------------------------------------------
-  const price = numberField({
-    label: tk("editor.price"),
-    hint: tk("editor.priceHint"),
-    min: 1,
-    max: L.price_max,
-    value: state.spin_price,
-    aria: tk("editor.priceAria"),
-    onInput: () => void update(),
-  });
-  priceCard.append(price.el);
-
-  // ---- the packs --------------------------------------------------------------------------------------------------------
-  const plus = iconBtn("inc", { gold: true, label: tk("editor.packAdd") });
-  const pack = numberField({ label: tk("editor.packNew"), hint: tk("editor.packHint"), min: 1, max: L.pack_max, placeholder: "100", aria: tk("editor.packAria") });
-  addRow.append(pack.el, plus);
-  function drawChips(fresh?: number): void {
-    chips.replaceChildren(...packs.map((n) => chip(n, () => dropPack(n))));
-    for (const c of chips.children) c.querySelector<HTMLButtonElement>(".ed-x")!.disabled = packs.length <= 1;
-    if (fresh !== undefined) {
-      const made = [...chips.children].find((c) => c.firstChild?.textContent === String(fresh));
-      if (made) gsap.from(made, { scale: M.chipFrom, duration: time.long2, ease: ease.popStrong });
-    }
-    update();
-  }
-  function dropPack(n: number): void {
-    packs = packs.filter((v) => v !== n);
-    drawChips();
-  }
-  function addPack(): void {
-    const n = pack.get();
-    if (n === null) return pack.fail(pack.input.value === "" ? tk("editor.enter") : tk("editor.range", { min: 1, max: L.pack_max }));
-    if (packs.includes(n)) return pack.fail(tk("editor.packDup"));
-    if (packs.length >= L.packs_max) return pack.fail(tk("editor.packMax", { n: L.packs_max }));
-    packs = [...packs, n].sort((a, b) => a - b);
-    pack.set(null);
-    drawChips(n);
-  }
-  plus.addEventListener("click", addPack);
-  pack.input.addEventListener("keydown", (e) => e.key === "Enter" && addPack());
-
-  // ---- the stars withdrawal: the window in days and the least balance ----------------------------------------------------
-  const days = numberField({
-    label: tk("editor.withdrawDays"),
-    hint: tk("editor.withdrawDaysHint"),
-    min: 1,
-    max: L.withdraw_days_max,
-    value: state.withdraw_days,
-    aria: tk("editor.withdrawDaysAria"),
-    onInput: () => void update(),
-  });
-  const least = numberField({
-    label: tk("editor.withdrawMin"),
-    hint: tk("editor.withdrawMinHint"),
-    min: 1,
-    max: L.withdraw_min_max,
-    value: state.withdraw_min,
-    aria: tk("editor.withdrawMinAria"),
-    onInput: () => void update(),
-  });
-  withdrawCard.append(days.el, least.el);
-
-  // ---- what is shown and what can be pressed, recomputed on every change ------------------------------------------------
-  const snapshot = (): Snapshot => ({
-    sectors: rows.map((r) => ({ stars: r.stars.get(), weight: r.weight.get() })),
-    spin_price: price.get(),
-    packs,
-    withdraw_days: days.get(),
-    withdraw_min: least.get(),
-  });
-  const dirty = (): boolean => JSON.stringify(snapshot()) !== saved;
-  function update(): Snapshot {
-    const s = snapshot();
-    const total = s.sectors.reduce((a, x) => a + (x.weight ?? 0), 0);
-    let mean = 0;
-    rows.forEach((r, i) => {
-      const w = s.sectors[i].weight ?? 0;
-      const share = total ? w / total : 0;
-      mean += (s.sectors[i].stars ?? 0) * share;
-      r.n.textContent = String(i + 1);
-      r.m.set(share);
-      r.pct.textContent = pct(share);
-      r.stars.setHint(s.sectors[i].stars === 0 ? tk("editor.empty") : "");
-      r.rm.disabled = rows.length <= L.sectors_min;
-    });
-    richText(count, "editor.sectorsOf", { n: rows.length }, { max: L.sectors_max });
-    add.disabled = rows.length >= L.sectors_max;
-    richText(avg, "editor.avg", { n: one(mean) });
-    const valid = s.sectors.every((x) => x.stars !== null && x.weight !== null) && total > 0 && s.spin_price !== null && s.withdraw_days !== null && s.withdraw_min !== null;
-    save.disabled = !(valid && dirty() && !saving);
-    return s;
-  }
-
-  // ---- saving: everything at once; the server's text stands in the red line as it came ----------------------------------
-  save.addEventListener("click", async () => {
-    if (saving || save.disabled) return;
-    const body = snapshot();
-    saving = true;
-    note.hidden = true;
-    save.disabled = true;
-    save.textContent = tk("editor.saving");
+  async function save(): Promise<void> {
+    page.busy(true);
+    err = null;
     try {
-      applyServer(await admin<RoomState>("PUT", ROOM_PATH, body));
+      // the server's answer is the saved state (it may have normalised something)
+      d = draftOf(await admin<RoomState>("PUT", ROOM_PATH, d));
+      saved = JSON.stringify(d);
       toast(tk("editor.saved"));
     } catch (e) {
-      note.textContent = wording(e);
-      note.hidden = false;
+      err = wording(e);
     } finally {
-      saving = false;
-      save.textContent = tk("editor.save");
-      update();
+      page.busy(false);
+      render();
     }
-  });
-  /** takes the server's answer as the saved state (it may have normalised something): the rows follow it */
-  function applyServer(r: RoomState): void {
-    rows.forEach((x, i) => {
-      if (!r.sectors[i]) return;
-      x.stars.set(r.sectors[i].stars);
-      x.weight.set(r.sectors[i].weight);
-    });
-    price.set(r.spin_price);
-    days.set(r.withdraw_days);
-    least.set(r.withdraw_min);
-    packs = [...r.packs];
-    drawChips();
-    saved = JSON.stringify(snapshot());
   }
 
-  drawChips();
-  saved = JSON.stringify(snapshot());
-  update();
-  return { el: root, dirty };
+  /** the table of sectors: the columns' names, then a line per sector */
+  function sectors(c: Column, rw: number): void {
+    const S = E.sector, V = E.value, X = lines(rw), sum = total();
+    const starsX = S.x + V.w / 2, weightX = S.x + V.w + E.gap + V.w / 2;
+    const head = new Container({ label: "sectorsHead" });
+    [[tk("editor.stars"), starsX, "center"], [tk("editor.weight"), weightX, "center"], [tk("editor.chance"), X.boxEnd, "right"]].forEach(([text, x, align]) => {
+      const l = label(text as string, "cap", { align: align as "center" | "right" });
+      l.position.set(x as number, S.headH / 2);
+      head.addChild(l);
+    });
+    c.put({ root: head, h: S.headH });
+    d.sectors.forEach((s, i) => {
+      const row = new Container({ label: `sector${i}` }), y = E.row.h / 2;
+      const n = label(String(i + 1), "line");
+      n.y = y;
+      const stars = valueBox(String(s.stars), tap(() => void ask(tk("editor.stars"), s.stars, 0, L.stars_max, (v) => (s.stars = v))));
+      stars.position.set(starsX, y);
+      const weight = valueBox(String(s.weight), tap(() => void ask(tk("editor.weight"), s.weight, 0, L.weight_max, (v) => (s.weight = v))));
+      weight.position.set(weightX, y);
+      const chance = label(pct(sum ? s.weight / sum : 0), "hot", { align: "right" });
+      chance.position.set(X.boxEnd, y);
+      const rm = signButton("cross", tap(() => void removeSector(i)), d.sectors.length <= L.sectors_min);
+      rm.position.set(X.help, y);
+      row.addChild(n, stars, weight, chance, rm);
+      c.put({ root: row, h: E.row.h });
+    });
+    c.put(infoRow(rw, tk("editor.sumSectors"), tk("editor.sumOf", { n: d.sectors.length, max: L.sectors_max })));
+  }
+
+  /** the packs: a box each (a tap takes it away, the last one stays), then «+» */
+  function packs(c: Column, rw: number): void {
+    const V = E.value, per = Math.floor((rw + E.gap) / (V.w + E.gap)), box = new Container({ label: "packs" });
+    const full = d.packs.length >= L.packs_max;
+    const items: Container[] = d.packs.map((n) => valueBox(String(n), tap(() => {
+      if (d.packs.length <= 1) return;
+      d.packs = d.packs.filter((v) => v !== n);
+      packErr = null;
+      again();
+    })));
+    const plus = roundButton("plus", tap(() => void addPack()), full, V.w);
+    items.push(plus);
+    items.forEach((it, i) => it.position.set((i % per) * (V.w + E.gap) + V.w / 2, Math.floor(i / per) * (V.h + E.gap) + V.h / 2));
+    box.addChild(...items);
+    const rowsN = Math.ceil(items.length / per);
+    c.put({ root: box, h: rowsN * V.h + (rowsN - 1) * E.gap });
+    if (packErr) c.put(infoRow(rw, packErr, "", true));
+  }
+
+  function centred(w: number, b: Container & { w?: number }, h: number): Block {
+    const root = new Container({ label: "centred" });
+    b.position.set(w / 2, h / 2);
+    root.addChild(b);
+    return { root, h };
+  }
+
+  function draw(col: Column): void {
+    const w = page.w, sum = total();
+    page.group(col, tk("editor.roomSectors"), sectors, { hint: tk("editor.hintSectors") });
+    col.space(E.gap - E.group);
+    col.put(centred(w, textButton(tk("editor.addSector"), "cap", tap(() => {
+      d.sectors.push({ ...NEW_SECTOR });
+      again();
+    }), { h: E.act.addH, minW: E.act.addMinW, off: d.sectors.length >= L.sectors_max }), E.act.addH));
+    col.space(E.group - E.gap);
+
+    page.group(col, tk("editor.roomSpin"), (c, rw) => {
+      page.number(c, rw, { id: "price", title: tk("editor.price"), sheet: tk("editor.priceShort"), hint: tk("editor.hintPrice"), value: d.spin_price, min: 1, max: L.price_max, set: (n) => ((d.spin_price = n), render()) });
+      c.put(infoRow(rw, tk("editor.avg"), tk("editor.avgOf", { n: one(d.sectors.reduce((a, s) => a + (sum ? (s.stars * s.weight) / sum : 0), 0)) })));
+    });
+    page.group(col, tk("editor.roomPacks"), packs, { hint: tk("editor.hintPacks") });
+    page.group(col, tk("editor.roomWithdraw"), (c, rw) => {
+      page.number(c, rw, { id: "days", title: tk("editor.withdrawDays"), sheet: tk("editor.withdrawDaysShort"), hint: tk("editor.hintDays"), value: d.withdraw_days, min: 1, max: L.withdraw_days_max, set: (n) => ((d.withdraw_days = n), render()) });
+      page.number(c, rw, { id: "least", title: tk("editor.withdrawMin"), sheet: tk("editor.withdrawMinShort"), hint: tk("editor.hintLeast"), value: d.withdraw_min, min: 1, max: L.withdraw_min_max, mid: true, set: (n) => ((d.withdraw_min = n), render()) });
+    });
+
+    // saving: everything at once; nothing to save, or weights that sum to nothing: the button is pale
+    if (!sum) col.put(errorBlock(w, tk("editor.noWeight")));
+    if (err) col.put(errorBlock(w, err));
+    col.put(centred(w, textButton(tk("editor.save"), "gold", tap(() => void save()), { h: E.act.addH, w, off: !dirty() || !sum }), E.act.addH));
+  }
+
+  render();
+  return page;
 }

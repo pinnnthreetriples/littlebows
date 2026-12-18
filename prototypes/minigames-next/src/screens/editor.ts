@@ -1,148 +1,351 @@
-// THE OWNER'S EDITOR, opened from the profile's gear (services/owner.ts; it is in the owner's own file of the build).
-// A DOM screen over the app that lives in the app's one history (Telegram's Back and the browser's back close it and return to the profile).
-// It asks the server at once for everything: 401 and 403 are «not the owner» (a plate says so); anything else is the «no connection»
-// screen with a retry. Four tabs, each built when it is first opened: КОЛЕСО (the prize pool, every row saves itself), КОМНАТА
-// («save all»), НОВИЧКИ (the scenarios) and НАСТРОЙКИ (every field saves itself). Leaving with unsaved changes asks once.
-import { pushOverlay, popOverlay } from "../core/nav";
+// THE OWNER'S EDITOR, opened from the profile's gear (services/owner.ts; it is in the owner's own file of the build). A screen
+// of the game, drawn in Pixi as every other one (owner 2026-12-18): the game's backdrop, the back arrow, the «РЕДАКТОР» ribbon,
+// the strip of tabs and under it the open tab, one tall page that scrolls (a drag with inertia, the mouse wheel). It lives in
+// the app's one history (Telegram's Back and the browser's back return to the profile). It asks the server for everything each
+// time it opens: 401 and 403 are «not the owner» (a card says so); anything else is the «no connection» screen with a retry.
+import gsap from "gsap";
+import { Container, Rectangle, type FederatedPointerEvent } from "pixi.js";
+import { acquire, release } from "../core/assets";
+import type { Layout } from "../core/layout";
+import { onFrame } from "../core/loop";
+import { back, depth, go, popOverlay, pushOverlay, register, top, type Scene } from "../core/nav";
+import { onCancel } from "../core/pointer";
+import { scrolls } from "../core/probe";
+import { layout, onLayout } from "../core/viewport";
+import { editorLook } from "../design/parts/editor";
+import { profileLook } from "../design/parts/profile";
+import { ease } from "../design/tokens";
 import { DEMO } from "../services/api";
 import { admin, EDITOR_PATH, notOwner, ROOM_PATH, useTransport, type EditorState, type RoomState } from "../services/admin";
 import { untilUp } from "../ui/dom/down";
-import { installEditorStyles } from "../ui/dom/editorStyles";
-import { el, tk } from "../ui/dom/parts";
-import { ui } from "../ui/dom/sheet";
-import { installDomStyles } from "../ui/dom/styles";
-import { ask } from "./editor/confirm";
-import { backBtn, tabs } from "./editor/fields";
+import { backArrow, type BackArrow } from "../ui/pixi/back";
+import { Backdrop } from "../ui/pixi/backdrop";
+import { plate } from "../ui/pixi/frames";
+import { label } from "../ui/pixi/kit";
+import { Ribbon } from "../ui/pixi/ribbon";
+import { Sticker } from "../ui/pixi/sticker";
+import { askSure } from "./editor/ask";
+import { clear, segments, tk } from "./editor/kit";
 import { buildNewbies } from "./editor/newbies";
+import type { Host, Tab } from "./editor/page";
 import { buildRoom } from "./editor/room";
 import { buildSettings } from "./editor/settings";
 import { buildWheel } from "./editor/wheel";
-import { pageHead } from "../ui/dom/pageHead";
 
-interface Data {
-  room: RoomState;
-  editor: EditorState;
-}
-type Part = { el: HTMLElement; dirty?: () => boolean };
-type Tab = "wheel" | "room" | "newbies" | "settings";
-const TABS: { id: Tab; text: string }[] = [
+const E = editorLook.px, L = profileLook.layout, M = profileLook.motion;
+
+interface Data { room: RoomState; editor: EditorState }
+type TabId = "wheel" | "room" | "newbies" | "settings";
+const TABS: { id: TabId; text: string }[] = [
   { id: "wheel", text: "editor.tabWheel" }, { id: "room", text: "editor.tabRoom" },
   { id: "newbies", text: "editor.tabNewbies" }, { id: "settings", text: "editor.tabSettings" },
 ];
 
-const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const GUARD = "editor-unsaved";
 
-let open: Promise<void> | null = null;
+class Editor implements Scene {
+  id = "editor";
+  budget = "lobby" as const;
+  root = new Container({ label: "editor" });
+  private bd!: Backdrop;
+  private page = ((c: Container) => (scrolls(c), c))(new Container({ label: "page" }));
+  private col = new Container({ label: "column" });
+  private head = new Container({ label: "header" });
+  private strip = new Container({ label: "tabs" });
+  private body = new Container({ label: "body" });
+  private backBtn!: BackArrow;
+  private ribbon!: Ribbon;
+  private ribbonWrap = new Container({ label: "ribbonWrap" });
+  private built = false;
+  private L!: Layout;
+  private cw = 0;
+  /** the tabs opened in this visit (each is built when first opened and keeps its unsaved changes), and the one shown */
+  private made: Partial<Record<TabId, Tab>> = {};
+  private at: TabId = "wheel";
+  private data: Data | null = null;
+  private get tab(): Tab | null {
+    return this.made[this.at] ?? null;
+  }
+  /** an entry of the history that stands over the screen while something is not saved: Back then asks first */
+  private guarded = false;
+  /** this visit: a later answer of the server for an earlier one is dropped */
+  private visit = 0;
+  private stops: (() => void)[] = [];
+  private tl: gsap.core.Timeline | null = null;
+  /** resolves when the editor is left */
+  private closed: (() => void) | null = null;
+  // scrolling (as the profile's page)
+  private scroll = 0;
+  private target: number | null = null;
+  private vel = 0;
+  private dragging = false;
+  private moved = false;
+  private dragY = 0;
+  private dragScroll = 0;
+  private lastY = 0;
+  private lastT = 0;
+  private stopCancel: (() => void) | null = null;
 
-/** Opens the editor; resolves when it is closed. Opening it twice gives the same one. */
-export function openEditor(): Promise<void> {
-  open ??= run().finally(() => (open = null));
-  return open;
-}
-
-async function run(): Promise<void> {
-  installDomStyles();
-  installEditorStyles();
-  // the bot's build has no demo: the mode test lets the build leave the demo's chunk out
-  if (import.meta.env.MODE !== "bot" && DEMO) useTransport((await import("./editor/demo")).demoCall);
-  const id = "editor";
-  const screen = el("section", "dm-screen ed-screen");
-  screen.setAttribute("role", "dialog");
-  screen.setAttribute("aria-label", tk("editor.title"));
-  screen.tabIndex = -1;
-  const col = el("div", "dm-col");
-  const back = backBtn(tk("page.back"));
-  const top = el("header", "dm-top");
-  // the title is the canvas's waving ribbon over the empty slot (ui/dom/pageHead.ts); the h1 stays for screen readers
-  const rib = el("div", "dm-rib");
-  top.append(back, el("h1", "dm-vh", tk("editor.title")), rib, el("span", "dm-slot"));
-  const loading = el("p", "dm-note", tk("net.loading"));
-  col.append(top, loading);
-  screen.append(col);
-  ui().append(screen);
-  screen.focus({ preventScroll: true });
-  const dropHead = pageHead(rib, back, tk("editor.title"));
-
-  let closed = false;
-  let parts: Partial<Record<Tab, Part>> = {};
-  let finish!: () => void;
-  const done = new Promise<void>((r) => (finish = r));
-  const close = (): void => {
-    if (closed) return;
-    closed = true;
-    popOverlay(id);
-    document.removeEventListener("keydown", onKey);
-    screen.remove();
-    dropHead();
-    finish();
-  };
-  const leave = ask({ title: tk("editor.askLeaveTitle"), no: tk("editor.stay"), yes: tk("editor.leave") });
-  /** `fromNav`: Back already took the editor off the history, so it goes back on while the question is open */
-  const tryLeave = (fromNav: boolean): void => {
-    if (closed) return;
-    if (!Object.values(parts).some((p) => p.dirty?.())) return close();
-    if (fromNav) pushOverlay("modal", id, () => tryLeave(true));
-    leave.show(tk("editor.askLeaveText"), close);
-  };
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.key === "Escape") tryLeave(false);
-  };
-  document.addEventListener("keydown", onKey);
-  back.addEventListener("click", () => tryLeave(false));
-  pushOverlay("modal", id, () => tryLeave(true));
-
-  // both answers are asked for at once; the owner who is not the owner gets the plate
-  const load = async (): Promise<Data | "lock" | null> => {
-    if (closed) return null;
-    try {
-      const [room, editor] = await Promise.all([admin<RoomState>("GET", ROOM_PATH), admin<EditorState>("GET", EDITOR_PATH)]);
-      return { room, editor };
-    } catch (e) {
-      if (notOwner(e)) return "lock";
-      throw e;
-    }
-  };
-  const data = await untilUp(load);
-  loading.remove();
-  if (closed || data === null) return done;
-  if (data === "lock") {
-    col.append(plate());
-    return done;
+  /** Opens the screen; resolves when it is left. */
+  open(): Promise<void> {
+    return new Promise((done) => {
+      this.closed = done;
+      void go(this.id);
+    });
   }
 
-  // a tab is built when it is first opened: its rows and fields are not on the first screen
-  const make: Record<Tab, () => Part> = {
-    wheel: () => buildWheel(data.editor.pool),
-    room: () => buildRoom(data.room),
-    newbies: () => buildNewbies(data.editor.scenarios),
-    settings: () => buildSettings(data.editor),
+  async prepare(): Promise<void> {
+    await acquire("home", "editor");
+    if (!this.built) this.build();
+  }
+
+  private build(): void {
+    this.built = true;
+    this.bd = new Backdrop();
+    this.backBtn = backArrow(() => !this.moved && this.exit());
+    this.ribbon = new Ribbon(tk("editor.title"), "legend", L.ribbon.scale);
+    this.ribbonWrap.addChild(this.ribbon);
+    this.head.addChild(this.backBtn, this.ribbonWrap);
+    this.strip.y = E.tabsY;
+    this.body.y = E.bodyY;
+    this.col.addChild(this.head, this.strip, this.body);
+    this.page.addChild(this.col);
+    this.root.addChild(this.bd, this.page);
+    this.root.eventMode = "static";
+    this.root.on("pointerdown", this.down);
+    this.root.on("globalpointermove", this.move);
+    this.root.on("pointerup", this.up);
+    this.root.on("pointerupoutside", this.up);
+    this.stops.push(onLayout((l) => this.place(l)));
+    this.place(layout());
+  }
+
+  /** the way out: a step back in the history, or (opened over an empty game, with nothing under it) just the end */
+  private exit(): void {
+    if (depth() > 1) back();
+    else this.leave();
+  }
+
+  // ------------------------------------------------------------------ layout
+  private place(l: Layout): void {
+    this.L = l;
+    const cw = (this.cw = l.column.w);
+    this.col.position.set(l.column.x, l.safe.top);
+    this.bd.resize(l.width, l.height);
+    this.root.hitArea = new Rectangle(0, 0, l.width, l.height);
+    this.head.y = L.topPad;
+    this.backBtn.position.set(l.rtl ? cw - L.back.x : L.back.x, L.back.y);
+    this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
+    this.ribbon.scale.set(L.ribbon.scale);
+    this.ribbonWrap.position.set(cw / 2 - (L.ribbon.w * L.ribbon.scale) / 2, L.ribbon.top - L.topPad);
+    if (this.tab) this.tabs();
+    for (const t of Object.values(this.made)) t.setW(cw);
+  }
+
+  private get maxScroll(): number {
+    const h = E.bodyY + (this.tab?.h ?? 0) + E.bottomPad + (this.L?.safe.top ?? 0) + (this.L?.safe.bottom ?? 0);
+    return Math.max(0, h - (this.L?.height ?? 0));
+  }
+
+  /** the strip of tabs */
+  private tabs(): void {
+    clear(this.strip);
+    this.strip.addChild(segments(this.cw, E.seg.h, TABS.map((x) => ({ id: x.id, text: tk(x.text) })), this.at, (id) => void (!this.moved && this.pick(id))).root);
+  }
+
+  /** shows a tab from the page's top; it is built when first opened: its lines are not on the first screen */
+  private pick(id: TabId): void {
+    const d = this.data;
+    if (!d) return;
+    const host: Host = { moved: () => this.moved, changed: () => this.changed(), show: (y, h) => this.show(y, h) };
+    const build: Record<TabId, () => Tab> = {
+      wheel: () => buildWheel(d.editor.pool, this.cw, host),
+      room: () => buildRoom(d.room, this.cw, host),
+      newbies: () => buildNewbies(d.editor.scenarios, this.cw, host),
+      settings: () => buildSettings(d.editor, this.cw, host),
+    };
+    this.at = id;
+    const now = (this.made[id] ??= build[id]());
+    if (!now.root.parent) this.body.addChild(now.root);
+    for (const t of Object.values(this.made)) t.root.visible = t === now;
+    // the strip is drawn again after the tap on it is over
+    queueMicrotask(() => this.tabs());
+    this.scroll = 0;
+    this.target = null;
+    this.vel = 0;
+    gsap.fromTo(now.root, { alpha: 0 }, { alpha: 1, duration: M.cards.duration, ease: ease.out });
+  }
+
+  /** a tab changed: the page may have become shorter, and Back asks first while something is not saved */
+  private changed(): void {
+    this.scroll = this.clamp(this.scroll);
+    const dirty = Object.values(this.made).some((t) => t.dirty());
+    if (dirty === this.guarded) return;
+    this.guarded = dirty;
+    if (dirty) pushOverlay("modal", GUARD, this.asked);
+    else popOverlay(GUARD);
+  }
+  /** Back with unsaved changes (it has taken the guard off the history): the owner stays, or leaves without them */
+  private asked = (): void => {
+    this.guarded = false;
+    void askSure({ title: tk("editor.askLeaveTitle"), text: tk("editor.askLeaveText"), no: tk("editor.stay"), yes: tk("editor.leave") }).then((leave) => {
+      if (top()?.id !== this.id) return;
+      if (!leave) return this.changed();
+      this.drop();
+      this.exit();
+    });
   };
-  const show = (tab: Tab): void => {
-    parts = { ...parts, [tab]: parts[tab] ?? make[tab]() };
-    for (const [k, p] of Object.entries(parts) as [Tab, Part][]) {
-      if (!p.el.isConnected) col.append(p.el);
-      p.el.hidden = k !== tab;
+  /** takes the tabs apart, with what was not saved in them */
+  private drop(): void {
+    this.made = {};
+    this.data = null;
+    clear(this.body);
+    clear(this.strip);
+  }
+
+  /** a line in the middle of the page: «loading» */
+  private say(text: string): void {
+    clear(this.body);
+    const l = label(text, "text", { align: "center" });
+    l.position.set(this.cw / 2, E.loadingY);
+    this.body.addChild(l);
+  }
+
+  /** «only for the owner» */
+  private lock(): void {
+    clear(this.body);
+    const K = E.lock, w = this.cw;
+    const title = new Sticker({ text: tk("editor.lockTitle"), role: "head", fit: w - 2 * E.pad });
+    title.position.set(w / 2, K.titleY);
+    const text = label(tk("editor.lockText"), "text", { align: "center", wrap: w - 2 * E.pad });
+    text.position.set(w / 2, K.textY);
+    this.body.addChild(plate(w, K.h, E.card), title, text);
+  }
+
+  private async load(): Promise<void> {
+    const visit = ++this.visit;
+    this.drop();
+    this.at = "wheel";
+    this.say(tk("net.loading"));
+    // both answers are asked for at once; the owner who is not the owner gets the card
+    const data = await untilUp(async (): Promise<Data | "lock"> => {
+      try {
+        const [room, editor] = await Promise.all([admin<RoomState>("GET", ROOM_PATH), admin<EditorState>("GET", EDITOR_PATH)]);
+        return { room, editor };
+      } catch (e) {
+        if (notOwner(e)) return "lock";
+        throw e;
+      }
+    });
+    if (visit !== this.visit || top()?.id !== this.id) return;
+    if (data === "lock") return this.lock();
+    clear(this.body);
+    this.data = data;
+    this.pick("wheel");
+  }
+
+  /** scrolls just enough to bring a piece of the tab into view */
+  private show(y: number, h: number): void {
+    const from = this.L.safe.top + E.bodyY + y, view = this.L.height - this.L.safe.bottom;
+    if (from - this.scroll < 0) this.target = this.clamp(from - E.gap);
+    else if (from + h - this.scroll > view) this.target = this.clamp(Math.min(from - E.gap, from + h + E.gap - view));
+  }
+
+  // ------------------------------------------------------------------ scrolling
+  private down = (e: FederatedPointerEvent): void => {
+    this.dragging = true;
+    this.moved = false;
+    this.stopCancel?.();
+    // the browser took the finger away: the page stays where it is, without a fling
+    this.stopCancel = onCancel(e.pointerId, () => {
+      this.vel = 0;
+      this.up();
+    });
+    this.target = null;
+    this.vel = 0;
+    this.dragY = this.lastY = e.global.y;
+    this.dragScroll = this.scroll;
+    this.lastT = performance.now();
+  };
+  private move = (e: FederatedPointerEvent): void => {
+    if (!this.dragging) return;
+    const dy = e.global.y - this.dragY;
+    if (!this.moved && Math.abs(dy) > M.scroll.slop) this.moved = true;
+    if (!this.moved) return;
+    this.scroll = this.clamp(this.dragScroll - dy);
+    const now = performance.now(), dt = Math.max(1, now - this.lastT) / 1000;
+    const v = (this.lastY - e.global.y) / dt;
+    this.vel = this.vel * M.scroll.velSmooth + v * (1 - M.scroll.velSmooth);
+    this.lastY = e.global.y;
+    this.lastT = now;
+  };
+  private up = (): void => {
+    this.dragging = false;
+  };
+  private wheel = (e: WheelEvent): void => {
+    // nothing is open over the screen (the guard of unsaved changes is not a window)
+    const over = top()?.id;
+    if (over !== this.id && over !== GUARD) return;
+    const unit = e.deltaMode === 1 ? M.scroll.unit.line : M.scroll.unit.px;
+    this.target = this.clamp((this.target ?? this.scroll) + e.deltaY * unit);
+    this.vel = 0;
+  };
+  private clamp = (v: number): number => Math.min(this.maxScroll, Math.max(0, v));
+
+  private frame = (dtMs: number, now: number): void => {
+    const dt = dtMs / 1000, t = now / 1000;
+    this.bd.update(t);
+    if (this.target !== null && !this.dragging) {
+      this.scroll += (this.target - this.scroll) * (1 - Math.exp(-dt * M.scroll.follow));
+      if (Math.abs(this.target - this.scroll) < 1) {
+        this.scroll = this.target;
+        this.target = null;
+      }
+    } else if (!this.dragging && Math.abs(this.vel) > M.scroll.minVel) {
+      this.scroll = this.clamp(this.scroll + this.vel * dt);
+      this.vel *= Math.exp(-dt * M.scroll.decay);
+      if (this.scroll <= 0 || this.scroll >= this.maxScroll) this.vel = 0;
     }
-    const now = parts[tab]!.el;
-    now.classList.remove("ed-in");
-    void now.offsetWidth; // restarts the entrance
-    now.classList.add("ed-in");
+    this.scroll = this.clamp(this.scroll);
+    this.page.y = -Math.round(this.scroll);
+    this.ribbon.update(t);
   };
-  const strip = tabs<Tab>({
-    aria: tk("editor.title"),
-    items: TABS.map((x) => ({ id: x.id, text: tk(x.text) })),
-    value: "wheel",
-    onChange: show,
-  });
-  col.append(strip.el);
-  show("wheel");
-  return done;
+
+  // ------------------------------------------------------------------ life
+  enter(): void {
+    this.ribbon.setText(tk("editor.title"));
+    this.stops.push(onFrame(this.frame));
+    window.addEventListener("wheel", this.wheel, { passive: true });
+    this.stops.push(() => window.removeEventListener("wheel", this.wheel));
+    this.scroll = 0;
+    this.target = null;
+    this.vel = 0;
+    this.tl?.kill();
+    const tl = (this.tl = gsap.timeline());
+    [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + M.head.dy, alpha: 0, duration: M.head.duration, ease: ease.pop }, i * M.head.stagger));
+    void this.load();
+  }
+
+  leave(): void {
+    this.visit++;
+    if (this.guarded) popOverlay(GUARD);
+    this.guarded = false;
+    this.drop();
+    // keep what build() subscribed (layout); drop the per-visit stops
+    for (const s of this.stops.splice(1)) s();
+    this.tl?.kill();
+    release("home", "editor");
+    this.closed?.();
+    this.closed = null;
+  }
 }
 
-function plate(): HTMLElement {
-  const card = el("section", "dm-card ed-plate");
-  const lock = el("span", "ed-lock");
-  lock.innerHTML = LOCK;
-  card.append(lock, el("h2", "dm-tag", tk("editor.lockTitle")), el("p", "dm-note", tk("editor.lockText")));
-  return card;
+let scene: Editor | null = null;
+
+/** Opens the editor; resolves when it is closed. */
+export async function openEditor(): Promise<void> {
+  // the bot's build has no demo: the mode test lets the build leave the demo's chunk out
+  if (import.meta.env.MODE !== "bot" && DEMO) useTransport((await import("./editor/demo")).demoCall);
+  if (!scene) register((scene = new Editor()));
+  return scene.open();
 }

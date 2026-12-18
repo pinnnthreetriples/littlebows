@@ -63,7 +63,7 @@ test("profile → the owner's gear → the editor, back twice", ({ page }) =>
     await tap(p, 36, 34, 3000);
     await stands(p, 2);
     await tap(p, 353, 41, 3000);
-    await expect.poll(() => p.evaluate(() => !!document.querySelector(".dm-screen:not([hidden]), [data-screen=editor]")), { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => (await texts(p)).some((t) => t.text === "НАСТРОЙКИ"), { timeout: 10_000, message: "the editor's tabs" }).toBe(true);
   }, 3));
 test("the wheel → the game mode and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 195, 376, 3500)));
 test("the game with no tries and almost enough stars (18 of 20) → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>

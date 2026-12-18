@@ -253,6 +253,7 @@
     "Время выбора вышло: первое видео уже отправлено в чат.": "De keuzetijd is voorbij: de eerste video is al naar de chat gestuurd.",
     "Такого сундука нет.": "Die kist bestaat niet.",
     "Не хватает звёзд. Пополните счёт.": "Niet genoeg sterren. Waardeer je saldo op.",
+    "Предложение больше не действует.": "Het aanbod is verlopen.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} poging — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} pogingen — {stars} ⭐ ({price})",
     "⭐ {count}": "⭐ {count}",
