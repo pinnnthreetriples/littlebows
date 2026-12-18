@@ -27,7 +27,7 @@ import { probeHook } from "../core/probe";
 import { ChipRow, IconChip, StarsChip } from "../ui/pixi/walletRow";
 import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
-import { enterRoom, getRoom, getWallet, getWithdraw, onWallet, refresh, roomSpin } from "../services/game";
+import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, keysShown, onWallet, pickSector, refresh, roomSpin } from "../services/game";
 import { WindowOpened } from "./roomWindow";
 import { withdrawLook } from "../design/parts/withdraw";
 import { glow } from "../fx/textures";
@@ -78,6 +78,8 @@ class Room implements Scene {
   private tapHint = new TapHint();
   /** a finger that came down on the hub: where, to tell a tap from a drag */
   private hubDown: { x: number; y: number } | null = null;
+  /** where a finger came down on the glass: in practice a tap there picks the sector (services/game.ts) */
+  private glassDown: { x: number; y: number } | null = null;
   private spinCtl: Spin | null = null;
   private fx = new Emitter(true);
   private front = new Emitter(true);
@@ -145,18 +147,20 @@ class Room implements Scene {
         this.hubDown = { x: e.global.x, y: e.global.y };
       } else if (this.grab.down(e.global.x, e.global.y)) {
         this.wheel.press();
+        this.glassDown = { x: e.global.x, y: e.global.y };
         onCancel(e.pointerId, () => this.grab.cancel());
       } else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
     });
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
     this.grabPad.on("pointerup", (e) => {
-      const d = this.hubDown;
-      this.hubDown = null;
+      const d = this.hubDown, g = this.glassDown;
+      this.hubDown = this.glassDown = null;
       if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= R.hub.slop && this.onHub(e.global.x, e.global.y)) void this.spin();
+      else if (g && inPractice() && Math.hypot(e.global.x - g.x, e.global.y - g.y) <= wheelLook.view.pick.slop) this.pickAt(e.global);
       this.grab.up();
     });
     this.grabPad.on("pointerupoutside", () => {
-      this.hubDown = null;
+      this.hubDown = this.glassDown = null;
       this.grab.up();
     });
     this.ui.addChild(this.grabPad, this.tapHint, this.backBtn, this.hud);
@@ -233,7 +237,7 @@ class Room implements Scene {
   private sync(): void {
     if (!this.built) return;
     const w = getWallet();
-    this.wallet.first.text = num(w.keys);
+    this.wallet.first.text = num(keysShown(w.keys));
     this.wallet.second.text = num(w.stars);
   }
 
@@ -366,10 +370,19 @@ class Room implements Scene {
     return this.wheel.S.z < playLook.swipe.zMax && Math.hypot(x - this.wheel.root.x, y - this.wheel.root.y) <= r;
   }
 
+  /** The owner's practice: a tap on a sector of the waiting wheel picks it (another tap on it: chance again). */
+  private pickAt(at: { x: number; y: number }): void {
+    if (this.busy || this.wheel.S.spinning || this.win || this.opening || this.openNow) return;
+    const i = this.wheel.sectorAt(at);
+    if (i === null) return;
+    this.wheel.pick = pickSector("room", i) ?? -1;
+    haptic("tick");
+  }
+
   /** a press on the button or a throw of the rim (`flick`: its speed) */
   private async spin(flick = 0): Promise<void> {
     if (this.busy || this.wheel.S.spinning || this.win || this.opening || this.openNow) return;
-    if (getWallet().keys <= 0) {
+    if (getWallet().keys <= 0 && !inPractice()) {
       if (this.grab.release()) this.grab.settle();
       haptic("error");
       void openNoKey();
