@@ -35,7 +35,7 @@ function preloadRenderer(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: "./",
   resolve: { preserveSymlinks: true },
-  plugins: [preloadRenderer(), bootPage(), ...(mode === "bot" ? [ownerChunk()] : [])],
+  plugins: [preloadRenderer(), bootPage(mode !== "bot"), ...(mode === "bot" ? [ownerChunk()] : [])],
   build: {
     target: ["chrome79", "safari14"],
     outDir: "dist",

@@ -22,7 +22,7 @@ import { openEditor } from "./services/owner";
 import { isSamplesPage, loadSamples, samplesPage } from "./services/samples";
 import { reloadNow } from "./services/reload";
 import { session } from "./services/session";
-import { bootDone, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
+import { bootDone, bootNap, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { profileScene } from "./screens/profile";
@@ -40,6 +40,7 @@ async function main(): Promise<void> {
   setFatalHandler((kind) => fatal(kind));
   tgBoot(hex(role.pageBg));
   bootStep("lang");
+  await bootNap();
   const params = new URLSearchParams(location.search);
   await setLang(pickLang(params.get("lang") ?? userLanguage()));
   // Telegram's sign-in older than the server takes (24 h, e.g. a tab kept open): only the bot can give a new one
@@ -60,6 +61,7 @@ async function main(): Promise<void> {
   // the server is asked at once, while the pictures and fonts load
   const loaded = untilUp(samples ? loadSamples : load);
   bootStep("gl");
+  await bootNap();
   initViewport();
   setRtl(isRtl());
   const q = initialQuality();
@@ -67,6 +69,7 @@ async function main(): Promise<void> {
   setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
   await Promise.all([loadFonts(isRtl() ? undefined : LATIN_CYRILLIC), createApp(document.getElementById("app")!)]);
   bootStep("pics");
+  await bootNap();
   if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
   await initAssets();
   // the loading screen's light follows the pictures as they come
@@ -78,6 +81,7 @@ async function main(): Promise<void> {
   });
   picturesCome(Promise.all(bundles.map((b) => take(b, b === "home" ? "home" : "app"))));
   await Promise.all([pictures, loaded]);
+  await bootNap();
   bootStep("home");
   // the player's language in the bot wins over Telegram's (an explicit ?lang still wins over both)
   const theirs = samples ? samplesPage().lang : serverLang();

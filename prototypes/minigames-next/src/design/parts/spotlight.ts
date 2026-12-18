@@ -3,7 +3,7 @@
 // Where it falls lies a pool of light: an ellipse of these colour stops ([position 0..1, colour, alpha]), at `lit` when
 // the beam is on its aim and `dark` when it is not (the loading page's lamps chase a star), `w` × `h` of the beam's length
 // (the loading page's pool under a beam on the star), drawn `size` px. Used by the loading page (design/boot-css.ts,
-// src/boot/act.js) and the chest stage (games/chest/scenery.ts).
+// the loading page's second variant) and the chest stage (games/chest/scenery.ts).
 
 export const spotlightLook = {
   beam: { alpha: 0.55, len: 1.3 },
