@@ -5,7 +5,7 @@ import { clashes, open, probe, SIZES, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 import { sapperLook } from "../../src/design/parts/sapper";
 
-interface State { text: string; line: string; busy: boolean; playing: boolean; still: boolean; quiet: boolean; win: boolean; deck: boolean; hats: { x: number; y: number; state: string }[] }
+interface State { callout: { shown: boolean; text: string; dim: number } | null; text: string; line: string; busy: boolean; playing: boolean; still: boolean; quiet: boolean; win: boolean; deck: boolean; hats: { x: number; y: number; state: string }[] }
 type Win = { __probe: { hook(n: string): State | undefined; stage(): Node }; __tele: { snapshot(): { textureMiB: number; drawCalls: number } } };
 interface Node { label?: string; visible: boolean; children: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 
@@ -164,3 +164,64 @@ test("a still field is not drawn again and again", async ({ page }) => {
   console.log(`drawn frames at rest: ${(share * 100).toFixed(0)} %`);
   expect(share).toBeLessThan(0.75);
 });
+
+// ---- the words in the middle of the screen, over a dimmed room (games/sapper/callout.ts) ----
+for (const v of [1, 2, 3])
+  test(`the words stand in the middle over a dimmed room, look ${v}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const errors = await open(page, `q=low&sapper=win&sapText=${v}`);
+    await enter(page);
+    await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.callout?.shown, null, { timeout: 15_000 });
+    await page.waitForTimeout(700); // the room has gone dark
+    const w = (await texts(page)).find((t) => t.text === "СОБЕРИ ТРИ ОДИНАКОВЫХ")!;
+    expect(w, "the words are on the screen").toBeTruthy();
+    expect(Math.abs(w.y + w.h / 2 - 844 / 2), "in the middle").toBeLessThan(844 * 0.1);
+    expect((await state(page))!.callout!.dim, "the room is dimmed").toBeGreaterThan(0.3);
+    // the hat under the words is tapped as if they were not there, and the words go with the touch
+    const s = await tap(page, 4);
+    expect(s.hats[4].state).toBe("open");
+    expect(s.callout?.shown ?? false).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+test("a look of the old top plate is still there: ?sapText=0", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "q=low&sapper=win&sapText=0");
+  await enter(page);
+  expect((await state(page))!.callout).toBeNull();
+  const w = (await texts(page)).find((t) => t.text === "СОБЕРИ ТРИ ОДИНАКОВЫХ")!;
+  expect(w.y).toBeLessThan(844 * 0.25);
+});
+
+// ---- «не хватает звёзд» ----
+/** the free try's clock on the sheet, in seconds: its digits stand in cells, side by side on one line */
+async function clock(page: Page): Promise<number> {
+  const t = await texts(page), colon = t.find((x) => x.text === ":")!;
+  const s = t.filter((x) => /^[\d:]$/.test(x.text) && Math.abs(x.y - colon.y) < 6).sort((a, b) => a.x - b.x).map((x) => x.text).join("");
+  const [h, m, sec] = s.split(":").map(Number);
+  return h * 3600 + m * 60 + sec;
+}
+for (const w of [390, 360])
+  test(`the free try's timer ticks every second, no «Нужно», no video, ${w} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: w === 360 ? 640 : 844 });
+    const errors = await open(page, `q=low&sapper=win&bal=0&free=0&tr=0&freeIn=1000`);
+    await enter(page);
+    const h = (await state(page))!.hats[4];
+    await page.mouse.click(h.x, h.y);
+    await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "НЕ ХВАТАЕТ ЗВЁЗД"), null, { timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    const seen = [await clock(page)];
+    for (let i = 0; i < 3; i++) {
+      await page.waitForTimeout(1100);
+      seen.push(await clock(page));
+    }
+    for (let i = 1; i < seen.length; i++) expect(seen[i - 1] - seen[i], `second ${i}: ${seen.join(" ")}`).toBeGreaterThanOrEqual(1);
+    expect(seen[0] - seen[3], seen.join(" ")).toBeLessThanOrEqual(5);
+    expect(seen[0]).toBeLessThanOrEqual(1000);
+    // the top (owner 2026-12-18): what the player has and the free try's row; no «Нужно», no video offer; the words whole and on the screen
+    const words = (await texts(page)).map((t) => t.text);
+    expect(words).toContain("Бесплатная попытка через");
+    expect(words.filter((t) => /нужно|^видео$/i.test(t))).toEqual([]);
+    await readable(page, `almost ${w}`);
+    expect(errors).toEqual([]);
+  });

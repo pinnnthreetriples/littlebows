@@ -56,6 +56,8 @@ export class Backdrop extends Container {
   private now = 0;
   private still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   private offFrame: () => void = () => undefined;
+  /** the scene that owns it is covered by another one: nothing is laid out again until it is back */
+  private asleep = false;
   /** the bulbs' light, 0 … 1 (`light`) */
   private lit = 1;
 
@@ -82,9 +84,18 @@ export class Backdrop extends Container {
       this.still = true;
       for (const s of [this.shadow, this.halo, ...this.flies]) s.visible = false;
     } else this.offFrame = onFrame((_dt, now) => {
+      if (this.asleep) return;
       this.now = now / 1000;
       this.place();
     });
+  }
+
+  /** A covered scene's backdrop stands: it is not laid out every frame for nobody to see. */
+  set sleeping(v: boolean) {
+    this.asleep = v;
+  }
+  get sleeping(): boolean {
+    return this.asleep;
   }
 
   /** Cover w×h; the focus (the open centre) stays at (cx, cy) of the screen as far as the picture reaches; k = the home's scale. */

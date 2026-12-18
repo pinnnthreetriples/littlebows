@@ -334,6 +334,11 @@ class Home implements Scene {
     this.layoutStop = onLayout((l) => this.layoutAll(l));
     this.layoutAll(layout());
     onWallet(() => {
+      // under another scene (the sapper pays on every game) nobody sees it: the numbers are set when the home is back
+      if (this.covered) {
+        this.stale = true;
+        return;
+      }
       this.syncOffer();
       this.syncNumbers(true);
       this.more.setStars(getWallet().stars);
@@ -955,7 +960,19 @@ class Home implements Scene {
     }
   };
 
+  /** another scene stands over the home; its numbers wait */
+  private covered = false;
+  private stale = false;
   enter(): void {
+    this.covered = false;
+    if (this.stale) {
+      this.stale = false;
+      this.syncOffer();
+      this.syncNumbers(false);
+      this.more.setStars(getWallet().stars);
+      this.maybeDoor();
+    }
+    this.bd.sleeping = false;
     this.stops.push(onFrame(this.frame), this.listenScroll());
     // the win pictures come in the background while the player looks at the home
     preload("win", 3, ["rays_common"]);
@@ -1523,6 +1540,8 @@ class Home implements Scene {
   leave(): void {
     for (const s of this.stops) s();
     this.stops = [];
+    this.bd.sleeping = true; // the game over the home does not pay for its lights
+    this.covered = true;
   }
 
   dispose(): void {

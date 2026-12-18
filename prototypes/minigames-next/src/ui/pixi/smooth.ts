@@ -86,28 +86,45 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
  *  so a see-through edge gets no dark halo). `k`: how much of the lost contrast is put back. */
 function sharpen(c: CanvasRenderingContext2D, W: number, H: number, k: number): void {
   if (k <= 0 || W < 3 || H < 3) return;
-  const img = c.getImageData(0, 0, W, H), d = img.data, n = W * H, top = 255; // not-look: a channel's top
-  const p = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    const a = d[i * 4 + 3] / top;
-    p[i * 4] = d[i * 4] * a;
-    p[i * 4 + 1] = d[i * 4 + 1] * a;
-    p[i * 4 + 2] = d[i * 4 + 2] * a;
-    p[i * 4 + 3] = d[i * 4 + 3];
+  const img = c.getImageData(0, 0, W, H), d = img.data, top = 255; // not-look: a channel's top
+  // the picture with a pixel's border round it (the edge pixel repeated), colour already multiplied by alpha: the soft copy
+  // below reads its eight neighbours without a bounds check
+  const PW = W + 2, p = new Float32Array((W + 2) * (H + 2) * 4);
+  for (let y = 0; y < H + 2; y++) {
+    const sy = Math.min(H - 1, Math.max(0, y - 1));
+    for (let x = 0; x < PW; x++) {
+      const si = (sy * W + Math.min(W - 1, Math.max(0, x - 1))) * 4, pi = (y * PW + x) * 4, a = d[si + 3] / top;
+      p[pi] = d[si] * a;
+      p[pi + 1] = d[si + 1] * a;
+      p[pi + 2] = d[si + 2] * a;
+      p[pi + 3] = d[si + 3];
+    }
   }
-  const at = (x: number, y: number, ch: number): number => p[(Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 4 + ch];
+  const row = PW * 4;
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4;
-      const out = [0, 0, 0, 0];
-      for (let ch = 0; ch < 4; ch++) {
+      const i = (y * W + x) * 4, q = ((y + 1) * PW + x + 1) * 4;
+      let ak = 0, o0 = 0, o1 = 0, o2 = 0;
+      for (let ch = 3; ch >= 0; ch--) {
         // the soft copy: the pixel and its eight neighbours, the near ones heavier (1 2 1 / 2 4 2 / 1 2 1)
-        const soft = (at(x - 1, y - 1, ch) + at(x + 1, y - 1, ch) + at(x - 1, y + 1, ch) + at(x + 1, y + 1, ch) + 2 * (at(x - 1, y, ch) + at(x + 1, y, ch) + at(x, y - 1, ch) + at(x, y + 1, ch)) + 4 * p[i + ch]) / 16;
-        out[ch] = p[i + ch] + k * (p[i + ch] - soft);
+        const j = q + ch, mid = p[j];
+        const soft = (p[j - row - 4] + p[j - row + 4] + p[j + row - 4] + p[j + row + 4] + 2 * (p[j - 4] + p[j + 4] + p[j - row] + p[j + row]) + 4 * mid) / 16;
+        const out = mid + k * (mid - soft);
+        if (ch === 3) {
+          const a = out < 0 ? 0 : out > top ? top : out;
+          d[i + 3] = a;
+          ak = a / top;
+        } else {
+          const v = ak > 0 ? out / ak : 0;
+          const m = v < 0 ? 0 : v > top ? top : v;
+          if (ch === 2) o2 = m;
+          else if (ch === 1) o1 = m;
+          else o0 = m;
+        }
       }
-      const a = Math.min(top, Math.max(0, out[3])), ak = a / top;
-      d[i + 3] = a;
-      for (let ch = 0; ch < 3; ch++) d[i + ch] = ak > 0 ? Math.min(top, Math.max(0, out[ch] / ak)) : 0;
+      d[i] = o0;
+      d[i + 1] = o1;
+      d[i + 2] = o2;
     }
   }
   c.putImageData(img, 0, 0);
