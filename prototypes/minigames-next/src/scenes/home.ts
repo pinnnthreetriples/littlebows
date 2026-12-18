@@ -5,7 +5,7 @@
 import gsap from "gsap";
 import { Container, Graphics, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
-import { activeScene, back, navBusy, pushOverlay, popOverlay } from "../core/nav";
+import { activeScene, back, navBusy, pushOverlay, popOverlay, top } from "../core/nav";
 import { app } from "../core/app";
 import { onFrame } from "../core/loop";
 import { scrolls } from "../core/probe";
@@ -32,7 +32,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, getOffer, getSectors, getWallet, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, getOffer, getSectors, getWallet, getWithdraw, wantsWithdraw, withdrawOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
@@ -62,6 +62,8 @@ import { toast } from "../ui/dom/toast";
 import { Intro } from "../ui/intro/intro";
 import { box, ring, type Spot } from "../ui/intro/lit";
 import { introLook } from "../design/parts/intro";
+import { withdrawLook } from "../design/parts/withdraw";
+import { openWithdraw } from "../screens/sheets/withdraw";
 import { introWanted, markIntroDone } from "../services/intro";
 
 type Mode = "home" | "game";
@@ -982,7 +984,9 @@ class Home implements Scene {
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
     if (!this.entered) this.entrance();
     this.entered = true;
-    void this.maybeIntro();
+    // the last day of the withdrawal window: after the tutorial, a deck or the three chests, never over a spin
+    void this.maybeIntro().then(() => this.askWithdraw());
+    this.stops.push(() => this.askCall?.kill());
     const show = dev("show");
     if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
@@ -1463,6 +1467,24 @@ class Home implements Scene {
   }
   private doorLoading = false;
   private doorLoad: Promise<void> | null = null;
+
+  // ------------------------------------------------------------------ the last day of the withdrawal window
+  private askCall: gsap.core.Tween | null = null;
+  /** The window's days are over and its sheet was not shown yet: «21 ДЕНЬ ПРОШЁЛ» opens once the home is free (no tutorial,
+   *  spin, win, deck, chests or other sheet); the server remembers it was shown, once a window. The bot's «Вывести»
+   *  (?open=withdraw) opens the sheet the same way, in the state the window is in. */
+  private askWithdraw(): void {
+    this.askCall?.kill();
+    this.askCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
+      // the last day's sheet (once a window), or the sheet the bot's «Вывести» asked for
+      const w = getWithdraw(), ask = w.ask && w.state === "ready";
+      if (activeScene() !== this || (!ask && !wantsWithdraw())) return;
+      if (top()?.id !== this.id || this.mode !== "home" || this.busy || this.win || this.chestOpen || this.resuming || this.intro) return this.askWithdraw();
+      withdrawOpened();
+      if (ask) withdrawSeen();
+      void openWithdraw({ festive: ask });
+    });
+  }
 
   // ------------------------------------------------------------------ the first-visit tutorial
   /** Opens the tutorial for a newcomer who has not seen it, once the home's entrance has played. */

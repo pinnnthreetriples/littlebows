@@ -1,7 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type WithdrawState } from "./api";
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
@@ -118,6 +118,7 @@ export async function load(): Promise<void> {
     // no free try (?free=0): the next one comes in ?freeIn seconds (3 h 12 min 45 s by default; ?freeIn=tomorrow: the server gave no time)
     freeEnd = dev("free") === "0" && dev("freeIn") !== "tomorrow" ? clock() + Number(dev("freeIn") ?? 11565) : null;
     offer = demoOffer();
+    wd = demoWithdraw();
     emit();
     await checkHeld();
     return;
@@ -229,6 +230,7 @@ export const freeLeft = (): number | null => (freeEnd === null ? null : Math.max
 
 function fromState(s: ServerState, free: boolean): void {
   offer = offerOf(s.offer);
+  if (s.withdraw) wd = wdOf(s.withdraw);
   const resets = s.games.find((x) => x.kind === "wheel")?.free_resets_in;
   freeEnd = !free && resets && resets > 0 ? clock() + resets : null;
   wallet.free = !!free;
@@ -498,6 +500,81 @@ export async function topup(stars: number, method: string): Promise<{ url?: stri
   return call<{ url: string }>("/api/wallet/topup", { stars, method });
 }
 
+// ---- the withdrawal of stars (server: /api/state `withdraw`, /api/withdraw) ----
+/** The window of the withdrawal: «none» — not opened yet (or the stars were taken out), «run» — open, its days go by,
+ *  «ready» — the days are over, the whole balance can be taken out. `end` is on this page's clock; `days` and `min` are
+ *  the owner's settings; `ask`: the window of the last day is still to be shown. Time is the server's: it says seconds left. */
+export interface Withdraw { state: WithdrawState; end: number; days: number; min: number; ask: boolean }
+/** seconds in a day */
+export const DAY = 86400;
+let wd: Withdraw = { state: "none", end: 0, days: 21, min: 100, ask: false };
+const wdOf = (w: ServerWithdraw): Withdraw => ({ state: w.state, end: clock() + Math.max(0, w.left), days: w.days, min: w.min, ask: !!w.ask });
+/** the demo's window: &wd=none|run|ready, &wdleft=<days left>, &wdask=1 (the last day's window on the home) */
+const DEMO_WD = { days: 21, min: 100, left: 14 };
+function demoWithdraw(): Withdraw {
+  const st = dev("wd");
+  const state: WithdrawState = st === "run" || st === "ready" ? st : "none";
+  const left = state === "run" ? Number(dev("wdleft") ?? DEMO_WD.left) * DAY : 0;
+  return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1" };
+}
+/** The window now: «run» whose time is over reads as «ready» until the server says it. */
+export function getWithdraw(): Withdraw & { left: number } {
+  const left = Math.max(0, Math.ceil(wd.end - clock()));
+  return { ...wd, state: wd.state === "run" && left === 0 ? "ready" : wd.state, left };
+}
+/** The demo's moves of this page (a withdrawal), newest first: the history shows them over its own rows. */
+const demoMoves: HistoryItem[] = [];
+/** Takes the whole balance out. Throws ApiError not_ready / below_min (the server's words). A second tap while the first
+ *  is on its way waits for the same answer: one request_id, the server answers a repeat with what it already did. */
+export async function withdraw(): Promise<number> {
+  if (DEMO) {
+    const w = getWithdraw();
+    demoRefuse();
+    if (w.state !== "ready") throw new ApiError(t("wd.notReady"), "not_ready", 400);
+    if (wallet.stars < w.min) throw new ApiError(t("wd.short", { n: w.min - wallet.stars }), "below_min", 400);
+    const n = wallet.stars;
+    wallet.stars = 0;
+    wd = { ...wd, state: "none", ask: false };
+    demoMoves.unshift({ id: `wd${demoMoves.length}`, kind: "withdraw", amount: -n, at: new Date().toISOString() });
+    emit();
+    return n;
+  }
+  const r = await paid<{ amount: number; stars_balance: number; withdraw: ServerWithdraw }>("/api/withdraw", () => ({ request_id: requestId() }));
+  wallet.stars = r.stars_balance;
+  wd = wdOf(r.withdraw);
+  emit();
+  return r.amount;
+}
+/** The room was opened: the server starts a window when the player has a key and none runs. True only at that moment
+ *  (the room shows «ОКНО ОТКРЫТО» once a window). Never throws. Demo: &wdnew=1, once a page. */
+let demoOpened = false;
+export async function enterRoom(): Promise<boolean> {
+  if (DEMO) {
+    if (dev("wdnew") !== "1" || demoOpened || wd.state !== "none" || wallet.keys <= 0) return false;
+    demoOpened = true;
+    wd = { ...wd, state: "run", end: clock() + wd.days * DAY, ask: false };
+    emit();
+    return true;
+  }
+  const r = await call<{ withdraw: ServerWithdraw; opened_now: boolean }>("/api/room/enter", {}).catch(() => null);
+  if (!r) return false;
+  wd = wdOf(r.withdraw);
+  emit();
+  return r.opened_now;
+}
+/** The bot's «Вывести» (its profile, the message of the last day) opens the game at the withdrawal: `?open=withdraw`
+ *  asks the home for the sheet, once a page. */
+let withdrawLink = typeof location !== "undefined" && new URLSearchParams(location.search).get("open") === "withdraw";
+export const wantsWithdraw = (): boolean => withdrawLink;
+export function withdrawOpened(): void {
+  withdrawLink = false;
+}
+/** The last day's window was shown: once a window (the server remembers it). */
+export function withdrawSeen(): void {
+  wd = { ...wd, ask: false };
+  if (!DEMO) call("/api/withdraw/seen", {}).catch(() => undefined);
+}
+
 const AGO: [string, number, number][] = [["chests", -120, 30], ["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
 /** The player's Telegram photo for the profile (the demo has none: its player shows the initial). */
 export const playerPhoto = (): Promise<ImageBitmap | null> => (DEMO ? Promise.resolve(null) : photo());
@@ -509,7 +586,7 @@ export async function history(before?: string | number): Promise<{ items: Histor
   if (DEMO) {
     if (dev("empty") !== null) return { items: [], next: null };
     const now = Date.now();
-    return { items: AGO.map(([kind, amount, m], i) => ({ id: i + 1, kind, amount, at: new Date(now - m * 60_000).toISOString() })), next: null };
+    return { items: [...demoMoves, ...AGO.map(([kind, amount, m], i) => ({ id: i + 1, kind, amount, at: new Date(now - m * 60_000).toISOString() }))], next: null };
   }
   const q = before !== undefined && before !== "" ? `?before=${encodeURIComponent(String(before))}` : "";
   return call<{ items: HistoryItem[]; next: string | number | null }>(`/api/wallet/history${q}`).catch(() => ({ items: [], next: null }));

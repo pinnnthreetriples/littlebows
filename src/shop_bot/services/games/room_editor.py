@@ -16,8 +16,9 @@ The body of `room_wheel_json` (and of the save's answer):
 
     sectors[]: id (the place on the wheel, 1..N), stars, weight,
                chance (percent, 2 decimals: weight / sum of weights)
-    spin_price, packs[] (ascending)
-    limits: sectors_min, sectors_max, stars_max, weight_max, price_max, pack_max, packs_max (what a save accepts)"""
+    spin_price, packs[] (ascending), withdraw_days, withdraw_min (the stars withdrawal's window and
+    its least balance, withdraw.py)
+    limits: sectors_min, sectors_max, stars_max, weight_max, price_max, pack_max, packs_max, withdraw_days_max, withdraw_min_max (what a save accepts)"""
 
 from typing import Any
 
@@ -25,6 +26,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.room import wheel
 from shop_bot.services.games.wallet import PACKS_KEY, packs
+from shop_bot.services.games.withdraw import DAYS_KEY, DAYS_MAX, MIN_KEY, MIN_MAX, limits
 from shop_bot.services.i18n import mark, t
 
 SECTORS_MIN, SECTORS_MAX = 4, 12
@@ -40,6 +42,8 @@ BAD_STARS = mark("Звёзды сектора — целое число от 0 �
 BAD_WEIGHT = mark("Вес сектора — целое число от 0 до {max}.")
 NO_WEIGHT = mark("Сумма весов должна быть больше 0, иначе ничего не выпадет.")
 BAD_PRICE = mark("Цена прокрута — целое число звёзд от 1 до {max}.")
+BAD_DAYS = mark("Окно вывода — целое число дней от 1 до {max}.")
+BAD_MIN = mark("Минимум для вывода — целое число звёзд от 1 до {max}.")
 BAD_PACKS = mark("Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.")
 
 
@@ -77,6 +81,16 @@ def check_price(value: object) -> int:
     return price
 
 
+def check_withdraw(days: object, least: object) -> tuple[int, int]:
+    """The withdrawal's window in days and its minimum in stars, or a Notice."""
+    window, floor = _whole(days, 1, DAYS_MAX), _whole(least, 1, MIN_MAX)
+    if window is None:
+        raise Notice(t(BAD_DAYS, max=DAYS_MAX))
+    if floor is None:
+        raise Notice(t(BAD_MIN, max=MIN_MAX))
+    return window, floor
+
+
 def check_packs(value: object) -> list[int]:
     """A non-empty list of at most PACKS_MAX packs, each 1..PACK_MAX stars, ascending."""
     found = [_whole(p, 1, PACK_MAX) for p in value] if isinstance(value, list) else []
@@ -89,6 +103,7 @@ def check_packs(value: object) -> list[int]:
 
 async def room_wheel_json(uow: Uow) -> dict[str, Any]:
     sectors = await wheel(uow)
+    days, least = await limits(uow)
     total = sum(max(weight, 0) for *_, weight in sectors)
     return {
         "sectors": [
@@ -102,6 +117,8 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
         ],
         "spin_price": await uow.settings.get_int(PRICE_KEY),
         "packs": await packs(uow),
+        "withdraw_days": days,
+        "withdraw_min": least,
         "limits": {
             "sectors_min": SECTORS_MIN,
             "sectors_max": SECTORS_MAX,
@@ -110,17 +127,27 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
             "price_max": PRICE_MAX,
             "pack_max": PACK_MAX,
             "packs_max": PACKS_MAX,
+            "withdraw_days_max": DAYS_MAX,
+            "withdraw_min_max": MIN_MAX,
         },
     }
 
 
 async def save_room_wheel(
-    uow: Uow, sectors: list[tuple[int, int]], price: int | None, pack_list: list[int]
+    uow: Uow,
+    sectors: list[tuple[int, int]],
+    price: int | None,
+    pack_list: list[int],
+    window: tuple[int, int] | None = None,
 ) -> None:
     """Writes checked values (check_*): the sectors in order (ids 1..N: rows past N go, missing
-    ones come), the price when it is given and changed, and the packs."""
+    ones come), the price when it is given and changed, the packs and, when it is given, the
+    withdrawal's (days, min)."""
     await uow.wallet.set_sectors(sectors)
     if price is not None and price != await uow.settings.get_int(PRICE_KEY):
         await uow.settings.set(PRICE_KEY, str(price))
     await uow.settings.set(PACKS_KEY, ",".join(map(str, pack_list)))
+    if window is not None:
+        await uow.settings.set(DAYS_KEY, str(window[0]))
+        await uow.settings.set(MIN_KEY, str(window[1]))
     await uow.flush()

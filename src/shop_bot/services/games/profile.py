@@ -2,7 +2,7 @@
 
 The screen «luck_profile» is the owner's (its title and buttons, «🎨 Тексты и кнопки»); the bot
 adds the numbers under it: the game stars, the keys, the discount on videos while there is one,
-and, once the stars withdrawal is there, its state. The numbers are bold, the discount's end is
+and the stars withdrawal's state. The numbers are bold, the discount's end is
 a date-time entity that Telegram shows in the player's own time. The handler sends it as a rich
 message (handlers/user/games.py)."""
 
@@ -15,7 +15,9 @@ from aiogram.types import MessageEntity
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import utf16_len
 from shop_bot.services.game_discount import own
+from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.lifetime import utc_now
 
 STARS = mark("⭐ Звёзды — {count}")
 KEYS = mark("🔑 Ключи — {count}")
@@ -25,6 +27,7 @@ WAIT = mark("⏳ До вывода {days} {word}")
 READY = mark("✅ Можно вывести {count} ★")
 SHORT = mark("До вывода не хватает {count} ★")
 
+DAY = 86400
 Piece = tuple[str, list[MessageEntity]]
 
 
@@ -41,10 +44,15 @@ class Withdrawal:
 
 
 async def withdrawal(uow: Uow, user_id: int) -> Withdrawal | None:
-    """The player's withdrawal, or None while the bot has none: then the line and «Вывести» are
-    not shown. The stars withdrawal server (a task of its own) answers here."""
-    del uow, user_id  # read by the withdrawal server, which is not in the bot yet
-    return None
+    """The player's withdrawal (services/games/withdraw.py): its window and the stars missing."""
+    user = await uow.users.get(user_id)
+    found = await withdraw_json(uow, user, utc_now())
+    if found["state"] == "none":
+        return Withdrawal(opened=False)
+    days_left = -(-found["left"] // DAY)  # whole days, rounded up
+    stars = user.game_stars if user else 0
+    short = max(0, found["min"] - stars) if found["state"] == "ready" else 0
+    return Withdrawal(opened=True, days_left=days_left, stars=found["available"], short=short)
 
 
 def days_word(n: int) -> str:

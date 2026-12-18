@@ -170,6 +170,42 @@ test("the wheel tab: a prize opens on a tap; a step saves once, a step past the 
   expect(errs).toEqual([]);
 });
 
+test("the editor, room: the withdrawal's days and least balance are shown, bounded and saved with the rest", async ({ page }) => {
+  const w = watch(page);
+  await adminServer(page);
+  await openGame(page);
+  await home(page);
+  await go(page, "profile");
+  await settle(page);
+  await page.waitForTimeout(1000);
+  await page.mouse.click(353, 41);
+  const editor = page.getByRole("dialog", { name: "РЕДАКТОР" });
+  await editor.getByRole("tab", { name: "КОМНАТА" }).click();
+  await expect(editor).toContainText("ВЫВОД ЗВЁЗД");
+  const days = editor.getByLabel("Дней в окне вывода");
+  const least = editor.getByLabel("Минимальный вывод, звёзд");
+  await expect(days).toHaveValue("21");
+  await expect(least).toHaveValue("100");
+  await expect(days).toHaveAttribute("min", "1");
+  await expect(days).toHaveAttribute("max", "365");
+  await expect(least).toHaveAttribute("min", "1");
+  await expect(least).toHaveAttribute("max", "100000");
+  const save = editor.getByRole("button", { name: "СОХРАНИТЬ" });
+  await expect(save).toBeDisabled();
+  await days.fill("0");
+  await days.blur();
+  await expect(save, "out of bounds: nothing to save").toBeDisabled();
+  await days.fill("30");
+  await least.fill("250");
+  await expect(save).toBeEnabled();
+  await save.click();
+  const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT");
+  await expect.poll(() => puts().length).toBe(1);
+  const sent = puts()[0].body as Record<string, unknown>;
+  expect([sent.withdraw_days, sent.withdraw_min, sent.spin_price, sent.packs]).toEqual([30, 250, 25, [50, 100]]);
+  await expect(save).toBeDisabled();
+});
+
 test("an empty wheel: the owner opens the editor from the «nothing to win» screen", async ({ page }) => {
   await adminServer(page, stateBody({ admin: true, wheel: "none" }));
   await openGame(page);

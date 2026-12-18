@@ -46,7 +46,8 @@
     "stars_bought": "✅ As estrelas foram creditadas no seu saldo de jogos!",
     "game_prize": "🎁 O vídeo é seu: um prêmio da Roleta da sorte. Veja:",
     "luck_profile": "🍀 Zona da sorte",
-    "stars_topup": "⭐ Quantas estrelas recarregar?"
+    "stars_topup": "⭐ Quantas estrelas recarregar?",
+    "withdraw_ready": "✅ Já pode sacar as estrelas"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Voltar",
@@ -261,6 +262,11 @@
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "A janela de saque abre na primeira vez que você entra na sala secreta com uma chave",
     "⏳ До вывода {days} {word}": "⏳ Saque em {days} d.",
     "✅ Можно вывести {count} ★": "✅ Você pode sacar {count} ★",
-    "До вывода не хватает {count} ★": "Faltam {count} ★ para sacar"
+    "До вывода не хватает {count} ★": "Faltam {count} ★ para sacar",
+    "Окно вывода — целое число дней от 1 до {max}.": "A janela de saque é um número inteiro de dias de 1 a {max}.",
+    "Минимум для вывода — целое число звёзд от 1 до {max}.": "O mínimo de saque é um número inteiro de estrelas de 1 a {max}.",
+    "Вывод пока недоступен: окно ещё не закончилось.": "O saque ainda não está disponível: a janela não terminou.",
+    "Для вывода нужно не меньше {count} звёзд.": "Para sacar são necessárias pelo menos {count} estrelas.",
+    "⏳ Прошло {days} {word}.\n\n": "⏳ Passaram-se {days} d.\n\n"
   }
 }

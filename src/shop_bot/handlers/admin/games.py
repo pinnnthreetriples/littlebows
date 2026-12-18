@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 from shop_bot.db.models.games import Game, GamePrize
-from shop_bot.handlers.admin.common import panel, section
+from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import (
     PRIZE_HOW,
     ask,
@@ -64,6 +64,8 @@ async def list_panel(ctx: Ctx) -> Rendered:
     ]
     if ctx.config.webapp_url:  # the owner tries it before the players get it
         rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url) + LOOK)])
+    waiting = await ctx.uow.wallet.payouts_waiting()
+    rows.append([cb(f"💸 Выплаты звёзд: ждут {waiting}", adm("payouts"))])
     chest_line, chest_rows = await chests_block(ctx)
     limit_lines, limit_rows = await limits_block(ctx)
     rows += chest_rows + limit_rows
