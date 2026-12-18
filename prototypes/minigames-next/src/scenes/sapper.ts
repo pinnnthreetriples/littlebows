@@ -126,7 +126,8 @@ class Sapper implements Scene {
     this.under = new Container({ label: "stageUnder" });
     this.over = new Container({ label: "stageOver" });
     this.winLayer = new Container({ label: "winLayer" });
-    const bg = variant("sapBg", 0, L.bgs.length), bgLook = bg ? L.bgs[bg - 1] : undefined;
+    // the owner chose the open stage (2026-12-18); `?sapBg` in the demo still shows the others
+    const bg = variant("sapBg", L.chosen.bg, L.bgs.length), bgLook = bg ? L.bgs[bg - 1] : undefined;
     this.board = new Board({ shown: () => Math.min(1, this.s), shade: this.dim, boom: () => this.say("bomb"), still: matchMedia("(prefers-reduced-motion: reduce)").matches }, (h) => {
       this.stir();
       void this.turns.tap(h);
@@ -148,7 +149,8 @@ class Sapper implements Scene {
     this.word.addChild(this.hint);
     this.under.addChild(this.board.field);
     this.over.addChild(this.word, this.board.top);
-    const text = variant("sapText", 1, 3);
+    // the owner chose the wide plate that flies in from the side (2026-12-18); `?sapText` in the demo still shows the others
+    const text = variant("sapText", L.chosen.text, 3);
     if (text) this.callout = new Callout(text as 1 | 2 | 3, matchMedia("(prefers-reduced-motion: reduce)").matches);
     // the old plate at the top stays only for the look of `?sapText=0`
     this.word.visible = !this.callout;

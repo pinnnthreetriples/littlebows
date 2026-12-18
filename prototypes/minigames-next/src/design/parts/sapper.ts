@@ -61,6 +61,8 @@ export const sapperLook = {
   keep: { top: 56, bottom: 814, under: 54, over: 6, most: 1.35 },
   /** the arrow and the wallet stand this far from the top; the wallet's right end this far inside the margin */
   hud: { top: 10 },
+  /** the looks the owner chose (2026-12-18): the room's (`bgs`, 2: the open stage) and the words' in the middle (`callout.v`, 3: the wide plate) */
+  chosen: { bg: 2, text: 3 },
   /** the words over the field: the plate's middle, its small jump when they change */
   hint: { y: 80, change: [[0, 0.08, { k: 0.94 }, out], [0.08, 0.3, { k: 1 }, "back.out(2.4)"]] as Track },
   /**

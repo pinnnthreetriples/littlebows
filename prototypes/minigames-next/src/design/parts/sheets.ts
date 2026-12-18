@@ -105,13 +105,26 @@ export const sheetsLook = {
     /** «почти хватает» only when the stars cover this share of the cheapest offer (owner 2026-12-15) */
     near: 0.8,
     have: { h: 34 },
-    /** the top of the sheet, two layouts to choose from (`?almostLay=1|2`): the caption over the timer and its gap; layout 2's two chips (what the
-     *  player has, what a try costs): their height, the gap between them, the caption's and the number's middle from a chip's top; its clock,
-     *  moved this far from its place at the right end of the capsule */
-    lay: { caption: { h: 14, gap: 4 }, chip: { h: 56, gap: 10, capY: 17, priceY: 38 }, row: { clockIn: 0 } },
     rows: { gap: 10 },
-    /** the video offer's price: the old demo's (the server states none) */
-    demoVideo: 60,
+    /** the look the sheet takes outside the demo (`?almostLay=1|2|3` there): 1 «Магазин», 2 «Одно предложение», 3 «Подожди или купи» */
+    look: 1,
+    /** the three looks (screens/sheets/almostLead.ts, owner 2026-12-18) */
+    looks: {
+      /** the free try: its caption's line and the gap under it; the capsule (the discount's timer, offer.cap) and the hero's (look 3) */
+      free: {
+        caption: 20, gap: 6,
+        cap: { h: 46, pad: 6, gap: 8, line: 24, watch: { size: 36, btn: 14.4, btnY: -20.4, hand: 4.8, handY: 2.4, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 } },
+        big: { h: 64, pad: 8, gap: 10, line: 30, watch: { size: 50, btn: 20, btnY: -28.3, hand: 6.7, handY: 3.3, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 } },
+      },
+      /** «ВЫГОДНО» on a corner: its height, lean and rocking */
+      tag: { h: 26, turn: 5, tilt: 2, period: time.loop6 },
+      /** 1: the gap after the free try, between the two cards (the shop's), their height (shop.pack.h), the tag on the card, the button */
+      shop: { afterFree: 18, gap: 12, cardH: 129, tag: { x: -6, y: -12 }, ctaTop: 14, ctaW: 280, ctaBottom: -6 },
+      /** 2: the hero: its block, the rays, the fan, their spin; the name and the price lines; the button and the slim one under it */
+      hero: { afterHave: 10, h: 120, rays: 260, raysAlpha: 0.8, spin: time.turn2, fan: 104, name: 34, price: 28, ctaTop: 6, ctaW: 280, ctaBottom: 4, alt: { w: 240, h: 44, gap: 6, press: 0.97 }, freeTop: 10, bottom: 0 },
+      /** 3: after the hero, the line of what the player has, the two buys (a glass pill each: the name over the price) */
+      wait: { afterFree: 16, have: 22, haveGap: 10, gap: 12, h: 78, pad: 12, nameY: 26, priceY: 54, tag: { x: -6, y: -12 }, press: 0.97, bottom: 12 },
+    },
     /** the old sheet's own demo prices of one try and the pack of five (funnel/sheets.js DEMO; signed in, both are the
      *  server's: the try price and the 5-pack, as in old) */
     demoTry1: 20, demoTry5: 90,

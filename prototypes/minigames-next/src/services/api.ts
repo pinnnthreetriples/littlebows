@@ -24,7 +24,7 @@ const NO_DEMO = import.meta.env.MODE === "bot";
 export const DEMO = !NO_DEMO && (params.has("demo") || (!initData() && !session() && (LOCAL || sessionStorage.getItem("lbDemo") === "1")));
 /** Developer switches, only in demo (?to=3 lands on sector 3, ?show=2 opens its window, ?n=12 sectors…). */
 export const dev = (name: string): string | null => (DEMO ? params.get(name) : null);
-/** A look to choose from in the demo (`?sapText=1|2|3`, `?sapBg=1|2|3`, `?almostLay=1|2`): the number asked for, `fallback` when it is none of
+/** A look to choose from in the demo (`?sapText=1|2|3`, `?sapBg=1|2|3`): the number asked for, `fallback` when it is none of
  *  `0 … most` and outside the demo. */
 export function variant(name: string, fallback: number, most: number): number {
   const v = dev(name);
