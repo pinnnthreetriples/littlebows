@@ -104,6 +104,7 @@ async def test_filling_in_the_card_puts_the_tariff_on_sale(
     await client.say("/start")
     await client.tap("💎 Полный доступ")
     assert client.buttons() == ["Максимум", "Назад"]
+    assert client.markup().inline_keyboard[0][0].style == "primary"  # the tariff is blue
     await client.press("Максимум")
     assert "Всё включено, навсегда" in client.text()
     shown = [c for c in client.session.calls if type(c).__name__ == "EditMessageText"][-1]

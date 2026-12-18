@@ -8,77 +8,103 @@
     <style>html,body{overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;background:#54107a;height:100%;margin:0;overflow:hidden}#app{position:fixed;top:0;bottom:0;left:0;right:0}#app canvas{width:100%;height:100%;display:block}#ui{pointer-events:none;position:fixed;top:0;bottom:0;left:0;right:0}#ui>*{pointer-events:auto}</style>
     <style>#lb-boot{position:fixed;left:0;top:0;right:0;bottom:0;z-index:90;overflow:hidden;background:#09072b;transition:opacity 0.4s ease-in;-webkit-tap-highlight-color:transparent}
 #lb-boot.out{opacity:0;pointer-events:none}
-#lb-boot.hid{display:none}
+#lb-boot.open{background:none}
 #lb-boot .pic{position:absolute;transform-origin:0 0;transition:transform 0.3s ease-out}
 #lb-boot img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 #lb-boot .pre{filter:blur(7px);transform:scale(1.03)}
+#lb-boot.fin .pre{display:none}
 #lb-boot .full{opacity:0;transition:opacity .4s}
 #lb-boot.art .full{opacity:1}
-#lb-boot .cur{position:absolute;left:0;top:0;width:100%;height:100%;animation:lbc 7s ease-in-out infinite}
-@keyframes lbc{50%{transform:scaleX(1.014)}}
-#lb-boot .spot{position:absolute;width:34%;height:62%;opacity:0.3;transform-origin:50% 0;background:radial-gradient(50% 100% at 50% 0,#ffe14d,rgba(255,225,77,0.45) 35%,rgba(255,225,77,0));animation:5s ease-in-out infinite}
+#lb-boot .ch{position:absolute;top:0;height:100%;width:50%;transition:transform 1.25s cubic-bezier(.62,.02,.3,1)}
+#lb-boot .cl{left:0;transform-origin:0 50%}
+#lb-boot .cr{left:50%;transform-origin:100% 50%}
+#lb-boot.open .ch{transform:scaleX(0.17)}
+#lb-boot .sk{position:absolute;left:0;top:0;width:100%;height:100%}
+#lb-boot .cl .sk{transform-origin:0 100%}
+#lb-boot .cr .sk{transform-origin:100% 100%}
+#lb-boot.open .cl .sk{animation:lbkl 1.25s ease-in-out both}
+#lb-boot.open .cr .sk{animation:lbkr 1.25s ease-in-out both}
+@keyframes lbkl{40%{transform:skewX(2.2deg)}}
+@keyframes lbkr{40%{transform:skewX(-2.2deg)}}
+#lb-boot .sw{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;animation:lbc 5s ease-in-out infinite}
+#lb-boot .cl .sw{transform-origin:0 50%}
+#lb-boot .cr .sw{transform-origin:100% 50%}
+@keyframes lbc{50%{transform:scaleX(1.012)}}
+#lb-boot .im{position:absolute;top:0;height:100%;width:200%}
+#lb-boot .cl .im{left:0}
+#lb-boot .cr .im{left:-100%}
+#lb-boot .fd{position:absolute;left:0;top:0;width:100%;height:100%;background:repeating-linear-gradient(90deg,rgba(9,7,43,0) 0,rgba(9,7,43,0.85) 3.33%,rgba(255,190,80,0.1) 6.67%,rgba(9,7,43,0) 11.11%);opacity:0;transition:opacity 1.25s ease-in}
+#lb-boot.open .fd{opacity:0.55}
+#lb-boot .eg{position:absolute;top:0;height:100%;width:16%;opacity:0;transition:opacity .3s}
+#lb-boot .cl .eg{left:100%;background:linear-gradient(90deg,rgba(9,7,43,0.55),rgba(9,7,43,0))}
+#lb-boot .cr .eg{right:100%;background:linear-gradient(270deg,rgba(9,7,43,0.55),rgba(9,7,43,0))}
+#lb-boot.open .eg{opacity:1}
+#lb-boot .spot{position:absolute;width:34%;height:62%;opacity:0;transform-origin:50% 0;background:radial-gradient(50% 100% at 50% 0,#ffe14d,rgba(255,225,77,0.45) 35%,rgba(255,225,77,0));animation:5s ease-in-out infinite;transition:opacity 0.3s ease-out}
 #lb-boot .s0{left:12%;top:20%;animation-name:lbs0}
-@keyframes lbs0{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(-25deg)}}#lb-boot .s1{left:54%;top:20%;animation-name:lbs1}
+@keyframes lbs0{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(-25deg)}}
+#lb-boot .s1{left:54%;top:20%;animation-name:lbs1}
 @keyframes lbs1{0%,100%{transform:rotate(4deg)}50%{transform:rotate(25deg)}}
+#lb-boot.fin .spot{opacity:0.7}
+#lb-boot.open .spot{opacity:0;transition-duration:0.625s}
 #lb-boot .shade{position:absolute;left:-10%;width:120%;top:-100%;height:200%;background:linear-gradient(rgba(9,7,43,0.8) 83%,rgba(9,7,43,0));transition:transform 0.7s cubic-bezier(.3,.6,.4,1)}
+#lb-boot.open .shade{display:none}
+#lb-boot .sp{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#lb-boot .gls{position:absolute;left:0;top:0;width:100%;height:100%}
+#lb-boot.fin .gls{display:none}
 #lb-boot .grp{position:absolute;left:0;top:0;width:100%;height:100%;animation:lbt 2.6s ease-in-out infinite}
 @keyframes lbt{50%{opacity:0.62}}
-#lb-boot .b{position:absolute;width:10.5%;height:5.86%;margin:-5.25% 0 0 -5.25%;opacity:0;transform:scale(0.3);background:radial-gradient(closest-side,#ffffff 12%,#ffec96 24%,rgba(255,214,107,0.5) 42%,rgba(255,184,28,0.16) 70%,rgba(255,184,28,0));transition:transform 0.35s cubic-bezier(.3,1.8,.5,1),opacity 0.175s}
+#lb-boot.fin .grp{animation:none}
+#lb-boot.fin .sw{animation-play-state:paused}
+#lb-boot .b{position:absolute;width:10.5%;height:5.86%;margin:-5.25% 0 0 -5.25%;opacity:0;transform:scale(0.3);background:radial-gradient(closest-side,#ffffff 12%,#ffec96 24%,rgba(255,214,107,0.5) 42%,rgba(255,184,28,0.16) 70%,rgba(255,184,28,0));transition:transform 0.35s cubic-bezier(.3,1.8,.5,1),opacity 0.175s;transition-delay:var(--d,0s)}
 #lb-boot .b.on{opacity:1;transform:none}
+#lb-boot.fin .b{opacity:1;transform:scale(1.12);transition-delay:var(--w,0s);transition-duration:0.3s,0.15s;animation:lbs 0.7s ease-out var(--w,0s) both}
+@keyframes lbs{30%{transform:scale(1.5)}}
+#lb-boot.fin .ch,#lb-boot.fin .sk{will-change:transform}
+#lb-boot .wash{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;background:radial-gradient(ellipse 95% 38% at 50% 14%,rgba(255,255,255,0.9),rgba(255,243,184,0.75) 22%,rgba(255,225,77,0.4) 50%,rgba(255,190,80,0))}
+#lb-boot.fin .wash{animation:lbw 1.4000000000000001s ease-out both}
+@keyframes lbw{21.43%{opacity:0.95}100%{opacity:0.4}}
 #lb-boot .gl,#lb-boot .star{position:absolute;opacity:0;transform:scale(0);background:#fffbe0;-webkit-clip-path:polygon(50% 0,56% 44%,100% 50%,56% 56%,50% 100%,44% 56%,0 50%,44% 44%);clip-path:polygon(50% 0,56% 44%,100% 50%,56% 56%,50% 100%,44% 56%,0 50%,44% 44%)}
 #lb-boot .gl{animation:lbg 3s ease-in-out infinite}
 @keyframes lbg{0%,60%,100%{opacity:0;transform:scale(0)}30%{opacity:.9;transform:scale(1) rotate(45deg)}}
 #lb-boot .star{width:20%;height:11.16%;left:40%;top:11.62%}
 #lb-boot .rays{position:absolute;opacity:0;width:62%;height:34.6%;left:19%;top:-0.1%;background:radial-gradient(closest-side,rgba(255,251,224,0.95),rgba(255,214,107,0.5) 35%,rgba(255,184,28,0))}
 #lb-boot.fin .star{animation:lbf 0.6s ease-out}
-#lb-boot.fin .rays{animation:lbr 0.6s ease-out}
+#lb-boot.fin .rays{animation:lbr 0.84s ease-out}
 @keyframes lbf{40%{opacity:1;transform:scale(1) rotate(30deg)}100%{opacity:0;transform:scale(1.3) rotate(70deg)}}
 @keyframes lbr{35%{opacity:1}100%{opacity:0}}
-#lb-boot .act{position:absolute;left:20%;top:27%;width:60%;height:46%;opacity:0;transition:opacity 0.5s}
-#lb-boot.acting .act{opacity:1}
-#lb-boot.acting .spot{display:none}
-#lb-boot .act .lay{position:absolute;left:0;top:0;width:100%;height:100%}
-#lb-boot .act .o{position:absolute;left:0;top:0;opacity:0;will-change:transform,opacity}
-#lb-boot .act img{height:auto}
-#lb-boot .act .bm{width:30%;margin-left:-15%;transform-origin:50% 0}
-#lb-boot .act .lp{width:17%;margin:-6.09% 0 0 -7.14%;transform-origin:42% 22%}
-#lb-boot .act .pl{width:46%;height:7%;margin:-4.81% 0 0 -23%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,214,107,1) 0%,rgba(255,190,80,0.4) 55.00000000000001%,rgba(255,190,80,0) 100%)}
-#lb-boot .act .sh{width:24%;height:4.5%;margin:-3.09% 0 0 -12%;border-radius:50%;background:radial-gradient(closest-side,rgba(9,7,43,0.8),rgba(9,7,43,0.4) 55%,rgba(9,7,43,0))}
-#lb-boot .act .sp{width:8%;height:5.82%;margin:-4% 0 0 -4%;border-radius:50%;background:radial-gradient(closest-side,#ffffff,#ffe14d 55%,rgba(255,190,80,0))}
-#lb-boot .act .sg{width:34%;height:23.5%;margin:-17.34% 0 0 -17%;transform-origin:50% 54%}
-#lb-boot .act .sg img{width:100%}
-#lb-boot .act .gw{width:150%;height:150%;margin:-75% 0 0 -75%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,214,107,0.9),rgba(255,190,80,0.35) 55%,rgba(255,190,80,0))}
-#lb-boot .act .gm{animation:lbj 1.2s ease-in-out infinite}
-@keyframes lbj{50%{transform:scale(1.12)}}
-#lb-boot .act .gt{width:26%;height:26%;margin:-13% 0 0 -13%;background:radial-gradient(closest-side,#ffffff,rgba(255,251,224,0));-webkit-clip-path:polygon(50% 0,56% 44%,100% 50%,56% 56%,50% 100%,44% 56%,0 50%,44% 44%);clip-path:polygon(50% 0,56% 44%,100% 50%,56% 56%,50% 100%,44% 56%,0 50%,44% 44%)}
-#lb-boot .act .fly{transform-origin:50% -21.3%}
-#lb-boot.fin .act .set{opacity:0;transition:opacity 0.22s}
-#lb-boot.fin .act .fly{opacity:0;transform:scale(0.15);transition:transform 0.4s ease-in,opacity 0.4s cubic-bezier(.8,0,1,1)}
+#lb-boot .veil{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(9,7,43,0.82);opacity:0;transition:opacity 0.6s}
+#lb-boot.lost .veil{opacity:1}
+#lb-boot .rays{transition:opacity 0.6s}
+#lb-boot.lost .rays,#lb-boot.lost .grp{opacity:0}
+#lb-boot.lost .grp{animation:none;transition:opacity 0.6s}
 @media (prefers-reduced-motion:reduce){#lb-boot *{animation:none!important}#lb-boot .shade,#lb-boot .b{transition-duration:.01s}}</style>
-    <script type="module" crossorigin src="./assets/main-DR2KwPpL.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/Filter-COQ6hKDI.js">
-    <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-DcFXyeoE.js">
-    <link rel="modulepreload" crossorigin href="./assets/WebGLRenderer-FfTsyV7b.js">
-    <link rel="modulepreload" crossorigin href="./assets/browserAll-DEEb6dCZ.js">
-    <link rel="modulepreload" crossorigin href="./assets/getTexelRangeRects-BoCRKuqj.js">
-    <link rel="modulepreload" crossorigin href="./assets/init-DzEHCnin.js">
+    <script type="module" crossorigin src="./assets/main-B5tZpbiK.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/Filter-BWPzRsp3.js">
+    <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-nyvvbONl.js">
+    <link rel="modulepreload" crossorigin href="./assets/WebGLRenderer-BUc8g2C0.js">
+    <link rel="modulepreload" crossorigin href="./assets/browserAll-BeY8N-JC.js">
+    <link rel="modulepreload" crossorigin href="./assets/getTexelRangeRects-7kxY7H8l.js">
+    <link rel="modulepreload" crossorigin href="./assets/init-Bu0KVwxW.js">
   </head>
   <body>
     <div id="app"></div>
     <div id="ui"></div>
-    <div id="lb-boot" role="status" aria-busy="true"><div class="pic"><img class="pre" alt="" src="data:image/webp;base64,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"><div class="cur"><img class="full" data-p="bg_curtain" alt=""></div><div class="spot s0"></div><div class="spot s1"></div><b class="gl" style="left:33%;top:36%;width:3%;height:1.67%;animation-duration:3.4s;animation-delay:0.2s"></b><b class="gl" style="left:64%;top:31%;width:3.6%;height:2.01%;animation-duration:4.1s;animation-delay:1.5s"></b><b class="gl" style="left:42%;top:56%;width:2.6%;height:1.45%;animation-duration:3.1s;animation-delay:2.2s"></b><b class="gl" style="left:69%;top:50%;width:3%;height:1.67%;animation-duration:3.7s;animation-delay:0.9s"></b><b class="gl" style="left:30%;top:66%;width:2.4%;height:1.34%;animation-duration:4.4s;animation-delay:2.9s"></b><img class="full" data-p="bg_portal" alt=""><div class="shade"></div><div class="grp" style="animation-delay:0.00s"><b class="b" data-i="0" style="left:1.3%;top:64.2%"></b><b class="b" data-i="3" style="left:89.4%;top:62.5%"></b><b class="b" data-i="6" style="left:1.3%;top:57.7%"></b><b class="b" data-i="9" style="left:89.4%;top:57.2%"></b><b class="b" data-i="12" style="left:10.4%;top:52.7%"></b><b class="b" data-i="15" style="left:98.4%;top:52.2%"></b><b class="b" data-i="18" style="left:1.3%;top:48.8%"></b><b class="b" data-i="21" style="left:98.4%;top:46.2%"></b><b class="b" data-i="24" style="left:1.3%;top:43.2%"></b><b class="b" data-i="27" style="left:89.4%;top:41.2%"></b><b class="b" data-i="30" style="left:10.4%;top:36.8%"></b><b class="b" data-i="33" style="left:98.4%;top:36.1%"></b><b class="b" data-i="36" style="left:29.6%;top:20%"></b><b class="b" data-i="39" style="left:19.2%;top:16.6%"></b><b class="b" data-i="42" style="left:11.7%;top:10.2%"></b><b class="b" data-i="45" style="left:79.1%;top:10%"></b><b class="b" data-i="48" style="left:36.2%;top:7.4%"></b><b class="b" data-i="51" style="left:43.8%;top:5.9%"></b></div><div class="grp" style="animation-delay:-0.87s"><b class="b" data-i="1" style="left:98.4%;top:64.2%"></b><b class="b" data-i="4" style="left:1.3%;top:60.7%"></b><b class="b" data-i="7" style="left:98.4%;top:57.7%"></b><b class="b" data-i="10" style="left:1.3%;top:54.6%"></b><b class="b" data-i="13" style="left:89.4%;top:52.7%"></b><b class="b" data-i="16" style="left:10.4%;top:48.9%"></b><b class="b" data-i="19" style="left:98.4%;top:48.8%"></b><b class="b" data-i="22" style="left:10.4%;top:45.6%"></b><b class="b" data-i="25" style="left:98.4%;top:43.2%"></b><b class="b" data-i="28" style="left:1.3%;top:40.2%"></b><b class="b" data-i="31" style="left:89.4%;top:36.8%"></b><b class="b" data-i="34" style="left:10.4%;top:34%"></b><b class="b" data-i="37" style="left:70.3%;top:20%"></b><b class="b" data-i="40" style="left:4.2%;top:9.9%"></b><b class="b" data-i="43" style="left:87.4%;top:10.3%"></b><b class="b" data-i="46" style="left:28.2%;top:9%"></b><b class="b" data-i="49" style="left:64%;top:7.4%"></b></div><div class="grp" style="animation-delay:-1.73s"><b class="b" data-i="2" style="left:10.4%;top:62.5%"></b><b class="b" data-i="5" style="left:98.4%;top:60.7%"></b><b class="b" data-i="8" style="left:10.4%;top:57.2%"></b><b class="b" data-i="11" style="left:98.4%;top:54.6%"></b><b class="b" data-i="14" style="left:1.3%;top:52.2%"></b><b class="b" data-i="17" style="left:89.4%;top:48.9%"></b><b class="b" data-i="20" style="left:1.3%;top:46.2%"></b><b class="b" data-i="23" style="left:89.4%;top:45.6%"></b><b class="b" data-i="26" style="left:10.4%;top:41.2%"></b><b class="b" data-i="29" style="left:98.4%;top:40.2%"></b><b class="b" data-i="32" style="left:1.3%;top:36.1%"></b><b class="b" data-i="35" style="left:89.4%;top:34%"></b><b class="b" data-i="38" style="left:80.3%;top:16.8%"></b><b class="b" data-i="41" style="left:95.3%;top:10%"></b><b class="b" data-i="44" style="left:20%;top:10%"></b><b class="b" data-i="47" style="left:70.4%;top:8.8%"></b><b class="b" data-i="50" style="left:57.2%;top:5.9%"></b></div><div class="rays"></div><b class="star"></b><div class="act"><div class="lay set"><img class="o bm" data-a="boot_beam" alt=""><img class="o bm" data-a="boot_beam" alt=""><i class="o pl"></i><i class="o pl"></i><img class="o lp" data-a="boot_lamp" alt=""><img class="o lp" data-a="boot_lamp" alt=""><i class="o sh"></i></div><div class="lay fly"><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><i class="o sp"></i><div class="o sg"><i class="o gw"></i><img class="bd" data-a="boot_star" alt=""><img class="gm" data-a="boot_gem" alt="" style="left:44.7%;top:18.5%;width:10.8%;animation-delay:0.00s"><img class="gm" data-a="boot_gem" alt="" style="left:16.4%;top:40.3%;width:10.8%;animation-delay:-0.20s"><img class="gm" data-a="boot_gem" alt="" style="left:72.9%;top:40.2%;width:10.8%;animation-delay:-0.40s"><img class="gm" data-a="boot_gem" alt="" style="left:25.4%;top:72.9%;width:10.8%;animation-delay:-0.60s"><img class="gm" data-a="boot_gem" alt="" style="left:64%;top:72.9%;width:10.8%;animation-delay:-0.80s"><img class="gm" data-a="boot_gem" alt="" style="left:39.6%;top:43.6%;width:21%;animation-delay:-1.00s"><i class="o gt"></i></div></div></div></div></div><script>(function () {
-var D = {"art":"./assets/home/","w":922,"h":1652,"overscan":1.04,"anchorY":0.42,"below":0.58,"focusY":{"portrait":0.4,"landscape":0.5},"steps":{"start":0.06,"lang":0.4,"gl":0.48,"pics":0.54,"home":1},"creep":{"share":0.7,"tau":3.2,"everyMs":120},"from":1.06,"to":-0.02,"bulbs":[0.276,0.276,0.292,0.292,0.308,0.308,0.336,0.336,0.341,0.341,0.365,0.365,0.382,0.382,0.387,0.387,0.418,0.418,0.419,0.419,0.443,0.443,0.448,0.448,0.47,0.47,0.489,0.489,0.498,0.498,0.53,0.53,0.536,0.536,0.556,0.556,0.685,0.685,0.715,0.717,0.735,0.737,0.762,0.765,0.792,0.795,0.822,0.827,0.85,0.85,0.874,0.878],"holdMs":260,"fadeMs":400};
+    <div id="lb-boot" role="status" aria-busy="true"><div class="pic"><img class="pre" alt="" src="data:image/webp;base64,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"><div class="ch cl"><div class="sk"><div class="sw"><div class="im"><img class="full" data-p="bg_curtain" alt=""></div></div><i class="fd"></i><i class="eg"></i></div></div><div class="ch cr"><div class="sk"><div class="sw"><div class="im"><img class="full" data-p="bg_curtain" alt=""></div></div><i class="fd"></i><i class="eg"></i></div></div><div class="sp"><div class="spot s0"></div><div class="spot s1"></div></div><div class="gls"><b class="gl" style="left:33%;top:36%;width:3%;height:1.67%;animation-duration:3.4s;animation-delay:0.2s"></b><b class="gl" style="left:64%;top:31%;width:3.6%;height:2.01%;animation-duration:4.1s;animation-delay:1.5s"></b><b class="gl" style="left:42%;top:56%;width:2.6%;height:1.45%;animation-duration:3.1s;animation-delay:2.2s"></b><b class="gl" style="left:69%;top:50%;width:3%;height:1.67%;animation-duration:3.7s;animation-delay:0.9s"></b><b class="gl" style="left:30%;top:66%;width:2.4%;height:1.34%;animation-duration:4.4s;animation-delay:2.9s"></b></div><img class="full" data-p="bg_portal" alt=""><div class="shade"></div><div class="grp" style="animation-delay:0.00s"><b class="b" data-at="0.276" style="left:1.3%;top:64.2%;--w:0.12s"></b><b class="b" data-at="0.292" style="left:89.4%;top:62.5%;--w:0.13s"></b><b class="b" data-at="0.336" style="left:1.3%;top:57.7%;--w:0.15s"></b><b class="b" data-at="0.341" style="left:89.4%;top:57.2%;--w:0.15s"></b><b class="b" data-at="0.382" style="left:10.4%;top:52.7%;--w:0.17s"></b><b class="b" data-at="0.387" style="left:98.4%;top:52.2%;--w:0.17s"></b><b class="b" data-at="0.419" style="left:1.3%;top:48.8%;--w:0.19s"></b><b class="b" data-at="0.443" style="left:98.4%;top:46.2%;--w:0.2s"></b><b class="b" data-at="0.47" style="left:1.3%;top:43.2%;--w:0.21s"></b><b class="b" data-at="0.489" style="left:89.4%;top:41.2%;--w:0.22s"></b><b class="b" data-at="0.53" style="left:10.4%;top:36.8%;--w:0.24s"></b><b class="b" data-at="0.536" style="left:98.4%;top:36.1%;--w:0.24s"></b><b class="b" data-at="0.685" style="left:29.6%;top:20%;--w:0.31s"></b><b class="b" data-at="0.717" style="left:19.2%;top:16.6%;--w:0.32s"></b><b class="b" data-at="0.786" style="left:11.7%;top:10.2%;--w:0.35s"></b><b class="b" data-at="0.837" style="left:79.1%;top:10%;--w:0.38s"></b><b class="b" data-at="0.922" style="left:64%;top:7.4%;--w:0.41s"></b><b class="b" data-at="0.965" style="left:43.8%;top:5.9%;--w:0.43s"></b></div><div class="grp" style="animation-delay:-0.87s"><b class="b" data-at="0.276" style="left:98.4%;top:64.2%;--w:0.12s"></b><b class="b" data-at="0.308" style="left:1.3%;top:60.7%;--w:0.14s"></b><b class="b" data-at="0.336" style="left:98.4%;top:57.7%;--w:0.15s"></b><b class="b" data-at="0.365" style="left:1.3%;top:54.6%;--w:0.16s"></b><b class="b" data-at="0.382" style="left:89.4%;top:52.7%;--w:0.17s"></b><b class="b" data-at="0.418" style="left:10.4%;top:48.9%;--w:0.19s"></b><b class="b" data-at="0.419" style="left:98.4%;top:48.8%;--w:0.19s"></b><b class="b" data-at="0.448" style="left:10.4%;top:45.6%;--w:0.2s"></b><b class="b" data-at="0.47" style="left:98.4%;top:43.2%;--w:0.21s"></b><b class="b" data-at="0.498" style="left:1.3%;top:40.2%;--w:0.22s"></b><b class="b" data-at="0.53" style="left:89.4%;top:36.8%;--w:0.24s"></b><b class="b" data-at="0.556" style="left:10.4%;top:34%;--w:0.25s"></b><b class="b" data-at="0.685" style="left:70.3%;top:20%;--w:0.31s"></b><b class="b" data-at="0.744" style="left:4.2%;top:9.9%;--w:0.33s"></b><b class="b" data-at="0.791" style="left:87.4%;top:10.3%;--w:0.36s"></b><b class="b" data-at="0.878" style="left:28.2%;top:9%;--w:0.4s"></b><b class="b" data-at="0.923" style="left:36.2%;top:7.4%;--w:0.42s"></b></div><div class="grp" style="animation-delay:-1.73s"><b class="b" data-at="0.292" style="left:10.4%;top:62.5%;--w:0.13s"></b><b class="b" data-at="0.308" style="left:98.4%;top:60.7%;--w:0.14s"></b><b class="b" data-at="0.341" style="left:10.4%;top:57.2%;--w:0.15s"></b><b class="b" data-at="0.365" style="left:98.4%;top:54.6%;--w:0.16s"></b><b class="b" data-at="0.387" style="left:1.3%;top:52.2%;--w:0.17s"></b><b class="b" data-at="0.418" style="left:89.4%;top:48.9%;--w:0.19s"></b><b class="b" data-at="0.443" style="left:1.3%;top:46.2%;--w:0.2s"></b><b class="b" data-at="0.448" style="left:89.4%;top:45.6%;--w:0.2s"></b><b class="b" data-at="0.489" style="left:10.4%;top:41.2%;--w:0.22s"></b><b class="b" data-at="0.498" style="left:98.4%;top:40.2%;--w:0.22s"></b><b class="b" data-at="0.536" style="left:1.3%;top:36.1%;--w:0.24s"></b><b class="b" data-at="0.556" style="left:89.4%;top:34%;--w:0.25s"></b><b class="b" data-at="0.715" style="left:80.3%;top:16.8%;--w:0.32s"></b><b class="b" data-at="0.746" style="left:95.3%;top:10%;--w:0.34s"></b><b class="b" data-at="0.832" style="left:20%;top:10%;--w:0.37s"></b><b class="b" data-at="0.886" style="left:70.4%;top:8.8%;--w:0.4s"></b><b class="b" data-at="0.96" style="left:57.2%;top:5.9%;--w:0.43s"></b></div><div class="wash"></div><div class="rays"></div><b class="star"></b><div class="veil"></div></div></div><script>(function () {
+var D = {"art":"./assets/home/","w":922,"h":1652,"overscan":1.04,"anchorY":0.42,"below":0.58,"focusY":{"portrait":0.4,"landscape":0.5},"steps":{"start":0.06,"lang":0.4,"gl":0.48,"pics":0.54,"home":1},"creep":{"share":0.7,"tau":3.2,"everyMs":120},"from":1.06,"to":-0.02,"holdMs":800,"fadeMs":400,"openMs":1250,"fadeAt":0.82,"stagger":0.07,"staggerMax":0.5};
 var root = document.getElementById("lb-boot"), pic = root.querySelector(".pic"), shade = root.querySelector(".shade");
-var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.i - b.dataset.i; });
 var q = new URLSearchParams(location.search), ua = navigator.userAgent, box = null;
+var lights = [].slice.call(root.querySelectorAll("[data-at]"));
+lights.forEach(function (l) { l.at = +l.dataset.at; });
+lights.sort(function (a, b) { return a.at - b.at; });
+var next = 0; // the first light that is not on yet (they come on in their order)
+var leaving = false; // done() was called: the scene is fading out and will be removed
 var mem = navigator.deviceMemory, cls = (/Telegram-Android\/[^(]*\([^)]*;\s*(LOW|AVERAGE|HIGH)\)/i.exec(ua) || [])[1];
 cls = cls && cls.toUpperCase();
 var want = q.get("q"), weak = cls === "LOW" || cls === "AVERAGE" || mem <= 4;
 var sharp = want ? want === "high" || want === "ultra" : !weak && (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH" || !/Android/.test(ua));
-if (sharp) root.dataset.sharp = "1"; // the act (act.js) takes the same size
-var left = 2; // the curtain and the portal show together
+var left = 3; // the curtain's two halves and the portal show together
 [].forEach.call(root.querySelectorAll(".full"), function (im) {
-im.onload = function () { if (--left) return; root.classList.add("art"); root.dispatchEvent(new Event("art")); };
+im.onload = function () { if (--left) return; root.classList.add("art"); };
 im.setAttribute("fetchpriority", "high");
 im.src = D.art + im.dataset.p + (sharp ? "@2x" : "") + ".webp";
 });
@@ -86,16 +112,20 @@ function lay() {
 var w = innerWidth, h = innerHeight, s = Math.max(w / D.w, h / D.h) * D.overscan, top = D.h * s * D.anchorY, bot = D.h * s * D.below;
 var cy = h * (w > h ? D.focusY.landscape : D.focusY.portrait), y = Math.max(h - bot, Math.min(top, cy));
 box = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s };
-pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px";
+pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
 }
 lay();
 addEventListener("resize", lay);
 var p = -1, from = D.steps.start, to = D.steps.lang, since = Date.now(), share = 0, order = ["start", "lang", "gl", "pics", "home"];
-function light(v) {
-if (v <= p) return;
-p = v;
-shade.style.transform = "translateY(" + -(1 - (D.from + (D.to - D.from) * p)) * 50 + "%)"; // not-look: 50 % of the shade = one picture (the shade is 200 % tall: design/boot-css.ts)
-for (var i = 0; i < bulbs.length; i++) if (D.bulbs[i] <= p) bulbs[i].classList.add("on");
+function light(x) {
+if (x <= p) return;
+p = x;
+root.style.setProperty("--p", p.toFixed(3));
+if (shade) shade.style.transform = "translateY(" + -(1 - (D.from + (D.to - D.from) * p)) * 50 + "%)"; // not-look: 50 % of the shade = one picture (the shade is 200 % tall: design/boot-css.ts)
+for (var k = 0; next < lights.length && lights[next].at <= p; next++, k++) {
+lights[next].style.setProperty("--d", Math.min(k * D.stagger, D.staggerMax).toFixed(2) + "s");
+lights[next].classList.add("on");
+}
 }
 function creep() {
 var t = (Date.now() - since) / 1000;
@@ -115,119 +145,25 @@ if (name === "home") { ended = Date.now(); clearInterval(timer); root.classList.
 done: function (at) {
 clearInterval(timer);
 if (!root.parentNode) return;
+leaving = true;
+root.style.pointerEvents = "none";
 removeEventListener("resize", lay);
 if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
 setTimeout(function () {
+root.classList.add("open");
+setTimeout(function () {
 root.classList.add("out");
 setTimeout(function () { root.remove(); }, D.fadeMs);
+}, D.openMs * D.fadeAt);
 }, at ? Math.max(0, D.holdMs - (Date.now() - ended)) : 0);
 },
-hide: function () { root.classList.add("hid"); },
-show: function () { root.classList.remove("hid"); }
+lost: function () {
+if (leaving || !root.parentNode) return null;
+root.classList.add("lost");
+return root;
+},
+found: function () { root.classList.remove("lost"); }
 };
-})();
-(function () {
-var A = {"art":"./assets/boot/","fps":24,"beat":1.9,"still":0.4,"star":34,"y":45,"places":[[26,98],[74,94],[50,88]],"hops":[40,54,34],"lean":9,"crouch":0.28,"at":{"glint":0.1,"lean":0.14,"crouch":0.3,"jump":0.38,"land":0.62},"glintU":0.2,"lamps":[8,92],"lampY":-6,"late":[0.2,0.34],"glass":[1.77,13],"lampTurn":28,"beamLen":60,"beamReach":5,"sparks":10,"bursts":7,"burstS":0.55,"low":{"ratio":1.2,"flat":0.52,"y":18.5,"size":0.85},"body":{"leanIn":0.1,"leanOut":0.03,"widen":0.7,"turnK":0.5,"stretch":[0.25,0.12],"squash":[0.3,0.2],"damp":9,"freq":22,"sink":13},"near":15,"floorDy":12,"shadow":{"shrink":0.35,"alpha":0.55,"fade":0.25},"trail":{"step":0.03,"shrink":0.06,"jitter":2,"drop":0.3},"burst":{"arc":156,"from":-168,"size":[1.7,0.2],"reach":[28,36],"dy":11,"fall":60},"glintPath":{"x":[0.15,0.7],"y":[0.17,0.55],"turn":90,"size":[0.7,1.5]},"glow":[0.1,0.5],"light":{"beam":{"alpha":0.55,"len":1.3},"pool":{"stops":[[0,"gold6",1],[0.55,"gold7",0.4],[1,"gold7",0]],"lit":0.55,"dark":0.2,"w":0.32,"h":0.068,"size":128}}}, DEG = 180 / Math.PI, BODY = A.body;
-var root = document.getElementById("lb-boot"), act = root.querySelector(".act"), imgs = [].slice.call(act.querySelectorAll("img"));
-var calm = matchMedia("(prefers-reduced-motion:reduce)").matches, unit = 1, low = false, size = 1, t0 = 0, runs = [];
-function all(s) { return [].slice.call(act.querySelectorAll(s)); }
-function ease(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
-function down(y) { return low ? y * A.low.flat + A.low.y : y + A.y; }
-function star(t) {
-var n = Math.floor(t / A.beat), u = t / A.beat - n, m = ((n % 3) + 3) % 3, a = A.places[m], b = A.places[(m + 1) % 3], k = A.at;
-var lean = a[0] < 50 ? -A.lean : A.lean, s = { x: a[0], y: a[1], floor: a[1], turn: 0, sx: 1, sy: 1, air: 0, u: u, landed: 9 }, w, p; // not-look: 50 = the act's middle (hundredths of its width); landed 9 s = long ago (no landing sparks)
-if (u < k.crouch) s.turn = lean * ease((u - k.lean) / BODY.leanIn) * (1 - ease((u - k.crouch) / BODY.leanOut + 1));
-else if (u < k.jump) {
-w = ease((u - k.crouch) / (k.jump - k.crouch));
-s.sy = 1 - A.crouch * w; s.sx = 1 + A.crouch * BODY.widen * w; s.turn = -lean * BODY.turnK * w;
-} else if (u < k.land) {
-p = (u - k.jump) / (k.land - k.jump);
-s.x += (b[0] - s.x) * p; s.floor += (b[1] - s.floor) * p;
-s.y = s.floor - 4 * A.hops[m] * p * (1 - p);
-s.turn = -lean * BODY.turnK * (1 - p) + (b[0] > a[0] ? 360 : -360) * p;
-s.air = Math.sin(Math.PI * p); s.sy = 1 + BODY.stretch[0] * s.air; s.sx = 1 - BODY.stretch[1] * s.air;
-} else {
-p = (u - k.land) / (1 - k.land); w = Math.exp(-p * BODY.damp) * Math.cos(p * BODY.freq);
-s.x = b[0]; s.y = s.floor = b[1]; s.sy = 1 - BODY.squash[0] * w; s.sx = 1 + BODY.squash[1] * w; s.landed = (u - k.land) * A.beat;
-}
-return s;
-}
-var beams = all(".bm"), pools = all(".pl"), lamps = all(".lp"), sparks = all(".sp"), glint = all(".gt"), glow = all(".gw");
-var parts = beams.concat(pools, lamps, all(".sh"), sparks, all(".sg"), glint, glow);
-function scene(t) {
-var s = star(t), b = [], p = [], l = [], sp = [], lit = 0, i, k;
-for (i = 0; i < 2; i++) {
-var d = star(t - A.late[i]), tx = d.x, ty = down(d.y), lx = A.lamps[i], ly = down(A.lampY), side = i ? -1 : 1, r = 0, X, Y, dx, dy, ph, c, z;
-for (k = 0; k < 3; k++) {
-c = Math.cos(r / DEG); z = Math.sin(r / DEG);
-X = lx + (A.glass[0] * side * c - A.glass[1] * z) * size; Y = ly + (A.glass[0] * side * z + A.glass[1] * c) * size;
-dx = tx - X; dy = ty - Y; ph = -Math.atan2(dx, dy) * DEG; r = ph + A.lampTurn * side;
-}
-var near = Math.max(0, 1 - Math.hypot(d.x - s.x, d.y - s.y) / A.near);
-lit += near / 2;
-k = (Math.hypot(dx, dy) * A.light.beam.len + A.beamReach) / A.beamLen;
-b.push([X, Y, ph, k, k, A.light.beam.alpha]);
-p.push([d.x, down(d.floor + A.floorDy), 0, size, size, A.light.pool.dark + (A.light.pool.lit - A.light.pool.dark) * near]);
-l.push([lx, ly, r, side * size, size, 1]);
-}
-var T = A.trail, U = A.burst, G = A.glintPath, H = A.shadow;
-for (i = 0; i < A.sparks; i++) {
-var q = star(t - T.step * (i + 1));
-k = (1 - T.shrink * i) * size;
-sp.push([q.x + ((i % 3) - 1) * T.jitter, down(q.y + i * T.drop), 0, k, k, q.air * (1 - i / A.sparks)]);
-}
-for (i = 0; i < A.bursts; i++) {
-var tl = s.landed, o = Math.max(0, 1 - tl / A.burstS), an = ((i / (A.bursts - 1)) * U.arc + U.from) / DEG;
-k = (U.size[0] * o + U.size[1]) * size;
-sp.push([s.x + Math.cos(an) * U.reach[0] * Math.min(tl, 1), down(s.floor + U.dy + Math.sin(an) * U.reach[1] * Math.min(tl, 1) + U.fall * Math.min(tl * tl, 1)), 0, k, k, o]);
-}
-var w = (s.u - A.at.glint) / A.glintU, on = w > 0 && w < 1 ? Math.sin(w * Math.PI) : 0, g = G.size[0] + G.size[1] * on, sh = (1 - s.air * H.shrink) * size;
-w = w < 0 ? 0 : w > 1 ? 1 : w;
-return b.concat(p, l, [[s.x, down(s.floor + A.floorDy), 0, sh, sh, H.alpha - s.air * H.fade]], sp,
-[[s.x, down(s.y + (1 - s.sy) * BODY.sink * (1 - s.air)), s.turn, s.sx * size, s.sy * size, 1]],
-[[A.star * (G.x[0] + G.x[1] * w), A.star * (G.y[0] + G.y[1] * w), w * G.turn, g, g, on]],
-[[A.star / 2, A.star / 2, 0, 1, 1, A.glow[0] + A.glow[1] * lit]]);
-}
-function css(p) {
-return "translate(" + (p[0] * unit).toFixed(1) + "px," + (p[1] * unit).toFixed(1) + "px) rotate(" + p[2].toFixed(1) + "deg) scale(" + p[3].toFixed(3) + "," + p[4].toFixed(3) + ")";
-}
-function play() {
-if (!root.parentNode) return removeEventListener("resize", play);
-runs.forEach(function (r) { r.cancel(); });
-runs = [];
-low = innerWidth > innerHeight * A.low.ratio; size = low ? A.low.size : 1; unit = act.offsetWidth / 100;
-if (calm) return scene(A.still).forEach(function (p, i) { parts[i].style.transform = css(p); parts[i].style.opacity = p[5]; }); // not-look: p[5] is a pose's opacity (its index)
-var span = A.beat * 3, n = Math.round(span * A.fps), frames = parts.map(function () { return []; }), turn = [], i, j;
-for (i = 0; i <= n; i++) {
-var now = scene((i / n) * span);
-for (j = 0; j < parts.length; j++) {
-var p = now[j], f = frames[j];
-if (i) p[2] -= Math.round((p[2] - turn[j]) / 360) * 360;
-turn[j] = p[2];
-p.at = i / n;
-if (f.length > 1 && !p[5] && !f[f.length - 1][5] && !f[f.length - 2][5]) f.pop(); // not-look: [5] is a pose's opacity (its index)
-f.push(p);
-}
-}
-parts.forEach(function (el, k) {
-var run = el.animate(frames[k].map(function (p) { return { offset: p.at, transform: css(p), opacity: p[5].toFixed(3) }; }), { duration: span * 1000, iterations: Infinity }); // not-look: p[5] is a pose's opacity (its index)
-run.currentTime = Date.now() - t0;
-runs.push(run);
-});
-}
-root.addEventListener("art", function () {
-var left = imgs.length;
-imgs.forEach(function (im) {
-im.onload = function () {
-if (--left || !root.parentNode || root.classList.contains("fin")) return;
-t0 = Date.now();
-play();
-addEventListener("resize", play);
-root.classList.add("acting");
-};
-im.src = A.art + im.dataset.a + (root.dataset.sharp ? "@2x" : "") + ".webp";
-});
-});
 })();</script>
     <!-- after the loading screen: the phone draws it while this script is still on its way -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>

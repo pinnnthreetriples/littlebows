@@ -5,7 +5,7 @@
 // old (the game is opened from the bot again), or the start failed.
 import { shellLook } from "../../design/parts/shell";
 import { ready as tgReady } from "../../core/telegram";
-import { ApiError, failKind as downKind, type FailKind } from "../../services/api";
+import { ApiError, dev, failKind as downKind, type FailKind } from "../../services/api";
 import { reloadNow, reloadOnce } from "../../services/reload";
 import { type Key } from "../../services/i18n";
 import { button, ui } from "./sheet";
@@ -33,7 +33,7 @@ const CODE = `margin:0;font:${DP.code.size}px/${DP.code.line} ui-monospace,monos
 
 // ---- the start's step: a failed start shows it under «Игра не загрузилась»; the loading screen (in the page itself:
 // src/boot/loader.js) turns it into light and shows no code (a newbie took it for a fault) ----
-interface Boot { step(name: string, part?: number): void; done(at?: { x: number; y: number; w: number }): void; hide(): void; show(): void }
+interface Boot { step(name: string, part?: number): void; done(at?: { x: number; y: number; w: number }): void; lost(): HTMLElement | null; found(): void }
 const bootScreen = (): Boot | undefined => (window as unknown as { lbBoot?: Boot }).lbBoot;
 let step = "tg";
 /** The step the start is in now (also a performance mark `lb-<step>`); `part`: how much of it is done (0..1). */
@@ -44,6 +44,11 @@ export function bootStep(name: string, part?: number): void {
   }
   bootScreen()?.step(name, part);
 }
+/** Demo only: `?slow=<s>` holds the start for that long at each step, to watch the loading screen (the bot's page has no demo). */
+export const bootNap = (): Promise<void> => {
+  const s = Number(dev("slow"));
+  return s > 0 ? new Promise((done) => setTimeout(done, s * 1000)) : Promise.resolve();
+};
 /** The code of a failure: the step, the error's kind and the start of its message (no addresses' query or hash). */
 function failCode(e: unknown): string {
   const what = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
@@ -60,10 +65,11 @@ export const setEditorDoor = (d: typeof door): void => void (door = d);
 
 function build(): Screen {
   if (screen) return screen;
-  bootScreen()?.hide();
+  // the loading scene stays behind the screen, its lights out (no connection is a dark theatre, not a hole in the page)
+  const scene = bootScreen()?.lost() ?? null;
   installDomStyles();
   const root = el("section", "dm-screen dm-down");
-  root.style.cssText = LOOK;
+  root.style.cssText = scene ? `${LOOK};background:none` : LOOK;
   const h = el("h1", "", tk("net.down"));
   h.style.cssText = TITLE;
   const p = el("p");
@@ -74,11 +80,13 @@ function build(): Screen {
   const ed = button(tk("down.editor"), "violet");
   ed.style.display = "none";
   ed.addEventListener("click", async () => {
-    root.style.display = "none"; // the editor is drawn on the canvas under this screen; after it the page starts over
+    // the editor is drawn on the canvas under this screen and under the loading scene it sits in (z-index above the
+    // canvas): both step aside; after the editor the page starts over
+    (scene ?? root).style.display = "none";
     await door?.open();
   });
   root.append(h, p, b, ed, c);
-  ui().appendChild(root);
+  (scene ?? ui()).appendChild(root);
   const s: Screen = { root, h, p, c, b, ed, onRetry: () => {} };
   b.addEventListener("click", () => s.onRetry());
   screen = s;
@@ -151,7 +159,7 @@ export async function untilUp<T>(job: () => Promise<T>): Promise<T> {
           auto(false);
           s.root.remove();
           screen = null;
-          bootScreen()?.show(); // the rest of the start still goes on
+          bootScreen()?.found(); // the lights come back: the rest of the start still goes on
           resolve(v);
         } catch (e) {
           say(e);

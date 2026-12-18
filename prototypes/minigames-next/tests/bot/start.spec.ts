@@ -49,7 +49,8 @@ test("/api/state unreachable: «no connection» screen, then it recovers by itse
   await openGame(page);
   await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
   await expect(downShown(page)).toContainText(NET_CHECK);
-  await expect(page.locator("#lb-boot"), "the loading screen makes room for it").toBeHidden();
+  await expect(page.locator("#lb-boot.lost"), "the loading scene stays behind it, its lights out").toBeVisible();
+  await expect(page.locator("#lb-boot .dm-down"), "the screen stands on the scene").toBeVisible();
   down = false;
   // the screen retries every 5 s by itself
   await expect.poll(() => isReady(page), { timeout: 15_000 }).toBe(true);
@@ -136,17 +137,17 @@ test("a slow start (the pictures take long): the loading screen at once, its bul
   const boot = page.locator("#lb-boot");
   await expect(boot).toBeVisible();
   expect((await boot.innerText()).trim(), "no words, no step's code").toBe("");
-  const lit = () => boot.locator(".b.on").count();
+  const lit = () => boot.locator("[data-at].on").count();
   const first = await lit();
   await expect.poll(lit, { timeout: 5_000 }).toBeGreaterThan(first);
-  expect(await lit(), "not all of them before the pictures are here").toBeLessThan(await boot.locator(".b").count());
+  expect(await lit(), "not all of them before the pictures are here").toBeLessThan(await boot.locator("[data-at]").count());
   expect(await isReady(page)).toBe(false);
-  // the looped act: its pictures are here and the browser itself plays it (the star does not wait for the game's script)
-  await expect(page.locator("#lb-boot.acting .act")).toBeVisible({ timeout: 5_000 });
-  const star = () => page.locator("#lb-boot .act .sg").evaluate((el) => ({ place: getComputedStyle(el).transform, runs: el.getAnimations().map((x) => x.playState) }));
-  const before = await star();
-  expect(before.runs).toEqual(["running"]);
-  await expect.poll(async () => (await star()).place, { timeout: 3_000 }).not.toBe(before.place);
+  // the light is the loading itself: the share of the way is on the screen, and it never reads «done» before the game is up
+  const way = () => boot.evaluate((el) => +el.style.getPropertyValue("--p"));
+  expect(await way(), "not all the way before the pictures are here").toBeLessThan(1);
+  expect(await boot.evaluate((el) => el.classList.contains("fin"))).toBe(false);
+  // the shimmer is the browser's own (it goes on while the game's script is busy): the garland twinkles on the compositor
+  expect(await boot.locator(".grp").first().evaluate((el) => el.getAnimations().map((x) => x.playState))).toEqual(["running"]);
   await home(page);
   await expect(boot).toHaveCount(0);
   await expect(page.locator(".dm-down")).toHaveCount(0);
