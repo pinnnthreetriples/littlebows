@@ -146,6 +146,7 @@ done: function (at) {
 clearInterval(timer);
 if (!root.parentNode) return;
 leaving = true;
+root.style.pointerEvents = "none";
 removeEventListener("resize", lay);
 if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
 setTimeout(function () {

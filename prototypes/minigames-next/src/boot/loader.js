@@ -68,6 +68,8 @@
       clearInterval(timer);
       if (!root.parentNode) return;
       leaving = true;
+      // the game is ready under it: taps go through to the home while the flare plays and the curtains part
+      root.style.pointerEvents = "none";
       removeEventListener("resize", lay);
       if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
       // the flare is seen first, then the curtains part onto the home, and the rest of the screen fades while they gather
