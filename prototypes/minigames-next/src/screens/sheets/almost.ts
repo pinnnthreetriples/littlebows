@@ -1,7 +1,7 @@
 // «ПОЧТИ ХВАТАЕТ» (old funnel/almost.html + sheets.js almost()): opened when no try is left and the stars do not cover a
 // spin. «у тебя ★ N — осталось чуть-чуть» and «ДОПЛАТИТЬ» only when the stars cover at least `near` of the cheapest
-// offer; with fewer (0 too) an honest «НУЖНЫ ЗВЁЗДЫ», «у тебя ★ N — не хватает M ★», when the free try comes and «НУЖНО»
-// (owner 2026-12-15: «0 ★ — осталось чуть-чуть» read as a lie). Then one row per offer (a video, the pack of five, one
+// offer; with fewer (0 too) an honest «НЕ ХВАТАЕТ ЗВЁЗД», one line «Нужно M ★ — у тебя N ★» and the free try's live clock
+// (owner 2026-12-15: «0 ★ — осталось чуть-чуть» read as a lie; 2026-12-18: no lone «Нужно», the timer ticks; almostLead.ts). Then one row per offer (a video, the pack of five, one
 // try), all of one layout: its picture, its name and price, a bar of how much of the price the player has, and one plate
 // of what is left to pay. The pack wears «ВЫГОДНО» only when a try in it costs less than a single one. A row the player
 // can pay for shows a check.

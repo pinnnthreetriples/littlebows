@@ -75,10 +75,11 @@ test("door: a newbie's door stands locked on the home; a tap says how to get a k
 });
 
 // «almost» only when the stars cover 80 % of the cheapest offer (design/parts/sheets.ts `near`): 15 of 25 is still «not enough»
-for (const [name, stars, title, line, head, far] of [
-  ["0 stars", 0, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^—\sНЕ\sХВАТАЕТ\s25\s★$/, /^НУЖНО$/, true],
-  ["15 of 25 stars", 15, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^—\sНЕ\sХВАТАЕТ\s10\s★$/, /^НУЖНО$/, true],
-  ["22 of 25 stars", 22, /^ПОЧТИ ХВАТАЕТ$/, /^—\sЕЩЁ\sНЕ\sХВАТАЕТ$/, /^НЕ\sХВАТАЕТ$/, false],
+// the sheet's one main line says the price and the wallet (owner 2026-12-18: no lone «Нужно» under the plates)
+for (const [name, stars, title, line, far] of [
+  ["0 stars", 0, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^Нужно\s25\s★\s—\sу\sтебя\s0\s★$/, true],
+  ["15 of 25 stars", 15, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^Нужно\s25\s★\s—\sу\sтебя\s15\s★$/, true],
+  ["22 of 25 stars", 22, /^ПОЧТИ ХВАТАЕТ$/, /^Почти\sесть:\s22\s★\sиз\s25\s★$/, false],
 ] as const)
   test(`«not enough» with ${name}: an honest title and line, «ВЫГОДНО» only for a cheaper try`, async ({ page }) => {
     await installTelegram(page);
@@ -92,13 +93,17 @@ for (const [name, stars, title, line, head, far] of [
     await settle(page);
     await shot(page, far ? `almost-far-${stars}` : "almost-near");
     const all = await words(page);
-    expect(all.some((t) => line.test(t)), `the line ${line}`).toBe(true);
-    expect(all.some((t) => head.test(t)), `the head ${head}`).toBe(true);
+    expect(all.some((t) => line.test(t)), `the line ${line} among ${all.join(" | ")}`).toBe(true);
+    expect(all.filter((t) => /^нужно$/i.test(t)), "no lone «Нужно»").toEqual([]);
     // 5 tries for 125 ★ at 25 ★ a try: nothing cheaper, no «ВЫГОДНО»
     expect(all.filter((t) => /ВЫГОДНО/.test(t))).toEqual([]);
-    // far from enough: the free try's time from the state (39954 s: 11:05:54, less the time since); almost: no such line
-    expect(all.some((t) => /^Бесплатная\sпопытка\s—\sчерез\s11:0\d:\d\d$/.test(t)), "the free try's time").toBe(far);
-    expect(all.some((t) => /ЕЩЁ\s+НЕ\s+ХВАТАЕТ/.test(t)), "«ещё не хватает» only when it is almost enough").toBe(!far);
+    // far from enough: the free try's time from the state (39954 s: 11:05:54, less the time since), its digits in cells;
+    // almost: no such line
+    expect(all.some((t) => /^БЕСПЛАТНАЯ\sПОПЫТКА\sЧЕРЕЗ$/.test(t)), "the free try's caption").toBe(far);
+    const digits = (await texts(page)).filter((t) => !t.off && /^[\d:]$/.test(t.text));
+    const colon = digits.find((t) => t.text === ":");
+    const time = colon ? digits.filter((t) => Math.abs(t.y - colon.y) < 6).sort((a, b) => a.x - b.x).map((t) => t.text).join("") : "";
+    expect(/^11:0\d:\d\d$/.test(time), `the free try's time: ${time}`).toBe(far);
   });
 
 test("«ВЫГОДНО» on the pack of five when a try in it costs less than one alone", async ({ page }) => {
