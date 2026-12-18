@@ -36,7 +36,7 @@
   function light(x) {
     if (x <= p) return;
     p = Math.min(x, 1);
-    root.style.setProperty("--d", (1 - p).toFixed(3));
+    root.style.setProperty("--d", (1 - Math.pow(p, D.curve)).toFixed(3));
   }
   function creep() {
     var t = (Date.now() - since) / 1000;

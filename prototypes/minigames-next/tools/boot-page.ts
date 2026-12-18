@@ -12,7 +12,7 @@ export function bootPage(): Plugin {
     const St = backdropLook.stage;
     const data = {
       art: "./assets/home/", w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
-      steps: B.steps, creep: B.creep, holdMs: B.end.holdMs, fadeMs: B.end.fadeS * 1000,
+      steps: B.steps, creep: B.creep, curve: B.dark.curve, holdMs: B.end.holdMs, fadeMs: B.end.fadeS * 1000,
     };
     // the comments and the indents stay here: the page carries only the code
     const code = (file: string): string => readFileSync(new URL(`../src/boot/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n")

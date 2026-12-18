@@ -11,13 +11,16 @@ export const bootLook = {
    *  says it exactly */
   focusY: { portrait: 0.4, landscape: 0.5 },
   /** the light's way, as shares of the loading: where each step of the start stands (0 is the full dark, 1 the full light) */
-  steps: { start: 0.02, lang: 0.4, gl: 0.48, pics: 0.54, home: 1 },
+  /*  (the language and the engine come in the first second: they give only a little light, so the start stays dark; most of
+   *  the way is the pictures) */
+  steps: { start: 0, lang: 0.08, gl: 0.16, pics: 0.26, home: 1 },
   /** between two steps it goes on toward the next, with the pictures that have come or by itself with this time constant (s): this
    *  share of the way at most, so the last of the light waits for the game */
-  creep: { share: 0.7, tau: 3.2, everyMs: 120 },
+  creep: { share: 0.9, tau: 4.5, everyMs: 120 },
   /** the dark: its colour, and how long the light takes to catch up with the loading's way (s): the light only ever grows,
    *  evenly, with no steps */
-  dark: { color: "night5", moveS: 0.6 },
+  /*  curve: the light seen is the way to this power (the eye takes a dim light for more than it is: a straight line looks lit at once) */
+  dark: { color: "night5", moveS: 1, curve: 2 },
   /** the bulbs of the portal (the home draws them too): size (share of the picture's width), how many groups twinkle apart,
    *  the dip of the twinkle (alpha), its period (s) */
   bulb: { w: 0.105, groups: 3, twinkle: 0.62, twinkleS: 2.6 },
