@@ -241,7 +241,7 @@ export const homeLook = {
     /** the page's drag and wheel: px before a touch is a drag, how fast the glide fades, where it stops (px/s), the velocity sample window (s) */
     scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
     /** the section: gap above the first card, between cards, below the last, the card's height and frame, the widest column */
-    layout: { top: 12, gap: 12, bottom: 26, cardH: 134, border: 16, maxW: 398 },
+    layout: { top: 12, gap: 12, bottom: 26, cardH: 108, border: 16, maxW: 398 },
     /** the totals the old home used: the super prize, full access */
     totals: { super: 200, full: 900 },
     /** the header row and the bar row */
@@ -250,14 +250,14 @@ export const homeLook = {
      *  the fill (the fill covers the ones passed), whole pixels; the fill never shorter than `minFill`, so a piece of it shows
      *  before the marker; the marker on the fill's round head (its middle `fill/2` in from the end; owner 2026-12-17: no light
      *  under it, it looked like a stain; nor a dimmed goal at the right end); the running stripes
-     *  cut by the fill's own picture (a mask drawn by code came out in steps) */
+     *  cut by the fill's own picture (a mask drawn by code came out in steps); `left`: what is saved, `pad` in from the bar's
+     *  right end, and the free track before it; its pieces' gap, its star's size and drop, the free track between the full fill and it */
     bar: {
-      h: 30, border: 15, fill: 22, fillInset: 4, fillExtra: 8, minFill: 44,
+      h: 30, border: 15, fill: 22, fillInset: 4, minFill: 44,
+      left: { pad: 16, gap: 4, star: 16, starDy: 0, fillGap: 8 },
       tick: { w: 2, h: 10, alpha: 0.5, color: "gold3", inset: 21, counts: { super: 9, full: 8 } },
       mark: { w: 26, period: 1.6, deg: 8, lo: 0.94, hi: 1.12 },
     },
-    /** the row of captions under the bar: its height */
-    foot: { h: 18 },
     /** the super prize's icon (heap, coin, star, crown, glint) */
     sup: {
       heap: { x: 1, w: 44, period: 2.2, sx: 1.05, sy: 0.95 },

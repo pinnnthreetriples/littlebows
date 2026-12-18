@@ -1,6 +1,5 @@
 import type { Messages } from "./ru";
 const it: Messages = {
-  "home.starsDone": "stelle raccolte",
   "home.wheel": "RUOTA DELLA FORTUNA",
   "home.free": "GRATIS",
   "home.triesBadge": "×{n}",
@@ -20,8 +19,6 @@ const it: Messages = {
   "home.superPrize": "SUPERPREMIO",
   "home.superPrize.short": "PREMIO",
   "home.fullAccess": "ACCESSO TOTALE",
-  "home.savedOnly": "accumulati {n}\u00A0★",
-  "home.left": "restano {n}\u00A0★",
   "wheel.spin": "GIRA",
   "wheel.luck": "BUONA FORTUNA!",
   "wheel.tapHint": "TOCCA\u00A0— ACCELERA!",
