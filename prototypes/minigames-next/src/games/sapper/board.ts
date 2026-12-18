@@ -8,7 +8,7 @@ import { confetti, Emitter } from "../../fx/particles";
 import { tex } from "../../core/assets";
 import { samePrize, type Prize } from "../../design/catalog";
 import { ease } from "../../design/tokens";
-import { sapperLook } from "../../design/parts/sapper";
+import { sapperLook, type FrameLook } from "../../design/parts/sapper";
 import { Bomb, type Room } from "./bomb";
 import { stars, type Field } from "./field";
 import { Hat, Pose } from "./hat";
@@ -30,7 +30,7 @@ export class Board {
   readonly field = new Body({ label: "field" });
   readonly top = new Container({ label: "fieldTop" });
   readonly hats: Hat[] = [];
-  private frame = new Frame();
+  private frame: Frame;
   private lights = new Emitter(true);
   private mist = new Emitter();
   private paper = new Emitter();
@@ -51,7 +51,8 @@ export class Board {
   private rest: gsap.core.Tween | null = null;
   private lately: number[] = [];
 
-  constructor(private host: BoardHost, onHat: (h: Hat) => void) {
+  constructor(private host: BoardHost, onHat: (h: Hat) => void, look?: FrameLook) {
+    this.frame = new Frame(look);
     this.f = { lights: this.lights, mist: this.mist, still: host.still, shown: host.shown, timeline: () => this.timeline() };
     for (let i = 0; i < L.grid.n; i++) {
       const h = new Hat(i, this.f);

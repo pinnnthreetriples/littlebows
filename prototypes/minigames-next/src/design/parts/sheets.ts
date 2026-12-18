@@ -104,33 +104,25 @@ export const sheetsLook = {
   almost: {
     /** «почти хватает» only when the stars cover this share of the cheapest offer (owner 2026-12-15) */
     near: 0.8,
-    have: { h: 34, gap: 5, star: 22 },
-    /** «ДОПЛАТИТЬ» once, over the column of what is left to pay (owner 2026-12-15: it stood in every row) */
-    head: { h: 12, gap: 5 },
-    rows: { gap: 10 },
-    /** the video offer's price: the old demo's (the server states none) */
-    demoVideo: 60,
+    /** the sheet (screens/sheets/almostLead.ts, owner 2026-12-18 «Одно предложение», then «более минималистично»,
+     *  then «У тебя» and «выгодно» went): room over the hero; the hero block, the rays (soft), the fan, their spin; the name line, the
+     *  price line (the struck price's gap and dim); the buttons (width, height (one for both, one word size), the gap
+     *  between them and from the word to the price) */
+    hero: {
+      top: 0,
+      h: 104, rays: 200, raysAlpha: 0.45, spin: time.turn2, fan: 92,
+      name: 26, price: { h: 30, gap: 12, dim: 0.55 }, buyTop: 12,
+      buy: { w: 232, h: 46, gap: 8, wordGap: 8, press: 0.97 },
+      freeTop: 10,
+      free: {
+        caption: 16, gap: 4, line: 22,
+        cap: { h: 36, pad: 5, gap: 6, watchDy: 1, watch: { size: 28, btn: 11.2, btnY: -15.9, hand: 3.7, handY: 1.9, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 } },
+      },
+      bottom: 4,
+    },
     /** the old sheet's own demo prices of one try and the pack of five (funnel/sheets.js DEMO; signed in, both are the
      *  server's: the try price and the 5-pack, as in old) */
     demoTry1: 20, demoTry5: 90,
-    /** one layout for every row (owner 2026-12-15): the picture inside the frame, the name and the price over the bar,
-     *  one plate of what is left to pay, all the plates one width. The best offer differs by its green glass, its glow
-     *  and the «ВЫГОДНО» tag on its corner, not by its size: nothing leaves the sheet's frame */
-    row: {
-      border: 12, pad: 24, content: 46, press: 0.98,
-      jelly: 6, jellyBorder: 24,
-      /** the picture; on a sheet narrower inside than `minW` the rows go without it and the name takes its room, so the
-       *  name is not squeezed under legible.px */
-      ic: { size: 46, left: 0, flow: 44, minW: 300 },
-      gap: 6,
-      midH: 39, r1: 20, gapV: 5,
-      /** x: the name in from the bar's end (clear of the green glass's round edge); gap: from the name to the price */
-      name: { x: 7, gap: 8 },
-      /** enough stars: a round plate with the check alone (owner 2026-12-15: the word «ХВАТАЕТ» left the name no room) */
-      pay: { minW: 68, h: 34, inset: 0, star: 17, check: 20, okW: 46 },
-      tag: { x: -2, y: -11, turn: 5, tilt: 2, period: time.loop6 },
-      glow: { inset: 8, alpha: 0.9, low: 0.35, period: time.loop2 },
-    },
   },
 
   // ---- personal discount ----
