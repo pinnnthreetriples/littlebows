@@ -17,16 +17,31 @@ def test_a_title_then_the_description_in_a_quote() -> None:
     assert html == "<h3>🎬 Видео</h3><blockquote>а<br><b>б</b><br><br>в</blockquote>"
 
 
-def test_a_sentence_is_not_a_title() -> None:
-    text = "Выбери раздел в меню внизу."
+def test_a_sentence_is_not_a_title_and_a_long_one_is_quoted() -> None:
+    text = "Есть вопрос или проблема? Напиши нашему менеджеру."
     assert rich_html(_body(text), text) == f"<blockquote>{text}</blockquote>"
 
 
-def test_the_bots_lines_are_blocks_around_the_owners_text() -> None:
-    parts = Parts(("Привет", []), ("💬 Поддержка", []), ("⭐ 5\n🔑 1\n\nещё", []))
-    text = "Привет\n\n💬 Поддержка\n\n⭐ 5\n🔑 1\n\nещё"
+def test_a_short_prompt_stays_plain_text() -> None:
+    for text in ("Выбери раздел в меню внизу.", "⭐ Сколько звёзд пополнить?"):
+        assert rich_html(_body(text), text) == f"<p>{text}</p>"
+
+
+def test_the_bots_lines_are_blocks_and_its_notes_are_quotes() -> None:
+    parts = Parts(
+        ("👋 Привет", []), ("💬 Поддержка", []), ("⭐ 5\n🔑 1\n\nОкно откроется позже", [])
+    )
+    text = "👋 Привет\n\n💬 Поддержка\n\n⭐ 5\n🔑 1\n\nОкно откроется позже"
     html = rich_html(parts, text)
-    assert html == "<p>Привет</p><h3>💬 Поддержка</h3><p>⭐ 5<br>🔑 1</p><hr/><p>ещё</p>"
+    assert html == (
+        "<p>👋 Привет</p><h3>💬 Поддержка</h3><p>⭐ 5<br>🔑 1</p>"
+        "<blockquote>Окно откроется позже</blockquote>"
+    )
+
+
+def test_a_line_with_a_colon_is_not_a_note() -> None:
+    parts = Parts(tail=("Счёт: ⭐ 160.", []))
+    assert rich_html(parts, "Счёт: ⭐ 160.") == "<p>Счёт: ⭐ 160.</p>"
 
 
 def test_the_owners_formatting_and_custom_emoji_are_kept() -> None:
