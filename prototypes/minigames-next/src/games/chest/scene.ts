@@ -30,6 +30,7 @@ import { killDeep, rnd, tk, type Env } from "./common";
 import { Deck } from "./deck";
 import { ChestRig } from "./rig";
 import { summary, type SummaryResult } from "./summary";
+import { peekVariant, piecesOf } from "./peek";
 
 /** the winrays picture with soft round edges (the light behind the chest) */
 function roundRays(): Texture {
@@ -86,6 +87,9 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const playId = play?.cards?.length ? play.play_id : undefined;
   const deck = new Deck(env, items, (id, kind) => saveDeckChoice(playId, id, kind), deckChoices(playId));
   const tier = N === 1 ? "clapper" : N < deckLook.motion.fan.max ? "fan" : "chest";
+  // the blurred preview (demo variants only for now): each video's piece, as it comes
+  deck.peek = peekVariant();
+  if (deck.peek) void piecesOf(items).then((ps) => ps.forEach((p, i) => deck.cards[i]?.setPiece(p)));
 
   // ---- layers ----
   const dark = new Graphics().rect(-L.cover, -L.cover, L.cover * 2, L.cover * 2).fill({ color: palette.ink6, alpha: L.darkAlpha });

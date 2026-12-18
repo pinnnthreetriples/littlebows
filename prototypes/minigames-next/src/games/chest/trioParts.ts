@@ -80,26 +80,39 @@ function keyLine(): Line {
 
 export interface Buttons { bar: Container; lamps: LampButton[]; sell: LampButton; all: LampButton }
 
+/** a lamp button with what it costs or gives in a pocket at the end of its glass, the word in the middle of what is left */
+function pocketButton(text: string, box: Box, violet: boolean, line: Line, fn: () => void): LampButton {
+  const F = uiLook.lampButton.frame;
+  const gw = box.w - 2 * F.glassX * F.h * box.h, pw = line.w + 2 * uiLook.tag.pad;
+  const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: gw - pw - PK.end - PK.gap - PK.start });
+  b.position.set(box.x, box.y);
+  const gy = b.glass.y, ph = Math.min(uiLook.tag.h, b.glass.height - PK.pad), px = gw / 2 - PK.end - pw / 2, pocket = new Container({ label: "pocket" });
+  // the rim lies on the box's edge, half of it outside: the plate is that much bigger
+  const bw = pw + PK.rimW, bh = ph + PK.rimW, bg = plate(bw, bh, { fill: PK.fill, alpha: PK.alpha, rim: PK.rim, rimW: PK.rimW });
+  bg.position.set(-bw / 2, -bh / 2);
+  pocket.addChild(bg);
+  pocket.position.set(px, gy);
+  line.node.position.set(px, gy);
+  b.addChild(pocket, line.node);
+  b.word.x = (PK.start - PK.gap - pw - PK.end) / 2;
+  return b;
+}
+
 /** the green main button and the violet other one (lamp buttons): what each costs or gives stands in a pocket at the end of its
  *  glass, the word in the middle of what is left */
 function lamp(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => void): LampButton[] {
-  const F = uiLook.lampButton.frame;
-  const make = (text: string, box: Box, violet: boolean, line: Line, fn: () => void) => {
-    const gw = box.w - 2 * F.glassX * F.h * box.h, pw = line.w + 2 * uiLook.tag.pad;
-    const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: gw - pw - PK.end - PK.gap - PK.start });
-    b.position.set(box.x, box.y);
-    const gy = b.glass.y, ph = Math.min(uiLook.tag.h, b.glass.height - PK.pad), px = gw / 2 - PK.end - pw / 2, pocket = new Container({ label: "pocket" });
-    // the rim lies on the box's edge, half of it outside: the plate is that much bigger
-    const bw = pw + PK.rimW, bh = ph + PK.rimW, bg = plate(bw, bh, { fill: PK.fill, alpha: PK.alpha, rim: PK.rim, rimW: PK.rimW });
-    bg.position.set(-bw / 2, -bh / 2);
-    pocket.addChild(bg);
-    pocket.position.set(px, gy);
-    line.node.position.set(px, gy);
-    b.addChild(pocket, line.node);
-    b.word.x = (PK.start - PK.gap - pw - PK.end) / 2;
-    return b;
-  };
-  return [make(tk("trio.sell"), lay.sell, true, keyLine(), onSell), make(tk("trio.all"), lay.all, false, priceLine(cost), onAll)];
+  return [pocketButton(tk("trio.sell"), lay.sell, true, keyLine(), onSell), pocketButton(tk("trio.all"), lay.all, false, priceLine(cost), onAll)];
+}
+
+/** the blurred preview's offer after one chest (variant «щёлка», games/chest/peek.ts): «ЗАБРАТЬ ОБА» for the price of
+ *  «ОТКРЫТЬ ВСЕ» (the three for the same stars as now: the free one is in it) above, «К КОЛЕСУ» below */
+export function offer(lay: TrioLayout, cost: number, onTake: () => void, onWheel: () => void): Buttons {
+  const bar = new Container({ label: "trioOffer" });
+  const take = pocketButton(tk("trio.takeBoth"), lay.all, false, priceLine(cost), onTake);
+  const wheel = new LampButton(tk("deck.toWheel"), lay.exits.lower.w, { violet: true, onTap: onWheel, h: lay.exits.lower.h });
+  wheel.position.set(lay.exits.lower.x, lay.exits.lower.y);
+  bar.addChild(wheel, take);
+  return { bar, lamps: [wheel, take], sell: wheel, all: take };
 }
 
 /** «ОТКРЫТЬ ВСЕ» (the main one, its price in it) and «ПРОДАТЬ» (what it gives, in it) */

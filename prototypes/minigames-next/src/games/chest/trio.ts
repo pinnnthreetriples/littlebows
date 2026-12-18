@@ -26,9 +26,12 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { killDeep, spray, tk, type Env } from "./common";
 import type { SummaryResult } from "./summary";
 import { trioLayout } from "./trioLayout";
-import { bigKey, buttons, chests as makeChests, exits as makeExits, stage, type Chest } from "./trioParts";
+import { bigKey, buttons, chests as makeChests, exits as makeExits, offer as makeOffer, stage, type Chest } from "./trioParts";
+import { peekVariant } from "./peek";
+import { holdPress, TrioPeek } from "./trioPeek";
+import { peekLook } from "../../design/parts/peek";
 
-const L = trioLook.layout, M = trioLook.motion, O = M.open, X = M.burst;
+const L = trioLook.layout, M = trioLook.motion, O = M.open, X = M.burst, PK = peekLook.trio;
 type Action = "one" | "all" | "sell";
 const TITLE: Record<string, string> = { one: "trio.doneOne", late: "trio.doneOne", all: "trio.doneAll", sell: "trio.doneKey" };
 const RESULT: Record<string, string> = { one: "trio.toChat", late: "trio.toChat", all: "trio.toChatAll", sell: "trio.sold" };
@@ -53,14 +56,20 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     const title = new Ribbon(tk("trio.title"), L.ribbon.tone, lay.rk);
     title.scale.set(lay.rk);
     title.position.set(cx - (L.ribbon.w * lay.rk) / 2, lay.ribbonY);
-    const hint = new Tip(tk("trio.hint"), W - 2 * L.side);
+    // the blurred preview's variant (demo only for now: trioPeek.ts)
+    const PV = peekVariant();
+    const hint = new Tip(tk(PV === 3 ? "trio.hintHold" : "trio.hint"), W - 2 * L.side);
     hint.position.set(cx, lay.hintY);
-    const row = makeChests(lay, (i) => void act("one", i), (c, fn, hit) => pressable(c, fn, { hit }));
+    let peek: TrioPeek | null = null;
+    const row = makeChests(lay, (i) => void act("one", i), (c, fn, hit) =>
+      PV === 3 ? holdPress(c, fn, hit, (on) => peek?.hold(row.findIndex((r) => r.slot === c), on)) : pressable(c, fn, { hit }));
+    if (PV) peek = new TrioPeek(PV, row, lay, hint, info);
     const btn = buttons(lay, info.price, () => void act("sell", null), () => void act("all", null));
     const lamps: LampButton[] = [...btn.lamps];
     // the middle chest stands in front of the side ones
     // the beams fall on the chests, behind the ribbon and the bubble: they never touch their words (owner 2026-12-17)
     root.addChild(scenery.back, rays, scenery.floor, row[0].slot, row[2].slot, row[1].slot, scenery.light, title, hint, btn.bar);
+    if (peek) root.addChild(peek.layer);
     hint.alpha = btn.bar.alpha = 0;
     const ticks: ((t: number) => void)[] = [];
 
@@ -71,6 +80,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       lamps.forEach((l) => l.update(t));
       title.update(t);
       ticks.forEach((f) => f(t));
+      peek?.update(t);
       fx.step(dt);
       rays.rotation += (dt / 1000 / L.rays.turn) * Math.PI * 2;
     });
@@ -91,6 +101,8 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       });
       tl.fromTo(hint, { alpha: 0, y: lay.hintY + M.hintRise }, { alpha: 1, y: lay.hintY, duration: time.long1, ease: ease.pop, immediateRender: false }, M.at.hint);
       tl.fromTo(btn.bar, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop, immediateRender: false }, M.at.buttons);
+      // variant 2: the pieces in windows on the closed chests, once they have come
+      if (PV === 2) void peek?.ready.then(() => run(() => peek?.fronts(gsap.timeline(), 0)));
     });
 
     // ---- the choice ----
@@ -197,24 +209,80 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       btn.bar.alpha = seen.bar;
       tl.to([btn.bar, hint], { alpha: 0, duration: time.medium3, ease: ease.in }, 0);
       retitle(tk(TITLE[r.outcome] ?? "trio.doneOne"), tl);
+      peek?.hideChests(tl, 0);
+      // the burst of a chest opened at `at` (its own piece plays over it from then)
+      const burst = (at: number) => at + O.tense + O.lock + PK.ownAt;
+      // variant 1: the two others crack open with their pieces and are offered (none has a piece: as before)
+      const crack = PV === 1 && r.outcome !== "all" && !sold && row.some((_, i) => i !== (r.chest ?? 0) && peek?.has(i));
       if (all) {
         // drawn together first: three open heaps side by side keep inside the grid
         const k = Math.min(O.allK, (W - 2 * L.side) / (lay.rowW * O.openW));
         row.forEach((c, i) => tl.to(c.slot, { x: cx + (lay.at[i].x - cx) * k, duration: time.medium3, ease: ease.out }, 0));
         [1, 0, 2].forEach((i, n) => open(i, n * O.each, tl, k));
+        [1, 0, 2].forEach((i, n) => peek?.ownShow(tl, i, burst(n * O.each), PK.own / 2));
       } else if (sold) {
         row.forEach((_, i) => dim(i, tl, M.sell.sink));
         keyPop(tl);
       } else {
         const chosen = r.chest ?? 0;
-        row.forEach((c, i) => (i === chosen ? open(i, 0, tl, Math.min(O.grow, fits(c, c.slot.x))) : dim(i, tl)));
+        row.forEach((c, i) => (i === chosen ? open(i, 0, tl, Math.min(O.grow, fits(c, c.slot.x))) : crack ? undefined : dim(i, tl)));
+        const gone = peek ? Math.max(burst(0), peek.ownShow(tl, chosen, burst(0)) - PK.crackLap) : 0;
+        if (crack) {
+          row.forEach((_, i) => i !== chosen && peek?.crack(tl, i, gone + [0, 1, 2].filter((j) => j !== chosen).indexOf(i) * PK.lag));
+          tl.add(() => run(() => offerRest(chosen)), gone + PK.fret + PK.offerAt);
+        }
       }
       const res = new Sticker({ text: tk(RESULT[r.outcome] ?? "trio.toChat"), role: "hot", fit: W - 2 * L.side });
       res.position.set(cx, lay.resultY);
       res.alpha = 0;
       root.addChild(res);
       tl.fromTo(res, { alpha: 0, y: lay.resultY + M.hintRise }, { alpha: 1, y: lay.resultY, duration: time.long1, ease: ease.pop, immediateRender: false }, all ? M.resultAllAt : M.resultAt);
-      tl.add(() => run(() => exits(sold)), all ? M.exitAllAt : M.exitAt);
+      result = res;
+      if (!crack) tl.add(() => run(() => exits(sold)), all ? M.exitAllAt : M.exitAt);
+    }
+
+    // ---- variant 1: the two others, after the free one, for the price of «ОТКРЫТЬ ВСЕ» ----
+    let result: Sticker | null = null, offered: ReturnType<typeof makeOffer> | null = null, rest: number[] = [];
+    function offerRest(chosen: number): void {
+      rest = [0, 1, 2].filter((i) => i !== chosen);
+      if (result) result.text = tk("trio.moreWait");
+      offered = makeOffer(lay, info.price, () => void takeRest(), () => finish(false));
+      root.addChild(offered.bar);
+      lamps.push(...offered.lamps);
+      gsap.fromTo(offered.bar, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop });
+    }
+    let taking = false;
+    async function takeRest(): Promise<void> {
+      if (taking || closed) return;
+      taking = true;
+      haptic("press");
+      try {
+        // the demo's purchase (the server would take «all» after «one» within the chests' time; not made yet)
+        const r = await chooseChests("all", null);
+        last = { ...r, outcome: "all" };
+        run(() => takeShow());
+      } catch (e) {
+        taking = false;
+        if (e instanceof ApiError && e.code === "no_stars") {
+          toast(tk("trio.needStars", { n: Math.max(1, info.price - getWallet().stars) }), "top");
+          await openTopup();
+          if (getWallet().stars >= info.price) void takeRest();
+          return;
+        }
+        toast(wording(e));
+      }
+    }
+    function takeShow(): void {
+      const tl = gsap.timeline();
+      if (offered) tl.to(offered.bar, { alpha: 0, duration: time.medium3, ease: ease.in }, 0);
+      peek?.hideChests(tl, 0, rest);
+      retitle(tk("trio.doneAll"), tl);
+      rest.forEach((i, n) => {
+        open(i, n * O.each, tl, Math.min(O.grow, fits(row[i], row[i].slot.x)));
+        peek?.ownShow(tl, i, n * O.each + O.tense + O.lock + PK.ownAt, PK.own / 2);
+      });
+      if (result) tl.add(() => void (result!.text = tk("trio.toChatAll")), M.resultAt);
+      tl.add(() => run(() => exits(false)), M.exitAllAt);
     }
 
     function keyPop(tl: gsap.core.Timeline): void {
