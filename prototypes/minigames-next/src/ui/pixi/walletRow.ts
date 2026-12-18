@@ -1,38 +1,127 @@
-// The wallet in a game's top right corner: the stars and the tries, two chips that grow with their numbers (ui/pixi/chip.ts) and
-// keep the row's right end where it is. The wheel's game and «Сапёр» show the same one.
-import { Container, type Sprite } from "pixi.js";
+// The wallet, one look everywhere (owner 2026-12-18: the home's, the wheel's game, «Сапёр» and the secret room's chips the
+// same): the stars chip (its star breathes) and the tries chip (the ticket floats, the plus that buys tries), each a
+// gold capsule that grows with its number (ui/pixi/chip.ts) with a sheen. WalletRow: the two in the top right corner,
+// keeping the row's right end where it is.
+import gsap from "gsap";
+import { Container, Rectangle, type Sprite } from "pixi.js";
+import type { ArtName } from "../../design/art";
 import { homeLook } from "../../design/parts/home";
 import { D2R } from "../../fx/curves";
-import { rowRight, ValueChip } from "./chip";
-import { pic } from "./kit";
+import { chipIcon, rowRight, ValueChip } from "./chip";
+import { Sheen } from "./frames";
+import { pic, pressable } from "./kit";
 
-const C = homeLook.walletCap, R = homeLook.walletRow;
+const H = homeLook, S = H.starsChip, T = H.triesChip, SH = H.sheens;
+/** the star and the plus: round, inside the glass, at their largest breath (chipIcon) */
+const starD = chipIcon(S.h, S.scaleBase + S.scaleAmp), plusD = chipIcon(S.h, T.plusBase + T.plusAmp);
 
-export class WalletRow extends Container {
-  readonly tries: ValueChip;
-  readonly stars: ValueChip;
-  private ticket: Sprite;
-  private star: Sprite;
-  constructor() {
-    super({ label: "walletRow" });
-    const chip = (art: "tk_body" | "rb_star", w: number): [ValueChip, Sprite] => {
-      const n = new ValueChip({ h: C.h, minW: C.w, numL: R.numL, role: "numS" }), ic = pic(art, w);
-      ic.position.set(R.icon.x, R.icon.y);
-      n.addChild(ic);
-      return [n, ic];
+/** A chip of the wallet: the capsule (`chip`), its sheen, pressable as a whole (its hit area follows its width). */
+abstract class WalletChip extends Container {
+  readonly sheen: Sheen;
+  /** called when the chip's width changes (the row places its chips again) */
+  onResize: (() => void) | null = null;
+  protected constructor(label: string, readonly chip: ValueChip, tap?: () => void) {
+    super({ label });
+    this.sheen = new Sheen(chip.w, S.h, SH.chipPeriod, SH.chipDelay, SH.chipAlpha);
+    chip.cap.addChild(this.sheen);
+    this.addChild(chip);
+    chip.onResize = () => {
+      this.hitArea = new Rectangle(0, 0, chip.w, S.h);
+      this.sheen.resize(chip.w, S.h);
+      this.onResize?.();
     };
-    [this.tries, this.ticket] = chip("tk_body", C.ticketIcon);
-    [this.stars, this.star] = chip("rb_star", C.starIcon);
-    // the two chips end where the stars chip of its design width ends: a longer number grows them to the left;
-    // stars, then tries: the order of the home's top row
-    const row = () => rowRight([this.stars, this.tries], R.gap, C.w);
-    this.tries.onResize = this.stars.onResize = row;
-    row();
-    this.addChild(this.tries, this.stars);
+    this.hitArea = new Rectangle(0, 0, chip.w, S.h);
+    if (tap) pressable(this, tap);
   }
-  /** the ticket swings, the star breathes (`t`: seconds) */
+  get w(): number {
+    return this.chip.w;
+  }
+  set text(v: string) {
+    this.chip.text = v;
+  }
+  /** the icons' life (`t`: seconds) */
+  abstract live(t: number): void;
+}
+
+/** The stars: the star in the capsule's left end, breathing. */
+export class StarsChip extends WalletChip {
+  private star: Sprite;
+  constructor(tap?: () => void) {
+    const star = pic("rb_star", starD);
+    super("starsChip", new ValueChip({ h: S.h, minW: S.w, role: "num", lead: star, leadW: starD }), tap);
+    this.star = star;
+  }
   live(t: number): void {
-    this.ticket.rotation = (Math.sin((t / C.period) * Math.PI * 2) * C.swingDeg - 0.5) * D2R;
-    this.star.scale.set((C.starIcon / this.star.texture.width) * (C.starBase + C.starAmp * Math.sin((t / C.starPeriod) * Math.PI * 2)));
+    const u = Math.sin((t / S.starS) * Math.PI * 2);
+    this.star.rotation = u * S.starDeg * D2R;
+    this.star.scale.set((starD / this.star.texture.width) * (S.scaleBase + S.scaleAmp * u));
+  }
+}
+
+/** A chip with a still icon at its left end (the room's keys). */
+export class IconChip extends WalletChip {
+  constructor(label: string, art: ArtName, w: number, tap?: () => void) {
+    super(label, new ValueChip({ h: S.h, minW: S.w, role: "num", lead: pic(art, w), leadW: w }), tap);
+  }
+  live(): void {}
+}
+
+/** The tries: the ticket (its star twinkles) floating at the left end, the plus at the right end. */
+export class TriesChip extends WalletChip {
+  private ticket: Container;
+  private tkStar = pic("fx_star", T.starSize);
+  private plus = pic("rd_green", plusD);
+  private cross = pic("tk_cross", plusD * T.crossShare);
+  private y0: number;
+  constructor(tap?: () => void) {
+    const ticket = new Container(), plus = new Container({ label: "plus" });
+    super("triesChip", new ValueChip({ h: S.h, minW: T.w, role: "num", lead: ticket, leadW: T.ticketSize, trail: plus, trailW: plusD }), tap);
+    this.ticket = ticket;
+    this.tkStar.position.set(H.top.tries.tkStar.x, H.top.tries.tkStar.y);
+    ticket.addChild(pic("tk_body", T.ticketSize), this.tkStar);
+    plus.addChild(this.plus, this.cross);
+    this.y0 = ticket.y + H.top.tries.ticketDy;
+  }
+  live(t: number): void {
+    const u = Math.sin((t / T.period) * Math.PI * 2);
+    this.ticket.y = this.y0 + u;
+    this.ticket.rotation = (-3 - 3 * u) * D2R;
+    this.tkStar.scale.set((T.starSize / this.tkStar.texture.width) * (T.starBase + T.starAmp * (0.5 + 0.5 * u)));
+    this.tkStar.rotation = u * T.starSwing;
+    this.plus.scale.set((plusD / this.plus.texture.width) * (T.plusBase + T.plusAmp * Math.sin((t / T.plusPeriod) * Math.PI * 2)));
+    const k = (t % T.crossPeriod) / T.crossPeriod;
+    this.cross.rotation = Math.PI / 4 + (k < T.crossRest ? 0 : (Math.PI / 2) * gsap.parseEase("back.inOut(1.4)")((k - T.crossRest) / T.crossTurn));
+  }
+}
+
+/** Chips in a row, `H.walletRow.gap` apart, the row's right end at `S.w` (where the stars chip of its design width would
+ *  end): a longer number grows them to the left. */
+export class ChipRow<A extends WalletChip, B extends WalletChip> extends Container {
+  constructor(readonly first: A, readonly second: B) {
+    super({ label: "walletRow" });
+    const row = () => rowRight([first, second], H.walletRow.gap, S.w);
+    first.onResize = second.onResize = row;
+    row();
+    this.addChild(first, second);
+  }
+  /** the icons' life and the sheens (`t`: seconds) */
+  live(t: number): void {
+    for (const c of [this.first, this.second]) {
+      c.live(t);
+      c.sheen.tick(t * 1000);
+    }
+  }
+}
+
+/** The wallet of the home and the games: stars, then tries (the home's order). */
+export class WalletRow extends ChipRow<StarsChip, TriesChip> {
+  constructor(taps: { stars?: () => void; tries?: () => void } = {}) {
+    super(new StarsChip(taps.stars), new TriesChip(taps.tries));
+  }
+  get stars(): StarsChip {
+    return this.first;
+  }
+  get tries(): TriesChip {
+    return this.second;
   }
 }
