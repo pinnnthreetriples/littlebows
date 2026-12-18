@@ -117,4 +117,6 @@ def forget(file_path: str) -> None:
     try:
         Path(file_path).unlink(missing_ok=True)
     except OSError as error:
-        logger.warning("The Bot API's copy %s is not removed: %s", file_path, error)
+        # On the server the bot's unit keeps /opt read-only: the cleaning timer of
+        # deploy/bot-api removes the copy within minutes, so this is no news.
+        logger.debug("The Bot API's copy %s is left to the cleaning timer: %s", file_path, error)
