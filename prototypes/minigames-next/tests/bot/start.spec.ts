@@ -124,7 +124,7 @@ test("Telegram 6.4 whose setHeaderColor throws on a hex colour: the game still s
   expect(hex, "setHeaderColor with a hex colour on a client < 6.9").toEqual([]);
 });
 
-test("a slow start (the pictures take long): the loading screen at once, its bulbs come on as the game loads, no words on it, then the home", async ({ page }) => {
+test("a slow start (the pictures take long): the loading screen at once, the light comes up as the game loads, no words on it, then the home", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
   // the first atlas answers only after 6 s
@@ -137,16 +137,17 @@ test("a slow start (the pictures take long): the loading screen at once, its bul
   const boot = page.locator("#lb-boot");
   await expect(boot).toBeVisible();
   expect((await boot.innerText()).trim(), "no words, no step's code").toBe("");
-  const lit = () => boot.locator("[data-at].on").count();
-  const first = await lit();
-  await expect.poll(lit, { timeout: 5_000 }).toBeGreaterThan(first);
-  expect(await lit(), "not all of them before the pictures are here").toBeLessThan(await boot.locator("[data-at]").count());
+  // the light is the room's: the dark over the stage thins as the game loads (never to nothing before the game is up)
+  const dark = () => boot.evaluate((el) => +getComputedStyle(el.querySelector(".dark")!).opacity);
+  const first = await dark();
+  await expect.poll(dark, { timeout: 5_000 }).toBeLessThan(first);
+  expect(await dark(), "not all the light before the pictures are here").toBeGreaterThan(0);
   expect(await isReady(page)).toBe(false);
   // the light is the loading itself: the share of the way is on the screen, and it never reads «done» before the game is up
-  const way = () => boot.evaluate((el) => +el.style.getPropertyValue("--p"));
+  const way = () => boot.evaluate((el) => 1 - +el.style.getPropertyValue("--d"));
   expect(await way(), "not all the way before the pictures are here").toBeLessThan(1);
   expect(await boot.evaluate((el) => el.classList.contains("fin"))).toBe(false);
-  // the shimmer is the browser's own (it goes on while the game's script is busy): the garland twinkles on the compositor
+  // the shimmer is the browser's own (it goes on while the game's script is busy): the lit garland twinkles on the compositor
   expect(await boot.locator(".grp").first().evaluate((el) => el.getAnimations().map((x) => x.playState))).toEqual(["running"]);
   await home(page);
   await expect(boot).toHaveCount(0);
