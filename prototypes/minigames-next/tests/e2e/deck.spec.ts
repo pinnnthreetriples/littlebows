@@ -317,9 +317,31 @@ test("before the room is found a sale shows a key: the nest counts, the summary'
   await page.waitForTimeout(1200);
   const s = (await hook<SummaryHook>(page, "summary"))!;
   expect(s.medals.map((m) => m.name)).toEqual(["nt_key"]);
-  expect(await has(page, /^КЛЮЧА$/)).toBe(true);
+  // the number stands on the ring; no «+3 ключа» line under it (owner 2026-12-18)
+  expect(await has(page, /^КЛЮЧ/)).toBe(false);
+  expect(await has(page, /^\+3$/)).toBe(true);
   expect(await has(page, /Ключи откроют секретную комнату/)).toBe(true);
   expect(await has(page, /сюрприз|^\?$/i)).toBe(false);
+});
+
+// sold and kept: each medal's number on its ring and ONE line under the podium for both (owner 2026-12-18: «ВИДЕО В ЧАТ»
+// of its own beside «Ключи откроют…» was one line too many)
+test("sold and kept: one line under the podium tells of both, no line of each medal's own", async ({ page }) => {
+  await deckAt(page, 390, 844, 3);
+  for (const [i, side] of [/^ПРОДАТЬ$/, /^ОСТАВИТЬ$/, /^ПРОДАТЬ$/].entries()) {
+    await nextCard(page, 3 - i);
+    await page.waitForTimeout(600);
+    await tap(page, side);
+    await page.waitForTimeout(700);
+  }
+  await expect.poll(() => has(page, /^В КОМНАТУ$/), { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(1200);
+  const s = (await hook<SummaryHook>(page, "summary"))!;
+  expect(s.medals.map((m) => m.name)).toEqual(["nt_key", "ic_video"]);
+  expect(await has(page, /^\+2$/)).toBe(true);
+  expect(await has(page, /^1$/)).toBe(true);
+  expect(await has(page, /^ВИДЕО В ЧАТ$/)).toBe(false);
+  expect(await has(page, /Видео придут в\s?чат, ключи\s?откроют секретную комнату/)).toBe(true);
 });
 
 // the two buttons (ПРОДАТЬ, ОСТАВИТЬ) stand whole inside the screen, apart from each other, on every window size

@@ -1,7 +1,7 @@
 // The deck's end summary on the carnival stage (owner's approved mock-up, 2026-12-14; filled out 2026-12-15): «ГОТОВО»
 // on the design system's ribbon, two big medals standing on the podium — the keys the sales gave (the key flies up
 // into it out of the deck's key nest) and the videos that go to the chat; with no sale only the videos' medal, in the
-// middle — their numbers and lines under the podium, a line of what comes next, then the way on. Motion and layout (design system; every
+// middle — each one's number on the top of its ring, one line of what comes next under the podium, then the way on. Motion and layout (design system; every
 // value of its look lives here). Positions from the deck's card centre (scaled with its zone); seconds from the start.
 
 import { space } from "../tokens";
@@ -30,15 +30,12 @@ export const summaryLook = {
      *  scale, the words `mid` down the box, their centre `dy` from the card's centre (between the plaque and the medals) */
     ribbon: { tone: "legend", w: 362, k: 0.95, mid: 52, dy: -106 },
     /** the two medals: centre x (∓), centre y (they stand on the podium: its top is 118.5 under the card's centre); the
-     *  icon on each; the number and the line under the podium */
-    medal: { dx: 84, dy: 58, w: 140, key: 104, video: 98 },
-    /** the podium's lower edge under the card's centre (scaled with the zone); under it, in px at any zone: the number `gap`
-     *  below, its line `gap` below the number (a long one goes in two lines, the two
-     *  medals' lines `apart` at least), the line of what comes next `gap` below those (at most as low as `up` above the
-     *  exit button's middle; wraps at `w`) */
+     *  icon on each; the number sits on the top of the ring, its centre `num` of the medal's width above the medal's
+     *  centre (owner 2026-12-18: «цифру сверху у обводки», no «+5 ключей» line under it) */
+    medal: { dx: 84, dy: 58, w: 140, key: 104, video: 98, num: 0.47 },
+    /** the podium's lower edge under the card's centre (scaled with the zone); under it, in px at any zone, the line of
+     *  what comes next `gap` below (at most as low as `up` above the exit button's middle; wraps at `w`) */
     podium: 152,
-    num: { h: 28, gap: space[2] },
-    line: { gap: space[1], apart: space[4], side: 16 },
     note: { gap: space[4], up: 64, w: 300, side: 24 },
     toast: { w: 300, h: 44 },
     retry: { w: 200, y: 62 },

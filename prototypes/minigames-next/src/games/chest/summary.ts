@@ -15,7 +15,7 @@ import { toast as domToast } from "../../ui/dom/toast";
 import { capsule } from "../../ui/pixi/frames";
 import { probeHook } from "../../core/probe";
 import { D2R } from "../../fx/curves";
-import { label, pic, type Label } from "../../ui/pixi/kit";
+import { label, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -51,26 +51,22 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     title.position.set(cx - (RB.w * rk) / 2, F.y + RB.dy * s - RB.mid * rk);
     onFrame((t) => title.update(t));
     board.addChild(title);
-    // the numbers and their lines under the podium: the same steps on every window (scaled with a small card zone they ran
-    // into each other). Two long lines side by side: each wraps in its half of the screen, and the columns part if needed
-    const pair = nSold > 0 && nKept > 0, numY = F.y + L.podium * s + L.num.gap + L.num.h / 2, lineTop = numY + L.num.h / 2 + L.line.gap;
-    const half = (env.w - 2 * L.line.side - L.line.apart) / 2;
-    const words = (text: string) => label(text, "cap", { align: "center", wrap: pair ? half : env.w - 2 * L.line.side });
-    let linesEnd = lineTop, textDx = L.medal.dx * s;
+    // each medal's number stands on the top of its ring; under the podium only one line says what comes next (owner
+    // 2026-12-18: no «+5 ключей», no «ВИДЕО В ЧАТ» of their own)
+    const linesEnd = F.y + L.podium * s;
     /** `flyer`: the icon is not there until the key from the nest arrives (and bumps) */
-    const medal = (side: number, icon: "nt_key" | "ic_video", iw: number, num: string, l: Label, at: number, flyer?: Sprite): Container => {
-      const c = new Container({ label: "medal" }), x = cx + side * L.medal.dx * s, tx = cx + side * textDx;
+    const medal = (side: number, icon: "nt_key" | "ic_video", iw: number, num: string, at: number, flyer?: Sprite): Container => {
+      const c = new Container({ label: "medal" }), x = cx + side * L.medal.dx * s, y = F.y + L.medal.dy * s;
       const m = pic("bt_medal", L.medal.w * s);
-      m.position.set(x, F.y + L.medal.dy * s);
+      m.position.set(x, y);
       const ic = pic(icon, iw * s);
       ic.position.copyFrom(m.position);
       const n = new Sticker({ text: num, role: "big", letters: true, hot: true });
-      n.position.set(tx, numY);
-      l.position.set(tx, lineTop + l.height / 2);
-      n.alpha = l.alpha = 0;
-      c.addChild(m, ic, n, l);
+      n.position.set(x, y - L.medal.num * L.medal.w * s);
+      n.alpha = 0;
+      c.addChild(m, ic, n);
       if (flyer) ic.alpha = 0;
-      tl.set([n, l], { alpha: 1 }, at);
+      tl.set(n, { alpha: 1 }, at);
       tl.add(() => env.run(() => {
         flyer?.destroy();
         ic.alpha = 1;
@@ -107,15 +103,11 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       }, F2.at);
     }
     nest.dismiss(!!nSold);
-    const keyLine = words(tk("deck.sumKeys", { n: nSold }));
-    const videoLine = words(tk("deck.sumVideos", { n: nKept }));
-    if (pair) textDx = Math.max(textDx, ((keyLine.textWidth + videoLine.textWidth) / 2 + L.line.apart) / 2);
-    linesEnd += Math.max(nSold ? keyLine.height : 0, nKept || !nSold ? videoLine.height : 0);
-    const keyMedal = nSold ? medal(keySide, art, keyIcon, `+${nSold}`, keyLine, A.keys, flyer) : null;
+    const keyMedal = nSold ? medal(keySide, art, keyIcon, `+${nSold}`, A.keys, flyer) : null;
     if (keyMedal) board.addChild(keyMedal);
-    if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), videoLine, A.videos));
+    if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), A.videos));
     // what comes next, above the way on
-    const noteText = nSold ? tk("deck.sumRoom") : tk("deck.sumChat");
+    const noteText = !nSold ? tk("deck.sumChat") : nKept ? tk("deck.sumBoth") : tk("deck.sumRoom");
     const note = label(noteText, "text", { align: "center", wrap: Math.min(L.note.w, env.w - 2 * L.note.side) });
     note.position.set(cx, Math.min(linesEnd + L.note.gap + note.height / 2, env.h - L.exit.y - L.note.up));
     note.alpha = 0;
