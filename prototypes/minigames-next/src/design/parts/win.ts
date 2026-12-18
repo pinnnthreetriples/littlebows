@@ -36,7 +36,6 @@ export const winLook = {
     /** one button in every win window (owner 2026-12-15: «КРУТИТЬ ЕЩЁ» was smaller than «ОТКРЫТЬ»): wide enough for the
      *  longest word */
     button: { w: 300, y: 648 },
-    costDy: 12,
     close: { inset: 10, half: 24, top: 12, base: 48, cross: 22, hit: 48 },
     /** «already on the balance»: drawn smooth (a canvas, not a jagged Graphics), the check and the words centred with
      *  equal room at both ends (owner 2026-12-14) */
@@ -131,7 +130,6 @@ export const winLook = {
       fade: { duration: time.medium3 },
       pop: { from: 0.6, duration: time.long3, ease: ease.pop },
     },
-    cost: { at: 0.95, duration: time.medium3 },
     close: {
       at: 1,
       from: { rotation: -1.57, scale: 0.4 },

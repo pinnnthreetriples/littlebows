@@ -28,9 +28,9 @@ const LK = W.draw;
 export type WinAction = "again" | "open" | "buy" | "close";
 const CX: number = W.layout.cx;
 
-/** againCost: what the main button's next spin costs (stars with the balance, or a key with the keys left) */
+/** `room`: the secret room's window, whose spins are paid with keys, not tries (its miss counts no tries) */
 /** `words`: another game's own words for playing again (the wheel's say «spin») */
-export interface WinInfo { prize: Prize; total?: number; againPrice?: number; againCost?: { stars: number; balance: number } | { keys: number }; words?: { again: string; cost: string } }
+export interface WinInfo { prize: Prize; total?: number; againPrice?: number; room?: boolean; words?: { again: string } }
 
 export class WinWindow {
   readonly dark = new Graphics();
@@ -194,9 +194,8 @@ export class WinWindow {
       ln.position.set(CX, M.lineY);
       this.body.addChild(orn, ln);
       lines.push(orn, ln);
-      // how many spins are left (the room's miss says its keys under the button instead)
-      const keys = this.info.againCost && "keys" in this.info.againCost;
-      if (!keys) {
+      // how many spins are left (the room is played with keys: its miss counts no tries)
+      if (!this.info.room) {
         const left = label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: this.stage });
         // a long line above (two rows) moves it down
         left.position.set(CX, Math.max(M.leftY, M.lineY + (ln.height + left.height) / 2 + M.gap));
@@ -214,16 +213,6 @@ export class WinWindow {
     b.alpha = 0;
     this.buttons.push(b);
     this.body.addChild(b);
-    // a paid spin says what it costs and what is left, right under its button
-    const c = this.info.againCost;
-    if (act === "again" && c) {
-      const text = "keys" in c ? tr("win.costKey", { n: num(c.keys) }) : this.info.words?.cost ?? tr("win.costStars", { price: num(c.stars), balance: num(c.balance) });
-      const cost = new StarLine(text, "text", { align: 0.5, shown: this.stage });
-      cost.position.set(CX, b.y + b.h / 2 + W.layout.costDy);
-      cost.label = "cost";
-      cost.alpha = 0;
-      this.body.addChild(cost);
-    }
     // close cross (top right of the stage)
     if (p.kind !== "video") {
       const x = new Container({ label: "close" });
@@ -417,8 +406,6 @@ export class WinWindow {
       tl.fromTo(b, { alpha: 0 }, { alpha: 1, ...BT.fade }, tD + BT.at + i * BT.step);
       tl.fromTo(b.scale, { x: BT.pop.from, y: BT.pop.from }, { ...W.rest, duration: BT.pop.duration, ease: BT.pop.ease }, tD + BT.at + i * BT.step);
     });
-    const cost = this.body.children.find((c) => c.label === "cost");
-    if (cost) tl.fromTo(cost, { alpha: 0 }, { alpha: 1, duration: M.cost.duration }, tD + M.cost.at);
     const x = this.body.children.find((c) => c.label === "close");
     if (x) {
       const X = M.close;
