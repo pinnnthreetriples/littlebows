@@ -44,8 +44,13 @@
   function popAt(el, delay) {
     return el.animate(pop, { duration: reduce ? 1 : D.popMs, delay: delay, fill: "both", easing: "ease-out" });
   }
-  var rest = bulbs.filter(function (el) { return +el.dataset.k > D.cap; });
-  bulbs.forEach(function (el) { if (+el.dataset.k <= D.cap) anims.push(popAt(el, (+el.dataset.k / D.cap) * T - D.popMs)); });
+  var chase = []; // [bulb, its animation, its delay]
+  bulbs.forEach(function (el) {
+    if (+el.dataset.k > D.cap) return;
+    var delay = (+el.dataset.k / D.cap) * T - D.popMs, a = popAt(el, delay);
+    anims.push(a);
+    chase.push([el, a, delay]);
+  });
   var room = dark.animate([{ opacity: D.dark0 }, { opacity: D.darkCap }], { duration: T, fill: "both" });
   anims.push(room);
   // the chase starts on the sharp stage (both pictures shown), or after artWaitMs over the blurred one if they are slow
@@ -75,26 +80,26 @@
   }
   var timer = setInterval(creep, D.creep.everyMs);
   creep();
-  // the game is up: what is left of the chase runs in endMs, then the last bulbs one pair after another, the room to full light,
-  // the halos back to the home's size
+  // the game is up
   function finish() {
     go();
-    var now = room.currentTime || 0;
-    rate(Math.max(1, (T - now) / D.endMs));
-    var op = +getComputedStyle(dark).opacity;
+    // the bulbs the chase has not reached yet come on now, one pair every bulbMs, after those it has; the room comes to full light
+    // over that time, then the halos go back to the home's size
+    var started = [], k = null, n = 0;
+    chase.forEach(function (c) { if ((c[1].currentTime || 0) >= c[2]) started.push(c[0]); else c[1].cancel(); });
+    bulbs.forEach(function (el) {
+      if (started.indexOf(el) >= 0) return;
+      if (el.dataset.k !== k) { n++; k = el.dataset.k; }
+      popAt(el, n * D.bulbMs);
+    });
+    var run = n * D.bulbMs + D.popMs, op = +getComputedStyle(dark).opacity;
     room.cancel();
     dark.style.opacity = "0";
-    dark.animate([{ opacity: op }, { opacity: 0 }], { duration: D.endMs + rest.length * D.bulbMs / 2, easing: "ease-in-out" });
-    var k = null, n = 0;
-    rest.forEach(function (el) {
-      if (el.dataset.k !== k) { n++; k = el.dataset.k; }
-      popAt(el, D.endMs * D.restAt + n * D.bulbMs);
-    });
-    var shrink = D.endMs * D.restAt + n * D.bulbMs + D.popMs;
+    dark.animate([{ opacity: op }, { opacity: 0 }], { duration: run, easing: "ease-in-out" });
     bulbs.forEach(function (el) {
-      el.animate([{ opacity: 1, transform: "scale(" + D.halo + ")" }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: shrink, fill: "forwards", easing: "ease-in-out" });
+      el.animate([{ opacity: 1, transform: "scale(" + D.halo + ")" }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: run, fill: "forwards", easing: "ease-in-out" });
     });
-    endMs = shrink + D.haloMs;
+    endMs = run + D.haloMs;
   }
 
   window.lbBoot = {
