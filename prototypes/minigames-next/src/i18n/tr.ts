@@ -1,6 +1,5 @@
 import type { Messages } from "./ru";
 const tr: Messages = {
-  "home.starsDone": "yıldız toplandı",
   "home.wheel": "ŞANS ÇARKI",
   "home.free": "ÜCRETSİZ",
   "home.triesBadge": "×{n}",
@@ -20,8 +19,6 @@ const tr: Messages = {
   "home.superPrize": "SÜPER ÖDÜL",
   "home.superPrize.short": "SÜPER ÖDÜL",
   "home.fullAccess": "TAM ERİŞİM",
-  "home.savedOnly": "{n}\u00A0★ biriktirildi",
-  "home.left": "{n}\u00A0★ kaldı",
   "wheel.spin": "ÇEVİR",
   "wheel.luck": "İYİ ŞANSLAR!",
   "wheel.tapHint": "DOKUN\u00A0— HIZLAN!",

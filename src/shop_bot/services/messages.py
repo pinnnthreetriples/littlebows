@@ -7,6 +7,7 @@ from typing import Any
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import (
+    InlineKeyboardMarkup,
     InputMediaAnimation,
     InputMediaPhoto,
     InputMediaVideo,
@@ -17,6 +18,7 @@ from aiogram.types import (
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.services import uploads
 from shop_bot.services.render import BLANK, EMPTY_TEXT, Media, Rendered
+from shop_bot.services.rich import rich_message
 
 logger = logging.getLogger(__name__)
 FALLBACK_TEXT = "·"
@@ -66,6 +68,15 @@ async def send(bot: Bot, chat_id: int, screen: Rendered) -> Message:
 async def _send(bot: Bot, chat_id: int, screen: Rendered) -> Message:
     if screen.media:
         return await send_media(bot, chat_id, screen)
+    if screen.rich:
+        try:
+            return await bot.send_rich_message(
+                chat_id=chat_id,
+                rich_message=rich_message(screen.text, screen.entities),
+                reply_markup=to_markup(screen.rows) or screen.reply_keyboard,
+            )
+        except TelegramBadRequest as error:
+            logger.warning("Telegram rejected the rich screen, sending it plain: %s", error)
     return await bot.send_message(
         chat_id,
         screen.text,
@@ -137,15 +148,35 @@ async def edit_by_id(bot: Bot, chat_id: int, message_id: int, screen: Rendered) 
             )
             uploads.note(screen.media, edited)
         else:
-            await bot.edit_message_text(
-                screen.text,
-                chat_id=chat_id,
-                message_id=message_id,
-                entities=screen.entities,
-                reply_markup=markup,
-                parse_mode=None,
-                link_preview_options=preview_of(screen),
-            )
+            await edit_text(bot, chat_id, message_id, screen, markup)
     except TelegramBadRequest as error:
         return "not modified" in str(error)
     return True
+
+
+async def edit_text(
+    bot: Bot,
+    chat_id: int,
+    message_id: int,
+    screen: Rendered,
+    markup: InlineKeyboardMarkup | None,
+) -> None:
+    """Puts a screen without media into a text message, as a rich one when the screen is. A
+    refusal is raised: the caller sends the screen anew, where the plain one is the fallback."""
+    if screen.rich:
+        await bot.edit_message_text(
+            chat_id=chat_id,
+            message_id=message_id,
+            rich_message=rich_message(screen.text, screen.entities),
+            reply_markup=markup,
+        )
+        return
+    await bot.edit_message_text(
+        screen.text,
+        chat_id=chat_id,
+        message_id=message_id,
+        entities=screen.entities,
+        reply_markup=markup,
+        parse_mode=None,
+        link_preview_options=preview_of(screen),
+    )

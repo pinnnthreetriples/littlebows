@@ -1,6 +1,5 @@
 import type { Messages } from "./ru";
 const ar: Messages = {
-  "home.starsDone": "نجوم تم جمعها",
   "home.wheel": "عجلة الحظ",
   "home.free": "مجانًا",
   "home.triesBadge": "×{n}",
@@ -20,8 +19,6 @@ const ar: Messages = {
   "home.superPrize": "الجائزة الكبرى",
   "home.superPrize.short": "الجائزة الكبرى",
   "home.fullAccess": "وصول كامل",
-  "home.savedOnly": "تم جمع {n}\u00A0★",
-  "home.left": "بقي {n}\u00A0★",
   "wheel.spin": "أدِر",
   "wheel.luck": "حظًا موفقًا!",
   "wheel.tapHint": "انقر\u00A0— زِد السرعة!",

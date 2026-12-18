@@ -1,6 +1,5 @@
 import type { Messages } from "./ru";
 const uk: Messages = {
-  "home.starsDone": "зірок зібрано",
   "home.wheel": "КОЛЕСО ВДАЧІ",
   "home.free": "ДАРОМ",
   "home.triesBadge": "×{n}",
@@ -20,8 +19,6 @@ const uk: Messages = {
   "home.superPrize": "СУПЕРПРИЗ",
   "home.superPrize.short": "СУПЕРПРИЗ",
   "home.fullAccess": "ПОВНИЙ ДОСТУП",
-  "home.savedOnly": "накопичено {n}\u00A0★",
-  "home.left": "залишилось {n}\u00A0★",
   "wheel.spin": "КРУТИТИ",
   "wheel.luck": "ЩАСТИ!",
   "wheel.tapHint": "ТАПАЙ\u00A0— РОЗГОНЯЙ!",

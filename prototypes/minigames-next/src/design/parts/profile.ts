@@ -79,7 +79,6 @@ export const profileLook = {
     moth: { period: time.loop8, bounce: 0.5 }, coinStarPhase: 0.25,
     lidDrift: { period: time.loop6, dy: 3 },
     /** scrolling: wheel follow rate, inertia decay, ignore a drag shorter than this (px) */
-    shine: { ribbon: { delay: 0.8, rest: 3.4 } },
     /** the ribbon at 1.4 beats of the star delay: the third tile's star is offset by a quarter of the beat */
     scroll: { follow: 14, decay: 3.2, minVel: 12, unit: { px: 1, line: 48 }, slop: 8, velSmooth: 0.5 },
   },

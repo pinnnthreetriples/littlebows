@@ -106,7 +106,6 @@ export const winLook = {
       tail: { duration: time.long4, ease: ease.popStrong, at: 0.22 },
       star: { duration: time.long2, ease: "back.out(3)", at: 0.5 },
       stampAt: 0.3,
-      shine: { delay: 1.3, rest: 1.5, each: 0.05, lift: 3.5, at: 0.3 },
     },
     value: {
       fade: { duration: time.medium1, at: 0.3 },

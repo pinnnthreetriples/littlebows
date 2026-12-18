@@ -1,10 +1,12 @@
 // The ribbon (old ds/ribbon.js): a cloth band that waves (a mesh, its columns follow wave(x)), two tails that flutter,
-// two gold stars that pulse, and the title laid on the band's arc, riding the same wave. a fixed box, origin top-left.
-// The title is centred on the band and never skewed (owner's rule): letters only follow the arc and the wave.
+// two gold stars that pulse, and the title laid on a circular arc over the band's face, riding the same wave. a fixed
+// box, origin top-left. The title is centred on the band and never skewed (owner's rule): letters only follow the arc
+// (owner 2026-12-18: a smooth arc like a semicircle of text, not a staircase) and the wave.
 import { Container, MeshPlane, Sprite } from "pixi.js";
 import { ribbonTone, type RibbonTone } from "../../design/catalog";
 import { tex } from "../../core/assets";
 import { Sticker } from "./sticker";
+import { pic } from "./kit";
 import { uiLook } from "../../design/parts/ui";
 
 const RB = uiLook.ribbon;
@@ -12,13 +14,21 @@ const BX = RB.band.x, BW = RB.band.w, BH = (BW * RB.band.texH) / RB.band.texW, R
 const FACE = RB.face;
 const COLS = RB.cols;
 
+/** Places on a circle of radius `r` whose top is the origin: each letter's middle `s` along the arc from the top
+ *  (negative: left), its rotation the tangent's there. Every ribbon's title is laid out by this one arc. */
+export function onArc(along: number[], r: number): { x: number; y: number; r: number }[] {
+  return along.map((s) => {
+    const a = s / r;
+    return { x: r * Math.sin(a), y: r * (1 - Math.cos(a)), r: a };
+  });
+}
+
 export class Ribbon extends Container {
   private band: MeshPlane;
   private bandY: Float32Array;
   private tails: Sprite[] = [];
   private stars: Sprite[] = [];
   private starGlow: Sprite[] = [];
-  private glints: Sprite[] = [];
   title: Sticker;
   private slots: { x: number; y: number; r: number }[] = [];
   /** 0..1: how far the tails and stars are out (entrance) */
@@ -42,21 +52,16 @@ export class Ribbon extends Container {
     this.band.height = BH;
     const buf = this.band.geometry.getBuffer("aPosition");
     this.bandY = new Float32Array((buf.data as Float32Array).slice());
+    // drawn at their largest size on the band (the pulse's top), so the 220-px frame is not shrunk in one GPU step
+    const starW = RB.star.size * (1 + RB.star.pulseGrow);
     for (const _ of [0, 1]) {
-      const s = new Sprite(tex("rb_star"));
-      s.anchor.set(0.5);
-      this.stars.push(s);
-      const g = new Sprite(tex("rb_star"));
-      g.anchor.set(0.5);
+      this.stars.push(pic("rb_star", starW));
+      const g = pic("rb_star", starW);
       g.blendMode = "add";
       this.starGlow.push(g);
-      const gl = new Sprite(tex("fx_glint"));
-      gl.anchor.set(0.5);
-      gl.blendMode = "add";
-      this.glints.push(gl);
     }
     this.title = new Sticker({ text, role: "ribbon", ink: T, zoom: 1 / k, fit: FACE.max, letters: true, hot: true });
-    this.addChild(...this.tails, this.band, ...this.stars, this.title, ...this.starGlow, ...this.glints);
+    this.addChild(...this.tails, this.band, ...this.stars, this.title, ...this.starGlow);
     this.layoutTitle();
   }
 
@@ -70,30 +75,11 @@ export class Ribbon extends Container {
     this.layoutTitle();
   }
 
-  /** Letters spaced by arc length along the face parabola, centred on the band. */
+  /** The letters on the arc, centred on the band: the sticker's own layout (centred around 0) is their arc length. */
   private layoutTitle(): void {
     const parts = this.title.parts;
-    const y = (x: number) => FACE.a * x * x + FACE.b * x + FACE.c;
-    const slope = (x: number) => 2 * FACE.a * x + FACE.b;
-    // parabola in band px is relative to cx: x' = x - cx
-    const yy = (x: number) => y(x + FACE.cx) - y(FACE.cx);
-    const sl = (x: number) => slope(x + FACE.cx);
-    this.slots = [];
-    if (parts.length <= 1) {
-      this.slots.push({ x: FACE.cx, y: RPAD + BH * RB.titleY, r: 0 });
-    } else {
-      // positions along x from the sticker's own layout (already centred around 0), mapped to arc length
-      for (const p of parts) {
-        let s = 0, x = 0;
-        const target = p.x, dir = Math.sign(target) || 1;
-        while (Math.abs(s) < Math.abs(target)) {
-          const dx = 0.5 * dir;
-          s += Math.hypot(dx, yy(x + dx) - yy(x)) * dir;
-          x += dx;
-        }
-        this.slots.push({ x: FACE.cx + x, y: RPAD + BH * RB.titleY + yy(x) * RB.arcY, r: Math.atan(sl(x)) * RB.arcRot });
-      }
-    }
+    const along = parts.length <= 1 ? [0] : parts.map((p) => p.x);
+    this.slots = onArc(along, RB.arcR * BW).map((a) => ({ x: FACE.cx + a.x, y: RPAD + BH * RB.titleY + a.y, r: a.r }));
     this.title.position.set(0, 0);
   }
 
@@ -143,11 +129,6 @@ export class Ribbon extends Container {
       g.scale.copyFrom(s.scale);
       g.rotation = s.rotation;
       g.alpha = pulse * RB.glowAlpha;
-      const gl = this.glints[j];
-      gl.visible = g.visible;
-      gl.position.set(s.x - ST.glintDx * d, s.y - ST.glintDy * s.height);
-      gl.width = gl.height = RB.glintSize * pulse;
-      gl.alpha = pulse;
     });
     // title letters ride the arc and the wave (rest offsets kept by letter motions on top)
     const parts = this.title.parts;

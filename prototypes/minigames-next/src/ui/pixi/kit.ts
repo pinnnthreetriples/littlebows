@@ -84,9 +84,12 @@ export function sharpPic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
   return s;
 }
 
-/** A picture `w` CSS px wide (height keeps the art's proportions), anchored at (ax, ay). */
+/** A picture `w` CSS px wide (height keeps the art's proportions), anchored at (ax, ay). A small one shown at half its
+ *  art or less is drawn at that size first (ui/pixi/smooth.ts, uiLook.smooth.icon); its scale stays relative to its texture. */
 export function pic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
-  const s = new Sprite(tex(name));
+  const t = tex(name), h = (w * t.height) / t.width;
+  const small = Math.max(w, h) <= uiLook.smooth.icon && t.width >= 2 * w;
+  const s = new Sprite(small ? smooth(name, w, h, { end: 0 }) : t);
   s.anchor.set(ax, ay);
   s.scale.set(w / s.texture.width);
   return s;

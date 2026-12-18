@@ -15,7 +15,6 @@ import { ease, palette, time, z } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { label, pressable, sharpPic } from "../../ui/pixi/kit";
-import { shine } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { keyframes } from "./parts";
 
@@ -68,9 +67,8 @@ export class Sheet {
   /** a second page shown in the same panel (the pay window): what is on it, the panel's height and the ribbon's words before it, what Back does */
   private pageNode: Container | null = null;
   private pageWas: { h: number } | null = null;
-  /** the second page's own ribbon (the first one's words are never changed: a ribbon re-laid with new words drifts along its band) and its shine */
+  /** the second page's own ribbon (the first one's words are never changed: a ribbon re-laid with new words drifts along its band) */
   private pageRibbon: Ribbon | null = null;
-  private pageShine: gsap.core.Animation | null = null;
   private pageId = "";
   private tone: RibbonTone;
   private restY = 0;
@@ -223,7 +221,6 @@ export class Sheet {
     document.addEventListener("keydown", this.onKey, true);
     this.stops.push(onLayout(() => this.layoutAll()));
     this.stops.push(onFrame((_dt, now) => this.frame(now / 1000)));
-    this.loops.push(shine(this.ribbon.title, { ...M.shine }));
     haptic("press");
 
     // in: the panel rises with a pop, the ribbon and the cross pop in after it, the lines rise one by one
@@ -270,7 +267,6 @@ export class Sheet {
     r.scale.copyFrom(this.ribbon.scale);
     this.ribbon.visible = false;
     this.box.addChildAt(r, this.box.getChildIndex(this.cross));
-    this.pageShine = shine(r.title, { ...M.shine });
     this.resize(h);
     pushOverlay("sheet", this.pageId, () => this.leavePage());
   }
@@ -283,8 +279,6 @@ export class Sheet {
     stopTree(node);
     node.destroy({ children: true });
     this.content.visible = true;
-    this.pageShine?.kill();
-    this.pageShine = null;
     if (this.pageRibbon) stopTree(this.pageRibbon);
     this.pageRibbon?.destroy({ children: true });
     this.pageRibbon = null;
@@ -352,7 +346,6 @@ export class Sheet {
   private dispose(): void {
     for (const s of this.stops) s();
     for (const a of this.loops) a.kill();
-    this.pageShine?.kill();
     if (this.pageNode) stopTree(this.pageNode);
     gsap.killTweensOf([this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale]);
     this.root.destroy({ children: true, context: true });

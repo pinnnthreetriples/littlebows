@@ -38,7 +38,6 @@ export const sheetsLook = {
     cross: { at: 0.3, turn: -90 },
     /** every line of a funnel sheet rises in: from, delay of the first, step */
     rows: { rise: 18, at: 0.22, step: 0.07 },
-    shine: { delay: 0.8, rest: 3.6, lift: 3 },
     /** the ribbon holder sways: degrees, lift (px) */
     sway: { deg: 1.4, lift: 2, period: time.loop10 },
     /** the cross turns over now and then: keyframes (share of the period, turn in degrees, scale) */
