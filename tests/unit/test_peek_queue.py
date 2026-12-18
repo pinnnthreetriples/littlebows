@@ -134,3 +134,26 @@ async def test_a_failure_is_tried_again_later_from_the_kept_file(
     row = await peek_of(sessionmaker, link_id)
     assert row.state == "ready" and row.attempts == 2
     assert len(bot.forwards) == 1  # the kept file: no second forward
+
+
+async def test_a_piece_taken_away_while_it_was_cut_is_deleted_and_stays_off(
+    sessionmaker, tmp_path: Path
+) -> None:
+    link_id = await add(sessionmaker, POST.format(9))
+    bot = FakeBot(clip(tmp_path / "v.mp4", 2))
+    fetch = bot.download
+
+    async def owner_takes_it_away(file_id, destination: Path, timeout: int = 30) -> None:
+        async with sessionmaker() as session:  # the owner presses «Убрать кусочек» meanwhile
+            row = await session.get(VideoPeek, link_id)
+            assert row is not None
+            row.state = "off"
+            await session.commit()
+        await fetch(file_id, destination, timeout)
+
+    bot.download = owner_takes_it_away
+    config_ = config(tmp_path)
+    assert await step(bot, sessionmaker, config_)
+    row = await peek_of(sessionmaker, link_id)
+    assert (row.state, row.token) == ("off", None)
+    assert not list(config_.peeks_dir.glob("*.webp"))

@@ -1,36 +1,54 @@
 """The three chests of a one-video win in «🍀 Зона удачи» (services/games/chests.py): the switch and the
-price of «open all», picked from a short list."""
+price of «open all», picked from a short list; and the switch of the video preview
+(services/games/peek.py) with how many pieces are made."""
 
 from shop_bot.handlers.admin.common import panel
 from shop_bot.handlers.admin.game_ask import game_cb
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services.games import chests
+from shop_bot.services.games import chests, peek
 from shop_bot.services.render import Rendered, Rows
 
-ACTIONS = ("chests", "chests_price", "chests_set")
+ACTIONS = ("chests", "chests_price", "chests_set", "peek")
 ABOUT = (
     "🧰 Сундуки (в новой игре): выигрыш 1 видео приходит как 3 закрытых сундука. Один "
     "открывается бесплатно, все три — за звёзды с игрового счёта, или игрок продаёт их за 1 🔑."
 )
+PEEK_ABOUT = (
+    "🎞 Предпоказ видео: игра показывает сильно размытый кусочек выигранного видео — на карте и "
+    "над сундуками; после бесплатного сундука два других предлагаются за цену «Открыть все». "
+    "Видео больше 20 МБ — без кусочка. Убрать кусочек у видео — кнопкой под видео, которое бот "
+    "присылает по ссылке №… в статистике."
+)
+
+
+async def peek_line(ctx: Ctx) -> str:
+    made = await ctx.uow.peeks.counts()
+    return (
+        f"🎞 Кусочков готово: {made.get('ready', 0)} · больше 20 МБ: {made.get('big', 0)} · "
+        f"убрано: {made.get('off', 0)}"
+    )
 
 
 async def chests_block(ctx: Ctx) -> tuple[str, Rows]:
     on = await ctx.uow.settings.get_bool(chests.SWITCH)
     price = await chests.price(ctx.uow)
+    peeks = await peek.on(ctx.uow)
     rows: Rows = [
         [cb(f"🧰 Сундуки за 1 видео: {'вкл' if on else 'выкл'}", game_cb("chests"))],
         [cb(f"🧰 Открыть все сундуки: ⭐ {price}", game_cb("chests_price"))],
+        [cb(f"🎞 Предпоказ видео: {'вкл' if peeks else 'выкл'}", game_cb("peek"))],
     ]
-    return ABOUT, rows
+    return f"{ABOUT}\n{PEEK_ABOUT}\n{await peek_line(ctx)}", rows
 
 
 async def chests_action(ctx: Ctx, data: AdmCb) -> Rendered | None:
     """The price's list, or None once the switch or the price is changed: back to the list."""
     settings = ctx.uow.settings
-    if data.action == "chests":
-        await settings.set(chests.SWITCH, "0" if await settings.get_bool(chests.SWITCH) else "1")
+    if data.action in ("chests", "peek"):
+        key = chests.SWITCH if data.action == "chests" else peek.SWITCH
+        await settings.set(key, "0" if await settings.get_bool(key) else "1")
     elif data.action == "chests_set" and data.value.isdigit() and int(data.value) in chests.PRICES:
         await settings.set(chests.PRICE_KEY, data.value)
     elif data.action == "chests_price":
