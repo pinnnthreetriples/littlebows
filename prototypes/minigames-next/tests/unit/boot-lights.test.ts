@@ -10,14 +10,24 @@ describe("loading light", () => {
     expect(bootBulbs.length).toBeGreaterThan(10);
     expect(html.match(/class="b"/g)).toHaveLength(bootBulbs.length);
     expect(html.match(/data-p="bg_(curtain|portal)"/g)).toHaveLength(2);
-    expect(html.indexOf('class="dark"'), "the dark is over the stage").toBeGreaterThan(html.lastIndexOf('class="b"'));
+    expect(html.indexOf('class="dark"'), "the dark is over the pictures").toBeGreaterThan(html.lastIndexOf('data-p="bg_'));
+    expect(html.indexOf('class="dark"'), "the bulbs shine over the dark").toBeLessThan(html.indexOf('class="b"'));
+  });
+
+  it("the bulbs come on one after another with the loading, the garland on top before the pillars, the last one at the end", () => {
+    const k = [...bootHtml().matchAll(/data-k="([\d.]+)" style="left:([\d.]+)%;top:([\d.]+)%"/g)].map((m) => ({ k: +m[1], v: +m[3] }));
+    expect(k).toHaveLength(bootBulbs.length);
+    expect(Math.max(...k.map((b) => b.k))).toBe(1);
+    const lowest = k.reduce((a, b) => (b.v > a.v ? b : a)), highest = k.reduce((a, b) => (b.v < a.v ? b : a));
+    expect(highest.k).toBeLessThan(lowest.k);
+    expect(bootCss()).toContain("#lb-boot .b.on{opacity:1");
   });
 
   it("the start is dark and the light only grows to full", () => {
     expect(B.steps.start).toBeLessThan(0.1);
     expect(B.steps.home).toBe(1);
     const css = bootCss();
-    expect(css).toContain("opacity:var(--d,1)");
+    expect(css).toContain(`opacity:var(--d,${B.dark.from})`);
     expect(css).toContain(`transition:opacity ${B.dark.moveS}s linear`);
   });
 

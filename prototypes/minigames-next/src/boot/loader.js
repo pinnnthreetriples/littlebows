@@ -33,11 +33,26 @@
 
   // the light: p of its way, never back
   var p = -1, from = D.steps.start, to = D.steps.lang, since = Date.now(), share = 0, order = ["start", "lang", "gl", "pics", "home"];
+  // the bulbs in the order they come on (data-k: the share of the way at which each one does)
+  var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; }), lit = 0;
   function light(x) {
     if (x <= p) return;
     p = Math.min(x, 1);
-    root.style.setProperty("--d", (1 - Math.pow(p, D.curve)).toFixed(3));
+    root.style.setProperty("--d", (D.dark0 * (1 - Math.pow(p, D.curve))).toFixed(3));
   }
+  // the next pair of bulbs, if the way has come to it: one pair a tick, so they run on evenly
+  function bulb() {
+    if (lit >= bulbs.length || +bulbs[lit].dataset.k > p) return;
+    var k = bulbs[lit].dataset.k;
+    while (lit < bulbs.length && bulbs[lit].dataset.k === k) bulbs[lit++].classList.add("on");
+  }
+  // the pairs still dark, as time (ms): the end waits for them
+  function bulbsLeft() {
+    var n = 0, k = null;
+    for (var i = lit; i < bulbs.length; i++) if (bulbs[i].dataset.k !== k) { n++; k = bulbs[i].dataset.k; }
+    return n * D.bulbMs;
+  }
+  var bulbTimer = setInterval(bulb, D.bulbMs);
   function creep() {
     var t = (Date.now() - since) / 1000;
     light(from + (to - from) * D.creep.share * Math.max(share, 1 - Math.exp(-t / D.creep.tau)));
@@ -64,9 +79,10 @@
       if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
       // the light has come to its full (its last move takes a moment), then the screen fades onto the home
       setTimeout(function () {
+        clearInterval(bulbTimer);
         root.classList.add("out");
         setTimeout(function () { root.remove(); }, D.fadeMs);
-      }, at ? Math.max(0, D.holdMs - (Date.now() - ended)) : 0);
+      }, at ? Math.max(0, D.holdMs - (Date.now() - ended), bulbsLeft() ? bulbsLeft() + D.holdMs / 2 : 0) : 0);
     },
     // once done() is called, the scene is on its way out (it fades and is removed): a «no connection» screen put in it would go with
     // it, so then the screen stands on its own
