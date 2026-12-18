@@ -2,8 +2,10 @@
 
 Telegram does not let a bot read a channel's history, so the bot gets a channel post's file by
 forwarding the post once, silently, into the owner's own chat with the bot and deleting the copy at
-once (the owner chose this on 18.12). A bot may fetch files up to 20 MB: a bigger video gets no
-piece. The fetched video is deleted as soon as its piece is cut (services/peek_cut.py).
+once (the owner chose this on 18.12). Through the public Bot API a bot may fetch files up to 20 MB;
+through our own Bot API server (services/bot_api.py, BOT_API_URL) up to 2 GB. A bigger video gets no
+piece; when the bot comes onto our server, the ones left without a piece for their size are tried
+again. The fetched video is deleted as soon as its piece is cut (services/peek_cut.py).
 """
 
 import asyncio
@@ -22,16 +24,28 @@ from shop_bot.config import Settings
 from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
+from shop_bot.services import bot_api
 from shop_bot.services.channel_posts import parse_post
 from shop_bot.services.games.peek import take_away
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.peek_cut import CutError, cut
 
 logger = logging.getLogger(__name__)
-LIMIT = 20 * 1024 * 1024  # the biggest file the Bot API lets a bot download
+LIMIT = 20 * 1024 * 1024  # the biggest file the public Bot API lets a bot download
+LOCAL_LIMIT = 2000 * 1024 * 1024  # through our own Bot API server (its own limit is 2 GB)
 PAUSE = 15  # seconds between two videos: the server has one processor
 IDLE = 600  # seconds to wait when every video has its piece
 RETRY = timedelta(hours=1)
+
+
+def on_local(bot: Bot) -> bool:
+    """The bot talks to our own Bot API server (services/bot_api.py)."""
+    api = getattr(getattr(bot, "session", None), "api", None)
+    return bool(getattr(api, "is_local", False))
+
+
+def limit(bot: Bot) -> int:
+    return LOCAL_LIMIT if on_local(bot) else LIMIT
 
 
 @dataclass(frozen=True)
@@ -67,7 +81,10 @@ async def _piece(bot: Bot, config: Settings, source: Source) -> str:
     """Cuts the piece, keeps it under a new random name and returns the name."""
     with tempfile.TemporaryDirectory() as tmp:  # the video is deleted with the folder
         video = Path(tmp) / "video"
-        await bot.download(source.file_id, destination=video, timeout=120)
+        if on_local(bot):  # a file on our server's disk: copied, and its copy there removed
+            await bot_api.download(bot, source.file_id, video)
+        else:
+            await bot.download(source.file_id, destination=video, timeout=120)
         data = await cut(video)
     token = secrets.token_urlsafe(16)
     config.peeks_dir.mkdir(parents=True, exist_ok=True)
@@ -84,7 +101,7 @@ async def _make(bot: Bot, config: Settings, link: VideoLink, row: VideoPeek) -> 
         row.state = "none"
         return
     row.file_id, row.size = source.file_id, source.size
-    if source.size > LIMIT:
+    if source.size > limit(bot):
         row.state = "big"
         return
     try:
@@ -122,6 +139,13 @@ async def step(bot: Bot, maker: async_sessionmaker, config: Settings) -> bool:
 
 
 async def run_peeks(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
+    if on_local(bot):  # our own server fetches what the public one could not: those are tried again
+        async with maker() as session:
+            uow = Uow(session)
+            again = await uow.peeks.retry_big(utc_now())
+            await uow.commit()
+        if again:
+            logger.info("Peek: %s videos too big for the public Bot API are tried again", again)
     while True:
         try:
             made = await step(bot, maker, config)

@@ -102,12 +102,12 @@ async def choose(config: Settings, sessionmaker: async_sessionmaker) -> AiohttpS
     return None
 
 
-async def download(bot: Bot, file_id: str, destination: Path) -> None:
+async def download(bot: Bot, file_id: str, destination: Path, timeout: int = 120) -> None:
     """A Telegram file into `destination` with either server; with ours its copy is removed."""
     info = await bot.get_file(file_id)
     if not info.file_path:
         raise ValueError("getFile gave no path")
-    await bot.download_file(info.file_path, destination=destination)
+    await bot.download_file(info.file_path, destination=destination, timeout=timeout)
     if bot.session.api.is_local:
         forget(info.file_path)
 
