@@ -425,16 +425,21 @@ export function chestsOf(play: Play | null, prize: Prize): Chests | null {
   return play?.chests ?? null;
 }
 
-/** The newbie's choice of the chests. Throws ApiError no_stars when «all» costs more than the balance (the page offers
+/** The newbie's choice of the chests; after «one», «rest» (buy the two others) or «skip». Throws ApiError no_stars when
+ * «all» or «rest» costs more than the balance (the page offers
  * a top-up and asks again); a repeat is answered with the choice already made, so the answer may differ from the ask. */
-export async function chooseChests(action: "one" | "all" | "sell", chest: number | null): Promise<ChestAnswer> {
+export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "skip", chest: number | null): Promise<ChestAnswer> {
   if (DEMO || !lastPlay) {
-    if (action === "all" && wallet.stars < DEMO_CHESTS.price) throw new ApiError(t("trio.needStars", { n: DEMO_CHESTS.price - wallet.stars }), "no_stars", 400);
-    if (action === "all") wallet.stars -= DEMO_CHESTS.price;
+    const pay = action === "all" || action === "rest";
+    if (pay && wallet.stars < DEMO_CHESTS.price) throw new ApiError(t("trio.needStars", { n: DEMO_CHESTS.price - wallet.stars }), "no_stars", 400);
+    if (pay) wallet.stars -= DEMO_CHESTS.price;
     if (action === "sell") wallet.keys += 1;
     sessionStorage.setItem("lbDemoTrioDone", "1");
     emit();
-    return { outcome: action, chest, keys: wallet.keys, stars_balance: wallet.stars };
+    // the demo keeps the two others for «ЗАБРАТЬ ОБА» when it shows the preview (`&peek`)
+    const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && dev("peek") !== null ? "held" : null;
+    const outcome = action === "rest" || action === "skip" ? "one" : action;
+    return { outcome, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };
   }
   const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest });
   wallet.keys = r.keys;
