@@ -214,8 +214,8 @@ class Sapper implements Scene {
   }
   /** the wallet ends at the margin across from the arrow */
   private placeWallet(): void {
-    const l = this.L, row = this.wallet, C = homeLook.walletCap;
-    row.position.set(l.rtl ? l.margin - Math.min(row.stars.x, row.tries.x) : l.width - l.margin - C.w, l.safe.top + L.hud.top);
+    const l = this.L, row = this.wallet;
+    row.position.set(l.rtl ? l.margin - Math.min(row.stars.x, row.tries.x) : l.width - l.margin - homeLook.starsChip.w, l.safe.top + L.hud.top);
   }
   /** the win window's own stage (390 × 700), as the wheel's */
   private winFit(): { x: number; y: number; s: number } {

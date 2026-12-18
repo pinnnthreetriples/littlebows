@@ -32,7 +32,7 @@ import { KeyNest } from "../games/chest/nest";
 import { Scenery } from "../games/chest/scenery";
 import { VideoCard } from "../games/chest/card";
 import { WheelView } from "../games/wheel/view";
-import { ValueChip } from "../ui/pixi/chip";
+import { chipIcon, ValueChip } from "../ui/pixi/chip";
 import { Bar, glintMark, pill, PriceTag, smallButton, taggedLamp, tickSmall } from "../screens/sheets/parts";
 import { Price, StarLine } from "../ui/pixi/starLine";
 import { DigitClock } from "../ui/pixi/clock";
@@ -368,11 +368,9 @@ async function main(): Promise<void> {
   y = row(board, y, "Картинки (жми — конфетти)", pics, 12, 80);
   // the wallet chip grows with its number (ui/pixi/chip.ts): a short number keeps the design width
   const chips = ["15", num(2000), num(999999), num(123456789)].map((v) => {
-    const c = new ValueChip({ h: 48, minW: 96, numL: 40, role: "num" });
+    const d = chipIcon(48);
+    const c = new ValueChip({ h: 48, minW: 96, role: "num", lead: pic("rb_star", d), leadW: d });
     c.text = v;
-    const st = pic("rb_star", 34);
-    st.position.set(22, 24);
-    c.addChild(st);
     return c;
   });
   y = row(board, y, "Кошелёк: капсула растёт с числом (до 150, дальше число мельче)", chips, 10, 70);

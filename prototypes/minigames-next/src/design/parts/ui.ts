@@ -1,10 +1,14 @@
 // Shared Pixi pieces: frames (sheen), text kit, ribbon, sticker, painter, lamp button (design system; every
 // value of their look lives here).
-import { minTextSize } from "../tokens";
+import { minTextSize, space } from "../tokens";
 
 export const uiLook = {
   /** a wallet chip (ui/pixi/chip.ts): the room after its number, and its widest (past that the number gets smaller) */
-  chip: { padR: 12, maxW: 150 },
+  /** a wallet chip (ui/pixi/chip.ts): `rim`, the gold frame's share of the capsule's height (button2.png: 54 of 408 px);
+   *  a round icon sits in the capsule's end, inside the glass, `iconPad` off the rim (owner 2026-12-18: the star and the
+   *  plus «должны быть внутри кнопок и одно целое»); `gap`: between an icon and the number, on both sides (owner: «если
+   *  там будет 999?» — the digits touched the ticket and the plus) */
+  chip: { maxW: 150, rim: 54 / 408, iconPad: 2, gap: space[2] },
   /** the running light stripes over a progress bar's fill (frames.ts Stripes): one tile, tilted like the old repeating
    *  gradient (110deg), `inset` inside the fill, a period every `flowS` seconds */
   stripes: { h: 22, period: 29.8, len: 28, dirX: 0.94, dirY: 0.342, inset: 2, alpha: 0.34, stops: [[0, 0], [0.4286, 0], [0.5714, 1], [0.7143, 0], [1, 0]], repeats: [-2, -1, 0, 1, 2], flowS: 1.2 },

@@ -175,8 +175,7 @@ class Home implements Scene {
   private hubDown: { x: number; y: number } | null = null;
   private spinQueued = false;
   private hud = new Container({ label: "hud" });
-  private hudTries!: ValueChip;
-  private hudStars!: ValueChip;
+  private gameWallet!: WalletRow;
   private fx = new Emitter(true);
   private front = new Emitter(false);
   private turbo = new TurboFx();
@@ -195,9 +194,7 @@ class Home implements Scene {
   private win: WinWindow | null = null;
   // numbers
   /** the top bar's wallet chips: they grow with their numbers, the row keeps its right end */
-  private starsNum!: ValueChip;
-  private triesNum!: ValueChip;
-  private topW = 0;
+  private wallet!: WalletRow;
   private mode: Mode = "home";
   private q = { k: 0 }; // 0 home … 1 game placement
   private stops: (() => void)[] = [];
@@ -377,75 +374,14 @@ class Home implements Scene {
     if (name) av.accessibleTitle = name;
     pressable(av, () => void go("profile"), { hit: { ...H.top.avHit } });
     av.label = "avatar";
-    // stars chip
-    const stars = new Container({ label: "starsChip" });
-    this.starsNum = new ValueChip({ h: H.starsChip.h, minW: H.starsChip.w, numL: H.top.stars.numL, role: "num" });
-    const sCap = this.starsNum.cap;
-    const sStar = pic("rb_star", H.starsChip.starSize);
-    stars.addChild(this.starsNum, sStar);
-    sStar.position.set(H.top.stars.star.x, H.top.stars.star.y);
-    this.homeAnims.push({ el: stars, fn: (t) => {
-      const u = Math.sin((t / H.starsChip.starS) * Math.PI * 2);
-      sStar.rotation = (u * H.starsChip.starDeg * Math.PI) / 180;
-      sStar.scale.set((H.starsChip.starSize / sStar.texture.width) * (H.starsChip.scaleBase + H.starsChip.scaleAmp * u));
-    } });
-    // the star balance tops the stars up (the profile's «ПОПОЛНИТЬ»); the tickets and their plus buy tries (owner
-    // 2026-12-15: the stars chip opened a sheet of tries, as the tickets did, and nothing led to the stars)
-    pressable(stars, () => void openTopup(), { hit: { ...H.top.stars.hit } });
-    // tries chip
-    const tries = new Container({ label: "triesChip" });
-    const plusR = H.triesChip.w - H.top.tries.plus.x;
-    this.triesNum = new ValueChip({ h: H.starsChip.h, minW: H.triesChip.w, numL: H.top.tries.numL, trail: H.top.tries.trail, role: "num" });
-    const tCap = this.triesNum.cap;
-    const ticket = new Container();
-    const tk = pic("tk_body", H.triesChip.ticketSize);
-    const tkStar = pic("fx_star", H.triesChip.starSize);
-    tkStar.position.set(H.top.tries.tkStar.x, H.top.tries.tkStar.y);
-    ticket.addChild(tk, tkStar);
-    ticket.position.set(H.top.tries.ticket.x, H.top.tries.ticket.y);
-    const plus = new Container({ label: "plus" });
-    const pg = pic("rd_green", H.triesChip.plusSize);
-    const px = pic("tk_cross", H.triesChip.crossSize);
-    plus.addChild(pg, px);
-    plus.position.set(H.top.tries.plus.x, H.top.tries.plus.y);
-    tries.addChild(this.triesNum, ticket, plus);
-    this.homeAnims.push({ el: tries, fn: (t) => {
-      const u = Math.sin((t / H.triesChip.period) * Math.PI * 2);
-      ticket.y = H.top.tries.ticketY + u;
-      ticket.rotation = ((-3 - 3 * u) * Math.PI) / 180;
-      const s2 = H.triesChip.starBase + H.triesChip.starAmp * (0.5 + 0.5 * Math.sin((t / H.triesChip.period) * Math.PI * 2));
-      tkStar.scale.set((H.triesChip.starSize / tkStar.texture.width) * s2);
-      tkStar.rotation = Math.sin((t / H.triesChip.period) * Math.PI * 2) * H.triesChip.starSwing;
-      pg.scale.set((H.triesChip.plusSize / pg.texture.width) * (H.triesChip.plusBase + H.triesChip.plusAmp * Math.sin((t / H.triesChip.plusPeriod) * Math.PI * 2)));
-      const k = (t % H.triesChip.crossPeriod) / H.triesChip.crossPeriod;
-      px.rotation = Math.PI / 4 + (k < H.triesChip.crossRest ? 0 : (Math.PI / 2) * gsap.parseEase("back.inOut(1.4)")((k - H.triesChip.crossRest) / H.triesChip.crossTurn));
-    } });
-    pressable(tries, () => this.openShop(), { hit: { ...H.top.tries.hit } });
-    // a longer number widens its chip: the plus keeps to the right end, the whole chip stays pressable, the row
-    // keeps its right end
-    const grow = (c: Container, chip: ValueChip, sh: () => Sheen | undefined) => () => {
-      c.hitArea = new Rectangle(0, 0, chip.w, H.starsChip.h);
-      sh()?.resize(chip.w, H.starsChip.h);
-      if (chip === this.triesNum) plus.x = chip.w - plusR;
-      this.placeChips();
-    };
-    this.top.addChild(av, stars, tries);
-    const chipSheens: Sheen[] = [];
-    for (const c of [sCap, tCap]) {
-      const sh = new Sheen(c.width, H.starsChip.h, H.sheens.chipPeriod, H.sheens.chipDelay, H.sheens.chipAlpha);
-      c.addChild(sh);
-      this.sheens.push(sh);
-      chipSheens.push(sh);
-    }
-    this.starsNum.onResize = grow(stars, this.starsNum, () => chipSheens[0]);
-    this.triesNum.onResize = grow(tries, this.triesNum, () => chipSheens[1]);
-  }
-
-  /** the top bar's chips from the right end of the column: tries, then stars */
-  private placeChips(): void {
-    const [, stars, tries] = this.top.children as Container[];
-    tries.x = this.topW - this.triesNum.w;
-    stars.x = tries.x - H.comp.chipGap - this.starsNum.w;
+    // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the star balance tops the stars up
+    // (the profile's «ПОПОЛНИТЬ»); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
+    // of tries, as the tickets did, and nothing led to the stars)
+    const wallet = new WalletRow({ stars: () => void openTopup(), tries: () => this.openShop() });
+    this.wallet = wallet;
+    this.homeAnims.push({ el: wallet, fn: (t) => wallet.live(t) });
+    this.uiGlow.attach(wallet.stars.sheen, wallet.tries.sheen);
+    this.top.addChild(av, wallet);
   }
 
   // ------------------------------------------------------------------ winners ticker
@@ -670,9 +606,8 @@ class Home implements Scene {
   // ------------------------------------------------------------------ game mode parts
   private buildGame(): void {
     // wallet capsules (top right)
-    const row = new WalletRow();
-    this.hudTries = row.tries;
-    this.hudStars = row.stars;
+    const row = new WalletRow({ stars: () => void openTopup(), tries: () => this.openShop() });
+    this.gameWallet = row;
     this.hud.addChild(row);
     this.gameAnims.push((t) => row.live(t));
     // back to home: Telegram's BackButton, plus a small arrow on screen outside Telegram
@@ -695,14 +630,13 @@ class Home implements Scene {
     const bottom = Hh - l.safe.bottom - H.comp.bottomInset - H.comp.bottomExtra;
     const compact = l.mode === "compact" || l.mode === "landscape";
     // top bar
-    const [av, stars, tries] = this.top.children as Container[];
+    const [av, wallet] = this.top.children as Container[];
     this.top.position.set(Math.round(x0), Math.round(top));
     const avS = W < H.comp.narrowW ? H.comp.avNarrow / H.layout.avW : 1;
     av.scale.set(avS);
     av.position.set(H.layout.avX * avS, H.layout.barMidY);
-    this.topW = colW;
-    tries.y = stars.y = 0;
-    this.placeChips();
+    // the wallet's right end on the column's
+    wallet.x = colW - H.starsChip.w;
     // ticker
     let y = top + H.starsChip.h + H.comp.gap;
     this.tick.visible = this.tickOn && !compact && !land;
@@ -795,7 +729,7 @@ class Home implements Scene {
     this.vig.position.set(W / 2, Hh * H.comp.vigY);
     this.vig.width = W * H.comp.vigW;
     this.vig.height = Hh * H.comp.vigH;
-    this.hudAt = { x: W - l.margin - H.comp.hudInset, y: l.safe.top + 10 };
+    this.hudAt = { x: W - l.margin - H.starsChip.w, y: l.safe.top + 10 };
     this.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
     const BK = playLook.back;
     this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: l.safe.top + BK.top + BK.edge };
@@ -911,10 +845,10 @@ class Home implements Scene {
       const s = c instanceof ValueChip ? c.num : c;
       if (bump) gsap.fromTo(s.scale, { x: H.bump.from, y: H.bump.from }, { x: H.bump.to, y: H.bump.to, duration: time.xlong1, ease: ease.spring });
     };
-    setN(this.starsNum, num(w.stars));
-    setN(this.triesNum, num(w.tries));
-    setN(this.hudStars, num(w.stars));
-    setN(this.hudTries, num(w.tries));
+    for (const row of [this.wallet, this.gameWallet]) {
+      setN(row.stars.chip, num(w.stars));
+      setN(row.tries.chip, num(w.tries));
+    }
     const nx = nextSpin();
     // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken), the tag keeps the count
     const none = !w.free && nx === "none";
@@ -1157,7 +1091,7 @@ class Home implements Scene {
   private entered = false;
   private entrance(): void {
     const tl = gsap.timeline();
-    const [av, stars, tries] = this.top.children as Container[];
+    const [av] = this.top.children as Container[], { stars, tries } = this.wallet;
     const E = H.enter;
     tl.from(av.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, E.avatar.at);
     tl.from(av, { rotation: -Math.PI / 2, duration: time.long2, ease: ease.popStrong }, E.avatar.at);

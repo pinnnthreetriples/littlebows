@@ -23,7 +23,7 @@ import { homeLook as HL } from "../design/parts/home";
 import { backHome, roomSide } from "../fx/portal";
 import { Emitter } from "../fx/particles";
 import { probeHook } from "../core/probe";
-import { ValueChip, rowRight } from "../ui/pixi/chip";
+import { ChipRow, IconChip, StarsChip } from "../ui/pixi/walletRow";
 import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
 import { getRoom, getWallet, onWallet, refresh, roomSpin } from "../services/game";
@@ -62,8 +62,7 @@ class Room implements Scene {
   private vig = new Sprite();
   private backBtn = backArrow(() => back());
   private hud = new Container({ label: "hud" });
-  private keysN!: ValueChip;
-  private starsN!: ValueChip;
+  private wallet!: ChipRow<IconChip, StarsChip>;
   private turbo = new TurboFx(true);
   /** the turbo button over all of the turbo's light and particles (as in the game) */
   private turboTop = new Container({ label: "turboTop" });
@@ -115,21 +114,9 @@ class Room implements Scene {
     this.swipeHint = new SwipeHint("nw_cuff");
     this.wheel.root.addChild(this.swipeHint);
     // the wallet: keys and stars
-    const Hd = R.hud;
-    // two chips that grow with their numbers (ui/pixi/chip.ts), ending where the stars chip of its design width ends
-    const mkCap = (art: "nt_key" | "nw_star_big", w: number) => {
-      const n = new ValueChip({ h: Hd.h, minW: Hd.w, numL: Hd.numL, role: "numS" });
-      const ic = pic(art, w);
-      ic.position.set(Hd.iconX, Hd.cy);
-      n.addChild(ic);
-      return n;
-    };
-    this.keysN = mkCap("nt_key", Hd.keyIcon);
-    this.starsN = mkCap("nw_star_big", Hd.starIcon);
-    const row = () => rowRight([this.keysN, this.starsN], Hd.chipGap, Hd.w);
-    this.keysN.onResize = this.starsN.onResize = row;
-    row();
-    this.hud.addChild(this.keysN, this.starsN);
+    // the same chips as the home's wallet (ui/pixi/walletRow.ts): the keys, then the stars
+    this.wallet = new ChipRow(new IconChip("keysChip", "nt_key", R.hud.keyIcon), new StarsChip());
+    this.hud.addChild(this.wallet);
     // a finger on the wheel: the pad under the UI takes it (the wallet and the arrow sit above)
     this.grabPad.eventMode = "static";
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
@@ -213,7 +200,9 @@ class Room implements Scene {
     // right-to-left: the arrow on the right, pointing right; the wallet on the left
     const top = l.safe.top + R.top, BK = playLook.back;
     this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: top + BK.edge };
-    this.hudAt = { x: l.rtl ? l.margin + R.hud.gap : W - l.margin - R.hud.right, y: top + R.hud.top };
+    // the wallet ends at the margin (its right end at the stars chip's design width; right to left: its left end)
+    const wl = this.wallet, left = Math.min(wl.first.x, wl.second.x);
+    this.hudAt = { x: l.rtl ? l.margin - left : W - l.margin - HL.starsChip.w, y: top + R.hud.top };
     this.placeSpread();
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
@@ -235,8 +224,8 @@ class Room implements Scene {
   private sync(): void {
     if (!this.built) return;
     const w = getWallet();
-    this.keysN.text = num(w.keys);
-    this.starsN.text = num(w.stars);
+    this.wallet.first.text = num(w.keys);
+    this.wallet.second.text = num(w.stars);
   }
 
   /** the wheel's arrival through the portal: its scale on top of the camera's */
@@ -315,6 +304,7 @@ class Room implements Scene {
       this.tapHint.hold();
     }
     this.swipeHint.update(t, waiting && !covered);
+    this.wallet.live(t);
     // the sapphire swells while the wheel waits for a tap
     this.wheel.hubPulse = waiting ? R.hub.pulse * (0.5 - 0.5 * Math.cos((t / R.hub.period) * Math.PI * 2)) : 0;
     if (!covered) this.tapHint.update(t, S.z);

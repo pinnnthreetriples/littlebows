@@ -9,18 +9,9 @@ export const homeLook = {
   top: {
     avStar: { x: 18, y: 18 },
     avHit: { x: -25, y: -25, w: 50, h: 50 },
-    stars: {
-      /** the number's place starts at numL (it grows with the number: ui/pixi/chip.ts) */
-      star: { x: 22, y: 24 }, numL: 40,
-      hit: { x: 0, y: 0, w: 96, h: 48 },
-    },
     tries: {
-      /** the number's place: from numL to `trail` before the chip's right end (the plus stands there) */
-      tkStar: { x: -7, y: -8 }, ticket: { x: 30, y: 24 }, numL: 54, trail: 29,
-      plus: { x: 102, y: 24 },
-      /** the ticket floats around this y (24 - 1) */
-      ticketY: 23,
-      hit: { x: 0, y: 0, w: 124, h: 48 },
+      /** the ticket's star (from the ticket's middle); the ticket floats `ticketDy` off the chip's middle */
+      tkStar: { x: -7, y: -8 }, ticketDy: -1,
     },
   },
   ticker: {
@@ -127,7 +118,7 @@ export const homeLook = {
    *  while the wheel waits the stone swells by `pulse` every `period` s */
   hub: { tap: 56, tapMin: 44, slop: 18, pulse: 0.04, period: 1.6 },
   /** the game's wallet: two chips (ui/pixi/chip.ts) right-aligned, `gap` apart; the icon's place, where the number's starts */
-  walletRow: { icon: { x: 24, y: 18 }, numL: 44, gap: 8 },
+  walletRow: { gap: 8 },
   // ---- numbers that were inside expressions of the scene (second pass) ----
   /** the game card picture baked once per size: corner radius, the focus of the cover crop, the dark band under the name */
   card: {
@@ -137,7 +128,7 @@ export const homeLook = {
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 496 hero box (no title ribbon over the wheel: the pointer's top, `pointerUp` over the rim's top, is the box's top; the rim is the box's whole width), the 390 x 700 game stage */
   comp: {
     homeK: 0.4327, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
-    bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, chipGap: 6, gap: 12,
+    bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26,
     /** on a tile lower than `lowH` the «СКОРО» capsule stands this far inside the picture's corner (with the usual inset it
@@ -148,7 +139,7 @@ export const homeLook = {
     chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinLand: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
     refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, doorX: 34, doorY: 421, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 416,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
-    hudInset: 92, meterY: 620, burstDrop: 52, turboBurstY: 588,
+    meterY: 620, burstDrop: 52, turboBurstY: 588,
     /** a window too low for the composition as drawn (owner 2026-12-15: the discount plate ran into the ticket, the door,
      *  the wheel): the gaps give way first — the room over the wheel, the gap between the plate and the cards down to
      *  `tight.cardGap`, the peek of the section below the cards — then the wheel gets smaller, not under `minK` of the size
@@ -190,11 +181,12 @@ export const homeLook = {
   },
   /** the stars chip: size, the star and its swing */
   starsChip: {
-    w: 96, h: 48, starSize: 34, starS: 2.6, starDeg: 7, scaleBase: 1.05, scaleAmp: 0.05,
+    w: 96, h: 48, starS: 2.6, starDeg: 7, scaleBase: 1.05, scaleAmp: 0.05,
   },
-  /** the tries chip: size, the ticket, the plus button and the cross that turns now and then */
+  /** the tries chip: size, the ticket, the plus button (in the capsule's right end, its size by chipIcon) and the cross
+   *  on it (`crossShare` of the plus) that turns now and then */
   triesChip: {
-    w: 124, ticketSize: 44, starSize: 15, plusSize: 38, crossSize: 20, period: 2.8, starBase: 0.95, starAmp: 0.175,
+    w: 124, ticketSize: 44, starSize: 15, crossShare: 0.53, period: 2.8, starBase: 0.95, starAmp: 0.175,
     starSwing: 0.17, plusBase: 1.04, plusAmp: 0.04, plusPeriod: 2.2, crossPeriod: 5, crossRest: 0.7, crossTurn: 0.3,
   },
   /** the sheen bands on the chips, the ticker and the offer bar: period, first delay, alpha */
@@ -230,11 +222,6 @@ export const homeLook = {
     /** «Кости» and «Сапёр» are not in the new game yet (owner 2026-12-15): the picture dimmed by a tint, the name
      *  fainter, a «СКОРО» capsule `inset` inside the picture's top right corner, as wide as its word (at least minW) */
     soon: { tint: "dim5", nameAlpha: 0.75, minW: 64, inset: 6 },
-  },
-  /** the two wallet capsules (tries, stars) in the game: sizes and their swing */
-  walletCap: {
-    w: 92, h: 36, ticketIcon: 36, starIcon: 28, period: 2.8, swingDeg: 4.5, starBase: 1.06,
-    starAmp: 0.06, starPeriod: 2.4,
   },
   /** the wheel's camera: the game-mode height range and the tension grow */
   camera: {
