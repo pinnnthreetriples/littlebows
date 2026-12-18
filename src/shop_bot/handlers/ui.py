@@ -9,7 +9,7 @@ from shop_bot.keyboards.builder import to_markup
 from shop_bot.services import uploads
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.live_screen import SLOTS, hint, take_over
+from shop_bot.services.live_screen import SLOTS, carry_menu, hint, take_over
 from shop_bot.services.messages import edit_by_id, edit_text, has_media, input_media, send
 from shop_bot.services.render import Rendered
 
@@ -43,6 +43,15 @@ async def _try_edit(message: Message, screen: Rendered) -> bool:
         return "not modified" in str(error)
 
 
+async def _send_new(bot: Bot, chat_id: int, screen: Rendered) -> None:
+    """The screen as a new message in place of the old one. One that brings the keys under the
+    chat stays as long as they do (live_screen.carry_menu)."""
+    sent = await send(bot, chat_id, screen)
+    if screen.reply_keyboard is not None and not screen.rows:
+        await carry_menu(bot, chat_id, sent.message_id)
+    await take_over(bot, chat_id, sent.message_id, screen.live)
+
+
 async def _replace(query: CallbackQuery, screen: Rendered, bot: Bot) -> None:
     message = query.message
     chat_id = query.from_user.id
@@ -50,19 +59,16 @@ async def _replace(query: CallbackQuery, screen: Rendered, bot: Bot) -> None:
         await SLOTS.release(chat_id)
     if isinstance(message, Message) and await SLOTS.pinned(chat_id, message.message_id):
         # A button under a notification that stays in the chat: the screen comes as a new message.
-        sent = await send(bot, chat_id, screen)
-        await take_over(bot, chat_id, sent.message_id, screen.live)
+        await _send_new(bot, chat_id, screen)
         return
     if isinstance(message, Message):
         if not screen.fresh and await _try_edit(message, screen):
             await take_over(bot, chat_id, message.message_id, screen.live)
             return
-        sent = await send(bot, chat_id, screen)
-        await take_over(bot, chat_id, sent.message_id, screen.live)
+        await _send_new(bot, chat_id, screen)
         await _safe_delete(message)
         return
-    sent = await send(bot, chat_id, screen)
-    await take_over(bot, chat_id, sent.message_id, screen.live)
+    await _send_new(bot, chat_id, screen)
 
 
 async def put_screen(bot: Bot, chat_id: int, screen: Rendered) -> None:
@@ -78,8 +84,7 @@ async def put_screen(bot: Bot, chat_id: int, screen: Rendered) -> None:
     ):
         await take_over(bot, chat_id, ids[0], screen.live)
         return
-    sent = await send(bot, chat_id, screen)
-    await take_over(bot, chat_id, sent.message_id, screen.live)
+    await _send_new(bot, chat_id, screen)
 
 
 def event_bot(event: Message | CallbackQuery) -> Bot:
