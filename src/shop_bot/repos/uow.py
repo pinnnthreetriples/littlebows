@@ -34,6 +34,7 @@ from shop_bot.repos.tariffs import TariffRepo
 from shop_bot.repos.users import UserRepo
 from shop_bot.repos.video_channels import VideoChannelsRepo
 from shop_bot.repos.video_delivery import VideoDeliveryRepo
+from shop_bot.repos.video_peek import VideoPeekRepo
 from shop_bot.repos.video_starter import VideoStarterRepo
 from shop_bot.repos.videos import VideoRepo
 from shop_bot.repos.visits import VisitsRepo
@@ -76,6 +77,7 @@ class Uow:
         self.video_starter = VideoStarterRepo(session)
         self.video_channels = VideoChannelsRepo(session)
         self.deliveries = VideoDeliveryRepo(session)
+        self.peeks = VideoPeekRepo(session)
         self.tariffs = TariffRepo(session)
         self.premium = PremiumRepo(session)
         self.visits = VisitsRepo(session)
